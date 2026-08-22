@@ -1,5 +1,6 @@
 import type { Unit } from "../core/units";
 import type { CADDocument, DocSnapshot } from "../model/document";
+import { hasNullField } from "../model/document";
 import { TextEntity, RasterImageEntity } from "../model/entities";
 import { collectEmbeddedFonts, registerEmbeddedFont, type EmbeddedFont } from "../core/fontManager";
 import {
@@ -325,7 +326,9 @@ export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
   // Build a DocSnapshot from the file, injecting empty selection/mode state —
   // those are not persisted, but doc.restore() expects them present.
   const snap: DocSnapshot = {
-    entities: (file.entities ?? []) as DocSnapshot["entities"],
+    // A null where a number belongs is dropped HERE, at the boundary where
+    // untrusted data enters, rather than in restore (see entitiesWithNullFields).
+    entities: (file.entities ?? []).filter((e) => !hasNullField(e)) as DocSnapshot["entities"],
     constraints: (file.constraints ?? []) as DocSnapshot["constraints"],
     dimensions: (file.dimensions ?? []) as DocSnapshot["dimensions"],
     variables: file.variables as DocSnapshot["variables"],

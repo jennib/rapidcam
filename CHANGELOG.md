@@ -8,6 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A shape with a missing coordinate no longer loads silently at the origin.**
+  JSON has no NaN, so a `null` where a number belongs became `0` — the extent
+  came out perfectly finite, every check that inspects the numbers was blind to
+  it, and the shape appeared at the origin as though that were where it lived.
+  Geometry drawn in the wrong place gets *cut* in the wrong place, which made
+  this worse than not loading at all. Such shapes are now left out and counted
+  in the load warning alongside the ones this version can't read.
+
 ### Added
 
 - **Save a material preset straight from a toolpath.** A laser toolpath card now

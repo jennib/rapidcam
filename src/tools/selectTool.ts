@@ -20,6 +20,7 @@ import {
 import {
   type CADDocument,
   type DocSnapshot,
+  docGeo,
   ORIGIN_ENTITY_ID,
   STOCK_ENTITY_ID,
   stockRefEntity,
@@ -238,9 +239,7 @@ export class SelectTool implements Tool {
       return;
     }
 
-    const byId = new Map(ctx.doc.entities.map((e) => [e.id, e]));
-    const geo: Geo = (id: string) =>
-      id === STOCK_ENTITY_ID ? stockRefEntity(ctx.doc) : byId.get(id);
+    const geo: Geo = docGeo(ctx.doc);
     let hitLabelDim: Dimension | null = null;
     let hitDim: Dimension | null = null;
     let dimDist = Infinity;
@@ -402,9 +401,7 @@ export class SelectTool implements Tool {
     if (this.mode === "dragDimLabel" && this.dragDimLabelId) {
       const dim = ctx.doc.dimensions.find((d) => d.id === this.dragDimLabelId);
       if (dim) {
-        const byId = new Map(ctx.doc.entities.map((en) => [en.id, en]));
-        const geo: Geo = (id) =>
-          id === STOCK_ENTITY_ID ? stockRefEntity(ctx.doc) : byId.get(id);
+        const geo: Geo = docGeo(ctx.doc);
         // Slide whatever can slide along the geometry first, so the offset
         // (perpendicular standoff) is measured from where the dimension is
         // being dragged to, not where it started. Shared with the dimension

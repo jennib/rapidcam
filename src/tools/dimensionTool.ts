@@ -28,6 +28,8 @@ import {
 } from "../model/dimensions";
 import {
   type CADDocument,
+  docGeo,
+  isStockRef,
   STOCK_ENTITY_ID,
   stockEdgeSegments,
   stockRefEntity,
@@ -376,7 +378,7 @@ export class DimensionTool implements Tool {
     this.cursor = e.world;
     this.cursorRaw = e.worldRaw;
     if (this.dragDim) {
-      dragDimensionTo(this.dragDim, geoOf(ctx.doc), e.world);
+      dragDimensionTo(this.dragDim, docGeo(ctx.doc), e.world);
       ctx.doc.emitChange();
       return;
     }
@@ -468,7 +470,7 @@ export class DimensionTool implements Tool {
 
   // --- placement -----------------------------------------------------------
   private recompute(ctx: ToolContext): void {
-    const geo = geoOf(ctx.doc);
+    const geo = docGeo(ctx.doc);
     const unit = ctx.doc.displayUnit;
     this.preview = { previews: [], selectionRect: null };
 
@@ -595,7 +597,7 @@ export class DimensionTool implements Tool {
 
   private commitAngle(ctx: ToolContext): void {
     ctx.pushHistory();
-    const geo = geoOf(ctx.doc);
+    const geo = docGeo(ctx.doc);
     const dim = this.angleDim(this.curOffset);
     dim.value = dimensionMeasure(dim, geo) ?? 0;
     this.phase = "first";
@@ -697,7 +699,7 @@ export class DimensionTool implements Tool {
 
   private commitLinear(ctx: ToolContext): void {
     ctx.pushHistory();
-    const geo = geoOf(ctx.doc);
+    const geo = docGeo(ctx.doc);
     const dim = this.linearDim(ctx, this.curOffset);
     // Chain dimensioning (two dims measured from the same datum) otherwise
     // lands on the same or a near-identical offset — the shaft's position is
@@ -727,7 +729,7 @@ export class DimensionTool implements Tool {
   }
   private commitCircle(ctx: ToolContext): void {
     ctx.pushHistory();
-    const geo = geoOf(ctx.doc);
+    const geo = docGeo(ctx.doc);
     const dim = this.circleDim(this.curOffset);
     dim.value = dimensionMeasure(dim, geo) ?? 0;
     this.phase = "first";
@@ -737,7 +739,7 @@ export class DimensionTool implements Tool {
   }
   private commitGap(ctx: ToolContext): void {
     ctx.pushHistory();
-    const geo = geoOf(ctx.doc);
+    const geo = docGeo(ctx.doc);
     const dim = this.gapDim(this.curOffset);
     dim.value = dimensionMeasure(dim, geo) ?? 0;
     this.phase = "first";
@@ -745,14 +747,6 @@ export class DimensionTool implements Tool {
     this.gapTargetId = null;
     this.finaliseDim(dim, ctx);
   }
-}
-
-function geoOf(doc: CADDocument): Geo {
-  const m = new Map(doc.entities.map((e) => [e.id, e]));
-  return (id) =>
-    id === STOCK_ENTITY_ID || id.startsWith(STOCK_ENTITY_ID)
-      ? stockRefEntity(doc)
-      : m.get(id);
 }
 
 function arcPolylinePoints(
@@ -1005,7 +999,7 @@ function getEdgeEnds(doc: CADDocument, midRef: Pick): { a: Vec2; b: Vec2 } | nul
   // the same way Geo lookups do. Without this it returned null, so a
   // dimension from a stock edge never qualified as an edge-to-edge dimension
   // and silently degraded to a midpoint-to-midpoint point dimension.
-  const e = id === STOCK_ENTITY_ID ? stockRefEntity(doc) : doc.entities.find((x) => x.id === id);
+  const e = isStockRef(id) ? stockRefEntity(doc) : doc.entities.find((x) => x.id === id);
   return edgeEndsForKey(e, midRef.ref.key);
 }
 

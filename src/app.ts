@@ -33,7 +33,7 @@ import { ProjectManager } from "./io/projectManager";
 import { consumeSharedDesign } from "./io/shareLink";
 import type { Geo } from "./model/constraints";
 import { type Dimension, dimensionLayout, dimensionHitDistance } from "./model/dimensions";
-import { CADDocument, ORIGIN_ENTITY_ID, STOCK_ENTITY_ID, builtinContext, stockRefEntity } from "./model/document";
+import { CADDocument, ORIGIN_ENTITY_ID, builtinContext, docGeo } from "./model/document";
 import type { Bounds, Entity, EntityId } from "./model/entities";
 import { nextId } from "./model/ids";
 import { varMap } from "./model/variables";
@@ -1004,8 +1004,7 @@ export class App {
       }
     }
 
-    const geo: Geo = (id: string) =>
-      id === STOCK_ENTITY_ID ? stockRefEntity(this.doc) : this.doc.entities.find((e) => e.id === id);
+    const geo: Geo = docGeo(this.doc);
     for (const dim of this.doc.dimensions) {
       const layout = dimensionLayout(dim, geo, this.doc.displayUnit, this.view.scale);
       if (layout) {
@@ -1113,9 +1112,7 @@ export class App {
 
     let hitHoverDimId: string | null = null;
     if (this.tools.active.id === "select") {
-      const byId = new Map(this.doc.entities.map((ent) => [ent.id, ent]));
-      const geo: Geo = (id) =>
-        id === STOCK_ENTITY_ID ? stockRefEntity(this.doc) : byId.get(id);
+      const geo: Geo = docGeo(this.doc);
       for (const dim of this.doc.dimensions) {
         const d =
           dimensionHitDistance(dim, geo, e.worldRaw, this.doc.displayUnit, this.view.scale) *
@@ -1233,11 +1230,7 @@ export class App {
 
   // --- inline dimension value editor ---------------------------------------
   private openDimEditor(dim: Dimension): void {
-    const byId = new Map(this.doc.entities.map((e) => [e.id, e]));
-    const geo: Geo = (id) =>
-      id === STOCK_ENTITY_ID || id.startsWith(STOCK_ENTITY_ID)
-        ? stockRefEntity(this.doc)
-        : byId.get(id);
+    const geo: Geo = docGeo(this.doc);
     const layout = dimensionLayout(dim, geo, this.doc.displayUnit, this.view.scale);
     if (!layout) return;
 

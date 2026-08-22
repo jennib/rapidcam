@@ -22,7 +22,7 @@ import { PolylineEntity, type SnapPoint } from "../model/entities";
 import { makeConstraint } from "../model/constraints";
 import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import { ICONS } from "./icons";
-import { orthoSnap } from "../input/snapping";
+import { orthoConstraintFor, orthoSnap } from "../input/snapping";
 
 import { autoJoin, resolveShiftedSnap } from "./lineTool";
 
@@ -211,11 +211,8 @@ export class PolylineTool implements Tool {
         const p1 = pts[i];
         const p2 = pts[(i + 1) % pts.length];
         const refId = `${ent.id}#${ent.vertexIds[i]}`;
-        if (Math.abs(p1.y - p2.y) < 1e-6) {
-          ctx.doc.addConstraint(makeConstraint("horizontal", { entities: [refId] }));
-        } else if (Math.abs(p1.x - p2.x) < 1e-6) {
-          ctx.doc.addConstraint(makeConstraint("vertical", { entities: [refId] }));
-        }
+        const ortho = orthoConstraintFor(p1, p2);
+        if (ortho) ctx.doc.addConstraint(makeConstraint(ortho, { entities: [refId] }));
       }
 
       ctx.solve();

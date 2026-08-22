@@ -4,6 +4,7 @@ import {
   ORIGIN_ENTITY_ID,
   deriveSheet,
   isRotary,
+  entitiesWithNullFields,
   unreadableEntityTypes,
 } from "../model/document";
 import { getBed } from "../core/prefs";
@@ -470,16 +471,24 @@ export class ProjectManager {
     const ents = unreadableEntityTypes((file.entities ?? []) as { type?: string }[]);
     const cons = unreadableConstraintTypes((file.constraints ?? []) as { type?: string }[]);
     const dims = unreadableDimensionTypes(this.doc.dimensions);
+    // A readable TYPE whose numbers are null. Counted rather than named,
+    // because what is wrong with it is not a word you could show.
+    const holes = entitiesWithNullFields((file.entities ?? []) as unknown[]);
     if (ents.length) kinds.push(`geometry (${ents.join(", ")})`);
+    if (holes) kinds.push(`${holes} shape${holes === 1 ? "" : "s"} with missing coordinates`);
     if (cons.length) kinds.push(`constraints (${cons.join(", ")})`);
     if (dims.length) kinds.push(`dimensions (${dims.join(", ")})`);
     if (kinds.length === 0) return;
     // One sentence about the whole document, so a toast rather than the font
     // report's showError — and 10s, because the next save bakes the loss in.
+    // "a newer RapidCAM" only fits an unknown TYPE. A null coordinate is a
+    // broken file, not a future one, and guessing wrong sends the user looking
+    // for a version that will open it.
+    const newerLikely = ents.length > 0 || cons.length > 0 || dims.length > 0;
     toast(
       `This file has ${kinds.join(" and ")} this version can't read. ` +
-        "They are not drawn and will be lost on the next save. " +
-        "It may have been made by a newer RapidCAM.",
+        "They are not drawn and will be lost on the next save." +
+        (newerLikely ? " It may have been made by a newer RapidCAM." : ""),
       10000,
     );
   }

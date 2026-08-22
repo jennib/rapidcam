@@ -68,6 +68,15 @@ vocabularies is unchanged.
   load that the file has one — but it will be **lost on the next save**. Old
   files opening in a new build is the direction the promise is about, and that
   one is exact.
+- **`null` is never a value inside `entities`, `constraints`, `dimensions`,
+  `patterns` or `operations`.** The format uses it in exactly five places, all
+  top-level and all meaning "absent": `stockRect`, `endPosition`,
+  `toolChangePosition`, `flip` and `rotary`. Omit a field you do not have rather
+  than writing `null` into it. A shape carrying a null anywhere is dropped on
+  load and counted in the warning, because JSON has no NaN: `{"x": null}` would
+  otherwise coerce to `0` and put the shape at the origin as though that were
+  where it belonged — and geometry drawn in the wrong place gets cut in the
+  wrong place.
 - A file written by RapidCAM round-trips losslessly. A hand-authored file only
   needs the required fields below.
 
