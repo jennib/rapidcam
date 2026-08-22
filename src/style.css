@@ -1871,6 +1871,55 @@ button.cbtn.solve {
  * flex container rather than a bare input. Distinct from .dim-edit above, which
  * edits an EXISTING dimension; the two used to share that class.
  */
+/* Select Other — the list of what is under the cursor when a click has more
+   than one candidate. Sized and coloured like the type-to-draw field, since
+   both are the same idea: a small thing that appears at the cursor, does one
+   job, and gets out of the way. */
+.select-other {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 132px;
+  max-width: 240px;
+  background: var(--panel-2);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  z-index: 100;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+.select-other-title {
+  padding: 3px 8px;
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  color: var(--text-dim);
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.select-other-row {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  padding: 4px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.select-other-row:hover,
+.select-other-row:focus-visible {
+  background: var(--accent);
+  color: #fff;
+  outline: none;
+}
+
 .type-to-draw {
   position: absolute;
   display: flex;
