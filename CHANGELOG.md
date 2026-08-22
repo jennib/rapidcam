@@ -8,7 +8,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Explode turns text into curves.** Selecting a text and exploding it now
+  gives you its glyph outlines as editable polylines — the "convert text to
+  curves" step every drawing program has, and which Fusion likewise puts on
+  Explode. It is how you reshape a letterform, weld overlapping script, or keep
+  a design cuttable when you no longer have the font. The outlines are the same
+  ones the cutter already used, so what you get is exactly what would have been
+  machined, counters and all.
+
 ### Fixed
+
+- **Explode and Join say why nothing happened.** Both used to run, leave the
+  drawing untouched and stay silent, which is indistinguishable from being
+  broken — the same defect already fixed in fillet, chamfer and extend. Explode
+  now names geometry that has no parts to break into; Join distinguishes "those
+  ends don't meet" from "nothing here can be chained", because those need
+  different fixes. Exploding text with its font missing says so rather than
+  doing nothing.
+- **The Explode shortcut in Help was wrong.** It was documented as Ctrl+Shift+E
+  in two places; the app binds Ctrl+Shift+J, and nothing at all binds E with
+  modifiers. The help's shortcut guards only checked single letters, so every
+  modifier chord it named went unchecked — they are checked now.
 
 - **A shape with a missing coordinate no longer loads silently at the origin.**
   JSON has no NaN, so a `null` where a number belongs became `0` — the extent

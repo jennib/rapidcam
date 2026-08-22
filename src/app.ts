@@ -1500,17 +1500,27 @@ export class App {
   };
 
   private joinSelectedEntities(): void {
-    if (this.doc.selected.length < 2) return;
     this.project.pushHistory();
-    if (!joinSelected(this.doc)) this.project.undoRedo("undo");
-    else this.runSolve();
+    const { why } = joinSelected(this.doc);
+    if (why) {
+      this.project.undoRedo("undo");
+      this.statusBar.flash(why);
+    } else {
+      this.runSolve();
+    }
   }
 
   private explodeSelectedEntities(): void {
-    if (this.doc.selected.length === 0) return;
+    // No early return on an empty selection: Edit -> Explode is clickable with
+    // nothing selected, and bailing here is the same silent no-op one level up.
     this.project.pushHistory();
-    if (!explodeSelected(this.doc)) this.project.undoRedo("undo");
-    else this.runSolve();
+    const { why } = explodeSelected(this.doc);
+    if (why) {
+      this.project.undoRedo("undo");
+      this.statusBar.flash(why);
+    } else {
+      this.runSolve();
+    }
   }
 
   /** Centre the selected item(s) inside the largest selected shape by pinning

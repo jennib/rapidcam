@@ -19,7 +19,7 @@ describe("explodeSelected", () => {
     const rect = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 100, y: 50 }));
     rect.selected = true;
 
-    expect(explodeSelected(doc)).toBe(true);
+    expect(explodeSelected(doc).exploded).toBeGreaterThan(0);
     const lines = doc.entities.filter((e) => e instanceof LineEntity) as LineEntity[];
     expect(lines.length).toBe(4);
     expect(doc.entities.some((e) => e instanceof RectEntity)).toBe(false);
@@ -33,7 +33,7 @@ describe("explodeSelected", () => {
     const doc = new CADDocument({ width: 200, height: 200 });
     const rect = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 100, y: 50 }));
     rect.selected = true;
-    expect(explodeSelected(doc)).toBe(true);
+    expect(explodeSelected(doc).exploded).toBeGreaterThan(0);
 
     // The constraint set that makes four lines behave as a rectangle: opposite
     // sides parallel, one right angle, and the four corners pinned together.
@@ -98,7 +98,7 @@ describe("explodeSelected", () => {
     );
     pl.selected = true;
 
-    expect(explodeSelected(doc)).toBe(true);
+    expect(explodeSelected(doc).exploded).toBeGreaterThan(0);
     const lines = doc.entities.filter((e) => e instanceof LineEntity);
     expect(lines.length).toBe(3); // closed → 3 edges
   });
@@ -107,7 +107,11 @@ describe("explodeSelected", () => {
     const doc = new CADDocument({ width: 200, height: 200 });
     const c = doc.add(new CircleEntity({ x: 0, y: 0 }, 10));
     c.selected = true;
-    expect(explodeSelected(doc)).toBe(false);
+    // Now says so as well as doing nothing: a command that runs, changes
+    // nothing and stays quiet is indistinguishable from one that is broken.
+    const r = explodeSelected(doc);
+    expect(r.exploded).toBe(0);
+    expect(r.why).toMatch(/already single objects/i);
     expect(doc.entities.some((e) => e instanceof CircleEntity)).toBe(true);
   });
 

@@ -137,6 +137,44 @@ describe("Help content stays true to the app", () => {
     }
   });
 
+  it("names no Ctrl chord the app does not bind", () => {
+    // The gap the guards above left. Both of them skip anything that is not a
+    // single letter ("Ctrl+S etc. handled elsewhere" — it wasn't), so the help
+    // could claim Ctrl+Shift+E for Explode in two places while the app binds
+    // Ctrl+Shift+J and nothing at all binds E with modifiers. Found by driving
+    // the app after the command itself turned out to be a silent no-op.
+    //
+    // Source of truth is app.ts's keydown handler, read as text: the chords
+    // live in `if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "x")`
+    // conditions, with Shift as a nested `ev.shiftKey` test. Parsing it is ugly
+    // but it cannot drift, which a hand-kept list of chords could.
+    const here = dirname(fileURLToPath(import.meta.url));
+    const appSrc = readFileSync(join(here, "..", "src", "app.ts"), "utf8");
+    // Three binding styles are in use and all three have to be read, which is
+    // how the first version of this guard produced a false alarm on Ctrl+A:
+    //   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z")
+    //   if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey) { const k = …; if (k === "a")
+    //   if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key === "P")
+    // Collected together, so the set errs slightly WIDE (a bare non-Ctrl
+    // `ev.key.toLowerCase() === "x"` is swept in too). That trade is the right
+    // way round for this guard: its job is catching a chord the app binds
+    // NOWHERE, and a letter that appears in no handler at all is still caught.
+    const bound = new Set<string>();
+    for (const m of appSrc.matchAll(/(?:ev\.key\.toLowerCase\(\)|\bk) === "([a-zA-Z])"/g)) {
+      bound.add(m[1].toLowerCase());
+    }
+    for (const m of appSrc.matchAll(/ev\.key === "([a-zA-Z])"/g)) bound.add(m[1].toLowerCase());
+    expect(bound.size, "no Ctrl chords parsed out of app.ts — the regex has rotted").toBeGreaterThan(3);
+
+    const chords = [...allText.matchAll(/Ctrl ?\+ ?(?:Shift ?\+ ?)?([A-Za-z])(?![A-Za-z])/g)].map((m) =>
+      m[1].toLowerCase(),
+    );
+    expect(chords.length, "no Ctrl chords found in the help — the regex has rotted").toBeGreaterThan(3);
+    for (const k of chords) {
+      expect(bound.has(k), `help names Ctrl+${k.toUpperCase()}, which app.ts does not bind`).toBe(true);
+    }
+  });
+
   it("names the solver-health colours the renderer actually paints", () => {
     // The canvas has exactly three states: a distinct blue for under-defined, a
     // distinct red for conflict, and — for fully constrained — no colour of its
