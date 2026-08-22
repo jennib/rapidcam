@@ -130,6 +130,12 @@ export function reportRetype(
  * by the previews as well as the commit, so a drag that has gone too far stops
  * drawing an arc that will not be created.
  */
+/** True when a line-line corner's two ends already sit on top of each other. */
+export function cornerLegsMeet(corner: Corner): boolean {
+  if (corner.kind !== "line") return true; // a shape's corner is always joined
+  return dist(corner.line1[corner.key1], corner.line2[corner.key2]) < CORNER_EPS;
+}
+
 export function cornerValueFits(corner: Corner, value: number): boolean {
   if (corner.kind === "rect") return corner.entity.fitsCornerRadius(corner.index, value);
   if (corner.kind === "poly") return corner.entity.fitsCornerValue(corner.index, value);
@@ -227,6 +233,103 @@ export interface RectCorner {
 
 export type Corner = LineCorner | PolyCorner | RectCorner;
 
+/**
+ * Where the infinite lines through a1→a2 and b1→b2 cross, or null when they are
+ * parallel. Unlike `segSegIntersect` this does NOT clamp to the segments —
+ * finding the corner two lines would make IF extended is the whole point.
+ */
+function infiniteIntersect(a1: Vec2, a2: Vec2, b1: Vec2, b2: Vec2): Vec2 | null {
+  const rx = a2.x - a1.x;
+  const ry = a2.y - a1.y;
+  const sx = b2.x - b1.x;
+  const sy = b2.y - b1.y;
+  const denom = rx * sy - ry * sx;
+  if (Math.abs(denom) < 1e-10) return null;
+  const t = ((b1.x - a1.x) * sy - (b1.y - a1.y) * sx) / denom;
+  return { x: a1.x + t * rx, y: a1.y + t * ry };
+}
+
+/**
+ * A corner two lines WOULD have if they were extended (or trimmed back) to
+ * meet — for the pair that does not already share an endpoint.
+ *
+ * AutoCAD's FILLET works on lines that fall short of each other: it extends
+ * them to the arc, and with radius 0 extends them to a sharp corner, which is
+ * how a great many corners get closed. RapidCAM only ever offered a corner
+ * where two endpoints already coincided, so a pair of lines that nearly met
+ * could not be filleted at all — the reported gap.
+ *
+ * Two guards, doing different jobs. The CURSOR must be within the pick radius
+ * of the crossing — that is the ambiguity test, and it is what stops an
+ * unrelated pair whose extensions happen to meet somewhere else from being
+ * offered. Each line's near end must then be within a QUARTER OF ITS OWN
+ * LENGTH of that crossing — the reach test, which asks "do these two nearly
+ * meet?" in the only terms that make sense, their own.
+ *
+ * The reach was a screen distance first, and it was the wrong shape: the pick
+ * radius is 16px, which at a normal working zoom is under 5mm of world, so a
+ * gap you could plainly see did not qualify. Measured against the lines it
+ * needs no zoom and no tuning — and it excludes two long lines crossing at
+ * their middles for free, since each near end is then half a length away.
+ *
+ * It deliberately leaves out two long lines crossing in the middle. Which side
+ * of each to keep is genuinely ambiguous from one cursor position, and AutoCAD
+ * asks you to pick each line separately for exactly that reason.
+ *
+ * There is deliberately NO guard against a pair whose ends already coincide.
+ * One was written and removed: it could not change the answer, because their
+ * intersection IS that shared point, so it skipped work to produce the same
+ * corner. Only reachable at all when the caller's coincident search missed the
+ * pair, and correct when it happens.
+ */
+function findVirtualCorner(worldPos: Vec2, doc: CADDocument, thresh: number): LineCorner | null {
+  const lines: LineEntity[] = [];
+  for (const ent of doc.entities) {
+    if (ent instanceof LineEntity && !ent.isConstruction) lines.push(ent);
+  }
+
+  /** The end of `l` nearest `P`, if `P` is within reach of it. */
+  const reach = (l: LineEntity, P: Vec2): "a" | "b" | null => {
+    const da = dist(P, l.a);
+    const db = dist(P, l.b);
+    const limit = dist(l.a, l.b) / 4;
+    const d = Math.min(da, db);
+    return d <= limit ? (da <= db ? "a" : "b") : null;
+  };
+
+  let best: { corner: LineCorner; d: number } | null = null;
+  for (let i = 0; i < lines.length; i++) {
+    for (let j = i + 1; j < lines.length; j++) {
+      const l1 = lines[i];
+      const l2 = lines[j];
+      const P = infiniteIntersect(l1.a, l1.b, l2.a, l2.b);
+      if (!P) continue; // parallel: no corner to make
+      const d = dist(worldPos, P);
+      if (d >= thresh) continue;
+      const key1 = reach(l1, P);
+      const key2 = reach(l2, P);
+      if (!key1 || !key2) continue;
+      const A = { line: l1, key: key1 };
+      const B = { line: l2, key: key2 };
+      if (!best || d < best.d) {
+        best = {
+          corner: {
+            kind: "line",
+            line1: A.line,
+            key1: A.key,
+            line2: B.line,
+            key2: B.key,
+            pos: P,
+          },
+          d,
+        };
+      }
+    }
+  }
+  return best?.corner ?? null;
+}
+
+
 /** The corner point and the two unit directions leading away from it, with leg lengths. */
 export interface CornerDirs {
   P: Vec2;
@@ -275,6 +378,14 @@ export function findCorner(worldPos: Vec2, doc: CADDocument, scale: number): Cor
         }
       }
     }
+  }
+
+  // Lines that do not meet yet, but would if extended — see findVirtualCorner.
+  // Only as a FALLBACK: two endpoints that already coincide are an unambiguous
+  // corner, and a nearby pair of extensions must never outrank one.
+  if (!best) {
+    const virt = findVirtualCorner(worldPos, doc, thresh);
+    if (virt) best = { corner: virt, d: dist(worldPos, virt.pos) };
   }
 
   // Polyline vertices
@@ -382,6 +493,28 @@ export function dropCornerJoin(doc: CADDocument, corner: LineCorner): void {
  * Constrain the inserted entity's two ends to the legs it bridges, so the
  * rounded/bevelled corner survives the next solve as one connected chain.
  */
+/**
+ * Bring both legs to the corner point and pin them together — AutoCAD's FILLET
+ * with radius 0, which is how a great many corners get closed.
+ *
+ * There is no arc, so the corner point IS both tangent points, and the two ends
+ * become one. The coincidence is what makes it a corner rather than two lines
+ * that merely touch: drag either line afterwards and the join holds.
+ */
+export function closeCorner(doc: CADDocument, corner: LineCorner): void {
+  trimCornerLegs(corner, corner.pos, corner.pos);
+  doc.addConstraint({
+    id: `corner-close-${corner.line1.id}-${corner.line2.id}`,
+    type: "coincident",
+    points: [
+      { entityId: corner.line1.id, key: corner.key1 },
+      { entityId: corner.line2.id, key: corner.key2 },
+    ],
+    entities: [],
+    params: [],
+  });
+}
+
 export function joinCornerEnds(
   doc: CADDocument,
   corner: LineCorner,

@@ -199,16 +199,18 @@ describe("a typed zero means \"make this corner sharp\"", () => {
     expect(r.cornerRadii[0]).toBe(0);
   });
 
-  it("says why it cannot clear a corner between two loose lines", () => {
-    // That fillet was surgery: the arc is its own entity, and the two legs were
-    // trimmed. There is no stored value for a zero to clear.
+  it("says why it cannot close a corner whose lines already meet", () => {
+    // Zero on two loose lines means "bring them together and join them". These
+    // two are already together, so there is nothing for it to do — and no
+    // stored value to clear either, since that fillet was surgery and the arc
+    // is its own entity.
     const doc = new CADDocument({ width: 200, height: 200 });
     doc.add(new LineEntity({ x: 20, y: 40 }, { x: 60, y: 40 }));
     doc.add(new LineEntity({ x: 60, y: 40 }, { x: 60, y: 80 }));
     const { ctx, said, type } = makeCtx(doc);
     clickCorner(new FilletTool(), ctx, { x: 60, y: 40 });
     expect(type("0")).toBe(false);
-    expect(said.join(" ")).toMatch(/already rounded/i);
+    expect(said.join(" ")).toMatch(/already meet/i);
   });
 
   it("still says nothing for a drag that ended back at zero", () => {

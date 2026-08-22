@@ -28,6 +28,8 @@ import {
   type Corner,
   type CornerDirs,
   cornerAngle,
+  closeCorner,
+  cornerLegsMeet,
   cornerValueFits,
   dropCornerJoin,
   findCorner,
@@ -126,6 +128,13 @@ function applyFillet(corner: Corner, radius: number, doc: CADDocument): boolean 
   if (corner.kind === "rect") return setRectCorner(corner, radius, "round");
   if (corner.kind === "poly") return setPolyCorner(corner, radius, "round");
 
+  // Radius 0: no arc to be tangent to, so the corner point is both tangent
+  // points. AutoCAD's way of joining two lines that do not quite meet.
+  if (radius === 0) {
+    closeCorner(doc, corner);
+    return true;
+  }
+
   const dirs = getCornerDirs(corner);
   if (!dirs) return false;
   const geo = computeGeo(dirs, radius);
@@ -196,8 +205,14 @@ function check(corner: Corner, radius: number): { ok: boolean; why?: string } {
   // field that swallows what you typed. Callers that mean "no gesture" (a drag
   // that went nowhere) filter the value before asking.
   if (radius === 0) {
-    return corner.kind === "line"
-      ? { ok: false, why: "These lines are already rounded — undo, or delete the arc." }
+    // On a shape, zero clears the stored corner. On two loose lines it means
+    // AutoCAD's FILLET-radius-0: bring both legs to the corner and join them —
+    // real work, unless they already meet there, when there is nothing to do
+    // and no stored value to clear either (that fillet was surgery; the arc is
+    // its own entity now).
+    if (corner.kind !== "line") return { ok: true };
+    return cornerLegsMeet(corner)
+      ? { ok: false, why: "These lines already meet here — undo, or delete the arc." }
       : { ok: true };
   }
   if (!cornerValueFits(corner, radius))

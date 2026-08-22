@@ -24,6 +24,8 @@ import {
   type Corner,
   type CornerDirs,
   cornerAngle,
+  closeCorner,
+  cornerLegsMeet,
   cornerValueFits,
   dropCornerJoin,
   findCorner,
@@ -87,6 +89,13 @@ function applyChamfer(corner: Corner, distance: number, doc: CADDocument): boole
   if (corner.kind === "rect") return setRectCorner(corner, distance, "chamfer");
   if (corner.kind === "poly") return setPolyCorner(corner, distance, "chamfer");
 
+  // Distance 0: no bevel to cut, so the corner point is both ends. Same as
+  // FILLET radius 0 — see closeCorner.
+  if (distance === 0) {
+    closeCorner(doc, corner);
+    return true;
+  }
+
   const dirs = getCornerDirs(corner);
   if (!dirs) return false;
   const geo = computeGeo(dirs, distance);
@@ -118,8 +127,14 @@ function check(corner: Corner, distance: number): { ok: boolean; why?: string } 
   // field that swallows what you typed. Callers that mean "no gesture" (a drag
   // that went nowhere) filter the value before asking.
   if (distance === 0) {
-    return corner.kind === "line"
-      ? { ok: false, why: "These lines are already bevelled — undo, or delete the arc." }
+    // On a shape, zero clears the stored corner. On two loose lines it means
+    // AutoCAD's FILLET-radius-0: bring both legs to the corner and join them —
+    // real work, unless they already meet there, when there is nothing to do
+    // and no stored value to clear either (that fillet was surgery; the arc is
+    // its own entity now).
+    if (corner.kind !== "line") return { ok: true };
+    return cornerLegsMeet(corner)
+      ? { ok: false, why: "These lines already meet here — undo, or delete the arc." }
       : { ok: true };
   }
   if (!cornerValueFits(corner, distance))

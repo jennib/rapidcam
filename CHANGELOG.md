@@ -10,6 +10,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Fillet and chamfer reach two lines that don't meet yet.** They used to
+  require a corner that already existed — two endpoints sitting on top of each
+  other — so a pair of lines that nearly met, or that ran slightly past each
+  other, could not be filleted at all. Hover where they *would* cross and the
+  corner is offered: the legs grow or get trimmed back to the tangent points,
+  whichever is needed.
+
+  **Radius 0 closes the corner outright**, which is AutoCAD's way of joining two
+  lines and how a great many corners get made. The two ends meet and are pinned
+  together with a coincidence, so the join survives being dragged — two lines
+  that merely touch come apart the moment either one moves.
+
+  It offers the corner you can see, not one two metres away: the cursor has to
+  be on the crossing, and each line's near end has to be within a quarter of
+  that line's own length of it. Two long lines crossing at their middles are
+  left alone — which side of each to keep is genuinely ambiguous from one cursor
+  position, which is why AutoCAD asks you to pick each line separately.
+
 - **Select Other: reach the object underneath.** Where a line crosses a circle,
   a click always took the topmost and repeat clicks never stepped past it, so
   the one underneath could not be selected there and nothing on the canvas said
