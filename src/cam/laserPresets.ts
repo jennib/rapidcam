@@ -33,6 +33,20 @@ const STORAGE_KEY = StorageKeys.laserPresets;
  */
 export type LaserPresetKind = "cut" | "engrave" | "score";
 
+/**
+ * Which kind of recipe an operation's type wants.
+ *
+ * One mapping, because two places ask: the laser section of the toolpath dialog
+ * (offering only presets tuned for the job being edited) and the capture button
+ * on an operation's card. If they disagreed, a preset saved from a card would
+ * be invisible in the picker that should offer it.
+ */
+export function presetKindForOpType(type: string): LaserPresetKind {
+  if (type === "engrave") return "engrave";
+  if (type === "score") return "score";
+  return "cut";
+}
+
 export interface LaserPreset {
   id: string;
   name: string;

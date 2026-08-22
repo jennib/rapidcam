@@ -10,6 +10,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Save a material preset straight from a toolpath.** A laser toolpath card now
+  has a bookmark button that stores its power, speed and passes as a reusable
+  recipe. This closes the Material Test loop: running one engraves a grid whose
+  squares are labelled with their own settings, and each square *is* a toolpath
+  named to match its label (`P80% F300`) — so you burn the grid, look at the
+  board, find the square that worked, and save the card with that name. The last
+  step used to be reading the numbers off the board and typing them in again.
+
+  It records what the beam **actually ran**: a toolpath on a layer with its own
+  power and speed is saved with the layer's numbers, not the ones sitting unused
+  on the operation.
+
 - **Fillet and chamfer reach two lines that don't meet yet.** They used to
   require a corner that already existed — two endpoints sitting on top of each
   other — so a pair of lines that nearly met, or that ran slightly past each

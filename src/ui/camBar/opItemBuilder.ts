@@ -7,7 +7,10 @@ import { opPatternTargetCount } from "../../cam/patternExpand";
 import { shareReliefImage } from "../../cam/reliefOps";
 import { formatDuration } from "../../cam/timeEstimate";
 import { type CAMOperation, DEFAULTS, resolveOpLaser } from "../../cam/types";
+import { addPreset, newPresetId, presetKindForOpType } from "../../cam/laserPresets";
 import { formatFeed, formatLength } from "../../core/units";
+import { promptDialog } from "../modal";
+import { toast } from "../toast";
 import type { CADDocument } from "../../model/document";
 import { getBeamLayer } from "./dialog/dialogDom";
 import type { OpEstimateManager } from "./opEstimateManager";
@@ -368,9 +371,58 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     `</svg>`;
   delBtn.addEventListener("click", () => onDeleteOp(op));
 
+  /**
+   * Capture this toolpath's beam settings as a reusable material preset.
+   *
+   * Closes the Material Test loop. Running one engraves a grid whose squares
+   * are labelled with their own power and speed — and each square IS an
+   * operation, named to match its label (`P80% F300`). So you burn the grid,
+   * look at the board, find the square that worked, and save the card with that
+   * name. Without this the last step was reading the numbers off the board and
+   * typing them in again, which is exactly the friction a preset exists to
+   * remove.
+   *
+   * Captured from `beam`, not `op`: an operation on a layer that carries a beam
+   * recipe is CUT with the layer's numbers, and its own fields are whatever they
+   * happened to be. Saving those would record a recipe that was never run.
+   */
+  const presetBtn = document.createElement("button");
+  presetBtn.className = "tp-icon-btn";
+  presetBtn.title = "Save this toolpath's power, speed and passes as a material preset";
+  presetBtn.innerHTML =
+    `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">` +
+    `<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>` +
+    `</svg>`;
+  presetBtn.addEventListener("click", async () => {
+    const name = (
+      await promptDialog({
+        title: "Save Material Preset",
+        label: "Preset name",
+        initial: op.name?.trim() || `${presetKindForOpType(op.type)} preset`,
+      })
+    )?.trim();
+    if (!name) return;
+    addPreset({
+      id: newPresetId(),
+      name,
+      kind: presetKindForOpType(op.type),
+      feedrate: beam.feedrate,
+      laserPower: beam.laserPower ?? DEFAULTS.laserPower,
+      laserPasses: beam.laserPasses ?? DEFAULTS.laserPasses,
+      kerfWidth: beam.kerfWidth,
+      airAssist: beam.airAssist,
+    });
+    toast(`Saved preset "${name}"`);
+  });
+
   // Actions live at the right of the summary row.
   const actions = document.createElement("div");
   actions.className = "tp-op-actions";
+  // Laser only, and only for the types a beam actually cuts — the same three
+  // the beam-settings summary above is written for.
+  if (doc.isLaser && (op.type === "profile" || op.type === "engrave" || op.type === "score")) {
+    actions.appendChild(presetBtn);
+  }
   actions.appendChild(dlBtn);
   actions.appendChild(editBtn);
   actions.appendChild(delBtn);

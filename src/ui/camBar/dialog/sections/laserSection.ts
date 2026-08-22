@@ -14,6 +14,7 @@ import {
 import {
   type LaserPreset,
   type LaserPresetKind,
+  presetKindForOpType,
   presetsFor,
   addPreset,
   newPresetId,
@@ -301,8 +302,10 @@ export function buildLaserSection(
   // roughly five times the power it wants. Inserted above the fields it fills
   // in, and the inputs are repopulated on apply (the same repopulate-on-load
   // contract `applyToolDef` uses for the tool library).
-  const presetKind = (): LaserPresetKind =>
-    state.combo === "engrave" ? "engrave" : state.combo === "score" ? "score" : "cut";
+  // Shared with the capture button on an operation's card — see
+  // presetKindForOpType. If the two disagreed, a preset saved from a card would
+  // not appear in the picker that ought to offer it.
+  const presetKind = (): LaserPresetKind => presetKindForOpType(state.combo);
 
   const applyPreset = (p: LaserPreset): void => {
     state.feedrate = p.feedrate;
