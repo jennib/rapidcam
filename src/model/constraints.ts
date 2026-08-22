@@ -346,7 +346,53 @@ export function constraintResiduals(c: Constraint, geo: Geo): number[] {
     }
     case "fixed":
       return []; // enforced by removing DOFs, not by an equation
+    // A type this build does not know — a hand- or AI-authored file with a
+    // typo, or one from a later RapidCAM. `c.type` is typed, so this is
+    // unreachable from our own code; runtime data is under no such obligation.
+    // Without it the switch fell off the end and returned `undefined`, and the
+    // solver's `for (const v of constraintResiduals(...))` THREW on it — one
+    // bad word in a file and the whole document stopped solving. Contributing
+    // nothing is what a dangling point reference already does above.
+    default:
+      return [];
   }
+}
+
+/**
+ * Every constraint type this build can turn into equations.
+ *
+ * A `Record<ConstraintType, true>` so a new member of the union that nobody
+ * adds here is a COMPILE error rather than a file reporting its own
+ * constraints as unreadable.
+ */
+const KNOWN_CONSTRAINT_TYPES: ReadonlySet<string> = new Set(
+  Object.keys({
+    coincident: true,
+    horizontal: true,
+    vertical: true,
+    parallel: true,
+    perpendicular: true,
+    equal: true,
+    concentric: true,
+    pointOnLine: true,
+    tangent: true,
+    pointOnArc: true,
+    pointOnCircle: true,
+    symmetric: true,
+    collinear: true,
+    midpoint: true,
+    angle: true,
+    fixedPoint: true,
+    center: true,
+    fixed: true,
+  } satisfies Record<ConstraintType, true>),
+);
+
+/** Constraint types in `list` this build cannot read, by name. */
+export function unreadableConstraintTypes(list: readonly { type?: string }[]): string[] {
+  const bad = new Set<string>();
+  for (const c of list) if (!KNOWN_CONSTRAINT_TYPES.has(String(c.type))) bad.add(String(c.type));
+  return [...bad].sort();
 }
 
 /** Signed angle (radians, range −π..π) from l1's direction to l2's direction. */

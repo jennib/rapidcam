@@ -312,6 +312,7 @@ export function builtinContext(doc: CADDocument): StockContext {
   };
 }
 import {
+  type EntityType,
   Entity,
   type EntityId,
   type SnapPoint,
@@ -743,6 +744,53 @@ export interface CanvasSize {
 }
 
 type ChangeListener = () => void;
+
+/**
+ * Entity types this build can revive — every arm of `restore`'s switch.
+ *
+ * Built from a `Record<EntityType, true>` so adding a member to the union
+ * without adding it here is a COMPILE error, not a build that reports its own
+ * geometry as unreadable.
+ */
+const KNOWN_ENTITY_TYPES: ReadonlySet<string> = new Set(
+  Object.keys({
+    line: true,
+    circle: true,
+    rectangle: true,
+    polyline: true,
+    arc: true,
+    bezier: true,
+    point: true,
+    text: true,
+    image: true,
+  } satisfies Record<EntityType, true>),
+);
+
+/**
+ * Entity types in `entities` this build cannot revive, by name.
+ *
+ * The same story as `unreadableDimensionTypes`: a hand- or AI-authored `.rcam`
+ * with a typo (File → Open does not schema-validate), or a file from a later
+ * RapidCAM. Such geometry cannot be drawn or cut, and saying so beats it
+ * vanishing — quietly, and permanently on the next save.
+ */
+/** True when any part of an entity's extent is NaN — corrupt numbers, not an empty shape. */
+function hasNaNBounds(e: Entity): boolean {
+  try {
+    const b = e.bounds();
+    return (
+      Number.isNaN(b.min.x) || Number.isNaN(b.min.y) || Number.isNaN(b.max.x) || Number.isNaN(b.max.y)
+    );
+  } catch {
+    return true; // it could not even measure itself
+  }
+}
+
+export function unreadableEntityTypes(entities: readonly { type?: string }[]): string[] {
+  const bad = new Set<string>();
+  for (const e of entities) if (!KNOWN_ENTITY_TYPES.has(String(e.type))) bad.add(String(e.type));
+  return [...bad].sort();
+}
 
 export class CADDocument {
   canvas: CanvasSize;
@@ -1694,7 +1742,8 @@ export class CADDocument {
     // Legacy image direct-drive formulas (widthExpr/heightExpr/angleExpr) migrated
     // to scalar bindings during entity restore; merged into `bindings` below.
     const legacyImageBindings: ScalarBinding[] = [];
-    this.entities = s.entities.map((es): Entity => {
+    this.entities = s.entities
+      .map((es): Entity | undefined => {
       let e: Entity;
       switch (es.type) {
         case "line": {
@@ -1810,8 +1859,24 @@ export class CADDocument {
             ? es.fixtureHeight
             : undefined;
       }
-      return e!;
-    });
+      // Geometry that is not a number cannot be drawn, measured or cut, and it
+      // does not stay in its own lane: a NaN coordinate becomes a NaN residual
+      // and the whole document stops converging, which the status bar then
+      // reports as a conflict in geometry that is fine. `{"x": null}` in a
+      // hand-authored file is all it takes.
+      //
+      // NaN only — NOT infinite. An empty polyline's bounds are ±Infinity and
+      // that is an ordinary empty shape, not corruption.
+      if (e && hasNaNBounds(e)) return undefined;
+      return e;
+    })
+      // A type this build does not know leaves `e` undefined — a hand- or
+      // AI-authored file with a typo, or one written by a later RapidCAM. The
+      // `if (e)` above already declined to touch it; without this filter it
+      // still landed in `entities` as a HOLE, and the first thing downstream to
+      // read `.id` off it threw. Dropped instead, and named on load by
+      // `unreadableEntityTypes` so the file gets the blame rather than the app.
+      .filter((e): e is Entity => e !== undefined);
 
     for (const g of s.groups ?? []) {
       updateCounter(g.id);

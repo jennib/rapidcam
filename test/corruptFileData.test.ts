@@ -1,0 +1,146 @@
+/**
+ * A `.rcam` this build cannot fully read must lose only the parts it cannot
+ * read — never the document.
+ *
+ * `File → Open` does not validate against the schema (that check lives on the
+ * AI-assistant path), so a hand- or AI-authored file with a typo, or one from a
+ * later RapidCAM, arrives intact and is trusted. Three ways that used to go
+ * wrong, all found by probing after the same defect was fixed for dimensions:
+ *
+ *   unknown CONSTRAINT type → `constraintResiduals` fell off the end of its
+ *     switch and returned undefined, and the solver's
+ *     `for (const v of constraintResiduals(...))` THREW on it. One bad word in
+ *     a file and the whole document stopped solving.
+ *   unknown ENTITY type → `restore`'s switch left `e` undefined and `return e!`
+ *     put a HOLE in `doc.entities`; the first thing downstream to read `.id`
+ *     off it threw.
+ *   non-numeric GEOMETRY → a coordinate that is a string or missing becomes
+ *     NaN, which becomes a NaN residual, and the document stops converging —
+ *     reported in the status bar as a conflict in geometry that is fine.
+ */
+import { describe, expect, it } from "vitest";
+import { applyFile } from "../src/io/fileio";
+import { unreadableConstraintTypes } from "../src/model/constraints";
+import { CADDocument, unreadableEntityTypes } from "../src/model/document";
+import { LineEntity } from "../src/model/entities";
+import { solve } from "../src/solver/solver";
+
+const file = (entities: unknown[], constraints: unknown[] = []) =>
+  ({
+    version: 3,
+    canvas: { width: 200, height: 160 },
+    displayUnit: "mm",
+    layers: [{ id: "layer-0", name: "Default", color: "#cdd2da", visible: true, locked: false }],
+    activeLayerId: "layer-0",
+    entities,
+    constraints,
+    dimensions: [], variables: [], bindings: [], patterns: [], operations: [],
+  }) as never;
+const line = (id: string, ax: number, ay: number, bx: number, by: number) => ({
+  type: "line", id, a: { x: ax, y: ay }, b: { x: bx, y: by },
+  isConstruction: false, layerId: "layer-0",
+});
+const ids = (doc: CADDocument) => doc.entities.map((e) => e.id).filter((i) => i !== "__origin__");
+
+describe("a constraint type this build cannot read", () => {
+  function docWithAlienConstraint(): CADDocument {
+    const doc = new CADDocument({ width: 200, height: 160 });
+    const a = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 100, y: 0 }));
+    const b = doc.add(new LineEntity({ x: 0, y: 50 }, { x: 100, y: 60 }));
+    doc.constraints.push({
+      id: "x1", type: "from-the-future" as never, points: [], entities: [a.id, b.id], params: [],
+    });
+    return doc;
+  }
+
+  it("does not stop the document solving", () => {
+    // It used to THROW — `for (const v of undefined)` — taking the solve with it.
+    const doc = docWithAlienConstraint();
+    expect(() => solve(doc)).not.toThrow();
+    expect(solve(doc).converged).toBe(true);
+  });
+
+  it("constrains nothing, so the DOF is what it would be without it", () => {
+    const doc = docWithAlienConstraint();
+    const plain = new CADDocument({ width: 200, height: 160 });
+    plain.add(new LineEntity({ x: 0, y: 0 }, { x: 100, y: 0 }));
+    plain.add(new LineEntity({ x: 0, y: 50 }, { x: 100, y: 60 }));
+    expect(solve(doc).dof).toBe(solve(plain).dof);
+  });
+
+  it("is reported by name, so the file gets the blame", () => {
+    expect(unreadableConstraintTypes([{ type: "from-the-future" }, { type: "parallel" }])).toEqual([
+      "from-the-future",
+    ]);
+  });
+
+  it("says nothing about a document whose constraints are all readable", () => {
+    // The positive control: a check that fires on everything is no check.
+    expect(unreadableConstraintTypes([{ type: "parallel" }, { type: "coincident" }])).toEqual([]);
+  });
+});
+
+describe("an entity type this build cannot read", () => {
+  it("is dropped, and the rest of the file still opens", () => {
+    // It used to leave `undefined` in `entities`; the first `.id` downstream threw.
+    const doc = new CADDocument({ width: 200, height: 160 });
+    expect(() =>
+      applyFile(doc, file([line("ok", 0, 0, 50, 0), { type: "hypercube", id: "h", layerId: "layer-0" }])),
+    ).not.toThrow();
+    expect(ids(doc)).toEqual(["ok"]);
+    expect(solve(doc).converged).toBe(true);
+  });
+
+  it("is reported by name — read from the FILE, since restore drops it", () => {
+    expect(unreadableEntityTypes([{ type: "line" }, { type: "hypercube" }])).toEqual(["hypercube"]);
+    expect(unreadableEntityTypes([{ type: "line" }, { type: "circle" }])).toEqual([]);
+  });
+});
+
+describe("geometry that is not a number", () => {
+  it("drops an entity whose coordinate is a string, and keeps the document solving", () => {
+    const doc = new CADDocument({ width: 200, height: 160 });
+    applyFile(
+      doc,
+      file([
+        line("ok", 0, 0, 50, 0),
+        { type: "line", id: "str", a: { x: "8mm", y: 0 }, b: { x: 50, y: 40 }, layerId: "layer-0" },
+      ]),
+    );
+    expect(ids(doc)).toEqual(["ok"]);
+    expect(solve(doc).converged).toBe(true);
+  });
+
+  it("drops an entity missing a coordinate entirely", () => {
+    const doc = new CADDocument({ width: 200, height: 160 });
+    applyFile(doc, file([line("ok", 0, 0, 50, 0), { type: "line", id: "gone", b: { x: 50, y: 40 }, layerId: "layer-0" }]));
+    expect(ids(doc)).toEqual(["ok"]);
+  });
+
+  it("keeps an empty polyline — ±Infinity bounds are an empty shape, not corruption", () => {
+    // The distinction the guard turns on. Dropping every non-finite extent
+    // would take ordinary empty geometry with it.
+    const doc = new CADDocument({ width: 200, height: 160 });
+    applyFile(
+      doc,
+      file([{ type: "polyline", id: "empty", points: [], vertexIds: [], closed: false, layerId: "layer-0" }]),
+    );
+    expect(ids(doc)).toEqual(["empty"]);
+  });
+
+  it("KNOWN LIMIT: a null coordinate loads as 0 rather than being dropped", () => {
+    // JSON has no NaN, so `{"x": null}` coerces to 0 in arithmetic and the
+    // geometry lands silently in the wrong place instead of being caught. The
+    // finiteness guard cannot see it, and catching it needs per-field
+    // validation on open — the schema-validate-on-open job, not this one.
+    // Pinned so the limit is a decision rather than a surprise.
+    const doc = new CADDocument({ width: 200, height: 160 });
+    applyFile(doc, file([{ type: "line", id: "nul", a: { x: null, y: 0 }, b: { x: 50, y: 40 }, layerId: "layer-0" }]));
+    expect(ids(doc)).toEqual(["nul"]);
+    const l = doc.entities.find((e) => e.id === "nul") as LineEntity;
+    // The null is STORED as null and coerces to 0 wherever it is used, so the
+    // extent comes out finite and the guard has nothing to catch.
+    expect(l.a.x).toBe(null);
+    expect(Number.isNaN(l.bounds().min.x)).toBe(false);
+  });
+});

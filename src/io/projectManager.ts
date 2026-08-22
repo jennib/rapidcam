@@ -4,10 +4,12 @@ import {
   ORIGIN_ENTITY_ID,
   deriveSheet,
   isRotary,
+  unreadableEntityTypes,
 } from "../model/document";
 import { getBed } from "../core/prefs";
 import { History } from "../model/history";
 import { unreadableDimensionTypes } from "../model/dimensions";
+import { unreadableConstraintTypes } from "../model/constraints";
 import { openFile, saveFile, applyFile, serializeDoc, pushRecent } from "./fileio";
 import { exportSvg } from "./svgExport";
 import { importSvg } from "./svgImport";
@@ -390,7 +392,7 @@ export class ProjectManager {
     this.updateTitle();
     this.warnMissingFonts();
     this.warnMissingImages();
-    this.warnUnreadableDimensions();
+    this.warnUnreadableContent(file);
     return true;
   }
 
@@ -421,7 +423,7 @@ export class ProjectManager {
     this.markClean();
     this.warnMissingFonts();
     this.warnMissingImages();
-    this.warnUnreadableDimensions();
+    this.warnUnreadableContent(file);
   }
 
   /**
@@ -460,13 +462,24 @@ export class ProjectManager {
    * follows: this is one sentence about the document, not a list to work
    * through with the report still on screen.
    */
-  private warnUnreadableDimensions(): void {
-    const types = unreadableDimensionTypes(this.doc.dimensions);
-    if (types.length === 0) return;
+  private warnUnreadableContent(file: RcamFile): void {
+    // Entities are read from the FILE, not the document: an unreadable one is
+    // dropped during restore, so by the time the doc exists there is nothing
+    // left to count. Dimensions survive restore, so they are read from the doc.
+    const kinds: string[] = [];
+    const ents = unreadableEntityTypes((file.entities ?? []) as { type?: string }[]);
+    const cons = unreadableConstraintTypes((file.constraints ?? []) as { type?: string }[]);
+    const dims = unreadableDimensionTypes(this.doc.dimensions);
+    if (ents.length) kinds.push(`geometry (${ents.join(", ")})`);
+    if (cons.length) kinds.push(`constraints (${cons.join(", ")})`);
+    if (dims.length) kinds.push(`dimensions (${dims.join(", ")})`);
+    if (kinds.length === 0) return;
+    // One sentence about the whole document, so a toast rather than the font
+    // report's showError — and 10s, because the next save bakes the loss in.
     toast(
-      `This file has ${types.length === 1 ? "a dimension" : "dimensions"} this version can't ` +
-        `read (${types.join(", ")}) — ${types.length === 1 ? "it is" : "they are"} not drawn ` +
-        "and will be lost on the next save. It may have been made by a newer RapidCAM.",
+      `This file has ${kinds.join(" and ")} this version can't read. ` +
+        "They are not drawn and will be lost on the next save. " +
+        "It may have been made by a newer RapidCAM.",
       10000,
     );
   }
@@ -994,7 +1007,7 @@ export class ProjectManager {
       this.markClean();
       this.warnMissingFonts();
       this.warnMissingImages();
-      this.warnUnreadableDimensions();
+      this.warnUnreadableContent(data);
     } catch (e) {
       console.error("Failed to restore draft:", e);
       this.isDocumentLoading = false;
