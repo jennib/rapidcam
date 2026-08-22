@@ -21,7 +21,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ConstraintBar } from "../src/ui/constraintBar";
 import { CADDocument } from "../src/model/document";
-import { CircleEntity, type Entity, LineEntity } from "../src/model/entities";
+import { CircleEntity, LineEntity } from "../src/model/entities";
 import { solve } from "../src/solver/solver";
 
 function mount(doc: CADDocument) {
@@ -65,19 +65,21 @@ function select(doc: CADDocument, ids: string[]): void {
 describe("what the bar offers depends on the selection", () => {
   let doc: CADDocument;
   let ui: ReturnType<typeof mount>;
+  let lineA: string;
+  let lineB: string;
+  let circ1: string;
+  let circ2: string;
 
   beforeEach(() => {
     document.body.innerHTML = "";
     doc = new CADDocument({ width: 220, height: 160 });
-    const mk = <T extends Entity>(e: T, id: string): T => {
-      const added = doc.add(e) as T;
-      added.id = id;
-      return added;
-    };
-    mk(new LineEntity({ x: 20, y: 40 }, { x: 120, y: 40 }), "a");
-    mk(new LineEntity({ x: 30, y: 90 }, { x: 140, y: 110 }), "b");
-    mk(new CircleEntity({ x: 60, y: 130 }, 20), "c1");
-    mk(new CircleEntity({ x: 160, y: 60 }, 30), "c2");
+    // `Entity.id` is readonly, so take the ids the document assigns rather
+    // than naming them — the tests only need to say WHICH entities, not what
+    // they are called.
+    lineA = doc.add(new LineEntity({ x: 20, y: 40 }, { x: 120, y: 40 })).id;
+    lineB = doc.add(new LineEntity({ x: 30, y: 90 }, { x: 140, y: 110 })).id;
+    circ1 = doc.add(new CircleEntity({ x: 60, y: 130 }, 20)).id;
+    circ2 = doc.add(new CircleEntity({ x: 160, y: 60 }, 30)).id;
     ui = mount(doc);
   });
 
@@ -89,12 +91,12 @@ describe("what the bar offers depends on the selection", () => {
   });
 
   it("offers a single line only what one line can take", () => {
-    select(doc, ["a"]);
+    select(doc, [lineA]);
     expect(ui.offered()).toEqual(["Horizontal", "Vertical", "Fix"]);
   });
 
   it("offers two lines the pair constraints, and nothing circular", () => {
-    select(doc, ["a", "b"]);
+    select(doc, [lineA, lineB]);
     const o = ui.offered();
     expect(o).toContain("Parallel");
     expect(o).toContain("Perpendicular");
@@ -104,7 +106,7 @@ describe("what the bar offers depends on the selection", () => {
   });
 
   it("offers two circles the circular ones, and nothing about angle", () => {
-    select(doc, ["c1", "c2"]);
+    select(doc, [circ1, circ2]);
     const o = ui.offered();
     expect(o).toContain("Concentric");
     expect(o).toContain("Tangent");
@@ -119,28 +121,28 @@ describe("what the bar offers depends on the selection", () => {
 describe("the bar refuses out loud", () => {
   let doc: CADDocument;
   let ui: ReturnType<typeof mount>;
+  let lineA: string;
+  let lineB: string;
 
   beforeEach(() => {
     document.body.innerHTML = "";
     doc = new CADDocument({ width: 220, height: 160 });
-    const a = doc.add(new LineEntity({ x: 20, y: 40 }, { x: 120, y: 40 }));
-    const b = doc.add(new LineEntity({ x: 30, y: 90 }, { x: 140, y: 110 }));
-    a.id = "a";
-    b.id = "b";
+    lineA = doc.add(new LineEntity({ x: 20, y: 40 }, { x: 120, y: 40 })).id;
+    lineB = doc.add(new LineEntity({ x: 30, y: 90 }, { x: 140, y: 110 })).id;
     ui = mount(doc);
   });
 
   it("applies a constraint that fits, and says it did", () => {
-    select(doc, ["a", "b"]);
+    select(doc, [lineA, lineB]);
     ui.click("Parallel");
     expect(doc.constraints.map((c) => c.type)).toEqual(["parallel"]);
     expect(ui.msg()).toMatch(/added parallel/i);
   });
 
   it("names the SAME constraint twice as already implied, and adds nothing", () => {
-    select(doc, ["a", "b"]);
+    select(doc, [lineA, lineB]);
     ui.click("Parallel");
-    select(doc, ["a", "b"]);
+    select(doc, [lineA, lineB]);
     ui.click("Parallel");
 
     expect(doc.constraints).toHaveLength(1); // still just the one
@@ -148,9 +150,9 @@ describe("the bar refuses out loud", () => {
   });
 
   it("names a CONTRADICTING constraint as a conflict, and adds nothing", () => {
-    select(doc, ["a", "b"]);
+    select(doc, [lineA, lineB]);
     ui.click("Parallel");
-    select(doc, ["a", "b"]);
+    select(doc, [lineA, lineB]);
     ui.click("Perpendicular");
 
     // Two lines cannot be both. The refusal is what keeps the sketch solvable.
@@ -162,9 +164,9 @@ describe("the bar refuses out loud", () => {
     // The convention worth not losing: disabled means "wrong shape of
     // selection", not "would over-define". Fusion draws the same line, because
     // whether a sketch is over-defined cannot be read off the entity types.
-    select(doc, ["a", "b"]);
+    select(doc, [lineA, lineB]);
     ui.click("Parallel");
-    select(doc, ["a", "b"]);
+    select(doc, [lineA, lineB]);
     expect(ui.button("Perpendicular")?.disabled).toBe(false);
     expect(ui.offered()).toContain("Parallel");
   });
