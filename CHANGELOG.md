@@ -10,6 +10,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Select Other: reach the object underneath.** Where a line crosses a circle,
+  a click always took the topmost and repeat clicks never stepped past it, so
+  the one underneath could not be selected there and nothing on the canvas said
+  so. Rest the cursor on overlapping geometry and a small list of everything
+  under it appears; hovering a row highlights that object on the canvas, and
+  clicking picks it. Modelled on Fusion's picker rather than AutoCAD's
+  Shift+Space, because a hidden chord nobody discovers is barely better than no
+  cycling at all — and this is exactly the moment someone is stuck.
+
+  It waits for the cursor to come to rest, so it never flickers up while you are
+  travelling across a busy sketch, it never appears where there is only one
+  thing to pick, and only the Select tool offers it — every other tool is
+  mid-gesture. A plain click is unchanged: it still takes the topmost.
+
 - **Fullscreen mode toggle.** Added a fullscreen button (`⛶`) to the top header
   bar to toggle the browser into fullscreen mode.
 

@@ -38,6 +38,8 @@ import type { Bounds, Entity, EntityId } from "./model/entities";
 import { nextId } from "./model/ids";
 import { varMap } from "./model/variables";
 import { SolveCoordinator, type SolveSinks } from "./shell/solveCoordinator";
+import { SELECT_OTHER_DELAY_MS, showSelectOther } from "./ui/selectOther";
+import { describeEntity } from "./ui/designTree";
 import {
   constraintJacobianRankChange,
   type EntityStatusMap,
@@ -149,6 +151,11 @@ export class App {
 
   private currentSnap: SnapResult["snap"] = null;
   private currentHover: EntityId | null = null;
+  /** Open Select Other list, and the timer waiting to open one. */
+  private selectOtherClose: (() => void) | null = null;
+  private selectOtherTimer: number | null = null;
+  /** Where the pending list was armed, so a moved cursor cancels it. */
+  private selectOtherAt: { x: number; y: number } | null = null;
   private currentHoverConstraint: EntityId | null = null;
   private currentHoverDimension: string | null = null;
   /** Babel diagnose-mode markers over located DXF-import problems, if any. */
@@ -273,7 +280,10 @@ export class App {
         pushHistory: this.project.pushHistory,
         // Deferred through the arrow so `this.tools` is assigned by call time —
         // this object literal is an argument to its own constructor.
-        activateTool: (id) => this.tools.activate(id),
+        activateTool: (id) => {
+          this.dismissSelectOther();
+          this.tools.activate(id);
+        },
         openDimEditor: (dim) => setTimeout(() => this.openDimEditor(dim), 0),
         openTypeToDraw: (worldPos, fields, handlers) => {
           this.typeToDrawGen++;
@@ -1012,6 +1022,10 @@ export class App {
   private onPointerDown = (ev: PointerEvent): void => {
     const screen = this.screenOf(ev);
     this.lastScreen = screen;
+    // A press on the CANVAS means the user chose to pick the topmost after all
+    // (or to do something else entirely). The list's own rows stop propagation,
+    // so picking from it never reaches here.
+    this.dismissSelectOther();
     const isPan = ev.button === 1 || (ev.button === 0 && this.spaceDown);
     if (isPan) {
       this.panning = true;
@@ -1113,6 +1127,8 @@ export class App {
       }
     }
     this.currentHoverDimension = hitHoverDimId;
+
+    this.maybeOfferSelectOther(e.screen, e.worldRaw);
 
     this.statusBar.setCursor(e.world);
     this.tools.pointerMove(e);
@@ -1297,6 +1313,82 @@ export class App {
    * accident of what was needed first, and both wrote ~70 lines of the same DOM.
    * One implementation now, and every tool can have both hooks.
    */
+  /**
+   * Arm, move or dismiss the Select Other list as the cursor travels.
+   *
+   * Only for the select tool: every other tool is mid-gesture and a list
+   * appearing under the cursor would be in the way. Only when a click genuinely
+   * has more than one candidate — one entity is not a choice.
+   *
+   * The list is armed on a timer rather than shown at once, and the timer is
+   * cancelled the moment the cursor moves off the spot it was armed at. Without
+   * that it flickers up every time the cursor crosses an intersection, which in
+   * a busy sketch is constantly.
+   */
+  private maybeOfferSelectOther(screen: Vec2, world: Vec2): void {
+    if (this.tools.active.id !== "select") {
+      this.dismissSelectOther();
+      return;
+    }
+    // Moving away from where the list was armed or opened takes it back.
+    const armedAt = this.selectOtherAt;
+    if (armedAt && Math.hypot(screen.x - armedAt.x, screen.y - armedAt.y) <= 6) return;
+    this.dismissSelectOther();
+    this.selectOtherAt = { x: screen.x, y: screen.y };
+    this.selectOtherTimer = window.setTimeout(() => {
+      this.selectOtherTimer = null;
+      // The candidate list is built HERE, not on the move that armed the timer.
+      // `hitTestAll` has no early exit — it measures every entity — and a
+      // Bézier's distanceTo flattens the curve to do it. Per mousemove that is
+      // a cost paid thousands of times for an answer wanted once, when the
+      // cursor stops. Stated as a reason, not as a measured win: this was NOT
+      // the cause of the slow test run it was suspected of — that turned out to
+      // be a stray `npm run validate` left running. It is simply work with no
+      // reason to happen before the cursor rests.
+      const candidates = this.doc.hitTestAll(world, this.view.toWorldLen(HOVER_TOLERANCE_PX));
+      if (candidates.length < 2) return;
+      this.openSelectOther(screen, candidates);
+    }, SELECT_OTHER_DELAY_MS);
+  }
+
+  private openSelectOther(screen: Vec2, candidates: Entity[]): void {
+    this.selectOtherClose?.();
+    this.selectOtherClose = showSelectOther(
+      this.canvas.parentElement ?? document.body,
+      screen,
+      candidates.map((e) => ({
+        id: e.id,
+        label: e.name || describeEntity(e, this.doc.displayUnit),
+      })),
+      {
+        onHighlight: (id) => {
+          this.currentHover = id;
+          this.requestRender();
+        },
+        onPick: (id) => {
+          const ent = this.doc.entities.find((x) => x.id === id);
+          this.dismissSelectOther();
+          if (!ent) return;
+          this.doc.clearSelection();
+          ent.selected = true;
+          this.doc.emitChange();
+          this.requestRender();
+        },
+      },
+    );
+  }
+
+  /** Close any open list and disarm any pending one. */
+  private dismissSelectOther(): void {
+    if (this.selectOtherTimer !== null) {
+      clearTimeout(this.selectOtherTimer);
+      this.selectOtherTimer = null;
+    }
+    this.selectOtherClose?.();
+    this.selectOtherClose = null;
+    this.selectOtherAt = null;
+  }
+
   private openTypeToDraw(
     worldPos: Vec2,
     fields: TypeToDrawField[],
@@ -1928,6 +2020,7 @@ export class App {
 
     const toolId = TOOL_SHORTCUTS[ev.key.toLowerCase()];
     if (toolId && !ev.ctrlKey && !ev.metaKey && !ev.defaultPrevented) {
+      this.dismissSelectOther();
       this.tools.activate(toolId);
     }
   };

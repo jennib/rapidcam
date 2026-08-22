@@ -1470,12 +1470,30 @@ export class CADDocument {
 
   /** Topmost entity whose outline is within `tol` mm of `p`, or null. */
   hitTest(p: Vec2, tol: number): Entity | null {
+    return this.hitTestAll(p, tol)[0] ?? null;
+  }
+
+  /**
+   * Every pickable entity within `tol` of `p`, topmost first.
+   *
+   * "Topmost" is most-recently-drawn — the list walked in reverse — which is the
+   * rule AutoCAD's pickbox uses and which {@link hitTest} has always applied by
+   * returning the first one it met. It now returns the head of this list, so
+   * there is one definition of what is under the cursor and of what order the
+   * things under it are in.
+   *
+   * The tail is what a click cannot reach: two entities crossing at a point
+   * leave the lower one unselectable there, and nothing on the canvas said so.
+   * See the Select Other picker.
+   */
+  hitTestAll(p: Vec2, tol: number): Entity[] {
+    const out: Entity[] = [];
     for (let i = this.entities.length - 1; i >= 0; i--) {
       const e = this.entities[i];
       if (!this.isPickable(e)) continue;
-      if (e.distanceTo(p) <= tol) return e;
+      if (e.distanceTo(p) <= tol) out.push(e);
     }
-    return null;
+    return out;
   }
 
   /** All object-snap points across every entity (optionally excluding some), plus
