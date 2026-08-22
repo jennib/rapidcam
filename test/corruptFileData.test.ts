@@ -21,7 +21,7 @@
 import { describe, expect, it } from "vitest";
 import { applyFile } from "../src/io/fileio";
 import { unreadableConstraintTypes } from "../src/model/constraints";
-import { CADDocument, unreadableEntityTypes } from "../src/model/document";
+import { CADDocument, entitiesWithNullFields, unreadableEntityTypes } from "../src/model/document";
 import { LineEntity } from "../src/model/entities";
 import { solve } from "../src/solver/solver";
 
@@ -128,19 +128,72 @@ describe("geometry that is not a number", () => {
     expect(ids(doc)).toEqual(["empty"]);
   });
 
-  it("KNOWN LIMIT: a null coordinate loads as 0 rather than being dropped", () => {
-    // JSON has no NaN, so `{"x": null}` coerces to 0 in arithmetic and the
-    // geometry lands silently in the wrong place instead of being caught. The
-    // finiteness guard cannot see it, and catching it needs per-field
-    // validation on open — the schema-validate-on-open job, not this one.
-    // Pinned so the limit is a decision rather than a surprise.
+  it("drops an entity whose coordinate is NULL — the case no number-check can see", () => {
+    // This was a pinned KNOWN LIMIT until 2026-08-22. JSON has no NaN, so
+    // `{"x": null}` coerces to 0: the extent comes out finite and every guard
+    // that inspects the numbers is blind to it. The shape loaded at the ORIGIN,
+    // silently, which is worse than not loading — geometry drawn in the wrong
+    // place gets cut in the wrong place.
     const doc = new CADDocument({ width: 200, height: 160 });
-    applyFile(doc, file([{ type: "line", id: "nul", a: { x: null, y: 0 }, b: { x: 50, y: 40 }, layerId: "layer-0" }]));
-    expect(ids(doc)).toEqual(["nul"]);
-    const l = doc.entities.find((e) => e.id === "nul") as LineEntity;
-    // The null is STORED as null and coerces to 0 wherever it is used, so the
-    // extent comes out finite and the guard has nothing to catch.
-    expect(l.a.x).toBe(null);
-    expect(Number.isNaN(l.bounds().min.x)).toBe(false);
+    applyFile(doc, file([line("ok", 0, 0, 50, 0), { type: "line", id: "nul", a: { x: null, y: 0 }, b: { x: 50, y: 40 }, layerId: "layer-0" }]));
+    expect(ids(doc)).toEqual(["ok"]);
+  });
+
+  it("catches a null however deep it is nested", () => {
+    const doc = new CADDocument({ width: 200, height: 160 });
+    applyFile(
+      doc,
+      file([
+        line("ok", 0, 0, 50, 0),
+        { type: "polyline", id: "deep", points: [{ x: 0, y: 0 }, { x: 10, y: null }], vertexIds: ["v1", "v2"], closed: false, layerId: "layer-0" },
+      ]),
+    );
+    expect(ids(doc)).toEqual(["ok"]);
+  });
+
+  it("counts them for the load warning, so the drop is not silent", () => {
+    expect(
+      entitiesWithNullFields([line("ok", 0, 0, 50, 0), { type: "line", a: { x: null } }]),
+    ).toBe(1);
+  });
+
+  it("keeps every ordinary entity — the positive control this guard needs", () => {
+    // A rule as broad as "any null anywhere" has to be shown NOT to fire on
+    // real geometry, or it would quietly empty documents instead of fixing one.
+    const doc = new CADDocument({ width: 200, height: 160 });
+    applyFile(
+      doc,
+      file([
+        line("a", 0, 0, 50, 0),
+        { type: "circle", id: "b", center: { x: 30, y: 30 }, radius: 12, layerId: "layer-0" },
+        { type: "polyline", id: "c", points: [{ x: 0, y: 0 }, { x: 10, y: 5 }], vertexIds: ["v1", "v2"], closed: false, layerId: "layer-0" },
+        { type: "rectangle", id: "d", p0: { x: 0, y: 0 }, p1: { x: 20, y: 10 }, layerId: "layer-0" },
+      ]),
+    );
+    expect(ids(doc)).toEqual(["a", "b", "c", "d"]);
+    expect(entitiesWithNullFields([])).toBe(0);
+  });
+
+  it("no bundled example contains a null inside any collection", () => {
+    // The premise the whole guard rests on: inside an entity, `null` is never a
+    // legitimate value. The v3 schema allows it in exactly five places, all
+    // document-level. If a future feature ever writes one INSIDE a collection,
+    // that entity would start being dropped on load — so this fails first.
+    const bad: string[] = [];
+    const files = import.meta.glob("../examples/*.rcam", {
+      eager: true, query: "?raw", import: "default",
+    }) as Record<string, string>;
+    // Without this the test passes by finding no files at all — the glob
+    // resolving to nothing looks exactly like every example being clean.
+    expect(Object.keys(files).length).toBeGreaterThan(5);
+    for (const [name, text] of Object.entries(files)) {
+      const doc = JSON.parse(text) as Record<string, unknown[]>;
+      for (const key of ["entities", "constraints", "dimensions", "patterns", "operations"]) {
+        for (const item of doc[key] ?? []) {
+          if (JSON.stringify(item).includes("null")) bad.push(`${name} ${key}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
   });
 });

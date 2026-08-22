@@ -483,6 +483,47 @@ class StockRefEntity extends Entity {
 export function stockRefEntity(doc: CADDocument): Entity {
   return new StockRefEntity(doc);
 }
+
+/**
+ * Does this reference name the stock rectangle rather than a real entity?
+ *
+ * Two spellings: the bare `__stock__`, and `__stock__#mid_l` naming one of its
+ * edges. Most callers only ever see the bare form — `readLineGeom` splits a
+ * segment ref at the `#` before it resolves the base — but the qualified form
+ * used to be handled in three places and not in nine, which is the sort of
+ * disagreement that eventually decides a bug.
+ *
+ * Matches the separator explicitly rather than any id merely *starting* with
+ * `__stock__`: ids in a `.rcam` are whatever the file says, and `__stock__2`
+ * naming a real entity should resolve to that entity.
+ */
+export function isStockRef(id: EntityId): boolean {
+  return id === STOCK_ENTITY_ID || id.startsWith(STOCK_ENTITY_ID + SEGMENT_SEP);
+}
+
+/**
+ * The entity lookup that constraints, dimensions and their hit-testing all run
+ * on: the document's entities, plus the stock rectangle, which is referable
+ * geometry without being an entity in the document.
+ *
+ * Holds a snapshot map for O(1) lookup, so build one per pass over the
+ * dimensions — not once and keep it across edits.
+ */
+export function docGeo(doc: CADDocument): Geo {
+  const byId = new Map(doc.entities.map((e) => [e.id, e]));
+  return (id) => (isStockRef(id) ? stockRefEntity(doc) : byId.get(id));
+}
+
+/**
+ * Is the geometry a constraint or dimension is attached to on screen? A badge
+ * floating beside a hidden entity is a reference to something the user cannot
+ * see. The stock rect and the origin are always shown.
+ */
+export function refVisible(doc: CADDocument, geo: Geo, id: EntityId): boolean {
+  if (id === ORIGIN_ENTITY_ID || isStockRef(id)) return true;
+  const e = geo(lineRefEntityId(id));
+  return e ? doc.layerFor(e).visible : false;
+}
 import {
   type Constraint,
   type PointRef,
@@ -492,6 +533,7 @@ import {
   constraintEntityIds,
   type ConstraintType,
   lineRefEntityId,
+  SEGMENT_SEP,
   type Geo,
 } from "./constraints";
 import { type Dimension, dimensionHitDistance } from "./dimensions";
@@ -774,6 +816,46 @@ const KNOWN_ENTITY_TYPES: ReadonlySet<string> = new Set(
  * RapidCAM. Such geometry cannot be drawn or cut, and saying so beats it
  * vanishing — quietly, and permanently on the next save.
  */
+/**
+ * True when a raw entity from a file holds `null` anywhere inside it.
+ *
+ * The gap this closes: JSON has no NaN, so `{"x": null}` coerces to **0** in
+ * arithmetic. The extent comes out finite, the finiteness guard below sees
+ * nothing wrong, and the geometry lands silently at the origin — the worst of
+ * the three outcomes, because a shape drawn in the wrong place gets CUT in the
+ * wrong place. It used to be a pinned known limit awaiting per-field validation
+ * on open.
+ *
+ * It does not need per-field validation, because inside an entity `null` is
+ * never a legitimate value. The v3 schema permits it in exactly five places —
+ * `stockRect`, `endPosition`, `toolChangePosition`, `flip`, `rotary` — every one
+ * of them a document-level property, none inside an entity, all meaning
+ * "absent". So a `null` reaching here says the file is wrong about this shape
+ * without having to know which field it was. Verified against the schema and
+ * against all twelve bundled examples, which contain no null inside any
+ * entity, constraint, dimension, pattern or operation; `nullsInsideCollections`
+ * in test/corruptFileData.test.ts keeps that true.
+ */
+export function hasNullField(o: unknown): boolean {
+  if (o === null) return true;
+  if (Array.isArray(o)) return o.some(hasNullField);
+  if (typeof o === "object") return Object.values(o as object).some(hasNullField);
+  return false;
+}
+
+/**
+ * Raw entities from a file that carry a null where a value belongs.
+ *
+ * Filtered by `applyFile` at the point the file is read, NOT inside `restore`:
+ * restore is the per-frame path of every move, rotate and scale drag, and a
+ * recursive walk of every entity there is exactly the shape of the bug that
+ * once made scale-drag 48x slower. A snapshot the app built cannot hold a null
+ * anyway — only a file can.
+ */
+export function entitiesWithNullFields(entities: readonly unknown[]): number {
+  return entities.filter(hasNullField).length;
+}
+
 /** True when any part of an entity's extent is NaN — corrupt numbers, not an empty shape. */
 function hasNaNBounds(e: Entity): boolean {
   try {
@@ -1320,8 +1402,7 @@ export class CADDocument {
     }
   }
   private geo(): Geo {
-    const m = new Map(this.entities.map((e) => [e.id, e]));
-    return (id) => (id === STOCK_ENTITY_ID ? stockRefEntity(this) : m.get(id));
+    return docGeo(this);
   }
   /** Topmost dimension whose lines/text are within `tol` mm of `p`, or null. */
   dimensionAt(p: Vec2, tol: number, pxPerMm?: number): Dimension | null {
@@ -1862,11 +1943,12 @@ export class CADDocument {
       // Geometry that is not a number cannot be drawn, measured or cut, and it
       // does not stay in its own lane: a NaN coordinate becomes a NaN residual
       // and the whole document stops converging, which the status bar then
-      // reports as a conflict in geometry that is fine. `{"x": null}` in a
-      // hand-authored file is all it takes.
+      // reports as a conflict in geometry that is fine. A coordinate that is a
+      // string, or missing, in a hand-authored file is all it takes.
       //
       // NaN only — NOT infinite. An empty polyline's bounds are ±Infinity and
       // that is an ordinary empty shape, not corruption.
+      //
       if (e && hasNaNBounds(e)) return undefined;
       return e;
     })

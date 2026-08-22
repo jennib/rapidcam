@@ -54,6 +54,33 @@ export function orthoSnap(start: Vec2, raw: Vec2): Vec2 {
   return Math.abs(dx) >= Math.abs(dy) ? { x: raw.x, y: start.y } : { x: start.x, y: raw.y };
 }
 
+/** How near an axis counts as on it, in mm. */
+const ORTHO_EPS = 1e-6;
+
+/**
+ * The horizontal/vertical constraint a freshly drawn segment earns, if any.
+ *
+ * Deliberately a hair's breadth and not a few degrees: a segment lands here
+ * EXACTLY axial or not at all. Shift-drag runs through `orthoSnap` above, and a
+ * typed 0°/90° is exact to within `cos(π/2) = 6e-17` times the length — so the
+ * constraint is added precisely when the user asked for one, and a line dragged
+ * freehand to *look* horizontal keeps the angle it was drawn at rather than
+ * being silently straightened by the solver a moment later.
+ *
+ * (Fusion and SolidWorks go further and infer an axis while you drag, snapping
+ * to it with a glyph at the cursor. That is a feature rather than a tolerance:
+ * it needs the cursor-side feedback and a suppress modifier to be safe, or it
+ * silently alters deliberately-tapered geometry.)
+ *
+ * Shared because the line tool and the polyline tool both draw segments, and
+ * one rule written twice is a rule nothing keeps in agreement.
+ */
+export function orthoConstraintFor(a: Vec2, b: Vec2): "horizontal" | "vertical" | null {
+  if (Math.abs(a.y - b.y) < ORTHO_EPS) return "horizontal";
+  if (Math.abs(a.x - b.x) < ORTHO_EPS) return "vertical";
+  return null;
+}
+
 export interface SnapResult {
   /** Final world position to use. */
   world: Vec2;

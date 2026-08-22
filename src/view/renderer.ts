@@ -5,9 +5,10 @@ import { type Unit, fromMM } from "../core/units";
 import {
   type CADDocument,
   resolveOrigin,
+  docGeo,
   ORIGIN_ENTITY_ID,
+  refVisible,
   STOCK_ENTITY_ID,
-  stockRefEntity,
 } from "../model/document";
 import {
   type Entity,
@@ -686,22 +687,10 @@ export class Renderer {
   private drawDimensions(doc: CADDocument, view: Viewport, overlay?: Overlay): void {
     if (doc.dimensions.length === 0) return;
     const ctx = this.ctx;
-    const byId = new Map(doc.entities.map((e) => [e.id, e]));
-    const geo: Geo = (id) =>
-      id === STOCK_ENTITY_ID || id.startsWith(STOCK_ENTITY_ID)
-        ? stockRefEntity(doc)
-        : byId.get(id);
+    const geo: Geo = docGeo(doc);
     const unit = doc.displayUnit;
 
-    const isVisible = (id: string) => {
-      if (id === ORIGIN_ENTITY_ID || id === STOCK_ENTITY_ID || id.startsWith(STOCK_ENTITY_ID))
-        return true;
-      const cleanId = lineRefEntityId(id);
-      const e = byId.get(cleanId);
-      if (!e) return false;
-      const layer = doc.layerFor(e);
-      return layer.visible;
-    };
+    const isVisible = (id: string) => refVisible(doc, geo, id);
 
     for (const dim of doc.dimensions) {
       if (dim.hidden) continue; // headless driving dim (a property-field formula) — not drawn
@@ -792,22 +781,10 @@ export class Renderer {
   private drawConstraints(doc: CADDocument, view: Viewport, overlay: Overlay): void {
     if (doc.constraints.length === 0) return;
     const ctx = this.ctx;
-    const byId = new Map(doc.entities.map((e) => [e.id, e]));
-    const geo: Geo = (id) =>
-      id === STOCK_ENTITY_ID || id.startsWith(STOCK_ENTITY_ID)
-        ? stockRefEntity(doc)
-        : byId.get(id);
+    const geo: Geo = docGeo(doc);
     const stack = new Map<string, number>(); // spread multiple badges at one anchor
 
-    const isVisible = (id: string) => {
-      if (id === ORIGIN_ENTITY_ID || id === STOCK_ENTITY_ID || id.startsWith(STOCK_ENTITY_ID))
-        return true;
-      const cleanId = lineRefEntityId(id);
-      const e = byId.get(cleanId);
-      if (!e) return false;
-      const layer = doc.layerFor(e);
-      return layer.visible;
-    };
+    const isVisible = (id: string) => refVisible(doc, geo, id);
 
     ctx.font = "10px ui-monospace, monospace";
     ctx.textAlign = "center";
@@ -825,7 +802,7 @@ export class Renderer {
             break;
           }
           const cleanId = lineRefEntityId(eid);
-          const e = byId.get(cleanId);
+          const e = geo(cleanId);
           if (e?.selected) {
             shouldShow = true;
             break;

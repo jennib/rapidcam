@@ -27,7 +27,7 @@ import {
 import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import { ICONS } from "./icons";
 import { isDragRelease } from "./dragDraw";
-import { orthoSnap } from "../input/snapping";
+import { orthoConstraintFor, orthoSnap } from "../input/snapping";
 
 export class LineTool implements Tool {
   readonly id = "line";
@@ -174,14 +174,10 @@ export class LineTool implements Tool {
     autoJoin(ctx, ent.id, "a", this.startSnap);
     autoJoin(ctx, ent.id, "b", endSnap);
 
-    // Auto-add H/V constraints if perfectly orthogonal. A typed 0°/90° lands
-    // here too: cos(π/2) is 6e-17, so the ×length product stays under the
-    // tolerance for any sane line.
-    if (Math.abs(start.y - end.y) < 1e-6) {
-      ctx.doc.addConstraint(makeConstraint("horizontal", { entities: [ent.id] }));
-    } else if (Math.abs(start.x - end.x) < 1e-6) {
-      ctx.doc.addConstraint(makeConstraint("vertical", { entities: [ent.id] }));
-    }
+    // Auto-add H/V constraints if perfectly orthogonal (see orthoConstraintFor
+    // for why the tolerance is a hair's breadth rather than a few degrees).
+    const ortho = orthoConstraintFor(start, end);
+    if (ortho) ctx.doc.addConstraint(makeConstraint(ortho, { entities: [ent.id] }));
 
     ctx.solve();
     return true;
