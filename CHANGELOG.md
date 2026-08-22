@@ -174,6 +174,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A file this version can't fully read now loses only the parts it can't
+  read — never the whole document.** `File → Open` doesn't validate against the
+  schema, so a hand-written or AI-authored `.rcam` with a typo, or one from a
+  newer RapidCAM, is taken at its word. Three ways that went wrong:
+
+  - an **unknown constraint type** made the solver throw outright — one bad word
+    in a file and nothing in the document would solve at all;
+  - an **unknown entity type** left a hole in the geometry list that crashed the
+    open;
+  - **geometry that isn't a number** (a coordinate that's text, or missing) put
+    a NaN through the solver, so the sketch stopped converging and the status bar
+    blamed a conflict in geometry that was perfectly fine.
+
+  Each is now skipped, and RapidCAM says on load which kinds it couldn't read,
+  so the file gets the blame instead of the app. A `null` coordinate is a known
+  exception — JSON has no NaN, so it reads as zero and the geometry lands
+  silently in the wrong place; catching that needs validation on open.
+
 - **Snap markers now use AutoCAD's shapes.** A **diamond** means *quadrant* to
   anyone who has used a CAD tool — RapidCAM was drawing a diamond for "a point
   somewhere along this line", and drawing the actual quadrant as a **square**,
