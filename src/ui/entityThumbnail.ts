@@ -50,6 +50,14 @@ export function renderThumbnailSvg(file: RcamFile): string | null {
   const fy = (y: number): number => H - y;
 
   const prims: string[] = [];
+  /**
+   * Points, held back until the viewBox is known.
+   *
+   * A point has no extent, so its marker cannot be sized in world units the way
+   * every other primitive here is — it has to scale with the finished view the
+   * same way `strokeW` does. Collected now, emitted below.
+   */
+  const pointMarks: Pt[] = [];
   let minX = Infinity,
     minY = Infinity,
     maxX = -Infinity,
@@ -129,6 +137,32 @@ export function renderThumbnailSvg(file: RcamFile): string | null {
         );
         break;
       }
+      case "point": {
+        const pos = e.pos as Pt;
+        if (!pos) break;
+        acc(pos.x, fy(pos.y));
+        pointMarks.push({ x: pos.x, y: fy(pos.y) });
+        break;
+      }
+      case "image": {
+        // The placement box, not the pixels: a thumbnail is a shape preview, and
+        // an image reads as its footprint here. Without this branch a document
+        // made only of images collected no primitives at all and got NO
+        // thumbnail — the welcome screen showed a blank card.
+        const pos = e.position as Pt;
+        const w = (e.widthMM as number) ?? 0;
+        const h = (e.heightMM as number) ?? 0;
+        if (!pos || w <= 0 || h <= 0) break;
+        const top = fy(pos.y + h);
+        acc(pos.x, top);
+        acc(pos.x + w, top + h);
+        const deg = n((-((e.angle as number) ?? 0) * 180) / Math.PI);
+        const tf = deg !== "0" ? ` transform="rotate(${deg} ${n(pos.x)} ${n(fy(pos.y))})"` : "";
+        prims.push(
+          `<rect x="${n(pos.x)}" y="${n(top)}" width="${n(w)}" height="${n(h)}"${tf}/>`,
+        );
+        break;
+      }
       case "text": {
         const pos = e.position as Pt;
         if (!pos) break;
@@ -148,7 +182,7 @@ export function renderThumbnailSvg(file: RcamFile): string | null {
     }
   }
 
-  if (prims.length === 0 || !Number.isFinite(minX)) return null;
+  if ((prims.length === 0 && pointMarks.length === 0) || !Number.isFinite(minX)) return null;
 
   const bw = Math.max(maxX - minX, 0.001),
     bh = Math.max(maxY - minY, 0.001);
@@ -159,6 +193,15 @@ export function renderThumbnailSvg(file: RcamFile): string | null {
     vh = bh + pad * 2;
   // Stroke scales with the part so thin lines stay visible whatever the size.
   const strokeW = Math.max(vw, vh) * 0.012;
+
+  // Point markers, now that there is a viewBox to size them against. A filled
+  // dot rather than the canvas's cross: at thumbnail scale a cross's arms are
+  // sub-pixel and it reads as nothing at all.
+  for (const p of pointMarks) {
+    prims.push(
+      `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="${n(strokeW * 2.5)}" fill="currentColor" stroke="none"/>`,
+    );
+  }
 
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(vx)} ${n(vy)} ${n(vw)} ${n(vh)}" ` +

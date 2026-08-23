@@ -243,7 +243,7 @@ const CONSUMERS: Consumer[] = [
   },
   {
     name: "SVG export",
-    run: (s) => exportSvg(docWith(s).doc),
+    run: (s) => exportSvg(docWith(s).doc).svg,
   },
   {
     name: "DXF export",

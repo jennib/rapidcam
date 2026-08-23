@@ -11,9 +11,12 @@
  * physical size.
  */
 
-import type { CADDocument } from "../model/document";
+import { getImageCanvas } from "../core/imageManager";
+import { ORIGIN_ENTITY_ID, type CADDocument } from "../model/document";
 import {
   LineEntity,
+  PointEntity,
+  RasterImageEntity,
   CircleEntity,
   RectEntity,
   PolylineEntity,
@@ -107,10 +110,50 @@ function rectPathData(rect: RectEntity, H: number): string {
 }
 
 /**
- * Export the document as an SVG string.
- * Construction entities are skipped — they are drafting aids, not geometry.
+ * The image's pixels as a PNG data URI, or null when they cannot be produced.
+ *
+ * Goes through the canvas `imageManager` already caches for drawing, so no PNG
+ * encoder is needed here — the stored bytes are raw greyscale, not a compressed
+ * image. Returns null rather than throwing when there is no canvas at all
+ * (a headless run) or `toDataURL` refuses, so the caller can COUNT the loss and
+ * warn instead of failing the whole export over one entity.
  */
-export function exportSvg(doc: CADDocument): string {
+function imageDataUri(imageId: string): string | null {
+  try {
+    const cv = getImageCanvas(imageId);
+    if (!cv || typeof cv.toDataURL !== "function") return null;
+    const uri = cv.toDataURL("image/png");
+    return uri.startsWith("data:image/") ? uri : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What the export produced, and what it could not carry.
+ *
+ * `exportSvg` used to return a bare string. That signature is the reason points
+ * and images were dropped in silence: there was no channel to report a loss on,
+ * so the omission could not be a decision — only an absence. `exportDxf`, one
+ * file over, had had the concept all along ("N images skipped — DXF has no
+ * raster mapping"), and `projectManager` toasts it.
+ */
+export interface SvgExportResult {
+  svg: string;
+  warnings: string[];
+}
+
+/**
+ * Export the document as SVG.
+ *
+ * Construction entities are skipped — they are drafting aids, not geometry —
+ * and so is the WCS origin. Anything else that cannot be carried is COUNTED and
+ * reported through {@link SvgExportResult.warnings} rather than vanishing.
+ */
+export function exportSvg(doc: CADDocument): SvgExportResult {
+  const warnings: string[] = [];
+  let skippedPoints = 0;
+  let unresolvedImages = 0;
   const W = doc.canvas.width;
   const H = doc.canvas.height;
 
@@ -123,6 +166,12 @@ export function exportSvg(doc: CADDocument): string {
   // Group entities by layer
   const byLayer = new Map<string, Entity[]>();
   for (const e of doc.entities) {
+    // The WCS origin is a hidden PointEntity every document carries, and it is
+    // not part of the drawing. It has always flowed through here and matched no
+    // branch, so nothing noticed; the moment points were counted it turned into
+    // "1 point not exported" on every export. Filtered at the source, the way
+    // CADDocument.snapshot() does.
+    if (e.id === ORIGIN_ENTITY_ID) continue;
     if (e.isConstruction) continue;
     const layerId = e.layerId || "layer-0";
     if (!byLayer.has(layerId)) byLayer.set(layerId, []);
@@ -196,6 +245,41 @@ export function exportSvg(doc: CADDocument): string {
         const x3 = sv(e.p3.x),
           y3 = sv(fy(e.p3.y, H));
         lines.push(`${indent}<path d="M ${x0} ${y0} C ${x1} ${y1} ${x2} ${y2} ${x3} ${y3}" />`);
+      } else if (e instanceof PointEntity) {
+        // Counted, never drawn. This is where the thumbnail's viewBox-relative
+        // <circle> does NOT carry over: a thumbnail is looked at, whereas an
+        // exported SVG is routinely fed to a cutter, and a circle standing in
+        // for a point would be CUT — geometry the design does not contain.
+        // Losing it loudly beats inventing it. DXF keeps points properly (a
+        // POINT record), so the lossless route exists and the warning can say so.
+        skippedPoints++;
+      } else if (e instanceof RasterImageEntity) {
+        // SVG *does* have a raster representation, so use it: an <image> with
+        // the pixels inline. Cutting software ignores raster content, and a
+        // browser or Inkscape renders the document as the user drew it — which
+        // is what this exporter's header promises.
+        const href = imageDataUri(e.imageId);
+        if (!href) {
+          unresolvedImages++;
+        } else {
+          const top = fy(e.position.y + e.heightMM, H);
+          const cx = e.position.x + e.widthMM / 2;
+          const cy = top + e.heightMM / 2;
+          const deg = (-e.angle * 180) / Math.PI;
+          const tf: string[] = [];
+          // Right-to-left: mirror in the box's own frame, THEN rotate about the
+          // bottom-left anchor, matching how the canvas renderer composes them.
+          if (sv(deg) !== "0") tf.push(`rotate(${sv(deg)}, ${sv(e.position.x)}, ${sv(fy(e.position.y, H))})`);
+          if (e.flipX || e.flipY) {
+            tf.push(
+              `translate(${sv(cx)}, ${sv(cy)}) scale(${e.flipX ? -1 : 1}, ${e.flipY ? -1 : 1}) translate(${sv(-cx)}, ${sv(-cy)})`,
+            );
+          }
+          const t = tf.length ? ` transform="${tf.join(" ")}"` : "";
+          lines.push(
+            `${indent}<image x="${sv(e.position.x)}" y="${sv(top)}" width="${sv(e.widthMM)}" height="${sv(e.heightMM)}" preserveAspectRatio="none" href="${href}"${t} />`,
+          );
+        }
       } else if (e instanceof TextEntity) {
         const x = sv(e.position.x);
         const y = sv(fy(e.position.y, H));
@@ -221,5 +305,16 @@ export function exportSvg(doc: CADDocument): string {
   }
 
   lines.push("</svg>");
-  return lines.join("\n");
+
+  if (skippedPoints > 0) {
+    warnings.push(
+      `${skippedPoints} point${skippedPoints > 1 ? "s" : ""} not exported — SVG has no point, and a stand-in circle would be cut. Export DXF to keep them.`,
+    );
+  }
+  if (unresolvedImages > 0) {
+    warnings.push(
+      `${unresolvedImages} image${unresolvedImages > 1 ? "s" : ""} skipped — the pixels were not available to embed`,
+    );
+  }
+  return { svg: lines.join("\n"), warnings };
 }

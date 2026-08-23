@@ -1003,7 +1003,7 @@ export class ProjectManager {
 
   svgExport(): void {
     track("svg_exported");
-    const svg = exportSvg(this.doc);
+    const { svg, warnings } = exportSvg(this.doc);
     const blob = new Blob([svg], { type: "image/svg+xml" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1011,6 +1011,12 @@ export class ProjectManager {
     a.download = `${this.currentFileName}.svg`;
     a.click();
     URL.revokeObjectURL(url);
+    // Reports its losses like dxfExport does. Without this the export was
+    // silent about dropping points and images — see SvgExportResult.
+    toast(
+      `Exported ${this.currentFileName}.svg${warnings.length ? ` · ${warnings[0]}` : ""}`,
+      5000,
+    );
   }
 
   dxfExport(): void {

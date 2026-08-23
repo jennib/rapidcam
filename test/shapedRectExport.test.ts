@@ -119,7 +119,7 @@ describe("DXF export of a shaped rectangle", () => {
 describe("SVG export of a shaped rectangle", () => {
   for (const type of ["round", "inverted", "chamfer"] as const) {
     it(`${type} corners survive an SVG round trip`, () => {
-      const svg = exportSvg(shapedDoc(type));
+      const svg = exportSvg(shapedDoc(type)).svg;
       const ring = sortedRing(ringOf(importSvg(svg).entities));
       expect(ring.length).toBeGreaterThan(4);
       expect(area(ring)).toBeCloseTo(EXPECTED[type], 0);
@@ -129,9 +129,9 @@ describe("SVG export of a shaped rectangle", () => {
   it("a square rectangle still exports as <rect>", () => {
     const doc = new CADDocument({ width: 200, height: 200 });
     doc.add(new RectEntity({ x: 0, y: 0 }, { x: 50, y: 30 }));
-    expect(exportSvg(doc)).toMatch(/<rect /);
+    expect(exportSvg(doc).svg).toMatch(/<rect /);
     // Positive control: the shaped one does NOT take that path.
-    expect(exportSvg(shapedDoc("round"))).not.toMatch(/<rect [^>]*width=/);
+    expect(exportSvg(shapedDoc("round")).svg).not.toMatch(/<rect [^>]*width=/);
   });
 });
 
