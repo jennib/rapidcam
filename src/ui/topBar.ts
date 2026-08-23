@@ -1,7 +1,8 @@
 import type { CADDocument } from "../model/document";
+import type { CommandContext } from "../shell/commands";
 import { ICONS } from "../tools/icons";
 import { FileMenu, type FileMenuCallbacks } from "./fileMenu";
-import { EditMenu, type EditMenuCallbacks } from "./editMenu";
+import { EditMenu } from "./editMenu";
 import { InsertMenu, type InsertMenuCallbacks } from "./insertMenu";
 import { ViewMenu, type ViewMenuCallbacks } from "./viewMenu";
 import { HelpMenu } from "./helpMenu";
@@ -15,7 +16,8 @@ export interface TopBarCallbacks {
   isDirty: () => boolean;
   onSettings: () => void;
   file: FileMenuCallbacks;
-  edit: EditMenuCallbacks;
+  /** The Edit menu renders the shared command table against this. */
+  edit: CommandContext;
   insert: InsertMenuCallbacks;
   view: ViewMenuCallbacks;
 }

@@ -1,0 +1,645 @@
+/**
+ * The editing commands — one row each, holding every fact a surface needs to
+ * offer one: its label, its key binding, whether it is shown, whether it can
+ * run right now, and what it does.
+ *
+ * This is the move `tools/shortcuts.ts` already made for the TOOL table, for
+ * the same reason. The editing command set was written down four times — the
+ * real bindings in `App.onKeyDown`, label+caption+availability in
+ * `App.onContextMenu`, label+caption in `ui/editMenu.ts`, and a hand-typed
+ * caption list in `ui/shortcutOverlay.ts` — with nothing making the copies
+ * agree. The overlay's own header comment named the cause: those rows were
+ * hand-written "because those bindings live in app.ts".
+ *
+ * Three classes of drift had already arrived, and this table is shaped to make
+ * each unrepresentable:
+ *
+ *  - **A caption that disagrees with the key.** Captions are RENDERED from the
+ *    binding ({@link captionShort}, {@link captionLong}), so `^⇧J` and
+ *    `Ctrl+Shift+J` are two views of one fact rather than two typed strings.
+ *  - **Available here, silently dead there.** One {@link EditCommand.enabled}
+ *    predicate that every surface consults, and one {@link runCommand} that
+ *    reports a refusal. The Edit menu offered Paste with an empty clipboard and
+ *    Copy/Cut/Duplicate/Delete with nothing selected — each a no-op that said
+ *    nothing — while the context menu greyed or hid the very same commands.
+ *  - **Present in one menu, missing from the other.** Both menu layouts are
+ *    declared at the foot of this file, so what one offers and the other does
+ *    not is visible side by side instead of being an absence in a far-away
+ *    file — and a test cross-checks each against the table.
+ *
+ * Commands whose work is self-contained run here. The few that need machinery
+ * `App` genuinely owns — closing the inline editors before a delete and its
+ * async toolpath confirm, the viewport — call back through
+ * {@link CommandContext}.
+ */
+
+import type { Vec2 } from "../core/vec2";
+import { findFeatureForEntities, GENERATORS } from "../generators/index";
+import { type CADDocument, ORIGIN_ENTITY_ID } from "../model/document";
+import { nextId } from "../model/ids";
+import { constraintJacobianRankChange } from "../solver/solver";
+import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
+import { explodeSelected } from "../tools/explodeCommand";
+import { joinSelected } from "../tools/joinCommand";
+import { openCircArrayDialog, openRectArrayDialog } from "../ui/arrayDialogs";
+import { openGeneratorDialog } from "../ui/generatorDialog";
+import { openCircularPatternDialog, openLinearPatternDialog } from "../ui/patternDialogs";
+import { toast } from "../ui/toast";
+import type { PreviewShape } from "../view/overlay";
+import type { Clipboard } from "./clipboard";
+
+/**
+ * A key binding, as data rather than as a caption.
+ *
+ * `ctrl` means Ctrl **or** Cmd: this app has never distinguished them, and a
+ * binding that did would need to know the platform to render itself.
+ */
+export interface KeyBinding {
+  /** `KeyboardEvent.key`, lowercased for letters ("c", "j", "Delete"). */
+  key: string;
+  ctrl?: boolean;
+  shift?: boolean;
+}
+
+/** Where a command is offered; see the layouts at the foot of this file. */
+export type CommandSurface = "edit-menu" | "context-menu";
+
+/** A menu separator in a layout. */
+export const SEP = "---" as const;
+export type LayoutEntry = string | typeof SEP;
+
+export interface CommandContext {
+  readonly doc: CADDocument;
+  readonly clipboard: Clipboard;
+
+  /**
+   * Where the gesture that invoked the command happened, when it had a
+   * position. Set by the context menu, so Paste lands under the cursor; absent
+   * from the keyboard and the Edit menu.
+   */
+  readonly pointerWorld?: Vec2;
+
+  pushHistory(): void;
+  undo(): void;
+  solve(): void;
+  /** Whether the last committed solve converged; null before the first solve. */
+  lastSolveConverged(): boolean | null;
+
+  /** Tell the user something — a refusal, or what just happened. */
+  flash(msg: string): void;
+
+  staleCount(): number;
+  regenerateStalePatterns(): void;
+
+  /**
+   * Delete the selection. Stays with `App`: it closes the inline editors first
+   * and may await a confirm when a toolpath references what is being deleted.
+   */
+  deleteSelection(): void;
+
+  fitView(): void;
+
+  /** The generator dialog's preview ghost, which the renderer owns. */
+  previewSink(shapes: PreviewShape[] | null): void;
+}
+
+export interface EditCommand {
+  id: string;
+
+  /** Canonical label. A function where it depends on what is selected. */
+  label: string | ((ctx: CommandContext) => string);
+
+  /**
+   * Label for a top-level menu, where the canonical one would be ambiguous:
+   * "Edit → Delete" does not say what it deletes, while a context menu opened
+   * on the object does. One row, with the difference declared rather than
+   * discovered as two independent strings in two files.
+   */
+  menuLabel?: string;
+
+  binding?: KeyBinding;
+
+  /**
+   * Whether a *context* menu shows the row at all. Absent means always.
+   *
+   * Distinct from {@link enabled}, and both are needed: Join with nothing
+   * selected is not shown, while Join with one thing selected is shown greyed.
+   * Collapsing the two would flip one of those. A menu popped over empty space
+   * should not be a column of greyed-out rows.
+   */
+  visible?(ctx: CommandContext): boolean;
+
+  /** Whether the command can run right now. Absent means always. */
+  enabled?(ctx: CommandContext): boolean;
+
+  /**
+   * The active TOOL sees this key before the command does.
+   *
+   * Only Delete: a tool mid-gesture uses it to drop the last point of a
+   * polyline, and that has always taken precedence over deleting the selection.
+   * Every other binding is claimed before the tool gets a look, exactly as
+   * before. Dispatching the whole table in one place would silently hand
+   * Delete to the selection while a polyline was still being drawn.
+   */
+  toolFirst?: boolean;
+
+  /** Why it is unavailable. Shown when it is invoked anyway. */
+  why?(ctx: CommandContext): string;
+
+  run(ctx: CommandContext): void;
+}
+
+// --- caption rendering -------------------------------------------------------
+
+/** How a key prints. Letters uppercase; the long form spells names out. */
+function keyName(key: string, long: boolean): string {
+  if (key.length === 1) return key.toUpperCase();
+  if (key === "Delete") return long ? "Delete" : "Del";
+  return key;
+}
+
+/** Compact caption for a menu row: `^⇧J`. */
+export function captionShort(b: KeyBinding | undefined): string {
+  if (!b) return "";
+  return `${b.ctrl ? "^" : ""}${b.shift ? "⇧" : ""}${keyName(b.key, false)}`;
+}
+
+/** Spelled-out caption for the shortcut reference: `Ctrl+Shift+J`. */
+export function captionLong(b: KeyBinding | undefined): string {
+  if (!b) return "";
+  const parts: string[] = [];
+  if (b.ctrl) parts.push("Ctrl");
+  if (b.shift) parts.push("Shift");
+  parts.push(keyName(b.key, true));
+  return parts.join("+");
+}
+
+/**
+ * Whether a keyboard event matches a binding. Ctrl and Cmd are interchangeable.
+ *
+ * The key is compared case-insensitively because the modifier flags already say
+ * what was held: with Shift down `ev.key` is "P", and with Caps Lock on it can
+ * be "P" with no Shift at all. The old Ctrl+Shift+P handler compared against a
+ * literal "P" and so missed whenever Caps Lock inverted the case.
+ */
+export function matchesBinding(ev: KeyboardEvent, b: KeyBinding): boolean {
+  if ((ev.ctrlKey || ev.metaKey) !== !!b.ctrl) return false;
+  if (ev.shiftKey !== !!b.shift) return false;
+  return ev.key.toLowerCase() === b.key.toLowerCase();
+}
+
+// --- shared helpers ----------------------------------------------------------
+
+/** Push history, apply, and roll back again if it reports a refusal. */
+function attempt(ctx: CommandContext, apply: () => string | null | undefined): void {
+  ctx.pushHistory();
+  const why = apply();
+  if (why) {
+    ctx.undo();
+    ctx.flash(why);
+  } else {
+    ctx.solve();
+  }
+}
+
+const hasSelection = (ctx: CommandContext): boolean => ctx.doc.selected.length > 0;
+
+// --- the table ---------------------------------------------------------------
+
+export const EDIT_COMMANDS: EditCommand[] = [
+  {
+    id: "copy",
+    label: "Copy",
+    binding: { key: "c", ctrl: true },
+    visible: hasSelection,
+    enabled: hasSelection,
+    why: () => "Select something to copy",
+    run: (ctx) => {
+      ctx.clipboard.copy();
+    },
+  },
+  {
+    id: "cut",
+    label: "Cut",
+    binding: { key: "x", ctrl: true },
+    visible: hasSelection,
+    enabled: hasSelection,
+    why: () => "Select something to cut",
+    run: (ctx) => {
+      ctx.clipboard.cut();
+    },
+  },
+  {
+    id: "duplicate",
+    label: "Duplicate",
+    binding: { key: "d", ctrl: true },
+    visible: hasSelection,
+    enabled: hasSelection,
+    why: () => "Select something to duplicate",
+    run: (ctx) => {
+      ctx.clipboard.duplicate();
+    },
+  },
+  {
+    id: "paste",
+    label: "Paste",
+    binding: { key: "v", ctrl: true },
+    // Always shown, greyed when there is nothing to paste: unlike the commands
+    // above, its availability is about the clipboard, not the selection, and a
+    // user who just copied needs to see that Paste is there.
+    enabled: (ctx) => !ctx.clipboard.isEmpty,
+    why: () => "Nothing to paste — copy or cut something first",
+    run: (ctx) => {
+      ctx.clipboard.paste(ctx.pointerWorld);
+    },
+  },
+  {
+    id: "select-all",
+    label: "Select All",
+    binding: { key: "a", ctrl: true },
+    run: (ctx) => {
+      let changed = false;
+      for (const e of ctx.doc.entities) {
+        // The WCS origin is a hidden PointEntity on every document and
+        // `isPickable` does not exclude it — selecting it would put a handle on
+        // the datum itself.
+        if (e.id === ORIGIN_ENTITY_ID || e.selected) continue;
+        if (!ctx.doc.isPickable(e)) continue;
+        e.selected = true;
+        changed = true;
+      }
+      if (changed) ctx.doc.emitChange();
+    },
+  },
+  {
+    id: "delete",
+    label: "Delete",
+    menuLabel: "Delete Selected",
+    binding: { key: "Delete" },
+    toolFirst: true,
+    visible: hasSelection,
+    // Wider than a selection of entities: a lone constraint or dimension glyph
+    // is deletable too, and is what `selectedConstraintId`/`selectedDimensionId`
+    // carry.
+    enabled: (ctx) =>
+      hasSelection(ctx) ||
+      ctx.doc.selectedPoints.length > 0 ||
+      ctx.doc.selectedConstraintId !== null ||
+      ctx.doc.selectedDimensionId !== null,
+    why: () => "Select something to delete",
+    run: (ctx) => ctx.deleteSelection(),
+  },
+  {
+    id: "join",
+    label: "Join",
+    binding: { key: "j", ctrl: true },
+    visible: hasSelection,
+    // Two entities is the floor. Anything subtler — endpoints too far apart, an
+    // already-closed loop — is explained by joinSelected itself.
+    enabled: (ctx) => ctx.doc.selected.length >= 2,
+    // The wording joinSelected itself uses for this case, so reaching the
+    // refusal by keyboard and by command reads the same.
+    why: () => "Select two or more lines or arcs to join.",
+    run: (ctx) => attempt(ctx, () => joinSelected(ctx.doc).why),
+  },
+  {
+    id: "explode",
+    label: "Explode",
+    binding: { key: "j", ctrl: true, shift: true },
+    visible: hasSelection,
+    enabled: hasSelection,
+    why: () => "Select something to explode.", // explodeSelected's own wording
+    run: (ctx) => attempt(ctx, () => explodeSelected(ctx.doc).why),
+  },
+  {
+    id: "toggle-construction",
+    /**
+     * With a selection this toggles THOSE entities' own `isConstruction`; with
+     * nothing selected the keyboard binding toggles the mode new geometry is
+     * drawn in. Only the first case is ever shown in a menu (`visible` requires
+     * a selection), so the label names that one.
+     */
+    label: (ctx) =>
+      ctx.doc.selected.every((e) => e.isConstruction) ? "Make Normal" : "Make Construction",
+    binding: { key: "x" },
+    visible: hasSelection,
+    run: (ctx) => {
+      const selected = ctx.doc.selected;
+      ctx.pushHistory();
+      if (selected.length > 0) {
+        const allAreConstruction = selected.every((e) => e.isConstruction);
+        for (const e of selected) e.isConstruction = !allAreConstruction;
+      } else {
+        ctx.doc.isConstructionMode = !ctx.doc.isConstructionMode;
+      }
+      ctx.doc.emitChange();
+    },
+  },
+  {
+    id: "group",
+    label: "Group",
+    binding: { key: "g", ctrl: true },
+    enabled: (ctx) => ctx.doc.selected.length >= 2,
+    why: () => "Select at least two objects to group",
+    run: (ctx) => {
+      // Guarded here, not only by `enabled`: a group of one entity is a
+      // degenerate object the rest of the app has no idea what to do with, and
+      // dispatch does not consult `enabled` yet (see runCommand).
+      if (ctx.doc.selected.length < 2) return;
+      ctx.pushHistory();
+      ctx.doc.groups.push({
+        id: nextId("grp"),
+        name: "",
+        entityIds: ctx.doc.selected.map((e) => e.id),
+      });
+      ctx.doc.emitChange();
+    },
+  },
+  {
+    id: "ungroup",
+    label: "Ungroup",
+    binding: { key: "g", ctrl: true, shift: true },
+    enabled: (ctx) => {
+      const ids = new Set(ctx.doc.selected.map((e) => e.id));
+      return ctx.doc.groups.some((g) => g.entityIds.some((id) => ids.has(id)));
+    },
+    why: () => "Select a grouped object to ungroup",
+    run: (ctx) => {
+      const selectedIds = new Set(ctx.doc.selected.map((e) => e.id));
+      const keep = ctx.doc.groups.filter((g) => !g.entityIds.some((id) => selectedIds.has(id)));
+      if (keep.length === ctx.doc.groups.length) return;
+      ctx.pushHistory();
+      ctx.doc.groups = keep;
+      ctx.doc.emitChange();
+    },
+  },
+  ...centerCommands(),
+  {
+    id: "linear-pattern",
+    label: "Linear Pattern…",
+    visible: hasSelection,
+    run: (ctx) => openLinearPatternDialog(ctx.doc, () => ctx.pushHistory()),
+  },
+  {
+    id: "circular-pattern",
+    label: "Circular Pattern…",
+    visible: hasSelection,
+    run: (ctx) => openCircularPatternDialog(ctx.doc, () => ctx.pushHistory()),
+  },
+  {
+    id: "rect-array",
+    label: "Rectangular Array…",
+    visible: hasSelection,
+    run: (ctx) => openRectArrayDialog(ctx.doc, () => ctx.pushHistory()),
+  },
+  {
+    id: "circ-array",
+    label: "Circular Array…",
+    visible: hasSelection,
+    run: (ctx) => openCircArrayDialog(ctx.doc, () => ctx.pushHistory()),
+  },
+  {
+    id: "regenerate-patterns",
+    label: "Regenerate Patterns",
+    binding: { key: "p", ctrl: true, shift: true },
+    // Shown only when there is something to do: a menu row that says
+    // "Regenerate Patterns" on a document with no stale patterns is noise.
+    visible: (ctx) => ctx.staleCount() > 0,
+    enabled: (ctx) => ctx.staleCount() > 0,
+    why: () => "No patterns need regenerating",
+    run: (ctx) => ctx.regenerateStalePatterns(),
+  },
+  {
+    id: "edit-feature",
+    label: "Edit Feature…",
+    run: (ctx) => {
+      const feat = findFeatureForEntities(
+        ctx.doc,
+        ctx.doc.selected.map((e) => e.id),
+      );
+      if (!feat) {
+        toast("Select a generated feature to edit.");
+        return;
+      }
+      openGeneratorDialog({
+        solve: () => ctx.solve(),
+        doc: ctx.doc,
+        pushHistory: () => ctx.pushHistory(),
+        gen: GENERATORS[feat.generatorId],
+        editFeatureId: feat.id,
+        onPreview: (s) => ctx.previewSink(s),
+      });
+    },
+  },
+  {
+    id: "fit-view",
+    label: "Fit View",
+    run: (ctx) => ctx.fitView(),
+  },
+];
+
+/**
+ * Centre the selection inside the largest selected shape, per axis.
+ *
+ * Three rows from one builder: they differ only in the axis and the wording of
+ * the confirmation, and writing them out separately is how the middle one ends
+ * up pinning the wrong coordinate.
+ */
+function centerCommands(): EditCommand[] {
+  const axes: [CenterAxis, string, string][] = [
+    ["h", "Center Horizontally", "Centred horizontally"],
+    ["v", "Center Vertically", "Centred vertically"],
+    ["both", "Center in Shape", "Centred"],
+  ];
+  return axes.map(([axis, label, done]): EditCommand => {
+    const available = (ctx: CommandContext): boolean => hasSelection(ctx) && canCenter(ctx.doc);
+    return {
+      id: `center-${axis}`,
+      label,
+      visible: available,
+      enabled: available,
+      why: () => "Select an object and the shape to centre it in",
+      run: (ctx) => {
+        const plan = planCenter(ctx.doc, axis);
+        if (!plan.ok) {
+          ctx.flash(plan.reason);
+          return;
+        }
+        // The rank-based guard the Constraints bar uses: reject a redundant or
+        // over-constraining add rather than fighting the solver.
+        const { variables, rankWithout, rankWith } = constraintJacobianRankChange(
+          ctx.doc,
+          plan.constraints,
+        );
+        if (rankWith - rankWithout === 0) {
+          ctx.flash("Already centred on that axis");
+          return;
+        }
+        if (rankWith - rankWithout > variables - rankWithout) {
+          ctx.flash("Already positioned — remove a constraint to re-centre");
+          return;
+        }
+        ctx.pushHistory();
+        for (const c of plan.constraints) ctx.doc.addConstraint(c);
+        ctx.solve();
+        if (ctx.lastSolveConverged() === false) {
+          ctx.undo();
+          ctx.flash("Couldn't centre — it conflicts with an existing constraint");
+          return;
+        }
+        ctx.flash(done);
+      },
+    };
+  });
+}
+
+/**
+ * Look one up by id. Throws rather than returning undefined: every caller has a
+ * literal id, so a miss is a typo, not a runtime condition.
+ */
+export function command(id: string): EditCommand {
+  const c = EDIT_COMMANDS.find((x) => x.id === id);
+  if (!c) throw new Error(`unknown edit command: ${id}`);
+  return c;
+}
+
+/**
+ * What each menu shows, and in what order.
+ *
+ * Order is genuinely per-surface — the context menu leads with the clipboard
+ * because that is what a right-click is usually for, while the Edit menu groups
+ * by category — so it is declared per surface rather than forced to one list.
+ * Both layouts live here, next to the table, so "offered in one menu but not
+ * the other" is visible at a glance instead of being an absence in a far-away
+ * file. `test/editCommands.test.ts` checks every id against the table and every
+ * table row against the layouts, so neither a typo nor an omission is silent.
+ */
+export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
+  "copy",
+  "cut",
+  "paste",
+  "duplicate",
+  "select-all",
+  SEP,
+  "delete",
+  "join",
+  "explode",
+  SEP,
+  "linear-pattern",
+  "circular-pattern",
+  "regenerate-patterns",
+  SEP,
+  "rect-array",
+  "circ-array",
+  SEP,
+  "edit-feature",
+];
+
+export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
+  "copy",
+  "cut",
+  "duplicate",
+  "paste",
+  SEP,
+  "delete",
+  "join",
+  "explode",
+  "toggle-construction",
+  SEP,
+  "center-h",
+  "center-v",
+  "center-both",
+  SEP,
+  "linear-pattern",
+  "circular-pattern",
+  "rect-array",
+  "circ-array",
+  SEP,
+  "regenerate-patterns",
+  "fit-view",
+];
+
+/** Commands that no menu offers — keyboard only. Derived, never typed. */
+export function keyboardOnlyCommands(): EditCommand[] {
+  const shown = new Set([...EDIT_MENU_LAYOUT, ...CONTEXT_MENU_LAYOUT]);
+  return EDIT_COMMANDS.filter((c) => !shown.has(c.id));
+}
+
+/**
+ * Resolve a layout for the current document: drop what is not visible, then
+ * collapse the separators that leaves behind.
+ *
+ * The collapse is what lets a layout be written once, flat, instead of as
+ * nested conditionals around each separator — which is how a menu ends up with
+ * a rule at the top or two rules in a row on an empty canvas.
+ */
+export function resolveLayout(
+  layout: LayoutEntry[],
+  ctx: CommandContext,
+  respectVisibility = true,
+): (EditCommand | typeof SEP)[] {
+  const kept: (EditCommand | typeof SEP)[] = [];
+  for (const entry of layout) {
+    if (entry === SEP) {
+      if (kept.length > 0 && kept[kept.length - 1] !== SEP) kept.push(SEP);
+      continue;
+    }
+    const cmd = command(entry);
+    if (respectVisibility && cmd.visible && !cmd.visible(ctx)) continue;
+    kept.push(cmd);
+  }
+  while (kept.length > 0 && kept[kept.length - 1] === SEP) kept.pop();
+  return kept;
+}
+
+/** A command's label, resolved against the document and the surface asking. */
+export function labelFor(cmd: EditCommand, ctx: CommandContext, surface?: CommandSurface): string {
+  if (surface === "edit-menu" && cmd.menuLabel) return cmd.menuLabel;
+  return typeof cmd.label === "function" ? cmd.label(ctx) : cmd.label;
+}
+
+/**
+ * Run a command, saying why when it declines.
+ *
+ * The single entry point every surface uses. Invoking an unavailable command
+ * used to do nothing and say nothing — Edit → Paste with an empty clipboard,
+ * Ctrl+C with nothing selected — while the context menu greyed or hid the very
+ * same commands. Two of the fourteen had been patched individually; the rest
+ * were silent.
+ *
+ * The menus grey their unavailable rows and so never reach the refusal (a
+ * disabled row does not fire). The keyboard has no such affordance, which is
+ * where `why` earns its keep.
+ *
+ * A command with a specific story to tell should NOT lean on `why`. Join
+ * distinguishes "select two or more", "only lines and arcs can be joined" and
+ * "those ends are 3mm apart" — a boolean predicate cannot, so `join` and
+ * `explode` use `enabled` to grey the row and go on doing their own explaining
+ * once they actually run.
+ */
+export function runCommand(cmd: EditCommand, ctx: CommandContext): void {
+  if (cmd.enabled && !cmd.enabled(ctx)) {
+    ctx.flash(cmd.why?.(ctx) ?? `${labelFor(cmd, ctx)} isn't available right now`);
+    return;
+  }
+  cmd.run(ctx);
+}
+
+/**
+ * The command a keyboard event triggers, if any.
+ *
+ * `phase` keeps the dispatch order the editor has always had: everything is
+ * claimed before the active tool sees the key, except the rows marked
+ * {@link EditCommand.toolFirst}, which are offered afterwards.
+ */
+export function commandForEvent(
+  ev: KeyboardEvent,
+  phase: "before-tool" | "after-tool",
+): EditCommand | null {
+  const wantToolFirst = phase === "after-tool";
+  return (
+    EDIT_COMMANDS.find(
+      (c) => !!c.toolFirst === wantToolFirst && c.binding && matchesBinding(ev, c.binding),
+    ) ?? null
+  );
+}

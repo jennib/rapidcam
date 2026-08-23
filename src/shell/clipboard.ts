@@ -1,0 +1,169 @@
+/**
+ * The in-app clipboard: copy / cut / paste / duplicate, and the state those
+ * four share.
+ *
+ * Lifted out of `App` because the state is what goes wrong. Three fields —
+ * the detached clones, the group structure among them, and the cascade counter
+ * — have to move together, and they were being set field-by-field at each call
+ * site: `copySelected` and `cutSelected` held byte-identical three-line blocks,
+ * so a fourth clipboard field would have had to be remembered in both. That is
+ * this repo's recurring defect class, one fact written down twice with nothing
+ * making the copies agree. Here `load()` is the only writer.
+ *
+ * Every operation returns a boolean rather than failing silently: `false` means
+ * the command declined (nothing selected, or an empty clipboard). `App` has
+ * historically dropped that answer on the floor, which is why Edit → Paste with
+ * an empty clipboard does nothing and says nothing. Returning it does not fix
+ * that on its own, but it makes the refusal something a caller CAN report —
+ * the seam a silent no-op needs.
+ *
+ * Constructible with a plain object in place of the editor, so the cascade,
+ * the group round-trip and the refusals are testable without a DOM.
+ */
+
+import { pasteOffset, placePasteClones } from "../core/paste";
+import type { Vec2 } from "../core/vec2";
+import type { CADDocument } from "../model/document";
+import type { Entity } from "../model/entities";
+import { nextId } from "../model/ids";
+
+/** What the clipboard needs from the editor around it. */
+export interface ClipboardHost {
+  /** Open a history entry, so the operation is undoable as one step. */
+  pushHistory(): void;
+  /** Settle geometry after the document changed. */
+  solve(): void;
+}
+
+/** A detached copy of a selection: clones, plus the groups wholly inside it. */
+interface Snapshot {
+  clones: Entity[];
+  /** Group membership as index lists into `clones`. */
+  groups: number[][];
+}
+
+export class Clipboard {
+  private entities: Entity[] = [];
+  private groups: number[][] = [];
+
+  /**
+   * How many times the current clipboard has been plain-pasted, so repeat
+   * pastes cascade (the offset grows) instead of stacking. Reset by `load`.
+   */
+  private pasteCount = 0;
+
+  constructor(
+    private readonly doc: CADDocument,
+    private readonly host: ClipboardHost,
+  ) {}
+
+  /** Whether a paste would produce anything. */
+  get isEmpty(): boolean {
+    return this.entities.length === 0;
+  }
+
+  /**
+   * Take the selection. Returns false when nothing is selected.
+   *
+   * No history entry: copying does not change the document.
+   */
+  copy(): boolean {
+    const snap = this.snapshot();
+    if (!snap) return false;
+    this.load(snap);
+    return true;
+  }
+
+  /** Take the selection and remove it. Returns false when nothing is selected. */
+  cut(): boolean {
+    const snap = this.snapshot();
+    if (!snap) return false;
+    this.load(snap);
+    this.host.pushHistory();
+    this.doc.removeSelected(); // emits the document change itself
+    this.host.solve();
+    return true;
+  }
+
+  /**
+   * Paste at `at` (the clipboard's bounds centred on it) or, without a target,
+   * offset from the source — cascading, so repeat pastes don't stack.
+   *
+   * Returns false when the clipboard is empty.
+   */
+  paste(at?: Vec2): boolean {
+    if (this.isEmpty) return false;
+    this.host.pushHistory();
+    // Placement (clone-then-offset, never mutating the stored clones) lives in
+    // the pure placePasteClones helper; the cascade counter is the only state.
+    const count = at ? 0 : ++this.pasteCount;
+    this.insert(placePasteClones(this.entities, count, at), this.groups);
+    return true;
+  }
+
+  /**
+   * Copy the selection in place, offset by one cascade step. Returns false when
+   * nothing is selected.
+   *
+   * Deliberately does NOT touch the clipboard: duplicating is not copying, and
+   * a duplicate must not discard what the user had ready to paste.
+   */
+  duplicate(): boolean {
+    const snap = this.snapshot();
+    if (!snap) return false;
+    this.host.pushHistory();
+    // pasteOffset(1) rather than a hand-written {PASTE_OFFSET_MM, -PASTE_OFFSET_MM}:
+    // that literal was a second copy of the rule placePasteClones applies, and
+    // the two had to agree on the sign of y for a duplicate to land where the
+    // first paste of the same selection would.
+    const step = pasteOffset(1);
+    for (const c of snap.clones) c.translate(step);
+    this.insert(snap.clones, snap.groups);
+    return true;
+  }
+
+  /** The only writer of the three fields that must change together. */
+  private load(snap: Snapshot): void {
+    this.entities = snap.clones;
+    this.groups = snap.groups;
+    this.pasteCount = 0;
+  }
+
+  /**
+   * Detached clones of the selection plus its fully-contained groups (as index
+   * lists into the clone array), or null when nothing is selected.
+   *
+   * Only groups every one of whose members is selected travel: a group half
+   * inside the selection would otherwise arrive naming entities that were never
+   * copied.
+   */
+  private snapshot(): Snapshot | null {
+    const sel = this.doc.selected;
+    if (sel.length === 0) return null;
+    const idToIdx = new Map(sel.map((e, i) => [e.id, i]));
+    return {
+      clones: sel.map((e) => e.duplicate()),
+      groups: this.doc.groups
+        .filter((g) => g.entityIds.every((id) => idToIdx.has(id)))
+        .map((g) => g.entityIds.map((id) => idToIdx.get(id)!)),
+    };
+  }
+
+  /** Add clones to the document as the new selection, recreating groups. */
+  private insert(clones: Entity[], groups: number[][]): void {
+    this.doc.clearSelection();
+    for (const c of clones) {
+      this.doc.entities.push(c);
+      c.selected = true;
+    }
+    for (const idxs of groups) {
+      this.doc.groups.push({
+        id: nextId("grp"),
+        name: "",
+        entityIds: idxs.map((i) => clones[i].id),
+      });
+    }
+    this.host.solve();
+    this.doc.emitChange();
+  }
+}
