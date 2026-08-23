@@ -117,7 +117,21 @@ export interface EditCommand {
    */
   menuLabel?: string;
 
-  binding?: KeyBinding;
+  /**
+   * Every chord that runs this command. Absent when it has none.
+   *
+   * Plural because a command can genuinely have more than one, and pretending
+   * otherwise loses the extras: redo is Ctrl+Shift+Z **and** Ctrl+Y, and the one
+   * that was not written down went undocumented in both help surfaces for as
+   * long as it has existed.
+   *
+   * **`bindings[0]` is the one menus display.** A menu row has space for one
+   * caption, and showing a list there would be noise — but every entry
+   * dispatches, and every entry must appear in the help. Use
+   * {@link primaryBinding} to get the displayed one rather than indexing, so
+   * that convention is stated at each call site instead of assumed.
+   */
+  bindings?: KeyBinding[];
 
   /**
    * Whether a *context* menu shows the row at all. Absent means always.
@@ -156,6 +170,16 @@ function keyName(key: string, long: boolean): string {
   if (key.length === 1) return key.toUpperCase();
   if (key === "Delete") return long ? "Delete" : "Del";
   return key;
+}
+
+/**
+ * The chord a menu row shows for this command — the first, by convention.
+ *
+ * Every other binding still dispatches and is still documented; a row simply
+ * cannot show three captions.
+ */
+export function primaryBinding(cmd: EditCommand): KeyBinding | undefined {
+  return cmd.bindings?.[0];
 }
 
 /** Compact caption for a menu row: `^⇧J`. */
@@ -210,7 +234,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
   {
     id: "copy",
     label: "Copy",
-    binding: { key: "c", ctrl: true },
+    bindings: [{ key: "c", ctrl: true }],
     visible: hasSelection,
     enabled: hasSelection,
     why: () => "Select something to copy",
@@ -221,7 +245,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
   {
     id: "cut",
     label: "Cut",
-    binding: { key: "x", ctrl: true },
+    bindings: [{ key: "x", ctrl: true }],
     visible: hasSelection,
     enabled: hasSelection,
     why: () => "Select something to cut",
@@ -232,7 +256,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
   {
     id: "duplicate",
     label: "Duplicate",
-    binding: { key: "d", ctrl: true },
+    bindings: [{ key: "d", ctrl: true }],
     visible: hasSelection,
     enabled: hasSelection,
     why: () => "Select something to duplicate",
@@ -243,7 +267,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
   {
     id: "paste",
     label: "Paste",
-    binding: { key: "v", ctrl: true },
+    bindings: [{ key: "v", ctrl: true }],
     // Always shown, greyed when there is nothing to paste: unlike the commands
     // above, its availability is about the clipboard, not the selection, and a
     // user who just copied needs to see that Paste is there.
@@ -256,7 +280,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
   {
     id: "select-all",
     label: "Select All",
-    binding: { key: "a", ctrl: true },
+    bindings: [{ key: "a", ctrl: true }],
     run: (ctx) => {
       let changed = false;
       for (const e of ctx.doc.entities) {
@@ -275,7 +299,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     id: "delete",
     label: "Delete",
     menuLabel: "Delete Selected",
-    binding: { key: "Delete" },
+    bindings: [{ key: "Delete" }],
     toolFirst: true,
     visible: hasSelection,
     // Wider than a selection of entities: a lone constraint or dimension glyph
@@ -292,7 +316,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
   {
     id: "join",
     label: "Join",
-    binding: { key: "j", ctrl: true },
+    bindings: [{ key: "j", ctrl: true }],
     visible: hasSelection,
     // Two entities is the floor. Anything subtler — endpoints too far apart, an
     // already-closed loop — is explained by joinSelected itself.
@@ -305,7 +329,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
   {
     id: "explode",
     label: "Explode",
-    binding: { key: "j", ctrl: true, shift: true },
+    bindings: [{ key: "j", ctrl: true, shift: true }],
     visible: hasSelection,
     enabled: hasSelection,
     why: () => "Select something to explode.", // explodeSelected's own wording
@@ -321,7 +345,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
      */
     label: (ctx) =>
       ctx.doc.selected.every((e) => e.isConstruction) ? "Make Normal" : "Make Construction",
-    binding: { key: "x" },
+    bindings: [{ key: "x" }],
     visible: hasSelection,
     run: (ctx) => {
       const selected = ctx.doc.selected;
@@ -338,7 +362,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
   {
     id: "group",
     label: "Group",
-    binding: { key: "g", ctrl: true },
+    bindings: [{ key: "g", ctrl: true }],
     enabled: (ctx) => ctx.doc.selected.length >= 2,
     why: () => "Select at least two objects to group",
     run: (ctx) => {
@@ -358,7 +382,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
   {
     id: "ungroup",
     label: "Ungroup",
-    binding: { key: "g", ctrl: true, shift: true },
+    bindings: [{ key: "g", ctrl: true, shift: true }],
     enabled: (ctx) => {
       const ids = new Set(ctx.doc.selected.map((e) => e.id));
       return ctx.doc.groups.some((g) => g.entityIds.some((id) => ids.has(id)));
@@ -401,7 +425,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
   {
     id: "regenerate-patterns",
     label: "Regenerate Patterns",
-    binding: { key: "p", ctrl: true, shift: true },
+    bindings: [{ key: "p", ctrl: true, shift: true }],
     // Shown only when there is something to do: a menu row that says
     // "Regenerate Patterns" on a document with no stale patterns is noise.
     visible: (ctx) => ctx.staleCount() > 0,
@@ -639,7 +663,9 @@ export function commandForEvent(
   const wantToolFirst = phase === "after-tool";
   return (
     EDIT_COMMANDS.find(
-      (c) => !!c.toolFirst === wantToolFirst && c.binding && matchesBinding(ev, c.binding),
+      (c) =>
+        !!c.toolFirst === wantToolFirst &&
+        (c.bindings ?? []).some((b) => matchesBinding(ev, b)),
     ) ?? null
   );
 }

@@ -14,6 +14,7 @@ import {
   keyboardOnlyCommands,
   labelFor,
   matchesBinding,
+  primaryBinding,
   resolveLayout,
   runCommand,
   SEP,
@@ -94,42 +95,47 @@ describe("the layouts and the table agree", () => {
   });
 
   test("no two commands share a binding", () => {
+    // Every chord, not just the displayed one: a command with several bindings
+    // can collide with another on any of them, and the extras are exactly the
+    // ones nobody is looking at.
     const seen = new Map<string, string>();
     for (const c of EDIT_COMMANDS) {
-      if (!c.binding) continue;
-      const cap = captionLong(c.binding);
-      expect(seen.has(cap), `${cap} bound to both ${seen.get(cap)} and ${c.id}`).toBe(false);
-      seen.set(cap, c.id);
+      for (const b of c.bindings ?? []) {
+        const cap = captionLong(b);
+        expect(seen.has(cap), `${cap} bound to both ${seen.get(cap)} and ${c.id}`).toBe(false);
+        seen.set(cap, c.id);
+      }
     }
   });
 });
 
 describe("captions are rendered from the binding, never typed", () => {
   test("the two renderings are two views of one fact", () => {
-    const explode = command("explode").binding!;
+    const explode = primaryBinding(command("explode"))!;
     expect(captionShort(explode)).toBe("^⇧J");
     expect(captionLong(explode)).toBe("Ctrl+Shift+J");
 
-    const del = command("delete").binding!;
+    const del = primaryBinding(command("delete"))!;
     expect(captionShort(del)).toBe("Del");
     expect(captionLong(del)).toBe("Delete");
 
-    expect(captionShort(command("toggle-construction").binding)).toBe("X");
+    expect(captionShort(primaryBinding(command("toggle-construction")))).toBe("X");
     expect(captionShort(undefined)).toBe("");
   });
 
   test("every caption is derivable — none is a free-text string", () => {
     for (const c of EDIT_COMMANDS) {
-      if (!c.binding) continue;
-      expect(captionShort(c.binding)).not.toBe("");
-      expect(captionLong(c.binding)).not.toBe("");
+      for (const b of c.bindings ?? []) {
+        expect(captionShort(b)).not.toBe("");
+        expect(captionLong(b)).not.toBe("");
+      }
     }
   });
 });
 
 describe("key matching", () => {
   test("Ctrl and Cmd are interchangeable", () => {
-    const copy = command("copy").binding!;
+    const copy = primaryBinding(command("copy"))!;
     expect(matchesBinding(key("c", { ctrl: true }), copy)).toBe(true);
     expect(matchesBinding(key("c", { meta: true }), copy)).toBe(true);
     expect(matchesBinding(key("c"), copy)).toBe(false);

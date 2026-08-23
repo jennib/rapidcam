@@ -223,7 +223,8 @@ describe("shortcut overlay — as it stands", () => {
       ["Ctrl+A", "Select all"],
       ["Arrows (+Shift / +Alt)", "Nudge selection (larger / finer)"],
       ["Delete", "Delete selection"],
-      ["Ctrl+Z / Ctrl+Y", "Undo / redo"],
+      ["Ctrl+Z", "Undo"],
+      ["Ctrl+Shift+Z / Ctrl+Y", "Redo (either chord)"],
       ["Ctrl+G / Ctrl+Shift+G", "Group / ungroup"],
       ["Ctrl+J / Ctrl+Shift+J", "Join / explode"],
       ["Ctrl+Shift+P", "Regenerate stale patterns"],
@@ -281,8 +282,8 @@ describe("the `?` overlay against the command table", () => {
     // a real absence and not an empty set.
     expect(listed.has("Ctrl+D")).toBe(true);
 
-    const missing = EDIT_COMMANDS.filter((c) => c.binding)
-      .map((c) => captionLong(c.binding))
+    const missing = EDIT_COMMANDS.flatMap((c) => c.bindings ?? [])
+      .map((b) => captionLong(b))
       .filter((cap) => !listed.has(cap));
 
     expect(missing.sort()).toEqual([...KNOWN_MISSING].sort());

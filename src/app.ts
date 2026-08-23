@@ -44,6 +44,7 @@ import {
   command,
   commandForEvent,
   labelFor,
+  primaryBinding,
   resolveLayout,
   runCommand,
   SEP,
@@ -1618,7 +1619,7 @@ export class App {
         ? "sep"
         : {
             label: labelFor(entry, ctx, "context-menu"),
-            shortcut: captionShort(entry.binding),
+            shortcut: captionShort(primaryBinding(entry)),
             enabled: entry.enabled?.(ctx) ?? true,
             onClick: () => runCommand(entry, ctx),
           },
