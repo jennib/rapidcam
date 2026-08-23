@@ -10,6 +10,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A pattern with zero spacing is refused instead of stacking every copy on
+  the original.** Three copies at zero spacing landed on exactly the same spot:
+  the drawing looked unchanged, because three circles drawn on top of each other
+  read as one, while the toolpath cut that contour three times — three plunges
+  into the same hole. There is no reason to want it and nothing downstream
+  catches it, so the dialog now says what would happen.
+- **Winding an existing pattern back to a single copy works.** The dialog
+  returned early on a 1x1 count and said nothing, so Re-apply looked like a dead
+  button — even though the pattern engine collapses a pattern correctly on its
+  own. Creating a new 1x1 pattern now explains that a pattern needs more than
+  one copy, rather than appearing to do nothing.
+- **An invalid entry in a pattern dialog no longer throws away the form.** Every
+  validation message fired as the dialog closed, so being told the count was
+  invalid also cost you the three fields you had filled in correctly.
+
 - **Deleting a layer no longer deletes the origin or leaves broken references.**
   The delete button did its own bookkeeping instead of going through the
   document, and got three things wrong at once. Every drawing carries a hidden

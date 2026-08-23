@@ -118,13 +118,30 @@ function buildLinearDialog(
     const spacingY = resolveSpacing(syInp.value, doc);
     if (countX === null || countY === null) {
       toast("Invalid count — enter a whole number or a variable name.");
-      return;
+      return false;
     }
     if (spacingX === null || spacingY === null) {
       toast("Invalid spacing — enter a number or a variable name.");
-      return;
+      return false;
     }
-    if (countX === 1 && countY === 1) return;
+    // Spacing of zero puts every copy exactly on the original. The drawing
+    // looks unchanged — three circles at 30,30 read as one — while the toolpath
+    // cuts the same contour once per copy: repeated plunges into the same hole.
+    // Refused rather than warned, because there is no reason to want it and the
+    // damage is invisible until the machine is running.
+    if ((countX > 1 && spacingX === 0) || (countY > 1 && spacingY === 0)) {
+      toast("Spacing of 0 would stack the copies on the original — they would be cut more than once.");
+      return false;
+    }
+    if (countX === 1 && countY === 1) {
+      // Editing is allowed through: the engine collapses a pattern back to 1x1
+      // correctly, removing its copies. Returning here blocked that and said
+      // nothing, so winding a pattern back to one looked like a dead button.
+      if (!editing) {
+        toast("A pattern needs more than one copy — raise a count.");
+        return false;
+      }
+    }
 
     const params: LinearPatternParams = {
       countX,
@@ -148,6 +165,7 @@ function buildLinearDialog(
         params,
       );
     }
+    return true;
   });
 
   document.body.appendChild(backdrop);
@@ -222,11 +240,11 @@ function buildCircularDialog(
     const totalAngle = (parseFloat(angInp.value) || 360) * (Math.PI / 180);
     if (count === null) {
       toast("Invalid count — enter a whole number or a variable name.");
-      return;
+      return false;
     }
     if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(totalAngle)) {
       toast("Invalid values.");
-      return;
+      return false;
     }
 
     const params: CircularPatternParams = {
@@ -248,6 +266,7 @@ function buildCircularDialog(
         params,
       );
     }
+    return true;
   });
 
   document.body.appendChild(backdrop);
@@ -358,11 +377,19 @@ function addInfo(body: HTMLElement, text: string): HTMLElement {
   return el;
 }
 
+/**
+ * `onApply` returns false to keep the dialog open.
+ *
+ * It used to return nothing and the footer closed regardless, so every one of
+ * the validation toasts below fired as the dialog vanished — taking the other
+ * three fields with it. Being told what was wrong is not much use once the form
+ * that was wrong has gone.
+ */
 function addFooter(
   dialog: HTMLElement,
   backdrop: BackdropEl,
   applyLabel: string,
-  onApply: () => void,
+  onApply: () => boolean,
 ): void {
   const ftr = document.createElement("div");
   ftr.className = "tp-dialog-footer";
@@ -376,8 +403,7 @@ function addFooter(
   applyBtn.className = "btn tp-apply-btn";
   applyBtn.textContent = applyLabel;
   applyBtn.addEventListener("click", () => {
-    onApply();
-    backdrop.close();
+    if (onApply()) backdrop.close();
   });
 
   ftr.appendChild(cancelBtn);
