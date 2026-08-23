@@ -21,6 +21,7 @@ import {
 } from "../model/patternEngine";
 import { varMap } from "../model/variables";
 import { evalExpr } from "../core/expr";
+import { formatLength, parseLength } from "../core/units";
 import { registerModal } from "./modal";
 import { toast } from "./toast";
 
@@ -210,8 +211,10 @@ function buildCircularDialog(
     p?.countExpr ?? String(p?.count ?? 6),
     "(count or variable)",
   );
-  const cxInp2 = addTextField(body, "Centre X (mm)", String((p?.cx ?? defCx).toFixed(3)), "");
-  const cyInp2 = addTextField(body, "Centre Y (mm)", String((p?.cy ?? defCy).toFixed(3)), "");
+  // Labelled and read in the document's unit, like every other length field.
+  const cu = doc.displayUnit;
+  const cxInp2 = addTextField(body, `Centre X (${cu})`, formatLength(p?.cx ?? defCx, cu), "");
+  const cyInp2 = addTextField(body, `Centre Y (${cu})`, formatLength(p?.cy ?? defCy, cu), "");
   const angInp = addTextField(
     body,
     "Total angle (°)",
@@ -235,8 +238,8 @@ function buildCircularDialog(
 
   addFooter(dialog, backdrop, editing ? "Re-apply" : "Create", () => {
     const count = resolveCount(cntInp.value, doc, 2);
-    const cx = parseFloat(cxInp2.value);
-    const cy = parseFloat(cyInp2.value);
+    const cx = parseLength(cxInp2.value, cu) ?? Number.NaN;
+    const cy = parseLength(cyInp2.value, cu) ?? Number.NaN;
     const totalAngle = (parseFloat(angInp.value) || 360) * (Math.PI / 180);
     if (count === null) {
       toast("Invalid count — enter a whole number or a variable name.");

@@ -71,7 +71,12 @@ export function reliefRoughGougeWarning(op: CAMOperation, doc: CADDocument): str
   const roughFloor = Math.abs(op.depth) - Math.max(0, op.finishAllowance ?? 0);
   const finishDepth = Math.min(...finishDepths);
   if (roughFloor <= finishDepth + 1e-6) return null;
-  return `Roughing clears to ${roughFloor.toFixed(2)} ${doc.displayUnit} but the finish op only reaches ${finishDepth.toFixed(2)} ${doc.displayUnit} — it will gouge below the final surface. Lower this op's depth or raise its finish allowance.`;
+  // formatLength, not toFixed: depths are mm internally, and this line prints
+  // `doc.displayUnit` next to them. Raw, an inch document read "clears to 5.00
+  // in" for a 5mm floor — a warning about gouging the part that misstated the
+  // depth by 25.4x, which is worse than no unit at all.
+  const u = doc.displayUnit;
+  return `Roughing clears to ${formatLength(roughFloor, u)} ${u} but the finish op only reaches ${formatLength(finishDepth, u)} ${u} — it will gouge below the final surface. Lower this op's depth or raise its finish allowance.`;
 }
 
 /** Human name for a tool type — one place, so the list and the group card agree. */
