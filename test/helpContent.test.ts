@@ -163,7 +163,9 @@ describe("Help content stays true to the app", () => {
     // from its source, and the two sets are unioned.
     const bound = new Set<string>();
     for (const c of EDIT_COMMANDS) {
-      if (c.binding && c.binding.key.length === 1) bound.add(c.binding.key.toLowerCase());
+      for (const b of c.bindings ?? []) {
+        if (b.key.length === 1) bound.add(b.key.toLowerCase());
+      }
     }
     const editingChords = bound.size;
     expect(editingChords, "no bindings in the command table — it has been gutted").toBeGreaterThan(

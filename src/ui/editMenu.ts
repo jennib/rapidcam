@@ -14,6 +14,7 @@ import {
   EDIT_MENU_LAYOUT,
   type EditCommand,
   labelFor,
+  primaryBinding,
   resolveLayout,
   runCommand,
   SEP,
@@ -98,7 +99,7 @@ export class EditMenu {
     label.textContent = labelFor(cmd, this.ctx, "edit-menu");
     div.appendChild(label);
 
-    const caption = captionShort(cmd.binding);
+    const caption = captionShort(primaryBinding(cmd));
     if (caption) {
       const kbd = document.createElement("span");
       kbd.className = "fmenu-kbd";
