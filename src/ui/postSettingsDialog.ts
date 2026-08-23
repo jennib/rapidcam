@@ -22,6 +22,7 @@ import {
   type MachineKind,
   type RotarySettings,
 } from "../model/document";
+import { formatLength, parseLength } from "../core/units";
 import { laserPostOptions } from "../cam/laserposts";
 import { defaultRotarySettings, circumference, ARC_TOL_DEFAULT } from "../cam/klein";
 import { registerModal } from "./modal";
@@ -111,17 +112,22 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   // size before you can draw is the setup friction this app avoids. When set it
   // buys one pre-flight check: does this job need more travel than the machine
   // has? Position is deliberately not checked (see cam/lint.ts checkBedTravel).
+  // Shown in the document's unit. A machine's bed is a size the owner knows in
+  // whichever unit they work in ("mine is 24 by 24"), and this dialog had four
+  // length fields hardcoded to mm inside an app whose every other length follows
+  // `displayUnit`. Stored in mm regardless — only the display changes.
+  const du = doc.displayUnit;
   const bed0 = getBed();
-  const bedXInput = smallNumber(bed0?.width ?? 0, "1");
-  const bedYInput = smallNumber(bed0?.height ?? 0, "1");
+  const bedXInput = smallNumber(bed0 ? Number(formatLength(bed0.width, du)) : 0, du === "in" ? "0.1" : "1");
+  const bedYInput = smallNumber(bed0 ? Number(formatLength(bed0.height, du)) : 0, du === "in" ? "0.1" : "1");
   if (!bed0) {
     bedXInput.value = "";
     bedYInput.value = "";
   }
   bedXInput.placeholder = "unset";
   bedYInput.placeholder = "unset";
-  const bedRowX = labeledRow("Bed travel X (mm)", bedXInput);
-  const bedRowY = labeledRow("Bed travel Y (mm)", bedYInput);
+  const bedRowX = labeledRow(`Bed travel X (${du})`, bedXInput);
+  const bedRowY = labeledRow(`Bed travel Y (${du})`, bedYInput);
   const bedNote = document.createElement("p");
   bedNote.className = "post-settings-note";
   bedNote.textContent =
@@ -145,7 +151,9 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     ],
     getRotaryAxisWord(),
   );
-  const diaInput = smallNumber(rbase.diameter, "0.5");
+  // The diameter IS the stock — it drives the canvas width — so it belongs in
+  // the document's unit even more clearly than the bed does.
+  const diaInput = smallNumber(Number(formatLength(rbase.diameter, du)), du === "in" ? "0.05" : "0.5");
   const zeroSelect = smallSelect(
     [
       ["surface", "Stock surface (top)"],
@@ -162,12 +170,18 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   // no rotary word, and it never flattens arcs because it never wraps them.
   const zeroRow = labeledRow("Zero reference (Z0)", zeroSelect);
   const rWordRow = labeledRow("Rotary axis word", rWordSelect);
+  // Deliberately NOT converted, unlike the bed and the cylinder above. Arc
+  // tolerance is a chord-error constant for G-code arc fitting, clamped to a
+  // 0.001mm floor — and 0.001mm renders as "0.000" at the 3 decimals inches get,
+  // so a converted field would show zero and parse back as zero, destroying the
+  // setting on a round-trip. It is a machine calibration number, quoted in mm by
+  // convention even on inch machines.
   const tolRow = labeledRow("Arc tolerance (mm)", tolInput);
   const rotarySection = document.createElement("div");
   rotarySection.append(
     labeledRow("Wrap axis", wrapSelect),
     rWordRow,
-    labeledRow("Cylinder diameter (mm)", diaInput),
+    labeledRow(`Cylinder diameter (${du})`, diaInput),
     zeroRow,
     tolRow,
     rotaryInfo,
@@ -176,7 +190,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
 
   const readRotary = (): RotarySettings => ({
     axisWord: rWordSelect.value as "A" | "B",
-    diameter: Math.max(0.1, Number(diaInput.value) || rbase.diameter),
+    diameter: Math.max(0.1, parseLength(diaInput.value, du) ?? rbase.diameter),
     wrapAxis: wrapSelect.value as "x" | "y",
     zero: zeroSelect.value as "surface" | "center",
     arcTolerance: Math.max(0.001, Number(tolInput.value) || ARC_TOL_DEFAULT),
@@ -190,16 +204,21 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     // A beam rotary substitutes the axis instead of wrapping it, so the number
     // that matters to the operator is the machine setup: how much travel on the
     // wrapped axis makes one revolution.
+    // Every length here is a stock/travel dimension the operator measures, so
+    // they follow the document's unit like the fields above. The one exception
+    // is the laser steps/mm arithmetic: that is a GRBL controller setting,
+    // literally "steps per millimetre", and stays mm whatever the drawing uses.
+    const L = (mm: number) => `${formatLength(mm, du)}${du}`;
     const tail = laser
       ? `<b>${wrapU} is emitted in surface mm, not degrees</b> — set the rotary so one revolution = ` +
         `${circ.toFixed(1)}mm of ${wrapU} travel (${wrapU} steps/mm = steps-per-rev ÷ ${circ.toFixed(1)}).`
       : s.zero === "center"
-        ? `Z0 = rotary <b>centre</b>: surface at Z${(s.diameter / 2).toFixed(1)} (radius); gSender visualizes natively.`
+        ? `Z0 = rotary <b>centre</b>: surface at Z${formatLength(s.diameter / 2, du)} (radius); gSender visualizes natively.`
         : `Z0 = stock <b>surface</b>: touch off on top. gSender needs its "Visualize non-center zeros" toggle.`;
     rotaryInfo.innerHTML =
-      `⌀${s.diameter} → circumference <b>${circ.toFixed(1)}mm</b> = 360°` +
+      `⌀${formatLength(s.diameter, du)}${du} → circumference <b>${L(circ)}</b> = 360°` +
       `${laser ? "" : ` on ${s.axisWord}`} (the wrapped stock dimension). ` +
-      `Cylinder length ${length.toFixed(1)}mm on ${s.wrapAxis === "y" ? "X" : "Y"}.<br>` +
+      `Cylinder length ${L(length)} on ${s.wrapAxis === "y" ? "X" : "Y"}.<br>` +
       tail;
   };
   const updateRotaryNote = (): void => {
@@ -353,8 +372,8 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     setRotaryAxisWord(rWordSelect.value as "A" | "B");
     setArcTolerance(Math.max(0.001, Number(tolInput.value) || ARC_TOL_DEFAULT));
     // Blank (or junk) clears it back to unset rather than storing a zero.
-    const bw = Number(bedXInput.value);
-    const bh = Number(bedYInput.value);
+    const bw = parseLength(bedXInput.value, du) ?? 0;
+    const bh = parseLength(bedYInput.value, du) ?? 0;
     setBed(bw > 0 && bh > 0 ? { width: bw, height: bh } : null);
     setMachineHasCoolant(coolantCheck.checked);
     setCustomGcode({ start: startArea.value, end: endArea.value });

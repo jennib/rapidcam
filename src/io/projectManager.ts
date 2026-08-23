@@ -847,6 +847,7 @@ export class ProjectManager {
           fileName: file.name,
           bounds,
           recommended: recommendDxfUnit(bounds, result.units.hint),
+          displayUnit: this.doc.displayUnit,
         });
         if (!choice) return;
         const offset = { x: this.doc.stockRect?.x ?? 0, y: this.doc.stockRect?.y ?? 0 };
@@ -970,6 +971,7 @@ export class ProjectManager {
       const bounds = selectionBounds(entities);
       if (bounds) {
         const choice = await chooseImportScale({
+          displayUnit: this.doc.displayUnit,
           title: "How big is this SVG?",
           intro:
             `“${file.name}” has no width or height, so RapidCAM can't tell how big it is.`,

@@ -19,7 +19,7 @@
  * pick — the numbers make the right answer obvious at a glance.
  */
 
-import { MM_PER_INCH } from "../core/units";
+import { fromMM, MM_PER_INCH, type Unit } from "../core/units";
 import type { Bounds } from "../model/entities";
 import { registerModal } from "./modal";
 
@@ -44,6 +44,16 @@ export interface ImportScalePromptOptions {
   bounds: Bounds;
   /** Readings to offer. The recommended one is listed first and tagged. */
   options: ScaleOption[];
+  /**
+   * The unit to show the resulting size in — the DOCUMENT's, not the file's.
+   *
+   * These are two different axes and the preview needs both: the options pick
+   * what the FILE's units are, and this says what the answer is measured in.
+   * The line was hardcoded "mm", so an inch user judging "is this the right
+   * size?" — the entire question the dialog exists to ask — had to convert in
+   * their head at exactly the wrong moment.
+   */
+  displayUnit?: Unit;
 }
 
 export interface DxfUnitsPromptOptions {
@@ -53,6 +63,8 @@ export interface DxfUnitsPromptOptions {
   bounds: Bounds;
   /** Preselected answer — see {@link recommendDxfUnit}. */
   recommended: DxfUnitChoice;
+  /** Unit to show the resulting size in; see ImportScalePromptOptions. */
+  displayUnit?: Unit;
 }
 
 /**
@@ -157,7 +169,8 @@ export function chooseImportScale(opts: ImportScalePromptOptions): Promise<Scale
 
       const size = document.createElement("div");
       size.style.cssText = "font-size:12px;opacity:0.75";
-      size.textContent = `Imports at ${fmt(w * scale)} × ${fmt(h * scale)} mm`;
+      const du = opts.displayUnit ?? "mm";
+      size.textContent = `Imports at ${fmtIn(w * scale, du)} × ${fmtIn(h * scale, du)} ${du}`;
 
       btn.append(title, size);
       btn.addEventListener("click", () => finish(opt));
@@ -193,6 +206,7 @@ export function chooseDxfUnits(opts: DxfUnitsPromptOptions): Promise<DxfUnitChoi
   const mm: ScaleOption = { id: "mm", label: "Millimetres", mmPerUnit: 1 };
   const inch: ScaleOption = { id: "in", label: "Inches", mmPerUnit: MM_PER_INCH };
   return chooseImportScale({
+    displayUnit: opts.displayUnit,
     title: "What units is this DXF in?",
     intro: `“${opts.fileName}” doesn't record its units, so RapidCAM can't tell how big it is.`,
     bounds: opts.bounds,
@@ -203,4 +217,15 @@ export function chooseDxfUnits(opts: DxfUnitsPromptOptions): Promise<DxfUnitChoi
 /** Sizes are for eyeballing, not measuring — one decimal, no trailing ".0". */
 function fmt(v: number): string {
   return v.toFixed(1).replace(/\.0$/, "");
+}
+
+/**
+ * The same eyeballing precision, in `unit`. Not `formatLength`: that pads to a
+ * fixed 2/3 decimals, which turns "Imports at 100 x 50 mm" into "100.00 x
+ * 50.00" — noise in a sentence whose job is a rough sanity check. Inches get one
+ * more digit because an inch is 25x coarser.
+ */
+function fmtIn(mm: number, unit: Unit): string {
+  const v = fromMM(mm, unit);
+  return v.toFixed(unit === "in" ? 2 : 1).replace(/\.?0+$/, "");
 }
