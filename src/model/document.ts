@@ -677,6 +677,11 @@ interface EntitySnapshotCommon {
 type EntitySnapshot = EntitySnapshotCommon &
   (
     | { type: "line"; a: Vec2; b: Vec2 }
+    // A point is a real entity, not an annotation: it snaps (NODE, in AutoCAD's
+    // terms), carries constraints and holds a DOF, so it persists like any other.
+    // The WCS origin is the exception, filtered out by `snapshot` and rebuilt by
+    // `restore` — see ORIGIN_ENTITY_ID.
+    | { type: "point"; pos: Vec2 }
     | { type: "circle"; center: Vec2; radius: number }
     // cornerRadii/cornerType are written only when a corner is actually shaped,
     // so a plain rectangle — every rectangle in every existing file — serialises
@@ -725,6 +730,25 @@ type EntitySnapshot = EntitySnapshotCommon &
         constraintRotate?: boolean;
       }
   );
+
+/**
+ * Reached only if some `EntityType` has no branch in `snapshot()`.
+ *
+ * The `never` parameter is the point: TypeScript checks the call site against
+ * the types the branches above did NOT consume, so adding a member to
+ * {@link EntityType} without teaching `snapshot` about it is a COMPILE error
+ * here rather than a surprise at runtime.
+ *
+ * That matters because this used to be a silent fall-through — `const pe = e as
+ * PolylineEntity` — which meant an unhandled entity was relabelled a polyline
+ * and then threw `Cannot read properties of undefined (reading 'points')` deep
+ * inside a `pushHistory`. `PointEntity` sat in that hole for as long as it took
+ * a DXF `POINT` to reach a document, and neither saving nor editing worked once
+ * one did. Prefer an allow-list: see the note on ORIGIN_ENTITY_ID.
+ */
+function unhandledEntity(t: never): never {
+  throw new Error(`snapshot(): no serializer for entity type '${String(t)}'`);
+}
 
 /**
  * The geometry-independent half of an entity snapshot. `name`, `visible` and
@@ -1715,91 +1739,118 @@ export class CADDocument {
       entities: this.entities
         .filter((e) => e.id !== ORIGIN_ENTITY_ID)
         .map((e): EntitySnapshot => {
-          if (e instanceof LineEntity)
-            return {
-              type: "line",
-              a: { ...e.a },
-              b: { ...e.b },
-              ...entityCommon(e),
-            };
-          if (e instanceof CircleEntity)
-            return {
-              type: "circle",
-              center: { ...e.center },
-              radius: e.radius,
-              ...entityCommon(e),
-            };
-          if (e instanceof RectEntity)
-            return {
-              type: "rectangle",
-              p0: { ...e.p0 },
-              p1: { ...e.p1 },
-              // The ASKED-FOR radii, not the clamped ones: a rectangle that is
-              // momentarily too small for its corners must reopen with them
-              // intact (see RectEntity.effectiveCornerRadii).
-              ...(e.cornerRadii.some((r) => r > 0)
-                ? { cornerRadii: [...e.cornerRadii], cornerType: e.cornerType }
-                : {}),
-              ...entityCommon(e),
-            };
-          if (e instanceof ArcEntity)
-            return {
-              type: "arc",
-              center: { ...e.center },
-              radius: e.radius,
-              startAngle: e.startAngle,
-              endAngle: e.endAngle,
-              ...entityCommon(e),
-            };
-          if (e instanceof BezierEntity)
-            return {
-              type: "bezier",
-              p0: { ...e.p0 },
-              p1: { ...e.p1 },
-              p2: { ...e.p2 },
-              p3: { ...e.p3 },
-              ...entityCommon(e),
-            };
-          if (e instanceof TextEntity)
-            return {
-              type: "text",
-              text: e.text,
-              fontId: e.fontId,
-              sizeMM: e.sizeMM,
-              position: { ...e.position },
-              angle: e.angle,
-              ...entityCommon(e),
-            };
-          if (e instanceof RasterImageEntity)
-            return {
-              type: "image",
-              imageId: e.imageId,
-              position: { ...e.position },
-              widthMM: e.widthMM,
-              heightMM: e.heightMM,
-              angle: e.angle,
-              flipX: e.flipX,
-              flipY: e.flipY,
-              aspectLocked: e.aspectLocked,
-              ...(e.constraintResize ? { constraintResize: true } : {}),
-              ...(e.constraintRotate ? { constraintRotate: true } : {}),
-              ...entityCommon(e),
-            };
-          const pe = e as PolylineEntity;
-          return {
-            type: "polyline",
-            points: pe.points.map((p) => ({ ...p })),
-            vertexIds: [...pe.vertexIds],
-            closed: pe.closed,
-            ...(pe.polygon ? { polygon: { ...pe.polygon, center: { ...pe.polygon.center } } } : {}),
-            ...(pe.cornerRadii.size > 0
-              ? {
-                  cornerRadii: Object.fromEntries(pe.cornerRadii),
-                  cornerType: pe.cornerType,
-                }
-              : {}),
-            ...entityCommon(pe),
-          };
+          // Dispatched on `e.type`, not a chain of `instanceof`. The difference
+          // is the `default` below: TypeScript can narrow this union to `never`
+          // once every member is handled, but it cannot subtract subclasses from
+          // a base-class type, so an instanceof chain can only ever END in a
+          // guess. This one used to end in `e as PolylineEntity` — see
+          // unhandledEntity for what that cost.
+          switch (e.type) {
+            case "line": {
+              const le = e as LineEntity;
+              return { type: "line", a: { ...le.a }, b: { ...le.b }, ...entityCommon(le) };
+            }
+            case "point": {
+              const pt = e as PointEntity;
+              return { type: "point", pos: { ...pt.pos }, ...entityCommon(pt) };
+            }
+            case "circle": {
+              const ce = e as CircleEntity;
+              return {
+                type: "circle",
+                center: { ...ce.center },
+                radius: ce.radius,
+                ...entityCommon(ce),
+              };
+            }
+            case "rectangle": {
+              const re = e as RectEntity;
+              return {
+                type: "rectangle",
+                p0: { ...re.p0 },
+                p1: { ...re.p1 },
+                // The ASKED-FOR radii, not the clamped ones: a rectangle that is
+                // momentarily too small for its corners must reopen with them
+                // intact (see RectEntity.effectiveCornerRadii).
+                ...(re.cornerRadii.some((r) => r > 0)
+                  ? { cornerRadii: [...re.cornerRadii], cornerType: re.cornerType }
+                  : {}),
+                ...entityCommon(re),
+              };
+            }
+            case "arc": {
+              const ae = e as ArcEntity;
+              return {
+                type: "arc",
+                center: { ...ae.center },
+                radius: ae.radius,
+                startAngle: ae.startAngle,
+                endAngle: ae.endAngle,
+                ...entityCommon(ae),
+              };
+            }
+            case "bezier": {
+              const be = e as BezierEntity;
+              return {
+                type: "bezier",
+                p0: { ...be.p0 },
+                p1: { ...be.p1 },
+                p2: { ...be.p2 },
+                p3: { ...be.p3 },
+                ...entityCommon(be),
+              };
+            }
+            case "text": {
+              const te = e as TextEntity;
+              return {
+                type: "text",
+                text: te.text,
+                fontId: te.fontId,
+                sizeMM: te.sizeMM,
+                position: { ...te.position },
+                angle: te.angle,
+                ...entityCommon(te),
+              };
+            }
+            case "image": {
+              const ie = e as RasterImageEntity;
+              return {
+                type: "image",
+                imageId: ie.imageId,
+                position: { ...ie.position },
+                widthMM: ie.widthMM,
+                heightMM: ie.heightMM,
+                angle: ie.angle,
+                flipX: ie.flipX,
+                flipY: ie.flipY,
+                aspectLocked: ie.aspectLocked,
+                ...(ie.constraintResize ? { constraintResize: true } : {}),
+                ...(ie.constraintRotate ? { constraintRotate: true } : {}),
+                ...entityCommon(ie),
+              };
+            }
+            case "polyline": {
+              const pe = e as PolylineEntity;
+              return {
+                type: "polyline",
+                points: pe.points.map((p) => ({ ...p })),
+                vertexIds: [...pe.vertexIds],
+                closed: pe.closed,
+                ...(pe.polygon
+                  ? { polygon: { ...pe.polygon, center: { ...pe.polygon.center } } }
+                  : {}),
+                ...(pe.cornerRadii.size > 0
+                  ? {
+                      cornerRadii: Object.fromEntries(pe.cornerRadii),
+                      cornerType: pe.cornerType,
+                    }
+                  : {}),
+                ...entityCommon(pe),
+              };
+            }
+            default:
+              return unhandledEntity(e.type);
+          }
         }),
       constraints: this.constraints.map((c) => ({
         id: c.id,
@@ -1875,6 +1926,14 @@ export class CADDocument {
       switch (es.type) {
         case "line": {
           e = new LineEntity({ ...es.a }, { ...es.b }, es.id);
+          break;
+        }
+        case "point": {
+          // The WCS origin is NOT restored here — it never reaches a snapshot
+          // (filtered by id) and is rebuilt unconditionally further down, so a
+          // file that somehow carries one would otherwise produce two.
+          if (es.id === ORIGIN_ENTITY_ID) return undefined;
+          e = new PointEntity({ ...es.pos }, es.id);
           break;
         }
         case "circle": {

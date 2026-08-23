@@ -23,7 +23,9 @@ import {
   ArcEntity,
   BezierEntity,
   CircleEntity,
+  ENTITY_TYPES,
   LineEntity,
+  PointEntity,
   PolylineEntity,
   RasterImageEntity,
   RectEntity,
@@ -52,6 +54,52 @@ describe("rcam v3 schema", () => {
   // Record<ConstraintType, string>, so TypeScript keeps its keys exhaustive —
   // it's the runtime source of truth for the full type list. (A missing `center`
   // enum entry is exactly the drift this catches.)
+  /**
+   * The same parity guard as the constraint one below, for entity types — added
+   * after `point` turned out to be in `EntityType` and in the restore switch but
+   * in neither the snapshot serializer nor this schema. The result was that a
+   * DXF-imported POINT could be neither saved nor edited: `snapshot()` fell
+   * through to the polyline branch and threw on the missing `points` array.
+   *
+   * ENTITY_TYPES is a Record<EntityType, true>, so TypeScript keeps it
+   * exhaustive; this ties it to the published contract in both directions.
+   */
+  it("entity type list matches EntityType in code (both directions)", () => {
+    const schemaTypes = new Set<string>(
+      schema.$defs.entity.oneOf.map((ref: { $ref: string }) => {
+        const def = schema.$defs[ref.$ref.split("/").pop() as string];
+        return def.properties.type.const as string;
+      }),
+    );
+    const codeTypes = new Set(Object.keys(ENTITY_TYPES));
+    expect([...codeTypes].filter((t) => !schemaTypes.has(t))).toEqual([]); // missing in schema
+    expect([...schemaTypes].filter((t) => !codeTypes.has(t))).toEqual([]); // stale in schema
+  });
+
+  /**
+   * The THIRD copy: the published authoring guide's entity table.
+   *
+   * This one had drifted the other way. `docs/rcam-format-v3.md` has always
+   * listed `point` with its `pos` field and its `p` point key — so the guide
+   * documented an entity type the schema did not define and the serializer
+   * crashed on. A reader following the published contract would have written a
+   * file this app could not open.
+   */
+  it("format guide's entity table matches the schema (both directions)", () => {
+    const guide = readFileSync(join(repoRoot, "docs", "rcam-format-v3.md"), "utf8");
+    // The entity table is the one whose header names the point-key column.
+    const header = "| `type` | Geometry fields | Point keys (for constraints/dimensions) |";
+    const start = guide.indexOf(header);
+    expect(start, "entity table not found in the format guide — has it been retitled?").toBeGreaterThan(-1);
+
+    // Rows only — the header's own `type` cell matches the row pattern.
+    const table = guide.slice(start).split("\n\n")[0].split("\n").slice(2).join("\n");
+    const documented = new Set([...table.matchAll(/^\| `([a-z]+)` \|/gm)].map((m) => m[1]));
+    const codeTypes = new Set(Object.keys(ENTITY_TYPES));
+    expect([...codeTypes].filter((t) => !documented.has(t))).toEqual([]); // undocumented
+    expect([...documented].filter((t) => !codeTypes.has(t))).toEqual([]); // documents a fiction
+  });
+
   it("constraint type enum matches ConstraintType in code (both directions)", () => {
     const schemaTypes = new Set<string>(schema.$defs.constraint.properties.type.enum);
     const codeTypes = new Set(Object.keys(CONSTRAINT_GLYPH));
@@ -220,8 +268,27 @@ describe("rcam v3 schema — serialized real document", () => {
   // Coverage the bundled examples lack: bezier, non-empty `groups`, a non-default
   // `layer`, construction geometry, and a polyline carrying `polygon`,
   // `vertexIds` and a shaped corner.
-  // (`point` is intentionally excluded — it's origin-only, filtered from save, and
-  // no longer in the schema.)
+  //
+  // `point` used to be excluded here on the grounds that points were origin-only
+  // and no tool made one (56255ab, which dropped pointEntity from the schema to
+  // match). That premise expired TWO DAYS later: 5c4831f added DXF import, which
+  // builds a PointEntity for every DXF POINT record. The contract and the code
+  // went on agreeing with each other and disagreeing with the app, and a document
+  // holding an imported point could be neither saved nor edited.
+  /**
+   * The fixture's NAME is the contract here, and it was overclaiming: it omitted
+   * both `point` and `image`, so those two types were validated vacuously. A new
+   * entity type with no specimen now fails rather than quietly passing.
+   */
+  it("carries a specimen of every entity type", () => {
+    const data = serializeDoc(allEntityTypesDoc(), "all-entities") as {
+      entities: { type: string }[];
+    };
+    const present = new Set(data.entities.map((e) => e.type));
+    const missing = Object.keys(ENTITY_TYPES).filter((t) => !present.has(t));
+    expect(missing, `allEntityTypesDoc has no specimen for: ${missing.join(", ")}`).toEqual([]);
+  });
+
   it("validates a serializeDoc() output covering every serializable entity type + optional fields", () => {
     const data = serializeDoc(allEntityTypesDoc(), "all-entities");
     const ok = validate(data);
@@ -902,6 +969,19 @@ function allEntityTypesDoc(): CADDocument {
   poly.cornerType = "inverted";
   doc.add(poly);
   doc.add(new TextEntity("Hi", "roboto-regular", 10, { x: 200, y: 200 }, 0.2));
+  // A free-standing point, as a DXF POINT record imports as. Named and moved off
+  // the origin so the round-trip cannot pass by accidentally matching the WCS
+  // origin, which is filtered out of every snapshot.
+  const datum = doc.add(new PointEntity({ x: 25, y: 75 }));
+  datum.name = "datum";
+  registerEmbeddedImage({
+    id: "img-all",
+    name: "swatch",
+    width: 2,
+    height: 2,
+    data: btoa(String.fromCharCode(0, 255, 255, 0)),
+  });
+  doc.add(new RasterImageEntity("img-all", { x: 150, y: 20 }, 20, 10, 0));
   doc.groups.push({ id: "grp1", name: "Group A", entityIds: [line.id] });
   return doc;
 }
