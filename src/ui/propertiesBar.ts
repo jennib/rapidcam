@@ -16,19 +16,20 @@ import type { Constraint, ConstraintType, PointRef } from "../model/constraints"
 import { type Dimension, type DimensionType, makeDimension } from "../model/dimensions";
 import { builtinContext, ORIGIN_ENTITY_ID, type CADDocument, type GroupDef } from "../model/document";
 import {
-  ArcEntity,
-  BezierEntity,
+  type ArcEntity,
+  type BezierEntity,
   type EntityId,
   type Bounds,
-  CircleEntity,
+  type CircleEntity,
   CORNER_TYPE_LABELS,
   CORNER_TYPES,
   type CornerType,
   type Entity,
-  LineEntity,
+  type LineEntity,
+  type PointEntity,
   PolylineEntity,
-  RasterImageEntity,
-  RectEntity,
+  type RasterImageEntity,
+  type RectEntity,
   TextEntity,
 } from "../model/entities";
 import { nextId } from "../model/ids";
@@ -105,6 +106,17 @@ const CON_LABELS: Record<ConstraintType, string> = {
   center: "Center",
   fixed: "Fixed",
 };
+
+/**
+ * Reached only if some `EntityType` has no geometry panel.
+ *
+ * The `never` parameter is the whole point: TypeScript checks the call site
+ * against the types the switch did not consume, so a new entity type is a
+ * compile error here instead of a section that silently fails to appear.
+ */
+function assertEveryEntityHasAPanel(_t: never): void {
+  /* nothing to draw, and nothing worth throwing over */
+}
 
 export class PropertiesBar {
   /** Font catalogue for the Style row — one fetch for the whole app, not per render. */
@@ -263,24 +275,80 @@ export class PropertiesBar {
   // ---------------------------------------------------------------------------
   // Entity-specific properties
 
+  /**
+   * The geometry section for the selected entity.
+   *
+   * Dispatched on `entity.type` rather than through a chain of `instanceof`, so
+   * that the `default` below can be checked: TypeScript narrows the union to
+   * `never` once every member is handled, and adding an entity type without a
+   * panel becomes a COMPILE error. An instanceof chain cannot do that — it has
+   * no way to subtract subclasses from a base-class type, so it just falls off
+   * the end.
+   *
+   * Which is what it did. `point` had no branch, so selecting one showed the
+   * Layer and Transform sections and no geometry at all — no coordinates, not
+   * even the Construction toggle every other entity gets. Invisible for as long
+   * as points were origin-only; reachable the moment DXF import started making
+   * them (see the note on PointEntity in model/document.ts).
+   */
   private buildEntityPropertiesSection(entity: Entity): void {
-    if (entity instanceof TextEntity) {
-      this.buildTextProperties(entity);
-    } else if (entity instanceof CircleEntity) {
-      this.buildCircleProperties(entity);
-    } else if (entity instanceof ArcEntity) {
-      this.buildArcProperties(entity);
-    } else if (entity instanceof LineEntity) {
-      this.buildLineProperties(entity);
-    } else if (entity instanceof RectEntity) {
-      this.buildRectProperties(entity);
-    } else if (entity instanceof BezierEntity) {
-      this.buildBezierProperties(entity);
-    } else if (entity instanceof PolylineEntity) {
-      this.buildPolylineProperties(entity);
-    } else if (entity instanceof RasterImageEntity) {
-      this.buildImageProperties(entity);
+    switch (entity.type) {
+      case "text":
+        this.buildTextProperties(entity as TextEntity);
+        break;
+      case "circle":
+        this.buildCircleProperties(entity as CircleEntity);
+        break;
+      case "arc":
+        this.buildArcProperties(entity as ArcEntity);
+        break;
+      case "line":
+        this.buildLineProperties(entity as LineEntity);
+        break;
+      case "point":
+        this.buildPointProperties(entity as PointEntity);
+        break;
+      case "rectangle":
+        this.buildRectProperties(entity as RectEntity);
+        break;
+      case "bezier":
+        this.buildBezierProperties(entity as BezierEntity);
+        break;
+      case "polyline":
+        this.buildPolylineProperties(entity as PolylineEntity);
+        break;
+      case "image":
+        this.buildImageProperties(entity as RasterImageEntity);
+        break;
+      default:
+        // Unreachable: the compile error is the guard. Deliberately does NOT
+        // throw — a panel that cannot describe something should still show the
+        // sections it can, rather than taking the app down mid-selection. (The
+        // serializer's equivalent DOES throw, because writing the wrong bytes is
+        // worse than stopping. Here it isn't.)
+        assertEveryEntityHasAPanel(entity.type);
     }
+  }
+
+  /**
+   * A free-standing point: its position, and nothing else.
+   *
+   * Deliberately just X and Y — that is what AutoCAD's Properties palette offers
+   * for a POINT and what a Fusion sketch point exposes. The rows go through
+   * `originCoordRow` like every other coordinate in this panel, so a point's
+   * position takes a formula and shows the ƒx badge exactly as a line's
+   * endpoints do; its DOF key is `p`.
+   */
+  private buildPointProperties(entity: PointEntity): void {
+    const sec = this.createSection("POINT");
+    this.originCoordRow(sec, "X", "x", entity.id, "p", entity.pos.x, (v) => {
+      entity.pos = { x: v, y: entity.pos.y };
+    });
+    this.originCoordRow(sec, "Y", "y", entity.id, "p", entity.pos.y, (v) => {
+      entity.pos = { x: entity.pos.x, y: v };
+    });
+    this.constructionRow(sec, entity);
+    this.content.appendChild(sec);
   }
 
   private buildImageProperties(entity: RasterImageEntity): void {
