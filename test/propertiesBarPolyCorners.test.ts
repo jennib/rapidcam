@@ -144,10 +144,14 @@ test("the whole-shape field says `mixed` rather than flattening the others", () 
   const inp = row(host, "Radius").querySelector("input") as HTMLInputElement;
   expect(inp.placeholder || inp.value).toContain("mixed");
   // And the per-vertex rows still report the truth behind that word.
+  // 2dp, not 3: a corner radius is a length, so it takes the document's
+  // convention (DEFAULT_PRECISION mm:2) like every other length in the panel.
+  // These rows used to read "4.000" because three row builders hardcoded
+  // `decimals = 3`, overriding it — see test/propertiesBarPrecision.test.ts.
   const at = (i: number) =>
     (row(host, `${i} R`).querySelector("input") as HTMLInputElement).value;
-  expect(at(1)).toBe("4.000");
-  expect(at(2)).toBe("0.000");
+  expect(at(1)).toBe("4.00");
+  expect(at(2)).toBe("0.00");
 });
 
 test("an open polyline's ends do not make the whole-shape field read `mixed`", () => {

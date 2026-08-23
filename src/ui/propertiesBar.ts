@@ -716,32 +716,84 @@ export class PropertiesBar {
    * a row whose subject has several different values (a multi-corner radius),
    * where displaying any one of them would misreport the other.
    */
+  /**
+   * How a field declared as `unit` shows, reads and labels its numbers.
+   *
+   * The one fact four builders each used to answer for themselves. `numRow`,
+   * `bindingRow`, `hiddenDimRow` and `lengthField` all carried their own copy of
+   *
+   *     const du = this.doc.displayUnit;
+   *     const isLen = unit === "mm";
+   *     isLen ? formatLength(v, du, decimals) : ...
+   *     isLen ? parseLength(raw, du) : ...
+   *     const unitLabel = len.label;
+   *
+   * and they had already drifted. The three row builders hardcoded
+   * `decimals = 3`, overriding `DEFAULT_PRECISION` ({ mm: 2, in: 3 });
+   * `lengthField` did not. In an INCH document all four agree by coincidence,
+   * which is why it survived — but a millimetre document showed
+   * `CIRCLE/Cx = 25.400` directly above `BOUNDING BOX/X = 12.70`, and the design
+   * tree (on `formatLengthWithUnit`, no override) already said `30.00 mm` where
+   * this panel said `30.000`.
+   *
+   * `decimals` stays OPTIONAL rather than becoming a different hardcoded
+   * constant. Undefined means "the document's convention", which is what the
+   * status bar and the design tree use; a field that genuinely needs finer
+   * resolution asks for it, and at least one quantity in this app does — arc
+   * tolerance is clamped at a 0.001mm floor, which `DEFAULT_PRECISION` would
+   * render as "0.000".
+   *
+   * Only the LENGTH half lives here. What a non-length does with its number
+   * legitimately differs per builder — `bindingRow` divides by a `scale` to get
+   * degrees out of radians, which is where the angle double-conversion bug hid —
+   * so those stay where they are rather than being forced together.
+   */
+  private lengthCodec(
+    unit: string | null,
+    decimals?: number,
+  ): {
+    isLength: boolean;
+    /** The trailing unit label: the document's unit for a length, else as declared. */
+    label: string | null;
+    /** Internal mm -> display text. Only meaningful when `isLength`. */
+    show(mm: number): string;
+    /** Display text -> internal mm, or null when unreadable. Only when `isLength`. */
+    read(raw: string): number | null;
+  } {
+    const du = this.doc.displayUnit;
+    const isLength = unit === "mm";
+    return {
+      isLength,
+      label: isLength ? du : unit,
+      show: (mm) => formatLength(mm, du, decimals),
+      read: (raw) => parseLength(raw, du),
+    };
+  }
+
   private numRow(
     parent: HTMLElement,
     label: string,
     value: number,
     unit: string | null,
     onCommit: (v: number) => void,
-    decimals = 3,
+    decimals?: number,
     placeholder?: string,
   ): void {
     const row = document.createElement("div");
     row.className = "props-row";
     const lbl = document.createElement("span");
     lbl.textContent = label;
-    // A row declared in "mm" is a length → display and parse in the document's
-    // unit (formatLength/parseLength); other units (counts, °) pass through.
-    const du = this.doc.displayUnit;
-    const isLen = unit === "mm";
+    // A row declared in "mm" is a length; other units (counts, °) pass through.
+    const len = this.lengthCodec(unit, decimals);
     const fmt = (v: number) =>
-      placeholder ? "" : isLen ? formatLength(v, du, decimals) : v.toFixed(decimals);
+      placeholder ? "" : len.isLength ? len.show(v) : v.toFixed(decimals ?? 3);
     const inp = document.createElement("input");
     inp.type = "text";
     inp.style.flex = "1";
     if (placeholder) inp.placeholder = placeholder;
     inp.value = fmt(value);
     inp.addEventListener("change", () => {
-      const v = isLen ? parseLength(inp.value, du) : parseFloat(inp.value);
+      const v = len.isLength ? len.read(inp.value) : parseFloat(inp.value);
       if (v === null || Number.isNaN(v)) {
         inp.value = fmt(value);
         return;
@@ -749,7 +801,7 @@ export class PropertiesBar {
       onCommit(v);
     });
     row.append(lbl, inp);
-    const unitLabel = isLen ? du : unit;
+    const unitLabel = len.label;
     if (unitLabel) {
       const u = document.createElement("span");
       u.textContent = unitLabel;
@@ -860,7 +912,7 @@ export class PropertiesBar {
     currentValue: number,
     unit: string | null,
     applyLiteral: (v: number) => void,
-    decimals = 3,
+    decimals?: number,
     scale = 1,
     // Fires inside the same edit after a literal or formula commits, with the
     // committed value and raw expr (undefined for a literal). Images use it to
@@ -874,10 +926,9 @@ export class PropertiesBar {
     const binding = findBinding(this.doc.bindings, entityId, scalarKey);
     // A field declared in "mm" is a length: show and read its literal in the
     // document's unit (formulas over variables always evaluate in internal mm).
-    const du = this.doc.displayUnit;
-    const isLen = unit === "mm";
+    const len = this.lengthCodec(unit, decimals);
     const fmtLit = (v: number) =>
-      isLen ? formatLength(v, du, decimals) : (v / scale).toFixed(decimals);
+      len.isLength ? len.show(v) : (v / scale).toFixed(decimals ?? 3);
     const row = document.createElement("div");
     row.className = "props-row";
     const lbl = document.createElement("span");
@@ -923,8 +974,8 @@ export class PropertiesBar {
       // fractions/suffixes ("1/2", "0.5in") and converts to internal mm; a plain
       // number is read in the document's unit. Anything else is a formula (which
       // always evaluates in mm, since variables are stored in mm).
-      const lit = isLen
-        ? parseLength(raw, du)
+      const lit = len.isLength
+        ? len.read(raw)
         : /^-?\d*\.?\d+$/.test(raw)
           ? parseFloat(raw)
           : null;
@@ -959,7 +1010,7 @@ export class PropertiesBar {
     });
 
     row.append(lbl, inp, badge);
-    const unitLabel = isLen ? du : unit;
+    const unitLabel = len.label;
     if (unitLabel) {
       const u = document.createElement("span");
       u.textContent = unitLabel;
@@ -983,7 +1034,7 @@ export class PropertiesBar {
     currentValue: number,
     unit: string | null,
     applyLiteral: (v: number) => void,
-    decimals = 3,
+    decimals?: number,
     /**
      * True when the field is a POSITION rather than a size. Sizes (W/H, radius,
      * length) are rejected at <= 0 because there is no such shape; a coordinate
@@ -1022,9 +1073,8 @@ export class PropertiesBar {
 
     // A field declared in "mm" is a length: show/read its literal in the
     // document's unit (formulas over variables always evaluate in internal mm).
-    const du = this.doc.displayUnit;
-    const isLen = unit === "mm";
-    const fmtLit = (mm: number) => (isLen ? formatLength(mm, du, decimals) : mm.toFixed(decimals));
+    const len = this.lengthCodec(unit, decimals);
+    const fmtLit = (mm: number) => (len.isLength ? len.show(mm) : mm.toFixed(decimals ?? 3));
     const row = document.createElement("div");
     row.className = "props-row";
     const lbl = document.createElement("span");
@@ -1069,8 +1119,8 @@ export class PropertiesBar {
       }
       // Literal (length → document's unit, incl. inch fractions/suffixes) vs a
       // formula (always evaluated in internal mm).
-      const lit = isLen
-        ? parseLength(raw, du)
+      const lit = len.isLength
+        ? len.read(raw)
         : /^-?\d*\.?\d+$/.test(raw)
           ? parseFloat(raw)
           : null;
@@ -1120,7 +1170,7 @@ export class PropertiesBar {
     });
 
     row.append(lbl, inp, badge);
-    const unitLabel = isLen ? du : unit;
+    const unitLabel = len.label;
     if (unitLabel) {
       const u = document.createElement("span");
       u.textContent = unitLabel;
@@ -1162,7 +1212,11 @@ export class PropertiesBar {
       currentValue,
       "mm",
       applyLiteral,
-      3,
+      // No explicit precision: a coordinate is a length, so it takes the
+      // document's convention like every other length. This wrapper feeds 16 of
+      // the panel's length rows and used to hardcode 3 here, which is how
+      // `Cx = 25.400` came to sit above `X = 12.70`.
+      undefined,
       true, // a coordinate: 0 and negatives are ordinary positions
     );
   }
@@ -2209,10 +2263,10 @@ export class PropertiesBar {
     mm: number,
     opts: { disabled?: boolean; percentOf?: number } = {},
   ): { el: HTMLInputElement; readMM: () => number | null; setMM: (v: number) => void } {
-    const du = this.doc.displayUnit;
+    const len = this.lengthCodec("mm");
     const el = document.createElement("input");
     el.type = "text";
-    el.value = formatLength(mm, du);
+    el.value = len.show(mm);
     if (opts.disabled) el.disabled = true;
     return {
       el,
@@ -2222,10 +2276,10 @@ export class PropertiesBar {
           const pct = parseFloat(raw);
           return Number.isNaN(pct) ? null : opts.percentOf * (pct / 100);
         }
-        return parseLength(raw, du);
+        return len.read(raw);
       },
       setMM: (v: number) => {
-        el.value = formatLength(v, du);
+        el.value = len.show(v);
       },
     };
   }
