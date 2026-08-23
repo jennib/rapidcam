@@ -10,6 +10,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Importing an SVG that doesn't state its size now asks how big it is.** A
+  file with a viewBox but no width or height — what every modern exporter
+  writes — says nothing about physical size, and RapidCAM quietly assumed one
+  unit was one millimetre. The same drawing lands at 100 mm or 26.5 mm depending
+  on whether the root carries `width="100px"`, an attribute nobody reads, and
+  the difference was announced only to the browser console. DXF import has
+  stopped to ask this for a while; SVG now uses the same dialog, showing what
+  each reading measures and recommending the one that fits your machine.
 - **A pattern with zero spacing is refused instead of stacking every copy on
   the original.** Three copies at zero spacing landed on exactly the same spot:
   the drawing looked unchanged, because three circles drawn on top of each other
@@ -36,18 +44,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the confirmation counted the hidden origin as one of your objects, so it said
   "contains 2 objects" for a layer holding one.
 
-### Added
-
-- **Explode turns text into curves.** Selecting a text and exploding it now
-  gives you its glyph outlines as editable polylines — the "convert text to
-  curves" step every drawing program has, and which Fusion likewise puts on
-  Explode. It is how you reshape a letterform, weld overlapping script, or keep
-  a design cuttable when you no longer have the font. The outlines are the same
-  ones the cutter already used, so what you get is exactly what would have been
-  machined, counters and all.
-
-### Fixed
-
 - **Explode and Join say why nothing happened.** Both used to run, leave the
   drawing untouched and stay silent, which is indistinguishable from being
   broken — the same defect already fixed in fillet, chamfer and extend. Explode
@@ -69,6 +65,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in the load warning alongside the ones this version can't read.
 
 ### Added
+
+- **Explode turns text into curves.** Selecting a text and exploding it now
+  gives you its glyph outlines as editable polylines — the "convert text to
+  curves" step every drawing program has, and which Fusion likewise puts on
+  Explode. It is how you reshape a letterform, weld overlapping script, or keep
+  a design cuttable when you no longer have the font. The outlines are the same
+  ones the cutter already used, so what you get is exactly what would have been
+  machined, counters and all.
 
 - **Save a material preset straight from a toolpath.** A laser toolpath card now
   has a bookmark button that stores its power, speed and passes as a reusable

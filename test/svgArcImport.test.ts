@@ -25,7 +25,7 @@ function parse(d: string): Entity[] {
   return importSvg(
     `<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">` +
       `<path d="${d}" fill="none" stroke="#000"/></svg>`,
-  );
+  ).entities;
 }
 
 /** Midpoint of an arc's swept path — the thing that moves when a flag is wrong. */

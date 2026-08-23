@@ -1,12 +1,22 @@
 /**
- * "What units is this DXF in?" — shown when an imported DXF declares no units.
+ * "How big is this drawing?" — shown when an import declares no physical size.
  *
- * $INSUNITS only arrived in R13, so pre-R13 files (AC1009) carry no units at
+ * Two importers need this and the reasoning is identical, so they share the
+ * dialog rather than growing two that can disagree about how to ask.
+ *
+ * DXF: $INSUNITS only arrived in R13, so pre-R13 files (AC1009) carry no units at
  * all, and many exporters still omit it. Assuming millimetres silently is a
  * coin flip that lands 25.4× too small on the (common) inch drawing, and the
- * old behaviour buried that in a 6-second toast. Rather than guess, show what
- * each reading actually measures and let the user pick — the numbers make the
- * right answer obvious at a glance.
+ * old behaviour buried that in a 6-second toast.
+ *
+ * SVG: a file with a viewBox but no width/height — the responsive idiom every
+ * modern exporter emits — says nothing about physical size either. Measured:
+ * the same drawing lands at 100 mm or 26.46 mm depending on whether the root
+ * carries `width="100px"`, an attribute nobody reads, and the difference was
+ * announced only to the console.
+ *
+ * Rather than guess, show what each reading actually measures and let the user
+ * pick — the numbers make the right answer obvious at a glance.
  */
 
 import { MM_PER_INCH } from "../core/units";
@@ -14,6 +24,27 @@ import type { Bounds } from "../model/entities";
 import { registerModal } from "./modal";
 
 export type DxfUnitChoice = "mm" | "in";
+
+/** One reading of the file's unspecified units. */
+export interface ScaleOption {
+  /** Returned to the caller when chosen. */
+  id: string;
+  /** Button title, e.g. "Millimetres". */
+  label: string;
+  /** Millimetres per drawing unit under this reading. */
+  mmPerUnit: number;
+}
+
+export interface ImportScalePromptOptions {
+  /** Dialog heading. */
+  title: string;
+  /** Sentence explaining what the file failed to say. */
+  intro: string;
+  /** Bounds of the parsed geometry, measured at 1 mm per drawing unit. */
+  bounds: Bounds;
+  /** Readings to offer. The recommended one is listed first and tagged. */
+  options: ScaleOption[];
+}
 
 export interface DxfUnitsPromptOptions {
   /** Shown so the user knows which file is being asked about. */
@@ -38,12 +69,35 @@ export function recommendDxfUnit(bounds: Bounds, hint: "mm" | "in" | null): DxfU
   return span > 0 && span < 50 ? "in" : "mm";
 }
 
+/** CSS resolves an SVG user unit to a pixel, and a pixel to 1/96 inch. */
+const MM_PER_PX = MM_PER_INCH / 96;
+
+/**
+ * The two readings of a physically-unsized SVG, recommended one first.
+ *
+ * The signal is whether the drawing could actually be made at that scale: a
+ * reading that does not fit the machine is not what the user meant. That beats
+ * an invented threshold on unit count, and it degrades gracefully — when both
+ * readings fit, millimetres wins, which is what this import has always assumed.
+ *
+ * Only a preselection: the dialog shows what both readings measure, so a wrong
+ * recommendation costs one click.
+ */
+export function recommendSvgScale(bounds: Bounds, workArea: { width: number; height: number }): ScaleOption[] {
+  const mm: ScaleOption = { id: "mm", label: "Millimetres (1 unit = 1 mm)", mmPerUnit: 1 };
+  const px: ScaleOption = { id: "px", label: "Pixels (96 dpi, the CSS reading)", mmPerUnit: MM_PER_PX };
+  const w = bounds.max.x - bounds.min.x;
+  const h = bounds.max.y - bounds.min.y;
+  const fitsAsMm = w <= workArea.width && h <= workArea.height;
+  return fitsAsMm ? [mm, px] : [px, mm];
+}
+
 /**
  * Resolves to the chosen unit, or null if the user cancelled (Escape, backdrop
  * click, or Cancel) — which cancels the import, since nothing has been added to
  * the document yet and a silent wrong scale is the bug being fixed.
  */
-export function chooseDxfUnits(opts: DxfUnitsPromptOptions): Promise<DxfUnitChoice | null> {
+export function chooseImportScale(opts: ImportScalePromptOptions): Promise<ScaleOption | null> {
   return new Promise((resolve) => {
     const w = opts.bounds.max.x - opts.bounds.min.x;
     const h = opts.bounds.max.y - opts.bounds.min.y;
@@ -60,7 +114,7 @@ export function chooseDxfUnits(opts: DxfUnitsPromptOptions): Promise<DxfUnitChoi
     const hdr = document.createElement("div");
     hdr.className = "tp-dialog-header";
     const h3 = document.createElement("h3");
-    h3.textContent = "What units is this DXF in?";
+    h3.textContent = opts.title;
     hdr.appendChild(h3);
     dialog.appendChild(hdr);
 
@@ -68,13 +122,11 @@ export function chooseDxfUnits(opts: DxfUnitsPromptOptions): Promise<DxfUnitChoi
     body.className = "tp-dialog-body";
     const intro = document.createElement("div");
     intro.style.cssText = "font-size:13px;color:var(--text);line-height:1.5";
-    intro.textContent =
-      `“${opts.fileName}” doesn't record its units, so RapidCAM can't tell how ` +
-      `big it is. The drawing measures ${fmt(w)} × ${fmt(h)} drawing units.`;
+    intro.textContent = `${opts.intro} The drawing measures ${fmt(w)} × ${fmt(h)} drawing units.`;
     body.appendChild(intro);
 
     let settled = false;
-    const finish = (result: DxfUnitChoice | null) => {
+    const finish = (result: ScaleOption | null) => {
       if (settled) return;
       settled = true;
       dispose();
@@ -85,20 +137,18 @@ export function chooseDxfUnits(opts: DxfUnitsPromptOptions): Promise<DxfUnitChoi
     const dispose = registerModal(backdrop, close);
 
     // Recommended reading first, so the likely answer is also the top button.
-    const order: DxfUnitChoice[] =
-      opts.recommended === "in" ? ["in", "mm"] : ["mm", "in"];
-    const buttons = order.map((unit) => {
-      const scale = unit === "in" ? MM_PER_INCH : 1;
+    const buttons = opts.options.map((opt, i) => {
+      const scale = opt.mmPerUnit;
       const btn = document.createElement("button");
       btn.className = "btn";
-      btn.dataset.unit = unit;
+      btn.dataset.unit = opt.id;
       btn.style.cssText =
         "display:block;width:100%;text-align:left;margin-top:10px;padding:9px 12px;line-height:1.4";
 
       const title = document.createElement("div");
       title.style.cssText = "font-weight:600;font-size:13px";
-      title.textContent = unit === "in" ? "Inches" : "Millimetres";
-      if (unit === opts.recommended) {
+      title.textContent = opt.label;
+      if (i === 0) {
         const tag = document.createElement("span");
         tag.textContent = "Recommended";
         tag.style.cssText = "float:right;font-weight:400;font-size:11px;opacity:0.7";
@@ -110,7 +160,7 @@ export function chooseDxfUnits(opts: DxfUnitsPromptOptions): Promise<DxfUnitChoi
       size.textContent = `Imports at ${fmt(w * scale)} × ${fmt(h * scale)} mm`;
 
       btn.append(title, size);
-      btn.addEventListener("click", () => finish(unit));
+      btn.addEventListener("click", () => finish(opt));
       body.appendChild(btn);
       return btn;
     });
@@ -133,6 +183,21 @@ export function chooseDxfUnits(opts: DxfUnitsPromptOptions): Promise<DxfUnitChoi
     // Synchronously — a deferred focus steals typed input (see ui/modal.ts).
     buttons[0].focus();
   });
+}
+
+/**
+ * The DXF question, in the shared dialog's terms. Kept as its own function so
+ * the caller and its tests still speak in "mm" / "in".
+ */
+export function chooseDxfUnits(opts: DxfUnitsPromptOptions): Promise<DxfUnitChoice | null> {
+  const mm: ScaleOption = { id: "mm", label: "Millimetres", mmPerUnit: 1 };
+  const inch: ScaleOption = { id: "in", label: "Inches", mmPerUnit: MM_PER_INCH };
+  return chooseImportScale({
+    title: "What units is this DXF in?",
+    intro: `“${opts.fileName}” doesn't record its units, so RapidCAM can't tell how big it is.`,
+    bounds: opts.bounds,
+    options: opts.recommended === "in" ? [inch, mm] : [mm, inch],
+  }).then((choice) => (choice ? (choice.id as DxfUnitChoice) : null));
 }
 
 /** Sizes are for eyeballing, not measuring — one decimal, no trailing ".0". */
