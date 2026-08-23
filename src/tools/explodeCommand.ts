@@ -13,6 +13,12 @@
  *
  * A polyline explodes into plain, unconstrained segments (its edges carry no
  * implied parallelism). Arcs/circles/beziers are left untouched.
+ *
+ * Text explodes into its glyph outlines — the "convert text to curves" every
+ * drawing program has, and which Fusion likewise puts on Explode. It is how you
+ * edit a letterform, weld overlapping script, or make a design survive a font
+ * you no longer have. The outlines are the same ones the cutter already uses
+ * (textToContours), so what you get is exactly what would have been machined.
  */
 
 import {
@@ -20,9 +26,11 @@ import {
   type Entity,
   type EntityId,
   LineEntity,
-  type PolylineEntity,
+  PolylineEntity,
   type RectEntity,
+  TextEntity,
 } from "../model/entities";
+import { textToContours } from "../cam/textOutlines";
 import { type Constraint, makeConstraint } from "../model/constraints";
 import type { CADDocument } from "../model/document";
 
@@ -107,11 +115,35 @@ function explodePolyline(pl: PolylineEntity): LineEntity[] {
  * Returns true if anything changed. Caller must pushHistory() before invoking and
  * re-solve afterwards (app.explodeSelectedEntities does both).
  */
-export function explodeSelected(doc: CADDocument): boolean {
+/**
+ * One closed polyline per glyph contour, in world mm.
+ *
+ * Deliberately not welded into one shape: the counter of an "O" is a separate
+ * ring, and keeping the rings apart is what lets the cutter (and the user) tell
+ * a hole from a boundary. Illustrator and Fusion both hand back the contours
+ * this way.
+ *
+ * Empty when the font has not loaded, which the caller must report rather than
+ * swallow — the text is on screen as a placeholder box and "nothing happened"
+ * would be indistinguishable from a refusal.
+ */
+function explodeText(t: TextEntity): Entity[] {
+  return textToContours(t).map((c) => new PolylineEntity(c.points, c.closed));
+}
+
+export interface ExplodeOutcome {
+  /** How many entities were replaced by their parts. */
+  exploded: number;
+  /** Why nothing happened, when nothing did. Null when something exploded. */
+  why: string | null;
+}
+
+export function explodeSelected(doc: CADDocument): ExplodeOutcome {
   const selected = doc.entities.filter((e) => e.selected);
   const toRemove: EntityId[] = [];
   const toAdd: Entity[] = [];
   const constraints: Constraint[] = [];
+  let fontMissing = false;
 
   for (const e of selected) {
     let lines: Entity[];
@@ -121,6 +153,10 @@ export function explodeSelected(doc: CADDocument): boolean {
       constraints.push(...r.constraints);
     } else if (e.type === "polyline") {
       lines = explodePolyline(e as PolylineEntity);
+    } else if (e instanceof TextEntity) {
+      lines = explodeText(e);
+      // Distinguishable from "text explodes to nothing": no font, no outlines.
+      if (lines.length === 0) fontMissing = true;
     } else {
       continue; // arcs/circles/beziers/points are left as-is
     }
@@ -134,10 +170,20 @@ export function explodeSelected(doc: CADDocument): boolean {
     toAdd.push(...lines);
   }
 
-  if (toRemove.length === 0) return false;
+  if (toRemove.length === 0) {
+    // Refusing in silence is the bug this shares with fillet, chamfer and
+    // extend: the command runs, the drawing does not change, and nothing says
+    // why. AutoCAD answers the same way ("1 was not able to be exploded").
+    if (fontMissing) return { exploded: 0, why: "Load the font before exploding this text." };
+    if (selected.length === 0) return { exploded: 0, why: "Select something to explode." };
+    return {
+      exploded: 0,
+      why: "Nothing here can be exploded — lines, circles and arcs are already single objects.",
+    };
+  }
   for (const id of toRemove) doc.remove(id);
   // Lines must exist before their constraints reference them.
   for (const ln of toAdd) doc.add(ln);
   for (const c of constraints) doc.addConstraint(c);
-  return true;
+  return { exploded: toRemove.length, why: null };
 }

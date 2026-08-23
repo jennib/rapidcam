@@ -139,7 +139,7 @@ describe("Explode of a shaped rectangle", () => {
   it("breaks into straight runs and true arcs, not four straight sides", () => {
     const doc = shapedDoc("round");
     doc.entities.find((e) => e instanceof RectEntity)!.selected = true;
-    expect(explodeSelected(doc)).toBe(true);
+    expect(explodeSelected(doc).exploded).toBeGreaterThan(0);
 
     const arcs = doc.entities.filter((e) => e instanceof ArcEntity);
     const lines = doc.entities.filter((e) => e instanceof LineEntity);

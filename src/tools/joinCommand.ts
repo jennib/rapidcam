@@ -140,10 +140,27 @@ function buildChains(segs: Seg[]): Chain[] {
 /** Join selected lines, arcs, and open polylines into one polyline per
  *  connected chain.  Returns true if anything was changed.
  *  Caller must call pushHistory() before invoking. */
-export function joinSelected(doc: CADDocument): boolean {
+export interface JoinOutcome {
+  /** How many chains were formed. */
+  joined: number;
+  /** Why nothing happened, when nothing did. Null when something joined. */
+  why: string | null;
+}
+
+export function joinSelected(doc: CADDocument): JoinOutcome {
   const selected = doc.entities.filter((e) => e.selected);
   const segs = selected.map(toSeg).filter((s): s is Seg => s !== null);
-  if (segs.length < 2) return false;
+  if (segs.length < 2) {
+    // Two failure modes worth telling apart. This one is the selection: a
+    // circle or a text has no ends to chain, so no gap-closing will ever help.
+    return {
+      joined: 0,
+      why:
+        selected.length < 2
+          ? "Select two or more lines or arcs to join."
+          : "Only lines, arcs and polylines can be joined.",
+    };
+  }
 
   const chains = buildChains(segs);
   const joinedIds = new Set<EntityId>();
@@ -166,9 +183,14 @@ export function joinSelected(doc: CADDocument): boolean {
     toAdd.push(pl);
   }
 
-  if (joinedIds.size === 0) return false;
+  if (joinedIds.size === 0) {
+    // And this one is the geometry: the right kind of things, not touching.
+    // Naming the gap is the whole value — it points at the fix (move an end,
+    // or extend it) instead of leaving the user re-clicking the command.
+    return { joined: 0, why: `Those ends don't meet — join needs them within ${JOIN_TOL}mm.` };
+  }
 
   for (const id of joinedIds) doc.remove(id);
   for (const pl of toAdd) doc.add(pl);
-  return true;
+  return { joined: toAdd.length, why: null };
 }

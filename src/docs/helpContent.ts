@@ -172,7 +172,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         body: "Toolpaths (especially Profile and Pocket) require closed, continuous vector loops for proper inside/outside detection.",
         tips: [
           "Join Paths (Ctrl+J): Select multiple touching line and arc segments and merge them into a single continuous closed polyline loop.",
-          "Explode Paths (Ctrl+Shift+E): Break complex polylines, rectangles, and text blocks into individual fundamental line and arc primitives.",
+          "Explode (Ctrl+Shift+J): Break a rectangle or polyline into its individual lines and arcs, and text into its glyph outlines — the 'convert to curves' step for editing a letterform or keeping a design cuttable without its font.",
           "Measure Tool (I): Measure distance, delta X/Y, angle, total perimeter, and enclosed area between any two points or contours.",
           "Dimension Tool (D): Click anywhere on two things, then click to place. What you picked decides what it measures — two points give a distance (or ΔX/ΔY, from the direction you drag out), a point and an edge give the perpendicular distance to that edge, two parallel edges give the gap between them, and two crossing edges give the angle. The value previews live as you position it.",
           "Dimension Tool — one thing on its own: pick it, then click open space. An edge gives its own length; a full circle gives its diameter, an arc its radius. Tab cycles the alternatives — radius vs diameter, an arc's length, or a line's angle from horizontal (the X axis has nothing to click, so Tab is the only way to reach it).",
@@ -595,7 +595,7 @@ export const HELP_TOPICS: HelpTopic[] = [
             ["Ctrl + C / Ctrl + V", "Copy / Paste selected entities with offset."],
             ["Ctrl + D", "Duplicate selection in place."],
             ["Ctrl + J", "Join selected open chains into closed polylines."],
-            ["Ctrl + Shift + E", "Explode polylines, rects, and text into primitives."],
+            ["Ctrl + Shift + J", "Explode rects and polylines into lines/arcs, text into outlines."],
             ["Ctrl + G / Ctrl+Shift+G", "Group / Ungroup selected objects."],
             ["Ctrl + B", "Toggle Design Tree & Variables Sidebar."],
             ["Delete / Backspace", "Delete selected entities or constraints."],
