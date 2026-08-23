@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import { HELP_TOPICS } from "../src/docs/helpContent";
-import { allChordCaptions, allChords } from "../src/shell/appCommands";
-import { captionLong } from "../src/shell/commands";
+import { allChordCaptions, allChords, APP_COMMANDS } from "../src/shell/appCommands";
+import { captionLong, EDIT_COMMANDS } from "../src/shell/commands";
 import { showShortcutOverlay } from "../src/ui/shortcutOverlay";
 
 /**
@@ -58,12 +58,29 @@ function documentedText(): string {
 }
 
 describe("chord coverage", () => {
-  it("reads both tables through one accessor", () => {
-    // The falsifiable part of keeping two tables. If this ever stops covering
-    // both, the split has become the drift it was meant to avoid.
-    const tables = new Set(allChords().map((c) => c.table));
-    expect(tables).toEqual(new Set(["edit", "app"]));
-    expect(allChords().length).toBeGreaterThan(15);
+  it("carries EVERY binding from BOTH tables", () => {
+    // The falsifiable part of keeping two tables, and the reason the old
+    // EDIT_COMMANDS-only collision test could be retired in favour of the one
+    // below: this must be a superset, not merely non-empty.
+    //
+    // Counts are DERIVED from the source tables rather than written down. A
+    // hardcoded floor ("more than 15") would let allChords() silently drop half
+    // the edit table and still pass — at which point the collision test below
+    // would pass vacuously, having nothing left to collide. That is the same
+    // blind spot the guard is supposed to close.
+    const chords = allChords();
+    const editBindings = EDIT_COMMANDS.flatMap((c) => c.bindings ?? []);
+    const appBindings = APP_COMMANDS.flatMap((c) => c.bindings);
+
+    expect(chords.filter((c) => c.table === "edit")).toHaveLength(editBindings.length);
+    expect(chords.filter((c) => c.table === "app")).toHaveLength(appBindings.length);
+    expect(chords).toHaveLength(editBindings.length + appBindings.length);
+
+    // And by membership, not just by count — a swapped row would keep the count.
+    const captions = new Set(chords.map((c) => captionLong(c.binding)));
+    for (const b of [...editBindings, ...appBindings]) {
+      expect(captions.has(captionLong(b)), `${captionLong(b)} missing from allChords()`).toBe(true);
+    }
   });
 
   it("every bound chord is documented somewhere", () => {
