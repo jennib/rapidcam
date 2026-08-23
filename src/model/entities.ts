@@ -35,6 +35,32 @@ export type EntityType =
   | "text"
   | "image";
 
+/**
+ * Every entity type, as data rather than as a type you cannot enumerate.
+ *
+ * `Record<EntityType, true>` so TypeScript keeps it exhaustive — the same trick
+ * `CONSTRAINT_GLYPH` uses for constraint types, and for the same reason: the set
+ * of entity types is one fact written down in several places (this union,
+ * `EntitySnapshot`, `restore()`'s switch, and the published .rcam schema's
+ * `entity.oneOf`), and nothing made those agree.
+ *
+ * They had already drifted. `point` was in this union and in `restore`'s reach
+ * but had no snapshot branch and no schema entry, so a DXF-imported POINT could
+ * not be saved OR edited. `test/rcam-schema.test.ts` compares these keys against
+ * the schema in both directions.
+ */
+export const ENTITY_TYPES: Record<EntityType, true> = {
+  line: true,
+  circle: true,
+  rectangle: true,
+  polyline: true,
+  arc: true,
+  bezier: true,
+  point: true,
+  text: true,
+  image: true,
+};
+
 export interface Bounds {
   min: Vec2;
   max: Vec2;

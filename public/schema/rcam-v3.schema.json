@@ -278,6 +278,7 @@
     "entity": {
       "oneOf": [
         { "$ref": "#/$defs/lineEntity" },
+        { "$ref": "#/$defs/pointEntity" },
         { "$ref": "#/$defs/circleEntity" },
         { "$ref": "#/$defs/rectangleEntity" },
         { "$ref": "#/$defs/polylineEntity" },
@@ -288,6 +289,23 @@
       ]
     },
 
+    "pointEntity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "pos"],
+      "description": "A free-standing point. Point DOF keys: p. Snappable, constrainable and dimensionable like any other entity; DXF POINT records import as these. The document's WCS origin is a point too but is NEVER written to a file — it is implicit, and every reader recreates it.",
+      "properties": {
+        "type": { "const": "point" },
+        "id": { "type": "string", "minLength": 1 },
+        "pos": { "$ref": "#/$defs/vec2" },
+        "isConstruction": { "type": "boolean" },
+        "name": { "type": "string" },
+        "visible": { "type": "boolean" },
+        "locked": { "type": "boolean" },
+        "fixtureHeight": { "type": "number", "exclusiveMinimum": 0, "description": "Workholding only: this clamp's own height above the stock top, mm, overriding its fixture layer's height so clamps of different heights can share a layer. Omitted = inherit the layer's." },
+        "layerId": { "type": "string" }
+      }
+    },
     "lineEntity": {
       "type": "object",
       "additionalProperties": false,
