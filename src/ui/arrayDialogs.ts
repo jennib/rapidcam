@@ -6,6 +6,7 @@
 
 import type { CADDocument } from "../model/document";
 import { applyRotate } from "../core/transform";
+import { formatLength, parseLength } from "../core/units";
 import { registerModal } from "./modal";
 import { toast } from "./toast";
 
@@ -83,13 +84,17 @@ export function openCircArrayDialog(doc: CADDocument, pushHistory: () => void): 
   const body = dialog.querySelector(".tp-dialog-body") as HTMLElement;
 
   const countInp = addField(body, "Count (total)", "4", "1");
-  const cxInp = addField(body, "Centre X (mm)", cx.toFixed(2), "any");
-  const cyInp = addField(body, "Centre Y (mm)", cy.toFixed(2), "any");
+  // Labelled and read in the document's unit. These said "(mm)" and parsed mm
+  // in a dialog reached from a panel quoting inches everywhere else — honest,
+  // but it made an inch user convert by hand to place an array centre.
+  const u = doc.displayUnit;
+  const cxInp = addField(body, `Centre X (${u})`, formatLength(cx, u), "any");
+  const cyInp = addField(body, `Centre Y (${u})`, formatLength(cy, u), "any");
 
   addFooter(dialog, backdrop, () => {
     const count = Math.max(2, parseInt(countInp.value, 10) || 2);
-    const centerX = parseFloat(cxInp.value) || 0;
-    const centerY = parseFloat(cyInp.value) || 0;
+    const centerX = parseLength(cxInp.value, u) ?? 0;
+    const centerY = parseLength(cyInp.value, u) ?? 0;
     const step = (2 * Math.PI) / count;
 
     const selected = doc.selected;

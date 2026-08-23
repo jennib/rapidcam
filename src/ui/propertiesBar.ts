@@ -9,26 +9,27 @@ import {
   applyScale,
   selectionBounds,
 } from "../core/transform";
-import { formatAngle, formatLength, parseAngle, parseLength } from "../core/units";
+import { formatAngle, formatLength, parseAngle, parseLength, type Unit } from "../core/units";
 import { GENERATORS } from "../generators/index";
 import { findBinding } from "../model/bindings";
 import type { Constraint, ConstraintType, PointRef } from "../model/constraints";
 import { type Dimension, type DimensionType, makeDimension } from "../model/dimensions";
 import { builtinContext, ORIGIN_ENTITY_ID, type CADDocument, type GroupDef } from "../model/document";
 import {
-  ArcEntity,
-  BezierEntity,
+  type ArcEntity,
+  type BezierEntity,
   type EntityId,
   type Bounds,
-  CircleEntity,
+  type CircleEntity,
   CORNER_TYPE_LABELS,
   CORNER_TYPES,
   type CornerType,
   type Entity,
-  LineEntity,
+  type LineEntity,
+  type PointEntity,
   PolylineEntity,
-  RasterImageEntity,
-  RectEntity,
+  type RasterImageEntity,
+  type RectEntity,
   TextEntity,
 } from "../model/entities";
 import { nextId } from "../model/ids";
@@ -70,6 +71,20 @@ export function varPickerEntries(
   return entries;
 }
 
+/**
+ * Default breathing room for Fit & Center, in mm.
+ *
+ * A round number in whichever unit the user is working in — 10mm, or half an
+ * inch — rather than one constant converted into an awkward one. Converting a
+ * flat 10mm gave an inch document "0.394", which reads like a measurement
+ * rather than a default. The arrow-key nudge already picks its step this way
+ * (`displayUnit === "in" ? 1.27 : 1`, i.e. 0.05in), so this follows the app's
+ * own convention rather than inventing one.
+ */
+function fitMarginMM(unit: Unit): number {
+  return unit === "in" ? 12.7 : 10; // 0.5 in
+}
+
 const DIM_LABELS: Record<DimensionType, string> = {
   distance: "Distance",
   horizontal: "Horizontal",
@@ -105,6 +120,17 @@ const CON_LABELS: Record<ConstraintType, string> = {
   center: "Center",
   fixed: "Fixed",
 };
+
+/**
+ * Reached only if some `EntityType` has no geometry panel.
+ *
+ * The `never` parameter is the whole point: TypeScript checks the call site
+ * against the types the switch did not consume, so a new entity type is a
+ * compile error here instead of a section that silently fails to appear.
+ */
+function assertEveryEntityHasAPanel(_t: never): void {
+  /* nothing to draw, and nothing worth throwing over */
+}
 
 export class PropertiesBar {
   /** Font catalogue for the Style row — one fetch for the whole app, not per render. */
@@ -263,24 +289,80 @@ export class PropertiesBar {
   // ---------------------------------------------------------------------------
   // Entity-specific properties
 
+  /**
+   * The geometry section for the selected entity.
+   *
+   * Dispatched on `entity.type` rather than through a chain of `instanceof`, so
+   * that the `default` below can be checked: TypeScript narrows the union to
+   * `never` once every member is handled, and adding an entity type without a
+   * panel becomes a COMPILE error. An instanceof chain cannot do that — it has
+   * no way to subtract subclasses from a base-class type, so it just falls off
+   * the end.
+   *
+   * Which is what it did. `point` had no branch, so selecting one showed the
+   * Layer and Transform sections and no geometry at all — no coordinates, not
+   * even the Construction toggle every other entity gets. Invisible for as long
+   * as points were origin-only; reachable the moment DXF import started making
+   * them (see the note on PointEntity in model/document.ts).
+   */
   private buildEntityPropertiesSection(entity: Entity): void {
-    if (entity instanceof TextEntity) {
-      this.buildTextProperties(entity);
-    } else if (entity instanceof CircleEntity) {
-      this.buildCircleProperties(entity);
-    } else if (entity instanceof ArcEntity) {
-      this.buildArcProperties(entity);
-    } else if (entity instanceof LineEntity) {
-      this.buildLineProperties(entity);
-    } else if (entity instanceof RectEntity) {
-      this.buildRectProperties(entity);
-    } else if (entity instanceof BezierEntity) {
-      this.buildBezierProperties(entity);
-    } else if (entity instanceof PolylineEntity) {
-      this.buildPolylineProperties(entity);
-    } else if (entity instanceof RasterImageEntity) {
-      this.buildImageProperties(entity);
+    switch (entity.type) {
+      case "text":
+        this.buildTextProperties(entity as TextEntity);
+        break;
+      case "circle":
+        this.buildCircleProperties(entity as CircleEntity);
+        break;
+      case "arc":
+        this.buildArcProperties(entity as ArcEntity);
+        break;
+      case "line":
+        this.buildLineProperties(entity as LineEntity);
+        break;
+      case "point":
+        this.buildPointProperties(entity as PointEntity);
+        break;
+      case "rectangle":
+        this.buildRectProperties(entity as RectEntity);
+        break;
+      case "bezier":
+        this.buildBezierProperties(entity as BezierEntity);
+        break;
+      case "polyline":
+        this.buildPolylineProperties(entity as PolylineEntity);
+        break;
+      case "image":
+        this.buildImageProperties(entity as RasterImageEntity);
+        break;
+      default:
+        // Unreachable: the compile error is the guard. Deliberately does NOT
+        // throw — a panel that cannot describe something should still show the
+        // sections it can, rather than taking the app down mid-selection. (The
+        // serializer's equivalent DOES throw, because writing the wrong bytes is
+        // worse than stopping. Here it isn't.)
+        assertEveryEntityHasAPanel(entity.type);
     }
+  }
+
+  /**
+   * A free-standing point: its position, and nothing else.
+   *
+   * Deliberately just X and Y — that is what AutoCAD's Properties palette offers
+   * for a POINT and what a Fusion sketch point exposes. The rows go through
+   * `originCoordRow` like every other coordinate in this panel, so a point's
+   * position takes a formula and shows the ƒx badge exactly as a line's
+   * endpoints do; its DOF key is `p`.
+   */
+  private buildPointProperties(entity: PointEntity): void {
+    const sec = this.createSection("POINT");
+    this.originCoordRow(sec, "X", "x", entity.id, "p", entity.pos.x, (v) => {
+      entity.pos = { x: v, y: entity.pos.y };
+    });
+    this.originCoordRow(sec, "Y", "y", entity.id, "p", entity.pos.y, (v) => {
+      entity.pos = { x: entity.pos.x, y: v };
+    });
+    this.constructionRow(sec, entity);
+    this.content.appendChild(sec);
   }
 
   private buildImageProperties(entity: RasterImageEntity): void {
@@ -1143,7 +1225,7 @@ export class PropertiesBar {
     }
     // Last entry, not a font: somewhere to get one from without closing the
     // panel and re-opening the text dialog just to reach its font controls.
-    const ADD_WEB = " add-web-font";
+    const ADD_WEB = "\u0000add-web-font";
     const addOpt = document.createElement("option");
     addOpt.value = ADD_WEB;
     addOpt.textContent = "Add a font from the web…";
@@ -2103,6 +2185,58 @@ export class PropertiesBar {
   // ---------------------------------------------------------------------------
   // Transform sub-sections (appended into transform body via content redirect)
 
+  /**
+   * A length input for the hand-built Transform rows: shows the document's
+   * display unit and reads back to mm.
+   *
+   * These four sections each built their own `<input>` with `value.toFixed(2)`
+   * and read it back with `parseFloat`, which is raw MILLIMETRES — so in an inch
+   * document the CIRCLE panel said `Cx 1.000 in` while BOUNDING BOX said
+   * `X 12.70` a few centimetres below it, with no unit label and no conversion.
+   * Typing `2` there meant 2mm to the app and 2in to the user, a silent 12.7x
+   * error on an editable field.
+   *
+   * `numRow` had done this correctly all along (see its `isLen` branch); these
+   * rows could not use it only because they put two fields on one line. So this
+   * is the same knowledge in a shape that fits their layout, rather than a fifth
+   * hand-rolled copy of it.
+   *
+   * `percentOf` keeps the Scale section's `"50%"` input working: a percentage is
+   * of the CURRENT size and so is unit-free, which is exactly why it must be
+   * handled before the unit parse rather than after.
+   */
+  private lengthField(
+    mm: number,
+    opts: { disabled?: boolean; percentOf?: number } = {},
+  ): { el: HTMLInputElement; readMM: () => number | null; setMM: (v: number) => void } {
+    const du = this.doc.displayUnit;
+    const el = document.createElement("input");
+    el.type = "text";
+    el.value = formatLength(mm, du);
+    if (opts.disabled) el.disabled = true;
+    return {
+      el,
+      readMM: () => {
+        const raw = el.value.trim();
+        if (opts.percentOf !== undefined && raw.endsWith("%")) {
+          const pct = parseFloat(raw);
+          return Number.isNaN(pct) ? null : opts.percentOf * (pct / 100);
+        }
+        return parseLength(raw, du);
+      },
+      setMM: (v: number) => {
+        el.value = formatLength(v, du);
+      },
+    };
+  }
+
+  /** The document's unit, as the trailing label on a row of length fields. */
+  private unitLabel(): HTMLSpanElement {
+    const u = document.createElement("span");
+    u.textContent = this.doc.displayUnit;
+    return u;
+  }
+
   private buildPositionSection(x: number, y: number, w: number, h: number): void {
     const sec = this.createSection("BOUNDING BOX");
 
@@ -2110,37 +2244,34 @@ export class PropertiesBar {
     rowSize.className = "props-row";
     const lblW2 = document.createElement("span");
     lblW2.textContent = "W";
-    const inW2 = document.createElement("input");
-    inW2.type = "text";
-    inW2.value = w.toFixed(2);
-    inW2.disabled = true;
+    const fW = this.lengthField(w, { disabled: true });
     const lblH2 = document.createElement("span");
     lblH2.textContent = "H";
-    const inH2 = document.createElement("input");
-    inH2.type = "text";
-    inH2.value = h.toFixed(2);
-    inH2.disabled = true;
-    rowSize.append(lblW2, inW2, lblH2, inH2);
+    const fH = this.lengthField(h, { disabled: true });
+    rowSize.append(lblW2, fW.el, lblH2, fH.el, this.unitLabel());
     sec.appendChild(rowSize);
 
     const rowPos = document.createElement("div");
     rowPos.className = "props-row";
     const lblX = document.createElement("span");
     lblX.textContent = "X";
-    const inX = document.createElement("input");
-    inX.type = "text";
-    inX.value = x.toFixed(2);
+    const fX = this.lengthField(x);
     const lblY = document.createElement("span");
     lblY.textContent = "Y";
-    const inY = document.createElement("input");
-    inY.type = "text";
-    inY.value = y.toFixed(2);
-    rowPos.append(lblX, inX, lblY, inY);
+    const fY = this.lengthField(y);
+    rowPos.append(lblX, fX.el, lblY, fY.el, this.unitLabel());
 
     const applyPos = () => {
-      const newX = parseFloat(inX.value);
-      const newY = parseFloat(inY.value);
-      if (Number.isNaN(newX) || Number.isNaN(newY)) return;
+      const newX = fX.readMM();
+      const newY = fY.readMM();
+      // Unreadable input puts the field back rather than moving the selection to
+      // NaN — the old parseFloat let "" through as NaN and bailed silently,
+      // leaving the bad text on screen as though it had been accepted.
+      if (newX === null || newY === null) {
+        fX.setMM(x);
+        fY.setMM(y);
+        return;
+      }
       const dx = newX - x;
       const dy = newY - y;
       if (dx === 0 && dy === 0) return;
@@ -2150,8 +2281,8 @@ export class PropertiesBar {
       this.doc.emitChange();
     };
 
-    inX.addEventListener("change", applyPos);
-    inY.addEventListener("change", applyPos);
+    fX.el.addEventListener("change", applyPos);
+    fY.el.addEventListener("change", applyPos);
 
     sec.appendChild(rowPos);
     this.content.appendChild(sec);
@@ -2164,18 +2295,14 @@ export class PropertiesBar {
 
     const lblW = document.createElement("span");
     lblW.textContent = "W";
-    const inW = document.createElement("input");
-    inW.type = "text";
-    inW.value = w.toFixed(2);
+    const fW = this.lengthField(w, { percentOf: w });
     const btnLock = document.createElement("button");
     btnLock.className = this.scaleLocked ? "btn active" : "btn";
     btnLock.textContent = this.scaleLocked ? "🔒" : "🔓";
     btnLock.title = "Toggle aspect ratio lock";
     const lblH = document.createElement("span");
     lblH.textContent = "H";
-    const inH = document.createElement("input");
-    inH.type = "text";
-    inH.value = h.toFixed(2);
+    const fH = this.lengthField(h, { percentOf: h });
 
     btnLock.addEventListener("click", () => {
       this.scaleLocked = !this.scaleLocked;
@@ -2183,34 +2310,32 @@ export class PropertiesBar {
       btnLock.className = this.scaleLocked ? "btn active" : "btn";
     });
 
-    const parseInput = (val: string, base: number) => {
-      if (val.endsWith("%")) return base * (parseFloat(val) / 100);
-      return parseFloat(val);
-    };
-
-    inW.addEventListener("input", () => {
+    // Live aspect mirroring as you type. Deliberately does NOT echo the raw
+    // text: typing "50%" into W leaves H showing the resulting LENGTH, because
+    // the percentage is of the ORIGINAL size and copying the text across would
+    // make it a percentage of the other dimension instead.
+    fW.el.addEventListener("input", () => {
       if (!this.scaleLocked) return;
-      const newW = parseInput(inW.value, w);
-      if (!Number.isNaN(newW) && w !== 0) inH.value = (newW * (h / w)).toFixed(2);
+      const newW = fW.readMM();
+      if (newW !== null && w !== 0) fH.setMM(newW * (h / w));
     });
 
-    inH.addEventListener("input", () => {
+    fH.el.addEventListener("input", () => {
       if (!this.scaleLocked) return;
-      const newH = parseInput(inH.value, h);
-      if (!Number.isNaN(newH) && h !== 0) inW.value = (newH * (w / h)).toFixed(2);
+      const newH = fH.readMM();
+      if (newH !== null && h !== 0) fW.setMM(newH * (w / h));
     });
 
-    row.append(lblW, inW, btnLock, lblH, inH);
+    row.append(lblW, fW.el, btnLock, lblH, fH.el, this.unitLabel());
     sec.appendChild(row);
 
     const btnApply = document.createElement("button");
     btnApply.className = "btn";
     btnApply.textContent = "Apply Scale";
     btnApply.addEventListener("click", () => {
-      const newW = parseInput(inW.value, w);
-      const newH = parseInput(inH.value, h);
-      if (Number.isNaN(newW) || Number.isNaN(newH) || newW <= 0 || newH <= 0 || w === 0 || h === 0)
-        return;
+      const newW = fW.readMM();
+      const newH = fH.readMM();
+      if (newW === null || newH === null || newW <= 0 || newH <= 0 || w === 0 || h === 0) return;
       this.pushHistory();
       applyScale(this.doc.selected, minX, minY, newW / w, newH / h);
       this.solve();
@@ -2384,13 +2509,12 @@ export class PropertiesBar {
 
     const lblM = document.createElement("span");
     lblM.textContent = "Margin";
-    const inM = document.createElement("input");
-    inM.type = "text";
-    inM.value = "10";
-    const lblU = document.createElement("span");
-    lblU.textContent = "mm";
+    // Shown in the document's unit. The label used to be a hardcoded "mm" next
+    // to a raw parseFloat, so an inch document asked for a margin in
+    // millimetres in the middle of a panel quoting inches everywhere else.
+    const fM = this.lengthField(fitMarginMM(this.doc.displayUnit));
 
-    row.append(lblM, inM, lblU);
+    row.append(lblM, fM.el, this.unitLabel());
     sec.appendChild(row);
 
     const btnRow = document.createElement("div");
@@ -2401,7 +2525,7 @@ export class PropertiesBar {
     btnFit.style.flex = "1";
     btnFit.textContent = "Fit & Center";
     btnFit.addEventListener("click", () => {
-      const margin = parseFloat(inM.value) || 0;
+      const margin = fM.readMM() ?? fitMarginMM(this.doc.displayUnit);
       const bounds = selectionBounds(this.doc.selected);
       if (!bounds) return;
       const w = bounds.max.x - bounds.min.x;
