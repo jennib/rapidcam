@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { BUNDLED } from "../src/core/fontManager";
 import { HELP_TOPICS } from "../src/docs/helpContent";
-import { EDIT_COMMANDS } from "../src/shell/commands";
+import { allChords } from "../src/shell/appCommands";
 import { TOOL_SHORTCUTS } from "../src/tools/shortcuts";
 import { showHelpDialog } from "../src/ui/helpDialog";
 import { closeAllModals, isModalOpen } from "../src/ui/modal";
@@ -152,35 +152,24 @@ describe("Help content stays true to the app", () => {
     // Ctrl+Shift+J and nothing at all binds E with modifiers. Found by driving
     // the app after the command itself turned out to be a silent no-op.
     //
-    // Source of truth is now `shell/commands.ts` — the editing commands are a
-    // TABLE, so their bindings are read as data rather than regexed out of a
-    // keydown handler. This guard used to parse app.ts as text and say that
-    // "cannot drift"; it drifted the moment the bindings moved file, which is
-    // how it came to be rewritten. Structured data cannot go stale that way.
+    // Source of truth is `allChords()` — BOTH command tables, read as data.
     //
-    // app.ts still owns the chords that are not editing commands — undo/redo,
-    // the file operations, the design-tree toggle — so those are still read
-    // from its source, and the two sets are unioned.
+    // This guard used to parse app.ts with a regex, because half the chords were
+    // inline `if`s in onKeyDown and there was nothing else to read. It said it
+    // "cannot drift"; it drifted the moment #103 moved bindings out of the file
+    // it was scraping, and again when the rest followed. There is no source text
+    // in it now, so it cannot rot that way again.
+    //
+    // `test/chordCoverage.test.ts` asks the fuller question — every chord
+    // documented in EITHER surface, and nothing documented that is unbound.
+    // This one keeps the narrower User-Guide-only direction it has always had.
     const bound = new Set<string>();
-    for (const c of EDIT_COMMANDS) {
-      for (const b of c.bindings ?? []) {
-        if (b.key.length === 1) bound.add(b.key.toLowerCase());
-      }
+    for (const c of allChords()) {
+      if (c.binding.key.length === 1) bound.add(c.binding.key.toLowerCase());
     }
-    const editingChords = bound.size;
-    expect(editingChords, "no bindings in the command table — it has been gutted").toBeGreaterThan(
-      5,
+    expect(bound.size, "no bindings in either command table — they have been gutted").toBeGreaterThan(
+      8,
     );
-
-    const here = dirname(fileURLToPath(import.meta.url));
-    const appSrc = readFileSync(join(here, "..", "src", "app.ts"), "utf8");
-    for (const m of appSrc.matchAll(/ev\.key\.toLowerCase\(\) === "([a-zA-Z])"/g)) {
-      bound.add(m[1].toLowerCase());
-    }
-    expect(
-      bound.size,
-      "no chords parsed out of app.ts — undo/save/open are gone or the regex has rotted",
-    ).toBeGreaterThan(editingChords);
 
     const chords = [...allText.matchAll(/Ctrl ?\+ ?(?:Shift ?\+ ?)?([A-Za-z])(?![A-Za-z])/g)].map(
       (m) => m[1].toLowerCase(),

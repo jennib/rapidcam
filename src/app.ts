@@ -36,13 +36,17 @@ import { type Dimension, dimensionHitDistance, dimensionLayout } from "./model/d
 import { builtinContext, CADDocument, docGeo, ORIGIN_ENTITY_ID } from "./model/document";
 import type { Bounds, Entity, EntityId } from "./model/entities";
 import { varMap } from "./model/variables";
+import {
+  type AppCommandContext,
+  type ChordHit,
+  chordForEvent,
+} from "./shell/appCommands";
 import { Clipboard } from "./shell/clipboard";
 import {
   CONTEXT_MENU_LAYOUT,
   type CommandContext,
   captionShort,
   command,
-  commandForEvent,
   labelFor,
   primaryBinding,
   resolveLayout,
@@ -765,6 +769,33 @@ export class App {
         : `Selected ${n} loose ${n === 1 ? "entity" : "entities"}`,
       n === 0 ? "warn" : "info",
     );
+  }
+
+  /**
+   * What the SESSION commands are allowed to reach — undo/redo, the file
+   * operations, the design tree, the help surfaces.
+   *
+   * Deliberately disjoint from {@link commandContext}. Merging the two would put
+   * `fileNew` within reach of `paste`, and would collapse `CommandContext.undo`
+   * ("roll back the pushHistory I just did") into the user-facing Undo, which is
+   * already wired to the same call — see the note atop shell/appCommands.ts.
+   */
+  private appCommandContext(): AppCommandContext {
+    return {
+      undoRedo: (dir) => this.project.undoRedo(dir),
+      fileNew: () => this.project.fileNew(),
+      fileOpen: () => void this.project.fileOpen(),
+      fileSave: () => void this.project.fileSave(),
+      toggleDesignTree: () => this.designTree.toggle(),
+      showHelp: () => showHelpDialog(),
+      showShortcuts: () => showShortcutOverlay(),
+    };
+  }
+
+  /** Run whichever table the chord came from, with that table's own context. */
+  private runChord(hit: ChordHit): void {
+    if (hit.kind === "edit") runCommand(hit.command, this.commandContext());
+    else hit.command.run(this.appCommandContext());
   }
 
   /**
@@ -1657,49 +1688,15 @@ export class App {
       return;
     }
 
-    // The editing commands, dispatched from the one table that also renders the
-    // Edit and context menus — so a binding, its caption and its availability
-    // cannot come apart. Runs before the active tool sees the key, which is
-    // where these checks have always sat; the rows marked `toolFirst` (Delete)
-    // are offered further down instead.
-    const early = commandForEvent(ev, "before-tool");
+    // Every chord, from one lookup. The editing commands come from the table
+    // that also renders the Edit and context menus; the session commands
+    // (undo/redo, the file operations, the design tree, the two help surfaces)
+    // come from its sibling. Both are claimed before the active tool sees the
+    // key, which is where all of these checks have always sat; the rows marked
+    // `toolFirst` (Delete) are offered further down instead.
+    const early = chordForEvent(ev, "before-tool");
     if (early) {
-      runCommand(early, this.commandContext());
-      ev.preventDefault();
-      return;
-    }
-
-    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") {
-      this.project.undoRedo(ev.shiftKey ? "redo" : "undo");
-      ev.preventDefault();
-      return;
-    }
-    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "y") {
-      this.project.undoRedo("redo");
-      ev.preventDefault();
-      return;
-    }
-    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") {
-      this.project.fileSave();
-      ev.preventDefault();
-      return;
-    }
-    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "o") {
-      void this.project.fileOpen();
-      ev.preventDefault();
-      return;
-    }
-    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "n") {
-      this.project.fileNew();
-      ev.preventDefault();
-      return;
-    }
-
-    // Ctrl+B, not the plain "B" the design docs suggested: "b" is already the
-    // Bezier tool (tools/shortcuts.ts), and a modifier-less key that both draws
-    // and opens a panel is not a trade worth making.
-    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "b") {
-      this.designTree.toggle();
+      this.runChord(early);
       ev.preventDefault();
       return;
     }
@@ -1718,18 +1715,6 @@ export class App {
       const base = this.doc.displayUnit === "in" ? 1.27 : 1; // 0.05 in
       const step = ev.shiftKey ? base * 10 : ev.altKey ? base / 10 : base;
       this.nudgeSelected(dir[0] * step, dir[1] * step, !ev.repeat);
-      ev.preventDefault();
-      return;
-    }
-
-    if (ev.key === "F1") {
-      showHelpDialog();
-      ev.preventDefault();
-      return;
-    }
-
-    if (ev.key === "?") {
-      showShortcutOverlay();
       ev.preventDefault();
       return;
     }
@@ -1757,11 +1742,11 @@ export class App {
     // active it drops the last point of the in-progress shape, which the
     // tools.keyDown above has just had its chance to do.
     const isSelect = this.tools.active.id === "select";
-    const late =
-      commandForEvent(ev, "after-tool") ??
-      (ev.key === "Backspace" && isSelect ? command("delete") : null);
+    const late: ChordHit | null =
+      chordForEvent(ev, "after-tool") ??
+      (ev.key === "Backspace" && isSelect ? { kind: "edit", command: command("delete") } : null);
     if (late) {
-      runCommand(late, this.commandContext());
+      this.runChord(late);
       ev.preventDefault();
       return;
     }

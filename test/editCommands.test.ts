@@ -94,19 +94,10 @@ describe("the layouts and the table agree", () => {
     }
   });
 
-  test("no two commands share a binding", () => {
-    // Every chord, not just the displayed one: a command with several bindings
-    // can collide with another on any of them, and the extras are exactly the
-    // ones nobody is looking at.
-    const seen = new Map<string, string>();
-    for (const c of EDIT_COMMANDS) {
-      for (const b of c.bindings ?? []) {
-        const cap = captionLong(b);
-        expect(seen.has(cap), `${cap} bound to both ${seen.get(cap)} and ${c.id}`).toBe(false);
-        seen.set(cap, c.id);
-      }
-    }
-  });
+  // "no two commands share a binding" MOVED to test/chordCoverage.test.ts, which
+  // asks it across BOTH tables. Keeping an EDIT_COMMANDS-only copy here would be
+  // a weaker duplicate of a guard that already covers it — and the collisions
+  // worth catching are precisely the cross-table ones a narrower check misses.
 });
 
 describe("captions are rendered from the binding, never typed", () => {
