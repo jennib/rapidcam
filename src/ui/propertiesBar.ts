@@ -1143,7 +1143,7 @@ export class PropertiesBar {
     }
     // Last entry, not a font: somewhere to get one from without closing the
     // panel and re-opening the text dialog just to reach its font controls.
-    const ADD_WEB = " add-web-font";
+    const ADD_WEB = "\u0000add-web-font";
     const addOpt = document.createElement("option");
     addOpt.value = ADD_WEB;
     addOpt.textContent = "Add a font from the web…";
