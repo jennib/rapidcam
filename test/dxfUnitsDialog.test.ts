@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test } from "vitest";
-import { chooseDxfUnits, recommendDxfUnit } from "../src/ui/dxfUnitsDialog";
+import { chooseDxfUnits, recommendDxfUnit } from "../src/ui/importScaleDialog";
 import type { Bounds } from "../src/model/entities";
 
 /**

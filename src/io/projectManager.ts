@@ -46,7 +46,12 @@ import { copyToClipboard } from "../ui/clipboard";
 import { showError } from "../ui/errorNotice";
 import { toast } from "../ui/toast";
 import { confirmDialog, promptDialog } from "../ui/modal";
-import { chooseDxfUnits, recommendDxfUnit } from "../ui/dxfUnitsDialog";
+import {
+  chooseDxfUnits,
+  chooseImportScale,
+  recommendDxfUnit,
+  recommendSvgScale,
+} from "../ui/importScaleDialog";
 import { selectionBounds } from "../core/transform";
 import { MM_PER_INCH } from "../core/units";
 import { track } from "../analytics";
@@ -950,11 +955,33 @@ export class ProjectManager {
     if (!file) return;
 
     const text = await file.text();
-    const entities = importSvg(text);
+    let result = importSvg(text);
+    let entities = result.entities;
     if (entities.length === 0) {
       showError("No supported geometry found in the SVG file.");
       return;
     }
+
+    // The file gave no physical size — a viewBox with no width/height, which is
+    // what every modern exporter writes. Ask, exactly as the DXF path does: the
+    // two readings differ by 3.78x, and picking wrong is a part cut to the
+    // wrong size with nothing on screen to give it away.
+    if (result.unitsAssumed) {
+      const bounds = selectionBounds(entities);
+      if (bounds) {
+        const choice = await chooseImportScale({
+          title: "How big is this SVG?",
+          intro:
+            `“${file.name}” has no width or height, so RapidCAM can't tell how big it is.`,
+          bounds,
+          options: recommendSvgScale(bounds, this.doc.canvas),
+        });
+        if (!choice) return;
+        result = importSvg(text, { mmPerUnit: choice.mmPerUnit });
+        entities = result.entities;
+      }
+    }
+
     this.pushHistory();
     for (const e of entities) {
       e.selected = true;

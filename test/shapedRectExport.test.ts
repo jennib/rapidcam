@@ -120,7 +120,7 @@ describe("SVG export of a shaped rectangle", () => {
   for (const type of ["round", "inverted", "chamfer"] as const) {
     it(`${type} corners survive an SVG round trip`, () => {
       const svg = exportSvg(shapedDoc(type));
-      const ring = sortedRing(ringOf(importSvg(svg)));
+      const ring = sortedRing(ringOf(importSvg(svg).entities));
       expect(ring.length).toBeGreaterThan(4);
       expect(area(ring)).toBeCloseTo(EXPECTED[type], 0);
     });

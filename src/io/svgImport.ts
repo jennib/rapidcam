@@ -56,9 +56,15 @@ interface SvgScale {
   scaleX: number; // SVG user units → mm
   scaleY: number;
   H: number; // physical document height in mm (used for Y-flip)
+  /**
+   * True when the file gave nothing to derive a physical size from, so the
+   * scale below is a guess rather than a reading. The caller must ask before
+   * trusting the geometry — see ui/importScaleDialog.
+   */
+  assumed: boolean;
 }
 
-function computeScale(svgEl: Element): SvgScale {
+function computeScale(svgEl: Element, mmPerUnitOverride?: number): SvgScale {
   const vbAttr = svgEl.getAttribute("viewBox") ?? "";
   const vbParts = vbAttr
     .trim()
@@ -77,12 +83,16 @@ function computeScale(svgEl: Element): SvgScale {
   // If either is missing, fall back to 1 unit = 1 mm and warn.
   let scaleX = 1,
     scaleY = 1;
+  let assumed = false;
   if (wMm !== null && vbW) {
     scaleX = wMm / vbW;
   } else if (wMm !== null) {
     scaleX = 1; // no viewBox — treat vbW = wMm
   } else {
-    console.warn("[svgImport] No width/viewBox found — assuming 1 SVG unit = 1 mm");
+    // Nothing physical to go on. A viewBox alone is the responsive-SVG idiom
+    // every modern exporter emits, so this is the common case, not a corner.
+    assumed = true;
+    scaleX = mmPerUnitOverride ?? 1;
   }
 
   if (hMm !== null && vbH) {
@@ -92,7 +102,7 @@ function computeScale(svgEl: Element): SvgScale {
   }
 
   const H = hMm ?? (vbH ? vbH * scaleY : 100);
-  return { scaleX, scaleY, H };
+  return { scaleX, scaleY, H, assumed };
 }
 
 // ---------------------------------------------------------------------------
@@ -580,7 +590,21 @@ function processElement(el: Element, sc: SvgScale, out: Entity[]): void {
  * Parse an SVG string and return the equivalent document entities.
  * The caller is responsible for adding them to the CADDocument.
  */
-export function importSvg(svgText: string): Entity[] {
+export interface SvgImportResult {
+  entities: Entity[];
+  /**
+   * The file declared no physical size, so the scale was guessed. The same
+   * drawing imports at 100 mm or 26.46 mm depending on whether the root carries
+   * `width="100px"` — a difference worth asking about rather than announcing to
+   * the console, which is all this used to do.
+   */
+  unitsAssumed: boolean;
+}
+
+export function importSvg(
+  svgText: string,
+  opts: { mmPerUnit?: number } = {},
+): SvgImportResult {
   const domDoc = new DOMParser().parseFromString(svgText, "image/svg+xml");
 
   // DOMParser sets the root to <parsererror> on failure.
@@ -590,11 +614,11 @@ export function importSvg(svgText: string): Entity[] {
     root.tagName.toLowerCase().replace(/^[^:]+:/, "") !== "svg"
   ) {
     console.warn("[svgImport] Failed to parse SVG — not a valid SVG document");
-    return [];
+    return { entities: [], unitsAssumed: false };
   }
 
-  const sc = computeScale(root);
+  const sc = computeScale(root, opts.mmPerUnit);
   const entities: Entity[] = [];
   processElement(root, sc, entities);
-  return entities;
+  return { entities, unitsAssumed: sc.assumed };
 }
