@@ -246,7 +246,10 @@ export class LayersBar {
       delBtn.onclick = async () => {
         if (this.doc.layers.length <= 1) return;
 
-        const entsOnLayer = this.doc.entities.filter((e) => e.layerId === layer.id);
+        // Through the document, so the count matches what actually goes: the
+        // hidden origin entity sits on layer-0 and is not one of the user's
+        // objects (it used to be counted, and then deleted).
+        const entsOnLayer = this.doc.entitiesOnLayer(layer.id);
         if (entsOnLayer.length > 0) {
           const ops = getAssociatedOperations(this.doc.operations, entsOnLayer.map((e) => e.id));
           const opsNote = ops.length > 0
@@ -262,19 +265,7 @@ export class LayersBar {
         }
 
         this.pushHistory();
-
-        // Remove entities on this layer
-        this.doc.entities = this.doc.entities.filter((e) => e.layerId !== layer.id);
-
-        // Remove layer
-        this.doc.layers = this.doc.layers.filter((l) => l.id !== layer.id);
-
-        // Reset active layer if we deleted the active one
-        if (this.doc.activeLayerId === layer.id) {
-          this.doc.activeLayerId = this.doc.layers[0].id;
-        }
-
-        this.doc.emitChange();
+        this.doc.removeLayer(layer.id);
       };
       row.appendChild(delBtn);
 

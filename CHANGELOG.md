@@ -8,6 +8,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Deleting a layer no longer deletes the origin or leaves broken references.**
+  The delete button did its own bookkeeping instead of going through the
+  document, and got three things wrong at once. Every drawing carries a hidden
+  origin point on the default layer, so deleting that layer took the datum with
+  it — the sketch lost its anchor and the origin marker disappeared. Constraints,
+  dimensions and toolpaths were left pointing at geometry that no longer existed,
+  including the very toolpaths the confirmation had just warned about; a
+  dimension in that state draws nothing at all yet stays in the saved file. And
+  the confirmation counted the hidden origin as one of your objects, so it said
+  "contains 2 objects" for a layer holding one.
+
 ### Added
 
 - **Explode turns text into curves.** Selecting a text and exploding it now

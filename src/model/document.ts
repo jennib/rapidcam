@@ -1078,6 +1078,52 @@ export class CADDocument {
       this.emitChange();
     }
   }
+  /** The user's geometry on a layer — the hidden origin is not an object. */
+  entitiesOnLayer(layerId: string): Entity[] {
+    return this.entities.filter((e) => e.layerId === layerId && e.id !== ORIGIN_ENTITY_ID);
+  }
+
+  /**
+   * Delete a layer and everything drawn on it.
+   *
+   * This lived in `layersBar` as three lines that filtered `entities` and
+   * `layers` directly, and every one of them was wrong in a way only driving
+   * the app showed:
+   *
+   *   - **It deleted the origin.** Every document carries a hidden PointEntity
+   *     on `layer-0`, so deleting the default layer took the datum with it —
+   *     the solver stopped anchoring the sketch and the origin marker vanished.
+   *   - **It left every reference dangling.** Bypassing `pruneReferences` left
+   *     constraints and dimensions pointing at deleted geometry (a dimension
+   *     that draws nothing yet stays in the saved file) and toolpaths still
+   *     listing entity ids that no longer exist — the very toolpaths the
+   *     confirmation had just warned about.
+   *   - **It counted the origin as an object**, so the confirmation said
+   *     "contains 2 objects" for a layer holding one, and would have claimed
+   *     one object for an empty `layer-0`.
+   *
+   * It belongs here because it is a document operation with an invariant to
+   * keep, not a button's private business.
+   */
+  removeLayer(layerId: string): { removed: number; why: string | null } {
+    if (this.layers.length <= 1) return { removed: 0, why: "A document needs at least one layer." };
+    if (!this.layers.some((l) => l.id === layerId)) return { removed: 0, why: "No such layer." };
+
+    const doomed = new Set(this.entitiesOnLayer(layerId).map((e) => e.id));
+    this.entities = this.entities.filter((e) => !doomed.has(e.id));
+    this.layers = this.layers.filter((l) => l.id !== layerId);
+
+    // The origin has to live on a layer that exists. It is never deleted, so it
+    // moves rather than going down with the one it happened to sit on.
+    const survivor = this.layers[0].id;
+    for (const e of this.entities) if (e.layerId === layerId) e.layerId = survivor;
+    if (this.activeLayerId === layerId) this.activeLayerId = survivor;
+
+    this.pruneReferences();
+    this.emitChange();
+    return { removed: doomed.size, why: null };
+  }
+
   /**
    * Delete the selection. Locked entities survive — locking has to mean
    * something once the design tree can put one in the selection that the canvas
