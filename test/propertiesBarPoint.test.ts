@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, test } from "vitest";
 import { CADDocument } from "../src/model/document";
-import { ENTITY_TYPES, LineEntity, PointEntity } from "../src/model/entities";
+import { type ENTITY_TYPES, LineEntity, PointEntity } from "../src/model/entities";
 import { PropertiesBar } from "../src/ui/propertiesBar";
 
 /**

@@ -590,6 +590,7 @@ export const HELP_TOPICS: HelpTopic[] = [
             ["Ctrl + Z", "Undo last operation or sketch edit."],
             ["Ctrl + Shift + Z", "Redo previously undone operation."],
             ["Ctrl + Y", "Redo — the same thing, for muscle memory from other apps."],
+            ["Ctrl + N", "Start a new project (confirms first if there are unsaved changes)."],
             ["Ctrl + S", "Save project to local file (.rapidcam / .json)."],
             ["Ctrl + O", "Open existing project or import DXF / SVG file."],
             ["Ctrl + A", "Select all geometry on active sketch layer."],

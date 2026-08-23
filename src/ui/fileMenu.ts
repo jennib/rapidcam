@@ -1,3 +1,5 @@
+import { appCommand, primaryBinding } from "../shell/appCommands";
+import { captionLong } from "../shell/commands";
 import type { RecentEntry } from "../io/fileio";
 import { getRecents } from "../io/fileio";
 import type { ExampleEntry } from "../io/examples";
@@ -72,7 +74,7 @@ export class FileMenu {
 
   private buildItems(): void {
     this.dropdown.innerHTML = "";
-    this.item("New Project", "Ctrl+N", () => {
+    this.item("New Project", chordCaption("file-new"), () => {
       this.close();
       this.cb.onNew();
     });
@@ -81,11 +83,11 @@ export class FileMenu {
       this.cb.onStartScreen();
     });
     this.sep();
-    this.item("Open…", "Ctrl+O", () => {
+    this.item("Open…", chordCaption("file-open"), () => {
       this.close();
       this.cb.onOpen();
     });
-    this.item("Save…", "Ctrl+S", () => {
+    this.item("Save…", chordCaption("file-save"), () => {
       this.close();
       this.cb.onSave();
     });
@@ -181,4 +183,19 @@ export class FileMenu {
     div.textContent = text;
     this.dropdown.appendChild(div);
   }
+}
+
+/**
+ * A menu row's shortcut caption, read from the command table rather than typed.
+ *
+ * Three of this menu's fifteen items have a chord, and those three were
+ * hand-written strings with nothing tying them to the keys the app listens for —
+ * the same drift the Edit menu had before its captions were derived.
+ *
+ * This is a READ of one field, not an adoption of the table as this menu's item
+ * set. The other twelve rows have no binding and no enablement; a table has
+ * nothing to say about them, which is why there is no "file-menu" surface.
+ */
+function chordCaption(commandId: string): string {
+  return captionLong(primaryBinding(appCommand(commandId)));
 }
