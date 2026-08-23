@@ -9,12 +9,13 @@
  */
 
 import {
-  captionShort,
   type CommandContext,
-  type EditCommand,
+  captionShort,
   EDIT_MENU_LAYOUT,
+  type EditCommand,
   labelFor,
   resolveLayout,
+  runCommand,
   SEP,
 } from "../shell/commands";
 
@@ -101,14 +102,12 @@ export class EditMenu {
 
     div.addEventListener("click", () => {
       this.close();
-      // NOTE: `cmd.run`, deliberately not `runCommand` — this menu has never
-      // greyed a row out or reported a refusal, so Paste with an empty clipboard
-      // and Copy with nothing selected are silent no-ops here while the context
-      // menu greys or hides the same commands. Preserved for now so that lifting
-      // the table out of app.ts is provably behaviour-preserving; the follow-up
-      // that makes availability consistent across surfaces replaces this line
-      // with `runCommand(cmd, this.ctx)` and drops the `false` above.
-      cmd.run(this.ctx);
+      // Refusals are silent here, as they have always been: Paste with an empty
+      // clipboard and Copy with nothing selected do nothing and say nothing.
+      // That is `runCommand`'s current default rather than something this menu
+      // decides, so the follow-up that makes availability consistent flips it
+      // once, in one place, for every surface at the same time.
+      runCommand(cmd, this.ctx);
     });
 
     this.dropdown.appendChild(div);

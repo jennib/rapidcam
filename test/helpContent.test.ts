@@ -1,15 +1,16 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
-import { EDIT_COMMANDS } from "../src/shell/commands";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HELP_TOPICS } from "../src/docs/helpContent";
+import { describe, expect, it } from "vitest";
 import { BUNDLED } from "../src/core/fontManager";
+import { HELP_TOPICS } from "../src/docs/helpContent";
+import { EDIT_COMMANDS } from "../src/shell/commands";
 import { TOOL_SHORTCUTS } from "../src/tools/shortcuts";
-import { COLORS } from "../src/view/colors";
 import { showHelpDialog } from "../src/ui/helpDialog";
-import { isModalOpen, closeAllModals } from "../src/ui/modal";
+import { closeAllModals, isModalOpen } from "../src/ui/modal";
+import { COLORS } from "../src/view/colors";
 
 describe("Help Content & Dialog", () => {
   it("contains all expected help topics", () => {
@@ -128,8 +129,14 @@ describe("Help content stays true to the app", () => {
         if (!/^[A-Za-z]$/.test(cell)) continue; // "—", "Ctrl+S" etc. handled elsewhere
         if (cell.toLowerCase() === "x") continue; // construction toggle, not a tool
         const bound = TOOL_SHORTCUTS[cell.toLowerCase()];
-        const label = row.filter((_, n) => n !== col).join(" ").toLowerCase();
-        expect(bound, `table claims "${cell}" for "${label.slice(0, 40)}", but nothing is bound to it`).toBeTruthy();
+        const label = row
+          .filter((_, n) => n !== col)
+          .join(" ")
+          .toLowerCase();
+        expect(
+          bound,
+          `table claims "${cell}" for "${label.slice(0, 40)}", but nothing is bound to it`,
+        ).toBeTruthy();
         expect(
           label.includes(bound) || bound.includes(label.split(/[ /]/)[0]),
           `table claims "${cell}" for "${label.slice(0, 40)}", but it activates "${bound}"`,
@@ -159,7 +166,9 @@ describe("Help content stays true to the app", () => {
       if (c.binding && c.binding.key.length === 1) bound.add(c.binding.key.toLowerCase());
     }
     const editingChords = bound.size;
-    expect(editingChords, "no bindings in the command table — it has been gutted").toBeGreaterThan(5);
+    expect(editingChords, "no bindings in the command table — it has been gutted").toBeGreaterThan(
+      5,
+    );
 
     const here = dirname(fileURLToPath(import.meta.url));
     const appSrc = readFileSync(join(here, "..", "src", "app.ts"), "utf8");
@@ -171,10 +180,13 @@ describe("Help content stays true to the app", () => {
       "no chords parsed out of app.ts — undo/save/open are gone or the regex has rotted",
     ).toBeGreaterThan(editingChords);
 
-    const chords = [...allText.matchAll(/Ctrl ?\+ ?(?:Shift ?\+ ?)?([A-Za-z])(?![A-Za-z])/g)].map((m) =>
-      m[1].toLowerCase(),
+    const chords = [...allText.matchAll(/Ctrl ?\+ ?(?:Shift ?\+ ?)?([A-Za-z])(?![A-Za-z])/g)].map(
+      (m) => m[1].toLowerCase(),
     );
-    expect(chords.length, "no Ctrl chords found in the help — the regex has rotted").toBeGreaterThan(3);
+    expect(
+      chords.length,
+      "no Ctrl chords found in the help — the regex has rotted",
+    ).toBeGreaterThan(3);
     for (const k of chords) {
       expect(bound.has(k), `help names Ctrl+${k.toUpperCase()}, which nothing binds`).toBe(true);
     }
@@ -233,9 +245,10 @@ describe("Help content stays true to the app", () => {
         return statSync(p).isFile() && readFileSync(p, "utf8").includes("navigator.serial");
       });
     if (usesWebSerial) return;
-    expect(allText, "help describes a serial/USB machine connection the app has not got").not.toMatch(
-      /WebSerial|navigator\.serial|\bDRO\b|jog controls?/i,
-    );
+    expect(
+      allText,
+      "help describes a serial/USB machine connection the app has not got",
+    ).not.toMatch(/WebSerial|navigator\.serial|\bDRO\b|jog controls?/i);
   });
 
   it("does not promise fonts the app does not ship", () => {

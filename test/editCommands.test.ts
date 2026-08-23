@@ -3,12 +3,12 @@ import { CADDocument } from "../src/model/document";
 import { LineEntity } from "../src/model/entities";
 import { Clipboard } from "../src/shell/clipboard";
 import {
+  CONTEXT_MENU_LAYOUT,
+  type CommandContext,
   captionLong,
   captionShort,
   command,
   commandForEvent,
-  type CommandContext,
-  CONTEXT_MENU_LAYOUT,
   EDIT_COMMANDS,
   EDIT_MENU_LAYOUT,
   keyboardOnlyCommands,
@@ -79,7 +79,11 @@ describe("the layouts and the table agree", () => {
   test("no command is in the table but absent from every surface by accident", () => {
     // Group/ungroup are deliberately keyboard-only — there is no menu row for
     // either. Anything else missing from both layouts is an omission.
-    expect(keyboardOnlyCommands().map((c) => c.id).sort()).toEqual(["group", "ungroup"]);
+    expect(
+      keyboardOnlyCommands()
+        .map((c) => c.id)
+        .sort(),
+    ).toEqual(["group", "ungroup"]);
   });
 
   test("no command id appears twice in one layout", () => {
@@ -211,18 +215,66 @@ describe("visibility and enablement are different questions", () => {
   });
 });
 
-describe("runCommand reports refusals instead of doing nothing", () => {
-  test("an unavailable command says why", () => {
+describe("runCommand", () => {
+  test("stays silent on a refusal today, exactly as the editor does", () => {
+    // Behaviour-preservation for the extraction: invoking an unavailable
+    // command has always been a silent no-op. The follow-up flips the default.
     const said: string[] = [];
     const ctx = ctxFor(emptyDoc(), { flash: (m) => said.push(m) });
 
     runCommand(command("paste"), ctx);
     runCommand(command("copy"), ctx);
 
+    expect(said).toEqual([]);
+  });
+
+  test("with reportRefusals it says why — the follow-up's behaviour", () => {
+    const said: string[] = [];
+    const ctx = ctxFor(emptyDoc(), { flash: (m) => said.push(m) });
+
+    runCommand(command("paste"), ctx, { reportRefusals: true });
+    runCommand(command("copy"), ctx, { reportRefusals: true });
+
     expect(said).toEqual([
       "Nothing to paste — copy or cut something first",
       "Select something to copy",
     ]);
+  });
+
+  test("Join keeps its own specific refusals rather than a generic one", () => {
+    // joinSelected tells three failure modes apart; `enabled` only greys the
+    // menu row. Even with refusals reported, a 2-entity selection that cannot
+    // be joined must get the geometric message, not "select at least two".
+    //
+    // The two lines are far apart on purpose: `docWithSelection` stacks
+    // identical segments, and those join perfectly well — the first version of
+    // this test asserted a refusal that never came.
+    const doc = emptyDoc();
+    for (const [a, b] of [
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      [
+        { x: 50, y: 0 },
+        { x: 60, y: 0 },
+      ],
+    ]) {
+      doc.add(new LineEntity(a, b)).selected = true;
+    }
+    const said: string[] = [];
+    runCommand(command("join"), ctxFor(doc, { flash: (m) => said.push(m) }), {
+      reportRefusals: true,
+    });
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatch(/ends don't meet|Only lines/);
+  });
+
+  test("Group refuses a degenerate one-entity group", () => {
+    const doc = docWithSelection(1);
+    const before = doc.groups.length;
+    runCommand(command("group"), ctxFor(doc));
+    expect(doc.groups).toHaveLength(before);
   });
 
   test("an available command runs and says nothing", () => {

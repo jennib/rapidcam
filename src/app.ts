@@ -38,11 +38,11 @@ import type { Bounds, Entity, EntityId } from "./model/entities";
 import { varMap } from "./model/variables";
 import { Clipboard } from "./shell/clipboard";
 import {
+  CONTEXT_MENU_LAYOUT,
+  type CommandContext,
   captionShort,
   command,
   commandForEvent,
-  type CommandContext,
-  CONTEXT_MENU_LAYOUT,
   labelFor,
   resolveLayout,
   runCommand,
@@ -1495,7 +1495,6 @@ export class App {
     this.requestRender();
   };
 
-
   /** Centre the selected item(s) inside the largest selected shape by pinning
    *  their centre coordinate (one-axis fixedPoint). Only the movers move; the
    *  reference is untouched. Guards against over-constraining, like a constraint. */
@@ -1711,8 +1710,6 @@ export class App {
       ev.preventDefault();
       return;
     }
-
-
 
     // Arrow-key nudge: 1 mm (0.05 in), Shift = ×10, Alt = ÷10 — in the
     // document's display unit. Runs through the solver like a drag, so

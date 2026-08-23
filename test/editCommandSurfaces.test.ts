@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { CADDocument } from "../src/model/document";
 import { Clipboard } from "../src/shell/clipboard";
 import {
-  captionLong,
   type CommandContext,
+  captionLong,
   EDIT_COMMANDS,
   EDIT_MENU_LAYOUT,
   resolveLayout,

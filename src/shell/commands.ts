@@ -34,8 +34,8 @@
  */
 
 import type { Vec2 } from "../core/vec2";
-import { GENERATORS, findFeatureForEntities } from "../generators/index";
-import { ORIGIN_ENTITY_ID, type CADDocument } from "../model/document";
+import { findFeatureForEntities, GENERATORS } from "../generators/index";
+import { type CADDocument, ORIGIN_ENTITY_ID } from "../model/document";
 import { nextId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
@@ -340,6 +340,10 @@ export const EDIT_COMMANDS: EditCommand[] = [
     enabled: (ctx) => ctx.doc.selected.length >= 2,
     why: () => "Select at least two objects to group",
     run: (ctx) => {
+      // Guarded here, not only by `enabled`: a group of one entity is a
+      // degenerate object the rest of the app has no idea what to do with, and
+      // dispatch does not consult `enabled` yet (see runCommand).
+      if (ctx.doc.selected.length < 2) return;
       ctx.pushHistory();
       ctx.doc.groups.push({
         id: nextId("grp"),
@@ -593,13 +597,26 @@ export function labelFor(cmd: EditCommand, ctx: CommandContext, surface?: Comman
 }
 
 /**
- * Run a command, reporting a refusal rather than doing nothing.
+ * Run a command. The single entry point every surface uses.
  *
- * The single entry point every surface uses, so "unavailable" can never again
- * mean "greyed out here, silently ignored there".
+ * `reportRefusals` is off for now, which is what the editor does today: invoking
+ * an unavailable command from the keyboard or the Edit menu is a silent no-op.
+ * Turning it on everywhere is the follow-up — this option exists so that change
+ * is one line here rather than four call sites, and so this extraction stays
+ * provably behaviour-preserving in the meantime.
+ *
+ * Note that a command with a specific story to tell should NOT lean on `why`.
+ * Join distinguishes "select two or more", "only lines and arcs can be joined"
+ * and "those ends are 3mm apart" — a boolean predicate cannot, so `join` and
+ * `explode` let their own commands do the explaining and use `enabled` purely
+ * to grey the menu row.
  */
-export function runCommand(cmd: EditCommand, ctx: CommandContext): void {
-  if (cmd.enabled && !cmd.enabled(ctx)) {
+export function runCommand(
+  cmd: EditCommand,
+  ctx: CommandContext,
+  { reportRefusals = false }: { reportRefusals?: boolean } = {},
+): void {
+  if (reportRefusals && cmd.enabled && !cmd.enabled(ctx)) {
     ctx.flash(cmd.why?.(ctx) ?? `${labelFor(cmd, ctx)} isn't available right now`);
     return;
   }
