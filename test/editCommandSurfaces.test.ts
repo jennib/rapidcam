@@ -108,9 +108,9 @@ function openOverlayEditingRows(): [string, string][] {
       ] as [string, string];
     });
 
-  const closeBtn = [...dialog.querySelectorAll("button")].find(
-    (b) => b.textContent === "Close",
-  ) as HTMLButtonElement | undefined;
+  const closeBtn = [...dialog.querySelectorAll("button")].find((b) => b.textContent === "Close") as
+    | HTMLButtonElement
+    | undefined;
   if (!closeBtn) throw new Error("no Close button");
   closeBtn.click();
 

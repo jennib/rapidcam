@@ -17,7 +17,6 @@
  */
 
 import { track } from "./analytics";
-import { getPostFor } from "./core/prefs";
 import { buildSideA, buildSideB, opFace } from "./cam/flip";
 import { defaultRotarySettings } from "./cam/klein";
 import { laserPreviewPaths } from "./cam/lasergcode";
@@ -26,25 +25,21 @@ import { type CAMOperation, getAssociatedOperations } from "./cam/types";
 import { WebGLPreview } from "./cam/webglPreview";
 import { initBundledFonts } from "./core/fontManager";
 import { measure } from "./core/longTasks";
-import { placePasteClones, PASTE_OFFSET_MM } from "./core/paste";
+import { getPostFor } from "./core/prefs";
 import { dist, type Vec2 } from "./core/vec2";
+import { findFeatureForEntities, GENERATORS } from "./generators/index";
 import { SnapEngine, type SnapResult } from "./input/snapping";
 import { ProjectManager } from "./io/projectManager";
 import { consumeSharedDesign } from "./io/shareLink";
 import type { Geo } from "./model/constraints";
-import { type Dimension, dimensionLayout, dimensionHitDistance } from "./model/dimensions";
-import { CADDocument, ORIGIN_ENTITY_ID, builtinContext, docGeo } from "./model/document";
+import { type Dimension, dimensionHitDistance, dimensionLayout } from "./model/dimensions";
+import { builtinContext, CADDocument, docGeo, ORIGIN_ENTITY_ID } from "./model/document";
 import type { Bounds, Entity, EntityId } from "./model/entities";
 import { nextId } from "./model/ids";
 import { varMap } from "./model/variables";
+import { Clipboard } from "./shell/clipboard";
 import { SolveCoordinator, type SolveSinks } from "./shell/solveCoordinator";
-import { SELECT_OTHER_DELAY_MS, showSelectOther } from "./ui/selectOther";
-import { describeEntity } from "./ui/designTree";
-import {
-  constraintJacobianRankChange,
-  type EntityStatusMap,
-  type PinMap,
-} from "./solver/solver";
+import { constraintJacobianRankChange, type EntityStatusMap, type PinMap } from "./solver/solver";
 import { ArcTool } from "./tools/arcTool";
 import { BezierTool } from "./tools/bezierTool";
 import { type CenterAxis, canCenter, planCenter } from "./tools/centerCommand";
@@ -83,22 +78,22 @@ import {
 import { TrimTool } from "./tools/trimTool";
 import { AlignBar } from "./ui/alignBar";
 import { openCircArrayDialog, openRectArrayDialog } from "./ui/arrayDialogs";
-import { GENERATORS, findFeatureForEntities } from "./generators/index";
-import { openGeneratorDialog } from "./ui/generatorDialog";
 import { CamBar } from "./ui/camBar";
 import { ConstraintBar } from "./ui/constraintBar";
 import { ContextMenu, type ContextMenuEntry } from "./ui/contextMenu";
-import { DesignTreePanel } from "./ui/designTree";
+import { DesignTreePanel, describeEntity } from "./ui/designTree";
 import { DimEditor } from "./ui/dimEditor";
+import { openGeneratorDialog } from "./ui/generatorDialog";
+import { showHelpDialog } from "./ui/helpDialog";
 import { LayersBar } from "./ui/layersBar";
 import { closeAllModals, confirmDialog, isModalOpen } from "./ui/modal";
 import { openCircularPatternDialog, openLinearPatternDialog } from "./ui/patternDialogs";
 import { showMachineSettingsDialog } from "./ui/postSettingsDialog";
 import { PropertiesBar } from "./ui/propertiesBar";
+import { SELECT_OTHER_DELAY_MS, showSelectOther } from "./ui/selectOther";
 import { SettingsBar } from "./ui/settingsBar";
-import { showHelpDialog } from "./ui/helpDialog";
 import { showShortcutOverlay } from "./ui/shortcutOverlay";
-import { solveStatusLabel, StatusBar } from "./ui/statusBar";
+import { StatusBar, solveStatusLabel } from "./ui/statusBar";
 import { toast } from "./ui/toast";
 import { ToolPalette } from "./ui/toolPalette";
 import { TopBar } from "./ui/topBar";
@@ -173,13 +168,9 @@ export class App {
   private renderScheduled = false;
 
   /** In-app clipboard: detached entity clones plus the group structure among
-   *  them (index lists into `clipboard`). Constraints/dimensions don't travel —
-   *  copies come in unconstrained, like pattern instances. */
-  private clipboard: Entity[] = [];
-  private clipboardGroups: number[][] = [];
-  /** How many times the current clipboard has been plain-pasted, so repeat
-   *  pastes cascade (offset grows) instead of stacking. Reset on copy/cut. */
-  private pasteCount = 0;
+   *  them. Constraints/dimensions don't travel — copies come in unconstrained,
+   *  like pattern instances. State and cascade live in {@link Clipboard}. */
+  private clipboard: Clipboard;
 
   /** Last pointer position on the canvas (CSS px), for cursor feedback. */
   private lastScreen: Vec2 | null = null;
@@ -269,6 +260,11 @@ export class App {
     // is hidden. The app lives for the page's lifetime, so the disposer is
     // deliberately dropped.
     this.project.installLifecycleGuards();
+
+    this.clipboard = new Clipboard(this.doc, {
+      pushHistory: this.project.pushHistory,
+      solve: () => this.runSolve(),
+    });
 
     this.tools = new ToolManager(
       {
@@ -382,10 +378,10 @@ export class App {
         onExportSvg: () => this.project.svgExport(),
       },
       edit: {
-        onCopy: () => this.copySelected(),
-        onCut: () => this.cutSelected(),
-        onPaste: () => this.paste(),
-        onDuplicate: () => this.duplicateSelected(),
+        onCopy: () => this.clipboard.copy(),
+        onCut: () => this.clipboard.cut(),
+        onPaste: () => this.clipboard.paste(),
+        onDuplicate: () => this.clipboard.duplicate(),
         onSelectAll: () => this.selectAll(),
         onDelete: () => this.deleteSelected(),
         onJoin: () => this.joinSelectedEntities(),
@@ -457,8 +453,12 @@ export class App {
       (dim, v, expr) => this.commitDimValue(dim, v, expr),
       this.generatorPreviewSink,
     );
-    this.statusBar = new StatusBar(dom.statusbar, this.doc, this.snapEngine, this.requestRender, () =>
-      this.selectUnderDefined(),
+    this.statusBar = new StatusBar(
+      dom.statusbar,
+      this.doc,
+      this.snapEngine,
+      this.requestRender,
+      () => this.selectUnderDefined(),
     );
     this.statusBar.setHint(TOOL_HINTS[this.tools.active.id] ?? "");
     // After the status bar, design tree and renderer exist: the sinks read them
@@ -652,7 +652,11 @@ export class App {
   /** Recompute the flat laser overlay now (cut-path geometry → renderer). */
   private computeLaserPreview(): void {
     if (!this.laserPreviewVisible) return;
-    this.renderer.laserPreview = laserPreviewPaths(this.doc.operations, this.doc, getPostFor("laser"));
+    this.renderer.laserPreview = laserPreviewPaths(
+      this.doc.operations,
+      this.doc,
+      getPostFor("laser"),
+    );
     this.requestRender();
   }
 
@@ -1598,76 +1602,6 @@ export class App {
 
   /** Detached clones of the selection plus its fully-contained groups
    *  (as index lists into the clone array), or null when nothing is selected. */
-  private snapshotSelection(): { clones: Entity[]; groups: number[][] } | null {
-    const sel = this.doc.selected;
-    if (sel.length === 0) return null;
-    const idToIdx = new Map(sel.map((e, i) => [e.id, i]));
-    return {
-      clones: sel.map((e) => e.duplicate()),
-      groups: this.doc.groups
-        .filter((g) => g.entityIds.every((id) => idToIdx.has(id)))
-        .map((g) => g.entityIds.map((id) => idToIdx.get(id)!)),
-    };
-  }
-
-  /** Add clones to the document as the new selection, recreating groups. */
-  private insertClones(clones: Entity[], groups: number[][]): void {
-    this.doc.clearSelection();
-    for (const c of clones) {
-      this.doc.entities.push(c);
-      c.selected = true;
-    }
-    for (const idxs of groups) {
-      this.doc.groups.push({
-        id: nextId("grp"),
-        name: "",
-        entityIds: idxs.map((i) => clones[i].id),
-      });
-    }
-    this.runSolve();
-    this.doc.emitChange();
-  }
-
-  private copySelected(): void {
-    const snap = this.snapshotSelection();
-    if (!snap) return;
-    this.clipboard = snap.clones;
-    this.clipboardGroups = snap.groups;
-    this.pasteCount = 0;
-  }
-
-  private cutSelected(): void {
-    const snap = this.snapshotSelection();
-    if (!snap) return;
-    this.clipboard = snap.clones;
-    this.clipboardGroups = snap.groups;
-    this.pasteCount = 0;
-    this.project.pushHistory();
-    this.doc.removeSelected();
-    this.runSolve();
-  }
-
-  /** Paste at `at` (clipboard bounds centred on it) or, without a target,
-   *  offset from the source — cascading, so repeat pastes don't stack. */
-  private paste(at?: Vec2): void {
-    if (this.clipboard.length === 0) return;
-    this.project.pushHistory();
-    // Placement (clone-then-offset, never mutating the clipboard) lives in the pure
-    // placePasteClones helper. The cascade counter — so repeat plain pastes step
-    // away instead of stacking — is the only per-App state; it's reset on copy/cut.
-    const count = at ? 0 : ++this.pasteCount;
-    const clones = placePasteClones(this.clipboard, count, at);
-    this.insertClones(clones, this.clipboardGroups);
-  }
-
-  private duplicateSelected(): void {
-    const snap = this.snapshotSelection();
-    if (!snap) return;
-    this.project.pushHistory();
-    for (const c of snap.clones) c.translate({ x: PASTE_OFFSET_MM, y: -PASTE_OFFSET_MM });
-    this.insertClones(snap.clones, snap.groups);
-  }
-
   private selectAll(): void {
     let changed = false;
     for (const e of this.doc.entities) {
@@ -1752,15 +1686,19 @@ export class App {
     const entries: ContextMenuEntry[] = [];
 
     if (sel.length > 0) {
-      entries.push({ label: "Copy", shortcut: "^C", onClick: () => this.copySelected() });
-      entries.push({ label: "Cut", shortcut: "^X", onClick: () => this.cutSelected() });
-      entries.push({ label: "Duplicate", shortcut: "^D", onClick: () => this.duplicateSelected() });
+      entries.push({ label: "Copy", shortcut: "^C", onClick: () => this.clipboard.copy() });
+      entries.push({ label: "Cut", shortcut: "^X", onClick: () => this.clipboard.cut() });
+      entries.push({
+        label: "Duplicate",
+        shortcut: "^D",
+        onClick: () => this.clipboard.duplicate(),
+      });
     }
     entries.push({
       label: "Paste",
       shortcut: "^V",
-      enabled: this.clipboard.length > 0,
-      onClick: () => this.paste(world),
+      enabled: !this.clipboard.isEmpty,
+      onClick: () => this.clipboard.paste(world),
     });
     entries.push("sep");
 
@@ -1938,22 +1876,22 @@ export class App {
         return;
       }
       if (k === "c") {
-        this.copySelected();
+        this.clipboard.copy();
         ev.preventDefault();
         return;
       }
       if (k === "x") {
-        this.cutSelected();
+        this.clipboard.cut();
         ev.preventDefault();
         return;
       }
       if (k === "v") {
-        this.paste();
+        this.clipboard.paste();
         ev.preventDefault();
         return;
       }
       if (k === "d") {
-        this.duplicateSelected();
+        this.clipboard.duplicate();
         ev.preventDefault();
         return;
       }
