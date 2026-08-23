@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test } from "vitest";
 import { CADDocument } from "../src/model/document";
+import { LineEntity } from "../src/model/entities";
 import { Clipboard } from "../src/shell/clipboard";
 import {
   type CommandContext,
@@ -14,8 +15,7 @@ import { EditMenu } from "../src/ui/editMenu";
 import { showShortcutOverlay } from "../src/ui/shortcutOverlay";
 
 /**
- * CHARACTERIZATION of the editing-command surfaces, taken from the behaviour as
- * it stands before the command table is extracted.
+ * The editing-command surfaces, now that one table describes them all.
  *
  * The editing command set is currently written down FOUR times with nothing
  * making the copies agree:
@@ -30,12 +30,11 @@ import { showShortcutOverlay } from "../src/ui/shortcutOverlay";
  * overlay's own header comment names the cause: the editing rows are hand-typed
  * "because those bindings live in app.ts".
  *
- * These tests pin what each surface renders TODAY — drift included — so that
- * extracting a single table can be proven behaviour-preserving by re-running
- * them unchanged. The assertions that encode the DEFECT are marked `DRIFT:`;
- * they are expected to change in the follow-up that makes enablement consistent,
- * and changing them should be a visible, deliberate diff rather than a silent
- * side effect of the move.
+ * These started as characterization tests, pinning what each surface rendered
+ * before the extraction so the move could be proven behaviour-preserving. The
+ * row/caption assertions still serve that purpose and are unchanged. The two
+ * that encoded the DEFECT — no row ever greyed, real bindings missing from the
+ * `?` overlay — now assert the fixed behaviour instead.
  */
 
 /**
@@ -177,21 +176,42 @@ describe("Edit menu — as it stands", () => {
   });
 
   /**
-   * DRIFT: the Edit menu has never greyed anything out. `EditMenu.item()` takes
-   * no `enabled` parameter at all, so Paste is clickable with an empty clipboard
-   * and Copy/Cut/Duplicate/Delete are clickable with nothing selected — each a
-   * silent no-op, because none of those App methods says anything when it
-   * declines. The context menu, for the SAME commands, greys Paste out
-   * (`enabled: clipboard.length > 0`) and hides the selection commands outright.
-   *
-   * Two of the fourteen were patched individually rather than structurally —
-   * see the comment in `App.explodeSelectedEntities`, which notes that
-   * "Edit -> Explode is clickable with nothing selected" and pushes the message
-   * down into the command. This assertion pins the un-patched majority.
+   * WAS THE DEFECT. The Edit menu never greyed anything: `EditMenu.item()` took
+   * no `enabled` parameter at all, so Paste was clickable with an empty
+   * clipboard and Copy/Cut/Duplicate/Delete with nothing selected — each a
+   * silent no-op, while the context menu greyed or hid the very same commands.
+   * Both menus read one `enabled` predicate now.
    */
-  test("DRIFT: no row is ever disabled, whatever the state", () => {
-    const { rows } = openEditMenu();
-    expect(rows.every((r) => !r.disabled)).toBe(true);
+  test("rows that cannot run are greyed, not silently dead", () => {
+    // Nothing selected, empty clipboard.
+    const byLabel = new Map(openEditMenu().rows.map((r) => [r.label, r.disabled]));
+
+    expect(byLabel.get("Copy")).toBe(true);
+    expect(byLabel.get("Cut")).toBe(true);
+    expect(byLabel.get("Duplicate")).toBe(true);
+    expect(byLabel.get("Paste")).toBe(true);
+    expect(byLabel.get("Delete Selected")).toBe(true);
+    expect(byLabel.get("Join")).toBe(true);
+    expect(byLabel.get("Explode")).toBe(true);
+
+    // Positive control: rows with no availability rule stay live, so the above
+    // is greying-when-unavailable rather than greying everything.
+    expect(byLabel.get("Select All")).toBe(false);
+    expect(byLabel.get("Linear Pattern…")).toBe(false);
+    expect(byLabel.get("Edit Feature…")).toBe(false);
+  });
+
+  test("a row comes back to life once its command can run", () => {
+    const doc = new CADDocument({ width: 200, height: 200 });
+    const line = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 10, y: 0 }));
+    line.selected = true;
+
+    const byLabel = new Map(openEditMenu(testContext(doc)).rows.map((r) => [r.label, r.disabled]));
+    expect(byLabel.get("Copy")).toBe(false);
+    expect(byLabel.get("Delete Selected")).toBe(false);
+    // Still nothing on the clipboard, and one entity cannot be joined to itself.
+    expect(byLabel.get("Paste")).toBe(true);
+    expect(byLabel.get("Join")).toBe(true);
   });
 });
 
@@ -206,6 +226,7 @@ describe("shortcut overlay — as it stands", () => {
       ["Ctrl+Z / Ctrl+Y", "Undo / redo"],
       ["Ctrl+G / Ctrl+Shift+G", "Group / ungroup"],
       ["Ctrl+J / Ctrl+Shift+J", "Join / explode"],
+      ["Ctrl+Shift+P", "Regenerate stale patterns"],
       ["X", "Toggle construction geometry"],
       ["Ctrl+B", "Show / hide the design tree"],
       ["Ctrl while dragging", "Disable snapping for that move"],
@@ -215,14 +236,7 @@ describe("shortcut overlay — as it stands", () => {
     ]);
   });
 
-  /**
-   * DRIFT: the overlay omits two bindings the Edit menu advertises, because the
-   * two lists were typed independently. `Ctrl+Shift+P` (Regenerate Patterns) is
-   * a real binding in `onKeyDown` and is captioned in both menus, but the `?`
-   * overlay has never mentioned it. Ctrl+S / Ctrl+O / Ctrl+N are likewise real
-   * and likewise absent.
-   */
-  test("DRIFT: real bindings missing from the overlay", () => {
+  test("the file chords stay out of the Editing section", () => {
     // Split on the " / " the overlay uses to pack two bindings into one row, so
     // a caption is compared as a whole token. Substring matching is not safe
     // here: "Ctrl+S" is a prefix of the "Ctrl+Shift+G" row and would report a
@@ -234,10 +248,12 @@ describe("shortcut overlay — as it stands", () => {
     expect(tokens).toContain("Ctrl+D");
     expect(tokens).toContain("Ctrl+Shift+G");
 
-    expect(tokens).not.toContain("Ctrl+Shift+P"); // Regenerate Patterns
-    expect(tokens).not.toContain("Ctrl+S"); // Save
-    expect(tokens).not.toContain("Ctrl+O"); // Open
-    expect(tokens).not.toContain("Ctrl+N"); // New
+    // Save/Open/New are File-menu commands, not editing ones, and are listed
+    // under the File menu's own captions rather than here. Not an omission —
+    // the completeness guard below covers everything the command table binds.
+    expect(tokens).not.toContain("Ctrl+S");
+    expect(tokens).not.toContain("Ctrl+O");
+    expect(tokens).not.toContain("Ctrl+N");
   });
 });
 
@@ -253,14 +269,12 @@ describe("the `?` overlay against the command table", () => {
    * overlay unless it is named below, so adding a command cannot silently skip
    * the reference the `?` key opens.
    */
-  const KNOWN_MISSING = [
-    // Regenerate Patterns. Captioned in both menus and live in onKeyDown since
-    // it shipped, never listed here — the drift this guard exists to stop.
-    // Removed from this list by the follow-up that adds the row.
-    "Ctrl+Shift+P",
-  ];
+  // Empty, and meant to stay that way. Ctrl+Shift+P lived here until the row
+  // for it was added — it was captioned in both menus and live in onKeyDown
+  // since it shipped, but the `?` overlay had never mentioned it.
+  const KNOWN_MISSING: string[] = [];
 
-  test("every command binding is listed, or knowingly absent", () => {
+  test("every command binding is listed", () => {
     const listed = new Set(openOverlayEditingRows().flatMap(([c]) => c.split(" / ")));
 
     // Positive control: the guard is reading real captions, so a miss below is

@@ -297,7 +297,9 @@ export const EDIT_COMMANDS: EditCommand[] = [
     // Two entities is the floor. Anything subtler — endpoints too far apart, an
     // already-closed loop — is explained by joinSelected itself.
     enabled: (ctx) => ctx.doc.selected.length >= 2,
-    why: () => "Select at least two touching segments to join",
+    // The wording joinSelected itself uses for this case, so reaching the
+    // refusal by keyboard and by command reads the same.
+    why: () => "Select two or more lines or arcs to join.",
     run: (ctx) => attempt(ctx, () => joinSelected(ctx.doc).why),
   },
   {
@@ -306,7 +308,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     binding: { key: "j", ctrl: true, shift: true },
     visible: hasSelection,
     enabled: hasSelection,
-    why: () => "Select a rectangle, polyline or text to explode",
+    why: () => "Select something to explode.", // explodeSelected's own wording
     run: (ctx) => attempt(ctx, () => explodeSelected(ctx.doc).why),
   },
   {
@@ -597,26 +599,26 @@ export function labelFor(cmd: EditCommand, ctx: CommandContext, surface?: Comman
 }
 
 /**
- * Run a command. The single entry point every surface uses.
+ * Run a command, saying why when it declines.
  *
- * `reportRefusals` is off for now, which is what the editor does today: invoking
- * an unavailable command from the keyboard or the Edit menu is a silent no-op.
- * Turning it on everywhere is the follow-up — this option exists so that change
- * is one line here rather than four call sites, and so this extraction stays
- * provably behaviour-preserving in the meantime.
+ * The single entry point every surface uses. Invoking an unavailable command
+ * used to do nothing and say nothing — Edit → Paste with an empty clipboard,
+ * Ctrl+C with nothing selected — while the context menu greyed or hid the very
+ * same commands. Two of the fourteen had been patched individually; the rest
+ * were silent.
  *
- * Note that a command with a specific story to tell should NOT lean on `why`.
- * Join distinguishes "select two or more", "only lines and arcs can be joined"
- * and "those ends are 3mm apart" — a boolean predicate cannot, so `join` and
- * `explode` let their own commands do the explaining and use `enabled` purely
- * to grey the menu row.
+ * The menus grey their unavailable rows and so never reach the refusal (a
+ * disabled row does not fire). The keyboard has no such affordance, which is
+ * where `why` earns its keep.
+ *
+ * A command with a specific story to tell should NOT lean on `why`. Join
+ * distinguishes "select two or more", "only lines and arcs can be joined" and
+ * "those ends are 3mm apart" — a boolean predicate cannot, so `join` and
+ * `explode` use `enabled` to grey the row and go on doing their own explaining
+ * once they actually run.
  */
-export function runCommand(
-  cmd: EditCommand,
-  ctx: CommandContext,
-  { reportRefusals = false }: { reportRefusals?: boolean } = {},
-): void {
-  if (reportRefusals && cmd.enabled && !cmd.enabled(ctx)) {
+export function runCommand(cmd: EditCommand, ctx: CommandContext): void {
+  if (cmd.enabled && !cmd.enabled(ctx)) {
     ctx.flash(cmd.why?.(ctx) ?? `${labelFor(cmd, ctx)} isn't available right now`);
     return;
   }

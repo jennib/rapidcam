@@ -1,5 +1,5 @@
-import type { CommandContext } from "../shell/commands";
 import type { CADDocument } from "../model/document";
+import type { CommandContext } from "../shell/commands";
 import { ICONS } from "../tools/icons";
 import { FileMenu, type FileMenuCallbacks } from "./fileMenu";
 import { EditMenu } from "./editMenu";

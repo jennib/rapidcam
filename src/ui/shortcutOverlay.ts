@@ -1,13 +1,20 @@
 /**
  * Keyboard-shortcut reference overlay, opened with `?`. The tool rows are
  * generated from TOOL_SHORTCUTS (the same source as the palette tooltips and
- * the keyboard handler) so the list can never drift; the editing/constraint
- * sections are hand-written because those bindings live in app.ts/selectTool.
+ * the keyboard handler) so the list can never drift.
+ *
+ * The editing rows below are still written by hand, because they are not simply
+ * the command table rendered: they GROUP related bindings onto one line
+ * ("Ctrl+C / Ctrl+X / Ctrl+V") and they cover gestures that are not commands at
+ * all — drag to marquee, space to pan. Hand-written is fine; hand-written and
+ * unchecked is what let Ctrl+Shift+P sit here unlisted for as long as it did.
+ * `test/editCommandSurfaces.test.ts` now fails if any binding in
+ * `shell/commands.ts` is missing from this list.
  */
 
-import { registerModal } from "./modal";
-import { showHelpDialog } from "./helpDialog";
 import { TOOLS } from "../tools/shortcuts";
+import { showHelpDialog } from "./helpDialog";
+import { registerModal } from "./modal";
 
 const EDITING_KEYS: [string, string][] = [
   ["Ctrl+C / Ctrl+X / Ctrl+V", "Copy / cut / paste"],
@@ -18,6 +25,7 @@ const EDITING_KEYS: [string, string][] = [
   ["Ctrl+Z / Ctrl+Y", "Undo / redo"],
   ["Ctrl+G / Ctrl+Shift+G", "Group / ungroup"],
   ["Ctrl+J / Ctrl+Shift+J", "Join / explode"],
+  ["Ctrl+Shift+P", "Regenerate stale patterns"],
   ["X", "Toggle construction geometry"],
   ["Ctrl+B", "Show / hide the design tree"],
   ["Ctrl while dragging", "Disable snapping for that move"],

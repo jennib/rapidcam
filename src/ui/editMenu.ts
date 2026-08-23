@@ -85,8 +85,14 @@ export class EditMenu {
   }
 
   private item(cmd: EditCommand): void {
+    // Greyed rather than clickable-and-silent. Every other CAD menu greys what
+    // it cannot do, and this one used to offer Paste with an empty clipboard
+    // and Copy with nothing selected as no-ops that said nothing — while the
+    // context menu greyed or hid the very same commands.
+    const enabled = cmd.enabled?.(this.ctx) ?? true;
+
     const div = document.createElement("div");
-    div.className = "fmenu-item";
+    div.className = enabled ? "fmenu-item" : "fmenu-item disabled";
 
     const label = document.createElement("span");
     label.textContent = labelFor(cmd, this.ctx, "edit-menu");
@@ -100,15 +106,12 @@ export class EditMenu {
       div.appendChild(kbd);
     }
 
-    div.addEventListener("click", () => {
-      this.close();
-      // Refusals are silent here, as they have always been: Paste with an empty
-      // clipboard and Copy with nothing selected do nothing and say nothing.
-      // That is `runCommand`'s current default rather than something this menu
-      // decides, so the follow-up that makes availability consistent flips it
-      // once, in one place, for every surface at the same time.
-      runCommand(cmd, this.ctx);
-    });
+    if (enabled) {
+      div.addEventListener("click", () => {
+        this.close();
+        runCommand(cmd, this.ctx);
+      });
+    }
 
     this.dropdown.appendChild(div);
   }

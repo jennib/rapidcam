@@ -216,24 +216,12 @@ describe("visibility and enablement are different questions", () => {
 });
 
 describe("runCommand", () => {
-  test("stays silent on a refusal today, exactly as the editor does", () => {
-    // Behaviour-preservation for the extraction: invoking an unavailable
-    // command has always been a silent no-op. The follow-up flips the default.
+  test("an unavailable command says why instead of doing nothing", () => {
     const said: string[] = [];
     const ctx = ctxFor(emptyDoc(), { flash: (m) => said.push(m) });
 
     runCommand(command("paste"), ctx);
     runCommand(command("copy"), ctx);
-
-    expect(said).toEqual([]);
-  });
-
-  test("with reportRefusals it says why — the follow-up's behaviour", () => {
-    const said: string[] = [];
-    const ctx = ctxFor(emptyDoc(), { flash: (m) => said.push(m) });
-
-    runCommand(command("paste"), ctx, { reportRefusals: true });
-    runCommand(command("copy"), ctx, { reportRefusals: true });
 
     expect(said).toEqual([
       "Nothing to paste — copy or cut something first",
@@ -263,9 +251,7 @@ describe("runCommand", () => {
       doc.add(new LineEntity(a, b)).selected = true;
     }
     const said: string[] = [];
-    runCommand(command("join"), ctxFor(doc, { flash: (m) => said.push(m) }), {
-      reportRefusals: true,
-    });
+    runCommand(command("join"), ctxFor(doc, { flash: (m) => said.push(m) }));
     expect(said).toHaveLength(1);
     expect(said[0]).toMatch(/ends don't meet|Only lines/);
   });

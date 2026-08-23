@@ -4,8 +4,8 @@
  */
 
 import type { Entity } from "../model/entities";
-import { selectionBounds } from "./transform";
 import type { Vec2 } from "./vec2";
+import { selectionBounds } from "./transform";
 
 /** Offset applied to pasted/duplicated copies so they don't hide the original. */
 export const PASTE_OFFSET_MM = 5;
