@@ -24,15 +24,15 @@ import { type CADDocument, ORIGIN_ENTITY_ID, STOCK_ENTITY_ID } from "../model/do
 import { CONSTRAINT_ICONS } from "./constraintIcons";
 import type { Dimension } from "../model/dimensions";
 import {
-  ArcEntity,
-  BezierEntity,
-  CircleEntity,
+  type ArcEntity,
+  type PointEntity,
+  type CircleEntity,
   type Entity,
-  LineEntity,
+  type LineEntity,
   PolylineEntity,
-  RasterImageEntity,
-  RectEntity,
-  TextEntity,
+  type RasterImageEntity,
+  type RectEntity,
+  type TextEntity,
 } from "../model/entities";
 import { formatAngle, formatLengthWithUnit } from "../core/units";
 import type { SolveStatusLabel } from "./statusBar";
@@ -985,19 +985,53 @@ function sameStatusMap(
 /** One-line human description of an entity, used when it has no custom name. */
 export function describeEntity(e: Entity, unit: "mm" | "in" = "mm"): string {
   const len = (mm: number): string => formatLengthWithUnit(mm, unit);
-  if (e instanceof LineEntity) return `Line ${len(Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y))}`;
-  if (e instanceof CircleEntity) return `Circle ⌀${len(e.radius * 2)}`;
-  if (e instanceof ArcEntity) return `Arc R${len(e.radius)}`;
-  if (e instanceof RectEntity) return `Rectangle ${len(e.width)} × ${len(e.height)}`;
-  if (e instanceof PolylineEntity)
-    return e.polygon
-      ? `Polygon (${e.polygon.sides} sides)`
-      : `${e.closed ? "Closed" : "Open"} polyline (${e.points.length} points)`;
-  if (e instanceof BezierEntity) return "Bezier curve";
-  if (e instanceof TextEntity)
-    return `Text "${e.text.length > 18 ? `${e.text.slice(0, 18)}…` : e.text}"`;
-  if (e instanceof RasterImageEntity) return `Image ${len(e.widthMM)} × ${len(e.heightMM)}`;
-  return e.type;
+  switch (e.type) {
+    case "line": {
+      const l = e as LineEntity;
+      return `Line ${len(Math.hypot(l.b.x - l.a.x, l.b.y - l.a.y))}`;
+    }
+    case "circle":
+      return `Circle ⌀${len((e as CircleEntity).radius * 2)}`;
+    case "arc":
+      return `Arc R${len((e as ArcEntity).radius)}`;
+    case "rectangle": {
+      const r = e as RectEntity;
+      return `Rectangle ${len(r.width)} × ${len(r.height)}`;
+    }
+    case "polyline": {
+      const p = e as PolylineEntity;
+      return p.polygon
+        ? `Polygon (${p.polygon.sides} sides)`
+        : `${p.closed ? "Closed" : "Open"} polyline (${p.points.length} points)`;
+    }
+    case "bezier":
+      return "Bezier curve";
+    case "point": {
+      // Every other row names a SIZE; a point has none, so its position is the
+      // only fact there is to give. Without this it fell through to the old
+      // `return e.type` and read as a bare lowercase "point" in the tree.
+      const pt = e as PointEntity;
+      return `Point (${len(pt.pos.x)}, ${len(pt.pos.y)})`;
+    }
+    case "text": {
+      const t = e as TextEntity;
+      return `Text "${t.text.length > 18 ? `${t.text.slice(0, 18)}…` : t.text}"`;
+    }
+    case "image": {
+      const im = e as RasterImageEntity;
+      return `Image ${len(im.widthMM)} × ${len(im.heightMM)}`;
+    }
+    default:
+      // Replaces a `return e.type` fallback that rendered a raw lowercase type
+      // id as though it were a label. A new entity type is a compile error here
+      // now, rather than a row that looks like a bug in the design tree.
+      return assertEveryEntityIsDescribed(e.type);
+  }
+}
+
+/** See the `default` above: the `never` makes an undescribed type a compile error. */
+function assertEveryEntityIsDescribed(t: never): string {
+  return String(t);
 }
 
 /** One-line human description of a dimension, e.g. `Diameter 35.00 mm`. */

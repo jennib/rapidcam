@@ -15,6 +15,7 @@ import {
   type LineEntity,
   type CircleEntity,
   type RectEntity,
+  type PointEntity,
   PolylineEntity,
   type ArcEntity,
   type BezierEntity,
@@ -48,6 +49,18 @@ import { rotaryWrapHint, tickLabel } from "./rotaryOverlay";
 
 /** The one font dimension labels are drawn AND measured in — see setDimLabelMeasurer. */
 const DIM_LABEL_FONT = "11px ui-monospace, monospace";
+
+/**
+ * Reached only if some `EntityType` has no branch in `drawEntity`.
+ *
+ * The `never` parameter is the guard: TypeScript checks this call against the
+ * types the switch did not consume, so adding an entity type without teaching
+ * the renderer to draw it is a COMPILE error rather than geometry that quietly
+ * is not on screen.
+ */
+function assertEveryEntityIsDrawn(_t: never): void {
+  /* unreachable; the compile error above is the point */
+}
 
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
@@ -521,6 +534,20 @@ export class Renderer {
         this.lineTo(l.b, view);
         break;
       }
+      case "point": {
+        // A small fixed-size cross — AutoCAD's PDMODE=2. A bare dot is that
+        // format's default and is famously hard to see, which is why the cross
+        // is what people set it to. Screen-sized rather than world-sized, like
+        // the transform handles: a point has no extent to scale with.
+        const pt = e as PointEntity;
+        const sp = view.worldToScreen(pt.pos);
+        const arm = 4;
+        ctx.moveTo(sp.x - arm, sp.y);
+        ctx.lineTo(sp.x + arm, sp.y);
+        ctx.moveTo(sp.x, sp.y - arm);
+        ctx.lineTo(sp.x, sp.y + arm);
+        break;
+      }
       case "circle": {
         const c = e as CircleEntity;
         const s = view.worldToScreen(c.center);
@@ -630,6 +657,14 @@ export class Renderer {
         ctx.stroke();
         return;
       }
+      default:
+        // Every EntityType needs a branch. Not a runtime fallback — the compile
+        // error is the guard, and it is the whole point: this switch ended with
+        // an unconditional `ctx.stroke()` and no default, so an unhandled type
+        // stroked an EMPTY path. No error, no warning, no pixels. `point` sat in
+        // that hole and simply did not appear on the canvas.
+        assertEveryEntityIsDrawn(e.type);
+        return;
     }
     ctx.stroke();
   }
