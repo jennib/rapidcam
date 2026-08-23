@@ -35,21 +35,29 @@ import type { Geo } from "./model/constraints";
 import { type Dimension, dimensionHitDistance, dimensionLayout } from "./model/dimensions";
 import { builtinContext, CADDocument, docGeo, ORIGIN_ENTITY_ID } from "./model/document";
 import type { Bounds, Entity, EntityId } from "./model/entities";
-import { nextId } from "./model/ids";
 import { varMap } from "./model/variables";
 import { Clipboard } from "./shell/clipboard";
+import {
+  captionShort,
+  command,
+  commandForEvent,
+  type CommandContext,
+  CONTEXT_MENU_LAYOUT,
+  labelFor,
+  resolveLayout,
+  runCommand,
+  SEP,
+} from "./shell/commands";
 import { SolveCoordinator, type SolveSinks } from "./shell/solveCoordinator";
-import { constraintJacobianRankChange, type EntityStatusMap, type PinMap } from "./solver/solver";
+import type { EntityStatusMap, PinMap } from "./solver/solver";
 import { ArcTool } from "./tools/arcTool";
 import { BezierTool } from "./tools/bezierTool";
-import { type CenterAxis, canCenter, planCenter } from "./tools/centerCommand";
+import type { CenterAxis } from "./tools/centerCommand";
 import { ChamferTool } from "./tools/chamferTool";
 import { CircleTool } from "./tools/circleTool";
 import { DimensionTool } from "./tools/dimensionTool";
-import { explodeSelected } from "./tools/explodeCommand";
 import { ExtendTool } from "./tools/extendTool";
 import { FilletTool } from "./tools/filletTool";
-import { joinSelected } from "./tools/joinCommand";
 import { LineTool } from "./tools/lineTool";
 import { MeasureTool } from "./tools/measureTool";
 import { MirrorTool } from "./tools/mirrorTool";
@@ -77,7 +85,6 @@ import {
 } from "./tools/tool";
 import { TrimTool } from "./tools/trimTool";
 import { AlignBar } from "./ui/alignBar";
-import { openCircArrayDialog, openRectArrayDialog } from "./ui/arrayDialogs";
 import { CamBar } from "./ui/camBar";
 import { ConstraintBar } from "./ui/constraintBar";
 import { ContextMenu, type ContextMenuEntry } from "./ui/contextMenu";
@@ -87,14 +94,12 @@ import { openGeneratorDialog } from "./ui/generatorDialog";
 import { showHelpDialog } from "./ui/helpDialog";
 import { LayersBar } from "./ui/layersBar";
 import { closeAllModals, confirmDialog, isModalOpen } from "./ui/modal";
-import { openCircularPatternDialog, openLinearPatternDialog } from "./ui/patternDialogs";
 import { showMachineSettingsDialog } from "./ui/postSettingsDialog";
 import { PropertiesBar } from "./ui/propertiesBar";
 import { SELECT_OTHER_DELAY_MS, showSelectOther } from "./ui/selectOther";
 import { SettingsBar } from "./ui/settingsBar";
 import { showShortcutOverlay } from "./ui/shortcutOverlay";
 import { StatusBar, solveStatusLabel } from "./ui/statusBar";
-import { toast } from "./ui/toast";
 import { ToolPalette } from "./ui/toolPalette";
 import { TopBar } from "./ui/topBar";
 import { VariablesBar } from "./ui/variablesBar";
@@ -377,39 +382,7 @@ export class App {
         onImportStl: () => this.project.stlImport(),
         onExportSvg: () => this.project.svgExport(),
       },
-      edit: {
-        onCopy: () => this.clipboard.copy(),
-        onCut: () => this.clipboard.cut(),
-        onPaste: () => this.clipboard.paste(),
-        onDuplicate: () => this.clipboard.duplicate(),
-        onSelectAll: () => this.selectAll(),
-        onDelete: () => this.deleteSelected(),
-        onJoin: () => this.joinSelectedEntities(),
-        onExplode: () => this.explodeSelectedEntities(),
-        onLinearPattern: () => openLinearPatternDialog(this.doc, this.project.pushHistory),
-        onCircularPattern: () => openCircularPatternDialog(this.doc, this.project.pushHistory),
-        onRegeneratePatterns: () => this.doRegeneratePatterns(),
-        onRectArray: () => openRectArrayDialog(this.doc, this.project.pushHistory),
-        onCircArray: () => openCircArrayDialog(this.doc, this.project.pushHistory),
-        onEditFeature: () => {
-          const feat = findFeatureForEntities(
-            this.doc,
-            this.doc.selected.map((e) => e.id),
-          );
-          if (!feat) {
-            toast("Select a generated feature to edit.");
-            return;
-          }
-          openGeneratorDialog({
-            solve: () => this.runSolve(),
-            doc: this.doc,
-            pushHistory: this.project.pushHistory,
-            gen: GENERATORS[feat.generatorId],
-            editFeatureId: feat.id,
-            onPreview: this.generatorPreviewSink,
-          });
-        },
-      },
+      edit: this.commandContext(),
       insert: {
         generators: Object.values(GENERATORS).map((g) => ({ id: g.id, name: g.name })),
         onInsertGenerator: (id) =>
@@ -449,7 +422,7 @@ export class App {
       this.doc,
       this.project.pushHistory,
       () => this.runSolve(),
-      () => this.toggleConstruction(),
+      () => runCommand(command("toggle-construction"), this.commandContext()),
       (dim, v, expr) => this.commitDimValue(dim, v, expr),
       this.generatorPreviewSink,
     );
@@ -735,17 +708,6 @@ export class App {
    * construction also silently armed construction mode for whatever you drew
    * next) — surprising, and not what either action asked for.
    */
-  private toggleConstruction(): void {
-    const selected = this.doc.selected;
-    this.project.pushHistory();
-    if (selected.length > 0) {
-      const allAreConstruction = selected.every((e) => e.isConstruction);
-      for (const e of selected) e.isConstruction = !allAreConstruction;
-    } else {
-      this.doc.isConstructionMode = !this.doc.isConstructionMode;
-    }
-    this.doc.emitChange();
-  }
 
   // --- render loop ---------------------------------------------------------
   private requestRender = (): void => {
@@ -810,6 +772,36 @@ export class App {
         : `Selected ${n} loose ${n === 1 ? "entity" : "entities"}`,
       n === 0 ? "warn" : "info",
     );
+  }
+
+  /**
+   * What the editing commands are allowed to reach.
+   *
+   * Everything the table in `shell/commands.ts` needs from the running editor,
+   * and nothing else — the menus that render those commands no longer get a
+   * bundle of fourteen named callbacks each, which is how the Edit menu and the
+   * context menu came to disagree about the same command.
+   *
+   * `pointerWorld` is per-invocation (the context menu passes the click point so
+   * Paste lands under the cursor), so callers spread this and add it rather than
+   * holding a context that pretends to know where the pointer is.
+   */
+  private commandContext(pointerWorld?: Vec2): CommandContext {
+    return {
+      doc: this.doc,
+      clipboard: this.clipboard,
+      pointerWorld,
+      pushHistory: () => this.project.pushHistory(),
+      undo: () => this.project.undoRedo("undo"),
+      solve: () => this.runSolve(),
+      lastSolveConverged: () => this.solver.result?.converged ?? null,
+      flash: (msg) => this.statusBar.flash(msg),
+      staleCount: () => this.solver.staleCount,
+      regenerateStalePatterns: () => this.doRegeneratePatterns(),
+      deleteSelection: () => void this.deleteSelected(),
+      fitView: () => this.fitView(),
+      previewSink: this.generatorPreviewSink,
+    };
   }
 
   /** The UI fan-out for the coordinator. Grouped by fact, not by widget. */
@@ -1503,64 +1495,18 @@ export class App {
     this.requestRender();
   };
 
-  private joinSelectedEntities(): void {
-    this.project.pushHistory();
-    const { why } = joinSelected(this.doc);
-    if (why) {
-      this.project.undoRedo("undo");
-      this.statusBar.flash(why);
-    } else {
-      this.runSolve();
-    }
-  }
-
-  private explodeSelectedEntities(): void {
-    // No early return on an empty selection: Edit -> Explode is clickable with
-    // nothing selected, and bailing here is the same silent no-op one level up.
-    this.project.pushHistory();
-    const { why } = explodeSelected(this.doc);
-    if (why) {
-      this.project.undoRedo("undo");
-      this.statusBar.flash(why);
-    } else {
-      this.runSolve();
-    }
-  }
 
   /** Centre the selected item(s) inside the largest selected shape by pinning
    *  their centre coordinate (one-axis fixedPoint). Only the movers move; the
    *  reference is untouched. Guards against over-constraining, like a constraint. */
+  /**
+   * The Align bar's centre buttons, routed through the same command rows the
+   * context menu uses. Keeping a second copy of the plan-check-solve sequence
+   * here is precisely how the two would come to disagree about when centring is
+   * refused, and with what wording.
+   */
   private centerSelection(axis: CenterAxis): void {
-    const plan = planCenter(this.doc, axis);
-    if (!plan.ok) {
-      this.statusBar.flash(plan.reason);
-      return;
-    }
-    // Same rank-based guard the Constraints bar uses: reject a redundant or
-    // over-constraining add rather than fighting the solver / silently failing.
-    const { variables, rankWithout, rankWith } = constraintJacobianRankChange(
-      this.doc,
-      plan.constraints,
-    );
-    if (rankWith - rankWithout === 0) {
-      this.statusBar.flash("Already centred on that axis");
-      return;
-    }
-    if (rankWith - rankWithout > variables - rankWithout) {
-      this.statusBar.flash("Already positioned — remove a constraint to re-centre");
-      return;
-    }
-    this.project.pushHistory();
-    for (const c of plan.constraints) this.doc.addConstraint(c);
-    this.runSolve();
-    if (this.solver.result && !this.solver.result.converged) {
-      this.project.undoRedo("undo");
-      this.statusBar.flash("Couldn't centre — it conflicts with an existing constraint");
-      return;
-    }
-    this.statusBar.flash(
-      axis === "both" ? "Centred" : `Centred ${axis === "h" ? "horizontally" : "vertically"}`,
-    );
+    runCommand(command(`center-${axis}`), this.commandContext());
   }
 
   private async deleteSelected(): Promise<void> {
@@ -1602,16 +1548,6 @@ export class App {
 
   /** Detached clones of the selection plus its fully-contained groups
    *  (as index lists into the clone array), or null when nothing is selected. */
-  private selectAll(): void {
-    let changed = false;
-    for (const e of this.doc.entities) {
-      if (e.id === ORIGIN_ENTITY_ID || e.selected) continue;
-      if (!this.doc.isPickable(e)) continue;
-      e.selected = true;
-      changed = true;
-    }
-    if (changed) this.doc.emitChange();
-  }
 
   /** Move the selection by (dx, dy) mm from the arrow keys, through the solver
    *  so constrained geometry follows, exactly like an entity-body drag. */
@@ -1682,82 +1618,20 @@ export class App {
       }
     }
 
-    const sel = this.doc.selected;
-    const entries: ContextMenuEntry[] = [];
-
-    if (sel.length > 0) {
-      entries.push({ label: "Copy", shortcut: "^C", onClick: () => this.clipboard.copy() });
-      entries.push({ label: "Cut", shortcut: "^X", onClick: () => this.clipboard.cut() });
-      entries.push({
-        label: "Duplicate",
-        shortcut: "^D",
-        onClick: () => this.clipboard.duplicate(),
-      });
-    }
-    entries.push({
-      label: "Paste",
-      shortcut: "^V",
-      enabled: !this.clipboard.isEmpty,
-      onClick: () => this.clipboard.paste(world),
-    });
-    entries.push("sep");
-
-    if (sel.length > 0) {
-      const allConstruction = sel.every((e) => e.isConstruction);
-      entries.push({ label: "Delete", shortcut: "Del", onClick: () => this.deleteSelected() });
-      entries.push({
-        label: "Join",
-        shortcut: "^J",
-        enabled: sel.length >= 2,
-        onClick: () => this.joinSelectedEntities(),
-      });
-      entries.push({
-        label: "Explode",
-        shortcut: "^⇧J",
-        onClick: () => this.explodeSelectedEntities(),
-      });
-      entries.push({
-        label: allConstruction ? "Make Normal" : "Make Construction",
-        shortcut: "X",
-        onClick: () => this.toggleConstruction(),
-      });
-      if (canCenter(this.doc)) {
-        entries.push("sep");
-        entries.push({
-          label: "Center Horizontally",
-          onClick: () => this.centerSelection("h"),
-        });
-        entries.push({ label: "Center Vertically", onClick: () => this.centerSelection("v") });
-        entries.push({ label: "Center in Shape", onClick: () => this.centerSelection("both") });
-      }
-      entries.push("sep");
-      entries.push({
-        label: "Linear Pattern…",
-        onClick: () => openLinearPatternDialog(this.doc, this.project.pushHistory),
-      });
-      entries.push({
-        label: "Circular Pattern…",
-        onClick: () => openCircularPatternDialog(this.doc, this.project.pushHistory),
-      });
-      entries.push({
-        label: "Rectangular Array…",
-        onClick: () => openRectArrayDialog(this.doc, this.project.pushHistory),
-      });
-      entries.push({
-        label: "Circular Array…",
-        onClick: () => openCircArrayDialog(this.doc, this.project.pushHistory),
-      });
-      entries.push("sep");
-    }
-
-    if (this.solver.staleCount > 0) {
-      entries.push({
-        label: "Regenerate Patterns",
-        shortcut: "^⇧P",
-        onClick: () => this.doRegeneratePatterns(),
-      });
-    }
-    entries.push({ label: "Fit View", onClick: () => this.fitView() });
+    // Built AFTER the selection settles above: every row's label, visibility and
+    // enablement is a question about what is selected now, not a moment ago.
+    // The world point rides along so Paste lands under the cursor.
+    const ctx = this.commandContext(world);
+    const entries: ContextMenuEntry[] = resolveLayout(CONTEXT_MENU_LAYOUT, ctx).map((entry) =>
+      entry === SEP
+        ? "sep"
+        : {
+            label: labelFor(entry, ctx, "context-menu"),
+            shortcut: captionShort(entry.binding),
+            enabled: entry.enabled?.(ctx) ?? true,
+            onClick: () => runCommand(entry, ctx),
+          },
+    );
 
     this.contextMenu.show(ev.clientX, ev.clientY, entries);
   }
@@ -1791,8 +1665,14 @@ export class App {
       return;
     }
 
-    if (ev.key.toLowerCase() === "x" && !ev.ctrlKey && !ev.metaKey) {
-      this.toggleConstruction();
+    // The editing commands, dispatched from the one table that also renders the
+    // Edit and context menus — so a binding, its caption and its availability
+    // cannot come apart. Runs before the active tool sees the key, which is
+    // where these checks have always sat; the rows marked `toolFirst` (Delete)
+    // are offered further down instead.
+    const early = commandForEvent(ev, "before-tool");
+    if (early) {
+      runCommand(early, this.commandContext());
       ev.preventDefault();
       return;
     }
@@ -1832,70 +1712,7 @@ export class App {
       return;
     }
 
-    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "j") {
-      if (ev.shiftKey) this.explodeSelectedEntities();
-      else this.joinSelectedEntities();
-      ev.preventDefault();
-      return;
-    }
 
-    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "g") {
-      ev.preventDefault();
-      if (ev.shiftKey) {
-        // Ungroup
-        const selectedIds = new Set(this.doc.selected.map((e) => e.id));
-        const groupsToKeep = this.doc.groups.filter(
-          (g) => !g.entityIds.some((id) => selectedIds.has(id)),
-        );
-        if (groupsToKeep.length !== this.doc.groups.length) {
-          this.project.pushHistory();
-          this.doc.groups = groupsToKeep;
-          this.doc.emitChange();
-        }
-      } else {
-        // Group
-        if (this.doc.selected.length >= 2) {
-          this.project.pushHistory();
-          const group = {
-            id: nextId("grp"),
-            name: "",
-            entityIds: this.doc.selected.map((e) => e.id),
-          };
-          this.doc.groups.push(group);
-          this.doc.emitChange();
-        }
-      }
-      return;
-    }
-
-    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey) {
-      const k = ev.key.toLowerCase();
-      if (k === "a") {
-        this.selectAll();
-        ev.preventDefault();
-        return;
-      }
-      if (k === "c") {
-        this.clipboard.copy();
-        ev.preventDefault();
-        return;
-      }
-      if (k === "x") {
-        this.clipboard.cut();
-        ev.preventDefault();
-        return;
-      }
-      if (k === "v") {
-        this.clipboard.paste();
-        ev.preventDefault();
-        return;
-      }
-      if (k === "d") {
-        this.clipboard.duplicate();
-        ev.preventDefault();
-        return;
-      }
-    }
 
     // Arrow-key nudge: 1 mm (0.05 in), Shift = ×10, Alt = ÷10 — in the
     // document's display unit. Runs through the solver like a drag, so
@@ -1946,16 +1763,16 @@ export class App {
       return;
     }
 
+    // Backspace is a select-tool-only alias for Delete: while a drawing tool is
+    // active it drops the last point of the in-progress shape, which the
+    // tools.keyDown above has just had its chance to do.
     const isSelect = this.tools.active.id === "select";
-    if (ev.key === "Delete" || (ev.key === "Backspace" && isSelect)) {
-      this.deleteSelected();
+    const late =
+      commandForEvent(ev, "after-tool") ??
+      (ev.key === "Backspace" && isSelect ? command("delete") : null);
+    if (late) {
+      runCommand(late, this.commandContext());
       ev.preventDefault();
-      return;
-    }
-
-    if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key === "P") {
-      ev.preventDefault();
-      this.doRegeneratePatterns();
       return;
     }
 

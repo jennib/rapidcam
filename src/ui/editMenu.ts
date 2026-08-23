@@ -1,20 +1,22 @@
-export interface EditMenuCallbacks {
-  onCopy: () => void;
-  onCut: () => void;
-  onPaste: () => void;
-  onDuplicate: () => void;
-  onSelectAll: () => void;
-  onDelete: () => void;
-  onJoin: () => void;
-  onExplode: () => void;
-  onLinearPattern: () => void;
-  onCircularPattern: () => void;
-  onRegeneratePatterns: () => void;
-  onRectArray: () => void;
-  onCircArray: () => void;
-  /** Edit the generator feature the current selection belongs to. */
-  onEditFeature: () => void;
-}
+/**
+ * The Edit menu — a rendering of the command table, not a second copy of it.
+ *
+ * Its rows, their order, their labels and their captions all come from
+ * `shell/commands.ts`, so adding a command or changing a binding cannot leave
+ * this menu behind. It used to hold fourteen hand-written `item(label, caption,
+ * callback)` calls whose captions were typed strings with nothing tying them to
+ * the keys `App.onKeyDown` actually listened for.
+ */
+
+import {
+  captionShort,
+  type CommandContext,
+  type EditCommand,
+  EDIT_MENU_LAYOUT,
+  labelFor,
+  resolveLayout,
+  SEP,
+} from "../shell/commands";
 
 export class EditMenu {
   private btn: HTMLButtonElement;
@@ -23,7 +25,7 @@ export class EditMenu {
 
   constructor(
     host: HTMLElement,
-    private cb: EditMenuCallbacks,
+    private ctx: CommandContext,
   ) {
     this.btn = document.createElement("button");
     this.btn.className = "btn";
@@ -67,66 +69,12 @@ export class EditMenu {
 
   private buildItems(): void {
     this.dropdown.innerHTML = "";
-    this.item("Copy", "^C", () => {
-      this.close();
-      this.cb.onCopy();
-    });
-    this.item("Cut", "^X", () => {
-      this.close();
-      this.cb.onCut();
-    });
-    this.item("Paste", "^V", () => {
-      this.close();
-      this.cb.onPaste();
-    });
-    this.item("Duplicate", "^D", () => {
-      this.close();
-      this.cb.onDuplicate();
-    });
-    this.item("Select All", "^A", () => {
-      this.close();
-      this.cb.onSelectAll();
-    });
-    this.sep();
-    this.item("Delete Selected", "Del", () => {
-      this.close();
-      this.cb.onDelete();
-    });
-    this.item("Join", "^J", () => {
-      this.close();
-      this.cb.onJoin();
-    });
-    this.item("Explode", "^⇧J", () => {
-      this.close();
-      this.cb.onExplode();
-    });
-    this.sep();
-    this.item("Linear Pattern…", "", () => {
-      this.close();
-      this.cb.onLinearPattern();
-    });
-    this.item("Circular Pattern…", "", () => {
-      this.close();
-      this.cb.onCircularPattern();
-    });
-    this.item("Regenerate Patterns", "^⇧P", () => {
-      this.close();
-      this.cb.onRegeneratePatterns();
-    });
-    this.sep();
-    this.item("Rectangular Array…", "", () => {
-      this.close();
-      this.cb.onRectArray();
-    });
-    this.item("Circular Array…", "", () => {
-      this.close();
-      this.cb.onCircArray();
-    });
-    this.sep();
-    this.item("Edit Feature…", "", () => {
-      this.close();
-      this.cb.onEditFeature();
-    });
+    // `respectVisibility: false` — a top-level menu shows its full contents
+    // whatever is selected, unlike a context menu popped over one object.
+    for (const entry of resolveLayout(EDIT_MENU_LAYOUT, this.ctx, false)) {
+      if (entry === SEP) this.sep();
+      else this.item(entry);
+    }
   }
 
   private sep(): void {
@@ -135,19 +83,34 @@ export class EditMenu {
     this.dropdown.appendChild(div);
   }
 
-  private item(text: string, shortcut: string, onClick: () => void): void {
+  private item(cmd: EditCommand): void {
     const div = document.createElement("div");
     div.className = "fmenu-item";
+
     const label = document.createElement("span");
-    label.textContent = text;
+    label.textContent = labelFor(cmd, this.ctx, "edit-menu");
     div.appendChild(label);
-    if (shortcut) {
+
+    const caption = captionShort(cmd.binding);
+    if (caption) {
       const kbd = document.createElement("span");
       kbd.className = "fmenu-kbd";
-      kbd.textContent = shortcut;
+      kbd.textContent = caption;
       div.appendChild(kbd);
     }
-    div.addEventListener("click", onClick);
+
+    div.addEventListener("click", () => {
+      this.close();
+      // NOTE: `cmd.run`, deliberately not `runCommand` — this menu has never
+      // greyed a row out or reported a refusal, so Paste with an empty clipboard
+      // and Copy with nothing selected are silent no-ops here while the context
+      // menu greys or hides the same commands. Preserved for now so that lifting
+      // the table out of app.ts is provably behaviour-preserving; the follow-up
+      // that makes availability consistent across surfaces replaces this line
+      // with `runCommand(cmd, this.ctx)` and drops the `false` above.
+      cmd.run(this.ctx);
+    });
+
     this.dropdown.appendChild(div);
   }
 }

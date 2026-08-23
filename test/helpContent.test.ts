@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
+import { EDIT_COMMANDS } from "../src/shell/commands";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -144,34 +145,38 @@ describe("Help content stays true to the app", () => {
     // Ctrl+Shift+J and nothing at all binds E with modifiers. Found by driving
     // the app after the command itself turned out to be a silent no-op.
     //
-    // Source of truth is app.ts's keydown handler, read as text: the chords
-    // live in `if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "x")`
-    // conditions, with Shift as a nested `ev.shiftKey` test. Parsing it is ugly
-    // but it cannot drift, which a hand-kept list of chords could.
+    // Source of truth is now `shell/commands.ts` — the editing commands are a
+    // TABLE, so their bindings are read as data rather than regexed out of a
+    // keydown handler. This guard used to parse app.ts as text and say that
+    // "cannot drift"; it drifted the moment the bindings moved file, which is
+    // how it came to be rewritten. Structured data cannot go stale that way.
+    //
+    // app.ts still owns the chords that are not editing commands — undo/redo,
+    // the file operations, the design-tree toggle — so those are still read
+    // from its source, and the two sets are unioned.
+    const bound = new Set<string>();
+    for (const c of EDIT_COMMANDS) {
+      if (c.binding && c.binding.key.length === 1) bound.add(c.binding.key.toLowerCase());
+    }
+    const editingChords = bound.size;
+    expect(editingChords, "no bindings in the command table — it has been gutted").toBeGreaterThan(5);
+
     const here = dirname(fileURLToPath(import.meta.url));
     const appSrc = readFileSync(join(here, "..", "src", "app.ts"), "utf8");
-    // Three binding styles are in use and all three have to be read, which is
-    // how the first version of this guard produced a false alarm on Ctrl+A:
-    //   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z")
-    //   if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey) { const k = …; if (k === "a")
-    //   if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key === "P")
-    // Collected together, so the set errs slightly WIDE (a bare non-Ctrl
-    // `ev.key.toLowerCase() === "x"` is swept in too). That trade is the right
-    // way round for this guard: its job is catching a chord the app binds
-    // NOWHERE, and a letter that appears in no handler at all is still caught.
-    const bound = new Set<string>();
-    for (const m of appSrc.matchAll(/(?:ev\.key\.toLowerCase\(\)|\bk) === "([a-zA-Z])"/g)) {
+    for (const m of appSrc.matchAll(/ev\.key\.toLowerCase\(\) === "([a-zA-Z])"/g)) {
       bound.add(m[1].toLowerCase());
     }
-    for (const m of appSrc.matchAll(/ev\.key === "([a-zA-Z])"/g)) bound.add(m[1].toLowerCase());
-    expect(bound.size, "no Ctrl chords parsed out of app.ts — the regex has rotted").toBeGreaterThan(3);
+    expect(
+      bound.size,
+      "no chords parsed out of app.ts — undo/save/open are gone or the regex has rotted",
+    ).toBeGreaterThan(editingChords);
 
     const chords = [...allText.matchAll(/Ctrl ?\+ ?(?:Shift ?\+ ?)?([A-Za-z])(?![A-Za-z])/g)].map((m) =>
       m[1].toLowerCase(),
     );
     expect(chords.length, "no Ctrl chords found in the help — the regex has rotted").toBeGreaterThan(3);
     for (const k of chords) {
-      expect(bound.has(k), `help names Ctrl+${k.toUpperCase()}, which app.ts does not bind`).toBe(true);
+      expect(bound.has(k), `help names Ctrl+${k.toUpperCase()}, which nothing binds`).toBe(true);
     }
   });
 

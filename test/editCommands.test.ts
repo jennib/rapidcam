@@ -1,0 +1,264 @@
+import { describe, expect, test } from "vitest";
+import { CADDocument } from "../src/model/document";
+import { LineEntity } from "../src/model/entities";
+import { Clipboard } from "../src/shell/clipboard";
+import {
+  captionLong,
+  captionShort,
+  command,
+  commandForEvent,
+  type CommandContext,
+  CONTEXT_MENU_LAYOUT,
+  EDIT_COMMANDS,
+  EDIT_MENU_LAYOUT,
+  keyboardOnlyCommands,
+  labelFor,
+  matchesBinding,
+  resolveLayout,
+  runCommand,
+  SEP,
+} from "../src/shell/commands";
+
+/**
+ * The command table — the one description of the editing commands that the Edit
+ * menu, the context menu and the keyboard all render.
+ *
+ * The cases below are the drift the table exists to prevent: a layout naming a
+ * command that is not there, a command in the table that no surface offers by
+ * accident, a caption that disagrees with its binding, and a command that is
+ * unavailable in one place and a silent no-op in another.
+ */
+
+function ctxFor(doc: CADDocument, over: Partial<CommandContext> = {}): CommandContext {
+  return {
+    doc,
+    clipboard: new Clipboard(doc, { pushHistory: () => {}, solve: () => {} }),
+    pushHistory: () => {},
+    undo: () => {},
+    solve: () => {},
+    lastSolveConverged: () => true,
+    flash: () => {},
+    staleCount: () => 0,
+    regenerateStalePatterns: () => {},
+    deleteSelection: () => {},
+    fitView: () => {},
+    previewSink: () => {},
+    ...over,
+  };
+}
+
+const emptyDoc = (): CADDocument => new CADDocument({ width: 200, height: 200 });
+
+function docWithSelection(n: number): CADDocument {
+  const doc = emptyDoc();
+  for (let i = 0; i < n; i++) {
+    const e = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 10, y: 0 }));
+    e.selected = true;
+  }
+  return doc;
+}
+
+/** A KeyboardEvent-shaped object; happy-dom is not needed for the matcher. */
+function key(k: string, mods: { ctrl?: boolean; shift?: boolean; meta?: boolean } = {}) {
+  return {
+    key: k,
+    ctrlKey: !!mods.ctrl,
+    metaKey: !!mods.meta,
+    shiftKey: !!mods.shift,
+  } as KeyboardEvent;
+}
+
+describe("the layouts and the table agree", () => {
+  test("every id in a layout names a real command", () => {
+    for (const entry of [...EDIT_MENU_LAYOUT, ...CONTEXT_MENU_LAYOUT]) {
+      if (entry === SEP) continue;
+      expect(() => command(entry)).not.toThrow();
+    }
+  });
+
+  test("no command is in the table but absent from every surface by accident", () => {
+    // Group/ungroup are deliberately keyboard-only — there is no menu row for
+    // either. Anything else missing from both layouts is an omission.
+    expect(keyboardOnlyCommands().map((c) => c.id).sort()).toEqual(["group", "ungroup"]);
+  });
+
+  test("no command id appears twice in one layout", () => {
+    for (const layout of [EDIT_MENU_LAYOUT, CONTEXT_MENU_LAYOUT]) {
+      const ids = layout.filter((e) => e !== SEP);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+  });
+
+  test("no two commands share a binding", () => {
+    const seen = new Map<string, string>();
+    for (const c of EDIT_COMMANDS) {
+      if (!c.binding) continue;
+      const cap = captionLong(c.binding);
+      expect(seen.has(cap), `${cap} bound to both ${seen.get(cap)} and ${c.id}`).toBe(false);
+      seen.set(cap, c.id);
+    }
+  });
+});
+
+describe("captions are rendered from the binding, never typed", () => {
+  test("the two renderings are two views of one fact", () => {
+    const explode = command("explode").binding!;
+    expect(captionShort(explode)).toBe("^⇧J");
+    expect(captionLong(explode)).toBe("Ctrl+Shift+J");
+
+    const del = command("delete").binding!;
+    expect(captionShort(del)).toBe("Del");
+    expect(captionLong(del)).toBe("Delete");
+
+    expect(captionShort(command("toggle-construction").binding)).toBe("X");
+    expect(captionShort(undefined)).toBe("");
+  });
+
+  test("every caption is derivable — none is a free-text string", () => {
+    for (const c of EDIT_COMMANDS) {
+      if (!c.binding) continue;
+      expect(captionShort(c.binding)).not.toBe("");
+      expect(captionLong(c.binding)).not.toBe("");
+    }
+  });
+});
+
+describe("key matching", () => {
+  test("Ctrl and Cmd are interchangeable", () => {
+    const copy = command("copy").binding!;
+    expect(matchesBinding(key("c", { ctrl: true }), copy)).toBe(true);
+    expect(matchesBinding(key("c", { meta: true }), copy)).toBe(true);
+    expect(matchesBinding(key("c"), copy)).toBe(false);
+  });
+
+  test("a shifted binding does not fire unshifted, and vice versa", () => {
+    expect(commandForEvent(key("j", { ctrl: true }), "before-tool")?.id).toBe("join");
+    expect(commandForEvent(key("j", { ctrl: true, shift: true }), "before-tool")?.id).toBe(
+      "explode",
+    );
+  });
+
+  /**
+   * Ctrl+Shift+P used to be compared against a literal "P". With Caps Lock on,
+   * Shift+p reports `key: "p"`, so Regenerate Patterns silently did nothing —
+   * the modifier flags already say Shift was held, and the letter must not
+   * carry that a second time.
+   */
+  test("Caps Lock does not break a shifted binding", () => {
+    expect(commandForEvent(key("P", { ctrl: true, shift: true }), "before-tool")?.id).toBe(
+      "regenerate-patterns",
+    );
+    expect(commandForEvent(key("p", { ctrl: true, shift: true }), "before-tool")?.id).toBe(
+      "regenerate-patterns",
+    );
+  });
+
+  test("Delete is offered only after the active tool has had the key", () => {
+    // A drawing tool uses Delete/Backspace to drop its last point; deleting the
+    // selection must not pre-empt that.
+    expect(commandForEvent(key("Delete"), "before-tool")).toBeNull();
+    expect(commandForEvent(key("Delete"), "after-tool")?.id).toBe("delete");
+  });
+
+  test("a plain letter that is a tool shortcut is not swallowed", () => {
+    // "v" is the Select tool, "p" the Polyline tool: neither may be captured by
+    // the Ctrl-modified paste / regenerate bindings.
+    for (const k of ["v", "p", "c", "d", "a", "g", "j"]) {
+      expect(commandForEvent(key(k), "before-tool")).toBeNull();
+      expect(commandForEvent(key(k), "after-tool")).toBeNull();
+    }
+  });
+});
+
+describe("visibility and enablement are different questions", () => {
+  test("a context menu over empty space is not a column of greyed rows", () => {
+    const ctx = ctxFor(emptyDoc());
+    const ids = resolveLayout(CONTEXT_MENU_LAYOUT, ctx)
+      .filter((e) => e !== SEP)
+      .map((c) => c.id);
+    // Paste stays (greyed — its availability is about the clipboard, not the
+    // selection) and Fit View always applies. Everything else is hidden.
+    expect(ids).toEqual(["paste", "fit-view"]);
+  });
+
+  test("Join is hidden with nothing selected but greyed with one thing selected", () => {
+    const hidden = resolveLayout(CONTEXT_MENU_LAYOUT, ctxFor(emptyDoc()));
+    expect(hidden.some((e) => e !== SEP && e.id === "join")).toBe(false);
+
+    const one = ctxFor(docWithSelection(1));
+    const shown = resolveLayout(CONTEXT_MENU_LAYOUT, one);
+    const join = shown.find((e) => e !== SEP && e.id === "join");
+    expect(join).toBeDefined();
+    expect(command("join").enabled?.(one)).toBe(false); // present, but greyed
+
+    const two = ctxFor(docWithSelection(2));
+    expect(command("join").enabled?.(two)).toBe(true);
+  });
+
+  test("separators collapse rather than stranding a rule at the edge", () => {
+    const resolved = resolveLayout(CONTEXT_MENU_LAYOUT, ctxFor(emptyDoc()));
+    expect(resolved[0]).not.toBe(SEP);
+    expect(resolved[resolved.length - 1]).not.toBe(SEP);
+    for (let i = 1; i < resolved.length; i++) {
+      expect(resolved[i] === SEP && resolved[i - 1] === SEP).toBe(false);
+    }
+  });
+
+  test("the Edit menu shows its full contents whatever is selected", () => {
+    const empty = resolveLayout(EDIT_MENU_LAYOUT, ctxFor(emptyDoc()), false);
+    const selected = resolveLayout(EDIT_MENU_LAYOUT, ctxFor(docWithSelection(2)), false);
+    expect(empty.length).toBe(selected.length);
+  });
+});
+
+describe("runCommand reports refusals instead of doing nothing", () => {
+  test("an unavailable command says why", () => {
+    const said: string[] = [];
+    const ctx = ctxFor(emptyDoc(), { flash: (m) => said.push(m) });
+
+    runCommand(command("paste"), ctx);
+    runCommand(command("copy"), ctx);
+
+    expect(said).toEqual([
+      "Nothing to paste — copy or cut something first",
+      "Select something to copy",
+    ]);
+  });
+
+  test("an available command runs and says nothing", () => {
+    const doc = docWithSelection(1);
+    const said: string[] = [];
+    const ctx = ctxFor(doc, { flash: (m) => said.push(m) });
+
+    runCommand(command("copy"), ctx);
+
+    expect(said).toEqual([]);
+    expect(ctx.clipboard.isEmpty).toBe(false);
+  });
+
+  test("every command that can refuse explains itself", () => {
+    // A `why` that is missing falls back to a generic sentence; a command with
+    // an `enabled` predicate should say something better than that.
+    for (const c of EDIT_COMMANDS) {
+      if (!c.enabled) continue;
+      expect(c.why, `${c.id} can be unavailable but does not say why`).toBeDefined();
+    }
+  });
+});
+
+describe("labels", () => {
+  test("a top-level menu gets the unambiguous label where one is declared", () => {
+    const ctx = ctxFor(docWithSelection(1));
+    expect(labelFor(command("delete"), ctx, "edit-menu")).toBe("Delete Selected");
+    expect(labelFor(command("delete"), ctx, "context-menu")).toBe("Delete");
+  });
+
+  test("Make Construction / Make Normal reflects what is selected", () => {
+    const doc = docWithSelection(1);
+    const ctx = ctxFor(doc);
+    expect(labelFor(command("toggle-construction"), ctx)).toBe("Make Construction");
+
+    doc.selected[0].isConstruction = true;
+    expect(labelFor(command("toggle-construction"), ctx)).toBe("Make Normal");
+  });
+});

@@ -1,6 +1,16 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test } from "vitest";
-import { EditMenu, type EditMenuCallbacks } from "../src/ui/editMenu";
+import { CADDocument } from "../src/model/document";
+import { Clipboard } from "../src/shell/clipboard";
+import {
+  captionLong,
+  type CommandContext,
+  EDIT_COMMANDS,
+  EDIT_MENU_LAYOUT,
+  resolveLayout,
+  SEP,
+} from "../src/shell/commands";
+import { EditMenu } from "../src/ui/editMenu";
 import { showShortcutOverlay } from "../src/ui/shortcutOverlay";
 
 /**
@@ -28,40 +38,35 @@ import { showShortcutOverlay } from "../src/ui/shortcutOverlay";
  * side effect of the move.
  */
 
-/** Every callback records its id, so "the menu item is wired to X" is checkable. */
-function recordingCallbacks(): { cb: EditMenuCallbacks; fired: string[] } {
-  const fired: string[] = [];
-  const ids = [
-    "onCopy",
-    "onCut",
-    "onPaste",
-    "onDuplicate",
-    "onSelectAll",
-    "onDelete",
-    "onJoin",
-    "onExplode",
-    "onLinearPattern",
-    "onCircularPattern",
-    "onRegeneratePatterns",
-    "onRectArray",
-    "onCircArray",
-    "onEditFeature",
-  ] as const;
-  const cb = Object.fromEntries(
-    ids.map((id) => [id, () => fired.push(id)]),
-  ) as unknown as EditMenuCallbacks;
-  return { cb, fired };
+/**
+ * A command context over a real (empty) document and no-op surroundings — the
+ * seam that replaced the fourteen named callbacks the Edit menu used to take.
+ */
+function testContext(doc = new CADDocument({ width: 200, height: 200 })): CommandContext {
+  const ctx: CommandContext = {
+    doc,
+    clipboard: new Clipboard(doc, { pushHistory: () => {}, solve: () => {} }),
+    pushHistory: () => {},
+    undo: () => {},
+    solve: () => {},
+    lastSolveConverged: () => true,
+    flash: () => {},
+    staleCount: () => 0,
+    regenerateStalePatterns: () => {},
+    deleteSelection: () => {},
+    fitView: () => {},
+    previewSink: () => {},
+  };
+  return ctx;
 }
 
 /** Open the Edit menu and return its rendered rows. */
-function openEditMenu(): {
+function openEditMenu(ctx: CommandContext = testContext()): {
   rows: { label: string; caption: string; disabled: boolean; click: () => void }[];
-  fired: string[];
 } {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  const { cb, fired } = recordingCallbacks();
-  new EditMenu(host, cb);
+  new EditMenu(host, ctx);
 
   const btn = host.querySelector("button.btn") as HTMLButtonElement | null;
   if (!btn) throw new Error("no Edit button");
@@ -76,7 +81,7 @@ function openEditMenu(): {
     disabled: el.className.includes("disabled"),
     click: () => (el as HTMLElement).click(),
   }));
-  return { rows, fired };
+  return { rows };
 }
 
 /**
@@ -142,25 +147,33 @@ describe("Edit menu — as it stands", () => {
     ]);
   });
 
-  test("each row invokes its own callback", () => {
-    const { rows, fired } = openEditMenu();
-    for (const r of rows) r.click();
-    expect(fired).toEqual([
-      "onCopy",
-      "onCut",
-      "onPaste",
-      "onDuplicate",
-      "onSelectAll",
-      "onDelete",
-      "onJoin",
-      "onExplode",
-      "onLinearPattern",
-      "onCircularPattern",
-      "onRegeneratePatterns",
-      "onRectArray",
-      "onCircArray",
-      "onEditFeature",
+  /**
+   * RESTATED, not preserved. The original asserted that row N fired callback N
+   * of the fourteen-strong `EditMenuCallbacks` — an interface the command table
+   * deleted. This checks the same property structurally: the menu renders the
+   * layout's commands, in order, one row each. Every other assertion in this
+   * file is unchanged from before the extraction.
+   */
+  test("each row is the layout's command, in order", () => {
+    const ctx = testContext();
+    const expected = resolveLayout(EDIT_MENU_LAYOUT, ctx, false).filter((e) => e !== SEP);
+    expect(expected.map((c) => c.id)).toEqual([
+      "copy",
+      "cut",
+      "paste",
+      "duplicate",
+      "select-all",
+      "delete",
+      "join",
+      "explode",
+      "linear-pattern",
+      "circular-pattern",
+      "regenerate-patterns",
+      "rect-array",
+      "circ-array",
+      "edit-feature",
     ]);
+    expect(openEditMenu(ctx).rows).toHaveLength(expected.length);
   });
 
   /**
@@ -225,5 +238,39 @@ describe("shortcut overlay — as it stands", () => {
     expect(tokens).not.toContain("Ctrl+S"); // Save
     expect(tokens).not.toContain("Ctrl+O"); // Open
     expect(tokens).not.toContain("Ctrl+N"); // New
+  });
+});
+
+describe("the `?` overlay against the command table", () => {
+  /**
+   * The overlay's editing rows are still hand-written — they group related
+   * bindings ("Ctrl+C / Ctrl+X / Ctrl+V") and cover gestures that are not
+   * commands at all (drag to marquee, space to pan), so they are not simply the
+   * table rendered.
+   *
+   * Hand-written is fine; hand-written and unchecked is what let a real binding
+   * go unlisted. This guard fails if a command's binding is missing from the
+   * overlay unless it is named below, so adding a command cannot silently skip
+   * the reference the `?` key opens.
+   */
+  const KNOWN_MISSING = [
+    // Regenerate Patterns. Captioned in both menus and live in onKeyDown since
+    // it shipped, never listed here — the drift this guard exists to stop.
+    // Removed from this list by the follow-up that adds the row.
+    "Ctrl+Shift+P",
+  ];
+
+  test("every command binding is listed, or knowingly absent", () => {
+    const listed = new Set(openOverlayEditingRows().flatMap(([c]) => c.split(" / ")));
+
+    // Positive control: the guard is reading real captions, so a miss below is
+    // a real absence and not an empty set.
+    expect(listed.has("Ctrl+D")).toBe(true);
+
+    const missing = EDIT_COMMANDS.filter((c) => c.binding)
+      .map((c) => captionLong(c.binding))
+      .filter((cap) => !listed.has(cap));
+
+    expect(missing.sort()).toEqual([...KNOWN_MISSING].sort());
   });
 });
