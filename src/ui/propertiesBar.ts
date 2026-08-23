@@ -3,13 +3,11 @@ import { listFonts } from "../core/fontManager";
 import { regularPolygonPoints } from "../core/geom";
 import { getImageEntry } from "../core/imageManager";
 import {
-  applyFlipH,
-  applyFlipV,
-  applyRotate,
-  applyScale,
   selectionBounds,
 } from "../core/transform";
-import { formatAngle, formatLength, parseAngle, parseLength, type Unit } from "../core/units";
+import { formatAngle, formatLength, parseAngle, parseLength } from "../core/units";
+import { lengthCodec } from "./propertiesBar/lengthCodec";
+import { TransformSections } from "./propertiesBar/sections/transform";
 import { GENERATORS } from "../generators/index";
 import { findBinding } from "../model/bindings";
 import type { Constraint, ConstraintType, PointRef } from "../model/constraints";
@@ -19,7 +17,6 @@ import {
   type ArcEntity,
   type BezierEntity,
   type EntityId,
-  type Bounds,
   type CircleEntity,
   CORNER_TYPE_LABELS,
   CORNER_TYPES,
@@ -71,19 +68,6 @@ export function varPickerEntries(
   return entries;
 }
 
-/**
- * Default breathing room for Fit & Center, in mm.
- *
- * A round number in whichever unit the user is working in — 10mm, or half an
- * inch — rather than one constant converted into an awkward one. Converting a
- * flat 10mm gave an inch document "0.394", which reads like a measurement
- * rather than a default. The arrow-key nudge already picks its step this way
- * (`displayUnit === "in" ? 1.27 : 1`, i.e. 0.05in), so this follows the app's
- * own convention rather than inventing one.
- */
-function fitMarginMM(unit: Unit): number {
-  return unit === "in" ? 12.7 : 10; // 0.5 in
-}
 
 const DIM_LABELS: Record<DimensionType, string> = {
   distance: "Distance",
@@ -140,12 +124,15 @@ export class PropertiesBar {
   private content!: HTMLElement;
   private constructionBtn!: HTMLButtonElement;
   private isCollapsed = false;
-  /** Aspect lock for the Transform > Scale section (distinct from an image
-   *  entity's own `aspectLocked`, which persists on the entity). */
-  private scaleLocked = true;
-  private transformCollapsed = true;
   /** Shared popup for the ƒx badge's "drive by a variable" picker. */
   private readonly fxMenu = new ContextMenu();
+
+  /**
+   * The TRANSFORM family, which owns its own fold/lock state across rebuilds.
+   * Constructed once so that state survives the panel refreshing on every
+   * document change.
+   */
+  private readonly transform: TransformSections;
 
   constructor(
     private host: HTMLElement,
@@ -157,6 +144,12 @@ export class PropertiesBar {
     /** Ghost-preview sink for the feature Edit… dialog (App's generatorPreviewSink). */
     private onGeneratorPreview?: (shapes: PreviewShape[] | null) => void,
   ) {
+    this.transform = new TransformSections({
+      doc: this.doc,
+      createSection: (title) => this.createSection(title),
+      pushHistory: () => this.pushHistory(),
+      solve: () => this.solve(),
+    });
     this.build();
     this.doc.onChange(() => this.refresh());
     this.refresh();
@@ -282,8 +275,8 @@ export class PropertiesBar {
     // Layer
     this.buildLayerSection(selected);
 
-    // Transform (collapsible)
-    this.buildTransformSection(bounds, selected);
+    // Transform (collapsible) — its own module; see ui/propertiesBar/sections.
+    this.transform.build(this.content, bounds, selected);
   }
 
   // ---------------------------------------------------------------------------
@@ -716,60 +709,6 @@ export class PropertiesBar {
    * a row whose subject has several different values (a multi-corner radius),
    * where displaying any one of them would misreport the other.
    */
-  /**
-   * How a field declared as `unit` shows, reads and labels its numbers.
-   *
-   * The one fact four builders each used to answer for themselves. `numRow`,
-   * `bindingRow`, `hiddenDimRow` and `lengthField` all carried their own copy of
-   *
-   *     const du = this.doc.displayUnit;
-   *     const isLen = unit === "mm";
-   *     isLen ? formatLength(v, du, decimals) : ...
-   *     isLen ? parseLength(raw, du) : ...
-   *     const unitLabel = len.label;
-   *
-   * and they had already drifted. The three row builders hardcoded
-   * `decimals = 3`, overriding `DEFAULT_PRECISION` ({ mm: 2, in: 3 });
-   * `lengthField` did not. In an INCH document all four agree by coincidence,
-   * which is why it survived — but a millimetre document showed
-   * `CIRCLE/Cx = 25.400` directly above `BOUNDING BOX/X = 12.70`, and the design
-   * tree (on `formatLengthWithUnit`, no override) already said `30.00 mm` where
-   * this panel said `30.000`.
-   *
-   * `decimals` stays OPTIONAL rather than becoming a different hardcoded
-   * constant. Undefined means "the document's convention", which is what the
-   * status bar and the design tree use; a field that genuinely needs finer
-   * resolution asks for it, and at least one quantity in this app does — arc
-   * tolerance is clamped at a 0.001mm floor, which `DEFAULT_PRECISION` would
-   * render as "0.000".
-   *
-   * Only the LENGTH half lives here. What a non-length does with its number
-   * legitimately differs per builder — `bindingRow` divides by a `scale` to get
-   * degrees out of radians, which is where the angle double-conversion bug hid —
-   * so those stay where they are rather than being forced together.
-   */
-  private lengthCodec(
-    unit: string | null,
-    decimals?: number,
-  ): {
-    isLength: boolean;
-    /** The trailing unit label: the document's unit for a length, else as declared. */
-    label: string | null;
-    /** Internal mm -> display text. Only meaningful when `isLength`. */
-    show(mm: number): string;
-    /** Display text -> internal mm, or null when unreadable. Only when `isLength`. */
-    read(raw: string): number | null;
-  } {
-    const du = this.doc.displayUnit;
-    const isLength = unit === "mm";
-    return {
-      isLength,
-      label: isLength ? du : unit,
-      show: (mm) => formatLength(mm, du, decimals),
-      read: (raw) => parseLength(raw, du),
-    };
-  }
-
   private numRow(
     parent: HTMLElement,
     label: string,
@@ -784,7 +723,7 @@ export class PropertiesBar {
     const lbl = document.createElement("span");
     lbl.textContent = label;
     // A row declared in "mm" is a length; other units (counts, °) pass through.
-    const len = this.lengthCodec(unit, decimals);
+    const len = lengthCodec(this.doc.displayUnit, unit, decimals);
     const fmt = (v: number) =>
       placeholder ? "" : len.isLength ? len.show(v) : v.toFixed(decimals ?? 3);
     const inp = document.createElement("input");
@@ -926,7 +865,7 @@ export class PropertiesBar {
     const binding = findBinding(this.doc.bindings, entityId, scalarKey);
     // A field declared in "mm" is a length: show and read its literal in the
     // document's unit (formulas over variables always evaluate in internal mm).
-    const len = this.lengthCodec(unit, decimals);
+    const len = lengthCodec(this.doc.displayUnit, unit, decimals);
     const fmtLit = (v: number) =>
       len.isLength ? len.show(v) : (v / scale).toFixed(decimals ?? 3);
     const row = document.createElement("div");
@@ -1073,7 +1012,7 @@ export class PropertiesBar {
 
     // A field declared in "mm" is a length: show/read its literal in the
     // document's unit (formulas over variables always evaluate in internal mm).
-    const len = this.lengthCodec(unit, decimals);
+    const len = lengthCodec(this.doc.displayUnit, unit, decimals);
     const fmtLit = (mm: number) => (len.isLength ? len.show(mm) : mm.toFixed(decimals ?? 3));
     const row = document.createElement("div");
     row.className = "props-row";
@@ -2043,52 +1982,6 @@ export class PropertiesBar {
   // ---------------------------------------------------------------------------
   // Transform (collapsible)
 
-  private buildTransformSection(bounds: Bounds, selected: Entity[]): void {
-    const x = bounds.min.x,
-      y = bounds.min.y;
-    const w = bounds.max.x - bounds.min.x,
-      h = bounds.max.y - bounds.min.y;
-    const cx = x + w / 2,
-      cy = y + h / 2;
-
-    const toggle = document.createElement("div");
-    toggle.className = "props-transform-toggle";
-    const label = document.createElement("span");
-    label.textContent = "TRANSFORM";
-    const chevron = document.createElement("span");
-    chevron.className = "props-transform-chevron";
-    chevron.textContent = this.transformCollapsed ? "›" : "⌄";
-    toggle.append(label, chevron);
-    this.content.appendChild(toggle);
-
-    const body = document.createElement("div");
-    body.className = "props-transform-body";
-    body.style.display = this.transformCollapsed ? "none" : "flex";
-    this.content.appendChild(body);
-
-    toggle.addEventListener("click", () => {
-      this.transformCollapsed = !this.transformCollapsed;
-      body.style.display = this.transformCollapsed ? "none" : "flex";
-      chevron.textContent = this.transformCollapsed ? "›" : "⌄";
-    });
-
-    // Redirect build methods into the transform body
-    const origContent = this.content;
-    this.content = body;
-
-    this.buildPositionSection(x, y, w, h);
-    this.buildScaleSection(w, h, x, y);
-    this.buildRotateSection(cx, cy);
-    this.buildFlipSection(cx, cy);
-    if (selected.length >= 2) this.buildAlignSection();
-    this.buildFitSection();
-
-    this.content = origContent;
-  }
-
-  // ---------------------------------------------------------------------------
-  // Group sections
-
   private buildGroupSection(group: GroupDef, fullySelected: boolean): void {
     // A group backing a generator feature gets a distinct title plus an
     // Edit… button that reopens the generator's parameter dialog — the
@@ -2259,378 +2152,6 @@ export class PropertiesBar {
    * of the CURRENT size and so is unit-free, which is exactly why it must be
    * handled before the unit parse rather than after.
    */
-  private lengthField(
-    mm: number,
-    opts: { disabled?: boolean; percentOf?: number } = {},
-  ): { el: HTMLInputElement; readMM: () => number | null; setMM: (v: number) => void } {
-    const len = this.lengthCodec("mm");
-    const el = document.createElement("input");
-    el.type = "text";
-    el.value = len.show(mm);
-    if (opts.disabled) el.disabled = true;
-    return {
-      el,
-      readMM: () => {
-        const raw = el.value.trim();
-        if (opts.percentOf !== undefined && raw.endsWith("%")) {
-          const pct = parseFloat(raw);
-          return Number.isNaN(pct) ? null : opts.percentOf * (pct / 100);
-        }
-        return len.read(raw);
-      },
-      setMM: (v: number) => {
-        el.value = len.show(v);
-      },
-    };
-  }
-
-  /** The document's unit, as the trailing label on a row of length fields. */
-  private unitLabel(): HTMLSpanElement {
-    const u = document.createElement("span");
-    u.textContent = this.doc.displayUnit;
-    return u;
-  }
-
-  private buildPositionSection(x: number, y: number, w: number, h: number): void {
-    const sec = this.createSection("BOUNDING BOX");
-
-    const rowSize = document.createElement("div");
-    rowSize.className = "props-row";
-    const lblW2 = document.createElement("span");
-    lblW2.textContent = "W";
-    const fW = this.lengthField(w, { disabled: true });
-    const lblH2 = document.createElement("span");
-    lblH2.textContent = "H";
-    const fH = this.lengthField(h, { disabled: true });
-    rowSize.append(lblW2, fW.el, lblH2, fH.el, this.unitLabel());
-    sec.appendChild(rowSize);
-
-    const rowPos = document.createElement("div");
-    rowPos.className = "props-row";
-    const lblX = document.createElement("span");
-    lblX.textContent = "X";
-    const fX = this.lengthField(x);
-    const lblY = document.createElement("span");
-    lblY.textContent = "Y";
-    const fY = this.lengthField(y);
-    rowPos.append(lblX, fX.el, lblY, fY.el, this.unitLabel());
-
-    const applyPos = () => {
-      const newX = fX.readMM();
-      const newY = fY.readMM();
-      // Unreadable input puts the field back rather than moving the selection to
-      // NaN — the old parseFloat let "" through as NaN and bailed silently,
-      // leaving the bad text on screen as though it had been accepted.
-      if (newX === null || newY === null) {
-        fX.setMM(x);
-        fY.setMM(y);
-        return;
-      }
-      const dx = newX - x;
-      const dy = newY - y;
-      if (dx === 0 && dy === 0) return;
-      this.pushHistory();
-      for (const ent of this.doc.selected) ent.translate({ x: dx, y: dy });
-      this.solve();
-      this.doc.emitChange();
-    };
-
-    fX.el.addEventListener("change", applyPos);
-    fY.el.addEventListener("change", applyPos);
-
-    sec.appendChild(rowPos);
-    this.content.appendChild(sec);
-  }
-
-  private buildScaleSection(w: number, h: number, minX: number, minY: number): void {
-    const sec = this.createSection("SCALE");
-    const row = document.createElement("div");
-    row.className = "props-row";
-
-    const lblW = document.createElement("span");
-    lblW.textContent = "W";
-    const fW = this.lengthField(w, { percentOf: w });
-    const btnLock = document.createElement("button");
-    btnLock.className = this.scaleLocked ? "btn active" : "btn";
-    btnLock.textContent = this.scaleLocked ? "🔒" : "🔓";
-    btnLock.title = "Toggle aspect ratio lock";
-    const lblH = document.createElement("span");
-    lblH.textContent = "H";
-    const fH = this.lengthField(h, { percentOf: h });
-
-    btnLock.addEventListener("click", () => {
-      this.scaleLocked = !this.scaleLocked;
-      btnLock.textContent = this.scaleLocked ? "🔒" : "🔓";
-      btnLock.className = this.scaleLocked ? "btn active" : "btn";
-    });
-
-    // Live aspect mirroring as you type. Deliberately does NOT echo the raw
-    // text: typing "50%" into W leaves H showing the resulting LENGTH, because
-    // the percentage is of the ORIGINAL size and copying the text across would
-    // make it a percentage of the other dimension instead.
-    fW.el.addEventListener("input", () => {
-      if (!this.scaleLocked) return;
-      const newW = fW.readMM();
-      if (newW !== null && w !== 0) fH.setMM(newW * (h / w));
-    });
-
-    fH.el.addEventListener("input", () => {
-      if (!this.scaleLocked) return;
-      const newH = fH.readMM();
-      if (newH !== null && h !== 0) fW.setMM(newH * (w / h));
-    });
-
-    row.append(lblW, fW.el, btnLock, lblH, fH.el, this.unitLabel());
-    sec.appendChild(row);
-
-    const btnApply = document.createElement("button");
-    btnApply.className = "btn";
-    btnApply.textContent = "Apply Scale";
-    btnApply.addEventListener("click", () => {
-      const newW = fW.readMM();
-      const newH = fH.readMM();
-      if (newW === null || newH === null || newW <= 0 || newH <= 0 || w === 0 || h === 0) return;
-      this.pushHistory();
-      applyScale(this.doc.selected, minX, minY, newW / w, newH / h);
-      this.solve();
-      this.doc.emitChange();
-    });
-    sec.appendChild(btnApply);
-    this.content.appendChild(sec);
-  }
-
-  private buildRotateSection(cx: number, cy: number): void {
-    const sec = this.createSection("ROTATE");
-    const row = document.createElement("div");
-    row.className = "props-row";
-
-    const lblA = document.createElement("span");
-    lblA.textContent = "°";
-    const inA = document.createElement("input");
-    inA.type = "text";
-    inA.value = "0";
-
-    const btnCCW = document.createElement("button");
-    btnCCW.className = "btn";
-    btnCCW.textContent = "↺ 90";
-    btnCCW.addEventListener("click", () => {
-      inA.value = ((parseFloat(inA.value) || 0) + 90).toString();
-    });
-    const btnCW = document.createElement("button");
-    btnCW.className = "btn";
-    btnCW.textContent = "↻ 90";
-    btnCW.addEventListener("click", () => {
-      inA.value = ((parseFloat(inA.value) || 0) - 90).toString();
-    });
-
-    row.append(inA, lblA, btnCCW, btnCW);
-    sec.appendChild(row);
-
-    const btnApply = document.createElement("button");
-    btnApply.className = "btn";
-    btnApply.textContent = "Apply Rotation";
-    btnApply.addEventListener("click", () => {
-      const angle = (parseFloat(inA.value) * Math.PI) / 180;
-      if (Number.isNaN(angle) || angle === 0) return;
-      this.pushHistory();
-      applyRotate(this.doc.selected, cx, cy, angle, (oldE, newE) => {
-        const idx = this.doc.entities.findIndex((x) => x.id === oldE.id);
-        if (idx >= 0) this.doc.entities[idx] = newE;
-      });
-      this.solve();
-      this.doc.emitChange();
-    });
-    sec.appendChild(btnApply);
-    this.content.appendChild(sec);
-  }
-
-  private buildFlipSection(cx: number, cy: number): void {
-    const sec = this.createSection("FLIP");
-    const row = document.createElement("div");
-    row.className = "props-row";
-
-    const btnH = document.createElement("button");
-    btnH.className = "btn";
-    btnH.style.flex = "1";
-    btnH.textContent = "Flip H";
-    btnH.addEventListener("click", () => {
-      this.pushHistory();
-      applyFlipH(this.doc.selected, cx);
-      this.solve();
-      this.doc.emitChange();
-    });
-
-    const btnV = document.createElement("button");
-    btnV.className = "btn";
-    btnV.style.flex = "1";
-    btnV.textContent = "Flip V";
-    btnV.addEventListener("click", () => {
-      this.pushHistory();
-      applyFlipV(this.doc.selected, cy);
-      this.solve();
-      this.doc.emitChange();
-    });
-
-    row.append(btnH, btnV);
-    sec.appendChild(row);
-    this.content.appendChild(sec);
-  }
-
-  private buildAlignSection(): void {
-    const sec = this.createSection("ALIGN");
-    const row = document.createElement("div");
-    row.className = "props-row props-align-row";
-
-    const align = (mode: "left" | "right" | "top" | "bottom" | "centerH" | "centerV") => {
-      const bounds = selectionBounds(this.doc.selected);
-      if (!bounds) return;
-      this.pushHistory();
-      for (const ent of this.doc.selected) {
-        const eb = ent.bounds();
-        let dx = 0,
-          dy = 0;
-        if (mode === "left") dx = bounds.min.x - eb.min.x;
-        if (mode === "right") dx = bounds.max.x - eb.max.x;
-        if (mode === "top") dy = bounds.max.y - eb.max.y;
-        if (mode === "bottom") dy = bounds.min.y - eb.min.y;
-        if (mode === "centerH") dx = (bounds.min.x + bounds.max.x) / 2 - (eb.min.x + eb.max.x) / 2;
-        if (mode === "centerV") dy = (bounds.min.y + bounds.max.y) / 2 - (eb.min.y + eb.max.y) / 2;
-        if (dx !== 0 || dy !== 0) ent.translate({ x: dx, y: dy });
-      }
-      this.solve();
-      this.doc.emitChange();
-    };
-
-    const makeBtn = (text: string, m: Parameters<typeof align>[0]) => {
-      const b = document.createElement("button");
-      b.className = "btn";
-      b.textContent = text;
-      b.title = `Align ${m}`;
-      b.addEventListener("click", () => align(m));
-      return b;
-    };
-
-    row.append(
-      makeBtn("⇤", "left"),
-      makeBtn("⇥", "right"),
-      makeBtn("⇧", "top"),
-      makeBtn("⇩", "bottom"),
-      makeBtn("↔", "centerH"),
-      makeBtn("↕", "centerV"),
-    );
-    sec.appendChild(row);
-
-    // "Center inner in outer" — only when exactly two full groups are selected
-    const selectedIds = new Set(this.doc.selected.map((e) => e.id));
-    const twoGroups = this.doc.groups.filter(
-      (g) => g.entityIds.length > 0 && g.entityIds.every((id) => selectedIds.has(id)),
-    );
-    if (twoGroups.length === 2) {
-      const entsOf = (g: GroupDef) => this.doc.entities.filter((e) => g.entityIds.includes(e.id));
-      const b0 = selectionBounds(entsOf(twoGroups[0]));
-      const b1 = selectionBounds(entsOf(twoGroups[1]));
-      if (b0 && b1) {
-        const centerInBtn = document.createElement("button");
-        centerInBtn.className = "btn";
-        centerInBtn.style.marginTop = "4px";
-        centerInBtn.style.width = "100%";
-        centerInBtn.textContent = "⊙ Center inner in outer";
-        centerInBtn.title = "Move the smaller group so it is centred within the larger group";
-        centerInBtn.addEventListener("click", () => {
-          const area0 = (b0.max.x - b0.min.x) * (b0.max.y - b0.min.y);
-          const area1 = (b1.max.x - b1.min.x) * (b1.max.y - b1.min.y);
-          const [innerGroup, innerB, outerB] =
-            area0 <= area1 ? [twoGroups[0], b0, b1] : [twoGroups[1], b1, b0];
-          const dx = (outerB.min.x + outerB.max.x) / 2 - (innerB.min.x + innerB.max.x) / 2;
-          const dy = (outerB.min.y + outerB.max.y) / 2 - (innerB.min.y + innerB.max.y) / 2;
-          if (dx === 0 && dy === 0) return;
-          this.pushHistory();
-          for (const e of entsOf(innerGroup)) e.translate({ x: dx, y: dy });
-          this.solve();
-          this.doc.emitChange();
-        });
-        sec.appendChild(centerInBtn);
-      }
-    }
-
-    this.content.appendChild(sec);
-  }
-
-  private buildFitSection(): void {
-    const sec = this.createSection("FIT TO CANVAS");
-    const row = document.createElement("div");
-    row.className = "props-row";
-
-    const lblM = document.createElement("span");
-    lblM.textContent = "Margin";
-    // Shown in the document's unit. The label used to be a hardcoded "mm" next
-    // to a raw parseFloat, so an inch document asked for a margin in
-    // millimetres in the middle of a panel quoting inches everywhere else.
-    const fM = this.lengthField(fitMarginMM(this.doc.displayUnit));
-
-    row.append(lblM, fM.el, this.unitLabel());
-    sec.appendChild(row);
-
-    const btnRow = document.createElement("div");
-    btnRow.className = "props-row";
-
-    const btnFit = document.createElement("button");
-    btnFit.className = "btn";
-    btnFit.style.flex = "1";
-    btnFit.textContent = "Fit & Center";
-    btnFit.addEventListener("click", () => {
-      const margin = fM.readMM() ?? fitMarginMM(this.doc.displayUnit);
-      const bounds = selectionBounds(this.doc.selected);
-      if (!bounds) return;
-      const w = bounds.max.x - bounds.min.x;
-      const h = bounds.max.y - bounds.min.y;
-      if (w === 0 || h === 0) return;
-
-      const availW = this.doc.canvas.width - 2 * margin;
-      const availH = this.doc.canvas.height - 2 * margin;
-      if (availW <= 0 || availH <= 0) return;
-
-      const scale = Math.min(availW / w, availH / h);
-      this.pushHistory();
-      applyScale(this.doc.selected, bounds.min.x, bounds.min.y, scale, scale);
-
-      const newW = w * scale;
-      const newH = h * scale;
-      const cx = bounds.min.x + newW / 2;
-      const cy = bounds.min.y + newH / 2;
-      const dx = this.doc.canvas.width / 2 - cx;
-      const dy = this.doc.canvas.height / 2 - cy;
-      for (const ent of this.doc.selected) ent.translate({ x: dx, y: dy });
-
-      this.solve();
-      this.doc.emitChange();
-    });
-
-    const btnCenter = document.createElement("button");
-    btnCenter.className = "btn";
-    btnCenter.style.flex = "1";
-    btnCenter.textContent = "Center";
-    btnCenter.addEventListener("click", () => {
-      const bounds = selectionBounds(this.doc.selected);
-      if (!bounds) return;
-      const cx = bounds.min.x + (bounds.max.x - bounds.min.x) / 2;
-      const cy = bounds.min.y + (bounds.max.y - bounds.min.y) / 2;
-      const dx = this.doc.canvas.width / 2 - cx;
-      const dy = this.doc.canvas.height / 2 - cy;
-      if (dx === 0 && dy === 0) return;
-      this.pushHistory();
-      for (const ent of this.doc.selected) ent.translate({ x: dx, y: dy });
-      this.solve();
-      this.doc.emitChange();
-    });
-
-    btnRow.append(btnFit, btnCenter);
-    sec.appendChild(btnRow);
-    this.content.appendChild(sec);
-  }
-
-  // ---------------------------------------------------------------------------
-
   private createSection(title: string): HTMLElement {
     const sec = document.createElement("div");
     sec.className = "props-section";
