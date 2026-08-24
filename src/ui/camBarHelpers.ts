@@ -7,7 +7,7 @@
 import { collectClosedLoops } from "../cam/loops";
 import { interiorPoint, resolveRegion, seedsFromEntityIds } from "../cam/regions";
 import { reliefImageIds } from "../cam/reliefOps";
-import type { CAMOperation, RegionRef } from "../cam/types";
+import type { CAMOperation, CAMOpType, RegionRef } from "../cam/types";
 import { formatLength } from "../core/units";
 import type { Vec2 } from "../core/vec2";
 import { dist } from "../core/vec2";
@@ -49,6 +49,24 @@ export const AUTO_NAME_RE = new RegExp(
   `^(${OP_TYPES.map((t) => t.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")}) \\d+$`,
 );
 
+/**
+ * The op types whose two spellings coincide, so `comboOf` can hand the stored
+ * type straight back. Written out rather than cast, because the two vocabularies
+ * are free to diverge: `profile` and `relief-rough` above already do, and a cast
+ * would let the NEXT divergence through silently as an OpCombo that no table,
+ * diagram or dropdown has ever heard of.
+ */
+const COMBO_OF_TYPE: Record<Exclude<CAMOpType, "profile" | "relief-rough">, OpCombo> = {
+  pocket: "pocket",
+  engrave: "engrave",
+  drill: "drill",
+  chamfer: "chamfer",
+  vcarve: "vcarve",
+  inlay: "inlay",
+  score: "score",
+  face: "face",
+};
+
 export function comboOf(op: CAMOperation, doc?: CADDocument): OpCombo {
   if (op.type === "profile") return op.side === "outside" ? "profile-outside" : "profile-inside";
   // A relief is one merged job: its roughing pass OR its finish pass (an engrave
@@ -56,7 +74,7 @@ export function comboOf(op: CAMOperation, doc?: CADDocument): OpCombo {
   // is just an engrave.
   if (op.type === "relief-rough") return "relief";
   if (op.type === "engrave" && doc && reliefImageIds(op, doc).length > 0) return "relief";
-  return op.type as OpCombo;
+  return COMBO_OF_TYPE[op.type];
 }
 
 export function autoName(combo: OpCombo, doc: CADDocument): string {
