@@ -9,11 +9,30 @@
  * Both directions matter: the help has claimed typed input for tools that had
  * none (Circle, Rotate) AND stayed silent about three tools that had it. An
  * audit that only hunts for overclaims finds half the bug.
+ *
+ * This file used to open with `const ALL_TOOLS: Tool[] = [new SelectTool(), …]`
+ * under the comment "Every tool the app registers", and the first test compared
+ * it to `Object.keys(TOOLS)`. It was not every tool the app registers: nothing
+ * here imported app.ts, so both sides were copies of a list kept somewhere
+ * else, and a tool added to app.ts alone passed. The array is gone — the table
+ * builds the tools now, so `createTools()` IS the registration list — and the
+ * checks that remain are the ones that can still fail:
+ *
+ *  - a row whose `create` builds some *other* tool (id and label vs the key),
+ *  - the palette's order and its group dividers,
+ *  - the help prose, in both directions.
+ *
+ * What none of them can prove is that app.ts registers from this table at all.
+ * A unit test of `createTools()` tests `createTools()`. Only
+ * `e2e/tool-palette-order.e2e.ts`, which reads the rendered `.tool-btn` strip,
+ * covers that half.
  */
 
 import { describe, it, expect } from "vitest";
 import {
   TOOLS,
+  createTools,
+  TOOL_GROUP_ENDS,
   TOOL_HINTS,
   TOOL_SHORTCUTS,
   TYPE_TO_DRAW_TOOLS,
@@ -21,62 +40,81 @@ import {
   toolReferenceRows,
 } from "../src/tools/shortcuts";
 import { HELP_TOPICS } from "../src/docs/helpContent";
-import type { Tool } from "../src/tools/tool";
-
-import { SelectTool } from "../src/tools/selectTool";
-import { LineTool } from "../src/tools/lineTool";
-import { PolylineTool } from "../src/tools/polylineTool";
-import { RectTool } from "../src/tools/rectTool";
-import { CircleTool } from "../src/tools/circleTool";
-import { ArcTool } from "../src/tools/arcTool";
-import { BezierTool } from "../src/tools/bezierTool";
-import { PolygonTool } from "../src/tools/polygonTool";
-import { SlotTool } from "../src/tools/slotTool";
-import { TextTool } from "../src/tools/textTool";
-import { FilletTool } from "../src/tools/filletTool";
-import { ChamferTool } from "../src/tools/chamferTool";
-import { TrimTool } from "../src/tools/trimTool";
-import { ExtendTool } from "../src/tools/extendTool";
-import { OffsetTool } from "../src/tools/offsetTool";
-import { MirrorTool } from "../src/tools/mirrorTool";
-import { RotateTool } from "../src/tools/rotateTool";
-import { ScaleTool } from "../src/tools/scaleTool";
-import { DimensionTool } from "../src/tools/dimensionTool";
-import { MeasureTool } from "../src/tools/measureTool";
-
-/** Every tool the app registers. */
-const ALL_TOOLS: Tool[] = [
-  new SelectTool(),
-  new LineTool(),
-  new PolylineTool(),
-  new RectTool(),
-  new CircleTool(),
-  new ArcTool(),
-  new BezierTool(),
-  new PolygonTool(),
-  new SlotTool(),
-  new TextTool(),
-  new FilletTool(),
-  new ChamferTool(),
-  new TrimTool(),
-  new ExtendTool(),
-  new OffsetTool(),
-  new MirrorTool(),
-  new RotateTool(),
-  new ScaleTool(),
-  new DimensionTool(),
-  new MeasureTool(),
-];
 
 describe("the tool reference table matches the tools themselves", () => {
-  it("covers every registered tool, and invents none", () => {
-    expect(Object.keys(TOOLS).sort()).toEqual(ALL_TOOLS.map((t) => t.id).sort());
+  /** The app's registration list, exactly as app.ts builds it. */
+  const built = createTools();
+
+  it("builds, for every row, the tool that row names", () => {
+    // Not a tautology now that the table is the only list: nothing about
+    // `line: { create: () => new RectTool() }` fails to compile, and the ids
+    // are what catches it. Order-sensitive on purpose — see below.
+    expect(built.map((t) => t.id)).toEqual(Object.keys(TOOLS));
   });
 
   it("uses each tool's own label", () => {
-    for (const tool of ALL_TOOLS) {
+    for (const tool of built) {
       expect(TOOLS[tool.id].label, `label drifted for "${tool.id}"`).toBe(tool.label);
     }
+  });
+
+  it("gives every tool an icon to draw in the palette", () => {
+    for (const tool of built) {
+      expect(tool.icon.trim(), `"${tool.id}" would render a blank button`).not.toBe("");
+    }
+  });
+
+  it("hands out a fresh instance per call, not a shared singleton", () => {
+    // Tools hold gesture state (the polyline's vertices so far, the arc's
+    // centre). Two managers sharing one instance would share that.
+    const again = createTools();
+    for (const [i, tool] of built.entries()) expect(again[i]).not.toBe(tool);
+  });
+
+  it("lists the tools in the order the palette shows them", () => {
+    // The palette renders straight from this order, so it is a UI fact and it
+    // is pinned here as a literal. e2e/tool-palette-order.e2e.ts reads the
+    // rendered strip; this catches a reorder without booting a browser.
+    expect(built.map((t) => t.id)).toEqual([
+      "select",
+      "line",
+      "rect",
+      "circle",
+      "arc",
+      "slot",
+      "polyline",
+      "polygon",
+      "bezier",
+      "text",
+      "dimension",
+      "measure",
+      "offset",
+      "fillet",
+      "chamfer",
+      "trim",
+      "extend",
+      "mirror",
+      "rotate",
+      "scale",
+    ]);
+  });
+
+  it("keeps each group contiguous, so one band draws one divider", () => {
+    const seen = new Set<string>();
+    let prev = "";
+    for (const [id, t] of Object.entries(TOOLS)) {
+      if (t.group !== prev) {
+        expect(seen.has(t.group), `"${t.group}" resumes at "${id}" after another group`).toBe(
+          false,
+        );
+        seen.add(t.group);
+        prev = t.group;
+      }
+    }
+  });
+
+  it("draws a divider after every group but the last", () => {
+    expect([...TOOL_GROUP_ENDS]).toEqual(["select", "text", "measure"]);
   });
 
   it("gives every tool a non-empty hint", () => {

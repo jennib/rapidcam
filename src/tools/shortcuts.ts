@@ -1,7 +1,7 @@
 /**
- * The tool reference table — **one** row per tool, holding every fact the UI
- * needs to describe it: its single-key shortcut, its display name, its
- * status-bar hint, and whether it offers Type to Draw.
+ * The tool registry — **one** row per tool, holding every fact the app needs
+ * about it: how to construct it, its palette group, its single-key shortcut,
+ * its display name, its status-bar hint, and whether it offers Type to Draw.
  *
  * This used to be three parallel `Record`s keyed by the same tool ids, plus a
  * fourth hand-written copy of all of it in the help dialog. That is the defect
@@ -11,12 +11,88 @@
  * nothing about the three that had it, and the hints for Rect, Arc, Slot,
  * Fillet, Chamfer and Polygon never mentioned typing either.
  *
+ * `create` is what finished the job. Until it existed this table described
+ * tools that app.ts registered from a *separate* list of `new XTool()` calls,
+ * and `test/toolReference.test.ts` "guarded" the pair by comparing this table
+ * against a third hand-written array in the test file. A copy checked against
+ * a copy: nothing imported app.ts, so a 21st tool registered there alone had
+ * no shortcut, no hint and no help entry, and the guard written to catch
+ * exactly that said nothing. Now app.ts builds its tools from `createTools()`.
+ *
+ * What that does and does not buy, measured by mutating each case rather than
+ * asserted:
+ *
+ *  - A row without a constructor is a **compile error** — `create` is required.
+ *  - A row whose `create` builds some other tool compiles fine, and
+ *    `test/toolReference.test.ts` fails on the id mismatch.
+ *  - Registering a tool that has no row is **not** a compile error. Nothing
+ *    stops `[...createTools(), new FooTool()]` type-checking. What stops it in
+ *    practice is that there is no longer a list in app.ts to absent-mindedly
+ *    append to — you would have to build a second one on purpose — and
+ *    `e2e/tool-palette-order.e2e.ts` fails when you do, because the extra
+ *    button shows up in the rendered strip.
+ *
+ * Branding the return type would close that last hole, but `ToolManager` is the
+ * tool framework and would then only accept a list from this one data module;
+ * the escape hatch its own tests would need is the same hatch app.ts could use.
+ * The rendered-strip check is the honest guard for that path.
+ *
+ * Keep this table in **palette order**: `ToolManager` preserves insertion
+ * order and `ToolPalette` renders straight from it, so the order of these rows
+ * is the order the user sees down the left edge. `e2e/tool-palette-order.e2e.ts`
+ * pins that end to end.
+ *
  * So: add a tool here and everywhere describes it. The keyboard handler, the
- * palette tooltips, the `?` overlay and the F1 help all read this table, and
- * `test/toolReference.test.ts` checks each row against the tool's own class.
+ * palette buttons and tooltips, the `?` overlay and the F1 help all read this
+ * table, and `test/toolReference.test.ts` checks each row against the tool its
+ * own `create` builds.
  */
 
+import type { Tool } from "./tool";
+
+import { SelectTool } from "./selectTool";
+import { LineTool } from "./lineTool";
+import { RectTool } from "./rectTool";
+import { CircleTool } from "./circleTool";
+import { ArcTool } from "./arcTool";
+import { SlotTool } from "./slotTool";
+import { PolylineTool } from "./polylineTool";
+import { PolygonTool } from "./polygonTool";
+import { BezierTool } from "./bezierTool";
+import { TextTool } from "./textTool";
+import { DimensionTool } from "./dimensionTool";
+import { MeasureTool } from "./measureTool";
+import { OffsetTool } from "./offsetTool";
+import { FilletTool } from "./filletTool";
+import { ChamferTool } from "./chamferTool";
+import { TrimTool } from "./trimTool";
+import { ExtendTool } from "./extendTool";
+import { MirrorTool } from "./mirrorTool";
+import { RotateTool } from "./rotateTool";
+import { ScaleTool } from "./scaleTool";
+
+/**
+ * Which band of the palette a tool sits in. These were three comments in
+ * app.ts's registration array — the only place tool categories were written
+ * down — and the palette drew its dividers from a *separate* hand-written set
+ * of ids in toolPalette.ts. The two had already drifted: the comments filed
+ * Text under drawing while the divider put it below the line, in with
+ * dimension and modify. One record now, and the dividers derive from it.
+ */
+export type ToolGroup = "select" | "drawing" | "dimension" | "modify";
+
 export interface ToolReference {
+  /**
+   * Build the tool. Every tool's constructor is zero-argument — they take a
+   * `ToolContext` per call rather than having one injected — so this needs no
+   * parameters.
+   *
+   * Required, and that is the whole point: a row cannot describe a tool it
+   * cannot build, and app.ts cannot register a tool that has no row.
+   */
+  create(): Tool;
+  /** Which palette band the tool belongs to; the dividers derive from this. */
+  group: ToolGroup;
   /** Single-key shortcut, lowercase. Absent for tools with no binding. */
   key?: string;
   /** Display name. Must equal the Tool class's own `label` — guarded. */
@@ -42,65 +118,108 @@ export interface ToolReference {
 
 export const TOOLS: Record<string, ToolReference> = {
   select: {
+    create: () => new SelectTool(),
+    group: "select",
     key: "v",
     label: "Select",
     hint: "Drag = move · Shift+drag = marquee · Ctrl+click = pick points · double-click = chain select",
   },
   line: {
+    create: () => new LineTool(),
+    group: "drawing",
     key: "l",
     label: "Line",
     hint: "Click start then end, or drag · Shift = ortho · type for an exact length/angle",
     typeToDraw: true,
   },
-  polyline: {
-    key: "p",
-    label: "Polyline",
-    hint: "Click vertices, or type a length/angle for each · Enter finishes · click the start to close",
-    typeToDraw: true,
-  },
   rect: {
+    create: () => new RectTool(),
+    group: "drawing",
     key: "r",
     label: "Rectangle",
     hint: "Click two corners, or drag · Alt = from centre · type for an exact W×H",
     typeToDraw: true,
   },
   circle: {
+    create: () => new CircleTool(),
+    group: "drawing",
     key: "c",
     label: "Circle",
     hint: "Click the centre then a point on it, or drag out · type for an exact diameter",
     typeToDraw: true,
   },
   arc: {
+    create: () => new ArcTool(),
+    group: "drawing",
     key: "a",
     label: "Arc",
     hint: "Click centre → start → end · Tab flips direction · type for an exact arc length",
     typeToDraw: true,
   },
-  bezier: {
-    key: "b",
-    label: "Bezier",
-    hint: "Click start and end — or type the chord — then the two curve handles",
-    typeToDraw: true,
-  },
-  polygon: {
-    key: "n",
-    label: "Polygon",
-    hint: "Click the centre then a vertex, or drag out · type the sides and diameter",
-    typeToDraw: true,
-  },
   slot: {
+    create: () => new SlotTool(),
+    group: "drawing",
     key: "u",
     label: "Slot",
     hint: "Click the two slot centres, then drag or type the width",
     typeToDraw: true,
   },
+  polyline: {
+    create: () => new PolylineTool(),
+    group: "drawing",
+    key: "p",
+    label: "Polyline",
+    hint: "Click vertices, or type a length/angle for each · Enter finishes · click the start to close",
+    typeToDraw: true,
+  },
+  polygon: {
+    create: () => new PolygonTool(),
+    group: "drawing",
+    key: "n",
+    label: "Polygon",
+    hint: "Click the centre then a vertex, or drag out · type the sides and diameter",
+    typeToDraw: true,
+  },
+  bezier: {
+    create: () => new BezierTool(),
+    group: "drawing",
+    key: "b",
+    label: "Bezier",
+    hint: "Click start and end — or type the chord — then the two curve handles",
+    typeToDraw: true,
+  },
   // No key: "x" is the construction-geometry toggle (Fusion convention, see
   // App.onKeyDown) and intercepts it first. Pick a free key if Text needs one.
   text: {
+    create: () => new TextTool(),
+    group: "drawing",
     label: "Text",
     hint: "Click where to place the text, then type it and set the font in the dialog",
   },
+  dimension: {
+    create: () => new DimensionTool(),
+    group: "dimension",
+    key: "d",
+    label: "Dimension",
+    hint: "Click anywhere on two objects (or a circle), then place the dimension",
+  },
+  measure: {
+    create: () => new MeasureTool(),
+    group: "dimension",
+    key: "i",
+    label: "Measure",
+    hint: "Click two points to measure",
+  },
+  offset: {
+    create: () => new OffsetTool(),
+    group: "modify",
+    key: "o",
+    label: "Offset",
+    hint: "Click an entity, then click the side to offset to",
+  },
   fillet: {
+    create: () => new FilletTool(),
+    group: "modify",
     key: "f",
     label: "Fillet",
     // "corner" rather than "two lines that meet": a rectangle corner is one of
@@ -111,43 +230,73 @@ export const TOOLS: Record<string, ToolReference> = {
   },
   // No key: "c" is Circle. Chamfer lives on the toolbar and the context menu.
   chamfer: {
+    create: () => new ChamferTool(),
+    group: "modify",
     label: "Chamfer",
     hint: "Click a corner to bevel it · drag or type the distance",
     typeToDraw: true,
   },
-  trim: { key: "t", label: "Trim", hint: "Click the segment you want removed" },
+  trim: {
+    create: () => new TrimTool(),
+    group: "modify",
+    key: "t",
+    label: "Trim",
+    hint: "Click the segment you want removed",
+  },
   extend: {
+    create: () => new ExtendTool(),
+    group: "modify",
     key: "e",
     label: "Extend",
     hint: "Click near an entity's end to extend it to the next boundary",
   },
-  offset: {
-    key: "o",
-    label: "Offset",
-    hint: "Click an entity, then click the side to offset to",
-  },
   mirror: {
+    create: () => new MirrorTool(),
+    group: "modify",
     key: "m",
     label: "Mirror",
     hint: "Select objects first · click two points to define the mirror axis",
   },
   rotate: {
+    create: () => new RotateTool(),
+    group: "modify",
     key: "q",
     label: "Rotate",
     hint: "Select objects first, then drag to rotate them",
   },
   scale: {
+    create: () => new ScaleTool(),
+    group: "modify",
     key: "s",
     label: "Scale",
     hint: "Select objects first, then drag to scale them",
   },
-  dimension: {
-    key: "d",
-    label: "Dimension",
-    hint: "Click anywhere on two objects (or a circle), then place the dimension",
-  },
-  measure: { key: "i", label: "Measure", hint: "Click two points to measure" },
 };
+
+/**
+ * One instance of every tool, in table order — the app's registration list.
+ *
+ * app.ts passes this straight to `ToolManager`, which keeps insertion order,
+ * which `ToolPalette` renders. So this function's order is the palette's order.
+ */
+export function createTools(): Tool[] {
+  return Object.values(TOOLS).map((t) => t.create());
+}
+
+/**
+ * Tool ids that END a group — the palette draws a divider after each.
+ *
+ * Derived, not written out. The hand-written version was
+ * `new Set(["select", "bezier"])`, which names a boundary by whichever tool
+ * happens to sit last in it, so reordering the table moves the divider
+ * somewhere else without touching a line of that file. There is no divider
+ * after the final group.
+ */
+export const TOOL_GROUP_ENDS: ReadonlySet<string> = new Set(
+  Object.entries(TOOLS)
+    .filter(([, t], i, all) => i < all.length - 1 && all[i + 1][1].group !== t.group)
+    .map(([id]) => id),
+);
 
 /** Single-key shortcuts as key → tool id, for the keyboard handler. */
 export const TOOL_SHORTCUTS: Record<string, string> = Object.fromEntries(
