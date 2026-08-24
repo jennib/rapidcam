@@ -61,6 +61,7 @@ import {
   chamferSharpSequence,
   DEFAULTS,
   resolveOpTool,
+  startDepthOf,
 } from "./types";
 import {
   type CarveRegion,
@@ -730,13 +731,29 @@ function rasVcarve(
   offY: number,
 ): void {
   if (op.toolType !== "v-bit") return;
-  const stamp = makeStampFn(op, data, gridW, gridH, stockT, false, offX, offY);
-  const stepR = effectiveToolR(op);
+  // The height of the surface this carve starts from -- the stock top, or the
+  // floor an earlier op left. `stampVCone` measures the cone's lateral reach as
+  // `surface - depth`, so handing it the stock top for a carve on a pocket floor
+  // paints a footprint `|startDepth| * tan(halfAngle)` wider than the bit can
+  // actually make (harmless to the result, since the stamp takes a min, but it
+  // scans a box ~2x too big on every stamp).
+  const surfaceT = stockT - Math.abs(startDepthOf(op));
+  const stamp = makeStampFn(op, data, gridW, gridH, surfaceT, false, offX, offY);
+  const halfTan = Math.tan(halfAngleRad(op));
+  const tipR = Math.min(op.diameter / 2, Math.max(0, op.tipDiameter ?? 0) / 2);
   const params = vcarveParamsForOp(op);
 
   const carve = (region: CarveRegion): void => {
     for (const pass of vcarveRegion(region.outer, region.holes, params)) {
       const depth = stockT + pass.depth;
+      // Space the stamps by THIS pass's contact radius rather than the deepest
+      // pass's. A peel's shallow rings barely dip the cone into the material, so
+      // one spacing taken from the widest footprint leaves them as a row of
+      // disconnected craters -- the "dots" on a v-carved letter. Floored at one
+      // cell, below which a finer step cannot show on the grid and only costs
+      // time.
+      const footR = tipR + Math.max(0, surfaceT - depth) * halfTan;
+      const stepR = Math.max(1 / RES, footR);
       for (const loop of pass.loops) {
         const np = loop.length;
         if (np < 2) continue;
@@ -997,8 +1014,13 @@ function effectiveToolR(op: CAMOperation, isLaser: boolean = false): number {
   // the grid resolution (the old raw dot-pitch stepped ~10× finer than a cell).
   if (isLaser) return Math.max((op.rasterDotPitch ?? 0.1) / 2, 1 / RES);
   if ((op.toolType ?? "end-mill") === "v-bit") {
-    // At max depth the V-bit footprint is this wide; use it for dense-enough stepping.
-    return Math.max(0.05, Math.abs(op.depth) * Math.tan(((op.vAngle ?? 60) / 2) * (Math.PI / 180)));
+    // At max depth the V-bit footprint is this wide; use it for dense-enough
+    // stepping. Measured from the SURFACE BEING CARVED, not the stock top: a
+    // carve that starts on a -3mm pocket floor and ends at -5 only puts 2mm of
+    // cone into the material, and sizing the step from the full 5 spaces the
+    // stamps ~2.4x too far apart -- which is a stroke rendered as dots.
+    const below = Math.abs(op.depth) - Math.abs(startDepthOf(op));
+    return Math.max(0.05, below * Math.tan(((op.vAngle ?? 60) / 2) * (Math.PI / 180)));
   }
   return op.diameter / 2;
 }
