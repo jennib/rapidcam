@@ -1,5 +1,5 @@
 /**
- * The TRANSFORM family: bounding box, scale, rotate, flip, align and fit.
+ * The TRANSFORM family: bounding box, scale, rotate, flip, align and fit-to-canvas.
  *
  * Seven sections that act on the SELECTION AS A WHOLE rather than on one
  * entity's own properties, which is what makes them a coherent unit. They need
@@ -110,7 +110,7 @@ export class TransformSections {
     // Aligning one thing to itself is a no-op, so the section only appears when
     // there is something to align against.
     if (selected.length >= 2) this.align(body);
-    this.fit(body);
+    this.fitToCanvas(body);
   }
 
   // --- bounding box ----------------------------------------------------------
@@ -404,7 +404,26 @@ export class TransformSections {
 
   // --- fit to canvas ---------------------------------------------------------
 
-  private fit(parent: HTMLElement): void {
+  /**
+   * Named in full, and do NOT shorten it back to `fit`. Biome's
+   * `suspicious/noFocusedTests` reads a call to `fit(…)` as Jasmine's focused
+   * test, and it cannot know this is project code — so `this.fit(body)` raised
+   * a lint warning here with an "unsafe" autofix attached.
+   *
+   * That fix is destructive: it rewrites the call to `this.it(body)` (stripping
+   * the "f" it thinks marks a focused test), which leaves nothing referencing
+   * this method, so the unused-private-member fix then deletes it — 78 lines,
+   * the whole FIT TO CANVAS section, plus `fitMarginMM` with it. Measured, not
+   * assumed. `tsc` does catch the wreckage (TS2339 on the `this.it` that now
+   * points at nothing), so it is loud rather than silent — but the error says
+   * "Property 'it' does not exist", which reads like a typo to delete rather
+   * than a feature to restore.
+   *
+   * The rule is right about the NAME and wrong about the file. Renaming is the
+   * fix; a suppression comment would leave the next `fit`-named method to
+   * rediscover this.
+   */
+  private fitToCanvas(parent: HTMLElement): void {
     const sec = this.host.createSection("FIT TO CANVAS");
     const row = document.createElement("div");
     row.className = "props-row";
