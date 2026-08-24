@@ -775,7 +775,14 @@ export const HELP_TOPICS: HelpTopic[] = [
             ["Ctrl + Shift + Z", "Redo previously undone operation."],
             ["Ctrl + Y", "Redo — the same thing, for muscle memory from other apps."],
             ["Ctrl + N", "Start a new project (confirms first if there are unsaved changes)."],
-            ["Ctrl + S", "Save project to local file (.rapidcam / .json)."],
+            [
+              "Ctrl + S",
+              "Save the project. Once you have chosen a file it writes straight back to that file, with no dialog — the ● beside the project name clears when it lands.",
+            ],
+            [
+              "Ctrl + Shift + S",
+              "Save As: always asks where to write, and the project follows the new file.",
+            ],
             ["Ctrl + O", "Open existing project or import DXF / SVG file."],
             ["Ctrl + A", "Select all geometry on active sketch layer."],
             ["Ctrl + C / Ctrl + V", "Copy / Paste selected entities with offset."],

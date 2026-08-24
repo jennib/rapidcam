@@ -11,11 +11,13 @@
  * ## Why not one table
  *
  * `CommandContext` is precisely what an editing command needs: a clipboard, a
- * pointer position, `pushHistory`, `solve`. These eight need none of it, and
- * would add seven members no editing command touches — taking that interface
- * from 12 to 19 and putting `fileNew` within reach of `paste`. That is within
- * sight of the 14-callback `EditMenuCallbacks` interface the command table was
- * built to delete.
+ * pointer position, `pushHistory`, `solve`. The session commands need none of
+ * it, and folding them in would append one member per command to an interface
+ * no editing command touches — putting `fileNew` within reach of `paste`, and
+ * growing by one every time a chord like Save As is added. That heads straight
+ * back to the 14-callback `EditMenuCallbacks` the command table was built to
+ * delete. (Counts deliberately not quoted here: a number in prose beside a
+ * table that grows is one more copy of a fact nothing keeps honest.)
  *
  * The decisive case is `undo`. `CommandContext.undo()` already exists and means
  * *"roll back the pushHistory I just did"* — it is what `attempt()` calls when a
@@ -57,6 +59,7 @@ export interface AppCommandContext {
   fileNew(): void;
   fileOpen(): void;
   fileSave(): void;
+  fileSaveAs(): void;
   toggleDesignTree(): void;
   showHelp(): void;
   showShortcuts(): void;
@@ -105,9 +108,15 @@ export const APP_COMMANDS: AppCommand[] = [
   },
   {
     id: "file-save",
-    label: "Save…",
+    label: "Save",
     bindings: [{ key: "s", ctrl: true }],
     run: (ctx) => ctx.fileSave(),
+  },
+  {
+    id: "file-save-as",
+    label: "Save As…",
+    bindings: [{ key: "s", ctrl: true, shift: true }],
+    run: (ctx) => ctx.fileSaveAs(),
   },
   {
     id: "toggle-design-tree",

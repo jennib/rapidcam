@@ -14,6 +14,7 @@ describe("Copy File to Clipboard feature", () => {
     doc = new CADDocument({ width: 400, height: 300 });
     pm = new ProjectManager(doc, {
       onDocumentChange: () => {},
+      onDirtyChanged: () => {},
       onSolve: () => {},
       onFitView: () => {},
       onCloseEditors: () => {},
@@ -54,6 +55,7 @@ describe("Copy File to Clipboard feature", () => {
       onStartScreen: () => {},
       onOpen: () => {},
       onSave: () => {},
+      onSaveAs: () => {},
       onCopyFile: () => {
         called = true;
       },
@@ -67,6 +69,7 @@ describe("Copy File to Clipboard feature", () => {
       onImportStl: () => {},
       onExportSvg: () => {},
       onExportDxf: () => {},
+      onExportStl: () => {},
     });
 
     const btn = host.querySelector("button") as HTMLButtonElement;

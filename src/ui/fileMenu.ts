@@ -10,6 +10,7 @@ export interface FileMenuCallbacks {
   onStartScreen: () => void;
   onOpen: () => void;
   onSave: () => void;
+  onSaveAs: () => void;
   onCopyFile: () => void;
   onShareLink: () => void;
   onOpenRecent: (entry: RecentEntry) => void;
@@ -21,6 +22,7 @@ export interface FileMenuCallbacks {
   onImportStl: () => void;
   onExportSvg: () => void;
   onExportDxf: () => void;
+  onExportStl: () => void;
 }
 
 export class FileMenu {
@@ -87,9 +89,15 @@ export class FileMenu {
       this.close();
       this.cb.onOpen();
     });
-    this.item("Save…", chordCaption("file-save"), () => {
+    // No ellipsis: after the first save this writes straight through to the open
+    // file, and a row ending in `…` promises a dialog it will not show.
+    this.item("Save", chordCaption("file-save"), () => {
       this.close();
       this.cb.onSave();
+    });
+    this.item("Save As…", chordCaption("file-save-as"), () => {
+      this.close();
+      this.cb.onSaveAs();
     });
     this.item("Copy File to Clipboard", "", () => {
       this.close();
@@ -128,6 +136,10 @@ export class FileMenu {
     this.item("Export DXF", "", () => {
       this.close();
       this.cb.onExportDxf();
+    });
+    this.item("Export 3D Mesh (STL)…", "", () => {
+      this.close();
+      this.cb.onExportStl();
     });
 
     const examples = getExamples();

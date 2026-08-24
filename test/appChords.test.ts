@@ -50,6 +50,7 @@ function recordingContext(): { ctx: AppCommandContext; calls: string[] } {
       fileNew: () => calls.push("fileNew"),
       fileOpen: () => calls.push("fileOpen"),
       fileSave: () => calls.push("fileSave"),
+      fileSaveAs: () => calls.push("fileSaveAs"),
       toggleDesignTree: () => calls.push("toggleDesignTree"),
       showHelp: () => calls.push("showHelp"),
       showShortcuts: () => calls.push("showShortcuts"),
@@ -58,7 +59,7 @@ function recordingContext(): { ctx: AppCommandContext; calls: string[] } {
 }
 
 describe("the session commands", () => {
-  it("are exactly these eight, with these chords", () => {
+  it("are exactly these nine, with these chords", () => {
     const rows = APP_COMMANDS.map(
       (c) => `${c.id}:${c.bindings.map((b) => captionLong(b)).join("/")}`,
     );
@@ -68,6 +69,7 @@ describe("the session commands", () => {
       "file-new:Ctrl+N",
       "file-open:Ctrl+O",
       "file-save:Ctrl+S",
+      "file-save-as:Ctrl+Shift+S",
       "toggle-design-tree:Ctrl+B",
       "help:F1",
       "shortcuts:?",
@@ -83,6 +85,9 @@ describe("the session commands", () => {
       [key("n", { ctrl: true }), "fileNew"],
       [key("o", { ctrl: true }), "fileOpen"],
       [key("s", { ctrl: true }), "fileSave"],
+      // Shift is part of the identity, not a modifier the match ignores: Save
+      // As writing to the open file without asking is the whole failure mode.
+      [key("s", { ctrl: true, shift: true }), "fileSaveAs"],
       [key("b", { ctrl: true }), "toggleDesignTree"],
       [key("F1"), "showHelp"],
       [key("?"), "showShortcuts"],
@@ -143,7 +148,7 @@ describe("the union", () => {
     const byTable = new Map<string, number>();
     for (const c of allChords()) byTable.set(c.table, (byTable.get(c.table) ?? 0) + 1);
     expect([...byTable.keys()].sort()).toEqual(["app", "edit"]);
-    // Nine chords across eight session commands — redo has two.
-    expect(byTable.get("app")).toBe(9);
+    // Ten chords across nine session commands — redo has two.
+    expect(byTable.get("app")).toBe(10);
   });
 });
