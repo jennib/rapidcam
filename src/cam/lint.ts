@@ -783,6 +783,46 @@ function checkInlayFit(doc: CADDocument): LintFinding[] {
 }
 
 /**
+ * A relief whose depth exceeds the blank cuts through it.
+ *
+ * The one relief mistake that has no signal of its own. Depth is filled in from
+ * the model's own Z range at import — 19mm for a 19mm-tall model — while stock
+ * thickness keeps whatever the document was created with, 10mm by default. The
+ * two numbers live on different surfaces and nothing compares them, so a model
+ * taller than the blank posts a program that drives the cutter through the
+ * workpiece and into the spoilboard wherever the relief is deepest.
+ *
+ * It reads as a fidelity problem rather than a depth problem, which is why it
+ * needs saying out loud: the preview and the STL export used to CLAMP the depth
+ * here, which quietly rescaled the whole relief to fit and made the model look
+ * flat instead of broken.
+ */
+function checkReliefThroughStock(doc: CADDocument): LintFinding[] {
+  const findings: LintFinding[] = [];
+  for (const op of doc.operations) {
+    if (op.type !== "engrave" && op.type !== "relief-rough") continue;
+    const imageIds = reliefImageIds(op, doc);
+    if (imageIds.length === 0) continue;
+    const depth = Math.abs(op.depth);
+    if (depth <= doc.stockThickness + EPS) continue;
+    findings.push({
+      code: "relief-through-stock",
+      severity: "warning",
+      message:
+        op.name +
+        ": the relief is " +
+        depth +
+        "mm deep but the stock is only " +
+        doc.stockThickness +
+        "mm — the deepest parts cut through the blank and into the spoilboard. " +
+        "Use thicker stock, or reduce the carve depth to scale the model down.",
+      entityIds: op.entityIds,
+    });
+  }
+  return findings;
+}
+
+/**
  * ERROR: tabs are enabled but the cutter is as wide as the tab, so none is left.
  *
  * Tabs are the one setting whose whole job is to still be there at the end of
@@ -1189,6 +1229,7 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
   if (ctx.doc) findings.push(...checkTabWidth(ctx.doc));
   if (ctx.doc) findings.push(checkReliefPassMismatch(ctx.doc));
   if (ctx.doc) findings.push(...checkInlayFit(ctx.doc));
+  if (ctx.doc) findings.push(...checkReliefThroughStock(ctx.doc));
   if (ctx.doc) findings.push(checkReliefStepoverGap(ctx.doc));
   if (ctx.doc) findings.push(checkReliefEngagement(ctx.doc));
   if (ctx.doc) findings.push(checkSpoilboardMixed(ctx.doc));
