@@ -8,6 +8,42 @@
  * That is this codebase's signature defect — one fact written twice with nothing
  * making the copies agree — so a fourth copy for the picker was not an option.
  *
+ * ## Keyed by combo, so the set cannot drift
+ *
+ * The table was an ARRAY, guarded by a hand-written `ALL_COMBOS: OpCombo[]` in
+ * the test. That guard could not see the mutation it existed for: an array is
+ * never required to be exhaustive, so a new `OpCombo` member left both lists
+ * short and every test green.
+ *
+ * Worse, the compiler half-covered it. `DRAW` in opTypeDiagram.ts is a
+ * `Record<OpCombo, …>` and `isValidFor` is a default-less switch, so a new
+ * member DID redden the typecheck — in two places, neither of them this file.
+ * Whoever added an op type got a to-do list, satisfied it, and shipped a type
+ * with no name, no label and no blurb. Partial compile coverage is worse than
+ * none: none prompts a manual checklist, partial simulates a complete one. That
+ * is how the five faults in the add-an-op-type post-mortem reached the running
+ * app past a green typecheck AND a green suite.
+ *
+ * So the rows are an object keyed by combo, checked with
+ * `satisfies Record<OpCombo, OpTypeBody>`. Measured, by mutating each direction
+ * and watching it fail:
+ *
+ * - a new `OpCombo` with no row → TS2741 here, alongside the diagram and the
+ *   switch, so the compiler's list is now complete;
+ * - a row keyed off the union → TS2353;
+ * - a DELETED row → TS2741. This is the one that used to typecheck clean, and
+ *   the one the old guard passed through: editing the table and `ALL_COMBOS`
+ *   the same way — the natural mistake — left the whole file green.
+ * - a row whose `combo` contradicts its key → TS2353, because `combo` is no
+ *   longer authorable. It is injected from the key by {@link OP_TYPES}, so the
+ *   disagreement is inexpressible rather than merely tested.
+ *
+ * ORDER is the one fact none of that carries: swapping two rows still compiles,
+ * and must, because sequence is a judgement about the dropdown rather than a
+ * property of the set. `test/opTypeInfo.test.ts` pins it for both machine
+ * kinds, and that pin is deliberately order-only — see its note before adding
+ * anything about length or totality to it.
+ *
  * ## The blurbs are claims about the generator
  *
  * `blurb` and `pairsWith` are shown to someone deciding what to cut, so every
@@ -23,8 +59,16 @@ import type { OpCombo } from "../camBarHelpers";
 
 export type MachineKindFor = "mill" | "laser";
 
-export interface OpTypeInfo {
-  combo: OpCombo;
+/**
+ * Everything a row states about an op type. `combo` is NOT here: it is the
+ * table key, injected when the rows are read, so a row cannot disagree with the
+ * key it is filed under.
+ *
+ * New fields go HERE, not on {@link OpTypeInfo} — `OpTypeInfo extends` this, so
+ * a field added in one place cannot go missing from the other across the two
+ * key-type casts below.
+ */
+export interface OpTypeBody {
   /**
    * Short name for auto-generated op names ("Pocket 2"). Kept SEPARATE from
    * `label` because it ends up in saved documents — `AUTO_NAME_RE` is how the
@@ -44,13 +88,17 @@ export interface OpTypeInfo {
   machines: readonly MachineKindFor[];
 }
 
+/** A row as everything else reads it: its body, plus the combo it is filed under. */
+export interface OpTypeInfo extends OpTypeBody {
+  combo: OpCombo;
+}
+
 /**
- * In dropdown/picker order. Mill order matches the list this replaced, so the
- * dropdown a user knows does not reshuffle under them.
+ * Every op type, in dropdown/picker order. Mill order matches the list this
+ * replaced, so the dropdown a user knows does not reshuffle under them.
  */
-export const OP_TYPES: readonly OpTypeInfo[] = [
-  {
-    combo: "profile-outside",
+const TABLE = {
+  "profile-outside": {
     name: "Profile (outside)",
     label: "Profile (outside)",
     laserLabel: "Cut (outside)",
@@ -58,8 +106,7 @@ export const OP_TYPES: readonly OpTypeInfo[] = [
       "Cuts around a shape with the tool on the outside of the line, so the part keeps the size you drew.",
     machines: ["mill", "laser"],
   },
-  {
-    combo: "profile-inside",
+  "profile-inside": {
     name: "Profile (inside)",
     label: "Profile (inside)",
     laserLabel: "Cut (inside)",
@@ -67,31 +114,27 @@ export const OP_TYPES: readonly OpTypeInfo[] = [
       "Cuts around a shape with the tool on the inside of the line — for a hole or opening that has to keep its size.",
     machines: ["mill", "laser"],
   },
-  {
-    combo: "pocket",
+  pocket: {
     name: "Pocket",
     label: "Pocket (interior clear)",
     blurb: "Clears out everything inside a closed shape, down to depth, in stepped passes.",
     machines: ["mill"],
   },
-  {
-    combo: "chamfer",
+  chamfer: {
     name: "Chamfer",
     label: "Chamfer (V-bevel edge)",
     // gcode.ts refuses this op with a NOTE when toolType !== "v-bit".
     blurb: "Runs a V-bit along an edge to break the corner with a bevel. Needs a V-bit.",
     machines: ["mill"],
   },
-  {
-    combo: "vcarve",
+  vcarve: {
     name: "V-Carve",
     label: "V-Carve (text/shape)",
     blurb:
       "Carves a shape with a V-bit so the groove widens where the shape is wide and comes to a point where it narrows — the sign-lettering look. Needs a V-bit.",
     machines: ["mill"],
   },
-  {
-    combo: "inlay",
+  inlay: {
     name: "Inlay",
     label: "V-Carve Inlay (two boards)",
     // The male is the complement of the pocket: same design, field cleared, plug
@@ -100,8 +143,7 @@ export const OP_TYPES: readonly OpTypeInfo[] = [
       "V-carves a design into one board as a pocket and a mirrored plug into a second board, so the plug flips and seats in the pocket with a glue gap. Needs a V-bit.",
     machines: ["mill"],
   },
-  {
-    combo: "engrave",
+  engrave: {
     name: "Engrave",
     label: "Engrave",
     laserLabel: "Engrave (centreline)",
@@ -109,8 +151,7 @@ export const OP_TYPES: readonly OpTypeInfo[] = [
       "Traces a line at a fixed depth — and, on a laser, engraves a raster image by modulating power per dot.",
     machines: ["mill", "laser"],
   },
-  {
-    combo: "relief",
+  relief: {
     name: "3-D Relief",
     label: "3-D Relief (image)",
     // One job, two stages: it writes a relief-rough pass and an engrave finish on
@@ -119,16 +160,14 @@ export const OP_TYPES: readonly OpTypeInfo[] = [
       "Carves a greyscale image or STL heightfield as a 3-D surface: a roughing pass clears the bulk with a coarse flat tool, then a ball-nose finish cuts the surface. One model, two tools.",
     machines: ["mill"],
   },
-  {
-    combo: "drill",
+  drill: {
     name: "Drill",
     label: "Drill",
     // isValidFor() accepts only CircleEntity for drill.
     blurb: "Plunges a hole at the centre of each selected circle. Can peck to clear chips.",
     machines: ["mill"],
   },
-  {
-    combo: "face",
+  face: {
     name: "Facing",
     label: "Facing (skim a surface flat)",
     // Takes its extent from the blank or the bed — isValidFor() returns false
@@ -137,19 +176,43 @@ export const OP_TYPES: readonly OpTypeInfo[] = [
       "Skims the top of the blank flat, or surfaces the spoilboard. Takes its own extent, so it needs no geometry selected.",
     machines: ["mill"],
   },
-  {
-    combo: "score",
+  score: {
     name: "Score / Fold",
     label: "Score / Fold (low power)",
     blurb: "A low-power pass that scores a fold line into the material without cutting through.",
     machines: ["laser"],
   },
-] as const;
+} satisfies Record<OpCombo, OpTypeBody>;
 
-/** Lookup by combo. Total over `OpCombo` — the drift guard asserts it. */
-export const OP_TYPE_BY_COMBO: Readonly<Record<OpCombo, OpTypeInfo>> = Object.fromEntries(
-  OP_TYPES.map((t) => [t.combo, t]),
-) as Record<OpCombo, OpTypeInfo>;
+/**
+ * The keys of `TABLE`, which the `satisfies` above pins to exactly `OpCombo` —
+ * a missing, extra or misspelled member would not have compiled. So this cast,
+ * and the one on `OP_TYPE_BY_COMBO` below, only restate a key type the compiler
+ * has already checked: `Object.keys` widens to `string[]` and `fromEntries`
+ * widens to an index signature, and neither can be narrowed without one.
+ *
+ * That is the whole difference from the `as Record<OpCombo, OpTypeInfo>` these
+ * replaced. That one sat on a HAND-WRITTEN array, so it was load-bearing: it
+ * asserted totality nothing had established, and a deleted row typechecked
+ * clean. These sit on a literal the compiler has already proved total.
+ *
+ * The order is the order the rows are written above: every combo is a
+ * non-integer string, and for those JS defines own-key order as insertion
+ * order. That is what makes the table's layout the dropdown's layout, with no
+ * second list to keep in step.
+ */
+const COMBOS = Object.keys(TABLE) as OpCombo[];
+
+/** Every op type as the rest of the app reads it, in dropdown/picker order. */
+export const OP_TYPES: readonly OpTypeInfo[] = COMBOS.map((combo) => ({
+  combo,
+  ...TABLE[combo],
+}));
+
+/** Lookup by combo. Total over `OpCombo` because `TABLE` is. */
+export const OP_TYPE_BY_COMBO = Object.fromEntries(OP_TYPES.map((t) => [t.combo, t])) as Readonly<
+  Record<OpCombo, OpTypeInfo>
+>;
 
 /** The types a document of this machine kind offers, in listing order. */
 export function opTypesFor(kind: MachineKindFor): readonly OpTypeInfo[] {

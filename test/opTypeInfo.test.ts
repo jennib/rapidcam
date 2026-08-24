@@ -4,7 +4,7 @@ import type { CAMOperation } from "../src/cam/types";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity, RectEntity } from "../src/model/entities";
 import { labelFor, OP_TYPE_BY_COMBO, OP_TYPES, opTypesFor } from "../src/ui/camBar/opTypeInfo";
-import { AUTO_NAME_RE, autoName, isValidFor, type OpCombo } from "../src/ui/camBarHelpers";
+import { AUTO_NAME_RE, autoName, isValidFor } from "../src/ui/camBarHelpers";
 
 /**
  * The op-type table is the single source for every name the CAM UI shows, and
@@ -23,25 +23,18 @@ import { AUTO_NAME_RE, autoName, isValidFor, type OpCombo } from "../src/ui/camB
  * change does.
  */
 
-const ALL_COMBOS: OpCombo[] = [
-  "profile-outside",
-  "profile-inside",
-  "pocket",
-  "chamfer",
-  "vcarve",
-  "inlay",
-  "engrave",
-  "relief",
-  "drill",
-  "face",
-  "score",
-];
+/**
+ * Totality is NOT asserted here anymore. It used to be, against a hand-written
+ * `ALL_COMBOS: OpCombo[]` — and an array is never required to be exhaustive, so
+ * the guard passed straight through the most likely mistake: edit the table and
+ * that list the same way, and every test in this file stayed green.
+ *
+ * The table is now an object keyed by combo, checked with
+ * `satisfies Record<OpCombo, OpTypeBody>`, so a missing, extra or misspelled
+ * member is a compile error and no runtime assertion can add anything.
+ */
 
-describe("the table is total and consistent", () => {
-  test("every OpCombo has an entry, and no entry is orphaned", () => {
-    expect([...OP_TYPES.map((t) => t.combo)].sort()).toEqual([...ALL_COMBOS].sort());
-  });
-
+describe("every row is filled in", () => {
   test("every type has a name, a label, a blurb, and at least one machine", () => {
     const bad: string[] = [];
     for (const t of OP_TYPES) {
@@ -64,7 +57,7 @@ describe("the three copies that used to drift now agree", () => {
     // The drift that shipped: a name the regex misses is treated as user-typed,
     // so the dialog silently stops renaming it when the type changes.
     const doc = new CADDocument({ width: 200, height: 200 });
-    const missed = ALL_COMBOS.filter((c) => !AUTO_NAME_RE.test(autoName(c, doc)));
+    const missed = OP_TYPES.map((t) => t.combo).filter((c) => !AUTO_NAME_RE.test(autoName(c, doc)));
     expect(missed).toEqual([]);
   });
 
