@@ -29,6 +29,7 @@ import {
   chamferSharpSequence,
   DEFAULTS,
   resolveOpTool,
+  startDepthOf,
 } from "./types";
 
 /**
@@ -214,6 +215,7 @@ function profilePolygon(
     } else if (liType === "none" || !geo) {
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
       lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
+      lines.push(...approachStart(op, zOff));
       lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
     } else if (liType === "linear") {
       const { tx, ty } = geo;
@@ -221,6 +223,7 @@ function profilePolygon(
         ly = s.y - ty * liLen;
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
       lines.push(`G0 X${X(lx, ox)} Y${Y(ly, oy)}`);
+      lines.push(...approachStart(op, zOff));
       lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
       lines.push(`G1 X${X(s.x, ox)} Y${Y(s.y, oy)} F${n(op.feedrate)}`);
     } else {
@@ -228,6 +231,7 @@ function profilePolygon(
       const { arcStart, arcCmd, tx, ty } = leadInGeo(path, liLen, op.side)!;
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
       lines.push(`G0 X${X(arcStart.x, ox)} Y${Y(arcStart.y, oy)}`);
+      lines.push(...approachStart(op, zOff));
       lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
       lines.push(
         `${arcCmd} X${X(s.x, ox)} Y${Y(s.y, oy)} I${n(tx * liLen)} J${n(ty * liLen)} F${n(op.feedrate)}`,
@@ -335,7 +339,12 @@ function profilePolygon(
   for (const rawPath of roughPaths) {
     if (rawPath.length < 2) continue;
     const path = prep(rawPath);
-    let prevZ = 0; // top of stock (work surface)
+    // Where the tool starts from, and what every helix/ramp entry measures its
+    // descent against. `startDepthOf` makes that the START DEPTH rather than the
+    // surface: entering from Z0 into a pocket floor at −3 would spiral the tool
+    // through 3mm of air, and — worse than the wasted time — size the entry for
+    // a 3mm-longer descent than the material actually needs.
+    let prevZ = startDepthOf(op);
     for (const z of depthPasses(op)) {
       tracePass(path, z, prevZ);
       prevZ = z;
@@ -374,6 +383,21 @@ function rampAngleDeg(op: CAMOperation, fallback: number): number {
 }
 /** Rapid down to this clearance (mm) above the previous cut level before feeding. */
 const RAMP_CLEAR = 0.5;
+
+/**
+ * Rapid down to just above the op's start depth, so a plunge that begins below
+ * the surface spends its (slow) plunge feedrate on material rather than on air a
+ * previous operation already cleared.
+ *
+ * Emits NOTHING at the surface. That is deliberate: an unconditional hop would
+ * add a redundant `G0 Z0.5` to every plunge in every program this app has ever
+ * posted, for no gain. The helical entries don't need this — they already rapid
+ * to `prevZ + RAMP_CLEAR`, and `prevZ` is the start depth.
+ */
+function approachStart(op: CAMOperation, zOff: number): string[] {
+  const s = startDepthOf(op);
+  return s < 0 ? [`G0 Z${Z(s + RAMP_CLEAR, zOff)}`] : [];
+}
 
 /**
  * Emit a ramped plunge from `zStart` down to `zTarget` by zig-zagging along the
@@ -797,6 +821,7 @@ function faceSurface(
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(first[0].x, ox)} Y${Y(first[0].y, oy)}`);
     // Down to depth clear of the material: every row starts off the edge.
+    lines.push(...approachStart(op, zOff));
     lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
     let feed = true;
     for (const row of plan.rows) {
@@ -853,7 +878,8 @@ function emitClearingMoves(
     return out;
   };
   const lines: string[] = [];
-  let prevZ = 0; // top of stock (work surface)
+  // The start depth, not the surface — see the note at the profile ladder.
+  let prevZ = startDepthOf(op);
   for (const z of depthPasses(op)) {
     lines.push(`; clearing pass Z${n(z)} (${label})`);
     let entered = false;
@@ -968,7 +994,12 @@ function pocketPolygonRaster(
     // Cut each depth level COMPLETELY (rough rows → finish walls) before
     // descending. The previous code roughed all depths then finished all
     // depths, which retracted and re-cut shallow walls after deep roughing.
-    let prevZ = 0; // top of stock (work surface)
+    // Where the tool starts from, and what every helix/ramp entry measures its
+    // descent against. `startDepthOf` makes that the START DEPTH rather than the
+    // surface: entering from Z0 into a pocket floor at −3 would spiral the tool
+    // through 3mm of air, and — worse than the wasted time — size the entry for
+    // a 3mm-longer descent than the material actually needs.
+    let prevZ = startDepthOf(op);
     for (const z of depthPasses(op)) {
       if (rows.length > 0) {
         lines.push(`; clearing pass Z${n(z)}`);
@@ -1103,7 +1134,8 @@ function pocketCircle(
   radii.push(roughR);
 
   const lines: string[] = [];
-  let prevZ = 0;
+  // The start depth, not the surface — see the note at the profile ladder.
+  let prevZ = startDepthOf(op);
   for (const z of depthPasses(op)) {
     lines.push(...helicalBore(cx, cy, helixR, prevZ, z, op, ox, oy, zOff));
     // Clear outward with concentric full circles at this depth.
@@ -1120,6 +1152,7 @@ function pocketCircle(
     const sx = cx + cutR;
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(sx, ox)} Y${Y(cy, oy)}`);
+    lines.push(...approachStart(op, zOff));
     lines.push(`G1 Z${Z(op.depth, zOff)} F${n(op.plungeRate)}`);
     lines.push(`G2 X${X(sx, ox)} Y${Y(cy, oy)} I${n(-cutR)} J0 F${n(op.feedrate)}`);
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
@@ -1153,13 +1186,15 @@ function profileCircle(
     const sx = cx + radius;
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(sx, ox)} Y${Y(cy, oy)}`);
+    lines.push(...approachStart(op, zOff));
     lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
     lines.push(`G2 X${X(sx, ox)} Y${Y(cy, oy)} I${n(-radius)} J0 F${n(op.feedrate)}`);
   };
   // Spiral down the wall rather than plunging at each step. A circle can do this
   // as true helical interpolation — G2 with a Z word — so the entry stays one
   // arc per turn instead of the segment soup a tessellated helix would post.
-  let prevZ = 0; // top of stock (work surface)
+  // The start depth, not the surface — see the note at the profile ladder.
+  let prevZ = startDepthOf(op);
   for (const z of depthPasses(op)) {
     lines.push(...helicalBore(cx, cy, cutRrough, prevZ, z, op, ox, oy, zOff));
     prevZ = z;
@@ -1187,6 +1222,7 @@ function engravePoints(
   for (const z of depthPasses(op)) {
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
+    lines.push(...approachStart(op, zOff));
     lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
     for (let i = 1; i < pts.length; i++) {
       const f = i === 1 ? ` F${n(op.feedrate)}` : "";
@@ -1212,6 +1248,7 @@ function engraveCircle(
   for (const z of depthPasses(op)) {
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(sx, ox)} Y${Y(cy, oy)}`);
+    lines.push(...approachStart(op, zOff));
     lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
     lines.push(`G2 X${X(sx, ox)} Y${Y(cy, oy)} I${n(-r)} J0 F${n(op.feedrate)}`);
   }
@@ -1242,6 +1279,7 @@ function engraveArc(
   for (const z of depthPasses(op)) {
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
+    lines.push(...approachStart(op, zOff));
     lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
     lines.push(`G3 X${X(e.x, ox)} Y${Y(e.y, oy)} I${n(iOff)} J${n(jOff)} F${n(op.feedrate)}`);
   }
@@ -1728,9 +1766,24 @@ function drillPoint(
 ): string[] {
   const lines = [`G0 X${X(cx, ox)} Y${Y(cy, oy)}`];
   const peck = op.peckDepth ?? 0;
+  // The hole starts here, not at the surface — drilling through a pocket floor
+  // means the top `|start|` mm is already gone. Both the peck ladder and the
+  // single plunge measure from it, and the rapid below skips the air.
+  const start = startDepthOf(op);
+  // The material this hole actually goes through. The peck increment is compared
+  // against THIS, not the full depth: a 2mm peck on a 3mm hole starting 2mm down
+  // has 1mm to cut and is a single plunge, not two.
+  const span = Math.abs(op.depth) - Math.abs(start);
+  // Rapid down through the cleared air to just above the start, so the plunge
+  // feedrate is spent on material. Suppressed at the surface, where it would put
+  // a redundant hop above the stock into every drill program ever posted.
+  const approach = (): void => {
+    if (start < 0) lines.push(`G0 Z${Z(start + PECK_CLEAR, zOff)}`);
+  };
 
-  if (peck <= 0 || peck >= Math.abs(op.depth)) {
+  if (peck <= 0 || peck >= span) {
     // Single plunge to full depth.
+    approach();
     lines.push(`G1 Z${Z(op.depth, zOff)} F${n(op.plungeRate)}`);
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     return lines;
@@ -1738,11 +1791,14 @@ function drillPoint(
 
   // Peck: feed one increment, full-retract to safe Z to clear chips, rapid back
   // to just above the last bottom, repeat until full depth.
-  let z = 0; // current bottom (descends toward op.depth, which is negative)
+  let z = start; // current bottom (descends toward op.depth, which is negative)
   let first = true;
   while (z > op.depth + 1e-9) {
     const next = Math.max(op.depth, z - peck);
+    // Every re-entry rapids back down to the last bottom; the first one rapids to
+    // the start depth for the same reason, and only when there is air to skip.
     if (!first) lines.push(`G0 Z${Z(z + PECK_CLEAR, zOff)}`);
+    else approach();
     lines.push(`G1 Z${Z(next, zOff)} F${n(op.plungeRate)}`);
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     z = next;
@@ -1781,10 +1837,15 @@ function chamferContourSharp(
   const cop = { ...op, depth: chamferDepth(op) };
   const lines: string[] = [];
 
+  // The surface the corner lift returns to. Z0 for an ordinary chamfer, but on a
+  // bevel cut into a pocket floor it is that floor — lifting to Z0 there would
+  // pull the tip clear of the work and round the corner it exists to sharpen.
+  const surfaceZ = startDepthOf(cop);
   for (const z of depthPasses(cop)) {
-    const zOf = (p: { lift: boolean }) => (p.lift ? 0 : z); // lift = up to the surface
+    const zOf = (p: { lift: boolean }) => (p.lift ? surfaceZ : z); // lift = up to the surface
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(seq[0].x, ox)} Y${Y(seq[0].y, oy)}`);
+    lines.push(...approachStart(cop, zOff));
     lines.push(`G1 Z${Z(zOf(seq[0]), zOff)} F${n(op.plungeRate)}`);
     for (let i = 1; i < seq.length; i++) {
       const f = i === 1 ? ` F${n(op.feedrate)}` : "";
@@ -1856,7 +1917,12 @@ function emitVCarvePasses(
   if (passes.length === 0) return [];
   const lines: string[] = [];
   // In-region hop height: the opted-in low clearance, else a full safe-Z retract.
-  const hopZ = op.vHopClearance && op.vHopClearance > 0 ? op.vHopClearance : op.safeZ;
+  // The low hop is measured from the surface being CARVED, so a carve on a pocket
+  // floor hops just above that floor instead of climbing out of the pocket every
+  // ring. It trades the "nothing stands above the stock here" assumption for
+  // "nothing stands above the pocket floor here", which is the weaker claim.
+  const start = startDepthOf(op);
+  const hopZ = op.vHopClearance && op.vHopClearance > 0 ? start + op.vHopClearance : op.safeZ;
   let first = true;
   for (const pass of passes) {
     for (const loop of pass.loops) {
@@ -1864,6 +1930,8 @@ function emitVCarvePasses(
       const s = loop[0];
       lines.push(`G0 Z${Z(first ? op.safeZ : hopZ, zOff)}`);
       lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
+      // Only from a full retract: the low hop already sits just above the floor.
+      if (first) lines.push(...approachStart(op, zOff));
       lines.push(`G1 Z${Z(pass.depth, zOff)} F${n(op.plungeRate)}`);
       for (let i = 1; i < loop.length; i++) {
         const f = i === 1 ? ` F${n(op.feedrate)}` : "";

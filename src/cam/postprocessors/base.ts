@@ -1,6 +1,6 @@
 import type { Vec2 } from "../../core/vec2";
 import { flattenBezier } from "../../core/geom";
-import type { CAMOperation } from "../types";
+import { type CAMOperation, startDepthOf } from "../types";
 
 export function n(v: number): string {
   return parseFloat(v.toFixed(3)).toString();
@@ -37,16 +37,35 @@ export function Z(v: number, zOff: number): string {
   return n(v + zOff);
 }
 
+/**
+ * The Z of each stepdown pass, deepest last, as absolute depths below the stock
+ * top (negative).
+ *
+ * This is the ONE ladder. Fourteen call sites across `cam/gcode.ts`, the preview
+ * in `cam/stockRasterizer.ts` and the LinuxCNC post walk it, which is what keeps
+ * the picture and the program agreeing about where the tool goes — so
+ * `startDepth` is applied here rather than at each emitter.
+ *
+ * `startDepth` raises the FIRST plane, not the last: the ladder spans the slab
+ * between `startDepth` and `depth`, both measured from the stock top, and the
+ * stepdown divides that slab rather than the full depth. An op starting at −3
+ * and ending at −6 with a 1.5mm stepdown cuts at −4.5 and −6 — two passes, not
+ * four, and none of them at −1.5 where the material is already gone.
+ */
 export function depthPasses(op: CAMOperation): number[] {
+  const start = Math.abs(startDepthOf(op));
   const total = Math.abs(op.depth);
-  // A zero/negative stepdown would make `total / step` non-finite and the pass
+  // The slab this op actually removes. `startDepthOf` already refuses a start at
+  // or past `depth`, so this is > 0 whenever `depth` is.
+  const span = Math.max(0, total - start);
+  // A zero/negative stepdown would make `span / step` non-finite and the pass
   // count Infinity — an unbounded loop that hangs the browser. Fall back to a
   // single full-depth pass, matching every other stepdown consumer.
-  const step = op.stepdown > 0 ? op.stepdown : total;
-  const count = step > 0 ? Math.max(1, Math.ceil(total / step)) : 1;
+  const step = op.stepdown > 0 ? op.stepdown : span;
+  const count = step > 0 ? Math.max(1, Math.ceil(span / step)) : 1;
   const passes: number[] = [];
   for (let i = 1; i <= count; i++) {
-    passes.push(-Math.min(i * step, total));
+    passes.push(-Math.min(start + i * step, total));
   }
   return passes;
 }

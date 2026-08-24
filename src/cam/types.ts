@@ -137,6 +137,28 @@ export interface CAMOperation {
   safeZ: number; // mm above work surface
   // cut
   depth: number; // mm below surface (negative)
+  /**
+   * Where the cut BEGINS, mm below the stock surface (negative, default 0).
+   *
+   * `depth` and `startDepth` are BOTH measured from the stock top, so the op
+   * removes the slab between them: a `startDepth` of −3 with a `depth` of −6
+   * cuts from 3mm down to 6mm down and leaves the first 3mm alone. This is the
+   * Carbide Create / Fusion convention. (Vectric is the odd one out — there
+   * "Cut Depth" is measured FROM the start depth, so its two fields sum. Ours
+   * do not, and the reason is that `depth` already meant "below the surface"
+   * everywhere else in this file: making it relative would silently change what
+   * every saved file cuts, and would break the through-cut test in `cam/flip.ts`
+   * that reads `depth <= -stockThickness`.)
+   *
+   * It exists for machining into stock a PRECEDING op already removed — text on
+   * a pocket floor being the case that motivates it. Nothing verifies that the
+   * material is actually gone; `cam/stockFloor.ts` measures what the earlier ops
+   * left and `cam/lint.ts` warns both ways (cutting air, or plunging the full
+   * start depth through solid stock).
+   *
+   * Honoured only by {@link opHonoursStartDepth} — see the note there.
+   */
+  startDepth?: number;
   stepdown: number; // mm per depth pass (ignored for drill)
   /**
    * Drill only: peck increment in mm. When > 0, the hole is drilled in steps of
@@ -478,6 +500,7 @@ export const DEFAULTS = {
   spindleSpeed: 18000,
   safeZ: 5,
   depth: -3,
+  startDepth: 0,
   stepdown: 1.5,
   stepover: 0.4,
   coolant: "off" as CoolantMode,
@@ -499,6 +522,61 @@ export const DEFAULTS = {
   rasterMinPower: 0,
   halftoneLand: 0,
 } as const;
+
+/**
+ * Which op types honour {@link CAMOperation.startDepth}.
+ *
+ * Total over `CAMOpType`, so adding an op type is a type error here rather than
+ * a silently-ignored field on the new type. Read by the pass ladder
+ * ({@link ./postprocessors/base}.depthPasses), the v-carve params, the dialog
+ * row's visibility and the lint — one list, four surfaces, no re-spelling.
+ *
+ * The three `false`s are each a real reason, not an oversight:
+ *
+ * - **inlay** — `VCarveParams.startDepth` is ALREADY TAKEN there. `inlayParams`
+ *   in `cam/inlay.ts` writes the glue gap into that same field and spreads
+ *   `...base` over it, so an op-level start depth would be silently dropped on
+ *   the female and silently replaced on the male. An inlay is cut into fresh
+ *   stock by definition anyway.
+ * - **relief-rough** (and a relief/halftone `engrave` on an image) — `|depth|`
+ *   there is the heightfield's MODULATION RANGE, tangled with `toolContactField`
+ *   and `steepSplit`, not a pass floor. Sinking a relief onto a pocket floor is
+ *   a coherent feature and a different one.
+ *
+ * `face` is `true`: `faceSurface` already walks `depthPasses`, so a second skim
+ * starting below the first costs nothing. Note that facing the SPOILBOARD is
+ * zeroed on the board rather than the stock — the datum `checkSpoilboardMixed`
+ * exists to keep separate — so a start depth on a `faceTarget: "bed"` pass is
+ * measured from the board, not from any workpiece.
+ */
+export const OP_HONOURS_START_DEPTH: Readonly<Record<CAMOpType, boolean>> = {
+  profile: true,
+  engrave: true,
+  drill: true,
+  pocket: true,
+  chamfer: true,
+  vcarve: true,
+  score: true,
+  face: true,
+  inlay: false,
+  "relief-rough": false,
+};
+
+/**
+ * The op's effective start depth: 0 unless the type honours it, always ≤ 0, and
+ * never at or past `depth` (which would leave nothing to cut — `cam/lint.ts`
+ * reports that as an error rather than letting it emit a zero-pass program).
+ *
+ * A laser document is not consulted: a beam has no Z, the cut section is hidden
+ * on laser jobs so the field is unreachable there, and a `startDepth` that
+ * arrived on a laser op from a hand-authored file is caught by the lint.
+ */
+export function startDepthOf(op: CAMOperation): number {
+  if (!OP_HONOURS_START_DEPTH[op.type]) return 0;
+  const s = op.startDepth ?? 0;
+  if (!(s < 0)) return 0; // 0, positive, or NaN — all mean "from the surface"
+  return s <= op.depth ? 0 : s;
+}
 
 export const TOOL_TYPE_LABELS: Record<ToolType, string> = {
   "end-mill": "End Mill",
