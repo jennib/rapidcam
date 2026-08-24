@@ -261,6 +261,11 @@ export function buildGeometrySection(
     doc.regionPickFills = fills;
     doc.emitChange();
 
+    const prevListScroll =
+      entityList.querySelector<HTMLElement>(".tp-entity-list")?.scrollTop ?? entityList.scrollTop;
+    const dialogBody = entityList.closest<HTMLElement>(".tp-dialog-body");
+    const prevBodyScroll = dialogBody?.scrollTop ?? 0;
+
     entityList.innerHTML = "";
     if (items.length === 0) {
       const mt = document.createElement("div");
@@ -327,6 +332,8 @@ export function buildGeometrySection(
       row.appendChild(rmBtn);
       entityList.appendChild(row);
     });
+    entityList.scrollTop = prevListScroll;
+    if (dialogBody) dialogBody.scrollTop = prevBodyScroll;
   };
 
   renderEntities = () => {
@@ -341,6 +348,12 @@ export function buildGeometrySection(
     doc.toolpathHighlightIds = new Set([...state.entityIds, ...state.islandIds]);
     doc.regionPickFills = null;
     doc.emitChange();
+
+    const prevListScroll =
+      entityList.querySelector<HTMLElement>(".tp-entity-list")?.scrollTop ?? entityList.scrollTop;
+    const dialogBody = entityList.closest<HTMLElement>(".tp-dialog-body");
+    const prevBodyScroll = dialogBody?.scrollTop ?? 0;
+
     entityList.innerHTML = "";
 
     // Show only entities valid for the current op type. The selection sets are
@@ -609,6 +622,8 @@ export function buildGeometrySection(
     const list = makeSectionList();
     entityList.appendChild(list);
     renderSection("boundary", list);
+    list.scrollTop = prevListScroll;
+    if (dialogBody) dialogBody.scrollTop = prevBodyScroll;
   };
 
   return {
