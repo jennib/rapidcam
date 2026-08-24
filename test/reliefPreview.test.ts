@@ -154,3 +154,81 @@ test("relief preview: with nothing steep, the split leaves the picture untouched
   expect(shallow({ reliefSteepPass: true }).data).toEqual(off.data);
   expect(off.stockT - Math.min(...off.data)).toBeGreaterThan(2); // it did carve
 });
+
+// ---------------------------------------------------------------------------
+// Depth vs stock thickness.
+//
+// The preview/export used `Math.min(Math.abs(op.depth), stockT)` while both
+// emitters use `Math.abs(op.depth)`. That is not "run out of stock" — it
+// RESCALES the relief, multiplying every level by stockT/depth. A 19mm model on
+// the default 10mm blank previewed and EXPORTED at a uniform 52.6% of its
+// height, which reads as lost fidelity rather than as a depth mistake. 2930
+// tests passed over it, because none of them made the relief deeper than the
+// stock.
+
+import { registerHeightfield } from "../src/core/imageManager";
+
+let hfN = 0;
+/** A left-to-right height ramp, as an imported STL heightfield. */
+const rampHF = (w = 200, h = 100): string => {
+  const gray = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) gray[y * w + x] = Math.round((x / (w - 1)) * 255);
+  return registerHeightfield(`hf-ramp-${hfN++}`, w, h, gray, { zRangeMM: 19 });
+};
+
+/** Carve `depth` into `stockT` stock and sample the surface across the ramp. */
+function rampCarve(stockT: number, depth: number) {
+  const doc = new CADDocument({ width: 120, height: 80 });
+  doc.stockThickness = stockT;
+  doc.add(new RasterImageEntity(rampHF(), { x: 10, y: 10 }, 100, 50, 0));
+  const img = doc.entities.find((e) => e.type === "image")!;
+  const hm = rasterizeStock([reliefOp([img.id], { depth: -depth, stepdown: depth })], doc);
+  const row = Math.round(((80 - 35) / 80) * hm.gridH);
+  const cut: number[] = [];
+  for (let f = 0.05; f <= 0.96; f += 0.1) {
+    const col = Math.round(((10 + f * 100) / 120) * hm.gridW);
+    cut.push(hm.stockT - hm.data[row * hm.gridW + col]);
+  }
+  let lowest = Infinity;
+  for (const v of hm.data) if (v < lowest) lowest = v;
+  return { cut, lowest };
+}
+
+test("relief preview: a carve deeper than the stock CLIPS at the table, it does not rescale", () => {
+  const deep = rampCarve(10, 19); // 19mm model, RapidCAM's default 10mm blank
+  const room = rampCarve(25, 19); // the same model with stock to spare
+
+  // Wherever the model fits in the blank, the two carves are the SAME surface.
+  // Under the old clamp every one of these was 0.526x the thick-stock depth.
+  for (let i = 5; i < deep.cut.length; i++) {
+    expect(room.cut[i]).toBeLessThan(10);
+    // 4dp, not 6: the height field is Float32Array. Still four orders of
+    // magnitude tighter than the 0.526x rescale this is here to catch.
+    expect(deep.cut[i]).toBeCloseTo(room.cut[i], 4);
+  }
+
+  // Where it does not fit, the tool goes through: the surface stops at the
+  // table rather than the model getting shorter.
+  for (let i = 0; i < 5; i++) {
+    expect(room.cut[i]).toBeGreaterThan(10);
+    // Never deeper than the blank, and right up against it — not exactly 10,
+    // because a ball-nose leaves its own scallop between stamps (~0.065mm on a
+    // 1mm radius). The point is that it stops at the table instead of the whole
+    // relief getting shorter.
+    expect(deep.cut[i]).toBeLessThanOrEqual(10 + 1e-4);
+    expect(deep.cut[i]).toBeGreaterThan(9.9);
+  }
+  expect(deep.lowest).toBe(0);
+});
+
+test("relief preview: the depth the preview uses is the depth the emitter commands", () => {
+  // Same op, two blanks. The shallow end of the relief is untouched by how much
+  // stock is underneath it — which is the property that broke, and the reason
+  // `reliefImage` in gcode.ts and `rasRelief` must read one number.
+  const thin = rampCarve(12, 19);
+  const thick = rampCarve(30, 19);
+  const shallowest = thin.cut[thin.cut.length - 1];
+  expect(shallowest).toBeGreaterThan(0);
+  expect(shallowest).toBeCloseTo(thick.cut[thick.cut.length - 1], 4);
+});

@@ -829,7 +829,15 @@ function rasRelief(
   const op = enc.op;
   const grid = getImageGrid(ent.imageId);
   if (!grid) return;
-  const maxDepth = Math.min(Math.abs(isLaser ? LASER_BURN_DEPTH_MM : op.depth), stockT);
+  // The emitter's depth, NOT `min(depth, stockT)`. Clamping the depth here does
+  // not model running out of stock, it RESCALES the relief: every level is
+  // multiplied by stockT/depth, so a 19mm model on the default 10mm blank
+  // previewed — and EXPORTED as STL — at 52.6% of its height, uniformly, with
+  // nothing to say so. Running out of stock is a per-cell fact and is handled
+  // where the height is stamped. Sharing the number with `reliefImage` in
+  // gcode.ts is also what keeps `toolContactField` and `steepSplit` below
+  // resolving the same surface the program cuts.
+  const maxDepth = Math.abs(isLaser ? LASER_BURN_DEPTH_MM : op.depth);
   if (maxDepth <= 0) return;
   // Same resolver the emitter uses, so a halftone previews on the screen it will
   // actually be cut on rather than on the relief stepover it ignores. A laser
@@ -867,7 +875,7 @@ function rasRelief(
       if (level <= 0) continue;
       if (split.kind === "split" && split.steep(r, c)) continue;
       const w = xfPoint(xf, (c + 0.5) * cut.colPitch, row.y);
-      stamp(w.x * RES, w.y * RES, stockT - level * maxDepth);
+      stamp(w.x * RES, w.y * RES, throughFloor(stockT - level * maxDepth));
     }
   }
   // The contour passes, stamped where the tool actually goes. Vertices sit about
@@ -876,8 +884,22 @@ function rasRelief(
     for (const p of split.paths)
       for (const pt of p.pts) {
         const w = xfPoint(xf, pt.x, pt.y);
-        stamp(w.x * RES, w.y * RES, stockT + p.z);
+        stamp(w.x * RES, w.y * RES, throughFloor(stockT + p.z));
       }
+}
+
+/**
+ * A surface height clipped at the table.
+ *
+ * What running out of stock actually does: the cutter passes through the blank
+ * and there is no workpiece left at that cell — a hole, at height 0. It does not
+ * make a shallower copy of the model, which is what clamping the relief's DEPTH
+ * produced. Per cell, because that is how the blank runs out: the deep parts of
+ * a relief punch through while the shallow parts are untouched, and an export
+ * showing the holes is telling the user something true.
+ */
+function throughFloor(h: number): number {
+  return h > 0 ? h : 0;
 }
 
 /**
@@ -897,7 +919,7 @@ function rasReliefRough(
   const op = enc.op;
   const grid = getImageGrid(ent.imageId);
   if (!grid) return;
-  const maxDepth = Math.min(Math.abs(op.depth), stockT);
+  const maxDepth = Math.abs(op.depth); // matches reliefRoughImage — see rasRelief
   if (maxDepth <= 0) return;
   const allowance = Math.max(0, op.finishAllowance ?? 0);
   const maxCut = maxDepth - allowance; // deepest material roughing removes
@@ -934,7 +956,7 @@ function rasReliefRough(
       const z = floorZ(-row.levels[c] * maxDepth);
       if (z >= 0) continue; // nothing removed here
       const w = xfPoint(xf, (c + 0.5) * cut.colPitch, row.y);
-      stamp(w.x * RES, w.y * RES, stockT + z);
+      stamp(w.x * RES, w.y * RES, throughFloor(stockT + z));
     }
   }
 }

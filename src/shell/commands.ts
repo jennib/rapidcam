@@ -36,6 +36,7 @@
 import type { Vec2 } from "../core/vec2";
 import { findFeatureForEntities, GENERATORS } from "../generators/index";
 import { type CADDocument, ORIGIN_ENTITY_ID } from "../model/document";
+import { RasterImageEntity } from "../model/entities";
 import { nextId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
@@ -43,6 +44,7 @@ import { explodeSelected } from "../tools/explodeCommand";
 import { joinSelected } from "../tools/joinCommand";
 import { openCircArrayDialog, openRectArrayDialog } from "../ui/arrayDialogs";
 import { openGeneratorDialog } from "../ui/generatorDialog";
+import { openImageTraceDialog } from "../ui/imageTraceDialog";
 import { openCircularPatternDialog, openLinearPatternDialog } from "../ui/patternDialogs";
 import { toast } from "../ui/toast";
 import type { PreviewShape } from "../view/overlay";
@@ -456,6 +458,21 @@ export const EDIT_COMMANDS: EditCommand[] = [
     },
   },
   {
+    id: "trace-image",
+    label: "Trace Outline…",
+    visible: (ctx) => ctx.doc.selected?.some((e) => e instanceof RasterImageEntity) ?? false,
+    enabled: (ctx) => ctx.doc.selected?.some((e) => e instanceof RasterImageEntity) ?? false,
+    why: () => "Select an image or heightfield to trace its outline",
+    run: (ctx) => {
+      const img = ctx.doc.selected?.find(
+        (e): e is RasterImageEntity => e instanceof RasterImageEntity,
+      );
+      if (img) {
+        openImageTraceDialog({ entity: img, doc: ctx.doc, pushHistory: () => ctx.pushHistory() });
+      }
+    },
+  },
+  {
     id: "fit-view",
     label: "Fit View",
     run: (ctx) => ctx.fitView(),
@@ -548,6 +565,7 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   "delete",
   "join",
   "explode",
+  "trace-image",
   SEP,
   "linear-pattern",
   "circular-pattern",
@@ -568,6 +586,7 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   "delete",
   "join",
   "explode",
+  "trace-image",
   "toggle-construction",
   SEP,
   "center-h",

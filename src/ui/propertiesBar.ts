@@ -4,27 +4,33 @@ import { regularPolygonPoints } from "../core/geom";
 import { getImageEntry } from "../core/imageManager";
 import { selectionBounds } from "../core/transform";
 import { formatAngle, formatLength, parseAngle, parseLength } from "../core/units";
-import { lengthCodec } from "./propertiesBar/lengthCodec";
-import { TransformSections } from "./propertiesBar/sections/transform";
+import {
+  addFontFromUrl,
+  type FontCatalogue,
+  familyOfLoadedFont,
+  loadCatalogue,
+  variantName,
+  variantUrl,
+} from "../core/webFonts";
 import { GENERATORS } from "../generators/index";
 import { findBinding } from "../model/bindings";
 import type { Constraint, ConstraintType, PointRef } from "../model/constraints";
 import { type Dimension, type DimensionType, makeDimension } from "../model/dimensions";
 import {
   builtinContext,
-  ORIGIN_ENTITY_ID,
   type CADDocument,
   type GroupDef,
+  ORIGIN_ENTITY_ID,
 } from "../model/document";
 import {
   type ArcEntity,
   type BezierEntity,
-  type EntityId,
   type CircleEntity,
   CORNER_TYPE_LABELS,
   CORNER_TYPES,
   type CornerType,
   type Entity,
+  type EntityId,
   type LineEntity,
   type PointEntity,
   PolylineEntity,
@@ -37,14 +43,9 @@ import { type Variable, varMap } from "../model/variables";
 import type { PreviewShape } from "../view/overlay";
 import { ContextMenu, type ContextMenuEntry } from "./contextMenu";
 import { openGeneratorDialog } from "./generatorDialog";
-import {
-  addFontFromUrl,
-  familyOfLoadedFont,
-  type FontCatalogue,
-  loadCatalogue,
-  variantName,
-  variantUrl,
-} from "../core/webFonts";
+import { openImageTraceDialog } from "./imageTraceDialog";
+import { lengthCodec } from "./propertiesBar/lengthCodec";
+import { TransformSections } from "./propertiesBar/sections/transform";
 import { toast } from "./toast";
 import { openWebFontDialog } from "./webFontDialog";
 
@@ -375,6 +376,22 @@ export class PropertiesBar {
       : "⚠ image pixels not loaded";
     info.appendChild(span);
     sec.appendChild(info);
+
+    const traceRow = document.createElement("div");
+    traceRow.className = "props-row";
+    traceRow.style.marginTop = "4px";
+    traceRow.style.marginBottom = "8px";
+    const traceBtn = document.createElement("button");
+    traceBtn.className = "btn";
+    traceBtn.style.cssText =
+      "width:100%; display:flex; align-items:center; justify-content:center; gap:6px; font-weight:500; font-size:12px; padding:5px 8px;";
+    traceBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M9 9h6v6H9z"/></svg> Trace Outline / Silhouette…`;
+    traceBtn.title = "Extract vector contour/silhouette outline for 2.5D profile cutout";
+    traceBtn.addEventListener("click", () => {
+      openImageTraceDialog({ entity, doc: this.doc, pushHistory: this.pushHistory });
+    });
+    traceRow.appendChild(traceBtn);
+    sec.appendChild(traceRow);
 
     // Width/Height/Angle are ordinary scalar DOFs driven through the shared
     // binding engine (a formula like "plateW/2" becomes a ScalarBinding on the

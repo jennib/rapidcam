@@ -795,3 +795,52 @@ test("tabs: disabled tabs are never flagged", () => {
   doc.operations[0].tabs!.enabled = false;
   expect(tabCodes(doc)).not.toContain("tab-width-under-tool");
 });
+
+// --- relief deeper than the blank -------------------------------------------
+// Carve depth is filled in from the model's own Z range at import; stock
+// thickness keeps whatever the document was created with (10mm). Nothing
+// compared them, and the preview hid it by rescaling the relief to fit — so a
+// model taller than the blank looked like a fidelity problem instead of a
+// program that drives the cutter into the spoilboard.
+
+import { registerHeightfield } from "../src/core/imageManager";
+
+const reliefDoc = (stockT: number, depth: number) => {
+  const doc = new CADDocument({ width: 120, height: 80 });
+  doc.stockThickness = stockT;
+  const gray = new Uint8Array(64 * 64);
+  for (let i = 0; i < gray.length; i++) gray[i] = i % 256;
+  const id = registerHeightfield(`lint-hf-${stockT}-${depth}`, 64, 64, gray, { zRangeMM: depth });
+  const img = doc.add(new RasterImageEntity(id, { x: 10, y: 10 }, 100, 50, 0));
+  const op = {
+    id: "rel",
+    name: "Relief",
+    type: "engrave",
+    entityIds: [img.id],
+    side: "outside",
+    toolType: "ball-nose",
+    toolNumber: 1,
+    diameter: 3,
+    feedrate: 1500,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+    depth: -depth,
+    stepdown: depth,
+    stepover: 0.4,
+  } as unknown as Parameters<typeof generateGCode>[0][number];
+  doc.operations.push(op);
+  return { doc, op };
+};
+
+test("relief: a carve deeper than the stock is flagged", () => {
+  const { doc, op } = reliefDoc(10, 19); // the reported case: 19mm model, 10mm blank
+  const found = lintGCode(generateGCode([op], doc), buildLintContext(doc)).map((f) => f.code);
+  expect(found).toContain("relief-through-stock");
+});
+
+test("relief: a carve that fits the stock is not flagged", () => {
+  const { doc, op } = reliefDoc(25, 19);
+  const found = lintGCode(generateGCode([op], doc), buildLintContext(doc)).map((f) => f.code);
+  expect(found).not.toContain("relief-through-stock");
+});

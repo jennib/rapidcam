@@ -46,8 +46,14 @@
  * which is the most useful thing it does.
  */
 
-import { PLINTH_WARN, stlHeightfield, type Heightfield, type UpAxis } from "../cam/stlHeightfield";
-import { suggestUnitScale, type STLMesh } from "../io/stlImport";
+import {
+  type Heightfield,
+  hasSilhouette,
+  PLINTH_WARN,
+  stlHeightfield,
+  type UpAxis,
+} from "../cam/stlHeightfield";
+import { type STLMesh, suggestUnitScale } from "../io/stlImport";
 import { registerModal } from "./modal";
 
 export interface STLPlacement {
@@ -71,7 +77,7 @@ const UP_AXES: [UpAxis, string][] = [
 export function openSTLImportDialog(
   mesh: STLMesh,
   name: string,
-  onPlace: (hf: Heightfield, name: string) => void,
+  onPlace: (hf: Heightfield, name: string, createOutline: boolean) => void,
 ): void {
   document.getElementById("stl-backdrop")?.remove();
 
@@ -199,6 +205,22 @@ export function openSTLImportDialog(
       `will be solid plinth a cutter can't reach under. If the model has a flatter ` +
       `side, try another up axis.`;
 
+    // A cutout perimeter only exists where the model does NOT fill its own
+    // bounding box. A closed solid, or a relief on a full-footprint backing slab,
+    // has none, and the only outline tracing can return for it is the bounding
+    // rectangle. Offering the option there produces a stray rectangle the user
+    // then has to notice and delete, so the option is withdrawn and says why.
+    // Follows the up axis for the same reason the plinth warning does: the same
+    // mesh has a silhouette from one direction and none from another.
+    const hasSil = hasSilhouette(hf);
+    outlineCb.disabled = !hasSil;
+    outlineWrap.style.cursor = hasSil ? "pointer" : "default";
+    outlineWrap.style.opacity = hasSil ? "1" : "0.5";
+    outlineCb.checked = hasSil && wantOutline;
+    outlineText.textContent = hasSil
+      ? "Trace the perimeter for a Profile cutout"
+      : "This model fills its whole footprint — there is no perimeter to trace.";
+
     const zRange = hf.zMaxMM - hf.zMinMM;
     sizeOut.textContent = `${fmt(hf.widthMM)} × ${fmt(hf.heightMM)} mm`;
     depthOut.textContent = `${fmt(zRange)} mm deep`;
@@ -221,6 +243,28 @@ export function openSTLImportDialog(
     redraw();
   });
 
+  // Built through `row()` like every other control, so the label column lines up
+  // and the live readout lands where a user is already reading the other two.
+  const outlineCb = document.createElement("input");
+  outlineCb.type = "checkbox";
+  // The user's INTENT, kept separately from the control: `redraw` forces the box
+  // off on a model with no silhouette, and must not read that back as a decision
+  // to leave it off once another up axis gives the model one.
+  let wantOutline = true;
+  outlineCb.addEventListener("change", () => {
+    wantOutline = outlineCb.checked;
+  });
+  const outlineWrap = document.createElement("label");
+  outlineWrap.style.cssText = "display:flex; align-items:center; gap:6px; cursor:pointer;";
+  const outlineText = document.createElement("span");
+  outlineWrap.append(outlineCb, outlineText);
+  // The readout column stays empty on this row. Putting the explanation there
+  // overlaps it onto the checkbox's own caption: `row()` gives the control
+  // `flex: 1 1 auto; min-width: 0`, so a wrapping readout squeezes the caption
+  // into a narrow column and then prints across it. One string in one place
+  // instead — the caption IS the explanation when there is one.
+  row("Cutout outline", outlineWrap);
+
   const ftr = document.createElement("div");
   ftr.className = "tp-dialog-footer";
   const cancel = document.createElement("button");
@@ -232,7 +276,7 @@ export function openSTLImportDialog(
   place.textContent = "Place";
   place.addEventListener("click", () => {
     close();
-    onPlace(hf, name);
+    onPlace(hf, name, outlineCb.checked);
   });
   ftr.append(cancel, place);
   dialog.appendChild(ftr);
