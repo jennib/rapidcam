@@ -24,18 +24,43 @@ const LASER_DOC = JSON.stringify({
   layers: [{ id: "layer-0", name: "Default", color: "#cdd2da", visible: true, locked: false }],
   activeLayerId: "layer-0",
   entities: [
-    { type: "rectangle", id: "cell", p0: { x: 30, y: 30 }, p1: { x: 130, y: 110 }, isConstruction: false, layerId: "layer-0" },
+    {
+      type: "rectangle",
+      id: "cell",
+      p0: { x: 30, y: 30 },
+      p1: { x: 130, y: 110 },
+      isConstruction: false,
+      layerId: "layer-0",
+    },
   ],
-  constraints: [], dimensions: [], variables: [], bindings: [], patterns: [], operations: [],
+  constraints: [],
+  dimensions: [],
+  variables: [],
+  bindings: [],
+  patterns: [],
+  operations: [],
 });
 
 /** One laser operation, as a material-test cell would be: its own beam numbers. */
 const CELL_OP = {
-  id: "op-cell", name: "P80% F300", type: "profile", entityIds: ["cell"],
-  side: "outside", toolType: "end-mill", toolNumber: 1, diameter: 0,
-  feedrate: 300, plungeRate: 300, spindleSpeed: 0, safeZ: 5, depth: -3,
-  stepdown: 1.5, stepover: 0.4,
-  laserPower: 80, laserPasses: 2, laserOverride: true,
+  id: "op-cell",
+  name: "P80% F300",
+  type: "profile",
+  entityIds: ["cell"],
+  side: "outside",
+  toolType: "end-mill",
+  toolNumber: 1,
+  diameter: 0,
+  feedrate: 300,
+  plungeRate: 300,
+  spindleSpeed: 0,
+  safeZ: 5,
+  depth: -3,
+  stepdown: 1.5,
+  stepover: 0.4,
+  laserPower: 80,
+  laserPasses: 2,
+  laserOverride: true,
 };
 
 async function withOp(page: Page, op: unknown, extra: Record<string, unknown> = {}) {
@@ -55,8 +80,7 @@ async function withOp(page: Page, op: unknown, extra: Record<string, unknown> = 
 
 const presets = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem("rapidcam:laser-presets") ?? "[]"));
-const captureBtn = (page: Page) =>
-  page.locator('.tp-icon-btn[title*="material preset"]');
+const captureBtn = (page: Page) => page.locator('.tp-icon-btn[title*="material preset"]');
 
 test("saves the card's beam settings under a name you choose", async ({ page }) => {
   await withOp(page, CELL_OP);
@@ -99,13 +123,13 @@ test("records what the layer actually cuts, not the operation's own numbers", as
   // An operation without `laserOverride` on a layer that carries a beam recipe
   // is cut with the LAYER's power and speed; its own fields are whatever they
   // happened to be. Saving those would record a recipe that was never run.
-  await withOp(
-    page,
-    { ...CELL_OP, laserOverride: false, feedrate: 300, laserPower: 80 },
-    {},
-  );
+  await withOp(page, { ...CELL_OP, laserOverride: false, feedrate: 300, laserPower: 80 }, {});
   await page.evaluate(() => {
-    const doc = (window as unknown as { __app: { doc: { layers: Record<string, unknown>[]; emitChange(): void } } }).__app.doc;
+    const doc = (
+      window as unknown as {
+        __app: { doc: { layers: Record<string, unknown>[]; emitChange(): void } };
+      }
+    ).__app.doc;
     doc.layers[0].laser = { feedrate: 900, laserPower: 25, laserPasses: 4 };
     doc.emitChange();
   });
@@ -123,12 +147,16 @@ test("records what the layer actually cuts, not the operation's own numbers", as
 
 test("a mill document has no capture button — there is no beam to record", async ({ page }) => {
   await openDoc(page, LASER_DOC.replace('"machineKind":"laser"', '"machineKind":"mill"'));
-  await page.evaluate((op) => {
-    const doc = (window as unknown as { __app: { doc: { operations: unknown[]; emitChange(): void } } })
-      .__app.doc;
-    doc.operations.push(op);
-    doc.emitChange();
-  }, { ...CELL_OP, laserOverride: false });
+  await page.evaluate(
+    (op) => {
+      const doc = (
+        window as unknown as { __app: { doc: { operations: unknown[]; emitChange(): void } } }
+      ).__app.doc;
+      doc.operations.push(op);
+      doc.emitChange();
+    },
+    { ...CELL_OP, laserOverride: false },
+  );
   await page.locator("text=Toolpaths").first().click();
   await page.waitForTimeout(250);
 

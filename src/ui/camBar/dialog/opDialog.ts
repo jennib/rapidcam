@@ -6,7 +6,7 @@
 import { collectClosedLoops } from "../../../cam/loops";
 import { regionAtPoint } from "../../../cam/regions";
 import { findReliefPair } from "../../../cam/reliefOps";
-import type { CAMOperation, CAMOpType } from "../../../cam/types";
+import { type CAMOperation, OP_HONOURS_START_DEPTH } from "../../../cam/types";
 import type { CADDocument } from "../../../model/document";
 import { RasterImageEntity } from "../../../model/entities";
 import { nextId } from "../../../model/ids";
@@ -15,6 +15,7 @@ import {
   autoName,
   checkOpSelection,
   type OpCombo,
+  OP_SHAPE_OF_COMBO,
   refsFromSeeds,
 } from "../../camBarHelpers";
 import { registerModal } from "../../modal";
@@ -296,43 +297,8 @@ export function openOpDialog(options: OpDialogOptions): void {
 
     pushHistory?.();
 
-    let type: CAMOpType, side: "outside" | "inside";
-    if (state.combo === "profile-outside") {
-      type = "profile";
-      side = "outside";
-    } else if (state.combo === "profile-inside") {
-      type = "profile";
-      side = "inside";
-    } else if (state.combo === "pocket") {
-      type = "pocket";
-      side = "outside";
-    } else if (state.combo === "chamfer") {
-      type = "chamfer";
-      side = "outside";
-    } else if (state.combo === "vcarve") {
-      type = "vcarve";
-      side = "outside";
-    } else if (state.combo === "inlay") {
-      type = "inlay";
-      side = "outside";
-    } else if (state.combo === "engrave") {
-      type = "engrave";
-      side = "outside";
-    } else if (state.combo === "relief") {
-      // The merged relief job writes its FINISH op here (type "engrave"); the
-      // roughing op is appended below from state.reliefRough.
-      type = "engrave";
-      side = "outside";
-    } else if (state.combo === "score") {
-      type = "score";
-      side = "outside";
-    } else if (state.combo === "face") {
-      type = "face";
-      side = "inside";
-    } else {
-      type = "drill";
-      side = "outside";
-    }
+    // One table, both directions: `comboOf` reads it back. See OP_SHAPE_OF_COMBO.
+    const { type, side } = OP_SHAPE_OF_COMBO[state.combo];
 
     const isProfile = type === "profile";
     // Image engrave: laser raster OR mill relief — both carry the same raster
@@ -382,6 +348,14 @@ export function openOpDialog(options: OpDialogOptions): void {
       spindleSpeed: state.spindleSpeed,
       safeZ: state.safeZ,
       depth: type === "inlay" ? -Math.abs(state.pocketDepth) : state.depth,
+      // Omitted unless it is doing something, so a saved file gains the field
+      // only where it changes the cut — and so an op type that ignores it (or a
+      // laser job) cannot carry a number that looks like it works. `cam/lint.ts`
+      // reports one that arrives anyway from a hand-authored file.
+      startDepth:
+        OP_HONOURS_START_DEPTH[type] && !isLaser && state.startDepth < 0
+          ? state.startDepth
+          : undefined,
       stepdown: state.stepdown,
       stepover: state.stepover,
       peckDepth: type === "drill" && state.peckDepth > 0 ? state.peckDepth : undefined,

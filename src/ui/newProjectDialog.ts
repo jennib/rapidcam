@@ -30,8 +30,11 @@ export interface NewProjectConfig {
 }
 
 function renderOriginSvg(xSel: string, ySel: string, zSel: string): string {
-  const W = 100, D = 80, H = 30; // Logical dimensions for the diagram
-  const cx = 60, cy = 70; // Center offset
+  const W = 100,
+    D = 80,
+    H = 30; // Logical dimensions for the diagram
+  const cx = 60,
+    cy = 70; // Center offset
 
   // Isometric projection
   const ISO = Math.PI / 6;
@@ -213,7 +216,8 @@ export function openNewProjectDialog(
   const originSec = sec("Origin (WCS - Work Coordinate System)");
   const originTitleEl = originSec.firstElementChild as HTMLElement;
   if (originTitleEl) {
-    originTitleEl.title = "The Work Coordinate System (WCS) origin is the physical 0,0,0 starting point on your CNC machine.";
+    originTitleEl.title =
+      "The Work Coordinate System (WCS) origin is the physical 0,0,0 starting point on your CNC machine.";
     originTitleEl.style.cursor = "help";
   }
   const oxSel = sel([
@@ -435,7 +439,6 @@ export function openNewProjectDialog(
     // Machine profile (localStorage, global) — the controller and tool changer
     // are capabilities of the router, not properties of the new drawing, so they
     // are persisted here rather than onto the document. See SETTINGS_MODEL.md.
-
 
     close();
     onConfirm(cfg);

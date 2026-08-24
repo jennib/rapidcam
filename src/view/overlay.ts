@@ -72,5 +72,12 @@ export interface Overlay {
 }
 
 export function emptyOverlay(): Overlay {
-  return { previews: [], snap: null, selectionRect: null, hover: null, hoverConstraint: null, hoverDimension: null };
+  return {
+    previews: [],
+    snap: null,
+    selectionRect: null,
+    hover: null,
+    hoverConstraint: null,
+    hoverDimension: null,
+  };
 }

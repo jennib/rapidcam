@@ -2,9 +2,7 @@ import { evalExpr } from "../core/expr";
 import { listFonts } from "../core/fontManager";
 import { regularPolygonPoints } from "../core/geom";
 import { getImageEntry } from "../core/imageManager";
-import {
-  selectionBounds,
-} from "../core/transform";
+import { selectionBounds } from "../core/transform";
 import { formatAngle, formatLength, parseAngle, parseLength } from "../core/units";
 import { lengthCodec } from "./propertiesBar/lengthCodec";
 import { TransformSections } from "./propertiesBar/sections/transform";
@@ -12,7 +10,12 @@ import { GENERATORS } from "../generators/index";
 import { findBinding } from "../model/bindings";
 import type { Constraint, ConstraintType, PointRef } from "../model/constraints";
 import { type Dimension, type DimensionType, makeDimension } from "../model/dimensions";
-import { builtinContext, ORIGIN_ENTITY_ID, type CADDocument, type GroupDef } from "../model/document";
+import {
+  builtinContext,
+  ORIGIN_ENTITY_ID,
+  type CADDocument,
+  type GroupDef,
+} from "../model/document";
 import {
   type ArcEntity,
   type BezierEntity,
@@ -67,7 +70,6 @@ export function varPickerEntries(
   }
   return entries;
 }
-
 
 const DIM_LABELS: Record<DimensionType, string> = {
   distance: "Distance",
@@ -535,7 +537,8 @@ export class PropertiesBar {
     // Flag a driving dimension whose formula no longer evaluates (a deleted variable) —
     // it silently keeps its last value otherwise, which would post a wrong toolpath.
     const broken =
-      !!dim.expr && evalExpr(dim.expr, varMap(this.doc.variables, builtinContext(this.doc))) === null;
+      !!dim.expr &&
+      evalExpr(dim.expr, varMap(this.doc.variables, builtinContext(this.doc))) === null;
     if (broken) inp.style.borderColor = "var(--danger, #e05555)";
     inp.addEventListener("change", () => {
       const raw = inp.value.trim();
@@ -866,8 +869,7 @@ export class PropertiesBar {
     // A field declared in "mm" is a length: show and read its literal in the
     // document's unit (formulas over variables always evaluate in internal mm).
     const len = lengthCodec(this.doc.displayUnit, unit, decimals);
-    const fmtLit = (v: number) =>
-      len.isLength ? len.show(v) : (v / scale).toFixed(decimals ?? 3);
+    const fmtLit = (v: number) => (len.isLength ? len.show(v) : (v / scale).toFixed(decimals ?? 3));
     const row = document.createElement("div");
     row.className = "props-row";
     const lbl = document.createElement("span");
@@ -881,7 +883,9 @@ export class PropertiesBar {
     this.attachVarAutocomplete(inp, row);
     // A binding whose formula no longer evaluates (e.g. a referenced variable was
     // deleted) is flagged red — the value silently held its last number otherwise.
-    const broken = !!binding && evalExpr(binding.expr, varMap(this.doc.variables, builtinContext(this.doc))) === null;
+    const broken =
+      !!binding &&
+      evalExpr(binding.expr, varMap(this.doc.variables, builtinContext(this.doc))) === null;
     if (broken) inp.style.borderColor = "var(--danger, #e05555)";
     const reset = () => {
       const b = findBinding(this.doc.bindings, entityId, scalarKey);
@@ -913,11 +917,7 @@ export class PropertiesBar {
       // fractions/suffixes ("1/2", "0.5in") and converts to internal mm; a plain
       // number is read in the document's unit. Anything else is a formula (which
       // always evaluates in mm, since variables are stored in mm).
-      const lit = len.isLength
-        ? len.read(raw)
-        : /^-?\d*\.?\d+$/.test(raw)
-          ? parseFloat(raw)
-          : null;
+      const lit = len.isLength ? len.read(raw) : /^-?\d*\.?\d+$/.test(raw) ? parseFloat(raw) : null;
       if (lit !== null) {
         // literal → clear binding + set value
         this.applyEdit(() => {
@@ -1004,9 +1004,7 @@ export class PropertiesBar {
             d.entities.length === byEntities.length &&
             d.entities.every((id) => byEntities.includes(id))
           );
-        return (
-          d.points.length === points.length && d.points.every((p) => wantKeys.has(pkey(p)))
-        );
+        return d.points.length === points.length && d.points.every((p) => wantKeys.has(pkey(p)));
       });
     const dim = findDim();
 
@@ -1024,7 +1022,9 @@ export class PropertiesBar {
     inp.value = dim?.expr ?? fmtLit(currentValue);
     inp.title = "Enter a number, or a formula over variables (e.g. width/2) to drive it";
     this.attachVarAutocomplete(inp, row);
-    const broken = !!dim?.expr && evalExpr(dim.expr, varMap(this.doc.variables, builtinContext(this.doc))) === null;
+    const broken =
+      !!dim?.expr &&
+      evalExpr(dim.expr, varMap(this.doc.variables, builtinContext(this.doc))) === null;
     if (broken) inp.style.borderColor = "var(--danger, #e05555)";
     const reset = () => {
       const d = findDim();
@@ -1058,11 +1058,7 @@ export class PropertiesBar {
       }
       // Literal (length → document's unit, incl. inch fractions/suffixes) vs a
       // formula (always evaluated in internal mm).
-      const lit = len.isLength
-        ? len.read(raw)
-        : /^-?\d*\.?\d+$/.test(raw)
-          ? parseFloat(raw)
-          : null;
+      const lit = len.isLength ? len.read(raw) : /^-?\d*\.?\d+$/.test(raw) ? parseFloat(raw) : null;
       if (lit !== null) {
         // `lit` is in the DISPLAY unit; dimensions store internal (mm, radians).
         const v = lit * scale;
@@ -1249,14 +1245,8 @@ export class PropertiesBar {
     // take a formula, show the ƒx badge and suggest variable names. They were
     // hand-rolled parseFloat inputs, which is why a label could not be sized
     // from a variable while an image could.
-    this.bindingRow(
-      sec,
-      "Size",
-      entity.id,
-      "size",
-      entity.sizeMM,
-      "mm",
-      (v) => entity.setScalar("size", v),
+    this.bindingRow(sec, "Size", entity.id, "size", entity.sizeMM, "mm", (v) =>
+      entity.setScalar("size", v),
     );
     this.bindingRow(
       sec,
@@ -2046,9 +2036,7 @@ export class PropertiesBar {
     const ungroupBtn = document.createElement("button");
     ungroupBtn.className = "btn";
     ungroupBtn.textContent = "Ungroup";
-    ungroupBtn.title = feat
-      ? "Ungroup and forget the feature (geometry becomes plain)"
-      : "Ungroup";
+    ungroupBtn.title = feat ? "Ungroup and forget the feature (geometry becomes plain)" : "Ungroup";
     ungroupBtn.addEventListener("click", () => {
       this.pushHistory();
       this.doc.groups = this.doc.groups.filter((g) => g.id !== group.id);

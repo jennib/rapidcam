@@ -209,9 +209,7 @@ export function openSTLImportDialog(
         ? ""
         : `Units could not be told from the model — at the other setting it would be ` +
           `${fmt(hf.widthMM * (scale === 1 ? 25.4 : 1 / 25.4))} mm wide. `) +
-      (hf.zMaxMM <= hf.zMinMM
-        ? "This model is flat: there is no relief to carve. "
-        : "");
+      (hf.zMaxMM <= hf.zMinMM ? "This model is flat: there is no relief to carve. " : "");
   };
 
   unitSel.addEventListener("change", () => {

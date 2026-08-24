@@ -77,12 +77,7 @@ describe("angle fields convert exactly once", () => {
   test("an image reads its angle in degrees", () => {
     const doc = new CADDocument({ width: 300, height: 300 });
     const img = doc.add(
-      new RasterImageEntity(
-        "data:image/png;base64,iVBORw0KGgo=",
-        { x: 50, y: 50 },
-        40,
-        30,
-      ),
+      new RasterImageEntity("data:image/png;base64,iVBORw0KGgo=", { x: 50, y: 50 }, 40, 30),
     );
     img.angle = 45 * DEG;
     img.selected = true;

@@ -8,12 +8,7 @@ import { test, expect } from "vitest";
 import { CADDocument, builtinContext } from "../src/model/document";
 import { applyFile, serializeDoc } from "../src/io/fileio";
 import { evalExpr } from "../src/core/expr";
-import {
-  builtinKeywords,
-  evaluateVariables,
-  makeVariable,
-  varMap,
-} from "../src/model/variables";
+import { builtinKeywords, evaluateVariables, makeVariable, varMap } from "../src/model/variables";
 
 function flatDoc(): CADDocument {
   const doc = new CADDocument({ width: 300, height: 200 }, "mm");
@@ -137,14 +132,41 @@ test("evaluateVariables seeds built-ins so a variable can reference them", () =>
 test("builtinKeywords covers both spellings and all aliases", () => {
   const names = [...builtinKeywords(builtinContext(flatDoc())).keys()];
   for (const k of [
-    "pi", "PI", "e", "E",
-    "stock", "stock_thickness", "stockThickness", "stock_t",
-    "stock_width", "stockWidth", "stock_w",
-    "stock_height", "stockHeight", "stock_h",
-    "sheet_width", "sheetWidth", "sheet_w",
-    "sheet_height", "sheetHeight", "sheet_h",
-    "origin_x", "originX", "ox", "origin_y", "originY", "oy", "origin_z", "originZ", "oz",
-    "counter", "count", "serial", "serial_number", "serialNumber", "seq",
+    "pi",
+    "PI",
+    "e",
+    "E",
+    "stock",
+    "stock_thickness",
+    "stockThickness",
+    "stock_t",
+    "stock_width",
+    "stockWidth",
+    "stock_w",
+    "stock_height",
+    "stockHeight",
+    "stock_h",
+    "sheet_width",
+    "sheetWidth",
+    "sheet_w",
+    "sheet_height",
+    "sheetHeight",
+    "sheet_h",
+    "origin_x",
+    "originX",
+    "ox",
+    "origin_y",
+    "originY",
+    "oy",
+    "origin_z",
+    "originZ",
+    "oz",
+    "counter",
+    "count",
+    "serial",
+    "serial_number",
+    "serialNumber",
+    "seq",
   ]) {
     expect(names, k).toContain(k);
   }
@@ -169,4 +191,3 @@ test("a legacy file without a counter defaults to 1", () => {
   applyFile(restored, file);
   expect(restored.counter).toBe(1);
 });
-

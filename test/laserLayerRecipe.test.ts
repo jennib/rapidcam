@@ -177,7 +177,11 @@ test("a recipe that pins kerf and air assist overrides the op's", () => {
   };
   doc.entities.push(new LineEntity({ x: 0, y: 0 }, { x: 10, y: 0 }, "L1"));
 
-  const r = resolveOpLaser(baseOp({ entityIds: ["L1"], kerfWidth: 0.2, airAssist: true }), doc.layers, doc.entities);
+  const r = resolveOpLaser(
+    baseOp({ entityIds: ["L1"], kerfWidth: 0.2, airAssist: true }),
+    doc.layers,
+    doc.entities,
+  );
   expect(r.kerfWidth).toBe(0.15);
   expect(r.airAssist).toBe(false);
 });

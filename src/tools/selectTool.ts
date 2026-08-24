@@ -454,9 +454,7 @@ export class SelectTool implements Tool {
                 const startAngle = Math.atan2(dragDir.y, dragDir.x);
                 const targetAngle = Math.atan2(targetDir.y, targetDir.x) + Math.PI; // point away
 
-                const unfixedSelected = ctx.doc.selected.filter(
-                  (x) => ctx.doc.isMovable(x),
-                );
+                const unfixedSelected = ctx.doc.selected.filter((x) => ctx.doc.isMovable(x));
                 applyRotate(
                   unfixedSelected,
                   e.world.x,
@@ -899,10 +897,7 @@ export class SelectTool implements Tool {
     if (constraints.length === 0) return;
 
     seedConstraintPoints(ctx.doc, constraints);
-    const { variables, rankWithout, rankWith } = constraintJacobianRankChange(
-      ctx.doc,
-      constraints,
-    );
+    const { variables, rankWithout, rankWith } = constraintJacobianRankChange(ctx.doc, constraints);
     const rankIncrease = rankWith - rankWithout;
     if (rankIncrease === 0) return; // already held there; nothing to add
     if (rankIncrease > variables - rankWithout) {

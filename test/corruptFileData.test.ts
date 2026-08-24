@@ -34,11 +34,19 @@ const file = (entities: unknown[], constraints: unknown[] = []) =>
     activeLayerId: "layer-0",
     entities,
     constraints,
-    dimensions: [], variables: [], bindings: [], patterns: [], operations: [],
+    dimensions: [],
+    variables: [],
+    bindings: [],
+    patterns: [],
+    operations: [],
   }) as never;
 const line = (id: string, ax: number, ay: number, bx: number, by: number) => ({
-  type: "line", id, a: { x: ax, y: ay }, b: { x: bx, y: by },
-  isConstruction: false, layerId: "layer-0",
+  type: "line",
+  id,
+  a: { x: ax, y: ay },
+  b: { x: bx, y: by },
+  isConstruction: false,
+  layerId: "layer-0",
 });
 const ids = (doc: CADDocument) => doc.entities.map((e) => e.id).filter((i) => i !== "__origin__");
 
@@ -48,7 +56,11 @@ describe("a constraint type this build cannot read", () => {
     const a = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 100, y: 0 }));
     const b = doc.add(new LineEntity({ x: 0, y: 50 }, { x: 100, y: 60 }));
     doc.constraints.push({
-      id: "x1", type: "from-the-future" as never, points: [], entities: [a.id, b.id], params: [],
+      id: "x1",
+      type: "from-the-future" as never,
+      points: [],
+      entities: [a.id, b.id],
+      params: [],
     });
     return doc;
   }
@@ -85,7 +97,10 @@ describe("an entity type this build cannot read", () => {
     // It used to leave `undefined` in `entities`; the first `.id` downstream threw.
     const doc = new CADDocument({ width: 200, height: 160 });
     expect(() =>
-      applyFile(doc, file([line("ok", 0, 0, 50, 0), { type: "hypercube", id: "h", layerId: "layer-0" }])),
+      applyFile(
+        doc,
+        file([line("ok", 0, 0, 50, 0), { type: "hypercube", id: "h", layerId: "layer-0" }]),
+      ),
     ).not.toThrow();
     expect(ids(doc)).toEqual(["ok"]);
     expect(solve(doc).converged).toBe(true);
@@ -113,7 +128,13 @@ describe("geometry that is not a number", () => {
 
   it("drops an entity missing a coordinate entirely", () => {
     const doc = new CADDocument({ width: 200, height: 160 });
-    applyFile(doc, file([line("ok", 0, 0, 50, 0), { type: "line", id: "gone", b: { x: 50, y: 40 }, layerId: "layer-0" }]));
+    applyFile(
+      doc,
+      file([
+        line("ok", 0, 0, 50, 0),
+        { type: "line", id: "gone", b: { x: 50, y: 40 }, layerId: "layer-0" },
+      ]),
+    );
     expect(ids(doc)).toEqual(["ok"]);
   });
 
@@ -123,7 +144,16 @@ describe("geometry that is not a number", () => {
     const doc = new CADDocument({ width: 200, height: 160 });
     applyFile(
       doc,
-      file([{ type: "polyline", id: "empty", points: [], vertexIds: [], closed: false, layerId: "layer-0" }]),
+      file([
+        {
+          type: "polyline",
+          id: "empty",
+          points: [],
+          vertexIds: [],
+          closed: false,
+          layerId: "layer-0",
+        },
+      ]),
     );
     expect(ids(doc)).toEqual(["empty"]);
   });
@@ -135,7 +165,13 @@ describe("geometry that is not a number", () => {
     // silently, which is worse than not loading — geometry drawn in the wrong
     // place gets cut in the wrong place.
     const doc = new CADDocument({ width: 200, height: 160 });
-    applyFile(doc, file([line("ok", 0, 0, 50, 0), { type: "line", id: "nul", a: { x: null, y: 0 }, b: { x: 50, y: 40 }, layerId: "layer-0" }]));
+    applyFile(
+      doc,
+      file([
+        line("ok", 0, 0, 50, 0),
+        { type: "line", id: "nul", a: { x: null, y: 0 }, b: { x: 50, y: 40 }, layerId: "layer-0" },
+      ]),
+    );
     expect(ids(doc)).toEqual(["ok"]);
   });
 
@@ -145,7 +181,17 @@ describe("geometry that is not a number", () => {
       doc,
       file([
         line("ok", 0, 0, 50, 0),
-        { type: "polyline", id: "deep", points: [{ x: 0, y: 0 }, { x: 10, y: null }], vertexIds: ["v1", "v2"], closed: false, layerId: "layer-0" },
+        {
+          type: "polyline",
+          id: "deep",
+          points: [
+            { x: 0, y: 0 },
+            { x: 10, y: null },
+          ],
+          vertexIds: ["v1", "v2"],
+          closed: false,
+          layerId: "layer-0",
+        },
       ]),
     );
     expect(ids(doc)).toEqual(["ok"]);
@@ -166,8 +212,24 @@ describe("geometry that is not a number", () => {
       file([
         line("a", 0, 0, 50, 0),
         { type: "circle", id: "b", center: { x: 30, y: 30 }, radius: 12, layerId: "layer-0" },
-        { type: "polyline", id: "c", points: [{ x: 0, y: 0 }, { x: 10, y: 5 }], vertexIds: ["v1", "v2"], closed: false, layerId: "layer-0" },
-        { type: "rectangle", id: "d", p0: { x: 0, y: 0 }, p1: { x: 20, y: 10 }, layerId: "layer-0" },
+        {
+          type: "polyline",
+          id: "c",
+          points: [
+            { x: 0, y: 0 },
+            { x: 10, y: 5 },
+          ],
+          vertexIds: ["v1", "v2"],
+          closed: false,
+          layerId: "layer-0",
+        },
+        {
+          type: "rectangle",
+          id: "d",
+          p0: { x: 0, y: 0 },
+          p1: { x: 20, y: 10 },
+          layerId: "layer-0",
+        },
       ]),
     );
     expect(ids(doc)).toEqual(["a", "b", "c", "d"]);
@@ -181,7 +243,9 @@ describe("geometry that is not a number", () => {
     // that entity would start being dropped on load — so this fails first.
     const bad: string[] = [];
     const files = import.meta.glob("../examples/*.rcam", {
-      eager: true, query: "?raw", import: "default",
+      eager: true,
+      query: "?raw",
+      import: "default",
     }) as Record<string, string>;
     // Without this the test passes by finding no files at all — the glob
     // resolving to nothing looks exactly like every example being clean.

@@ -17,12 +17,62 @@ import type { Page } from "@playwright/test";
 
 /** Minimal headerless DXF: a 2 × 1 unit rectangle. No $INSUNITS anywhere. */
 const UNITLESS_DXF = [
-  0, "SECTION", 2, "ENTITIES",
-  0, "LINE", 8, "0", 10, 0, 20, 0, 11, 2, 21, 0,
-  0, "LINE", 8, "0", 10, 2, 20, 0, 11, 2, 21, 1,
-  0, "LINE", 8, "0", 10, 2, 20, 1, 11, 0, 21, 1,
-  0, "LINE", 8, "0", 10, 0, 20, 1, 11, 0, 21, 0,
-  0, "ENDSEC", 0, "EOF",
+  0,
+  "SECTION",
+  2,
+  "ENTITIES",
+  0,
+  "LINE",
+  8,
+  "0",
+  10,
+  0,
+  20,
+  0,
+  11,
+  2,
+  21,
+  0,
+  0,
+  "LINE",
+  8,
+  "0",
+  10,
+  2,
+  20,
+  0,
+  11,
+  2,
+  21,
+  1,
+  0,
+  "LINE",
+  8,
+  "0",
+  10,
+  2,
+  20,
+  1,
+  11,
+  0,
+  21,
+  1,
+  0,
+  "LINE",
+  8,
+  "0",
+  10,
+  0,
+  20,
+  1,
+  11,
+  0,
+  21,
+  0,
+  0,
+  "ENDSEC",
+  0,
+  "EOF",
 ].join("\n");
 
 async function bootBlankProject(page: Page): Promise<void> {
@@ -104,9 +154,8 @@ test("dismissing the prompt imports nothing rather than guessing", async ({ page
   expect(
     await page.evaluate(
       (originId) =>
-        (window as any).__app.project.doc.entities.filter(
-          (e: { id: string }) => e.id !== originId,
-        ).length,
+        (window as any).__app.project.doc.entities.filter((e: { id: string }) => e.id !== originId)
+          .length,
       ORIGIN_ENTITY_ID,
     ),
   ).toBe(0);
@@ -116,9 +165,8 @@ test("dismissing the prompt imports nothing rather than guessing", async ({ page
   expect(
     await page.evaluate(
       (originId) =>
-        (window as any).__app.project.doc.entities.filter(
-          (e: { id: string }) => e.id !== originId,
-        ).length,
+        (window as any).__app.project.doc.entities.filter((e: { id: string }) => e.id !== originId)
+          .length,
       ORIGIN_ENTITY_ID,
     ),
   ).toBe(4);

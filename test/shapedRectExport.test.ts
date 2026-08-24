@@ -55,7 +55,10 @@ function ringOf(entities: { type: string }[]): { x: number; y: number }[] {
       const span = (((e.endAngle - e.startAngle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       for (let k = 0; k <= 24; k++) {
         const a = e.startAngle + (span * k) / 24;
-        pts.push({ x: e.center.x + e.radius * Math.cos(a), y: e.center.y + e.radius * Math.sin(a) });
+        pts.push({
+          x: e.center.x + e.radius * Math.cos(a),
+          y: e.center.y + e.radius * Math.sin(a),
+        });
       }
     } else if (e instanceof PolylineEntity) pts.push(...e.points.map((p) => ({ ...p })));
   }

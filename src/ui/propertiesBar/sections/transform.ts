@@ -25,7 +25,13 @@
  * which says the same thing without the mutable field.
  */
 
-import { applyFlipH, applyFlipV, applyRotate, applyScale, selectionBounds } from "../../../core/transform";
+import {
+  applyFlipH,
+  applyFlipV,
+  applyRotate,
+  applyScale,
+  selectionBounds,
+} from "../../../core/transform";
 import type { CADDocument, GroupDef } from "../../../model/document";
 import type { Bounds, Entity } from "../../../model/entities";
 import { type LengthCodec, lengthCodec } from "../lengthCodec";

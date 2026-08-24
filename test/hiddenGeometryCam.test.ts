@@ -69,8 +69,7 @@ function twoHoles(hide: "none" | "entity" | "layer"): {
 }
 
 /** Does the program command any motion at this X? */
-const cutsAtX = (gcode: string, x: number): boolean =>
-  new RegExp(`X${x}(\\D|$)`, "m").test(gcode);
+const cutsAtX = (gcode: string, x: number): boolean => new RegExp(`X${x}(\\D|$)`, "m").test(gcode);
 
 describe("mill output", () => {
   test("both holes are drilled when nothing is hidden", () => {

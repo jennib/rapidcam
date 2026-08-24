@@ -61,7 +61,8 @@ describe("SVG elliptical arc import", () => {
     const m2 = arcMid(cw as ArcEntity);
     // The two centres are the two solutions, mirrored about the chord: one arc
     // must pass on each side of it. The chord runs (10,50)→(50,90) in world mm.
-    const side = (p: { x: number; y: number }) => Math.sign((50 - 10) * (p.y - 50) - (90 - 50) * (p.x - 10));
+    const side = (p: { x: number; y: number }) =>
+      Math.sign((50 - 10) * (p.y - 50) - (90 - 50) * (p.x - 10));
     expect(side(m1)).toBe(-side(m2));
     expect(side(m1)).not.toBe(0);
   });

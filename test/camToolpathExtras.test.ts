@@ -174,4 +174,3 @@ test("getAssociatedOperations matches operations by entityIds, islandIds, and re
   expect(getAssociatedOperations(ops, ["e2", "e3"]).map((o) => o.id)).toEqual(["op1", "op2"]);
   expect(getAssociatedOperations(ops, ["e99"])).toEqual([]);
 });
-

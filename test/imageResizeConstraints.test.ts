@@ -31,9 +31,7 @@ function allow(
 
 /** Pin a point of any entity to an absolute position. */
 function pin(doc: CADDocument, entityId: string, key: string, x: number, y: number) {
-  doc.addConstraint(
-    makeConstraint("fixedPoint", { points: [{ entityId, key }], params: [x, y] }),
-  );
+  doc.addConstraint(makeConstraint("fixedPoint", { points: [{ entityId, key }], params: [x, y] }));
 }
 
 test("scale fit: pinning two corners resizes the image uniformly onto them", () => {

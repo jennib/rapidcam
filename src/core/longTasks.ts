@@ -149,7 +149,12 @@ export function installLongTaskWatch(): void {
     const obs = new PerformanceObserver((list) => {
       for (const e of list.getEntries()) {
         if (e.duration < THRESHOLD_MS) continue;
-        record(attribute(e.startTime, e.startTime + e.duration), e.duration, e.startTime, "longtask");
+        record(
+          attribute(e.startTime, e.startTime + e.duration),
+          e.duration,
+          e.startTime,
+          "longtask",
+        );
       }
     });
     obs.observe({ type: "longtask", buffered: true });

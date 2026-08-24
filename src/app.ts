@@ -36,11 +36,7 @@ import { type Dimension, dimensionHitDistance, dimensionLayout } from "./model/d
 import { builtinContext, CADDocument, docGeo, ORIGIN_ENTITY_ID } from "./model/document";
 import type { Bounds, Entity, EntityId } from "./model/entities";
 import { varMap } from "./model/variables";
-import {
-  type AppCommandContext,
-  type ChordHit,
-  chordForEvent,
-} from "./shell/appCommands";
+import { type AppCommandContext, type ChordHit, chordForEvent } from "./shell/appCommands";
 import { Clipboard } from "./shell/clipboard";
 import {
   CONTEXT_MENU_LAYOUT,
@@ -392,8 +388,12 @@ export class App {
       (dim, v, expr) => this.commitDimValue(dim, v, expr),
       this.generatorPreviewSink,
     );
-    this.statusBar = new StatusBar(dom.statusbar, this.doc, this.snapEngine, this.requestRender, () =>
-      this.selectUnderDefined(),
+    this.statusBar = new StatusBar(
+      dom.statusbar,
+      this.doc,
+      this.snapEngine,
+      this.requestRender,
+      () => this.selectUnderDefined(),
     );
     this.statusBar.setHint(TOOL_HINTS[this.tools.active.id] ?? "");
     // After the status bar, design tree and renderer exist: the sinks read them
@@ -587,7 +587,11 @@ export class App {
   /** Recompute the flat laser overlay now (cut-path geometry → renderer). */
   private computeLaserPreview(): void {
     if (!this.laserPreviewVisible) return;
-    this.renderer.laserPreview = laserPreviewPaths(this.doc.operations, this.doc, getPostFor("laser"));
+    this.renderer.laserPreview = laserPreviewPaths(
+      this.doc.operations,
+      this.doc,
+      getPostFor("laser"),
+    );
     this.requestRender();
   }
 

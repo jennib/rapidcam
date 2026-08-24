@@ -229,7 +229,11 @@ test("a REST rough is credited only inside its mask, never as full coverage", ()
   // ordinary full-coverage rough. The old model could not tell them apart —
   // it stamped the rest pass everywhere its opening reached.
   const asRest = roughOp([ent.id], {
-    id: "small", diameter: 3, depth: -DEPTH, stepdown: 0.5, restToolDiameter: 12,
+    id: "small",
+    diameter: 3,
+    depth: -DEPTH,
+    stepdown: 0.5,
+    restToolDiameter: 12,
   });
   const asFull = roughOp([ent.id], { id: "small", diameter: 3, depth: -DEPTH, stepdown: 0.5 });
 

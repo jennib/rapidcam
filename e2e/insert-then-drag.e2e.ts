@@ -43,8 +43,10 @@ test("insert a box from the menu, then drag it", async ({ page }) => {
   expect(state.entities).toBeGreaterThan(1);
   // The regression, stated directly: a document with no constraints must not
   // report zero freedom. dof === 0 here is what made the box immovable.
-  expect(state.dof, "the insert must re-solve, or the drag gate reads a stale result")
-    .toBeGreaterThan(0);
+  expect(
+    state.dof,
+    "the insert must re-solve, or the drag gate reads a stale result",
+  ).toBeGreaterThan(0);
 
   // Now actually drag it, from a point on real geometry.
   const grab = await page.evaluate(() => {

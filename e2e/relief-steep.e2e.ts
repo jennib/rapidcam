@@ -80,7 +80,10 @@ test("ticking the steep pass persists it and posts contour passes", async ({ pag
   await stepover.fill("0.5");
   await stepover.blur();
   await row.locator("input[type=checkbox]").check();
-  await page.locator(".tp-dialog button", { hasText: /^Apply$/ }).first().click();
+  await page
+    .locator(".tp-dialog button", { hasText: /^Apply$/ })
+    .first()
+    .click();
   await expect(page.locator(".tp-dialog")).toHaveCount(0);
 
   const saved = await page.evaluate(() => {

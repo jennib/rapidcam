@@ -85,7 +85,11 @@ export class BezierTool implements Tool {
         // A typed chord end is already exact — take it over the click position,
         // which is also what the preview has been showing.
         const typed = this.typedLen !== null || this.typedAngle !== null;
-        this.setChordEnd(typed ? this.chordEnd(p) : p, typed ? null : (e.snap?.key ? e.snap : null), ctx);
+        this.setChordEnd(
+          typed ? this.chordEnd(p) : p,
+          typed ? null : e.snap?.key ? e.snap : null,
+          ctx,
+        );
         break;
       }
 

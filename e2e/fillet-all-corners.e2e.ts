@@ -33,8 +33,8 @@ test("Shift-drag rounds every corner of the rectangle", async ({ page }) => {
 
   await page.evaluate(() => (window as any).__app.tools.activate("fillet"));
 
-  const from = await toPx({ x: 40, y: 30 });   // bottom-left corner
-  const to = await toPx({ x: 50, y: 40 });     // drag out ~14mm => radius
+  const from = await toPx({ x: 40, y: 30 }); // bottom-left corner
+  const to = await toPx({ x: 50, y: 40 }); // drag out ~14mm => radius
   await page.keyboard.down("Shift");
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();

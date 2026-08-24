@@ -276,7 +276,7 @@ export function openToolLibraryDialog(unit: Unit): void {
       get: () => number | undefined,
       set: (v: number) => void,
       live = false,
-      unitConv?: "len" | "feed"
+      unitConv?: "len" | "feed",
     ) => {
       const inp = document.createElement("input");
       inp.type = "number";

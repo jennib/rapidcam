@@ -251,10 +251,14 @@ export class LayersBar {
         // objects (it used to be counted, and then deleted).
         const entsOnLayer = this.doc.entitiesOnLayer(layer.id);
         if (entsOnLayer.length > 0) {
-          const ops = getAssociatedOperations(this.doc.operations, entsOnLayer.map((e) => e.id));
-          const opsNote = ops.length > 0
-            ? `\n\nWarning: ${entsOnLayer.length > 1 ? "Objects on this layer are" : "An object on this layer is"} associated with toolpath${ops.length > 1 ? "s" : ""}:\n${[...new Set(ops.map((o) => o.name))].map((n) => `• ${n}`).join("\n")}`
-            : "";
+          const ops = getAssociatedOperations(
+            this.doc.operations,
+            entsOnLayer.map((e) => e.id),
+          );
+          const opsNote =
+            ops.length > 0
+              ? `\n\nWarning: ${entsOnLayer.length > 1 ? "Objects on this layer are" : "An object on this layer is"} associated with toolpath${ops.length > 1 ? "s" : ""}:\n${[...new Set(ops.map((o) => o.name))].map((n) => `• ${n}`).join("\n")}`
+              : "";
           const ok = await confirmDialog({
             title: "Delete layer?",
             message: `Layer "${layer.name}" contains ${entsOnLayer.length} object${entsOnLayer.length > 1 ? "s" : ""}.\nDeleting the layer deletes them too.${opsNote}`,
@@ -409,9 +413,14 @@ export class LayersBar {
 
     const second = line();
     second.append(
-      num(String(recipe.laserPasses), "38px", "How many times the beam re-traces each path", (v) => {
-        recipe.laserPasses = Math.max(1, Math.round(v));
-      }),
+      num(
+        String(recipe.laserPasses),
+        "38px",
+        "How many times the beam re-traces each path",
+        (v) => {
+          recipe.laserPasses = Math.max(1, Math.round(v));
+        },
+      ),
       unitTag(recipe.laserPasses === 1 ? "pass" : "passes"),
     );
 

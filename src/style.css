@@ -93,7 +93,6 @@ body {
   flex: 0 0 auto;
 }
 
-
 .field-group {
   display: flex;
   align-items: center;
@@ -1144,8 +1143,10 @@ button.cbtn.solve {
   z-index: 10;
   font-size: 14px;
   font-weight: 500;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-  transition: background 0.15s, border-color 0.15s;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 .floating-view-btn:hover {
   background: var(--accent-dim);
@@ -1835,7 +1836,9 @@ button.cbtn.solve {
   border-left-width: 3px;
   border-radius: 8px;
   box-shadow: 0 4px 16px rgb(0 0 0 / 45%);
-  font: 13px/1.5 system-ui, sans-serif;
+  font:
+    13px / 1.5 system-ui,
+    sans-serif;
 }
 
 .error-notice-text {
@@ -2864,7 +2867,7 @@ button.btn.btn-primary:hover:not(:disabled) {
 /* The design-tree toggle opens a panel rather than a tool: give its icon the
    brand green so it reads as "tree" and stands apart from the neutral tools. */
 #design-tree-toggle {
-  color: #5DCAA5;
+  color: #5dcaa5;
 }
 
 body.design-tree-open #design-tree-toggle {
@@ -3145,7 +3148,9 @@ body.design-tree-open #design-tree-toggle {
   max-height: 88vh !important;
   border-radius: 10px !important;
   overflow: hidden !important;
-  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--border) !important;
+  box-shadow:
+    0 28px 90px rgba(0, 0, 0, 0.8),
+    0 0 0 1px var(--border) !important;
   display: flex !important;
   flex-direction: column !important;
 }
@@ -3459,10 +3464,18 @@ body.design-tree-open #design-tree-toggle {
   height: 15px;
 }
 
-.help-callout-tip .help-callout-icon { color: #34d399; }
-.help-callout-note .help-callout-icon { color: #60a5fa; }
-.help-callout-warning .help-callout-icon { color: #fbbf24; }
-.help-callout-best-practice .help-callout-icon { color: #a78bfa; }
+.help-callout-tip .help-callout-icon {
+  color: #34d399;
+}
+.help-callout-note .help-callout-icon {
+  color: #60a5fa;
+}
+.help-callout-warning .help-callout-icon {
+  color: #fbbf24;
+}
+.help-callout-best-practice .help-callout-icon {
+  color: #a78bfa;
+}
 
 .help-callout-title {
   font-weight: 600;
@@ -3704,7 +3717,6 @@ body.design-tree-open #design-tree-toggle {
   align-items: center;
   gap: 6px;
 }
-
 
 /* Caption under the toolpath Type field. Deliberately small and muted: the
    dialog already scrolls, so this earns its two lines by being the only place
@@ -3963,4 +3975,3 @@ body.design-tree-open #design-tree-toggle {
     padding: 0 6px;
   }
 }
-

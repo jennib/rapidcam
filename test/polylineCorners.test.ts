@@ -110,7 +110,11 @@ describe("away from 90°, a radius and a setback are different numbers", () => {
   // got wrong: `cornerSetback` is what every fit check and clamp goes through.
   const wedgeAt = (deg: number) => {
     const a = (deg * Math.PI) / 180;
-    return cornerWedge({ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100 * Math.cos(a), y: 100 * Math.sin(a) })!;
+    return cornerWedge(
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100 * Math.cos(a), y: 100 * Math.sin(a) },
+    )!;
   };
 
   it("a fillet's setback is r/tan(θ/2); a chamfer's is the value itself", () => {
@@ -145,7 +149,8 @@ describe("away from 90°, a radius and a setback are different numbers", () => {
     const arcs = parts.filter((p) => p.kind === "arc");
     expect(arcs).toHaveLength(3);
     const distToLine = (p: { x: number; y: number }, a: typeof p, b: typeof p) =>
-      Math.abs((b.x - a.x) * (a.y - p.y) - (a.x - p.x) * (b.y - a.y)) / Math.hypot(b.x - a.x, b.y - a.y);
+      Math.abs((b.x - a.x) * (a.y - p.y) - (a.x - p.x) * (b.y - a.y)) /
+      Math.hypot(b.x - a.x, b.y - a.y);
     for (const arc of arcs) {
       if (arc.kind !== "arc") continue;
       // Distance to the NEAREST two legs must both equal the radius.
@@ -352,10 +357,16 @@ describe("the rest of the entity keeps up", () => {
       }
     };
 
-    expect(count(() => big.distanceTo({ x: 7, y: 3 })), "sharp: no corner work").toBe(0);
+    expect(
+      count(() => big.distanceTo({ x: 7, y: 3 })),
+      "sharp: no corner work",
+    ).toBe(0);
     big.setCornerValue(3, 0.2);
     // One shaped vertex: one wedge (built twice — once to clamp, once to cut).
-    expect(count(() => big.distanceTo({ x: 7, y: 3 })), "one corner").toBeLessThanOrEqual(4);
+    expect(
+      count(() => big.distanceTo({ x: 7, y: 3 })),
+      "one corner",
+    ).toBeLessThanOrEqual(4);
     // Positive control: it really does scale with the corners, so the assertion
     // above is measuring something rather than a path that never runs.
     big.setAllCornerValues(0.2);

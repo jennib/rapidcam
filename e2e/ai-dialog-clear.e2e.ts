@@ -35,7 +35,9 @@ async function tallestActionButton(dialog: ReturnType<Page["locator"]>): Promise
   const heights = await Promise.all(
     names.map(async (n) => {
       const b = dialog.getByRole("button", { name: n, exact: true });
-      return (await b.count()) && (await b.isVisible()) ? ((await b.boundingBox())?.height ?? 0) : 0;
+      return (await b.count()) && (await b.isVisible())
+        ? ((await b.boundingBox())?.height ?? 0)
+        : 0;
     }),
   );
   return Math.max(...heights);
@@ -79,8 +81,7 @@ test("live: the action row keeps every button label on one line", async ({ page 
   await expect(dialog.getByRole("button", { name: /Copy Error Report/ })).toBeVisible();
 
   const threeButtons = await tallestActionButton(dialog);
-  expect(
-    threeButtons,
-    "a button grew taller once the third appeared — its label is wrapping",
-  ).toBe(twoButtons);
+  expect(threeButtons, "a button grew taller once the third appeared — its label is wrapping").toBe(
+    twoButtons,
+  );
 });

@@ -106,8 +106,7 @@ export function rotaryWrapHint(doc: CADDocument, pxPerMM: number): RotaryWrapHin
   const substituted = rotaryOutput(doc) === "linear-substitute";
   const axisLabel = substituted ? `${wrapAxis.toUpperCase()} (surface mm)` : settings.axisWord;
   const legend =
-    `${axisLabel} ⟳ Ø${len(settings.diameter)} · ` +
-    `360° = ${len(circ)} · length ${len(length)}`;
+    `${axisLabel} ⟳ Ø${len(settings.diameter)} · ` + `360° = ${len(circ)} · length ${len(length)}`;
 
   const turns = span / circ;
   const warning =

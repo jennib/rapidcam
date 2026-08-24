@@ -162,7 +162,8 @@ export function createGcodeBlockEditor(opts: {
     // `wrap="off"` keeps one logical line on one visual row, which is what makes
     // this arithmetic correct.
     const cs = getComputedStyle(ta);
-    const lineHeight = Number.parseFloat(cs.lineHeight) || Number.parseFloat(cs.fontSize) * 1.5 || 16;
+    const lineHeight =
+      Number.parseFloat(cs.lineHeight) || Number.parseFloat(cs.fontSize) * 1.5 || 16;
     const target = (line - 1) * lineHeight - ta.clientHeight / 2 + lineHeight / 2;
     ta.scrollTop = Math.max(0, target);
   };

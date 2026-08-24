@@ -13,11 +13,7 @@ import { generateGCode } from "../src/cam/gcode";
 import { GENERATORS, runGenerator } from "../src/generators/index";
 
 /** Mill op literal over `entityIds` with an explicit tool diameter. */
-function op(
-  entityIds: string[],
-  diameter: number,
-  over: Partial<CAMOperation> = {},
-): CAMOperation {
+function op(entityIds: string[], diameter: number, over: Partial<CAMOperation> = {}): CAMOperation {
   return {
     ...DEFAULTS,
     id: "cam-mach-1",
@@ -212,7 +208,7 @@ test("hairline pocket (6.35mm hole with 6mm tool) flags as a tight fit", () => {
   );
   doc.add(circle);
   doc.operations.push(op([circle.id], 6, { type: "pocket", name: "Quarter Inch Hole" }));
-  
+
   const findings = checkMachinability(doc);
   expect(findings).toHaveLength(1);
   expect(findings[0].message).toContain("1 feature region is a 'hairline' fit");
@@ -230,7 +226,7 @@ test("standard pocket (8mm hole with 6mm tool) passes clean", () => {
   );
   doc.add(circle);
   doc.operations.push(op([circle.id], 6, { type: "pocket" }));
-  
+
   const findings = checkMachinability(doc);
   expect(findings).toHaveLength(0);
 });
@@ -248,7 +244,7 @@ test("100mm x 6.35mm slot with 6mm tool passes clean (long path is not hairline)
   );
   doc.add(slot);
   doc.operations.push(op([slot.id], 6, { type: "pocket" }));
-  
+
   const findings = checkMachinability(doc);
   expect(findings).toHaveLength(0);
 });

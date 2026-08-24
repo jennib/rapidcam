@@ -17,16 +17,32 @@ const doc = (entities: unknown[]) =>
     layers: [{ id: "layer-0", name: "Default", color: "#cdd2da", visible: true, locked: false }],
     activeLayerId: "layer-0",
     entities,
-    constraints: [], dimensions: [], variables: [], bindings: [], patterns: [], operations: [],
+    constraints: [],
+    dimensions: [],
+    variables: [],
+    bindings: [],
+    patterns: [],
+    operations: [],
   });
 
 const TEXT = {
-  type: "text", id: "t1", text: "Ao", fontId: "roboto-regular", sizeMM: 20,
-  position: { x: 20, y: 60 }, angle: 0, isConstruction: false, layerId: "layer-0",
+  type: "text",
+  id: "t1",
+  text: "Ao",
+  fontId: "roboto-regular",
+  sizeMM: 20,
+  position: { x: 20, y: 60 },
+  angle: 0,
+  isConstruction: false,
+  layerId: "layer-0",
 };
 const CIRCLE = {
-  type: "circle", id: "c1", center: { x: 100, y: 60 }, radius: 15,
-  isConstruction: false, layerId: "layer-0",
+  type: "circle",
+  id: "c1",
+  center: { x: 100, y: 60 },
+  radius: 15,
+  isConstruction: false,
+  layerId: "layer-0",
 };
 
 const kinds = (page: import("@playwright/test").Page) =>
@@ -72,7 +88,8 @@ test("the outlines land on the text, not at the origin", async ({ page }) => {
   const box = await page.evaluate(() => {
     const app = (window as any).__app;
     const xs: number[] = [];
-    for (const e of app.doc.entities) if (e.type === "polyline") for (const p of e.points) xs.push(p.x);
+    for (const e of app.doc.entities)
+      if (e.type === "polyline") for (const p of e.points) xs.push(p.x);
     return { min: Math.min(...xs), max: Math.max(...xs) };
   });
   expect(box.min).toBeGreaterThan(before.min.x - 1);
@@ -102,8 +119,22 @@ test("Join names the gap when the ends don't meet", async ({ page }) => {
   await openDoc(
     page,
     doc([
-      { type: "line", id: "l1", a: { x: 10, y: 20 }, b: { x: 60, y: 20 }, isConstruction: false, layerId: "layer-0" },
-      { type: "line", id: "l2", a: { x: 70, y: 20 }, b: { x: 70, y: 70 }, isConstruction: false, layerId: "layer-0" },
+      {
+        type: "line",
+        id: "l1",
+        a: { x: 10, y: 20 },
+        b: { x: 60, y: 20 },
+        isConstruction: false,
+        layerId: "layer-0",
+      },
+      {
+        type: "line",
+        id: "l2",
+        a: { x: 70, y: 20 },
+        b: { x: 70, y: 70 },
+        isConstruction: false,
+        layerId: "layer-0",
+      },
     ]),
   );
   await page.evaluate(() => {

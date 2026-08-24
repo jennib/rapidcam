@@ -96,8 +96,7 @@ function anchorIds(dim: DimSnapshot): string[] {
 function dims(page: Page): Promise<DimSnapshot[]> {
   return page.evaluate(
     () =>
-      (window as unknown as { __app: { doc: { dimensions: DimSnapshot[] } } }).__app.doc
-        .dimensions,
+      (window as unknown as { __app: { doc: { dimensions: DimSnapshot[] } } }).__app.doc.dimensions,
   );
 }
 

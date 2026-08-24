@@ -108,8 +108,7 @@ export class DimEditor {
       return "Value must be greater than zero"; // parsed fine, so it was <= 0
     };
     const solverRefused = (): string =>
-      commitFailureReason?.() ??
-      "That value can't be solved — the sketch may be over-constrained";
+      commitFailureReason?.() ?? "That value can't be solved — the sketch may be over-constrained";
 
     const commit = () => {
       if (this.el !== input) return; // guard against double-commit on blur after close
@@ -198,7 +197,11 @@ export class DimEditor {
    * editing the value, or when the editor closes. It never takes focus — the
    * input has to stay ready for the correction.
    */
-  private showError(container: HTMLElement, screenPos: { x: number; y: number }, msg: string): void {
+  private showError(
+    container: HTMLElement,
+    screenPos: { x: number; y: number },
+    msg: string,
+  ): void {
     this.clearError();
     const box = document.createElement("div");
     box.className = "dim-error";

@@ -54,8 +54,7 @@ function mixedContentLikely(base: string): boolean {
 }
 
 function unreachableMsg(base: string): string {
-  const head =
-    `Couldn't reach ncSender at ${base}. Make sure ncSender is running and the address is correct.`;
+  const head = `Couldn't reach ncSender at ${base}. Make sure ncSender is running and the address is correct.`;
   if (mixedContentLikely(base)) {
     return (
       `${head} This is a plain-http address on another machine, which your browser ` +
@@ -77,8 +76,8 @@ export async function testNcsenderConnection(
   if (!base) return { ok: false, error: "No ncSender address set." };
   try {
     // ncSender's frontend or API root should respond.
-    await timedFetch(fetchImpl, `${base}/api/gcode-files`, { method: "GET" }).catch(() => 
-      timedFetch(fetchImpl, `${base}/`, { method: "GET" })
+    await timedFetch(fetchImpl, `${base}/api/gcode-files`, { method: "GET" }).catch(() =>
+      timedFetch(fetchImpl, `${base}/`, { method: "GET" }),
     );
     return { ok: true };
   } catch (e) {
@@ -106,15 +105,19 @@ export async function sendToNcsender(
     // Use the file name the user wants, with .nc extension for good measure
     const filename = name.endsWith(".nc") ? name : `${name}.nc`;
     form.append("file", new Blob([gcode], { type: "application/octet-stream" }), filename);
-    
+
     const res = await timedFetch(fetchImpl, `${base}/api/gcode-files`, {
       method: "POST",
       body: form,
       // Omit Content-Type so browser sets the multipart boundary automatically
     });
-    
+
     if (!res.ok) {
-      return { ok: false, hint: "rejected", error: `ncSender rejected the program: status ${res.status}` };
+      return {
+        ok: false,
+        hint: "rejected",
+        error: `ncSender rejected the program: status ${res.status}`,
+      };
     }
     return { ok: true };
   } catch (e) {

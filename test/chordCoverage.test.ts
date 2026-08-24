@@ -89,10 +89,7 @@ describe("chord coverage", () => {
       .filter((c) => !doc.includes(captionLong(c.binding).replace(/\s+/g, "")))
       .map((c) => `${captionLong(c.binding)} (${c.commandId}, ${c.table} table)`);
 
-    expect(
-      undocumented,
-      `bound but undocumented:\n  ${undocumented.join("\n  ")}`,
-    ).toEqual([]);
+    expect(undocumented, `bound but undocumented:\n  ${undocumented.join("\n  ")}`).toEqual([]);
   });
 
   it("every Ctrl chord the docs name is actually bound", () => {

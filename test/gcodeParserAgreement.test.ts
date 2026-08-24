@@ -44,12 +44,13 @@ const CTX: LintContext = {
 const ROTARY = defaultRotarySettings(new CADDocument({ width: 200, height: 200 }));
 
 /** Number of position-resolved moves gcodeMotion finds. */
-const motionMoves = (g: string) =>
-  parseProgram(g).events.filter((e) => e.kind === "move").length;
+const motionMoves = (g: string) => parseProgram(g).events.filter((e) => e.kind === "move").length;
 
 /** Motion lines the rotary wrap emits. */
 const wrappedMoves = (g: string) =>
-  wrapGCode(g, ROTARY, {}).split("\n").filter((l) => /^G[0-3]\b/.test(l)).length;
+  wrapGCode(g, ROTARY, {})
+    .split("\n")
+    .filter((l) => /^G[0-3]\b/.test(l)).length;
 
 // The same four moves, written three ways a person might type them.
 const SPACED = ["G21", "G90", "G0 Z5", "G0 X120 Y10", "G1 Z-3 F300", "G1 X50 Y40 F600"];

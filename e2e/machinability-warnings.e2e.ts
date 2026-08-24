@@ -6,7 +6,7 @@ import { serializeDoc } from "../src/io/fileio";
 function makeDoc(): string {
   const doc = new CADDocument({ width: 300, height: 200 }, "mm");
   doc.stockThickness = 10;
-  
+
   // 6.35mm hole (hairline fit for a 6mm tool)
   const c1 = new PolylineEntity(
     Array.from({ length: 32 }, (_, i) => {

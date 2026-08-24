@@ -853,7 +853,8 @@ test("two identical box inserts: the second feature's group bbox does not overla
 
   const b1 = boundsOfIds(doc, first.group.entityIds);
   const b2 = boundsOfIds(doc, second.group.entityIds);
-  const overlap = b1.min.x < b2.max.x && b1.max.x > b2.min.x && b1.min.y < b2.max.y && b1.max.y > b2.min.y;
+  const overlap =
+    b1.min.x < b2.max.x && b1.max.x > b2.min.x && b1.min.y < b2.max.y && b1.max.y > b2.min.y;
   expect(overlap).toBe(false);
 });
 

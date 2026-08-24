@@ -19,7 +19,8 @@ const wrap = (inner: string): string =>
   `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 
 /** The eye outline both states share. */
-const EYE = '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.6"/>';
+const EYE =
+  '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.6"/>';
 
 export const STATE_ICONS = {
   /** Shown / visible. */
@@ -34,7 +35,9 @@ export const STATE_ICONS = {
       '<line x1="3" y1="21" x2="21" y2="3"/>',
   ),
   /** Locked: shackle closed. */
-  lock: wrap('<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  lock: wrap(
+    '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  ),
   /** Unlocked: shackle swung open to the right. */
   unlock: wrap(
     '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',

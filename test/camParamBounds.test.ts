@@ -51,13 +51,22 @@ describe("CAM clamp bounds vs the published schema", () => {
       const signFlipped = key === "depth" || key === "stepdown";
 
       if (min !== undefined && !signFlipped)
-        expect(lo, `${key}: clamp min ${lo} is below schema minimum ${min}`).toBeGreaterThanOrEqual(min);
+        expect(lo, `${key}: clamp min ${lo} is below schema minimum ${min}`).toBeGreaterThanOrEqual(
+          min,
+        );
       if (exMin !== undefined && !signFlipped)
-        expect(lo, `${key}: clamp min ${lo} must exceed schema exclusiveMinimum ${exMin}`).toBeGreaterThan(exMin);
+        expect(
+          lo,
+          `${key}: clamp min ${lo} must exceed schema exclusiveMinimum ${exMin}`,
+        ).toBeGreaterThan(exMin);
       if (max !== undefined)
-        expect(hi, `${key}: clamp max ${hi} exceeds schema maximum ${max}`).toBeLessThanOrEqual(max);
+        expect(hi, `${key}: clamp max ${hi} exceeds schema maximum ${max}`).toBeLessThanOrEqual(
+          max,
+        );
       if (p.type === "integer")
-        expect(Number.isInteger(lo), `${key}: schema says integer, clamp min ${lo} is not`).toBe(true);
+        expect(Number.isInteger(lo), `${key}: schema says integer, clamp min ${lo} is not`).toBe(
+          true,
+        );
     });
   }
 });

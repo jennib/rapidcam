@@ -10,7 +10,9 @@ describe("Point on Line solver behavior", () => {
     const doc = new CADDocument({ width: 400, height: 400 });
 
     // Line A (Reference): Horizontal line from (50, 108.153) to (80, 108.153)
-    const lineA = doc.add(new LineEntity({ x: 50, y: 108.153 }, { x: 80, y: 108.153 })) as LineEntity;
+    const lineA = doc.add(
+      new LineEntity({ x: 50, y: 108.153 }, { x: 80, y: 108.153 }),
+    ) as LineEntity;
     doc.addConstraint(makeConstraint("horizontal", { entities: [lineA.id] }));
     doc.addDimension(
       makeDimension("distance", {

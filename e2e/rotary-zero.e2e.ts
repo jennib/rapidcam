@@ -33,7 +33,10 @@ test("Rotary Z0: New Project sets centre-zero; Machine Settings reflects and edi
   // The Rotary Z0 row is hidden until a rotary machine is chosen.
   const zeroRow = npd.locator(".tp-field", { hasText: "Rotary Z0" });
   await expect(zeroRow).toBeHidden();
-  await npd.locator(".tp-field", { hasText: "Machine type" }).locator("select").selectOption("mill-rotary");
+  await npd
+    .locator(".tp-field", { hasText: "Machine type" })
+    .locator("select")
+    .selectOption("mill-rotary");
   await expect(zeroRow).toBeVisible();
 
   // Choose centre-zero and create the project.
@@ -42,13 +45,18 @@ test("Rotary Z0: New Project sets centre-zero; Machine Settings reflects and edi
   await expect(npd).toHaveCount(0);
 
   // The choice landed on the document (what export/send read).
-  expect(await rotary(page)).toMatchObject({ machineKind: "mill-rotary", rotary: { zero: "center" } });
+  expect(await rotary(page)).toMatchObject({
+    machineKind: "mill-rotary",
+    rotary: { zero: "center" },
+  });
 
   // Machine Settings must show the same value, and be able to switch it back.
   await page.locator("#topbar").getByRole("button", { name: "Settings" }).click();
   const settings = page.locator(".post-settings-dialog");
   await expect(settings).toBeVisible();
-  const zeroSelect = settings.locator(".post-settings-field", { hasText: "Zero reference (Z0)" }).locator("select");
+  const zeroSelect = settings
+    .locator(".post-settings-field", { hasText: "Zero reference (Z0)" })
+    .locator("select");
   await expect(zeroSelect).toHaveValue("center");
 
   await zeroSelect.selectOption("surface");

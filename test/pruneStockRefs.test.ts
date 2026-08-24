@@ -85,9 +85,7 @@ describe("stock references survive unrelated deletes", () => {
         entities: [unrelated.id],
       }),
     );
-    doc.addDimension(
-      makeDimension("radius", { entities: [unrelated.id], value: 5, offset: 0 }),
-    );
+    doc.addDimension(makeDimension("radius", { entities: [unrelated.id], value: 5, offset: 0 }));
 
     doc.remove(unrelated);
     expect(doc.constraints, "constraint on deleted geometry").toHaveLength(0);

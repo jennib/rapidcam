@@ -215,9 +215,9 @@ test("a flat field has nothing to rest machine, whatever the tools", () => {
     { widthMM: 40, heightMM: 40, lineIntervalMM: 1.2, dotPitchMM: 1.2, gamma: 1, tone: "encoded" },
   );
   for (const toolType of ["end-mill", "ball-nose", "v-bit"] as const)
-    expect(reliefRest(flat, roughOp([], { diameter: 3, toolType, restToolDiameter: 6 }), 10, 2).kind).toBe(
-      "clear",
-    );
+    expect(
+      reliefRest(flat, roughOp([], { diameter: 3, toolType, restToolDiameter: 6 }), 10, 2).kind,
+    ).toBe("clear");
 });
 
 test("reliefRest refuses a previous tool that is not larger, and is off at 0", () => {
@@ -244,8 +244,10 @@ test("a bigger threshold masks strictly fewer cells", () => {
     for (let x = 0; x < W; x++) {
       const mx = (x / W) * MM;
       let z = 10;
-      if (mx > 8 && mx < 13) z = 8; // 2mm deep
-      else if (mx > 24 && mx < 29) z = 5; // 5mm deep
+      if (mx > 8 && mx < 13)
+        z = 8; // 2mm deep
+      else if (mx > 24 && mx < 29)
+        z = 5; // 5mm deep
       else if (mx > 40 && mx < 45) z = 1; // 9mm deep
       data[y * W + x] = z / 10;
     }

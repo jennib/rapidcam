@@ -456,7 +456,12 @@ export function reliefStockFloor(
     const pitch = Math.max(0.05, (op.stepover > 0 ? op.stepover : DEFAULTS.stepover) * op.diameter);
     const coarse = rasterField(grid, enc.field(pitch, pitch));
     if (coarse.rows.length === 0) continue;
-    const swept = toolSweptFloor(coarse, { toolType: op.toolType, diameter: op.diameter }, maxDepth, allowance);
+    const swept = toolSweptFloor(
+      coarse,
+      { toolType: op.toolType, diameter: op.diameter },
+      maxDepth,
+      allowance,
+    );
     // A REST rough cuts only inside its own mask, so it may only be credited
     // there. Modelling it as full coverage credits removal that never happened
     // wherever the earlier, bigger tool had already reached — the finish then

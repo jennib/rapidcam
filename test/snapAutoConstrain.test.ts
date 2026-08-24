@@ -75,9 +75,7 @@ describe("autoJoin on an intersection", () => {
     // `entities` is the TARGET side; constraintEntityIds would also include the
     // circle itself (it owns the constrained point), which is not what is
     // being asserted here.
-    expect(doc.constraints.flatMap((c) => c.entities).sort()).toEqual(
-      [vert.id, horiz.id].sort(),
-    );
+    expect(doc.constraints.flatMap((c) => c.entities).sort()).toEqual([vert.id, horiz.id].sort());
 
     // The point of the exercise: move a line and the centre FOLLOWS.
     //

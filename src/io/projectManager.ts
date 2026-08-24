@@ -542,10 +542,7 @@ export class ProjectManager {
    * on a user-initiated save. `interactive: false` from the autosave path asks
    * the question but never opens a prompt the user did not ask for.
    */
-  private async canWriteTo(
-    handle: FileSystemFileHandle,
-    interactive: boolean,
-  ): Promise<boolean> {
+  private async canWriteTo(handle: FileSystemFileHandle, interactive: boolean): Promise<boolean> {
     // Not in every browser that has showSaveFilePicker; absent means unrestricted.
     const h = handle as FileSystemFileHandle & {
       queryPermission?: (d: { mode: string }) => Promise<PermissionState>;
@@ -973,8 +970,7 @@ export class ProjectManager {
         const choice = await chooseImportScale({
           displayUnit: this.doc.displayUnit,
           title: "How big is this SVG?",
-          intro:
-            `“${file.name}” has no width or height, so RapidCAM can't tell how big it is.`,
+          intro: `“${file.name}” has no width or height, so RapidCAM can't tell how big it is.`,
           bounds,
           options: recommendSvgScale(bounds, this.doc.canvas),
         });

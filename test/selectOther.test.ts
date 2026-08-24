@@ -78,10 +78,7 @@ describe("the picker", () => {
     const h = host();
     showSelectOther(h, { x: 50, y: 50 }, cands, { onHighlight() {}, onPick() {} });
     const rows = h.querySelectorAll(".select-other-row");
-    expect([...rows].map((r) => r.textContent)).toEqual([
-      "Line 120.00 mm",
-      "Circle ⌀80.00 mm",
-    ]);
+    expect([...rows].map((r) => r.textContent)).toEqual(["Line 120.00 mm", "Circle ⌀80.00 mm"]);
     expect(h.querySelector(".select-other-title")?.textContent).toContain("2");
   });
 

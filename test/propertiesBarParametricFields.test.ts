@@ -96,7 +96,12 @@ describe("text size and angle", () => {
     const t = new TextEntity("hi", "sans", 10, { x: 0, y: 0 }, 0);
     // The solver throws on a scalar key the entity does not declare, so the
     // binding above is only legal because these exist.
-    expect(t.dofScalars().map((s) => s.key).sort()).toEqual(["angle", "size"]);
+    expect(
+      t
+        .dofScalars()
+        .map((s) => s.key)
+        .sort(),
+    ).toEqual(["angle", "size"]);
 
     t.setScalar("size", 25);
     expect(t.sizeMM).toBe(25);
@@ -149,7 +154,14 @@ describe("coordinates accept any position", () => {
 describe("polyline vertices", () => {
   test("are parametric per coordinate and suggest variables", () => {
     const poly = doc.add(
-      new PolylineEntity([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }], false),
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 10, y: 10 },
+        ],
+        false,
+      ),
     );
     poly.selected = true;
     const host = mount(doc);
@@ -165,7 +177,14 @@ describe("polyline vertices", () => {
 
   test("a formula on a vertex creates a driving dimension", () => {
     const poly = doc.add(
-      new PolylineEntity([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }], false),
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 10, y: 10 },
+        ],
+        false,
+      ),
     );
     poly.selected = true;
     const host = mount(doc);

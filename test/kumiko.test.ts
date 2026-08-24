@@ -56,8 +56,7 @@ function area(p: PolylineEntity): number {
 function interior(s: Sketch, panel: { w: number; h: number }, margin: number): PolylineEntity[] {
   return openings(s).filter((c) =>
     c.points.every(
-      (p) =>
-        p.x > margin && p.y > margin && p.x < panel.w - margin && p.y < panel.h - margin,
+      (p) => p.x > margin && p.y > margin && p.x < panel.w - margin && p.y < panel.h - margin,
     ),
   );
 }

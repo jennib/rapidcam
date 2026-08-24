@@ -18,20 +18,66 @@ const DOC = JSON.stringify({
   ],
   activeLayerId: "layer-0",
   entities: [
-    { type: "line", id: "b1", a: { x: 20, y: 20 }, b: { x: 80, y: 20 }, isConstruction: false, layerId: "layer-b" },
-    { type: "line", id: "b2", a: { x: 20, y: 60 }, b: { x: 80, y: 60 }, isConstruction: false, layerId: "layer-b" },
-    { type: "circle", id: "a1", center: { x: 140, y: 40 }, radius: 15, isConstruction: false, layerId: "layer-0" },
+    {
+      type: "line",
+      id: "b1",
+      a: { x: 20, y: 20 },
+      b: { x: 80, y: 20 },
+      isConstruction: false,
+      layerId: "layer-b",
+    },
+    {
+      type: "line",
+      id: "b2",
+      a: { x: 20, y: 60 },
+      b: { x: 80, y: 60 },
+      isConstruction: false,
+      layerId: "layer-b",
+    },
+    {
+      type: "circle",
+      id: "a1",
+      center: { x: 140, y: 40 },
+      radius: 15,
+      isConstruction: false,
+      layerId: "layer-0",
+    },
   ],
   constraints: [{ id: "cx", type: "parallel", entities: ["b1", "b2"], points: [], params: [] }],
   dimensions: [
-    { id: "d1", type: "distance", entities: [], value: 40, offset: 10,
-      points: [{ entityId: "b1", key: "a" }, { entityId: "b2", key: "a" }] },
+    {
+      id: "d1",
+      type: "distance",
+      entities: [],
+      value: 40,
+      offset: 10,
+      points: [
+        { entityId: "b1", key: "a" },
+        { entityId: "b2", key: "a" },
+      ],
+    },
   ],
-  variables: [], bindings: [], patterns: [],
+  variables: [],
+  bindings: [],
+  patterns: [],
   operations: [
-    { id: "op1", name: "Cut B", type: "profile", entityIds: ["b1", "b2"], side: "outside",
-      toolType: "end-mill", toolNumber: 1, diameter: 3, feedrate: 600, plungeRate: 200,
-      spindleSpeed: 12000, safeZ: 5, depth: -3, stepdown: 1.5, stepover: 0.4 },
+    {
+      id: "op1",
+      name: "Cut B",
+      type: "profile",
+      entityIds: ["b1", "b2"],
+      side: "outside",
+      toolType: "end-mill",
+      toolNumber: 1,
+      diameter: 3,
+      feedrate: 600,
+      plungeRate: 200,
+      spindleSpeed: 12000,
+      safeZ: 5,
+      depth: -3,
+      stepdown: 1.5,
+      stepover: 0.4,
+    },
   ],
 });
 
@@ -43,7 +89,10 @@ const state = (page: P) =>
     return {
       layers: d.layers.map((l: any) => l.name),
       hasOrigin: d.entities.some((e: any) => e.id === "__origin__"),
-      entities: d.entities.filter((e: any) => e.id !== "__origin__").map((e: any) => e.id).sort(),
+      entities: d.entities
+        .filter((e: any) => e.id !== "__origin__")
+        .map((e: any) => e.id)
+        .sort(),
       constraints: d.constraints.length,
       dimensions: d.dimensions.length,
       opEntityIds: d.operations[0]?.entityIds ?? [],
@@ -61,7 +110,10 @@ test("deleting a layer prunes everything that pointed at its geometry", async ({
   await openDoc(page, DOC);
   await clickDelete(page, 1); // layer B, which holds b1 and b2
   await page.waitForTimeout(300);
-  await page.getByRole("button", { name: /^Delete$/ }).first().click();
+  await page
+    .getByRole("button", { name: /^Delete$/ })
+    .first()
+    .click();
   await page.waitForTimeout(400);
 
   const s = await state(page);
@@ -80,7 +132,10 @@ test("deleting the default layer does not take the origin with it", async ({ pag
 
   await clickDelete(page, 0); // layer A === layer-0
   await page.waitForTimeout(300);
-  await page.getByRole("button", { name: /^Delete$/ }).first().click();
+  await page
+    .getByRole("button", { name: /^Delete$/ })
+    .first()
+    .click();
   await page.waitForTimeout(400);
 
   const s = await state(page);

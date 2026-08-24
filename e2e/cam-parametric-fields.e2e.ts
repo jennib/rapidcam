@@ -80,7 +80,9 @@ test("a CAM field clamps identically whether typed or driven, and tracks the sto
   await expect(stepover).toHaveValue("0.01");
 
   // --- A formula typed straight into the field ----------------------------
-  const depthRow = dialog.locator(FINISH_FIELD, { hasText: "Depth (mm)" });
+  // Anchored: `hasText` with a string is a case-insensitive SUBSTRING match, so
+  // a bare "Depth" also matches the "Start depth" row above it.
+  const depthRow = dialog.locator(FINISH_FIELD, { hasText: /^Depth \(mm\)/ });
   const depth = depthRow.locator("input");
   await depth.fill("-stock");
   await depth.dispatchEvent("change");

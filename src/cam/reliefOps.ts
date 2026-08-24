@@ -16,7 +16,9 @@ import type { CAMOperation } from "./types";
 
 /** The image entity ids an operation targets (empty for a non-relief op). */
 export function reliefImageIds(op: CAMOperation, doc: CADDocument): string[] {
-  const images = new Set(doc.entities.filter((e) => e instanceof RasterImageEntity).map((e) => e.id));
+  const images = new Set(
+    doc.entities.filter((e) => e instanceof RasterImageEntity).map((e) => e.id),
+  );
   return op.entityIds.filter((id) => images.has(id));
 }
 

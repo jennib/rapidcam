@@ -263,7 +263,9 @@ export function openWebFontDialog(onAdded: (fontId: string) => void): void {
       // The catalogue ships with the app, so this is a genuinely offline session
       // (or a stale service worker). The URL box below still works if they have
       // a direct link, so say that rather than just failing.
-      message("Couldn't load the font list — check your connection. A direct font URL still works.");
+      message(
+        "Couldn't load the font list — check your connection. A direct font URL still works.",
+      );
     });
 
   unregister = registerModal(backdrop, close);
@@ -288,7 +290,8 @@ function familyRow(
   });
 
   const label = document.createElement("div");
-  label.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:18px;";
+  label.style.cssText =
+    "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:18px;";
   // Quoted family name plus a generic fallback, so the row is readable as plain
   // text while the preview stylesheet is still in flight (or never arrives).
   label.style.fontFamily = `"${fam.n}", ${cssFallback(fam.c)}`;

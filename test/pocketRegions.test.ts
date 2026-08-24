@@ -164,4 +164,3 @@ test("rasterRowsWithIslands clears boss inside hole (nested island depth 2)", ()
   expect(xs[4]).toBeCloseTo(80);
   expect(xs[5]).toBeCloseTo(100);
 });
-

@@ -344,4 +344,3 @@ describe("continuous stock-edge picking", () => {
     expect(anchorIds(dim)).toContain(STOCK_ENTITY_ID);
   });
 });
-

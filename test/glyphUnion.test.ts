@@ -57,7 +57,14 @@ test("the 'e' case: two overlapping strokes plus a counter", () => {
 
 test("degenerate input yields nothing rather than throwing", () => {
   expect(unionPolygons([])).toEqual([]);
-  expect(unionPolygons([[{ x: 0, y: 0 }, { x: 1, y: 1 }]])).toEqual([]);
+  expect(
+    unionPolygons([
+      [
+        { x: 0, y: 0 },
+        { x: 1, y: 1 },
+      ],
+    ]),
+  ).toEqual([]);
   // Positive control: a real polygon through the same call still comes back, so
   // the emptiness above is about the input and not a broken wrapper.
   expect(unionPolygons([sq(0, 0, 4)])).toHaveLength(1);

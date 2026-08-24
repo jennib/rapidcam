@@ -87,4 +87,3 @@ test("laser-rotary machine kind presents Cylinder controls and hides Stock secti
   expect(doc.rotary?.diameter).toBe(75);
   expect(doc.canvas.height).toBeCloseTo(Math.PI * 75, 9);
 });
-

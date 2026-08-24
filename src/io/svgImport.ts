@@ -216,7 +216,9 @@ function svgArcToWorld(
     const t = theta1 + (delta * k) / steps;
     const ct = Math.cos(t);
     const st = Math.sin(t);
-    points.push(absXY(cx + rx * ct * cosP - ry * st * sinP, cy + rx * ct * sinP + ry * st * cosP, sc));
+    points.push(
+      absXY(cx + rx * ct * cosP - ry * st * sinP, cy + rx * ct * sinP + ry * st * cosP, sc),
+    );
   }
   return { kind: "points", points };
 }
@@ -601,10 +603,7 @@ export interface SvgImportResult {
   unitsAssumed: boolean;
 }
 
-export function importSvg(
-  svgText: string,
-  opts: { mmPerUnit?: number } = {},
-): SvgImportResult {
+export function importSvg(svgText: string, opts: { mmPerUnit?: number } = {}): SvgImportResult {
   const domDoc = new DOMParser().parseFromString(svgText, "image/svg+xml");
 
   // DOMParser sets the root to <parsererror> on failure.

@@ -200,8 +200,7 @@ function checkDeclaredCornerRadii(doc: CADDocument): LintFinding[] {
 
     const smallest = Math.min(...tooTight.map((t) => t.radius));
     const noun = tight === "inverted" ? "inverted corner" : "corner";
-    const subject =
-      tooTight.length === 1 ? "a shape has an" : `${tooTight.length} shapes have`;
+    const subject = tooTight.length === 1 ? "a shape has an" : `${tooTight.length} shapes have`;
     findings.push({
       code: "corner-tighter-than-tool",
       severity: "warning",
@@ -265,7 +264,10 @@ export function checkMachinability(doc: CADDocument): LintFinding[] {
         // If the clearing path is narrower than 10% of the tool diameter,
         // it's a "hairline pocket" (e.g. 6.35mm hole with 6mm tool) that technically
         // fits but has no room for proper clearing motion. Long slots survive this.
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        let minX = Infinity,
+          minY = Infinity,
+          maxX = -Infinity,
+          maxY = -Infinity;
         for (const poly of eroded) {
           for (const p of poly) {
             if (p.x < minX) minX = p.x;
@@ -326,10 +328,14 @@ export function checkMachinability(doc: CADDocument): LintFinding[] {
       });
     } else if (pieceCount > 0 || deadBoundaries > 0 || hairlineBoundaries > 0) {
       const extra = [];
-      if (deadBoundaries > 0) extra.push(`${deadBoundaries} boundar${deadBoundaries === 1 ? "y" : "ies"} entirely unreachable`);
-      if (hairlineBoundaries > 0) extra.push(`${hairlineBoundaries} hairline fit${hairlineBoundaries === 1 ? "" : "s"}`);
+      if (deadBoundaries > 0)
+        extra.push(
+          `${deadBoundaries} boundar${deadBoundaries === 1 ? "y" : "ies"} entirely unreachable`,
+        );
+      if (hairlineBoundaries > 0)
+        extra.push(`${hairlineBoundaries} hairline fit${hairlineBoundaries === 1 ? "" : "s"}`);
       const extraStr = extra.length > 0 ? ` (${extra.join(", ")})` : "";
-      
+
       if (pieceCount > 0) {
         findings.push({
           code: "unreachable-features",
@@ -341,13 +347,13 @@ export function checkMachinability(doc: CADDocument): LintFinding[] {
           ...(entityIds ? { entityIds } : {}),
         });
       } else {
-         // Fallback if only dead and hairline boundaries exist
-         findings.push({
-           code: "unreachable-features",
-           severity: "warning",
-           message: `"${op.name}": toolpath has reachability issues${extraStr} — use a smaller tool or widen the features.`,
-           ...(entityIds ? { entityIds } : {}),
-         });
+        // Fallback if only dead and hairline boundaries exist
+        findings.push({
+          code: "unreachable-features",
+          severity: "warning",
+          message: `"${op.name}": toolpath has reachability issues${extraStr} — use a smaller tool or widen the features.`,
+          ...(entityIds ? { entityIds } : {}),
+        });
       }
     }
   }

@@ -51,9 +51,7 @@ function mount(doc: CADDocument): HTMLElement {
 function fields(host: HTMLElement): Map<string, string[]> {
   const out = new Map<string, string[]>();
   let section = "";
-  for (const node of host.querySelectorAll(
-    ".props-section-title, .section-title, .props-row",
-  )) {
+  for (const node of host.querySelectorAll(".props-section-title, .section-title, .props-row")) {
     if (!node.classList.contains("props-row")) {
       section = node.textContent?.trim() ?? "";
       continue;

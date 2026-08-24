@@ -84,9 +84,9 @@ test("a circle's Cx gets an fx picker, drives the centre by a variable, and leav
 
   const center = await page.evaluate(
     () =>
-      (window as unknown as { __app: { doc: { entities: CenterEntity[] } } }).__app.doc.entities.find(
-        (e) => e.center,
-      )!.center!,
+      (
+        window as unknown as { __app: { doc: { entities: CenterEntity[] } } }
+      ).__app.doc.entities.find((e) => e.center)!.center!,
   );
   expect(center.x).toBeCloseTo(220, 3);
   expect(center.y).toBeCloseTo(100, 3); // Cy untouched by driving Cx

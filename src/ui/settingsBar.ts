@@ -211,7 +211,8 @@ export class SettingsBar {
     const counterBtn = document.createElement("button");
     counterBtn.className = "btn";
     counterBtn.textContent = "+1";
-    counterBtn.title = "Increment the serial counter (available in formulas as `counter` / `serial` / `seq`)";
+    counterBtn.title =
+      "Increment the serial counter (available in formulas as `counter` / `serial` / `seq`)";
     counterRow.appendChild(counterBtn);
     jobGroup.appendChild(this.field("Counter", counterRow));
     this.content.appendChild(jobGroup);
@@ -444,9 +445,7 @@ export class SettingsBar {
 
   /** The active rotary cylinder for this doc, or null when it's not a rotary machine. */
   private rotarySettings(): RotarySettings | null {
-    return this.doc.isRotary
-      ? (this.doc.rotary ?? defaultRotarySettings(this.doc))
-      : null;
+    return this.doc.isRotary ? (this.doc.rotary ?? defaultRotarySettings(this.doc)) : null;
   }
 
   private setFieldLabel(field: HTMLElement, text: string): void {
@@ -532,7 +531,8 @@ export class SettingsBar {
       // field whose displayed text no longer matches what's actually stored.
       const diaChanged =
         diaVal !== null && diaVal > 0 && diaInput.value !== formatLength(rot.diameter, u);
-      const lenChanged = lenVal !== null && lenVal > 0 && lenInput.value !== formatLength(curLen, u);
+      const lenChanged =
+        lenVal !== null && lenVal > 0 && lenInput.value !== formatLength(curLen, u);
       if (diaChanged || lenChanged) this.pushHistory();
       if (diaChanged) {
         this.doc.rotary = { ...rot, diameter: diaVal! };

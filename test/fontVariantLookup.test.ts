@@ -20,11 +20,15 @@ const cat = (families: { n: string; c: string; v: { s: string; p: string }[] }[]
   ({ cdn: "https://x/", families }) as unknown as FontCatalogue;
 
 const FIXTURE = cat([
-  { n: "Open Sans", c: "sans-serif", v: [
-    { s: "Regular", p: "a/OpenSans-Regular.ttf" },
-    { s: "Bold", p: "a/OpenSans-Bold.ttf" },
-    { s: "Bold Italic", p: "a/OpenSans-BoldItalic.ttf" },
-  ] },
+  {
+    n: "Open Sans",
+    c: "sans-serif",
+    v: [
+      { s: "Regular", p: "a/OpenSans-Regular.ttf" },
+      { s: "Bold", p: "a/OpenSans-Bold.ttf" },
+      { s: "Bold Italic", p: "a/OpenSans-BoldItalic.ttf" },
+    ],
+  },
   // A family whose NAME ends in a weight word — the case a prefix match breaks on.
   { n: "Sans Bold", c: "display", v: [{ s: "Regular", p: "b/SansBold-Regular.ttf" }] },
 ]);

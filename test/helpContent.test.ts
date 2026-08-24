@@ -167,9 +167,10 @@ describe("Help content stays true to the app", () => {
     for (const c of allChords()) {
       if (c.binding.key.length === 1) bound.add(c.binding.key.toLowerCase());
     }
-    expect(bound.size, "no bindings in either command table — they have been gutted").toBeGreaterThan(
-      8,
-    );
+    expect(
+      bound.size,
+      "no bindings in either command table — they have been gutted",
+    ).toBeGreaterThan(8);
 
     const chords = [...allText.matchAll(/Ctrl ?\+ ?(?:Shift ?\+ ?)?([A-Za-z])(?![A-Za-z])/g)].map(
       (m) => m[1].toLowerCase(),

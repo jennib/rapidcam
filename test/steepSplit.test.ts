@@ -119,9 +119,7 @@ test("off by default, and off it is genuinely off", () => {
 });
 
 test("a halftone is screened out — a groove screen has no surface to contour", () => {
-  expect(
-    split(cone(2), 1, { toolType: "v-bit", vAngle: 60, halftone: true }).kind,
-  ).toBe("off");
+  expect(split(cone(2), 1, { toolType: "v-bit", vAngle: 60, halftone: true }).kind).toBe("off");
   // Positive control: the same V-bit WITHOUT halftoning still splits.
   expect(split(cone(2), 1, { toolType: "v-bit", vAngle: 60 }).kind).toBe("split");
 });

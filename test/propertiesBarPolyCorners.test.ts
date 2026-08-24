@@ -148,8 +148,7 @@ test("the whole-shape field says `mixed` rather than flattening the others", () 
   // convention (DEFAULT_PRECISION mm:2) like every other length in the panel.
   // These rows used to read "4.000" because three row builders hardcoded
   // `decimals = 3`, overriding it — see test/propertiesBarPrecision.test.ts.
-  const at = (i: number) =>
-    (row(host, `${i} R`).querySelector("input") as HTMLInputElement).value;
+  const at = (i: number) => (row(host, `${i} R`).querySelector("input") as HTMLInputElement).value;
   expect(at(1)).toBe("4.00");
   expect(at(2)).toBe("0.00");
 });

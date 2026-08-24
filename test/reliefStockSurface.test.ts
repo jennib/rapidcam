@@ -48,7 +48,13 @@ function buildDoc(): { doc: CADDocument; entId: string } {
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000)
     bin += String.fromCharCode(...bytes.slice(i, i + 0x8000));
-  registerEmbeddedImage({ id: "stock-surf", name: "stock-surf", width: W, height: H, data: btoa(bin) });
+  registerEmbeddedImage({
+    id: "stock-surf",
+    name: "stock-surf",
+    width: W,
+    height: H,
+    data: btoa(bin),
+  });
 
   const doc = new CADDocument({ width: MM, height: MM });
   doc.stockThickness = STOCK;
@@ -58,15 +64,40 @@ function buildDoc(): { doc: CADDocument; entId: string } {
 }
 
 const roughOp = (entId: string): CAMOperation => ({
-  id: "r1", name: "rough", type: "relief-rough", entityIds: [entId], side: "outside",
-  toolType: "end-mill", toolNumber: 2, diameter: 6, feedrate: 2000, plungeRate: 500,
-  spindleSpeed: 18000, safeZ: 5, depth: -DEPTH, stepdown: 2, stepover: 0.4, finishAllowance: 0.5,
+  id: "r1",
+  name: "rough",
+  type: "relief-rough",
+  entityIds: [entId],
+  side: "outside",
+  toolType: "end-mill",
+  toolNumber: 2,
+  diameter: 6,
+  feedrate: 2000,
+  plungeRate: 500,
+  spindleSpeed: 18000,
+  safeZ: 5,
+  depth: -DEPTH,
+  stepdown: 2,
+  stepover: 0.4,
+  finishAllowance: 0.5,
 });
 
 const finishOp = (entId: string): CAMOperation => ({
-  id: "f1", name: "finish", type: "engrave", entityIds: [entId], side: "outside",
-  toolType: "ball-nose", toolNumber: 1, diameter: 3, feedrate: 2000, plungeRate: 500,
-  spindleSpeed: 18000, safeZ: 5, depth: -DEPTH, stepdown: 2, stepover: 0.1,
+  id: "f1",
+  name: "finish",
+  type: "engrave",
+  entityIds: [entId],
+  side: "outside",
+  toolType: "ball-nose",
+  toolNumber: 1,
+  diameter: 3,
+  feedrate: 2000,
+  plungeRate: 500,
+  spindleSpeed: 18000,
+  safeZ: 5,
+  depth: -DEPTH,
+  stepdown: 2,
+  stepover: 0.1,
 });
 
 const countG1 = (g: string): number => {

@@ -269,7 +269,9 @@ describe("Chamfer", () => {
     expect(bevel.b).toEqual({ x: 0, y: 10 });
 
     expect(doc.constraints.find((c) => c.id === "join")).toBeUndefined();
-    expect(doc.constraints.filter((c) => c.points.some((p) => p.entityId === bevel.id))).toHaveLength(2);
+    expect(
+      doc.constraints.filter((c) => c.points.some((p) => p.entityId === bevel.id)),
+    ).toHaveLength(2);
   });
 
   it("refuses a distance longer than the legs", () => {

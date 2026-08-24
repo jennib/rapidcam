@@ -50,7 +50,9 @@ export async function waitForApp(page: Page): Promise<void> {
     .poll(
       () =>
         page.evaluate(() => "__app" in window && Boolean((window as { __app?: unknown }).__app)),
-      { message: "app never published window.__app — it threw during boot, or this is a prod build" },
+      {
+        message: "app never published window.__app — it threw during boot, or this is a prod build",
+      },
     )
     .toBe(true);
 }

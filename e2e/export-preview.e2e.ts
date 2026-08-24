@@ -17,9 +17,13 @@ declare global {
 
 // A 40×30 rectangle cut: rapid to start, four G1 sides.
 const RECT_GCODE = [
-  "G21", "G90",
+  "G21",
+  "G90",
   "G0 X0 Y0",
-  "G1 X40 Y0 F600", "G1 X40 Y30", "G1 X0 Y30", "G1 X0 Y0",
+  "G1 X40 Y0 F600",
+  "G1 X40 Y30",
+  "G1 X0 Y30",
+  "G1 X0 Y0",
   "M30",
 ].join("\n");
 
@@ -45,7 +49,9 @@ test("draws a backplot, shows run time, and Export resolves true", async ({ page
 
   // The backplot actually drew the cut path (many cut-coloured pixels). Poll so we
   // don't read before the requestAnimationFrame draw fires.
-  await expect.poll(() => page.evaluate(() => window.__cutPixels!()), { timeout: 3000 }).toBeGreaterThan(50);
+  await expect
+    .poll(() => page.evaluate(() => window.__cutPixels!()), { timeout: 3000 })
+    .toBeGreaterThan(50);
 
   // Clean job → primary button is "Export" and resolves true.
   const btn = page.locator(".tp-dialog-footer button", { hasText: /^Export$/ });

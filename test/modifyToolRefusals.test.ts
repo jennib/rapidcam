@@ -173,7 +173,7 @@ describe("extend refuses out loud", () => {
   });
 });
 
-describe("a typed zero means \"make this corner sharp\"", () => {
+describe('a typed zero means "make this corner sharp"', () => {
   // AutoCAD's canonical use of FILLET: radius 0 removes the round. The field
   // used to swallow it — `r <= 0` was rejected before anything looked at the
   // corner — so you typed 0, pressed Enter, and the prompt just sat there.

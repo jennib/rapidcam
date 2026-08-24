@@ -13,8 +13,7 @@ import { FINISH_FIELD, test, expect, openDoc } from "./appFixture";
 function reliefDoc(): string {
   const W = 32;
   const px: number[] = [];
-  for (let y = 0; y < W; y++)
-    for (let x = 0; x < W; x++) px.push(Math.round((255 * x) / (W - 1)));
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) px.push(Math.round((255 * x) / (W - 1)));
   const data = Buffer.from(Uint8Array.from(px)).toString("base64");
   return JSON.stringify({
     version: 3,
@@ -87,7 +86,10 @@ test("a cusp typed on a relief finish lands as a stepover in the document", asyn
   // 2·√(R² − (R−h)²) for R=3, h=0.005 → 0.346mm.
   await expect(stepover).toHaveValue("0.35");
 
-  await page.locator(".tp-dialog button", { hasText: /^Apply$/ }).first().click();
+  await page
+    .locator(".tp-dialog button", { hasText: /^Apply$/ })
+    .first()
+    .click();
   await expect(page.locator(".tp-dialog")).toHaveCount(0);
 
   const saved = await page.evaluate(() => {

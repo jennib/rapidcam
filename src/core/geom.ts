@@ -91,7 +91,6 @@ export function clampAngleToArc(angle: number, startAngle: number, endAngle: num
   return dStart <= dEnd ? startAngle : endAngle;
 }
 
-
 /**
  * Pick a "nice" rounded step (1, 2, 5 × 10ⁿ) that is >= the raw step.
  * Used to choose grid spacing so labels land on sensible values.

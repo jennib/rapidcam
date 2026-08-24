@@ -71,8 +71,12 @@ test("live: the tree opens from the palette and lists the drawing", async ({ pag
   expect(canvasAfter.width).toBeLessThan(canvasBefore.width);
   expect(canvasAfter.x + canvasAfter.width).toBeLessThanOrEqual(1400);
 
-  await expect(page.locator(".design-tree-body .tree-label", { hasText: "Line 80.00 mm" })).toBeVisible();
-  await expect(page.locator(".design-tree-body .tree-label", { hasText: "Circle ⌀35.00 mm" })).toBeVisible();
+  await expect(
+    page.locator(".design-tree-body .tree-label", { hasText: "Line 80.00 mm" }),
+  ).toBeVisible();
+  await expect(
+    page.locator(".design-tree-body .tree-label", { hasText: "Circle ⌀35.00 mm" }),
+  ).toBeVisible();
   await expect(
     page.locator(".design-tree-body .tree-label", { hasText: "Rectangle 60.00 mm × 40.00 mm" }),
   ).toBeVisible();
@@ -107,7 +111,9 @@ test("live: hiding a row removes it from the canvas and from picking", async ({ 
   const hitAfter = await page.evaluate(() => {
     const doc = (
       window as unknown as {
-        __app: { doc: { hitTest: (p: { x: number; y: number }, t: number) => { id: string } | null } };
+        __app: {
+          doc: { hitTest: (p: { x: number; y: number }, t: number) => { id: string } | null };
+        };
       }
     ).__app.doc;
     return doc.hitTest({ x: 67.5, y: 80 }, 1)?.id ?? null;
@@ -120,7 +126,9 @@ test("live: hiding a row removes it from the canvas and from picking", async ({ 
   const hitBack = await page.evaluate(() => {
     const doc = (
       window as unknown as {
-        __app: { doc: { hitTest: (p: { x: number; y: number }, t: number) => { id: string } | null } };
+        __app: {
+          doc: { hitTest: (p: { x: number; y: number }, t: number) => { id: string } | null };
+        };
       }
     ).__app.doc;
     return doc.hitTest({ x: 67.5, y: 80 }, 1)?.id ?? null;
@@ -228,7 +236,11 @@ test("live: hidden geometry is dropped from the program, and pre-flight says so"
     doc.emitChange();
   });
 
-  await page.locator(".tree-row", { hasText: "Circle" }).first().locator("button[title='Hide']").click();
+  await page
+    .locator(".tree-row", { hasText: "Circle" })
+    .first()
+    .locator("button[title='Hide']")
+    .click();
   await page.locator(".rtab", { hasText: "Toolpaths" }).click();
   await page.locator(".cam-gen-btn").click();
 
@@ -275,8 +287,9 @@ test("live: constraint rows name what they join, and delete in place", async ({ 
 
   const perp = page.locator(".tree-row", { hasText: "Perpendicular" });
   await expect(perp.locator(".tree-subject")).toHaveText("Line 1 · Line 2");
-  await expect(page.locator(".tree-row", { hasText: "Horizontal" }).locator(".tree-subject"))
-    .toHaveText("Line 1");
+  await expect(
+    page.locator(".tree-row", { hasText: "Horizontal" }).locator(".tree-subject"),
+  ).toHaveText("Line 1");
 
   // The degrees-of-freedom readout is what someone deleting a constraint is
   // watching, so assert the delete reaches the solver and not just the model.
@@ -370,7 +383,10 @@ test("live: the tree holds still during a scale drag, then catches up", async ({
   const midDrag = await page.evaluate(() => {
     const doc = (window as unknown as { __app: { doc: { entities: any[] } } }).__app.doc;
     const r = doc.entities.find((e: any) => e.type === "rectangle");
-    return { w: Math.abs(r.p1.x - r.p0.x), label: document.querySelector(".tree-row .tree-label")?.textContent };
+    return {
+      w: Math.abs(r.p1.x - r.p0.x),
+      label: document.querySelector(".tree-row .tree-label")?.textContent,
+    };
   });
   expect(midDrag.w).toBeGreaterThan(61); // the drag really did resize it
   await expect(rectRow).toHaveText("Rectangle 60.00 mm × 40.00 mm"); // …and the tree held
@@ -433,9 +449,21 @@ test("live: an object's bin runs the app's real delete, warnings and all", async
     const doc = (window as unknown as { __app: { doc: any } }).__app.doc;
     const circle = doc.entities.find((e: any) => e.type === "circle");
     doc.operations.push({
-      id: "op1", name: "bore", type: "drill", side: "outside", entityIds: [circle.id],
-      toolType: "drill", toolNumber: 1, diameter: 3, stepover: 0.4, feedrate: 600,
-      plungeRate: 200, spindleSpeed: 12000, safeZ: 5, depth: -5, stepdown: 2,
+      id: "op1",
+      name: "bore",
+      type: "drill",
+      side: "outside",
+      entityIds: [circle.id],
+      toolType: "drill",
+      toolNumber: 1,
+      diameter: 3,
+      stepover: 0.4,
+      feedrate: 600,
+      plungeRate: 200,
+      spindleSpeed: 12000,
+      safeZ: 5,
+      depth: -5,
+      stepdown: 2,
     });
     doc.emitChange();
   });

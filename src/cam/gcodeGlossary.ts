@@ -341,8 +341,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     code: "G53",
     title: "Move in machine coordinates (this line only)",
-    summary:
-      "Read this one line's coordinates as raw machine position, ignoring the work offset.",
+    summary: "Read this one line's coordinates as raw machine position, ignoring the work offset.",
     support: {
       grbl: "yes",
       linuxcnc: "yes",
@@ -512,8 +511,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     code: "M4",
     title: "Spindle counter-clockwise / dynamic laser power",
-    summary:
-      "On a mill, run the spindle backwards. On a GRBL laser, scale beam power with speed.",
+    summary: "On a mill, run the spindle backwards. On a GRBL laser, scale beam power with speed.",
     support: { grbl: "yes", linuxcnc: "yes", marlin: "yes", smoothie: "yes" },
     divergence: {
       grbl: "On a laser this is dynamic power mode — power tracks feed, so corners don't burn.",
@@ -894,7 +892,8 @@ export const BLOCK_CATALOGUE: readonly BlockOption[] = [
     label: "Accessory / dust collection off (M9)",
     blurb: "Switches the accessory output back off at the end of the job.",
     machine: "both",
-    caution: "Pair this with the matching start block; the post emits its own M9 when coolant is on.",
+    caution:
+      "Pair this with the matching start block; the post emits its own M9 when coolant is on.",
     lines: () => ["M9 ; accessory output off"],
   },
 ];
@@ -1123,7 +1122,6 @@ export function checkBlock(block: string, opts: CheckOptions): BlockFinding[] {
         });
       }
     }
-
   });
 
   if (offsetsSeen.length > 1) {

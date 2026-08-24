@@ -46,7 +46,11 @@ describe("showError", () => {
     // Every line survives — a toast would have shown the first and dropped the
     // list, which is the part that identifies what to fix.
     expect(text()).toBe(report);
-    expect(text().split("\n").filter((l) => l.includes("•"))).toHaveLength(2);
+    expect(
+      text()
+        .split("\n")
+        .filter((l) => l.includes("•")),
+    ).toHaveLength(2);
   });
 
   it("is dismissed by its close button", () => {

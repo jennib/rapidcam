@@ -36,7 +36,7 @@ describe("estimateGCodeTime", () => {
   test("a quarter-circle arc: r·sweep ÷ feed", () => {
     // Start (10,0), G3 to (0,10) about centre (0,0): quarter of r=10 ⇒ 10·(π/2) mm.
     const e = estimateGCodeTime("G0 X10 Y0\nG3 X0 Y10 I-10 J0 F600");
-    expect(e.rapidSeconds).toBeCloseTo(10 / DEFAULT_RAPID_RATE * 60, 5); // the G0 X10
+    expect(e.rapidSeconds).toBeCloseTo((10 / DEFAULT_RAPID_RATE) * 60, 5); // the G0 X10
     expect(e.cutSeconds).toBeCloseTo(((10 * Math.PI) / 2 / 600) * 60, 5); // ≈ 1.5708 s
   });
 
@@ -79,9 +79,21 @@ describe("estimateGCodeTime", () => {
 
 describe("generateGCode header", () => {
   const millOp = (entityIds: string[]): CAMOperation => ({
-    id: "p1", name: "prof", type: "profile", side: "outside", entityIds,
-    toolType: "end-mill", toolNumber: 1, diameter: 6, feedrate: 1000, plungeRate: 300,
-    spindleSpeed: 18000, safeZ: 5, depth: -2, stepdown: 2, stepover: 0.4,
+    id: "p1",
+    name: "prof",
+    type: "profile",
+    side: "outside",
+    entityIds,
+    toolType: "end-mill",
+    toolNumber: 1,
+    diameter: 6,
+    feedrate: 1000,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+    depth: -2,
+    stepdown: 2,
+    stepover: 0.4,
   });
 
   test("a generated program carries a self-consistent estimated-run-time header", () => {

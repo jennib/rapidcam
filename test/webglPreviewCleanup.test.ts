@@ -60,7 +60,7 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
         const list = attachedShadersMap.get(prog) ?? [];
         attachedShadersMap.set(
           prog,
-          list.filter((s) => s !== sh)
+          list.filter((s) => s !== sh),
         );
       }),
       getAttachedShaders: vi.fn((prog) => attachedShadersMap.get(prog) ?? []),

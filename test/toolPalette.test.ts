@@ -48,7 +48,11 @@ describe("the tool palette renders in registration order", () => {
   });
 
   it("marks the active tool, and follows the manager when it changes", () => {
-    const manager = new ToolManager(ctx, [stub("select", "Select"), stub("line", "Line")], "select");
+    const manager = new ToolManager(
+      ctx,
+      [stub("select", "Select"), stub("line", "Line")],
+      "select",
+    );
     new ToolPalette(host, manager);
 
     const active = () =>

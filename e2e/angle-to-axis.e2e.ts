@@ -40,9 +40,13 @@ const click = async (page: Page, mm: [number, number]) => {
   await page.mouse.click(p.x, p.y);
 };
 const dims = (page: Page) =>
-  page.evaluate(() => (window as any).__app.doc.dimensions.map((d: any) => ({ t: d.type, v: d.value })));
+  page.evaluate(() =>
+    (window as any).__app.doc.dimensions.map((d: any) => ({ t: d.type, v: d.value })),
+  );
 
-test("live: pick a line then open space to dimension its angle from horizontal", async ({ page }) => {
+test("live: pick a line then open space to dimension its angle from horizontal", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await openDoc(page, doc());
   await page.locator('button.tool-btn[data-tip^="Dimension"]').click();

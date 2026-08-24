@@ -24,7 +24,13 @@ import {
 import { dimensionResiduals } from "../model/dimensions";
 import { builtinContext, type CADDocument, docGeo, ORIGIN_ENTITY_ID } from "../model/document";
 import type { EntityId } from "../model/entities";
-import { ArcEntity, CircleEntity, type Entity, RasterImageEntity, TextEntity } from "../model/entities";
+import {
+  ArcEntity,
+  CircleEntity,
+  type Entity,
+  RasterImageEntity,
+  TextEntity,
+} from "../model/entities";
 import { varMap } from "../model/variables";
 import { determinedVariables, matrixRank, solveLinearSystem } from "./linalg";
 
@@ -223,9 +229,15 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
         const p0 = e0.getPoint(ref0.key);
         const p1 = e1.getPoint(ref1.key);
         if (d.type === "horizontal") {
-          if ((ref0.key === "mid_r" || ref0.key === "br" || ref0.key === "tr") && p1.x < p0.x + d.value / 2) {
+          if (
+            (ref0.key === "mid_r" || ref0.key === "br" || ref0.key === "tr") &&
+            p1.x < p0.x + d.value / 2
+          ) {
             e1.setPoint(ref1.key, { x: p0.x + d.value, y: p1.y });
-          } else if ((ref0.key === "mid_l" || ref0.key === "bl" || ref0.key === "tl") && p1.x > p0.x - d.value / 2) {
+          } else if (
+            (ref0.key === "mid_l" || ref0.key === "bl" || ref0.key === "tl") &&
+            p1.x > p0.x - d.value / 2
+          ) {
             e1.setPoint(ref1.key, { x: p0.x - d.value, y: p1.y });
           }
         }
@@ -233,9 +245,15 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
         const p0 = e0.getPoint(ref0.key);
         const p1 = e1.getPoint(ref1.key);
         if (d.type === "horizontal") {
-          if ((ref1.key === "mid_r" || ref1.key === "br" || ref1.key === "tr") && p0.x < p1.x + d.value / 2) {
+          if (
+            (ref1.key === "mid_r" || ref1.key === "br" || ref1.key === "tr") &&
+            p0.x < p1.x + d.value / 2
+          ) {
             e0.setPoint(ref0.key, { x: p1.x + d.value, y: p0.y });
-          } else if ((ref1.key === "mid_l" || ref1.key === "bl" || ref1.key === "tl") && p0.x > p1.x - d.value / 2) {
+          } else if (
+            (ref1.key === "mid_l" || ref1.key === "bl" || ref1.key === "tl") &&
+            p0.x > p1.x - d.value / 2
+          ) {
             e0.setPoint(ref0.key, { x: p1.x - d.value, y: p0.y });
           }
         }
@@ -573,7 +591,9 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
 
       let improved = false;
       for (let t = 0; t < LAMBDA_TRIES; t++) {
-        const damped = A.map((row, i) => row.map((v, j) => (i === j ? v * (1 + lambda) + 1e-9 : v)));
+        const damped = A.map((row, i) =>
+          row.map((v, j) => (i === j ? v * (1 + lambda) + 1e-9 : v)),
+        );
         const dx = solveLinearSystem(
           damped,
           g.map((v) => -v),
@@ -746,9 +766,6 @@ function fixUndrivenScalars(doc: CADDocument, fixed: Set<string>): void {
   }
 }
 const norm = (v: number[]): number => Math.sqrt(sumSq(v));
-
-
-
 
 /**
  * Split variable indices into independent subsystems.
@@ -976,8 +993,7 @@ export function computeEntityDofStatus(
   });
 
   const x = vars.map((v) => v.get());
-  const anyResidual =
-    active.length > 0 || drivingDims.length > 0 || doc.bindings.length > 0;
+  const anyResidual = active.length > 0 || drivingDims.length > 0 || doc.bindings.length > 0;
 
   if (!anyResidual) {
     // No effective constraints → all under-defined, except controlled geometry.

@@ -129,12 +129,14 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
 
     // Backplot.
     const canvas = document.createElement("canvas");
-    canvas.style.cssText = "display:block;width:100%;border-radius:6px;border:1px solid var(--border,#2a2c33);";
+    canvas.style.cssText =
+      "display:block;width:100%;border-radius:6px;border:1px solid var(--border,#2a2c33);";
     body.appendChild(canvas);
 
     // Legend + run time.
     const meta = document.createElement("div");
-    meta.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;gap:12px;flex-wrap:wrap;";
+    meta.style.cssText =
+      "display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;gap:12px;flex-wrap:wrap;";
     const legend = document.createElement("div");
     legend.style.cssText = "display:flex;gap:14px;opacity:0.85;";
     legend.innerHTML =
@@ -168,7 +170,8 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
         "margin-top:12px;padding:8px 10px;border-radius:6px;border:1px solid var(--border,#2a2c33);" +
         "background:rgba(0,0,0,0.15);display:flex;flex-direction:column;gap:5px;max-height:132px;overflow-y:auto;";
       const cap = document.createElement("div");
-      cap.style.cssText = "font-size:11px;text-transform:uppercase;letter-spacing:0.04em;opacity:0.6;";
+      cap.style.cssText =
+        "font-size:11px;text-transform:uppercase;letter-spacing:0.04em;opacity:0.6;";
       cap.textContent = `Pre-flight — ${errors} error${errors !== 1 ? "s" : ""}, ${warnings} warning${warnings !== 1 ? "s" : ""}`;
       box.appendChild(cap);
       for (const f of opts.findings) {

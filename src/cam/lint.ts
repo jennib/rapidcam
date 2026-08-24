@@ -31,7 +31,7 @@ import { isHalftone } from "./halftone";
 import { inlayFitForOp } from "./inlay";
 import { FINISH_STEPOVER_FRACTION, cuspReadout } from "./scallop";
 import { hiddenOpEntityIds, isMachinable } from "./machinable";
-import { sharedReliefImageIds } from "./reliefOps";
+import { reliefImageIds, sharedReliefImageIds } from "./reliefOps";
 import { reliefFinishRemaining } from "./rest";
 import { checkMachinability } from "./machinability";
 import { type OpFloor, opStockFloors } from "./stockRasterizer";
@@ -1039,13 +1039,20 @@ function checkStartDepth(doc: CADDocument, floors: Map<string, OpFloor>): LintFi
     const set = op.startDepth ?? 0;
     if (!(set < 0)) continue;
 
-    if (laser || !OP_HONOURS_START_DEPTH[op.type]) {
+    // A relief engrave is posted by `reliefImage`, which never walks the pass
+    // ladder — so the value is inert there however much the op TYPE honours it.
+    const relief = op.type === "engrave" && reliefImageIds(op, doc).length > 0;
+    if (laser || relief || !OP_HONOURS_START_DEPTH[op.type]) {
       out.push({
         code: "start-depth-unsupported",
         severity: "error",
         message:
           `"${op.name}" has a start depth of ${mm(set)}, but ${
-            laser ? "a laser has no Z axis" : `a ${op.type} toolpath does not use one`
+            laser
+              ? "a laser has no Z axis"
+              : relief
+                ? "a 3-D relief reads its depth as a height range, not a floor"
+                : `a ${op.type} toolpath does not use one`
           } — it is ignored and the cut begins at the surface. Clear the field, or ` +
           "change the toolpath type.",
         entityIds: op.entityIds,

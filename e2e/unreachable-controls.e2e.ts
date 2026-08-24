@@ -229,7 +229,8 @@ test("the design tree fits its rows, including the eye and lock", async ({ page 
   // row below adds a subject. Both must have been rendered for the sweep to
   // mean anything.
   await expect(
-    page.locator(".tree-row", { hasText: "Cabinet hinge cup bore, left stile" })
+    page
+      .locator(".tree-row", { hasText: "Cabinet hinge cup bore, left stile" })
       .locator(".tree-action-btn"),
   ).toHaveCount(3);
   // And the constraint row, whose long subject is the widest thing in the panel.
@@ -386,4 +387,3 @@ test("the 3-D Relief dialog keeps its roughing controls reachable on and off", a
   await expect(leaveForFinish).toBeVisible();
   expect(await unreachableControls(page)).toEqual([]);
 });
-

@@ -269,7 +269,8 @@ export function exportSvg(doc: CADDocument): SvgExportResult {
           const tf: string[] = [];
           // Right-to-left: mirror in the box's own frame, THEN rotate about the
           // bottom-left anchor, matching how the canvas renderer composes them.
-          if (sv(deg) !== "0") tf.push(`rotate(${sv(deg)}, ${sv(e.position.x)}, ${sv(fy(e.position.y, H))})`);
+          if (sv(deg) !== "0")
+            tf.push(`rotate(${sv(deg)}, ${sv(e.position.x)}, ${sv(fy(e.position.y, H))})`);
           if (e.flipX || e.flipY) {
             tf.push(
               `translate(${sv(cx)}, ${sv(cy)}) scale(${e.flipX ? -1 : 1}, ${e.flipY ? -1 : 1}) translate(${sv(-cx)}, ${sv(-cy)})`,

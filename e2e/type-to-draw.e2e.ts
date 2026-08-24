@@ -71,7 +71,9 @@ test("press L, click once, type 50 and 30 — an exact 50mm line at 30° lands",
   await page.keyboard.press("l");
   expect(
     await page.evaluate(
-      () => (window as unknown as { __app: { tools: { active: { id: string } } } }).__app.tools.active.id,
+      () =>
+        (window as unknown as { __app: { tools: { active: { id: string } } } }).__app.tools.active
+          .id,
     ),
   ).toBe("line");
 

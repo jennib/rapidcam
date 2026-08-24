@@ -275,9 +275,7 @@ describe("posted program", () => {
     const { doc, entId } = splitDoc();
     const count = (g: string) => (g.match(/^G1 /gm) ?? []).length;
     const plain = count(generateGCode([{ ...OP_BASE, entityIds: [entId] }], doc));
-    const half = count(
-      generateGCode([{ ...OP_BASE, entityIds: [entId], halftone: true }], doc),
-    );
+    const half = count(generateGCode([{ ...OP_BASE, entityIds: [entId], halftone: true }], doc));
     expect(half).toBeGreaterThan(0); // control: it isn't cheap because it's empty
     expect(half).toBeLessThan(plain);
   });
@@ -302,10 +300,7 @@ describe("posted program", () => {
   test("...and stays quiet when the rows are already spaced to the bit", () => {
     // Positive control for the warning above: same op, rows at the groove width.
     const { doc, entId } = splitDoc();
-    const g = generateGCode(
-      [{ ...OP_BASE, entityIds: [entId], rasterLineInterval: 2 }],
-      doc,
-    );
+    const g = generateGCode([{ ...OP_BASE, entityIds: [entId], rasterLineInterval: 2 }], doc);
     expect(g).toMatch(/^G1 /m); // it did post a program
     expect(g).not.toMatch(/re-cut by/);
   });
@@ -390,7 +385,7 @@ describe("tone mapping", () => {
     expect(srgbToLinear(1)).toBeCloseTo(1, 12);
     // The one that matters: "middle grey" reflects about a fifth of the light,
     // which is why it needs most of a row covered rather than half.
-    expect(srgbToLinear(0.5)).toBeCloseTo(0.2140, 4);
+    expect(srgbToLinear(0.5)).toBeCloseTo(0.214, 4);
     expect(srgbToLinear(128 / 255)).toBeCloseTo(0.2159, 4);
     // Monotonic, and the linear part below the knee.
     expect(srgbToLinear(0.04)).toBeCloseTo(0.04 / 12.92, 12);
@@ -428,8 +423,7 @@ describe("tone mapping", () => {
     doc.add(new RasterImageEntity(id, { x: 0, y: 0 }, 20, 20, 0));
     const entId = doc.entities.find((e) => e.type === "image")!.id;
     const op = { ...OP_BASE, entityIds: [entId], depth: -2, stepdown: 2, rasterDotPitch: 1 };
-    const deepest = (g: string) =>
-      Math.min(...[...g.matchAll(/Z(-[\d.]+)/g)].map((m) => +m[1]), 0);
+    const deepest = (g: string) => Math.min(...[...g.matchAll(/Z(-[\d.]+)/g)].map((m) => +m[1]), 0);
     // 1 − linear(128/255) = 0.784 of 2mm.
     expect(deepest(generateGCode([{ ...op, halftone: true }], doc))).toBeCloseTo(-1.568, 2);
     // The ordinary relief keeps the encoded mapping: about half.

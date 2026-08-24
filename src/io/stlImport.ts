@@ -92,7 +92,8 @@ export function parseSTL(buf: ArrayBuffer): STLMesh {
   if (ascii.count > 0) return ascii;
   if (buf.byteLength >= BINARY_HEADER + 4) {
     const n = new DataView(buf).getUint32(BINARY_HEADER, true);
-    if (n > 0 && buf.byteLength >= BINARY_HEADER + 4 + BINARY_TRIANGLE * n) return parseBinarySTL(buf);
+    if (n > 0 && buf.byteLength >= BINARY_HEADER + 4 + BINARY_TRIANGLE * n)
+      return parseBinarySTL(buf);
   }
   return ascii; // empty, and honestly so
 }

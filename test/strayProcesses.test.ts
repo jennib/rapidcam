@@ -150,14 +150,20 @@ describe("belongsToRepo", () => {
   test("matches despite Windows' two spellings of the same path", () => {
     // The sampler gets backslashes from one API and forward slashes from
     // another; a miss here means a runaway is never even considered.
-    expect(belongsToRepo("node C:\\Users\\jenni\\Projects\\rapidcam\\node_modules\\x", ROOT)).toBe(true);
+    expect(belongsToRepo("node C:\\Users\\jenni\\Projects\\rapidcam\\node_modules\\x", ROOT)).toBe(
+      true,
+    );
     expect(belongsToRepo("node c:/users/jenni/projects/rapidcam/node_modules/x", ROOT)).toBe(true);
   });
 
   test("someone else's Node service is none of our business", () => {
     // The safety rule: this is what keeps `--kill` from touching a developer's
     // unrelated work. chrome-devtools-mcp runs from npx and is excluded free.
-    expect(belongsToRepo("node C:\\Users\\jenni\\Projects\\other-app\\server.js", ROOT)).toBe(false);
-    expect(belongsToRepo("node .../npm/bin/npx-cli.js -y chrome-devtools-mcp@latest", ROOT)).toBe(false);
+    expect(belongsToRepo("node C:\\Users\\jenni\\Projects\\other-app\\server.js", ROOT)).toBe(
+      false,
+    );
+    expect(belongsToRepo("node .../npm/bin/npx-cli.js -y chrome-devtools-mcp@latest", ROOT)).toBe(
+      false,
+    );
   });
 });

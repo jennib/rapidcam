@@ -147,9 +147,10 @@ describe("glossary drift guard", () => {
   test("the corpus is real: every program posts actual motion", () => {
     expect(CORPUS.length).toBe(8);
     for (const { label, gcode } of CORPUS) {
-      expect(gcode.split("\n").length, `${label} is too short to be a real program`).toBeGreaterThan(
-        20,
-      );
+      expect(
+        gcode.split("\n").length,
+        `${label} is too short to be a real program`,
+      ).toBeGreaterThan(20);
       expect(gcode, `${label} emits no motion`).toMatch(/^G[01]\b/m);
       expect(gcode, `${label} does not end a program`).toContain("M30");
     }
@@ -417,11 +418,8 @@ describe("checkBlock", () => {
     expect(checkBlock("M8", { ...start, postId: "grbl", coolantEnabled: false })).toEqual([]);
   });
 
-
   test("leaving incremental mode active warns", () => {
-    expect(checkBlock("G91", { ...start, postId: "grbl" })[0].code).toBe(
-      "incremental-left-active",
-    );
+    expect(checkBlock("G91", { ...start, postId: "grbl" })[0].code).toBe("incremental-left-active");
   });
 
   test("errors sort before warnings", () => {

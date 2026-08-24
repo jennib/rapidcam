@@ -49,7 +49,9 @@ async function toPx(page: Page, mm: [number, number]): Promise<{ x: number; y: n
 
 const dimCount = (page: Page) =>
   page.evaluate(
-    () => (window as unknown as { __app: { doc: { dimensions: unknown[] } } }).__app.doc.dimensions.length,
+    () =>
+      (window as unknown as { __app: { doc: { dimensions: unknown[] } } }).__app.doc.dimensions
+        .length,
   );
 
 const dimValues = (page: Page) =>

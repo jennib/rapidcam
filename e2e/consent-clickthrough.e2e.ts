@@ -1,11 +1,17 @@
 import { expect, test } from "@playwright/test";
 
-test("clicking 'No thanks' on analytics banner does NOT dismiss New Project dialog", async ({ page }) => {
+test("clicking 'No thanks' on analytics banner does NOT dismiss New Project dialog", async ({
+  page,
+}) => {
   await page.goto("/");
 
   // Wait for window.__app
   await expect
-    .poll(() => page.evaluate(() => "__app" in window && Boolean((window as unknown as { __app: unknown }).__app)))
+    .poll(() =>
+      page.evaluate(
+        () => "__app" in window && Boolean((window as unknown as { __app: unknown }).__app),
+      ),
+    )
     .toBe(true);
 
   // Welcome screen -> New Project

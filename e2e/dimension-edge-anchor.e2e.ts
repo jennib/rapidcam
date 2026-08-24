@@ -71,7 +71,9 @@ const circleCentres = (page: Page) =>
       window as unknown as {
         __app: { doc: { entities: { center?: { x: number; y: number } }[] } };
       }
-    ).__app.doc.entities.filter((e) => e.center).map((e) => e.center!),
+    ).__app.doc.entities
+      .filter((e) => e.center)
+      .map((e) => e.center!),
   );
 
 const stockOrigin = (page: Page) =>

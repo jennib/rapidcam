@@ -144,7 +144,6 @@ export class DesignTreePanel {
     this.panelEl.appendChild(shell);
     opts.container.appendChild(this.panelEl);
 
-
     this.doc.onChange(() => this.refresh());
     this.setOpen(false);
   }
@@ -348,7 +347,8 @@ export class DesignTreePanel {
         // there is a problem, this list is what you delete from to resolve it.
         status: this.solveStatus,
       });
-      for (const con of this.doc.constraints) folder.childrenEl.appendChild(this.constraintNode(con));
+      for (const con of this.doc.constraints)
+        folder.childrenEl.appendChild(this.constraintNode(con));
       this.bodyEl.appendChild(folder.nodeEl);
     }
 
@@ -972,10 +972,7 @@ export function constraintSubject(
 }
 
 /** Cheap equality for the per-entity status map, to skip no-op rebuilds. */
-function sameStatusMap(
-  a: Map<string, string> | null,
-  b: Map<string, string> | null,
-): boolean {
+function sameStatusMap(a: Map<string, string> | null, b: Map<string, string> | null): boolean {
   if (a === null && b === null) return true;
   if (!a || !b || a.size !== b.size) return false;
   for (const [k, v] of a) if (b.get(k) !== v) return false;
@@ -1037,6 +1034,7 @@ function assertEveryEntityIsDescribed(t: never): string {
 /** One-line human description of a dimension, e.g. `Diameter 35.00 mm`. */
 export function describeDimension(dim: Dimension, unit: "mm" | "in" = "mm"): string {
   const label = DIM_LABELS[dim.type] ?? dim.type;
-  const value = dim.type === "angle" ? formatAngle(dim.value) : formatLengthWithUnit(dim.value, unit);
+  const value =
+    dim.type === "angle" ? formatAngle(dim.value) : formatLengthWithUnit(dim.value, unit);
   return `${label} ${value}`;
 }

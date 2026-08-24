@@ -1109,7 +1109,7 @@ export class WebGLPreview {
     const up = [
       -Math.sin(this.pitch) * Math.sin(this.yaw),
       Math.cos(this.pitch),
-      -Math.sin(this.pitch) * Math.cos(this.yaw)
+      -Math.sin(this.pitch) * Math.cos(this.yaw),
     ];
     lookAt(V, eye, target, up);
     const aspect = this.canvas.width / this.canvas.height;
@@ -1157,32 +1157,28 @@ export class WebGLPreview {
     // a laser, so it must scorch rather than look freshly machined.
     gl.uniform1i(gl.getUniformLocation(surf, "uLaserMode"), this.laserMode ? 1 : 0);
     set("uBurnDepth", LASER_BURN_DEPTH_MM);
-    
+
     // Upload camera-relative lighting uniforms (only used by cylProgram now)
     if (this.rotary) {
       gl.uniform3f(gl.getUniformLocation(surf, "uEye"), eye[0], eye[1], eye[2]);
       gl.uniform3f(gl.getUniformLocation(surf, "uCameraUp"), up[0], up[1], up[2]);
-      
-      const viewDir = [
-        target[0] - eye[0],
-        target[1] - eye[1],
-        target[2] - eye[2]
-      ];
+
+      const viewDir = [target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]];
       const len = Math.hypot(viewDir[0], viewDir[1], viewDir[2]);
-      const fwd = [viewDir[0]/len, viewDir[1]/len, viewDir[2]/len];
+      const fwd = [viewDir[0] / len, viewDir[1] / len, viewDir[2] / len];
       const right = [V[0], V[4], V[8]];
-      
+
       const kx = -fwd[0] * 0.75 + right[0] * 0.5 + up[0] * 1.15;
       const ky = -fwd[1] * 0.75 + right[1] * 0.5 + up[1] * 1.15;
       const kz = -fwd[2] * 0.75 + right[2] * 0.5 + up[2] * 1.15;
       const kLen = Math.hypot(kx, ky, kz);
-      gl.uniform3f(gl.getUniformLocation(surf, "uKeyDir"), kx/kLen, ky/kLen, kz/kLen);
-      
-      const fx = -fwd[0] * -0.40 + right[0] * -0.7 + up[0] * 0.60;
-      const fy = -fwd[1] * -0.40 + right[1] * -0.7 + up[1] * 0.60;
-      const fz = -fwd[2] * -0.40 + right[2] * -0.7 + up[2] * 0.60;
+      gl.uniform3f(gl.getUniformLocation(surf, "uKeyDir"), kx / kLen, ky / kLen, kz / kLen);
+
+      const fx = -fwd[0] * -0.4 + right[0] * -0.7 + up[0] * 0.6;
+      const fy = -fwd[1] * -0.4 + right[1] * -0.7 + up[1] * 0.6;
+      const fz = -fwd[2] * -0.4 + right[2] * -0.7 + up[2] * 0.6;
       const fLen = Math.hypot(fx, fy, fz);
-      gl.uniform3f(gl.getUniformLocation(surf, "uFillDir"), fx/fLen, fy/fLen, fz/fLen);
+      gl.uniform3f(gl.getUniformLocation(surf, "uFillDir"), fx / fLen, fy / fLen, fz / fLen);
     }
 
     gl.activeTexture(gl.TEXTURE0);
@@ -1198,70 +1194,82 @@ export class WebGLPreview {
     const c = this.canvas;
     const signal = this.abortController.signal;
 
-    c.addEventListener("mousedown", (e) => {
-      if (e.button === 0) {
-        this.dragging = true;
-        this.lastMx = e.clientX;
-        this.lastMy = e.clientY;
-        c.style.cursor = "grabbing";
-      } else if (e.button === 1) {
-        e.preventDefault(); // stop browser auto-scroll mode
-        this.panning = true;
-        this.lastMx = e.clientX;
-        this.lastMy = e.clientY;
-        c.style.cursor = "move";
-      }
-    }, { signal });
-
-    window.addEventListener("mousemove", (e) => {
-      if (!this.dragging && !this.panning) return;
-      const dx = e.clientX - this.lastMx;
-      const dy = e.clientY - this.lastMy;
-      this.lastMx = e.clientX;
-      this.lastMy = e.clientY;
-
-      if (this.dragging) {
-        this.yaw -= dx * 0.006;
-        // Flat stock is machined from the top, so orbit stays in the upper
-        // hemisphere. A cylinder is cut all the way around, so let the camera go
-        // completely around it.
-        if (this.rotary) {
-          this.pitch += dy * 0.006;
-        } else {
-          const limit = Math.PI / 2 - 0.05;
-          this.pitch = Math.max(0.08, Math.min(limit, this.pitch + dy * 0.006));
+    c.addEventListener(
+      "mousedown",
+      (e) => {
+        if (e.button === 0) {
+          this.dragging = true;
+          this.lastMx = e.clientX;
+          this.lastMy = e.clientY;
+          c.style.cursor = "grabbing";
+        } else if (e.button === 1) {
+          e.preventDefault(); // stop browser auto-scroll mode
+          this.panning = true;
+          this.lastMx = e.clientX;
+          this.lastMy = e.clientY;
+          c.style.cursor = "move";
         }
-      } else {
-        // Pan: translate target in camera right/up directions.
-        // right = (cos(yaw), 0, -sin(yaw))
-        // up    = (-sin(yaw)*sin(pitch), cos(pitch), -cos(yaw)*sin(pitch))
-        const dist = (this.viewMetrics().diag * 1.4) / this.zoom;
-        const speed = dist / (this.canvas.height || 1);
-        const ry = this.yaw,
-          rp = this.pitch;
-        const rightX = Math.cos(ry),
-          rightZ = -Math.sin(ry);
-        const upX = -Math.sin(ry) * Math.sin(rp),
-          upY = Math.cos(rp),
-          upZ = -Math.cos(ry) * Math.sin(rp);
-        this.panX -= dx * speed * rightX;
-        this.panZ -= dx * speed * rightZ;
-        this.panX += dy * speed * upX;
-        this.panY += dy * speed * upY;
-        this.panZ += dy * speed * upZ;
-      }
-      this.draw();
-    }, { signal });
+      },
+      { signal },
+    );
 
-    window.addEventListener("mouseup", (e) => {
-      if (e.button === 0 && this.dragging) {
-        this.dragging = false;
-        c.style.cursor = "grab";
-      } else if (e.button === 1 && this.panning) {
-        this.panning = false;
-        c.style.cursor = "grab";
-      }
-    }, { signal });
+    window.addEventListener(
+      "mousemove",
+      (e) => {
+        if (!this.dragging && !this.panning) return;
+        const dx = e.clientX - this.lastMx;
+        const dy = e.clientY - this.lastMy;
+        this.lastMx = e.clientX;
+        this.lastMy = e.clientY;
+
+        if (this.dragging) {
+          this.yaw -= dx * 0.006;
+          // Flat stock is machined from the top, so orbit stays in the upper
+          // hemisphere. A cylinder is cut all the way around, so let the camera go
+          // completely around it.
+          if (this.rotary) {
+            this.pitch += dy * 0.006;
+          } else {
+            const limit = Math.PI / 2 - 0.05;
+            this.pitch = Math.max(0.08, Math.min(limit, this.pitch + dy * 0.006));
+          }
+        } else {
+          // Pan: translate target in camera right/up directions.
+          // right = (cos(yaw), 0, -sin(yaw))
+          // up    = (-sin(yaw)*sin(pitch), cos(pitch), -cos(yaw)*sin(pitch))
+          const dist = (this.viewMetrics().diag * 1.4) / this.zoom;
+          const speed = dist / (this.canvas.height || 1);
+          const ry = this.yaw,
+            rp = this.pitch;
+          const rightX = Math.cos(ry),
+            rightZ = -Math.sin(ry);
+          const upX = -Math.sin(ry) * Math.sin(rp),
+            upY = Math.cos(rp),
+            upZ = -Math.cos(ry) * Math.sin(rp);
+          this.panX -= dx * speed * rightX;
+          this.panZ -= dx * speed * rightZ;
+          this.panX += dy * speed * upX;
+          this.panY += dy * speed * upY;
+          this.panZ += dy * speed * upZ;
+        }
+        this.draw();
+      },
+      { signal },
+    );
+
+    window.addEventListener(
+      "mouseup",
+      (e) => {
+        if (e.button === 0 && this.dragging) {
+          this.dragging = false;
+          c.style.cursor = "grab";
+        } else if (e.button === 1 && this.panning) {
+          this.panning = false;
+          c.style.cursor = "grab";
+        }
+      },
+      { signal },
+    );
 
     c.style.cursor = "grab";
 
@@ -1296,7 +1304,7 @@ export class WebGLPreview {
         const up = [
           -Math.sin(this.pitch) * Math.sin(this.yaw),
           Math.cos(this.pitch),
-          -Math.sin(this.pitch) * Math.cos(this.yaw)
+          -Math.sin(this.pitch) * Math.cos(this.yaw),
         ];
         lookAt(V, eye, target, up);
         const P = mat4();

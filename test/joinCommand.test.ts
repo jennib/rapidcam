@@ -32,9 +32,18 @@ describe("Join, as it behaves today", () => {
   it("closes the polyline when the chain returns to its start", () => {
     const d = doc();
     for (const [a, b] of [
-      [{ x: 0, y: 0 }, { x: 40, y: 0 }],
-      [{ x: 40, y: 0 }, { x: 40, y: 40 }],
-      [{ x: 40, y: 40 }, { x: 0, y: 0 }],
+      [
+        { x: 0, y: 0 },
+        { x: 40, y: 0 },
+      ],
+      [
+        { x: 40, y: 0 },
+        { x: 40, y: 40 },
+      ],
+      [
+        { x: 40, y: 40 },
+        { x: 0, y: 0 },
+      ],
     ] as const) {
       d.add(new LineEntity(a, b)).selected = true;
     }

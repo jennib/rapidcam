@@ -57,8 +57,19 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "getting-started",
     title: "Getting Started & Interface Overview",
     category: "Getting Started",
-    summary: "Welcome to RapidCAM — a modern parametric 2D CAD/CAM environment designed for CNC routers, mills, laser cutters, and engravers.",
-    keywords: ["getting started", "welcome", "interface", "overview", "pan", "zoom", "canvas", "panels", "workflow"],
+    summary:
+      "Welcome to RapidCAM — a modern parametric 2D CAD/CAM environment designed for CNC routers, mills, laser cutters, and engravers.",
+    keywords: [
+      "getting started",
+      "welcome",
+      "interface",
+      "overview",
+      "pan",
+      "zoom",
+      "canvas",
+      "panels",
+      "workflow",
+    ],
     sections: [
       {
         heading: "Welcome to RapidCAM",
@@ -101,8 +112,23 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "2d-drafting",
     title: "2D Drawing Primitives",
     category: "2D Drafting",
-    summary: "Comprehensive guide to drawing lines, polylines, circles, arcs, beziers, slots, polygons, and text.",
-    keywords: ["line", "polyline", "rectangle", "circle", "arc", "bezier", "spline", "polygon", "slot", "text", "font", "truetype", "primitives"],
+    summary:
+      "Comprehensive guide to drawing lines, polylines, circles, arcs, beziers, slots, polygons, and text.",
+    keywords: [
+      "line",
+      "polyline",
+      "rectangle",
+      "circle",
+      "arc",
+      "bezier",
+      "spline",
+      "polygon",
+      "slot",
+      "text",
+      "font",
+      "truetype",
+      "primitives",
+    ],
     sections: [
       {
         heading: "CAD Drawing Tools Roster",
@@ -150,8 +176,22 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "cad-modifications",
     title: "Modification, Transform & Vector Editing",
     category: "2D Drafting",
-    summary: "Master trimming, fillets, chamfers, offsets, mirrors, rotational arrays, scaling, joining, and exploding vector paths.",
-    keywords: ["fillet", "chamfer", "trim", "extend", "offset", "mirror", "rotate", "scale", "join", "explode", "measure", "dimension"],
+    summary:
+      "Master trimming, fillets, chamfers, offsets, mirrors, rotational arrays, scaling, joining, and exploding vector paths.",
+    keywords: [
+      "fillet",
+      "chamfer",
+      "trim",
+      "extend",
+      "offset",
+      "mirror",
+      "rotate",
+      "scale",
+      "join",
+      "explode",
+      "measure",
+      "dimension",
+    ],
     sections: [
       {
         heading: "Vector Modification Tools",
@@ -193,7 +233,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "constraints",
     title: "Geometric Constraints & Parametric Engine",
     category: "Constraints",
-    summary: "Lock design intent using 2D geometric rules, driving dimensions, parametric variables, and real-time solver feedback.",
+    summary:
+      "Lock design intent using 2D geometric rules, driving dimensions, parametric variables, and real-time solver feedback.",
     keywords: [
       "constraint",
       "parametric",
@@ -225,30 +266,74 @@ export const HELP_TOPICS: HelpTopic[] = [
         table: {
           headers: ["Constraint", "Glyph", "Description & Entity Requirements"],
           rows: [
-            ["Coincident", "[+]", "Binds 2 endpoints together, or pins a point to a circle/arc center."],
-            ["Horizontal", "[H]", "Forces a line horizontal, or aligns 2 points along the same Y level."],
-            ["Vertical", "[V]", "Forces a line vertical, or aligns 2 points along the same X position."],
+            [
+              "Coincident",
+              "[+]",
+              "Binds 2 endpoints together, or pins a point to a circle/arc center.",
+            ],
+            [
+              "Horizontal",
+              "[H]",
+              "Forces a line horizontal, or aligns 2 points along the same Y level.",
+            ],
+            [
+              "Vertical",
+              "[V]",
+              "Forces a line vertical, or aligns 2 points along the same X position.",
+            ],
             ["Parallel", "[∥]", "Locks two lines to share the exact same slope/angle."],
             ["Perpendicular", "[⟂]", "Locks two lines to maintain a strict 90° right angle."],
-            ["Equal", "[=]", "Enforces identical length on 2 lines, or identical radius on 2 circles/arcs."],
+            [
+              "Equal",
+              "[=]",
+              "Enforces identical length on 2 lines, or identical radius on 2 circles/arcs.",
+            ],
             ["Concentric", "[◎]", "Pins the center points of 2 or more circles/arcs together."],
-            ["Tangent", "[T]", "Enforces smooth C1 tangential continuity between a line and circle/arc, or between 2 arcs."],
-            ["Point on Line", "[—]", "Constrains a point to slide strictly along a line's infinite vector."],
+            [
+              "Tangent",
+              "[T]",
+              "Enforces smooth C1 tangential continuity between a line and circle/arc, or between 2 arcs.",
+            ],
+            [
+              "Point on Line",
+              "[—]",
+              "Constrains a point to slide strictly along a line's infinite vector.",
+            ],
             ["Point on Arc", "[⌒]", "Constrains a point to lie along an arc's curve perimeter."],
             ["Point on Circle", "[○]", "Constrains a point to lie along a circle's circumference."],
             ["Midpoint", "[M]", "Pins a point to the exact midpoint of a line segment."],
-            ["Collinear", "[◀▶]", "Forces 2 or more line segments onto the same infinite straight trajectory."],
-            ["Symmetric", "[↔]", "Mirrors 2 points symmetrically across a chosen center axis line."],
-            ["Lock Angle", "[∠]", "Locks the exact angular opening between two intersecting lines."],
+            [
+              "Collinear",
+              "[◀▶]",
+              "Forces 2 or more line segments onto the same infinite straight trajectory.",
+            ],
+            [
+              "Symmetric",
+              "[↔]",
+              "Mirrors 2 points symmetrically across a chosen center axis line.",
+            ],
+            [
+              "Lock Angle",
+              "[∠]",
+              "Locks the exact angular opening between two intersecting lines.",
+            ],
             ["Fix Point", "[⊕]", "Pins a specific point's X/Y coordinates in world space."],
-            ["Follow Centre", "[⌖]", "Binds a child point to dynamically track an entity's center point."],
-            ["Fix Entity", "[⚓]", "Locks an entire entity in place to prevent solver displacement."],
+            [
+              "Follow Centre",
+              "[⌖]",
+              "Binds a child point to dynamically track an entity's center point.",
+            ],
+            [
+              "Fix Entity",
+              "[⚓]",
+              "Locks an entire entity in place to prevent solver displacement.",
+            ],
           ],
         },
       },
       {
         heading: "Parametric Variables & Formulas",
-        body: "Define named variables in the Variables panel (right sidebar, Draw tab) with \"+ Add variable\", then drive an entire model from a few master values. Refer to a variable by its bare name — there is no prefix or sigil. Names must be valid identifiers: letters, digits and underscores, not starting with a digit.",
+        body: 'Define named variables in the Variables panel (right sidebar, Draw tab) with "+ Add variable", then drive an entire model from a few master values. Refer to a variable by its bare name — there is no prefix or sigil. Names must be valid identifiers: letters, digits and underscores, not starting with a digit.',
         codeSnippet: {
           title: "Example Parametric Variables & Formulas",
           code: "plate_width = 240\nplate_height = 120\nmaterial_thickness = 12.7mm\nhole_dia = 1/4in\nhole_margin = material_thickness * 1.5\npocket_depth = material_thickness - 3",
@@ -282,7 +367,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "cam-toolpaths",
     title: "CAM Operations & Toolpath Strategies",
     category: "CAM & Toolpaths",
-    summary: "In-depth guide to 2D Profile milling, pocketing strategies, V-carving, inlay, drilling, 3D holding tabs, and dogbone corner reliefs.",
+    summary:
+      "In-depth guide to 2D Profile milling, pocketing strategies, V-carving, inlay, drilling, 3D holding tabs, and dogbone corner reliefs.",
     keywords: [
       "cam",
       "profile",
@@ -353,7 +439,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Offset (contour-parallel): concentric contours worked from the inside out, wrapping islands without lifting. Fast, but the load follows the shape of the wall — the first loop is a full-width slot in solid stock, a corner runs about 1.5× the straight-wall load, and a neck narrower than two passes is another slot.",
           "Adaptive: the same contours, with trochoidal circles wherever the cutter would otherwise be buried deeper than a straight stepover — so the load is set by the advance per circle instead of by the wall. Much kinder to small cutters and to deep passes in hard material; the path is several times longer, so it trades machine time for tool life.",
           "Raster Clearing: Scans back and forth across the pocket at a specified angle, followed by an optional perimeter cleanup pass.",
-          "Rest machining: set \"Rest: previous tool ⌀\" to the cutter that already roughed the pocket, and this operation cuts only what that one couldn't reach — the corner radii it left, and any channel too narrow for it. A round pocket has nothing to leave, and the program says so rather than cutting air.",
+          'Rest machining: set "Rest: previous tool ⌀" to the cutter that already roughed the pocket, and this operation cuts only what that one couldn\'t reach — the corner radii it left, and any channel too narrow for it. A round pocket has nothing to leave, and the program says so rather than cutting air.',
           "Island Detection: Automatically detects and preserves internal features, bosses, and holes inside the pocket perimeter.",
           "Stepover Percentage: Recommended 40%–50% of tool diameter for roughing pockets in wood and plastics; 20%–40% in metals.",
         ],
@@ -376,8 +462,22 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "laser-machining",
     title: "Laser Cutting & Raster Photo Engraving",
     category: "Laser Machining",
-    summary: "Vector cutting, line scoring, kerf compensation, power scaling, and high-detail raster image engraving.",
-    keywords: ["laser", "engrave", "vector cut", "kerf", "power", "s-value", "dither", "floyd-steinberg", "atkinson", "dpi", "m3", "m4"],
+    summary:
+      "Vector cutting, line scoring, kerf compensation, power scaling, and high-detail raster image engraving.",
+    keywords: [
+      "laser",
+      "engrave",
+      "vector cut",
+      "kerf",
+      "power",
+      "s-value",
+      "dither",
+      "floyd-steinberg",
+      "atkinson",
+      "dpi",
+      "m3",
+      "m4",
+    ],
     sections: [
       {
         heading: "Vector Laser Cutting & Line Marking",
@@ -414,8 +514,21 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "tool-library",
     title: "Tool Library & Feeds & Speeds Calculator",
     category: "Tool Library & Speeds",
-    summary: "Manage cutting tools, endmills, lasers, and calculate optimal spindle RPM, feed rates, and chip loads for diverse materials.",
-    keywords: ["tool library", "feeds", "speeds", "rpm", "feedrate", "chipload", "sfm", "endmill", "ballnose", "v-bit", "materials"],
+    summary:
+      "Manage cutting tools, endmills, lasers, and calculate optimal spindle RPM, feed rates, and chip loads for diverse materials.",
+    keywords: [
+      "tool library",
+      "feeds",
+      "speeds",
+      "rpm",
+      "feedrate",
+      "chipload",
+      "sfm",
+      "endmill",
+      "ballnose",
+      "v-bit",
+      "materials",
+    ],
     sections: [
       {
         heading: "Tool Library Management",
@@ -439,15 +552,45 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Material Machining Guidelines",
-        body: "Reference starting parameters for common CNC materials using a 1/4\" (6.35mm) 2-flute carbide endmill:",
+        body: 'Reference starting parameters for common CNC materials using a 1/4" (6.35mm) 2-flute carbide endmill:',
         table: {
-          headers: ["Material", "Spindle RPM", "Feed Rate (mm/min)", "Pass Depth (Stepdown)", "Chip Load (mm/tooth)"],
+          headers: [
+            "Material",
+            "Spindle RPM",
+            "Feed Rate (mm/min)",
+            "Pass Depth (Stepdown)",
+            "Chip Load (mm/tooth)",
+          ],
           rows: [
-            ["Softwood (Pine, Cedar)", "18,000 – 20,000", "2,500 – 3,500", "3.0 – 6.0 mm", "0.07 – 0.10 mm"],
-            ["Hardwood (Oak, Walnut, Maple)", "16,000 – 18,000", "1,800 – 2,500", "2.0 – 4.0 mm", "0.05 – 0.08 mm"],
+            [
+              "Softwood (Pine, Cedar)",
+              "18,000 – 20,000",
+              "2,500 – 3,500",
+              "3.0 – 6.0 mm",
+              "0.07 – 0.10 mm",
+            ],
+            [
+              "Hardwood (Oak, Walnut, Maple)",
+              "16,000 – 18,000",
+              "1,800 – 2,500",
+              "2.0 – 4.0 mm",
+              "0.05 – 0.08 mm",
+            ],
             ["Plywood & MDF", "18,000 – 22,000", "2,200 – 3,200", "3.0 – 5.0 mm", "0.06 – 0.09 mm"],
-            ["Plastics (Acrylic, Delrin, HDPE)", "14,000 – 16,000", "1,500 – 2,200", "1.5 – 3.0 mm", "0.05 – 0.08 mm"],
-            ["Aluminum 6061 (with lubricant)", "12,000 – 16,000", "600 – 1,000", "0.3 – 0.8 mm", "0.02 – 0.04 mm"],
+            [
+              "Plastics (Acrylic, Delrin, HDPE)",
+              "14,000 – 16,000",
+              "1,500 – 2,200",
+              "1.5 – 3.0 mm",
+              "0.05 – 0.08 mm",
+            ],
+            [
+              "Aluminum 6061 (with lubricant)",
+              "12,000 – 16,000",
+              "600 – 1,000",
+              "0.3 – 0.8 mm",
+              "0.02 – 0.04 mm",
+            ],
             ["Brass & Bronze", "10,000 – 14,000", "400 – 800", "0.2 – 0.5 mm", "0.015 – 0.03 mm"],
           ],
         },
@@ -467,8 +610,23 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "post-processors-gcode",
     title: "Post-Processors & G-Code Reference",
     category: "Post-Processors & G-Code",
-    summary: "Dialects for GRBL, LinuxCNC, Mach3/4, Carbide Motion, Marlin, plus a complete G-code command cheat sheet.",
-    keywords: ["post processor", "gcode", "grbl", "mach3", "mach4", "linuxcnc", "carbide", "marlin", "g0", "g1", "g2", "g3", "arc fitting"],
+    summary:
+      "Dialects for GRBL, LinuxCNC, Mach3/4, Carbide Motion, Marlin, plus a complete G-code command cheat sheet.",
+    keywords: [
+      "post processor",
+      "gcode",
+      "grbl",
+      "mach3",
+      "mach4",
+      "linuxcnc",
+      "carbide",
+      "marlin",
+      "g0",
+      "g1",
+      "g2",
+      "g3",
+      "arc fitting",
+    ],
     sections: [
       {
         heading: "Supported Post-Processor Dialects",
@@ -492,18 +650,38 @@ export const HELP_TOPICS: HelpTopic[] = [
         table: {
           headers: ["Code", "Category", "Description & Usage"],
           rows: [
-            ["G0", "Motion", "Rapid positioning move at maximum machine travel speed (non-cutting)."],
+            [
+              "G0",
+              "Motion",
+              "Rapid positioning move at maximum machine travel speed (non-cutting).",
+            ],
             ["G1", "Motion", "Linear coordinated feed move at programmed feedrate (F value)."],
-            ["G2 / G3", "Motion", "Clockwise (G2) or Counter-Clockwise (G3) circular arc motion (I/J or R)."],
+            [
+              "G2 / G3",
+              "Motion",
+              "Clockwise (G2) or Counter-Clockwise (G3) circular arc motion (I/J or R).",
+            ],
             ["G4", "Dwell", "Dwell / pause in seconds or milliseconds (P value)."],
             ["G17", "Plane", "Select XY working plane for arc interpolation."],
             ["G20 / G21", "Units", "Set units to Inches (G20) or Millimeters (G21)."],
             ["G28 / G30", "Homing", "Return to machine reference home position."],
-            ["G90 / G91", "Distance", "Absolute programming (G90) vs Incremental relative programming (G91)."],
+            [
+              "G90 / G91",
+              "Distance",
+              "Absolute programming (G90) vs Incremental relative programming (G91).",
+            ],
             ["G54 - G59", "Work Offset", "Select Work Coordinate System (WCS) offset 1 through 6."],
             ["G92", "Set Zero", "Set temporary coordinate offset / zero active axis positions."],
-            ["M3 / M4 / M5", "Spindle / Laser", "Spindle CW (M3), Spindle CCW / Dynamic Laser (M4), Spindle Stop (M5)."],
-            ["M7 / M8 / M9", "Coolant", "Mist Coolant (M7), Flood Coolant / Air Assist (M8), Coolant Off (M9)."],
+            [
+              "M3 / M4 / M5",
+              "Spindle / Laser",
+              "Spindle CW (M3), Spindle CCW / Dynamic Laser (M4), Spindle Stop (M5).",
+            ],
+            [
+              "M7 / M8 / M9",
+              "Coolant",
+              "Mist Coolant (M7), Flood Coolant / Air Assist (M8), Coolant Off (M9).",
+            ],
             ["M30", "Program End", "Program end and reset / rewind."],
           ],
         },
@@ -518,7 +696,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "simulation-cnc",
     title: "3D Simulation & Machining Preview",
     category: "Simulation & CNC",
-    summary: "Simulate volumetric stock removal in 3D WebGL and inspect cycle times before the program reaches a machine.",
+    summary:
+      "Simulate volumetric stock removal in 3D WebGL and inspect cycle times before the program reaches a machine.",
     keywords: ["simulation", "3d preview", "webgl", "stock", "cycle time", "verify", "preview"],
     sections: [
       {
@@ -541,7 +720,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     id: "shortcuts-reference",
     title: "Keyboard Shortcuts & Power-User Reference",
     category: "Shortcuts",
-    summary: "Complete reference for single-key drawing tools, document editing, and viewport controls.",
+    summary:
+      "Complete reference for single-key drawing tools, document editing, and viewport controls.",
     keywords: ["shortcuts", "hotkeys", "keyboard", "cheatsheet", "f1", "ctrl", "single key"],
     sections: [
       {
@@ -556,7 +736,11 @@ export const HELP_TOPICS: HelpTopic[] = [
           rows: [
             ...toolReferenceRows(),
             // Not a tool, so not in that table: a modifier on the current selection.
-            ["X", "Construction Toggle", "Toggle selected entities to non-machining reference lines."],
+            [
+              "X",
+              "Construction Toggle",
+              "Toggle selected entities to non-machining reference lines.",
+            ],
           ],
         },
       },
@@ -597,7 +781,10 @@ export const HELP_TOPICS: HelpTopic[] = [
             ["Ctrl + C / Ctrl + V", "Copy / Paste selected entities with offset."],
             ["Ctrl + D", "Duplicate selection in place."],
             ["Ctrl + J", "Join selected open chains into closed polylines."],
-            ["Ctrl + Shift + J", "Explode rects and polylines into lines/arcs, text into outlines."],
+            [
+              "Ctrl + Shift + J",
+              "Explode rects and polylines into lines/arcs, text into outlines.",
+            ],
             ["Ctrl + G / Ctrl+Shift+G", "Group / Ungroup selected objects."],
             ["Ctrl + B", "Toggle Design Tree & Variables Sidebar."],
             ["Delete / Backspace", "Delete selected entities or constraints."],

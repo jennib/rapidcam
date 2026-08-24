@@ -664,8 +664,7 @@ export function commandForEvent(
   return (
     EDIT_COMMANDS.find(
       (c) =>
-        !!c.toolFirst === wantToolFirst &&
-        (c.bindings ?? []).some((b) => matchesBinding(ev, b)),
+        !!c.toolFirst === wantToolFirst && (c.bindings ?? []).some((b) => matchesBinding(ev, b)),
     ) ?? null
   );
 }
