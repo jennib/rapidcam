@@ -778,8 +778,14 @@ both spellings resolve to the same face.
   "toolType": "end-mill", "toolNumber": 2, "diameter": 6,
   "feedrate": 900, "plungeRate": 250, "spindleSpeed": 18000, "safeZ": 5,
   "depth": -12, "stepdown": 2, "stepover": 0.4,
-  "tabs":   { "enabled": true, "count": 4, "width": 6, "height": 2 },
-  // …or by spacing: { "enabled": true, "strategy": "spacing", "spacing": 50, "width": 6, "height": 2 }
+  // `width` is the SPAN the tool rides over, not the tab you get: it machines
+  // half its own diameter off each end, so the tab left standing is
+  // `width - diameter` — here 10 - 6 = 4mm. A width at or under the diameter
+  // leaves NOTHING and the pre-flight linter rejects it (`tab-width-under-tool`).
+  // `height` is measured up from the stock bottom, so a through-cut's tabs stay
+  // in real material rather than sinking into the spoilboard.
+  "tabs":   { "enabled": true, "count": 4, "width": 10, "height": 2 },
+  // …or by spacing: { "enabled": true, "strategy": "spacing", "spacing": 50, "width": 10, "height": 2 }
   "leadIn": { "type": "arc", "length": 3 },
   "leadOut":{ "type": "arc", "length": 3 } }
 ```

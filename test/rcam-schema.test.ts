@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 import type { CAMOperation, ToolDef } from "../src/cam/types";
+import { standingTabWidth } from "../src/cam/tabs";
 import { registerEmbeddedImage } from "../src/core/imageManager";
 import { applyFile, serializeDoc } from "../src/io/fileio";
 import { CONSTRAINT_GLYPH, SEGMENT_SEP } from "../src/model/constraints";
@@ -85,6 +86,38 @@ describe("rcam v3 schema", () => {
    * crashed on. A reader following the published contract would have written a
    * file this app could not open.
    */
+  /**
+   * The published guide's own tab examples must survive the linter it documents.
+   *
+   * `width` is the span the tool rides over, so the tab left standing is
+   * `width - diameter` — and the guide shipped `"diameter": 6` beside
+   * `"width": 6`, i.e. a worked example that holds NOTHING. This file is the
+   * authoring contract, inlined whole into /llms-full.txt, so anyone (or any
+   * model) writing a .rcam from it copied a dead tab straight into a through-cut.
+   * Guards the ARITHMETIC rather than the literals, so a reworded example with a
+   * new tool still has to leave a real tab.
+   */
+  it("format guide's tab examples leave a real tab", () => {
+    const guide = readFileSync(join(repoRoot, "docs", "rcam-format-v3.md"), "utf8");
+    const fences = guide.split("```").filter((_, i) => i % 2 === 1);
+    let checked = 0;
+    for (const fence of fences) {
+      // A tab def is the object carrying enabled + width + height.
+      const tabs = [...fence.matchAll(/\{[^{}]*"enabled":\s*true[^{}]*"width":\s*([\d.]+)[^{}]*\}/g)];
+      if (tabs.length === 0) continue;
+      const dia = fence.match(/"diameter":\s*([\d.]+)/);
+      expect(dia, "a tab example with no tool diameter to size it against").toBeTruthy();
+      for (const t of tabs) {
+        expect(
+          standingTabWidth(Number(t[1]), Number(dia![1])),
+          `tab width ${t[1]} with a ⌀${dia![1]} tool leaves nothing standing`,
+        ).toBeGreaterThan(0);
+        checked++;
+      }
+    }
+    expect(checked, "no tab examples found — has the guide stopped documenting tabs?").toBeGreaterThan(0);
+  });
+
   it("format guide's entity table matches the schema (both directions)", () => {
     const guide = readFileSync(join(repoRoot, "docs", "rcam-format-v3.md"), "utf8");
     // The entity table is the one whose header names the point-key column.
