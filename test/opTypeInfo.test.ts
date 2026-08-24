@@ -87,6 +87,38 @@ describe("the three copies that used to drift now agree", () => {
 });
 
 describe("machine lists match what the app can actually do", () => {
+  /**
+   * ORDER ONLY. These two pin the sequence of the two dropdowns a user actually
+   * sees — nothing else. Sequence is the one fact about this table no type can
+   * express: `satisfies Record<OpCombo, …>` makes the SET total at compile time,
+   * so a missing or invented combo never reaches here.
+   *
+   * So do NOT add a length or totality assertion to these — no `toHaveLength`,
+   * no "and that is all of them". That is exactly how this degenerates back into
+   * the hand-written `ALL_COMBOS` list it replaced: a second copy of the set,
+   * free to agree with a wrong table. It would look like an improvement.
+   *
+   * When a 12th combo arrives these fail, and they fail asking the right
+   * question — where in the list does it appear, and on which machines? — which
+   * is a judgement call the type cannot make. (#112 is the cautionary tale: two
+   * tool orders diverged undetected because nothing pinned sequence, and the
+   * fix would have moved Dimension and Measure eight places in silence.)
+   */
+  test("the mill dropdown lists its types in this order", () => {
+    expect(opTypesFor("mill").map((t) => t.combo)).toEqual([
+      "profile-outside",
+      "profile-inside",
+      "pocket",
+      "chamfer",
+      "vcarve",
+      "inlay",
+      "engrave",
+      "relief",
+      "drill",
+      "face",
+    ]);
+  });
+
   test("laser offers exactly the beam-capable types", () => {
     expect(opTypesFor("laser").map((t) => t.combo)).toEqual([
       "profile-outside",
