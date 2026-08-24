@@ -64,7 +64,7 @@ describe("Copy File to Clipboard feature", () => {
       onImportSvg: () => {},
       onImportDxf: () => {},
       onImportImage: () => {},
-    onImportStl: () => {},
+      onImportStl: () => {},
       onExportSvg: () => {},
       onExportDxf: () => {},
     });
@@ -73,8 +73,8 @@ describe("Copy File to Clipboard feature", () => {
     btn.click(); // Open menu
 
     const items = document.querySelectorAll(".fmenu-item");
-    const copyItem = Array.from(items).find(
-      (item) => item.textContent?.includes("Copy File to Clipboard"),
+    const copyItem = Array.from(items).find((item) =>
+      item.textContent?.includes("Copy File to Clipboard"),
     ) as HTMLElement;
 
     expect(copyItem).not.toBeUndefined();

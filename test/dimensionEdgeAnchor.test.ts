@@ -106,7 +106,11 @@ const geoOf = (doc: CADDocument): Geo => {
  * silently reading the OTHER end of the dimension, which passed for reasons
  * that had nothing to do with edge anchors.
  */
-function anchorPosOn(doc: CADDocument, dim: (typeof doc.dimensions)[number], entityId: string): Vec2 {
+function anchorPosOn(
+  doc: CADDocument,
+  dim: (typeof doc.dimensions)[number],
+  entityId: string,
+): Vec2 {
   const i = dim.points.findIndex((p) => p.entityId === entityId);
   if (i < 0) throw new Error(`dimension does not reference ${entityId}`);
   const layout = dimensionLayout(dim, geoOf(doc), "mm");
@@ -227,14 +231,12 @@ describe("two dimensions to the same edge (the reported bug)", () => {
     // a whole edge and the dimension lands at the FOOT of the perpendicular —
     // a different place for each circle, by construction.
     expect(doc.dimensions.every((d) => d.type === "point-line-distance")).toBe(true);
-    expect(
-      doc.dimensions.every((d) => d.entities[0] === `${rectId}${SEGMENT_SEP}mid_l`),
-    ).toBe(true);
+    expect(doc.dimensions.every((d) => d.entities[0] === `${rectId}${SEGMENT_SEP}mid_l`)).toBe(
+      true,
+    );
     // The two feet: on the left edge (x=50), at each circle's own height, and
     // NEITHER at that edge's midpoint (y=170), which is where both used to sit.
-    const feet = doc.dimensions.map(
-      (d) => dimensionLayout(d, geoOf(doc), "mm")!.arrows[1].tip,
-    );
+    const feet = doc.dimensions.map((d) => dimensionLayout(d, geoOf(doc), "mm")!.arrows[1].tip);
     expect(feet[0].x).toBeCloseTo(50);
     expect(feet[1].x).toBeCloseTo(50);
     expect(feet[0].y).toBeCloseTo(80);

@@ -117,9 +117,7 @@ test("a chamfered corner cuts a straight bevel", () => {
   // Points across the bottom-left bevel lie on one straight line, so the area
   // of the triangle any three of them make is ~0.
   const c = { x: 20 + R, y: 20 + R };
-  const bevel = path
-    .filter((p) => p.x < c.x && p.y < c.y)
-    .sort((a, b) => a.x - b.x);
+  const bevel = path.filter((p) => p.x < c.x && p.y < c.y).sort((a, b) => a.x - b.x);
   expect(bevel.length).toBeGreaterThanOrEqual(3);
   const [a, b, d] = [bevel[0], bevel[Math.floor(bevel.length / 2)], bevel[bevel.length - 1]];
   const area2 = Math.abs((b.x - a.x) * (d.y - a.y) - (d.x - a.x) * (b.y - a.y));

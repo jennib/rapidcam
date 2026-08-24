@@ -140,10 +140,7 @@ export function cuttableRegion(outer: Vec2[], holes: Vec2[][], toolR: number): V
  * Each is re-offset from the original rather than from its predecessor, so the
  * rounding error of one step can't accumulate across forty of them.
  */
-export function concentricRings(
-  region: Vec2[][],
-  stepover: number,
-): { k: number; loop: Vec2[] }[] {
+export function concentricRings(region: Vec2[][], stepover: number): { k: number; loop: Vec2[] }[] {
   const rings: { k: number; loop: Vec2[] }[] = [];
   if (region.length === 0 || stepover <= 0) return rings;
   // Safety cap from the bounding-box diagonal so we always terminate.

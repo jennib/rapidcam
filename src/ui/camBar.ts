@@ -54,10 +54,7 @@ export class CamBar {
       doc: this.doc,
       getProjectName: this.getProjectName,
     });
-    this.estimateManager = new OpEstimateManager(
-      this.doc,
-      () => this.exportService.gcodeOpts(),
-    );
+    this.estimateManager = new OpEstimateManager(this.doc, () => this.exportService.gcodeOpts());
     this.highlighter = new CamHighlighter(this.doc);
     this.selectionManager = new CamSelectionManager();
 
@@ -147,7 +144,10 @@ export class CamBar {
     fromLayersBtn.textContent = "Toolpaths from Layers";
     fromLayersBtn.title =
       "Create one toolpath per layer, using the job type and beam settings set on each layer";
-    fromLayersBtn.addEventListener("click", () => void toolpathsFromLayersWorkflow(this.workflowContext));
+    fromLayersBtn.addEventListener(
+      "click",
+      () => void toolpathsFromLayersWorkflow(this.workflowContext),
+    );
     this.content.appendChild(fromLayersBtn);
     this.fromLayersBtn = fromLayersBtn;
 
@@ -165,7 +165,8 @@ export class CamBar {
     sendBtn.className = "cam-add-btn";
     sendBtn.style.cssText = "width:100%;margin-top:6px;";
     sendBtn.textContent = "Send G-code";
-    sendBtn.title = "Load these toolpaths into a running sender application, or open them in GEditor";
+    sendBtn.title =
+      "Load these toolpaths into a running sender application, or open them in GEditor";
     sendBtn.addEventListener("click", () => void this.exportService.sendToMachine());
     this.content.appendChild(sendBtn);
 

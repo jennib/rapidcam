@@ -95,9 +95,16 @@ const MM_PER_PX = MM_PER_INCH / 96;
  * Only a preselection: the dialog shows what both readings measure, so a wrong
  * recommendation costs one click.
  */
-export function recommendSvgScale(bounds: Bounds, workArea: { width: number; height: number }): ScaleOption[] {
+export function recommendSvgScale(
+  bounds: Bounds,
+  workArea: { width: number; height: number },
+): ScaleOption[] {
   const mm: ScaleOption = { id: "mm", label: "Millimetres (1 unit = 1 mm)", mmPerUnit: 1 };
-  const px: ScaleOption = { id: "px", label: "Pixels (96 dpi, the CSS reading)", mmPerUnit: MM_PER_PX };
+  const px: ScaleOption = {
+    id: "px",
+    label: "Pixels (96 dpi, the CSS reading)",
+    mmPerUnit: MM_PER_PX,
+  };
   const w = bounds.max.x - bounds.min.x;
   const h = bounds.max.y - bounds.min.y;
   const fitsAsMm = w <= workArea.width && h <= workArea.height;

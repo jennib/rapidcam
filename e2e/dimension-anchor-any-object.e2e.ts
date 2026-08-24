@@ -66,7 +66,14 @@ const DOC = JSON.stringify({
       isConstruction: false,
       layerId: "layer-0",
     },
-    { type: "circle", id: "hole", center: { x: 250, y: 40 }, radius: 12, isConstruction: false, layerId: "layer-0" },
+    {
+      type: "circle",
+      id: "hole",
+      center: { x: 250, y: 40 },
+      radius: 12,
+      isConstruction: false,
+      layerId: "layer-0",
+    },
     {
       type: "rectangle",
       id: "box",
@@ -242,7 +249,10 @@ test("a circle defaults to its DIAMETER, and Tab gives the radius", async ({ pag
   await openDoc(page, DOC);
   await page.locator('button.tool-btn[data-tip^="Dimension"]').click();
   // Click the rim, then open space to place it.
-  for (const mm of [[262, 40], [285, 75]] as [number, number][]) {
+  for (const mm of [
+    [262, 40],
+    [285, 75],
+  ] as [number, number][]) {
     const p = await toPx(page, mm);
     await page.mouse.move(p.x, p.y);
     await page.mouse.click(p.x, p.y);
@@ -265,7 +275,11 @@ test("a selected circle is not a dead end — a second pick measures from its ce
 
   // Click the circle's RIM — which used to commit the tool to a radius, with
   // Escape the only way out — then the datum line, then place.
-  for (const mm of [[262, 40], [200, 20], [230, 30]] as [number, number][]) {
+  for (const mm of [
+    [262, 40],
+    [200, 20],
+    [230, 30],
+  ] as [number, number][]) {
     const p = await toPx(page, mm);
     await page.mouse.move(p.x, p.y);
     await page.mouse.click(p.x, p.y);

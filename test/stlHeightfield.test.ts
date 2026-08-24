@@ -136,7 +136,11 @@ describe("plinthRatio: is the model relief-shaped?", () => {
   });
 
   test("flat-backed shapes read zero", () => {
-    for (const tris of [steppedBlock(30, 30, 3, 2), hemisphere(10, 48, 96), sliverPlate(100, 0.02, 200)])
+    for (const tris of [
+      steppedBlock(30, 30, 3, 2),
+      hemisphere(10, 48, 96),
+      sliverPlate(100, 0.02, 200),
+    ])
       expect(field(tris, { cellMM: 0.5 }).plinthRatio).toBeLessThan(0.01);
   });
 

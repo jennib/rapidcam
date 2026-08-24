@@ -24,16 +24,17 @@
 import type { CADDocument } from "../model/document";
 import { resolveOrigin, stockFootprint, isLaser } from "../model/document";
 import { RasterImageEntity } from "../model/entities";
-import type { CAMOperation } from "./types";
+import { type CAMOperation, OP_HONOURS_START_DEPTH, startDepthOf } from "./types";
 import { fixturePolygons, type Fixture } from "./fixtures";
 import { lexWords } from "./gcodeWords";
 import { isHalftone } from "./halftone";
 import { inlayFitForOp } from "./inlay";
 import { FINISH_STEPOVER_FRACTION, cuspReadout } from "./scallop";
 import { hiddenOpEntityIds, isMachinable } from "./machinable";
-import { sharedReliefImageIds } from "./reliefOps";
+import { reliefImageIds, sharedReliefImageIds } from "./reliefOps";
 import { reliefFinishRemaining } from "./rest";
 import { checkMachinability } from "./machinability";
+import { type OpFloor, opStockFloors } from "./stockRasterizer";
 
 export type LintSeverity = "error" | "warning";
 
@@ -768,8 +769,12 @@ function checkInlayFit(doc: CADDocument): LintFinding[] {
       code: "inlay-through-stock",
       severity: "warning",
       message:
-        "Inlay " + op.name + ": pocket depth + saw allowance = " + through +
-        "mm exceeds the " + doc.stockThickness +
+        "Inlay " +
+        op.name +
+        ": pocket depth + saw allowance = " +
+        through +
+        "mm exceeds the " +
+        doc.stockThickness +
         "mm stock — the male board is cut through. Use thicker stock or reduce the saw allowance.",
     });
   }
@@ -814,9 +819,7 @@ function checkReliefPassMismatch(doc: CADDocument): LintFinding | null {
       const rd = Math.abs(rough.depth);
       const fd = Math.abs(finish.depth);
       if (Math.abs(rd - fd) > EPS)
-        problems.push(
-          `"${rough.name}" roughs to ${rd}mm but "${finish.name}" finishes at ${fd}mm`,
-        );
+        problems.push(`"${rough.name}" roughs to ${rd}mm but "${finish.name}" finishes at ${fd}mm`);
       if ((rough.rasterInvert ?? false) !== (finish.rasterInvert ?? false))
         problems.push(
           `"${rough.name}" and "${finish.name}" disagree about Invert, so they carve ` +
@@ -1008,6 +1011,131 @@ function checkMachinedFixture(doc: CADDocument): LintFinding | null {
  * Lint a generated G-code program against its document-derived context. Returns
  * findings ordered errors-first; an empty array means the program passed.
  */
+/** Depth in mm, positive, for a message. `3` not `-3.0000001`. */
+function mm(v: number): string {
+  return `${Math.abs(Math.round(v * 1000) / 1000)}mm`;
+}
+
+/**
+ * Start-depth faults, in three flavours. All of them are silent otherwise: the
+ * program posts, the preview looks plausible, and the machine does the wrong
+ * thing.
+ *
+ * 1. ERROR, the op cuts NOTHING — a start at or past the final depth leaves no
+ *    slab. `startDepthOf` already refuses this (falling back to the surface), so
+ *    without the message the op would quietly cut from the top instead of doing
+ *    what the number in the field says.
+ * 2. ERROR, the field is set where it is IGNORED — a laser (no Z), or an op type
+ *    outside `OP_HONOURS_START_DEPTH`. A value that does nothing must not sit in
+ *    a saved file looking like it works.
+ * 3. WARNING, the start depth PLUNGES THROUGH SOLID STOCK — nothing before this
+ *    op cleared the material it is being told to begin below, so the entry drops
+ *    the whole start depth in one move at plunge rate.
+ */
+function checkStartDepth(doc: CADDocument, floors: Map<string, OpFloor>): LintFinding[] {
+  const out: LintFinding[] = [];
+  const laser = isLaser(doc.machineKind);
+  for (const op of doc.operations) {
+    const set = op.startDepth ?? 0;
+    if (!(set < 0)) continue;
+
+    // A relief engrave is posted by `reliefImage`, which never walks the pass
+    // ladder — so the value is inert there however much the op TYPE honours it.
+    const relief = op.type === "engrave" && reliefImageIds(op, doc).length > 0;
+    if (laser || relief || !OP_HONOURS_START_DEPTH[op.type]) {
+      out.push({
+        code: "start-depth-unsupported",
+        severity: "error",
+        message:
+          `"${op.name}" has a start depth of ${mm(set)}, but ${
+            laser
+              ? "a laser has no Z axis"
+              : relief
+                ? "a 3-D relief reads its depth as a height range, not a floor"
+                : `a ${op.type} toolpath does not use one`
+          } — it is ignored and the cut begins at the surface. Clear the field, or ` +
+          "change the toolpath type.",
+        entityIds: op.entityIds,
+      });
+      continue;
+    }
+
+    if (set <= op.depth) {
+      out.push({
+        code: "start-depth-past-depth",
+        severity: "error",
+        message:
+          `"${op.name}" starts at ${mm(set)} and ends at ${mm(op.depth)}, so there is ` +
+          "nothing between them to cut. The start depth must be shallower than the depth; " +
+          "both are measured down from the top of the stock.",
+        entityIds: op.entityIds,
+      });
+      continue;
+    }
+
+    // Nothing cleared the material it is told to start below. `floorDepth` is
+    // the SHALLOWEST stock under the footprint, so this fires when ANY part of
+    // the cut begins in solid material — including geometry hanging over a
+    // pocket rim, which is the case that would gouge.
+    const floor = floors.get(op.id);
+    if (floor && set < floor.floorDepth - EPS) {
+      out.push({
+        code: "start-depth-solid",
+        severity: "warning",
+        message:
+          `"${op.name}" starts ${mm(set)} down, but the stock under it is still solid ` +
+          `${floor.floorDepth < -EPS ? `below ${mm(floor.floorDepth)}` : "from the surface"}` +
+          ` — the tool plunges that far into uncut material at its plunge rate. Add the ` +
+          "operation that clears it first, or start the cut at the surface.",
+        entityIds: op.entityIds,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * WARNING: an operation cutting air a previous one already removed.
+ *
+ * This is the fault that motivated start depth at all — a v-carve of lettering
+ * calculated from the stock top, run after a pocket had cleared the whole area
+ * to 3mm down, so every carve move happened above the floor and the machine cut
+ * nothing. The G-code is valid, the toolpath is valid, and the part comes off
+ * the machine blank.
+ *
+ * Only fires when the op's WHOLE footprint sits below where it starts cutting:
+ * `floorDepth` is the shallowest standing stock, so a cut that reaches any solid
+ * material somewhere is doing something and is left alone.
+ */
+function checkAirCut(doc: CADDocument, floors: Map<string, OpFloor>): LintFinding[] {
+  const out: LintFinding[] = [];
+  if (isLaser(doc.machineKind)) return out;
+  for (const op of doc.operations) {
+    const floor = floors.get(op.id);
+    if (!floor || floor.floorDepth > -EPS) continue; // starts in standing stock
+    const start = startDepthOf(op);
+    if (start <= floor.floorDepth + EPS) continue; // already begins at/below the floor
+
+    const wasted = floor.floorDepth - start; // negative: the air it cuts through
+    const by = floor.cutBy ? `"${floor.cutBy.name}"` : "an earlier operation";
+    const whole = op.depth >= floor.floorDepth - EPS;
+    out.push({
+      code: "air-cut",
+      severity: "warning",
+      message: whole
+        ? `"${op.name}" cuts nothing: it runs from ${mm(start)} to ${mm(op.depth)}, but ` +
+          `${by} has already cleared this area to ${mm(floor.floorDepth)}. The tool passes ` +
+          `through empty air for the whole operation. Set its start depth to ` +
+          `${mm(floor.floorDepth)} to cut into that floor.`
+        : `"${op.name}" starts at ${mm(start)}, but ${by} has already cleared this area ` +
+          `to ${mm(floor.floorDepth)} — its first ${mm(wasted)} cuts air. Set its start ` +
+          `depth to ${mm(floor.floorDepth)}.`,
+      entityIds: op.entityIds,
+    });
+  }
+  return out;
+}
+
 export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
   const moves = parseMoves(gcode, ctx.zTop);
   const findings: (LintFinding | null)[] = [];
@@ -1029,6 +1157,18 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
   if (ctx.doc) findings.push(checkHiddenGeometry(ctx.doc));
   // Machine-agnostic too: a laser will happily burn a clamp.
   if (ctx.doc) findings.push(checkMachinedFixture(ctx.doc));
+  if (ctx.doc) {
+    // One measurement of the in-process stock, shared by both checks: it walks
+    // the whole program's height field (11-33ms on the bundled examples), so
+    // asking twice would rasterize twice. A laser job never reads it — every
+    // start depth there is caught as unsupported before the floor matters, and
+    // a beam cannot air-cut — so it is not measured at all.
+    const floors = isLaser(ctx.machineKind)
+      ? new Map<string, OpFloor>()
+      : opStockFloors(ctx.doc.operations, ctx.doc);
+    findings.push(...checkStartDepth(ctx.doc, floors));
+    findings.push(...checkAirCut(ctx.doc, floors));
+  }
   if (!isLaser(ctx.machineKind)) {
     findings.push(checkRapidThroughStock(moves, ctx));
     findings.push(checkOverDeep(moves, ctx));
@@ -1077,13 +1217,12 @@ export function buildLintContext(
   const sx = doc.stockRect?.x ?? 0;
   const sy = doc.stockRect?.y ?? 0;
   // Fixture footprints shifted into emitted (post-origin) coords to match the moves.
-  const fixtures: Fixture[] =
-    doc.isLaser
-      ? []
-      : fixturePolygons(doc).map((f) => ({
-          poly: f.poly.map((p) => ({ x: p.x - ox, y: p.y - oy })),
-          height: f.height,
-        }));
+  const fixtures: Fixture[] = doc.isLaser
+    ? []
+    : fixturePolygons(doc).map((f) => ({
+        poly: f.poly.map((p) => ({ x: p.x - ox, y: p.y - oy })),
+        height: f.height,
+      }));
   /**
    * A spoilboard surfacing program isn't measured against the stock. It cuts the
    * bed, with the workpiece off the machine and zero on the board's own corner,

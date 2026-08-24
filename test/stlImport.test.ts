@@ -10,7 +10,7 @@ import { asciiSTL, binarySTL, hemisphere, steppedBlock } from "./stlFixtures";
 const TRI: number[][] = [[0, 0, 0, 10, 0, 0, 0, 10, 5]];
 
 describe("format detection is size arithmetic, not the keyword", () => {
-  test("a binary STL whose header starts with \"solid\" is still binary", () => {
+  test('a binary STL whose header starts with "solid" is still binary', () => {
     const buf = binarySTL(TRI, "solid created by a writer that lies");
     expect(new TextDecoder().decode(new Uint8Array(buf, 0, 5))).toBe("solid");
     expect(isBinarySTL(buf)).toBe(true);

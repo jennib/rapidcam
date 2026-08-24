@@ -48,7 +48,9 @@ test("CAM Add-Toolpath dialog labels and inputs use displayUnit (in)", async ({ 
   await expect(feedInput).toHaveValue("39.4");
 
   // Default depth is -3mm -> "-0.118"
-  const depthInput = dialog.locator(FINISH_FIELD, { hasText: "Depth (in)" }).locator("input");
+  // Anchored: `hasText` with a string is a case-insensitive SUBSTRING match, so
+  // a bare "Depth" also matches the "Start depth" row above it.
+  const depthInput = dialog.locator(FINISH_FIELD, { hasText: /^Depth \(in\)/ }).locator("input");
   await expect(depthInput).toHaveValue("-0.118");
 
   // Edit Depth to -0.75 in (which is -19.05 mm)

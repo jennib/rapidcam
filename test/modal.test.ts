@@ -183,11 +183,15 @@ describe("confirmDialog", () => {
 
   test("resolves true on confirm and false on cancel", async () => {
     const yes = confirmDialog({ title: "T", message: "m" });
-    footerButtons().find((b) => b.textContent === "OK")?.click();
+    footerButtons()
+      .find((b) => b.textContent === "OK")
+      ?.click();
     expect(await yes).toBe(true);
 
     const no = confirmDialog({ title: "T", message: "m" });
-    footerButtons().find((b) => b.textContent === "Cancel")?.click();
+    footerButtons()
+      .find((b) => b.textContent === "Cancel")
+      ?.click();
     expect(await no).toBe(false);
   });
 
@@ -249,7 +253,9 @@ describe("confirmDialog", () => {
 
   test("it leaves the stack clean, so it can't block shortcuts afterwards", async () => {
     const p = confirmDialog({ title: "T", message: "m" });
-    footerButtons().find((b) => b.textContent === "OK")?.click();
+    footerButtons()
+      .find((b) => b.textContent === "OK")
+      ?.click();
     await p;
     expect(isModalOpen()).toBe(false);
     expect(document.querySelector(".tp-backdrop")).toBeNull();
@@ -259,7 +265,9 @@ describe("confirmDialog", () => {
     const p = confirmDialog({ title: "T", message: "one\ntwo" });
     const body = document.querySelector(".tp-dialog-body") as HTMLElement;
     expect([...body.children].map((c) => c.textContent)).toEqual(["one", "two"]);
-    footerButtons().find((b) => b.textContent === "Cancel")?.click();
+    footerButtons()
+      .find((b) => b.textContent === "Cancel")
+      ?.click();
     await p;
   });
 });

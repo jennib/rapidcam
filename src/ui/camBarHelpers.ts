@@ -67,6 +67,36 @@ const COMBO_OF_TYPE: Record<Exclude<CAMOpType, "profile" | "relief-rough">, OpCo
   face: "face",
 };
 
+/**
+ * The other direction: what a combo becomes when it is written to an operation.
+ *
+ * The inverse of {@link comboOf}, and a total `Record<OpCombo, …>` for the same
+ * reason {@link COMBO_OF_TYPE} is written out rather than cast — a new combo is
+ * a type error here instead of silently falling through to whatever the last
+ * `else` happened to be. (It WAS an `else` branch, in a 45-line if/else chain in
+ * `opDialog.ts`: every unrecognised combo quietly became a drill.)
+ *
+ * `side` is part of the same fact: it is what distinguishes the two `profile`
+ * combos, and it is not free to disagree with the type it ships with.
+ */
+export const OP_SHAPE_OF_COMBO: Readonly<
+  Record<OpCombo, { type: CAMOpType; side: "outside" | "inside" }>
+> = {
+  "profile-outside": { type: "profile", side: "outside" },
+  "profile-inside": { type: "profile", side: "inside" },
+  pocket: { type: "pocket", side: "outside" },
+  engrave: { type: "engrave", side: "outside" },
+  drill: { type: "drill", side: "outside" },
+  chamfer: { type: "chamfer", side: "outside" },
+  vcarve: { type: "vcarve", side: "outside" },
+  inlay: { type: "inlay", side: "outside" },
+  // The merged relief job writes its FINISH op as an engrave; the roughing op is
+  // a separate "relief-rough" the dialog appends alongside it.
+  relief: { type: "engrave", side: "outside" },
+  score: { type: "score", side: "outside" },
+  face: { type: "face", side: "inside" },
+};
+
 export function comboOf(op: CAMOperation, doc?: CADDocument): OpCombo {
   if (op.type === "profile") return op.side === "outside" ? "profile-outside" : "profile-inside";
   // A relief is one merged job: its roughing pass OR its finish pass (an engrave

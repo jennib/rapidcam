@@ -73,4 +73,3 @@ test("keychain-tag example centers text and grows rectangle with text size", () 
   expect(text.getPoint("mid_l").x).toBeCloseTo(25 + 11.35, 2);
   expect(text.getPoint("center").y).toBeCloseTo(24, 2);
 });
-

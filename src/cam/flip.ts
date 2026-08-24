@@ -70,7 +70,11 @@ export function partitionOps(ops: CAMOperation[]): { top: CAMOperation[]; bottom
  * mirror). For "h" (mirror X) the centreline is vertical at x = W/2; for "v" it
  * is horizontal at y = H/2.
  */
-export function defaultPins(stock: Box, axis: "h" | "v", inset?: number): { x: number; y: number }[] {
+export function defaultPins(
+  stock: Box,
+  axis: "h" | "v",
+  inset?: number,
+): { x: number; y: number }[] {
   if (axis === "h") {
     const cx = stock.x + stock.width / 2;
     const d = inset ?? Math.min(15, stock.height * 0.2);
@@ -301,7 +305,11 @@ export function validateFlip(doc: CADDocument): string[] {
       const protoRaw = top[top.length - 1];
       const proto = protoRaw ? resolveOpTool(protoRaw, doc.tools) : undefined;
       if (proto) {
-        if (proto.toolType === "v-bit" || proto.toolType === "ball-nose" || proto.toolType === "tapered-ball-nose") {
+        if (
+          proto.toolType === "v-bit" ||
+          proto.toolType === "ball-nose" ||
+          proto.toolType === "tapered-ball-nose"
+        ) {
           out.push(
             `The registration pins would be bored with the last top-side tool — a ${proto.toolType}, which can't cut a clean straight hole. Make the last top op use a flat end mill, or bore the pins in a separate setup.`,
           );

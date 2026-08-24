@@ -49,8 +49,7 @@ describe("error diffusion preserves the mean", () => {
       const w = 96;
       const h = 64;
       const dk = new Float32Array(w * h);
-      for (let y = 0; y < h; y++)
-        for (let x = 0; x < w; x++) dk[y * w + x] = x / (w - 1); // 0 (left) → 1 (right), mean 0.5
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) dk[y * w + x] = x / (w - 1); // 0 (left) → 1 (right), mean 0.5
       const map = dither(dk, w, h, mode);
       const tol = mode === "atkinson" ? 0.12 : 0.04;
       expect(onFraction(map)).toBeGreaterThan(0.5 - tol);

@@ -84,7 +84,13 @@ function coneImage(slope: number, depth: number): string {
       px.push(Math.round(255 * Math.min(1, h / depth)));
     }
   const id = `img-rp-${n++}`;
-  registerEmbeddedImage({ id, name: id, width: N, height: N, data: btoa(String.fromCharCode(...px)) });
+  registerEmbeddedImage({
+    id,
+    name: id,
+    width: N,
+    height: N,
+    data: btoa(String.fromCharCode(...px)),
+  });
   return id;
 }
 

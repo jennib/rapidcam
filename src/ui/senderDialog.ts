@@ -1,4 +1,10 @@
-import { getGsenderUrl, setGsenderUrl, getNcsenderUrl, setNcsenderUrl, setSenderApp } from "../core/prefs";
+import {
+  getGsenderUrl,
+  setGsenderUrl,
+  getNcsenderUrl,
+  setNcsenderUrl,
+  setSenderApp,
+} from "../core/prefs";
 import { testGsenderConnection } from "../io/gsender";
 import { testNcsenderConnection } from "../io/ncsender";
 import { GEDITOR_URL } from "../io/geditor";
@@ -104,7 +110,10 @@ export function showSenderDialog(onSend: (app: SendTarget) => void): void {
   remRow.style.cssText = "display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;";
   const remCb = document.createElement("input");
   remCb.type = "checkbox";
-  remRow.append(remCb, document.createTextNode("Remember my choice (can be changed in Machine Settings)"));
+  remRow.append(
+    remCb,
+    document.createTextNode("Remember my choice (can be changed in Machine Settings)"),
+  );
   body.append(remRow);
 
   const closeBtn = document.createElement("button");
@@ -138,7 +147,8 @@ interface SenderCardOpts {
 
 function createSenderCard({ name, blurb, url, sendLabel, onSend }: SenderCardOpts): HTMLElement {
   const card = document.createElement("div");
-  card.style.cssText = "border:1px solid var(--border);border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:8px;";
+  card.style.cssText =
+    "border:1px solid var(--border);border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:8px;";
 
   const title = document.createElement("div");
   title.textContent = name;

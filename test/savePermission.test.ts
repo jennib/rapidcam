@@ -77,7 +77,10 @@ test("the autosave path never opens a permission prompt", async () => {
 
 test("a browser without queryPermission is treated as unrestricted", async () => {
   const pm = manager();
-  const h = { name: "x.rcam", createWritable: vi.fn(async () => ({ write: vi.fn(), close: vi.fn() })) };
+  const h = {
+    name: "x.rcam",
+    createWritable: vi.fn(async () => ({ write: vi.fn(), close: vi.fn() })),
+  };
   await pm.writeToHandle(h as never, false);
   expect(h.createWritable).toHaveBeenCalledTimes(1);
 });

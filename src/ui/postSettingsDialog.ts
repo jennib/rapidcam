@@ -118,8 +118,14 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   // `displayUnit`. Stored in mm regardless — only the display changes.
   const du = doc.displayUnit;
   const bed0 = getBed();
-  const bedXInput = smallNumber(bed0 ? Number(formatLength(bed0.width, du)) : 0, du === "in" ? "0.1" : "1");
-  const bedYInput = smallNumber(bed0 ? Number(formatLength(bed0.height, du)) : 0, du === "in" ? "0.1" : "1");
+  const bedXInput = smallNumber(
+    bed0 ? Number(formatLength(bed0.width, du)) : 0,
+    du === "in" ? "0.1" : "1",
+  );
+  const bedYInput = smallNumber(
+    bed0 ? Number(formatLength(bed0.height, du)) : 0,
+    du === "in" ? "0.1" : "1",
+  );
   if (!bed0) {
     bedXInput.value = "";
     bedYInput.value = "";
@@ -153,7 +159,10 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   );
   // The diameter IS the stock — it drives the canvas width — so it belongs in
   // the document's unit even more clearly than the bed does.
-  const diaInput = smallNumber(Number(formatLength(rbase.diameter, du)), du === "in" ? "0.05" : "0.5");
+  const diaInput = smallNumber(
+    Number(formatLength(rbase.diameter, du)),
+    du === "in" ? "0.05" : "0.5",
+  );
   const zeroSelect = smallSelect(
     [
       ["surface", "Stock surface (top)"],
@@ -326,7 +335,6 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     endArea.dispose();
   };
 
-
   const buttons = document.createElement("div");
   buttons.className = "post-settings-buttons";
   const cancel = document.createElement("button");
@@ -451,7 +459,6 @@ function checkRow(label: string, check: HTMLInputElement): HTMLElement {
   row.append(check, text);
   return row;
 }
-
 
 // `textareaField` lived here until the custom-G-code fields grew a picker and an
 // explanation pane; both are now built by ui/gcodeBlockEditor, which owns the

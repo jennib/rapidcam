@@ -74,7 +74,11 @@ test("an arc never snaps to a quadrant outside its own span", () => {
   // A click near angle 170deg would be closest to the LEFT quadrant (180) in
   // raw angle terms, but the LEFT quadrant is outside this arc's span, and a
   // raw click at 170deg is ALSO outside the arc -- correctly rejected either way.
-  const outside = circleEdgePick(a, { x: 40 * Math.cos((170 * Math.PI) / 180), y: 40 * Math.sin((170 * Math.PI) / 180) }, 5);
+  const outside = circleEdgePick(
+    a,
+    { x: 40 * Math.cos((170 * Math.PI) / 180), y: 40 * Math.sin((170 * Math.PI) / 180) },
+    5,
+  );
   expect(outside).toBeNull();
 
   // A click near the arc's own valid RIGHT end (angle 0) still snaps cleanly.

@@ -37,14 +37,14 @@ export function dogbonePoint(
   q: Vec2,
   toolR: number,
   side: "inside" | "outside" = "inside",
-  style: "dogbone" | "tbone" = "dogbone"
+  style: "dogbone" | "tbone" = "dogbone",
 ): Vec2 | null {
   if (toolR <= 0) return null;
   const e1 = sub(v, p); // incoming edge direction
   const e2 = sub(q, v); // outgoing edge direction
   if (len(e1) < 1e-9 || len(e2) < 1e-9) return null;
   const c = cross(e1, e2);
-  
+
   if (side === "inside") {
     // On a CCW loop, a left turn (cross > 0) is a convex corner — the only kind
     // that leaves a fillet on an inside profile.
@@ -68,7 +68,7 @@ export function dogbonePoint(
     // and preserves the incoming wall.
     const dU = len(sub(v, p));
     const dW = len(sub(q, v));
-    const dir = dU > dW ? u : w; 
+    const dir = dU > dW ? u : w;
     const distFromCorner = toolR / Math.tan(ang / 2);
     if (distFromCorner <= 1e-6) return null;
     return { x: v.x - dir.x * distFromCorner, y: v.y - dir.y * distFromCorner };
@@ -85,7 +85,7 @@ export function dogbonePoint(
     // it's an inside or outside profile.
     const bis = normalize({ x: u.x + w.x, y: u.y + w.y });
     if (len(bis) === 0) return null; // ~180°, no real corner
-    
+
     return { x: v.x - bis.x * distFromCorner, y: v.y - bis.y * distFromCorner };
   }
 }
@@ -100,7 +100,7 @@ export function addCornerReliefs(
   loop: Vec2[],
   toolR: number,
   side: "inside" | "outside" = "inside",
-  style: "dogbone" | "tbone" = "dogbone"
+  style: "dogbone" | "tbone" = "dogbone",
 ): Vec2[] {
   const n = loop.length;
   if (n < 3 || toolR <= 0) return loop;

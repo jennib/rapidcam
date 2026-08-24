@@ -34,7 +34,11 @@ test("live: a literal and a formula in the Angle box mean the same thing", async
     d.emitChange();
   });
 
-  const angle = page.locator("#propertiesbar .props-row").filter({ hasText: "Angle" }).first().locator("input");
+  const angle = page
+    .locator("#propertiesbar .props-row")
+    .filter({ hasText: "Angle" })
+    .first()
+    .locator("input");
   await expect(angle).toHaveAttribute("list", /.+/); // suggests variable names
 
   await angle.fill("45");

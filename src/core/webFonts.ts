@@ -99,11 +99,7 @@ export function resetCatalogueCache(): void {
  * locally — not for correctness, but because it needs the true total to show
  * "60 of 2022", and one pass over 2,022 entries is nothing.
  */
-export function searchFamilies(
-  cat: FontCatalogue,
-  query: string,
-  limit = 60,
-): CatalogueFamily[] {
+export function searchFamilies(cat: FontCatalogue, query: string, limit = 60): CatalogueFamily[] {
   const q = query.trim().toLowerCase();
   if (!q) return cat.families.slice(0, limit);
   const starts: CatalogueFamily[] = [];

@@ -136,7 +136,8 @@ export class SnapEngine {
             if (dPx <= this.pixelTolerance) {
               const dir = sub(e.b, e.a);
               const lenSq = dot(dir, dir);
-              const t = lenSq > 1e-12 ? Math.max(0, Math.min(1, dot(sub(rawWorld, e.a), dir) / lenSq)) : 0;
+              const t =
+                lenSq > 1e-12 ? Math.max(0, Math.min(1, dot(sub(rawWorld, e.a), dir) / lenSq)) : 0;
               const proj = add(e.a, scale(dir, t));
               const projPx = dist(view.worldToScreen(proj), screen);
               if (projPx <= bestPx) {
@@ -156,7 +157,8 @@ export class SnapEngine {
               if (dWorld * view.scale <= this.pixelTolerance) {
                 const dir = sub(cb, ca);
                 const lenSq = dot(dir, dir);
-                const t = lenSq > 1e-12 ? Math.max(0, Math.min(1, dot(sub(rawWorld, ca), dir) / lenSq)) : 0;
+                const t =
+                  lenSq > 1e-12 ? Math.max(0, Math.min(1, dot(sub(rawWorld, ca), dir) / lenSq)) : 0;
                 const proj = add(ca, scale(dir, t));
                 const projPx = dist(view.worldToScreen(proj), screen);
                 if (projPx <= bestPx) {
@@ -183,12 +185,18 @@ export class SnapEngine {
             if (dWorld * view.scale <= this.pixelTolerance) {
               const dir = sub(cb, ca);
               const lenSq = dot(dir, dir);
-              const t = lenSq > 1e-12 ? Math.max(0, Math.min(1, dot(sub(rawWorld, ca), dir) / lenSq)) : 0;
+              const t =
+                lenSq > 1e-12 ? Math.max(0, Math.min(1, dot(sub(rawWorld, ca), dir) / lenSq)) : 0;
               const proj = add(ca, scale(dir, t));
               const projPx = dist(view.worldToScreen(proj), screen);
               if (projPx <= bestPx) {
                 bestPx = projPx;
-                best = { pos: proj, kind: "pointOnLine", entityId: STOCK_ENTITY_ID, edgeKey: edgeKeys[i] };
+                best = {
+                  pos: proj,
+                  kind: "pointOnLine",
+                  entityId: STOCK_ENTITY_ID,
+                  edgeKey: edgeKeys[i],
+                };
               }
             }
           }

@@ -1,6 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { allChords, APP_COMMANDS, appCommand, appCommandForEvent, type AppCommandContext, chordForEvent } from "../src/shell/appCommands";
+import {
+  allChords,
+  APP_COMMANDS,
+  appCommand,
+  appCommandForEvent,
+  type AppCommandContext,
+  chordForEvent,
+} from "../src/shell/appCommands";
 import { captionLong } from "../src/shell/commands";
 
 /**
@@ -82,7 +89,10 @@ describe("the session commands", () => {
     ];
     for (const [ev, expected] of cases) {
       const cmd = appCommandForEvent(ev);
-      expect(cmd, `nothing bound to ${captionLong({ key: ev.key, ctrl: ev.ctrlKey, shift: ev.shiftKey })}`).toBeTruthy();
+      expect(
+        cmd,
+        `nothing bound to ${captionLong({ key: ev.key, ctrl: ev.ctrlKey, shift: ev.shiftKey })}`,
+      ).toBeTruthy();
       const { ctx, calls } = recordingContext();
       cmd?.run(ctx);
       expect(calls).toEqual([expected]);

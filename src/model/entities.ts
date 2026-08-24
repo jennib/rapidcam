@@ -1011,7 +1011,10 @@ export class RectEntity extends Entity {
       const steps = arcSteps(p.radius, Math.abs(span), toleranceMM);
       for (let k = 0; k < steps; k++) {
         const a = p.startAngle + (span * k) / steps;
-        pts.push({ x: p.center.x + p.radius * Math.cos(a), y: p.center.y + p.radius * Math.sin(a) });
+        pts.push({
+          x: p.center.x + p.radius * Math.cos(a),
+          y: p.center.y + p.radius * Math.sin(a),
+        });
       }
     }
     return pts;
@@ -1064,7 +1067,12 @@ export class RectEntity extends Entity {
         key: midKeys[i],
       });
     }
-    pts.push({ pos: mid(this.minPt, this.maxPt), kind: "center", entityId: this.id, key: "center" });
+    pts.push({
+      pos: mid(this.minPt, this.maxPt),
+      kind: "center",
+      entityId: this.id,
+      key: "center",
+    });
     return pts;
   }
   override translate(d: Vec2): void {
@@ -1335,7 +1343,10 @@ export class PolylineEntity extends Entity {
       const steps = arcSteps(p.radius, Math.abs(span), toleranceMM);
       for (let k = 0; k < steps; k++) {
         const a = p.startAngle + (span * k) / steps;
-        pts.push({ x: p.center.x + p.radius * Math.cos(a), y: p.center.y + p.radius * Math.sin(a) });
+        pts.push({
+          x: p.center.x + p.radius * Math.cos(a),
+          y: p.center.y + p.radius * Math.sin(a),
+        });
       }
     }
     // An OPEN polyline's boundary is a chain, so its far end is a real endpoint
@@ -1538,10 +1549,7 @@ export class PolylineEntity extends Entity {
       const v = this.cornerValueAt(j);
       return wj && v > 0 ? cornerSetback(wj, v, this.cornerType) : 0;
     };
-    const room = Math.min(
-      w.len1 - neighbour((i + n - 1) % n),
-      w.len2 - neighbour((i + 1) % n),
-    );
+    const room = Math.min(w.len1 - neighbour((i + n - 1) % n), w.len2 - neighbour((i + 1) % n));
     return Math.max(0, room / perUnit);
   }
 

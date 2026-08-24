@@ -73,7 +73,14 @@ function evt(
 function polyAndLine() {
   const doc = new CADDocument({ width: 200, height: 200 }, "mm");
   const poly = doc.add(
-    new PolylineEntity([{ x: 0, y: 0 }, { x: 15, y: 5 }, { x: 40, y: 10 }], false),
+    new PolylineEntity(
+      [
+        { x: 0, y: 0 },
+        { x: 15, y: 5 },
+        { x: 40, y: 10 },
+      ],
+      false,
+    ),
   ) as PolylineEntity;
   const l2 = doc.add(new LineEntity({ x: 60, y: 20 }, { x: 100, y: 20 })) as LineEntity;
   const midKey = `v${poly.vertexIds[1]}`;
@@ -110,12 +117,18 @@ test("dropping an endpoint on another adds a coincident constraint", () => {
   poly.selected = true;
   const tool = new SelectTool();
 
-  dragPointOnto(tool, ctx, midPos, { x: 60, y: 20 }, {
-    pos: { x: 60, y: 20 },
-    kind: "endpoint",
-    entityId: l2.id,
-    key: "a",
-  });
+  dragPointOnto(
+    tool,
+    ctx,
+    midPos,
+    { x: 60, y: 20 },
+    {
+      pos: { x: 60, y: 20 },
+      kind: "endpoint",
+      entityId: l2.id,
+      key: "a",
+    },
+  );
 
   expect(coincidents(doc)).toHaveLength(1);
   expect(notify).toHaveBeenCalledWith("Joined");
@@ -136,12 +149,18 @@ test("a join that is already implied is not added again", () => {
   poly.selected = true;
   const tool = new SelectTool();
 
-  dragPointOnto(tool, ctx, midPos, { x: 60, y: 20 }, {
-    pos: { x: 60, y: 20 },
-    kind: "endpoint",
-    entityId: l2.id,
-    key: "a",
-  });
+  dragPointOnto(
+    tool,
+    ctx,
+    midPos,
+    { x: 60, y: 20 },
+    {
+      pos: { x: 60, y: 20 },
+      kind: "endpoint",
+      entityId: l2.id,
+      key: "a",
+    },
+  );
 
   expect(coincidents(doc)).toHaveLength(1);
   expect(notify).not.toHaveBeenCalledWith("Joined");
@@ -155,12 +174,18 @@ test("a point is never joined to its own entity", () => {
 
   // Snap reports the line's OWN other end — coincident against itself is
   // degenerate, and it is usually just the drag's start point.
-  dragPointOnto(tool, ctx, midPos, { x: 0, y: 0 }, {
-    pos: { x: 0, y: 0 },
-    kind: "endpoint",
-    entityId: poly.id,
-    key: midKeyOf(poly),
-  });
+  dragPointOnto(
+    tool,
+    ctx,
+    midPos,
+    { x: 0, y: 0 },
+    {
+      pos: { x: 0, y: 0 },
+      kind: "endpoint",
+      entityId: poly.id,
+      key: midKeyOf(poly),
+    },
+  );
 
   expect(coincidents(doc)).toHaveLength(0);
 });
@@ -178,11 +203,17 @@ test("no snap under the drop means no join", () => {
   // Positive control: the identical drag WITH a snap does join, so the
   // assertion above is about the missing snap and not a dead code path.
   const t2 = new SelectTool();
-  dragPointOnto(t2, ctx, midPos, { x: 60, y: 20 }, {
-    pos: { x: 60, y: 20 },
-    kind: "endpoint",
-    entityId: l2.id,
-    key: "a",
-  });
+  dragPointOnto(
+    t2,
+    ctx,
+    midPos,
+    { x: 60, y: 20 },
+    {
+      pos: { x: 60, y: 20 },
+      kind: "endpoint",
+      entityId: l2.id,
+      key: "a",
+    },
+  );
   expect(coincidents(doc)).toHaveLength(1);
 });

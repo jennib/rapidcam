@@ -404,10 +404,3 @@ test("pointOnArc preserves coincident constraints when point is out of sweep", (
 
   expect(dist(line.a, line2.a)).toBeLessThan(1e-3);
 });
-
-
-
-
-
-
-

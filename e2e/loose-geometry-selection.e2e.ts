@@ -23,11 +23,37 @@ const DOC = JSON.stringify({
   layers: [{ id: "layer-0", name: "Default", color: "#cdd2da", visible: true, locked: false }],
   activeLayerId: "layer-0",
   entities: [
-    { type: "line", id: "l1", a: { x: 20, y: 20 }, b: { x: 120, y: 20 }, isConstruction: false, layerId: "layer-0" },
-    { type: "circle", id: "c1", center: { x: 60, y: 80 }, radius: 15, isConstruction: false, layerId: "layer-0" },
-    { type: "rectangle", id: "r1", p0: { x: 130, y: 60 }, p1: { x: 180, y: 110 }, isConstruction: false, layerId: "layer-0" },
+    {
+      type: "line",
+      id: "l1",
+      a: { x: 20, y: 20 },
+      b: { x: 120, y: 20 },
+      isConstruction: false,
+      layerId: "layer-0",
+    },
+    {
+      type: "circle",
+      id: "c1",
+      center: { x: 60, y: 80 },
+      radius: 15,
+      isConstruction: false,
+      layerId: "layer-0",
+    },
+    {
+      type: "rectangle",
+      id: "r1",
+      p0: { x: 130, y: 60 },
+      p1: { x: 180, y: 110 },
+      isConstruction: false,
+      layerId: "layer-0",
+    },
   ],
-  constraints: [], dimensions: [], variables: [], bindings: [], patterns: [], operations: [],
+  constraints: [],
+  dimensions: [],
+  variables: [],
+  bindings: [],
+  patterns: [],
+  operations: [],
 });
 
 const solveEl = (page: Page) => page.locator("#statusbar .status-item", { hasText: "constrained" });
@@ -44,7 +70,10 @@ const state = (page: Page) =>
       }
     ).__app;
     return {
-      selected: app.doc.entities.filter((e) => e.selected).map((e) => e.id).sort(),
+      selected: app.doc.entities
+        .filter((e) => e.selected)
+        .map((e) => e.id)
+        .sort(),
       loose: [...app.renderer.entityStatus.entries()]
         .filter(([, v]) => v === "under-defined")
         .map(([id]) => id)

@@ -16,7 +16,9 @@ test("restore() reconciles id counters for operations, layers and bindings", () 
   const snap = doc.snapshot();
 
   snap.operations = [{ id: "cam900001", name: "cut", entityIds: [] } as never];
-  snap.layers = [{ id: "layer900001", name: "Loaded", color: "#ffffff", visible: true, locked: false }];
+  snap.layers = [
+    { id: "layer900001", name: "Loaded", color: "#ffffff", visible: true, locked: false },
+  ];
   snap.bindings = [{ id: "bind900001", entityId: "ignored", scalarKey: "r", expr: "1" } as never];
 
   doc.restore(snap);
@@ -35,7 +37,9 @@ test("restore() reconciles id counters for operations, layers and bindings", () 
 test("tool ids do not participate in nextId counters", () => {
   const doc = new CADDocument({ width: 100, height: 100 });
   const snap = doc.snapshot();
-  snap.tools = [{ id: "tool-1718000000000", name: "6mm", toolType: "end-mill", diameter: 6 } as never];
+  snap.tools = [
+    { id: "tool-1718000000000", name: "6mm", toolType: "end-mill", diameter: 6 } as never,
+  ];
   doc.restore(snap);
 
   // No "tool" counter exists, and nextId("tool") starts from 1 — proving tool

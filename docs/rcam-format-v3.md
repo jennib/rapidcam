@@ -699,6 +699,23 @@ around the operation and `M9` when it changes / at program end — but only if t
 machine is flagged as having coolant (a machine-wide app preference); otherwise
 it is suppressed.
 
+Optional **`startDepth`** (negative mm, default 0 = the surface) says where the cut
+**begins**. It is measured from the top of the stock exactly as `depth` is, so the
+operation removes the slab between the two: `startDepth: -3` with `depth: -6` cuts
+from 3 mm down to 6 mm down and leaves the first 3 mm untouched. (This is the
+Carbide Create / Fusion convention. Vectric is the odd one out: there "Cut Depth"
+is measured *from* the start depth, so its two fields sum. Ours do not.) It exists
+for machining into stock an **earlier operation already cleared** — lettering
+v-carved on a pocket floor being the case it was added for — where a cut calculated
+from the surface passes through empty air and the machine cuts nothing. It must be
+shallower than `depth`, or the operation has nothing to remove. Honoured by
+`profile`, `pocket`, `engrave`, `score`, `face`, `drill`, `chamfer` and `vcarve`;
+ignored by `inlay` (which uses the same idea internally for its glue gap) and
+`relief-rough`, and by every laser operation. Nothing verifies that the material is
+actually gone — the editor's pre-flight check measures what the preceding
+operations left and warns both ways (cutting air, or plunging the whole start depth
+through solid stock).
+
 An operation may carry an optional **`toolId`** referencing an entry in the
 top-level [`tools`](#tools) array (see below). When `toolId` resolves, that tool's
 geometry/feeds (`toolType`, `diameter`, `vAngle`, `tipAngle`, `feedrate`,

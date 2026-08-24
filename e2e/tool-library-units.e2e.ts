@@ -52,7 +52,10 @@ test("Tool Library dialog labels and inputs use displayUnit (in)", async ({ page
   await diamInput.dispatchEvent("change");
 
   // Edit feedrate to 20 in/min (which is 508 mm/min)
-  const feedInput = dialog.locator(".tp-field", { hasText: "Feed (in/min)" }).first().locator("input");
+  const feedInput = dialog
+    .locator(".tp-field", { hasText: "Feed (in/min)" })
+    .first()
+    .locator("input");
   await feedInput.fill("20");
   await feedInput.dispatchEvent("change");
 
@@ -64,9 +67,14 @@ test("Tool Library dialog labels and inputs use displayUnit (in)", async ({ page
   const dialogReopened = page.locator(".tlib-dialog");
   await expect(dialogReopened).toBeVisible();
 
-  const diamInputReopened = dialogReopened.locator(".tp-field", { hasText: "Diameter (in)" }).locator("input");
+  const diamInputReopened = dialogReopened
+    .locator(".tp-field", { hasText: "Diameter (in)" })
+    .locator("input");
   await expect(diamInputReopened).toHaveValue("0.500"); // padded out to precision by formatLength
 
-  const feedInputReopened = dialogReopened.locator(".tp-field", { hasText: "Feed (in/min)" }).first().locator("input");
+  const feedInputReopened = dialogReopened
+    .locator(".tp-field", { hasText: "Feed (in/min)" })
+    .first()
+    .locator("input");
   await expect(feedInputReopened).toHaveValue("20.0"); // feedrate format uses 1 decimal place for in
 });

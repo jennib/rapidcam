@@ -33,7 +33,9 @@ const ctx = (bed: { width: number; height: number } | null): LintContext => ({
 
 /** A program that cuts a straight line spanX long at Y=0, engaged in the material. */
 const program = (spanX: number, spanY = 0) =>
-  ["G21", "G90", "G0 X0 Y0", "G1 Z-1 F100", `G1 X${spanX} Y${spanY} F500`, "G0 Z5", "M30"].join("\n");
+  ["G21", "G90", "G0 X0 Y0", "G1 Z-1 F100", `G1 X${spanX} Y${spanY} F500`, "G0 Z5", "M30"].join(
+    "\n",
+  );
 
 const codes = (gcode: string, bed: { width: number; height: number } | null) =>
   lintGCode(gcode, ctx(bed)).map((f) => f.code);

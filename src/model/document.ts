@@ -885,7 +885,10 @@ function hasNaNBounds(e: Entity): boolean {
   try {
     const b = e.bounds();
     return (
-      Number.isNaN(b.min.x) || Number.isNaN(b.min.y) || Number.isNaN(b.max.x) || Number.isNaN(b.max.y)
+      Number.isNaN(b.min.x) ||
+      Number.isNaN(b.min.y) ||
+      Number.isNaN(b.max.x) ||
+      Number.isNaN(b.max.y)
     );
   } catch {
     return true; // it could not even measure itself
@@ -1225,9 +1228,7 @@ export class CADDocument {
       const id = lineRefEntityId(ref);
       return id === STOCK_ENTITY_ID || ids.has(id);
     };
-    this.constraints = this.constraints.filter((c) =>
-      constraintEntityIds(c).every(stillExists),
-    );
+    this.constraints = this.constraints.filter((c) => constraintEntityIds(c).every(stillExists));
     this.dimensions = this.dimensions.filter(
       (d) => d.entities.every(stillExists) && d.points.every((p) => stillExists(p.entityId)),
     );
@@ -1922,141 +1923,148 @@ export class CADDocument {
     const legacyImageBindings: ScalarBinding[] = [];
     this.entities = s.entities
       .map((es): Entity | undefined => {
-      let e: Entity;
-      switch (es.type) {
-        case "line": {
-          e = new LineEntity({ ...es.a }, { ...es.b }, es.id);
-          break;
-        }
-        case "point": {
-          // The WCS origin is NOT restored here — it never reaches a snapshot
-          // (filtered by id) and is rebuilt unconditionally further down, so a
-          // file that somehow carries one would otherwise produce two.
-          if (es.id === ORIGIN_ENTITY_ID) return undefined;
-          e = new PointEntity({ ...es.pos }, es.id);
-          break;
-        }
-        case "circle": {
-          e = new CircleEntity({ ...es.center }, es.radius, es.id);
-          break;
-        }
-        case "rectangle": {
-          const rect = new RectEntity({ ...es.p0 }, { ...es.p1 }, es.id);
-          // Tolerant of a hand-authored file: the schema says four numbers, but
-          // a short, long or junk-filled array loads as far as it makes sense
-          // rather than throwing or producing NaN geometry.
-          if (es.cornerRadii) {
-            rect.cornerRadii = [0, 1, 2, 3].map((i) => {
-              const v = es.cornerRadii?.[i];
-              return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
-            }) as [number, number, number, number];
+        let e: Entity;
+        switch (es.type) {
+          case "line": {
+            e = new LineEntity({ ...es.a }, { ...es.b }, es.id);
+            break;
           }
-          if (es.cornerType && CORNER_TYPES.includes(es.cornerType)) rect.cornerType = es.cornerType;
-          e = rect;
-          break;
-        }
-        case "polyline": {
-          const pl = new PolylineEntity(
-            es.points.map((p) => ({ ...p })),
-            es.closed,
-            es.id,
-            es.vertexIds,
-          );
-          if (es.polygon) pl.polygon = { ...es.polygon, center: { ...es.polygon.center } };
-          // Tolerant of a hand-authored file, as the rectangle branch is: a key
-          // naming no vertex, or a junk value, is dropped rather than throwing
-          // or producing NaN geometry.
-          if (es.cornerRadii) {
-            for (const [vid, v] of Object.entries(es.cornerRadii)) {
-              if (typeof v === "number" && Number.isFinite(v) && v > 0 && pl.vertexIds.includes(vid))
-                pl.cornerRadii.set(vid, v);
+          case "point": {
+            // The WCS origin is NOT restored here — it never reaches a snapshot
+            // (filtered by id) and is rebuilt unconditionally further down, so a
+            // file that somehow carries one would otherwise produce two.
+            if (es.id === ORIGIN_ENTITY_ID) return undefined;
+            e = new PointEntity({ ...es.pos }, es.id);
+            break;
+          }
+          case "circle": {
+            e = new CircleEntity({ ...es.center }, es.radius, es.id);
+            break;
+          }
+          case "rectangle": {
+            const rect = new RectEntity({ ...es.p0 }, { ...es.p1 }, es.id);
+            // Tolerant of a hand-authored file: the schema says four numbers, but
+            // a short, long or junk-filled array loads as far as it makes sense
+            // rather than throwing or producing NaN geometry.
+            if (es.cornerRadii) {
+              rect.cornerRadii = [0, 1, 2, 3].map((i) => {
+                const v = es.cornerRadii?.[i];
+                return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
+              }) as [number, number, number, number];
             }
+            if (es.cornerType && CORNER_TYPES.includes(es.cornerType))
+              rect.cornerType = es.cornerType;
+            e = rect;
+            break;
           }
-          if (es.cornerType && CORNER_TYPES.includes(es.cornerType)) pl.cornerType = es.cornerType;
-          e = pl;
-          break;
-        }
-        case "arc": {
-          e = new ArcEntity({ ...es.center }, es.radius, es.startAngle, es.endAngle, es.id);
-          break;
-        }
-        case "bezier": {
-          e = new BezierEntity({ ...es.p0 }, { ...es.p1 }, { ...es.p2 }, { ...es.p3 }, es.id);
-          break;
-        }
-        case "text": {
-          e = new TextEntity(es.text, es.fontId, es.sizeMM, { ...es.position }, es.angle, es.id);
-          break;
-        }
-        case "image": {
-          e = new RasterImageEntity(
-            es.imageId,
-            { ...es.position },
-            es.widthMM,
-            es.heightMM,
-            es.angle,
-            es.flipX ?? false,
-            es.flipY ?? false,
-            es.id,
-          );
-          (e as RasterImageEntity).aspectLocked = es.aspectLocked ?? true;
-          // Coerced, not trusted: applyFile doesn't schema-validate, so a
-          // hand-written/generated .rcam could carry anything here. Absent or
-          // non-true means the image stays rigid.
-          (e as RasterImageEntity).constraintResize = es.constraintResize === true;
-          (e as RasterImageEntity).constraintRotate = es.constraintRotate === true;
-          // Migrate legacy direct-drive image formulas (widthExpr/heightExpr/angleExpr,
-          // pre-unification) to the general scalar-binding channel.
-          const mig: [string | undefined, string, number][] = [
-            [es.widthExpr, "w", 1],
-            [es.heightExpr, "h", 1],
-            [es.angleExpr, "angle", Math.PI / 180],
-          ];
-          for (const [expr, key, scale] of mig) {
-            if (expr)
-              legacyImageBindings.push({
-                id: nextId("bind"),
-                entityId: es.id,
-                scalarKey: key,
-                expr,
-                ...(scale !== 1 ? { scale } : {}),
-              });
+          case "polyline": {
+            const pl = new PolylineEntity(
+              es.points.map((p) => ({ ...p })),
+              es.closed,
+              es.id,
+              es.vertexIds,
+            );
+            if (es.polygon) pl.polygon = { ...es.polygon, center: { ...es.polygon.center } };
+            // Tolerant of a hand-authored file, as the rectangle branch is: a key
+            // naming no vertex, or a junk value, is dropped rather than throwing
+            // or producing NaN geometry.
+            if (es.cornerRadii) {
+              for (const [vid, v] of Object.entries(es.cornerRadii)) {
+                if (
+                  typeof v === "number" &&
+                  Number.isFinite(v) &&
+                  v > 0 &&
+                  pl.vertexIds.includes(vid)
+                )
+                  pl.cornerRadii.set(vid, v);
+              }
+            }
+            if (es.cornerType && CORNER_TYPES.includes(es.cornerType))
+              pl.cornerType = es.cornerType;
+            e = pl;
+            break;
           }
-          break;
+          case "arc": {
+            e = new ArcEntity({ ...es.center }, es.radius, es.startAngle, es.endAngle, es.id);
+            break;
+          }
+          case "bezier": {
+            e = new BezierEntity({ ...es.p0 }, { ...es.p1 }, { ...es.p2 }, { ...es.p3 }, es.id);
+            break;
+          }
+          case "text": {
+            e = new TextEntity(es.text, es.fontId, es.sizeMM, { ...es.position }, es.angle, es.id);
+            break;
+          }
+          case "image": {
+            e = new RasterImageEntity(
+              es.imageId,
+              { ...es.position },
+              es.widthMM,
+              es.heightMM,
+              es.angle,
+              es.flipX ?? false,
+              es.flipY ?? false,
+              es.id,
+            );
+            (e as RasterImageEntity).aspectLocked = es.aspectLocked ?? true;
+            // Coerced, not trusted: applyFile doesn't schema-validate, so a
+            // hand-written/generated .rcam could carry anything here. Absent or
+            // non-true means the image stays rigid.
+            (e as RasterImageEntity).constraintResize = es.constraintResize === true;
+            (e as RasterImageEntity).constraintRotate = es.constraintRotate === true;
+            // Migrate legacy direct-drive image formulas (widthExpr/heightExpr/angleExpr,
+            // pre-unification) to the general scalar-binding channel.
+            const mig: [string | undefined, string, number][] = [
+              [es.widthExpr, "w", 1],
+              [es.heightExpr, "h", 1],
+              [es.angleExpr, "angle", Math.PI / 180],
+            ];
+            for (const [expr, key, scale] of mig) {
+              if (expr)
+                legacyImageBindings.push({
+                  id: nextId("bind"),
+                  entityId: es.id,
+                  scalarKey: key,
+                  expr,
+                  ...(scale !== 1 ? { scale } : {}),
+                });
+            }
+            break;
+          }
         }
-      }
-      if (e) {
-        updateCounter(e.id);
-        e.selected = es.selected ?? false;
-        e.isConstruction = es.isConstruction ?? false;
-        e.layerId = es.layerId ?? DEFAULT_LAYER_ID;
-        e.name = es.name || undefined;
-        // Absent = the default, so a pre-design-tree file loads fully visible
-        // and unlocked. Coerced rather than trusted: applyFile doesn't
-        // schema-validate (see the image branch above).
-        e.visible = es.visible !== false;
-        e.locked = es.locked === true;
-        // Only a positive, finite number is a height; anything else means
-        // "inherit the layer", which is what every pre-per-clamp file says.
-        e.fixtureHeight =
-          typeof es.fixtureHeight === "number" &&
-          es.fixtureHeight > 0 &&
-          Number.isFinite(es.fixtureHeight)
-            ? es.fixtureHeight
-            : undefined;
-      }
-      // Geometry that is not a number cannot be drawn, measured or cut, and it
-      // does not stay in its own lane: a NaN coordinate becomes a NaN residual
-      // and the whole document stops converging, which the status bar then
-      // reports as a conflict in geometry that is fine. A coordinate that is a
-      // string, or missing, in a hand-authored file is all it takes.
-      //
-      // NaN only — NOT infinite. An empty polyline's bounds are ±Infinity and
-      // that is an ordinary empty shape, not corruption.
-      //
-      if (e && hasNaNBounds(e)) return undefined;
-      return e;
-    })
+        if (e) {
+          updateCounter(e.id);
+          e.selected = es.selected ?? false;
+          e.isConstruction = es.isConstruction ?? false;
+          e.layerId = es.layerId ?? DEFAULT_LAYER_ID;
+          e.name = es.name || undefined;
+          // Absent = the default, so a pre-design-tree file loads fully visible
+          // and unlocked. Coerced rather than trusted: applyFile doesn't
+          // schema-validate (see the image branch above).
+          e.visible = es.visible !== false;
+          e.locked = es.locked === true;
+          // Only a positive, finite number is a height; anything else means
+          // "inherit the layer", which is what every pre-per-clamp file says.
+          e.fixtureHeight =
+            typeof es.fixtureHeight === "number" &&
+            es.fixtureHeight > 0 &&
+            Number.isFinite(es.fixtureHeight)
+              ? es.fixtureHeight
+              : undefined;
+        }
+        // Geometry that is not a number cannot be drawn, measured or cut, and it
+        // does not stay in its own lane: a NaN coordinate becomes a NaN residual
+        // and the whole document stops converging, which the status bar then
+        // reports as a conflict in geometry that is fine. A coordinate that is a
+        // string, or missing, in a hand-authored file is all it takes.
+        //
+        // NaN only — NOT infinite. An empty polyline's bounds are ±Infinity and
+        // that is an ordinary empty shape, not corruption.
+        //
+        if (e && hasNaNBounds(e)) return undefined;
+        return e;
+      })
       // A type this build does not know leaves `e` undefined — a hand- or
       // AI-authored file with a typo, or one written by a later RapidCAM. The
       // `if (e)` above already declined to touch it; without this filter it
@@ -2126,7 +2134,7 @@ export class CADDocument {
           params: { ...f.params },
           ...(f.offset ? { offset: { ...f.offset } } : {}),
           ...(f.paramExprs ? { paramExprs: { ...f.paramExprs } } : {}),
-        ...(f.keyIds ? { keyIds: { ...f.keyIds } } : {}),
+          ...(f.keyIds ? { keyIds: { ...f.keyIds } } : {}),
         }))
       : [];
     for (const f of this.features) updateCounter(f.id);

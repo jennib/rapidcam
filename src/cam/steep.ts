@@ -109,11 +109,7 @@ export type SteepSplit =
  * the mask, because the cusp is set by where adjacent TOOL POSITIONS land, and
  * the contours, because that is the property that makes them tool-centre paths.
  */
-export function steepSplit(
-  contact: RasterField,
-  op: CAMOperation,
-  maxDepth: number,
-): SteepSplit {
+export function steepSplit(contact: RasterField, op: CAMOperation, maxDepth: number): SteepSplit {
   if (op.reliefSteepPass !== true) return { kind: "off" };
   // A halftone has no surface to finish — the groove width IS the tone, and the
   // field it screens is not a shape a contour means anything on. The same
@@ -275,12 +271,7 @@ function contourSteep(
   const pos: Map<number, { x: number; y: number }>[] = levels.map(() => new Map());
   const segs: [number, number][][] = levels.map(() => []);
 
-  const put = (
-    li: number,
-    id: number,
-    x: number,
-    y: number,
-  ): number => {
+  const put = (li: number, id: number, x: number, y: number): number => {
     const m = pos[li];
     if (!m.has(id)) m.set(id, { x, y });
     return id;
@@ -361,8 +352,7 @@ function contourSteep(
           put(li, vId(r, c + 1), x1, y0 + ((z - zB) / (zC - zB)) * (y1 - y0));
         const eTop = (): number =>
           put(li, hId(r + 1, c), x0 + ((z - zD) / (zC - zD)) * (x1 - x0), y1);
-        const eLeft = (): number =>
-          put(li, vId(r, c), x0, y0 + ((z - zA) / (zD - zA)) * (y1 - y0));
+        const eLeft = (): number => put(li, vId(r, c), x0, y0 + ((z - zA) / (zD - zA)) * (y1 - y0));
 
         switch (idx) {
           case 1:
@@ -444,10 +434,7 @@ function longEnough(diameter: number): (c: Chain) => boolean {
   return (chain) => {
     let len = 0;
     for (let i = 1; i < chain.pts.length; i++) {
-      len += Math.hypot(
-        chain.pts[i].x - chain.pts[i - 1].x,
-        chain.pts[i].y - chain.pts[i - 1].y,
-      );
+      len += Math.hypot(chain.pts[i].x - chain.pts[i - 1].x, chain.pts[i].y - chain.pts[i - 1].y);
       if (len >= diameter) return true;
     }
     return false;
@@ -515,11 +502,7 @@ function chainSegments(
  * further away than the best one found. The bound can only ever skip candidates
  * that could not have won, so the chosen path and rotation are unchanged.
  */
-function orderPaths(
-  chains: Chain[],
-  from: { x: number; y: number },
-  z: number,
-): SteepPath[] {
+function orderPaths(chains: Chain[], from: { x: number; y: number }, z: number): SteepPath[] {
   const out: SteepPath[] = [];
   // The box travels WITH its chain rather than in a second array indexed
   // alongside it: one splice, nothing to keep in step. A parallel array here

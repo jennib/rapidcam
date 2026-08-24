@@ -17,9 +17,21 @@ function bigPart(): string {
   doc.stockThickness = 10;
   const r = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 400, y: 300 }));
   doc.operations.push({
-    id: "op1", name: "cut", type: "profile", side: "outside", entityIds: [r.id],
-    toolType: "end-mill", toolNumber: 1, diameter: 6, feedrate: 1000, plungeRate: 300,
-    spindleSpeed: 18000, safeZ: 5, depth: -2, stepdown: 2, stepover: 0.4,
+    id: "op1",
+    name: "cut",
+    type: "profile",
+    side: "outside",
+    entityIds: [r.id],
+    toolType: "end-mill",
+    toolNumber: 1,
+    diameter: 6,
+    feedrate: 1000,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+    depth: -2,
+    stepdown: 2,
+    stepover: 0.4,
   } as never);
   return JSON.stringify(serializeDoc(doc, "big-part"));
 }

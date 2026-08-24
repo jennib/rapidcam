@@ -55,8 +55,12 @@ describe("a scale the file actually states", () => {
   it("does not ask about a file that stated its size", () => {
     // The positive control: if this reported `assumed` too, the prompt would
     // fire on every import and the flag would mean nothing.
-    expect(importSvg(svg('width="50mm" height="40mm" viewBox="0 0 100 80"')).unitsAssumed).toBe(false);
-    expect(importSvg(svg('width="100px" height="80px" viewBox="0 0 100 80"')).unitsAssumed).toBe(false);
+    expect(importSvg(svg('width="50mm" height="40mm" viewBox="0 0 100 80"')).unitsAssumed).toBe(
+      false,
+    );
+    expect(importSvg(svg('width="100px" height="80px" viewBox="0 0 100 80"')).unitsAssumed).toBe(
+      false,
+    );
   });
 });
 
@@ -93,8 +97,16 @@ describe("which reading to recommend", () => {
   });
 
   it("offers both readings either way, so a wrong guess costs one click", () => {
-    expect(recommendSvgScale(bounds(100, 80), area).map((o) => o.id).sort()).toEqual(["mm", "px"]);
-    expect(recommendSvgScale(bounds(1024, 768), area).map((o) => o.id).sort()).toEqual(["mm", "px"]);
+    expect(
+      recommendSvgScale(bounds(100, 80), area)
+        .map((o) => o.id)
+        .sort(),
+    ).toEqual(["mm", "px"]);
+    expect(
+      recommendSvgScale(bounds(1024, 768), area)
+        .map((o) => o.id)
+        .sort(),
+    ).toEqual(["mm", "px"]);
   });
 
   it("measures the readings it offers", () => {

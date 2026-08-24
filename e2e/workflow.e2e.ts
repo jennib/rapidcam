@@ -9,10 +9,13 @@ test("a full workflow: draw, dimension, toolpath, export, save, reopen", async (
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
-  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 200)); });
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text().slice(0, 200));
+  });
 
   await page.setViewportSize({ width: 1500, height: 950 });
-  await page.goto("/"); await waitForApp(page);
+  await page.goto("/");
+  await waitForApp(page);
   await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
   const npd = page.locator("#npd-backdrop");
   await expect(npd).toBeVisible();
@@ -27,9 +30,11 @@ test("a full workflow: draw, dimension, toolpath, export, save, reopen", async (
   const cv = page.locator("canvas").first();
   const box = (await cv.boundingBox())!;
   await page.mouse.move(box.x + 300, box.y + 300);
-  await page.mouse.down(); await page.mouse.up();
+  await page.mouse.down();
+  await page.mouse.up();
   await page.mouse.move(box.x + 600, box.y + 480);
-  await page.mouse.down(); await page.mouse.up();
+  await page.mouse.down();
+  await page.mouse.up();
   await page.keyboard.press("Escape");
   // The rect tool must actually have produced geometry — the rest of the
   // workflow is meaningless if this silently drew nothing.
@@ -46,13 +51,26 @@ test("a full workflow: draw, dimension, toolpath, export, save, reopen", async (
     if (!r) return { ok: false, reason: "no rectangle drawn" };
     const before = Math.abs(r.p1.x - r.p0.x);
     const d = app.doc.snapshot();
-    d.dimensions.push({ id: "dW", type: "horizontal", entities: [],
-      points: [{ entityId: r.id, key: "bl" }, { entityId: r.id, key: "tr" }],
-      value: 150, offset: 12, driving: true });
+    d.dimensions.push({
+      id: "dW",
+      type: "horizontal",
+      entities: [],
+      points: [
+        { entityId: r.id, key: "bl" },
+        { entityId: r.id, key: "tr" },
+      ],
+      value: 150,
+      offset: 12,
+      driving: true,
+    });
     app.doc.restore(d);
     app.runSolve();
     const after = app.doc.entities.find((e: any) => e.type === "rectangle");
-    return { ok: true, before: +before.toFixed(1), after: +Math.abs(after.p1.x - after.p0.x).toFixed(2) };
+    return {
+      ok: true,
+      before: +before.toFixed(1),
+      after: +Math.abs(after.p1.x - after.p0.x).toFixed(2),
+    };
   });
   if (dimResult.ok) expect(dimResult.after).toBeCloseTo(150, 1);
 
@@ -94,14 +112,25 @@ test("a full workflow: draw, dimension, toolpath, export, save, reopen", async (
     const io = await import("/src/io/fileio.ts" as string);
     const file = io.serializeDoc(app.doc, "shakedown");
     const text = JSON.stringify(file);
-    const before = { v: file.version, ents: app.doc.entities.length,
-      ops: app.doc.operations.length, dims: app.doc.dimensions.length };
+    const before = {
+      v: file.version,
+      ents: app.doc.entities.length,
+      ops: app.doc.operations.length,
+      dims: app.doc.dimensions.length,
+    };
     const reparsed = io.parseRcam(text);
     io.applyFile(app.doc, reparsed);
     app.doc.emitChange();
-    return { before, after: { v: reparsed.version, ents: app.doc.entities.length,
-      ops: app.doc.operations.length, dims: app.doc.dimensions.length },
-      carriesMachine: "postProcessor" in reparsed || "hasToolChanger" in reparsed };
+    return {
+      before,
+      after: {
+        v: reparsed.version,
+        ents: app.doc.entities.length,
+        ops: app.doc.operations.length,
+        dims: app.doc.dimensions.length,
+      },
+      carriesMachine: "postProcessor" in reparsed || "hasToolChanger" in reparsed,
+    };
   });
   expect(round.after).toEqual(round.before);
   expect(round.carriesMachine).toBe(false);

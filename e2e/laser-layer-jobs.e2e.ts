@@ -90,10 +90,20 @@ async function loadDoc(
       ...s.shapes.map((sh) => {
         const base = { id: sh.id, selected: false, isConstruction: false, layerId: sh.layerId };
         if (sh.kind === "rect")
-          return { ...base, type: "rectangle", p0: { x: sh.a![0], y: sh.a![1] }, p1: { x: sh.b![0], y: sh.b![1] } };
+          return {
+            ...base,
+            type: "rectangle",
+            p0: { x: sh.a![0], y: sh.a![1] },
+            p1: { x: sh.b![0], y: sh.b![1] },
+          };
         if (sh.kind === "circle")
           return { ...base, type: "circle", center: { x: sh.c![0], y: sh.c![1] }, radius: sh.r };
-        return { ...base, type: "line", a: { x: sh.a![0], y: sh.a![1] }, b: { x: sh.b![0], y: sh.b![1] } };
+        return {
+          ...base,
+          type: "line",
+          a: { x: sh.a![0], y: sh.a![1] },
+          b: { x: sh.b![0], y: sh.b![1] },
+        };
       }),
     ];
     snap.operations = [];
@@ -114,7 +124,9 @@ async function btnShown(page: Page, label: RegExp): Promise<boolean[]> {
 
 async function openCamTab(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const t = [...document.querySelectorAll(".rtab")].find((x) => /Toolpaths/i.test(x.textContent ?? ""));
+    const t = [...document.querySelectorAll(".rtab")].find((x) =>
+      /Toolpaths/i.test(x.textContent ?? ""),
+    );
     (t as HTMLElement | undefined)?.click();
   });
 }
@@ -126,7 +138,13 @@ const SIGN = {
     {
       id: "l-cut",
       name: "Cut",
-      laser: { kind: "cut" as const, feedrate: 300, laserPower: 100, laserPasses: 2, kerfWidth: 0.2 },
+      laser: {
+        kind: "cut" as const,
+        feedrate: 300,
+        laserPower: 100,
+        laserPasses: 2,
+        kerfWidth: 0.2,
+      },
     },
     {
       id: "l-score",
@@ -141,11 +159,41 @@ const SIGN = {
     },
   ],
   shapes: [
-    { kind: "rect" as const, id: "outline", layerId: "l-cut", a: [20, 20] as [number, number], b: [160, 100] as [number, number] },
-    { kind: "circle" as const, id: "hole1", layerId: "l-cut", c: [35, 60] as [number, number], r: 4 },
-    { kind: "circle" as const, id: "hole2", layerId: "l-cut", c: [145, 60] as [number, number], r: 4 },
-    { kind: "line" as const, id: "fold", layerId: "l-score", a: [90, 20] as [number, number], b: [90, 100] as [number, number] },
-    { kind: "line" as const, id: "note", layerId: "l-draft", a: [30, 110] as [number, number], b: [150, 110] as [number, number] },
+    {
+      kind: "rect" as const,
+      id: "outline",
+      layerId: "l-cut",
+      a: [20, 20] as [number, number],
+      b: [160, 100] as [number, number],
+    },
+    {
+      kind: "circle" as const,
+      id: "hole1",
+      layerId: "l-cut",
+      c: [35, 60] as [number, number],
+      r: 4,
+    },
+    {
+      kind: "circle" as const,
+      id: "hole2",
+      layerId: "l-cut",
+      c: [145, 60] as [number, number],
+      r: 4,
+    },
+    {
+      kind: "line" as const,
+      id: "fold",
+      layerId: "l-score",
+      a: [90, 20] as [number, number],
+      b: [90, 100] as [number, number],
+    },
+    {
+      kind: "line" as const,
+      id: "note",
+      layerId: "l-draft",
+      a: [30, 110] as [number, number],
+      b: [150, 110] as [number, number],
+    },
   ],
 };
 
@@ -167,9 +215,16 @@ test("a flat laser job builds from the layers, splits the kerf, and skips hidden
   const ops = await page.evaluate(() =>
     (
       window as unknown as {
-        __app: { doc: { operations: { name: string; type: string; side: string; entityIds: string[] }[] } };
+        __app: {
+          doc: { operations: { name: string; type: string; side: string; entityIds: string[] }[] };
+        };
       }
-    ).__app.doc.operations.map((o) => ({ name: o.name, type: o.type, side: o.side, ids: o.entityIds })),
+    ).__app.doc.operations.map((o) => ({
+      name: o.name,
+      type: o.type,
+      side: o.side,
+      ids: o.entityIds,
+    })),
   );
   expect(ops.map((o) => o.name)).toEqual(["Cut (holes)", "Cut", "Score"]);
   // The kind drives the operation TYPE, not just the name — a score built as a
@@ -245,7 +300,9 @@ test("re-tuning a layer after building re-tunes the program, without rebuilding"
   await page.evaluate(() => {
     const doc = (
       window as unknown as {
-        __app: { doc: { layers: { id: string; laser?: { laserPower: number } }[]; emitChange(): void } };
+        __app: {
+          doc: { layers: { id: string; laser?: { laserPower: number } }[]; emitChange(): void };
+        };
       }
     ).__app.doc;
     const score = doc.layers.find((l) => l.id === "l-score");
@@ -331,9 +388,7 @@ test("each machine kind offers only the actions that work on it", async ({ page 
   });
 
   const oneLayer = [{ id: "l", name: "L" }];
-  const oneShape: Shape[] = [
-    { kind: "rect", id: "r", layerId: "l", a: [0, 0], b: [50, 50] },
-  ];
+  const oneShape: Shape[] = [{ kind: "rect", id: "r", layerId: "l", a: [0, 0], b: [50, 50] }];
 
   await loadDoc(page, { machineKind: "mill", layers: oneLayer, shapes: oneShape });
   await openCamTab(page);

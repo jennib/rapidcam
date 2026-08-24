@@ -110,7 +110,6 @@ describe("explanation and findings", () => {
     expect(ui.findings()).toEqual([]);
   });
 
-
   test("switching controller re-judges the same text", () => {
     const ui = open({ value: "G64 P0.01" });
     expect(ui.findings().length).toBe(1);
@@ -124,7 +123,6 @@ describe("explanation and findings", () => {
     ui.editor.refresh({ ...GRBL_MILL, coolantEnabled: true });
     expect(ui.findings().join(" ")).toContain("already switches M8");
   });
-
 
   test("an inches switch is surfaced as an error", () => {
     const ui = open({ value: "G20" });
@@ -181,7 +179,6 @@ describe("hiding", () => {
     const ui = open();
     expect(ui.picker.hidden).toBe(true);
   });
-
 });
 
 describe("the picker is a popover", () => {
@@ -217,7 +214,13 @@ describe("the picker is a popover", () => {
     ui.addBtn.click();
     const esc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
     let reachedDocument = false;
-    document.addEventListener("keydown", () => { reachedDocument = true; }, { once: true });
+    document.addEventListener(
+      "keydown",
+      () => {
+        reachedDocument = true;
+      },
+      { once: true },
+    );
     ui.picker.dispatchEvent(esc);
     expect(ui.picker.hidden).toBe(true);
     expect(reachedDocument).toBe(false);

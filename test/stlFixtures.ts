@@ -116,14 +116,7 @@ export function hollowBall(R = 10, wall = 1, nLat = 48, nLon = 96): Tri[] {
  */
 export function steppedBlock(width = 30, depth = 30, steps = 3, rise = 2): Tri[] {
   const tris: Tri[] = [];
-  const box = (
-    x0: number,
-    x1: number,
-    y0: number,
-    y1: number,
-    z0: number,
-    z1: number,
-  ): void => {
+  const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): void => {
     const v = [
       [x0, y0, z0],
       [x1, y0, z0],
@@ -184,7 +177,10 @@ export function openReliefSurface(size = 60, R = 25, domeH = 8, n = 64): Tri[] {
 }
 
 /** Write triangles as a binary STL. The header starts with "solid" on purpose. */
-export function binarySTL(tris: Tri[], header = "solid THIS IS BINARY - do not trust me"): ArrayBuffer {
+export function binarySTL(
+  tris: Tri[],
+  header = "solid THIS IS BINARY - do not trust me",
+): ArrayBuffer {
   const buf = new ArrayBuffer(84 + 50 * tris.length);
   const view = new DataView(buf);
   const bytes = new Uint8Array(buf);
@@ -234,8 +230,7 @@ export function sliverPlate(size = 100, thin = 0.002, strips = 400): Tri[] {
     tris.push([0, y0, 1, size, y0, 1, size, y1, 1], [0, y0, 1, size, y1, 1, 0, y1, 1]);
     // …and the gap between this strip and the next, as two more slivers.
     const y2 = ((i + 1) / strips) * size;
-    if (y2 > y1)
-      tris.push([0, y1, 1, size, y1, 1, size, y2, 1], [0, y1, 1, size, y2, 1, 0, y2, 1]);
+    if (y2 > y1) tris.push([0, y1, 1, size, y1, 1, size, y2, 1], [0, y1, 1, size, y2, 1, 0, y2, 1]);
   }
   return tris;
 }

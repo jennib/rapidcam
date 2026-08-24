@@ -6,7 +6,7 @@ import { opFace } from "../../cam/flip";
 import { opPatternTargetCount } from "../../cam/patternExpand";
 import { shareReliefImage } from "../../cam/reliefOps";
 import { formatDuration } from "../../cam/timeEstimate";
-import { type CAMOperation, DEFAULTS, resolveOpLaser } from "../../cam/types";
+import { type CAMOperation, DEFAULTS, resolveOpLaser, startDepthOf } from "../../cam/types";
 import { addPreset, newPresetId, presetKindForOpType } from "../../cam/laserPresets";
 import { formatFeed, formatLength } from "../../core/units";
 import { promptDialog } from "../modal";
@@ -257,7 +257,11 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
           ? ` · kerf ${lenU(beam.kerfWidth ?? 0)}`
           : "") +
       (beamLayer ? ` · ⚡${beamLayer.name}` : "")
-    : `T${op.toolNumber} ⌀${lenU(op.diameter)} ${toolLabel}  ${lenU(op.depth)}`;
+    : `T${op.toolNumber} ⌀${lenU(op.diameter)} ${toolLabel}  ${lenU(op.depth)}` +
+      // A cut starting below the surface reads as a RANGE, so the list has to
+      // show both ends. Without this the row says "6mm" whether the op removes
+      // six millimetres or the three between −3 and −6.
+      (startDepthOf(op) < 0 ? ` (from ${lenU(startDepthOf(op))})` : "");
   if (beamLayer)
     item.title = `Power, speed and passes come from the "${beamLayer.name}" layer. Edit them there to change every toolpath on it, or open this toolpath to give it its own.`;
 

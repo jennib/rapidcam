@@ -96,16 +96,24 @@ export function builtinKeywords(ctx: StockContext): Map<string, number> {
   m.set("stockThickness", ctx.stockThickness);
   m.set("stock_t", ctx.stockThickness);
   if (ctx.stockWidth !== null) {
-    m.set("stock_width", ctx.stockWidth).set("stockWidth", ctx.stockWidth).set("stock_w", ctx.stockWidth);
+    m.set("stock_width", ctx.stockWidth)
+      .set("stockWidth", ctx.stockWidth)
+      .set("stock_w", ctx.stockWidth);
   }
   if (ctx.stockHeight !== null) {
-    m.set("stock_height", ctx.stockHeight).set("stockHeight", ctx.stockHeight).set("stock_h", ctx.stockHeight);
+    m.set("stock_height", ctx.stockHeight)
+      .set("stockHeight", ctx.stockHeight)
+      .set("stock_h", ctx.stockHeight);
   }
   if (ctx.sheetWidth !== null) {
-    m.set("sheet_width", ctx.sheetWidth).set("sheetWidth", ctx.sheetWidth).set("sheet_w", ctx.sheetWidth);
+    m.set("sheet_width", ctx.sheetWidth)
+      .set("sheetWidth", ctx.sheetWidth)
+      .set("sheet_w", ctx.sheetWidth);
   }
   if (ctx.sheetHeight !== null) {
-    m.set("sheet_height", ctx.sheetHeight).set("sheetHeight", ctx.sheetHeight).set("sheet_h", ctx.sheetHeight);
+    m.set("sheet_height", ctx.sheetHeight)
+      .set("sheetHeight", ctx.sheetHeight)
+      .set("sheet_h", ctx.sheetHeight);
   }
   m.set("origin_x", ctx.originX).set("originX", ctx.originX).set("ox", ctx.originX);
   m.set("origin_y", ctx.originY).set("originY", ctx.originY).set("oy", ctx.originY);
@@ -278,6 +286,12 @@ const OP_PARAMS: Record<string, OpParamSpec> = {
   // Cut geometry. `depth` is always below the surface and `stepdown` always a
   // magnitude, so "-stock" and "stock" drive them identically.
   depth: flat("depth", (v) => -Math.abs(v)),
+  // Same datum and the same sign convention as `depth` — both measure down from
+  // the stock top — so it takes the identical clamp and "stock"/"-stock" drive
+  // the pair the same way. A start at or past `depth` leaves nothing to cut;
+  // `startDepthOf` ignores it and `cam/lint.ts` reports it, rather than clamping
+  // here where the user would watch their number silently change.
+  startDepth: flat("startDepth", (v) => -Math.abs(v)),
   stepdown: flat("stepdown", (v) => Math.max(0.01, Math.abs(v))),
   stepover: flat("stepover", within(0.01, 1)),
   peckDepth: flat("peckDepth", atLeast(0)),

@@ -193,6 +193,14 @@ export function inlayRegions(
  * Depth and clearance for one side. The female carves to the pocket floor with
  * no offset; the male sinks by the glue gap and runs deeper by the saw
  * allowance.
+ *
+ * NOTE both branches WRITE `startDepth`, spreading `...base` and then overriding
+ * it. That is why `OP_HONOURS_START_DEPTH` in `cam/types.ts` excludes `inlay`:
+ * were an op-level start depth also mapped into these params, the female would
+ * silently lose it (`startDepth: 0`) and the male would silently trade it for the
+ * glue gap. Nothing would throw and both sides would still cut — just a plug that
+ * doesn't fit. If inlay-into-a-pocket is ever wanted, the two have to be SUMMED
+ * here, deliberately, not left to whichever assignment lands last.
  */
 export function inlayParams(base: VCarveParams, mode: InlayMode, fit: InlayFit): VCarveParams {
   const pocket = Math.abs(fit.pocketDepth);

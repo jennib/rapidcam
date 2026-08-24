@@ -44,7 +44,9 @@ describe("intersectionsNear", () => {
     const line = new LineEntity({ x: 30, y: -10 }, { x: 30, y: 60 });
     const hits = intersectionsNear([rect, line], { x: 30, y: 0 }, 2);
     // Crosses the bottom edge at (30,0) (the top edge at (30,50) is out of range).
-    expect(hits.some((h) => Math.abs(h.pos.x - 30) < 1e-6 && Math.abs(h.pos.y - 0) < 1e-6)).toBe(true);
+    expect(hits.some((h) => Math.abs(h.pos.x - 30) < 1e-6 && Math.abs(h.pos.y - 0) < 1e-6)).toBe(
+      true,
+    );
   });
 
   it("respects an arc's angular range", () => {

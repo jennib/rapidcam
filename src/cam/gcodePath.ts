@@ -31,7 +31,6 @@ export interface GcodeToolpath {
   bounds: ToolpathBounds | null;
 }
 
-
 /** Swept angle (0, 2π] from `a0` to `a1` in the given direction (ccw = G3). */
 function sweptAngle(a0: number, a1: number, ccw: boolean): number {
   let d = ccw ? a1 - a0 : a0 - a1;
@@ -95,7 +94,9 @@ export function parseGcodePath(gcode: string): GcodeToolpath {
       const r = Math.hypot(x - cx, y - cy);
       const closed = Math.hypot(nx - x, ny - y) < 1e-6;
       const a0 = Math.atan2(y - cy, x - cx);
-      const sweep = closed ? 2 * Math.PI : sweptAngle(a0, Math.atan2(ny - cy, nx - cx), motion === 3);
+      const sweep = closed
+        ? 2 * Math.PI
+        : sweptAngle(a0, Math.atan2(ny - cy, nx - cx), motion === 3);
       const dir = motion === 3 ? 1 : -1;
       // Chord ≈ 0.4 mm, clamped so tiny arcs still get a couple of segments and
       // huge ones don't explode the point count.

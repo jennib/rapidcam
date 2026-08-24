@@ -62,7 +62,7 @@ import type { Vec2 } from "../core/vec2";
 import { inflatePathsD, JoinType, EndType } from "clipper2-ts";
 import { signedArea } from "./offset";
 import { pointInPolygon } from "./loops";
-import type { CAMOperation } from "./types";
+import { type CAMOperation, startDepthOf } from "./types";
 
 /** A closed region to carve: a solid outer ring with zero or more hole rings. */
 export interface CarveRegion {
@@ -148,6 +148,14 @@ export interface VCarveParams {
  * sets the slope, `|depth|` is the floor (max) depth, and `vStep` (default 0.4)
  * is the radial pitch. Shared by the G-code generator and the preview rasterizer
  * so the two agree on the cut.
+ *
+ * The op's `startDepth` maps straight onto `VCarveParams.startDepth` and needs
+ * no arithmetic: the peel already states depth as `startDepth + (r − tipR)/tanHalf`
+ * clamped to `maxDepth`, and both of ours are measured from the stock top, so a
+ * carve on a −3mm pocket floor down to −6 is exactly `startDepth 3, maxDepth 6`.
+ * That the inlay glue gap wanted the same shape is not a coincidence — it is the
+ * same "sink the whole V" law — but the two must not both write the field, which
+ * is why `OP_HONOURS_START_DEPTH` excludes inlay. See {@link ./inlay}.inlayParams.
  */
 export function vcarveParamsForOp(op: CAMOperation): VCarveParams {
   return {
@@ -155,6 +163,7 @@ export function vcarveParamsForOp(op: CAMOperation): VCarveParams {
     maxDepth: Math.abs(op.depth),
     stepMM: op.vStep && op.vStep > 0 ? op.vStep : 0.4,
     tipDiameter: op.tipDiameter,
+    startDepth: Math.abs(startDepthOf(op)),
   };
 }
 

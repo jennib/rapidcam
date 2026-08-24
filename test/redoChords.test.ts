@@ -115,7 +115,9 @@ describe("a command can carry more than one chord", () => {
     };
     // Both chords match; a matcher that only looked at bindings[0] would miss
     // the second, which is precisely how Ctrl+Shift+Z went unnoticed.
-    expect(synthetic.bindings.some((b) => matchesBinding(key("z", { ctrl: true, shift: true }), b))).toBe(true);
+    expect(
+      synthetic.bindings.some((b) => matchesBinding(key("z", { ctrl: true, shift: true }), b)),
+    ).toBe(true);
     expect(synthetic.bindings.some((b) => matchesBinding(key("y", { ctrl: true }), b))).toBe(true);
     expect(synthetic.bindings.some((b) => matchesBinding(key("z", { ctrl: true }), b))).toBe(false);
   });
@@ -129,7 +131,9 @@ describe("a command can carry more than one chord", () => {
   it("every existing command still has exactly the chords it had", () => {
     // Behaviour-preservation for the singular->plural move: nothing gained or
     // lost a binding on the way through.
-    const chords = EDIT_COMMANDS.flatMap((c) => (c.bindings ?? []).map((b) => `${c.id}:${captionLong(b)}`));
+    const chords = EDIT_COMMANDS.flatMap((c) =>
+      (c.bindings ?? []).map((b) => `${c.id}:${captionLong(b)}`),
+    );
     expect(chords.sort()).toEqual(
       [
         "copy:Ctrl+C",
@@ -151,7 +155,9 @@ describe("a command can carry more than one chord", () => {
   it("the real dispatcher finds a command by its chord", () => {
     // Positive control that commandForEvent was rewired for plural, not just
     // the type.
-    expect(commandForEvent(key("j", { ctrl: true, shift: true }), "before-tool")?.id).toBe("explode");
+    expect(commandForEvent(key("j", { ctrl: true, shift: true }), "before-tool")?.id).toBe(
+      "explode",
+    );
     expect(commandForEvent(key("c", { ctrl: true }), "before-tool")?.id).toBe("copy");
   });
 });

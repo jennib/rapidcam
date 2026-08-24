@@ -39,11 +39,7 @@ export interface ToolContext {
    * Not to be confused with {@link ToolContext.openDimEditor}, which edits an
    * existing dimension. Both used to be called "the value editor".
    */
-  openTypeToDraw(
-    worldPos: Vec2,
-    fields: TypeToDrawField[],
-    handlers: TypeToDrawHandlers,
-  ): void;
+  openTypeToDraw(worldPos: Vec2, fields: TypeToDrawField[], handlers: TypeToDrawHandlers): void;
   /** Close the Type to Draw fields without committing. */
   closeTypeToDraw(): void;
   /**

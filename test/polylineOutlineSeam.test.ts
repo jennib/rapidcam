@@ -218,7 +218,10 @@ const CONSUMERS: Consumer[] = [
     run: (s) => {
       const { doc } = docWith(s);
       doc.machineKind = "laser";
-      return generateLaserGCode([op({ type: "engrave", laserFill: true, laserFillSpacing: 3 })], doc);
+      return generateLaserGCode(
+        [op({ type: "engrave", laserFill: true, laserFillSpacing: 3 })],
+        doc,
+      );
     },
   },
   {
@@ -371,9 +374,7 @@ describe("every consumer of a polyline's boundary goes through outlinePoints()",
         }));
     const nearest = (code: string) =>
       Math.min(
-        ...cutPath(code).map((p) =>
-          Math.hypot(p.x - SQUARE_CORNER.x, p.y - SQUARE_CORNER.y),
-        ),
+        ...cutPath(code).map((p) => Math.hypot(p.x - SQUARE_CORNER.x, p.y - SQUARE_CORNER.y)),
       );
 
     const plain = generateGCode([op({ type: "profile" })], docWith(false).doc);

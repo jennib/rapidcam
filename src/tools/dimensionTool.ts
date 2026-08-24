@@ -75,12 +75,7 @@ import type { PreviewShape } from "../view/overlay";
 import { ICONS } from "./icons";
 import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
-export type Phase =
-  | "first"
-  | "second"
-  | "placeLinear"
-  | "placeCircle"
-  | "placeAngle";
+export type Phase = "first" | "second" | "placeLinear" | "placeCircle" | "placeAngle";
 const POINT_PICK_PX = 8;
 
 /**
@@ -496,8 +491,7 @@ export class DimensionTool implements Tool {
       const activeP2 = this.p2;
 
       this.curType =
-        this.forcedLinearType ??
-        chooseLinearType(activeP1.pos, activeP2.pos, this.cursor);
+        this.forcedLinearType ?? chooseLinearType(activeP1.pos, activeP2.pos, this.cursor);
       // Two parallel edges measure as a true edge-to-edge gap, drawn where you
       // clicked. This used to exclude the stock (and any rect/image edge could
       // only be named as a whole entity), because dim.entities held bare ids
@@ -859,10 +853,7 @@ function pickAnywhereOn(ent: Entity, p: Vec2, tol: number): Pick | null {
  * everything else. One function so "which edge did they click" is answered the
  * same way wherever it is asked.
  */
-function pickEntityEdge(
-  ent: Entity,
-  p: Vec2,
-): { p1: Pick; p2: Pick; mid: Pick } | null {
+function pickEntityEdge(ent: Entity, p: Vec2): { p1: Pick; p2: Pick; mid: Pick } | null {
   if (ent.type === "line") {
     const l = ent as LineEntity;
     return {
@@ -930,7 +921,7 @@ function bezierCurvePick(ent: BezierEntity, p: Vec2): Pick | null {
     if (d < bestD) {
       bestD = d;
       // Where along THIS chord, mapped back into the curve's own parameter.
-      bestT = ((i - 1) + projectOnLine(p, prev, cur)) / N;
+      bestT = (i - 1 + projectOnLine(p, prev, cur)) / N;
     }
     prev = cur;
   }

@@ -114,12 +114,15 @@ test("the relief warning fires on a full 3-D shape and not on a relief", async (
   await expect(dialog).toHaveCount(0);
   expect(
     await page.evaluate(
-      () => (window as any).__app.project.doc.entities.filter((e: any) => e.type === "image").length,
+      () =>
+        (window as any).__app.project.doc.entities.filter((e: any) => e.type === "image").length,
     ),
   ).toBe(1);
 });
 
-test("the warning follows the up axis, so it guides the user to the right face", async ({ page }) => {
+test("the warning follows the up axis, so it guides the user to the right face", async ({
+  page,
+}) => {
   test.setTimeout(120_000);
   await freshProject(page);
 

@@ -26,8 +26,15 @@ function twoLayerDoc() {
   const keep = doc.add(new LineEntity({ x: 120, y: 20 }, { x: 180, y: 20 }));
   doc.constraints.push(makeConstraint("parallel", { entities: [a.id, b.id] }));
   doc.dimensions.push({
-    id: "d1", type: "distance", entities: [], value: 40, offset: 10,
-    points: [{ entityId: a.id, key: "a" }, { entityId: b.id, key: "a" }],
+    id: "d1",
+    type: "distance",
+    entities: [],
+    value: 40,
+    offset: 10,
+    points: [
+      { entityId: a.id, key: "a" },
+      { entityId: b.id, key: "a" },
+    ],
   } as never);
   doc.operations.push({ id: "op1", name: "Cut B", entityIds: [a.id, b.id] } as never);
   return { doc, a, b, keep };

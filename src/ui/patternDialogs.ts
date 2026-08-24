@@ -131,7 +131,9 @@ function buildLinearDialog(
     // Refused rather than warned, because there is no reason to want it and the
     // damage is invisible until the machine is running.
     if ((countX > 1 && spacingX === 0) || (countY > 1 && spacingY === 0)) {
-      toast("Spacing of 0 would stack the copies on the original — they would be cut more than once.");
+      toast(
+        "Spacing of 0 would stack the copies on the original — they would be cut more than once.",
+      );
       return false;
     }
     if (countX === 1 && countY === 1) {

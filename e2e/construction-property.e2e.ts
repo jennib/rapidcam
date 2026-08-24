@@ -41,7 +41,11 @@ async function pickTool(page: Page, label: string): Promise<void> {
   await page.locator(`button.tool-btn[data-tip^="${label}"]`).click();
 }
 
-async function drawCircle(page: Page, center: [number, number], edge: [number, number]): Promise<void> {
+async function drawCircle(
+  page: Page,
+  center: [number, number],
+  edge: [number, number],
+): Promise<void> {
   await pickTool(page, "Circle");
   const a = await toPx(page, center);
   const b = await toPx(page, edge);

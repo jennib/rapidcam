@@ -6,7 +6,15 @@
 import { halftonePlan } from "../../../../cam/halftone";
 import { cuspReadout, FINISH_STEPOVER_BAND, spacingForCusp } from "../../../../cam/scallop";
 import type { ToolShape } from "../../../../cam/toolProfile";
-import { type ChamferSide, type CoolantMode, DEFAULTS } from "../../../../cam/types";
+import { type OpFloor, opStockFloors } from "../../../../cam/stockRasterizer";
+import {
+  type CAMOperation,
+  type ChamferSide,
+  type CoolantMode,
+  DEFAULTS,
+  OP_HONOURS_START_DEPTH,
+} from "../../../../cam/types";
+import { OP_SHAPE_OF_COMBO, refsFromSeeds } from "../../../camBarHelpers";
 import { getMachineHasCoolant } from "../../../../core/prefs";
 import { formatLength, toMM } from "../../../../core/units";
 import type { CADDocument } from "../../../../model/document";
@@ -50,6 +58,114 @@ export function buildCutSection(
       },
     },
   );
+  // --- start depth -----------------------------------------------------------
+  // Above Depth, because it is the shallower of the pair and the two read as a
+  // range. Both are measured down from the top of the stock (the Carbide Create
+  // / Fusion convention), so the op removes the slab between them.
+  const startRow = paramRow(
+    doc,
+    state,
+    "startDepth",
+    `Start depth (${du})`,
+    () => state.startDepth,
+    (v) => {
+      state.startDepth = v;
+      updateStartHint();
+    },
+    "len",
+    {
+      onChange: () => updateStartHint(),
+      help: CAM_TERMS.startDepth,
+      placeholder: "0",
+    },
+  );
+
+  /**
+   * What the operations ORDERED BEFORE this one have left under its geometry.
+   *
+   * Measured from the same in-process stock model the 3D preview stamps
+   * ({@link opStockFloors}), not from a containment test, so it agrees with the
+   * picture the user is looking at. The probe carries only the fields that
+   * decide a FOOTPRINT — geometry, tool shape, depth — because that is all the
+   * measurement reads. It is not a second op builder, and must not grow into one.
+   */
+  const floorUnderThisOp = (): OpFloor | null => {
+    if (isLaser) return null;
+    const { type, side } = OP_SHAPE_OF_COMBO[state.combo];
+    if (!OP_HONOURS_START_DEPTH[type]) return null;
+    const before = doc.operations.filter((o) => o.id !== state.editingOpId);
+    const probe: CAMOperation = {
+      ...DEFAULTS,
+      id: "__startDepthProbe__",
+      name: "probe",
+      type,
+      side,
+      entityIds: [...state.entityIds],
+      islandIds: [...state.islandIds],
+      regions:
+        state.pocketBoundaryMode === "regions" ? refsFromSeeds(doc, state.regionSeeds) : undefined,
+      toolType: state.toolType,
+      diameter: state.diameter,
+      vAngle: state.vAngle,
+      tipDiameter: state.tipDiameter,
+      depth: state.depth,
+      stepdown: state.stepdown,
+      stepover: state.stepover,
+      // Deliberately NOT state.startDepth: the question is what is there BEFORE
+      // this op runs, and a start depth would change the footprint being asked about.
+      startDepth: undefined,
+    };
+    return opStockFloors([...before, probe], doc).get(probe.id) ?? null;
+  };
+
+  const floorBtn = document.createElement("button");
+  floorBtn.className = "cbtn";
+  floorBtn.textContent = "↓ pocket floor";
+  floorBtn.addEventListener("click", () => {
+    const floor = floorUnderThisOp();
+    if (!floor || floor.floorDepth >= 0) return;
+    // Writes the NUMBER, not a link. Nothing tracks that pocket afterwards, so
+    // what the field says is what gets cut — change the pocket later and this
+    // field is stale on purpose, which the pre-flight `air-cut` check reports.
+    const v = Math.round(floor.floorDepth * 1000) / 1000;
+    startRow.setValue(v);
+    state.startDepth = v;
+    updateStartHint();
+  });
+  startRow.el.querySelector(".tp-fx-badge")?.after(floorBtn);
+  cutSec.appendChild(startRow.el);
+
+  const startHint = document.createElement("div");
+  startHint.style.cssText = "font-size:11px;color:var(--accent);padding:3px 0 4px 0;display:none;";
+  cutSec.appendChild(startHint);
+
+  /**
+   * The hint carries the whole affordance. Without it the button is a mystery,
+   * and — the actual failure this feature exists for — the user has no way to
+   * know a previous operation left a floor here at all. It states the depth and
+   * names the op that left it, and confirms rather than nags once they match.
+   */
+  const updateStartHint = (): void => {
+    if (startRow.el.style.display === "none") {
+      startHint.style.display = "none";
+      return;
+    }
+    const floor = floorUnderThisOp();
+    if (!floor || floor.floorDepth >= 0) {
+      floorBtn.style.display = "none";
+      startHint.style.display = "none";
+      return;
+    }
+    const by = floor.cutBy ? `"${floor.cutBy.name}"` : "an earlier toolpath";
+    floorBtn.style.display = "";
+    floorBtn.title = `Start this cut on the floor ${by} left, at ${lenU(floor.floorDepth, doc)}`;
+    startHint.style.display = "";
+    startHint.textContent =
+      Math.abs(state.startDepth - floor.floorDepth) < 1e-6
+        ? `✓ starts on the floor ${by} left`
+        : `💡 ${by} has already cleared this area to ${lenU(floor.floorDepth, doc)}`;
+  };
+
   const throughBtn = document.createElement("button");
   throughBtn.className = "cbtn";
   throughBtn.textContent = "⊥ stock";
@@ -811,6 +927,17 @@ export function buildCutSection(
   // user set the tool, and the only way to reach it was not to need it.
   events.onToolTypeChanged(() => updateReliefVisibility());
 
+  // The floor under an op is measured through its TOOL — `rasVcarve` declines to
+  // rasterize a v-carve that has no V-bit at all — so the hint has to be redone
+  // whenever the tool changes, and not only when a field in this section does.
+  //
+  // Without this the affordance vanished at exactly the moment it was wanted:
+  // `update()` forces a V-bit for a v-carve/chamfer at its END, after this hint
+  // has already run against the outgoing end mill, so selecting "V-Carve" hid
+  // the pocket-floor button and left the stale hint text behind it. Green in
+  // happy-dom, which has no layout and reported the button visible throughout.
+  events.onToolTypeChanged(() => updateStartHint());
+
   const update = () => {
     if (isLaser) {
       cutSec.style.display = "none";
@@ -818,6 +945,17 @@ export function buildCutSection(
     }
     cutSec.style.display = "";
     depthRow.el.style.display = state.combo === "inlay" ? "none" : "";
+    // Gated on the SAME list the emitter and the lint read, so a row can never
+    // offer a number the toolpath will ignore. A relief is the one case the type
+    // alone cannot answer: it writes an `engrave` op, which does honour a start
+    // depth — but a relief engrave is posted by `reliefImage`, which never walks
+    // the pass ladder and reads |depth| as a heightfield MODULATION RANGE. The
+    // field would sit there doing nothing, so it is not offered.
+    startRow.el.style.display =
+      OP_HONOURS_START_DEPTH[OP_SHAPE_OF_COMBO[state.combo].type] && state.combo !== "relief"
+        ? ""
+        : "none";
+    updateStartHint();
     stepRow.el.style.display =
       state.combo === "drill" || state.combo === "vcarve" || state.combo === "inlay" ? "none" : "";
     peckRow.el.style.display = state.combo === "drill" ? "" : "none";

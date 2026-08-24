@@ -38,7 +38,8 @@ function click(tool: RectTool, ctx: ToolContext, pos: Vec2): void {
   tool.onPointerDown(e, ctx);
 }
 
-const rectsOf = (doc: CADDocument) => doc.entities.filter((e): e is RectEntity => e instanceof RectEntity);
+const rectsOf = (doc: CADDocument) =>
+  doc.entities.filter((e): e is RectEntity => e instanceof RectEntity);
 
 describe("RectTool", () => {
   it("emits a single whole-shape RectEntity (not four lines) sized by the corners", () => {

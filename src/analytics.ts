@@ -397,7 +397,7 @@ function renderBanner(): void {
   });
 
   banner.append(text, replayLabel, accept, decline);
-  
+
   if (banner.showPopover) {
     banner.setAttribute("popover", "manual");
     document.body.appendChild(banner);

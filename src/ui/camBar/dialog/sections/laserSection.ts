@@ -20,13 +20,7 @@ import {
   newPresetId,
 } from "../../../../cam/laserPresets";
 import type { OpState, OpDialogEvents } from "../opDialogState";
-import {
-  dSection,
-  dField,
-  paramRow,
-  feedU,
-  beamLayer,
-} from "../dialogDom";
+import { dSection, dField, paramRow, feedU, beamLayer } from "../dialogDom";
 
 export function buildLaserSection(
   doc: CADDocument,
@@ -108,9 +102,7 @@ export function buildLaserSection(
     const layer = beamLayer(doc, [...state.entityIds], state.laserOverride);
     // A layer whose recipe is being ignored because this op forked — worth
     // naming, so "follow it again" is an obvious offer rather than a mystery.
-    const forkedFrom = state.laserOverride
-      ? beamLayer(doc, [...state.entityIds], false)
-      : null;
+    const forkedFrom = state.laserOverride ? beamLayer(doc, [...state.entityIds], false) : null;
     layerBanner.style.display = layer || forkedFrom ? "" : "none";
     // Show the numbers that will actually run. While an op follows its layer
     // the fields are the layer's (and read-only); once it forks they are the

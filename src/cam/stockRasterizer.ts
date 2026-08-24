@@ -116,7 +116,15 @@ export interface HeightMap {
   cellMM?: number;
 }
 
-export function rasterizeStock(ops: CAMOperation[], doc: CADDocument): HeightMap {
+/**
+ * The grid every rasterization of this document shares, plus the resolvers the
+ * per-op stamp needs. Sets the module-global RES as a side effect, so it must be
+ * called before anything that stamps.
+ *
+ * Extracted so {@link rasterizeStock} and {@link opStockFloors} cannot drift into
+ * previewing one grid and measuring another.
+ */
+function rasterSetup(doc: CADDocument) {
   const { width: stockW, height: stockH } = stockFootprint(doc);
   const stockT = doc.stockThickness;
   const sx = doc.stockRect && !doc.isRotary ? doc.stockRect.x : 0;
@@ -126,34 +134,143 @@ export function rasterizeStock(ops: CAMOperation[], doc: CADDocument): HeightMap
   RES = TARGET_RES;
   while (RES > MIN_RES && Math.ceil(stockW * RES) * Math.ceil(stockH * RES) > MAX_CELLS) RES--;
 
-  const gridW = Math.ceil(stockW * RES);
-  const gridH = Math.ceil(stockH * RES);
-  const offX = sx * RES;
-  const offY = sy * RES;
+  return {
+    stockW,
+    stockH,
+    stockT,
+    gridW: Math.ceil(stockW * RES),
+    gridH: Math.ceil(stockH * RES),
+    offX: sx * RES,
+    offY: sy * RES,
+    entityMap: machinableEntityMap(doc),
+    isLaser: doc.isLaser,
+    // Resolve the library tool exactly as the emitter does (gcode.ts). Without
+    // this the preview drew every op with its INLINE geometry, so editing a tool
+    // in the library moved the toolpath and not the picture of it. Pattern
+    // targets are expanded here too, so an op on patterned geometry renders all
+    // its instances and follows the count.
+    resolve: (op: CAMOperation): CAMOperation =>
+      resolveOpTool(expandOpPatternTargets(op, doc), doc.tools),
+  };
+}
+
+export function rasterizeStock(ops: CAMOperation[], doc: CADDocument): HeightMap {
+  const s = rasterSetup(doc);
+  const { gridW, gridH, stockT, isLaser } = s;
   const data = new Float32Array(gridW * gridH).fill(stockT);
 
-  const entityMap = machinableEntityMap(doc);
-  // Expand pattern targets so the 3D preview matches the toolpath: an op on
-  // patterned geometry renders all instances and follows the count.
-  const isLaser = doc.isLaser;
   for (const op of ops) {
+    rasterizeOp(s.resolve(op), s.entityMap, data, gridW, gridH, stockT, isLaser, s.offX, s.offY);
+  }
+
+  return {
+    data,
+    gridW,
+    gridH,
+    stockW: s.stockW,
+    stockH: s.stockH,
+    stockT,
+    laser: isLaser,
+    cellMM: 1 / RES,
+  };
+}
+
+/** What the operations before this one left standing under its tool. */
+export interface OpFloor {
+  /**
+   * The SHALLOWEST remaining stock anywhere under the op's footprint, as a depth
+   * below the stock top (≤ 0, and 0 whenever any part of the footprint is still
+   * untouched). This is the surface the tool meets first, so it is the number a
+   * start depth wants — and taking the shallowest rather than an average is what
+   * makes a footprint straddling a pocket wall read as "still solid" instead of
+   * inviting a start depth that would gouge the rim.
+   */
+  floorDepth: number;
+  /** The deepest remaining stock under the same footprint; equal on a flat floor. */
+  deepestDepth: number;
+  /** The preceding op that left `floorDepth` there, when one did. */
+  cutBy: CAMOperation | null;
+}
+
+/**
+ * For each op, the stock the ops ORDERED BEFORE IT have left under its tool.
+ *
+ * This is deliberately not a geometric containment test. The height field below
+ * is the same in-process stock model the 3D preview stamps — the one that showed
+ * the user an empty pocket where their lettering should have been — so it already
+ * accounts for tool radius, islands, tabs, region pockets, nested and overlapping
+ * pockets and glyph outlines. A second opinion built out of polygon containment
+ * would have to agree with all of that, and would not.
+ *
+ * An op's footprint is where its tool GOES, not where it changes anything: it is
+ * taken by stamping the op alone into a field of +Infinity, so the cells it
+ * touches are exactly the finite ones. That distinction is the whole point —
+ * an op cutting nothing but air changes no cell, and it is precisely the op we
+ * most need to report on.
+ *
+ * Ops with no reachable geometry are absent from the result rather than present
+ * with a zero.
+ */
+export function opStockFloors(ops: CAMOperation[], doc: CADDocument): Map<string, OpFloor> {
+  const s = rasterSetup(doc);
+  const { gridW, gridH, stockT, isLaser } = s;
+  const cells = gridW * gridH;
+  const data = new Float32Array(cells).fill(stockT);
+  const mask = new Float32Array(cells);
+  // Which op last lowered each cell; -1 = untouched stock.
+  const owner = new Int32Array(cells).fill(-1);
+  const out = new Map<string, OpFloor>();
+
+  for (let i = 0; i < ops.length; i++) {
+    mask.fill(Number.POSITIVE_INFINITY);
     rasterizeOp(
-      // Resolve the library tool exactly as the emitter does (gcode.ts). Without
-      // this the preview drew every op with its INLINE geometry, so editing a
-      // tool in the library moved the toolpath and not the picture of it.
-      resolveOpTool(expandOpPatternTargets(op, doc), doc.tools),
-      entityMap,
-      data,
+      s.resolve(ops[i]),
+      s.entityMap,
+      mask,
       gridW,
       gridH,
       stockT,
       isLaser,
-      offX,
-      offY,
+      s.offX,
+      s.offY,
     );
+
+    let hi = Number.NEGATIVE_INFINITY;
+    let lo = Number.POSITIVE_INFINITY;
+    let hiFound = false;
+    // Captured AS the shallowest cell is found, not looked up afterwards: this
+    // same loop reassigns `owner` for every cell the current op cuts, so reading
+    // it at the end would report the op as having pocketed its own floor.
+    let hiOwner = -1;
+    // One pass reads the standing stock under the footprint AND merges the op
+    // into it. Merging by `min` is exactly what stamping directly would have
+    // done — every stamp is a min whose extent depends only on the op — so this
+    // stays the same model rather than an approximation of it.
+    for (let c = 0; c < cells; c++) {
+      const cut = mask[c];
+      if (cut === Number.POSITIVE_INFINITY) continue;
+      const h = data[c];
+      if (h > hi) {
+        hi = h;
+        hiOwner = owner[c];
+        hiFound = true;
+      }
+      if (h < lo) lo = h;
+      if (cut < h) {
+        data[c] = cut;
+        owner[c] = i;
+      }
+    }
+
+    if (!hiFound) continue; // no footprint — nothing to say about it
+    out.set(ops[i].id, {
+      floorDepth: Math.min(0, hi - stockT),
+      deepestDepth: Math.min(0, lo - stockT),
+      cutBy: hiOwner >= 0 ? ops[hiOwner] : null,
+    });
   }
 
-  return { data, gridW, gridH, stockW, stockH, stockT, laser: isLaser, cellMM: 1 / RES };
+  return out;
 }
 
 // ---------------------------------------------------------------------------

@@ -8,12 +8,7 @@
  * exists to avoid.
  */
 
-import {
-  loadPresets,
-  removePreset,
-  savePresets,
-  type LaserPresetKind,
-} from "../cam/laserPresets";
+import { loadPresets, removePreset, savePresets, type LaserPresetKind } from "../cam/laserPresets";
 import { confirmDialog, registerModal } from "./modal";
 import { formatFeed, formatLength, toMM, type Unit } from "../core/units";
 
@@ -105,7 +100,8 @@ export function openLaserPresetsDialog(unit: Unit): void {
     if (presets.length === 0) {
       const empty = document.createElement("div");
       empty.className = "lpre-empty";
-      empty.style.cssText = "padding:18px 4px;font-size:12px;color:var(--text-dim);line-height:1.6;";
+      empty.style.cssText =
+        "padding:18px 4px;font-size:12px;color:var(--text-dim);line-height:1.6;";
       // Deliberately points at measurement rather than offering starter numbers:
       // power/speed are specific to this machine, tube age, lens and material.
       empty.textContent =

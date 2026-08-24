@@ -37,7 +37,6 @@ export interface TimeEstimate {
   rapidSeconds: number;
 }
 
-
 /** Swept angle (0, 2π] from `a0` to `a1` in the given direction (+1 = CCW/G3). */
 function sweptAngle(a0: number, a1: number, ccw: boolean): number {
   let d = ccw ? a1 - a0 : a0 - a1;

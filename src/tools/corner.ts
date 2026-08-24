@@ -111,7 +111,9 @@ export function reportRetype(
     const rect = corner.entity;
     if (rect.cornerType === type) return;
     if (!rect.cornerRadii.some((r, i) => i !== corner.index && r > 0)) return;
-    ctx.notify(`All corners are now ${CORNER_TYPE_LABELS[type]} — a rectangle has one corner type.`);
+    ctx.notify(
+      `All corners are now ${CORNER_TYPE_LABELS[type]} — a rectangle has one corner type.`,
+    );
     return;
   }
   if (corner.kind !== "poly") return;
@@ -328,7 +330,6 @@ function findVirtualCorner(worldPos: Vec2, doc: CADDocument, thresh: number): Li
   }
   return best?.corner ?? null;
 }
-
 
 /** The corner point and the two unit directions leading away from it, with leg lengths. */
 export interface CornerDirs {

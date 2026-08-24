@@ -37,8 +37,7 @@ import {
  */
 
 /** Let the panel's rAF-coalesced rebuild run. */
-const flush = (): Promise<void> =>
-  new Promise((resolve) => requestAnimationFrame(() => resolve()));
+const flush = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
 interface Harness {
   panel: DesignTreePanel;
@@ -442,9 +441,7 @@ describe("constraints section", () => {
 
   test("names what each constraint joins, so same-type rows differ", async () => {
     const line2 = withTwoLines();
-    doc.addConstraint(
-      makeConstraint("perpendicular", { entities: [line.id, line2.id] }),
-    );
+    doc.addConstraint(makeConstraint("perpendicular", { entities: [line.id, line2.id] }));
     doc.addConstraint(makeConstraint("horizontal", { entities: [line2.id] }));
     const h = mount(doc);
     await flush();
@@ -492,7 +489,14 @@ describe("constraints section", () => {
 
   test("resolves a polyline vertex id back to its position", () => {
     const poly = doc.add(
-      new PolylineEntity([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }], false),
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 10, y: 10 },
+        ],
+        false,
+      ),
     );
     const labels = shortLabels(doc);
     const geo = (id: string) => doc.entities.find((e) => e.id === id);
@@ -505,7 +509,14 @@ describe("constraints section", () => {
 
   test("names a polyline segment reference as an edge", () => {
     const poly = doc.add(
-      new PolylineEntity([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }], false),
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 10, y: 10 },
+        ],
+        false,
+      ),
     );
     const labels = shortLabels(doc);
     const geo = (id: string) => doc.entities.find((e) => e.id === id);
@@ -538,7 +549,14 @@ describe("constraints section", () => {
 
   test("resolves a polyline segment reference back to its polyline", () => {
     const poly = doc.add(
-      new PolylineEntity([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }], false),
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 10, y: 10 },
+        ],
+        false,
+      ),
     );
     const labels = shortLabels(doc);
     const con = makeConstraint("horizontal", {
@@ -597,9 +615,9 @@ describe("constraints section", () => {
     const h = mount(doc);
     await flush();
 
-    const del = [...row(h, "Perpendicular").querySelectorAll<HTMLButtonElement>(".tree-action-btn")].find(
-      (b) => /Delete/.test(b.title),
-    );
+    const del = [
+      ...row(h, "Perpendicular").querySelectorAll<HTMLButtonElement>(".tree-action-btn"),
+    ].find((b) => /Delete/.test(b.title));
     expect(del).toBeDefined();
     del!.click();
 

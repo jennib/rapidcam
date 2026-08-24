@@ -65,7 +65,9 @@ export class ExtendTool implements Tool {
 
     if (best.ent instanceof LineEntity) {
       const ext = lineExtension(best.ent, worldPos, targets(doc, best.ent.id));
-      return ext ? { kind: "line", ent: best.ent, end: ext.end, target: ext.target } : "no-boundary";
+      return ext
+        ? { kind: "line", ent: best.ent, end: ext.end, target: ext.target }
+        : "no-boundary";
     }
     const arc = best.ent as ArcEntity;
     const ext = arcExtension(arc, worldPos, targets(doc, arc.id));

@@ -52,7 +52,10 @@ function button(host: HTMLElement, section: string, text: string): HTMLButtonEle
   for (const node of host.querySelectorAll(
     ".props-section-title, .section-title, .props-row, button",
   )) {
-    if (node.classList.contains("props-section-title") || node.classList.contains("section-title")) {
+    if (
+      node.classList.contains("props-section-title") ||
+      node.classList.contains("section-title")
+    ) {
       current = node.textContent?.trim().toUpperCase() ?? "";
       continue;
     }
@@ -132,9 +135,7 @@ describe("ROTATE", () => {
    */
   function angleField(host: HTMLElement): HTMLInputElement {
     let current = "";
-    for (const node of host.querySelectorAll(
-      ".props-section-title, .section-title, .props-row",
-    )) {
+    for (const node of host.querySelectorAll(".props-section-title, .section-title, .props-row")) {
       if (!node.classList.contains("props-row")) {
         current = node.textContent?.trim().toUpperCase() ?? "";
         continue;

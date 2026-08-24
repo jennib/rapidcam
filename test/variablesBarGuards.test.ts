@@ -49,7 +49,12 @@ describe("the variables bar", () => {
   function mount() {
     host = document.createElement("div");
     document.body.appendChild(host);
-    new VariablesBar(host, doc, () => {}, () => {});
+    new VariablesBar(
+      host,
+      doc,
+      () => {},
+      () => {},
+    );
   }
   const rowFor = (name: string) =>
     [...host.querySelectorAll<HTMLInputElement>("input")].find((i) => i.value === name);

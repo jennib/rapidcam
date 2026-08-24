@@ -83,7 +83,10 @@ test("rotary 3D preview wraps the height map onto a cylinder", async ({ page }) 
     for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - B[i]) > 25) diff++;
     return diff / (A.length / 4);
   });
-  expect(diffFrac, "a high-v cut must be visible on the cylinder top (not mirrored under)").toBeGreaterThan(0.015);
+  expect(
+    diffFrac,
+    "a high-v cut must be visible on the cylinder top (not mirrored under)",
+  ).toBeGreaterThan(0.015);
 
   // The swapped wrap axis (X wraps, Y = length) exercises the mirrored JS
   // branches (viewMetrics, caps, uniforms) and the uWrapX shader path.

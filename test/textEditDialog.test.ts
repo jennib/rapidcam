@@ -60,9 +60,9 @@ test("peek docks the dialog without dimming; the edit modal does not", () => {
     peek: true,
     onApply: () => {},
   });
-  expect(
-    document.querySelector(".tp-backdrop")?.classList.contains("tp-backdrop--peek"),
-  ).toBe(true);
+  expect(document.querySelector(".tp-backdrop")?.classList.contains("tp-backdrop--peek")).toBe(
+    true,
+  );
   document.body.innerHTML = "";
 
   openTextDialog({
@@ -72,9 +72,9 @@ test("peek docks the dialog without dimming; the edit modal does not", () => {
     displayUnit: "mm",
     onApply: () => {},
   });
-  expect(
-    document.querySelector(".tp-backdrop")?.classList.contains("tp-backdrop--peek"),
-  ).toBe(false);
+  expect(document.querySelector(".tp-backdrop")?.classList.contains("tp-backdrop--peek")).toBe(
+    false,
+  );
 });
 
 test("onChange fires (debounced) with the edited fields", () => {

@@ -90,7 +90,10 @@ describe("rcam v3 schema", () => {
     // The entity table is the one whose header names the point-key column.
     const header = "| `type` | Geometry fields | Point keys (for constraints/dimensions) |";
     const start = guide.indexOf(header);
-    expect(start, "entity table not found in the format guide — has it been retitled?").toBeGreaterThan(-1);
+    expect(
+      start,
+      "entity table not found in the format guide — has it been retitled?",
+    ).toBeGreaterThan(-1);
 
     // Rows only — the header's own `type` cell matches the row pattern.
     const table = guide.slice(start).split("\n\n")[0].split("\n").slice(2).join("\n");
@@ -738,6 +741,8 @@ function kitchenSinkDoc(): CADDocument {
       tabs: { enabled: true, count: 4, width: 5, height: 1 },
       leadIn: { type: "arc", length: 4 },
       leadOut: { type: "linear", length: 4 },
+      // A cut that begins below the surface, on stock an earlier op cleared.
+      startDepth: -1.5,
       // Parametric CAM fields: raw expressions driving numeric op params,
       // re-evaluated against variables/stock on every solve.
       paramExprs: { depth: "-stock", feedrate: "1000 * 1.2" },

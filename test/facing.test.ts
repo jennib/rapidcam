@@ -172,10 +172,9 @@ describe("as an operation", () => {
     // Facing has no geometry BY DESIGN; the "cuts nothing" check would
     // otherwise fire on every facing pass and teach people to ignore it.
     const doc = facedDoc();
-    const codes = lintGCode(
-      generateGCode(doc.operations, doc),
-      buildLintContext(doc, {}),
-    ).map((f) => f.code);
+    const codes = lintGCode(generateGCode(doc.operations, doc), buildLintContext(doc, {})).map(
+      (f) => f.code,
+    );
     expect(codes).not.toContain("empty-toolpath");
   });
 
@@ -289,10 +288,9 @@ describe("surfacing the spoilboard", () => {
     // motion, and that exemption would have been the only thing hiding it.
     const doc = facedDoc();
     doc.machineKind = "laser";
-    const codes = lintGCode(
-      generateGCode(doc.operations, doc),
-      buildLintContext(doc, {}),
-    ).map((f) => f.code);
+    const codes = lintGCode(generateGCode(doc.operations, doc), buildLintContext(doc, {})).map(
+      (f) => f.code,
+    );
     expect(codes).toContain("empty-toolpath");
   });
 

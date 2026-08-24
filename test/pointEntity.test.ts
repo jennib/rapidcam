@@ -120,10 +120,34 @@ describe("the reported route: a DXF POINT", () => {
    * the format had been trimmed to (56255ab, two days earlier).
    */
   const dxfWithPoint = [
-    "0", "SECTION", "2", "ENTITIES",
-    "0", "LINE", "8", "0", "10", "0", "20", "0", "11", "10", "21", "5",
-    "0", "POINT", "8", "0", "10", "30", "20", "40",
-    "0", "ENDSEC", "0", "EOF",
+    "0",
+    "SECTION",
+    "2",
+    "ENTITIES",
+    "0",
+    "LINE",
+    "8",
+    "0",
+    "10",
+    "0",
+    "20",
+    "0",
+    "11",
+    "10",
+    "21",
+    "5",
+    "0",
+    "POINT",
+    "8",
+    "0",
+    "10",
+    "30",
+    "20",
+    "40",
+    "0",
+    "ENDSEC",
+    "0",
+    "EOF",
   ].join("\n");
 
   it("imports as a point, and the document then saves", () => {

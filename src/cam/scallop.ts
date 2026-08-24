@@ -113,9 +113,7 @@ export function cuspReadout(tool: ToolShape, spacing: number): CuspReadout {
     fraction: d > 0 ? spacing / d : 0,
     overlapping: Number.isFinite(cusp),
     inBand:
-      d > 0 &&
-      spacing >= d * FINISH_STEPOVER_BAND[0] &&
-      spacing <= d * FINISH_STEPOVER_BAND[1],
+      d > 0 && spacing >= d * FINISH_STEPOVER_BAND[0] && spacing <= d * FINISH_STEPOVER_BAND[1],
     suggested: d * FINISH_STEPOVER_FRACTION,
   };
 }

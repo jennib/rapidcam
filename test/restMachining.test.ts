@@ -377,7 +377,13 @@ describe("as a pocket operation", () => {
     };
     const roughing = (dia: number) =>
       ({ ...base, id: "rough", name: "Rough", diameter: dia }) as CAMOperation;
-    const rest = { ...base, id: "rest", name: "Rest", diameter: 3, restToolDiameter: 12 } as CAMOperation;
+    const rest = {
+      ...base,
+      id: "rest",
+      name: "Rest",
+      diameter: 3,
+      restToolDiameter: 12,
+    } as CAMOperation;
 
     const lintFor = (ops: CAMOperation[]) => {
       doc.operations = ops;

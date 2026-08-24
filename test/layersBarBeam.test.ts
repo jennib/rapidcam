@@ -162,7 +162,7 @@ test("the job kind offers every laser job, and can be cleared back to tuning-onl
   expect(doc.layers[0].laser?.kind).toBeUndefined();
 });
 
-test("\"Toolpaths from Layers\" is laser-only, and builds one path per job layer", async () => {
+test('"Toolpaths from Layers" is laser-only, and builds one path per job layer', async () => {
   const mill = new CADDocument({ width: 200, height: 100 });
   const millHost = document.createElement("div");
   document.body.appendChild(millHost);
@@ -212,7 +212,13 @@ test("mill-only actions are not offered on machines that refuse them", () => {
     // Both buttons are only built when their preview callbacks are supplied, so
     // a CamBar without them has nothing to assert on (and `.every()` on the
     // empty result would pass vacuously — hence the length check below).
-    new CamBar(host, doc, () => {}, () => {}, () => {});
+    new CamBar(
+      host,
+      doc,
+      () => {},
+      () => {},
+      () => {},
+    );
     return [...host.querySelectorAll<HTMLButtonElement>("button.cam-add-btn")]
       .filter((b) => /Tile|Two-sided/i.test(b.textContent ?? ""))
       .map((b) => `${b.textContent?.trim()}:${b.style.display === "none" ? "hidden" : "shown"}`);
@@ -346,8 +352,9 @@ test("the toolpath dialog names the layer driving the beam, and can fork off it"
   expect(banner.querySelector("span")?.textContent).toContain("Cut");
 
   // The fields show the layer's numbers and are read-only while following.
-  const power = [...document.querySelectorAll<HTMLInputElement>(".tp-dialog input")]
-    .find((i) => i.value === "100");
+  const power = [...document.querySelectorAll<HTMLInputElement>(".tp-dialog input")].find(
+    (i) => i.value === "100",
+  );
   expect(power?.disabled).toBe(true);
 
   // Forking is a deliberate click, not a side effect of typing.

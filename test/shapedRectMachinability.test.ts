@@ -110,9 +110,21 @@ test("a radius already clamped away by a small rectangle is not reported", () =>
   rect.cornerRadii = [30, 30, 30, 30]; // clamps to 20
   rect.cornerType = "inverted";
   d.operations.push({
-    id: "op", name: "cut", type: "profile", side: "outside", entityIds: [rect.id],
-    toolType: "end-mill", toolNumber: 1, diameter: 8, feedrate: 1000, plungeRate: 300,
-    spindleSpeed: 18000, safeZ: 5, depth: -2, stepdown: 2, stepover: 0.4,
+    id: "op",
+    name: "cut",
+    type: "profile",
+    side: "outside",
+    entityIds: [rect.id],
+    toolType: "end-mill",
+    toolNumber: 1,
+    diameter: 8,
+    feedrate: 1000,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+    depth: -2,
+    stepdown: 2,
+    stepover: 0.4,
   });
   expect(checkMachinability(d)).toEqual([]);
 });

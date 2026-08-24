@@ -71,7 +71,8 @@ function measure(passes: Vec2[][], outer: Vec2[], holes: Vec2[][] = []): Measure
   const sorted = [...r.series].sort((a, b) => a - b);
   let lengthMM = 0;
   for (const p of passes) {
-    for (let i = 1; i < p.length; i++) lengthMM += Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y);
+    for (let i = 1; i < p.length; i++)
+      lengthMM += Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y);
   }
   return {
     p95: sorted[Math.floor(sorted.length * 0.95)] ?? 0,
@@ -174,9 +175,10 @@ describe("adaptive clearing", () => {
     ] as const) {
       const o = measure(offset(shape), shape);
       const a = measure(adaptive(shape), shape);
-      expect(a.cleared, `${name}: cleared ${a.cleared} vs offset ${o.cleared}`).toBeGreaterThanOrEqual(
-        o.cleared - 0.002,
-      );
+      expect(
+        a.cleared,
+        `${name}: cleared ${a.cleared} vs offset ${o.cleared}`,
+      ).toBeGreaterThanOrEqual(o.cleared - 0.002);
     }
   });
 

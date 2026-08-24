@@ -41,9 +41,7 @@ const DESIGN = JSON.stringify({
   stockThickness: 3,
   origin: { x: "left", y: "front", z: "top" },
   groups: [],
-  layers: [
-    { id: "layer-0", name: "Default", color: "#cdd2da", visible: true, locked: false },
-  ],
+  layers: [{ id: "layer-0", name: "Default", color: "#cdd2da", visible: true, locked: false }],
   activeLayerId: "layer-0",
   entities: [
     {
@@ -159,9 +157,8 @@ test("an image survives a save, a reload, and reopening from Recents", async ({ 
 
   const entityStillThere = await page.evaluate(
     () =>
-      (window as any).__app.project.doc.entities.filter(
-        (e: { type: string }) => e.type === "image",
-      ).length,
+      (window as any).__app.project.doc.entities.filter((e: { type: string }) => e.type === "image")
+        .length,
   );
   const whiteAfter = await whitePixelCount(page);
   await page.locator("canvas").first().screenshot({ path: "test-results/B-from-recents.png" });
@@ -176,14 +173,19 @@ test("an image survives a save, a reload, and reopening from Recents", async ({ 
   console.log("image entities still in doc        :", entityStillThere);
   console.log("session A saved file  images[]     :", fileA.images?.length ?? 0);
   console.log("session B saved file  images[]     :", fileB.images?.length ?? 0);
-  console.log("session B saved file  image ents   :",
-    fileB.entities.filter((e: { type: string }) => e.type === "image").length);
+  console.log(
+    "session B saved file  image ents   :",
+    fileB.entities.filter((e: { type: string }) => e.type === "image").length,
+  );
   console.log("dialogs shown on the reopen        :", dialogs.length ? dialogs : "(none)");
   console.log("========================================\n");
 
   // The claims under test.
   expect(entityStillThere, "the image entity should still be in the document").toBe(1);
-  expect(whiteAfter, "the image should still be visible after reopening from Recents").toBeGreaterThan(100);
+  expect(
+    whiteAfter,
+    "the image should still be visible after reopening from Recents",
+  ).toBeGreaterThan(100);
   expect(fileB.images ?? [], "re-saving must not drop the embedded pixels").toHaveLength(1);
 });
 

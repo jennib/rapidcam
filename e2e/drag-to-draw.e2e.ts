@@ -25,7 +25,10 @@ async function toPx(page: Page, mm: [number, number]): Promise<{ x: number; y: n
   return page.evaluate(([x, y]) => {
     const app = (
       window as unknown as {
-        __app: { view: { worldToScreen(p: { x: number; y: number }): { x: number; y: number } }; canvas: HTMLElement };
+        __app: {
+          view: { worldToScreen(p: { x: number; y: number }): { x: number; y: number } };
+          canvas: HTMLElement;
+        };
       }
     ).__app;
     const p = app.view.worldToScreen({ x, y });
@@ -42,8 +45,12 @@ async function pickTool(page: Page, label: string): Promise<void> {
 /** Entities the user drew, ignoring the document's implicit WCS origin point. */
 async function drawn(page: Page): Promise<{ type: string; id: string }[]> {
   return page.evaluate(() =>
-    (window as unknown as { __app: { doc: { entities: { id: string; constructor: { name: string } }[] } } })
-      .__app.doc.entities.filter((e) => e.id !== "__origin__")
+    (
+      window as unknown as {
+        __app: { doc: { entities: { id: string; constructor: { name: string } }[] } };
+      }
+    ).__app.doc.entities
+      .filter((e) => e.id !== "__origin__")
       .map((e) => ({ type: e.constructor.name, id: e.id })),
   );
 }
@@ -71,7 +78,15 @@ test("press-drag-release draws a rectangle", async ({ page }) => {
   const size = await page.evaluate(() => {
     const r = (
       window as unknown as {
-        __app: { doc: { entities: { id: string; p0?: { x: number; y: number }; p1?: { x: number; y: number } }[] } };
+        __app: {
+          doc: {
+            entities: {
+              id: string;
+              p0?: { x: number; y: number };
+              p1?: { x: number; y: number };
+            }[];
+          };
+        };
       }
     ).__app.doc.entities.find((e) => e.id !== "__origin__") as {
       p0: { x: number; y: number };
@@ -224,7 +239,15 @@ test("modifiers work on a drag: Alt centres a rectangle, Shift keeps a line orth
   const rect = await page.evaluate(() => {
     const r = (
       window as unknown as {
-        __app: { doc: { entities: { id: string; p0?: { x: number; y: number }; p1?: { x: number; y: number } }[] } };
+        __app: {
+          doc: {
+            entities: {
+              id: string;
+              p0?: { x: number; y: number };
+              p1?: { x: number; y: number };
+            }[];
+          };
+        };
       }
     ).__app.doc.entities.find((e) => e.id !== "__origin__") as {
       p0: { x: number; y: number };
@@ -252,7 +275,11 @@ test("modifiers work on a drag: Alt centres a rectangle, Shift keeps a line orth
   const line = await page.evaluate(() => {
     const l = (
       window as unknown as {
-        __app: { doc: { entities: { id: string; a?: { x: number; y: number }; b?: { x: number; y: number } }[] } };
+        __app: {
+          doc: {
+            entities: { id: string; a?: { x: number; y: number }; b?: { x: number; y: number } }[];
+          };
+        };
       }
     ).__app.doc.entities.find((e) => e.a && e.b) as {
       a: { x: number; y: number };

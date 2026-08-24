@@ -24,13 +24,21 @@ const helpIcon = (inner: string): string =>
 
 const HELP_ICONS = {
   search: helpIcon(`<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/>`),
-  copy: helpIcon(`<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>`),
+  copy: helpIcon(
+    `<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>`,
+  ),
   check: helpIcon(`<path d="M20 6 9 17l-5-5"/>`),
   // Callout icons, one per HelpCallout type (tip / note / warning / best-practice).
-  tip: helpIcon(`<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>`),
+  tip: helpIcon(
+    `<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>`,
+  ),
   note: helpIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.6h.01"/>`),
-  warning: helpIcon(`<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>`),
-  star: helpIcon(`<path d="M12 3.5 14.6 8.8l5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.6 1-5.8-4.3-4.1 5.9-.9z"/>`),
+  warning: helpIcon(
+    `<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>`,
+  ),
+  star: helpIcon(
+    `<path d="M12 3.5 14.6 8.8l5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.6 1-5.8-4.3-4.1 5.9-.9z"/>`,
+  ),
 } as const;
 
 const CALLOUT_ICONS: Record<string, string> = {
@@ -133,7 +141,10 @@ export function showHelpDialog(initialTopicId?: string): void {
     pill.addEventListener("click", () => {
       activeCategory = cat;
       categoryBar.querySelectorAll(".help-category-pill").forEach((p) => {
-        p.classList.toggle("active", p.textContent === (cat === "Post-Processors & G-Code" ? "G-Code" : cat));
+        p.classList.toggle(
+          "active",
+          p.textContent === (cat === "Post-Processors & G-Code" ? "G-Code" : cat),
+        );
       });
       renderSidebar(searchInput.value);
     });
@@ -169,14 +180,12 @@ export function showHelpDialog(initialTopicId?: string): void {
 
   dialog.appendChild(ftr);
 
-  let activeTopic: HelpTopic =
-    HELP_TOPICS.find((t) => t.id === initialTopicId) ?? HELP_TOPICS[0];
+  let activeTopic: HelpTopic = HELP_TOPICS.find((t) => t.id === initialTopicId) ?? HELP_TOPICS[0];
 
   function getFilteredTopics(term: string): HelpTopic[] {
     const cleanTerm = term.toLowerCase().trim();
     return HELP_TOPICS.filter((t) => {
-      const matchesCategory =
-        activeCategory === "All" || t.category === activeCategory;
+      const matchesCategory = activeCategory === "All" || t.category === activeCategory;
       if (!matchesCategory) return false;
       if (!cleanTerm) return true;
 
@@ -192,9 +201,7 @@ export function showHelpDialog(initialTopicId?: string): void {
             s.callout?.text.toLowerCase().includes(cleanTerm) ||
             s.callout?.title?.toLowerCase().includes(cleanTerm) ||
             s.table?.headers.some((h) => h.toLowerCase().includes(cleanTerm)) ||
-            s.table?.rows.some((row) =>
-              row.some((cell) => cell.toLowerCase().includes(cleanTerm))
-            )
+            s.table?.rows.some((row) => row.some((cell) => cell.toLowerCase().includes(cleanTerm))),
         )
       );
     });

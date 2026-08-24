@@ -153,7 +153,12 @@ describe("every constraint survives partitioning", () => {
     const circ = doc.add(new CircleEntity({ x: 200, y: 100 }, 17)) as CircleEntity;
     const rect = doc.add(new RectEntity({ x: 0, y: 200 }, { x: 60, y: 250 })) as RectEntity;
     doc.addConstraint(makeConstraint("equal", { entities: [arc.id, circ.id] }));
-    doc.addConstraint(makeConstraint("fixedPoint", { points: [{ entityId: rect.id, key: "p0" }], params: [0, 200] }));
+    doc.addConstraint(
+      makeConstraint("fixedPoint", {
+        points: [{ entityId: rect.id, key: "p0" }],
+        params: [0, 200],
+      }),
+    );
     expect(solve(doc).converged).toBe(true);
     expect(worstResidual(doc)).toBeLessThan(1e-4);
     expect(arc.radius).toBeCloseTo(circ.radius, 3);

@@ -61,9 +61,7 @@ function reliefDoc(): string {
     patterns: [],
     operations: [],
     tools: [],
-    images: [
-      { id: "img-relief1", name: "relief", width: W, height: W, data, zRangeMM: 10 },
-    ],
+    images: [{ id: "img-relief1", name: "relief", width: W, height: W, data, zRangeMM: 10 }],
   });
 }
 
@@ -86,7 +84,9 @@ async function openToolpathDialog(page: import("@playwright/test").Page): Promis
 const restRow = (page: import("@playwright/test").Page) =>
   page.locator(".tp-dialog .tp-field").filter({ hasText: "Rest: prev tool" });
 
-test("the Rest row shows for a pocket only — hidden for a relief and a profile", async ({ page }) => {
+test("the Rest row shows for a pocket only — hidden for a relief and a profile", async ({
+  page,
+}) => {
   await page.goto(APP_URL);
   await waitForApp(page);
   // Nothing needs to be in the document for a visibility check, but the welcome
@@ -124,7 +124,10 @@ test("applying a 3-D Relief writes a roughing + finishing pair, neither with a r
   await openToolpathDialog(page);
 
   await page.locator(".tp-dialog select").first().selectOption("relief");
-  await page.locator(".tp-dialog button", { hasText: /^Apply$/ }).first().click();
+  await page
+    .locator(".tp-dialog button", { hasText: /^Apply$/ })
+    .first()
+    .click();
   await expect(page.locator(".tp-dialog")).toHaveCount(0);
 
   const saved = await page.evaluate(() => {

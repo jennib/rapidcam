@@ -12,9 +12,15 @@ describe("parseGcodePath", () => {
     const { segments, bounds } = parseGcodePath("G0 X10 Y0\nG1 X20 Y5 F600");
     expect(segments).toHaveLength(2);
     expect(segments[0].rapid).toBe(true);
-    expect(segments[0].pts).toEqual([{ x: 0, y: 0 }, { x: 10, y: 0 }]);
+    expect(segments[0].pts).toEqual([
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+    ]);
     expect(segments[1].rapid).toBe(false);
-    expect(segments[1].pts).toEqual([{ x: 10, y: 0 }, { x: 20, y: 5 }]);
+    expect(segments[1].pts).toEqual([
+      { x: 10, y: 0 },
+      { x: 20, y: 5 },
+    ]);
     expect(bounds).toEqual({ min: { x: 0, y: 0 }, max: { x: 20, y: 5 } });
   });
 

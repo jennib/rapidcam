@@ -139,7 +139,17 @@ describe("fixture diagnostic tells you what to do about it", () => {
     zTop: 0,
     zBottom: -20,
     machineKind: "mill" as const,
-    fixtures: [{ poly: [{ x: 40, y: 40 }, { x: 60, y: 40 }, { x: 60, y: 60 }, { x: 40, y: 60 }], height }],
+    fixtures: [
+      {
+        poly: [
+          { x: 40, y: 40 },
+          { x: 60, y: 40 },
+          { x: 60, y: 60 },
+          { x: 40, y: 60 },
+        ],
+        height,
+      },
+    ],
   });
 
   test("a RAPID over a clamp names the Z that would clear it", () => {

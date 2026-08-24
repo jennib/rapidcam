@@ -239,7 +239,6 @@ export function paramRow(
   return { el, inp, badge, setValue, updateBadge, syncView };
 }
 
-
 /** Backdrop + draggable dialog frame (header, close, body). */
 /**
  * Schema version for the remembered dialog position. Bump when a change makes

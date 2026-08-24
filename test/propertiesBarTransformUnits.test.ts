@@ -55,9 +55,7 @@ function inchDoc(): { doc: CADDocument; circle: CircleEntity } {
 function sections(host: HTMLElement): Map<string, string[]> {
   const out = new Map<string, string[]>();
   let current = "";
-  for (const node of host.querySelectorAll(
-    ".props-section-title, .section-title, .props-row",
-  )) {
+  for (const node of host.querySelectorAll(".props-section-title, .section-title, .props-row")) {
     if (!node.classList.contains("props-row")) {
       current = node.textContent?.trim().toUpperCase() ?? "";
       if (!out.has(current)) out.set(current, []);
@@ -72,9 +70,7 @@ function sections(host: HTMLElement): Map<string, string[]> {
 function inputsOf(host: HTMLElement, section: string): HTMLInputElement[] {
   let current = "";
   const found: HTMLInputElement[] = [];
-  for (const node of host.querySelectorAll(
-    ".props-section-title, .section-title, .props-row",
-  )) {
+  for (const node of host.querySelectorAll(".props-section-title, .section-title, .props-row")) {
     if (!node.classList.contains("props-row")) {
       current = node.textContent?.trim().toUpperCase() ?? "";
       continue;

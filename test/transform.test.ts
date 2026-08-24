@@ -59,10 +59,7 @@ describe("transform.ts", () => {
    */
   it("reports uniform-only entities instead of logging, once per call", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const circles = Array.from(
-      { length: 50 },
-      (_, i) => new CircleEntity({ x: i * 10, y: 0 }, 4),
-    );
+    const circles = Array.from({ length: 50 }, (_, i) => new CircleEntity({ x: i * 10, y: 0 }, 4));
 
     const res = applyScale(circles, 0, 0, 2, 0.5);
 
@@ -85,7 +82,13 @@ describe("transform.ts", () => {
     const circle = new CircleEntity({ x: 0, y: 0 }, 4);
     const line = new LineEntity({ x: 0, y: 0 }, { x: 10, y: 10 });
     const rect = new RectEntity({ x: 0, y: 0 }, { x: 10, y: 10 });
-    const res = applyScale([circle, line, rect, new ArcEntity({ x: 0, y: 0 }, 5, 0, 1)], 0, 0, 2, 0.5);
+    const res = applyScale(
+      [circle, line, rect, new ArcEntity({ x: 0, y: 0 }, 5, 0, 1)],
+      0,
+      0,
+      2,
+      0.5,
+    );
     expect(res.uniformOnly).toBe(2); // the circle and the arc, not the line or rect
     // Positive control: the ones that CAN stretch actually did.
     expect(line.b.x).toBe(20);

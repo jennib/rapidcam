@@ -8,7 +8,14 @@
  */
 import { test, expect, describe, vi } from "vitest";
 import { rasterField, type RasterField, type RasterGrid } from "../src/cam/rasterEngrave";
-import { ballHeight, coneHeight, taperedBallHeight, taperedBallReach, toolContactField, toolProfile } from "../src/cam/toolProfile";
+import {
+  ballHeight,
+  coneHeight,
+  taperedBallHeight,
+  taperedBallReach,
+  toolContactField,
+  toolProfile,
+} from "../src/cam/toolProfile";
 import type { CAMOperation } from "../src/cam/types";
 
 const op = (over: Partial<CAMOperation> = {}): CAMOperation => ({
@@ -83,7 +90,10 @@ describe("tool profiles", () => {
     }
     // Beyond it, the cone law with the tangent's vertical offset.
     for (const d of [blend * 1.001, blend + 0.5, R]) {
-      expect(taperedBallHeight(d, R, r, tanHalf)).toBeCloseTo(blendH + coneHeight(d, tanHalf, blend), 12);
+      expect(taperedBallHeight(d, R, r, tanHalf)).toBeCloseTo(
+        blendH + coneHeight(d, tanHalf, blend),
+        12,
+      );
     }
     // Past the major radius the shank has ended: no constraint.
     expect(taperedBallHeight(R + 1e-6, R, r, tanHalf)).toBe(Infinity);
@@ -95,8 +105,10 @@ describe("tool profiles", () => {
     // kinked profile would fail this. (h small: the ball's second derivative
     // blows up near the tangent, so a coarse step biases the one-sided secant.)
     const h = 1e-8;
-    const left = (taperedBallHeight(blend, R, r, tanHalf) - taperedBallHeight(blend - h, R, r, tanHalf)) / h;
-    const right = (taperedBallHeight(blend + h, R, r, tanHalf) - taperedBallHeight(blend, R, r, tanHalf)) / h;
+    const left =
+      (taperedBallHeight(blend, R, r, tanHalf) - taperedBallHeight(blend - h, R, r, tanHalf)) / h;
+    const right =
+      (taperedBallHeight(blend + h, R, r, tanHalf) - taperedBallHeight(blend, R, r, tanHalf)) / h;
     expect(right).toBeCloseTo(1 / tanHalf, 6); // the cone side is linear: exact
     expect(left).toBeCloseTo(right, 4); // no kink at the join
   });
@@ -117,7 +129,12 @@ describe("tool profiles", () => {
   });
 
   test("tapered reach inverts height, round-trip through the profile", () => {
-    const prof = toolProfile({ toolType: "tapered-ball-nose", diameter: 6, tipDiameter: 1, vAngle: 6 });
+    const prof = toolProfile({
+      toolType: "tapered-ball-nose",
+      diameter: 6,
+      tipDiameter: 1,
+      vAngle: 6,
+    });
     for (const h of [0.01, 0.05, 0.1, 0.3, 0.5, 1]) {
       const d = prof.reach(h);
       expect(d).toBeGreaterThan(0);
@@ -222,9 +239,7 @@ describe("toolContactField", () => {
   test("a field the tool can already cut comes back bit-identical", () => {
     // A gentle gradient — 0.06mm/mm — never trips the flank, so the emitted Z
     // must not move by even a quantisation step.
-    const rows = Array.from({ length: 40 }, () =>
-      Array.from({ length: 40 }, (_, x) => 1 - x / 39),
-    );
+    const rows = Array.from({ length: 40 }, () => Array.from({ length: 40 }, (_, x) => 1 - x / 39));
     const before = rasterField(grid(rows), {
       widthMM: 200,
       heightMM: 200,
@@ -261,8 +276,7 @@ describe("toolContactField", () => {
     // thing moving the level is the 0.5mm allowance on a 3mm depth.
     const solid = Array.from({ length: 8 }, () => new Array(8).fill(0));
     const out = toolContactField(field1mm(solid), op({ toolType: "end-mill" }), 3, 0.5);
-    for (const row of out.rows)
-      for (const v of row.levels) expect(-v * 3).toBeCloseTo(-2.5, 5); // depth − allowance, once
+    for (const row of out.rows) for (const v of row.levels) expect(-v * 3).toBeCloseTo(-2.5, 5); // depth − allowance, once
   });
 
   test("a flat end mill cannot drop into a well narrower than itself", () => {
@@ -454,7 +468,11 @@ test("the footprint is priced once, not per cell (no trig in the inner loop)", (
   // call count must not move when the grid grows.
   const noisy = (n: number) =>
     rasterField(
-      grid(Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => (x * 37 + y * 11) % 256 / 255))),
+      grid(
+        Array.from({ length: n }, (_, y) =>
+          Array.from({ length: n }, (_, x) => ((x * 37 + y * 11) % 256) / 255),
+        ),
+      ),
       { widthMM: n, heightMM: n, lineIntervalMM: 1, dotPitchMM: 1 },
     );
 

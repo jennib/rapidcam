@@ -18,11 +18,20 @@ const doc = (entities: unknown[]) =>
     layers: [{ id: "layer-0", name: "Default", color: "#cdd2da", visible: true, locked: false }],
     activeLayerId: "layer-0",
     entities,
-    constraints: [], dimensions: [], variables: [], bindings: [], patterns: [], operations: [],
+    constraints: [],
+    dimensions: [],
+    variables: [],
+    bindings: [],
+    patterns: [],
+    operations: [],
   });
 const L = (id: string, ax: number, ay: number, bx: number, by: number) => ({
-  type: "line", id, a: { x: ax, y: ay }, b: { x: bx, y: by },
-  isConstruction: false, layerId: "layer-0",
+  type: "line",
+  id,
+  a: { x: ax, y: ay },
+  b: { x: bx, y: by },
+  isConstruction: false,
+  layerId: "layer-0",
 });
 
 /** Two lines stopping 6mm short of the corner they would make at (120,60). */
@@ -47,7 +56,16 @@ const lines = (page: Page) =>
   page.evaluate(() =>
     (
       window as unknown as {
-        __app: { doc: { entities: { id: string; type: string; a?: { x: number; y: number }; b?: { x: number; y: number } }[] } };
+        __app: {
+          doc: {
+            entities: {
+              id: string;
+              type: string;
+              a?: { x: number; y: number };
+              b?: { x: number; y: number };
+            }[];
+          };
+        };
       }
     ).__app.doc.entities
       .filter((e) => e.type === "line")
@@ -55,8 +73,11 @@ const lines = (page: Page) =>
   );
 const arcs = (page: Page) =>
   page.evaluate(() =>
-    (window as unknown as { __app: { doc: { entities: { type: string; radius?: number }[] } } })
-      .__app.doc.entities.filter((e) => e.type === "arc").map((e) => e.radius),
+    (
+      window as unknown as { __app: { doc: { entities: { type: string; radius?: number }[] } } }
+    ).__app.doc.entities
+      .filter((e) => e.type === "arc")
+      .map((e) => e.radius),
   );
 
 /** Click the corner and type a value into the prompt it opens. */

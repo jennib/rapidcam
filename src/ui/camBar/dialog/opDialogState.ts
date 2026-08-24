@@ -57,6 +57,16 @@ export interface RoughStageState extends ToolState {
 export interface OpState {
   name: string;
   combo: OpCombo;
+  /**
+   * The id of the operation being edited, or null when this is a new one.
+   *
+   * Only for asking the document a question ABOUT this op without counting the
+   * op itself — the start-depth probe needs the ops ordered before it, and an
+   * op left in that list would measure the floor it is about to cut as if it
+   * had already cut it. It is NOT the identity the op is saved under; that is
+   * assigned in opDialog when the op is built.
+   */
+  editingOpId: string | null;
   toolId?: string;
   toolType: ToolType;
   toolNumber: number;
@@ -69,6 +79,11 @@ export interface OpState {
   spindleSpeed: number;
   safeZ: number;
   depth: number;
+  /**
+   * Where the cut begins, mm below the stock surface (negative, 0 = at it).
+   * Same datum as `depth`, so the op removes the slab between the two.
+   */
+  startDepth: number;
   stepdown: number;
   peckDepth: number;
   pocketBoundaryMode: "regions" | "entities";
@@ -205,6 +220,7 @@ export function createInitialOpState(
   return {
     name: finish?.name ?? autoOpName(initialCombo, doc),
     combo: initialCombo,
+    editingOpId: finish?.id ?? null,
     toolId: finish?.toolId,
     // A relief finish needs a depth-shaping bit, so a new one defaults to a
     // ball-nose rather than the flat end mill (which carves nothing). Done here
@@ -225,6 +241,7 @@ export function createInitialOpState(
     spindleSpeed: finish?.spindleSpeed ?? DEFAULTS.spindleSpeed,
     safeZ: finish?.safeZ ?? DEFAULTS.safeZ,
     depth: finish?.depth ?? modelDepth(preSelectedEnts) ?? DEFAULTS.depth,
+    startDepth: finish?.startDepth ?? DEFAULTS.startDepth,
     stepdown: finish?.stepdown ?? DEFAULTS.stepdown,
     peckDepth: finish?.peckDepth ?? DEFAULTS.peckDepth,
     pocketBoundaryMode: (finish?.regions?.length ? "regions" : "entities") as

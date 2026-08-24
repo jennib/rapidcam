@@ -87,11 +87,36 @@ const userDocJson = {
     { id: "con3635", type: "horizontal", points: [], entities: ["ent5"] },
     { id: "con3657", type: "horizontal", points: [], entities: ["ent6"] },
     { id: "con3664", type: "horizontal", points: [], entities: ["ent7"] },
-    { id: "con3808", type: "pointOnLine", points: [{ entityId: "ent8", key: "c" }], entities: ["ent3"] },
-    { id: "con4650", type: "pointOnLine", points: [{ entityId: "ent9", key: "c" }], entities: ["ent4"] },
-    { id: "con4676", type: "pointOnLine", points: [{ entityId: "ent9", key: "c" }], entities: ["ent6"] },
-    { id: "con4727", type: "pointOnLine", points: [{ entityId: "ent10", key: "c" }], entities: ["ent4"] },
-    { id: "con4960", type: "pointOnLine", points: [{ entityId: "ent10", key: "c" }], entities: ["ent7"] },
+    {
+      id: "con3808",
+      type: "pointOnLine",
+      points: [{ entityId: "ent8", key: "c" }],
+      entities: ["ent3"],
+    },
+    {
+      id: "con4650",
+      type: "pointOnLine",
+      points: [{ entityId: "ent9", key: "c" }],
+      entities: ["ent4"],
+    },
+    {
+      id: "con4676",
+      type: "pointOnLine",
+      points: [{ entityId: "ent9", key: "c" }],
+      entities: ["ent6"],
+    },
+    {
+      id: "con4727",
+      type: "pointOnLine",
+      points: [{ entityId: "ent10", key: "c" }],
+      entities: ["ent4"],
+    },
+    {
+      id: "con4960",
+      type: "pointOnLine",
+      points: [{ entityId: "ent10", key: "c" }],
+      entities: ["ent7"],
+    },
   ],
   dimensions: [
     {
@@ -107,7 +132,10 @@ const userDocJson = {
     {
       id: "dim357",
       type: "horizontal",
-      points: [{ entityId: "ent4", key: "mid" }, { entityId: "__stock__", key: "mid_l" }],
+      points: [
+        { entityId: "ent4", key: "mid" },
+        { entityId: "__stock__", key: "mid_l" },
+      ],
       entities: [],
       value: 22.5,
       driving: true,

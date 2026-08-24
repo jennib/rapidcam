@@ -65,7 +65,7 @@ test("an empty query returns the catalogue in order, and Infinity returns all of
   expect(searchFamilies(cat, "", Number.POSITIVE_INFINITY)).toHaveLength(NAMES.length);
   // Positive control: the default limit still caps, so Infinity is doing the
   // work rather than the cap having been removed outright.
-  expect(searchFamilies(catalogue(Array.from({ length: 200 }, (_, i) => `F${i}`)), "")).toHaveLength(
-    60,
-  );
+  expect(
+    searchFamilies(catalogue(Array.from({ length: 200 }, (_, i) => `F${i}`)), ""),
+  ).toHaveLength(60);
 });

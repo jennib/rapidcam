@@ -20,11 +20,30 @@ const DOC = JSON.stringify({
   layers: [{ id: "layer-0", name: "Default", color: "#cdd2da", visible: true, locked: false }],
   activeLayerId: "layer-0",
   entities: [
-    { type: "circle", id: "circ", center: { x: 110, y: 80 }, radius: 40, isConstruction: false, layerId: "layer-0" },
+    {
+      type: "circle",
+      id: "circ",
+      center: { x: 110, y: 80 },
+      radius: 40,
+      isConstruction: false,
+      layerId: "layer-0",
+    },
     // Drawn after the circle, so it is topmost and wins a plain click.
-    { type: "line", id: "thru", a: { x: 40, y: 60 }, b: { x: 160, y: 60 }, isConstruction: false, layerId: "layer-0" },
+    {
+      type: "line",
+      id: "thru",
+      a: { x: 40, y: 60 },
+      b: { x: 160, y: 60 },
+      isConstruction: false,
+      layerId: "layer-0",
+    },
   ],
-  constraints: [], dimensions: [], variables: [], bindings: [], patterns: [], operations: [],
+  constraints: [],
+  dimensions: [],
+  variables: [],
+  bindings: [],
+  patterns: [],
+  operations: [],
 });
 
 /**
@@ -37,7 +56,14 @@ const OVERLAP: [number, number] = [75.359, 60];
 
 async function toPx(page: Page, mm: [number, number]) {
   return page.evaluate(([x, y]) => {
-    const app = (window as unknown as { __app: { view: { worldToScreen(p: { x: number; y: number }): { x: number; y: number } }; canvas: HTMLElement } }).__app;
+    const app = (
+      window as unknown as {
+        __app: {
+          view: { worldToScreen(p: { x: number; y: number }): { x: number; y: number } };
+          canvas: HTMLElement;
+        };
+      }
+    ).__app;
     const p = app.view.worldToScreen({ x, y });
     const r = app.canvas.getBoundingClientRect();
     return { x: r.left + p.x, y: r.top + p.y };
@@ -45,8 +71,11 @@ async function toPx(page: Page, mm: [number, number]) {
 }
 const sel = (page: Page) =>
   page.evaluate(() =>
-    (window as unknown as { __app: { doc: { entities: { id: string; selected?: boolean }[] } } })
-      .__app.doc.entities.filter((e) => e.selected).map((e) => e.id),
+    (
+      window as unknown as { __app: { doc: { entities: { id: string; selected?: boolean }[] } } }
+    ).__app.doc.entities
+      .filter((e) => e.selected)
+      .map((e) => e.id),
   );
 const picker = (page: Page) => page.locator(".select-other");
 

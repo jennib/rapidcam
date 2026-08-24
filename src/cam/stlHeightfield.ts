@@ -393,13 +393,15 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
 const DEFAULT_CELL_MM = 0.1;
 
 /** Cell counts honouring the requested cell size and the edge cap. */
-function gridSize(spanU: number, spanV: number, opts: HeightfieldOptions): { nx: number; ny: number } {
+function gridSize(
+  spanU: number,
+  spanV: number,
+  opts: HeightfieldOptions,
+): { nx: number; ny: number } {
   const maxEdge = Math.max(1, Math.floor(opts.maxEdge ?? MAX_IMAGE_EDGE));
   const longest = Math.max(spanU, spanV);
   const cell =
-    opts.cellMM && opts.cellMM > 0
-      ? opts.cellMM
-      : Math.max(DEFAULT_CELL_MM, longest / maxEdge);
+    opts.cellMM && opts.cellMM > 0 ? opts.cellMM : Math.max(DEFAULT_CELL_MM, longest / maxEdge);
   // Round to the nearest whole cell, then let the actual cell size fall out of
   // the extent, so the grid spans the bounding box exactly.
   let nx = Math.max(1, Math.round(spanU / cell));
@@ -425,13 +427,7 @@ interface OrientedBounds {
   maxH: number;
 }
 
-function orientedBounds(
-  mesh: STLMesh,
-  U: Vec3,
-  V: Vec3,
-  H: Vec3,
-  scale: number,
-): OrientedBounds {
+function orientedBounds(mesh: STLMesh, U: Vec3, V: Vec3, H: Vec3, scale: number): OrientedBounds {
   // The oriented extremes are a signed permutation of the axis-aligned ones, so
   // they follow from the mesh's own bounds without touching a single triangle.
   const lo = [mesh.min.x, mesh.min.y, mesh.min.z];

@@ -298,7 +298,10 @@ const pr = (e: LineEntity, k: "a" | "b") => ({ entityId: e.id, key: k });
   // Measuring horizontal distance (Δx = 190) from vertical line rect to line.
   // Starting from a vertical edge must not lock the dimension to "vertical".
   const dim = makeDimension("horizontal", {
-    points: [{ entityId: rect.id, key: "a" }, { entityId: line.id, key: "a" }],
+    points: [
+      { entityId: rect.id, key: "a" },
+      { entityId: line.id, key: "a" },
+    ],
     value: 190,
     offset: 10,
   });
@@ -847,14 +850,28 @@ const pr = (e: LineEntity, k: "a" | "b") => ({ entityId: e.id, key: k });
     value: 90,
     offset: 0,
   });
-  check("a different pair of lines is not a duplicate", findDrivingDuplicate(other, doc.dimensions) === null);
+  check(
+    "a different pair of lines is not a duplicate",
+    findDrivingDuplicate(other, doc.dimensions) === null,
+  );
 
   // A dimension never counts as its own duplicate.
-  check("a dimension is not its own duplicate", findDrivingDuplicate(first, doc.dimensions) === null);
+  check(
+    "a dimension is not its own duplicate",
+    findDrivingDuplicate(first, doc.dimensions) === null,
+  );
 
   // Point-based dims key off their point refs, not just entities.
-  const pa = makeDimension("horizontal", { points: [pr(l1, "a"), pr(l1, "b")], value: 10, offset: 5 });
-  const pb = makeDimension("horizontal", { points: [pr(l1, "b"), pr(l1, "a")], value: 20, offset: 5 });
+  const pa = makeDimension("horizontal", {
+    points: [pr(l1, "a"), pr(l1, "b")],
+    value: 10,
+    offset: 5,
+  });
+  const pb = makeDimension("horizontal", {
+    points: [pr(l1, "b"), pr(l1, "a")],
+    value: 20,
+    offset: 5,
+  });
   check(
     "point-based duplicates are caught regardless of point order",
     dimensionSubjectKey(pa) === dimensionSubjectKey(pb),

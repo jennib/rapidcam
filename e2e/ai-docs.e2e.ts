@@ -22,7 +22,9 @@ test("app still boots with the middleware active (module requests pass through)"
   // if the middleware swallowed module requests, these cards cannot render.
   const welcome = page.locator(".welcome-backdrop");
   await expect(welcome).toBeVisible();
-  await expect(welcome.locator(".welcome-example-grid .welcome-example-card").first()).toBeVisible();
+  await expect(
+    welcome.locator(".welcome-example-grid .welcome-example-card").first(),
+  ).toBeVisible();
 });
 
 test("bare document fetches are served with the right content", async ({ request }) => {

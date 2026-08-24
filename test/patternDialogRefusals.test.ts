@@ -106,7 +106,12 @@ describe("the linear pattern dialog", () => {
     // The engine has always handled this; the dialog returned early and blocked
     // it, so the Re-apply button looked dead.
     const { doc, c } = docWithSelectedCircle();
-    const pat = createLinearPattern(doc, [c.id], { countX: 3, countY: 1, spacingX: 20, spacingY: 0 });
+    const pat = createLinearPattern(doc, [c.id], {
+      countX: 3,
+      countY: 1,
+      spacingX: 20,
+      spacingY: 0,
+    });
     expect(circles(doc)).toHaveLength(3);
     for (const e of doc.entities) e.selected = pat.sourceIds.includes(e.id);
 

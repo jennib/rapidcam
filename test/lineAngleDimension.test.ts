@@ -28,8 +28,7 @@ import { PropertiesBar } from "../src/ui/propertiesBar";
  */
 
 /** angle-x stores DEGREES — see the type's doc comment. */
-const dirDeg = (l: LineEntity) =>
-  (Math.atan2(l.b.y - l.a.y, l.b.x - l.a.x) * 180) / Math.PI;
+const dirDeg = (l: LineEntity) => (Math.atan2(l.b.y - l.a.y, l.b.x - l.a.x) * 180) / Math.PI;
 const geoOf = (doc: CADDocument) => {
   const byId = new Map(doc.entities.map((e) => [e.id, e]));
   return (id: string) => byId.get(id);
@@ -69,9 +68,7 @@ describe("measurement", () => {
 
 describe("the solver holds it", () => {
   test("a driving angle rotates the line to the target", () => {
-    doc.addDimension(
-      makeDimension("angle-x", { entities: [line.id], value: 30, offset: 0 }),
-    );
+    doc.addDimension(makeDimension("angle-x", { entities: [line.id], value: 30, offset: 0 }));
     solve(doc);
     expect(dirDeg(line)).toBeCloseTo(30, 1);
   });
@@ -172,9 +169,7 @@ describe("drawn on the canvas", () => {
     expect(layout.arrows).toHaveLength(2);
     // The +X reference has no geometry of its own, so it must be stroked or the
     // arc floats with nothing showing what it is measured from.
-    const drawsAxis = layout.segments.some(
-      ([a, b]) => a.y === 10 && b.y === 10 && b.x > a.x,
-    );
+    const drawsAxis = layout.segments.some(([a, b]) => a.y === 10 && b.y === 10 && b.x > a.x);
     expect(drawsAxis, "draws the +X reference ray").toBe(true);
   });
 

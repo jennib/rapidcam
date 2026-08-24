@@ -3,20 +3,10 @@
  */
 import type { CADDocument } from "../../../../model/document";
 import { promptDialog } from "../../../modal";
-import {
-  type ToolDef,
-  type ToolType,
-  TOOL_TYPE_LABELS,
-  DEFAULTS,
-} from "../../../../cam/types";
+import { type ToolDef, type ToolType, TOOL_TYPE_LABELS, DEFAULTS } from "../../../../cam/types";
 import { loadLibrary, addTool } from "../../../../cam/toolLibrary";
 import type { ToolState, OpDialogEvents } from "../opDialogState";
-import {
-  dSection,
-  dField,
-  paramRow,
-  lenU,
-} from "../dialogDom";
+import { dSection, dField, paramRow, lenU } from "../dialogDom";
 import { CAM_TERMS } from "../../../../cam/camTerms";
 
 export function buildToolSection(

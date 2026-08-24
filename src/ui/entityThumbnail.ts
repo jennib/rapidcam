@@ -158,9 +158,7 @@ export function renderThumbnailSvg(file: RcamFile): string | null {
         acc(pos.x + w, top + h);
         const deg = n((-((e.angle as number) ?? 0) * 180) / Math.PI);
         const tf = deg !== "0" ? ` transform="rotate(${deg} ${n(pos.x)} ${n(fy(pos.y))})"` : "";
-        prims.push(
-          `<rect x="${n(pos.x)}" y="${n(top)}" width="${n(w)}" height="${n(h)}"${tf}/>`,
-        );
+        prims.push(`<rect x="${n(pos.x)}" y="${n(top)}" width="${n(w)}" height="${n(h)}"${tf}/>`);
         break;
       }
       case "text": {

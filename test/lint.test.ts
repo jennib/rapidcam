@@ -444,9 +444,7 @@ test("relief stepover: rows wider than the cutter leave uncut stripes", () => {
   // ⌀3 ball, rows 4mm apart: the passes never meet, so what stands between them
   // is not a cusp but full-height stock — a program that looks entirely normal.
   const doc = reliefPair({ rasterLineInterval: 4 });
-  const f = lintGCode("G0 Z5", buildLintContext(doc)).find(
-    (x) => x.code === "relief-stepover-gap",
-  );
+  const f = lintGCode("G0 Z5", buildLintContext(doc)).find((x) => x.code === "relief-stepover-gap");
   expect(f?.severity).toBe("warning");
   expect(f?.message).toContain("never touch");
   expect(f?.entityIds?.length).toBe(1);
@@ -526,9 +524,9 @@ test("relief mismatch: two roughing passes disagreeing about Invert are flagged"
 test("relief mismatch: a correctly matched rest pass lints clean (positive control)", () => {
   // Without this, the two above pass just as well for a rule that fires on any
   // two relief-rough ops sharing an image — which is the normal arrangement.
-  expect(
-    lintGCode("G0 Z5", buildLintContext(reliefRoughRest())).map((x) => x.code),
-  ).not.toContain("relief-pass-mismatch");
+  expect(lintGCode("G0 Z5", buildLintContext(reliefRoughRest())).map((x) => x.code)).not.toContain(
+    "relief-pass-mismatch",
+  );
 });
 
 test("relief mismatch: ops on DIFFERENT images are not paired", () => {
@@ -598,9 +596,21 @@ function twoOpDoc(a: Partial<CAMOperation>, b: Partial<CAMOperation>): CADDocume
   doc.stockThickness = 10;
   const r = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 60, y: 50 }));
   const base: CAMOperation = {
-    id: "o1", name: "one", type: "profile", entityIds: [r.id], side: "outside",
-    toolType: "end-mill", toolNumber: 1, diameter: 6, feedrate: 1000, plungeRate: 300,
-    spindleSpeed: 18000, safeZ: 5, depth: -2, stepdown: 1, stepover: 0.4,
+    id: "o1",
+    name: "one",
+    type: "profile",
+    entityIds: [r.id],
+    side: "outside",
+    toolType: "end-mill",
+    toolNumber: 1,
+    diameter: 6,
+    feedrate: 1000,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+    depth: -2,
+    stepdown: 1,
+    stepover: 0.4,
   };
   doc.operations = [
     { ...base, ...a },
@@ -613,7 +623,10 @@ const docCodes = (doc: CADDocument): string[] =>
   lintGCode(generateGCode(doc.operations, doc), buildLintContext(doc)).map((f) => f.code);
 
 test("tool-number-collision: one T-number, two different cutters is an error", () => {
-  const doc = twoOpDoc({ toolType: "end-mill", diameter: 6 }, { toolType: "ball-nose", diameter: 6 });
+  const doc = twoOpDoc(
+    { toolType: "end-mill", diameter: 6 },
+    { toolType: "ball-nose", diameter: 6 },
+  );
   expect(docCodes(doc)).toContain("tool-number-collision");
 
   // The relief default that shipped: same number, same diameter, different type.

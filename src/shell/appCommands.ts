@@ -203,9 +203,14 @@ export type ChordHit =
   | { kind: "edit"; command: EditCommand }
   | { kind: "app"; command: AppCommand };
 
-export function chordForEvent(ev: KeyboardEvent, phase: "before-tool" | "after-tool"): ChordHit | null {
+export function chordForEvent(
+  ev: KeyboardEvent,
+  phase: "before-tool" | "after-tool",
+): ChordHit | null {
   const edit = EDIT_COMMANDS.find(
-    (c) => !!c.toolFirst === (phase === "after-tool") && (c.bindings ?? []).some((b) => matchesBinding(ev, b)),
+    (c) =>
+      !!c.toolFirst === (phase === "after-tool") &&
+      (c.bindings ?? []).some((b) => matchesBinding(ev, b)),
   );
   if (edit) return { kind: "edit", command: edit };
   if (phase !== "before-tool") return null;
