@@ -1,61 +1,62 @@
+import { track } from "../analytics";
+import { defaultSmoothingTolMM, traceImageOutline } from "../cam/imageTrace";
+import { isFontResolvable } from "../core/fontManager";
 import {
-  type CADDocument,
-  type DocSnapshot,
-  ORIGIN_ENTITY_ID,
-  deriveSheet,
-  isRotary,
-  entitiesWithNullFields,
-  unreadableEntityTypes,
-} from "../model/document";
-import { getBed } from "../core/prefs";
-import { History } from "../model/history";
-import { unreadableDimensionTypes } from "../model/dimensions";
-import { unreadableConstraintTypes } from "../model/constraints";
-import { openFile, saveFile, applyFile, serializeDoc, pushRecent } from "./fileio";
-import { exportSvg } from "./svgExport";
-import { importSvg } from "./svgImport";
-import { importDxf } from "./dxfImport";
-import {
-  repairImportedEntities,
-  summarizeRepairs,
-  diagnoseImportedEntities,
-  summarizeDiagnostics,
-  type DxfDiagnostic,
-} from "./dxfRepair";
-import { exportDxf } from "./dxfExport";
-import { exportSTL, type StlExportOptions } from "./stlExport";
-import type { RecentEntry, RcamFile } from "./fileio";
-import type { ExampleEntry } from "./examples";
-import { TextEntity, RasterImageEntity, PolylineEntity } from "../model/entities";
-import { traceImageOutline } from "../cam/imageTrace";
-import {
-  decodeImageFile,
   adjustGrey,
+  decodeImageFile,
+  isImageResolvable,
   registerGrey,
   registerHeightfield,
 } from "../core/imageManager";
-import { parseSTL } from "./stlImport";
-import { openSTLImportDialog } from "../ui/stlImportDialog";
-import { openImageAdjustDialog } from "../ui/imageAdjustDialog";
-import { isFontResolvable } from "../core/fontManager";
-import { isImageResolvable } from "../core/imageManager";
-import { openNewProjectDialog } from "../ui/newProjectDialog";
-import { buildDesignLink } from "./shareLink";
-import { saveDraft, loadDraftData, clearDraft as dropDraft, getDraftMeta } from "./draftStore";
-import { loadRecentPayload } from "./recentsStore";
+import { getBed } from "../core/prefs";
+import { selectionBounds } from "../core/transform";
+import { MM_PER_INCH } from "../core/units";
+import { unreadableConstraintTypes } from "../model/constraints";
+import { unreadableDimensionTypes } from "../model/dimensions";
+import {
+  type CADDocument,
+  type DocSnapshot,
+  deriveSheet,
+  entitiesWithNullFields,
+  isRotary,
+  ORIGIN_ENTITY_ID,
+  unreadableEntityTypes,
+} from "../model/document";
+import { PolylineEntity, RasterImageEntity, TextEntity } from "../model/entities";
+import { History } from "../model/history";
+import { nextId } from "../model/ids";
 import { copyToClipboard } from "../ui/clipboard";
 import { showError } from "../ui/errorNotice";
-import { toast } from "../ui/toast";
-import { confirmDialog, promptDialog } from "../ui/modal";
+import { openImageAdjustDialog } from "../ui/imageAdjustDialog";
 import {
   chooseDxfUnits,
   chooseImportScale,
   recommendDxfUnit,
   recommendSvgScale,
 } from "../ui/importScaleDialog";
-import { selectionBounds } from "../core/transform";
-import { MM_PER_INCH } from "../core/units";
-import { track } from "../analytics";
+import { confirmDialog, promptDialog } from "../ui/modal";
+import { openNewProjectDialog } from "../ui/newProjectDialog";
+import { openSTLImportDialog } from "../ui/stlImportDialog";
+import { toast } from "../ui/toast";
+import { clearDraft as dropDraft, getDraftMeta, loadDraftData, saveDraft } from "./draftStore";
+import { exportDxf } from "./dxfExport";
+import { importDxf } from "./dxfImport";
+import {
+  type DxfDiagnostic,
+  diagnoseImportedEntities,
+  repairImportedEntities,
+  summarizeDiagnostics,
+  summarizeRepairs,
+} from "./dxfRepair";
+import type { ExampleEntry } from "./examples";
+import type { RcamFile, RecentEntry } from "./fileio";
+import { applyFile, openFile, pushRecent, saveFile, serializeDoc } from "./fileio";
+import { loadRecentPayload } from "./recentsStore";
+import { buildDesignLink } from "./shareLink";
+import { exportSTL, type StlExportOptions } from "./stlExport";
+import { parseSTL } from "./stlImport";
+import { exportSvg } from "./svgExport";
+import { importSvg } from "./svgImport";
 
 export interface ProjectManagerCallbacks {
   onDocumentChange: () => void;
@@ -854,37 +855,44 @@ export class ProjectManager {
       this.pushHistory();
       this.doc.addSelected(new RasterImageEntity(id, pos, hf.widthMM, hf.heightMM));
 
+      // The cutout perimeter is traced from `coverage` — the cells a triangle
+      // actually covered — and NOT from the grey bytes. Thresholding the bytes
+      // asks "is this above the base plane?", which a model spanning its own
+      // bounding box answers yes to everywhere, and the "silhouette" that comes
+      // back is the image's bounding rectangle. The dialog only offers the
+      // checkbox when `emptyCells > 0`, so reaching here means there is a real
+      // silhouette to find; the count is still checked because the two decisions
+      // are made in different files and only this one places geometry.
       let outlineCount = 0;
-      if (createOutline) {
+      if (createOutline && hf.emptyCells > 0) {
         const loops = traceImageOutline(
-          hf.gray,
+          hf.coverage,
           hf.width,
           hf.height,
-          {
-            position: pos,
-            widthMM: hf.widthMM,
-            heightMM: hf.heightMM,
-          },
+          { position: pos, widthMM: hf.widthMM, heightMM: hf.heightMM },
           {
             threshold: 1,
             mode: "outer",
-            smoothTolMM: 0.1,
+            smoothTolMM: defaultSmoothingTolMM(hf.widthMM, hf.width),
           },
         );
         for (const loop of loops) {
-          const poly = new PolylineEntity(loop.points, true);
-          poly.layerId = this.doc.activeLayerId;
-          this.doc.addEntity(poly);
+          this.doc.add(new PolylineEntity(loop.points, true));
           outlineCount++;
         }
       }
 
       this.doc.emitChange();
-      const outlineExtra = outlineCount > 0 ? " + 2D cutout outline vector" : "";
+      const outlineExtra =
+        outlineCount > 0
+          ? ` Its ${outlineCount === 1 ? "cutout outline is" : `${outlineCount} cutout outlines are`} ` +
+            `on the canvas too — Profile (outside) with tabs cuts the part free.`
+          : "";
       toast(
         `“${modelName}” placed at ${hf.widthMM.toFixed(1)}×${hf.heightMM.toFixed(1)}mm, ` +
-          `${zRangeMM.toFixed(2)}mm tall${outlineExtra}. Add a Relief toolpath for 3-D carving, ` +
-          `and a Profile (outside) on the outline for perimeter cutout.`,
+          `${zRangeMM.toFixed(2)}mm tall. Add a Relief toolpath with it selected and the ` +
+          `carve depth is filled in for you — rough it with an end mill first, then finish ` +
+          `with a ball-nose.${outlineExtra}`,
         9000,
       );
     });

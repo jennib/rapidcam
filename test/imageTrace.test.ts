@@ -1,204 +1,355 @@
+/**
+ * Contour tracing from images and depth maps.
+ *
+ * Two things these tests exist to stop, both of which shipped past a green suite
+ * once already:
+ *
+ * - **A symmetric fixture cannot see an orientation bug.** Every original fixture
+ *   here was symmetric about both axes, so "row 0 = top", flipX and flipY were
+ *   all unfalsifiable. The shapes below are asymmetric on purpose.
+ * - **A loose assertion hides the defect it straddles.** `4..6 vertices` for a
+ *   traced rectangle passed while RDP left a spurious mid-edge vertex on every
+ *   loop. The count is exact now.
+ */
 import { describe, expect, it } from "vitest";
-import { traceImageOutline, suggestThreshold, signedArea } from "../src/cam/imageTrace";
+import { defaultSmoothingTolMM, suggestThreshold, traceImageOutline } from "../src/cam/imageTrace";
+import { stlHeightfield } from "../src/cam/stlHeightfield";
+import { parseSTL } from "../src/io/stlImport";
+import { binarySTL, hemisphere, steppedBlock, type Tri } from "./stlFixtures";
 
-describe("imageTrace", () => {
-  it("computes signed area correctly for CCW vs CW", () => {
-    // 10x10 square CCW
-    const ccw = [
-      { x: 0, y: 0 },
-      { x: 10, y: 0 },
-      { x: 10, y: 10 },
-      { x: 0, y: 10 },
-    ];
-    expect(signedArea(ccw)).toBe(100);
-
-    // CW
-    const cw = [
-      { x: 0, y: 0 },
-      { x: 0, y: 10 },
-      { x: 10, y: 10 },
-      { x: 10, y: 0 },
-    ];
-    expect(signedArea(cw)).toBe(-100);
-  });
-
-  it("suggests threshold 1 for STL heightfield", () => {
-    const dummy = new Uint8Array(100);
-    expect(suggestThreshold(dummy, true)).toBe(1);
-  });
-
-  it("extracts clean outer boundary for a solid rectangular block on heightfield", () => {
-    // 20x20 image, central 10x10 block (rows 5..14, cols 5..14) has depth > 0 (e.g. 200), background is 0
-    const w = 20,
-      h = 20;
-    const gray = new Uint8Array(w * h);
-    for (let r = 5; r < 15; r++) {
-      for (let c = 5; c < 15; c++) {
-        gray[r * w + c] = 200;
-      }
-    }
-
-    const transform = {
-      position: { x: 0, y: 0 },
-      widthMM: 200,
-      heightMM: 200,
-    };
-
-    const loops = traceImageOutline(gray, w, h, transform, {
-      threshold: 1,
-      mode: "outer",
-      smoothTolMM: 0.1,
+/** `#` = solid, anything else = background. Row 0 is the TOP of the image. */
+function grid(rows: string[]): { gray: Uint8Array; w: number; h: number } {
+  const h = rows.length;
+  const w = rows[0].length;
+  const gray = new Uint8Array(w * h);
+  rows.forEach((r, y) => {
+    [...r].forEach((c, x) => {
+      gray[y * w + x] = c === "#" ? 255 : 0;
     });
+  });
+  return { gray, w, h };
+}
+
+const box10 = { position: { x: 0, y: 0 }, widthMM: 10, heightMM: 10 };
+const centroid = (pts: { x: number; y: number }[]) => ({
+  x: pts.reduce((s, p) => s + p.x, 0) / pts.length,
+  y: pts.reduce((s, p) => s + p.y, 0) / pts.length,
+});
+
+describe("silhouette extraction", () => {
+  it("traces a rectangle as exactly four vertices", () => {
+    const w = 20;
+    const h = 20;
+    const gray = new Uint8Array(w * h);
+    for (let r = 5; r < 15; r++) for (let c = 5; c < 15; c++) gray[r * w + c] = 200;
+
+    const loops = traceImageOutline(
+      gray,
+      w,
+      h,
+      { position: { x: 0, y: 0 }, widthMM: 200, heightMM: 200 },
+      { threshold: 1, mode: "outer", smoothTolMM: 0.1 },
+    );
 
     expect(loops.length).toBe(1);
     expect(loops[0].isOuter).toBe(true);
-    // 10x10 cells in a 200x200mm space is exactly 100x100mm = 10000mm²
-    expect(loops[0].areaMM2).toBeCloseTo(10000, 1);
-    // Simplified rectangle has 4 corners (plus closing point if raw, 4-5 vertices)
-    expect(loops[0].points.length).toBeGreaterThanOrEqual(4);
-    expect(loops[0].points.length).toBeLessThanOrEqual(6);
+    expect(loops[0].areaMM2).toBeCloseTo(10000, 1); // 10x10 cells at 10mm each
+    // A rectangle has four corners. Not "four to six" — the two extra were RDP
+    // pinning the arbitrary start and end of the ring.
+    expect(loops[0].points.length).toBe(4);
   });
 
-  it("extracts outer boundary when shape touches border of image", () => {
-    // 10x10 image, left half is solid (255), right half is 0
-    const w = 10,
-      h = 10;
-    const gray = new Uint8Array(w * h);
-    for (let r = 0; r < 10; r++) {
-      for (let c = 0; c < 5; c++) {
-        gray[r * w + c] = 255;
-      }
-    }
-
-    const transform = {
-      position: { x: 50, y: 50 },
-      widthMM: 100,
-      heightMM: 100,
-    };
-
-    const loops = traceImageOutline(gray, w, h, transform, {
+  it("puts pixel row 0 at the TOP of the image in world space", () => {
+    // Subject fills the top-left quadrant only: no symmetry to hide behind.
+    const { gray, w, h } = grid(["##..", "##..", "....", "...."]);
+    const loops = traceImageOutline(gray, w, h, box10, {
       threshold: 1,
       mode: "outer",
-      smoothTolMM: 0.1,
+      smoothTolMM: 0.01,
+      minAreaMM2: 0,
     });
 
     expect(loops.length).toBe(1);
-    expect(loops[0].isOuter).toBe(true);
-    // 5x10 cells in a 100x100mm space = 50x100mm = 5000mm²
-    expect(loops[0].areaMM2).toBeCloseTo(5000, 1);
+    expect(loops[0].points.length).toBe(4);
+    // Top-left of the IMAGE is low x, high y in CAD world coordinates.
+    const c = centroid(loops[0].points);
+    expect(c.x).toBeCloseTo(2.5, 6);
+    expect(c.y).toBeCloseTo(7.5, 6);
   });
 
-  it("handles rotation, flip and translation in world coordinates", () => {
-    const w = 10,
-      h = 10;
-    const gray = new Uint8Array(w * h);
-    // 4x4 central block (cols 3..6, rows 3..6)
-    for (let r = 3; r < 7; r++) {
-      for (let c = 3; c < 7; c++) {
-        gray[r * w + c] = 255;
-      }
-    }
+  it("mirrors the outline with flipX and flipY", () => {
+    const { gray, w, h } = grid(["##..", "##..", "....", "...."]);
+    const trace = (flipX: boolean, flipY: boolean) =>
+      centroid(
+        traceImageOutline(
+          gray,
+          w,
+          h,
+          { ...box10, flipX, flipY },
+          { threshold: 1, mode: "outer", smoothTolMM: 0.01, minAreaMM2: 0 },
+        )[0].points,
+      );
 
-    const transform = {
-      position: { x: 100, y: 100 },
-      widthMM: 100,
-      heightMM: 100,
-      angle: Math.PI / 2, // 90° CCW
-      flipX: true,
-    };
+    expect(trace(true, false)).toEqual({ x: 7.5, y: 7.5 }); // mirrored left-right
+    expect(trace(false, true)).toEqual({ x: 2.5, y: 2.5 }); // mirrored top-bottom
+    expect(trace(true, true)).toEqual({ x: 7.5, y: 2.5 });
+  });
 
-    const loops = traceImageOutline(gray, w, h, transform, {
+  it("rotates about the image anchor", () => {
+    const { gray, w, h } = grid(["##..", "##..", "....", "...."]);
+    const loops = traceImageOutline(
+      gray,
+      w,
+      h,
+      { position: { x: 100, y: 100 }, widthMM: 10, heightMM: 10, angle: Math.PI / 2 },
+      { threshold: 1, mode: "outer", smoothTolMM: 0.01, minAreaMM2: 0 },
+    );
+    // 90 degrees CCW about the anchor sends local (2.5, 7.5) to (100-7.5, 100+2.5).
+    const c = centroid(loops[0].points);
+    expect(c.x).toBeCloseTo(92.5, 6);
+    expect(c.y).toBeCloseTo(102.5, 6);
+  });
+
+  it("keeps a concave silhouette concave", () => {
+    const { gray, w, h } = grid(["#..#", "#..#", "#..#", "####"]);
+    const loops = traceImageOutline(gray, w, h, box10, {
       threshold: 1,
       mode: "outer",
-      smoothTolMM: 0.1,
+      smoothTolMM: 0.01,
+      minAreaMM2: 0,
     });
-
     expect(loops.length).toBe(1);
-    expect(loops[0].isOuter).toBe(true);
-    expect(loops[0].areaMM2).toBeCloseTo(1600, 1); // 40x40mm = 1600mm²
-
-    // Bounding box in world coordinates
-    for (const p of loops[0].points) {
-      expect(p.x).toBeGreaterThanOrEqual(25);
-      expect(p.x).toBeLessThanOrEqual(75);
-      expect(p.y).toBeGreaterThanOrEqual(125);
-      expect(p.y).toBeLessThanOrEqual(175);
-    }
+    expect(loops[0].areaMM2).toBeCloseTo(62.5, 6); // 10 of 16 cells
+    expect(loops[0].points.length).toBe(8); // a U has eight corners
   });
 
-  it("extracts both outer silhouette and internal hole in 'all' mode", () => {
-    // 10x10 image: 8x8 outer square with 2x2 hole in middle
-    const w = 10,
-      h = 10;
+  it("separates outer boundaries from holes, and filters by area", () => {
+    const w = 10;
+    const h = 10;
     const gray = new Uint8Array(w * h);
-    for (let r = 1; r < 9; r++) {
+    for (let r = 1; r < 9; r++)
       for (let c = 1; c < 9; c++) {
-        // hole at (4..5, 4..5)
-        if (r >= 4 && r <= 5 && c >= 4 && c <= 5) continue;
+        if (r >= 4 && r <= 5 && c >= 4 && c <= 5) continue; // 2x2 hole
         gray[r * w + c] = 255;
       }
-    }
+    const t = { position: { x: 0, y: 0 }, widthMM: 100, heightMM: 100 };
 
-    const transform = {
-      position: { x: 0, y: 0 },
-      widthMM: 100,
-      heightMM: 100,
-    };
-
-    // Mode: all
-    const allLoops = traceImageOutline(gray, w, h, transform, {
+    const all = traceImageOutline(gray, w, h, t, {
       threshold: 1,
       mode: "all",
       smoothTolMM: 0.1,
       minAreaMM2: 10,
     });
+    expect(all.length).toBe(2);
+    expect(all.find((l) => l.isOuter)?.areaMM2).toBeCloseTo(6400, 1);
+    expect(all.find((l) => !l.isOuter)?.areaMM2).toBeCloseTo(400, 1);
 
-    expect(allLoops.length).toBe(2);
-    const outer = allLoops.find((l) => l.isOuter);
-    const hole = allLoops.find((l) => !l.isOuter);
-
-    expect(outer).toBeDefined();
-    expect(hole).toBeDefined();
-    expect(outer!.areaMM2).toBeCloseTo(6400, 1); // 80x80mm = 6400mm²
-    expect(hole!.areaMM2).toBeCloseTo(400, 1); // 20x20mm = 400mm²
-
-    // Mode: outer only
-    const outerOnly = traceImageOutline(gray, w, h, transform, {
+    const outer = traceImageOutline(gray, w, h, t, {
       threshold: 1,
       mode: "outer",
       smoothTolMM: 0.1,
       minAreaMM2: 10,
     });
-    expect(outerOnly.length).toBe(1);
-    expect(outerOnly[0].isOuter).toBe(true);
+    expect(outer.length).toBe(1);
   });
 
-  it("filters out small noise specks via minAreaMM2", () => {
-    const w = 20,
-      h = 20;
+  it("drops specks below the minimum area", () => {
+    const w = 20;
+    const h = 20;
     const gray = new Uint8Array(w * h);
-    // Large square (10x10 pixels = 100x100mm = 10,000 mm²)
-    for (let r = 5; r < 15; r++) {
-      for (let c = 5; c < 15; c++) {
-        gray[r * w + c] = 200;
-      }
-    }
-    // Single-pixel speck (1 pixel = 10x10mm = 100 mm²)
-    gray[1 * w + 1] = 200;
+    for (let r = 5; r < 15; r++) for (let c = 5; c < 15; c++) gray[r * w + c] = 200;
+    gray[1 * w + 1] = 200; // one stray pixel = 100mm2 at this scale
 
-    const transform = {
-      position: { x: 0, y: 0 },
-      widthMM: 200,
-      heightMM: 200,
-    };
-
-    const loops = traceImageOutline(gray, w, h, transform, {
-      threshold: 1,
-      mode: "outer",
-      minAreaMM2: 250, // Filters out speck
-    });
-
+    const loops = traceImageOutline(
+      gray,
+      w,
+      h,
+      { position: { x: 0, y: 0 }, widthMM: 200, heightMM: 200 },
+      { threshold: 1, mode: "outer", minAreaMM2: 250 },
+    );
     expect(loops.length).toBe(1);
     expect(loops[0].areaMM2).toBeCloseTo(10000, 1);
+  });
+
+  it("inverts to a dark subject", () => {
+    const { gray, w, h } = grid(["####", "#..#", "#..#", "####"]);
+    // Normal: the ring is solid, the middle is a hole, so the outer loop is the
+    // whole frame.
+    const normal = traceImageOutline(gray, w, h, box10, {
+      threshold: 1,
+      mode: "outer",
+      smoothTolMM: 0.01,
+      minAreaMM2: 0,
+    });
+    expect(normal[0].areaMM2).toBeCloseTo(100, 6);
+
+    // Inverted: the middle IS the subject.
+    const inverted = traceImageOutline(gray, w, h, box10, {
+      threshold: 1,
+      invert: true,
+      mode: "outer",
+      smoothTolMM: 0.01,
+      minAreaMM2: 0,
+    });
+    expect(inverted.length).toBe(1);
+    expect(inverted[0].areaMM2).toBeCloseTo(25, 6); // the 2x2 middle
+    expect(centroid(inverted[0].points)).toEqual({ x: 5, y: 5 });
+  });
+
+  it("keeps diagonally touching regions apart (every vertex a saddle)", () => {
+    // A checkerboard is the worst case for chaining boundary segments: at every
+    // lattice point two solid cells meet two empty ones, and the walk has to pair
+    // the incoming edge with the right outgoing one. Pairing it the other way
+    // merges two squares into a figure-eight, or dead-ends and drops the loop
+    // silently. 18 separate squares, and the total area proves none was lost.
+    //
+    // Nothing declares this: it falls out of the order the four cell edges are
+    // emitted in. Reorder those pushes and this is the test that notices.
+    const n = 6;
+    const gray = new Uint8Array(n * n);
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) if ((x + y) % 2 === 0) gray[y * n + x] = 255;
+
+    const loops = traceImageOutline(gray, n, n, box10, {
+      threshold: 1,
+      mode: "all",
+      smoothTolMM: 0.01,
+      minAreaMM2: 0,
+    });
+    expect(loops.length).toBe(18);
+    expect(loops.reduce((s, l) => s + l.areaMM2, 0)).toBeCloseTo(50, 6);
+    for (const l of loops) expect(l.points.length).toBe(4);
+  });
+});
+
+describe("smoothing tolerance", () => {
+  /** A disc rasterised at `w` samples across `widthMM` — a pure staircase edge. */
+  const disc = (w: number, widthMM: number) => {
+    const h = w;
+    const gray = new Uint8Array(w * h);
+    const c = w / 2;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) if (Math.hypot(x - c, y - c) < w * 0.4) gray[y * w + x] = 255;
+    return { gray, w, h, t: { position: { x: 0, y: 0 }, widthMM, heightMM: widthMM } };
+  };
+
+  it("is one sampling pitch by default", () => {
+    expect(defaultSmoothingTolMM(305, 1000)).toBeCloseTo(0.305, 6);
+    expect(defaultSmoothingTolMM(200, 400)).toBeCloseTo(0.5, 6);
+    expect(defaultSmoothingTolMM(0, 400)).toBe(0.1); // degenerate, not NaN
+  });
+
+  it("removes the staircase at the default, and cannot below half a pitch", () => {
+    const { gray, w, h, t } = disc(400, 200);
+    const pitch = defaultSmoothingTolMM(200, 400);
+    const verts = (tol: number) =>
+      traceImageOutline(gray, w, h, t, { threshold: 1, mode: "outer", smoothTolMM: tol })[0].points
+        .length;
+
+    // Below half a pitch no step deviates far enough from its chord to be
+    // removable: the raw staircase comes back unchanged however fine the setting.
+    // That dead zone is where the old fixed 0.1mm default sat.
+    const raw = verts(pitch * 0.4);
+    expect(verts(pitch * 0.1)).toBe(raw);
+    expect(verts(pitch * 0.25)).toBe(raw);
+
+    // At one pitch it does its job.
+    expect(verts(pitch)).toBeLessThan(raw / 3);
+  });
+});
+
+describe("automatic threshold", () => {
+  it("is 1 for a heightfield — the base plane is the background", () => {
+    expect(suggestThreshold(new Uint8Array(100), true)).toBe(1);
+  });
+
+  it("splits a bimodal photo between its two modes (Otsu)", () => {
+    const gray = new Uint8Array(1000);
+    gray.fill(40, 0, 600); // dark background
+    gray.fill(210, 600); // bright subject
+    const t = suggestThreshold(gray, false);
+    expect(t).toBeGreaterThan(40);
+    expect(t).toBeLessThanOrEqual(210);
+  });
+
+  it("returns a threshold the tracer's own >= test classifies correctly", () => {
+    // Otsu's raw answer is the last BACKGROUND level, and `>=` puts that level on
+    // the solid side — so a threshold one too low makes every pixel solid and the
+    // outline degenerates to the image rectangle. Asserting the number alone
+    // cannot see that; this drives it through the tracer instead.
+    const { gray, w, h } = grid(["....", ".##.", ".##.", "...."]);
+    const auto = suggestThreshold(gray, false);
+    const loops = traceImageOutline(gray, w, h, box10, {
+      threshold: auto,
+      mode: "outer",
+      smoothTolMM: 0.01,
+      minAreaMM2: 0,
+    });
+    expect(loops.length).toBe(1);
+    expect(loops[0].areaMM2).toBeCloseTo(25, 6); // the 2x2 subject, not the frame
+  });
+});
+
+describe("an STL silhouette comes from coverage, not from the height bytes", () => {
+  const field = (tris: Tri[], opts = {}) => stlHeightfield(parseSTL(binarySTL(tris)), opts);
+
+  it("traces the model's footprint, not its bounding box", () => {
+    // A hemisphere's footprint is a circle inscribed in a square grid, so the
+    // corners are covered by no triangle at all.
+    const hf = field(hemisphere(10));
+    expect(hf.emptyCells).toBeGreaterThan(0);
+    expect(hf.coverage.length).toBe(hf.width * hf.height);
+
+    const loops = traceImageOutline(
+      hf.coverage,
+      hf.width,
+      hf.height,
+      { position: { x: 0, y: 0 }, widthMM: hf.widthMM, heightMM: hf.heightMM },
+      {
+        threshold: 1,
+        mode: "outer",
+        smoothTolMM: defaultSmoothingTolMM(hf.widthMM, hf.width),
+      },
+    );
+    expect(loops.length).toBe(1);
+    // pi*R^2 for R=10, within what the sampling pitch allows.
+    expect(loops[0].areaMM2).toBeGreaterThan(Math.PI * 100 * 0.95);
+    expect(loops[0].areaMM2).toBeLessThan(Math.PI * 100 * 1.05);
+    // ...and nowhere near the 20x20 bounding box.
+    expect(loops[0].areaMM2).toBeLessThan(hf.widthMM * hf.heightMM * 0.85);
+  });
+
+  it("reports NO silhouette for a model that fills its own footprint", () => {
+    // The shape behind the bug report: every cell carries geometry, so `gray > 0`
+    // is true almost everywhere and thresholding the bytes hands back the image's
+    // bounding rectangle — a plausible-looking loop that is not the part.
+    const hf = field(steppedBlock(30, 30, 3, 2));
+    expect(hf.emptyCells).toBe(0);
+
+    const t = { position: { x: 0, y: 0 }, widthMM: hf.widthMM, heightMM: hf.heightMM };
+    const tol = defaultSmoothingTolMM(hf.widthMM, hf.width);
+
+    // Positive control: thresholding really does return the whole frame, so the
+    // assertion below is about coverage and not about an empty result.
+    const fromBytes = traceImageOutline(hf.gray, hf.width, hf.height, t, {
+      threshold: 1,
+      mode: "outer",
+      smoothTolMM: tol,
+    });
+    expect(fromBytes.length).toBe(1);
+    expect(fromBytes[0].areaMM2).toBeCloseTo(hf.widthMM * hf.heightMM, 0);
+
+    // Coverage says the same thing, because it is the honest answer here: every
+    // cell IS covered. There is no covered/uncovered boundary anywhere inside the
+    // grid, so no trace of any kind can find this model's perimeter — which is
+    // why `emptyCells === 0`, not a traced area, is what the import dialog gates
+    // the checkbox on.
+    const fromCoverage = traceImageOutline(hf.coverage, hf.width, hf.height, t, {
+      threshold: 1,
+      mode: "outer",
+      smoothTolMM: tol,
+    });
+    expect(fromCoverage.length).toBe(1);
+    expect(fromCoverage[0].areaMM2).toBeCloseTo(hf.widthMM * hf.heightMM, 0);
   });
 });

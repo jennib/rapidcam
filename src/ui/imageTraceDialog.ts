@@ -4,9 +4,27 @@
  * Provides a real-time visual preview with threshold, smoothing tolerance,
  * topological mode (outer silhouette vs all contours), and noise filtering controls.
  * On commit, places closed PolylineEntity loop(s) into the CADDocument.
+ *
+ * ## Why this surface thresholds, and STL import does not
+ *
+ * An imported model's true silhouette is `Heightfield.coverage` — the cells a
+ * triangle covered — and STL import traces exactly that. It is not available
+ * here: the mesh is rasterised and thrown away at import, and coverage is
+ * deliberately not persisted with the pixels. All this dialog has are the height
+ * bytes, where `> 0` means "above the base plane", not "part of the model".
+ *
+ * That distinction is invisible until it isn't: on a model that fills its own
+ * bounding box every cell passes, and the "silhouette" is the image's bounding
+ * rectangle — a plausible-looking loop that is not the part. {@link coverageWarn}
+ * measures it and says so, because the preview alone does not give it away.
  */
 
-import { type TracedLoop, suggestThreshold, traceImageOutline } from "../cam/imageTrace";
+import {
+  defaultSmoothingTolMM,
+  suggestThreshold,
+  type TracedLoop,
+  traceImageOutline,
+} from "../cam/imageTrace";
 import { getImageEntry } from "../core/imageManager";
 import type { CADDocument } from "../model/document";
 import { PolylineEntity, type RasterImageEntity } from "../model/entities";
@@ -16,11 +34,29 @@ import { toast } from "./toast";
 export interface ImageTraceDialogOptions {
   entity: RasterImageEntity;
   doc: CADDocument;
+  /**
+   * The host's undo checkpoint. History lives on ProjectManager, not on the
+   * document, so every edit surface is handed the same one — PropertiesBar takes
+   * it in its constructor, an EditCommand reads it off its context.
+   */
+  pushHistory: () => void;
   onTraced?: (polylines: PolylineEntity[]) => void;
 }
 
+/**
+ * How much of the image the outer loops enclose. At ~everything, the threshold
+ * selected the whole frame and the "outline" is its bounding rectangle.
+ */
+function coverageWarn(loops: TracedLoop[], widthMM: number, heightMM: number): string | null {
+  const outer = loops.filter((l) => l.isOuter);
+  if (outer.length !== 1) return null;
+  const frame = widthMM * heightMM;
+  if (!(frame > 0) || outer[0].areaMM2 < frame * 0.99) return null;
+  return "This outline is the image's own rectangle — the threshold selected every pixel.";
+}
+
 export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
-  const { entity, doc, onTraced } = opts;
+  const { entity, doc, pushHistory, onTraced } = opts;
   const imgEntry = getImageEntry(entity.imageId);
   if (!imgEntry) {
     toast("Image pixels are not loaded.", 4000);
@@ -33,8 +69,12 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   let threshold = isHeightfield ? 1 : suggestThreshold(imgEntry.gray, false);
   let mode: "outer" | "all" = "outer";
   let invert = false;
-  let smoothTolMM = 0.1;
-  let minAreaMM2 = isHeightfield ? 0.5 : 1.0;
+  // Both defaults are sized against the PIXEL, because both are answers about
+  // the pixel grid: a tolerance under half a cell cannot remove a single stair
+  // step, and a speck smaller than a few cells is sampling noise, not a feature.
+  const pitchMM = defaultSmoothingTolMM(entity.widthMM, imgEntry.width);
+  let smoothTolMM = pitchMM;
+  let minAreaMM2 = pitchMM * pitchMM * (isHeightfield ? 4 : 16);
 
   const backdrop = document.createElement("div");
   backdrop.id = "trace-dialog-backdrop";
@@ -120,7 +160,8 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   thInput.value = String(threshold);
   thInput.style.flex = "1";
   const thVal = document.createElement("span");
-  thVal.style.cssText = "min-width:32px; text-align:right; font-family:var(--font-mono, monospace);";
+  thVal.style.cssText =
+    "min-width:32px; text-align:right; font-family:var(--font-mono, monospace);";
   thVal.textContent = String(threshold);
 
   const autoBtn = document.createElement("button");
@@ -139,7 +180,7 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   thInput.addEventListener("input", () => {
     threshold = parseInt(thInput.value, 10);
     thVal.textContent = String(threshold);
-    updateTrace();
+    scheduleTrace();
   });
   thWrap.append(thInput, thVal, autoBtn);
   makeRow("Threshold", thWrap);
@@ -159,29 +200,63 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   // 3. Smoothing tolerance slider (0.02mm to 1.0mm)
   const smWrap = document.createElement("div");
   smWrap.style.cssText = "display:flex; align-items:center; gap:8px; flex:1;";
+  // Stepped in PERCENT OF A PIXEL, shown in mm. A fixed 0.02–1.00 mm range spans
+  // the useful settings at one resolution only: at the 0.30 mm/sample a 305 mm
+  // model imports at, everything below 0.15 mm is a dead zone where the slider
+  // provably changes nothing, and that dead zone contained the old default.
   const smInput = document.createElement("input");
   smInput.type = "range";
-  smInput.min = "2";
-  smInput.max = "100";
-  smInput.value = String(Math.round(smoothTolMM * 100));
+  smInput.min = "25";
+  smInput.max = "800";
+  smInput.step = "5";
+  smInput.value = "100";
   smInput.style.flex = "1";
   const smVal = document.createElement("span");
-  smVal.style.cssText = "min-width:45px; text-align:right; font-family:var(--font-mono, monospace);";
+  smVal.style.cssText =
+    "min-width:52px; text-align:right; font-family:var(--font-mono, monospace);";
   smVal.textContent = `${smoothTolMM.toFixed(2)} mm`;
 
   smInput.addEventListener("input", () => {
-    smoothTolMM = parseInt(smInput.value, 10) / 100;
+    smoothTolMM = (parseInt(smInput.value, 10) / 100) * pitchMM;
     smVal.textContent = `${smoothTolMM.toFixed(2)} mm`;
-    updateTrace();
+    scheduleTrace();
   });
   smWrap.append(smInput, smVal);
   makeRow("Smoothing", smWrap);
+
+  // 3b. Noise filter, as the smallest feature to KEEP — a length, which is what a
+  // user can measure on the part, rather than the mm² the filter works in.
+  const nsWrap = document.createElement("div");
+  nsWrap.style.cssText = "display:flex; align-items:center; gap:8px; flex:1;";
+  const nsInput = document.createElement("input");
+  nsInput.type = "range";
+  nsInput.min = "0";
+  nsInput.max = "30";
+  nsInput.value = String(isHeightfield ? 2 : 4);
+  nsInput.style.flex = "1";
+  const nsVal = document.createElement("span");
+  nsVal.style.cssText =
+    "min-width:52px; text-align:right; font-family:var(--font-mono, monospace);";
+  const nsShow = (): void => {
+    const cells = parseInt(nsInput.value, 10);
+    nsVal.textContent = cells === 0 ? "off" : `${(cells * pitchMM).toFixed(2)} mm`;
+  };
+  nsShow();
+  nsInput.addEventListener("input", () => {
+    const cells = parseInt(nsInput.value, 10);
+    minAreaMM2 = (cells * pitchMM) ** 2;
+    nsShow();
+    scheduleTrace();
+  });
+  nsWrap.append(nsInput, nsVal);
+  makeRow("Ignore specks under", nsWrap);
 
   // 4. Invert checkbox
   const invRow = document.createElement("div");
   invRow.style.cssText = "display:flex; align-items:center; gap:16px; margin-top:4px;";
   const invLabel = document.createElement("label");
-  invLabel.style.cssText = "display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;";
+  invLabel.style.cssText =
+    "display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;";
   const invCb = document.createElement("input");
   invCb.type = "checkbox";
   invCb.checked = invert;
@@ -194,6 +269,21 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   makeRow("Options", invRow);
 
   // --- Render & Trace Engine ---
+  /**
+   * Coalesce the slider storm. A retrace is a full pass over the buffer plus a
+   * full `createImageData`, measured at ~500 ms on a 600×400 photo, and a dragged
+   * range input fires `input` on every pixel of travel. Undebounced, the dialog
+   * locks up on exactly the images the threshold control exists for.
+   */
+  let pending: ReturnType<typeof setTimeout> | null = null;
+  const scheduleTrace = (): void => {
+    if (pending !== null) clearTimeout(pending);
+    pending = setTimeout(() => {
+      pending = null;
+      updateTrace();
+    }, 80);
+  };
+
   const updateTrace = (): void => {
     currentLoops = traceImageOutline(
       imgEntry.gray,
@@ -218,11 +308,25 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
 
     // Update stats
     const totalVertices = currentLoops.reduce((sum, l) => sum + l.points.length, 0);
+    const warn = coverageWarn(currentLoops, entity.widthMM, entity.heightMM);
     if (currentLoops.length === 0) {
       statsEl.textContent = "⚠ No contours found at this threshold.";
       statsEl.style.color = "var(--warn, #e6a23c)";
+    } else if (warn) {
+      statsEl.textContent = `⚠ ${warn}`;
+      statsEl.style.color = "var(--warn, #e6a23c)";
     } else {
-      statsEl.textContent = `✓ ${currentLoops.length} closed loop${currentLoops.length > 1 ? "s" : ""} · ${totalVertices} vertices`;
+      let extent = "";
+      for (const l of currentLoops) {
+        if (!l.isOuter) continue;
+        const xs = l.points.map((p) => p.x);
+        const ys = l.points.map((p) => p.y);
+        extent = ` · ${(Math.max(...xs) - Math.min(...xs)).toFixed(1)} × ${(Math.max(...ys) - Math.min(...ys)).toFixed(1)} mm`;
+        break;
+      }
+      statsEl.textContent =
+        `✓ ${currentLoops.length} closed loop${currentLoops.length > 1 ? "s" : ""} · ` +
+        `${totalVertices} vertices${extent}`;
       statsEl.style.color = "var(--accent, #4fa3ff)";
     }
 
@@ -308,21 +412,18 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
       return;
     }
 
-    doc.pushHistory();
+    pushHistory();
     const createdPolylines: PolylineEntity[] = [];
 
+    // `doc.add` puts the entity on the active layer itself — assigning layerId
+    // first duplicates that rule in a second place, where it can drift from it.
     for (const loop of currentLoops) {
-      const poly = new PolylineEntity(loop.points, true);
-      poly.layerId = doc.activeLayerId;
-      doc.addEntity(poly);
-      createdPolylines.push(poly);
+      createdPolylines.push(doc.add(new PolylineEntity(loop.points, true)));
     }
 
-    // Select the new polylines
+    // Leave the traced outlines selected, so the next click is Add Toolpath.
     doc.clearSelection();
-    for (const poly of createdPolylines) {
-      doc.selectedIds.add(poly.id);
-    }
+    for (const poly of createdPolylines) poly.selected = true;
     doc.emitChange();
 
     close();

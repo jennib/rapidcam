@@ -36,6 +36,7 @@
 import type { Vec2 } from "../core/vec2";
 import { findFeatureForEntities, GENERATORS } from "../generators/index";
 import { type CADDocument, ORIGIN_ENTITY_ID } from "../model/document";
+import { RasterImageEntity } from "../model/entities";
 import { nextId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
@@ -43,9 +44,8 @@ import { explodeSelected } from "../tools/explodeCommand";
 import { joinSelected } from "../tools/joinCommand";
 import { openCircArrayDialog, openRectArrayDialog } from "../ui/arrayDialogs";
 import { openGeneratorDialog } from "../ui/generatorDialog";
-import { openCircularPatternDialog, openLinearPatternDialog } from "../ui/patternDialogs";
 import { openImageTraceDialog } from "../ui/imageTraceDialog";
-import { RasterImageEntity } from "../model/entities";
+import { openCircularPatternDialog, openLinearPatternDialog } from "../ui/patternDialogs";
 import { toast } from "../ui/toast";
 import type { PreviewShape } from "../view/overlay";
 import type { Clipboard } from "./clipboard";
@@ -468,10 +468,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
         (e): e is RasterImageEntity => e instanceof RasterImageEntity,
       );
       if (img) {
-        openImageTraceDialog({
-          entity: img,
-          doc: ctx.doc,
-        });
+        openImageTraceDialog({ entity: img, doc: ctx.doc, pushHistory: () => ctx.pushHistory() });
       }
     },
   },
@@ -568,6 +565,7 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   "delete",
   "join",
   "explode",
+  "trace-image",
   SEP,
   "linear-pattern",
   "circular-pattern",

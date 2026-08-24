@@ -46,8 +46,8 @@
  * which is the most useful thing it does.
  */
 
-import { PLINTH_WARN, stlHeightfield, type Heightfield, type UpAxis } from "../cam/stlHeightfield";
-import { suggestUnitScale, type STLMesh } from "../io/stlImport";
+import { type Heightfield, PLINTH_WARN, stlHeightfield, type UpAxis } from "../cam/stlHeightfield";
+import { type STLMesh, suggestUnitScale } from "../io/stlImport";
 import { registerModal } from "./modal";
 
 export interface STLPlacement {
@@ -199,6 +199,23 @@ export function openSTLImportDialog(
       `will be solid plinth a cutter can't reach under. If the model has a flatter ` +
       `side, try another up axis.`;
 
+    // A cutout perimeter only exists where the model does NOT fill its own
+    // bounding box, and `emptyCells` is exactly that count — cells no triangle
+    // covered. A closed solid, or a relief on a full-footprint backing slab, has
+    // none, and the only outline tracing can return for it is the bounding
+    // rectangle. Offering the option there produces a stray rectangle the user
+    // then has to notice and delete, so the option is withdrawn and says why.
+    // Follows the up axis for the same reason the plinth warning does: the same
+    // mesh has a silhouette from one direction and none from another.
+    const hasSilhouette = hf.emptyCells > 0;
+    outlineCb.disabled = !hasSilhouette;
+    outlineWrap.style.cursor = hasSilhouette ? "pointer" : "default";
+    outlineWrap.style.opacity = hasSilhouette ? "1" : "0.5";
+    outlineCb.checked = hasSilhouette && wantOutline;
+    outlineOut.textContent = hasSilhouette
+      ? ""
+      : "This model fills its whole footprint — there is no perimeter to trace.";
+
     const zRange = hf.zMaxMM - hf.zMinMM;
     sizeOut.textContent = `${fmt(hf.widthMM)} × ${fmt(hf.heightMM)} mm`;
     depthOut.textContent = `${fmt(zRange)} mm deep`;
@@ -221,24 +238,25 @@ export function openSTLImportDialog(
     redraw();
   });
 
-  const outlineRow = document.createElement("div");
-  outlineRow.className = "tp-field";
-  outlineRow.style.marginTop = "4px";
-  const outlineLabel = document.createElement("label");
-  outlineLabel.textContent = "Cutout outline";
-  outlineLabel.title = "Create a 2D closed vector outline around the irregular perimeter for 2.5D profile cutout.";
+  // Built through `row()` like every other control, so the label column lines up
+  // and the live readout lands where a user is already reading the other two.
   const outlineCb = document.createElement("input");
   outlineCb.type = "checkbox";
-  outlineCb.checked = true;
-  const outlineSpan = document.createElement("span");
-  outlineSpan.style.fontSize = "12px";
-  outlineSpan.style.opacity = "0.85";
-  outlineSpan.textContent = "Generate 2D perimeter vector for Profile cutout";
+  // The user's INTENT, kept separately from the control: `redraw` forces the box
+  // off on a model with no silhouette, and must not read that back as a decision
+  // to leave it off once another up axis gives the model one.
+  let wantOutline = true;
+  outlineCb.addEventListener("change", () => {
+    wantOutline = outlineCb.checked;
+  });
   const outlineWrap = document.createElement("label");
-  outlineWrap.style.cssText = "display:flex; align-items:center; gap:6px; cursor:pointer; flex:1;";
-  outlineWrap.append(outlineCb, outlineSpan);
-  outlineRow.append(outlineLabel, outlineWrap);
-  body.appendChild(outlineRow);
+  outlineWrap.style.cssText = "display:flex; align-items:center; gap:6px; cursor:pointer;";
+  const outlineText = document.createElement("span");
+  outlineText.textContent = "Trace the perimeter for a Profile cutout";
+  outlineWrap.append(outlineCb, outlineText);
+  const outlineOut = row("Cutout outline", outlineWrap);
+  // The explanation needs to wrap when it fires; the size/depth readouts must not.
+  outlineOut.style.whiteSpace = "normal";
 
   const ftr = document.createElement("div");
   ftr.className = "tp-dialog-footer";

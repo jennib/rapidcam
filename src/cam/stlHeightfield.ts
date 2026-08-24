@@ -133,6 +133,18 @@ export interface Heightfield {
   /** Cells no triangle covered. They encode as `zMin`, i.e. full depth. */
   emptyCells: number;
   /**
+   * The model's SILHOUETTE: 1 where a triangle covered the cell, 0 where none did.
+   * Parallel to {@link gray}, and the only place that distinction survives — the
+   * encoding collapses an unmodelled cell and a real surface sitting at `zMin`
+   * onto the same byte 0, so `gray > 0` is "above the base plane", NOT "part of
+   * the model". Tracing a cutout perimeter needs this one, not the bytes.
+   *
+   * Import-time only. It is deliberately not registered with the pixels: it is
+   * derivable from the mesh, the mesh is thrown away, and a persisted copy would
+   * be a second encoding of the footprint able to drift from the first.
+   */
+  coverage: Uint8Array;
+  /**
    * How much of the carved solid is plinth: material below the model that no
    * 3-axis cutter can reach, left standing because the tool only ever comes down
    * from above. 0 for a relief, high for a free-standing object. See
@@ -252,6 +264,7 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
       widthMM: Math.max(0, spanU),
       heightMM: Math.max(0, spanV),
       emptyCells: 1,
+      coverage: new Uint8Array([0]),
       plinthRatio: 0,
     };
   }
@@ -325,6 +338,7 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
   // --- encode ---------------------------------------------------------------
   const range = b.maxH - b.minH;
   const gray = new Uint8Array(nx * ny);
+  const coverage = new Uint8Array(nx * ny);
   let emptyCells = 0;
   // Accumulated from the float buffers rather than from `gray`, so the ratio does
   // not inherit the 8-bit quantisation the encoding is about to impose.
@@ -333,7 +347,10 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
   if (!(range > 0)) {
     // A flat model has no relief to carve; everything is the top surface.
     gray.fill(255);
-    for (let i = 0; i < zbuf.length; i++) if (zbuf[i] === -Infinity) emptyCells++;
+    for (let i = 0; i < zbuf.length; i++) {
+      if (zbuf[i] === -Infinity) emptyCells++;
+      else coverage[i] = 1;
+    }
   } else {
     const k = 255 / range;
     // A cell whose top and bottom coincide is a SKIN, not a solid: one surface
@@ -351,6 +368,7 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
         gray[i] = 0; // unmodelled → the base plane → full depth
         continue;
       }
+      coverage[i] = 1;
       const thickness = z - zbot[i];
       if (thickness > skin) {
         carvedSum += z - b.minH;
@@ -370,6 +388,7 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
     widthMM: spanU,
     heightMM: spanV,
     emptyCells,
+    coverage,
     // Every cell contributes the same area, so the cell area cancels and the two
     // height sums are the whole ratio.
     plinthRatio: carvedSum > 0 ? Math.max(0, 1 - spanSum / carvedSum) : 0,

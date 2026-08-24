@@ -14,9 +14,22 @@
  *   from interior holes, filtering out noise specks smaller than `minAreaMM2`.
  * - **World Space Mapping**: Projects pixel coordinates into CAD world coordinates
  *   accounting for entity position, width, height, rotation, and axis flips.
+ *
+ * ## What "solid" means, and why the caller decides
+ *
+ * This module thresholds a byte buffer; it does not know what the bytes MEAN. For
+ * a picture they are luminance and a threshold is the whole question. For an STL
+ * heightfield they are HEIGHT, and `gray > 0` reads "above the base plane", which
+ * is not the same thing as "part of the model": a mesh that spans its own
+ * bounding box — a plaque on a backing slab, any closed solid — is above the base
+ * plane everywhere, and thresholding it yields the bounding rectangle. The
+ * silhouette that case needs is {@link Heightfield.coverage}, which is a 0/1
+ * buffer and so traces through this same entry point at threshold 1.
  */
 
 import type { Vec2 } from "../core/vec2";
+import { pointInPolygon } from "./loops";
+import { signedArea } from "./offset";
 
 export interface TraceOptions {
   /** Threshold value (0..255). STL heightfields default to 1 (modeled area vs base plane). */
@@ -42,6 +55,25 @@ export interface TracedLoop {
   areaMM2: number;
   /** Whether this loop is an outer boundary (true) or an inner hole (false). */
   isOuter: boolean;
+}
+
+/**
+ * The smoothing tolerance to use for an image of a given pixel pitch, in mm.
+ *
+ * A pixel grid can only describe a boundary to within one cell, so a staircase
+ * step of pitch `p` sits `p/2` off the chord that spans it. A tolerance below
+ * that cannot remove a single step: RDP keeps every one of them and returns the
+ * raw staircase. A fixed default is therefore wrong at every resolution but one —
+ * at the 0.30 mm/sample a 305 mm model imports at, a "0.1 mm" default is three
+ * times too fine to do anything at all, and the control appears inert.
+ *
+ * One whole cell is twice the staircase deviation: stair steps go, and any
+ * feature at least two cells across survives, which is the finest thing the grid
+ * genuinely resolved in the first place.
+ */
+export function defaultSmoothingTolMM(widthMM: number, imgWidth: number): number {
+  if (!(widthMM > 0) || !(imgWidth > 0)) return 0.1;
+  return widthMM / imgWidth;
 }
 
 /**
@@ -82,7 +114,12 @@ export function suggestThreshold(gray: Uint8Array, isHeightfield = false): numbe
     }
   }
 
-  return bestThreshold;
+  // Otsu's `t` is the last level of the BACKGROUND class — the split sits between
+  // t and t+1. The tracer's test is `value >= threshold`, so returning t puts the
+  // background's own level on the solid side and every pixel in the image passes:
+  // the "outline" is then the image's bounding rectangle, from a control labelled
+  // Auto. Returning the first foreground level is what `>=` is asking for.
+  return Math.min(255, bestThreshold + 1);
 }
 
 /**
@@ -326,24 +363,76 @@ function chainSegments(segments: Segment[]): Vec2[][] {
 // Ramer-Douglas-Peucker (RDP) Polygon Simplification
 // ---------------------------------------------------------------------------
 
+/**
+ * RDP over a CLOSED ring.
+ *
+ * `rdpSection` keeps its two endpoints unconditionally, which on an open chain is
+ * correct and on a ring is a trap: the chain starts wherever the raster scan
+ * happened to find its first boundary segment, so those retained endpoints are
+ * arbitrary points that may sit in the middle of a straight edge. A traced 2×2
+ * square came back with five vertices, one of them mid-edge, for exactly that
+ * reason — and the delivered test asserted `4..6` vertices rather than 4, which
+ * is the bug wearing the test as a disguise.
+ *
+ * Rotating the ring to start at its lexicographic minimum fixes it at the source:
+ * an extreme point is a genuine corner of the hull on any polygon, so pinning it
+ * costs nothing. Closing the ring back onto that same point makes BOTH mandatory
+ * endpoints the same real corner, leaving only the split vertex to check.
+ */
 function simplifyRDP(points: Vec2[], tol: number): Vec2[] {
   if (points.length <= 3) return points;
 
-  let maxD = 0;
-  let splitIdx = Math.floor(points.length / 2);
+  let startIdx = 0;
   for (let i = 1; i < points.length; i++) {
-    const d = Math.hypot(points[i].x - points[0].x, points[i].y - points[0].y);
+    const p = points[i];
+    const b = points[startIdx];
+    if (p.x < b.x || (p.x === b.x && p.y < b.y)) startIdx = i;
+  }
+  const ring = startIdx === 0 ? points : [...points.slice(startIdx), ...points.slice(0, startIdx)];
+  const closed = [...ring, ring[0]];
+
+  let maxD = 0;
+  let splitIdx = Math.floor(closed.length / 2);
+  for (let i = 1; i < closed.length - 1; i++) {
+    const d = Math.hypot(closed[i].x - closed[0].x, closed[i].y - closed[0].y);
     if (d > maxD) {
       maxD = d;
       splitIdx = i;
     }
   }
 
-  const half1 = rdpSection(points.slice(0, splitIdx + 1), tol);
-  const half2 = rdpSection(points.slice(splitIdx), tol);
+  const half1 = rdpSection(closed.slice(0, splitIdx + 1), tol);
+  const half2 = rdpSection(closed.slice(splitIdx), tol);
 
-  const combined = half1.concat(half2.slice(1));
-  return combined;
+  // `.slice(0, -1)` drops the repeated closing point: a PolylineEntity marked
+  // `closed` supplies that edge itself, and a duplicate vertex there is a
+  // zero-length segment for every consumer downstream.
+  return dropCollinear(half1.concat(half2.slice(1)).slice(0, -1), tol);
+}
+
+/**
+ * Drop vertices that sit within `tol` of the chord between their neighbours,
+ * wrapping across the seam. The split vertex is the one point `simplifyRDP` still
+ * pins unconditionally; on a ring whose neighbours are collinear it is redundant,
+ * and nothing downstream can tell it was ever meant to be there.
+ */
+function dropCollinear(pts: Vec2[], tol: number): Vec2[] {
+  let ring = pts;
+  while (ring.length > 3) {
+    const n = ring.length;
+    let victim = -1;
+    for (let i = 0; i < n; i++) {
+      const prev = ring[(i - 1 + n) % n];
+      const next = ring[(i + 1) % n];
+      if (perpendicularDist(ring[i], prev, next) <= tol) {
+        victim = i;
+        break;
+      }
+    }
+    if (victim < 0) break;
+    ring = ring.filter((_, i) => i !== victim);
+  }
+  return ring;
 }
 
 function rdpSection(pts: Vec2[], tol: number): Vec2[] {
@@ -384,32 +473,6 @@ function perpendicularDist(p: Vec2, lineA: Vec2, lineB: Vec2): number {
 // ---------------------------------------------------------------------------
 // Geometry, Area & Containment Helpers
 // ---------------------------------------------------------------------------
-
-/** Signed polygon area using the shoelace formula. Positive = CCW, Negative = CW. */
-export function signedArea(pts: Vec2[]): number {
-  let area = 0;
-  const n = pts.length;
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    area += pts[i].x * pts[j].y - pts[j].x * pts[i].y;
-  }
-  return area / 2;
-}
-
-/** Standard ray-casting point-in-polygon test. */
-export function pointInPolygon(p: Vec2, poly: Vec2[]): boolean {
-  let inside = false;
-  const n = poly.length;
-  for (let i = 0, j = n - 1; i < n; j = i++) {
-    const xi = poly[i].x,
-      yi = poly[i].y;
-    const xj = poly[j].x,
-      yj = poly[j].y;
-    const intersect = yi > p.y !== yj > p.y && p.x < ((xj - xi) * (p.y - yi)) / (yj - yi) + xi;
-    if (intersect) inside = !inside;
-  }
-  return inside;
-}
 
 /** Find a representative point strictly inside the polygon for containment testing. */
 function findRepresentativePoint(pts: Vec2[]): Vec2 {
