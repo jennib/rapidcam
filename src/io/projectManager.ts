@@ -58,6 +58,12 @@ import { track } from "../analytics";
 
 export interface ProjectManagerCallbacks {
   onDocumentChange: () => void;
+  /**
+   * The unsaved-changes flag changed. Saving does not touch the document, so
+   * the chrome's `doc.onChange` refresh never hears about it — see
+   * {@link ProjectManager.notifyDirtyChanged}.
+   */
+  onDirtyChanged: () => void;
   onSolve: () => void;
   onFitView: () => void;
   onCloseEditors: () => void;
@@ -103,16 +109,35 @@ export class ProjectManager {
     document.title = this.isDirty ? `● ${name} — RapidCAM` : `${name} — RapidCAM`;
   }
 
+  /**
+   * Every sink of "is there unsaved work", in one place.
+   *
+   * There are two — the browser tab and the top bar's name readout — and only
+   * the tab was ever told. The top bar renders its `●` on `doc.onChange`, and a
+   * save changes no document, so after a successful save-in-place the marker
+   * sat there saying "unsaved" until the next edit happened to repaint it. With
+   * no picker to see either (that is what saving in place MEANS), the whole
+   * visible result of Ctrl+S was: nothing. It read as a save that failed.
+   *
+   * So the setters below do not call `updateTitle` directly. They announce the
+   * fact, and this is the list of who needs to hear it — which is the shape
+   * that stops the next sink from being the one nobody wires up.
+   */
+  private notifyDirtyChanged(): void {
+    this.updateTitle();
+    this.cb.onDirtyChanged();
+  }
+
   markDirty(): void {
     if (this.isDocumentLoading) return;
     if (this.isDirty) return;
     this.isDirty = true;
-    this.updateTitle();
+    this.notifyDirtyChanged();
   }
 
   markClean(): void {
     this.isDirty = false;
-    this.updateTitle();
+    this.notifyDirtyChanged();
   }
 
   // --- history ---
@@ -265,58 +290,83 @@ export class ProjectManager {
     });
   }
 
+  /**
+   * Write the project, re-using the open file if there is one.
+   *
+   * Once a file has been chosen, this asks nothing and shows nothing: it
+   * overwrites that file, exactly as Save does in AutoCAD, Fusion, LightBurn
+   * and Vectric. The only thing that says it worked is the `●` clearing beside
+   * the project name — which is why {@link notifyDirtyChanged} exists, and why
+   * the menu row is "Save" and not "Save…". An ellipsis promises a dialog, and
+   * this deliberately does not open one after the first save.
+   *
+   * {@link fileSaveAs} is the way to write somewhere else.
+   */
   async fileSave(): Promise<void> {
-    if ("showSaveFilePicker" in window) {
-      if (this.currentFileHandle) {
-        try {
-          const data = await this.writeToHandle(this.currentFileHandle);
-          pushRecent({ name: this.currentFileName, savedAt: Date.now(), data });
-          dropDraft();
-          this.markClean();
-          track("project_saved");
-          return;
-        } catch (e) {
-          console.error("Save to file handle failed, prompting for a new file:", e);
-        }
-      }
+    if (!("showSaveFilePicker" in window)) return this.saveByDownload();
 
+    if (this.currentFileHandle) {
       try {
-        const handle = await (window as any).showSaveFilePicker({
-          suggestedName: this.currentFileName.endsWith(".rcam")
-            ? this.currentFileName
-            : `${this.currentFileName}.rcam`,
-          types: [
-            {
-              description: "RapidCAM Project (.rcam)",
-              accept: { "application/json": [".rcam"] },
-            },
-          ],
-        });
-        this.currentFileHandle = handle;
-        this.currentFileName = handle.name.replace(/\.rcam$/i, "");
-        const data = await this.writeToHandle(handle);
-        pushRecent({ name: this.currentFileName, savedAt: Date.now(), data });
-        dropDraft();
-        this.markClean();
-        track("project_saved");
+        this.recordSave(await this.writeToHandle(this.currentFileHandle));
         return;
       } catch (e) {
-        if ((e as Error).name === "AbortError") return;
-        // Anything else used to fall through to the Firefox/Safari branch below,
-        // silently swapping a save-to-file for a browser download — the user was
-        // told nothing and their handle was quietly abandoned. Say so and stop;
-        // a save that did not happen must never look like one that did.
-        console.error("Save failed:", e);
-        showError(
-          `Could not save “${this.currentFileName}”: ${(e as Error).message}. ` +
-            "Try File → Save As.",
-        );
-        return;
+        console.error("Save to file handle failed, prompting for a new file:", e);
       }
     }
+    await this.saveToNewFile();
+  }
 
-    // Fallback for browsers without showSaveFilePicker (Firefox, Safari) — for
-    // them this IS Save As, so it gets a real dialog rather than native prompt().
+  /**
+   * Always ask where to write, even when a file is already open.
+   *
+   * The counterpart to the silence above: it is how you write a second copy,
+   * rename the project, or recover after the grant on the open file is gone
+   * for good. Ctrl+Shift+S, per every application that has both.
+   */
+  async fileSaveAs(): Promise<void> {
+    if (!("showSaveFilePicker" in window)) return this.saveByDownload();
+    await this.saveToNewFile();
+  }
+
+  /** Pick a file, adopt it as the open one, write it. */
+  private async saveToNewFile(): Promise<void> {
+    try {
+      const handle = await (window as any).showSaveFilePicker({
+        suggestedName: this.currentFileName.endsWith(".rcam")
+          ? this.currentFileName
+          : `${this.currentFileName}.rcam`,
+        types: [
+          {
+            description: "RapidCAM Project (.rcam)",
+            accept: { "application/json": [".rcam"] },
+          },
+        ],
+      });
+      // Name first: `writeToHandle` serializes `currentFileName` INTO the file,
+      // so adopting the picked name after the write would bake the old one in.
+      this.currentFileHandle = handle;
+      this.currentFileName = handle.name.replace(/\.rcam$/i, "");
+      this.recordSave(await this.writeToHandle(handle));
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+      // Anything else used to fall through to `saveByDownload`, silently
+      // swapping a save-to-file for a browser download — the user was
+      // told nothing and their handle was quietly abandoned. Say so and stop;
+      // a save that did not happen must never look like one that did.
+      console.error("Save failed:", e);
+      showError(
+        `Could not save “${this.currentFileName}”: ${(e as Error).message}. ` +
+          "Try File → Save As.",
+      );
+    }
+  }
+
+  /**
+   * Fallback for browsers without `showSaveFilePicker` (Firefox, Safari): they
+   * cannot write in place at all, so every save there is a download, and Save
+   * and Save As are necessarily the same act.
+   */
+  private async saveByDownload(): Promise<void> {
     const name = await promptDialog({
       title: "Save As",
       label: "File name",
@@ -327,6 +377,14 @@ export class ProjectManager {
     this.currentFileName = name || "Untitled";
     this.currentFileHandle = null;
     saveFile(this.doc, this.currentFileName);
+    dropDraft();
+    this.markClean();
+    track("project_saved");
+  }
+
+  /** Everything a successful write to `currentFileName` implies. */
+  private recordSave(data: RcamFile): void {
+    pushRecent({ name: this.currentFileName, savedAt: Date.now(), data });
     dropDraft();
     this.markClean();
     track("project_saved");

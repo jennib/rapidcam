@@ -102,7 +102,12 @@ export class TopBar {
     this.host.appendChild(fullscreenBtn);
   }
 
-  private refresh(): void {
+  /**
+   * Repaint the readouts. Called on every document change, and by the app when
+   * the unsaved marker changes without the document doing so — which is what a
+   * save is.
+   */
+  refresh(): void {
     this.undoBtn.disabled = !this.cb.canUndo();
     this.redoBtn.disabled = !this.cb.canRedo();
     this.renderName();

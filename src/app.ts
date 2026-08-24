@@ -128,6 +128,12 @@ export class App {
   private tools: ToolManager;
   private statusBar: StatusBar;
   private designTree: DesignTreePanel;
+  /**
+   * Optional because it is built after the ProjectManager that can ask it to
+   * repaint — anything that clears the unsaved marker before the chrome exists
+   * is already reflected by the top bar's own first render.
+   */
+  private topBar?: TopBar;
   private contextMenu = new ContextMenu();
 
   private currentSnap: SnapResult["snap"] = null;
@@ -226,6 +232,11 @@ export class App {
 
     this.project = new ProjectManager(this.doc, {
       onDocumentChange: () => this.requestRender(),
+      // A save clears the unsaved marker without touching the document, so the
+      // top bar's own `doc.onChange` refresh never fires for it. Constructed
+      // after this callback is defined, never called before — the field is set
+      // in the same constructor, below.
+      onDirtyChanged: () => this.topBar?.refresh(),
       onSolve: () => this.runSolve(),
       onFitView: () => this.fitView(),
       onCloseEditors: () => {
@@ -306,7 +317,7 @@ export class App {
       onDeleteSelection: () => void this.deleteSelected(),
     });
     new ToolPalette(dom.palette, this.tools, () => this.designTree.toggle());
-    new TopBar(dom.topbar, this.doc, {
+    this.topBar = new TopBar(dom.topbar, this.doc, {
       onUndo: () => this.project.undoRedo("undo"),
       onRedo: () => this.project.undoRedo("redo"),
       canUndo: () => this.project.history.canUndo,
@@ -322,7 +333,8 @@ export class App {
         onNew: () => this.project.fileNew(),
         onStartScreen: () => this.openStartScreen(true),
         onOpen: () => this.project.fileOpen(),
-        onSave: () => this.project.fileSave(),
+        onSave: () => void this.project.fileSave(),
+        onSaveAs: () => void this.project.fileSaveAs(),
         onCopyFile: () => this.project.copyFileToClipboard(),
         onShareLink: () => {
           void this.project.copyShareLink();
@@ -751,6 +763,7 @@ export class App {
       fileNew: () => this.project.fileNew(),
       fileOpen: () => void this.project.fileOpen(),
       fileSave: () => void this.project.fileSave(),
+      fileSaveAs: () => void this.project.fileSaveAs(),
       toggleDesignTree: () => this.designTree.toggle(),
       showHelp: () => showHelpDialog(),
       showShortcuts: () => showShortcutOverlay(),

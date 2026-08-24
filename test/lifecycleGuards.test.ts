@@ -18,6 +18,7 @@ function manager(): ProjectManager {
   const doc = new CADDocument({ width: 200, height: 200 }, "mm");
   const pm = new ProjectManager(doc, {
     onDocumentChange: () => {},
+    onDirtyChanged: () => {},
     onSolve: () => {},
     onFitView: () => {},
     onCloseEditors: () => {},
