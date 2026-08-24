@@ -382,20 +382,37 @@ export function createInitialOpState(
 }
 
 export class OpDialogEvents {
-  private updateVBitHintListeners: Array<() => void> = [];
+  private cutGeometryChangedListeners: Array<() => void> = [];
   private setToolTypeListeners: Array<(t: ToolType) => void> = [];
   private toolTypeChangedListeners: Array<(t: ToolType) => void> = [];
   private refreshBeamLayerListeners: Array<() => void> = [];
 
-  public onUpdateVBitHint(fn: () => void): () => void {
-    this.updateVBitHintListeners.push(fn);
+  /**
+   * The geometry a derived readout is computed FROM has changed — the bit
+   * (diameter, V angle, tip, or a whole library tool loaded) or the cut depth.
+   *
+   * Every subscriber turns that geometry into a number it shows the user: the
+   * V-bit's effective cut width, a chamfer's width, the halftone row pitch and
+   * relief cut-time estimate, an inlay's clearance, and what a tab width
+   * actually leaves standing. None of them can recompute on their own, because
+   * the fields they read live in a different section.
+   *
+   * It was called `onUpdateVBitHint` for as long as the V-bit hint was its only
+   * subscriber, which stopped being true three readouts ago. The name mattered:
+   * a signal that reads as "refresh that one hint" does not invite you to fire
+   * it when you edit the ball tip, and for a while nothing did — so the halftone
+   * pitch and the cut-time estimate went on showing the previous bit's numbers.
+   * Fire this from ANY field that feeds a cross-section readout.
+   */
+  public onCutGeometryChanged(fn: () => void): () => void {
+    this.cutGeometryChangedListeners.push(fn);
     return () => {
-      this.updateVBitHintListeners = this.updateVBitHintListeners.filter((l) => l !== fn);
+      this.cutGeometryChangedListeners = this.cutGeometryChangedListeners.filter((l) => l !== fn);
     };
   }
 
-  public emitUpdateVBitHint(): void {
-    for (const fn of this.updateVBitHintListeners) fn();
+  public emitCutGeometryChanged(): void {
+    for (const fn of this.cutGeometryChangedListeners) fn();
   }
 
   public onSetToolType(fn: (t: ToolType) => void): () => void {

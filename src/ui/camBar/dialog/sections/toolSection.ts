@@ -184,10 +184,10 @@ export function buildToolSection(
     () => state.diameter,
     (v) => {
       state.diameter = v;
-      events.emitUpdateVBitHint();
+      events.emitCutGeometryChanged();
     },
     "len",
-    { onFork: fork, onChange: () => events.emitUpdateVBitHint(), help: CAM_TERMS.diameter },
+    { onFork: fork, onChange: () => events.emitCutGeometryChanged(), help: CAM_TERMS.diameter },
   );
   const vAngleRow = paramRow(
     doc,
@@ -197,10 +197,10 @@ export function buildToolSection(
     () => state.vAngle,
     (v) => {
       state.vAngle = v;
-      events.emitUpdateVBitHint();
+      events.emitCutGeometryChanged();
     },
     undefined,
-    { onFork: fork, onChange: () => events.emitUpdateVBitHint(), help: CAM_TERMS.vAngle },
+    { onFork: fork, onChange: () => events.emitCutGeometryChanged(), help: CAM_TERMS.vAngle },
   );
   const tipAngleRow = paramRow(
     doc,
@@ -210,9 +210,10 @@ export function buildToolSection(
     () => state.tipAngle,
     (v) => {
       state.tipAngle = v;
+      events.emitCutGeometryChanged();
     },
     undefined,
-    { onFork: fork },
+    { onFork: fork, onChange: () => events.emitCutGeometryChanged() },
   );
   const tipRow = paramRow(
     doc,
@@ -222,9 +223,15 @@ export function buildToolSection(
     () => state.tipDiameter,
     (v) => {
       state.tipDiameter = v;
+      // The tip is bit geometry like the angle and the diameter beside it: the
+      // halftone row pitch, the relief cut-time estimate and the tapered
+      // ball-nose's own cut width are all computed from it. Without this the
+      // readouts kept showing the previous bit's numbers after a tip edit —
+      // which is exactly what the old `onUpdateVBitHint` name made easy to miss.
+      events.emitCutGeometryChanged();
     },
     "len",
-    { onFork: fork },
+    { onFork: fork, onChange: () => events.emitCutGeometryChanged() },
   );
   const spindleRow = paramRow(
     doc,
@@ -319,7 +326,7 @@ export function buildToolSection(
     plungeRow.setValue(t.plungeRate);
     safeZRow.setValue(t.safeZ);
     updateToolTypeVisibility();
-    events.emitUpdateVBitHint();
+    events.emitCutGeometryChanged();
     // Picking a library tool sets the select's value directly, which fires no
     // `change` — so the notification has to be sent by hand or sections gated on
     // the tool type miss the library route entirely.
@@ -338,7 +345,7 @@ export function buildToolSection(
       tipRow.setValue(state.tipDiameter);
     }
     updateToolTypeVisibility();
-    events.emitUpdateVBitHint();
+    events.emitCutGeometryChanged();
     events.emitToolTypeChanged(state.toolType);
   });
 

@@ -541,6 +541,36 @@ describe("Add-Toolpath dialog: the cusp calculator", () => {
     expect(parseFloat(input(dialog, "Cusp height").value)).toBeCloseTo(0.015, 3);
   });
 
+  /**
+   * A tapered ball-nose's BALL TIP is the radius the cusp is computed from, so
+   * the tip field is bit geometry exactly like the diameter beside it. It was
+   * the one such field that notified nobody when it changed — the cross-section
+   * signal was named `onUpdateVBitHint` back when the V-bit hint was its only
+   * subscriber, and a name that reads as "refresh that one hint" does not invite
+   * you to fire it from the tip row. The cusp (and the halftone pitch and the
+   * cut-time estimate, which ride the same signal) went on quoting the previous
+   * bit until something else happened to refresh them.
+   */
+  test("editing the ball tip refreshes the cusp — the tip is bit geometry too", () => {
+    const dialog = reliefDialog(6);
+    const toolType = row(dialog, "Tool Type").querySelector("select") as HTMLSelectElement;
+    toolType.value = "tapered-ball-nose";
+    toolType.dispatchEvent(new Event("change"));
+
+    const tip = input(dialog, "Ball Tip");
+    tip.value = "3";
+    tip.dispatchEvent(new Event("change"));
+    const wide = parseFloat(input(dialog, "Cusp height").value);
+
+    tip.value = "0.5";
+    tip.dispatchEvent(new Event("change"));
+    const narrow = parseFloat(input(dialog, "Cusp height").value);
+
+    // A smaller ball leaves a TALLER ridge at the same stepover. If the tip row
+    // notified nobody, both reads would be the same stale number.
+    expect(narrow).toBeGreaterThan(wide);
+  });
+
   test("typing a cusp drives the stepover, and it follows the bit", () => {
     const dialog = reliefDialog(6);
     const cusp = input(dialog, "Cusp height");

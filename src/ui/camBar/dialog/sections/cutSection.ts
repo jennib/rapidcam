@@ -48,13 +48,13 @@ export function buildCutSection(
     () => state.depth,
     (v) => {
       state.depth = v;
-      events.emitUpdateVBitHint();
+      events.emitCutGeometryChanged();
       updateReliefEstimate();
     },
     "len",
     {
       onChange: () => {
-        events.emitUpdateVBitHint();
+        events.emitCutGeometryChanged();
         updateReliefEstimate();
       },
     },
@@ -840,7 +840,7 @@ export function buildCutSection(
   cutSec.appendChild(sharpenRow);
   updateChamHint();
 
-  events.onUpdateVBitHint(() => {
+  events.onCutGeometryChanged(() => {
     updateVBitHint();
     updateChamHint();
     // The halftone screen is derived from the SAME bit geometry — angle, tip and
@@ -999,7 +999,7 @@ export function buildCutSection(
     if ((state.combo === "chamfer" || state.combo === "vcarve") && state.toolType !== "v-bit") {
       events.emitSetToolType("v-bit");
     }
-    events.emitUpdateVBitHint();
+    events.emitCutGeometryChanged();
   };
 
   updateVBitHint();
