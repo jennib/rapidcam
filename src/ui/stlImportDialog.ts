@@ -212,8 +212,8 @@ export function openSTLImportDialog(
     outlineWrap.style.cursor = hasSilhouette ? "pointer" : "default";
     outlineWrap.style.opacity = hasSilhouette ? "1" : "0.5";
     outlineCb.checked = hasSilhouette && wantOutline;
-    outlineOut.textContent = hasSilhouette
-      ? ""
+    outlineText.textContent = hasSilhouette
+      ? "Trace the perimeter for a Profile cutout"
       : "This model fills its whole footprint — there is no perimeter to trace.";
 
     const zRange = hf.zMaxMM - hf.zMinMM;
@@ -252,11 +252,13 @@ export function openSTLImportDialog(
   const outlineWrap = document.createElement("label");
   outlineWrap.style.cssText = "display:flex; align-items:center; gap:6px; cursor:pointer;";
   const outlineText = document.createElement("span");
-  outlineText.textContent = "Trace the perimeter for a Profile cutout";
   outlineWrap.append(outlineCb, outlineText);
-  const outlineOut = row("Cutout outline", outlineWrap);
-  // The explanation needs to wrap when it fires; the size/depth readouts must not.
-  outlineOut.style.whiteSpace = "normal";
+  // The readout column stays empty on this row. Putting the explanation there
+  // overlaps it onto the checkbox's own caption: `row()` gives the control
+  // `flex: 1 1 auto; min-width: 0`, so a wrapping readout squeezes the caption
+  // into a narrow column and then prints across it. One string in one place
+  // instead — the caption IS the explanation when there is one.
+  row("Cutout outline", outlineWrap);
 
   const ftr = document.createElement("div");
   ftr.className = "tp-dialog-footer";
