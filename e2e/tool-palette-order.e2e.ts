@@ -16,7 +16,20 @@
  *
  * The separators are part of the pin on purpose: they are group boundaries,
  * and a group boundary is exactly the kind of positional fact that goes wrong
- * silently when the order changes underneath it.
+ * silently when the order changes underneath it. They used to come from
+ * `SEP_AFTER = new Set(["select", "bezier"])` in toolPalette.ts, which names a
+ * boundary by whichever tool happens to sit last in it — so it meant something
+ * different the moment the table was reordered, without that file changing.
+ * They now derive from each row's `group`, which moved two dividers:
+ *
+ *  - Text joins the drawing tools, where app.ts's `// drawing` comment had
+ *    always filed it, instead of sitting below the divider with dimension and
+ *    modify. It creates geometry; it belongs there.
+ *  - A third divider appears between Measure and Offset, so the dimension and
+ *    modify bands are no longer run together.
+ *
+ * No tool changed position. That was checked by running this spec against the
+ * old expectation after the move: the only diff was the two dividers.
  */
 import { test, expect, waitForApp, APP_URL } from "./appFixture";
 
@@ -54,10 +67,11 @@ test("the palette renders every tool, in registration order, with its group divi
     "Polyline (P)",
     "Polygon (N)",
     "Bezier (B)",
-    "|",
     "Text",
+    "|",
     "Dimension (D)",
     "Measure (I)",
+    "|",
     "Offset (O)",
     "Fillet (F)",
     "Chamfer",

@@ -55,40 +55,20 @@ import {
 } from "./shell/commands";
 import { SolveCoordinator, type SolveSinks } from "./shell/solveCoordinator";
 import type { EntityStatusMap, PinMap } from "./solver/solver";
-import { ArcTool } from "./tools/arcTool";
-import { BezierTool } from "./tools/bezierTool";
 import type { CenterAxis } from "./tools/centerCommand";
-import { ChamferTool } from "./tools/chamferTool";
-import { CircleTool } from "./tools/circleTool";
-import { DimensionTool } from "./tools/dimensionTool";
-import { ExtendTool } from "./tools/extendTool";
-import { FilletTool } from "./tools/filletTool";
-import { LineTool } from "./tools/lineTool";
-import { MeasureTool } from "./tools/measureTool";
-import { MirrorTool } from "./tools/mirrorTool";
-import { OffsetTool } from "./tools/offsetTool";
-import { PolygonTool } from "./tools/polygonTool";
-import { PolylineTool } from "./tools/polylineTool";
-import { RectTool } from "./tools/rectTool";
-import { RotateTool } from "./tools/rotateTool";
-import { ScaleTool } from "./tools/scaleTool";
 import {
   computeTransformBox,
   meanDeviation,
   pickConstraintAt,
-  SelectTool,
   selectionSnapPositions,
 } from "./tools/selectTool";
-import { TOOL_HINTS, TOOL_SHORTCUTS } from "./tools/shortcuts";
-import { SlotTool } from "./tools/slotTool";
-import { TextTool } from "./tools/textTool";
+import { createTools, TOOL_HINTS, TOOL_SHORTCUTS } from "./tools/shortcuts";
 import {
   ToolManager,
   type ToolPointerEvent,
   type TypeToDrawField,
   type TypeToDrawHandlers,
 } from "./tools/tool";
-import { TrimTool } from "./tools/trimTool";
 import { AlignBar } from "./ui/alignBar";
 import { CamBar } from "./ui/camBar";
 import { ConstraintBar } from "./ui/constraintBar";
@@ -304,31 +284,12 @@ export class App {
         notify: (msg) => this.statusBar.flash(msg),
         setHint: (text) => this.statusBar.setHint(text ?? TOOL_HINTS[this.tools.active.id] ?? ""),
       },
-      [
-        new SelectTool(),
-        // drawing
-        new LineTool(),
-        new RectTool(),
-        new CircleTool(),
-        new ArcTool(),
-        new SlotTool(),
-        new PolylineTool(),
-        new PolygonTool(),
-        new BezierTool(),
-        new TextTool(),
-        // dimension
-        new DimensionTool(),
-        new MeasureTool(),
-        // modify
-        new OffsetTool(),
-        new FilletTool(),
-        new ChamferTool(),
-        new TrimTool(),
-        new ExtendTool(),
-        new MirrorTool(),
-        new RotateTool(),
-        new ScaleTool(),
-      ],
+      // Every tool, in palette order, from the one table that also holds
+      // their shortcuts, hints, groups and help entries. This used to be a
+      // literal array of `new XTool()` calls that nothing kept in step with
+      // that table — appending here was all it took to ship a tool with no
+      // shortcut and no help. There is no array to append to now.
+      createTools(),
       "select",
     );
 

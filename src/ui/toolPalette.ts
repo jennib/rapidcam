@@ -1,11 +1,8 @@
 /** Left-hand tool palette. Builds a button per tool and reflects the active one. */
 
 import type { ToolManager } from "../tools/tool";
-import { shortcutForTool } from "../tools/shortcuts";
+import { shortcutForTool, TOOL_GROUP_ENDS } from "../tools/shortcuts";
 import { ICONS } from "../tools/icons";
-
-// Tool IDs after which a visual separator is inserted.
-const SEP_AFTER = new Set(["select", "bezier"]);
 
 export class ToolPalette {
   private buttons = new Map<string, HTMLButtonElement>();
@@ -39,7 +36,10 @@ export class ToolPalette {
       btn.addEventListener("click", () => manager.activate(tool.id));
       host.appendChild(btn);
       this.buttons.set(tool.id, btn);
-      if (SEP_AFTER.has(tool.id)) {
+      // Group boundaries come from each tool's `group` in the registry, not
+      // from a list of ids here — a list here would name a boundary by its
+      // last member and quietly mean something else after a reorder.
+      if (TOOL_GROUP_ENDS.has(tool.id)) {
         const sep = document.createElement("div");
         sep.className = "tool-sep";
         host.appendChild(sep);
