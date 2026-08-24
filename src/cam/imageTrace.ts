@@ -77,6 +77,23 @@ export function defaultSmoothingTolMM(widthMM: number, imgWidth: number): number
 }
 
 /**
+ * The tolerance for tracing a CONSERVATIVE mask — `Heightfield.coverage`.
+ *
+ * That mask marks every cell a triangle touches, not just those whose centre it
+ * covers, so it errs outward by up to a whole cell by construction. One pitch is
+ * enough for the sampling staircase alone and therefore preserves that rim as if
+ * it were detail: measured on a 40mm dome, 388 vertices at one pitch against 139
+ * at one and a half, describing the same outline to within 0.2mm² of area.
+ *
+ * Derived from {@link defaultSmoothingTolMM} rather than written out, so the two
+ * cannot drift apart. Do not raise it much further — at three pitches the dome's
+ * outline broke into two loops.
+ */
+export function coverageSmoothingTolMM(widthMM: number, imgWidth: number): number {
+  return 1.5 * defaultSmoothingTolMM(widthMM, imgWidth);
+}
+
+/**
  * Suggest an optimal threshold for an image.
  * - STL Heightfields: 1 (isolates any modeled depth from unmodelled 0 base plane).
  * - General Bitmaps: Otsu's bimodal threshold method.

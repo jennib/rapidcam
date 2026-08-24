@@ -46,7 +46,13 @@
  * which is the most useful thing it does.
  */
 
-import { type Heightfield, PLINTH_WARN, stlHeightfield, type UpAxis } from "../cam/stlHeightfield";
+import {
+  type Heightfield,
+  hasSilhouette,
+  PLINTH_WARN,
+  stlHeightfield,
+  type UpAxis,
+} from "../cam/stlHeightfield";
 import { type STLMesh, suggestUnitScale } from "../io/stlImport";
 import { registerModal } from "./modal";
 
@@ -200,19 +206,18 @@ export function openSTLImportDialog(
       `side, try another up axis.`;
 
     // A cutout perimeter only exists where the model does NOT fill its own
-    // bounding box, and `emptyCells` is exactly that count — cells no triangle
-    // covered. A closed solid, or a relief on a full-footprint backing slab, has
-    // none, and the only outline tracing can return for it is the bounding
+    // bounding box. A closed solid, or a relief on a full-footprint backing slab,
+    // has none, and the only outline tracing can return for it is the bounding
     // rectangle. Offering the option there produces a stray rectangle the user
     // then has to notice and delete, so the option is withdrawn and says why.
     // Follows the up axis for the same reason the plinth warning does: the same
     // mesh has a silhouette from one direction and none from another.
-    const hasSilhouette = hf.emptyCells > 0;
-    outlineCb.disabled = !hasSilhouette;
-    outlineWrap.style.cursor = hasSilhouette ? "pointer" : "default";
-    outlineWrap.style.opacity = hasSilhouette ? "1" : "0.5";
-    outlineCb.checked = hasSilhouette && wantOutline;
-    outlineText.textContent = hasSilhouette
+    const hasSil = hasSilhouette(hf);
+    outlineCb.disabled = !hasSil;
+    outlineWrap.style.cursor = hasSil ? "pointer" : "default";
+    outlineWrap.style.opacity = hasSil ? "1" : "0.5";
+    outlineCb.checked = hasSil && wantOutline;
+    outlineText.textContent = hasSil
       ? "Trace the perimeter for a Profile cutout"
       : "This model fills its whole footprint — there is no perimeter to trace.";
 

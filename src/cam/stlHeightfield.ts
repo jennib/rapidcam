@@ -133,7 +133,12 @@ export interface Heightfield {
   /** Cells no triangle covered. They encode as `zMin`, i.e. full depth. */
   emptyCells: number;
   /**
-   * The model's SILHOUETTE: 1 where a triangle covered the cell, 0 where none did.
+   * The model's SILHOUETTE: 1 where a triangle TOUCHES the cell, 0 where none does.
+   *
+   * Conservative on purpose, and not the same test as `gray > 0`. A height is a
+   * point sample and takes the cell centre; a silhouette is about the cell's
+   * whole square, because a feature thinner than one cell — the last few mm of a
+   * blade — hits no centre at all and would vanish from the outline.
    * Parallel to {@link gray}, and the only place that distinction survives — the
    * encoding collapses an unmodelled cell and a real surface sitting at `zMin`
    * onto the same byte 0, so `gray > 0` is "above the base plane", NOT "part of
@@ -239,6 +244,75 @@ export interface Heightfield {
 export const PLINTH_WARN = 0.1;
 
 /**
+ * Whether this model has a perimeter to trace: any cell no triangle touches.
+ *
+ * The one place that question is answered, because it is asked on two surfaces —
+ * the import dialog offers or withdraws the cutout checkbox, and the placement
+ * decides whether to trace — and `emptyCells` is NOT the same test. That count
+ * comes from the centre-sampled z-buffer; this reads the conservative mask the
+ * trace itself consumes, so the offer and the result cannot disagree.
+ */
+export function hasSilhouette(hf: Pick<Heightfield, "coverage">): boolean {
+  for (const v of hf.coverage) if (v === 0) return true;
+  return false;
+}
+
+/**
+ * Mark every grid cell a segment passes through (Amanatides–Woo traversal).
+ *
+ * This is what puts the tip back on a sword. The height test samples the cell
+ * CENTRE, which is right for a height and wrong for a silhouette: a feature
+ * narrower than one cell stops hitting centres and simply is not there. Measured
+ * on a wedge tapering to a point at 0.14mm/cell, the traced outline gave up
+ * 2.38mm short of the tip — exactly where the blade passed 1.02 cells wide — and
+ * the cutout profile then sliced the end off the model.
+ *
+ * Erring OUTWARD by up to a cell is the safe direction for a cutout: the outline
+ * contains all the material, so the profile cuts around the part rather than
+ * through it.
+ */
+function markEdgeCells(
+  mask: Uint8Array,
+  nx: number,
+  ny: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+): void {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  let x = Math.floor(x0);
+  let y = Math.floor(y0);
+  const xEnd = Math.floor(x1);
+  const yEnd = Math.floor(y1);
+  const stepX = dx > 0 ? 1 : -1;
+  const stepY = dy > 0 ? 1 : -1;
+  const tDeltaX = dx !== 0 ? Math.abs(1 / dx) : Number.POSITIVE_INFINITY;
+  const tDeltaY = dy !== 0 ? Math.abs(1 / dy) : Number.POSITIVE_INFINITY;
+  let tMaxX = dx !== 0 ? (dx > 0 ? x + 1 - x0 : x0 - x) / Math.abs(dx) : Number.POSITIVE_INFINITY;
+  let tMaxY = dy !== 0 ? (dy > 0 ? y + 1 - y0 : y0 - y) / Math.abs(dy) : Number.POSITIVE_INFINITY;
+
+  const mark = (): void => {
+    if (x >= 0 && x < nx && y >= 0 && y < ny) mask[y * nx + x] = 1;
+  };
+  mark();
+  // Bounded by the grid diagonal: a traversal cannot visit more cells than that,
+  // and a NaN vertex must not spin here.
+  let guard = nx + ny + 2;
+  while ((x !== xEnd || y !== yEnd) && guard-- > 0) {
+    if (tMaxX < tMaxY) {
+      tMaxX += tDeltaX;
+      x += stepX;
+    } else {
+      tMaxY += tDeltaY;
+      y += stepY;
+    }
+    mark();
+  }
+}
+
+/**
  * Rasterise a parsed STL into a heightfield.
  *
  * Returns a 1×1 field of "no cut" for an empty or degenerate mesh rather than
@@ -279,6 +353,12 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
   // The model's UNDERSIDE at each cell. The gap between this and `zbuf` is the
   // model; everything below it is plinth the cutter can never reach.
   const zbot = new Float32Array(nx * ny).fill(Infinity);
+  // The SILHOUETTE, marked conservatively — see {@link Heightfield.coverage} and
+  // `markEdgeCells`. Separate from `zbuf` because the two answer different
+  // questions: `zbuf` is "how high is the surface at this point", which is a
+  // point sample and rightly a centre test, while this is "is any of the model
+  // here at all", which is about the cell's whole square.
+  const coverage = new Uint8Array(nx * ny);
   const vtx = mesh.vertices;
 
   for (let t = 0; t < mesh.count; t++) {
@@ -293,6 +373,19 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
     let cu = dot(vtx, o + 6, U) * scale,
       cv = dot(vtx, o + 6, V) * scale;
     let ch = dot(vtx, o + 6, H) * scale;
+
+    // Silhouette first, because both guards below skip exactly the triangles the
+    // silhouette needs most. A cell overlaps a triangle if its centre is inside
+    // (the loop further down) or if an edge crosses the cell — and a triangle too
+    // small to catch any centre still has its edges in whatever cell holds it.
+    // `area2 === 0` skips a wall seen edge-on, which on a thin blade IS the
+    // geometry; the bbox test skips anything that falls between two centres,
+    // which is the tapering tip itself.
+    const gx = (u: number) => (u - b.minU) / cw;
+    const gy = (v: number) => (b.maxV - v) / chh;
+    markEdgeCells(coverage, nx, ny, gx(au), gy(av), gx(bu), gy(bv));
+    markEdgeCells(coverage, nx, ny, gx(bu), gy(bv), gx(cu), gy(cv));
+    markEdgeCells(coverage, nx, ny, gx(cu), gy(cv), gx(au), gy(av));
 
     let area2 = (bu - au) * (cv - av) - (bv - av) * (cu - au);
     if (area2 === 0) continue; // edge-on to the tool: contributes no cell centre
@@ -331,6 +424,7 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
         const i = rowBase + c;
         if (z > zbuf[i]) zbuf[i] = z;
         if (z < zbot[i]) zbot[i] = z;
+        coverage[i] = 1;
       }
     }
   }
@@ -338,7 +432,6 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
   // --- encode ---------------------------------------------------------------
   const range = b.maxH - b.minH;
   const gray = new Uint8Array(nx * ny);
-  const coverage = new Uint8Array(nx * ny);
   let emptyCells = 0;
   // Accumulated from the float buffers rather than from `gray`, so the ratio does
   // not inherit the 8-bit quantisation the encoding is about to impose.
@@ -347,10 +440,7 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
   if (!(range > 0)) {
     // A flat model has no relief to carve; everything is the top surface.
     gray.fill(255);
-    for (let i = 0; i < zbuf.length; i++) {
-      if (zbuf[i] === -Infinity) emptyCells++;
-      else coverage[i] = 1;
-    }
+    for (let i = 0; i < zbuf.length; i++) if (zbuf[i] === -Infinity) emptyCells++;
   } else {
     const k = 255 / range;
     // A cell whose top and bottom coincide is a SKIN, not a solid: one surface
@@ -368,7 +458,6 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
         gray[i] = 0; // unmodelled → the base plane → full depth
         continue;
       }
-      coverage[i] = 1;
       const thickness = z - zbot[i];
       if (thickness > skin) {
         carvedSum += z - b.minH;

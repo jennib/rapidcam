@@ -12,7 +12,12 @@
  *   loop. The count is exact now.
  */
 import { describe, expect, it } from "vitest";
-import { defaultSmoothingTolMM, suggestThreshold, traceImageOutline } from "../src/cam/imageTrace";
+import {
+  coverageSmoothingTolMM,
+  defaultSmoothingTolMM,
+  suggestThreshold,
+  traceImageOutline,
+} from "../src/cam/imageTrace";
 import { stlHeightfield } from "../src/cam/stlHeightfield";
 import { parseSTL } from "../src/io/stlImport";
 import { binarySTL, hemisphere, steppedBlock, type Tri } from "./stlFixtures";
@@ -308,7 +313,7 @@ describe("an STL silhouette comes from coverage, not from the height bytes", () 
       {
         threshold: 1,
         mode: "outer",
-        smoothTolMM: defaultSmoothingTolMM(hf.widthMM, hf.width),
+        smoothTolMM: coverageSmoothingTolMM(hf.widthMM, hf.width),
       },
     );
     expect(loops.length).toBe(1);
@@ -319,6 +324,91 @@ describe("an STL silhouette comes from coverage, not from the height bytes", () 
     expect(loops[0].areaMM2).toBeLessThan(hf.widthMM * hf.heightMM * 0.85);
   });
 
+  it("keeps a blade all the way to its point", () => {
+    // The reported defect: the cutout outline sliced the end off a sword that
+    // sticks out past the plaque. Not the trace — the SILHOUETTE stopped there.
+    // A height is a point sample and takes the cell centre, and a feature thinner
+    // than one cell stops hitting centres, so the tapering last few mm of a blade
+    // were simply not in the mask. Measured at 0.14mm/cell, coverage gave up
+    // 2.38mm short of the tip, exactly where the blade passed one cell wide.
+    const len = 60;
+    const wide = 6;
+    const tris: Tri[] = [];
+    const zt = 5;
+    const n = 300;
+    for (let i = 0; i < n; i++) {
+      const xa = (i / n) * len;
+      const xb = ((i + 1) / n) * len;
+      const ha = (xa / len) * (wide / 2);
+      const hb = (xb / len) * (wide / 2);
+      for (const z of [0, zt])
+        tris.push([xa, -ha, z, xb, -hb, z, xb, hb, z], [xa, -ha, z, xb, hb, z, xa, ha, z]);
+      tris.push(
+        [xa, ha, 0, xb, hb, 0, xb, hb, zt],
+        [xa, ha, 0, xb, hb, zt, xa, ha, zt],
+        [xa, -ha, 0, xb, -hb, zt, xb, -hb, 0],
+        [xa, -ha, 0, xa, -ha, zt, xb, -hb, zt],
+      );
+    }
+    // A body at the wide end, so the blade is a protrusion and not the whole model.
+    const v = [
+      [len, -14, 0],
+      [len + 24, -14, 0],
+      [len + 24, 14, 0],
+      [len, 14, 0],
+      [len, -14, zt],
+      [len + 24, -14, zt],
+      [len + 24, 14, zt],
+      [len, 14, zt],
+    ];
+    const q = (a: number, b2: number, c: number, d: number) =>
+      tris.push([...v[a], ...v[b2], ...v[c]], [...v[a], ...v[c], ...v[d]]);
+    q(0, 3, 2, 1);
+    q(4, 5, 6, 7);
+    q(0, 1, 5, 4);
+    q(1, 2, 6, 5);
+    q(2, 3, 7, 6);
+    q(3, 0, 4, 7);
+
+    const hf = field(tris);
+    const pitch = hf.widthMM / hf.width;
+
+    // The mask reaches the point: the very first column carries material.
+    let firstCol = hf.width;
+    for (let x = 0; x < hf.width && firstCol === hf.width; x++)
+      for (let y = 0; y < hf.height; y++)
+        if (hf.coverage[y * hf.width + x]) {
+          firstCol = x;
+          break;
+        }
+    expect(firstCol).toBe(0);
+
+    // Positive control: the CENTRE test — which is what `gray` uses, and what the
+    // silhouette used to use — still loses the tip, so the assertion above is
+    // about the conservative mask and not about the fixture being blunt.
+    let firstGrayCol = hf.width;
+    for (let x = 0; x < hf.width && firstGrayCol === hf.width; x++)
+      for (let y = 0; y < hf.height; y++)
+        if (hf.gray[y * hf.width + x] > 0) {
+          firstGrayCol = x;
+          break;
+        }
+    expect(firstGrayCol * pitch).toBeGreaterThan(pitch * 2);
+
+    // ...and the traced outline carries it through, as ONE loop.
+    const loops = traceImageOutline(
+      hf.coverage,
+      hf.width,
+      hf.height,
+      { position: { x: 0, y: 0 }, widthMM: hf.widthMM, heightMM: hf.heightMM },
+      { threshold: 1, mode: "outer", smoothTolMM: coverageSmoothingTolMM(hf.widthMM, hf.width) },
+    );
+    expect(loops.length).toBe(1);
+    let minX = Number.POSITIVE_INFINITY;
+    for (const p of loops[0].points) if (p.x < minX) minX = p.x;
+    expect(minX).toBeLessThanOrEqual(pitch);
+  });
+
   it("reports NO silhouette for a model that fills its own footprint", () => {
     // The shape behind the bug report: every cell carries geometry, so `gray > 0`
     // is true almost everywhere and thresholding the bytes hands back the image's
@@ -327,7 +417,7 @@ describe("an STL silhouette comes from coverage, not from the height bytes", () 
     expect(hf.emptyCells).toBe(0);
 
     const t = { position: { x: 0, y: 0 }, widthMM: hf.widthMM, heightMM: hf.heightMM };
-    const tol = defaultSmoothingTolMM(hf.widthMM, hf.width);
+    const tol = coverageSmoothingTolMM(hf.widthMM, hf.width);
 
     // Positive control: thresholding really does return the whole frame, so the
     // assertion below is about coverage and not about an empty result.

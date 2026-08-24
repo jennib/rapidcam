@@ -1,5 +1,6 @@
 import { track } from "../analytics";
-import { defaultSmoothingTolMM, traceImageOutline } from "../cam/imageTrace";
+import { coverageSmoothingTolMM, traceImageOutline } from "../cam/imageTrace";
+import { hasSilhouette } from "../cam/stlHeightfield";
 import { isFontResolvable } from "../core/fontManager";
 import {
   adjustGrey,
@@ -861,10 +862,11 @@ export class ProjectManager {
       // bounding box answers yes to everywhere, and the "silhouette" that comes
       // back is the image's bounding rectangle. The dialog only offers the
       // checkbox when `emptyCells > 0`, so reaching here means there is a real
-      // silhouette to find; the count is still checked because the two decisions
-      // are made in different files and only this one places geometry.
+      // silhouette to find; it is still checked because the two decisions are made
+      // in different files and only this one places geometry — and both now ask
+      // the same function rather than two measurements that can drift apart.
       let outlineCount = 0;
-      if (createOutline && hf.emptyCells > 0) {
+      if (createOutline && hasSilhouette(hf)) {
         const loops = traceImageOutline(
           hf.coverage,
           hf.width,
@@ -873,7 +875,7 @@ export class ProjectManager {
           {
             threshold: 1,
             mode: "outer",
-            smoothTolMM: defaultSmoothingTolMM(hf.widthMM, hf.width),
+            smoothTolMM: coverageSmoothingTolMM(hf.widthMM, hf.width),
           },
         );
         for (const loop of loops) {

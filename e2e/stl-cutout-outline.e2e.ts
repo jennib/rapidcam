@@ -10,9 +10,10 @@
  *
  * So both shapes are driven here: one with a silhouette and one without.
  */
+
+import type { Page } from "@playwright/test";
 import { binarySTL, hemisphere, steppedBlock } from "../test/stlFixtures";
 import { APP_URL, expect, test, waitForApp } from "./appFixture";
-import type { Page } from "@playwright/test";
 
 async function freshProject(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1400, height: 900 });
@@ -82,10 +83,11 @@ test("a model with a silhouette gets its true footprint, not its bounding box", 
   // The failure mode, stated as its own assertion: not the 40x40 bounding box.
   expect(loops[0].area).toBeLessThan(1600 * 0.9);
 
-  // The outline is smoothed against the sampling pitch, so it is a workable
-  // vector rather than one vertex per pixel of staircase.
+  // Smoothed against the sampling pitch AND the conservative mask's own cell of
+  // outward error (see coverageSmoothingTolMM), so it is a workable vector rather
+  // than one vertex per pixel of staircase — a 40mm disc at 0.1mm/cell is ~139.
   expect(loops[0].n).toBeGreaterThan(8);
-  expect(loops[0].n).toBeLessThan(200);
+  expect(loops[0].n).toBeLessThan(250);
 });
 
 test("a model that fills its footprint has the option withdrawn, and gets no rectangle", async ({
