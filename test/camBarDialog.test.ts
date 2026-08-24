@@ -593,3 +593,66 @@ describe("Add-Toolpath dialog: the cusp calculator", () => {
     expect(shown(row(dialog, "Cusp height"))).toBe(false);
   });
 });
+
+/**
+ * The tab-width readout. Tab width is the span the toolpath rides over and the
+ * cutter takes its own diameter out of it, so the number typed in the field is
+ * not the tab you get — with the ⌀6mm default tool and the 4mm width this app
+ * used to default to, the answer is nothing at all. Every other surface (op
+ * summary, emitted bridge moves, the 3-D preview) reports tabs regardless, so
+ * this readout is what makes the mistake visible while it can still be fixed.
+ */
+describe("Add-Toolpath dialog: what the tab width actually leaves", () => {
+  const hint = (dialog: HTMLElement): HTMLElement =>
+    dialog.querySelector('[data-testid="tab-width-hint"]') as HTMLElement;
+
+  /** Open a profile dialog with tabs switched on, as a user would. */
+  function openWithTabs(doc: CADDocument): HTMLElement {
+    const dialog = openDialog(doc); // defaults to a profile op
+    const cb = [...dialog.querySelectorAll("input[type=checkbox]")].find(
+      (c) => c.parentElement?.textContent?.includes("Enable tabs"),
+    ) as HTMLInputElement;
+    cb.click();
+    return dialog;
+  }
+
+  test("the default width is derived from the tool and the hint says what it leaves", () => {
+    const dialog = openWithTabs(millDoc());
+    // ⌀6mm default end mill → 10mm default width → a real 4mm tab.
+    expect((row(dialog, "Tab width").querySelector("input") as HTMLInputElement).value).toBe("10.00");
+    expect(shown(hint(dialog))).toBe(true);
+    expect(hint(dialog).textContent).toContain("leaves a 4.00mm tab");
+  });
+
+  test("typing a width no wider than the cutter flips the hint to a refusal", () => {
+    const dialog = openWithTabs(millDoc());
+    const inp = row(dialog, "Tab width").querySelector("input") as HTMLInputElement;
+    inp.value = "4"; // the old fixed default, against the ⌀6mm default tool
+    inp.dispatchEvent(new Event("change"));
+
+    expect(hint(dialog).textContent).toContain("no tab remains");
+    expect(hint(dialog).textContent).toContain("10.00mm"); // names the width that works
+    // Positive control: the hint is live, not stuck on the refusal.
+    inp.value = "12";
+    inp.dispatchEvent(new Event("change"));
+    expect(hint(dialog).textContent).toContain("leaves a 6.00mm tab");
+  });
+
+  test("the hint follows the TOOL, not just the width — swapping the cutter updates it", () => {
+    const dialog = openWithTabs(millDoc());
+    expect(hint(dialog).textContent).toContain("leaves a 4.00mm tab");
+
+    // A wider cutter eats more of the same span. Without the tool-change
+    // subscription this readout would still be describing the ⌀6mm bit.
+    const dia = row(dialog, "Diameter").querySelector("input") as HTMLInputElement;
+    dia.value = "12";
+    dia.dispatchEvent(new Event("change"));
+
+    expect(hint(dialog).textContent).toContain("no tab remains");
+  });
+
+  test("the hint is hidden while tabs are off", () => {
+    const dialog = openDialog(millDoc());
+    expect(shown(hint(dialog))).toBe(false);
+  });
+});

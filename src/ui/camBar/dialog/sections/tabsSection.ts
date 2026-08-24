@@ -2,13 +2,16 @@
  * Tabs/bridges section (profile ops only).
  */
 import type { CADDocument } from "../../../../model/document";
-import type { OpState } from "../opDialogState";
-import { dSection, dField, paramRow } from "../dialogDom";
+import type { OpDialogEvents, OpState } from "../opDialogState";
+import { effectiveToolDiameter } from "../opDialogState";
+import { dSection, dField, lenU, paramRow } from "../dialogDom";
 import { CAM_TERMS } from "../../../../cam/camTerms";
+import { DEFAULT_STANDING_TAB, standingTabWidth, tabWidthFor } from "../../../../cam/tabs";
 
 export function buildTabsSection(
   doc: CADDocument,
   state: OpState,
+  events: OpDialogEvents,
 ): { root: HTMLElement; update: () => void } {
   const tabsSec = dSection("Tabs / Bridges");
 
@@ -26,6 +29,44 @@ export function buildTabsSection(
   tabEnabledWrap.appendChild(tabEnabledCb);
   tabEnabledWrap.appendChild(tabEnabledLbl);
   tabsSec.appendChild(tabEnabledWrap);
+
+  /**
+   * What the tab width actually LEAVES, beside the field that sets it.
+   *
+   * Tab width is the span the toolpath rides over, and the cutter takes its own
+   * diameter out of that (see cam/tabs.standingTabWidth), so the number typed
+   * here is not the tab you get — a ⌀6mm end mill and the 4mm width this app used
+   * to default to leave nothing at all. Nothing downstream can say so in time:
+   * the op summary, the emitted bridge moves and the 3-D preview all agree the
+   * tabs are there, right up until the part comes loose on the last pass. The
+   * pre-flight `tab-width-under-tool` lint is the backstop; this is the surface
+   * that stops the mistake being made, and it confirms rather than nags once the
+   * width is fine.
+   */
+  const tabWidthHint = document.createElement("div");
+  tabWidthHint.setAttribute("data-testid", "tab-width-hint");
+  tabWidthHint.style.cssText = "font-size:11px;padding:3px 0 4px 0;display:none;";
+
+  const updateTabWidthHint = (): void => {
+    if (!state.tabsEnabled || tabsSec.style.display === "none") {
+      tabWidthHint.style.display = "none";
+      return;
+    }
+    const dia = effectiveToolDiameter(doc, state);
+    const standing = standingTabWidth(state.tabWidth, dia);
+    tabWidthHint.style.display = "";
+    if (standing > 0) {
+      tabWidthHint.style.color = "var(--accent)";
+      tabWidthHint.textContent =
+        `→ leaves a ${lenU(standing, doc)} tab ` +
+        `(the ⌀${lenU(dia, doc)} tool cuts the rest away)`;
+    } else {
+      tabWidthHint.style.color = "var(--danger,#e05555)";
+      tabWidthHint.textContent =
+        `⛔ no tab remains — the ⌀${lenU(dia, doc)} tool cuts it clean away. ` +
+        `Use at least ${lenU(tabWidthFor(dia), doc)} for a ${lenU(DEFAULT_STANDING_TAB, doc)} tab.`;
+    }
+  };
 
   const tabStrategySel = document.createElement("select");
   tabStrategySel.className = "unit";
@@ -73,6 +114,7 @@ export function buildTabsSection(
       state.tabWidth = v;
     },
     "len",
+    { onChange: () => updateTabWidthHint(), help: CAM_TERMS.tabs },
   );
   const tabHeightRow = paramRow(
     doc,
@@ -89,6 +131,7 @@ export function buildTabsSection(
   tabsSec.appendChild(tabCountRow.el);
   tabsSec.appendChild(tabSpacingRow.el);
   tabsSec.appendChild(tabWidthRow.el);
+  tabsSec.appendChild(tabWidthHint);
   tabsSec.appendChild(tabHeightRow.el);
 
   const update = () => {
@@ -101,6 +144,7 @@ export function buildTabsSection(
     tabSpacingRow.el.style.display = fieldsOn && !byCount ? "" : "none";
     tabWidthRow.el.style.display = fieldsOn ? "" : "none";
     tabHeightRow.el.style.display = fieldsOn ? "" : "none";
+    updateTabWidthHint();
   };
   tabStrategySel.addEventListener("change", () => {
     state.tabStrategy = tabStrategySel.value as "count" | "spacing";
@@ -112,6 +156,13 @@ export function buildTabsSection(
     state.tabsEnabled = tabEnabledCb.checked;
     update();
   });
+
+  // The bit changed (diameter typed, or a library tool loaded). The hint is
+  // geometry off that bit, so it has to follow — swapping a ⌀3mm cutter for a
+  // ⌀12mm one turns a working tab width into one that leaves nothing, and
+  // without this the readout would still be describing the old tool.
+  events.onUpdateVBitHint(() => updateTabWidthHint());
+  events.onToolTypeChanged(() => updateTabWidthHint());
 
   return { root: tabsSec, update };
 }

@@ -717,3 +717,81 @@ test("inlay: a sane fit is not flagged", () => {
   const found = lintGCode(g, buildLintContext(doc)).map((f) => f.code);
   expect(found).not.toContain("inlay-through-stock");
 });
+
+// --- tab width vs tool diameter ---------------------------------------------
+// The tool sweeps its radius into each end of the tab span, so a tab no wider
+// than the cutter is machined clean away and nothing holds the part on the last
+// pass. Everything downstream still reports tabs — see test/tabPreview.test.ts,
+// which measures what is actually left standing.
+function tabbedProfileDoc(diameter: number, tabWidth: number): CADDocument {
+  const doc = new CADDocument({ width: 100, height: 80 });
+  doc.stockThickness = 10;
+  const rect = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 80, y: 60 }));
+  const op: CAMOperation = {
+    id: "p1",
+    name: "Profile 1",
+    type: "profile",
+    entityIds: [rect.id],
+    side: "outside",
+    toolType: "end-mill",
+    toolNumber: 1,
+    diameter,
+    feedrate: 1000,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+    depth: -10,
+    stepdown: 2,
+    stepover: 0.4,
+    tabs: { enabled: true, strategy: "count", count: 4, spacing: 0, width: tabWidth, height: 2 },
+  };
+  doc.operations.push(op);
+  return doc;
+}
+
+const tabCodes = (doc: CADDocument) =>
+  lintGCode(generateGCode(doc.operations, doc), buildLintContext(doc)).map((f) => f.code);
+
+test("tabs: a tab no wider than the cutter leaves nothing standing and is an error", () => {
+  const doc = tabbedProfileDoc(6, 4); // the app's old fixed default against its default tool
+  const f = lintGCode(generateGCode(doc.operations, doc), buildLintContext(doc)).find(
+    (x) => x.code === "tab-width-under-tool",
+  );
+  expect(f?.severity).toBe("error");
+  expect(f?.message).toContain("10mm"); // names the width that would work
+  expect(f?.entityIds).toEqual(doc.operations[0].entityIds); // highlights the profile
+  // Equal to the tool is still nothing — the boundary is inclusive.
+  expect(tabCodes(tabbedProfileDoc(6, 6))).toContain("tab-width-under-tool");
+});
+
+test("tabs: a tab wider than the cutter is not flagged", () => {
+  expect(tabCodes(tabbedProfileDoc(6, 10))).not.toContain("tab-width-under-tool");
+  // Positive control: the same job DOES lint (the check ran and cleared it),
+  // rather than the whole linter having produced nothing.
+  expect(tabCodes(tabbedProfileDoc(6, 4))).toContain("tab-width-under-tool");
+});
+
+test("tabs: the check reads the LIBRARY tool, not the op's stale inline diameter", () => {
+  // A width that is fine for the ⌀3mm the op still carries inline, and useless
+  // for the ⌀8mm cutter the library will actually load at emit time.
+  const doc = tabbedProfileDoc(3, 6);
+  doc.tools.push({
+    id: "t-lib",
+    name: "8mm flat",
+    toolType: "end-mill",
+    diameter: 8,
+    feedrate: 1000,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+  });
+  expect(tabCodes(doc)).not.toContain("tab-width-under-tool"); // inline ⌀3: fine
+  doc.operations[0].toolId = "t-lib";
+  expect(tabCodes(doc)).toContain("tab-width-under-tool"); // real ⌀8: nothing left
+});
+
+test("tabs: disabled tabs are never flagged", () => {
+  const doc = tabbedProfileDoc(6, 4);
+  doc.operations[0].tabs!.enabled = false;
+  expect(tabCodes(doc)).not.toContain("tab-width-under-tool");
+});

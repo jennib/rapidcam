@@ -22,6 +22,7 @@ import { RasterImageEntity } from "../../../../model/entities";
 import { dField, dSection, lenU, paramRow } from "../dialogDom";
 import { CAM_TERMS } from "../../../../cam/camTerms";
 import type { OpDialogEvents, OpState } from "../opDialogState";
+import { effectiveToolDiameter } from "../opDialogState";
 
 export interface CutSectionController {
   root: HTMLElement;
@@ -334,7 +335,7 @@ export function buildCutSection(
       toolType: t?.toolType ?? state.toolType,
       vAngle: t?.vAngle ?? state.vAngle,
       tipDiameter: t?.tipDiameter ?? state.tipDiameter ?? 0,
-      diameter: t?.diameter ?? state.diameter,
+      diameter: effectiveToolDiameter(doc, state),
     };
   };
 

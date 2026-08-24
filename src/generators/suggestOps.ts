@@ -19,6 +19,7 @@
 import type { CADDocument } from "../model/document";
 import { type CAMOperation, DEFAULTS } from "../cam/types";
 import { refsFromSeeds, seedsFromEntityIds } from "../cam/regions";
+import { tabWidthFor } from "../cam/tabs";
 import { nextId } from "../model/ids";
 import type { OpSuggestion, Sketch } from "./sketch";
 
@@ -134,7 +135,11 @@ export function buildSuggestedOps(doc: CADDocument, sketch: Sketch): CAMOperatio
         strategy: "spacing",
         count: 4,
         spacing: 40,
-        width: 4,
+        // Sized against THIS op's cutter (after applySmallToolScaling), not a
+        // constant — the tool machines its own diameter out of every tab, so a
+        // fixed width leaves nothing standing for any tool at or above it. See
+        // cam/tabs.tabWidthFor.
+        width: tabWidthFor(op.diameter),
         height: Math.min(2, doc.stockThickness / 2),
       };
     }

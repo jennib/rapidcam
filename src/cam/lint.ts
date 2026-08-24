@@ -24,7 +24,7 @@
 import type { CADDocument } from "../model/document";
 import { resolveOrigin, stockFootprint, isLaser } from "../model/document";
 import { RasterImageEntity } from "../model/entities";
-import { type CAMOperation, OP_HONOURS_START_DEPTH, startDepthOf } from "./types";
+import { type CAMOperation, OP_HONOURS_START_DEPTH, resolveOpTool, startDepthOf } from "./types";
 import { fixturePolygons, type Fixture } from "./fixtures";
 import { lexWords } from "./gcodeWords";
 import { isHalftone } from "./halftone";
@@ -33,6 +33,7 @@ import { FINISH_STEPOVER_FRACTION, cuspReadout } from "./scallop";
 import { hiddenOpEntityIds, isMachinable } from "./machinable";
 import { reliefImageIds, sharedReliefImageIds } from "./reliefOps";
 import { reliefFinishRemaining } from "./rest";
+import { DEFAULT_STANDING_TAB, standingTabWidth, tabWidthFor } from "./tabs";
 import { checkMachinability } from "./machinability";
 import { type OpFloor, opStockFloors } from "./stockRasterizer";
 
@@ -781,6 +782,43 @@ function checkInlayFit(doc: CADDocument): LintFinding[] {
   return findings;
 }
 
+/**
+ * ERROR: tabs are enabled but the cutter is as wide as the tab, so none is left.
+ *
+ * Tabs are the one setting whose whole job is to still be there at the end of
+ * the program, and this is the one way they silently aren't: the tool sweeps its
+ * radius into each end of the tab span, so anything up to a full diameter wide
+ * is machined clean away (see {@link ./tabs.standingTabWidth}). Every downstream
+ * surface agrees the tabs are present — the op summary, the emitted bridge
+ * moves, even the 3-D preview, which faithfully stamps a tab that is then cut
+ * off by the same pass. The first honest report comes from the part leaving the
+ * machine.
+ *
+ * The tool is resolved against the library first, exactly as the emitter does:
+ * the op's inline `diameter` goes stale the moment someone edits the tool, and a
+ * check that read it would clear a job whose real cutter is twice as wide.
+ */
+function checkTabWidth(doc: CADDocument): LintFinding[] {
+  const findings: LintFinding[] = [];
+  for (const op of doc.operations) {
+    if (op.type !== "profile" || !op.tabs?.enabled) continue;
+    const { diameter } = resolveOpTool(op, doc.tools);
+    const standing = standingTabWidth(op.tabs.width, diameter);
+    if (standing > EPS) continue;
+    findings.push({
+      code: "tab-width-under-tool",
+      severity: "error",
+      message:
+        `"${op.name}": tabs are on, but a ${op.tabs.width}mm tab cut with a ⌀${diameter}mm ` +
+        `tool leaves nothing standing — the cutter takes half its diameter off each end, so ` +
+        `the tab has to be WIDER than the tool. Nothing will hold the part on the last pass. ` +
+        `Use at least ${tabWidthFor(diameter)}mm for a ${DEFAULT_STANDING_TAB}mm tab.`,
+      entityIds: op.entityIds,
+    });
+  }
+  return findings;
+}
+
 function checkReliefPassMismatch(doc: CADDocument): LintFinding | null {
   const roughs = doc.operations.filter((o) => o.type === "relief-rough");
   const finishes = doc.operations.filter((o) => o.type === "engrave");
@@ -1148,6 +1186,7 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
   if (ctx.doc) findings.push(checkEmptyOps(ctx.doc));
   if (ctx.doc) findings.push(checkToolNumberCollision(ctx.doc));
   if (ctx.doc) findings.push(checkRestToolMismatch(ctx.doc));
+  if (ctx.doc) findings.push(...checkTabWidth(ctx.doc));
   if (ctx.doc) findings.push(checkReliefPassMismatch(ctx.doc));
   if (ctx.doc) findings.push(...checkInlayFit(ctx.doc));
   if (ctx.doc) findings.push(checkReliefStepoverGap(ctx.doc));
