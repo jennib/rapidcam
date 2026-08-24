@@ -927,6 +927,17 @@ export function buildCutSection(
   // user set the tool, and the only way to reach it was not to need it.
   events.onToolTypeChanged(() => updateReliefVisibility());
 
+  // The floor under an op is measured through its TOOL — `rasVcarve` declines to
+  // rasterize a v-carve that has no V-bit at all — so the hint has to be redone
+  // whenever the tool changes, and not only when a field in this section does.
+  //
+  // Without this the affordance vanished at exactly the moment it was wanted:
+  // `update()` forces a V-bit for a v-carve/chamfer at its END, after this hint
+  // has already run against the outgoing end mill, so selecting "V-Carve" hid
+  // the pocket-floor button and left the stale hint text behind it. Green in
+  // happy-dom, which has no layout and reported the button visible throughout.
+  events.onToolTypeChanged(() => updateStartHint());
+
   const update = () => {
     if (isLaser) {
       cutSec.style.display = "none";
