@@ -161,7 +161,7 @@ export function buildTabsSection(
   // geometry off that bit, so it has to follow — swapping a ⌀3mm cutter for a
   // ⌀12mm one turns a working tab width into one that leaves nothing, and
   // without this the readout would still be describing the old tool.
-  events.onUpdateVBitHint(() => updateTabWidthHint());
+  events.onCutGeometryChanged(() => updateTabWidthHint());
   events.onToolTypeChanged(() => updateTabWidthHint());
 
   return { root: tabsSec, update };

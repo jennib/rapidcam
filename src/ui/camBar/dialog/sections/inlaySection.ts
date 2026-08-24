@@ -90,7 +90,7 @@ export function buildInlaySection(
 
   // The readout depends on the V-bit angle chosen in the tool section, so it
   // refreshes when that changes too.
-  events.onUpdateVBitHint(updateClearance);
+  events.onCutGeometryChanged(updateClearance);
   updateClearance();
 
   const update = (): void => {
