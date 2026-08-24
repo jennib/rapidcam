@@ -72,6 +72,7 @@ import { ContextMenu, type ContextMenuEntry } from "./ui/contextMenu";
 import { DesignTreePanel, describeEntity } from "./ui/designTree";
 import { DimEditor } from "./ui/dimEditor";
 import { openGeneratorDialog } from "./ui/generatorDialog";
+import { openStlExportDialog } from "./ui/stlExportDialog";
 import { showHelpDialog } from "./ui/helpDialog";
 import { LayersBar } from "./ui/layersBar";
 import { closeAllModals, confirmDialog, isModalOpen } from "./ui/modal";
@@ -354,6 +355,14 @@ export class App {
         onExportDxf: () => this.project.dxfExport(),
         onImportImage: () => this.project.imageImport(),
         onImportStl: () => this.project.stlImport(),
+        onExportStl: () => {
+          const { ops, doc } = this.previewInput();
+          openStlExportDialog({
+            doc,
+            ops,
+            onExport: (options) => this.project.stlExport(options),
+          });
+        },
         onExportSvg: () => this.project.svgExport(),
       },
       edit: this.commandContext(),

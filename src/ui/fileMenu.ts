@@ -22,6 +22,7 @@ export interface FileMenuCallbacks {
   onImportStl: () => void;
   onExportSvg: () => void;
   onExportDxf: () => void;
+  onExportStl: () => void;
 }
 
 export class FileMenu {
@@ -135,6 +136,10 @@ export class FileMenu {
     this.item("Export DXF", "", () => {
       this.close();
       this.cb.onExportDxf();
+    });
+    this.item("Export 3D Mesh (STL)…", "", () => {
+      this.close();
+      this.cb.onExportStl();
     });
 
     const examples = getExamples();

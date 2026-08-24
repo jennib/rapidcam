@@ -23,6 +23,7 @@ import {
   type DxfDiagnostic,
 } from "./dxfRepair";
 import { exportDxf } from "./dxfExport";
+import { exportSTL, type StlExportOptions } from "./stlExport";
 import type { RecentEntry, RcamFile } from "./fileio";
 import type { ExampleEntry } from "./examples";
 import { nextId } from "../model/ids";
@@ -1085,6 +1086,24 @@ export class ProjectManager {
     URL.revokeObjectURL(url);
     toast(
       `Exported ${this.currentFileName}.dxf${warnings.length ? ` · ${warnings[0]}` : ""}`,
+      5000,
+    );
+  }
+
+  stlExport(options?: StlExportOptions): void {
+    track("stl_exported");
+    const { buffer, triangleCount, warnings } = exportSTL(this.doc, this.doc.operations, options);
+    const blob = new Blob([buffer], { type: "application/sla" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${this.currentFileName}.stl`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast(
+      `Exported ${this.currentFileName}.stl (${triangleCount.toLocaleString()} triangles)${
+        warnings.length ? ` · ${warnings[0]}` : ""
+      }`,
       5000,
     );
   }

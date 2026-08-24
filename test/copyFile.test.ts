@@ -69,6 +69,7 @@ describe("Copy File to Clipboard feature", () => {
       onImportStl: () => {},
       onExportSvg: () => {},
       onExportDxf: () => {},
+      onExportStl: () => {},
     });
 
     const btn = host.querySelector("button") as HTMLButtonElement;
