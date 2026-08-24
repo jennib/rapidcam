@@ -402,11 +402,11 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Profile Cutting & Holding Tabs",
-        body: "When cutting completely through a sheet of stock material, parts will break loose and vibrate or jam the spinning cutter during the final pass. RapidCAM includes smart 3D holding tabs to keep parts firmly anchored to the stock frame until machining completes.",
+        body: "When cutting completely through a sheet of stock material, parts will break loose and vibrate or jam the spinning cutter during the final pass. RapidCAM leaves holding tabs to keep parts anchored to the stock frame until machining completes.",
         tips: [
-          "Tab Width & Height: Configurable tab geometry (e.g. 5mm wide by 2mm high).",
-          "Tab Styles: Triangular (ramped up/down for smoother high-speed machine motion) or Rectangular.",
-          "Automatic & Manual Placement: Automatically place N tabs per contour, or click along the vector path to drop tabs at exact locations.",
+          "Tab Width MUST exceed the cutter diameter. Width is the span the tool rides over, and it machines half its own diameter off each end — so a 10mm tab cut with a 6mm end mill leaves 4mm standing, and a 6mm tab leaves nothing at all. The dialog shows what your width actually leaves, and pre-flight refuses a tab the tool would erase.",
+          "Tab Height: measured up from the STOCK BOTTOM, not the cut floor, so a through-cut's tabs stay in real material instead of sinking into the spoilboard.",
+          "Placement: evenly spaced around each contour, either N per contour (\"by count\") or one roughly every N mm of perimeter (\"by spacing\", so a bigger part gets more tabs).",
         ],
         callout: {
           type: "tip",

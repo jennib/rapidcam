@@ -28,6 +28,40 @@ describe("Help Content & Dialog", () => {
     expect(ids).toContain("shortcuts-reference");
   });
 
+  /**
+   * The holding-tabs help described two features that do not exist.
+   *
+   * It promised "Tab Styles: Triangular (ramped up/down) or Rectangular" and
+   * "Automatic & Manual Placement … click along the vector path to drop tabs at
+   * exact locations". `TabDef` carries enabled/strategy/count/spacing/width/
+   * height — no style, no per-tab positions — and the program lifts Z at the
+   * span edge, so every tab is flat-topped. It also offered "5mm wide by 2mm
+   * high" as the worked example, which with any ordinary cutter leaves no tab
+   * at all (the tool machines its own diameter out of the width).
+   *
+   * Guards the CLAIM, not the wording: the help may not offer a tab capability
+   * the model cannot express, and must keep stating the one fact that makes
+   * tabs work.
+   */
+  it("the holding-tabs help promises only tab features that exist", () => {
+    const cam = HELP_TOPICS.find((t) => t.id === "cam-toolpaths");
+    expect(cam, "cam-toolpaths topic").toBeTruthy();
+    const sec = cam!.sections.find((s) => /holding tabs/i.test(s.heading));
+    expect(sec, "a Holding Tabs section").toBeTruthy();
+    const text = [sec!.body, ...(sec!.tips ?? [])].join(" ");
+
+    // No tab style and no manual placement exist — TabDef has neither field.
+    expect(text).not.toMatch(/triangular|ramped|tab styles?|rectangular/i);
+    expect(text).not.toMatch(/manual placement|click along|exact locations/i);
+    // Only the two real strategies may be described as placement.
+    expect(text).toMatch(/by count|by spacing/i);
+
+    // The safety-critical fact, stated positively so a rewrite cannot drop it:
+    // a tab no wider than the cutter leaves nothing standing.
+    expect(text).toMatch(/wider than|exceed/i);
+    expect(text).toMatch(/diameter/i);
+  });
+
   it("every topic has valid required fields and non-empty sections", () => {
     for (const topic of HELP_TOPICS) {
       expect(topic.id).toBeTruthy();
