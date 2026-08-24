@@ -44,6 +44,8 @@ import { joinSelected } from "../tools/joinCommand";
 import { openCircArrayDialog, openRectArrayDialog } from "../ui/arrayDialogs";
 import { openGeneratorDialog } from "../ui/generatorDialog";
 import { openCircularPatternDialog, openLinearPatternDialog } from "../ui/patternDialogs";
+import { openImageTraceDialog } from "../ui/imageTraceDialog";
+import { RasterImageEntity } from "../model/entities";
 import { toast } from "../ui/toast";
 import type { PreviewShape } from "../view/overlay";
 import type { Clipboard } from "./clipboard";
@@ -456,6 +458,24 @@ export const EDIT_COMMANDS: EditCommand[] = [
     },
   },
   {
+    id: "trace-image",
+    label: "Trace Outline…",
+    visible: (ctx) => ctx.doc.selected?.some((e) => e instanceof RasterImageEntity) ?? false,
+    enabled: (ctx) => ctx.doc.selected?.some((e) => e instanceof RasterImageEntity) ?? false,
+    why: () => "Select an image or heightfield to trace its outline",
+    run: (ctx) => {
+      const img = ctx.doc.selected?.find(
+        (e): e is RasterImageEntity => e instanceof RasterImageEntity,
+      );
+      if (img) {
+        openImageTraceDialog({
+          entity: img,
+          doc: ctx.doc,
+        });
+      }
+    },
+  },
+  {
     id: "fit-view",
     label: "Fit View",
     run: (ctx) => ctx.fitView(),
@@ -568,6 +588,7 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   "delete",
   "join",
   "explode",
+  "trace-image",
   "toggle-construction",
   SEP,
   "center-h",

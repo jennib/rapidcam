@@ -26,8 +26,8 @@ import { exportDxf } from "./dxfExport";
 import { exportSTL, type StlExportOptions } from "./stlExport";
 import type { RecentEntry, RcamFile } from "./fileio";
 import type { ExampleEntry } from "./examples";
-import { nextId } from "../model/ids";
-import { TextEntity, RasterImageEntity } from "../model/entities";
+import { TextEntity, RasterImageEntity, PolylineEntity } from "../model/entities";
+import { traceImageOutline } from "../cam/imageTrace";
 import {
   decodeImageFile,
   adjustGrey,
@@ -841,7 +841,7 @@ export class ProjectManager {
       );
 
     const name = mesh.name || file.name.replace(/\.[^.]+$/, "");
-    openSTLImportDialog(mesh, name, (hf, modelName) => {
+    openSTLImportDialog(mesh, name, (hf, modelName, createOutline) => {
       const zRangeMM = hf.zMaxMM - hf.zMinMM;
       // The depth range is part of the image's identity, not just its pixels —
       // see registerHeightfield. Placed at the model's TRUE SIZE, because a
@@ -853,12 +853,38 @@ export class ProjectManager {
       };
       this.pushHistory();
       this.doc.addSelected(new RasterImageEntity(id, pos, hf.widthMM, hf.heightMM));
+
+      let outlineCount = 0;
+      if (createOutline) {
+        const loops = traceImageOutline(
+          hf.gray,
+          hf.width,
+          hf.height,
+          {
+            position: pos,
+            widthMM: hf.widthMM,
+            heightMM: hf.heightMM,
+          },
+          {
+            threshold: 1,
+            mode: "outer",
+            smoothTolMM: 0.1,
+          },
+        );
+        for (const loop of loops) {
+          const poly = new PolylineEntity(loop.points, true);
+          poly.layerId = this.doc.activeLayerId;
+          this.doc.addEntity(poly);
+          outlineCount++;
+        }
+      }
+
       this.doc.emitChange();
+      const outlineExtra = outlineCount > 0 ? " + 2D cutout outline vector" : "";
       toast(
         `“${modelName}” placed at ${hf.widthMM.toFixed(1)}×${hf.heightMM.toFixed(1)}mm, ` +
-          `${zRangeMM.toFixed(2)}mm tall. Add a Relief toolpath with it selected and the ` +
-          `carve depth is filled in for you — rough it with an end mill first, then finish ` +
-          `with a ball-nose.`,
+          `${zRangeMM.toFixed(2)}mm tall${outlineExtra}. Add a Relief toolpath for 3-D carving, ` +
+          `and a Profile (outside) on the outline for perimeter cutout.`,
         9000,
       );
     });

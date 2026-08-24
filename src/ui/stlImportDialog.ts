@@ -71,7 +71,7 @@ const UP_AXES: [UpAxis, string][] = [
 export function openSTLImportDialog(
   mesh: STLMesh,
   name: string,
-  onPlace: (hf: Heightfield, name: string) => void,
+  onPlace: (hf: Heightfield, name: string, createOutline: boolean) => void,
 ): void {
   document.getElementById("stl-backdrop")?.remove();
 
@@ -221,6 +221,25 @@ export function openSTLImportDialog(
     redraw();
   });
 
+  const outlineRow = document.createElement("div");
+  outlineRow.className = "tp-field";
+  outlineRow.style.marginTop = "4px";
+  const outlineLabel = document.createElement("label");
+  outlineLabel.textContent = "Cutout outline";
+  outlineLabel.title = "Create a 2D closed vector outline around the irregular perimeter for 2.5D profile cutout.";
+  const outlineCb = document.createElement("input");
+  outlineCb.type = "checkbox";
+  outlineCb.checked = true;
+  const outlineSpan = document.createElement("span");
+  outlineSpan.style.fontSize = "12px";
+  outlineSpan.style.opacity = "0.85";
+  outlineSpan.textContent = "Generate 2D perimeter vector for Profile cutout";
+  const outlineWrap = document.createElement("label");
+  outlineWrap.style.cssText = "display:flex; align-items:center; gap:6px; cursor:pointer; flex:1;";
+  outlineWrap.append(outlineCb, outlineSpan);
+  outlineRow.append(outlineLabel, outlineWrap);
+  body.appendChild(outlineRow);
+
   const ftr = document.createElement("div");
   ftr.className = "tp-dialog-footer";
   const cancel = document.createElement("button");
@@ -232,7 +251,7 @@ export function openSTLImportDialog(
   place.textContent = "Place";
   place.addEventListener("click", () => {
     close();
-    onPlace(hf, name);
+    onPlace(hf, name, outlineCb.checked);
   });
   ftr.append(cancel, place);
   dialog.appendChild(ftr);
