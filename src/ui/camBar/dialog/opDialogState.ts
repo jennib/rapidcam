@@ -6,6 +6,7 @@
 import type { DitherMode } from "../../../cam/dither";
 import { findReliefPair } from "../../../cam/reliefOps";
 import { FINISH_STEPOVER_FRACTION } from "../../../cam/scallop";
+import { tabWidthFor } from "../../../cam/tabs";
 import type {
   CAMOperation,
   ChamferSide,
@@ -188,6 +189,21 @@ function modelDepth(ents: Entity[]): number | null {
   return null;
 }
 
+/**
+ * The diameter of the bit this op will actually cut with: the library tool when
+ * one is selected, else the inline field.
+ *
+ * The two disagree. `state.diameter` is the op's own copy, and the emitter
+ * overrides it from the library at toolpath time ({@link resolveOpTool}), so any
+ * readout computed from the inline field alone describes a cutter that is not
+ * going to be in the spindle. Every dialog readout that is geometry off the bit
+ * reads it from here, so they cannot come to disagree about which tool is loaded.
+ */
+export function effectiveToolDiameter(doc: CADDocument, state: ToolState): number {
+  const t = state.toolId ? doc.tools.find((td) => td.id === state.toolId) : undefined;
+  return t?.diameter ?? state.diameter;
+}
+
 export function createInitialOpState(
   existing: CAMOperation | null,
   doc: CADDocument,
@@ -276,7 +292,12 @@ export function createInitialOpState(
     tabStrategy: (finish?.tabs?.strategy ?? "count") as "count" | "spacing",
     tabCount: finish?.tabs?.count ?? 4,
     tabSpacing: finish?.tabs?.spacing ?? 40,
-    tabWidth: finish?.tabs?.width ?? 4,
+    // Derived from the cutter, never a constant: the tool machines its own
+    // diameter out of every tab, so a fixed default leaves nothing standing for
+    // any tool at or above it. See cam/tabs.tabWidthFor. Reads the same diameter
+    // the state above takes, so the default and the field it is sized against
+    // cannot disagree.
+    tabWidth: finish?.tabs?.width ?? tabWidthFor(finish?.diameter ?? DEFAULTS.diameter),
     tabHeight: finish?.tabs?.height ?? 2,
     stepover: finish?.stepover ?? DEFAULTS.stepover,
     cornerStyle: (finish?.cornerStyle ?? "none") as CornerStyle,

@@ -159,7 +159,7 @@ export function openOpDialog(options: OpDialogOptions): void {
   body.appendChild(laser.root);
 
   // Tabs Section
-  const tabs = buildTabsSection(doc, state);
+  const tabs = buildTabsSection(doc, state, events);
   if (isLaser) tabs.root.style.display = "none";
   body.appendChild(tabs.root);
 

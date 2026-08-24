@@ -73,7 +73,14 @@ export interface TabDef {
   strategy?: "count" | "spacing";
   count: number; // tabs distributed evenly around the path ("count" strategy)
   spacing?: number; // mm between tabs along the perimeter ("spacing" strategy)
-  width: number; // mm — arc-length of each tab
+  /**
+   * mm — arc-length of the SPAN the toolpath rides over at tab height, which is
+   * not the tab you get: the cutter sweeps its radius into each end of the span,
+   * so `width - diameter` survives. Must be wider than the tool or nothing is
+   * left standing at all. See {@link ../cam/tabs.standingTabWidth}, which owns
+   * that correction, and `tabWidthFor`, which is the only way to pick a default.
+   */
+  width: number;
   height: number; // mm — material left standing above the cut floor
 }
 

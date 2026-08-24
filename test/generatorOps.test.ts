@@ -6,6 +6,7 @@
 import { test, expect } from "vitest";
 import { CADDocument } from "../src/model/document";
 import { generateGCode } from "../src/cam/gcode";
+import { DEFAULT_STANDING_TAB, standingTabWidth, tabWidthFor } from "../src/cam/tabs";
 import { GENERATORS, regenerateFeature, runGenerator } from "../src/generators/index";
 import { sketchPreviews } from "../src/generators/preview";
 import { Sketch } from "../src/generators/sketch";
@@ -172,6 +173,11 @@ test("box insert: the through outside profile gets auto hold-down tabs, the groo
   expect(profile.tabs?.enabled).toBe(true);
   expect(profile.tabs?.strategy).toBe("spacing");
   expect(profile.tabs?.height).toBe(Math.min(2, doc.stockThickness / 2));
+  // Width is sized against this op's own cutter, not a constant: the tool
+  // machines its own diameter out of every tab, so a fixed width leaves nothing
+  // standing for any tool at or above it. See cam/tabs.tabWidthFor.
+  expect(profile.tabs?.width).toBe(tabWidthFor(profile.diameter));
+  expect(standingTabWidth(profile.tabs!.width, profile.diameter)).toBe(DEFAULT_STANDING_TAB);
   expect(pocket.tabs).toBeUndefined();
 });
 
@@ -183,6 +189,10 @@ test("gear insert: body profile gets tabs, the inside bore does not; small tool 
   expect(body.side).toBe("outside");
   expect(body.tabs?.enabled).toBe(true);
   expect(body.tabs?.strategy).toBe("spacing");
+  // The derated ~2.2mm body cutter gets its OWN tab width — the point of
+  // deriving it. A fixed 4mm would have left a 1.8mm sliver here and nothing at
+  // all on a bigger tool.
+  expect(standingTabWidth(body.tabs!.width, body.diameter)).toBeCloseTo(DEFAULT_STANDING_TAB, 9);
   expect(bore.side).toBe("inside");
   expect(bore.tabs).toBeUndefined();
 

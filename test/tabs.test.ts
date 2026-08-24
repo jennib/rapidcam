@@ -1,5 +1,11 @@
 import { test, expect } from "vitest";
-import { resolveTabCount, computeTabRegions } from "../src/cam/tabs";
+import {
+  resolveTabCount,
+  computeTabRegions,
+  standingTabWidth,
+  tabWidthFor,
+  DEFAULT_STANDING_TAB,
+} from "../src/cam/tabs";
 import { generateGCode } from "../src/cam/gcode";
 import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
@@ -77,4 +83,20 @@ test("a profile with spacing tabs emits tab segments through the G-code", () => 
   // 400mm / 50mm ≈ 8 tabs were placed.
   expect(g).toMatch(/G1 Z-1\b/);
   expect((g.match(/G1 Z-1\b/g) || []).length).toBeGreaterThanOrEqual(8);
+});
+
+test("standingTabWidth: the cutter takes its whole diameter out of the span", () => {
+  expect(standingTabWidth(10, 6)).toBe(4); // half a diameter off each end
+  expect(standingTabWidth(6, 3)).toBe(3);
+  expect(standingTabWidth(6, 6)).toBe(0); // equal to the tool: nothing survives
+  expect(standingTabWidth(4, 6)).toBeLessThan(0); // narrower: cut clean away
+});
+
+test("tabWidthFor inverts it, so a derived default always leaves a real tab", () => {
+  for (const dia of [1, 3, 6, 6.35, 12, 25.4]) {
+    expect(standingTabWidth(tabWidthFor(dia), dia)).toBeCloseTo(DEFAULT_STANDING_TAB, 9);
+  }
+  // The failure it replaces: NO fixed width can do this. The 4mm that shipped
+  // leaves nothing for every tool from 4mm up, the app's own default included.
+  expect(standingTabWidth(4, 6)).toBeLessThanOrEqual(0);
 });

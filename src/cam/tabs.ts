@@ -110,3 +110,47 @@ export function splitPathForTabs(
 
   return segments;
 }
+
+/**
+ * The tab that is actually LEFT STANDING by a `width` tab cut with a `diameter`
+ * tool — which is not `width`.
+ *
+ * `TabDef.width` is the arc-length of the span the toolpath rides over at tab
+ * height. At each end of that span the tool is still down at the pass depth, and
+ * a cutter is not a point: its whole radius has already swept into the span. So
+ * half a diameter is machined off each end and only `width - diameter` survives.
+ * Vectric's tabs behave the same way and its users are told the same thing —
+ * "the end mill will cut into tabs about 1/2 of its diameter" — so the parameter
+ * keeps that conventional meaning rather than silently meaning something else
+ * here. The correction lives in this one function instead.
+ *
+ * Zero or less means the tab is cut clean away. That failure is invisible from
+ * everything downstream: the program still emits the bridge moves, the preview
+ * still stamps them, the toolpath still says "tabs" — and nothing holds the
+ * part. {@link tabWidthFor} is the other direction, and cam/lint.ts guards it.
+ */
+export function standingTabWidth(width: number, diameter: number): number {
+  return width - diameter;
+}
+
+/**
+ * Tab that a default should leave standing (mm), before the tool eats its
+ * diameter out of it. 4mm holds a part through a profile pass and still snaps
+ * off with a chisel.
+ */
+export const DEFAULT_STANDING_TAB = 4;
+
+/**
+ * The `TabDef.width` to ask for when you want `standing` mm of tab left by a
+ * `diameter` tool — the inverse of {@link standingTabWidth}, and the only way a
+ * default tab width should ever be chosen.
+ *
+ * A constant cannot do this job. The width that leaves a real tab depends
+ * entirely on the cutter, so any fixed default is wrong for every tool at or
+ * above it: this project shipped 4mm, which leaves nothing at all for anything
+ * from a 4mm cutter upwards — i.e. for essentially every tool anyone profiles
+ * with, including the ⌀6mm end mill that is the app's own default.
+ */
+export function tabWidthFor(diameter: number, standing: number = DEFAULT_STANDING_TAB): number {
+  return diameter + standing;
+}
