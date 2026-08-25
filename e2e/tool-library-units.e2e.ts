@@ -30,11 +30,12 @@ test("Tool Library dialog labels and inputs use displayUnit (in)", async ({ page
   // Wait for the tool list to populate
   await expect(dialog.locator(".tlib-list-item").first()).toBeVisible();
 
-  // The sidebar summary carries the diameter in inches, e.g. "⌀0.250in End Mill".
-  // Matched as a shape, not as the substring "in " — that would also be satisfied
-  // by any tool name containing the letters, which is most of them.
+  // The sidebar summary carries the diameter in the tool's native unit — an
+  // imperial cutter as a fraction, e.g. "⌀1/8\" End Mill". Matched as a shape,
+  // not as the substring "in " — that would also be satisfied by any tool name
+  // containing the letters, which is most of them.
   const firstToolDesc = dialog.locator(".tlib-list-item div").nth(1);
-  await expect(firstToolDesc).toHaveText(/⌀\d+\.\d+in\b/);
+  await expect(firstToolDesc).toHaveText(/⌀\d+\/\d+" End Mill/);
 
   // Verify unit labels in the right side form
   await expect(dialog.getByText(/Diameter \(in\)/).first()).toBeVisible();
