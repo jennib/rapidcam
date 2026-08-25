@@ -1,4 +1,5 @@
 import type { Vec2 } from "../core/vec2";
+import type { Unit } from "../core/units";
 import type { EntityId } from "../model/entities";
 import type { DitherMode } from "./dither";
 
@@ -54,6 +55,12 @@ export interface ToolDef {
   plungeRate: number; // mm/min
   spindleSpeed: number; // rpm
   safeZ: number; // mm
+  /**
+   * The unit this tool is conventionally entered and displayed in ("mm" or
+   * "in") — a 1/4" end mill is "in", a 3mm ball nose is "mm". Display/entry
+   * hint ONLY: every numeric field above is always stored in millimetres.
+   */
+  unit?: Unit;
 }
 
 export type LeadType = "none" | "linear" | "arc";

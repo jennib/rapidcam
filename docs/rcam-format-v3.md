@@ -988,6 +988,11 @@ Each tool requires `id`, `name`, `toolType`, `diameter`, `feedrate`, `plungeRate
 and type-specific (as on operations). The `id` is the target of an operation's
 `toolId`.
 
+An optional `unit` (`"mm"` or `"in"`) records whether the tool is conventionally
+entered and displayed in millimetres or inches, so a `1/4"` end mill can sit next
+to a `3mm` ball nose and each still shows in its own unit. All numeric fields
+above remain in mm regardless — `unit` is a display/entry hint only.
+
 `toolType` is one of `end-mill`, `ball-nose`, `v-bit`, `drill`, or
 `tapered-ball-nose`. A tapered ball-nose is a cone with a **spherical** tip —
 opencamlib's `CompositeCutter`, the steep-wall finish bit that Easel has no shape

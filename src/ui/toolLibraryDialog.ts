@@ -2,13 +2,14 @@ import { loadLibrary, saveLibrary, removeTool } from "../cam/toolLibrary";
 import { type ToolDef, type ToolType, TOOL_TYPE_LABELS } from "../cam/types";
 import { buildToolDiagram } from "./toolDiagram";
 import { registerModal, confirmDialog } from "./modal";
-import { type Unit, formatLength, formatFeed, toMM } from "../core/units";
+import { type Unit, formatLength, formatFeed, formatNativeLength, toMM } from "../core/units";
 
 export function openToolLibraryDialog(unit: Unit): void {
   document.getElementById("tlib-backdrop")?.remove();
 
-  const lenView = (mm: number) => formatLength(mm, unit);
-  const feedView = (mmPerMin: number) => formatFeed(mmPerMin, unit);
+  const lenView = (mm: number, u: Unit) => formatLength(mm, u);
+  const feedView = (mmPerMin: number, u: Unit) => formatFeed(mmPerMin, u);
+  const tu = (t: ToolDef): Unit => t.unit ?? unit;
 
   let tools = loadLibrary();
   let selectedId: string | null = tools.length > 0 ? tools[0].id : null;
@@ -87,6 +88,7 @@ export function openToolLibraryDialog(unit: Unit): void {
       plungeRate: 300,
       spindleSpeed: 18000,
       safeZ: 5,
+      unit: unit,
     };
     tools.push(newTool);
     saveLibrary(tools);
@@ -170,7 +172,7 @@ export function openToolLibraryDialog(unit: Unit): void {
       const descSpan = document.createElement("div");
       descSpan.style.fontSize = "11px";
       descSpan.style.opacity = "0.8";
-      descSpan.textContent = `⌀${lenView(t.diameter)}${unit} ${TOOL_TYPE_LABELS[t.toolType]}`;
+      descSpan.textContent = `⌀${formatNativeLength(t.diameter, tu(t))} ${TOOL_TYPE_LABELS[t.toolType]}`;
       item.appendChild(descSpan);
 
       listEl.appendChild(item);
@@ -189,6 +191,7 @@ export function openToolLibraryDialog(unit: Unit): void {
     }
 
     const t = currentEdit;
+    const tuVal = tu(t);
 
     // Header actions
     const headerRow = document.createElement("div");
@@ -255,6 +258,24 @@ export function openToolLibraryDialog(unit: Unit): void {
     });
     editorWrap.appendChild(makeField("Tool Type", typeSel));
 
+    // Native unit: how this tool is entered/displayed. Switching converts the
+    // shown numbers (the stored mm values never change — a 6.35mm bit is a 0.25" bit).
+    const unitSel = document.createElement("select");
+    unitSel.className = "unit";
+    for (const u of ["mm", "in"] as Unit[]) {
+      const o = document.createElement("option");
+      o.value = u;
+      o.textContent = u === "in" ? "Imperial (in)" : "Metric (mm)";
+      unitSel.appendChild(o);
+    }
+    unitSel.value = tuVal;
+    unitSel.addEventListener("change", () => {
+      t.unit = unitSel.value as Unit;
+      saveCurrentEdit();
+      render();
+    });
+    editorWrap.appendChild(makeField("Units", unitSel));
+
     // Labelled diagram of the current tool. Rebuilt on type change (full
     // re-render) and redrawn live as the geometry fields are typed.
     const diagramBox = document.createElement("div");
@@ -284,8 +305,8 @@ export function openToolLibraryDialog(unit: Unit): void {
       inp.step = "any";
 
       const toView = (v: number): string =>
-        unitConv === "feed" ? feedView(v) : unitConv === "len" ? lenView(v) : String(v);
-      const toModel = (v: number) => (unitConv ? toMM(v, unit) : v);
+        unitConv === "feed" ? feedView(v, tuVal) : unitConv === "len" ? lenView(v, tuVal) : String(v);
+      const toModel = (v: number) => (unitConv ? toMM(v, tuVal) : v);
 
       const current = get();
       inp.value = current !== undefined ? toView(current) : "";
@@ -307,7 +328,7 @@ export function openToolLibraryDialog(unit: Unit): void {
 
     editorWrap.appendChild(
       numField(
-        `Diameter (${unit})`,
+        `Diameter (${tuVal})`,
         () => t.diameter,
         (v) => {
           t.diameter = v;
@@ -331,7 +352,7 @@ export function openToolLibraryDialog(unit: Unit): void {
       );
       editorWrap.appendChild(
         numField(
-          `Tip Diam (${unit})`,
+          `Tip Diam (${tuVal})`,
           () => t.tipDiameter,
           (v) => {
             t.tipDiameter = v;
@@ -367,7 +388,7 @@ export function openToolLibraryDialog(unit: Unit): void {
     );
     editorWrap.appendChild(
       numField(
-        `Feed (${unit}/min)`,
+        `Feed (${tuVal}/min)`,
         () => t.feedrate,
         (v) => {
           t.feedrate = v;
@@ -378,7 +399,7 @@ export function openToolLibraryDialog(unit: Unit): void {
     );
     editorWrap.appendChild(
       numField(
-        `Plunge (${unit}/min)`,
+        `Plunge (${tuVal}/min)`,
         () => t.plungeRate,
         (v) => {
           t.plungeRate = v;
@@ -389,7 +410,7 @@ export function openToolLibraryDialog(unit: Unit): void {
     );
     editorWrap.appendChild(
       numField(
-        `Safe Z (${unit})`,
+        `Safe Z (${tuVal})`,
         () => t.safeZ,
         (v) => {
           t.safeZ = v;

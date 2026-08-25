@@ -10,6 +10,9 @@
  * 0.5mm tip flat on a 25mm bit would otherwise be a single invisible pixel.
  */
 import type { ToolDef } from "../cam/types";
+import { type Unit, formatNativeLength } from "../core/units";
+
+const unitOf = (t: ToolDef): Unit => t.unit ?? "mm";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const VB_W = 240;
@@ -86,7 +89,7 @@ function drawVBit(svg: SVGElement, t: ToolDef): void {
   svg.appendChild(node("path", { d }, OUTLINE));
 
   // Cutting-diameter dimension across the top of the flutes.
-  dimH(svg, lx, rx, topY - 12, `⌀ ${t.diameter} mm`);
+  dimH(svg, lx, rx, topY - 12, `⌀ ${formatNativeLength(t.diameter, unitOf(t))}`);
 
   // Included-angle arc + label near the apex.
   const r = 30;
@@ -100,7 +103,7 @@ function drawVBit(svg: SVGElement, t: ToolDef): void {
   // Tip annotation.
   if (tipMM > 0) {
     svg.appendChild(node("line", { x1: rtx, y1: apexY, x2: rtx + 26, y2: apexY + 10 }, DIM));
-    label(svg, rtx + 29, apexY + 11, `tip ⌀ ${tipMM}`, "start", LBL);
+    label(svg, rtx + 29, apexY + 11, `tip ⌀ ${formatNativeLength(tipMM, unitOf(t))}`, "start", LBL);
   } else {
     label(svg, CX, apexY + 14, "(sharp tip)", "middle", LBL);
   }
@@ -117,7 +120,7 @@ function drawEndMill(svg: SVGElement, t: ToolDef): void {
   svg.appendChild(
     node("rect", { x: CX - halfW, y: topY, width: halfW * 2, height: bottomY - topY }, OUTLINE),
   );
-  dimH(svg, CX - halfW, CX + halfW, topY - 12, `⌀ ${t.diameter} mm`);
+  dimH(svg, CX - halfW, CX + halfW, topY - 12, `⌀ ${formatNativeLength(t.diameter, unitOf(t))}`);
   label(svg, CX, bottomY + 14, "flat bottom", "middle", LBL);
 }
 
@@ -132,8 +135,8 @@ function drawBallNose(svg: SVGElement, t: ToolDef): void {
   // Body with a semicircular tip (radius = halfW).
   const d = `M ${CX - halfW} ${topY} L ${CX - halfW} ${bodyBottom} A ${halfW} ${halfW} 0 0 0 ${CX + halfW} ${bodyBottom} L ${CX + halfW} ${topY} Z`;
   svg.appendChild(node("path", { d }, OUTLINE));
-  dimH(svg, CX - halfW, CX + halfW, topY - 12, `⌀ ${t.diameter} mm`);
-  label(svg, CX, bodyBottom + halfW + 12, `r = ${t.diameter / 2} (⌀/2)`, "middle", LBL);
+  dimH(svg, CX - halfW, CX + halfW, topY - 12, `⌀ ${formatNativeLength(t.diameter, unitOf(t))}`);
+  label(svg, CX, bodyBottom + halfW + 12, `r = ${formatNativeLength(t.diameter / 2, unitOf(t))} (⌀/2)`, "middle", LBL);
 }
 
 /**
@@ -160,9 +163,9 @@ function drawTaperedBallNose(svg: SVGElement, t: ToolDef): void {
   // Flute body: the cone tapers from the flutes to the ball, which closes the tip.
   const d = `M ${lx} ${topY} L ${CX - tipR} ${ballTopY} A ${tipR} ${tipR} 0 0 0 ${CX + tipR} ${ballTopY} L ${rx} ${topY} Z`;
   svg.appendChild(node("path", { d }, OUTLINE));
-  dimH(svg, lx, rx, topY - 12, `⌀ ${t.diameter} mm`);
+  dimH(svg, lx, rx, topY - 12, `⌀ ${formatNativeLength(t.diameter, unitOf(t))}`);
   label(svg, CX, apexY - depth / 2, `${vAngle}°`, "middle", LBL_A);
-  label(svg, CX, apexY + 14, `tip ⌀ ${tipMM || "—"}`, "middle", LBL);
+  label(svg, CX, apexY + 14, `tip ⌀ ${tipMM > 0 ? formatNativeLength(tipMM, unitOf(t)) : "—"}`, "middle", LBL);
 }
 
 function drawDrill(svg: SVGElement, t: ToolDef): void {
@@ -180,7 +183,7 @@ function drawDrill(svg: SVGElement, t: ToolDef): void {
   );
   const d = `M ${CX - halfW} ${topY} L ${CX - halfW} ${bodyBottom} L ${CX} ${apexY} L ${CX + halfW} ${bodyBottom} L ${CX + halfW} ${topY} Z`;
   svg.appendChild(node("path", { d }, OUTLINE));
-  dimH(svg, CX - halfW, CX + halfW, topY - 12, `⌀ ${t.diameter} mm`);
+  dimH(svg, CX - halfW, CX + halfW, topY - 12, `⌀ ${formatNativeLength(t.diameter, unitOf(t))}`);
   label(svg, CX, apexY - pointDepth / 2, `${tipAngle}°`, "middle", LBL_A);
   label(svg, CX, apexY + 13, "point", "middle", LBL);
 }

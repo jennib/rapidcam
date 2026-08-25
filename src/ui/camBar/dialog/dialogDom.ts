@@ -3,7 +3,7 @@
  */
 import { builtinContext, type CADDocument, type LayerDef } from "../../../model/document";
 import { StorageKeys } from "../../../core/storageKeys";
-import { formatLength, formatFeed, toMM, parseLength } from "../../../core/units";
+import { formatLength, formatFeed, toMM, parseLength, type Unit } from "../../../core/units";
 import { evalExpr } from "../../../core/expr";
 import { clampOpParam, varMap } from "../../../model/variables";
 import { ContextMenu } from "../../contextMenu";
@@ -36,16 +36,8 @@ export function lenU(mm: number, doc: CADDocument): string {
   return `${formatLength(mm, du)}${du}`;
 }
 
-export function lenView(mm: number, doc: CADDocument): string {
-  return formatLength(mm, doc.displayUnit);
-}
-
 export function feedU(mmPerMin: number, doc: CADDocument): string {
   return `${formatFeed(mmPerMin, doc.displayUnit)} ${doc.displayUnit}/min`;
-}
-
-export function feedView(mmPerMin: number, doc: CADDocument): string {
-  return formatFeed(mmPerMin, doc.displayUnit);
 }
 
 export function beamLayer(
@@ -95,6 +87,8 @@ export interface ParamRowOptions {
   onFork?: () => void;
   /** Plain-English definition, shown as a tooltip on the field row. */
   help?: string;
+  /** Unit for length/feed display & entry; a getter lets rows follow a tool loaded later. Defaults to the document's display unit. */
+  unit?: Unit | (() => Unit);
 }
 
 export interface ParamRowHandle {
@@ -126,9 +120,14 @@ export function paramRow(
   if (opts?.placeholder) inp.placeholder = opts.placeholder;
   if (opts?.title) inp.title = opts.title;
 
+  const getUnit = (): Unit => {
+    const u = opts?.unit;
+    return (typeof u === "function" ? u() : u) ?? doc.displayUnit;
+  };
+
   const toView = (v: number): string =>
-    unitConv === "feed" ? feedView(v, doc) : unitConv === "len" ? lenView(v, doc) : String(v);
-  const toModel = (v: number) => (unitConv ? toMM(v, doc.displayUnit) : v);
+    unitConv === "feed" ? formatFeed(v, getUnit()) : unitConv === "len" ? formatLength(v, getUnit()) : String(v);
+  const toModel = (v: number) => (unitConv ? toMM(v, getUnit()) : v);
 
   const badge = document.createElement("span");
   badge.className = "tp-fx-badge";
@@ -139,7 +138,7 @@ export function paramRow(
     const expr = state.paramExprs[paramKey];
     if (expr !== undefined && expr.trim() !== "") {
       const vm = varMap(doc.variables, builtinContext(doc));
-      const len = unitConv === "len" ? parseLength(expr, doc.displayUnit) : null;
+      const len = unitConv === "len" ? parseLength(expr, getUnit()) : null;
       const ev = len ?? evalExpr(expr, vm);
       const broken = ev === null || !Number.isFinite(ev);
       badge.textContent = broken ? "⚠" : "ƒx";
@@ -184,7 +183,7 @@ export function paramRow(
       commitNumber(exprOrVal);
     } else {
       const trimmed = exprOrVal.trim();
-      const len = unitConv === "len" ? parseLength(trimmed, doc.displayUnit) : null;
+      const len = unitConv === "len" ? parseLength(trimmed, getUnit()) : null;
       if (len !== null) {
         delete state.paramExprs[paramKey];
         commitNumber(len);

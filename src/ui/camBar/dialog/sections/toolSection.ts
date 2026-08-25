@@ -6,8 +6,9 @@ import { promptDialog } from "../../../modal";
 import { type ToolDef, type ToolType, TOOL_TYPE_LABELS, DEFAULTS } from "../../../../cam/types";
 import { loadLibrary, addTool } from "../../../../cam/toolLibrary";
 import type { ToolState, OpDialogEvents } from "../opDialogState";
-import { dSection, dField, paramRow, lenU } from "../dialogDom";
+import { dSection, dField, paramRow } from "../dialogDom";
 import { CAM_TERMS } from "../../../../cam/camTerms";
+import { type Unit, formatNativeLength } from "../../../../core/units";
 
 export function buildToolSection(
   doc: CADDocument,
@@ -34,6 +35,40 @@ export function buildToolSection(
 
   const toolContent = document.createElement("div");
   toolContent.style.cssText = "display:flex;flex-direction:column;gap:7px;";
+
+  // The unit this tool's fields are entered/shown in: the loaded library tool's
+  // native unit, or the document's display unit for an inline tool.
+  const toolUnit = (): Unit => state.toolUnit ?? doc.displayUnit;
+
+  // Unit indicator badge (mm/in) beside the section title.
+  const unitBadge = document.createElement("span");
+  unitBadge.style.cssText =
+    "float:right;margin-left:8px;font-style:normal;font-size:10px;font-weight:600;" +
+    "padding:1px 6px;border-radius:3px;background:var(--accent-dim,#2d6cdf);color:#fff;";
+  toolSectionTitle.appendChild(unitBadge);
+
+  const refreshLabelFns: Array<() => void> = [];
+  const updateUnitIndicator = () => {
+    const u = toolUnit();
+    unitBadge.textContent = u;
+    unitBadge.title =
+      u === "in"
+        ? "Tool specified in inches (imperial)"
+        : "Tool specified in millimetres (metric)";
+    for (const fn of refreshLabelFns) fn();
+  };
+
+  const withUnitLabel = (row: { el: HTMLElement }, base: string, kind: "len" | "feed"): void => {
+    const label = row.el.querySelector("label");
+    if (!label) return;
+    const apply = () => {
+      const u = toolUnit();
+      const suffix = kind === "feed" ? `${u}/min` : u;
+      label.textContent = `${base} (${suffix})`;
+    };
+    apply();
+    refreshLabelFns.push(apply);
+  };
 
   let toolExpanded = isNew;
   const applyToolCollapse = () => {
@@ -93,7 +128,7 @@ export function buildToolSection(
       nameSpan.textContent = t.name;
       const detailSpan = document.createElement("span");
       detailSpan.style.color = "var(--text-dim)";
-      detailSpan.textContent = `⌀${lenU(t.diameter, doc)}`;
+      detailSpan.textContent = `⌀${formatNativeLength(t.diameter, t.unit ?? doc.displayUnit)}`;
       row.appendChild(nameSpan);
       row.appendChild(detailSpan);
       row.addEventListener("click", () => {
@@ -124,8 +159,8 @@ export function buildToolSection(
       label: "Tool name",
       initial:
         state.toolType === "v-bit"
-          ? `${state.vAngle}° V-Bit ⌀${lenU(state.diameter, doc)}`
-          : `⌀${lenU(state.diameter, doc)} ${TOOL_TYPE_LABELS[state.toolType]}`,
+          ? `${state.vAngle}° V-Bit ⌀${formatNativeLength(state.diameter, state.toolUnit ?? doc.displayUnit)}`
+          : `⌀${formatNativeLength(state.diameter, state.toolUnit ?? doc.displayUnit)} ${TOOL_TYPE_LABELS[state.toolType]}`,
       confirmLabel: "Save",
     });
     if (!name) return;
@@ -141,6 +176,7 @@ export function buildToolSection(
       plungeRate: state.plungeRate,
       spindleSpeed: state.spindleSpeed,
       safeZ: state.safeZ,
+      unit: state.toolUnit ?? doc.displayUnit,
     };
     addTool(def);
     if (pickerOpen) refreshPicker();
@@ -180,15 +216,16 @@ export function buildToolSection(
     doc,
     state,
     "diameter",
-    `Diameter (${doc.displayUnit})`,
+    "Diameter",
     () => state.diameter,
     (v) => {
       state.diameter = v;
       events.emitCutGeometryChanged();
     },
     "len",
-    { onFork: fork, onChange: () => events.emitCutGeometryChanged(), help: CAM_TERMS.diameter },
+    { onFork: fork, onChange: () => events.emitCutGeometryChanged(), help: CAM_TERMS.diameter, unit: () => toolUnit() },
   );
+  withUnitLabel(diamRow, "Diameter", "len");
   const vAngleRow = paramRow(
     doc,
     state,
@@ -219,7 +256,7 @@ export function buildToolSection(
     doc,
     state,
     "tipDiameter",
-    `Ball Tip ⌀ (${doc.displayUnit})`,
+    "Ball Tip ⌀",
     () => state.tipDiameter,
     (v) => {
       state.tipDiameter = v;
@@ -231,8 +268,9 @@ export function buildToolSection(
       events.emitCutGeometryChanged();
     },
     "len",
-    { onFork: fork, onChange: () => events.emitCutGeometryChanged() },
+    { onFork: fork, onChange: () => events.emitCutGeometryChanged(), unit: () => toolUnit() },
   );
+  withUnitLabel(tipRow, "Ball Tip ⌀", "len");
   const spindleRow = paramRow(
     doc,
     state,
@@ -249,38 +287,41 @@ export function buildToolSection(
     doc,
     state,
     "feedrate",
-    `Feed (${doc.displayUnit}/min)`,
+    "Feed",
     () => state.feedrate,
     (v) => {
       state.feedrate = v;
     },
     "feed",
-    { onFork: fork, help: CAM_TERMS.feedRate },
+    { onFork: fork, help: CAM_TERMS.feedRate, unit: () => toolUnit() },
   );
+  withUnitLabel(feedRow, "Feed", "feed");
   const plungeRow = paramRow(
     doc,
     state,
     "plungeRate",
-    `Plunge (${doc.displayUnit}/min)`,
+    "Plunge",
     () => state.plungeRate,
     (v) => {
       state.plungeRate = v;
     },
     "feed",
-    { onFork: fork, help: CAM_TERMS.plungeRate },
+    { onFork: fork, help: CAM_TERMS.plungeRate, unit: () => toolUnit() },
   );
+  withUnitLabel(plungeRow, "Plunge", "feed");
   const safeZRow = paramRow(
     doc,
     state,
     "safeZ",
-    `Safe Z (${doc.displayUnit})`,
+    "Safe Z",
     () => state.safeZ,
     (v) => {
       state.safeZ = v;
     },
     "len",
-    { onFork: fork },
+    { onFork: fork, unit: () => toolUnit() },
   );
+  withUnitLabel(safeZRow, "Safe Z", "len");
 
   toolContent.appendChild(toolNumRow.el);
   toolContent.appendChild(diamRow.el);
@@ -302,6 +343,7 @@ export function buildToolSection(
 
   const applyToolDef = (t: ToolDef) => {
     state.toolId = t.id;
+    state.toolUnit = t.unit ?? doc.displayUnit;
     // Embed (upsert) the tool in the document so the file is self-contained
     // and a single tool can drive multiple operations.
     const existingIdx = doc.tools.findIndex((x) => x.id === t.id);
@@ -325,6 +367,7 @@ export function buildToolSection(
     feedRow.setValue(t.feedrate);
     plungeRow.setValue(t.plungeRate);
     safeZRow.setValue(t.safeZ);
+    updateUnitIndicator();
     updateToolTypeVisibility();
     events.emitCutGeometryChanged();
     // Picking a library tool sets the select's value directly, which fires no
@@ -334,6 +377,7 @@ export function buildToolSection(
   };
 
   updateToolTypeVisibility();
+  updateUnitIndicator();
   toolTypeSelect.addEventListener("change", () => {
     fork();
     state.toolType = toolTypeSelect.value as ToolType;

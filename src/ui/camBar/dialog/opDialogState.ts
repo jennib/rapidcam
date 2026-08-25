@@ -17,6 +17,7 @@ import type {
 import { DEFAULTS } from "../../../cam/types";
 import { heightfieldMeta } from "../../../core/imageManager";
 import type { Vec2 } from "../../../core/vec2";
+import type { Unit } from "../../../core/units";
 import type { CADDocument } from "../../../model/document";
 import { type Entity, RasterImageEntity } from "../../../model/entities";
 import {
@@ -33,6 +34,8 @@ export type CornerStyle = "none" | "dogbone" | "tbone";
 /** The tool half of a dialog stage: the fields `buildToolSection` reads/writes. */
 export interface ToolState {
   toolId?: string;
+  /** The native unit of the loaded library tool (display/entry), else the doc's. */
+  toolUnit?: Unit;
   toolType: ToolType;
   toolNumber: number;
   diameter: number;
@@ -69,6 +72,7 @@ export interface OpState {
    */
   editingOpId: string | null;
   toolId?: string;
+  toolUnit: Unit;
   toolType: ToolType;
   toolNumber: number;
   diameter: number;
@@ -204,6 +208,15 @@ export function effectiveToolDiameter(doc: CADDocument, state: ToolState): numbe
   return t?.diameter ?? state.diameter;
 }
 
+/** The unit an operation's fields are shown in: its library tool's native unit, else the document's. */
+function resolveToolUnit(toolId: string | undefined, doc: CADDocument): Unit {
+  if (toolId) {
+    const t = doc.tools.find((td) => td.id === toolId);
+    if (t?.unit) return t.unit;
+  }
+  return doc.displayUnit;
+}
+
 export function createInitialOpState(
   existing: CAMOperation | null,
   doc: CADDocument,
@@ -238,6 +251,7 @@ export function createInitialOpState(
     combo: initialCombo,
     editingOpId: finish?.id ?? null,
     toolId: finish?.toolId,
+    toolUnit: resolveToolUnit(finish?.toolId, doc),
     // A relief finish needs a depth-shaping bit, so a new one defaults to a
     // ball-nose rather than the flat end mill (which carves nothing). Done here
     // so the tool selector reflects it on open.
@@ -345,6 +359,7 @@ export function createInitialOpState(
     // default rough tool's.
     reliefRough: {
       toolId: rough?.toolId,
+      toolUnit: resolveToolUnit(rough?.toolId, doc),
       toolType: (rough?.toolType ?? "end-mill") as ToolType,
       // Derived from the FINISH tool, never from DEFAULTS, because both stages
       // defaulting to DEFAULTS is what made them collide. A relief job is two
