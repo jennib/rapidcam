@@ -48,6 +48,8 @@
 
 import {
   type Heightfield,
+  type HeightfieldQuality,
+  HEIGHTFIELD_QUALITY_PRESETS,
   hasSilhouette,
   PLINTH_WARN,
   stlHeightfield,
@@ -84,7 +86,8 @@ export function openSTLImportDialog(
   const suggestion = suggestUnitScale(mesh);
   let scale = suggestion.scale;
   let up: UpAxis = "+Z";
-  let hf = stlHeightfield(mesh, { up, scale });
+  let quality: HeightfieldQuality = "high";
+  let hf = stlHeightfield(mesh, { up, scale, quality });
 
   const backdrop = document.createElement("div");
   backdrop.id = "stl-backdrop";
@@ -175,12 +178,19 @@ export function openSTLImportDialog(
   for (const [v, t] of UP_AXES) upSel.appendChild(new Option(t, v));
   const depthOut = row("Up axis", upSel);
 
+  const qualitySel = document.createElement("select");
+  for (const [v, p] of Object.entries(HEIGHTFIELD_QUALITY_PRESETS)) {
+    qualitySel.appendChild(new Option(p.label, v));
+  }
+  qualitySel.value = quality;
+  const resolutionOut = row("Detail resolution", qualitySel);
+
   const hint = document.createElement("p");
   hint.className = "post-settings-note";
   body.appendChild(hint);
 
   const redraw = (): void => {
-    hf = stlHeightfield(mesh, { up, scale });
+    hf = stlHeightfield(mesh, { up, scale, quality });
     preview.width = hf.width;
     preview.height = hf.height;
     const img = pctx.createImageData(hf.width, hf.height);
@@ -224,6 +234,7 @@ export function openSTLImportDialog(
     const zRange = hf.zMaxMM - hf.zMinMM;
     sizeOut.textContent = `${fmt(hf.widthMM)} × ${fmt(hf.heightMM)} mm`;
     depthOut.textContent = `${fmt(zRange)} mm deep`;
+    resolutionOut.textContent = `${hf.width} × ${hf.height} px`;
     hint.textContent =
       `Carve depth at true scale is ${fmt(zRange)} mm, over ${hf.width}×${hf.height} samples ` +
       `(${fmt(hf.widthMM / hf.width)} mm per sample). ` +
@@ -240,6 +251,10 @@ export function openSTLImportDialog(
   });
   upSel.addEventListener("change", () => {
     up = upSel.value as UpAxis;
+    redraw();
+  });
+  qualitySel.addEventListener("change", () => {
+    quality = qualitySel.value as HeightfieldQuality;
     redraw();
   });
 

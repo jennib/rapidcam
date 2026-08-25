@@ -7,7 +7,11 @@
  * below was found in the first place, with the numeric tests all passing.
  */
 import { describe, expect, test } from "vitest";
-import { PLINTH_WARN, stlHeightfield } from "../src/cam/stlHeightfield";
+import {
+  HEIGHTFIELD_QUALITY_PRESETS,
+  PLINTH_WARN,
+  stlHeightfield,
+} from "../src/cam/stlHeightfield";
 import { parseSTL } from "../src/io/stlImport";
 import {
   binarySTL,
@@ -299,3 +303,47 @@ describe("the grid spans the model's bounding box exactly", () => {
     expect(hf.zMaxMM).toBe(0);
   });
 });
+
+describe("heightfield quality presets and resolution scaling", () => {
+  test("presets scale grid cell count and sample pitch appropriately", () => {
+    // 200mm x 100mm stepped block
+    const standard = field(steppedBlock(200, 100, 3, 2), { quality: "standard" });
+    const high = field(steppedBlock(200, 100, 3, 2), { quality: "high" });
+    const ultra = field(steppedBlock(200, 100, 3, 2), { quality: "ultra" });
+
+    // Standard caps at 1000px on 200mm -> 0.2mm/sample (1000 x 500)
+    expect(standard.width).toBe(1000);
+    expect(standard.height).toBe(500);
+    expect(standard.widthMM / standard.width).toBeCloseTo(0.2, 4);
+
+    // High caps at 2048px (200mm / 0.05mm = 4000 -> capped at 2048 x 1024) -> ~0.098mm/sample
+    expect(high.width).toBe(2048);
+    expect(high.height).toBe(1024);
+    expect(high.widthMM / high.width).toBeCloseTo(200 / 2048, 4);
+
+    // Ultra caps at 4096px (200mm / 0.025mm = 8000 -> capped at 4096 x 2048) -> ~0.049mm/sample
+    expect(ultra.width).toBe(4096);
+    expect(ultra.height).toBe(2048);
+    expect(ultra.widthMM / ultra.width).toBeCloseTo(200 / 4096, 4);
+  });
+
+  test("small models sample at fine cell size without needing to hit maxEdge", () => {
+    // 20mm x 10mm model
+    const standard = field(steppedBlock(20, 10, 3, 2), { quality: "standard" });
+    const high = field(steppedBlock(20, 10, 3, 2), { quality: "high" });
+    const ultra = field(steppedBlock(20, 10, 3, 2), { quality: "ultra" });
+
+    // Standard at 0.1mm -> 200 x 100
+    expect(standard.width).toBe(200);
+    expect(standard.height).toBe(100);
+
+    // High at 0.05mm -> 400 x 200
+    expect(high.width).toBe(400);
+    expect(high.height).toBe(200);
+
+    // Ultra at 0.025mm -> 800 x 400
+    expect(ultra.width).toBe(800);
+    expect(ultra.height).toBe(400);
+  });
+});
+

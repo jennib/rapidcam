@@ -137,3 +137,66 @@ describe("centre-point dialogs", () => {
     expect(dialogFields().labels.join(" ")).toContain("Centre X (mm)");
   });
 });
+
+describe("paramRow unit string parsing", () => {
+  test("typing explicit mm in an inch document converts to inches and sets model mm", async () => {
+    const { paramRow } = await import("../src/ui/camBar/dialog/dialogDom");
+    const doc = inchDoc();
+    let depth = -5;
+    const state = { paramExprs: {} as Record<string, string> };
+
+    const row = paramRow(
+      doc,
+      state,
+      "depth",
+      "Cut depth (in)",
+      () => depth,
+      (v) => {
+        depth = v;
+      },
+      "len",
+    );
+
+    // Type "-10 mm" into the input
+    row.inp.value = "-10 mm";
+    row.inp.dispatchEvent(new Event("change"));
+
+    // Internal model mm is clamped to -10
+    expect(depth).toBe(-10);
+    // Formula expr was cleared because it is a literal length with units
+    expect(state.paramExprs.depth).toBeUndefined();
+    // Input view updates to the inch representation: 10mm = 0.394in
+    expect(row.inp.value).toContain("-0.394");
+    expect(row.badge.textContent).toBe("ƒx");
+    expect(row.badge.style.color).toBe("var(--text-dim,#8b909c)");
+  });
+
+  test("typing positive length in depth field still clamps to negative cut depth", async () => {
+    const { paramRow } = await import("../src/ui/camBar/dialog/dialogDom");
+    const doc = new CADDocument({ width: 200, height: 150 }, "mm");
+    let depth = -5;
+    const state = { paramExprs: {} as Record<string, string> };
+
+    const row = paramRow(
+      doc,
+      state,
+      "depth",
+      "Cut depth (mm)",
+      () => depth,
+      (v) => {
+        depth = v;
+      },
+      "len",
+    );
+
+    // Typing positive "10" or "10mm" still results in depth = -10
+    row.inp.value = "10";
+    row.inp.dispatchEvent(new Event("change"));
+    expect(depth).toBe(-10);
+
+    row.inp.value = "15mm";
+    row.inp.dispatchEvent(new Event("change"));
+    expect(depth).toBe(-15);
+  });
+});
+

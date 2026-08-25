@@ -23,7 +23,7 @@ import {
   type RasterImageEntity,
 } from "../model/entities";
 import { getFont, textPath } from "../core/fontManager";
-import { getImageCanvas } from "../core/imageManager";
+import { getImageCanvas, heightfieldMeta } from "../core/imageManager";
 import {
   constraintAnchors,
   CONSTRAINT_GLYPH,
@@ -644,6 +644,9 @@ export class Renderer {
           if (ie.flipY) {
             ctx.translate(0, ih);
             ctx.scale(1, -1);
+          }
+          if (heightfieldMeta(ie.imageId) || iw > cv.width) {
+            ctx.imageSmoothingEnabled = false;
           }
           ctx.drawImage(cv, 0, 0, iw, ih);
           ctx.restore();
