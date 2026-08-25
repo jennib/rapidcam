@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { formatFeed, formatLength, fromMM, toMM } from "../src/core/units";
+import {
+  formatFeed,
+  formatInchFraction,
+  formatLength,
+  formatNativeLength,
+  fromMM,
+  toMM,
+} from "../src/core/units";
 
 describe("formatLength (mm -> display-unit rounding)", () => {
   it("never leaks a raw float when mm doesn't divide evenly into inches", () => {
@@ -37,5 +44,45 @@ describe("formatFeed (mm/min -> display-unit/min rounding)", () => {
   it("never leaks a raw float in either unit", () => {
     expect(formatFeed(300, "in")).not.toMatch(/\d{5,}/); // no long decimal tail
     expect(formatFeed(300, "mm")).toBe("300");
+  });
+});
+
+describe("formatInchFraction (nominal cutter sizes as fractions)", () => {
+  it("names the common imperial cutter sizes", () => {
+    expect(formatInchFraction(0.25)).toBe("1/4");
+    expect(formatInchFraction(0.125)).toBe("1/8");
+    expect(formatInchFraction(0.375)).toBe("3/8");
+    expect(formatInchFraction(0.5)).toBe("1/2");
+    expect(formatInchFraction(0.75)).toBe("3/4");
+    expect(formatInchFraction(0.0625)).toBe("1/16");
+    expect(formatInchFraction(0.9375)).toBe("15/16");
+  });
+
+  it("handles whole and mixed numbers", () => {
+    expect(formatInchFraction(1)).toBe("1");
+    expect(formatInchFraction(1.5)).toBe("1 1/2");
+    expect(formatInchFraction(1.0625)).toBe("1 1/16");
+  });
+
+  it("returns null for non-nominal or invalid values", () => {
+    expect(formatInchFraction(0.197)).toBeNull(); // 5mm — not a /64 fraction
+    expect(formatInchFraction(-0.25)).toBeNull();
+    expect(formatInchFraction(Number.NaN)).toBeNull();
+  });
+});
+
+describe("formatNativeLength (tool identity: native unit + fraction)", () => {
+  it("shows imperial tools as fractions with a quote", () => {
+    expect(formatNativeLength(3.175, "in")).toBe('1/8"');
+    expect(formatNativeLength(6.35, "in")).toBe('1/4"');
+  });
+
+  it("shows metric tools as mm", () => {
+    expect(formatNativeLength(6, "mm")).toBe("6.00 mm");
+    expect(formatNativeLength(3, "mm")).toBe("3.00 mm");
+  });
+
+  it("falls back to a decimal for a non-nominal imperial value", () => {
+    expect(formatNativeLength(5, "in")).toBe("0.197 in");
   });
 });

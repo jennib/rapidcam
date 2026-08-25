@@ -117,6 +117,58 @@ export function formatFeed(mmPerMin: number, unit: Unit): string {
   return fromMM(mmPerMin, unit).toFixed(unit === "in" ? 1 : 0);
 }
 
+const INCH_FRACTION_DENOMINATORS = [64, 32, 16, 8, 4, 2] as const;
+const INCH_FRACTION_TOLERANCE = 1 / 256;
+
+function gcd(a: number, b: number): number {
+  a = Math.abs(a);
+  b = Math.abs(b);
+  while (b) {
+    const t = a % b;
+    a = b;
+    b = t;
+  }
+  return a || 1;
+}
+
+/**
+ * Format an inch value as the clean fraction a machinist would name a cutter by
+ * ("1/4", "3/16", "1 1/8"), or null when it is not close to a nominal size
+ * (or is negative / non-finite).
+ */
+export function formatInchFraction(inches: number): string | null {
+  if (!Number.isFinite(inches) || inches < 0) return null;
+  for (const den of INCH_FRACTION_DENOMINATORS) {
+    const num = Math.round(inches * den);
+    if (Math.abs(inches - num / den) > INCH_FRACTION_TOLERANCE) continue;
+    if (num === 0) return "0";
+    const g = gcd(num, den);
+    const n = num / g;
+    const d = den / g;
+    const whole = Math.floor(n / d);
+    const rem = n % d;
+    if (whole === 0) return `${rem}/${d}`;
+    if (rem === 0) return `${whole}`;
+    return `${whole} ${rem}/${d}`;
+  }
+  return null;
+}
+
+/**
+ * Format a length in the unit it is "native" to, for places where the unit is
+ * part of a tool's identity: imperial sizes come out as fractions ("1/4\""),
+ * metric as "6 mm", falling back to a decimal ("0.394 in") when an imperial
+ * value is not a nominal fraction.
+ */
+export function formatNativeLength(mm: number, unit: Unit): string {
+  if (unit === "in") {
+    const frac = formatInchFraction(fromMM(mm, "in"));
+    if (frac !== null) return `${frac}"`;
+    return `${formatLength(mm, "in")} in`;
+  }
+  return `${formatLength(mm, "mm")} mm`;
+}
+
 /** Parse an angle string to radians. Bare numbers or "45°" / "45deg" → degrees; "1.5rad" → radians. */
 export function parseAngle(input: string): number | null {
   let s = input.trim().toLowerCase();

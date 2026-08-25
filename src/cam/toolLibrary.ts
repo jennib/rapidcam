@@ -8,6 +8,7 @@ const BUILTIN_DEFAULTS: ToolDef[] = [
   {
     id: "builtin-em-3175",
     name: '1/8" End Mill',
+    unit: "in",
     toolType: "end-mill",
     diameter: 3.175,
     feedrate: 1000,
@@ -18,6 +19,7 @@ const BUILTIN_DEFAULTS: ToolDef[] = [
   {
     id: "builtin-em-635",
     name: '1/4" End Mill',
+    unit: "in",
     toolType: "end-mill",
     diameter: 6.35,
     feedrate: 1500,
@@ -28,6 +30,7 @@ const BUILTIN_DEFAULTS: ToolDef[] = [
   {
     id: "builtin-vbit-60",
     name: "60° V-Bit",
+    unit: "mm",
     toolType: "v-bit",
     diameter: 0.1,
     vAngle: 60,
@@ -39,6 +42,7 @@ const BUILTIN_DEFAULTS: ToolDef[] = [
   {
     id: "builtin-vbit-90",
     name: "90° V-Bit",
+    unit: "mm",
     toolType: "v-bit",
     diameter: 0.1,
     vAngle: 90,
@@ -50,6 +54,7 @@ const BUILTIN_DEFAULTS: ToolDef[] = [
   {
     id: "builtin-bn-3",
     name: "3mm Ball Nose",
+    unit: "mm",
     toolType: "ball-nose",
     diameter: 3,
     feedrate: 1000,
@@ -60,6 +65,7 @@ const BUILTIN_DEFAULTS: ToolDef[] = [
   {
     id: "builtin-tbn-1",
     name: "1mm Tapered Ball Nose",
+    unit: "mm",
     toolType: "tapered-ball-nose",
     diameter: 6.35,
     tipDiameter: 1,
@@ -72,6 +78,7 @@ const BUILTIN_DEFAULTS: ToolDef[] = [
   {
     id: "builtin-drill-3",
     name: "3mm Drill Bit",
+    unit: "mm",
     toolType: "drill",
     diameter: 3,
     tipAngle: 118,
@@ -93,6 +100,14 @@ export function loadLibrary(): ToolDef[] {
     for (const def of BUILTIN_DEFAULTS) {
       if (!parsed.find((t) => t.id === def.id)) {
         parsed.unshift(def);
+        changed = true;
+      }
+    }
+    // Backfill each tool's native unit: a builtin id inherits its seeded unit
+    // (so the two imperial end mills stay imperial), anything else defaults to mm.
+    for (const t of parsed) {
+      if (!t.unit) {
+        t.unit = BUILTIN_DEFAULTS.find((b) => b.id === t.id)?.unit ?? "mm";
         changed = true;
       }
     }

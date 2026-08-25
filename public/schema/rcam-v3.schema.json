@@ -862,6 +862,7 @@
       "properties": {
         "id": { "type": "string", "minLength": 1, "description": "Unique tool id; the target of operation.toolId." },
         "name": { "type": "string", "description": "Human-readable tool name." },
+        "unit": { "enum": ["mm", "in"], "description": "The unit this tool is conventionally entered and displayed in (metric vs imperial). Display/entry hint only — diameter/tipDiameter/feedrate/plungeRate/safeZ are always stored in mm." },
         "toolType": { "enum": ["end-mill", "ball-nose", "v-bit", "drill", "tapered-ball-nose"] },
         "diameter": { "type": "number", "exclusiveMinimum": 0, "description": "Tool diameter, mm." },
         "vAngle": { "type": "number", "description": "V-bit / tapered ball-nose included angle, degrees." },

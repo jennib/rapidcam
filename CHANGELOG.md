@@ -8,6 +8,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Tool library tracks each tool's native unit (metric or imperial).** Every
+  tool now carries a `unit` (`"mm"` or `"in"`), so a `1/4"` end mill and a
+  `3mm` ball nose can sit side by side and each still reads in its own unit.
+  The Tool Library Manager gains a per-tool **Metric/Imperial** selector
+  (switching converts the shown numbers — a 6.35 mm bit is a 0.25" bit, never
+  re-interpreted), the list and diagram label imperial cutters as fractions
+  (`1/4"`), and the Add/Edit Toolpath dialog now shows a loaded tool's fields
+  in its native unit with an **mm/in indicator** beside the Tool heading.
+  Values stay stored in millimetres regardless, so G-code and the solver are
+  unchanged; the `.rcam` tool schema documents the new optional `unit` field.
+
 ### Fixed
 
 - **Importing an SVG that doesn't state its size now asks how big it is.** A
