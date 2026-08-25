@@ -598,11 +598,17 @@ const DEFAULT_ZOOM = 1.0;
  * "geometry selection"; with toolpaths present, point at the likely cause.
  * Pure, so the wording is unit-testable without a GL context.
  */
-export function previewStatusMessage(hasCuts: boolean, hasToolpaths: boolean): string | null {
+export function previewStatusMessage(
+  hasCuts: boolean,
+  hasToolpaths: boolean,
+  isLaser = false
+): string | null {
   if (hasCuts) return null;
   return hasToolpaths
     ? "These toolpaths remove no material — check their cut depth and the geometry they target."
-    : "Add a toolpath in the CAM tab to see it carved here.";
+    : isLaser
+      ? "Add a toolpath in the CAM tab to see it lasered here."
+      : "Add a toolpath in the CAM tab to see it carved here.";
 }
 
 export class WebGLPreview {
@@ -814,7 +820,7 @@ export class WebGLPreview {
     }
     // A laser burn is shallow (< the mill threshold), so any surface removal counts.
     const hasCuts = minH < hm.stockT - (hm.laser ? 0.05 : 0.5);
-    const msg = previewStatusMessage(hasCuts, hasToolpaths);
+    const msg = previewStatusMessage(hasCuts, hasToolpaths, !!hm.laser);
     this.statusEl.textContent = msg ?? "";
     this.statusEl.style.display = msg ? "block" : "none";
 
