@@ -32,7 +32,7 @@ import { SnapEngine, type SnapResult } from "./input/snapping";
 import { ProjectManager } from "./io/projectManager";
 import { consumeSharedDesign } from "./io/shareLink";
 import type { Geo } from "./model/constraints";
-import { type Dimension, dimensionHitDistance, dimensionLayout } from "./model/dimensions";
+import { type Dimension, dimensionHitDistance, dimensionLayout, findConflictingConstraint } from "./model/dimensions";
 import { builtinContext, CADDocument, docGeo, ORIGIN_ENTITY_ID } from "./model/document";
 import type { Bounds, Entity, EntityId } from "./model/entities";
 import { varMap } from "./model/variables";
@@ -1286,10 +1286,16 @@ export class App {
       // new dimension; otherwise there was room and the solver still could not
       // reach this particular value (e.g. a length longer than the geometry
       // it is attached to allows).
-      this.dimCommitFailure =
-        this.currentDof() <= 0
-          ? "The sketch is already fully constrained — remove a dimension or constraint first"
-          : "The solver couldn't reach that value — it may not be geometrically possible";
+      const conflict = findConflictingConstraint(dim, this.doc.constraints);
+      if (conflict) {
+        const typeStr = conflict.type.charAt(0).toUpperCase() + conflict.type.slice(1);
+        this.dimCommitFailure = `This dimension directly conflicts with a ${typeStr} constraint on the same points`;
+      } else {
+        this.dimCommitFailure =
+          this.currentDof() <= 0
+            ? "The sketch is already fully constrained — remove a dimension or constraint first"
+            : "The solver couldn't reach that value — it may not be geometrically possible";
+      }
       // Full rollback to the captured snapshot: the solver already moved geometry,
       // so reverting just the three dim fields and re-solving isn't guaranteed to
       // reproduce the prior state (and that re-solve could itself fail to converge,

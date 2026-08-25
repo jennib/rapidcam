@@ -45,7 +45,7 @@ import {
   edgeEndsOf,
   isEdgeAnchorKey,
 } from "./entities";
-import type { Geo, PointRef } from "./constraints";
+import type { Geo, PointRef, Constraint } from "./constraints";
 import { nextId } from "./ids";
 
 export type DimensionType =
@@ -480,6 +480,8 @@ export function dimensionResiduals(dim: Dimension, geo: Geo): number[] {
 export interface DimLayout {
   /** Lines to stroke (extension lines + the dimension line). */
   segments: [Vec2, Vec2][];
+  /** Lines that can be clicked to select the dimension. Defaults to `segments` if not set. */
+  hitSegments?: [Vec2, Vec2][];
   /** Arrowheads: tip position + unit direction the head points toward. */
   arrows: { tip: Vec2; dir: Vec2 }[];
   /** Where the value text sits. */
@@ -498,6 +500,16 @@ function linearNormal(type: LinearDimType, p: Vec2, q: Vec2): Vec2 {
 
 /** Choose the linear sub-type from where the cursor is placed (SolidWorks-style). */
 export function chooseLinearType(p: Vec2, q: Vec2, cursor: Vec2): LinearDimType {
+  const dx = Math.abs(p.x - q.x);
+  const dy = Math.abs(p.y - q.y);
+  
+  // If points are perfectly aligned, they almost certainly want to measure 
+  // the distance along that alignment, regardless of where they place the cursor.
+  // (e.g. don't force them to drag sideways to get a vertical dimension between 
+  // vertically aligned points).
+  if (dx < 1e-5 && dy > 1e-5) return "vertical";
+  if (dy < 1e-5 && dx > 1e-5) return "horizontal";
+
   const o = sub(cursor, mid(p, q));
   const ax = Math.abs(o.x);
   const ay = Math.abs(o.y);
@@ -1135,15 +1147,17 @@ export function dimensionLayout(
     [p2, q2],
     ...stubs,
   ];
-  if (textRes.leaderSegment) segments.push(textRes.leaderSegment);
+  const hitSegments: [Vec2, Vec2][] = [[p2, q2], ...stubs];
+  if (textRes.leaderSegment) hitSegments.push(textRes.leaderSegment);
   if (dim.textOffset) {
     const customPos = add(textRes.pos, dim.textOffset);
     if (dist(textRes.pos, customPos) > 0.1) {
       segments.push([textRes.pos, customPos]);
+      hitSegments.push([textRes.pos, customPos]);
     }
     textRes.pos = customPos;
   }
-  return { segments, arrows: linArrows, textPos: textRes.pos, label: linLabel };
+  return { segments, hitSegments, arrows: linArrows, textPos: textRes.pos, label: linLabel };
 }
 
 /**
@@ -1252,8 +1266,50 @@ export function dimensionHitDistance(
   const layout = dimensionLayout(dim, geo, unit, pxPerMm);
   if (!layout) return Infinity;
   let d = dist(pt, layout.textPos);
-  for (const [a, b] of layout.segments) d = Math.min(d, distToSegment(pt, a, b));
+  for (const [a, b] of layout.hitSegments ?? layout.segments) d = Math.min(d, distToSegment(pt, a, b));
   return d;
+}
+
+/**
+ * Find if a horizontal or vertical dimension directly conflicts with a 
+ * vertical or horizontal constraint on the exact same two points.
+ */
+export function findConflictingConstraint(
+  dim: Dimension,
+  constraints: readonly Constraint[],
+): Constraint | null {
+  if (dim.type !== "horizontal" && dim.type !== "vertical") return null;
+  if (dim.points.length !== 2) return null;
+
+  const dP1 = dim.points[0];
+  const dP2 = dim.points[1];
+  
+  // A horizontal dimension conflicts with a vertical constraint (and vice-versa).
+  // A coincident constraint conflicts with both.
+  const orthoType = dim.type === "horizontal" ? "vertical" : "horizontal";
+
+  for (const c of constraints) {
+    if (c.type === orthoType || c.type === "coincident") {
+      // Direct point match
+      if (c.points.length === 2) {
+        const cP1 = c.points[0];
+        const cP2 = c.points[1];
+        const match1 = cP1.entityId === dP1.entityId && cP1.key === dP1.key && 
+                       cP2.entityId === dP2.entityId && cP2.key === dP2.key;
+        const match2 = cP1.entityId === dP2.entityId && cP1.key === dP2.key && 
+                       cP2.entityId === dP1.entityId && cP2.key === dP1.key;
+        if (match1 || match2) return c;
+      }
+      
+      // Line entity match (only orthoType applies here, coincident doesn't use entities[0] for lines)
+      if (c.type === orthoType && c.entities.length === 1 && dP1.entityId === dP2.entityId) {
+        if ((dP1.key === "a" && dP2.key === "b") || (dP1.key === "b" && dP2.key === "a")) {
+          if (c.entities[0] === dP1.entityId) return c;
+        }
+      }
+    }
+  }
+  return null;
 }
 
 /**
