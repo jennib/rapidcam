@@ -1,8 +1,8 @@
-import { expect, openDoc, test } from "./appFixture";
-import { CADDocument } from "../src/model/document";
-import { CircleEntity, LineEntity, RectEntity } from "../src/model/entities";
 import { serializeDoc } from "../src/io/fileio";
 import { makeConstraint } from "../src/model/constraints";
+import { CADDocument } from "../src/model/document";
+import { CircleEntity, LineEntity, RectEntity } from "../src/model/entities";
+import { expect, openDoc, test } from "./appFixture";
 
 /**
  * The design tree's WIRING and its LAYOUT, neither of which the component tests
@@ -494,4 +494,131 @@ test("live: Ctrl+B toggles the panel", async ({ page }) => {
 
   await page.keyboard.press("Control+b");
   await expect.poll(async () => (await panel.boundingBox())?.width ?? 0).toBeLessThan(1);
+});
+
+/**
+ * Contrast of every state toggle against the row it sits on.
+ *
+ * This is the assertion the reported defect needed, and it can only be made in a
+ * real browser. The icons stroke `currentColor` — deliberately, so they inherit
+ * the button's colour and cannot vanish into a background — but a <button> does
+ * NOT inherit colour: the UA stylesheet gives it `buttontext`, i.e. black.
+ * `.tree-action-btn` never set one, so every eye, padlock and bin in this panel
+ * was drawn BLACK on a #26282f panel (2.49:1) and black on the selected row's
+ * blue. happy-dom has no UA stylesheet cascade to get this wrong in, and no
+ * compositing to measure it with, so `test/designTree.test.ts` sees nothing.
+ *
+ * 3:1 is the WCAG minimum for a non-text control. The measurement composites
+ * each button's own opacity, because that is what the eye receives.
+ */
+test("live: every state toggle clears 3:1 against its row", async ({ page }) => {
+  await openDoc(page, threeShapes());
+  await openTree(page);
+
+  // Put every state on screen at once: visible, hidden, locked, and both.
+  await page.evaluate(() => {
+    const app = (window as unknown as { __app: { doc: any; project?: { doc: any } } }).__app;
+    const doc = app.project?.doc ?? app.doc;
+    const ents = doc.entities.filter((e: any) => e.type !== "point");
+    ents[0].visible = false;
+    ents[1].locked = true;
+    // Left plain AND selected on purpose: a selected row shows its controls in
+    // their RESTING colour, which is the case the defect lived in — an engaged
+    // toggle names its own colour and could never have gone black.
+    ents[2].selected = true;
+    doc.emitChange();
+  });
+  // Wait for the rebuild, and PROVE the states reached the panel: this test
+  // measured ZERO buttons when it was first written, and passed.
+  await expect(page.locator(".design-tree-panel .tree-action-btn.off")).toHaveCount(1);
+  await expect(page.locator(".design-tree-panel .tree-action-btn.on")).toHaveCount(1);
+  await expect(page.locator(".design-tree-panel .tree-row.selected")).toHaveCount(1);
+
+  // Hover a plain row as well, so a resting control is measured against the
+  // PANEL and not only against the selected row's blue. That distinction is the
+  // whole test: black scrapes past 3:1 on the blue (3.78:1) and fails on the
+  // panel (2.49:1), so a version of this that only looked at the selected row
+  // passed with the defect in place. Verified by putting it back.
+  await page.locator(".design-tree-panel .tree-row").first().hover();
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () =>
+          getComputedStyle(
+            document.querySelector(".design-tree-panel .tree-row .tree-action-btn") as Element,
+          ).opacity,
+      ),
+    )
+    .toBe("1");
+
+  const findings = await page.evaluate(() => {
+    const lin = (c: number): number => {
+      const v = c / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    const lum = (r: number, g: number, b: number): number =>
+      0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    const parse = (s: string): [number, number, number, number] => {
+      const m = s.match(/[\d.]+/g);
+      if (!m) return [0, 0, 0, 0];
+      return [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]];
+    };
+    const over = (
+      fg: [number, number, number, number],
+      bg: [number, number, number],
+    ): [number, number, number] => [
+      fg[0] * fg[3] + bg[0] * (1 - fg[3]),
+      fg[1] * fg[3] + bg[1] * (1 - fg[3]),
+      fg[2] * fg[3] + bg[2] * (1 - fg[3]),
+    ];
+    /** The colour actually painted behind `el`, walking through transparency. */
+    const backdrop = (el: HTMLElement): [number, number, number] => {
+      let cur: HTMLElement | null = el;
+      const stack: [number, number, number, number][] = [];
+      while (cur) {
+        const c = parse(getComputedStyle(cur).backgroundColor);
+        if (c[3] > 0) {
+          stack.push(c);
+          if (c[3] === 1) break;
+        }
+        cur = cur.parentElement;
+      }
+      let out: [number, number, number] = [0, 0, 0];
+      for (let i = stack.length - 1; i >= 0; i--) out = over(stack[i], out);
+      return out;
+    };
+
+    const bad: string[] = [];
+    let measured = 0;
+    for (const btn of Array.from(
+      document.querySelectorAll<HTMLButtonElement>(".design-tree-panel .tree-action-btn"),
+    )) {
+      const cs = getComputedStyle(btn);
+      const alpha = Number(cs.opacity);
+      if (alpha === 0) continue; // hover-revealed and not currently shown
+      if (btn.disabled) continue; // deliberately dimmed — see .tree-action-btn:disabled
+      measured++;
+      const bg = backdrop(btn);
+      const fg = parse(cs.color);
+      const painted = over([fg[0], fg[1], fg[2], fg[3] * alpha], bg);
+      const l1 = lum(painted[0], painted[1], painted[2]);
+      const l2 = lum(bg[0], bg[1], bg[2]);
+      const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      const state = btn.classList.contains("off")
+        ? "hidden"
+        : btn.classList.contains("on")
+          ? "locked"
+          : "resting";
+      if (ratio < 3)
+        bad.push(`${state} ${cs.color} on rgb(${bg.map(Math.round)}) = ${ratio.toFixed(2)}:1`);
+    }
+    return { bad, measured };
+  });
+
+  // Not a tidiness assertion. This test measured ZERO buttons in its first
+  // version and reported green, and in its second it measured only the engaged
+  // ones — which name their own colour and could never have been black. A count
+  // is the difference between "nothing was wrong" and "nothing was looked at".
+  expect(findings.measured).toBeGreaterThanOrEqual(6);
+  expect(findings.bad, findings.bad.join("; ")).toEqual([]);
 });

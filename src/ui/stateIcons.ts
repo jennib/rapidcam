@@ -8,6 +8,13 @@
  * Outlining it would have papered over that; a stroked icon inherits the
  * button's colour instead, so it can never be invisible against it.
  *
+ * That last clause has a catch, and it bit: a <button> does not inherit colour.
+ * The UA stylesheet gives it `buttontext`, i.e. BLACK, so `currentColor` here
+ * resolves to black unless the button's own rule says otherwise. `.icon-btn` set
+ * `color: var(--text)` and `.tree-action-btn` did not, so the same icons read
+ * correctly in the Layers panel and were near-invisible in the Design Tree.
+ * Any new home for these icons must set a colour on the button.
+ *
  * The pair is also the conventional one — an eye, and the same eye struck
  * through — so "hidden" is legible from the SHAPE rather than from noticing
  * that one dark blob differs from another. Emoji additionally render
