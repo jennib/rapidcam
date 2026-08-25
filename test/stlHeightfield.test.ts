@@ -7,11 +7,7 @@
  * below was found in the first place, with the numeric tests all passing.
  */
 import { describe, expect, test } from "vitest";
-import {
-  HEIGHTFIELD_QUALITY_PRESETS,
-  PLINTH_WARN,
-  stlHeightfield,
-} from "../src/cam/stlHeightfield";
+import { PLINTH_WARN, stlHeightfield } from "../src/cam/stlHeightfield";
 import { parseSTL } from "../src/io/stlImport";
 import {
   binarySTL,
