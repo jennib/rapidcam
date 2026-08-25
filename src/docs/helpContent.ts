@@ -216,6 +216,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Measure Tool (I): Measure distance, delta X/Y, angle, total perimeter, and enclosed area between any two points or contours.",
           "Dimension Tool (D): Click anywhere on two things, then click to place. What you picked decides what it measures — two points give a distance (or ΔX/ΔY, from the direction you drag out), a point and an edge give the perpendicular distance to that edge, two parallel edges give the gap between them, and two crossing edges give the angle. The value previews live as you position it.",
           "Dimension Tool — one thing on its own: pick it, then click open space. An edge gives its own length; a full circle gives its diameter, an arc its radius. Tab cycles the alternatives — radius vs diameter, an arc's length, or a line's angle from horizontal (the X axis has nothing to click, so Tab is the only way to reach it).",
+          "Moving a placed dimension: it has two grips. Drag the dimension LINE to move the whole annotation — it slides to where you drag, keeping its text where you put it. Drag the LABEL to move just the text, leaving the line where it is and drawing a leader out to it; the properties panel's Reset Text button re-centres it.",
         ],
         callout: {
           type: "note",

@@ -62,9 +62,25 @@ type Mode =
   | "dragScale"
   | "dragRotate"
   | "maybeDragDimLabel"
-  | "dragDimLabel";
+  | "dragDimLabel"
+  | "maybeDragDimLine"
+  | "dragDimLine";
 
 const DRAG_THRESHOLD_PX = 4;
+
+/**
+ * The modes that replace the tool's default status hint, and so have to put it
+ * back when they end. One set, read by both exits (pointer-up and cancel) —
+ * they were two hand-maintained mode lists, which is one list too many for
+ * something that has to agree.
+ */
+const HINTED_MODES: ReadonlySet<Mode> = new Set<Mode>([
+  "dragEntity",
+  "maybeDragDimLabel",
+  "dragDimLabel",
+  "maybeDragDimLine",
+  "dragDimLine",
+]);
 
 export class SelectTool implements Tool {
   readonly id = "select";
@@ -83,7 +99,12 @@ export class SelectTool implements Tool {
   private dragSnapshot: DocSnapshot | null = null;
   private originalBounds: Bounds | null = null;
   private activeHandleId: string | null = null;
-  private dragDimLabelId: string | null = null;
+  /**
+   * The dimension being dragged by either of its grips. ONE field, not one per
+   * grip: only one drag is ever live, and two fields would have to be kept in
+   * step by hand at every reset. Which grip it is, is the mode.
+   */
+  private dragDimId: string | null = null;
   private pickedEntId: string | null = null;
   /** One "scales uniformly" notice per scale drag, not one per pointer move. */
   private scaleWarned = false;
@@ -261,10 +282,10 @@ export class SelectTool implements Tool {
     if (hitLabelDim) {
       ctx.doc.selectedDimensionId = hitLabelDim.id;
       ctx.doc.emitChange();
-      ctx.pushHistory();
-      this.dragDimLabelId = hitLabelDim.id;
+      this.dragDimId = hitLabelDim.id;
       this.dragStartWorld = e.worldRaw;
       this.mode = "maybeDragDimLabel";
+      ctx.setHint("Drag to move the label · drag the dimension line to move the dimension");
       return;
     }
 
@@ -282,6 +303,15 @@ export class SelectTool implements Tool {
     if (hitDim && dimDist < bestEntityPx) {
       ctx.doc.selectedDimensionId = hitDim.id;
       ctx.doc.emitChange();
+      // The second grip. A dimension is two things that move independently —
+      // the annotation's position (this) and the text's position within it (the
+      // label grip above) — so each is grabbed where you see it, the way
+      // AutoCAD gives the dimension line and the text separate grips. The label
+      // is tested FIRST because it sits on the shaft until it is dragged off.
+      this.dragDimId = hitDim.id;
+      this.dragStartWorld = e.worldRaw;
+      this.mode = "maybeDragDimLine";
+      ctx.setHint("Drag to move the dimension · drag the label to move it alone");
       return;
     }
 
@@ -395,24 +425,58 @@ export class SelectTool implements Tool {
       this.mode === "maybeDragDimLabel" &&
       dist(e.screen, this.downScreen) > DRAG_THRESHOLD_PX
     ) {
+      // History on the threshold crossing, not on pointer-down, matching the
+      // point and entity drags above: `pushHistory` does not dedupe, so pushing
+      // at the press cost a wasted undo step on every click that merely
+      // SELECTED a dimension.
+      ctx.pushHistory();
       this.mode = "dragDimLabel";
+    } else if (
+      this.mode === "maybeDragDimLine" &&
+      dist(e.screen, this.downScreen) > DRAG_THRESHOLD_PX
+    ) {
+      ctx.pushHistory();
+      this.mode = "dragDimLine";
     }
 
-    if (this.mode === "dragDimLabel" && this.dragDimLabelId) {
-      const dim = ctx.doc.dimensions.find((d) => d.id === this.dragDimLabelId);
+    // A dimension's two grips, each moving exactly one thing.
+    //
+    // They used to be one gesture doing both at once: grabbing the label ran
+    // `dragDimensionTo` (which sets the shaft's standoff) AND accumulated
+    // `textOffset`, so a 10mm drag moved the dimension line 10mm and the label
+    // 20mm — the label outran the cursor and trailed a leader back to the shaft
+    // it had just left. Splitting them by WHAT YOU GRABBED, rather than by a
+    // modifier, is how AutoCAD does it: the dimension line and the text carry
+    // separate grips, and each drags only itself.
+    if (this.mode === "dragDimLabel" && this.dragDimId) {
+      const dim = ctx.doc.dimensions.find((d) => d.id === this.dragDimId);
       if (dim) {
-        const geo: Geo = docGeo(ctx.doc);
-        // Slide whatever can slide along the geometry first, so the offset
-        // (perpendicular standoff) is measured from where the dimension is
-        // being dragged to, not where it started. Shared with the dimension
-        // tool's own drag so the two cannot drift apart.
-        dragDimensionTo(dim, geo, e.worldRaw);
-
+        // The label alone. The dimension line does not move; the renderer draws
+        // a leader from it out to wherever the text lands.
         const d = sub(e.worldRaw, this.dragStartWorld);
         dim.textOffset = {
           x: (dim.textOffset?.x ?? 0) + d.x,
           y: (dim.textOffset?.y ?? 0) + d.y,
         };
+        this.dragStartWorld = e.worldRaw;
+        ctx.requestRender();
+      }
+      return;
+    }
+
+    if (this.mode === "dragDimLine" && this.dragDimId) {
+      const dim = ctx.doc.dimensions.find((d) => d.id === this.dragDimId);
+      if (dim) {
+        // The dimension itself. Slide whatever can slide along the geometry
+        // first, so the offset (perpendicular standoff) is measured from where
+        // the dimension is being dragged to, not where it started. Shared with
+        // the dimension tool's own drag so the two cannot drift apart.
+        //
+        // `textOffset` is deliberately untouched: it is the text's position
+        // WITHIN the dimension, so a label the user has dragged aside keeps its
+        // place relative to the shaft it belongs to instead of snapping back.
+        const geo: Geo = docGeo(ctx.doc);
+        dragDimensionTo(dim, geo, e.worldRaw);
         this.dragStartWorld = e.worldRaw;
         ctx.requestRender();
       }
@@ -775,11 +839,11 @@ export class SelectTool implements Tool {
       ctx.doc.emitChange();
     }
 
-    if (this.mode === "dragEntity") {
-      ctx.setHint(null); // restore the tool's default hint after the drag
-      if (this.dragResisted) {
-        ctx.notify("Constraints resisted the move — double-click selects connected geometry");
-      }
+    // Restore the tool's default hint after any gesture that replaced it.
+    if (HINTED_MODES.has(this.mode)) ctx.setHint(null);
+
+    if (this.mode === "dragEntity" && this.dragResisted) {
+      ctx.notify("Constraints resisted the move — double-click selects connected geometry");
     }
 
     this.mode = "idle";
@@ -788,7 +852,7 @@ export class SelectTool implements Tool {
     this.dragSnapshot = null;
     this.originalBounds = null;
     this.activeHandleId = null;
-    this.dragDimLabelId = null;
+    this.dragDimId = null;
     this.pickedEntId = null;
     this.scaleWarned = false;
     this.dragSnapPoints = [];
@@ -822,7 +886,7 @@ export class SelectTool implements Tool {
   }
 
   cancel(ctx: ToolContext): void {
-    if (this.mode === "dragEntity") ctx.setHint(null);
+    if (HINTED_MODES.has(this.mode)) ctx.setHint(null);
     // A drag that is abandoned mid-gesture KEEPS whatever it last applied (the
     // app's convention for an interrupted drag), so the panels have to be told
     // the document moved. Nothing else tells them: a point drag mutates geometry
@@ -837,7 +901,7 @@ export class SelectTool implements Tool {
     this.dragSnapshot = null;
     this.originalBounds = null;
     this.activeHandleId = null;
-    this.dragDimLabelId = null;
+    this.dragDimId = null;
     this.scaleWarned = false;
     this.dragSnapPoints = [];
     this.dragExclude.clear();
