@@ -324,6 +324,64 @@ describe("an STL silhouette comes from coverage, not from the height bytes", () 
     expect(loops[0].areaMM2).toBeLessThan(hf.widthMM * hf.heightMM * 0.85);
   });
 
+  it("marks no cell the model does not reach", () => {
+    // The assertion the others were missing. A hemisphere's footprint is a disc
+    // inscribed in a square grid, so every cell outside that disc is one no
+    // triangle can touch — a closed-form answer to "is the mask right" that an
+    // AREA check cannot give. `markEdgeCells` was walking until it reached the
+    // end CELL rather than the end of the SEGMENT, so a nearly-horizontal edge
+    // stepped off its row and ran to the guard, painting a streak of false
+    // coverage across the grid. Every existing check passed: a polygon that
+    // winds out to a corner and back encloses almost the same signed area as one
+    // that does not, so area, loop count and vertex count all looked healthy.
+    const hf = field(hemisphere(60, 120, 240));
+    const R = hf.width / 2;
+    let outside = 0;
+    for (let y = 0; y < hf.height; y++)
+      for (let x = 0; x < hf.width; x++) {
+        if (!hf.coverage[y * hf.width + x]) continue;
+        // One cell of slack: the mask is deliberately conservative outward.
+        if (Math.hypot(x + 0.5 - R, y + 0.5 - hf.height / 2) > R + 1.5) outside++;
+      }
+    expect(outside).toBe(0);
+
+    // Positive control: the disc IS there, so the zero above is not an empty mask.
+    let covered = 0;
+    for (const v of hf.coverage) if (v) covered++;
+    expect(covered).toBeGreaterThan(Math.PI * R * R * 0.95);
+  });
+
+  it("traces a round model round — not just to the right area", () => {
+    // Shape, stated as a shape: every vertex within a cell of the true radius.
+    // The runaway put vertices 84.9mm out on a disc of radius 60 (the bounding
+    // box corner) while the traced AREA stayed within 2% of the truth.
+    const hf = field(hemisphere(60, 120, 240));
+    const loops = traceImageOutline(
+      hf.coverage,
+      hf.width,
+      hf.height,
+      { position: { x: 0, y: 0 }, widthMM: hf.widthMM, heightMM: hf.heightMM },
+      {
+        threshold: 1,
+        mode: "outer",
+        smoothTolMM: coverageSmoothingTolMM(hf.widthMM, hf.width),
+      },
+    );
+    expect(loops.length).toBe(1);
+    const cx = hf.widthMM / 2;
+    const cy = hf.heightMM / 2;
+    const pitch = hf.widthMM / hf.width;
+    let maxR = 0;
+    let minR = Number.POSITIVE_INFINITY;
+    for (const p of loops[0].points) {
+      const r = Math.hypot(p.x - cx, p.y - cy);
+      if (r > maxR) maxR = r;
+      if (r < minR) minR = r;
+    }
+    expect(maxR).toBeLessThan(60 + 3 * pitch);
+    expect(minR).toBeGreaterThan(60 - 3 * pitch);
+  });
+
   it("keeps a blade all the way to its point", () => {
     // The reported defect: the cutout outline sliced the end off a sword that
     // sticks out past the plaque. Not the trace — the SILHOUETTE stopped there.

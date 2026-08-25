@@ -300,8 +300,6 @@ function markEdgeCells(
   const dy = y1 - y0;
   let x = Math.floor(x0);
   let y = Math.floor(y0);
-  const xEnd = Math.floor(x1);
-  const yEnd = Math.floor(y1);
   const stepX = dx > 0 ? 1 : -1;
   const stepY = dy > 0 ? 1 : -1;
   const tDeltaX = dx !== 0 ? Math.abs(1 / dx) : Number.POSITIVE_INFINITY;
@@ -313,14 +311,27 @@ function markEdgeCells(
     if (x >= 0 && x < nx && y >= 0 && y < ny) mask[y * nx + x] = 1;
   };
   mark();
-  // Bounded by the grid diagonal: a traversal cannot visit more cells than that,
-  // and a NaN vertex must not spin here.
+  // Stop at the END OF THE SEGMENT (t > 1), not at the end CELL.
+  //
+  // Chasing `x !== xEnd || y !== yEnd` looks equivalent and is not: a segment
+  // that starts and ends in the same cell ROW still has a tiny non-zero dy, so
+  // `tMaxY` eventually undercuts `tMaxX`, the walk steps off that row, and the
+  // condition — now unsatisfied in y — drives it further away forever. It ran to
+  // the guard every time, painting a straight streak of false coverage clear
+  // across the grid. On a 120mm dome that put outline vertices 84.9mm from the
+  // centre, i.e. out at the bounding box corner, on a disc of radius 60.
+  //
+  // It survived review because the checks were on AREA, and a polygon that winds
+  // out to a corner and back encloses almost the same signed area as one that
+  // does not. Shape needs a shape assertion; see the footprint test.
   let guard = nx + ny + 2;
-  while ((x !== xEnd || y !== yEnd) && guard-- > 0) {
+  while (guard-- > 0) {
     if (tMaxX < tMaxY) {
+      if (tMaxX > 1) break;
       tMaxX += tDeltaX;
       x += stepX;
     } else {
+      if (tMaxY > 1) break;
       tMaxY += tDeltaY;
       y += stepY;
     }
