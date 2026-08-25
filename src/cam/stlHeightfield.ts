@@ -108,14 +108,30 @@ function ax(x: number, y: number, z: number): Vec3 {
  */
 const EDGE_EPS = 1e-7;
 
+export type HeightfieldQuality = "standard" | "high" | "ultra";
+
+export interface QualityPreset {
+  maxEdge: number;
+  cellMM: number;
+  label: string;
+}
+
+export const HEIGHTFIELD_QUALITY_PRESETS: Record<HeightfieldQuality, QualityPreset> = {
+  standard: { maxEdge: 1000, cellMM: 0.1, label: "Standard (0.10 mm / 1000 px)" },
+  high: { maxEdge: 2048, cellMM: 0.05, label: "High Detail (0.05 mm / 2048 px)" },
+  ultra: { maxEdge: 4096, cellMM: 0.025, label: "Ultra (0.025 mm / 4096 px)" },
+};
+
 export interface HeightfieldOptions {
   /** Which model face points at the tool. Default `"+Z"`. */
   up?: UpAxis;
   /** Model units → mm. 1 for a millimetre file, 25.4 for an inch one. */
   scale?: number;
-  /** Target cell size in mm. Defaults to whatever `maxEdge` allows. */
+  /** Resolution quality preset. Defaults to `"standard"`. */
+  quality?: HeightfieldQuality;
+  /** Target cell size in mm. Defaults to whatever quality / `maxEdge` allows. */
   cellMM?: number;
-  /** Cap on the longest grid edge, in cells. Default {@link MAX_IMAGE_EDGE}. */
+  /** Cap on the longest grid edge, in cells. Default from `quality` or {@link MAX_IMAGE_EDGE}. */
   maxEdge?: number;
 }
 
@@ -506,10 +522,13 @@ function gridSize(
   spanV: number,
   opts: HeightfieldOptions,
 ): { nx: number; ny: number } {
-  const maxEdge = Math.max(1, Math.floor(opts.maxEdge ?? MAX_IMAGE_EDGE));
+  const preset = opts.quality ? HEIGHTFIELD_QUALITY_PRESETS[opts.quality] : undefined;
+  const defaultMaxEdge = preset?.maxEdge ?? MAX_IMAGE_EDGE;
+  const defaultCellMM = preset?.cellMM ?? DEFAULT_CELL_MM;
+  const maxEdge = Math.max(1, Math.floor(opts.maxEdge ?? defaultMaxEdge));
   const longest = Math.max(spanU, spanV);
   const cell =
-    opts.cellMM && opts.cellMM > 0 ? opts.cellMM : Math.max(DEFAULT_CELL_MM, longest / maxEdge);
+    opts.cellMM && opts.cellMM > 0 ? opts.cellMM : Math.max(defaultCellMM, longest / maxEdge);
   // Round to the nearest whole cell, then let the actual cell size fall out of
   // the extent, so the grid spans the bounding box exactly.
   let nx = Math.max(1, Math.round(spanU / cell));

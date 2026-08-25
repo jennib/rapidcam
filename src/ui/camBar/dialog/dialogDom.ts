@@ -3,7 +3,7 @@
  */
 import { builtinContext, type CADDocument, type LayerDef } from "../../../model/document";
 import { StorageKeys } from "../../../core/storageKeys";
-import { formatLength, formatFeed, toMM } from "../../../core/units";
+import { formatLength, formatFeed, toMM, parseLength } from "../../../core/units";
 import { evalExpr } from "../../../core/expr";
 import { clampOpParam, varMap } from "../../../model/variables";
 import { ContextMenu } from "../../contextMenu";
@@ -139,7 +139,8 @@ export function paramRow(
     const expr = state.paramExprs[paramKey];
     if (expr !== undefined && expr.trim() !== "") {
       const vm = varMap(doc.variables, builtinContext(doc));
-      const ev = evalExpr(expr, vm);
+      const len = unitConv === "len" ? parseLength(expr, doc.displayUnit) : null;
+      const ev = len ?? evalExpr(expr, vm);
       const broken = ev === null || !Number.isFinite(ev);
       badge.textContent = broken ? "⚠" : "ƒx";
       badge.style.color = broken ? "var(--danger,#e05555)" : "var(--accent,#5b9)";
@@ -178,16 +179,24 @@ export function paramRow(
   };
 
   const setValue = (exprOrVal: string | number) => {
-    if (typeof exprOrVal === "string" && !isPlainNumber(exprOrVal)) {
-      state.paramExprs[paramKey] = exprOrVal.trim();
-      const ev = evalExpr(exprOrVal, varMap(doc.variables, builtinContext(doc)));
-      // Bare numbers inside a formula are already internal mm (as in variable
-      // and dimension formulas), so no display-unit conversion here.
-      if (ev !== null) commitNumber(ev);
-    } else {
+    if (typeof exprOrVal === "number") {
       delete state.paramExprs[paramKey];
-      const raw = typeof exprOrVal === "number" ? exprOrVal : toModel(parseFloat(exprOrVal));
-      commitNumber(raw);
+      commitNumber(exprOrVal);
+    } else {
+      const trimmed = exprOrVal.trim();
+      const len = unitConv === "len" ? parseLength(trimmed, doc.displayUnit) : null;
+      if (len !== null) {
+        delete state.paramExprs[paramKey];
+        commitNumber(len);
+      } else if (isPlainNumber(trimmed)) {
+        delete state.paramExprs[paramKey];
+        const raw = toModel(parseFloat(trimmed));
+        commitNumber(raw);
+      } else {
+        state.paramExprs[paramKey] = trimmed;
+        const ev = evalExpr(trimmed, varMap(doc.variables, builtinContext(doc)));
+        if (ev !== null) commitNumber(ev);
+      }
     }
     syncView();
   };
