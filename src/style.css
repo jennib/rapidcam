@@ -3090,36 +3090,81 @@ body.design-tree-open #design-tree-toggle {
   gap: 1px;
 }
 
+/* `color: inherit` is load-bearing, not tidiness. These are <button>s, and a
+   button does NOT inherit colour: the UA stylesheet gives it `buttontext`, which
+   is BLACK. The icons stroke `currentColor` precisely so they can never vanish
+   into a background (ui/stateIcons.ts says so), and that reasoning was defeated
+   here by the element type — every one of them was drawn black on a #26282f
+   panel, 2.49:1, and black on the selected row's blue. `button.icon-btn` in the
+   Layers panel has always set `color: var(--text)`, which is why the same icons
+   read correctly there and not here.
+
+   Inherited rather than a fixed colour, so the selected row's white carries into
+   its controls instead of the panel's dimmer text colour. */
 .tree-action-btn {
   background: transparent;
   border: none;
   border-radius: 3px;
+  color: inherit;
   cursor: pointer;
   font-size: 10px;
   line-height: 1;
   padding: 3px 4px;
   opacity: 0;
 }
+/* A blocked bin is shown and refused rather than hidden (see `deleteEl`), so it
+   needs to look unavailable without going back to the UA's grey-on-dark. */
+.tree-action-btn:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+.tree-row:hover .tree-action-btn:disabled,
+.tree-row.selected .tree-action-btn:disabled {
+  opacity: 0.35;
+}
 .tree-row:hover .tree-action-btn,
+.tree-row.selected .tree-action-btn,
 .tree-action-btn.off,
 .tree-action-btn.on,
 .tree-action-btn:focus-visible {
-  opacity: 0.75;
+  opacity: 1;
 }
-/* Hidden / locked state. No frame or glow: those existed to rescue a DARK
-   sunglasses emoji from a dark panel, and the drawn icons (ui/stateIcons.ts)
-   stroke in currentColor, so they cannot vanish into the background. State now
-   reads from the icon's shape — a struck-through eye, a closed shackle — and
-   colour only reinforces it. */
+
+/* Hidden / locked state.
+   These are toggles, so they have to answer two questions at a glance: WHICH
+   control is this, and is it engaged? The shape answers the first (a
+   struck-through eye, a closed shackle — see ui/stateIcons.ts) and used to be
+   asked to answer the second as well, with colour alone as backup. That failed
+   on the SELECTED row, whose background is --accent-dim: "locked" was drawn in
+   --accent, i.e. blue on blue at 2.13:1, and "hidden" in --text-dim at 1.65:1.
+   Both are below the 3:1 a non-text control needs, and the report was exactly
+   that — barely visible, and engaged hard to tell from not.
+
+   So an engaged toggle now gets a CHIP as well as a colour. A translucent black
+   chip darkens whatever is behind it, which makes it legible on the panel and on
+   the selected row without either background having to be known here, and it
+   reads as a pressed button rather than as a differently-tinted icon. The glyph
+   colours are then picked light enough to clear 3:1 against the SELECTED row,
+   which is the harder of the two: 6.22:1 for hidden, 5.61:1 for locked.
+
+   Hidden is amber rather than neutral because this app treats it as a hazard,
+   not a preference: hidden geometry is left out of the program, and `lint.ts`
+   raises `hidden-geometry` as a warning when a toolpath depends on some. The
+   panel should not be quieter about it than the pre-flight dialog is. */
+.tree-action-btn.off,
+.tree-action-btn.on,
+.icon-btn.off,
+.icon-btn.on {
+  background: rgba(0, 0, 0, 0.3);
+  opacity: 1;
+}
 .tree-action-btn.off,
 .icon-btn.off {
-  color: var(--text-dim);
-  opacity: 0.9;
+  color: #ffcf5c;
 }
 .tree-action-btn.on,
 .icon-btn.on {
-  color: var(--accent);
-  opacity: 1;
+  color: #9fd0ff;
 }
 
 /* The state toggles carry SVG, not text, so they need an explicit box. */
@@ -3129,11 +3174,20 @@ body.design-tree-open #design-tree-toggle {
   height: 14px;
   display: block;
 }
+/* Hover keeps the engaged chip and lightens it, rather than replacing it with
+   --hover: swapping the background would make an engaged toggle look LESS
+   engaged for as long as the pointer is on it, which is the moment the user is
+   deciding whether to click it. */
 .tree-row:hover .tree-action-btn:hover,
-.tree-action-btn.off:hover,
-.tree-action-btn.on:hover {
+.tree-action-btn:focus-visible {
   opacity: 1;
   background: var(--hover);
+}
+.tree-action-btn.off:hover,
+.tree-action-btn.on:hover,
+.icon-btn.off:hover,
+.icon-btn.on:hover {
+  background: rgba(0, 0, 0, 0.45);
 }
 
 .tree-children {
