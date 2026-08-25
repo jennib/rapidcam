@@ -10,6 +10,7 @@
  * 0.5mm tip flat on a 25mm bit would otherwise be a single invisible pixel.
  */
 import type { ToolDef } from "../cam/types";
+import { type Unit, formatLength } from "../core/units";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const VB_W = 240;
@@ -58,7 +59,7 @@ function dimH(parent: SVGElement, x1: number, x2: number, y: number, str: string
   label(parent, (x1 + x2) / 2, y - 9, str, "middle", LBL_A);
 }
 
-function drawVBit(svg: SVGElement, t: ToolDef): void {
+function drawVBit(svg: SVGElement, t: ToolDef, unit: Unit): void {
   const vAngle = clamp(t.vAngle ?? 60, 2, 178);
   const half = deg2rad(vAngle / 2);
   const topY = 58;
@@ -86,7 +87,7 @@ function drawVBit(svg: SVGElement, t: ToolDef): void {
   svg.appendChild(node("path", { d }, OUTLINE));
 
   // Cutting-diameter dimension across the top of the flutes.
-  dimH(svg, lx, rx, topY - 12, `⌀ ${t.diameter} mm`);
+  dimH(svg, lx, rx, topY - 12, `⌀ ${formatLength(t.diameter, unit)} ${unit}`);
 
   // Included-angle arc + label near the apex.
   const r = 30;
@@ -100,13 +101,13 @@ function drawVBit(svg: SVGElement, t: ToolDef): void {
   // Tip annotation.
   if (tipMM > 0) {
     svg.appendChild(node("line", { x1: rtx, y1: apexY, x2: rtx + 26, y2: apexY + 10 }, DIM));
-    label(svg, rtx + 29, apexY + 11, `tip ⌀ ${tipMM}`, "start", LBL);
+    label(svg, rtx + 29, apexY + 11, `tip ⌀ ${formatLength(tipMM, unit)}`, "start", LBL);
   } else {
     label(svg, CX, apexY + 14, "(sharp tip)", "middle", LBL);
   }
 }
 
-function drawEndMill(svg: SVGElement, t: ToolDef): void {
+function drawEndMill(svg: SVGElement, t: ToolDef, unit: Unit): void {
   const topY = 50,
     bottomY = 150,
     halfW = 42;
@@ -117,11 +118,11 @@ function drawEndMill(svg: SVGElement, t: ToolDef): void {
   svg.appendChild(
     node("rect", { x: CX - halfW, y: topY, width: halfW * 2, height: bottomY - topY }, OUTLINE),
   );
-  dimH(svg, CX - halfW, CX + halfW, topY - 12, `⌀ ${t.diameter} mm`);
+  dimH(svg, CX - halfW, CX + halfW, topY - 12, `⌀ ${formatLength(t.diameter, unit)} ${unit}`);
   label(svg, CX, bottomY + 14, "flat bottom", "middle", LBL);
 }
 
-function drawBallNose(svg: SVGElement, t: ToolDef): void {
+function drawBallNose(svg: SVGElement, t: ToolDef, unit: Unit): void {
   const topY = 46,
     bodyBottom = 118,
     halfW = 42;
@@ -132,15 +133,15 @@ function drawBallNose(svg: SVGElement, t: ToolDef): void {
   // Body with a semicircular tip (radius = halfW).
   const d = `M ${CX - halfW} ${topY} L ${CX - halfW} ${bodyBottom} A ${halfW} ${halfW} 0 0 0 ${CX + halfW} ${bodyBottom} L ${CX + halfW} ${topY} Z`;
   svg.appendChild(node("path", { d }, OUTLINE));
-  dimH(svg, CX - halfW, CX + halfW, topY - 12, `⌀ ${t.diameter} mm`);
-  label(svg, CX, bodyBottom + halfW + 12, `r = ${t.diameter / 2} (⌀/2)`, "middle", LBL);
+  dimH(svg, CX - halfW, CX + halfW, topY - 12, `⌀ ${formatLength(t.diameter, unit)} ${unit}`);
+  label(svg, CX, bodyBottom + halfW + 12, `r = ${formatLength(t.diameter / 2, unit)} (⌀/2)`, "middle", LBL);
 }
 
 /**
  * A cone with a ball tip — the angle is drawn faithfully (like {@link drawVBit}),
  * the ball radius and diameters are exaggerated but labelled with the real values.
  */
-function drawTaperedBallNose(svg: SVGElement, t: ToolDef): void {
+function drawTaperedBallNose(svg: SVGElement, t: ToolDef, unit: Unit): void {
   const vAngle = clamp(t.vAngle ?? 60, 2, 178);
   const half = deg2rad(vAngle / 2);
   const topY = 58;
@@ -160,12 +161,12 @@ function drawTaperedBallNose(svg: SVGElement, t: ToolDef): void {
   // Flute body: the cone tapers from the flutes to the ball, which closes the tip.
   const d = `M ${lx} ${topY} L ${CX - tipR} ${ballTopY} A ${tipR} ${tipR} 0 0 0 ${CX + tipR} ${ballTopY} L ${rx} ${topY} Z`;
   svg.appendChild(node("path", { d }, OUTLINE));
-  dimH(svg, lx, rx, topY - 12, `⌀ ${t.diameter} mm`);
+  dimH(svg, lx, rx, topY - 12, `⌀ ${formatLength(t.diameter, unit)} ${unit}`);
   label(svg, CX, apexY - depth / 2, `${vAngle}°`, "middle", LBL_A);
-  label(svg, CX, apexY + 14, `tip ⌀ ${tipMM || "—"}`, "middle", LBL);
+  label(svg, CX, apexY + 14, `tip ⌀ ${tipMM ? formatLength(tipMM, unit) : "—"}`, "middle", LBL);
 }
 
-function drawDrill(svg: SVGElement, t: ToolDef): void {
+function drawDrill(svg: SVGElement, t: ToolDef, unit: Unit): void {
   const topY = 44,
     bodyBottom = 120,
     halfW = 38;
@@ -180,13 +181,13 @@ function drawDrill(svg: SVGElement, t: ToolDef): void {
   );
   const d = `M ${CX - halfW} ${topY} L ${CX - halfW} ${bodyBottom} L ${CX} ${apexY} L ${CX + halfW} ${bodyBottom} L ${CX + halfW} ${topY} Z`;
   svg.appendChild(node("path", { d }, OUTLINE));
-  dimH(svg, CX - halfW, CX + halfW, topY - 12, `⌀ ${t.diameter} mm`);
+  dimH(svg, CX - halfW, CX + halfW, topY - 12, `⌀ ${formatLength(t.diameter, unit)} ${unit}`);
   label(svg, CX, apexY - pointDepth / 2, `${tipAngle}°`, "middle", LBL_A);
   label(svg, CX, apexY + 13, "point", "middle", LBL);
 }
 
 /** Build a fresh diagram SVG for the given tool. */
-export function buildToolDiagram(t: ToolDef): SVGSVGElement {
+export function buildToolDiagram(t: ToolDef, unit: Unit): SVGSVGElement {
   const svg = node("svg", {
     viewBox: `0 0 ${VB_W} ${VB_H}`,
     width: "100%",
@@ -195,19 +196,19 @@ export function buildToolDiagram(t: ToolDef): SVGSVGElement {
   });
   switch (t.toolType) {
     case "v-bit":
-      drawVBit(svg, t);
+      drawVBit(svg, t, unit);
       break;
     case "ball-nose":
-      drawBallNose(svg, t);
+      drawBallNose(svg, t, unit);
       break;
     case "drill":
-      drawDrill(svg, t);
+      drawDrill(svg, t, unit);
       break;
     case "tapered-ball-nose":
-      drawTaperedBallNose(svg, t);
+      drawTaperedBallNose(svg, t, unit);
       break;
     default:
-      drawEndMill(svg, t);
+      drawEndMill(svg, t, unit);
       break;
   }
   return svg;
