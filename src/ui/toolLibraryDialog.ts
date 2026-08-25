@@ -7,9 +7,8 @@ import { type Unit, formatLength, formatFeed, toMM } from "../core/units";
 export function openToolLibraryDialog(unit: Unit): void {
   document.getElementById("tlib-backdrop")?.remove();
 
-  let viewUnit: Unit = unit;
-  const lenView = (mm: number) => formatLength(mm, viewUnit);
-  const feedView = (mmPerMin: number) => formatFeed(mmPerMin, viewUnit);
+  const lenView = (mm: number) => formatLength(mm, unit);
+  const feedView = (mmPerMin: number) => formatFeed(mmPerMin, unit);
 
   let tools = loadLibrary();
   let selectedId: string | null = tools.length > 0 ? tools[0].id : null;
@@ -36,28 +35,9 @@ export function openToolLibraryDialog(unit: Unit): void {
   // header
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
-  
   const titleEl = document.createElement("h3");
   titleEl.textContent = "Tool Library Manager";
-  titleEl.style.flex = "1 1 auto";
   hdr.appendChild(titleEl);
-
-  const unitToggle = document.createElement("select");
-  unitToggle.className = "unit";
-  unitToggle.style.marginRight = "16px";
-  ["mm", "in"].forEach(u => {
-    const o = document.createElement("option");
-    o.value = u;
-    o.textContent = `Display: ${u}`;
-    unitToggle.appendChild(o);
-  });
-  unitToggle.value = viewUnit;
-  unitToggle.addEventListener("change", () => {
-    viewUnit = unitToggle.value as Unit;
-    render();
-  });
-  hdr.appendChild(unitToggle);
-
   const closeBtn = document.createElement("button");
   closeBtn.className = "tp-dialog-close";
   closeBtn.innerHTML = "&#x2715;";
@@ -190,7 +170,7 @@ export function openToolLibraryDialog(unit: Unit): void {
       const descSpan = document.createElement("div");
       descSpan.style.fontSize = "11px";
       descSpan.style.opacity = "0.8";
-      descSpan.textContent = `⌀${lenView(t.diameter)}${viewUnit} ${TOOL_TYPE_LABELS[t.toolType]}`;
+      descSpan.textContent = `⌀${lenView(t.diameter)}${unit} ${TOOL_TYPE_LABELS[t.toolType]}`;
       item.appendChild(descSpan);
 
       listEl.appendChild(item);
@@ -286,7 +266,7 @@ export function openToolLibraryDialog(unit: Unit): void {
     caption.textContent = "Angle to scale · diameters labelled, not to scale";
     caption.style.cssText = "font-size:10px;color:var(--text-dim);margin-top:2px;text-align:center";
     const redrawDiagram = () => {
-      diagramBox.replaceChildren(buildToolDiagram(t, viewUnit), caption);
+      diagramBox.replaceChildren(buildToolDiagram(t), caption);
     };
     editorWrap.appendChild(diagramBox);
 
@@ -305,7 +285,7 @@ export function openToolLibraryDialog(unit: Unit): void {
 
       const toView = (v: number): string =>
         unitConv === "feed" ? feedView(v) : unitConv === "len" ? lenView(v) : String(v);
-      const toModel = (v: number) => (unitConv ? toMM(v, viewUnit) : v);
+      const toModel = (v: number) => (unitConv ? toMM(v, unit) : v);
 
       const current = get();
       inp.value = current !== undefined ? toView(current) : "";
@@ -327,7 +307,7 @@ export function openToolLibraryDialog(unit: Unit): void {
 
     editorWrap.appendChild(
       numField(
-        `Diameter (${viewUnit})`,
+        `Diameter (${unit})`,
         () => t.diameter,
         (v) => {
           t.diameter = v;
@@ -351,7 +331,7 @@ export function openToolLibraryDialog(unit: Unit): void {
       );
       editorWrap.appendChild(
         numField(
-          `Tip Diam (${viewUnit})`,
+          `Tip Diam (${unit})`,
           () => t.tipDiameter,
           (v) => {
             t.tipDiameter = v;
@@ -387,7 +367,7 @@ export function openToolLibraryDialog(unit: Unit): void {
     );
     editorWrap.appendChild(
       numField(
-        `Feed (${viewUnit}/min)`,
+        `Feed (${unit}/min)`,
         () => t.feedrate,
         (v) => {
           t.feedrate = v;
@@ -398,7 +378,7 @@ export function openToolLibraryDialog(unit: Unit): void {
     );
     editorWrap.appendChild(
       numField(
-        `Plunge (${viewUnit}/min)`,
+        `Plunge (${unit}/min)`,
         () => t.plungeRate,
         (v) => {
           t.plungeRate = v;
@@ -409,7 +389,7 @@ export function openToolLibraryDialog(unit: Unit): void {
     );
     editorWrap.appendChild(
       numField(
-        `Safe Z (${viewUnit})`,
+        `Safe Z (${unit})`,
         () => t.safeZ,
         (v) => {
           t.safeZ = v;
