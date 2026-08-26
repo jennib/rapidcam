@@ -208,7 +208,19 @@
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "name": { "type": "string" },
-        "entityIds": { "type": "array", "items": { "type": "string" } }
+        "entityIds": { "type": "array", "items": { "type": "string" } },
+        "rigid": {
+          "type": "boolean",
+          "description": "When true the group is a rigid block; origin/angle are required. Default false (loose)."
+        },
+        "origin": {
+          "$ref": "#/$defs/vec2",
+          "description": "Block base point, world mm. Required when rigid is true."
+        },
+        "angle": {
+          "type": "number",
+          "description": "Block rotation, radians. Required when rigid is true."
+        }
       }
     },
 

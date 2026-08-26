@@ -560,6 +560,12 @@ export interface GroupDef {
   id: string;
   name: string;
   entityIds: EntityId[];
+  /** When true the group is a rigid block; origin/angle are required. */
+  rigid?: boolean;
+  /** Block base point, world mm. Present (with `angle`) when `rigid` is true. */
+  origin?: Vec2;
+  /** Block rotation, radians. Present (with `origin`) when `rigid` is true. */
+  angle?: number;
 }
 
 /**
@@ -1882,7 +1888,14 @@ export class CADDocument {
       flip: this.flip ? { ...this.flip, pins: this.flip.pins.map((p) => ({ ...p })) } : null,
       rotary: this.rotary ? { ...this.rotary } : null,
       metadata: { ...this.metadata },
-      groups: this.groups.map((g) => ({ id: g.id, name: g.name, entityIds: [...g.entityIds] })),
+      groups: this.groups.map((g) => ({
+        id: g.id,
+        name: g.name,
+        entityIds: [...g.entityIds],
+        ...(g.rigid ? { rigid: true } : {}),
+        ...(g.origin ? { origin: { ...g.origin } } : {}),
+        ...(g.angle !== undefined ? { angle: g.angle } : {}),
+      })),
       features: this.features.map((f) => ({
         ...f,
         params: { ...f.params },
@@ -2126,7 +2139,14 @@ export class CADDocument {
     this.rotary = s.rotary ? { ...s.rotary } : null;
     this.metadata = s.metadata ? { ...s.metadata } : {};
     this.groups = s.groups
-      ? s.groups.map((g) => ({ id: g.id, name: g.name ?? "", entityIds: [...g.entityIds] }))
+      ? s.groups.map((g) => ({
+          id: g.id,
+          name: g.name ?? "",
+          entityIds: [...g.entityIds],
+          ...(g.rigid ? { rigid: true } : {}),
+          ...(g.origin ? { origin: { ...g.origin } } : {}),
+          ...(g.angle !== undefined ? { angle: g.angle } : {}),
+        }))
       : [];
     this.features = s.features
       ? s.features.map((f) => ({
