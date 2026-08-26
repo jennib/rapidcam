@@ -230,6 +230,10 @@ function attempt(ctx: CommandContext, apply: () => string | null | undefined): v
 
 const hasSelection = (ctx: CommandContext): boolean => ctx.doc.selected.length > 0;
 
+/** Whether any selected entity belongs to a group. */
+const hasGroupedSelection = (ctx: CommandContext): boolean =>
+  ctx.doc.selected.some((e) => ctx.doc.groupOf(e.id));
+
 // --- the table ---------------------------------------------------------------
 
 export const EDIT_COMMANDS: EditCommand[] = [
@@ -365,13 +369,16 @@ export const EDIT_COMMANDS: EditCommand[] = [
     id: "group",
     label: "Group",
     bindings: [{ key: "g", ctrl: true }],
-    enabled: (ctx) => ctx.doc.selected.length >= 2,
-    why: () => "Select at least two objects to group",
+    visible: hasSelection,
+    enabled: (ctx) => ctx.doc.selected.length >= 2 && !hasGroupedSelection(ctx),
+    why: (ctx) =>
+      ctx.doc.selected.length < 2
+        ? "Select at least two objects to group"
+        : "Selection is already grouped",
     run: (ctx) => {
-      // Guarded here, not only by `enabled`: a group of one entity is a
-      // degenerate object the rest of the app has no idea what to do with, and
-      // dispatch does not consult `enabled` yet (see runCommand).
-      if (ctx.doc.selected.length < 2) return;
+      // Guarded here, not only by `enabled`, so a direct run can never build a
+      // degenerate one-entity group or an overlapping group.
+      if (ctx.doc.selected.length < 2 || hasGroupedSelection(ctx)) return;
       ctx.pushHistory();
       ctx.doc.groups.push({
         id: nextId("grp"),
@@ -385,17 +392,20 @@ export const EDIT_COMMANDS: EditCommand[] = [
     id: "ungroup",
     label: "Ungroup",
     bindings: [{ key: "g", ctrl: true, shift: true }],
-    enabled: (ctx) => {
-      const ids = new Set(ctx.doc.selected.map((e) => e.id));
-      return ctx.doc.groups.some((g) => g.entityIds.some((id) => ids.has(id)));
-    },
+    visible: hasGroupedSelection,
+    enabled: hasGroupedSelection,
     why: () => "Select a grouped object to ungroup",
     run: (ctx) => {
       const selectedIds = new Set(ctx.doc.selected.map((e) => e.id));
-      const keep = ctx.doc.groups.filter((g) => !g.entityIds.some((id) => selectedIds.has(id)));
-      if (keep.length === ctx.doc.groups.length) return;
+      const removed = ctx.doc.groups.filter((g) => g.entityIds.some((id) => selectedIds.has(id)));
+      if (removed.length === 0) return;
       ctx.pushHistory();
-      ctx.doc.groups = keep;
+      ctx.doc.groups = ctx.doc.groups.filter((g) => !removed.includes(g));
+      // Ungrouping is the explicit "explode to plain geometry" gesture — a
+      // feature can't outlive the group that tracks its entities, so drop it
+      // too rather than leaving a dangling FeatureInstance.
+      const removedIds = new Set(removed.map((g) => g.id));
+      ctx.doc.features = ctx.doc.features.filter((f) => !removedIds.has(f.groupId));
       ctx.doc.emitChange();
     },
   },
@@ -565,6 +575,8 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   "delete",
   "join",
   "explode",
+  "group",
+  "ungroup",
   "trace-image",
   SEP,
   "linear-pattern",
@@ -586,6 +598,8 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   "delete",
   "join",
   "explode",
+  "group",
+  "ungroup",
   "trace-image",
   "toggle-construction",
   SEP,

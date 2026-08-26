@@ -35,6 +35,7 @@ import {
   type TextEntity,
 } from "../model/entities";
 import { formatAngle, formatLengthWithUnit } from "../core/units";
+import { ContextMenu } from "./contextMenu";
 import type { SolveStatusLabel } from "./statusBar";
 import { STATE_ICONS } from "./stateIcons";
 
@@ -54,6 +55,16 @@ export interface DesignTreeOptions {
    * pushes history and re-solves, and a second delete path would drift from it.
    */
   onDeleteSelection: () => void;
+  /**
+   * Group the current selection (2+ ungrouped entities). Wired to the shared
+   * editing command so the tree behaves identically to the menus and keyboard.
+   */
+  onGroup?: () => void;
+  /**
+   * Ungroup the group whose members are currently selected. Wired to the shared
+   * editing command (which also drops a generator feature tracked by the group).
+   */
+  onUngroup?: () => void;
 }
 
 const TYPE_ICONS: Record<string, string> = {
@@ -90,6 +101,10 @@ export class DesignTreePanel {
   private readonly onHoverConstraint: (id: string | null) => void;
   private readonly pushHistory: () => void;
   private readonly onDeleteSelection: () => void;
+  private readonly onGroup?: () => void;
+  private readonly onUngroup?: () => void;
+  /** Right-click menu shared by group-folder and entity rows. */
+  private readonly menu = new ContextMenu();
 
   private readonly panelEl: HTMLElement;
   private readonly bodyEl: HTMLElement;
@@ -125,6 +140,8 @@ export class DesignTreePanel {
     this.onHoverConstraint = opts.onHoverConstraint;
     this.pushHistory = opts.pushHistory;
     this.onDeleteSelection = opts.onDeleteSelection;
+    this.onGroup = opts.onGroup;
+    this.onUngroup = opts.onUngroup;
 
     this.panelEl = document.createElement("div");
     this.panelEl.className = "design-tree-panel";
@@ -513,6 +530,7 @@ export class DesignTreePanel {
       },
     });
     folder.rowEl.classList.toggle("selected", selected);
+    folder.rowEl.addEventListener("contextmenu", (ev) => this.showGroupMenu(ev, groupId));
 
     for (const ent of ents) folder.childrenEl.appendChild(this.entityNode(ent));
     return folder.nodeEl;
@@ -614,7 +632,51 @@ export class DesignTreePanel {
 
     row.addEventListener("mouseenter", () => this.onHoverEntity(ent.id));
     row.addEventListener("mouseleave", () => this.onHoverEntity(null));
+    row.addEventListener("contextmenu", (ev) => this.showEntityMenu(ev, ent));
     return row;
+  }
+
+  /** Right-click menu for a group folder: ungroup that one group. */
+  private showGroupMenu(ev: MouseEvent, groupId: string): void {
+    ev.preventDefault();
+    ev.stopPropagation();
+    this.menu.show(ev.clientX, ev.clientY, [
+      { label: "Ungroup", onClick: () => this.ungroupGroup(groupId) },
+    ]);
+  }
+
+  /** Right-click menu for an entity row: group the selection, or ungroup its group. */
+  private showEntityMenu(ev: MouseEvent, ent: Entity): void {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const group = this.doc.groupOf(ent.id);
+    // Mirror the shared group command's precondition: two or more selected, and
+    // none of them already in a group.
+    const canGroup =
+      this.doc.selected.length >= 2 &&
+      !this.doc.selected.some((e) => this.doc.groupOf(e.id));
+    this.menu.show(ev.clientX, ev.clientY, [
+      {
+        label: "Group",
+        enabled: canGroup,
+        onClick: () => this.onGroup?.(),
+      },
+      {
+        label: "Ungroup",
+        enabled: !!group,
+        onClick: () => group && this.ungroupGroup(group.id),
+      },
+    ]);
+  }
+
+  /** Select a group's members, then hand off to the app's ungroup command. */
+  private ungroupGroup(groupId: string): void {
+    const def = this.doc.groups.find((g) => g.id === groupId);
+    if (!def) return;
+    this.doc.clearSelection();
+    for (const e of this.doc.entities) e.selected = def.entityIds.includes(e.id);
+    this.doc.emitChange();
+    this.onUngroup?.();
   }
 
   private dimensionNode(dim: Dimension): HTMLElement {

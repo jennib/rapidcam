@@ -320,6 +320,8 @@ export class App {
       onHoverConstraint: (id) => this.setTreeHover({ constraint: id }),
       pushHistory: this.project.pushHistory,
       onDeleteSelection: () => void this.deleteSelected(),
+      onGroup: () => runCommand(command("group"), this.commandContext()),
+      onUngroup: () => runCommand(command("ungroup"), this.commandContext()),
     });
     new ToolPalette(dom.palette, this.tools, () => this.designTree.toggle());
     this.topBar = new TopBar(dom.topbar, this.doc, {
