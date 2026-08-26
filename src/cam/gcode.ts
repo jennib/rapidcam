@@ -19,6 +19,7 @@ import { offsetPolygon, signedArea, startAtLongestEdgeMid } from "./offset";
 import { levelDepthEps, makeRasterXf, rasterField, xfPoint } from "./rasterEngrave";
 import { reliefEncodingFor } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
+import { reliefEstimateSeconds } from "./reliefEstimate";
 import { cuspReadout, FINISH_STEPOVER_FRACTION } from "./scallop";
 import { steepSplit } from "./steep";
 import { textToContours } from "./textOutlines";
@@ -2503,6 +2504,10 @@ export function estimateOpSeconds(
     const { female, male } = generateInlayPrograms([op], doc, opts);
     return estimateGCodeTime(female).seconds + estimateGCodeTime(male).seconds;
   }
+  // A relief's time is analytic (raster distance ÷ feed); generating its whole
+  // program just to measure it blocks the main thread for tens of seconds.
+  const relief = reliefEstimateSeconds(op, doc);
+  if (relief !== null) return relief;
   return estimateGCodeTime(generateGCode([op], doc, opts)).seconds;
 }
 
