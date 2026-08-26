@@ -33,6 +33,7 @@
  * {@link CommandContext}.
  */
 
+import { selectionBounds } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
 import { findFeatureForEntities, GENERATORS } from "../generators/index";
 import { type CADDocument, ORIGIN_ENTITY_ID } from "../model/document";
@@ -230,9 +231,9 @@ function attempt(ctx: CommandContext, apply: () => string | null | undefined): v
 
 const hasSelection = (ctx: CommandContext): boolean => ctx.doc.selected.length > 0;
 
-/** Whether any selected entity belongs to a group. */
-const hasGroupedSelection = (ctx: CommandContext): boolean =>
-  ctx.doc.selected.some((e) => ctx.doc.groupOf(e.id));
+/** Whether any selected entity belongs to a rigid block. */
+const hasBlockSelection = (ctx: CommandContext): boolean =>
+  ctx.doc.selected.some((e) => ctx.doc.groupOf(e.id)?.rigid === true);
 
 // --- the table ---------------------------------------------------------------
 
@@ -366,44 +367,77 @@ export const EDIT_COMMANDS: EditCommand[] = [
     },
   },
   {
-    id: "group",
-    label: "Group",
+    id: "make-block",
+    label: "Make Block",
     bindings: [{ key: "g", ctrl: true }],
     visible: hasSelection,
-    enabled: (ctx) => ctx.doc.selected.length >= 2 && !hasGroupedSelection(ctx),
+    enabled: (ctx) => ctx.doc.selected.length >= 2 && !hasBlockSelection(ctx),
     why: (ctx) =>
       ctx.doc.selected.length < 2
-        ? "Select at least two objects to group"
-        : "Selection is already grouped",
+        ? "Select at least two objects to make a block"
+        : "Selection is already a block",
     run: (ctx) => {
       // Guarded here, not only by `enabled`, so a direct run can never build a
-      // degenerate one-entity group or an overlapping group.
-      if (ctx.doc.selected.length < 2 || hasGroupedSelection(ctx)) return;
+      // degenerate one-entity block or an overlapping block.
+      if (ctx.doc.selected.length < 2 || hasBlockSelection(ctx)) return;
+      const bounds = selectionBounds(ctx.doc.selected);
+      if (!bounds) return;
       ctx.pushHistory();
       ctx.doc.groups.push({
-        id: nextId("grp"),
+        id: nextId("blk"),
         name: "",
         entityIds: ctx.doc.selected.map((e) => e.id),
+        rigid: true,
+        origin: {
+          x: (bounds.min.x + bounds.max.x) / 2,
+          y: (bounds.min.y + bounds.max.y) / 2,
+        },
+        angle: 0,
       });
       ctx.doc.emitChange();
     },
   },
   {
-    id: "ungroup",
-    label: "Ungroup",
-    bindings: [{ key: "g", ctrl: true, shift: true }],
-    visible: hasGroupedSelection,
-    enabled: hasGroupedSelection,
-    why: () => "Select a grouped object to ungroup",
+    id: "remove-from-block",
+    label: "Remove from Block",
+    visible: hasBlockSelection,
+    enabled: hasBlockSelection,
+    why: () => "Select a block member to remove from its block",
     run: (ctx) => {
       const selectedIds = new Set(ctx.doc.selected.map((e) => e.id));
-      const removed = ctx.doc.groups.filter((g) => g.entityIds.some((id) => selectedIds.has(id)));
+      const touched = ctx.doc.groups.filter(
+        (g) => g.rigid === true && g.entityIds.some((id) => selectedIds.has(id)),
+      );
+      if (touched.length === 0) return;
+      ctx.pushHistory();
+      for (const g of touched) g.entityIds = g.entityIds.filter((id) => !selectedIds.has(id));
+      // A block with no members left is meaningless — drop it (and its feature).
+      const empty = touched.filter((g) => g.entityIds.length === 0);
+      if (empty.length > 0) {
+        const emptyIds = new Set(empty.map((g) => g.id));
+        ctx.doc.groups = ctx.doc.groups.filter((g) => !emptyIds.has(g.id));
+        ctx.doc.features = ctx.doc.features.filter((f) => !emptyIds.has(f.groupId));
+      }
+      ctx.doc.emitChange();
+    },
+  },
+  {
+    id: "explode-block",
+    label: "Explode Block",
+    bindings: [{ key: "g", ctrl: true, shift: true }],
+    visible: hasBlockSelection,
+    enabled: hasBlockSelection,
+    why: () => "Select a block to explode",
+    run: (ctx) => {
+      const selectedIds = new Set(ctx.doc.selected.map((e) => e.id));
+      const removed = ctx.doc.groups.filter(
+        (g) => g.rigid === true && g.entityIds.some((id) => selectedIds.has(id)),
+      );
       if (removed.length === 0) return;
       ctx.pushHistory();
       ctx.doc.groups = ctx.doc.groups.filter((g) => !removed.includes(g));
-      // Ungrouping is the explicit "explode to plain geometry" gesture — a
-      // feature can't outlive the group that tracks its entities, so drop it
-      // too rather than leaving a dangling FeatureInstance.
+      // Exploding a block is the explicit "back to plain geometry" gesture — a
+      // feature can't outlive the group that tracks its entities, so drop it too.
       const removedIds = new Set(removed.map((g) => g.id));
       ctx.doc.features = ctx.doc.features.filter((f) => !removedIds.has(f.groupId));
       ctx.doc.emitChange();
@@ -575,8 +609,9 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   "delete",
   "join",
   "explode",
-  "group",
-  "ungroup",
+  "make-block",
+  "remove-from-block",
+  "explode-block",
   "trace-image",
   SEP,
   "linear-pattern",
@@ -598,8 +633,9 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   "delete",
   "join",
   "explode",
-  "group",
-  "ungroup",
+  "make-block",
+  "remove-from-block",
+  "explode-block",
   "trace-image",
   "toggle-construction",
   SEP,

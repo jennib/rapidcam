@@ -137,8 +137,9 @@ describe("Edit menu — as it stands", () => {
       ["Delete Selected", "Del"],
       ["Join", "^J"],
       ["Explode", "^⇧J"],
-      ["Group", "^G"],
-      ["Ungroup", "^⇧G"],
+      ["Make Block", "^G"],
+      ["Remove from Block", ""],
+      ["Explode Block", "^⇧G"],
       ["Trace Outline…", ""],
       ["Linear Pattern…", ""],
       ["Circular Pattern…", ""],
@@ -168,8 +169,9 @@ describe("Edit menu — as it stands", () => {
       "delete",
       "join",
       "explode",
-      "group",
-      "ungroup",
+      "make-block",
+      "remove-from-block",
+      "explode-block",
       "trace-image",
       "linear-pattern",
       "circular-pattern",
@@ -199,8 +201,9 @@ describe("Edit menu — as it stands", () => {
     expect(byLabel.get("Delete Selected")).toBe(true);
     expect(byLabel.get("Join")).toBe(true);
     expect(byLabel.get("Explode")).toBe(true);
-    expect(byLabel.get("Group")).toBe(true);
-    expect(byLabel.get("Ungroup")).toBe(true);
+    expect(byLabel.get("Make Block")).toBe(true);
+    expect(byLabel.get("Remove from Block")).toBe(true);
+    expect(byLabel.get("Explode Block")).toBe(true);
 
     // Positive control: rows with no availability rule stay live, so the above
     // is greying-when-unavailable rather than greying everything.

@@ -46,7 +46,6 @@ interface Harness {
   pushHistory: ReturnType<typeof vi.fn>;
   onDeleteSelection: ReturnType<typeof vi.fn>;
   onGroup: ReturnType<typeof vi.fn>;
-  onUngroup: ReturnType<typeof vi.fn>;
   hoveredConstraints: (string | null)[];
 }
 
@@ -55,7 +54,6 @@ function mount(doc: CADDocument, open = true): Harness {
   document.body.appendChild(host);
   const pushHistory = vi.fn();
   const onGroup = vi.fn();
-  const onUngroup = vi.fn();
   // Stands in for App.deleteSelected: the panel selects a row's subject and then
   // asks the app to delete the selection, so the fake does exactly that much.
   const onDeleteSelection = vi.fn(() => {
@@ -73,7 +71,6 @@ function mount(doc: CADDocument, open = true): Harness {
     pushHistory,
     onDeleteSelection,
     onGroup,
-    onUngroup,
   });
   if (open) panel.setOpen(true);
   return {
@@ -83,7 +80,6 @@ function mount(doc: CADDocument, open = true): Harness {
     pushHistory,
     onDeleteSelection,
     onGroup,
-    onUngroup,
     hoveredConstraints,
   };
 }
@@ -185,63 +181,98 @@ describe("tree structure", () => {
   });
 });
 
-describe("group / ungroup via the context menu", () => {
-  test("right-clicking a group folder ungroups that group", () => {
+describe("block / ungroup via the context menu", () => {
+  test("right-clicking a loose group folder ungroups it", () => {
     doc.groups.push({ id: "grp-1", name: "Hinge Cup", entityIds: [line.id, circle.id] });
     const h = mount(doc);
 
     rightClick(row(h, "Hinge Cup"));
-
     const items = menuItems();
     expect(items.map((i) => i.label)).toEqual(["Ungroup"]);
     items[0].click();
 
-    // The tree selects the group's members, then hands off to the shared command.
-    expect(line.selected).toBe(true);
-    expect(circle.selected).toBe(true);
-    expect(h.onUngroup).toHaveBeenCalledTimes(1);
+    expect(doc.groups).toHaveLength(0);
+    expect(h.pushHistory).toHaveBeenCalledTimes(1);
   });
 
-  test("right-clicking a loose entity groups the current selection", () => {
+  test("right-clicking a block folder explodes it", () => {
+    doc.groups.push({
+      id: "blk-1",
+      name: "Widget",
+      entityIds: [line.id, circle.id],
+      rigid: true,
+      origin: { x: 0, y: 0 },
+      angle: 0,
+    });
+    const h = mount(doc);
+
+    rightClick(row(h, "Widget"));
+    const items = menuItems();
+    expect(items.map((i) => i.label)).toEqual(["Explode Block"]);
+    items[0].click();
+
+    expect(doc.groups).toHaveLength(0);
+  });
+
+  test("right-clicking a loose entity makes a block from the selection", () => {
     line.selected = true;
     circle.selected = true;
     const h = mount(doc);
 
     rightClick(row(h, "Line 40.00 mm"));
-
     const items = menuItems();
-    expect(items.map((i) => [i.label, i.disabled])).toEqual([
-      ["Group", false],
-      ["Ungroup", true],
-    ]);
-    items.find((i) => i.label === "Group")!.click();
+    expect(items.map((i) => [i.label, i.disabled])).toEqual([["Make Block", false]]);
+    items.find((i) => i.label === "Make Block")!.click();
     expect(h.onGroup).toHaveBeenCalledTimes(1);
   });
 
-  test("a single loose entity cannot be grouped from the tree", () => {
+  test("a single loose entity cannot be made into a block", () => {
     line.selected = true;
     const h = mount(doc);
 
     rightClick(row(h, "Line 40.00 mm"));
-
     const items = menuItems();
-    expect(items.find((i) => i.label === "Group")!.disabled).toBe(true);
-    expect(items.find((i) => i.label === "Ungroup")!.disabled).toBe(true);
+    expect(items.find((i) => i.label === "Make Block")!.disabled).toBe(true);
   });
 
-  test("right-clicking a grouped entity offers Ungroup, not Group", () => {
-    doc.groups.push({ id: "grp-1", name: "", entityIds: [line.id, circle.id] });
+  test("right-clicking a block member offers Remove from Block and Explode Block", () => {
+    doc.groups.push({
+      id: "blk-1",
+      name: "",
+      entityIds: [line.id, circle.id],
+      rigid: true,
+      origin: { x: 0, y: 0 },
+      angle: 0,
+    });
     line.selected = true;
     circle.selected = true;
     const h = mount(doc);
 
     rightClick(row(h, "Line 40.00 mm"));
-
     const items = menuItems();
     expect(items.map((i) => [i.label, i.disabled])).toEqual([
-      ["Group", true],
-      ["Ungroup", false],
+      ["Make Block", true],
+      ["Remove from Block", false],
+      ["Explode Block", false],
     ]);
+  });
+
+  test("Remove from Block extracts the member", () => {
+    doc.groups.push({
+      id: "blk-1",
+      name: "",
+      entityIds: [line.id, circle.id],
+      rigid: true,
+      origin: { x: 0, y: 0 },
+      angle: 0,
+    });
+    const h = mount(doc);
+
+    rightClick(row(h, "Line 40.00 mm"));
+    const items = menuItems();
+    items.find((i) => i.label === "Remove from Block")!.click();
+
+    expect(doc.groups[0].entityIds).toEqual([circle.id]);
   });
 });
 

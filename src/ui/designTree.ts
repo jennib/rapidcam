@@ -56,15 +56,10 @@ export interface DesignTreeOptions {
    */
   onDeleteSelection: () => void;
   /**
-   * Group the current selection (2+ ungrouped entities). Wired to the shared
-   * editing command so the tree behaves identically to the menus and keyboard.
+   * Make a block from the current selection (2+ unblocked entities). Wired to the
+   * shared editing command so the tree behaves identically to the menus/keyboard.
    */
   onGroup?: () => void;
-  /**
-   * Ungroup the group whose members are currently selected. Wired to the shared
-   * editing command (which also drops a generator feature tracked by the group).
-   */
-  onUngroup?: () => void;
 }
 
 const TYPE_ICONS: Record<string, string> = {
@@ -102,7 +97,6 @@ export class DesignTreePanel {
   private readonly pushHistory: () => void;
   private readonly onDeleteSelection: () => void;
   private readonly onGroup?: () => void;
-  private readonly onUngroup?: () => void;
   /** Right-click menu shared by group-folder and entity rows. */
   private readonly menu = new ContextMenu();
 
@@ -141,7 +135,6 @@ export class DesignTreePanel {
     this.pushHistory = opts.pushHistory;
     this.onDeleteSelection = opts.onDeleteSelection;
     this.onGroup = opts.onGroup;
-    this.onUngroup = opts.onUngroup;
 
     this.panelEl = document.createElement("div");
     this.panelEl.className = "design-tree-panel";
@@ -640,43 +633,63 @@ export class DesignTreePanel {
   private showGroupMenu(ev: MouseEvent, groupId: string): void {
     ev.preventDefault();
     ev.stopPropagation();
+    const def = this.doc.groups.find((g) => g.id === groupId);
     this.menu.show(ev.clientX, ev.clientY, [
-      { label: "Ungroup", onClick: () => this.ungroupGroup(groupId) },
+      {
+        label: def?.rigid ? "Explode Block" : "Ungroup",
+        onClick: () => this.explodeGroup(groupId),
+      },
     ]);
   }
 
-  /** Right-click menu for an entity row: group the selection, or ungroup its group. */
+  /** Right-click menu for an entity row: make a block, or remove/explode its block. */
   private showEntityMenu(ev: MouseEvent, ent: Entity): void {
     ev.preventDefault();
     ev.stopPropagation();
     const group = this.doc.groupOf(ent.id);
-    // Mirror the shared group command's precondition: two or more selected, and
-    // none of them already in a group.
-    const canGroup =
+    // Mirror the shared Make Block command's precondition: two or more selected,
+    // and none of them already in a block.
+    const canMakeBlock =
       this.doc.selected.length >= 2 &&
-      !this.doc.selected.some((e) => this.doc.groupOf(e.id));
+      !this.doc.selected.some((e) => this.doc.groupOf(e.id)?.rigid === true);
     this.menu.show(ev.clientX, ev.clientY, [
-      {
-        label: "Group",
-        enabled: canGroup,
-        onClick: () => this.onGroup?.(),
-      },
-      {
-        label: "Ungroup",
-        enabled: !!group,
-        onClick: () => group && this.ungroupGroup(group.id),
-      },
+      { label: "Make Block", enabled: canMakeBlock, onClick: () => this.onGroup?.() },
+      ...(group
+        ? group.rigid
+          ? [
+              { label: "Remove from Block", onClick: () => this.removeFromBlock(ent.id) },
+              { label: "Explode Block", onClick: () => this.explodeGroup(group.id) },
+            ]
+          : [{ label: "Ungroup", onClick: () => this.explodeGroup(group.id) }]
+        : []),
     ]);
   }
 
-  /** Select a group's members, then hand off to the app's ungroup command. */
-  private ungroupGroup(groupId: string): void {
+  /** Remove a group (rigid block or loose feature group) and drop its feature. */
+  private explodeGroup(groupId: string): void {
     const def = this.doc.groups.find((g) => g.id === groupId);
     if (!def) return;
-    this.doc.clearSelection();
-    for (const e of this.doc.entities) e.selected = def.entityIds.includes(e.id);
+    this.pushHistory();
+    this.doc.groups = this.doc.groups.filter((g) => g.id !== groupId);
+    const feat = this.doc.features.find((f) => f.groupId === groupId);
+    if (feat) this.doc.features = this.doc.features.filter((f) => f.id !== feat.id);
     this.doc.emitChange();
-    this.onUngroup?.();
+  }
+
+  /** Extract one member from its rigid block; drop the block if it empties. */
+  private removeFromBlock(entityId: string): void {
+    const blk = this.doc.groups.find(
+      (g) => g.rigid === true && g.entityIds.includes(entityId),
+    );
+    if (!blk) return;
+    this.pushHistory();
+    blk.entityIds = blk.entityIds.filter((id) => id !== entityId);
+    if (blk.entityIds.length === 0) {
+      this.doc.groups = this.doc.groups.filter((g) => g.id !== blk.id);
+      const feat = this.doc.features.find((f) => f.groupId === blk.id);
+      if (feat) this.doc.features = this.doc.features.filter((f) => f.id !== feat.id);
+    }
+    this.doc.emitChange();
   }
 
   private dimensionNode(dim: Dimension): HTMLElement {

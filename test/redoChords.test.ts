@@ -141,13 +141,13 @@ describe("a command can carry more than one chord", () => {
         "delete:Delete",
         "duplicate:Ctrl+D",
         "explode:Ctrl+Shift+J",
-        "group:Ctrl+G",
+        "make-block:Ctrl+G",
         "join:Ctrl+J",
         "paste:Ctrl+V",
         "regenerate-patterns:Ctrl+Shift+P",
         "select-all:Ctrl+A",
         "toggle-construction:X",
-        "ungroup:Ctrl+Shift+G",
+        "explode-block:Ctrl+Shift+G",
       ].sort(),
     );
   });
