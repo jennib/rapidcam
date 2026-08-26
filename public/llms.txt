@@ -123,6 +123,13 @@ integration guide, inlined as one plain-text document.
   the finish op: anything steeper than 45° is then cut by constant-Z contours
   rather than by the raster, which cannot hold a cusp on a wall. It has no
   settings of its own — the contour spacing is derived from the stepover.
+- A relief rasters the whole image by default. To stop it air-cutting over the
+  background, set `reliefWhiteThreshold` (0..1, default 0.96) so dots at/above
+  that greyscale are background and skipped — and/or `reliefBoundaryIds` to a
+  list of closed-loop entity ids (with `reliefBoundaryOffset` mm to expand it)
+  so only the inside of those loops is carved. Both apply to the rough and the
+  finish pass; the threshold is ignored on an STL heightfield.
+
 - Declare `"version": 3` and validate your output against the schema before
   presenting it to a user.
 - Opening a file in RapidCAM reports schema, solver, and CAM lint problems;

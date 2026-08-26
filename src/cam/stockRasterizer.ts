@@ -50,6 +50,7 @@ import { depthPasses } from "./postprocessors/base";
 import { levelDepthEps, makeRasterXf, rasterField, xfPoint } from "./rasterEngrave";
 import { resolveRegion } from "./regions";
 import { reliefEncodingFor } from "./reliefEncoding";
+import { clipReliefField } from "./reliefBoundary";
 import { reliefRest, restCentreRegions } from "./rest";
 import { steepSplit } from "./steep";
 import { computeTabRegions, pathLengths, resolveTabCount, splitPathForTabs } from "./tabs";
@@ -161,7 +162,7 @@ export function rasterizeStock(ops: CAMOperation[], doc: CADDocument): HeightMap
   const data = new Float32Array(gridW * gridH).fill(stockT);
 
   for (const op of ops) {
-    rasterizeOp(s.resolve(op), s.entityMap, data, gridW, gridH, stockT, isLaser, s.offX, s.offY);
+    rasterizeOp(s.resolve(op), s.entityMap, doc, data, gridW, gridH, stockT, isLaser, s.offX, s.offY);
   }
 
   return {
@@ -227,6 +228,7 @@ export function opStockFloors(ops: CAMOperation[], doc: CADDocument): Map<string
     rasterizeOp(
       s.resolve(ops[i]),
       s.entityMap,
+      doc,
       mask,
       gridW,
       gridH,
@@ -280,6 +282,7 @@ export function opStockFloors(ops: CAMOperation[], doc: CADDocument): Map<string
 function rasterizeOp(
   op: CAMOperation,
   entityMap: Map<string, unknown>,
+  doc: CADDocument,
   data: Float32Array,
   gridW: number,
   gridH: number,
@@ -466,7 +469,7 @@ function rasterizeOp(
         for (const z of depthPasses(op)) stamp(cx, cy, stockT + z);
       }
     } else if (op.type === "relief-rough") {
-      if (ent instanceof RasterImageEntity) rasReliefRough(ent, op, stamp, stockT);
+      if (ent instanceof RasterImageEntity) rasReliefRough(ent, op, doc, stamp, stockT);
     } else if (op.type === "engrave") {
       if (ent instanceof RasterImageEntity) {
         // Relief needs a depth-shaping bit (matches gcode.ts, which skips others),
@@ -477,7 +480,7 @@ function rasterizeOp(
           op.toolType === "tapered-ball-nose" ||
           isLaser
         )
-          rasRelief(ent, op, stamp, stockT, isLaser);
+          rasRelief(ent, op, doc, stamp, stockT, isLaser);
       } else if (ent instanceof LineEntity)
         sweepPolyline(op, data, gridW, gridH, stockT, [ent.a, ent.b], false, stamp, stepR);
       else if (ent instanceof CircleEntity)
@@ -819,6 +822,7 @@ function rasVcarve(
 function rasRelief(
   ent: RasterImageEntity,
   rawOp: CAMOperation,
+  doc: CADDocument,
   stamp: StampFn,
   stockT: number,
   isLaser: boolean = false,
@@ -860,7 +864,7 @@ function rasRelief(
   const field = rasterField(grid, enc.field(spacing.lineInterval, spacing.dotPitch, spacing.tone));
   // Same tool-footprint correction the emitter applies, so the preview shows the
   // Z the program will actually command. A laser has no flank to dig in with.
-  const cut = isLaser ? field : toolContactField(field, op, maxDepth);
+  const cut = isLaser ? field : clipReliefField(toolContactField(field, op, maxDepth), op, doc, ent);
   // ...and the same split, or the preview would show a rastered wall the program
   // no longer rasters: with the steep pass on, those cells are cut by contours at
   // discrete Z levels, which is a visibly different surface (and the reason the
@@ -912,6 +916,7 @@ function throughFloor(h: number): number {
 function rasReliefRough(
   ent: RasterImageEntity,
   rawOp: CAMOperation,
+  doc: CADDocument,
   stamp: StampFn,
   stockT: number,
 ): void {
@@ -942,7 +947,7 @@ function rasReliefRough(
   const field = rasterField(grid, enc.field(pitch, pitch));
   // Allowance and tool footprint folded into the level, exactly as the emitter
   // does it — so a cell's level is the depth roughing may reach, no more.
-  const cut = toolContactField(field, op, maxDepth, allowance);
+  const cut = clipReliefField(toolContactField(field, op, maxDepth, allowance), op, doc, ent);
   // Same resolver the emitter uses, so a rest pass previews the cells it will
   // actually cut rather than the whole relief. A refusal there (`not-larger`)
   // posts no motion at all, so nothing is stamped here either.

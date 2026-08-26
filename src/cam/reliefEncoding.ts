@@ -90,6 +90,7 @@ export function reliefEncodingFor(ent: RasterImageEntity, op: CAMOperation): Rel
         lineIntervalMM,
         dotPitchMM,
         tone,
+        whiteThreshold: resolved.reliefWhiteThreshold,
         invert: resolved.rasterInvert,
         gamma: resolved.reliefGamma,
         flipX: ent.flipX,

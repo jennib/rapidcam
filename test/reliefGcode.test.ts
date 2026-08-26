@@ -83,7 +83,9 @@ test("relief: a black top-left pixel carves deepest at top-left in world (Y-up, 
   expect(deepest.y).toBeCloseTo(23, 6); // TOP band (20 + 1.5·2) — image row 0 is up
   // Nothing is cut deeper than the relief depth; white stays at the surface.
   for (const m of moves) expect(m.z).toBeGreaterThanOrEqual(-2 - 1e-6);
-  expect(moves.some((m) => Math.abs(m.z) < 1e-9)).toBe(true);
+  // The white background is no longer traced: the only cutting feed move is the
+  // black pixel (the neighbouring white cell is ridden as its surface entry).
+  expect(moves.length).toBe(1);
 });
 
 test("relief: the tone curve (gamma) reshapes mid-tone depth, leaving black at full depth", () => {

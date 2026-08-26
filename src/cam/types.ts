@@ -435,6 +435,29 @@ export interface CAMOperation {
    */
   reliefSteepPass?: boolean;
   /**
+   * Mill relief only (a photo/greyscale image, not an STL heightfield): greyscale
+   * value at/above which a dot is treated as background and left at the surface
+   * (level 0). 0..1, default 0.96 — the raster path's photo default. An STL
+   * heightfield ignores this and keeps the height-map threshold (see
+   * reliefEncoding.HEIGHTFIELD_WHITE_THRESHOLD), because a tone threshold on
+   * real heights would flatten the top of the model.
+   */
+  reliefWhiteThreshold?: number;
+  /**
+   * Mill relief only: entity ids of closed loops enclosing the carve region.
+   * When present, the relief raster (rough and finish) is clipped to inside
+   * these loops — cells outside are left uncut. Absent/empty = the whole image
+   * rectangle, exactly as before. The Vectric "machining boundary".
+   */
+  reliefBoundaryIds?: EntityId[];
+  /**
+   * Mill relief only: distance (mm) to expand the boundary outward before
+   * clipping, so the tool's flank reaches the drawn edge. Positive = carve
+   * slightly past the loop; negative = inset. Default 0. Ignored without
+   * reliefBoundaryIds.
+   */
+  reliefBoundaryOffset?: number;
+  /**
    * Laser only: cut this operation with its own inline beam settings, ignoring
    * any recipe on the layer its geometry sits on (see {@link LaserRecipe} and
    * {@link resolveOpLaser}). Set when the user edits a beam field on an op that

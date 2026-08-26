@@ -4,6 +4,7 @@
  */
 
 import { halftonePlan } from "../../../../cam/halftone";
+import { collectClosedLoops } from "../../../../cam/loops";
 import { cuspReadout, FINISH_STEPOVER_BAND, spacingForCusp } from "../../../../cam/scallop";
 import type { ToolShape } from "../../../../cam/toolProfile";
 import { type OpFloor, opStockFloors } from "../../../../cam/stockRasterizer";
@@ -18,7 +19,7 @@ import { OP_SHAPE_OF_COMBO, refsFromSeeds } from "../../../camBarHelpers";
 import { getMachineHasCoolant } from "../../../../core/prefs";
 import { formatLength, toMM } from "../../../../core/units";
 import type { CADDocument } from "../../../../model/document";
-import { RasterImageEntity } from "../../../../model/entities";
+import { type Entity, RasterImageEntity } from "../../../../model/entities";
 import { dField, dSection, lenU, paramRow } from "../dialogDom";
 import { CAM_TERMS } from "../../../../cam/camTerms";
 import type { OpDialogEvents, OpState } from "../opDialogState";
@@ -542,6 +543,94 @@ export function buildCutSection(
   });
   const reliefGammaRow = dField("Tone curve (gamma, 1 = linear)", reliefGammaInp);
   cutSec.appendChild(reliefGammaRow);
+
+  // Background threshold: a photo's "white" is rarely pure white, so below this
+  // greyscale value a dot is background — left at the surface instead of air-cut.
+  const reliefWhiteInp = document.createElement("input");
+  reliefWhiteInp.type = "number";
+  reliefWhiteInp.className = "dim";
+  reliefWhiteInp.step = "any";
+  reliefWhiteInp.min = "0.01";
+  reliefWhiteInp.max = "1";
+  reliefWhiteInp.value = String(state.reliefWhiteThreshold);
+  reliefWhiteInp.title =
+    "Background threshold (0..1). A dot at or above this greyscale is background and is left at the surface rather than cut. Lower it when the photo's backdrop is grey rather than white. Ignored on an STL heightfield.";
+  reliefWhiteInp.addEventListener("change", () => {
+    const v = parseFloat(reliefWhiteInp.value);
+    if (Number.isFinite(v)) state.reliefWhiteThreshold = Math.min(1, Math.max(0.01, v));
+  });
+  cutSec.appendChild(dField("Background threshold (0–1)", reliefWhiteInp));
+
+  // Carve boundary: restrict the raster to inside chosen closed loops. This is
+  // the Vectric "machining boundary" — kills the air-cut around the subject.
+  const boundaryLabel = document.createElement("div");
+  boundaryLabel.className = "props-row";
+  boundaryLabel.textContent = "Carve boundary (optional)";
+  boundaryLabel.style.cssText = "opacity:0.7;font-size:11px;margin-top:4px;";
+  cutSec.appendChild(boundaryLabel);
+  const boundaryBox = document.createElement("div");
+  boundaryBox.className = "props-row";
+  boundaryBox.style.cssText = "flex-wrap:wrap;gap:2px 12px;";
+  const boundaryLoops = collectClosedLoops(doc.entities);
+  boundaryBox.title =
+    "Restrict the relief to inside the checked loop(s). Leave all unchecked to carve the whole image. Reflows with the geometry, so a resized loop follows the model.";
+  const describeLoop = (loop: { ids: string[] }): string => {
+    const ents = loop.ids
+      .map((id) => doc.entities.find((e) => e.id === id))
+      .filter((e): e is Entity => !!e);
+    if (ents.length === 1) {
+      switch (ents[0].type) {
+        case "circle":
+          return "Circle";
+        case "rectangle":
+          return "Rectangle";
+        case "polyline":
+          return "Closed polyline";
+        case "text":
+          return "Text outline";
+      }
+    }
+    return `Outline (${loop.ids.length} curves)`;
+  };
+  boundaryLoops.forEach((loop) => {
+    const chk = document.createElement("input");
+    chk.type = "checkbox";
+    chk.className = "settings-checkbox";
+    chk.checked = loop.ids.every((id) => state.reliefBoundaryIds.has(id));
+    chk.title = `Entity id(s): ${loop.ids.join(", ")}`;
+    chk.addEventListener("change", () => {
+      for (const id of loop.ids) {
+        if (chk.checked) state.reliefBoundaryIds.add(id);
+        else state.reliefBoundaryIds.delete(id);
+      }
+    });
+    const lbl = document.createElement("label");
+    lbl.style.cssText = "display:inline-flex;align-items:center;gap:4px;";
+    lbl.title = chk.title;
+    lbl.appendChild(chk);
+    lbl.appendChild(document.createTextNode(describeLoop(loop)));
+    boundaryBox.appendChild(lbl);
+  });
+  if (boundaryLoops.length === 0) {
+    const none = document.createElement("span");
+    none.textContent = "draw a closed shape first";
+    none.style.cssText = "opacity:0.5;font-size:11px;";
+    boundaryBox.appendChild(none);
+  }
+  cutSec.appendChild(boundaryBox);
+
+  const reliefBoundOffInp = document.createElement("input");
+  reliefBoundOffInp.type = "number";
+  reliefBoundOffInp.className = "dim";
+  reliefBoundOffInp.step = "any";
+  reliefBoundOffInp.value = String(state.reliefBoundaryOffset);
+  reliefBoundOffInp.title =
+    "Expand the carve boundary outward by this much (mm) so the tool's flank reaches the drawn edge. Positive = carve past the loop, negative = inset. 0 = none.";
+  reliefBoundOffInp.addEventListener("change", () => {
+    const v = parseFloat(reliefBoundOffInp.value);
+    if (Number.isFinite(v)) state.reliefBoundaryOffset = v;
+  });
+  cutSec.appendChild(dField("Boundary offset (mm, 0 = none)", reliefBoundOffInp));
 
   // Live cut-time estimate — a relief is a long job (often tens of minutes to
   // hours); surface it so a multi-MB, hour-long program isn't a surprise.

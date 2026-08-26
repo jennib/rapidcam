@@ -153,6 +153,12 @@ export interface OpState {
   halftone: boolean;
   halftoneLand: number;
   reliefSteepPass: boolean;
+  /** Photo relief: greyscale at/above which a dot is background (0..1, default 0.96). */
+  reliefWhiteThreshold: number;
+  /** Photo/model relief: closed loops enclosing the carve region (empty = whole image). */
+  reliefBoundaryIds: Set<string>;
+  /** Relief boundary offset (mm): expand the carve region outward. */
+  reliefBoundaryOffset: number;
   /** The roughing stage of a relief job (null unless combo === "relief"). */
   reliefRough: RoughStageState | null;
   /** Whether the relief job writes a roughing pass. */
@@ -352,6 +358,9 @@ export function createInitialOpState(
     halftone: finish?.halftone ?? false,
     halftoneLand: finish?.halftoneLand ?? DEFAULTS.halftoneLand,
     reliefSteepPass: finish?.reliefSteepPass ?? false,
+    reliefWhiteThreshold: finish?.reliefWhiteThreshold ?? 0.96,
+    reliefBoundaryIds: new Set<string>(finish?.reliefBoundaryIds ?? []),
+    reliefBoundaryOffset: finish?.reliefBoundaryOffset ?? 0,
     // Always populate the rough stage: the type dropdown can switch TO relief
     // from any other type, and the section is built once against this object
     // (it is hidden for non-relief by `reliefRoughSection.update`). Opening as
