@@ -1085,22 +1085,6 @@ export function constraintJacobianRankChange(
   }
   fixUndrivenScalars(doc, fixed);
 
-  // Build variable list
-  const vars: Variable[] = [];
-  for (const ent of doc.entities) {
-    for (const p of ent.dofPoints()) {
-      if (fixed.has(`${ent.id}:${p.key}`)) continue;
-      vars.push(pointComponent(ent, p.key, "x"));
-      vars.push(pointComponent(ent, p.key, "y"));
-    }
-    for (const s of ent.dofScalars()) {
-      if (fixed.has(scalarKey(ent.id, s.key))) continue;
-      vars.push(scalarComponent(ent, s.key));
-    }
-  }
-  const n = vars.length;
-  if (n === 0) return { variables: 0, rankWithout: 0, rankWith: 0 };
-
   const active = doc.constraints.filter((c) => c.type !== "fixed");
   const drivingDims = doc.dimensions.filter((d) => d.driving);
   const extraActive = extras.filter((c) => c.type !== "fixed");
@@ -1108,18 +1092,78 @@ export function constraintJacobianRankChange(
     bindingTarget(b, varMap(doc.variables, builtinContext(doc))),
   );
 
+  // The proposed extras change the Jacobian rank only within the constraint-graph
+  // component they touch. Walk that component from the extras' entities instead
+  // of building variables for the whole document — the whole-document Jacobian
+  // was O(n²) and a group of many unrelated polylines made it hang.
+  const refsOf = (c: { entities?: string[]; points?: { entityId: string }[] }): string[] => [
+    ...(c.entities ?? []).map(lineRefEntityId),
+    ...(c.points ?? []).map((pt) => pt.entityId),
+  ];
+  const adj = new Map<string, Set<string>>();
+  const edge = (a: string, b: string): void => {
+    if (a === b) return;
+    (adj.get(a) ?? adj.set(a, new Set()).get(a)!).add(b);
+    (adj.get(b) ?? adj.set(b, new Set()).get(b)!).add(a);
+  };
+  const linkRefs = (ids: string[]): void => {
+    for (let i = 1; i < ids.length; i++) edge(ids[i - 1], ids[i]);
+  };
+  for (const c of active) linkRefs(refsOf(c));
+  for (const d of drivingDims) linkRefs(refsOf(d));
+
+  const affected = new Set<string>();
+  const queue: string[] = [];
+  const seed = (id: string): void => {
+    if (!affected.has(id)) {
+      affected.add(id);
+      queue.push(id);
+    }
+  };
+  for (const c of extraActive) for (const id of refsOf(c)) seed(id);
+  while (queue.length > 0) {
+    const id = queue.pop()!;
+    for (const nb of adj.get(id) ?? []) seed(nb);
+  }
+  if (affected.size === 0) return { variables: 0, rankWithout: 0, rankWith: 0 };
+
+  const localEnts: Entity[] = [];
+  for (const id of affected) {
+    const ent = byId.get(id);
+    if (ent) localEnts.push(ent);
+  }
+
+  const vars: Variable[] = [];
+  for (const ent of localEnts) {
+    for (const p of ent.dofPoints()) {
+      if (fixed.has(`${ent.id}:${p.key}`)) continue;
+      vars.push(pointComponent(ent, p.key, "x"), pointComponent(ent, p.key, "y"));
+    }
+    for (const s of ent.dofScalars()) {
+      if (fixed.has(scalarKey(ent.id, s.key))) continue;
+      vars.push(scalarComponent(ent, s.key));
+    }
+  }
+  if (vars.length === 0) return { variables: 0, rankWithout: 0, rankWith: 0 };
+
+  const localActive = active.filter((c) => refsOf(c).every((id) => affected.has(id)));
+  const localDims = drivingDims.filter((d) => refsOf(d).every((id) => affected.has(id)));
+  const localBindings = doc.bindings
+    .map((b, i) => ({ b, i }))
+    .filter(({ b }) => affected.has(b.entityId));
+
+  const setLocal = (xs: number[]): void => {
+    for (let i = 0; i < vars.length; i++) vars[i].set(xs[i]);
+  };
   const buildEvalR =
     (includeExtras: boolean) =>
-    (x: number[]): number[] => {
-      vars.forEach((v, i) => {
-        v.set(x[i]);
-      });
+    (xs: number[]): number[] => {
+      setLocal(xs);
       const out: number[] = [];
-      for (const c of active) for (const v of constraintResiduals(c, geo)) out.push(v);
-      for (const d of drivingDims) for (const v of dimensionResiduals(d, geo)) out.push(v);
-      doc.bindings.forEach((b, i) => {
+      for (const c of localActive) for (const v of constraintResiduals(c, geo)) out.push(v);
+      for (const d of localDims) for (const v of dimensionResiduals(d, geo)) out.push(v);
+      for (const { b, i } of localBindings)
         for (const v of bindingResidualAt(b, geo, bTargets[i])) out.push(v);
-      });
       if (includeExtras)
         for (const c of extraActive) for (const v of constraintResiduals(c, geo)) out.push(v);
       return out;
@@ -1138,7 +1182,7 @@ export function constraintJacobianRankChange(
   evalWith(x); // restore
 
   return {
-    variables: n,
+    variables: vars.length,
     rankWithout: matrixRank(Jwithout),
     rankWith: matrixRank(Jwith),
   };

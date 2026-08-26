@@ -18,7 +18,6 @@
  * midpoint of the container's two diagonal corners, which live-tracks its centre.
  */
 
-import type { Vec2 } from "../core/vec2";
 import { type Constraint, makeConstraint, type PointRef, samePointRef } from "../model/constraints";
 import type { CADDocument } from "../model/document";
 import type { Entity } from "../model/entities";
@@ -33,10 +32,21 @@ const NEED_SELECTION = "Select the item(s) to centre plus the shape to centre th
  *  "c"), or null when it has none (lines, polylines). Uses pickablePoints, whose
  *  entries always carry a key. */
 export function centerKeyOf(ent: Entity): string | null {
-  const keys = new Set(ent.pickablePoints().map((p) => p.key));
-  if (keys.has("center")) return "center"; // rect / text / image
-  if (keys.has("c")) return "c"; // circle / arc centre
-  return null;
+  // Centre keys are a property of the entity TYPE, not something to discover by
+  // enumerating every pickable point — a polyline with thousands of vertices has
+  // no centre key, and calling pickablePoints() per selected entity was a hot
+  // O(vertices) cost in `canCenter` on every document change.
+  switch (ent.type) {
+    case "circle":
+    case "arc":
+      return "c";
+    case "rectangle":
+    case "text":
+    case "image":
+      return "center";
+    default:
+      return null;
+  }
 }
 
 /** Bounding-box area — used to pick the container (largest) as the reference. */
@@ -57,35 +67,44 @@ function referencePoints(refEnts: Entity[]): PointRef[] | null {
     const key = centerKeyOf(refEnts[0]);
     if (key) return [{ entityId: refEnts[0].id, key }];
   }
-  const pts: { ref: PointRef; pos: Vec2 }[] = [];
+  // Two passes over `dofPoints` with O(1) memory: first the bbox extremes, then
+  // the vertex nearest each diagonal corner. A segment midpoint is never an
+  // extreme, so vertices/endpoints suffice. Materialising every pickable point
+  // (the old code) was the dominant cost of `canCenter` over a large group.
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
+  let any = false;
   for (const e of refEnts) {
-    for (const p of e.pickablePoints()) {
-      pts.push({ ref: { entityId: e.id, key: p.key }, pos: p.pos });
-      minX = Math.min(minX, p.pos.x);
-      minY = Math.min(minY, p.pos.y);
-      maxX = Math.max(maxX, p.pos.x);
-      maxY = Math.max(maxY, p.pos.y);
+    for (const p of e.dofPoints()) {
+      any = true;
+      if (p.pos.x < minX) minX = p.pos.x;
+      if (p.pos.y < minY) minY = p.pos.y;
+      if (p.pos.x > maxX) maxX = p.pos.x;
+      if (p.pos.y > maxY) maxY = p.pos.y;
     }
   }
-  if (pts.length < 2) return null;
-  const nearest = (tx: number, ty: number) => {
-    let best = pts[0];
-    let bestD = Infinity;
-    for (const p of pts) {
-      const d = (p.pos.x - tx) ** 2 + (p.pos.y - ty) ** 2;
-      if (d < bestD) {
-        bestD = d;
-        best = p;
+  if (!any) return null;
+  let lo: PointRef | null = null;
+  let hi: PointRef | null = null;
+  let loD = Infinity;
+  let hiD = Infinity;
+  for (const e of refEnts) {
+    for (const p of e.dofPoints()) {
+      const dl = (p.pos.x - minX) ** 2 + (p.pos.y - minY) ** 2;
+      if (dl < loD) {
+        loD = dl;
+        lo = { entityId: e.id, key: p.key };
+      }
+      const dh = (p.pos.x - maxX) ** 2 + (p.pos.y - maxY) ** 2;
+      if (dh < hiD) {
+        hiD = dh;
+        hi = { entityId: e.id, key: p.key };
       }
     }
-    return best.ref;
-  };
-  const lo = nearest(minX, minY);
-  const hi = nearest(maxX, maxY);
+  }
+  if (!lo || !hi) return null;
   return samePointRef(lo, hi) ? null : [lo, hi];
 }
 
