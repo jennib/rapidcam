@@ -2009,7 +2009,12 @@ export class PropertiesBar {
     nameIn.placeholder = "Unnamed group";
     nameIn.style.flex = "1";
     nameIn.addEventListener("change", () => {
-      group.name = nameIn.value.trim();
+      const name = nameIn.value.trim();
+      if (name === group.name) return;
+      this.pushHistory();
+      group.name = name;
+      // Let the design tree (and every other listener) pick up the new name.
+      this.doc.emitChange();
     });
     nameRow.append(nameLbl, nameIn);
     sec.appendChild(nameRow);
