@@ -10,6 +10,7 @@ import {
   TextEntity,
 } from "../model/entities";
 import type { Bounds } from "../model/entities";
+import type { CADDocument, GroupDef } from "../model/document";
 import { type Vec2, dist } from "./vec2";
 
 export function selectionBounds(entities: Entity[]): Bounds | null {
@@ -280,6 +281,77 @@ export function applyFlipH(entities: Entity[], cx: number): void {
       e.position.x += 2 * cx - (b.min.x + b.max.x);
     }
   }
+}
+
+/**
+ * The rigid block a selection FULLY covers, or null. A partial block (some
+ * member left out) is never transformed as a block — per-member transforms
+ * would pull it apart.
+ */
+export function singleBlockOf(entities: Entity[], doc: CADDocument): GroupDef | null {
+  if (entities.length === 0) return null;
+  let block: GroupDef | null = null;
+  for (const e of entities) {
+    const g = doc.groupOf(e.id);
+    if (g?.rigid !== true || !g.origin || typeof g.angle !== "number") return null;
+    if (block && block.id !== g.id) return null;
+    block = g;
+  }
+  if (!block) return null;
+  const ids = new Set(entities.map((e) => e.id));
+  return block.entityIds.every((id) => ids.has(id)) ? block : null;
+}
+
+function blockMembers(block: GroupDef, doc: CADDocument): Entity[] {
+  return block.entityIds
+    .map((id) => doc.entities.find((e) => e.id === id))
+    .filter((e): e is Entity => e !== undefined);
+}
+
+/** Translate a rigid block: move its origin and re-project members by the same delta. */
+export function translateBlock(block: GroupDef, doc: CADDocument, d: Vec2): void {
+  const o = block.origin!;
+  o.x += d.x;
+  o.y += d.y;
+  for (const ent of blockMembers(block, doc)) ent.translate(d);
+}
+
+/** Rotate a rigid block about a pivot: rotate its origin, add to its angle, and
+ *  rotate members rigidly. Reuses applyRotate's rect→polyline conversion. */
+export function rotateBlock(
+  block: GroupDef,
+  doc: CADDocument,
+  cx: number,
+  cy: number,
+  angle: number,
+): void {
+  const o = block.origin!;
+  const dx = o.x - cx;
+  const dy = o.y - cy;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  o.x = cx + dx * cos - dy * sin;
+  o.y = cy + dx * sin + dy * cos;
+  block.angle = normalizeAngle(block.angle! + angle);
+  applyRotate(blockMembers(block, doc), cx, cy, angle, (oldE, newE) => {
+    const idx = doc.entities.findIndex((x) => x.id === oldE.id);
+    if (idx >= 0) doc.entities[idx] = newE;
+  });
+}
+
+/** Scale a rigid block (uniform): bake the scale into the members' local geometry
+ *  and re-freeze the origin at the new bbox centre. Blocks stay 3-DOF. */
+export function scaleBlock(
+  block: GroupDef,
+  doc: CADDocument,
+  cx: number,
+  cy: number,
+  s: number,
+): void {
+  const members = blockMembers(block, doc);
+  applyScale(members, cx, cy, s, s);
+  const b = selectionBounds(members);
+  if (b) block.origin = { x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 };
 }
 
 export function applyFlipV(entities: Entity[], cy: number): void {

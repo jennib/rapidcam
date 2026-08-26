@@ -1,5 +1,5 @@
 import { type Vec2, dist } from "../core/vec2";
-import { applyRotate, selectionBounds, getRectanglePolygon } from "../core/transform";
+import { applyRotate, rotateBlock, selectionBounds, singleBlockOf, getRectanglePolygon } from "../core/transform";
 import type { DocSnapshot } from "../model/document";
 import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import type { TransformBox, TransformHandle } from "../view/overlay";
@@ -180,10 +180,13 @@ export class RotateTool implements Tool {
       const currentAngle = Math.atan2(e.worldRaw.y - cy, e.worldRaw.x - cx);
       const angle = currentAngle - startAngle;
 
-      applyRotate(ctx.doc.selected, cx, cy, angle, (oldE, newE) => {
-        const idx = ctx.doc.entities.findIndex((x) => x.id === oldE.id);
-        if (idx >= 0) ctx.doc.entities[idx] = newE;
-      });
+      const block = singleBlockOf(ctx.doc.selected, ctx.doc);
+      if (block) rotateBlock(block, ctx.doc, cx, cy, angle);
+      else
+        applyRotate(ctx.doc.selected, cx, cy, angle, (oldE, newE) => {
+          const idx = ctx.doc.entities.findIndex((x) => x.id === oldE.id);
+          if (idx >= 0) ctx.doc.entities[idx] = newE;
+        });
       ctx.solve();
       ctx.requestRender();
     }

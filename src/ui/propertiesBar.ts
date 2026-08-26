@@ -1996,7 +1996,9 @@ export class PropertiesBar {
     const feat = this.doc.features.find((f) => f.groupId === group.id);
     const title = feat
       ? `Feature · ${GENERATORS[feat.generatorId]?.name ?? feat.generatorId}`
-      : `Group · ${group.entityIds.length} entities`;
+      : group.rigid
+        ? `Block · ${group.entityIds.length} entities`
+        : `Group · ${group.entityIds.length} entities`;
     const sec = this.createSection(title);
 
     const nameRow = document.createElement("div");
@@ -2009,7 +2011,12 @@ export class PropertiesBar {
     nameIn.placeholder = "Unnamed group";
     nameIn.style.flex = "1";
     nameIn.addEventListener("change", () => {
-      group.name = nameIn.value.trim();
+      const name = nameIn.value.trim();
+      if (name === group.name) return;
+      this.pushHistory();
+      group.name = name;
+      // Let the design tree (and every other listener) pick up the new name.
+      this.doc.emitChange();
     });
     nameRow.append(nameLbl, nameIn);
     sec.appendChild(nameRow);
@@ -2052,8 +2059,12 @@ export class PropertiesBar {
 
     const ungroupBtn = document.createElement("button");
     ungroupBtn.className = "btn";
-    ungroupBtn.textContent = "Ungroup";
-    ungroupBtn.title = feat ? "Ungroup and forget the feature (geometry becomes plain)" : "Ungroup";
+    ungroupBtn.textContent = group.rigid ? "Explode Block" : "Ungroup";
+    ungroupBtn.title = feat
+      ? "Ungroup and forget the feature (geometry becomes plain)"
+      : group.rigid
+        ? "Explode the block back to plain geometry"
+        : "Ungroup";
     ungroupBtn.addEventListener("click", () => {
       this.pushHistory();
       this.doc.groups = this.doc.groups.filter((g) => g.id !== group.id);
@@ -2073,15 +2084,22 @@ export class PropertiesBar {
     const sec = this.createSection(`Selection · ${this.doc.selected.length} entities`);
     const btn = document.createElement("button");
     btn.className = "btn";
-    btn.textContent = "Group";
+    btn.textContent = "Make Block";
     btn.addEventListener("click", () => {
+      const bounds = selectionBounds(this.doc.selected);
+      if (!bounds) return;
       this.pushHistory();
-      const group = {
-        id: nextId("grp"),
+      this.doc.groups.push({
+        id: nextId("blk"),
         name: "",
         entityIds: this.doc.selected.map((e) => e.id),
-      };
-      this.doc.groups.push(group);
+        rigid: true,
+        origin: {
+          x: (bounds.min.x + bounds.max.x) / 2,
+          y: (bounds.min.y + bounds.max.y) / 2,
+        },
+        angle: 0,
+      });
       this.doc.emitChange();
     });
     sec.appendChild(btn);

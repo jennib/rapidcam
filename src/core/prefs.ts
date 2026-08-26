@@ -61,16 +61,16 @@ export function setPostFor(head: "mill" | "laser", id: string): void {
 /** Whether the machine has an automatic tool changer (emit T/M6 rather than M0). */
 export function getHasToolChanger(): boolean {
   try {
-    return localStorage.getItem(TOOL_CHANGER_KEY) === "1";
+    const val = localStorage.getItem(TOOL_CHANGER_KEY);
+    return val !== "0"; // default to true if unset or "1"
   } catch {
-    return false;
+    return true;
   }
 }
 
 export function setHasToolChanger(v: boolean): void {
   try {
-    if (v) localStorage.setItem(TOOL_CHANGER_KEY, "1");
-    else localStorage.removeItem(TOOL_CHANGER_KEY);
+    localStorage.setItem(TOOL_CHANGER_KEY, v ? "1" : "0");
   } catch {
     /* private mode / storage disabled — preference simply doesn't persist */
   }

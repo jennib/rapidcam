@@ -27,6 +27,7 @@ import { WebGLPreview } from "./cam/webglPreview";
 import { initBundledFonts } from "./core/fontManager";
 import { measure } from "./core/longTasks";
 import { getPostFor } from "./core/prefs";
+import { singleBlockOf, translateBlock } from "./core/transform";
 import { dist, type Vec2 } from "./core/vec2";
 import { findFeatureForEntities, GENERATORS } from "./generators/index";
 import { SnapEngine, type SnapResult } from "./input/snapping";
@@ -320,8 +321,7 @@ export class App {
       onHoverConstraint: (id) => this.setTreeHover({ constraint: id }),
       pushHistory: this.project.pushHistory,
       onDeleteSelection: () => void this.deleteSelected(),
-      onGroup: () => runCommand(command("group"), this.commandContext()),
-      onUngroup: () => runCommand(command("ungroup"), this.commandContext()),
+      onGroup: () => runCommand(command("make-block"), this.commandContext()),
     });
     new ToolPalette(dom.palette, this.tools, () => this.designTree.toggle());
     this.topBar = new TopBar(dom.topbar, this.doc, {
@@ -1604,15 +1604,21 @@ export class App {
     }
     if (firstPress) this.project.pushHistory();
     const before = selectionSnapPositions(this.doc);
-    const pins: PinMap = new Map();
-    const moving = this.doc.selected.filter((e) => this.doc.isMovable(e));
-    for (const e of moving) e.translate({ x: dx, y: dy });
-    // Same carry rule as a mouse drag — a nudge is a drag by another name.
-    for (const e of this.doc.carriedBy(moving)) e.translate({ x: dx, y: dy });
-    for (const e of this.doc.selected) {
-      for (const p of e.dofPoints()) pins.set(`${e.id}:${p.key}`, p.pos);
+    const block = singleBlockOf(this.doc.selected, this.doc);
+    if (block) {
+      translateBlock(block, this.doc, { x: dx, y: dy });
+      this.runSolve();
+    } else {
+      const pins: PinMap = new Map();
+      const moving = this.doc.selected.filter((e) => this.doc.isMovable(e));
+      for (const e of moving) e.translate({ x: dx, y: dy });
+      // Same carry rule as a mouse drag — a nudge is a drag by another name.
+      for (const e of this.doc.carriedBy(moving)) e.translate({ x: dx, y: dy });
+      for (const e of this.doc.selected) {
+        for (const p of e.dofPoints()) pins.set(`${e.id}:${p.key}`, p.pos);
+      }
+      this.runSolve(pins);
     }
-    this.runSolve(pins);
     // Same resistance check as an entity drag: when constraints anchored to
     // unselected geometry pull the nudge back, say so instead of staying mute.
     const req = Math.hypot(dx, dy);

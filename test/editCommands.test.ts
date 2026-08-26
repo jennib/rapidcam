@@ -194,25 +194,28 @@ describe("visibility and enablement are different questions", () => {
     expect(command("join").enabled?.(two)).toBe(true);
   });
 
-  test("Group/Ungroup surface only when their precondition holds", () => {
+  test("block commands surface only when their precondition holds", () => {
     const one = ctxFor(docWithSelection(1));
-    expect(command("group").visible?.(one)).toBe(true);
-    expect(command("group").enabled?.(one)).toBe(false);
+    expect(command("make-block").visible?.(one)).toBe(true);
+    expect(command("make-block").enabled?.(one)).toBe(false);
 
     const two = ctxFor(docWithSelection(2));
-    expect(command("group").visible?.(two)).toBe(true);
-    expect(command("group").enabled?.(two)).toBe(true);
-    expect(command("ungroup").visible?.(two)).toBe(false);
+    expect(command("make-block").visible?.(two)).toBe(true);
+    expect(command("make-block").enabled?.(two)).toBe(true);
+    expect(command("explode-block").visible?.(two)).toBe(false);
 
-    const grouped = ctxFor(docWithSelection(2));
-    grouped.doc.groups.push({
-      id: "g1",
+    const blocked = ctxFor(docWithSelection(2));
+    blocked.doc.groups.push({
+      id: "b1",
       name: "",
-      entityIds: grouped.doc.selected.map((e) => e.id),
+      entityIds: blocked.doc.selected.map((e) => e.id),
+      rigid: true,
+      origin: { x: 0, y: 0 },
+      angle: 0,
     });
-    expect(command("group").enabled?.(grouped)).toBe(false);
-    expect(command("ungroup").visible?.(grouped)).toBe(true);
-    expect(command("ungroup").enabled?.(grouped)).toBe(true);
+    expect(command("make-block").enabled?.(blocked)).toBe(false);
+    expect(command("explode-block").visible?.(blocked)).toBe(true);
+    expect(command("explode-block").enabled?.(blocked)).toBe(true);
   });
 
   test("separators collapse rather than stranding a rule at the edge", () => {
@@ -272,26 +275,49 @@ describe("runCommand", () => {
     expect(said[0]).toMatch(/ends don't meet|Only lines/);
   });
 
-  test("Group refuses a degenerate one-entity group", () => {
+  test("Make Block refuses a degenerate one-entity selection", () => {
     const doc = docWithSelection(1);
     const before = doc.groups.length;
-    runCommand(command("group"), ctxFor(doc));
+    runCommand(command("make-block"), ctxFor(doc));
     expect(doc.groups).toHaveLength(before);
   });
 
-  test("Group refuses a selection that is already grouped", () => {
+  test("Make Block refuses a selection that is already a block", () => {
     const doc = docWithSelection(2);
-    doc.groups.push({ id: "g1", name: "", entityIds: doc.selected.map((e) => e.id) });
-    runCommand(command("group"), ctxFor(doc));
+    doc.groups.push({
+      id: "b1",
+      name: "",
+      entityIds: doc.selected.map((e) => e.id),
+      rigid: true,
+      origin: { x: 0, y: 0 },
+      angle: 0,
+    });
+    runCommand(command("make-block"), ctxFor(doc));
     expect(doc.groups).toHaveLength(1);
   });
 
-  test("Ungroup drops a generator feature tracked by the group", () => {
+  test("Make Block freezes the selection into a rigid block", () => {
     const doc = docWithSelection(2);
-    doc.groups.push({ id: "g1", name: "", entityIds: doc.selected.map((e) => e.id) });
-    doc.features.push({ id: "f1", generatorId: "box", params: {}, groupId: "g1" });
+    runCommand(command("make-block"), ctxFor(doc));
+    expect(doc.groups).toHaveLength(1);
+    expect(doc.groups[0].rigid).toBe(true);
+    expect(doc.groups[0].angle).toBe(0);
+    expect(doc.groups[0].origin).toBeDefined();
+  });
 
-    runCommand(command("ungroup"), ctxFor(doc));
+  test("Explode Block drops a generator feature tracked by the block", () => {
+    const doc = docWithSelection(2);
+    doc.groups.push({
+      id: "b1",
+      name: "",
+      entityIds: doc.selected.map((e) => e.id),
+      rigid: true,
+      origin: { x: 0, y: 0 },
+      angle: 0,
+    });
+    doc.features.push({ id: "f1", generatorId: "box", params: {}, groupId: "b1" });
+
+    runCommand(command("explode-block"), ctxFor(doc));
 
     expect(doc.groups).toHaveLength(0);
     expect(doc.features).toHaveLength(0);

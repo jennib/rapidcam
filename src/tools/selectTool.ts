@@ -1,5 +1,5 @@
 import { distToSegment } from "../core/geom";
-import { applyRotate, applyScale, selectionBounds } from "../core/transform";
+import { applyRotate, applyScale, rotateBlock, selectionBounds, singleBlockOf, translateBlock } from "../core/transform";
 import { clone, dist, sub, type Vec2 } from "../core/vec2";
 import type { Geo } from "../model/constraints";
 import {
@@ -554,11 +554,15 @@ export class SelectTool implements Tool {
         const currentAngle = Math.atan2(e.worldRaw.y - cy, e.worldRaw.x - cx);
         const angle = currentAngle - startAngle;
 
-        const unfixedSelected = ctx.doc.selected.filter((x) => ctx.doc.isMovable(x));
-        applyRotate(unfixedSelected, cx, cy, angle, (oldE, newE) => {
-          const idx = ctx.doc.entities.findIndex((x) => x.id === oldE.id);
-          if (idx >= 0) ctx.doc.entities[idx] = newE;
-        });
+        const block = singleBlockOf(ctx.doc.selected, ctx.doc);
+        if (block) rotateBlock(block, ctx.doc, cx, cy, angle);
+        else {
+          const unfixedSelected = ctx.doc.selected.filter((x) => ctx.doc.isMovable(x));
+          applyRotate(unfixedSelected, cx, cy, angle, (oldE, newE) => {
+            const idx = ctx.doc.entities.findIndex((x) => x.id === oldE.id);
+            if (idx >= 0) ctx.doc.entities[idx] = newE;
+          });
+        }
         ctx.solve();
       } else {
         let d = sub(e.worldRaw, this.dragStartWorld);
@@ -586,14 +590,20 @@ export class SelectTool implements Tool {
               : null,
         );
         if (d.x !== 0 || d.y !== 0) {
-          const moving = ctx.doc.selected.filter((ent) => ctx.doc.isMovable(ent));
-          for (const ent of moving) ent.translate(d);
-          // Carry whatever is positionally constrained to the selection. A rigid
-          // translation keeps those constraints satisfied, so the solver starts
-          // with nothing to undo — without this it "satisfies" them by springing
-          // the dragged geometry back, and the drag does nothing at all.
-          for (const ent of ctx.doc.carriedBy(moving)) ent.translate(d);
-          ctx.solve(pinsForSelected(ctx.doc));
+          const block = singleBlockOf(ctx.doc.selected, ctx.doc);
+          if (block) {
+            translateBlock(block, ctx.doc, d);
+            ctx.solve();
+          } else {
+            const moving = ctx.doc.selected.filter((ent) => ctx.doc.isMovable(ent));
+            for (const ent of moving) ent.translate(d);
+            // Carry whatever is positionally constrained to the selection. A rigid
+            // translation keeps those constraints satisfied, so the solver starts
+            // with nothing to undo — without this it "satisfies" them by springing
+            // the dragged geometry back, and the drag does nothing at all.
+            for (const ent of ctx.doc.carriedBy(moving)) ent.translate(d);
+            ctx.solve(pinsForSelected(ctx.doc));
+          }
           // Detect the solver fighting the move: when constraints anchored to
           // unselected geometry pull the selection back, the points land far
           // from where the cursor asked. The final move's verdict is reported

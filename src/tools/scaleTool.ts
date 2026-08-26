@@ -1,5 +1,5 @@
 import { type Vec2, dist } from "../core/vec2";
-import { applyScale, selectionBounds, getRectanglePolygon } from "../core/transform";
+import { applyScale, scaleBlock, selectionBounds, singleBlockOf, getRectanglePolygon } from "../core/transform";
 import type { DocSnapshot } from "../model/document";
 import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import type { TransformBox, TransformHandle } from "../view/overlay";
@@ -180,7 +180,9 @@ export class ScaleTool implements Tool {
 
       const scale = startDist > 1e-4 ? currentDist / startDist : 1;
 
-      applyScale(ctx.doc.selected, cx, cy, scale, scale);
+      const block = singleBlockOf(ctx.doc.selected, ctx.doc);
+      if (block) scaleBlock(block, ctx.doc, cx, cy, scale);
+      else applyScale(ctx.doc.selected, cx, cy, scale, scale);
       ctx.solve();
       ctx.requestRender();
     }
