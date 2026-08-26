@@ -8,6 +8,7 @@
  * buffer back (zero-copy).
  */
 
+import { initBundledFonts } from "../core/fontManager";
 import { applyFile, type RcamFile } from "../io/fileio";
 import { CADDocument } from "../model/document";
 import { rasterizeStock } from "./stockRasterizer";
@@ -27,9 +28,16 @@ interface WorkerScope {
 
 const scope = self as unknown as WorkerScope;
 
-scope.onmessage = (e) => {
+let fontsReady: Promise<void> | null = null;
+function ensureFonts(): Promise<void> {
+  if (!fontsReady) fontsReady = initBundledFonts();
+  return fontsReady;
+}
+
+scope.onmessage = async (e) => {
   const { seq, file, opsJson } = e.data;
   try {
+    await ensureFonts();
     const doc = new CADDocument({ width: 1, height: 1 });
     applyFile(doc, file);
     const ops = JSON.parse(opsJson) as CAMOperation[];

@@ -9,7 +9,8 @@
  */
 
 let host: HTMLElement | null = null;
-let depth = 0;
+/** Active labels, innermost last — so nesting restores the outer label on pop. */
+const stack: string[] = [];
 
 function ensureHost(): HTMLElement {
   if (host) return host;
@@ -26,27 +27,40 @@ function ensureHost(): HTMLElement {
   return host;
 }
 
-/** Show the busy label. Nesting is ref-counted; the last {@link busyOff} hides it. */
+/** Show the busy label; nested calls push their label, and a pop restores the outer one. */
 export function busyOn(label: string): void {
-  depth++;
+  stack.push(label);
   const h = ensureHost();
   h.textContent = label;
   h.style.display = "";
 }
 
-/** Decrement the busy depth; hide the label once the outermost caller finishes. */
+/** Pop the innermost label; hide the label once the stack is empty. */
 export function busyOff(): void {
-  depth = Math.max(0, depth - 1);
-  if (depth === 0 && host) host.style.display = "none";
+  stack.pop();
+  if (stack.length === 0) {
+    if (host) host.style.display = "none";
+  } else if (host) {
+    host.textContent = stack[stack.length - 1];
+  }
 }
 
 /**
  * Resolve after the next frame has been presented, so a busy label set just
  * before a synchronous block gets a chance to paint first. Two rAFs: the first
- * schedules the commit, the second resolves after the browser can paint it.
+ * schedules the commit, the second resolves after the browser can paint it. A
+ * setTimeout fallback guarantees this resolves even in a hidden tab, where rAF
+ * is throttled to nothing.
  */
 export function nextPaint(): Promise<void> {
   return new Promise((resolve) => {
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
+    requestAnimationFrame(() => requestAnimationFrame(finish));
+    setTimeout(finish, 100);
   });
 }

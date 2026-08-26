@@ -5,10 +5,14 @@
 
 import { track } from "../../analytics";
 import { formatExportName, timeStamp } from "../../cam/exportName";
-import { generateFlipPrograms, opFace } from "../../cam/flip";
-import { type GCodeOptions, generateGCode, generateInlayPrograms } from "../../cam/gcode";
-import { generateGCodeInWorker } from "../../cam/gcodeWorkerClient";
-import { generateRotaryProgram } from "../../cam/klein";
+import { opFace } from "../../cam/flip";
+import { type GCodeOptions, generateGCode } from "../../cam/gcode";
+import {
+  generateFlipProgramsInWorker,
+  generateGCodeInWorker,
+  generateInlayProgramsInWorker,
+  generateRotaryProgramInWorker,
+} from "../../cam/gcodeWorkerClient";
 import { buildLintContext, lintGCode } from "../../cam/lint";
 import { estimateGCodeTime } from "../../cam/timeEstimate";
 import type { CAMOperation } from "../../cam/types";
@@ -231,7 +235,7 @@ export class CamExportService {
    * Build the wrapped rotary program, gating on its pre-flight advisories.
    */
   public async rotaryProgram(continueLabel: string): Promise<string | null> {
-    const { program, warnings } = generateRotaryProgram(this.doc, this.gcodeOpts());
+    const { program, warnings } = await generateRotaryProgramInWorker(this.doc, this.gcodeOpts());
     if (warnings.length > 0) {
       const proceed = await confirmDialog({
         title: "Rotary wrap setup",
@@ -249,7 +253,10 @@ export class CamExportService {
    */
   public async generateFlip(): Promise<void> {
     const flip = this.doc.flip!;
-    const { sideA, sideB, warnings, hasPins } = generateFlipPrograms(this.doc, this.gcodeOpts());
+    const { sideA, sideB, warnings, hasPins } = await generateFlipProgramsInWorker(
+      this.doc,
+      this.gcodeOpts(),
+    );
     if (warnings.length > 0) {
       const proceed = await confirmDialog({
         title: "Two-sided setup",
@@ -297,7 +304,7 @@ export class CamExportService {
    * and download the pair as a zip. `scope` names the zip and its two files.
    */
   private async exportInlayPrograms(ops: CAMOperation[], scope: string): Promise<void> {
-    const { female, male } = generateInlayPrograms(ops, this.doc, this.gcodeOpts());
+    const { female, male } = await generateInlayProgramsInWorker(this.doc, ops, this.gcodeOpts());
     if (!(await this.preflight(female))) return;
     if (!(await this.preflight(male))) return;
     track("gcode_generated", { operation_count: ops.length, inlay: true });
@@ -444,7 +451,10 @@ export class CamExportService {
 
   private async sendFlip(app: SendTarget): Promise<void> {
     const flip = this.doc.flip!;
-    const { sideA, sideB, warnings, hasPins } = generateFlipPrograms(this.doc, this.gcodeOpts());
+    const { sideA, sideB, warnings, hasPins } = await generateFlipProgramsInWorker(
+      this.doc,
+      this.gcodeOpts(),
+    );
     if (warnings.length > 0) {
       const proceed = await confirmDialog({
         title: "Two-sided setup",
@@ -540,7 +550,11 @@ export class CamExportService {
   }
 
   private async sendInlay(app: SendTarget): Promise<void> {
-    const { female, male } = generateInlayPrograms(this.doc.operations, this.doc, this.gcodeOpts());
+    const { female, male } = await generateInlayProgramsInWorker(
+      this.doc,
+      this.doc.operations,
+      this.gcodeOpts(),
+    );
     if (!(await this.preflight(female))) return;
     if (!(await this.preflight(male))) return;
 
