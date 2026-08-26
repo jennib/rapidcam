@@ -3,8 +3,8 @@ import { dist } from "../src/core/vec2";
 import { makeConstraint } from "../src/model/constraints";
 import { makeDimension } from "../src/model/dimensions";
 import { CADDocument, ORIGIN_ENTITY_ID } from "../src/model/document";
-import { LineEntity } from "../src/model/entities";
-import { solve } from "../src/solver/solver";
+import { CircleEntity, LineEntity } from "../src/model/entities";
+import { constraintJacobianRankChange, solve } from "../src/solver/solver";
 
 /**
  * Phase 1 solver core: a rigid block collapses its members' DOFs into one
@@ -52,6 +52,23 @@ describe("rigid block solve", () => {
     // invariant): a stays 10 long, b's far end stays √200 from a's near end.
     expect(dist(a.b, a.a)).toBeCloseTo(10, 5);
     expect(dist(b.b, a.a)).toBeCloseTo(Math.hypot(10, 10), 5);
+  });
+
+  test("the rank guard treats a block as 3 DOFs, not per-member", () => {
+    const { doc, a } = blockDoc();
+    const circle = doc.add(new CircleEntity({ x: 50, y: 50 }, 5));
+    const extras = [
+      makeConstraint("coincident", {
+        points: [
+          { entityId: a.id, key: "a" },
+          { entityId: circle.id, key: "c" },
+        ],
+      }),
+    ];
+
+    const { variables } = constraintJacobianRankChange(doc, extras);
+    // block (3) + circle (3) = 6, not 2 loose lines (8) + circle (3) = 11.
+    expect(variables).toBe(6);
   });
 
   test("a fixed member freezes the whole block", () => {

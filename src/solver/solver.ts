@@ -1204,21 +1204,18 @@ export function constraintJacobianRankChange(
   }
   fixUndrivenScalars(doc, fixed);
 
-  const active = doc.constraints.filter((c) => c.type !== "fixed");
-  const drivingDims = doc.dimensions.filter((d) => d.driving);
   const extraActive = extras.filter((c) => c.type !== "fixed");
   const bTargets = doc.bindings.map((b) =>
     bindingTarget(b, varMap(doc.variables, builtinContext(doc))),
   );
 
-  // The proposed extras change the Jacobian rank only within the constraint-graph
-  // component they touch. Walk that component from the extras' entities instead
-  // of building variables for the whole document — the whole-document Jacobian
-  // was O(n²) and a group of many unrelated polylines made it hang.
   const refsOf = (c: { entities?: string[]; points?: { entityId: string }[] }): string[] => [
     ...(c.entities ?? []).map(lineRefEntityId),
     ...(c.points ?? []).map((pt) => pt.entityId),
   ];
+
+  // Entity adjacency from constraints, driving dimensions, AND block membership —
+  // a block couples all its members, so touching one member touches them all.
   const adj = new Map<string, Set<string>>();
   const edge = (a: string, b: string): void => {
     if (a === b) return;
@@ -1228,8 +1225,12 @@ export function constraintJacobianRankChange(
   const linkRefs = (ids: string[]): void => {
     for (let i = 1; i < ids.length; i++) edge(ids[i - 1], ids[i]);
   };
-  for (const c of active) linkRefs(refsOf(c));
-  for (const d of drivingDims) linkRefs(refsOf(d));
+  for (const c of doc.constraints) if (c.type !== "fixed") linkRefs(refsOf(c));
+  for (const d of doc.dimensions) if (d.driving) linkRefs(refsOf(d));
+  for (const g of doc.groups) {
+    if (g.rigid !== true || !g.origin || typeof g.angle !== "number") continue;
+    for (let i = 1; i < g.entityIds.length; i++) edge(g.entityIds[i - 1], g.entityIds[i]);
+  }
 
   const affected = new Set<string>();
   const queue: string[] = [];
@@ -1246,6 +1247,71 @@ export function constraintJacobianRankChange(
   }
   if (affected.size === 0) return { variables: 0, rankWithout: 0, rankWith: 0 };
 
+  // Rigid blocks whose members are affected: the same 3-DOF variable model the
+  // solver uses, so the rank this guard sees matches the rank solve() produces.
+  const blocks = doc.groups.filter(
+    (g): g is GroupDef & { rigid: true; origin: Vec2; angle: number } =>
+      g.rigid === true &&
+      g.origin !== undefined &&
+      typeof g.angle === "number" &&
+      g.entityIds.some((id) => affected.has(id)),
+  );
+  const blockByEntity = new Map<string, (typeof blocks)[number]>();
+  const blockLocal = new Map<string, Vec2>();
+  const fixedBlocks = new Set<string>();
+  for (const blk of blocks) {
+    for (const id of blk.entityIds) {
+      if (!affected.has(id)) continue;
+      const ent = byId.get(id);
+      if (!ent) continue;
+      blockByEntity.set(id, blk);
+      for (const p of ent.dofPoints()) {
+        blockLocal.set(`${id}:${p.key}`, rotate(sub(p.pos, blk.origin), -blk.angle));
+      }
+    }
+  }
+  for (const c of doc.constraints) {
+    if (c.type !== "fixed") continue;
+    for (const id of c.entities) {
+      const blk = blockByEntity.get(id);
+      if (blk) fixedBlocks.add(blk.id);
+    }
+  }
+  const reprojectBlocks = (): void => {
+    for (const blk of blocks) {
+      const o = blk.origin;
+      const a = blk.angle;
+      for (const id of blk.entityIds) {
+        if (!affected.has(id)) continue;
+        const ent = byId.get(id);
+        if (!ent) continue;
+        for (const p of ent.dofPoints()) {
+          const r = blockLocal.get(`${id}:${p.key}`);
+          if (r) ent.setPoint(p.key, add(rotate(r, a), o));
+        }
+      }
+    }
+  };
+  const isInternalToBlock = (refs: string[]): boolean => {
+    if (refs.length === 0) return false;
+    let blockId: string | null = null;
+    for (const id of refs) {
+      const blk = blockByEntity.get(id);
+      if (!blk) return false;
+      if (blockId === null) blockId = blk.id;
+      else if (blockId !== blk.id) return false;
+    }
+    return true;
+  };
+
+  // Same boundary rules as solve(): internal block constraints/dims are dropped.
+  const active = doc.constraints.filter(
+    (c) => c.type !== "fixed" && !isInternalToBlock(refsOf(c)),
+  );
+  const drivingDims = doc.dimensions.filter(
+    (d) => d.driving && !isInternalToBlock(refsOf(d)),
+  );
+
   const localEnts: Entity[] = [];
   for (const id of affected) {
     const ent = byId.get(id);
@@ -1254,6 +1320,7 @@ export function constraintJacobianRankChange(
 
   const vars: Variable[] = [];
   for (const ent of localEnts) {
+    if (blockByEntity.has(ent.id)) continue; // rigid members have no free DOFs
     for (const p of ent.dofPoints()) {
       if (fixed.has(`${ent.id}:${p.key}`)) continue;
       vars.push(pointComponent(ent, p.key, "x"), pointComponent(ent, p.key, "y"));
@@ -1262,6 +1329,29 @@ export function constraintJacobianRankChange(
       if (fixed.has(scalarKey(ent.id, s.key))) continue;
       vars.push(scalarComponent(ent, s.key));
     }
+  }
+  for (const blk of blocks) {
+    if (fixedBlocks.has(blk.id)) continue;
+    const o = blk.origin;
+    const vtx: Variable = {
+      get: () => o.x,
+      set: (v) => {
+        o.x = v;
+      },
+    };
+    const vty: Variable = {
+      get: () => o.y,
+      set: (v) => {
+        o.y = v;
+      },
+    };
+    const vth: Variable = {
+      get: () => blk.angle,
+      set: (v) => {
+        blk.angle = v;
+      },
+    };
+    vars.push(vtx, vty, vth);
   }
   if (vars.length === 0) return { variables: 0, rankWithout: 0, rankWith: 0 };
 
@@ -1278,6 +1368,7 @@ export function constraintJacobianRankChange(
     (includeExtras: boolean) =>
     (xs: number[]): number[] => {
       setLocal(xs);
+      reprojectBlocks();
       const out: number[] = [];
       for (const c of localActive) for (const v of constraintResiduals(c, geo)) out.push(v);
       for (const d of localDims) for (const v of dimensionResiduals(d, geo)) out.push(v);
