@@ -5,10 +5,16 @@
 
 import { track } from "../../analytics";
 import { formatExportName, timeStamp } from "../../cam/exportName";
-import { generateFlipPrograms, opFace } from "../../cam/flip";
-import { type GCodeOptions, generateGCode, generateInlayPrograms } from "../../cam/gcode";
-import { generateRotaryProgram } from "../../cam/klein";
+import { opFace } from "../../cam/flip";
+import { type GCodeOptions, generateGCode } from "../../cam/gcode";
+import {
+  generateFlipProgramsInWorker,
+  generateGCodeInWorker,
+  generateInlayProgramsInWorker,
+  generateRotaryProgramInWorker,
+} from "../../cam/gcodeWorkerClient";
 import { buildLintContext, lintGCode } from "../../cam/lint";
+import { estimateGCodeTime } from "../../cam/timeEstimate";
 import type { CAMOperation } from "../../cam/types";
 import { selectedOpsInOrder } from "../../cam/types";
 import { isFontResolvable } from "../../core/fontManager";
@@ -31,6 +37,7 @@ import { zipStore } from "../../io/zip";
 import type { CADDocument } from "../../model/document";
 import { stockFootprint } from "../../model/document";
 import { TextEntity } from "../../model/entities";
+import { busyOff, busyOn, nextPaint } from "../busy";
 import { openExportPreview } from "../exportPreviewDialog";
 import { confirmDialog } from "../modal";
 import { type SendTarget, showSenderDialog } from "../senderDialog";
@@ -40,6 +47,12 @@ import { toast } from "../toast";
 export interface CamExportContext {
   doc: CADDocument;
   getProjectName?: () => string;
+  /**
+   * Called after a single toolpath is generated (per-op export) with its measured
+   * run time, so the op list can show a time only once the toolpath exists — not
+   * as a background re-estimate on every document change.
+   */
+  onOpGenerated?: (opId: string, seconds: number) => void;
 }
 
 export class CamExportService {
@@ -65,6 +78,22 @@ export class CamExportService {
       arcTolerance: getArcTolerance(),
       bed: getBed(),
     };
+  }
+
+  /**
+   * Generate a program off the main thread, showing a busy label while the worker
+   * runs. Falls back to synchronous generation if the worker cannot be used.
+   */
+  private async generateProgram(ops: CAMOperation[]): Promise<string> {
+    busyOn("Generating toolpaths…");
+    await nextPaint();
+    try {
+      return await generateGCodeInWorker(this.doc, ops, this.gcodeOpts());
+    } catch {
+      return generateGCode(ops, this.doc, this.gcodeOpts());
+    } finally {
+      busyOff();
+    }
   }
 
   /**
@@ -137,7 +166,7 @@ export class CamExportService {
       if (wrapped === null) return;
       gcode = wrapped;
     } else {
-      gcode = generateGCode(this.doc.operations, this.doc, this.gcodeOpts());
+      gcode = await this.generateProgram(this.doc.operations);
     }
     // The export preview is the confirm-before-you-cut screen: a backplot, the
     // run-time estimate, the job summary, and the pre-flight findings in one place,
@@ -177,7 +206,7 @@ export class CamExportService {
       await this.exportInlayPrograms(ops, `selected-${ops.length}`);
       return;
     }
-    const gcode = generateGCode(ops, this.doc, this.gcodeOpts());
+    const gcode = await this.generateProgram(ops);
     if (!(await this.preflight(gcode))) return;
     track("gcode_generated", { operation_count: ops.length, subset: true });
     const file = this.download(gcode, this.exportName(`selected-${ops.length}`));
@@ -193,7 +222,8 @@ export class CamExportService {
       await this.exportInlayPrograms([op], `op${index + 1}-${op.name}`);
       return;
     }
-    const code = generateGCode([op], this.doc, this.gcodeOpts());
+    const code = await this.generateProgram([op]);
+    this.ctx.onOpGenerated?.(op.id, estimateGCodeTime(code).seconds);
     if (!(await this.preflight(code))) return;
     // Prefix with the toolpath's 1-based list position so two same-named ops
     // (e.g. several "Pocket"s) get distinct, order-matching filenames.
@@ -205,7 +235,7 @@ export class CamExportService {
    * Build the wrapped rotary program, gating on its pre-flight advisories.
    */
   public async rotaryProgram(continueLabel: string): Promise<string | null> {
-    const { program, warnings } = generateRotaryProgram(this.doc, this.gcodeOpts());
+    const { program, warnings } = await generateRotaryProgramInWorker(this.doc, this.gcodeOpts());
     if (warnings.length > 0) {
       const proceed = await confirmDialog({
         title: "Rotary wrap setup",
@@ -223,7 +253,10 @@ export class CamExportService {
    */
   public async generateFlip(): Promise<void> {
     const flip = this.doc.flip!;
-    const { sideA, sideB, warnings, hasPins } = generateFlipPrograms(this.doc, this.gcodeOpts());
+    const { sideA, sideB, warnings, hasPins } = await generateFlipProgramsInWorker(
+      this.doc,
+      this.gcodeOpts(),
+    );
     if (warnings.length > 0) {
       const proceed = await confirmDialog({
         title: "Two-sided setup",
@@ -271,7 +304,7 @@ export class CamExportService {
    * and download the pair as a zip. `scope` names the zip and its two files.
    */
   private async exportInlayPrograms(ops: CAMOperation[], scope: string): Promise<void> {
-    const { female, male } = generateInlayPrograms(ops, this.doc, this.gcodeOpts());
+    const { female, male } = await generateInlayProgramsInWorker(this.doc, ops, this.gcodeOpts());
     if (!(await this.preflight(female))) return;
     if (!(await this.preflight(male))) return;
     track("gcode_generated", { operation_count: ops.length, inlay: true });
@@ -370,7 +403,7 @@ export class CamExportService {
       if (wrapped === null) return;
       gcode = wrapped;
     } else {
-      gcode = generateGCode(this.doc.operations, this.doc, this.gcodeOpts());
+      gcode = await this.generateProgram(this.doc.operations);
     }
     if (!(await this.preflight(gcode))) return;
 
@@ -418,7 +451,10 @@ export class CamExportService {
 
   private async sendFlip(app: SendTarget): Promise<void> {
     const flip = this.doc.flip!;
-    const { sideA, sideB, warnings, hasPins } = generateFlipPrograms(this.doc, this.gcodeOpts());
+    const { sideA, sideB, warnings, hasPins } = await generateFlipProgramsInWorker(
+      this.doc,
+      this.gcodeOpts(),
+    );
     if (warnings.length > 0) {
       const proceed = await confirmDialog({
         title: "Two-sided setup",
@@ -514,7 +550,11 @@ export class CamExportService {
   }
 
   private async sendInlay(app: SendTarget): Promise<void> {
-    const { female, male } = generateInlayPrograms(this.doc.operations, this.doc, this.gcodeOpts());
+    const { female, male } = await generateInlayProgramsInWorker(
+      this.doc,
+      this.doc.operations,
+      this.gcodeOpts(),
+    );
     if (!(await this.preflight(female))) return;
     if (!(await this.preflight(male))) return;
 

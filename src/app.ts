@@ -20,6 +20,7 @@ import { track } from "./analytics";
 import { buildSideA, buildSideB, opFace } from "./cam/flip";
 import { defaultRotarySettings } from "./cam/klein";
 import { laserPreviewPaths } from "./cam/lasergcode";
+import { rasterizeStockInWorker } from "./cam/rasterWorkerClient";
 import { rasterizeStock } from "./cam/stockRasterizer";
 import { type CAMOperation, getAssociatedOperations } from "./cam/types";
 import { WebGLPreview } from "./cam/webglPreview";
@@ -66,6 +67,7 @@ import {
   type TypeToDrawHandlers,
 } from "./tools/tool";
 import { AlignBar } from "./ui/alignBar";
+import { busyOff, busyOn } from "./ui/busy";
 import { CamBar } from "./ui/camBar";
 import { ConstraintBar } from "./ui/constraintBar";
 import { ContextMenu, type ContextMenuEntry } from "./ui/contextMenu";
@@ -208,6 +210,8 @@ export class App {
   private laserPreviewVisible = false;
   private previewDebounceTimer: number | null = null;
   private laserPreviewTimer: number | null = null;
+  /** Bumped on every preview request; a stale worker result is dropped. */
+  private previewGen = 0;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -636,25 +640,46 @@ export class App {
     if (this.previewDebounceTimer !== null) window.clearTimeout(this.previewDebounceTimer);
     this.previewDebounceTimer = window.setTimeout(() => {
       this.previewDebounceTimer = null;
-      if (this.webglPreview && this.preview3DVisible) {
-        const { ops, doc } = this.previewInput();
-        // For a rotary job, wrap the preview onto the cylinder (diameter from the
-        // per-job rotary settings, or the stock-derived default before one is set).
-        const rotary = doc.isRotary
-          ? (() => {
-              const s = doc.rotary ?? defaultRotarySettings(doc);
-              const wrapX = s.wrapAxis === "x";
-              const circ = wrapX ? doc.canvas.width : doc.canvas.height;
-              const diameter =
-                s.diameter > 0 && Math.abs(s.diameter * Math.PI - circ) < 1e-3
-                  ? s.diameter
-                  : circ / Math.PI;
-              return { diameter, wrapAxis: s.wrapAxis };
-            })()
-          : null;
-        this.webglPreview.render(rasterizeStock(ops, doc), rotary, ops.length > 0);
-      }
+      void this.update3DPreview();
     }, 250);
+  }
+
+  /**
+   * Recompute the 3-D preview off the main thread. The relief/steep rasterization
+   * (`toolContactField` + `steepSplit`) runs for seconds on a fine relief; the
+   * worker keeps the UI responsive and the busy label visible meanwhile. Falls
+   * back to the synchronous rasterizer if the worker cannot be used.
+   */
+  private async update3DPreview(): Promise<void> {
+    if (!this.webglPreview || !this.preview3DVisible) return;
+    const gen = ++this.previewGen;
+    const { ops, doc } = this.previewInput();
+    // For a rotary job, wrap the preview onto the cylinder (diameter from the
+    // per-job rotary settings, or the stock-derived default before one is set).
+    const rotary = doc.isRotary
+      ? (() => {
+          const s = doc.rotary ?? defaultRotarySettings(doc);
+          const wrapX = s.wrapAxis === "x";
+          const circ = wrapX ? doc.canvas.width : doc.canvas.height;
+          const diameter =
+            s.diameter > 0 && Math.abs(s.diameter * Math.PI - circ) < 1e-3
+              ? s.diameter
+              : circ / Math.PI;
+          return { diameter, wrapAxis: s.wrapAxis };
+        })()
+      : null;
+
+    busyOn("Rendering preview…");
+    try {
+      const hm = await rasterizeStockInWorker(doc, ops);
+      if (gen !== this.previewGen || !this.preview3DVisible) return;
+      this.webglPreview.render(hm, rotary, ops.length > 0);
+    } catch {
+      if (gen !== this.previewGen || !this.preview3DVisible) return;
+      this.webglPreview.render(rasterizeStock(ops, doc), rotary, ops.length > 0);
+    } finally {
+      busyOff();
+    }
   }
 
   private bindSplitDivider(canvasHost: HTMLElement, divider: HTMLElement): void {
