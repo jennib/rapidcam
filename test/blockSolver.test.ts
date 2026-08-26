@@ -54,6 +54,27 @@ describe("rigid block solve", () => {
     expect(dist(b.b, a.a)).toBeCloseTo(Math.hypot(10, 10), 5);
   });
 
+  test("a 400-member block collapses to 3 solver DOFs", () => {
+    const doc = new CADDocument({ width: 2000, height: 2000 }, "mm");
+    const ids: string[] = [];
+    for (let i = 0; i < 400; i++) {
+      const l = doc.add(new LineEntity({ x: i * 5, y: 0 }, { x: i * 5 + 4, y: 0 }));
+      ids.push(l.id);
+    }
+    doc.groups.push({
+      id: "blk",
+      name: "",
+      entityIds: ids,
+      rigid: true,
+      origin: { x: 1000, y: 0 },
+      angle: 0,
+    });
+
+    const res = solve(doc);
+    // 400 loose lines would be 1600 variables; a block is exactly 3 (tx, ty, θ).
+    expect(res.variables).toBe(3);
+  });
+
   test("the rank guard treats a block as 3 DOFs, not per-member", () => {
     const { doc, a } = blockDoc();
     const circle = doc.add(new CircleEntity({ x: 50, y: 50 }, 5));

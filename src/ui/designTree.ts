@@ -488,15 +488,18 @@ export class DesignTreePanel {
     const anyVisible = ents.some((e) => e.visible);
     const allLocked = ents.every((e) => e.locked);
     const selected = ents.length > 0 && ents.every((e) => e.selected);
+    const rigid = this.doc.groups.find((g) => g.id === groupId)?.rigid === true;
 
     const folder = this.folderNode({
       id: `group:${groupId}`,
-      title: name || "Group",
+      title: name || (rigid ? "Block" : "Group"),
       count: ents.length,
-      badge: "▣",
+      badge: rigid ? "🔒" : "▣",
       visible: anyVisible,
       locked: allLocked,
-      labelTitle: "Click to select the whole feature · double-click to rename",
+      labelTitle: rigid
+        ? "Click to select the whole block · double-click to rename"
+        : "Click to select the whole feature · double-click to rename",
       editKey: `group:${groupId}`,
       onLabelClick: () => {
         this.doc.clearSelection();

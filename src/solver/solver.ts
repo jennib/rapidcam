@@ -765,6 +765,13 @@ function normalizeImageAngles(doc: CADDocument): void {
     if (doc.bindings.some((b) => b.entityId === ent.id && b.scalarKey === "angle")) continue;
     ent.angle -= TWO_PI * Math.round(ent.angle / TWO_PI);
   }
+  // A rigid block's angle can wind up the same way under a constraint-driven
+  // rotation; wrap it too so the Properties panel doesn't report −15750°.
+  for (const g of doc.groups) {
+    if (g.rigid !== true || g.angle === undefined) continue;
+    if (Math.abs(g.angle) <= Math.PI) continue;
+    g.angle -= TWO_PI * Math.round(g.angle / TWO_PI);
+  }
 }
 
 // --- finite-difference Jacobian (m×n) --------------------------------------
