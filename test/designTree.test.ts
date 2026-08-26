@@ -45,6 +45,8 @@ interface Harness {
   host: HTMLElement;
   pushHistory: ReturnType<typeof vi.fn>;
   onDeleteSelection: ReturnType<typeof vi.fn>;
+  onGroup: ReturnType<typeof vi.fn>;
+  onUngroup: ReturnType<typeof vi.fn>;
   hoveredConstraints: (string | null)[];
 }
 
@@ -52,6 +54,8 @@ function mount(doc: CADDocument, open = true): Harness {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const pushHistory = vi.fn();
+  const onGroup = vi.fn();
+  const onUngroup = vi.fn();
   // Stands in for App.deleteSelected: the panel selects a row's subject and then
   // asks the app to delete the selection, so the fake does exactly that much.
   const onDeleteSelection = vi.fn(() => {
@@ -68,9 +72,20 @@ function mount(doc: CADDocument, open = true): Harness {
     onHoverConstraint: (id) => hoveredConstraints.push(id),
     pushHistory,
     onDeleteSelection,
+    onGroup,
+    onUngroup,
   });
   if (open) panel.setOpen(true);
-  return { panel, doc, host, pushHistory, onDeleteSelection, hoveredConstraints };
+  return {
+    panel,
+    doc,
+    host,
+    pushHistory,
+    onDeleteSelection,
+    onGroup,
+    onUngroup,
+    hoveredConstraints,
+  };
 }
 
 /** Every row label currently rendered, in tree order. */
@@ -93,6 +108,24 @@ function action(r: HTMLElement, title: RegExp): HTMLButtonElement {
   );
   if (!btn) throw new Error(`no action matching ${title} (had: ${r.textContent})`);
   return btn;
+}
+
+/** Right-click a tree row, opening the panel's context menu. */
+function rightClick(el: HTMLElement): void {
+  el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 8, clientY: 8 }));
+}
+
+/** The entries of the currently open design-tree context menu. */
+function menuItems(): { label: string; disabled: boolean; click: () => void }[] {
+  const menu = [...document.querySelectorAll<HTMLElement>(".ctxmenu")].find(
+    (m) => m.style.display === "block",
+  );
+  if (!menu) throw new Error("no open context menu");
+  return [...menu.querySelectorAll<HTMLElement>(".fmenu-item")].map((el) => ({
+    label: (el.querySelector("span")?.textContent ?? "").trim(),
+    disabled: el.className.includes("disabled"),
+    click: () => el.click(),
+  }));
 }
 
 let doc: CADDocument;
@@ -149,6 +182,66 @@ describe("tree structure", () => {
 
     expect(labels(h)).toContain("Diameter 20.00 mm");
     expect(labels(h)).not.toContain("Distance 40.00 mm");
+  });
+});
+
+describe("group / ungroup via the context menu", () => {
+  test("right-clicking a group folder ungroups that group", () => {
+    doc.groups.push({ id: "grp-1", name: "Hinge Cup", entityIds: [line.id, circle.id] });
+    const h = mount(doc);
+
+    rightClick(row(h, "Hinge Cup"));
+
+    const items = menuItems();
+    expect(items.map((i) => i.label)).toEqual(["Ungroup"]);
+    items[0].click();
+
+    // The tree selects the group's members, then hands off to the shared command.
+    expect(line.selected).toBe(true);
+    expect(circle.selected).toBe(true);
+    expect(h.onUngroup).toHaveBeenCalledTimes(1);
+  });
+
+  test("right-clicking a loose entity groups the current selection", () => {
+    line.selected = true;
+    circle.selected = true;
+    const h = mount(doc);
+
+    rightClick(row(h, "Line 40.00 mm"));
+
+    const items = menuItems();
+    expect(items.map((i) => [i.label, i.disabled])).toEqual([
+      ["Group", false],
+      ["Ungroup", true],
+    ]);
+    items.find((i) => i.label === "Group")!.click();
+    expect(h.onGroup).toHaveBeenCalledTimes(1);
+  });
+
+  test("a single loose entity cannot be grouped from the tree", () => {
+    line.selected = true;
+    const h = mount(doc);
+
+    rightClick(row(h, "Line 40.00 mm"));
+
+    const items = menuItems();
+    expect(items.find((i) => i.label === "Group")!.disabled).toBe(true);
+    expect(items.find((i) => i.label === "Ungroup")!.disabled).toBe(true);
+  });
+
+  test("right-clicking a grouped entity offers Ungroup, not Group", () => {
+    doc.groups.push({ id: "grp-1", name: "", entityIds: [line.id, circle.id] });
+    line.selected = true;
+    circle.selected = true;
+    const h = mount(doc);
+
+    rightClick(row(h, "Line 40.00 mm"));
+
+    const items = menuItems();
+    expect(items.map((i) => [i.label, i.disabled])).toEqual([
+      ["Group", true],
+      ["Ungroup", false],
+    ]);
   });
 });
 

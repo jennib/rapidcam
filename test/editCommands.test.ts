@@ -77,14 +77,12 @@ describe("the layouts and the table agree", () => {
     }
   });
 
-  test("no command is in the table but absent from every surface by accident", () => {
-    // Group/ungroup are deliberately keyboard-only — there is no menu row for
-    // either. Anything else missing from both layouts is an omission.
+  test("every command is offered by at least one surface", () => {
     expect(
       keyboardOnlyCommands()
         .map((c) => c.id)
         .sort(),
-    ).toEqual(["group", "ungroup"]);
+    ).toEqual([]);
   });
 
   test("no command id appears twice in one layout", () => {
@@ -196,6 +194,27 @@ describe("visibility and enablement are different questions", () => {
     expect(command("join").enabled?.(two)).toBe(true);
   });
 
+  test("Group/Ungroup surface only when their precondition holds", () => {
+    const one = ctxFor(docWithSelection(1));
+    expect(command("group").visible?.(one)).toBe(true);
+    expect(command("group").enabled?.(one)).toBe(false);
+
+    const two = ctxFor(docWithSelection(2));
+    expect(command("group").visible?.(two)).toBe(true);
+    expect(command("group").enabled?.(two)).toBe(true);
+    expect(command("ungroup").visible?.(two)).toBe(false);
+
+    const grouped = ctxFor(docWithSelection(2));
+    grouped.doc.groups.push({
+      id: "g1",
+      name: "",
+      entityIds: grouped.doc.selected.map((e) => e.id),
+    });
+    expect(command("group").enabled?.(grouped)).toBe(false);
+    expect(command("ungroup").visible?.(grouped)).toBe(true);
+    expect(command("ungroup").enabled?.(grouped)).toBe(true);
+  });
+
   test("separators collapse rather than stranding a rule at the edge", () => {
     const resolved = resolveLayout(CONTEXT_MENU_LAYOUT, ctxFor(emptyDoc()));
     expect(resolved[0]).not.toBe(SEP);
@@ -258,6 +277,24 @@ describe("runCommand", () => {
     const before = doc.groups.length;
     runCommand(command("group"), ctxFor(doc));
     expect(doc.groups).toHaveLength(before);
+  });
+
+  test("Group refuses a selection that is already grouped", () => {
+    const doc = docWithSelection(2);
+    doc.groups.push({ id: "g1", name: "", entityIds: doc.selected.map((e) => e.id) });
+    runCommand(command("group"), ctxFor(doc));
+    expect(doc.groups).toHaveLength(1);
+  });
+
+  test("Ungroup drops a generator feature tracked by the group", () => {
+    const doc = docWithSelection(2);
+    doc.groups.push({ id: "g1", name: "", entityIds: doc.selected.map((e) => e.id) });
+    doc.features.push({ id: "f1", generatorId: "box", params: {}, groupId: "g1" });
+
+    runCommand(command("ungroup"), ctxFor(doc));
+
+    expect(doc.groups).toHaveLength(0);
+    expect(doc.features).toHaveLength(0);
   });
 
   test("an available command runs and says nothing", () => {
