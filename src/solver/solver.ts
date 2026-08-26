@@ -13,7 +13,7 @@
  * so the rest of the sketch reflows around them.
  */
 
-import type { Vec2 } from "../core/vec2";
+import { add, len, rotate, sub, type Vec2 } from "../core/vec2";
 import { bindingResidualAt, bindingTarget } from "../model/bindings";
 import {
   type Constraint,
@@ -22,7 +22,13 @@ import {
   lineRefEntityId,
 } from "../model/constraints";
 import { dimensionResiduals } from "../model/dimensions";
-import { builtinContext, type CADDocument, docGeo, ORIGIN_ENTITY_ID } from "../model/document";
+import {
+  builtinContext,
+  type CADDocument,
+  docGeo,
+  type GroupDef,
+  ORIGIN_ENTITY_ID,
+} from "../model/document";
 import type { EntityId } from "../model/entities";
 import {
   ArcEntity,
@@ -142,12 +148,79 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
   const bindingVars = varMap(doc.variables, builtinContext(doc));
   const bindingTargets = doc.bindings.map((b) => bindingTarget(b, bindingVars));
 
+  // --- rigid blocks -----------------------------------------------------
+  // A block collapses its members' DOFs into one rigid transform (tx, ty, θ).
+  // Members keep world coordinates, but the solver derives them from the block's
+  // origin/angle via each member's frozen local offset, captured once here.
+  const blocks = doc.groups.filter(
+    (g): g is GroupDef & { rigid: true; origin: Vec2; angle: number } =>
+      g.rigid === true && g.origin !== undefined && typeof g.angle === "number",
+  );
+  const blockByEntity = new Map<string, (typeof blocks)[number]>();
+  const blockLocal = new Map<string, Vec2>();
+  const blockRadius = new Map<string, number>();
+  const fixedBlocks = new Set<string>();
+  for (const blk of blocks) {
+    let radius = 0;
+    for (const id of blk.entityIds) {
+      const ent = byId.get(id);
+      if (!ent) continue;
+      blockByEntity.set(id, blk);
+      for (const p of ent.dofPoints()) {
+        const local = rotate(sub(p.pos, blk.origin), -blk.angle);
+        blockLocal.set(`${id}:${p.key}`, local);
+        const d = len(local);
+        if (d > radius) radius = d;
+      }
+    }
+    blockRadius.set(blk.id, radius || 1);
+  }
+  const reprojectBlocks = (): void => {
+    for (const blk of blocks) {
+      const o = blk.origin;
+      const a = blk.angle;
+      for (const id of blk.entityIds) {
+        const ent = byId.get(id);
+        if (!ent) continue;
+        for (const p of ent.dofPoints()) {
+          const r = blockLocal.get(`${id}:${p.key}`);
+          if (r) ent.setPoint(p.key, add(rotate(r, a), o));
+        }
+      }
+    }
+  };
+  const entityRefsOf = (c: {
+    entities?: string[];
+    points?: { entityId: string }[];
+  }): string[] => [
+    ...(c.entities ?? []).map(lineRefEntityId),
+    ...(c.points ?? []).map((pt) => pt.entityId),
+  ];
+  /** True when every referenced entity is a member of the SAME block. */
+  const isInternalToBlock = (refs: string[]): boolean => {
+    if (refs.length === 0) return false;
+    let blockId: string | null = null;
+    for (const id of refs) {
+      const blk = blockByEntity.get(id);
+      if (!blk) return false;
+      if (blockId === null) blockId = blk.id;
+      else if (blockId !== blk.id) return false;
+    }
+    return true;
+  };
+
   const fixed = new Set<string>();
 
   // `fixed` constraints lock all DOFs of their entities (removed from variables).
+  // A `fixed` on a block member locks the WHOLE block transform instead (§6.2).
   for (const c of doc.constraints) {
     if (c.type !== "fixed") continue;
     for (const id of c.entities) {
+      const blk = blockByEntity.get(id);
+      if (blk) {
+        fixedBlocks.add(blk.id);
+        continue;
+      }
       const ent = byId.get(id);
       if (!ent) continue;
       for (const p of ent.dofPoints()) fixed.add(`${id}:${p.key}`);
@@ -297,6 +370,7 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
   // translating it, causing spurious rotation when a dimension is changed.
   const anchorScales: number[] = [];
   for (const ent of doc.entities) {
+    if (blockByEntity.has(ent.id)) continue; // rigid members have no free DOFs
     for (const p of ent.dofPoints()) {
       if (fixed.has(`${ent.id}:${p.key}`)) continue;
       const vx = pointComponent(ent, p.key, "x");
@@ -333,6 +407,44 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
       }
     }
   }
+
+  // Block transforms: 3 DOFs each, filed under every member so a constraint on
+  // any member links the whole block into one subsystem (§6.4).
+  for (const blk of blocks) {
+    if (fixedBlocks.has(blk.id)) continue;
+    const o = blk.origin;
+    const ix = vars.length;
+    const vtx: Variable = {
+      get: () => o.x,
+      set: (v) => {
+        o.x = v;
+      },
+    };
+    const vty: Variable = {
+      get: () => o.y,
+      set: (v) => {
+        o.y = v;
+      },
+    };
+    const vth: Variable = {
+      get: () => blk.angle,
+      set: (v) => {
+        blk.angle = v;
+      },
+    };
+    vars.push(vtx, vty, vth);
+    for (const id of blk.entityIds) {
+      noteVar(id, ix);
+      noteVar(id, ix + 1);
+      noteVar(id, ix + 2);
+    }
+    anchorVars.push(vtx, vty, vth);
+    anchorVarIdx.push(ix, ix + 1, ix + 2);
+    // Scale θ's anchor by the block radius so rotation is costed in mm of
+    // member displacement, exactly as arc angles are scaled by their radius.
+    anchorScales.push(1, 1, blockRadius.get(blk.id) ?? 1);
+  }
+
   const anchorStart = anchorVars.map((v) => v.get());
   // Use a weaker anchor for dimension/constraint solves (no drag pins) so that the solver
   // can move geometry freely to satisfy constraints.  During drag, ANCHOR_DRAG holds
@@ -342,8 +454,13 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
 
   // "center" (directional) constraints are handled separately below via a
   // per-solve snapshot, so they're excluded from the generic residual loop.
-  const active = doc.constraints.filter((c) => c.type !== "fixed" && c.type !== "center");
-  const drivingDims = doc.dimensions.filter((d) => d.driving);
+  const active = doc.constraints.filter(
+    (c) =>
+      c.type !== "fixed" && c.type !== "center" && !isInternalToBlock(entityRefsOf(c)),
+  );
+  const drivingDims = doc.dimensions.filter(
+    (d) => d.driving && !isInternalToBlock(entityRefsOf(d)),
+  );
   const hasConstraints =
     doc.constraints.length > 0 || drivingDims.length > 0 || doc.bindings.length > 0;
 
@@ -543,6 +660,7 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
       });
     const evalCR = (xs: number[]): number[] => {
       setCX(xs);
+      reprojectBlocks();
       return compResiduals();
     };
 
@@ -619,6 +737,7 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
       if (!pins && norm(fx.slice(0, compEquations)) < 1e-4) break;
     }
     setCX(x);
+    reprojectBlocks();
   }
 
   normalizeImageAngles(doc);

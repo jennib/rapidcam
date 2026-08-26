@@ -1,0 +1,77 @@
+import { describe, expect, test } from "vitest";
+import { dist } from "../src/core/vec2";
+import { makeConstraint } from "../src/model/constraints";
+import { makeDimension } from "../src/model/dimensions";
+import { CADDocument, ORIGIN_ENTITY_ID } from "../src/model/document";
+import { LineEntity } from "../src/model/entities";
+import { solve } from "../src/solver/solver";
+
+/**
+ * Phase 1 solver core: a rigid block collapses its members' DOFs into one
+ * (tx, ty, θ) transform. The solver moves that transform, and the members are
+ * re-projected from their frozen local offsets — so a group of many entities
+ * behaves as one rigid body and the members can never be pulled apart.
+ */
+
+/** Two lines forming an L at (0,0)-(10,0)-(10,10), grouped as a rigid block. */
+function blockDoc(): { doc: CADDocument; a: LineEntity; b: LineEntity } {
+  const doc = new CADDocument({ width: 300, height: 200 }, "mm");
+  const a = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 10, y: 0 }));
+  const b = doc.add(new LineEntity({ x: 10, y: 0 }, { x: 10, y: 10 }));
+  doc.groups.push({
+    id: "blk-1",
+    name: "",
+    entityIds: [a.id, b.id],
+    rigid: true,
+    origin: { x: 5, y: 5 },
+    angle: 0,
+  });
+  return { doc, a, b };
+}
+
+describe("rigid block solve", () => {
+  test("a block translates as a rigid body under a cross-boundary dimension", () => {
+    const { doc, a, b } = blockDoc();
+    doc.addDimension(
+      makeDimension("horizontal", {
+        points: [
+          { entityId: ORIGIN_ENTITY_ID, key: "p" },
+          { entityId: a.id, key: "a" },
+        ],
+        value: 50,
+        offset: 0,
+      }),
+    );
+
+    const res = solve(doc);
+    expect(res.converged).toBe(true);
+
+    // The block moved to satisfy the dimension...
+    expect(a.a.x).toBeCloseTo(50, 3);
+    // ...and the members kept their exact relative distances (the rigidity
+    // invariant): a stays 10 long, b's far end stays √200 from a's near end.
+    expect(dist(a.b, a.a)).toBeCloseTo(10, 5);
+    expect(dist(b.b, a.a)).toBeCloseTo(Math.hypot(10, 10), 5);
+  });
+
+  test("a fixed member freezes the whole block", () => {
+    const { doc, a } = blockDoc();
+    doc.addConstraint(makeConstraint("fixed", { entities: [a.id] }));
+    doc.addDimension(
+      makeDimension("horizontal", {
+        points: [
+          { entityId: ORIGIN_ENTITY_ID, key: "p" },
+          { entityId: a.id, key: "a" },
+        ],
+        value: 50,
+        offset: 0,
+      }),
+    );
+
+    const res = solve(doc);
+    // The block is frozen, so the dimension can't be satisfied.
+    expect(res.converged).toBe(false);
+    expect(a.a.x).toBeCloseTo(0, 6);
+    expect(a.a.y).toBeCloseTo(0, 6);
+  });
+});
