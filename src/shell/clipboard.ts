@@ -22,6 +22,7 @@
  */
 
 import { pasteOffset, placePasteClones } from "../core/paste";
+import { selectionBounds } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
 import type { CADDocument } from "../model/document";
 import type { Entity } from "../model/entities";
@@ -35,16 +36,23 @@ export interface ClipboardHost {
   solve(): void;
 }
 
+/** A group wholly inside the copied selection, with its block metadata. */
+interface GroupCopy {
+  idxs: number[];
+  rigid?: boolean;
+  origin?: Vec2;
+  angle?: number;
+}
+
 /** A detached copy of a selection: clones, plus the groups wholly inside it. */
 interface Snapshot {
   clones: Entity[];
-  /** Group membership as index lists into `clones`. */
-  groups: number[][];
+  groups: GroupCopy[];
 }
 
 export class Clipboard {
   private entities: Entity[] = [];
-  private groups: number[][] = [];
+  private groups: GroupCopy[] = [];
 
   /**
    * How many times the current clipboard has been plain-pasted, so repeat
@@ -97,7 +105,16 @@ export class Clipboard {
     // Placement (clone-then-offset, never mutating the stored clones) lives in
     // the pure placePasteClones helper; the cascade counter is the only state.
     const count = at ? 0 : ++this.pasteCount;
-    this.insert(placePasteClones(this.entities, count, at), this.groups);
+    const clones = placePasteClones(this.entities, count, at);
+    const offset = at
+      ? (() => {
+          const b = selectionBounds(this.entities);
+          return b
+            ? { x: at.x - (b.min.x + b.max.x) / 2, y: at.y - (b.min.y + b.max.y) / 2 }
+            : { x: 0, y: 0 };
+        })()
+      : pasteOffset(count);
+    this.insert(clones, this.groups, offset);
     return true;
   }
 
@@ -118,7 +135,7 @@ export class Clipboard {
     // first paste of the same selection would.
     const step = pasteOffset(1);
     for (const c of snap.clones) c.translate(step);
-    this.insert(snap.clones, snap.groups);
+    this.insert(snap.clones, snap.groups, step);
     return true;
   }
 
@@ -145,22 +162,31 @@ export class Clipboard {
       clones: sel.map((e) => e.duplicate()),
       groups: this.doc.groups
         .filter((g) => g.entityIds.every((id) => idToIdx.has(id)))
-        .map((g) => g.entityIds.map((id) => idToIdx.get(id)!)),
+        .map((g) => ({
+          idxs: g.entityIds.map((id) => idToIdx.get(id)!),
+          ...(g.rigid ? { rigid: true } : {}),
+          ...(g.origin ? { origin: { ...g.origin } } : {}),
+          ...(g.angle !== undefined ? { angle: g.angle } : {}),
+        })),
     };
   }
 
-  /** Add clones to the document as the new selection, recreating groups. */
-  private insert(clones: Entity[], groups: number[][]): void {
+  /** Add clones to the document as the new selection, recreating groups (and a
+   *  block's transform, shifted by the paste offset). */
+  private insert(clones: Entity[], groups: GroupCopy[], offset: Vec2): void {
     this.doc.clearSelection();
     for (const c of clones) {
       this.doc.entities.push(c);
       c.selected = true;
     }
-    for (const idxs of groups) {
+    for (const g of groups) {
       this.doc.groups.push({
         id: nextId("grp"),
         name: "",
-        entityIds: idxs.map((i) => clones[i].id),
+        entityIds: g.idxs.map((i) => clones[i].id),
+        ...(g.rigid ? { rigid: true } : {}),
+        ...(g.origin ? { origin: { x: g.origin.x + offset.x, y: g.origin.y + offset.y } } : {}),
+        ...(g.angle !== undefined ? { angle: g.angle } : {}),
       });
     }
     this.host.solve();

@@ -156,6 +156,30 @@ describe("groups travel with the selection", () => {
     }
   });
 
+  test("a rigid block travels with its transform, shifted by the paste offset", () => {
+    const { doc, lines } = docWithLines(2);
+    doc.groups.push({
+      id: "b1",
+      name: "",
+      entityIds: [lines[0].id, lines[1].id],
+      rigid: true,
+      origin: { x: 5, y: 0 },
+      angle: Math.PI / 4,
+    });
+    const cb = new Clipboard(doc, host().host);
+    for (const l of lines) l.selected = true;
+
+    cb.copy();
+    cb.paste();
+
+    expect(doc.groups).toHaveLength(2);
+    const pasted = doc.groups[1];
+    expect(pasted.rigid).toBe(true);
+    expect(pasted.angle).toBeCloseTo(Math.PI / 4);
+    expect(pasted.origin?.x).toBeCloseTo(5 + PASTE_OFFSET_MM);
+    expect(pasted.origin?.y).toBeCloseTo(0 - PASTE_OFFSET_MM);
+  });
+
   test("a group only half selected does not travel", () => {
     const { doc, lines } = docWithLines(2);
     doc.groups.push({ id: "g1", name: "", entityIds: [lines[0].id, lines[1].id] });
