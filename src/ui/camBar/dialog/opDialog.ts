@@ -459,6 +459,22 @@ export function openOpDialog(options: OpDialogOptions): void {
       // anything on.
       reliefSteepPass:
         !isLaser && imageEngrave && !state.halftone && state.reliefSteepPass ? true : undefined,
+      // Photo relief: white = background, skipped rather than air-cut. A heightmap
+      // ignores this (reliefEncoding forces the height-map threshold).
+      reliefWhiteThreshold:
+        !isLaser && reliefImageFields && state.reliefWhiteThreshold !== 0.96
+          ? state.reliefWhiteThreshold
+          : undefined,
+      // Carve region: clip the raster to these closed loops (Vectric's machining
+      // boundary). Shared with the roughing stage so the two cannot disagree.
+      reliefBoundaryIds:
+        !isLaser && reliefImageFields && state.reliefBoundaryIds.size > 0
+          ? [...state.reliefBoundaryIds]
+          : undefined,
+      reliefBoundaryOffset:
+        !isLaser && reliefImageFields && state.reliefBoundaryOffset !== 0
+          ? state.reliefBoundaryOffset
+          : undefined,
       paramExprs: Object.keys(state.paramExprs).length > 0 ? { ...state.paramExprs } : undefined,
     };
 
@@ -503,6 +519,12 @@ export function openOpDialog(options: OpDialogOptions): void {
               rasterInvert: state.rasterInvert ? true : undefined,
               reliefGamma:
                 state.reliefGamma > 0 && state.reliefGamma !== 1 ? state.reliefGamma : undefined,
+              reliefWhiteThreshold:
+                state.reliefWhiteThreshold !== 0.96 ? state.reliefWhiteThreshold : undefined,
+              reliefBoundaryIds:
+                state.reliefBoundaryIds.size > 0 ? [...state.reliefBoundaryIds] : undefined,
+              reliefBoundaryOffset:
+                state.reliefBoundaryOffset !== 0 ? state.reliefBoundaryOffset : undefined,
               paramExprs: (() => {
                 const out: Record<string, string> = { ...rr.paramExprs };
                 if (state.paramExprs.depth) out.depth = state.paramExprs.depth; // shared model

@@ -32,6 +32,7 @@ import { rasterField, levelDepthEps, type RasterField, type RasterGrid } from ".
 import { toolSweptFloor, toolContactField } from "./toolProfile";
 import { reliefEncodingFor, type ReliefEncoding } from "./reliefEncoding";
 import { reliefSpacing } from "./halftone";
+import { clipReliefField } from "./reliefBoundary";
 import { steepSplit } from "./steep";
 import { DEFAULTS, type CAMOperation } from "./types";
 
@@ -436,6 +437,8 @@ export function reliefStockFloor(
   enc: ReliefEncoding,
   priorOps: CAMOperation[],
   maxDepth: number,
+  doc?: CADDocument,
+  ent?: RasterImageEntity,
 ): RasterField {
   const blank = (): RasterField => ({
     cols: finishField.cols,
@@ -462,6 +465,11 @@ export function reliefStockFloor(
       maxDepth,
       allowance,
     );
+    // Clip to this rough op's own carve boundary, so a bounded rough is credited
+    // only inside its region — crediting it outside would let the finish skip
+    // stock the rough never removed (an under-cut). No boundary info (unit call)
+    // = no clip.
+    const sweptClipped = doc && ent ? clipReliefField(swept, op, doc, ent) : swept;
     // A REST rough cuts only inside its own mask, so it may only be credited
     // there. Modelling it as full coverage credits removal that never happened
     // wherever the earlier, bigger tool had already reached — the finish then
@@ -472,7 +480,7 @@ export function reliefStockFloor(
     // "clear" means the earlier tool already reached everything this one could:
     // the op cuts nothing, so it contributes no floor at all.
     if (rest.kind === "clear") continue;
-    stampStaircase(floor, swept, stepdown, maxDepth, allowance, keep);
+    stampStaircase(floor, sweptClipped, stepdown, maxDepth, allowance, keep);
   }
   return floor;
 }
@@ -592,7 +600,7 @@ export function reliefFinishRemaining(
     .filter(
       (p) => p.type === "relief-rough" && p.entityIds.some((id) => rawOp.entityIds.includes(id)),
     );
-  const stockFloor = reliefStockFloor(field, grid, enc, priorOps, maxDepth);
+  const stockFloor = reliefStockFloor(field, grid, enc, priorOps, maxDepth, doc, ent);
   const steep = steepSplit(contact, op, maxDepth);
   return reliefMaxRemaining(contact, stockFloor, steep, maxDepth);
 }

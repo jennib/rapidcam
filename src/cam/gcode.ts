@@ -18,6 +18,7 @@ import { machinableEntityMap } from "./machinable";
 import { offsetPolygon, signedArea, startAtLongestEdgeMid } from "./offset";
 import { levelDepthEps, makeRasterXf, rasterField, xfPoint } from "./rasterEngrave";
 import { reliefEncodingFor } from "./reliefEncoding";
+import { clipReliefField } from "./reliefBoundary";
 import { cuspReadout, FINISH_STEPOVER_FRACTION } from "./scallop";
 import { steepSplit } from "./steep";
 import { textToContours } from "./textOutlines";
@@ -1308,6 +1309,7 @@ function engraveArc(
 function reliefImage(
   ent: RasterImageEntity,
   rawOp: CAMOperation,
+  doc: CADDocument,
   priorOps: CAMOperation[],
   ox: number,
   oy: number,
@@ -1341,7 +1343,7 @@ function reliefImage(
   // A point sample is where the surface is under the TIP; the bit has flanks, so
   // the Z it may ride at is the max over its whole footprint. Without this the
   // flank cuts through material the centre sample said was clear.
-  const contact = toolContactField(field, op, maxDepth);
+  const contact = clipReliefField(toolContactField(field, op, maxDepth), op, doc, ent);
   const { cols, colPitch, rows } = contact;
 
   // Which cells the raster gives up on, and the contours that finish them
@@ -1353,7 +1355,7 @@ function reliefImage(
   // With none, the stock is the uncut blank and every expression below reduces to
   // the pre-stock-model behaviour — a single-op relief stays byte-identical.
   const hasStock = priorOps.length > 0;
-  const stockFloor = hasStock ? reliefStockFloor(field, grid, enc, priorOps, maxDepth) : null;
+  const stockFloor = hasStock ? reliefStockFloor(field, grid, enc, priorOps, maxDepth, doc, ent) : null;
   let maxRemainingMM = 0;
   let withinAllowance = 0;
   let overAllowance = 0;
@@ -1474,11 +1476,13 @@ function reliefImage(
     // clamped to exactly the Z it is already sitting at, so re-tracing it cuts
     // AIR for the row's whole length — on a halftone, where most of an image is
     // shallower than one stepdown, that was most of every pass after the first.
-    // The first pass has nothing behind it and still rides the whole image
-    // (blank rows included), so its output is unchanged.
     const prevReach = maxDepth - stairStart + (p - 1) * stepdown;
+    // A row with nothing to cut anywhere (photo background, or outside the
+    // boundary) is skipped on EVERY pass, including the first — the old first-pass
+    // rule rode the whole image at the surface, cutting air. With no stock model
+    // `prevReach` is 0 on pass 1, so this same test already reads "has any cut".
     const needsPass = (r: number): boolean =>
-      p === 1 || rows[r].levels.some((lv) => lv * maxDepth > prevReach + 1e-9);
+      rows[r].levels.some((lv) => lv * maxDepth > prevReach + 1e-9);
     // A cell the stock model (or a previous finish pass) has already cleared down
     // to this pass's floor: nothing to cut. Per-cell, so a mixed row no longer
     // re-traces its already-finished stretches.
@@ -1489,6 +1493,13 @@ function reliefImage(
           Math.max(stockFloor.rows[r].levels[c], prevReachLevel) >=
           Math.min(rows[r].levels[c], passLevel) - 1e-9
       : null;
+    // Blank = no material removed here: photo background (level 0 from the
+    // threshold) or a cell outside the boundary (clipped to 0). The finish rides
+    // a continuous Z, so a short blank fleck inside the subject is cheaper to
+    // cross at the surface than to retract over; a long blank stretch is not.
+    const blankEps = 1e-9;
+    const isBlank = (r: number, c: number): boolean => rows[r].levels[c] <= blankEps;
+    const gapMM = Math.max(0, (op.diameter ?? 0) * 2);
 
     /**
      * Vertices for rows `from..to` as one continuous boustrophedon, equal-Z
@@ -1496,12 +1507,24 @@ function reliefImage(
      *
      * Returns a list because a skipped cell breaks the snake exactly as a
      * skipped row does: feeding across the gap would plough through the wall the
-     * contour passes are there to finish. With no steep cells the list is one
-     * run and the moves are the ones this emitter has always produced.
+     * contour passes are there to finish. Each run carries whether the gap
+     * BEFORE it was blank surface — a blank gap is empty, so the tool can hop it
+     * at a low clearance instead of retracting to safeZ.
      */
-    const vertsFor = (from: number, to: number): { x: number; y: number; z: number }[][] => {
-      const runs: { x: number; y: number; z: number }[][] = [];
+    const vertsFor = (
+      from: number,
+      to: number,
+    ): { verts: { x: number; y: number; z: number }[]; hopLow: boolean }[] => {
+      const runs: { verts: { x: number; y: number; z: number }[]; hopLow: boolean }[] = [];
       let verts: { x: number; y: number; z: number }[] = [];
+      // The first run enters at safeZ (which clears fixtures). A blank gap leaves
+      // nothing to clear, so the NEXT run may hop it low; steep walls and
+      // already-cut ground keep full safeZ.
+      let pendingHopLow = false;
+      const flush = (): void => {
+        if (verts.length > 0) runs.push({ verts, hopLow: pendingHopLow });
+        verts = [];
+      };
       for (let r = from; r <= to; r++) {
         const row = rows[r];
         // Keyed to the ROW index, not to emission order, so the snake keeps
@@ -1511,17 +1534,31 @@ function reliefImage(
         for (let k = 0; k < cols; k++) {
           const c = ltr ? k : cols - 1 - k;
           if (steep.kind === "split" && steep.steep(r, c)) {
-            if (verts.length > 0) runs.push(verts);
-            verts = [];
+            flush();
+            pendingHopLow = false;
             continue;
           }
           if (stockClear?.(r, c)) {
             // Roughing (or an earlier finish pass) already cleared this cell down
             // to this pass's floor. Break the run exactly like a steep cell does,
             // so the tool doesn't feed across already-clear ground.
-            if (verts.length > 0) runs.push(verts);
-            verts = [];
+            flush();
+            pendingHopLow = false;
             continue;
+          }
+          if (isBlank(r, c) && gapMM > 0) {
+            // Break only on a blank STRETCH long enough that a retract + rapid
+            // beats feeding across it at the surface. A single blank cell is a
+            // surface fleck, ridden rather than broken (and it gives a gentle
+            // entry into the next cut).
+            let j = k;
+            while (j < cols && isBlank(r, ltr ? j : cols - 1 - j)) j++;
+            if (j - k >= 2 && (j - k) * colPitch >= gapMM) {
+              flush();
+              pendingHopLow = true;
+              k = j - 1; // the loop's k++ lands just past the stretch
+              continue;
+            }
           }
           // Keep run boundaries and depth changes; drop interior collinear dots.
           const prev = ltr ? c - 1 : c + 1;
@@ -1543,7 +1580,7 @@ function reliefImage(
           }
         }
       }
-      if (verts.length > 0) runs.push(verts);
+      flush();
       return runs;
     };
 
@@ -1560,9 +1597,11 @@ function reliefImage(
       while (end + 1 < rows.length && needsPass(end + 1)) end++;
       const runs = vertsFor(r, end);
       r = end + 1;
-      for (const verts of runs) {
+      for (const run of runs) {
+        const verts = run.verts;
         if (verts.length === 0) continue;
-        lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
+        const hop = run.hopLow ? RAMP_CLEAR : op.safeZ;
+        lines.push(`G0 Z${Z(hop, zOff)}`);
         lines.push(`G0 X${X(verts[0].x, ox)} Y${Y(verts[0].y, oy)}`);
         lines.push(`G1 Z${Z(verts[0].z, zOff)} F${n(op.plungeRate)}`);
         for (let i = 1; i < verts.length; i++) {
@@ -1618,6 +1657,7 @@ function reliefImage(
 function reliefRoughImage(
   ent: RasterImageEntity,
   rawOp: CAMOperation,
+  doc: CADDocument,
   ox: number,
   oy: number,
   zOff: number,
@@ -1654,7 +1694,12 @@ function reliefRoughImage(
   // own footprint — a ⌀6 end mill cannot drop into a 2mm-wide well however deep
   // the image says it is. Both are folded into the level, so a cell's level IS
   // the depth roughing may reach.
-  const { cols, colPitch, rows } = toolContactField(field, op, maxDepth, allowance);
+  const { cols, colPitch, rows } = clipReliefField(
+    toolContactField(field, op, maxDepth, allowance),
+    op,
+    doc,
+    ent,
+  );
   const xf = makeRasterXf(ent.position, ent.angle);
   const lines: string[] = [];
 
@@ -2316,7 +2361,7 @@ function toolpathBody(
     if (op.type === "relief-rough") {
       if (ent instanceof RasterImageEntity)
         // Append element-wise (not push(...)): roughing can emit 100k+ lines.
-        for (const l of reliefRoughImage(ent, op, ox, oy, zOff)) lines.push(l);
+        for (const l of reliefRoughImage(ent, op, doc, ox, oy, zOff)) lines.push(l);
       else
         lines.push(
           `; NOTE: relief roughing targets a greyscale image — entity ${ent.id} (${ent.type}) skipped`,
@@ -2331,7 +2376,7 @@ function toolpathBody(
         );
         // Append element-wise, NOT push(...): a relief can emit 100k+ lines and
         // spreading that as call args overflows the stack (same trap as laser).
-        for (const l of reliefImage(ent, op, priorOps, ox, oy, zOff)) lines.push(l);
+        for (const l of reliefImage(ent, op, doc, priorOps, ox, oy, zOff)) lines.push(l);
       } else if (ent instanceof LineEntity)
         lines.push(...engravePoints([ent.a, ent.b], false, op, ox, oy, zOff));
       else if (ent instanceof CircleEntity)
