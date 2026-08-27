@@ -6,8 +6,10 @@ import {
   translateBlock,
 } from "../src/core/transform";
 import { dist } from "../src/core/vec2";
+import { makeConstraint } from "../src/model/constraints";
 import { CADDocument } from "../src/model/document";
-import { LineEntity } from "../src/model/entities";
+import { CircleEntity, LineEntity } from "../src/model/entities";
+import { solve, type PinMap } from "../src/solver/solver";
 
 /** Two lines forming an L at (0,0)-(10,0)-(10,10), grouped as a rigid block. */
 function block(): { doc: CADDocument; a: LineEntity; b: LineEntity } {
@@ -69,5 +71,37 @@ describe("block transforms", () => {
     expect(singleBlockOf([a, b], doc)).toBe(doc.groups[0]);
     const loose = doc.add(new LineEntity({ x: 50, y: 50 }, { x: 60, y: 50 }));
     expect(singleBlockOf([a, b, loose], doc)).toBeNull(); // a non-member mixed in
+  });
+
+  test("a cross-boundary pin resists a block drag instead of rotating it", () => {
+    const { doc, a } = block();
+    const blk = doc.groups[0];
+
+    // A circle OUTSIDE the block, coincident with one member's endpoint, so the
+    // block is pinned at that vertex (the same shape as the reported bug).
+    const circle = doc.add(new CircleEntity({ x: 0, y: 0 }, 2));
+    doc.addConstraint(
+      makeConstraint("coincident", {
+        points: [
+          { entityId: circle.id, key: "c" },
+          { entityId: a.id, key: "a" },
+        ],
+        entities: [],
+      }),
+    );
+
+    const before = blk.angle!;
+    translateBlock(blk, doc, { x: 50, y: 0 });
+
+    // The drag pins the block's members (the fix): the cross-boundary pin then
+    // resists instead of letting the block's free θ rotate it.
+    const pins: PinMap = new Map();
+    for (const id of blk.entityIds) {
+      const ent = doc.entities.find((e) => e.id === id)!;
+      for (const p of ent.dofPoints()) pins.set(`${id}:${p.key}`, { ...p.pos });
+    }
+    solve(doc, pins);
+
+    expect(blk.angle!).toBeCloseTo(before, 6);
   });
 });
