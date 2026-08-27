@@ -260,7 +260,7 @@ export function rematerializeInstances(doc: CADDocument, def: BlockDefinition): 
  * Finish editing a block (the shared finish for the Edit Block command and the
  * design tree). A linked instance re-captures its edited members back into the
  * shared definition and re-projects every instance; a plain block re-freezes with
- * a fresh origin (bbox centre) and angle 0.
+ * a fresh origin (bbox centre), keeping the angle it had before the edit.
  */
 export function finishBlockEdit(doc: CADDocument, blockId: string): void {
   const blk = doc.groups.find((g) => g.id === blockId);
@@ -277,7 +277,9 @@ export function finishBlockEdit(doc: CADDocument, blockId: string): void {
       .filter((e): e is Entity => e !== undefined);
     const bounds = selectionBounds(members);
     blk.rigid = true;
-    blk.angle = 0;
+    // Keep the block's angle: editing its SHAPE must not level it. (Rotating the
+    // members *during* the edit is the deferred local-space variant — the angle
+    // here only reflects the rotation the block had coming in.)
     if (bounds) {
       blk.origin = {
         x: (bounds.min.x + bounds.max.x) / 2,

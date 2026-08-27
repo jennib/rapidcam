@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { rotateBlock } from "../src/core/transform";
 import { CADDocument } from "../src/model/document";
 import { LineEntity } from "../src/model/entities";
 import { Clipboard } from "../src/shell/clipboard";
@@ -354,6 +355,19 @@ describe("runCommand", () => {
     expect(blk.angle).toBe(0);
     expect(blk.origin).toBeDefined();
     expect(doc.editingBlockId).toBeNull();
+  });
+
+  test("Finish Block keeps a block's rotation", () => {
+    const doc = docWithSelection(2);
+    runCommand(command("make-block"), ctxFor(doc));
+    const blk = doc.groups[0];
+    rotateBlock(blk, doc, blk.origin!.x, blk.origin!.y, Math.PI / 3);
+
+    runCommand(command("edit-block"), ctxFor(doc)); // unfreeze
+    runCommand(command("edit-block"), ctxFor(doc)); // finish
+
+    expect(blk.rigid).toBe(true);
+    expect(blk.angle).toBeCloseTo(Math.PI / 3, 6);
   });
 
   test("an available command runs and says nothing", () => {
