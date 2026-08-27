@@ -1,5 +1,5 @@
 import { distToSegment } from "../core/geom";
-import { applyRotate, applyScale, rotateBlock, selectionBounds, singleBlockOf, translateBlock } from "../core/transform";
+import { applyRotate, applyScale, blockIdsForDragExclude, rotateBlock, selectionBounds, singleBlockOf, translateBlock } from "../core/transform";
 import { clone, dist, sub, type Vec2 } from "../core/vec2";
 import type { Geo } from "../model/constraints";
 import {
@@ -420,6 +420,10 @@ export class SelectTool implements Tool {
       // Capture the selection's snap points (in the snapshot frame the drag
       // re-applies deltas to) so the move can click onto other geometry.
       this.dragExclude = new Set(ctx.doc.selected.map((s) => s.id));
+      // A dragged rigid block must not snap to its OWN reference points (keyed by
+      // the group id, not the member ids) — member-only exclusion left them live
+      // and made every block drag stick to itself for the first ~10px.
+      for (const id of blockIdsForDragExclude(ctx.doc, ctx.doc.selected)) this.dragExclude.add(id);
       this.dragSnapPoints = selectionSnapPositions(ctx.doc);
     } else if (
       this.mode === "maybeDragDimLabel" &&
