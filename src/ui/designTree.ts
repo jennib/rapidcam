@@ -34,6 +34,7 @@ import {
   type RectEntity,
   type TextEntity,
 } from "../model/entities";
+import { selectionBounds } from "../core/transform";
 import { formatAngle, formatLengthWithUnit } from "../core/units";
 import { ContextMenu } from "./contextMenu";
 import type { SolveStatusLabel } from "./statusBar";
@@ -637,12 +638,46 @@ export class DesignTreePanel {
     ev.preventDefault();
     ev.stopPropagation();
     const def = this.doc.groups.find((g) => g.id === groupId);
+    const editing = this.doc.editingBlockId === groupId;
     this.menu.show(ev.clientX, ev.clientY, [
+      ...(def?.rigid || editing
+        ? [
+            {
+              label: editing ? "Finish Block" : "Edit Block",
+              onClick: () => this.toggleEditBlock(groupId),
+            },
+          ]
+        : []),
       {
         label: def?.rigid ? "Explode Block" : "Ungroup",
         onClick: () => this.explodeGroup(groupId),
       },
     ]);
+  }
+
+  /** Unfreeze a block for editing, or re-freeze it (reset origin/angle). */
+  private toggleEditBlock(groupId: string): void {
+    const def = this.doc.groups.find((g) => g.id === groupId);
+    if (!def) return;
+    this.pushHistory();
+    if (this.doc.editingBlockId === groupId) {
+      const members = def.entityIds
+        .map((id) => this.doc.entities.find((e) => e.id === id))
+        .filter((e): e is Entity => e !== undefined);
+      const bounds = selectionBounds(members);
+      def.rigid = true;
+      def.angle = 0;
+      if (bounds)
+        def.origin = {
+          x: (bounds.min.x + bounds.max.x) / 2,
+          y: (bounds.min.y + bounds.max.y) / 2,
+        };
+      this.doc.editingBlockId = null;
+    } else {
+      def.rigid = false;
+      this.doc.editingBlockId = groupId;
+    }
+    this.doc.emitChange();
   }
 
   /** Right-click menu for an entity row: make a block, or remove/explode its block. */
