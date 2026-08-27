@@ -208,7 +208,7 @@ describe("block / ungroup via the context menu", () => {
 
     rightClick(row(h, "Widget"));
     const items = menuItems();
-    expect(items.map((i) => i.label)).toEqual(["Edit Block", "Explode Block"]);
+    expect(items.map((i) => i.label)).toEqual(["Edit Block", "Save Block to Library", "Explode Block"]);
     items.find((i) => i.label === "Explode Block")!.click();
 
     expect(doc.groups).toHaveLength(0);

@@ -21,6 +21,7 @@ import {
   SEGMENT_SEP,
 } from "../model/constraints";
 import { type CADDocument, ORIGIN_ENTITY_ID, STOCK_ENTITY_ID } from "../model/document";
+import { captureBlock, saveBlock } from "../model/blockLibrary";
 import { CONSTRAINT_ICONS } from "./constraintIcons";
 import type { Dimension } from "../model/dimensions";
 import {
@@ -37,8 +38,10 @@ import {
 import { selectionBounds } from "../core/transform";
 import { formatAngle, formatLengthWithUnit } from "../core/units";
 import { ContextMenu } from "./contextMenu";
+import { promptDialog } from "./modal";
 import type { SolveStatusLabel } from "./statusBar";
 import { STATE_ICONS } from "./stateIcons";
+import { toast } from "./toast";
 
 export interface DesignTreeOptions {
   container: HTMLElement;
@@ -648,11 +651,34 @@ export class DesignTreePanel {
             },
           ]
         : []),
+      ...(def?.rigid && !editing
+        ? [{ label: "Save Block to Library", onClick: () => void this.saveBlockToLibrary(groupId) }]
+        : []),
       {
         label: def?.rigid ? "Explode Block" : "Ungroup",
         onClick: () => this.explodeGroup(groupId),
       },
     ]);
+  }
+
+  /** Save the block's members to the saved-block library (localStorage). */
+  private async saveBlockToLibrary(groupId: string): Promise<void> {
+    const def = this.doc.groups.find((g) => g.id === groupId);
+    if (!def) return;
+    const members = captureBlock(this.doc, def);
+    if (members.length === 0) {
+      toast("That block has no members to save");
+      return;
+    }
+    const name = await promptDialog({
+      title: "Save Block to Library",
+      label: "Block name",
+      initial: def.name || undefined,
+      placeholder: "e.g. Mounting bracket",
+    });
+    if (name === null) return;
+    saveBlock(name, members);
+    toast(`Saved "${name.trim() || "Block"}" to the library`);
   }
 
   /** Unfreeze a block for editing, or re-freeze it (reset origin/angle). */
