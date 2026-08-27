@@ -597,7 +597,10 @@ export class SelectTool implements Tool {
           const block = singleBlockOf(ctx.doc.selected, ctx.doc);
           if (block) {
             translateBlock(block, ctx.doc, d);
-            ctx.solve();
+            // Pin the members so a cross-boundary constraint RESISTS the drag
+            // (snaps the block back) instead of re-solving its free θ and
+            // rotating it — the same soft-pin rule as a loose-entity drag.
+            ctx.solve(pinsForSelected(ctx.doc));
           } else {
             const moving = ctx.doc.selected.filter((ent) => ctx.doc.isMovable(ent));
             for (const ent of moving) ent.translate(d);
@@ -1145,7 +1148,7 @@ export function meanDeviation(start: Vec2[], d: Vec2, actual: Vec2[]): number {
   return sum / n;
 }
 
-function pinsForSelected(doc: CADDocument): PinMap {
+export function pinsForSelected(doc: CADDocument): PinMap {
   const m: PinMap = new Map();
   for (const ent of doc.selected) {
     for (const p of ent.dofPoints()) m.set(`${ent.id}:${p.key}`, p.pos);

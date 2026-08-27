@@ -58,6 +58,7 @@ import {
   computeTransformBox,
   meanDeviation,
   pickConstraintAt,
+  pinsForSelected,
   selectionSnapPositions,
 } from "./tools/selectTool";
 import { createTools, TOOL_HINTS, TOOL_SHORTCUTS } from "./tools/shortcuts";
@@ -1607,7 +1608,7 @@ export class App {
     const block = singleBlockOf(this.doc.selected, this.doc);
     if (block) {
       translateBlock(block, this.doc, { x: dx, y: dy });
-      this.runSolve();
+      this.runSolve(pinsForSelected(this.doc));
     } else {
       const pins: PinMap = new Map();
       const moving = this.doc.selected.filter((e) => this.doc.isMovable(e));
