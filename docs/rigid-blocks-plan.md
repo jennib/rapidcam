@@ -213,11 +213,17 @@ compounds floating-point drift.
     scale** is bake-on-scale (Q1); insertion copies geometry — the "saved block"
     model, not yet a live instance.
 
-  - **2b — linked instances (Fusion "component").** Insert references a shared
-    block *definition* so editing the definition updates every instance. Not
-    started: needs a definition store in `.rcam` (schema change), instance →
-    definition indirection on `GroupDef`, and solver/serialization plumbing to
-    resolve a member through both the definition and the instance transform.
+  - **2b — linked instances (Fusion "component").**
+
+    - **2b.1 ✅ SHIPPED (#135).** The data model: `BlockDefinition` +
+      `doc.blockDefinitions`, `GroupDef.definitionId`, `.rcam` schema +
+      serialization, `insertLinkedBlock` (dedups by id) and a "Linked instance"
+      insert option. Two inserts of the same saved block now share one definition.
+
+    - **2b.2 — live re-materialization.** Editing a definition re-projects every
+      instance (the "edit one, update all" behaviour). Needs a definition-editing
+      surface (Edit Block on the definition's local frame) and a re-materialize
+      pass over the instances sharing that `definitionId`.
 
   - **2c — block-level dimensioning.** Dimensions that anchor to a block as a
     whole (its origin / bbox). Cross-boundary driving dimensions already work —
