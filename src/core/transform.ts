@@ -302,6 +302,21 @@ export function singleBlockOf(entities: Entity[], doc: CADDocument): GroupDef | 
   return block.entityIds.every((id) => ids.has(id)) ? block : null;
 }
 
+/**
+ * Group ids of every rigid block that contains at least one selected entity.
+ * Added to a drag's snap-exclusion set so a block being moved never snaps to its
+ * own reference points — those are keyed by the block's GROUP id (not its member
+ * ids), so member-only exclusion leaves them live and the drag sticks to itself.
+ */
+export function blockIdsForDragExclude(doc: CADDocument, selected: Entity[]): Set<string> {
+  const ids = new Set(selected.map((e) => e.id));
+  const out = new Set<string>();
+  for (const g of doc.groups) {
+    if (g.rigid === true && g.entityIds.some((id) => ids.has(id))) out.add(g.id);
+  }
+  return out;
+}
+
 function blockMembers(block: GroupDef, doc: CADDocument): Entity[] {
   return block.entityIds
     .map((id) => doc.entities.find((e) => e.id === id))

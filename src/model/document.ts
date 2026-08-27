@@ -518,21 +518,12 @@ export function isBlockRef(doc: CADDocument, id: EntityId): boolean {
  */
 export function blockRefPoint(doc: CADDocument, block: GroupDef, key: string): Vec2 | null {
   if (key === "origin") return { ...(block.origin ?? { x: 0, y: 0 }) };
-  const members = block.entityIds
-    .map((id) => doc.entities.find((e) => e.id === id))
-    .filter((e): e is Entity => e !== undefined);
-  if (members.length === 0) return null;
-  let minX = Infinity,
-    minY = Infinity,
-    maxX = -Infinity,
-    maxY = -Infinity;
-  for (const m of members) {
-    const b = m.bounds();
-    if (b.min.x < minX) minX = b.min.x;
-    if (b.min.y < minY) minY = b.min.y;
-    if (b.max.x > maxX) maxX = b.max.x;
-    if (b.max.y > maxY) maxY = b.max.y;
-  }
+  const bbox = blockBBox(doc, block);
+  if (!bbox) return null;
+  const {
+    min: { x: minX, y: minY },
+    max: { x: maxX, y: maxY },
+  } = bbox;
   const bl = { x: minX, y: minY };
   const br = { x: maxX, y: minY };
   const tr = { x: maxX, y: maxY };
@@ -561,23 +552,61 @@ export function blockRefPoint(doc: CADDocument, block: GroupDef, key: string): V
   }
 }
 
+/** The bounding box of a block's live members, or null when it has none. */
+function blockBBox(doc: CADDocument, block: GroupDef): Bounds | null {
+  const members = block.entityIds
+    .map((id) => doc.entities.find((e) => e.id === id))
+    .filter((e): e is Entity => e !== undefined);
+  if (members.length === 0) return null;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const m of members) {
+    const b = m.bounds();
+    if (b.min.x < minX) minX = b.min.x;
+    if (b.min.y < minY) minY = b.min.y;
+    if (b.max.x > maxX) maxX = b.max.x;
+    if (b.max.y > maxY) maxY = b.max.y;
+  }
+  return { min: { x: minX, y: minY }, max: { x: maxX, y: maxY } };
+}
+
 /**
  * The reference points a rigid block offers for snapping and dimensioning: its
  * origin (the transform base) and its members' bounding-box corners + centre.
  * Edge midpoints are deliberately omitted — their `mid_*` keys collide with the
  * dimension tool's edge-picking vocabulary (`isEdgeAnchorKey`) and would be
  * misread as an edge rather than a point.
+ *
+ * `exclude` names GROUP ids to skip — the select tool adds a dragged block's id
+ * so it never snaps to its own reference points.
  */
-export function blockSnapPoints(doc: CADDocument): SnapPoint[] {
+export function blockSnapPoints(doc: CADDocument, exclude?: Set<EntityId>): SnapPoint[] {
   const out: SnapPoint[] = [];
-  const KEYS = ["origin", "bl", "br", "tr", "tl", "center"] as const;
   for (const g of doc.groups) {
-    if (g.rigid !== true) continue;
-    for (const key of KEYS) {
-      const pos = blockRefPoint(doc, g, key);
-      if (!pos) continue;
-      out.push({ pos, kind: key === "center" ? "center" : "endpoint", entityId: g.id, key });
-    }
+    if (g.rigid !== true || exclude?.has(g.id)) continue;
+    const origin = blockRefPoint(doc, g, "origin");
+    if (origin) out.push({ pos: origin, kind: "endpoint", entityId: g.id, key: "origin" });
+    const bbox = blockBBox(doc, g);
+    if (!bbox) continue;
+    const {
+      min: { x: minX, y: minY },
+      max: { x: maxX, y: maxY },
+    } = bbox;
+    const corners: [string, Vec2][] = [
+      ["bl", { x: minX, y: minY }],
+      ["br", { x: maxX, y: minY }],
+      ["tr", { x: maxX, y: maxY }],
+      ["tl", { x: minX, y: maxY }],
+    ];
+    for (const [key, pos] of corners) out.push({ pos, kind: "endpoint", entityId: g.id, key });
+    out.push({
+      pos: { x: (minX + maxX) / 2, y: (minY + maxY) / 2 },
+      kind: "center",
+      entityId: g.id,
+      key: "center",
+    });
   }
   return out;
 }
@@ -2133,7 +2162,7 @@ export class CADDocument {
       out.push(...e.snapPoints());
     }
     out.push(...stockSnapPoints(this));
-    out.push(...blockSnapPoints(this));
+    out.push(...blockSnapPoints(this, exclude));
     return out;
   }
 
