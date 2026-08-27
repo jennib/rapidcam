@@ -1,5 +1,5 @@
 import { distToSegment } from "../core/geom";
-import { applyRotate, applyScale, blockIdsForDragExclude, rotateBlock, selectionBounds, singleBlockOf, translateBlock } from "../core/transform";
+import { applyRotate, applyScale, blockIdsForDragExclude, editingBlockOf, rotateBlock, selectionBounds, singleBlockOf, translateBlock } from "../core/transform";
 import { clone, dist, sub, type Vec2 } from "../core/vec2";
 import type { Geo } from "../model/constraints";
 import {
@@ -558,7 +558,7 @@ export class SelectTool implements Tool {
         const currentAngle = Math.atan2(e.worldRaw.y - cy, e.worldRaw.x - cx);
         const angle = currentAngle - startAngle;
 
-        const block = singleBlockOf(ctx.doc.selected, ctx.doc);
+        const block = singleBlockOf(ctx.doc.selected, ctx.doc) ?? editingBlockOf(ctx.doc.selected, ctx.doc);
         if (block) rotateBlock(block, ctx.doc, cx, cy, angle);
         else {
           const unfixedSelected = ctx.doc.selected.filter((x) => ctx.doc.isMovable(x));

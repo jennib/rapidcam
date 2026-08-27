@@ -370,6 +370,21 @@ describe("runCommand", () => {
     expect(blk.angle).toBeCloseTo(Math.PI / 3, 6);
   });
 
+  test("rotating all members during edit accumulates into the block's angle", () => {
+    const doc = docWithSelection(2);
+    runCommand(command("make-block"), ctxFor(doc));
+    const blk = doc.groups[0];
+    rotateBlock(blk, doc, blk.origin!.x, blk.origin!.y, Math.PI / 2); // 90°
+
+    runCommand(command("edit-block"), ctxFor(doc)); // unfreeze
+    // The rotate tool now routes a full-member rotation through rotateBlock, so
+    // the edit-session angle stays consistent.
+    rotateBlock(blk, doc, blk.origin!.x, blk.origin!.y, Math.PI / 4); // +45°
+
+    runCommand(command("edit-block"), ctxFor(doc)); // finish
+    expect(blk.angle).toBeCloseTo((3 * Math.PI) / 4, 6);
+  });
+
   test("an available command runs and says nothing", () => {
     const doc = docWithSelection(1);
     const said: string[] = [];

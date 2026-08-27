@@ -303,6 +303,24 @@ export function singleBlockOf(entities: Entity[], doc: CADDocument): GroupDef | 
 }
 
 /**
+ * The block currently being edited whose members the selection FULLY covers, or
+ * null. Mirrors {@link singleBlockOf} for the edit session: while editing, the
+ * block is non-rigid, so rotating ALL its members must update the block's angle
+ * (via `rotateBlock`) rather than re-orienting them as loose members.
+ */
+export function editingBlockOf(entities: Entity[], doc: CADDocument): GroupDef | null {
+  if (entities.length === 0 || doc.editingBlockId == null) return null;
+  const block = doc.groups.find((g) => g.id === doc.editingBlockId);
+  if (!block || block.rigid) return null;
+  const ids = new Set(entities.map((e) => e.id));
+  if (block.entityIds.length === 0 || !block.entityIds.every((id) => ids.has(id))) return null;
+  for (const e of entities) {
+    if (doc.groupOf(e.id)?.id !== block.id) return null;
+  }
+  return block;
+}
+
+/**
  * Group ids of every rigid block that contains at least one selected entity.
  * Added to a drag's snap-exclusion set so a block being moved never snaps to its
  * own reference points — those are keyed by the block's GROUP id (not its member
