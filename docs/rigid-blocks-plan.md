@@ -1,7 +1,7 @@
 # Rigid Blocks (solver-aware grouping) — Design Plan
 
-Status: **Phase 0, 1, 1.5 and 2a shipped** (2026-08-26). Phase 2b (linked
-instances) and 2c (block-level dimensioning) remain — see §9.
+Status: **Phase 0, 1, 1.5, 2a and 2b shipped** (2026-08-26). Phase 2c
+(block-level dimensioning) remains — see §9.
 
 ## 1. Motivation
 
@@ -220,10 +220,11 @@ compounds floating-point drift.
       serialization, `insertLinkedBlock` (dedups by id) and a "Linked instance"
       insert option. Two inserts of the same saved block now share one definition.
 
-    - **2b.2 — live re-materialization.** Editing a definition re-projects every
-      instance (the "edit one, update all" behaviour). Needs a definition-editing
-      surface (Edit Block on the definition's local frame) and a re-materialize
-      pass over the instances sharing that `definitionId`.
+    - **2b.2 ✅ SHIPPED (#136).** Live re-materialization: editing a linked
+      instance captures its edited members back into the shared definition
+      (scale-aware) and re-projects every instance at its own origin/angle/scale.
+      `finishBlockEdit` is shared by the Edit Block command and the design tree;
+      dangling constraints/dimensions/operations on the old members are pruned.
 
   - **2c — block-level dimensioning.** Dimensions that anchor to a block as a
     whole (its origin / bbox). Cross-boundary driving dimensions already work —
