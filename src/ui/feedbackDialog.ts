@@ -1,6 +1,6 @@
 import { registerModal } from "./modal";
 
-const FEEDBACK_EMAIL = "tuttistudios@gmail.com";
+const FEEDBACK_EMAIL = "tutti.studios@gmail.com";
 
 const CATEGORIES = ["Bug report", "Feature request", "Question", "General feedback"];
 
@@ -8,7 +8,7 @@ export function showFeedbackDialog(): void {
   const backdrop = document.createElement("div");
   backdrop.className = "welcome-backdrop";
   backdrop.style.zIndex = "9999";
-  let unregister: () => void = () => {};
+  let unregister: () => void = () => { };
   const close = () => {
     unregister();
     backdrop.remove();
