@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  editingBlockOf,
   rotateBlock,
   scaleBlock,
   singleBlockOf,
@@ -71,6 +72,19 @@ describe("block transforms", () => {
     expect(singleBlockOf([a, b], doc)).toBe(doc.groups[0]);
     const loose = doc.add(new LineEntity({ x: 50, y: 50 }, { x: 60, y: 50 }));
     expect(singleBlockOf([a, b, loose], doc)).toBeNull(); // a non-member mixed in
+  });
+
+  test("editingBlockOf detects the block being edited, fully selected", () => {
+    const { doc, a, b } = block();
+    const blk = doc.groups[0];
+    expect(editingBlockOf([a, b], doc)).toBeNull(); // not editing yet
+
+    blk.rigid = false;
+    doc.editingBlockId = blk.id;
+    expect(editingBlockOf([a, b], doc)).toBe(blk);
+    expect(editingBlockOf([a], doc)).toBeNull(); // partial
+    const loose = doc.add(new LineEntity({ x: 50, y: 50 }, { x: 60, y: 50 }));
+    expect(editingBlockOf([a, b, loose], doc)).toBeNull(); // mixed
   });
 
   test("a cross-boundary pin resists a block drag instead of rotating it", () => {
