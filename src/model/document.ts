@@ -566,6 +566,21 @@ export interface GroupDef {
   origin?: Vec2;
   /** Block rotation, radians. Present (with `origin`) when `rigid` is true. */
   angle?: number;
+  /** When set, the block is a linked instance of this BlockDefinition id. */
+  definitionId?: string;
+}
+
+/**
+ * A linked block definition: a named collection of member snapshots in the
+ * block's canonical local frame (origin 0,0, angle 0). Linked instances
+ * ({@link GroupDef} with a `definitionId`) materialise their world-space members
+ * from this, so editing the definition updates every instance — Phase 2b.
+ */
+export interface BlockDefinition {
+  id: string;
+  name: string;
+  /** Member snapshots in local frame; materialised via `entityFromSnapshot`. */
+  entities: EntitySnapshot[];
 }
 
 /**
@@ -643,6 +658,20 @@ export interface LayerDef {
  */
 function cloneLayer(l: LayerDef): LayerDef {
   return { ...l, ...(l.laser ? { laser: { ...l.laser } } : {}) };
+}
+
+/**
+ * Deep-copy a block definition for snapshot/restore. Its `entities` are plain
+ * JSON snapshots (no live Entity instances), so a JSON round-trip is the
+ * cheapest faithful clone — a bare spread would share the nested point objects
+ * and let an in-place edit rewrite history.
+ */
+function cloneBlockDefinition(d: BlockDefinition): BlockDefinition {
+  return {
+    id: d.id,
+    name: d.name,
+    entities: d.entities.map((e) => JSON.parse(JSON.stringify(e)) as EntitySnapshot),
+  };
 }
 
 /** Id of the layer every entity falls back to when it names none. */
@@ -1035,6 +1064,8 @@ export interface DocSnapshot {
   rotary?: RotarySettings | null;
   metadata?: DocMetadata;
   groups?: GroupDef[];
+  /** Linked block definitions (Phase 2b). Omitted when none. */
+  blockDefinitions?: BlockDefinition[];
   features?: FeatureInstance[];
   layers?: LayerDef[];
   activeLayerId?: string;
@@ -1241,6 +1272,7 @@ export class CADDocument {
 
   entities: Entity[] = [];
   groups: GroupDef[] = [];
+  blockDefinitions: BlockDefinition[] = [];
   features: FeatureInstance[] = [];
   patterns: PatternDef[] = [];
   layers: LayerDef[] = [defaultLayer()];
@@ -2017,7 +2049,9 @@ export class CADDocument {
         ...(g.rigid ? { rigid: true } : {}),
         ...(g.origin ? { origin: { ...g.origin } } : {}),
         ...(g.angle !== undefined ? { angle: g.angle } : {}),
+        ...(g.definitionId ? { definitionId: g.definitionId } : {}),
       })),
+      blockDefinitions: this.blockDefinitions.map(cloneBlockDefinition),
       features: this.features.map((f) => ({
         ...f,
         params: { ...f.params },
@@ -2160,8 +2194,11 @@ export class CADDocument {
           ...(g.rigid ? { rigid: true } : {}),
           ...(g.origin ? { origin: { ...g.origin } } : {}),
           ...(g.angle !== undefined ? { angle: g.angle } : {}),
+          ...(g.definitionId ? { definitionId: g.definitionId } : {}),
         }))
       : [];
+    this.blockDefinitions = s.blockDefinitions ? s.blockDefinitions.map(cloneBlockDefinition) : [];
+    for (const d of this.blockDefinitions) updateCounter(d.id);
     this.features = s.features
       ? s.features.map((f) => ({
           ...f,

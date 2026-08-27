@@ -102,6 +102,11 @@
       "items": { "$ref": "#/$defs/group" },
       "description": "Named entity groups. Default []."
     },
+    "blockDefinitions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/blockDefinition" },
+      "description": "Linked block definitions (Phase 2b). Linked group instances reference one by id via definitionId. Default []."
+    },
     "features": {
       "type": "array",
       "items": { "$ref": "#/$defs/feature" },
@@ -220,6 +225,25 @@
         "angle": {
           "type": "number",
           "description": "Block rotation, radians. Required when rigid is true."
+        },
+        "definitionId": {
+          "type": "string",
+          "description": "Id of the linked block definition this instance references, when it is one."
+        }
+      }
+    },
+
+    "blockDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "entities"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "entities": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/entity" },
+          "description": "Member geometry in the block's canonical local frame."
         }
       }
     },

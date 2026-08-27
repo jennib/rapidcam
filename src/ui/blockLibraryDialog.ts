@@ -7,7 +7,7 @@
  */
 
 import type { Vec2 } from "../core/vec2";
-import { deleteBlock, insertBlockAsGroup, listBlocks } from "../model/blockLibrary";
+import { deleteBlock, insertBlockAsGroup, insertLinkedBlock, listBlocks } from "../model/blockLibrary";
 import type { CADDocument } from "../model/document";
 import { toast } from "./toast";
 
@@ -59,6 +59,18 @@ export function openBlockLibraryDialog(
   scaleRow.append(scaleLabel, scaleInput);
   body.appendChild(scaleRow);
 
+  // Linked instance — inserts share a document-local definition, so editing the
+  // definition updates every instance (Phase 2b). Off = the 2a copy-on-insert.
+  const linkedRow = document.createElement("label");
+  linkedRow.style.cssText =
+    "display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);cursor:pointer;";
+  const linkedInput = document.createElement("input");
+  linkedInput.type = "checkbox";
+  const linkedText = document.createElement("span");
+  linkedText.textContent = "Linked instance (shares a definition)";
+  linkedRow.append(linkedInput, linkedText);
+  body.appendChild(linkedRow);
+
   const list = document.createElement("div");
   list.style.cssText = "display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto;";
 
@@ -85,10 +97,12 @@ export function openBlockLibraryDialog(
       insertBtn.addEventListener("click", () => {
         const scale = Number.parseFloat(scaleInput.value);
         opts.begin();
-        insertBlockAsGroup(doc, def, {
+        const insOpts = {
           origin: { ...opts.origin },
           scale: Number.isFinite(scale) && scale > 0 ? scale : 1,
-        });
+        };
+        if (linkedInput.checked) insertLinkedBlock(doc, def, insOpts);
+        else insertBlockAsGroup(doc, def, insOpts);
         backdrop.remove();
         onInserted();
       });
