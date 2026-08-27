@@ -21,7 +21,7 @@ import {
   SEGMENT_SEP,
 } from "../model/constraints";
 import { type CADDocument, ORIGIN_ENTITY_ID, STOCK_ENTITY_ID } from "../model/document";
-import { captureBlock, saveBlock } from "../model/blockLibrary";
+import { captureBlock, finishBlockEdit, saveBlock } from "../model/blockLibrary";
 import { CONSTRAINT_ICONS } from "./constraintIcons";
 import type { Dimension } from "../model/dimensions";
 import {
@@ -35,7 +35,6 @@ import {
   type RectEntity,
   type TextEntity,
 } from "../model/entities";
-import { selectionBounds } from "../core/transform";
 import { formatAngle, formatLengthWithUnit } from "../core/units";
 import { ContextMenu } from "./contextMenu";
 import { promptDialog } from "./modal";
@@ -681,29 +680,18 @@ export class DesignTreePanel {
     toast(`Saved "${name.trim() || "Block"}" to the library`);
   }
 
-  /** Unfreeze a block for editing, or re-freeze it (reset origin/angle). */
+  /** Unfreeze a block for editing, or finish (re-freeze / re-project its definition). */
   private toggleEditBlock(groupId: string): void {
     const def = this.doc.groups.find((g) => g.id === groupId);
     if (!def) return;
     this.pushHistory();
     if (this.doc.editingBlockId === groupId) {
-      const members = def.entityIds
-        .map((id) => this.doc.entities.find((e) => e.id === id))
-        .filter((e): e is Entity => e !== undefined);
-      const bounds = selectionBounds(members);
-      def.rigid = true;
-      def.angle = 0;
-      if (bounds)
-        def.origin = {
-          x: (bounds.min.x + bounds.max.x) / 2,
-          y: (bounds.min.y + bounds.max.y) / 2,
-        };
-      this.doc.editingBlockId = null;
+      finishBlockEdit(this.doc, groupId);
     } else {
       def.rigid = false;
       this.doc.editingBlockId = groupId;
+      this.doc.emitChange();
     }
-    this.doc.emitChange();
   }
 
   /** Right-click menu for an entity row: make a block, or remove/explode its block. */

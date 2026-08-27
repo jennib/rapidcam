@@ -12,7 +12,7 @@
  */
 
 import { StorageKeys } from "../core/storageKeys";
-import { applyRotate, applyScale } from "../core/transform";
+import { applyRotate, applyScale, selectionBounds } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
 import {
   entityFromSnapshot,
@@ -86,7 +86,7 @@ function blockMembers(doc: CADDocument, block: GroupDef): Entity[] {
  * angle 0 — ready to store. Members are duplicated (never mutated), so saving a
  * block leaves the document untouched.
  */
-export function captureBlock(doc: CADDocument, block: GroupDef): EntitySnapshot[] {
+export function captureBlock(doc: CADDocument, block: GroupDef, scale = 1): EntitySnapshot[] {
   const members = blockMembers(doc, block);
   if (members.length === 0) return [];
   const clones = members.map((e) => e.duplicate());
@@ -94,6 +94,9 @@ export function captureBlock(doc: CADDocument, block: GroupDef): EntitySnapshot[
   const a = block.angle ?? 0;
   if (a !== 0) applyRotate(clones, o.x, o.y, -a);
   if (o.x !== 0 || o.y !== 0) for (const c of clones) c.translate({ x: -o.x, y: -o.y });
+  // Un-scale so the definition is canonical: a linked instance's members are baked
+  // at `scale` in world, but the definition stores unscaled local geometry.
+  if (scale !== 1) applyScale(clones, 0, 0, 1 / scale, 1 / scale);
   return clones.map((c) => {
     c.selected = false;
     return { ...entityToSnapshot(c), selected: false };
@@ -114,27 +117,45 @@ export interface InsertBlockOptions {
  * about the origin, rotate, then translate. The caller freezes them into a block
  * (or leaves them loose) — instantiation itself writes no group.
  */
+/**
+ * Revive a definition's member snapshots as fresh entities, transformed by the
+ * requested scale → rotation → translation. Pure: writes no document state, so
+ * both {@link instantiateBlock} and {@link rematerializeInstances} share it.
+ */
+export function materializeMembers(
+  entities: EntitySnapshot[],
+  opts: InsertBlockOptions,
+): Entity[] {
+  const scale = opts.scale && opts.scale > 0 ? opts.scale : 1;
+  const angle = opts.angle ?? 0;
+  const out: Entity[] = [];
+  for (const es of entities) {
+    // A library/definition block is not the document it came from: every revived
+    // member gets a fresh id so inserting twice cannot collide, and the stored
+    // ids (from some other document) never enter this one's id counters.
+    const e = entityFromSnapshot(es, nextId("ent"));
+    if (!e) continue;
+    out.push(e);
+  }
+  if (scale !== 1) applyScale(out, 0, 0, scale, scale);
+  if (angle !== 0) applyRotate(out, 0, 0, angle);
+  if (opts.origin.x !== 0 || opts.origin.y !== 0) {
+    for (const e of out) e.translate({ x: opts.origin.x, y: opts.origin.y });
+  }
+  return out;
+}
+
+/**
+ * Materialize a saved block into the document as fresh, selected entities: scale
+ * about the origin, rotate, then translate. The caller freezes them into a block
+ * (or leaves them loose) — instantiation itself writes no group.
+ */
 export function instantiateBlock(
   doc: CADDocument,
   def: { entities: EntitySnapshot[] },
   opts: InsertBlockOptions,
 ): Entity[] {
-  const scale = opts.scale && opts.scale > 0 ? opts.scale : 1;
-  const angle = opts.angle ?? 0;
-  const entities: Entity[] = [];
-  for (const es of def.entities) {
-    // A library block is not the document it came from: every revived member gets
-    // a fresh id so inserting twice cannot collide, and the stored ids (from some
-    // other document) never enter this one's id counters.
-    const e = entityFromSnapshot(es, nextId("ent"));
-    if (!e) continue;
-    entities.push(e);
-  }
-  if (scale !== 1) applyScale(entities, 0, 0, scale, scale);
-  if (angle !== 0) applyRotate(entities, 0, 0, angle);
-  if (opts.origin.x !== 0 || opts.origin.y !== 0) {
-    for (const e of entities) e.translate({ x: opts.origin.x, y: opts.origin.y });
-  }
+  const entities = materializeMembers(def.entities, opts);
   doc.clearSelection();
   for (const e of entities) {
     doc.entities.push(e);
@@ -156,6 +177,7 @@ export function insertBlockAsGroup(
 ): Entity[] {
   const entities = instantiateBlock(doc, def, opts);
   if (entities.length >= 2) {
+    const scale = opts.scale && opts.scale > 0 ? opts.scale : 1;
     doc.groups.push({
       id: nextId("blk"),
       name: def.name,
@@ -163,6 +185,7 @@ export function insertBlockAsGroup(
       rigid: true,
       origin: { ...opts.origin },
       angle: opts.angle ?? 0,
+      ...(scale !== 1 ? { scale } : {}),
     });
     doc.emitChange();
   }
@@ -192,6 +215,7 @@ export function insertLinkedBlock(
   const def = findOrAddDefinition(doc, libDef);
   const entities = instantiateBlock(doc, def, opts);
   if (entities.length >= 2) {
+    const scale = opts.scale && opts.scale > 0 ? opts.scale : 1;
     doc.groups.push({
       id: nextId("blk"),
       name: def.name,
@@ -200,8 +224,67 @@ export function insertLinkedBlock(
       origin: { ...opts.origin },
       angle: opts.angle ?? 0,
       definitionId: def.id,
+      ...(scale !== 1 ? { scale } : {}),
     });
     doc.emitChange();
   }
   return entities;
+}
+
+/**
+ * Re-materialize every linked instance of `definition` from its (updated) member
+ * snapshots. Each instance keeps its own origin/angle/scale; its old members are
+ * dropped and fresh members take their place. Any constraint/dimension/operation
+ * that referenced the dropped members is pruned (see CADDocument.pruneReferences).
+ */
+export function rematerializeInstances(doc: CADDocument, def: BlockDefinition): void {
+  const linked = doc.groups.filter((g) => g.definitionId === def.id);
+  if (linked.length === 0) return;
+  const removed = new Set(linked.flatMap((g) => g.entityIds));
+  doc.entities = doc.entities.filter((e) => !removed.has(e.id));
+  for (const g of linked) {
+    const members = materializeMembers(def.entities, {
+      origin: g.origin ?? { x: 0, y: 0 },
+      angle: g.angle ?? 0,
+      scale: g.scale ?? 1,
+    });
+    for (const m of members) doc.entities.push(m);
+    g.entityIds = members.map((m) => m.id);
+    g.rigid = true;
+  }
+  doc.pruneReferences();
+  doc.emitChange();
+}
+
+/**
+ * Finish editing a block (the shared finish for the Edit Block command and the
+ * design tree). A linked instance re-captures its edited members back into the
+ * shared definition and re-projects every instance; a plain block re-freezes with
+ * a fresh origin (bbox centre) and angle 0.
+ */
+export function finishBlockEdit(doc: CADDocument, blockId: string): void {
+  const blk = doc.groups.find((g) => g.id === blockId);
+  if (!blk) return;
+  if (blk.definitionId) {
+    const def = doc.blockDefinitions.find((d) => d.id === blk.definitionId);
+    if (def) {
+      def.entities = captureBlock(doc, blk, blk.scale ?? 1);
+      rematerializeInstances(doc, def);
+    }
+  } else if (blk.entityIds.length > 0) {
+    const members = blk.entityIds
+      .map((id) => doc.entities.find((e) => e.id === id))
+      .filter((e): e is Entity => e !== undefined);
+    const bounds = selectionBounds(members);
+    blk.rigid = true;
+    blk.angle = 0;
+    if (bounds) {
+      blk.origin = {
+        x: (bounds.min.x + bounds.max.x) / 2,
+        y: (bounds.min.y + bounds.max.y) / 2,
+      };
+    }
+  }
+  doc.editingBlockId = null;
+  doc.emitChange();
 }

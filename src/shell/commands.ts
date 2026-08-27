@@ -36,9 +36,9 @@
 import { selectionBounds } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
 import { findFeatureForEntities, GENERATORS } from "../generators/index";
-import { captureBlock, listBlocks, saveBlock } from "../model/blockLibrary";
+import { captureBlock, finishBlockEdit, listBlocks, saveBlock } from "../model/blockLibrary";
 import { type CADDocument, ORIGIN_ENTITY_ID } from "../model/document";
-import { type Entity, RasterImageEntity } from "../model/entities";
+import { RasterImageEntity } from "../model/entities";
 import { nextId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
@@ -409,24 +409,8 @@ export const EDIT_COMMANDS: EditCommand[] = [
     run: (ctx) => {
       const editingId = ctx.doc.editingBlockId;
       if (editingId) {
-        const blk = ctx.doc.groups.find((g) => g.id === editingId);
         ctx.pushHistory();
-        if (blk && blk.entityIds.length > 0) {
-          const members = blk.entityIds
-            .map((id) => ctx.doc.entities.find((e) => e.id === id))
-            .filter((e): e is Entity => e !== undefined);
-          const bounds = selectionBounds(members);
-          blk.rigid = true;
-          blk.angle = 0;
-          if (bounds) {
-            blk.origin = {
-              x: (bounds.min.x + bounds.max.x) / 2,
-              y: (bounds.min.y + bounds.max.y) / 2,
-            };
-          }
-        }
-        ctx.doc.editingBlockId = null;
-        ctx.doc.emitChange();
+        finishBlockEdit(ctx.doc, editingId);
         return;
       }
       const selectedIds = new Set(ctx.doc.selected.map((e) => e.id));

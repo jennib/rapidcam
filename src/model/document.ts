@@ -568,6 +568,9 @@ export interface GroupDef {
   angle?: number;
   /** When set, the block is a linked instance of this BlockDefinition id. */
   definitionId?: string;
+  /** Insert-time uniform scale factor (bake-on-scale). Default 1; used to
+   *  re-materialize linked instances from their definition. Not a solver DOF. */
+  scale?: number;
 }
 
 /**
@@ -1483,7 +1486,7 @@ export class CADDocument {
   }
 
   /** Drop constraints/dimensions/point-selections/patterns that reference removed entities. */
-  private pruneReferences(): void {
+  pruneReferences(): void {
     const ids = new Set(this.entities.map((e) => e.id));
     // STOCK_ENTITY_ID is never in `this.entities` (see its doc comment) — it's
     // resolved on demand, not removable, so a dimension anchored to it is never
@@ -2050,6 +2053,7 @@ export class CADDocument {
         ...(g.origin ? { origin: { ...g.origin } } : {}),
         ...(g.angle !== undefined ? { angle: g.angle } : {}),
         ...(g.definitionId ? { definitionId: g.definitionId } : {}),
+        ...(g.scale !== undefined ? { scale: g.scale } : {}),
       })),
       blockDefinitions: this.blockDefinitions.map(cloneBlockDefinition),
       features: this.features.map((f) => ({
@@ -2195,6 +2199,7 @@ export class CADDocument {
           ...(g.origin ? { origin: { ...g.origin } } : {}),
           ...(g.angle !== undefined ? { angle: g.angle } : {}),
           ...(g.definitionId ? { definitionId: g.definitionId } : {}),
+          ...(g.scale !== undefined ? { scale: g.scale } : {}),
         }))
       : [];
     this.blockDefinitions = s.blockDefinitions ? s.blockDefinitions.map(cloneBlockDefinition) : [];

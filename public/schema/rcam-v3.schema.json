@@ -229,6 +229,11 @@
         "definitionId": {
           "type": "string",
           "description": "Id of the linked block definition this instance references, when it is one."
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Insert-time uniform scale factor (bake-on-scale). Default 1; used to re-materialize linked instances from their definition."
         }
       }
     },
