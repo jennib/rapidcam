@@ -30,6 +30,7 @@ import {
   type CADDocument,
   docGeo,
   isStockRef,
+  refsAnchorBlockBbox,
   STOCK_ENTITY_ID,
   stockEdgeSegments,
   stockRefEntity,
@@ -625,6 +626,12 @@ export class DimensionTool implements Tool {
     if (dup) {
       dim.driving = false;
       ctx.notify("Already dimensioned — added for reference only");
+    } else if (refsAnchorBlockBbox(ctx.doc, dim.points)) {
+      // A bbox point (not `origin`) can't drive a block: θ is free, so the
+      // solver would satisfy the dimension by rotating the block. Only `origin`
+      // (the rotation pivot) can drive the block's position without rotating it.
+      dim.driving = false;
+      ctx.notify("Block dimensions drive from the block's origin — bbox points measure only");
     } else if (ctx.currentDof() < 1) {
       // Sketch is fully or already over-constrained — add as reference only.
       dim.driving = false;
