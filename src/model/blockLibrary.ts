@@ -17,6 +17,7 @@ import type { Vec2 } from "../core/vec2";
 import {
   entityFromSnapshot,
   entityToSnapshot,
+  type BlockDefinition,
   type CADDocument,
   type EntitySnapshot,
   type GroupDef,
@@ -115,7 +116,7 @@ export interface InsertBlockOptions {
  */
 export function instantiateBlock(
   doc: CADDocument,
-  def: BlockDef,
+  def: { entities: EntitySnapshot[] },
   opts: InsertBlockOptions,
 ): Entity[] {
   const scale = opts.scale && opts.scale > 0 ? opts.scale : 1;
@@ -162,6 +163,43 @@ export function insertBlockAsGroup(
       rigid: true,
       origin: { ...opts.origin },
       angle: opts.angle ?? 0,
+    });
+    doc.emitChange();
+  }
+  return entities;
+}
+
+/** Find the linked definition in the document, or add it (id from the library). */
+function findOrAddDefinition(doc: CADDocument, libDef: BlockDef): BlockDefinition {
+  const existing = doc.blockDefinitions.find((d) => d.id === libDef.id);
+  if (existing) return existing;
+  const def: BlockDefinition = { id: libDef.id, name: libDef.name, entities: libDef.entities };
+  doc.blockDefinitions.push(def);
+  return def;
+}
+
+/**
+ * Insert a saved block as a LINKED instance: its definition is stored in the
+ * document (durable in the .rcam) and the new group carries `definitionId`, so
+ * two inserts of the same library block share one definition. This is the data
+ * model behind "edit the definition, update every instance".
+ */
+export function insertLinkedBlock(
+  doc: CADDocument,
+  libDef: BlockDef,
+  opts: InsertBlockOptions,
+): Entity[] {
+  const def = findOrAddDefinition(doc, libDef);
+  const entities = instantiateBlock(doc, def, opts);
+  if (entities.length >= 2) {
+    doc.groups.push({
+      id: nextId("blk"),
+      name: def.name,
+      entityIds: entities.map((e) => e.id),
+      rigid: true,
+      origin: { ...opts.origin },
+      angle: opts.angle ?? 0,
+      definitionId: def.id,
     });
     doc.emitChange();
   }

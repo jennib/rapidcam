@@ -50,6 +50,8 @@ export interface RcamFile {
   /** Optional job metadata (job/revision/notes). Omitted when all fields empty. */
   metadata?: { job?: string; revision?: string; notes?: string };
   groups?: unknown[];
+  /** Linked block definitions (Phase 2b). Omitted when none. */
+  blockDefinitions?: unknown[];
   /** Parametric generator features (re-editable). Omitted when none. */
   features?: unknown[];
   layers?: unknown[];
@@ -245,6 +247,12 @@ export function serializeDoc(doc: CADDocument, name: string): RcamFile {
   // The file describes a design, not an editor session: drop the transient
   // `selected` flag from every entity (selection/mode are not persisted).
   const entities = snap.entities.map(({ selected: _s, ...rest }) => rest);
+  // Definitions' members are geometry, not selection — strip `selected` here too,
+  // so the file matches the schema (whose entity defs omit the field).
+  const blockDefinitions = (snap.blockDefinitions ?? []).map((d) => ({
+    ...d,
+    entities: d.entities.map(({ selected: _s, ...rest }) => rest),
+  }));
   return {
     version: RCAM_VERSION,
     name,
@@ -271,6 +279,7 @@ export function serializeDoc(doc: CADDocument, name: string): RcamFile {
       : {}),
     ...(cleanMetadata(doc.metadata) ? { metadata: cleanMetadata(doc.metadata)! } : {}),
     groups: snap.groups as unknown[],
+    ...(blockDefinitions.length ? { blockDefinitions: blockDefinitions as unknown[] } : {}),
     ...(snap.features?.length ? { features: snap.features as unknown[] } : {}),
     layers: snap.layers as unknown[],
     activeLayerId: snap.activeLayerId,
@@ -337,6 +346,7 @@ export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
     operations: normalizeOperations(file.operations) as DocSnapshot["operations"],
     tools: file.tools as DocSnapshot["tools"],
     groups: file.groups as DocSnapshot["groups"],
+    blockDefinitions: file.blockDefinitions as DocSnapshot["blockDefinitions"],
     features: file.features as DocSnapshot["features"],
     layers: file.layers as DocSnapshot["layers"],
     activeLayerId: file.activeLayerId,
