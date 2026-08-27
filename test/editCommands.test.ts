@@ -296,6 +296,22 @@ describe("runCommand", () => {
     expect(doc.groups).toHaveLength(1);
   });
 
+  test("Make Block refuses while editing a block", () => {
+    const doc = docWithSelection(2);
+    doc.groups.push({
+      id: "b1",
+      name: "",
+      entityIds: doc.selected.map((e) => e.id),
+      rigid: false, // a block mid-edit is temporarily non-rigid
+      origin: { x: 0, y: 0 },
+      angle: 0,
+    });
+    doc.editingBlockId = "b1";
+    expect(command("make-block").enabled?.(ctxFor(doc))).toBe(false);
+    runCommand(command("make-block"), ctxFor(doc));
+    expect(doc.groups).toHaveLength(1);
+  });
+
   test("Make Block freezes the selection into a rigid block", () => {
     const doc = docWithSelection(2);
     runCommand(command("make-block"), ctxFor(doc));

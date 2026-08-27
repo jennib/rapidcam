@@ -238,6 +238,13 @@ const hasSelection = (ctx: CommandContext): boolean => ctx.doc.selected.length >
 const hasBlockSelection = (ctx: CommandContext): boolean =>
   ctx.doc.selected.some((e) => ctx.doc.groupOf(e.id)?.rigid === true);
 
+/** Whether any selected entity is already in a block — rigid, or the block being edited. */
+const selectionInBlock = (ctx: CommandContext): boolean =>
+  ctx.doc.selected.some((e) => {
+    const g = ctx.doc.groupOf(e.id);
+    return g?.rigid === true || (g !== null && g.id === ctx.doc.editingBlockId);
+  });
+
 // --- the table ---------------------------------------------------------------
 
 export const EDIT_COMMANDS: EditCommand[] = [
@@ -374,15 +381,15 @@ export const EDIT_COMMANDS: EditCommand[] = [
     label: "Make Block",
     bindings: [{ key: "g", ctrl: true }],
     visible: hasSelection,
-    enabled: (ctx) => ctx.doc.selected.length >= 2 && !hasBlockSelection(ctx),
+    enabled: (ctx) => ctx.doc.selected.length >= 2 && !selectionInBlock(ctx),
     why: (ctx) =>
       ctx.doc.selected.length < 2
         ? "Select at least two objects to make a block"
-        : "Selection is already a block",
+        : "Selection is already part of a block",
     run: (ctx) => {
       // Guarded here, not only by `enabled`, so a direct run can never build a
-      // degenerate one-entity block or an overlapping block.
-      if (ctx.doc.selected.length < 2 || hasBlockSelection(ctx)) return;
+      // degenerate one-entity block, an overlapping block, or one while editing.
+      if (ctx.doc.selected.length < 2 || selectionInBlock(ctx)) return;
       const bounds = selectionBounds(ctx.doc.selected);
       if (!bounds) return;
       ctx.pushHistory();
