@@ -36,6 +36,7 @@
 import { selectionBounds } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
 import { findFeatureForEntities, GENERATORS } from "../generators/index";
+import { captureBlock, listBlocks, saveBlock } from "../model/blockLibrary";
 import { type CADDocument, ORIGIN_ENTITY_ID } from "../model/document";
 import { type Entity, RasterImageEntity } from "../model/entities";
 import { nextId } from "../model/ids";
@@ -44,8 +45,10 @@ import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
 import { explodeSelected } from "../tools/explodeCommand";
 import { joinSelected } from "../tools/joinCommand";
 import { openCircArrayDialog, openRectArrayDialog } from "../ui/arrayDialogs";
+import { openBlockLibraryDialog } from "../ui/blockLibraryDialog";
 import { openGeneratorDialog } from "../ui/generatorDialog";
 import { openImageTraceDialog } from "../ui/imageTraceDialog";
+import { promptDialog } from "../ui/modal";
 import { openCircularPatternDialog, openLinearPatternDialog } from "../ui/patternDialogs";
 import { toast } from "../ui/toast";
 import type { PreviewShape } from "../view/overlay";
@@ -483,6 +486,50 @@ export const EDIT_COMMANDS: EditCommand[] = [
       ctx.doc.emitChange();
     },
   },
+  {
+    id: "save-block",
+    label: "Save Block to Library",
+    visible: hasBlockSelection,
+    enabled: hasBlockSelection,
+    why: () => "Select a block to save to the library",
+    run: async (ctx) => {
+      const selectedIds = new Set(ctx.doc.selected.map((e) => e.id));
+      const blk = ctx.doc.groups.find(
+        (g) => g.rigid === true && g.entityIds.some((id) => selectedIds.has(id)),
+      );
+      if (!blk) return;
+      const members = captureBlock(ctx.doc, blk);
+      if (members.length === 0) {
+        ctx.flash("That block has no members to save");
+        return;
+      }
+      const name = await promptDialog({
+        title: "Save Block to Library",
+        label: "Block name",
+        initial: blk.name || undefined,
+        placeholder: "e.g. Mounting bracket",
+      });
+      if (name === null) return; // cancelled
+      saveBlock(name, members);
+      ctx.flash(`Saved "${name.trim() || "Block"}" to the library`);
+    },
+  },
+  {
+    id: "insert-block",
+    label: "Insert Block…",
+    visible: () => listBlocks().length > 0,
+    enabled: () => listBlocks().length > 0,
+    why: () => "The block library is empty — save a block first",
+    run: (ctx) => {
+      const origin =
+        ctx.pointerWorld ?? { x: ctx.doc.canvas.width / 2, y: ctx.doc.canvas.height / 2 };
+      openBlockLibraryDialog(
+        ctx.doc,
+        { origin, begin: () => ctx.pushHistory() },
+        () => ctx.solve(),
+      );
+    },
+  },
   ...centerCommands(),
   {
     id: "linear-pattern",
@@ -653,6 +700,8 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   "edit-block",
   "remove-from-block",
   "explode-block",
+  "save-block",
+  "insert-block",
   "trace-image",
   SEP,
   "linear-pattern",
@@ -678,6 +727,8 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   "edit-block",
   "remove-from-block",
   "explode-block",
+  "save-block",
+  "insert-block",
   "trace-image",
   "toggle-construction",
   SEP,

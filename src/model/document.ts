@@ -662,7 +662,7 @@ export function defaultLayer(): LayerDef {
  * new one can't be added to seven of the eight shapes and silently dropped from
  * the eighth. Mirrored by the published schema — see public/schema/rcam-v3.schema.json.
  */
-interface EntitySnapshotCommon {
+export interface EntitySnapshotCommon {
   id: string;
   selected: boolean;
   isConstruction: boolean;
@@ -680,7 +680,7 @@ interface EntitySnapshotCommon {
   fixtureHeight?: number;
 }
 
-type EntitySnapshot = EntitySnapshotCommon &
+export type EntitySnapshot = EntitySnapshotCommon &
   (
     | { type: "line"; a: Vec2; b: Vec2 }
     // A point is a real entity, not an annotation: it snaps (NODE, in AutoCAD's
@@ -773,6 +773,236 @@ function entityCommon(e: Entity): EntitySnapshotCommon {
     ...(e.locked ? { locked: true } : {}),
     ...(e.fixtureHeight !== undefined ? { fixtureHeight: e.fixtureHeight } : {}),
   };
+}
+
+/**
+ * Serialize one entity to its persisted form. Extracted from `snapshot()` so the
+ * block library can store a block's members without a whole document; the
+ * round-trip test pins it against {@link entityFromSnapshot}.
+ *
+ * Dispatched on `e.type`, not a chain of `instanceof`. The difference is the
+ * `default` below: TypeScript can narrow this union to `never` once every member
+ * is handled, but it cannot subtract subclasses from a base-class type, so an
+ * instanceof chain can only ever END in a guess. This one used to end in
+ * `e as PolylineEntity` — see unhandledEntity for what that cost.
+ */
+export function entityToSnapshot(e: Entity): EntitySnapshot {
+  switch (e.type) {
+    case "line": {
+      const le = e as LineEntity;
+      return { type: "line", a: { ...le.a }, b: { ...le.b }, ...entityCommon(le) };
+    }
+    case "point": {
+      const pt = e as PointEntity;
+      return { type: "point", pos: { ...pt.pos }, ...entityCommon(pt) };
+    }
+    case "circle": {
+      const ce = e as CircleEntity;
+      return {
+        type: "circle",
+        center: { ...ce.center },
+        radius: ce.radius,
+        ...entityCommon(ce),
+      };
+    }
+    case "rectangle": {
+      const re = e as RectEntity;
+      return {
+        type: "rectangle",
+        p0: { ...re.p0 },
+        p1: { ...re.p1 },
+        // The ASKED-FOR radii, not the clamped ones: a rectangle that is
+        // momentarily too small for its corners must reopen with them intact
+        // (see RectEntity.effectiveCornerRadii).
+        ...(re.cornerRadii.some((r) => r > 0)
+          ? { cornerRadii: [...re.cornerRadii], cornerType: re.cornerType }
+          : {}),
+        ...entityCommon(re),
+      };
+    }
+    case "arc": {
+      const ae = e as ArcEntity;
+      return {
+        type: "arc",
+        center: { ...ae.center },
+        radius: ae.radius,
+        startAngle: ae.startAngle,
+        endAngle: ae.endAngle,
+        ...entityCommon(ae),
+      };
+    }
+    case "bezier": {
+      const be = e as BezierEntity;
+      return {
+        type: "bezier",
+        p0: { ...be.p0 },
+        p1: { ...be.p1 },
+        p2: { ...be.p2 },
+        p3: { ...be.p3 },
+        ...entityCommon(be),
+      };
+    }
+    case "text": {
+      const te = e as TextEntity;
+      return {
+        type: "text",
+        text: te.text,
+        fontId: te.fontId,
+        sizeMM: te.sizeMM,
+        position: { ...te.position },
+        angle: te.angle,
+        ...entityCommon(te),
+      };
+    }
+    case "image": {
+      const ie = e as RasterImageEntity;
+      return {
+        type: "image",
+        imageId: ie.imageId,
+        position: { ...ie.position },
+        widthMM: ie.widthMM,
+        heightMM: ie.heightMM,
+        angle: ie.angle,
+        flipX: ie.flipX,
+        flipY: ie.flipY,
+        aspectLocked: ie.aspectLocked,
+        ...(ie.constraintResize ? { constraintResize: true } : {}),
+        ...(ie.constraintRotate ? { constraintRotate: true } : {}),
+        ...entityCommon(ie),
+      };
+    }
+    case "polyline": {
+      const pe = e as PolylineEntity;
+      return {
+        type: "polyline",
+        points: pe.points.map((p) => ({ ...p })),
+        vertexIds: [...pe.vertexIds],
+        closed: pe.closed,
+        ...(pe.polygon
+          ? { polygon: { ...pe.polygon, center: { ...pe.polygon.center } } }
+          : {}),
+        ...(pe.cornerRadii.size > 0
+          ? {
+              cornerRadii: Object.fromEntries(pe.cornerRadii),
+              cornerType: pe.cornerType,
+            }
+          : {}),
+        ...entityCommon(pe),
+      };
+    }
+    default:
+      return unhandledEntity(e.type);
+  }
+}
+
+/**
+ * Rebuild one entity from its persisted form. Extracted from `restore()` so the
+ * block library can materialise stored members. Returns undefined for the WCS
+ * origin (which never reaches a snapshot and is rebuilt by `restore`).
+ *
+ * Applies the geometry-independent fields (`selected`, `isConstruction`, layer,
+ * name, visibility, lock, fixture height). Does NOT reconcile the id counter
+ * (`restore` and the block library do that at their own call sites) and does NOT
+ * migrate legacy image formulas (a `restore`-only concern).
+ */
+export function entityFromSnapshot(es: EntitySnapshot, freshId?: string): Entity | undefined {
+  const id = freshId ?? es.id;
+  let e: Entity;
+  switch (es.type) {
+    case "line":
+      e = new LineEntity({ ...es.a }, { ...es.b }, id);
+      break;
+    case "point":
+      if (es.id === ORIGIN_ENTITY_ID) return undefined;
+      e = new PointEntity({ ...es.pos }, id);
+      break;
+    case "circle":
+      e = new CircleEntity({ ...es.center }, es.radius, id);
+      break;
+    case "rectangle": {
+      const rect = new RectEntity({ ...es.p0 }, { ...es.p1 }, id);
+      // Tolerant of a hand-authored file: the schema says four numbers, but
+      // a short, long or junk-filled array loads as far as it makes sense
+      // rather than throwing or producing NaN geometry.
+      if (es.cornerRadii) {
+        rect.cornerRadii = [0, 1, 2, 3].map((i) => {
+          const v = es.cornerRadii?.[i];
+          return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
+        }) as [number, number, number, number];
+      }
+      if (es.cornerType && CORNER_TYPES.includes(es.cornerType)) rect.cornerType = es.cornerType;
+      e = rect;
+      break;
+    }
+    case "polyline": {
+      const pl = new PolylineEntity(
+        es.points.map((p) => ({ ...p })),
+        es.closed,
+        id,
+        es.vertexIds,
+      );
+      if (es.polygon) pl.polygon = { ...es.polygon, center: { ...es.polygon.center } };
+      // Tolerant of a hand-authored file, as the rectangle branch is: a key
+      // naming no vertex, or a junk value, is dropped rather than throwing
+      // or producing NaN geometry.
+      if (es.cornerRadii) {
+        for (const [vid, v] of Object.entries(es.cornerRadii)) {
+          if (
+            typeof v === "number" &&
+            Number.isFinite(v) &&
+            v > 0 &&
+            pl.vertexIds.includes(vid)
+          )
+            pl.cornerRadii.set(vid, v);
+        }
+      }
+      if (es.cornerType && CORNER_TYPES.includes(es.cornerType)) pl.cornerType = es.cornerType;
+      e = pl;
+      break;
+    }
+    case "arc":
+      e = new ArcEntity({ ...es.center }, es.radius, es.startAngle, es.endAngle, id);
+      break;
+    case "bezier":
+      e = new BezierEntity({ ...es.p0 }, { ...es.p1 }, { ...es.p2 }, { ...es.p3 }, id);
+      break;
+    case "text":
+      e = new TextEntity(es.text, es.fontId, es.sizeMM, { ...es.position }, es.angle, id);
+      break;
+    case "image":
+      e = new RasterImageEntity(
+        es.imageId,
+        { ...es.position },
+        es.widthMM,
+        es.heightMM,
+        es.angle,
+        es.flipX ?? false,
+        es.flipY ?? false,
+        id,
+      );
+      (e as RasterImageEntity).aspectLocked = es.aspectLocked ?? true;
+      // Coerced, not trusted: applyFile doesn't schema-validate, so a
+      // hand-written/generated .rcam could carry anything here. Absent or
+      // non-true means the image stays rigid.
+      (e as RasterImageEntity).constraintResize = es.constraintResize === true;
+      (e as RasterImageEntity).constraintRotate = es.constraintRotate === true;
+      break;
+    default:
+      // A type this build does not know — a hand- or AI-authored file with a typo,
+      // or one written by a later RapidCAM. `restore` drops and reports it.
+      return undefined;
+  }
+  e.selected = es.selected ?? false;
+  e.isConstruction = es.isConstruction ?? false;
+  e.layerId = es.layerId ?? DEFAULT_LAYER_ID;
+  e.name = es.name || undefined;
+  e.visible = es.visible !== false;
+  e.locked = es.locked === true;
+  e.fixtureHeight =
+    typeof es.fixtureHeight === "number" && es.fixtureHeight > 0 && Number.isFinite(es.fixtureHeight)
+      ? es.fixtureHeight
+      : undefined;
+  return e;
 }
 
 export interface DocSnapshot {
@@ -1749,120 +1979,7 @@ export class CADDocument {
     return {
       entities: this.entities
         .filter((e) => e.id !== ORIGIN_ENTITY_ID)
-        .map((e): EntitySnapshot => {
-          // Dispatched on `e.type`, not a chain of `instanceof`. The difference
-          // is the `default` below: TypeScript can narrow this union to `never`
-          // once every member is handled, but it cannot subtract subclasses from
-          // a base-class type, so an instanceof chain can only ever END in a
-          // guess. This one used to end in `e as PolylineEntity` — see
-          // unhandledEntity for what that cost.
-          switch (e.type) {
-            case "line": {
-              const le = e as LineEntity;
-              return { type: "line", a: { ...le.a }, b: { ...le.b }, ...entityCommon(le) };
-            }
-            case "point": {
-              const pt = e as PointEntity;
-              return { type: "point", pos: { ...pt.pos }, ...entityCommon(pt) };
-            }
-            case "circle": {
-              const ce = e as CircleEntity;
-              return {
-                type: "circle",
-                center: { ...ce.center },
-                radius: ce.radius,
-                ...entityCommon(ce),
-              };
-            }
-            case "rectangle": {
-              const re = e as RectEntity;
-              return {
-                type: "rectangle",
-                p0: { ...re.p0 },
-                p1: { ...re.p1 },
-                // The ASKED-FOR radii, not the clamped ones: a rectangle that is
-                // momentarily too small for its corners must reopen with them
-                // intact (see RectEntity.effectiveCornerRadii).
-                ...(re.cornerRadii.some((r) => r > 0)
-                  ? { cornerRadii: [...re.cornerRadii], cornerType: re.cornerType }
-                  : {}),
-                ...entityCommon(re),
-              };
-            }
-            case "arc": {
-              const ae = e as ArcEntity;
-              return {
-                type: "arc",
-                center: { ...ae.center },
-                radius: ae.radius,
-                startAngle: ae.startAngle,
-                endAngle: ae.endAngle,
-                ...entityCommon(ae),
-              };
-            }
-            case "bezier": {
-              const be = e as BezierEntity;
-              return {
-                type: "bezier",
-                p0: { ...be.p0 },
-                p1: { ...be.p1 },
-                p2: { ...be.p2 },
-                p3: { ...be.p3 },
-                ...entityCommon(be),
-              };
-            }
-            case "text": {
-              const te = e as TextEntity;
-              return {
-                type: "text",
-                text: te.text,
-                fontId: te.fontId,
-                sizeMM: te.sizeMM,
-                position: { ...te.position },
-                angle: te.angle,
-                ...entityCommon(te),
-              };
-            }
-            case "image": {
-              const ie = e as RasterImageEntity;
-              return {
-                type: "image",
-                imageId: ie.imageId,
-                position: { ...ie.position },
-                widthMM: ie.widthMM,
-                heightMM: ie.heightMM,
-                angle: ie.angle,
-                flipX: ie.flipX,
-                flipY: ie.flipY,
-                aspectLocked: ie.aspectLocked,
-                ...(ie.constraintResize ? { constraintResize: true } : {}),
-                ...(ie.constraintRotate ? { constraintRotate: true } : {}),
-                ...entityCommon(ie),
-              };
-            }
-            case "polyline": {
-              const pe = e as PolylineEntity;
-              return {
-                type: "polyline",
-                points: pe.points.map((p) => ({ ...p })),
-                vertexIds: [...pe.vertexIds],
-                closed: pe.closed,
-                ...(pe.polygon
-                  ? { polygon: { ...pe.polygon, center: { ...pe.polygon.center } } }
-                  : {}),
-                ...(pe.cornerRadii.size > 0
-                  ? {
-                      cornerRadii: Object.fromEntries(pe.cornerRadii),
-                      cornerType: pe.cornerType,
-                    }
-                  : {}),
-                ...entityCommon(pe),
-              };
-            }
-            default:
-              return unhandledEntity(e.type);
-          }
-        }),
+        .map((e) => entityToSnapshot(e)),
       constraints: this.constraints.map((c) => ({
         id: c.id,
         type: c.type,
@@ -1939,138 +2056,29 @@ export class CADDocument {
     // Legacy image direct-drive formulas (widthExpr/heightExpr/angleExpr) migrated
     // to scalar bindings during entity restore; merged into `bindings` below.
     const legacyImageBindings: ScalarBinding[] = [];
+    for (const es of s.entities) {
+      if (es.type === "image") {
+        const mig: [string | undefined, string, number][] = [
+          [es.widthExpr, "w", 1],
+          [es.heightExpr, "h", 1],
+          [es.angleExpr, "angle", Math.PI / 180],
+        ];
+        for (const [expr, key, scale] of mig) {
+          if (expr)
+            legacyImageBindings.push({
+              id: nextId("bind"),
+              entityId: es.id,
+              scalarKey: key,
+              expr,
+              ...(scale !== 1 ? { scale } : {}),
+            });
+        }
+      }
+    }
     this.entities = s.entities
       .map((es): Entity | undefined => {
-        let e: Entity;
-        switch (es.type) {
-          case "line": {
-            e = new LineEntity({ ...es.a }, { ...es.b }, es.id);
-            break;
-          }
-          case "point": {
-            // The WCS origin is NOT restored here — it never reaches a snapshot
-            // (filtered by id) and is rebuilt unconditionally further down, so a
-            // file that somehow carries one would otherwise produce two.
-            if (es.id === ORIGIN_ENTITY_ID) return undefined;
-            e = new PointEntity({ ...es.pos }, es.id);
-            break;
-          }
-          case "circle": {
-            e = new CircleEntity({ ...es.center }, es.radius, es.id);
-            break;
-          }
-          case "rectangle": {
-            const rect = new RectEntity({ ...es.p0 }, { ...es.p1 }, es.id);
-            // Tolerant of a hand-authored file: the schema says four numbers, but
-            // a short, long or junk-filled array loads as far as it makes sense
-            // rather than throwing or producing NaN geometry.
-            if (es.cornerRadii) {
-              rect.cornerRadii = [0, 1, 2, 3].map((i) => {
-                const v = es.cornerRadii?.[i];
-                return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
-              }) as [number, number, number, number];
-            }
-            if (es.cornerType && CORNER_TYPES.includes(es.cornerType))
-              rect.cornerType = es.cornerType;
-            e = rect;
-            break;
-          }
-          case "polyline": {
-            const pl = new PolylineEntity(
-              es.points.map((p) => ({ ...p })),
-              es.closed,
-              es.id,
-              es.vertexIds,
-            );
-            if (es.polygon) pl.polygon = { ...es.polygon, center: { ...es.polygon.center } };
-            // Tolerant of a hand-authored file, as the rectangle branch is: a key
-            // naming no vertex, or a junk value, is dropped rather than throwing
-            // or producing NaN geometry.
-            if (es.cornerRadii) {
-              for (const [vid, v] of Object.entries(es.cornerRadii)) {
-                if (
-                  typeof v === "number" &&
-                  Number.isFinite(v) &&
-                  v > 0 &&
-                  pl.vertexIds.includes(vid)
-                )
-                  pl.cornerRadii.set(vid, v);
-              }
-            }
-            if (es.cornerType && CORNER_TYPES.includes(es.cornerType))
-              pl.cornerType = es.cornerType;
-            e = pl;
-            break;
-          }
-          case "arc": {
-            e = new ArcEntity({ ...es.center }, es.radius, es.startAngle, es.endAngle, es.id);
-            break;
-          }
-          case "bezier": {
-            e = new BezierEntity({ ...es.p0 }, { ...es.p1 }, { ...es.p2 }, { ...es.p3 }, es.id);
-            break;
-          }
-          case "text": {
-            e = new TextEntity(es.text, es.fontId, es.sizeMM, { ...es.position }, es.angle, es.id);
-            break;
-          }
-          case "image": {
-            e = new RasterImageEntity(
-              es.imageId,
-              { ...es.position },
-              es.widthMM,
-              es.heightMM,
-              es.angle,
-              es.flipX ?? false,
-              es.flipY ?? false,
-              es.id,
-            );
-            (e as RasterImageEntity).aspectLocked = es.aspectLocked ?? true;
-            // Coerced, not trusted: applyFile doesn't schema-validate, so a
-            // hand-written/generated .rcam could carry anything here. Absent or
-            // non-true means the image stays rigid.
-            (e as RasterImageEntity).constraintResize = es.constraintResize === true;
-            (e as RasterImageEntity).constraintRotate = es.constraintRotate === true;
-            // Migrate legacy direct-drive image formulas (widthExpr/heightExpr/angleExpr,
-            // pre-unification) to the general scalar-binding channel.
-            const mig: [string | undefined, string, number][] = [
-              [es.widthExpr, "w", 1],
-              [es.heightExpr, "h", 1],
-              [es.angleExpr, "angle", Math.PI / 180],
-            ];
-            for (const [expr, key, scale] of mig) {
-              if (expr)
-                legacyImageBindings.push({
-                  id: nextId("bind"),
-                  entityId: es.id,
-                  scalarKey: key,
-                  expr,
-                  ...(scale !== 1 ? { scale } : {}),
-                });
-            }
-            break;
-          }
-        }
-        if (e) {
-          updateCounter(e.id);
-          e.selected = es.selected ?? false;
-          e.isConstruction = es.isConstruction ?? false;
-          e.layerId = es.layerId ?? DEFAULT_LAYER_ID;
-          e.name = es.name || undefined;
-          // Absent = the default, so a pre-design-tree file loads fully visible
-          // and unlocked. Coerced rather than trusted: applyFile doesn't
-          // schema-validate (see the image branch above).
-          e.visible = es.visible !== false;
-          e.locked = es.locked === true;
-          // Only a positive, finite number is a height; anything else means
-          // "inherit the layer", which is what every pre-per-clamp file says.
-          e.fixtureHeight =
-            typeof es.fixtureHeight === "number" &&
-            es.fixtureHeight > 0 &&
-            Number.isFinite(es.fixtureHeight)
-              ? es.fixtureHeight
-              : undefined;
-        }
+        const e = entityFromSnapshot(es);
+        if (e) updateCounter(e.id);
         // Geometry that is not a number cannot be drawn, measured or cut, and it
         // does not stay in its own lane: a NaN coordinate becomes a NaN residual
         // and the whole document stops converging, which the status bar then
