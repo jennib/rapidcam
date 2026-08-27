@@ -1,6 +1,7 @@
 # Rigid Blocks (solver-aware grouping) — Design Plan
 
-Status: **proposal — not implemented**. Last reviewed: 2026-08-26.
+Status: **Phase 0, 1, 1.5 and 2a shipped** (2026-08-26). Phase 2b (linked
+instances) and 2c (block-level dimensioning) remain — see §9.
 
 ## 1. Motivation
 
@@ -189,20 +190,42 @@ compounds floating-point drift.
 
 ## 9. Phasing
 
-- **Phase 0 — findability only (no solver change, ~1–2 days).** Surface
-  Make/Edit/Remove/Explode for the *existing* loose group in Edit menu, context
-  menu, shortcuts, and design tree. Closes the discoverability gap immediately.
+- **Phase 0 — findability only (no solver change, ~1–2 days). ✅ SHIPPED (#130).**
+  Surface Make/Edit/Remove/Explode for the *existing* loose group in Edit menu,
+  context menu, shortcuts, and design tree. Closes the discoverability gap.
 
-- **Phase 1 — Blocks.** `rigid`/`origin`/`angle` + schema; solver transform
-  variables + `Geo` resolver + boundary rules + partitioning; transform tools
-  update the block; Make/Explode/Remove; tests + a benchmark showing the
-  400-segment chain solves in O(#blocks + outside).
+- **Phase 1 — Blocks. ✅ SHIPPED (#131, #132).** `rigid`/`origin`/`angle` + schema;
+  solver transform variables + `Geo` resolver + boundary rules + partitioning;
+  transform tools update the block; Make/Explode/Remove; tests + a benchmark
+  showing the 400-segment chain solves in O(#blocks + outside).
 
-- **Phase 1.5 — Edit Block.** Enter/exit block space (render, selection, tools,
-  solver all in local space). The hardest UX piece; ships after Make/Explode/Remove.
+- **Phase 1.5 — Edit Block. ✅ SHIPPED (#133).** Ships the §4.1 model: temporarily
+  unfreeze a block (members edit as loose entities), then re-freeze with a fresh
+  origin/angle. The §9 "render/selection/tools/solver all in block-local space"
+  variant is deferred — not needed for the §4.1 semantics.
 
-- **Phase 2 — later.** Reusable blocks (SolidWorks saved blocks / Fusion instances),
-  uniform scale as an explicit insert-time factor, block-level dimensioning.
+- **Phase 2 — reusable blocks.**
+
+  - **2a ✅ SHIPPED (#134).** Saved-block library (`src/model/blockLibrary.ts`) +
+    `Save Block to Library` / `Insert Block…`. Members are captured in a canonical
+    local frame (`captureBlock`) and re-materialised with a fresh id
+    (`entityFromSnapshot`, extracted from `CADDocument`). Insert-time **uniform
+    scale** is bake-on-scale (Q1); insertion copies geometry — the "saved block"
+    model, not yet a live instance.
+
+  - **2b — linked instances (Fusion "component").** Insert references a shared
+    block *definition* so editing the definition updates every instance. Not
+    started: needs a definition store in `.rcam` (schema change), instance →
+    definition indirection on `GroupDef`, and solver/serialization plumbing to
+    resolve a member through both the definition and the instance transform.
+
+  - **2c — block-level dimensioning.** Dimensions that anchor to a block as a
+    whole (its origin / bbox). Cross-boundary driving dimensions already work —
+    see `test/blockSolver.test.ts` ("a block translates as a rigid body under a
+    cross-boundary dimension"). The remaining surface is largely **reference**:
+    a block is 3-DOF (size fixed; resized via Edit Block), so a block-width
+    dimension cannot drive geometry.
+
 
 ## 10. Decisions (resolved, "proper CAD" rationale)
 
