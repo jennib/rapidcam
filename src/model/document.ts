@@ -788,6 +788,8 @@ export interface DocSnapshot {
   selectedPoints: PointRef[];
   selectedConstraintId: string | null;
   selectedDimensionId: string | null;
+  /** Id of the rigid block currently being edited (unfrozen), if any. */
+  editingBlockId?: string | null;
   // document-level settings — present in all in-memory snapshots; may be
   // absent in snapshots deserialized from old .rcam files (handled in restore)
   canvas?: CanvasSize;
@@ -1028,6 +1030,8 @@ export class CADDocument {
   selectedConstraintId: string | null = null;
   /** Selected dimension ID, or null. */
   selectedDimensionId: string | null = null;
+  /** Id of the rigid block currently being edited (unfrozen), if any. */
+  editingBlockId: string | null = null;
 
   operations: CAMOperation[] = [];
 
@@ -1877,6 +1881,7 @@ export class CADDocument {
       selectedPoints: this.selectedPoints.map((p) => ({ ...p })),
       selectedConstraintId: this.selectedConstraintId,
       selectedDimensionId: this.selectedDimensionId,
+      editingBlockId: this.editingBlockId,
       canvas: { ...this.canvas },
       stockThickness: this.stockThickness,
       counter: this.counter,
@@ -2125,6 +2130,7 @@ export class CADDocument {
     this.selectedPoints = s.selectedPoints.map((p) => ({ ...p }));
     this.selectedConstraintId = s.selectedConstraintId ?? null;
     this.selectedDimensionId = s.selectedDimensionId ?? null;
+    this.editingBlockId = s.editingBlockId ?? null;
     if (s.canvas) this.canvas = { ...s.canvas };
     if (s.stockThickness !== undefined) this.stockThickness = s.stockThickness;
     if (s.counter !== undefined) this.counter = s.counter;

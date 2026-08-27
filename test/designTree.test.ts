@@ -208,10 +208,32 @@ describe("block / ungroup via the context menu", () => {
 
     rightClick(row(h, "Widget"));
     const items = menuItems();
-    expect(items.map((i) => i.label)).toEqual(["Explode Block"]);
-    items[0].click();
+    expect(items.map((i) => i.label)).toEqual(["Edit Block", "Explode Block"]);
+    items.find((i) => i.label === "Explode Block")!.click();
 
     expect(doc.groups).toHaveLength(0);
+  });
+
+  test("right-clicking a block folder edits, then finishes", () => {
+    doc.groups.push({
+      id: "blk-1",
+      name: "Widget",
+      entityIds: [line.id, circle.id],
+      rigid: true,
+      origin: { x: 0, y: 0 },
+      angle: 0,
+    });
+    const h = mount(doc);
+
+    rightClick(row(h, "Widget"));
+    menuItems().find((i) => i.label === "Edit Block")!.click();
+    expect(doc.groups[0].rigid).toBe(false);
+    expect(doc.editingBlockId).toBe("blk-1");
+
+    rightClick(row(h, "Widget"));
+    menuItems().find((i) => i.label === "Finish Block")!.click();
+    expect(doc.groups[0].rigid).toBe(true);
+    expect(doc.editingBlockId).toBeNull();
   });
 
   test("right-clicking a loose entity makes a block from the selection", () => {

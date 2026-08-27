@@ -37,7 +37,7 @@ import { selectionBounds } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
 import { findFeatureForEntities, GENERATORS } from "../generators/index";
 import { type CADDocument, ORIGIN_ENTITY_ID } from "../model/document";
-import { RasterImageEntity } from "../model/entities";
+import { type Entity, RasterImageEntity } from "../model/entities";
 import { nextId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
@@ -398,6 +398,46 @@ export const EDIT_COMMANDS: EditCommand[] = [
     },
   },
   {
+    id: "edit-block",
+    label: (ctx) => (ctx.doc.editingBlockId ? "Finish Block" : "Edit Block"),
+    visible: (ctx) => hasBlockSelection(ctx) || ctx.doc.editingBlockId !== null,
+    enabled: (ctx) => hasBlockSelection(ctx) || ctx.doc.editingBlockId !== null,
+    why: () => "Select a block to edit",
+    run: (ctx) => {
+      const editingId = ctx.doc.editingBlockId;
+      if (editingId) {
+        const blk = ctx.doc.groups.find((g) => g.id === editingId);
+        ctx.pushHistory();
+        if (blk && blk.entityIds.length > 0) {
+          const members = blk.entityIds
+            .map((id) => ctx.doc.entities.find((e) => e.id === id))
+            .filter((e): e is Entity => e !== undefined);
+          const bounds = selectionBounds(members);
+          blk.rigid = true;
+          blk.angle = 0;
+          if (bounds) {
+            blk.origin = {
+              x: (bounds.min.x + bounds.max.x) / 2,
+              y: (bounds.min.y + bounds.max.y) / 2,
+            };
+          }
+        }
+        ctx.doc.editingBlockId = null;
+        ctx.doc.emitChange();
+        return;
+      }
+      const selectedIds = new Set(ctx.doc.selected.map((e) => e.id));
+      const blk = ctx.doc.groups.find(
+        (g) => g.rigid === true && g.entityIds.some((id) => selectedIds.has(id)),
+      );
+      if (!blk) return;
+      ctx.pushHistory();
+      blk.rigid = false;
+      ctx.doc.editingBlockId = blk.id;
+      ctx.doc.emitChange();
+    },
+  },
+  {
     id: "remove-from-block",
     label: "Remove from Block",
     visible: hasBlockSelection,
@@ -610,6 +650,7 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   "join",
   "explode",
   "make-block",
+  "edit-block",
   "remove-from-block",
   "explode-block",
   "trace-image",
@@ -634,6 +675,7 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   "join",
   "explode",
   "make-block",
+  "edit-block",
   "remove-from-block",
   "explode-block",
   "trace-image",

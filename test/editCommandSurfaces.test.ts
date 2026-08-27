@@ -138,6 +138,7 @@ describe("Edit menu — as it stands", () => {
       ["Join", "^J"],
       ["Explode", "^⇧J"],
       ["Make Block", "^G"],
+      ["Edit Block", ""],
       ["Remove from Block", ""],
       ["Explode Block", "^⇧G"],
       ["Trace Outline…", ""],
@@ -170,6 +171,7 @@ describe("Edit menu — as it stands", () => {
       "join",
       "explode",
       "make-block",
+      "edit-block",
       "remove-from-block",
       "explode-block",
       "trace-image",
@@ -202,6 +204,7 @@ describe("Edit menu — as it stands", () => {
     expect(byLabel.get("Join")).toBe(true);
     expect(byLabel.get("Explode")).toBe(true);
     expect(byLabel.get("Make Block")).toBe(true);
+    expect(byLabel.get("Edit Block")).toBe(true);
     expect(byLabel.get("Remove from Block")).toBe(true);
     expect(byLabel.get("Explode Block")).toBe(true);
 

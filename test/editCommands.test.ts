@@ -323,6 +323,23 @@ describe("runCommand", () => {
     expect(doc.features).toHaveLength(0);
   });
 
+  test("Edit Block unfreezes and Finish Block re-freezes", () => {
+    const doc = docWithSelection(2);
+    runCommand(command("make-block"), ctxFor(doc));
+    const blk = doc.groups[0];
+    expect(blk.rigid).toBe(true);
+
+    runCommand(command("edit-block"), ctxFor(doc));
+    expect(blk.rigid).toBe(false);
+    expect(doc.editingBlockId).toBe(blk.id);
+
+    runCommand(command("edit-block"), ctxFor(doc));
+    expect(blk.rigid).toBe(true);
+    expect(blk.angle).toBe(0);
+    expect(blk.origin).toBeDefined();
+    expect(doc.editingBlockId).toBeNull();
+  });
+
   test("an available command runs and says nothing", () => {
     const doc = docWithSelection(1);
     const said: string[] = [];
