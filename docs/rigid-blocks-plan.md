@@ -1,7 +1,7 @@
 # Rigid Blocks (solver-aware grouping) — Design Plan
 
-Status: **Phase 0, 1, 1.5, 2a and 2b shipped** (2026-08-26). Phase 2c
-(block-level dimensioning) remains — see §9.
+Status: **Phase 0, 1, 1.5, 2a, 2b and 2c shipped** (2026-08-26) — the rigid-blocks
+plan is complete.
 
 ## 1. Motivation
 
@@ -226,12 +226,12 @@ compounds floating-point drift.
       `finishBlockEdit` is shared by the Edit Block command and the design tree;
       dangling constraints/dimensions/operations on the old members are pruned.
 
-  - **2c — block-level dimensioning.** Dimensions that anchor to a block as a
-    whole (its origin / bbox). Cross-boundary driving dimensions already work —
-    see `test/blockSolver.test.ts` ("a block translates as a rigid body under a
-    cross-boundary dimension"). The remaining surface is largely **reference**:
-    a block is 3-DOF (size fixed; resized via Edit Block), so a block-width
-    dimension cannot drive geometry.
+  - **2c ✅ SHIPPED (#137).** Block-level dimensioning: a rigid block's origin and
+    its members' bbox corners/edges/centre resolve as reference points through
+    `docGeo` (`blockRefPoint` / `BlockRefEntity` / `isBlockRef`). A block-level
+    driving dimension (e.g. origin-to-stock) moves the block's transform; an
+    internal bbox-to-bbox dimension stays reference. `pruneReferences`,
+    `refVisible` and the import check all recognise block ids.
 
 
 ## 10. Decisions (resolved, "proper CAD" rationale)
