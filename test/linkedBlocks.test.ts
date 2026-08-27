@@ -5,9 +5,16 @@ import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, test } from "vitest";
 import { applyFile, serializeDoc } from "../src/io/fileio";
-import { captureBlock, insertLinkedBlock, type BlockDef } from "../src/model/blockLibrary";
+import {
+  captureBlock,
+  finishBlockEdit,
+  insertLinkedBlock,
+  rematerializeInstances,
+  type BlockDef,
+} from "../src/model/blockLibrary";
+import { makeConstraint } from "../src/model/constraints";
 import { CADDocument, type GroupDef } from "../src/model/document";
-import { CircleEntity, LineEntity } from "../src/model/entities";
+import { CircleEntity, type Entity, LineEntity } from "../src/model/entities";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const schema = JSON.parse(readFileSync(join(here, "..", "public", "schema", "rcam-v3.schema.json"), "utf8"));
@@ -32,6 +39,13 @@ function makeDoc(): { doc: CADDocument; block: GroupDef } {
 /** The library-side view of a block, as `captureBlock` would store it. */
 function libDef(doc: CADDocument, block: GroupDef, id: string): BlockDef {
   return { id, name: "Widget", entities: captureBlock(doc, block), updatedAt: 0 };
+}
+
+/** The member of `group` with the given entity type. */
+function member(doc: CADDocument, group: GroupDef, type: string): Entity {
+  return group.entityIds
+    .map((id) => doc.entities.find((e) => e.id === id))
+    .find((e): e is Entity => e?.type === type)!;
 }
 
 describe("linked block instances", () => {
@@ -79,5 +93,66 @@ describe("linked block instances", () => {
     insertLinkedBlock(doc, libDef(doc, block, "blklib-schema"), { origin: { x: 0, y: 0 } });
 
     expect(validateSchema(serializeDoc(doc, "Linked"))).toBe(true);
+  });
+
+  test("finishing a linked block edit re-projects every instance", () => {
+    const { doc, block } = makeDoc();
+    const def = libDef(doc, block, "blklib-edit");
+    insertLinkedBlock(doc, def, { origin: { x: 0, y: 0 } });
+    insertLinkedBlock(doc, def, { origin: { x: 200, y: 0 } });
+
+    const a = doc.groups.find((g) => g.definitionId && g.origin?.x === 0)!;
+    const b = doc.groups.find((g) => g.definitionId && g.origin?.x === 200)!;
+    a.rigid = false;
+    doc.editingBlockId = a.id;
+    // Edit the definition through instance A: widen its circle 5 -> 8.
+    (member(doc, a, "circle") as CircleEntity).radius = 8;
+
+    finishBlockEdit(doc, a.id);
+
+    // The shared definition holds the edit...
+    const circleSnap = doc.blockDefinitions[0].entities.find((s) => s.type === "circle") as {
+      radius: number;
+    };
+    expect(circleSnap.radius).toBeCloseTo(8, 6);
+    // ...and both instances carry it, each at its own origin.
+    expect((member(doc, a, "circle") as CircleEntity).radius).toBeCloseTo(8, 6);
+    const bCircle = member(doc, b, "circle") as CircleEntity;
+    expect(bCircle.radius).toBeCloseTo(8, 6);
+    expect(bCircle.center.x).toBeCloseTo(200, 6);
+    expect(a.rigid).toBe(true);
+    expect(b.rigid).toBe(true);
+  });
+
+  test("re-materialization preserves each instance's insert scale", () => {
+    const { doc, block } = makeDoc();
+    const def = libDef(doc, block, "blklib-scale");
+    insertLinkedBlock(doc, def, { origin: { x: 0, y: 0 }, scale: 1 });
+    insertLinkedBlock(doc, def, { origin: { x: 200, y: 0 }, scale: 2 });
+
+    const a = doc.groups.find((g) => g.definitionId && g.origin?.x === 0)!;
+    a.rigid = false;
+    doc.editingBlockId = a.id;
+    (member(doc, a, "circle") as CircleEntity).radius = 8;
+
+    finishBlockEdit(doc, a.id);
+
+    const b = doc.groups.find((g) => g.definitionId && g.origin?.x === 200)!;
+    const bCircle = member(doc, b, "circle") as CircleEntity;
+    expect(bCircle.radius).toBeCloseTo(16, 6); // 8 * the instance's scale 2
+    expect(bCircle.center.x).toBeCloseTo(200, 6);
+  });
+
+  test("re-materialization prunes constraints that referenced the old members", () => {
+    const { doc, block } = makeDoc();
+    insertLinkedBlock(doc, libDef(doc, block, "blklib-prune"), { origin: { x: 0, y: 0 } });
+    const a = doc.groups.find((g) => g.definitionId)!;
+    doc.addConstraint(makeConstraint("fixed", { entities: [member(doc, a, "circle").id] }));
+
+    const def0 = doc.blockDefinitions[0];
+    def0.entities = def0.entities.map((s) => (s.type === "circle" ? { ...s, radius: 9 } : s));
+    rematerializeInstances(doc, def0);
+
+    expect(doc.constraints).toEqual([]);
   });
 });
