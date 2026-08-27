@@ -1654,6 +1654,20 @@ export class CADDocument {
         if (!ids.has(f.keyIds[k])) delete f.keyIds[k];
       }
     }
+    this.pruneBlockDefinitions();
+  }
+
+  /**
+   * Drop linked block definitions that no group references. A definition is
+   * shared state (a snapshot of members + origin), so it is only meaningful
+   * while at least one linked instance points at it; Explode / Remove otherwise
+   * leave an orphan, which would then be serialised into every save.
+   */
+  pruneBlockDefinitions(): void {
+    const referenced = new Set(
+      this.groups.map((g) => g.definitionId).filter((id): id is string => id !== undefined),
+    );
+    this.blockDefinitions = this.blockDefinitions.filter((d) => referenced.has(d.id));
   }
 
   // --- patterns ------------------------------------------------------------

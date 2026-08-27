@@ -140,6 +140,7 @@ describe("a command can carry more than one chord", () => {
         "cut:Ctrl+X",
         "delete:Delete",
         "duplicate:Ctrl+D",
+        "edit-block:Ctrl+E",
         "explode:Ctrl+Shift+J",
         "make-block:Ctrl+G",
         "join:Ctrl+J",

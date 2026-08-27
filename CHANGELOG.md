@@ -21,6 +21,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Values stay stored in millimetres regardless, so G-code and the solver are
   unchanged; the `.rcam` tool schema documents the new optional `unit` field.
 
+- **Rigid blocks — solver-aware grouping.** "Make Block" (Ctrl+G) freezes a
+  selection into a rigid block whose members collapse to one 3-DOF transform, so
+  a many-member sketch solves in O(#blocks) instead of O(n²). **Edit Block**
+  (Ctrl+E) temporarily unfreezes a block to change its members, **Remove from
+  Block** extracts one member, and **Explode Block** (Ctrl+Shift+G) dissolves it
+  back to plain geometry. Blocks are reusable: **Save Block to Library** /
+  **Insert Block…** (with a uniform insert-time scale), and a block inserted as
+  a **linked instance** shares one definition that updates every instance when
+  you edit any of them. A block is dimensionable as a whole — its origin and
+  bounding box are reference points, and a cross-boundary dimension drives the
+  block's transform.
+
 ### Fixed
 
 - **Importing an SVG that doesn't state its size now asks how big it is.** A

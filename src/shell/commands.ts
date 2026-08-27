@@ -403,6 +403,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
   {
     id: "edit-block",
     label: (ctx) => (ctx.doc.editingBlockId ? "Finish Block" : "Edit Block"),
+    bindings: [{ key: "e", ctrl: true }],
     visible: (ctx) => hasBlockSelection(ctx) || ctx.doc.editingBlockId !== null,
     enabled: (ctx) => hasBlockSelection(ctx) || ctx.doc.editingBlockId !== null,
     why: () => "Select a block to edit",
@@ -445,6 +446,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
         ctx.doc.groups = ctx.doc.groups.filter((g) => !emptyIds.has(g.id));
         ctx.doc.features = ctx.doc.features.filter((f) => !emptyIds.has(f.groupId));
       }
+      ctx.doc.pruneBlockDefinitions();
       ctx.doc.emitChange();
     },
   },
@@ -467,6 +469,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
       // feature can't outlive the group that tracks its entities, so drop it too.
       const removedIds = new Set(removed.map((g) => g.id));
       ctx.doc.features = ctx.doc.features.filter((f) => !removedIds.has(f.groupId));
+      ctx.doc.pruneBlockDefinitions();
       ctx.doc.emitChange();
     },
   },
