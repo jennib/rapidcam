@@ -562,6 +562,27 @@ export function blockRefPoint(doc: CADDocument, block: GroupDef, key: string): V
 }
 
 /**
+ * The reference points a rigid block offers for snapping and dimensioning: its
+ * origin (the transform base) and its members' bounding-box corners + centre.
+ * Edge midpoints are deliberately omitted — their `mid_*` keys collide with the
+ * dimension tool's edge-picking vocabulary (`isEdgeAnchorKey`) and would be
+ * misread as an edge rather than a point.
+ */
+export function blockSnapPoints(doc: CADDocument): SnapPoint[] {
+  const out: SnapPoint[] = [];
+  const KEYS = ["origin", "bl", "br", "tr", "tl", "center"] as const;
+  for (const g of doc.groups) {
+    if (g.rigid !== true) continue;
+    for (const key of KEYS) {
+      const pos = blockRefPoint(doc, g, key);
+      if (!pos) continue;
+      out.push({ pos, kind: key === "center" ? "center" : "endpoint", entityId: g.id, key });
+    }
+  }
+  return out;
+}
+
+/**
  * Fixed reference entity resolving a rigid block's origin + bbox points — exists
  * only to answer `Geo` lookups (dimension measurement/rendering/solving), like
  * {@link StockRefEntity}. Never added to `doc.entities`; `translate` is a no-op
@@ -1938,9 +1959,11 @@ export class CADDocument {
   }
 
   /** Nearest pickable point DOF within `tol` mm of `p`, or null. Includes the
-   *  stock rectangle's corners/edge-midpoints (see {@link STOCK_ENTITY_ID}) so a
-   *  dimension can anchor to the material the same way it already anchors to any
-   *  other point — they compete on pure distance with every entity's points. */
+   *  stock rectangle's corners/edge-midpoints (see {@link STOCK_ENTITY_ID}) and
+   *  each rigid block's origin/bbox points (see {@link blockSnapPoints}) so a
+   *  dimension can anchor to the material or to a block the same way it already
+   *  anchors to any other point — they compete on pure distance with every
+   *  entity's points. */
   pickPoint(p: Vec2, tol: number): { ref: PointRef; pos: Vec2 } | null {
     let best: { ref: PointRef; pos: Vec2 } | null = null;
     let bestD = tol;
@@ -1957,6 +1980,13 @@ export class CADDocument {
       }
     }
     for (const sp of stockSnapPoints(this)) {
+      const d = dist(sp.pos, p);
+      if (d <= bestD) {
+        bestD = d;
+        best = { ref: { entityId: sp.entityId, key: sp.key! }, pos: sp.pos };
+      }
+    }
+    for (const sp of blockSnapPoints(this)) {
       const d = dist(sp.pos, p);
       if (d <= bestD) {
         bestD = d;
@@ -2089,9 +2119,9 @@ export class CADDocument {
   }
 
   /** All object-snap points across every entity (optionally excluding some), plus
-   *  the stock rectangle's corners/edge-midpoints (see {@link STOCK_ENTITY_ID}) —
-   *  so drawing tools can snap new geometry onto the material, not just onto
-   *  other entities. */
+   *  the stock rectangle's corners/edge-midpoints (see {@link STOCK_ENTITY_ID})
+   *  and each rigid block's origin/bbox points — so drawing tools can snap new
+   *  geometry onto the material or a block, not just onto other entities. */
   snapPoints(exclude?: Set<EntityId>): SnapPoint[] {
     const out: SnapPoint[] = [];
     for (const e of this.entities) {
@@ -2103,6 +2133,7 @@ export class CADDocument {
       out.push(...e.snapPoints());
     }
     out.push(...stockSnapPoints(this));
+    out.push(...blockSnapPoints(this));
     return out;
   }
 

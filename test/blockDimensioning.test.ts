@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { applyFile, serializeDoc } from "../src/io/fileio";
 import { checkRcamText } from "../src/io/aiCheck";
 import { dimensionMeasure, makeDimension } from "../src/model/dimensions";
-import { CADDocument, docGeo, ORIGIN_ENTITY_ID } from "../src/model/document";
+import { blockSnapPoints, CADDocument, docGeo, ORIGIN_ENTITY_ID } from "../src/model/document";
 import { CircleEntity, LineEntity } from "../src/model/entities";
 import { solve } from "../src/solver/solver";
 
@@ -32,6 +32,31 @@ describe("block-level dimensioning", () => {
     expect(geo(blockId)?.getPoint("tr")).toEqual({ x: 10, y: 10 });
     expect(geo(blockId)?.getPoint("center")).toEqual({ x: 5, y: 5 });
     expect(geo(blockId)?.getPoint("mid_b")).toEqual({ x: 5, y: 0 });
+  });
+
+  test("blockSnapPoints offers origin, corners and centre but no edge midpoints", () => {
+    const { doc, blockId } = blockDoc();
+    const points = blockSnapPoints(doc).filter((p) => p.entityId === blockId);
+    expect(points.map((p) => p.key).sort()).toEqual(
+      ["bl", "br", "center", "origin", "tl", "tr"].sort(),
+    );
+    expect(points.find((p) => p.key === "origin")?.pos).toEqual({ x: 5, y: 5 });
+    expect(points.find((p) => p.key === "center")?.pos).toEqual({ x: 5, y: 5 });
+    expect(points.some((p) => p.key?.startsWith("mid"))).toBe(false);
+  });
+
+  test("pickPoint prefers a block's bbox corner over its coincident member endpoint", () => {
+    const { doc, blockId } = blockDoc();
+    // (0,0) is both the block's `bl` bbox corner and the first line's `a` endpoint.
+    const pick = doc.pickPoint({ x: 0, y: 0 }, 0.5);
+    expect(pick?.ref).toEqual({ entityId: blockId, key: "bl" });
+  });
+
+  test("snapPoints exposes a block's points for drawing-tool snapping", () => {
+    const { doc, blockId } = blockDoc();
+    expect(doc.snapPoints().some((p) => p.entityId === blockId && p.key === "center")).toBe(
+      true,
+    );
   });
 
   test("a dimension measures the block's origin against outside geometry", () => {
