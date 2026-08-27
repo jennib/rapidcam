@@ -34,15 +34,18 @@ describe("block-level dimensioning", () => {
     expect(geo(blockId)?.getPoint("mid_b")).toEqual({ x: 5, y: 0 });
   });
 
-  test("blockSnapPoints offers origin, corners and centre but no edge midpoints", () => {
+  test("blockSnapPoints offers origin, corners, edge midpoints and centre", () => {
     const { doc, blockId } = blockDoc();
     const points = blockSnapPoints(doc).filter((p) => p.entityId === blockId);
     expect(points.map((p) => p.key).sort()).toEqual(
-      ["bl", "br", "center", "origin", "tl", "tr"].sort(),
+      ["bl", "br", "center", "mid_b", "mid_l", "mid_r", "mid_t", "origin", "tl", "tr"].sort(),
     );
     expect(points.find((p) => p.key === "origin")?.pos).toEqual({ x: 5, y: 5 });
     expect(points.find((p) => p.key === "center")?.pos).toEqual({ x: 5, y: 5 });
-    expect(points.some((p) => p.key?.startsWith("mid"))).toBe(false);
+    expect(points.find((p) => p.key === "mid_b")?.pos).toEqual({ x: 5, y: 0 });
+    expect(points.find((p) => p.key === "mid_r")?.pos).toEqual({ x: 10, y: 5 });
+    expect(points.find((p) => p.key === "mid_t")?.pos).toEqual({ x: 5, y: 10 });
+    expect(points.find((p) => p.key === "mid_l")?.pos).toEqual({ x: 0, y: 5 });
   });
 
   test("blockSnapPoints omits a block whose members are all hidden", () => {

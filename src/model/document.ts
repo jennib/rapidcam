@@ -585,10 +585,9 @@ function blockBBox(doc: CADDocument, block: GroupDef): Bounds | null {
 
 /**
  * The reference points a rigid block offers for snapping and dimensioning: its
- * origin (the transform base) and its members' bounding-box corners + centre.
- * Edge midpoints are deliberately omitted — their `mid_*` keys collide with the
- * dimension tool's edge-picking vocabulary (`isEdgeAnchorKey`) and would be
- * misread as an edge rather than a point.
+ * origin (the transform base) and its members' bounding-box corners, edge
+ * midpoints, and centre. The `mid_*` keys resolve as POINTS (dimensioning to them
+ * stays reference-only, so they never drive the block's rotation).
  *
  * `exclude` names GROUP ids to skip — the select tool adds a dragged block's id
  * so it never snaps to its own reference points.
@@ -619,6 +618,13 @@ export function blockSnapPoints(doc: CADDocument, exclude?: Set<EntityId>): Snap
       ["tl", { x: minX, y: maxY }],
     ];
     for (const [key, pos] of corners) out.push({ pos, kind: "endpoint", entityId: g.id, key });
+    const mids: [string, Vec2][] = [
+      ["mid_b", { x: (minX + maxX) / 2, y: minY }],
+      ["mid_r", { x: maxX, y: (minY + maxY) / 2 }],
+      ["mid_t", { x: (minX + maxX) / 2, y: maxY }],
+      ["mid_l", { x: minX, y: (minY + maxY) / 2 }],
+    ];
+    for (const [key, pos] of mids) out.push({ pos, kind: "midpoint", entityId: g.id, key });
     out.push({
       pos: { x: (minX + maxX) / 2, y: (minY + maxY) / 2 },
       kind: "center",
