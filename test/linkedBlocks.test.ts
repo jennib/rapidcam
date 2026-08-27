@@ -72,6 +72,32 @@ describe("linked block instances", () => {
     expect(doc.groups.filter((g) => g.definitionId === "blklib-shared")).toHaveLength(2);
   });
 
+  test("pruneBlockDefinitions drops a definition no group references", () => {
+    const { doc, block } = makeDoc();
+    insertLinkedBlock(doc, libDef(doc, block, "blklib-prune"), { origin: { x: 100, y: 100 } });
+    expect(doc.blockDefinitions).toHaveLength(1);
+
+    // Explode the only instance (its group goes), then prune.
+    doc.groups = doc.groups.filter((g) => !g.definitionId);
+    doc.pruneBlockDefinitions();
+    expect(doc.blockDefinitions).toHaveLength(0);
+  });
+
+  test("pruneBlockDefinitions keeps a definition a surviving instance references", () => {
+    const { doc, block } = makeDoc();
+    const def = libDef(doc, block, "blklib-keep");
+    insertLinkedBlock(doc, def, { origin: { x: 0, y: 0 } });
+    insertLinkedBlock(doc, def, { origin: { x: 100, y: 0 } });
+    expect(doc.blockDefinitions).toHaveLength(1);
+
+    // Explode one of the two instances; the other still references the definition.
+    const exploded = doc.groups.find((g) => g.definitionId)!;
+    doc.groups = doc.groups.filter((g) => g !== exploded);
+    doc.pruneBlockDefinitions();
+    expect(doc.blockDefinitions).toHaveLength(1);
+    expect(doc.blockDefinitions[0].id).toBe("blklib-keep");
+  });
+
   test("a linked block survives a save/load round-trip", () => {
     const { doc, block } = makeDoc();
     insertLinkedBlock(doc, libDef(doc, block, "blklib-rt"), { origin: { x: 42, y: 42 } });
