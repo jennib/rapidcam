@@ -501,6 +501,101 @@ export function isStockRef(id: EntityId): boolean {
   return id === STOCK_ENTITY_ID || id.startsWith(STOCK_ENTITY_ID + SEGMENT_SEP);
 }
 
+/** True when `id` names a rigid block's group (a referable block-level anchor). */
+export function isBlockRef(doc: CADDocument, id: EntityId): boolean {
+  return doc.groups.some((g) => g.rigid === true && g.id === id);
+}
+
+/**
+ * A rigid block's reference point: `origin` (its transform base) or a corner /
+ * edge-midpoint / centre of its members' bounding box, in world mm. Null when the
+ * key is unknown or the block has no live members.
+ *
+ * Same corner/midpoint vocabulary as {@link RectEntity} and {@link stockRefPoint},
+ * so a block plugs into the same dimension code. The bbox is DERIVED from the
+ * members every call — it is not stored, and it is not a solver DOF (a block is
+ * 3-DOF; its size is fixed and resized via Edit Block).
+ */
+export function blockRefPoint(doc: CADDocument, block: GroupDef, key: string): Vec2 | null {
+  if (key === "origin") return { ...(block.origin ?? { x: 0, y: 0 }) };
+  const members = block.entityIds
+    .map((id) => doc.entities.find((e) => e.id === id))
+    .filter((e): e is Entity => e !== undefined);
+  if (members.length === 0) return null;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const m of members) {
+    const b = m.bounds();
+    if (b.min.x < minX) minX = b.min.x;
+    if (b.min.y < minY) minY = b.min.y;
+    if (b.max.x > maxX) maxX = b.max.x;
+    if (b.max.y > maxY) maxY = b.max.y;
+  }
+  const bl = { x: minX, y: minY };
+  const br = { x: maxX, y: minY };
+  const tr = { x: maxX, y: maxY };
+  const tl = { x: minX, y: maxY };
+  switch (key) {
+    case "bl":
+      return bl;
+    case "br":
+      return br;
+    case "tr":
+      return tr;
+    case "tl":
+      return tl;
+    case "mid_b":
+      return mid(bl, br);
+    case "mid_r":
+      return mid(br, tr);
+    case "mid_t":
+      return mid(tr, tl);
+    case "mid_l":
+      return mid(tl, bl);
+    case "center":
+      return { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Fixed reference entity resolving a rigid block's origin + bbox points — exists
+ * only to answer `Geo` lookups (dimension measurement/rendering/solving), like
+ * {@link StockRefEntity}. Never added to `doc.entities`; `translate` is a no-op
+ * (dimensions anchor TO the block; the block's own transform moves it).
+ */
+class BlockRefEntity extends Entity {
+  readonly type = "point" as const;
+  constructor(
+    private doc: CADDocument,
+    private block: GroupDef,
+  ) {
+    super(block.id);
+  }
+  bounds(): Bounds {
+    const p = blockRefPoint(this.doc, this.block, "bl") ?? { x: 0, y: 0 };
+    return { min: p, max: p };
+  }
+  distanceTo(): number {
+    return Infinity; // never hit-tested as a body
+  }
+  snapPoints(): SnapPoint[] {
+    return []; // block snapping is offered by the picking tools, not Geo lookups
+  }
+  translate(): void {}
+  duplicate(): Entity {
+    return new BlockRefEntity(this.doc, this.block);
+  }
+  override getPoint(key: string): Vec2 {
+    const p = blockRefPoint(this.doc, this.block, key);
+    if (!p) throw new Error(`block ref has no point '${key}'`);
+    return p;
+  }
+}
+
 /**
  * The entity lookup that constraints, dimensions and their hit-testing all run
  * on: the document's entities, plus the stock rectangle, which is referable
@@ -511,7 +606,15 @@ export function isStockRef(id: EntityId): boolean {
  */
 export function docGeo(doc: CADDocument): Geo {
   const byId = new Map(doc.entities.map((e) => [e.id, e]));
-  return (id) => (isStockRef(id) ? stockRefEntity(doc) : byId.get(id));
+  const blockById = new Map(
+    doc.groups.filter((g) => g.rigid === true).map((g) => [g.id, g]),
+  );
+  return (id) => {
+    if (isStockRef(id)) return stockRefEntity(doc);
+    const blk = blockById.get(id);
+    if (blk) return new BlockRefEntity(doc, blk);
+    return byId.get(id);
+  };
 }
 
 /**
@@ -520,7 +623,7 @@ export function docGeo(doc: CADDocument): Geo {
  * see. The stock rect and the origin are always shown.
  */
 export function refVisible(doc: CADDocument, geo: Geo, id: EntityId): boolean {
-  if (id === ORIGIN_ENTITY_ID || isStockRef(id)) return true;
+  if (id === ORIGIN_ENTITY_ID || isStockRef(id) || isBlockRef(doc, lineRefEntityId(id))) return true;
   const e = geo(lineRefEntityId(id));
   return e ? doc.layerFor(e).visible : false;
 }
@@ -1501,7 +1604,7 @@ export class CADDocument {
     // suffix so the check asks about the entity, not the edge.
     const stillExists = (ref: EntityId) => {
       const id = lineRefEntityId(ref);
-      return id === STOCK_ENTITY_ID || ids.has(id);
+      return id === STOCK_ENTITY_ID || isBlockRef(this, id) || ids.has(id);
     };
     this.constraints = this.constraints.filter((c) => constraintEntityIds(c).every(stillExists));
     this.dimensions = this.dimensions.filter(

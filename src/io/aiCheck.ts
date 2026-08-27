@@ -88,7 +88,16 @@ function refIssues(file: RcamFile): AiIssue[] {
    * that saved cleanly then failed its own import check on reopen.
    */
   const SYNTHETIC_IDS = new Set<string>([ORIGIN_ENTITY_ID, STOCK_ENTITY_ID]);
-  const missing = (id: string) => !SYNTHETIC_IDS.has(id) && !entityIds.has(id);
+  // Rigid blocks are referable as a whole (origin + bbox points), so a dimension
+  // anchored to a block's group id is not a dangling reference.
+  const blockIds = new Set(
+    ((file.groups ?? []) as { id?: string; rigid?: boolean }[])
+      .filter((g) => g.rigid === true)
+      .map((g) => g.id)
+      .filter(Boolean),
+  );
+  const missing = (id: string) =>
+    !SYNTHETIC_IDS.has(id) && !blockIds.has(id) && !entityIds.has(id);
 
   type PointRef = { entityId?: string };
   const scanPointRefs = (section: string, items: unknown[] | undefined) => {

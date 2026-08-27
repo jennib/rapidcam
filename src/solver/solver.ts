@@ -157,6 +157,7 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
       g.rigid === true && g.origin !== undefined && typeof g.angle === "number",
   );
   const blockByEntity = new Map<string, (typeof blocks)[number]>();
+  const blockById = new Map(blocks.map((b) => [b.id, b]));
   const blockLocal = new Map<string, Vec2>();
   const blockRadius = new Map<string, number>();
   const fixedBlocks = new Set<string>();
@@ -196,12 +197,12 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
     ...(c.entities ?? []).map(lineRefEntityId),
     ...(c.points ?? []).map((pt) => pt.entityId),
   ];
-  /** True when every referenced entity is a member of the SAME block. */
+  /** True when every referenced entity is a member of the SAME block (or is that block). */
   const isInternalToBlock = (refs: string[]): boolean => {
     if (refs.length === 0) return false;
     let blockId: string | null = null;
     for (const id of refs) {
-      const blk = blockByEntity.get(id);
+      const blk = blockByEntity.get(id) ?? blockById.get(id);
       if (!blk) return false;
       if (blockId === null) blockId = blk.id;
       else if (blockId !== blk.id) return false;
@@ -438,6 +439,12 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
       noteVar(id, ix + 1);
       noteVar(id, ix + 2);
     }
+    // The block's own id is a referable anchor too (origin/bbox points), so map it
+    // to the same transform variables so a block-level dimension partitions into
+    // the block's subsystem and can drive its transform.
+    noteVar(blk.id, ix);
+    noteVar(blk.id, ix + 1);
+    noteVar(blk.id, ix + 2);
     anchorVars.push(vtx, vty, vth);
     anchorVarIdx.push(ix, ix + 1, ix + 2);
     // Scale θ's anchor by the block radius so rotation is costed in mm of
@@ -1264,6 +1271,7 @@ export function constraintJacobianRankChange(
       g.entityIds.some((id) => affected.has(id)),
   );
   const blockByEntity = new Map<string, (typeof blocks)[number]>();
+  const blockById = new Map(blocks.map((b) => [b.id, b]));
   const blockLocal = new Map<string, Vec2>();
   const fixedBlocks = new Set<string>();
   for (const blk of blocks) {
@@ -1303,7 +1311,7 @@ export function constraintJacobianRankChange(
     if (refs.length === 0) return false;
     let blockId: string | null = null;
     for (const id of refs) {
-      const blk = blockByEntity.get(id);
+      const blk = blockByEntity.get(id) ?? blockById.get(id);
       if (!blk) return false;
       if (blockId === null) blockId = blk.id;
       else if (blockId !== blk.id) return false;
