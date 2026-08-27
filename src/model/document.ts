@@ -586,6 +586,13 @@ export function blockSnapPoints(doc: CADDocument, exclude?: Set<EntityId>): Snap
   const out: SnapPoint[] = [];
   for (const g of doc.groups) {
     if (g.rigid !== true || exclude?.has(g.id)) continue;
+    // Mirror the per-entity rule in `snapPoints` (`!layer.visible || !e.visible`):
+    // a block with no visible members is not reachable, so offer nothing.
+    const anyVisible = g.entityIds.some((id) => {
+      const e = doc.entities.find((x) => x.id === id);
+      return e ? doc.layerFor(e).visible && e.visible : false;
+    });
+    if (!anyVisible) continue;
     const origin = blockRefPoint(doc, g, "origin");
     if (origin) out.push({ pos: origin, kind: "endpoint", entityId: g.id, key: "origin" });
     const bbox = blockBBox(doc, g);

@@ -45,6 +45,15 @@ describe("block-level dimensioning", () => {
     expect(points.some((p) => p.key?.startsWith("mid"))).toBe(false);
   });
 
+  test("blockSnapPoints omits a block whose members are all hidden", () => {
+    const { doc, blockId } = blockDoc();
+    expect(blockSnapPoints(doc).some((p) => p.entityId === blockId)).toBe(true);
+    for (const id of doc.groups.find((g) => g.id === blockId)!.entityIds) {
+      doc.entities.find((e) => e.id === id)!.visible = false;
+    }
+    expect(blockSnapPoints(doc).some((p) => p.entityId === blockId)).toBe(false);
+  });
+
   test("pickPoint prefers a block's bbox corner over its coincident member endpoint", () => {
     const { doc, blockId } = blockDoc();
     // (0,0) is both the block's `bl` bbox corner and the first line's `a` endpoint.
