@@ -507,6 +507,17 @@ export function isBlockRef(doc: CADDocument, id: EntityId): boolean {
 }
 
 /**
+ * True when any point ref names a rigid block's BBOX point — any key other than
+ * `origin`. A dimension anchored to a bbox point must not drive: `origin` is the
+ * rotation pivot (so moving it translates the block), but a bbox corner/centre
+ * moves when θ changes, so a driving dimension would be satisfiable by rotating
+ * the block instead of translating it.
+ */
+export function refsAnchorBlockBbox(doc: CADDocument, points: readonly PointRef[]): boolean {
+  return points.some((p) => isBlockRef(doc, p.entityId) && p.key !== "origin");
+}
+
+/**
  * A rigid block's reference point: `origin` (its transform base) or a corner /
  * edge-midpoint / centre of its members' bounding box, in world mm. Null when the
  * key is unknown or the block has no live members.

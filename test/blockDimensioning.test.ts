@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { applyFile, serializeDoc } from "../src/io/fileio";
 import { checkRcamText } from "../src/io/aiCheck";
 import { dimensionMeasure, makeDimension } from "../src/model/dimensions";
-import { blockSnapPoints, CADDocument, docGeo, ORIGIN_ENTITY_ID } from "../src/model/document";
+import { blockSnapPoints, CADDocument, docGeo, ORIGIN_ENTITY_ID, refsAnchorBlockBbox } from "../src/model/document";
 import { CircleEntity, LineEntity } from "../src/model/entities";
 import { solve } from "../src/solver/solver";
 
@@ -66,6 +66,16 @@ describe("block-level dimensioning", () => {
     expect(doc.snapPoints().some((p) => p.entityId === blockId && p.key === "center")).toBe(
       true,
     );
+  });
+
+  test("refsAnchorBlockBbox flags bbox points but not origin or plain entities", () => {
+    const { doc, blockId } = blockDoc();
+    const c = doc.add(new CircleEntity({ x: 50, y: 5 }, 2));
+    expect(refsAnchorBlockBbox(doc, [{ entityId: blockId, key: "bl" }])).toBe(true);
+    expect(refsAnchorBlockBbox(doc, [{ entityId: blockId, key: "center" }])).toBe(true);
+    expect(refsAnchorBlockBbox(doc, [{ entityId: blockId, key: "origin" }])).toBe(false);
+    expect(refsAnchorBlockBbox(doc, [{ entityId: c.id, key: "c" }])).toBe(false);
+    expect(refsAnchorBlockBbox(doc, [])).toBe(false);
   });
 
   test("a dimension measures the block's origin against outside geometry", () => {
