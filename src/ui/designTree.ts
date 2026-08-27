@@ -700,10 +700,14 @@ export class DesignTreePanel {
     ev.stopPropagation();
     const group = this.doc.groupOf(ent.id);
     // Mirror the shared Make Block command's precondition: two or more selected,
-    // and none of them already in a block.
+    // and none of them already in a block (or a block being edited).
     const canMakeBlock =
       this.doc.selected.length >= 2 &&
-      !this.doc.selected.some((e) => this.doc.groupOf(e.id)?.rigid === true);
+      !this.doc.selected.some((e) => {
+        const g = this.doc.groupOf(e.id);
+        return g?.rigid === true || (g !== null && g.id === this.doc.editingBlockId);
+      });
+    const editing = group !== null && this.doc.editingBlockId === group.id;
     this.menu.show(ev.clientX, ev.clientY, [
       { label: "Make Block", enabled: canMakeBlock, onClick: () => this.onGroup?.() },
       ...(group
@@ -712,7 +716,9 @@ export class DesignTreePanel {
               { label: "Remove from Block", onClick: () => this.removeFromBlock(ent.id) },
               { label: "Explode Block", onClick: () => this.explodeGroup(group.id) },
             ]
-          : [{ label: "Ungroup", onClick: () => this.explodeGroup(group.id) }]
+          : editing
+            ? [{ label: "Finish Block", onClick: () => this.toggleEditBlock(group.id) }]
+            : [{ label: "Ungroup", onClick: () => this.explodeGroup(group.id) }]
         : []),
     ]);
   }

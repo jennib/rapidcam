@@ -279,6 +279,32 @@ describe("block / ungroup via the context menu", () => {
     ]);
   });
 
+  test("right-clicking a block member while editing offers Finish Block, not Ungroup", () => {
+    doc.groups.push({
+      id: "blk-1",
+      name: "Widget",
+      entityIds: [line.id, circle.id],
+      rigid: true,
+      origin: { x: 0, y: 0 },
+      angle: 0,
+    });
+    line.selected = true;
+    circle.selected = true;
+    const h = mount(doc);
+
+    // Enter edit mode through the group's own menu (same path as Ctrl+E).
+    rightClick(row(h, "Widget"));
+    menuItems().find((i) => i.label === "Edit Block")!.click();
+    expect(doc.editingBlockId).toBe("blk-1");
+
+    rightClick(row(h, "Line 40.00 mm"));
+    const items = menuItems();
+    expect(items.map((i) => [i.label, i.disabled])).toEqual([
+      ["Make Block", true],
+      ["Finish Block", false],
+    ]);
+  });
+
   test("Remove from Block extracts the member", () => {
     doc.groups.push({
       id: "blk-1",

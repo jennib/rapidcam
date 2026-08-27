@@ -14,6 +14,7 @@ import {
 } from "../core/webFonts";
 import { GENERATORS } from "../generators/index";
 import { findBinding } from "../model/bindings";
+import { finishBlockEdit } from "../model/blockLibrary";
 import type { Constraint, ConstraintType, PointRef } from "../model/constraints";
 import { type Dimension, type DimensionType, makeDimension } from "../model/dimensions";
 import {
@@ -2057,24 +2058,55 @@ export class PropertiesBar {
       btnRow.appendChild(selectBtn);
     }
 
-    const ungroupBtn = document.createElement("button");
-    ungroupBtn.className = "btn";
-    ungroupBtn.textContent = group.rigid ? "Explode Block" : "Ungroup";
-    ungroupBtn.title = feat
-      ? "Ungroup and forget the feature (geometry becomes plain)"
-      : group.rigid
-        ? "Explode the block back to plain geometry"
-        : "Ungroup";
-    ungroupBtn.addEventListener("click", () => {
-      this.pushHistory();
-      this.doc.groups = this.doc.groups.filter((g) => g.id !== group.id);
-      // Ungrouping is the explicit "explode to plain geometry" gesture — a
-      // feature can't outlive the group that tracks its entities, so drop it
-      // too rather than leaving a dangling FeatureInstance.
-      if (feat) this.doc.features = this.doc.features.filter((f) => f.id !== feat.id);
-      this.doc.emitChange();
-    });
-    btnRow.appendChild(ungroupBtn);
+    const editing = this.doc.editingBlockId === group.id;
+
+    if (editing) {
+      // A block being edited is temporarily non-rigid but still a block — the one
+      // sensible action is to finish. Labelling this state "Ungroup" made Edit
+      // Block read as a plain ungroup (the button flipped Explode Block ↔ Ungroup).
+      const finishBtn = document.createElement("button");
+      finishBtn.className = "btn";
+      finishBtn.textContent = "Finish Block";
+      finishBtn.title = "Re-freeze the block after editing its members";
+      finishBtn.addEventListener("click", () => {
+        this.pushHistory();
+        finishBlockEdit(this.doc, group.id);
+      });
+      btnRow.appendChild(finishBtn);
+    } else {
+      if (group.rigid) {
+        const editBtn = document.createElement("button");
+        editBtn.className = "btn";
+        editBtn.textContent = "Edit Block";
+        editBtn.title = "Temporarily unfreeze the block to edit its members";
+        editBtn.addEventListener("click", () => {
+          this.pushHistory();
+          group.rigid = false;
+          this.doc.editingBlockId = group.id;
+          this.doc.emitChange();
+        });
+        btnRow.appendChild(editBtn);
+      }
+
+      const ungroupBtn = document.createElement("button");
+      ungroupBtn.className = "btn";
+      ungroupBtn.textContent = group.rigid ? "Explode Block" : "Ungroup";
+      ungroupBtn.title = feat
+        ? "Ungroup and forget the feature (geometry becomes plain)"
+        : group.rigid
+          ? "Explode the block back to plain geometry"
+          : "Ungroup";
+      ungroupBtn.addEventListener("click", () => {
+        this.pushHistory();
+        this.doc.groups = this.doc.groups.filter((g) => g.id !== group.id);
+        // Ungrouping is the explicit "explode to plain geometry" gesture — a
+        // feature can't outlive the group that tracks its entities, so drop it
+        // too rather than leaving a dangling FeatureInstance.
+        if (feat) this.doc.features = this.doc.features.filter((f) => f.id !== feat.id);
+        this.doc.emitChange();
+      });
+      btnRow.appendChild(ungroupBtn);
+    }
 
     sec.appendChild(btnRow);
     this.content.appendChild(sec);
