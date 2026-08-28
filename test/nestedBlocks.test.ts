@@ -469,6 +469,35 @@ describe("nested definitions", () => {
     expect(entry.definitions![0].entities).toHaveLength(1);
   });
 
+  test("a saved child definition gets a LIBRARY-safe id, not a document counter", () => {
+    // Two different documents each saving a nested block. `nextId("bdef")` is a
+    // per-document counter, so both would mint "bdef1"; inserting both into a
+    // third document makes findOrAddDefinition match on the id and hand the
+    // second insert the FIRST one's geometry. Ids that leave a document have to
+    // be globally unique, which is why the library's own ids are timestamp+random.
+    const a = libEntry(nestedDoc().doc, "lib-a");
+    const b = libEntry(nestedDoc().doc, "lib-b");
+    const idA = a.definitions![0].id;
+    const idB = b.definitions![0].id;
+    expect(idA).not.toBe(idB);
+    expect(idA).not.toMatch(/^bdef\d+$/);
+  });
+
+  test("finishing a block re-centres its origin over the WHOLE block", () => {
+    const { doc, line } = nestedDoc();
+    // The outer block owns one line at (0,0)-(10,0) and contains a child block
+    // whose circle sits at (20,20) r3. Measuring only the direct members would
+    // centre the origin on the line alone and ignore everything nested.
+    enterBlockEdit(doc, "outer");
+    finishBlockEdit(doc, "outer");
+    const o = group(doc, "outer").origin!;
+    // Subtree bbox: x [0,23], y [-0.0,23] -> centre (11.5, 11.5); the line-only
+    // bbox would be (5, 0).
+    expect(o.x).toBeCloseTo(11.5, 6);
+    expect(o.y).toBeCloseTo(11.5, 6);
+    expect(line.a).toEqual({ x: 0, y: 0 });
+  });
+
   test("inserting a saved nested block rebuilds the nesting", () => {
     const { doc } = nestedDoc();
     const entry = libEntry(doc, "lib-a");

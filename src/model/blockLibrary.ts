@@ -57,6 +57,21 @@ function newBlockId(): string {
   return `blklib-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/**
+ * An id for a definition that will live in the LIBRARY, i.e. outside any one
+ * document.
+ *
+ * `nextId("bdef")` is document-scoped ("bdef1", "bdef2", ...), which is correct
+ * for a definition minted inside a document and wrong for one that travels: two
+ * documents each saving a nested block both mint `bdef1`, and inserting both
+ * into a third document makes `findOrAddDefinition` match on the id and silently
+ * hand the second insert the FIRST one's geometry. Same reason `newBlockId` is
+ * timestamp+random rather than a counter.
+ */
+function newDefinitionId(): string {
+  return `bdef-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 /** Every saved block, most recently saved last. Never throws. */
 export function listBlocks(): BlockDef[] {
   try {
@@ -162,7 +177,7 @@ export function captureBlockTree(
     const existing = child.definitionId
       ? doc.blockDefinitions.find((d) => d.id === child.definitionId)
       : undefined;
-    const id = existing?.id ?? nextId("bdef");
+    const id = existing?.id ?? newDefinitionId();
     definitions.push({
       id,
       name: child.name || existing?.name || "Block",
@@ -655,7 +670,19 @@ export function frozenBlockFields(
   blk: GroupDef,
 ): { rigid: true; origin?: Vec2; angle?: number } {
   if (blk.definitionId) return { rigid: true };
-  const members = blockMembers(doc, blk);
+  // The whole SUBTREE, matching `blockBBox` in document.ts. Measuring only the
+  // direct members put the re-centred origin somewhere that ignored the block's
+  // nested children — two functions computing "the block's extent" and
+  // disagreeing, which is how the origin drifts away from the geometry it is
+  // supposed to be the base point of.
+  // The whole SUBTREE, matching `blockBBox` in document.ts. Measuring only the
+  // direct members put the re-centred origin somewhere that ignored the block's
+  // nested children — two functions computing "the block's extent" and
+  // disagreeing, which is how the origin drifts away from the geometry it is
+  // supposed to be the base point of.
+  const members = blockSubtreeEntityIds(doc, blk)
+    .map((id) => doc.entities.find((e) => e.id === id))
+    .filter((e): e is Entity => e !== undefined);
   const bounds = members.length > 0 ? selectionBounds(members) : null;
   if (!bounds) return { rigid: true };
   return {
