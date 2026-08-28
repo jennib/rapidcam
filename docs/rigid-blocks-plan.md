@@ -1,13 +1,16 @@
 # Rigid Blocks (solver-aware grouping) — Design Plan
 
-Status: **Phase 0, 1, 1.5, 2a, 2b and 2c shipped** (2026-08-26), plus a
-post-plan polish pass (#139–#148, 2026-08-27).
+Status: **Phase 0, 1, 1.5, 2a, 2b, 2c and 3 shipped**, plus a post-plan polish
+pass (#139–#148, 2026-08-27) and the two data-loss fixes (#151, #152).
 
-**The feature is NOT complete.** This line previously said it was. A surface
-audit on 2026-08-28 — driving the app and the file format rather than reading the
-suite — found two data-loss bugs and a set of missing conventions that 3,030
-green tests did not. See §12. Nesting, which §8 defers with one sentence, is
-wanted and is scoped in §13 as Phase 3.
+Phase 3 — nested blocks, and Edit Block as a real mode — landed 2026-08-28. It
+was designed before any code, in §14; §13 is the constraint set that fed it and
+§12 is the audit that produced both. Read §14 for the model as built.
+
+The audit note that used to stand here said the feature was NOT complete, and it
+was right: driving the app and the file format rather than reading the suite
+found two data-loss bugs and a set of missing conventions that 3,030 green tests
+did not.
 
 ## 1. Motivation
 
@@ -241,9 +244,13 @@ compounds floating-point drift.
     internal bbox-to-bbox dimension stays reference. `pruneReferences`,
     `refVisible` and the import check all recognise block ids.
 
-- **Phase 3 — nested blocks. IN PROGRESS.** A block containing a block. See
-  §13; it is a change to two persisted shapes, so its data model wants deciding
-  before more code lands on the flat assumption.
+- **Phase 3 — nested blocks. SHIPPED** (2026-08-28), together with the §12.2 mode
+  work, which its data model shapes. `GroupDef.parentGroupId` +
+  `BlockDefinition.children`; the 3 DOFs belong to the outermost *frozen*
+  ancestor, so a nested block adds none; `editingBlockId` → `editingBlockPath`;
+  double-click enters, Escape pops, the canvas dims and the status bar carries a
+  breadcrumb; Explode goes down one level. The three invariants JSON Schema
+  cannot express are reported by `aiCheck` and repaired on load. See §14.
 
 - **Post-plan polish ✅ SHIPPED (#139–#148).** Fixes and refinements found once
   blocks were used for real:
@@ -334,6 +341,11 @@ inside of*, with a visible boundary and a universal way in and out. Missing:
 
 All four are the same missing thing, and their fix is shaped by §13 — do not
 build a single-level mode first.
+
+**✓ ALL FOUR FIXED 2026-08-28**, with nesting, per §14.7. `e2e/nested-blocks.e2e.ts`
+holds them down where the unit suite cannot: it asserts the breadcrumb has a real
+layout box (happy-dom reports a `display:none` control as visible) and that the
+canvas actually repaints dimmed (happy-dom does not paint at all).
 
 ## 13. Phase 3 — nested blocks (design constraints)
 
@@ -560,7 +572,42 @@ popping re-freezes that level through the existing `frozenBlockFields`, so the
 mid-edit-save fix (#151) and the linked-instance re-capture (#136) keep working,
 one level at a time.
 
-### 14.8 Order of work
+### 14.8 What landed, and what it changed on the way
+
+Built in the order below. Three things the design did not anticipate, all found
+by building it:
+
+- **`pruneReferences` deleted any group with no direct entities.** Under nesting
+  a container block holding only child blocks is legitimate, and the old test
+  removed it — taking its children's parent pointer with it — the first time
+  anything was deleted. It now tests the whole subtree, which also keeps the pass
+  single: a surviving group's ancestors all survive, so no parent pointer is left
+  dangling. `pruneBlockDefinitions` had the matching hole: a nested definition is
+  referenced by another DEFINITION, never by a group, so a membership count alone
+  deleted every child definition on the first prune.
+
+- **`snapshot()` and `restore()` each spelled out the `GroupDef` field list.**
+  Six fields had been added that way, with nothing making the two copies agree; a
+  field present in one and missing from the other survives a snapshot and is lost
+  through restore, which is undo silently dropping it. One `cloneGroup` now.
+
+- **`rematerializeInstances` replaced group objects instead of assigning onto
+  them.** A caller holding an instance across a re-materialization — the Edit
+  Block command and the design tree both do — was left mutating a detached
+  object and seeing `rigid: false` for a block the document had re-frozen. Caught
+  by an existing test, which is the one place the flat suite was already right.
+
+Two decisions moved from where §14 left them:
+
+- **Make Block inside an edit now NESTS** rather than being refused (#141's rule
+  was written before nesting existed). The members leave the parent, so
+  disjointness holds. The two tests that pinned the old refusal were rewritten to
+  that invariant, not deleted.
+- **Make Block over a loose group's members is now refused.** The command allowed
+  it while the Properties bar already refused it, and the result was an entity in
+  two groups — the very thing §14.1 makes an invariant.
+
+### 14.9 The order it was built in
 
 1. Invariant validator + `aiCheck` / import wiring (§14.1) — useful on its own.
 2. Model helpers and the three-way `groupOf` split (§14.3), plus two

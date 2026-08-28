@@ -269,10 +269,16 @@ export function insertBlockAsGroup(
   opts: InsertBlockOptions,
 ): Entity[] {
   if (def.children && def.children.length > 0) {
+    const before = new Set(doc.groups.map((g) => g.id));
     const entities = insertLinkedBlock(doc, def, opts);
     // The top level is a COPY, not a link: drop its definitionId so editing it
     // does not propagate. The child references stay linked.
-    const top = doc.groups.find((g) => g.entityIds.some((id) => entities.some((e) => e.id === id)));
+    //
+    // Found by "which of the NEW groups has no parent", not by "the first group
+    // holding one of these entities" — the latter reads as a position in
+    // `doc.groups` and would silently pick a child if the push order ever
+    // changed.
+    const top = doc.groups.find((g) => !before.has(g.id) && g.parentGroupId === undefined);
     if (top) top.definitionId = undefined;
     doc.pruneBlockDefinitions();
     return entities;
