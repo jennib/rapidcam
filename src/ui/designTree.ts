@@ -21,7 +21,7 @@ import {
   SEGMENT_SEP,
 } from "../model/constraints";
 import { type CADDocument, ORIGIN_ENTITY_ID, STOCK_ENTITY_ID } from "../model/document";
-import { captureBlock, finishBlockEdit, saveBlock } from "../model/blockLibrary";
+import { captureBlock, finishBlockEdit, renameBlockDefinition, saveBlock } from "../model/blockLibrary";
 import { CONSTRAINT_ICONS } from "./constraintIcons";
 import type { Dimension } from "../model/dimensions";
 import {
@@ -653,6 +653,9 @@ export class DesignTreePanel {
       ...(def?.rigid && !editing
         ? [{ label: "Save Block to Library", onClick: () => void this.saveBlockToLibrary(groupId) }]
         : []),
+      ...(def?.definitionId && !editing
+        ? [{ label: "Rename Block", onClick: () => void this.renameBlock(groupId) }]
+        : []),
       {
         label: def?.rigid ? "Explode Block" : "Ungroup",
         onClick: () => this.explodeGroup(groupId),
@@ -678,6 +681,22 @@ export class DesignTreePanel {
     if (name === null) return;
     saveBlock(name, members);
     toast(`Saved "${name.trim() || "Block"}" to the library`);
+  }
+
+  /** Rename a linked block's shared definition and every instance group. */
+  private async renameBlock(groupId: string): Promise<void> {
+    const def = this.doc.groups.find((g) => g.id === groupId);
+    if (!def?.definitionId) return;
+    const name = await promptDialog({
+      title: "Rename Block",
+      label: "Block name",
+      initial: def.name || undefined,
+      confirmLabel: "Rename",
+    });
+    if (name === null) return;
+    this.pushHistory();
+    renameBlockDefinition(this.doc, def.definitionId, name);
+    toast(`Renamed block to "${name.trim() || "Block"}"`);
   }
 
   /** Unfreeze a block for editing, or finish (re-freeze / re-project its definition). */

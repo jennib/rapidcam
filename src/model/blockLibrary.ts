@@ -74,6 +74,14 @@ export function deleteBlock(id: string): void {
   persist(listBlocks().filter((b) => b.id !== id));
 }
 
+/** Rename a saved block in place (a trim-to-empty name falls back to "Block"). */
+export function renameBlock(id: string, name: string): void {
+  const next = name.trim() || "Block";
+  persist(
+    listBlocks().map((b) => (b.id === id ? { ...b, name: next, updatedAt: Date.now() } : b)),
+  );
+}
+
 /** The block's members as live entities, or an empty array if any are missing. */
 function blockMembers(doc: CADDocument, block: GroupDef): Entity[] {
   return block.entityIds
@@ -253,6 +261,24 @@ export function rematerializeInstances(doc: CADDocument, def: BlockDefinition): 
     g.rigid = true;
   }
   doc.pruneReferences();
+  doc.emitChange();
+}
+
+/**
+ * Rename a linked block definition and every instance group that references it,
+ * so the design tree, future linked inserts and the .rcam agree on one name.
+ * A no-op when the definition id is unknown.
+ */
+export function renameBlockDefinition(
+  doc: CADDocument,
+  definitionId: string,
+  name: string,
+): void {
+  const def = doc.blockDefinitions.find((d) => d.id === definitionId);
+  if (!def) return;
+  const next = name.trim() || "Block";
+  def.name = next;
+  for (const g of doc.groups) if (g.definitionId === definitionId) g.name = next;
   doc.emitChange();
 }
 

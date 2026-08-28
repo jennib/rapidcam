@@ -10,6 +10,7 @@ import {
   finishBlockEdit,
   insertLinkedBlock,
   rematerializeInstances,
+  renameBlockDefinition,
   type BlockDef,
 } from "../src/model/blockLibrary";
 import { makeConstraint } from "../src/model/constraints";
@@ -70,6 +71,28 @@ describe("linked block instances", () => {
 
     expect(doc.blockDefinitions).toHaveLength(1);
     expect(doc.groups.filter((g) => g.definitionId === "blklib-shared")).toHaveLength(2);
+  });
+
+  test("renameBlockDefinition renames the definition and every instance", () => {
+    const { doc, block } = makeDoc();
+    const def = libDef(doc, block, "blklib-ren");
+    insertLinkedBlock(doc, def, { origin: { x: 0, y: 0 } });
+    insertLinkedBlock(doc, def, { origin: { x: 100, y: 0 } });
+
+    renameBlockDefinition(doc, "blklib-ren", "Bracket");
+
+    expect(doc.blockDefinitions).toHaveLength(1);
+    expect(doc.blockDefinitions[0].name).toBe("Bracket");
+    const linked = doc.groups.filter((g) => g.definitionId === "blklib-ren");
+    expect(linked).toHaveLength(2);
+    expect(linked.every((g) => g.name === "Bracket")).toBe(true);
+  });
+
+  test("renameBlockDefinition is a no-op for an unknown definition", () => {
+    const { doc } = makeDoc();
+    renameBlockDefinition(doc, "nope", "Bracket");
+    expect(doc.groups[0].name).toBe("Widget");
+    expect(doc.blockDefinitions).toHaveLength(0);
   });
 
   test("pruneBlockDefinitions drops a definition no group references", () => {

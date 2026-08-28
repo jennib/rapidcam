@@ -64,6 +64,13 @@ describe("block-level dimensioning", () => {
     expect(pick?.ref).toEqual({ entityId: blockId, key: "bl" });
   });
 
+  test("pickPoint prefers the block's origin over its coincident centre", () => {
+    const { doc, blockId } = blockDoc();
+    // origin == centre == (5,5) at creation; origin is the drivable anchor.
+    const pick = doc.pickPoint({ x: 5, y: 5 }, 0.5);
+    expect(pick?.ref).toEqual({ entityId: blockId, key: "origin" });
+  });
+
   test("snapPoints exposes a block's points for drawing-tool snapping", () => {
     const { doc, blockId } = blockDoc();
     expect(doc.snapPoints().some((p) => p.entityId === blockId && p.key === "center")).toBe(

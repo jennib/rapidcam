@@ -603,34 +603,37 @@ export function blockSnapPoints(doc: CADDocument, exclude?: Set<EntityId>): Snap
       return e ? doc.layerFor(e).visible && e.visible : false;
     });
     if (!anyVisible) continue;
+    const bbox = blockBBox(doc, g);
+    if (bbox) {
+      const {
+        min: { x: minX, y: minY },
+        max: { x: maxX, y: maxY },
+      } = bbox;
+      const corners: [string, Vec2][] = [
+        ["bl", { x: minX, y: minY }],
+        ["br", { x: maxX, y: minY }],
+        ["tr", { x: maxX, y: maxY }],
+        ["tl", { x: minX, y: maxY }],
+      ];
+      for (const [key, pos] of corners) out.push({ pos, kind: "endpoint", entityId: g.id, key });
+      const mids: [string, Vec2][] = [
+        ["mid_b", { x: (minX + maxX) / 2, y: minY }],
+        ["mid_r", { x: maxX, y: (minY + maxY) / 2 }],
+        ["mid_t", { x: (minX + maxX) / 2, y: maxY }],
+        ["mid_l", { x: minX, y: (minY + maxY) / 2 }],
+      ];
+      for (const [key, pos] of mids) out.push({ pos, kind: "midpoint", entityId: g.id, key });
+      out.push({
+        pos: { x: (minX + maxX) / 2, y: (minY + maxY) / 2 },
+        kind: "center",
+        entityId: g.id,
+        key: "center",
+      });
+    }
+    // origin LAST: it wins the pick tie over a coincident centre (origin == bbox
+    // centre at creation) — and origin is the block's only drivable anchor.
     const origin = blockRefPoint(doc, g, "origin");
     if (origin) out.push({ pos: origin, kind: "endpoint", entityId: g.id, key: "origin" });
-    const bbox = blockBBox(doc, g);
-    if (!bbox) continue;
-    const {
-      min: { x: minX, y: minY },
-      max: { x: maxX, y: maxY },
-    } = bbox;
-    const corners: [string, Vec2][] = [
-      ["bl", { x: minX, y: minY }],
-      ["br", { x: maxX, y: minY }],
-      ["tr", { x: maxX, y: maxY }],
-      ["tl", { x: minX, y: maxY }],
-    ];
-    for (const [key, pos] of corners) out.push({ pos, kind: "endpoint", entityId: g.id, key });
-    const mids: [string, Vec2][] = [
-      ["mid_b", { x: (minX + maxX) / 2, y: minY }],
-      ["mid_r", { x: maxX, y: (minY + maxY) / 2 }],
-      ["mid_t", { x: (minX + maxX) / 2, y: maxY }],
-      ["mid_l", { x: minX, y: (minY + maxY) / 2 }],
-    ];
-    for (const [key, pos] of mids) out.push({ pos, kind: "midpoint", entityId: g.id, key });
-    out.push({
-      pos: { x: (minX + maxX) / 2, y: (minY + maxY) / 2 },
-      kind: "center",
-      entityId: g.id,
-      key: "center",
-    });
   }
   return out;
 }
