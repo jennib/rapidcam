@@ -283,6 +283,36 @@ export function renameBlockDefinition(
 }
 
 /**
+ * The `rigid`/`origin`/`angle` a block carries once its edit is finished.
+ *
+ * Extracted so its two callers cannot drift: {@link finishBlockEdit} applies it
+ * to the live document, and `serializeDoc` applies it to the FILE alone — a save
+ * taken mid-edit must write a re-openable block without ending the user's edit.
+ *
+ * A LINKED instance keeps its origin: that origin is where the definition's local
+ * (0,0) lands, so re-centring it on the edited members' bbox would silently shift
+ * the instance the next time the definition re-materialises. A plain block has no
+ * such anchor, so it re-centres.
+ */
+export function frozenBlockFields(
+  doc: CADDocument,
+  blk: GroupDef,
+): { rigid: true; origin?: Vec2; angle?: number } {
+  if (blk.definitionId) return { rigid: true };
+  const members = blockMembers(doc, blk);
+  const bounds = members.length > 0 ? selectionBounds(members) : null;
+  if (!bounds) return { rigid: true };
+  return {
+    rigid: true,
+    origin: {
+      x: (bounds.min.x + bounds.max.x) / 2,
+      y: (bounds.min.y + bounds.max.y) / 2,
+    },
+    angle: blk.angle ?? 0,
+  };
+}
+
+/**
  * Finish editing a block (the shared finish for the Edit Block command and the
  * design tree). A linked instance re-captures its edited members back into the
  * shared definition and re-projects every instance; a plain block re-freezes with
@@ -298,20 +328,10 @@ export function finishBlockEdit(doc: CADDocument, blockId: string): void {
       rematerializeInstances(doc, def);
     }
   } else if (blk.entityIds.length > 0) {
-    const members = blk.entityIds
-      .map((id) => doc.entities.find((e) => e.id === id))
-      .filter((e): e is Entity => e !== undefined);
-    const bounds = selectionBounds(members);
-    blk.rigid = true;
     // Keep the block's angle: editing its SHAPE must not level it. (Rotating the
     // members *during* the edit is the deferred local-space variant — the angle
     // here only reflects the rotation the block had coming in.)
-    if (bounds) {
-      blk.origin = {
-        x: (bounds.min.x + bounds.max.x) / 2,
-        y: (bounds.min.y + bounds.max.y) / 2,
-      };
-    }
+    Object.assign(blk, frozenBlockFields(doc, blk));
   }
   doc.editingBlockId = null;
   doc.emitChange();

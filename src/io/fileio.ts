@@ -1,6 +1,7 @@
 import type { Unit } from "../core/units";
 import type { CADDocument, DocSnapshot } from "../model/document";
 import { hasNullField } from "../model/document";
+import { frozenBlockFields } from "../model/blockLibrary";
 import { TextEntity, RasterImageEntity } from "../model/entities";
 import { collectEmbeddedFonts, registerEmbeddedFont, type EmbeddedFont } from "../core/fontManager";
 import {
@@ -247,6 +248,20 @@ export function serializeDoc(doc: CADDocument, name: string): RcamFile {
   // The file describes a design, not an editor session: drop the transient
   // `selected` flag from every entity (selection/mode are not persisted).
   const entities = snap.entities.map(({ selected: _s, ...rest }) => rest);
+  // The file describes a design, not an editor session — and a block left part
+  // way through `Edit Block` is session state: it carries `rigid: false` so its
+  // members can be edited loose. Persisting that writes the block out as a plain
+  // group and loses it for good on reopen, and because autosave fires 2 s after
+  // any change (projectManager.scheduleAutosave) it needed no user action at all.
+  //
+  // So write the block as its finish would leave it — and only in the FILE. The
+  // live document is untouched, because the alternative (finishing the edit for
+  // real on save) would kick the user out of Edit Block every two seconds.
+  const groups = (snap.groups as { id: string }[]).map((g) => {
+    if (doc.editingBlockId === null || g.id !== doc.editingBlockId) return g;
+    const live = doc.groups.find((b) => b.id === g.id);
+    return live ? { ...g, ...frozenBlockFields(doc, live) } : g;
+  });
   // Definitions' members are geometry, not selection — strip `selected` here too,
   // so the file matches the schema (whose entity defs omit the field).
   const blockDefinitions = (snap.blockDefinitions ?? []).map((d) => ({
@@ -278,7 +293,7 @@ export function serializeDoc(doc: CADDocument, name: string): RcamFile {
         }
       : {}),
     ...(cleanMetadata(doc.metadata) ? { metadata: cleanMetadata(doc.metadata)! } : {}),
-    groups: snap.groups as unknown[],
+    groups: groups as unknown[],
     ...(blockDefinitions.length ? { blockDefinitions: blockDefinitions as unknown[] } : {}),
     ...(snap.features?.length ? { features: snap.features as unknown[] } : {}),
     layers: snap.layers as unknown[],
