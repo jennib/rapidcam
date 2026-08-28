@@ -381,6 +381,10 @@ describe("Add-Toolpath dialog: shared clamping", () => {
   });
 });
 
+// These three open the full Add-Toolpath dialog against an image doc and toggle
+// the tool/halftone fields, re-rendering the dialog each time; on a loaded CI
+// runner that has blown the suite-wide 30s budget. Give it headroom rather than
+// treating a slowdown as a hang.
 describe("Add-Toolpath dialog: V-carve halftone", () => {
   /** A mill doc whose only entity is a selected greyscale image. */
   function imageDoc(): CADDocument {
@@ -456,7 +460,7 @@ describe("Add-Toolpath dialog: V-carve halftone", () => {
     expect(shown(row(dialog, "Groove land"))).toBe(false);
     expect(shown(row(dialog, "Relief stepover"))).toBe(true);
   });
-});
+}, 60_000);
 
 describe("Add-Toolpath dialog: the type caption", () => {
   const caption = (dialog: HTMLElement) => dialog.querySelector(".tp-type-hint") as HTMLElement;
@@ -503,6 +507,8 @@ describe("Add-Toolpath dialog: the type caption", () => {
   });
 });
 
+// Like the halftone suite above, these re-open the dialog and re-derive the cusp
+// on every field change — the heaviest dialog renders in the file.
 describe("Add-Toolpath dialog: the cusp calculator", () => {
   /** A mill doc whose only entity is a selected greyscale image. */
   function imageDoc(): CADDocument {
@@ -622,7 +628,7 @@ describe("Add-Toolpath dialog: the cusp calculator", () => {
     expect(shown(row(dialog, "Relief stepover"))).toBe(false);
     expect(shown(row(dialog, "Cusp height"))).toBe(false);
   });
-});
+}, 60_000);
 
 /**
  * The tab-width readout. Tab width is the span the toolpath rides over and the

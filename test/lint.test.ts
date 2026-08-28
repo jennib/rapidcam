@@ -833,14 +833,18 @@ const reliefDoc = (stockT: number, depth: number) => {
   return { doc, op };
 };
 
+// These two are the file's only full relief G-code generation: a 64×64
+// heightfield engrave is thousands of moves to emit and lint, and under parallel
+// load it has exceeded the suite-wide 30s budget. Give it headroom, not a
+// slower hang detector.
 test("relief: a carve deeper than the stock is flagged", () => {
   const { doc, op } = reliefDoc(10, 19); // the reported case: 19mm model, 10mm blank
   const found = lintGCode(generateGCode([op], doc), buildLintContext(doc)).map((f) => f.code);
   expect(found).toContain("relief-through-stock");
-});
+}, 60_000);
 
 test("relief: a carve that fits the stock is not flagged", () => {
   const { doc, op } = reliefDoc(25, 19);
   const found = lintGCode(generateGCode([op], doc), buildLintContext(doc)).map((f) => f.code);
   expect(found).not.toContain("relief-through-stock");
-});
+}, 60_000);
