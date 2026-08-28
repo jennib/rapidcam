@@ -133,15 +133,22 @@ export interface InsertBlockOptions {
 export function materializeMembers(
   entities: EntitySnapshot[],
   opts: InsertBlockOptions,
+  reuseIds?: readonly string[],
 ): Entity[] {
   const scale = opts.scale && opts.scale > 0 ? opts.scale : 1;
   const angle = opts.angle ?? 0;
   const out: Entity[] = [];
-  for (const es of entities) {
+  for (const [i, es] of entities.entries()) {
     // A library/definition block is not the document it came from: every revived
     // member gets a fresh id so inserting twice cannot collide, and the stored
     // ids (from some other document) never enter this one's id counters.
-    const e = entityFromSnapshot(es, nextId("ent"));
+    //
+    // `reuseIds` is the exception, and only re-materialisation passes it: that
+    // is not a new insert but the SAME members being rebuilt in place, so a
+    // fresh id there silently cut every toolpath, constraint and dimension bound
+    // to them (see rematerializeInstances). Indexed against `entities`, not
+    // `out`, so a snapshot that fails to revive cannot shift the mapping.
+    const e = entityFromSnapshot(es, reuseIds?.[i] ?? nextId("ent"));
     if (!e) continue;
     out.push(e);
   }
@@ -241,9 +248,24 @@ export function insertLinkedBlock(
 
 /**
  * Re-materialize every linked instance of `definition` from its (updated) member
- * snapshots. Each instance keeps its own origin/angle/scale; its old members are
- * dropped and fresh members take their place. Any constraint/dimension/operation
- * that referenced the dropped members is pruned (see CADDocument.pruneReferences).
+ * snapshots. Each instance keeps its own origin/angle/scale.
+ *
+ * Members are rebuilt in place and **keep their ids**. They used to be dropped
+ * and replaced with fresh ones, which meant `pruneReferences` then filtered
+ * every reference to them away: a Profile op on a linked instance came back with
+ * `entityIds: []` — still in the CAM list, correctly named, bound to nothing —
+ * and constraints and dimensions on those members went the same way. That fired
+ * on the ordinary Phase 2b workflow (edit one instance, all instances update),
+ * and it fired on EVERY instance of the definition, not just the edited one.
+ *
+ * Ids are mapped by position: `def.entities[i]` is instance member `i`. That is
+ * exact for the instance just edited, because `captureBlock` builds
+ * `def.entities` from that instance's `entityIds` in order. For the other
+ * instances it holds whenever the definition's membership is unchanged, which is
+ * the case for a pure geometry edit. If a member was deleted during the edit the
+ * lists are shorter than those instances' id lists; the surplus ids simply go
+ * unused and those references are pruned, which is correct — that geometry is
+ * genuinely gone.
  */
 export function rematerializeInstances(doc: CADDocument, def: BlockDefinition): void {
   const linked = doc.groups.filter((g) => g.definitionId === def.id);
@@ -251,11 +273,15 @@ export function rematerializeInstances(doc: CADDocument, def: BlockDefinition): 
   const removed = new Set(linked.flatMap((g) => g.entityIds));
   doc.entities = doc.entities.filter((e) => !removed.has(e.id));
   for (const g of linked) {
-    const members = materializeMembers(def.entities, {
-      origin: g.origin ?? { x: 0, y: 0 },
-      angle: g.angle ?? 0,
-      scale: g.scale ?? 1,
-    });
+    const members = materializeMembers(
+      def.entities,
+      {
+        origin: g.origin ?? { x: 0, y: 0 },
+        angle: g.angle ?? 0,
+        scale: g.scale ?? 1,
+      },
+      g.entityIds,
+    );
     for (const m of members) doc.entities.push(m);
     g.entityIds = members.map((m) => m.id);
     g.rigid = true;
