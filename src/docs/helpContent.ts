@@ -191,6 +191,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       "explode",
       "measure",
       "dimension",
+      "block",
+      "group",
+      "rigid",
+      "freeze",
     ],
     sections: [
       {
@@ -223,6 +227,19 @@ export const HELP_TOPICS: HelpTopic[] = [
           title: "Closed Contours for Pockets & Profiles",
           text: "When creating a Pocket or Profile Outside toolpath, ensure your vector contour is fully closed (endpoints connected). RapidCAM's Join command (Ctrl+J) automatically detects endpoint tolerances and welds open chains.",
         },
+      },
+      {
+        heading: "Rigid Blocks (Solver-Aware Grouping)",
+        body: "A block freezes a selection into a rigid body the solver treats as one 3-DOF transform (translate + rotate), so a large coupled sketch solves in O(#blocks) instead of O(n²).",
+        tips: [
+          "Make Block (Ctrl+G): freeze the selected geometry into a rigid block. Members keep their world coordinates; the block stores an origin and a rotation angle.",
+          "Edit Block (Ctrl+E): temporarily unfreeze a block to edit its members; Finish Block re-freezes it, preserving its rotation.",
+          "Remove from Block: extract one member back to plain geometry without unfreezing the rest.",
+          "Explode Block (Ctrl+Shift+G): dissolve the block back to plain geometry in one step.",
+          "Save Block to Library / Insert Block…: store a block for reuse and place it back at any origin, angle, and uniform scale.",
+          "Linked instance: insert with 'Linked instance' checked so copies share one definition — edit any one and every instance updates. Right-click a linked block and choose Rename Block to rename the shared definition.",
+          "Dimensioning a block: its origin, bounding-box corners and edge midpoints are snap/dimension points. A dimension from the origin to outside geometry drives the block's transform; bbox-anchored dimensions are reference-only.",
+        ],
       },
     ],
   },

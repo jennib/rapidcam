@@ -1,7 +1,8 @@
 # Rigid Blocks (solver-aware grouping) — Design Plan
 
-Status: **Phase 0, 1, 1.5, 2a, 2b and 2c shipped** (2026-08-26) — the rigid-blocks
-plan is complete.
+Status: **Phase 0, 1, 1.5, 2a, 2b and 2c shipped** (2026-08-26), plus a
+post-plan polish pass (#139–#148, 2026-08-27) — the rigid-blocks feature is
+complete.
 
 ## 1. Motivation
 
@@ -232,6 +233,24 @@ compounds floating-point drift.
     driving dimension (e.g. origin-to-stock) moves the block's transform; an
     internal bbox-to-bbox dimension stays reference. `pruneReferences`,
     `refVisible` and the import check all recognise block ids.
+
+- **Post-plan polish ✅ SHIPPED (#139–#148).** Fixes and refinements found once
+  blocks were used for real:
+
+  - **#139/#140** — a dragged block no longer snaps to its own reference points,
+    and a fully-hidden block offers none.
+  - **#141/#143** — the Edit Block state is surfaced in the UI, and Make Block is
+    refused while another block is being edited.
+  - **#142** — dragging a block pins it so cross-boundary constraints resist the
+    move rather than rotating the block.
+  - **#144/#146** — a block's rotation survives Edit Block, including a rotation
+    made *during* the edit.
+  - **#145** — bbox-anchored block dimensions are reference-only (they never
+    drive the block's rotation).
+  - **#147** — the bbox edge midpoints (`mid_b`/`mid_r`/`mid_t`/`mid_l`) are
+    snap/dimension points too.
+  - **#148** — the block's `origin` wins the pick tie over its coincident centre,
+    and saved blocks / linked definitions can be renamed.
 
 
 ## 10. Decisions (resolved, "proper CAD" rationale)

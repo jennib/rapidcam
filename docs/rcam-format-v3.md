@@ -114,9 +114,26 @@ vocabularies is unchanged.
   "patterns": [ /* linear / circular patterns */ ],
   "operations": [ /* CAM toolpaths */ ],
   "tools": [ /* reusable tool definitions referenced by operations */ ],
-  "fonts": [ /* embedded non-bundled fonts used by text entities */ ]
+  "fonts": [ /* embedded non-bundled fonts used by text entities */ ],
+  "blockDefinitions": [ /* linked rigid-block definitions, see below */ ]
 }
 ```
+
+### Groups & rigid blocks
+
+`groups[]` members carry `id`, `name` and `entityIds`. A group becomes a
+**rigid block** by adding `"rigid": true` plus its transform:
+
+- `origin` — block base point (`{ "x": mm, "y": mm }`), world coordinates.
+- `angle` — block rotation in radians.
+- `definitionId` — when present, this group is a **linked instance** referencing
+  a top-level `blockDefinitions[]` entry, re-materialised from that definition's
+  `entities` (member geometry in the block's canonical local frame — origin
+  `(0,0)`, rotation 0). `scale` is the insert-time uniform scale (default 1).
+
+`blockDefinitions[]` entries carry `id`, `name`, and `entities` (the member
+snapshots). Two groups sharing a `definitionId` share one definition; editing one
+instance re-projects every instance.
 
 ### Minimum viable file
 
@@ -141,7 +158,7 @@ Defaults applied when omitted: `stockThickness` → 10,
 `counter` → 1,
 `origin` → front-left-top, `machineKind` → `"mill"`,
 `endPosition` → `null`, `layers` → one `"layer-0"` "Default" layer,
-`groups`/`variables`/`patterns`/`operations`/`tools`/`fonts` → empty.
+`groups`/`variables`/`patterns`/`operations`/`tools`/`fonts`/`blockDefinitions` → empty.
 
 `machineKind` is two independent choices in one field — the **head** and the
 **stock**.
