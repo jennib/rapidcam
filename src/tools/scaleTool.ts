@@ -122,14 +122,15 @@ export class ScaleTool implements Tool {
 
     if (hitEntId) {
       const ent = ctx.doc.entities.find((x) => x.id === hitEntId)!;
-      const group = ctx.doc.groupOf(ent.id);
+      const group = ctx.doc.selectionGroupOf(ent.id);
+      const memberIds = ctx.doc.selectionMemberIds(ent.id);
 
       if (e.shiftKey) {
         if (group) {
-          const groupSelected = group.entityIds.every(
+          const groupSelected = memberIds.every(
             (id) => ctx.doc.entities.find((e) => e.id === id)?.selected,
           );
-          for (const id of group.entityIds) {
+          for (const id of memberIds) {
             const ge = ctx.doc.entities.find((x) => x.id === id);
             if (ge) ge.selected = !groupSelected;
           }
@@ -140,7 +141,7 @@ export class ScaleTool implements Tool {
         if (!ent.selected) {
           ctx.doc.clearSelection();
           if (group) {
-            for (const id of group.entityIds) {
+            for (const id of memberIds) {
               const ge = ctx.doc.entities.find((x) => x.id === id);
               if (ge) ge.selected = true;
             }
@@ -205,9 +206,9 @@ export class ScaleTool implements Tool {
           eb.min.y >= rect.min.y &&
           eb.max.y <= rect.max.y
         ) {
-          const group = ctx.doc.groupOf(ent.id);
+          const group = ctx.doc.selectionGroupOf(ent.id);
           if (group) {
-            for (const id of group.entityIds) {
+            for (const id of ctx.doc.selectionMemberIds(ent.id)) {
               const ge = ctx.doc.entities.find((x) => x.id === id);
               if (ge) ge.selected = true;
             }

@@ -102,9 +102,15 @@ export function openBlockLibraryDialog(
           origin: { ...opts.origin },
           scale: Number.isFinite(scale) && scale > 0 ? scale : 1,
         };
-        if (linkedInput.checked) insertLinkedBlock(doc, def, insOpts);
-        else insertBlockAsGroup(doc, def, insOpts);
+        const inserted = linkedInput.checked
+          ? insertLinkedBlock(doc, def, insOpts)
+          : insertBlockAsGroup(doc, def, insOpts);
         backdrop.remove();
+        if (inserted.length === 0) {
+          // The only way this happens: the block would contain itself.
+          toast(`"${def.name}" cannot be inserted here — it would contain itself`);
+          return;
+        }
         onInserted();
       });
 

@@ -277,13 +277,23 @@ export function insertBlockAsGroup(
     doc.pruneBlockDefinitions();
     return entities;
   }
+  const parent = doc.editingBlock;
   const entities = instantiateBlock(doc, def, opts);
   if (entities.length >= 2) {
     const scale = opts.scale && opts.scale > 0 ? opts.scale : 1;
+    const ids = new Set(entities.map((e) => e.id));
+    // `instantiateBlock` pushes onto `doc.entities` directly, but the block
+    // being edited may have adopted nothing — the members belong to the new
+    // block, and only the new BLOCK is nested inside the edited one.
+    if (parent) {
+      const p = doc.groups.find((g) => g.id === parent);
+      if (p) p.entityIds = p.entityIds.filter((id) => !ids.has(id));
+    }
     doc.groups.push({
       id: nextId("blk"),
       name: def.name,
       entityIds: entities.map((e) => e.id),
+      ...(parent ? { parentGroupId: parent } : {}),
       rigid: true,
       origin: { ...opts.origin },
       angle: opts.angle ?? 0,
@@ -334,10 +344,19 @@ export function insertLinkedBlock(
   libDef: BlockDef,
   opts: InsertBlockOptions,
 ): Entity[] {
+  // Inserting while inside Edit Block NESTS the insert in the block being
+  // edited — AutoCAD BEDIT does the same, and it is the most direct way to
+  // build a nested block. Refused when it would make a definition contain
+  // itself, which AutoCAD refuses outright (plan §14.1).
+  const parent = doc.editingBlock !== null
+    ? doc.groups.find((g) => g.id === doc.editingBlock)
+    : undefined;
+  if (parent?.definitionId && wouldCycle(doc, parent.definitionId, libDef.id)) return [];
   const def = findOrAddDefinition(doc, libDef);
   const { entities, groups } = materializeDefinitionTree(doc, def, opts, {
     groupId: nextId("blk"),
     name: def.name,
+    ...(parent ? { parentGroupId: parent.id } : {}),
   });
   if (entities.length === 0) return [];
   doc.clearSelection();
@@ -672,6 +691,23 @@ function refreezeBlock(doc: CADDocument, blockId: string): void {
     // here only reflects the rotation the block had coming in.)
     Object.assign(blk, frozenBlockFields(doc, blk));
   }
+}
+
+/**
+ * The breadcrumb for the block(s) the user is inside, or null when outside.
+ *
+ * Named blocks show their names; an unnamed one shows "Block". The trail is
+ * outermost-first, the way Fusion and Illustrator show it, so the depth is
+ * readable at a glance. Without it, deselecting inside Edit Block left NOTHING
+ * on screen saying you were in a mode, which is what made the mid-edit save bug
+ * so quiet.
+ */
+export function editBlockStatus(doc: CADDocument): string | null {
+  if (doc.editingBlockPath.length === 0) return null;
+  const names = doc.editingBlockPath.map(
+    (id) => doc.groups.find((g) => g.id === id)?.name || "Block",
+  );
+  return `Editing ${names.join(" › ")} — Escape to finish`;
 }
 
 /**

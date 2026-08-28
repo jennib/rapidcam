@@ -708,7 +708,12 @@ export function refVisible(doc: CADDocument, geo: Geo, id: EntityId): boolean {
 }
 
 import type { ScalarBinding } from "./bindings";
-import { blockSubtreeEntityIds, reachableDefinitionIds, repairBlockTree } from "./blockTree";
+import {
+  blockSubtreeEntityIds,
+  reachableDefinitionIds,
+  repairBlockTree,
+  selectionBlockOf,
+} from "./blockTree";
 import {
   type Constraint,
   type ConstraintType,
@@ -1618,13 +1623,35 @@ export class CADDocument {
   }
 
   // --- entity management ---------------------------------------------------
-  add<T extends Entity>(e: T): T {
+  /**
+   * The state a newly drawn entity inherits: the active layer, construction
+   * mode, and membership of the block currently being edited.
+   *
+   * Shared by {@link add} and {@link addSelected} because they had drifted into
+   * two copies of the first two rules and would have become three with the
+   * third. Geometry drawn inside Edit Block JOINS that block, as AutoCAD BEDIT
+   * does — it used to land silently outside, so a line drawn while editing was
+   * simply not part of the block when it re-froze.
+   *
+   * Materialisation paths (insert, re-materialize) push onto `entities`
+   * directly and deliberately bypass this.
+   */
+  private adopt(e: Entity): void {
     if (e.layerId === DEFAULT_LAYER_ID && this.activeLayerId !== DEFAULT_LAYER_ID) {
       e.layerId = this.activeLayerId;
     }
     if (this.isConstructionMode && !e.isConstruction) {
       e.isConstruction = true;
     }
+    const editing = this.editingBlock;
+    if (editing !== null) {
+      const blk = this.groups.find((g) => g.id === editing);
+      if (blk && !blk.entityIds.includes(e.id)) blk.entityIds.push(e.id);
+    }
+  }
+
+  add<T extends Entity>(e: T): T {
+    this.adopt(e);
     this.entities.push(e);
     this.emitChange();
     return e;
@@ -1634,12 +1661,7 @@ export class CADDocument {
     for (const ent of this.entities) ent.selected = false;
     this.selectedPoints = [];
     this.selectedSegments = [];
-    if (e.layerId === DEFAULT_LAYER_ID && this.activeLayerId !== DEFAULT_LAYER_ID) {
-      e.layerId = this.activeLayerId;
-    }
-    if (this.isConstructionMode && !e.isConstruction) {
-      e.isConstruction = true;
-    }
+    this.adopt(e);
     this.entities.push(e);
     e.selected = true;
     this.emitChange();
@@ -2325,6 +2347,32 @@ export class CADDocument {
 
   groupOf(entityId: EntityId): GroupDef | null {
     return this.groups.find((g) => g.entityIds.includes(entityId)) ?? null;
+  }
+
+  /**
+   * The block a click on `entityId` selects: the outermost block that is NOT
+   * open for editing, or null when the entity is loose (or is a direct member
+   * of the block you are currently inside).
+   *
+   * `groupOf` answers a different question — which group DIRECTLY owns this
+   * entity - and both are needed. This one is the Illustrator / Fusion /
+   * AutoCAD rule: from outside, clicking any nested part picks the whole outer
+   * block; once you are inside a block, clicking picks at that level.
+   */
+  selectionGroupOf(entityId: EntityId): GroupDef | null {
+    return selectionBlockOf(this, this.groupOf(entityId), this.editingBlockPath);
+  }
+
+  /**
+   * Every entity id that a click on `entityId` should select together — the
+   * whole subtree of {@link selectionGroupOf}, empty when nothing groups it.
+   *
+   * Call sites used to iterate `group.entityIds` directly, which under nesting
+   * would select a parent block and leave its children behind.
+   */
+  selectionMemberIds(entityId: EntityId): EntityId[] {
+    const g = this.selectionGroupOf(entityId);
+    return g ? blockSubtreeEntityIds(this, g) : [];
   }
 
   // --- undo/redo snapshots --------------------------------------------------

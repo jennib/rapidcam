@@ -261,7 +261,14 @@ export function repairBlockTree(host: GroupHost & Partial<DefinitionHost>): stri
   const groups = host.groups ?? [];
 
   const owner = new Map<EntityId, string>();
-  for (const g of groups) {
+  // DEEPEST FIRST. The malformed file this exists for lists a nested block's
+  // members in its ancestor as well, and the members belong to the child — the
+  // shallowest claimant is the mistake. First-in-document-order would have
+  // stripped the inner block instead, deleting the nesting it was repairing.
+  const byDepth = [...groups].sort(
+    (a, b) => blockChain(host, b).length - blockChain(host, a).length,
+  );
+  for (const g of byDepth) {
     const keep: EntityId[] = [];
     for (const id of g.entityIds) {
       const prev = owner.get(id);

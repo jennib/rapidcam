@@ -21,6 +21,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Values stay stored in millimetres regardless, so G-code and the solver are
   unchanged; the `.rcam` tool schema documents the new optional `unit` field.
 
+- **Nested blocks, and Edit Block is now a real mode.** A block can contain
+  other blocks — a fixture block holding a hole-pattern block — the way AutoCAD,
+  Fusion and SolidWorks all allow. **Double-click** a block to step inside it,
+  again to step into a nested child; the status bar shows the trail
+  ("Editing Fixture › Holes"), everything outside the block dims, and **Escape**
+  steps back out one level at a time. Geometry drawn while you are inside joins
+  the block, and **Make Block** inside one nests the selection as a child.
+  **Explode Block** now goes down one level, revealing a nested block rather
+  than flattening it. The whole tree is one rigid body in the solver, so a
+  nested block adds no degrees of freedom of its own, and the design tree shows
+  child blocks inside their parent. The `.rcam` format gains
+  `group.parentGroupId` and `blockDefinition.children`; older files are
+  unaffected. A file whose blocks overlap or form a cycle — which the JSON
+  schema cannot express, and which an assistant asked for a nested block will
+  happily write — is now reported by the importer and repaired on open instead
+  of silently solving with degrees of freedom that do not exist.
+
 - **Rigid blocks — solver-aware grouping.** "Make Block" (Ctrl+G) freezes a
   selection into a rigid block whose members collapse to one 3-DOF transform, so
   a many-member sketch solves in O(#blocks) instead of O(n²). **Edit Block**

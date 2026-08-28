@@ -15,6 +15,7 @@
  */
 
 import { formatAngle, formatLengthWithUnit } from "../core/units";
+import { childGroupsOf } from "../model/blockTree";
 import {
   captureBlockTree,
   enterBlockEdit,
@@ -331,10 +332,16 @@ export class DesignTreePanel {
         else grouped.set(g.id, [ent]);
       }
 
+      // Render each group under its PARENT rather than flat: the design tree is
+      // the one panel whose job is showing structure, and a nested block listed
+      // as a sibling of the block containing it says the opposite of the truth.
+      // Only roots are emitted here; `groupNode` recurses into its children.
       for (const [groupId, ents] of grouped) {
         const def = this.doc.groups.find((g) => g.id === groupId);
         if (!def) continue;
-        folder.childrenEl.appendChild(this.groupNode(def.id, def.name, ents));
+        // A child whose parent is also on this layer is rendered by the parent.
+        if (def.parentGroupId !== undefined && grouped.has(def.parentGroupId)) continue;
+        folder.childrenEl.appendChild(this.groupNode(def.id, def.name, ents, grouped));
       }
       for (const ent of loose) folder.childrenEl.appendChild(this.entityNode(ent));
 
@@ -493,7 +500,17 @@ export class DesignTreePanel {
     return { nodeEl, rowEl, childrenEl };
   }
 
-  private groupNode(groupId: string, name: string, ents: Entity[]): HTMLElement {
+  /**
+   * A group folder. `siblings` is the layer's group -> entities map, and passing
+   * it lets a block render its nested child blocks INSIDE itself; omit it for a
+   * flat folder.
+   */
+  private groupNode(
+    groupId: string,
+    name: string,
+    ents: Entity[],
+    siblings?: Map<string, Entity[]>,
+  ): HTMLElement {
     const anyVisible = ents.some((e) => e.visible);
     const allLocked = ents.every((e) => e.locked);
     const selected = ents.length > 0 && ents.every((e) => e.selected);
@@ -538,6 +555,17 @@ export class DesignTreePanel {
     folder.rowEl.addEventListener("contextmenu", (ev) => this.showGroupMenu(ev, groupId));
 
     for (const ent of ents) folder.childrenEl.appendChild(this.entityNode(ent));
+    // Nested child blocks come after this block's own geometry, so a folder
+    // reads as "what I own, then what I contain".
+    if (siblings) {
+      for (const child of childGroupsOf(this.doc, groupId)) {
+        const childEnts = siblings.get(child.id);
+        if (!childEnts) continue;
+        folder.childrenEl.appendChild(
+          this.groupNode(child.id, child.name, childEnts, siblings),
+        );
+      }
+    }
     return folder.nodeEl;
   }
 

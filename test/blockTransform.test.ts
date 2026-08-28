@@ -78,12 +78,15 @@ describe("block transforms", () => {
     const { doc, a, b } = block();
     const blk = doc.groups[0];
     expect(editingBlockOf([a, b], doc)).toBeNull(); // not editing yet
+    // Drawn BEFORE entering the edit, so it stays outside the block: geometry
+    // added while inside now joins it (AutoCAD BEDIT), and an outsider is what
+    // the "mixed" case below needs.
+    const loose = doc.add(new LineEntity({ x: 50, y: 50 }, { x: 60, y: 50 }));
 
     blk.rigid = false;
     doc.editingBlockPath = [blk.id];
     expect(editingBlockOf([a, b], doc)).toBe(blk);
     expect(editingBlockOf([a], doc)).toBeNull(); // partial
-    const loose = doc.add(new LineEntity({ x: 50, y: 50 }, { x: 60, y: 50 }));
     expect(editingBlockOf([a, b, loose], doc)).toBeNull(); // mixed
   });
 

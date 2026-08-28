@@ -87,6 +87,13 @@ The **Align** toolbar (and the right-click menu) centres the selected item(s) in
 
 Blocks are reusable: **Edit → Save Block to Library** stores one in its canonical local frame, and **Edit → Insert Block…** places it back at a chosen origin, angle and uniform scale. Inserting as a **linked instance** shares a single definition across copies, so editing any instance updates them all — and both saved blocks and linked definitions can be renamed.
 
+**Blocks nest.** A block can contain other blocks (a fixture block holding a
+hole-pattern block), the way AutoCAD, Fusion and SolidWorks all allow. Double-click
+a block to step inside it, again to step into a nested child; the status bar shows
+the trail and dims everything outside, and **Escape** steps back out one level.
+Geometry you draw while inside joins the block. **Explode Block** goes down one
+level, revealing any nested blocks rather than flattening them to geometry.
+
 A block is dimensionable as a whole: its **origin**, bounding-box **corners and edge midpoints** are snap/dimension points. A cross-boundary dimension (origin to outside geometry) drives the block's transform, while bbox-anchored dimensions stay reference-only, so they measure without rotating the block.
 
 ### Driving dimensions vs. reference dimensions
