@@ -2,11 +2,12 @@
 import { describe, expect, test } from "vitest";
 import type { CAMOperation } from "../src/cam/types";
 import {
+  type BlockDef,
   captureBlock,
+  enterBlockEdit,
   finishBlockEdit,
   insertBlockAsGroup,
   insertLinkedBlock,
-  type BlockDef,
 } from "../src/model/blockLibrary";
 import { makeConstraint } from "../src/model/constraints";
 import { CADDocument, type GroupDef } from "../src/model/document";
@@ -52,11 +53,18 @@ function linkedDoc(count = 1): { doc: CADDocument; def: BlockDef; insts: GroupDe
   const line = doc.add(new LineEntity({ x: 40, y: 50 }, { x: 60, y: 50 }));
   const circle = doc.add(new CircleEntity({ x: 50, y: 50 }, 5));
   doc.groups.push({
-    id: "src", name: "Widget", entityIds: [line.id, circle.id],
-    rigid: true, origin: { x: 50, y: 50 }, angle: 0,
+    id: "src",
+    name: "Widget",
+    entityIds: [line.id, circle.id],
+    rigid: true,
+    origin: { x: 50, y: 50 },
+    angle: 0,
   });
   const def: BlockDef = {
-    id: "blklib-a", name: "Widget", entities: captureBlock(doc, doc.groups[0]), updatedAt: 0,
+    id: "blklib-a",
+    name: "Widget",
+    entities: captureBlock(doc, doc.groups[0]),
+    updatedAt: 0,
   };
   // Drop the source block so only the linked instances remain.
   doc.groups = [];
@@ -71,8 +79,7 @@ function linkedDoc(count = 1): { doc: CADDocument; def: BlockDef; insts: GroupDe
 
 /** Run the real Edit Block → Finish cycle on one instance. */
 function editAndFinish(doc: CADDocument, inst: GroupDef, move = { x: 5, y: 0 }): void {
-  inst.rigid = false;
-  doc.editingBlockId = inst.id;
+  enterBlockEdit(doc, inst.id);
   const member = doc.entities.find((e) => inst.entityIds.includes(e.id));
   member?.translate(move);
   finishBlockEdit(doc, inst.id);
@@ -124,7 +131,9 @@ describe("linked block re-materialisation keeps member ids", () => {
   test("the edit still reaches every instance's geometry", () => {
     // Ids are stable; positions must still update, or the fix would be a no-op.
     const { doc, insts } = linkedDoc(2);
-    const bMemberBefore = { ...doc.entities.find((e) => e.id === insts[1].entityIds[0])!.bounds().min };
+    const bMemberBefore = {
+      ...doc.entities.find((e) => e.id === insts[1].entityIds[0])!.bounds().min,
+    };
 
     editAndFinish(doc, insts[0], { x: 25, y: 0 });
 
@@ -155,8 +164,7 @@ describe("linked block re-materialisation keeps member ids", () => {
     const ids = [...insts[0].entityIds];
     doc.operations.push(profileOp("op1", ids));
 
-    insts[0].rigid = false;
-    doc.editingBlockId = insts[0].id;
+    enterBlockEdit(doc, insts[0].id);
     const doomed = ids[1];
     doc.entities = doc.entities.filter((e) => e.id !== doomed);
     doc.pruneReferences();

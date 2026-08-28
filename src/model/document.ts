@@ -1,7 +1,7 @@
 /** The CAD document: canvas definition, geometry, constraints, dimensions. */
 
 import type { Unit } from "../core/units";
-import { type Vec2, dist, mid } from "../core/vec2";
+import { dist, mid, type Vec2 } from "../core/vec2";
 
 // --- origin types ------------------------------------------------------------
 
@@ -311,26 +311,27 @@ export function builtinContext(doc: CADDocument): StockContext {
     wall: null,
   };
 }
+
+import type { CAMOperation, LaserRecipe, ToolDef } from "../cam/types";
 import {
-  type EntityType,
-  Entity,
-  type EntityId,
-  type SnapPoint,
-  type Bounds,
-  LineEntity,
-  CircleEntity,
-  RectEntity,
-  type CornerType,
-  CORNER_TYPES,
-  PolylineEntity,
-  type PolygonParams,
   ArcEntity,
   BezierEntity,
+  type Bounds,
+  CircleEntity,
+  CORNER_TYPES,
+  type CornerType,
+  Entity,
+  type EntityId,
+  type EntityType,
+  LineEntity,
   PointEntity,
-  TextEntity,
+  type PolygonParams,
+  PolylineEntity,
   RasterImageEntity,
+  RectEntity,
+  type SnapPoint,
+  TextEntity,
 } from "./entities";
-import type { CAMOperation, LaserRecipe, ToolDef } from "../cam/types";
 
 export const ORIGIN_ENTITY_ID = "__origin__";
 
@@ -565,7 +566,9 @@ export function blockRefPoint(doc: CADDocument, block: GroupDef, key: string): V
 
 /** The bounding box of a block's live members, or null when it has none. */
 function blockBBox(doc: CADDocument, block: GroupDef): Bounds | null {
-  const members = block.entityIds
+  // The whole SUBTREE: a block's bbox covers the geometry it contains at every
+  // depth, so a parent holding only nested children still has one (plan §14.3).
+  const members = blockSubtreeEntityIds(doc, block)
     .map((id) => doc.entities.find((e) => e.id === id))
     .filter((e): e is Entity => e !== undefined);
   if (members.length === 0) return null;
@@ -598,7 +601,7 @@ export function blockSnapPoints(doc: CADDocument, exclude?: Set<EntityId>): Snap
     if (g.rigid !== true || exclude?.has(g.id)) continue;
     // Mirror the per-entity rule in `snapPoints` (`!layer.visible || !e.visible`):
     // a block with no visible members is not reachable, so offer nothing.
-    const anyVisible = g.entityIds.some((id) => {
+    const anyVisible = blockSubtreeEntityIds(doc, g).some((id) => {
       const e = doc.entities.find((x) => x.id === id);
       return e ? doc.layerFor(e).visible && e.visible : false;
     });
@@ -683,9 +686,7 @@ class BlockRefEntity extends Entity {
  */
 export function docGeo(doc: CADDocument): Geo {
   const byId = new Map(doc.entities.map((e) => [e.id, e]));
-  const blockById = new Map(
-    doc.groups.filter((g) => g.rigid === true).map((g) => [g.id, g]),
-  );
+  const blockById = new Map(doc.groups.filter((g) => g.rigid === true).map((g) => [g.id, g]));
   return (id) => {
     if (isStockRef(id)) return stockRefEntity(doc);
     const blk = blockById.get(id);
@@ -700,27 +701,30 @@ export function docGeo(doc: CADDocument): Geo {
  * see. The stock rect and the origin are always shown.
  */
 export function refVisible(doc: CADDocument, geo: Geo, id: EntityId): boolean {
-  if (id === ORIGIN_ENTITY_ID || isStockRef(id) || isBlockRef(doc, lineRefEntityId(id))) return true;
+  if (id === ORIGIN_ENTITY_ID || isStockRef(id) || isBlockRef(doc, lineRefEntityId(id)))
+    return true;
   const e = geo(lineRefEntityId(id));
   return e ? doc.layerFor(e).visible : false;
 }
+
+import type { ScalarBinding } from "./bindings";
+import { blockSubtreeEntityIds, reachableDefinitionIds, repairBlockTree } from "./blockTree";
 import {
   type Constraint,
-  type PointRef,
-  type SegmentRef,
-  sameSegmentRef,
-  samePointRef,
-  constraintEntityIds,
   type ConstraintType,
-  lineRefEntityId,
-  SEGMENT_SEP,
+  constraintEntityIds,
   type Geo,
+  lineRefEntityId,
+  type PointRef,
+  SEGMENT_SEP,
+  type SegmentRef,
+  samePointRef,
+  sameSegmentRef,
 } from "./constraints";
 import { type Dimension, dimensionHitDistance } from "./dimensions";
-import type { Variable, StockContext } from "./variables";
-import type { ScalarBinding } from "./bindings";
-import { type PatternDef, clonePatternDef } from "./patterns";
-import { updateCounter, nextId } from "./ids";
+import { nextId, updateCounter } from "./ids";
+import { clonePatternDef, type PatternDef } from "./patterns";
+import type { StockContext, Variable } from "./variables";
 
 /** Constraint types that tie one entity's POSITION to another's — see carriedBy. */
 const POSITION_COUPLING = new Set<ConstraintType>([
@@ -739,7 +743,19 @@ const POSITION_COUPLING = new Set<ConstraintType>([
 export interface GroupDef {
   id: string;
   name: string;
+  /** DIRECT entity members. Nested child blocks are NOT listed here — they point
+   *  back with `parentGroupId`. See model/blockTree.ts and plan §14.1. */
   entityIds: EntityId[];
+  /**
+   * The block this block is nested inside, when it is nested (Phase 3).
+   *
+   * A parent POINTER, not a child list: a child list can name the same group
+   * under two parents and still compile, and "one thing claimed by two owners"
+   * is the defect class that made a nested block's transform variables phantom
+   * DOFs. One field, one owner. `blockSubtreeEntityIds` is the block "as a
+   * whole"; `entityIds` alone is its direct members.
+   */
+  parentGroupId?: string;
   /** When true the group is a rigid block; origin/angle are required. */
   rigid?: boolean;
   /** Block base point, world mm. Present (with `angle`) when `rigid` is true. */
@@ -762,8 +778,35 @@ export interface GroupDef {
 export interface BlockDefinition {
   id: string;
   name: string;
-  /** Member snapshots in local frame; materialised via `entityFromSnapshot`. */
+  /** DIRECT member snapshots in local frame; materialised via `entityFromSnapshot`. */
   entities: EntitySnapshot[];
+  /** Nested block references (Phase 3). Omitted when the block has no children. */
+  children?: BlockChildRef[];
+}
+
+/**
+ * A nested block reference inside a {@link BlockDefinition} — AutoCAD's model,
+ * where a definition contains block *references* rather than a second copy of
+ * the child's geometry. That is what makes "edit the child, every parent
+ * updates" work.
+ *
+ * Placement is expressed in the PARENT definition's local frame, and `scale` is
+ * RELATIVE to the parent — unlike `GroupDef.scale`, which is absolute (this
+ * instance's geometry relative to its definition). Materialize composes the two
+ * multiplicatively, capture divides; mixing them silently rescales nested
+ * geometry by the parent's factor. See plan §14.5.
+ */
+export interface BlockChildRef {
+  /** The {@link BlockDefinition} this reference instantiates. */
+  definitionId: string;
+  /** Instance name override; the definition's own name when omitted. */
+  name?: string;
+  /** Where the child's local (0,0) lands in the parent's local frame. */
+  origin: Vec2;
+  /** Child rotation relative to the parent, radians. */
+  angle: number;
+  /** Uniform scale RELATIVE to the parent. Default 1. */
+  scale?: number;
 }
 
 /**
@@ -854,6 +897,32 @@ function cloneBlockDefinition(d: BlockDefinition): BlockDefinition {
     id: d.id,
     name: d.name,
     entities: d.entities.map((e) => JSON.parse(JSON.stringify(e)) as EntitySnapshot),
+    ...(d.children && d.children.length > 0
+      ? { children: d.children.map((c) => ({ ...c, origin: { ...c.origin } })) }
+      : {}),
+  };
+}
+
+/**
+ * The persisted shape of a {@link GroupDef}, deep-copied.
+ *
+ * ONE copy of this list. `snapshot()` and `restore()` each used to spell it out,
+ * so every field added to a group — and there have now been six — had to be
+ * added twice, with nothing making the two agree. A field present in one and
+ * missing from the other survives a round trip through `snapshot()` and is lost
+ * through `restore()`, which is undo silently dropping it.
+ */
+function cloneGroup(g: GroupDef): GroupDef {
+  return {
+    id: g.id,
+    name: g.name ?? "",
+    entityIds: [...g.entityIds],
+    ...(g.parentGroupId ? { parentGroupId: g.parentGroupId } : {}),
+    ...(g.rigid ? { rigid: true } : {}),
+    ...(g.origin ? { origin: { ...g.origin } } : {}),
+    ...(g.angle !== undefined ? { angle: g.angle } : {}),
+    ...(g.definitionId ? { definitionId: g.definitionId } : {}),
+    ...(g.scale !== undefined ? { scale: g.scale } : {}),
   };
 }
 
@@ -1090,9 +1159,7 @@ export function entityToSnapshot(e: Entity): EntitySnapshot {
         points: pe.points.map((p) => ({ ...p })),
         vertexIds: [...pe.vertexIds],
         closed: pe.closed,
-        ...(pe.polygon
-          ? { polygon: { ...pe.polygon, center: { ...pe.polygon.center } } }
-          : {}),
+        ...(pe.polygon ? { polygon: { ...pe.polygon, center: { ...pe.polygon.center } } } : {}),
         ...(pe.cornerRadii.size > 0
           ? {
               cornerRadii: Object.fromEntries(pe.cornerRadii),
@@ -1159,12 +1226,7 @@ export function entityFromSnapshot(es: EntitySnapshot, freshId?: string): Entity
       // or producing NaN geometry.
       if (es.cornerRadii) {
         for (const [vid, v] of Object.entries(es.cornerRadii)) {
-          if (
-            typeof v === "number" &&
-            Number.isFinite(v) &&
-            v > 0 &&
-            pl.vertexIds.includes(vid)
-          )
+          if (typeof v === "number" && Number.isFinite(v) && v > 0 && pl.vertexIds.includes(vid))
             pl.cornerRadii.set(vid, v);
         }
       }
@@ -1211,7 +1273,9 @@ export function entityFromSnapshot(es: EntitySnapshot, freshId?: string): Entity
   e.visible = es.visible !== false;
   e.locked = es.locked === true;
   e.fixtureHeight =
-    typeof es.fixtureHeight === "number" && es.fixtureHeight > 0 && Number.isFinite(es.fixtureHeight)
+    typeof es.fixtureHeight === "number" &&
+    es.fixtureHeight > 0 &&
+    Number.isFinite(es.fixtureHeight)
       ? es.fixtureHeight
       : undefined;
   return e;
@@ -1230,7 +1294,10 @@ export interface DocSnapshot {
   selectedPoints: PointRef[];
   selectedConstraintId: string | null;
   selectedDimensionId: string | null;
-  /** Id of the rigid block currently being edited (unfrozen), if any. */
+  /** Blocks currently being edited (unfrozen), outermost first. Empty when not
+   *  in Edit Block. `editingBlockId` is the pre-Phase-3 single-level form and is
+   *  still read here so older undo snapshots restore. */
+  editingBlockPath?: string[];
   editingBlockId?: string | null;
   // document-level settings — present in all in-memory snapshots; may be
   // absent in snapshots deserialized from old .rcam files (handled in restore)
@@ -1475,8 +1542,36 @@ export class CADDocument {
   selectedConstraintId: string | null = null;
   /** Selected dimension ID, or null. */
   selectedDimensionId: string | null = null;
-  /** Id of the rigid block currently being edited (unfrozen), if any. */
-  editingBlockId: string | null = null;
+  /**
+   * The blocks the user is currently inside, OUTERMOST FIRST. Empty when not in
+   * Edit Block; one entry for a top-level block; deeper as the user
+   * double-clicks into nested children (plan §14.7).
+   *
+   * A path, not a single id: Escape pops one level and the breadcrumb shows
+   * where you are. Every block on it is unfrozen (`rigid = false`) while it is
+   * on the path. In-memory only — it is in the undo snapshot but never in the
+   * `.rcam`, which writes the FROZEN form instead (see `serializeDoc`).
+   */
+  editingBlockPath: string[] = [];
+
+  /**
+   * What the last {@link restore} had to fix in the block tree, empty when the
+   * document arrived well-formed. Read by the import path so a repaired file can
+   * say so rather than silently differing from what was on disk.
+   */
+  blockTreeRepairs: string[] = [];
+
+  /** The block the user is directly inside — the innermost on the edit path. */
+  get editingBlock(): string | null {
+    return this.editingBlockPath.length > 0
+      ? this.editingBlockPath[this.editingBlockPath.length - 1]
+      : null;
+  }
+
+  /** True when `groupId` is being edited, or is an ancestor that is. */
+  isEditingBlock(groupId: string): boolean {
+    return this.editingBlockPath.includes(groupId);
+  }
 
   operations: CAMOperation[] = [];
 
@@ -1720,8 +1815,22 @@ export class CADDocument {
     // is gone: a feature whose geometry was entirely deleted must not linger
     // invisibly in the document and its saved files.
     for (const g of this.groups) g.entityIds = g.entityIds.filter((id) => ids.has(id));
-    this.groups = this.groups.filter((g) => g.entityIds.length > 0);
+    // A block is empty when its whole SUBTREE is empty, not when its own
+    // `entityIds` are: a parent holding nothing but nested child blocks is a
+    // legitimate container (plan §14.1), and the old test deleted it — taking
+    // its children's parent pointer with it — the first time anything was
+    // removed. Testing the subtree also keeps this a single pass: a surviving
+    // group's ancestors all survive, so no parent pointer is left dangling.
+    this.groups = this.groups.filter((g) => blockSubtreeEntityIds(this, g).length > 0);
     const groupIds = new Set(this.groups.map((g) => g.id));
+    // A parent pointer into a group that is gone (a hand-written or migrated
+    // file, or a group deleted by another path) promotes the child to top level
+    // rather than leaving it unreachable.
+    for (const g of this.groups) {
+      if (g.parentGroupId !== undefined && !groupIds.has(g.parentGroupId)) {
+        g.parentGroupId = undefined;
+      }
+    }
     this.features = this.features.filter((f) => groupIds.has(f.groupId));
     // Drop key mappings to deleted entities so a regeneration re-creates the
     // keyed entity fresh instead of pairing with a dead id.
@@ -1741,7 +1850,12 @@ export class CADDocument {
    * leave an orphan, which would then be serialised into every save.
    */
   pruneBlockDefinitions(): void {
-    const referenced = new Set(
+    // REACHABILITY, not a direct reference count: a nested definition is
+    // referenced by another DEFINITION's `children`, never by a group, so a
+    // membership test alone would delete every child definition the first time
+    // anything was pruned — and take the nesting with it (plan §14.4).
+    const referenced = reachableDefinitionIds(
+      this,
       this.groups.map((g) => g.definitionId).filter((id): id is string => id !== undefined),
     );
     this.blockDefinitions = this.blockDefinitions.filter((d) => referenced.has(d.id));
@@ -2237,7 +2351,7 @@ export class CADDocument {
       selectedPoints: this.selectedPoints.map((p) => ({ ...p })),
       selectedConstraintId: this.selectedConstraintId,
       selectedDimensionId: this.selectedDimensionId,
-      editingBlockId: this.editingBlockId,
+      editingBlockPath: [...this.editingBlockPath],
       canvas: { ...this.canvas },
       stockThickness: this.stockThickness,
       counter: this.counter,
@@ -2249,16 +2363,7 @@ export class CADDocument {
       flip: this.flip ? { ...this.flip, pins: this.flip.pins.map((p) => ({ ...p })) } : null,
       rotary: this.rotary ? { ...this.rotary } : null,
       metadata: { ...this.metadata },
-      groups: this.groups.map((g) => ({
-        id: g.id,
-        name: g.name,
-        entityIds: [...g.entityIds],
-        ...(g.rigid ? { rigid: true } : {}),
-        ...(g.origin ? { origin: { ...g.origin } } : {}),
-        ...(g.angle !== undefined ? { angle: g.angle } : {}),
-        ...(g.definitionId ? { definitionId: g.definitionId } : {}),
-        ...(g.scale !== undefined ? { scale: g.scale } : {}),
-      })),
+      groups: this.groups.map(cloneGroup),
       blockDefinitions: this.blockDefinitions.map(cloneBlockDefinition),
       features: this.features.map((f) => ({
         ...f,
@@ -2380,7 +2485,13 @@ export class CADDocument {
     this.selectedPoints = s.selectedPoints.map((p) => ({ ...p }));
     this.selectedConstraintId = s.selectedConstraintId ?? null;
     this.selectedDimensionId = s.selectedDimensionId ?? null;
-    this.editingBlockId = s.editingBlockId ?? null;
+    // `editingBlockId` is the pre-Phase-3 shape; an undo snapshot taken before
+    // the path existed still restores as a one-level path.
+    this.editingBlockPath = s.editingBlockPath
+      ? [...s.editingBlockPath]
+      : s.editingBlockId
+        ? [s.editingBlockId]
+        : [];
     if (s.canvas) this.canvas = { ...s.canvas };
     if (s.stockThickness !== undefined) this.stockThickness = s.stockThickness;
     if (s.counter !== undefined) this.counter = s.counter;
@@ -2394,20 +2505,15 @@ export class CADDocument {
     this.flip = s.flip ? { ...s.flip, pins: (s.flip.pins ?? []).map((p) => ({ ...p })) } : null;
     this.rotary = s.rotary ? { ...s.rotary } : null;
     this.metadata = s.metadata ? { ...s.metadata } : {};
-    this.groups = s.groups
-      ? s.groups.map((g) => ({
-          id: g.id,
-          name: g.name ?? "",
-          entityIds: [...g.entityIds],
-          ...(g.rigid ? { rigid: true } : {}),
-          ...(g.origin ? { origin: { ...g.origin } } : {}),
-          ...(g.angle !== undefined ? { angle: g.angle } : {}),
-          ...(g.definitionId ? { definitionId: g.definitionId } : {}),
-          ...(g.scale !== undefined ? { scale: g.scale } : {}),
-        }))
-      : [];
+    this.groups = s.groups ? s.groups.map(cloneGroup) : [];
     this.blockDefinitions = s.blockDefinitions ? s.blockDefinitions.map(cloneBlockDefinition) : [];
     for (const d of this.blockDefinitions) updateCounter(d.id);
+    // ONE seam for every way a document arrives — file open, undo, a worker
+    // rebuilding from a serialized doc. A malformed block tree is not a schema
+    // error (JSON Schema cannot say "entityIds are disjoint across groups"), so
+    // without this the app would run on it: overlapping membership gives a
+    // nested block phantom degrees of freedom, and a parent cycle hangs any walk.
+    this.blockTreeRepairs = repairBlockTree(this);
     this.features = s.features
       ? s.features.map((f) => ({
           ...f,

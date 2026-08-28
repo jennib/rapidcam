@@ -13,8 +13,9 @@
  * so the rest of the sketch reflows around them.
  */
 
-import { add, len, rotate, sub, type Vec2 } from "../core/vec2";
+import type { Vec2 } from "../core/vec2";
 import { bindingResidualAt, bindingTarget } from "../model/bindings";
+import { blockSubtreeEntityIds, dofRootOf } from "../model/blockTree";
 import {
   type Constraint,
   constraintResiduals,
@@ -22,13 +23,7 @@ import {
   lineRefEntityId,
 } from "../model/constraints";
 import { dimensionResiduals } from "../model/dimensions";
-import {
-  builtinContext,
-  type CADDocument,
-  docGeo,
-  type GroupDef,
-  ORIGIN_ENTITY_ID,
-} from "../model/document";
+import { builtinContext, type CADDocument, docGeo, ORIGIN_ENTITY_ID } from "../model/document";
 import type { EntityId } from "../model/entities";
 import {
   ArcEntity,
@@ -38,6 +33,7 @@ import {
   TextEntity,
 } from "../model/entities";
 import { varMap } from "../model/variables";
+import { buildBlockModel } from "./blockModel";
 import { determinedVariables, matrixRank, solveLinearSystem } from "./linalg";
 
 export interface SolveResult {
@@ -152,63 +148,18 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
   // A block collapses its members' DOFs into one rigid transform (tx, ty, θ).
   // Members keep world coordinates, but the solver derives them from the block's
   // origin/angle via each member's frozen local offset, captured once here.
-  const blocks = doc.groups.filter(
-    (g): g is GroupDef & { rigid: true; origin: Vec2; angle: number } =>
-      g.rigid === true && g.origin !== undefined && typeof g.angle === "number",
-  );
-  const blockByEntity = new Map<string, (typeof blocks)[number]>();
-  const blockById = new Map(blocks.map((b) => [b.id, b]));
-  const blockLocal = new Map<string, Vec2>();
-  const blockRadius = new Map<string, number>();
-  const fixedBlocks = new Set<string>();
-  for (const blk of blocks) {
-    let radius = 0;
-    for (const id of blk.entityIds) {
-      const ent = byId.get(id);
-      if (!ent) continue;
-      blockByEntity.set(id, blk);
-      for (const p of ent.dofPoints()) {
-        const local = rotate(sub(p.pos, blk.origin), -blk.angle);
-        blockLocal.set(`${id}:${p.key}`, local);
-        const d = len(local);
-        if (d > radius) radius = d;
-      }
-    }
-    blockRadius.set(blk.id, radius || 1);
-  }
-  const reprojectBlocks = (): void => {
-    for (const blk of blocks) {
-      const o = blk.origin;
-      const a = blk.angle;
-      for (const id of blk.entityIds) {
-        const ent = byId.get(id);
-        if (!ent) continue;
-        for (const p of ent.dofPoints()) {
-          const r = blockLocal.get(`${id}:${p.key}`);
-          if (r) ent.setPoint(p.key, add(rotate(r, a), o));
-        }
-      }
-    }
-  };
-  const entityRefsOf = (c: {
-    entities?: string[];
-    points?: { entityId: string }[];
-  }): string[] => [
-    ...(c.entities ?? []).map(lineRefEntityId),
-    ...(c.points ?? []).map((pt) => pt.entityId),
-  ];
-  /** True when every referenced entity is a member of the SAME block (or is that block). */
-  const isInternalToBlock = (refs: string[]): boolean => {
-    if (refs.length === 0) return false;
-    let blockId: string | null = null;
-    for (const id of refs) {
-      const blk = blockByEntity.get(id) ?? blockById.get(id);
-      if (!blk) return false;
-      if (blockId === null) blockId = blk.id;
-      else if (blockId !== blk.id) return false;
-    }
-    return true;
-  };
+  // Under nesting the transform belongs to the outermost FROZEN block and the
+  // whole subtree is one rigid body — see solver/blockModel.ts.
+  const {
+    blocks,
+    blockByEntity,
+    blockById,
+    blockRadius,
+    fixedBlocks,
+    reprojectBlocks,
+    isInternalToBlock,
+    entityRefsOf,
+  } = buildBlockModel(doc, byId);
 
   const fixed = new Set<string>();
 
@@ -217,11 +168,10 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
   for (const c of doc.constraints) {
     if (c.type !== "fixed") continue;
     for (const id of c.entities) {
-      const blk = blockByEntity.get(id);
-      if (blk) {
-        fixedBlocks.add(blk.id);
-        continue;
-      }
+      // A `fixed` on a block member locks the whole block transform instead of
+      // the member's own DOFs — `buildBlockModel` has already recorded that in
+      // `fixedBlocks`; here the member simply has no DOFs of its own to fix.
+      if (blockByEntity.has(id)) continue;
       const ent = byId.get(id);
       if (!ent) continue;
       for (const p of ent.dofPoints()) fixed.add(`${id}:${p.key}`);
@@ -434,17 +384,25 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
       },
     };
     vars.push(vtx, vty, vth);
-    for (const id of blk.entityIds) {
+    // Every entity in the SUBTREE, and every group id in it: a nested block is
+    // part of this rigid body, so a constraint on one of its members — or a
+    // dimension anchored to the nested block itself — must land in this
+    // block's subsystem and drive THIS transform (plan §14.2).
+    //
+    // The block's own id is a referable anchor too (origin/bbox points), which
+    // is why group ids are filed alongside entity ids.
+    for (const id of blockByEntity.keys()) {
+      if (blockByEntity.get(id) !== blk) continue;
       noteVar(id, ix);
       noteVar(id, ix + 1);
       noteVar(id, ix + 2);
     }
-    // The block's own id is a referable anchor too (origin/bbox points), so map it
-    // to the same transform variables so a block-level dimension partitions into
-    // the block's subsystem and can drive its transform.
-    noteVar(blk.id, ix);
-    noteVar(blk.id, ix + 1);
-    noteVar(blk.id, ix + 2);
+    for (const [gid, root] of blockById) {
+      if (root !== blk) continue;
+      noteVar(gid, ix);
+      noteVar(gid, ix + 1);
+      noteVar(gid, ix + 2);
+    }
     anchorVars.push(vtx, vty, vth);
     anchorVarIdx.push(ix, ix + 1, ix + 2);
     // Scale θ's anchor by the block radius so rotation is costed in mm of
@@ -462,8 +420,7 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
   // "center" (directional) constraints are handled separately below via a
   // per-solve snapshot, so they're excluded from the generic residual loop.
   const active = doc.constraints.filter(
-    (c) =>
-      c.type !== "fixed" && c.type !== "center" && !isInternalToBlock(entityRefsOf(c)),
+    (c) => c.type !== "fixed" && c.type !== "center" && !isInternalToBlock(entityRefsOf(c)),
   );
   const drivingDims = doc.dimensions.filter(
     (d) => d.driving && !isInternalToBlock(entityRefsOf(d)),
@@ -1241,9 +1198,15 @@ export function constraintJacobianRankChange(
   };
   for (const c of doc.constraints) if (c.type !== "fixed") linkRefs(refsOf(c));
   for (const d of doc.dimensions) if (d.driving) linkRefs(refsOf(d));
+  // Members of one rigid body are connected for partitioning — across NESTING
+  // too: a nested block's members move with its DOF root, so linking only the
+  // direct members would put the two halves of one rigid body in different
+  // components and let the guard see freedoms that do not exist.
   for (const g of doc.groups) {
     if (g.rigid !== true || !g.origin || typeof g.angle !== "number") continue;
-    for (let i = 1; i < g.entityIds.length; i++) edge(g.entityIds[i - 1], g.entityIds[i]);
+    if (dofRootOf(doc, g) !== g) continue;
+    const ids = blockSubtreeEntityIds(doc, g);
+    for (let i = 1; i < ids.length; i++) edge(ids[i - 1], ids[i]);
   }
 
   const affected = new Set<string>();
@@ -1262,70 +1225,14 @@ export function constraintJacobianRankChange(
   if (affected.size === 0) return { variables: 0, rankWithout: 0, rankWith: 0 };
 
   // Rigid blocks whose members are affected: the same 3-DOF variable model the
-  // solver uses, so the rank this guard sees matches the rank solve() produces.
-  const blocks = doc.groups.filter(
-    (g): g is GroupDef & { rigid: true; origin: Vec2; angle: number } =>
-      g.rigid === true &&
-      g.origin !== undefined &&
-      typeof g.angle === "number" &&
-      g.entityIds.some((id) => affected.has(id)),
-  );
-  const blockByEntity = new Map<string, (typeof blocks)[number]>();
-  const blockById = new Map(blocks.map((b) => [b.id, b]));
-  const blockLocal = new Map<string, Vec2>();
-  const fixedBlocks = new Set<string>();
-  for (const blk of blocks) {
-    for (const id of blk.entityIds) {
-      if (!affected.has(id)) continue;
-      const ent = byId.get(id);
-      if (!ent) continue;
-      blockByEntity.set(id, blk);
-      for (const p of ent.dofPoints()) {
-        blockLocal.set(`${id}:${p.key}`, rotate(sub(p.pos, blk.origin), -blk.angle));
-      }
-    }
-  }
-  for (const c of doc.constraints) {
-    if (c.type !== "fixed") continue;
-    for (const id of c.entities) {
-      const blk = blockByEntity.get(id);
-      if (blk) fixedBlocks.add(blk.id);
-    }
-  }
-  const reprojectBlocks = (): void => {
-    for (const blk of blocks) {
-      const o = blk.origin;
-      const a = blk.angle;
-      for (const id of blk.entityIds) {
-        if (!affected.has(id)) continue;
-        const ent = byId.get(id);
-        if (!ent) continue;
-        for (const p of ent.dofPoints()) {
-          const r = blockLocal.get(`${id}:${p.key}`);
-          if (r) ent.setPoint(p.key, add(rotate(r, a), o));
-        }
-      }
-    }
-  };
-  const isInternalToBlock = (refs: string[]): boolean => {
-    if (refs.length === 0) return false;
-    let blockId: string | null = null;
-    for (const id of refs) {
-      const blk = blockByEntity.get(id) ?? blockById.get(id);
-      if (!blk) return false;
-      if (blockId === null) blockId = blk.id;
-      else if (blockId !== blk.id) return false;
-    }
-    return true;
-  };
+  // solver uses — literally the same builder, so the rank this guard sees cannot
+  // drift from the rank solve() produces.
+  const { blocks, blockByEntity, fixedBlocks, reprojectBlocks, isInternalToBlock } =
+    buildBlockModel(doc, byId, (id) => affected.has(id));
 
   // Same boundary rules as solve(): internal block constraints/dims are dropped.
-  const active = doc.constraints.filter(
-    (c) => c.type !== "fixed" && !isInternalToBlock(refsOf(c)),
-  );
-  const drivingDims = doc.dimensions.filter(
-    (d) => d.driving && !isInternalToBlock(refsOf(d)),
-  );
+  const active = doc.constraints.filter((c) => c.type !== "fixed" && !isInternalToBlock(refsOf(c)));
+  const drivingDims = doc.dimensions.filter((d) => d.driving && !isInternalToBlock(refsOf(d)));
 
   const localEnts: Entity[] = [];
   for (const id of affected) {

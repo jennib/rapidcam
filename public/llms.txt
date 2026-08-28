@@ -46,6 +46,30 @@ integration guide, inlined as one plain-text document.
   to entity ids; keyed entities keep their ids by key rather than by emit
   position, so references survive output reordering and partial deletes.
 
+## Groups & blocks (including nesting)
+
+- `groups[]` in `.rcam`: `{id, name, entityIds}`. Adding `"rigid": true` plus
+  `origin` and `angle` makes it a **block** — one rigid body with 3 degrees of
+  freedom, whose members keep ordinary world coordinates.
+- **An entity id may appear in at most one group's `entityIds`.** This is the
+  rule most often broken by generated files: a block inside a block is NOT
+  written by listing the inner block's entities in the outer block as well.
+- **Nest with `parentGroupId`**, which names the containing block. It is a
+  parent pointer, so a block has one parent at most, and following it must
+  terminate — a group may not be its own ancestor.
+- A nested block is frozen relative to its parent: the whole tree solves as one
+  rigid body, and only the outermost block carries the 3 transform variables.
+- `blockDefinitions[]` (`{id, name, entities, children?}`) are shared
+  definitions; a group with a `definitionId` is a linked instance of one.
+  `children[]` are `{definitionId, origin, angle, scale?}` references to other
+  definitions — a definition contains block REFERENCES, never a second copy of
+  the child's geometry — and the reference graph must be acyclic.
+- `group.scale` is ABSOLUTE (the instance relative to its definition);
+  `children[].scale` is RELATIVE to the parent definition.
+- None of these rules is expressible in JSON Schema, so a file that breaks them
+  still validates. The importer reports them as `blocks` errors, and the app
+  repairs them on open rather than refusing the file.
+
 ## Parametric CAM operations
 
 - `operations[]` may carry `paramExprs` too — an expression per **numeric op

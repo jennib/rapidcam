@@ -14,7 +14,7 @@ import {
 } from "../core/webFonts";
 import { GENERATORS } from "../generators/index";
 import { findBinding } from "../model/bindings";
-import { finishBlockEdit } from "../model/blockLibrary";
+import { enterBlockEdit, finishBlockEdit } from "../model/blockLibrary";
 import type { Constraint, ConstraintType, PointRef } from "../model/constraints";
 import { type Dimension, type DimensionType, makeDimension } from "../model/dimensions";
 import {
@@ -2058,7 +2058,7 @@ export class PropertiesBar {
       btnRow.appendChild(selectBtn);
     }
 
-    const editing = this.doc.editingBlockId === group.id;
+    const editing = this.doc.editingBlock === group.id;
 
     if (editing) {
       // A block being edited is temporarily non-rigid but still a block — the one
@@ -2081,9 +2081,7 @@ export class PropertiesBar {
         editBtn.title = "Temporarily unfreeze the block to edit its members";
         editBtn.addEventListener("click", () => {
           this.pushHistory();
-          group.rigid = false;
-          this.doc.editingBlockId = group.id;
-          this.doc.emitChange();
+          enterBlockEdit(this.doc, group.id);
         });
         btnRow.appendChild(editBtn);
       }

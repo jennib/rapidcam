@@ -36,8 +36,15 @@
 import { selectionBounds } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
 import { findFeatureForEntities, GENERATORS } from "../generators/index";
-import { captureBlock, finishBlockEdit, listBlocks, saveBlock } from "../model/blockLibrary";
-import { type CADDocument, ORIGIN_ENTITY_ID } from "../model/document";
+import {
+  captureBlockTree,
+  enterBlockEdit,
+  exitBlockEdit,
+  listBlocks,
+  saveBlock,
+} from "../model/blockLibrary";
+import { blockSubtreeEntityIds, dofRootOf, selectionBlockOf } from "../model/blockTree";
+import { type CADDocument, type GroupDef, ORIGIN_ENTITY_ID } from "../model/document";
 import { RasterImageEntity } from "../model/entities";
 import { nextId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
@@ -236,14 +243,41 @@ const hasSelection = (ctx: CommandContext): boolean => ctx.doc.selected.length >
 
 /** Whether any selected entity belongs to a rigid block. */
 const hasBlockSelection = (ctx: CommandContext): boolean =>
-  ctx.doc.selected.some((e) => ctx.doc.groupOf(e.id)?.rigid === true);
-
-/** Whether any selected entity is already in a block — rigid, or the block being edited. */
-const selectionInBlock = (ctx: CommandContext): boolean =>
   ctx.doc.selected.some((e) => {
     const g = ctx.doc.groupOf(e.id);
-    return g?.rigid === true || (g !== null && g.id === ctx.doc.editingBlockId);
+    return g !== null && dofRootOf(ctx.doc, g) !== null;
   });
+
+/**
+ * Whether any selected entity is in a block that is NOT open for editing.
+ *
+ * Being inside a block no longer bars Make Block: nesting is the point, and
+ * grouping a few members of the block you are editing into a child block is the
+ * ordinary way to build one (plan §14.6). What is still barred is grouping
+ * geometry that belongs to a block you are *outside* of — that would tear it.
+ */
+const selectionInClosedBlock = (ctx: CommandContext): boolean =>
+  ctx.doc.selected.some((e) => {
+    const g = ctx.doc.groupOf(e.id);
+    if (!g) return false;
+    return !ctx.doc.isEditingBlock(g.id);
+  });
+
+/** The rigid block a Make Block would nest inside — the block being edited. */
+const enclosingBlockId = (ctx: CommandContext): string | undefined =>
+  ctx.doc.editingBlock ?? undefined;
+
+/** The blocks a selection touches, outermost-first and de-duplicated. */
+const selectedBlocks = (ctx: CommandContext): GroupDef[] => {
+  const out: GroupDef[] = [];
+  for (const e of ctx.doc.selected) {
+    const g = ctx.doc.groupOf(e.id);
+    if (!g) continue;
+    const target = selectionBlockOf(ctx.doc, g, ctx.doc.editingBlockPath) ?? g;
+    if (!out.includes(target)) out.push(target);
+  }
+  return out;
+};
 
 // --- the table ---------------------------------------------------------------
 
@@ -381,22 +415,32 @@ export const EDIT_COMMANDS: EditCommand[] = [
     label: "Make Block",
     bindings: [{ key: "g", ctrl: true }],
     visible: hasSelection,
-    enabled: (ctx) => ctx.doc.selected.length >= 2 && !selectionInBlock(ctx),
+    enabled: (ctx) => ctx.doc.selected.length >= 2 && !selectionInClosedBlock(ctx),
     why: (ctx) =>
       ctx.doc.selected.length < 2
         ? "Select at least two objects to make a block"
-        : "Selection is already part of a block",
+        : "Selection is already part of another block",
     run: (ctx) => {
       // Guarded here, not only by `enabled`, so a direct run can never build a
-      // degenerate one-entity block, an overlapping block, or one while editing.
-      if (ctx.doc.selected.length < 2 || selectionInBlock(ctx)) return;
+      // degenerate one-entity block or one that overlaps another.
+      if (ctx.doc.selected.length < 2 || selectionInClosedBlock(ctx)) return;
       const bounds = selectionBounds(ctx.doc.selected);
       if (!bounds) return;
+      const parentGroupId = enclosingBlockId(ctx);
       ctx.pushHistory();
+      const selectedIds = new Set(ctx.doc.selected.map((e) => e.id));
+      // Inside Edit Block, the chosen members LEAVE the block being edited and
+      // join the new child - otherwise they would sit in two groups at once,
+      // which is the disjointness invariant (plan §14.1).
+      if (parentGroupId) {
+        const parent = ctx.doc.groups.find((g) => g.id === parentGroupId);
+        if (parent) parent.entityIds = parent.entityIds.filter((id) => !selectedIds.has(id));
+      }
       ctx.doc.groups.push({
         id: nextId("blk"),
         name: "",
         entityIds: ctx.doc.selected.map((e) => e.id),
+        ...(parentGroupId ? { parentGroupId } : {}),
         rigid: true,
         origin: {
           x: (bounds.min.x + bounds.max.x) / 2,
@@ -409,27 +453,24 @@ export const EDIT_COMMANDS: EditCommand[] = [
   },
   {
     id: "edit-block",
-    label: (ctx) => (ctx.doc.editingBlockId ? "Finish Block" : "Edit Block"),
+    label: (ctx) => (ctx.doc.editingBlock ? "Finish Block" : "Edit Block"),
     bindings: [{ key: "e", ctrl: true }],
-    visible: (ctx) => hasBlockSelection(ctx) || ctx.doc.editingBlockId !== null,
-    enabled: (ctx) => hasBlockSelection(ctx) || ctx.doc.editingBlockId !== null,
+    visible: (ctx) => hasBlockSelection(ctx) || ctx.doc.editingBlock !== null,
+    enabled: (ctx) => hasBlockSelection(ctx) || ctx.doc.editingBlock !== null,
     why: () => "Select a block to edit",
     run: (ctx) => {
-      const editingId = ctx.doc.editingBlockId;
-      if (editingId) {
+      // With a rigid block selected while already inside one, ENTER it: that is
+      // the nested case, and "Finish" would be the wrong reading of the gesture.
+      const target = selectedBlocks(ctx).find((g) => g.rigid === true);
+      if (target) {
         ctx.pushHistory();
-        finishBlockEdit(ctx.doc, editingId);
+        enterBlockEdit(ctx.doc, target.id);
         return;
       }
-      const selectedIds = new Set(ctx.doc.selected.map((e) => e.id));
-      const blk = ctx.doc.groups.find(
-        (g) => g.rigid === true && g.entityIds.some((id) => selectedIds.has(id)),
-      );
-      if (!blk) return;
-      ctx.pushHistory();
-      blk.rigid = false;
-      ctx.doc.editingBlockId = blk.id;
-      ctx.doc.emitChange();
+      if (ctx.doc.editingBlock) {
+        ctx.pushHistory();
+        exitBlockEdit(ctx.doc);
+      }
     },
   },
   {
@@ -443,11 +484,24 @@ export const EDIT_COMMANDS: EditCommand[] = [
       const touched = ctx.doc.groups.filter(
         (g) => g.rigid === true && g.entityIds.some((id) => selectedIds.has(id)),
       );
-      if (touched.length === 0) return;
+      // A fully-selected CHILD block detaches from its parent as a block rather
+      // than having its members torn out of it — the same one-level rule as
+      // Explode (plan §14.6).
+      const detached = ctx.doc.groups.filter(
+        (g) =>
+          g.parentGroupId !== undefined &&
+          g.entityIds.length > 0 &&
+          blockSubtreeEntityIds(ctx.doc, g).every((id) => selectedIds.has(id)),
+      );
+      if (touched.length === 0 && detached.length === 0) return;
       ctx.pushHistory();
-      for (const g of touched) g.entityIds = g.entityIds.filter((id) => !selectedIds.has(id));
+      for (const g of detached) g.parentGroupId = undefined;
+      const detachedIds = new Set(detached.flatMap((g) => blockSubtreeEntityIds(ctx.doc, g)));
+      for (const g of touched) {
+        g.entityIds = g.entityIds.filter((id) => !selectedIds.has(id) || detachedIds.has(id));
+      }
       // A block with no members left is meaningless — drop it (and its feature).
-      const empty = touched.filter((g) => g.entityIds.length === 0);
+      const empty = touched.filter((g) => blockSubtreeEntityIds(ctx.doc, g).length === 0);
       if (empty.length > 0) {
         const emptyIds = new Set(empty.map((g) => g.id));
         ctx.doc.groups = ctx.doc.groups.filter((g) => !emptyIds.has(g.id));
@@ -465,12 +519,19 @@ export const EDIT_COMMANDS: EditCommand[] = [
     enabled: hasBlockSelection,
     why: () => "Select a block to explode",
     run: (ctx) => {
-      const selectedIds = new Set(ctx.doc.selected.map((e) => e.id));
-      const removed = ctx.doc.groups.filter(
-        (g) => g.rigid === true && g.entityIds.some((id) => selectedIds.has(id)),
-      );
+      // ONE LEVEL, as AutoCAD EXPLODE does: the block record goes, its direct
+      // entities become loose geometry, and its nested child blocks are revealed
+      // as top-level blocks rather than flattened (plan §14.6).
+      const removed = selectedBlocks(ctx).filter((g) => g.rigid === true);
       if (removed.length === 0) return;
       ctx.pushHistory();
+      const removedGroupIds = new Set(removed.map((g) => g.id));
+      for (const g of ctx.doc.groups) {
+        if (g.parentGroupId !== undefined && removedGroupIds.has(g.parentGroupId)) {
+          const parent = removed.find((r) => r.id === g.parentGroupId);
+          g.parentGroupId = parent?.parentGroupId;
+        }
+      }
       ctx.doc.groups = ctx.doc.groups.filter((g) => !removed.includes(g));
       // Exploding a block is the explicit "back to plain geometry" gesture — a
       // feature can't outlive the group that tracks its entities, so drop it too.
@@ -492,8 +553,10 @@ export const EDIT_COMMANDS: EditCommand[] = [
         (g) => g.rigid === true && g.entityIds.some((id) => selectedIds.has(id)),
       );
       if (!blk) return;
-      const members = captureBlock(ctx.doc, blk);
-      if (members.length === 0) {
+      // The whole TREE: a saved block carries its nested children and their
+      // definitions, so inserting it elsewhere brings the nesting with it.
+      const captured = captureBlockTree(ctx.doc, blk);
+      if (captured.entities.length === 0 && captured.children.length === 0) {
         ctx.flash("That block has no members to save");
         return;
       }
@@ -504,7 +567,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
         placeholder: "e.g. Mounting bracket",
       });
       if (name === null) return; // cancelled
-      saveBlock(name, members);
+      saveBlock(name, captured.entities, captured);
       ctx.flash(`Saved "${name.trim() || "Block"}" to the library`);
     },
   },
@@ -515,12 +578,12 @@ export const EDIT_COMMANDS: EditCommand[] = [
     enabled: () => listBlocks().length > 0,
     why: () => "The block library is empty — save a block first",
     run: (ctx) => {
-      const origin =
-        ctx.pointerWorld ?? { x: ctx.doc.canvas.width / 2, y: ctx.doc.canvas.height / 2 };
-      openBlockLibraryDialog(
-        ctx.doc,
-        { origin, begin: () => ctx.pushHistory() },
-        () => ctx.solve(),
+      const origin = ctx.pointerWorld ?? {
+        x: ctx.doc.canvas.width / 2,
+        y: ctx.doc.canvas.height / 2,
+      };
+      openBlockLibraryDialog(ctx.doc, { origin, begin: () => ctx.pushHistory() }, () =>
+        ctx.solve(),
       );
     },
   },

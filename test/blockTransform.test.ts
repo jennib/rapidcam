@@ -10,7 +10,7 @@ import { dist } from "../src/core/vec2";
 import { makeConstraint } from "../src/model/constraints";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity, LineEntity } from "../src/model/entities";
-import { solve, type PinMap } from "../src/solver/solver";
+import { type PinMap, solve } from "../src/solver/solver";
 
 /** Two lines forming an L at (0,0)-(10,0)-(10,10), grouped as a rigid block. */
 function block(): { doc: CADDocument; a: LineEntity; b: LineEntity } {
@@ -80,7 +80,7 @@ describe("block transforms", () => {
     expect(editingBlockOf([a, b], doc)).toBeNull(); // not editing yet
 
     blk.rigid = false;
-    doc.editingBlockId = blk.id;
+    doc.editingBlockPath = [blk.id];
     expect(editingBlockOf([a, b], doc)).toBe(blk);
     expect(editingBlockOf([a], doc)).toBeNull(); // partial
     const loose = doc.add(new LineEntity({ x: 50, y: 50 }, { x: 60, y: 50 }));

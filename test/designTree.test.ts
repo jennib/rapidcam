@@ -1,10 +1,9 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { makeConstraint } from "../src/model/constraints";
+import { makeDimension } from "../src/model/dimensions";
 import { CADDocument, ORIGIN_ENTITY_ID } from "../src/model/document";
 import { CircleEntity, LineEntity, PolylineEntity, RectEntity } from "../src/model/entities";
-import { makeDimension } from "../src/model/dimensions";
-import { makeConstraint } from "../src/model/constraints";
-import { solveStatusLabel } from "../src/ui/statusBar";
 import type { SolveResult } from "../src/solver/solver";
 import {
   constraintSubject,
@@ -13,6 +12,7 @@ import {
   describeEntity,
   shortLabels,
 } from "../src/ui/designTree";
+import { solveStatusLabel } from "../src/ui/statusBar";
 
 /**
  * Cover for the design tree, whose whole job is to be a faithful view of the
@@ -208,7 +208,11 @@ describe("block / ungroup via the context menu", () => {
 
     rightClick(row(h, "Widget"));
     const items = menuItems();
-    expect(items.map((i) => i.label)).toEqual(["Edit Block", "Save Block to Library", "Explode Block"]);
+    expect(items.map((i) => i.label)).toEqual([
+      "Edit Block",
+      "Save Block to Library",
+      "Explode Block",
+    ]);
     items.find((i) => i.label === "Explode Block")!.click();
 
     expect(doc.groups).toHaveLength(0);
@@ -226,14 +230,18 @@ describe("block / ungroup via the context menu", () => {
     const h = mount(doc);
 
     rightClick(row(h, "Widget"));
-    menuItems().find((i) => i.label === "Edit Block")!.click();
+    menuItems()
+      .find((i) => i.label === "Edit Block")!
+      .click();
     expect(doc.groups[0].rigid).toBe(false);
-    expect(doc.editingBlockId).toBe("blk-1");
+    expect(doc.editingBlock).toBe("blk-1");
 
     rightClick(row(h, "Widget"));
-    menuItems().find((i) => i.label === "Finish Block")!.click();
+    menuItems()
+      .find((i) => i.label === "Finish Block")!
+      .click();
     expect(doc.groups[0].rigid).toBe(true);
-    expect(doc.editingBlockId).toBeNull();
+    expect(doc.editingBlock).toBeNull();
   });
 
   test("right-clicking a loose entity makes a block from the selection", () => {
@@ -294,13 +302,19 @@ describe("block / ungroup via the context menu", () => {
 
     // Enter edit mode through the group's own menu (same path as Ctrl+E).
     rightClick(row(h, "Widget"));
-    menuItems().find((i) => i.label === "Edit Block")!.click();
-    expect(doc.editingBlockId).toBe("blk-1");
+    menuItems()
+      .find((i) => i.label === "Edit Block")!
+      .click();
+    expect(doc.editingBlock).toBe("blk-1");
 
     rightClick(row(h, "Line 40.00 mm"));
     const items = menuItems();
+    // "Finish Block", never "Ungroup": a block mid-edit is still a block.
+    // Make Block stays ENABLED here — inside an edit it nests the selection into
+    // a child block, which is how nesting is built (plan §14.6). It used to be
+    // disabled, which was the pre-nesting rule.
     expect(items.map((i) => [i.label, i.disabled])).toEqual([
-      ["Make Block", true],
+      ["Make Block", false],
       ["Finish Block", false],
     ]);
   });

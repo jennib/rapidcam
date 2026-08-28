@@ -1,20 +1,20 @@
-import type { Unit } from "../core/units";
-import type { CADDocument, DocSnapshot } from "../model/document";
-import { hasNullField } from "../model/document";
-import { frozenBlockFields } from "../model/blockLibrary";
-import { TextEntity, RasterImageEntity } from "../model/entities";
-import { collectEmbeddedFonts, registerEmbeddedFont, type EmbeddedFont } from "../core/fontManager";
+import { DEFAULTS } from "../cam/types";
+import { collectEmbeddedFonts, type EmbeddedFont, registerEmbeddedFont } from "../core/fontManager";
 import {
   collectEmbeddedImages,
-  registerEmbeddedImage,
   type EmbeddedImage,
+  registerEmbeddedImage,
 } from "../core/imageManager";
-import { showError } from "../ui/errorNotice";
 import { StorageKeys } from "../core/storageKeys";
-import { saveRecentPayload, pruneRecentPayloads } from "./recentsStore";
-import { reconcileLoadedPatterns } from "../model/patternEngine";
+import type { Unit } from "../core/units";
 import { reconcileLoadedFeatures } from "../generators";
-import { DEFAULTS } from "../cam/types";
+import { frozenBlockFields } from "../model/blockLibrary";
+import type { CADDocument, DocSnapshot } from "../model/document";
+import { hasNullField } from "../model/document";
+import { RasterImageEntity, TextEntity } from "../model/entities";
+import { reconcileLoadedPatterns } from "../model/patternEngine";
+import { showError } from "../ui/errorNotice";
+import { pruneRecentPayloads, saveRecentPayload } from "./recentsStore";
 
 export const RCAM_VERSION = 3 as const;
 
@@ -257,8 +257,10 @@ export function serializeDoc(doc: CADDocument, name: string): RcamFile {
   // So write the block as its finish would leave it — and only in the FILE. The
   // live document is untouched, because the alternative (finishing the edit for
   // real on save) would kick the user out of Edit Block every two seconds.
+  // EVERY block on the edit path, not just the innermost: with nesting the user
+  // can be several levels in, and each of those blocks is carrying `rigid:false`.
   const groups = (snap.groups as { id: string }[]).map((g) => {
-    if (doc.editingBlockId === null || g.id !== doc.editingBlockId) return g;
+    if (!doc.isEditingBlock(g.id)) return g;
     const live = doc.groups.find((b) => b.id === g.id);
     return live ? { ...g, ...frozenBlockFields(doc, live) } : g;
   });

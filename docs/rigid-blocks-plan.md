@@ -241,7 +241,7 @@ compounds floating-point drift.
     internal bbox-to-bbox dimension stays reference. `pruneReferences`,
     `refVisible` and the import check all recognise block ids.
 
-- **Phase 3 — nested blocks. NOT STARTED.** A block containing a block. See
+- **Phase 3 — nested blocks. IN PROGRESS.** A block containing a block. See
   §13; it is a change to two persisted shapes, so its data model wants deciding
   before more code lands on the flat assumption.
 
@@ -393,3 +393,181 @@ file in the flat shape.
 - **Q1 (bake-on-scale) needs re-examining under nesting** — a scaled parent
   containing a scaled child composes two bakes, and §7's "blocks stay 3-DOF"
   rationale was written for the flat case.
+
+## 14. Phase 3 design — nested blocks + Edit Block as a mode
+
+Written 2026-08-28 before any code, per §13. The conventions below were taken
+from AutoCAD (`BEDIT` / `REFEDIT` / `EXPLODE`), Fusion component activation, and
+SolidWorks blocks; where they agree, RapidCAM does what they do.
+
+### 14.1 The shape: a forest of blocks over world-space members
+
+Nesting does **not** change §4.1's invariant — *members keep world coordinates,
+nothing is rewritten at freeze*. That invariant is what keeps the renderer, CAM,
+snapping and the exporters out of this change, and it survives nesting intact.
+
+```ts
+export interface GroupDef {
+  id: string;
+  name: string;
+  entityIds: EntityId[];      // DIRECT entity members only
+  parentGroupId?: string;     // NEW — the block this block is nested in
+  rigid?: boolean;
+  origin?: Vec2;
+  angle?: number;
+  definitionId?: string;
+  scale?: number;
+}
+```
+
+**Why a parent pointer, not `childGroupIds`.** The bug class §13.1 describes is
+*one thing claimed by two owners* — a flat `Map` where the last writer wins. A
+child-pointer array can list the same group under two parents and still compile;
+a parent pointer cannot. One field, one owner, structurally. It is also the shape
+the document already uses for entity membership (an entity is in at most one
+group's `entityIds`), so both halves of the invariant are stated the same way.
+Child order carries no meaning — unlike `entityIds`, which is positional for
+id-stable re-materialization — so nothing is lost by deriving children with a
+scan.
+
+**Three invariants**, checked on load and enforced at every mutation:
+
+1. **Disjoint** — an entity id appears in at most one group's `entityIds`.
+2. **Forest** — `parentGroupId` names an existing group, and following it
+   terminates (no cycle).
+3. **Acyclic definitions** — the `BlockDefinition → children[].definitionId`
+   graph has no cycle. A definition may not contain itself at any depth.
+
+(1) is the check §13.1 asks for and is worth having whether or not nesting
+exists; (2) and (3) are new with it. All three live in one exported validator, so
+`aiCheck`, file import and the MCP write surface cannot drift apart.
+
+### 14.2 Who carries the degrees of freedom
+
+A block is rigid, so **everything inside it, including child blocks, is frozen
+relative to it**. The whole subtree is one rigid body. Therefore:
+
+> The 3 transform DOFs belong to the **outermost *frozen* ancestor** — the
+> `dofRoot`. Descendant blocks contribute **no variables at all**.
+
+This kills the phantom-DOF defect in §13.1 outright rather than patching it: a
+nested block never had freedoms to double-count. `blockByEntity` maps every
+entity in a subtree to its `dofRoot`, so it is a function again rather than a
+last-writer-wins map.
+
+"Outermost **frozen**" — not simply outermost — is what makes Edit Block fall out
+for free. While editing parent `B`, `B.rigid` is false, so `B` carries nothing
+and its direct members are ordinary free entities; child `A` is still rigid, so
+`A` becomes its own `dofRoot` and moves as a unit *inside* the edit. Finish the
+edit and `A`'s freedoms are re-absorbed into `B`. That is precisely SolidWorks'
+behaviour, and it needs no special case.
+
+`reprojectBlocks` gains one job: it already re-derives member points from the
+root transform; it must also re-derive each descendant block's stored
+`origin`/`angle`, since those are referable anchors (Phase 2c) that would
+otherwise stay behind when the root moves.
+
+### 14.3 What `groupOf` means now
+
+`groupOf` keeps its meaning — the **direct** group of an entity — and stays
+correct. The call sites split three ways, and each was opened:
+
+| Question the call site is really asking | Helper |
+|---|---|
+| "which group directly owns this entity?" | `groupOf` (unchanged) |
+| "which block does a click here select / drag?" | `selectionBlockOf` — the outermost block **not on the edit path** |
+| "whose 3 DOFs move this entity?" | `dofRootOf` — the outermost **frozen** ancestor |
+
+`selectionBlockOf` is the Illustrator/Fusion rule: from outside, clicking any
+nested part selects the whole outer block; once you are inside a block, clicking
+selects at that level. Membership tests that used `group.entityIds` become
+`blockSubtreeEntityIds(doc, group)` wherever the question is "the whole block".
+
+### 14.4 Definitions hold child references (the `.rcam` change)
+
+```ts
+export interface BlockDefinition {
+  id: string;
+  name: string;
+  entities: EntitySnapshot[];   // direct members, canonical local frame
+  children?: BlockChildRef[];   // NEW — nested block references
+}
+export interface BlockChildRef {
+  definitionId: string;  // -> another BlockDefinition
+  name?: string;         // instance name override
+  origin: Vec2;          // placement in the PARENT definition's local frame
+  angle: number;         // radians, relative to the parent
+  scale?: number;        // RELATIVE to the parent (default 1)
+}
+```
+
+This is AutoCAD's model: a block definition contains block *references*, which is
+what makes "edit the child, every parent updates" work at all. A plain (unlinked)
+child block being captured into a definition is promoted to a definition of its
+own, exactly as AutoCAD mints an anonymous `*U` block — a nested block is always
+a definition, so the format has one shape rather than two.
+
+These are additive optional fields on `group` and `blockDefinition`, so this
+extends v3 rather than minting v4 — the same precedent as `rigid`/`origin`/`angle`
+(7eeac4b) and `definitionId`/`scale` (415e2c8), both added inside v3. Every
+`$defs` is `additionalProperties: false`, so the schema, `docs/rcam-format-v3.md`,
+`public/llms.txt` and the kitchen-sink example move in the same commit.
+
+### 14.5 Q1 (bake-on-scale) re-examined under nesting — it holds
+
+A scaled parent holding a scaled child composes two bakes. Because every block
+scale is **uniform**, composition along a path is scalar multiplication: there is
+no anisotropy to accumulate and no reason to promote scale to a DOF. Blocks stay
+3-DOF.
+
+The one thing that must not drift is what `scale` *means* in each place:
+
+- `GroupDef.scale` — **absolute**: this instance's geometry relative to its
+  definition. Unchanged meaning, so no migration.
+- `BlockChildRef.scale` — **relative** to the parent definition.
+
+Materialize composes (`childGroup.scale = parentScale × ref.scale`); capture
+divides (`ref.scale = childGroup.scale / parentGroup.scale`). Written down here
+because mixing the two silently rescales nested geometry by the parent's factor,
+and no green test would show it.
+
+### 14.6 Explode goes down one level
+
+AutoCAD's `EXPLODE` on a nested block yields the child *block references*, not
+loose geometry; you explode again to go deeper. RapidCAM matches: exploding block
+`P` deletes `P`'s group record, leaves `P`'s direct entities loose, and promotes
+`P`'s child blocks to top level (clearing their `parentGroupId`). They stay
+blocks. "Remove from Block" likewise detaches a fully-selected child block from
+its parent rather than tearing the child's members out of it.
+
+### 14.7 Edit Block becomes a mode (§12.2)
+
+`doc.editingBlockId: string | null` → `doc.editingBlockPath: string[]`, outermost
+first. It lives in the undo snapshot only — it was never in the `.rcam` (§12.1.1
+writes the *frozen* form to the file), so this is not a format change.
+
+| Gesture | Behaviour | Precedent |
+|---|---|---|
+| Double-click a block | enter it (descend exactly one level) | AutoCAD, Illustrator, Figma, Fusion |
+| Double-click inside an entered block | enter the **child** block under the cursor | same |
+| `Escape` | pop one level; at the top, clear the selection as today | universal |
+| Breadcrumb / status row | shows the path you are inside | Fusion, Illustrator |
+| Non-members | dimmed on canvas | Fusion, Illustrator, Inkscape |
+| Geometry drawn during the edit | joins the block being edited | AutoCAD `BEDIT` |
+
+Every block on the path is unfrozen (`rigid = false`) while it is on the path;
+popping re-freezes that level through the existing `frozenBlockFields`, so the
+mid-edit-save fix (#151) and the linked-instance re-capture (#136) keep working,
+one level at a time.
+
+### 14.8 Order of work
+
+1. Invariant validator + `aiCheck` / import wiring (§14.1) — useful on its own.
+2. Model helpers and the three-way `groupOf` split (§14.3), plus two
+   `pruneReferences` fixes: a container block holding only child blocks must
+   survive, and a definition referenced by *another definition* must not be
+   pruned.
+3. Solver `dofRoot` model (§14.2).
+4. `editingBlockPath` + the four commands under nesting.
+5. Capture / materialize with children; schema + docs + kitchen sink (§14.4).
+6. Edit Block mode: double-click, Escape, dimming, breadcrumb, draw-into-block.

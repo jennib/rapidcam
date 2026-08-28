@@ -1,7 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, expect, test } from "vitest";
 import { applyFile, serializeDoc } from "../src/io/fileio";
-import { captureBlock, insertLinkedBlock, type BlockDef } from "../src/model/blockLibrary";
+import {
+  type BlockDef,
+  captureBlock,
+  enterBlockEdit,
+  insertLinkedBlock,
+} from "../src/model/blockLibrary";
 import { CADDocument, type GroupDef } from "../src/model/document";
 import { CircleEntity, LineEntity } from "../src/model/entities";
 
@@ -10,7 +15,7 @@ import { CircleEntity, LineEntity } from "../src/model/entities";
  * block.
  *
  * Edit Block sets `rigid = false` so the members edit loose, and
- * `doc.editingBlockId` — which lives in `snapshot()` (undo) but deliberately not
+ * `doc.editingBlockPath` — which lives in `snapshot()` (undo) but deliberately not
  * in the file. Persisting the document in that state wrote the group with no
  * `rigid` flag at all, so reopening gave back a plain loose group and the block
  * was gone for good. Autosave fires 2 s after any change, and entering the edit
@@ -36,8 +41,7 @@ function editingDoc(): { doc: CADDocument; block: GroupDef } {
   });
   const block = doc.groups[0];
   // Exactly what the Edit Block command does.
-  block.rigid = false;
-  doc.editingBlockId = block.id;
+  enterBlockEdit(doc, block.id);
   return { doc, block };
 }
 
@@ -60,12 +64,13 @@ describe("a save taken mid-Edit-Block", () => {
     serializeDoc(doc, "midedit");
     // The whole point: saving must not eject the user from Edit Block.
     expect(block.rigid).toBe(false);
-    expect(doc.editingBlockId).toBe("blk-1");
+    expect(doc.editingBlock).toBe("blk-1");
   });
 
   test("the written origin re-centres on members moved during the edit", () => {
     const { doc } = editingDoc();
-    for (const e of doc.entities) if (doc.groups[0].entityIds.includes(e.id)) e.translate({ x: 10, y: 4 });
+    for (const e of doc.entities)
+      if (doc.groups[0].entityIds.includes(e.id)) e.translate({ x: 10, y: 4 });
     const g = reopen(doc).groups.find((x) => x.id === "blk-1")!;
     expect(g.origin!.x).toBeCloseTo(60, 6);
     expect(g.origin!.y).toBeCloseTo(54, 6);
@@ -78,18 +83,23 @@ describe("a save taken mid-Edit-Block", () => {
     const line = doc.add(new LineEntity({ x: 40, y: 50 }, { x: 60, y: 50 }));
     const circle = doc.add(new CircleEntity({ x: 50, y: 50 }, 5));
     doc.groups.push({
-      id: "src", name: "Widget", entityIds: [line.id, circle.id],
-      rigid: true, origin: { x: 50, y: 50 }, angle: 0,
+      id: "src",
+      name: "Widget",
+      entityIds: [line.id, circle.id],
+      rigid: true,
+      origin: { x: 50, y: 50 },
+      angle: 0,
     });
     const def: BlockDef = {
-      id: "blklib-a", name: "Widget",
-      entities: captureBlock(doc, doc.groups[0]), updatedAt: 0,
+      id: "blklib-a",
+      name: "Widget",
+      entities: captureBlock(doc, doc.groups[0]),
+      updatedAt: 0,
     };
     insertLinkedBlock(doc, def, { origin: { x: 200, y: 150 } });
     const inst = doc.groups.find((g) => g.definitionId)!;
 
-    inst.rigid = false;
-    doc.editingBlockId = inst.id;
+    enterBlockEdit(doc, inst.id);
     // Drag a member well away from the instance origin.
     const moved = doc.entities.find((e) => inst.entityIds.includes(e.id))!;
     moved.translate({ x: 40, y: 0 });
@@ -104,7 +114,7 @@ describe("a save taken mid-Edit-Block", () => {
   test("a rigid block NOT being edited serializes unchanged", () => {
     const { doc, block } = editingDoc();
     block.rigid = true;
-    doc.editingBlockId = null;
+    doc.editingBlockPath = [];
     const g = reopen(doc).groups.find((x) => x.id === "blk-1")!;
     expect(g.rigid).toBe(true);
     // Origin is left exactly as stored — not re-centred behind the user's back.

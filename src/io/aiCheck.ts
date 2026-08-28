@@ -15,6 +15,7 @@
  */
 
 import { postPrograms } from "../cam/postPrograms";
+import { validateBlockTree } from "../model/blockTree";
 import { CADDocument, ORIGIN_ENTITY_ID, STOCK_ENTITY_ID } from "../model/document";
 import { baseAnchorKey, RasterImageEntity } from "../model/entities";
 import { solve } from "../solver/solver";
@@ -22,7 +23,7 @@ import { applyFile, normalizeRcam, type RcamFile } from "./fileio";
 
 export interface AiIssue {
   severity: "error" | "warning";
-  /** Which check produced it: "json" | "schema" | "load" | "refs" | "solver" | "bounds" | "toolpath" | "lint". */
+  /** Which check produced it: "json" | "schema" | "load" | "refs" | "blocks" | "solver" | "bounds" | "toolpath" | "lint". */
   check: string;
   message: string;
 }
@@ -96,8 +97,7 @@ function refIssues(file: RcamFile): AiIssue[] {
       .map((g) => g.id)
       .filter(Boolean),
   );
-  const missing = (id: string) =>
-    !SYNTHETIC_IDS.has(id) && !blockIds.has(id) && !entityIds.has(id);
+  const missing = (id: string) => !SYNTHETIC_IDS.has(id) && !blockIds.has(id) && !entityIds.has(id);
 
   type PointRef = { entityId?: string };
   const scanPointRefs = (section: string, items: unknown[] | undefined) => {
@@ -351,6 +351,16 @@ export function checkRcamText(text: string, validateSchema?: SchemaValidator): A
   }
 
   issues.push(...refIssues(file));
+
+  // Block-tree invariants — disjoint membership, a real forest, and no
+  // definition containing itself. NONE of these is expressible in JSON Schema
+  // ("entityIds are disjoint across groups" has no schema form), so a file with
+  // a block inside a block validated cleanly, loaded, and then solved with three
+  // phantom degrees of freedom per nesting. This surface is exactly where such a
+  // file comes from: an assistant asked for a nested block will write one.
+  for (const message of validateBlockTree(doc)) {
+    issues.push({ severity: "error", check: "blocks", message });
+  }
 
   try {
     const res = solve(doc);
