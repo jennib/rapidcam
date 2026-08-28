@@ -340,6 +340,48 @@ describe("nested blocks and the commands", () => {
   });
 });
 
+describe("nested blocks through the clipboard", () => {
+  test("copy/paste keeps the nesting instead of flattening it to siblings", () => {
+    const { doc, line, circle } = nestedDoc();
+    for (const e of doc.entities) e.selected = e.id === line.id || e.id === circle.id;
+    const clip = new Clipboard(doc, { pushHistory: () => {}, solve: () => {} });
+    clip.copy();
+    clip.paste();
+
+    // The clipboard already carried rigid/origin/angle; without the parent link
+    // it recreated the pair as two TOP-LEVEL sibling blocks, silently losing the
+    // nesting on an ordinary Ctrl+C / Ctrl+V.
+    const fresh = doc.groups.filter((g) => g.id !== "outer" && g.id !== "inner");
+    expect(fresh).toHaveLength(2);
+    const pastedTop = fresh.filter((g) => g.parentGroupId === undefined);
+    const pastedChild = fresh.filter((g) => g.parentGroupId !== undefined);
+    expect(pastedTop).toHaveLength(1);
+    expect(pastedChild).toHaveLength(1);
+    expect(pastedChild[0].parentGroupId).toBe(pastedTop[0].id);
+    expect(validateBlockTree(doc)).toEqual([]);
+  });
+
+  test("pasting inside Edit Block joins the block being edited", () => {
+    const { doc, line } = nestedDoc();
+    // Copy a loose entity from OUTSIDE any block, then paste while inside one.
+    const loose = doc.add(new LineEntity({ x: 80, y: 5 }, { x: 90, y: 5 }));
+    for (const e of doc.entities) e.selected = e.id === loose.id;
+    const clip = new Clipboard(doc, { pushHistory: () => {}, solve: () => {} });
+    clip.copy();
+
+    enterBlockEdit(doc, "outer");
+    clip.paste();
+
+    const pasted = doc.entities.filter((e) => e.selected);
+    expect(pasted).toHaveLength(1);
+    // Same rule as geometry drawn there (AutoCAD BEDIT).
+    expect(group(doc, "outer").entityIds).toContain(pasted[0].id);
+    // The block's original member is still its own, and nothing is doubly owned.
+    expect(group(doc, "outer").entityIds).toContain(line.id);
+    expect(validateBlockTree(doc)).toEqual([]);
+  });
+});
+
 describe("Edit Block as a mode", () => {
   test("entering pushes a path, and finishing pops exactly one level", () => {
     const { doc } = nestedDoc();
@@ -477,6 +519,28 @@ describe("nested definitions", () => {
     scaleBlock(group(doc, "outer"), doc, 0, 0, 2);
     expect(circle.radius).toBeCloseTo(6, 9);
     expect(group(doc, "inner").origin).toEqual({ x: 40, y: 40 });
+  });
+
+  test("a definition that loses its last child drops the key, not just the value", () => {
+    const { doc } = nestedDoc();
+    const def: (typeof doc.blockDefinitions)[number] = {
+      id: "d-parent",
+      name: "Parent",
+      entities: [],
+      children: [{ definitionId: "d-gone", origin: { x: 0, y: 0 }, angle: 0 }],
+    };
+    doc.blockDefinitions.push(def);
+    repairBlockTree(doc);
+    // `{ children: undefined }` still HAS the key, and `serializeDoc` spreads the
+    // definition straight through — so the schema, whose every $defs is
+    // additionalProperties:false, would be handed a present property with no
+    // value. `toEqual` cannot see the difference; `in` can.
+    expect("children" in def).toBe(false);
+    const file = serializeDoc(doc, "dropped") as {
+      blockDefinitions: Record<string, unknown>[];
+    };
+    const written = file.blockDefinitions.find((d) => d.id === "d-parent");
+    expect(written && "children" in written).toBe(false);
   });
 
   test("round trip: a nested document reloads with its nesting intact", () => {

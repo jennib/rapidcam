@@ -505,8 +505,12 @@ export function captureIntoDefinition(
       ...(relScale !== 1 ? { scale: relScale } : {}),
     });
   }
+  // DELETE rather than assign undefined: `{ children: undefined }` still has the
+  // key, and `serializeDoc` spreads the definition straight through, so the
+  // schema (every $defs is additionalProperties:false) would be validating a
+  // present property with no value.
   if (children.length > 0) def.children = children;
-  else def.children = undefined;
+  else delete def.children;
 }
 
 /**

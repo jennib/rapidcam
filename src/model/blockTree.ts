@@ -323,7 +323,12 @@ export function repairBlockTree(host: GroupHost & Partial<DefinitionHost>): stri
         }
         return true;
       });
-      if (keep.length !== d.children.length) d.children = keep.length > 0 ? keep : undefined;
+      if (keep.length !== d.children.length) {
+        // `delete`, not `= undefined`: the key would otherwise survive into the
+        // serialized definition, where every $defs is additionalProperties:false.
+        if (keep.length > 0) d.children = keep;
+        else delete d.children;
+      }
     }
   }
 
