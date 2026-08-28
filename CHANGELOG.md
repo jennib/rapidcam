@@ -29,9 +29,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   back to plain geometry. Blocks are reusable: **Save Block to Library** /
   **Insert Block…** (with a uniform insert-time scale), and a block inserted as
   a **linked instance** shares one definition that updates every instance when
-  you edit any of them. A block is dimensionable as a whole — its origin and
-  bounding box are reference points, and a cross-boundary dimension drives the
-  block's transform.
+  you edit any of them. A block is dimensionable as a whole — its origin,
+  bounding-box corners and edge midpoints are snap/dimension points. A
+  cross-boundary dimension drives the block's transform, while bbox-anchored
+  dimensions are reference-only. Saved blocks and linked definitions can be
+  renamed.
 
 ### Fixed
 

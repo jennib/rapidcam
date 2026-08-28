@@ -81,6 +81,14 @@ The **Align** toolbar (and the right-click menu) centres the selected item(s) in
 
 **DOF-based entity colouring:** After each solve, every entity is coloured by its constraint status — **blue** = under-defined (free DOFs remain), **normal** = fully defined, **red** = over-constrained or conflicting. The analysis uses RREF null-space decomposition so that mutual dependencies between entities are handled correctly.
 
+### Rigid blocks
+
+**Make Block** (`Ctrl+G`) freezes a selection into a **rigid block** — a solver-aware group whose members collapse to one 3-DOF transform (translate + rotate), so a many-member sketch solves in O(#blocks) instead of O(n²). **Edit Block** (`Ctrl+E`) temporarily unfreezes it to change members, **Remove from Block** extracts one member, and **Explode Block** (`Ctrl+Shift+G`) dissolves it back to plain geometry.
+
+Blocks are reusable: **Edit → Save Block to Library** stores one in its canonical local frame, and **Edit → Insert Block…** places it back at a chosen origin, angle and uniform scale. Inserting as a **linked instance** shares a single definition across copies, so editing any instance updates them all — and both saved blocks and linked definitions can be renamed.
+
+A block is dimensionable as a whole: its **origin**, bounding-box **corners and edge midpoints** are snap/dimension points. A cross-boundary dimension (origin to outside geometry) drives the block's transform, while bbox-anchored dimensions stay reference-only, so they measure without rotating the block.
+
 ### Driving dimensions vs. reference dimensions
 
 Driving dimensions change the geometry when edited (shown in cyan). Reference (driven) dimensions display the measured value in grey, wrapped in parentheses: `(50.00 mm)`. Toggle between the two modes in the dimension inspector.
