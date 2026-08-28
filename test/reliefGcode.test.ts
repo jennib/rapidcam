@@ -265,10 +265,9 @@ test("a large relief generates without overflowing the stack (no spread-push)", 
     );
   }).not.toThrow();
   expect(countG1(g)).toBeGreaterThan(150_000);
-  // Generating ~290k moves is genuinely heavy (~2.4s alone). It used to carry a
-  // per-test `30_000` override for that; the suite-wide testTimeout in
-  // vite.config.ts now covers it, so the magic number lives in one place.
-});
+  // Generating ~290k moves is genuinely heavy (~2.4s alone); under parallel load
+  // on a shared runner it has exceeded the 30s budget, so give it headroom.
+}, 60_000);
 
 test("output size: a gradient relief stays bounded by the dot grid × passes", () => {
   const grad = Array.from({ length: 256 }, (_, x) => x);

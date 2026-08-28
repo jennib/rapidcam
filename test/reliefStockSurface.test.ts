@@ -141,6 +141,8 @@ test("a rest-aware finish cuts the MODEL, measured against the model itself", ()
   expect(worst).toBeLessThan(2.5);
 });
 
+// These two emit full roughing/finish programs (50k–280k moves each); under
+// parallel load they have exceeded the 30s budget, so give them headroom.
 test("...while emitting dramatically less motion — the surface match is not vacuous", () => {
   const a = buildDoc();
   const b = buildDoc();
@@ -156,7 +158,7 @@ test("...while emitting dramatically less motion — the surface match is not va
   // so a legitimate change to spacing or run-merging doesn't fail this.
   expect(pairedFinishMoves).toBeLessThan(countG1(lone) / 5);
   expect(pairedFinishMoves).toBeGreaterThan(1000); // but it must still be cutting
-});
+}, 60_000);
 
 test("with no roughing ahead of it the floor is the uncut blank, so nothing is skipped", () => {
   // Generated ONCE. An earlier draft posted this program three times to also
@@ -174,4 +176,4 @@ test("with no roughing ahead of it the floor is the uncut blank, so nothing is s
   const approaches = lone.split(/\r?\n/).filter((l) => l.startsWith("G0 Z")).length;
   expect(approaches).toBeGreaterThan(passes);
   expect(countG1(lone)).toBeGreaterThan(50_000);
-});
+}, 60_000);

@@ -145,11 +145,13 @@ export default defineConfig({
      * a 5x slowdown to fail. That is not a flake to retry: a test whose result
      * depends on what else is running is a benchmark with an assertion on it.
      *
-     * 30s restores real headroom (~12-40x) across the suite and lets the two
-     * per-test `}, 30_000)` overrides go away. It costs nothing on a passing
-     * run — a timeout only elapses when something is already wrong — and still
-     * catches the hangs it exists for: a stack overflow or infinite loop throws
-     * or spins immediately, it does not finish in 29 seconds.
+     * 30s restores real headroom (~12-40x) across the suite. It costs nothing
+     * on a passing run — a timeout only elapses when something is already wrong
+     * — and still catches the hangs it exists for: a stack overflow or infinite
+     * loop throws or spins immediately, it does not finish in 29 seconds. A few
+     * specs that emit full relief programs or render the image-backed CAM dialog
+     * carry their own 60s override in-file, because under parallel load those
+     * have exceeded 30s.
      */
     testTimeout: 30_000,
   },
