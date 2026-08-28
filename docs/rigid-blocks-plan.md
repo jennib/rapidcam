@@ -1,8 +1,13 @@
 # Rigid Blocks (solver-aware grouping) — Design Plan
 
 Status: **Phase 0, 1, 1.5, 2a, 2b and 2c shipped** (2026-08-26), plus a
-post-plan polish pass (#139–#148, 2026-08-27) — the rigid-blocks feature is
-complete.
+post-plan polish pass (#139–#148, 2026-08-27).
+
+**The feature is NOT complete.** This line previously said it was. A surface
+audit on 2026-08-28 — driving the app and the file format rather than reading the
+suite — found two data-loss bugs and a set of missing conventions that 3,030
+green tests did not. See §12. Nesting, which §8 defers with one sentence, is
+wanted and is scoped in §13 as Phase 3.
 
 ## 1. Motivation
 
@@ -85,7 +90,9 @@ covers each):
   `origin`/`angle` (the transform tools already loop members; they just also write
   the block's transform).
 - **Edit Block** — temporarily stop treating the block as rigid (members editable
-  as normal); on **Done** reset `origin`/`angle` and re-freeze.
+  as normal); on **Done** re-centre `origin` on the members' bbox and re-freeze.
+  The **angle is kept, not reset** (#144): editing a block's shape must not level
+  a rotated block. Shipped as `frozenBlockFields`.
 - **Remove from Block** — drop the member's id from `entityIds`. Nothing else
   moves (the member is already at world).
 - **Explode Block** — delete the block record. Members are already world.
@@ -107,7 +114,7 @@ All four commands must be reachable from **every** place a user looks:
 |---|---|
 | **Edit menu** | Make Block, Edit Block, Remove from Block, Explode Block (enabled by selection) |
 | **Context menu** (right-click) | same four |
-| **Keyboard** | `Ctrl+G` Make Block · `Shift+Ctrl+G` Explode Block · `Ctrl+Shift+G` Edit Block |
+| **Keyboard** | `Ctrl+G` Make Block · `Ctrl+E` Edit / Finish Block · `Ctrl+Shift+G` Explode Block |
 | **Design tree** | block folder with a rigid badge (🔒/⛓); right-click → Edit / Remove / Explode |
 | **Properties bar** | keep existing Group section; add block controls |
 
@@ -234,6 +241,10 @@ compounds floating-point drift.
     internal bbox-to-bbox dimension stays reference. `pruneReferences`,
     `refVisible` and the import check all recognise block ids.
 
+- **Phase 3 — nested blocks. NOT STARTED.** A block containing a block. See
+  §13; it is a change to two persisted shapes, so its data model wants deciding
+  before more code lands on the flat assumption.
+
 - **Post-plan polish ✅ SHIPPED (#139–#148).** Fixes and refinements found once
   blocks were used for real:
 
@@ -274,3 +285,111 @@ compounds floating-point drift.
 - **Feature/pattern interaction.** Keep "Explode/Remove drops the feature" as the
   single forget gesture.
 
+
+
+## 12. Audit 2026-08-28 — what is not done
+
+`npm run validate` was fully green (309 files / 3,030 tests) with both bugs below
+live. Neither is visible to a unit test: one lives in the file format, the other
+in id churn. Both were reproduced with executable tests before being written down.
+
+### 12.1 Bugs
+
+1. **A save taken mid-`Edit Block` destroyed the block. ✅ FIXED** (this branch).
+   Edit Block sets `rigid = false`; `editingBlockId` is in `snapshot()` but not in
+   the file, so persisting mid-edit wrote a plain loose group carrying orphan
+   `origin`/`angle` — the block was gone on reopen. Entering the edit calls
+   `emitChange()` and autosave fires 2 s later, so **no user action was required**.
+   `serializeDoc` now re-freezes the block in the FILE alone; finishing the edit
+   for real on save would eject the user from Edit Block every two seconds, which
+   is worse than the bug. `frozenBlockFields` is the shared freeze rule.
+
+2. **Editing a LINKED instance empties every CAM op on its geometry. ❌ OPEN.**
+   `rematerializeInstances` (`model/blockLibrary.ts`) deletes members and re-adds
+   them with fresh ids; `pruneReferences` then filters `op.entityIds` to survivors
+   and leaves `[]`. Constraints and dimensions on those members go the same way.
+   The op stays in the list, correctly named, bound to nothing.
+   `cam/lint.ts` ("no geometry and will cut nothing") does catch it at export, so
+   it will not silently cut air — but the binding is lost silently at edit time,
+   on the flagship Phase 2b workflow. **Fix = id-stable re-materialization** (reuse
+   member ids positionally). This is a prerequisite for Phase 3: nested
+   definitions would churn ids at every level.
+
+### 12.2 Edit Block is a flag, not a mode
+
+`doc.editingBlockId` is a field three UI files consult. In AutoCAD (`BEDIT`),
+Fusion, Illustrator, Inkscape and Figma, "edit this thing" is a *context you are
+inside of*, with a visible boundary and a universal way in and out. Missing:
+
+- **No double-click to enter** on canvas — `tools/selectTool.ts` `onDoubleClick`
+  chain-selects instead. This is the most universal gesture in the category.
+- **Escape does not exit** — `app.ts` clears the selection and leaves you in.
+- **The canvas shows nothing.** `editingBlockId` is read only by `designTree.ts`
+  and `propertiesBar.ts`; the renderer never sees it. No dimming of non-members,
+  no status row. Deselect and there is no indication anywhere that you are in the
+  mode — which is what made 12.1.1 so quiet.
+- **Geometry drawn during the edit is never added to the block.**
+  `finishBlockEdit` re-freezes only the original `entityIds`, so a new line
+  silently lands outside. AutoCAD's block editor adds it.
+
+All four are the same missing thing, and their fix is shaped by §13 — do not
+build a single-level mode first.
+
+## 13. Phase 3 — nested blocks (design constraints)
+
+Nesting is wanted. AutoCAD, Fusion and SolidWorks all support it natively and it
+is routine work: a fixture block containing a hole-pattern block, a title block
+containing a logo.
+
+### 13.1 Today it is prevented, not handled
+
+Every creation path is guarded, verified 2026-08-28: the Make Block command
+(`enabled` plus a hard re-check inside `run`), the Properties bar (reached only
+when no selected entity is in *any* group), and the design-tree menu. Paste,
+Insert Block and Insert Linked all mint fresh entity ids, so overlap is
+structurally impossible through them.
+
+**Nothing validates it on load.** The schema cannot express "entityIds are
+disjoint across groups", and neither `applyFile` nor `io/aiCheck.ts` checks. That
+matters because this app has an AI/MCP write surface: ask an assistant for a block
+inside a block and it will produce exactly this, and `aiCheck` will pass it.
+
+Driving such a file: it **converges, and rigidity holds to 1e-6** — no tearing, no
+NaN. But `blockByEntity` is a flat `Map` keyed by entity id, so the last block in
+iteration order wins and `reprojectBlocks` overwrites the shared member each
+iteration. The inner block's origin never moves: its 3 transform variables are
+**phantom DOFs**. The Jacobian is rank-deficient by 3 per nested block, which
+inflates the reported DOF count and gives the rank guard freedoms that do not
+exist. A disjointness check in `aiCheck` and on import is cheap insurance while
+nesting is unsupported.
+
+### 13.2 Two persisted shapes have to change
+
+This is why Phase 3 should precede the §12.2 mode work rather than follow it:
+
+- `doc.editingBlockId: string | null` → a **path/stack**. Escape pops one level;
+  the breadcrumb shows where you are. It is already in `snapshot()` and read in
+  six places.
+- `BlockDefinition.entities: EntitySnapshot[]` → must allow **child block
+  references**. Today it is a flat snapshot list with no groups, and
+  `captureBlock` clones members straight to snapshots, so a child block is not
+  merely unguarded — it is **unrepresentable**. This is a `.rcam` schema change,
+  so it carries the usual checklist: schema, format doc, llms.txt, kitchen-sink.
+
+**~45 call sites assume one block per entity**: 23 `.groupOf(` across 10 files
+(it returns the *first* match), 10 `blockByEntity` uses in the solver, and 12
+`singleBlockOf`/`editingBlockOf`. Nesting changes what all of them mean. That
+count only grows, and every `.rcam` written before the schema change is another
+file in the flat shape.
+
+### 13.3 Decide these before building
+
+- **Cycle detection is day one, not bolted on.** A definition containing an
+  instance of itself. AutoCAD refuses it outright. Enforce at insert *and* at
+  load, for the same reason as the disjointness check above.
+- **"Explode Block" becomes ambiguous.** In AutoCAD, exploding a nested block
+  goes down *one level* and reveals the child block references; it does not
+  flatten to geometry. Pick deliberately.
+- **Q1 (bake-on-scale) needs re-examining under nesting** — a scaled parent
+  containing a scaled child composes two bakes, and §7's "blocks stay 3-DOF"
+  rationale was written for the flat case.
