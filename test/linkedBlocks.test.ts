@@ -192,16 +192,33 @@ describe("linked block instances", () => {
     expect(bCircle.center.x).toBeCloseTo(200, 6);
   });
 
-  test("re-materialization prunes constraints that referenced the old members", () => {
+  /**
+   * This asserted `doc.constraints` became `[]` — re-materialisation dropped and
+   * re-created every member with a fresh id, so `pruneReferences` swept away
+   * everything bound to them. That was the bug, not the contract: the same sweep
+   * emptied CAM operations on linked instances (see
+   * `test/blockLinkedIdStability.test.ts`).
+   *
+   * The invariant the test was really protecting is "no DANGLING references
+   * afterwards", and that still holds — now because members keep their ids, so
+   * nothing is left dangling to prune.
+   */
+  test("re-materialization keeps constraints on surviving members, and leaves none dangling", () => {
     const { doc, block } = makeDoc();
     insertLinkedBlock(doc, libDef(doc, block, "blklib-prune"), { origin: { x: 0, y: 0 } });
     const a = doc.groups.find((g) => g.definitionId)!;
-    doc.addConstraint(makeConstraint("fixed", { entities: [member(doc, a, "circle").id] }));
+    const circleId = member(doc, a, "circle").id;
+    doc.addConstraint(makeConstraint("fixed", { entities: [circleId] }));
 
     const def0 = doc.blockDefinitions[0];
     def0.entities = def0.entities.map((s) => (s.type === "circle" ? { ...s, radius: 9 } : s));
     rematerializeInstances(doc, def0);
 
-    expect(doc.constraints).toEqual([]);
+    expect(doc.constraints).toHaveLength(1);
+    expect(doc.constraints[0].entities).toEqual([circleId]);
+    // The edit really did land, and nothing points at geometry that is gone.
+    expect((member(doc, a, "circle") as CircleEntity).radius).toBeCloseTo(9, 6);
+    const live = new Set(doc.entities.map((e) => e.id));
+    for (const c of doc.constraints) for (const id of c.entities) expect(live.has(id)).toBe(true);
   });
 });
