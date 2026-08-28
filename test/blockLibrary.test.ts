@@ -7,6 +7,7 @@ import {
   getBlock,
   instantiateBlock,
   listBlocks,
+  renameBlock,
   saveBlock,
 } from "../src/model/blockLibrary";
 import { CADDocument, type GroupDef } from "../src/model/document";
@@ -122,6 +123,20 @@ describe("the saved-block library", () => {
   test("an empty name falls back to 'Block'", () => {
     const saved = saveBlock("   ", []);
     expect(saved.name).toBe("Block");
+  });
+
+  test("rename updates the saved name in place without duplicating", () => {
+    const saved = saveBlock("Old Name", []);
+    renameBlock(saved.id, "New Name");
+    expect(listBlocks()).toHaveLength(1);
+    expect(listBlocks()[0].id).toBe(saved.id);
+    expect(getBlock(saved.id)?.name).toBe("New Name");
+  });
+
+  test("rename to an empty name falls back to 'Block'", () => {
+    const saved = saveBlock("Old Name", []);
+    renameBlock(saved.id, "   ");
+    expect(getBlock(saved.id)?.name).toBe("Block");
   });
 
   test("a corrupt store degrades to an empty list", () => {

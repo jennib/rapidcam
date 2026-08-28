@@ -7,8 +7,9 @@
  */
 
 import type { Vec2 } from "../core/vec2";
-import { deleteBlock, insertBlockAsGroup, insertLinkedBlock, listBlocks } from "../model/blockLibrary";
+import { deleteBlock, insertBlockAsGroup, insertLinkedBlock, listBlocks, renameBlock } from "../model/blockLibrary";
 import type { CADDocument } from "../model/document";
+import { promptDialog } from "./modal";
 import { toast } from "./toast";
 
 export interface BlockLibraryDialogOptions {
@@ -107,6 +108,25 @@ export function openBlockLibraryDialog(
         onInserted();
       });
 
+      const renBtn = document.createElement("button");
+      renBtn.className = "btn";
+      renBtn.textContent = "Rename";
+      renBtn.title = "Rename this block in the library";
+      renBtn.addEventListener("click", async () => {
+        const next = await promptDialog({
+          title: "Rename Block",
+          label: "Block name",
+          initial: def.name,
+          confirmLabel: "Rename",
+        });
+        if (next === null) return;
+        renameBlock(def.id, next);
+        def.name = next.trim() || "Block";
+        name.textContent = def.name;
+        name.title = `${def.name} · ${def.entities.length} member${def.entities.length === 1 ? "" : "s"}`;
+        toast(`Renamed to "${def.name}"`);
+      });
+
       const delBtn = document.createElement("button");
       delBtn.className = "btn";
       delBtn.textContent = "Delete";
@@ -122,7 +142,7 @@ export function openBlockLibraryDialog(
         toast(`Deleted "${def.name}" from the library`);
       });
 
-      row.append(name, insertBtn, delBtn);
+      row.append(name, insertBtn, renBtn, delBtn);
       list.appendChild(row);
     }
   }
