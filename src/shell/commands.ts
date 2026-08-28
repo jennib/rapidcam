@@ -263,6 +263,31 @@ const selectionInClosedBlock = (ctx: CommandContext): boolean =>
     return !ctx.doc.isEditingBlock(g.id);
   });
 
+/**
+ * Why Make Block is refused, naming what the selection is actually caught in.
+ *
+ * "Selection is already part of another block" is FALSE when the group is a
+ * generator feature: there is no block, and the user is looking at a bolt
+ * circle. Refusing with a reason that does not match what is on screen is the
+ * modify-tool defect class this repo has already been through once, so the
+ * message names the feature and says what to do instead.
+ */
+const makeBlockRefusal = (ctx: CommandContext): string => {
+  const blocked = ctx.doc.selected.filter((e) => {
+    const g = ctx.doc.groupOf(e.id);
+    return g !== null && !ctx.doc.isEditingBlock(g.id);
+  });
+  const feat = findFeatureForEntities(
+    ctx.doc,
+    blocked.map((e) => e.id),
+  );
+  if (feat) {
+    const name = GENERATORS[feat.generatorId]?.name ?? "a feature";
+    return `That geometry belongs to ${name} — ungroup it first to make a block from it`;
+  }
+  return "Selection is already part of another block";
+};
+
 /** The rigid block a Make Block would nest inside — the block being edited. */
 const enclosingBlockId = (ctx: CommandContext): string | undefined =>
   ctx.doc.editingBlock ?? undefined;
@@ -419,7 +444,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     why: (ctx) =>
       ctx.doc.selected.length < 2
         ? "Select at least two objects to make a block"
-        : "Selection is already part of another block",
+        : makeBlockRefusal(ctx),
     run: (ctx) => {
       // Guarded here, not only by `enabled`, so a direct run can never build a
       // degenerate one-entity block or one that overlaps another.

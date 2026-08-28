@@ -591,6 +591,21 @@ by building it:
   field present in one and missing from the other survives a snapshot and is lost
   through restore, which is undo silently dropping it. One `cloneGroup` now.
 
+- **A document-scoped id escaped into the library.** `captureBlockTree` minted
+  child definition ids with `nextId("bdef")`, a per-document counter, and wrote
+  them to `localStorage`. Two documents each saving a nested block both mint
+  `bdef1`; insert both into a third and `findOrAddDefinition` matches on the id
+  and hands the second insert the FIRST one's geometry — silently wrong
+  geometry, the worst failure shape this codebase has.
+
+  **The rule, which will be crossed again:** an id that stays inside one document
+  is a COUNTER (`nextId("blk")`, `nextId("bdef")`, `ent`—); an id that leaves the
+  document — into the block library, into a `.rcam` someone else opens, into
+  anything shared — must be globally unique (timestamp+random, as `newBlockId`
+  and now `newDefinitionId` are). The two must never cross. A counter id that
+  escapes does not collide until two documents meet, which is long after the
+  code that minted it looked correct.
+
 - **`rematerializeInstances` replaced group objects instead of assigning onto
   them.** A caller holding an instance across a re-materialization — the Edit
   Block command and the design tree both do — was left mutating a detached
@@ -605,7 +620,32 @@ Two decisions moved from where §14 left them:
   that invariant, not deleted.
 - **Make Block over a loose group's members is now refused.** The command allowed
   it while the Properties bar already refused it, and the result was an entity in
-  two groups — the very thing §14.1 makes an invariant.
+  two groups — the very thing §14.1 makes an invariant. This is a STOPGAP, not the
+  design; see §14.10.
+
+### 14.10 Feature groups should become blocks, not be refused
+
+The refusal above is the conservative reading, and it costs something real: you
+can no longer Make Block from a generator feature's output. Recording the
+intended resolution here so "refused" does not harden into the design.
+
+Two alternatives were considered and one is wrong:
+
+- **Nest the loose feature group under a new rigid block — REJECTED.** It puts a
+  parent block over a group whose membership the generator rewrites on every
+  regeneration: two owners for one fact, which is the exact class §14.1 exists to
+  remove.
+- **Promote the feature's own group to rigid — the intended fix.** One group, one
+  owner. §4.2 already contemplates it ("a feature's output group may be a
+  block"), and most of the machinery is in place: `replaceInstanceEntity`
+  (`model/document.ts`) already preserves ids through a regeneration — the same
+  principle as the §12.1.2 fix — and `regenerateFeature` already maintains
+  `group.entityIds` across added/removed ids. What is missing is re-centring the
+  block's `origin` after a regeneration changes the geometry's extent.
+
+That last piece is real work and does not belong bolted onto this change, so the
+refusal ships. When it is built, the refusal goes away rather than being
+softened.
 
 ### 14.9 The order it was built in
 

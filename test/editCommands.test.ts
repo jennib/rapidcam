@@ -330,6 +330,32 @@ describe("runCommand", () => {
     expect(validateBlockTree(doc)).toEqual([]);
   });
 
+  test("refusing a feature's geometry names the feature, not a phantom block", () => {
+    const doc = docWithSelection(2);
+    doc.groups.push({
+      id: "grp-feat",
+      name: "Spur Gear",
+      entityIds: doc.selected.map((e) => e.id),
+    });
+    doc.features.push({
+      id: "f1",
+      generatorId: "spur-gear",
+      params: {},
+      groupId: "grp-feat",
+    });
+
+    expect(command("make-block").enabled?.(ctxFor(doc))).toBe(false);
+    // "Selection is already part of another block" is FALSE here — there is no
+    // block, and the user is looking at a gear. A refusal whose reason does not
+    // match the screen is the modify-tool defect class this repo has been
+    // through once already.
+    const why = command("make-block").why?.(ctxFor(doc)) ?? "";
+    expect(why).toContain("Spur Gear");
+    expect(why).not.toContain("another block");
+    // ...and it says what to do instead, rather than only saying no.
+    expect(why).toMatch(/ungroup/i);
+  });
+
   test("Make Block refuses geometry inside a block that is not open", () => {
     const doc = docWithSelection(2);
     doc.groups.push({
