@@ -172,6 +172,35 @@ export interface Heightfield {
    * {@link PLINTH_WARN} for the calibration and the threshold.
    */
   plinthRatio: number;
+  /**
+   * WHERE that plinth is: per cell, how deep the carve fills material the model
+   * does not have, in mm (`zBottom − zMin`). 0 where the model reaches the base
+   * plane, where nothing covers the cell, and on a skin — the same exclusion
+   * {@link plinthRatio} makes, for the same reason.
+   *
+   * The ratio alone cannot answer the question a user actually asks, which is
+   * "is an undercut being filled in, and where". Measured on a pillar carrying an
+   * overhanging cap against a plain sphere (`scripts/stl-undercut-probe.ts`):
+   *
+   * | shape             | ratio | cells hit | worst   |
+   * |-------------------|-------|-----------|---------|
+   * | sphere            | 20.1% |    100.0% | 19.92mm |
+   * | mushroom, 3mm lip | 20.4% |     40.8% | 10.00mm |
+   *
+   * The same number, and opposite meanings: the sphere's is diffuse and inherent
+   * — no 3-axis pass could ever have done better — while the mushroom's is one
+   * sharp region losing a whole feature. And a 1mm lip reads 8.7%, under the
+   * warning threshold, while still packing 17.4% of the cells solid to the full
+   * pillar height. A picture separates those; a percentage cannot.
+   *
+   * Import-time only, and deliberately not registered with the pixels: it is
+   * derivable from the mesh, the mesh is thrown away, and a persisted copy would
+   * be a second encoding of the same fact able to drift from the first — the same
+   * call {@link coverage} makes.
+   */
+  plinthMM: Float32Array;
+  /** The deepest single cell of {@link plinthMM}, mm — the worst local fill. */
+  plinthWorstMM: number;
 }
 
 /**
@@ -367,6 +396,8 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
       emptyCells: 1,
       coverage: new Uint8Array([0]),
       plinthRatio: 0,
+      plinthMM: new Float32Array(1),
+      plinthWorstMM: 0,
     };
   }
 
@@ -464,9 +495,14 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
   // not inherit the 8-bit quantisation the encoding is about to impose.
   let carvedSum = 0;
   let spanSum = 0;
+  // `zbot` is rewritten IN PLACE into the plinth map below rather than allocating
+  // a second full-grid buffer beside it: the underside is not wanted after the
+  // ratio, and at ultra quality a parallel Float32Array is another 67 MB.
+  let worstPlinth = 0;
   if (!(range > 0)) {
     // A flat model has no relief to carve; everything is the top surface.
     gray.fill(255);
+    zbot.fill(0);
     for (let i = 0; i < zbuf.length; i++) if (zbuf[i] === -Infinity) emptyCells++;
   } else {
     const k = 255 / range;
@@ -483,13 +519,21 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
       if (z === -Infinity) {
         emptyCells++;
         gray[i] = 0; // unmodelled → the base plane → full depth
+        zbot[i] = 0; // nothing here to fill in, so no plinth to report
         continue;
       }
       const thickness = z - zbot[i];
-      if (thickness > skin) {
+      const solid = thickness > skin;
+      if (solid) {
         carvedSum += z - b.minH;
         spanSum += thickness;
       }
+      // The map behind the ratio, on exactly the same terms — a skin has no
+      // underside to measure from, so it contributes no plinth rather than all of
+      // it, which is what keeps a backless scanned relief off the warning.
+      const plinth = solid ? zbot[i] - b.minH : 0;
+      zbot[i] = plinth > 0 ? plinth : 0;
+      if (zbot[i] > worstPlinth) worstPlinth = zbot[i];
       const q = Math.round((z - b.minH) * k);
       gray[i] = q < 0 ? 0 : q > 255 ? 255 : q;
     }
@@ -505,6 +549,8 @@ export function stlHeightfield(mesh: STLMesh, opts: HeightfieldOptions = {}): He
     heightMM: spanV,
     emptyCells,
     coverage,
+    plinthMM: zbot,
+    plinthWorstMM: worstPlinth,
     // Every cell contributes the same area, so the cell area cancels and the two
     // height sums are the whole ratio.
     plinthRatio: carvedSum > 0 ? Math.max(0, 1 - spanSum / carvedSum) : 0,

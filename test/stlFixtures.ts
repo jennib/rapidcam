@@ -234,3 +234,50 @@ export function sliverPlate(size = 100, thin = 0.002, strips = 400): Tri[] {
   }
   return tris;
 }
+
+/** An axis-aligned box as 12 triangles. */
+export function box(
+  x0: number,
+  y0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number,
+): Tri[] {
+  const v = [
+    [x0, y0, z0],
+    [x1, y0, z0],
+    [x1, y1, z0],
+    [x0, y1, z0],
+    [x0, y0, z1],
+    [x1, y0, z1],
+    [x1, y1, z1],
+    [x0, y1, z1],
+  ];
+  const q = (a: number, b: number, c: number, d: number): Tri[] => [
+    [...v[a], ...v[b], ...v[c]],
+    [...v[a], ...v[c], ...v[d]],
+  ];
+  return [
+    ...q(0, 3, 2, 1),
+    ...q(4, 5, 6, 7),
+    ...q(0, 1, 5, 4),
+    ...q(1, 2, 6, 5),
+    ...q(2, 3, 7, 6),
+    ...q(3, 0, 4, 7),
+  ];
+}
+
+/**
+ * A narrow pillar carrying a wider cap — the classic undercut, 20 mm tall with
+ * the step at z=10.
+ *
+ * From above the cap hides the air beside the pillar, and a 3-axis carve fills
+ * that air in solid: the feature that defines the part, silently gone. `lip` is
+ * the overhang per side, and at 0 it is a plain stepped block with no undercut
+ * at all — the control that says the measurement is reading the overhang and not
+ * the step.
+ */
+export function overhangBlock(lip: number): Tri[] {
+  return [...box(20 - lip, 20 - lip, 10, 40 + lip, 40 + lip, 20), ...box(20, 20, 0, 40, 40, 10)];
+}

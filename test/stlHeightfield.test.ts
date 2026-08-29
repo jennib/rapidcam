@@ -18,6 +18,7 @@ import {
   sphere,
   steppedBlock,
   type Tri,
+  overhangBlock,
 } from "./stlFixtures";
 
 const field = (tris: Tri[], opts = {}) => stlHeightfield(parseSTL(binarySTL(tris)), opts);
@@ -343,3 +344,86 @@ describe("heightfield quality presets and resolution scaling", () => {
   });
 });
 
+
+describe("plinthMM: WHERE the fill is, which the ratio cannot say", () => {
+  /** Cells carrying any fill, over cells the model covers, and the mean over those. */
+  const spread = (hf: ReturnType<typeof field>) => {
+    let covered = 0;
+    let hit = 0;
+    let sum = 0;
+    for (let i = 0; i < hf.plinthMM.length; i++) {
+      if (hf.coverage[i] === 0) continue;
+      covered++;
+      if (hf.plinthMM[i] > 1e-6) {
+        hit++;
+        sum += hf.plinthMM[i];
+      }
+    }
+    return { fraction: covered > 0 ? hit / covered : 0, mean: hit > 0 ? sum / hit : 0 };
+  };
+
+  test("THE CLAIM: one ratio, two opposite meanings, told apart by the map", () => {
+    // A sphere and a pillar-with-a-cap both read ~20% plinth. The sphere's is
+    // diffuse and inherent — no 3-axis pass could ever have done better. The
+    // overhang's is one sharp region losing a whole feature. Acting on those two
+    // identically is the mistake the percentage alone invites.
+    const ball = field(sphere(10, 48, 96), { cellMM: 0.25 });
+    const lip = field(overhangBlock(3), { cellMM: 0.25 });
+    expect(lip.plinthRatio).toBeCloseTo(ball.plinthRatio, 1);
+
+    // The ball fills nearly everything it covers, a little at a time.
+    expect(spread(ball).fraction).toBeGreaterThan(0.9);
+    // The overhang fills a minority of cells, every one of them by the FULL
+    // pillar height — the air under the cap, exactly.
+    const s = spread(lip);
+    expect(s.fraction).toBeGreaterThan(0.2);
+    expect(s.fraction).toBeLessThan(0.6);
+    expect(s.mean).toBeCloseTo(10, 5);
+    expect(lip.plinthWorstMM).toBeCloseTo(10, 5);
+  });
+
+  test("an undercut too shallow to trip the warning still shows on the map", () => {
+    // The gap the warning cannot close: a 1mm lip reads under PLINTH_WARN, while
+    // still packing the air under the cap solid to the full 10mm. No second
+    // threshold is added for this — see PLINTH_WARN for what happened the last
+    // time one was calibrated here — the map is what carries it.
+    const shallow = field(overhangBlock(1), { cellMM: 0.25 });
+    expect(shallow.plinthRatio).toBeLessThan(PLINTH_WARN);
+    expect(shallow.plinthWorstMM).toBeCloseTo(10, 5);
+    expect(spread(shallow).fraction).toBeGreaterThan(0.05);
+  });
+
+  test("the control: the same block with no overhang has an empty map", () => {
+    // Without this the tests above would pass just as well if the map were
+    // measuring the STEP rather than the overhang.
+    const flat = field(overhangBlock(0), { cellMM: 0.25 });
+    expect(flat.plinthWorstMM).toBe(0);
+    expect(spread(flat).fraction).toBe(0);
+    for (const tris of [steppedBlock(30, 30, 3, 2), hemisphere(10, 48, 96)])
+      expect(field(tris, { cellMM: 0.5 }).plinthWorstMM).toBe(0);
+  });
+
+  test("a backless surface reads an empty map, on the same terms as the ratio", () => {
+    // A skin has no underside, so top and bottom coincide. The ratio already
+    // excludes those cells; the map has to make the same exclusion or the most
+    // relief-shaped input there is turns solid red.
+    const open = field(openReliefSurface(), { cellMM: 0.25 });
+    expect(open.plinthWorstMM).toBe(0);
+    // Positive control: it is not empty because the field is degenerate.
+    expect(open.zMaxMM - open.zMinMM).toBeCloseTo(8, 1);
+    expect(open.emptyCells).toBe(0);
+  });
+
+  test("the worst cell is a length in mm, so it scales with the model", () => {
+    // Guards it being left in level or byte units, which would read the same on
+    // a 20mm part and a 200mm one.
+    const small = field(overhangBlock(3), { cellMM: 0.25 });
+    const big = field(
+      overhangBlock(3).map((t) => t.map((c) => c * 10)),
+      { cellMM: 2.5 },
+    );
+    expect(small.plinthWorstMM).toBeCloseTo(10, 5);
+    expect(big.plinthWorstMM).toBeCloseTo(100, 4);
+    expect(big.plinthRatio).toBeCloseTo(small.plinthRatio, 2);
+  });
+});
