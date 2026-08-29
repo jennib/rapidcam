@@ -142,6 +142,23 @@ export function pointInPolygon(p: Vec2, poly: Vec2[]): boolean {
 export interface RegionLoop {
   verts: Vec2[];
   ids: string[];
+  /**
+   * Which loop of `ids` this is, when one entity contributes SEVERAL disjoint
+   * loops — today only text, whose every glyph contour and counter comes from
+   * the one TextEntity. Absent for the ordinary one-entity-one-loop case.
+   *
+   * It names the contour by WHERE IT IS, not by its ordinal: an index silently
+   * retargets. Verified — a region on the last "o" of "robo", re-resolved after
+   * the text became "arobo", moved to the "b" and cut it, with no warning,
+   * because every index had shifted by one. See `collectClosedLoops`.
+   *
+   * `ids` stays a set of real entity ids so that every consumer that looks an
+   * entity up by loop id (fixtures, machinability, the laser hole split, the
+   * highlighter) keeps working untouched. Only region REFS need to tell two
+   * loops of one entity apart, and `regions.ts` is the single place that folds
+   * this into a loop key.
+   */
+  sub?: string;
 }
 
 /** An open curve (line/arc/bezier/open-polyline) flattened for loop chaining. */
@@ -256,6 +273,48 @@ function chainSegsToPolygon(chain: OpenSeg[]): Vec2[] {
 }
 
 /**
+ * A stable name for one contour of a TextEntity, independent of the other
+ * characters in the string.
+ *
+ * Undoes the entity's placement (mirror, then translation and rotation) to get
+ * the contour back into glyph space, and scales by `sizeMM` so the name is in em
+ * units. Centroid alone is not enough — a glyph's outer contour and its counter
+ * are very nearly concentric — so the area goes in too, which separates them by
+ * a wide margin. Quantised, because a resize re-flattens the curves and moves
+ * the last few digits.
+ */
+function contourKey(e: TextEntity, pts: Vec2[]): string {
+  const cos = Math.cos(-e.angle),
+    sin = Math.sin(-e.angle);
+  const size = e.sizeMM || 1;
+  let cx = 0,
+    cy = 0,
+    area2 = 0;
+  const local: Vec2[] = new Array(pts.length);
+  for (let i = 0; i < pts.length; i++) {
+    let { x, y } = pts[i];
+    if (e.mirror) {
+      if (e.mirror.axis === "h") x = 2 * e.mirror.c - x;
+      else y = 2 * e.mirror.c - y;
+    }
+    const dx = x - e.position.x,
+      dy = y - e.position.y;
+    local[i] = { x: (dx * cos - dy * sin) / size, y: (dx * sin + dy * cos) / size };
+  }
+  // Polygon centroid and area, so a dense arc and a coarse one agree — a vertex
+  // mean would drift with the flattening.
+  for (let i = 0, j = local.length - 1; i < local.length; j = i++) {
+    const cross = local[j].x * local[i].y - local[i].x * local[j].y;
+    area2 += cross;
+    cx += (local[j].x + local[i].x) * cross;
+    cy += (local[j].y + local[i].y) * cross;
+  }
+  const q = (n: number) => (Math.abs(n) < 5e-4 ? "0" : n.toFixed(3));
+  if (Math.abs(area2) < 1e-9) return `d${q(local[0].x)}:${q(local[0].y)}`; // degenerate
+  return `${q(cx / (3 * area2))}:${q(cy / (3 * area2))}:${q(Math.abs(area2 / 2))}`;
+}
+
+/**
  * Collect every closed loop in the given entities: circles, rectangles, closed
  * polylines, and closed chains of any open curves (lines, arcs, beziers, and
  * open polylines — e.g. a rectangle whose corner was filleted into a line+arc
@@ -280,8 +339,25 @@ export function collectClosedLoops(entities: Iterable<Entity>): RegionLoop[] {
     } else if (e instanceof PolylineEntity && e.closed && e.points.length >= 3) {
       loops.push({ verts: e.outlinePoints(), ids: [e.id] });
     } else if (e instanceof TextEntity) {
+      // One TextEntity yields MANY disjoint loops — a contour per letter, plus a
+      // counter per enclosed island ("e", "o", "A"). They all carry the same
+      // entity id, so a region ref could not tell the counter of "e" from the
+      // counter of "o", and resolving one intersected every letter down to
+      // nothing (or, worse, silently resolved to a different letter's face).
+      //
+      // `sub` names each contour by its own geometry — centroid and area, taken
+      // in the text's LOCAL frame and divided by `sizeMM`, so the name survives
+      // moving, rotating and resizing the text, and editing a LATER character.
+      //
+      // Deliberately not an index. An index shifts when an EARLIER character is
+      // inserted or changes contour count, and the shifted ref still matches —
+      // silently. Measured: a pocket on the last "o" of "robo" re-resolved onto
+      // the "b" after the text became "arobo", and onto a counter after "rlbo".
+      // A geometric name cannot do that: it either finds its contour or finds
+      // nothing, and nothing is a skipped region with a G-code note.
       for (const c of textToContours(e)) {
-        if (c.closed && c.points.length >= 3) loops.push({ verts: c.points, ids: [e.id] });
+        if (!c.closed || c.points.length < 3) continue;
+        loops.push({ verts: c.points, ids: [e.id], sub: contourKey(e, c.points) });
       }
     } else {
       const s = openSegOf(e);

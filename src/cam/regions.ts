@@ -13,7 +13,7 @@ import type { Vec2 } from "../core/vec2";
 import type { CADDocument } from "../model/document";
 import { collectClosedLoops, pointInPolygon, type RegionLoop } from "./loops";
 import { signedArea } from "./offset";
-import type { RegionRef } from "./types";
+import { regionRefSubId, type RegionRef } from "./types";
 
 export interface PickedRegion {
   outer: Vec2[];
@@ -27,6 +27,19 @@ const toVecs = (paths: { x: number; y: number }[][]): Vec2[][] =>
 
 /** Order-independent key for a loop's entity-id set, for matching across reflow. */
 const loopKey = (ids: readonly string[]): string => [...ids].sort().join("\u0000");
+
+/**
+ * How a loop is named inside a stored {@link RegionRef}. Normally its entity-id
+ * set; a loop that is one of several from the SAME entity (a text glyph contour
+ * or counter) is named by its `sub` index instead, so the ref picks out that one
+ * contour rather than matching every letter of the string at once.
+ *
+ * This is the only place the suffix is written, and `regionRefBaseId` the only
+ * place it is read — `RegionLoop.ids` itself stays real entity ids, so the
+ * fixture, machinability, laser-kerf and highlight lookups need no change.
+ */
+const loopRefIds = (L: RegionLoop): string[] =>
+  L.sub === undefined ? [...L.ids].sort() : [regionRefSubId(L.ids[0], L.sub)];
 
 /**
  * Build the picked region from the loops that contain it (`containing`) and the
@@ -119,7 +132,7 @@ export function regionAtPoint(p: Vec2, loops: RegionLoop[]): PickedRegion | null
 export function refAtPoint(p: Vec2, loops: RegionLoop[]): RegionRef | null {
   const containing = loops.filter((L) => pointInPolygon(p, L.verts));
   if (containing.length === 0) return null;
-  return { containingLoops: containing.map((L) => [...L.ids].sort()) };
+  return { containingLoops: containing.map(loopRefIds) };
 }
 
 /**
@@ -130,9 +143,9 @@ export function refAtPoint(p: Vec2, loops: RegionLoop[]): RegionRef | null {
  */
 export function resolveRegion(ref: RegionRef, loops: RegionLoop[]): PickedRegion | null {
   const wanted = ref.containingLoops.map(loopKey);
-  const containing = loops.filter((L) => wanted.includes(loopKey(L.ids)));
+  const containing = loops.filter((L) => wanted.includes(loopKey(loopRefIds(L))));
   // Every referenced loop must still be present (match by count of distinct keys).
-  const haveKeys = new Set(containing.map((L) => loopKey(L.ids)));
+  const haveKeys = new Set(containing.map((L) => loopKey(loopRefIds(L))));
   if (wanted.some((k) => !haveKeys.has(k))) return null;
   const others = loops.filter((L) => !containing.includes(L));
   return buildRegion(containing, others, null);
