@@ -108,6 +108,23 @@ export function formatLengthWithUnit(mm: number, unit: Unit, precision?: number)
 }
 
 /**
+ * Format a canvas/sheet size for a summary line: "300 × 200 mm", "11.81 × 7.87 in".
+ *
+ * A canvas is stored in mm like all other geometry, so a caller that interpolates
+ * `canvas.width` next to the document's `displayUnit` prints millimetres wearing
+ * an inch label. Going through here converts instead.
+ *
+ * The precision is coarser than DEFAULT_PRECISION on purpose: this is a summary,
+ * not a dimension readout. A wrapped rotary sheet is 251.32741228718345 mm tall
+ * and a card should say "251"; at the default it would say "251.33", and every
+ * plain 300×200 sheet would read "300.00 × 200.00".
+ */
+export function formatCanvasSize(widthMM: number, heightMM: number, unit: Unit): string {
+  const p = unit === "in" ? 2 : 0;
+  return `${formatLength(widthMM, unit, p)} × ${formatLength(heightMM, unit, p)} ${unit}`;
+}
+
+/**
  * Format an internal mm/min rate for display in `unit`/min. A feed rate's
  * useful precision is coarser than a length's (a whole mm/min, or one decimal
  * of in/min reads better than 2-3 decimals of noise), so this has its own

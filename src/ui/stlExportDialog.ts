@@ -337,7 +337,7 @@ export function openStlExportDialog(opts: StlExportDialogOptions): void {
     const descEl = document.createElement("div");
     descEl.textContent = desc;
     descEl.style.fontSize = "11px";
-    descEl.style.color = "var(--text-muted, #aaa)";
+    descEl.style.color = "var(--text-dim)";
     descEl.style.marginTop = "3px";
     descEl.style.lineHeight = "1.4";
 
@@ -429,7 +429,7 @@ export function openStlExportDialog(opts: StlExportDialogOptions): void {
   const tabsSubLabel = document.createElement("span");
   tabsSubLabel.textContent = "Disables tab bridges during export so profile cuts go all the way through.";
   tabsSubLabel.style.fontSize = "11px";
-  tabsSubLabel.style.color = "var(--text-muted, #888)";
+  tabsSubLabel.style.color = "var(--text-dim)";
 
   tabsLabelWrap.append(tabsLabel, tabsSubLabel);
   tabsRow.append(tabsCheckbox, tabsLabelWrap);
