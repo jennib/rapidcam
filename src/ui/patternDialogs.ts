@@ -376,7 +376,7 @@ function addTextField(
 function addInfo(body: HTMLElement, text: string): HTMLElement {
   const el = document.createElement("div");
   el.className = "tp-field-info";
-  el.style.cssText = "font-size:11px;color:var(--text-muted,#888);padding:2px 0 6px";
+  el.style.cssText = "font-size:11px;color:var(--text-dim);padding:2px 0 6px";
   el.textContent = text;
   body.appendChild(el);
   return el;

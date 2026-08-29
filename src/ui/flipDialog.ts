@@ -129,7 +129,7 @@ export function openFlipDialog(params: FlipDialogParams): void {
   );
 
   const note = document.createElement("div");
-  note.style.cssText = "margin-top:10px;font-size:12px;color:var(--muted,#9aa4b2);line-height:1.5;";
+  note.style.cssText = "margin-top:10px;font-size:12px;color:var(--text-dim);line-height:1.5;";
   note.innerHTML =
     "Assign each toolpath a <b>Top</b> or <b>Bottom</b> face in its own dialog. " +
     "“Generate G-code” then produces a <b>side A</b> program (top ops + pin holes) and a " +

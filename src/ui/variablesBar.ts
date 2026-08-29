@@ -106,7 +106,7 @@ export class VariablesBar {
 
       const eq = document.createElement("span");
       eq.textContent = "=";
-      eq.style.color = "var(--text-muted, #888)";
+      eq.style.color = "var(--text-dim)";
 
       // Value/expression input
       const valInput = document.createElement("input");

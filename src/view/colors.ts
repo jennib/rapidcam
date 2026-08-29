@@ -79,8 +79,8 @@ export const COLORS = {
  */
 export const TOKEN_MIRRORS: Partial<Record<keyof typeof COLORS, string>> = {
   background: "--bg",
-  gridLabel: "--text-dim",
-  entityConstruction: "--text-dim",
+  gridLabel: "--canvas-dim",
+  entityConstruction: "--canvas-dim",
   selectionRectBorder: "--accent",
   toolpathHighlight: "--tp-color",
 };
