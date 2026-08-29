@@ -279,3 +279,94 @@ test("snapshot and restore creates deep copy of paramExprs", () => {
   expect(restoredOp?.paramExprs?.depth).toBe("-10");
   expect(restoredOp?.paramExprs?.feedrate).toBe("800");
 });
+
+/**
+ * `startDepth` is in OP_PARAMS, so a formula should drive it exactly as `depth`
+ * already does — the premise behind treating "start depth that tracks the op
+ * above it" as an expression-language gap rather than a new persisted field
+ * (issue #160). Asserted rather than assumed: the two halves of that mechanism
+ * (the table entry, and `evaluateOperations` walking `paramExprs`) live in
+ * different places, and reading both is not the same as driving them.
+ *
+ * The clamp is `-Math.abs(v)`, matching `depth` — a start depth is measured DOWN
+ * from the stock top, so a positive expression is the same mistake as a positive
+ * depth and is normalised the same way rather than rejected.
+ */
+test("startDepth is driven by a paramExprs formula, and clamped negative", () => {
+  const doc = new CADDocument({ width: 100, height: 100 });
+  doc.stockThickness = 12;
+  doc.addVariable(makeVariable("pocketFloor", "3", "mm"));
+
+  const op: CAMOperation = {
+    id: "op1",
+    name: "Engrave",
+    type: "engrave",
+    entityIds: [],
+    side: "outside",
+    toolType: "v-bit",
+    toolNumber: 1,
+    diameter: 6,
+    feedrate: 800,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+    depth: -5,
+    startDepth: 0,
+    stepdown: 1,
+    stepover: 0.4,
+    paramExprs: { startDepth: "pocketFloor" },
+  };
+  doc.operations.push(op);
+
+  expect(evaluateOperations(doc.operations, doc.variables, doc.stockThickness)).toBe(true);
+  // Positive expression, negative field: down from the stock top.
+  expect(op.startDepth).toBe(-3);
+
+  // It tracks: this is the whole point of binding it rather than typing it.
+  doc.variables.find((v) => v.name === "pocketFloor")!.expr = "2";
+  evaluateAll(doc.variables, [], doc.displayUnit, doc.stockThickness, doc.operations);
+  expect(op.startDepth).toBe(-2);
+
+  // Positive control: an op with no expression for the key is left alone, so the
+  // assertion above cannot be passing because everything gets rewritten.
+  const plain: CAMOperation = { ...op, id: "op2", startDepth: -4, paramExprs: undefined };
+  doc.operations.push(plain);
+  evaluateOperations(doc.operations, doc.variables, doc.stockThickness);
+  expect(plain.startDepth).toBe(-4);
+});
+
+/**
+ * The other half of the #160 premise, stated as a negative: nothing in the
+ * expression variable map refers to another operation. If this ever starts
+ * evaluating, the floor reference has landed and the issue's remaining work is
+ * done — so this failing is good news, not a regression.
+ */
+test("the expression variable map carries no reference to another operation", () => {
+  const doc = new CADDocument({ width: 100, height: 100 });
+  doc.stockThickness = 12;
+
+  const op: CAMOperation = {
+    id: "op1",
+    name: "Engrave",
+    type: "engrave",
+    entityIds: [],
+    side: "outside",
+    toolType: "v-bit",
+    toolNumber: 1,
+    diameter: 6,
+    feedrate: 800,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+    depth: -5,
+    startDepth: -1,
+    stepdown: 1,
+    stepover: 0.4,
+    paramExprs: { startDepth: "floorOf" },
+  };
+  doc.operations.push(op);
+
+  // Unresolvable identifier → the sibling numeric stands as the cache/fallback.
+  evaluateOperations(doc.operations, doc.variables, doc.stockThickness);
+  expect(op.startDepth).toBe(-1);
+});
