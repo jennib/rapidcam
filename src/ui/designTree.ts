@@ -14,32 +14,39 @@
  * rows. A closed panel marks itself dirty and rebuilds when it reopens.
  */
 
+import { formatAngle, formatLengthWithUnit } from "../core/units";
+import { childGroupsOf } from "../model/blockTree";
+import {
+  captureBlockTree,
+  enterBlockEdit,
+  finishBlockEdit,
+  renameBlockDefinition,
+  saveBlock,
+} from "../model/blockLibrary";
 import {
   CONSTRAINT_LABELS,
   type Constraint,
   lineRefEntityId,
   SEGMENT_SEP,
 } from "../model/constraints";
-import { type CADDocument, ORIGIN_ENTITY_ID, STOCK_ENTITY_ID } from "../model/document";
-import { captureBlock, finishBlockEdit, renameBlockDefinition, saveBlock } from "../model/blockLibrary";
-import { CONSTRAINT_ICONS } from "./constraintIcons";
 import type { Dimension } from "../model/dimensions";
+import { type CADDocument, ORIGIN_ENTITY_ID, STOCK_ENTITY_ID } from "../model/document";
 import {
   type ArcEntity,
-  type PointEntity,
   type CircleEntity,
   type Entity,
   type LineEntity,
+  type PointEntity,
   PolylineEntity,
   type RasterImageEntity,
   type RectEntity,
   type TextEntity,
 } from "../model/entities";
-import { formatAngle, formatLengthWithUnit } from "../core/units";
+import { CONSTRAINT_ICONS } from "./constraintIcons";
 import { ContextMenu } from "./contextMenu";
 import { promptDialog } from "./modal";
-import type { SolveStatusLabel } from "./statusBar";
 import { STATE_ICONS } from "./stateIcons";
+import type { SolveStatusLabel } from "./statusBar";
 import { toast } from "./toast";
 
 export interface DesignTreeOptions {
@@ -325,10 +332,16 @@ export class DesignTreePanel {
         else grouped.set(g.id, [ent]);
       }
 
+      // Render each group under its PARENT rather than flat: the design tree is
+      // the one panel whose job is showing structure, and a nested block listed
+      // as a sibling of the block containing it says the opposite of the truth.
+      // Only roots are emitted here; `groupNode` recurses into its children.
       for (const [groupId, ents] of grouped) {
         const def = this.doc.groups.find((g) => g.id === groupId);
         if (!def) continue;
-        folder.childrenEl.appendChild(this.groupNode(def.id, def.name, ents));
+        // A child whose parent is also on this layer is rendered by the parent.
+        if (def.parentGroupId !== undefined && grouped.has(def.parentGroupId)) continue;
+        folder.childrenEl.appendChild(this.groupNode(def.id, def.name, ents, grouped));
       }
       for (const ent of loose) folder.childrenEl.appendChild(this.entityNode(ent));
 
@@ -487,7 +500,17 @@ export class DesignTreePanel {
     return { nodeEl, rowEl, childrenEl };
   }
 
-  private groupNode(groupId: string, name: string, ents: Entity[]): HTMLElement {
+  /**
+   * A group folder. `siblings` is the layer's group -> entities map, and passing
+   * it lets a block render its nested child blocks INSIDE itself; omit it for a
+   * flat folder.
+   */
+  private groupNode(
+    groupId: string,
+    name: string,
+    ents: Entity[],
+    siblings?: Map<string, Entity[]>,
+  ): HTMLElement {
     const anyVisible = ents.some((e) => e.visible);
     const allLocked = ents.every((e) => e.locked);
     const selected = ents.length > 0 && ents.every((e) => e.selected);
@@ -532,6 +555,17 @@ export class DesignTreePanel {
     folder.rowEl.addEventListener("contextmenu", (ev) => this.showGroupMenu(ev, groupId));
 
     for (const ent of ents) folder.childrenEl.appendChild(this.entityNode(ent));
+    // Nested child blocks come after this block's own geometry, so a folder
+    // reads as "what I own, then what I contain".
+    if (siblings) {
+      for (const child of childGroupsOf(this.doc, groupId)) {
+        const childEnts = siblings.get(child.id);
+        if (!childEnts) continue;
+        folder.childrenEl.appendChild(
+          this.groupNode(child.id, child.name, childEnts, siblings),
+        );
+      }
+    }
     return folder.nodeEl;
   }
 
@@ -640,7 +674,7 @@ export class DesignTreePanel {
     ev.preventDefault();
     ev.stopPropagation();
     const def = this.doc.groups.find((g) => g.id === groupId);
-    const editing = this.doc.editingBlockId === groupId;
+    const editing = this.doc.editingBlock === groupId;
     this.menu.show(ev.clientX, ev.clientY, [
       ...(def?.rigid || editing
         ? [
@@ -667,8 +701,9 @@ export class DesignTreePanel {
   private async saveBlockToLibrary(groupId: string): Promise<void> {
     const def = this.doc.groups.find((g) => g.id === groupId);
     if (!def) return;
-    const members = captureBlock(this.doc, def);
-    if (members.length === 0) {
+    const captured = captureBlockTree(this.doc, def);
+    const members = captured.entities;
+    if (members.length === 0 && captured.children.length === 0) {
       toast("That block has no members to save");
       return;
     }
@@ -679,7 +714,7 @@ export class DesignTreePanel {
       placeholder: "e.g. Mounting bracket",
     });
     if (name === null) return;
-    saveBlock(name, members);
+    saveBlock(name, members, captured);
     toast(`Saved "${name.trim() || "Block"}" to the library`);
   }
 
@@ -704,13 +739,8 @@ export class DesignTreePanel {
     const def = this.doc.groups.find((g) => g.id === groupId);
     if (!def) return;
     this.pushHistory();
-    if (this.doc.editingBlockId === groupId) {
-      finishBlockEdit(this.doc, groupId);
-    } else {
-      def.rigid = false;
-      this.doc.editingBlockId = groupId;
-      this.doc.emitChange();
-    }
+    if (this.doc.isEditingBlock(groupId)) finishBlockEdit(this.doc, groupId);
+    else enterBlockEdit(this.doc, groupId);
   }
 
   /** Right-click menu for an entity row: make a block, or remove/explode its block. */
@@ -724,9 +754,9 @@ export class DesignTreePanel {
       this.doc.selected.length >= 2 &&
       !this.doc.selected.some((e) => {
         const g = this.doc.groupOf(e.id);
-        return g?.rigid === true || (g !== null && g.id === this.doc.editingBlockId);
+        return g !== null && !this.doc.isEditingBlock(g.id);
       });
-    const editing = group !== null && this.doc.editingBlockId === group.id;
+    const editing = group !== null && this.doc.editingBlock === group.id;
     this.menu.show(ev.clientX, ev.clientY, [
       { label: "Make Block", enabled: canMakeBlock, onClick: () => this.onGroup?.() },
       ...(group
@@ -755,9 +785,7 @@ export class DesignTreePanel {
 
   /** Extract one member from its rigid block; drop the block if it empties. */
   private removeFromBlock(entityId: string): void {
-    const blk = this.doc.groups.find(
-      (g) => g.rigid === true && g.entityIds.includes(entityId),
-    );
+    const blk = this.doc.groups.find((g) => g.rigid === true && g.entityIds.includes(entityId));
     if (!blk) return;
     this.pushHistory();
     blk.entityIds = blk.entityIds.filter((id) => id !== entityId);

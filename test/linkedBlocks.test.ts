@@ -6,19 +6,22 @@ import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, test } from "vitest";
 import { applyFile, serializeDoc } from "../src/io/fileio";
 import {
+  type BlockDef,
   captureBlock,
+  enterBlockEdit,
   finishBlockEdit,
   insertLinkedBlock,
   rematerializeInstances,
   renameBlockDefinition,
-  type BlockDef,
 } from "../src/model/blockLibrary";
 import { makeConstraint } from "../src/model/constraints";
 import { CADDocument, type GroupDef } from "../src/model/document";
 import { CircleEntity, type Entity, LineEntity } from "../src/model/entities";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const schema = JSON.parse(readFileSync(join(here, "..", "public", "schema", "rcam-v3.schema.json"), "utf8"));
+const schema = JSON.parse(
+  readFileSync(join(here, "..", "public", "schema", "rcam-v3.schema.json"), "utf8"),
+);
 const validateSchema = new Ajv2020({ allErrors: true, strict: false }).compile(schema);
 
 /** A block centred at (50,50): a horizontal line plus a circle. */
@@ -152,8 +155,7 @@ describe("linked block instances", () => {
 
     const a = doc.groups.find((g) => g.definitionId && g.origin?.x === 0)!;
     const b = doc.groups.find((g) => g.definitionId && g.origin?.x === 200)!;
-    a.rigid = false;
-    doc.editingBlockId = a.id;
+    enterBlockEdit(doc, a.id);
     // Edit the definition through instance A: widen its circle 5 -> 8.
     (member(doc, a, "circle") as CircleEntity).radius = 8;
 
@@ -180,8 +182,7 @@ describe("linked block instances", () => {
     insertLinkedBlock(doc, def, { origin: { x: 200, y: 0 }, scale: 2 });
 
     const a = doc.groups.find((g) => g.definitionId && g.origin?.x === 0)!;
-    a.rigid = false;
-    doc.editingBlockId = a.id;
+    enterBlockEdit(doc, a.id);
     (member(doc, a, "circle") as CircleEntity).radius = 8;
 
     finishBlockEdit(doc, a.id);

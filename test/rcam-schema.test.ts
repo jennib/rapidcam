@@ -13,13 +13,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
-import type { CAMOperation, ToolDef } from "../src/cam/types";
 import { standingTabWidth } from "../src/cam/tabs";
+import type { CAMOperation, ToolDef } from "../src/cam/types";
 import { registerEmbeddedImage } from "../src/core/imageManager";
 import { applyFile, serializeDoc } from "../src/io/fileio";
 import { CONSTRAINT_GLYPH, SEGMENT_SEP } from "../src/model/constraints";
 import { makeDimension } from "../src/model/dimensions";
-import { CADDocument, isRotary, MACHINE_KINDS } from "../src/model/document";
+import { CADDocument, entityToSnapshot, isRotary, MACHINE_KINDS } from "../src/model/document";
 import {
   ArcEntity,
   BezierEntity,
@@ -103,7 +103,9 @@ describe("rcam v3 schema", () => {
     let checked = 0;
     for (const fence of fences) {
       // A tab def is the object carrying enabled + width + height.
-      const tabs = [...fence.matchAll(/\{[^{}]*"enabled":\s*true[^{}]*"width":\s*([\d.]+)[^{}]*\}/g)];
+      const tabs = [
+        ...fence.matchAll(/\{[^{}]*"enabled":\s*true[^{}]*"width":\s*([\d.]+)[^{}]*\}/g),
+      ];
       if (tabs.length === 0) continue;
       const dia = fence.match(/"diameter":\s*([\d.]+)/);
       expect(dia, "a tab example with no tool diameter to size it against").toBeTruthy();
@@ -115,7 +117,10 @@ describe("rcam v3 schema", () => {
         checked++;
       }
     }
-    expect(checked, "no tab examples found — has the guide stopped documenting tabs?").toBeGreaterThan(0);
+    expect(
+      checked,
+      "no tab examples found — has the guide stopped documenting tabs?",
+    ).toBeGreaterThan(0);
   });
 
   it("format guide's entity table matches the schema (both directions)", () => {
@@ -1021,6 +1026,47 @@ function allEntityTypesDoc(): CADDocument {
   });
   doc.add(new RasterImageEntity("img-all", { x: 150, y: 20 }, 20, 10, 0));
   doc.groups.push({ id: "grp1", name: "Group A", entityIds: [line.id] });
+
+  // A NESTED block (Phase 3): an outer block owning one entity directly plus a
+  // child block, and a linked definition carrying a `children` reference. Both
+  // `parentGroupId` and `blockDefinition.children` are optional fields that no
+  // bundled example uses, so without a specimen here they are validated
+  // vacuously — the schema could drop them and every test would stay green.
+  const outerLine = doc.add(new LineEntity({ x: 120, y: 120 }, { x: 160, y: 120 }));
+  const innerCircle = doc.add(new CircleEntity({ x: 140, y: 140 }, 6));
+  doc.groups.push({
+    id: "blk-outer",
+    name: "Fixture",
+    entityIds: [outerLine.id],
+    rigid: true,
+    origin: { x: 140, y: 130 },
+    angle: 0,
+    definitionId: "bdef-outer",
+  });
+  doc.groups.push({
+    id: "blk-inner",
+    name: "Hole pattern",
+    entityIds: [innerCircle.id],
+    parentGroupId: "blk-outer",
+    rigid: true,
+    origin: { x: 140, y: 140 },
+    angle: Math.PI / 6,
+    definitionId: "bdef-inner",
+    scale: 2,
+  });
+  doc.blockDefinitions.push({
+    id: "bdef-inner",
+    name: "Hole pattern",
+    entities: [entityToSnapshot(new CircleEntity({ x: 0, y: 0 }, 3))],
+  });
+  doc.blockDefinitions.push({
+    id: "bdef-outer",
+    name: "Fixture",
+    entities: [entityToSnapshot(new LineEntity({ x: -20, y: -10 }, { x: 20, y: -10 }))],
+    children: [
+      { definitionId: "bdef-inner", origin: { x: 0, y: 10 }, angle: Math.PI / 6, scale: 2 },
+    ],
+  });
   return doc;
 }
 

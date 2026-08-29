@@ -1,5 +1,6 @@
 import { distToSegment } from "../core/geom";
 import { applyRotate, applyScale, blockIdsForDragExclude, editingBlockOf, rotateBlock, selectionBounds, singleBlockOf, translateBlock } from "../core/transform";
+import { editBlockStatus, enterBlockEdit, exitBlockEdit } from "../model/blockLibrary";
 import { clone, dist, sub, type Vec2 } from "../core/vec2";
 import type { Geo } from "../model/constraints";
 import {
@@ -141,7 +142,7 @@ export class SelectTool implements Tool {
       let bestRef: PointRef | null = null;
       let bestD = Infinity;
       for (const ent of ctx.doc.entities) {
-        if (ctx.doc.groupOf(ent.id)) continue;
+        if (ctx.doc.selectionGroupOf(ent.id)) continue;
         for (const p of ent.pickablePoints()) {
           const d = dist(e.screen, ctx.view.worldToScreen(p.pos));
           if (d < 14 && d < bestD) {
@@ -208,7 +209,7 @@ export class SelectTool implements Tool {
     let hitDist = Infinity;
     for (const ent of ctx.doc.entities) {
       if (!ent.selected || ent.locked) continue;
-      if (ctx.doc.groupOf(ent.id)) continue;
+      if (ctx.doc.selectionGroupOf(ent.id)) continue;
       for (const p of ent.dofPoints()) {
         const d = dist(e.screen, ctx.view.worldToScreen(p.pos));
         if (d < 10 && d < hitDist) {
@@ -335,14 +336,15 @@ export class SelectTool implements Tool {
 
     if (hitEntId) {
       const ent = ctx.doc.entities.find((x) => x.id === hitEntId)!;
-      const group = ctx.doc.groupOf(ent.id);
+      const group = ctx.doc.selectionGroupOf(ent.id);
+      const memberIds = ctx.doc.selectionMemberIds(ent.id);
 
       if (e.shiftKey) {
         if (group) {
-          const groupSelected = group.entityIds.every(
+          const groupSelected = memberIds.every(
             (id) => ctx.doc.entities.find((e) => e.id === id)?.selected,
           );
-          for (const id of group.entityIds) {
+          for (const id of memberIds) {
             const ge = ctx.doc.entities.find((x) => x.id === id);
             if (ge) ge.selected = !groupSelected;
           }
@@ -353,7 +355,7 @@ export class SelectTool implements Tool {
         if (!ent.selected) {
           ctx.doc.clearSelection();
           if (group) {
-            for (const id of group.entityIds) {
+            for (const id of memberIds) {
               const ge = ctx.doc.entities.find((x) => x.id === id);
               if (ge) ge.selected = true;
             }
@@ -720,7 +722,30 @@ export class SelectTool implements Tool {
       }
     }
 
-    if (!hitEntId) return;
+    if (!hitEntId) {
+      // Double-clicking empty space is the universal "leave this context"
+      // gesture alongside Escape (Illustrator, Figma, Inkscape).
+      if (ctx.doc.editingBlock !== null) {
+        ctx.pushHistory();
+        exitBlockEdit(ctx.doc);
+        ctx.notify(editBlockStatus(ctx.doc) ?? "Finished editing the block");
+        ctx.solve();
+      }
+      return;
+    }
+
+    // ENTER THE BLOCK under the cursor, one level per double-click. This is the
+    // most universal gesture in the category (AutoCAD, Fusion, Illustrator,
+    // Figma and Inkscape all do it), and it is checked before chain-select
+    // because inside a block chain-select is not what a double-click means.
+    const target = ctx.doc.selectionGroupOf(hitEntId);
+    if (target?.rigid === true) {
+      ctx.pushHistory();
+      enterBlockEdit(ctx.doc, target.id);
+      ctx.notify(editBlockStatus(ctx.doc) ?? "");
+      ctx.solve();
+      return;
+    }
 
     // Double-click on TextEntity → open inline editor
     const hitEnt = ctx.doc.entities.find((x) => x.id === hitEntId);
@@ -800,12 +825,9 @@ export class SelectTool implements Tool {
       if (toSelect.has(ent.id)) {
         ent.selected = true;
         // Also select the whole group if part of a group
-        const group = ctx.doc.groupOf(ent.id);
-        if (group) {
-          for (const id of group.entityIds) {
-            const ge = ctx.doc.entities.find((x) => x.id === id);
-            if (ge) ge.selected = true;
-          }
+        for (const id of ctx.doc.selectionMemberIds(ent.id)) {
+          const ge = ctx.doc.entities.find((x) => x.id === id);
+          if (ge) ge.selected = true;
         }
       }
     }
@@ -827,12 +849,9 @@ export class SelectTool implements Tool {
         const ent = ctx.doc.entities.find((x) => x.id === this.pickedEntId);
         if (ent) {
           ent.selected = true;
-          const group = ctx.doc.groupOf(ent.id);
-          if (group) {
-            for (const id of group.entityIds) {
-              const ge = ctx.doc.entities.find((x) => x.id === id);
-              if (ge) ge.selected = true;
-            }
+          for (const id of ctx.doc.selectionMemberIds(ent.id)) {
+            const ge = ctx.doc.entities.find((x) => x.id === id);
+            if (ge) ge.selected = true;
           }
         }
         ctx.doc.emitChange();
@@ -1019,9 +1038,9 @@ export class SelectTool implements Tool {
         ? boundsIntersect(eb, rect) && crossesGeometry(ent, rect)
         : boundsContainsBounds(rect, eb);
       if (inside) {
-        const group = ctx.doc.groupOf(ent.id);
+        const group = ctx.doc.selectionGroupOf(ent.id);
         if (group) {
-          for (const id of group.entityIds) toSelect.add(id);
+          for (const id of ctx.doc.selectionMemberIds(ent.id)) toSelect.add(id);
         } else {
           toSelect.add(ent.id);
         }
@@ -1039,7 +1058,7 @@ export class SelectTool implements Tool {
     let best: SegmentRef | null = null;
     let bestPx = Infinity;
     for (const ent of ctx.doc.entities) {
-      if (!(ent instanceof PolylineEntity) || ctx.doc.groupOf(ent.id)) continue;
+      if (!(ent instanceof PolylineEntity) || ctx.doc.selectionGroupOf(ent.id)) continue;
       const n = ent.points.length;
       const segCount = ent.closed ? n : n - 1;
       for (let i = 0; i < segCount; i++) {

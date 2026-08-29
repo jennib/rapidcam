@@ -1,17 +1,18 @@
+import { blockSubtree, blockSubtreeEntityIds, dofRootOf } from "../model/blockTree";
+import type { CADDocument, GroupDef } from "../model/document";
+import type { Bounds } from "../model/entities";
 import {
-  type Entity,
-  LineEntity,
-  CircleEntity,
-  RectEntity,
-  PolylineEntity,
   ArcEntity,
   BezierEntity,
+  CircleEntity,
+  type Entity,
+  LineEntity,
+  PolylineEntity,
   RasterImageEntity,
+  RectEntity,
   TextEntity,
 } from "../model/entities";
-import type { Bounds } from "../model/entities";
-import type { CADDocument, GroupDef } from "../model/document";
-import { type Vec2, dist } from "./vec2";
+import { dist, type Vec2 } from "./vec2";
 
 export function selectionBounds(entities: Entity[]): Bounds | null {
   if (entities.length === 0) return null;
@@ -293,13 +294,16 @@ export function singleBlockOf(entities: Entity[], doc: CADDocument): GroupDef | 
   let block: GroupDef | null = null;
   for (const e of entities) {
     const g = doc.groupOf(e.id);
-    if (g?.rigid !== true || !g.origin || typeof g.angle !== "number") return null;
-    if (block && block.id !== g.id) return null;
-    block = g;
+    // The DOF ROOT, not the entity's direct group: a nested block is part of its
+    // root's rigid body, so transforming it alone would tear the parent apart.
+    const root = g ? dofRootOf(doc, g) : null;
+    if (!root?.origin || typeof root.angle !== "number") return null;
+    if (block && block.id !== root.id) return null;
+    block = root;
   }
   if (!block) return null;
   const ids = new Set(entities.map((e) => e.id));
-  return block.entityIds.every((id) => ids.has(id)) ? block : null;
+  return blockSubtreeEntityIds(doc, block).every((id) => ids.has(id)) ? block : null;
 }
 
 /**
@@ -309,13 +313,17 @@ export function singleBlockOf(entities: Entity[], doc: CADDocument): GroupDef | 
  * (via `rotateBlock`) rather than re-orienting them as loose members.
  */
 export function editingBlockOf(entities: Entity[], doc: CADDocument): GroupDef | null {
-  if (entities.length === 0 || doc.editingBlockId == null) return null;
-  const block = doc.groups.find((g) => g.id === doc.editingBlockId);
+  const editingId = doc.editingBlock;
+  if (entities.length === 0 || editingId === null) return null;
+  const block = doc.groups.find((g) => g.id === editingId);
   if (!block || block.rigid) return null;
+  const memberIds = blockSubtreeEntityIds(doc, block);
+  if (memberIds.length === 0) return null;
   const ids = new Set(entities.map((e) => e.id));
-  if (block.entityIds.length === 0 || !block.entityIds.every((id) => ids.has(id))) return null;
+  if (!memberIds.every((id) => ids.has(id))) return null;
+  const members = new Set(memberIds);
   for (const e of entities) {
-    if (doc.groupOf(e.id)?.id !== block.id) return null;
+    if (!members.has(e.id)) return null;
   }
   return block;
 }
@@ -330,15 +338,31 @@ export function blockIdsForDragExclude(doc: CADDocument, selected: Entity[]): Se
   const ids = new Set(selected.map((e) => e.id));
   const out = new Set<string>();
   for (const g of doc.groups) {
-    if (g.rigid === true && g.entityIds.some((id) => ids.has(id))) out.add(g.id);
+    // The whole subtree: dragging a parent moves its nested children's reference
+    // points too, so those must be excluded from snapping as well.
+    if (g.rigid === true && blockSubtreeEntityIds(doc, g).some((id) => ids.has(id))) out.add(g.id);
   }
   return out;
 }
 
-function blockMembers(block: GroupDef, doc: CADDocument): Entity[] {
-  return block.entityIds
+/**
+ * Every entity in the block's SUBTREE — nested children move with their parent,
+ * because the whole subtree is one rigid body.
+ *
+ * Named for the subtree, not `blockMembers`, because `model/blockLibrary.ts` has
+ * a `directMembers` that means the opposite. The two differ by exactly the
+ * nesting, which is the difference that is easy to not notice.
+ */
+function blockSubtreeMembers(block: GroupDef, doc: CADDocument): Entity[] {
+  return blockSubtreeEntityIds(doc, block)
     .map((id) => doc.entities.find((e) => e.id === id))
     .filter((e): e is Entity => e !== undefined);
+}
+
+/** The nested blocks inside `block` (excluding it), whose stored origin/angle
+ *  have to travel with the parent's transform — they are referable anchors. */
+function nestedBlocks(block: GroupDef, doc: CADDocument): GroupDef[] {
+  return blockSubtree(doc, block).filter((g) => g !== block);
 }
 
 /** Translate a rigid block: move its origin and re-project members by the same delta. */
@@ -346,7 +370,13 @@ export function translateBlock(block: GroupDef, doc: CADDocument, d: Vec2): void
   const o = block.origin!;
   o.x += d.x;
   o.y += d.y;
-  for (const ent of blockMembers(block, doc)) ent.translate(d);
+  for (const g of nestedBlocks(block, doc)) {
+    if (g.origin) {
+      g.origin.x += d.x;
+      g.origin.y += d.y;
+    }
+  }
+  for (const ent of blockSubtreeMembers(block, doc)) ent.translate(d);
 }
 
 /** Rotate a rigid block about a pivot: rotate its origin, add to its angle, and
@@ -366,7 +396,16 @@ export function rotateBlock(
   o.x = cx + dx * cos - dy * sin;
   o.y = cy + dx * sin + dy * cos;
   block.angle = normalizeAngle(block.angle! + angle);
-  applyRotate(blockMembers(block, doc), cx, cy, angle, (oldE, newE) => {
+  for (const g of nestedBlocks(block, doc)) {
+    if (g.origin) {
+      const gx = g.origin.x - cx;
+      const gy = g.origin.y - cy;
+      g.origin.x = cx + gx * cos - gy * sin;
+      g.origin.y = cy + gx * sin + gy * cos;
+    }
+    if (typeof g.angle === "number") g.angle = normalizeAngle(g.angle + angle);
+  }
+  applyRotate(blockSubtreeMembers(block, doc), cx, cy, angle, (oldE, newE) => {
     const idx = doc.entities.findIndex((x) => x.id === oldE.id);
     if (idx >= 0) doc.entities[idx] = newE;
   });
@@ -381,8 +420,19 @@ export function scaleBlock(
   cy: number,
   s: number,
 ): void {
-  const members = blockMembers(block, doc);
+  const members = blockSubtreeMembers(block, doc);
   applyScale(members, cx, cy, s, s);
+  // A nested child's placement scales about the same pivot, and its own baked
+  // scale composes multiplicatively — uniform scale, so this is a scalar
+  // product with no anisotropy to accumulate (plan §14.5).
+  for (const g of nestedBlocks(block, doc)) {
+    if (g.origin) {
+      g.origin.x = cx + (g.origin.x - cx) * s;
+      g.origin.y = cy + (g.origin.y - cy) * s;
+    }
+    if (g.definitionId) g.scale = (g.scale ?? 1) * s;
+  }
+  if (block.definitionId) block.scale = (block.scale ?? 1) * s;
   const b = selectionBounds(members);
   if (b) block.origin = { x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 };
 }

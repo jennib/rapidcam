@@ -3,6 +3,7 @@
 import type { Vec2 } from "../core/vec2";
 import { fromMM } from "../core/units";
 import type { CADDocument } from "../model/document";
+import { editBlockStatus } from "../model/blockLibrary";
 import type { SnapEngine } from "../input/snapping";
 import type { SolveResult } from "../solver/solver";
 
@@ -97,6 +98,7 @@ export class StatusBar {
   private zoomEl!: HTMLElement;
   private solveEl!: HTMLElement;
   private patternEl!: HTMLElement;
+  private blockEl!: HTMLElement;
   private flashEl!: HTMLElement;
   private flashTimer: number | null = null;
   private hintEl!: HTMLElement;
@@ -118,7 +120,11 @@ export class StatusBar {
     private onSelectLoose?: () => void,
   ) {
     this.build();
-    this.doc.onChange(() => this.setCursor(this.lastWorld));
+    this.doc.onChange(() => {
+      this.setCursor(this.lastWorld);
+      this.refreshEditBlock();
+    });
+    this.refreshEditBlock();
   }
 
   private lastWorld: Vec2 | null = null;
@@ -139,6 +145,12 @@ export class StatusBar {
     this.patternEl = statusItem("");
     this.patternEl.style.color = "var(--warn)";
     this.host.appendChild(this.patternEl);
+
+    // The Edit Block breadcrumb. PERSISTENT, not a flash: it answers "am I
+    // still inside a block?", which a message that fades cannot.
+    this.blockEl = statusItem("");
+    this.blockEl.style.color = "var(--accent)";
+    this.host.appendChild(this.blockEl);
 
     this.flashEl = statusItem("");
     this.host.appendChild(this.flashEl);
@@ -184,6 +196,11 @@ export class StatusBar {
     const x = fromMM(world.x, u).toFixed(u === "in" ? 3 : 2);
     const y = fromMM(world.y, u).toFixed(u === "in" ? 3 : 2);
     this.coordEl.innerHTML = `X <b>${x}</b>  Y <b>${y}</b>  ${u}`;
+  }
+
+  /** Show the Edit Block breadcrumb, or hide it when outside the mode. */
+  private refreshEditBlock(): void {
+    this.blockEl.textContent = editBlockStatus(this.doc) ?? "";
   }
 
   /** Persistent usage hint for the active tool ("" hides it). */

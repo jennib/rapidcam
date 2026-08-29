@@ -121,7 +121,7 @@ vocabularies is unchanged.
 
 ### Groups & rigid blocks
 
-`groups[]` members carry `id`, `name` and `entityIds`. A group becomes a
+`groups[]` members carry `id`, `name` and `entityIds` (direct members only). A group becomes a
 **rigid block** by adding `"rigid": true` plus its transform:
 
 - `origin` — block base point (`{ "x": mm, "y": mm }`), world coordinates.
@@ -131,9 +131,42 @@ vocabularies is unchanged.
   `entities` (member geometry in the block's canonical local frame — origin
   `(0,0)`, rotation 0). `scale` is the insert-time uniform scale (default 1).
 
-`blockDefinitions[]` entries carry `id`, `name`, and `entities` (the member
-snapshots). Two groups sharing a `definitionId` share one definition; editing one
-instance re-projects every instance.
+`blockDefinitions[]` entries carry `id`, `name`, and `entities` (the DIRECT
+member snapshots), plus an optional `children` array of nested block references.
+Two groups sharing a `definitionId` share one definition; editing one instance
+re-projects every instance.
+
+### Nested blocks
+
+A block may contain other blocks. Nesting is stored on the CHILD, as
+`parentGroupId` — the id of the containing group. `entityIds` therefore lists a
+block's *direct* entity members only; the block "as a whole" is its own members
+plus every descendant's.
+
+Three rules JSON Schema cannot express, checked when a file is loaded:
+
+1. **Disjoint membership** — an entity id appears in at most one group's
+   `entityIds`. A block inside a block is expressed with `parentGroupId`, never
+   by listing the inner block's entities in the outer one as well.
+2. **A forest** — `parentGroupId` names an existing group, and following it
+   terminates. No group is its own ancestor.
+3. **Acyclic definitions** — a `blockDefinition` may not contain itself at any
+   depth through `children`.
+
+A nested block is rigid relative to its parent: the whole tree is one rigid body
+in the solver, and only the outermost frozen block carries the three transform
+variables. Its stored `origin`/`angle` travel with the parent.
+
+`blockDefinition.children[]` entries are
+`{ definitionId, name?, origin, angle, scale? }`, placed in the **parent
+definition's local frame**. Note the deliberate asymmetry in `scale`:
+`group.scale` is *absolute* (this instance relative to its definition), while
+`children[].scale` is *relative* to the parent and composes multiplicatively
+down the tree.
+
+The importer reports violations as `blocks` errors; the editor repairs them on
+open (an entity claimed twice stays with the first group; a bad parent pointer
+or a cyclic child reference is dropped) rather than refusing to open the file.
 
 ### Minimum viable file
 

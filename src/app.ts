@@ -86,6 +86,7 @@ import { SELECT_OTHER_DELAY_MS, showSelectOther } from "./ui/selectOther";
 import { SettingsBar } from "./ui/settingsBar";
 import { showShortcutOverlay } from "./ui/shortcutOverlay";
 import { StatusBar, solveStatusLabel } from "./ui/statusBar";
+import { editBlockStatus, exitBlockEdit } from "./model/blockLibrary";
 import { ToolPalette } from "./ui/toolPalette";
 import { TopBar } from "./ui/topBar";
 import { VariablesBar } from "./ui/variablesBar";
@@ -1025,7 +1026,7 @@ export class App {
     // opposite orders would show a resize cursor over a press that drags a point.
     // A cursor that names the wrong action is worse than no cursor at all.
     for (const ent of this.doc.entities) {
-      if (!ent.selected || ent.locked || this.doc.groupOf(ent.id)) continue;
+      if (!ent.selected || ent.locked || this.doc.selectionGroupOf(ent.id)) continue;
       for (const p of ent.dofPoints()) {
         if (dist(screen, this.view.worldToScreen(p.pos)) < 10) return "pointer";
       }
@@ -1655,9 +1656,9 @@ export class App {
       const ent = this.doc.entities.find((e) => e.id === hitId)!;
       if (!ent.selected) {
         this.doc.clearSelection();
-        const group = this.doc.groupOf(ent.id);
+        const group = this.doc.selectionGroupOf(ent.id);
         if (group) {
-          for (const id of group.entityIds) {
+          for (const id of this.doc.selectionMemberIds(ent.id)) {
             const ge = this.doc.entities.find((x) => x.id === id);
             if (ge) ge.selected = true;
           }
@@ -1751,6 +1752,20 @@ export class App {
 
     if (ev.key === "Escape") {
       this.tools.cancelActive();
+      // Inside Edit Block, Escape POPS ONE LEVEL before it touches the
+      // selection — the universal way out of a context (AutoCAD BCLOSE,
+      // Illustrator, Figma, Inkscape). It used to clear the selection and leave
+      // you in, with nothing on screen saying so.
+      if (this.tools.active.id === "select" && this.doc.editingBlock !== null) {
+        this.project.pushHistory();
+        exitBlockEdit(this.doc);
+        this.statusBar.flash(
+          editBlockStatus(this.doc) ?? "Finished editing the block",
+          "info",
+        );
+        this.runSolve();
+        return;
+      }
       // In select mode Escape also clears the selection (universal convention).
       if (
         this.tools.active.id === "select" &&

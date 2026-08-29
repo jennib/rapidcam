@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { rotateBlock } from "../src/core/transform";
+import { validateBlockTree } from "../src/model/blockTree";
 import { CADDocument } from "../src/model/document";
 import { LineEntity } from "../src/model/entities";
 import { Clipboard } from "../src/shell/clipboard";
@@ -297,17 +298,74 @@ describe("runCommand", () => {
     expect(doc.groups).toHaveLength(1);
   });
 
-  test("Make Block refuses while editing a block", () => {
+  // Make Block used to be refused outright while any block was being edited.
+  // Nesting is the point of Phase 3, and grouping members of the block you are
+  // inside is how a child block is built (plan §14.6), so the refusal was
+  // narrowed rather than dropped. The invariant it was really protecting is
+  // DISJOINTNESS: no entity may end up in two groups.
+  test("Make Block inside an edited block nests, and members leave the parent", () => {
+    const doc = docWithSelection(3);
+    const ids = doc.selected.map((e) => e.id);
+    doc.groups.push({
+      id: "b1",
+      name: "",
+      entityIds: [...ids],
+      rigid: false, // a block mid-edit is temporarily non-rigid
+      origin: { x: 0, y: 0 },
+      angle: 0,
+    });
+    doc.editingBlockPath = ["b1"];
+    // Select two of the three members and nest them.
+    for (const e of doc.entities) e.selected = ids.slice(0, 2).includes(e.id);
+
+    expect(command("make-block").enabled?.(ctxFor(doc))).toBe(true);
+    runCommand(command("make-block"), ctxFor(doc));
+
+    expect(doc.groups).toHaveLength(2);
+    const child = doc.groups.find((g) => g.id !== "b1")!;
+    expect(child.parentGroupId).toBe("b1");
+    expect(child.entityIds).toEqual(ids.slice(0, 2));
+    // The parent keeps only what was not nested - the two lists are disjoint.
+    expect(doc.groups.find((g) => g.id === "b1")!.entityIds).toEqual([ids[2]]);
+    expect(validateBlockTree(doc)).toEqual([]);
+  });
+
+  test("refusing a feature's geometry names the feature, not a phantom block", () => {
+    const doc = docWithSelection(2);
+    doc.groups.push({
+      id: "grp-feat",
+      name: "Spur Gear",
+      entityIds: doc.selected.map((e) => e.id),
+    });
+    doc.features.push({
+      id: "f1",
+      generatorId: "spur-gear",
+      params: {},
+      groupId: "grp-feat",
+    });
+
+    expect(command("make-block").enabled?.(ctxFor(doc))).toBe(false);
+    // "Selection is already part of another block" is FALSE here — there is no
+    // block, and the user is looking at a gear. A refusal whose reason does not
+    // match the screen is the modify-tool defect class this repo has been
+    // through once already.
+    const why = command("make-block").why?.(ctxFor(doc)) ?? "";
+    expect(why).toContain("Spur Gear");
+    expect(why).not.toContain("another block");
+    // ...and it says what to do instead, rather than only saying no.
+    expect(why).toMatch(/ungroup/i);
+  });
+
+  test("Make Block refuses geometry inside a block that is not open", () => {
     const doc = docWithSelection(2);
     doc.groups.push({
       id: "b1",
       name: "",
       entityIds: doc.selected.map((e) => e.id),
-      rigid: false, // a block mid-edit is temporarily non-rigid
+      rigid: false, // non-rigid, but nobody is editing it
       origin: { x: 0, y: 0 },
       angle: 0,
     });
-    doc.editingBlockId = "b1";
     expect(command("make-block").enabled?.(ctxFor(doc))).toBe(false);
     runCommand(command("make-block"), ctxFor(doc));
     expect(doc.groups).toHaveLength(1);
@@ -348,13 +406,13 @@ describe("runCommand", () => {
 
     runCommand(command("edit-block"), ctxFor(doc));
     expect(blk.rigid).toBe(false);
-    expect(doc.editingBlockId).toBe(blk.id);
+    expect(doc.editingBlock).toBe(blk.id);
 
     runCommand(command("edit-block"), ctxFor(doc));
     expect(blk.rigid).toBe(true);
     expect(blk.angle).toBe(0);
     expect(blk.origin).toBeDefined();
-    expect(doc.editingBlockId).toBeNull();
+    expect(doc.editingBlock).toBeNull();
   });
 
   test("Finish Block keeps a block's rotation", () => {

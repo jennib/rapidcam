@@ -43,6 +43,10 @@ import type {
   FlipPreview,
 } from "./overlay";
 import { SNAP_GLYPHS } from "../input/snapping";
+import { blockSubtreeEntityIds } from "../model/blockTree";
+
+/** Alpha for geometry outside the block being edited (Edit Block context). */
+const DIMMED_OUT_OF_CONTEXT = 0.25;
 import type { EntityStatusMap } from "../solver/solver";
 import type { LaserPreviewPath } from "../cam/lasergcode";
 import { rotaryWrapHint, tickLabel } from "./rotaryOverlay";
@@ -479,6 +483,21 @@ export class Renderer {
   // --- entities ------------------------------------------------------------
   private drawEntities(doc: CADDocument, view: Viewport, overlay: Overlay): void {
     const vb = view.visibleWorldBounds();
+    // Edit Block is a CONTEXT, so the canvas has to show its boundary: anything
+    // outside the block being edited is dimmed, the way Fusion, Illustrator and
+    // Inkscape mark an entered group. The renderer never read the edit state
+    // before, so deselecting inside the mode left no indication anywhere that
+    // one was active.
+    const editing = doc.editingBlock;
+    const inContext =
+      editing !== null
+        ? new Set(
+            (() => {
+              const blk = doc.groups.find((g) => g.id === editing);
+              return blk ? blockSubtreeEntityIds(doc, blk) : [];
+            })(),
+          )
+        : null;
     for (const e of doc.entities) {
       if (e.id === ORIGIN_ENTITY_ID) continue; // rendered by drawOrigin
       const b = e.bounds();
@@ -511,6 +530,7 @@ export class Renderer {
                       : layer.color;
       const width = 1.5;
       this.ctx.save();
+      if (inContext && !inContext.has(e.id)) this.ctx.globalAlpha = DIMMED_OUT_OF_CONTEXT;
       if (e.isConstruction) {
         this.ctx.setLineDash([5, 5]);
       } else if (layer.fixture) {
@@ -518,7 +538,7 @@ export class Renderer {
       }
       this.drawEntity(e, view, color, width);
       this.ctx.restore();
-      if (e.selected && !doc.groupOf(e.id)) this.drawHandles(e, view);
+      if (e.selected && !doc.selectionGroupOf(e.id)) this.drawHandles(e, view);
     }
   }
 

@@ -22,6 +22,7 @@
  */
 
 import { pasteOffset, placePasteClones } from "../core/paste";
+import { blockSubtreeEntityIds } from "../model/blockTree";
 import { selectionBounds } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
 import type { CADDocument } from "../model/document";
@@ -39,6 +40,14 @@ export interface ClipboardHost {
 /** A group wholly inside the copied selection, with its block metadata. */
 interface GroupCopy {
   idxs: number[];
+  /**
+   * Index into the same `groups` array of this group's parent block, or -1 for a
+   * top-level one. Positional, because the copy has no ids yet: carrying the
+   * source `parentGroupId` would name a group in the document being copied FROM.
+   * Without it, copying a nested block and pasting it silently FLATTENED the
+   * nesting into sibling blocks.
+   */
+  parentIdx?: number;
   rigid?: boolean;
   origin?: Vec2;
   angle?: number;
@@ -158,16 +167,25 @@ export class Clipboard {
     const sel = this.doc.selected;
     if (sel.length === 0) return null;
     const idToIdx = new Map(sel.map((e, i) => [e.id, i]));
+    // A container block owns no entities directly, so `every` over an empty
+    // `entityIds` is vacuously true and it would come along even when none of
+    // its geometry was selected. Require that its subtree is actually covered.
+    const copied = this.doc.groups.filter(
+      (g) =>
+        blockSubtreeEntityIds(this.doc, g).length > 0 &&
+        blockSubtreeEntityIds(this.doc, g).every((id) => idToIdx.has(id)),
+    );
+    const groupPos = new Map(copied.map((g, i) => [g.id, i]));
     return {
       clones: sel.map((e) => e.duplicate()),
-      groups: this.doc.groups
-        .filter((g) => g.entityIds.every((id) => idToIdx.has(id)))
-        .map((g) => ({
-          idxs: g.entityIds.map((id) => idToIdx.get(id)!),
-          ...(g.rigid ? { rigid: true } : {}),
-          ...(g.origin ? { origin: { ...g.origin } } : {}),
-          ...(g.angle !== undefined ? { angle: g.angle } : {}),
-        })),
+      groups: copied.map((g) => ({
+        idxs: g.entityIds.map((id) => idToIdx.get(id)!),
+        parentIdx:
+          g.parentGroupId !== undefined ? (groupPos.get(g.parentGroupId) ?? -1) : -1,
+        ...(g.rigid ? { rigid: true } : {}),
+        ...(g.origin ? { origin: { ...g.origin } } : {}),
+        ...(g.angle !== undefined ? { angle: g.angle } : {}),
+      })),
     };
   }
 
@@ -179,15 +197,38 @@ export class Clipboard {
       this.doc.entities.push(c);
       c.selected = true;
     }
-    for (const g of groups) {
+    // Ids first, so a child can name its parent: `parentIdx` is positional
+    // precisely because the copy predates them.
+    const ids = groups.map(() => nextId("grp"));
+    // Pasting INSIDE Edit Block puts the paste in the block being edited, the
+    // same rule as geometry drawn there (AutoCAD BEDIT). Entities that land in a
+    // pasted group of their own must not ALSO be listed by the edited block, or
+    // the disjointness invariant breaks.
+    const editing = this.doc.editingBlock;
+    const parentOfTop = editing ?? undefined;
+    const inPastedGroup = new Set(groups.flatMap((g) => g.idxs));
+    for (const [i, g] of groups.entries()) {
       this.doc.groups.push({
-        id: nextId("grp"),
+        id: ids[i],
         name: "",
-        entityIds: g.idxs.map((i) => clones[i].id),
+        entityIds: g.idxs.map((j) => clones[j].id),
+        ...(g.parentIdx !== undefined && g.parentIdx >= 0
+          ? { parentGroupId: ids[g.parentIdx] }
+          : parentOfTop
+            ? { parentGroupId: parentOfTop }
+            : {}),
         ...(g.rigid ? { rigid: true } : {}),
         ...(g.origin ? { origin: { x: g.origin.x + offset.x, y: g.origin.y + offset.y } } : {}),
         ...(g.angle !== undefined ? { angle: g.angle } : {}),
       });
+    }
+    if (editing !== null) {
+      const blk = this.doc.groups.find((g) => g.id === editing);
+      if (blk) {
+        for (const [i, c] of clones.entries()) {
+          if (!inPastedGroup.has(i)) blk.entityIds.push(c.id);
+        }
+      }
     }
     this.host.solve();
     this.doc.emitChange();

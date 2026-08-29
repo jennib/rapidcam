@@ -214,6 +214,10 @@
         "id": { "type": "string", "minLength": 1 },
         "name": { "type": "string" },
         "entityIds": { "type": "array", "items": { "type": "string" } },
+        "parentGroupId": {
+          "type": "string",
+          "description": "Id of the group this block is nested inside. A PARENT POINTER, so a block has at most one parent, and entityIds lists only DIRECT entity members. Two rules the schema itself cannot express and the app checks on load: an entity id may appear in at most one group's entityIds, and following parentGroupId must terminate (no cycle)."
+        },
         "rigid": {
           "type": "boolean",
           "description": "When true the group is a rigid block; origin/angle are required. Default false (loose)."
@@ -248,7 +252,42 @@
         "entities": {
           "type": "array",
           "items": { "$ref": "#/$defs/entity" },
-          "description": "Member geometry in the block's canonical local frame."
+          "description": "DIRECT member geometry in the block's canonical local frame."
+        },
+        "children": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/blockChildRef" },
+          "description": "Nested block references. A definition holds REFERENCES to other definitions, never a second copy of their geometry, so editing a child updates every parent that contains it. The reference graph must be acyclic: a definition may not contain itself at any depth."
+        }
+      }
+    },
+
+    "blockChildRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["definitionId", "origin", "angle"],
+      "properties": {
+        "definitionId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The blockDefinitions[] entry this reference instantiates."
+        },
+        "name": {
+          "type": "string",
+          "description": "Instance name override; the definition's own name when omitted."
+        },
+        "origin": {
+          "$ref": "#/$defs/vec2",
+          "description": "Where the child's local (0,0) lands in the PARENT definition's local frame."
+        },
+        "angle": {
+          "type": "number",
+          "description": "Child rotation relative to the parent, radians."
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Uniform scale RELATIVE to the parent (default 1). Note the asymmetry with group.scale, which is ABSOLUTE (an instance relative to its definition): this one composes multiplicatively down the tree."
         }
       }
     },
