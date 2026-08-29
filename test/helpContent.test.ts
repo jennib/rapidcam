@@ -4,7 +4,12 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { BUNDLED } from "../src/core/fontManager";
+import { collectClosedLoops, pointInPolygon } from "../src/cam/loops";
+import { interiorPoint, refAtPoint, regionAtPoint, resolveRegion } from "../src/cam/regions";
+import { BUNDLED, loadFromFile } from "../src/core/fontManager";
+import type { Vec2 } from "../src/core/vec2";
+import { CADDocument } from "../src/model/document";
+import { TextEntity } from "../src/model/entities";
 import { HELP_TOPICS } from "../src/docs/helpContent";
 import { allChords } from "../src/shell/appCommands";
 import { TOOL_SHORTCUTS } from "../src/tools/shortcuts";
@@ -124,6 +129,73 @@ describe("Help content stays true to the app", () => {
         claimed.includes(actual) || actual.includes(claimed.split(/[ /]/)[0]),
         `help says "${key}" is "${tool}", but it activates "${actual}"`,
       ).toBe(true);
+    }
+  });
+
+  /**
+   * The region-picking help names a control ("Flood-fill Regions") and promises a
+   * behaviour (a letter's counter is pickable on LIVE text). Both are claims about
+   * the app, and both are cheap to check — a renamed dropdown option or a
+   * regression in text loop identity would otherwise leave the help quietly wrong.
+   */
+  // `allText` is JSON, so every quote in the help prose arrives escaped.
+  const plainText = allText.replace(/\\"/g, '"');
+
+  it("names the boundary-mode control the dialog actually offers", () => {
+    const claim = plainText.match(/Boundary mode to "([^"]+)"/);
+    expect(claim, "the region-picking help must exist to be checked").toBeTruthy();
+    const src = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "..", "src", "ui", "camBar", "dialog", "sections", "geometrySection.ts"),
+      "utf8",
+    );
+    expect(
+      src.includes(`>${(claim as RegExpMatchArray)[1]}<`),
+      `help tells the user to pick "${(claim as RegExpMatchArray)[1]}", which is not an option in the dialog`,
+    ).toBe(true);
+  });
+
+  it("only promises picking inside live text if a text counter really resolves", async () => {
+    expect(/counter inside an "o"/i.test(plainText)).toBe(true);
+    const here = dirname(fileURLToPath(import.meta.url));
+    const bytes = readFileSync(join(here, "..", "public", "fonts", "roboto-regular.woff"));
+    const { id: fontId } = await loadFromFile({
+      name: "roboto.woff",
+      arrayBuffer: async () =>
+        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    } as unknown as File);
+
+    // A WORD, not a lone glyph: with one shared id per contour a single "o" still
+    // resolves by luck (outer ∩ counter == counter). It takes a second glyph for
+    // the ambiguity to bite, so a lone "o" here would guard nothing.
+    const doc = new CADDocument({ width: 300, height: 150 });
+    doc.add(new TextEntity("Hello", fontId, 40, { x: 20, y: 40 }));
+    const loops = collectClosedLoops(doc.entities);
+    const counters = loops.filter((l) =>
+      loops.some((o) => o !== l && pointInPolygon(l.verts[0], o.verts)),
+    );
+    expect(counters.length, "Hello has counters in e and o").toBeGreaterThanOrEqual(2);
+
+    const ringArea = (r: Vec2[]) => {
+      let a = 0;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j].x * r[i].y - r[i].x * r[j].y;
+      return Math.abs(a / 2);
+    };
+
+    for (const counter of counters) {
+      const p = interiorPoint(counter.verts) as Vec2;
+      const live = regionAtPoint(p, loops);
+      const ref = refAtPoint(p, loops);
+      expect(ref, "clicking inside the counter must produce a region ref").toBeTruthy();
+      const resolved = resolveRegion(ref as NonNullable<typeof ref>, loops);
+      expect(
+        resolved,
+        "the help says a letter counter is pickable on live text; it did not resolve",
+      ).not.toBeNull();
+      // ...and it must be the face that was clicked, not some other letter's.
+      expect(
+        ringArea((resolved as NonNullable<typeof resolved>).outer),
+        "the picked counter resolved to a different face",
+      ).toBeCloseTo(ringArea((live as NonNullable<typeof live>).outer), 3);
     }
   });
 

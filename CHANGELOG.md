@@ -54,6 +54,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Picking an enclosed area inside text — the counter of an "o", the hole in an
+  "e" — now cuts it.** Every contour of a text object carried the same id, so a
+  picked region could not tell one letter's counter from another's. Resolving it
+  matched all of them at once and cancelled them out, which is why the highlight
+  under the cursor looked right and the toolpath then came out empty. Flood-fill
+  region picking on text was affected as a whole, letter bodies included; for a
+  single glyph it could also resolve to the wrong face, so picking the stroke of
+  an "O" cleared its counter instead. (Pocketing a whole text object by selecting
+  it was never affected.)
+
+  Each contour is now named by its own geometry rather than its position in the
+  list, so a picked region survives moving, rotating or resizing the text and
+  editing a later character, and a change earlier in the string drops the region
+  with a note in the G-code instead of quietly moving the cut to another letter.
+
+- **The 3-D preview no longer shows pockets being cut that the program skips.**
+  A pocket too narrow for the cutter is refused with a `; NOTE:` in the G-code,
+  but the preview still swept the walls and the island edges, carving material —
+  on 40 mm text with a 6 mm cutter it showed the letters hollowed out while the
+  program cut nothing at all, and it cut into islands the program leaves
+  standing. The preview now clears only where the cutter can actually go, so it
+  shows nothing when nothing will be cut.
+
+- **The View menu offered "F" for Fit View, which selects the Fillet tool.** The
+  shortcut hint is gone; Fit View is still on the menu and the right-click canvas
+  menu. The in-app help had this right already.
+
 - **Importing an SVG that doesn't state its size now asks how big it is.** A
   file with a viewBox but no width or height — what every modern exporter
   writes — says nothing about physical size, and RapidCAM quietly assumed one
