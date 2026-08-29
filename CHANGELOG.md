@@ -205,6 +205,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and then emits `G1 X Y`, so a reader demanding X, Y and Z on one line reports a
   fully machined wall as untouched — which is how this was got wrong twice.
 
+- **The relief blurb and the STL import toast no longer say the finish must be a
+  ball-nose.** Both were written before a flat end mill could finish a relief at
+  all, and both still told the user the one thing that had just stopped being
+  true.
+
 ### Added
 
 - **Explode turns text into curves.** Selecting a text and exploding it now

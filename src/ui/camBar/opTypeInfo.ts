@@ -157,7 +157,7 @@ const TABLE = {
     // One job, two stages: it writes a relief-rough pass and an engrave finish on
     // the same image, sharing one depth/invert/tone-curve model.
     blurb:
-      "Carves a greyscale image or STL heightfield as a 3-D surface: a roughing pass clears the bulk with a coarse flat tool, then a ball-nose finish cuts the surface. One model, two tools.",
+      "Carves a greyscale image or STL heightfield as a 3-D surface: a roughing pass clears the bulk with a coarse flat tool, then a finish pass cuts the surface — a ball-nose to follow curves, or a flat end mill to cut vertical walls square. One model, two tools.",
     machines: ["mill"],
   },
   drill: {
