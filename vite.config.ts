@@ -155,9 +155,10 @@ export default defineConfig({
      */
     testTimeout: 30_000,
     /**
-     * Serves the .rcam schema to `fetch` so `loadSchemaValidator` returns a real
-     * validator under test rather than falling back to `null`. See the file.
+     * Makes the suite's `fetch` deterministic offline: serves the .rcam schema so
+     * `loadSchemaValidator` returns a real validator instead of `null`, and
+     * answers the bundled-font requests instead of dialling localhost:3000.
      */
-    setupFiles: ["./test/setup/schemaFetch.ts"],
+    setupFiles: ["./test/setup/offlineFetch.ts"],
   },
 });
