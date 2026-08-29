@@ -64,8 +64,9 @@ export const HEIGHTFIELD_WHITE_THRESHOLD = 1.01;
  * one predicate.
  *
  * A flat end mill depends on the STEEP PASS, and this used to refuse it outright.
- * Both halves are measured, on the same 20 mm box, by
- * `scripts/vertical-wall-probe.ts`:
+ * Both halves are measured on a 20 mm box by `scripts/vertical-wall-probe.ts`, and
+ * GUARDED by `test/reliefSteepWall.test.ts` — the table below was prose citing a
+ * script, and the script was wrong twice before anyone noticed:
  *
  * | tool      | steep pass | wall moves | Z levels on the wall |
  * |-----------|-----------|------------|----------------------|

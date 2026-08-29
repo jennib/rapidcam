@@ -285,11 +285,17 @@ function run(name: string, tris: Tri[], stepover: number): void {
     `  8-bit quantum ${((depth / 255) * 1000).toFixed(1)} um` +
       `   stepover ${stepover} mm   dots ${A.cols}x${A.rows.length}`,
   );
-  console.log(
-    chk.bad === 0
-      ? `  replay check: EXACT on all ${n} cells`
-      : `  replay check: ${chk.bad}/${n} cells differ (worst ${chk.worst} bytes) -- NUMBERS BELOW ARE VOID`,
-  );
+  // A printed warning is not a guard: it scrolls past, and the numbers under it
+  // look like measurements. If the replay does not reproduce the shipped bytes,
+  // the reference is wrong and everything below is fiction, so stop.
+  if (chk.bad !== 0)
+    throw new Error(
+      `BASELINE FAILED: the double-precision replay differs from hf.gray on ` +
+        `${chk.bad}/${n} cells (worst ${chk.worst} bytes). The reference field is ` +
+        `not the shipped one, so every figure this probe would print is void. ` +
+        `Check the cell-centre mapping against stlHeightfield's own loop.`,
+    );
+  console.log(`  replay check: EXACT on all ${n} cells`);
 
   const dAC = diff(zA, zC);
   const dAB = diff(zA, zB);

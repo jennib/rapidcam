@@ -196,7 +196,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   The emitter and the 3-D preview screened on two hand-written tool lists that
   agreed only by inspection. Both now read one predicate, with a test sweeping
   every tool type against both steep-pass settings that fails if they ever part
-  company.
+  company. The wall claim itself is a test rather than a comment, and reads the
+  program through a shared modal G-code parser: a constant-Z contour sets Z once
+  and then emits `G1 X Y`, so a reader demanding X, Y and Z on one line reports a
+  fully machined wall as untouched — which is how this was got wrong twice.
 
 ### Added
 

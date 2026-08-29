@@ -97,6 +97,31 @@ const rows: Report[] = [
   report("overhang, 6mm lip", overhangBlock(6)),
 ];
 
+/**
+ * The two facts this probe cannot be wrong about, asserted before anything is
+ * printed. A map that reads empty everywhere still produces a table that looks
+ * like a measurement — and reading nothing is exactly how a broken reader fails.
+ */
+function assertBaseline(rs: Report[]): void {
+  const control = rs.find((r) => r.name.includes("control"));
+  const undercut = rs.find((r) => r.name.includes("6mm lip"));
+  if (!control || !undercut) throw new Error("BASELINE FAILED: the control rows are missing.");
+  if (control.affected !== 0 || control.worstMM !== 0)
+    throw new Error(
+      `BASELINE FAILED: the no-overhang control reports ${(control.affected * 100).toFixed(1)}% ` +
+        `of cells filled to ${control.worstMM.toFixed(2)}mm. A plain stepped block has no ` +
+        `undercut, so the map is reading the STEP rather than the overhang.`,
+    );
+  if (undercut.affected < 0.1 || undercut.worstMM < 1)
+    throw new Error(
+      `BASELINE FAILED: a 6mm overhang reports only ${(undercut.affected * 100).toFixed(1)}% ` +
+        `of cells at ${undercut.worstMM.toFixed(2)}mm. The map reads nothing where there is ` +
+        `certainly something, so it is the reader that is broken, not the rasteriser.`,
+    );
+}
+
+assertBaseline(rows);
+
 console.log(`plinth warns at ${(PLINTH_WARN * 100).toFixed(0)}%\n`);
 console.log(
   `${"shape".padEnd(44)} ${"plinth".padStart(8)} ${"warns".padStart(6)} ${"cells hit".padStart(10)} ${"worst".padStart(9)} ${"mean|hit".padStart(9)}`,

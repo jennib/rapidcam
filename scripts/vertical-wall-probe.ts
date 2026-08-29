@@ -29,56 +29,24 @@ import { registerHeightfield } from "../src/core/imageManager";
 import { parseSTL } from "../src/io/stlImport";
 import { CADDocument } from "../src/model/document";
 import { RasterImageEntity } from "../src/model/entities";
+import { cuttingMoves, type GMove } from "../test/gcodeMoves";
 import { binarySTL, box } from "../test/stlFixtures";
 
 const PLATE = 60; // mm square base plate, 1mm thick
 const WALL_LO = 20; // the box spans 20..40 in X and Y
 const BOX_H = 20; // mm tall, vertical sides
 const TOOL_D = 3;
-const NL = String.fromCharCode(10);
 
 /** A 20mm box standing on a thin plate: four vertical walls, ground all round. */
 function walledBox(): number[][] {
   return [...box(0, 0, 0, PLATE, PLATE, 1), ...box(WALL_LO, WALL_LO, 0, 40, 40, BOX_H)];
 }
 
-interface Move {
-  x: number;
-  y: number;
-  z: number;
-}
-
-/** Cutting moves, with modal X/Y/Z carried across lines. */
-function parseMoves(g: string): Move[] {
-  const moves: Move[] = [];
-  let cx = 0;
-  let cy = 0;
-  let cz = 0;
-  let cutting = false;
-  for (const raw of g.split(NL)) {
-    const code = raw.replace(/;.*$/, "").trim();
-    if (!code) continue;
-    const rapid = /\bG0\b/.test(code);
-    const feed = /\bG1\b/.test(code);
-    const x = code.match(/X(-?[\d.]+)/);
-    const y = code.match(/Y(-?[\d.]+)/);
-    const z = code.match(/Z(-?[\d.]+)/);
-    if (!rapid && !feed && !x && !y && !z) continue;
-    if (x) cx = Number(x[1]);
-    if (y) cy = Number(y[1]);
-    if (z) cz = Number(z[1]);
-    if (rapid) cutting = false;
-    else if (feed) cutting = true;
-    if (cutting && (x || y || z)) moves.push({ x: cx, y: cy, z: cz });
-  }
-  return moves;
-}
-
 function program(
   toolType: ToolType,
   stepover: number,
   steep: boolean,
-): { moves: Move[]; depth: number; notes: string[] } {
+): { moves: GMove[]; depth: number; notes: string[] } {
   const hf = stlHeightfield(parseSTL(binarySTL(walledBox())), {
     up: "+Z",
     scale: 1,
@@ -115,7 +83,7 @@ function program(
 
   const g = generateGCode([op], doc);
   const notes = (g.match(/^;.*(steep|NOTE).*$/gm) ?? []).map((l) => l.trim());
-  return { moves: parseMoves(g), depth, notes };
+  return { moves: cuttingMoves(g), depth, notes };
 }
 
 function report(toolType: ToolType, stepover: number, steep: boolean): void {
@@ -142,6 +110,39 @@ function report(toolType: ToolType, stepover: number, steep: boolean): void {
   console.log(`  distinct Z levels on the wall: ${levels.size}`);
 }
 
+/**
+ * Refuse to report unless a fact this probe is certain of still holds.
+ *
+ * Every wrong finding this file has produced came from the READER, not the app —
+ * an unset `reliefSteepPass`, and a Z-requiring regex — and both failed by
+ * showing NOTHING, which reads as "the feature is broken" rather than as "the
+ * measurement is broken". A control that must be non-empty separates those two,
+ * and it is the check neither earlier version had.
+ */
+function assertBaseline(): void {
+  const { moves, depth } = program("ball-nose", 0.4, true);
+  const wall = moves.filter((m) => m.z <= -1 && m.z >= -(depth - 2));
+  const levels = new Set(wall.map((m) => Math.round(m.z * 100) / 100));
+  const fail = (why: string): never => {
+    throw new Error(
+      `BASELINE FAILED: ${why}.
+` +
+        "A ball-nose with the steep pass on MUST machine this wall. Reading nothing " +
+        "here means the probe is broken, not the emitter — check that the op sets " +
+        "reliefSteepPass and that the parser tracks modal Z. Every number this file " +
+        "would print is void until this passes.",
+    );
+  };
+  if (moves.length === 0) fail("no cutting moves parsed at all");
+  if (wall.length < 100) fail(`only ${wall.length} moves on the wall`);
+  if (levels.size < 10) fail(`only ${levels.size} distinct Z levels on the wall`);
+  console.log(
+    `baseline ok: ball-nose + steep pass puts ${wall.length} moves across ` +
+      `${levels.size} Z levels on the wall.`,
+  );
+}
+
+assertBaseline();
 console.log("A 20mm box on a plate: four vertical walls, ground all round.");
 report("ball-nose", 0.4, false); // what the first version of this probe measured
 report("ball-nose", 0.4, true); // the steep contours actually switched on
