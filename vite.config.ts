@@ -155,6 +155,26 @@ export default defineConfig({
      */
     testTimeout: 30_000,
     /**
+     * Cap the worker pool well below the core count.
+     *
+     * Vitest sizes the pool from logical cores (12 here), and every worker is a
+     * CAM test rasterising or posting a real design — memory-hungry, not just
+     * CPU-hungry. Left uncapped on this machine the suite fails 4-5 tests per
+     * run on TIMEOUTS ALONE, reproducibly and in different files each time
+     * (adaptive clearing, relief lint, STL relief, a properties-bar refresh),
+     * while `--no-file-parallelism` passes all 3101. Measured on an idle
+     * machine, twice, before setting this: the failures are load, not logic.
+     *
+     * Raising `testTimeout` was the previous answer to the same symptom and it
+     * only moved the threshold — the note above explains why a 5s budget was
+     * not enough, and 30s stopped being enough too. Giving each worker real CPU
+     * is what makes a timeout mean "this hung" again, which is the only thing a
+     * timeout is useful for.
+     *
+     * 4 keeps the wall-clock near the uncapped run; fully serial costs ~6min.
+     */
+    maxWorkers: 4,
+    /**
      * Makes the suite's `fetch` deterministic offline: serves the .rcam schema so
      * `loadSchemaValidator` returns a real validator instead of `null`, and
      * answers the bundled-font requests instead of dialling localhost:3000.
