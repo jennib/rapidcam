@@ -68,6 +68,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   dimensions are reference-only. Saved blocks and linked definitions can be
   renamed.
 
+- **The import preview now shows where an undercut gets filled in.** A height map
+  only records the surface facing the tool, so the air under an overhang is
+  carved solid — the feature that defines the part, silently gone. There was a
+  warning for this, but it reported one percentage for the whole model, and one
+  percentage cannot answer the question people actually have. A sphere and a
+  pillar carrying an overhanging cap both read ~20%: the sphere's is diffuse and
+  inherent, and no 3-axis pass could ever have done better, while the pillar's is
+  one sharp region losing 10 mm. The preview now tints the filled region in red,
+  in proportion to how deep the fill is, so the two look as different as they
+  are, and the warning names the worst depth rather than only the percentage.
+  This also covers what the warning cannot: a 1 mm overhang reads 8.7%, below the
+  threshold, and colours in regardless.
+
 ### Fixed
 
 - **Tall imported models no longer carve in visible steps.** A relief's cut depth

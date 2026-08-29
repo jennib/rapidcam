@@ -9,7 +9,7 @@
  * what landed in the document carves the model rather than a tone-curved
  * photograph of it.
  */
-import { binarySTL, hemisphere, sphere, steppedBlock } from "../test/stlFixtures";
+import { binarySTL, hemisphere, overhangBlock, sphere, steppedBlock } from "../test/stlFixtures";
 import { APP_URL, expect, test, waitForApp } from "./appFixture";
 import type { Page } from "@playwright/test";
 
@@ -222,4 +222,64 @@ test("the height map is not tone-curved, and the top of the model survives", asy
   // Five treads, and the shallowest is a real cut rather than a blanked 0.
   expect(result.distinctLevels).toBe(5);
   expect(result.shallowest).toBeGreaterThan(0);
+});
+
+/**
+ * Share of the preview that is painted red — the fill tint. Read off the real
+ * canvas rather than from the field, because the tint existing in the buffer and
+ * the tint reaching the user are different claims, and only one of them is what
+ * "how do I know?" was asking.
+ */
+async function redShare(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const c = document.querySelector("#stl-backdrop canvas") as HTMLCanvasElement;
+    const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    let red = 0;
+    let lit = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const [r, g, b] = [d[i], d[i + 1], d[i + 2]];
+      if (r + g + b === 0) continue; // the black surround is not the model
+      lit++;
+      if (r > g + 20 && r > b + 20) red++;
+    }
+    return lit > 0 ? red / lit : 0;
+  });
+}
+
+test("the preview shows WHERE an undercut gets filled in, including below the warning", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await freshProject(page);
+
+  const dialog = page.locator("#stl-backdrop");
+  const warning = dialog.locator(".stl-warning");
+
+  // The control first, so a red reading later cannot be the tint painting
+  // everything. A dome on its disc loses nothing to a 3-axis pass.
+  await importSTL(page, Buffer.from(binarySTL(hemisphere(20, 48, 96))), "dome.stl");
+  await expect(dialog).toBeVisible();
+  expect(await redShare(page)).toBe(0);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  // A pillar carrying a 1mm lip: under the warning threshold, so nothing is said
+  // — and the air under that cap is still packed solid to the full pillar
+  // height. This is the case the percentage cannot reach, and the whole reason
+  // the map is drawn.
+  await importSTL(page, Buffer.from(binarySTL(overhangBlock(1))), "lip.stl");
+  await expect(dialog).toBeVisible();
+  await expect(warning).toBeHidden();
+  const shallow = await redShare(page);
+  expect(shallow).toBeGreaterThan(0.02);
+  // It is named as well as coloured, so the picture is not the only clue.
+  await expect(dialog.locator(".post-settings-note").last()).toContainText("fills in solid");
+  await expect(dialog.locator(".post-settings-note").last()).toContainText("mm deep");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  // A deeper lip warns, states the worst depth, and colours more of the model.
+  await importSTL(page, Buffer.from(binarySTL(overhangBlock(6))), "lip6.stl");
+  await expect(dialog).toBeVisible();
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText("deep where it is worst");
+  expect(await redShare(page)).toBeGreaterThan(shallow);
 });

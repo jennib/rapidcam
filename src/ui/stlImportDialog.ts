@@ -191,14 +191,29 @@ export function openSTLImportDialog(
 
   const redraw = (): void => {
     hf = stlHeightfield(mesh, { up, scale, quality });
+    const zRange = hf.zMaxMM - hf.zMinMM;
     preview.width = hf.width;
     preview.height = hf.height;
     const img = pctx.createImageData(hf.width, hf.height);
+    // Tint what the carve will FILL IN — the air under an overhang that a 3-axis
+    // pass leaves solid. `plinthRatio` already counts this, but one percentage
+    // cannot answer the question a user has, which is whether a specific feature
+    // is being lost: a sphere and a pillar-with-a-cap both read ~20%, and mean
+    // opposite things. The picture separates them for free, because a sphere's
+    // fill is a smooth radial gradient (inherent — no 3-axis pass could do
+    // better) and an undercut's is a flat plateau with a hard edge.
+    //
+    // Strength is the fill depth over the model's own height, with NO threshold
+    // to cross. That is deliberate: see PLINTH_WARN for what happened the last
+    // time a cutoff was calibrated here on too small a corpus. An undercut too
+    // shallow to trip the warning — a 1 mm lip reads 8.7% — still colours in.
+    const tintable = zRange > 0;
     for (let i = 0; i < hf.gray.length; i++) {
       const v = hf.gray[i];
-      img.data[i * 4] = v;
-      img.data[i * 4 + 1] = v;
-      img.data[i * 4 + 2] = v;
+      const t = tintable ? Math.min(1, hf.plinthMM[i] / zRange) : 0;
+      img.data[i * 4] = v + (255 - v) * t;
+      img.data[i * 4 + 1] = v * (1 - 0.55 * t);
+      img.data[i * 4 + 2] = v * (1 - 0.75 * t);
       img.data[i * 4 + 3] = 255;
     }
     pctx.putImageData(img, 0, 0);
@@ -212,7 +227,8 @@ export function openSTLImportDialog(
     // dialog's scrolling body on a 620px-tall window.
     warning.textContent =
       `Full 3-D shape, not a relief: ${Math.round(plinth * 100)}% of this carving ` +
-      `will be solid plinth a cutter can't reach under. If the model has a flatter ` +
+      `will be solid plinth a cutter can't reach under, up to ${fmt(hf.plinthWorstMM)} mm ` +
+      `deep where it is worst (red in the preview). If the model has a flatter ` +
       `side, try another up axis.`;
 
     // A cutout perimeter only exists where the model does NOT fill its own
@@ -234,7 +250,6 @@ export function openSTLImportDialog(
       ? "Trace the perimeter and add a tabbed Profile cutout"
       : "This model fills its whole footprint — there is no perimeter to trace.";
 
-    const zRange = hf.zMaxMM - hf.zMinMM;
     sizeOut.textContent = `${fmt(hf.widthMM)} × ${fmt(hf.heightMM)} mm`;
     depthOut.textContent = `${fmt(zRange)} mm deep`;
     resolutionOut.textContent = `${hf.width} × ${hf.height} px`;
@@ -245,7 +260,15 @@ export function openSTLImportDialog(
         ? ""
         : `Units could not be told from the model — at the other setting it would be ` +
           `${fmt(hf.widthMM * (scale === 1 ? 25.4 : 1 / 25.4))} mm wide. `) +
-      (hf.zMaxMM <= hf.zMinMM ? "This model is flat: there is no relief to carve. " : "");
+      (hf.zMaxMM <= hf.zMinMM ? "This model is flat: there is no relief to carve. " : "") +
+      // Below PLINTH_WARN there is no warning, and a shallow undercut lives
+      // exactly there — a 1mm lip reads 8.7%. The red is already on the preview;
+      // this is the sentence that says what it means, without inventing a second
+      // threshold to decide when the user deserves to be told.
+      (hf.plinthWorstMM > 0
+        ? `Red marks what the carve fills in solid — air under an overhang a 3-axis ` +
+          `cutter cannot reach, up to ${fmt(hf.plinthWorstMM)} mm deep. `
+        : "");
   };
 
   unitSel.addEventListener("change", () => {
