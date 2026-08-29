@@ -55,6 +55,34 @@ import type { CAMOperation } from "./types";
 export const HEIGHTFIELD_WHITE_THRESHOLD = 1.01;
 
 /**
+ * Can this bit carve a relief at all?
+ *
+ * Asked in two places — the emitter skips the image, and the 3-D preview skips
+ * the stamp — and they have to give the same answer or the preview shows a carve
+ * the program refuses to cut. They were two hand-written lists agreeing by
+ * inspection, which is this project's standing defect class; they now read the
+ * one predicate.
+ *
+ * A flat end mill is excluded, and the reason is stronger than the "blocky dots"
+ * the emitter's note gives. `scripts/vertical-wall-probe.ts` drives one through
+ * `generateGCode` on a 20 mm box: the raster surrenders the part to the steep
+ * split, the contours that should take it over produce nothing, and what is
+ * posted travels the FLOOR straight across the box — 357 moves, not one of them
+ * above the ground. It machines the part away. Until the steep pass can be given
+ * its own flat tool (the right answer, and how commercial CAM does it), the
+ * refusal is load-bearing rather than fussy.
+ *
+ * What it costs is real and worth stating: a ball-nose cannot cut an inside
+ * corner tighter than its own radius, so every vertical wall keeps a fillet of
+ * that radius at its foot however fine the sampling. Measured at ⌀3: the path is
+ * correct — the centre holds 1.55 mm clear against a 1.50 mm radius — and the
+ * corner is still 1.5 mm round.
+ */
+export function reliefToolSupported(toolType: CAMOperation["toolType"]): boolean {
+  return toolType === "ball-nose" || toolType === "v-bit" || toolType === "tapered-ball-nose";
+}
+
+/**
  * The level quantum for a height map, in level units (0..1), or `undefined` to
  * leave `rasterField`'s default standing.
  *

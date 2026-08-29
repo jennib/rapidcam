@@ -17,7 +17,7 @@ import { grooveOverlapRatio, grooveWidth, OVERLAP_WARN_RATIO, reliefSpacing } fr
 import { machinableEntityMap } from "./machinable";
 import { offsetPolygon, signedArea, startAtLongestEdgeMid } from "./offset";
 import { levelDepthEps, makeRasterXf, rasterField, xfPoint } from "./rasterEngrave";
-import { reliefEncodingFor } from "./reliefEncoding";
+import { reliefEncodingFor, reliefToolSupported } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
 import { reliefEstimateSeconds } from "./reliefEstimate";
 import { cuspReadout, FINISH_STEPOVER_FRACTION } from "./scallop";
@@ -1322,9 +1322,13 @@ function reliefImage(
   // the same truth rather than on what the op merely claims.
   const enc = reliefEncodingFor(ent, rawOp);
   const op = enc.op;
-  if (op.toolType !== "ball-nose" && op.toolType !== "v-bit" && op.toolType !== "tapered-ball-nose")
+  // One predicate, shared with the 3-D preview's own skip — see reliefToolSupported
+  // for what a flat end mill actually posts (it travels the floor across the part)
+  // and for what the ball-nose costs in exchange (a tool-radius fillet at the foot
+  // of every vertical wall).
+  if (!reliefToolSupported(op.toolType))
     return [
-      `; NOTE: relief engrave needs a ball-nose or V-bit (got "${op.toolType}") — a flat end mill leaves blocky dots; image ${ent.id} skipped`,
+      `; NOTE: relief engrave needs a ball-nose or V-bit (got "${op.toolType}") — a flat end mill cannot follow a curved surface, and vertical walls come out with a ${n(op.diameter / 2)}mm fillet at the foot because a ball-nose cannot cut a corner tighter than its own radius; image ${ent.id} skipped`,
     ];
   const grid = getImageGrid(ent.imageId);
   if (!grid) return [`; NOTE: image (${ent.id}) pixels not loaded — skipped`];
