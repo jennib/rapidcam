@@ -21,7 +21,8 @@ import { formatLength, toMM } from "../../../../core/units";
 import type { CADDocument } from "../../../../model/document";
 import { type Entity, RasterImageEntity } from "../../../../model/entities";
 import { dField, dSection, lenU, paramRow } from "../dialogDom";
-import { CAM_TERMS } from "../../../../cam/camTerms";
+import { CAM_TERMS, STEEP_PASS_LABEL } from "../../../../cam/camTerms";
+import { reliefToolSupported } from "../../../../cam/reliefEncoding";
 import type { OpDialogEvents, OpState } from "../opDialogState";
 import { effectiveToolDiameter } from "../opDialogState";
 
@@ -435,6 +436,20 @@ export function buildCutSection(
     const bit = reliefBit();
     const r = cuspReadout(bit, state.rasterLineInterval);
     const pct = `${(r.fraction * 100).toFixed(0)}% of ⌀${lenU(bit.diameter, doc)}`;
+    // A flat tool has no flank, so the cusp between passes is genuinely zero —
+    // and printing "0.000" beside a 3D-finish stepover band reads as a perfect
+    // surface, which is the opposite of the truth. What it leaves on a curve is
+    // a FACET the width of the bit, and no cusp figure describes that. Only
+    // reachable since the steep pass began admitting an end mill.
+    if (state.toolType === "end-mill") {
+      cuspInp.value = "";
+      cuspInp.placeholder = "n/a for a flat bit";
+      cuspNoteSpan.textContent =
+        `${pct} — a flat bit leaves no cusp between passes, but it cannot follow a curve ` +
+        `either: it flats off anything rounder than its own face. It is here for the steep ` +
+        `contours, which it cuts square.`;
+      return;
+    }
     if (!r.overlapping) {
       // Not a large cusp — no cusp. Adjacent passes never touch, so what stands
       // between them is uncut stock at full height, and printing a number for it
@@ -484,8 +499,12 @@ export function buildCutSection(
   steepChk.checked = state.reliefSteepPass;
   steepChk.addEventListener("change", () => {
     state.reliefSteepPass = steepChk.checked;
+    // A flat end mill is only admissible WITH the contours, so turning them off
+    // has to take the tool with it — otherwise the dialog sits in a state the
+    // emitter skips, and the user sees an empty preview with no explanation.
+    updateReliefVisibility();
   });
-  const steepRow = dField("Contour the steep areas", steepChk);
+  const steepRow = dField(STEEP_PASS_LABEL, steepChk);
   steepRow.title =
     "A raster stepping across a near-vertical wall leaves ridges spaced by how far " +
     "the wall climbs in one stepover, so the cusp above is not what you get there. " +
@@ -999,11 +1018,14 @@ export function buildCutSection(
     // Image controls (invert / tone curve / estimate) belong to the relief finish.
     for (const r of [reliefInvRow, reliefGammaRow, reliefEstRow])
       r.style.display = isFinish ? "" : "none";
+    // The THIRD copy of this tool list, found only by driving the dialog: the
+    // emitter and the preview were deduped and this one still snapped the
+    // selection back, so a flat end mill was unreachable however the emitter was
+    // taught to accept it. One predicate, and it now knows about the steep pass —
+    // which is the whole condition on a flat tool.
     if (
       isFinish &&
-      state.toolType !== "ball-nose" &&
-      state.toolType !== "v-bit" &&
-      state.toolType !== "tapered-ball-nose"
+      !reliefToolSupported({ toolType: state.toolType, reliefSteepPass: state.reliefSteepPass })
     ) {
       events.emitSetToolType("ball-nose");
     }

@@ -480,7 +480,7 @@ function rasterizeOp(
         // Relief needs a depth-shaping bit, or a laser which we simulate with a
         // fake depth. The SAME predicate the emitter screens on — previewing a
         // carve the program then refuses is the divergence this guards.
-        if (reliefToolSupported(op.toolType) || isLaser)
+        if (reliefToolSupported(op) || isLaser)
           rasRelief(ent, op, doc, stamp, stockT, isLaser);
       } else if (ent instanceof LineEntity)
         sweepPolyline(op, data, gridW, gridH, stockT, [ent.a, ent.b], false, stamp, stepR);
