@@ -24,20 +24,26 @@ import { signedArea } from "../src/cam/offset";
 import { generateGCode } from "../src/cam/gcode";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity, TextEntity } from "../src/model/entities";
-import type { CAMOperation } from "../src/cam/types";
+import { regionRefBaseId, type CAMOperation } from "../src/cam/types";
 import type { Vec2 } from "../src/core/vec2";
 
 let fontId: string;
+let boldFontId: string;
 
-beforeAll(async () => {
+const loadWoff = async (file: string) => {
   const here = dirname(fileURLToPath(import.meta.url));
-  const bytes = readFileSync(join(here, "..", "public", "fonts", "roboto-regular.woff"));
+  const bytes = readFileSync(join(here, "..", "public", "fonts", file));
   const fakeFile = {
-    name: "roboto.woff",
+    name: file,
     arrayBuffer: async () =>
       bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
   } as unknown as File;
-  ({ id: fontId } = await loadFromFile(fakeFile));
+  return (await loadFromFile(fakeFile)).id;
+};
+
+beforeAll(async () => {
+  fontId = await loadWoff("roboto-regular.woff");
+  boldFontId = await loadWoff("roboto-bold.woff");
 });
 
 const area = (ring: Vec2[]) => Math.abs(signedArea(ring));
@@ -312,5 +318,77 @@ describe("region picking inside live text", () => {
     const after = resolveRegion(ref, collectClosedLoops(doc.entities));
     expect(after).not.toBeNull();
     expect(areaOf((after as NonNullable<typeof after>).outer)).toBeCloseTo(wantArea, 3);
+  });
+
+  // Every check above uses Roboto Regular. The key is derived from whatever
+  // contours `textToContours` produces, so it should not care which face — but
+  // "should not" is the kind of claim that has already been wrong once here, so
+  // the second bundled face gets driven too. Bold matters specifically because
+  // its strokes are thicker: counters are smaller and sit closer to their outer
+  // contour, which is exactly where a centroid-only key would collide.
+  it("holds for a second font face", () => {
+    const doc = new CADDocument({ width: 300, height: 150 });
+    doc.add(new TextEntity("Hello", boldFontId, 40, { x: 20, y: 60 }));
+    const loops = collectClosedLoops(doc.entities);
+    expect(loops.length).toBeGreaterThan(5);
+
+    // Distinct identity for every contour, and one entity id across all of them.
+    expect(new Set(loops.flatMap((l) => l.ids)).size).toBe(1);
+    expect(new Set(loops.map((l) => l.sub)).size).toBe(loops.length);
+    expect(loops.every((l) => l.sub !== undefined)).toBe(true);
+
+    // Each counter still round-trips to the face that was picked.
+    const counters = loops.filter((inner) =>
+      loops.some((o) => o !== inner && pointInPolygon(inner.verts[0], o.verts)),
+    );
+    expect(counters.length).toBeGreaterThanOrEqual(2); // e and o
+    for (const cnt of counters) {
+      const p = interiorPoint(cnt.verts) as Vec2;
+      const live = regionAtPoint(p, loops);
+      const ref = refAtPoint(p, loops) as NonNullable<ReturnType<typeof refAtPoint>>;
+      const resolved = resolveRegion(ref, loops);
+      expect(resolved).not.toBeNull();
+      expect(area((resolved as NonNullable<typeof resolved>).outer)).toBeCloseTo(
+        area((live as NonNullable<typeof live>).outer),
+        3,
+      );
+    }
+  });
+
+  it("does not confuse two text entities carrying the same string", () => {
+    // Same string, same size, two faces, set apart so the flood fill is
+    // unambiguous. `sub` is only unique WITHIN an entity — the entity id in front
+    // of it is what separates these — so this is the case that would break if the
+    // key were ever used without its id.
+    const doc = new CADDocument({ width: 400, height: 150 });
+    const a = doc.add(new TextEntity("Hello", fontId, 40, { x: 20, y: 60 })) as TextEntity;
+    const b = doc.add(new TextEntity("Hello", boldFontId, 40, { x: 220, y: 60 })) as TextEntity;
+    const loops = collectClosedLoops(doc.entities);
+
+    expect(new Set(loops.map((l) => `${l.ids[0]}#${l.sub}`)).size).toBe(loops.length);
+    expect(loops.some((l) => l.ids[0] === a.id)).toBe(true);
+    expect(loops.some((l) => l.ids[0] === b.id)).toBe(true);
+
+    // Pick a counter in each, and check each ref names only its own entity and
+    // resolves to the face that was picked.
+    for (const t of [a, b]) {
+      const mine = loops.filter((l) => l.ids[0] === t.id);
+      const counter = mine.find((l) =>
+        mine.some((o) => o !== l && pointInPolygon(l.verts[0], o.verts)),
+      ) as (typeof loops)[number];
+      expect(counter).toBeDefined();
+
+      const p = interiorPoint(counter.verts) as Vec2;
+      const live = regionAtPoint(p, loops);
+      const ref = refAtPoint(p, loops) as NonNullable<ReturnType<typeof refAtPoint>>;
+      for (const id of ref.containingLoops.flat()) expect(regionRefBaseId(id)).toBe(t.id);
+
+      const resolved = resolveRegion(ref, loops);
+      expect(resolved).not.toBeNull();
+      expect(area((resolved as NonNullable<typeof resolved>).outer)).toBeCloseTo(
+        area((live as NonNullable<typeof live>).outer),
+        3,
+      );
+    }
   });
 });
