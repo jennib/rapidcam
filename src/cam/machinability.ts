@@ -103,12 +103,20 @@ function significantPieces(pieces: Vec2[][], r: number): { count: number; area: 
 /** One independent boundary of an op's nominal cut geometry: a NonZero path
  *  set (profile loop, or pocket outer + holes) plus the entity ids that form
  *  it — carried through so findings can highlight the offending geometry. */
-interface NominalSet {
+export interface NominalSet {
   paths: Vec2[][];
   ids: string[];
 }
 
-function nominalSets(doc: CADDocument, op: CAMOperation): NominalSet[] {
+/**
+ * The nominal cut geometry of an operation — the shape before any tool offset.
+ *
+ * Exported because `cam/lint.ts`'s profile-collision check needs the SAME answer
+ * to "what does this op cut around" that the reachability checks here use. Two
+ * derivations of that would drift, and the one that drifted would either miss a
+ * collision or invent one.
+ */
+export function nominalSets(doc: CADDocument, op: CAMOperation): NominalSet[] {
   const allLoops = collectClosedLoops(doc.entities);
 
   if (op.type === "pocket" && op.regions?.length) {

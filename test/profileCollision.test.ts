@@ -1,0 +1,139 @@
+/**
+ * Issue #27: an outside profile cuts BESIDE the part, so it destroys material a
+ * full tool diameter past the drawn line. Nest two parts closer than that and
+ * cutting the first machines the edge off the second — both toolpaths valid,
+ * program posts clean, loss visible only on the finished parts.
+ *
+ * The tests that matter here are the ones that must NOT fire. A collision check
+ * that reports every drilled plate gets switched off, and then it guards
+ * nothing; so the hole-in-a-part case and the comfortably-spaced case carry as
+ * much weight as the gouge itself.
+ */
+import { test, expect } from "vitest";
+import { CADDocument } from "../src/model/document";
+import { RectEntity, CircleEntity } from "../src/model/entities";
+import { type CAMOperation, DEFAULTS } from "../src/cam/types";
+import { buildLintContext, lintGCode } from "../src/cam/lint";
+
+function profileOp(entityIds: string[], diameter: number, over: Partial<CAMOperation> = {}) {
+  return {
+    ...DEFAULTS,
+    id: "op-collide",
+    name: "Cutout",
+    type: "profile",
+    entityIds,
+    side: "outside",
+    diameter,
+    depth: -5,
+    ...over,
+  } as CAMOperation;
+}
+
+/** Two 30mm squares whose facing edges are `gap` apart. */
+function twoSquares(gap: number): { doc: CADDocument; a: RectEntity; b: RectEntity } {
+  const doc = new CADDocument({ width: 400, height: 400 });
+  doc.stockThickness = 12;
+  const a = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 50, y: 50 }));
+  const b = doc.add(
+    new RectEntity({ x: 50 + gap, y: 20 }, { x: 50 + gap + 30, y: 50 }),
+  );
+  return { doc, a, b };
+}
+
+const collisions = (doc: CADDocument) =>
+  lintGCode("", buildLintContext(doc)).filter((f) => f.code === "profile-collision");
+
+test("an outside profile whose cutter reaches the neighbour is an error", () => {
+  // ⌀6 tool: the cut reaches 2·r = 6mm beyond the outline. A 4mm gap is inside that.
+  const { doc, a, b } = twoSquares(4);
+  doc.operations.push(profileOp([a.id], 6));
+
+  const found = collisions(doc);
+  expect(found).toHaveLength(1);
+  expect(found[0].severity).toBe("error");
+  // Both sides of the collision are highlighted, not just the op's own part.
+  expect(found[0].entityIds).toEqual(expect.arrayContaining([a.id, b.id]));
+  // The advice carries the two numbers that let you fix it without guessing.
+  // 6.2, not 6: the ROUGHING lap is offset by toolR + finishAllowance and the
+  // cutter sweeps its radius around that, so the far edge sits at
+  // 2·toolR + allowance. Pinning the .2 keeps the allowance inside the reach —
+  // dropping it would under-report every roughed profile by exactly that much.
+  expect(found[0].message).toContain("6.2mm of clearance");
+  expect(found[0].message).toContain("has 4mm");
+});
+
+test("the finish allowance is part of the reach, not a rounding detail", () => {
+  // Same tool, same parts, allowance the only variable: a 6.5mm gap clears a
+  // ⌀6 cut with no allowance (reach 6) and not one leaving 1mm on the wall
+  // (reach 7). This is the assertion above stated as a difference, so it cannot
+  // pass on a check that ignores the allowance and happens to round to 6.2.
+  const clean = twoSquares(6.5);
+  clean.doc.operations.push(profileOp([clean.a.id], 6, { finishAllowance: 0 }));
+  expect(collisions(clean.doc)).toHaveLength(0);
+
+  const roughed = twoSquares(6.5);
+  roughed.doc.operations.push(profileOp([roughed.a.id], 6, { finishAllowance: 1 }));
+  expect(collisions(roughed.doc)).toHaveLength(1);
+});
+
+test("NEGATIVE CONTROL: the same parts spaced clear of the cutter pass", () => {
+  const { doc, a } = twoSquares(20);
+  doc.operations.push(profileOp([a.id], 6));
+  expect(collisions(doc)).toHaveLength(0);
+});
+
+test("the gap that matters is the CUTTER's reach, not the tool radius", () => {
+  // 4mm gap clears a ⌀3 tool (reach 3mm) and not a ⌀6 (reach 6mm). Same geometry,
+  // so this isolates the tool as the variable and pins the factor at 2·r — a
+  // check written against radius alone would pass both and miss half of every gouge.
+  const near = twoSquares(4);
+  near.doc.operations.push(profileOp([near.a.id], 3));
+  expect(collisions(near.doc)).toHaveLength(0);
+
+  const wide = twoSquares(4);
+  wide.doc.operations.push(profileOp([wide.a.id], 6));
+  expect(collisions(wide.doc)).toHaveLength(1);
+});
+
+test("a hole INSIDE the part is not a victim of the part's own outside profile", () => {
+  // The false positive that would make this check useless: every plate with a
+  // drilled hole. The hole sits in the hollow the swept band excludes, so
+  // subtracting the nominal outline is what makes this pass.
+  const doc = new CADDocument({ width: 400, height: 400 });
+  doc.stockThickness = 12;
+  const plate = doc.add(new RectEntity({ x: 50, y: 50 }, { x: 110, y: 110 }));
+  doc.add(new CircleEntity({ x: 80, y: 80 }, 5));
+  doc.operations.push(profileOp([plate.id], 6));
+
+  expect(collisions(doc)).toHaveLength(0);
+});
+
+test("a hidden neighbour is not a victim — hidden geometry is not cut", () => {
+  // machinable.ts's rule, the AutoCAD one: a layer that is off does not plot.
+  // Nothing is standing there to damage, only stock.
+  const { doc, a, b } = twoSquares(4);
+  b.visible = false;
+  doc.operations.push(profileOp([a.id], 6));
+  expect(collisions(doc)).toHaveLength(0);
+
+  // Positive control on the mechanism: the SAME geometry visible does fire, so
+  // the pass above is the visibility rule and not a broken fixture.
+  b.visible = true;
+  expect(collisions(doc)).toHaveLength(1);
+});
+
+test("an inside profile sweeps inward, and is judged against what is inside", () => {
+  // A ring cut on the inside of a big square: the cutter sweeps into the middle,
+  // so a small part parked there is at risk, and one outside the square is not.
+  const doc = new CADDocument({ width: 400, height: 400 });
+  doc.stockThickness = 12;
+  const frame = doc.add(new RectEntity({ x: 40, y: 40 }, { x: 120, y: 120 }));
+  const inner = doc.add(new CircleEntity({ x: 80, y: 46 }, 3)); // near the inside edge
+  const outside = doc.add(new CircleEntity({ x: 80, y: 150 }, 3)); // clear of the frame
+  doc.operations.push(profileOp([frame.id], 6, { side: "inside" }));
+
+  const found = collisions(doc);
+  expect(found).toHaveLength(1);
+  expect(found[0].entityIds).toEqual(expect.arrayContaining([frame.id, inner.id]));
+  expect(found[0].entityIds).not.toContain(outside.id);
+});

@@ -34,7 +34,10 @@ import { hiddenOpEntityIds, isMachinable } from "./machinable";
 import { reliefImageIds, sharedReliefImageIds } from "./reliefOps";
 import { reliefFinishRemaining } from "./rest";
 import { DEFAULT_STANDING_TAB, standingTabWidth, tabWidthFor } from "./tabs";
-import { checkMachinability } from "./machinability";
+import { checkMachinability, nominalSets } from "./machinability";
+import { collectClosedLoops } from "./loops";
+import { intersectPolygonSets, offsetPolygons, signedArea, subtractPolygonSets } from "./offset";
+import type { Vec2 } from "../core/vec2";
 import { type OpFloor, opStockFloors } from "./stockRasterizer";
 
 export type LintSeverity = "error" | "warning";
@@ -1214,6 +1217,147 @@ function checkAirCut(doc: CADDocument, floors: Map<string, OpFloor>): LintFindin
   return out;
 }
 
+/** Round joins, with the arc tolerance machinability.ts settled on — a cutter's
+ *  sweep IS a disc, so a mitered corner would claim reach into a sharp point. */
+const SWEEP_ROUND = { join: "round", arcTolerance: 0.02 } as const;
+
+/** Ignore an overlap smaller than this (mm²). Parts nested exactly a tool
+ *  diameter apart touch along a line, and clipper returns hairline slivers for
+ *  that rather than nothing; a real gouge is orders of magnitude bigger. */
+const SWEEP_TOUCH_AREA = 0.01;
+
+const polyArea = (p: Vec2[]): number => Math.abs(signedArea(p));
+
+/**
+ * How much clearance `victim` actually has from `paths` — the smallest offset of
+ * `paths` (outward when `sign` is 1, inward when −1) that first overlaps it,
+ * found by bisection over the same offset arithmetic the cut itself uses.
+ *
+ * A nearest-vertex distance would be cheaper and wrong: it reads a concave
+ * neighbour as further away than the cutter's disc can actually reach into it,
+ * which is the direction that under-reports a gouge.
+ */
+function clearanceTo(paths: Vec2[][], victim: Vec2[], sign: 1 | -1, reach: number): number {
+  const overlaps = (d: number): boolean => {
+    if (d <= 0) return false;
+    const band =
+      sign === 1
+        ? subtractPolygonSets(offsetPolygons(paths, d, SWEEP_ROUND), paths)
+        : subtractPolygonSets(paths, offsetPolygons(paths, -d, SWEEP_ROUND));
+    if (band.length === 0) return false;
+    const hit = intersectPolygonSets(band, [victim]);
+    return hit.reduce((a, p) => a + polyArea(p), 0) > SWEEP_TOUCH_AREA;
+  };
+  let lo = 0;
+  let hi = reach;
+  for (let i = 0; i < 12; i++) {
+    const mid = (lo + hi) / 2;
+    if (overlaps(mid)) hi = mid;
+    else lo = mid;
+  }
+  return lo;
+}
+
+/**
+ * ERROR: a profile cut whose cutter sweeps through OTHER geometry.
+ *
+ * An outside profile is cut with the tool *beside* the part, so the material it
+ * destroys extends a full tool diameter beyond the line you drew. Nest two parts
+ * closer than that and cutting the first one machines away the edge of the
+ * second — both are in the program, both look right in preview, and the loss is
+ * only visible on the finished parts. This is the fault in issue #27.
+ *
+ * The swept region is derived, not approximated. `profilePolygon` puts the
+ * centreline at `sideSign * (toolR + allowance)` and the cutter sweeps its own
+ * radius around that, so the far edge of the cut sits `2 * toolR + allowance`
+ * from the nominal outline. The band between the outline and that edge is what
+ * the tool actually removes:
+ *
+ *     outside:  inflate(nominal, d) − nominal
+ *     inside:   nominal − inflate(nominal, −d)          d = 2·toolR + allowance
+ *
+ * Subtracting `nominal` is what stops a hole *inside* the part being reported as
+ * a victim of the part's own outside profile — it sits in the hollow, not in the
+ * band. Getting this wrong makes the check fire on every drilled plate.
+ *
+ * Victims come from {@link ../cam/machinable.isMachinable}: hidden geometry is
+ * not cut, so there is no part standing there to damage — only stock — and
+ * warning about it would contradict the rule the rest of CAM follows. The op's
+ * own geometry comes from {@link ../cam/machinability.nominalSets}, the same
+ * derivation the reachability checks use, so the two cannot disagree about what
+ * an op cuts around.
+ *
+ * Milling only. A laser's kerf is a tenth of a millimetre, so parts would have
+ * to be nested essentially touching before the beam width alone destroyed a
+ * neighbour; the real hazard there is heat, which this models nothing about.
+ */
+function checkProfileCollision(doc: CADDocument): LintFinding[] {
+  const machinable = doc.entities.filter((e) => isMachinable(doc, e));
+  const victims = collectClosedLoops(machinable);
+  if (victims.length === 0) return [];
+  const liveIds = new Set(machinable.map((e) => e.id));
+
+  const problems: string[] = [];
+  const ids = new Set<string>();
+
+  for (const op of doc.operations) {
+    if (op.type !== "profile") continue;
+    // No machinable target = no toolpath emitted at all, so nothing sweeps.
+    // `checkHiddenGeometry` is what reports that, and reporting a collision for
+    // a cut that does not exist would be a second, misleading voice.
+    if (!op.entityIds.some((id) => liveIds.has(id))) continue;
+
+    const eff = resolveOpTool(op, doc.tools);
+    const toolR = eff.diameter / 2;
+    if (!(toolR > 0)) continue;
+    const reach = 2 * toolR + Math.max(0, op.finishAllowance ?? 0);
+
+    for (const set of nominalSets(doc, op)) {
+      const own = new Set(set.ids);
+      const swept =
+        op.side === "outside"
+          ? subtractPolygonSets(offsetPolygons(set.paths, reach, SWEEP_ROUND), set.paths)
+          : subtractPolygonSets(set.paths, offsetPolygons(set.paths, -reach, SWEEP_ROUND));
+      if (swept.length === 0) continue;
+
+      for (const v of victims) {
+        if (v.ids.some((id) => own.has(id))) continue; // the op's own geometry
+        const hit = intersectPolygonSets(swept, [v.verts]);
+        const area = hit.reduce((a, p) => a + polyArea(p), 0);
+        if (area <= SWEEP_TOUCH_AREA) continue;
+        // The clearance the victim actually has: the smallest inflation of the
+        // nominal outline that first touches it. Bisected rather than measured
+        // point-to-point, so it is the same offset arithmetic the cut uses and
+        // stays right for a concave neighbour a nearest-vertex distance would
+        // read too generously.
+        const gap = clearanceTo(set.paths, v.verts, op.side === "outside" ? 1 : -1, reach);
+        const names = v.ids.map((id) => doc.entities.find((e) => e.id === id)?.type ?? id);
+        problems.push(
+          `"${op.name}" (⌀${r(eff.diameter)}mm, ${op.side}) sweeps through ${names.join(", ")}, ` +
+            `which needs ${r(reach)}mm of clearance from that outline and has ${r(gap)}mm`,
+        );
+        for (const id of set.ids) ids.add(id);
+        for (const id of v.ids) ids.add(id);
+      }
+    }
+  }
+  if (problems.length === 0) return [];
+
+  return [
+    {
+      code: "profile-collision",
+      severity: "error",
+      message:
+        `${problems.join("; ")}. An outside profile cuts BESIDE the part, so it removes ` +
+        `material a full tool diameter past the line you drew — the neighbouring geometry ` +
+        `is machined away while the program posts clean and the preview looks right. ` +
+        `Space the geometry to the clearance named above, cut the parts in separate ` +
+        `setups, or profile with a smaller tool.`,
+      entityIds: [...ids],
+    },
+  ];
+}
+
 export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
   const moves = parseMoves(gcode, ctx.zTop);
   const findings: (LintFinding | null)[] = [];
@@ -1260,6 +1404,8 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
     // time — the offset just swallows narrow features). Needs the doc, so
     // hand-built contexts without one skip it.
     if (ctx.doc) findings.push(...checkMachinability(ctx.doc));
+    // Also document-level, and milling-only for the reason in its header.
+    if (ctx.doc) findings.push(...checkProfileCollision(ctx.doc));
   }
 
   const order: Record<LintSeverity, number> = { error: 0, warning: 1 };
