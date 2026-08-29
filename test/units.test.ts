@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  formatCanvasSize,
   formatFeed,
   formatInchFraction,
   formatLength,
@@ -84,5 +85,28 @@ describe("formatNativeLength (tool identity: native unit + fraction)", () => {
 
   it("falls back to a decimal for a non-nominal imperial value", () => {
     expect(formatNativeLength(5, "in")).toBe("0.197 in");
+  });
+});
+
+describe("formatCanvasSize (welcome-screen sheet summary)", () => {
+  // Regression: welcomeScreen.ts interpolated `canvas.width`/`canvas.height`
+  // straight into `${w} × ${h} ${unit}`. A canvas is stored in mm like all other
+  // geometry, so a file whose displayUnit is "in" rendered raw millimetres
+  // wearing an inch label — a 300×200 mm sheet read "300 × 200 in". No shipped
+  // example uses inches, so only the user's own Recents could show it.
+  it("converts to inches instead of labelling millimetres as inches", () => {
+    expect(formatCanvasSize(300, 200, "in")).toBe("11.81 × 7.87 in");
+  });
+
+  // Positive control: the mm path must still render, so the assertion above
+  // cannot pass by the formatter returning nothing.
+  it("leaves a millimetre sheet at its stored size", () => {
+    expect(formatCanvasSize(300, 200, "mm")).toBe("300 × 200 mm");
+  });
+
+  // The float that exposed the bug: examples/tumbler-wrap.rcam is 120 mm by
+  // π×80 mm of wrap, and stored the full 251.32741228718345.
+  it("rounds a wrapped rotary sheet to whole millimetres", () => {
+    expect(formatCanvasSize(120, 251.32741228718345, "mm")).toBe("120 × 251 mm");
   });
 });

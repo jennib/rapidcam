@@ -3,6 +3,16 @@ import { getExamples, type ExampleEntry } from "../io/examples";
 import { renderThumbnailSvg } from "./entityThumbnail";
 import { getDraftMeta } from "../io/draftStore";
 import { registerModal } from "./modal";
+import { formatCanvasSize, type Unit } from "../core/units";
+
+/**
+ * A persisted `displayUnit` is typed `string` (see fileio's RcamFile), so narrow
+ * it rather than casting: anything that isn't "in" renders as mm, which is what
+ * the geometry actually is.
+ */
+function unitOf(displayUnit: string | undefined): Unit {
+  return displayUnit === "in" ? "in" : "mm";
+}
 
 function formatRelativeTime(timestamp: number): string {
   const diff = Date.now() - timestamp;
@@ -245,10 +255,11 @@ export function showWelcomeScreen(
 
       const meta = document.createElement("div");
       meta.className = "welcome-recent-meta";
-      const w = r.data.canvas.width;
-      const h = r.data.canvas.height;
-      const unit = r.data.displayUnit || "mm";
-      meta.textContent = `${w} × ${h} ${unit}`;
+      meta.textContent = formatCanvasSize(
+        r.data.canvas.width,
+        r.data.canvas.height,
+        unitOf(r.data.displayUnit),
+      );
 
       item.appendChild(header);
       item.appendChild(meta);
@@ -296,14 +307,14 @@ export function showWelcomeScreen(
 
       const meta = document.createElement("div");
       meta.className = "welcome-example-meta";
-      const w = ex.file.canvas.width;
-      const h = ex.file.canvas.height;
-      const unit = ex.file.displayUnit || "mm";
+      const size = formatCanvasSize(
+        ex.file.canvas.width,
+        ex.file.canvas.height,
+        unitOf(ex.file.displayUnit),
+      );
       const opCount = ex.file.operations?.length ?? 0;
       meta.textContent =
-        opCount > 0
-          ? `${w} × ${h} ${unit} · ${opCount} toolpath${opCount !== 1 ? "s" : ""}`
-          : `${w} × ${h} ${unit}`;
+        opCount > 0 ? `${size} · ${opCount} toolpath${opCount !== 1 ? "s" : ""}` : size;
       info.appendChild(meta);
       card.appendChild(info);
 
