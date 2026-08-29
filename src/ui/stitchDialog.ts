@@ -10,12 +10,16 @@ import type { CADDocument } from "../model/document";
 import { resolveOrigin } from "../model/document";
 import type { Bounds } from "../model/entities";
 import type { Vec2 } from "../core/vec2";
+import { getEmbedGcodeThumbnails } from "../core/prefs";
 import { planTiles } from "../cam/tiling";
 import { stitchGCode } from "../cam/stitch";
+import { formatThumbnailBlocks, insertThumbnailBlock } from "../cam/gcodeThumbnail";
 import type { RegistrationMode } from "../cam/registration";
 import { parseProgram, unsupportedMotions } from "../cam/gcodeMotion";
 import { programCutBounds } from "../cam/tileClip";
 import { zipStore } from "../io/zip";
+import { serializeDoc } from "../io/fileio";
+import { renderGcodeThumbnails } from "../io/gcodeThumbnailRender";
 import type { StitchPreview } from "../view/overlay";
 import { registerModal } from "./modal";
 import { toast } from "../ui/toast";
@@ -89,6 +93,17 @@ function downloadBlob(blob: Blob, filename: string): void {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/** The embedded `; thumbnail begin … end` block for a document, or "". */
+async function thumbnailBlock(doc: CADDocument): Promise<string> {
+  if (!getEmbedGcodeThumbnails()) return "";
+  try {
+    const payloads = await renderGcodeThumbnails(serializeDoc(doc, "thumbnail"));
+    return payloads && payloads.length > 0 ? formatThumbnailBlocks(payloads) : "";
+  } catch {
+    return "";
+  }
 }
 
 export function openStitchDialog(params: StitchDialogParams): void {
@@ -218,7 +233,7 @@ export function openStitchDialog(params: StitchDialogParams): void {
   });
   cancelBtn.addEventListener("click", finish);
 
-  exportBtn.addEventListener("click", () => {
+  exportBtn.addEventListener("click", async () => {
     const v = read();
     localStorage.setItem(STORE_KEY, JSON.stringify(v));
     const res = stitchGCode(gcode, {
@@ -231,20 +246,22 @@ export function openStitchDialog(params: StitchDialogParams): void {
       toast(res.warnings[0] ?? "Nothing to tile.");
       return;
     }
+    const block = await thumbnailBlock(doc);
+    const tiles = res.tiles.map((t) => ({ ...t, gcode: insertThumbnailBlock(t.gcode, block) }));
     if (v.output === "zip") {
-      const bytes = zipStore(res.tiles.map((t) => ({ name: `${t.name}.nc`, data: t.gcode })));
+      const bytes = zipStore(tiles.map((t) => ({ name: `${t.name}.nc`, data: t.gcode })));
       downloadBlob(
         new Blob([bytes as BlobPart], { type: "application/zip" }),
         `${baseName}_tiles.zip`,
       );
     } else {
-      for (const t of res.tiles)
+      for (const t of tiles)
         downloadBlob(new Blob([t.gcode], { type: "text/plain" }), `${t.name}.nc`);
     }
-    const tileWarn = res.tiles.some((t) => t.warnings.length)
+    const tileWarn = tiles.some((t) => t.warnings.length)
       ? " (some paths vary in Z — check seam entries)"
       : "";
-    toast(`Exported ${res.tiles.length} tile${res.tiles.length > 1 ? "s" : ""}${tileWarn}.`);
+    toast(`Exported ${tiles.length} tile${tiles.length > 1 ? "s" : ""}${tileWarn}.`);
     finish();
   });
 

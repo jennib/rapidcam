@@ -49,6 +49,8 @@ export const StorageKeys = {
   gcodeCustomStart: "rapidcam:gcode:customStart",
   /** Custom G-code program-end snippet. */
   gcodeCustomEnd: "rapidcam:gcode:customEnd",
+  /** Whether exported G-code embeds a PNG part preview (`; thumbnail begin`). */
+  gcodeEmbedThumbnails: "rapidcam:gcode:embedThumbnails",
   /** Whether the machine has coolant (gates M7/M8 emission). */
   machineHasCoolant: "rapidcam:machine:hasCoolant",
   /** Recently opened project list. */

@@ -7,6 +7,7 @@ import { track } from "../../analytics";
 import { formatExportName, timeStamp } from "../../cam/exportName";
 import { opFace } from "../../cam/flip";
 import { type GCodeOptions, generateGCode } from "../../cam/gcode";
+import { formatThumbnailBlocks, insertThumbnailBlock } from "../../cam/gcodeThumbnail";
 import {
   generateFlipProgramsInWorker,
   generateGCodeInWorker,
@@ -22,6 +23,7 @@ import {
   getArcTolerance,
   getBed,
   getCustomGcode,
+  getEmbedGcodeThumbnails,
   getGsenderUrl,
   getHasToolChanger,
   getMachineHasCoolant,
@@ -34,6 +36,8 @@ import { openInGeditor } from "../../io/geditor";
 import { sendToGsender } from "../../io/gsender";
 import { sendToNcsender } from "../../io/ncsender";
 import { zipStore } from "../../io/zip";
+import { serializeDoc } from "../../io/fileio";
+import { renderGcodeThumbnails } from "../../io/gcodeThumbnailRender";
 import type { CADDocument } from "../../model/document";
 import { stockFootprint } from "../../model/document";
 import { TextEntity } from "../../model/entities";
@@ -168,6 +172,7 @@ export class CamExportService {
     } else {
       gcode = await this.generateProgram(this.doc.operations);
     }
+    gcode = await this.thumbnailed(gcode);
     // The export preview is the confirm-before-you-cut screen: a backplot, the
     // run-time estimate, the job summary, and the pre-flight findings in one place,
     // with Export / Cancel. It replaces the plain pre-flight confirm on this path.
@@ -209,7 +214,7 @@ export class CamExportService {
     const gcode = await this.generateProgram(ops);
     if (!(await this.preflight(gcode))) return;
     track("gcode_generated", { operation_count: ops.length, subset: true });
-    const file = this.download(gcode, this.exportName(`selected-${ops.length}`));
+    const file = this.download(await this.thumbnailed(gcode), this.exportName(`selected-${ops.length}`));
     toast(
       `Exported ${ops.length} selected toolpath${ops.length > 1 ? "s" : ""}${this.depthSummary(ops)} → ${file}`,
     );
@@ -227,7 +232,7 @@ export class CamExportService {
     if (!(await this.preflight(code))) return;
     // Prefix with the toolpath's 1-based list position so two same-named ops
     // (e.g. several "Pocket"s) get distinct, order-matching filenames.
-    const file = this.download(code, this.exportName(`op${index + 1}-${op.name}`));
+    const file = this.download(await this.thumbnailed(code), this.exportName(`op${index + 1}-${op.name}`));
     toast(`Exported "${op.name}" → ${file}`);
   }
 
@@ -266,13 +271,15 @@ export class CamExportService {
       });
       if (!proceed) return;
     }
+    const gcodeA = await this.thumbnailed(sideA);
+    const gcodeB = await this.thumbnailed(sideB);
     // Side A may bore the registration pins past the stock bottom by design —
     // allow that depth rather than failing pre-flight on it.
     if (
-      !(await this.preflight(sideA, hasPins ? { extraDepthBelowBottom: flip.pinDepth } : undefined))
+      !(await this.preflight(gcodeA, hasPins ? { extraDepthBelowBottom: flip.pinDepth } : undefined))
     )
       return;
-    if (!(await this.preflight(sideB))) return;
+    if (!(await this.preflight(gcodeB))) return;
     track("gcode_generated", { operation_count: this.doc.operations.length, flip: true });
     const project = this.projectName();
     const stamp = timeStamp();
@@ -280,8 +287,8 @@ export class CamExportService {
     const nameB = formatExportName({ project, scope: "sideB", stamp });
     const zipName = formatExportName({ project, scope: "two-sided", stamp, ext: "zip" });
     const bytes = zipStore([
-      { name: nameA, data: sideA },
-      { name: nameB, data: sideB },
+      { name: nameA, data: gcodeA },
+      { name: nameB, data: gcodeB },
     ]);
     const blob = new Blob([bytes as BlobPart], { type: "application/zip" });
     const url = URL.createObjectURL(blob);
@@ -307,15 +314,17 @@ export class CamExportService {
     const { female, male } = await generateInlayProgramsInWorker(this.doc, ops, this.gcodeOpts());
     if (!(await this.preflight(female))) return;
     if (!(await this.preflight(male))) return;
+    const a = await this.thumbnailed(female);
+    const b = await this.thumbnailed(male);
     track("gcode_generated", { operation_count: ops.length, inlay: true });
     const project = this.projectName();
     const stamp = timeStamp();
     const zipName = formatExportName({ project, scope, stamp, ext: "zip" });
     this.downloadPair(
       formatExportName({ project, scope: `${scope}-female`, stamp }),
-      female,
+      a,
       formatExportName({ project, scope: `${scope}-male`, stamp }),
-      male,
+      b,
       zipName,
       `Exported inlay pocket + plug → ${zipName}`,
     );
@@ -405,6 +414,7 @@ export class CamExportService {
     } else {
       gcode = await this.generateProgram(this.doc.operations);
     }
+    gcode = await this.thumbnailed(gcode);
     if (!(await this.preflight(gcode))) return;
 
     toast(app === "GEditor" ? "Opening GEditor…" : `Sending to ${app}…`);
@@ -464,10 +474,12 @@ export class CamExportService {
       });
       if (!proceed) return;
     }
+    const a = await this.thumbnailed(sideA);
+    const b = await this.thumbnailed(sideB);
     // Side A may bore the registration pins past the stock bottom by design —
     // allow that depth rather than failing pre-flight on it.
     if (
-      !(await this.preflight(sideA, hasPins ? { extraDepthBelowBottom: flip.pinDepth } : undefined))
+      !(await this.preflight(a, hasPins ? { extraDepthBelowBottom: flip.pinDepth } : undefined))
     )
       return;
 
@@ -478,7 +490,7 @@ export class CamExportService {
 
     toast(app === "GEditor" ? "Opening side A in GEditor…" : `Sending side A to ${app}…`);
 
-    const resA = await this.sendProgram(app, nameA, sideA);
+    const resA = await this.sendProgram(app, nameA, a);
 
     track("gcode_sent_machine", { app, ok: resA.ok, hint: resA.hint, flip: "A" });
     if (!resA.ok) {
@@ -522,10 +534,10 @@ export class CamExportService {
       );
       return;
     }
-    if (!(await this.preflight(sideB))) return;
+    if (!(await this.preflight(b))) return;
     toast(app === "GEditor" ? "Opening side B in GEditor…" : `Sending side B to ${app}…`);
 
-    const resB = await this.sendProgram(app, nameB, sideB);
+    const resB = await this.sendProgram(app, nameB, b);
 
     track("gcode_sent_machine", { app, ok: resB.ok, hint: resB.hint, flip: "B" });
     if (resB.ok) {
@@ -544,7 +556,7 @@ export class CamExportService {
       cancelLabel: "Close",
     });
     if (dl) {
-      const f = this.download(sideB, nameB);
+      const f = this.download(b, nameB);
       toast(`Exported → ${f}`);
     }
   }
@@ -557,6 +569,8 @@ export class CamExportService {
     );
     if (!(await this.preflight(female))) return;
     if (!(await this.preflight(male))) return;
+    const a = await this.thumbnailed(female);
+    const b = await this.thumbnailed(male);
 
     const project = this.projectName();
     const stamp = timeStamp();
@@ -564,7 +578,7 @@ export class CamExportService {
     const nameB = formatExportName({ project, scope: "inlay-male", stamp });
 
     toast(app === "GEditor" ? "Opening the pocket in GEditor…" : `Sending the pocket to ${app}…`);
-    const resA = await this.sendProgram(app, nameA, female);
+    const resA = await this.sendProgram(app, nameA, a);
     track("gcode_sent_machine", { app, ok: resA.ok, hint: resA.hint, inlay: "female" });
     if (!resA.ok) {
       const dl = await confirmDialog({
@@ -604,9 +618,9 @@ export class CamExportService {
       );
       return;
     }
-    if (!(await this.preflight(male))) return;
+    if (!(await this.preflight(b))) return;
     toast(app === "GEditor" ? "Opening the plug in GEditor…" : `Sending the plug to ${app}…`);
-    const resB = await this.sendProgram(app, nameB, male);
+    const resB = await this.sendProgram(app, nameB, b);
     track("gcode_sent_machine", { app, ok: resB.ok, hint: resB.hint, inlay: "male" });
     if (resB.ok) {
       if (app === "GEditor") {
@@ -624,7 +638,7 @@ export class CamExportService {
       cancelLabel: "Close",
     });
     if (dl) {
-      const f = this.download(male, nameB);
+      const f = this.download(b, nameB);
       toast(`Exported → ${f}`);
     }
   }
@@ -668,6 +682,24 @@ export class CamExportService {
     a.click();
     URL.revokeObjectURL(url);
     return filename;
+  }
+
+  /**
+   * Prepend the embedded `; thumbnail begin … end` preview to a finished
+   * program, unless the machine profile disables it. Thumbnails are comment
+   * lines, so the pre-flight lint, backplot and run-time estimate all ignore
+   * them — the reviewed program is byte-for-byte what downloads.
+   */
+  private async thumbnailed(gcode: string): Promise<string> {
+    if (!getEmbedGcodeThumbnails()) return gcode;
+    try {
+      const payloads = await renderGcodeThumbnails(serializeDoc(this.doc, "thumbnail"));
+      if (!payloads || payloads.length === 0) return gcode;
+      return insertThumbnailBlock(gcode, formatThumbnailBlocks(payloads));
+    } catch {
+      // A thumbnail is a nicety, never a reason to fail an export.
+      return gcode;
+    }
   }
 
   private depthSummary(ops: CAMOperation[]): string {
