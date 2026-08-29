@@ -29,6 +29,7 @@ const TOOL_CHANGER_KEY = StorageKeys.hasToolChanger;
 const ROTARY_AXIS_WORD_KEY = StorageKeys.rotaryAxisWord;
 const ARC_TOLERANCE_KEY = StorageKeys.rotaryArcTolerance;
 const BED_KEY = StorageKeys.machineBed;
+const THUMBNAILS_KEY = StorageKeys.gcodeEmbedThumbnails;
 
 /** Fallbacks when the profile has never been configured on this computer. */
 export const DEFAULT_POST_MILL = "linuxcnc";
@@ -234,6 +235,27 @@ export function setCustomGcode(g: CustomGcode): void {
     else localStorage.removeItem(START_KEY);
     if (end) localStorage.setItem(END_KEY, end);
     else localStorage.removeItem(END_KEY);
+  } catch {
+    /* private mode / storage disabled — preference simply doesn't persist */
+  }
+}
+
+/**
+ * Whether exported G-code carries an embedded PNG preview for OS file browsers.
+ * Default on — the thumbnail is inert comment lines, so a controller or sender
+ * that doesn't understand it just skips it.
+ */
+export function getEmbedGcodeThumbnails(): boolean {
+  try {
+    return localStorage.getItem(THUMBNAILS_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function setEmbedGcodeThumbnails(v: boolean): void {
+  try {
+    localStorage.setItem(THUMBNAILS_KEY, v ? "1" : "0");
   } catch {
     /* private mode / storage disabled — preference simply doesn't persist */
   }

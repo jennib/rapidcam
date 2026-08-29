@@ -13,6 +13,8 @@ import {
   setArcTolerance,
   getBed,
   setBed,
+  getEmbedGcodeThumbnails,
+  setEmbedGcodeThumbnails,
 } from "../core/prefs";
 import {
   type CADDocument,
@@ -107,6 +109,11 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     "Machine has coolant (show coolant options & emit M7/M8/M9)",
     coolantCheck,
   );
+
+  const thumbCheck = document.createElement("input");
+  thumbCheck.type = "checkbox";
+  thumbCheck.checked = getEmbedGcodeThumbnails();
+  const thumbRow = checkRow("Embed a part preview (thumbnail) in exported G-code", thumbCheck);
 
   // Travel envelope. BLANK MEANS UNSET and must stay usable — requiring a bed
   // size before you can draw is the setup friction this app avoids. When set it
@@ -384,6 +391,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     const bh = parseLength(bedYInput.value, du) ?? 0;
     setBed(bw > 0 && bh > 0 ? { width: bw, height: bh } : null);
     setMachineHasCoolant(coolantCheck.checked);
+    setEmbedGcodeThumbnails(thumbCheck.checked);
     setCustomGcode({ start: startArea.value, end: endArea.value });
     close();
     doc.emitChange();
@@ -399,6 +407,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     ppField,
     tcRow,
     coolantRow,
+    thumbRow,
     bedRowX,
     bedRowY,
     bedNote,

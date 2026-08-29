@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Embedded thumbnails in exported G-code.** Every `.nc` now begins with a
+  PrusaSlicer-compatible `; thumbnail begin … end` PNG preview (16×16 and
+  256×256), so exported files show a part preview in Windows Explorer
+  (PowerToys / slicer shell handler), macOS Finder (Quick Look) and Linux file
+  managers. Toggle it in Machine Settings.
+
 - **Tool library tracks each tool's native unit (metric or imperial).** Every
   tool now carries a `unit` (`"mm"` or `"in"`), so a `1/4"` end mill and a
   `3mm` ball nose can sit side by side and each still reads in its own unit.

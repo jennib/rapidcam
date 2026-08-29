@@ -649,6 +649,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       "g2",
       "g3",
       "arc fitting",
+      "thumbnail",
+      "file preview",
     ],
     sections: [
       {
@@ -666,6 +668,22 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         heading: "Arc Fitting (G2 / G3 Optimization)",
         body: "Instead of exporting thousands of tiny fragmented straight line segments (G1) that can cause controller stuttering, RapidCAM includes an intelligent Arc Fitting filter. It reconstructs smooth circular arcs (G2 clockwise / G3 counter-clockwise), reducing file size by up to 85% and producing glass-smooth cut contours.",
+      },
+      {
+        heading: "Embedded thumbnails in exported G-code",
+        body:
+          "Every exported .nc program embeds a small preview image of the part as G-code comment lines (; thumbnail begin … end) in the PrusaSlicer-compatible PNG format. OS file managers and slicers can display it; CNC senders (gSender, ncSender, GEditor) safely ignore it and draw their own toolpath. To see the thumbnails in your file browser:",
+        tips: [
+          "Windows: install a G-code thumbnail handler — PowerToys' File Explorer add-ons, or the preview handler that ships with PrusaSlicer / Bambu Studio / OrcaSlicer — then associate .nc with it (these handlers register .gcode by default).",
+          "macOS: install a G-code Quick Look generator (PrusaSlicer / Bambu Studio / OrcaSlicer ship one, or use a standalone .qlgenerator) and register it for .nc — Finder then shows the thumbnail in the preview pane (Space), gallery, and icon views.",
+          "Linux: install a G-code thumbnailer for your file manager (GNOME Files / Nautilus or Thunar) that reads the PrusaSlicer thumbnail block, and register it for .nc.",
+        ],
+        callout: {
+          type: "note",
+          title: "Safe everywhere",
+          text:
+            "The thumbnail is plain comment lines — every controller and sender skips it, so it never affects the cut.",
+        },
       },
       {
         heading: "G-Code Command Reference Cheat Sheet",
