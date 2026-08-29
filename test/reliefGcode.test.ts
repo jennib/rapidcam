@@ -142,10 +142,28 @@ test("relief: requires a depth-shaping bit (ball-nose / V-bit)", () => {
   const doc = new CADDocument({ width: 100, height: 100 });
   doc.add(new RasterImageEntity(id, { x: 0, y: 0 }, 10, 10, 0));
   const imgId = doc.entities.find((e) => e.type === "image")!.id;
-  expect(generateGCode([reliefOp([imgId], { toolType: "end-mill" })], doc)).toMatch(
-    /needs a ball-nose or V-bit/,
+  // A flat end mill on the RASTER ALONE: still skipped, and the message now says
+  // what to do about it rather than only declining. The reason is measured in
+  // reliefToolSupported — without the contours the program travels the floor
+  // across the part.
+  const flat = generateGCode([reliefOp([imgId], { toolType: "end-mill" })], doc);
+  expect(flat).toMatch(/flat end mill needs the steep contour pass/);
+  expect(zMoves(flat)).toEqual([]);
+
+  // ...and the steep pass admits it, because a constant-Z contour is a profile
+  // cut and a flat tool is the right bit for one. `zMoves` cannot see this — a
+  // contour sets Z once and then emits G1 X Y — so the skip note is the test.
+  const flatSteep = generateGCode(
+    [reliefOp([imgId], { toolType: "end-mill", reliefSteepPass: true })],
+    doc,
   );
-  expect(zMoves(generateGCode([reliefOp([imgId], { toolType: "end-mill" })], doc))).toEqual([]);
+  expect(flatSteep).not.toMatch(/needs the steep contour pass/);
+  expect(flatSteep).toMatch(/finishes the steep walls SQUARE/);
+
+  // A drill has no side cutting edge at all, and no flag rescues it.
+  expect(
+    generateGCode([reliefOp([imgId], { toolType: "drill", reliefSteepPass: true })], doc),
+  ).toMatch(/needs a ball-nose or V-bit/);
   // V-bit is accepted, but flagged as an engraving-like result (not a smooth relief).
   const vg = generateGCode([reliefOp([imgId], { toolType: "v-bit" })], doc);
   expect(zMoves(vg).length).toBeGreaterThan(0);

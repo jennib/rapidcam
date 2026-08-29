@@ -177,16 +177,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   this worse than not loading at all. Such shapes are now left out and counted
   in the load warning alongside the ones this version can't read.
 
-- **A relief refuses a flat end mill for a better-stated reason, and the preview
-  can no longer disagree with the program about it.** The message said only that
-  a flat bit "leaves blocky dots". The real cost is now named — a ball-nose
-  cannot cut an inside corner tighter than its own radius, so a vertical wall
-  keeps a fillet of that radius at its foot — and the refusal is backed by a
-  measurement (`scripts/vertical-wall-probe.ts`): a flat end mill let through
-  posts a program that travels the floor straight across the part. The emitter
-  and the 3-D preview screened on two hand-written tool lists that agreed only by
-  inspection; both now read one predicate, with a test that sweeps every tool
-  type and fails if the two ever part company.
+- **A relief can now be finished with a flat end mill, which cuts vertical walls
+  square.** A ball-nose is a hemisphere and cannot reach an inside corner tighter
+  than its own radius, so it leaves a fillet of that radius at the foot of every
+  wall however fine the sampling — a ⌀3 leaves 1.5 mm. A flat end mill cuts the
+  corner properly, and the steep contour pass is where it belongs, because a
+  constant-Z contour is a profile cut. It was previously refused outright.
+
+  The refusal was not baseless: on the raster alone a flat tool has no flank to
+  follow a curve with, and the program ends up travelling the floor straight
+  across the part. So the condition is the **pass**, not the bit — a flat end
+  mill is admitted once "steep pass" is on, and the message when it is off now
+  says so instead of just declining. Measured on a 20 mm box
+  (`scripts/vertical-wall-probe.ts`): with the steep pass on, a flat end mill and
+  a ball-nose both put 10,019 moves across 43 constant-Z levels on the wall; with
+  it off, neither puts any.
+
+  The emitter and the 3-D preview screened on two hand-written tool lists that
+  agreed only by inspection. Both now read one predicate, with a test sweeping
+  every tool type against both steep-pass settings that fails if they ever part
+  company.
 
 ### Added
 

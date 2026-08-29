@@ -1322,13 +1322,14 @@ function reliefImage(
   // the same truth rather than on what the op merely claims.
   const enc = reliefEncodingFor(ent, rawOp);
   const op = enc.op;
-  // One predicate, shared with the 3-D preview's own skip — see reliefToolSupported
-  // for what a flat end mill actually posts (it travels the floor across the part)
-  // and for what the ball-nose costs in exchange (a tool-radius fillet at the foot
-  // of every vertical wall).
-  if (!reliefToolSupported(op.toolType))
+  // One predicate, shared with the 3-D preview's own skip. A flat end mill is
+  // allowed once the steep pass is on — see reliefToolSupported for the measured
+  // reason it cannot work without it, and for the square corner it buys.
+  if (!reliefToolSupported(op))
     return [
-      `; NOTE: relief engrave needs a ball-nose or V-bit (got "${op.toolType}") — a flat end mill cannot follow a curved surface, and vertical walls come out with a ${n(op.diameter / 2)}mm fillet at the foot because a ball-nose cannot cut a corner tighter than its own radius; image ${ent.id} skipped`,
+      op.toolType === "end-mill"
+        ? `; NOTE: a flat end mill needs the steep contour pass — on the raster alone it cannot follow a curved surface and the program ends up travelling the floor across the part. Turn on "steep pass" and it cuts the walls square, without the ${n(op.diameter / 2)}mm fillet a ball-nose leaves at the foot of every wall; image ${ent.id} skipped`
+        : `; NOTE: relief engrave needs a ball-nose or V-bit (got "${op.toolType}") — a drill has no side cutting edge to shape a surface with; image ${ent.id} skipped`,
     ];
   const grid = getImageGrid(ent.imageId);
   if (!grid) return [`; NOTE: image (${ent.id}) pixels not loaded — skipped`];
@@ -1415,6 +1416,13 @@ function reliefImage(
     // "did what you asked" that is worse than refusing.
     lines.push(
       `; NOTE: halftone needs a V-bit (got "${op.toolType}") — ignored, carving an ordinary relief instead`,
+    );
+  } else if (op.toolType === "end-mill") {
+    // Allowed by the steep pass (see reliefToolSupported), and still worth
+    // naming: the contours cut the walls square, the raster between them is a
+    // flat tool on a curve. Same shape as the V-bit advisory below.
+    lines.push(
+      `; NOTE: a flat end mill finishes the steep walls SQUARE — no ${n(op.diameter / 2)}mm fillet at their foot — but leaves flat facets wherever the surface curves between them. A ball-nose is smoother on curves and rounds the corners.`,
     );
   } else if (op.toolType === "v-bit") {
     // Not halftoning: a V-bit cuts a cone per dot, not a smooth surface — fine

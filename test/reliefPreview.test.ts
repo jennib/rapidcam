@@ -242,33 +242,54 @@ test("relief preview: the depth the preview uses is the depth the emitter comman
  * list. Getting it wrong shows the user a carve the program refuses to cut — or,
  * worse, the reverse.
  */
-function programCarves(toolType: ToolType): boolean {
+const overrides = (toolType: ToolType, steep: boolean): Partial<CAMOperation> => ({
+  toolType,
+  reliefSteepPass: steep,
+  ...(toolType === "v-bit" ? { vAngle: 60 } : {}),
+});
+
+function programCarves(toolType: ToolType, steep: boolean): boolean {
   const id = solid(0);
   const doc = new CADDocument({ width: 60, height: 60 });
   doc.stockThickness = 10;
   doc.add(new RasterImageEntity(id, { x: 10, y: 10 }, 20, 20, 0));
-  const op = reliefOp([doc.entities.find((e) => e.type === "image")!.id], {
-    toolType,
-    ...(toolType === "v-bit" ? { vAngle: 60 } : {}),
-  });
-  return /G1 X-?[\d.]+ Y-?[\d.]+ Z/.test(generateGCode([op], doc));
+  const op = reliefOp([doc.entities.find((e) => e.type === "image")!.id], overrides(toolType, steep));
+  // Modal G-code: a constant-Z contour sets Z once and then emits G1 X Y with no
+  // Z word, so requiring Z on the same line misses every contour move.
+  return /^G1 (X|Y)-?[\d.]/m.test(generateGCode([op], doc));
 }
 
-test("preview and program agree on EVERY tool type, not just the one example", () => {
+test("preview and program agree on every tool type AND both steep-pass settings", () => {
   const tools: ToolType[] = ["ball-nose", "v-bit", "tapered-ball-nose", "end-mill", "drill"];
   for (const toolType of tools) {
-    const hm = setup(0, { toolType, ...(toolType === "v-bit" ? { vAngle: 60 } : {}) });
-    const previewCarves = hm.stockT - Math.min(...hm.data) > 1e-6;
+    for (const steep of [false, true]) {
+      const hm = setup(0, overrides(toolType, steep));
+      const previewCarves = hm.stockT - Math.min(...hm.data) > 1e-6;
+      const label = `${toolType} steep=${steep}`;
 
-    expect(previewCarves, `preview vs program disagree for ${toolType}`).toBe(
-      programCarves(toolType),
-    );
-    expect(previewCarves, `${toolType} does not match the shared predicate`).toBe(
-      reliefToolSupported(toolType),
-    );
+      expect(previewCarves, `preview vs program disagree for ${label}`).toBe(
+        programCarves(toolType, steep),
+      );
+      expect(previewCarves, `${label} does not match the shared predicate`).toBe(
+        reliefToolSupported({ toolType, reliefSteepPass: steep }),
+      );
+    }
   }
+});
 
-  // Positive control: this must not be passing because nothing ever carves.
-  expect(reliefToolSupported("ball-nose")).toBe(true);
-  expect(reliefToolSupported("end-mill")).toBe(false);
+test("a flat end mill is admitted by the steep pass, and only by it", () => {
+  // The whole point of the rule, stated as its own claim: the condition is the
+  // PASS, not the bit. On the raster alone a flat tool posts a program that
+  // travels the floor across the part; with the contours on it cuts the wall
+  // square. See reliefToolSupported for the measurement.
+  expect(reliefToolSupported({ toolType: "end-mill", reliefSteepPass: true })).toBe(true);
+  expect(reliefToolSupported({ toolType: "end-mill", reliefSteepPass: false })).toBe(false);
+  expect(reliefToolSupported({ toolType: "end-mill" })).toBe(false);
+
+  // A ball-nose does not depend on the pass, and a drill is refused either way —
+  // otherwise the test above could pass by making the flag decide everything.
+  for (const steep of [false, true]) {
+    expect(reliefToolSupported({ toolType: "ball-nose", reliefSteepPass: steep })).toBe(true);
+    expect(reliefToolSupported({ toolType: "drill", reliefSteepPass: steep })).toBe(false);
+  }
 });

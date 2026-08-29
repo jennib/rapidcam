@@ -63,23 +63,43 @@ export const HEIGHTFIELD_WHITE_THRESHOLD = 1.01;
  * inspection, which is this project's standing defect class; they now read the
  * one predicate.
  *
- * A flat end mill is excluded, and the reason is stronger than the "blocky dots"
- * the emitter's note gives. `scripts/vertical-wall-probe.ts` drives one through
- * `generateGCode` on a 20 mm box: the raster surrenders the part to the steep
- * split, the contours that should take it over produce nothing, and what is
- * posted travels the FLOOR straight across the box — 357 moves, not one of them
- * above the ground. It machines the part away. Until the steep pass can be given
- * its own flat tool (the right answer, and how commercial CAM does it), the
- * refusal is load-bearing rather than fussy.
+ * A flat end mill depends on the STEEP PASS, and this used to refuse it outright.
+ * Both halves are measured, on the same 20 mm box, by
+ * `scripts/vertical-wall-probe.ts`:
  *
- * What it costs is real and worth stating: a ball-nose cannot cut an inside
- * corner tighter than its own radius, so every vertical wall keeps a fillet of
- * that radius at its foot however fine the sampling. Measured at ⌀3: the path is
- * correct — the centre holds 1.55 mm clear against a 1.50 mm radius — and the
- * corner is still 1.5 mm round.
+ * | tool      | steep pass | wall moves | Z levels on the wall |
+ * |-----------|-----------|------------|----------------------|
+ * | ball-nose | off       |          0 |                    0 |
+ * | ball-nose | ON        |     10,019 |                   43 |
+ * | end-mill  | off       |          0 |                    0 |
+ * | end-mill  | ON        |     10,019 |                   43 |
+ *
+ * On the raster alone a flat tool has no flank to follow a curve with, the
+ * dilation erodes the field until the high ground is never reached, and the
+ * program travels the FLOOR across the part — 416 moves, not one above the
+ * ground. That is the failure the old blanket refusal was accidentally
+ * preventing, and it is real.
+ *
+ * With the steep pass on, the wall is finished by constant-Z contours, which is
+ * a profile cut — exactly where a flat tool belongs. It then cuts the square
+ * corner a ball-nose cannot: a hemisphere cannot reach an inside corner tighter
+ * than its own radius, so a ball-nose leaves a fillet of that radius at the foot
+ * of every wall however fine the sampling (⌀3 measured: the path is correct, the
+ * centre holds 1.55 mm clear against a 1.50 mm radius, and the corner is still
+ * 1.5 mm round).
+ *
+ * So the condition is the pass, not the bit. Refusing it outright made the
+ * decision for the user in the one case where the flat tool is the right answer.
  */
-export function reliefToolSupported(toolType: CAMOperation["toolType"]): boolean {
-  return toolType === "ball-nose" || toolType === "v-bit" || toolType === "tapered-ball-nose";
+export function reliefToolSupported(
+  op: Pick<CAMOperation, "toolType" | "reliefSteepPass">,
+): boolean {
+  const t = op.toolType;
+  if (t === "ball-nose" || t === "v-bit" || t === "tapered-ball-nose") return true;
+  // The steep contours are what make a flat tool work; without them it is the
+  // floor-traversing program above.
+  if (t === "end-mill") return op.reliefSteepPass === true;
+  return false; // a drill has no side cutting edge, so there is no relief at all
 }
 
 /**
