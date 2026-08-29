@@ -11,6 +11,8 @@ import { GENERATORS, regenerateFeature, runGenerator } from "../src/generators/i
 import { sketchPreviews } from "../src/generators/preview";
 import { Sketch } from "../src/generators/sketch";
 import { gear } from "../src/generators/gear";
+import { buildOp } from "../src/generators/suggestOps";
+import { PolylineEntity } from "../src/model/entities";
 
 test("box insert with createOps produces a through profile op and a groove pocket op", () => {
   const doc = new CADDocument({ width: 500, height: 500 });
@@ -223,4 +225,72 @@ test("laser box insert: the beam profile op has no tabs and an untouched feedrat
   const op = res.operations[0];
   expect(op.tabs).toBeUndefined();
   expect(op.feedrate).toBe(1000);
+});
+
+/**
+ * The silhouette cutout — an outline traced from an imported model, or from a
+ * picture — is the same operation a generator would have suggested, so it is
+ * built by the same function. These pin the seam that makes that true:
+ * `buildOp` takes the ids directly, because geometry already on the document
+ * has ids and no generator `Handle`s.
+ */
+test("buildOp: a cutout from bare entity ids gets the same tabbed through profile", () => {
+  const doc = new CADDocument({ width: 500, height: 500 });
+  const poly = doc.add(
+    new PolylineEntity(
+      [
+        { x: 0, y: 0 },
+        { x: 50, y: 0 },
+        { x: 50, y: 50 },
+        { x: 0, y: 50 },
+      ],
+      true,
+    ),
+  );
+
+  const op = buildOp(
+    doc,
+    { name: "Cutout — Profile (outside)", kind: "profile-outside", depth: "through" },
+    [poly.id],
+  );
+
+  expect(op).not.toBeNull();
+  expect(op!.type).toBe("profile");
+  expect(op!.side).toBe("outside");
+  expect(op!.entityIds).toEqual([poly.id]);
+  // "through" is the full stock, the same convention the cam bar's "⊥ stock" uses.
+  expect(op!.depth).toBe(-doc.stockThickness);
+  // The whole reason this shares the generator path: the tab rule is not
+  // restated here, so it cannot drift from the one generators get.
+  expect(op!.tabs?.enabled).toBe(true);
+  expect(op!.tabs?.strategy).toBe("spacing");
+  expect(op!.tabs?.width).toBe(tabWidthFor(op!.diameter));
+  expect(standingTabWidth(op!.tabs!.width, op!.diameter)).toBe(DEFAULT_STANDING_TAB);
+  expect(op!.tabs?.height).toBe(Math.min(2, doc.stockThickness / 2));
+});
+
+test("buildOp: a cutout on a laser document is a beam cut, with no spindle and no tabs", () => {
+  const doc = new CADDocument({ width: 500, height: 500 });
+  doc.machineKind = "laser";
+  const poly = doc.add(
+    new PolylineEntity(
+      [
+        { x: 0, y: 0 },
+        { x: 20, y: 0 },
+        { x: 20, y: 20 },
+      ],
+      true,
+    ),
+  );
+
+  const op = buildOp(doc, { name: "Cutout", kind: "profile-outside", depth: "through" }, [poly.id]);
+
+  expect(op).not.toBeNull();
+  expect(op!.type).toBe("profile");
+  expect(op!.diameter).toBe(0);
+  expect(op!.spindleSpeed).toBe(0);
+  expect(op!.laserPower).toBeGreaterThan(0);
+  // A beam has no flank to leave a tab standing with; the milling tab rule must
+  // not follow the op onto a laser.
+  expect(op!.tabs).toBeUndefined();
 });

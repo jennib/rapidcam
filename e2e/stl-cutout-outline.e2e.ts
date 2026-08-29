@@ -183,6 +183,25 @@ test("the Trace Outline dialog reaches the user, and every control has a box", a
     expect(box?.width ?? 0, `${label} has no width`).toBeGreaterThan(0);
   }
 
+  // The cutout checkbox is the newest control here, so it gets the same test:
+  // an imported model in outer mode arrives with it ticked, and it has a box.
+  const cutout = trace.locator("label", { hasText: "Also cut it out" }).locator("input");
+  await expect(cutout).toBeChecked();
+  expect((await cutout.boundingBox())?.width ?? 0, "cutout checkbox has no width").toBeGreaterThan(
+    0,
+  );
+
+  // Withdrawn where it would mean something else — "all contours" would cut every
+  // hole to the outside as well — and the tick survives the round trip, rather
+  // than the toolpath vanishing because the user looked at the other mode.
+  const modeSel = trace.locator("select").first();
+  await modeSel.selectOption("all");
+  await expect(cutout).toBeDisabled();
+  await expect(cutout).not.toBeChecked();
+  await modeSel.selectOption("outer");
+  await expect(cutout).toBeEnabled();
+  await expect(cutout).toBeChecked();
+
   // The stats line states what will be placed, in mm, before it is placed.
   await expect(trace.locator("div", { hasText: /closed loop/ }).first()).toContainText("mm");
 
@@ -194,4 +213,73 @@ test("the Trace Outline dialog reaches the user, and every control has a box", a
   expect(loops[0].closed).toBe(true);
   expect(loops[0].area).toBeGreaterThan(Math.PI * 400 * 0.9);
   expect(loops[0].area).toBeLessThan(1600 * 0.95);
+});
+
+/** Every CAM operation on the document, flattened to what a cutout must be. */
+async function operations(page: Page): Promise<
+  { type: string; side: string; depth: number; entityIds: string[]; tabs: boolean }[]
+> {
+  return page.evaluate(() => {
+    const doc = (window as { __app?: any }).__app.project.doc;
+    return doc.operations.map((o: any) => ({
+      type: o.type,
+      side: o.side,
+      depth: o.depth,
+      entityIds: o.entityIds,
+      tabs: !!o.tabs?.enabled,
+    }));
+  });
+}
+
+test("the traced perimeter arrives with the toolpath that cuts the part free", async ({ page }) => {
+  test.setTimeout(120_000);
+  await freshProject(page);
+
+  // The whole point of tracing a perimeter is parting the model off, and the
+  // import used to hand back an outline and a sentence telling the user to go
+  // and add the operation themselves.
+  await importSTL(page, Buffer.from(binarySTL(hemisphere(20, 48, 96))), "dome.stl");
+  const dialog = page.locator("#stl-backdrop");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("tabbed Profile cutout");
+  await dialog.getByRole("button", { name: "Place" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  const loops = await polylines(page);
+  expect(loops).toHaveLength(1);
+
+  const ops = await operations(page);
+  expect(ops).toHaveLength(1);
+  expect(ops[0].type).toBe("profile");
+  expect(ops[0].side).toBe("outside");
+  expect(ops[0].tabs).toBe(true);
+  // Through the stock, and cutting the traced outline — not the image entity,
+  // which is the other thing on the canvas and would carve the whole relief.
+  const stock = await page.evaluate(
+    () => (window as { __app?: any }).__app.project.doc.stockThickness,
+  );
+  expect(ops[0].depth).toBe(-stock);
+  const polyIds = await page.evaluate(() =>
+    (window as { __app?: any }).__app.project.doc.entities
+      .filter((e: any) => e.type === "polyline")
+      .map((e: any) => e.id),
+  );
+  expect(ops[0].entityIds).toEqual(polyIds);
+});
+
+test("a model with no perimeter gets no outline AND no cutout toolpath", async ({ page }) => {
+  test.setTimeout(120_000);
+  await freshProject(page);
+
+  // The positive control for the test above: with the option withdrawn, neither
+  // the geometry nor the operation may appear. Asserting only "no operations"
+  // would pass just as well if the feature had never been wired up at all.
+  await importSTL(page, Buffer.from(binarySTL(steppedBlock(40, 40, 5, 5))), "steps.stl");
+  const dialog = page.locator("#stl-backdrop");
+  await expect(dialog.locator('input[type="checkbox"]')).toBeDisabled();
+  await dialog.getByRole("button", { name: "Place" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  expect(await polylines(page)).toHaveLength(0);
+  expect(await operations(page)).toHaveLength(0);
 });

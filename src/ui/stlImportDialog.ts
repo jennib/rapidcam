@@ -227,8 +227,11 @@ export function openSTLImportDialog(
     outlineWrap.style.cursor = hasSil ? "pointer" : "default";
     outlineWrap.style.opacity = hasSil ? "1" : "0.5";
     outlineCb.checked = hasSil && wantOutline;
+    // Says what it now DOES, not what it prepares for. The outline was only ever
+    // traced so the part could be cut free, and the toast that followed it just
+    // named the operation the user then had to go and add by hand.
     outlineText.textContent = hasSil
-      ? "Trace the perimeter for a Profile cutout"
+      ? "Trace the perimeter and add a tabbed Profile cutout"
       : "This model fills its whole footprint — there is no perimeter to trace.";
 
     const zRange = hf.zMaxMM - hf.zMinMM;

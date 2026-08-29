@@ -2,6 +2,7 @@ import { track } from "../analytics";
 import { coverageSmoothingTolMM, traceImageOutline } from "../cam/imageTrace";
 import { hasSilhouette } from "../cam/stlHeightfield";
 import { isFontResolvable } from "../core/fontManager";
+import { buildOp } from "../generators/suggestOps";
 import {
   adjustGrey,
   decodeImageFile,
@@ -865,7 +866,7 @@ export class ProjectManager {
       // silhouette to find; it is still checked because the two decisions are made
       // in different files and only this one places geometry — and both now ask
       // the same function rather than two measurements that can drift apart.
-      let outlineCount = 0;
+      const outlineIds: string[] = [];
       if (createOutline && hasSilhouette(hf)) {
         const loops = traceImageOutline(
           hf.coverage,
@@ -879,14 +880,33 @@ export class ProjectManager {
           },
         );
         for (const loop of loops) {
-          this.doc.add(new PolylineEntity(loop.points, true));
-          outlineCount++;
+          outlineIds.push(this.doc.add(new PolylineEntity(loop.points, true)).id);
         }
       }
 
-      this.doc.emitChange();
-      const outlineExtra =
+      // Finish the job the outline exists for. Nobody traces a cutout perimeter
+      // for its own sake — the toast used to name the operation and then leave
+      // the user to go and add it by hand. Built AFTER the polylines land (it
+      // cuts them by id) and by the same path a generator's suggestion takes, so
+      // the tab rule, the laser handling and the small-tool derating cannot drift
+      // from a second copy here. Same history step as the geometry.
+      const outlineCount = outlineIds.length;
+      const cutout =
         outlineCount > 0
+          ? buildOp(
+              this.doc,
+              { name: `${modelName} — Cutout`, kind: "profile-outside", depth: "through" },
+              outlineIds,
+            )
+          : null;
+      if (cutout) this.doc.operations.push(cutout);
+
+      this.doc.emitChange();
+      const outlineExtra = cutout
+        ? ` Its ${outlineCount === 1 ? "cutout outline is" : `${outlineCount} cutout outlines are`} ` +
+          `on the canvas, with a through Profile (outside) toolpath and hold-down tabs ready ` +
+          `to cut the part free.`
+        : outlineCount > 0
           ? ` Its ${outlineCount === 1 ? "cutout outline is" : `${outlineCount} cutout outlines are`} ` +
             `on the canvas too — Profile (outside) with tabs cuts the part free.`
           : "";
