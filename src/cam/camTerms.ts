@@ -8,6 +8,14 @@
  * A drift guard in test/camTerms.test.ts fails if a term here is not referenced
  * by a dialog field, so the table cannot quietly go stale.
  */
+/**
+ * The dialog's label for the steep-contour toggle, shared because the G-code
+ * emitter quotes it: a relief skipped for want of that pass tells the user what
+ * to tick, and a message naming a control that does not exist under that name is
+ * worse than no message. One string, so the two cannot drift.
+ */
+export const STEEP_PASS_LABEL = "Contour the steep areas";
+
 export const CAM_TERMS = {
   diameter:
     "The cutter's width. Larger tools clear material faster but cannot reach into tight corners.",

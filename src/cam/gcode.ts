@@ -17,6 +17,7 @@ import { grooveOverlapRatio, grooveWidth, OVERLAP_WARN_RATIO, reliefSpacing } fr
 import { machinableEntityMap } from "./machinable";
 import { offsetPolygon, signedArea, startAtLongestEdgeMid } from "./offset";
 import { levelDepthEps, makeRasterXf, rasterField, xfPoint } from "./rasterEngrave";
+import { STEEP_PASS_LABEL } from "./camTerms";
 import { reliefEncodingFor, reliefToolSupported } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
 import { reliefEstimateSeconds } from "./reliefEstimate";
@@ -1328,7 +1329,7 @@ function reliefImage(
   if (!reliefToolSupported(op))
     return [
       op.toolType === "end-mill"
-        ? `; NOTE: a flat end mill needs the steep contour pass — on the raster alone it cannot follow a curved surface and the program ends up travelling the floor across the part. Turn on "steep pass" and it cuts the walls square, without the ${n(op.diameter / 2)}mm fillet a ball-nose leaves at the foot of every wall; image ${ent.id} skipped`
+        ? `; NOTE: a flat end mill needs the steep contour pass — on the raster alone it cannot follow a curved surface and the program ends up travelling the floor across the part. Tick "${STEEP_PASS_LABEL}" and it cuts the walls square, without the ${n(op.diameter / 2)}mm fillet a ball-nose leaves at the foot of every wall; image ${ent.id} skipped`
         : `; NOTE: relief engrave needs a ball-nose or V-bit (got "${op.toolType}") — a drill has no side cutting edge to shape a surface with; image ${ent.id} skipped`,
     ];
   const grid = getImageGrid(ent.imageId);

@@ -21,7 +21,7 @@ import { formatLength, toMM } from "../../../../core/units";
 import type { CADDocument } from "../../../../model/document";
 import { type Entity, RasterImageEntity } from "../../../../model/entities";
 import { dField, dSection, lenU, paramRow } from "../dialogDom";
-import { CAM_TERMS } from "../../../../cam/camTerms";
+import { CAM_TERMS, STEEP_PASS_LABEL } from "../../../../cam/camTerms";
 import type { OpDialogEvents, OpState } from "../opDialogState";
 import { effectiveToolDiameter } from "../opDialogState";
 
@@ -485,7 +485,7 @@ export function buildCutSection(
   steepChk.addEventListener("change", () => {
     state.reliefSteepPass = steepChk.checked;
   });
-  const steepRow = dField("Contour the steep areas", steepChk);
+  const steepRow = dField(STEEP_PASS_LABEL, steepChk);
   steepRow.title =
     "A raster stepping across a near-vertical wall leaves ridges spaced by how far " +
     "the wall climbs in one stepover, so the cusp above is not what you get there. " +

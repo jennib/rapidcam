@@ -3,6 +3,7 @@ import { CADDocument } from "../src/model/document";
 import { RasterImageEntity } from "../src/model/entities";
 import { generateGCode } from "../src/cam/gcode";
 import { registerEmbeddedImage } from "../src/core/imageManager";
+import { STEEP_PASS_LABEL } from "../src/cam/camTerms";
 import type { CAMOperation } from "../src/cam/types";
 
 /** Count line-start "G1 " occurrences WITHOUT materialising a match array —
@@ -148,6 +149,10 @@ test("relief: requires a depth-shaping bit (ball-nose / V-bit)", () => {
   // across the part.
   const flat = generateGCode([reliefOp([imgId], { toolType: "end-mill" })], doc);
   expect(flat).toMatch(/flat end mill needs the steep contour pass/);
+  // It must name the control by the label the dialog actually shows. A message
+  // telling the user to tick something that does not exist under that name is
+  // worse than no message, so the string is shared rather than retyped.
+  expect(flat).toContain(`"${STEEP_PASS_LABEL}"`);
   expect(zMoves(flat)).toEqual([]);
 
   // ...and the steep pass admits it, because a constant-Z contour is a profile
