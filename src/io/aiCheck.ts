@@ -52,9 +52,18 @@ export function formatSchemaIssue(e: {
   params?: Record<string, unknown>;
 }): { path: string; message: string } {
   const allowed = e.params?.allowedValues;
+  // Every `$defs` is `additionalProperties: false`, so "unknown persisted field"
+  // is THE characteristic schema failure in this format — a field added to the
+  // app without being added to the schema loads fine and validates false. Ajv's
+  // message for it is a bare "must NOT have additional properties", which names
+  // the object but not the field, leaving the reader (or the AI handed the
+  // fix-it report) to diff by hand. The offender is in `params`; say it.
+  const extra = e.params?.additionalProperty;
   const suffix = Array.isArray(allowed)
     ? ` (allowed: ${allowed.map((v) => JSON.stringify(v)).join(", ")})`
-    : "";
+    : typeof extra === "string"
+      ? `: ${extra}`
+      : "";
   return { path: e.instancePath ?? "", message: `${e.message ?? "invalid"}${suffix}` };
 }
 
