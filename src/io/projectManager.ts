@@ -914,7 +914,7 @@ export class ProjectManager {
         `“${modelName}” placed at ${hf.widthMM.toFixed(1)}×${hf.heightMM.toFixed(1)}mm, ` +
           `${zRangeMM.toFixed(2)}mm tall. Add a Relief toolpath with it selected and the ` +
           `carve depth is filled in for you — rough it with an end mill first, then finish ` +
-          `with a ball-nose.${outlineExtra}`,
+          `with a ball-nose (or an end mill, with the steep contours on, for square walls).${outlineExtra}`,
         9000,
       );
     });
