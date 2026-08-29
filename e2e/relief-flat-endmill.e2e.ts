@@ -75,8 +75,19 @@ test("the steep pass admits a flat end mill, and withdrawing it takes the tool b
   await tool.selectOption("end-mill");
   await expect(tool).toHaveValue("end-mill");
 
+  // The cusp readout has to stop claiming a surface finish it is not describing:
+  // a flat bit leaves no cusp, and printing 0.000 beside a 3D-finish band reads
+  // as a perfect surface rather than as "this model does not apply".
+  // The note is its own row beneath the field, not a child of it.
+  const cuspNote = dialog.locator(".props-row").filter({ hasText: "flat bit leaves no cusp" });
+  await expect(cuspNote).toHaveCount(1);
+  await expect(dialog.locator(".tp-field").filter({ hasText: "Cusp height" }).locator("input.dim")).toHaveValue("");
+
   // And turning the contours off takes the tool with them, so the op is never
   // left in a state the emitter would skip.
   await steep.uncheck();
   await expect(tool).toHaveValue("ball-nose");
+  await expect(
+    dialog.locator(".props-row").filter({ hasText: "flat bit leaves no cusp" }),
+  ).toHaveCount(0);
 });

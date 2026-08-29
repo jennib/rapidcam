@@ -436,6 +436,20 @@ export function buildCutSection(
     const bit = reliefBit();
     const r = cuspReadout(bit, state.rasterLineInterval);
     const pct = `${(r.fraction * 100).toFixed(0)}% of ⌀${lenU(bit.diameter, doc)}`;
+    // A flat tool has no flank, so the cusp between passes is genuinely zero —
+    // and printing "0.000" beside a 3D-finish stepover band reads as a perfect
+    // surface, which is the opposite of the truth. What it leaves on a curve is
+    // a FACET the width of the bit, and no cusp figure describes that. Only
+    // reachable since the steep pass began admitting an end mill.
+    if (state.toolType === "end-mill") {
+      cuspInp.value = "";
+      cuspInp.placeholder = "n/a for a flat bit";
+      cuspNoteSpan.textContent =
+        `${pct} — a flat bit leaves no cusp between passes, but it cannot follow a curve ` +
+        `either: it flats off anything rounder than its own face. It is here for the steep ` +
+        `contours, which it cuts square.`;
+      return;
+    }
     if (!r.overlapping) {
       // Not a large cusp — no cusp. Adjacent passes never touch, so what stands
       // between them is uncut stock at full height, and printing a number for it
