@@ -839,7 +839,14 @@ function kitchenSinkDoc(): CADDocument {
       pocketStrategy: "adaptive",
       restToolDiameter: 8,
       islandIds: [island.id],
-      regions: [{ containingLoops: [[outer.id]] }],
+      // Both spellings a region ref can hold: a plain entity id, and the
+      // "#centroidX:centroidY:area" form a text glyph contour carries. The
+      // second is still just a string to the schema, which is exactly why it
+      // needs to appear here — nothing else would catch a pattern being added.
+      regions: [
+        { containingLoops: [[outer.id]] },
+        { containingLoops: [[`${outer.id}#0.932:0.264:0.097`]] },
+      ],
       finishPass: true,
       finishAllowance: 0.25,
     },

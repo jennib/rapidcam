@@ -104,9 +104,38 @@ export interface TabDef {
  * no longer exists, the reference fails loudly rather than cutting the wrong area.
  */
 export interface RegionRef {
-  /** Entity-id sets of the loops enclosing the region; one inner array per loop. */
+  /**
+   * Entity-id sets of the loops enclosing the region; one inner array per loop.
+   *
+   * An entity that forms SEVERAL disjoint loops — text, whose every letter and
+   * counter comes from one TextEntity — names one of them with an `"ent7#2"`
+   * suffix (see {@link regionRefSubId}); a bare id is the whole entity's single
+   * loop, as before.
+   */
   containingLoops: EntityId[][];
 }
+
+/**
+ * Name one loop of an entity that forms several (a text glyph contour). The
+ * suffix lives only inside a {@link RegionRef}: `RegionLoop.ids` stays real
+ * entity ids, so everything that looks an entity up by loop id is unaffected.
+ *
+ * `sub` is the contour's own geometry (see `loops.ts` `contourKey`), never an
+ * ordinal — an ordinal shifts when an earlier character changes and the shifted
+ * ref still matches, moving the cut to a different letter without saying so.
+ */
+export const regionRefSubId = (id: EntityId, sub: string): string => `${id}#${sub}`;
+
+/**
+ * The entity a region-ref id names, with any {@link regionRefSubId} suffix
+ * removed. Ids loaded from a file are arbitrary strings, so one could itself
+ * end in "#3"; callers must therefore try the id EXACTLY first and fall back to
+ * this, never decode blind. Resolution never decodes at all — it compares
+ * encoded keys — so a collision can at worst miss an association, never resolve
+ * the wrong loop.
+ */
+export const regionRefBaseId = (id: string): EntityId =>
+  id.replace(/#[0-9d.:-]+$/, "");
 
 export interface CAMOperation {
   id: string;
@@ -814,7 +843,10 @@ export function getAssociatedOperations(
       matches = true;
     } else if (
       op.regions?.some((r) =>
-        r.containingLoops.some((loop) => loop.some((id) => targetSet.has(id))),
+          r.containingLoops.some((loop) =>
+          // Exact first: an entity whose own id ends in "#3" still matches.
+          loop.some((id) => targetSet.has(id) || targetSet.has(regionRefBaseId(id))),
+        ),
       )
     ) {
       matches = true;

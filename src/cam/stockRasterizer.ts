@@ -43,7 +43,12 @@ import { inlayFitForOp } from "./inlay";
 import { laserFillGeometry } from "./lasergcode";
 import { chainOpenCurvesIntoLoops, collectClosedLoops } from "./loops";
 import { machinableEntityMap } from "./machinable";
-import { offsetPolygon, signedArea, startAtLongestEdgeMid } from "./offset";
+import {
+  offsetPolygon,
+  signedArea,
+  startAtLongestEdgeMid,
+  subtractPolygonSets,
+} from "./offset";
 import { expandOpPatternTargets } from "./patternExpand";
 import { rasterRows, rasterRowsWithIslands } from "./pocket";
 import { depthPasses } from "./postprocessors/base";
@@ -1430,31 +1435,49 @@ function rasPocketPolygon(
         const expanded = offsetPolygon(pts, toolR);
         return expanded.length > 0 ? expanded : [pts];
       });
-  for (const inset of insets) {
-    if (inset.length < 2) continue;
+  // Where the tool CENTRE may actually go: the inset LESS the island keepouts.
+  //
+  // Deriving that once is what keeps the preview honest. Letting the scanline
+  // handle islands and then sweeping walls unconditionally does not: when the
+  // islands swallow the inset there is no machinable centre at all, and the
+  // program says so ("pocket too small for ⌀Nmm tool — skipped"), but the wall
+  // sweeps still ran — the inset wall, and a band along every island keepout
+  // reaching from the island edge out to island+2R. Pocketing 40mm text with a
+  // 6mm cutter previewed 1417mm² of material the machine never touches, cut
+  // INTO the islands the program leaves standing, and spilled outside the
+  // glyphs entirely. A preview that disagrees with the program is worse than no
+  // preview, because it is believed — the same reason the rest-machining case
+  // above exists.
+  const centre = islandKeepouts.length > 0 ? subtractPolygonSets(insets, islandKeepouts) : insets;
+  if (centre.length === 0) return;
+
+  for (const region of groupContoursIntoRegions(centre)) {
+    if (region.outer.length < 2) continue;
     const rows =
-      islandKeepouts.length > 0
-        ? rasterRowsWithIslands(inset, islandKeepouts, stepover)
-        : rasterRows(inset, stepover);
+      region.holes.length > 0
+        ? rasterRowsWithIslands(region.outer, region.holes, stepover)
+        : rasterRows(region.outer, stepover);
     for (const z of depthPasses(op)) {
       const depth = stockT + z;
       for (const row of rows)
         for (let i = 0; i + 1 < row.length; i += 2)
           walkSegment(row[i], row[i + 1], stepR, depth, stamp);
-      // Sweep outer inset boundary (finish pass), with dog-bone relief when set —
-      // matching the G-code's wall lap. The interior clearing rows stay plain.
+      // Finish pass along the walls of the machinable area — its own outer
+      // boundary and the island walls it actually has, with dog-bone relief when
+      // set, matching the G-code's wall lap. Interior clearing rows stay plain.
       const dogboneSide = op.type === "profile" && op.side === "outside" ? "outside" : "inside";
       const wall =
         op.cornerStyle === "dogbone" || op.cornerStyle === "tbone"
-          ? addCornerReliefs(inset, toolR, dogboneSide, op.cornerStyle as "dogbone" | "tbone")
-          : inset;
-      const np = wall.length;
-      for (let i = 0; i < np; i++) walkSegment(wall[i], wall[(i + 1) % np], stepR, depth, stamp);
-      // Sweep island keepout boundaries (finish pass for island walls)
-      for (const keepout of islandKeepouts) {
-        const kn = keepout.length;
-        for (let i = 0; i < kn; i++)
-          walkSegment(keepout[i], keepout[(i + 1) % kn], stepR, depth, stamp);
+          ? addCornerReliefs(
+              region.outer,
+              toolR,
+              dogboneSide,
+              op.cornerStyle as "dogbone" | "tbone",
+            )
+          : region.outer;
+      for (const ring of [wall, ...region.holes]) {
+        const n = ring.length;
+        for (let i = 0; i < n; i++) walkSegment(ring[i], ring[(i + 1) % n], stepR, depth, stamp);
       }
     }
   }

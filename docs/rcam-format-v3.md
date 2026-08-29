@@ -815,6 +815,33 @@ enclosing loop); in practice they're produced by region-picking in the toolpath
 dialog. A single closed entity (circle, rectangle, closed polyline) is a one-id
 loop, e.g. `{ "containingLoops": [ ["circle-7"] ] }`.
 
+**Text** is the one entity that forms *several* disjoint loops — a contour per
+letter, plus a counter for every enclosed island (`e`, `o`, `A`). A bare text id
+would name all of them at once, so a loop of such an entity carries a `#` suffix
+naming which contour it is:
+
+```jsonc
+// Pocket the counter of a letter in text entity "ent7", live and still editable:
+{ "containingLoops": [ ["ent7#0.932:0.264:0.097"] ] }
+```
+
+The suffix is that contour's own geometry — `centroidX:centroidY:area`, measured
+in the text's local frame and divided by the text height, so it is in em units.
+It is deliberately **not** an index. Consequences worth knowing:
+
+- Moving, rotating or resizing the text keeps every region, because the name is
+  taken in the text's own frame and scaled by its height.
+- Editing a **later** character keeps the regions before it.
+- Editing an **earlier** character (or one whose replacement has a different
+  shape) changes what follows it, and those regions no longer resolve: they are
+  skipped with a G-code note. They are never re-pointed at a different letter.
+
+That last point is why the suffix is geometric. An ordinal would still *match*
+after a shift, so a pocket on the last `o` of `robo` would quietly move onto the
+`b` when the text became `arobo` — cut, silently, in the wrong place.
+(A glyph's outer contour and its counter are near-concentric, which is why the
+area is part of the name and not just the centroid.)
+
 When hand-authoring, **naming just the innermost boundary loop is enough**: a
 non-listed loop that fully contains the referenced area (e.g. the part outline
 around a recessed panel) is treated as an additional containing loop, not

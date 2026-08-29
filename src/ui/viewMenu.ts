@@ -63,7 +63,10 @@ export class ViewMenu {
 
   private buildItems(): void {
     this.dropdown.innerHTML = "";
-    this.item("Fit View", "F", () => {
+    // No key hint: "f" is the Fillet tool (see tools/shortcuts.ts), which wins,
+    // so advertising F here promised a shortcut that never fired. helpContent.ts
+    // has always said so correctly; this menu was the one telling the lie.
+    this.item("Fit View", "", () => {
       this.close();
       this.cb.onFit();
     });

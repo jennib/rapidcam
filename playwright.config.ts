@@ -9,10 +9,24 @@ export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/*.e2e.ts",
   fullyParallel: true,
+  /**
+   * Two browsers at a time, not the default ~half the cores.
+   *
+   * Every worker is a Chromium driving a WebGL CAM app against one shared Vite
+   * dev server. Uncapped on a 12-logical-core dev box that starved the server
+   * itself: a run right after `npm run validate` produced 58 failures, all of
+   * them `page.goto: Test timeout` rather than any assertion — the specs never
+   * reached the page. A suite whose result depends on what else is running is a
+   * benchmark with an assertion on it (see vite.config.ts, where the unit
+   * suite's worker cap carries the same reasoning and the same evidence).
+   */
+  workers: 2,
   forbidOnly: !!process.env.CI,
   // Cap the whole run so a hung dev server / stuck spec fails CI in minutes
-  // instead of blocking the pipeline until the outer job timeout.
-  globalTimeout: 10 * 60_000,
+  // instead of blocking the pipeline until the outer job timeout. Raised with
+  // the worker cap above: fewer workers is a longer wall-clock, and the point of
+  // this timeout is to catch a HANG, not to police how long honest work takes.
+  globalTimeout: 25 * 60_000,
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? "list" : "html",
   use: {
