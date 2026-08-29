@@ -154,5 +154,10 @@ export default defineConfig({
      * have exceeded 30s.
      */
     testTimeout: 30_000,
+    /**
+     * Serves the .rcam schema to `fetch` so `loadSchemaValidator` returns a real
+     * validator under test rather than falling back to `null`. See the file.
+     */
+    setupFiles: ["./test/setup/schemaFetch.ts"],
   },
 });
