@@ -10,6 +10,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **An imported model now arrives with the toolpath that cuts it out.** Ticking
+  "Trace the perimeter" at STL import used to leave you an outline and a sentence
+  telling you to go and add a Profile (outside) toolpath yourself. It now adds
+  one — through the stock, outside the traced silhouette, with hold-down tabs
+  sized against the cutter — which is the same operation, built by the same code,
+  that a generator would have suggested. The Trace Outline dialog gains the same
+  option for any image: ticked by default for an imported model, and withdrawn in
+  "All Contours" mode, where cutting every hole to the outside would part off each
+  island rather than the part.
+
 - **Embedded thumbnails in exported G-code.** Every `.nc` now begins with a
   PrusaSlicer-compatible `; thumbnail begin … end` PNG preview (16×16 and
   256×256), so exported files show a part preview in Windows Explorer

@@ -25,7 +25,9 @@ import {
   type TracedLoop,
   traceImageOutline,
 } from "../cam/imageTrace";
+import type { CAMOperation } from "../cam/types";
 import { getImageEntry } from "../core/imageManager";
+import { buildOp } from "../generators/suggestOps";
 import type { CADDocument } from "../model/document";
 import { PolylineEntity, type RasterImageEntity } from "../model/entities";
 import { registerModal } from "./modal";
@@ -266,6 +268,48 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   });
   invLabel.append(invCb, document.createTextNode("Invert (Dark Subject)"));
   invRow.appendChild(invLabel);
+
+  // 5. The cutout toolpath.
+  //
+  // The trace already ends by saying "Ready for Profile (outside) cutout!" and
+  // then leaves the user to go and find Add Toolpath. This finishes the job.
+  //
+  // Defaulted ON only for an imported model in outer mode — the STL part-off
+  // workflow this exists for. Tracing a photograph for its vectors is a
+  // different intent (a logo outline is usually going to be engraved, or
+  // pocketed, or nothing at all), so that case keeps behaving exactly as it did
+  // and the box is there to be ticked.
+  let wantCutout = isHeightfield;
+  const cutLabel = document.createElement("label");
+  cutLabel.style.cssText = invLabel.style.cssText;
+  const cutCb = document.createElement("input");
+  cutCb.type = "checkbox";
+  cutCb.addEventListener("change", () => {
+    wantCutout = cutCb.checked;
+  });
+  cutLabel.append(cutCb, document.createTextNode("Also cut it out (Profile, outside, tabbed)"));
+  invRow.appendChild(cutLabel);
+
+  /**
+   * A cutout is the OUTER silhouette. In "all contours" mode the holes come
+   * through as loops too, and cutting those to the outside as well parts off
+   * every island — a different part, silently. So the option is withdrawn there
+   * rather than quietly meaning something else.
+   *
+   * The tick is remembered separately from the live checkbox (the same shape the
+   * STL import dialog uses for its own withdrawn option), so looking at the
+   * other mode and coming back does not silently drop the toolpath.
+   */
+  const syncCutout = (): void => {
+    const ok = mode === "outer";
+    cutCb.disabled = !ok;
+    cutCb.checked = ok && wantCutout;
+    cutLabel.style.opacity = ok ? "1" : "0.5";
+    cutLabel.title = ok ? "" : "A cutout needs the outer silhouette on its own.";
+  };
+  modeSel.addEventListener("change", syncCutout);
+  syncCutout();
+
   makeRow("Options", invRow);
 
   // --- Render & Trace Engine ---
@@ -421,6 +465,19 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
       createdPolylines.push(doc.add(new PolylineEntity(loop.points, true)));
     }
 
+    // The cutout op is built AFTER the polylines are on the document — it cuts
+    // them by id, and buildOp seeds against live geometry. Same history step as
+    // the geometry, so one undo takes both (the generator commit precedent).
+    let cutout: CAMOperation | null = null;
+    if (cutCb.checked) {
+      cutout = buildOp(
+        doc,
+        { name: "Cutout — Profile (outside)", kind: "profile-outside", depth: "through" },
+        createdPolylines.map((p) => p.id),
+      );
+      if (cutout) doc.operations.push(cutout);
+    }
+
     // Leave the traced outlines selected, so the next click is Add Toolpath.
     doc.clearSelection();
     for (const poly of createdPolylines) poly.selected = true;
@@ -429,8 +486,11 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
     close();
     onTraced?.(createdPolylines);
 
+    const outlines = `${createdPolylines.length} closed vector outline${createdPolylines.length > 1 ? "s" : ""}`;
     toast(
-      `Placed ${createdPolylines.length} closed vector outline${createdPolylines.length > 1 ? "s" : ""}. Ready for Profile (outside) cutout!`,
+      cutout
+        ? `Placed ${outlines} and a through Profile (outside) cutout with hold-down tabs.`
+        : `Placed ${outlines}. Ready for Profile (outside) cutout!`,
       6000,
     );
   });
