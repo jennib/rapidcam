@@ -60,6 +60,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Tall imported models no longer carve in visible steps.** A relief's cut depth
+  was rounded to 1/255 of the carve — one byte of a photograph. That is the right
+  ladder for a picture and a length error on a height map: on a 25 mm model it is
+  a 98 µm step, roughly twenty times the cusp the finish pass is being held to.
+  The tool-footprint correction then doubles it rather than averaging it away,
+  because it takes the deepest point under the whole cutter. Measured against the
+  same model carried at full precision, the cut was landing **74 µm RMS (177 µm
+  at worst)** from the surface it should have had. The depth step is now sized to
+  the cusp the pass already leaves — derived from the tool and the stepover, so a
+  shallow relief pays nothing for it — which brings that to **10 µm**, for about
+  1.2× the Z moves. Photographs keep the byte ladder, which is the correct one
+  for tones. (`scripts/relief-depth-precision.ts` is the measurement.)
+
 - **Picking an enclosed area inside text — the counter of an "o", the hole in an
   "e" — now cuts it.** Every contour of a text object carried the same id, so a
   picked region could not tell one letter's counter from another's. Resolving it
