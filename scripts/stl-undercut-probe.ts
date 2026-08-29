@@ -17,45 +17,7 @@
  */
 import { PLINTH_WARN, stlHeightfield } from "../src/cam/stlHeightfield";
 import { parseSTL } from "../src/io/stlImport";
-import { type Tri, binarySTL, hemisphere, sphere } from "../test/stlFixtures";
-
-/** An axis-aligned box as 12 triangles. */
-function box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Tri[] {
-  const v = [
-    [x0, y0, z0],
-    [x1, y0, z0],
-    [x1, y1, z0],
-    [x0, y1, z0],
-    [x0, y0, z1],
-    [x1, y0, z1],
-    [x1, y1, z1],
-    [x0, y1, z1],
-  ];
-  const q = (a: number, b: number, c: number, d: number): Tri[] => [
-    [...v[a], ...v[b], ...v[c]],
-    [...v[a], ...v[c], ...v[d]],
-  ];
-  return [
-    ...q(0, 3, 2, 1), // bottom
-    ...q(4, 5, 6, 7), // top
-    ...q(0, 1, 5, 4),
-    ...q(1, 2, 6, 5),
-    ...q(2, 3, 7, 6),
-    ...q(3, 0, 4, 7),
-  ];
-}
-
-/**
- * A narrow pillar carrying a wide cap: the classic undercut. From above the cap
- * hides the air beside the pillar, and a 3-axis carve fills that air in solid —
- * the model's defining feature, silently gone.
- *
- * `lip` is how far the cap overhangs on each side. At 0 it is a plain stepped
- * block with no undercut at all, which is the control.
- */
-function mushroom(lip: number): Tri[] {
-  return [...box(20 - lip, 20 - lip, 10, 40 + lip, 40 + lip, 20), ...box(20, 20, 0, 40, 40, 10)];
-}
+import { type Tri, binarySTL, hemisphere, overhangBlock, sphere } from "../test/stlFixtures";
 
 interface Report {
   name: string;
@@ -103,13 +65,36 @@ function report(name: string, tris: Tri[]): Report {
   };
 }
 
+/**
+ * Draw the map. A fraction and a mean can both be right while the field is the
+ * wrong SHAPE, and the whole claim here is about shape: an undercut should be a
+ * plateau with a hard edge, and a sphere a smooth radial ramp. Counting red
+ * pixels in a test cannot tell those apart, so look at them.
+ */
+function draw(name: string, tris: Tri[], cols = 56): void {
+  const hf = stlHeightfield(parseSTL(binarySTL(tris)), { up: "+Z", scale: 1, quality: "standard" });
+  const zRange = hf.zMaxMM - hf.zMinMM || 1;
+  const ramp = " .:-=+*#%@";
+  const step = Math.max(1, Math.floor(hf.width / cols));
+  console.log(`
+${name} — fill depth, ${ramp[0]}=none ${ramp[ramp.length - 1]}=${zRange.toFixed(1)}mm`);
+  for (let r = 0; r < hf.height; r += step * 2) {
+    let line = "";
+    for (let c = 0; c < hf.width; c += step) {
+      const t = Math.min(1, hf.plinthMM[r * hf.width + c] / zRange);
+      line += ramp[Math.min(ramp.length - 1, Math.round(t * (ramp.length - 1)))];
+    }
+    console.log(`  |${line}|`);
+  }
+}
+
 const rows: Report[] = [
   report("hemisphere on its disc (nothing lost)", hemisphere(20, 48, 96)),
   report("sphere (inherent, diffuse)", sphere(20, 48, 96)),
-  report("stepped block, lip 0 (control: no undercut)", mushroom(0)),
-  report("mushroom, 1mm lip", mushroom(1)),
-  report("mushroom, 3mm lip", mushroom(3)),
-  report("mushroom, 6mm lip", mushroom(6)),
+  report("stepped block, lip 0 (control: no undercut)", overhangBlock(0)),
+  report("overhang, 1mm lip", overhangBlock(1)),
+  report("overhang, 3mm lip", overhangBlock(3)),
+  report("overhang, 6mm lip", overhangBlock(6)),
 ];
 
 console.log(`plinth warns at ${(PLINTH_WARN * 100).toFixed(0)}%\n`);
@@ -125,3 +110,7 @@ for (const r of rows) {
       `${`${r.worstMM.toFixed(2)}mm`.padStart(9)} ${`${r.localMM.toFixed(2)}mm`.padStart(9)}`,
   );
 }
+
+draw("SPHERE (should be a smooth radial ramp — inherent, not a lost feature)", sphere(20, 48, 96));
+draw("OVERHANG, 3mm lip (should be a flat plateau with a hard edge)", overhangBlock(3));
+draw("STEPPED BLOCK, no lip (control — should be blank)", overhangBlock(0));
