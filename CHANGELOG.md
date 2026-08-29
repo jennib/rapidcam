@@ -193,8 +193,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   a ball-nose both put 10,019 moves across 43 constant-Z levels on the wall; with
   it off, neither puts any.
 
-  The emitter and the 3-D preview screened on two hand-written tool lists that
-  agreed only by inspection. Both now read one predicate, with a test sweeping
+  The Add Toolpath dialog held a third copy of the same tool list and snapped the
+  selection back to a ball-nose, so the bit was unreachable however the emitter
+  was taught to accept it; picking it now sticks while the contours are on, and
+  turning them off takes the tool back with them rather than leaving a job the
+  emitter would skip. The emitter and the 3-D preview screened on two more
+  hand-written tool lists that agreed only by inspection. Both now read one predicate, with a test sweeping
   every tool type against both steep-pass settings that fails if they ever part
   company. The wall claim itself is a test rather than a comment, and reads the
   program through a shared modal G-code parser: a constant-Z contour sets Z once

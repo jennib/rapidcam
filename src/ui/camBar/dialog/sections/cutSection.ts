@@ -22,6 +22,7 @@ import type { CADDocument } from "../../../../model/document";
 import { type Entity, RasterImageEntity } from "../../../../model/entities";
 import { dField, dSection, lenU, paramRow } from "../dialogDom";
 import { CAM_TERMS, STEEP_PASS_LABEL } from "../../../../cam/camTerms";
+import { reliefToolSupported } from "../../../../cam/reliefEncoding";
 import type { OpDialogEvents, OpState } from "../opDialogState";
 import { effectiveToolDiameter } from "../opDialogState";
 
@@ -484,6 +485,10 @@ export function buildCutSection(
   steepChk.checked = state.reliefSteepPass;
   steepChk.addEventListener("change", () => {
     state.reliefSteepPass = steepChk.checked;
+    // A flat end mill is only admissible WITH the contours, so turning them off
+    // has to take the tool with it — otherwise the dialog sits in a state the
+    // emitter skips, and the user sees an empty preview with no explanation.
+    updateReliefVisibility();
   });
   const steepRow = dField(STEEP_PASS_LABEL, steepChk);
   steepRow.title =
@@ -999,11 +1004,14 @@ export function buildCutSection(
     // Image controls (invert / tone curve / estimate) belong to the relief finish.
     for (const r of [reliefInvRow, reliefGammaRow, reliefEstRow])
       r.style.display = isFinish ? "" : "none";
+    // The THIRD copy of this tool list, found only by driving the dialog: the
+    // emitter and the preview were deduped and this one still snapped the
+    // selection back, so a flat end mill was unreachable however the emitter was
+    // taught to accept it. One predicate, and it now knows about the steep pass —
+    // which is the whole condition on a flat tool.
     if (
       isFinish &&
-      state.toolType !== "ball-nose" &&
-      state.toolType !== "v-bit" &&
-      state.toolType !== "tapered-ball-nose"
+      !reliefToolSupported({ toolType: state.toolType, reliefSteepPass: state.reliefSteepPass })
     ) {
       events.emitSetToolType("ball-nose");
     }
