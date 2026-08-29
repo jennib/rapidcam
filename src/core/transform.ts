@@ -345,8 +345,15 @@ export function blockIdsForDragExclude(doc: CADDocument, selected: Entity[]): Se
   return out;
 }
 
-/** Every entity in the block's subtree — nested children move with their parent. */
-function blockMembers(block: GroupDef, doc: CADDocument): Entity[] {
+/**
+ * Every entity in the block's SUBTREE — nested children move with their parent,
+ * because the whole subtree is one rigid body.
+ *
+ * Named for the subtree, not `blockMembers`, because `model/blockLibrary.ts` has
+ * a `directMembers` that means the opposite. The two differ by exactly the
+ * nesting, which is the difference that is easy to not notice.
+ */
+function blockSubtreeMembers(block: GroupDef, doc: CADDocument): Entity[] {
   return blockSubtreeEntityIds(doc, block)
     .map((id) => doc.entities.find((e) => e.id === id))
     .filter((e): e is Entity => e !== undefined);
@@ -369,7 +376,7 @@ export function translateBlock(block: GroupDef, doc: CADDocument, d: Vec2): void
       g.origin.y += d.y;
     }
   }
-  for (const ent of blockMembers(block, doc)) ent.translate(d);
+  for (const ent of blockSubtreeMembers(block, doc)) ent.translate(d);
 }
 
 /** Rotate a rigid block about a pivot: rotate its origin, add to its angle, and
@@ -398,7 +405,7 @@ export function rotateBlock(
     }
     if (typeof g.angle === "number") g.angle = normalizeAngle(g.angle + angle);
   }
-  applyRotate(blockMembers(block, doc), cx, cy, angle, (oldE, newE) => {
+  applyRotate(blockSubtreeMembers(block, doc), cx, cy, angle, (oldE, newE) => {
     const idx = doc.entities.findIndex((x) => x.id === oldE.id);
     if (idx >= 0) doc.entities[idx] = newE;
   });
@@ -413,7 +420,7 @@ export function scaleBlock(
   cy: number,
   s: number,
 ): void {
-  const members = blockMembers(block, doc);
+  const members = blockSubtreeMembers(block, doc);
   applyScale(members, cx, cy, s, s);
   // A nested child's placement scales about the same pivot, and its own baked
   // scale composes multiplicatively — uniform scale, so this is a scalar

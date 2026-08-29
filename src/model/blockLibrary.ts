@@ -122,7 +122,18 @@ export function renameBlock(id: string, name: string): void {
 }
 
 /** The block's members as live entities, or an empty array if any are missing. */
-function blockMembers(doc: CADDocument, block: GroupDef): Entity[] {
+/**
+ * A block's DIRECT entity members — deliberately not its subtree.
+ *
+ * `captureBlock` is the only caller and direct is what it wants: a nested child
+ * becomes a {@link BlockChildRef}, never a second copy of its geometry inside
+ * the parent's `entities`.
+ *
+ * Named `directMembers`, not `blockMembers`, because `core/transform.ts` has a
+ * `blockSubtreeMembers` that means the OPPOSITE — one name for two meanings is
+ * how `frozenBlockFields` came to measure the wrong extent.
+ */
+function directMembers(doc: CADDocument, block: GroupDef): Entity[] {
   return block.entityIds
     .map((id) => doc.entities.find((e) => e.id === id))
     .filter((e): e is Entity => e !== undefined);
@@ -134,7 +145,7 @@ function blockMembers(doc: CADDocument, block: GroupDef): Entity[] {
  * block leaves the document untouched.
  */
 export function captureBlock(doc: CADDocument, block: GroupDef, scale = 1): EntitySnapshot[] {
-  const members = blockMembers(doc, block);
+  const members = directMembers(doc, block);
   if (members.length === 0) return [];
   const clones = members.map((e) => e.duplicate());
   const o = block.origin ?? { x: 0, y: 0 };
@@ -669,12 +680,14 @@ export function frozenBlockFields(
   doc: CADDocument,
   blk: GroupDef,
 ): { rigid: true; origin?: Vec2; angle?: number } {
+  // THE EXEMPTION to the "one extent, one answer" invariant, and the reason it
+  // is not a violation: a linked instance's origin is where the definition's
+  // local (0,0) lands, so re-centring it would silently shift the instance on
+  // the next re-materialisation. Pinned by "a linked instance reopens rigid and
+  // KEEPS its origin" (test/blockEditSave.test.ts); the invariant's own guard
+  // ("the two computations of a block's extent agree", test/nestedBlocks.test.ts)
+  // is scoped to plain blocks so the pair states the whole rule. See plan §14.1.
   if (blk.definitionId) return { rigid: true };
-  // The whole SUBTREE, matching `blockBBox` in document.ts. Measuring only the
-  // direct members put the re-centred origin somewhere that ignored the block's
-  // nested children — two functions computing "the block's extent" and
-  // disagreeing, which is how the origin drifts away from the geometry it is
-  // supposed to be the base point of.
   // The whole SUBTREE, matching `blockBBox` in document.ts. Measuring only the
   // direct members put the re-centred origin somewhere that ignored the block's
   // nested children — two functions computing "the block's extent" and

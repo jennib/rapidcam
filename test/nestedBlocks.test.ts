@@ -15,11 +15,18 @@ import {
   enterBlockEdit,
   exitBlockEdit,
   finishBlockEdit,
+  frozenBlockFields,
   insertLinkedBlock,
   materializeDefinitionTree,
   type BlockDef,
 } from "../src/model/blockLibrary";
-import { CADDocument, ORIGIN_ENTITY_ID, entityToSnapshot } from "../src/model/document";
+import {
+  blockRefPoint,
+  CADDocument,
+  entityToSnapshot,
+  ORIGIN_ENTITY_ID,
+} from "../src/model/document";
+import { COUNTER_ID_RE, nextId } from "../src/model/ids";
 import { CircleEntity, LineEntity } from "../src/model/entities";
 import { solve } from "../src/solver/solver";
 import { type CommandContext, command, runCommand } from "../src/shell/commands";
@@ -445,6 +452,84 @@ describe("Edit Block as a mode", () => {
     for (const id of ["outer", "inner"]) {
       expect(file.groups.find((g) => g.id === id)!.rigid).toBe(true);
     }
+  });
+});
+
+/**
+ * Guards for the two invariants §14 states in prose.
+ *
+ * Both defects fixed in this branch were violations of §14.1 committed by the
+ * code implementing §14.1, and both were found by re-reading the rationale rather
+ * than by anything mechanical. An invariant written down without a guard is a
+ * TODO, not an invariant — so each of these fails on the defect it describes.
+ */
+describe("invariant guards", () => {
+  test("the two computations of a PLAIN block's extent agree", () => {
+    const { doc } = nestedDoc();
+    const blk = group(doc, "outer");
+    // `frozenBlockFields` (what a finished edit re-centres the origin on) and
+    // `blockRefPoint(..., "center")` (what the bbox anchors and snaps resolve to)
+    // are one fact computed in two files. They disagreed: one measured the
+    // subtree, the other only the DIRECT members, so finishing an edit put the
+    // origin somewhere that ignored the block's nested children.
+    expect(frozenBlockFields(doc, blk).origin).toEqual(blockRefPoint(doc, blk, "center"));
+
+    // Positive control: the two would agree vacuously on a block with no nested
+    // children, which is the case that was already right. Make the nesting
+    // matter by checking the shared answer actually covers the child.
+    const centre = blockRefPoint(doc, blk, "center")!;
+    const directOnly = { x: 5, y: 0 };
+    expect(centre).not.toEqual(directOnly);
+
+    // SCOPED TO PLAIN BLOCKS, deliberately. A linked instance is exempt: its
+    // origin is where the definition's local (0,0) lands, so `frozenBlockFields`
+    // returns no origin at all for one, and "fixing" that to re-centre would
+    // shift every instance on the next re-materialisation. The exemption is
+    // pinned by "a linked instance reopens rigid and KEEPS its origin"
+    // (test/blockEditSave.test.ts) — this assertion is the other half of that
+    // pair, so the rule and its exception cannot drift apart.
+    blk.definitionId = "some-definition";
+    expect(frozenBlockFields(doc, blk).origin).toBeUndefined();
+  });
+
+  test("no id bound for the library has a document-counter shape", () => {
+    const { doc } = nestedDoc();
+    const captured = captureBlockTree(doc, group(doc, "outer"));
+
+    // A COUNTER id ("bdef1", "blk2") is unique only within one document. Ids
+    // that leave — into the block library, into a file someone else opens —
+    // must be globally unique, or two documents collide and the second insert
+    // silently gets the first one's geometry. See plan §14.8.
+    // The codebase's OWN definition of counter-shaped, not a lookalike. A second
+    // copy here would be one fact in two places — the invariant this very guard
+    // enforces — and the two had already diverged in draft: `^[a-z]+\d+$` misses
+    // a capitalised prefix that `updateCounter` accepts.
+    const escaping = [
+      ...captured.definitions.map((d) => d.id),
+      ...captured.definitions.flatMap((d) => (d.children ?? []).map((c) => c.definitionId)),
+      ...captured.children.map((c) => c.definitionId),
+    ];
+    expect(escaping.length).toBeGreaterThan(0); // never vacuous
+    for (const id of escaping) expect(id).not.toMatch(COUNTER_ID_RE);
+
+    // Positive control on the PATTERN, not just the ids: a document-scoped id
+    // really does match it, so the assertion above is discriminating rather
+    // than a pattern nothing could ever hit.
+    //
+    // It must stay `nextId("bdef")` — the COUNTER. Two different things in
+    // blockLibrary.ts are spelled "bdef": this one, and `newDefinitionId`, which
+    // mints the hyphenated library form. Swapping the control to the generator
+    // reads like the right function and quietly turns this line into "a
+    // hyphenated id is not counter-shaped", which proves nothing and leaves the
+    // assertion above unable to fail.
+    expect(nextId("bdef")).toMatch(COUNTER_ID_RE);
+
+    // A CAPITALISED prefix, which is what separates `updateCounter`'s pattern
+    // from the `^[a-z]+\d+$` this guard nearly shipped its own copy of. Without
+    // this line the two are indistinguishable on every fixture here, so mutating
+    // one into the other survives as an EQUIVALENT MUTANT and the result says
+    // nothing about whether asking ids.ts is load-bearing.
+    expect("Bdef1").toMatch(COUNTER_ID_RE);
   });
 });
 
