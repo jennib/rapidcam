@@ -62,14 +62,18 @@ test("rotary wrap hint: painted for a rotary doc, and togglable from the View me
   await expect.poll(() => wrapPixelCount(page)).toBeGreaterThan(200);
 
   // View ▸ Rotary Wrap Hint (offered only for a rotary doc) turns it off …
-  await page.getByRole("button", { name: "View" }).click();
+  // `exact` is load-bearing: without it the name match is a case-insensitive
+  // SUBSTRING, so this resolved to both the View menu and the floating 3-D
+  // button once the latter got an aria-label — "Toggle 3D Preview" contains
+  // "view". Any button named "…view…" would collide the same way.
+  await page.getByRole("button", { name: "View", exact: true }).click();
   const item = page.locator(".fmenu-item", { hasText: "Rotary Wrap Hint" });
   await expect(item).toBeVisible();
   await item.click();
   await expect.poll(() => wrapPixelCount(page)).toBe(0);
 
   // … and back on.
-  await page.getByRole("button", { name: "View" }).click();
+  await page.getByRole("button", { name: "View", exact: true }).click();
   await page.locator(".fmenu-item", { hasText: "Rotary Wrap Hint" }).click();
   await expect.poll(() => wrapPixelCount(page)).toBeGreaterThan(200);
 });
