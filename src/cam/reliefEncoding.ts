@@ -29,6 +29,9 @@
  * - **halftoning** reinterprets the field as a V-groove screen, and (via
  *   {@link isHalftone}) also switches off the tool-footprint gouge correction the
  *   model needs most.
+ * - **`levelStep`** quantises the cut level so equal-tone neighbours coalesce
+ *   into one Z move. Its `1/255` default is one byte of a photo — a quantum
+ *   sized in BYTES, imposed on a LENGTH. See {@link heightfieldLevelStep}.
  *
  * The last one is enforced by handing every consumer the op AS IT APPLIES to this
  * image, with `halftone` cleared. `reliefSpacing` and `toolContactField` then see
@@ -37,7 +40,8 @@
 
 import { heightfieldMeta, type HeightfieldMeta } from "../core/imageManager";
 import type { RasterImageEntity } from "../model/entities";
-import type { RasterFieldParams } from "./rasterEngrave";
+import { DEFAULT_LEVEL_STEP, type RasterFieldParams } from "./rasterEngrave";
+import { cuspHeight } from "./scallop";
 import type { CAMOperation } from "./types";
 
 /**
@@ -49,6 +53,51 @@ import type { CAMOperation } from "./types";
  * that the photo default throws away.
  */
 export const HEIGHTFIELD_WHITE_THRESHOLD = 1.01;
+
+/**
+ * The level quantum for a height map, in level units (0..1), or `undefined` to
+ * leave `rasterField`'s default standing.
+ *
+ * `rasterField` rounds every level to `levelStep` so equal-Z neighbours coalesce
+ * into one move. On a PHOTO the `1/255` default is exactly right: the source has
+ * 256 tones, so the ladder costs nothing the bytes had not already cost. On a
+ * height map it is the same category error as `gamma` and `whiteThreshold`
+ * above — the physical step it imposes is `levelStep × |op.depth|`, i.e. **98 µm
+ * on a 25 mm model**, some twenty times the cusp the pass is being tuned to hold.
+ *
+ * Measured by `scripts/relief-depth-precision.ts` against the same field carrying
+ * exact float heights (a double-precision replay of the shipped z-buffer, checked
+ * byte-for-byte against `hf.gray` on 10⁶ cells). On a 25 mm dome at a 0.25 mm
+ * stepover the shipped path lands **74 µm RMS / 177 µm max** from that ceiling,
+ * and this ladder — not the 8-bit store — is ~86% of it. The gouge dilation
+ * roughly DOUBLES the gap rather than averaging it away, because it is a min over
+ * the tool footprint: a selection, so quantisation noise is picked up rather than
+ * cancelled.
+ *
+ * The quantum is therefore set to the CUSP the pass already leaves — the surface
+ * tolerance the user accepted when they chose this stepover. Derived from the
+ * tool and the spacing rather than picked, so it is right on both axes at once: a
+ * 3 mm relief does not buy moves it cannot use, and a 100 mm model is not starved.
+ * Never coarser than the shipped default, so no existing relief gets a rougher
+ * ladder than it has today.
+ *
+ * Costs 1.06–1.57× the Z moves in that measurement and leaves 2.7–12.9 µm RMS
+ * standing. That residual is exactly what widening the 8-bit store to 16-bit
+ * would buy, and it is below what any spindle holds — which is why there is no
+ * second depth channel in the format.
+ */
+export function heightfieldLevelStep(
+  op: CAMOperation,
+  lineIntervalMM: number,
+): number | undefined {
+  const depth = Math.abs(op.depth);
+  if (!(depth > 0)) return undefined;
+  const cusp = cuspHeight(op, lineIntervalMM);
+  // Infinity means the passes never touch (spacing wider than the tool), so there
+  // is no cusp to size against and the default ladder stands.
+  if (!Number.isFinite(cusp) || !(cusp > 0)) return undefined;
+  return Math.min(DEFAULT_LEVEL_STEP, cusp / depth);
+}
 
 /** How an image's bytes become cut depth, resolved once per (entity, op). */
 export interface ReliefEncoding {
@@ -102,6 +151,7 @@ export function reliefEncodingFor(ent: RasterImageEntity, op: CAMOperation): Rel
         gamma: 1,
         tone: "encoded",
         whiteThreshold: HEIGHTFIELD_WHITE_THRESHOLD,
+        levelStep: heightfieldLevelStep(resolved, lineIntervalMM),
       };
     },
   };

@@ -6,8 +6,9 @@
  * behaves as it always did.
  */
 import { describe, expect, test } from "vitest";
-import { rasterField } from "../src/cam/rasterEngrave";
+import { DEFAULT_LEVEL_STEP, rasterField } from "../src/cam/rasterEngrave";
 import { HEIGHTFIELD_WHITE_THRESHOLD, reliefEncodingFor } from "../src/cam/reliefEncoding";
+import { cuspHeight } from "../src/cam/scallop";
 import { DEFAULTS, type CAMOperation } from "../src/cam/types";
 import { createInitialOpState } from "../src/ui/camBar/dialog/opDialogState";
 import {
@@ -110,6 +111,50 @@ describe("the encoding flags, which are silent when wrong", () => {
     // And name the number the plan quotes, so it cannot drift unnoticed.
     const lostMM = depthMM(1 - 0.96);
     expect(lostMM).toBeCloseTo(1, 6);
+  });
+
+  test("the depth quantum is sized to the cusp, not to a byte", () => {
+    // rasterField rounds the level to `levelStep`, default 1/255 — one byte of a
+    // PHOTO. The physical step that imposes is levelStep x |op.depth|: 98um on a
+    // 25mm carve, some 20x the 13.4um cusp the 0.4mm stepover is holding. The
+    // quantum is therefore derived from the cusp, which is the tolerance the user
+    // accepted when they chose that stepover.
+    const deep = op({ depth: -25, rasterLineInterval: 0.4 });
+    const f = reliefEncodingFor(ent(hfId), deep).field(0.4, 0.4);
+    const cusp = cuspHeight(deep, 0.4);
+    expect(cusp).toBeCloseTo(0.0134, 4);
+
+    expect(f.levelStep).toBeDefined();
+    expect(f.levelStep!).toBeLessThan(DEFAULT_LEVEL_STEP);
+    // The quantum IS the cusp, in mm — that is the whole derivation.
+    expect(f.levelStep! * 25).toBeCloseTo(cusp, 9);
+    // Name the number this replaces, so a regression to it cannot pass quietly.
+    expect(DEFAULT_LEVEL_STEP * 25).toBeCloseTo(0.098, 3);
+  });
+
+  test("a photograph keeps the byte ladder — it is the right one for tones", () => {
+    const f = reliefEncodingFor(ent(photoId), op({ depth: -25 })).field(0.4, 0.4);
+    expect(f.levelStep).toBeUndefined(); // rasterField's 1/255 applies
+  });
+
+  test("the derived quantum is never COARSER than the byte ladder", () => {
+    // A shallow relief's cusp is already bigger than its 8-bit step (11.8um at
+    // 3mm), and taking the cusp there would make the ladder rougher than it ships
+    // today. Nothing may get a worse surface than it already has.
+    const shallow = op({ depth: -3, rasterLineInterval: 0.4 });
+    expect(cuspHeight(shallow, 0.4)).toBeGreaterThan(DEFAULT_LEVEL_STEP * 3);
+    expect(reliefEncodingFor(ent(hfId), shallow).field(0.4, 0.4).levelStep).toBe(
+      DEFAULT_LEVEL_STEP,
+    );
+  });
+
+  test("a spacing wider than the tool leaves the default ladder standing", () => {
+    // Past the tool there is no cusp — what stands between the passes is full
+    // uncut stock, and cuspHeight says Infinity rather than a big number. There is
+    // nothing to size against, so the shipped default has to hold.
+    const wide = op({ depth: -25, rasterLineInterval: 5 });
+    expect(cuspHeight(wide, 5)).toBe(Infinity);
+    expect(reliefEncodingFor(ent(hfId), wide).field(5, 5).levelStep).toBeUndefined();
   });
 
   test("halftoning is cleared on a height map, kept on a photograph", () => {

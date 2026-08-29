@@ -156,28 +156,66 @@ That means:
   a backend; we don't need one, because we never persist the triangles.
 - Flip, rotary, tiling, the 3D preview, lint, and the op list all work unchanged.
 
-### The open question that must be answered first
+### Depth precision — SETTLED 2026-08-29, and it was the other quantiser
 
-`ImageEntry.gray` is a **`Uint8Array`** ([imageManager.ts:113](../src/core/imageManager.ts#L113)),
-and `RasterFieldParams.levelStep` defaults to `1/255`. So a persisted heightfield has
-**256 depth steps**:
+The suspicion here was that `ImageEntry.gray` being a **`Uint8Array`** gives a
+persisted heightfield 256 depth steps — 98 µm on a 25 mm model — and that widening
+the store to 16 bit was the fix. **The store was the wrong suspect.** There are
+**two** quantisers in series, and the second one is 8-bit as well:
 
-| Model height | Step size | Verdict |
-|---|---|---|
-| 3 mm relief | 12 µm | invisible, fine |
-| 25 mm model | 98 µm | **visible terracing on a smooth dome** |
+`rasterField` rounds every level to `levelStep`, default `1/255`
+([rasterEngrave.ts:190](../src/cam/rasterEngrave.ts#L190), [:356](../src/cam/rasterEngrave.ts#L356)),
+and `reliefEncodingFor` overrode `whiteThreshold` for heightfields but never this. So
+**16-bit storage on its own could not have changed the cut at all** — the field would
+have been rounded straight back onto the byte ladder.
 
-Three options, decide before Phase 1 lands:
+`scripts/relief-depth-precision.ts` measures both, against the same field carrying
+exact float heights: a double-precision replay of the shipped z-buffer over the same
+triangles at the same cell centres, verified by re-applying the shipped encoding to it
+and reproducing `hf.gray` byte-for-byte on 10⁶ cells. Ramps at 1.7/6.8/14° and
+hemispheres at R = 3/12/25, ⌀3 ball-nose, **after** the gouge dilation:
 
-1. **Ship 8-bit**, warn above some height. Cheapest; matches what photo reliefs already do.
-2. **Widen the store to 16-bit.** Touches `ImageEntry`, `EmbeddedImage`, `getImageGrid`,
-   the greyscale path, and **the `.rcam` schema** — which means the 4-step drift checklist
-   (schema + format doc + llms.txt + kitchen-sink fixture).
-3. **Keep the mesh in memory only**, re-rasterise on load, persist nothing but the source
-   file. Loses round-tripping unless the STL is embedded, which is the size problem again.
+| z-range | stepover | today's error vs exact | after the `levelStep` fix | Z moves |
+|---|---|---|---|---|
+| 3 mm | 0.25 | 7.8 µm rms | 2.7 µm | 1.06× |
+| 12 mm | 0.40 | 32.1 µm rms | 3.2 µm | 1.08× |
+| 25 mm | 0.25 | **74.4 µm rms / 177 µm max** | 10.2 µm | 1.20× |
 
-Recommendation: **(1) for Phase 1**, with the measurement written down, and (2) as its own
-change if terracing actually shows up in a real carve.
+Three things this found that the arithmetic above did not:
+
+- **Which quantiser binds flips with the stepover-to-cell ratio.** When the raster is
+  coarser than the grid, `resampleGrid` box-averages ([rasterEngrave.ts:141](../src/cam/rasterEngrave.ts#L141)),
+  which reconstructs sub-byte precision — so the ladder binds and the store is nearly
+  free. At 1:1 there is no averaging and the store binds instead. At every realistic
+  finishing stepover it is the ladder.
+- **The gouge dilation roughly DOUBLES the error rather than averaging it away**, because
+  it is a min over the tool footprint — a selection, so quantisation noise is picked up,
+  not cancelled. Pre-dilation the 25 mm dome reads 28 µm rms; post-dilation, 74 µm. Any
+  measurement of this taken before `toolContactField` understates it about twofold.
+- **The "program grows by orders of magnitude" warning at [toolProfile.ts:345](../src/cam/toolProfile.ts#L345)
+  does not apply to a finer ladder** — only to removing it (`levelStep = 0`). Measured
+  cost is 1.00–1.57× the Z moves.
+
+**Shipped:** `heightfieldLevelStep` in [reliefEncoding.ts](../src/cam/reliefEncoding.ts)
+sets the quantum to the **cusp the pass already leaves** — the tolerance the user accepted
+when they chose the stepover — derived from the tool and the spacing rather than picked,
+and clamped never to be coarser than today's `1/255`. Guards in
+[test/stlReliefEncoding.test.ts](../test/stlReliefEncoding.test.ts), each mutation-checked.
+
+**16-bit storage is REJECTED, with the number.** What it would still buy after the above
+is the residual column: 2.7–12.9 µm rms, below what any spindle holds. It would have cost
+the `.rcam` schema, the format guide, the kitchen-sink fixture, plus two things a plan for
+it kept missing — `register()` hashes only the 8-bit bytes
+([imageManager.ts:153](../src/core/imageManager.ts#L153)), so two heightfields quantising
+to the same bytes would collide on one id and the second import would silently inherit the
+first one's surface; and `adjustGrey`'s 256-entry LUT
+([imageManager.ts:219](../src/core/imageManager.ts#L219)) plus `boxMeanBytes` are byte-only,
+and heightfields run through the former on load
+([projectManager.ts:775](../src/io/projectManager.ts#L775)).
+
+Reversal tripwire: a finish stepover at or below the grid cell size, where the store binds
+and the ladder does not. The remedy there is import quality (finer cells restores the
+downsampling), not a wider store.
 
 ## The one real technical gap: gouging
 
@@ -596,7 +634,10 @@ that ordering.
 1. **Reliefs or prismatic parts?** If it's signs/decorative/2.5D tops, Phase 1 is nearly
    the whole feature and Phase 3 is optional polish. If it's mechanical parts, Phase 3 is
    the real product and Phase 1 is just the preview.
-2. **8-bit or 16-bit heightfields** — see the table above. Needs a real carve to settle.
+2. ~~**8-bit or 16-bit heightfields**~~ — **SETTLED 2026-08-29**, see "Depth precision"
+   above. 8-bit stays; the binding constraint was `rasterField`'s `levelStep`, not the
+   store, and it is now derived from the cusp. `scripts/relief-depth-precision.ts` is the
+   measurement and re-runs on demand.
 3. **Can an STL coexist with 2D shapes in one project?** For RapidCAM this should be the
    natural behaviour (it's just an image entity), but it's worth confirming what Easel
    does — their support pages 403 automated fetches, so this needs a manual look.
