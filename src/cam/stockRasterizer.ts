@@ -54,7 +54,7 @@ import { rasterRows, rasterRowsWithIslands } from "./pocket";
 import { depthPasses } from "./postprocessors/base";
 import { levelDepthEps, makeRasterXf, rasterField, xfPoint } from "./rasterEngrave";
 import { resolveRegion } from "./regions";
-import { reliefEncodingFor } from "./reliefEncoding";
+import { reliefEncodingFor, reliefToolSupported } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
 import { reliefRest, restCentreRegions } from "./rest";
 import { steepSplit } from "./steep";
@@ -477,14 +477,10 @@ function rasterizeOp(
       if (ent instanceof RasterImageEntity) rasReliefRough(ent, op, doc, stamp, stockT);
     } else if (op.type === "engrave") {
       if (ent instanceof RasterImageEntity) {
-        // Relief needs a depth-shaping bit (matches gcode.ts, which skips others),
-        // or a laser which we simulate with a fake depth.
-        if (
-          op.toolType === "ball-nose" ||
-          op.toolType === "v-bit" ||
-          op.toolType === "tapered-ball-nose" ||
-          isLaser
-        )
+        // Relief needs a depth-shaping bit, or a laser which we simulate with a
+        // fake depth. The SAME predicate the emitter screens on — previewing a
+        // carve the program then refuses is the divergence this guards.
+        if (reliefToolSupported(op.toolType) || isLaser)
           rasRelief(ent, op, doc, stamp, stockT, isLaser);
       } else if (ent instanceof LineEntity)
         sweepPolyline(op, data, gridW, gridH, stockT, [ent.a, ent.b], false, stamp, stepR);

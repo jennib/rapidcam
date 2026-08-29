@@ -3,7 +3,9 @@ import { CADDocument } from "../src/model/document";
 import { RasterImageEntity } from "../src/model/entities";
 import { rasterizeStock } from "../src/cam/stockRasterizer";
 import { registerEmbeddedImage } from "../src/core/imageManager";
-import type { CAMOperation } from "../src/cam/types";
+import type { CAMOperation, ToolType } from "../src/cam/types";
+import { generateGCode } from "../src/cam/gcode";
+import { reliefToolSupported } from "../src/cam/reliefEncoding";
 
 let n = 0;
 const solid = (gray: number) => {
@@ -231,4 +233,42 @@ test("relief preview: the depth the preview uses is the depth the emitter comman
   const shallowest = thin.cut[thin.cut.length - 1];
   expect(shallowest).toBeGreaterThan(0);
   expect(shallowest).toBeCloseTo(thick.cut[thick.cut.length - 1], 4);
+});
+
+/**
+ * The emitter and the preview each decide whether a bit can carve a relief. They
+ * were two hand-written tool lists agreeing by inspection; they now read one
+ * predicate, and this is the behavioural guard on the pairing rather than on the
+ * list. Getting it wrong shows the user a carve the program refuses to cut — or,
+ * worse, the reverse.
+ */
+function programCarves(toolType: ToolType): boolean {
+  const id = solid(0);
+  const doc = new CADDocument({ width: 60, height: 60 });
+  doc.stockThickness = 10;
+  doc.add(new RasterImageEntity(id, { x: 10, y: 10 }, 20, 20, 0));
+  const op = reliefOp([doc.entities.find((e) => e.type === "image")!.id], {
+    toolType,
+    ...(toolType === "v-bit" ? { vAngle: 60 } : {}),
+  });
+  return /G1 X-?[\d.]+ Y-?[\d.]+ Z/.test(generateGCode([op], doc));
+}
+
+test("preview and program agree on EVERY tool type, not just the one example", () => {
+  const tools: ToolType[] = ["ball-nose", "v-bit", "tapered-ball-nose", "end-mill", "drill"];
+  for (const toolType of tools) {
+    const hm = setup(0, { toolType, ...(toolType === "v-bit" ? { vAngle: 60 } : {}) });
+    const previewCarves = hm.stockT - Math.min(...hm.data) > 1e-6;
+
+    expect(previewCarves, `preview vs program disagree for ${toolType}`).toBe(
+      programCarves(toolType),
+    );
+    expect(previewCarves, `${toolType} does not match the shared predicate`).toBe(
+      reliefToolSupported(toolType),
+    );
+  }
+
+  // Positive control: this must not be passing because nothing ever carves.
+  expect(reliefToolSupported("ball-nose")).toBe(true);
+  expect(reliefToolSupported("end-mill")).toBe(false);
 });

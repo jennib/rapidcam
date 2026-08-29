@@ -177,6 +177,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   this worse than not loading at all. Such shapes are now left out and counted
   in the load warning alongside the ones this version can't read.
 
+- **A relief refuses a flat end mill for a better-stated reason, and the preview
+  can no longer disagree with the program about it.** The message said only that
+  a flat bit "leaves blocky dots". The real cost is now named — a ball-nose
+  cannot cut an inside corner tighter than its own radius, so a vertical wall
+  keeps a fillet of that radius at its foot — and the refusal is backed by a
+  measurement (`scripts/vertical-wall-probe.ts`): a flat end mill let through
+  posts a program that travels the floor straight across the part. The emitter
+  and the 3-D preview screened on two hand-written tool lists that agreed only by
+  inspection; both now read one predicate, with a test that sweeps every tool
+  type and fails if the two ever part company.
+
 ### Added
 
 - **Explode turns text into curves.** Selecting a text and exploding it now
