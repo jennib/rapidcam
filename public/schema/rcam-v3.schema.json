@@ -149,7 +149,7 @@
     "patterns": {
       "type": "array",
       "items": { "$ref": "#/$defs/pattern" },
-      "description": "Linear/circular pattern definitions."
+      "description": "Pattern definitions (linear, circular, hex)."
     },
     "operations": {
       "type": "array",

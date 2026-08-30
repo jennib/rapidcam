@@ -338,3 +338,65 @@ test("the hexagonal pattern dialog is reachable and ghosts a staggered lattice",
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
 });
+
+test("applying a hex pattern commits the lattice the ghost promised", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+
+  await page.getByRole("button", { name: "Insert" }).click();
+  const item = page.locator(".fmenu-item", { hasText: /^Finger-Joint Box/ });
+  await expect(item).toBeVisible();
+  await item.click();
+  const genDialog = page.locator(".tp-dialog");
+  await expect(genDialog).toBeVisible();
+  await genDialog.locator(".tp-apply-btn").click();
+  await expect(genDialog).toBeHidden();
+
+  const sourceCount = await page.evaluate(
+    () => (window as any).__app.doc.entities.length as number,
+  );
+
+  await page.keyboard.press("Control+a");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator(".fmenu-item", { hasText: /^Hexagonal Pattern/ }).click();
+  const dialog = page.locator(".tp-dialog");
+  await expect(dialog).toBeVisible();
+
+  const fields = dialog.locator("input.dim");
+  await fields.nth(0).fill("3");
+  await fields.nth(1).fill("2");
+  await fields.nth(2).fill(String(PITCH));
+  await fields.nth(2).dispatchEvent("input");
+  await dialog.locator("select").selectOption("column");
+  await dialog.locator(".tp-apply-btn").click();
+  await expect(dialog).toBeHidden();
+
+  // Committing is the half a preview cannot prove: the copies must actually land
+  // in the document, recorded as a hex pattern with the params that were typed.
+  const state = await page.evaluate(() => {
+    const doc = (window as any).__app.doc;
+    const pat = doc.patterns[doc.patterns.length - 1];
+    return {
+      entities: doc.entities.length as number,
+      kind: pat.kind as string,
+      params: pat.params as Record<string, unknown>,
+      steps: pat.instanceIds.length as number,
+      copies: pat.instanceIds.flat().length as number,
+      allPresent: pat.instanceIds
+        .flat()
+        .every((id: string) => doc.entities.some((e: any) => e.id === id)),
+    };
+  });
+
+  expect(state.kind).toBe("hex");
+  expect(state.params.orientation).toBe("column"); // the select is wired to the commit
+  expect(state.params.spacing).toBe(PITCH);
+  expect(state.steps).toBe(5); // 3x2 cells, less the source's own
+  expect(state.allPresent).toBe(true);
+  // Every step copies the whole motif, so the document grew by steps x motif.
+  const motif = sourceCount - 1; // less the implicit origin point
+  expect(state.entities - sourceCount).toBe(state.steps * motif);
+  expect(state.copies).toBe(state.steps * motif);
+});
