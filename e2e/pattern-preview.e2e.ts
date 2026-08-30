@@ -12,10 +12,44 @@
 import { test, expect, waitForApp, APP_URL } from "./appFixture";
 import { createHash } from "node:crypto";
 
-const shot = async (page: any): Promise<string> =>
-  createHash("sha1")
+/**
+ * Spacing used by every pattern in this file, in mm.
+ *
+ * It has to keep the whole lattice INSIDE the visible world, which on the
+ * default viewport is about 505mm x 331mm around a ~300mm motif. A pitch of 400
+ * puts a 3x3 lattice entirely off-screen: the ghost renders perfectly and the
+ * canvas does not change by a single pixel, so an ink assertion fails while the
+ * feature works. That cost an afternoon — if you change this, check the delta is
+ * still thousands of pixels and not tens.
+ */
+const PITCH = 120;
+
+/** An ink change big enough that it cannot be an antialiasing edge effect. */
+const CLEAR_MARGIN = 1000;
+
+/**
+ * Resolve after the app has had two clear animation frames to repaint.
+ *
+ * The renderer is rAF-scheduled, so reading the canvas straight after typing
+ * can sample the frame BEFORE the redraw. Standalone that is almost always
+ * invisible; under a loaded two-worker run it is not, which is how a green
+ * spec failed only in the full suite.
+ */
+async function settle(page: any): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+}
+
+const shot = async (page: any): Promise<string> => {
+  await settle(page);
+  return createHash("sha1")
     .update(await page.locator("#scene").screenshot())
     .digest("hex");
+};
 
 test("linear pattern dialog ghosts copies live, and clears them on cancel", async ({ page }) => {
   await page.goto(APP_URL);
@@ -76,6 +110,21 @@ test("linear pattern dialog ghosts copies live, and clears them on cancel", asyn
   expect(entitiesAfter).toBe(entitiesBefore);
 });
 
+/**
+ * Ink pixels, read once the count has stopped moving. Every measurement in this
+ * file goes through here rather than through a bare read — see settle().
+ */
+async function settledInk(page: any): Promise<number> {
+  let last = -1;
+  for (let i = 0; i < 30; i++) {
+    await settle(page);
+    const now = await inkPixels(page);
+    if (now === last) return now;
+    last = now;
+  }
+  return last;
+}
+
 /** Ink pixels on the scene canvas — anything not the background colour. */
 async function inkPixels(page: any): Promise<number> {
   return await page.evaluate(() => {
@@ -126,7 +175,7 @@ test("editing a pattern previews the new layout IN PLACE OF the old copies", asy
   let dialog = await openPatternDialog();
   let fields = dialog.locator("input.dim");
   await fields.nth(0).fill("3");
-  await fields.nth(1).fill("300");
+  await fields.nth(1).fill(String(PITCH));
   await fields.nth(1).dispatchEvent("input");
   await dialog.locator(".tp-apply-btn").click();
   await expect(dialog).toBeHidden();
@@ -135,7 +184,7 @@ test("editing a pattern previews the new layout IN PLACE OF the old copies", asy
   // selected entities draw in a different colour, with handles, and comparing
   // across a selection change measures the highlight, not the geometry.
   await page.keyboard.press("Control+a");
-  const committedInk = await inkPixels(page);
+  const committedInk = await settledInk(page);
   const entitiesCommitted = await page.evaluate(
     () => (window as any).__app.doc.entities.length,
   );
@@ -149,12 +198,12 @@ test("editing a pattern previews the new layout IN PLACE OF the old copies", asy
   await fields.nth(0).dispatchEvent("input");
   await expect(dialog).toContainText("2 total instances");
 
-  const previewInk = await inkPixels(page);
+  const previewInk = await settledInk(page);
 
   // The point of the change: dropping a copy must SHOW a dropped copy. Ghosting
   // over the committed geometry could only ever add ink, never remove it, so
   // this assertion fails outright under the old behaviour.
-  expect(previewInk).toBeLessThan(committedInk);
+  expect(committedInk - previewInk).toBeGreaterThan(CLEAR_MARGIN);
   // Still nothing committed while previewing.
   expect(await page.evaluate(() => (window as any).__app.doc.entities.length)).toBe(
     entitiesCommitted,
@@ -166,7 +215,7 @@ test("editing a pattern previews the new layout IN PLACE OF the old copies", asy
   // Back within a fraction of a percent; a copy that failed to come back would
   // be a third of the geometry, nowhere near this tolerance.
   await expect
-    .poll(async () => Math.abs((await inkPixels(page)) - committedInk) < committedInk * 0.01, {
+    .poll(async () => Math.abs((await settledInk(page)) - committedInk) < committedInk * 0.01, {
       message: "hidden copies never came back after Cancel",
     })
     .toBe(true);
@@ -209,17 +258,83 @@ test("the mirror checkboxes are reachable and change the ghost", async ({ page }
 
   const fields = dialog.locator("input.dim");
   await fields.nth(0).fill("3");
-  await fields.nth(1).fill("300");
+  await fields.nth(1).fill(String(PITCH));
   await fields.nth(1).dispatchEvent("input");
-  const plainInk = await inkPixels(page);
+  const plainInk = await settledInk(page);
 
   // Ticking mirror must redraw the ghost — a chiral motif reflected covers a
   // different set of pixels.
   await boxes.nth(0).check();
   await boxes.nth(0).dispatchEvent("input");
   await expect
-    .poll(async () => (await inkPixels(page)) !== plainInk, {
+    .poll(async () => Math.abs((await settledInk(page)) - plainInk) > CLEAR_MARGIN, {
       message: "ticking mirror did not change the ghost",
     })
     .toBe(true);
+});
+
+test("the hexagonal pattern dialog is reachable and ghosts a staggered lattice", async ({
+  page,
+}) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+
+  await page.getByRole("button", { name: "Insert" }).click();
+  const item = page.locator(".fmenu-item", { hasText: /^Finger-Joint Box/ });
+  await expect(item).toBeVisible();
+  await item.click();
+  const genDialog = page.locator(".tp-dialog");
+  await expect(genDialog).toBeVisible();
+  await genDialog.locator(".tp-apply-btn").click();
+  await expect(genDialog).toBeHidden();
+
+  await page.keyboard.press("Control+a");
+  const baseline = await settledInk(page);
+
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const mi = page.locator(".fmenu-item", { hasText: /^Hexagonal Pattern/ });
+  await expect(mi).toBeVisible();
+  await mi.click();
+
+  const dialog = page.locator(".tp-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Hexagonal Pattern");
+  await expect(page.locator(".tp-backdrop--peek")).toHaveCount(1);
+
+  // The stagger select must be a real, reachable control.
+  const sel = dialog.locator("select");
+  await expect(sel).toHaveCount(1);
+  const box = await sel.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeGreaterThan(0);
+
+  const fields = dialog.locator("input.dim");
+  await fields.nth(0).fill("3"); // columns
+  await fields.nth(1).fill("3"); // rows
+  await fields.nth(2).fill(String(PITCH)); // spacing — see PITCH
+  await fields.nth(2).dispatchEvent("input");
+  await expect(dialog).toContainText("9 total instances");
+  await expect(dialog).toContainText("60° staggered");
+
+  // Poll rather than read once: the assertion is what must become true, and
+  // waiting for it is not the same as waiting a fixed time and hoping.
+  await expect
+    .poll(async () => (await settledInk(page)) - baseline > CLEAR_MARGIN, {
+      message: "the hex lattice never appeared on the canvas",
+    })
+    .toBe(true);
+  const ghosted = await settledInk(page);
+
+  // Switching the stagger axis must redraw it differently.
+  await sel.selectOption("column");
+  await expect
+    .poll(async () => Math.abs((await settledInk(page)) - ghosted) > CLEAR_MARGIN, {
+      message: "changing the stagger axis did not redraw the ghost",
+    })
+    .toBe(true);
+
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
 });

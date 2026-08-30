@@ -725,6 +725,14 @@ it does not generate geometry on load.
   MIRRTEXT=0-style: the footprint moves, the glyphs stay readable.
 - Circular params: `count`, `cx`, `cy` (centre, mm), `totalAngle` (radians; `2π`
   = full circle), optional `countExpr`.
+- Hex params (`"kind": "hex"`): `cols`, `rows`, `spacing` (mm), `orientation`
+  (`"row"` or `"column"`), optional `colsExpr` / `rowsExpr` / `spacingExpr`. A
+  60° staggered lattice — every placement has six neighbours at `spacing`.
+  `spacing` is the centre-to-centre pitch between nearest neighbours (as a
+  perforated sheet is specified); the pitch ACROSS the stagger is **derived** as
+  `spacing·√3/2` and is deliberately not a stored field, because a separately
+  typed value could describe a lattice that is not hexagonal. `orientation`
+  chooses which axis carries the half-pitch offset.
 - `count*` and `spacing*` are resolved caches; when an `*Expr` is present it is the
   source of truth — re-evaluated against `variables` (counts rounded, clamped to
   ≥1 linear / ≥2 circular) when the pattern is created or regenerated. So a

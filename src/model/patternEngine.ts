@@ -20,10 +20,13 @@ import {
   type PatternDef,
   type LinearPatternDef,
   type CircularPatternDef,
+  type HexPatternDef,
   type LinearPatternParams,
   type CircularPatternParams,
+  type HexPatternParams,
   makeLinearPattern,
   makeCircularPattern,
+  makeHexPattern,
   computeSourceSnapshot,
   assertNeverPattern,
 } from "./patterns";
@@ -74,6 +77,16 @@ function resolveCircularParams(doc: CADDocument, p: CircularPatternParams): Circ
   return { ...p, count: Math.max(2, Math.round(resolveExpr(p.countExpr, p.count, vm))) };
 }
 
+function resolveHexParams(doc: CADDocument, p: HexPatternParams): HexPatternParams {
+  const vm = varMap(doc.variables, builtinContext(doc));
+  return {
+    ...p,
+    cols: Math.max(1, Math.round(resolveExpr(p.colsExpr, p.cols, vm))),
+    rows: Math.max(1, Math.round(resolveExpr(p.rowsExpr, p.rows, vm))),
+    spacing: resolveExpr(p.spacingExpr, p.spacing, vm),
+  };
+}
+
 /**
  * `shape` with its expression-driven params re-resolved against the document's
  * current variables. One of only two places that dispatch on kind (the other is
@@ -85,6 +98,8 @@ function resolveShape(doc: CADDocument, shape: PatternShape): PatternShape {
       return { kind: "linear", params: resolveLinearParams(doc, shape.params) };
     case "circular":
       return { kind: "circular", params: resolveCircularParams(doc, shape.params) };
+    case "hex":
+      return { kind: "hex", params: resolveHexParams(doc, shape.params) };
     default:
       return assertNeverPattern(shape);
   }
@@ -154,6 +169,26 @@ function regenerate(doc: CADDocument, pat: PatternDef, shape: PatternShape): voi
  */
 function regenerateStored(doc: CADDocument, pat: PatternDef): void {
   regenerate(doc, pat, pat);
+}
+
+export function createHexPattern(
+  doc: CADDocument,
+  sourceIds: EntityId[],
+  params: HexPatternParams,
+): HexPatternDef {
+  const p = resolveHexParams(doc, params);
+  const steps = buildSteps(resolveSources(doc, sourceIds), { kind: "hex", params: p });
+  const instanceIds = steps.map((s) => addCopies(doc, s.copies));
+  const snap = computeSourceSnapshot(doc.entities, sourceIds);
+  return doc.addPattern(makeHexPattern(sourceIds, instanceIds, p, snap));
+}
+
+export function regenerateHexPattern(
+  doc: CADDocument,
+  pat: PatternDef,
+  params: HexPatternParams,
+): void {
+  regenerate(doc, pat, { kind: "hex", params });
 }
 
 /**
@@ -271,6 +306,8 @@ function stepSpecs(shape: PatternShape): StepSpec[] {
       return linearStepSpecs(shape.params);
     case "circular":
       return circularStepSpecs(shape.params);
+    case "hex":
+      return hexStepSpecs(shape.params);
     default:
       return assertNeverPattern(shape);
   }
@@ -310,6 +347,33 @@ function circularStepSpecs(p: CircularPatternParams): StepSpec[] {
   const specs: StepSpec[] = [];
   for (let k = 1; k < p.count; k++) {
     specs.push({ key: `${k}`, place: (copies) => applyRotate(copies, p.cx, p.cy, k * step) });
+  }
+  return specs;
+}
+
+/**
+ * A 60-degree staggered lattice. Alternate rows (or columns) shift by half a
+ * pitch, and the pitch ACROSS the stagger is spacing*sqrt(3)/2 — the height of
+ * an equilateral triangle of side `spacing`. That is what makes every placement
+ * equidistant from all six of its neighbours rather than merely offset.
+ */
+function hexStepSpecs(p: HexPatternParams): StepSpec[] {
+  const across = (p.spacing * Math.sqrt(3)) / 2;
+  const specs: StepSpec[] = [];
+  for (let row = 0; row < p.rows; row++) {
+    for (let col = 0; col < p.cols; col++) {
+      if (row === 0 && col === 0) continue;
+      const d =
+        p.orientation === "row"
+          ? { x: col * p.spacing + (row % 2 === 1 ? p.spacing / 2 : 0), y: row * across }
+          : { x: col * across, y: row * p.spacing + (col % 2 === 1 ? p.spacing / 2 : 0) };
+      specs.push({
+        key: `${row},${col}`,
+        place: (copies) => {
+          for (const c of copies) c.translate(d);
+        },
+      });
+    }
   }
   return specs;
 }

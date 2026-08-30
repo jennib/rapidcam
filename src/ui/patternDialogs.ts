@@ -16,14 +16,18 @@ import type {
   PatternDef,
   LinearPatternDef,
   CircularPatternDef,
+  HexPatternDef,
   LinearPatternParams,
   CircularPatternParams,
+  HexPatternParams,
 } from "../model/patterns";
 import {
   createLinearPattern,
   regenerateLinearPattern,
   createCircularPattern,
   regenerateCircularPattern,
+  createHexPattern,
+  regenerateHexPattern,
   previewPatternCopies,
 } from "../model/patternEngine";
 import type { PreviewShape } from "../view/overlay";
@@ -361,6 +365,152 @@ function buildCircularDialog(
   document.body.appendChild(backdrop);
 }
 
+export function openHexPatternDialog(
+  doc: CADDocument,
+  pushHistory: () => void,
+  onPreview?: PreviewSink,
+): void {
+  const existing = findPatternInSelection(doc, "hex");
+  if (existing) {
+    buildHexDialog(doc, pushHistory, existing, onPreview);
+  } else {
+    if (doc.selected.length === 0) {
+      toast("Select entities to pattern first.");
+      return;
+    }
+    buildHexDialog(doc, pushHistory, null, onPreview);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Hexagonal pattern dialog
+
+function buildHexDialog(
+  doc: CADDocument,
+  pushHistory: () => void,
+  existing: HexPatternDef | null,
+  onPreview?: PreviewSink,
+): void {
+  const editing = existing !== null;
+  const p = existing?.params;
+
+  const backdrop = makeBackdrop(() => onPreview?.(null));
+  if (onPreview) backdrop.classList.add("tp-backdrop--peek");
+  const dialog = makeDialog(backdrop, editing ? "Edit Hexagonal Pattern" : "Hexagonal Pattern");
+  const body = dialog.querySelector(".tp-dialog-body") as HTMLElement;
+
+  const colsInp = addTextField(
+    body,
+    "Columns",
+    p?.colsExpr ?? String(p?.cols ?? 5),
+    "(count or variable)",
+  );
+  const rowsInp = addTextField(
+    body,
+    "Rows",
+    p?.rowsExpr ?? String(p?.rows ?? 5),
+    "(count or variable)",
+  );
+  // One pitch, not two: the across-stagger spacing is spacing*sqrt(3)/2, and
+  // exposing it separately would let you type a lattice that is not hexagonal.
+  const spInp = addTextField(
+    body,
+    "Spacing",
+    p?.spacingExpr ?? String(p?.spacing ?? 20),
+    "(mm or variable)",
+  );
+  const orientInp = addSelect(body, "Stagger", [
+    ["row", "Rows"],
+    ["column", "Columns"],
+  ]);
+  orientInp.value = p?.orientation ?? "row";
+
+  const infoEl = addInfo(body, "");
+  const sourceIds = existing ? existing.sourceIds : doc.selected.map((e) => e.id);
+  const replaced = new Set(existing ? existing.instanceIds.flat() : []);
+  const refresh = () => {
+    const cols = resolveCount(colsInp.value, doc, 1);
+    const rows = resolveCount(rowsInp.value, doc, 1);
+    const spacing = resolveSpacing(spInp.value, doc);
+    infoEl.textContent =
+      cols === null || rows === null
+        ? "Invalid count — enter a whole number or a variable."
+        : `${cols * rows} total instances (${cols} × ${rows}, 60° staggered)`;
+    if (!onPreview) return;
+    if (cols === null || rows === null || spacing === null) {
+      onPreview(null);
+      return;
+    }
+    onPreview(
+      entityPreviews(
+        previewPatternCopies(doc, sourceIds, {
+          kind: "hex",
+          params: {
+            cols,
+            rows,
+            spacing,
+            orientation: orientInp.value === "column" ? "column" : "row",
+          },
+        }),
+      ),
+      replaced,
+    );
+  };
+  for (const inp of [colsInp, rowsInp, spInp]) inp.addEventListener("input", refresh);
+  orientInp.addEventListener("change", refresh);
+  refresh();
+
+  addFooter(dialog, backdrop, editing ? "Re-apply" : "Create", () => {
+    const cols = resolveCount(colsInp.value, doc, 1);
+    const rows = resolveCount(rowsInp.value, doc, 1);
+    const spacing = resolveSpacing(spInp.value, doc);
+    if (cols === null || rows === null) {
+      toast("Invalid count — enter a whole number or a variable name.");
+      return false;
+    }
+    if (spacing === null) {
+      toast("Invalid spacing — enter a number or a variable name.");
+      return false;
+    }
+    // Same refusal as the linear dialog: zero pitch stacks every copy on the
+    // original, invisible on screen and cut once per copy on the machine.
+    if (cols * rows > 1 && spacing === 0) {
+      toast(
+        "Spacing of 0 would stack the copies on the original — they would be cut more than once.",
+      );
+      return false;
+    }
+    if (cols === 1 && rows === 1 && !editing) {
+      toast("A pattern needs more than one copy — raise a count.");
+      return false;
+    }
+
+    const params: HexPatternParams = {
+      cols,
+      rows,
+      spacing,
+      orientation: orientInp.value === "column" ? "column" : "row",
+      colsExpr: isPlainNumber(colsInp.value) ? undefined : colsInp.value.trim(),
+      rowsExpr: isPlainNumber(rowsInp.value) ? undefined : rowsInp.value.trim(),
+      spacingExpr: isPlainNumber(spInp.value) ? undefined : spInp.value.trim(),
+    };
+
+    pushHistory();
+    if (editing) {
+      regenerateHexPattern(doc, existing!, params);
+    } else {
+      createHexPattern(
+        doc,
+        doc.selected.map((e) => e.id),
+        params,
+      );
+    }
+    return true;
+  });
+
+  document.body.appendChild(backdrop);
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 
@@ -464,6 +614,29 @@ function addTextField(
   g.appendChild(inp);
   body.appendChild(g);
   return inp;
+}
+
+/** A labelled native select, laid out like the text fields above it. */
+function addSelect(
+  body: HTMLElement,
+  label: string,
+  options: ReadonlyArray<readonly [string, string]>,
+): HTMLSelectElement {
+  const g = document.createElement("div");
+  g.className = "tp-field";
+  const l = document.createElement("label");
+  l.textContent = label;
+  const sel = document.createElement("select");
+  for (const [value, text] of options) {
+    const o = document.createElement("option");
+    o.value = value;
+    o.textContent = text;
+    sel.appendChild(o);
+  }
+  g.appendChild(l);
+  g.appendChild(sel);
+  body.appendChild(g);
+  return sel;
 }
 
 /** A labelled native checkbox, laid out like the text fields above it. */

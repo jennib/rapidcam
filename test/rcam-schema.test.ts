@@ -195,9 +195,53 @@ describe("rcam v3 schema", () => {
         },
       },
     ];
+    doc.patterns.push({
+      id: "pat2",
+      kind: "hex",
+      sourceIds: ["l"],
+      instanceIds: [["l-c3"], ["l-c4"]],
+      params: {
+        cols: 3,
+        rows: 1,
+        spacing: 12,
+        orientation: "row",
+        spacingExpr: "pitch",
+      },
+    });
     const ok = validate(doc);
     if (!ok) throw new Error(JSON.stringify(validate.errors, null, 2));
     expect(ok).toBe(true);
+  });
+
+  // Control for the hex case above: if the new $def were unreachable — a typo in
+  // the oneOf, say — the accepting test would still pass while validating
+  // nothing. These prove the branch is actually being applied.
+  it("rejects a hex pattern with an orientation outside the enum", () => {
+    const doc = minimalDoc() as Record<string, unknown>;
+    doc.patterns = [
+      {
+        id: "pat1",
+        kind: "hex",
+        sourceIds: ["l"],
+        instanceIds: [],
+        params: { cols: 3, rows: 3, spacing: 12, orientation: "diagonal" },
+      },
+    ];
+    expect(validate(doc)).toBe(false);
+  });
+
+  it("rejects a hex pattern missing its derived-from pitch", () => {
+    const doc = minimalDoc() as Record<string, unknown>;
+    doc.patterns = [
+      {
+        id: "pat1",
+        kind: "hex",
+        sourceIds: ["l"],
+        instanceIds: [],
+        params: { cols: 3, rows: 3, orientation: "row" },
+      },
+    ];
+    expect(validate(doc)).toBe(false);
   });
 
   it("rejects an unknown entity type", () => {

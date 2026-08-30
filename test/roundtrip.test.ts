@@ -18,6 +18,7 @@ import {
   computeSourceSnapshot,
   type CircularPatternParams,
 } from "../src/model/patterns";
+import { createHexPattern, createLinearPattern } from "../src/model/patternEngine";
 import { applyRotate } from "../src/core/transform";
 import {
   serializeDoc,
@@ -132,6 +133,26 @@ function buildKitchenSink(): CADDocument {
       computeSourceSnapshot(doc.entities, [circle.id]),
     ),
   );
+
+  // A hex pattern and a MIRRORED linear one, both carrying their non-default
+  // fields. The whole-snapshot compare below is what guards them: drop
+  // `orientation` on load and hexStepSpecs falls through to the column branch,
+  // silently turning the lattice 90 degrees; drop `mirrorCols` and a chevron
+  // panel loads back as a plain repeat. Either one is cut wrong, quietly.
+  createHexPattern(doc, [rect.id], {
+    cols: 3,
+    rows: 2,
+    spacing: 25,
+    orientation: "column", // deliberately NOT the default
+  });
+  createLinearPattern(doc, [line.id], {
+    countX: 3,
+    countY: 2,
+    spacingX: 18,
+    spacingY: 22,
+    mirrorCols: true,
+    mirrorRows: true,
+  });
 
   // Embedded tool library + an operation that references it by toolId.
   doc.tools.push({

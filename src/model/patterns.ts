@@ -44,6 +44,32 @@ export interface CircularPatternParams {
   countExpr?: string; // optional variable expression
 }
 
+/**
+ * A 60-degree staggered lattice — what CAD and perforated-sheet catalogues call
+ * a staggered array, and what everyone else calls hexagonal. Every placement
+ * sits at one vertex of a triangular grid, so each has six equidistant
+ * neighbours at `spacing`.
+ *
+ * `spacing` is the CENTRE-TO-CENTRE pitch between nearest neighbours, matching
+ * how a perforated sheet is specified. The row pitch is not a second free
+ * parameter: it is `spacing * sqrt(3)/2`, and letting it be typed separately
+ * would let you enter a lattice that is not hexagonal at all.
+ */
+export interface HexPatternParams {
+  cols: number; // resolved cache of colsExpr (whole number, >= 1)
+  rows: number;
+  spacing: number; // mm, centre-to-centre between nearest neighbours
+  /**
+   * Which axis staggers. "row" offsets alternate ROWS by half a pitch (the
+   * perforated-sheet default); "column" offsets alternate COLUMNS instead,
+   * turning the lattice through 90 degrees.
+   */
+  orientation: "row" | "column";
+  colsExpr?: string;
+  rowsExpr?: string;
+  spacingExpr?: string;
+}
+
 /** The fields every pattern kind carries, whatever its params. */
 interface PatternDefBase {
   id: string;
@@ -69,6 +95,11 @@ export interface CircularPatternDef extends PatternDefBase {
   params: CircularPatternParams;
 }
 
+export interface HexPatternDef extends PatternDefBase {
+  kind: "hex";
+  params: HexPatternParams;
+}
+
 /**
  * A pattern, discriminated by `kind`.
  *
@@ -78,7 +109,7 @@ export interface CircularPatternDef extends PatternDefBase {
  * the engine's switches stop compiling until they handle it — see
  * {@link assertNeverPattern}.
  */
-export type PatternDef = LinearPatternDef | CircularPatternDef;
+export type PatternDef = LinearPatternDef | CircularPatternDef | HexPatternDef;
 
 /** Any kind's params, for the few places that are generic over the union. */
 export type PatternParams = PatternDef["params"];
@@ -108,6 +139,15 @@ export function makeCircularPattern(
   sourceSnapshot?: number,
 ): CircularPatternDef {
   return { id: nextId("pat"), kind: "circular", sourceIds, instanceIds, params, sourceSnapshot };
+}
+
+export function makeHexPattern(
+  sourceIds: EntityId[],
+  instanceIds: EntityId[][],
+  params: HexPatternParams,
+  sourceSnapshot?: number,
+): HexPatternDef {
+  return { id: nextId("pat"), kind: "hex", sourceIds, instanceIds, params, sourceSnapshot };
 }
 
 export function clonePatternDef<T extends PatternDef>(p: T): T {

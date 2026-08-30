@@ -15,6 +15,7 @@ import {
   regenerateLinearPattern,
   createCircularPattern,
   regenerateCircularPattern,
+  createHexPattern,
   isParamStale,
   isSourceStale,
   regenerateStalePatterns,
@@ -423,5 +424,49 @@ describe("reference integrity across regen", () => {
     regenerateLinearPattern(doc, pat, lin(1, 1)); // no copies left
     expect(pat.instanceIds.flat().length).toBe(0);
     expect(doc.dimensions.some((d) => d.id === "d1")).toBe(false); // pruned
+  });
+});
+
+describe("a new pattern kind inherits the shared machinery", () => {
+  // The point of making PatternDef a discriminated union was that adding a kind
+  // needs code in exactly two places (resolveShape and stepSpecs) and nowhere
+  // else. Staleness, regeneration and id-stable reconciliation are generic —
+  // this drives all three against hex, which added no code to any of them.
+  it("regenerates a variable-driven hex pattern with stable ids", () => {
+    const doc = freshDoc();
+    doc.variables.push({ id: "v", name: "n", expr: "3", value: 3 } as never);
+    const src = doc.add(new CircleEntity({ x: 0, y: 0 }, 2));
+    const pat = createHexPattern(doc, [src.id], {
+      cols: 3,
+      rows: 1,
+      spacing: 10,
+      orientation: "row",
+      colsExpr: "n",
+    });
+    expect(pat.instanceIds).toHaveLength(2); // 3 cols less the source's own
+    const firstId = pat.instanceIds[0][0];
+    expect(isParamStale(doc, pat)).toBe(false);
+
+    doc.variables[0].value = 5;
+    expect(isParamStale(doc, pat)).toBe(true);
+    expect(regenerateStalePatterns(doc)).toBe(true);
+
+    expect(pat.params.cols).toBe(5);
+    expect(pat.instanceIds).toHaveLength(4);
+    expect(pat.instanceIds[0][0]).toBe(firstId); // surviving key kept its id
+  });
+
+  it("reconciles a hand-authored hex pattern whose instance count is wrong", () => {
+    const doc = freshDoc();
+    const src = doc.add(new CircleEntity({ x: 0, y: 0 }, 2));
+    doc.patterns.push({
+      id: "pat-hand",
+      kind: "hex",
+      sourceIds: [src.id],
+      instanceIds: [], // claims none, params say 4
+      params: { cols: 2, rows: 2, spacing: 10, orientation: "row" },
+    });
+    reconcileLoadedPatterns(doc);
+    expect(doc.patterns[0].instanceIds).toHaveLength(3); // 2x2 less the source
   });
 });

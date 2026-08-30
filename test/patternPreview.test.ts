@@ -15,6 +15,7 @@ import {
   RectEntity,
   TextEntity,
   RasterImageEntity,
+  PointEntity,
   type Entity,
 } from "../src/model/entities";
 import { createLinearPattern, previewPatternCopies } from "../src/model/patternEngine";
@@ -214,5 +215,70 @@ describe("mirrored columns and rows", () => {
     );
     expect(shapes).toHaveLength(3);
     expect(shapes.every((s) => s.kind === "polyline")).toBe(true);
+  });
+});
+
+describe("hexagonal (60° staggered) lattice", () => {
+  const spacing = 10;
+
+  function placements(orientation: "row" | "column", cols = 6, rows = 6) {
+    const doc = freshDoc();
+    const src = doc.add(new PointEntity({ x: 0, y: 0 }));
+    const copies = previewPatternCopies(doc, [src.id], {
+      kind: "hex",
+      params: { cols, rows, spacing, orientation },
+    });
+    return [{ x: 0, y: 0 }, ...copies.map((c) => (c as PointEntity).pos)];
+  }
+
+  /** How many other placements sit exactly `spacing` away. */
+  function neighbourCounts(pts: { x: number; y: number }[]): number[] {
+    return pts.map(
+      (a) =>
+        pts.filter((b) => a !== b && Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - spacing) < 1e-9)
+          .length,
+    );
+  }
+
+  // The defining property. A lattice that merely staggered alternate rows by
+  // half a pitch would still look plausible while having FOUR equidistant
+  // neighbours, not six — only the sqrt(3)/2 row pitch makes it hexagonal, and
+  // that is exactly the constant an implementation is likely to fudge.
+  it.each(["row", "column"] as const)(
+    "gives every interior placement six neighbours at the pitch (%s stagger)",
+    (orientation) => {
+      const counts = neighbourCounts(placements(orientation));
+      expect(Math.max(...counts)).toBe(6);
+      // A 6x6 lattice has a 4x4 interior.
+      expect(counts.filter((n) => n === 6)).toHaveLength(16);
+    },
+  );
+
+  it("staggers rows by half a pitch and spaces them by sqrt(3)/2", () => {
+    const pts = placements("row", 2, 2);
+    const across = (spacing * Math.sqrt(3)) / 2;
+    // (0,0) source, (0,1), (1,0), (1,1)
+    expect(pts).toHaveLength(4);
+    const row1 = pts.filter((p) => Math.abs(p.y - across) < 1e-9);
+    expect(row1).toHaveLength(2);
+    expect(row1.map((p) => p.x).sort((a, b) => a - b)).toEqual([spacing / 2, spacing * 1.5]);
+  });
+
+  it("turns the lattice through 90° for a column stagger", () => {
+    const pts = placements("column", 2, 2);
+    const across = (spacing * Math.sqrt(3)) / 2;
+    const col1 = pts.filter((p) => Math.abs(p.x - across) < 1e-9);
+    expect(col1).toHaveLength(2);
+    expect(col1.map((p) => p.y).sort((a, b) => a - b)).toEqual([spacing / 2, spacing * 1.5]);
+  });
+
+  it("skips the source's own cell, like every other kind", () => {
+    const doc = freshDoc();
+    const src = doc.add(new CircleEntity({ x: 0, y: 0 }, 4));
+    const copies = previewPatternCopies(doc, [src.id], {
+      kind: "hex",
+      params: { cols: 3, rows: 3, spacing: 10, orientation: "row" },
+    });
+    expect(copies).toHaveLength(8); // 3x3 less the source
   });
 });

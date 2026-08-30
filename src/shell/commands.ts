@@ -56,7 +56,11 @@ import { openBlockLibraryDialog } from "../ui/blockLibraryDialog";
 import { openGeneratorDialog } from "../ui/generatorDialog";
 import { openImageTraceDialog } from "../ui/imageTraceDialog";
 import { promptDialog } from "../ui/modal";
-import { openCircularPatternDialog, openLinearPatternDialog } from "../ui/patternDialogs";
+import {
+  openCircularPatternDialog,
+  openHexPatternDialog,
+  openLinearPatternDialog,
+} from "../ui/patternDialogs";
 import { toast } from "../ui/toast";
 import type { PreviewShape } from "../view/overlay";
 import type { Clipboard } from "./clipboard";
@@ -635,6 +639,15 @@ export const EDIT_COMMANDS: EditCommand[] = [
       ),
   },
   {
+    id: "hex-pattern",
+    label: "Hexagonal Pattern…",
+    visible: hasSelection,
+    run: (ctx) =>
+      openHexPatternDialog(ctx.doc, () => ctx.pushHistory(), (s, hidden) =>
+        ctx.previewSink(s, hidden),
+      ),
+  },
+  {
     id: "rect-array",
     label: "Rectangular Array…",
     visible: hasSelection,
@@ -797,6 +810,7 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   SEP,
   "linear-pattern",
   "circular-pattern",
+  "hex-pattern",
   "regenerate-patterns",
   SEP,
   "rect-array",
@@ -829,6 +843,7 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   SEP,
   "linear-pattern",
   "circular-pattern",
+  "hex-pattern",
   "rect-array",
   "circ-array",
   SEP,

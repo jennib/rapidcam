@@ -729,7 +729,7 @@
       "required": ["id", "kind", "sourceIds", "instanceIds", "params"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
-        "kind": { "enum": ["linear", "circular"] },
+        "kind": { "enum": ["linear", "circular", "hex"] },
         "sourceIds": { "type": "array", "items": { "type": "string" }, "description": "Original (master) entity ids." },
         "instanceIds": {
           "type": "array",
@@ -739,7 +739,8 @@
         "params": {
           "oneOf": [
             { "$ref": "#/$defs/linearPatternParams" },
-            { "$ref": "#/$defs/circularPatternParams" }
+            { "$ref": "#/$defs/circularPatternParams" },
+            { "$ref": "#/$defs/hexPatternParams" }
           ]
         },
         "sourceSnapshot": { "type": "number", "description": "FNV-32 hash of source geometry; staleness check. Optional." }
@@ -761,6 +762,21 @@
         "spacingYExpr": { "type": "string", "description": "Optional variable expression driving spacingY." },
         "mirrorCols": { "type": "boolean", "description": "Reflect every other column about its own cell centre. Absent = false." },
         "mirrorRows": { "type": "boolean", "description": "Reflect every other row about its own cell centre. Absent = false." }
+      }
+    },
+
+    "hexPatternParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cols", "rows", "spacing", "orientation"],
+      "properties": {
+        "cols": { "type": "integer", "minimum": 1, "description": "Resolved cache of colsExpr." },
+        "rows": { "type": "integer", "minimum": 1, "description": "Resolved cache of rowsExpr." },
+        "spacing": { "type": "number", "description": "mm, centre-to-centre between nearest neighbours. The pitch ACROSS the stagger is derived as spacing*√3/2 and is never stored." },
+        "orientation": { "enum": ["row", "column"], "description": "Which axis staggers by half a pitch." },
+        "colsExpr": { "type": "string", "description": "Optional variable expression driving cols; rounded, clamped ≥1." },
+        "rowsExpr": { "type": "string", "description": "Optional variable expression driving rows; rounded, clamped ≥1." },
+        "spacingExpr": { "type": "string", "description": "Optional variable expression driving spacing." }
       }
     },
 
