@@ -12,3 +12,19 @@
   signs, medallions) don't need it. The full plan for this is in
   [docs/stl-relief-milling-plan.md](../docs/stl-relief-milling-plan.md).
 
+  **The stronger form of the argument, added 2026-08-29 after measuring:** on a
+  3-axis machine the set of surfaces the tool can produce IS the set of
+  single-valued height fields, because the tool only ever descends in Z. So a
+  mesh adds fidelity to geometry the machine cannot cut. It is not a lossy
+  approximation of the hardware's capability — it is an exact model of it. That
+  holds with infinite memory, which the performance argument above does not.
+
+  **And the tripwire is weaker than it looked.** The obvious one was "prismatic
+  parts, where vertical walls come out as a cell-resolution staircase". Measured:
+  they don't. `steep.ts` contours anything above 45°, so a 20 mm wall is machined
+  by 43 constant-Z rings, and a flat end mill (admitted by the steep pass since
+  #175) cuts the corner square. What mesh would still buy is wall POSITION below
+  the grid cell — 0.05 mm at High detail — and undercuts, which no 3-axis machine
+  can cut anyway. Reverse this decision only on evidence that 0.05 mm of wall
+  placement is costing someone a part.
+
