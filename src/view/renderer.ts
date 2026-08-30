@@ -71,6 +71,16 @@ export class Renderer {
   private dpr = 1;
   entityStatus: EntityStatusMap = new Map();
   stalePatternEntityIds: Set<string> = new Set();
+  /**
+   * Entities the active dialog's ghost stands in for, hidden for as long as it
+   * is on screen. Editing a pattern previews the NEW layout in place of the old
+   * copies, the way Fusion and AutoCAD's ARRAYEDIT do — drawing both at once
+   * reads as twice the geometry rather than as a change.
+   *
+   * Render-only and transient: NOT the document's `visible` flag, which means
+   * "do not cut this" and carries a warning of its own.
+   */
+  previewHiddenIds: Set<string> = new Set();
   /** View preference (transient, not persisted): draw dimension annotations. */
   showDimensions = true;
   /**
@@ -506,6 +516,7 @@ export class Renderer {
       const layer = doc.layerFor(e);
       if (!layer.visible) continue;
       if (e.visible === false) continue;
+      if (this.previewHiddenIds.has(e.id)) continue; // a ghost is standing in for it
 
       const isHover = overlay.hover === e.id;
       const isToolpathHighlight = doc.toolpathHighlightIds?.has(e.id) ?? false;

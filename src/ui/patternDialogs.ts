@@ -39,7 +39,10 @@ import { toast } from "./toast";
  * produce, or null to clear. Optional — without one the dialogs behave exactly
  * as they did, showing counts but no geometry.
  */
-export type PreviewSink = (shapes: PreviewShape[] | null) => void;
+export type PreviewSink = (
+  shapes: PreviewShape[] | null,
+  hiddenIds?: ReadonlySet<string>,
+) => void;
 
 /** Backdrop element carrying its own registered close (unregister + remove). */
 interface BackdropEl extends HTMLElement {
@@ -129,6 +132,9 @@ function buildLinearDialog(
 
   const infoEl = addInfo(body, "");
   const sourceIds = existing ? existing.sourceIds : doc.selected.map((e) => e.id);
+  // Re-applying replaces the copies that are already there, so the ghost stands
+  // in for them rather than being drawn on top of them.
+  const replaced = new Set(existing ? existing.instanceIds.flat() : []);
   const refresh = () => {
     const cx = resolveCount(cxInp.value, doc, 1);
     const cy = resolveCount(cyInp.value, doc, 1);
@@ -152,6 +158,7 @@ function buildLinearDialog(
           params: { countX: cx, countY: cy, spacingX: sx, spacingY: sy },
         }),
       ),
+      replaced,
     );
   };
   for (const inp of [cxInp, sxInp, cyInp, syInp]) inp.addEventListener("input", refresh);
@@ -273,6 +280,7 @@ function buildCircularDialog(
 
   const infoEl = addInfo(body, "");
   const sourceIds = existing ? existing.sourceIds : doc.selected.map((e) => e.id);
+  const replaced = new Set(existing ? existing.instanceIds.flat() : []);
   const refresh = () => {
     const n = resolveCount(cntInp.value, doc, 2);
     const deg = parseFloat(angInp.value);
@@ -295,6 +303,7 @@ function buildCircularDialog(
           params: { count: n, cx: ccx, cy: ccy, totalAngle: deg * (Math.PI / 180) },
         }),
       ),
+      replaced,
     );
   };
   for (const inp of [cntInp, cxInp2, cyInp2, angInp]) inp.addEventListener("input", refresh);

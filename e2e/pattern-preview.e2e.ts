@@ -75,3 +75,99 @@ test("linear pattern dialog ghosts copies live, and clears them on cancel", asyn
   const entitiesAfter = await page.evaluate(() => (window as any).__app.doc.entities.length);
   expect(entitiesAfter).toBe(entitiesBefore);
 });
+
+/** Ink pixels on the scene canvas — anything not the background colour. */
+async function inkPixels(page: any): Promise<number> {
+  return await page.evaluate(() => {
+    const c = document.getElementById("scene") as HTMLCanvasElement;
+    const ctx = c.getContext("2d")!;
+    const { data } = ctx.getImageData(0, 0, c.width, c.height);
+    const [br, bg, bb] = [data[0], data[1], data[2]]; // top-left = background
+    let ink = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (
+        Math.abs(data[i] - br) > 12 ||
+        Math.abs(data[i + 1] - bg) > 12 ||
+        Math.abs(data[i + 2] - bb) > 12
+      )
+        ink++;
+    }
+    return ink;
+  });
+}
+
+test("editing a pattern previews the new layout IN PLACE OF the old copies", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+
+  await page.getByRole("button", { name: "Insert" }).click();
+  const item = page.locator(".fmenu-item", { hasText: /^Finger-Joint Box/ });
+  await expect(item).toBeVisible();
+  await item.click();
+  const genDialog = page.locator(".tp-dialog");
+  await expect(genDialog).toBeVisible();
+  await genDialog.locator(".tp-apply-btn").click();
+  await expect(genDialog).toBeHidden();
+
+  const openPatternDialog = async () => {
+    await page.keyboard.press("Control+a");
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    const mi = page.locator(".fmenu-item", { hasText: /^Linear Pattern/ });
+    await expect(mi).toBeVisible();
+    await mi.click();
+    const d = page.locator(".tp-dialog");
+    await expect(d).toBeVisible();
+    return d;
+  };
+
+  // Commit a 3-wide pattern.
+  let dialog = await openPatternDialog();
+  let fields = dialog.locator("input.dim");
+  await fields.nth(0).fill("3");
+  await fields.nth(1).fill("300");
+  await fields.nth(1).dispatchEvent("input");
+  await dialog.locator(".tp-apply-btn").click();
+  await expect(dialog).toBeHidden();
+
+  // Measure with the same selection state the dialog helper leaves behind —
+  // selected entities draw in a different colour, with handles, and comparing
+  // across a selection change measures the highlight, not the geometry.
+  await page.keyboard.press("Control+a");
+  const committedInk = await inkPixels(page);
+  const entitiesCommitted = await page.evaluate(
+    () => (window as any).__app.doc.entities.length,
+  );
+
+  // Re-open it — the dialog must recognise the existing pattern — and wind the
+  // count DOWN.
+  dialog = await openPatternDialog();
+  await expect(dialog).toContainText("Edit Linear Pattern");
+  fields = dialog.locator("input.dim");
+  await fields.nth(0).fill("2");
+  await fields.nth(0).dispatchEvent("input");
+  await expect(dialog).toContainText("2 total instances");
+
+  const previewInk = await inkPixels(page);
+
+  // The point of the change: dropping a copy must SHOW a dropped copy. Ghosting
+  // over the committed geometry could only ever add ink, never remove it, so
+  // this assertion fails outright under the old behaviour.
+  expect(previewInk).toBeLessThan(committedInk);
+  // Still nothing committed while previewing.
+  expect(await page.evaluate(() => (window as any).__app.doc.entities.length)).toBe(
+    entitiesCommitted,
+  );
+
+  // Cancel restores the copies the ghost was standing in for.
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  // Back within a fraction of a percent; a copy that failed to come back would
+  // be a third of the geometry, nowhere near this tolerance.
+  await expect
+    .poll(async () => Math.abs((await inkPixels(page)) - committedInk) < committedInk * 0.01, {
+      message: "hidden copies never came back after Cancel",
+    })
+    .toBe(true);
+});

@@ -157,8 +157,13 @@ export class App {
   private stitchPreview: StitchPreview | null = null;
   /** Ghost of the generator dialog's pending output (flipPreview idiom). */
   private generatorPreview: PreviewShape[] | null = null;
-  private readonly generatorPreviewSink = (s: PreviewShape[] | null): void => {
+  private readonly generatorPreviewSink = (
+    s: PreviewShape[] | null,
+    hiddenIds?: ReadonlySet<string>,
+  ): void => {
     this.generatorPreview = s;
+    // Set every call, so clearing the ghost always restores what it stood in for.
+    this.renderer.previewHiddenIds = new Set(hiddenIds ?? []);
     this.requestRender();
   };
   /** Flip (double-sided) preview (flip axis + registration pins), if any. */

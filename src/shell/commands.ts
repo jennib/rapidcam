@@ -112,8 +112,11 @@ export interface CommandContext {
 
   fitView(): void;
 
-  /** The generator dialog's preview ghost, which the renderer owns. */
-  previewSink(shapes: PreviewShape[] | null): void;
+  /**
+   * The dialog preview ghost, which the renderer owns. `hiddenIds` names the
+   * entities the ghost stands in for; they are hidden while it is up.
+   */
+  previewSink(shapes: PreviewShape[] | null, hiddenIds?: ReadonlySet<string>): void;
 }
 
 export interface EditCommand {
@@ -617,14 +620,19 @@ export const EDIT_COMMANDS: EditCommand[] = [
     id: "linear-pattern",
     label: "Linear Pattern…",
     visible: hasSelection,
-    run: (ctx) => openLinearPatternDialog(ctx.doc, () => ctx.pushHistory(), (s) => ctx.previewSink(s)),
+    run: (ctx) =>
+      openLinearPatternDialog(ctx.doc, () => ctx.pushHistory(), (s, hidden) =>
+        ctx.previewSink(s, hidden),
+      ),
   },
   {
     id: "circular-pattern",
     label: "Circular Pattern…",
     visible: hasSelection,
     run: (ctx) =>
-      openCircularPatternDialog(ctx.doc, () => ctx.pushHistory(), (s) => ctx.previewSink(s)),
+      openCircularPatternDialog(ctx.doc, () => ctx.pushHistory(), (s, hidden) =>
+        ctx.previewSink(s, hidden),
+      ),
   },
   {
     id: "rect-array",
