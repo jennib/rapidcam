@@ -87,6 +87,49 @@ describe("the layouts and the table agree", () => {
     ).toEqual([]);
   });
 
+  /**
+   * The Edit menu's rows are pinned in editCommandSurfaces.test.ts; the context
+   * menu's were not. The existing guards above cover a layout naming a command
+   * that does not exist, and a command reachable from NEITHER menu — but a
+   * command present in the Edit menu and missing from this one satisfies both
+   * while quietly disappearing from the right-click menu. That is the copy this
+   * repo keeps drifting, so pin its contents and order too.
+   *
+   * Layout only, deliberately: the context menu is assembled inside App
+   * (onContextMenu), so there is no rendering seam to drive here the way
+   * openEditMenu() drives the Edit menu.
+   */
+  test("the context menu offers exactly these commands, in this order", () => {
+    const resolved = resolveLayout(CONTEXT_MENU_LAYOUT, ctxFor(emptyDoc()), false);
+    expect(resolved.filter((e) => e !== SEP).map((c) => c.id)).toEqual([
+      "copy",
+      "cut",
+      "duplicate",
+      "paste",
+      "delete",
+      "join",
+      "explode",
+      "make-block",
+      "edit-block",
+      "remove-from-block",
+      "explode-block",
+      "save-block",
+      "insert-block",
+      "trace-image",
+      "toggle-construction",
+      "center-h",
+      "center-v",
+      "center-both",
+      "linear-pattern",
+      "circular-pattern",
+      "hex-pattern",
+      "rect-array",
+      "circ-array",
+      "regenerate-patterns",
+      "fit-view",
+    ]);
+  });
+
   test("no command id appears twice in one layout", () => {
     for (const layout of [EDIT_MENU_LAYOUT, CONTEXT_MENU_LAYOUT]) {
       const ids = layout.filter((e) => e !== SEP);
