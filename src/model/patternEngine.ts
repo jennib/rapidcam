@@ -206,28 +206,29 @@ export function regenerateCircularPattern(
  * every step from live source geometry, and reconcile against the copies already
  * in the document so surviving keys keep their ids.
  */
-function regenerate(doc: CADDocument, pat: PatternDef, shape: PatternShape): void {
+function regenerate(doc: CADDocument, pat: PatternDef, shape: PatternShape): boolean {
   const sources = resolveSources(doc, pat.sourceIds);
-  if (sources.length === 0) return;
+  if (sources.length === 0) return false;
   const boundary = boundaryPolygonFor(doc, pat);
   // A boundary that no longer resolves stops the regenerate dead. Carrying on
   // with `null` would re-generate every copy the panel was holding back, and the
   // only visible sign would be a drawing that suddenly has more in it.
   // patternsWithMissingBoundary() is how the UI says so out loud.
-  if (boundary === "missing") return;
+  if (boundary === "missing") return false;
   const resolved = resolveShape(doc, shape);
   const instanceIds = reconcile(doc, keyMap(doc, pat), buildSteps(sources, resolved, boundary));
   const sourceSnapshot = computeSourceSnapshot(doc.entities, pat.sourceIds, pat.boundaryId);
   doc.updatePattern(pat.id, { instanceIds, params: resolved.params, sourceSnapshot });
+  return true;
 }
 
 /**
- * Re-apply a pattern using its own stored params. Every stale-pattern path
- * funnels through here. A PatternDef is already a PatternShape, so this needs no
- * dispatch on kind.
+ * Re-apply a pattern using its own stored params, reporting whether it actually
+ * changed. Every stale-pattern path funnels through here. A PatternDef is
+ * already a PatternShape, so this needs no dispatch on kind.
  */
-function regenerateStored(doc: CADDocument, pat: PatternDef): void {
-  regenerate(doc, pat, pat);
+function regenerateStored(doc: CADDocument, pat: PatternDef): boolean {
+  return regenerate(doc, pat, pat);
 }
 
 export function createHexPattern(
@@ -278,10 +279,12 @@ export function previewPatternCopies(
  * geometry / params. Safe with an empty set (no-op). Caller does pushHistory()
  * before and solve()/emitChange() after.
  */
-export function regenerateAllStalePatterns(doc: CADDocument, staleIds: Set<string>): void {
+export function regenerateAllStalePatterns(doc: CADDocument, staleIds: Set<string>): boolean {
+  let changed = false;
   for (const pat of [...doc.patterns]) {
-    if (staleIds.has(pat.id)) regenerateStored(doc, pat);
+    if (staleIds.has(pat.id) && regenerateStored(doc, pat)) changed = true;
   }
+  return changed;
 }
 
 /**
@@ -325,8 +328,10 @@ export function regenerateStalePatterns(doc: CADDocument): boolean {
   let changed = false;
   for (const pat of [...doc.patterns]) {
     if (!isParamStale(doc, pat) && !isSourceStale(doc, pat)) continue;
-    regenerateStored(doc, pat);
-    changed = true;
+    // Only count work that HAPPENED. Reporting a refusal as a change told the
+    // caller its command had done something, and the status bar went on saying
+    // the pattern was stale — a button that reports success and changes nothing.
+    if (regenerateStored(doc, pat)) changed = true;
   }
   return changed;
 }

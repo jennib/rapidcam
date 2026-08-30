@@ -48,6 +48,29 @@ export interface SolveStatusLabel {
  *   is NOT loose, so a feature-only sketch reads "Fully constrained" even though
  *   `res.dof > 0`. Defaults to `res.dof > 0` when omitted (pure-DOF callers/tests).
  */
+/**
+ * What the pattern indicator reads.
+ *
+ * `blockedCount` patterns are stale AND unfixable: the panel confining them was
+ * deleted, so regenerating refuses. Left in the plain "stale" count they would
+ * sit there forever beside a shortcut that does nothing — so they are named
+ * separately and subtracted from the number Ctrl+Shift+P can actually clear.
+ *
+ * Pure, so it can be tested without building a StatusBar (see solveStatusLabel).
+ */
+export function patternStatusLabel(staleCount: number, blockedCount = 0): string {
+  const parts: string[] = [];
+  const fixable = Math.max(0, staleCount - blockedCount);
+  if (fixable > 0) {
+    parts.push(`⟳ ${fixable === 1 ? "1 pattern" : `${fixable} patterns`} stale — Ctrl+Shift+P`);
+  }
+  if (blockedCount > 0) {
+    const n = blockedCount === 1 ? "1 pattern" : `${blockedCount} patterns`;
+    parts.push(`⚠ ${n} can't regenerate — the panel it fills was deleted`);
+  }
+  return parts.join(" · ");
+}
+
 export function solveStatusLabel(
   res: SolveResult | null,
   hasUnderDefined?: boolean,
@@ -225,13 +248,8 @@ export class StatusBar {
     this.zoomEl.innerHTML = `Zoom <b>${(scale * 10).toFixed(0)}%</b>`;
   }
 
-  setPatternStatus(staleCount: number): void {
-    if (staleCount === 0) {
-      this.patternEl.textContent = "";
-    } else {
-      const n = staleCount === 1 ? "1 pattern" : `${staleCount} patterns`;
-      this.patternEl.textContent = `⟳ ${n} stale — Ctrl+Shift+P`;
-    }
+  setPatternStatus(staleCount: number, blockedCount = 0): void {
+    this.patternEl.textContent = patternStatusLabel(staleCount, blockedCount);
   }
 
   setSolveStatus(res: SolveResult | null, hasUnderDefined?: boolean): void {

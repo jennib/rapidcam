@@ -19,8 +19,12 @@
 import { track } from "../analytics";
 import { regenerateStaleFeatures, regenerateStockPlacedFeatures } from "../generators/index";
 import { builtinContext, type CADDocument } from "../model/document";
-import { regenerateAllStalePatterns, regenerateStalePatterns } from "../model/patternEngine";
-import { computeSourceSnapshot } from "../model/patterns";
+import {
+  isSourceStale,
+  patternsWithMissingBoundary,
+  regenerateAllStalePatterns,
+  regenerateStalePatterns,
+} from "../model/patternEngine";
 import { evaluateAll } from "../model/variables";
 import {
   computeEntityDofStatus,
@@ -70,7 +74,11 @@ export interface SolveSinks {
    * Which pattern instances are stale (their source moved) and how many patterns
    * that is. The ids grey the instances; the count drives the status-bar prompt.
    */
-  publishPatternStaleness(staleEntityIds: Set<string>, staleCount: number): void;
+  publishPatternStaleness(
+    staleEntityIds: Set<string>,
+    staleCount: number,
+    blockedCount: number,
+  ): void;
 
   requestRender(): void;
 
@@ -81,6 +89,8 @@ export interface SolveSinks {
 export class SolveCoordinator {
   private lastResult: SolveResult | null = null;
   private stalePatternIds: Set<string> = new Set();
+  /** Patterns whose confining panel no longer resolves; regenerating cannot fix these. */
+  private blockedPatternIds: Set<string> = new Set();
 
   /**
    * Entity DOF status from the last COMMITTED solve. Cached rather than derived
@@ -118,6 +128,15 @@ export class SolveCoordinator {
   /** How many patterns are currently stale. */
   get staleCount(): number {
     return this.stalePatternIds.size;
+  }
+
+  /**
+   * Patterns that cannot regenerate because the panel confining them is gone.
+   * Counted apart from `staleCount` because regenerating will never clear them —
+   * the reference has to be restored or dropped.
+   */
+  get blockedCount(): number {
+    return this.blockedPatternIds.size;
   }
 
   /**
@@ -214,14 +233,16 @@ export class SolveCoordinator {
   }
 
   private updatePatternStaleness(): void {
+    // isSourceStale is the ONE definition of this. Recomputing the hash here
+            // meant a second copy, and it drifted the moment the boundary joined the
+            // snapshot: the engine counted a moved panel as stale and this did not,
+            // so the status bar stayed silent while the copies were wrong.
     const stale = new Set<string>();
     for (const pat of this.doc.patterns) {
-      if (pat.sourceSnapshot === undefined) continue;
-      if (computeSourceSnapshot(this.doc.entities, pat.sourceIds) !== pat.sourceSnapshot) {
-        stale.add(pat.id);
-      }
+      if (isSourceStale(this.doc, pat)) stale.add(pat.id);
     }
     this.stalePatternIds = stale;
+    this.blockedPatternIds = new Set(patternsWithMissingBoundary(this.doc).map((p) => p.id));
 
     const staleInstanceIds = new Set<string>();
     for (const pat of this.doc.patterns) {
@@ -229,7 +250,7 @@ export class SolveCoordinator {
         for (const inst of pat.instanceIds) for (const id of inst) staleInstanceIds.add(id);
       }
     }
-    this.sinks.publishPatternStaleness(staleInstanceIds, stale.size);
+    this.sinks.publishPatternStaleness(staleInstanceIds, stale.size, this.blockedPatternIds.size);
   }
 
   /**

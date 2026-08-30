@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { solveStatusLabel } from "../src/ui/statusBar";
+import { patternStatusLabel, solveStatusLabel } from "../src/ui/statusBar";
 import type { SolveResult } from "../src/solver/solver";
 import { COLORS } from "../src/view/colors";
 
@@ -86,5 +86,39 @@ describe("the solve readout joins the number to the geometry", () => {
 
   it("says what the click does, or nobody clicks a line of plain text", () => {
     expect(solveStatusLabel(res({ dof: 3 }))!.tooltip).toMatch(/click/i);
+  });
+});
+
+describe("patternStatusLabel", () => {
+  it("says nothing when no pattern needs attention", () => {
+    expect(patternStatusLabel(0)).toBe("");
+  });
+
+  it("offers the shortcut for patterns a regenerate can actually fix", () => {
+    expect(patternStatusLabel(1)).toBe("⟳ 1 pattern stale — Ctrl+Shift+P");
+    expect(patternStatusLabel(3)).toBe("⟳ 3 patterns stale — Ctrl+Shift+P");
+  });
+
+  // The defect this exists for: a pattern whose panel was deleted is stale and
+  // CANNOT be regenerated. Counted as plain "stale" it sat there forever beside
+  // a shortcut that did nothing and explained nothing.
+  it("names a blocked pattern separately, and never offers the shortcut for it", () => {
+    const l = patternStatusLabel(1, 1);
+    expect(l).not.toContain("Ctrl+Shift+P");
+    expect(l).toContain("panel it fills was deleted");
+  });
+
+  it("subtracts blocked patterns from the count the shortcut can clear", () => {
+    const l = patternStatusLabel(3, 1);
+    expect(l).toContain("2 patterns stale");
+    expect(l).toContain("1 pattern can't regenerate");
+  });
+
+  it("never reports a negative count when blocked outnumbers stale", () => {
+    // A boundary replaced by an open polyline is blocked without changing the
+    // source hash, so blockedCount can exceed staleCount.
+    expect(patternStatusLabel(0, 2)).toBe(
+      "⚠ 2 patterns can't regenerate — the panel it fills was deleted",
+    );
   });
 });

@@ -861,9 +861,9 @@ export class App {
         this.statusBar.setSolveStatus(res, anyUnderDefined);
         this.designTree.setSolveStatus(solveStatusLabel(res, anyUnderDefined));
       },
-      publishPatternStaleness: (staleEntityIds, staleCount) => {
+      publishPatternStaleness: (staleEntityIds, staleCount, blockedCount) => {
         this.renderer.stalePatternEntityIds = staleEntityIds;
-        this.statusBar.setPatternStatus(staleCount);
+        this.statusBar.setPatternStatus(staleCount, blockedCount);
       },
       requestRender: () => this.requestRender(),
       pushHistory: () => this.project.pushHistory(),

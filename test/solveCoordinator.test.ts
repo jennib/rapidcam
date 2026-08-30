@@ -15,7 +15,8 @@
  */
 import { describe, it, expect } from "vitest";
 import { CADDocument } from "../src/model/document";
-import { LineEntity } from "../src/model/entities";
+import { CircleEntity, LineEntity, RectEntity } from "../src/model/entities";
+import { createLinearPattern } from "../src/model/patternEngine";
 import { makeConstraint } from "../src/model/constraints";
 import { SolveCoordinator, type SolveSinks } from "../src/shell/solveCoordinator";
 import type { EntityStatusMap } from "../src/solver/solver";
@@ -25,7 +26,7 @@ function recordingSinks() {
   const calls = {
     entityStatus: [] as EntityStatusMap[],
     solveStatus: [] as { converged: boolean | null; anyUnderDefined: boolean }[],
-    staleness: [] as { ids: Set<string>; count: number }[],
+    staleness: [] as { ids: Set<string>; count: number; blocked: number }[],
     renders: 0,
     historyPushes: 0,
   };
@@ -33,7 +34,8 @@ function recordingSinks() {
     publishEntityStatus: (s) => calls.entityStatus.push(s),
     publishSolveStatus: (res, anyUnderDefined) =>
       calls.solveStatus.push({ converged: res?.converged ?? null, anyUnderDefined }),
-    publishPatternStaleness: (ids, count) => calls.staleness.push({ ids, count }),
+    publishPatternStaleness: (ids, count, blocked) =>
+      calls.staleness.push({ ids, count, blocked }),
     requestRender: () => {
       calls.renders++;
     },
@@ -213,5 +215,53 @@ describe("SolveCoordinator — variables and regeneration", () => {
 
     c.regenerateStale();
     expect(calls.historyPushes).toBe(1);
+  });
+});
+
+describe("staleness of a pattern confined to a panel", () => {
+  /** A 5-wide pattern culled by a panel that only admits three copies. */
+  function bounded() {
+    const doc = new CADDocument({ width: 500, height: 500 });
+    const src = doc.add(new CircleEntity({ x: 0, y: 0 }, 4));
+    const panel = doc.add(new RectEntity({ x: -10, y: -10 }, { x: 75, y: 10 }));
+    const pat = createLinearPattern(
+      doc,
+      [src.id],
+      { countX: 5, countY: 1, spacingX: 30, spacingY: 30 },
+      panel.id,
+    );
+    return { doc, pat, panel };
+  }
+
+  // The coordinator used to compute source-staleness with its OWN copy of the
+  // hash, which did not include the boundary. So moving the panel changed what
+  // the pattern should contain while the status bar said nothing was stale.
+  // It now asks the engine, which is the single definition.
+  it("sees a moved panel as stale", () => {
+    const { doc, panel } = bounded();
+    const { sinks, calls } = recordingSinks();
+    const co = new SolveCoordinator(doc, sinks);
+
+    co.run();
+    expect(co.staleCount).toBe(0);
+
+    panel.translate({ x: 40, y: 0 });
+    co.run();
+    expect(co.staleCount).toBe(1);
+    expect(calls.staleness[calls.staleness.length - 1].count).toBe(1);
+  });
+
+  it("counts a deleted panel as blocked, separately from stale", () => {
+    const { doc, pat } = bounded();
+    const { sinks, calls } = recordingSinks();
+    const co = new SolveCoordinator(doc, sinks);
+
+    co.run();
+    expect(co.blockedCount).toBe(0);
+
+    doc.remove(pat.boundaryId!);
+    co.run();
+    expect(co.blockedCount).toBe(1);
+    expect(calls.staleness[calls.staleness.length - 1].blocked).toBe(1);
   });
 });
