@@ -5,6 +5,7 @@ import {
   RectEntity,
   PolylineEntity,
   ArcEntity,
+  PointEntity,
 } from "../src/model/entities";
 import type { Vec2 } from "../src/core/vec2";
 import {
@@ -296,5 +297,24 @@ describe("transforms carry what is indexed by the shape", () => {
     b.cornerRadii = [...radii];
     for (let i = 0; i < 4; i++) applyRotate([b], 50, 25, Math.PI / 2);
     expect(b.cornerRadii).toEqual(radii);
+  });
+});
+
+describe("flip moves points", () => {
+  // applyFlipH/V had no PointEntity branch and no fallback, so a point sat
+  // still while the rest of the selection mirrored around it. A point is a
+  // drill centre here — the hole ended up on the wrong side of the part.
+  it("reflects a PointEntity along with the rest of the selection", () => {
+    const pt = new PointEntity({ x: 10, y: 4 });
+    const circ = new CircleEntity({ x: 10, y: 4 }, 2);
+
+    applyFlipH([pt, circ], 0);
+    expect(circ.center.x).toBeCloseTo(-10); // control: the selection did flip
+    expect(pt.pos.x).toBeCloseTo(-10);
+    expect(pt.pos.y).toBeCloseTo(4);
+
+    applyFlipV([pt, circ], 0);
+    expect(circ.center.y).toBeCloseTo(-4);
+    expect(pt.pos.y).toBeCloseTo(-4);
   });
 });

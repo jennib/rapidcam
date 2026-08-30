@@ -8,6 +8,7 @@ import {
   type Entity,
   LineEntity,
   PolylineEntity,
+  PointEntity,
   RasterImageEntity,
   RectEntity,
   TextEntity,
@@ -267,6 +268,11 @@ export function applyFlipH(entities: Entity[], cx: number): void {
         maxX = Math.max(e.p0.x, e.p1.x);
       e.p0.x = minX;
       e.p1.x = maxX;
+    } else if (e instanceof PointEntity) {
+      // A point has no orientation, but it still has a POSITION. Leaving it out
+      // left it sitting still while the rest of the selection mirrored around
+      // it — and a point is a drill centre here, so the hole moved off the part.
+      flipPt(e.pos);
     } else if (e instanceof RasterImageEntity) {
       // Mirror the image content (flipX) and reflect its centre about cx. The
       // 2·offX term reflects the footprint's centre, so a lone image flips in
@@ -470,6 +476,8 @@ export function applyFlipV(entities: Entity[], cy: number): void {
         maxY = Math.max(e.p0.y, e.p1.y);
       e.p0.y = minY;
       e.p1.y = maxY;
+    } else if (e instanceof PointEntity) {
+      flipPt(e.pos); // see applyFlipH
     } else if (e instanceof RasterImageEntity) {
       const offY = (e.widthMM / 2) * Math.sin(e.angle) + (e.heightMM / 2) * Math.cos(e.angle);
       e.position.y = 2 * cy - e.position.y - 2 * offY;
