@@ -400,3 +400,76 @@ test("applying a hex pattern commits the lattice the ghost promised", async ({ p
   expect(state.entities - sourceCount).toBe(state.steps * motif);
   expect(state.copies).toBe(state.steps * motif);
 });
+
+/** Model millimetres → viewport pixels, through the app's own viewport. */
+async function toPx(page: any, mm: [number, number]): Promise<{ x: number; y: number }> {
+  return page.evaluate(([x, y]: [number, number]) => {
+    const app = (window as any).__app;
+    const p = app.view.worldToScreen({ x, y });
+    const r = app.canvas.getBoundingClientRect();
+    return { x: r.left + p.x, y: r.top + p.y };
+  }, mm);
+}
+
+async function pickTool(page: any, label: string): Promise<void> {
+  await page.locator(`button.tool-btn[data-tip^="${label}"]`).click();
+}
+
+async function dragShape(page: any, a: [number, number], b: [number, number]): Promise<void> {
+  const p = await toPx(page, a);
+  const q = await toPx(page, b);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move((p.x + q.x) / 2, (p.y + q.y) / 2);
+  await page.mouse.move(q.x, q.y);
+  await page.mouse.up();
+}
+
+test("the panel checkbox is a real control, and confines the ghost", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+
+  // A small motif, and a panel drawn around it.
+  await pickTool(page, "Circle");
+  await dragShape(page, [30, 60], [40, 60]);
+  await pickTool(page, "Rectangle");
+  await dragShape(page, [10, 20], [200, 100]);
+
+  await pickTool(page, "Select");
+  await page.keyboard.press("Control+a");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator(".fmenu-item", { hasText: /^Linear Pattern/ }).click();
+  const dialog = page.locator(".tp-dialog");
+  await expect(dialog).toBeVisible();
+
+  // The panel row appears only when the selection encloses a motif, so it is
+  // conditional layout — happy-dom would call a zero-width control visible, and
+  // only a real browser can say whether it can be reached and ticked.
+  const panelBox = dialog.locator('input[type="checkbox"]').last();
+  await expect(panelBox).toBeVisible();
+  const box = await panelBox.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeGreaterThan(0);
+  expect(box!.height).toBeGreaterThan(0);
+  await expect(dialog).toContainText(/enclosing/i); // "Fill the enclosing rectangle only"
+
+  const fields = dialog.locator("input.dim");
+  await fields.nth(0).fill("8"); // more columns than the panel can hold
+  await fields.nth(1).fill("30");
+  await fields.nth(1).dispatchEvent("input");
+  const unbounded = await settledInk(page);
+
+  await panelBox.check();
+  await panelBox.dispatchEvent("input");
+  // Confining it must REMOVE ink: the copies past the panel edge stop being drawn.
+  await expect
+    .poll(async () => unbounded - (await settledInk(page)) > CLEAR_MARGIN, {
+      message: "ticking the panel did not drop the copies outside it",
+    })
+    .toBe(true);
+
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+});
