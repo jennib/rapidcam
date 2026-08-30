@@ -700,7 +700,15 @@ Neither was visible to a suite that builds op literals by hand.
    above. 8-bit stays; the binding constraint was `rasterField`'s `levelStep`, not the
    store, and it is now derived from the cusp. `scripts/relief-depth-precision.ts` is the
    measurement and re-runs on demand.
-3. **Can an STL coexist with 2D shapes in one project?** For RapidCAM this should be the
+3. **The depth-quantum change has never been CUT.** `heightfieldLevelStep` sizes the
+   relief depth quantum to the cusp instead of `rasterField`'s `1/255`, and it changes the
+   emitted G-code of **every** existing heightfield relief — 74 µm RMS → 10 µm on a 25 mm
+   dome, at 1.06–1.57× the Z moves. All of that is simulation. Question 2 above was
+   originally worded "needs a real carve to settle", and it was settled by a very good
+   measurement, which is not the same sentence. What to look for on a tall model: terracing
+   on a shallow slope, and whether the extra moves cost noticeable cycle time. Nothing else
+   in this document is waiting on it.
+4. **Can an STL coexist with 2D shapes in one project?** For RapidCAM this should be the
    natural behaviour (it's just an image entity), but it's worth confirming what Easel
    does — their support pages 403 automated fetches, so this needs a manual look.
 
