@@ -5,7 +5,6 @@ import { CADDocument } from "../src/model/document";
 import { CircleEntity, RasterImageEntity } from "../src/model/entities";
 import { registerEmbeddedImage } from "../src/core/imageManager";
 import { reliefRoughGougeWarning } from "../src/ui/camBar/opItemBuilder";
-import { openCircArrayDialog } from "../src/ui/arrayDialogs";
 import { openCircularPatternDialog } from "../src/ui/patternDialogs";
 
 /**
@@ -20,7 +19,7 @@ import { openCircularPatternDialog } from "../src/ui/patternDialogs";
  *   - the relief roughing gouge WARNING, which printed `doc.displayUnit` next
  *     to a millimetre number — so an inch document read "Roughing clears to
  *     5.00 in" for a 5mm floor. It had `formatLength` imported already.
- *   - Circular Array's Centre X/Y, labelled "(mm)" and parsed as mm.
+ *   - Circular Pattern's Centre X/Y, labelled "(mm)" and parsed as mm.
  *   - Circular Pattern's Centre X/Y, likewise.
  *
  * The last two were at least honest — the label said mm and the value was mm —
@@ -105,20 +104,7 @@ describe("the relief roughing gouge warning", () => {
 });
 
 describe("centre-point dialogs", () => {
-  test("Circular Array labels and shows its centre in the document's unit", () => {
-    const doc = inchDoc();
-    const c = doc.add(new CircleEntity({ x: 25.4, y: 50.8 }, 5));
-    c.selected = true;
-    openCircArrayDialog(doc, () => {});
-
-    const { labels, values } = dialogFields();
-    expect(labels.join(" ")).toContain("Centre X (in)");
-    expect(labels.join(" ")).not.toContain("(mm)");
-    // The circle's centre is 1in, 2in.
-    expect(values.map(Number)).toEqual(expect.arrayContaining([1, 2]));
-  });
-
-  test("Circular Pattern does too", () => {
+  test("Circular Pattern labels and shows its centre in the document's unit", () => {
     const doc = inchDoc();
     const c = doc.add(new CircleEntity({ x: 25.4, y: 50.8 }, 5));
     c.selected = true;
@@ -133,7 +119,7 @@ describe("centre-point dialogs", () => {
     const doc = new CADDocument({ width: 200, height: 150 }, "mm");
     const c = doc.add(new CircleEntity({ x: 25.4, y: 50.8 }, 5));
     c.selected = true;
-    openCircArrayDialog(doc, () => {});
+    openCircularPatternDialog(doc, () => {});
     expect(dialogFields().labels.join(" ")).toContain("Centre X (mm)");
   });
 });

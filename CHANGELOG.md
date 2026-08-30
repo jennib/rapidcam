@@ -132,6 +132,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   This also covers what the warning cannot: a 1 mm overhang reads 8.7%, below the
   threshold, and colours in regardless.
 
+### Removed
+
+- **Rectangular Array and Circular Array, in favour of the pattern dialogs.**
+  They did the same job and did it worse: an array dropped loose copies into the
+  drawing, where a pattern's copies stay linked to the original. Change the
+  source and a pattern follows it; assign a toolpath to one copy and CAM cuts
+  every copy; re-open the dialog and the numbers are still there to edit. An
+  array gave you none of that, and nothing in the menu said so — the two sat
+  side by side looking like a choice.
+
+  Use **Linear Pattern** in place of Rectangular Array, and **Circular Pattern**
+  in place of Circular Array. Both cover everything the arrays did — Circular
+  Pattern also does partial arcs rather than only full circles — and add a live
+  preview, variables in every field, mirroring, and a gap you can set directly.
+  Copies already made by an array are ordinary geometry and are untouched.
+
 ### Fixed
 
 - **Flipping a selection now moves points with it.** Mirror and Flip walked every

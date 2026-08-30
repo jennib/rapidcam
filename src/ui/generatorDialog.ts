@@ -407,7 +407,7 @@ function flashInvalid(input: ParamInput): void {
   }, 800);
 }
 
-// --- DOM helpers (mirroring arrayDialogs.ts) -------------------------------
+// --- DOM helpers -----------------------------------------------------------
 
 function makeBackdrop(onClose?: () => void): BackdropEl {
   let unregister: () => void = () => {};

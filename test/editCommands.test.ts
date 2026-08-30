@@ -123,8 +123,6 @@ describe("the layouts and the table agree", () => {
       "linear-pattern",
       "circular-pattern",
       "hex-pattern",
-      "rect-array",
-      "circ-array",
       "regenerate-patterns",
       "fit-view",
     ]);
