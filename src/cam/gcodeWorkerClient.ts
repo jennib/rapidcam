@@ -3,13 +3,13 @@
  */
 
 import type { FlipPrograms } from "./flip";
-import type { GCodeOptions } from "./gcode";
+import { estimateNeedsImagePixels, type GCodeOptions } from "./gcode";
 import type { RotaryProgram } from "./klein";
 import { serializeDoc } from "../io/fileio";
 import type { CADDocument } from "../model/document";
 import type { CAMOperation } from "./types";
 
-type Kind = "gcode" | "flip" | "inlay" | "rotary";
+type Kind = "gcode" | "flip" | "inlay" | "rotary" | "estimate";
 
 interface GcodeResponse {
   seq: number;
@@ -33,7 +33,18 @@ function request(
   opts: GCodeOptions,
   ops?: CAMOperation[],
 ): Promise<unknown> {
-  const file = serializeDoc(doc, "export");
+  // Every export kind gets the faithful document. The estimate kind is the
+  // exception, and it is the one that runs unprompted: it fires on a debounce
+  // after ops change, so its serialization cost is paid during editing rather
+  // than when the user asked for a program. Base64-ing the images dominates
+  // that cost — a relief document measured 159ms here at 2000x2000 and 324ms at
+  // 3000x3000, against 0.0ms without them — and a mill relief's estimate, the
+  // commonest reason a document HAS a big image, is analytic and never reads
+  // them. See estimateNeedsImagePixels; a false negative costs a missing time,
+  // not a wrong one.
+  const embedImages =
+    kind !== "estimate" || (ops ?? []).some((op) => estimateNeedsImagePixels(op, doc));
+  const file = serializeDoc(doc, "export", { embedImages });
   const optsJson = JSON.stringify(opts);
   const opsJson = ops ? JSON.stringify(ops) : undefined;
   const seq = ++nextSeq;
@@ -76,5 +87,20 @@ export function generateInlayProgramsInWorker(
 
 export function generateRotaryProgramInWorker(doc: CADDocument, opts: GCodeOptions): Promise<RotaryProgram> {
   return request("rotary", doc, opts) as Promise<RotaryProgram>;
+}
+
+export interface OpEstimateResult {
+  id: string;
+  /** Seconds, or null when that op's generator threw — see gcodeWorker.ts. */
+  seconds: number | null;
+}
+
+/** Estimate a batch of ops' run times in the worker (which generates their G-code). */
+export function estimateOpsInWorker(
+  doc: CADDocument,
+  ops: CAMOperation[],
+  opts: GCodeOptions,
+): Promise<OpEstimateResult[]> {
+  return request("estimate", doc, opts, ops) as Promise<OpEstimateResult[]>;
 }
 

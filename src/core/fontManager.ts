@@ -30,6 +30,16 @@ export interface FontEntry {
   bundled: boolean;
   /** Whether the font's license (OS/2 fsType) permits embedding it in a file. */
   embeddable: boolean;
+  /**
+   * Cached base64 of {@link data} for embedding in a .rcam (built lazily).
+   *
+   * An entry's bytes never change — all three registration paths guard on
+   * `FONTS.has` before setting, and nothing writes `data` after — so this needs
+   * no invalidation. Mirrors the same cache on an image entry in
+   * core/imageManager, and exists for the same caller: autosave re-serializes
+   * the whole document every 2s after any change.
+   */
+  b64?: string;
 }
 
 const FONTS = new Map<string, FontEntry>();
@@ -59,6 +69,14 @@ export function isFontResolvable(id: string): boolean {
 
 export function getFont(id: string): Font | null {
   return FONTS.get(id)?.font ?? null;
+}
+
+/**
+ * The whole registry entry, not just its parsed `font` — the counterpart of
+ * `getImageEntry` in core/imageManager, which this module was missing.
+ */
+export function getFontEntry(id: string): FontEntry | null {
+  return FONTS.get(id) ?? null;
 }
 
 export function listFonts(): { id: string; name: string }[] {
@@ -321,7 +339,8 @@ export function collectEmbeddedFonts(ids: Iterable<string>): EmbeddedFont[] {
       );
       continue;
     }
-    out.push({ id: e.id, name: e.name, format: e.format, data: bytesToBase64(e.data) });
+    e.b64 ??= bytesToBase64(e.data);
+    out.push({ id: e.id, name: e.name, format: e.format, data: e.b64 });
   }
   return out;
 }

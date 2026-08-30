@@ -50,12 +50,12 @@ export class CamBar {
     private onFlipPreview?: (p: FlipPreview | null) => void,
     private getProjectName?: () => string,
   ) {
-    this.estimateManager = new OpEstimateManager(this.doc);
     this.exportService = new CamExportService({
       doc: this.doc,
       getProjectName: this.getProjectName,
       onOpGenerated: (opId, seconds) => this.estimateManager.setCachedById(opId, seconds),
     });
+    this.estimateManager = new OpEstimateManager(this.doc, () => this.exportService.gcodeOpts());
     this.highlighter = new CamHighlighter(this.doc);
     this.selectionManager = new CamSelectionManager();
 
@@ -343,6 +343,7 @@ export class CamBar {
       }
       this.opsList.appendChild(item);
     }
+    this.estimateManager.scheduleOpEstimates();
   }
 
   // --- dialog ----------------------------------------------------------------

@@ -1,0 +1,280 @@
+// @vitest-environment happy-dom
+import { expect, test, vi } from "vitest";
+import { estimateOpSeconds } from "../src/cam/gcode";
+import type { OpEstimateResult } from "../src/cam/gcodeWorkerClient";
+import { formatDuration } from "../src/cam/timeEstimate";
+import type { CAMOperation } from "../src/cam/types";
+import { CADDocument } from "../src/model/document";
+import { RectEntity } from "../src/model/entities";
+import { CamBar } from "../src/ui/camBar";
+import { OpEstimateManager } from "../src/ui/camBar/opEstimateManager";
+
+/**
+ * Per-op run-time estimates: a "⏱ …" placeholder, then a 150ms-debounced
+ * worker round-trip (which posts each op's G-code) fills the times in.
+ *
+ * Most of what is guarded here is the CACHE KEY, because the failure mode is
+ * not a missing time — it is a WRONG one that nothing corrects. A card whose
+ * key missed an input looks settled forever after, and it is read before
+ * cutting. Every test below that ends in "invalidates" is one such input.
+ */
+
+function millDoc(): CADDocument {
+  const doc = new CADDocument({ width: 300, height: 200 });
+  doc.stockThickness = 10;
+  const rect = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 100, y: 60 }));
+  const op: CAMOperation = {
+    id: "op0",
+    name: "profile 0",
+    type: "profile",
+    side: "outside",
+    entityIds: [rect.id],
+    toolType: "end-mill",
+    toolNumber: 1,
+    diameter: 6,
+    feedrate: 1000,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+    depth: -3,
+    stepdown: 1.5,
+    stepover: 0.4,
+  };
+  doc.operations.push(op);
+  return doc;
+}
+
+test("the op list renders a placeholder before the debounced estimate lands", () => {
+  const doc = millDoc();
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  new CamBar(host, doc);
+
+  const times = [...host.querySelectorAll(".tp-op-time")].map((e) => e.textContent);
+  expect(times).toEqual(["⏱ …"]);
+});
+
+test("scheduleOpEstimates fills missing times from the worker", async () => {
+  vi.useFakeTimers();
+  const doc = millDoc();
+  const results: OpEstimateResult[] = [{ id: "op0", seconds: 42 }];
+  const mgr = new OpEstimateManager(doc, () => ({}), async () => results);
+  const el = document.createElement("div");
+  el.textContent = "⏱ …";
+  mgr.registerElement("op0", el);
+
+  mgr.scheduleOpEstimates();
+  await vi.advanceTimersByTimeAsync(200);
+
+  expect(mgr.getCached(doc.operations[0])).toBe(42);
+  expect(el.textContent).toContain("42");
+  vi.useRealTimers();
+});
+
+test("scheduleOpEstimates skips ops that already have a cached time", async () => {
+  vi.useFakeTimers();
+  const doc = millDoc();
+  let calls = 0;
+  const mgr = new OpEstimateManager(doc, () => ({}), async () => {
+    calls++;
+    return [];
+  });
+  const el = document.createElement("div");
+  mgr.registerElement("op0", el);
+  mgr.setCachedById("op0", 7);
+
+  mgr.scheduleOpEstimates();
+  await vi.advanceTimersByTimeAsync(200);
+
+  expect(calls).toBe(0);
+  vi.useRealTimers();
+});
+
+test("setCachedById records and renders a generated toolpath's time", () => {
+  const doc = millDoc();
+  const mgr = new OpEstimateManager(doc, () => ({}));
+  const el = document.createElement("div");
+  mgr.registerElement("op0", el);
+
+  mgr.setCachedById("op0", 42);
+
+  expect(mgr.getCached(doc.operations[0])).toBe(42);
+  expect(el.textContent).not.toBe("⏱ …");
+  expect(el.textContent).toContain("42");
+});
+
+test("setCachedById ignores an unknown op id", () => {
+  const doc = millDoc();
+  const mgr = new OpEstimateManager(doc, () => ({}));
+  mgr.setCachedById("nope", 42);
+  expect(mgr.getCached(doc.operations[0])).toBeUndefined();
+});
+
+// --- cache key: every input a posted program's length depends on -------------
+
+test("editing the bound TOOL's feedrate invalidates the estimate", async () => {
+  vi.useFakeTimers();
+  const doc = millDoc();
+  doc.tools = [
+    {
+      id: "t1",
+      name: "6mm flat",
+      toolType: "end-mill",
+      diameter: 6,
+      feedrate: 1000,
+      plungeRate: 300,
+      spindleSpeed: 18000,
+      safeZ: 5,
+    },
+  ];
+  doc.operations[0].toolId = "t1";
+
+  // The real estimator, so the numbers are the generator's and not a fixture's.
+  const mgr = new OpEstimateManager(doc, () => ({}), async (d, ops) =>
+    ops.map((o) => ({ id: o.id, seconds: estimateOpSeconds(o, d, {}) })),
+  );
+  const el = document.createElement("div");
+  mgr.registerElement("op0", el);
+  mgr.scheduleOpEstimates();
+  await vi.advanceTimersByTimeAsync(200);
+  const fast = mgr.getCached(doc.operations[0]);
+  expect(fast).toBeGreaterThan(0);
+
+  // Quarter the tool's feedrate in the library. The op's own JSON never moves —
+  // feeds come from doc.tools once toolId is set — so a key built from the op
+  // alone reported the old time forever (measured: 85.8s shown as 333.5s ran).
+  doc.tools[0].feedrate = 250;
+  mgr.scheduleOpEstimates();
+  await vi.advanceTimersByTimeAsync(200);
+
+  const slow = mgr.getCached(doc.operations[0]);
+  expect(slow).toBeGreaterThan((fast as number) * 3);
+  expect(el.textContent).toBe(`⏱ ~${formatDuration(slow as number)}`);
+  vi.useRealTimers();
+});
+
+test("resizing the geometry an op cuts invalidates the estimate", async () => {
+  vi.useFakeTimers();
+  const doc = millDoc();
+  const mgr = new OpEstimateManager(doc, () => ({}), async (d, ops) =>
+    ops.map((o) => ({ id: o.id, seconds: estimateOpSeconds(o, d, {}) })),
+  );
+  mgr.registerElement("op0", document.createElement("div"));
+  mgr.scheduleOpEstimates();
+  await vi.advanceTimersByTimeAsync(200);
+  const small = mgr.getCached(doc.operations[0]);
+  expect(small).toBeGreaterThan(0);
+
+  // The op holds entityIds, not points: a bigger rectangle is a longer cut with
+  // a byte-identical op.
+  const rect = doc.entities.find((e) => e instanceof RectEntity) as RectEntity;
+  rect.p1 = { x: 1000, y: 600 };
+  mgr.scheduleOpEstimates();
+  await vi.advanceTimersByTimeAsync(200);
+
+  expect(mgr.getCached(doc.operations[0])).toBeGreaterThan((small as number) * 3);
+  vi.useRealTimers();
+});
+
+// --- the round trip ---------------------------------------------------------
+
+test("an op edited mid-flight is not backdated to the in-flight answer", async () => {
+  vi.useFakeTimers();
+  const doc = millDoc();
+  let calls = 0;
+  let resolveFn!: (r: OpEstimateResult[]) => void;
+  const mgr = new OpEstimateManager(doc, () => ({}), () => {
+    calls++;
+    return new Promise<OpEstimateResult[]>((res) => {
+      resolveFn = res;
+    });
+  });
+  const el = document.createElement("div");
+  el.textContent = "⏱ …";
+  mgr.registerElement("op0", el);
+
+  mgr.scheduleOpEstimates();
+  await vi.advanceTimersByTimeAsync(200); // in flight, measured at feedrate 1000
+
+  doc.operations[0].feedrate = 100; // the user drops the feed 10x meanwhile
+  resolveFn([{ id: "op0", seconds: 42 }]); // the worker answers for the OLD op
+  await vi.advanceTimersByTimeAsync(0);
+
+  // 42s belonged to the op as it was. The edited op must not inherit it, and
+  // its card must not show it.
+  expect(mgr.getCached(doc.operations[0])).toBeUndefined();
+  expect(el.textContent).toBe("⏱ …");
+
+  // And it must not be stuck: the next schedule asks again.
+  const before = calls;
+  mgr.scheduleOpEstimates();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(calls).toBe(before + 1);
+  vi.useRealTimers();
+});
+
+test("only one estimate batch is in flight at a time", async () => {
+  vi.useFakeTimers();
+  const doc = millDoc();
+  let calls = 0;
+  const resolvers: ((r: OpEstimateResult[]) => void)[] = [];
+  const mgr = new OpEstimateManager(doc, () => ({}), () => {
+    calls++;
+    return new Promise<OpEstimateResult[]>((res) => resolvers.push(res));
+  });
+  mgr.registerElement("op0", document.createElement("div"));
+
+  mgr.scheduleOpEstimates();
+  await vi.advanceTimersByTimeAsync(200);
+  doc.operations[0].depth = -6;
+  mgr.scheduleOpEstimates();
+  await vi.advanceTimersByTimeAsync(200);
+
+  // The worker runs its queue serially, so a duplicate batch also sits in front
+  // of the user's next export.
+  expect(calls).toBe(1);
+
+  // The change that arrived mid-flight is not dropped — it runs after.
+  resolvers[0]([{ id: "op0", seconds: 5 }]);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(calls).toBe(2);
+  vi.useRealTimers();
+});
+
+test("a burst of changes coalesces into one round-trip", async () => {
+  vi.useFakeTimers();
+  const doc = millDoc();
+  let calls = 0;
+  const mgr = new OpEstimateManager(doc, () => ({}), async () => {
+    calls++;
+    return [];
+  });
+  mgr.registerElement("op0", document.createElement("div"));
+  for (let i = 0; i < 10; i++) {
+    mgr.scheduleOpEstimates();
+    await vi.advanceTimersByTimeAsync(20);
+  }
+  await vi.advanceTimersByTimeAsync(300);
+  expect(calls).toBe(1);
+  vi.useRealTimers();
+});
+
+test("a failed op keeps its placeholder instead of claiming ~0 s", async () => {
+  vi.useFakeTimers();
+  const doc = millDoc();
+  const mgr = new OpEstimateManager(doc, () => ({}), async () => [
+    { id: "op0", seconds: null },
+  ]);
+  const el = document.createElement("div");
+  el.textContent = "⏱ …";
+  mgr.registerElement("op0", el);
+
+  mgr.scheduleOpEstimates();
+  await vi.advanceTimersByTimeAsync(200);
+
+  // The worker reports null, not 0, when a generator throws — "⏱ ~0 s" is a
+  // confident claim that the op is free.
+  expect(el.textContent).toBe("⏱ …");
+  expect(mgr.getCached(doc.operations[0])).toBeUndefined();
+  vi.useRealTimers();
+});

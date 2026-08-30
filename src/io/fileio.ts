@@ -227,7 +227,35 @@ export function pushRecent(entry: RecentEntry): void {
   }
 }
 
-export function serializeDoc(doc: CADDocument, name: string): RcamFile {
+/**
+ * Options for the ONE caller that does not want a faithful file.
+ *
+ * This is a save path, and the app has already been bitten once by a document
+ * that was stripped to fit somewhere and then became the thing you OPEN. So the
+ * lossy mode is not a boolean anyone can pass by accident on the way to writing
+ * a .rcam — it is spelled out, defaults to faithful, and is used by exactly one
+ * channel: the estimate request in cam/gcodeWorkerClient.ts, whose result is a
+ * number that is thrown away, never a file.
+ */
+export interface SerializeDocOptions {
+  /**
+   * Embed the greyscale pixels of the document's images (default true).
+   *
+   * `false` produces a file that will NOT reproduce a raster engrave — do not
+   * write it to disk, to IndexedDB, or to a share link. It exists because
+   * base64-ing them is main-thread work, and the estimate channel usually needs
+   * none of it: on a relief document this call measured 159ms at 2000x2000 and
+   * 324ms at 3000x3000, against 0.0ms without the pixels. See
+   * `estimateNeedsImagePixels` in cam/gcode.ts, which decides.
+   */
+  embedImages?: boolean;
+}
+
+export function serializeDoc(
+  doc: CADDocument,
+  name: string,
+  opts?: SerializeDocOptions,
+): RcamFile {
   const snap = doc.snapshot();
   // Only persist tools actually referenced by an operation, so tools the user
   // forked away from don't linger in the saved file.
@@ -241,9 +269,12 @@ export function serializeDoc(doc: CADDocument, name: string): RcamFile {
   const fonts = collectEmbeddedFonts(fontIds);
   // Embed the greyscale pixels of any image entity so a raster engrave reproduces
   // on another machine.
-  const imageIds = doc.entities
-    .filter((e): e is RasterImageEntity => e instanceof RasterImageEntity)
-    .map((e) => e.imageId);
+  const imageIds =
+    opts?.embedImages === false
+      ? []
+      : doc.entities
+          .filter((e): e is RasterImageEntity => e instanceof RasterImageEntity)
+          .map((e) => e.imageId);
   const images = collectEmbeddedImages(imageIds);
   // The file describes a design, not an editor session: drop the transient
   // `selected` flag from every entity (selection/mode are not persisted).

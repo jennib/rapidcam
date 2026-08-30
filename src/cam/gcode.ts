@@ -21,6 +21,7 @@ import { STEEP_PASS_LABEL } from "./camTerms";
 import { reliefEncodingFor, reliefToolSupported } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
 import { reliefEstimateSeconds } from "./reliefEstimate";
+import { reliefImageIds } from "./reliefOps";
 import { cuspReadout, FINISH_STEPOVER_FRACTION } from "./scallop";
 import { steepSplit } from "./steep";
 import { textToContours } from "./textOutlines";
@@ -2522,6 +2523,32 @@ export function estimateOpSeconds(
   const relief = reliefEstimateSeconds(op, doc);
   if (relief !== null) return relief;
   return estimateGCodeTime(generateGCode([op], doc, opts)).seconds;
+}
+
+/**
+ * Does estimating this op need the document's raster image PIXELS?
+ *
+ * The mirror of {@link estimateOpSeconds} directly above, and it lives here so
+ * the two cannot drift apart: it answers "true" exactly when that function
+ * falls through to `generateGCode` with an image in play. It asks by CALLING
+ * the analytic estimator rather than by restating the conditions that pick it —
+ * the arithmetic is microseconds, and a second copy of "which ops are analytic"
+ * is the drift this repo keeps paying for.
+ *
+ * The commonest heavy document needs no pixels at all: a mill relief's estimate
+ * reads its image entity's millimetre size and never looks inside it. That lets
+ * gcodeWorkerClient leave megabytes of base64 out of the estimate payload —
+ * main-thread work that measured 159ms for a 2000x2000 image and 324ms at
+ * 3000x3000, all of which goes away rather than moving somewhere else.
+ *
+ * A wrong answer is safe in one direction only, and it is the likely one: say
+ * "false" when pixels were needed and the generator throws, the worker reports
+ * `seconds: null`, and the card keeps its "⏱ …" placeholder. A missing time,
+ * never a wrong one.
+ */
+export function estimateNeedsImagePixels(op: CAMOperation, doc: CADDocument): boolean {
+  if (reliefEstimateSeconds(op, doc) !== null) return false;
+  return reliefImageIds(op, doc).length > 0;
 }
 
 /** Split a multi-line custom block into trimmed, non-empty-trailing lines. */

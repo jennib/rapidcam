@@ -52,6 +52,21 @@ export interface ImageEntry {
   heightfield?: HeightfieldMeta;
   /** Cached 0..1 float view for the path generator (built lazily). */
   grayF?: Float32Array;
+  /**
+   * Cached base64 of {@link gray} for embedding in a .rcam (built lazily).
+   *
+   * Safe to hold forever because an entry's pixels never change: `register`
+   * derives the id by hashing every byte and refuses to overwrite an existing
+   * id, and the one tone edit in this file ({@link adjustGrey}) returns a NEW
+   * array that registers under a new id. Same entry, same bytes, always.
+   *
+   * It is worth holding because the encode is ~30ms per megapixel of main
+   * thread and the callers are not rare: autosave serializes the whole document
+   * every 2s after any change (io/projectManager `scheduleAutosave`), on top of
+   * the draft write, share links, thumbnails and the worker channels. A
+   * 2000x2000 relief measured 159ms per `serializeDoc` before this.
+   */
+  b64?: string;
   /** Cached canvas for drawing (built lazily, browser only). */
   canvas?: HTMLCanvasElement;
 }
@@ -321,12 +336,13 @@ export function collectEmbeddedImages(ids: Iterable<string>): EmbeddedImage[] {
     seen.add(id);
     const e = IMAGES.get(id);
     if (!e) continue;
+    e.b64 ??= bytesToBase64(e.gray);
     const emb: EmbeddedImage = {
       id: e.id,
       name: e.name,
       width: e.width,
       height: e.height,
-      data: bytesToBase64(e.gray),
+      data: e.b64,
     };
     if (e.heightfield) emb.zRangeMM = e.heightfield.zRangeMM;
     out.push(emb);

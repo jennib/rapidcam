@@ -13,11 +13,11 @@ import { initBundledFonts } from "../core/fontManager";
 import { applyFile, type RcamFile } from "../io/fileio";
 import { CADDocument } from "../model/document";
 import { generateFlipPrograms } from "./flip";
-import { generateGCode, generateInlayPrograms, type GCodeOptions } from "./gcode";
+import { estimateOpSeconds, generateGCode, generateInlayPrograms, type GCodeOptions } from "./gcode";
 import { generateRotaryProgram } from "./klein";
 import type { CAMOperation } from "./types";
 
-type Kind = "gcode" | "flip" | "inlay" | "rotary";
+type Kind = "gcode" | "flip" | "inlay" | "rotary" | "estimate";
 
 interface GcodeRequest {
   seq: number;
@@ -54,6 +54,19 @@ scope.onmessage = async (e) => {
     else if (kind === "flip") result = generateFlipPrograms(doc, opts);
     else if (kind === "inlay") result = generateInlayPrograms(ops!, doc, opts);
     else if (kind === "rotary") result = generateRotaryProgram(doc, opts);
+    else if (kind === "estimate") {
+      // `seconds: null` on failure, never 0: a generator that threw must leave
+      // the card's "⏱ …" placeholder alone. Reporting 0 renders as "⏱ ~0 s",
+      // which is a confident claim that the op is free — the one answer worse
+      // than no answer on a screen the operator reads before cutting.
+      result = (ops ?? []).map((op) => {
+        try {
+          return { id: op.id, seconds: estimateOpSeconds(op, doc, opts) };
+        } catch {
+          return { id: op.id, seconds: null };
+        }
+      });
+    }
 
     scope.postMessage({ seq, result });
   } catch (err) {

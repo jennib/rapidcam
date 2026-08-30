@@ -15,7 +15,7 @@ import {
   generateRotaryProgramInWorker,
 } from "../../cam/gcodeWorkerClient";
 import { buildLintContext, lintGCode } from "../../cam/lint";
-import { estimateGCodeTime, formatDuration } from "../../cam/timeEstimate";
+import { estimateGCodeTime, formatDuration, type TimeEstimate } from "../../cam/timeEstimate";
 import type { CAMOperation } from "../../cam/types";
 import { selectedOpsInOrder } from "../../cam/types";
 import { isFontResolvable } from "../../core/fontManager";
@@ -108,7 +108,7 @@ export class CamExportService {
    */
   public async preflight(
     gcode: string,
-    ctxOpts?: { extraDepthBelowBottom?: number },
+    ctxOpts?: { extraDepthBelowBottom?: number; est?: TimeEstimate },
   ): Promise<boolean> {
     const findings = lintGCode(gcode, buildLintContext(this.doc, { ...ctxOpts, bed: getBed() }));
     if (findings.length === 0) return true;
@@ -118,7 +118,9 @@ export class CamExportService {
     // Surface the job's estimated run time alongside the findings — the same
     // estimator the export preview and G-code header use — so a flagged job also
     // tells the operator what it will cost to run.
-    const est = estimateGCodeTime(gcode);
+    // Reuse the caller's estimate when it already parsed this exact program —
+    // measured ~54ms per MB, and a relief posts tens of them.
+    const est = ctxOpts?.est ?? estimateGCodeTime(gcode);
     const message = [
       `⏱ Estimated run time ~${formatDuration(est.seconds)} (cut ${formatDuration(est.cutSeconds)}, rapid ${formatDuration(est.rapidSeconds)})`,
       "",
@@ -234,8 +236,9 @@ export class CamExportService {
       return;
     }
     const code = await this.generateProgram([op]);
-    this.ctx.onOpGenerated?.(op.id, estimateGCodeTime(code).seconds);
-    if (!(await this.preflight(code))) return;
+    const est = estimateGCodeTime(code);
+    this.ctx.onOpGenerated?.(op.id, est.seconds);
+    if (!(await this.preflight(code, { est }))) return;
     // Prefix with the toolpath's 1-based list position so two same-named ops
     // (e.g. several "Pocket"s) get distinct, order-matching filenames.
     const file = this.download(await this.thumbnailed(code), this.exportName(`op${index + 1}-${op.name}`));
