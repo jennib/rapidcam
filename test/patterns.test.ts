@@ -266,6 +266,34 @@ describe("regenerateStalePatterns (param OR source staleness)", () => {
     createLinearPattern(doc, [src.id], lin(3, 1));
     expect(regenerateStalePatterns(doc)).toBe(false);
   });
+
+  // isParamStale compares a pattern's resolved params against its cached ones
+  // generically, over every key rather than a hand-listed few. Count staleness
+  // is covered above; SPACING is the field that comparison would silently drop,
+  // and dropping it leaves the copies sitting at the old pitch with no redraw.
+  it("regenerates when a spacing expression's variable changes, moving the copies", () => {
+    const doc = freshDoc();
+    doc.variables.push({ id: "v", name: "pitch", expr: "30", value: 30 } as never);
+    const src = doc.add(new CircleEntity({ x: 0, y: 0 }, 5));
+    const pat = createLinearPattern(doc, [src.id], {
+      countX: 3,
+      countY: 1,
+      spacingX: 30,
+      spacingY: 20,
+      spacingXExpr: "pitch",
+    });
+    const firstCopy = pat.instanceIds[0][0];
+    expect((doc.entities.find((e) => e.id === firstCopy) as CircleEntity).center.x).toBeCloseTo(30);
+    expect(isParamStale(doc, pat)).toBe(false);
+
+    doc.variables[0].value = 50;
+    expect(isParamStale(doc, pat)).toBe(true);
+    expect(regenerateStalePatterns(doc)).toBe(true);
+
+    expect(pat.params.spacingX).toBe(50);
+    expect(pat.instanceIds[0][0]).toBe(firstCopy); // key survived, so did the id
+    expect((doc.entities.find((e) => e.id === firstCopy) as CircleEntity).center.x).toBeCloseTo(50);
+  });
 });
 
 describe("reconcileLoadedPatterns (load-time self-correction)", () => {

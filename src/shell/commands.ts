@@ -617,13 +617,14 @@ export const EDIT_COMMANDS: EditCommand[] = [
     id: "linear-pattern",
     label: "Linear Pattern…",
     visible: hasSelection,
-    run: (ctx) => openLinearPatternDialog(ctx.doc, () => ctx.pushHistory()),
+    run: (ctx) => openLinearPatternDialog(ctx.doc, () => ctx.pushHistory(), (s) => ctx.previewSink(s)),
   },
   {
     id: "circular-pattern",
     label: "Circular Pattern…",
     visible: hasSelection,
-    run: (ctx) => openCircularPatternDialog(ctx.doc, () => ctx.pushHistory()),
+    run: (ctx) =>
+      openCircularPatternDialog(ctx.doc, () => ctx.pushHistory(), (s) => ctx.previewSink(s)),
   },
   {
     id: "rect-array",

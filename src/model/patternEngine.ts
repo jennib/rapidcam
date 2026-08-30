@@ -25,7 +25,17 @@ import {
   makeLinearPattern,
   makeCircularPattern,
   computeSourceSnapshot,
+  assertNeverPattern,
 } from "./patterns";
+
+/**
+ * A pattern kind paired with params of that kind — everything the resolvers and
+ * step builders need, without the identity fields. Written as a distributive
+ * conditional so it picks up a new PatternDef variant automatically, and so a
+ * PatternDef is itself assignable to it.
+ */
+type ShapeOf<T> = T extends PatternDef ? Pick<T, "kind" | "params"> : never;
+export type PatternShape = ShapeOf<PatternDef>;
 
 interface Step {
   key: string;
@@ -64,6 +74,22 @@ function resolveCircularParams(doc: CADDocument, p: CircularPatternParams): Circ
   return { ...p, count: Math.max(2, Math.round(resolveExpr(p.countExpr, p.count, vm))) };
 }
 
+/**
+ * `shape` with its expression-driven params re-resolved against the document's
+ * current variables. One of only two places that dispatch on kind (the other is
+ * {@link stepSpecs}); a new kind reddens both until it is handled.
+ */
+function resolveShape(doc: CADDocument, shape: PatternShape): PatternShape {
+  switch (shape.kind) {
+    case "linear":
+      return { kind: "linear", params: resolveLinearParams(doc, shape.params) };
+    case "circular":
+      return { kind: "circular", params: resolveCircularParams(doc, shape.params) };
+    default:
+      return assertNeverPattern(shape);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Public API
 
@@ -73,8 +99,8 @@ export function createLinearPattern(
   params: LinearPatternParams,
 ): LinearPatternDef {
   const p = resolveLinearParams(doc, params);
-  const sources = resolveSources(doc, sourceIds);
-  const instanceIds = linearSteps(sources, p).map((s) => addCopies(doc, s.copies));
+  const steps = buildSteps(resolveSources(doc, sourceIds), { kind: "linear", params: p });
+  const instanceIds = steps.map((s) => addCopies(doc, s.copies));
   const snap = computeSourceSnapshot(doc.entities, sourceIds);
   return doc.addPattern(makeLinearPattern(sourceIds, instanceIds, p, snap));
 }
@@ -84,13 +110,7 @@ export function regenerateLinearPattern(
   pat: PatternDef,
   params: LinearPatternParams,
 ): void {
-  const sources = resolveSources(doc, pat.sourceIds);
-  if (sources.length === 0) return;
-  const p = resolveLinearParams(doc, params);
-  const oldMap = linearKeyMap(pat);
-  const instanceIds = reconcile(doc, oldMap, linearSteps(sources, p));
-  const sourceSnapshot = computeSourceSnapshot(doc.entities, pat.sourceIds);
-  doc.updatePattern(pat.id, { instanceIds, params: p, sourceSnapshot });
+  regenerate(doc, pat, { kind: "linear", params });
 }
 
 export function createCircularPattern(
@@ -99,8 +119,8 @@ export function createCircularPattern(
   params: CircularPatternParams,
 ): CircularPatternDef {
   const p = resolveCircularParams(doc, params);
-  const sources = resolveSources(doc, sourceIds);
-  const instanceIds = circularSteps(sources, p).map((s) => addCopies(doc, s.copies));
+  const steps = buildSteps(resolveSources(doc, sourceIds), { kind: "circular", params: p });
+  const instanceIds = steps.map((s) => addCopies(doc, s.copies));
   const snap = computeSourceSnapshot(doc.entities, sourceIds);
   return doc.addPattern(makeCircularPattern(sourceIds, instanceIds, p, snap));
 }
@@ -110,13 +130,49 @@ export function regenerateCircularPattern(
   pat: PatternDef,
   params: CircularPatternParams,
 ): void {
+  regenerate(doc, pat, { kind: "circular", params });
+}
+
+/**
+ * Re-apply new params to an existing pattern: resolve the expressions, rebuild
+ * every step from live source geometry, and reconcile against the copies already
+ * in the document so surviving keys keep their ids.
+ */
+function regenerate(doc: CADDocument, pat: PatternDef, shape: PatternShape): void {
   const sources = resolveSources(doc, pat.sourceIds);
   if (sources.length === 0) return;
-  const p = resolveCircularParams(doc, params);
-  const oldMap = circularKeyMap(pat);
-  const instanceIds = reconcile(doc, oldMap, circularSteps(sources, p));
+  const resolved = resolveShape(doc, shape);
+  const instanceIds = reconcile(doc, keyMap(pat), buildSteps(sources, resolved));
   const sourceSnapshot = computeSourceSnapshot(doc.entities, pat.sourceIds);
-  doc.updatePattern(pat.id, { instanceIds, params: p, sourceSnapshot });
+  doc.updatePattern(pat.id, { instanceIds, params: resolved.params, sourceSnapshot });
+}
+
+/**
+ * Re-apply a pattern using its own stored params. Every stale-pattern path
+ * funnels through here. A PatternDef is already a PatternShape, so this needs no
+ * dispatch on kind.
+ */
+function regenerateStored(doc: CADDocument, pat: PatternDef): void {
+  regenerate(doc, pat, pat);
+}
+
+/**
+ * The copies a pattern WOULD produce for `shape`, built from live source
+ * geometry but never added to the document — the dialogs' live ghost.
+ *
+ * Deliberately routed through the same resolveShape() and buildSteps() the
+ * commit path uses, so what the preview draws and what Apply writes cannot
+ * drift apart. A preview that lies about where the tool goes is worse than no
+ * preview at all.
+ */
+export function previewPatternCopies(
+  doc: CADDocument,
+  sourceIds: EntityId[],
+  shape: PatternShape,
+): Entity[] {
+  const sources = resolveSources(doc, sourceIds);
+  if (sources.length === 0) return [];
+  return buildSteps(sources, resolveShape(doc, shape)).flatMap((step) => step.copies);
 }
 
 /**
@@ -126,12 +182,7 @@ export function regenerateCircularPattern(
  */
 export function regenerateAllStalePatterns(doc: CADDocument, staleIds: Set<string>): void {
   for (const pat of [...doc.patterns]) {
-    if (!staleIds.has(pat.id)) continue;
-    if (pat.kind === "linear") {
-      regenerateLinearPattern(doc, pat, pat.params as LinearPatternParams);
-    } else {
-      regenerateCircularPattern(doc, pat, pat.params as CircularPatternParams);
-    }
+    if (staleIds.has(pat.id)) regenerateStored(doc, pat);
   }
 }
 
@@ -141,18 +192,13 @@ export function regenerateAllStalePatterns(doc: CADDocument, staleIds: Set<strin
  * `*Expr` are never param-stale (resolved === cached).
  */
 export function isParamStale(doc: CADDocument, pat: PatternDef): boolean {
-  if (pat.kind === "linear") {
-    const p = pat.params as LinearPatternParams;
-    const r = resolveLinearParams(doc, p);
-    return (
-      r.countX !== p.countX ||
-      r.countY !== p.countY ||
-      r.spacingX !== p.spacingX ||
-      r.spacingY !== p.spacingY
-    );
-  }
-  const p = pat.params as CircularPatternParams;
-  return resolveCircularParams(doc, p).count !== p.count;
+  // Every resolver spreads the stored params and overwrites only the fields it
+  // resolves from an expression, so both objects carry the same keys and the
+  // untouched ones compare equal by value. Comparing generically means a new
+  // pattern kind gets staleness detection without adding a branch here.
+  const resolved = new Map<string, unknown>(Object.entries(resolveShape(doc, pat).params));
+  const cached = new Map<string, unknown>(Object.entries(pat.params));
+  return [...resolved].some(([k, v]) => v !== cached.get(k));
 }
 
 /**
@@ -178,26 +224,15 @@ export function regenerateStalePatterns(doc: CADDocument): boolean {
   let changed = false;
   for (const pat of [...doc.patterns]) {
     if (!isParamStale(doc, pat) && !isSourceStale(doc, pat)) continue;
-    if (pat.kind === "linear") {
-      regenerateLinearPattern(doc, pat, pat.params as LinearPatternParams);
-    } else {
-      regenerateCircularPattern(doc, pat, pat.params as CircularPatternParams);
-    }
+    regenerateStored(doc, pat);
     changed = true;
   }
   return changed;
 }
 
 /** Number of instance steps a pattern should have for the given resolved params. */
-function expectedStepCount(
-  pat: PatternDef,
-  resolved: LinearPatternParams | CircularPatternParams,
-): number {
-  if (pat.kind === "linear") {
-    const p = resolved as LinearPatternParams;
-    return Math.max(0, p.countX * p.countY - 1);
-  }
-  return Math.max(0, (resolved as CircularPatternParams).count - 1);
+function expectedStepCount(resolved: PatternShape): number {
+  return stepSpecs(resolved).length;
 }
 
 /**
@@ -210,73 +245,82 @@ function expectedStepCount(
  */
 export function reconcileLoadedPatterns(doc: CADDocument): void {
   for (const pat of [...doc.patterns]) {
-    const resolved =
-      pat.kind === "linear"
-        ? resolveLinearParams(doc, pat.params as LinearPatternParams)
-        : resolveCircularParams(doc, pat.params as CircularPatternParams);
-    const mismatch = pat.instanceIds.length !== expectedStepCount(pat, resolved);
+    const mismatch = pat.instanceIds.length !== expectedStepCount(resolveShape(doc, pat));
     if (!mismatch && !isParamStale(doc, pat)) continue;
-    if (pat.kind === "linear") {
-      regenerateLinearPattern(doc, pat, pat.params as LinearPatternParams);
-    } else {
-      regenerateCircularPattern(doc, pat, pat.params as CircularPatternParams);
-    }
+    regenerateStored(doc, pat);
   }
 }
 
 // ---------------------------------------------------------------------------
-// Step builders (the source-of-truth for instance ordering & keys)
+// Step specs — the single source of truth for instance ordering and keys.
+//
+// One builder per kind returns the ordered list of steps: each step's structural
+// key, and the transform that places a copy at it. Spawning copies and rebuilding
+// the key → ids map both read this one list, so the map cannot drift out of step
+// with the geometry it addresses — they used to be two hand-mirrored loops kept
+// in sync by a comment.
 
-function linearSteps(sources: Entity[], p: LinearPatternParams): Step[] {
-  const steps: Step[] = [];
+interface StepSpec {
+  key: string;
+  place: (copies: Entity[]) => void;
+}
+
+function stepSpecs(shape: PatternShape): StepSpec[] {
+  switch (shape.kind) {
+    case "linear":
+      return linearStepSpecs(shape.params);
+    case "circular":
+      return circularStepSpecs(shape.params);
+    default:
+      return assertNeverPattern(shape);
+  }
+}
+
+function linearStepSpecs(p: LinearPatternParams): StepSpec[] {
+  const specs: StepSpec[] = [];
   for (let row = 0; row < p.countY; row++) {
     for (let col = 0; col < p.countX; col++) {
       if (row === 0 && col === 0) continue;
-      const copies = sources.map((src) => {
-        const c = src.duplicate();
-        c.translate({ x: col * p.spacingX, y: row * p.spacingY });
-        return c;
+      const d = { x: col * p.spacingX, y: row * p.spacingY };
+      specs.push({
+        key: `${row},${col}`,
+        place: (copies) => {
+          for (const c of copies) c.translate(d);
+        },
       });
-      steps.push({ key: `${row},${col}`, copies });
     }
   }
-  return steps;
+  return specs;
 }
 
-function circularSteps(sources: Entity[], p: CircularPatternParams): Step[] {
+function circularStepSpecs(p: CircularPatternParams): StepSpec[] {
   const step = p.totalAngle / p.count;
-  const steps: Step[] = [];
+  const specs: StepSpec[] = [];
   for (let k = 1; k < p.count; k++) {
+    specs.push({ key: `${k}`, place: (copies) => applyRotate(copies, p.cx, p.cy, k * step) });
+  }
+  return specs;
+}
+
+/** Duplicate the sources once per step and place each copy set. */
+function buildSteps(sources: Entity[], shape: PatternShape): Step[] {
+  return stepSpecs(shape).map((spec) => {
     const copies = sources.map((src) => src.duplicate());
-    applyRotate(copies, p.cx, p.cy, k * step);
-    steps.push({ key: `${k}`, copies });
-  }
-  return steps;
+    spec.place(copies);
+    return { key: spec.key, copies };
+  });
 }
 
-// Rebuild the structural-key → instance-ids map from an existing pattern, using
-// its CURRENT (pre-update) params so keys line up with how the instances were
-// last spawned. Must mirror the step builders' ordering exactly.
-function linearKeyMap(pat: PatternDef): Map<string, EntityId[]> {
-  const p = pat.params as LinearPatternParams;
+/**
+ * Rebuild the structural-key → instance-ids map for an existing pattern from its
+ * CURRENT (pre-update) params, so the keys line up with how the instances were
+ * last spawned.
+ */
+function keyMap(pat: PatternDef): Map<string, EntityId[]> {
   const map = new Map<string, EntityId[]>();
-  let i = 0;
-  for (let row = 0; row < p.countY; row++) {
-    for (let col = 0; col < p.countX; col++) {
-      if (row === 0 && col === 0) continue;
-      if (i < pat.instanceIds.length) map.set(`${row},${col}`, pat.instanceIds[i]);
-      i++;
-    }
-  }
-  return map;
-}
-
-function circularKeyMap(pat: PatternDef): Map<string, EntityId[]> {
-  const p = pat.params as CircularPatternParams;
-  const map = new Map<string, EntityId[]>();
-  for (let k = 1; k < p.count; k++) {
-    if (k - 1 < pat.instanceIds.length) map.set(`${k}`, pat.instanceIds[k - 1]);
-  }
+  stepSpecs(pat).forEach((spec, i) => {
+    if (i < pat.instanceIds.length) map.set(spec.key, pat.instanceIds[i]);
+  });
   return map;
 }
 

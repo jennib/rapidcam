@@ -12,18 +12,34 @@
 
 import { builtinContext, type CADDocument } from "../model/document";
 import type { Entity } from "../model/entities";
-import type { PatternDef, LinearPatternParams, CircularPatternParams } from "../model/patterns";
+import type {
+  PatternDef,
+  LinearPatternDef,
+  CircularPatternDef,
+  LinearPatternParams,
+  CircularPatternParams,
+} from "../model/patterns";
 import {
   createLinearPattern,
   regenerateLinearPattern,
   createCircularPattern,
   regenerateCircularPattern,
+  previewPatternCopies,
 } from "../model/patternEngine";
+import type { PreviewShape } from "../view/overlay";
+import { entityPreviews } from "../view/entityPreview";
 import { varMap } from "../model/variables";
 import { evalExpr } from "../core/expr";
 import { formatLength, parseLength } from "../core/units";
 import { registerModal } from "./modal";
 import { toast } from "./toast";
+
+/**
+ * Live ghost sink: called with the shapes the current field values would
+ * produce, or null to clear. Optional — without one the dialogs behave exactly
+ * as they did, showing counts but no geometry.
+ */
+export type PreviewSink = (shapes: PreviewShape[] | null) => void;
 
 /** Backdrop element carrying its own registered close (unregister + remove). */
 interface BackdropEl extends HTMLElement {
@@ -33,29 +49,37 @@ interface BackdropEl extends HTMLElement {
 // ---------------------------------------------------------------------------
 // Public entry points
 
-export function openLinearPatternDialog(doc: CADDocument, pushHistory: () => void): void {
+export function openLinearPatternDialog(
+  doc: CADDocument,
+  pushHistory: () => void,
+  onPreview?: PreviewSink,
+): void {
   const existing = findPatternInSelection(doc, "linear");
   if (existing) {
-    buildLinearDialog(doc, pushHistory, existing);
+    buildLinearDialog(doc, pushHistory, existing, onPreview);
   } else {
     if (doc.selected.length === 0) {
       toast("Select entities to pattern first.");
       return;
     }
-    buildLinearDialog(doc, pushHistory, null);
+    buildLinearDialog(doc, pushHistory, null, onPreview);
   }
 }
 
-export function openCircularPatternDialog(doc: CADDocument, pushHistory: () => void): void {
+export function openCircularPatternDialog(
+  doc: CADDocument,
+  pushHistory: () => void,
+  onPreview?: PreviewSink,
+): void {
   const existing = findPatternInSelection(doc, "circular");
   if (existing) {
-    buildCircularDialog(doc, pushHistory, existing);
+    buildCircularDialog(doc, pushHistory, existing, onPreview);
   } else {
     if (doc.selected.length === 0) {
       toast("Select entities to pattern first.");
       return;
     }
-    buildCircularDialog(doc, pushHistory, null);
+    buildCircularDialog(doc, pushHistory, null, onPreview);
   }
 }
 
@@ -65,12 +89,16 @@ export function openCircularPatternDialog(doc: CADDocument, pushHistory: () => v
 function buildLinearDialog(
   doc: CADDocument,
   pushHistory: () => void,
-  existing: PatternDef | null,
+  existing: LinearPatternDef | null,
+  onPreview?: PreviewSink,
 ): void {
   const editing = existing !== null;
-  const p = existing?.params as LinearPatternParams | undefined;
+  const p = existing?.params;
 
-  const backdrop = makeBackdrop();
+  // close() is the one funnel for Cancel, Apply, Escape and a backdrop click, so
+  // clearing the ghost there covers every way out of the dialog.
+  const backdrop = makeBackdrop(() => onPreview?.(null));
+  if (onPreview) backdrop.classList.add("tp-backdrop--peek");
   const dialog = makeDialog(backdrop, editing ? "Edit Linear Pattern" : "Linear Pattern");
   const body = dialog.querySelector(".tp-dialog-body") as HTMLElement;
 
@@ -100,17 +128,34 @@ function buildLinearDialog(
   );
 
   const infoEl = addInfo(body, "");
-  const updateInfo = () => {
+  const sourceIds = existing ? existing.sourceIds : doc.selected.map((e) => e.id);
+  const refresh = () => {
     const cx = resolveCount(cxInp.value, doc, 1);
     const cy = resolveCount(cyInp.value, doc, 1);
     infoEl.textContent =
       cx === null || cy === null
         ? "Invalid count — enter a whole number or a variable."
         : `${cx * cy} total instances (${cx} × ${cy} grid)`;
+    if (!onPreview) return;
+    const sx = resolveSpacing(sxInp.value, doc);
+    const sy = resolveSpacing(syInp.value, doc);
+    // A half-typed field clears the ghost rather than leaving the last good
+    // layout up, which would read as a preview of what is now on screen.
+    if (cx === null || cy === null || sx === null || sy === null) {
+      onPreview(null);
+      return;
+    }
+    onPreview(
+      entityPreviews(
+        previewPatternCopies(doc, sourceIds, {
+          kind: "linear",
+          params: { countX: cx, countY: cy, spacingX: sx, spacingY: sy },
+        }),
+      ),
+    );
   };
-  cxInp.addEventListener("input", updateInfo);
-  cyInp.addEventListener("input", updateInfo);
-  updateInfo();
+  for (const inp of [cxInp, sxInp, cyInp, syInp]) inp.addEventListener("input", refresh);
+  refresh();
 
   addFooter(dialog, backdrop, editing ? "Re-apply" : "Create", () => {
     const countX = resolveCount(cxInp.value, doc, 1);
@@ -180,10 +225,11 @@ function buildLinearDialog(
 function buildCircularDialog(
   doc: CADDocument,
   pushHistory: () => void,
-  existing: PatternDef | null,
+  existing: CircularPatternDef | null,
+  onPreview?: PreviewSink,
 ): void {
   const editing = existing !== null;
-  const p = existing?.params as CircularPatternParams | undefined;
+  const p = existing?.params;
 
   // Default centre: centroid of selected (or source) bounds.
   let defCx = 0,
@@ -203,7 +249,8 @@ function buildCircularDialog(
     defCy /= refEnts.length;
   }
 
-  const backdrop = makeBackdrop();
+  const backdrop = makeBackdrop(() => onPreview?.(null));
+  if (onPreview) backdrop.classList.add("tp-backdrop--peek");
   const dialog = makeDialog(backdrop, editing ? "Edit Circular Pattern" : "Circular Pattern");
   const body = dialog.querySelector(".tp-dialog-body") as HTMLElement;
 
@@ -225,7 +272,8 @@ function buildCircularDialog(
   );
 
   const infoEl = addInfo(body, "");
-  const updateInfo = () => {
+  const sourceIds = existing ? existing.sourceIds : doc.selected.map((e) => e.id);
+  const refresh = () => {
     const n = resolveCount(cntInp.value, doc, 2);
     const deg = parseFloat(angInp.value);
     const full = Math.abs(deg - 360) < 0.1;
@@ -233,10 +281,24 @@ function buildCircularDialog(
       n === null
         ? "Invalid count — enter a whole number or a variable."
         : `${n} instances${full ? ", full circle" : `, ${deg}° arc`}`;
+    if (!onPreview) return;
+    const ccx = parseLength(cxInp2.value, cu);
+    const ccy = parseLength(cyInp2.value, cu);
+    if (n === null || ccx === null || ccy === null || !Number.isFinite(deg)) {
+      onPreview(null);
+      return;
+    }
+    onPreview(
+      entityPreviews(
+        previewPatternCopies(doc, sourceIds, {
+          kind: "circular",
+          params: { count: n, cx: ccx, cy: ccy, totalAngle: deg * (Math.PI / 180) },
+        }),
+      ),
+    );
   };
-  cntInp.addEventListener("input", updateInfo);
-  angInp.addEventListener("input", updateInfo);
-  updateInfo();
+  for (const inp of [cntInp, cxInp2, cyInp2, angInp]) inp.addEventListener("input", refresh);
+  refresh();
 
   addFooter(dialog, backdrop, editing ? "Re-apply" : "Create", () => {
     const count = resolveCount(cntInp.value, doc, 2);
@@ -280,12 +342,20 @@ function buildCircularDialog(
 // ---------------------------------------------------------------------------
 // Helpers
 
-function findPatternInSelection(doc: CADDocument, kind: "linear" | "circular"): PatternDef | null {
+/**
+ * The selected entities' pattern of the given kind, narrowed to that kind's
+ * variant so the dialog reads its params without a cast. Keyed off
+ * PatternDef["kind"], so a new kind is accepted here with no edit.
+ */
+function findPatternInSelection<K extends PatternDef["kind"]>(
+  doc: CADDocument,
+  kind: K,
+): Extract<PatternDef, { kind: K }> | null {
   const selIds = new Set(doc.selected.map((e) => e.id));
   for (const pat of doc.patterns) {
     if (pat.kind !== kind) continue;
     const allIds = new Set([...pat.sourceIds, ...pat.instanceIds.flat()]);
-    if ([...selIds].some((id) => allIds.has(id))) return pat;
+    if ([...selIds].some((id) => allIds.has(id))) return pat as Extract<PatternDef, { kind: K }>;
   }
   return null;
 }
@@ -314,10 +384,11 @@ function isPlainNumber(s: string): boolean {
 // ---------------------------------------------------------------------------
 // DOM helpers
 
-function makeBackdrop(): BackdropEl {
+function makeBackdrop(onClose?: () => void): BackdropEl {
   let unregister: () => void = () => {};
   const el = Object.assign(document.createElement("div"), {
     close: () => {
+      onClose?.();
       unregister();
       el.remove();
     },
