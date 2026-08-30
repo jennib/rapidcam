@@ -18,6 +18,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the ghost draws is what gets written; a preview that could drift from the
   toolpath would be worse than none, because it would be believed.
 
+- **Size a pattern by sweeping the canvas.** "Size on canvas" in the Linear
+  Pattern dialog lets you sweep out the area you want filled — the counts follow
+  at whatever spacing is set, the ghost grows under the cursor, and a click sets
+  it. Click-move-click, the gesture CAD uses to pick an extent, rather than
+  typing a number of columns and working out whether it reaches.
+
 - **Spacing can be the gap between copies, and one button makes a pattern
   seamless.** The spacing fields have always meant centre-to-centre, so tiling a
   shape edge to edge meant measuring it and typing its width — and leaving a 5 mm

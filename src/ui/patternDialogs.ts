@@ -12,6 +12,7 @@
 
 import { builtinContext, type CADDocument } from "../model/document";
 import { selectionBounds } from "../core/transform";
+import type { Vec2 } from "../core/vec2";
 import type { Entity, EntityId } from "../model/entities";
 import type {
   PatternDef,
@@ -107,7 +108,13 @@ function buildLinearDialog(
 
   // close() is the one funnel for Cancel, Apply, Escape and a backdrop click, so
   // clearing the ghost there covers every way out of the dialog.
-  const backdrop = makeBackdrop(() => onPreview?.(null));
+  const backdrop = makeBackdrop(() => {
+    onPreview?.(null);
+    // Cancel, Apply, Escape and a backdrop click all land here, so an armed
+    // sweep can never outlive the dialog and leave the canvas swallowing clicks.
+    doc.regionHoverHandler = null;
+    doc.regionPickHandler = null;
+  });
   if (onPreview) backdrop.classList.add("tp-backdrop--peek");
   const dialog = makeDialog(backdrop, editing ? "Edit Linear Pattern" : "Linear Pattern");
   const body = dialog.querySelector(".tp-dialog-body") as HTMLElement;
@@ -179,6 +186,28 @@ function buildLinearDialog(
   });
   seamless.title = "Set the spacing so copies sit edge to edge, with no gap and no overlap";
 
+  // Size the grid on the canvas instead of typing counts: sweep out the area you
+  // want filled and the counts follow, at whatever spacing is set.
+  //
+  // Click-move-click, not press-drag-release. It is the gesture CAD uses to pick
+  // an extent (AutoCAD asks for the opposite corner), and it rides the existing
+  // regionPickHandler / regionHoverHandler seam that the toolpath dialog already
+  // uses — so a canvas press while a modal is open needs no new plumbing in the
+  // app's pointer path, which is the part that would be easy to break.
+  const sizeBtn = addButton(body, "Size on canvas", () => {
+    if (sizing) {
+      stopSizing();
+      return;
+    }
+    const b = selectionBounds(sourceEntities());
+    if (!b) {
+      toast("Nothing to measure — select the shape you want to repeat.");
+      return;
+    }
+    startSizing(b);
+  });
+  sizeBtn.title = "Sweep out the area to fill; the counts follow";
+
   const mirXInp = addCheckbox(body, "Mirror alternate columns", p?.mirrorCols === true);
   const mirYInp = addCheckbox(body, "Mirror alternate rows", p?.mirrorRows === true);
   const bnd = boundaryControls(body, doc, existing);
@@ -231,6 +260,40 @@ function buildLinearDialog(
       replaced,
     );
   };
+  // --- sizing the grid by sweeping the canvas -------------------------------
+  let sizing = false;
+  function stopSizing(): void {
+    sizing = false;
+    doc.regionHoverHandler = null;
+    doc.regionPickHandler = null;
+    sizeBtn.textContent = "Size on canvas";
+    sizeBtn.classList.remove("tp-apply-btn");
+  }
+  function startSizing(b: { min: Vec2; max: Vec2 }): void {
+    sizing = true;
+    sizeBtn.textContent = "Sweeping — click to set";
+    sizeBtn.classList.add("tp-apply-btn");
+    const w = b.max.x - b.min.x;
+    const h = b.max.y - b.min.y;
+    doc.regionHoverHandler = (world) => {
+      // The step is what a count actually advances by, so gap mode has to be
+      // resolved here too — otherwise the grid you sweep out and the grid you
+      // get would disagree, which is the one thing the preview must never do.
+      const gap = modeInp.value === "gap";
+      const sx = resolveSpacing(sxInp.value, doc) ?? 0;
+      const sy = resolveSpacing(syInp.value, doc) ?? 0;
+      const stepX = gap ? w + sx : sx;
+      const stepY = gap ? h + sy : sy;
+      cxInp.value = String(countAcross(world.x - b.min.x, w, stepX));
+      cyInp.value = String(countAcross(world.y - b.min.y, h, stepY));
+      refresh();
+    };
+    doc.regionPickHandler = () => {
+      stopSizing();
+      return true; // consumed: the click sets the size, it does not also select
+    };
+  }
+
   for (const inp of [cxInp, sxInp, cyInp, syInp, mirXInp, mirYInp, ...bnd.inputs])
     inp.addEventListener("input", refresh);
   modeInp.addEventListener("change", refresh);
@@ -768,6 +831,21 @@ function addSelect(
   g.appendChild(sel);
   body.appendChild(g);
   return sel;
+}
+
+/**
+ * How many copies fit across `swept`, given a motif `extent` wide and a `step`
+ * between copies.
+ *
+ * The first copy occupies the motif's own footprint, so one always fits; each
+ * further one needs a whole step. A zero or negative step would divide by
+ * nothing, and means "no room to advance", so it yields the single copy.
+ */
+export function countAcross(swept: number, extent: number, step: number): number {
+  if (!(step > 0)) return 1;
+  // Copy i spans [i*step, i*step + extent], so it fits when i*step + extent <=
+  // swept. That largest i, plus the first copy.
+  return Math.max(1, Math.floor((Math.abs(swept) - extent) / step) + 1);
 }
 
 /** A number as short as it can be written without losing the value. */

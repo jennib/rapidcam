@@ -558,3 +558,53 @@ test("Match item size sets the spacing to the shape's own size, in both modes", 
     })
     .toBe(true);
 });
+
+test("sweeping the canvas sizes the grid, and releases the canvas afterwards", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+
+  await pickTool(page, "Rectangle");
+  await dragShape(page, [20, 20], [40, 40]); // a 20mm motif
+  await pickTool(page, "Select");
+  await page.keyboard.press("Control+a");
+
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator(".fmenu-item", { hasText: /^Linear Pattern/ }).click();
+  const dialog = page.locator(".tp-dialog");
+  await expect(dialog).toBeVisible();
+
+  const sizeBtn = dialog.getByRole("button", { name: /Size on canvas/ });
+  const box = await sizeBtn.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeGreaterThan(0);
+
+  const countX = dialog.locator("input.dim").nth(0);
+  await sizeBtn.click();
+  // Armed: the button says so, rather than looking identical to its idle state.
+  await expect(dialog.getByRole("button", { name: /Sweeping/ })).toBeVisible();
+
+  // Sweep out to x=200mm. The motif is 20 wide and the dialog opens seamless
+  // (gap 0 → step 20), so ~9 columns should fill it. The exact number depends on
+  // where the drag actually landed, so assert it GREW rather than pinning it.
+  const far = await toPx(page, [200, 30]);
+  await page.mouse.move(far.x, far.y);
+  await expect.poll(async () => Number(await countX.inputValue())).toBeGreaterThan(3);
+
+  const swept = Number(await countX.inputValue());
+  await page.mouse.click(far.x, far.y);
+  await expect(sizeBtn).toBeVisible(); // back to idle
+  expect(Number(await countX.inputValue())).toBe(swept); // the click kept it
+
+  // Closing must hand the canvas back. A handler left armed would swallow every
+  // click on the drawing, with nothing on screen to explain why.
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  const handlers = await page.evaluate(() => {
+    const doc = (window as any).__app.doc;
+    return { pick: doc.regionPickHandler, hover: doc.regionHoverHandler };
+  });
+  expect(handlers.pick).toBeNull();
+  expect(handlers.hover).toBeNull();
+});
