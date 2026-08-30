@@ -480,7 +480,7 @@ export class DimensionTool implements Tool {
       const pending = this.pendingEdgeLength(ctx);
       if (pending) {
         pending.offset = dimensionOffsetFromCursor(pending, geo, this.cursor);
-        this.previewFromLayout(pending, geo, unit);
+        this.previewFromLayout(pending, geo, unit, ctx.view.scale);
       } else {
         this.preview.previews = [
           { kind: "line", a: this.p1.pos, b: this.cursor },
@@ -521,17 +521,17 @@ export class DimensionTool implements Tool {
       const dim = this.linearDim(ctx, 0, activeP1, activeP2);
       this.curOffset = dimensionOffsetFromCursor(dim, geo, this.cursor);
       dim.offset = this.curOffset;
-      this.previewFromLayout(dim, geo, unit);
+      this.previewFromLayout(dim, geo, unit, ctx.view.scale);
     } else if (this.phase === "placeCircle" && this.circleId) {
       const dim = this.gapTargetId ? this.gapDim(0) : this.circleDim(0);
       this.curOffset = dimensionOffsetFromCursor(dim, geo, this.cursor);
       dim.offset = this.curOffset;
-      this.previewFromLayout(dim, geo, unit);
+      this.previewFromLayout(dim, geo, unit, ctx.view.scale);
     } else if (this.phase === "placeAngle" && this.line1Id && (this.line2Id || this.angleToAxis)) {
       const dim = this.angleDim(0);
       this.curOffset = dimensionOffsetFromCursor(dim, geo, this.cursor);
       dim.offset = this.curOffset;
-      this.previewFromLayout(dim, geo, unit);
+      this.previewFromLayout(dim, geo, unit, ctx.view.scale);
     }
   }
 
@@ -557,8 +557,18 @@ export class DimensionTool implements Tool {
     });
   }
 
-  private previewFromLayout(dim: Dimension, geo: Geo, unit: Unit): void {
-    const layout = dimensionLayout(dim, geo, unit);
+  /**
+   * `pxPerMm` is not optional in practice, whatever the signature of
+   * dimensionLayout allows. Without it the layout takes its no-scale fallbacks:
+   * the label sits centred on the shaft instead of being pushed outside when it
+   * does not fit, the arrows point inward instead of flipping out, and the
+   * witness lines lose their screen-space gap and overshoot. The renderer draws
+   * the committed dimension WITH the scale, so leaving it out here made the
+   * placement ghost disagree with the thing it was previewing — measured at 18mm
+   * of label travel on a short dimension in a zoomed-out view.
+   */
+  private previewFromLayout(dim: Dimension, geo: Geo, unit: Unit, pxPerMm: number): void {
+    const layout = dimensionLayout(dim, geo, unit, pxPerMm);
     if (!layout) return;
     const previews: PreviewShape[] = [
       ...layout.segments.map(([a, b]) => ({ kind: "line" as const, a, b })),
