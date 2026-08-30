@@ -629,6 +629,68 @@ that ordering.
 - One `npm run validate` + one e2e per batch, not per file. Mutation-test per claim.
 - `/run` the app after any parametric or wiring change.
 
+## Shipped 2026-08-29 — what closed, and what was rejected with a number
+
+Four things landed and two were rejected. The rejections are the load-bearing
+part of this section: each is a measurement, so nobody re-proposes them from
+first principles.
+
+**Depth precision — the ladder, not the store.** See "Depth precision" above.
+`heightfieldLevelStep` sets the quantum to the cusp the pass already leaves.
+**16-bit storage REJECTED** with the residual it would still buy: 2.7–12.9 µm RMS.
+
+**The cutout toolpath.** Tracing a perimeter placed geometry and then told the
+user, in a toast, to go and add the Profile op themselves. It now arrives with a
+through outside profile and hold-down tabs, on both paths — STL import and the
+Trace Outline dialog — built through `buildOp`, the same builder a generator
+suggestion goes through, so the tab rule cannot drift into a second copy.
+
+**Where an undercut gets filled in.** `plinthRatio` counted it and warned at 10%,
+but one percentage cannot answer "is a feature being lost": a sphere and a pillar
+with an overhanging cap both read ~20% and mean opposite things, and a 1 mm lip
+reads 8.7% — under the threshold — while packing 17.4% of its cells solid to the
+full pillar height. `Heightfield.plinthMM` (the `zbot` buffer the rasteriser was
+already building and discarding) now tints the import preview in proportion to
+depth, so a sphere reads as a smooth radial ramp and an undercut as a plateau
+with a hard edge. **No second threshold was added** — see `PLINTH_WARN` for what
+happened the last time one was calibrated here.
+
+**Vertical walls were never broken.** `steep.ts` contours anything above 45°, so
+a wall is machined by constant-Z rings: 10,019 moves across 43 levels on a 20 mm
+box. What was missing is a SQUARE wall, and that is the tool — a ball-nose cannot
+reach an inside corner tighter than its own radius, so it leaves that radius at
+the foot of every wall however fine the sampling. A flat end mill is now admitted
+**by the steep pass** (`reliefToolSupported` takes the op), because on the raster
+alone a flat tool posts a program that travels the floor across the part.
+
+**Tool-reachability readout — MEASURED AND REJECTED.** No CAM package scores this
+as a number: Vectric simulates it, Fusion and PowerMill answer with a stock model
+and a rest pass. And the 3-D preview already answers it exactly — a ⌀6 previews
+0.50 mm of an 8 mm channel 3 mm wide, a ⌀3 previews 3.52 mm, a ⌀1 the full depth.
+`scripts/tool-reach-probe.ts` carries both that table and the reason the obvious
+metric fails (the silhouette rim dominates it; a ⌀1 reads 7.8% missed on a smooth
+dome it cuts perfectly).
+
+### The methodology note, because it cost the most time
+
+Every wrong finding in that work came from the INSTRUMENT, not the code, and each
+one failed by showing **nothing** — which reads as "the feature is broken" rather
+than "the measurement is broken", and that is the direction that gets acted on. A
+Z-requiring regex is blind to constant-Z contours; `reliefSteepPass` defaults to
+false; sampling G1 endpoints misses collinear-merged runs. One of those reached
+`main` as a claim about the code before it was caught.
+
+So the probes here now assert a control they cannot pass without, and refuse to
+print at all when it fails — see the top of `scripts/vertical-wall-probe.ts`.
+`test/gcodeMoves.ts` is the one modal G-code reader; new code should use it
+rather than hand-rolling `matchAll(/G1 X.. Y.. Z../)`.
+
+And two of the defects that shipped were found by **driving the app and reading a
+screenshot**, not by any test: the flat end mill was unreachable because the
+dialog held a third copy of the tool list and snapped the selection back, and the
+cusp field read "0.000" for a flat bit beside a note about 3-D finish stepovers.
+Neither was visible to a suite that builds op literals by hand.
+
 ## Open questions
 
 1. **Reliefs or prismatic parts?** If it's signs/decorative/2.5D tops, Phase 1 is nearly
