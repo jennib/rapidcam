@@ -15,7 +15,7 @@ import {
   generateRotaryProgramInWorker,
 } from "../../cam/gcodeWorkerClient";
 import { buildLintContext, lintGCode } from "../../cam/lint";
-import { estimateGCodeTime } from "../../cam/timeEstimate";
+import { estimateGCodeTime, formatDuration } from "../../cam/timeEstimate";
 import type { CAMOperation } from "../../cam/types";
 import { selectedOpsInOrder } from "../../cam/types";
 import { isFontResolvable } from "../../core/fontManager";
@@ -115,7 +115,13 @@ export class CamExportService {
     const errors = findings.filter((f) => f.severity === "error").length;
     const warnings = findings.length - errors;
     track("gcode_lint", { errors, warnings });
+    // Surface the job's estimated run time alongside the findings — the same
+    // estimator the export preview and G-code header use — so a flagged job also
+    // tells the operator what it will cost to run.
+    const est = estimateGCodeTime(gcode);
     const message = [
+      `⏱ Estimated run time ~${formatDuration(est.seconds)} (cut ${formatDuration(est.cutSeconds)}, rapid ${formatDuration(est.rapidSeconds)})`,
+      "",
       `${findings.length} pre-flight issue${findings.length > 1 ? "s" : ""} found:`,
       "",
       ...findings.flatMap((f) => [`${f.severity === "error" ? "⛔" : "⚠"} ${f.message}`, ""]),
