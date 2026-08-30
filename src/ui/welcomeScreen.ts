@@ -171,6 +171,17 @@ export function showWelcomeScreen(
       closeSplash();
       onOpenRecent(lastProject);
     });
+
+    // Geometry preview on the right of the card, mirroring the example gallery —
+    // makes "resume" concrete rather than a bare filename.
+    const resumeSvg = renderThumbnailSvg(lastProject.data);
+    if (resumeSvg) {
+      const thumb = document.createElement("div");
+      thumb.className = "welcome-card-thumb";
+      thumb.innerHTML = resumeSvg;
+      resumeCard.appendChild(thumb);
+    }
+
     makeFocusable(resumeCard);
     cards.appendChild(resumeCard);
   }
@@ -238,6 +249,26 @@ export function showWelcomeScreen(
       const item = document.createElement("div");
       item.className = "welcome-recent-item";
 
+      // Geometry thumbnail — recents carry the full document, so no extra
+      // async load is needed to draw it.
+      const thumb = document.createElement("div");
+      thumb.className = "welcome-recent-thumb";
+      const thumbSvg = renderThumbnailSvg(r.data);
+      if (thumbSvg) {
+        thumb.innerHTML = thumbSvg;
+      } else {
+        thumb.classList.add("welcome-recent-thumb--empty");
+        thumb.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+          </svg>
+        `;
+      }
+
+      const body = document.createElement("div");
+      body.className = "welcome-recent-body";
+
       const header = document.createElement("div");
       header.className = "welcome-recent-header";
 
@@ -261,8 +292,11 @@ export function showWelcomeScreen(
         unitOf(r.data.displayUnit),
       );
 
-      item.appendChild(header);
-      item.appendChild(meta);
+      body.appendChild(header);
+      body.appendChild(meta);
+
+      item.appendChild(thumb);
+      item.appendChild(body);
 
       item.addEventListener("click", () => {
         backdrop.remove();
@@ -288,12 +322,19 @@ export function showWelcomeScreen(
     for (const ex of examples) {
       const card = document.createElement("div");
       card.className = "welcome-example-card";
+      if (ex.featured) card.classList.add("welcome-example-card--featured");
 
       // Geometry preview — drops a first-time user straight into "I could make that".
       const thumb = document.createElement("div");
       thumb.className = "welcome-example-thumb";
       const svg = renderThumbnailSvg(ex.file);
       if (svg) thumb.innerHTML = svg;
+      if (ex.featured) {
+        const badge = document.createElement("span");
+        badge.className = "welcome-example-badge";
+        badge.textContent = "Featured";
+        thumb.appendChild(badge);
+      }
       card.appendChild(thumb);
 
       const info = document.createElement("div");
@@ -304,6 +345,13 @@ export function showWelcomeScreen(
       nameSpan.textContent = ex.name;
       nameSpan.title = ex.name;
       info.appendChild(nameSpan);
+
+      if (ex.description) {
+        const desc = document.createElement("div");
+        desc.className = "welcome-example-desc";
+        desc.textContent = ex.description;
+        info.appendChild(desc);
+      }
 
       const meta = document.createElement("div");
       meta.className = "welcome-example-meta";

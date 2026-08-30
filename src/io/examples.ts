@@ -3,6 +3,10 @@ import { normalizeRcam, type RcamFile } from "./fileio";
 export interface ExampleEntry {
   name: string;
   file: RcamFile;
+  /** One-line blurb shown on the welcome screen's example cards. */
+  description?: string;
+  /** Marked card is promoted to a full-width "Featured" slot. */
+  featured?: boolean;
 }
 
 /**
@@ -35,6 +39,41 @@ const ORDER = [
   "tumbler-wrap.rcam",
 ];
 
+/** The example promoted to the welcome screen's full-width "Featured" slot. */
+const FEATURED_FILE = "keychain-tag.rcam";
+
+/**
+ * One-line blurbs for the example cards, keyed on filename. Kept short on
+ * purpose: the full "what it shows" prose lives in examples/README.md, and the
+ * welcome screen only needs a scannable hook.
+ */
+const DESCRIPTIONS: Record<string, string> = {
+  "keychain-tag.rcam":
+    "The smallest complete part: a tag body, a keyring hole, and editable text.",
+  "mounting-plate.rcam":
+    "A fully-constrained 120 × 80 mm plate with four Ø8 corner holes.",
+  "bracket.rcam":
+    "An L-profile driven to Fully constrained with H/V constraints.",
+  "bolt-circle.rcam":
+    "A 6-hole bolt flange driven by variables and a circular pattern.",
+  "rapidcam-logo.rcam":
+    "The RapidCAM mark as a sketch: beziers, construction geometry, constraints.",
+  "mounting-plate-cam.rcam":
+    "The mounting plate with ready-to-run drill and profile toolpaths.",
+  "enclosure-lid.rcam":
+    "A pocketed lid with an adaptive pocket around a central boss.",
+  "box-joint-tab-slot.rcam":
+    "A box-joint panel with interlocking tabs and slots.",
+  "vcarve-sign.rcam":
+    "A carved wooden sign with V-carve lettering and a chamfered edge.",
+  "laser-coaster.rcam":
+    "A laser drink coaster with engraves and a kerf-compensated cut.",
+  "rotary-spiral-dowel.rcam":
+    "A Ø30 × 150 mm dowel on a rotary 4th axis with helical flutes.",
+  "tumbler-wrap.rcam":
+    "A Ø80 × 120 mm tumbler on a rotary laser, fill-engraved around.",
+};
+
 let cache: ExampleEntry[] | null = null;
 
 export function getExamples(): ExampleEntry[] {
@@ -45,7 +84,15 @@ export function getExamples(): ExampleEntry[] {
       const file = normalizeRcam(JSON.parse(raw));
       const base = path.split("/").pop()!;
       const fallback = base.replace(/\.rcam$/i, "");
-      items.push({ entry: { name: file.name || fallback, file }, base });
+      items.push({
+        entry: {
+          name: file.name || fallback,
+          file,
+          description: DESCRIPTIONS[base],
+          featured: base === FEATURED_FILE,
+        },
+        base,
+      });
     } catch {
       // Skip a malformed example rather than breaking the menu.
     }
