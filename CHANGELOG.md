@@ -10,6 +10,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Patterns now show you the result while you type.** The Linear and Circular
+  dialogs used to report a count — "6 total instances" — and nothing else: you
+  committed the copies, then looked. Both now ghost the real geometry on the
+  canvas as you change a field, with the dialog docked to the side over an
+  undimmed drawing. The preview and the Apply run through the same code, so what
+  the ghost draws is what gets written; a preview that could drift from the
+  toolpath would be worse than none, because it would be believed.
+
+- **Mirror alternate columns or rows.** Two checkboxes on the Linear Pattern
+  dialog reflect every other copy, so a single drawn motif tiles into a chevron
+  instead of a repeat. Each copy is reflected about its own cell centre, so it
+  stays in the cell the grid gave it however much narrower than the pitch it is.
+  Text follows the AutoCAD MIRRTEXT=0 convention: the footprint moves, the
+  lettering stays readable.
+
+- **Hexagonal patterns.** A third kind, next to Linear and Circular: the 60°
+  staggered lattice a perforated sheet is specified with, where every placement
+  has six equidistant neighbours. You give the centre-to-centre pitch and which
+  axis staggers; the across-stagger spacing is derived (pitch × √3⁄2) rather than
+  typed, because a separately entered value could describe a lattice that is not
+  hexagonal at all.
+
+- **Editing a pattern previews the new layout in place of the old copies.**
+  Re-opening a pattern dialog used to draw the ghost on top of the copies already
+  in the drawing, so winding a count from 3 down to 2 changed the canvas by
+  exactly nothing — the copy you had just removed was still sitting there
+  underneath. The copies a re-apply will replace are now hidden while the dialog
+  is open, the way Fusion's pattern edit and AutoCAD's ARRAYEDIT behave. Nothing
+  is committed until Apply, and Cancel puts the drawing back exactly.
+
 - **An imported model now arrives with the toolpath that cuts it out.** Ticking
   "Trace the perimeter" at STL import used to leave you an outline and a sentence
   telling you to go and add a Profile (outside) toolpath yourself. It now adds
@@ -82,6 +112,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   threshold, and colours in regardless.
 
 ### Fixed
+
+- **Flipping a selection now moves points with it.** Mirror and Flip walked every
+  entity type except a bare point, and had no fallback — so a point sat perfectly
+  still while the geometry around it mirrored. A point is a drill centre, which
+  makes this a hole on the wrong side of the part: the drawing looks right, and
+  it stays looking right until it is cut.
 
 - **Tall imported models no longer carve in visible steps.** A relief's cut depth
   was rounded to 1/255 of the carve — one byte of a photograph. That is the right
