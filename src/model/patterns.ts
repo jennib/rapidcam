@@ -23,6 +23,17 @@ export interface LinearPatternParams {
   countYExpr?: string;
   spacingXExpr?: string; // optional variable expression, e.g. "pitch"
   spacingYExpr?: string;
+  /**
+   * Mirror every other column / row, so alternate copies meet their neighbour
+   * as a reflection rather than a repeat — the chevron a decorative panel wants
+   * out of one drawn motif. Each copy is reflected about ITS OWN cell centre,
+   * so it stays inside the cell the grid gave it whatever the motif's size.
+   *
+   * Optional: absent means false, so every pattern written before this existed
+   * still loads as the plain repeat it was.
+   */
+  mirrorCols?: boolean;
+  mirrorRows?: boolean;
 }
 
 export interface CircularPatternParams {

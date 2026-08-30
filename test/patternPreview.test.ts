@@ -134,3 +134,85 @@ describe("entityPreviews covers the whole entity set", () => {
     expect(entityPreviews(ghost)).toHaveLength(10);
   });
 });
+
+describe("mirrored columns and rows", () => {
+  /** A chiral motif: a right triangle whose vertical edge is on the LEFT. */
+  function tri(doc: CADDocument) {
+    return doc.add(
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 8, y: 0 },
+          { x: 0, y: 12 },
+        ],
+        true,
+      ),
+    );
+  }
+  const base = { countX: 4, countY: 1, spacingX: 15, spacingY: 15 };
+
+  function xs(e: Entity): number[] {
+    return (e as PolylineEntity).points.map((p) => p.x).sort((a, b) => a - b);
+  }
+
+  it("reflects odd columns inside their own cell, leaving even ones alone", () => {
+    const doc = freshDoc();
+    const src = tri(doc);
+    const copies = previewPatternCopies(doc, [src.id], {
+      kind: "linear",
+      params: { ...base, mirrorCols: true },
+    });
+    // Steps are col 1, 2, 3 (the source occupies 0,0).
+    const [c1, c2, c3] = copies;
+
+    // The cell SPAN is unchanged by mirroring — a reflected copy must not
+    // wander into its neighbour's cell. (The x multiset does change: that is
+    // the reflection, checked next.)
+    const span = (e: Entity) => [xs(e)[0], xs(e)[xs(e).length - 1]];
+    expect(span(c1)).toEqual([15, 23]);
+    expect(span(c3)).toEqual([45, 53]);
+    // ...but the shape within it is reflected: the doubled (vertical-edge) x
+    // moves from the cell's LEFT to its RIGHT.
+    const c1pts = (c1 as PolylineEntity).points;
+    expect(c1pts.filter((p) => p.x === 23)).toHaveLength(2); // vertical edge now right
+    // The even column is a plain repeat, vertical edge still left.
+    const c2pts = (c2 as PolylineEntity).points;
+    expect(c2pts.filter((p) => p.x === 30)).toHaveLength(2);
+  });
+
+  it("mirrors rows independently of columns", () => {
+    const doc = freshDoc();
+    const src = tri(doc);
+    const copies = previewPatternCopies(doc, [src.id], {
+      kind: "linear",
+      params: { countX: 1, countY: 2, spacingX: 15, spacingY: 20, mirrorRows: true },
+    });
+    expect(copies).toHaveLength(1);
+    const ys = (copies[0] as PolylineEntity).points.map((p) => p.y).sort((a, b) => a - b);
+    // Row 1 occupies y 20..32 either way; reflected, the doubled (horizontal)
+    // edge sits at the TOP of the cell rather than the bottom.
+    expect(ys).toEqual([20, 32, 32]);
+  });
+
+  it("is a plain repeat when the flags are absent — files predating them still load", () => {
+    const doc = freshDoc();
+    const src = tri(doc);
+    const plain = previewPatternCopies(doc, [src.id], { kind: "linear", params: base });
+    expect(xs(plain[0])).toEqual([15, 15, 23]);
+    const p0 = (plain[0] as PolylineEntity).points;
+    expect(p0.filter((p) => p.x === 15)).toHaveLength(2); // vertical edge still LEFT
+  });
+
+  it("mirroring is visible through the preview, so the ghost shows the chevron", () => {
+    const doc = freshDoc();
+    const src = tri(doc);
+    const shapes = entityPreviews(
+      previewPatternCopies(doc, [src.id], {
+        kind: "linear",
+        params: { ...base, mirrorCols: true },
+      }),
+    );
+    expect(shapes).toHaveLength(3);
+    expect(shapes.every((s) => s.kind === "polyline")).toBe(true);
+  });
+});

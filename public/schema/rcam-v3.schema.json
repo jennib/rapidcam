@@ -758,7 +758,9 @@
         "countXExpr": { "type": "string", "description": "Optional variable expression driving countX, e.g. \"tabs\" or \"n + 1\"; re-evaluated against variables, rounded, clamped ≥1." },
         "countYExpr": { "type": "string", "description": "Optional variable expression driving countY." },
         "spacingXExpr": { "type": "string", "description": "Optional variable expression driving spacingX." },
-        "spacingYExpr": { "type": "string", "description": "Optional variable expression driving spacingY." }
+        "spacingYExpr": { "type": "string", "description": "Optional variable expression driving spacingY." },
+        "mirrorCols": { "type": "boolean", "description": "Reflect every other column about its own cell centre. Absent = false." },
+        "mirrorRows": { "type": "boolean", "description": "Reflect every other row about its own cell centre. Absent = false." }
       }
     },
 

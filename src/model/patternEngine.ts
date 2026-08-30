@@ -13,7 +13,7 @@
 
 import { builtinContext, type CADDocument } from "./document";
 import type { Entity, EntityId } from "./entities";
-import { applyRotate } from "../core/transform";
+import { applyFlipH, applyFlipV, applyRotate, selectionBounds } from "../core/transform";
 import { varMap } from "./variables";
 import { evalExpr } from "../core/expr";
 import {
@@ -282,10 +282,22 @@ function linearStepSpecs(p: LinearPatternParams): StepSpec[] {
     for (let col = 0; col < p.countX; col++) {
       if (row === 0 && col === 0) continue;
       const d = { x: col * p.spacingX, y: row * p.spacingY };
+      // Odd index = the reflected one, so the source's own cell is never
+      // mirrored and a mirrored pattern still starts from what you drew.
+      const flipX = p.mirrorCols === true && col % 2 === 1;
+      const flipY = p.mirrorRows === true && row % 2 === 1;
       specs.push({
         key: `${row},${col}`,
         place: (copies) => {
           for (const c of copies) c.translate(d);
+          if (!flipX && !flipY) return;
+          // About the copy's OWN bounds, measured after the move: reflecting
+          // about the lattice line instead would throw a motif narrower than
+          // its cell across into the neighbouring one.
+          const b = selectionBounds(copies);
+          if (!b) return;
+          if (flipX) applyFlipH(copies, (b.min.x + b.max.x) / 2);
+          if (flipY) applyFlipV(copies, (b.min.y + b.max.y) / 2);
         },
       });
     }

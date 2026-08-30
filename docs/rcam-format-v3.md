@@ -716,7 +716,13 @@ it does not generate geometry on load.
 
 - Linear params: `countX`, `countY`, `spacingX`, `spacingY` (mm), optional
   `countXExpr` / `countYExpr` and `spacingXExpr` / `spacingYExpr` (variable
-  expressions).
+  expressions), optional `mirrorCols` / `mirrorRows` (booleans).
+- `mirrorCols` / `mirrorRows` reflect every OTHER column / row — index 1, 3, 5 —
+  each about its own cell centre, so a copy stays inside the cell the grid gave
+  it however much smaller than the pitch the motif is. The source's own cell
+  (`0,0`) is never mirrored. Absent means `false`, so a file written before these
+  existed loads as the plain repeat it was. Text is reflected AutoCAD
+  MIRRTEXT=0-style: the footprint moves, the glyphs stay readable.
 - Circular params: `count`, `cx`, `cy` (centre, mm), `totalAngle` (radians; `2π`
   = full circle), optional `countExpr`.
 - `count*` and `spacing*` are resolved caches; when an `*Expr` is present it is the

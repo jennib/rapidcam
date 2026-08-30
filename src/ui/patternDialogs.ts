@@ -130,6 +130,9 @@ function buildLinearDialog(
     "(mm or variable)",
   );
 
+  const mirXInp = addCheckbox(body, "Mirror alternate columns", p?.mirrorCols === true);
+  const mirYInp = addCheckbox(body, "Mirror alternate rows", p?.mirrorRows === true);
+
   const infoEl = addInfo(body, "");
   const sourceIds = existing ? existing.sourceIds : doc.selected.map((e) => e.id);
   // Re-applying replaces the copies that are already there, so the ghost stands
@@ -155,13 +158,21 @@ function buildLinearDialog(
       entityPreviews(
         previewPatternCopies(doc, sourceIds, {
           kind: "linear",
-          params: { countX: cx, countY: cy, spacingX: sx, spacingY: sy },
+          params: {
+            countX: cx,
+            countY: cy,
+            spacingX: sx,
+            spacingY: sy,
+            mirrorCols: mirXInp.checked,
+            mirrorRows: mirYInp.checked,
+          },
         }),
       ),
       replaced,
     );
   };
-  for (const inp of [cxInp, sxInp, cyInp, syInp]) inp.addEventListener("input", refresh);
+  for (const inp of [cxInp, sxInp, cyInp, syInp, mirXInp, mirYInp])
+    inp.addEventListener("input", refresh);
   refresh();
 
   addFooter(dialog, backdrop, editing ? "Re-apply" : "Create", () => {
@@ -203,6 +214,8 @@ function buildLinearDialog(
       countY,
       spacingX,
       spacingY,
+      mirrorCols: mirXInp.checked,
+      mirrorRows: mirYInp.checked,
       countXExpr: isPlainNumber(cxInp.value) ? undefined : cxInp.value.trim(),
       countYExpr: isPlainNumber(cyInp.value) ? undefined : cyInp.value.trim(),
       spacingXExpr: isPlainNumber(sxInp.value) ? undefined : sxInp.value.trim(),
@@ -447,6 +460,21 @@ function addTextField(
   inp.value = value;
   inp.placeholder = placeholder;
   inp.style.width = "120px";
+  g.appendChild(l);
+  g.appendChild(inp);
+  body.appendChild(g);
+  return inp;
+}
+
+/** A labelled native checkbox, laid out like the text fields above it. */
+function addCheckbox(body: HTMLElement, label: string, checked: boolean): HTMLInputElement {
+  const g = document.createElement("div");
+  g.className = "tp-field";
+  const l = document.createElement("label");
+  l.textContent = label;
+  const inp = document.createElement("input");
+  inp.type = "checkbox";
+  inp.checked = checked;
   g.appendChild(l);
   g.appendChild(inp);
   body.appendChild(g);

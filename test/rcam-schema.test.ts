@@ -184,7 +184,15 @@ describe("rcam v3 schema", () => {
         kind: "linear",
         sourceIds: ["l"],
         instanceIds: [["l-c1"], ["l-c2"]],
-        params: { countX: 3, countY: 1, spacingX: 20, spacingY: 20, countXExpr: "n" },
+        params: {
+          countX: 3,
+          countY: 1,
+          spacingX: 20,
+          spacingY: 20,
+          countXExpr: "n",
+          mirrorCols: true,
+          mirrorRows: false,
+        },
       },
     ];
     const ok = validate(doc);

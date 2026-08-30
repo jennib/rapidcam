@@ -171,3 +171,55 @@ test("editing a pattern previews the new layout IN PLACE OF the old copies", asy
     })
     .toBe(true);
 });
+
+test("the mirror checkboxes are reachable and change the ghost", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+
+  await page.getByRole("button", { name: "Insert" }).click();
+  const item = page.locator(".fmenu-item", { hasText: /^Finger-Joint Box/ });
+  await expect(item).toBeVisible();
+  await item.click();
+  const genDialog = page.locator(".tp-dialog");
+  await expect(genDialog).toBeVisible();
+  await genDialog.locator(".tp-apply-btn").click();
+  await expect(genDialog).toBeHidden();
+
+  await page.keyboard.press("Control+a");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const mi = page.locator(".fmenu-item", { hasText: /^Linear Pattern/ });
+  await expect(mi).toBeVisible();
+  await mi.click();
+  const dialog = page.locator(".tp-dialog");
+  await expect(dialog).toBeVisible();
+
+  const boxes = dialog.locator('input[type="checkbox"]');
+  await expect(boxes).toHaveCount(2);
+
+  // happy-dom has no layout, so it calls a zero-width control visible. Only a
+  // real browser can say whether these are actually reachable.
+  for (let i = 0; i < 2; i++) {
+    const box = await boxes.nth(i).boundingBox();
+    expect(box, `checkbox ${i} has no box`).not.toBeNull();
+    expect(box!.width).toBeGreaterThan(0);
+    expect(box!.height).toBeGreaterThan(0);
+  }
+
+  const fields = dialog.locator("input.dim");
+  await fields.nth(0).fill("3");
+  await fields.nth(1).fill("300");
+  await fields.nth(1).dispatchEvent("input");
+  const plainInk = await inkPixels(page);
+
+  // Ticking mirror must redraw the ghost — a chiral motif reflected covers a
+  // different set of pixels.
+  await boxes.nth(0).check();
+  await boxes.nth(0).dispatchEvent("input");
+  await expect
+    .poll(async () => (await inkPixels(page)) !== plainInk, {
+      message: "ticking mirror did not change the ghost",
+    })
+    .toBe(true);
+});
