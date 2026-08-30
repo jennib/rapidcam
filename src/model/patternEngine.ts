@@ -457,6 +457,27 @@ function hexStepSpecs(p: HexPatternParams): StepSpec[] {
 }
 
 /**
+ * `shape` with a gap-mode spacing turned into the step it implies.
+ *
+ * Done HERE, where the sources are in hand, rather than in stepSpecs which sees
+ * only params — and because buildSteps is what keyMap() reads too, the keys and
+ * the copies cannot disagree about how far apart they are.
+ */
+function withGapResolved(sources: Entity[], shape: PatternShape): PatternShape {
+  if (shape.kind !== "linear" || shape.params.spacingMode !== "gap") return shape;
+  const b = selectionBounds(sources);
+  if (!b) return shape;
+  return {
+    kind: "linear",
+    params: {
+      ...shape.params,
+      spacingX: b.max.x - b.min.x + shape.params.spacingX,
+      spacingY: b.max.y - b.min.y + shape.params.spacingY,
+    },
+  };
+}
+
+/**
  * Duplicate the sources once per step, place each copy set, and drop the ones
  * that do not fit inside `boundary`.
  *
@@ -467,7 +488,7 @@ function hexStepSpecs(p: HexPatternParams): StepSpec[] {
  */
 function buildSteps(sources: Entity[], shape: PatternShape, boundary: Vec2[] | null): Step[] {
   const steps: Step[] = [];
-  for (const spec of stepSpecs(shape)) {
+  for (const spec of stepSpecs(withGapResolved(sources, shape))) {
     const copies = sources.map((src) => src.duplicate());
     spec.place(copies);
     if (boundary) {

@@ -51,7 +51,6 @@ import { constraintJacobianRankChange } from "../solver/solver";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
 import { explodeSelected } from "../tools/explodeCommand";
 import { joinSelected } from "../tools/joinCommand";
-import { openCircArrayDialog, openRectArrayDialog } from "../ui/arrayDialogs";
 import { openBlockLibraryDialog } from "../ui/blockLibraryDialog";
 import { openGeneratorDialog } from "../ui/generatorDialog";
 import { openImageTraceDialog } from "../ui/imageTraceDialog";
@@ -648,18 +647,6 @@ export const EDIT_COMMANDS: EditCommand[] = [
       ),
   },
   {
-    id: "rect-array",
-    label: "Rectangular Array…",
-    visible: hasSelection,
-    run: (ctx) => openRectArrayDialog(ctx.doc, () => ctx.pushHistory()),
-  },
-  {
-    id: "circ-array",
-    label: "Circular Array…",
-    visible: hasSelection,
-    run: (ctx) => openCircArrayDialog(ctx.doc, () => ctx.pushHistory()),
-  },
-  {
     id: "regenerate-patterns",
     label: "Regenerate Patterns",
     bindings: [{ key: "p", ctrl: true, shift: true }],
@@ -813,9 +800,6 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   "hex-pattern",
   "regenerate-patterns",
   SEP,
-  "rect-array",
-  "circ-array",
-  SEP,
   "edit-feature",
 ];
 
@@ -844,8 +828,6 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   "linear-pattern",
   "circular-pattern",
   "hex-pattern",
-  "rect-array",
-  "circ-array",
   SEP,
   "regenerate-patterns",
   "fit-view",

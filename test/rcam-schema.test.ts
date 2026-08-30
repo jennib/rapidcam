@@ -192,6 +192,7 @@ describe("rcam v3 schema", () => {
           countXExpr: "n",
           mirrorCols: true,
           mirrorRows: false,
+          spacingMode: "gap",
         },
       },
     ];

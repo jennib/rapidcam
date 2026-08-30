@@ -11,6 +11,8 @@
  */
 
 import { builtinContext, type CADDocument } from "../model/document";
+import { selectionBounds } from "../core/transform";
+import type { Vec2 } from "../core/vec2";
 import type { Entity, EntityId } from "../model/entities";
 import type {
   PatternDef,
@@ -106,7 +108,13 @@ function buildLinearDialog(
 
   // close() is the one funnel for Cancel, Apply, Escape and a backdrop click, so
   // clearing the ghost there covers every way out of the dialog.
-  const backdrop = makeBackdrop(() => onPreview?.(null));
+  const backdrop = makeBackdrop(() => {
+    onPreview?.(null);
+    // Cancel, Apply, Escape and a backdrop click all land here, so an armed
+    // sweep can never outlive the dialog and leave the canvas swallowing clicks.
+    doc.regionHoverHandler = null;
+    doc.regionPickHandler = null;
+  });
   if (onPreview) backdrop.classList.add("tp-backdrop--peek");
   const dialog = makeDialog(backdrop, editing ? "Edit Linear Pattern" : "Linear Pattern");
   const body = dialog.querySelector(".tp-dialog-body") as HTMLElement;
@@ -119,8 +127,8 @@ function buildLinearDialog(
   );
   const sxInp = addTextField(
     body,
-    "Spacing X",
-    p?.spacingXExpr ?? String(p?.spacingX ?? 20),
+    "Gap X",
+    p?.spacingXExpr ?? String(p?.spacingX ?? 0),
     "(mm or variable)",
   );
   const cyInp = addTextField(
@@ -131,16 +139,85 @@ function buildLinearDialog(
   );
   const syInp = addTextField(
     body,
-    "Spacing Y",
-    p?.spacingYExpr ?? String(p?.spacingY ?? 20),
+    "Gap Y",
+    p?.spacingYExpr ?? String(p?.spacingY ?? 0),
     "(mm or variable)",
   );
+
+  const modeInp = addSelect(body, "Spacing is", [
+    ["step", "Centre to centre"],
+    ["gap", "Gap between copies"],
+  ]);
+  // A NEW pattern starts as a seamless tiling: the distance you care about when
+  // filling a panel is the space BETWEEN copies, and zero of it is the case that
+  // is fiddliest to reach by hand. An EXISTING pattern keeps what it stored, and
+  // an absent mode still means centre-to-centre, so no saved file shifts.
+  modeInp.value = p?.spacingMode ?? (existing ? "step" : "gap");
+
+  // The field label carries the meaning, so the number is never ambiguous on its
+  // own — reading "Gap X 0" tells you what it does; "Spacing X 0" would not.
+  const relabelSpacing = () => {
+    const gap = modeInp.value === "gap";
+    const lx = sxInp.parentElement?.querySelector("label");
+    const ly = syInp.parentElement?.querySelector("label");
+    if (lx) lx.textContent = gap ? "Gap X" : "Spacing X";
+    if (ly) ly.textContent = gap ? "Gap Y" : "Spacing Y";
+  };
+  relabelSpacing();
+  modeInp.addEventListener("change", relabelSpacing);
+
+  // The arithmetic nobody should have to do by hand: butt the copies up against
+  // each other. In centre-to-centre that is the motif's own width and height;
+  // in gap terms it is simply zero.
+  const seamless = addButton(body, "Match item size", () => {
+    if (modeInp.value === "gap") {
+      sxInp.value = "0";
+      syInp.value = "0";
+    } else {
+      const b = selectionBounds(sourceEntities());
+      if (!b) {
+        toast("Nothing to measure — select the shape you want to repeat.");
+        return;
+      }
+      sxInp.value = trimNumber(b.max.x - b.min.x);
+      syInp.value = trimNumber(b.max.y - b.min.y);
+    }
+    refresh();
+  });
+  seamless.title = "Set the spacing so copies sit edge to edge, with no gap and no overlap";
+
+  // Size the grid on the canvas instead of typing counts: sweep out the area you
+  // want filled and the counts follow, at whatever spacing is set.
+  //
+  // Click-move-click, not press-drag-release. It is the gesture CAD uses to pick
+  // an extent (AutoCAD asks for the opposite corner), and it rides the existing
+  // regionPickHandler / regionHoverHandler seam that the toolpath dialog already
+  // uses — so a canvas press while a modal is open needs no new plumbing in the
+  // app's pointer path, which is the part that would be easy to break.
+  const sizeBtn = addButton(body, "Size on canvas", () => {
+    if (sizing) {
+      stopSizing();
+      return;
+    }
+    const b = selectionBounds(sourceEntities());
+    if (!b) {
+      toast("Nothing to measure — select the shape you want to repeat.");
+      return;
+    }
+    startSizing(b);
+  });
+  sizeBtn.title = "Sweep out the area to fill; the counts follow";
 
   const mirXInp = addCheckbox(body, "Mirror alternate columns", p?.mirrorCols === true);
   const mirYInp = addCheckbox(body, "Mirror alternate rows", p?.mirrorRows === true);
   const bnd = boundaryControls(body, doc, existing);
 
   const infoEl = addInfo(body, "");
+  const sourceEntities = (): Entity[] =>
+    bnd
+      .sourceIds()
+      .map((id) => doc.entities.find((e) => e.id === id))
+      .filter(Boolean) as Entity[];
   // Re-applying replaces the copies that are already there, so the ghost stands
   // in for them rather than being drawn on top of them.
   const replaced = new Set(existing ? existing.instanceIds.flat() : []);
@@ -167,13 +244,14 @@ function buildLinearDialog(
           bnd.sourceIds(),
           {
             kind: "linear",
-          params: {
-            countX: cx,
-            countY: cy,
-            spacingX: sx,
-            spacingY: sy,
+            params: {
+              countX: cx,
+              countY: cy,
+              spacingX: sx,
+              spacingY: sy,
               mirrorCols: mirXInp.checked,
               mirrorRows: mirYInp.checked,
+              spacingMode: modeInp.value === "gap" ? "gap" : "step",
             },
           },
           bnd.boundaryId(),
@@ -182,8 +260,43 @@ function buildLinearDialog(
       replaced,
     );
   };
+  // --- sizing the grid by sweeping the canvas -------------------------------
+  let sizing = false;
+  function stopSizing(): void {
+    sizing = false;
+    doc.regionHoverHandler = null;
+    doc.regionPickHandler = null;
+    sizeBtn.textContent = "Size on canvas";
+    sizeBtn.classList.remove("tp-apply-btn");
+  }
+  function startSizing(b: { min: Vec2; max: Vec2 }): void {
+    sizing = true;
+    sizeBtn.textContent = "Sweeping — click to set";
+    sizeBtn.classList.add("tp-apply-btn");
+    const w = b.max.x - b.min.x;
+    const h = b.max.y - b.min.y;
+    doc.regionHoverHandler = (world) => {
+      // The step is what a count actually advances by, so gap mode has to be
+      // resolved here too — otherwise the grid you sweep out and the grid you
+      // get would disagree, which is the one thing the preview must never do.
+      const gap = modeInp.value === "gap";
+      const sx = resolveSpacing(sxInp.value, doc) ?? 0;
+      const sy = resolveSpacing(syInp.value, doc) ?? 0;
+      const stepX = gap ? w + sx : sx;
+      const stepY = gap ? h + sy : sy;
+      cxInp.value = String(countAcross(world.x - b.min.x, w, stepX));
+      cyInp.value = String(countAcross(world.y - b.min.y, h, stepY));
+      refresh();
+    };
+    doc.regionPickHandler = () => {
+      stopSizing();
+      return true; // consumed: the click sets the size, it does not also select
+    };
+  }
+
   for (const inp of [cxInp, sxInp, cyInp, syInp, mirXInp, mirYInp, ...bnd.inputs])
     inp.addEventListener("input", refresh);
+  modeInp.addEventListener("change", refresh);
   refresh();
 
   addFooter(dialog, backdrop, editing ? "Re-apply" : "Create", () => {
@@ -199,14 +312,24 @@ function buildLinearDialog(
       toast("Invalid spacing — enter a number or a variable name.");
       return false;
     }
-    // Spacing of zero puts every copy exactly on the original. The drawing
-    // looks unchanged — three circles at 30,30 read as one — while the toolpath
-    // cuts the same contour once per copy: repeated plunges into the same hole.
-    // Refused rather than warned, because there is no reason to want it and the
-    // damage is invisible until the machine is running.
-    if ((countX > 1 && spacingX === 0) || (countY > 1 && spacingY === 0)) {
+    // A step of zero puts every copy exactly on the original. The drawing looks
+    // unchanged — three circles at 30,30 read as one — while the toolpath cuts
+    // the same contour once per copy: repeated plunges into the same hole.
+    // Refused rather than warned, because the damage is invisible until the
+    // machine is running.
+    //
+    // The test is the STEP, not the number in the box. In gap mode a 0 is the
+    // seamless tiling this dialog now opens with, and only a gap as negative as
+    // the motif is wide collapses it back onto itself.
+    const b = selectionBounds(sourceEntities());
+    const gapMode = modeInp.value === "gap";
+    const stepX = gapMode ? (b ? b.max.x - b.min.x : 0) + spacingX : spacingX;
+    const stepY = gapMode ? (b ? b.max.y - b.min.y : 0) + spacingY : spacingY;
+    if ((countX > 1 && stepX <= 0) || (countY > 1 && stepY <= 0)) {
       toast(
-        "Spacing of 0 would stack the copies on the original — they would be cut more than once.",
+        gapMode
+          ? "That gap is negative enough to stack the copies on the original — they would be cut more than once."
+          : "Spacing of 0 would stack the copies on the original — they would be cut more than once.",
       );
       return false;
     }
@@ -227,6 +350,7 @@ function buildLinearDialog(
       spacingY,
       mirrorCols: mirXInp.checked,
       mirrorRows: mirYInp.checked,
+      spacingMode: modeInp.value === "gap" ? "gap" : "step",
       countXExpr: isPlainNumber(cxInp.value) ? undefined : cxInp.value.trim(),
       countYExpr: isPlainNumber(cyInp.value) ? undefined : cyInp.value.trim(),
       spacingXExpr: isPlainNumber(sxInp.value) ? undefined : sxInp.value.trim(),
@@ -707,6 +831,43 @@ function addSelect(
   g.appendChild(sel);
   body.appendChild(g);
   return sel;
+}
+
+/**
+ * How many copies fit across `swept`, given a motif `extent` wide and a `step`
+ * between copies.
+ *
+ * The first copy occupies the motif's own footprint, so one always fits; each
+ * further one needs a whole step. A zero or negative step would divide by
+ * nothing, and means "no room to advance", so it yields the single copy.
+ */
+export function countAcross(swept: number, extent: number, step: number): number {
+  if (!(step > 0)) return 1;
+  // Copy i spans [i*step, i*step + extent], so it fits when i*step + extent <=
+  // swept. That largest i, plus the first copy.
+  return Math.max(1, Math.floor((Math.abs(swept) - extent) / step) + 1);
+}
+
+/** A number as short as it can be written without losing the value. */
+function trimNumber(v: number): string {
+  return String(Math.round(v * 1e4) / 1e4);
+}
+
+/** A full-width action button, laid out like the fields above it. */
+function addButton(body: HTMLElement, label: string, onClick: () => void): HTMLButtonElement {
+  const g = document.createElement("div");
+  g.className = "tp-field";
+  const spacer = document.createElement("label");
+  spacer.textContent = "";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn";
+  btn.textContent = label;
+  btn.addEventListener("click", onClick);
+  g.appendChild(spacer);
+  g.appendChild(btn);
+  body.appendChild(g);
+  return btn;
 }
 
 /** A labelled native checkbox, laid out like the text fields above it. */

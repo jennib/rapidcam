@@ -18,6 +18,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the ghost draws is what gets written; a preview that could drift from the
   toolpath would be worse than none, because it would be believed.
 
+- **Size a pattern by sweeping the canvas.** "Size on canvas" in the Linear
+  Pattern dialog lets you sweep out the area you want filled — the counts follow
+  at whatever spacing is set, the ghost grows under the cursor, and a click sets
+  it. Click-move-click, the gesture CAD uses to pick an extent, rather than
+  typing a number of columns and working out whether it reaches.
+
+- **Spacing can be the gap between copies, and one button makes a pattern
+  seamless.** The spacing fields have always meant centre-to-centre, so tiling a
+  shape edge to edge meant measuring it and typing its width — and leaving a 5 mm
+  gap meant measuring it and adding 5. Linear Pattern now has a **Spacing is**
+  choice of *Centre to centre* or *Gap between copies*, and a **Match item size**
+  button that sets the fields so copies sit edge to edge with no gap and no
+  overlap. A gap is measured against the motif at build time rather than
+  converted when you type it, so a seamless tiling stays seamless after you
+  resize the shape it repeats.
+
 - **Mirror alternate columns or rows.** Two checkboxes on the Linear Pattern
   dialog reflect every other copy, so a single drawn motif tiles into a chevron
   instead of a repeat. Each copy is reflected about its own cell centre, so it
@@ -121,6 +137,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   are, and the warning names the worst depth rather than only the percentage.
   This also covers what the warning cannot: a 1 mm overhang reads 8.7%, below the
   threshold, and colours in regardless.
+
+### Removed
+
+- **Rectangular Array and Circular Array, in favour of the pattern dialogs.**
+  They did the same job and did it worse: an array dropped loose copies into the
+  drawing, where a pattern's copies stay linked to the original. Change the
+  source and a pattern follows it; assign a toolpath to one copy and CAM cuts
+  every copy; re-open the dialog and the numbers are still there to edit. An
+  array gave you none of that, and nothing in the menu said so — the two sat
+  side by side looking like a choice.
+
+  Use **Linear Pattern** in place of Rectangular Array, and **Circular Pattern**
+  in place of Circular Array. Both cover everything the arrays did — Circular
+  Pattern also does partial arcs rather than only full circles — and add a live
+  preview, variables in every field, mirroring, and a gap you can set directly.
+  Copies already made by an array are ordinary geometry and are untouched.
 
 ### Fixed
 

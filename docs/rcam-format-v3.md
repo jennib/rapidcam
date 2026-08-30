@@ -717,6 +717,13 @@ it does not generate geometry on load.
 - Linear params: `countX`, `countY`, `spacingX`, `spacingY` (mm), optional
   `countXExpr` / `countYExpr` and `spacingXExpr` / `spacingYExpr` (variable
   expressions), optional `mirrorCols` / `mirrorRows` (booleans).
+- `spacingMode` says what `spacingX` / `spacingY` MEAN. Absent or `"step"` is
+  centre-to-centre, the distance each copy moves — the historical meaning, so
+  older files are unchanged. `"gap"` makes them the clear space *between* copies:
+  the step becomes the motif's own width/height plus the gap, and a gap of `0`
+  tiles seamlessly. The motif size is measured at build time rather than baked in
+  when the value is typed, so a gapped pattern stays gapped after the motif is
+  resized — a converted one would silently start overlapping.
 - `mirrorCols` / `mirrorRows` reflect every OTHER column / row — index 1, 3, 5 —
   each about its own cell centre, so a copy stays inside the cell the grid gave
   it however much smaller than the pitch the motif is. The source's own cell
