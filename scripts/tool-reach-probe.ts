@@ -16,37 +16,46 @@
  * This probe measures it on shapes with a known answer, so the readout can be
  * designed against numbers rather than guesses.
  *
- * ## RESULT: the obvious metric does not work, and this file is why
+ * ## RESULT: MEASURED AND REJECTED — the readout should not exist
  *
- * "Model minus its own opening, thresholded at the cusp" is NOT a reachability
- * measure. Measured, at a 0.3 mm stepover:
+ * Two findings, and the second is the one that decides it.
  *
- *     smooth dome   ⌀6  91.7% missed, worst 5.25mm
- *     smooth dome   ⌀1   7.8% missed, worst 2.73mm
- *     1mm channel   ⌀6   3.0% missed, worst 8.00mm
+ * **The obvious metric does not work.** "Model minus its own opening, thresholded
+ * at the cusp", at a 0.3 mm stepover:
  *
- * A ⌀6 cuts a 20 mm dome perfectly well, so 91.7% is not a fact about the tool.
- * Two causes, both real:
+ *     smooth dome   d6  91.7% missed, worst 5.25mm
+ *     smooth dome   d1   7.8% missed, worst 2.73mm
+ *     1mm channel   d6   3.0% missed, worst 8.00mm
  *
- * 1. **The cusp is the wrong threshold.** At a 0.3 mm stepover a ⌀6 leaves a
- *    3.75 µm cusp, so "worse than the cusp" degenerates into "differs at all",
- *    and an opening differs from its input almost everywhere by a little.
- * 2. **The silhouette rim dominates.** A heightfield puts the background at full
- *    depth, so every model has a vertical wall around its outline, and no ball
- *    can cut that inside corner. That belongs to the heightfield, not to the
- *    user's bit — and it is why even a ⌀1 reads 7.8% on a dome.
+ * A d6 cuts a 20 mm dome perfectly well, so 91.7% is not a fact about the tool.
+ * The cusp is 3.75 um at that stepover, so "worse than the cusp" degenerates into
+ * "differs at all"; and a heightfield puts the background at full depth, giving
+ * every model a vertical rim no ball can cut into — which is why even a d1 reads
+ * 7.8% on a dome. Excluding that rim needs `Heightfield.coverage`, which is
+ * import-time only and deliberately not persisted.
  *
- * `worstMM` discriminates where the fraction does not — a ⌀6 leaves the FULL
- * 8 mm of a 1 mm channel standing, which is exactly the fact worth telling
- * someone — but it is polluted by the same rim.
+ * **But no CAM package answers this with a number.** Vectric answers it with the
+ * 3-D preview; Fusion, PowerMill and Mastercam answer it with a stock model plus
+ * a rest pass. The actionable output is a picture or a second toolpath, never a
+ * percentage — and inventing a readout none of them has would be inventing a
+ * convention this project's users do not know.
  *
- * So the machinery is right and the definition is not. A usable readout has to
- * exclude the model/background junction, which needs `Heightfield.coverage` —
- * import-time only, and deliberately not persisted with the pixels. That is the
- * real work, and it is not a five-minute readout.
+ * **The shipped preview already answers it, exactly.** Measured through
+ * `rasterizeStock` on a channel 8 mm deep, reporting the deepest cut it shows:
  *
- * The baseline below encodes both facts and currently FAILS on purpose: it is
- * the specification the next attempt has to satisfy, not a broken test.
+ *     channel   d6      d3      d1
+ *     6mm       4.75    8.00    7.99
+ *     3mm       0.50    3.52    7.99
+ *     2mm       0.19    0.43    7.99
+ *     1mm       0.03    0.07    0.28
+ *
+ * Monotonic in both directions, and right at the edge — a d1 in a 1 mm channel
+ * only grazes it. A user who previews a d6 on a 3 mm channel sees an uncut
+ * channel, which is the whole answer, in the idiom every CAM user already has.
+ *
+ * So this file is the evidence for NOT building the readout. Kept rather than
+ * deleted because the next person to want one should find the measurement, not
+ * repeat it.
  *
  * Run: npx tsx scripts/tool-reach-probe.ts
  */
@@ -146,36 +155,16 @@ for (const [name, tris] of shapes) {
 }
 
 // ---------------------------------------------------------------------------
-// The specification, evaluated last so the evidence is on screen either way.
-//
-// This currently FAILS, on purpose. It is what a usable readout has to satisfy,
-// and the numbers above are why the obvious metric does not.
+// Why the numbers above are not a readout, restated where it is run.
 // ---------------------------------------------------------------------------
-const blocked = reach(channelled(2), ball(6));
-const easy = reach(hemisphere(10, 48, 96), ball(1));
-const fails: string[] = [];
-if (blocked.missed < 0.02 || blocked.worstMM < 1)
-  fails.push(
-    `a ⌀6 in a 2mm channel must read as blocked, got ${(blocked.missed * 100).toFixed(1)}% / ` +
-      `${blocked.worstMM.toFixed(2)}mm`,
-  );
-if (easy.missed > 0.02)
-  fails.push(
-    `a ⌀1 on a smooth dome must read as clean, got ${(easy.missed * 100).toFixed(1)}% missed — ` +
-      `the rim of the silhouette and a micron-scale cusp threshold, not the bit`,
-  );
-
 console.log(`
 ${"=".repeat(58)}`);
-if (fails.length === 0) {
-  console.log("SPECIFICATION MET — this metric is usable as a readout.");
-} else {
-  console.log("SPECIFICATION NOT MET (expected — see the header):");
-  for (const f of fails) console.log(`  - ${f}`);
-  console.log(
-    "\nThe machinery (toolSweptFloor) is right; the DEFINITION is not. A usable " +
-      "readout must exclude the model/background junction, which needs coverage — " +
-      "import-time only today.",
-  );
-  process.exitCode = 1;
-}
+console.log("REJECTED as a readout.");
+console.log("  The fraction is dominated by the silhouette rim: a d1 reads 7.8% on a smooth");
+console.log("  dome it cuts perfectly, because a heightfield puts the background at full");
+console.log("  depth and no ball can cut that inside corner.");
+console.log("  And no CAM package scores this as a number anyway - Vectric simulates it,");
+console.log("  Fusion and PowerMill answer it with a stock model and a rest pass.");
+console.log("  RapidCAM's own 3-D preview already shows a bit failing to reach: a d6 on a");
+console.log("  3mm channel previews 0.50mm of an 8mm channel. That is the convention, and");
+console.log("  it works. Look at the preview.");
