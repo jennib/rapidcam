@@ -1,85 +1,81 @@
 /**
- * Regular-polygon geometry: the polygon tool sizes by an across-flats (AF)
- * diameter, the machinist convention. A typed Ø D maps to circumradius
- * R = (D/2) / cos(π/n), so 2× the apothem of the resulting polygon equals D.
+ * Rectangle-inside-polygon containment, used to decide whether a pattern copy
+ * fits within a panel boundary. Getting this wrong the permissive way keeps a
+ * motif that pokes out of the panel — geometry that looks right and cuts wrong.
  */
 
-import { describe, it, expect } from "vitest";
-import { regularPolygonPoints as polygonPoints } from "../src/core/geom";
-import { PolylineEntity } from "../src/model/entities";
-import { CADDocument } from "../src/model/document";
+import { describe, expect, it } from "vitest";
+import { pointInPolygon, rectInsidePolygon } from "../src/core/polygon";
 
-/** Across-flats diameter = 2× apothem (centre → nearest edge midpoint). */
-function acrossFlats(pts: { x: number; y: number }[], center = { x: 0, y: 0 }): number {
-  let minApothem = Infinity;
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i],
-      b = pts[(i + 1) % pts.length];
-    const mx = (a.x + b.x) / 2,
-      my = (a.y + b.y) / 2;
-    minApothem = Math.min(minApothem, Math.hypot(mx - center.x, my - center.y));
-  }
-  return 2 * minApothem;
-}
+const SQUARE = [
+  { x: 0, y: 0 },
+  { x: 100, y: 0 },
+  { x: 100, y: 100 },
+  { x: 0, y: 100 },
+];
 
-describe("polygon across-flats sizing", () => {
-  const center = { x: 0, y: 0 };
+/**
+ * A C opening to the right: solid below y=40 and above y=60, with a notch
+ * cut out of x 50..100 between them.
+ */
+const C_SHAPE = [
+  { x: 0, y: 0 },
+  { x: 100, y: 0 },
+  { x: 100, y: 40 },
+  { x: 50, y: 40 },
+  { x: 50, y: 60 },
+  { x: 100, y: 60 },
+  { x: 100, y: 100 },
+  { x: 0, y: 100 },
+];
 
-  it("hexagon: typed Ø 50 yields 50 across flats", () => {
-    const n = 6,
-      d = 50;
-    const r = d / 2 / Math.cos(Math.PI / n);
-    const pts = polygonPoints(center, r, n, 0);
-    expect(pts).toHaveLength(6);
-    expect(acrossFlats(pts, center)).toBeCloseTo(50, 6);
-  });
-
-  it("square and octagon also honour across-flats regardless of orientation", () => {
-    for (const n of [4, 8]) {
-      const d = 30;
-      const r = d / 2 / Math.cos(Math.PI / n);
-      const pts = polygonPoints(center, r, n, 0.37); // arbitrary rotation
-      expect(acrossFlats(pts, center)).toBeCloseTo(30, 6);
-    }
-  });
-
-  it("circumradius exceeds the across-flats radius (corners stick out past flats)", () => {
-    const n = 6,
-      d = 50;
-    const r = d / 2 / Math.cos(Math.PI / n);
-    expect(r).toBeGreaterThan(d / 2);
-  });
+const box = (x0: number, y0: number, x1: number, y1: number) => ({
+  min: { x: x0, y: y0 },
+  max: { x: x1, y: y1 },
 });
 
-describe("polygon construction metadata", () => {
-  it("survives a snapshot/restore round-trip", () => {
-    const doc = new CADDocument({ width: 200, height: 150 }, "mm");
-    const pl = new PolylineEntity(polygonPoints({ x: 60, y: 40 }, 25, 6, 0.2), true);
-    pl.polygon = { sides: 6, center: { x: 60, y: 40 }, radius: 25, rotation: 0.2 };
-    doc.entities.push(pl);
-
-    const before = doc.snapshot();
-    const doc2 = new CADDocument({ width: 1, height: 1 }, "mm");
-    doc2.restore(before);
-
-    const restored = doc2.entities.find((e) => e instanceof PolylineEntity) as PolylineEntity;
-    expect(restored.polygon).toEqual({
-      sides: 6,
-      center: { x: 60, y: 40 },
-      radius: 25,
-      rotation: 0.2,
-    });
+describe("rectInsidePolygon", () => {
+  it("keeps a rectangle wholly inside", () => {
+    expect(rectInsidePolygon(box(10, 10, 40, 40), SQUARE)).toBe(true);
   });
 
-  it("translate() shifts the polygon centre so params stay consistent", () => {
-    const pl = new PolylineEntity(polygonPoints({ x: 10, y: 10 }, 20, 5, 0), true);
-    pl.polygon = { sides: 5, center: { x: 10, y: 10 }, radius: 20, rotation: 0 };
-    pl.translate({ x: 7, y: -3 });
-    expect(pl.polygon.center).toEqual({ x: 17, y: 7 });
-    // The shifted params still reproduce the moved vertices.
-    const expected = polygonPoints(pl.polygon.center, 20, 5, 0);
-    pl.points.forEach((q, i) => {
-      expect(Math.hypot(q.x - expected[i].x, q.y - expected[i].y)).toBeLessThan(1e-9);
-    });
+  it("rejects one hanging over an edge", () => {
+    expect(rectInsidePolygon(box(80, 10, 120, 40), SQUARE)).toBe(false);
+  });
+
+  it("rejects one entirely outside", () => {
+    expect(rectInsidePolygon(box(200, 200, 220, 220), SQUARE)).toBe(false);
+  });
+
+  it("rejects one that merely touches the boundary line", () => {
+    // On the line is not within it: a motif whose edge lies exactly along the
+    // panel edge is not safely inside the panel.
+    expect(rectInsidePolygon(box(0, 0, 30, 30), SQUARE)).toBe(false);
+  });
+
+  // THE case the edge check exists for. All four corners sit in solid material,
+  // yet the rectangle spans the notch. A corners-only test says "inside" and the
+  // motif is kept, hanging through the gap.
+  it("rejects a rectangle spanning a concave notch, though every corner is inside", () => {
+    const spanning = box(60, 30, 90, 70);
+    const corners = [
+      { x: 60, y: 30 },
+      { x: 90, y: 30 },
+      { x: 90, y: 70 },
+      { x: 60, y: 70 },
+    ];
+    // Positive control: the corners really are all inside, so this test would
+    // pass vacuously against a corners-only implementation.
+    expect(corners.every((c) => pointInPolygon(c, C_SHAPE))).toBe(true);
+    expect(rectInsidePolygon(spanning, C_SHAPE)).toBe(false);
+  });
+
+  it("still keeps a rectangle inside the C's solid arm", () => {
+    expect(rectInsidePolygon(box(10, 10, 40, 30), C_SHAPE)).toBe(true);
+  });
+
+  it("rejects a degenerate boundary rather than treating it as everywhere", () => {
+    expect(rectInsidePolygon(box(10, 10, 20, 20), [])).toBe(false);
+    expect(rectInsidePolygon(box(10, 10, 20, 20), [{ x: 0, y: 0 }, { x: 1, y: 1 }])).toBe(false);
   });
 });

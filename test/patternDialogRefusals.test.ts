@@ -17,7 +17,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import { CADDocument } from "../src/model/document";
-import { CircleEntity } from "../src/model/entities";
+import { CircleEntity, RectEntity } from "../src/model/entities";
 import { createLinearPattern } from "../src/model/patternEngine";
 import { openLinearPatternDialog } from "../src/ui/patternDialogs";
 
@@ -131,5 +131,76 @@ describe("the linear pattern dialog", () => {
     expect(toastText()).toMatch(/invalid count/i);
     expect(dialogOpen()).toBe(true);
     expect(fields()[1].value).toBe("20"); // spacingX kept
+  });
+});
+
+describe("the boundary control", () => {
+  // Each dialog appends to document.body; without this the previous test's
+  // dialog is still there and every query reads both.
+  beforeEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  const checkboxes = () => [
+    ...document.querySelectorAll<HTMLInputElement>('.tp-dialog-body input[type="checkbox"]'),
+  ];
+  const labels = () =>
+    [...document.querySelectorAll(".tp-dialog-body .tp-field label")].map((l) => l.textContent);
+
+  function docWithMotifInsidePanel() {
+    const doc = new CADDocument({ width: 400, height: 400 });
+    const motif = doc.add(new CircleEntity({ x: 30, y: 30 }, 5));
+    const panel = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 200, y: 100 }));
+    motif.selected = true;
+    panel.selected = true;
+    return { doc, motif, panel };
+  }
+
+  it("offers to confine the pattern when the selection encloses itself", () => {
+    const { doc } = docWithMotifInsidePanel();
+    openLinearPatternDialog(doc, () => {});
+    expect(labels()).toContain("Fill the enclosing rectangle only");
+  });
+
+  it("does not offer it for a bare motif with nothing around it", () => {
+    // Positive control: the option appears because of the ENCLOSING shape, not
+    // merely because a pattern dialog is open.
+    const { doc } = docWithSelectedCircle();
+    openLinearPatternDialog(doc, () => {});
+    expect(labels()).not.toContain("Fill the enclosing rectangle only");
+    expect(checkboxes()).toHaveLength(2); // the two mirror boxes, and no more
+  });
+
+  it("is off by default, so selecting a surround still patterns both", () => {
+    const { doc, panel } = docWithMotifInsidePanel();
+    openLinearPatternDialog(doc, () => {});
+    const box = checkboxes().find((_, i) => i === 2);
+    expect(box?.checked).toBe(false);
+
+    fields()[0].value = "2";
+    fields()[1].value = "40";
+    applyBtn()!.click();
+    // Unticked, the rectangle is still part of the motif and gets copied.
+    expect(doc.patterns[0].boundaryId).toBeUndefined();
+    expect(doc.patterns[0].sourceIds).toContain(panel.id);
+  });
+
+  it("ticking it makes the shape the boundary and drops it from the motif", () => {
+    const { doc, motif, panel } = docWithMotifInsidePanel();
+    openLinearPatternDialog(doc, () => {});
+    checkboxes()[2].checked = true;
+
+    fields()[0].value = "6";
+    fields()[1].value = "40";
+    applyBtn()!.click();
+
+    const pat = doc.patterns[0];
+    expect(pat.boundaryId).toBe(panel.id);
+    expect(pat.sourceIds).toEqual([motif.id]);
+    expect(pat.sourceIds).not.toContain(panel.id);
+    // The r=5 motif sits at x=30, so six columns at 40 put copies at 70, 110,
+    // 150, 190 and 230. The panel reaches x=200: the 190 copy (185..195) fits,
+    // the 230 one does not. Five asked for, four generated — culling bit.
+    expect(pat.instanceIds).toHaveLength(4);
   });
 });

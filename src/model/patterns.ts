@@ -23,6 +23,17 @@ export interface LinearPatternParams {
   countYExpr?: string;
   spacingXExpr?: string; // optional variable expression, e.g. "pitch"
   spacingYExpr?: string;
+  /**
+   * Mirror every other column / row, so alternate copies meet their neighbour
+   * as a reflection rather than a repeat — the chevron a decorative panel wants
+   * out of one drawn motif. Each copy is reflected about ITS OWN cell centre,
+   * so it stays inside the cell the grid gave it whatever the motif's size.
+   *
+   * Optional: absent means false, so every pattern written before this existed
+   * still loads as the plain repeat it was.
+   */
+  mirrorCols?: boolean;
+  mirrorRows?: boolean;
 }
 
 export interface CircularPatternParams {
@@ -33,14 +44,51 @@ export interface CircularPatternParams {
   countExpr?: string; // optional variable expression
 }
 
-export interface PatternDef {
+/**
+ * A 60-degree staggered lattice — what CAD and perforated-sheet catalogues call
+ * a staggered array, and what everyone else calls hexagonal. Every placement
+ * sits at one vertex of a triangular grid, so each has six equidistant
+ * neighbours at `spacing`.
+ *
+ * `spacing` is the CENTRE-TO-CENTRE pitch between nearest neighbours, matching
+ * how a perforated sheet is specified. The row pitch is not a second free
+ * parameter: it is `spacing * sqrt(3)/2`, and letting it be typed separately
+ * would let you enter a lattice that is not hexagonal at all.
+ */
+export interface HexPatternParams {
+  cols: number; // resolved cache of colsExpr (whole number, >= 1)
+  rows: number;
+  spacing: number; // mm, centre-to-centre between nearest neighbours
+  /**
+   * Which axis staggers. "row" offsets alternate ROWS by half a pitch (the
+   * perforated-sheet default); "column" offsets alternate COLUMNS instead,
+   * turning the lattice through 90 degrees.
+   */
+  orientation: "row" | "column";
+  colsExpr?: string;
+  rowsExpr?: string;
+  spacingExpr?: string;
+}
+
+/** The fields every pattern kind carries, whatever its params. */
+interface PatternDefBase {
   id: string;
-  kind: "linear" | "circular";
   /** The original entity IDs (not touched when re-applying). */
   sourceIds: EntityId[];
   /** One sub-array per generated instance (step), each listing that step's entity IDs. */
   instanceIds: EntityId[][];
-  params: LinearPatternParams | CircularPatternParams;
+  /**
+   * A closed shape the pattern is confined to: copies whose motif does not fit
+   * wholly inside it are not generated at all.
+   *
+   * Whole copies are dropped, never trimmed. Every instance therefore stays a
+   * true duplicate of the source, which is what stable ids, regeneration and
+   * CAM-follows all rest on — and a decorative panel wants whole motifs rather
+   * than half ones at its edge. Clipping is what Trim is for.
+   *
+   * The boundary entity is NOT part of the pattern and is never copied.
+   */
+  boundaryId?: EntityId;
   /**
    * Hash of the source geometry at the time the pattern was last applied.
    * Undefined for patterns created before snapshotting was introduced.
@@ -49,9 +97,43 @@ export interface PatternDef {
   sourceSnapshot?: number;
 }
 
-/** PatternDef narrowed to one variant, so `params` needs no cast at call sites. */
-export type LinearPatternDef = PatternDef & { kind: "linear"; params: LinearPatternParams };
-export type CircularPatternDef = PatternDef & { kind: "circular"; params: CircularPatternParams };
+export interface LinearPatternDef extends PatternDefBase {
+  kind: "linear";
+  params: LinearPatternParams;
+}
+
+export interface CircularPatternDef extends PatternDefBase {
+  kind: "circular";
+  params: CircularPatternParams;
+}
+
+export interface HexPatternDef extends PatternDefBase {
+  kind: "hex";
+  params: HexPatternParams;
+}
+
+/**
+ * A pattern, discriminated by `kind`.
+ *
+ * This is a UNION, not one wide interface: `switch (pat.kind)` narrows
+ * `pat.params` to that kind's type, so no call site needs a cast and no kind can
+ * silently be handed another kind's params. Adding a variant here is what makes
+ * the engine's switches stop compiling until they handle it — see
+ * {@link assertNeverPattern}.
+ */
+export type PatternDef = LinearPatternDef | CircularPatternDef | HexPatternDef;
+
+/** Any kind's params, for the few places that are generic over the union. */
+export type PatternParams = PatternDef["params"];
+
+/**
+ * Compile-time exhaustiveness guard for a `switch (pat.kind)`. Reaching the
+ * `default` branch with a real pattern is impossible unless a kind was added
+ * without handling it here, which is a type error at that call site.
+ */
+export function assertNeverPattern(pat: never): never {
+  throw new Error(`unhandled pattern kind: ${(pat as PatternDef).kind}`);
+}
 
 export function makeLinearPattern(
   sourceIds: EntityId[],
@@ -71,24 +153,41 @@ export function makeCircularPattern(
   return { id: nextId("pat"), kind: "circular", sourceIds, instanceIds, params, sourceSnapshot };
 }
 
-export function clonePatternDef(p: PatternDef): PatternDef {
+export function makeHexPattern(
+  sourceIds: EntityId[],
+  instanceIds: EntityId[][],
+  params: HexPatternParams,
+  sourceSnapshot?: number,
+): HexPatternDef {
+  return { id: nextId("pat"), kind: "hex", sourceIds, instanceIds, params, sourceSnapshot };
+}
+
+export function clonePatternDef<T extends PatternDef>(p: T): T {
   return {
-    id: p.id,
-    kind: p.kind,
+    ...p,
     sourceIds: [...p.sourceIds],
     instanceIds: p.instanceIds.map((inst) => [...inst]),
     params: { ...p.params },
-    sourceSnapshot: p.sourceSnapshot,
-  };
+    // The spread copies `kind` verbatim, so the result is the same variant as
+    // the input. TypeScript can't see that through a spread of a generic, hence
+    // the cast; it is the only thing keeping the variant here.
+  } as T;
 }
 
 /**
  * Compute a 32-bit fingerprint of the source entities' current DOF geometry.
  * Used to detect when instances are stale after source entities have moved.
  */
-export function computeSourceSnapshot(entities: Entity[], sourceIds: EntityId[]): number {
+export function computeSourceSnapshot(
+  entities: Entity[],
+  sourceIds: EntityId[],
+  boundaryId?: EntityId,
+): number {
   let h = 0x811c9dc5; // FNV-32 offset basis
-  for (const id of sourceIds) {
+  // The boundary is hashed alongside the sources, so MOVING or RESIZING the
+  // panel makes the pattern source-stale and re-culls on the next regenerate.
+  // Without it, dragging the boundary would leave copies hanging outside it.
+  for (const id of boundaryId === undefined ? sourceIds : [...sourceIds, boundaryId]) {
     const ent = entities.find((e) => e.id === id);
     if (!ent) continue;
     for (const p of ent.dofPoints()) {

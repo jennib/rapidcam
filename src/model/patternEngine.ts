@@ -13,19 +13,35 @@
 
 import { builtinContext, type CADDocument } from "./document";
 import type { Entity, EntityId } from "./entities";
-import { applyRotate } from "../core/transform";
+import { applyFlipH, applyFlipV, applyRotate, selectionBounds } from "../core/transform";
+import { rectInsidePolygon } from "../core/polygon";
+import type { Vec2 } from "../core/vec2";
+import { PolylineEntity, RectEntity } from "./entities";
 import { varMap } from "./variables";
 import { evalExpr } from "../core/expr";
 import {
   type PatternDef,
   type LinearPatternDef,
   type CircularPatternDef,
+  type HexPatternDef,
   type LinearPatternParams,
   type CircularPatternParams,
+  type HexPatternParams,
   makeLinearPattern,
   makeCircularPattern,
+  makeHexPattern,
   computeSourceSnapshot,
+  assertNeverPattern,
 } from "./patterns";
+
+/**
+ * A pattern kind paired with params of that kind — everything the resolvers and
+ * step builders need, without the identity fields. Written as a distributive
+ * conditional so it picks up a new PatternDef variant automatically, and so a
+ * PatternDef is itself assignable to it.
+ */
+type ShapeOf<T> = T extends PatternDef ? Pick<T, "kind" | "params"> : never;
+export type PatternShape = ShapeOf<PatternDef>;
 
 interface Step {
   key: string;
@@ -64,6 +80,76 @@ function resolveCircularParams(doc: CADDocument, p: CircularPatternParams): Circ
   return { ...p, count: Math.max(2, Math.round(resolveExpr(p.countExpr, p.count, vm))) };
 }
 
+function resolveHexParams(doc: CADDocument, p: HexPatternParams): HexPatternParams {
+  const vm = varMap(doc.variables, builtinContext(doc));
+  return {
+    ...p,
+    cols: Math.max(1, Math.round(resolveExpr(p.colsExpr, p.cols, vm))),
+    rows: Math.max(1, Math.round(resolveExpr(p.rowsExpr, p.rows, vm))),
+    spacing: resolveExpr(p.spacingExpr, p.spacing, vm),
+  };
+}
+
+/**
+ * `shape` with its expression-driven params re-resolved against the document's
+ * current variables. One of only two places that dispatch on kind (the other is
+ * {@link stepSpecs}); a new kind reddens both until it is handled.
+ */
+function resolveShape(doc: CADDocument, shape: PatternShape): PatternShape {
+  switch (shape.kind) {
+    case "linear":
+      return { kind: "linear", params: resolveLinearParams(doc, shape.params) };
+    case "circular":
+      return { kind: "circular", params: resolveCircularParams(doc, shape.params) };
+    case "hex":
+      return { kind: "hex", params: resolveHexParams(doc, shape.params) };
+    default:
+      return assertNeverPattern(shape);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Boundary
+
+/**
+ * A pattern's confining shape as a polygon.
+ *
+ *   null      — the pattern has no boundary; every step is generated.
+ *   "missing" — it names one that is gone, or that is no longer a closed shape.
+ *
+ * "missing" is deliberately NOT the same as null. Treating a vanished boundary
+ * as "no boundary" would quietly generate every copy the panel used to hold
+ * back, and the drawing would look plausible while cutting motifs off the part.
+ * A stale reference here silently re-pointing is exactly how this repo cut the
+ * wrong letter once already.
+ */
+export function boundaryPolygonFor(doc: CADDocument, pat: PatternDef): Vec2[] | "missing" | null {
+  if (pat.boundaryId === undefined) return null;
+  const ent = doc.entities.find((e) => e.id === pat.boundaryId);
+  if (!ent) return "missing";
+  const poly = closedOutline(ent);
+  return poly ?? "missing";
+}
+
+/** The closed outline of an entity usable as a boundary, or null if it has none. */
+export function closedOutline(ent: Entity): Vec2[] | null {
+  if (ent instanceof RectEntity) return ent.outlinePoints();
+  if (ent instanceof PolylineEntity && ent.closed) return ent.outlinePoints();
+  return null;
+}
+
+/** The polygon for a boundary id being applied right now, or null for none. */
+function boundaryFor(doc: CADDocument, boundaryId: EntityId | undefined): Vec2[] | null {
+  if (boundaryId === undefined) return null;
+  const ent = doc.entities.find((e) => e.id === boundaryId);
+  return ent ? closedOutline(ent) : null;
+}
+
+/** Patterns whose boundary reference no longer resolves. The UI warns on these. */
+export function patternsWithMissingBoundary(doc: CADDocument): PatternDef[] {
+  return doc.patterns.filter((p) => boundaryPolygonFor(doc, p) === "missing");
+}
+
 // ---------------------------------------------------------------------------
 // Public API
 
@@ -71,12 +157,14 @@ export function createLinearPattern(
   doc: CADDocument,
   sourceIds: EntityId[],
   params: LinearPatternParams,
+  boundaryId?: EntityId,
 ): LinearPatternDef {
+  const boundary = boundaryFor(doc, boundaryId);
   const p = resolveLinearParams(doc, params);
-  const sources = resolveSources(doc, sourceIds);
-  const instanceIds = linearSteps(sources, p).map((s) => addCopies(doc, s.copies));
-  const snap = computeSourceSnapshot(doc.entities, sourceIds);
-  return doc.addPattern(makeLinearPattern(sourceIds, instanceIds, p, snap));
+  const steps = buildSteps(resolveSources(doc, sourceIds), { kind: "linear", params: p }, boundary);
+  const instanceIds = steps.map((s) => addCopies(doc, s.copies));
+  const snap = computeSourceSnapshot(doc.entities, sourceIds, boundaryId);
+  return doc.addPattern({ ...makeLinearPattern(sourceIds, instanceIds, p, snap), boundaryId });
 }
 
 export function regenerateLinearPattern(
@@ -84,25 +172,25 @@ export function regenerateLinearPattern(
   pat: PatternDef,
   params: LinearPatternParams,
 ): void {
-  const sources = resolveSources(doc, pat.sourceIds);
-  if (sources.length === 0) return;
-  const p = resolveLinearParams(doc, params);
-  const oldMap = linearKeyMap(pat);
-  const instanceIds = reconcile(doc, oldMap, linearSteps(sources, p));
-  const sourceSnapshot = computeSourceSnapshot(doc.entities, pat.sourceIds);
-  doc.updatePattern(pat.id, { instanceIds, params: p, sourceSnapshot });
+  regenerate(doc, pat, { kind: "linear", params });
 }
 
 export function createCircularPattern(
   doc: CADDocument,
   sourceIds: EntityId[],
   params: CircularPatternParams,
+  boundaryId?: EntityId,
 ): CircularPatternDef {
+  const boundary = boundaryFor(doc, boundaryId);
   const p = resolveCircularParams(doc, params);
-  const sources = resolveSources(doc, sourceIds);
-  const instanceIds = circularSteps(sources, p).map((s) => addCopies(doc, s.copies));
-  const snap = computeSourceSnapshot(doc.entities, sourceIds);
-  return doc.addPattern(makeCircularPattern(sourceIds, instanceIds, p, snap));
+  const steps = buildSteps(
+    resolveSources(doc, sourceIds),
+    { kind: "circular", params: p },
+    boundary,
+  );
+  const instanceIds = steps.map((s) => addCopies(doc, s.copies));
+  const snap = computeSourceSnapshot(doc.entities, sourceIds, boundaryId);
+  return doc.addPattern({ ...makeCircularPattern(sourceIds, instanceIds, p, snap), boundaryId });
 }
 
 export function regenerateCircularPattern(
@@ -110,13 +198,80 @@ export function regenerateCircularPattern(
   pat: PatternDef,
   params: CircularPatternParams,
 ): void {
+  regenerate(doc, pat, { kind: "circular", params });
+}
+
+/**
+ * Re-apply new params to an existing pattern: resolve the expressions, rebuild
+ * every step from live source geometry, and reconcile against the copies already
+ * in the document so surviving keys keep their ids.
+ */
+function regenerate(doc: CADDocument, pat: PatternDef, shape: PatternShape): boolean {
   const sources = resolveSources(doc, pat.sourceIds);
-  if (sources.length === 0) return;
-  const p = resolveCircularParams(doc, params);
-  const oldMap = circularKeyMap(pat);
-  const instanceIds = reconcile(doc, oldMap, circularSteps(sources, p));
-  const sourceSnapshot = computeSourceSnapshot(doc.entities, pat.sourceIds);
-  doc.updatePattern(pat.id, { instanceIds, params: p, sourceSnapshot });
+  if (sources.length === 0) return false;
+  const boundary = boundaryPolygonFor(doc, pat);
+  // A boundary that no longer resolves stops the regenerate dead. Carrying on
+  // with `null` would re-generate every copy the panel was holding back, and the
+  // only visible sign would be a drawing that suddenly has more in it.
+  // patternsWithMissingBoundary() is how the UI says so out loud.
+  if (boundary === "missing") return false;
+  const resolved = resolveShape(doc, shape);
+  const instanceIds = reconcile(doc, keyMap(doc, pat), buildSteps(sources, resolved, boundary));
+  const sourceSnapshot = computeSourceSnapshot(doc.entities, pat.sourceIds, pat.boundaryId);
+  doc.updatePattern(pat.id, { instanceIds, params: resolved.params, sourceSnapshot });
+  return true;
+}
+
+/**
+ * Re-apply a pattern using its own stored params, reporting whether it actually
+ * changed. Every stale-pattern path funnels through here. A PatternDef is
+ * already a PatternShape, so this needs no dispatch on kind.
+ */
+function regenerateStored(doc: CADDocument, pat: PatternDef): boolean {
+  return regenerate(doc, pat, pat);
+}
+
+export function createHexPattern(
+  doc: CADDocument,
+  sourceIds: EntityId[],
+  params: HexPatternParams,
+  boundaryId?: EntityId,
+): HexPatternDef {
+  const boundary = boundaryFor(doc, boundaryId);
+  const p = resolveHexParams(doc, params);
+  const steps = buildSteps(resolveSources(doc, sourceIds), { kind: "hex", params: p }, boundary);
+  const instanceIds = steps.map((s) => addCopies(doc, s.copies));
+  const snap = computeSourceSnapshot(doc.entities, sourceIds, boundaryId);
+  return doc.addPattern({ ...makeHexPattern(sourceIds, instanceIds, p, snap), boundaryId });
+}
+
+export function regenerateHexPattern(
+  doc: CADDocument,
+  pat: PatternDef,
+  params: HexPatternParams,
+): void {
+  regenerate(doc, pat, { kind: "hex", params });
+}
+
+/**
+ * The copies a pattern WOULD produce for `shape`, built from live source
+ * geometry but never added to the document — the dialogs' live ghost.
+ *
+ * Deliberately routed through the same resolveShape() and buildSteps() the
+ * commit path uses, so what the preview draws and what Apply writes cannot
+ * drift apart. A preview that lies about where the tool goes is worse than no
+ * preview at all.
+ */
+export function previewPatternCopies(
+  doc: CADDocument,
+  sourceIds: EntityId[],
+  shape: PatternShape,
+  boundaryId?: EntityId,
+): Entity[] {
+  const sources = resolveSources(doc, sourceIds);
+  if (sources.length === 0) return [];
+  const boundary = boundaryFor(doc, boundaryId);
+  return buildSteps(sources, resolveShape(doc, shape), boundary).flatMap((step) => step.copies);
 }
 
 /**
@@ -124,15 +279,12 @@ export function regenerateCircularPattern(
  * geometry / params. Safe with an empty set (no-op). Caller does pushHistory()
  * before and solve()/emitChange() after.
  */
-export function regenerateAllStalePatterns(doc: CADDocument, staleIds: Set<string>): void {
+export function regenerateAllStalePatterns(doc: CADDocument, staleIds: Set<string>): boolean {
+  let changed = false;
   for (const pat of [...doc.patterns]) {
-    if (!staleIds.has(pat.id)) continue;
-    if (pat.kind === "linear") {
-      regenerateLinearPattern(doc, pat, pat.params as LinearPatternParams);
-    } else {
-      regenerateCircularPattern(doc, pat, pat.params as CircularPatternParams);
-    }
+    if (staleIds.has(pat.id) && regenerateStored(doc, pat)) changed = true;
   }
+  return changed;
 }
 
 /**
@@ -141,18 +293,13 @@ export function regenerateAllStalePatterns(doc: CADDocument, staleIds: Set<strin
  * `*Expr` are never param-stale (resolved === cached).
  */
 export function isParamStale(doc: CADDocument, pat: PatternDef): boolean {
-  if (pat.kind === "linear") {
-    const p = pat.params as LinearPatternParams;
-    const r = resolveLinearParams(doc, p);
-    return (
-      r.countX !== p.countX ||
-      r.countY !== p.countY ||
-      r.spacingX !== p.spacingX ||
-      r.spacingY !== p.spacingY
-    );
-  }
-  const p = pat.params as CircularPatternParams;
-  return resolveCircularParams(doc, p).count !== p.count;
+  // Every resolver spreads the stored params and overwrites only the fields it
+  // resolves from an expression, so both objects carry the same keys and the
+  // untouched ones compare equal by value. Comparing generically means a new
+  // pattern kind gets staleness detection without adding a branch here.
+  const resolved = new Map<string, unknown>(Object.entries(resolveShape(doc, pat).params));
+  const cached = new Map<string, unknown>(Object.entries(pat.params));
+  return [...resolved].some(([k, v]) => v !== cached.get(k));
 }
 
 /**
@@ -163,7 +310,10 @@ export function isParamStale(doc: CADDocument, pat: PatternDef): boolean {
 export function isSourceStale(doc: CADDocument, pat: PatternDef): boolean {
   return (
     pat.sourceSnapshot !== undefined &&
-    computeSourceSnapshot(doc.entities, pat.sourceIds) !== pat.sourceSnapshot
+    // The boundary must be hashed here exactly as it was when the snapshot was
+    // taken, or a bounded pattern reads as permanently stale and regenerates on
+    // every commit.
+    computeSourceSnapshot(doc.entities, pat.sourceIds, pat.boundaryId) !== pat.sourceSnapshot
   );
 }
 
@@ -178,26 +328,23 @@ export function regenerateStalePatterns(doc: CADDocument): boolean {
   let changed = false;
   for (const pat of [...doc.patterns]) {
     if (!isParamStale(doc, pat) && !isSourceStale(doc, pat)) continue;
-    if (pat.kind === "linear") {
-      regenerateLinearPattern(doc, pat, pat.params as LinearPatternParams);
-    } else {
-      regenerateCircularPattern(doc, pat, pat.params as CircularPatternParams);
-    }
-    changed = true;
+    // Only count work that HAPPENED. Reporting a refusal as a change told the
+    // caller its command had done something, and the status bar went on saying
+    // the pattern was stale — a button that reports success and changes nothing.
+    if (regenerateStored(doc, pat)) changed = true;
   }
   return changed;
 }
 
-/** Number of instance steps a pattern should have for the given resolved params. */
-function expectedStepCount(
-  pat: PatternDef,
-  resolved: LinearPatternParams | CircularPatternParams,
-): number {
-  if (pat.kind === "linear") {
-    const p = resolved as LinearPatternParams;
-    return Math.max(0, p.countX * p.countY - 1);
-  }
-  return Math.max(0, (resolved as CircularPatternParams).count - 1);
+/**
+ * How many instance steps a pattern should have. Counted through buildSteps so
+ * a bounded pattern's culled steps are excluded — counting raw stepSpecs would
+ * make every bounded pattern look mismatched on load and regenerate forever.
+ */
+function expectedStepCount(doc: CADDocument, pat: PatternDef, resolved: PatternShape): number {
+  const boundary = boundaryPolygonFor(doc, pat);
+  if (boundary === "missing") return pat.instanceIds.length; // never "fix" a broken reference
+  return buildSteps(resolveSources(doc, pat.sourceIds), resolved, boundary).length;
 }
 
 /**
@@ -210,73 +357,141 @@ function expectedStepCount(
  */
 export function reconcileLoadedPatterns(doc: CADDocument): void {
   for (const pat of [...doc.patterns]) {
-    const resolved =
-      pat.kind === "linear"
-        ? resolveLinearParams(doc, pat.params as LinearPatternParams)
-        : resolveCircularParams(doc, pat.params as CircularPatternParams);
-    const mismatch = pat.instanceIds.length !== expectedStepCount(pat, resolved);
+    const mismatch =
+      pat.instanceIds.length !== expectedStepCount(doc, pat, resolveShape(doc, pat));
     if (!mismatch && !isParamStale(doc, pat)) continue;
-    if (pat.kind === "linear") {
-      regenerateLinearPattern(doc, pat, pat.params as LinearPatternParams);
-    } else {
-      regenerateCircularPattern(doc, pat, pat.params as CircularPatternParams);
-    }
+    regenerateStored(doc, pat);
   }
 }
 
 // ---------------------------------------------------------------------------
-// Step builders (the source-of-truth for instance ordering & keys)
+// Step specs — the single source of truth for instance ordering and keys.
+//
+// One builder per kind returns the ordered list of steps: each step's structural
+// key, and the transform that places a copy at it. Spawning copies and rebuilding
+// the key → ids map both read this one list, so the map cannot drift out of step
+// with the geometry it addresses — they used to be two hand-mirrored loops kept
+// in sync by a comment.
 
-function linearSteps(sources: Entity[], p: LinearPatternParams): Step[] {
-  const steps: Step[] = [];
+interface StepSpec {
+  key: string;
+  place: (copies: Entity[]) => void;
+}
+
+function stepSpecs(shape: PatternShape): StepSpec[] {
+  switch (shape.kind) {
+    case "linear":
+      return linearStepSpecs(shape.params);
+    case "circular":
+      return circularStepSpecs(shape.params);
+    case "hex":
+      return hexStepSpecs(shape.params);
+    default:
+      return assertNeverPattern(shape);
+  }
+}
+
+function linearStepSpecs(p: LinearPatternParams): StepSpec[] {
+  const specs: StepSpec[] = [];
   for (let row = 0; row < p.countY; row++) {
     for (let col = 0; col < p.countX; col++) {
       if (row === 0 && col === 0) continue;
-      const copies = sources.map((src) => {
-        const c = src.duplicate();
-        c.translate({ x: col * p.spacingX, y: row * p.spacingY });
-        return c;
+      const d = { x: col * p.spacingX, y: row * p.spacingY };
+      // Odd index = the reflected one, so the source's own cell is never
+      // mirrored and a mirrored pattern still starts from what you drew.
+      const flipX = p.mirrorCols === true && col % 2 === 1;
+      const flipY = p.mirrorRows === true && row % 2 === 1;
+      specs.push({
+        key: `${row},${col}`,
+        place: (copies) => {
+          for (const c of copies) c.translate(d);
+          if (!flipX && !flipY) return;
+          // About the copy's OWN bounds, measured after the move: reflecting
+          // about the lattice line instead would throw a motif narrower than
+          // its cell across into the neighbouring one.
+          const b = selectionBounds(copies);
+          if (!b) return;
+          if (flipX) applyFlipH(copies, (b.min.x + b.max.x) / 2);
+          if (flipY) applyFlipV(copies, (b.min.y + b.max.y) / 2);
+        },
       });
-      steps.push({ key: `${row},${col}`, copies });
     }
   }
-  return steps;
+  return specs;
 }
 
-function circularSteps(sources: Entity[], p: CircularPatternParams): Step[] {
+function circularStepSpecs(p: CircularPatternParams): StepSpec[] {
   const step = p.totalAngle / p.count;
-  const steps: Step[] = [];
+  const specs: StepSpec[] = [];
   for (let k = 1; k < p.count; k++) {
+    specs.push({ key: `${k}`, place: (copies) => applyRotate(copies, p.cx, p.cy, k * step) });
+  }
+  return specs;
+}
+
+/**
+ * A 60-degree staggered lattice. Alternate rows (or columns) shift by half a
+ * pitch, and the pitch ACROSS the stagger is spacing*sqrt(3)/2 — the height of
+ * an equilateral triangle of side `spacing`. That is what makes every placement
+ * equidistant from all six of its neighbours rather than merely offset.
+ */
+function hexStepSpecs(p: HexPatternParams): StepSpec[] {
+  const across = (p.spacing * Math.sqrt(3)) / 2;
+  const specs: StepSpec[] = [];
+  for (let row = 0; row < p.rows; row++) {
+    for (let col = 0; col < p.cols; col++) {
+      if (row === 0 && col === 0) continue;
+      const d =
+        p.orientation === "row"
+          ? { x: col * p.spacing + (row % 2 === 1 ? p.spacing / 2 : 0), y: row * across }
+          : { x: col * across, y: row * p.spacing + (col % 2 === 1 ? p.spacing / 2 : 0) };
+      specs.push({
+        key: `${row},${col}`,
+        place: (copies) => {
+          for (const c of copies) c.translate(d);
+        },
+      });
+    }
+  }
+  return specs;
+}
+
+/**
+ * Duplicate the sources once per step, place each copy set, and drop the ones
+ * that do not fit inside `boundary`.
+ *
+ * Culling happens HERE rather than after the fact, and keyMap() runs the same
+ * function, so the surviving keys and the surviving copies come from one list.
+ * Filtering the copies separately from the keys is exactly the drift that the
+ * paired key maps used to have.
+ */
+function buildSteps(sources: Entity[], shape: PatternShape, boundary: Vec2[] | null): Step[] {
+  const steps: Step[] = [];
+  for (const spec of stepSpecs(shape)) {
     const copies = sources.map((src) => src.duplicate());
-    applyRotate(copies, p.cx, p.cy, k * step);
-    steps.push({ key: `${k}`, copies });
+    spec.place(copies);
+    if (boundary) {
+      const b = selectionBounds(copies);
+      if (!b || !rectInsidePolygon(b, boundary)) continue;
+    }
+    steps.push({ key: spec.key, copies });
   }
   return steps;
 }
 
-// Rebuild the structural-key → instance-ids map from an existing pattern, using
-// its CURRENT (pre-update) params so keys line up with how the instances were
-// last spawned. Must mirror the step builders' ordering exactly.
-function linearKeyMap(pat: PatternDef): Map<string, EntityId[]> {
-  const p = pat.params as LinearPatternParams;
+/**
+ * Rebuild the structural-key → instance-ids map for an existing pattern from its
+ * CURRENT (pre-update) params, so the keys line up with how the instances were
+ * last spawned.
+ */
+function keyMap(doc: CADDocument, pat: PatternDef): Map<string, EntityId[]> {
   const map = new Map<string, EntityId[]>();
-  let i = 0;
-  for (let row = 0; row < p.countY; row++) {
-    for (let col = 0; col < p.countX; col++) {
-      if (row === 0 && col === 0) continue;
-      if (i < pat.instanceIds.length) map.set(`${row},${col}`, pat.instanceIds[i]);
-      i++;
-    }
-  }
-  return map;
-}
-
-function circularKeyMap(pat: PatternDef): Map<string, EntityId[]> {
-  const p = pat.params as CircularPatternParams;
-  const map = new Map<string, EntityId[]>();
-  for (let k = 1; k < p.count; k++) {
-    if (k - 1 < pat.instanceIds.length) map.set(`${k}`, pat.instanceIds[k - 1]);
-  }
+  const boundary = boundaryPolygonFor(doc, pat);
+  const sources = resolveSources(doc, pat.sourceIds);
+  const keys = buildSteps(sources, pat, boundary === "missing" ? null : boundary).map((s) => s.key);
+  keys.forEach((key, i) => {
+    if (i < pat.instanceIds.length) map.set(key, pat.instanceIds[i]);
+  });
   return map;
 }
 

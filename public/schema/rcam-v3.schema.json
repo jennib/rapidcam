@@ -149,7 +149,7 @@
     "patterns": {
       "type": "array",
       "items": { "$ref": "#/$defs/pattern" },
-      "description": "Linear/circular pattern definitions."
+      "description": "Pattern definitions (linear, circular, hex)."
     },
     "operations": {
       "type": "array",
@@ -729,7 +729,7 @@
       "required": ["id", "kind", "sourceIds", "instanceIds", "params"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
-        "kind": { "enum": ["linear", "circular"] },
+        "kind": { "enum": ["linear", "circular", "hex"] },
         "sourceIds": { "type": "array", "items": { "type": "string" }, "description": "Original (master) entity ids." },
         "instanceIds": {
           "type": "array",
@@ -739,10 +739,12 @@
         "params": {
           "oneOf": [
             { "$ref": "#/$defs/linearPatternParams" },
-            { "$ref": "#/$defs/circularPatternParams" }
+            { "$ref": "#/$defs/circularPatternParams" },
+            { "$ref": "#/$defs/hexPatternParams" }
           ]
         },
-        "sourceSnapshot": { "type": "number", "description": "FNV-32 hash of source geometry; staleness check. Optional." }
+        "boundaryId": { "type": "string", "minLength": 1, "description": "Optional id of a closed entity the pattern is confined to: copies whose motif does not fit wholly inside it are not generated. Whole copies are dropped, never trimmed, so every instance stays a duplicate of the source. The boundary is not part of the pattern and is never copied." },
+        "sourceSnapshot": { "type": "number", "description": "FNV-32 hash of source geometry (and of the boundary, when there is one); staleness check. Optional." }
       }
     },
 
@@ -758,7 +760,24 @@
         "countXExpr": { "type": "string", "description": "Optional variable expression driving countX, e.g. \"tabs\" or \"n + 1\"; re-evaluated against variables, rounded, clamped ≥1." },
         "countYExpr": { "type": "string", "description": "Optional variable expression driving countY." },
         "spacingXExpr": { "type": "string", "description": "Optional variable expression driving spacingX." },
-        "spacingYExpr": { "type": "string", "description": "Optional variable expression driving spacingY." }
+        "spacingYExpr": { "type": "string", "description": "Optional variable expression driving spacingY." },
+        "mirrorCols": { "type": "boolean", "description": "Reflect every other column about its own cell centre. Absent = false." },
+        "mirrorRows": { "type": "boolean", "description": "Reflect every other row about its own cell centre. Absent = false." }
+      }
+    },
+
+    "hexPatternParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cols", "rows", "spacing", "orientation"],
+      "properties": {
+        "cols": { "type": "integer", "minimum": 1, "description": "Resolved cache of colsExpr." },
+        "rows": { "type": "integer", "minimum": 1, "description": "Resolved cache of rowsExpr." },
+        "spacing": { "type": "number", "description": "mm, centre-to-centre between nearest neighbours. The pitch ACROSS the stagger is derived as spacing*√3/2 and is never stored." },
+        "orientation": { "enum": ["row", "column"], "description": "Which axis staggers by half a pitch." },
+        "colsExpr": { "type": "string", "description": "Optional variable expression driving cols; rounded, clamped ≥1." },
+        "rowsExpr": { "type": "string", "description": "Optional variable expression driving rows; rounded, clamped ≥1." },
+        "spacingExpr": { "type": "string", "description": "Optional variable expression driving spacing." }
       }
     },
 

@@ -716,15 +716,38 @@ it does not generate geometry on load.
 
 - Linear params: `countX`, `countY`, `spacingX`, `spacingY` (mm), optional
   `countXExpr` / `countYExpr` and `spacingXExpr` / `spacingYExpr` (variable
-  expressions).
+  expressions), optional `mirrorCols` / `mirrorRows` (booleans).
+- `mirrorCols` / `mirrorRows` reflect every OTHER column / row — index 1, 3, 5 —
+  each about its own cell centre, so a copy stays inside the cell the grid gave
+  it however much smaller than the pitch the motif is. The source's own cell
+  (`0,0`) is never mirrored. Absent means `false`, so a file written before these
+  existed loads as the plain repeat it was. Text is reflected AutoCAD
+  MIRRTEXT=0-style: the footprint moves, the glyphs stay readable.
 - Circular params: `count`, `cx`, `cy` (centre, mm), `totalAngle` (radians; `2π`
   = full circle), optional `countExpr`.
+- Hex params (`"kind": "hex"`): `cols`, `rows`, `spacing` (mm), `orientation`
+  (`"row"` or `"column"`), optional `colsExpr` / `rowsExpr` / `spacingExpr`. A
+  60° staggered lattice — every placement has six neighbours at `spacing`.
+  `spacing` is the centre-to-centre pitch between nearest neighbours (as a
+  perforated sheet is specified); the pitch ACROSS the stagger is **derived** as
+  `spacing·√3/2` and is deliberately not a stored field, because a separately
+  typed value could describe a lattice that is not hexagonal. `orientation`
+  chooses which axis carries the half-pitch offset.
 - `count*` and `spacing*` are resolved caches; when an `*Expr` is present it is the
   source of truth — re-evaluated against `variables` (counts rounded, clamped to
   ≥1 linear / ≥2 circular) when the pattern is created or regenerated. So a
   variable can drive how *many* copies exist, not just their spacing. The
   `instanceIds` snapshot still must match the resolved count; regenerating in the
   app reconciles it.
+- `boundaryId` (optional) names a closed entity — a rectangle or closed polyline
+  — that the pattern is confined to. Copies whose motif does not fit **wholly**
+  inside it are not generated at all: whole copies are dropped, never trimmed, so
+  every instance stays a true duplicate of the source and keeps its stable id.
+  The boundary is not part of the pattern and is never copied. It is hashed into
+  `sourceSnapshot` alongside the sources, so moving or resizing the boundary
+  re-culls on the next regenerate. A `boundaryId` that no longer resolves stops
+  the pattern regenerating rather than quietly reverting to unbounded — the app
+  reports it instead of generating the copies the boundary was holding back.
 - **CAM follows patterns.** A toolpath whose `entityIds` reference any member of a
   pattern (its source or any instance) is expanded at toolpath/preview time to
   cover the whole pattern — so a profile/drill assigned to patterned geometry

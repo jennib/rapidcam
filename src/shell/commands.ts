@@ -56,7 +56,11 @@ import { openBlockLibraryDialog } from "../ui/blockLibraryDialog";
 import { openGeneratorDialog } from "../ui/generatorDialog";
 import { openImageTraceDialog } from "../ui/imageTraceDialog";
 import { promptDialog } from "../ui/modal";
-import { openCircularPatternDialog, openLinearPatternDialog } from "../ui/patternDialogs";
+import {
+  openCircularPatternDialog,
+  openHexPatternDialog,
+  openLinearPatternDialog,
+} from "../ui/patternDialogs";
 import { toast } from "../ui/toast";
 import type { PreviewShape } from "../view/overlay";
 import type { Clipboard } from "./clipboard";
@@ -112,8 +116,11 @@ export interface CommandContext {
 
   fitView(): void;
 
-  /** The generator dialog's preview ghost, which the renderer owns. */
-  previewSink(shapes: PreviewShape[] | null): void;
+  /**
+   * The dialog preview ghost, which the renderer owns. `hiddenIds` names the
+   * entities the ghost stands in for; they are hidden while it is up.
+   */
+  previewSink(shapes: PreviewShape[] | null, hiddenIds?: ReadonlySet<string>): void;
 }
 
 export interface EditCommand {
@@ -617,13 +624,28 @@ export const EDIT_COMMANDS: EditCommand[] = [
     id: "linear-pattern",
     label: "Linear Pattern…",
     visible: hasSelection,
-    run: (ctx) => openLinearPatternDialog(ctx.doc, () => ctx.pushHistory()),
+    run: (ctx) =>
+      openLinearPatternDialog(ctx.doc, () => ctx.pushHistory(), (s, hidden) =>
+        ctx.previewSink(s, hidden),
+      ),
   },
   {
     id: "circular-pattern",
     label: "Circular Pattern…",
     visible: hasSelection,
-    run: (ctx) => openCircularPatternDialog(ctx.doc, () => ctx.pushHistory()),
+    run: (ctx) =>
+      openCircularPatternDialog(ctx.doc, () => ctx.pushHistory(), (s, hidden) =>
+        ctx.previewSink(s, hidden),
+      ),
+  },
+  {
+    id: "hex-pattern",
+    label: "Hexagonal Pattern…",
+    visible: hasSelection,
+    run: (ctx) =>
+      openHexPatternDialog(ctx.doc, () => ctx.pushHistory(), (s, hidden) =>
+        ctx.previewSink(s, hidden),
+      ),
   },
   {
     id: "rect-array",
@@ -788,6 +810,7 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   SEP,
   "linear-pattern",
   "circular-pattern",
+  "hex-pattern",
   "regenerate-patterns",
   SEP,
   "rect-array",
@@ -820,6 +843,7 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   SEP,
   "linear-pattern",
   "circular-pattern",
+  "hex-pattern",
   "rect-array",
   "circ-array",
   SEP,

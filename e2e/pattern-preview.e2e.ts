@@ -1,0 +1,475 @@
+/* biome-ignore-all lint/suspicious/noExplicitAny: reads untyped app internals */
+/**
+ * The pattern dialogs' live ghost, driven in a real browser.
+ *
+ * Unit tests cannot reach any of this. happy-dom has no layout and no canvas, so
+ * it can confirm the preview sink was CALLED but never that anything was drawn —
+ * and "the sink fired" was true the whole time the mapper silently dropped text.
+ * What matters to a user is three things this spec asserts against real pixels:
+ * the canvas changes as you type, the dialog is in peek mode so you can SEE the
+ * canvas it draws on, and nothing is committed until Apply.
+ */
+import { test, expect, waitForApp, APP_URL } from "./appFixture";
+import { createHash } from "node:crypto";
+
+/**
+ * Spacing used by every pattern in this file, in mm.
+ *
+ * It has to keep the whole lattice INSIDE the visible world, which on the
+ * default viewport is about 505mm x 331mm around a ~300mm motif. A pitch of 400
+ * puts a 3x3 lattice entirely off-screen: the ghost renders perfectly and the
+ * canvas does not change by a single pixel, so an ink assertion fails while the
+ * feature works. That cost an afternoon — if you change this, check the delta is
+ * still thousands of pixels and not tens.
+ */
+const PITCH = 120;
+
+/** An ink change big enough that it cannot be an antialiasing edge effect. */
+const CLEAR_MARGIN = 1000;
+
+/**
+ * Resolve after the app has had two clear animation frames to repaint.
+ *
+ * The renderer is rAF-scheduled, so reading the canvas straight after typing
+ * can sample the frame BEFORE the redraw. Standalone that is almost always
+ * invisible; under a loaded two-worker run it is not, which is how a green
+ * spec failed only in the full suite.
+ */
+async function settle(page: any): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+}
+
+const shot = async (page: any): Promise<string> => {
+  await settle(page);
+  return createHash("sha1")
+    .update(await page.locator("#scene").screenshot())
+    .digest("hex");
+};
+
+test("linear pattern dialog ghosts copies live, and clears them on cancel", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+
+  // Something to pattern.
+  await page.getByRole("button", { name: "Insert" }).click();
+  const item = page.locator(".fmenu-item", { hasText: /^Finger-Joint Box/ });
+  await expect(item).toBeVisible();
+  await item.click();
+  const genDialog = page.locator(".tp-dialog");
+  await expect(genDialog).toBeVisible();
+  await genDialog.locator(".tp-apply-btn").click();
+  await expect(genDialog).toBeHidden();
+
+  await page.keyboard.press("Control+a");
+  const baseline = await shot(page);
+  const entitiesBefore = await page.evaluate(() => (window as any).__app.doc.entities.length);
+
+  // Edit ▸ Linear Pattern…
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const menuItem = page.locator(".fmenu-item", { hasText: /^Linear Pattern/ });
+  await expect(menuItem).toBeVisible();
+  await menuItem.click();
+
+  const dialog = page.locator(".tp-dialog");
+  await expect(dialog).toBeVisible();
+
+  // The dialog must be in peek mode, or it dims/covers the canvas it is
+  // previewing onto and the whole feature is pointless.
+  await expect(page.locator(".tp-backdrop--peek")).toHaveCount(1);
+
+  const fields = dialog.locator("input.dim");
+  await expect(fields).toHaveCount(4); // Count X, Spacing X, Count Y, Spacing Y
+  await fields.nth(0).fill("4");
+  await fields.nth(1).fill("120");
+  await fields.nth(1).dispatchEvent("input");
+  await expect(dialog).toContainText("4 total instances");
+
+  const withGhost = await shot(page);
+  const entitiesDuring = await page.evaluate(() => (window as any).__app.doc.entities.length);
+
+  // The canvas must actually have changed — this is the whole feature.
+  expect(withGhost).not.toBe(baseline);
+  // ...and nothing may be committed while merely previewing.
+  expect(entitiesDuring).toBe(entitiesBefore);
+
+  // Cancel clears the ghost and restores the canvas exactly.
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(async () => await shot(page), { message: "ghost never cleared after Cancel" })
+    .toBe(baseline);
+
+  const entitiesAfter = await page.evaluate(() => (window as any).__app.doc.entities.length);
+  expect(entitiesAfter).toBe(entitiesBefore);
+});
+
+/**
+ * Ink pixels, read once the count has stopped moving. Every measurement in this
+ * file goes through here rather than through a bare read — see settle().
+ */
+async function settledInk(page: any): Promise<number> {
+  let last = -1;
+  for (let i = 0; i < 30; i++) {
+    await settle(page);
+    const now = await inkPixels(page);
+    if (now === last) return now;
+    last = now;
+  }
+  return last;
+}
+
+/** Ink pixels on the scene canvas — anything not the background colour. */
+async function inkPixels(page: any): Promise<number> {
+  return await page.evaluate(() => {
+    const c = document.getElementById("scene") as HTMLCanvasElement;
+    const ctx = c.getContext("2d")!;
+    const { data } = ctx.getImageData(0, 0, c.width, c.height);
+    const [br, bg, bb] = [data[0], data[1], data[2]]; // top-left = background
+    let ink = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (
+        Math.abs(data[i] - br) > 12 ||
+        Math.abs(data[i + 1] - bg) > 12 ||
+        Math.abs(data[i + 2] - bb) > 12
+      )
+        ink++;
+    }
+    return ink;
+  });
+}
+
+test("editing a pattern previews the new layout IN PLACE OF the old copies", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+
+  await page.getByRole("button", { name: "Insert" }).click();
+  const item = page.locator(".fmenu-item", { hasText: /^Finger-Joint Box/ });
+  await expect(item).toBeVisible();
+  await item.click();
+  const genDialog = page.locator(".tp-dialog");
+  await expect(genDialog).toBeVisible();
+  await genDialog.locator(".tp-apply-btn").click();
+  await expect(genDialog).toBeHidden();
+
+  const openPatternDialog = async () => {
+    await page.keyboard.press("Control+a");
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    const mi = page.locator(".fmenu-item", { hasText: /^Linear Pattern/ });
+    await expect(mi).toBeVisible();
+    await mi.click();
+    const d = page.locator(".tp-dialog");
+    await expect(d).toBeVisible();
+    return d;
+  };
+
+  // Commit a 3-wide pattern.
+  let dialog = await openPatternDialog();
+  let fields = dialog.locator("input.dim");
+  await fields.nth(0).fill("3");
+  await fields.nth(1).fill(String(PITCH));
+  await fields.nth(1).dispatchEvent("input");
+  await dialog.locator(".tp-apply-btn").click();
+  await expect(dialog).toBeHidden();
+
+  // Measure with the same selection state the dialog helper leaves behind —
+  // selected entities draw in a different colour, with handles, and comparing
+  // across a selection change measures the highlight, not the geometry.
+  await page.keyboard.press("Control+a");
+  const committedInk = await settledInk(page);
+  const entitiesCommitted = await page.evaluate(
+    () => (window as any).__app.doc.entities.length,
+  );
+
+  // Re-open it — the dialog must recognise the existing pattern — and wind the
+  // count DOWN.
+  dialog = await openPatternDialog();
+  await expect(dialog).toContainText("Edit Linear Pattern");
+  fields = dialog.locator("input.dim");
+  await fields.nth(0).fill("2");
+  await fields.nth(0).dispatchEvent("input");
+  await expect(dialog).toContainText("2 total instances");
+
+  const previewInk = await settledInk(page);
+
+  // The point of the change: dropping a copy must SHOW a dropped copy. Ghosting
+  // over the committed geometry could only ever add ink, never remove it, so
+  // this assertion fails outright under the old behaviour.
+  expect(committedInk - previewInk).toBeGreaterThan(CLEAR_MARGIN);
+  // Still nothing committed while previewing.
+  expect(await page.evaluate(() => (window as any).__app.doc.entities.length)).toBe(
+    entitiesCommitted,
+  );
+
+  // Cancel restores the copies the ghost was standing in for.
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  // Back within a fraction of a percent; a copy that failed to come back would
+  // be a third of the geometry, nowhere near this tolerance.
+  await expect
+    .poll(async () => Math.abs((await settledInk(page)) - committedInk) < committedInk * 0.01, {
+      message: "hidden copies never came back after Cancel",
+    })
+    .toBe(true);
+});
+
+test("the mirror checkboxes are reachable and change the ghost", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+
+  await page.getByRole("button", { name: "Insert" }).click();
+  const item = page.locator(".fmenu-item", { hasText: /^Finger-Joint Box/ });
+  await expect(item).toBeVisible();
+  await item.click();
+  const genDialog = page.locator(".tp-dialog");
+  await expect(genDialog).toBeVisible();
+  await genDialog.locator(".tp-apply-btn").click();
+  await expect(genDialog).toBeHidden();
+
+  await page.keyboard.press("Control+a");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const mi = page.locator(".fmenu-item", { hasText: /^Linear Pattern/ });
+  await expect(mi).toBeVisible();
+  await mi.click();
+  const dialog = page.locator(".tp-dialog");
+  await expect(dialog).toBeVisible();
+
+  const boxes = dialog.locator('input[type="checkbox"]');
+  await expect(boxes).toHaveCount(2);
+
+  // happy-dom has no layout, so it calls a zero-width control visible. Only a
+  // real browser can say whether these are actually reachable.
+  for (let i = 0; i < 2; i++) {
+    const box = await boxes.nth(i).boundingBox();
+    expect(box, `checkbox ${i} has no box`).not.toBeNull();
+    expect(box!.width).toBeGreaterThan(0);
+    expect(box!.height).toBeGreaterThan(0);
+  }
+
+  const fields = dialog.locator("input.dim");
+  await fields.nth(0).fill("3");
+  await fields.nth(1).fill(String(PITCH));
+  await fields.nth(1).dispatchEvent("input");
+  const plainInk = await settledInk(page);
+
+  // Ticking mirror must redraw the ghost — a chiral motif reflected covers a
+  // different set of pixels.
+  await boxes.nth(0).check();
+  await boxes.nth(0).dispatchEvent("input");
+  await expect
+    .poll(async () => Math.abs((await settledInk(page)) - plainInk) > CLEAR_MARGIN, {
+      message: "ticking mirror did not change the ghost",
+    })
+    .toBe(true);
+});
+
+test("the hexagonal pattern dialog is reachable and ghosts a staggered lattice", async ({
+  page,
+}) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+
+  await page.getByRole("button", { name: "Insert" }).click();
+  const item = page.locator(".fmenu-item", { hasText: /^Finger-Joint Box/ });
+  await expect(item).toBeVisible();
+  await item.click();
+  const genDialog = page.locator(".tp-dialog");
+  await expect(genDialog).toBeVisible();
+  await genDialog.locator(".tp-apply-btn").click();
+  await expect(genDialog).toBeHidden();
+
+  await page.keyboard.press("Control+a");
+  const baseline = await settledInk(page);
+
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const mi = page.locator(".fmenu-item", { hasText: /^Hexagonal Pattern/ });
+  await expect(mi).toBeVisible();
+  await mi.click();
+
+  const dialog = page.locator(".tp-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Hexagonal Pattern");
+  await expect(page.locator(".tp-backdrop--peek")).toHaveCount(1);
+
+  // The stagger select must be a real, reachable control.
+  const sel = dialog.locator("select");
+  await expect(sel).toHaveCount(1);
+  const box = await sel.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeGreaterThan(0);
+
+  const fields = dialog.locator("input.dim");
+  await fields.nth(0).fill("3"); // columns
+  await fields.nth(1).fill("3"); // rows
+  await fields.nth(2).fill(String(PITCH)); // spacing — see PITCH
+  await fields.nth(2).dispatchEvent("input");
+  await expect(dialog).toContainText("9 total instances");
+  await expect(dialog).toContainText("60° staggered");
+
+  // Poll rather than read once: the assertion is what must become true, and
+  // waiting for it is not the same as waiting a fixed time and hoping.
+  await expect
+    .poll(async () => (await settledInk(page)) - baseline > CLEAR_MARGIN, {
+      message: "the hex lattice never appeared on the canvas",
+    })
+    .toBe(true);
+  const ghosted = await settledInk(page);
+
+  // Switching the stagger axis must redraw it differently.
+  await sel.selectOption("column");
+  await expect
+    .poll(async () => Math.abs((await settledInk(page)) - ghosted) > CLEAR_MARGIN, {
+      message: "changing the stagger axis did not redraw the ghost",
+    })
+    .toBe(true);
+
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("applying a hex pattern commits the lattice the ghost promised", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+
+  await page.getByRole("button", { name: "Insert" }).click();
+  const item = page.locator(".fmenu-item", { hasText: /^Finger-Joint Box/ });
+  await expect(item).toBeVisible();
+  await item.click();
+  const genDialog = page.locator(".tp-dialog");
+  await expect(genDialog).toBeVisible();
+  await genDialog.locator(".tp-apply-btn").click();
+  await expect(genDialog).toBeHidden();
+
+  const sourceCount = await page.evaluate(
+    () => (window as any).__app.doc.entities.length as number,
+  );
+
+  await page.keyboard.press("Control+a");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator(".fmenu-item", { hasText: /^Hexagonal Pattern/ }).click();
+  const dialog = page.locator(".tp-dialog");
+  await expect(dialog).toBeVisible();
+
+  const fields = dialog.locator("input.dim");
+  await fields.nth(0).fill("3");
+  await fields.nth(1).fill("2");
+  await fields.nth(2).fill(String(PITCH));
+  await fields.nth(2).dispatchEvent("input");
+  await dialog.locator("select").selectOption("column");
+  await dialog.locator(".tp-apply-btn").click();
+  await expect(dialog).toBeHidden();
+
+  // Committing is the half a preview cannot prove: the copies must actually land
+  // in the document, recorded as a hex pattern with the params that were typed.
+  const state = await page.evaluate(() => {
+    const doc = (window as any).__app.doc;
+    const pat = doc.patterns[doc.patterns.length - 1];
+    return {
+      entities: doc.entities.length as number,
+      kind: pat.kind as string,
+      params: pat.params as Record<string, unknown>,
+      steps: pat.instanceIds.length as number,
+      copies: pat.instanceIds.flat().length as number,
+      allPresent: pat.instanceIds
+        .flat()
+        .every((id: string) => doc.entities.some((e: any) => e.id === id)),
+    };
+  });
+
+  expect(state.kind).toBe("hex");
+  expect(state.params.orientation).toBe("column"); // the select is wired to the commit
+  expect(state.params.spacing).toBe(PITCH);
+  expect(state.steps).toBe(5); // 3x2 cells, less the source's own
+  expect(state.allPresent).toBe(true);
+  // Every step copies the whole motif, so the document grew by steps x motif.
+  const motif = sourceCount - 1; // less the implicit origin point
+  expect(state.entities - sourceCount).toBe(state.steps * motif);
+  expect(state.copies).toBe(state.steps * motif);
+});
+
+/** Model millimetres → viewport pixels, through the app's own viewport. */
+async function toPx(page: any, mm: [number, number]): Promise<{ x: number; y: number }> {
+  return page.evaluate(([x, y]: [number, number]) => {
+    const app = (window as any).__app;
+    const p = app.view.worldToScreen({ x, y });
+    const r = app.canvas.getBoundingClientRect();
+    return { x: r.left + p.x, y: r.top + p.y };
+  }, mm);
+}
+
+async function pickTool(page: any, label: string): Promise<void> {
+  await page.locator(`button.tool-btn[data-tip^="${label}"]`).click();
+}
+
+async function dragShape(page: any, a: [number, number], b: [number, number]): Promise<void> {
+  const p = await toPx(page, a);
+  const q = await toPx(page, b);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move((p.x + q.x) / 2, (p.y + q.y) / 2);
+  await page.mouse.move(q.x, q.y);
+  await page.mouse.up();
+}
+
+test("the panel checkbox is a real control, and confines the ghost", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+
+  // A small motif, and a panel drawn around it.
+  await pickTool(page, "Circle");
+  await dragShape(page, [30, 60], [40, 60]);
+  await pickTool(page, "Rectangle");
+  await dragShape(page, [10, 20], [200, 100]);
+
+  await pickTool(page, "Select");
+  await page.keyboard.press("Control+a");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator(".fmenu-item", { hasText: /^Linear Pattern/ }).click();
+  const dialog = page.locator(".tp-dialog");
+  await expect(dialog).toBeVisible();
+
+  // The panel row appears only when the selection encloses a motif, so it is
+  // conditional layout — happy-dom would call a zero-width control visible, and
+  // only a real browser can say whether it can be reached and ticked.
+  const panelBox = dialog.locator('input[type="checkbox"]').last();
+  await expect(panelBox).toBeVisible();
+  const box = await panelBox.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeGreaterThan(0);
+  expect(box!.height).toBeGreaterThan(0);
+  await expect(dialog).toContainText(/enclosing/i); // "Fill the enclosing rectangle only"
+
+  const fields = dialog.locator("input.dim");
+  await fields.nth(0).fill("8"); // more columns than the panel can hold
+  await fields.nth(1).fill("30");
+  await fields.nth(1).dispatchEvent("input");
+  const unbounded = await settledInk(page);
+
+  await panelBox.check();
+  await panelBox.dispatchEvent("input");
+  // Confining it must REMOVE ink: the copies past the panel edge stop being drawn.
+  await expect
+    .poll(async () => unbounded - (await settledInk(page)) > CLEAR_MARGIN, {
+      message: "ticking the panel did not drop the copies outside it",
+    })
+    .toBe(true);
+
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+});

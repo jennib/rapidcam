@@ -126,17 +126,10 @@ export function chainLinesIntoPolygons(lines: LineEntity[]): {
   };
 }
 
-/** Even-odd ray-cast point-in-polygon test. */
-export function pointInPolygon(p: Vec2, poly: Vec2[]): boolean {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const a = poly[i],
-      b = poly[j];
-    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x)
-      inside = !inside;
-  }
-  return inside;
-}
+// pointInPolygon now lives in core/polygon.ts, so the model side can reach it
+// without model depending on cam. Re-exported here: its ten callers in this
+// directory are unchanged, and there is still exactly one implementation.
+export { pointInPolygon } from "../core/polygon";
 
 /** A closed loop usable for region picking: polygon outline plus its source entity id(s). */
 export interface RegionLoop {

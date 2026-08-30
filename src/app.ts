@@ -157,8 +157,13 @@ export class App {
   private stitchPreview: StitchPreview | null = null;
   /** Ghost of the generator dialog's pending output (flipPreview idiom). */
   private generatorPreview: PreviewShape[] | null = null;
-  private readonly generatorPreviewSink = (s: PreviewShape[] | null): void => {
+  private readonly generatorPreviewSink = (
+    s: PreviewShape[] | null,
+    hiddenIds?: ReadonlySet<string>,
+  ): void => {
     this.generatorPreview = s;
+    // Set every call, so clearing the ghost always restores what it stood in for.
+    this.renderer.previewHiddenIds = new Set(hiddenIds ?? []);
     this.requestRender();
   };
   /** Flip (double-sided) preview (flip axis + registration pins), if any. */
@@ -856,9 +861,9 @@ export class App {
         this.statusBar.setSolveStatus(res, anyUnderDefined);
         this.designTree.setSolveStatus(solveStatusLabel(res, anyUnderDefined));
       },
-      publishPatternStaleness: (staleEntityIds, staleCount) => {
+      publishPatternStaleness: (staleEntityIds, staleCount, blockedCount) => {
         this.renderer.stalePatternEntityIds = staleEntityIds;
-        this.statusBar.setPatternStatus(staleCount);
+        this.statusBar.setPatternStatus(staleCount, blockedCount);
       },
       requestRender: () => this.requestRender(),
       pushHistory: () => this.project.pushHistory(),

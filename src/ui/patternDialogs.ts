@@ -11,19 +11,44 @@
  */
 
 import { builtinContext, type CADDocument } from "../model/document";
-import type { Entity } from "../model/entities";
-import type { PatternDef, LinearPatternParams, CircularPatternParams } from "../model/patterns";
+import type { Entity, EntityId } from "../model/entities";
+import type {
+  PatternDef,
+  LinearPatternDef,
+  CircularPatternDef,
+  HexPatternDef,
+  LinearPatternParams,
+  CircularPatternParams,
+  HexPatternParams,
+} from "../model/patterns";
 import {
   createLinearPattern,
   regenerateLinearPattern,
   createCircularPattern,
   regenerateCircularPattern,
+  createHexPattern,
+  regenerateHexPattern,
+  previewPatternCopies,
+  closedOutline,
 } from "../model/patternEngine";
+import { rectInsidePolygon } from "../core/polygon";
+import type { PreviewShape } from "../view/overlay";
+import { entityPreviews } from "../view/entityPreview";
 import { varMap } from "../model/variables";
 import { evalExpr } from "../core/expr";
 import { formatLength, parseLength } from "../core/units";
 import { registerModal } from "./modal";
 import { toast } from "./toast";
+
+/**
+ * Live ghost sink: called with the shapes the current field values would
+ * produce, or null to clear. Optional — without one the dialogs behave exactly
+ * as they did, showing counts but no geometry.
+ */
+export type PreviewSink = (
+  shapes: PreviewShape[] | null,
+  hiddenIds?: ReadonlySet<string>,
+) => void;
 
 /** Backdrop element carrying its own registered close (unregister + remove). */
 interface BackdropEl extends HTMLElement {
@@ -33,29 +58,37 @@ interface BackdropEl extends HTMLElement {
 // ---------------------------------------------------------------------------
 // Public entry points
 
-export function openLinearPatternDialog(doc: CADDocument, pushHistory: () => void): void {
+export function openLinearPatternDialog(
+  doc: CADDocument,
+  pushHistory: () => void,
+  onPreview?: PreviewSink,
+): void {
   const existing = findPatternInSelection(doc, "linear");
   if (existing) {
-    buildLinearDialog(doc, pushHistory, existing);
+    buildLinearDialog(doc, pushHistory, existing, onPreview);
   } else {
     if (doc.selected.length === 0) {
       toast("Select entities to pattern first.");
       return;
     }
-    buildLinearDialog(doc, pushHistory, null);
+    buildLinearDialog(doc, pushHistory, null, onPreview);
   }
 }
 
-export function openCircularPatternDialog(doc: CADDocument, pushHistory: () => void): void {
+export function openCircularPatternDialog(
+  doc: CADDocument,
+  pushHistory: () => void,
+  onPreview?: PreviewSink,
+): void {
   const existing = findPatternInSelection(doc, "circular");
   if (existing) {
-    buildCircularDialog(doc, pushHistory, existing);
+    buildCircularDialog(doc, pushHistory, existing, onPreview);
   } else {
     if (doc.selected.length === 0) {
       toast("Select entities to pattern first.");
       return;
     }
-    buildCircularDialog(doc, pushHistory, null);
+    buildCircularDialog(doc, pushHistory, null, onPreview);
   }
 }
 
@@ -65,12 +98,16 @@ export function openCircularPatternDialog(doc: CADDocument, pushHistory: () => v
 function buildLinearDialog(
   doc: CADDocument,
   pushHistory: () => void,
-  existing: PatternDef | null,
+  existing: LinearPatternDef | null,
+  onPreview?: PreviewSink,
 ): void {
   const editing = existing !== null;
-  const p = existing?.params as LinearPatternParams | undefined;
+  const p = existing?.params;
 
-  const backdrop = makeBackdrop();
+  // close() is the one funnel for Cancel, Apply, Escape and a backdrop click, so
+  // clearing the ghost there covers every way out of the dialog.
+  const backdrop = makeBackdrop(() => onPreview?.(null));
+  if (onPreview) backdrop.classList.add("tp-backdrop--peek");
   const dialog = makeDialog(backdrop, editing ? "Edit Linear Pattern" : "Linear Pattern");
   const body = dialog.querySelector(".tp-dialog-body") as HTMLElement;
 
@@ -99,18 +136,55 @@ function buildLinearDialog(
     "(mm or variable)",
   );
 
+  const mirXInp = addCheckbox(body, "Mirror alternate columns", p?.mirrorCols === true);
+  const mirYInp = addCheckbox(body, "Mirror alternate rows", p?.mirrorRows === true);
+  const bnd = boundaryControls(body, doc, existing);
+
   const infoEl = addInfo(body, "");
-  const updateInfo = () => {
+  // Re-applying replaces the copies that are already there, so the ghost stands
+  // in for them rather than being drawn on top of them.
+  const replaced = new Set(existing ? existing.instanceIds.flat() : []);
+  const refresh = () => {
     const cx = resolveCount(cxInp.value, doc, 1);
     const cy = resolveCount(cyInp.value, doc, 1);
     infoEl.textContent =
       cx === null || cy === null
         ? "Invalid count — enter a whole number or a variable."
         : `${cx * cy} total instances (${cx} × ${cy} grid)`;
+    if (!onPreview) return;
+    const sx = resolveSpacing(sxInp.value, doc);
+    const sy = resolveSpacing(syInp.value, doc);
+    // A half-typed field clears the ghost rather than leaving the last good
+    // layout up, which would read as a preview of what is now on screen.
+    if (cx === null || cy === null || sx === null || sy === null) {
+      onPreview(null);
+      return;
+    }
+    onPreview(
+      entityPreviews(
+        previewPatternCopies(
+          doc,
+          bnd.sourceIds(),
+          {
+            kind: "linear",
+          params: {
+            countX: cx,
+            countY: cy,
+            spacingX: sx,
+            spacingY: sy,
+              mirrorCols: mirXInp.checked,
+              mirrorRows: mirYInp.checked,
+            },
+          },
+          bnd.boundaryId(),
+        ),
+      ),
+      replaced,
+    );
   };
-  cxInp.addEventListener("input", updateInfo);
-  cyInp.addEventListener("input", updateInfo);
-  updateInfo();
+  for (const inp of [cxInp, sxInp, cyInp, syInp, mirXInp, mirYInp, ...bnd.inputs])
+    inp.addEventListener("input", refresh);
+  refresh();
 
   addFooter(dialog, backdrop, editing ? "Re-apply" : "Create", () => {
     const countX = resolveCount(cxInp.value, doc, 1);
@@ -151,6 +225,8 @@ function buildLinearDialog(
       countY,
       spacingX,
       spacingY,
+      mirrorCols: mirXInp.checked,
+      mirrorRows: mirYInp.checked,
       countXExpr: isPlainNumber(cxInp.value) ? undefined : cxInp.value.trim(),
       countYExpr: isPlainNumber(cyInp.value) ? undefined : cyInp.value.trim(),
       spacingXExpr: isPlainNumber(sxInp.value) ? undefined : sxInp.value.trim(),
@@ -160,13 +236,10 @@ function buildLinearDialog(
     pushHistory();
 
     if (editing) {
+      existing!.boundaryId = bnd.boundaryId();
       regenerateLinearPattern(doc, existing!, params);
     } else {
-      createLinearPattern(
-        doc,
-        doc.selected.map((e) => e.id),
-        params,
-      );
+      createLinearPattern(doc, bnd.sourceIds(), params, bnd.boundaryId());
     }
     return true;
   });
@@ -180,10 +253,11 @@ function buildLinearDialog(
 function buildCircularDialog(
   doc: CADDocument,
   pushHistory: () => void,
-  existing: PatternDef | null,
+  existing: CircularPatternDef | null,
+  onPreview?: PreviewSink,
 ): void {
   const editing = existing !== null;
-  const p = existing?.params as CircularPatternParams | undefined;
+  const p = existing?.params;
 
   // Default centre: centroid of selected (or source) bounds.
   let defCx = 0,
@@ -203,7 +277,8 @@ function buildCircularDialog(
     defCy /= refEnts.length;
   }
 
-  const backdrop = makeBackdrop();
+  const backdrop = makeBackdrop(() => onPreview?.(null));
+  if (onPreview) backdrop.classList.add("tp-backdrop--peek");
   const dialog = makeDialog(backdrop, editing ? "Edit Circular Pattern" : "Circular Pattern");
   const body = dialog.querySelector(".tp-dialog-body") as HTMLElement;
 
@@ -225,7 +300,9 @@ function buildCircularDialog(
   );
 
   const infoEl = addInfo(body, "");
-  const updateInfo = () => {
+  const sourceIds = existing ? existing.sourceIds : doc.selected.map((e) => e.id);
+  const replaced = new Set(existing ? existing.instanceIds.flat() : []);
+  const refresh = () => {
     const n = resolveCount(cntInp.value, doc, 2);
     const deg = parseFloat(angInp.value);
     const full = Math.abs(deg - 360) < 0.1;
@@ -233,10 +310,25 @@ function buildCircularDialog(
       n === null
         ? "Invalid count — enter a whole number or a variable."
         : `${n} instances${full ? ", full circle" : `, ${deg}° arc`}`;
+    if (!onPreview) return;
+    const ccx = parseLength(cxInp2.value, cu);
+    const ccy = parseLength(cyInp2.value, cu);
+    if (n === null || ccx === null || ccy === null || !Number.isFinite(deg)) {
+      onPreview(null);
+      return;
+    }
+    onPreview(
+      entityPreviews(
+        previewPatternCopies(doc, sourceIds, {
+          kind: "circular",
+          params: { count: n, cx: ccx, cy: ccy, totalAngle: deg * (Math.PI / 180) },
+        }),
+      ),
+      replaced,
+    );
   };
-  cntInp.addEventListener("input", updateInfo);
-  angInp.addEventListener("input", updateInfo);
-  updateInfo();
+  for (const inp of [cntInp, cxInp2, cyInp2, angInp]) inp.addEventListener("input", refresh);
+  refresh();
 
   addFooter(dialog, backdrop, editing ? "Re-apply" : "Create", () => {
     const count = resolveCount(cntInp.value, doc, 2);
@@ -277,15 +369,192 @@ function buildCircularDialog(
   document.body.appendChild(backdrop);
 }
 
+export function openHexPatternDialog(
+  doc: CADDocument,
+  pushHistory: () => void,
+  onPreview?: PreviewSink,
+): void {
+  const existing = findPatternInSelection(doc, "hex");
+  if (existing) {
+    buildHexDialog(doc, pushHistory, existing, onPreview);
+  } else {
+    if (doc.selected.length === 0) {
+      toast("Select entities to pattern first.");
+      return;
+    }
+    buildHexDialog(doc, pushHistory, null, onPreview);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Hexagonal pattern dialog
+
+function buildHexDialog(
+  doc: CADDocument,
+  pushHistory: () => void,
+  existing: HexPatternDef | null,
+  onPreview?: PreviewSink,
+): void {
+  const editing = existing !== null;
+  const p = existing?.params;
+
+  const backdrop = makeBackdrop(() => onPreview?.(null));
+  if (onPreview) backdrop.classList.add("tp-backdrop--peek");
+  const dialog = makeDialog(backdrop, editing ? "Edit Hexagonal Pattern" : "Hexagonal Pattern");
+  const body = dialog.querySelector(".tp-dialog-body") as HTMLElement;
+
+  const colsInp = addTextField(
+    body,
+    "Columns",
+    p?.colsExpr ?? String(p?.cols ?? 5),
+    "(count or variable)",
+  );
+  const rowsInp = addTextField(
+    body,
+    "Rows",
+    p?.rowsExpr ?? String(p?.rows ?? 5),
+    "(count or variable)",
+  );
+  // One pitch, not two: the across-stagger spacing is spacing*sqrt(3)/2, and
+  // exposing it separately would let you type a lattice that is not hexagonal.
+  const spInp = addTextField(
+    body,
+    "Spacing",
+    p?.spacingExpr ?? String(p?.spacing ?? 20),
+    "(mm or variable)",
+  );
+  const orientInp = addSelect(body, "Stagger", [
+    ["row", "Rows"],
+    ["column", "Columns"],
+  ]);
+  orientInp.value = p?.orientation ?? "row";
+  const bnd = boundaryControls(body, doc, existing);
+
+  const infoEl = addInfo(body, "");
+  const replaced = new Set(existing ? existing.instanceIds.flat() : []);
+  const refresh = () => {
+    const cols = resolveCount(colsInp.value, doc, 1);
+    const rows = resolveCount(rowsInp.value, doc, 1);
+    const spacing = resolveSpacing(spInp.value, doc);
+    infoEl.textContent =
+      cols === null || rows === null
+        ? "Invalid count — enter a whole number or a variable."
+        : `${cols * rows} total instances (${cols} × ${rows}, 60° staggered)`;
+    if (!onPreview) return;
+    if (cols === null || rows === null || spacing === null) {
+      onPreview(null);
+      return;
+    }
+    onPreview(
+      entityPreviews(
+        previewPatternCopies(
+          doc,
+          bnd.sourceIds(),
+          {
+            kind: "hex",
+            params: {
+              cols,
+              rows,
+              spacing,
+              orientation: orientInp.value === "column" ? "column" : "row",
+            },
+          },
+          bnd.boundaryId(),
+        ),
+      ),
+      replaced,
+    );
+  };
+  for (const inp of [colsInp, rowsInp, spInp, ...bnd.inputs])
+    inp.addEventListener("input", refresh);
+  orientInp.addEventListener("change", refresh);
+  refresh();
+
+  addFooter(dialog, backdrop, editing ? "Re-apply" : "Create", () => {
+    const cols = resolveCount(colsInp.value, doc, 1);
+    const rows = resolveCount(rowsInp.value, doc, 1);
+    const spacing = resolveSpacing(spInp.value, doc);
+    if (cols === null || rows === null) {
+      toast("Invalid count — enter a whole number or a variable name.");
+      return false;
+    }
+    if (spacing === null) {
+      toast("Invalid spacing — enter a number or a variable name.");
+      return false;
+    }
+    // Same refusal as the linear dialog: zero pitch stacks every copy on the
+    // original, invisible on screen and cut once per copy on the machine.
+    if (cols * rows > 1 && spacing === 0) {
+      toast(
+        "Spacing of 0 would stack the copies on the original — they would be cut more than once.",
+      );
+      return false;
+    }
+    if (cols === 1 && rows === 1 && !editing) {
+      toast("A pattern needs more than one copy — raise a count.");
+      return false;
+    }
+
+    const params: HexPatternParams = {
+      cols,
+      rows,
+      spacing,
+      orientation: orientInp.value === "column" ? "column" : "row",
+      colsExpr: isPlainNumber(colsInp.value) ? undefined : colsInp.value.trim(),
+      rowsExpr: isPlainNumber(rowsInp.value) ? undefined : rowsInp.value.trim(),
+      spacingExpr: isPlainNumber(spInp.value) ? undefined : spInp.value.trim(),
+    };
+
+    pushHistory();
+    if (editing) {
+      existing!.boundaryId = bnd.boundaryId();
+      regenerateHexPattern(doc, existing!, params);
+    } else {
+      createHexPattern(doc, bnd.sourceIds(), params, bnd.boundaryId());
+    }
+    return true;
+  });
+
+  document.body.appendChild(backdrop);
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 
-function findPatternInSelection(doc: CADDocument, kind: "linear" | "circular"): PatternDef | null {
+/**
+ * The one selected closed shape that encloses everything else selected — the
+ * panel, when you select a panel and a motif together.
+ *
+ * This is how a boundary is chosen without a modal pick step: you already had to
+ * select the motif, so selecting the panel with it says which shape confines it.
+ * Ambiguity is refused rather than guessed — two nested rectangles return null,
+ * because picking the outer one for you is the kind of quiet decision that gets
+ * cut into a part.
+ */
+function enclosingBoundary(doc: CADDocument): Entity | null {
+  const sel = doc.selected;
+  if (sel.length < 2) return null;
+  const found = sel.filter((c) => {
+    const poly = closedOutline(c);
+    return poly !== null && sel.every((o) => o === c || rectInsidePolygon(o.bounds(), poly));
+  });
+  return found.length === 1 ? found[0] : null;
+}
+
+/**
+ * The selected entities' pattern of the given kind, narrowed to that kind's
+ * variant so the dialog reads its params without a cast. Keyed off
+ * PatternDef["kind"], so a new kind is accepted here with no edit.
+ */
+function findPatternInSelection<K extends PatternDef["kind"]>(
+  doc: CADDocument,
+  kind: K,
+): Extract<PatternDef, { kind: K }> | null {
   const selIds = new Set(doc.selected.map((e) => e.id));
   for (const pat of doc.patterns) {
     if (pat.kind !== kind) continue;
     const allIds = new Set([...pat.sourceIds, ...pat.instanceIds.flat()]);
-    if ([...selIds].some((id) => allIds.has(id))) return pat;
+    if ([...selIds].some((id) => allIds.has(id))) return pat as Extract<PatternDef, { kind: K }>;
   }
   return null;
 }
@@ -314,10 +583,11 @@ function isPlainNumber(s: string): boolean {
 // ---------------------------------------------------------------------------
 // DOM helpers
 
-function makeBackdrop(): BackdropEl {
+function makeBackdrop(onClose?: () => void): BackdropEl {
   let unregister: () => void = () => {};
   const el = Object.assign(document.createElement("div"), {
     close: () => {
+      onClose?.();
       unregister();
       el.remove();
     },
@@ -367,6 +637,87 @@ function addTextField(
   inp.value = value;
   inp.placeholder = placeholder;
   inp.style.width = "120px";
+  g.appendChild(l);
+  g.appendChild(inp);
+  body.appendChild(g);
+  return inp;
+}
+
+/**
+ * The "confine to the enclosing shape" control, plus the two readings the
+ * dialogs need from it: which entities are the MOTIF, and which one (if any) is
+ * the boundary.
+ *
+ * Off by default. Selecting a rectangle around your motif and patterning has
+ * always meant "pattern both", and silently reinterpreting that as "confine to
+ * it" would change what an existing gesture does.
+ *
+ * Offered for the tiling kinds only. A boundary confines a TILING; a circular
+ * pattern is an arrangement about a centre, and "the part of a bolt circle that
+ * fits in this panel" is not a thing anyone asks for.
+ */
+function boundaryControls(
+  body: HTMLElement,
+  doc: CADDocument,
+  existing: { sourceIds: EntityId[]; boundaryId?: EntityId } | null,
+): { inputs: HTMLInputElement[]; sourceIds: () => EntityId[]; boundaryId: () => EntityId | undefined } {
+  const stored =
+    existing?.boundaryId !== undefined
+      ? (doc.entities.find((e) => e.id === existing.boundaryId) ?? null)
+      : null;
+  const candidate = stored ?? (existing ? null : enclosingBoundary(doc));
+  if (!candidate) {
+    const ids = existing ? existing.sourceIds : doc.selected.map((e) => e.id);
+    return { inputs: [], sourceIds: () => ids, boundaryId: () => undefined };
+  }
+
+  const label = candidate.type === "rectangle" ? "rectangle" : "shape";
+  const inp = addCheckbox(body, `Fill the enclosing ${label} only`, stored !== null);
+  const selected = doc.selected.map((e) => e.id);
+  return {
+    inputs: [inp],
+    sourceIds: () =>
+      existing
+        ? existing.sourceIds
+        : inp.checked
+          ? selected.filter((id) => id !== candidate.id)
+          : selected,
+    boundaryId: () => (inp.checked ? candidate.id : undefined),
+  };
+}
+
+/** A labelled native select, laid out like the text fields above it. */
+function addSelect(
+  body: HTMLElement,
+  label: string,
+  options: ReadonlyArray<readonly [string, string]>,
+): HTMLSelectElement {
+  const g = document.createElement("div");
+  g.className = "tp-field";
+  const l = document.createElement("label");
+  l.textContent = label;
+  const sel = document.createElement("select");
+  for (const [value, text] of options) {
+    const o = document.createElement("option");
+    o.value = value;
+    o.textContent = text;
+    sel.appendChild(o);
+  }
+  g.appendChild(l);
+  g.appendChild(sel);
+  body.appendChild(g);
+  return sel;
+}
+
+/** A labelled native checkbox, laid out like the text fields above it. */
+function addCheckbox(body: HTMLElement, label: string, checked: boolean): HTMLInputElement {
+  const g = document.createElement("div");
+  g.className = "tp-field";
+  const l = document.createElement("label");
+  l.textContent = label;
+  const inp = document.createElement("input");
+  inp.type = "checkbox";
+  inp.checked = checked;
   g.appendChild(l);
   g.appendChild(inp);
   body.appendChild(g);
