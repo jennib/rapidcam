@@ -4,7 +4,7 @@
 
 # RapidCAM
 
-**Open-source CAD/CAM for desktop CNC — right in your browser.**
+**CAD/CAM for desktop CNC — right in your browser.**
 
 Sketch a part, lock it down with real parametric constraints, generate toolpaths, and export GRBL or LinuxCNC G-code. No install, no account, no upload — your designs and G-code never leave your browser.
 
@@ -22,7 +22,6 @@ https://github.com/user-attachments/assets/c4c5327a-c474-4d0b-95a6-56a732f8f3a5
 - **Truly parametric** — a Levenberg-Marquardt constraint solver with driving dimensions and variables. Type a variable formula straight into a property field (a circle's radius, a line's length, an image's size/angle…), reference variables from other variables, and constrain engrave images to the geometry around them — so edits stay consistent (not just a drawing program).
 - **From sketch to G-code in one place** — profile, pocket, engrave, drill, and V-carve toolpaths with a 3D cut preview; **laser** cut/engrave output (including **photo/greyscale raster engraving**) with a flat path preview; **CNC relief carving** that turns a greyscale image into 2.5-D depth; and a **rotary 4th-axis** machine type that wraps any milling job around a cylinder.
 - **Private by default** — all processing is local; your files stay on your machine. Analytics is opt-in only.
-- **Open source** — AGPL-3.0, with a commercial license available.
 
 ---
 
@@ -367,31 +366,22 @@ RapidCAM can collect anonymous usage analytics (via PostHog) to help guide devel
 - By default, analytics records only coarse interaction events (e.g. "tool activated", "g-code generated"). Your G-code and project files never leave the browser.
 - **Session replay is a separate, opt-in-only choice.** The banner has an extra checkbox — left **unchecked** by default — that, if you tick it, enables session replay. Because the drawing lives in a `<canvas>`, replay captures the **pixels of your on-screen drawing** (throttled, low-quality) so geometry is visible in replays. Leave it unchecked to keep your geometry off our servers. It's stored separately (`rapidcam_analytics_replay_consent`) and is never enabled just because you allowed usage analytics.
 
-The self-hosted build collects nothing unless you wire up your own PostHog key.
+A local development build collects nothing unless a PostHog key is configured.
 
 ---
 
-## Contributing
+## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide. The short version:
-
-1. Fork the repo and create a feature branch.
-2. Make your changes — keep them focused and minimal.
-3. Run `npm run typecheck` and confirm it passes with no errors.
-4. Open a pull request against `main`.
-
-**License note:** This project is licensed under [AGPL-3.0](LICENSE). By submitting a contribution you agree to license it under the same terms. The author also reserves the right to offer the project under separate commercial terms (dual licensing).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and code conventions.
 
 ---
 
 ## License
 
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+RapidCAM is **proprietary software**. Copyright (c) 2026 RapidCAM, all rights reserved.
 
-RapidCAM is licensed under the **GNU Affero General Public License v3.0**.
+Access to this source code does not grant a licence to use, copy, modify, redistribute, or host it. Use of the hosted app at [rapidcam.app](https://rapidcam.app) is governed by that service's terms.
 
-You are free to use, study, modify, and share it. If you distribute it — or run a modified version as a network/hosted service — you must make the complete corresponding source code available to your users under the same license.
+Licensing enquiries are welcome — contact the author.
 
-Want to use RapidCAM without these obligations (e.g. to host it commercially)? A separate commercial license is available — contact the author.
-
-See [LICENSE](LICENSE) for the full legal text.
+See [LICENSE](LICENSE) for the full text.

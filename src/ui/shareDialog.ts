@@ -8,9 +8,9 @@ import { copyToClipboard } from "./clipboard";
 import { registerModal } from "./modal";
 
 const SHARE_URL = "https://rapidcam.app";
-const SHARE_TITLE = "RapidCAM — Free Browser-Based CAD/CAM for Desktop CNC";
+const SHARE_TITLE = "RapidCAM — Browser-Based CAD/CAM for Desktop CNC";
 const SHARE_TEXT =
-  "I'm using RapidCAM to design parts and generate G-code — it's free, open-source, and runs in the browser. No install, no account:";
+  "I'm using RapidCAM to design parts and generate G-code — it runs right in the browser. No install, no account:";
 
 /** Open a share URL in a popup window (for social platforms that support it). */
 function sharePopup(url: string): void {

@@ -4,8 +4,9 @@ import { showHelpDialog } from "./helpDialog";
 import { showPrivacyDialog } from "./privacyDialog";
 import { showShareDialog } from "./shareDialog";
 
-const REPO_URL = "https://github.com/jennib/rapidcam";
-const FORMAT_DOC_URL = `${REPO_URL}/blob/main/docs/rcam-format-v3.md`;
+// Both are served by the app itself (see the docs/schema routes in vite.config.ts),
+// not from a source repository — the source is not public.
+const FORMAT_DOC_URL = "https://rapidcam.app/docs/rcam-format-v3.md";
 const SCHEMA_URL = "https://rapidcam.app/schema/rcam-v3.schema.json";
 
 function openExternal(url: string): void {
@@ -83,10 +84,9 @@ export class HelpMenu {
     });
 
     this.sep();
-    this.sectionLabel("File Format & Source");
+    this.sectionLabel("File Format");
     this.externalItem(".rcam File Format Guide", FORMAT_DOC_URL);
     this.externalItem(".rcam JSON Schema", SCHEMA_URL);
-    this.externalItem("Source on GitHub", REPO_URL);
   }
 
   private item(text: string, onClick: () => void): void {

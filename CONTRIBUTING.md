@@ -1,6 +1,6 @@
-# Contributing to RapidCAM
+# Developing RapidCAM
 
-Thanks for your interest in contributing! This document covers the development workflow, code conventions, and what kinds of contributions are most useful.
+This document covers the development workflow, code conventions, and the checks a change has to pass.
 
 ## Before you start
 
@@ -10,7 +10,7 @@ Thanks for your interest in contributing! This document covers the development w
 
 ## Licence
 
-This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. By submitting a pull request you agree that your contribution will be published under the same license. The author additionally reserves the right to distribute the project under separate commercial terms (dual licensing); a commercial license is available for anyone who wants to use or host RapidCAM without the AGPL's obligations.
+RapidCAM is proprietary software — see [LICENSE](LICENSE). The source is confidential; do not redistribute it or publish excerpts from it. Anything you contribute becomes part of the proprietary codebase under the copyright holder's ownership.
 
 ## Development setup
 
@@ -24,7 +24,7 @@ npm run validate     # must pass before opening a PR
 
 ## Workflow
 
-1. **Fork** the repository and create a branch from `main`:
+1. Create a branch from `main`:
    ```bash
    git checkout -b feat/my-feature
    ```

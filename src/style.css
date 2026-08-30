@@ -2395,27 +2395,6 @@ button.btn.btn-primary:hover:not(:disabled) {
   margin: 0;
   opacity: 0.7;
 }
-.about-gh-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--text-dim);
-  text-decoration: none;
-  padding: 5px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  transition:
-    color 0.15s,
-    border-color 0.15s,
-    background 0.15s;
-}
-.about-gh-link:hover {
-  color: var(--text);
-  border-color: var(--text-dim);
-  background: var(--hover);
-}
-
 .welcome-content {
   display: grid;
   grid-template-columns: 1.2fr 1fr;
