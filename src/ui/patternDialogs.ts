@@ -11,7 +11,7 @@
  */
 
 import { builtinContext, type CADDocument } from "../model/document";
-import type { Entity } from "../model/entities";
+import type { Entity, EntityId } from "../model/entities";
 import type {
   PatternDef,
   LinearPatternDef,
@@ -29,7 +29,9 @@ import {
   createHexPattern,
   regenerateHexPattern,
   previewPatternCopies,
+  closedOutline,
 } from "../model/patternEngine";
+import { rectInsidePolygon } from "../core/polygon";
 import type { PreviewShape } from "../view/overlay";
 import { entityPreviews } from "../view/entityPreview";
 import { varMap } from "../model/variables";
@@ -136,9 +138,9 @@ function buildLinearDialog(
 
   const mirXInp = addCheckbox(body, "Mirror alternate columns", p?.mirrorCols === true);
   const mirYInp = addCheckbox(body, "Mirror alternate rows", p?.mirrorRows === true);
+  const bnd = boundaryControls(body, doc, existing);
 
   const infoEl = addInfo(body, "");
-  const sourceIds = existing ? existing.sourceIds : doc.selected.map((e) => e.id);
   // Re-applying replaces the copies that are already there, so the ghost stands
   // in for them rather than being drawn on top of them.
   const replaced = new Set(existing ? existing.instanceIds.flat() : []);
@@ -160,22 +162,27 @@ function buildLinearDialog(
     }
     onPreview(
       entityPreviews(
-        previewPatternCopies(doc, sourceIds, {
-          kind: "linear",
+        previewPatternCopies(
+          doc,
+          bnd.sourceIds(),
+          {
+            kind: "linear",
           params: {
             countX: cx,
             countY: cy,
             spacingX: sx,
             spacingY: sy,
-            mirrorCols: mirXInp.checked,
-            mirrorRows: mirYInp.checked,
+              mirrorCols: mirXInp.checked,
+              mirrorRows: mirYInp.checked,
+            },
           },
-        }),
+          bnd.boundaryId(),
+        ),
       ),
       replaced,
     );
   };
-  for (const inp of [cxInp, sxInp, cyInp, syInp, mirXInp, mirYInp])
+  for (const inp of [cxInp, sxInp, cyInp, syInp, mirXInp, mirYInp, ...bnd.inputs])
     inp.addEventListener("input", refresh);
   refresh();
 
@@ -229,13 +236,10 @@ function buildLinearDialog(
     pushHistory();
 
     if (editing) {
+      existing!.boundaryId = bnd.boundaryId();
       regenerateLinearPattern(doc, existing!, params);
     } else {
-      createLinearPattern(
-        doc,
-        doc.selected.map((e) => e.id),
-        params,
-      );
+      createLinearPattern(doc, bnd.sourceIds(), params, bnd.boundaryId());
     }
     return true;
   });
@@ -424,9 +428,9 @@ function buildHexDialog(
     ["column", "Columns"],
   ]);
   orientInp.value = p?.orientation ?? "row";
+  const bnd = boundaryControls(body, doc, existing);
 
   const infoEl = addInfo(body, "");
-  const sourceIds = existing ? existing.sourceIds : doc.selected.map((e) => e.id);
   const replaced = new Set(existing ? existing.instanceIds.flat() : []);
   const refresh = () => {
     const cols = resolveCount(colsInp.value, doc, 1);
@@ -443,20 +447,26 @@ function buildHexDialog(
     }
     onPreview(
       entityPreviews(
-        previewPatternCopies(doc, sourceIds, {
-          kind: "hex",
-          params: {
-            cols,
-            rows,
-            spacing,
-            orientation: orientInp.value === "column" ? "column" : "row",
+        previewPatternCopies(
+          doc,
+          bnd.sourceIds(),
+          {
+            kind: "hex",
+            params: {
+              cols,
+              rows,
+              spacing,
+              orientation: orientInp.value === "column" ? "column" : "row",
+            },
           },
-        }),
+          bnd.boundaryId(),
+        ),
       ),
       replaced,
     );
   };
-  for (const inp of [colsInp, rowsInp, spInp]) inp.addEventListener("input", refresh);
+  for (const inp of [colsInp, rowsInp, spInp, ...bnd.inputs])
+    inp.addEventListener("input", refresh);
   orientInp.addEventListener("change", refresh);
   refresh();
 
@@ -497,13 +507,10 @@ function buildHexDialog(
 
     pushHistory();
     if (editing) {
+      existing!.boundaryId = bnd.boundaryId();
       regenerateHexPattern(doc, existing!, params);
     } else {
-      createHexPattern(
-        doc,
-        doc.selected.map((e) => e.id),
-        params,
-      );
+      createHexPattern(doc, bnd.sourceIds(), params, bnd.boundaryId());
     }
     return true;
   });
@@ -513,6 +520,26 @@ function buildHexDialog(
 
 // ---------------------------------------------------------------------------
 // Helpers
+
+/**
+ * The one selected closed shape that encloses everything else selected — the
+ * panel, when you select a panel and a motif together.
+ *
+ * This is how a boundary is chosen without a modal pick step: you already had to
+ * select the motif, so selecting the panel with it says which shape confines it.
+ * Ambiguity is refused rather than guessed — two nested rectangles return null,
+ * because picking the outer one for you is the kind of quiet decision that gets
+ * cut into a part.
+ */
+function enclosingBoundary(doc: CADDocument): Entity | null {
+  const sel = doc.selected;
+  if (sel.length < 2) return null;
+  const found = sel.filter((c) => {
+    const poly = closedOutline(c);
+    return poly !== null && sel.every((o) => o === c || rectInsidePolygon(o.bounds(), poly));
+  });
+  return found.length === 1 ? found[0] : null;
+}
 
 /**
  * The selected entities' pattern of the given kind, narrowed to that kind's
@@ -614,6 +641,49 @@ function addTextField(
   g.appendChild(inp);
   body.appendChild(g);
   return inp;
+}
+
+/**
+ * The "confine to the enclosing shape" control, plus the two readings the
+ * dialogs need from it: which entities are the MOTIF, and which one (if any) is
+ * the boundary.
+ *
+ * Off by default. Selecting a rectangle around your motif and patterning has
+ * always meant "pattern both", and silently reinterpreting that as "confine to
+ * it" would change what an existing gesture does.
+ *
+ * Offered for the tiling kinds only. A boundary confines a TILING; a circular
+ * pattern is an arrangement about a centre, and "the part of a bolt circle that
+ * fits in this panel" is not a thing anyone asks for.
+ */
+function boundaryControls(
+  body: HTMLElement,
+  doc: CADDocument,
+  existing: { sourceIds: EntityId[]; boundaryId?: EntityId } | null,
+): { inputs: HTMLInputElement[]; sourceIds: () => EntityId[]; boundaryId: () => EntityId | undefined } {
+  const stored =
+    existing?.boundaryId !== undefined
+      ? (doc.entities.find((e) => e.id === existing.boundaryId) ?? null)
+      : null;
+  const candidate = stored ?? (existing ? null : enclosingBoundary(doc));
+  if (!candidate) {
+    const ids = existing ? existing.sourceIds : doc.selected.map((e) => e.id);
+    return { inputs: [], sourceIds: () => ids, boundaryId: () => undefined };
+  }
+
+  const label = candidate.type === "rectangle" ? "rectangle" : "shape";
+  const inp = addCheckbox(body, `Fill the enclosing ${label} only`, stored !== null);
+  const selected = doc.selected.map((e) => e.id);
+  return {
+    inputs: [inp],
+    sourceIds: () =>
+      existing
+        ? existing.sourceIds
+        : inp.checked
+          ? selected.filter((id) => id !== candidate.id)
+          : selected,
+    boundaryId: () => (inp.checked ? candidate.id : undefined),
+  };
 }
 
 /** A labelled native select, laid out like the text fields above it. */

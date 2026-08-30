@@ -78,6 +78,18 @@ interface PatternDefBase {
   /** One sub-array per generated instance (step), each listing that step's entity IDs. */
   instanceIds: EntityId[][];
   /**
+   * A closed shape the pattern is confined to: copies whose motif does not fit
+   * wholly inside it are not generated at all.
+   *
+   * Whole copies are dropped, never trimmed. Every instance therefore stays a
+   * true duplicate of the source, which is what stable ids, regeneration and
+   * CAM-follows all rest on — and a decorative panel wants whole motifs rather
+   * than half ones at its edge. Clipping is what Trim is for.
+   *
+   * The boundary entity is NOT part of the pattern and is never copied.
+   */
+  boundaryId?: EntityId;
+  /**
    * Hash of the source geometry at the time the pattern was last applied.
    * Undefined for patterns created before snapshotting was introduced.
    * Used to detect when source entities have moved and instances are stale.
@@ -166,9 +178,16 @@ export function clonePatternDef<T extends PatternDef>(p: T): T {
  * Compute a 32-bit fingerprint of the source entities' current DOF geometry.
  * Used to detect when instances are stale after source entities have moved.
  */
-export function computeSourceSnapshot(entities: Entity[], sourceIds: EntityId[]): number {
+export function computeSourceSnapshot(
+  entities: Entity[],
+  sourceIds: EntityId[],
+  boundaryId?: EntityId,
+): number {
   let h = 0x811c9dc5; // FNV-32 offset basis
-  for (const id of sourceIds) {
+  // The boundary is hashed alongside the sources, so MOVING or RESIZING the
+  // panel makes the pattern source-stale and re-culls on the next regenerate.
+  // Without it, dragging the boundary would leave copies hanging outside it.
+  for (const id of boundaryId === undefined ? sourceIds : [...sourceIds, boundaryId]) {
     const ent = entities.find((e) => e.id === id);
     if (!ent) continue;
     for (const p of ent.dofPoints()) {

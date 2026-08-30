@@ -32,6 +32,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   typed, because a separately entered value could describe a lattice that is not
   hexagonal at all.
 
+- **Confine a pattern to a panel.** Select a closed shape around your motif and
+  the Linear and Hexagonal dialogs offer to fill just that shape: copies that do
+  not fit wholly inside it are not generated. Whole copies are dropped rather
+  than trimmed — a decorative panel wants whole motifs at its edge, and it keeps
+  every copy a true duplicate of the original, so toolpaths still follow the
+  pattern and edits still find the same copies. Move or resize the panel and the
+  pattern re-fills to match. The option is off unless you tick it, so selecting a
+  surrounding rectangle still patterns both, as it always did. If the shape is
+  later deleted, the pattern stops regenerating and says so rather than quietly
+  reverting to unbounded and generating the copies the panel was holding back.
+
 - **Editing a pattern previews the new layout in place of the old copies.**
   Re-opening a pattern dialog used to draw the ghost on top of the copies already
   in the drawing, so winding a count from 3 down to 2 changed the canvas by

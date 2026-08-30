@@ -199,6 +199,7 @@ describe("rcam v3 schema", () => {
       id: "pat2",
       kind: "hex",
       sourceIds: ["l"],
+      boundaryId: "r",
       instanceIds: [["l-c3"], ["l-c4"]],
       params: {
         cols: 3,

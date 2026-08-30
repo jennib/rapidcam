@@ -14,6 +14,9 @@
 import { builtinContext, type CADDocument } from "./document";
 import type { Entity, EntityId } from "./entities";
 import { applyFlipH, applyFlipV, applyRotate, selectionBounds } from "../core/transform";
+import { rectInsidePolygon } from "../core/polygon";
+import type { Vec2 } from "../core/vec2";
+import { PolylineEntity, RectEntity } from "./entities";
 import { varMap } from "./variables";
 import { evalExpr } from "../core/expr";
 import {
@@ -106,18 +109,62 @@ function resolveShape(doc: CADDocument, shape: PatternShape): PatternShape {
 }
 
 // ---------------------------------------------------------------------------
+// Boundary
+
+/**
+ * A pattern's confining shape as a polygon.
+ *
+ *   null      — the pattern has no boundary; every step is generated.
+ *   "missing" — it names one that is gone, or that is no longer a closed shape.
+ *
+ * "missing" is deliberately NOT the same as null. Treating a vanished boundary
+ * as "no boundary" would quietly generate every copy the panel used to hold
+ * back, and the drawing would look plausible while cutting motifs off the part.
+ * A stale reference here silently re-pointing is exactly how this repo cut the
+ * wrong letter once already.
+ */
+export function boundaryPolygonFor(doc: CADDocument, pat: PatternDef): Vec2[] | "missing" | null {
+  if (pat.boundaryId === undefined) return null;
+  const ent = doc.entities.find((e) => e.id === pat.boundaryId);
+  if (!ent) return "missing";
+  const poly = closedOutline(ent);
+  return poly ?? "missing";
+}
+
+/** The closed outline of an entity usable as a boundary, or null if it has none. */
+export function closedOutline(ent: Entity): Vec2[] | null {
+  if (ent instanceof RectEntity) return ent.outlinePoints();
+  if (ent instanceof PolylineEntity && ent.closed) return ent.outlinePoints();
+  return null;
+}
+
+/** The polygon for a boundary id being applied right now, or null for none. */
+function boundaryFor(doc: CADDocument, boundaryId: EntityId | undefined): Vec2[] | null {
+  if (boundaryId === undefined) return null;
+  const ent = doc.entities.find((e) => e.id === boundaryId);
+  return ent ? closedOutline(ent) : null;
+}
+
+/** Patterns whose boundary reference no longer resolves. The UI warns on these. */
+export function patternsWithMissingBoundary(doc: CADDocument): PatternDef[] {
+  return doc.patterns.filter((p) => boundaryPolygonFor(doc, p) === "missing");
+}
+
+// ---------------------------------------------------------------------------
 // Public API
 
 export function createLinearPattern(
   doc: CADDocument,
   sourceIds: EntityId[],
   params: LinearPatternParams,
+  boundaryId?: EntityId,
 ): LinearPatternDef {
+  const boundary = boundaryFor(doc, boundaryId);
   const p = resolveLinearParams(doc, params);
-  const steps = buildSteps(resolveSources(doc, sourceIds), { kind: "linear", params: p });
+  const steps = buildSteps(resolveSources(doc, sourceIds), { kind: "linear", params: p }, boundary);
   const instanceIds = steps.map((s) => addCopies(doc, s.copies));
-  const snap = computeSourceSnapshot(doc.entities, sourceIds);
-  return doc.addPattern(makeLinearPattern(sourceIds, instanceIds, p, snap));
+  const snap = computeSourceSnapshot(doc.entities, sourceIds, boundaryId);
+  return doc.addPattern({ ...makeLinearPattern(sourceIds, instanceIds, p, snap), boundaryId });
 }
 
 export function regenerateLinearPattern(
@@ -132,12 +179,18 @@ export function createCircularPattern(
   doc: CADDocument,
   sourceIds: EntityId[],
   params: CircularPatternParams,
+  boundaryId?: EntityId,
 ): CircularPatternDef {
+  const boundary = boundaryFor(doc, boundaryId);
   const p = resolveCircularParams(doc, params);
-  const steps = buildSteps(resolveSources(doc, sourceIds), { kind: "circular", params: p });
+  const steps = buildSteps(
+    resolveSources(doc, sourceIds),
+    { kind: "circular", params: p },
+    boundary,
+  );
   const instanceIds = steps.map((s) => addCopies(doc, s.copies));
-  const snap = computeSourceSnapshot(doc.entities, sourceIds);
-  return doc.addPattern(makeCircularPattern(sourceIds, instanceIds, p, snap));
+  const snap = computeSourceSnapshot(doc.entities, sourceIds, boundaryId);
+  return doc.addPattern({ ...makeCircularPattern(sourceIds, instanceIds, p, snap), boundaryId });
 }
 
 export function regenerateCircularPattern(
@@ -156,9 +209,15 @@ export function regenerateCircularPattern(
 function regenerate(doc: CADDocument, pat: PatternDef, shape: PatternShape): void {
   const sources = resolveSources(doc, pat.sourceIds);
   if (sources.length === 0) return;
+  const boundary = boundaryPolygonFor(doc, pat);
+  // A boundary that no longer resolves stops the regenerate dead. Carrying on
+  // with `null` would re-generate every copy the panel was holding back, and the
+  // only visible sign would be a drawing that suddenly has more in it.
+  // patternsWithMissingBoundary() is how the UI says so out loud.
+  if (boundary === "missing") return;
   const resolved = resolveShape(doc, shape);
-  const instanceIds = reconcile(doc, keyMap(pat), buildSteps(sources, resolved));
-  const sourceSnapshot = computeSourceSnapshot(doc.entities, pat.sourceIds);
+  const instanceIds = reconcile(doc, keyMap(doc, pat), buildSteps(sources, resolved, boundary));
+  const sourceSnapshot = computeSourceSnapshot(doc.entities, pat.sourceIds, pat.boundaryId);
   doc.updatePattern(pat.id, { instanceIds, params: resolved.params, sourceSnapshot });
 }
 
@@ -175,12 +234,14 @@ export function createHexPattern(
   doc: CADDocument,
   sourceIds: EntityId[],
   params: HexPatternParams,
+  boundaryId?: EntityId,
 ): HexPatternDef {
+  const boundary = boundaryFor(doc, boundaryId);
   const p = resolveHexParams(doc, params);
-  const steps = buildSteps(resolveSources(doc, sourceIds), { kind: "hex", params: p });
+  const steps = buildSteps(resolveSources(doc, sourceIds), { kind: "hex", params: p }, boundary);
   const instanceIds = steps.map((s) => addCopies(doc, s.copies));
-  const snap = computeSourceSnapshot(doc.entities, sourceIds);
-  return doc.addPattern(makeHexPattern(sourceIds, instanceIds, p, snap));
+  const snap = computeSourceSnapshot(doc.entities, sourceIds, boundaryId);
+  return doc.addPattern({ ...makeHexPattern(sourceIds, instanceIds, p, snap), boundaryId });
 }
 
 export function regenerateHexPattern(
@@ -204,10 +265,12 @@ export function previewPatternCopies(
   doc: CADDocument,
   sourceIds: EntityId[],
   shape: PatternShape,
+  boundaryId?: EntityId,
 ): Entity[] {
   const sources = resolveSources(doc, sourceIds);
   if (sources.length === 0) return [];
-  return buildSteps(sources, resolveShape(doc, shape)).flatMap((step) => step.copies);
+  const boundary = boundaryFor(doc, boundaryId);
+  return buildSteps(sources, resolveShape(doc, shape), boundary).flatMap((step) => step.copies);
 }
 
 /**
@@ -244,7 +307,10 @@ export function isParamStale(doc: CADDocument, pat: PatternDef): boolean {
 export function isSourceStale(doc: CADDocument, pat: PatternDef): boolean {
   return (
     pat.sourceSnapshot !== undefined &&
-    computeSourceSnapshot(doc.entities, pat.sourceIds) !== pat.sourceSnapshot
+    // The boundary must be hashed here exactly as it was when the snapshot was
+    // taken, or a bounded pattern reads as permanently stale and regenerates on
+    // every commit.
+    computeSourceSnapshot(doc.entities, pat.sourceIds, pat.boundaryId) !== pat.sourceSnapshot
   );
 }
 
@@ -265,9 +331,15 @@ export function regenerateStalePatterns(doc: CADDocument): boolean {
   return changed;
 }
 
-/** Number of instance steps a pattern should have for the given resolved params. */
-function expectedStepCount(resolved: PatternShape): number {
-  return stepSpecs(resolved).length;
+/**
+ * How many instance steps a pattern should have. Counted through buildSteps so
+ * a bounded pattern's culled steps are excluded — counting raw stepSpecs would
+ * make every bounded pattern look mismatched on load and regenerate forever.
+ */
+function expectedStepCount(doc: CADDocument, pat: PatternDef, resolved: PatternShape): number {
+  const boundary = boundaryPolygonFor(doc, pat);
+  if (boundary === "missing") return pat.instanceIds.length; // never "fix" a broken reference
+  return buildSteps(resolveSources(doc, pat.sourceIds), resolved, boundary).length;
 }
 
 /**
@@ -280,7 +352,8 @@ function expectedStepCount(resolved: PatternShape): number {
  */
 export function reconcileLoadedPatterns(doc: CADDocument): void {
   for (const pat of [...doc.patterns]) {
-    const mismatch = pat.instanceIds.length !== expectedStepCount(resolveShape(doc, pat));
+    const mismatch =
+      pat.instanceIds.length !== expectedStepCount(doc, pat, resolveShape(doc, pat));
     if (!mismatch && !isParamStale(doc, pat)) continue;
     regenerateStored(doc, pat);
   }
@@ -378,13 +451,27 @@ function hexStepSpecs(p: HexPatternParams): StepSpec[] {
   return specs;
 }
 
-/** Duplicate the sources once per step and place each copy set. */
-function buildSteps(sources: Entity[], shape: PatternShape): Step[] {
-  return stepSpecs(shape).map((spec) => {
+/**
+ * Duplicate the sources once per step, place each copy set, and drop the ones
+ * that do not fit inside `boundary`.
+ *
+ * Culling happens HERE rather than after the fact, and keyMap() runs the same
+ * function, so the surviving keys and the surviving copies come from one list.
+ * Filtering the copies separately from the keys is exactly the drift that the
+ * paired key maps used to have.
+ */
+function buildSteps(sources: Entity[], shape: PatternShape, boundary: Vec2[] | null): Step[] {
+  const steps: Step[] = [];
+  for (const spec of stepSpecs(shape)) {
     const copies = sources.map((src) => src.duplicate());
     spec.place(copies);
-    return { key: spec.key, copies };
-  });
+    if (boundary) {
+      const b = selectionBounds(copies);
+      if (!b || !rectInsidePolygon(b, boundary)) continue;
+    }
+    steps.push({ key: spec.key, copies });
+  }
+  return steps;
 }
 
 /**
@@ -392,10 +479,13 @@ function buildSteps(sources: Entity[], shape: PatternShape): Step[] {
  * CURRENT (pre-update) params, so the keys line up with how the instances were
  * last spawned.
  */
-function keyMap(pat: PatternDef): Map<string, EntityId[]> {
+function keyMap(doc: CADDocument, pat: PatternDef): Map<string, EntityId[]> {
   const map = new Map<string, EntityId[]>();
-  stepSpecs(pat).forEach((spec, i) => {
-    if (i < pat.instanceIds.length) map.set(spec.key, pat.instanceIds[i]);
+  const boundary = boundaryPolygonFor(doc, pat);
+  const sources = resolveSources(doc, pat.sourceIds);
+  const keys = buildSteps(sources, pat, boundary === "missing" ? null : boundary).map((s) => s.key);
+  keys.forEach((key, i) => {
+    if (i < pat.instanceIds.length) map.set(key, pat.instanceIds[i]);
   });
   return map;
 }

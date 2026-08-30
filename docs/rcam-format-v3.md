@@ -739,6 +739,15 @@ it does not generate geometry on load.
   variable can drive how *many* copies exist, not just their spacing. The
   `instanceIds` snapshot still must match the resolved count; regenerating in the
   app reconciles it.
+- `boundaryId` (optional) names a closed entity — a rectangle or closed polyline
+  — that the pattern is confined to. Copies whose motif does not fit **wholly**
+  inside it are not generated at all: whole copies are dropped, never trimmed, so
+  every instance stays a true duplicate of the source and keeps its stable id.
+  The boundary is not part of the pattern and is never copied. It is hashed into
+  `sourceSnapshot` alongside the sources, so moving or resizing the boundary
+  re-culls on the next regenerate. A `boundaryId` that no longer resolves stops
+  the pattern regenerating rather than quietly reverting to unbounded — the app
+  reports it instead of generating the copies the boundary was holding back.
 - **CAM follows patterns.** A toolpath whose `entityIds` reference any member of a
   pattern (its source or any instance) is expanded at toolpath/preview time to
   cover the whole pattern — so a profile/drill assigned to patterned geometry

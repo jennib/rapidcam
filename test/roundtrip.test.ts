@@ -154,6 +154,18 @@ function buildKitchenSink(): CADDocument {
     mirrorRows: true,
   });
 
+  // A pattern CONFINED to a panel. If `boundaryId` were dropped on load the
+  // pattern would silently become unbounded, and the copies the panel was
+  // holding back would appear — more geometry than was saved, cut as drawn.
+  const panelSrc = doc.add(new CircleEntity({ x: 300, y: 300 }, 3));
+  const panel = doc.add(new RectEntity({ x: 290, y: 290 }, { x: 360, y: 320 }));
+  createLinearPattern(
+    doc,
+    [panelSrc.id],
+    { countX: 5, countY: 1, spacingX: 20, spacingY: 20 },
+    panel.id,
+  );
+
   // Embedded tool library + an operation that references it by toolId.
   doc.tools.push({
     id: "tool-em-6",
