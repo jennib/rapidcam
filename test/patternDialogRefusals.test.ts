@@ -38,10 +38,24 @@ const toastText = () =>
   [...document.querySelectorAll('[role="status"]')].map((t) => t.textContent).join(" | ");
 const circles = (doc: CADDocument) => doc.entities.filter((e) => e instanceof CircleEntity);
 
+const modeSel = () => document.querySelector<HTMLSelectElement>(".tp-dialog-body select");
+
 /** Named rather than positional: the fields run countX, spacingX, countY,
  *  spacingY, and a positional helper had me reading a refusal of countY=20 as
- *  a refusal of countX=3. */
-function apply(v: { countX: string; spacingX: string; countY: string; spacingY: string }) {
+ *  a refusal of countX=3.
+ *
+ *  `mode` is explicit in every call. The dialog defaults a NEW pattern to a gap,
+ *  where 0 is the seamless case rather than the stacking one — leaving it implied
+ *  silently changed what several of these tests were asserting. */
+function apply(
+  v: { countX: string; spacingX: string; countY: string; spacingY: string },
+  mode: "step" | "gap" = "step",
+) {
+  const sel = modeSel();
+  if (sel) {
+    sel.value = mode;
+    sel.dispatchEvent(new Event("change"));
+  }
   const f = fields();
   f[0].value = v.countX;
   f[1].value = v.spacingX;
@@ -65,10 +79,31 @@ describe("the linear pattern dialog", () => {
     expect(dialogOpen()).toBe(false); // and it closes when it worked
   });
 
-  it("refuses a spacing of 0 that would stack the copies on the original", () => {
+  it("refuses a STEP of 0 that would stack the copies on the original", () => {
     const { doc } = docWithSelectedCircle();
     openLinearPatternDialog(doc, () => {});
     apply({ countX: "3", spacingX: "0", countY: "1", spacingY: "0" });
+
+    expect(circles(doc)).toHaveLength(1); // nothing made
+    expect(toastText()).toMatch(/stack the copies/i);
+  });
+
+  // The counterpart to the refusal above, and the reason it had to start
+  // measuring the step rather than the number in the box: a gap of 0 is the
+  // seamless tiling the dialog now opens with, not a mistake.
+  it("accepts a GAP of 0 — that is a seamless tiling, not stacked copies", () => {
+    const { doc } = docWithSelectedCircle();
+    openLinearPatternDialog(doc, () => {});
+    apply({ countX: "3", spacingX: "0", countY: "1", spacingY: "0" }, "gap");
+
+    expect(circles(doc)).toHaveLength(3);
+    expect(toastText()).not.toMatch(/stack the copies/i);
+  });
+
+  it("still refuses a gap negative enough to collapse the step", () => {
+    const { doc } = docWithSelectedCircle(); // radius 5, so 10 wide
+    openLinearPatternDialog(doc, () => {});
+    apply({ countX: "3", spacingX: "-10", countY: "1", spacingY: "0" }, "gap");
 
     expect(circles(doc)).toHaveLength(1); // nothing made
     expect(toastText()).toMatch(/stack the copies/i);
@@ -190,6 +225,15 @@ describe("the boundary control", () => {
     openLinearPatternDialog(doc, () => {});
     checkboxes()[2].checked = true;
 
+    // Centre-to-centre explicitly: this test is about the BOUNDARY culling, and
+    // its arithmetic below is written in steps. Left implicit it inherited the
+    // dialog's new gap default, where 40 means a 40 gap on a 10-wide motif — a
+    // 50 step, and a different set of survivors.
+    const sel = modeSel();
+    if (sel) {
+      sel.value = "step";
+      sel.dispatchEvent(new Event("change"));
+    }
     fields()[0].value = "6";
     fields()[1].value = "40";
     applyBtn()!.click();

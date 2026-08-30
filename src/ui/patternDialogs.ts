@@ -11,6 +11,7 @@
  */
 
 import { builtinContext, type CADDocument } from "../model/document";
+import { selectionBounds } from "../core/transform";
 import type { Entity, EntityId } from "../model/entities";
 import type {
   PatternDef,
@@ -119,8 +120,8 @@ function buildLinearDialog(
   );
   const sxInp = addTextField(
     body,
-    "Spacing X",
-    p?.spacingXExpr ?? String(p?.spacingX ?? 20),
+    "Gap X",
+    p?.spacingXExpr ?? String(p?.spacingX ?? 0),
     "(mm or variable)",
   );
   const cyInp = addTextField(
@@ -131,16 +132,63 @@ function buildLinearDialog(
   );
   const syInp = addTextField(
     body,
-    "Spacing Y",
-    p?.spacingYExpr ?? String(p?.spacingY ?? 20),
+    "Gap Y",
+    p?.spacingYExpr ?? String(p?.spacingY ?? 0),
     "(mm or variable)",
   );
+
+  const modeInp = addSelect(body, "Spacing is", [
+    ["step", "Centre to centre"],
+    ["gap", "Gap between copies"],
+  ]);
+  // A NEW pattern starts as a seamless tiling: the distance you care about when
+  // filling a panel is the space BETWEEN copies, and zero of it is the case that
+  // is fiddliest to reach by hand. An EXISTING pattern keeps what it stored, and
+  // an absent mode still means centre-to-centre, so no saved file shifts.
+  modeInp.value = p?.spacingMode ?? (existing ? "step" : "gap");
+
+  // The field label carries the meaning, so the number is never ambiguous on its
+  // own — reading "Gap X 0" tells you what it does; "Spacing X 0" would not.
+  const relabelSpacing = () => {
+    const gap = modeInp.value === "gap";
+    const lx = sxInp.parentElement?.querySelector("label");
+    const ly = syInp.parentElement?.querySelector("label");
+    if (lx) lx.textContent = gap ? "Gap X" : "Spacing X";
+    if (ly) ly.textContent = gap ? "Gap Y" : "Spacing Y";
+  };
+  relabelSpacing();
+  modeInp.addEventListener("change", relabelSpacing);
+
+  // The arithmetic nobody should have to do by hand: butt the copies up against
+  // each other. In centre-to-centre that is the motif's own width and height;
+  // in gap terms it is simply zero.
+  const seamless = addButton(body, "Match item size", () => {
+    if (modeInp.value === "gap") {
+      sxInp.value = "0";
+      syInp.value = "0";
+    } else {
+      const b = selectionBounds(sourceEntities());
+      if (!b) {
+        toast("Nothing to measure — select the shape you want to repeat.");
+        return;
+      }
+      sxInp.value = trimNumber(b.max.x - b.min.x);
+      syInp.value = trimNumber(b.max.y - b.min.y);
+    }
+    refresh();
+  });
+  seamless.title = "Set the spacing so copies sit edge to edge, with no gap and no overlap";
 
   const mirXInp = addCheckbox(body, "Mirror alternate columns", p?.mirrorCols === true);
   const mirYInp = addCheckbox(body, "Mirror alternate rows", p?.mirrorRows === true);
   const bnd = boundaryControls(body, doc, existing);
 
   const infoEl = addInfo(body, "");
+  const sourceEntities = (): Entity[] =>
+    bnd
+      .sourceIds()
+      .map((id) => doc.entities.find((e) => e.id === id))
+      .filter(Boolean) as Entity[];
   // Re-applying replaces the copies that are already there, so the ghost stands
   // in for them rather than being drawn on top of them.
   const replaced = new Set(existing ? existing.instanceIds.flat() : []);
@@ -167,13 +215,14 @@ function buildLinearDialog(
           bnd.sourceIds(),
           {
             kind: "linear",
-          params: {
-            countX: cx,
-            countY: cy,
-            spacingX: sx,
-            spacingY: sy,
+            params: {
+              countX: cx,
+              countY: cy,
+              spacingX: sx,
+              spacingY: sy,
               mirrorCols: mirXInp.checked,
               mirrorRows: mirYInp.checked,
+              spacingMode: modeInp.value === "gap" ? "gap" : "step",
             },
           },
           bnd.boundaryId(),
@@ -184,6 +233,7 @@ function buildLinearDialog(
   };
   for (const inp of [cxInp, sxInp, cyInp, syInp, mirXInp, mirYInp, ...bnd.inputs])
     inp.addEventListener("input", refresh);
+  modeInp.addEventListener("change", refresh);
   refresh();
 
   addFooter(dialog, backdrop, editing ? "Re-apply" : "Create", () => {
@@ -199,14 +249,24 @@ function buildLinearDialog(
       toast("Invalid spacing — enter a number or a variable name.");
       return false;
     }
-    // Spacing of zero puts every copy exactly on the original. The drawing
-    // looks unchanged — three circles at 30,30 read as one — while the toolpath
-    // cuts the same contour once per copy: repeated plunges into the same hole.
-    // Refused rather than warned, because there is no reason to want it and the
-    // damage is invisible until the machine is running.
-    if ((countX > 1 && spacingX === 0) || (countY > 1 && spacingY === 0)) {
+    // A step of zero puts every copy exactly on the original. The drawing looks
+    // unchanged — three circles at 30,30 read as one — while the toolpath cuts
+    // the same contour once per copy: repeated plunges into the same hole.
+    // Refused rather than warned, because the damage is invisible until the
+    // machine is running.
+    //
+    // The test is the STEP, not the number in the box. In gap mode a 0 is the
+    // seamless tiling this dialog now opens with, and only a gap as negative as
+    // the motif is wide collapses it back onto itself.
+    const b = selectionBounds(sourceEntities());
+    const gapMode = modeInp.value === "gap";
+    const stepX = gapMode ? (b ? b.max.x - b.min.x : 0) + spacingX : spacingX;
+    const stepY = gapMode ? (b ? b.max.y - b.min.y : 0) + spacingY : spacingY;
+    if ((countX > 1 && stepX <= 0) || (countY > 1 && stepY <= 0)) {
       toast(
-        "Spacing of 0 would stack the copies on the original — they would be cut more than once.",
+        gapMode
+          ? "That gap is negative enough to stack the copies on the original — they would be cut more than once."
+          : "Spacing of 0 would stack the copies on the original — they would be cut more than once.",
       );
       return false;
     }
@@ -227,6 +287,7 @@ function buildLinearDialog(
       spacingY,
       mirrorCols: mirXInp.checked,
       mirrorRows: mirYInp.checked,
+      spacingMode: modeInp.value === "gap" ? "gap" : "step",
       countXExpr: isPlainNumber(cxInp.value) ? undefined : cxInp.value.trim(),
       countYExpr: isPlainNumber(cyInp.value) ? undefined : cyInp.value.trim(),
       spacingXExpr: isPlainNumber(sxInp.value) ? undefined : sxInp.value.trim(),
@@ -707,6 +768,28 @@ function addSelect(
   g.appendChild(sel);
   body.appendChild(g);
   return sel;
+}
+
+/** A number as short as it can be written without losing the value. */
+function trimNumber(v: number): string {
+  return String(Math.round(v * 1e4) / 1e4);
+}
+
+/** A full-width action button, laid out like the fields above it. */
+function addButton(body: HTMLElement, label: string, onClick: () => void): HTMLButtonElement {
+  const g = document.createElement("div");
+  g.className = "tp-field";
+  const spacer = document.createElement("label");
+  spacer.textContent = "";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn";
+  btn.textContent = label;
+  btn.addEventListener("click", onClick);
+  g.appendChild(spacer);
+  g.appendChild(btn);
+  body.appendChild(g);
+  return btn;
 }
 
 /** A labelled native checkbox, laid out like the text fields above it. */

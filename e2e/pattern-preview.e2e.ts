@@ -256,6 +256,10 @@ test("the mirror checkboxes are reachable and change the ghost", async ({ page }
     expect(box!.height).toBeGreaterThan(0);
   }
 
+  // Centre-to-centre explicitly: the spacing below is written as a step, and a
+  // new pattern now opens in gap mode where the same number lands the copies a
+  // motif-width further out — off-screen, where nothing can change.
+  await dialog.locator("select").selectOption("step");
   const fields = dialog.locator("input.dim");
   await fields.nth(0).fill("3");
   await fields.nth(1).fill(String(PITCH));
@@ -455,6 +459,10 @@ test("the panel checkbox is a real control, and confines the ghost", async ({ pa
   expect(box!.height).toBeGreaterThan(0);
   await expect(dialog).toContainText(/enclosing/i); // "Fill the enclosing rectangle only"
 
+  // Centre-to-centre explicitly: the spacing below is written as a step, and a
+  // new pattern now opens in gap mode where the same number lands the copies a
+  // motif-width further out — off-screen, where nothing can change.
+  await dialog.locator("select").selectOption("step");
   const fields = dialog.locator("input.dim");
   await fields.nth(0).fill("8"); // more columns than the panel can hold
   await fields.nth(1).fill("30");
@@ -472,4 +480,81 @@ test("the panel checkbox is a real control, and confines the ghost", async ({ pa
 
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
+});
+
+test("Match item size sets the spacing to the shape's own size, in both modes", async ({
+  page,
+}) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+
+  await pickTool(page, "Rectangle");
+  await dragShape(page, [20, 20], [90, 60]);
+  await pickTool(page, "Select");
+  await page.keyboard.press("Control+a");
+
+  // Measure the shape the way the dialog will, rather than assuming the drag
+  // landed on exact world coordinates — the assertion is "spacing equals the
+  // shape's width", which is the actual promise.
+  const size = await page.evaluate(() => {
+    const doc = (window as any).__app.doc;
+    const sel = doc.selected;
+    const bs = sel.map((e: any) => e.bounds());
+    const minx = Math.min(...bs.map((b: any) => b.min.x));
+    const maxx = Math.max(...bs.map((b: any) => b.max.x));
+    const miny = Math.min(...bs.map((b: any) => b.min.y));
+    const maxy = Math.max(...bs.map((b: any) => b.max.y));
+    return { w: maxx - minx, h: maxy - miny };
+  });
+  expect(size.w).toBeGreaterThan(0);
+
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator(".fmenu-item", { hasText: /^Linear Pattern/ }).click();
+  const dialog = page.locator(".tp-dialog");
+  await expect(dialog).toBeVisible();
+
+  // Both new controls must be reachable, not merely present. happy-dom has no
+  // layout and calls a zero-width control visible.
+  const modeSel = dialog.locator("select");
+  const btn = dialog.getByRole("button", { name: "Match item size" });
+  for (const loc of [modeSel, btn]) {
+    const box = await loc.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.width).toBeGreaterThan(0);
+    expect(box!.height).toBeGreaterThan(0);
+  }
+
+  const fields = dialog.locator("input.dim");
+  const spacingX = fields.nth(1);
+  const spacingY = fields.nth(3);
+
+  // Centre-to-centre: the button fills in the shape's own width and height.
+  // Set the mode explicitly — a new pattern now opens in gap mode, where the
+  // same button means 0.
+  await modeSel.selectOption("step");
+  await btn.click();
+  expect(Number(await spacingX.inputValue())).toBeCloseTo(size.w, 3);
+  expect(Number(await spacingY.inputValue())).toBeCloseTo(size.h, 3);
+
+  // Gap mode: edge to edge is a gap of zero, not the width.
+  await modeSel.selectOption("gap");
+  await btn.click();
+  expect(await spacingX.inputValue()).toBe("0");
+  expect(await spacingY.inputValue()).toBe("0");
+
+  // The dialog opens in gap mode, so a new pattern is seamless with no typing.
+  // And the two routes agree on the canvas.
+  await fields.nth(0).fill("3");
+  await fields.nth(0).dispatchEvent("input");
+  const gapInk = await settledInk(page);
+
+  await modeSel.selectOption("step");
+  await btn.click();
+  await expect
+    .poll(async () => Math.abs((await settledInk(page)) - gapInk) < CLEAR_MARGIN, {
+      message: "seamless via gap-0 and via match-size drew different things",
+    })
+    .toBe(true);
 });

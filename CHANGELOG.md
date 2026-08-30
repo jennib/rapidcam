@@ -18,6 +18,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the ghost draws is what gets written; a preview that could drift from the
   toolpath would be worse than none, because it would be believed.
 
+- **Spacing can be the gap between copies, and one button makes a pattern
+  seamless.** The spacing fields have always meant centre-to-centre, so tiling a
+  shape edge to edge meant measuring it and typing its width — and leaving a 5 mm
+  gap meant measuring it and adding 5. Linear Pattern now has a **Spacing is**
+  choice of *Centre to centre* or *Gap between copies*, and a **Match item size**
+  button that sets the fields so copies sit edge to edge with no gap and no
+  overlap. A gap is measured against the motif at build time rather than
+  converted when you type it, so a seamless tiling stays seamless after you
+  resize the shape it repeats.
+
 - **Mirror alternate columns or rows.** Two checkboxes on the Linear Pattern
   dialog reflect every other copy, so a single drawn motif tiles into a chevron
   instead of a repeat. Each copy is reflected about its own cell centre, so it

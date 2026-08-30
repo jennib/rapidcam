@@ -761,6 +761,7 @@
         "countYExpr": { "type": "string", "description": "Optional variable expression driving countY." },
         "spacingXExpr": { "type": "string", "description": "Optional variable expression driving spacingX." },
         "spacingYExpr": { "type": "string", "description": "Optional variable expression driving spacingY." },
+        "spacingMode": { "enum": ["step", "gap"], "description": "What spacingX/spacingY measure: \"step\" (or absent) = centre to centre; \"gap\" = the clear space between copies, so the step becomes the motif's own size plus the gap and a gap of 0 tiles seamlessly. Resolved against the source geometry at build time, so a gapped pattern stays gapped when the motif is resized." },
         "mirrorCols": { "type": "boolean", "description": "Reflect every other column about its own cell centre. Absent = false." },
         "mirrorRows": { "type": "boolean", "description": "Reflect every other row about its own cell centre. Absent = false." }
       }

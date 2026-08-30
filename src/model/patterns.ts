@@ -17,8 +17,13 @@ import { nextId } from "./ids";
 export interface LinearPatternParams {
   countX: number; // resolved cache of countXExpr (whole number, ≥1)
   countY: number;
-  spacingX: number; // mm
-  spacingY: number; // mm
+  /**
+   * How far apart the copies go, in mm. What the number MEANS depends on
+   * {@link spacingMode}: a centre-to-centre step by default, or the clear gap
+   * between one copy and the next.
+   */
+  spacingX: number;
+  spacingY: number;
   countXExpr?: string; // optional variable expression, e.g. "tabs" or "n + 1"
   countYExpr?: string;
   spacingXExpr?: string; // optional variable expression, e.g. "pitch"
@@ -34,6 +39,22 @@ export interface LinearPatternParams {
    */
   mirrorCols?: boolean;
   mirrorRows?: boolean;
+  /**
+   * What `spacingX`/`spacingY` measure.
+   *
+   *   "step" (or absent) — centre to centre, the distance each copy moves.
+   *   "gap"             — the clear space BETWEEN copies. The step is then the
+   *                       motif's own width/height plus the gap, so a gap of 0
+   *                       tiles seamlessly.
+   *
+   * Gap is resolved against the source geometry at build time rather than being
+   * converted to a step when you type it. That is the difference that matters:
+   * resize the motif and a gapped pattern stays gapped, where a converted one
+   * would silently start overlapping or leaving a hole.
+   *
+   * Absent means "step", so every pattern written before this loads unchanged.
+   */
+  spacingMode?: "step" | "gap";
 }
 
 export interface CircularPatternParams {
