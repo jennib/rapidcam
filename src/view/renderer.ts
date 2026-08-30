@@ -1,7 +1,7 @@
 /** Canvas renderer. Draws grid, work-area, geometry, and transient overlays. */
 
 import type { Vec2 } from "../core/vec2";
-import { type Unit, fromMM } from "../core/units";
+import { type Unit, formatLength } from "../core/units";
 import {
   type CADDocument,
   resolveOrigin,
@@ -53,6 +53,14 @@ import { rotaryWrapHint, tickLabel } from "./rotaryOverlay";
 
 /** The one font dimension labels are drawn AND measured in — see setDimLabelMeasurer. */
 const DIM_LABEL_FONT = "11px ui-monospace, monospace";
+
+/** The font grid-rail labels are drawn AND measured in, with its size. */
+const GRID_LABEL_PX = 10;
+const GRID_LABEL_FONT = `${GRID_LABEL_PX}px ui-monospace, monospace`;
+/** Inset of the grid-label rails from the canvas edge, in screen px. */
+const LABEL_INSET = 4;
+/** Clear space kept around the corner unit tag. */
+const LABEL_GAP = 4;
 
 /**
  * Reached only if some `EntityType` has no branch in `drawEntity`.
@@ -214,29 +222,40 @@ export class Renderer {
     const ctx = this.ctx;
     const vb = view.visibleWorldBounds();
     ctx.fillStyle = COLORS.gridLabel;
-    ctx.font = "10px ui-monospace, monospace";
+    ctx.font = GRID_LABEL_FONT;
 
-    const fmt = (mm: number) => fromMM(mm, unit).toFixed(decimals);
-
-    // X labels along the bottom edge
-    ctx.textAlign = "center";
-    ctx.textBaseline = "bottom";
+    const fmt = (mm: number) => formatLength(mm, unit, decimals);
     const bottomY = view.height - 3;
-    const x0 = Math.floor(vb.min.x / majorMM) * majorMM;
-    for (let x = x0; x <= vb.max.x; x += majorMM) {
-      const sx = view.worldToScreen({ x, y: 0 }).x;
-      if (sx < 14 || sx > view.width - 4) continue;
-      ctx.fillText(fmt(x), sx, bottomY);
-    }
 
-    // Y labels along the left edge
+    // The rails carry bare numbers and the unit is named ONCE, in the corner
+    // where they meet — what a ruler does (Illustrator, Inkscape, LightBurn).
+    // Repeating it down every tick is the thing a ruler is at pains not to do.
     ctx.textAlign = "left";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(unit, LABEL_INSET, bottomY);
+    const cornerRight = LABEL_INSET + ctx.measureText(unit).width;
+    const cornerTop = bottomY - GRID_LABEL_PX;
+
+    // Y labels up the left edge, stopping clear of the corner tag they share a
+    // column with.
     ctx.textBaseline = "middle";
     const y0 = Math.floor(vb.min.y / majorMM) * majorMM;
     for (let y = y0; y <= vb.max.y; y += majorMM) {
       const sy = view.worldToScreen({ x: 0, y }).y;
-      if (sy < 8 || sy > view.height - 14) continue;
-      ctx.fillText(fmt(y), 4, sy);
+      if (sy < 8 || sy + GRID_LABEL_PX / 2 > cornerTop - LABEL_GAP) continue;
+      ctx.fillText(fmt(y), LABEL_INSET, sy);
+    }
+
+    // X labels along the bottom edge, clearing the corner tag on the left and
+    // the canvas edge on the right.
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    const x0 = Math.floor(vb.min.x / majorMM) * majorMM;
+    for (let x = x0; x <= vb.max.x; x += majorMM) {
+      const sx = view.worldToScreen({ x, y: 0 }).x;
+      const half = ctx.measureText(fmt(x)).width / 2;
+      if (sx - half < cornerRight + LABEL_GAP || sx + half > view.width - LABEL_INSET) continue;
+      ctx.fillText(fmt(x), sx, bottomY);
     }
   }
 
