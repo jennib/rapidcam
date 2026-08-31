@@ -144,14 +144,31 @@ test("a design compared against itself reports nothing changed", async ({ page }
   await stubPicker(page, PLATE);
   await openCompare(page);
 
-  const counts = await page.evaluate(
-    () => (window as unknown as { __app: Record<string, any> }).__app.renderer.diff.classOf,
-  );
   const bar = page.locator("#comparebar");
   await expect(bar.getByRole("button", { name: /^Added, 0/ })).toBeVisible();
   await expect(bar.getByRole("button", { name: /^Removed, 0/ })).toBeVisible();
   await expect(bar.getByRole("button", { name: /^Changed, 0/ })).toBeVisible();
-  expect(counts).toBeTruthy();
+
+  // "Nothing changed" has to mean nothing AT ALL, not just nothing with a shape.
+  // Checking only the three entity counts is what let a spurious document-name
+  // row ship: the file's `name` is the filename it was saved under, so every
+  // compare between two differently-named files opened with "1 change outside
+  // the drawing" before the user had looked at anything real.
+  await expect(bar).not.toContainText("outside the drawing");
+  await expect(page.locator("#comparelist")).toContainText("No differences");
+  await expect(page.locator("#comparelist").getByRole("listitem")).toHaveCount(0);
+});
+
+/** The reported case: a design and a renamed copy of it are the same design. */
+test("a renamed copy of a design reports no differences at all", async ({ page }) => {
+  const renamed = JSON.parse(PLATE) as Record<string, unknown>;
+  renamed.name = "mergetest1";
+  await openDoc(page, JSON.stringify({ ...JSON.parse(PLATE), name: "mergetest2" }));
+  await stubPicker(page, JSON.stringify(renamed));
+  await openCompare(page);
+
+  await expect(page.locator("#comparelist")).toContainText("No differences");
+  await expect(page.locator("#comparebar")).not.toContainText("outside the drawing");
 });
 
 /** A 40-instance array, optionally nudged — the case the change list exists for. */

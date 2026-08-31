@@ -76,9 +76,16 @@ const OTHER_COLLECTIONS = [
   "tools",
 ] as const satisfies readonly (keyof RcamFile)[];
 
-/** Single-valued fields worth reporting; each is one pseudo-object in `other`. */
+/**
+ * Single-valued fields worth reporting; each is one pseudo-object in `other`.
+ *
+ * `name` is deliberately absent. It is not a design field — it is the filename
+ * the document was last saved under, written by `serializeDoc(doc,
+ * currentFileName)` at every save site. Comparing two files therefore always
+ * found it different, because having different names is what makes them two
+ * files, and every compare opened by reporting a change nobody made.
+ */
 const SCALARS = [
-  "name",
   "canvas",
   "displayUnit",
   "stockThickness",
