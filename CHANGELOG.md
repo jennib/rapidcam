@@ -156,6 +156,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **The merge driver installs without a checkout of this repo.** It was
+  documented as `npx tsx /path/to/rapidcam/cli/rapidcam.ts merge`, which works
+  for anyone with the source and nobody else — and RapidCAM is a web app, so
+  that is close to nobody. `rapidcam-merge.mjs` is now built alongside the app
+  and published next to the schema and the format guide: one dependency-free
+  file, ~15 kB, that plain `node` runs. Download it, point `git config
+  merge.rcam.driver` at it, done.
+
+  It is deliberately the smaller tier. The deep checks — dangling references,
+  whether the constraint system still solves, whether the toolpaths still cut —
+  need the document model, the solver, the CAM stack and the bundled font
+  outlines, and without the fonts a design dimensioned to the width of a word
+  measures a *different* width, so those checks would report confidently wrong
+  numbers. `rapidcam merge` still runs them for anyone who has the repo.
+
+- **`validate` catches a formula naming something that is not there.** A
+  dimension driven by `pcd / 2` where no `pcd` exists does not fail loudly: the
+  evaluator gets nothing back and leaves the dimension at whatever value it last
+  held, so the design opens, cuts, and has quietly stopped being parametric.
+  Renaming a variable in the app rewrites its users, so this is about a file
+  that *arrives* holding a broken reference — hand-authored, written by an
+  assistant, or merged, where one branch renames a variable and updates its own
+  formulas while the other adds a formula using the old name and neither side is
+  wrong on its own. Dimension, binding, operation and feature formulas are all
+  checked, against the same variable map the evaluator uses.
+
 - **Designs can be kept in git, and merged.** `rapidcam merge <base> <ours>
   <theirs>` is a three-way merge for `.rcam` files, installable as a git merge
   driver (`docs/version-control.md` has the two commands). Git merges by line,

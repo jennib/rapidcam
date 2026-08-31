@@ -26,21 +26,44 @@ either person drew.
 
 ## Installing the merge driver
 
-RapidCAM ships a three-way merge that works on objects instead of lines. Two
-commands, in the repository holding your designs:
+RapidCAM ships a three-way merge that works on objects instead of lines. It
+needs [Node](https://nodejs.org) and nothing else — download one file, then run
+three commands in the repository holding your designs:
 
 ```sh
+curl -O https://rapidcam.app/rapidcam-merge.mjs
+
 git config merge.rcam.name "RapidCAM .rcam merge"
-git config merge.rcam.driver "npx tsx /path/to/rapidcam/cli/rapidcam.ts merge %O %A %B"
+git config merge.rcam.driver "node /full/path/to/rapidcam-merge.mjs %O %A %B"
 echo "*.rcam merge=rcam" >> .gitattributes
 ```
+
+Use an absolute path: git runs the driver from the top of the repository, not
+from wherever you were standing.
 
 Commit the `.gitattributes` file — it travels with the repository, so everyone
 who clones it gets the same behaviour once they have run the two `git config`
 lines. (Git deliberately does not let a repository configure a driver command
-for you: it would be arbitrary code execution on clone.)
+for you: that would be arbitrary code execution on clone.)
 
 With it installed, all four rows above merge cleanly and correctly.
+
+### The fuller version
+
+If you have this repository checked out, `rapidcam merge` does the same merge
+and then runs the whole `validate` pass on the result — dangling references,
+whether the constraint system still solves, whether the toolpaths still cut
+anything:
+
+```sh
+git config merge.rcam.driver "npx tsx /path/to/rapidcam/cli/rapidcam.ts merge %O %A %B"
+```
+
+The standalone file deliberately leaves those out. They need the document model,
+the solver, the CAM stack and the bundled font outlines, and without the fonts a
+design dimensioned to the width of a word measures a *different* width — the
+checks would report confidently wrong numbers, which is worse than not running
+them. Run `rapidcam validate` on the result when you want them.
 
 ## What still conflicts, and why that is right
 
