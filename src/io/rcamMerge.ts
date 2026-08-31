@@ -23,6 +23,7 @@
 
 import type { RcamFile } from "./fileio";
 import { describeObject, describeScalar } from "./rcamObjectNames";
+import { fromMM } from "../core/units";
 import type { Unit } from "../core/units";
 
 export interface MergeConflict {
@@ -42,6 +43,18 @@ export interface MergeConflict {
    * could not act on. Absent only when there is nothing to say beyond the id.
    */
   what?: string;
+  /**
+   * The two values that disagreed, ready to read: `"44.00 mm"` / `"52.00 mm"`.
+   *
+   * Resolving a conflict means CHOOSING between two values, and the report used
+   * to show only the one that survived — to see the alternative you had to dig
+   * the other side's file out of git and read the raw JSON, which is the work
+   * this driver exists to save. Present only for a field-level disagreement
+   * between two simple values: two whole objects, or two polyline point lists,
+   * are noise rather than a choice.
+   */
+  ours?: string;
+  theirs?: string;
   reason: string;
 }
 
@@ -515,12 +528,104 @@ function nameConflicts(
 
   for (const c of conflicts) {
     const addr = addressOf(c.where);
-    if (!addr) {
+    if (addr) {
+      const what = describeObject(addr[0], lookup(addr[0], addr[1]), unit);
+      if (what) c.what = what;
+    } else {
       const label = describeScalar(c.where);
       if (label) c.what = label;
-      continue;
     }
-    const what = describeObject(addr[0], lookup(addr[0], addr[1]), unit);
-    if (what) c.what = what;
+    // Both kinds get their values: a document-level setting is exactly the kind
+    // of conflict where the discarded number matters ("theirs said 25 mm of
+    // stock"), and an early `continue` here left it off.
+    addValues(c, addr, ours, theirs, unit);
   }
+}
+
+/** Follow a dotted path into an object; undefined if any step is missing. */
+function walkPath(obj: unknown, path: readonly string[]): unknown {
+  let cur = obj;
+  for (const key of path) {
+    if (cur === null || typeof cur !== "object") return undefined;
+    cur = (cur as Record<string, unknown>)[key];
+  }
+  return cur;
+}
+
+/**
+ * Paths whose numbers are LENGTHS in millimetres, and so must be converted
+ * before they are shown next to a unit.
+ *
+ * Deliberately a short allow-list rather than "every number". `startAngle` and
+ * `angle` are numbers on the same entities and are not lengths; printing a
+ * radian count as "1.05 mm" would be the units bug this codebase has fixed
+ * three times, wearing a new hat. Anything not listed prints as stored, with no
+ * unit suffix, which cannot lie.
+ */
+const LENGTH_LEAVES = new Set(["x", "y", "radius", "widthMM", "heightMM", "sizeMM"]);
+const LENGTH_ROOTS = new Set([
+  "stockThickness",
+  "canvas",
+  "stockRect",
+  "endPosition",
+  "toolChangePosition",
+]);
+
+function isLengthPath(collection: string | null, path: readonly string[]): boolean {
+  const leaf = path[path.length - 1];
+  if (collection === null) return LENGTH_ROOTS.has(path[0]);
+  // Only entity geometry. An operation's `depth` is millimetres too, but the
+  // CAM collections carry feeds, powers and percentages on the same objects,
+  // and guessing wrong there is worse than printing a bare number.
+  return collection === "entities" && LENGTH_LEAVES.has(leaf);
+}
+
+/** A conflicting value as a person should read it. */
+function showValue(v: unknown, length: boolean, unit: Unit): string | null {
+  if (v === undefined) return "(absent)";
+  if (v === null) return "none";
+  if (typeof v === "number") {
+    return length ? `${fromMM(v, unit).toFixed(unit === "in" ? 3 : 2)} ${unit}` : String(v);
+  }
+  if (typeof v === "string") return JSON.stringify(v);
+  if (typeof v === "boolean") return String(v);
+  return null; // an object or an array: not a choice a one-line report can put
+}
+
+/**
+ * Attach the two disagreeing values to a conflict, when there are two simple
+ * values to show.
+ *
+ * Read back out of the two source files by path rather than captured where the
+ * conflict is raised: `mergeValue` pushes from six places, and the values are
+ * already here in `ours` and `theirs`, addressed by the `where` string the
+ * conflict carries.
+ */
+function addValues(
+  c: MergeConflict,
+  addr: [collection: string, id: string] | null,
+  ours: RcamFile,
+  theirs: RcamFile,
+  unit: Unit,
+): void {
+  const rest = addr
+    ? c.where.slice(`${addr[0]}[${addr[1]}]`.length).replace(/^\./, "")
+    : c.where;
+  // No field part means the whole object disagreed — there is nothing to line
+  // up side by side, and two serialised objects would bury the report.
+  if (!rest) return;
+  const path = rest.split(".");
+  const root = (f: RcamFile): unknown =>
+    addr ? byId(f[addr[0] as keyof RcamFile] as unknown[]).get(addr[1]) : f;
+
+  const a = walkPath(root(ours), path);
+  const b = walkPath(root(theirs), path);
+  if (a === undefined && b === undefined) return;
+  const length = isLengthPath(addr ? addr[0] : null, path);
+  const shownA = showValue(a, length, unit);
+  const shownB = showValue(b, length, unit);
+  if (shownA === null || shownB === null) return;
+  if (shownA === shownB) return; // nothing to choose between
+  c.ours = shownA;
+  c.theirs = shownB;
 }
