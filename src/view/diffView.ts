@@ -27,6 +27,13 @@ export interface DiffView {
   before: ReadonlyMap<EntityId, Entity>;
   /** Per-class visibility, driven by the compare bar's toggles. */
   show: Record<"added" | "removed" | "changed" | "unchanged", boolean>;
+  /**
+   * The change the list is currently sitting on. Clouded whatever its size and
+   * whatever else is on screen — this one is clouded because you asked where it
+   * is, not because it is too small to see, so neither the 4 px threshold nor
+   * the count cap applies to it.
+   */
+  focused: ReadonlySet<EntityId>;
 }
 
 /**

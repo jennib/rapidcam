@@ -128,6 +128,23 @@ and both versions appear on one canvas:
 The strip across the top counts each kind, hides any of them, and leaves with
 **Exit Compare**. Comparing never modifies either file.
 
+Beside the canvas is the list of changes, which is where the numbers are:
+
+```
+CHANGES  since bracket-rev-b
+  ● Circle ⌀10.00 mm     moved 0.20 mm            ×40
+  ● Circle ⌀10.00 mm     ⌀10.00 mm → ⌀14.00 mm
+  ● Circle ⌀10.00 mm     added
+  Not on the canvas
+  ● Toolpath "Outline"   changed: depth
+```
+
+Pick a row and the view flies to that change and rings it; **◀ ▶** in the strip
+walk the changes in turn. Identical changes collapse into one row with a count —
+forty rows saying the same sentence are no more readable than the forty amber
+circles they were meant to explain. Changes with nothing to draw are listed
+under their own heading and are not clickable, because there is nowhere to go.
+
 Three things it does that a text diff cannot:
 
 - **It marks what you would not see.** A hole moved 0.2 mm is about a pixel and
@@ -136,7 +153,8 @@ Three things it does that a text diff cannot:
   on screen rather than in millimetres. Zoom in and the clouds go away as the
   geometry becomes legible on its own. When most of the design qualifies at once
   — a whole array nudged — no clouds are drawn: there is nothing to point at when
-  everything moved, and the count says so instead.
+  everything moved, and the count and the change list say so instead. The
+  change you have stepped onto is always ringed, however big it is.
 - **It is not fooled by re-identification.** Regenerating a pattern gives every
   copy a new id, which a comparison by id alone reports as forty deletions and
   forty additions of an array nobody touched. Shapes that are identical and in

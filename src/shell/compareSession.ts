@@ -17,12 +17,17 @@ import { diffRcam, type RcamDiff } from "../io/rcamDiff";
 import { CADDocument } from "../model/document";
 import type { Entity, EntityId } from "../model/entities";
 import type { DiffView, DrawnDiffClass } from "../view/diffView";
+import { buildChangeRows, type ChangeRow } from "./compareChanges";
 
 export interface CompareSession {
   /** Name of the file being compared against, for the bar. */
   otherName: string;
   diff: RcamDiff;
   view: DiffView;
+  /** The change list, collapsed: one row per distinct change. */
+  rows: ChangeRow[];
+  /** Index into `rows` of the change being looked at, or -1 for none. */
+  focus: number;
 }
 
 /**
@@ -67,14 +72,18 @@ export function buildCompare(
   // missing entry means the compare has gone stale, not that nothing happened.
   for (const e of doc.entities) if (!classOf.has(e.id)) classOf.set(e.id, "unchanged");
 
+  const afterById = new Map<EntityId, Entity>(doc.entities.map((e) => [e.id, e]));
   return {
     otherName,
     diff,
+    rows: buildChangeRows(diff, beforeById, afterById, doc.displayUnit),
+    focus: -1,
     view: {
       classOf,
       removed: beforeDoc.entities.filter((e) => removedIds.has(e.id)),
       before,
       show: { added: true, removed: true, changed: true, unchanged: true },
+      focused: new Set(),
     },
   };
 }

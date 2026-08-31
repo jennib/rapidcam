@@ -15,6 +15,8 @@ export type DiffToggleKey = "added" | "removed" | "changed" | "unchanged";
 
 export interface CompareBarCallbacks {
   onToggle(key: DiffToggleKey, on: boolean): void;
+  /** Step to the next (+1) or previous (-1) change and go and look at it. */
+  onStep(delta: 1 | -1): void;
   onExit(): void;
 }
 
@@ -26,19 +28,37 @@ const TOGGLES: { key: DiffToggleKey; label: string; color: keyof typeof COLORS }
 ];
 
 export class CompareBar {
-  private readonly host: HTMLElement;
+  private position: HTMLElement | null = null;
 
-  constructor(host: HTMLElement, private cb: CompareBarCallbacks) {
-    this.host = host;
+  constructor(
+    private readonly host: HTMLElement,
+    private cb: CompareBarCallbacks,
+  ) {
     this.host.hidden = true;
   }
 
   hide(): void {
     this.host.hidden = true;
     this.host.innerHTML = "";
+    this.position = null;
   }
 
-  show(otherName: string, diff: RcamDiff): void {
+  /**
+   * Update the "3 / 17" readout. `index` and `total` count only the changes the
+   * navigator can actually reach — see `show`.
+   */
+  setPosition(index: number, total: number): void {
+    if (!this.position) return;
+    this.position.textContent = total === 0 ? "" : `${index < 0 ? "–" : index + 1} / ${total}`;
+  }
+
+  /**
+   * `navigableCount` is the number of changes with geometry to move to, NOT the
+   * number of rows. A design whose only difference is its stock thickness has a
+   * change list and nothing to fly to, and arrows that do nothing when clicked
+   * read as broken.
+   */
+  show(otherName: string, diff: RcamDiff, navigableCount: number): void {
     this.host.hidden = false;
     this.host.innerHTML = "";
 
@@ -77,6 +97,33 @@ export class CompareBar {
         this.cb.onToggle(t.key, on);
       });
       this.host.append(btn);
+    }
+
+    // Step through the changes one at a time, the way AutoCAD's DWG Compare
+    // walks its change set: finding the next difference by eye is exactly the
+    // job the canvas is worst at.
+    if (navigableCount > 0) {
+      const nav = document.createElement("div");
+      nav.className = "cmp-nav";
+      const prev = document.createElement("button");
+      prev.type = "button";
+      prev.className = "cbtn cmp-step";
+      prev.textContent = "◀";
+      prev.title = "Previous change";
+      prev.setAttribute("aria-label", "Previous change");
+      prev.addEventListener("click", () => this.cb.onStep(-1));
+      this.position = document.createElement("span");
+      this.position.className = "cmp-pos";
+      const next = document.createElement("button");
+      next.type = "button";
+      next.className = "cbtn cmp-step";
+      next.textContent = "▶";
+      next.title = "Next change";
+      next.setAttribute("aria-label", "Next change");
+      next.addEventListener("click", () => this.cb.onStep(1));
+      nav.append(prev, this.position, next);
+      this.host.append(nav);
+      this.setPosition(-1, navigableCount);
     }
 
     // Changes the canvas cannot draw. A compare that stayed silent about a

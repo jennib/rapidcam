@@ -788,8 +788,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Seeing what changed: File ▸ Compare With…",
-        body: "Pick a second .rcam and the canvas shows the two versions at once: shapes only the open design has are green, shapes only the other one has are red, and shapes that exist in both but differ are amber with their previous position drawn behind them as a dashed red outline. The compare strip across the top counts each kind and can hide any of them; Exit Compare puts the editor back. Nothing is modified — comparing is a way of looking, not an edit.",
+        body: "Pick a second .rcam and the canvas shows the two versions at once: shapes only the open design has are green, shapes only the other one has are red, and shapes that exist in both but differ are amber with their previous position drawn behind them as a dashed red outline. Beside the canvas is the list of what changed and by how much — \"moved 0.20 mm\", \"⌀10.00 mm → ⌀14.00 mm\". Pick a row and the view flies to that change and rings it, or step through them with the arrows in the compare strip. Exit Compare puts the editor back; nothing is ever modified, because comparing is a way of looking rather than an edit.",
         tips: [
+          "Identical changes collapse into one row with a count, so an array where every copy shifted by the same amount reads as one line rather than forty.",
           "A scalloped cloud marks a change too small to see at the current zoom — a hole moved a fifth of a millimetre is about a pixel and a half when the whole design is on screen. Zoom in and the clouds retire as the geometry becomes clear.",
           "Regenerating a pattern gives every copy a new identity, so a comparison by name alone would call an untouched array forty deletions. Shapes that are identical and in the same place are recognised as unchanged however they are named.",
           "Geometry that has moved by less than a ten-thousandth of a millimetre is treated as unmoved — that is the solver settling, not an edit.",

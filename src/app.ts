@@ -73,6 +73,7 @@ import { busyOff, busyOn } from "./ui/busy";
 import { CamBar } from "./ui/camBar";
 import { ConstraintBar } from "./ui/constraintBar";
 import { CompareBar, type DiffToggleKey } from "./ui/compareBar";
+import { CompareList } from "./ui/compareList";
 import { buildCompare, type CompareSession } from "./shell/compareSession";
 import { ContextMenu, type ContextMenuEntry } from "./ui/contextMenu";
 import { DesignTreePanel, describeEntity } from "./ui/designTree";
@@ -139,6 +140,7 @@ export class App {
   private statusBar: StatusBar;
   private designTree: DesignTreePanel;
   private compareBar?: CompareBar;
+  private compareList?: CompareList;
   /** Active Compare With session, or null when not comparing. */
   private compare: CompareSession | null = null;
   /** Subbar elements Compare hides while it owns the strip. */
@@ -242,6 +244,7 @@ export class App {
       constraintbar: HTMLElement;
       alignbar: HTMLElement;
       comparebar: HTMLElement;
+      comparelist: HTMLElement;
       statusbar: HTMLElement;
       layersbar: HTMLElement;
       variablesbar: HTMLElement;
@@ -458,14 +461,22 @@ export class App {
     new AlignBar(dom.alignbar, this.doc, (axis) => this.centerSelection(axis));
     this.compareBar = new CompareBar(dom.comparebar, {
       onToggle: (key, on) => this.setCompareClassVisible(key, on),
+      onStep: (d) => this.stepCompare(d),
       onExit: () => this.exitCompare(),
     });
-    // The separator is a sibling of the two bars rather than a child of either,
-    // so it has to be hidden by hand or it floats alone in compare mode.
+    this.compareList = new CompareList(dom.comparelist, {
+      onPick: (i) => this.goToChange(i),
+    });
+    // Compare owns the subbar and the right panel for as long as it is on. The
+    // separator is a sibling of the two bars rather than a child of either, so
+    // it has to be hidden by hand or it floats alone in compare mode.
     this.compareHides = [
       dom.constraintbar,
       dom.alignbar,
       ...(dom.constraintbar.parentElement?.querySelectorAll<HTMLElement>(".cb-sep") ?? []),
+      ...(dom.comparelist.parentElement?.querySelectorAll<HTMLElement>(
+        "#right-tabs, .rtab-content",
+      ) ?? []),
     ];
     new CamBar(
       dom.cambar,
@@ -1606,9 +1617,10 @@ export class App {
     }
     this.renderer.diff = this.compare.view;
     for (const el of this.compareHides) el.hidden = true;
-    this.compareBar?.show(this.compare.otherName, this.compare.diff);
+    this.compareBar?.show(this.compare.otherName, this.compare.diff, this.navigableRows().length);
+    this.compareList?.show(this.compare.rows, this.compare.otherName);
     this.statusBar.setHint(
-      "Compare — green added, red removed, amber changed. Clouds mark changes too small to see at this zoom.",
+      "Compare — green added, red removed, amber changed. Pick a change to go and look at it.",
     );
     this.requestRender();
   }
@@ -1617,6 +1629,7 @@ export class App {
     this.compare = null;
     this.renderer.diff = null;
     this.compareBar?.hide();
+    this.compareList?.hide();
     for (const el of this.compareHides) el.hidden = false;
     this.statusBar.setHint(TOOL_HINTS[this.tools.active.id] ?? "");
     this.requestRender();
@@ -1626,6 +1639,55 @@ export class App {
     if (!this.compare) return;
     this.compare.view.show[key] = on;
     this.requestRender();
+  }
+
+  /**
+   * Go and look at one change: frame it, and cloud it so it is obvious which of
+   * the shapes on screen the row was talking about.
+   *
+   * Framing rather than selecting. A selection in compare mode is one keystroke
+   * away from editing the design you are in the middle of reading, and the two
+   * versions on screen would stop lining up with the list beside them.
+   */
+  private goToChange(index: number): void {
+    const c = this.compare;
+    const row = c?.rows[index];
+    if (!c || !row?.bounds) return;
+    c.focus = index;
+    c.view.focused = new Set(row.ids);
+    // A margin generous enough that a collapsed row covering a whole array
+    // frames the array, and a single 5 mm hole is not filled to the edges.
+    this.view.fit(row.bounds, Math.max(80, Math.min(this.view.width, this.view.height) * 0.25));
+    this.compareList?.setFocus(index);
+    const nav = this.navigableRows();
+    this.compareBar?.setPosition(nav.indexOf(index), nav.length);
+    this.requestRender();
+  }
+
+  /**
+   * Step to the next or previous change that can actually be shown.
+   *
+   * Rows with no geometry are skipped rather than stepped onto: "next" that
+   * lands on a row the canvas cannot move to looks broken.
+   */
+  private stepCompare(delta: 1 | -1): void {
+    const c = this.compare;
+    const nav = this.navigableRows();
+    if (!c || nav.length === 0) return;
+    // With nothing picked yet, "next" starts at the first change and "previous"
+    // at the last. Stepping back from -1 arithmetically would land one short and
+    // skip the last change entirely.
+    const at = nav.indexOf(c.focus);
+    const from = at >= 0 ? at : delta === 1 ? -1 : 0;
+    this.goToChange(nav[(((from + delta) % nav.length) + nav.length) % nav.length]);
+  }
+
+  /** Indices of the change rows the view can actually fly to. */
+  private navigableRows(): number[] {
+    const rows = this.compare?.rows ?? [];
+    const out: number[] = [];
+    for (let i = 0; i < rows.length; i++) if (rows[i].bounds) out.push(i);
+    return out;
   }
 
   private async deleteSelected(): Promise<void> {

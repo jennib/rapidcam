@@ -85,6 +85,15 @@ test("compare, photographed", async ({ page }) => {
     });
     await page.waitForTimeout(400);
     await page.screenshot({ path: join(OUT, `real-${c.name}.png`) });
+
+    // ...and again after stepping onto the first change, which is what the
+    // change list and the navigator are for.
+    const nav = page.locator("#comparebar").getByRole("button", { name: "Next change" });
+    if (await nav.count()) {
+      await nav.click();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: join(OUT, `real-${c.name}-picked.png`) });
+    }
     notes.push(`${c.name}: ${JSON.stringify(info.counts)} other=${info.other} @ ${info.scale.toFixed(2)} px/mm`);
   }
   console.log(`\n=== Compare With, as shipped ===\n${notes.join("\n")}\n${OUT}\n`);

@@ -44,7 +44,7 @@ export interface RcamDiff {
    * silently ignored them would report "no changes" on a file whose cut depth
    * had doubled. Counted and named, never hidden.
    */
-  other: { collection: string; id: string; cls: DiffClass }[];
+  other: (ObjectDiff & { collection: string })[];
   /**
    * Counts of `entities` ONLY — these label the canvas's class toggles, so
    * folding in a changed toolpath would put a number on a swatch that draws
@@ -264,11 +264,21 @@ export function diffRcam(a: RcamFile, b: RcamFile): RcamDiff {
   const other: RcamDiff["other"] = [];
   for (const key of OTHER_COLLECTIONS) {
     for (const d of diffCollection(a[key] as unknown[] | undefined, b[key] as unknown[] | undefined))
-      other.push({ collection: key, id: d.id, cls: d.cls });
+      other.push({ ...d, collection: key });
   }
   for (const key of SCALARS) {
+    // A scalar is presented as a one-field pseudo-object so the change list can
+    // read it the same way it reads everything else — `stockThickness` 12 -> 18
+    // is a change a person wants the numbers for, not just a count.
     if (!sameValue(a[key], b[key]))
-      other.push({ collection: "document", id: key, cls: "changed" });
+      other.push({
+        collection: "document",
+        id: key,
+        cls: "changed",
+        before: { value: a[key] } as Record<string, unknown>,
+        after: { value: b[key] } as Record<string, unknown>,
+        fields: ["value"],
+      });
   }
 
   const counts = { added: 0, removed: 0, changed: 0 };

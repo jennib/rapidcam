@@ -719,6 +719,10 @@ export class Renderer {
     // Collected before any is drawn, because whether to draw them at all depends
     // on how many there are.
     const pending: { b: Bounds; r: number }[] = [];
+    // The focused change is clouded unconditionally: it is marked because
+    // someone asked where it is, not because it is too small to see, so neither
+    // the size threshold nor the count cap applies to it.
+    const focused: { b: Bounds; r: number }[] = [];
     for (const e of doc.entities) {
       const cls = diff.classOf.get(e.id);
       if (cls === undefined || cls === "unchanged" || !diff.show[cls]) continue;
@@ -726,23 +730,41 @@ export class Renderer {
       const b = e.bounds();
       if (!visible(b)) continue;
 
+      if (diff.focused.has(e.id)) {
+        focused.push({ b, r: cloudRadiusPx(b, view.scale) });
+        continue;
+      }
       if (!needsCloud(diff.before.get(e.id)?.bounds(), b, view.scale)) continue;
       pending.push({ b, r: cloudRadiusPx(b, view.scale) });
     }
     if (diff.show.removed) {
       for (const e of diff.removed) {
         const b = e.bounds();
+        if (!visible(b)) continue;
+        if (diff.focused.has(e.id)) {
+          focused.push({ b, r: cloudRadiusPx(b, view.scale) });
+          continue;
+        }
         // No before/after pair for a removal — its own size decides.
-        if (!visible(b) || !needsCloud(undefined, b, view.scale)) continue;
+        if (!needsCloud(undefined, b, view.scale)) continue;
         pending.push({ b, r: cloudRadiusPx(b, view.scale) });
       }
     }
 
-    if (cloudsWorthDrawing(pending.length)) {
-      for (const { b, r } of pending) {
-        const c = view.worldToScreen({ x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 });
-        revisionCloud(ctx, c.x, c.y, r);
-      }
+    const draw = ({ b, r }: { b: Bounds; r: number }): void => {
+      const c = view.worldToScreen({ x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 });
+      revisionCloud(ctx, c.x, c.y, r);
+    };
+    if (cloudsWorthDrawing(pending.length)) pending.forEach(draw);
+    // The focused change is exempt from the SIZE threshold — it is marked
+    // because someone asked where it is, not because it is too small — but not
+    // from the count cap. A collapsed row covering forty instances would
+    // otherwise cloud all forty and rebuild the wallpaper the cap exists to
+    // prevent; framing the array is what answers "where" for that row.
+    if (cloudsWorthDrawing(focused.length)) {
+      ctx.strokeStyle = COLORS.entityHover;
+      ctx.lineWidth = 2;
+      focused.forEach(draw);
     }
     ctx.restore();
   }

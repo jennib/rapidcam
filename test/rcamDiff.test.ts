@@ -174,9 +174,17 @@ test("reports changes outside the geometry", () => {
   const d = diffRcam(a, b);
 
   expect(d.entities).toEqual([]); // the canvas has nothing to colour
-  expect(d.other).toEqual([
-    { collection: "operations", id: "op1", cls: "changed" },
-    { collection: "document", id: "stockThickness", cls: "changed" },
+  // before/after ride along so the change list can print the numbers rather
+  // than only a count — "12.00 mm -> 18.00 mm", not "1 change".
+  expect(d.other).toMatchObject([
+    { collection: "operations", id: "op1", cls: "changed", fields: ["depth"] },
+    {
+      collection: "document",
+      id: "stockThickness",
+      cls: "changed",
+      before: { value: 12 },
+      after: { value: 18 },
+    },
   ]);
   // ...and those must NOT inflate the geometry counts, which label the canvas's
   // class toggles. A "Changed 2" swatch that draws nothing is a lie.

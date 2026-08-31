@@ -138,3 +138,136 @@ test("a design compared against itself reports nothing changed", async ({ page }
   await expect(bar.getByRole("button", { name: /^Changed, 0/ })).toBeVisible();
   expect(counts).toBeTruthy();
 });
+
+/** A 40-instance array, optionally nudged — the case the change list exists for. */
+function array(nudgeMM = 0): string {
+  const entities = Array.from({ length: 40 }, (_, i) => ({
+    type: "circle",
+    center: { x: 20 + (i % 8) * 18 + nudgeMM, y: 20 + Math.floor(i / 8) * 18 },
+    radius: 5,
+    id: `c${i}`,
+    isConstruction: false,
+    layerId: "layer-0",
+  }));
+  return JSON.stringify({
+    version: 3,
+    name: "Array",
+    canvas: { width: 170, height: 110 },
+    displayUnit: "mm",
+    stockThickness: 12,
+    origin: { x: "left", y: "bottom", z: "top" },
+    groups: [],
+    layers: [{ id: "layer-0", name: "Default", color: "#cdd2da", visible: true, locked: false }],
+    activeLayerId: "layer-0",
+    entities,
+    constraints: [],
+    dimensions: [],
+  });
+}
+
+test("the change list names each change and takes over the right panel", async ({ page }) => {
+  await openDoc(page, edited());
+  await stubPicker(page, PLATE);
+  await openCompare(page);
+
+  const list = page.locator("#comparelist");
+  await expect(list).toBeVisible();
+  await expect(list.getByRole("listitem")).toHaveCount(2); // one added, one removed
+  await expect(list).toContainText("added");
+  await expect(list).toContainText("removed");
+  await expect(list).toContainText("Circle");
+
+  // Reachable, not merely present.
+  const box = await list.getByRole("listitem").first().boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan(0);
+
+  // Compare owns the panel while it is on, and gives it back on exit.
+  await expect(page.locator("#right-tabs")).toBeHidden();
+  await page.locator("#comparebar").getByRole("button", { name: "Exit Compare" }).click();
+  await expect(list).toBeHidden();
+  await expect(page.locator("#right-tabs")).toBeVisible();
+});
+
+/**
+ * The frame the whole panel exists for. Forty amber circles are honest and say
+ * nothing; one row saying "moved 0.20 mm ×40" is the answer, and it must be ONE
+ * row — forty identical sentences would be no better than the circles.
+ */
+test("a whole array nudged 0.2 mm collapses to one row that states the distance", async ({
+  page,
+}) => {
+  await openDoc(page, array(0.2));
+  await stubPicker(page, array(0));
+  await openCompare(page);
+
+  const rows = page.locator("#comparelist").getByRole("listitem");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("moved 0.20 mm");
+  await expect(rows.first()).toContainText("×40");
+  await expect(page.locator("#comparebar").getByRole("button", { name: /^Changed, 40/ })).toBeVisible();
+});
+
+test("picking a change frames it and clouds it", async ({ page }) => {
+  await openDoc(page, edited());
+  await stubPicker(page, PLATE);
+  await openCompare(page);
+
+  const before = await page.evaluate(() => {
+    const v = (window as unknown as { __app: Record<string, any> }).__app.view;
+    return { scale: v.scale, tx: v.tx };
+  });
+  await page.locator("#comparelist").getByRole("listitem").first().click();
+  const after = await page.evaluate(() => {
+    const app = (window as unknown as { __app: Record<string, any> }).__app;
+    return {
+      scale: app.view.scale,
+      tx: app.view.tx,
+      focused: [...(app.renderer.diff.focused as Set<string>)],
+      focusIndex: app.compare.focus,
+    };
+  });
+  expect(after.focused.length).toBeGreaterThan(0);
+  expect(after.focusIndex).toBe(0);
+  // It actually went and looked — the view is not where it was.
+  expect(after.scale !== before.scale || after.tx !== before.tx).toBe(true);
+});
+
+test("the navigator steps through every change and wraps", async ({ page }) => {
+  await openDoc(page, edited());
+  await stubPicker(page, PLATE);
+  await openCompare(page);
+
+  const bar = page.locator("#comparebar");
+  const next = bar.getByRole("button", { name: "Next change" });
+  const prev = bar.getByRole("button", { name: "Previous change" });
+
+  await next.click();
+  await expect(bar.locator(".cmp-pos")).toHaveText("1 / 2");
+  await next.click();
+  await expect(bar.locator(".cmp-pos")).toHaveText("2 / 2");
+  await next.click(); // wraps
+  await expect(bar.locator(".cmp-pos")).toHaveText("1 / 2");
+
+  // Stepping back from the first change reaches the LAST one, not the one
+  // before it — the wrap that arithmetic on an unset index gets wrong.
+  await prev.click();
+  await expect(bar.locator(".cmp-pos")).toHaveText("2 / 2");
+});
+
+test("a change with no geometry is listed but cannot be stepped onto", async ({ page }) => {
+  // Same design, different stock thickness: nothing to draw, everything to say.
+  const thicker = JSON.parse(PLATE) as Record<string, unknown>;
+  thicker.stockThickness = 25;
+  await openDoc(page, JSON.stringify(thicker));
+  await stubPicker(page, PLATE);
+  await openCompare(page);
+
+  const list = page.locator("#comparelist");
+  await expect(list).toContainText("Not on the canvas");
+  await expect(list).toContainText("stockThickness");
+  const row = list.getByRole("listitem").first();
+  await expect(row).toBeDisabled();
+  // No geometry changed, so there is nowhere to fly to and the navigator is not
+  // offered at all — arrows that do nothing when clicked read as broken.
+  await expect(page.locator("#comparebar").locator(".cmp-nav")).toHaveCount(0);
+});
