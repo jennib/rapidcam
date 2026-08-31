@@ -206,3 +206,29 @@ test("entity order follows the after-file's draw order, unsorted", () => {
   const b = doc([circle("z", 1, 9), circle("m", 2, 9)]);
   expect(diffRcam(a, b).entities.map((e) => e.id)).toEqual(["z", "m"]);
 });
+
+/**
+ * `RcamFile.name` is not a design field — it is the filename the document was
+ * last saved under (`serializeDoc(doc, currentFileName)` at every save site).
+ * Comparing two files therefore always found it different, because having
+ * different names is what makes them two files. Every compare between
+ * `part-v1.rcam` and `part-v2.rcam` opened with "1 change outside the drawing"
+ * and a row saying so, before the user had looked at anything real.
+ */
+test("the document name is not a design change", () => {
+  const a = doc([circle("c1", 10, 10)], { name: "mergetest1" } as Partial<RcamFile>);
+  const b = doc([circle("c1", 10, 10)], { name: "mergetest2" } as Partial<RcamFile>);
+  const d = diffRcam(a, b);
+  expect(d.entities).toEqual([]);
+  expect(d.other).toEqual([]);
+});
+
+test("...but a real document-level change is still reported", () => {
+  // The positive control: dropping `name` must not have dropped the SCALARS
+  // walk with it.
+  const a = doc([circle("c1", 10, 10)], { name: "x", stockThickness: 12 } as Partial<RcamFile>);
+  const b = doc([circle("c1", 10, 10)], { name: "y", stockThickness: 18 } as Partial<RcamFile>);
+  expect(diffRcam(a, b).other).toMatchObject([
+    { collection: "document", id: "stockThickness", cls: "changed" },
+  ]);
+});
