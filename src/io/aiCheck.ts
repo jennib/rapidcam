@@ -15,14 +15,17 @@
  */
 
 import { postPrograms } from "../cam/postPrograms";
+import { validateExpr } from "../core/expr";
 import { validateBlockTree } from "../model/blockTree";
 import {
+  builtinContext,
   CADDocument,
   entityToSnapshot,
   ORIGIN_ENTITY_ID,
   STOCK_ENTITY_ID,
 } from "../model/document";
 import { baseAnchorKey, RasterImageEntity } from "../model/entities";
+import { varMap } from "../model/variables";
 import { solve } from "../solver/solver";
 import { applyFile, normalizeRcam, type RcamFile } from "./fileio";
 
@@ -263,6 +266,60 @@ function refIssues(file: RcamFile): AiIssue[] {
   return issues;
 }
 
+/**
+ * Formulas that name something the document cannot resolve.
+ *
+ * A dimension driven by `pcd / 2` where no `pcd` exists does not fail loudly:
+ * `evaluateAll` calls `evalExpr`, gets null back, and leaves the dimension at
+ * whatever value it last held. The design still opens, still cuts, and is no
+ * longer parametric — editing the variable it was supposed to follow does
+ * nothing. Silence is the whole problem.
+ *
+ * Renaming a variable IN THE APP rewrites its users (see `renameVariable`), so
+ * this is not about that. It is about a file that ARRIVES holding a broken
+ * reference: hand-authored, written by an assistant, or merged — one branch
+ * renames a variable and updates its own formulas while the other adds a new
+ * formula using the old name, and neither side is wrong on its own.
+ *
+ * The map is built by `varMap` with `builtinContext`, the same pair the
+ * evaluator uses, because a checker with its own idea of which names exist
+ * reports `stock` as undefined and is worse than no check at all.
+ */
+function exprIssues(doc: CADDocument): AiIssue[] {
+  const issues: AiIssue[] = [];
+  const vars = varMap(doc.variables, builtinContext(doc));
+
+  const check = (what: string, expr: string | undefined) => {
+    if (!expr || expr.trim() === "") return;
+    const err = validateExpr(expr, vars);
+    if (err) {
+      issues.push({
+        severity: "error",
+        check: "refs",
+        message: `${what} formula "${expr}" cannot be resolved: ${err.toLowerCase()} — the value is left at whatever it last held, so the design stops following it`,
+      });
+    }
+  };
+
+  // `variables[].expr` is deliberately NOT checked here: it has a different,
+  // unit-aware grammar ("50mm", "1/2in") that this parser rejects, and
+  // `evaluateVariables` owns it. Everything below is a plain expression
+  // evaluated with `evalExpr`, so this parser is the right one to ask.
+  for (const d of doc.dimensions) check(`dimension "${d.id}"`, d.expr);
+  for (const b of doc.bindings) check(`binding on "${b.entityId}.${b.scalarKey}"`, b.expr);
+  for (const op of doc.operations) {
+    for (const [key, expr] of Object.entries(op.paramExprs ?? {})) {
+      check(`operation "${op.id}" ${key}`, expr);
+    }
+  }
+  for (const f of doc.features) {
+    for (const [key, expr] of Object.entries(f.paramExprs ?? {})) {
+      check(`feature "${f.id}" ${key}`, expr);
+    }
+  }
+  return issues;
+}
+
 function boundsIssues(doc: CADDocument): AiIssue[] {
   const eps = 1e-6;
   const outside: string[] = [];
@@ -447,6 +504,7 @@ export function checkRcamText(text: string, validateSchema?: SchemaValidator): A
     });
   }
 
+  issues.push(...exprIssues(doc));
   issues.push(...boundsIssues(doc));
   issues.push(...toolpathIssues(doc));
 

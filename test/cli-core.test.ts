@@ -190,3 +190,72 @@ describe("merge, then check what came out", () => {
     expect(again.text).toBe(out.text);
   });
 });
+
+// A formula naming a variable that is not there does not fail loudly: evalExpr
+// returns null and the dimension keeps whatever value it last held. The design
+// opens, cuts, and has quietly stopped being parametric.
+describe("formulas that cannot be resolved", () => {
+  const doc = (over: Record<string, unknown> = {}) =>
+    JSON.stringify(
+      {
+        version: 3, name: "v", canvas: { width: 100, height: 100 }, displayUnit: "mm",
+        layers: [{ id: "layer-0", name: "D", color: "#fff", visible: true, locked: false }],
+        activeLayerId: "layer-0",
+        entities: [
+          { type: "line", id: "e1", a: { x: 10, y: 10 }, b: { x: 60, y: 10 }, layerId: "layer-0" },
+        ],
+        constraints: [], dimensions: [], variables: [], ...over,
+      },
+      null,
+      2,
+    );
+
+  const dim = (expr: string) => ({
+    id: "d1", type: "horizontal",
+    points: [{ entityId: "e1", key: "a" }, { entityId: "e1", key: "b" }],
+    entities: [], value: 50, driving: true, offset: -8, expr,
+  });
+  const width = { id: "v1", name: "width", expr: "50", value: 50 };
+
+  it("a formula naming a real variable is clean, and a built-in keyword is too", () => {
+    // The control, and it is load-bearing twice over: it proves the check can
+    // pass, and that the map really carries the built-ins. A checker with its
+    // own idea of which names exist reports `stock` as undefined.
+    expect(validateRcamText(doc({ variables: [width], dimensions: [dim("width / 2")] })).issues)
+      .toEqual([]);
+    expect(validateRcamText(doc({ dimensions: [dim("stock * 2")] })).issues).toEqual([]);
+  });
+
+  it("a formula naming a variable that is not there is an error", () => {
+    const r = validateRcamText(doc({ variables: [width], dimensions: [dim("pcd / 2")] }));
+    expect(r.ok).toBe(false);
+    const refs = r.issues.filter((i) => i.check === "refs");
+    expect(refs).toHaveLength(1);
+    expect(refs[0].message).toContain("pcd / 2");
+  });
+
+  it("a variable's own expr is left alone — it has a unit-aware grammar", () => {
+    // "1/2in" and "50mm" are legal there and this parser rejects them, so
+    // checking them here would fail every file that uses a plain length.
+    const r = validateRcamText(doc({ variables: [{ id: "v1", name: "w", expr: "1/2in", value: 12.7 }] }));
+    expect(r.issues).toEqual([]);
+  });
+
+  it("catches the merge that breaks a formula neither side broke", () => {
+    // One branch renames `pcd` to `boltCircle`, rewriting its own users as the
+    // app does. The other adds a NEW dimension driven by `pcd`. Neither side is
+    // wrong; the merge is structurally clean; the result names a variable that
+    // does not exist.
+    const base = doc({ variables: [{ id: "v1", name: "pcd", expr: "80", value: 80 }] });
+    const ours = doc({ variables: [{ id: "v1", name: "boltCircle", expr: "80", value: 80 }] });
+    const theirs = doc({
+      variables: [{ id: "v1", name: "pcd", expr: "80", value: 80 }],
+      dimensions: [dim("pcd / 2")],
+    });
+
+    const out = mergeRcamText(base, ours, theirs);
+    expect(out.conflicts, "structurally there is nothing to disagree about").toEqual([]);
+    expect(out.check.issues.some((i) => i.check === "refs" && i.message.includes("pcd"))).toBe(true);
+    expect(out.ok).toBe(false);
+  });
+});
