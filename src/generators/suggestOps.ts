@@ -20,7 +20,7 @@ import type { CADDocument } from "../model/document";
 import { type CAMOperation, DEFAULTS } from "../cam/types";
 import { refsFromSeeds, seedsFromEntityIds } from "../cam/regions";
 import { tabWidthFor } from "../cam/tabs";
-import { nextId } from "../model/ids";
+import { uniqueId } from "../model/ids";
 import type { OpSuggestion, Sketch } from "./sketch";
 
 /** Depth in mm: explicit value, or "through" = the full stock thickness (the
@@ -62,7 +62,7 @@ export type OpSpec = Omit<OpSuggestion, "targets">;
 
 function baseOp(doc: CADDocument, spec: OpSpec, entityIds: string[]): CAMOperation {
   return {
-    id: nextId("cam"),
+    id: uniqueId("cam"),
     name: spec.name,
     type: "profile",
     entityIds,

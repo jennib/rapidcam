@@ -1,5 +1,5 @@
 import type { CADDocument, LayerDef } from "../model/document";
-import { nextId } from "../model/ids";
+import { uniqueId } from "../model/ids";
 import { confirmDialog } from "./modal";
 import { DEFAULTS, getAssociatedOperations, type LaserJobKind } from "../cam/types";
 import { JOB_KIND_LABELS } from "../cam/laserJob";
@@ -59,7 +59,7 @@ export class LayersBar {
     addBtn.onclick = () => {
       this.pushHistory();
       const newLayer: LayerDef = {
-        id: nextId("layer"),
+        id: uniqueId("layer"),
         name: `Layer ${this.doc.layers.length + 1}`,
         color: "#10b981", // default new layer color (emerald)
         visible: true,

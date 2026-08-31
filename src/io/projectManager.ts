@@ -26,7 +26,7 @@ import {
 } from "../model/document";
 import { PolylineEntity, RasterImageEntity, TextEntity } from "../model/entities";
 import { History } from "../model/history";
-import { nextId } from "../model/ids";
+import { uniqueId } from "../model/ids";
 import { copyToClipboard } from "../ui/clipboard";
 import { showError } from "../ui/errorNotice";
 import { openImageAdjustDialog } from "../ui/imageAdjustDialog";
@@ -1020,7 +1020,7 @@ export class ProjectManager {
     // Group the surviving imported geometry so it moves as one unit.
     if (survivors.length >= 2) {
       this.doc.groups.push({
-        id: nextId("grp"),
+        id: uniqueId("grp"),
         name: file.name.replace(/\.dxf$/i, ""),
         entityIds: survivors.map((e) => e.id),
       });
@@ -1103,7 +1103,7 @@ export class ProjectManager {
 
     if (entities.length >= 2) {
       const group = {
-        id: nextId("grp"),
+        id: uniqueId("grp"),
         name: "",
         entityIds: entities.map((e) => e.id),
       };

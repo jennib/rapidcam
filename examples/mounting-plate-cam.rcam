@@ -26,7 +26,6 @@
   "entities": [
     {
       "type": "rectangle",
-      "id": "ent1",
       "p0": {
         "x": 25,
         "y": 25
@@ -35,12 +34,12 @@
         "x": 145,
         "y": 105
       },
+      "id": "ent1",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "line",
-      "id": "ent2",
       "a": {
         "x": 85,
         "y": 25
@@ -49,12 +48,12 @@
         "x": 85,
         "y": 105
       },
+      "id": "ent2",
       "isConstruction": true,
       "layerId": "layer-0"
     },
     {
       "type": "line",
-      "id": "ent3",
       "a": {
         "x": 25,
         "y": 65
@@ -63,50 +62,51 @@
         "x": 145,
         "y": 65
       },
+      "id": "ent3",
       "isConstruction": true,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
+      "center": {
+        "x": 40,
+        "y": 40
+      },
+      "radius": 4,
       "id": "ent4",
-      "center": {
-        "x": 40,
-        "y": 40
-      },
-      "radius": 4,
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
+      "center": {
+        "x": 130,
+        "y": 40
+      },
+      "radius": 4,
       "id": "ent5",
-      "center": {
-        "x": 130,
-        "y": 40
-      },
-      "radius": 4,
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "ent6",
       "center": {
         "x": 130,
         "y": 90
       },
       "radius": 4,
+      "id": "ent6",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "ent7",
       "center": {
         "x": 40,
         "y": 90
       },
       "radius": 4,
+      "id": "ent7",
       "isConstruction": false,
       "layerId": "layer-0"
     }

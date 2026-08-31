@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { postRcamText, validateRcamText } from "../cli/core";
+import { mergeRcamText, postRcamText, validateRcamText } from "../cli/core";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const examplesDir = join(here, "..", "examples");
@@ -24,12 +24,15 @@ const examples = readdirSync(examplesDir).filter((f) => f.endsWith(".rcam"));
  * pausing on the tool-change comment.
  * Pinned 1:1 so a NEW finding on any example still fails the build.
  */
-const knownLint: Record<string, RegExp[]> = {
-  "box-joint-tab-slot.rcam": [/outside the stock/],
-  "enclosure-lid.rcam": [/below the stock bottom/],
-  "mounting-plate-cam.rcam": [/below the stock bottom/, /manual tool change/],
-  "rotary-spiral-dowel.rcam": [/manual tool change/],
-  "vcarve-sign.rcam": [/manual tool change/],
+const knownLint: Record<string, [check: string, message: RegExp][]> = {
+  "box-joint-tab-slot.rcam": [["lint", /outside the stock/]],
+  "enclosure-lid.rcam": [["lint", /below the stock bottom/]],
+  "mounting-plate-cam.rcam": [
+    ["lint", /below the stock bottom/],
+    ["lint", /manual tool change/],
+  ],
+  "rotary-spiral-dowel.rcam": [["lint", /manual tool change/]],
+  "vcarve-sign.rcam": [["lint", /manual tool change/]],
 };
 
 describe("headless core over the bundled examples", () => {
@@ -44,8 +47,8 @@ describe("headless core over the bundled examples", () => {
       expect(
         r.issues.map((i) => `${i.check}/${i.severity}`),
         JSON.stringify(r.issues),
-      ).toEqual(expected.map(() => "lint/warning"));
-      for (const [i, re] of expected.entries()) expect(r.issues[i].message, f).toMatch(re);
+      ).toEqual(expected.map(([check]) => `${check}/warning`));
+      for (const [i, [, re]] of expected.entries()) expect(r.issues[i].message, f).toMatch(re);
     });
 
     const hasOps = ((JSON.parse(text).operations as unknown[]) ?? []).length > 0;
@@ -70,5 +73,120 @@ describe("headless core over the bundled examples", () => {
     const noOps = readFileSync(join(examplesDir, "keychain-tag.rcam"), "utf8");
     const stripped = JSON.stringify({ ...JSON.parse(noOps), operations: [] });
     expect(() => postRcamText(stripped, "t")).toThrow(/no CAM operations/);
+  });
+});
+
+// A file whose stored geometry sits away from where its own driving dimensions
+// put it converges perfectly well — the solver just moves it on the way — so a
+// check that only asked "did it converge" called such a file OK. What you saved
+// is then not what gets cut.
+it("validate warns when the stored geometry does not satisfy its own constraints", () => {
+  const base = {
+    version: 3,
+    name: "drifter",
+    canvas: { width: 100, height: 100 },
+    displayUnit: "mm",
+    layers: [{ id: "layer-0", name: "D", color: "#fff", visible: true, locked: false }],
+    activeLayerId: "layer-0",
+    entities: [
+      { type: "line", id: "e1", a: { x: 10, y: 10 }, b: { x: 60, y: 10 }, layerId: "layer-0" },
+    ],
+    constraints: [{ id: "c1", type: "fixedPoint", points: [{ entityId: "e1", key: "a" }], entities: [], params: [10, 10] }],
+    dimensions: [
+      {
+        id: "d1",
+        type: "horizontal",
+        points: [
+          { entityId: "e1", key: "a" },
+          { entityId: "e1", key: "b" },
+        ],
+        entities: [],
+        value: 50,
+        driving: true,
+        offset: -8,
+      },
+    ],
+  };
+
+  // Control: the line IS 50 long, exactly as its driving dimension says.
+  const clean = validateRcamText(JSON.stringify(base));
+  expect(clean.issues.filter((i) => i.check === "solver")).toEqual([]);
+  expect(clean.ok).toBe(true);
+
+  // Now store it 5mm too long. Still converges — the solver pulls it back — but
+  // the file on disk draws something the toolpath will not cut.
+  const drifted = structuredClone(base);
+  drifted.entities[0].b.x = 65;
+  const result = validateRcamText(JSON.stringify(drifted));
+  const solver = result.issues.filter((i) => i.check === "solver");
+  expect(solver).toHaveLength(1);
+  expect(solver[0].severity).toBe("warning");
+  expect(solver[0].message).toContain("5.000 mm");
+  expect(result.ok).toBe(true); // a warning, not an error: the file still loads
+});
+
+// Merging and validating are separate passes on purpose: `mergeRcam` reconciles
+// two documents object by object and cannot see that the RESULT stopped making
+// sense as a design. This is the seam between them.
+describe("merge, then check what came out", () => {
+  const base = {
+    version: 3,
+    name: "m",
+    canvas: { width: 100, height: 100 },
+    displayUnit: "mm",
+    layers: [{ id: "layer-0", name: "D", color: "#fff", visible: true, locked: false }],
+    activeLayerId: "layer-0",
+    entities: [
+      { type: "line", id: "e1", a: { x: 10, y: 10 }, b: { x: 60, y: 10 }, layerId: "layer-0" },
+      { type: "circle", id: "e2", center: { x: 30, y: 40 }, radius: 5, layerId: "layer-0" },
+    ],
+    constraints: [],
+    dimensions: [],
+  };
+  const txt = (o: unknown) => JSON.stringify(o, null, 2);
+
+  it("a clean merge of unrelated additions validates", () => {
+    const ours = structuredClone(base);
+    ours.entities.push({
+      type: "circle", id: "e-ours", center: { x: 80, y: 80 }, radius: 4, layerId: "layer-0",
+    } as never);
+    const theirs = structuredClone(base);
+    theirs.entities.push({
+      type: "circle", id: "e-theirs", center: { x: 20, y: 80 }, radius: 4, layerId: "layer-0",
+    } as never);
+
+    const out = mergeRcamText(txt(base), txt(ours), txt(theirs));
+    expect(out.conflicts).toEqual([]);
+    expect(out.check.issues, JSON.stringify(out.check.issues)).toEqual([]);
+    expect(out.ok).toBe(true);
+    const merged = JSON.parse(out.text);
+    expect(merged.entities.map((e: { id: string }) => e.id)).toEqual([
+      "e1", "e2", "e-ours", "e-theirs",
+    ]);
+  });
+
+  it("a structurally clean merge that breaks the design is caught by the check, not the merge", () => {
+    // One side dimensions the circle. The other deletes it. Neither edit
+    // touches the other's object, so the MERGE has nothing to complain about —
+    // and the result references an entity that is gone.
+    const ours = structuredClone(base);
+    ours.dimensions.push({
+      id: "d1", type: "diameter", points: [], entities: ["e2"],
+      value: 10, driving: true, offset: 2,
+    } as never);
+    const theirs = structuredClone(base);
+    theirs.entities = theirs.entities.filter((e) => e.id !== "e2");
+
+    const out = mergeRcamText(txt(base), txt(ours), txt(theirs));
+    expect(out.conflicts, "the merge itself sees no disagreement").toEqual([]);
+    expect(out.check.ok).toBe(false);
+    expect(out.check.issues.some((i) => i.check === "refs" && i.message.includes("e2"))).toBe(true);
+    expect(out.ok, "so the outcome is only ok when BOTH passes are").toBe(false);
+  });
+
+  it("the merged text is canonical, so re-saving it is a no-op", () => {
+    const out = mergeRcamText(txt(base), txt(base), txt(base));
+    const again = mergeRcamText(out.text, out.text, out.text);
+    expect(again.text).toBe(out.text);
   });
 });

@@ -27,7 +27,7 @@ import { selectionBounds } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
 import type { CADDocument } from "../model/document";
 import type { Entity } from "../model/entities";
-import { nextId } from "../model/ids";
+import { uniqueId } from "../model/ids";
 
 /** What the clipboard needs from the editor around it. */
 export interface ClipboardHost {
@@ -199,7 +199,7 @@ export class Clipboard {
     }
     // Ids first, so a child can name its parent: `parentIdx` is positional
     // precisely because the copy predates them.
-    const ids = groups.map(() => nextId("grp"));
+    const ids = groups.map(() => uniqueId("grp"));
     // Pasting INSIDE Edit Block puts the paste in the block being edited, the
     // same rule as geometry drawn there (AutoCAD BEDIT). Entities that land in a
     // pasted group of their own must not ALSO be listed by the edited block, or

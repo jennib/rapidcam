@@ -307,7 +307,10 @@ export function serializeDoc(
     canvas: { ...doc.canvas },
     displayUnit: doc.displayUnit,
     stockThickness: doc.stockThickness,
-    counter: doc.counter,
+    // Omitted when it is the default. The format says "absent = 1", and every
+    // file shipped in examples/ omits it, so writing it unconditionally made a
+    // first save differ from the committed file by a line nobody had edited.
+    ...(doc.counter !== 1 ? { counter: doc.counter } : {}),
     ...(doc.stockRect ? { stockRect: { ...doc.stockRect } } : {}),
     origin: { x: doc.origin.x, y: doc.origin.y, z: doc.origin.z },
     ...(doc.machineKind !== "mill" ? { machineKind: doc.machineKind } : {}),

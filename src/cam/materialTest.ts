@@ -13,7 +13,7 @@
 
 import { RectEntity, TextEntity, type Entity } from "../model/entities";
 import { defaultFontId } from "../core/fontManager";
-import { nextId } from "../model/ids";
+import { uniqueId } from "../model/ids";
 import { type CAMOperation, DEFAULTS } from "./types";
 
 export interface MaterialTestParams {
@@ -71,7 +71,7 @@ function baseLaserOp(
   passes: number,
 ): CAMOperation {
   return {
-    id: nextId("cam"),
+    id: uniqueId("cam"),
     name,
     type,
     entityIds,

@@ -3,7 +3,7 @@ import { evalExpr, type VarMap } from "../core/expr";
 import type { Unit } from "../core/units";
 import { parseLength } from "../core/units";
 import type { Dimension } from "./dimensions";
-import { nextId } from "./ids";
+import { uniqueId } from "./ids";
 
 export interface Variable {
   id: string;
@@ -17,7 +17,7 @@ export interface Variable {
 
 export function makeVariable(name: string, expr: string, displayUnit: Unit): Variable {
   return {
-    id: nextId("var"),
+    id: uniqueId("var"),
     name,
     expr,
     value: parseLength(expr, displayUnit) ?? 0,

@@ -16,10 +16,44 @@
 
 import { postPrograms } from "../cam/postPrograms";
 import { validateBlockTree } from "../model/blockTree";
-import { CADDocument, ORIGIN_ENTITY_ID, STOCK_ENTITY_ID } from "../model/document";
+import {
+  CADDocument,
+  entityToSnapshot,
+  ORIGIN_ENTITY_ID,
+  STOCK_ENTITY_ID,
+} from "../model/document";
 import { baseAnchorKey, RasterImageEntity } from "../model/entities";
 import { solve } from "../solver/solver";
 import { applyFile, normalizeRcam, type RcamFile } from "./fileio";
+
+
+/**
+ * How far geometry may move under a solve before it is worth reporting. Well
+ * under anything a machine can hold, and well over the ~1e-5 mm a converged
+ * least-squares solve still shifts by when run again — a tolerance set at the
+ * noise floor would fire on every constrained file, and the fix for that is
+ * always to widen it until it means nothing.
+ */
+const DRIFT_TOLERANCE_MM = 0.01;
+
+/** Every number in the document's geometry, in a fixed order for comparison. */
+function geometryNumbers(doc: CADDocument): number[] {
+  const out: number[] = [];
+  const walk = (v: unknown): void => {
+    if (typeof v === "number") out.push(v);
+    else if (Array.isArray(v)) for (const x of v) walk(x);
+    else if (v && typeof v === "object") for (const x of Object.values(v)) walk(x);
+  };
+  walk(doc.entities.map((e) => entityToSnapshot(e)));
+  return out;
+}
+
+function maxDelta(a: number[], b: number[]): number {
+  if (a.length !== b.length) return Number.POSITIVE_INFINITY;
+  let worst = 0;
+  for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs(b[i] - a[i]));
+  return worst;
+}
 
 export interface AiIssue {
   severity: "error" | "warning";
@@ -125,19 +159,30 @@ function refIssues(file: RcamFile): AiIssue[] {
   scanPointRefs("constraint", file.constraints);
   scanPointRefs("dimension", file.dimensions);
 
-  for (const c of (file.constraints ?? []) as { id?: string; entities?: string[] }[]) {
-    for (const ref of c.entities ?? []) {
-      // A "<polylineId>#<vertexId>" segment reference resolves by the polyline id.
-      const id = ref.split("#")[0];
-      if (missing(id)) {
-        issues.push({
-          severity: "error",
-          check: "refs",
-          message: `constraint "${c.id ?? "?"}" references entity "${ref}", which does not exist`,
-        });
+  /**
+   * The `entities` array, which constraints and dimensions BOTH carry. Scanned
+   * through one function for the reason the two point-ref scans already share
+   * one: written out twice, the copies drift, and dimensions went unscanned —
+   * a diameter or radius dimension names its target here and nowhere else, so
+   * deleting the circle left a dangling reference that no check reported.
+   */
+  const scanEntityRefs = (section: string, items: unknown[] | undefined) => {
+    for (const item of (items ?? []) as { id?: string; entities?: string[] }[]) {
+      for (const ref of item.entities ?? []) {
+        // A "<polylineId>#<vertexId>" segment reference resolves by the polyline id.
+        const id = ref.split("#")[0];
+        if (missing(id)) {
+          issues.push({
+            severity: "error",
+            check: "refs",
+            message: `${section} "${item.id ?? "?"}" references entity "${ref}", which does not exist`,
+          });
+        }
       }
     }
-  }
+  };
+  scanEntityRefs("constraint", file.constraints);
+  scanEntityRefs("dimension", file.dimensions);
 
   for (const b of (file.bindings ?? []) as { entityId?: string; scalarKey?: string }[]) {
     if (b.entityId && missing(b.entityId)) {
@@ -372,7 +417,21 @@ export function checkRcamText(text: string, validateSchema?: SchemaValidator): A
   }
 
   try {
+    const before = geometryNumbers(doc);
     const res = solve(doc);
+    // Converging is not the same as being SOLVED. A file whose stored geometry
+    // sits away from where its own driving dimensions put it converges fine —
+    // the solver simply moves it on the way — so the check that only asked
+    // "did it converge" reported OK on a design that visibly jumps the moment
+    // you open it and touch anything. What you saved is then not what you cut.
+    const moved = maxDelta(before, geometryNumbers(doc));
+    if (res.hasConstraints && res.converged && moved > DRIFT_TOLERANCE_MM) {
+      issues.push({
+        severity: "warning",
+        check: "solver",
+        message: `the stored geometry does not satisfy the file's own constraints: solving moves it by up to ${moved.toFixed(3)} mm — open the design, let it solve, and save it back, or the drawing and the toolpath will disagree`,
+      });
+    }
     if (res.hasConstraints && !res.converged) {
       issues.push({
         severity: "error",

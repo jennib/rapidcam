@@ -21,7 +21,7 @@ import {
   TAU,
 } from "../core/geom";
 import { add, clone, dist, mid, sub, type Vec2 } from "../core/vec2";
-import { nextId } from "./ids";
+import { uniqueId } from "./ids";
 
 export type EntityId = string;
 export type EntityType =
@@ -347,7 +347,7 @@ export abstract class Entity {
   fixtureHeight?: number;
 
   constructor(id?: EntityId) {
-    this.id = id ?? nextId("ent");
+    this.id = id ?? uniqueId("ent");
   }
 
   /**
@@ -1197,8 +1197,6 @@ export class PolylineEntity extends Entity {
    * `v1`,… — resolve unchanged; new vertices get fresh, never-reused ids.
    */
   vertexIds: string[];
-  /** Monotonic source of fresh vertex ids; always past every existing numeric id. */
-  private nextVid: number;
   /** Present only while this closed polyline is still a pristine regular polygon. */
   polygon?: PolygonParams;
   /**
@@ -1236,15 +1234,23 @@ export class PolylineEntity extends Entity {
       vertexIds && vertexIds.length === this.points.length
         ? [...vertexIds]
         : this.points.map((_, i) => String(i));
-    this.nextVid = this.vertexIds.reduce((m, v) => {
-      const n = Number(v);
-      return Number.isFinite(n) && n + 1 > m ? n + 1 : m;
-    }, 0);
   }
 
-  /** Mint a vertex id guaranteed not to collide with any current or past one. */
+  /**
+   * Mint a vertex id that cannot collide with any other — in this polyline, in
+   * this document, or in a copy of this file someone else is editing.
+   *
+   * A per-polyline counter is not enough, and the reason is the merge: two
+   * people chamfering DIFFERENT corners of the same polyline on two branches
+   * both mint "4", and the merged file then has two vertices called 4 with
+   * every `v4` key and every `cornerRadii` entry ambiguous between them. So the
+   * fresh ids are timestamp+random. The DEFAULTS are deliberately not — a
+   * vertex the file was authored with keeps its index-string id, which is the
+   * same id on both branches because it is the same physical vertex, and which
+   * keeps legacy `v0`/`v1` keys resolving.
+   */
   private mintVertexId(): string {
-    return String(this.nextVid++);
+    return uniqueId();
   }
 
   /**
@@ -1256,7 +1262,6 @@ export class PolylineEntity extends Entity {
   replaceAllPoints(points: Vec2[]): void {
     this.points = points.map(clone);
     this.vertexIds = this.points.map((_, i) => String(i));
-    this.nextVid = this.points.length;
     // Ids are reset, so nothing a corner was keyed to still exists.
     this.cornerRadii.clear();
   }

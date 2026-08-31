@@ -14,7 +14,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { buildErrorReport } from "../src/io/aiCheck";
-import { postRcamText, validateRcamText } from "./core";
+import { mergeRcamText, postRcamText, validateRcamText } from "./core";
 
 const USAGE = `RapidCAM CLI
 
@@ -24,6 +24,13 @@ Usage:
   rapidcam render <file.rcam> [-o <png>]   render the design to a PNG (headless Chromium)
   rapidcam open <file.rcam> [--url <base>] validate, then open the design in the browser
                                            (share-link URL; default base https://rapidcam.app/)
+  rapidcam merge <base> <ours> <theirs> [-o <out>]
+                                           three-way merge two edited designs, keyed by id
+                                           rather than by line. Writes over <ours> unless -o
+                                           is given, and exits non-zero on a conflict — the
+                                           contract a git merge driver needs. To install:
+                                             git config merge.rcam.driver "npx tsx <repo>/cli/rapidcam.ts merge %O %A %B"
+                                             echo "*.rcam merge=rcam" >> .gitattributes
   rapidcam decode "<share-url>" [-o <out.rcam>]
                                            turn a share link (File > Copy Share Link) back into
                                            .rcam JSON — quote the URL so the shell keeps the #…
@@ -102,6 +109,43 @@ async function main(): Promise<number> {
         return 1;
       }
       return 0;
+    }
+
+    case "merge": {
+      const [oursPath, theirsPath] = rest;
+      if (!oursPath || !theirsPath) {
+        console.error(`merge needs <base> <ours> <theirs>
+
+${USAGE}`);
+        return 2;
+      }
+      // Git hands the driver the ancestor, our side and their side, and expects
+      // the result written over OUR path (%A). -o exists so the same command is
+      // testable, and usable by hand, without clobbering an input.
+      const outPath = resolve(argValue(rest, "-o") ?? oursPath);
+      let outcome: ReturnType<typeof mergeRcamText>;
+      try {
+        outcome = mergeRcamText(readInput(target), readInput(oursPath), readInput(theirsPath));
+      } catch (e) {
+        console.error(`merge failed: ${(e as Error).message}`);
+        return 1;
+      }
+      // Written even when conflicted: the result is a complete, loadable design
+      // with our side kept wherever the two disagreed, so it can be opened and
+      // looked at. A file of conflict markers would not even parse.
+      writeFileSync(outPath, outcome.text);
+      console.log(`wrote ${outPath}`);
+      for (const c of outcome.conflicts) console.log(`  ✗ ${c.where}: ${c.reason}`);
+      for (const i of outcome.check.issues) console.log(`  ${i.severity === "error" ? "✗" : "⚠"} [${i.check}] ${i.message}`);
+      if (outcome.ok) {
+        console.log("merged cleanly.");
+        return 0;
+      }
+      console.error(
+        `
+${outcome.conflicts.length} conflict${outcome.conflicts.length === 1 ? "" : "s"} — review ${basename(outPath)} before committing.`,
+      );
+      return 1;
     }
 
     case "render": {

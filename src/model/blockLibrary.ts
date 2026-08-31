@@ -32,7 +32,7 @@ import {
   type GroupDef,
 } from "./document";
 import type { Entity } from "./entities";
-import { nextId } from "./ids";
+import { uniqueId } from "./ids";
 
 const STORAGE_KEY = StorageKeys.blockLibrary;
 
@@ -54,22 +54,23 @@ export interface BlockDef {
 }
 
 function newBlockId(): string {
-  return `blklib-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  return uniqueId("blklib");
 }
 
 /**
  * An id for a definition that will live in the LIBRARY, i.e. outside any one
  * document.
  *
- * `nextId("bdef")` is document-scoped ("bdef1", "bdef2", ...), which is correct
- * for a definition minted inside a document and wrong for one that travels: two
- * documents each saving a nested block both mint `bdef1`, and inserting both
- * into a third document makes `findOrAddDefinition` match on the id and silently
- * hand the second insert the FIRST one's geometry. Same reason `newBlockId` is
- * timestamp+random rather than a counter.
+ * This was once the only `bdef` id that had to be globally unique, because a
+ * counter (`bdef1`, `bdef2`, ...) collides the moment two documents meet: both
+ * mint `bdef1`, and inserting both into a third makes `findOrAddDefinition`
+ * match on the id and silently hand the second insert the FIRST one's geometry.
+ * The document-scoped mint below now uses {@link uniqueId} too — a `.rcam` is
+ * itself something that travels — so the two agree; kept as its own function
+ * because "the id for a LIBRARY definition" is still a distinct thing to name.
  */
 function newDefinitionId(): string {
-  return `bdef-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  return uniqueId("bdef");
 }
 
 /** Every saved block, most recently saved last. Never throws. */
@@ -248,7 +249,7 @@ export function materializeMembers(
     // fresh id there silently cut every toolpath, constraint and dimension bound
     // to them (see rematerializeInstances). Indexed against `entities`, not
     // `out`, so a snapshot that fails to revive cannot shift the mapping.
-    const e = entityFromSnapshot(es, reuseIds?.[i] ?? nextId("ent"));
+    const e = entityFromSnapshot(es, reuseIds?.[i] ?? uniqueId("ent"));
     if (!e) continue;
     out.push(e);
   }
@@ -322,7 +323,7 @@ export function insertBlockAsGroup(
       if (p) p.entityIds = p.entityIds.filter((id) => !ids.has(id));
     }
     doc.groups.push({
-      id: nextId("blk"),
+      id: uniqueId("grp"),
       name: def.name,
       entityIds: entities.map((e) => e.id),
       ...(parent ? { parentGroupId: parent } : {}),
@@ -386,7 +387,7 @@ export function insertLinkedBlock(
   if (parent?.definitionId && wouldCycle(doc, parent.definitionId, libDef.id)) return [];
   const def = findOrAddDefinition(doc, libDef);
   const { entities, groups } = materializeDefinitionTree(doc, def, opts, {
-    groupId: nextId("blk"),
+    groupId: uniqueId("grp"),
     name: def.name,
     ...(parent ? { parentGroupId: parent.id } : {}),
   });
@@ -480,7 +481,7 @@ export function materializeDefinitionTree(
         scale: scale * (ref.scale ?? 1),
       },
       {
-        groupId: childReuse?.groupId ?? nextId("blk"),
+        groupId: childReuse?.groupId ?? uniqueId("grp"),
         name: ref.name ?? childDef.name,
         parentGroupId: spec.groupId,
       },
@@ -556,7 +557,7 @@ function definitionForChild(
     return wouldCycle(doc, parentDefId, existing.id) ? null : existing;
   }
   const def: BlockDefinition = {
-    id: nextId("bdef"),
+    id: uniqueId("bdef"),
     name: child.name || "Block",
     entities: [],
   };

@@ -1,0 +1,84 @@
+# Keeping designs in git
+
+A `.rcam` file is plain, pretty-printed JSON, so git can store and diff it
+without help. Merging is the part that needs help, and this is how to set it up.
+
+## Why the default merge is not enough
+
+Git merges by line. A design is not lines — it is a set of objects that happen
+to be written down in an order.
+
+Two people each adding a shape both append to the end of the `entities` array,
+so both write to the same lines, and git conflicts **every time**, on edits that
+have nothing to do with each other. Measured on a real design before the merge
+driver existed:
+
+| what the two branches did | plain `git merge` |
+| --- | --- |
+| each added a different entity | **conflict** |
+| each edited a different entity | clean |
+| each edited a different field of one entity | clean |
+| each edited 40-circle patterns at adjacent indices | clean |
+
+The conflicts are the wrong ones, and the clean merges are luck: nothing
+guarantees that two hunks of coordinates git spliced together describe a shape
+either person drew.
+
+## Installing the merge driver
+
+RapidCAM ships a three-way merge that works on objects instead of lines. Two
+commands, in the repository holding your designs:
+
+```sh
+git config merge.rcam.name "RapidCAM .rcam merge"
+git config merge.rcam.driver "npx tsx /path/to/rapidcam/cli/rapidcam.ts merge %O %A %B"
+echo "*.rcam merge=rcam" >> .gitattributes
+```
+
+Commit the `.gitattributes` file — it travels with the repository, so everyone
+who clones it gets the same behaviour once they have run the two `git config`
+lines. (Git deliberately does not let a repository configure a driver command
+for you: it would be arbitrary code execution on clone.)
+
+With it installed, all four rows above merge cleanly and correctly.
+
+## What still conflicts, and why that is right
+
+The driver disagrees only when the two sides actually set the **same field** to
+**different values**:
+
+- both moved the same corner of the same rectangle
+- one deleted a shape the other edited (kept, not dropped — deleting it again is
+  one click, redrawing it is not)
+- both minted the same id for different objects, which should be impossible now
+  that ids carry a timestamp and a random suffix
+
+On a conflict the driver still writes a **complete, loadable design**, keeping
+your side wherever the two disagreed, and exits non-zero so git marks the file
+unmerged. Open it, fix the handful of places it names, and commit. There are no
+conflict markers in the file, because a `.rcam` full of `<<<<<<<` would not
+parse and could not be opened at all.
+
+## Two things a merge cannot decide
+
+Structure and meaning are different questions, so the driver runs the same check
+as `rapidcam validate` on the result and reports what it finds:
+
+- **A reference to something the other side deleted.** You dimension a circle;
+  a colleague deletes it. Neither edit touches the other's object, so there is
+  nothing for the merge to disagree about — and the result names an entity that
+  is gone.
+- **Two variables with the same name.** Expressions reference a variable *by
+  name*, so unique ids do not help: both variables are kept, the merge is clean,
+  and every formula using that name is now ambiguous. Rename one.
+
+## Working with designs in a repository
+
+- **Save before you commit.** Opening a design and saving it produces the same
+  bytes as long as nothing changed, so a diff shows only what you actually
+  edited. Text designs are the exception — the first save embeds the font.
+- **`rapidcam validate <file>` in a pre-commit hook** catches a design whose
+  stored geometry no longer satisfies its own dimensions, which is a change you
+  will otherwise notice as the drawing jumping when someone opens it.
+- **Review the diff, not the file.** Coordinates are stored to full precision;
+  a change of a few microns is the solver settling, not someone moving a wall.

@@ -39,7 +39,7 @@ import {
   type RectEntity,
   TextEntity,
 } from "../model/entities";
-import { nextId } from "../model/ids";
+import { uniqueId } from "../model/ids";
 import { type Variable, varMap } from "../model/variables";
 import type { PreviewShape } from "../view/overlay";
 import { ContextMenu, type ContextMenuEntry } from "./contextMenu";
@@ -408,7 +408,7 @@ export class PropertiesBar {
       if (expr) {
         if (existing) existing.expr = expr;
         else
-          this.doc.bindings.push({ id: nextId("bind"), entityId: entity.id, scalarKey: key, expr });
+          this.doc.bindings.push({ id: uniqueId("bind"), entityId: entity.id, scalarKey: key, expr });
       } else {
         if (existing) this.doc.bindings = this.doc.bindings.filter((b) => b !== existing);
         entity.setScalar(key, value);
@@ -956,7 +956,7 @@ export class PropertiesBar {
         if (existing) existing.expr = raw;
         else
           this.doc.bindings.push({
-            id: nextId("bind"),
+            id: uniqueId("bind"),
             entityId,
             scalarKey,
             expr: raw,
@@ -2120,7 +2120,7 @@ export class PropertiesBar {
       if (!bounds) return;
       this.pushHistory();
       this.doc.groups.push({
-        id: nextId("blk"),
+        id: uniqueId("grp"),
         name: "",
         entityIds: this.doc.selected.map((e) => e.id),
         rigid: true,

@@ -26,7 +26,6 @@
   "entities": [
     {
       "type": "rectangle",
-      "id": "ent1",
       "p0": {
         "x": 30,
         "y": 30
@@ -35,12 +34,12 @@
         "x": 190,
         "y": 90
       },
+      "id": "ent1",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "text",
-      "id": "ent2",
       "text": "SHOP",
       "fontId": "roboto-bold",
       "sizeMM": 28,
@@ -49,6 +48,7 @@
         "y": 50
       },
       "angle": 0,
+      "id": "ent2",
       "isConstruction": false,
       "layerId": "layer-0"
     }

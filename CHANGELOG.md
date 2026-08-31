@@ -154,7 +154,74 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   preview, variables in every field, mirroring, and a gap you can set directly.
   Copies already made by an array are ordinary geometry and are untouched.
 
+### Added
+
+- **Designs can be kept in git, and merged.** `rapidcam merge <base> <ours>
+  <theirs>` is a three-way merge for `.rcam` files, installable as a git merge
+  driver (`docs/version-control.md` has the two commands). Git merges by line,
+  and a design is not lines: two people each adding a shape both append to the
+  end of `entities`, write to the same lines, and conflict every time — on edits
+  with nothing to do with each other. This merges by identity instead, keyed by
+  the ids that are now globally unique, and disagrees only where the two sides
+  set the same field to different values. It goes down to the field, not just
+  the object, so two people moving different corners of one rectangle is not a
+  conflict — git's text merge handles that case, and a driver that replaces it
+  must not lose to it.
+
+  On a conflict it still writes a complete, loadable design with your side kept,
+  and exits non-zero so git marks the file unmerged: a `.rcam` full of conflict
+  markers would not parse, so there would be nothing to open. It then runs the
+  same checks as `validate` on the result, because merging cleanly and still
+  making sense are different questions — a dimension you added can reference a
+  circle the other side deleted, and neither edit touches the other's object.
+
 ### Fixed
+
+- **A dimension's reference to its entity is now checked.** `constraints` and
+  `dimensions` both carry an `entities` array, and only the constraints one was
+  scanned. A diameter or radius dimension names its target there and nowhere
+  else, so deleting the circle left a dangling reference that validate reported
+  as clean. Both are now scanned by one function rather than two copies.
+
+- **A saved file is now stable byte-for-byte, so version control can see what
+  actually changed.** Opening a design and saving it back rewrote lines nobody
+  had edited: the serial `counter` was written even at its default of 1, which
+  the format says to omit, and the bundled examples were stored with a key order
+  the app itself does not write. Every one of those lines is a merge conflict
+  waiting to happen on a change that never occurred. `counter` is now omitted at
+  its default, the examples are stored as the app writes them, and both
+  properties are pinned by tests over every example — a load/save round-trip is
+  byte-identical, and so is a second pass over the result.
+
+- **`validate` now catches a design whose geometry disagrees with its own
+  dimensions.** The solver check asked only whether the constraints converged. A
+  file whose stored geometry sits away from where its driving dimensions put it
+  converges perfectly well — the solver simply moves it on the way — so such a
+  file was reported OK, and then jumped the moment it was opened and touched.
+  What you saved was not what would be cut. Drift over 0.01 mm is now a warning
+  naming the distance. It found one, and it is fixed: `keychain-tag.rcam`
+  dimensions the tag to the ink width of the word "NAME" and had been authored
+  against a width Roboto does not render, so opening it moved the text 2.5 mm.
+  Its geometry is now stored solved and rounded to 0.1 micron — rounded because
+  saving raw solver output would replace clean integers with 17-digit floats and
+  nudge a point off the coordinates its `fixedPoint` constraint pins it to.
+
+- **Ids in a saved file are now globally unique, so two copies of a design can
+  be merged.** Every id a `.rcam` persists — entities, constraints, dimensions,
+  variables, bindings, patterns, operations, layers, groups, features, block
+  definitions, and a polyline's minted vertex ids — came from a per-document
+  counter. Counters are unique inside one document and collide the moment two
+  meet: two people editing copies of one design both mint `ent8` for different
+  shapes, and combining the files fuses them into one — silently wrong geometry
+  rather than a conflict anyone can see. The same fault sat one level down,
+  where chamfering different corners of one polyline on each side minted `"4"`
+  twice and left every `v4` reference ambiguous. Minted ids now carry a
+  timestamp and a random suffix, the form the block library already used for the
+  ids that escape into it. Ids already in a file are untouched and still load,
+  as does any id you author by hand; a polyline's original vertices keep their
+  index-string ids, which are the same on both sides because they are the same
+  physical vertex. The three prefixes that all fed `groups` (`grp`, `group`,
+  `blk`, across ten call sites) are now one.
 
 - **Flipping a selection now moves points with it.** Mirror and Flip walked every
   entity type except a bare point, and had no fallback — so a point sat perfectly

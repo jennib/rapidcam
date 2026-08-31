@@ -26,7 +26,6 @@
   "entities": [
     {
       "type": "polyline",
-      "id": "ent1",
       "points": [
         {
           "x": 20,
@@ -62,6 +61,7 @@
         "5"
       ],
       "closed": true,
+      "id": "ent1",
       "isConstruction": false,
       "layerId": "layer-0"
     }

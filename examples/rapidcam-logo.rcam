@@ -26,40 +26,39 @@
   "entities": [
     {
       "type": "circle",
-      "id": "ring",
       "center": {
         "x": 96,
         "y": 96
       },
       "radius": 60,
+      "id": "ring",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "innerRing",
       "center": {
         "x": 96,
         "y": 96
       },
       "radius": 40,
+      "id": "innerRing",
       "isConstruction": true,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "hub",
       "center": {
         "x": 96,
         "y": 96
       },
       "radius": 7,
+      "id": "hub",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "line",
-      "id": "crossTop",
       "a": {
         "x": 96,
         "y": 140
@@ -68,12 +67,12 @@
         "x": 96,
         "y": 174
       },
+      "id": "crossTop",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "line",
-      "id": "crossBottom",
       "a": {
         "x": 96,
         "y": 18
@@ -82,12 +81,12 @@
         "x": 96,
         "y": 52
       },
+      "id": "crossBottom",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "line",
-      "id": "crossLeft",
       "a": {
         "x": 18,
         "y": 96
@@ -96,12 +95,12 @@
         "x": 52,
         "y": 96
       },
+      "id": "crossLeft",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "line",
-      "id": "crossRight",
       "a": {
         "x": 140,
         "y": 96
@@ -110,12 +109,12 @@
         "x": 174,
         "y": 96
       },
+      "id": "crossRight",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "bezier",
-      "id": "arc",
       "p0": {
         "x": 56,
         "y": 56
@@ -132,17 +131,18 @@
         "x": 136,
         "y": 56
       },
+      "id": "arc",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "nodeDot",
       "center": {
         "x": 136,
         "y": 56
       },
       "radius": 2.5,
+      "id": "nodeDot",
       "isConstruction": false,
       "layerId": "layer-0"
     }

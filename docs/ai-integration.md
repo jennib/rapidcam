@@ -54,7 +54,7 @@ Every pasted file passes through, in order:
 | Schema | wrong/missing fields, bad enum values (violations name the allowed values) |
 | Loader | anything RapidCAM itself cannot open |
 | References | operations/constraints/dimensions/bindings pointing at entities that don't exist; unknown `toolId`s |
-| Solver | contradictory constraint systems that don't converge |
+| Solver | contradictory constraint systems that don't converge; geometry stored away from where its own driving dimensions put it (a warning — the file opens, then visibly moves) |
 | Bounds | geometry outside the sheet |
 | Toolpath dry-run | operations that would silently produce **no cutting moves** (e.g. a profile over geometry that doesn't close) |
 | Lint | Apollo pre-flight findings over the dry-run program(s) — toolpaths outside the stock, over-deep cuts, fast plunges, missing tool-change pauses — reported as **warnings**, so machinability advice never blocks an import |

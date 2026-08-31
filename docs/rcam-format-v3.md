@@ -98,7 +98,7 @@ vocabularies is unchanged.
   "canvas": { "width": 120, "height": 80 },   // mm
   "displayUnit": "mm",                          // "mm" | "in" (display only)
   "stockThickness": 10,                         // mm, default 10
-  "counter": 1,                                 // incrementing serial counter, default 1
+  "counter": 1,                                 // incrementing serial counter, default 1 (omitted when 1)
   "origin": { "x": "left", "y": "front", "z": "top" },
   "machineKind": "mill",                         // "mill" | "laser" | "mill-rotary" | "laser-rotary", default "mill"
   "endPosition": null,                          // optional park position; see below
@@ -319,8 +319,16 @@ omitted entirely.
 
 ## IDs
 
-- Every `id` is a string, unique within the file. RapidCAM uses `"<prefix><n>"`
-  (`ent1`, `con3`, `dim2`, `var1`, `pat1`), but any unique non-empty string works.
+- Every `id` is a string, unique within the file. Any unique non-empty string
+  works — the short `ent1`/`con3` form used in the examples below is perfectly
+  legal to author by hand.
+- Ids RapidCAM itself mints look like `ent-mfk3x9zq-a7b2c1`: a prefix, a base36
+  timestamp, and a random suffix. They are globally unique, not merely unique
+  within the file, so that two people editing copies of one design never mint
+  the same id for different things — a counter would hand both `ent8`, and
+  merging the two files would fuse two different shapes into one. If you
+  generate files programmatically and they may later be merged, mint ids the
+  same way rather than counting.
 - `"__origin__"` is **reserved** for the work-coordinate-system origin point.
   RapidCAM injects it automatically on load — you don't need to author it, and you
   shouldn't reuse the id.

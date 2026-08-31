@@ -259,7 +259,7 @@ import {
   stockEdgeSegments,
   stockRefEntity,
 } from "../model/document";
-import { nextId } from "../model/ids";
+import { uniqueId } from "../model/ids";
 import { edgeEndsOf } from "../model/entities";
 
 function distToInfiniteLine(p: Vec2, a: Vec2, b: Vec2): number {
@@ -318,7 +318,7 @@ function inheritOffsetConstraints(parent: Entity, child: Entity, ctx: ToolContex
     if (c.entities?.some((id) => lineRefEntityId(id) === parent.id)) {
       if (c.type === "horizontal" || c.type === "vertical") {
         ctx.doc.addConstraint({
-          id: nextId("con"),
+          id: uniqueId("con"),
           type: c.type,
           points: [],
           entities: [child.id],
@@ -401,7 +401,7 @@ function inheritOffsetConstraints(parent: Entity, child: Entity, ctx: ToolContex
         const dLine = distToInfiniteLine(childPt, targetGeom.a, targetGeom.b);
         if (dLine < 1e-3) {
           ctx.doc.addConstraint({
-            id: nextId("con"),
+            id: uniqueId("con"),
             type: "pointOnLine",
             points: [{ entityId: child.id, key }],
             entities: [effectiveTarget],

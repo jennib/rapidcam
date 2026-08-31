@@ -9,7 +9,7 @@ import { findReliefPair } from "../../../cam/reliefOps";
 import { type CAMOperation, OP_HONOURS_START_DEPTH } from "../../../cam/types";
 import type { CADDocument } from "../../../model/document";
 import { RasterImageEntity } from "../../../model/entities";
-import { nextId } from "../../../model/ids";
+import { uniqueId } from "../../../model/ids";
 import {
   AUTO_NAME_RE,
   autoName,
@@ -325,7 +325,7 @@ export function openOpDialog(options: OpDialogOptions): void {
         : null;
 
     const op: CAMOperation = {
-      id: existingFinish?.id ?? nextId("cam"),
+      id: existingFinish?.id ?? uniqueId("cam"),
       name: state.name || autoName(state.combo, doc),
       type,
       side,
@@ -492,7 +492,7 @@ export function openOpDialog(options: OpDialogOptions): void {
       const roughOp: CAMOperation | null =
         state.includeRough && rr
           ? {
-              id: existingRough?.id ?? nextId("cam"),
+              id: existingRough?.id ?? uniqueId("cam"),
               name: `${state.name || autoName(state.combo, doc)} Rough`,
               type: "relief-rough",
               side: "outside",
