@@ -43,6 +43,21 @@ async function stubPicker(page: import("@playwright/test").Page, text: string): 
   }, text);
 }
 
+/**
+ * Draw one circle with the Circle tool: centre, then radius.
+ *
+ * The pointer MOVE between the two clicks is load-bearing — the tool tracks the
+ * cursor to size the circle, and two clicks with no movement between them do not
+ * make one circle.
+ */
+async function drawCircle(page: import("@playwright/test").Page): Promise<void> {
+  await page.keyboard.press("c");
+  const box = (await page.locator("#scene").boundingBox())!;
+  await page.mouse.click(box.x + 300, box.y + 300);
+  await page.mouse.move(box.x + 340, box.y + 300);
+  await page.mouse.click(box.x + 340, box.y + 300);
+}
+
 async function openCompare(page: import("@playwright/test").Page): Promise<void> {
   await page.getByRole("button", { name: "File", exact: true }).click();
   await page.getByText("Compare With…").click();
@@ -270,4 +285,71 @@ test("a change with no geometry is listed but cannot be stepped onto", async ({ 
   // No geometry changed, so there is nowhere to fly to and the navigator is not
   // offered at all — arrows that do nothing when clicked read as broken.
   await expect(page.locator("#comparebar").locator(".cmp-nav")).toHaveCount(0);
+});
+
+/**
+ * Editing is not blocked while comparing — spotting a mistake and fixing it on
+ * the spot is the natural thing to do with a diff on screen. So the diff has to
+ * follow the document. Before this was wired, a shape drawn during a compare
+ * carried no diff class at all and fell through to the ORDINARY colours: an
+ * under-defined blue outline in the middle of a diff, while the change list
+ * still said nothing had happened.
+ */
+test("a shape drawn during a compare joins the diff instead of falling out of it", async ({
+  page,
+}) => {
+  await openDoc(page, PLATE);
+  await stubPicker(page, PLATE);
+  await openCompare(page);
+
+  // Identical files: the compare starts empty, which is the control.
+  await expect(page.locator("#comparelist")).toContainText("No differences");
+
+  await drawCircle(page);
+
+  // The list catches up. Only the ON-CANVAS rows are counted: drawing near
+  // existing geometry may also add an auto-constraint, which is a real change
+  // and is correctly listed under "Not on the canvas" — but whether the snap
+  // fires depends on where the click lands, and that is not what this pins.
+  const drawn = page.locator("#comparelist .cmpl-row:not(.off)");
+  await expect(drawn).toHaveCount(1);
+  await expect(drawn).toContainText("added");
+  await expect(page.locator("#comparebar").getByRole("button", { name: /^Added, 1/ })).toBeVisible();
+
+  // ...and every entity is classified, so nothing is drawn in the ordinary
+  // colours in the middle of a diff.
+  const unclassified = await page.evaluate(() => {
+    const app = (window as unknown as { __app: Record<string, any> }).__app;
+    return app.project.doc.entities.filter(
+      (e: { id: string }) => e.id !== "__origin__" && !app.renderer.diff.classOf.has(e.id),
+    ).length;
+  });
+  expect(unclassified).toBe(0);
+});
+
+test("a refresh keeps the class toggles the user set", async ({ page }) => {
+  await openDoc(page, edited());
+  await stubPicker(page, PLATE);
+  await openCompare(page);
+
+  const removed = page.locator("#comparebar").getByRole("button", { name: /^Removed/ });
+  await removed.click();
+  await expect(removed).toHaveAttribute("aria-pressed", "false");
+
+  // Draw something, forcing the bar to be rebuilt. The count must MOVE from 1
+  // to 2: this design already had one addition, so asserting "Added, 1" here
+  // would pass whether the bar was rebuilt or not, and the toggle check below
+  // would then be guarding nothing.
+  await drawCircle(page);
+  await expect(page.locator("#comparebar").getByRole("button", { name: /^Added, 2/ })).toBeVisible();
+
+  // The hidden class must stay hidden — a rebuild is not a reset.
+  await expect(
+    page.locator("#comparebar").getByRole("button", { name: /^Removed/ }),
+  ).toHaveAttribute("aria-pressed", "false");
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __app: Record<string, any> }).__app.renderer.diff.show.removed,
+    ),
+  ).toBe(false);
 });

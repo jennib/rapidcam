@@ -58,7 +58,12 @@ export class CompareBar {
    * change list and nothing to fly to, and arrows that do nothing when clicked
    * read as broken.
    */
-  show(otherName: string, diff: RcamDiff, navigableCount: number): void {
+  show(
+    otherName: string,
+    diff: RcamDiff,
+    navigableCount: number,
+    shown: Record<DiffToggleKey, boolean>,
+  ): void {
     this.host.hidden = false;
     this.host.innerHTML = "";
 
@@ -78,10 +83,14 @@ export class CompareBar {
       // of the geometry that did NOT change is not what anyone opened compare
       // to find out.
       const n = t.key === "unchanged" ? null : diff.counts[t.key];
+      // Rendered from the CURRENT visibility, not hardcoded on: the bar is
+      // rebuilt whenever an edit re-runs the compare, and a class the user had
+      // hidden must not quietly come back.
+      const on = shown[t.key];
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "cbtn cmp-toggle on";
-      btn.setAttribute("aria-pressed", "true");
+      btn.className = `cbtn cmp-toggle${on ? " on" : ""}`;
+      btn.setAttribute("aria-pressed", String(on));
       btn.setAttribute(
         "aria-label",
         n === null ? "Unchanged — show or hide" : `${t.label}, ${n} — show or hide`,
@@ -92,9 +101,9 @@ export class CompareBar {
         `<span class="cmp-name">${t.label}</span>` +
         (n === null ? "" : `<span class="cmp-n">${n}</span>`);
       btn.addEventListener("click", () => {
-        const on = btn.classList.toggle("on");
-        btn.setAttribute("aria-pressed", String(on));
-        this.cb.onToggle(t.key, on);
+        const next = btn.classList.toggle("on");
+        btn.setAttribute("aria-pressed", String(next));
+        this.cb.onToggle(t.key, next);
       });
       this.host.append(btn);
     }

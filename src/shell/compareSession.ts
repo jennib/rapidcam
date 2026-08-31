@@ -28,6 +28,13 @@ export interface CompareSession {
   rows: ChangeRow[];
   /** Index into `rows` of the change being looked at, or -1 for none. */
   focus: number;
+  /**
+   * The other file, and the document restored from it, kept so an edit can be
+   * folded in without parsing and rebuilding the whole of the past again.
+   */
+  readonly other: RcamFile;
+  readonly beforeDoc: CADDocument;
+  readonly beforeById: ReadonlyMap<EntityId, Entity>;
 }
 
 /**
@@ -45,14 +52,56 @@ export function buildCompare(
   otherName: string,
   docName: string,
 ): CompareSession {
-  const mine = serializeDoc(doc, docName);
-  const diff = diffRcam(other, mine);
-
   // The other file, restored into a throwaway document purely to get Entity
-  // objects with real bounds() and a real draw path.
+  // objects with real bounds() and a real draw path. Built ONCE: the past does
+  // not change, and re-parsing it on every keystroke would be the expensive
+  // half of keeping a compare current.
   const beforeDoc = new CADDocument(other.canvas);
   applyFile(beforeDoc, other);
   const beforeById = new Map<EntityId, Entity>(beforeDoc.entities.map((e) => [e.id, e]));
+
+  const session: CompareSession = {
+    otherName,
+    other,
+    beforeDoc,
+    beforeById,
+    diff: { entities: [], other: [], counts: { added: 0, removed: 0, changed: 0 } },
+    rows: [],
+    focus: -1,
+    view: {
+      classOf: new Map(),
+      removed: [],
+      before: new Map(),
+      show: { added: true, removed: true, changed: true, unchanged: true },
+      focused: new Set(),
+    },
+  };
+  refreshCompare(session, doc, docName);
+  return session;
+}
+
+/**
+ * Recompute the comparison against the document as it stands now.
+ *
+ * Editing is not blocked while comparing — spotting a mistake and fixing it on
+ * the spot is the natural thing to do with a diff on screen — so the diff has to
+ * follow the document. Without this the new shape carried no diff class at all
+ * and fell through to the ordinary colours, drawing an under-defined BLUE
+ * outline in the middle of a diff while the change list still said nothing had
+ * happened.
+ *
+ * Per-class visibility survives; the focused row does not. Row indices shift
+ * when the list is rebuilt, and silently moving the highlight to whatever now
+ * sits at that index would point at the wrong change.
+ */
+export function refreshCompare(
+  session: CompareSession,
+  doc: CADDocument,
+  docName: string,
+): void {
+  const { other, beforeDoc, beforeById } = session;
+  const mine = serializeDoc(doc, docName);
+  const diff = diffRcam(other, mine);
 
   const classOf = new Map<EntityId, DrawnDiffClass>();
   const before = new Map<EntityId, Entity>();
@@ -73,17 +122,14 @@ export function buildCompare(
   for (const e of doc.entities) if (!classOf.has(e.id)) classOf.set(e.id, "unchanged");
 
   const afterById = new Map<EntityId, Entity>(doc.entities.map((e) => [e.id, e]));
-  return {
-    otherName,
-    diff,
-    rows: buildChangeRows(diff, beforeById, afterById, doc.displayUnit),
-    focus: -1,
-    view: {
-      classOf,
-      removed: beforeDoc.entities.filter((e) => removedIds.has(e.id)),
-      before,
-      show: { added: true, removed: true, changed: true, unchanged: true },
-      focused: new Set(),
-    },
+  session.diff = diff;
+  session.rows = buildChangeRows(diff, beforeById, afterById, doc.displayUnit);
+  session.focus = -1;
+  session.view = {
+    classOf,
+    removed: beforeDoc.entities.filter((e) => removedIds.has(e.id)),
+    before,
+    show: session.view.show, // the user's toggles are theirs, not the diff's
+    focused: new Set(),
   };
 }

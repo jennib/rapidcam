@@ -74,7 +74,7 @@ import { CamBar } from "./ui/camBar";
 import { ConstraintBar } from "./ui/constraintBar";
 import { CompareBar, type DiffToggleKey } from "./ui/compareBar";
 import { CompareList } from "./ui/compareList";
-import { buildCompare, type CompareSession } from "./shell/compareSession";
+import { buildCompare, refreshCompare, type CompareSession } from "./shell/compareSession";
 import { ContextMenu, type ContextMenuEntry } from "./ui/contextMenu";
 import { DesignTreePanel, describeEntity } from "./ui/designTree";
 import { DimEditor } from "./ui/dimEditor";
@@ -145,6 +145,8 @@ export class App {
   private compare: CompareSession | null = null;
   /** Subbar elements Compare hides while it owns the strip. */
   private compareHides: HTMLElement[] = [];
+  /** Pending recompute of an on-screen compare after a document edit. */
+  private compareRefreshTimer: number | null = null;
   /**
    * Optional because it is built after the ProjectManager that can ask it to
    * repaint — anything that clears the unsaved marker before the chrome exists
@@ -501,6 +503,7 @@ export class App {
 
     this.doc.onChange(this.requestRender);
     this.doc.onChange(() => this.schedulePreviewUpdate());
+    this.doc.onChange(() => this.scheduleCompareRefresh());
 
     this.bindSplitDivider(dom.canvasHost, dom.splitDivider);
     this.bindEvents();
@@ -1617,15 +1620,47 @@ export class App {
     }
     this.renderer.diff = this.compare.view;
     for (const el of this.compareHides) el.hidden = true;
-    this.compareBar?.show(this.compare.otherName, this.compare.diff, this.navigableRows().length);
-    this.compareList?.show(this.compare.rows, this.compare.otherName);
+    this.paintCompare();
     this.statusBar.setHint(
       "Compare — green added, red removed, amber changed. Pick a change to go and look at it.",
     );
     this.requestRender();
   }
 
+  /** Re-render the compare chrome from the session. */
+  private paintCompare(): void {
+    const c = this.compare;
+    if (!c) return;
+    this.compareBar?.show(c.otherName, c.diff, this.navigableRows().length, c.view.show);
+    this.compareList?.show(c.rows, c.otherName);
+  }
+
+  /**
+   * Fold an edit into the comparison on screen.
+   *
+   * Debounced like the previews above, and for the same reason: `doc.onChange`
+   * fires on every frame of a drag, and a recompute serialises the whole
+   * document. Waiting for the edit to settle keeps a drag smooth and still
+   * leaves the diff correct by the time anyone reads it.
+   */
+  private scheduleCompareRefresh(): void {
+    if (!this.compare) return;
+    if (this.compareRefreshTimer !== null) window.clearTimeout(this.compareRefreshTimer);
+    this.compareRefreshTimer = window.setTimeout(() => {
+      this.compareRefreshTimer = null;
+      if (!this.compare) return;
+      refreshCompare(this.compare, this.doc, this.project.currentFileName);
+      this.renderer.diff = this.compare.view;
+      this.paintCompare();
+      this.requestRender();
+    }, 200);
+  }
+
   private exitCompare(): void {
+    if (this.compareRefreshTimer !== null) {
+      window.clearTimeout(this.compareRefreshTimer);
+      this.compareRefreshTimer = null;
+    }
     this.compare = null;
     this.renderer.diff = null;
     this.compareBar?.hide();

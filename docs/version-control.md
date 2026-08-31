@@ -126,7 +126,9 @@ and both versions appear on one canvas:
 | **grey** | the same in both |
 
 The strip across the top counts each kind, hides any of them, and leaves with
-**Exit Compare**. Comparing never modifies either file.
+**Exit Compare**. Comparing never writes to either file — and you can keep
+working with it on screen: fix something you spot and the comparison follows
+the edit, rather than quietly describing a design you no longer have.
 
 Beside the canvas is the list of changes, which is where the numbers are:
 
