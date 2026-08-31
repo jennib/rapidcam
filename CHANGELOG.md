@@ -156,6 +156,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **The version-control guide is findable.** It was published and correct and
+  nothing linked to it, which for a page you can only reach by already knowing
+  its URL is much the same as not having written it. It is now a Help topic
+  (**Help → User Documentation**, or F1 — search "git"), a README section beside
+  the file-format contract, an entry in `llms.txt` so assistants reading the
+  index find it too, part of `llms-full.txt`, and the `rapidcam merge --help`
+  text now leads with the standalone driver rather than the `tsx` invocation
+  that needs a checkout.
+
+  The install command appears in four of those places, which is four copies of
+  one fact: two tests now check the file name and URL against
+  `scripts/build-merge-driver.ts`, the thing that actually decides it, so
+  renaming the artifact reddens instead of quietly handing out a 404. An e2e
+  drives the Help dialog, because a DOM test has no layout engine and reports a
+  topic pushed off the end of a sidebar as perfectly visible.
+
 - **The merge driver installs without a checkout of this repo.** It was
   documented as `npx tsx /path/to/rapidcam/cli/rapidcam.ts merge`, which works
   for anyone with the source and nobody else — and RapidCAM is a web app, so

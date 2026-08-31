@@ -43,6 +43,7 @@ export interface HelpTopic {
     | "Tool Library & Speeds"
     | "Post-Processors & G-Code"
     | "Simulation & CNC"
+    | "Files & Version Control"
     | "Shortcuts";
   summary: string;
   keywords: string[];
@@ -757,6 +758,80 @@ export const HELP_TOPICS: HelpTopic[] = [
   // ==========================================
   // 10. SHORTCUTS & PRODUCTIVITY
   // ==========================================
+  {
+    id: "version-control",
+    title: "Version Control & Merging Designs",
+    category: "Files & Version Control",
+    summary:
+      "Keep .rcam designs in git, and merge two people's edits by shape rather than by line.",
+    keywords: [
+      "git",
+      "version control",
+      "merge",
+      "conflict",
+      "history",
+      "collaborate",
+      "team",
+      "branch",
+      "diff",
+      "revision",
+    ],
+    sections: [
+      {
+        heading: "Why a .rcam file suits version control",
+        body: "A .rcam file is plain, pretty-printed JSON, so git stores and diffs it with no help at all. Saving a design you have not changed produces the same bytes it had before, which means a diff shows only what you actually edited.",
+        callout: {
+          type: "note",
+          title: "Text designs are the exception",
+          text: "The first save of a design containing text embeds the font outlines so the file cuts identically on any machine. That is a large one-time addition; afterwards it is stable again.",
+        },
+      },
+      {
+        heading: "Merging is the part that needs help",
+        body: "Git merges by line, and a design is not lines — it is a set of shapes that happen to be written down in an order. Two people each adding a shape both append to the end of the entities list, so both write to the same lines and git reports a conflict every time, on edits that have nothing to do with each other.",
+        tips: [
+          "RapidCAM ships a merge driver that works on shapes instead of lines. Once installed, git uses it automatically.",
+          "It disagrees only when both sides changed the SAME thing — the same corner of the same rectangle, say.",
+          "Two people moving different corners of one rectangle is not a conflict.",
+          "One side deleting a shape the other edited IS a conflict, and the edited shape is kept: deleting it again is one click, redrawing it is not.",
+        ],
+      },
+      {
+        heading: "Installing the merge driver",
+        body: "Download one file, then run three commands in the folder holding your designs. It needs Node and nothing else — no copy of RapidCAM's source.",
+        codeSnippet: {
+          title: "One-time setup, in your designs repository",
+          code: [
+            "curl -O https://rapidcam.app/rapidcam-merge.mjs",
+            "",
+            'git config merge.rcam.name "RapidCAM .rcam merge"',
+            'git config merge.rcam.driver "node /full/path/to/rapidcam-merge.mjs %O %A %B"',
+            'echo "*.rcam merge=rcam" >> .gitattributes',
+          ].join("\n"),
+        },
+        callout: {
+          type: "warning",
+          title: "Use an absolute path",
+          text: "Git runs the driver from the top of the repository, not from the folder you were standing in. A relative path will look like it worked until the first merge from a subdirectory.",
+        },
+      },
+      {
+        heading: "What a conflict looks like",
+        body: "On a conflict the driver still writes a complete, loadable design — your side kept wherever the two disagreed — and tells git the file needs attention. There are no conflict markers in the file, because a .rcam full of them would not open at all. Open it, fix the few places named, and commit.",
+        tips: [
+          "It also names a shape that has fallen out of the job: added to a toolpath on the other branch and left out of the merged one, it would still be DRAWN but no longer CUT.",
+          "The same goes for a shape added to a block (it comes loose) or a pattern regenerated on both sides (both sets of copies are kept).",
+          "Two people each adding a variable with the same name merges cleanly and leaves the name ambiguous — formulas reference variables by name, so rename one.",
+        ],
+        callout: {
+          type: "tip",
+          title: "The full guide",
+          text: "rapidcam.app/docs/version-control.md covers the measured behaviour of each case, and the fuller merge available if you have RapidCAM's source checked out.",
+        },
+      },
+    ],
+  },
+
   {
     id: "shortcuts-reference",
     title: "Keyboard Shortcuts & Power-User Reference",

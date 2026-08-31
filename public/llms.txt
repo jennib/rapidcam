@@ -24,6 +24,12 @@ integration guide, inlined as one plain-text document.
 - [AI integration guide](https://rapidcam.app/docs/ai-integration.md): every
   way an AI can work with RapidCAM — the in-app assistant loop, this index,
   the headless CLI, and the MCP server — plus authoring tips
+- [Version control guide](https://rapidcam.app/docs/version-control.md): keeping
+  `.rcam` files in git — why saving an unchanged design is byte-identical, and
+  the merge driver that reconciles two edits by shape instead of by line
+  ([rapidcam-merge.mjs](https://rapidcam.app/rapidcam-merge.mjs), one
+  dependency-free file run by `node`). Relevant when generating files that will
+  be merged: mint ids the way the format guide describes, not with a counter.
 
 ## Parametric features (generators)
 
