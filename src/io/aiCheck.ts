@@ -159,19 +159,30 @@ function refIssues(file: RcamFile): AiIssue[] {
   scanPointRefs("constraint", file.constraints);
   scanPointRefs("dimension", file.dimensions);
 
-  for (const c of (file.constraints ?? []) as { id?: string; entities?: string[] }[]) {
-    for (const ref of c.entities ?? []) {
-      // A "<polylineId>#<vertexId>" segment reference resolves by the polyline id.
-      const id = ref.split("#")[0];
-      if (missing(id)) {
-        issues.push({
-          severity: "error",
-          check: "refs",
-          message: `constraint "${c.id ?? "?"}" references entity "${ref}", which does not exist`,
-        });
+  /**
+   * The `entities` array, which constraints and dimensions BOTH carry. Scanned
+   * through one function for the reason the two point-ref scans already share
+   * one: written out twice, the copies drift, and dimensions went unscanned —
+   * a diameter or radius dimension names its target here and nowhere else, so
+   * deleting the circle left a dangling reference that no check reported.
+   */
+  const scanEntityRefs = (section: string, items: unknown[] | undefined) => {
+    for (const item of (items ?? []) as { id?: string; entities?: string[] }[]) {
+      for (const ref of item.entities ?? []) {
+        // A "<polylineId>#<vertexId>" segment reference resolves by the polyline id.
+        const id = ref.split("#")[0];
+        if (missing(id)) {
+          issues.push({
+            severity: "error",
+            check: "refs",
+            message: `${section} "${item.id ?? "?"}" references entity "${ref}", which does not exist`,
+          });
+        }
       }
     }
-  }
+  };
+  scanEntityRefs("constraint", file.constraints);
+  scanEntityRefs("dimension", file.dimensions);
 
   for (const b of (file.bindings ?? []) as { entityId?: string; scalarKey?: string }[]) {
     if (b.entityId && missing(b.entityId)) {

@@ -154,7 +154,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   preview, variables in every field, mirroring, and a gap you can set directly.
   Copies already made by an array are ordinary geometry and are untouched.
 
+### Added
+
+- **Designs can be kept in git, and merged.** `rapidcam merge <base> <ours>
+  <theirs>` is a three-way merge for `.rcam` files, installable as a git merge
+  driver (`docs/version-control.md` has the two commands). Git merges by line,
+  and a design is not lines: two people each adding a shape both append to the
+  end of `entities`, write to the same lines, and conflict every time — on edits
+  with nothing to do with each other. This merges by identity instead, keyed by
+  the ids that are now globally unique, and disagrees only where the two sides
+  set the same field to different values. It goes down to the field, not just
+  the object, so two people moving different corners of one rectangle is not a
+  conflict — git's text merge handles that case, and a driver that replaces it
+  must not lose to it.
+
+  On a conflict it still writes a complete, loadable design with your side kept,
+  and exits non-zero so git marks the file unmerged: a `.rcam` full of conflict
+  markers would not parse, so there would be nothing to open. It then runs the
+  same checks as `validate` on the result, because merging cleanly and still
+  making sense are different questions — a dimension you added can reference a
+  circle the other side deleted, and neither edit touches the other's object.
+
 ### Fixed
+
+- **A dimension's reference to its entity is now checked.** `constraints` and
+  `dimensions` both carry an `entities` array, and only the constraints one was
+  scanned. A diameter or radius dimension names its target there and nowhere
+  else, so deleting the circle left a dangling reference that validate reported
+  as clean. Both are now scanned by one function rather than two copies.
 
 - **A saved file is now stable byte-for-byte, so version control can see what
   actually changed.** Opening a design and saving it back rewrote lines nobody

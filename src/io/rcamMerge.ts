@@ -1,0 +1,367 @@
+/**
+ * Three-way merge for `.rcam` files — the thing git calls when two people have
+ * edited one design.
+ *
+ * Git's own merge is textual, and a design is not text. Two branches appending
+ * an entity write to the same lines and conflict every time, on edits that do
+ * not overlap at all; and a person resolving that by hand has to decide, per
+ * hunk, whether two blocks of coordinates are the same shape. This merges by
+ * IDENTITY instead: every collection is keyed by id, and an object is a conflict
+ * only when both sides changed the SAME object to different values.
+ *
+ * That works only because the ids are globally unique. While they were
+ * per-document counters, two branches both minted `ent8` for different shapes,
+ * and keying by id would have FUSED them — a clean merge producing geometry
+ * neither person drew. See `uniqueId` in ../model/ids.
+ *
+ * What this does not do is decide whether the merged design still makes sense: a
+ * dimension kept by one side can reference an entity the other deleted. The
+ * conflicts below are the ones visible from the file's structure alone; the full
+ * semantic check (`checkRcamText`) is a separate pass the caller runs on the
+ * result, because merging and validating are different jobs.
+ */
+
+import type { RcamFile } from "./fileio";
+
+export interface MergeConflict {
+  /** Where it is, in a form a person can find: `entities[ent-mfk3-a7b2]`. */
+  where: string;
+  reason: string;
+}
+
+export interface MergeResult {
+  /**
+   * The best-effort merge. Always a complete, loadable file: a conflicted object
+   * keeps OUR version, so the result is something to open and look at rather
+   * than a file with markers in it that no longer parses.
+   */
+  merged: RcamFile;
+  conflicts: MergeConflict[];
+  ok: boolean;
+}
+
+/** Every collection in the format that is keyed by `id`, in file order. */
+const COLLECTIONS = [
+  "groups",
+  "blockDefinitions",
+  "features",
+  "layers",
+  "entities",
+  "constraints",
+  "dimensions",
+  "variables",
+  "bindings",
+  "patterns",
+  "operations",
+  "tools",
+  "fonts",
+  "images",
+] as const satisfies readonly (keyof RcamFile)[];
+
+/**
+ * Single-valued fields, merged by taking whichever side changed. `counter` is
+ * handled separately (a monotonic serial, so two branches bumping it are not in
+ * conflict), and the collections above are excluded.
+ */
+const SCALARS = [
+  "name",
+  "canvas",
+  "displayUnit",
+  "stockThickness",
+  "stockRect",
+  "origin",
+  "machineKind",
+  "endPosition",
+  "toolChangePosition",
+  "flip",
+  "rotary",
+  "metadata",
+  "activeLayerId",
+] as const satisfies readonly (keyof RcamFile)[];
+
+/**
+ * A key-order-independent rendering of a value, for COMPARISON only.
+ *
+ * `JSON.stringify` preserves insertion order, so a hand-edited file that wrote
+ * `id` before `type` would compare as "changed" against a design nobody
+ * touched. Sorting keys makes "did this side change it" a question about
+ * content. The original object is what gets written out, never this.
+ */
+function canonical(v: unknown): string {
+  if (v === null || typeof v !== "object") return JSON.stringify(v) ?? "null";
+  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
+  const rec = v as Record<string, unknown>;
+  const body = Object.keys(rec)
+    .sort()
+    .map((k) => `${JSON.stringify(k)}:${canonical(rec[k])}`)
+    .join(",");
+  return `{${body}}`;
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/**
+ * Three-way merge of one value, down to the field.
+ *
+ * Object granularity is not enough, and the merge lab proved it: two people
+ * moving DIFFERENT corners of one rectangle — one edits `p0.x`, the other
+ * `p1.y` — changed the same object, so an object-level merge calls that a
+ * conflict. Git's plain text merge handles it, because the two coordinates are
+ * on different lines. A driver that has to be installed must not lose to the
+ * thing it replaces, so this recurses into objects and disagrees only where the
+ * two sides actually set the same field to different values.
+ *
+ * Arrays are treated as single values, deliberately. A polyline's `points` and
+ * an operation's `entityIds` are ordered wholes: merging them element by
+ * element would splice two different shapes together and call it success. One
+ * side changing the list wins; both changing it differently is a conflict.
+ */
+function mergeValue(
+  where: string,
+  base: unknown,
+  ours: unknown,
+  theirs: unknown,
+  conflicts: MergeConflict[],
+): unknown {
+  const b = canonical(base);
+  const o = canonical(ours);
+  const t = canonical(theirs);
+  if (o === t) return ours;
+  if (b === o) return theirs;
+  if (b === t) return ours;
+
+  if (isPlainObject(ours) && isPlainObject(theirs) && isPlainObject(base)) {
+    const out: Record<string, unknown> = {};
+    for (const key of new Set([...Object.keys(ours), ...Object.keys(theirs)])) {
+      const inOurs = key in ours;
+      const inTheirs = key in theirs;
+      if (inOurs && inTheirs) {
+        out[key] = mergeValue(`${where}.${key}`, base[key], ours[key], theirs[key], conflicts);
+        continue;
+      }
+      // A key on one side only: added by that side, or dropped by the other.
+      const side = inOurs ? ours : theirs;
+      const had = key in base;
+      if (!had || canonical(base[key]) === canonical(side[key])) {
+        if (!had) out[key] = side[key]; // an addition; a plain drop writes nothing
+      } else {
+        out[key] = side[key];
+        conflicts.push({
+          where: `${where}.${key}`,
+          reason: "removed on one side and changed on the other — kept the change",
+        });
+      }
+    }
+    return out;
+  }
+
+  conflicts.push({ where, reason: "changed on both sides, differently — kept ours" });
+  return ours;
+}
+
+function idOf(o: unknown): string | undefined {
+  const id = (o as { id?: unknown } | null)?.id;
+  return typeof id === "string" ? id : undefined;
+}
+
+/** Index a collection by id, keeping the first of any duplicate. */
+function byId(list: readonly unknown[] | undefined): Map<string, unknown> {
+  const m = new Map<string, unknown>();
+  for (const o of list ?? []) {
+    const id = idOf(o);
+    if (id !== undefined && !m.has(id)) m.set(id, o);
+  }
+  return m;
+}
+
+/**
+ * Merge one id-keyed collection.
+ *
+ * Order matters — for `entities` it IS the draw order — so the result follows
+ * ours, then appends what only theirs added, in theirs' own order. A new object
+ * from the other branch therefore lands on top of the stack, which is what
+ * "added most recently" means anyway.
+ */
+function mergeCollection(
+  name: string,
+  base: readonly unknown[] | undefined,
+  ours: readonly unknown[] | undefined,
+  theirs: readonly unknown[] | undefined,
+  conflicts: MergeConflict[],
+): unknown[] {
+  const b = byId(base);
+  const o = byId(ours);
+  const t = byId(theirs);
+
+  const keep = new Map<string, unknown>();
+  for (const id of new Set([...o.keys(), ...t.keys()])) {
+    const inBase = b.has(id);
+    const bv = inBase ? canonical(b.get(id)) : undefined;
+    const ov = o.has(id) ? canonical(o.get(id)) : undefined;
+    const tv = t.has(id) ? canonical(t.get(id)) : undefined;
+
+    if (ov !== undefined && tv !== undefined) {
+      if (!inBase && ov !== tv) {
+        // Two sides minting the SAME id for different objects is the collision
+        // globally-unique ids exist to prevent. If it happens, the file predates
+        // that change or was hand-authored — either way, never fuse them.
+        keep.set(id, o.get(id));
+        conflicts.push({
+          where: `${name}[${id}]`,
+          reason: "added on both sides with the same id but different content — kept ours",
+        });
+      } else {
+        keep.set(
+          id,
+          mergeValue(`${name}[${id}]`, b.get(id), o.get(id), t.get(id), conflicts),
+        );
+      }
+      continue;
+    }
+
+    // Present on one side only: either an addition, or the other side's delete.
+    const survivor = ov !== undefined ? o.get(id) : t.get(id);
+    const survivorValue = ov ?? (tv as string);
+    if (!inBase) {
+      keep.set(id, survivor); // a plain addition by one side
+    } else if (bv === survivorValue) {
+      // Unchanged where it survives, deleted on the other side: honour the delete.
+    } else {
+      keep.set(id, survivor);
+      conflicts.push({
+        where: `${name}[${id}]`,
+        reason: `deleted on one side and changed on the other — kept the changed ${
+          ov !== undefined ? "ours" : "theirs"
+        }`,
+      });
+    }
+  }
+
+  const out: unknown[] = [];
+  const seen = new Set<string>();
+  for (const list of [ours, theirs]) {
+    for (const obj of list ?? []) {
+      const id = idOf(obj);
+      if (id === undefined || seen.has(id) || !keep.has(id)) continue;
+      seen.add(id);
+      out.push(keep.get(id));
+    }
+  }
+  return out;
+}
+
+/**
+ * Checks that only make sense once both sides are in one document. The file is
+ * well-formed either way — these are how a CLEAN merge still produces a broken
+ * design, so they are reported the same way as a structural conflict.
+ */
+function semanticConflicts(merged: RcamFile): MergeConflict[] {
+  const out: MergeConflict[] = [];
+
+  // Variables are referenced BY NAME in expressions, so unique ids do not
+  // protect them: two branches each adding a variable get different ids, the
+  // merge is clean, and the result has two variables called `w` with every
+  // formula using it ambiguous. Nothing else in the format is addressed by name.
+  const byName = new Map<string, string[]>();
+  for (const v of merged.variables ?? []) {
+    const name = (v as { name?: unknown }).name;
+    const id = idOf(v);
+    if (typeof name !== "string" || id === undefined) continue;
+    byName.set(name, [...(byName.get(name) ?? []), id]);
+  }
+  for (const [name, ids] of byName) {
+    if (ids.length > 1) {
+      out.push({
+        where: `variables[${ids.join(", ")}]`,
+        reason: `${ids.length} variables are named "${name}" — expressions reference a variable by name, so one of them has to be renamed`,
+      });
+    }
+  }
+
+  for (const key of COLLECTIONS) {
+    const ids = new Set<string>();
+    for (const o of (merged[key] as unknown[] | undefined) ?? []) {
+      const id = idOf(o);
+      if (id === undefined) continue;
+      if (ids.has(id)) out.push({ where: `${key}[${id}]`, reason: "duplicate id after merge" });
+      ids.add(id);
+    }
+  }
+  return out;
+}
+
+/**
+ * Merge `ours` and `theirs` against their common ancestor `base`.
+ *
+ * Never throws and never returns half a file: on conflict the result still
+ * carries our version of the disputed object, so there is always something to
+ * open. `ok` is false when anything needs a person.
+ */
+export function mergeRcam(base: RcamFile, ours: RcamFile, theirs: RcamFile): MergeResult {
+  const conflicts: MergeConflict[] = [];
+
+  // Each field is merged EXACTLY once: `mergeScalar` reports conflicts as a side
+  // effect, so calling it again from inside a spread would report the same
+  // disagreement twice and make the count wrong.
+  const s = {} as Record<(typeof SCALARS)[number], unknown>;
+  for (const key of SCALARS) s[key] = mergeValue(key, base[key], ours[key], theirs[key], conflicts);
+
+  const c = {} as Record<(typeof COLLECTIONS)[number], unknown[]>;
+  for (const key of COLLECTIONS) {
+    c[key] = mergeCollection(
+      key,
+      base[key] as unknown[] | undefined,
+      ours[key] as unknown[] | undefined,
+      theirs[key] as unknown[] | undefined,
+      conflicts,
+    );
+  }
+
+  // A serial counter only ever goes up, so two branches advancing it disagree
+  // about a number rather than about a fact. Take the higher.
+  const counter = Math.max(base.counter ?? 1, ours.counter ?? 1, theirs.counter ?? 1);
+
+  // Built in serializeDoc's key order, under its presence rules, so a merged
+  // file is already in the form the app writes — the merge is one more author,
+  // and a merge commit that reordered every key would bury the real change.
+  // `absent` and `[]` are NOT the same thing: an empty `layers` array once made
+  // a document draw half of itself.
+  const merged = {
+    version: ours.version,
+    name: s.name,
+    canvas: s.canvas,
+    displayUnit: s.displayUnit,
+    stockThickness: s.stockThickness,
+    ...(counter !== 1 ? { counter } : {}),
+    ...(s.stockRect ? { stockRect: s.stockRect } : {}),
+    origin: s.origin,
+    ...(s.machineKind !== undefined && s.machineKind !== "mill"
+      ? { machineKind: s.machineKind }
+      : {}),
+    ...(s.endPosition ? { endPosition: s.endPosition } : {}),
+    ...(s.toolChangePosition ? { toolChangePosition: s.toolChangePosition } : {}),
+    ...(s.flip ? { flip: s.flip } : {}),
+    ...(s.rotary ? { rotary: s.rotary } : {}),
+    ...(s.metadata ? { metadata: s.metadata } : {}),
+    groups: c.groups,
+    ...(c.blockDefinitions.length ? { blockDefinitions: c.blockDefinitions } : {}),
+    ...(c.features.length ? { features: c.features } : {}),
+    layers: c.layers,
+    activeLayerId: s.activeLayerId,
+    entities: c.entities,
+    constraints: c.constraints,
+    dimensions: c.dimensions,
+    variables: c.variables,
+    bindings: c.bindings,
+    patterns: c.patterns,
+    operations: c.operations,
+    tools: c.tools,
+    ...(c.fonts.length ? { fonts: c.fonts } : {}),
+    ...(c.images.length ? { images: c.images } : {}),
+  } as unknown as RcamFile;
+
+  conflicts.push(...semanticConflicts(merged));
+  return { merged, conflicts, ok: conflicts.length === 0 };
+}
