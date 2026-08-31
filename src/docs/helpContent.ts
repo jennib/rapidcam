@@ -787,6 +787,20 @@ export const HELP_TOPICS: HelpTopic[] = [
         },
       },
       {
+        heading: "Seeing what changed: File ▸ Compare With…",
+        body: "Pick a second .rcam and the canvas shows the two versions at once: shapes only the open design has are green, shapes only the other one has are red, and shapes that exist in both but differ are amber with their previous position drawn behind them as a dashed red outline. The compare strip across the top counts each kind and can hide any of them; Exit Compare puts the editor back. Nothing is modified — comparing is a way of looking, not an edit.",
+        tips: [
+          "A scalloped cloud marks a change too small to see at the current zoom — a hole moved a fifth of a millimetre is about a pixel and a half when the whole design is on screen. Zoom in and the clouds retire as the geometry becomes clear.",
+          "Regenerating a pattern gives every copy a new identity, so a comparison by name alone would call an untouched array forty deletions. Shapes that are identical and in the same place are recognised as unchanged however they are named.",
+          "Geometry that has moved by less than a ten-thousandth of a millimetre is treated as unmoved — that is the solver settling, not an edit.",
+        ],
+        callout: {
+          type: "note",
+          title: "Changes the canvas cannot draw",
+          text: "Toolpaths, tools, stock and machine settings are compared too, but they have no shape to colour. When any have changed the compare strip says so, next to the counts.",
+        },
+      },
+      {
         heading: "Merging is the part that needs help",
         body: "Git merges by line, and a design is not lines — it is a set of shapes that happen to be written down in an order. Two people each adding a shape both append to the end of the entities list, so both write to the same lines and git reports a conflict every time, on edits that have nothing to do with each other.",
         tips: [

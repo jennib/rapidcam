@@ -1,0 +1,102 @@
+/**
+ * The Compare With strip: what is being compared, how much changed, and which
+ * classes are on screen.
+ *
+ * It replaces the constraint and align bars rather than sitting beside them,
+ * because compare is a MODE — none of those actions mean anything while you are
+ * looking at two versions at once, and leaving them enabled invites an edit that
+ * silently invalidates the comparison you are reading.
+ */
+
+import type { RcamDiff } from "../io/rcamDiff";
+import { COLORS } from "../view/colors";
+
+export type DiffToggleKey = "added" | "removed" | "changed" | "unchanged";
+
+export interface CompareBarCallbacks {
+  onToggle(key: DiffToggleKey, on: boolean): void;
+  onExit(): void;
+}
+
+const TOGGLES: { key: DiffToggleKey; label: string; color: keyof typeof COLORS }[] = [
+  { key: "added", label: "Added", color: "diffAdded" },
+  { key: "removed", label: "Removed", color: "diffRemoved" },
+  { key: "changed", label: "Changed", color: "diffChanged" },
+  { key: "unchanged", label: "Unchanged", color: "diffUnchanged" },
+];
+
+export class CompareBar {
+  private readonly host: HTMLElement;
+
+  constructor(host: HTMLElement, private cb: CompareBarCallbacks) {
+    this.host = host;
+    this.host.hidden = true;
+  }
+
+  hide(): void {
+    this.host.hidden = true;
+    this.host.innerHTML = "";
+  }
+
+  show(otherName: string, diff: RcamDiff): void {
+    this.host.hidden = false;
+    this.host.innerHTML = "";
+
+    const label = document.createElement("span");
+    label.className = "cb-label";
+    label.textContent = "Compare";
+    this.host.append(label);
+
+    const against = document.createElement("span");
+    against.className = "cmp-against";
+    against.textContent = `vs ${otherName}`;
+    against.title = `Comparing the open design against ${otherName}`;
+    this.host.append(against);
+
+    for (const t of TOGGLES) {
+      // "Unchanged" carries no number: it is a visibility control, and a count
+      // of the geometry that did NOT change is not what anyone opened compare
+      // to find out.
+      const n = t.key === "unchanged" ? null : diff.counts[t.key];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cbtn cmp-toggle on";
+      btn.setAttribute("aria-pressed", "true");
+      btn.setAttribute(
+        "aria-label",
+        n === null ? "Unchanged — show or hide" : `${t.label}, ${n} — show or hide`,
+      );
+      btn.title = `Show or hide ${t.label.toLowerCase()} geometry`;
+      btn.innerHTML =
+        `<span class="cmp-dot" style="background:${COLORS[t.color]}"></span>` +
+        `<span class="cmp-name">${t.label}</span>` +
+        (n === null ? "" : `<span class="cmp-n">${n}</span>`);
+      btn.addEventListener("click", () => {
+        const on = btn.classList.toggle("on");
+        btn.setAttribute("aria-pressed", String(on));
+        this.cb.onToggle(t.key, on);
+      });
+      this.host.append(btn);
+    }
+
+    // Changes the canvas cannot draw. A compare that stayed silent about a
+    // doubled cut depth would be reporting "no differences" on a design that
+    // will machine differently — so this is stated whenever it is non-zero,
+    // never folded into the geometry counts.
+    if (diff.other.length > 0) {
+      const other = document.createElement("span");
+      other.className = "cmp-other";
+      const kinds = [...new Set(diff.other.map((o) => o.collection))].join(", ");
+      other.textContent = `${diff.other.length} change${diff.other.length === 1 ? "" : "s"} outside the drawing`;
+      other.title = `Not shown on the canvas — ${kinds}`;
+      this.host.append(other);
+    }
+
+    const exit = document.createElement("button");
+    exit.type = "button";
+    exit.className = "cbtn cmp-exit";
+    exit.textContent = "Exit Compare";
+    exit.addEventListener("click", () => this.cb.onExit());
+    this.host.append(exit);
+  }
+}

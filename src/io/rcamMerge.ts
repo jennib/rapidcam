@@ -87,12 +87,21 @@ const SCALARS = [
  * touched. Sorting keys makes "did this side change it" a question about
  * content. The original object is what gets written out, never this.
  */
-function canonical(v: unknown): string {
+export function canonical(v: unknown): string {
   if (v === null || typeof v !== "object") return JSON.stringify(v) ?? "null";
   if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
   const rec = v as Record<string, unknown>;
   const body = Object.keys(rec)
     .sort()
+    // An `undefined` value is DROPPED, matching JSON.stringify. The two are the
+    // same fact — a field that will not be in the file — and treating them
+    // differently made `serializeDoc` output compare as changed against the file
+    // it had just been read from: constraints are built with `params: undefined`,
+    // a key that survives Object.keys and vanishes on write, so every constraint
+    // in a design reported as edited by nobody. Merge only ever sees parsed JSON,
+    // where this cannot arise; the diff compares parsed against in-memory, where
+    // it always does.
+    .filter((k) => rec[k] !== undefined)
     .map((k) => `${JSON.stringify(k)}:${canonical(rec[k])}`)
     .join(",");
   return `{${body}}`;
@@ -167,7 +176,7 @@ function idOf(o: unknown): string | undefined {
 }
 
 /** Index a collection by id, keeping the first of any duplicate. */
-function byId(list: readonly unknown[] | undefined): Map<string, unknown> {
+export function byId(list: readonly unknown[] | undefined): Map<string, unknown> {
   const m = new Map<string, unknown>();
   for (const o of list ?? []) {
     const id = idOf(o);

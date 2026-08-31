@@ -72,6 +72,8 @@ import { AlignBar } from "./ui/alignBar";
 import { busyOff, busyOn } from "./ui/busy";
 import { CamBar } from "./ui/camBar";
 import { ConstraintBar } from "./ui/constraintBar";
+import { CompareBar, type DiffToggleKey } from "./ui/compareBar";
+import { buildCompare, type CompareSession } from "./shell/compareSession";
 import { ContextMenu, type ContextMenuEntry } from "./ui/contextMenu";
 import { DesignTreePanel, describeEntity } from "./ui/designTree";
 import { DimEditor } from "./ui/dimEditor";
@@ -98,6 +100,8 @@ import type {
   PreviewShape,
   StitchPreview,
 } from "./view/overlay";
+import { openFile } from "./io/fileio";
+import { showError } from "./ui/errorNotice";
 import { Renderer } from "./view/renderer";
 import { Viewport } from "./view/viewport";
 
@@ -134,6 +138,11 @@ export class App {
   private tools: ToolManager;
   private statusBar: StatusBar;
   private designTree: DesignTreePanel;
+  private compareBar?: CompareBar;
+  /** Active Compare With session, or null when not comparing. */
+  private compare: CompareSession | null = null;
+  /** Subbar elements Compare hides while it owns the strip. */
+  private compareHides: HTMLElement[] = [];
   /**
    * Optional because it is built after the ProjectManager that can ask it to
    * repaint — anything that clears the unsaved marker before the chrome exists
@@ -232,6 +241,7 @@ export class App {
       cambar: HTMLElement;
       constraintbar: HTMLElement;
       alignbar: HTMLElement;
+      comparebar: HTMLElement;
       statusbar: HTMLElement;
       layersbar: HTMLElement;
       variablesbar: HTMLElement;
@@ -347,6 +357,7 @@ export class App {
         onNew: () => this.project.fileNew(),
         onStartScreen: () => this.openStartScreen(true),
         onOpen: () => this.project.fileOpen(),
+        onCompare: () => void this.fileCompare(),
         onSave: () => void this.project.fileSave(),
         onSaveAs: () => void this.project.fileSaveAs(),
         onCopyFile: () => this.project.copyFileToClipboard(),
@@ -445,6 +456,17 @@ export class App {
       () => this.project.undoRedo("undo"),
     );
     new AlignBar(dom.alignbar, this.doc, (axis) => this.centerSelection(axis));
+    this.compareBar = new CompareBar(dom.comparebar, {
+      onToggle: (key, on) => this.setCompareClassVisible(key, on),
+      onExit: () => this.exitCompare(),
+    });
+    // The separator is a sibling of the two bars rather than a child of either,
+    // so it has to be hidden by hand or it floats alone in compare mode.
+    this.compareHides = [
+      dom.constraintbar,
+      dom.alignbar,
+      ...(dom.constraintbar.parentElement?.querySelectorAll<HTMLElement>(".cb-sep") ?? []),
+    ];
     new CamBar(
       dom.cambar,
       this.doc,
@@ -1557,6 +1579,53 @@ export class App {
    */
   private centerSelection(axis: CenterAxis): void {
     runCommand(command(`center-${axis}`), this.commandContext());
+  }
+
+  // --- Compare With --------------------------------------------------------
+
+  /**
+   * Pick another `.rcam` and show what changed between it and the open design.
+   *
+   * Re-entrant on purpose: comparing while already comparing swaps the other
+   * file rather than stacking, because "compare against this one instead" is the
+   * obvious second thing to do and an Exit-first dance would be busywork.
+   */
+  private async fileCompare(): Promise<void> {
+    const picked = await openFile();
+    if (!picked) return; // cancelled — leave any existing compare alone
+    try {
+      this.compare = buildCompare(
+        this.doc,
+        picked.file,
+        picked.name,
+        this.project.currentFileName,
+      );
+    } catch (e) {
+      showError(`Could not compare with ${picked.name} — ${(e as Error).message}`);
+      return;
+    }
+    this.renderer.diff = this.compare.view;
+    for (const el of this.compareHides) el.hidden = true;
+    this.compareBar?.show(this.compare.otherName, this.compare.diff);
+    this.statusBar.setHint(
+      "Compare — green added, red removed, amber changed. Clouds mark changes too small to see at this zoom.",
+    );
+    this.requestRender();
+  }
+
+  private exitCompare(): void {
+    this.compare = null;
+    this.renderer.diff = null;
+    this.compareBar?.hide();
+    for (const el of this.compareHides) el.hidden = false;
+    this.statusBar.setHint(TOOL_HINTS[this.tools.active.id] ?? "");
+    this.requestRender();
+  }
+
+  private setCompareClassVisible(key: DiffToggleKey, on: boolean): void {
+    if (!this.compare) return;
+    this.compare.view.show[key] = on;
+    this.requestRender();
   }
 
   private async deleteSelected(): Promise<void> {

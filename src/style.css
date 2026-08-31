@@ -211,6 +211,14 @@ button.icon-btn.danger:hover:not(:disabled) {
   gap: 4px;
   flex: 0 0 auto;
 }
+/* `display: flex` outranks the [hidden] attribute's default `display: none`, so
+   without this Compare's `el.hidden = true` sets the attribute and changes
+   nothing on screen. */
+#constraintbar[hidden],
+#alignbar[hidden],
+.cb-sep[hidden] {
+  display: none;
+}
 
 .cb-label {
   color: #f0f2f5;
@@ -4186,4 +4194,79 @@ body.design-tree-open #design-tree-toggle {
     gap: 8px;
     padding: 0 6px;
   }
+}
+
+/* ---------- Compare With (two-version diff) ---------- */
+/* Occupies the subbar in place of the constraint + align bars: see compareBar.ts
+   for why those stand down rather than sitting alongside. */
+#comparebar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#comparebar[hidden] {
+  display: none;
+}
+
+.cmp-against {
+  color: var(--text-dim);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 22ch;
+  margin-right: 4px;
+}
+
+button.cbtn.cmp-toggle {
+  gap: 6px;
+  font-size: 12px;
+  padding: 0 10px;
+}
+/* Hidden classes read as switched OFF, not merely unselected — the swatch is
+   the only thing saying whether that colour is on the canvas at all. */
+button.cbtn.cmp-toggle:not(.on) {
+  opacity: 0.4;
+}
+button.cbtn.cmp-toggle:not(.on) .cmp-dot {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 1.5px var(--text-dim);
+}
+
+/* The swatch and label are decoration inside the button: without this they are
+   what the pointer lands on, and the click never reaches the toggle. */
+.cmp-dot,
+.cmp-name,
+.cmp-n {
+  pointer-events: none;
+}
+
+.cmp-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.cmp-n {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+button.cbtn.cmp-toggle.on .cmp-n {
+  color: var(--text);
+}
+
+.cmp-other {
+  font-size: 12px;
+  color: var(--warn);
+  white-space: nowrap;
+  margin-left: 4px;
+}
+
+button.cbtn.cmp-exit {
+  margin-left: auto;
+  font-size: 12px;
+  background: var(--accent-dim);
+  border-color: var(--accent);
 }
