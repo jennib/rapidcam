@@ -22,10 +22,26 @@
  */
 
 import type { RcamFile } from "./fileio";
+import { describeObject, describeScalar } from "./rcamObjectNames";
+import type { Unit } from "../core/units";
 
 export interface MergeConflict {
-  /** Where it is, in a form a person can find: `entities[ent-mfk3-a7b2]`. */
+  /**
+   * Where it is, addressed by id: `entities[ent-mfk3-a7b2].p0.x`.
+   *
+   * Exact and stable, and the seam anything programmatic should key on — do not
+   * change this format to make it prettier. {@link MergeConflict.what} is the
+   * half meant for people.
+   */
   where: string;
+  /**
+   * WHICH SHAPE, in words: `Circle ⌀8.00 mm at (120.0, 45.0) mm`.
+   *
+   * `where` is unfindable by eye — nobody can pick `ent-mfk3-a7b2` out of a
+   * canvas — so a person reviewing a conflicted merge got an exact address they
+   * could not act on. Absent only when there is nothing to say beyond the id.
+   */
+  what?: string;
   reason: string;
 }
 
@@ -454,5 +470,57 @@ export function mergeRcam(base: RcamFile, ours: RcamFile, theirs: RcamFile): Mer
 
   conflicts.push(...semanticConflicts(merged));
   conflicts.push(...orphanedEntities(ours, theirs, base, merged));
+  nameConflicts(conflicts, base, ours, theirs);
   return { merged, conflicts, ok: conflicts.length === 0 };
+}
+
+
+/** `entities[ent-x].p0.y` -> `["entities", "ent-x"]`; null for a bare scalar. */
+function addressOf(where: string): [collection: string, id: string] | null {
+  const m = /^([A-Za-z]+)\[([^\]]+)\]/.exec(where);
+  return m ? [m[1], m[2]] : null;
+}
+
+/**
+ * Fill in {@link MergeConflict.what} for every conflict.
+ *
+ * Done in one pass at the end rather than at each `conflicts.push`, because the
+ * pushes happen deep inside `mergeValue`, where the field's value is in scope
+ * and the object that owns it is not. Looking the id back up here needs no
+ * plumbing through six call sites.
+ *
+ * The object is looked for in OURS first, then theirs, then base: a conflict
+ * about something deleted on our side still has to be describable, and the base
+ * is the last place it certainly existed.
+ */
+function nameConflicts(
+  conflicts: MergeConflict[],
+  base: RcamFile,
+  ours: RcamFile,
+  theirs: RcamFile,
+): void {
+  // The display unit of the side being merged INTO: the person reading this
+  // report is working in ours, so those are the numbers they recognise.
+  const unit: Unit = ours.displayUnit === "in" ? "in" : "mm";
+  const indexes = new Map<string, Map<string, unknown>[]>();
+  const lookup = (collection: string, id: string): unknown => {
+    let idx = indexes.get(collection);
+    if (!idx) {
+      idx = [ours, theirs, base].map((f) => byId(f[collection as keyof RcamFile] as unknown[]));
+      indexes.set(collection, idx);
+    }
+    for (const m of idx) if (m.has(id)) return m.get(id);
+    return undefined;
+  };
+
+  for (const c of conflicts) {
+    const addr = addressOf(c.where);
+    if (!addr) {
+      const label = describeScalar(c.where);
+      if (label) c.what = label;
+      continue;
+    }
+    const what = describeObject(addr[0], lookup(addr[0], addr[1]), unit);
+    if (what) c.what = what;
+  }
 }

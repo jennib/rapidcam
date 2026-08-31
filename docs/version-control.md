@@ -97,6 +97,26 @@ unmerged. Open it, fix the handful of places it names, and commit. There are no
 conflict markers in the file, because a `.rcam` full of `<<<<<<<` would not
 parse and could not be opened at all.
 
+Each conflict is reported twice over: the shape, so you can find it on the
+canvas, and the exact address, so you can search the file for it.
+
+```
+  ✗ Circle "mounting hole" ⌀10.00 mm at (120.0, 60.0) mm
+      changed on both sides, differently — kept ours
+      entities[ent-b2].radius
+  ✗ Toolpath "Outline"
+      changed on both sides, differently — kept ours
+      operations[op-1].depth
+  ✗ Stock thickness
+      changed on both sides, differently — kept ours
+      stockThickness
+```
+
+Sizes and positions are printed in the design's own display unit, and a shape
+you have named is called by that name. The values shown are the ones in the
+merged file — your side — so the description matches what you see when you open
+it.
+
 ## Two things a merge cannot decide
 
 Structure and meaning are different questions, so the driver runs the same check
