@@ -24,7 +24,7 @@ import {
   LineEntity,
   PolylineEntity,
 } from "./entities";
-import { nextId } from "./ids";
+import { uniqueId } from "./ids";
 
 export type ConstraintType =
   | "coincident" // points[2]                     → the two points are equal
@@ -73,7 +73,7 @@ export function makeConstraint(
   opts: { points?: PointRef[]; entities?: EntityId[]; params?: number[] },
 ): Constraint {
   return {
-    id: nextId("con"),
+    id: uniqueId("con"),
     type,
     points: opts.points ?? [],
     entities: opts.entities ?? [],

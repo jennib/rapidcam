@@ -12,7 +12,7 @@ import { openStitchDialog } from "../stitchDialog";
 import { openMaterialTestDialog } from "../materialTestDialog";
 import { confirmDialog } from "../modal";
 import { toast } from "../toast";
-import { nextId } from "../../model/ids";
+import { uniqueId } from "../../model/ids";
 import { timeStamp } from "../../cam/exportName";
 import { generateGCode, type GCodeOptions } from "../../cam/gcode";
 
@@ -77,7 +77,7 @@ export function runMaterialTestWorkflow(ctx: CamWorkflowContext): void {
       doc.entities.push(e);
     }
     doc.groups.push({
-      id: nextId("group"),
+      id: uniqueId("grp"),
       name: "Material Test",
       entityIds: entities.map((e) => e.id),
     });

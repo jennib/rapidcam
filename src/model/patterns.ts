@@ -12,7 +12,7 @@
  */
 
 import type { EntityId, Entity } from "./entities";
-import { nextId } from "./ids";
+import { uniqueId } from "./ids";
 
 export interface LinearPatternParams {
   countX: number; // resolved cache of countXExpr (whole number, ≥1)
@@ -162,7 +162,7 @@ export function makeLinearPattern(
   params: LinearPatternParams,
   sourceSnapshot?: number,
 ): LinearPatternDef {
-  return { id: nextId("pat"), kind: "linear", sourceIds, instanceIds, params, sourceSnapshot };
+  return { id: uniqueId("pat"), kind: "linear", sourceIds, instanceIds, params, sourceSnapshot };
 }
 
 export function makeCircularPattern(
@@ -171,7 +171,7 @@ export function makeCircularPattern(
   params: CircularPatternParams,
   sourceSnapshot?: number,
 ): CircularPatternDef {
-  return { id: nextId("pat"), kind: "circular", sourceIds, instanceIds, params, sourceSnapshot };
+  return { id: uniqueId("pat"), kind: "circular", sourceIds, instanceIds, params, sourceSnapshot };
 }
 
 export function makeHexPattern(
@@ -180,7 +180,7 @@ export function makeHexPattern(
   params: HexPatternParams,
   sourceSnapshot?: number,
 ): HexPatternDef {
-  return { id: nextId("pat"), kind: "hex", sourceIds, instanceIds, params, sourceSnapshot };
+  return { id: uniqueId("pat"), kind: "hex", sourceIds, instanceIds, params, sourceSnapshot };
 }
 
 export function clonePatternDef<T extends PatternDef>(p: T): T {

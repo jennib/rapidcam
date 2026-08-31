@@ -28,7 +28,7 @@ import { applyFlipH, applyFlipV } from "../core/transform";
 import { generateGCode, type GCodeOptions } from "./gcode";
 import { toAsciiGcode } from "./postprocessors/base";
 import { DEFAULTS, resolveOpTool, type CAMOperation } from "./types";
-import { nextId } from "../model/ids";
+import { uniqueId } from "../model/ids";
 
 /** Positions on/near the flip axis are matched within this tolerance (mm). */
 const SYM_TOL = 0.05;
@@ -186,14 +186,14 @@ function pinBore(
   const stepdown = proto?.stepdown ?? DEFAULTS.stepdown;
 
   const r = flip.pinDiameter / 2;
-  const circles = flip.pins.map((p) => new CircleEntity({ x: p.x, y: p.y }, r, nextId("flippin")));
+  const circles = flip.pins.map((p) => new CircleEntity({ x: p.x, y: p.y }, r, uniqueId("flippin")));
   // A pin wider than the tool is bored out (helical pocket-on-circle); a pin at
   // ~tool diameter is a straight drilled hole.
   const helical = flip.pinDiameter > diameter + 0.2;
   const depth = -(doc.stockThickness + flip.pinDepth);
 
   const op: CAMOperation = {
-    id: nextId("cam"),
+    id: uniqueId("cam"),
     name: `Registration pin holes ⌀${flip.pinDiameter}mm`,
     type: helical ? "pocket" : "drill",
     entityIds: circles.map((c) => c.id),

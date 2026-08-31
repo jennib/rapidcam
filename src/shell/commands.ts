@@ -46,7 +46,7 @@ import {
 import { blockSubtreeEntityIds, dofRootOf, selectionBlockOf } from "../model/blockTree";
 import { type CADDocument, type GroupDef, ORIGIN_ENTITY_ID } from "../model/document";
 import { RasterImageEntity } from "../model/entities";
-import { nextId } from "../model/ids";
+import { uniqueId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
 import { explodeSelected } from "../tools/explodeCommand";
@@ -468,7 +468,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
         if (parent) parent.entityIds = parent.entityIds.filter((id) => !selectedIds.has(id));
       }
       ctx.doc.groups.push({
-        id: nextId("blk"),
+        id: uniqueId("grp"),
         name: "",
         entityIds: ctx.doc.selected.map((e) => e.id),
         ...(parentGroupId ? { parentGroupId } : {}),

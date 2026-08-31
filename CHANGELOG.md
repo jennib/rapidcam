@@ -156,6 +156,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Ids in a saved file are now globally unique, so two copies of a design can
+  be merged.** Every id a `.rcam` persists — entities, constraints, dimensions,
+  variables, bindings, patterns, operations, layers, groups, features, block
+  definitions, and a polyline's minted vertex ids — came from a per-document
+  counter. Counters are unique inside one document and collide the moment two
+  meet: two people editing copies of one design both mint `ent8` for different
+  shapes, and combining the files fuses them into one — silently wrong geometry
+  rather than a conflict anyone can see. The same fault sat one level down,
+  where chamfering different corners of one polyline on each side minted `"4"`
+  twice and left every `v4` reference ambiguous. Minted ids now carry a
+  timestamp and a random suffix, the form the block library already used for the
+  ids that escape into it. Ids already in a file are untouched and still load,
+  as does any id you author by hand; a polyline's original vertices keep their
+  index-string ids, which are the same on both sides because they are the same
+  physical vertex. The three prefixes that all fed `groups` (`grp`, `group`,
+  `blk`, across ten call sites) are now one.
+
 - **Flipping a selection now moves points with it.** Mirror and Flip walked every
   entity type except a bare point, and had no fallback — so a point sat perfectly
   still while the geometry around it mirrored. A point is a drill centre, which

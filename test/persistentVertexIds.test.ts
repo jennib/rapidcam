@@ -26,8 +26,15 @@ test("a vertex keeps its id — and its constrained point — when an edit inser
   // resolves to the SAME physical corner — the whole point of stable ids.
   expect(pl.points.length).toBe(5);
   expect(pl.getPoint("v3")).toEqual(v3);
-  // The two inserted vertices got fresh, non-colliding ids.
-  expect(pl.vertexIds).toEqual(["4", "5", "1", "2", "3"]);
+  // The surviving vertices kept their ids, in order, at the tail.
+  expect(pl.vertexIds.slice(2)).toEqual(["1", "2", "3"]);
+  // The two inserted vertices got fresh ids: distinct from each other, from
+  // every surviving id, and NOT counter-shaped. The last part is what makes a
+  // merge safe rather than merely a load — a per-polyline counter would hand
+  // both branches "4" for two different physical corners (see mintVertexId).
+  const minted = pl.vertexIds.slice(0, 2);
+  expect(new Set(pl.vertexIds).size).toBe(5);
+  for (const id of minted) expect(id).not.toMatch(/^\d+$/);
   // A naive index reader would now get the wrong point:
   expect(pl.points[3]).not.toEqual(v3);
 });
@@ -74,10 +81,14 @@ test("vertex ids survive a save/load round-trip", () => {
   const pl2 = doc2.entities.find((e) => e instanceof PolylineEntity) as PolylineEntity;
 
   expect(pl2.vertexIds).toEqual(idsBefore);
-  // And a fresh splice on the loaded entity mints an id past every existing one
-  // (no reuse), proving the id counter was restored, not reset to length.
+  // And a fresh splice on the loaded entity cannot reuse an id the file already
+  // carries. This used to need a counter restored from "max existing id + 1";
+  // now the fresh id carries entropy instead, which also survives the case the
+  // counter could not — the same polyline edited on two branches at once.
   pl2.spliceVertices(0, 0, P(-1, -1));
-  expect(pl2.vertexIds[0]).toBe("6"); // max existing id was 5 → next is 6, never reused
+  const fresh = pl2.vertexIds[0];
+  expect(idsBefore).not.toContain(fresh);
+  expect(new Set(pl2.vertexIds).size).toBe(pl2.vertexIds.length);
 });
 
 test("a snapshot without vertexIds (an older file) defaults ids to indices", () => {

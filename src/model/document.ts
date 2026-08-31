@@ -727,7 +727,7 @@ import {
   sameSegmentRef,
 } from "./constraints";
 import { type Dimension, dimensionHitDistance } from "./dimensions";
-import { nextId, updateCounter } from "./ids";
+import { uniqueId, updateCounter } from "./ids";
 import { clonePatternDef, type PatternDef } from "./patterns";
 import type { StockContext, Variable } from "./variables";
 
@@ -2461,7 +2461,7 @@ export class CADDocument {
         for (const [expr, key, scale] of mig) {
           if (expr)
             legacyImageBindings.push({
-              id: nextId("bind"),
+              id: uniqueId("bind"),
               entityId: es.id,
               scalarKey: key,
               expr,

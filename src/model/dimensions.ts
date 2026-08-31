@@ -46,7 +46,7 @@ import {
   isEdgeAnchorKey,
 } from "./entities";
 import type { Geo, PointRef, Constraint } from "./constraints";
-import { nextId } from "./ids";
+import { uniqueId } from "./ids";
 
 export type DimensionType =
   | "distance"
@@ -154,7 +154,7 @@ export function makeDimension(
   },
 ): Dimension {
   return {
-    id: nextId("dim"),
+    id: uniqueId("dim"),
     type,
     points: opts.points ?? [],
     entities: opts.entities ?? [],

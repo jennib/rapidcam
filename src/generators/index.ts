@@ -22,7 +22,7 @@ import {
 } from "../model/document";
 import type { Bounds, Entity } from "../model/entities";
 import type { CAMOperation } from "../cam/types";
-import { nextId } from "../model/ids";
+import { uniqueId } from "../model/ids";
 import { evalExpr } from "../core/expr";
 import { varMap } from "../model/variables";
 import { buildSuggestedOps } from "./suggestOps";
@@ -230,7 +230,7 @@ function ensureLayer(doc: CADDocument, hint: LayerHint): string {
     ? `${hint.name} (${wantFixture ? "workholding" : "geometry"})`
     : hint.name;
   const layer: LayerDef = {
-    id: nextId("layer"),
+    id: uniqueId("layer"),
     name,
     color: hint.color ?? "#10b981",
     visible: true,
@@ -393,7 +393,7 @@ export function runGenerator(
   doc.operations.push(...operations);
 
   const group: GroupDef = {
-    id: nextId("group"),
+    id: uniqueId("grp"),
     name: gen.name,
     entityIds: sketch.entities.map((e) => e.id),
   };
@@ -401,7 +401,7 @@ export function runGenerator(
 
   const keyIds = collectKeyIds(sketch);
   const feature: FeatureInstance = {
-    id: nextId("feat"),
+    id: uniqueId("feat"),
     generatorId: gen.id,
     params: effectiveParams(sketch),
     groupId: group.id,

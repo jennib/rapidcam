@@ -34,7 +34,7 @@ import {
   type Entity,
 } from "../model/entities";
 import { type CAMOperation, DEFAULTS, type LaserJobKind } from "./types";
-import { nextId } from "../model/ids";
+import { uniqueId } from "../model/ids";
 import { collectClosedLoops, pointInPolygon } from "./loops";
 
 /** Human label for a job kind, shared by the layers panel and this builder. */
@@ -219,7 +219,7 @@ function opForLayer(
   const isCut = kind === "cut";
   const isFill = kind === "fill";
   return {
-    id: nextId("cam"),
+    id: uniqueId("cam"),
     // Named for the layer, because that is how the user will look for it — in
     // the CAM list, in the G-code comments and in the pre-flight report.
     name: name ?? layer.name,
