@@ -156,6 +156,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A saved file is now stable byte-for-byte, so version control can see what
+  actually changed.** Opening a design and saving it back rewrote lines nobody
+  had edited: the serial `counter` was written even at its default of 1, which
+  the format says to omit, and the bundled examples were stored with a key order
+  the app itself does not write. Every one of those lines is a merge conflict
+  waiting to happen on a change that never occurred. `counter` is now omitted at
+  its default, the examples are stored as the app writes them, and both
+  properties are pinned by tests over every example — a load/save round-trip is
+  byte-identical, and so is a second pass over the result.
+
+- **`validate` now catches a design whose geometry disagrees with its own
+  dimensions.** The solver check asked only whether the constraints converged. A
+  file whose stored geometry sits away from where its driving dimensions put it
+  converges perfectly well — the solver simply moves it on the way — so such a
+  file was reported OK, and then jumped the moment it was opened and touched.
+  What you saved was not what would be cut. Drift over 0.01 mm is now a warning
+  naming the distance. It found one, and it is fixed: `keychain-tag.rcam`
+  dimensions the tag to the ink width of the word "NAME" and had been authored
+  against a width Roboto does not render, so opening it moved the text 2.5 mm.
+  Its geometry is now stored solved and rounded to 0.1 micron — rounded because
+  saving raw solver output would replace clean integers with 17-digit floats and
+  nudge a point off the coordinates its `fixedPoint` constraint pins it to.
+
 - **Ids in a saved file are now globally unique, so two copies of a design can
   be merged.** Every id a `.rcam` persists — entities, constraints, dimensions,
   variables, bindings, patterns, operations, layers, groups, features, block

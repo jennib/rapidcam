@@ -31,35 +31,34 @@
   "entities": [
     {
       "type": "line",
+      "a": {
+        "x": 10,
+        "y": 0
+      },
+      "b": {
+        "x": 10,
+        "y": 94.2478
+      },
       "id": "ent1",
-      "a": {
-        "x": 10,
-        "y": 0
-      },
-      "b": {
-        "x": 10,
-        "y": 94.2478
-      },
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "line",
+      "a": {
+        "x": 140,
+        "y": 0
+      },
+      "b": {
+        "x": 140,
+        "y": 94.2478
+      },
       "id": "ent2",
-      "a": {
-        "x": 140,
-        "y": 0
-      },
-      "b": {
-        "x": 140,
-        "y": 94.2478
-      },
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "line",
-      "id": "ent3",
       "a": {
         "x": 18,
         "y": 0
@@ -68,12 +67,12 @@
         "x": 50,
         "y": 94.2478
       },
+      "id": "ent3",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "line",
-      "id": "ent4",
       "a": {
         "x": 100,
         "y": 0
@@ -82,12 +81,12 @@
         "x": 132,
         "y": 94.2478
       },
+      "id": "ent4",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "text",
-      "id": "ent5",
       "text": "RAPIDCAM",
       "fontId": "roboto-regular",
       "sizeMM": 8,
@@ -96,6 +95,7 @@
         "y": 44.3
       },
       "angle": 0,
+      "id": "ent5",
       "isConstruction": false,
       "layerId": "layer-0"
     }

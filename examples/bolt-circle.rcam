@@ -26,89 +26,89 @@
   "entities": [
     {
       "type": "circle",
-      "id": "ent1",
       "center": {
         "x": 75,
         "y": 65
       },
       "radius": 55,
+      "id": "ent1",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "ent2",
       "center": {
         "x": 75,
         "y": 65
       },
       "radius": 15,
+      "id": "ent2",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "ent3",
       "center": {
         "x": 115,
         "y": 65
       },
       "radius": 4,
+      "id": "ent3",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "ent4",
       "center": {
         "x": 95,
         "y": 99.64101615137754
       },
       "radius": 4,
+      "id": "ent4",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "ent5",
       "center": {
         "x": 55.00000000000001,
         "y": 99.64101615137756
       },
       "radius": 4,
+      "id": "ent5",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "ent6",
       "center": {
         "x": 35,
         "y": 65
       },
       "radius": 4,
+      "id": "ent6",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "ent7",
       "center": {
         "x": 54.999999999999986,
         "y": 30.358983848622458
       },
       "radius": 4,
+      "id": "ent7",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "ent8",
       "center": {
         "x": 94.99999999999997,
         "y": 30.358983848622437
       },
       "radius": 4,
+      "id": "ent8",
       "isConstruction": false,
       "layerId": "layer-0"
     }

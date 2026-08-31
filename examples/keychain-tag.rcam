@@ -26,40 +26,40 @@
   "entities": [
     {
       "type": "rectangle",
-      "id": "ent1",
       "p0": {
         "x": 15,
         "y": 12
       },
       "p1": {
-        "x": 75,
+        "x": 74.6873,
         "y": 36
       },
+      "id": "ent1",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "ent2",
       "center": {
         "x": 25,
         "y": 24
       },
       "radius": 3,
+      "id": "ent2",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "text",
-      "id": "ent3",
       "text": "NAME",
       "fontId": "roboto-regular",
       "sizeMM": 10,
       "position": {
-        "x": 33,
-        "y": 19
+        "x": 35.5248,
+        "y": 20.4453
       },
       "angle": 0,
+      "id": "ent3",
       "isConstruction": false,
       "layerId": "layer-0"
     }

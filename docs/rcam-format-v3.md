@@ -98,7 +98,7 @@ vocabularies is unchanged.
   "canvas": { "width": 120, "height": 80 },   // mm
   "displayUnit": "mm",                          // "mm" | "in" (display only)
   "stockThickness": 10,                         // mm, default 10
-  "counter": 1,                                 // incrementing serial counter, default 1
+  "counter": 1,                                 // incrementing serial counter, default 1 (omitted when 1)
   "origin": { "x": "left", "y": "front", "z": "top" },
   "machineKind": "mill",                         // "mill" | "laser" | "mill-rotary" | "laser-rotary", default "mill"
   "endPosition": null,                          // optional park position; see below

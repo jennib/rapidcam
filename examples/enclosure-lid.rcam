@@ -26,7 +26,6 @@
   "entities": [
     {
       "type": "rectangle",
-      "id": "ent1",
       "p0": {
         "x": 15,
         "y": 15
@@ -35,12 +34,12 @@
         "x": 135,
         "y": 95
       },
+      "id": "ent1",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "rectangle",
-      "id": "ent2",
       "p0": {
         "x": 30,
         "y": 30
@@ -49,17 +48,18 @@
         "x": 120,
         "y": 80
       },
+      "id": "ent2",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "ent3",
       "center": {
         "x": 75,
         "y": 55
       },
       "radius": 10,
+      "id": "ent3",
       "isConstruction": false,
       "layerId": "layer-0"
     }

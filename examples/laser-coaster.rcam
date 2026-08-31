@@ -27,40 +27,39 @@
   "entities": [
     {
       "type": "circle",
-      "id": "ent1",
       "center": {
         "x": 55,
         "y": 55
       },
       "radius": 45,
+      "id": "ent1",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "ent2",
       "center": {
         "x": 55,
         "y": 55
       },
       "radius": 40,
+      "id": "ent2",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "circle",
-      "id": "ent3",
       "center": {
         "x": 55,
         "y": 55
       },
       "radius": 36,
+      "id": "ent3",
       "isConstruction": false,
       "layerId": "layer-0"
     },
     {
       "type": "text",
-      "id": "ent4",
       "text": "COFFEE",
       "fontId": "roboto-bold",
       "sizeMM": 12,
@@ -69,6 +68,7 @@
         "y": 50.7
       },
       "angle": 0,
+      "id": "ent4",
       "isConstruction": false,
       "layerId": "layer-0"
     }

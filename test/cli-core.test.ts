@@ -24,12 +24,15 @@ const examples = readdirSync(examplesDir).filter((f) => f.endsWith(".rcam"));
  * pausing on the tool-change comment.
  * Pinned 1:1 so a NEW finding on any example still fails the build.
  */
-const knownLint: Record<string, RegExp[]> = {
-  "box-joint-tab-slot.rcam": [/outside the stock/],
-  "enclosure-lid.rcam": [/below the stock bottom/],
-  "mounting-plate-cam.rcam": [/below the stock bottom/, /manual tool change/],
-  "rotary-spiral-dowel.rcam": [/manual tool change/],
-  "vcarve-sign.rcam": [/manual tool change/],
+const knownLint: Record<string, [check: string, message: RegExp][]> = {
+  "box-joint-tab-slot.rcam": [["lint", /outside the stock/]],
+  "enclosure-lid.rcam": [["lint", /below the stock bottom/]],
+  "mounting-plate-cam.rcam": [
+    ["lint", /below the stock bottom/],
+    ["lint", /manual tool change/],
+  ],
+  "rotary-spiral-dowel.rcam": [["lint", /manual tool change/]],
+  "vcarve-sign.rcam": [["lint", /manual tool change/]],
 };
 
 describe("headless core over the bundled examples", () => {
@@ -44,8 +47,8 @@ describe("headless core over the bundled examples", () => {
       expect(
         r.issues.map((i) => `${i.check}/${i.severity}`),
         JSON.stringify(r.issues),
-      ).toEqual(expected.map(() => "lint/warning"));
-      for (const [i, re] of expected.entries()) expect(r.issues[i].message, f).toMatch(re);
+      ).toEqual(expected.map(([check]) => `${check}/warning`));
+      for (const [i, [, re]] of expected.entries()) expect(r.issues[i].message, f).toMatch(re);
     });
 
     const hasOps = ((JSON.parse(text).operations as unknown[]) ?? []).length > 0;
@@ -71,4 +74,53 @@ describe("headless core over the bundled examples", () => {
     const stripped = JSON.stringify({ ...JSON.parse(noOps), operations: [] });
     expect(() => postRcamText(stripped, "t")).toThrow(/no CAM operations/);
   });
+});
+
+// A file whose stored geometry sits away from where its own driving dimensions
+// put it converges perfectly well — the solver just moves it on the way — so a
+// check that only asked "did it converge" called such a file OK. What you saved
+// is then not what gets cut.
+it("validate warns when the stored geometry does not satisfy its own constraints", () => {
+  const base = {
+    version: 3,
+    name: "drifter",
+    canvas: { width: 100, height: 100 },
+    displayUnit: "mm",
+    layers: [{ id: "layer-0", name: "D", color: "#fff", visible: true, locked: false }],
+    activeLayerId: "layer-0",
+    entities: [
+      { type: "line", id: "e1", a: { x: 10, y: 10 }, b: { x: 60, y: 10 }, layerId: "layer-0" },
+    ],
+    constraints: [{ id: "c1", type: "fixedPoint", points: [{ entityId: "e1", key: "a" }], entities: [], params: [10, 10] }],
+    dimensions: [
+      {
+        id: "d1",
+        type: "horizontal",
+        points: [
+          { entityId: "e1", key: "a" },
+          { entityId: "e1", key: "b" },
+        ],
+        entities: [],
+        value: 50,
+        driving: true,
+        offset: -8,
+      },
+    ],
+  };
+
+  // Control: the line IS 50 long, exactly as its driving dimension says.
+  const clean = validateRcamText(JSON.stringify(base));
+  expect(clean.issues.filter((i) => i.check === "solver")).toEqual([]);
+  expect(clean.ok).toBe(true);
+
+  // Now store it 5mm too long. Still converges — the solver pulls it back — but
+  // the file on disk draws something the toolpath will not cut.
+  const drifted = structuredClone(base);
+  drifted.entities[0].b.x = 65;
+  const result = validateRcamText(JSON.stringify(drifted));
+  const solver = result.issues.filter((i) => i.check === "solver");
+  expect(solver).toHaveLength(1);
+  expect(solver[0].severity).toBe("warning");
+  expect(solver[0].message).toContain("5.000 mm");
+  expect(result.ok).toBe(true); // a warning, not an error: the file still loads
 });
