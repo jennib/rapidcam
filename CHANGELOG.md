@@ -175,6 +175,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   making sense are different questions — a dimension you added can reference a
   circle the other side deleted, and neither edit touches the other's object.
 
+  It also reports a shape that has fallen out of the job. A toolpath's geometry,
+  a block's members and a pattern's instances are merged as whole lists, so when
+  both sides change one, yours wins and theirs' additions come loose — while the
+  shapes, having unique ids, are kept. The list conflict alone says only
+  "entityIds changed on both sides"; the expensive half is that a shape the
+  other branch added to a toolpath is still drawn and no longer **cut**, that
+  one added to a block stops moving with it, and that two people regenerating
+  one pattern keep both sets of instances. Ungrouping something on purpose is
+  not reported — coming loose is what was asked for.
+
 ### Fixed
 
 - **A dimension's reference to its entity is now checked.** `constraints` and

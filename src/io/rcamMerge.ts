@@ -257,6 +257,87 @@ function mergeCollection(
  * well-formed either way — these are how a CLEAN merge still produces a broken
  * design, so they are reported the same way as a structural conflict.
  */
+/**
+ * The collections that OWN entities: each names, in a list, the entities it is
+ * made of. A pattern names its generated copies, a group its members, an
+ * operation the geometry it cuts.
+ */
+const OWNERS = [
+  { key: "patterns", noun: "pattern", field: "instanceIds" },
+  { key: "groups", noun: "group", field: "entityIds" },
+  { key: "operations", noun: "toolpath", field: "entityIds" },
+] as const;
+
+/** The entity ids one owner names, flattened — `instanceIds` nests one level. */
+function ownedIds(owner: unknown, field: string): Set<string> {
+  const raw = (owner as Record<string, unknown> | null)?.[field];
+  const out = new Set<string>();
+  for (const v of Array.isArray(raw) ? raw : []) {
+    if (typeof v === "string") out.add(v);
+    else if (Array.isArray(v)) for (const x of v) if (typeof x === "string") out.add(x);
+  }
+  return out;
+}
+
+/**
+ * Entities a side put INTO a pattern, group or toolpath that the merged file
+ * leaves in no owner at all.
+ *
+ * These lists are merged whole (see mergeValue), so when both sides change one,
+ * ours wins and theirs' additions fall out of the owner — while the entities
+ * themselves, having unique ids, are kept as plain additions. The result is
+ * geometry that is still drawn and no longer belongs to anything:
+ *
+ * - two people regenerating one pattern keep BOTH sets of instances, and the
+ *   losing set becomes loose circles sitting exactly where the pattern is;
+ * - a shape added to a toolpath by the other branch stays in the drawing and is
+ *   NOT CUT, which is the quiet half of a wrong part;
+ * - a shape added to a rigid block comes loose and stops moving with it.
+ *
+ * The list conflict is reported already, but it says "entityIds changed on both
+ * sides" — nothing about the shape now missing from the job. Only ADDITIONS are
+ * reported: an entity a side deliberately removed from its group was meant to
+ * come loose, and flagging that would train people to ignore this.
+ */
+function orphanedEntities(
+  ours: RcamFile,
+  theirs: RcamFile,
+  base: RcamFile,
+  merged: RcamFile,
+): MergeConflict[] {
+  const stillPresent = new Set(
+    ((merged.entities ?? []) as unknown[]).map(idOf).filter((id): id is string => !!id),
+  );
+
+  const ownedNow = new Set<string>();
+  for (const { key, field } of OWNERS)
+    for (const owner of (merged[key] as unknown[] | undefined) ?? [])
+      for (const id of ownedIds(owner, field)) ownedNow.add(id);
+
+  const out: MergeConflict[] = [];
+  const reported = new Set<string>();
+  for (const { key, noun, field } of OWNERS) {
+    const baseOwners = byId(base[key] as unknown[] | undefined);
+    for (const side of [ours, theirs]) {
+      for (const owner of (side[key] as unknown[] | undefined) ?? []) {
+        const ownerId = idOf(owner);
+        if (ownerId === undefined) continue;
+        const wasOwned = ownedIds(baseOwners.get(ownerId), field);
+        for (const id of ownedIds(owner, field)) {
+          if (wasOwned.has(id)) continue; // not an addition by this side
+          if (ownedNow.has(id) || !stillPresent.has(id) || reported.has(id)) continue;
+          reported.add(id);
+          out.push({
+            where: `entities[${id}]`,
+            reason: `added to ${noun} "${ownerId}" on one side and left out of the merged ${noun} — the shape is still in the design but belongs to nothing`,
+          });
+        }
+      }
+    }
+  }
+  return out;
+}
+
 function semanticConflicts(merged: RcamFile): MergeConflict[] {
   const out: MergeConflict[] = [];
 
@@ -363,5 +444,6 @@ export function mergeRcam(base: RcamFile, ours: RcamFile, theirs: RcamFile): Mer
   } as unknown as RcamFile;
 
   conflicts.push(...semanticConflicts(merged));
+  conflicts.push(...orphanedEntities(ours, theirs, base, merged));
   return { merged, conflicts, ok: conflicts.length === 0 };
 }

@@ -53,6 +53,21 @@ The driver disagrees only when the two sides actually set the **same field** to
 - both minted the same id for different objects, which should be impossible now
   that ids carry a timestamp and a random suffix
 
+It also reports a shape that has fallen out of the job. Lists like a toolpath's
+geometry, a block's members and a pattern's instances are merged whole, so when
+both sides change one, yours wins and theirs' additions come loose — while the
+shapes themselves, having unique ids, are kept. The list conflict alone would say
+only "entityIds changed on both sides", and the expensive half is the rest:
+
+- a shape the other branch added to a toolpath is still **drawn but no longer
+  cut**, which is the quiet half of a wrong part;
+- a shape added to a rigid block comes loose and stops moving with it;
+- two people regenerating one pattern keep **both** sets of instances, leaving
+  the losing set as loose copies sitting exactly where the pattern is.
+
+Deliberately ungrouping something is not reported — coming loose is what was
+asked for.
+
 On a conflict the driver still writes a **complete, loadable design**, keeping
 your side wherever the two disagreed, and exits non-zero so git marks the file
 unmerged. Open it, fix the handful of places it names, and commit. There are no

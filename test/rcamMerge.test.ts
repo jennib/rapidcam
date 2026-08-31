@@ -223,3 +223,86 @@ test("which collections are written follows serializeDoc, empty ones included", 
   const withFeature = mergeRcam(file(), file({ features: [feat] }), file());
   expect(withFeature.merged.features).toEqual([feat]);
 });
+
+/**
+ * A merged list conflict says "entityIds changed on both sides". It does not say
+ * that a shape has fallen out of the job — and that is the half that costs
+ * material. These lists are merged whole, so when both sides change one, ours
+ * wins and theirs' additions come loose while the entities themselves, having
+ * unique ids, are kept as plain additions.
+ */
+const circ = (id: string, x: number) => ({
+  type: "circle",
+  id,
+  center: { x, y: 40 },
+  radius: 3,
+  isConstruction: false,
+  layerId: "layer-0",
+});
+
+const orphans = (r: ReturnType<typeof mergeRcam>) =>
+  r.conflicts.filter((c) => c.reason.includes("belongs to nothing")).map((c) => c.where);
+
+test("a shape the other side added to a toolpath is reported, not quietly left uncut", () => {
+  const op = (entityIds: string[]) => ({
+    id: "op1", name: "cut", type: "profile", entityIds,
+    toolType: "end-mill", toolNumber: 1, diameter: 3, feedrate: 800,
+    plungeRate: 300, spindleSpeed: 18000, safeZ: 5, depth: 3,
+  });
+  const base = file({ operations: [op(["ent-a"])] } as Partial<RcamFile>);
+  const ours = file({
+    entities: [...base.entities, circ("ent-ours", 20)],
+    operations: [op(["ent-a", "ent-ours"])],
+  } as Partial<RcamFile>);
+  const theirs = file({
+    entities: [...base.entities, circ("ent-theirs", 60)],
+    operations: [op(["ent-a", "ent-theirs"])],
+  } as Partial<RcamFile>);
+
+  const r = mergeRcam(base, ours, theirs);
+  // The shape survives — it is drawn — and it is in no toolpath. Drawn and not
+  // cut is the quiet half of a wrong part, so it has to be said out loud.
+  expect(ids(r.merged)).toContain("ent-theirs");
+  expect(orphans(r)).toEqual(["entities[ent-theirs]"]);
+  expect(r.conflicts.some((c) => c.where === "operations[op1].entityIds")).toBe(true);
+});
+
+test("both regenerating one pattern reports every instance left over", () => {
+  const inst = (tag: string, n: number) =>
+    Array.from({ length: n }, (_, i) => circ(`ent-${tag}-${i}`, i * 10));
+  const withPattern = (tag: string, n: number) =>
+    file({
+      entities: [circ("ent-src", 0), ...inst(tag, n)],
+      patterns: [
+        {
+          id: "pat-1", kind: "linear", sourceIds: ["ent-src"],
+          instanceIds: [inst(tag, n).map((e) => e.id)],
+          params: { countX: n, countY: 1, spacingX: 10, spacingY: 0 },
+        },
+      ],
+    } as Partial<RcamFile>);
+
+  // Regeneration mints fresh ids for every copy, so to the merge they look like
+  // additions by one side — and additions are kept. Both sets survive: five
+  // loose circles sitting exactly where the pattern is, which would be cut.
+  const r = mergeRcam(withPattern("base", 3), withPattern("A", 4), withPattern("B", 5));
+  expect(orphans(r)).toEqual([
+    "entities[ent-B-0]", "entities[ent-B-1]", "entities[ent-B-2]",
+    "entities[ent-B-3]", "entities[ent-B-4]",
+  ]);
+});
+
+test("ungrouping something on purpose is NOT reported", () => {
+  const grp = (entityIds: string[]) => ({
+    id: "grp-1", name: "Fixture", entityIds, rigid: true, origin: { x: 0, y: 0 }, angle: 0,
+  });
+  const base = file({ groups: [grp(["ent-a", "ent-b"])] } as Partial<RcamFile>);
+  const ours = file({ groups: [grp(["ent-a"])] } as Partial<RcamFile>);
+
+  // ent-b now belongs to nothing, and that is exactly what was asked for. Only
+  // an ADDITION that got lost is a problem; reporting deliberate removals too
+  // would train people to skip the whole message.
+  const r = mergeRcam(base, ours, structuredClone(base));
+  expect(orphans(r)).toEqual([]);
+  expect(r.ok).toBe(true);
+});
