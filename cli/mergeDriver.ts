@@ -89,7 +89,15 @@ export function main(argv: string[]): number {
   // with our side kept wherever the two disagreed. A file of conflict markers
   // would not parse, leaving nothing to open and look at.
   writeFileSync(outPath, `${JSON.stringify(result.merged, null, 2)}\n`);
-  for (const c of result.conflicts) console.log(`  ✗ ${c.where}: ${c.reason}`);
+  // The shape first, the address second. `entities[ent-mfk3-a7b2].p0.x` is
+  // exact and unfindable by eye; "Circle ⌀8.00 mm at (120.0, 45.0) mm" is what
+  // sends someone to the right hole. Both are printed — the id is what you
+  // search the file for once you know which one you want.
+  for (const c of result.conflicts) {
+    console.log(c.what ? `  ✗ ${c.what}` : `  ✗ ${c.where}`);
+    console.log(`      ${c.reason}`);
+    if (c.what) console.log(`      ${c.where}`);
+  }
   if (result.ok) {
     console.log(`merged cleanly into ${outPath}`);
     return 0;
