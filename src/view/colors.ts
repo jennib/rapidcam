@@ -42,6 +42,21 @@ export const COLORS = {
   preview: "#a06bff",
   previewPoint: "#ffd24a",
 
+  // Compare With (two-version diff). Green/red follow the added/removed
+  // convention every diff tool shares; amber is a class AutoCAD's DWG Compare
+  // does not have, because a text compare cannot tell a modified object from a
+  // deleted one plus a new one — an id-keyed compare can, and that is worth
+  // saying. The before-state of a changed entity is drawn in `diffRemoved`
+  // (dashed), NOT a second amber: two ambers a shade apart proved unreadable on
+  // the canvas — see scripts/diff-legibility-probe.e2e.ts.
+  diffAdded: "#3fb950",
+  diffRemoved: "#e05a5a",
+  diffChanged: "#d29922",
+  /** Geometry that is the same in both files: pushed back so the changes carry. */
+  diffUnchanged: "#6b7280",
+  /** The revision cloud around a change too small to see at the current zoom. */
+  diffMarker: "#f0b429",
+
   snapMarker: "#ffd24a",
   selectionRect: "rgba(74,163,255,0.12)",
   selectionRectBorder: "#4aa3ff",

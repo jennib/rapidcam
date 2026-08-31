@@ -21,6 +21,7 @@ import {
   type BezierEntity,
   type TextEntity,
   type RasterImageEntity,
+  type Bounds,
 } from "../model/entities";
 import { getFont, textPath } from "../core/fontManager";
 import { getImageCanvas, heightfieldMeta } from "../core/imageManager";
@@ -44,9 +45,42 @@ import type {
 } from "./overlay";
 import { SNAP_GLYPHS } from "../input/snapping";
 import { blockSubtreeEntityIds } from "../model/blockTree";
+import {
+  cloudRadiusPx,
+  cloudsWorthDrawing,
+  needsCloud,
+  type DiffView,
+} from "./diffView";
 
 /** Alpha for geometry outside the block being edited (Edit Block context). */
 const DIMMED_OUT_OF_CONTEXT = 0.25;
+
+/**
+ * A revision cloud: a ring of outward bumps, drawn in screen px.
+ *
+ * Scalloped rather than a plain circle for one reason — on a canvas full of
+ * circles, a circle is geometry. Nothing in a design looks like this, so the
+ * cloud can never be mistaken for part of the drawing.
+ */
+function revisionCloud(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
+  const n = 11; // bumps
+  const bump = r * Math.sin(Math.PI / n);
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const t = (i / n) * Math.PI * 2;
+    // Each bump is the OUTWARD half of a small circle centred on the ring, with
+    // a little overshoot at both ends so neighbours overlap and leave no seam.
+    ctx.arc(
+      cx + r * Math.cos(t),
+      cy + r * Math.sin(t),
+      bump,
+      t - Math.PI / 2 - 0.18,
+      t + Math.PI / 2 + 0.18,
+    );
+    ctx.stroke();
+    ctx.beginPath();
+  }
+}
 import type { EntityStatusMap } from "../solver/solver";
 import type { LaserPreviewPath } from "../cam/lasergcode";
 import { rotaryWrapHint, tickLabel } from "./rotaryOverlay";
@@ -102,6 +136,11 @@ export class Renderer {
    * (the laser analogue of the mill's 3D height-map preview). Null = off.
    */
   laserPreview: LaserPreviewPath[] | null = null;
+  /**
+   * Compare With: the open document diffed against another file. Null = off,
+   * which is every ordinary session.
+   */
+  diff: DiffView | null = null;
 
   constructor(private canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext("2d");
@@ -141,7 +180,14 @@ export class Renderer {
     if (this.showRotaryWrap) this.drawRotaryWrap(doc, view);
     this.drawOrigin(doc, view);
     this.drawRegionFills(doc, view);
+    // Before-geometry goes UNDER the document: what is there now should never be
+    // hidden by what used to be. (In the probe, drawing removals last buried
+    // every addition beneath them.)
+    this.drawDiffGhosts(view);
     this.drawEntities(doc, view, overlay);
+    // Clouds go over both, so a marked change is not covered by the geometry it
+    // marks.
+    if (this.diff) this.drawDiffMarkers(doc, view);
     if (this.laserPreview) this.drawLaserPreview(view);
     if (this.showDimensions) this.drawDimensions(doc, view, overlay);
     this.drawConstraints(doc, view, overlay);
@@ -541,6 +587,37 @@ export class Renderer {
       const isToolpathHighlight = doc.toolpathHighlightIds?.has(e.id) ?? false;
       const dofStatus = this.entityStatus.get(e.id);
       const isStaleInstance = this.stalePatternEntityIds.has(e.id);
+
+      // Compare mode takes the whole cascade below selection and hover.
+      //
+      // It has to. The constraint-status colours sit ABOVE layer.color, and a
+      // normal design is almost entirely under-defined — a mounting plate with
+      // four dimensions on it still has 37 free DOFs — so a diff expressed as a
+      // colour further down the chain renders ENTIRELY BLUE and shows nothing.
+      // That is not a hypothetical: it is the first frame the legibility probe
+      // produced. While comparing, "did this change" is the only question being
+      // asked, so DOF, fixture, stale-instance and layer colour all stand down;
+      // selection and hover stay on top because they answer "what am I pointing
+      // at", which the user still needs.
+      const diffClass = this.diff?.classOf.get(e.id) ?? null;
+      if (diffClass !== null) {
+        if (!this.diff!.show[diffClass]) continue;
+        const diffColor = e.selected
+          ? COLORS.entitySelected
+          : isHover
+            ? COLORS.entityHover
+            : diffClass === "added"
+              ? COLORS.diffAdded
+              : diffClass === "changed"
+                ? COLORS.diffChanged
+                : COLORS.diffUnchanged;
+        this.ctx.save();
+        if (e.isConstruction) this.ctx.setLineDash([5, 5]);
+        this.drawEntity(e, view, diffColor, diffClass === "unchanged" ? 1.5 : 2);
+        this.ctx.restore();
+        continue;
+      }
+
       const color = e.selected
         ? COLORS.entitySelected
         : isHover
@@ -570,6 +647,126 @@ export class Renderer {
       this.ctx.restore();
       if (e.selected && !doc.selectionGroupOf(e.id)) this.drawHandles(e, view);
     }
+  }
+
+  /**
+   * The BEFORE geometry: entities the other file has that this one does not
+   * (solid), and the previous state of every changed entity (dashed).
+   *
+   * These belong to a different CADDocument, so they are drawn straight from
+   * `drawEntity` and never hit-tested — you cannot select, snap to, or edit the
+   * past. Both use the removed red on purpose: two amber tones a shade apart
+   * were indistinguishable on screen, so "which of these two rings is the old
+   * one" had no answer. Reusing a colour the user has already learned answers it
+   * without a legend.
+   */
+  private drawDiffGhosts(view: Viewport): void {
+    const diff = this.diff;
+    if (!diff) return;
+    const ctx = this.ctx;
+    const vb = view.visibleWorldBounds();
+    const onScreen = (e: Entity): boolean => {
+      const b = e.bounds();
+      return !(b.max.x < vb.min.x || b.min.x > vb.max.x || b.max.y < vb.min.y || b.min.y > vb.max.y);
+    };
+
+    if (diff.show.removed) {
+      for (const e of diff.removed) {
+        if (!onScreen(e)) continue;
+        this.drawEntity(e, view, COLORS.diffRemoved, 2);
+      }
+    }
+    if (diff.show.changed) {
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      for (const [id, e] of diff.before) {
+        if (!onScreen(e) || diff.classOf.get(id) !== "changed") continue;
+        this.drawEntity(e, view, COLORS.diffRemoved, 1.5);
+      }
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Revision clouds around the changes you would otherwise miss.
+   *
+   * A 0.2 mm move is 1.7 px at the zoom a whole design is viewed at. Drawing the
+   * before-state does not help — the two outlines land on the same pixels and
+   * read as one slightly thick line — so the change is invisible in world space
+   * by construction, and no colour fixes that. The cloud is drawn in SCREEN
+   * space, at a size that does not depend on zoom, which is the same reason
+   * AutoCAD's DWG Compare draws one.
+   *
+   * It is drawn only where it is needed: if the before and after outlines are
+   * more than {@link DIFF_OBVIOUS_PX} apart on screen, the change is already
+   * visible and a cloud would just be noise — which matters most in the case
+   * that motivates clouds at all, an array where every instance moved. Zoom in
+   * and the clouds retire themselves as the geometry becomes self-evident.
+   */
+  private drawDiffMarkers(doc: CADDocument, view: Viewport): void {
+    const diff = this.diff;
+    if (!diff) return;
+    const vb = view.visibleWorldBounds();
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.strokeStyle = COLORS.diffMarker;
+    ctx.lineWidth = 1.25;
+    ctx.setLineDash([]);
+
+    const visible = (b: Bounds): boolean =>
+      !(b.max.x < vb.min.x || b.min.x > vb.max.x || b.max.y < vb.min.y || b.min.y > vb.max.y);
+
+    // Collected before any is drawn, because whether to draw them at all depends
+    // on how many there are.
+    const pending: { b: Bounds; r: number }[] = [];
+    // The focused change is clouded unconditionally: it is marked because
+    // someone asked where it is, not because it is too small to see, so neither
+    // the size threshold nor the count cap applies to it.
+    const focused: { b: Bounds; r: number }[] = [];
+    for (const e of doc.entities) {
+      const cls = diff.classOf.get(e.id);
+      if (cls === undefined || cls === "unchanged" || !diff.show[cls]) continue;
+      if (!doc.layerFor(e).visible || e.visible === false) continue;
+      const b = e.bounds();
+      if (!visible(b)) continue;
+
+      if (diff.focused.has(e.id)) {
+        focused.push({ b, r: cloudRadiusPx(b, view.scale) });
+        continue;
+      }
+      if (!needsCloud(diff.before.get(e.id)?.bounds(), b, view.scale)) continue;
+      pending.push({ b, r: cloudRadiusPx(b, view.scale) });
+    }
+    if (diff.show.removed) {
+      for (const e of diff.removed) {
+        const b = e.bounds();
+        if (!visible(b)) continue;
+        if (diff.focused.has(e.id)) {
+          focused.push({ b, r: cloudRadiusPx(b, view.scale) });
+          continue;
+        }
+        // No before/after pair for a removal — its own size decides.
+        if (!needsCloud(undefined, b, view.scale)) continue;
+        pending.push({ b, r: cloudRadiusPx(b, view.scale) });
+      }
+    }
+
+    const draw = ({ b, r }: { b: Bounds; r: number }): void => {
+      const c = view.worldToScreen({ x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 });
+      revisionCloud(ctx, c.x, c.y, r);
+    };
+    if (cloudsWorthDrawing(pending.length)) pending.forEach(draw);
+    // The focused change is exempt from the SIZE threshold — it is marked
+    // because someone asked where it is, not because it is too small — but not
+    // from the count cap. A collapsed row covering forty instances would
+    // otherwise cloud all forty and rebuild the wallpaper the cap exists to
+    // prevent; framing the array is what answers "where" for that row.
+    if (cloudsWorthDrawing(focused.length)) {
+      ctx.strokeStyle = COLORS.entityHover;
+      ctx.lineWidth = 2;
+      focused.forEach(draw);
+    }
+    ctx.restore();
   }
 
   private drawEntity(e: Entity, view: Viewport, color: string, width: number): void {

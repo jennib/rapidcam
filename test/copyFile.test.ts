@@ -53,6 +53,7 @@ describe("Copy File to Clipboard feature", () => {
     new FileMenu(host, {
       onNew: () => {},
       onStartScreen: () => {},
+      onCompare: () => {},
       onOpen: () => {},
       onSave: () => {},
       onSaveAs: () => {},

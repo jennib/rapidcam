@@ -76,6 +76,8 @@ function bootApp(): void {
   const variablesbar = document.getElementById("variablesbar");
   const constraintbar = document.getElementById("constraintbar");
   const alignbar = document.getElementById("alignbar");
+  const comparebar = document.getElementById("comparebar");
+  const comparelist = document.getElementById("comparelist");
   const statusbar = document.getElementById("statusbar");
   const canvasHost = document.getElementById("canvas-host");
   const webglHost = document.getElementById("webgl-host");
@@ -93,6 +95,8 @@ function bootApp(): void {
     !variablesbar ||
     !constraintbar ||
     !alignbar ||
+    !comparebar ||
+    !comparelist ||
     !statusbar ||
     !canvasHost ||
     !webglHost ||
@@ -112,6 +116,8 @@ function bootApp(): void {
     variablesbar,
     constraintbar,
     alignbar,
+    comparebar,
+    comparelist,
     statusbar,
     canvasHost,
     webglHost,

@@ -72,6 +72,9 @@ import { AlignBar } from "./ui/alignBar";
 import { busyOff, busyOn } from "./ui/busy";
 import { CamBar } from "./ui/camBar";
 import { ConstraintBar } from "./ui/constraintBar";
+import { CompareBar, type DiffToggleKey } from "./ui/compareBar";
+import { CompareList } from "./ui/compareList";
+import { buildCompare, refreshCompare, type CompareSession } from "./shell/compareSession";
 import { ContextMenu, type ContextMenuEntry } from "./ui/contextMenu";
 import { DesignTreePanel, describeEntity } from "./ui/designTree";
 import { DimEditor } from "./ui/dimEditor";
@@ -98,6 +101,8 @@ import type {
   PreviewShape,
   StitchPreview,
 } from "./view/overlay";
+import { openFile } from "./io/fileio";
+import { showError } from "./ui/errorNotice";
 import { Renderer } from "./view/renderer";
 import { Viewport } from "./view/viewport";
 
@@ -134,6 +139,14 @@ export class App {
   private tools: ToolManager;
   private statusBar: StatusBar;
   private designTree: DesignTreePanel;
+  private compareBar?: CompareBar;
+  private compareList?: CompareList;
+  /** Active Compare With session, or null when not comparing. */
+  private compare: CompareSession | null = null;
+  /** Subbar elements Compare hides while it owns the strip. */
+  private compareHides: HTMLElement[] = [];
+  /** Pending recompute of an on-screen compare after a document edit. */
+  private compareRefreshTimer: number | null = null;
   /**
    * Optional because it is built after the ProjectManager that can ask it to
    * repaint — anything that clears the unsaved marker before the chrome exists
@@ -232,6 +245,8 @@ export class App {
       cambar: HTMLElement;
       constraintbar: HTMLElement;
       alignbar: HTMLElement;
+      comparebar: HTMLElement;
+      comparelist: HTMLElement;
       statusbar: HTMLElement;
       layersbar: HTMLElement;
       variablesbar: HTMLElement;
@@ -347,6 +362,7 @@ export class App {
         onNew: () => this.project.fileNew(),
         onStartScreen: () => this.openStartScreen(true),
         onOpen: () => this.project.fileOpen(),
+        onCompare: () => void this.fileCompare(),
         onSave: () => void this.project.fileSave(),
         onSaveAs: () => void this.project.fileSaveAs(),
         onCopyFile: () => this.project.copyFileToClipboard(),
@@ -445,6 +461,25 @@ export class App {
       () => this.project.undoRedo("undo"),
     );
     new AlignBar(dom.alignbar, this.doc, (axis) => this.centerSelection(axis));
+    this.compareBar = new CompareBar(dom.comparebar, {
+      onToggle: (key, on) => this.setCompareClassVisible(key, on),
+      onStep: (d) => this.stepCompare(d),
+      onExit: () => this.exitCompare(),
+    });
+    this.compareList = new CompareList(dom.comparelist, {
+      onPick: (i) => this.goToChange(i),
+    });
+    // Compare owns the subbar and the right panel for as long as it is on. The
+    // separator is a sibling of the two bars rather than a child of either, so
+    // it has to be hidden by hand or it floats alone in compare mode.
+    this.compareHides = [
+      dom.constraintbar,
+      dom.alignbar,
+      ...(dom.constraintbar.parentElement?.querySelectorAll<HTMLElement>(".cb-sep") ?? []),
+      ...(dom.comparelist.parentElement?.querySelectorAll<HTMLElement>(
+        "#right-tabs, .rtab-content",
+      ) ?? []),
+    ];
     new CamBar(
       dom.cambar,
       this.doc,
@@ -468,6 +503,7 @@ export class App {
 
     this.doc.onChange(this.requestRender);
     this.doc.onChange(() => this.schedulePreviewUpdate());
+    this.doc.onChange(() => this.scheduleCompareRefresh());
 
     this.bindSplitDivider(dom.canvasHost, dom.splitDivider);
     this.bindEvents();
@@ -1557,6 +1593,136 @@ export class App {
    */
   private centerSelection(axis: CenterAxis): void {
     runCommand(command(`center-${axis}`), this.commandContext());
+  }
+
+  // --- Compare With --------------------------------------------------------
+
+  /**
+   * Pick another `.rcam` and show what changed between it and the open design.
+   *
+   * Re-entrant on purpose: comparing while already comparing swaps the other
+   * file rather than stacking, because "compare against this one instead" is the
+   * obvious second thing to do and an Exit-first dance would be busywork.
+   */
+  private async fileCompare(): Promise<void> {
+    const picked = await openFile();
+    if (!picked) return; // cancelled — leave any existing compare alone
+    try {
+      this.compare = buildCompare(
+        this.doc,
+        picked.file,
+        picked.name,
+        this.project.currentFileName,
+      );
+    } catch (e) {
+      showError(`Could not compare with ${picked.name} — ${(e as Error).message}`);
+      return;
+    }
+    this.renderer.diff = this.compare.view;
+    for (const el of this.compareHides) el.hidden = true;
+    this.paintCompare();
+    this.statusBar.setHint(
+      "Compare — green added, red removed, amber changed. Pick a change to go and look at it.",
+    );
+    this.requestRender();
+  }
+
+  /** Re-render the compare chrome from the session. */
+  private paintCompare(): void {
+    const c = this.compare;
+    if (!c) return;
+    this.compareBar?.show(c.otherName, c.diff, this.navigableRows().length, c.view.show);
+    this.compareList?.show(c.rows, c.otherName);
+  }
+
+  /**
+   * Fold an edit into the comparison on screen.
+   *
+   * Debounced like the previews above, and for the same reason: `doc.onChange`
+   * fires on every frame of a drag, and a recompute serialises the whole
+   * document. Waiting for the edit to settle keeps a drag smooth and still
+   * leaves the diff correct by the time anyone reads it.
+   */
+  private scheduleCompareRefresh(): void {
+    if (!this.compare) return;
+    if (this.compareRefreshTimer !== null) window.clearTimeout(this.compareRefreshTimer);
+    this.compareRefreshTimer = window.setTimeout(() => {
+      this.compareRefreshTimer = null;
+      if (!this.compare) return;
+      refreshCompare(this.compare, this.doc, this.project.currentFileName);
+      this.renderer.diff = this.compare.view;
+      this.paintCompare();
+      this.requestRender();
+    }, 200);
+  }
+
+  private exitCompare(): void {
+    if (this.compareRefreshTimer !== null) {
+      window.clearTimeout(this.compareRefreshTimer);
+      this.compareRefreshTimer = null;
+    }
+    this.compare = null;
+    this.renderer.diff = null;
+    this.compareBar?.hide();
+    this.compareList?.hide();
+    for (const el of this.compareHides) el.hidden = false;
+    this.statusBar.setHint(TOOL_HINTS[this.tools.active.id] ?? "");
+    this.requestRender();
+  }
+
+  private setCompareClassVisible(key: DiffToggleKey, on: boolean): void {
+    if (!this.compare) return;
+    this.compare.view.show[key] = on;
+    this.requestRender();
+  }
+
+  /**
+   * Go and look at one change: frame it, and cloud it so it is obvious which of
+   * the shapes on screen the row was talking about.
+   *
+   * Framing rather than selecting. A selection in compare mode is one keystroke
+   * away from editing the design you are in the middle of reading, and the two
+   * versions on screen would stop lining up with the list beside them.
+   */
+  private goToChange(index: number): void {
+    const c = this.compare;
+    const row = c?.rows[index];
+    if (!c || !row?.bounds) return;
+    c.focus = index;
+    c.view.focused = new Set(row.ids);
+    // A margin generous enough that a collapsed row covering a whole array
+    // frames the array, and a single 5 mm hole is not filled to the edges.
+    this.view.fit(row.bounds, Math.max(80, Math.min(this.view.width, this.view.height) * 0.25));
+    this.compareList?.setFocus(index);
+    const nav = this.navigableRows();
+    this.compareBar?.setPosition(nav.indexOf(index), nav.length);
+    this.requestRender();
+  }
+
+  /**
+   * Step to the next or previous change that can actually be shown.
+   *
+   * Rows with no geometry are skipped rather than stepped onto: "next" that
+   * lands on a row the canvas cannot move to looks broken.
+   */
+  private stepCompare(delta: 1 | -1): void {
+    const c = this.compare;
+    const nav = this.navigableRows();
+    if (!c || nav.length === 0) return;
+    // With nothing picked yet, "next" starts at the first change and "previous"
+    // at the last. Stepping back from -1 arithmetically would land one short and
+    // skip the last change entirely.
+    const at = nav.indexOf(c.focus);
+    const from = at >= 0 ? at : delta === 1 ? -1 : 0;
+    this.goToChange(nav[(((from + delta) % nav.length) + nav.length) % nav.length]);
+  }
+
+  /** Indices of the change rows the view can actually fly to. */
+  private navigableRows(): number[] {
+    const rows = this.compare?.rows ?? [];
+    const out: number[] = [];
+    for (let i = 0; i < rows.length; i++) if (rows[i].bounds) out.push(i);
+    return out;
   }
 
   private async deleteSelected(): Promise<void> {

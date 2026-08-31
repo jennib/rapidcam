@@ -9,6 +9,7 @@ export interface FileMenuCallbacks {
   onNew: () => void;
   onStartScreen: () => void;
   onOpen: () => void;
+  onCompare: () => void;
   onSave: () => void;
   onSaveAs: () => void;
   onCopyFile: () => void;
@@ -88,6 +89,12 @@ export class FileMenu {
     this.item("Open…", chordCaption("file-open"), () => {
       this.close();
       this.cb.onOpen();
+    });
+    // Sits with Open, not under a Review/Tools heading: it takes a second FILE,
+    // and the file verbs are what people scan for when they have two of them.
+    this.item("Compare With…", "", () => {
+      this.close();
+      this.cb.onCompare();
     });
     // No ellipsis: after the first save this writes straight through to the open
     // file, and a row ending in `…` promises a dialog it will not show.

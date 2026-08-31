@@ -110,6 +110,65 @@ as `rapidcam validate` on the result and reports what it finds:
   name*, so unique ids do not help: both variables are kept, the merge is clean,
   and every formula using that name is now ambiguous. Rename one.
 
+## Seeing what changed, on the canvas
+
+A `git diff` of a `.rcam` is honest and nearly unreadable: it tells you `p1.x`
+went from `145` to `137` and leaves you to picture which wall moved. **File ▸
+Compare With…** answers the same question by drawing it. Pick a second `.rcam`
+and both versions appear on one canvas:
+
+| | |
+|---|---|
+| **green** | in the open design only — added |
+| **red**, solid | in the other file only — removed |
+| **amber** | in both, different — changed |
+| **red**, dashed | where a changed shape used to be |
+| **grey** | the same in both |
+
+The strip across the top counts each kind, hides any of them, and leaves with
+**Exit Compare**. Comparing never writes to either file — and you can keep
+working with it on screen: fix something you spot and the comparison follows
+the edit, rather than quietly describing a design you no longer have.
+
+Beside the canvas is the list of changes, which is where the numbers are:
+
+```
+CHANGES  since bracket-rev-b
+  ● Circle ⌀10.00 mm     moved 0.20 mm            ×40
+  ● Circle ⌀10.00 mm     ⌀10.00 mm → ⌀14.00 mm
+  ● Circle ⌀10.00 mm     added
+  Not on the canvas
+  ● Toolpath "Outline"   changed: depth
+```
+
+Pick a row and the view flies to that change and rings it; **◀ ▶** in the strip
+walk the changes in turn. Identical changes collapse into one row with a count —
+forty rows saying the same sentence are no more readable than the forty amber
+circles they were meant to explain. Changes with nothing to draw are listed
+under their own heading and are not clickable, because there is nowhere to go.
+
+Three things it does that a text diff cannot:
+
+- **It marks what you would not see.** A hole moved 0.2 mm is about a pixel and
+  a half with the whole design on screen, so the before and after outlines land
+  on the same pixels. Those changes get a scalloped cloud, drawn at a fixed size
+  on screen rather than in millimetres. Zoom in and the clouds go away as the
+  geometry becomes legible on its own. When most of the design qualifies at once
+  — a whole array nudged — no clouds are drawn: there is nothing to point at when
+  everything moved, and the count and the change list say so instead. The
+  change you have stepped onto is always ringed, however big it is.
+- **It is not fooled by re-identification.** Regenerating a pattern gives every
+  copy a new id, which a comparison by id alone reports as forty deletions and
+  forty additions of an array nobody touched. Shapes that are identical and in
+  the same place are matched up whatever they are called.
+- **It ignores the solver settling.** Anything under 1e-4 mm is not a change.
+  Editing one shape re-solves the sketch and moves untouched geometry by around
+  1e-8 mm; reporting that would make the view cry wolf on its first honest use.
+
+Toolpaths, tools, stock and machine settings are compared as well. They have no
+shape to colour, so the strip reports them as a count of changes outside the
+drawing rather than leaving them silent.
+
 ## Working with designs in a repository
 
 - **Save before you commit.** Opening a design and saving it produces the same
@@ -120,3 +179,4 @@ as `rapidcam validate` on the result and reports what it finds:
   will otherwise notice as the drawing jumping when someone opens it.
 - **Review the diff, not the file.** Coordinates are stored to full precision;
   a change of a few microns is the solver settling, not someone moving a wall.
+  **File ▸ Compare With…** applies that judgement for you, and draws the rest.

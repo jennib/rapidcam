@@ -211,6 +211,14 @@ button.icon-btn.danger:hover:not(:disabled) {
   gap: 4px;
   flex: 0 0 auto;
 }
+/* `display: flex` outranks the [hidden] attribute's default `display: none`, so
+   without this Compare's `el.hidden = true` sets the attribute and changes
+   nothing on screen. */
+#constraintbar[hidden],
+#alignbar[hidden],
+.cb-sep[hidden] {
+  display: none;
+}
 
 .cb-label {
   color: #f0f2f5;
@@ -4186,4 +4194,230 @@ body.design-tree-open #design-tree-toggle {
     gap: 8px;
     padding: 0 6px;
   }
+}
+
+/* ---------- Compare With (two-version diff) ---------- */
+/* Occupies the subbar in place of the constraint + align bars: see compareBar.ts
+   for why those stand down rather than sitting alongside. */
+#comparebar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#comparebar[hidden] {
+  display: none;
+}
+
+.cmp-against {
+  color: var(--text-dim);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 22ch;
+  margin-right: 4px;
+}
+
+button.cbtn.cmp-toggle {
+  gap: 6px;
+  font-size: 12px;
+  padding: 0 10px;
+}
+/* Hidden classes read as switched OFF, not merely unselected — the swatch is
+   the only thing saying whether that colour is on the canvas at all. */
+button.cbtn.cmp-toggle:not(.on) {
+  opacity: 0.4;
+}
+button.cbtn.cmp-toggle:not(.on) .cmp-dot {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 1.5px var(--text-dim);
+}
+
+/* The swatch and label are decoration inside the button: without this they are
+   what the pointer lands on, and the click never reaches the toggle. */
+.cmp-dot,
+.cmp-name,
+.cmp-n {
+  pointer-events: none;
+}
+
+.cmp-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.cmp-n {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+button.cbtn.cmp-toggle.on .cmp-n {
+  color: var(--text);
+}
+
+.cmp-other {
+  font-size: 12px;
+  color: var(--warn);
+  white-space: nowrap;
+  margin-left: 4px;
+}
+
+button.cbtn.cmp-exit {
+  margin-left: auto;
+  font-size: 12px;
+  background: var(--accent-dim);
+  border-color: var(--accent);
+}
+
+/* ---------- Compare: the change list ---------- */
+/* `.rtab-content.active { display: flex }` and `#right-tabs { display: flex }`
+   both outrank the [hidden] attribute, the same trap the subbar hit. */
+.rtab-content[hidden],
+#right-tabs[hidden] {
+  display: none !important;
+}
+
+#comparelist {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+#comparelist[hidden] {
+  display: none;
+}
+
+.cmpl-head {
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--border);
+  flex: 0 0 auto;
+}
+.cmpl-title {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #f0f2f5;
+}
+.cmpl-sub {
+  display: block;
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cmpl-empty {
+  margin: 0;
+  padding: 14px 12px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.cmpl-rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.cmpl-section {
+  padding: 10px 12px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-dim);
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+}
+
+button.cmpl-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 12px;
+  background: none;
+  border: 0;
+  border-left: 2px solid transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+button.cmpl-row:hover:not(:disabled) {
+  background: var(--panel-2);
+}
+button.cmpl-row.current {
+  background: var(--accent-dim);
+  border-left-color: var(--accent);
+}
+button.cmpl-row:disabled {
+  cursor: default;
+}
+button.cmpl-row.off .cmpl-label {
+  color: var(--text-dim);
+}
+
+.cmpl-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  margin-top: 5px;
+}
+.cmpl-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cmpl-label {
+  display: block;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cmpl-detail {
+  display: block;
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 1px;
+  /* A resize reads as "before → after" and can be long; let it wrap rather than
+     truncating the half that says what it became. */
+  overflow-wrap: anywhere;
+}
+.cmpl-count {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  background: var(--panel-2);
+  border-radius: 8px;
+  padding: 1px 6px;
+  margin-top: 2px;
+}
+
+/* Change navigator in the compare bar */
+.cmp-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+}
+button.cbtn.cmp-step {
+  min-width: 26px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+.cmp-pos {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  min-width: 42px;
+  text-align: center;
 }
