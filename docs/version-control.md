@@ -97,25 +97,38 @@ unmerged. Open it, fix the handful of places it names, and commit. There are no
 conflict markers in the file, because a `.rcam` full of `<<<<<<<` would not
 parse and could not be opened at all.
 
-Each conflict is reported twice over: the shape, so you can find it on the
-canvas, and the exact address, so you can search the file for it.
+Each conflict names the shape, so you can find it on the canvas; both values,
+so you can choose between them; and the exact address, so you can search the
+file for it.
 
 ```
   ✗ Circle "mounting hole" ⌀10.00 mm at (120.0, 60.0) mm
       changed on both sides, differently — kept ours
+      yours 5.00 mm  ·  theirs 6.00 mm
       entities[ent-b2].radius
   ✗ Toolpath "Outline"
       changed on both sides, differently — kept ours
+      yours 6  ·  theirs 9
       operations[op-1].depth
   ✗ Stock thickness
       changed on both sides, differently — kept ours
+      yours 18.00 mm  ·  theirs 25.00 mm
       stockThickness
 ```
 
+Resolving a conflict means choosing between two values, so both are shown — the
+one that was kept and the one that was discarded. Without the second you would
+have to dig the other side's file out of git to see what you were deciding
+against.
+
 Sizes and positions are printed in the design's own display unit, and a shape
-you have named is called by that name. The values shown are the ones in the
-merged file — your side — so the description matches what you see when you open
-it.
+you have named is called by that name. The values shown for the shape itself
+are the ones in the merged file — your side — so the description matches what
+you see when you open it.
+
+A number that is not a length prints as stored, with no unit: a toolpath depth
+of `6` is millimetres, but feeds, powers and angles live on the same objects,
+and a bare number cannot mislabel itself.
 
 ## Two things a merge cannot decide
 

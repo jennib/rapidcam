@@ -306,3 +306,127 @@ test("ungrouping something on purpose is NOT reported", () => {
   expect(orphans(r)).toEqual([]);
   expect(r.ok).toBe(true);
 });
+
+/**
+ * Resolving a conflict means CHOOSING between two values. The report used to
+ * show only the one that survived, so to see the alternative you had to dig the
+ * other side's file out of git and read the raw JSON — the work this driver
+ * exists to save.
+ */
+const base = (): Record<string, unknown> => ({
+  version: 3,
+  name: "n",
+  canvas: { width: 300, height: 200 },
+  displayUnit: "mm",
+  stockThickness: 12,
+  origin: { x: "left", y: "bottom", z: "top" },
+  groups: [],
+  layers: [{ id: "layer-0", name: "D", color: "#fff", visible: true, locked: false }],
+  activeLayerId: "layer-0",
+  entities: [
+    { type: "circle", id: "e1", center: { x: 40, y: 60 }, radius: 4, layerId: "layer-0" },
+    {
+      type: "arc",
+      id: "e2",
+      center: { x: 10, y: 10 },
+      radius: 5,
+      startAngle: 0,
+      endAngle: 1,
+      layerId: "layer-0",
+    },
+  ],
+  constraints: [],
+  dimensions: [],
+  variables: [],
+  bindings: [],
+  patterns: [],
+  operations: [],
+  tools: [],
+});
+const twoWay = (
+  edit: (f: any, side: "ours" | "theirs") => void,
+  tweak: (f: any) => void = () => {},
+) => {
+  const b = base();
+  tweak(b);
+  const o = JSON.parse(JSON.stringify(b));
+  const t = JSON.parse(JSON.stringify(b));
+  edit(o, "ours");
+  edit(t, "theirs");
+  return mergeRcam(b as never, o as never, t as never).conflicts;
+};
+
+test("conflict values: a geometry disagreement shows both values, converted to the display unit", () => {
+  const c = twoWay((f, side) => {
+    f.entities[0].center.x = side === "ours" ? 44 : 52;
+  });
+  expect(c).toHaveLength(1);
+  expect(c[0]).toMatchObject({ ours: "44.00 mm", theirs: "52.00 mm" });
+});
+
+test("conflict values: in inches when that is the file's unit", () => {
+  const c = twoWay(
+    (f, side) => {
+      f.entities[0].center.x = side === "ours" ? 25.4 : 50.8;
+    },
+    (f) => {
+      f.displayUnit = "in";
+    },
+  );
+  expect(c[0]).toMatchObject({ ours: "1.000 in", theirs: "2.000 in" });
+});
+
+/**
+ * The trap this allow-list exists for. `startAngle` is a number on the same
+ * entity as `radius`, and it is not a length — printing a radian count as
+ * "1.05 mm" would be the units bug in a new hat.
+ */
+test("conflict values: a number that is NOT a length gets no unit suffix", () => {
+  const c = twoWay((f, side) => {
+    f.entities[1].startAngle = side === "ours" ? 1 : 2;
+  });
+  expect(c[0]).toMatchObject({ ours: "1", theirs: "2" });
+  expect(c[0].ours).not.toContain("mm");
+});
+
+test("conflict values: a document-level setting reports its two values too", () => {
+  const c = twoWay((f, side) => {
+    f.stockThickness = side === "ours" ? 18 : 25;
+  });
+  expect(c[0]).toMatchObject({
+    what: "Stock thickness",
+    ours: "18.00 mm",
+    theirs: "25.00 mm",
+  });
+});
+
+/**
+ * Arrays are atomic to the merge, so a polyline whose points both sides
+ * rewrote is one conflict about the whole list. Two point lists side by side
+ * would bury the report rather than offer a choice.
+ */
+test("conflict values: values that are not simple are left off rather than dumped", () => {
+  const b = base();
+  (b.entities as any[]).push({
+    type: "polyline",
+    id: "p1",
+    points: [{ x: 0, y: 0 }],
+    closed: false,
+    layerId: "layer-0",
+  });
+  const o = JSON.parse(JSON.stringify(b));
+  const t = JSON.parse(JSON.stringify(b));
+  o.entities[2].points = [{ x: 1, y: 1 }];
+  t.entities[2].points = [{ x: 2, y: 2 }];
+  const c = mergeRcam(b as never, o as never, t as never).conflicts;
+  expect(c).toHaveLength(1);
+  expect(c[0].ours).toBeUndefined();
+  expect(c[0].theirs).toBeUndefined();
+});
+
+test("conflict values: `where` still addresses the conflict exactly — it is the programmatic seam", () => {
+  const c = twoWay((f, side) => {
+    f.entities[0].center.x = side === "ours" ? 44 : 52;
+  });
+  expect(c[0].where).toBe("entities[e1].center.x");
+});

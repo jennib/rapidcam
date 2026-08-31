@@ -96,6 +96,10 @@ export function main(argv: string[]): number {
   for (const c of result.conflicts) {
     console.log(c.what ? `  ✗ ${c.what}` : `  ✗ ${c.where}`);
     console.log(`      ${c.reason}`);
+    // The value that was discarded, next to the one that survived. Resolving a
+    // conflict is choosing between the two, and a report that shows only the
+    // winner is not enough to choose with.
+    if (c.ours !== undefined) console.log(`      yours ${c.ours}  ·  theirs ${c.theirs}`);
     if (c.what) console.log(`      ${c.where}`);
   }
   if (result.ok) {
