@@ -179,6 +179,7 @@ it by hand: cut the interior while the part is still held by the sheet).
 - **DXF import** — **File → Import DXF** reads LINE, CIRCLE, ARC, POINT, LWPOLYLINE and legacy POLYLINE (bulged segments become **true arcs**, not tessellation), SPLINE and ELLIPSE (tessellated), and INSERT block references with rotation/scale; honours `$INSUNITS` (inch files scale to mm automatically), and **asks which units a file that declares none is in** — showing the resulting size both ways — rather than assuming millimetres and landing an inch drawing 25.4× too small; anything unsupported is skipped with a summary rather than silently dropped
 - **DXF export** — **File → Export DXF** writes true arcs, splines (béziers stay exact NURBS curves), closed polylines, and text as engraveable outline polylines, with layer names preserved — for handoff to LightBurn, QCAD, LibreCAD, Fusion, or a laser-cutting service
 - **Image import** — **File → Import Image…** places a photo (PNG/JPEG/…) on the canvas as a sized, movable raster for laser raster engraving or CNC relief carving (downscaled and stored greyscale)
+- **Version control** — `.rcam` is pretty-printed JSON that saves byte-identically when nothing changed, so git diffs show only real edits; a **merge driver** ([one 15 kB file, plain `node`](https://rapidcam.app/rapidcam-merge.mjs)) merges two people's edits by shape instead of by line, so both adding a shape is not a conflict — see **[docs/version-control.md](docs/version-control.md)**
 - **Embedded G-code thumbnails** — exported `.nc` files carry a part preview that Windows Explorer (PowerToys / slicer shell handler), macOS Finder (Quick Look) and Linux file managers (Nautilus/Thunar) can show once a G-code thumbnailer is installed and associated with `.nc`
 
 ---
@@ -320,6 +321,29 @@ are upgraded automatically). It's documented for external tooling:
 
 Both are kept honest by a drift-guard test that validates every bundled
 [example](examples/) against the schema (`npm test -- rcam-schema`).
+
+### Keeping designs in git
+
+`.rcam` files diff and merge properly. Saving a design you have not changed
+produces the same bytes, so a diff shows only what you edited — and the merge
+driver reconciles two people's work by **shape rather than by line**, which git
+cannot do on its own (two people each adding a shape both append to the same
+lines and conflict every time, on edits that do not overlap at all).
+
+```sh
+curl -O https://rapidcam.app/rapidcam-merge.mjs
+
+git config merge.rcam.name "RapidCAM .rcam merge"
+git config merge.rcam.driver "node /full/path/to/rapidcam-merge.mjs %O %A %B"
+echo "*.rcam merge=rcam" >> .gitattributes
+```
+
+One dependency-free file, run by plain `node` — no checkout of this repository
+needed. It conflicts only where both sides changed the same thing, and it names
+a shape that has fallen out of a toolpath, block or pattern, which would
+otherwise be drawn and silently not cut.
+[`docs/version-control.md`](docs/version-control.md) has the measured behaviour
+of each case, and the fuller merge available with the repo checked out.
 
 ---
 

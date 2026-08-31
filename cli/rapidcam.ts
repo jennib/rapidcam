@@ -28,9 +28,12 @@ Usage:
                                            three-way merge two edited designs, keyed by id
                                            rather than by line. Writes over <ours> unless -o
                                            is given, and exits non-zero on a conflict — the
-                                           contract a git merge driver needs. To install:
-                                             git config merge.rcam.driver "npx tsx <repo>/cli/rapidcam.ts merge %O %A %B"
+                                           contract a git merge driver needs. Install without
+                                           a checkout of this repo — one dependency-free file:
+                                             curl -O https://rapidcam.app/rapidcam-merge.mjs
+                                             git config merge.rcam.driver "node /abs/path/rapidcam-merge.mjs %O %A %B"
                                              echo "*.rcam merge=rcam" >> .gitattributes
+                                           Guide: https://rapidcam.app/docs/version-control.md
   rapidcam decode "<share-url>" [-o <out.rcam>]
                                            turn a share link (File > Copy Share Link) back into
                                            .rcam JSON — quote the URL so the shell keeps the #…

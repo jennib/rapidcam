@@ -19,7 +19,7 @@ import { COLORS } from "../src/view/colors";
 
 describe("Help Content & Dialog", () => {
   it("contains all expected help topics", () => {
-    expect(HELP_TOPICS.length).toBe(10);
+    expect(HELP_TOPICS.length).toBe(11);
     const ids = HELP_TOPICS.map((t) => t.id);
     expect(ids).toContain("getting-started");
     expect(ids).toContain("2d-drafting");
@@ -30,7 +30,34 @@ describe("Help Content & Dialog", () => {
     expect(ids).toContain("tool-library");
     expect(ids).toContain("post-processors-gcode");
     expect(ids).toContain("simulation-cnc");
+    expect(ids).toContain("version-control");
     expect(ids).toContain("shortcuts-reference");
+  });
+
+  /**
+   * The help tells people to download a file by name and run it. That name is
+   * decided in `scripts/build-merge-driver.ts`, and the URL it is served from
+   * is written down in `docs/version-control.md` — three copies of one fact.
+   * Rename the artifact and the help keeps confidently handing out a 404, which
+   * is the failure this file exists to prevent: the UI is allowed to be terse,
+   * not to be wrong.
+   */
+  it("hands out the merge-driver name and URL the build actually produces", () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+    const buildScript = readFileSync(join(root, "scripts/build-merge-driver.ts"), "utf8");
+    const artifact = /OUT_FILE = "([^"]+)"/.exec(buildScript)?.[1];
+    expect(artifact, "build script no longer names its output the same way").toBeTruthy();
+
+    const topic = HELP_TOPICS.find((t) => t.id === "version-control");
+    const text = JSON.stringify(topic);
+    expect(text).toContain(artifact as string);
+    expect(text).toContain(`https://rapidcam.app/${artifact}`);
+
+    // And the published guide the help points at must agree, since that is the
+    // page someone lands on when the four lines here are not enough.
+    const doc = readFileSync(join(root, "docs/version-control.md"), "utf8");
+    expect(doc).toContain(`https://rapidcam.app/${artifact}`);
+    expect(text).toContain("rapidcam.app/docs/version-control.md");
   });
 
   /**

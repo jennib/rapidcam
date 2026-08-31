@@ -33,6 +33,8 @@ export function llmsFullText(): string {
     "\n```" +
     banner("AI integration guide", "https://rapidcam.app/docs/ai-integration.md") +
     read("docs/ai-integration.md") +
+    banner("Version control guide", "https://rapidcam.app/docs/version-control.md") +
+    read("docs/version-control.md") +
     "\n"
   );
 }
