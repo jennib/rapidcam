@@ -1,3 +1,6 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { test, expect } from "vitest";
 import { CADDocument } from "../src/model/document";
 import { COUNTER_ID_RE, nextId, uniqueId } from "../src/model/ids";
@@ -87,4 +90,37 @@ test("every persisted collection mints a non-counter id", () => {
   // The surviving vertices keep their index-string defaults — same id on both
   // branches because it is the same physical vertex. Not a collision to fix.
   expect(pl.vertexIds.slice(2)).toEqual(["1", "2"]);
+});
+
+// The guard above knows the families that exist TODAY. This one catches the
+// family added tomorrow: a new collection minted with `nextId` loads fine,
+// merges without a conflict, and fuses two branches' objects — the whole defect
+// this change removed, reintroduced one collection at a time.
+test("no production source mints a counter id", () => {
+  const root = fileURLToPath(new URL("../src", import.meta.url));
+  const mints = (src: string) => /\bnextId\s*\(/.test(src);
+
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, e.name);
+      if (e.isDirectory()) walk(full);
+      else if (e.name.endsWith(".ts")) files.push(full);
+    }
+  };
+  walk(root);
+
+  // Assert the instrument before the result: a mistyped root or a broken walk
+  // reports "no source mints a counter" by having read nothing at all.
+  expect(files.length).toBeGreaterThan(100);
+  expect(mints('const id = nextId("ent");')).toBe(true); // the scan can fire
+
+  const offenders = files
+    .filter((f) => !f.endsWith("ids.ts"))
+    .filter((f) => mints(readFileSync(f, "utf8")))
+    .map((f) => f.slice(root.length + 1).split(sep).join("/"));
+
+  // `nextId` itself stays in ids.ts — it is still the right tool for an id that
+  // never leaves one document, and the guards above use it as their control.
+  expect(offenders).toEqual([]);
 });

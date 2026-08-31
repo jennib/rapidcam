@@ -727,7 +727,7 @@ import {
   sameSegmentRef,
 } from "./constraints";
 import { type Dimension, dimensionHitDistance } from "./dimensions";
-import { uniqueId, updateCounter } from "./ids";
+import { uniqueId } from "./ids";
 import { clonePatternDef, type PatternDef } from "./patterns";
 import type { StockContext, Variable } from "./variables";
 
@@ -1975,7 +1975,6 @@ export class CADDocument {
 
   // --- variables -----------------------------------------------------------
   addVariable(v: Variable): Variable {
-    updateCounter(v.id);
     this.variables.push(v);
     this.emitChange();
     return v;
@@ -2440,7 +2439,6 @@ export class CADDocument {
     // the first entity drawn and abort the frame, leaving a canvas with grid,
     // stock and origin but no geometry at all.
     this.layers = s.layers?.length ? s.layers.map(cloneLayer) : [defaultLayer()];
-    for (const l of this.layers) updateCounter(l.id);
     // Likewise the active layer must name one that exists: a file listing only
     // "l-cut" and no activeLayerId would otherwise point at the absent
     // "layer-0", and every entity drawn next would be filed onto nothing.
@@ -2473,7 +2471,6 @@ export class CADDocument {
     this.entities = s.entities
       .map((es): Entity | undefined => {
         const e = entityFromSnapshot(es);
-        if (e) updateCounter(e.id);
         // Geometry that is not a number cannot be drawn, measured or cut, and it
         // does not stay in its own lane: a NaN coordinate becomes a NaN residual
         // and the whole document stops converging, which the status bar then
@@ -2494,10 +2491,6 @@ export class CADDocument {
       // `unreadableEntityTypes` so the file gets the blame rather than the app.
       .filter((e): e is Entity => e !== undefined);
 
-    for (const g of s.groups ?? []) {
-      updateCounter(g.id);
-    }
-
     this.constraints = (s.constraints || []).map((cs) => {
       // points/entities default to [] so hand- or LLM-authored files can omit the
       // array that a given constraint type doesn't use (e.g. "horizontal" needs
@@ -2509,7 +2502,6 @@ export class CADDocument {
         entities: [...(cs.entities ?? [])],
         params: cs.params ? [...cs.params] : undefined,
       } as Constraint;
-      updateCounter(c.id);
       return c;
     });
 
@@ -2519,15 +2511,10 @@ export class CADDocument {
         points: (ds.points ?? []).map((p) => ({ ...p })),
         entities: [...(ds.entities ?? [])],
       } as Dimension;
-      updateCounter(d.id);
       return d;
     });
-    this.variables = (s.variables || []).map((v) => {
-      updateCounter(v.id);
-      return { ...v };
-    });
+    this.variables = (s.variables || []).map((v) => ({ ...v }));
     this.bindings = [...(s.bindings || []).map((b) => ({ ...b })), ...legacyImageBindings];
-    for (const b of this.bindings) updateCounter(b.id);
 
     this.isConstructionMode = s.isConstructionMode;
     this.selectedPoints = s.selectedPoints.map((p) => ({ ...p }));
@@ -2555,7 +2542,6 @@ export class CADDocument {
     this.metadata = s.metadata ? { ...s.metadata } : {};
     this.groups = s.groups ? s.groups.map(cloneGroup) : [];
     this.blockDefinitions = s.blockDefinitions ? s.blockDefinitions.map(cloneBlockDefinition) : [];
-    for (const d of this.blockDefinitions) updateCounter(d.id);
     // ONE seam for every way a document arrives — file open, undo, a worker
     // rebuilding from a serialized doc. A malformed block tree is not a schema
     // error (JSON Schema cannot say "entityIds are disjoint across groups"), so
@@ -2571,9 +2557,7 @@ export class CADDocument {
           ...(f.keyIds ? { keyIds: { ...f.keyIds } } : {}),
         }))
       : [];
-    for (const f of this.features) updateCounter(f.id);
     this.patterns = s.patterns ? s.patterns.map(clonePatternDef) : [];
-    for (const p of this.patterns) updateCounter(p.id);
     this.operations = s.operations
       ? s.operations.map((op) => ({
           ...op,
@@ -2583,9 +2567,6 @@ export class CADDocument {
           ...(op.paramExprs ? { paramExprs: { ...op.paramExprs } } : {}),
         }))
       : [];
-    for (const op of this.operations) updateCounter(op.id);
-    // Tools need no reconciliation: their ids are `builtin-*` or `tool-<timestamp>`,
-    // never nextId-generated, so updateCounter's /^[a-zA-Z]+\d+$/ pattern never matches.
     this.tools = s.tools ? s.tools.map((t) => ({ ...t })) : [];
     // Always ensure the WCS origin entity is present after loading.
     if (!this.entities.find((e) => e.id === ORIGIN_ENTITY_ID))
