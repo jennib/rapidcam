@@ -1126,10 +1126,12 @@ a tool change only where the number **changes**. Two tools sharing one is a
 pre-flight error (`tool-number-collision`).
 
 Loading a tool into an operation seeds that operation's `toolNumber` from this
-field, and the operation owns it from there — `operation.toolNumber` is always
-what gets posted, so renumbering one job never writes back to the library. This
-is the one respect in which `toolId` does not drive the operation; see
-[Operations](#operations).
+field, and the operation owns it from there. It is a seed, not a link, and it
+holds in **both** directions: renumbering a job never writes back to the library,
+and renumbering a tool in the library never renumbers an operation that already
+uses it. What a saved file posts is fixed at the moment the tool was loaded —
+`operation.toolNumber` is always the T-word emitted. This is the one respect in
+which `toolId` does not drive the operation; see [Operations](#operations).
 
 An optional `unit` (`"mm"` or `"in"`) records whether the tool is conventionally
 entered and displayed in millimetres or inches, so a `1/4"` end mill can sit next

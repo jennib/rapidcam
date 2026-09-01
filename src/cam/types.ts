@@ -61,8 +61,14 @@ export interface ToolDef {
    *
    * Seeds `CAMOperation.toolNumber` when the tool is loaded into an operation.
    * The operation owns it from there — {@link resolveOpTool} pointedly does not
-   * override it — so renumbering one job never edits the library, and a
-   * `toolNumber` bound to an expression through `OP_PARAMS` keeps its binding.
+   * override it — so a `toolNumber` bound to an expression through `OP_PARAMS`
+   * keeps its binding.
+   *
+   * A seed, not a link, and that holds in BOTH directions: renumbering a job
+   * never edits the library, and renumbering here never renumbers an operation
+   * that already uses this tool. What a saved file posts is fixed at the moment
+   * the tool was loaded, which is the intended behaviour and is driven by a test
+   * (`test/toolNumbers.test.ts`) rather than only asserted here.
    */
   number?: number;
   toolType: ToolType;

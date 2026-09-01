@@ -6,7 +6,8 @@ import {
   nextFreeToolNumber,
   saveLibrary,
 } from "../src/cam/toolLibrary";
-import type { ToolDef } from "../src/cam/types";
+import { resolveOpTool, type ToolDef } from "../src/cam/types";
+import { generateGCode } from "../src/cam/gcode";
 import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
 import { CamBar } from "../src/ui/camBar";
@@ -353,4 +354,53 @@ test("POSITIVE CONTROL: saving onto a free number says nothing", async () => {
 
   expect(document.querySelector('[role="status"]')).toBeNull();
   expect(loadLibrary().find((t) => t.name === "a-second-mill")?.number).toBe(43);
+});
+
+// --- a library edit must not reach a saved job -------------------------------
+
+test("editing a library tool's number never renumbers an operation already using it", () => {
+  // The direction that matters at the machine. Three separate things stop it —
+  // the library dialog writes localStorage and holds no `doc` reference,
+  // `doc.tools` is written only by an explicit "Load from Library", and
+  // resolveOpTool does not override toolNumber — so this asserts the OUTCOME,
+  // which stays true if any one of the three is refactored, and fails if the
+  // last of them goes.
+  saveLibrary([...loadLibrary(), mill("roughing-mill", 41)]);
+  const doc = millDoc();
+  const dialog = openOpDialog(doc);
+  loadFromLibrary(dialog, "roughing-mill");
+  apply(dialog);
+  expect(doc.operations[0].toolNumber).toBe(41);
+  expect(generateGCode(doc.operations, doc)).toMatch(/\bT41\b/);
+
+  // Renumber the embedded tool the operation points at.
+  const embedded = doc.tools.find((t) => t.id === "roughing-mill");
+  expect(embedded).toBeDefined();
+  embedded!.number = 7;
+
+  expect(resolveOpTool(doc.operations[0], doc.tools).toolNumber).toBe(41);
+  const after = generateGCode(doc.operations, doc);
+  // Positive half first: a program that emitted no T-word at all would satisfy
+  // the negative one on its own.
+  expect(after).toMatch(/\bT41\b/);
+  expect(after).not.toMatch(/\bT7\b/);
+});
+
+test("the Tool Library dialog cannot touch a document's embedded tools", () => {
+  // The library and the file are separate stores on purpose: what is embedded in
+  // a .rcam is the snapshot the job was built against. Renumbering in the
+  // manager is a change to the workshop, not to a saved job.
+  saveLibrary([...loadLibrary(), mill("roughing-mill", 41)]);
+  const doc = millDoc();
+  doc.tools = [mill("roughing-mill", 41)];
+  const snapshot = JSON.stringify(doc.tools);
+
+  openToolLibraryDialog("mm");
+  selectToolNamed("roughing-mill");
+  const inp = numberInput()!;
+  inp.value = "7";
+  inp.dispatchEvent(new Event("change"));
+
+  expect(loadLibrary().find((t) => t.id === "roughing-mill")?.number).toBe(7);
+  expect(JSON.stringify(doc.tools)).toBe(snapshot);
 });
