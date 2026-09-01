@@ -809,7 +809,10 @@ top-level [`tools`](#tools) array (see below). When `toolId` resolves, that tool
 geometry/feeds (`toolType`, `diameter`, `vAngle`, `tipAngle`, `feedrate`,
 `plungeRate`, `spindleSpeed`, `safeZ`) drive the operation, and the inline copies
 of those fields act only as a fallback for an unresolved id. `toolNumber` and the
-cut settings (`depth`, `stepdown`, `stepover`, tabs, leads) always stay per-operation.
+cut settings (`depth`, `stepdown`, `stepover`, tabs, leads) always stay per-operation
+— the tool's own [`number`](#tools) *seeds* `toolNumber` in the editor when the tool
+is loaded, but never overrides it here, so what a file posts is only ever the
+operation's own value.
 Operations with no `toolId` use their inline fields directly.
 
 For a double-sided job (the top-level `flip` setting, see
@@ -1114,6 +1117,20 @@ Each tool requires `id`, `name`, `toolType`, `diameter`, `feedrate`, `plungeRate
 and type-specific (as on operations). The `id` is the target of an operation's
 `toolId`.
 
+An optional `number` is the **T-number this tool is loaded as** — the T-word the
+post emits, which on GRBL, LinuxCNC and Mach3 indexes the controller's tool table
+(length and diameter offsets) and, on an ATC machine, also picks the pocket. It is
+optional and absent means *no slot assigned yet*, which is why it is not
+defaulted: a number nobody chose is worse than none, because a program pauses for
+a tool change only where the number **changes**. Two tools sharing one is a
+pre-flight error (`tool-number-collision`).
+
+Loading a tool into an operation seeds that operation's `toolNumber` from this
+field, and the operation owns it from there — `operation.toolNumber` is always
+what gets posted, so renumbering one job never writes back to the library. This
+is the one respect in which `toolId` does not drive the operation; see
+[Operations](#operations).
+
 An optional `unit` (`"mm"` or `"in"`) records whether the tool is conventionally
 entered and displayed in millimetres or inches, so a `1/4"` end mill can sit next
 to a `3mm` ball nose and each still shows in its own unit. All numeric fields
@@ -1130,7 +1147,7 @@ the 3-D preview, and the scallop-to-stepover calculator, all follow from those
 three numbers.
 
 ```json
-{ "id": "tool-em-6", "name": "6mm End Mill", "toolType": "end-mill",
+{ "id": "tool-em-6", "name": "6mm End Mill", "number": 1, "toolType": "end-mill",
   "diameter": 6, "feedrate": 900, "plungeRate": 250, "spindleSpeed": 18000, "safeZ": 5 }
 ```
 

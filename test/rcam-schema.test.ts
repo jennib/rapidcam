@@ -773,8 +773,8 @@ function kitchenSinkDoc(): CADDocument {
   // actually referenced and serialized.
   const toolFeeds = { feedrate: 1000, plungeRate: 300, spindleSpeed: 18000, safeZ: 5 };
   const tools: ToolDef[] = [
-    { id: "tool1", name: "6mm flat", toolType: "end-mill", diameter: 6, unit: "mm", ...toolFeeds },
-    { id: "tool-bn", name: "6mm ball nose", toolType: "ball-nose", diameter: 6, ...toolFeeds },
+    { id: "tool1", name: "6mm flat", number: 1, toolType: "end-mill", diameter: 6, unit: "mm", ...toolFeeds },
+    { id: "tool-bn", name: "6mm ball nose", number: 2, toolType: "ball-nose", diameter: 6, ...toolFeeds },
     {
       id: "tool-vb",
       name: "60° V-bit",

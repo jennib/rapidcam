@@ -966,6 +966,7 @@
       "properties": {
         "id": { "type": "string", "minLength": 1, "description": "Unique tool id; the target of operation.toolId." },
         "name": { "type": "string", "description": "Human-readable tool name." },
+        "number": { "type": "integer", "minimum": 1, "description": "T-number this tool is loaded as: the posted T-word, which indexes the controller's tool table (length/diameter offsets) and, on an ATC machine, the pocket. Optional — absent means no slot assigned yet. Seeds operation.toolNumber when the tool is loaded into an operation; the operation owns it from there, so operation.toolNumber stays authoritative for what is posted, and two tools sharing a number is a pre-flight error." },
         "unit": { "enum": ["mm", "in"], "description": "The unit this tool is conventionally entered and displayed in (metric vs imperial). Display/entry hint only — diameter/tipDiameter/feedrate/plungeRate/safeZ are always stored in mm." },
         "toolType": { "enum": ["end-mill", "ball-nose", "v-bit", "drill", "tapered-ball-nose"] },
         "diameter": { "type": "number", "exclusiveMinimum": 0, "description": "Tool diameter, mm." },

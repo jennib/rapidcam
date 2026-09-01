@@ -46,6 +46,25 @@ export type CoolantMode = "off" | "mist" | "flood";
 export interface ToolDef {
   id: string;
   name: string;
+  /**
+   * The T-number this tool is loaded as. It is the T-word the post emits, which
+   * on GRBL, LinuxCNC and Mach3 indexes the controller's TOOL TABLE (length and
+   * diameter offsets); on an ATC machine that same index also picks the pocket.
+   * So it is a property of the physical cutter, not of any one job — which is
+   * why it lives here and not only on the operation.
+   *
+   * Optional, and deliberately not defaulted: a bit you own but have not
+   * assigned a slot to is a real state, and a number nobody chose is worse than
+   * none, because the post emits a tool change only where the number CHANGES.
+   * Two tools sharing one is the failure `checkToolNumberCollision` exists to
+   * catch; `duplicateToolNumbers` catches it a step earlier, in the library.
+   *
+   * Seeds `CAMOperation.toolNumber` when the tool is loaded into an operation.
+   * The operation owns it from there — {@link resolveOpTool} pointedly does not
+   * override it — so renumbering one job never edits the library, and a
+   * `toolNumber` bound to an expression through `OP_PARAMS` keeps its binding.
+   */
+  number?: number;
   toolType: ToolType;
   diameter: number; // mm — cutting/major diameter (widest part; see diagram above)
   vAngle?: number; // V-bit included angle (total, not half), degrees

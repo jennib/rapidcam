@@ -1,4 +1,10 @@
-import { loadLibrary, removeTool, saveLibrary } from "../cam/toolLibrary";
+import {
+  duplicateToolNumbers,
+  loadLibrary,
+  nextFreeToolNumber,
+  removeTool,
+  saveLibrary,
+} from "../cam/toolLibrary";
 import { TOOL_TYPE_LABELS, type ToolDef, type ToolType } from "../cam/types";
 import { StorageKeys } from "../core/storageKeys";
 import { formatFeed, formatLength, formatNativeLength, toMM, type Unit } from "../core/units";
@@ -232,6 +238,7 @@ export function openToolLibraryDialog(unit: Unit): void {
     const newTool: ToolDef = {
       id: newId,
       name: "New Tool",
+      number: nextFreeToolNumber(tools),
       toolType: "end-mill",
       diameter: 6.35,
       feedrate: 1000,
@@ -285,6 +292,7 @@ export function openToolLibraryDialog(unit: Unit): void {
       listEl.appendChild(empty);
       return;
     }
+    const dupes = new Set(duplicateToolNumbers(tools));
     for (const t of tools) {
       const item = document.createElement("div");
       item.className = "tlib-list-item";
@@ -314,10 +322,45 @@ export function openToolLibraryDialog(unit: Unit): void {
         });
       }
 
-      const nameSpan = document.createElement("div");
+      const nameRow = document.createElement("div");
+      nameRow.style.display = "flex";
+      nameRow.style.alignItems = "baseline";
+      nameRow.style.gap = "6px";
+
+      const numSpan = document.createElement("span");
+      numSpan.dataset.testid = "tlib-list-number";
+      numSpan.style.cssText = "flex:0 0 auto;font-weight:600;font-variant-numeric:tabular-nums;";
+      const shared = typeof t.number === "number" && dupes.has(t.number);
+      if (typeof t.number === "number") {
+        numSpan.textContent = `T${t.number}`;
+        if (shared && t.id !== selectedId) numSpan.style.color = "var(--warn)";
+      } else {
+        numSpan.textContent = "T–";
+        numSpan.style.opacity = "0.5";
+      }
+      numSpan.title = shared
+        ? `Tool number ${t.number} is used by more than one tool`
+        : typeof t.number === "number"
+          ? `Loads as tool number ${t.number}`
+          : "No tool number set";
+      nameRow.appendChild(numSpan);
+
+      const nameSpan = document.createElement("span");
       nameSpan.style.fontWeight = "600";
+      nameSpan.style.flex = "1";
       nameSpan.textContent = t.name;
-      item.appendChild(nameSpan);
+      nameRow.appendChild(nameSpan);
+
+      if (shared) {
+        const warn = document.createElement("span");
+        warn.dataset.testid = "tlib-list-dupe";
+        warn.textContent = "⚠";
+        warn.style.cssText = "flex:0 0 auto;";
+        if (t.id !== selectedId) warn.style.color = "var(--warn)";
+        warn.title = `Tool number ${t.number} is used by more than one tool`;
+        nameRow.appendChild(warn);
+      }
+      item.appendChild(nameRow);
 
       const descSpan = document.createElement("div");
       descSpan.style.fontSize = "11px";
@@ -391,6 +434,55 @@ export function openToolLibraryDialog(unit: Unit): void {
       renderList();
     });
     editorWrap.appendChild(makeField("Name", nameInp));
+
+    // Tool number. Its own input rather than `numField` below, because that one
+    // cannot express "no number": it writes only on a finite parse, so clearing
+    // the box would silently keep the old slot. Blank has to mean unassigned.
+    const numInp = document.createElement("input");
+    numInp.type = "number";
+    numInp.className = "dim";
+    numInp.min = "1";
+    numInp.step = "1";
+    numInp.dataset.testid = "tlib-number";
+    numInp.placeholder = "unassigned";
+    numInp.value = typeof t.number === "number" ? String(t.number) : "";
+    numInp.title =
+      "The T-word posted for this tool. Indexes the controller's tool table " +
+      "(length/diameter offsets), and on an ATC machine the pocket too. " +
+      "Loading this tool into an operation seeds that operation's Tool #, " +
+      "which you can still override there.";
+    const commitNumber = () => {
+      const raw = numInp.value.trim();
+      const v = raw === "" ? undefined : Math.round(parseFloat(raw));
+      t.number = v !== undefined && Number.isFinite(v) && v >= 1 ? v : undefined;
+      // Write through before re-rendering: the sidebar reads `tools`, not the
+      // edit copy, so a badge or a duplicate flag would otherwise lag a click.
+      saveCurrentEdit();
+      render();
+    };
+    numInp.addEventListener("change", commitNumber);
+    editorWrap.appendChild(makeField("Tool # (T)", numInp));
+
+    // Sharing a number is the one library mistake that reaches the machine: the
+    // post emits a tool change only where the number CHANGES, so the program
+    // runs one cutter's pass with the other one fitted, and nothing stops it.
+    // Say which tools, not just that something is wrong.
+    if (typeof t.number === "number") {
+      const clashing = tools.filter((o) => o.id !== t.id && o.number === t.number);
+      if (clashing.length > 0) {
+        const warn = document.createElement("div");
+        warn.dataset.testid = "tlib-number-warning";
+        // The shared in-dialog warning block (see style.css) — amber, not the
+        // linter's red: nothing is cut yet, so here it is still a rename.
+        warn.className = "tlib-number-warning";
+        warn.textContent =
+          `Tool number ${t.number} is also used by ` +
+          `${clashing.map((o) => `"${o.name}"`).join(", ")}. ` +
+          `A program only pauses for a tool change where the number changes, so two ` +
+          `cutters sharing one can run straight into each other. Give each its own number.`;
+        editorWrap.appendChild(warn);
+      }
+    }
 
     // Type
     const typeSel = document.createElement("select");

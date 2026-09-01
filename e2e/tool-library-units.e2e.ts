@@ -79,3 +79,41 @@ test("Tool Library dialog labels and inputs use displayUnit (in)", async ({ page
     .locator("input");
   await expect(feedInputReopened).toHaveValue("20.0"); // feedrate format uses 1 decimal place for in
 });
+
+test("the Tool # field is really on screen, and a shared number warns visibly", async ({
+  page,
+}) => {
+  // happy-dom reports hidden controls as visible, so the unit specs in
+  // test/toolNumbers.test.ts cannot tell whether either of these two new
+  // controls actually renders. Measure them.
+  await openDoc(page, makeInchDoc());
+  await page.locator(".rtab", { hasText: "Toolpaths" }).click();
+  await page.locator("button.cam-add-btn", { hasText: "Manage Tools" }).click();
+
+  const dialog = page.locator(".tlib-dialog");
+  await expect(dialog.locator(".tlib-list-item").first()).toBeVisible();
+
+  const numInput = dialog.locator('[data-testid="tlib-number"]');
+  await expect(numInput).toBeVisible();
+  const box = await numInput.boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan(0);
+
+  // The builtins ship one number each, so the first tool's is free of clashes.
+  const warning = dialog.locator('[data-testid="tlib-number-warning"]');
+  await expect(warning).toHaveCount(0);
+
+  // Take the number the SECOND tool in the list already holds.
+  const otherNumber = await dialog
+    .locator(".tlib-list-item")
+    .nth(1)
+    .locator('[data-testid="tlib-list-number"]')
+    .textContent();
+  await numInput.fill((otherNumber ?? "T2").replace("T", ""));
+  await numInput.dispatchEvent("change");
+
+  await expect(warning).toBeVisible();
+  const warnBox = await warning.boundingBox();
+  expect(warnBox?.width ?? 0).toBeGreaterThan(0);
+  // The sidebar flags it too, so the clash is visible without hunting for it.
+  await expect(dialog.locator('[data-testid="tlib-list-dupe"]').first()).toBeVisible();
+});
