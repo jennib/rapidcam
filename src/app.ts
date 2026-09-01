@@ -599,6 +599,7 @@ export class App {
 
       if (!this.webglPreview) {
         this.webglPreview = new WebGLPreview(webglHost);
+        this.webglPreview.onRevealEnd = () => this.resetSimulation();
       }
       this.ensureSideToggle(webglHost);
       this.ensurePlayButton(webglHost);
@@ -670,6 +671,7 @@ export class App {
     sel.title = "Show the stock up to a chosen toolpath";
     sel.addEventListener("change", () => {
       this.previewFocusOpId = sel.value || null;
+      this.resetSimulation();
       this.schedulePreviewUpdate();
     });
     webglHost.appendChild(sel);
@@ -787,12 +789,17 @@ export class App {
 
   /** Exit the simulation and show the finished part again. */
   private stopSimulation(): void {
-    if (!this.webglPreview || !this.playButton) return;
+    this.resetSimulation();
+    this.schedulePreviewUpdate(); // re-rasterise + render the full heightmap
+  }
+
+  /** Reset the play/pause UI to idle and stop any in-flight animation. */
+  private resetSimulation(): void {
+    if (!this.webglPreview) return;
     this.webglPreview.pause();
     this.simState = "idle";
-    this.playButton.textContent = "▶ Simulate";
+    if (this.playButton) this.playButton.textContent = "▶ Simulate";
     if (this.stopButton) this.stopButton.style.display = "none";
-    this.schedulePreviewUpdate(); // re-rasterise + render the full heightmap
   }
 
   /** Show the toggle only for a double-sided job with bottom ops; sync its active state. */

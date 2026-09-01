@@ -688,6 +688,8 @@ export class WebGLPreview {
   private revealApplied = 0;
   private revealFrame: StockFrame | null = null;
   private scrubEl: HTMLInputElement | null = null;
+  /** Called when the reveal finishes (instead of looping). */
+  onRevealEnd: (() => void) | null = null;
 
   // Cleanup and observer handles
   private abortController = new AbortController();
@@ -908,6 +910,7 @@ export class WebGLPreview {
     // A fresh render supersedes any in-flight animation: the new heightmap IS the
     // surface, not a progressive replay, and a stale marker would otherwise keep
     // drifting over it.
+    this.pause();
     this.revealEvents = [];
     this.revealData = null;
     this.revealFrame = null;
@@ -1077,16 +1080,14 @@ export class WebGLPreview {
   /** Apply the next slice of the reveal and move the marker to its leading edge. */
   private advanceReveal(dt: number): void {
     // Advance by physical distance at a constant speed, so each toolpath gets
-    // time proportional to how far the tool actually travels.
+    // time proportional to how far the tool actually travels. Stops at the end.
     const SPEED_MM_S = 120;
-    this.revealDist += (SPEED_MM_S * dt) / 1000;
-    if (this.revealTotalLen > 0 && this.revealDist >= this.revealTotalLen) {
-      this.revealDist = 0;
-      this.revealApplied = 0;
-      this.revealData!.fill(this.stockT);
-    }
+    this.revealDist = Math.min(this.revealTotalLen, this.revealDist + (SPEED_MM_S * dt) / 1000);
     const { idx, frac } = this.revealProgressAt(this.revealDist);
-    while (this.revealApplied < idx) {
+    // Apply up to and including the current event, so the final event lands when
+    // the reveal completes.
+    const applyUpTo = Math.min(this.revealEvents.length, idx + 1);
+    while (this.revealApplied < applyUpTo) {
       this.revealEvents[this.revealApplied].apply(this.revealData!);
       this.revealApplied++;
     }
@@ -1094,6 +1095,10 @@ export class WebGLPreview {
     this.markerPos = this.revealMarkerAt(idx, frac);
     if (this.scrubEl && this.revealTotalLen > 0) {
       this.scrubEl.value = String(Math.round((this.revealDist / this.revealTotalLen) * 1000));
+    }
+    if (this.revealDist >= this.revealTotalLen) {
+      this.pause();
+      this.onRevealEnd?.();
     }
   }
 
