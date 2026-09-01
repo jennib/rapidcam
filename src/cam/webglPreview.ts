@@ -670,7 +670,9 @@ export class WebGLPreview {
   private markerPos: ToolFrame | null = null;
   private revealEvents: RasterEvent[] = [];
   private revealData: Float32Array | null = null;
-  private revealIndex = 0;
+  private revealDist = 0;
+  private revealCum: number[] = [];
+  private revealTotalLen = 0;
   private revealApplied = 0;
   private revealFrame: StockFrame | null = null;
   private markerKind: "cone" | "cylinder" = "cylinder";
@@ -986,7 +988,18 @@ export class WebGLPreview {
     this.revealEvents = events;
     this.revealFrame = frame;
     this.revealData = new Float32Array(this.gridW * this.gridH).fill(this.stockT);
-    this.revealIndex = 0;
+    // Precompute cumulative path length so the reveal advances by DISTANCE, not
+    // event count — otherwise an op that flattens into thousands of short chords
+    // (a v-carve) eats the whole timeline and the other toolpaths never show.
+    this.revealCum = new Array(events.length);
+    let acc = 0;
+    for (let i = 0; i < events.length; i++) {
+      const ev = events[i];
+      acc += Math.max(Math.hypot(ev.x1 - ev.x0, ev.y1 - ev.y0), 1e-3);
+      this.revealCum[i] = acc;
+    }
+    this.revealTotalLen = events.length > 0 ? this.revealCum[events.length - 1] : 0;
+    this.revealDist = 0;
     this.revealApplied = 0;
     this.toolSamples = [];
     this.pause();
@@ -1003,7 +1016,7 @@ export class WebGLPreview {
       this.ensureMarkerMesh("cylinder", R, Math.max(R * 2.5, 6));
     }
 
-    this.markerPos = this.revealMarkerAt(0);
+    this.markerPos = this.revealMarkerAt(0, 0);
     if (this.revealData) this.uploadHeightData(this.revealData);
     if (this.scrubEl) {
       this.scrubEl.value = "0";
@@ -1043,33 +1056,50 @@ export class WebGLPreview {
 
   /** Apply the next slice of the reveal and move the marker to its leading edge. */
   private advanceReveal(dt: number): void {
-    const total = this.revealEvents.length;
-    // Reveal the whole job over a fixed wall-clock span, independent of how many
-    // events it has (a pocket is thousands of sweeps, a drill is a handful).
-    const REVEAL_MS = 12_000;
-    this.revealIndex += (total * dt) / REVEAL_MS;
-    if (this.revealIndex >= total) {
-      this.revealIndex = 0;
+    // Advance by physical distance at a constant speed, so each toolpath gets
+    // time proportional to how far the tool actually travels.
+    const SPEED_MM_S = 120;
+    this.revealDist += (SPEED_MM_S * dt) / 1000;
+    if (this.revealTotalLen > 0 && this.revealDist >= this.revealTotalLen) {
+      this.revealDist = 0;
       this.revealApplied = 0;
       this.revealData!.fill(this.stockT);
     }
-    const to = Math.min(total, Math.floor(this.revealIndex));
-    while (this.revealApplied < to) {
+    const { idx, frac } = this.revealProgressAt(this.revealDist);
+    while (this.revealApplied < idx) {
       this.revealEvents[this.revealApplied].apply(this.revealData!);
       this.revealApplied++;
     }
     this.uploadHeightData(this.revealData!);
-    this.markerPos = this.revealMarkerAt(this.revealIndex);
-    if (this.scrubEl) this.scrubEl.value = String(Math.round((this.revealIndex / total) * 1000));
+    this.markerPos = this.revealMarkerAt(idx, frac);
+    if (this.scrubEl && this.revealTotalLen > 0) {
+      this.scrubEl.value = String(Math.round((this.revealDist / this.revealTotalLen) * 1000));
+    }
+  }
+
+  /** Which event (and fraction within it) a distance along the path reaches. */
+  private revealProgressAt(dist: number): { idx: number; frac: number } {
+    const cum = this.revealCum;
+    const total = cum.length;
+    if (total === 0) return { idx: 0, frac: 0 };
+    let lo = 0;
+    let hi = total - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (cum[mid] < dist) lo = mid + 1;
+      else hi = mid;
+    }
+    const before = lo > 0 ? cum[lo - 1] : 0;
+    const len = cum[lo] - before;
+    return { idx: lo, frac: len > 1e-9 ? Math.max(0, Math.min(1, (dist - before) / len)) : 0 };
   }
 
   /** Tool position part-way through the timeline (the fraction is within an event). */
-  private revealMarkerAt(index: number): ToolFrame | null {
+  private revealMarkerAt(idx: number, frac: number): ToolFrame | null {
     const total = this.revealEvents.length;
     if (total === 0 || !this.revealFrame) return null;
-    const idx = Math.min(total - 1, Math.max(0, Math.floor(index)));
-    const ev = this.revealEvents[idx];
-    const frac = index - Math.floor(index);
+    const i = Math.min(total - 1, Math.max(0, idx));
+    const ev = this.revealEvents[i];
     const x = ev.x0 + (ev.x1 - ev.x0) * frac;
     const y = ev.y0 + (ev.y1 - ev.y0) * frac;
     return gcodeToWorld(x, y, ev.tip - this.revealFrame.stockT, this.revealFrame);
@@ -1079,13 +1109,14 @@ export class WebGLPreview {
   seekReveal(t: number): void {
     const total = this.revealEvents.length;
     if (total === 0 || !this.revealData) return;
-    const idx = Math.max(0, Math.min(total, Math.floor(Math.max(0, Math.min(1, t)) * total)));
+    const dist = Math.max(0, Math.min(1, t)) * this.revealTotalLen;
+    const { idx, frac } = this.revealProgressAt(dist);
     this.revealData.fill(this.stockT);
     for (let i = 0; i < idx; i++) this.revealEvents[i].apply(this.revealData);
-    this.revealIndex = idx;
+    this.revealDist = dist;
     this.revealApplied = idx;
     this.uploadHeightData(this.revealData);
-    this.markerPos = this.revealMarkerAt(this.revealIndex);
+    this.markerPos = this.revealMarkerAt(idx, frac);
     this.draw();
   }
 
