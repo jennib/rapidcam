@@ -59,6 +59,8 @@ export const StorageKeys = {
   autosaveDraft: "rapidcam:autosave-draft",
   /** Last dragged position of the toolpath dialog. */
   toolpathDialogPosition: "rapidcam:toolpath-dialog-position",
+  /** Last position and size of the tool library dialog. */
+  toolLibraryDialogPosition: "rapidcam:tool-library-dialog-position",
   /** Default canvas/stock settings for new projects. */
   defaultProjectSettings: "rapidcam:defaultProjectSettings",
   /** Machine type picked for the most recent new project ("mill" | "laser"),
