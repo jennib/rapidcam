@@ -44,6 +44,7 @@ import { laserFillGeometry } from "./lasergcode";
 import { chainOpenCurvesIntoLoops, collectClosedLoops } from "./loops";
 import { machinableEntityMap } from "./machinable";
 import {
+  leadInGeo,
   offsetPolygon,
   signedArea,
   startAtLongestEdgeMid,
@@ -323,7 +324,7 @@ function rasterizeOp(
   }
 
   const stamp = makeStampFn(op, data, gridW, gridH, stockT, isLaser, offX, offY);
-  const stepR = makeStepFn(op, stockT, isLaser);
+  const sweep = makeSegFn(op, data, gridW, gridH, stockT, isLaser, offX, offY);
   const lineSegIds = new Set<string>();
 
   // Area-fill engrave: the beam floods the interior, so the height field must
@@ -334,9 +335,9 @@ function rasterizeOp(
   if (isLaser && op.type === "engrave" && op.laserFill) {
     const { outlines, segments } = laserFillGeometry(op, entityMap as Map<string, Entity>);
     for (const ring of outlines)
-      sweepPolyline(op, data, gridW, gridH, stockT, ring, true, stamp, stepR);
+      sweepPolyline(op, data, gridW, gridH, stockT, ring, true, sweep);
     for (const [a, b] of segments)
-      sweepPolyline(op, data, gridW, gridH, stockT, [a, b], false, stamp, stepR);
+      sweepPolyline(op, data, gridW, gridH, stockT, [a, b], false, sweep);
     return;
   }
 
@@ -368,7 +369,7 @@ function rasterizeOp(
       );
       if (plan) {
         for (const row of plan.rows)
-          sweepPolyline(op, data, gridW, gridH, stockT, row, false, stamp, stepR);
+          sweepPolyline(op, data, gridW, gridH, stockT, row, false, sweep);
       }
     }
     return;
@@ -381,7 +382,7 @@ function rasterizeOp(
     for (const ref of op.regions) {
       const region = resolveRegion(ref, loops);
       if (region)
-        rasPocketPolygon(region.outer, region.holes, op, data, gridW, gridH, stockT, stamp, stepR);
+        rasPocketPolygon(region.outer, region.holes, op, data, gridW, gridH, stockT, sweep);
     }
     return;
   }
@@ -427,8 +428,8 @@ function rasterizeOp(
       const { loops } = chainOpenCurvesIntoLoops(curveEnts);
       for (const { verts, ids } of loops) {
         if (op.type === "pocket")
-          rasPocketPolygon(verts, islands, op, data, gridW, gridH, stockT, stamp, stepR);
-        else rasProfilePolygon(verts, op, data, gridW, gridH, stockT, stamp, stepR);
+          rasPocketPolygon(verts, islands, op, data, gridW, gridH, stockT, sweep);
+        else rasProfilePolygon(verts, op, data, gridW, gridH, stockT, sweep);
 
         for (const id of ids) lineSegIds.add(id);
       }
@@ -452,17 +453,16 @@ function rasterizeOp(
             gridW,
             gridH,
             stockT,
-            stamp,
-            stepR,
+            sweep,
           );
         continue;
       }
       const contours = textToContours(ent);
       for (const c of contours) {
         if (op.type === "engrave")
-          sweepPolyline(op, data, gridW, gridH, stockT, c.points, c.closed, stamp, stepR);
+          sweepPolyline(op, data, gridW, gridH, stockT, c.points, c.closed, sweep);
         else if (op.type === "profile" && c.closed)
-          rasProfilePolygon(c.points, op, data, gridW, gridH, stockT, stamp, stepR);
+          rasProfilePolygon(c.points, op, data, gridW, gridH, stockT, sweep);
       }
       continue;
     }
@@ -483,7 +483,7 @@ function rasterizeOp(
         if (reliefToolSupported(op) || isLaser)
           rasRelief(ent, op, doc, stamp, stockT, isLaser);
       } else if (ent instanceof LineEntity)
-        sweepPolyline(op, data, gridW, gridH, stockT, [ent.a, ent.b], false, stamp, stepR);
+        sweepPolyline(op, data, gridW, gridH, stockT, [ent.a, ent.b], false, sweep);
       else if (ent instanceof CircleEntity)
         sweepCircle(
           op,
@@ -494,11 +494,10 @@ function rasterizeOp(
           ent.center.x,
           ent.center.y,
           ent.radius,
-          stamp,
-          stepR,
+          sweep,
         );
       else if (ent instanceof RectEntity)
-        sweepPolyline(op, data, gridW, gridH, stockT, ent.outlinePoints(), true, stamp, stepR);
+        sweepPolyline(op, data, gridW, gridH, stockT, ent.outlinePoints(), true, sweep);
       else if (ent instanceof PolylineEntity)
         sweepPolyline(
           op,
@@ -508,8 +507,7 @@ function rasterizeOp(
           stockT,
           ent.outlinePoints(),
           ent.closed,
-          stamp,
-          stepR,
+          sweep,
         );
       else if (ent instanceof ArcEntity)
         sweepArc(
@@ -523,8 +521,7 @@ function rasterizeOp(
           ent.radius,
           ent.startAngle,
           ent.endAngle,
-          stamp,
-          stepR,
+          sweep,
         );
       else if (ent instanceof BezierEntity)
         sweepPolyline(
@@ -535,8 +532,7 @@ function rasterizeOp(
           stockT,
           flattenBezier(ent.p0, ent.p1, ent.p2, ent.p3, 0.05),
           false,
-          stamp,
-          stepR,
+          sweep,
         );
     } else if (op.type === "pocket") {
       if (ent instanceof CircleEntity)
@@ -550,8 +546,7 @@ function rasterizeOp(
           gridW,
           gridH,
           stockT,
-          stamp,
-          stepR,
+          sweep,
         );
       else if (ent instanceof RectEntity)
         rasPocketPolygon(
@@ -562,8 +557,7 @@ function rasterizeOp(
           gridW,
           gridH,
           stockT,
-          stamp,
-          stepR,
+          sweep,
         );
       else if (ent instanceof PolylineEntity && ent.closed)
         rasPocketPolygon(
@@ -574,8 +568,7 @@ function rasterizeOp(
           gridW,
           gridH,
           stockT,
-          stamp,
-          stepR,
+          sweep,
         );
     } else {
       // profile
@@ -589,13 +582,12 @@ function rasterizeOp(
           gridW,
           gridH,
           stockT,
-          stamp,
-          stepR,
+          sweep,
         );
       else if (ent instanceof RectEntity)
-        rasProfilePolygon(ent.outlinePoints(), op, data, gridW, gridH, stockT, stamp, stepR);
+        rasProfilePolygon(ent.outlinePoints(), op, data, gridW, gridH, stockT, sweep);
       else if (ent instanceof PolylineEntity && ent.closed)
-        rasProfilePolygon(ent.outlinePoints(), op, data, gridW, gridH, stockT, stamp, stepR);
+        rasProfilePolygon(ent.outlinePoints(), op, data, gridW, gridH, stockT, sweep);
     }
   }
 }
@@ -616,8 +608,11 @@ function rasChamfer(
 ): void {
   if (op.toolType !== "v-bit" || (op.chamferWidth ?? 0) <= 0) return;
   const cop = { ...op, depth: chamferDepth(op) };
+  const sweep = makeSegFn(cop, data, gridW, gridH, stockT, false, offX, offY);
+  // The corner-sharpening pass below RAMPS depth along its segments, and a swept
+  // segment is one depth by construction, so that one keeps point stamps. It is
+  // already sampled a cell at a time, which is as fine as the grid can show.
   const stamp = makeStampFn(cop, data, gridW, gridH, stockT, false, offX, offY);
-  const stepR = makeStepFn(cop, stockT);
   const side = op.chamferSide ?? "on";
   const w = op.chamferWidth ?? 0;
 
@@ -630,7 +625,7 @@ function rasChamfer(
     }
     for (const p of paths) {
       if (!op.sharpenCorners) {
-        sweepPolyline(cop, data, gridW, gridH, stockT, p, true, stamp, stepR);
+        sweepPolyline(cop, data, gridW, gridH, stockT, p, true, sweep);
         continue;
       }
       // Sharpen: walk the tapered sequence, ramping the V-cone up to the surface
@@ -678,15 +673,15 @@ function rasChamfer(
           : side === "inside"
             ? Math.max(0.01, ent.radius - w)
             : ent.radius;
-      sweepCircle(cop, data, gridW, gridH, stockT, ent.center.x, ent.center.y, r, stamp, stepR);
+      sweepCircle(cop, data, gridW, gridH, stockT, ent.center.x, ent.center.y, r, sweep);
     } else if (ent instanceof RectEntity) {
       closed(ent.outlinePoints());
     } else if (ent instanceof PolylineEntity && ent.closed) {
       closed(ent.outlinePoints());
     } else if (ent instanceof PolylineEntity) {
-      sweepPolyline(cop, data, gridW, gridH, stockT, ent.outlinePoints(), false, stamp, stepR);
+      sweepPolyline(cop, data, gridW, gridH, stockT, ent.outlinePoints(), false, sweep);
     } else if (ent instanceof LineEntity) {
-      sweepPolyline(cop, data, gridW, gridH, stockT, [ent.a, ent.b], false, stamp, stepR);
+      sweepPolyline(cop, data, gridW, gridH, stockT, [ent.a, ent.b], false, sweep);
     } else if (ent instanceof ArcEntity) {
       sweepArc(
         cop,
@@ -699,8 +694,7 @@ function rasChamfer(
         ent.radius,
         ent.startAngle,
         ent.endAngle,
-        stamp,
-        stepR,
+        sweep,
       );
     } else if (ent instanceof BezierEntity) {
       sweepPolyline(
@@ -711,8 +705,7 @@ function rasChamfer(
         stockT,
         flattenBezier(ent.p0, ent.p1, ent.p2, ent.p3, 0.05),
         false,
-        stamp,
-        stepR,
+        sweep,
       );
     }
   }
@@ -742,9 +735,7 @@ function rasVcarve(
   // actually make (harmless to the result, since the stamp takes a min, but it
   // scans a box ~2x too big on every stamp).
   const surfaceT = stockT - Math.abs(startDepthOf(op));
-  const stamp = makeStampFn(op, data, gridW, gridH, surfaceT, false, offX, offY);
-  const halfTan = Math.tan(halfAngleRad(op));
-  const tipR = Math.min(op.diameter / 2, Math.max(0, op.tipDiameter ?? 0) / 2);
+  const sweep = makeSegFn(op, data, gridW, gridH, surfaceT, false, offX, offY);
   const params = vcarveParamsForOp(op);
 
   const carve = (region: CarveRegion): void => {
@@ -756,17 +747,10 @@ function rasVcarve(
       // disconnected craters -- the "dots" on a v-carved letter. Floored at one
       // cell, below which a finer step cannot show on the grid and only costs
       // time.
-      // NB: the footprint rule ALONE -- deliberately without the scallop cap
-      // `makeStepFn` puts on a lone swept path. A peel's rings sit `vStep`
-      // apart, so neighbouring rings fill each other's scallops and the ripple
-      // here is already 0.107mm, under half a cell. Capping this too took the
-      // 40mm-square peel from 39ms to 196ms for no visible gain (2026-09-01).
-      const footR = tipR + Math.max(0, surfaceT - depth) * halfTan;
-      const stepR = Math.max(1 / RES, footR);
       for (const loop of pass.loops) {
         const np = loop.length;
         if (np < 2) continue;
-        for (let i = 0; i < np; i++) walkSegment(loop[i], loop[(i + 1) % np], stepR, depth, stamp);
+        for (let i = 0; i < np; i++) sweep(loop[i], loop[(i + 1) % np], depth);
       }
     }
   };
@@ -1041,98 +1025,191 @@ function makeStampFn(
 }
 
 /**
- * Step radius for a tool whose footprint is the SAME at every depth, which is
- * every tool but the V-bit — see {@link makeStepFn} for that one.
+ * A tool's cutting envelope, written as the one shape every stamp primitive in
+ * this file actually has: HEIGHT ABOVE THE TIP AS A FUNCTION OF LATERAL
+ * DISTANCE, plus how far out that reaches before the tool stops removing
+ * material. A disc is `height = 0` out to R; a ball, a cone and a tapered ball
+ * are the flank laws {@link ./toolProfile} owns.
+ *
+ * Writing it this way is what lets a whole SEGMENT be swept exactly (see
+ * {@link sweepSegment}) instead of approximated by stamps along it: `height` is
+ * monotonic non-decreasing in `d`, so the lowest point a moving tool reaches
+ * over a cell is `height(distance from the cell to the SEGMENT)` — the minimum
+ * over the path is the function of the minimum distance. No sampling, so no
+ * scallop to size a step against.
  */
-function flatToolR(op: CAMOperation, isLaser: boolean): number {
-  // The laser mark is floored at one cell wide (see makeStampFn), so stepping by
-  // a fraction of a cell keeps swept lines solid without oversampling far below
-  // the grid resolution (the old raw dot-pitch stepped ~10× finer than a cell).
-  if (isLaser) return Math.max((op.rasterDotPitch ?? 0.1) / 2, 1 / RES);
-  return op.diameter / 2;
+interface ToolEnvelope {
+  /** Height above the tip at lateral offset `d` mm. Monotonic non-decreasing. */
+  height(d: number): number;
+  /** Lateral reach in mm at cut depth `depth`; past it the tool removes nothing. */
+  reach(depth: number): number;
+  /** True when `height` is 0 everywhere inside `reach` — lets the sweep skip it. */
+  flatBottom: boolean;
+  /** Depth floor, for the laser's surface scorch. */
+  floorH: number;
 }
 
 /**
- * How far apart to space stamps along a swept path, as a function of the DEPTH
- * the pass is cutting at. Built once per op, next to {@link makeStampFn} and
- * reading `isLaser` ahead of `toolType` exactly as that does, so the spacing and
- * the stamp it spaces can never disagree about which tool this is.
+ * The envelope for an op's tool. Mirrors {@link makeStampFn}'s dispatch exactly,
+ * `isLaser` ahead of `toolType`, because the two must never disagree about which
+ * tool this is: the point stamp still draws drill holes and relief cells while
+ * the sweep draws every swept path.
  *
- * Every tool but the V-bit has one footprint at every depth, so this hands back
- * the constant {@link flatToolR} gives and nothing about those paths changes.
- * The V-cone is the exception, and needs its own law for two reasons:
- *
- *  1. Its contact radius SHRINKS with depth, so a spacing taken from the
- *     deepest pass leaves the shallow ones as disconnected craters — the same
- *     DOTS the peel was fixed for in `rasVcarve`.
- *
- *  2. More importantly, the leftover scallop between two stamps is
- *     `(spacing / 2 - tipR) / tanHalf` deep on the centreline (invert
- *     `coneHeight` — but see the flat-tip note below, where the worst point is
- *     NOT the centreline), so spacing at a FRACTION OF THE FOOTPRINT makes the
- *     ripple grow in proportion to depth:
- *     a 5mm-deep 60° groove stepped at half its 2.93mm footprint scallops by
- *     1.27mm at the centreline. That is the surface ripple, and no amount of
- *     per-pass shrinking touches it, because the deepest pass's own footprint IS
- *     the number the old rule used. Measured 0.644mm -> 0.035mm.
- *
- * So cap the spacing at the scallop budget — one grid cell, below which nothing
- * the preview can draw changes — and keep the footprint as the ceiling and one
- * cell as the floor. `walkSegment` spaces at HALF what we return, hence the 2x.
- *
- * That cap costs ~5x the stamps, which is only worth paying where the swept
- * groove IS the surface. An op that CLEARS AN AREA lays its passes a stepover
- * apart and the ridges between them dwarf the scallop: a 12mm 60° bit pocketing
- * at 0.4 stepover leaves 4.157mm of corduroy, against the 0.25mm the cap would
- * buy back — an artefact 6% the size of the one beside it, for 11x the time
- * (68ms -> 764ms on a 160mm pocket). The floor's ASCII cross-section is
- * identical with and without. So area clearing keeps the footprint rule, the
- * same call `rasVcarve` makes for the same reason. Measured 2026-09-01.
+ * `surfaceT` is the height the tool enters material at — the stock top, or the
+ * floor an earlier op left — which is what bounds a cone's lateral reach.
  */
-type StepFn = (depth: number) => number;
+function makeEnvelope(op: CAMOperation, surfaceT: number, isLaser: boolean): ToolEnvelope {
+  const zero = (): number => 0;
+  if (isLaser) {
+    // Same floor as the point stamp: a sub-cell dot covers no whole cell and a
+    // swept line scatters. A swept SEGMENT cannot scatter, but the mark is still
+    // at least a cell wide, so keep the radius identical to what it always was.
+    const rMM = Math.max((op.rasterDotPitch ?? 0.1) / 2, 1 / RES);
+    return {
+      height: zero,
+      reach: () => rMM,
+      flatBottom: true,
+      floorH: op.type === "engrave" ? surfaceT - LASER_BURN_DEPTH_MM : -Infinity,
+    };
+  }
+  const R = op.diameter / 2;
+  const tt = op.toolType ?? "end-mill";
 
-/**
- * Ops that clear an area with passes a stepover apart, rather than sweeping a
- * lone path. Their own between-pass ridges are far larger than one cell, so the
- * scallop cap is invisible on them and only costs time — see `makeStepFn`.
- */
-const CLEARS_AN_AREA: Partial<Record<CAMOperation["type"], true>> = {
-  pocket: true,
-  face: true,
-};
+  if (tt === "ball-nose")
+    return {
+      height: (d) => ballHeight(d, R),
+      reach: () => R,
+      flatBottom: false,
+      floorH: -Infinity,
+    };
 
-function makeStepFn(op: CAMOperation, stockT: number, isLaser: boolean = false): StepFn {
-  if (isLaser || (op.toolType ?? "end-mill") !== "v-bit") {
-    const flat = flatToolR(op, isLaser);
-    return () => flat;
+  if (tt === "v-bit") {
+    const halfTan = Math.tan(halfAngleRad(op));
+    const tipR = Math.min(R, Math.max(0, op.tipDiameter ?? 0) / 2);
+    return {
+      height: (d) => coneHeight(d, halfTan, tipR),
+      reach: (depth) => tipR + (surfaceT - depth) * halfTan,
+      flatBottom: false,
+      floorH: -Infinity,
+    };
   }
 
-  const halfTan = Math.tan(halfAngleRad(op));
-  const tipR = Math.min(op.diameter / 2, Math.max(0, op.tipDiameter ?? 0) / 2);
-  // The surface this cut starts from -- the stock top, or the floor an earlier
-  // op left. The cone only reaches out from where it ENTERS material: a carve
-  // that starts on a -3mm floor and ends at -5 only puts 2mm of cone in, and
-  // sizing from the full 5 spaces the stamps ~2.4x too far apart. Same
-  // measurement `rasVcarve` makes.
-  const surfaceT = stockT - Math.abs(startDepthOf(op));
-  const footAt = (depth: number): number =>
-    Math.max(1 / RES, tipR + Math.max(0, surfaceT - depth) * halfTan);
-  if (CLEARS_AN_AREA[op.type]) return footAt;
+  if (tt === "drill") {
+    // Clamped at R: past its own radius a real bit runs a straight shank, not an
+    // ever-widening cone. See the drill branch of `makeStampFn`.
+    const tipHalfTan = Math.tan(
+      halfAngleRad({ vAngle: op.tipAngle ?? DEFAULTS.tipAngle, diameter: op.diameter }),
+    );
+    return {
+      height: (d) => coneHeight(d, tipHalfTan, 0),
+      reach: (depth) => Math.min(R, (surfaceT - depth) * tipHalfTan),
+      flatBottom: false,
+      floorH: -Infinity,
+    };
+  }
 
-  // Spacing whose worst-case scallop is one cell deep, doubled because
-  // `walkSegment` halves what it is given.
-  //
-  // For a SHARP cone the worst point is the centreline, giving `4*tanHalf/RES`.
-  // A FLAT TIP moves it: out to `tipR` the tool cuts flat, so a stamp reads 0
-  // there while the midpoint between two stamps has already climbed the cone,
-  // and the gap peaks at exactly `y = tipR` rather than at 0. Solving
-  // `[hypot(s/2, tipR) - tipR] / tanHalf <= 1/RES` for the spacing gives the
-  // form below, which reduces to `4*tanHalf/RES` when `tipR` is 0. Assuming the
-  // centreline was the maximum here was wrong by 1.5x -- a 0.5mm-tip bit rippled
-  // 0.376mm against a 0.25mm cell. Measured, not derived on paper.
-  const t = halfTan * (1 / RES);
-  const scallopR = 4 * Math.sqrt(t * (2 * tipR + t));
-  return (depth) => Math.min(footAt(depth), scallopR);
+  if (tt === "tapered-ball-nose") {
+    const halfTan = Math.tan(halfAngleRad(op));
+    const r = Math.min(R, Math.max(0, op.tipDiameter ?? 0) / 2);
+    const blend = r / Math.sqrt(1 + halfTan * halfTan);
+    return {
+      height: (d) => taperedBallHeight(d, R, r, halfTan),
+      reach: (depth) => Math.min(R, blend + (surfaceT - depth) * halfTan),
+      flatBottom: false,
+      floorH: -Infinity,
+    };
+  }
+
+  // end-mill (and any unrecognised type): flat disc
+  return { height: zero, reach: () => R, flatBottom: true, floorH: -Infinity };
+}
+
+/** Paints the swept volume of one segment at one depth. */
+type SegFn = (p0: Vec2, p1: Vec2, depth: number) => void;
+
+/**
+ * Rasterise the volume a tool sweeps travelling p0 → p1 at `depth`, EXACTLY:
+ * every cell within reach takes `depth + height(distance to the segment)`.
+ *
+ * Cost is per SEGMENT (the tool footprint is scanned around each one), so dense
+ * input is the case to watch: a glyph contour arrives flattened to 0.05mm
+ * against a 0.25mm cell. Decimating those chords to the grid's own tolerance
+ * first was MEASURED AND REJECTED — the deviation check costs more than the
+ * segments it saves, losing on 4 of 5 real cases (v-carved text 29.6 → 32.8ms, a
+ * bezier engrave 3.5 → 5.9ms). Don't re-add it without numbers.
+ *
+ * This is what the file used to approximate by stamping along the path at some
+ * spacing, and the approximation was the whole bug: a V-cone's leftover scallop
+ * between two stamps is `(spacing/2 - tipR)/tanHalf` deep, so a v-bit engrave
+ * rippled `depth/4` — 1.27mm on a 5mm groove. Sizing the spacing to hide that
+ * cost ~5x the stamps and still only bounded the error at one cell. Sweeping the
+ * segment removes the error instead of bounding it, and is FASTER: a cell is
+ * visited once rather than once per overlapping stamp (~20x at the spacing the
+ * cap asked for).
+ */
+function sweepSegment(
+  data: Float32Array,
+  w: number,
+  h: number,
+  env: ToolEnvelope,
+  p0: Vec2,
+  p1: Vec2,
+  depth: number,
+  offX: number,
+  offY: number,
+): void {
+  const d = Math.max(depth, env.floorH);
+  const reach = env.reach(d);
+  if (!(reach > 0)) return;
+
+  const ax = p0.x;
+  const ay = p0.y;
+  const vx = p1.x - ax;
+  const vy = p1.y - ay;
+  const len2 = vx * vx + vy * vy;
+
+  const x0 = Math.max(0, Math.floor((Math.min(ax, p1.x) - reach) * RES - offX));
+  const x1 = Math.min(w - 1, Math.ceil((Math.max(ax, p1.x) + reach) * RES - offX));
+  const y0 = Math.max(0, Math.floor((Math.min(ay, p1.y) - reach) * RES - offY));
+  const y1 = Math.min(h - 1, Math.ceil((Math.max(ay, p1.y) + reach) * RES - offY));
+  const reach2 = reach * reach;
+
+  for (let gy = y0; gy <= y1; gy++) {
+    const py = (gy + offY) / RES;
+    const base = gy * w;
+    for (let gx = x0; gx <= x1; gx++) {
+      const px = (gx + offX) / RES;
+      let dx = px - ax;
+      let dy = py - ay;
+      if (len2 > 1e-18) {
+        // Closest point on the SEGMENT (t clamped to the ends, so the caps are
+        // the round tool footprint the machine actually leaves there).
+        let t = (dx * vx + dy * vy) / len2;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        dx = px - (ax + t * vx);
+        dy = py - (ay + t * vy);
+      }
+      const dist2 = dx * dx + dy * dy;
+      if (dist2 > reach2) continue;
+      const hAt = env.flatBottom ? d : d + env.height(Math.sqrt(dist2));
+      if (hAt < data[base + gx]) data[base + gx] = hAt;
+    }
+  }
+}
+
+/** The segment painter for an op — what every swept path in this file draws with. */
+function makeSegFn(
+  op: CAMOperation,
+  data: Float32Array,
+  w: number,
+  h: number,
+  surfaceT: number,
+  isLaser: boolean,
+  offX: number,
+  offY: number,
+): SegFn {
+  const env = makeEnvelope(op, surfaceT, isLaser);
+  return (p0, p1, depth) => sweepSegment(data, w, h, env, p0, p1, depth, offX, offY);
 }
 
 // ---------------------------------------------------------------------------
@@ -1287,19 +1364,52 @@ function stampVCone(
 // ---------------------------------------------------------------------------
 // Walk / sweep helpers
 
-/** Stamp along a segment p0→p1, spaced at half the effective tool radius. */
-function walkSegment(p0: Vec2, p1: Vec2, stepR_mm: number, depth: number, stamp: StampFn): void {
-  const dx = p1.x - p0.x,
-    dy = p1.y - p0.y;
-  const lenMM = Math.sqrt(dx * dx + dy * dy);
-  if (lenMM < 1e-9) {
-    stamp(p0.x * RES, p0.y * RES, depth);
-    return;
-  }
-  const steps = Math.max(1, Math.ceil(lenMM / (stepR_mm * 0.5)));
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    stamp((p0.x + t * dx) * RES, (p0.y + t * dy) * RES, depth);
+/**
+ * How many chords to flatten an arc of `radius` spanning `span` radians into.
+ *
+ * Sizing this is geometry now, not tooling: the sweep between two points is
+ * exact, so the only error left is the sagitta the chord cuts off the true arc,
+ * `r(1 - cos(theta/2))`. Hold that under an eighth of a cell and the polygon is
+ * inside the grid's own resolution — which is all the old tool-derived step was
+ * ever trying to buy, and it no longer gets finer just because the tool is big
+ * or the cut is deep.
+ */
+function arcSteps(radius: number, span: number): number {
+  const tol = 1 / (8 * RES);
+  if (!(radius > tol)) return 4;
+  // theta = 2*acos(1 - tol/r), guarded for the large-tolerance case.
+  const c = 1 - tol / radius;
+  const theta = c <= -1 ? Math.PI : 2 * Math.acos(c);
+  return Math.max(8, Math.ceil(span / theta));
+}
+
+/**
+ * Sweep a circular arc about `centre` from `from` to `to`, turning `ccw`.
+ * Used for arc lead-in/out, whose geometry comes from `leadInGeo` so the groove
+ * the preview cuts is the one the program cuts.
+ */
+function sweepArcPath(
+  sweep: SegFn,
+  centre: Vec2,
+  from: Vec2,
+  to: Vec2,
+  ccw: boolean,
+  depth: number,
+): void {
+  const r = Math.hypot(from.x - centre.x, from.y - centre.y);
+  if (!(r > 1e-9)) return;
+  const a0 = Math.atan2(from.y - centre.y, from.x - centre.x);
+  const a1 = Math.atan2(to.y - centre.y, to.x - centre.x);
+  let span = a1 - a0;
+  if (ccw) while (span <= 1e-9) span += 2 * Math.PI;
+  else while (span >= -1e-9) span -= 2 * Math.PI;
+  const steps = arcSteps(r, Math.abs(span));
+  let prev = from;
+  for (let i = 1; i <= steps; i++) {
+    const a = a0 + (span * i) / steps;
+    const next = { x: centre.x + r * Math.cos(a), y: centre.y + r * Math.sin(a) };
+    sweep(prev, next, depth);
+    prev = next;
   }
 }
 
@@ -1311,16 +1421,14 @@ function sweepPolyline(
   stockT: number,
   pts: Vec2[],
   closed: boolean,
-  stamp: StampFn,
-  stepR: StepFn,
+  sweep: SegFn,
 ): void {
   if (pts.length < 2) return;
   const n = pts.length;
   const segs = closed ? n : n - 1;
   for (const z of depthPasses(op)) {
     const depth = stockT + z;
-    const r = stepR(depth);
-    for (let i = 0; i < segs; i++) walkSegment(pts[i], pts[(i + 1) % n], r, depth, stamp);
+    for (let i = 0; i < segs; i++) sweep(pts[i], pts[(i + 1) % n], depth);
   }
 }
 
@@ -1333,18 +1441,21 @@ function sweepCircle(
   cx: number,
   cy: number,
   radius: number,
-  stamp: StampFn,
-  stepR: StepFn,
+  sweep: SegFn,
 ): void {
   if (radius <= 0) return;
+  // Segment count is now GEOMETRY, not tool: enough chords that the sagitta they
+  // cut off the true arc stays under a fraction of a cell. Nothing about the
+  // tool enters it, because the sweep between two points is exact.
+  const steps = arcSteps(radius, 2 * Math.PI);
   for (const z of depthPasses(op)) {
     const depth = stockT + z;
-    // Inside the pass loop: a V-cone's spacing is a function of the depth it is
-    // cutting at, so the segment count is too.
-    const steps = Math.max(32, Math.ceil((2 * Math.PI * radius) / (stepR(depth) * 0.5)));
-    for (let i = 0; i <= steps; i++) {
+    let prev = { x: cx + radius, y: cy };
+    for (let i = 1; i <= steps; i++) {
       const a = (i / steps) * 2 * Math.PI;
-      stamp((cx + radius * Math.cos(a)) * RES, (cy + radius * Math.sin(a)) * RES, depth);
+      const next = { x: cx + radius * Math.cos(a), y: cy + radius * Math.sin(a) };
+      sweep(prev, next, depth);
+      prev = next;
     }
   }
 }
@@ -1360,18 +1471,23 @@ function sweepArc(
   radius: number,
   startAngle: number,
   endAngle: number,
-  stamp: StampFn,
-  stepR: StepFn,
+  sweep: SegFn,
 ): void {
   if (radius <= 0) return;
   let span = (((endAngle - startAngle) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
   if (span < 1e-9) span = 2 * Math.PI;
+  const steps = arcSteps(radius, span);
   for (const z of depthPasses(op)) {
     const depth = stockT + z;
-    const steps = Math.max(4, Math.ceil((radius * span) / (stepR(depth) * 0.5)));
-    for (let i = 0; i <= steps; i++) {
+    let prev = {
+      x: cx + radius * Math.cos(startAngle),
+      y: cy + radius * Math.sin(startAngle),
+    };
+    for (let i = 1; i <= steps; i++) {
       const a = startAngle + (i / steps) * span;
-      stamp((cx + radius * Math.cos(a)) * RES, (cy + radius * Math.sin(a)) * RES, depth);
+      const next = { x: cx + radius * Math.cos(a), y: cy + radius * Math.sin(a) };
+      sweep(prev, next, depth);
+      prev = next;
     }
   }
 }
@@ -1386,8 +1502,7 @@ function rasProfilePolygon(
   _gridW: number,
   _gridH: number,
   stockT: number,
-  stamp: StampFn,
-  stepR: StepFn,
+  sweep: SegFn,
 ): void {
   const toolR = op.diameter / 2;
   const paths = offsetPolygon(verts, op.side === "outside" ? toolR : -toolR);
@@ -1408,8 +1523,11 @@ function rasProfilePolygon(
 
   // Lead-in/out lengths (linear approximation of the cut path — enough to carve
   // the lead grooves into the height field so the preview matches the G-code).
-  const liLen = op.leadIn && op.leadIn.type !== "none" ? (op.leadIn.length ?? 2) : 0;
-  const loLen = op.leadOut && op.leadOut.type !== "none" ? (op.leadOut.length ?? 2) : 0;
+  const liType = op.leadIn?.type ?? "none";
+  const loType = op.leadOut?.type ?? "none";
+  const liLen = liType !== "none" ? (op.leadIn?.length ?? 2) : 0;
+  const loLen = loType !== "none" ? (op.leadOut?.length ?? 2) : 0;
+  const leadSide = op.side === "outside" ? ("outside" as const) : ("inside" as const);
 
   const useLead = liLen > 0 || loLen > 0;
   const unit = (a: Vec2, b: Vec2): Vec2 => {
@@ -1430,6 +1548,8 @@ function rasProfilePolygon(
 
     const tIn = unit(path[0], path[1]); // entry tangent
     const tOut = unit(path[np - 1], path[0]); // exit (arrival) tangent
+    // Same geometry the emitter uses, for the arc cases below.
+    const leadGeo = useLead ? leadInGeo(path, Math.max(liLen, loLen), leadSide) : null;
     const leadInP =
       liLen > 0 ? { x: path[0].x - tIn.x * liLen, y: path[0].y - tIn.y * liLen } : null;
     const leadOutP =
@@ -1439,11 +1559,18 @@ function rasProfilePolygon(
       const depth = stockT + z;
       const useTabsThisPass = hasTabs && z < tabZOff;
 
-      const r = stepR(depth);
-      if (leadInP) walkSegment(leadInP, path[0], r, depth, stamp);
+      // An ARC lead swings `liLen` out along the NORMAL and genuinely cuts
+      // outside the contour; a LINEAR one runs back along the tangent and stays
+      // on it, removing nothing extra. `leadInGeo` owns both, shared with the
+      // emitter, so the preview cannot draw a different groove from the one the
+      // program cuts -- which it did, drawing every arc lead as a line.
+      if (liType === "arc" && leadGeo) {
+        const c = { x: path[0].x + leadGeo.nx * liLen, y: path[0].y + leadGeo.ny * liLen };
+        sweepArcPath(sweep, c, leadGeo.arcStart, path[0], leadSide === "outside", depth);
+      } else if (leadInP) sweep(leadInP, path[0], depth);
 
       if (!useTabsThisPass) {
-        for (let i = 0; i < np; i++) walkSegment(path[i], path[(i + 1) % np], r, depth, stamp);
+        for (let i = 0; i < np; i++) sweep(path[i], path[(i + 1) % np], depth);
       } else {
         const tabDepth = stockT + tabZOff;
         const cumLens = pathLengths(path);
@@ -1455,15 +1582,13 @@ function rasProfilePolygon(
         );
         const regions = computeTabRegions(totalLen, tabN, tabs!.width);
         const segs = splitPathForTabs(path, cumLens, regions);
-        // A tab rides at `tabDepth`, not `depth`, so it gets the spacing for the
-        // depth it is actually cut at.
-        for (const seg of segs) {
-          const d = seg.isTab ? tabDepth : depth;
-          walkSegment(seg.p0, seg.p1, stepR(d), d, stamp);
-        }
+        for (const seg of segs) sweep(seg.p0, seg.p1, seg.isTab ? tabDepth : depth);
       }
 
-      if (leadOutP) walkSegment(path[0], leadOutP, r, depth, stamp);
+      if (loType === "arc" && leadGeo) {
+        const c = { x: path[0].x + leadGeo.enx * loLen, y: path[0].y + leadGeo.eny * loLen };
+        sweepArcPath(sweep, c, path[0], leadGeo.arcOut, leadSide === "outside", depth);
+      } else if (leadOutP) sweep(path[0], leadOutP, depth);
     }
   }
 }
@@ -1477,13 +1602,12 @@ function rasProfileCircle(
   gridW: number,
   gridH: number,
   stockT: number,
-  stamp: StampFn,
-  stepR: StepFn,
+  sweep: SegFn,
 ): void {
   const toolR = op.diameter / 2;
   const cutR = op.side === "outside" ? r + toolR : r - toolR;
   if (cutR <= 0) return;
-  sweepCircle(op, data, gridW, gridH, stockT, cx, cy, cutR, stamp, stepR);
+  sweepCircle(op, data, gridW, gridH, stockT, cx, cy, cutR, sweep);
 }
 
 function rasPocketPolygon(
@@ -1494,8 +1618,7 @@ function rasPocketPolygon(
   _gridW: number,
   _gridH: number,
   stockT: number,
-  stamp: StampFn,
-  stepR: StepFn,
+  sweep: SegFn,
 ): void {
   const toolR = op.diameter / 2;
   const stepover = Math.max(0.01, (op.stepover ?? 0.4) * op.diameter);
@@ -1545,10 +1668,8 @@ function rasPocketPolygon(
         : rasterRows(region.outer, stepover);
     for (const z of depthPasses(op)) {
       const depth = stockT + z;
-      const r = stepR(depth);
       for (const row of rows)
-        for (let i = 0; i + 1 < row.length; i += 2)
-          walkSegment(row[i], row[i + 1], r, depth, stamp);
+        for (let i = 0; i + 1 < row.length; i += 2) sweep(row[i], row[i + 1], depth);
       // Finish pass along the walls of the machinable area — its own outer
       // boundary and the island walls it actually has, with dog-bone relief when
       // set, matching the G-code's wall lap. Interior clearing rows stay plain.
@@ -1564,7 +1685,7 @@ function rasPocketPolygon(
           : region.outer;
       for (const ring of [wall, ...region.holes]) {
         const n = ring.length;
-        for (let i = 0; i < n; i++) walkSegment(ring[i], ring[(i + 1) % n], r, depth, stamp);
+        for (let i = 0; i < n; i++) sweep(ring[i], ring[(i + 1) % n], depth);
       }
     }
   }
@@ -1580,8 +1701,7 @@ function rasPocketCircle(
   gridW: number,
   gridH: number,
   stockT: number,
-  stamp: StampFn,
-  stepR: StepFn,
+  sweep: SegFn,
 ): void {
   const toolR = op.diameter / 2;
   // Same rule the emitter applies: a round tool that fits a round pocket sweeps
@@ -1595,7 +1715,7 @@ function rasPocketCircle(
       const a = (i / nSegs) * 2 * Math.PI;
       return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
     });
-    rasPocketPolygon(verts, islands, op, data, gridW, gridH, stockT, stamp, stepR);
+    rasPocketPolygon(verts, islands, op, data, gridW, gridH, stockT, sweep);
     return;
   }
   const cutR = r - toolR;
@@ -1605,5 +1725,5 @@ function rasPocketCircle(
     const a = (i / nSegs) * 2 * Math.PI;
     return { x: cx + cutR * Math.cos(a), y: cy + cutR * Math.sin(a) };
   });
-  rasPocketPolygon(verts, [], op, data, gridW, gridH, stockT, stamp, stepR);
+  rasPocketPolygon(verts, [], op, data, gridW, gridH, stockT, sweep);
 }

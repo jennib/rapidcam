@@ -156,3 +156,48 @@ export function intersectPolygonSets(a: Vec2[][], b: Vec2[][]): Vec2[][] {
   const result = intersectD(a, b, FillRule.NonZero);
   return result.map((path) => path.map((pt) => ({ x: pt.x, y: pt.y })));
 }
+
+/**
+ * Where a lead-in/out actually goes, for one prepared path.
+ *
+ * Lives here rather than in the emitter because the 3-D preview draws these
+ * grooves too, and a preview that disagrees with the program is worse than no
+ * preview. It used to be private to `gcode.ts` and `stockRasterizer.ts` carried
+ * its own tangential approximation, which was right for a LINEAR lead and wrong
+ * for an ARC one: the arc swings `leadR` out along the NORMAL and cuts material
+ * outside the contour, and the preview drew a line along the contour that cut
+ * none. One definition, two readers.
+ *
+ * `arcStart` is where an arc lead-in begins (a quarter turn, centre
+ * `path[0] + n*leadR`, tangent to the path at `path[0]`); `arcOut` where an arc
+ * lead-out ends (centre `path[0] + en*leadR`). A linear lead is `leadR` back
+ * along `t` / forward along `et` — no normal offset, so it stays on the contour.
+ */
+export function leadInGeo(path: Vec2[], leadR: number, side: "outside" | "inside") {
+  const t1 = path[1],
+    t0 = path[0],
+    tn = path[path.length - 1];
+  const dx = t1.x - t0.x,
+    dy = t1.y - t0.y;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (len < 1e-9) return null;
+  const tx = dx / len,
+    ty = dy / len;
+  // Left normal for outside (CW), right normal for inside (CCW).
+  const sg = side === "outside" ? 1 : -1;
+  const nx = -ty * sg,
+    ny = tx * sg;
+  // Entry arc start point
+  const arcStart: Vec2 = { x: t0.x + nx * leadR - tx * leadR, y: t0.y + ny * leadR - ty * leadR };
+  // Exit tangent (direction arriving at path[0] from the last move)
+  const ex = t0.x - tn.x,
+    ey = t0.y - tn.y;
+  const el = Math.sqrt(ex * ex + ey * ey);
+  const etx = el > 1e-9 ? ex / el : tx,
+    ety = el > 1e-9 ? ey / el : ty;
+  const enx = -ety * sg,
+    eny = etx * sg;
+  const arcOut: Vec2 = { x: t0.x + enx * leadR + etx * leadR, y: t0.y + eny * leadR + ety * leadR };
+  const arcCmd = side === "outside" ? "G3" : "G2";
+  return { tx, ty, nx, ny, arcStart, arcCmd, etx, ety, enx, eny, arcOut };
+}
