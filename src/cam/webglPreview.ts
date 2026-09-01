@@ -1,4 +1,5 @@
 import { type HeightMap, LASER_BURN_DEPTH_MM } from "./stockRasterizer";
+import { positionAt, toolpathLength, type ToolSample } from "./toolpathAnimation";
 
 // ---------------------------------------------------------------------------
 // GLSL sources
@@ -601,7 +602,7 @@ const DEFAULT_ZOOM = 1.0;
 export function previewStatusMessage(
   hasCuts: boolean,
   hasToolpaths: boolean,
-  isLaser = false
+  isLaser = false,
 ): string | null {
   if (hasCuts) return null;
   return hasToolpaths
@@ -610,6 +611,27 @@ export function previewStatusMessage(
       ? "Add a toolpath in the CAM tab to see it lasered here."
       : "Add a toolpath in the CAM tab to see it carved here.";
 }
+
+// Tool marker: a small solid cone drawn at the animated tool position. Kept
+// deliberately simple — flat colour, no lighting — so it reads as a cursor on
+// the carved surface rather than a rendered cutter. The cone is a unit shape
+// (apex at the origin, body up +Y) that the draw pass scales and translates.
+const VERT_MARKER = `#version 300 es
+precision highp float;
+uniform mat4 uMVP;
+uniform mat4 uModel;
+in vec3 aPos;
+void main() {
+  gl_Position = uMVP * uModel * vec4(aPos, 1.0);
+}`;
+
+const FRAG_MARKER = `#version 300 es
+precision highp float;
+uniform vec4 uColor;
+out vec4 fragColor;
+void main() {
+  fragColor = uColor;
+}`;
 
 export class WebGLPreview {
   private canvas: HTMLCanvasElement;
@@ -627,6 +649,17 @@ export class WebGLPreview {
   private boxVBO: WebGLBuffer | null = null;
   private boxEBO: WebGLBuffer | null = null;
   private boxIndexCount = 0;
+  private markerProgram!: WebGLProgram;
+  private markerVAO: WebGLVertexArrayObject | null = null;
+  private markerVBO: WebGLBuffer | null = null;
+  private markerEBO: WebGLBuffer | null = null;
+  private markerIndexCount = 0;
+  private toolSamples: ToolSample[] = [];
+  private toolTotal = 0;
+  private toolT = 0;
+  private playing = false;
+  private animFrame: number | null = null;
+  private lastAnimAt = 0;
 
   // Cleanup and observer handles
   private abortController = new AbortController();
@@ -697,6 +730,8 @@ export class WebGLPreview {
     this.program = this.buildProgram(VERT, FRAG);
     this.boxProgram = this.buildProgram(VERT_BOX, FRAG_BOX);
     this.cylProgram = this.buildProgram(VERT_CYL, FRAG_CYL);
+    this.markerProgram = this.buildProgram(VERT_MARKER, FRAG_MARKER);
+    this.buildMarkerMesh();
     this.heightTex = this.createHeightTexture();
     this.bindOrbitControls();
 
@@ -720,6 +755,11 @@ export class WebGLPreview {
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.abortController.abort();
+
+    if (this.animFrame !== null) {
+      cancelAnimationFrame(this.animFrame);
+      this.animFrame = null;
+    }
 
     this.canvas.remove();
     this.resetBtn.remove();
@@ -753,6 +793,19 @@ export class WebGLPreview {
         this.boxEBO = null;
       }
 
+      if (this.markerVAO) {
+        gl.deleteVertexArray(this.markerVAO);
+        this.markerVAO = null;
+      }
+      if (this.markerVBO) {
+        gl.deleteBuffer(this.markerVBO);
+        this.markerVBO = null;
+      }
+      if (this.markerEBO) {
+        gl.deleteBuffer(this.markerEBO);
+        this.markerEBO = null;
+      }
+
       if (this.heightTex) {
         gl.deleteTexture(this.heightTex);
       }
@@ -760,6 +813,7 @@ export class WebGLPreview {
       this.deleteProgram(this.program);
       this.deleteProgram(this.boxProgram);
       this.deleteProgram(this.cylProgram);
+      this.deleteProgram(this.markerProgram);
 
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     }
@@ -837,9 +891,110 @@ export class WebGLPreview {
     this.draw();
   }
 
+  // --- toolpath animation ---------------------------------------------------
+
+  /**
+   * Supply the ordered tool positions (already mapped to preview world coords,
+   * see {@link ./toolpathAnimation}.walkToolpath). Replaces any current path and
+   * parks the marker at the start; call {@link play} to begin.
+   */
+  setToolpath(samples: ToolSample[]): void {
+    this.toolSamples = samples;
+    this.toolTotal = toolpathLength(samples);
+    this.toolT = 0;
+    this.pause();
+    this.draw();
+  }
+
+  play(): void {
+    if (this.toolSamples.length < 2 || this.playing) return;
+    this.playing = true;
+    this.lastAnimAt = 0;
+    this.animFrame = requestAnimationFrame(this.tick);
+  }
+
+  pause(): void {
+    this.playing = false;
+    if (this.animFrame !== null) {
+      cancelAnimationFrame(this.animFrame);
+      this.animFrame = null;
+    }
+  }
+
+  /** Move the playhead to `t` ∈ [0,1] and redraw (used by a scrubber). */
+  seek(t: number): void {
+    this.toolT = Math.max(0, Math.min(1, t));
+    this.draw();
+  }
+
   // ---------------------------------------------------------------------------
   // Private
   // ---------------------------------------------------------------------------
+
+  /** Advance the playhead at a constant world speed and redraw each frame. */
+  private tick = (now: number): void => {
+    this.animFrame = null;
+    if (!this.playing || this.disposed) return;
+    if (this.lastAnimAt === 0) this.lastAnimAt = now;
+    const dt = Math.max(0, now - this.lastAnimAt);
+    this.lastAnimAt = now;
+    // Constant animation speed, not the real feed rates — this is a preview
+    // replay, not a time simulation. Loops once the path completes.
+    const SPEED_MM_S = 60;
+    if (this.toolTotal > 0) {
+      this.toolT += (SPEED_MM_S * dt) / 1000 / this.toolTotal;
+      if (this.toolT >= 1) this.toolT -= Math.floor(this.toolT);
+    }
+    this.draw();
+    this.animFrame = requestAnimationFrame(this.tick);
+  };
+
+  /** Build a unit cone (apex at origin, base radius 1 at +Y) for the marker. */
+  private buildMarkerMesh(): void {
+    const gl = this.gl;
+    const H = 3;
+    const R = 1;
+    const N = 12;
+    const pos: number[] = [0, 0, 0, 0, H, 0]; // apex, base centre
+    const idx: number[] = [];
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      pos.push(R * Math.cos(a), H, R * Math.sin(a));
+    }
+    // Side (apex + ring) and a base cap. Winding is irrelevant — the surface is
+    // flat-coloured and the context draws without face culling.
+    for (let i = 0; i < N; i++) {
+      const a = 2 + i;
+      const b = 2 + ((i + 1) % N);
+      idx.push(0, b, a);
+    }
+    for (let i = 0; i < N; i++) {
+      const a = 2 + i;
+      const b = 2 + ((i + 1) % N);
+      idx.push(1, a, b);
+    }
+
+    const vbo = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+
+    const ebo = gl.createBuffer()!;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+
+    const vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bindVertexArray(null);
+
+    this.markerVAO = vao;
+    this.markerVBO = vbo;
+    this.markerEBO = ebo;
+    this.markerIndexCount = idx.length;
+  }
 
   private handleResize(): void {
     if (this.disposed) return;
@@ -1194,6 +1349,20 @@ export class WebGLPreview {
     gl.bindVertexArray(this.vao);
     gl.drawElements(gl.TRIANGLES, this.indexCount, gl.UNSIGNED_INT, 0);
     gl.bindVertexArray(null);
+
+    // Draw the tool marker on top when a path is loaded.
+    if (this.toolSamples.length > 0 && this.markerVAO && this.markerIndexCount > 0) {
+      const pos = positionAt(this.toolSamples, this.toolT);
+      const s = Math.max(this.stockW, this.stockH, this.stockT, 1) / 25;
+      const model = [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, pos.x, pos.y, pos.z, 1];
+      gl.useProgram(this.markerProgram);
+      gl.uniformMatrix4fv(gl.getUniformLocation(this.markerProgram, "uMVP"), false, MVP);
+      gl.uniformMatrix4fv(gl.getUniformLocation(this.markerProgram, "uModel"), false, model);
+      gl.uniform4f(gl.getUniformLocation(this.markerProgram, "uColor"), 1.0, 0.55, 0.12, 1.0);
+      gl.bindVertexArray(this.markerVAO);
+      gl.drawElements(gl.TRIANGLES, this.markerIndexCount, gl.UNSIGNED_SHORT, 0);
+      gl.bindVertexArray(null);
+    }
   }
 
   private bindOrbitControls(): void {
