@@ -761,6 +761,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Scraps too narrow for that cutter are left as solid wood and reported, which
   is what a real kumiko border looks like anyway.
 
+### Fixed
+
+- **The 3-D preview no longer ripples on V-bit cuts.** The stock preview used to
+  draw a moving tool by stamping its shape at intervals along the path, leaving a
+  washboard scallop between stamps — a V-bit engrave showed a 0.64 mm ripple on a
+  5 mm groove that the real cutter would cut smooth. The preview now sweeps the
+  tool's volume along each segment exactly, so the ripple is zero everywhere and
+  the result matches the true tool shape (0.00000 mm error against the ideal
+  cone). Most cuts also preview faster, because each cell is now visited once
+  rather than once per overlapping stamp.
+
+- **Arc lead-ins now preview the way they cut.** The preview drew every lead-in
+  as a tangential line, but a linear lead and an arc lead are not the same: a
+  linear lead is tangential and removes nothing, while an arc lead swings out
+  along the normal and cuts a real groove. The preview and the G-code emitter now
+  share one definition of the lead-in geometry, so what the preview shows is what
+  the tool does.
+
 ---
 
 ## [1.8.0] — 2026-08-09
