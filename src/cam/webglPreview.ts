@@ -627,17 +627,29 @@ const VERT_MARKER = `#version 300 es
 precision highp float;
 uniform mat4 uMVP;
 uniform mat4 uModel;
-in vec3 aPos;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNormal;
+out vec3 vNormal;
 void main() {
+  vNormal = mat3(uModel) * aNormal;
   gl_Position = uMVP * uModel * vec4(aPos, 1.0);
 }`;
 
 const FRAG_MARKER = `#version 300 es
 precision highp float;
 uniform vec4 uColor;
+uniform vec3 uLightDir;
+in vec3 vNormal;
 out vec4 fragColor;
 void main() {
-  fragColor = uColor;
+  vec3 n = normalize(vNormal);
+  float diff = max(dot(n, uLightDir), 0.0);
+  // Cheap metal sheen: reflect the light about the normal and favour the part
+  // pointing up toward the (roughly overhead) viewer.
+  vec3 r = reflect(-uLightDir, n);
+  float spec = pow(max(r.y, 0.0), 24.0) * 0.35;
+  vec3 c = uColor.rgb * (0.35 + 0.65 * diff) + vec3(spec);
+  fragColor = vec4(c, uColor.a);
 }`;
 
 export class WebGLPreview {
@@ -1012,8 +1024,7 @@ export class WebGLPreview {
 
     // Shape the marker like the actual cutter, at its true diameter.
     const R = (tool?.diameter ?? 6) / 2;
-    const H = Math.max(R * 3, 8);
-    this.buildMarkerMesh(this.markerProfile(tool, R, H));
+    this.buildMarkerMesh(this.markerProfile(tool, R));
 
     this.markerPos = this.revealMarkerAt(0, 0);
     if (this.revealData) this.uploadHeightData(this.revealData);
@@ -1131,40 +1142,51 @@ export class WebGLPreview {
         }
       | undefined,
     R: number,
-    H: number,
   ): number[][] {
+    // A real cutter has a short cutting head and a longer, slightly narrower
+    // shank above it — that step is what makes the marker read as a tool.
+    const shankR = R * 0.85;
+    const shankH = Math.max(R * 6, 16);
+    const withShank = (pts: number[][]): number[][] => {
+      const top = pts[pts.length - 1][0];
+      pts.push([top + R * 0.4, shankR], [top + R * 0.4 + shankH, shankR]);
+      return pts;
+    };
+
     switch (tool?.toolType) {
       case "ball-nose": {
-        // Hemispherical tip, then a straight shank.
         const pts: number[][] = [];
         for (let i = 0; i <= 8; i++) {
           const th = (i / 8) * (Math.PI / 2);
           pts.push([R * (1 - Math.cos(th)), R * Math.sin(th)]);
         }
-        pts.push([H, R]);
-        return pts;
+        pts.push([R * 3, R]);
+        return withShank(pts);
       }
       case "v-bit": {
         const tipR = Math.min(R, Math.max(0, tool.tipDiameter ?? 0) / 2);
         const halfTan = Math.tan(((tool.vAngle ?? 60) * Math.PI) / 360);
         const h = (R - tipR) / Math.max(halfTan, 0.05);
-        return tipR > 1e-4
-          ? [
-              [0, tipR],
-              [h, R],
-            ]
-          : [
-              [0, 0],
-              [h, R],
-            ];
+        const pts: number[][] =
+          tipR > 1e-4
+            ? [
+                [0, tipR],
+                [h, R],
+              ]
+            : [
+                [0, 0],
+                [h, R],
+              ];
+        return withShank(pts);
       }
       case "drill": {
         const tipH = R / Math.max(Math.tan(((tool.tipAngle ?? 118) * Math.PI) / 360), 0.05);
-        return [
+        const pts: number[][] = [
           [0, 0],
           [tipH, R],
-          [H, R],
+          [tipH + R * 2, R],
         ];
+        return withShank(pts);
       }
       case "tapered-ball-nose": {
         const tipR = Math.min(R, Math.max(0, tool.tipDiameter ?? 0) / 2);
@@ -1176,14 +1198,14 @@ export class WebGLPreview {
         }
         const h = tipR + (R - tipR) / Math.max(halfTan, 0.05);
         pts.push([h, R]);
-        return pts;
+        return withShank(pts);
       }
       default:
-        // end-mill (and any unrecognised type): flat-bottomed cylinder.
-        return [
+        // end-mill (and any unrecognised type): flat-bottomed flutes + shank.
+        return withShank([
           [0, R],
-          [H, R],
-        ];
+          [R * 2, R],
+        ]);
     }
   }
 
@@ -1210,15 +1232,37 @@ export class WebGLPreview {
       this.markerEBO = null;
     }
 
+    const rows = profile.length;
+    // Outward slope dr/dy at each profile row, for the surface normals.
+    const slope: number[] = new Array(rows);
+    for (let p = 0; p < rows; p++) {
+      const p0 = Math.max(0, p - 1);
+      const p1 = Math.min(rows - 1, p + 1);
+      const dy = profile[p1][0] - profile[p0][0];
+      slope[p] = dy > 1e-9 ? (profile[p1][1] - profile[p0][1]) / dy : 0;
+    }
+
     const pos: number[] = [];
     const idx: number[] = [];
-    const rows = profile.length;
+    const push = (x: number, y: number, z: number, nx: number, ny: number, nz: number): number => {
+      pos.push(x, y, z, nx, ny, nz);
+      return pos.length / 6 - 1;
+    };
+
     for (let p = 0; p < rows; p++) {
       const y = profile[p][0];
       const r = profile[p][1];
+      const m = slope[p];
       for (let s = 0; s < segments; s++) {
         const a = (s / segments) * Math.PI * 2;
-        pos.push(r * Math.cos(a), y, r * Math.sin(a));
+        const cx = Math.cos(a);
+        const sz = Math.sin(a);
+        // Outward normal of a surface of revolution: (cos θ, -dr/dy, sin θ).
+        const nx = cx;
+        const ny = -m;
+        const nz = sz;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        push(r * cx, y, r * sz, nx / len, ny / len, nz / len);
       }
     }
     for (let p = 0; p < rows - 1; p++) {
@@ -1233,13 +1277,11 @@ export class WebGLPreview {
     }
     // Cap any flat end (radius > 0) so the tool looks solid from above/below.
     if (profile[0][1] > 1e-4) {
-      const c = pos.length / 3;
-      pos.push(0, profile[0][0], 0);
+      const c = push(0, profile[0][0], 0, 0, -1, 0);
       for (let s = 0; s < segments; s++) idx.push(c, (s + 1) % segments, s);
     }
     if (profile[rows - 1][1] > 1e-4) {
-      const c = pos.length / 3;
-      pos.push(0, profile[rows - 1][0], 0);
+      const c = push(0, profile[rows - 1][0], 0, 0, 1, 0);
       const base = (rows - 1) * segments;
       for (let s = 0; s < segments; s++) idx.push(c, base + s, base + ((s + 1) % segments));
     }
@@ -1256,7 +1298,9 @@ export class WebGLPreview {
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
     gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
     gl.bindVertexArray(null);
 
@@ -1628,6 +1672,7 @@ export class WebGLPreview {
       gl.uniformMatrix4fv(gl.getUniformLocation(this.markerProgram, "uMVP"), false, MVP);
       gl.uniformMatrix4fv(gl.getUniformLocation(this.markerProgram, "uModel"), false, model);
       gl.uniform4f(gl.getUniformLocation(this.markerProgram, "uColor"), 0.75, 0.79, 0.86, 1.0);
+      gl.uniform3f(gl.getUniformLocation(this.markerProgram, "uLightDir"), 0.4, 0.85, 0.3);
       gl.bindVertexArray(this.markerVAO);
       gl.drawElements(gl.TRIANGLES, this.markerIndexCount, gl.UNSIGNED_SHORT, 0);
       gl.bindVertexArray(null);
