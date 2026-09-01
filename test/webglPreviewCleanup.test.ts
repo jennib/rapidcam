@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { WebGLPreview } from "../src/cam/webglPreview";
-import type { HeightMap } from "../src/cam/stockRasterizer";
+import type { HeightMap, RasterEvent } from "../src/cam/stockRasterizer";
+import type { StockFrame } from "../src/cam/toolpathAnimation";
 
 describe("WebGLPreview resource cleanup and dispose()", () => {
   let host: HTMLDivElement;
@@ -84,6 +85,7 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
       uniform2f: vi.fn(),
       uniform3f: vi.fn(),
       uniformMatrix4fv: vi.fn(),
+      uniform4f: vi.fn(),
       viewport: vi.fn(),
       clearColor: vi.fn(),
       clear: vi.fn(),
@@ -112,7 +114,52 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
     const preview = new WebGLPreview(host);
     expect(host.children.length).toBe(3); // canvas, resetBtn, statusEl
     expect(preview.isDisposed).toBe(false);
-    expect(mockGL.createProgram).toHaveBeenCalledTimes(3); // flat, box, cyl
+    expect(mockGL.createProgram).toHaveBeenCalledTimes(4); // flat, box, cyl, marker
+  });
+
+  it("draws the tool marker when a toolpath is set", () => {
+    const preview = new WebGLPreview(host);
+    const hm: HeightMap = {
+      gridW: 10,
+      gridH: 10,
+      stockW: 100,
+      stockH: 100,
+      stockT: 10,
+      data: new Float32Array(100).fill(10),
+    };
+    preview.render(hm);
+    preview.setToolpath([
+      { pos: { x: 0, y: 5, z: 0 }, rapid: false },
+      { pos: { x: 10, y: 5, z: 0 }, rapid: false },
+    ]);
+
+    // The marker path sets a flat colour (uniform4f) that nothing else uses.
+    expect(mockGL.uniform4f).toHaveBeenCalled();
+  });
+
+  it("setReveal uploads an uncut field and draws the marker", () => {
+    const preview = new WebGLPreview(host);
+    const hm: HeightMap = {
+      gridW: 10,
+      gridH: 10,
+      stockW: 100,
+      stockH: 100,
+      stockT: 10,
+      data: new Float32Array(100).fill(10),
+    };
+    preview.render(hm);
+
+    const uploadsBefore = mockGL.texImage2D.mock.calls.length;
+    const frame: StockFrame = { sx: 0, sy: 0, stockW: 100, stockH: 100, stockT: 10 };
+    const events: RasterEvent[] = [
+      { kind: "stamp", apply: () => {}, x0: 50, y0: 50, x1: 50, y1: 50, tip: 5 },
+      { kind: "stamp", apply: () => {}, x0: 60, y0: 60, x1: 60, y1: 60, tip: 5 },
+    ];
+    preview.setReveal(events, frame);
+
+    // The reveal uploads the uncut field (one extra texImage2D) and draws the marker.
+    expect(mockGL.texImage2D.mock.calls.length).toBeGreaterThan(uploadsBefore);
+    expect(mockGL.uniform4f).toHaveBeenCalled();
   });
 
   it("tracks and cleans up previous mesh buffers when rebuilt with new dimensions", () => {
@@ -163,7 +210,7 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
     expect(mockGL.deleteTexture).toHaveBeenCalled();
     expect(mockGL.deleteVertexArray).toHaveBeenCalled();
     expect(mockGL.deleteBuffer).toHaveBeenCalled();
-    expect(mockGL.deleteProgram).toHaveBeenCalledTimes(3);
+    expect(mockGL.deleteProgram).toHaveBeenCalledTimes(4);
     expect(mockGL.deleteShader).toHaveBeenCalled();
     expect(mockGL.detachShader).toHaveBeenCalled();
     expect(loseContextMock).toHaveBeenCalledTimes(1);

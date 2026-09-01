@@ -1,0 +1,124 @@
+/**
+ * PROBE — does the "Simulate" button actually animate the tool marker?
+ *
+ * Drives the real app, opens the real 3-D preview, and starts the toolpath
+ * animation. The marker itself is WebGL (not DOM), so the observable proofs are:
+ *   1. the button flips "▶ Simulate" → "⏸ Pause", which means the whole path
+ *      (post → parse → walk → setToolpath → play) ran without throwing, and
+ *   2. no page errors, which means the marker shader compiled, linked and drew.
+ * A screenshot of the pane lands next to it so the marker can be eyeballed.
+ *
+ * Run:
+ *   npm run probe -- scripts/toolpath-animation-probe.e2e.ts
+ *
+ * Screenshots land in $PROBE_OUT (default ./probe-out).
+ */
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { expect } from "@playwright/test";
+import { openDoc, test } from "../e2e/appFixture";
+
+const OUT = process.env.PROBE_OUT ?? join(process.cwd(), "probe-out");
+const TAG = process.env.PROBE_TAG ?? "current";
+
+/** Two lines engraved with a V-bit — a toolpath with rapids, plunges and cuts. */
+const DOC = JSON.stringify({
+  version: 3,
+  name: "toolpath animation probe",
+  canvas: { width: 120, height: 80 },
+  displayUnit: "mm",
+  stockThickness: 10,
+  origin: { x: "left", y: "front", z: "top" },
+  groups: [],
+  layers: [{ id: "layer-0", name: "Default", color: "#cdd2da", visible: true, locked: false }],
+  activeLayerId: "layer-0",
+  entities: [
+    { id: "ent1", type: "line", a: { x: 20, y: 62 }, b: { x: 100, y: 62 }, layerId: "layer-0" },
+    { id: "ent2", type: "line", a: { x: 20, y: 30 }, b: { x: 100, y: 50 }, layerId: "layer-0" },
+  ],
+  constraints: [],
+  dimensions: [],
+  variables: [],
+  bindings: [],
+  patterns: [],
+  operations: [
+    {
+      id: "op1",
+      name: "V engrave",
+      type: "engrave",
+      entityIds: ["ent1", "ent2"],
+      side: "outside",
+      toolType: "v-bit",
+      toolNumber: 1,
+      diameter: 12,
+      vAngle: 60,
+      feedrate: 1000,
+      plungeRate: 300,
+      spindleSpeed: 18000,
+      safeZ: 5,
+      depth: -5.08,
+      stepdown: 5.08,
+      stepover: 0.4,
+    },
+  ],
+  tools: [],
+});
+
+test("the Simulate button animates the tool marker without page errors", async ({ page }) => {
+  mkdirSync(OUT, { recursive: true });
+  await page.setViewportSize({ width: 1400, height: 900 });
+
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+
+  await openDoc(page, DOC);
+
+  await page.locator("#floating-3d-btn").click();
+  const host = page.locator("#webgl-host");
+  await expect(host).toBeVisible();
+
+  // The raster is produced in a worker and drawn on a rAF, so wait for the
+  // canvas to get a backing store before starting — the marker needs a surface
+  // to be drawn over.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const c = document.querySelector("#webgl-host canvas") as HTMLCanvasElement | null;
+          return c ? c.width * c.height : 0;
+        }),
+      { message: "the WebGL canvas never got a backing store", timeout: 20_000 },
+    )
+    .toBeGreaterThan(1000);
+
+  const btn = host.locator(".webgl-play-btn");
+  await expect(btn).toBeVisible();
+  const box = await btn.boundingBox();
+  expect(box?.width).toBeGreaterThan(0);
+
+  // Start: the label flip is the one DOM-observable proof the full pipeline ran.
+  await btn.click();
+  await expect(btn).toHaveText("⏸ Pause");
+
+  // Let a few animation frames render so the marker draw path is exercised.
+  await page.waitForTimeout(800);
+
+  const shot = join(OUT, `toolpath-animation-${TAG}.png`);
+  await host.screenshot({ path: shot });
+
+  // Pause again and confirm the button returns to its idle label.
+  await btn.click();
+  await expect(btn).toHaveText("▶ Simulate");
+
+  console.log(`\n[probe] tag=${TAG}`);
+  console.log(`[probe] wrote ${shot}`);
+  if (errors.length) {
+    console.log(`[probe] PAGE ERRORS:\n  ${errors.join("\n  ")}`);
+    expect(errors).toEqual([]);
+  } else {
+    console.log("[probe] no page errors");
+  }
+});

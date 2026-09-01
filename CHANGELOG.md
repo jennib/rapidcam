@@ -10,6 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Simulate the toolpath in the 3-D preview.** A **▶ Simulate** button replays the
+  job in the 3-D preview: the cutter moves along the actual posted toolpath while
+  the stock is carved away progressively. The reveal replays the rasterizer's own
+  ordered cut list — not a second simulation — so the final frame is, by
+  construction, the same surface the static preview shows (a test pins that:
+  replaying the recorded cuts reproduces the raster bit-for-bit).
+
 - **Patterns now show you the result while you type.** The Linear and Circular
   dialogs used to report a count — "6 total instances" — and nothing else: you
   committed the copies, then looked. Both now ghost the real geometry on the

@@ -162,13 +162,69 @@ function rasterSetup(doc: CADDocument) {
   };
 }
 
-export function rasterizeStock(ops: CAMOperation[], doc: CADDocument): HeightMap {
+/** One atomic cut in the rasterizer's ordered replay of a job. */
+export interface RasterEvent {
+  kind: "sweep" | "stamp";
+  /** Apply this event's material removal to `data` (cells hold remaining height). */
+  apply(data: Float32Array): void;
+  /** Segment endpoints in canvas mm (equal for a stamp), for the reveal marker. */
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** Tool tip height above the table (mm) — the reveal marker's world Y. */
+  tip: number;
+}
+
+/**
+ * The recorder active for the duration of one synchronous `rasterizeStock` call.
+ * `makeSegFn`/`makeStampFn` read it, so every cut — including the chamfer and
+ * v-carve passes that build their own painters — is captured without threading a
+ * parameter through the whole per-op dispatch. Re-entrancy is impossible here:
+ * rasterization is synchronous and never calls back into itself.
+ */
+let activeRecorder: RasterEvent[] | null = null;
+
+/** Replay recorded events into a fresh grid (the B2 reveal's guard). */
+export function replayRaster(
+  events: readonly RasterEvent[],
+  gridW: number,
+  gridH: number,
+  stockT: number,
+): Float32Array {
+  const data = new Float32Array(gridW * gridH).fill(stockT);
+  for (const ev of events) ev.apply(data);
+  return data;
+}
+
+export function rasterizeStock(
+  ops: CAMOperation[],
+  doc: CADDocument,
+  record?: RasterEvent[],
+): HeightMap {
   const s = rasterSetup(doc);
   const { gridW, gridH, stockT, isLaser } = s;
   const data = new Float32Array(gridW * gridH).fill(stockT);
 
-  for (const op of ops) {
-    rasterizeOp(s.resolve(op), s.entityMap, doc, data, gridW, gridH, stockT, isLaser, s.offX, s.offY);
+  const prev = activeRecorder;
+  activeRecorder = record ?? null;
+  try {
+    for (const op of ops) {
+      rasterizeOp(
+        s.resolve(op),
+        s.entityMap,
+        doc,
+        data,
+        gridW,
+        gridH,
+        stockT,
+        isLaser,
+        s.offX,
+        s.offY,
+      );
+    }
+  } finally {
+    activeRecorder = prev;
   }
 
   return {
@@ -334,8 +390,7 @@ function rasterizeOp(
   // previewed as hollow lettering while the posted program filled it solid.
   if (isLaser && op.type === "engrave" && op.laserFill) {
     const { outlines, segments } = laserFillGeometry(op, entityMap as Map<string, Entity>);
-    for (const ring of outlines)
-      sweepPolyline(op, data, gridW, gridH, stockT, ring, true, sweep);
+    for (const ring of outlines) sweepPolyline(op, data, gridW, gridH, stockT, ring, true, sweep);
     for (const [a, b] of segments)
       sweepPolyline(op, data, gridW, gridH, stockT, [a, b], false, sweep);
     return;
@@ -480,35 +535,15 @@ function rasterizeOp(
         // Relief needs a depth-shaping bit, or a laser which we simulate with a
         // fake depth. The SAME predicate the emitter screens on — previewing a
         // carve the program then refuses is the divergence this guards.
-        if (reliefToolSupported(op) || isLaser)
-          rasRelief(ent, op, doc, stamp, stockT, isLaser);
+        if (reliefToolSupported(op) || isLaser) rasRelief(ent, op, doc, stamp, stockT, isLaser);
       } else if (ent instanceof LineEntity)
         sweepPolyline(op, data, gridW, gridH, stockT, [ent.a, ent.b], false, sweep);
       else if (ent instanceof CircleEntity)
-        sweepCircle(
-          op,
-          data,
-          gridW,
-          gridH,
-          stockT,
-          ent.center.x,
-          ent.center.y,
-          ent.radius,
-          sweep,
-        );
+        sweepCircle(op, data, gridW, gridH, stockT, ent.center.x, ent.center.y, ent.radius, sweep);
       else if (ent instanceof RectEntity)
         sweepPolyline(op, data, gridW, gridH, stockT, ent.outlinePoints(), true, sweep);
       else if (ent instanceof PolylineEntity)
-        sweepPolyline(
-          op,
-          data,
-          gridW,
-          gridH,
-          stockT,
-          ent.outlinePoints(),
-          ent.closed,
-          sweep,
-        );
+        sweepPolyline(op, data, gridW, gridH, stockT, ent.outlinePoints(), ent.closed, sweep);
       else if (ent instanceof ArcEntity)
         sweepArc(
           op,
@@ -549,27 +584,9 @@ function rasterizeOp(
           sweep,
         );
       else if (ent instanceof RectEntity)
-        rasPocketPolygon(
-          ent.outlinePoints(),
-          islands,
-          op,
-          data,
-          gridW,
-          gridH,
-          stockT,
-          sweep,
-        );
+        rasPocketPolygon(ent.outlinePoints(), islands, op, data, gridW, gridH, stockT, sweep);
       else if (ent instanceof PolylineEntity && ent.closed)
-        rasPocketPolygon(
-          ent.outlinePoints(),
-          islands,
-          op,
-          data,
-          gridW,
-          gridH,
-          stockT,
-          sweep,
-        );
+        rasPocketPolygon(ent.outlinePoints(), islands, op, data, gridW, gridH, stockT, sweep);
     } else {
       // profile
       if (ent instanceof CircleEntity)
@@ -854,7 +871,9 @@ function rasRelief(
   const field = rasterField(grid, enc.field(spacing.lineInterval, spacing.dotPitch, spacing.tone));
   // Same tool-footprint correction the emitter applies, so the preview shows the
   // Z the program will actually command. A laser has no flank to dig in with.
-  const cut = isLaser ? field : clipReliefField(toolContactField(field, op, maxDepth), op, doc, ent);
+  const cut = isLaser
+    ? field
+    : clipReliefField(toolContactField(field, op, maxDepth), op, doc, ent);
   // ...and the same split, or the preview would show a rastered wall the program
   // no longer rasters: with the steep pass on, those cells are cut by contours at
   // discrete Z levels, which is a visibly different surface (and the reason the
@@ -961,16 +980,17 @@ function rasReliefRough(
 
 type StampFn = (cx: number, cy: number, depth: number) => void;
 
-function makeStampFn(
+/** A tool's point stamp, independent of which grid it lands on. */
+type StampPaint = (data: Float32Array, x: number, y: number, depth: number) => void;
+
+/** Build the point-stamp shape for an op — the body of {@link makeStampFn}. */
+function stampPaint(
   op: CAMOperation,
-  data: Float32Array,
   w: number,
   h: number,
   stockT: number,
-  isLaser: boolean = false,
-  offX: number = 0,
-  offY: number = 0,
-): StampFn {
+  isLaser: boolean,
+): StampPaint {
   if (isLaser) {
     // The beam mark must be at least ~1 cell wide, or a swept vector line
     // scatters into disconnected dots: a sub-cell disc (a 0.1 mm dot is ~0.2
@@ -982,22 +1002,21 @@ function makeStampFn(
     // burn floor (matches the image path). A cut goes all the way through, so
     // leave it uncapped.
     const floorH = op.type === "engrave" ? stockT - LASER_BURN_DEPTH_MM : -Infinity;
-    return (cx, cy, d) => stampDisc(data, w, h, cx - offX, cy - offY, dotR, Math.max(d, floorH));
+    return (data, x, y, d) => stampDisc(data, w, h, x, y, dotR, Math.max(d, floorH));
   }
   const R = op.diameter / 2;
   const Rcell = R * RES;
   const tt = op.toolType ?? "end-mill";
 
   if (tt === "ball-nose") {
-    return (cx, cy, d) => stampBallNose(data, w, h, cx - offX, cy - offY, R, d);
+    return (data, x, y, d) => stampBallNose(data, w, h, x, y, R, d);
   }
   if (tt === "v-bit") {
     // Same half-angle law (and degenerate-angle clamp) as `grooveWidth` and the
     // tool profile the toolpath is dilated by — one definition, three readers.
     const halfTan = Math.tan(halfAngleRad(op));
     const tipR = Math.min(R, Math.max(0, op.tipDiameter ?? 0) / 2);
-    return (cx, cy, d) =>
-      stampVCone(data, w, h, cx - offX, cy - offY, halfTan, d, stockT, Infinity, tipR);
+    return (data, x, y, d) => stampVCone(data, w, h, x, y, halfTan, d, stockT, Infinity, tipR);
   }
   if (tt === "drill") {
     // A drill's point is conical, but only out to the bit's own radius — past
@@ -1009,7 +1028,7 @@ function makeStampFn(
     const tipHalfTan = Math.tan(
       halfAngleRad({ vAngle: op.tipAngle ?? DEFAULTS.tipAngle, diameter: op.diameter }),
     );
-    return (cx, cy, d) => stampVCone(data, w, h, cx - offX, cy - offY, tipHalfTan, d, stockT, R);
+    return (data, x, y, d) => stampVCone(data, w, h, x, y, tipHalfTan, d, stockT, R);
   }
   if (tt === "tapered-ball-nose") {
     // CompositeCutter: ball tip + cone body. Same flank law the toolpath is
@@ -1017,11 +1036,37 @@ function makeStampFn(
     // disagree with the program it previews.
     const halfTan = Math.tan(halfAngleRad(op));
     const r = Math.min(R, Math.max(0, op.tipDiameter ?? 0) / 2);
-    return (cx, cy, d) =>
-      stampTaperedBallNose(data, w, h, cx - offX, cy - offY, R, r, halfTan, d, stockT);
+    return (data, x, y, d) => stampTaperedBallNose(data, w, h, x, y, R, r, halfTan, d, stockT);
   }
   // end-mill (and any unrecognised type): flat disc
-  return (cx, cy, d) => stampDisc(data, w, h, cx - offX, cy - offY, Rcell, d);
+  return (data, x, y, d) => stampDisc(data, w, h, x, y, Rcell, d);
+}
+
+function makeStampFn(
+  op: CAMOperation,
+  data: Float32Array,
+  w: number,
+  h: number,
+  stockT: number,
+  isLaser = false,
+  offX = 0,
+  offY = 0,
+): StampFn {
+  const paint = stampPaint(op, w, h, stockT, isLaser);
+  return (cx, cy, d) => {
+    if (activeRecorder) {
+      activeRecorder.push({
+        kind: "stamp",
+        apply: (d2) => paint(d2, cx - offX, cy - offY, d),
+        x0: cx,
+        y0: cy,
+        x1: cx,
+        y1: cy,
+        tip: d,
+      });
+    }
+    paint(data, cx - offX, cy - offY, d);
+  };
 }
 
 /**
@@ -1209,7 +1254,22 @@ function makeSegFn(
   offY: number,
 ): SegFn {
   const env = makeEnvelope(op, surfaceT, isLaser);
-  return (p0, p1, depth) => sweepSegment(data, w, h, env, p0, p1, depth, offX, offY);
+  return (p0, p1, depth) => {
+    if (activeRecorder) {
+      const a = { x: p0.x, y: p0.y };
+      const b = { x: p1.x, y: p1.y };
+      activeRecorder.push({
+        kind: "sweep",
+        apply: (d2) => sweepSegment(d2, w, h, env, a, b, depth, offX, offY),
+        x0: p0.x,
+        y0: p0.y,
+        x1: p1.x,
+        y1: p1.y,
+        tip: depth,
+      });
+    }
+    sweepSegment(data, w, h, env, p0, p1, depth, offX, offY);
+  };
 }
 
 // ---------------------------------------------------------------------------
