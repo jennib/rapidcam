@@ -388,6 +388,9 @@ function checkFastPlunge(moves: Move[]): LintFinding | null {
 /**
  * ERROR: two operations share a tool number but are not the same tool.
  *
+ * {@link distinctCutters} owns what "the same tool" means; this decides what to
+ * say about it.
+ *
  * `gcode.ts` emits `T… M6` — or the manual-change pause — only where
  * `op.toolNumber` CHANGES between operations. A tool number is therefore a claim
  * that the same cutter is still in the spindle, and nothing has ever checked it
@@ -406,6 +409,62 @@ function checkFastPlunge(moves: Move[]): LintFinding | null {
  * watching the machine. The first plunge of the finish pass happens with the
  * roughing cutter still fitted.
  */
+/**
+ * One representative operation per distinct CUTTER among `ops`, each returned
+ * already resolved against the document's tool library (so `describe` reports
+ * the geometry the machine will actually run).
+ *
+ * Same number is only a problem when the cutter differs — several profiles
+ * sharing one end mill is the normal, correct arrangement — so this is the
+ * whole of the check's judgement. It takes two tiers, because neither alone is
+ * right:
+ *
+ *  - **Geometry, resolved.** `toolId` wins over the inline `toolType`/`diameter`
+ *    fields at post time ({@link resolveOpTool}), and the inline ones are only a
+ *    fallback a file is free to leave stale. Comparing them raw let a ⌀3 ball
+ *    nose hide behind a ⌀6 end-mill fallback on one T-number: identical hashes,
+ *    no finding, and the post emits the ball nose with the roughing cutter still
+ *    fitted — this check's own failure, on the authored-file path its docblock
+ *    claims to cover.
+ *  - **Then identity, where both sides have one.** Two ⌀6 end mills from the
+ *    library are not one tool: different stickout, so different length offsets
+ *    under the same T-word, and no geometry hash can see that. An op that never
+ *    referenced the library has no id to compare, so a bucket holding any inline
+ *    op stays one cutter rather than inventing a collision between a saved tool
+ *    and the identical numbers someone typed by hand.
+ */
+function distinctCutters(ops: CAMOperation[], doc: CADDocument): CAMOperation[] {
+  const shape = (o: CAMOperation) =>
+    `${o.toolType}|${Math.round(o.diameter * 1000)}|${Math.round((o.vAngle ?? 0) * 100)}|${Math.round((o.tipDiameter ?? 0) * 1000)}`;
+  const known = new Set(doc.tools.map((t) => t.id));
+  const resolvedId = (o: CAMOperation): string | null =>
+    o.toolId && known.has(o.toolId) ? o.toolId : null;
+
+  const byShape = new Map<string, CAMOperation[]>();
+  for (const raw of ops) {
+    const eff = resolveOpTool(raw, doc.tools);
+    const bucket = byShape.get(shape(eff));
+    if (bucket) bucket.push(eff);
+    else byShape.set(shape(eff), [eff]);
+  }
+
+  const out: CAMOperation[] = [];
+  for (const bucket of byShape.values()) {
+    // Only split one shape by library id when every op in it carries one.
+    if (bucket.every((o) => resolvedId(o) !== null)) {
+      const byId = new Map<string, CAMOperation>();
+      for (const o of bucket) {
+        const id = resolvedId(o) as string;
+        if (!byId.has(id)) byId.set(id, o);
+      }
+      out.push(...byId.values());
+    } else {
+      out.push(bucket[0]);
+    }
+  }
+  return out;
+}
+
 function checkToolNumberCollision(doc: CADDocument): LintFinding | null {
   const byNumber = new Map<number, CAMOperation[]>();
   for (const op of doc.operations) {
@@ -418,15 +477,10 @@ function checkToolNumberCollision(doc: CADDocument): LintFinding | null {
   const ids = new Set<string>();
   for (const [num, ops] of byNumber) {
     if (ops.length < 2) continue;
-    // Same number is only a problem when the CUTTER differs. Several profiles
-    // sharing one end mill is the normal, correct arrangement.
-    const shape = (o: CAMOperation) =>
-      `${o.toolType}|${Math.round(o.diameter * 1000)}|${Math.round((o.vAngle ?? 0) * 100)}|${Math.round((o.tipDiameter ?? 0) * 1000)}`;
-    const distinct = new Map<string, CAMOperation>();
-    for (const o of ops) if (!distinct.has(shape(o))) distinct.set(shape(o), o);
-    if (distinct.size < 2) continue;
+    const distinct = distinctCutters(ops, doc);
+    if (distinct.length < 2) continue;
     const describe = (o: CAMOperation) => `"${o.name}" (⌀${o.diameter}mm ${o.toolType})`;
-    clashes.push(`T${num}: ${[...distinct.values()].map(describe).join(" and ")}`);
+    clashes.push(`T${num}: ${distinct.map(describe).join(" and ")}`);
     for (const o of ops) for (const id of o.entityIds) ids.add(id);
   }
   if (clashes.length === 0) return null;
