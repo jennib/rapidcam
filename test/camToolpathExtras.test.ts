@@ -90,9 +90,26 @@ test("stock preview carves more material when a lead-in is present", () => {
   };
 
   const withoutLead = cutCells(profile);
-  const withLead = cutCells({ ...profile, leadIn: { type: "linear", length: 4 } });
-  // The lead groove removes extra stock beyond the contour.
-  expect(withLead).toBeGreaterThan(withoutLead);
+  const linear = cutCells({ ...profile, leadIn: { type: "linear", length: 4 } });
+  const arcIn = cutCells({ ...profile, leadIn: { type: "arc", length: 4 } });
+  const arcOut = cutCells({ ...profile, leadOut: { type: "arc", length: 4 } });
+
+  // A LINEAR lead is `length` back along the ENTRY TANGENT (see `leadInGeo`),
+  // and the path is started at the midpoint of its longest edge, so that lead
+  // lies ON the contour and inside the band the contour pass already sweeps. It
+  // removes nothing extra, in the program or the preview -- this used to assert
+  // that it did, and passed only on the few cells that point-stamping phase
+  // noise happened to add at the band edge. Sweeping the segment exactly took
+  // that noise away and the claim with it.
+  expect(linear).toBe(withoutLead);
+
+  // An ARC lead is the one that cuts: it swings `length` out along the NORMAL,
+  // so its groove reaches outside the contour. The preview used to draw every
+  // lead as the tangential line above, which is why an arc lead previewed
+  // identically to a linear one (both +16 noise cells) while the program cut a
+  // real groove. Now both read `leadInGeo`.
+  expect(arcIn).toBeGreaterThan(withoutLead);
+  expect(arcOut).toBeGreaterThan(withoutLead);
 });
 
 // --- too-small pocket: no finishing wall lap ---------------------------------
