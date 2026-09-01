@@ -48,9 +48,9 @@ describe("default placement", () => {
     expect(top + height).toBeLessThanOrEqual(window.innerHeight);
   });
 
-  test("defaults to the 600px width", () => {
+  test("defaults to a wide 760px width", () => {
     open();
-    expect(px(dialog()!.style.width)).toBe(600);
+    expect(px(dialog()!.style.width)).toBe(760);
   });
 
   test("exposes a draggable header and a resize handle", () => {

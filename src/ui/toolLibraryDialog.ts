@@ -38,7 +38,7 @@ export function openToolLibraryDialog(unit: Unit): void {
   const MARGIN = 12;
   const MIN_W = 420;
   const MIN_H = 240;
-  const DEFAULT_W = 600;
+  const DEFAULT_W = 760;
   const POS_VERSION = 1;
 
   const applySize = (w: number, h: number) => {
