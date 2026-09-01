@@ -627,17 +627,29 @@ const VERT_MARKER = `#version 300 es
 precision highp float;
 uniform mat4 uMVP;
 uniform mat4 uModel;
-in vec3 aPos;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNormal;
+out vec3 vNormal;
 void main() {
+  vNormal = mat3(uModel) * aNormal;
   gl_Position = uMVP * uModel * vec4(aPos, 1.0);
 }`;
 
 const FRAG_MARKER = `#version 300 es
 precision highp float;
 uniform vec4 uColor;
+uniform vec3 uLightDir;
+in vec3 vNormal;
 out vec4 fragColor;
 void main() {
-  fragColor = uColor;
+  vec3 n = normalize(vNormal);
+  float diff = max(dot(n, uLightDir), 0.0);
+  // Cheap metal sheen: reflect the light about the normal and favour the part
+  // pointing up toward the (roughly overhead) viewer.
+  vec3 r = reflect(-uLightDir, n);
+  float spec = pow(max(r.y, 0.0), 24.0) * 0.35;
+  vec3 c = uColor.rgb * (0.35 + 0.65 * diff) + vec3(spec);
+  fragColor = vec4(c, uColor.a);
 }`;
 
 export class WebGLPreview {
@@ -670,9 +682,14 @@ export class WebGLPreview {
   private markerPos: ToolFrame | null = null;
   private revealEvents: RasterEvent[] = [];
   private revealData: Float32Array | null = null;
-  private revealIndex = 0;
+  private revealDist = 0;
+  private revealCum: number[] = [];
+  private revealTotalLen = 0;
   private revealApplied = 0;
   private revealFrame: StockFrame | null = null;
+  private scrubEl: HTMLInputElement | null = null;
+  /** Called when the reveal finishes (instead of looping). */
+  onRevealEnd: (() => void) | null = null;
 
   // Cleanup and observer handles
   private abortController = new AbortController();
@@ -727,8 +744,22 @@ export class WebGLPreview {
     this.statusEl.className = "webgl-status";
     this.statusEl.style.display = "none";
 
+    this.scrubEl = document.createElement("input");
+    this.scrubEl.type = "range";
+    this.scrubEl.min = "0";
+    this.scrubEl.max = "1000";
+    this.scrubEl.value = "0";
+    this.scrubEl.className = "webgl-scrub";
+    this.scrubEl.style.display = "none";
+    this.scrubEl.addEventListener(
+      "input",
+      () => this.scrubEl && this.seekReveal(Number(this.scrubEl.value) / 1000),
+      { signal: this.abortController.signal },
+    );
+
     host.appendChild(this.canvas);
     host.appendChild(this.resetBtn);
+    host.appendChild(this.scrubEl);
     host.appendChild(this.statusEl);
 
     // antialias:true → MSAA on the default framebuffer, which cleans up the
@@ -744,7 +775,10 @@ export class WebGLPreview {
     this.boxProgram = this.buildProgram(VERT_BOX, FRAG_BOX);
     this.cylProgram = this.buildProgram(VERT_CYL, FRAG_CYL);
     this.markerProgram = this.buildProgram(VERT_MARKER, FRAG_MARKER);
-    this.buildMarkerMesh();
+    this.buildMarkerMesh([
+      [0, 1],
+      [3, 1],
+    ]);
     this.heightTex = this.createHeightTexture();
     this.bindOrbitControls();
 
@@ -776,6 +810,7 @@ export class WebGLPreview {
 
     this.canvas.remove();
     this.resetBtn.remove();
+    this.scrubEl?.remove();
     this.statusEl.remove();
 
     const gl = this.gl;
@@ -875,11 +910,13 @@ export class WebGLPreview {
     // A fresh render supersedes any in-flight animation: the new heightmap IS the
     // surface, not a progressive replay, and a stale marker would otherwise keep
     // drifting over it.
+    this.pause();
     this.revealEvents = [];
     this.revealData = null;
     this.revealFrame = null;
     this.markerPos = null;
     this.toolSamples = [];
+    if (this.scrubEl) this.scrubEl.style.display = "none";
 
     // Upload height data as R32F texture
     this.uploadHeightData(hm.data);
@@ -958,19 +995,56 @@ export class WebGLPreview {
    * batch at a time, moving the marker to the leading edge. Requires `render()`
    * to have run first — the mesh and grid dimensions come from there.
    */
-  setReveal(events: RasterEvent[], frame: StockFrame): void {
+  setReveal(
+    events: RasterEvent[],
+    frame: StockFrame,
+    tool?: {
+      toolType: string;
+      diameter: number;
+      vAngle?: number;
+      tipDiameter?: number;
+      tipAngle?: number;
+    },
+    baseData?: Float32Array,
+  ): void {
     this.revealEvents = events;
     this.revealFrame = frame;
-    this.revealData = new Float32Array(this.gridW * this.gridH).fill(this.stockT);
-    this.revealIndex = 0;
+    // Start from a supplied base (the stock left by earlier toolpaths) when one
+    // is given; otherwise start from the uncut blank.
+    this.revealData =
+      baseData && baseData.length === this.gridW * this.gridH
+        ? new Float32Array(baseData)
+        : new Float32Array(this.gridW * this.gridH).fill(this.stockT);
+    // Precompute cumulative path length so the reveal advances by DISTANCE, not
+    // event count — otherwise an op that flattens into thousands of short chords
+    // (a v-carve) eats the whole timeline and the other toolpaths never show.
+    this.revealCum = new Array(events.length);
+    let acc = 0;
+    for (let i = 0; i < events.length; i++) {
+      const ev = events[i];
+      acc += Math.max(Math.hypot(ev.x1 - ev.x0, ev.y1 - ev.y0), 1e-3);
+      this.revealCum[i] = acc;
+    }
+    this.revealTotalLen = events.length > 0 ? this.revealCum[events.length - 1] : 0;
+    this.revealDist = 0;
     this.revealApplied = 0;
     this.toolSamples = [];
     this.pause();
-    this.markerPos =
-      events.length > 0
-        ? gcodeToWorld(events[0].x1, events[0].y1, events[0].tip - frame.stockT, frame)
-        : null;
+
+    // Shape the marker like the actual cutter, at its true diameter.
+    const R = (tool?.diameter ?? 6) / 2;
+    this.buildMarkerMesh(this.markerProfile(tool, R));
+
+    this.markerPos = this.revealMarkerAt(0, 0);
     if (this.revealData) this.uploadHeightData(this.revealData);
+    if (this.scrubEl) {
+      this.scrubEl.value = "0";
+      this.scrubEl.style.display = "block";
+    }
+    // The reveal is about to cut, so a "no material" warning (from an uncut base
+    // when isolating the first toolpath) would be wrong — clear it.
+    this.statusEl.textContent = "";
+    this.statusEl.style.display = "none";
     this.draw();
   }
 
@@ -1005,30 +1079,148 @@ export class WebGLPreview {
 
   /** Apply the next slice of the reveal and move the marker to its leading edge. */
   private advanceReveal(dt: number): void {
-    const total = this.revealEvents.length;
-    // Reveal the whole job over a fixed wall-clock span, independent of how many
-    // events it has (a pocket is thousands of sweeps, a drill is a handful).
-    const REVEAL_MS = 12_000;
-    this.revealIndex += (total * dt) / REVEAL_MS;
-    if (this.revealIndex >= total) {
-      this.revealIndex = 0;
-      this.revealApplied = 0;
-      this.revealData!.fill(this.stockT);
-    }
-    const to = Math.min(total, Math.floor(this.revealIndex));
-    while (this.revealApplied < to) {
+    // Advance by physical distance at a constant speed, so each toolpath gets
+    // time proportional to how far the tool actually travels. Stops at the end.
+    const SPEED_MM_S = 120;
+    this.revealDist = Math.min(this.revealTotalLen, this.revealDist + (SPEED_MM_S * dt) / 1000);
+    const { idx, frac } = this.revealProgressAt(this.revealDist);
+    // Apply up to and including the current event, so the final event lands when
+    // the reveal completes.
+    const applyUpTo = Math.min(this.revealEvents.length, idx + 1);
+    while (this.revealApplied < applyUpTo) {
       this.revealEvents[this.revealApplied].apply(this.revealData!);
       this.revealApplied++;
     }
     this.uploadHeightData(this.revealData!);
-    const ev = this.revealEvents[Math.min(total - 1, Math.floor(this.revealIndex))];
-    if (ev && this.revealFrame) {
-      this.markerPos = gcodeToWorld(
-        ev.x1,
-        ev.y1,
-        ev.tip - this.revealFrame.stockT,
-        this.revealFrame,
-      );
+    this.markerPos = this.revealMarkerAt(idx, frac);
+    if (this.scrubEl && this.revealTotalLen > 0) {
+      this.scrubEl.value = String(Math.round((this.revealDist / this.revealTotalLen) * 1000));
+    }
+    if (this.revealDist >= this.revealTotalLen) {
+      this.pause();
+      this.onRevealEnd?.();
+    }
+  }
+
+  /** Which event (and fraction within it) a distance along the path reaches. */
+  private revealProgressAt(dist: number): { idx: number; frac: number } {
+    const cum = this.revealCum;
+    const total = cum.length;
+    if (total === 0) return { idx: 0, frac: 0 };
+    let lo = 0;
+    let hi = total - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (cum[mid] < dist) lo = mid + 1;
+      else hi = mid;
+    }
+    const before = lo > 0 ? cum[lo - 1] : 0;
+    const len = cum[lo] - before;
+    return { idx: lo, frac: len > 1e-9 ? Math.max(0, Math.min(1, (dist - before) / len)) : 0 };
+  }
+
+  /** Tool position part-way through the timeline (the fraction is within an event). */
+  private revealMarkerAt(idx: number, frac: number): ToolFrame | null {
+    const total = this.revealEvents.length;
+    if (total === 0 || !this.revealFrame) return null;
+    const i = Math.min(total - 1, Math.max(0, idx));
+    const ev = this.revealEvents[i];
+    const x = ev.x0 + (ev.x1 - ev.x0) * frac;
+    const y = ev.y0 + (ev.y1 - ev.y0) * frac;
+    return gcodeToWorld(x, y, ev.tip - this.revealFrame.stockT, this.revealFrame);
+  }
+
+  /** Jump the reveal to `t` ∈ [0,1] (driven by the scrubber). */
+  seekReveal(t: number): void {
+    const total = this.revealEvents.length;
+    if (total === 0 || !this.revealData) return;
+    const dist = Math.max(0, Math.min(1, t)) * this.revealTotalLen;
+    const { idx, frac } = this.revealProgressAt(dist);
+    this.revealData.fill(this.stockT);
+    for (let i = 0; i < idx; i++) this.revealEvents[i].apply(this.revealData);
+    this.revealDist = dist;
+    this.revealApplied = idx;
+    this.uploadHeightData(this.revealData);
+    this.markerPos = this.revealMarkerAt(idx, frac);
+    this.draw();
+  }
+
+  /** The revolved radius profile (y, r) for a cutter, bottom to top. */
+  private markerProfile(
+    tool:
+      | {
+          toolType?: string;
+          diameter?: number;
+          vAngle?: number;
+          tipDiameter?: number;
+          tipAngle?: number;
+        }
+      | undefined,
+    R: number,
+  ): number[][] {
+    // A real cutter has a short cutting head and a longer, slightly narrower
+    // shank above it — that step is what makes the marker read as a tool.
+    const shankR = R * 0.85;
+    const shankH = Math.max(R * 6, 16);
+    const withShank = (pts: number[][]): number[][] => {
+      const top = pts[pts.length - 1][0];
+      pts.push([top + R * 0.4, shankR], [top + R * 0.4 + shankH, shankR]);
+      return pts;
+    };
+
+    switch (tool?.toolType) {
+      case "ball-nose": {
+        const pts: number[][] = [];
+        for (let i = 0; i <= 8; i++) {
+          const th = (i / 8) * (Math.PI / 2);
+          pts.push([R * (1 - Math.cos(th)), R * Math.sin(th)]);
+        }
+        pts.push([R * 3, R]);
+        return withShank(pts);
+      }
+      case "v-bit": {
+        const tipR = Math.min(R, Math.max(0, tool.tipDiameter ?? 0) / 2);
+        const halfTan = Math.tan(((tool.vAngle ?? 60) * Math.PI) / 360);
+        const h = (R - tipR) / Math.max(halfTan, 0.05);
+        const pts: number[][] =
+          tipR > 1e-4
+            ? [
+                [0, tipR],
+                [h, R],
+              ]
+            : [
+                [0, 0],
+                [h, R],
+              ];
+        return withShank(pts);
+      }
+      case "drill": {
+        const tipH = R / Math.max(Math.tan(((tool.tipAngle ?? 118) * Math.PI) / 360), 0.05);
+        const pts: number[][] = [
+          [0, 0],
+          [tipH, R],
+          [tipH + R * 2, R],
+        ];
+        return withShank(pts);
+      }
+      case "tapered-ball-nose": {
+        const tipR = Math.min(R, Math.max(0, tool.tipDiameter ?? 0) / 2);
+        const halfTan = Math.tan(((tool.vAngle ?? 30) * Math.PI) / 360);
+        const pts: number[][] = [];
+        for (let i = 0; i <= 8; i++) {
+          const th = (i / 8) * (Math.PI / 2);
+          pts.push([tipR * (1 - Math.cos(th)), tipR * Math.sin(th)]);
+        }
+        const h = tipR + (R - tipR) / Math.max(halfTan, 0.05);
+        pts.push([h, R]);
+        return withShank(pts);
+      }
+      default:
+        // end-mill (and any unrecognised type): flat-bottomed flutes + shank.
+        return withShank([
+          [0, R],
+          [R * 2, R],
+        ]);
     }
   }
 
@@ -1039,29 +1231,74 @@ export class WebGLPreview {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, this.gridW, this.gridH, 0, gl.RED, gl.FLOAT, data);
   }
 
-  /** Build a unit cone (apex at origin, base radius 1 at +Y) for the marker. */
-  private buildMarkerMesh(): void {
+  /** Build the marker mesh by revolving a radius profile around the Y axis. */
+  private buildMarkerMesh(profile: number[][], segments = 24): void {
     const gl = this.gl;
-    const H = 3;
-    const R = 1;
-    const N = 12;
-    const pos: number[] = [0, 0, 0, 0, H, 0]; // apex, base centre
+    if (this.markerVAO) {
+      gl.deleteVertexArray(this.markerVAO);
+      this.markerVAO = null;
+    }
+    if (this.markerVBO) {
+      gl.deleteBuffer(this.markerVBO);
+      this.markerVBO = null;
+    }
+    if (this.markerEBO) {
+      gl.deleteBuffer(this.markerEBO);
+      this.markerEBO = null;
+    }
+
+    const rows = profile.length;
+    // Outward slope dr/dy at each profile row, for the surface normals.
+    const slope: number[] = new Array(rows);
+    for (let p = 0; p < rows; p++) {
+      const p0 = Math.max(0, p - 1);
+      const p1 = Math.min(rows - 1, p + 1);
+      const dy = profile[p1][0] - profile[p0][0];
+      slope[p] = dy > 1e-9 ? (profile[p1][1] - profile[p0][1]) / dy : 0;
+    }
+
+    const pos: number[] = [];
     const idx: number[] = [];
-    for (let i = 0; i < N; i++) {
-      const a = (i / N) * Math.PI * 2;
-      pos.push(R * Math.cos(a), H, R * Math.sin(a));
+    const push = (x: number, y: number, z: number, nx: number, ny: number, nz: number): number => {
+      pos.push(x, y, z, nx, ny, nz);
+      return pos.length / 6 - 1;
+    };
+
+    for (let p = 0; p < rows; p++) {
+      const y = profile[p][0];
+      const r = profile[p][1];
+      const m = slope[p];
+      for (let s = 0; s < segments; s++) {
+        const a = (s / segments) * Math.PI * 2;
+        const cx = Math.cos(a);
+        const sz = Math.sin(a);
+        // Outward normal of a surface of revolution: (cos θ, -dr/dy, sin θ).
+        const nx = cx;
+        const ny = -m;
+        const nz = sz;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        push(r * cx, y, r * sz, nx / len, ny / len, nz / len);
+      }
     }
-    // Side (apex + ring) and a base cap. Winding is irrelevant — the surface is
-    // flat-coloured and the context draws without face culling.
-    for (let i = 0; i < N; i++) {
-      const a = 2 + i;
-      const b = 2 + ((i + 1) % N);
-      idx.push(0, b, a);
+    for (let p = 0; p < rows - 1; p++) {
+      for (let s = 0; s < segments; s++) {
+        const s2 = (s + 1) % segments;
+        const a = p * segments + s;
+        const b = p * segments + s2;
+        const c = (p + 1) * segments + s;
+        const d = (p + 1) * segments + s2;
+        idx.push(a, c, d, a, d, b);
+      }
     }
-    for (let i = 0; i < N; i++) {
-      const a = 2 + i;
-      const b = 2 + ((i + 1) % N);
-      idx.push(1, a, b);
+    // Cap any flat end (radius > 0) so the tool looks solid from above/below.
+    if (profile[0][1] > 1e-4) {
+      const c = push(0, profile[0][0], 0, 0, -1, 0);
+      for (let s = 0; s < segments; s++) idx.push(c, (s + 1) % segments, s);
+    }
+    if (profile[rows - 1][1] > 1e-4) {
+      const c = push(0, profile[rows - 1][0], 0, 0, 1, 0);
+      const base = (rows - 1) * segments;
+      for (let s = 0; s < segments; s++) idx.push(c, base + s, base + ((s + 1) % segments));
     }
 
     const vbo = gl.createBuffer()!;
@@ -1076,7 +1313,9 @@ export class WebGLPreview {
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
     gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
     gl.bindVertexArray(null);
 
@@ -1443,12 +1682,12 @@ export class WebGLPreview {
     // Draw the tool marker on top when a position is known.
     if (this.markerPos && this.markerVAO && this.markerIndexCount > 0) {
       const pos = this.markerPos;
-      const s = Math.max(this.stockW, this.stockH, this.stockT, 1) / 25;
-      const model = [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, pos.x, pos.y, pos.z, 1];
+      const model = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, pos.x, pos.y, pos.z, 1];
       gl.useProgram(this.markerProgram);
       gl.uniformMatrix4fv(gl.getUniformLocation(this.markerProgram, "uMVP"), false, MVP);
       gl.uniformMatrix4fv(gl.getUniformLocation(this.markerProgram, "uModel"), false, model);
-      gl.uniform4f(gl.getUniformLocation(this.markerProgram, "uColor"), 1.0, 0.55, 0.12, 1.0);
+      gl.uniform4f(gl.getUniformLocation(this.markerProgram, "uColor"), 0.75, 0.79, 0.86, 1.0);
+      gl.uniform3f(gl.getUniformLocation(this.markerProgram, "uLightDir"), 0.4, 0.85, 0.3);
       gl.bindVertexArray(this.markerVAO);
       gl.drawElements(gl.TRIANGLES, this.markerIndexCount, gl.UNSIGNED_SHORT, 0);
       gl.bindVertexArray(null);

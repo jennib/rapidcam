@@ -21,7 +21,7 @@ import { openDoc, test } from "../e2e/appFixture";
 const OUT = process.env.PROBE_OUT ?? join(process.cwd(), "probe-out");
 const TAG = process.env.PROBE_TAG ?? "current";
 
-/** Two lines engraved with a V-bit — a toolpath with rapids, plunges and cuts. */
+/** Several lines engraved with a V-bit — a toolpath with rapids, plunges and cuts. */
 const DOC = JSON.stringify({
   version: 3,
   name: "toolpath animation probe",
@@ -35,6 +35,9 @@ const DOC = JSON.stringify({
   entities: [
     { id: "ent1", type: "line", a: { x: 20, y: 62 }, b: { x: 100, y: 62 }, layerId: "layer-0" },
     { id: "ent2", type: "line", a: { x: 20, y: 30 }, b: { x: 100, y: 50 }, layerId: "layer-0" },
+    { id: "ent3", type: "line", a: { x: 20, y: 55 }, b: { x: 100, y: 55 }, layerId: "layer-0" },
+    { id: "ent4", type: "line", a: { x: 20, y: 45 }, b: { x: 100, y: 45 }, layerId: "layer-0" },
+    { id: "ent5", type: "line", a: { x: 20, y: 20 }, b: { x: 100, y: 20 }, layerId: "layer-0" },
   ],
   constraints: [],
   dimensions: [],
@@ -46,7 +49,7 @@ const DOC = JSON.stringify({
       id: "op1",
       name: "V engrave",
       type: "engrave",
-      entityIds: ["ent1", "ent2"],
+      entityIds: ["ent1", "ent2", "ent3", "ent4", "ent5"],
       side: "outside",
       toolType: "v-bit",
       toolNumber: 1,
@@ -103,15 +106,32 @@ test("the Simulate button animates the tool marker without page errors", async (
   await btn.click();
   await expect(btn).toHaveText("⏸ Pause");
 
+  // These toolpaths DO cut, so the "remove no material" warning must not appear.
+  await expect(host.locator(".webgl-status")).toBeHidden();
+
+  // The scrubber appears so the user can see (and drag) their progress.
+  await expect(host.locator(".webgl-scrub")).toBeVisible();
+
+  // The toolpath scope selector lists "All toolpaths" plus each operation.
+  const focusSel = host.locator(".webgl-focus-select");
+  await expect(focusSel).toBeVisible();
+  await expect(focusSel.locator("option")).toHaveCount(2); // All + the one engrave op
+
   // Let a few animation frames render so the marker draw path is exercised.
   await page.waitForTimeout(800);
 
   const shot = join(OUT, `toolpath-animation-${TAG}.png`);
   await host.screenshot({ path: shot });
 
-  // Pause again and confirm the button returns to its idle label.
+  // Pause → Resume, then exit via the stop button back to the full preview.
   await btn.click();
+  await expect(btn).toHaveText("▶ Resume");
+
+  const stop = host.locator(".webgl-stop-btn");
+  await expect(stop).toBeVisible();
+  await stop.click();
   await expect(btn).toHaveText("▶ Simulate");
+  await expect(stop).toBeHidden();
 
   console.log(`\n[probe] tag=${TAG}`);
   console.log(`[probe] wrote ${shot}`);
