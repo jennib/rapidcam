@@ -706,6 +706,8 @@ export class App {
       toolType: first?.toolType ?? "end-mill",
       diameter: first?.diameter ?? 6,
       vAngle: first?.vAngle,
+      tipDiameter: first?.tipDiameter,
+      tipAngle: first?.tipAngle,
     });
     this.webglPreview.play();
     this.simState = "playing";

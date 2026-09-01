@@ -675,9 +675,6 @@ export class WebGLPreview {
   private revealTotalLen = 0;
   private revealApplied = 0;
   private revealFrame: StockFrame | null = null;
-  private markerKind: "cone" | "cylinder" = "cylinder";
-  private markerR = 1;
-  private markerH = 3;
   private scrubEl: HTMLInputElement | null = null;
 
   // Cleanup and observer handles
@@ -764,7 +761,10 @@ export class WebGLPreview {
     this.boxProgram = this.buildProgram(VERT_BOX, FRAG_BOX);
     this.cylProgram = this.buildProgram(VERT_CYL, FRAG_CYL);
     this.markerProgram = this.buildProgram(VERT_MARKER, FRAG_MARKER);
-    this.buildMarkerMesh("cylinder", 1, 3);
+    this.buildMarkerMesh([
+      [0, 1],
+      [3, 1],
+    ]);
     this.heightTex = this.createHeightTexture();
     this.bindOrbitControls();
 
@@ -983,7 +983,13 @@ export class WebGLPreview {
   setReveal(
     events: RasterEvent[],
     frame: StockFrame,
-    tool?: { toolType: string; diameter: number; vAngle?: number },
+    tool?: {
+      toolType: string;
+      diameter: number;
+      vAngle?: number;
+      tipDiameter?: number;
+      tipAngle?: number;
+    },
   ): void {
     this.revealEvents = events;
     this.revealFrame = frame;
@@ -1004,17 +1010,10 @@ export class WebGLPreview {
     this.toolSamples = [];
     this.pause();
 
-    // Shape the marker like the actual cutter: a cone for a V-bit, a flat-bottom
-    // cylinder for everything else. Sized to the tool diameter, floored so it
-    // stays visible on a large blank.
-    const diag = Math.max(this.stockW, this.stockH, this.stockT, 1);
-    const R = Math.max((tool?.diameter ?? 0) / 2, diag / 40);
-    if (tool?.toolType === "v-bit") {
-      const halfTan = Math.tan(((tool.vAngle ?? 60) * Math.PI) / 360);
-      this.ensureMarkerMesh("cone", R, R / Math.max(halfTan, 0.05));
-    } else {
-      this.ensureMarkerMesh("cylinder", R, Math.max(R * 2.5, 6));
-    }
+    // Shape the marker like the actual cutter, at its true diameter.
+    const R = (tool?.diameter ?? 6) / 2;
+    const H = Math.max(R * 3, 8);
+    this.buildMarkerMesh(this.markerProfile(tool, R, H));
 
     this.markerPos = this.revealMarkerAt(0, 0);
     if (this.revealData) this.uploadHeightData(this.revealData);
@@ -1120,14 +1119,72 @@ export class WebGLPreview {
     this.draw();
   }
 
-  /** Build (or reuse) the marker mesh for the given tool shape. */
-  private ensureMarkerMesh(kind: "cone" | "cylinder", R: number, H: number): void {
-    if (this.markerVAO && this.markerKind === kind && this.markerR === R && this.markerH === H)
-      return;
-    this.markerKind = kind;
-    this.markerR = R;
-    this.markerH = H;
-    this.buildMarkerMesh(kind, R, H);
+  /** The revolved radius profile (y, r) for a cutter, bottom to top. */
+  private markerProfile(
+    tool:
+      | {
+          toolType?: string;
+          diameter?: number;
+          vAngle?: number;
+          tipDiameter?: number;
+          tipAngle?: number;
+        }
+      | undefined,
+    R: number,
+    H: number,
+  ): number[][] {
+    switch (tool?.toolType) {
+      case "ball-nose": {
+        // Hemispherical tip, then a straight shank.
+        const pts: number[][] = [];
+        for (let i = 0; i <= 8; i++) {
+          const th = (i / 8) * (Math.PI / 2);
+          pts.push([R * (1 - Math.cos(th)), R * Math.sin(th)]);
+        }
+        pts.push([H, R]);
+        return pts;
+      }
+      case "v-bit": {
+        const tipR = Math.min(R, Math.max(0, tool.tipDiameter ?? 0) / 2);
+        const halfTan = Math.tan(((tool.vAngle ?? 60) * Math.PI) / 360);
+        const h = (R - tipR) / Math.max(halfTan, 0.05);
+        return tipR > 1e-4
+          ? [
+              [0, tipR],
+              [h, R],
+            ]
+          : [
+              [0, 0],
+              [h, R],
+            ];
+      }
+      case "drill": {
+        const tipH = R / Math.max(Math.tan(((tool.tipAngle ?? 118) * Math.PI) / 360), 0.05);
+        return [
+          [0, 0],
+          [tipH, R],
+          [H, R],
+        ];
+      }
+      case "tapered-ball-nose": {
+        const tipR = Math.min(R, Math.max(0, tool.tipDiameter ?? 0) / 2);
+        const halfTan = Math.tan(((tool.vAngle ?? 30) * Math.PI) / 360);
+        const pts: number[][] = [];
+        for (let i = 0; i <= 8; i++) {
+          const th = (i / 8) * (Math.PI / 2);
+          pts.push([tipR * (1 - Math.cos(th)), tipR * Math.sin(th)]);
+        }
+        const h = tipR + (R - tipR) / Math.max(halfTan, 0.05);
+        pts.push([h, R]);
+        return pts;
+      }
+      default:
+        // end-mill (and any unrecognised type): flat-bottomed cylinder.
+        return [
+          [0, R],
+          [H, R],
+        ];
+    }
   }
 
   /** Re-upload the height field to the R32F texture. */
@@ -1137,8 +1194,8 @@ export class WebGLPreview {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, this.gridW, this.gridH, 0, gl.RED, gl.FLOAT, data);
   }
 
-  /** Build the marker mesh: a cone (V-bit) or a flat-bottomed cylinder. */
-  private buildMarkerMesh(kind: "cone" | "cylinder", R: number, H: number): void {
+  /** Build the marker mesh by revolving a radius profile around the Y axis. */
+  private buildMarkerMesh(profile: number[][], segments = 24): void {
     const gl = this.gl;
     if (this.markerVAO) {
       gl.deleteVertexArray(this.markerVAO);
@@ -1153,42 +1210,38 @@ export class WebGLPreview {
       this.markerEBO = null;
     }
 
-    const N = 18;
     const pos: number[] = [];
     const idx: number[] = [];
-    if (kind === "cone") {
-      pos.push(0, 0, 0, 0, H, 0); // apex (tip), base centre
-      for (let i = 0; i < N; i++) {
-        const a = (i / N) * Math.PI * 2;
-        pos.push(R * Math.cos(a), H, R * Math.sin(a));
+    const rows = profile.length;
+    for (let p = 0; p < rows; p++) {
+      const y = profile[p][0];
+      const r = profile[p][1];
+      for (let s = 0; s < segments; s++) {
+        const a = (s / segments) * Math.PI * 2;
+        pos.push(r * Math.cos(a), y, r * Math.sin(a));
       }
-      for (let i = 0; i < N; i++) {
-        const a = 2 + i;
-        const b = 2 + ((i + 1) % N);
-        idx.push(0, b, a); // side
-        idx.push(1, a, b); // base cap
+    }
+    for (let p = 0; p < rows - 1; p++) {
+      for (let s = 0; s < segments; s++) {
+        const s2 = (s + 1) % segments;
+        const a = p * segments + s;
+        const b = p * segments + s2;
+        const c = (p + 1) * segments + s;
+        const d = (p + 1) * segments + s2;
+        idx.push(a, c, d, a, d, b);
       }
-    } else {
-      pos.push(0, 0, 0, 0, H, 0); // bottom centre, top centre
-      for (let i = 0; i < N; i++) {
-        const a = (i / N) * Math.PI * 2;
-        pos.push(R * Math.cos(a), 0, R * Math.sin(a)); // bottom ring
-      }
-      for (let i = 0; i < N; i++) {
-        const a = (i / N) * Math.PI * 2;
-        pos.push(R * Math.cos(a), H, R * Math.sin(a)); // top ring
-      }
-      const bo = 2;
-      const to = 2 + N;
-      for (let i = 0; i < N; i++) {
-        const a = bo + i;
-        const b = bo + ((i + 1) % N);
-        const c = to + i;
-        const d = to + ((i + 1) % N);
-        idx.push(0, b, a); // bottom cap
-        idx.push(1, c, d); // top cap
-        idx.push(a, c, d, a, d, b); // side (two triangles)
-      }
+    }
+    // Cap any flat end (radius > 0) so the tool looks solid from above/below.
+    if (profile[0][1] > 1e-4) {
+      const c = pos.length / 3;
+      pos.push(0, profile[0][0], 0);
+      for (let s = 0; s < segments; s++) idx.push(c, (s + 1) % segments, s);
+    }
+    if (profile[rows - 1][1] > 1e-4) {
+      const c = pos.length / 3;
+      pos.push(0, profile[rows - 1][0], 0);
+      const base = (rows - 1) * segments;
+      for (let s = 0; s < segments; s++) idx.push(c, base + s, base + ((s + 1) % segments));
     }
 
     const vbo = gl.createBuffer()!;
@@ -1574,7 +1627,7 @@ export class WebGLPreview {
       gl.useProgram(this.markerProgram);
       gl.uniformMatrix4fv(gl.getUniformLocation(this.markerProgram, "uMVP"), false, MVP);
       gl.uniformMatrix4fv(gl.getUniformLocation(this.markerProgram, "uModel"), false, model);
-      gl.uniform4f(gl.getUniformLocation(this.markerProgram, "uColor"), 1.0, 0.55, 0.12, 1.0);
+      gl.uniform4f(gl.getUniformLocation(this.markerProgram, "uColor"), 0.75, 0.79, 0.86, 1.0);
       gl.bindVertexArray(this.markerVAO);
       gl.drawElements(gl.TRIANGLES, this.markerIndexCount, gl.UNSIGNED_SHORT, 0);
       gl.bindVertexArray(null);
