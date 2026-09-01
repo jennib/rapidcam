@@ -673,6 +673,10 @@ export class WebGLPreview {
   private revealIndex = 0;
   private revealApplied = 0;
   private revealFrame: StockFrame | null = null;
+  private markerKind: "cone" | "cylinder" = "cylinder";
+  private markerR = 1;
+  private markerH = 3;
+  private scrubEl: HTMLInputElement | null = null;
 
   // Cleanup and observer handles
   private abortController = new AbortController();
@@ -727,8 +731,22 @@ export class WebGLPreview {
     this.statusEl.className = "webgl-status";
     this.statusEl.style.display = "none";
 
+    this.scrubEl = document.createElement("input");
+    this.scrubEl.type = "range";
+    this.scrubEl.min = "0";
+    this.scrubEl.max = "1000";
+    this.scrubEl.value = "0";
+    this.scrubEl.className = "webgl-scrub";
+    this.scrubEl.style.display = "none";
+    this.scrubEl.addEventListener(
+      "input",
+      () => this.scrubEl && this.seekReveal(Number(this.scrubEl.value) / 1000),
+      { signal: this.abortController.signal },
+    );
+
     host.appendChild(this.canvas);
     host.appendChild(this.resetBtn);
+    host.appendChild(this.scrubEl);
     host.appendChild(this.statusEl);
 
     // antialias:true → MSAA on the default framebuffer, which cleans up the
@@ -744,7 +762,7 @@ export class WebGLPreview {
     this.boxProgram = this.buildProgram(VERT_BOX, FRAG_BOX);
     this.cylProgram = this.buildProgram(VERT_CYL, FRAG_CYL);
     this.markerProgram = this.buildProgram(VERT_MARKER, FRAG_MARKER);
-    this.buildMarkerMesh();
+    this.buildMarkerMesh("cylinder", 1, 3);
     this.heightTex = this.createHeightTexture();
     this.bindOrbitControls();
 
@@ -776,6 +794,7 @@ export class WebGLPreview {
 
     this.canvas.remove();
     this.resetBtn.remove();
+    this.scrubEl?.remove();
     this.statusEl.remove();
 
     const gl = this.gl;
@@ -880,6 +899,7 @@ export class WebGLPreview {
     this.revealFrame = null;
     this.markerPos = null;
     this.toolSamples = [];
+    if (this.scrubEl) this.scrubEl.style.display = "none";
 
     // Upload height data as R32F texture
     this.uploadHeightData(hm.data);
@@ -958,7 +978,11 @@ export class WebGLPreview {
    * batch at a time, moving the marker to the leading edge. Requires `render()`
    * to have run first — the mesh and grid dimensions come from there.
    */
-  setReveal(events: RasterEvent[], frame: StockFrame): void {
+  setReveal(
+    events: RasterEvent[],
+    frame: StockFrame,
+    tool?: { toolType: string; diameter: number; vAngle?: number },
+  ): void {
     this.revealEvents = events;
     this.revealFrame = frame;
     this.revealData = new Float32Array(this.gridW * this.gridH).fill(this.stockT);
@@ -966,11 +990,25 @@ export class WebGLPreview {
     this.revealApplied = 0;
     this.toolSamples = [];
     this.pause();
-    this.markerPos =
-      events.length > 0
-        ? gcodeToWorld(events[0].x1, events[0].y1, events[0].tip - frame.stockT, frame)
-        : null;
+
+    // Shape the marker like the actual cutter: a cone for a V-bit, a flat-bottom
+    // cylinder for everything else. Sized to the tool diameter, floored so it
+    // stays visible on a large blank.
+    const diag = Math.max(this.stockW, this.stockH, this.stockT, 1);
+    const R = Math.max((tool?.diameter ?? 0) / 2, diag / 40);
+    if (tool?.toolType === "v-bit") {
+      const halfTan = Math.tan(((tool.vAngle ?? 60) * Math.PI) / 360);
+      this.ensureMarkerMesh("cone", R, R / Math.max(halfTan, 0.05));
+    } else {
+      this.ensureMarkerMesh("cylinder", R, Math.max(R * 2.5, 6));
+    }
+
+    this.markerPos = this.revealMarkerAt(0);
     if (this.revealData) this.uploadHeightData(this.revealData);
+    if (this.scrubEl) {
+      this.scrubEl.value = "0";
+      this.scrubEl.style.display = "block";
+    }
     this.draw();
   }
 
@@ -1021,15 +1059,44 @@ export class WebGLPreview {
       this.revealApplied++;
     }
     this.uploadHeightData(this.revealData!);
-    const ev = this.revealEvents[Math.min(total - 1, Math.floor(this.revealIndex))];
-    if (ev && this.revealFrame) {
-      this.markerPos = gcodeToWorld(
-        ev.x1,
-        ev.y1,
-        ev.tip - this.revealFrame.stockT,
-        this.revealFrame,
-      );
-    }
+    this.markerPos = this.revealMarkerAt(this.revealIndex);
+    if (this.scrubEl) this.scrubEl.value = String(Math.round((this.revealIndex / total) * 1000));
+  }
+
+  /** Tool position part-way through the timeline (the fraction is within an event). */
+  private revealMarkerAt(index: number): ToolFrame | null {
+    const total = this.revealEvents.length;
+    if (total === 0 || !this.revealFrame) return null;
+    const idx = Math.min(total - 1, Math.max(0, Math.floor(index)));
+    const ev = this.revealEvents[idx];
+    const frac = index - Math.floor(index);
+    const x = ev.x0 + (ev.x1 - ev.x0) * frac;
+    const y = ev.y0 + (ev.y1 - ev.y0) * frac;
+    return gcodeToWorld(x, y, ev.tip - this.revealFrame.stockT, this.revealFrame);
+  }
+
+  /** Jump the reveal to `t` ∈ [0,1] (driven by the scrubber). */
+  seekReveal(t: number): void {
+    const total = this.revealEvents.length;
+    if (total === 0 || !this.revealData) return;
+    const idx = Math.max(0, Math.min(total, Math.floor(Math.max(0, Math.min(1, t)) * total)));
+    this.revealData.fill(this.stockT);
+    for (let i = 0; i < idx; i++) this.revealEvents[i].apply(this.revealData);
+    this.revealIndex = idx;
+    this.revealApplied = idx;
+    this.uploadHeightData(this.revealData);
+    this.markerPos = this.revealMarkerAt(this.revealIndex);
+    this.draw();
+  }
+
+  /** Build (or reuse) the marker mesh for the given tool shape. */
+  private ensureMarkerMesh(kind: "cone" | "cylinder", R: number, H: number): void {
+    if (this.markerVAO && this.markerKind === kind && this.markerR === R && this.markerH === H)
+      return;
+    this.markerKind = kind;
+    this.markerR = R;
+    this.markerH = H;
+    this.buildMarkerMesh(kind, R, H);
   }
 
   /** Re-upload the height field to the R32F texture. */
@@ -1039,29 +1106,58 @@ export class WebGLPreview {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, this.gridW, this.gridH, 0, gl.RED, gl.FLOAT, data);
   }
 
-  /** Build a unit cone (apex at origin, base radius 1 at +Y) for the marker. */
-  private buildMarkerMesh(): void {
+  /** Build the marker mesh: a cone (V-bit) or a flat-bottomed cylinder. */
+  private buildMarkerMesh(kind: "cone" | "cylinder", R: number, H: number): void {
     const gl = this.gl;
-    const H = 3;
-    const R = 1;
-    const N = 12;
-    const pos: number[] = [0, 0, 0, 0, H, 0]; // apex, base centre
+    if (this.markerVAO) {
+      gl.deleteVertexArray(this.markerVAO);
+      this.markerVAO = null;
+    }
+    if (this.markerVBO) {
+      gl.deleteBuffer(this.markerVBO);
+      this.markerVBO = null;
+    }
+    if (this.markerEBO) {
+      gl.deleteBuffer(this.markerEBO);
+      this.markerEBO = null;
+    }
+
+    const N = 18;
+    const pos: number[] = [];
     const idx: number[] = [];
-    for (let i = 0; i < N; i++) {
-      const a = (i / N) * Math.PI * 2;
-      pos.push(R * Math.cos(a), H, R * Math.sin(a));
-    }
-    // Side (apex + ring) and a base cap. Winding is irrelevant — the surface is
-    // flat-coloured and the context draws without face culling.
-    for (let i = 0; i < N; i++) {
-      const a = 2 + i;
-      const b = 2 + ((i + 1) % N);
-      idx.push(0, b, a);
-    }
-    for (let i = 0; i < N; i++) {
-      const a = 2 + i;
-      const b = 2 + ((i + 1) % N);
-      idx.push(1, a, b);
+    if (kind === "cone") {
+      pos.push(0, 0, 0, 0, H, 0); // apex (tip), base centre
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        pos.push(R * Math.cos(a), H, R * Math.sin(a));
+      }
+      for (let i = 0; i < N; i++) {
+        const a = 2 + i;
+        const b = 2 + ((i + 1) % N);
+        idx.push(0, b, a); // side
+        idx.push(1, a, b); // base cap
+      }
+    } else {
+      pos.push(0, 0, 0, 0, H, 0); // bottom centre, top centre
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        pos.push(R * Math.cos(a), 0, R * Math.sin(a)); // bottom ring
+      }
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        pos.push(R * Math.cos(a), H, R * Math.sin(a)); // top ring
+      }
+      const bo = 2;
+      const to = 2 + N;
+      for (let i = 0; i < N; i++) {
+        const a = bo + i;
+        const b = bo + ((i + 1) % N);
+        const c = to + i;
+        const d = to + ((i + 1) % N);
+        idx.push(0, b, a); // bottom cap
+        idx.push(1, c, d); // top cap
+        idx.push(a, c, d, a, d, b); // side (two triangles)
+      }
     }
 
     const vbo = gl.createBuffer()!;
@@ -1443,8 +1539,7 @@ export class WebGLPreview {
     // Draw the tool marker on top when a position is known.
     if (this.markerPos && this.markerVAO && this.markerIndexCount > 0) {
       const pos = this.markerPos;
-      const s = Math.max(this.stockW, this.stockH, this.stockT, 1) / 25;
-      const model = [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, pos.x, pos.y, pos.z, 1];
+      const model = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, pos.x, pos.y, pos.z, 1];
       gl.useProgram(this.markerProgram);
       gl.uniformMatrix4fv(gl.getUniformLocation(this.markerProgram, "uMVP"), false, MVP);
       gl.uniformMatrix4fv(gl.getUniformLocation(this.markerProgram, "uModel"), false, model);

@@ -1119,6 +1119,37 @@ button.cbtn.solve {
   border-color: var(--accent-dim);
 }
 
+.webgl-stop-btn {
+  position: absolute;
+  bottom: 10px;
+  left: 130px;
+  z-index: 10;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 5px 10px;
+  cursor: pointer;
+  font-size: 12px;
+  opacity: 0.75;
+  transition: opacity 0.15s;
+}
+.webgl-stop-btn:hover {
+  opacity: 1;
+  border-color: var(--accent-dim);
+}
+
+.webgl-scrub {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 44px;
+  z-index: 10;
+  width: auto;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 /* Double-sided (flip) A/B preview toggle, top-left of the 3D pane. */
 .webgl-side-toggle {
   position: absolute;

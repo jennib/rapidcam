@@ -231,7 +231,8 @@ export class App {
   private webglPreview: WebGLPreview | null = null;
   private preview3DVisible = false;
   private playButton: HTMLButtonElement | null = null;
-  private simulating = false;
+  private stopButton: HTMLButtonElement | null = null;
+  private simState: "idle" | "playing" | "paused" = "idle";
   /** Which face the 3D preview carves for a double-sided (flip) job. */
   private preview3DSide: "A" | "B" = "A";
   /** The A/B side-toggle overlay in the 3D pane (double-sided jobs only). */
@@ -637,7 +638,7 @@ export class App {
     this.sideToggle = wrap;
   }
 
-  /** Lazily add the play/pause button that drives the toolpath animation. */
+  /** Lazily add the play/pause + stop controls that drive the toolpath animation. */
   private ensurePlayButton(webglHost: HTMLElement): void {
     if (this.playButton) return;
     const b = document.createElement("button");
@@ -647,15 +648,30 @@ export class App {
     b.addEventListener("click", () => this.toggleSimulation(b));
     webglHost.appendChild(b);
     this.playButton = b;
+
+    const stop = document.createElement("button");
+    stop.className = "webgl-stop-btn";
+    stop.textContent = "✕";
+    stop.title = "Exit the simulation and show the finished part";
+    stop.style.display = "none";
+    stop.addEventListener("click", () => this.stopSimulation());
+    webglHost.appendChild(stop);
+    this.stopButton = stop;
   }
 
   /** Record the rasterizer's timeline and replay it progressively in the preview. */
   private toggleSimulation(btn: HTMLButtonElement): void {
     if (!this.webglPreview) return;
-    if (this.simulating) {
+    if (this.simState === "playing") {
       this.webglPreview.pause();
-      this.simulating = false;
-      btn.textContent = "▶ Simulate";
+      this.simState = "paused";
+      btn.textContent = "▶ Resume";
+      return;
+    }
+    if (this.simState === "paused") {
+      this.webglPreview.play();
+      this.simState = "playing";
+      btn.textContent = "⏸ Pause";
       return;
     }
     const { ops, doc } = this.previewInput();
@@ -687,10 +703,26 @@ export class App {
       null,
       true,
     );
-    this.webglPreview.setReveal(events, stockFrame(doc));
+    const first = ops[0];
+    this.webglPreview.setReveal(events, stockFrame(doc), {
+      toolType: first?.toolType ?? "end-mill",
+      diameter: first?.diameter ?? 6,
+      vAngle: first?.vAngle,
+    });
     this.webglPreview.play();
-    this.simulating = true;
+    this.simState = "playing";
     btn.textContent = "⏸ Pause";
+    if (this.stopButton) this.stopButton.style.display = "block";
+  }
+
+  /** Exit the simulation and show the finished part again. */
+  private stopSimulation(): void {
+    if (!this.webglPreview || !this.playButton) return;
+    this.webglPreview.pause();
+    this.simState = "idle";
+    this.playButton.textContent = "▶ Simulate";
+    if (this.stopButton) this.stopButton.style.display = "none";
+    this.schedulePreviewUpdate(); // re-rasterise + render the full heightmap
   }
 
   /** Show the toggle only for a double-sided job with bottom ops; sync its active state. */

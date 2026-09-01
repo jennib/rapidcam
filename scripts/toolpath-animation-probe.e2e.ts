@@ -103,15 +103,24 @@ test("the Simulate button animates the tool marker without page errors", async (
   await btn.click();
   await expect(btn).toHaveText("⏸ Pause");
 
+  // The scrubber appears so the user can see (and drag) their progress.
+  await expect(host.locator(".webgl-scrub")).toBeVisible();
+
   // Let a few animation frames render so the marker draw path is exercised.
   await page.waitForTimeout(800);
 
   const shot = join(OUT, `toolpath-animation-${TAG}.png`);
   await host.screenshot({ path: shot });
 
-  // Pause again and confirm the button returns to its idle label.
+  // Pause → Resume, then exit via the stop button back to the full preview.
   await btn.click();
+  await expect(btn).toHaveText("▶ Resume");
+
+  const stop = host.locator(".webgl-stop-btn");
+  await expect(stop).toBeVisible();
+  await stop.click();
   await expect(btn).toHaveText("▶ Simulate");
+  await expect(stop).toBeHidden();
 
   console.log(`\n[probe] tag=${TAG}`);
   console.log(`[probe] wrote ${shot}`);

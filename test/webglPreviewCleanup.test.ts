@@ -112,7 +112,7 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
 
   it("attaches DOM elements and creates resources on construction", () => {
     const preview = new WebGLPreview(host);
-    expect(host.children.length).toBe(3); // canvas, resetBtn, statusEl
+    expect(host.children.length).toBe(4); // canvas, resetBtn, scrub, statusEl
     expect(preview.isDisposed).toBe(false);
     expect(mockGL.createProgram).toHaveBeenCalledTimes(4); // flat, box, cyl, marker
   });
