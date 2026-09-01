@@ -21,12 +21,10 @@ import { buildSideA, buildSideB, opFace } from "./cam/flip";
 import { defaultRotarySettings } from "./cam/klein";
 import { laserPreviewPaths } from "./cam/lasergcode";
 import { rasterizeStockInWorker } from "./cam/rasterWorkerClient";
-import { rasterizeStock } from "./cam/stockRasterizer";
+import { rasterizeStock, type RasterEvent } from "./cam/stockRasterizer";
 import { type CAMOperation, getAssociatedOperations } from "./cam/types";
 import { WebGLPreview } from "./cam/webglPreview";
-import { generateGCode } from "./cam/gcode";
-import { parseProgram } from "./cam/gcodeMotion";
-import { stockFrame, walkToolpath } from "./cam/toolpathAnimation";
+import { stockFrame } from "./cam/toolpathAnimation";
 import { toast } from "./ui/toast";
 import { initBundledFonts } from "./core/fontManager";
 import { measure } from "./core/longTasks";
@@ -651,7 +649,7 @@ export class App {
     this.playButton = b;
   }
 
-  /** Post the program for the current face, then animate the tool along it. */
+  /** Record the rasterizer's timeline and replay it progressively in the preview. */
   private toggleSimulation(btn: HTMLButtonElement): void {
     if (!this.webglPreview) return;
     if (this.simulating) {
@@ -665,19 +663,31 @@ export class App {
       toast("Toolpath animation is for flat mill jobs so far.");
       return;
     }
-    let gcode: string;
+
+    // Record the ordered timeline on the main thread: the events carry closures,
+    // so they can't cross the worker boundary. "Simulate" is an explicit action,
+    // so the synchronous cost (the same the preview falls back to when the worker
+    // can't be used) is acceptable.
+    const events: RasterEvent[] = [];
+    let hm: ReturnType<typeof rasterizeStock>;
     try {
-      gcode = generateGCode(ops, doc);
+      hm = rasterizeStock(ops, doc, events);
     } catch {
-      toast("Couldn't generate the toolpath.");
+      toast("Couldn't build the toolpath.");
       return;
     }
-    const samples = walkToolpath(parseProgram(gcode), stockFrame(doc));
-    if (samples.length < 2) {
+    if (events.length < 2) {
       toast("No toolpath to animate — add a toolpath first.");
       return;
     }
-    this.webglPreview.setToolpath(samples);
+
+    // Show the uncut stock, then replay the timeline progressively.
+    this.webglPreview.render(
+      { ...hm, data: new Float32Array(hm.gridW * hm.gridH).fill(hm.stockT) },
+      null,
+      true,
+    );
+    this.webglPreview.setReveal(events, stockFrame(doc));
     this.webglPreview.play();
     this.simulating = true;
     btn.textContent = "⏸ Pause";

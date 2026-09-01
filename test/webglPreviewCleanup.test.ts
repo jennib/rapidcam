@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { WebGLPreview } from "../src/cam/webglPreview";
-import type { HeightMap } from "../src/cam/stockRasterizer";
+import type { HeightMap, RasterEvent } from "../src/cam/stockRasterizer";
+import type { StockFrame } from "../src/cam/toolpathAnimation";
 
 describe("WebGLPreview resource cleanup and dispose()", () => {
   let host: HTMLDivElement;
@@ -133,6 +134,31 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
     ]);
 
     // The marker path sets a flat colour (uniform4f) that nothing else uses.
+    expect(mockGL.uniform4f).toHaveBeenCalled();
+  });
+
+  it("setReveal uploads an uncut field and draws the marker", () => {
+    const preview = new WebGLPreview(host);
+    const hm: HeightMap = {
+      gridW: 10,
+      gridH: 10,
+      stockW: 100,
+      stockH: 100,
+      stockT: 10,
+      data: new Float32Array(100).fill(10),
+    };
+    preview.render(hm);
+
+    const uploadsBefore = mockGL.texImage2D.mock.calls.length;
+    const frame: StockFrame = { sx: 0, sy: 0, stockW: 100, stockH: 100, stockT: 10 };
+    const events: RasterEvent[] = [
+      { kind: "stamp", apply: () => {}, x0: 50, y0: 50, x1: 50, y1: 50, tip: 5 },
+      { kind: "stamp", apply: () => {}, x0: 60, y0: 60, x1: 60, y1: 60, tip: 5 },
+    ];
+    preview.setReveal(events, frame);
+
+    // The reveal uploads the uncut field (one extra texImage2D) and draws the marker.
+    expect(mockGL.texImage2D.mock.calls.length).toBeGreaterThan(uploadsBefore);
     expect(mockGL.uniform4f).toHaveBeenCalled();
   });
 

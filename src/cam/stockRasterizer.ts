@@ -167,6 +167,13 @@ export interface RasterEvent {
   kind: "sweep" | "stamp";
   /** Apply this event's material removal to `data` (cells hold remaining height). */
   apply(data: Float32Array): void;
+  /** Segment endpoints in canvas mm (equal for a stamp), for the reveal marker. */
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** Tool tip height above the table (mm) — the reveal marker's world Y. */
+  tip: number;
 }
 
 /**
@@ -1048,7 +1055,15 @@ function makeStampFn(
   const paint = stampPaint(op, w, h, stockT, isLaser);
   return (cx, cy, d) => {
     if (activeRecorder) {
-      activeRecorder.push({ kind: "stamp", apply: (d2) => paint(d2, cx - offX, cy - offY, d) });
+      activeRecorder.push({
+        kind: "stamp",
+        apply: (d2) => paint(d2, cx - offX, cy - offY, d),
+        x0: cx,
+        y0: cy,
+        x1: cx,
+        y1: cy,
+        tip: d,
+      });
     }
     paint(data, cx - offX, cy - offY, d);
   };
@@ -1246,6 +1261,11 @@ function makeSegFn(
       activeRecorder.push({
         kind: "sweep",
         apply: (d2) => sweepSegment(d2, w, h, env, a, b, depth, offX, offY),
+        x0: p0.x,
+        y0: p0.y,
+        x1: p1.x,
+        y1: p1.y,
+        tip: depth,
       });
     }
     sweepSegment(data, w, h, env, p0, p1, depth, offX, offY);
