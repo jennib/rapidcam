@@ -32,7 +32,11 @@ Each entry answers: *what does the app say that is false if this site is missed?
 12. Emit (`src/cam/gcode.ts`) — the `toolpathBody` branch + the `typeLabel`
     ternary (the `; ---` banner).
 13. Preview (`src/cam/stockRasterizer.ts`) — the `rasterizeOp` branch; a miss
-    shows a 3-D preview that disagrees with the program.
+    shows a 3-D preview that disagrees with the program. If the op CLEARS AN
+    AREA with passes a stepover apart (rather than sweeping a lone path), also
+    add it to `CLEARS_AN_AREA` in the same file: a V-bit sweep is otherwise
+    stamped ~5x more finely to remove a scallop its own between-pass ridges
+    already dwarf, which cost a 160mm pocket 68ms -> 764ms.
 14. Two-programs-from-one-op (if the op posts more than one board) — a
     `generate…Programs` mirroring `generateFlipPrograms`, routed in BOTH
     `postPrograms.ts` (CLI/MCP) and `camExportService.ts` (the UI export path) —

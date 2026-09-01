@@ -323,7 +323,7 @@ function rasterizeOp(
   }
 
   const stamp = makeStampFn(op, data, gridW, gridH, stockT, isLaser, offX, offY);
-  const stepR = effectiveToolR(op, isLaser);
+  const stepR = makeStepFn(op, stockT, isLaser);
   const lineSegIds = new Set<string>();
 
   // Area-fill engrave: the beam floods the interior, so the height field must
@@ -617,7 +617,7 @@ function rasChamfer(
   if (op.toolType !== "v-bit" || (op.chamferWidth ?? 0) <= 0) return;
   const cop = { ...op, depth: chamferDepth(op) };
   const stamp = makeStampFn(cop, data, gridW, gridH, stockT, false, offX, offY);
-  const stepR = effectiveToolR(cop);
+  const stepR = makeStepFn(cop, stockT);
   const side = op.chamferSide ?? "on";
   const w = op.chamferWidth ?? 0;
 
@@ -756,6 +756,11 @@ function rasVcarve(
       // disconnected craters -- the "dots" on a v-carved letter. Floored at one
       // cell, below which a finer step cannot show on the grid and only costs
       // time.
+      // NB: the footprint rule ALONE -- deliberately without the scallop cap
+      // `makeStepFn` puts on a lone swept path. A peel's rings sit `vStep`
+      // apart, so neighbouring rings fill each other's scallops and the ripple
+      // here is already 0.107mm, under half a cell. Capping this too took the
+      // 40mm-square peel from 39ms to 196ms for no visible gain (2026-09-01).
       const footR = tipR + Math.max(0, surfaceT - depth) * halfTan;
       const stepR = Math.max(1 / RES, footR);
       for (const loop of pass.loops) {
@@ -1035,22 +1040,99 @@ function makeStampFn(
   return (cx, cy, d) => stampDisc(data, w, h, cx - offX, cy - offY, Rcell, d);
 }
 
-/** Step radius used for spacing stamps along a path sweep. */
-function effectiveToolR(op: CAMOperation, isLaser: boolean = false): number {
+/**
+ * Step radius for a tool whose footprint is the SAME at every depth, which is
+ * every tool but the V-bit — see {@link makeStepFn} for that one.
+ */
+function flatToolR(op: CAMOperation, isLaser: boolean): number {
   // The laser mark is floored at one cell wide (see makeStampFn), so stepping by
   // a fraction of a cell keeps swept lines solid without oversampling far below
   // the grid resolution (the old raw dot-pitch stepped ~10× finer than a cell).
   if (isLaser) return Math.max((op.rasterDotPitch ?? 0.1) / 2, 1 / RES);
-  if ((op.toolType ?? "end-mill") === "v-bit") {
-    // At max depth the V-bit footprint is this wide; use it for dense-enough
-    // stepping. Measured from the SURFACE BEING CARVED, not the stock top: a
-    // carve that starts on a -3mm pocket floor and ends at -5 only puts 2mm of
-    // cone into the material, and sizing the step from the full 5 spaces the
-    // stamps ~2.4x too far apart -- which is a stroke rendered as dots.
-    const below = Math.abs(op.depth) - Math.abs(startDepthOf(op));
-    return Math.max(0.05, below * Math.tan(((op.vAngle ?? 60) / 2) * (Math.PI / 180)));
-  }
   return op.diameter / 2;
+}
+
+/**
+ * How far apart to space stamps along a swept path, as a function of the DEPTH
+ * the pass is cutting at. Built once per op, next to {@link makeStampFn} and
+ * reading `isLaser` ahead of `toolType` exactly as that does, so the spacing and
+ * the stamp it spaces can never disagree about which tool this is.
+ *
+ * Every tool but the V-bit has one footprint at every depth, so this hands back
+ * the constant {@link flatToolR} gives and nothing about those paths changes.
+ * The V-cone is the exception, and needs its own law for two reasons:
+ *
+ *  1. Its contact radius SHRINKS with depth, so a spacing taken from the
+ *     deepest pass leaves the shallow ones as disconnected craters — the same
+ *     DOTS the peel was fixed for in `rasVcarve`.
+ *
+ *  2. More importantly, the leftover scallop between two stamps is
+ *     `(spacing / 2 - tipR) / tanHalf` deep on the centreline (invert
+ *     `coneHeight` — but see the flat-tip note below, where the worst point is
+ *     NOT the centreline), so spacing at a FRACTION OF THE FOOTPRINT makes the
+ *     ripple grow in proportion to depth:
+ *     a 5mm-deep 60° groove stepped at half its 2.93mm footprint scallops by
+ *     1.27mm at the centreline. That is the surface ripple, and no amount of
+ *     per-pass shrinking touches it, because the deepest pass's own footprint IS
+ *     the number the old rule used. Measured 0.644mm -> 0.035mm.
+ *
+ * So cap the spacing at the scallop budget — one grid cell, below which nothing
+ * the preview can draw changes — and keep the footprint as the ceiling and one
+ * cell as the floor. `walkSegment` spaces at HALF what we return, hence the 2x.
+ *
+ * That cap costs ~5x the stamps, which is only worth paying where the swept
+ * groove IS the surface. An op that CLEARS AN AREA lays its passes a stepover
+ * apart and the ridges between them dwarf the scallop: a 12mm 60° bit pocketing
+ * at 0.4 stepover leaves 4.157mm of corduroy, against the 0.25mm the cap would
+ * buy back — an artefact 6% the size of the one beside it, for 11x the time
+ * (68ms -> 764ms on a 160mm pocket). The floor's ASCII cross-section is
+ * identical with and without. So area clearing keeps the footprint rule, the
+ * same call `rasVcarve` makes for the same reason. Measured 2026-09-01.
+ */
+type StepFn = (depth: number) => number;
+
+/**
+ * Ops that clear an area with passes a stepover apart, rather than sweeping a
+ * lone path. Their own between-pass ridges are far larger than one cell, so the
+ * scallop cap is invisible on them and only costs time — see `makeStepFn`.
+ */
+const CLEARS_AN_AREA: Partial<Record<CAMOperation["type"], true>> = {
+  pocket: true,
+  face: true,
+};
+
+function makeStepFn(op: CAMOperation, stockT: number, isLaser: boolean = false): StepFn {
+  if (isLaser || (op.toolType ?? "end-mill") !== "v-bit") {
+    const flat = flatToolR(op, isLaser);
+    return () => flat;
+  }
+
+  const halfTan = Math.tan(halfAngleRad(op));
+  const tipR = Math.min(op.diameter / 2, Math.max(0, op.tipDiameter ?? 0) / 2);
+  // The surface this cut starts from -- the stock top, or the floor an earlier
+  // op left. The cone only reaches out from where it ENTERS material: a carve
+  // that starts on a -3mm floor and ends at -5 only puts 2mm of cone in, and
+  // sizing from the full 5 spaces the stamps ~2.4x too far apart. Same
+  // measurement `rasVcarve` makes.
+  const surfaceT = stockT - Math.abs(startDepthOf(op));
+  const footAt = (depth: number): number =>
+    Math.max(1 / RES, tipR + Math.max(0, surfaceT - depth) * halfTan);
+  if (CLEARS_AN_AREA[op.type]) return footAt;
+
+  // Spacing whose worst-case scallop is one cell deep, doubled because
+  // `walkSegment` halves what it is given.
+  //
+  // For a SHARP cone the worst point is the centreline, giving `4*tanHalf/RES`.
+  // A FLAT TIP moves it: out to `tipR` the tool cuts flat, so a stamp reads 0
+  // there while the midpoint between two stamps has already climbed the cone,
+  // and the gap peaks at exactly `y = tipR` rather than at 0. Solving
+  // `[hypot(s/2, tipR) - tipR] / tanHalf <= 1/RES` for the spacing gives the
+  // form below, which reduces to `4*tanHalf/RES` when `tipR` is 0. Assuming the
+  // centreline was the maximum here was wrong by 1.5x -- a 0.5mm-tip bit rippled
+  // 0.376mm against a 0.25mm cell. Measured, not derived on paper.
+  const t = halfTan * (1 / RES);
+  const scallopR = 4 * Math.sqrt(t * (2 * tipR + t));
+  return (depth) => Math.min(footAt(depth), scallopR);
 }
 
 // ---------------------------------------------------------------------------
@@ -1230,14 +1312,15 @@ function sweepPolyline(
   pts: Vec2[],
   closed: boolean,
   stamp: StampFn,
-  stepR: number,
+  stepR: StepFn,
 ): void {
   if (pts.length < 2) return;
   const n = pts.length;
   const segs = closed ? n : n - 1;
   for (const z of depthPasses(op)) {
     const depth = stockT + z;
-    for (let i = 0; i < segs; i++) walkSegment(pts[i], pts[(i + 1) % n], stepR, depth, stamp);
+    const r = stepR(depth);
+    for (let i = 0; i < segs; i++) walkSegment(pts[i], pts[(i + 1) % n], r, depth, stamp);
   }
 }
 
@@ -1251,12 +1334,14 @@ function sweepCircle(
   cy: number,
   radius: number,
   stamp: StampFn,
-  stepR: number,
+  stepR: StepFn,
 ): void {
   if (radius <= 0) return;
-  const steps = Math.max(32, Math.ceil((2 * Math.PI * radius) / (stepR * 0.5)));
   for (const z of depthPasses(op)) {
     const depth = stockT + z;
+    // Inside the pass loop: a V-cone's spacing is a function of the depth it is
+    // cutting at, so the segment count is too.
+    const steps = Math.max(32, Math.ceil((2 * Math.PI * radius) / (stepR(depth) * 0.5)));
     for (let i = 0; i <= steps; i++) {
       const a = (i / steps) * 2 * Math.PI;
       stamp((cx + radius * Math.cos(a)) * RES, (cy + radius * Math.sin(a)) * RES, depth);
@@ -1276,14 +1361,14 @@ function sweepArc(
   startAngle: number,
   endAngle: number,
   stamp: StampFn,
-  stepR: number,
+  stepR: StepFn,
 ): void {
   if (radius <= 0) return;
   let span = (((endAngle - startAngle) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
   if (span < 1e-9) span = 2 * Math.PI;
-  const steps = Math.max(4, Math.ceil((radius * span) / (stepR * 0.5)));
   for (const z of depthPasses(op)) {
     const depth = stockT + z;
+    const steps = Math.max(4, Math.ceil((radius * span) / (stepR(depth) * 0.5)));
     for (let i = 0; i <= steps; i++) {
       const a = startAngle + (i / steps) * span;
       stamp((cx + radius * Math.cos(a)) * RES, (cy + radius * Math.sin(a)) * RES, depth);
@@ -1302,7 +1387,7 @@ function rasProfilePolygon(
   _gridH: number,
   stockT: number,
   stamp: StampFn,
-  stepR: number,
+  stepR: StepFn,
 ): void {
   const toolR = op.diameter / 2;
   const paths = offsetPolygon(verts, op.side === "outside" ? toolR : -toolR);
@@ -1354,10 +1439,11 @@ function rasProfilePolygon(
       const depth = stockT + z;
       const useTabsThisPass = hasTabs && z < tabZOff;
 
-      if (leadInP) walkSegment(leadInP, path[0], stepR, depth, stamp);
+      const r = stepR(depth);
+      if (leadInP) walkSegment(leadInP, path[0], r, depth, stamp);
 
       if (!useTabsThisPass) {
-        for (let i = 0; i < np; i++) walkSegment(path[i], path[(i + 1) % np], stepR, depth, stamp);
+        for (let i = 0; i < np; i++) walkSegment(path[i], path[(i + 1) % np], r, depth, stamp);
       } else {
         const tabDepth = stockT + tabZOff;
         const cumLens = pathLengths(path);
@@ -1369,11 +1455,15 @@ function rasProfilePolygon(
         );
         const regions = computeTabRegions(totalLen, tabN, tabs!.width);
         const segs = splitPathForTabs(path, cumLens, regions);
-        for (const seg of segs)
-          walkSegment(seg.p0, seg.p1, stepR, seg.isTab ? tabDepth : depth, stamp);
+        // A tab rides at `tabDepth`, not `depth`, so it gets the spacing for the
+        // depth it is actually cut at.
+        for (const seg of segs) {
+          const d = seg.isTab ? tabDepth : depth;
+          walkSegment(seg.p0, seg.p1, stepR(d), d, stamp);
+        }
       }
 
-      if (leadOutP) walkSegment(path[0], leadOutP, stepR, depth, stamp);
+      if (leadOutP) walkSegment(path[0], leadOutP, r, depth, stamp);
     }
   }
 }
@@ -1388,7 +1478,7 @@ function rasProfileCircle(
   gridH: number,
   stockT: number,
   stamp: StampFn,
-  stepR: number,
+  stepR: StepFn,
 ): void {
   const toolR = op.diameter / 2;
   const cutR = op.side === "outside" ? r + toolR : r - toolR;
@@ -1405,7 +1495,7 @@ function rasPocketPolygon(
   _gridH: number,
   stockT: number,
   stamp: StampFn,
-  stepR: number,
+  stepR: StepFn,
 ): void {
   const toolR = op.diameter / 2;
   const stepover = Math.max(0.01, (op.stepover ?? 0.4) * op.diameter);
@@ -1455,9 +1545,10 @@ function rasPocketPolygon(
         : rasterRows(region.outer, stepover);
     for (const z of depthPasses(op)) {
       const depth = stockT + z;
+      const r = stepR(depth);
       for (const row of rows)
         for (let i = 0; i + 1 < row.length; i += 2)
-          walkSegment(row[i], row[i + 1], stepR, depth, stamp);
+          walkSegment(row[i], row[i + 1], r, depth, stamp);
       // Finish pass along the walls of the machinable area — its own outer
       // boundary and the island walls it actually has, with dog-bone relief when
       // set, matching the G-code's wall lap. Interior clearing rows stay plain.
@@ -1473,7 +1564,7 @@ function rasPocketPolygon(
           : region.outer;
       for (const ring of [wall, ...region.holes]) {
         const n = ring.length;
-        for (let i = 0; i < n; i++) walkSegment(ring[i], ring[(i + 1) % n], stepR, depth, stamp);
+        for (let i = 0; i < n; i++) walkSegment(ring[i], ring[(i + 1) % n], r, depth, stamp);
       }
     }
   }
@@ -1490,7 +1581,7 @@ function rasPocketCircle(
   gridH: number,
   stockT: number,
   stamp: StampFn,
-  stepR: number,
+  stepR: StepFn,
 ): void {
   const toolR = op.diameter / 2;
   // Same rule the emitter applies: a round tool that fits a round pocket sweeps
