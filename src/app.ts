@@ -233,6 +233,8 @@ export class App {
   private playButton: HTMLButtonElement | null = null;
   private stopButton: HTMLButtonElement | null = null;
   private simState: "idle" | "playing" | "paused" = "idle";
+  private previewFocusOpId: string | null = null;
+  private focusSelect: HTMLSelectElement | null = null;
   /** Which face the 3D preview carves for a double-sided (flip) job. */
   private preview3DSide: "A" | "B" = "A";
   /** The A/B side-toggle overlay in the 3D pane (double-sided jobs only). */
@@ -600,6 +602,7 @@ export class App {
       }
       this.ensureSideToggle(webglHost);
       this.ensurePlayButton(webglHost);
+      this.ensureFocusSelect(webglHost);
       this.updateSideToggle();
       this.schedulePreviewUpdate();
       document.getElementById("floating-3d-btn")?.classList.add("hidden");
@@ -659,6 +662,51 @@ export class App {
     this.stopButton = stop;
   }
 
+  /** Lazily add the "preview up to toolpath" scope selector. */
+  private ensureFocusSelect(webglHost: HTMLElement): void {
+    if (this.focusSelect) return;
+    const sel = document.createElement("select");
+    sel.className = "webgl-focus-select";
+    sel.title = "Show the stock up to a chosen toolpath";
+    sel.addEventListener("change", () => {
+      this.previewFocusOpId = sel.value || null;
+      this.schedulePreviewUpdate();
+    });
+    webglHost.appendChild(sel);
+    this.focusSelect = sel;
+    this.updateFocusSelect();
+  }
+
+  /** Rebuild the scope selector's options to match the current toolpaths. */
+  private updateFocusSelect(): void {
+    if (!this.focusSelect) return;
+    const { ops } = this.previewInput();
+    if (this.previewFocusOpId && !ops.some((o) => o.id === this.previewFocusOpId)) {
+      this.previewFocusOpId = null; // the focused toolpath was deleted
+    }
+    const sel = this.focusSelect;
+    sel.innerHTML = "";
+    const all = document.createElement("option");
+    all.value = "";
+    all.textContent = "All toolpaths";
+    sel.appendChild(all);
+    for (let i = 0; i < ops.length; i++) {
+      const opt = document.createElement("option");
+      opt.value = ops[i].id;
+      opt.textContent = `${i + 1}. ${ops[i].name}`;
+      sel.appendChild(opt);
+    }
+    sel.value = this.previewFocusOpId ?? "";
+  }
+
+  /** The toolpaths the static 3-D preview should show, scoped to the focus op. */
+  private scopedOps(): { ops: CAMOperation[]; doc: CADDocument } {
+    const { ops, doc } = this.previewInput();
+    if (!this.previewFocusOpId) return { ops, doc };
+    const idx = ops.findIndex((o) => o.id === this.previewFocusOpId);
+    return idx >= 0 ? { ops: ops.slice(0, idx + 1), doc } : { ops, doc };
+  }
+
   /** Record the rasterizer's timeline and replay it progressively in the preview. */
   private toggleSimulation(btn: HTMLButtonElement): void {
     if (!this.webglPreview) return;
@@ -680,6 +728,14 @@ export class App {
       return;
     }
 
+    // When a toolpath is isolated, simulate only it, on top of the stock the
+    // earlier toolpaths have already removed.
+    const focusIdx = this.previewFocusOpId
+      ? ops.findIndex((o) => o.id === this.previewFocusOpId)
+      : -1;
+    const simOps = focusIdx >= 0 ? [ops[focusIdx]] : ops;
+    const baseOps = focusIdx >= 0 ? ops.slice(0, focusIdx) : [];
+
     // Record the ordered timeline on the main thread: the events carry closures,
     // so they can't cross the worker boundary. "Simulate" is an explicit action,
     // so the synchronous cost (the same the preview falls back to when the worker
@@ -687,7 +743,7 @@ export class App {
     const events: RasterEvent[] = [];
     let hm: ReturnType<typeof rasterizeStock>;
     try {
-      hm = rasterizeStock(ops, doc, events);
+      hm = rasterizeStock(simOps, doc, events);
     } catch {
       toast("Couldn't build the toolpath.");
       return;
@@ -697,18 +753,32 @@ export class App {
       return;
     }
 
-    // Render the FULL raster so the status scan sees these toolpaths do cut (no
-    // "remove no material" warning); setReveal then resets the texture to uncut
-    // and replays the timeline progressively.
-    this.webglPreview.render(hm, null, true);
-    const first = ops[0];
-    this.webglPreview.setReveal(events, stockFrame(doc), {
-      toolType: first?.toolType ?? "end-mill",
-      diameter: first?.diameter ?? 6,
-      vAngle: first?.vAngle,
-      tipDiameter: first?.tipDiameter,
-      tipAngle: first?.tipAngle,
-    });
+    // Base = the stock after the preceding toolpaths (or uncut when isolating the
+    // first one). setReveal clears the status, so a bare base here is fine.
+    let base: Float32Array | undefined;
+    let renderHm = hm;
+    if (baseOps.length > 0) {
+      const baseHm = rasterizeStock(baseOps, doc);
+      base = baseHm.data;
+      renderHm = { ...hm, data: baseHm.data };
+    } else if (focusIdx >= 0) {
+      renderHm = { ...hm, data: new Float32Array(hm.gridW * hm.gridH).fill(hm.stockT) };
+    }
+
+    this.webglPreview.render(renderHm, null, true);
+    const first = simOps[0];
+    this.webglPreview.setReveal(
+      events,
+      stockFrame(doc),
+      {
+        toolType: first?.toolType ?? "end-mill",
+        diameter: first?.diameter ?? 6,
+        vAngle: first?.vAngle,
+        tipDiameter: first?.tipDiameter,
+        tipAngle: first?.tipAngle,
+      },
+      base,
+    );
     this.webglPreview.play();
     this.simState = "playing";
     btn.textContent = "⏸ Pause";
@@ -780,6 +850,7 @@ export class App {
     }
     if (!this.preview3DVisible || !this.webglPreview) return;
     this.updateSideToggle(); // a face change / op edit may have added or removed a bottom side
+    this.updateFocusSelect();
     if (this.previewDebounceTimer !== null) window.clearTimeout(this.previewDebounceTimer);
     this.previewDebounceTimer = window.setTimeout(() => {
       this.previewDebounceTimer = null;
@@ -796,7 +867,7 @@ export class App {
   private async update3DPreview(): Promise<void> {
     if (!this.webglPreview || !this.preview3DVisible) return;
     const gen = ++this.previewGen;
-    const { ops, doc } = this.previewInput();
+    const { ops, doc } = this.scopedOps();
     // For a rotary job, wrap the preview onto the cylinder (diameter from the
     // per-job rotary settings, or the stock-derived default before one is set).
     const rotary = doc.isRotary

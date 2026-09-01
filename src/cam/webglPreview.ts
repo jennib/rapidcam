@@ -1002,10 +1002,16 @@ export class WebGLPreview {
       tipDiameter?: number;
       tipAngle?: number;
     },
+    baseData?: Float32Array,
   ): void {
     this.revealEvents = events;
     this.revealFrame = frame;
-    this.revealData = new Float32Array(this.gridW * this.gridH).fill(this.stockT);
+    // Start from a supplied base (the stock left by earlier toolpaths) when one
+    // is given; otherwise start from the uncut blank.
+    this.revealData =
+      baseData && baseData.length === this.gridW * this.gridH
+        ? new Float32Array(baseData)
+        : new Float32Array(this.gridW * this.gridH).fill(this.stockT);
     // Precompute cumulative path length so the reveal advances by DISTANCE, not
     // event count — otherwise an op that flattens into thousands of short chords
     // (a v-carve) eats the whole timeline and the other toolpaths never show.
@@ -1032,6 +1038,10 @@ export class WebGLPreview {
       this.scrubEl.value = "0";
       this.scrubEl.style.display = "block";
     }
+    // The reveal is about to cut, so a "no material" warning (from an uncut base
+    // when isolating the first toolpath) would be wrong — clear it.
+    this.statusEl.textContent = "";
+    this.statusEl.style.display = "none";
     this.draw();
   }
 

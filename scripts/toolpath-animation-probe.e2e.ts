@@ -109,6 +109,11 @@ test("the Simulate button animates the tool marker without page errors", async (
   // The scrubber appears so the user can see (and drag) their progress.
   await expect(host.locator(".webgl-scrub")).toBeVisible();
 
+  // The toolpath scope selector lists "All toolpaths" plus each operation.
+  const focusSel = host.locator(".webgl-focus-select");
+  await expect(focusSel).toBeVisible();
+  await expect(focusSel.locator("option")).toHaveCount(2); // All + the one engrave op
+
   // Let a few animation frames render so the marker draw path is exercised.
   await page.waitForTimeout(800);
 
