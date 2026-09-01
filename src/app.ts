@@ -24,6 +24,10 @@ import { rasterizeStockInWorker } from "./cam/rasterWorkerClient";
 import { rasterizeStock } from "./cam/stockRasterizer";
 import { type CAMOperation, getAssociatedOperations } from "./cam/types";
 import { WebGLPreview } from "./cam/webglPreview";
+import { generateGCode } from "./cam/gcode";
+import { parseProgram } from "./cam/gcodeMotion";
+import { stockFrame, walkToolpath } from "./cam/toolpathAnimation";
+import { toast } from "./ui/toast";
 import { initBundledFonts } from "./core/fontManager";
 import { measure } from "./core/longTasks";
 import { getPostFor } from "./core/prefs";
@@ -34,7 +38,12 @@ import { SnapEngine, type SnapResult } from "./input/snapping";
 import { ProjectManager } from "./io/projectManager";
 import { consumeSharedDesign } from "./io/shareLink";
 import type { Geo } from "./model/constraints";
-import { type Dimension, dimensionHitDistance, dimensionLayout, findConflictingConstraint } from "./model/dimensions";
+import {
+  type Dimension,
+  dimensionHitDistance,
+  dimensionLayout,
+  findConflictingConstraint,
+} from "./model/dimensions";
 import { builtinContext, CADDocument, docGeo, ORIGIN_ENTITY_ID } from "./model/document";
 import type { Bounds, Entity, EntityId } from "./model/entities";
 import { varMap } from "./model/variables";
@@ -223,6 +232,8 @@ export class App {
 
   private webglPreview: WebGLPreview | null = null;
   private preview3DVisible = false;
+  private playButton: HTMLButtonElement | null = null;
+  private simulating = false;
   /** Which face the 3D preview carves for a double-sided (flip) job. */
   private preview3DSide: "A" | "B" = "A";
   /** The A/B side-toggle overlay in the 3D pane (double-sided jobs only). */
@@ -589,6 +600,7 @@ export class App {
         this.webglPreview = new WebGLPreview(webglHost);
       }
       this.ensureSideToggle(webglHost);
+      this.ensurePlayButton(webglHost);
       this.updateSideToggle();
       this.schedulePreviewUpdate();
       document.getElementById("floating-3d-btn")?.classList.add("hidden");
@@ -625,6 +637,50 @@ export class App {
     wrap.append(mk("Side A", "A"), mk("Side B", "B"));
     webglHost.appendChild(wrap);
     this.sideToggle = wrap;
+  }
+
+  /** Lazily add the play/pause button that drives the toolpath animation. */
+  private ensurePlayButton(webglHost: HTMLElement): void {
+    if (this.playButton) return;
+    const b = document.createElement("button");
+    b.className = "webgl-play-btn";
+    b.textContent = "▶ Simulate";
+    b.title = "Animate the tool along the posted toolpath";
+    b.addEventListener("click", () => this.toggleSimulation(b));
+    webglHost.appendChild(b);
+    this.playButton = b;
+  }
+
+  /** Post the program for the current face, then animate the tool along it. */
+  private toggleSimulation(btn: HTMLButtonElement): void {
+    if (!this.webglPreview) return;
+    if (this.simulating) {
+      this.webglPreview.pause();
+      this.simulating = false;
+      btn.textContent = "▶ Simulate";
+      return;
+    }
+    const { ops, doc } = this.previewInput();
+    if (doc.isRotary) {
+      toast("Toolpath animation is for flat mill jobs so far.");
+      return;
+    }
+    let gcode: string;
+    try {
+      gcode = generateGCode(ops, doc);
+    } catch {
+      toast("Couldn't generate the toolpath.");
+      return;
+    }
+    const samples = walkToolpath(parseProgram(gcode), stockFrame(doc));
+    if (samples.length < 2) {
+      toast("No toolpath to animate — add a toolpath first.");
+      return;
+    }
+    this.webglPreview.setToolpath(samples);
+    this.webglPreview.play();
+    this.simulating = true;
+    btn.textContent = "⏸ Pause";
   }
 
   /** Show the toggle only for a double-sided job with bottom ops; sync its active state. */
@@ -1608,12 +1664,7 @@ export class App {
     const picked = await openFile();
     if (!picked) return; // cancelled — leave any existing compare alone
     try {
-      this.compare = buildCompare(
-        this.doc,
-        picked.file,
-        picked.name,
-        this.project.currentFileName,
-      );
+      this.compare = buildCompare(this.doc, picked.file, picked.name, this.project.currentFileName);
     } catch (e) {
       showError(`Could not compare with ${picked.name} — ${(e as Error).message}`);
       return;
@@ -1930,10 +1981,7 @@ export class App {
       if (this.tools.active.id === "select" && this.doc.editingBlock !== null) {
         this.project.pushHistory();
         exitBlockEdit(this.doc);
-        this.statusBar.flash(
-          editBlockStatus(this.doc) ?? "Finished editing the block",
-          "info",
-        );
+        this.statusBar.flash(editBlockStatus(this.doc) ?? "Finished editing the block", "info");
         this.runSolve();
         return;
       }
