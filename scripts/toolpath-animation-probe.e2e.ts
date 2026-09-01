@@ -103,6 +103,9 @@ test("the Simulate button animates the tool marker without page errors", async (
   await btn.click();
   await expect(btn).toHaveText("⏸ Pause");
 
+  // These toolpaths DO cut, so the "remove no material" warning must not appear.
+  await expect(host.locator(".webgl-status")).toBeHidden();
+
   // The scrubber appears so the user can see (and drag) their progress.
   await expect(host.locator(".webgl-scrub")).toBeVisible();
 

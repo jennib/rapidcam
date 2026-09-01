@@ -697,12 +697,10 @@ export class App {
       return;
     }
 
-    // Show the uncut stock, then replay the timeline progressively.
-    this.webglPreview.render(
-      { ...hm, data: new Float32Array(hm.gridW * hm.gridH).fill(hm.stockT) },
-      null,
-      true,
-    );
+    // Render the FULL raster so the status scan sees these toolpaths do cut (no
+    // "remove no material" warning); setReveal then resets the texture to uncut
+    // and replays the timeline progressively.
+    this.webglPreview.render(hm, null, true);
     const first = ops[0];
     this.webglPreview.setReveal(events, stockFrame(doc), {
       toolType: first?.toolType ?? "end-mill",
