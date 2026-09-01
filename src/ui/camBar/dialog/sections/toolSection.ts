@@ -5,6 +5,7 @@ import type { CADDocument } from "../../../../model/document";
 import { promptDialog } from "../../../modal";
 import { type ToolDef, type ToolType, TOOL_TYPE_LABELS, DEFAULTS } from "../../../../cam/types";
 import { loadLibrary, addTool } from "../../../../cam/toolLibrary";
+import { toast } from "../../../toast";
 import type { ToolState, OpDialogEvents } from "../opDialogState";
 import { dSection, dField, paramRow } from "../dialogDom";
 import { CAM_TERMS } from "../../../../cam/camTerms";
@@ -123,6 +124,15 @@ export function buildToolSection(
       row.addEventListener("mouseout", () => {
         row.style.background = "";
       });
+      const numSpan = document.createElement("span");
+      numSpan.style.cssText =
+        "flex:0 0 auto;min-width:22px;font-weight:600;color:var(--text-dim);";
+      numSpan.textContent = typeof t.number === "number" ? `T${t.number}` : "—";
+      numSpan.title =
+        typeof t.number === "number"
+          ? `Loads as tool number ${t.number}`
+          : "No tool number set — the operation keeps its own";
+      row.appendChild(numSpan);
       const nameSpan = document.createElement("span");
       nameSpan.style.flex = "1";
       nameSpan.textContent = t.name;
@@ -167,6 +177,7 @@ export function buildToolSection(
     const def: ToolDef = {
       id: `tool-${Date.now()}`,
       name,
+      number: state.toolNumber,
       toolType: state.toolType,
       diameter: state.diameter,
       vAngle: state.vAngle,
@@ -179,6 +190,19 @@ export function buildToolSection(
       unit: state.toolUnit ?? doc.displayUnit,
     };
     addTool(def);
+    // This is the one route that can put a duplicate INTO the library, so it is
+    // the one place the library's own warning would never be seen. The number
+    // is saved as-is rather than reallocated — the op's slot is the user's
+    // answer, not ours — but a silent ambiguity is what the linter later calls
+    // an error, so say it here while it is still a rename.
+    const clashing = loadLibrary().filter((t) => t.id !== def.id && t.number === def.number);
+    if (clashing.length > 0) {
+      toast(
+        `Saved as T${def.number}, which "${clashing[0].name}" already uses. ` +
+          `Renumber one in the Tool Library.`,
+        4200,
+      );
+    }
     if (pickerOpen) refreshPicker();
   });
 
@@ -200,6 +224,11 @@ export function buildToolSection(
     state.toolId = undefined;
   };
 
+  // Deliberately NOT an `onFork` row. Every other field here describes the
+  // cutter, so editing one means "this is a different tool"; the T-number
+  // describes which slot it is loaded in, and resolveOpTool never overrides it.
+  // Forking on it made overriding a seeded number cost the op its library link
+  // — and with it the feeds and geometry that link exists to keep in sync.
   const toolNumRow = paramRow(
     doc,
     state,
@@ -209,8 +238,6 @@ export function buildToolSection(
     (v) => {
       state.toolNumber = v;
     },
-    undefined,
-    { onFork: fork },
   );
   const diamRow = paramRow(
     doc,
@@ -358,6 +385,13 @@ export function buildToolSection(
     state.plungeRate = t.plungeRate;
     state.spindleSpeed = t.spindleSpeed;
     state.safeZ = t.safeZ;
+    // The library tool's slot, where it has one. Seeded, not bound: the op owns
+    // its T-number from here, so the row below stays editable and renumbering
+    // this job never writes back to the library.
+    if (typeof t.number === "number") {
+      state.toolNumber = t.number;
+      toolNumRow.setValue(t.number);
+    }
     toolTypeSelect.value = t.toolType;
     diamRow.setValue(t.diameter);
     vAngleRow.setValue(state.vAngle);

@@ -1648,7 +1648,8 @@ button.cbtn.solve {
 /* Two selectors, one rule: the in-dialog warning block is a shared idiom, and a
    sixth copy of the amber literal is exactly the drift `--warn` above is stuck on. */
 .npd-discard-warning,
-.stl-warning {
+.stl-warning,
+.tlib-number-warning {
   font-size: 12px;
   line-height: 1.4;
   color: var(--warn);

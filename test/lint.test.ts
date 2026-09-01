@@ -642,6 +642,73 @@ test("tool-number-collision: a different DIAMETER on one number is caught too", 
   expect(docCodes(doc)).toContain("tool-number-collision");
 });
 
+test("tool-number-collision: the cutter compared is the RESOLVED one, not the inline fallback", () => {
+  // `toolId` wins over the inline fields at post time (resolveOpTool), and the
+  // inline ones are only a fallback the file is free to leave stale. Comparing
+  // them raw let a ⌀3 ball nose hide behind a ⌀6 end-mill fallback on the same
+  // T-number: identical hashes, no finding, and the post emits the ball nose
+  // with the roughing cutter still fitted. That is the exact failure this check
+  // was written for, on the one path its docblock claims to cover.
+  const doc = twoOpDoc({}, {});
+  doc.tools = [
+    {
+      id: "t-bn3",
+      name: "3mm Ball Nose",
+      toolType: "ball-nose",
+      diameter: 3,
+      feedrate: 1000,
+      plungeRate: 300,
+      spindleSpeed: 18000,
+      safeZ: 5,
+    },
+  ];
+  doc.operations[1].toolId = "t-bn3";
+  expect(docCodes(doc)).toContain("tool-number-collision");
+});
+
+test("tool-number-collision: two DISTINCT library tools of the same shape still collide", () => {
+  // Two ⌀6 end mills are not one tool — different stickout, so different length
+  // offsets under the same T-word. The shape hash cannot see that; the ids can.
+  const doc = twoOpDoc({}, {});
+  const mill = {
+    name: "6mm End Mill",
+    toolType: "end-mill" as const,
+    diameter: 6,
+    feedrate: 1000,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+  };
+  doc.tools = [
+    { ...mill, id: "t-a", name: "6mm End Mill (long)" },
+    { ...mill, id: "t-b", name: "6mm End Mill (stub)" },
+  ];
+  doc.operations[0].toolId = "t-a";
+  doc.operations[1].toolId = "t-b";
+  expect(docCodes(doc)).toContain("tool-number-collision");
+});
+
+test("POSITIVE CONTROL: one library tool driving two ops on one number is normal, not a finding", () => {
+  // Guards the id comparison above from firing on the arrangement it exists to
+  // permit: one physical cutter, two passes, no tool change.
+  const doc = twoOpDoc({}, {});
+  doc.tools = [
+    {
+      id: "t-shared",
+      name: "6mm End Mill",
+      toolType: "end-mill",
+      diameter: 6,
+      feedrate: 1000,
+      plungeRate: 300,
+      spindleSpeed: 18000,
+      safeZ: 5,
+    },
+  ];
+  doc.operations[0].toolId = "t-shared";
+  doc.operations[1].toolId = "t-shared";
+  expect(docCodes(doc)).not.toContain("tool-number-collision");
+});
+
 test("POSITIVE CONTROL: two ops sharing one number AND one cutter is normal, not a finding", () => {
   // Without this the assertions above pass just as well for a check that fires
   // on every job with more than one operation.
