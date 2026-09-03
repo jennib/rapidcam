@@ -7,7 +7,12 @@ import { opPatternTargetCount } from "../../cam/patternExpand";
 import { shareReliefImage } from "../../cam/reliefOps";
 import { formatDuration } from "../../cam/timeEstimate";
 import { type CAMOperation, DEFAULTS, resolveOpLaser, startDepthOf } from "../../cam/types";
-import { addPreset, newPresetId, presetKindForOpType } from "../../cam/laserPresets";
+import {
+  addPreset,
+  newPresetId,
+  presetKindForOpType,
+  SAVE_PRESET_TITLE,
+} from "../../cam/laserPresets";
 import { formatFeed, formatLength } from "../../core/units";
 import { promptDialog } from "../modal";
 import { toast } from "../toast";
@@ -397,7 +402,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
    */
   const presetBtn = document.createElement("button");
   presetBtn.className = "tp-icon-btn";
-  presetBtn.title = "Save this toolpath's power, speed and passes as a material preset";
+  presetBtn.title = SAVE_PRESET_TITLE;
   presetBtn.innerHTML =
     `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">` +
     `<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>` +

@@ -31,6 +31,18 @@ const STORAGE_KEY = StorageKeys.laserPresets;
  * job it was tuned for and the picker offers only the matching kind — handing a
  * cut recipe to a score op would suggest a power an order of magnitude too high.
  */
+/**
+ * Tooltip for the "Save as preset…" button, shared because it exists in two
+ * builders — the laser section of the toolpath dialog and the toolpath card —
+ * and they had drifted apart on two words: one said "op's" (a code word that
+ * escaped into user text; the UI says "toolpath" everywhere else) and called the
+ * result a "reusable recipe" (`LaserRecipe` is the internal type; the user-facing
+ * name is "Material preset", per the field label and the manage dialog).
+ * One string, so the two cannot drift again.
+ */
+export const SAVE_PRESET_TITLE =
+  "Save this toolpath's power, speed and passes as a material preset";
+
 export type LaserPresetKind = "cut" | "engrave" | "score";
 
 /**
