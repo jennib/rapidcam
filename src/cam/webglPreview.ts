@@ -1,3 +1,4 @@
+import { captureError } from "../analytics";
 import { type HeightMap, LASER_BURN_DEPTH_MM, type RasterEvent } from "./stockRasterizer";
 import {
   gcodeToWorld,
@@ -599,6 +600,9 @@ const DEFAULT_YAW = Math.PI / 4;
 const DEFAULT_PITCH = Math.atan(1 / Math.sqrt(2)); // ~35.26° isometric
 const DEFAULT_ZOOM = 1.0;
 
+/** Ceiling on the preview's device-pixel ratio. See {@link WebGLPreview.handleResize}. */
+const MAX_PREVIEW_DPR = 2;
+
 /**
  * The overlay message for the 3D preview, or null to show nothing. When the
  * block shows cuts, stay silent. When it doesn't, the message depends on WHY:
@@ -799,6 +803,15 @@ export class WebGLPreview {
   private vbo: WebGLBuffer | null = null;
   private ebo: WebGLBuffer | null = null;
   private heightTex!: WebGLTexture;
+  /**
+   * Dimensions the height texture's storage is allocated at. `texStorage2D` is
+   * immutable, so a grid-size change means a new texture object — but only then,
+   * never per frame. See {@link uploadHeightData}.
+   */
+  private texW = 0;
+  private texH = 0;
+  /** True between `webglcontextlost` and `webglcontextrestored`; every GL call is a no-op then. */
+  private contextLost = false;
   private indexCount = 0;
   private boxProgram!: WebGLProgram;
   private boxVAO: WebGLVertexArrayObject | null = null;
@@ -847,6 +860,14 @@ export class WebGLPreview {
   private rotaryRadius = 0;
   /** Which solid the box VAO currently holds ("flat" box vs cylinder "caps"). */
   private builtMode: "flat" | "cyl" | null = null;
+  /**
+   * The last thing `render()` drew, kept so a context restore can rebuild from it.
+   * A reference, not a copy — the caller owns this height map and the rasterizer
+   * already holds it.
+   */
+  private lastHm: HeightMap | null = null;
+  private lastRotary: RotaryView | null = null;
+  private lastHasToolpaths = false;
 
   // Last rendered height map dimensions (for uniform upload)
   private gridW = 0;
@@ -920,15 +941,19 @@ export class WebGLPreview {
     }
     this.gl = gl;
 
-    this.program = this.buildProgram(VERT, FRAG);
-    this.boxProgram = this.buildProgram(VERT_BOX, FRAG_BOX);
-    this.cylProgram = this.buildProgram(VERT_CYL, FRAG_CYL);
-    this.markerProgram = this.buildProgram(VERT_MARKER, FRAG_MARKER);
-    this.buildMarkerMesh([
-      [0, 1],
-      [3, 1],
-    ]);
-    this.heightTex = this.createHeightTexture();
+    // A driver can tear the context down under memory pressure — reported from a
+    // 144 Hz Android tablet, where the canvas went white mid-simulation and stayed
+    // white while the rest of the app kept working. The browser only *attempts* a
+    // restore if the lost event is cancelled, so without these two listeners that
+    // white rectangle is permanent for the life of the page.
+    this.canvas.addEventListener("webglcontextlost", this.handleContextLost, {
+      signal: this.abortController.signal,
+    });
+    this.canvas.addEventListener("webglcontextrestored", this.handleContextRestored, {
+      signal: this.abortController.signal,
+    });
+
+    this.buildGpuResources();
     this.bindOrbitControls();
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
@@ -939,6 +964,96 @@ export class WebGLPreview {
   public get isDisposed(): boolean {
     return this.disposed;
   }
+
+  /** True while the GPU context is gone. Exposed for tests and callers that poll. */
+  public get isContextLost(): boolean {
+    return this.contextLost;
+  }
+
+  /**
+   * Create every GL object the preview owns. Runs once from the constructor, and
+   * again from {@link handleContextRestored} — where none of the previous objects
+   * exist any more, so this must not assume any of them do.
+   */
+  private buildGpuResources(): void {
+    this.program = this.buildProgram(VERT, FRAG);
+    this.boxProgram = this.buildProgram(VERT_BOX, FRAG_BOX);
+    this.cylProgram = this.buildProgram(VERT_CYL, FRAG_CYL);
+    this.markerProgram = this.buildProgram(VERT_MARKER, FRAG_MARKER);
+    this.buildMarkerMesh([
+      [0, 1],
+      [3, 1],
+    ]);
+    this.heightTex = this.createHeightTexture(1, 1);
+    this.texW = 1;
+    this.texH = 1;
+    // texStorage2D leaves contents undefined, so zero the placeholder: a draw()
+    // between construction and the first render() samples this.
+    const gl = this.gl;
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RED, gl.FLOAT, new Float32Array([0]));
+  }
+
+  /**
+   * The GPU context died. Cancelling the event is what makes the browser try to
+   * give it back; without that the canvas is white for good. Stop the animation
+   * first — its per-frame `draw()` would otherwise spin against a dead context.
+   */
+  private handleContextLost = (e: Event): void => {
+    e.preventDefault();
+    this.contextLost = true;
+    this.pause();
+    this.statusEl.textContent = "3D preview lost the graphics context — restoring…";
+    this.statusEl.style.display = "block";
+    // Reported, not thrown: this is the only signal that says whether a white
+    // preview on a given device is a context loss or something else. `captureError`
+    // dedupes, so a device that loses the context repeatedly still sends one.
+    captureError(new Error("WebGL context lost"), {
+      where: "WebGLPreview",
+      gridW: this.gridW,
+      gridH: this.gridH,
+      canvasW: this.canvas.width,
+      canvasH: this.canvas.height,
+      dpr: window.devicePixelRatio,
+    });
+  };
+
+  /**
+   * The context came back. Every GL object from the old one is gone, so drop the
+   * stale handles before rebuilding — the builders delete what they find, and
+   * deleting an object from a dead context is at best a no-op.
+   *
+   * A loss mid-simulation lands on the finished part rather than resuming the
+   * replay: `render()` is the path that has always rebuilt everything from a
+   * height map, and reusing it beats a second, less-travelled restore path.
+   */
+  private handleContextRestored = (): void => {
+    if (this.disposed) return;
+    this.contextLost = false;
+
+    this.vao = null;
+    this.vbo = null;
+    this.ebo = null;
+    this.indexCount = 0;
+    this.boxVAO = null;
+    this.boxVBO = null;
+    this.boxEBO = null;
+    this.boxIndexCount = 0;
+    this.markerVAO = null;
+    this.markerVBO = null;
+    this.markerEBO = null;
+    this.markerIndexCount = 0;
+    // Forces the solid to rebuild in `render()`; `indexCount = 0` does the same
+    // for the surface mesh.
+    this.builtMode = null;
+
+    this.buildGpuResources();
+    this.handleResize();
+
+    this.statusEl.textContent = "";
+    this.statusEl.style.display = "none";
+    if (this.lastHm) this.render(this.lastHm, this.lastRotary, this.lastHasToolpaths);
+    else this.draw();
+  };
 
   /**
    * Release all GPU resources (programs, shaders, buffers, textures, VAOs),
@@ -1021,6 +1136,13 @@ export class WebGLPreview {
     if (this.disposed) return;
     const gl = this.gl;
     if (!gl) return;
+
+    // Retained even while the context is lost, so the restore has something to
+    // rebuild from — and so a render() that arrives during the gap is not dropped.
+    this.lastHm = hm;
+    this.lastRotary = rotary;
+    this.lastHasToolpaths = hasToolpaths;
+    if (this.contextLost) return;
 
     const mode: "flat" | "cyl" = rotary ? "cyl" : "flat";
     const needsMesh = this.indexCount === 0 || this.gridW !== hm.gridW || this.gridH !== hm.gridH;
@@ -1119,7 +1241,7 @@ export class WebGLPreview {
   }
 
   play(): void {
-    if (this.playing) return;
+    if (this.playing || this.contextLost) return;
     if (this.revealEvents.length === 0 && this.toolSamples.length < 2) return;
     this.playing = true;
     this.lastAnimAt = 0;
@@ -1337,11 +1459,29 @@ export class WebGLPreview {
     this.toolLabelEl.style.display = "block";
   }
 
-  /** Re-upload the height field to the R32F texture. */
+  /**
+   * Write the height field into the R32F texture.
+   *
+   * `texSubImage2D` into storage allocated once — NOT `texImage2D`, which
+   * reallocates. The reveal calls this every animation frame, so `texImage2D` here
+   * meant a fresh GPU allocation per frame (up to 16 MB at `MAX_CELLS`) while
+   * earlier frames were still in flight. That churn is what a mobile driver
+   * answers by dropping the context; see {@link handleContextLost}.
+   */
   private uploadHeightData(data: Float32Array): void {
     const gl = this.gl;
+    const w = this.gridW || 1;
+    const h = this.gridH || 1;
+    if (w !== this.texW || h !== this.texH) {
+      // Immutable storage cannot be resized, so a new grid needs a new texture.
+      // That happens on a `render()` with different stock, never inside the loop.
+      gl.deleteTexture(this.heightTex);
+      this.heightTex = this.createHeightTexture(w, h);
+      this.texW = w;
+      this.texH = h;
+    }
     gl.bindTexture(gl.TEXTURE_2D, this.heightTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, this.gridW, this.gridH, 0, gl.RED, gl.FLOAT, data);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RED, gl.FLOAT, data);
   }
 
   /** Build the marker mesh by revolving a radius profile around the Y axis. */
@@ -1442,7 +1582,13 @@ export class WebGLPreview {
     if (this.disposed) return;
     const w = this.host.clientWidth;
     const h = this.host.clientHeight;
-    const dpr = window.devicePixelRatio || 1;
+    // Capped, not raw. `cssPx × dpr` IS the panel's physical pixel count, so an
+    // uncapped buffer on a 2944×1840 tablet is ~40% larger than on a 2560×1536 one
+    // — real, but a long way from the headline cause of a lost context (that was
+    // per-frame texture churn, see uploadHeightData). Capping is cheap insurance
+    // on a device already short of GPU memory: past 2 the extra samples buy
+    // nothing visible on a smoothly shaded surface.
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_PREVIEW_DPR);
     this.canvas.width = Math.round(w * dpr);
     this.canvas.height = Math.round(h * dpr);
     if (this.gl) {
@@ -1655,12 +1801,19 @@ export class WebGLPreview {
     this.boxIndexCount = idx.length;
   }
 
-  private createHeightTexture(): WebGLTexture {
+  /**
+   * Allocate the height texture's storage at `w`×`h`.
+   *
+   * `texStorage2D` (WebGL 2) allocates once and immutably, which is what lets
+   * {@link uploadHeightData} write with `texSubImage2D` instead of reallocating
+   * the texture on every frame of the reveal. Contents are undefined until
+   * written — every caller writes the full rect immediately after.
+   */
+  private createHeightTexture(w: number, h: number): WebGLTexture {
     const gl = this.gl;
     const tex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    // 1×1 placeholder
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 1, 1, 0, gl.RED, gl.FLOAT, new Float32Array([0]));
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, w, h);
     // Linear filtering smooths the raster's cell steps in BOTH the mesh vertex
     // heights and the shaded normals, so cut walls read as clean slopes instead
     // of a stair-stepped zipper. R32F linear needs OES_texture_float_linear;
@@ -1691,7 +1844,7 @@ export class WebGLPreview {
   }
 
   private draw(): void {
-    if (this.disposed) return;
+    if (this.disposed || this.contextLost) return;
     const gl = this.gl;
     if (!gl || this.indexCount === 0 || this.stockW === 0) return;
 

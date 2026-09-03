@@ -802,6 +802,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   share one definition of the lead-in geometry, so what the preview shows is what
   the tool does.
 
+- **The 3-D preview no longer goes white and stays white during a simulation.**
+  Reported from a Lenovo TB375FC (2944×1840, 144 Hz): the preview turned into a
+  blank rectangle partway through **▶ Simulate** while the rest of the app kept
+  working, and never came back. Three things were wrong, in order of how much they
+  mattered. The reveal re-uploaded the whole height field with `texImage2D`, which
+  *reallocates* the texture rather than writing into it — up to 16 MB of fresh GPU
+  allocation on every animation frame, which is the kind of churn a mobile driver
+  answers by dropping the rendering context; it now allocates once with
+  `texStorage2D` and writes with `texSubImage2D`, and a test pins that twenty
+  frames cause zero reallocations. Nothing listened for the context being dropped,
+  so the browser never even tried to give it back and the canvas stayed blank for
+  the life of the page; the preview now cancels `webglcontextlost` (which is what
+  asks for a restore), stops the animation, reports the loss so a device that does
+  this can be identified, and rebuilds every GPU object on `webglcontextrestored`,
+  landing on the finished part. And the drawing buffer is now capped at 2× device
+  pixel ratio, which on a 3× tablet panel is a smaller buffer for no visible
+  difference on a shaded surface.
+
 ---
 
 ## [1.8.0] — 2026-08-09
