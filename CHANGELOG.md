@@ -8,6 +8,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.9.0] — 2026-09-03
+
+RapidCAM learns to cut in three dimensions. An STL dropped on the canvas is
+rasterised and milled as a relief — roughed, then finished to a cusp you set
+rather than a step-over you guess — and a v-carve inlay posts the pocket and its
+plug as two boards from one toolpath. Underneath both sits a smaller change that
+makes them possible: a cut can finally start below the stock surface, so a
+toolpath can be layered on work an earlier one already did.
+
+Around the machining: designs can be kept in git and merged, with byte-stable
+saves and a visual diff of two versions. Patterns preview as you type them and
+gained hexagonal lattices, panel confinement and mirrored rows. Rigid blocks
+group geometry the solver respects, and now nest. The 3-D preview animates the
+job as it cuts. And three pre-flight checks were added for the ways a valid,
+clean-posting program still ruins a part.
+
 ### Added
 
 - **Simulate the toolpath in the 3-D preview.** A **▶ Simulate** button replays the
@@ -161,24 +177,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   This also covers what the warning cannot: a 1 mm overhang reads 8.7%, below the
   threshold, and colours in regardless.
 
-### Removed
-
-- **Rectangular Array and Circular Array, in favour of the pattern dialogs.**
-  They did the same job and did it worse: an array dropped loose copies into the
-  drawing, where a pattern's copies stay linked to the original. Change the
-  source and a pattern follows it; assign a toolpath to one copy and CAM cuts
-  every copy; re-open the dialog and the numbers are still there to edit. An
-  array gave you none of that, and nothing in the menu said so — the two sat
-  side by side looking like a choice.
-
-  Use **Linear Pattern** in place of Rectangular Array, and **Circular Pattern**
-  in place of Circular Array. Both cover everything the arrays did — Circular
-  Pattern also does partial arcs rather than only full circles — and add a live
-  preview, variables in every field, mirroring, and a gap you can set directly.
-  Copies already made by an array are ordinary geometry and are untouched.
-
-### Added
-
 - **The version-control guide is findable.** It was published and correct and
   nothing linked to it, which for a page you can only reach by already knowing
   its URL is much the same as not having written it. It is now a Help topic
@@ -249,6 +247,301 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   one added to a block stops moving with it, and that two people regenerating
   one pattern keep both sets of instances. Ungrouping something on purpose is
   not reported — coming loose is what was asked for.
+
+- **Explode turns text into curves.** Selecting a text and exploding it now
+  gives you its glyph outlines as editable polylines — the "convert text to
+  curves" step every drawing program has, and which Fusion likewise puts on
+  Explode. It is how you reshape a letterform, weld overlapping script, or keep
+  a design cuttable when you no longer have the font. The outlines are the same
+  ones the cutter already used, so what you get is exactly what would have been
+  machined, counters and all.
+
+- **Save a material preset straight from a toolpath.** A laser toolpath card now
+  has a bookmark button that stores its power, speed and passes as a reusable
+  recipe. This closes the Material Test loop: running one engraves a grid whose
+  squares are labelled with their own settings, and each square *is* a toolpath
+  named to match its label (`P80% F300`) — so you burn the grid, look at the
+  board, find the square that worked, and save the card with that name. The last
+  step used to be reading the numbers off the board and typing them in again.
+
+  It records what the beam **actually ran**: a toolpath on a layer with its own
+  power and speed is saved with the layer's numbers, not the ones sitting unused
+  on the operation.
+
+- **Fillet and chamfer reach two lines that don't meet yet.** They used to
+  require a corner that already existed — two endpoints sitting on top of each
+  other — so a pair of lines that nearly met, or that ran slightly past each
+  other, could not be filleted at all. Hover where they *would* cross and the
+  corner is offered: the legs grow or get trimmed back to the tangent points,
+  whichever is needed.
+
+  **Radius 0 closes the corner outright**, which is AutoCAD's way of joining two
+  lines and how a great many corners get made. The two ends meet and are pinned
+  together with a coincidence, so the join survives being dragged — two lines
+  that merely touch come apart the moment either one moves.
+
+  It offers the corner you can see, not one two metres away: the cursor has to
+  be on the crossing, and each line's near end has to be within a quarter of
+  that line's own length of it. Two long lines crossing at their middles are
+  left alone — which side of each to keep is genuinely ambiguous from one cursor
+  position, which is why AutoCAD asks you to pick each line separately.
+
+- **Select Other: reach the object underneath.** Where a line crosses a circle,
+  a click always took the topmost and repeat clicks never stepped past it, so
+  the one underneath could not be selected there and nothing on the canvas said
+  so. Rest the cursor on overlapping geometry and a small list of everything
+  under it appears; hovering a row highlights that object on the canvas, and
+  clicking picks it. Modelled on Fusion's picker rather than AutoCAD's
+  Shift+Space, because a hidden chord nobody discovers is barely better than no
+  cycling at all — and this is exactly the moment someone is stuck.
+
+  It waits for the cursor to come to rest, so it never flickers up while you are
+  travelling across a busy sketch, it never appears where there is only one
+  thing to pick, and only the Select tool offers it — every other tool is
+  mid-gesture. A plain click is unchanged: it still takes the topmost.
+
+- **Fullscreen mode toggle.** Added a fullscreen button (`⛶`) to the top header
+  bar to toggle the browser into fullscreen mode.
+
+- **Responsive 2-column tool palette on compact viewports.** On browser windows
+  under 850px height, the left drawing tool palette automatically reorganises
+  into an even 2-column CSS Grid. Tools are grouped into balanced pairs
+  (Design Tree toggle + Select, 2D shape tools, Text + Dimension, Measure +
+  Offset), ensuring large, comfortable hit targets without vertical scrolling or
+  squeezing glyph sizes.
+
+- **A Kumiko pattern picker, and Mitsu-kude.** The generator is now *Kumiko
+  Panel* with a **Pattern** dropdown: **Asanoha**, and **Mitsu-kude** (三つ組手) —
+  the bare triangular jigumi, a finished pattern in its own right rather than a
+  half-built asanoha.
+
+  A pattern is now declared as a lattice plus a cell-division rule rather than a
+  routine of its own, so the quantities that decide tool fit, panel density and
+  hub size are derived per pattern instead of being asanoha's numbers reused.
+  Panels saved before this keep their pattern, their entity ids and their
+  toolpath links.
+
+- **Built-in parametric keywords for formulas.** Expressions now resolve a set
+  of built-in keywords evaluated live from the document, alongside user
+  variables: `stock`/`stock_width`/`stock_height` (the material),
+  `sheet_width`/`sheet_height` (the work area), `origin_x`/`origin_y`/
+  `origin_z` (the WCS datum), `pi`/`e`, and — on a rotary job —
+  `stock_diameter`/`stock_length`/`stock_circumference`/`stock_wall`. A serial
+  counter (`counter`/`serial`/`seq`, editable in Settings under Job with a `+1`
+  button and persisted as a top-level `.rcam` `counter` field) stamps a part
+  number or drives spacing per job. A user variable of the same name overrides
+  a built-in.
+
+- **Kumiko asanoha panel generator.** *Insert → Kumiko Panel (Asanoha)* builds
+  the traditional hemp-leaf lattice as geometry you can actually cut: a
+  triangular jigumi with three *ha* (leaves) running from each triangle's centre
+  to its corners — the triakis triangular tiling, where twelve faces meet at
+  every lattice vertex.
+
+  Every face is emitted as a closed opening inset by half the bar width, so
+  `Bar width` is load-bearing geometry rather than a hint: cut the openings as
+  through inside-profiles and the wood left standing *is* the lattice, from a
+  single board. Openings are keyed by lattice coordinate, so a cell keeps its
+  id — and any CAM op or dimension on it — across a pitch change.
+
+  The suggested cutter is sized from a whole interior opening rather than the
+  tightest cell on the panel, because the border clip always leaves scraps and
+  one of those would otherwise drag every opening down to a sub-millimetre bit.
+  Scraps too narrow for that cutter are left as solid wood and reported, which
+  is what a real kumiko border looks like anyway.
+
+- **Import an STL and carve it: 3-D relief milling.** A mesh dropped into
+  RapidCAM is rasterised to a height field and cut as a relief — a roughing pass
+  that clears the bulk in steps, then a finishing pass that follows the surface.
+  The finish is sized by the *cusp* it leaves rather than by a step-over guess,
+  so the number you set is the surface you get, and the steep walls a raster
+  finish smears are picked up by a separate contour pass. Roughing and finishing
+  share one stock model, so the finish only cuts where material is actually
+  left, and a rest pass credits only what the previous cutter could reach. An
+  STL that is not relief-shaped — a solid that would simply become a rectangular
+  plinth — is flagged before you cut it.
+
+- **V-carve inlay: one toolpath, two boards.** A V-carve inlay is a V-pocket in
+  board A and the same design in board B with the field cleared away, so it
+  stands proud on V-shaped flanks to be sawn off and glued into the pocket.
+  Setting that up by hand means mirroring the design, working out a glue gap and
+  keeping two programs in step. It is now one operation that posts both boards as
+  two files in a zip. The plug is mirrored for you — unmirrored it is the
+  wrong-handed part and will not seat — and the glue gap is a single number that
+  falls out of the V-bit's own geometry rather than being guessed.
+
+- **A cut can start below the stock surface.** Every operation used to measure Z
+  from the top of the stock, so there was no way to machine into material a
+  previous toolpath had already removed: v-carved text on a 3mm pocket floor
+  produced a valid program whose every move sat in air. **Start depth** is
+  absolute, measured down from the stock top exactly as Depth is, so the
+  operation removes the slab between the two — the Carbide Create and Fusion
+  convention. A **↓ pocket floor** button fills in the floor an earlier toolpath
+  left and names where the number came from, and pre-flight catches a start
+  that is too shallow (cutting air) or too deep (plunging into solid stock).
+
+- **Type an exact size instead of clicking it — Type to Draw.** Every drawing
+  tool now takes typed dimensions as you draw: length and angle for a line,
+  width and height for a rectangle, a radius for a circle. Polyline takes them
+  per segment and re-arms after each vertex, so a whole exact profile is typed
+  without a single measured click. Enter on empty fields finishes the shape and
+  Backspace on empty fields steps back a vertex, so the keyboard never traps you.
+
+- **Tool numbers live in the tool library.** Each tool carries its own T-number,
+  which seeds the toolpath that loads it, so a program calls the cutter you
+  actually meant. Pre-flight compares the *resolved* cutter rather than the
+  fallback fields a file may leave stale — two different tools sharing one
+  T-number is caught even when their inline diameters happen to match, and two
+  library tools of identical geometry are treated as the different physical
+  tools they are.
+
+- **Tapered ball-nose cutters are a real tool type.** They used to be entered as
+  an end mill with a note. They now carry their taper and tip diameter, so reach,
+  cusp and the 3-D preview all reflect the cutter actually in the spindle.
+
+- **A warning when an outside profile would cut through the part beside it.** An
+  outside profile cuts with the tool *beside* the part, so it destroys material a
+  full tool diameter past the line you drew. Nest two parts closer than that and
+  cutting the first machines the edge off the second — both toolpaths valid, the
+  program posting clean, the preview looking right, and the loss visible only on
+  the finished parts. Pre-flight now measures the swept band from the same
+  geometry the emitter cuts, names the clearance the neighbour needs against the
+  clearance it has, and highlights both shapes on the canvas.
+
+### Changed
+
+- **A dimension can start anywhere on an object, not only at its midpoint.**
+  Clicking a line or a rectangle's side used to commit on the spot to
+  dimensioning that whole edge's *length*, so the only way to start a dimension
+  **from** it was to hit one of its point hotspots — its ends, its corners, or
+  its midpoint. The midpoint is the one anybody aims for, so every line-to-line
+  dimension started at the same point: place three of them and all three stacked
+  on top of each other, with no way to pull them apart, because moving a
+  dimension slides its shaft and never its anchor.
+
+  Now a click on any object's body is a point **on that object, where you
+  clicked** — AutoCAD's "nearest" object snap. It works the same everywhere: a
+  line, any side of a rectangle, image or the stock, any segment of a polyline,
+  anywhere on a circle or arc's rim, and anywhere along a Bézier curve (whose
+  only named points were its four control handles, two of which are not even on
+  the curve). Click one object anywhere, click the second anywhere, place.
+
+  An edge's own length is still one gesture: **click that edge, then click it
+  again.** It is measured between the edge's real end points, so it drives them
+  as before.
+
+  Dragging a horizontal or vertical dimension now also slides its edge anchors
+  along their edges — but only along the axis the dimension does not measure, so
+  dragging an annotation can never change what it reports. Anchors on real
+  points (a line's ends, a rectangle's corners, a circle's centre) stay welded
+  to them, and a midpoint anchor is still written the old way, so existing files
+  load unchanged.
+
+- **Each pair of dimension picks now resolves the way Fusion, SolidWorks and
+  AutoCAD resolve it.**
+
+  | You pick | You get |
+  | --- | --- |
+  | two points | distance, Δx or Δy — chosen by which way you drag |
+  | a point and an edge | the **perpendicular distance** to that edge |
+  | two parallel edges | the gap between them, sitting where you clicked |
+  | two crossing edges | the **angle** between them |
+  | one edge, then open space | that edge's own length (**Tab** for a line's angle from horizontal) |
+  | a circle | its **diameter** (**Tab** for radius) |
+  | an arc | its radius (**Tab** for diameter, then arc length) |
+
+  A **full circle now defaults to its diameter**, as it does in Fusion and
+  SolidWorks — and it is the number a machinist wants for a hole. An arc still
+  defaults to its radius, also as both do.
+
+  **Selecting a circle is no longer a dead end.** It used to commit the tool to
+  a radius on the spot, with Escape the only way out, so a circle could not be
+  one end of a distance unless you hit its exact centre hotspot. A second pick
+  now measures from that circle's centre — the same hole that made every line
+  dimension start at a midpoint, left behind for circles.
+
+  **The dimension you are about to place is previewed**, with its live value,
+  from the moment you pick the first thing — the way Fusion and SolidWorks do
+  it. Until now the tool drew a bare rubber-band line, so nothing told you that
+  clicking open space finishes the dimension, or what the number would be.
+
+  A point and a line is a new **point-to-line** dimension, drawn as one straight
+  run from the point to its foot on the line. It replaces two wrong answers.
+  Asked for Δx against a horizontal line, the old dimension reported the
+  sideways gap to *wherever along the line* the click landed — not a property of
+  the geometry at all: click the same line 10 mm further along and it reads
+  10 mm more with nothing having moved, and as a driving dimension it would then
+  move the part to satisfy it. Asked for an aligned distance against a diagonal
+  line, it drew as three segments — a witness line off the point, a shaft
+  offset sideways, a witness line back — which read as a kinked line rather
+  than a measurement.
+
+  Two crossing edges likewise had no honest distance between them (that needs a
+  corner); they have an angle, and now report it.
+
+  **Shift-click to re-target a dimension onto a second edge is gone**, and no
+  longer needed: it existed only because the first click consumed both of a
+  dimension's ends at once. Both operands are now picked before you place.
+
+- **Dimensions are drawn to a drafting standard.** Witness lines now start a
+  small gap off the geometry (AutoCAD's DIMEXO) and run a little past the
+  dimension line (DIMEXE), so the annotation and the part read as separate
+  things. When a span is too narrow to hold its arrowheads they flip to the
+  OUTSIDE pointing in, with the dimension line growing a stub to carry them —
+  previously the two heads met in the middle and a small dimension rendered as
+  a solid blob with no visible span.
+
+- **Keychain Tag example dynamically grows with text.** The bundled example is
+  now fully parametric with dual driving horizontal margins ($11.35\text{ mm}$
+  between hole and text, and $11.35\text{ mm}$ between text and outer edge) and
+  vertical center alignment. Modifying the text string or changing its font size
+  automatically expands the outer tag rectangle while keeping the name
+  centered.
+
+- **The Text tool places first, then edits.** It no longer asks you to fill in a
+  dialog and then click the canvas to "stamp" the result. Now the first canvas
+  click sets where the text goes, the Place Text dialog docks to the side, and
+  the glyph outlines preview live on the canvas as you type and change the font,
+  height or angle — the Fusion / SolidWorks / LightBurn flow. Clicking the
+  canvas again while the dialog is open moves the anchor; Place commits, and
+  Cancel or Escape drops it.
+
+- **The Kumiko panel now reports what it costs to cut.** Its only guard was a
+  ceiling on how many openings a document can hold, which says nothing about
+  whether the result is machinable: 800 openings sits comfortably under that
+  cap and is still 12.6 m of through-profiling on a ⌀1.2 mm bit.
+
+  The summary note now carries the profile length the machine actually has to
+  run, and a cutter under ⌀2 mm over that distance gets called out as a
+  broken-tool risk — with the fix, which is counter-intuitive: *thinning* the
+  bars widens the openings and lets a bigger cutter in. Reported rather than
+  refused, because how long a job may run is the operator's call.
+
+- **The v-carve depth field is now called "Flat depth", and says what it does.**
+  A v-carve reads that number as a *floor* the carve bottoms out on, with 0
+  meaning no floor at all — the opposite of what the same field means for every
+  other toolpath type. It was labelled "Depth (mm)" and explained nowhere, while
+  the default arrived already floored at 3mm. The in-app help was worse than
+  silent: it described enabling a "Flat Depth" control and a flat-endmill
+  clearing pass, neither of which has ever existed. The field is now named for
+  what it is, the help describes the cut that actually happens, and the value
+  that turns the floor off appears in the UI.
+
+### Removed
+
+- **Rectangular Array and Circular Array, in favour of the pattern dialogs.**
+  They did the same job and did it worse: an array dropped loose copies into the
+  drawing, where a pattern's copies stay linked to the original. Change the
+  source and a pattern follows it; assign a toolpath to one copy and CAM cuts
+  every copy; re-open the dialog and the numbers are still there to edit. An
+  array gave you none of that, and nothing in the menu said so — the two sat
+  side by side looking like a choice.
+
+  Use **Linear Pattern** in place of Rectangular Array, and **Circular Pattern**
+  in place of Circular Array. Both cover everything the arrays did — Circular
+  Pattern also does partial arcs rather than only full circles — and add a live
+  preview, variables in every field, mirroring, and a gap you can set directly.
+  Copies already made by an array are ordinary geometry and are untouched.
 
 ### Fixed
 
@@ -431,192 +724,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   all, and both still told the user the one thing that had just stopped being
   true.
 
-### Added
-
-- **Explode turns text into curves.** Selecting a text and exploding it now
-  gives you its glyph outlines as editable polylines — the "convert text to
-  curves" step every drawing program has, and which Fusion likewise puts on
-  Explode. It is how you reshape a letterform, weld overlapping script, or keep
-  a design cuttable when you no longer have the font. The outlines are the same
-  ones the cutter already used, so what you get is exactly what would have been
-  machined, counters and all.
-
-- **Save a material preset straight from a toolpath.** A laser toolpath card now
-  has a bookmark button that stores its power, speed and passes as a reusable
-  recipe. This closes the Material Test loop: running one engraves a grid whose
-  squares are labelled with their own settings, and each square *is* a toolpath
-  named to match its label (`P80% F300`) — so you burn the grid, look at the
-  board, find the square that worked, and save the card with that name. The last
-  step used to be reading the numbers off the board and typing them in again.
-
-  It records what the beam **actually ran**: a toolpath on a layer with its own
-  power and speed is saved with the layer's numbers, not the ones sitting unused
-  on the operation.
-
-- **Fillet and chamfer reach two lines that don't meet yet.** They used to
-  require a corner that already existed — two endpoints sitting on top of each
-  other — so a pair of lines that nearly met, or that ran slightly past each
-  other, could not be filleted at all. Hover where they *would* cross and the
-  corner is offered: the legs grow or get trimmed back to the tangent points,
-  whichever is needed.
-
-  **Radius 0 closes the corner outright**, which is AutoCAD's way of joining two
-  lines and how a great many corners get made. The two ends meet and are pinned
-  together with a coincidence, so the join survives being dragged — two lines
-  that merely touch come apart the moment either one moves.
-
-  It offers the corner you can see, not one two metres away: the cursor has to
-  be on the crossing, and each line's near end has to be within a quarter of
-  that line's own length of it. Two long lines crossing at their middles are
-  left alone — which side of each to keep is genuinely ambiguous from one cursor
-  position, which is why AutoCAD asks you to pick each line separately.
-
-- **Select Other: reach the object underneath.** Where a line crosses a circle,
-  a click always took the topmost and repeat clicks never stepped past it, so
-  the one underneath could not be selected there and nothing on the canvas said
-  so. Rest the cursor on overlapping geometry and a small list of everything
-  under it appears; hovering a row highlights that object on the canvas, and
-  clicking picks it. Modelled on Fusion's picker rather than AutoCAD's
-  Shift+Space, because a hidden chord nobody discovers is barely better than no
-  cycling at all — and this is exactly the moment someone is stuck.
-
-  It waits for the cursor to come to rest, so it never flickers up while you are
-  travelling across a busy sketch, it never appears where there is only one
-  thing to pick, and only the Select tool offers it — every other tool is
-  mid-gesture. A plain click is unchanged: it still takes the topmost.
-
-- **Fullscreen mode toggle.** Added a fullscreen button (`⛶`) to the top header
-  bar to toggle the browser into fullscreen mode.
-
-- **Responsive 2-column tool palette on compact viewports.** On browser windows
-  under 850px height, the left drawing tool palette automatically reorganises
-  into an even 2-column CSS Grid. Tools are grouped into balanced pairs
-  (Design Tree toggle + Select, 2D shape tools, Text + Dimension, Measure +
-  Offset), ensuring large, comfortable hit targets without vertical scrolling or
-  squeezing glyph sizes.
-
-- **A Kumiko pattern picker, and Mitsu-kude.** The generator is now *Kumiko
-  Panel* with a **Pattern** dropdown: **Asanoha**, and **Mitsu-kude** (三つ組手) —
-  the bare triangular jigumi, a finished pattern in its own right rather than a
-  half-built asanoha.
-
-  A pattern is now declared as a lattice plus a cell-division rule rather than a
-  routine of its own, so the quantities that decide tool fit, panel density and
-  hub size are derived per pattern instead of being asanoha's numbers reused.
-  Panels saved before this keep their pattern, their entity ids and their
-  toolpath links.
-
-- **Built-in parametric keywords for formulas.** Expressions now resolve a set
-  of built-in keywords evaluated live from the document, alongside user
-  variables: `stock`/`stock_width`/`stock_height` (the material),
-  `sheet_width`/`sheet_height` (the work area), `origin_x`/`origin_y`/
-  `origin_z` (the WCS datum), `pi`/`e`, and — on a rotary job —
-  `stock_diameter`/`stock_length`/`stock_circumference`/`stock_wall`. A serial
-  counter (`counter`/`serial`/`seq`, editable in Settings under Job with a `+1`
-  button and persisted as a top-level `.rcam` `counter` field) stamps a part
-  number or drives spacing per job. A user variable of the same name overrides
-  a built-in.
-
-### Changed
-
-- **A dimension can start anywhere on an object, not only at its midpoint.**
-  Clicking a line or a rectangle's side used to commit on the spot to
-  dimensioning that whole edge's *length*, so the only way to start a dimension
-  **from** it was to hit one of its point hotspots — its ends, its corners, or
-  its midpoint. The midpoint is the one anybody aims for, so every line-to-line
-  dimension started at the same point: place three of them and all three stacked
-  on top of each other, with no way to pull them apart, because moving a
-  dimension slides its shaft and never its anchor.
-
-  Now a click on any object's body is a point **on that object, where you
-  clicked** — AutoCAD's "nearest" object snap. It works the same everywhere: a
-  line, any side of a rectangle, image or the stock, any segment of a polyline,
-  anywhere on a circle or arc's rim, and anywhere along a Bézier curve (whose
-  only named points were its four control handles, two of which are not even on
-  the curve). Click one object anywhere, click the second anywhere, place.
-
-  An edge's own length is still one gesture: **click that edge, then click it
-  again.** It is measured between the edge's real end points, so it drives them
-  as before.
-
-  Dragging a horizontal or vertical dimension now also slides its edge anchors
-  along their edges — but only along the axis the dimension does not measure, so
-  dragging an annotation can never change what it reports. Anchors on real
-  points (a line's ends, a rectangle's corners, a circle's centre) stay welded
-  to them, and a midpoint anchor is still written the old way, so existing files
-  load unchanged.
-
-- **Each pair of dimension picks now resolves the way Fusion, SolidWorks and
-  AutoCAD resolve it.**
-
-  | You pick | You get |
-  | --- | --- |
-  | two points | distance, Δx or Δy — chosen by which way you drag |
-  | a point and an edge | the **perpendicular distance** to that edge |
-  | two parallel edges | the gap between them, sitting where you clicked |
-  | two crossing edges | the **angle** between them |
-  | one edge, then open space | that edge's own length (**Tab** for a line's angle from horizontal) |
-  | a circle | its **diameter** (**Tab** for radius) |
-  | an arc | its radius (**Tab** for diameter, then arc length) |
-
-  A **full circle now defaults to its diameter**, as it does in Fusion and
-  SolidWorks — and it is the number a machinist wants for a hole. An arc still
-  defaults to its radius, also as both do.
-
-  **Selecting a circle is no longer a dead end.** It used to commit the tool to
-  a radius on the spot, with Escape the only way out, so a circle could not be
-  one end of a distance unless you hit its exact centre hotspot. A second pick
-  now measures from that circle's centre — the same hole that made every line
-  dimension start at a midpoint, left behind for circles.
-
-  **The dimension you are about to place is previewed**, with its live value,
-  from the moment you pick the first thing — the way Fusion and SolidWorks do
-  it. Until now the tool drew a bare rubber-band line, so nothing told you that
-  clicking open space finishes the dimension, or what the number would be.
-
-  A point and a line is a new **point-to-line** dimension, drawn as one straight
-  run from the point to its foot on the line. It replaces two wrong answers.
-  Asked for Δx against a horizontal line, the old dimension reported the
-  sideways gap to *wherever along the line* the click landed — not a property of
-  the geometry at all: click the same line 10 mm further along and it reads
-  10 mm more with nothing having moved, and as a driving dimension it would then
-  move the part to satisfy it. Asked for an aligned distance against a diagonal
-  line, it drew as three segments — a witness line off the point, a shaft
-  offset sideways, a witness line back — which read as a kinked line rather
-  than a measurement.
-
-  Two crossing edges likewise had no honest distance between them (that needs a
-  corner); they have an angle, and now report it.
-
-  **Shift-click to re-target a dimension onto a second edge is gone**, and no
-  longer needed: it existed only because the first click consumed both of a
-  dimension's ends at once. Both operands are now picked before you place.
-
-- **Dimensions are drawn to a drafting standard.** Witness lines now start a
-  small gap off the geometry (AutoCAD's DIMEXO) and run a little past the
-  dimension line (DIMEXE), so the annotation and the part read as separate
-  things. When a span is too narrow to hold its arrowheads they flip to the
-  OUTSIDE pointing in, with the dimension line growing a stub to carry them —
-  previously the two heads met in the middle and a small dimension rendered as
-  a solid blob with no visible span.
-
-- **Keychain Tag example dynamically grows with text.** The bundled example is
-  now fully parametric with dual driving horizontal margins ($11.35\text{ mm}$
-  between hole and text, and $11.35\text{ mm}$ between text and outer edge) and
-  vertical center alignment. Modifying the text string or changing its font size
-  automatically expands the outer tag rectangle while keeping the name
-  centered.
-
-- **The Text tool places first, then edits.** It no longer asks you to fill in a
-  dialog and then click the canvas to "stamp" the result. Now the first canvas
-  click sets where the text goes, the Place Text dialog docks to the side, and
-  the glyph outlines preview live on the canvas as you type and change the font,
-  height or angle — the Fusion / SolidWorks / LightBurn flow. Clicking the
-  canvas again while the dialog is open moves the anchor; Place commits, and
-  Cancel or Escape drops it.
-
-### Fixed
-
 - **A file this version can't fully read now loses only the parts it can't
   read — never the whole document.** `File → Open` doesn't validate against the
   schema, so a hand-written or AI-authored `.rcam` with a typo, or one from a
@@ -728,21 +835,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   by 12px. Titles now stay on one line and ellipsize, with the full text on
   hover, so any long generator or feature name is safe.
 
-### Changed
-
-- **The Kumiko panel now reports what it costs to cut.** Its only guard was a
-  ceiling on how many openings a document can hold, which says nothing about
-  whether the result is machinable: 800 openings sits comfortably under that
-  cap and is still 12.6 m of through-profiling on a ⌀1.2 mm bit.
-
-  The summary note now carries the profile length the machine actually has to
-  run, and a cutter under ⌀2 mm over that distance gets called out as a
-  broken-tool risk — with the fix, which is counter-intuitive: *thinning* the
-  bars widens the openings and lets a bigger cutter in. Reported rather than
-  refused, because how long a job may run is the operator's call.
-
-### Fixed
-
 - **Generator dialogs ignored the document's units.** Every parameter field read
   and wrote raw millimetres, so an inch project showed `200` for a 7.874" panel,
   the range hints beside them were mm, and generator notes quoted mm at a user
@@ -763,28 +855,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Editing one field also no longer rewrites the others: a field left untouched
   commits the value it already had, rather than a re-parse of its own rounded
   display text (160 mm → "6.299" in → 159.9946 mm).
-
-### Added
-
-- **Kumiko asanoha panel generator.** *Insert → Kumiko Panel (Asanoha)* builds
-  the traditional hemp-leaf lattice as geometry you can actually cut: a
-  triangular jigumi with three *ha* (leaves) running from each triangle's centre
-  to its corners — the triakis triangular tiling, where twelve faces meet at
-  every lattice vertex.
-
-  Every face is emitted as a closed opening inset by half the bar width, so
-  `Bar width` is load-bearing geometry rather than a hint: cut the openings as
-  through inside-profiles and the wood left standing *is* the lattice, from a
-  single board. Openings are keyed by lattice coordinate, so a cell keeps its
-  id — and any CAM op or dimension on it — across a pitch change.
-
-  The suggested cutter is sized from a whole interior opening rather than the
-  tightest cell on the panel, because the border clip always leaves scraps and
-  one of those would otherwise drag every opening down to a sub-millimetre bit.
-  Scraps too narrow for that cutter are left as solid wood and reported, which
-  is what a real kumiko border looks like anyway.
-
-### Fixed
 
 - **The 3-D preview no longer ripples on V-bit cuts.** The stock preview used to
   draw a moving tool by stamping its shape at intervals along the path, leaving a
@@ -821,6 +891,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   difference on a shaded surface.
 
 ---
+
+- **A profile lead-in no longer swings into the part.** The lead took its side
+  from the toolpath's inside/outside setting alone, which is only correct when
+  the lap runs clockwise — and the default runs counter-clockwise, where that
+  normal points straight at the part. On the enclosure-lid example the lead
+  rapided into the finished lid's own top edge and a 6mm cutter took a 3mm bite
+  out of it before the lap began. The side is now read from the prepared path's
+  winding, so the lead always lands in waste, and the 3-D preview — which was
+  worse than the program, gouging in all three cut directions — follows the same
+  rule. Adding a lead no longer silently disables the ramped entry.
+
+- **Trimming against a rounded or dogboned rectangle uses the corner it actually
+  has.** A shaped rectangle presented its *square* corners when it was used as
+  the cutting edge, so a line trimmed against a 20mm rounded corner stopped
+  6.8mm short of the arc it should have met, and a line crossing only the space
+  the rounding removed was cut in two by a rectangle it never touches. Trimming
+  a shaped rectangle already followed its true outline; being trimmed *by* one
+  now does too.
 
 ## [1.8.0] — 2026-08-09
 
