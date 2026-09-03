@@ -55,7 +55,8 @@ test("a v-carve started on a pocket floor cuts into it", async ({ page }) => {
   await page.locator("button.cam-add-btn", { hasText: "Add Toolpath" }).click();
   dlg = pageDialog(page);
   await dlg.locator('[data-testid="op-type-select"]').selectOption("vcarve");
-  await fieldIn(dlg, /^Depth \(mm\)/).fill("-6");
+  // A v-carve relabels this row: the field is the carve's FLOOR, not its depth.
+  await fieldIn(dlg, /^Flat depth \(mm/).fill("-6");
 
   const startRow = dlg.locator(FINISH_FIELD).filter({ hasText: /^Start depth \(mm\)/ });
   await expect(startRow).toBeVisible();
