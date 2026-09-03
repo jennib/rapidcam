@@ -117,16 +117,17 @@ test("the Simulate button animates the tool marker without page errors", async (
   await expect(focusSel).toBeVisible();
   await expect(focusSel.locator("option")).toHaveCount(2); // All + the one engrave op
 
-  // Let a few animation frames render so the marker draw path is exercised.
-  await page.waitForTimeout(800);
+  // Pause promptly so the (finite) reveal can't complete under us while we take
+  // the screenshot and exercise the remaining controls.
+  await btn.click();
+  await expect(btn).toHaveText("▶ Resume");
 
   const shot = join(OUT, `toolpath-animation-${TAG}.png`);
   await host.screenshot({ path: shot });
 
-  // Pause → Resume, then exit via the stop button back to the full preview.
+  // Resume, then exit via the stop button back to the full preview.
   await btn.click();
-  await expect(btn).toHaveText("▶ Resume");
-
+  await expect(btn).toHaveText("⏸ Pause");
   const stop = host.locator(".webgl-stop-btn");
   await expect(stop).toBeVisible();
   await stop.click();

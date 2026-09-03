@@ -15,9 +15,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the stock is carved away progressively. The reveal replays the rasterizer's own
   ordered cut list — not a second simulation — so the final frame is, by
   construction, the same surface the static preview shows (a test pins that:
-  replaying the recorded cuts reproduces the raster bit-for-bit). The cutter is
-  drawn as the actual tool — a flat end mill, ball nose, V-bit or drill at its
-  true size, with a lit shank.
+  replaying the recorded cuts reproduces the raster). Long straight passes are
+  split into short spans so the cut grows continuously instead of popping a whole
+  profile side in at once. The cutter is drawn as the actual tool — a flat end
+  mill, ball nose, V-bit or drill at its true size, with a lit shank.
 
 - **Isolate a single toolpath in the 3-D preview.** A scope selector (top-right
   of the 3-D pane) shows the stock up to any chosen toolpath, and **▶ Simulate**

@@ -1254,19 +1254,32 @@ function makeSegFn(
   offY: number,
 ): SegFn {
   const env = makeEnvelope(op, surfaceT, isLaser);
+  // Split long sweeps into ~1mm chunks when recording the reveal timeline, so a
+  // profile side cuts progressively instead of popping in whole. The chunks tile
+  // the segment exactly, so replaying them is the same swept volume up to
+  // floating-point rounding at the chunk boundaries.
+  const SWEEP_CHUNK_MM = 1;
   return (p0, p1, depth) => {
     if (activeRecorder) {
-      const a = { x: p0.x, y: p0.y };
-      const b = { x: p1.x, y: p1.y };
-      activeRecorder.push({
-        kind: "sweep",
-        apply: (d2) => sweepSegment(d2, w, h, env, a, b, depth, offX, offY),
-        x0: p0.x,
-        y0: p0.y,
-        x1: p1.x,
-        y1: p1.y,
-        tip: depth,
-      });
+      const len = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      const steps = Math.max(1, Math.ceil(len / SWEEP_CHUNK_MM));
+      const vx = p1.x - p0.x;
+      const vy = p1.y - p0.y;
+      for (let i = 0; i < steps; i++) {
+        const t0 = i / steps;
+        const t1 = (i + 1) / steps;
+        const a = { x: p0.x + vx * t0, y: p0.y + vy * t0 };
+        const b = { x: p0.x + vx * t1, y: p0.y + vy * t1 };
+        activeRecorder.push({
+          kind: "sweep",
+          apply: (d2) => sweepSegment(d2, w, h, env, a, b, depth, offX, offY),
+          x0: a.x,
+          y0: a.y,
+          x1: b.x,
+          y1: b.y,
+          tip: depth,
+        });
+      }
     }
     sweepSegment(data, w, h, env, p0, p1, depth, offX, offY);
   };

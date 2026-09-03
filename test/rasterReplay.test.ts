@@ -25,11 +25,25 @@ const baseOp = (over: Partial<CAMOperation>): CAMOperation => ({
 
 /**
  * The B2 guard: recording the rasterizer's ordered events and replaying them
- * into a fresh grid must reproduce the one-shot raster bit-for-bit. If this ever
- * fails, the animation reveal would end on a different surface than the static
- * preview — the exact "preview disagrees with the program" bug the rasterizer
- * exists to prevent.
+ * into a fresh grid must reproduce the one-shot raster. If this ever fails, the
+ * animation reveal would end on a different surface than the static preview —
+ * the exact "preview disagrees with the program" bug the rasterizer exists to
+ * prevent.
+ *
+ * The comparison is exact for the recording path (recording must not change the
+ * raster) and to within float rounding for the replay path: long sweeps are
+ * sub-divided into ~1mm chunks for the reveal, so the replay re-derives each
+ * cell's height through a different float path than the one-shot sweep. One
+ * ulp of rounding in a squared distance is at most a micron of height even for
+ * a ball-nose's square-root profile, so 1e-3 mm (250× finer than a raster cell)
+ * cleanly separates rounding noise from a real divergence.
  */
+function maxAbsDiff(a: Float32Array, b: Float32Array): number {
+  let m = 0;
+  for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i]));
+  return m;
+}
+
 function assertReplayMatches(ops: CAMOperation[], doc: CADDocument): void {
   const events: RasterEvent[] = [];
   const oneShot = rasterizeStock(ops, doc);
@@ -48,7 +62,7 @@ function assertReplayMatches(ops: CAMOperation[], doc: CADDocument): void {
 
   // Recording must not change the raster, and replaying must reproduce it.
   expect(Array.from(recorded.data)).toEqual(Array.from(oneShot.data));
-  expect(Array.from(replayed)).toEqual(Array.from(oneShot.data));
+  expect(maxAbsDiff(replayed, oneShot.data)).toBeLessThan(1e-3);
 }
 
 test("replay reproduces sweeps and point stamps (pocket, profile, drill)", () => {
@@ -102,4 +116,34 @@ test("replay reproduces the chamfer pass (which builds its own sweep and stamp)"
     depth: -4,
   });
   assertReplayMatches([op], doc);
+});
+
+test("replay reproduces a ball-nose profile (non-linear depth profile)", () => {
+  const doc = new CADDocument({ width: 120, height: 80 });
+  doc.stockThickness = 10;
+  const rect = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 100, y: 60 })); // long sides → subdivided
+  const op = baseOp({
+    id: "bn",
+    type: "profile",
+    toolType: "ball-nose",
+    diameter: 6,
+    entityIds: [rect.id],
+    depth: -3,
+  });
+  assertReplayMatches([op], doc);
+});
+
+test("a long profile side is subdivided into ~1mm chunks for the reveal", () => {
+  const doc = new CADDocument({ width: 120, height: 80 });
+  doc.stockThickness = 10;
+  const rect = doc.add(new RectEntity({ x: 10, y: 10 }, { x: 110, y: 50 })); // 100×40mm rect
+  const op = baseOp({ id: "p", type: "profile", entityIds: [rect.id], depth: -3 });
+
+  const events: RasterEvent[] = [];
+  rasterizeStock([op], doc, events);
+
+  // The 100mm sides split into ~1mm chunks, so the sweep count far exceeds the
+  // four raw rectangle sides — the reveal would otherwise pop each side in whole.
+  const sweeps = events.filter((e) => e.kind === "sweep");
+  expect(sweeps.length).toBeGreaterThan(100);
 });
