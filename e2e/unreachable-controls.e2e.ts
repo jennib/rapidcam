@@ -291,6 +291,35 @@ test("the Add Toolpath dialog fits the tapered ball-nose's extra tip field", asy
   expect(await unreachableControls(page)).toEqual([]);
 });
 
+test("the Add Toolpath dialog fits the V-carve depth row's longer label", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  // Same reason as above: no crowding, because that switches to a laser and a
+  // laser dialog has no Cut section at all.
+
+  await page.evaluate(() => {
+    const doc = (
+      window as unknown as {
+        __app: { doc: { entities: { selected: boolean }[]; emitChange: () => void } };
+      }
+    ).__app.doc;
+    for (const e of doc.entities) e.selected = true;
+    doc.emitChange();
+    (document.querySelector(".cam-add-btn") as HTMLElement | null)?.click();
+  });
+
+  await expect(page.locator(".tp-dialog")).toBeVisible();
+  // A v-carve reads Depth as a FLOOR, so the row relabels itself to say so and
+  // to carry the 0 that turns the floor off. That label is half again as long as
+  // any other in the section, and it shares its row with the input, the ƒx badge
+  // and the "⊥ stock" button — none of which a DOM test can see get pushed out.
+  await page.locator('[data-testid="op-type-select"]').selectOption("vcarve");
+  const label = page.locator(".tp-field label", { hasText: /^Flat depth/ });
+  await expect(label).toBeVisible();
+  expect((await label.boundingBox())?.width ?? 0).toBeGreaterThan(0);
+  expect(await unreachableControls(page)).toEqual([]);
+});
+
 test("Delete Layer stays clickable — it is the control that was pushed out", async ({ page }) => {
   await page.goto(APP_URL);
   await waitForApp(page);

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test } from "vitest";
+import { CAM_TERMS, VCARVE_FLAT_DEPTH_LABEL } from "../src/cam/camTerms";
 import type { CAMOperation } from "../src/cam/types";
 import { registerEmbeddedImage } from "../src/core/imageManager";
 import { CADDocument } from "../src/model/document";
@@ -55,6 +56,22 @@ function row(dialog: HTMLElement, label: string): HTMLElement {
   return found as HTMLElement;
 }
 
+/**
+ * The Depth row, located by the "⊥ stock" button that only it carries —
+ * `row()` matches on the label, which is precisely what this row changes.
+ */
+function depthRowOf(dialog: HTMLElement): HTMLElement {
+  const btn = [...dialog.querySelectorAll("button.cbtn")].find((b) =>
+    b.textContent?.includes("⊥ stock"),
+  );
+  const field = btn?.closest(".tp-field");
+  if (!field) throw new Error("no Depth row (the '⊥ stock' button is gone)");
+  return field as HTMLElement;
+}
+
+const depthLabelText = (dialog: HTMLElement): string =>
+  depthRowOf(dialog).querySelector("label")?.textContent ?? "";
+
 /** happy-dom has no layout, so visibility is the inline display the code sets. */
 const shown = (el: HTMLElement) => el.style.display !== "none";
 
@@ -90,6 +107,40 @@ describe("Add-Toolpath dialog: per-type field visibility", () => {
     expect(shown(row(dialog, "Stepdown"))).toBe(false);
     expect(shown(row(dialog, "V-carve pitch"))).toBe(true);
     expect(shown(row(dialog, "V-carve hop clearance"))).toBe(true);
+  });
+
+  /**
+   * The one field whose MEANING changes with the op type, and the one place the
+   * dialog said nothing about it.
+   *
+   * `vcarveParamsForOp` reads |depth| as the peel's `maxDepth` — a floor the
+   * carve bottoms out on (Vectric's "Flat Depth"), with 0 meaning no floor at
+   * all. Everywhere else the field is the depth actually cut. Worse, the default
+   * is not neutral: `DEFAULTS.depth` is -3mm, so a v-carve arrives ALREADY
+   * floored and the number that turns the clamp off appeared nowhere in the UI,
+   * the help, or the tooltip. A user comparing against Vectric found no control
+   * because the control was the box in front of them, mislabelled.
+   */
+  test("V-Carve relabels Depth as the carve's floor, and says how to remove it", () => {
+    const dialog = openDialog(millDoc());
+    // A profile cuts TO its depth, so the plain label is right there.
+    expect(depthLabelText(dialog)).toMatch(/^Depth \(mm\)/);
+
+    selectType(dialog, "vcarve");
+
+    const text = depthLabelText(dialog);
+    expect(text).toContain(VCARVE_FLAT_DEPTH_LABEL);
+    expect(text).toContain("(mm");
+    // The escape hatch, in the label itself — a tooltip alone is not findable.
+    expect(text).toContain("0 = carve to the point");
+    // And the row explains what a floor IS, on hover.
+    expect(depthRowOf(dialog).title).toBe(CAM_TERMS.vcarveFlatDepth);
+
+    // Switching away puts it back, tooltip included: a stale v-carve explanation
+    // on a profile's depth would be its own lie.
+    selectType(dialog, "profile-outside");
+    expect(depthLabelText(dialog)).toMatch(/^Depth \(mm\)/);
+    expect(depthRowOf(dialog).title).toBe("");
   });
 
   test("switching to Inlay reveals the Boundary mode (regions) picker", () => {

@@ -18,7 +18,8 @@ import { inlayFitForOp, inlayParams } from "../src/cam/inlay";
 import { depthPasses } from "../src/cam/postprocessors/base";
 import { rasterizeStock } from "../src/cam/stockRasterizer";
 import { type CAMOperation, OP_HONOURS_START_DEPTH, startDepthOf } from "../src/cam/types";
-import { vcarveParamsForOp } from "../src/cam/vcarve";
+import { vcarveParamsForOp, vcarveRegion } from "../src/cam/vcarve";
+import type { Vec2 } from "../src/core/vec2";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity, RectEntity } from "../src/model/entities";
 
@@ -104,6 +105,35 @@ describe("v-carve", () => {
     const p = vcarveParamsForOp(op({ type: "vcarve", depth: -6, startDepth: -3 }));
     expect(p.startDepth).toBe(3);
     expect(p.maxDepth).toBe(6); // floor is still absolute, measured from stock top
+  });
+
+  /**
+   * The dialog labels this field "Flat depth (mm, 0 = carve to the point)" and
+   * the help repeats it, so the mapping from a 0 in that box to an unclamped
+   * peel is now a user-facing promise rather than an implementation detail.
+   * `maxDepth <= 0` is what `vcarveRegion` reads as "no floor"; if `depth` ever
+   * gained a positive floor in OP_PARAMS the label would be lying and nothing
+   * else would notice.
+   */
+  it("reads a 0 depth as NO floor, so the carve runs to its own point", () => {
+    expect(vcarveParamsForOp(op({ type: "vcarve", depth: 0 })).maxDepth).toBe(0);
+    // Positive control: a real depth still arrives as a floor, so the assertion
+    // above is not passing because the field is ignored outright.
+    expect(vcarveParamsForOp(op({ type: "vcarve", depth: -3 })).maxDepth).toBe(3);
+
+    // And the peel honours it end to end: unfloored, a 20mm square carves to its
+    // spine at r=10 — far past the 3mm a floored one stops at.
+    const square: Vec2[] = [
+      { x: 0, y: 0 },
+      { x: 20, y: 0 },
+      { x: 20, y: 20 },
+      { x: 0, y: 20 },
+    ];
+    const toPoint = vcarveRegion(square, [], vcarveParamsForOp(op({ type: "vcarve", depth: 0 })));
+    const floored = vcarveRegion(square, [], vcarveParamsForOp(op({ type: "vcarve", depth: -3 })));
+    const deepest = (ps: { depth: number }[]) => Math.max(...ps.map((p) => Math.abs(p.depth)));
+    expect(deepest(toPoint)).toBeGreaterThan(9);
+    expect(deepest(floored)).toBeCloseTo(3, 6);
   });
 
   it("does not let an op start depth reach the inlay glue gap", () => {

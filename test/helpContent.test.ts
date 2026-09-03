@@ -10,6 +10,8 @@ import { BUNDLED, loadFromFile } from "../src/core/fontManager";
 import type { Vec2 } from "../src/core/vec2";
 import { CADDocument } from "../src/model/document";
 import { TextEntity } from "../src/model/entities";
+import { VCARVE_FLAT_DEPTH_LABEL } from "../src/cam/camTerms";
+import { DEFAULTS } from "../src/cam/types";
 import { HELP_TOPICS } from "../src/docs/helpContent";
 import { allChords } from "../src/shell/appCommands";
 import { TOOL_SHORTCUTS } from "../src/tools/shortcuts";
@@ -92,6 +94,46 @@ describe("Help Content & Dialog", () => {
     // a tab no wider than the cutter leaves nothing standing.
     expect(text).toMatch(/wider than|exceed/i);
     expect(text).toMatch(/diameter/i);
+  });
+
+  /**
+   * The V-Carve help described a control that was never built.
+   *
+   * It said "Enable 'Flat Depth' to clear wide pockets with a flat endmill
+   * before finishing details with the V-bit" — three claims, all false. There is
+   * no Flat Depth control to enable; there is no flat-endmill clearing pass
+   * anywhere in the codebase; and nothing runs before the V-bit. What exists is
+   * the op's ordinary Depth field, which `vcarveParamsForOp` reads as the peel's
+   * `maxDepth` — a floor the carve bottoms out on, with 0 meaning no floor at
+   * all. A user hunting the dialog for the promised checkbox finds nothing, and
+   * never learns that the field in front of them already is one.
+   *
+   * Guards the CLAIM, not the wording: the help may name only the control the
+   * dialog actually renders, and must keep stating the two facts that make the
+   * field usable — that it is a floor, and how to turn the floor off.
+   */
+  it("the V-carve help names the real depth control and invents no clearance pass", () => {
+    const cam = HELP_TOPICS.find((t) => t.id === "cam-toolpaths");
+    expect(cam, "cam-toolpaths topic").toBeTruthy();
+    const sec = cam!.sections.find((s) => /v-carve & 3d sign/i.test(s.heading));
+    expect(sec, "a V-Carve section").toBeTruthy();
+    const text = [sec!.body, ...(sec!.tips ?? [])].join(" ");
+
+    // The control it points at is the one the dialog puts on screen.
+    expect(text).toContain(VCARVE_FLAT_DEPTH_LABEL);
+    // Nothing is enabled, ticked or switched on — the field is always there.
+    expect(text).not.toMatch(/enable|tick|switch on|turn on|check the box/i);
+    // And no pass clears the floor before the V-bit gets there: `vcarveRegion`
+    // is the whole toolpath, floor included.
+    expect(text).not.toMatch(/before finishing|first pass|pre-?clear/i);
+
+    // The two load-bearing facts, asserted positively so a rewrite cannot drop
+    // them: the field is a floor, and 0 removes it.
+    expect(text).toMatch(/\bfloor\b/i);
+    expect(text).toMatch(/(depth to 0|0 for no floor|set depth to 0)/i);
+    // The default is not neutral — a new v-carve is already floored — so the
+    // help has to say which number it arrives at.
+    expect(text).toContain(`${Math.abs(DEFAULTS.depth)}mm`);
   });
 
   it("every topic has valid required fields and non-empty sections", () => {

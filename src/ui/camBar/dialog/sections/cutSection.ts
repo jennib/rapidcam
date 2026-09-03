@@ -21,7 +21,7 @@ import { formatLength, toMM } from "../../../../core/units";
 import type { CADDocument } from "../../../../model/document";
 import { type Entity, RasterImageEntity } from "../../../../model/entities";
 import { dField, dSection, lenU, paramRow } from "../dialogDom";
-import { CAM_TERMS, STEEP_PASS_LABEL } from "../../../../cam/camTerms";
+import { CAM_TERMS, STEEP_PASS_LABEL, VCARVE_FLAT_DEPTH_LABEL } from "../../../../cam/camTerms";
 import { reliefToolSupported } from "../../../../cam/reliefEncoding";
 import type { OpDialogEvents, OpState } from "../opDialogState";
 import { effectiveToolDiameter } from "../opDialogState";
@@ -178,6 +178,17 @@ export function buildCutSection(
   });
   depthRow.el.querySelector(".tp-fx-badge")?.after(throughBtn);
   cutSec.appendChild(depthRow.el);
+  /**
+   * A v-carve reads this field as a FLOOR, which is the opposite of what it
+   * means everywhere else: the carve deepens with the shape's own width and
+   * bottoms out here, and `vcarveParamsForOp` maps 0 to *no* floor at all (peel
+   * to the spine). That is Vectric's "Flat Depth", except that ours is always
+   * on — `DEFAULTS.depth` is -3mm, so a new v-carve arrives already floored at
+   * 3mm and a user who never touches the field is silently getting the clamped
+   * cut. One static "Depth (mm)" label could say none of that, and the number
+   * that turns the clamp off was not discoverable from anywhere in the UI.
+   */
+  const depthLabel = depthRow.el.querySelector("label");
 
   // V-bit effective width hint
   const vbitHint = document.createElement("div");
@@ -1057,6 +1068,15 @@ export function buildCutSection(
     }
     cutSec.style.display = "";
     depthRow.el.style.display = state.combo === "inlay" ? "none" : "";
+    const isVCarveDepth = state.combo === "vcarve";
+    if (depthLabel)
+      depthLabel.textContent = isVCarveDepth
+        ? `${VCARVE_FLAT_DEPTH_LABEL} (${du}, 0 = carve to the point)`
+        : `Depth (${du})`;
+    // Set on the row rather than through paramRow's `help`, which is applied
+    // once at construction; cleared on the way out so the v-carve tooltip
+    // cannot linger on a profile.
+    depthRow.el.title = isVCarveDepth ? CAM_TERMS.vcarveFlatDepth : "";
     // Gated on the SAME list the emitter and the lint read, so a row can never
     // offer a number the toolpath will ignore. A relief is the one case the type
     // alone cannot answer: it writes an `engrave` op, which does honour a start

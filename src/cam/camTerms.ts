@@ -16,6 +16,15 @@
  */
 export const STEEP_PASS_LABEL = "Contour the steep areas";
 
+/**
+ * The dialog's label for the v-carve depth field, shared for the same reason:
+ * the help topic tells people this field is a FLOOR and that 0 turns it off, and
+ * help naming a control that does not exist under that name is how the V-carve
+ * topic came to advertise an "Enable 'Flat Depth'" checkbox that was never
+ * built. One string, so the two cannot drift.
+ */
+export const VCARVE_FLAT_DEPTH_LABEL = "Flat depth";
+
 export const CAM_TERMS = {
   diameter:
     "The cutter's width. Larger tools clear material faster but cannot reach into tight corners.",
@@ -44,4 +53,6 @@ export const CAM_TERMS = {
     "so the tab must be wider than the tool, or nothing is left.",
   vAngle:
     "The included angle of a V-shaped cutter — it sets how wide a V-carve groove opens for a given depth.",
+  vcarveFlatDepth:
+    "The FLOOR of a V-carve, not its cut depth. The bit follows the shape's own width — deeper where it is wide, rising to a point where it narrows — until it reaches this depth; everything wider than that bottoms out on a flat floor, cleared by the V-bit itself on rings at the V-carve pitch. 0 means no floor at all: every stroke runs to its natural point. Set a floor when the shapes are far enough apart that the point would otherwise run deeper than you want, or through the stock.",
 } as const;
