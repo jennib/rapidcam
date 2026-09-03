@@ -702,6 +702,8 @@ export class WebGLPreview {
   private revealFrame: StockFrame | null = null;
   /** Key of the marker shape currently built, so it swaps only when the tool changes. */
   private revealToolKey = "";
+  /** The caller's `tool` — the fallback shape when an event carries none. */
+  private revealFallbackTool: MarkerTool | undefined;
   private scrubEl: HTMLInputElement | null = null;
   /** Called when the reveal finishes (instead of looping). */
   onRevealEnd: (() => void) | null = null;
@@ -1052,6 +1054,7 @@ export class WebGLPreview {
     // Shape the marker like the actual cutter, at its true diameter. Start from
     // the first event's own tool so a multi-tool job shows the right shape from
     // the first frame; the caller's `tool` is only the fallback.
+    this.revealFallbackTool = tool;
     const firstTool = events[0]?.tool ?? tool;
     this.revealToolKey = WebGLPreview.markerToolKey(firstTool);
     this.buildMarkerFor(firstTool);
@@ -1194,10 +1197,13 @@ export class WebGLPreview {
 
   /** Swap the marker shape when the reveal crosses into a different toolpath's tool. */
   private syncMarkerTool(tool: MarkerTool | undefined): void {
-    const key = WebGLPreview.markerToolKey(tool);
+    // An event with no tool (a synthetic event, or one built before #4) falls back
+    // to the caller's shape rather than resetting to the default cutter.
+    const shape = tool ?? this.revealFallbackTool;
+    const key = WebGLPreview.markerToolKey(shape);
     if (key === this.revealToolKey) return;
     this.revealToolKey = key;
-    this.buildMarkerFor(tool);
+    this.buildMarkerFor(shape);
   }
 
   /** The revolved radius profile (y, r) for a cutter, bottom to top. */
