@@ -1174,6 +1174,15 @@ export class WebGLPreview {
 
   /** Rebuild the marker mesh for `tool` (revolved radius profile + shank). */
   private buildMarkerFor(tool: MarkerTool | undefined): void {
+    if (this.laserMode) {
+      // A laser has no physical cutter (its op carries diameter 0), so a mill
+      // profile would collapse to a point. Draw a small beam head at the surface.
+      this.buildMarkerMesh([
+        [0, 0.6],
+        [3, 0.6],
+      ]);
+      return;
+    }
     const R = (tool?.diameter ?? 6) / 2;
     this.buildMarkerMesh(this.markerProfile(tool, R));
   }
