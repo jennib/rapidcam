@@ -58,7 +58,9 @@ const ALLOWED_FREE: readonly RegExp[] = [
   /\bfree DOFs?\b/i, // solver vocabulary
   /\bN free\b/, // the status-bar readout, quoted in help
   /nothing about it is free\b/i, // DOF colouring, in help
-  /\bfree the part\b/i, // cutting a part loose from the blank
+  // Cutting a workpiece loose from the blank. Enumerated rather than a broad
+  // /free the .../ so this stays a machining idiom and cannot swallow a price claim.
+  /\bfree the (part|finished carving)\b/i,
 ];
 
 /** `free` as a price claim: the bare word, minus -free compounds and freedom. */

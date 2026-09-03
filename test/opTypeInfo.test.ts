@@ -142,6 +142,37 @@ describe("the blurbs' claims hold against the code", () => {
     expect(OP_TYPES.filter((t) => t.pairsWith).map((t) => t.combo)).toEqual([]);
   });
 
+  /**
+   * The picker's label read "3-D Relief (image)" for weeks after the same
+   * operation learned to carve an imported STL, while the blurb two lines below
+   * it already said both. A label is what someone reads first, so the narrower
+   * half was the one doing the talking.
+   *
+   * Both halves must admit both sources, and the second source must really
+   * exist: `heightfieldMeta` is what separates an imported model from a plain
+   * greyscale picture, and `cam/reliefEncoding.ts` is what reads it.
+   */
+  test("the 3-D Relief label and blurb both admit it carves a model, not only an image", async () => {
+    const relief = OP_TYPE_BY_COMBO.relief;
+    for (const [what, text] of [
+      ["label", relief.label],
+      ["blurb", relief.blurb],
+    ] as const) {
+      expect(text, `the relief ${what} no longer mentions an image`).toMatch(/image/i);
+      expect(text, `the relief ${what} no longer mentions a model`).toMatch(/model/i);
+    }
+
+    const { readFile } = await import("node:fs/promises");
+    const encoding = await readFile(
+      new URL("../src/cam/reliefEncoding.ts", import.meta.url),
+      "utf8",
+    );
+    expect(
+      encoding,
+      "nothing reads heightfield metadata any more, so the 'model' half of the claim is stale",
+    ).toContain("heightfieldMeta");
+  });
+
   test("facing claims to need no geometry — and isValidFor accepts none", () => {
     const doc = new CADDocument({ width: 200, height: 200 });
     const rect = new RectEntity({ x: 0, y: 0 }, { x: 50, y: 50 });

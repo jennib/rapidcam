@@ -21,13 +21,14 @@ import { COLORS } from "../src/view/colors";
 
 describe("Help Content & Dialog", () => {
   it("contains all expected help topics", () => {
-    expect(HELP_TOPICS.length).toBe(11);
+    expect(HELP_TOPICS.length).toBe(12);
     const ids = HELP_TOPICS.map((t) => t.id);
     expect(ids).toContain("getting-started");
     expect(ids).toContain("2d-drafting");
     expect(ids).toContain("cad-modifications");
     expect(ids).toContain("constraints");
     expect(ids).toContain("cam-toolpaths");
+    expect(ids).toContain("relief-milling");
     expect(ids).toContain("laser-machining");
     expect(ids).toContain("tool-library");
     expect(ids).toContain("post-processors-gcode");
@@ -134,6 +135,57 @@ describe("Help Content & Dialog", () => {
     // The default is not neutral — a new v-carve is already floored — so the
     // help has to say which number it arrives at.
     expect(text).toContain(`${Math.abs(DEFAULTS.depth)}mm`);
+  });
+
+  /**
+   * The relief topic hands out sixteen control names across four dialogs, and
+   * this file exists because help naming a control the app does not have is how
+   * the V-carve topic came to advertise an "Enable 'Flat Depth'" checkbox that
+   * was never built.
+   *
+   * Asserted from BOTH sides on purpose: that the help still mentions each
+   * label, and that the source still renders it. Checking only the second half
+   * would quietly pass if the topic were rewritten to say nothing at all.
+   */
+  it("the relief help names only controls the app actually renders", () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+    const topic = HELP_TOPICS.find((t) => t.id === "relief-milling");
+    expect(topic, "the relief-milling topic is gone").toBeTruthy();
+    const help = JSON.stringify(topic);
+
+    const ui = [
+      "src/ui/fileMenu.ts",
+      "src/ui/stlImportDialog.ts",
+      "src/ui/camBar/dialog/sections/cutSection.ts",
+      "src/ui/camBar/dialog/sections/reliefRoughSection.ts",
+      "src/cam/camTerms.ts",
+    ]
+      .map((f) => readFileSync(join(root, f), "utf8"))
+      .join("\n");
+
+    for (const control of [
+      "Import 3D Model (STL)",
+      "Trace the perimeter and add a tabbed Profile cutout",
+      "Z up (standard)",
+      "Z down (carve the underside)",
+      "Detail resolution",
+      "Up axis",
+      "Roughing pass",
+      "Roughing Tool",
+      "Contour the steep areas",
+      "Tone curve (gamma, 1 = linear)",
+      "Invert (carve the light areas)",
+      "Background threshold (0\u20131)",
+      "Carve boundary (optional)",
+      "Boundary offset (mm, 0 = none)",
+      "V-carve halftone (photo as V-grooves)",
+      "Finish allowance",
+    ]) {
+      expect(help, `the relief help no longer mentions "${control}"`).toContain(control);
+      expect(ui, `the relief help names a control the app does not render: "${control}"`).toContain(
+        control,
+      );
+    }
   });
 
   it("every topic has valid required fields and non-empty sections", () => {
