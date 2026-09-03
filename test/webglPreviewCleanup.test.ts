@@ -75,6 +75,8 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
       createTexture: vi.fn(() => ({ id: Symbol("texture") })),
       bindTexture: vi.fn(),
       texImage2D: vi.fn(),
+      texStorage2D: vi.fn(),
+      texSubImage2D: vi.fn(),
       texParameteri: vi.fn(),
       createVertexArray: vi.fn(() => ({ id: Symbol("vao") })),
       bindVertexArray: vi.fn(),
@@ -154,7 +156,7 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
     };
     preview.render(hm);
 
-    const uploadsBefore = mockGL.texImage2D.mock.calls.length;
+    const uploadsBefore = mockGL.texSubImage2D.mock.calls.length;
     const frame: StockFrame = { sx: 0, sy: 0, stockW: 100, stockH: 100, stockT: 10 };
     const events: RasterEvent[] = [
       { kind: "stamp", apply: () => {}, x0: 50, y0: 50, x1: 50, y1: 50, tip: 5 },
@@ -162,8 +164,8 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
     ];
     preview.setReveal(events, frame);
 
-    // The reveal uploads the uncut field (one extra texImage2D) and draws the marker.
-    expect(mockGL.texImage2D.mock.calls.length).toBeGreaterThan(uploadsBefore);
+    // The reveal uploads the uncut field (one extra texSubImage2D) and draws the marker.
+    expect(mockGL.texSubImage2D.mock.calls.length).toBeGreaterThan(uploadsBefore);
     expect(mockGL.uniform4f).toHaveBeenCalled();
   });
 
@@ -317,6 +319,149 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
 
     // Calling render after dispose should be a no-op and not throw
     expect(() => preview.render(hm)).not.toThrow();
+  });
+
+  const flatHm = (): HeightMap => ({
+    gridW: 10,
+    gridH: 10,
+    stockW: 100,
+    stockH: 100,
+    stockT: 10,
+    data: new Float32Array(100).fill(10),
+  });
+
+  it("uploads each animation frame without reallocating the height texture", () => {
+    const preview = new WebGLPreview(host);
+    preview.render(flatHm());
+
+    const frame: StockFrame = { sx: 0, sy: 0, stockW: 100, stockH: 100, stockT: 10 };
+    const events: RasterEvent[] = [
+      { kind: "stamp", apply: () => {}, x0: 10, y0: 10, x1: 10, y1: 10, tip: 5 },
+      { kind: "stamp", apply: () => {}, x0: 20, y0: 20, x1: 20, y1: 20, tip: 5 },
+      { kind: "stamp", apply: () => {}, x0: 30, y0: 30, x1: 30, y1: 30, tip: 5 },
+      { kind: "stamp", apply: () => {}, x0: 40, y0: 40, x1: 40, y1: 40, tip: 5 },
+    ];
+    preview.setReveal(events, frame);
+
+    // Baseline once the grid is established. Every upload past here is a frame.
+    const storageBefore = mockGL.texStorage2D.mock.calls.length;
+    const texturesBefore = mockGL.createTexture.mock.calls.length;
+    const writesBefore = mockGL.texSubImage2D.mock.calls.length;
+
+    const FRAMES = 20;
+    for (let i = 1; i <= FRAMES; i++) preview.seekReveal(i / FRAMES);
+
+    // Positive control: those frames really did upload a height field each.
+    expect(mockGL.texSubImage2D.mock.calls.length).toBe(writesBefore + FRAMES);
+    // The fix: the storage behind them was allocated once, not per frame. This is
+    // what a mobile driver was answering by dropping the context — 20 frames used
+    // to mean 20 fresh allocations of the whole R32F field.
+    expect(mockGL.texStorage2D.mock.calls.length).toBe(storageBefore);
+    expect(mockGL.createTexture.mock.calls.length).toBe(texturesBefore);
+    // And the reallocating call is gone from the upload path altogether.
+    expect(mockGL.texImage2D).not.toHaveBeenCalled();
+  });
+
+  it("reallocates the height texture only when the grid size changes", () => {
+    const preview = new WebGLPreview(host);
+    preview.render(flatHm());
+    const storageAfterFirst = mockGL.texStorage2D.mock.calls.length;
+
+    // Same grid → reuses the storage.
+    preview.render(flatHm());
+    expect(mockGL.texStorage2D.mock.calls.length).toBe(storageAfterFirst);
+
+    // Different grid → immutable storage cannot be resized, so a new texture.
+    preview.render({
+      gridW: 20,
+      gridH: 20,
+      stockW: 200,
+      stockH: 200,
+      stockT: 10,
+      data: new Float32Array(400).fill(10),
+    });
+    expect(mockGL.texStorage2D.mock.calls.length).toBe(storageAfterFirst + 1);
+    expect(mockGL.texStorage2D).toHaveBeenLastCalledWith(
+      mockGL.TEXTURE_2D,
+      1,
+      mockGL.R32F,
+      20,
+      20,
+    );
+  });
+
+  it("cancels webglcontextlost so the browser will restore, and rebuilds on restore", () => {
+    const preview = new WebGLPreview(host);
+    preview.render(flatHm());
+    const canvas = host.querySelector("canvas") as HTMLCanvasElement;
+
+    const lost = new Event("webglcontextlost", { cancelable: true });
+    canvas.dispatchEvent(lost);
+
+    // Load-bearing: an uncancelled event means the browser never tries to give the
+    // context back, which is the permanent white rectangle the report described.
+    expect(lost.defaultPrevented).toBe(true);
+    expect(preview.isContextLost).toBe(true);
+
+    mockGL.createProgram.mockClear();
+    mockGL.texStorage2D.mockClear();
+    canvas.dispatchEvent(new Event("webglcontextrestored"));
+
+    expect(preview.isContextLost).toBe(false);
+    // Every GL object from the dead context is gone, so all four programs and the
+    // height texture must be built again — a restore that rebuilt nothing would
+    // draw nothing.
+    expect(mockGL.createProgram).toHaveBeenCalledTimes(4);
+    expect(mockGL.texStorage2D).toHaveBeenCalled();
+    expect(mockGL.drawElements).toHaveBeenCalled();
+  });
+
+  it("stops the animation loop while the context is lost", () => {
+    const preview = new WebGLPreview(host);
+    preview.render(flatHm());
+    const frame: StockFrame = { sx: 0, sy: 0, stockW: 100, stockH: 100, stockT: 10 };
+    preview.setReveal(
+      [
+        { kind: "stamp", apply: () => {}, x0: 10, y0: 10, x1: 10, y1: 10, tip: 5 },
+        { kind: "stamp", apply: () => {}, x0: 20, y0: 20, x1: 20, y1: 20, tip: 5 },
+      ],
+      frame,
+    );
+
+    const canvas = host.querySelector("canvas") as HTMLCanvasElement;
+    canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
+
+    // play() must not spin a per-frame draw against a dead context.
+    const drawsBefore = mockGL.drawElements.mock.calls.length;
+    preview.play();
+    expect(mockGL.drawElements.mock.calls.length).toBe(drawsBefore);
+  });
+
+  it("caps the drawing buffer at 2x device pixel ratio", () => {
+    Object.defineProperty(host, "clientWidth", { value: 1000, configurable: true });
+    Object.defineProperty(host, "clientHeight", { value: 500, configurable: true });
+    const originalDpr = window.devicePixelRatio;
+
+    // A 3x panel (the class of tablet in the report) is clamped...
+    Object.defineProperty(window, "devicePixelRatio", { value: 3, configurable: true });
+    const dense = new WebGLPreview(host);
+    const denseCanvas = host.querySelector("canvas") as HTMLCanvasElement;
+    expect(denseCanvas.width).toBe(2000);
+    expect(denseCanvas.height).toBe(1000);
+    dense.dispose();
+
+    // ...while anything at or under the cap is still honoured in full, so the
+    // clamp cannot be passing by ignoring devicePixelRatio altogether.
+    Object.defineProperty(window, "devicePixelRatio", { value: 1.5, configurable: true });
+    const modest = new WebGLPreview(host);
+    const modestCanvas = host.querySelector("canvas") as HTMLCanvasElement;
+    expect(modestCanvas.width).toBe(1500);
+    modest.dispose();
+
+    Object.defineProperty(window, "devicePixelRatio", {
+      value: originalDpr,
+      configurable: true,
+    });
   });
 });
 

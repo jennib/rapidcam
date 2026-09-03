@@ -135,6 +135,89 @@
       }
     };
 
+    // --- live preview, for the context-loss test -----------------------------
+    //
+    // __renderPreview above screenshots into an <img> and then HIDES the host,
+    // which is right for a golden-image compare and useless for asking "is this
+    // canvas still drawing?". These keep the instance mounted and visible instead,
+    // and read the live drawing buffer.
+
+    /** Mount a preview on a simple carved block and keep it on window.__preview. */
+    window.__mountPreview = (opts = {}) => {
+      window.__err = "";
+      const { stockW = 120, stockH = 80, stockT = 12, RES = 4 } = opts;
+      const gridW = Math.ceil(stockW * RES), gridH = Math.ceil(stockH * RES);
+      const data = new Float32Array(gridW * gridH).fill(stockT);
+      // A pocket over the middle third, so the frame has real shaded relief in it
+      // rather than a flat face — a blank draw is then unmistakable.
+      for (let r = 0; r < gridH; r++) {
+        for (let c = 0; c < gridW; c++) {
+          const u = c / (gridW - 1), v = r / (gridH - 1);
+          if (u > 0.33 && u < 0.67 && v > 0.33 && v < 0.67) data[r * gridW + c] = stockT - 6;
+        }
+      }
+      const host = document.getElementById("host");
+      host.style.display = "";
+      host.querySelectorAll("canvas,button,.webgl-status,select,input").forEach((n) => {
+        n.remove();
+      });
+      try {
+        const p = new WebGLPreview(host);
+        p.render({ data, gridW, gridH, stockW, stockH, stockT });
+        window.__preview = p;
+        window.__lostSeen = false;
+        window.__restoredSeen = false;
+        const canvas = host.querySelector("canvas");
+        // Registered AFTER the preview's own handlers, so these only observe —
+        // whatever the preview does about the event, it has already done.
+        canvas.addEventListener("webglcontextlost", () => { window.__lostSeen = true; });
+        canvas.addEventListener("webglcontextrestored", () => { window.__restoredSeen = true; });
+        return true;
+      } catch (e) {
+        window.__err = String(e?.message || e);
+        return false;
+      }
+    };
+
+    /**
+     * Mean channel value of the LIVE drawing buffer, 0-255.
+     *
+     * Draws and reads in one task: the context has no preserveDrawingBuffer, so
+     * yielding first would clear it and report every frame as blank — the probe
+     * would then "prove" the bug on a perfectly healthy canvas. Callers must
+     * assert a healthy reading before trusting a dead one.
+     */
+    window.__frameMean = () => {
+      const p = window.__preview;
+      if (!p) return -1;
+      p.draw();
+      const canvas = document.getElementById("host").querySelector("canvas");
+      if (!canvas || canvas.width === 0) return -1;
+      const m = document.createElement("canvas");
+      m.width = canvas.width;
+      m.height = canvas.height;
+      const ctx = m.getContext("2d");
+      ctx.drawImage(canvas, 0, 0);
+      const d = ctx.getImageData(0, 0, m.width, m.height).data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 4) sum += (d[i] + d[i + 1] + d[i + 2]) / 3;
+      return sum / (d.length / 4);
+    };
+
+    /** Kill the GPU context the way a driver would: the page sees the same event. */
+    window.__killContext = () => {
+      const gl = window.__preview.gl;
+      window.__loseExt = gl.getExtension("WEBGL_lose_context");
+      if (!window.__loseExt) return false;
+      window.__loseExt.loseContext();
+      return true;
+    };
+
+    /** Stand in for the browser's own restore attempt after a cancelled loss. */
+    window.__restoreContext = () => {
+      window.__loseExt.restoreContext();
+    };
+
     window.__harnessReady = true;
   </script>
 </body>
