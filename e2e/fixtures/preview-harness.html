@@ -158,7 +158,9 @@
       }
       const host = document.getElementById("host");
       host.style.display = "";
-      host.querySelectorAll("canvas,button,.webgl-status,select,input").forEach((n) => n.remove());
+      host.querySelectorAll("canvas,button,.webgl-status,select,input").forEach((n) => {
+        n.remove();
+      });
       try {
         const p = new WebGLPreview(host);
         p.render({ data, gridW, gridH, stockW, stockH, stockT });
