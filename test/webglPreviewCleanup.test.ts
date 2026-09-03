@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { WebGLPreview } from "../src/cam/webglPreview";
+import { WebGLPreview, revealTimeline } from "../src/cam/webglPreview";
 import type { HeightMap, RasterEvent } from "../src/cam/stockRasterizer";
 import type { StockFrame } from "../src/cam/toolpathAnimation";
 
@@ -264,5 +264,42 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
 
     // Calling render after dispose should be a no-op and not throw
     expect(() => preview.render(hm)).not.toThrow();
+  });
+});
+
+describe("revealTimeline", () => {
+  const ev = (over: Partial<RasterEvent>): RasterEvent => ({
+    kind: "stamp",
+    apply: () => {},
+    x0: 0,
+    y0: 0,
+    x1: 0,
+    y1: 0,
+    tip: 10,
+    feedrate: 600,
+    ...over,
+  });
+
+  it("times a move at its own feed rate", () => {
+    // 60 mm at 600 mm/min (10 mm/s) = 6 s.
+    const t = revealTimeline([ev({ kind: "sweep", x0: 0, y0: 0, x1: 60, y1: 0, feedrate: 600 })]);
+    expect(t.cum[0]).toBeCloseTo(6, 5);
+    expect(t.total).toBeCloseTo(6, 5);
+  });
+
+  it("scales a plunge by the change in tool-tip height", () => {
+    // A 30 mm cut at 600 mm/min (3 s), then a drill stamp whose tip drops 3 mm
+    // (7 → 4) at 300 mm/min (5 mm/s) = 0.6 s — 3.6 s total.
+    const t = revealTimeline([
+      ev({ kind: "sweep", x0: 0, y0: 0, x1: 30, y1: 0, tip: 7, feedrate: 600 }),
+      ev({ kind: "stamp", x0: 30, y0: 0, x1: 30, y1: 0, tip: 4, feedrate: 300 }),
+    ]);
+    expect(t.cum[0]).toBeCloseTo(3, 5);
+    expect(t.total).toBeCloseTo(3.6, 5);
+  });
+
+  it("floors a zero-length stamp to a non-zero duration", () => {
+    const t = revealTimeline([ev({ feedrate: 600 })]);
+    expect(t.total).toBeGreaterThan(0);
   });
 });

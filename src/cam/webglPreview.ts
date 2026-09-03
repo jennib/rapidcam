@@ -664,6 +664,28 @@ type MarkerTool = {
 /** Machine-seconds of cutting the reveal plays per real second (10× real time). */
 const REVEAL_TIME_SCALE = 10;
 
+/**
+ * Cumulative machine-time (s) up to and including each event, timed at that
+ * event's own feed rate. A move's travel is its horizontal length plus the
+ * vertical change in tool-tip height (a plunge — a sweep keeps a constant tip),
+ * so a deep drill takes longer than a shallow one.
+ */
+export function revealTimeline(events: readonly RasterEvent[]): { cum: number[]; total: number } {
+  const cum = new Array<number>(events.length);
+  let acc = 0;
+  let prevTip = 0;
+  for (let i = 0; i < events.length; i++) {
+    const ev = events[i];
+    const dz = i > 0 ? Math.abs(ev.tip - prevTip) : 0;
+    const len = Math.max(Math.hypot(ev.x1 - ev.x0, ev.y1 - ev.y0) + dz, 1e-3);
+    const mmPerS = Math.max((ev.feedrate ?? 0) / 60, 1e-3);
+    acc += len / mmPerS;
+    cum[i] = acc;
+    prevTip = ev.tip;
+  }
+  return { cum, total: events.length > 0 ? cum[events.length - 1] : 0 };
+}
+
 export class WebGLPreview {
   private canvas: HTMLCanvasElement;
   private resetBtn: HTMLButtonElement;
@@ -1032,20 +1054,13 @@ export class WebGLPreview {
       baseData && baseData.length === this.gridW * this.gridH
         ? new Float32Array(baseData)
         : new Float32Array(this.gridW * this.gridH).fill(this.stockT);
-    // Precompute cumulative MACHINE TIME so the reveal advances at each event's
-    // own feed rate (not a flat speed) — a slow plunge takes longer than a fast
-    // cut, and a v-carve that flattens into thousands of short chords doesn't
-    // starve the other toolpaths (its time still sums from the same feed rate).
-    this.revealCum = new Array(events.length);
-    let acc = 0;
-    for (let i = 0; i < events.length; i++) {
-      const ev = events[i];
-      const len = Math.max(Math.hypot(ev.x1 - ev.x0, ev.y1 - ev.y0), 1e-3);
-      const mmPerS = Math.max((ev.feedrate ?? 0) / 60, 1e-3);
-      acc += len / mmPerS;
-      this.revealCum[i] = acc;
-    }
-    this.revealTotalTime = events.length > 0 ? this.revealCum[events.length - 1] : 0;
+    // Precompute cumulative machine time (each event at its own feed rate) so the
+    // reveal advances by feed rate, not a flat speed — a slow plunge takes longer
+    // than a fast cut, and a v-carve's thousands of short chords don't starve the
+    // other toolpaths.
+    const timeline = revealTimeline(events);
+    this.revealCum = timeline.cum;
+    this.revealTotalTime = timeline.total;
     this.revealTime = 0;
     this.revealApplied = 0;
     this.toolSamples = [];
