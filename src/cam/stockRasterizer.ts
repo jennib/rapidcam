@@ -281,13 +281,12 @@ export function materializeEvents(
 }
 
 /**
- * The recorder active for the duration of one synchronous `rasterizeStock` call.
- * `makeSegFn`/`makeStampFn` read it, so every cut — including the chamfer and
- * v-carve passes that build their own painters — is captured without threading a
- * parameter through the whole per-op dispatch. Re-entrancy is impossible here:
- * rasterization is synchronous and never calls back into itself.
+ * The sink the rasterizer records cuts into, threaded explicitly through the
+ * per-op dispatch (no module-level mutable state, so a future async rasterizer
+ * can't step on a re-entrant call). `null` when not recording — e.g. the
+ * footprint scan in `opStockFloors`.
  */
-let activeRecorder: RasterEventSpec[] | null = null;
+type Recorder = RasterEventSpec[] | null;
 
 /** Replay recorded events into a fresh grid (the B2 reveal's guard). */
 export function replayRaster(
@@ -308,25 +307,21 @@ export function rasterizeStock(
   const { gridW, gridH, stockT, isLaser } = s;
   const data = new Float32Array(gridW * gridH).fill(stockT);
 
-  const prev = activeRecorder;
-  activeRecorder = record ?? null;
-  try {
-    for (const op of ops) {
-      rasterizeOp(
-        s.resolve(op),
-        s.entityMap,
-        doc,
-        data,
-        gridW,
-        gridH,
-        stockT,
-        isLaser,
-        s.offX,
-        s.offY,
-      );
-    }
-  } finally {
-    activeRecorder = prev;
+  const recorder: Recorder = record ?? null;
+  for (const op of ops) {
+    rasterizeOp(
+      s.resolve(op),
+      s.entityMap,
+      doc,
+      data,
+      gridW,
+      gridH,
+      stockT,
+      isLaser,
+      s.offX,
+      s.offY,
+      recorder,
+    );
   }
 
   return {
@@ -402,6 +397,7 @@ export function opStockFloors(ops: CAMOperation[], doc: CADDocument): Map<string
       isLaser,
       s.offX,
       s.offY,
+      null,
     );
 
     let hi = Number.NEGATIVE_INFINITY;
@@ -456,14 +452,15 @@ function rasterizeOp(
   isLaser: boolean,
   offX: number,
   offY: number,
+  record: Recorder,
 ): void {
   if (op.type === "chamfer") {
-    rasChamfer(op, entityMap, data, gridW, gridH, stockT, offX, offY);
+    rasChamfer(op, entityMap, data, gridW, gridH, stockT, offX, offY, record);
     return;
   }
 
   if (op.type === "vcarve") {
-    rasVcarve(op, entityMap, data, gridW, gridH, stockT, offX, offY);
+    rasVcarve(op, entityMap, data, gridW, gridH, stockT, offX, offY, record);
     return;
   }
 
@@ -479,12 +476,13 @@ function rasterizeOp(
       stockT,
       offX,
       offY,
+      record,
     );
     return;
   }
 
-  const stamp = makeStampFn(op, data, gridW, gridH, stockT, isLaser, offX, offY);
-  const sweep = makeSegFn(op, data, gridW, gridH, stockT, isLaser, offX, offY);
+  const stamp = makeStampFn(op, data, gridW, gridH, stockT, isLaser, offX, offY, record);
+  const sweep = makeSegFn(op, data, gridW, gridH, stockT, isLaser, offX, offY, record);
   const lineSegIds = new Set<string>();
 
   // Area-fill engrave: the beam floods the interior, so the height field must
@@ -726,14 +724,15 @@ function rasChamfer(
   stockT: number,
   offX: number,
   offY: number,
+  record: Recorder,
 ): void {
   if (op.toolType !== "v-bit" || (op.chamferWidth ?? 0) <= 0) return;
   const cop = { ...op, depth: chamferDepth(op) };
-  const sweep = makeSegFn(cop, data, gridW, gridH, stockT, false, offX, offY);
+  const sweep = makeSegFn(cop, data, gridW, gridH, stockT, false, offX, offY, record);
   // The corner-sharpening pass below RAMPS depth along its segments, and a swept
   // segment is one depth by construction, so that one keeps point stamps. It is
   // already sampled a cell at a time, which is as fine as the grid can show.
-  const stamp = makeStampFn(cop, data, gridW, gridH, stockT, false, offX, offY);
+  const stamp = makeStampFn(cop, data, gridW, gridH, stockT, false, offX, offY, record);
   const side = op.chamferSide ?? "on";
   const w = op.chamferWidth ?? 0;
 
@@ -847,6 +846,7 @@ function rasVcarve(
   stockT: number,
   offX: number,
   offY: number,
+  record: Recorder,
 ): void {
   if (op.toolType !== "v-bit") return;
   // The height of the surface this carve starts from -- the stock top, or the
@@ -856,7 +856,7 @@ function rasVcarve(
   // actually make (harmless to the result, since the stamp takes a min, but it
   // scans a box ~2x too big on every stamp).
   const surfaceT = stockT - Math.abs(startDepthOf(op));
-  const sweep = makeSegFn(op, data, gridW, gridH, surfaceT, false, offX, offY);
+  const sweep = makeSegFn(op, data, gridW, gridH, surfaceT, false, offX, offY, record);
   const params = vcarveParamsForOp(op);
 
   const carve = (region: CarveRegion): void => {
@@ -1155,21 +1155,20 @@ function makeStampFn(
   isLaser = false,
   offX = 0,
   offY = 0,
+  record: Recorder = null,
 ): StampFn {
   const paint = stampPaint(op, w, h, stockT, isLaser);
   const tool = toolSpecOf(op);
   return (cx, cy, d) => {
-    if (activeRecorder) {
-      activeRecorder.push({
-        kind: "stamp",
-        x0: cx,
-        y0: cy,
-        x1: cx,
-        y1: cy,
-        tip: d,
-        tool,
-      });
-    }
+    record?.push({
+      kind: "stamp",
+      x0: cx,
+      y0: cy,
+      x1: cx,
+      y1: cy,
+      tip: d,
+      tool,
+    });
     paint(data, cx - offX, cy - offY, d);
   };
 }
@@ -1357,6 +1356,7 @@ function makeSegFn(
   isLaser: boolean,
   offX: number,
   offY: number,
+  record: Recorder = null,
 ): SegFn {
   const env = makeEnvelope(op, surfaceT, isLaser);
   const tool = toolSpecOf(op);
@@ -1366,7 +1366,7 @@ function makeSegFn(
   // floating-point rounding at the chunk boundaries.
   const SWEEP_CHUNK_MM = 1;
   return (p0, p1, depth) => {
-    if (activeRecorder) {
+    if (record) {
       const len = Math.hypot(p1.x - p0.x, p1.y - p0.y);
       const steps = Math.max(1, Math.ceil(len / SWEEP_CHUNK_MM));
       const vx = p1.x - p0.x;
@@ -1374,7 +1374,7 @@ function makeSegFn(
       for (let i = 0; i < steps; i++) {
         const t0 = i / steps;
         const t1 = (i + 1) / steps;
-        activeRecorder.push({
+        record.push({
           kind: "sweep",
           x0: p0.x + vx * t0,
           y0: p0.y + vy * t0,
