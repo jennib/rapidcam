@@ -18,6 +18,7 @@ import {
   presetsFor,
   addPreset,
   newPresetId,
+  SAVE_PRESET_TITLE,
 } from "../../../../cam/laserPresets";
 import type { OpState, OpDialogEvents } from "../opDialogState";
 import { dSection, dField, paramRow, feedU, beamLayer } from "../dialogDom";
@@ -327,7 +328,7 @@ export function buildLaserSection(
   savePresetBtn.type = "button";
   savePresetBtn.className = "btn tp-preset-save";
   savePresetBtn.textContent = "Save as preset…";
-  savePresetBtn.title = "Save this op's power, speed and passes as a reusable recipe";
+  savePresetBtn.title = SAVE_PRESET_TITLE;
   presetBtns.append(loadPresetBtn, savePresetBtn);
   presetRow.append(presetLabel, presetBtns);
 
