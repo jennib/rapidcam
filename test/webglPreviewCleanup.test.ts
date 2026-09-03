@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { WebGLPreview, revealTimeline } from "../src/cam/webglPreview";
+import { WebGLPreview, revealTimeline, markerProfile } from "../src/cam/webglPreview";
 import type { HeightMap, RasterEvent } from "../src/cam/stockRasterizer";
 import type { StockFrame } from "../src/cam/toolpathAnimation";
 
@@ -301,5 +301,23 @@ describe("revealTimeline", () => {
   it("floors a zero-length stamp to a non-zero duration", () => {
     const t = revealTimeline([ev({ feedrate: 600 })]);
     expect(t.total).toBeGreaterThan(0);
+  });
+});
+
+describe("markerProfile", () => {
+  it("draws a beam head for a laser instead of a degenerate cutter", () => {
+    expect(markerProfile({ toolType: "end-mill", diameter: 0 }, true)).toEqual([
+      [0, 0.6],
+      [3, 0.6],
+    ]);
+  });
+
+  it("gives an end mill a flat disc of its tool radius", () => {
+    expect(markerProfile({ toolType: "end-mill", diameter: 6 }, false)[0]).toEqual([0, 3]);
+  });
+
+  it("collapses a diameter-0 mill to a point (the case the laser branch avoids)", () => {
+    const profile = markerProfile({ toolType: "end-mill", diameter: 0 }, false);
+    expect(Math.max(...profile.map(([, r]) => r))).toBe(0);
   });
 });

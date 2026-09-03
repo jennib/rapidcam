@@ -686,6 +686,90 @@ export function revealTimeline(events: readonly RasterEvent[]): { cum: number[];
   return { cum, total: events.length > 0 ? cum[events.length - 1] : 0 };
 }
 
+/** Radius (mm) of the beam head drawn for a laser job (the visible beam spot). */
+const LASER_MARKER_RADIUS_MM = 0.6;
+/** Length (mm) of the beam head drawn for a laser job. */
+const LASER_MARKER_LENGTH_MM = 3;
+
+/**
+ * The revolved radius profile (y, r) for the reveal marker, bottom to top: the
+ * actual cutter for a mill job, or a small beam head for a laser (whose op carries
+ * diameter 0, so a mill profile would collapse to a point).
+ */
+export function markerProfile(tool: MarkerTool | undefined, laserMode: boolean): number[][] {
+  if (laserMode) {
+    return [
+      [0, LASER_MARKER_RADIUS_MM],
+      [LASER_MARKER_LENGTH_MM, LASER_MARKER_RADIUS_MM],
+    ];
+  }
+  const R = (tool?.diameter ?? 6) / 2;
+  // A real cutter has a short cutting head and a longer, slightly narrower
+  // shank above it — that step is what makes the marker read as a tool.
+  const shankR = R * 0.85;
+  const shankH = Math.max(R * 6, 16);
+  const withShank = (pts: number[][]): number[][] => {
+    const top = pts[pts.length - 1][0];
+    pts.push([top + R * 0.4, shankR], [top + R * 0.4 + shankH, shankR]);
+    return pts;
+  };
+
+  switch (tool?.toolType) {
+    case "ball-nose": {
+      const pts: number[][] = [];
+      for (let i = 0; i <= 8; i++) {
+        const th = (i / 8) * (Math.PI / 2);
+        pts.push([R * (1 - Math.cos(th)), R * Math.sin(th)]);
+      }
+      pts.push([R * 3, R]);
+      return withShank(pts);
+    }
+    case "v-bit": {
+      const tipR = Math.min(R, Math.max(0, tool.tipDiameter ?? 0) / 2);
+      const halfTan = Math.tan(((tool.vAngle ?? 60) * Math.PI) / 360);
+      const h = (R - tipR) / Math.max(halfTan, 0.05);
+      const pts: number[][] =
+        tipR > 1e-4
+          ? [
+              [0, tipR],
+              [h, R],
+            ]
+          : [
+              [0, 0],
+              [h, R],
+            ];
+      return withShank(pts);
+    }
+    case "drill": {
+      const tipH = R / Math.max(Math.tan(((tool.tipAngle ?? 118) * Math.PI) / 360), 0.05);
+      const pts: number[][] = [
+        [0, 0],
+        [tipH, R],
+        [tipH + R * 2, R],
+      ];
+      return withShank(pts);
+    }
+    case "tapered-ball-nose": {
+      const tipR = Math.min(R, Math.max(0, tool.tipDiameter ?? 0) / 2);
+      const halfTan = Math.tan(((tool.vAngle ?? 30) * Math.PI) / 360);
+      const pts: number[][] = [];
+      for (let i = 0; i <= 8; i++) {
+        const th = (i / 8) * (Math.PI / 2);
+        pts.push([tipR * (1 - Math.cos(th)), tipR * Math.sin(th)]);
+      }
+      const h = tipR + (R - tipR) / Math.max(halfTan, 0.05);
+      pts.push([h, R]);
+      return withShank(pts);
+    }
+    default:
+      // end-mill (and any unrecognised type): flat-bottomed flutes + shank.
+      return withShank([
+        [0, R],
+        [R * 2, R],
+      ]);
+  }
+}
+
 export class WebGLPreview {
   private canvas: HTMLCanvasElement;
   private resetBtn: HTMLButtonElement;
@@ -1197,17 +1281,7 @@ export class WebGLPreview {
 
   /** Rebuild the marker mesh for `tool` (revolved radius profile + shank). */
   private buildMarkerFor(tool: MarkerTool | undefined): void {
-    if (this.laserMode) {
-      // A laser has no physical cutter (its op carries diameter 0), so a mill
-      // profile would collapse to a point. Draw a small beam head at the surface.
-      this.buildMarkerMesh([
-        [0, 0.6],
-        [3, 0.6],
-      ]);
-      return;
-    }
-    const R = (tool?.diameter ?? 6) / 2;
-    this.buildMarkerMesh(this.markerProfile(tool, R));
+    this.buildMarkerMesh(markerProfile(tool, this.laserMode));
   }
 
   /** Swap the marker shape when the reveal crosses into a different toolpath's tool. */
@@ -1219,74 +1293,6 @@ export class WebGLPreview {
     if (key === this.revealToolKey) return;
     this.revealToolKey = key;
     this.buildMarkerFor(shape);
-  }
-
-  /** The revolved radius profile (y, r) for a cutter, bottom to top. */
-  private markerProfile(tool: MarkerTool | undefined, R: number): number[][] {
-    // A real cutter has a short cutting head and a longer, slightly narrower
-    // shank above it — that step is what makes the marker read as a tool.
-    const shankR = R * 0.85;
-    const shankH = Math.max(R * 6, 16);
-    const withShank = (pts: number[][]): number[][] => {
-      const top = pts[pts.length - 1][0];
-      pts.push([top + R * 0.4, shankR], [top + R * 0.4 + shankH, shankR]);
-      return pts;
-    };
-
-    switch (tool?.toolType) {
-      case "ball-nose": {
-        const pts: number[][] = [];
-        for (let i = 0; i <= 8; i++) {
-          const th = (i / 8) * (Math.PI / 2);
-          pts.push([R * (1 - Math.cos(th)), R * Math.sin(th)]);
-        }
-        pts.push([R * 3, R]);
-        return withShank(pts);
-      }
-      case "v-bit": {
-        const tipR = Math.min(R, Math.max(0, tool.tipDiameter ?? 0) / 2);
-        const halfTan = Math.tan(((tool.vAngle ?? 60) * Math.PI) / 360);
-        const h = (R - tipR) / Math.max(halfTan, 0.05);
-        const pts: number[][] =
-          tipR > 1e-4
-            ? [
-                [0, tipR],
-                [h, R],
-              ]
-            : [
-                [0, 0],
-                [h, R],
-              ];
-        return withShank(pts);
-      }
-      case "drill": {
-        const tipH = R / Math.max(Math.tan(((tool.tipAngle ?? 118) * Math.PI) / 360), 0.05);
-        const pts: number[][] = [
-          [0, 0],
-          [tipH, R],
-          [tipH + R * 2, R],
-        ];
-        return withShank(pts);
-      }
-      case "tapered-ball-nose": {
-        const tipR = Math.min(R, Math.max(0, tool.tipDiameter ?? 0) / 2);
-        const halfTan = Math.tan(((tool.vAngle ?? 30) * Math.PI) / 360);
-        const pts: number[][] = [];
-        for (let i = 0; i <= 8; i++) {
-          const th = (i / 8) * (Math.PI / 2);
-          pts.push([tipR * (1 - Math.cos(th)), tipR * Math.sin(th)]);
-        }
-        const h = tipR + (R - tipR) / Math.max(halfTan, 0.05);
-        pts.push([h, R]);
-        return withShank(pts);
-      }
-      default:
-        // end-mill (and any unrecognised type): flat-bottomed flutes + shank.
-        return withShank([
-          [0, R],
-          [R * 2, R],
-        ]);
-    }
   }
 
   /** Re-upload the height field to the R32F texture. */
