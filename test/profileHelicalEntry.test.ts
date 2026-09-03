@@ -93,13 +93,39 @@ test("a shallower ramp angle buys more laps, never a steeper dive", () => {
   expect(shallow).toHaveLength(8); // two
 });
 
-// --- the three cases that must keep plunging ---------------------------------
-test("a lead-in keeps the plunge — the lead is the entry", () => {
-  // The lead starts off the contour: spiralling around the contour would cut
+// --- the cases that must keep plunging, and the one that must not ------------
+test("an ARC lead-in keeps the plunge — the lead is the entry", () => {
+  // The arc starts off the contour: spiralling around the contour would cut
   // before the lead had led anything in.
   const g = squareGcode({ leadIn: { type: "arc", length: 3 } });
   expect(helixMoves(g)).toHaveLength(0);
   expect(plunges(g).length).toBeGreaterThan(0);
+});
+
+test("a LINEAR lead-in keeps the ramp — it lies on the contour", () => {
+  // A linear lead runs back along the entry tangent with no normal offset, so
+  // it is the last `length` of the lap cut first: nothing can cut ahead of it,
+  // and the arc's reasoning above does not apply. Excluding it from the ramp
+  // (which `liType === "none"` did) bought nothing and cost the descent — every
+  // stepdown became a full-width axial plunge at the point where the cutter is
+  // tangent to the finished wall.
+  const g = squareGcode({ leadIn: { type: "linear", length: 3 } });
+  expect(helixMoves(g).length).toBeGreaterThanOrEqual(12);
+
+  // What Linear still buys is where the lap starts: mid-side rather than at the
+  // corner a bare profile begins on. That is the whole of the difference now.
+  const bare = squareGcode();
+  const firstXY = (g2: string[]) => g2.find((l) => /^G0 X\S+ Y/.test(l));
+  expect(firstXY(g)).not.toBe(firstXY(bare));
+  expect(firstXY(g)).toBe("G0 X50 Y81.59"); // midpoint of the offset top edge
+
+  // The ramp is a cutting move and has to carry the cutting feed, not the plunge
+  // rate it descends from. `helicalDescent` issues that F itself, so this is not
+  // pinning the lead-side flag that replaced `liType === "none"` (mutating that
+  // to a constant reddens nothing) — it pins that routing a linear lead into the
+  // ramp did not put the descent on the plunge rate.
+  const firstCut = g.find((l) => /^G1 X\S+ Y\S+ Z/.test(l));
+  expect(firstCut).toMatch(/F800$/);
 });
 
 test("the finishing lap plunges, because its centre sits in the rough kerf", () => {

@@ -121,12 +121,22 @@ function laserGcode(): string {
 // before re-pinning: nothing else moved, and the rotary wrap linearises the
 // helical arc into X/A/Z the same way it does every other arc.
 //
-// `enclosure` is deliberately NOT re-baselined and MUST NOT change: its profile
-// op has an arc lead-in, which keeps the plunge (the lead is the entry), and its
-// pocket op already helixed. That it still matches is the control proving this
-// change is scoped to the entry it claims.
+// `enclosure` was deliberately NOT re-baselined for the helical entry above and
+// MUST NOT change for it: its profile op has an arc lead-in, which keeps the
+// plunge (the lead is the entry), and its pocket op already helixed. That it
+// still matched is the control proving that change was scoped to the entry it
+// claimed.
+// `enclosure` re-baselined 2026-09-03: an arc lead now swings to the WASTE side
+// of the loop instead of always taking the left normal for an outside profile
+// (offset.ts leadInGeo). Its lead-in used to rapid to Y95 — the finished part's
+// own top edge, with the toolpath at Y98 — and cut a 3mm-deep bite out of the
+// lid before the lap started. 30 lines differ and they are all this op's lead
+// moves: the entry rapid mirrors across the toolpath (Y95 -> Y101) and the four
+// quarter-turns flip G3 -> G2 with it. Diffed the two programs in full before
+// re-pinning; the laps, the pocket, the tabs and every header are identical.
+// Pinned by profileLeadSide.test.ts, which asserts the side rather than a hash.
 const GOLDEN = {
-  enclosure: "9bf1734f6f723146914d9fdcc1b67795c652b4e510522f02f1714488e5fbe1fb",
+  enclosure: "893352a1b88b958a5cfbe70d1cdf9c76ae8d19ddd0c9c6a359e9008e1e7cde75",
   rotary: "d2228e4a0e443e6b470284c98594750009ddb6c547a67706cf2843c43a734b13",
   laser: "f3e5f9507f27537af3aed24b87a86529e246937d36e48327912626e00a29c51a",
   centerBed: "7ade9976a6df896e4a385ea7c0096fa75a5cb5a46611ade4cd10f3bb582e402e",

@@ -904,6 +904,16 @@ both spellings resolve to the same face.
   // in real material rather than sinking into the spoilboard.
   "tabs":   { "enabled": true, "count": 4, "width": 10, "height": 2 },
   // …or by spacing: { "enabled": true, "strategy": "spacing", "spacing": 50, "width": 10, "height": 2 }
+  // A lead brings the cutter onto the wall away from where it plunged.
+  // `"arc"` is a quarter-turn tangent to the contour, entered from the WASTE
+  // side — outside the loop on an outside profile, inside it on an inside one —
+  // and it OWNS the entry: the pass plunges at the lead's own start point
+  // instead of ramping down the contour.
+  // `"linear"` runs back along the entry tangent with no normal offset, so it
+  // lies ON the contour — it is the last `length` mm of the lap, cut first. Its
+  // only effect is to start the lap mid-side rather than at a corner; the
+  // contour ramp (see `rampAngle`) still does the descent.
+  // Omitted / `"none"` is the default.
   "leadIn": { "type": "arc", "length": 3 },
   "leadOut":{ "type": "arc", "length": 3 } }
 ```
@@ -920,7 +930,11 @@ Three optional cut-control fields apply across operation types:
   `"none"`.
 - `rampAngle` (degrees off horizontal, clamped 0.5–45) — entry angle for
   operations that descend into the cut gradually (the pocket helical/linear
-  entry, the relief-rough ramp). Omitted = each mechanism's built-in default.
+  entry, the profile's descent around its own contour, the relief-rough ramp).
+  Omitted = each mechanism's built-in default. A profile ramps unless something
+  takes the entry away from it: an `"arc"` lead-in, a finishing lap (which drops
+  into the rough kerf), or a tab the ramp would otherwise machine off — in those
+  cases the pass plunges instead.
 
 > **Feeds & speeds are not a recipe.** Any numbers you emit are starting points
 > only and must be tuned for the actual material, tool, and machine. Always verify

@@ -166,10 +166,19 @@ function profilePolygon(
     // A closed lap can be entered by spiralling down the contour itself, which
     // spreads the descent along the cut instead of driving the tool in axially —
     // the treatment pocket entries have always had. Two cases keep the plunge:
-    // a lead-in (the lead IS the entry, and it starts off the contour, so a
+    // an ARC lead-in (the lead IS the entry, and it starts OFF the contour, so a
     // helix around the contour would cut before the lead did), and the finishing
     // lap (`zFrom` null), whose plunge lands in the rough kerf rather than solid
     // stock.
+    //
+    // A LINEAR lead is not one of them, though it used to be. It runs back along
+    // the entry tangent with no normal offset, so it lies ON the contour — it is
+    // the last `liLen` of the lap, cut first, and nothing can cut ahead of it.
+    // Excluding it bought nothing and cost the ramp: picking "Linear" on a −6mm
+    // profile at 2mm stepdown turned a descent spread over the whole perimeter
+    // into three full-width axial plunges, each at the point where the cutter is
+    // tangent to the finished wall. Linear now means "None, started mid-side",
+    // which is what it has always actually been.
     //
     // With tabs, the helix stops at the tab tops: it laps the WHOLE contour,
     // including the spans that have to stay standing, so descending to `z` here
@@ -177,8 +186,20 @@ function profilePolygon(
     // remaining depth between them, exactly as it did before.
     const entryFloor = useTabsThisPass ? Math.max(z, tabZOff) : z;
     const canHelix =
-      zFrom !== null && liType === "none" && path.length >= 3 && zFrom - entryFloor > 1e-9;
+      zFrom !== null && liType !== "arc" && path.length >= 3 && zFrom - entryFloor > 1e-9;
     let reachedZ = z;
+    // Whether the entry above ended with a lateral cutting move of its own, which
+    // leaves the cutting feed modal for the body. This was `liType === "none"`,
+    // which read the same fact off the wrong thing: it happened to agree only
+    // while every lead emitted its own move. It no longer does — a linear lead
+    // now hands the entry to the ramp.
+    //
+    // Honest about what this is worth: mutating it to a constant `false` reddens
+    // NOTHING, because `helicalDescent` also leaves the cutting feed modal, so
+    // the F word it controls here is redundant after a ramp either way. It is
+    // kept because the condition should say what it means, not because a test
+    // drives it.
+    let feedIsModal = false;
 
     if (canHelix) {
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
@@ -201,6 +222,7 @@ function profilePolygon(
       lines.push(...approachStart(op, zOff));
       lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
       lines.push(`G1 X${X(s.x, ox)} Y${Y(s.y, oy)} F${n(op.feedrate)}`);
+      feedIsModal = true;
     } else {
       // arc
       const { arcStart, arcCmd, tx, ty } = leadInGeo(path, liLen, op.side)!;
@@ -211,6 +233,7 @@ function profilePolygon(
       lines.push(
         `${arcCmd} X${X(s.x, ox)} Y${Y(s.y, oy)} I${n(tx * liLen)} J${n(ty * liLen)} F${n(op.feedrate)}`,
       );
+      feedIsModal = true;
     }
 
     // Arc-fit an open run of points starting at the current tool position
@@ -237,7 +260,7 @@ function profilePolygon(
 
     if (!useTabsThisPass) {
       // Arc-fit the whole closed lap.
-      emitRun([...path, s], liType === "none");
+      emitRun([...path, s], !feedIsModal);
     } else {
       const cumLens = pathLengths(path);
       const totalLen = cumLens[path.length];
@@ -254,7 +277,7 @@ function profilePolygon(
       // ride up to tabZOff and stay straight G1 lines (they're short by design).
       // The helix may have stopped at the tab tops rather than at `z`.
       let currentZ = reachedZ;
-      let first = liType === "none";
+      let first = !feedIsModal;
       let i = 0;
       while (i < segs.length) {
         if (segs[i].isTab) {

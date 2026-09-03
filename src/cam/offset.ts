@@ -172,6 +172,12 @@ export function intersectPolygonSets(a: Vec2[][], b: Vec2[][]): Vec2[][] {
  * `path[0] + n*leadR`, tangent to the path at `path[0]`); `arcOut` where an arc
  * lead-out ends (centre `path[0] + en*leadR`). A linear lead is `leadR` back
  * along `t` / forward along `et` — no normal offset, so it stays on the contour.
+ *
+ * Because an arc lead cuts, WHICH SIDE it swings to is a safety property: it has
+ * to land in waste — outside the loop for an outside profile, inside it for an
+ * inside one. That is not `side` alone. The left normal points into the loop
+ * only while the loop runs CCW, and `orientForCut` reverses the winding for
+ * climb/conventional, so the hand has to be read off the path as prepared.
  */
 export function leadInGeo(path: Vec2[], leadR: number, side: "outside" | "inside") {
   const t1 = path[1],
@@ -183,8 +189,15 @@ export function leadInGeo(path: Vec2[], leadR: number, side: "outside" | "inside
   if (len < 1e-9) return null;
   const tx = dx / len,
     ty = dy / len;
-  // Left normal for outside (CW), right normal for inside (CCW).
-  const sg = side === "outside" ? 1 : -1;
+  // The waste side, in the hand the path is actually travelling. (-ty, tx) is the
+  // left normal, which points INTO the loop while the loop is CCW and out of it
+  // when it is CW; waste is the loop interior for an inside profile and the
+  // exterior for an outside one. Reading `side` alone put the lead through the
+  // finished part for every CCW lap — four of the six side/cut-direction
+  // combinations, and both sides at the DEFAULT cut direction: an outside
+  // profile's default CCW lap gouged the part it was cutting free, and an
+  // inside profile's gouged the wall it was finishing.
+  const sg = (side === "inside" ? 1 : -1) * (signedArea(path) >= 0 ? 1 : -1);
   const nx = -ty * sg,
     ny = tx * sg;
   // Entry arc start point
@@ -198,6 +211,10 @@ export function leadInGeo(path: Vec2[], leadR: number, side: "outside" | "inside
   const enx = -ety * sg,
     eny = etx * sg;
   const arcOut: Vec2 = { x: t0.x + enx * leadR + etx * leadR, y: t0.y + eny * leadR + ety * leadR };
-  const arcCmd = side === "outside" ? "G3" : "G2";
-  return { tx, ty, nx, ny, arcStart, arcCmd, etx, ety, enx, eny, arcOut };
+  // Both quarter-turns run the same hand as the normal they swing about, so the
+  // turn direction follows `sg` — the preview reads `ccw`, the post `arcCmd`,
+  // and neither can drift from the geometry above.
+  const ccw = sg > 0;
+  const arcCmd = ccw ? "G3" : "G2";
+  return { tx, ty, nx, ny, arcStart, arcCmd, ccw, etx, ety, enx, eny, arcOut };
 }
