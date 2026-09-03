@@ -7,6 +7,7 @@ import {
   type ToolFrame,
   type ToolSample,
 } from "./toolpathAnimation";
+import { TOOL_TYPE_LABELS, type ToolType } from "./types";
 
 // ---------------------------------------------------------------------------
 // GLSL sources
@@ -770,6 +771,24 @@ export function markerProfile(tool: MarkerTool | undefined, laserMode: boolean):
   }
 }
 
+/**
+ * Human description of the cutter the reveal is currently driving, for the corner
+ * label — e.g. "⌀6mm End Mill", "⌀12mm V-Bit 60°". A laser reads "Laser".
+ */
+export function toolDescription(tool: MarkerTool | undefined, laserMode: boolean): string {
+  if (laserMode) return "Laser";
+  if (!tool) return "";
+  const dia = Number((tool.diameter ?? 0).toFixed(2));
+  const tt = (tool.toolType ?? "end-mill") as ToolType;
+  const type =
+    tt === "v-bit"
+      ? `V-Bit ${tool.vAngle ?? 60}°`
+      : tt === "drill"
+        ? `Drill ${tool.tipAngle ?? 118}°`
+        : (TOOL_TYPE_LABELS[tt] ?? "End Mill");
+  return `⌀${dia}mm ${type}`;
+}
+
 export class WebGLPreview {
   private canvas: HTMLCanvasElement;
   private resetBtn: HTMLButtonElement;
@@ -811,6 +830,8 @@ export class WebGLPreview {
   /** The caller's `tool` — the fallback shape when an event carries none. */
   private revealFallbackTool: MarkerTool | undefined;
   private scrubEl: HTMLInputElement | null = null;
+  /** Corner label naming the cutter currently being simulated. */
+  private toolLabelEl: HTMLDivElement | null = null;
   /** Called when the reveal finishes (instead of looping). */
   onRevealEnd: (() => void) | null = null;
 
@@ -880,10 +901,15 @@ export class WebGLPreview {
       { signal: this.abortController.signal },
     );
 
+    this.toolLabelEl = document.createElement("div");
+    this.toolLabelEl.className = "webgl-tool-label";
+    this.toolLabelEl.style.display = "none";
+
     host.appendChild(this.canvas);
     host.appendChild(this.resetBtn);
     host.appendChild(this.scrubEl);
     host.appendChild(this.statusEl);
+    host.appendChild(this.toolLabelEl);
 
     // antialias:true → MSAA on the default framebuffer, which cleans up the
     // stepped silhouette where cut walls meet the floor.
@@ -935,6 +961,7 @@ export class WebGLPreview {
     this.resetBtn.remove();
     this.scrubEl?.remove();
     this.statusEl.remove();
+    this.toolLabelEl?.remove();
 
     const gl = this.gl;
     if (gl) {
@@ -1040,6 +1067,7 @@ export class WebGLPreview {
     this.markerPos = null;
     this.toolSamples = [];
     if (this.scrubEl) this.scrubEl.style.display = "none";
+    if (this.toolLabelEl) this.toolLabelEl.style.display = "none";
 
     // Upload height data as R32F texture
     this.uploadHeightData(hm.data);
@@ -1157,6 +1185,7 @@ export class WebGLPreview {
     const firstTool = events[0]?.tool ?? tool;
     this.revealToolKey = WebGLPreview.markerToolKey(firstTool);
     this.buildMarkerFor(firstTool);
+    this.setToolLabel(firstTool);
 
     this.markerPos = this.revealMarkerAt(0, 0);
     if (this.revealData) this.uploadHeightData(this.revealData);
@@ -1293,6 +1322,19 @@ export class WebGLPreview {
     if (key === this.revealToolKey) return;
     this.revealToolKey = key;
     this.buildMarkerFor(shape);
+    this.setToolLabel(shape);
+  }
+
+  /** Show the corner label naming the cutter, or hide it when there is none. */
+  private setToolLabel(tool: MarkerTool | undefined): void {
+    if (!this.toolLabelEl) return;
+    const text = toolDescription(tool, this.laserMode);
+    if (!text) {
+      this.toolLabelEl.style.display = "none";
+      return;
+    }
+    this.toolLabelEl.textContent = text;
+    this.toolLabelEl.style.display = "block";
   }
 
   /** Re-upload the height field to the R32F texture. */

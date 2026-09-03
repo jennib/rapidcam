@@ -1,6 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { WebGLPreview, revealTimeline, markerProfile } from "../src/cam/webglPreview";
+import {
+  WebGLPreview,
+  revealTimeline,
+  markerProfile,
+  toolDescription,
+} from "../src/cam/webglPreview";
 import type { HeightMap, RasterEvent } from "../src/cam/stockRasterizer";
 import type { StockFrame } from "../src/cam/toolpathAnimation";
 
@@ -112,7 +117,7 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
 
   it("attaches DOM elements and creates resources on construction", () => {
     const preview = new WebGLPreview(host);
-    expect(host.children.length).toBe(4); // canvas, resetBtn, scrub, statusEl
+    expect(host.children.length).toBe(5); // canvas, resetBtn, scrub, statusEl, tool label
     expect(preview.isDisposed).toBe(false);
     expect(mockGL.createProgram).toHaveBeenCalledTimes(4); // flat, box, cyl, marker
   });
@@ -204,6 +209,54 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
 
     // Rebuilding the marker mesh for the second tool deletes and re-creates its buffers.
     expect(mockGL.deleteBuffer.mock.calls.length).toBeGreaterThan(bufferDeletesBefore);
+  });
+
+  it("shows a corner label naming the cutter, and updates it on a tool change", () => {
+    const preview = new WebGLPreview(host);
+    const hm: HeightMap = {
+      gridW: 10,
+      gridH: 10,
+      stockW: 100,
+      stockH: 100,
+      stockT: 10,
+      data: new Float32Array(100).fill(10),
+    };
+    preview.render(hm);
+
+    const label = host.querySelector(".webgl-tool-label") as HTMLDivElement;
+    expect(label.style.display).toBe("none");
+
+    const frame: StockFrame = { sx: 0, sy: 0, stockW: 100, stockH: 100, stockT: 10 };
+    preview.setReveal(
+      [
+        {
+          kind: "stamp",
+          apply: () => {},
+          x0: 20,
+          y0: 50,
+          x1: 20,
+          y1: 50,
+          tip: 5,
+          tool: { toolType: "end-mill", diameter: 6, type: "profile" },
+        },
+        {
+          kind: "stamp",
+          apply: () => {},
+          x0: 80,
+          y0: 50,
+          x1: 80,
+          y1: 50,
+          tip: 5,
+          tool: { toolType: "v-bit", diameter: 12, vAngle: 60, type: "profile" },
+        },
+      ],
+      frame,
+    );
+    expect(label.style.display).toBe("block");
+    expect(label.textContent).toBe("⌀6mm End Mill");
+
+    preview.seekReveal(1); // → the v-bit
+    expect(label.textContent).toBe("⌀12mm V-Bit 60°");
   });
 
   it("tracks and cleans up previous mesh buffers when rebuilt with new dimensions", () => {
@@ -319,5 +372,31 @@ describe("markerProfile", () => {
   it("collapses a diameter-0 mill to a point (the case the laser branch avoids)", () => {
     const profile = markerProfile({ toolType: "end-mill", diameter: 0 }, false);
     expect(Math.max(...profile.map(([, r]) => r))).toBe(0);
+  });
+});
+
+describe("toolDescription", () => {
+  it("names an end mill with its diameter", () => {
+    expect(toolDescription({ toolType: "end-mill", diameter: 6 }, false)).toBe("⌀6mm End Mill");
+  });
+
+  it("names a v-bit with its angle", () => {
+    expect(toolDescription({ toolType: "v-bit", diameter: 12, vAngle: 60 }, false)).toBe(
+      "⌀12mm V-Bit 60°",
+    );
+  });
+
+  it("names a drill with its tip angle", () => {
+    expect(toolDescription({ toolType: "drill", diameter: 8, tipAngle: 118 }, false)).toBe(
+      "⌀8mm Drill 118°",
+    );
+  });
+
+  it("reads a laser as a beam, not a cutter", () => {
+    expect(toolDescription({ toolType: "end-mill", diameter: 0 }, true)).toBe("Laser");
+  });
+
+  it("returns empty for no tool", () => {
+    expect(toolDescription(undefined, false)).toBe("");
   });
 });

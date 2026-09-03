@@ -1165,6 +1165,22 @@ button.cbtn.solve {
   opacity: 0.85;
 }
 
+/* Corner label naming the cutter during a simulation. */
+.webgl-tool-label {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 10;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
 /* Double-sided (flip) A/B preview toggle, top-left of the 3D pane. */
 .webgl-side-toggle {
   position: absolute;

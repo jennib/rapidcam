@@ -24,6 +24,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   actual tool — a flat end mill, ball nose, V-bit or drill at its true size, with
   a lit shank — and it swaps shape as the reveal moves between toolpaths of
   different tools (a laser shows a beam dot at the surface instead of a cutter).
+  A corner label names the cutter being simulated, so a multi-tool job shows which
+  tool is cutting at any moment.
 
 - **Isolate a single toolpath in the 3-D preview.** A scope selector (top-right
   of the 3-D pane) shows the stock up to any chosen toolpath, and **▶ Simulate**
