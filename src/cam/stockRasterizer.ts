@@ -1360,6 +1360,12 @@ function sweepSegment(
   }
 }
 
+/** Long sweeps are split into chunks of this length (mm) when recording the
+ * reveal timeline, so a profile side cuts progressively instead of popping in
+ * whole. The chunks tile the segment exactly, so replaying them is the same swept
+ * volume up to floating-point rounding at the chunk boundaries. */
+const SWEEP_CHUNK_MM = 1;
+
 /** The segment painter for an op — what every swept path in this file draws with. */
 function makeSegFn(
   op: CAMOperation,
@@ -1375,11 +1381,6 @@ function makeSegFn(
   const env = makeEnvelope(op, surfaceT, isLaser);
   const tool = toolSpecOf(op);
   const feedrate = op.feedrate;
-  // Split long sweeps into ~1mm chunks when recording the reveal timeline, so a
-  // profile side cuts progressively instead of popping in whole. The chunks tile
-  // the segment exactly, so replaying them is the same swept volume up to
-  // floating-point rounding at the chunk boundaries.
-  const SWEEP_CHUNK_MM = 1;
   return (p0, p1, depth) => {
     if (record) {
       const len = Math.hypot(p1.x - p0.x, p1.y - p0.y);

@@ -661,6 +661,9 @@ type MarkerTool = {
   tipAngle?: number;
 };
 
+/** Machine-seconds of cutting the reveal plays per real second (10× real time). */
+const REVEAL_TIME_SCALE = 10;
+
 export class WebGLPreview {
   private canvas: HTMLCanvasElement;
   private resetBtn: HTMLButtonElement;
@@ -1100,8 +1103,10 @@ export class WebGLPreview {
     // Play machine time at a fixed multiple of real time, so a minutes-long relief
     // is watchable while a slow plunge still takes proportionally longer than a
     // fast cut (the relative timing comes from each event's own feed rate).
-    const TIME_SCALE = 10;
-    this.revealTime = Math.min(this.revealTotalTime, this.revealTime + (TIME_SCALE * dt) / 1000);
+    this.revealTime = Math.min(
+      this.revealTotalTime,
+      this.revealTime + (REVEAL_TIME_SCALE * dt) / 1000,
+    );
     const { idx, frac } = this.revealProgressAt(this.revealTime);
     this.syncMarkerTool(this.revealEvents[idx]?.tool);
     // Apply up to and including the current event, so the final event lands when
