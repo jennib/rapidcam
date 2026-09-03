@@ -652,6 +652,15 @@ void main() {
   fragColor = vec4(c, uColor.a);
 }`;
 
+/** The fields that determine a marker's shape (the tool geometry `markerProfile` reads). */
+type MarkerTool = {
+  toolType?: string;
+  diameter?: number;
+  vAngle?: number;
+  tipDiameter?: number;
+  tipAngle?: number;
+};
+
 export class WebGLPreview {
   private canvas: HTMLCanvasElement;
   private resetBtn: HTMLButtonElement;
@@ -687,6 +696,8 @@ export class WebGLPreview {
   private revealTotalLen = 0;
   private revealApplied = 0;
   private revealFrame: StockFrame | null = null;
+  /** Key of the marker shape currently built, so it swaps only when the tool changes. */
+  private revealToolKey = "";
   private scrubEl: HTMLInputElement | null = null;
   /** Called when the reveal finishes (instead of looping). */
   onRevealEnd: (() => void) | null = null;
@@ -1031,9 +1042,12 @@ export class WebGLPreview {
     this.toolSamples = [];
     this.pause();
 
-    // Shape the marker like the actual cutter, at its true diameter.
-    const R = (tool?.diameter ?? 6) / 2;
-    this.buildMarkerMesh(this.markerProfile(tool, R));
+    // Shape the marker like the actual cutter, at its true diameter. Start from
+    // the first event's own tool so a multi-tool job shows the right shape from
+    // the first frame; the caller's `tool` is only the fallback.
+    const firstTool = events[0]?.tool ?? tool;
+    this.revealToolKey = WebGLPreview.markerToolKey(firstTool);
+    this.buildMarkerFor(firstTool);
 
     this.markerPos = this.revealMarkerAt(0, 0);
     if (this.revealData) this.uploadHeightData(this.revealData);
@@ -1084,6 +1098,7 @@ export class WebGLPreview {
     const SPEED_MM_S = 120;
     this.revealDist = Math.min(this.revealTotalLen, this.revealDist + (SPEED_MM_S * dt) / 1000);
     const { idx, frac } = this.revealProgressAt(this.revealDist);
+    this.syncMarkerTool(this.revealEvents[idx]?.tool);
     // Apply up to and including the current event, so the final event lands when
     // the reveal completes.
     const applyUpTo = Math.min(this.revealEvents.length, idx + 1);
@@ -1136,6 +1151,7 @@ export class WebGLPreview {
     if (total === 0 || !this.revealData) return;
     const dist = Math.max(0, Math.min(1, t)) * this.revealTotalLen;
     const { idx, frac } = this.revealProgressAt(dist);
+    this.syncMarkerTool(this.revealEvents[idx]?.tool);
     this.revealData.fill(this.stockT);
     for (let i = 0; i < idx; i++) this.revealEvents[i].apply(this.revealData);
     this.revealDist = dist;
@@ -1145,19 +1161,28 @@ export class WebGLPreview {
     this.draw();
   }
 
+  /** A stable identity for a marker shape — rebuild the mesh only when it changes. */
+  private static markerToolKey(tool: MarkerTool | undefined): string {
+    if (!tool) return "";
+    return `${tool.toolType ?? ""}|${tool.diameter ?? ""}|${tool.vAngle ?? ""}|${tool.tipDiameter ?? ""}|${tool.tipAngle ?? ""}`;
+  }
+
+  /** Rebuild the marker mesh for `tool` (revolved radius profile + shank). */
+  private buildMarkerFor(tool: MarkerTool | undefined): void {
+    const R = (tool?.diameter ?? 6) / 2;
+    this.buildMarkerMesh(this.markerProfile(tool, R));
+  }
+
+  /** Swap the marker shape when the reveal crosses into a different toolpath's tool. */
+  private syncMarkerTool(tool: MarkerTool | undefined): void {
+    const key = WebGLPreview.markerToolKey(tool);
+    if (key === this.revealToolKey) return;
+    this.revealToolKey = key;
+    this.buildMarkerFor(tool);
+  }
+
   /** The revolved radius profile (y, r) for a cutter, bottom to top. */
-  private markerProfile(
-    tool:
-      | {
-          toolType?: string;
-          diameter?: number;
-          vAngle?: number;
-          tipDiameter?: number;
-          tipAngle?: number;
-        }
-      | undefined,
-    R: number,
-  ): number[][] {
+  private markerProfile(tool: MarkerTool | undefined, R: number): number[][] {
     // A real cutter has a short cutting head and a longer, slightly narrower
     // shank above it — that step is what makes the marker read as a tool.
     const shankR = R * 0.85;

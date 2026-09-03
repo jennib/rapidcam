@@ -162,6 +162,50 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
     expect(mockGL.uniform4f).toHaveBeenCalled();
   });
 
+  it("switches the marker shape when the reveal crosses into another tool", () => {
+    const preview = new WebGLPreview(host);
+    const hm: HeightMap = {
+      gridW: 10,
+      gridH: 10,
+      stockW: 100,
+      stockH: 100,
+      stockT: 10,
+      data: new Float32Array(100).fill(10),
+    };
+    preview.render(hm);
+
+    const frame: StockFrame = { sx: 0, sy: 0, stockW: 100, stockH: 100, stockT: 10 };
+    const events: RasterEvent[] = [
+      {
+        kind: "stamp",
+        apply: () => {},
+        x0: 20,
+        y0: 50,
+        x1: 20,
+        y1: 50,
+        tip: 5,
+        tool: { toolType: "end-mill", diameter: 6, type: "profile" },
+      },
+      {
+        kind: "stamp",
+        apply: () => {},
+        x0: 80,
+        y0: 50,
+        x1: 80,
+        y1: 50,
+        tip: 5,
+        tool: { toolType: "ball-nose", diameter: 6, type: "profile" },
+      },
+    ];
+    preview.setReveal(events, frame);
+
+    const bufferDeletesBefore = mockGL.deleteBuffer.mock.calls.length;
+    preview.seekReveal(1); // jump to the end → the ball-nose tool
+
+    // Rebuilding the marker mesh for the second tool deletes and re-creates its buffers.
+    expect(mockGL.deleteBuffer.mock.calls.length).toBeGreaterThan(bufferDeletesBefore);
+  });
+
   it("tracks and cleans up previous mesh buffers when rebuilt with new dimensions", () => {
     const preview = new WebGLPreview(host);
     const hm1: HeightMap = {

@@ -181,6 +181,8 @@ export interface RasterEvent {
   y1: number;
   /** Tool tip height above the table (mm) — the reveal marker's world Y. */
   tip: number;
+  /** The cutter for this event, so the reveal marker switches shape per toolpath. */
+  tool?: RasterToolSpec;
 }
 
 /**
@@ -265,6 +267,7 @@ export function materializeEvents(
         x1: s.x1,
         y1: s.y1,
         tip: s.tip,
+        tool: s.tool,
       };
     }
     const paint = stampPaint(s.tool, w, h, stockT, isLaser);
@@ -276,6 +279,7 @@ export function materializeEvents(
       x1: s.x1,
       y1: s.y1,
       tip: s.tip,
+      tool: s.tool,
     };
   });
 }

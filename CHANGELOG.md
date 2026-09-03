@@ -20,7 +20,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   profile side in at once. The cut list is recorded in the preview's worker, so a
   fine relief no longer freezes the UI when you press Simulate. The cutter is
   drawn as the actual tool — a flat end mill, ball nose, V-bit or drill at its
-  true size, with a lit shank.
+  true size, with a lit shank — and it swaps shape as the reveal moves between
+  toolpaths of different tools.
 
 - **Isolate a single toolpath in the 3-D preview.** A scope selector (top-right
   of the 3-D pane) shows the stock up to any chosen toolpath, and **▶ Simulate**
