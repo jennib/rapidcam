@@ -1761,7 +1761,7 @@ function rasProfilePolygon(
       // program cuts -- which it did, drawing every arc lead as a line.
       if (liType === "arc" && leadGeo) {
         const c = { x: path[0].x + leadGeo.nx * liLen, y: path[0].y + leadGeo.ny * liLen };
-        sweepArcPath(sweep, c, leadGeo.arcStart, path[0], leadSide === "outside", depth);
+        sweepArcPath(sweep, c, leadGeo.arcStart, path[0], leadGeo.ccw, depth);
       } else if (leadInP) sweep(leadInP, path[0], depth);
 
       if (!useTabsThisPass) {
@@ -1782,7 +1782,7 @@ function rasProfilePolygon(
 
       if (loType === "arc" && leadGeo) {
         const c = { x: path[0].x + leadGeo.enx * loLen, y: path[0].y + leadGeo.eny * loLen };
-        sweepArcPath(sweep, c, path[0], leadGeo.arcOut, leadSide === "outside", depth);
+        sweepArcPath(sweep, c, path[0], leadGeo.arcOut, leadGeo.ccw, depth);
       } else if (leadOutP) sweep(path[0], leadOutP, depth);
     }
   }
