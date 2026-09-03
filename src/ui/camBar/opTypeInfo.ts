@@ -153,11 +153,11 @@ const TABLE = {
   },
   relief: {
     name: "3-D Relief",
-    label: "3-D Relief (image)",
+    label: "3-D Relief (image or model)",
     // One job, two stages: it writes a relief-rough pass and an engrave finish on
     // the same image, sharing one depth/invert/tone-curve model.
     blurb:
-      "Carves a greyscale image or STL heightfield as a 3-D surface: a roughing pass clears the bulk with a coarse flat tool, then a finish pass cuts the surface — a ball-nose to follow curves, or a flat end mill to cut vertical walls square. One model, two tools.",
+      "Carves a greyscale image or an imported 3-D model as a 3-D surface: a roughing pass clears the bulk with a coarse flat tool, then a finish pass cuts the surface — a ball-nose to follow curves, or a flat end mill to cut vertical walls square. Two tools, one job.",
     machines: ["mill"],
   },
   drill: {
