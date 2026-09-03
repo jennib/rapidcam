@@ -691,9 +691,10 @@ export class WebGLPreview {
   private markerPos: ToolFrame | null = null;
   private revealEvents: RasterEvent[] = [];
   private revealData: Float32Array | null = null;
-  private revealDist = 0;
+  /** Machine-time elapsed in the reveal, seconds (feed-rate driven, before scaling). */
+  private revealTime = 0;
   private revealCum: number[] = [];
-  private revealTotalLen = 0;
+  private revealTotalTime = 0;
   private revealApplied = 0;
   private revealFrame: StockFrame | null = null;
   /** Key of the marker shape currently built, so it swaps only when the tool changes. */
@@ -1026,18 +1027,21 @@ export class WebGLPreview {
       baseData && baseData.length === this.gridW * this.gridH
         ? new Float32Array(baseData)
         : new Float32Array(this.gridW * this.gridH).fill(this.stockT);
-    // Precompute cumulative path length so the reveal advances by DISTANCE, not
-    // event count — otherwise an op that flattens into thousands of short chords
-    // (a v-carve) eats the whole timeline and the other toolpaths never show.
+    // Precompute cumulative MACHINE TIME so the reveal advances at each event's
+    // own feed rate (not a flat speed) — a slow plunge takes longer than a fast
+    // cut, and a v-carve that flattens into thousands of short chords doesn't
+    // starve the other toolpaths (its time still sums from the same feed rate).
     this.revealCum = new Array(events.length);
     let acc = 0;
     for (let i = 0; i < events.length; i++) {
       const ev = events[i];
-      acc += Math.max(Math.hypot(ev.x1 - ev.x0, ev.y1 - ev.y0), 1e-3);
+      const len = Math.max(Math.hypot(ev.x1 - ev.x0, ev.y1 - ev.y0), 1e-3);
+      const mmPerS = Math.max((ev.feedrate ?? 0) / 60, 1e-3);
+      acc += len / mmPerS;
       this.revealCum[i] = acc;
     }
-    this.revealTotalLen = events.length > 0 ? this.revealCum[events.length - 1] : 0;
-    this.revealDist = 0;
+    this.revealTotalTime = events.length > 0 ? this.revealCum[events.length - 1] : 0;
+    this.revealTime = 0;
     this.revealApplied = 0;
     this.toolSamples = [];
     this.pause();
@@ -1093,11 +1097,12 @@ export class WebGLPreview {
 
   /** Apply the next slice of the reveal and move the marker to its leading edge. */
   private advanceReveal(dt: number): void {
-    // Advance by physical distance at a constant speed, so each toolpath gets
-    // time proportional to how far the tool actually travels. Stops at the end.
-    const SPEED_MM_S = 120;
-    this.revealDist = Math.min(this.revealTotalLen, this.revealDist + (SPEED_MM_S * dt) / 1000);
-    const { idx, frac } = this.revealProgressAt(this.revealDist);
+    // Play machine time at a fixed multiple of real time, so a minutes-long relief
+    // is watchable while a slow plunge still takes proportionally longer than a
+    // fast cut (the relative timing comes from each event's own feed rate).
+    const TIME_SCALE = 10;
+    this.revealTime = Math.min(this.revealTotalTime, this.revealTime + (TIME_SCALE * dt) / 1000);
+    const { idx, frac } = this.revealProgressAt(this.revealTime);
     this.syncMarkerTool(this.revealEvents[idx]?.tool);
     // Apply up to and including the current event, so the final event lands when
     // the reveal completes.
@@ -1108,17 +1113,17 @@ export class WebGLPreview {
     }
     this.uploadHeightData(this.revealData!);
     this.markerPos = this.revealMarkerAt(idx, frac);
-    if (this.scrubEl && this.revealTotalLen > 0) {
-      this.scrubEl.value = String(Math.round((this.revealDist / this.revealTotalLen) * 1000));
+    if (this.scrubEl && this.revealTotalTime > 0) {
+      this.scrubEl.value = String(Math.round((this.revealTime / this.revealTotalTime) * 1000));
     }
-    if (this.revealDist >= this.revealTotalLen) {
+    if (this.revealTime >= this.revealTotalTime) {
       this.pause();
       this.onRevealEnd?.();
     }
   }
 
-  /** Which event (and fraction within it) a distance along the path reaches. */
-  private revealProgressAt(dist: number): { idx: number; frac: number } {
+  /** Which event (and fraction within it) a machine-time `time` reaches. */
+  private revealProgressAt(time: number): { idx: number; frac: number } {
     const cum = this.revealCum;
     const total = cum.length;
     if (total === 0) return { idx: 0, frac: 0 };
@@ -1126,12 +1131,12 @@ export class WebGLPreview {
     let hi = total - 1;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (cum[mid] < dist) lo = mid + 1;
+      if (cum[mid] < time) lo = mid + 1;
       else hi = mid;
     }
     const before = lo > 0 ? cum[lo - 1] : 0;
     const len = cum[lo] - before;
-    return { idx: lo, frac: len > 1e-9 ? Math.max(0, Math.min(1, (dist - before) / len)) : 0 };
+    return { idx: lo, frac: len > 1e-9 ? Math.max(0, Math.min(1, (time - before) / len)) : 0 };
   }
 
   /** Tool position part-way through the timeline (the fraction is within an event). */
@@ -1149,12 +1154,12 @@ export class WebGLPreview {
   seekReveal(t: number): void {
     const total = this.revealEvents.length;
     if (total === 0 || !this.revealData) return;
-    const dist = Math.max(0, Math.min(1, t)) * this.revealTotalLen;
-    const { idx, frac } = this.revealProgressAt(dist);
+    const time = Math.max(0, Math.min(1, t)) * this.revealTotalTime;
+    const { idx, frac } = this.revealProgressAt(time);
     this.syncMarkerTool(this.revealEvents[idx]?.tool);
     this.revealData.fill(this.stockT);
     for (let i = 0; i < idx; i++) this.revealEvents[i].apply(this.revealData);
-    this.revealDist = dist;
+    this.revealTime = time;
     this.revealApplied = idx;
     this.uploadHeightData(this.revealData);
     this.markerPos = this.revealMarkerAt(idx, frac);

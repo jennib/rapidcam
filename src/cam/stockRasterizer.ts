@@ -183,6 +183,8 @@ export interface RasterEvent {
   tip: number;
   /** The cutter for this event, so the reveal marker switches shape per toolpath. */
   tool?: RasterToolSpec;
+  /** Feed rate for this move (mm/min); the reveal times it by this. */
+  feedrate?: number;
 }
 
 /**
@@ -214,6 +216,8 @@ export type RasterEventSpec =
       tip: number;
       /** Height the tool enters material at — the stock top, or a v-carve's start depth. */
       surfaceT: number;
+      /** Feed rate for this cut (mm/min) — the reveal times the move by it. */
+      feedrate: number;
       tool: RasterToolSpec;
     }
   | {
@@ -223,6 +227,8 @@ export type RasterEventSpec =
       x1: number;
       y1: number;
       tip: number;
+      /** Feed rate for this plunge (mm/min) — the reveal times the move by it. */
+      feedrate: number;
       tool: RasterToolSpec;
     };
 
@@ -268,6 +274,7 @@ export function materializeEvents(
         y1: s.y1,
         tip: s.tip,
         tool: s.tool,
+        feedrate: s.feedrate,
       };
     }
     const paint = stampPaint(s.tool, w, h, stockT, isLaser);
@@ -280,6 +287,7 @@ export function materializeEvents(
       y1: s.y1,
       tip: s.tip,
       tool: s.tool,
+      feedrate: s.feedrate,
     };
   });
 }
@@ -1163,6 +1171,7 @@ function makeStampFn(
 ): StampFn {
   const paint = stampPaint(op, w, h, stockT, isLaser);
   const tool = toolSpecOf(op);
+  const feedrate = op.plungeRate;
   return (cx, cy, d) => {
     record?.push({
       kind: "stamp",
@@ -1172,6 +1181,7 @@ function makeStampFn(
       y1: cy,
       tip: d,
       tool,
+      feedrate,
     });
     paint(data, cx - offX, cy - offY, d);
   };
@@ -1364,6 +1374,7 @@ function makeSegFn(
 ): SegFn {
   const env = makeEnvelope(op, surfaceT, isLaser);
   const tool = toolSpecOf(op);
+  const feedrate = op.feedrate;
   // Split long sweeps into ~1mm chunks when recording the reveal timeline, so a
   // profile side cuts progressively instead of popping in whole. The chunks tile
   // the segment exactly, so replaying them is the same swept volume up to
@@ -1387,6 +1398,7 @@ function makeSegFn(
           tip: depth,
           surfaceT,
           tool,
+          feedrate,
         });
       }
     }

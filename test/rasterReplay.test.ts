@@ -194,3 +194,40 @@ test("recorded specs survive serialization (the worker boundary)", () => {
   };
   expect(maxAbsDiff(replayRaster(roundTripped, ctx), hm.data)).toBeLessThan(1e-3);
 });
+
+test("recorded specs carry their feed rate (cuts vs plunges)", () => {
+  const doc = new CADDocument({ width: 100, height: 80 });
+  doc.stockThickness = 10;
+  const rect = doc.add(new RectEntity({ x: 10, y: 10 }, { x: 90, y: 50 }));
+  const hole = doc.add(new CircleEntity({ x: 50, y: 30 }, 5));
+  const ops = [
+    baseOp({
+      id: "p",
+      type: "profile",
+      entityIds: [rect.id],
+      depth: -4,
+      feedrate: 900,
+      plungeRate: 250,
+    }),
+    baseOp({
+      id: "d",
+      type: "drill",
+      toolType: "drill",
+      diameter: 8,
+      entityIds: [hole.id],
+      depth: -6,
+      feedrate: 900,
+      plungeRate: 120,
+    }),
+  ];
+  const specs: RasterEventSpec[] = [];
+  rasterizeStock(ops, doc, specs);
+
+  const sweeps = specs.filter((s) => s.kind === "sweep");
+  const stamps = specs.filter((s) => s.kind === "stamp");
+  expect(sweeps.length).toBeGreaterThan(0);
+  expect(stamps.length).toBeGreaterThan(0);
+  // Cuts run at the cutting feed rate; plunges at the plunge rate.
+  for (const s of sweeps) expect(s.feedrate).toBe(900);
+  for (const s of stamps) expect(s.feedrate).toBe(120);
+});
