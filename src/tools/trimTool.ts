@@ -85,8 +85,14 @@ function entitySegments(ent: Entity): Seg[] {
     return segs;
   }
   if (ent instanceof RectEntity) {
-    const c = ent.corners();
-    return [0, 1, 2, 3].map((i) => ({ a: c[i], b: c[(i + 1) % 4] }));
+    // outlinePoints, not corners() — the same choice `hit` makes for a rectangle
+    // being trimmed, and for the same reason: a shaped rectangle is bounded by
+    // its corner arcs. Presenting the square corner here let a rounded or coved
+    // rectangle CUT at a corner it does not have, up to its own radius away from
+    // the boundary. An unshaped rectangle yields exactly its four corners, so
+    // the plain case is unchanged in both result and work done.
+    const pts = ent.outlinePoints();
+    return pts.map((a, i) => ({ a, b: pts[(i + 1) % pts.length] }));
   }
   if (ent instanceof BezierEntity) {
     const pts = flattenBezier(ent.p0, ent.p1, ent.p2, ent.p3, BEZ_TOL);
