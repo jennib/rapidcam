@@ -428,7 +428,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         tips: [
           "Tab Width MUST exceed the cutter diameter. Width is the span the tool rides over, and it machines half its own diameter off each end — so a 10mm tab cut with a 6mm end mill leaves 4mm standing, and a 6mm tab leaves nothing at all. The dialog shows what your width actually leaves, and pre-flight refuses a tab the tool would erase.",
           "Tab Height: measured up from the STOCK BOTTOM, not the cut floor, so a through-cut's tabs stay in real material instead of sinking into the spoilboard.",
-          "Placement: evenly spaced around each contour, either N per contour (\"by count\") or one roughly every N mm of perimeter (\"by spacing\", so a bigger part gets more tabs).",
+          'Placement: evenly spaced around each contour, either N per contour ("by count") or one roughly every N mm of perimeter ("by spacing", so a bigger part gets more tabs).',
         ],
         callout: {
           type: "tip",
@@ -672,8 +672,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Embedded thumbnails in exported G-code",
-        body:
-          "Every exported .nc program embeds a small preview image of the part as G-code comment lines (; thumbnail begin … end) in the PrusaSlicer-compatible PNG format. OS file managers and slicers can display it; CNC senders (gSender, ncSender, GEditor) safely ignore it and draw their own toolpath. To see the thumbnails in your file browser:",
+        body: "Every exported .nc program embeds a small preview image of the part as G-code comment lines (; thumbnail begin … end) in the PrusaSlicer-compatible PNG format. OS file managers and slicers can display it; CNC senders (gSender, ncSender, GEditor) safely ignore it and draw their own toolpath. To see the thumbnails in your file browser:",
         tips: [
           "Windows: install a G-code thumbnail handler — PowerToys' File Explorer add-ons, or the preview handler that ships with PrusaSlicer / Bambu Studio / OrcaSlicer — then associate .nc with it (these handlers register .gcode by default).",
           "macOS: install a G-code Quick Look generator (PrusaSlicer / Bambu Studio / OrcaSlicer ship one, or use a standalone .qlgenerator) and register it for .nc — Finder then shows the thumbnail in the preview pane (Space), gallery, and icon views.",
@@ -682,8 +681,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         callout: {
           type: "note",
           title: "Safe everywhere",
-          text:
-            "The thumbnail is plain comment lines — every controller and sender skips it, so it never affects the cut.",
+          text: "The thumbnail is plain comment lines — every controller and sender skips it, so it never affects the cut.",
         },
       },
       {
@@ -740,7 +738,17 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: "Simulation & CNC",
     summary:
       "Simulate volumetric stock removal in 3D WebGL and inspect cycle times before the program reaches a machine.",
-    keywords: ["simulation", "3d preview", "webgl", "stock", "cycle time", "verify", "preview"],
+    keywords: [
+      "simulation",
+      "simulate",
+      "animate",
+      "3d preview",
+      "webgl",
+      "stock",
+      "cycle time",
+      "verify",
+      "preview",
+    ],
     sections: [
       {
         heading: "Real-Time 3D WebGL Stock Simulation",
@@ -751,6 +759,21 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Machining Time Estimator: Accurate cycle time estimation accounting for rapid moves, plunge decelerations, and cutting feeds.",
           "Collision & Machinability Checks: Flags unreachable tight radii, spindle collisions, or excessive plunge depths.",
         ],
+      },
+      {
+        heading: "▶ Simulate — watch the tool cut",
+        body: "The **▶ Simulate** button (bottom-left of the 3-D pane) replays the job in order: the cutter moves along the actual posted toolpath while the stock is carved away progressively, so the last frame is the same surface the static preview shows — it replays the rasterizer's own cut list rather than a separate simulation.",
+        tips: [
+          "A scope selector (top-right) shows the stock up to any chosen toolpath; **Simulate** then replays just that toolpath on top of what the earlier ones already cut.",
+          "The cutter is drawn as the real tool — flat end mill, ball nose, V-bit or drill at its true size — and a corner label names the tool being simulated, both swapping shape and name as a multi-tool job changes tools (a laser shows a beam dot).",
+          "Pause, resume, or stop with the ▶ Pause / ▶ Resume / ✕ buttons, and drag the scrubber to jump to any point. The replay advances at each move's own feed rate, so a slow plunge takes proportionally longer than a fast cut.",
+          "Long straight passes are split into short spans, so a profile side grows continuously instead of popping in whole.",
+        ],
+        callout: {
+          type: "note",
+          title: "Flat mill jobs for now",
+          text: "The animated replay currently covers flat mill jobs; a rotary job is skipped with a notice.",
+        },
       },
     ],
   },
@@ -788,7 +811,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Seeing what changed: File ▸ Compare With…",
-        body: "Pick a second .rcam and the canvas shows the two versions at once: shapes only the open design has are green, shapes only the other one has are red, and shapes that exist in both but differ are amber with their previous position drawn behind them as a dashed red outline. Beside the canvas is the list of what changed and by how much — \"moved 0.20 mm\", \"⌀10.00 mm → ⌀14.00 mm\". Pick a row and the view flies to that change and rings it, or step through them with the arrows in the compare strip. Exit Compare puts the editor back. Neither file is ever written, and you can keep working while a comparison is on screen — fix something you spot and the comparison follows the edit.",
+        body: 'Pick a second .rcam and the canvas shows the two versions at once: shapes only the open design has are green, shapes only the other one has are red, and shapes that exist in both but differ are amber with their previous position drawn behind them as a dashed red outline. Beside the canvas is the list of what changed and by how much — "moved 0.20 mm", "⌀10.00 mm → ⌀14.00 mm". Pick a row and the view flies to that change and rings it, or step through them with the arrows in the compare strip. Exit Compare puts the editor back. Neither file is ever written, and you can keep working while a comparison is on screen — fix something you spot and the comparison follows the edit.',
         tips: [
           "Identical changes collapse into one row with a count, so an array where every copy shifted by the same amount reads as one line rather than forty.",
           "A scalloped cloud marks a change too small to see at the current zoom — a hole moved a fifth of a millimetre is about a pixel and a half when the whole design is on screen. Zoom in and the clouds retire as the geometry becomes clear.",
