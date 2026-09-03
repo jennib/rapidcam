@@ -487,7 +487,104 @@ export const HELP_TOPICS: HelpTopic[] = [
   },
 
   // ==========================================
-  // 6. LASER CUTTING & RASTER ENGRAVING
+  // 6. 3-D RELIEF MILLING & STL IMPORT
+  // ==========================================
+  {
+    id: "relief-milling",
+    title: "3-D Relief Milling & STL Import",
+    category: "CAM & Toolpaths",
+    summary:
+      "Carving a height field — from an imported STL model or a greyscale image — with a roughing pass, a finish sized by the cusp it leaves, and a contour pass for steep walls.",
+    keywords: [
+      "relief",
+      "3d",
+      "stl",
+      "mesh",
+      "model",
+      "height field",
+      "heightfield",
+      "carve",
+      "roughing",
+      "finishing",
+      "cusp",
+      "scallop",
+      "ball-nose",
+      "greyscale",
+      "grayscale",
+      "depth map",
+      "halftone",
+    ],
+    sections: [
+      {
+        heading: "What a relief toolpath cuts",
+        body: "A relief is a height field: every point on the stock gets one Z, and the cutter follows that surface in scan rows. It is 2.5-D, not full 3-D — there is a single height per (X, Y), so a relief cannot cut an overhang or an undercut. That covers carved signs, decorative panels, coins, moulds and terrain, and it is why a model with a flat back works best. The height field comes either from an imported 3-D model or from a greyscale image.",
+        callout: {
+          type: "note",
+          title: "Undercuts are filled in, not cut",
+          text: "Where a model does overhang, the height field keeps only the highest surface, so the shape under the overhang is filled in solid. The import preview shows you exactly where that happens before you commit to it.",
+        },
+      },
+      {
+        heading: "Importing a 3-D model",
+        body: "File → Import 3D Model (STL)… loads a mesh and rasterises it into a height field. The dialog asks the few things an STL file does not reliably state itself:",
+        tips: [
+          "Units — an STL carries no unit, so it is genuinely ambiguous whether the numbers are millimetres or inches. Get this wrong and the model arrives 25.4× out.",
+          "Up axis — which way the model was modelled up. Z up (standard) is the usual answer, Y up (from some exporters) covers most of the rest, and Z down (carve the underside) gives you the mould of a shape rather than the shape itself.",
+          "Detail resolution — how finely the mesh is sampled into the height field. Finer resolves smaller features and costs memory and time.",
+          "Trace the perimeter and add a tabbed Profile cutout — adds a Profile (outside) toolpath around the model's silhouette, through the stock, with hold-down tabs, so the finished carving can be freed from the blank.",
+        ],
+        callout: {
+          type: "warning",
+          title: "A model with no relief in it",
+          text: "If the mesh is flat, or is a solid whose silhouette would simply become a rectangular plinth, RapidCAM says so at import rather than letting you cut a block with a picture-frame edge. Carving the underside (Z down) or picking a different up axis is usually what was meant.",
+        },
+      },
+      {
+        heading: "Rough first, then finish",
+        body: "A relief of any depth is two operations. Roughing hogs out the bulk in flat Z-levels with a big cutter, ramping into each one, and stops short of the surface by the Finish allowance. Finishing then follows the actual surface with a smaller round cutter and only has that last skim to remove. Both passes share one stock model, so the finish cuts only where material is genuinely left rather than tracing the whole field again.",
+        tips: [
+          "Turn the roughing pass on with Roughing pass in the toolpath dialog; it gets its own Roughing Tool, Stepdown and Stepover, because it is a different cutter doing a different job.",
+          "Skipping the roughing pass on a deep model asks the finishing cutter to take the full depth in one go, which is slow at best.",
+          "Rest: previous tool ⌀ tells a second roughing pass which cutter already ran, so it clears only what that one could not reach.",
+        ],
+      },
+      {
+        heading: "Set the surface you want, not the stepover",
+        body: "Between two neighbouring passes of a round cutter, a small ridge of uncut material is left standing. That ridge is the cusp (or scallop), and it — not the stepover number — is what you actually feel when you run a hand over the finished carving. RapidCAM sizes the finishing pass from the cusp you ask for, so the number you set is the surface you get. A wider cutter leaves a bigger cusp at the same spacing, which is why the spacing cannot simply be a fixed fraction of the tool.",
+        callout: {
+          type: "tip",
+          title: "Which cutter finishes a relief",
+          text: "A ball-nose is the usual choice; a tapered ball-nose reaches deeper into narrow detail without the shank rubbing. A flat end mill also works and cuts vertical walls genuinely square, at the cost of faceting on shallow slopes.",
+        },
+      },
+      {
+        heading: "Steep walls need their own pass",
+        body: "A raster finish that scans in rows resolves a shallow slope well and a near-vertical wall badly: on a steep face, consecutive rows land almost on top of each other and the wall is smeared rather than cut. Contour the steep areas adds a separate pass that follows those faces around instead of across them, so a model with both flat tops and steep sides comes out clean everywhere.",
+      },
+      {
+        heading: "Carving a greyscale image",
+        body: "The same operation carves an image instead of a mesh: brightness becomes depth, with black cut to full depth and white left at the surface. Import a picture with File → Import Image…, place it, and add a 3-D Relief toolpath over it.",
+        tips: [
+          "Tone curve (gamma, 1 = linear) reshapes how mid-greys map to depth, which is the main control over how a photograph reads once carved.",
+          "Invert (carve the light areas) swaps which end of the range is cut — the difference between a relief and the mould that would cast it.",
+          "Background threshold (0–1) treats everything below a brightness as background to leave uncut, so a subject on a plain backdrop does not carve its own rectangle.",
+          "Carve boundary (optional) confines the carving to a shape you drew, with Boundary offset (mm, 0 = none) to inset or outset that edge.",
+        ],
+      },
+      {
+        heading: "Halftone: a photograph as V-grooves",
+        body: "V-carve halftone (photo as V-grooves) is a different way to reproduce a photograph, and it is a mode on the relief operation rather than a separate toolpath type. Instead of carving a surface, it cuts parallel V-grooves whose width carries the tone: a V-bit's groove gets wider the deeper it goes, so a darker area is cut deeper and reads as a broader dark line. It is the same idea as a printed halftone screen, and it needs a V-bit rather than a ball-nose.",
+        callout: {
+          type: "note",
+          title: "Mid-grey is not half depth",
+          text: "Tone here comes from how much of the surface the groove covers, so the relationship between brightness and groove width is set by area, not by a gamma curve. Mid-grey is roughly 79% coverage, not 50% — RapidCAM handles this for you, and it is why halftone output looks correct rather than washed out.",
+        },
+      },
+    ],
+  },
+
+  // ==========================================
+  // 7. LASER CUTTING & RASTER ENGRAVING
   // ==========================================
   {
     id: "laser-machining",
