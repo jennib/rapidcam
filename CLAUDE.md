@@ -11,8 +11,14 @@ Measured on an idle machine, 2026-08-29:
 
 | | uncapped | capped |
 |---|---|---|
-| `vitest run` | 4–5 failures per run, **all timeouts**, different files each time | 316 files / 3101 tests green |
-| `playwright test` | **58 failures**, all `page.goto: Test timeout` | 170 green |
+| `vitest run` | 4–5 failures per run, **all timeouts**, different files each time | whole suite green |
+| `playwright test` | **58 failures**, all `page.goto: Test timeout` | whole suite green |
+
+Deliberately no test counts above. They were here, they drifted — the table said
+316 files / 3101 tests long after the suite passed 340 — and a reader who sees a
+bigger number then has to work out whether the doc is stale or their run is
+wrong. Nothing decides on the count; the *comparison* is the evidence. Don't add
+one back.
 
 The caps are in the configs, with the evidence in the comments —
 `maxWorkers: 4` in [vite.config.ts](vite.config.ts), `workers: 2` in
