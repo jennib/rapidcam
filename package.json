@@ -49,7 +49,7 @@
     "clipper2-ts": "^2.0.1-17",
     "opentype.js": "^2.0.0",
     "posthog-js": "^1.422.5",
-    "zod": "^4.4.3"
+    "zod": "^4.5.4"
   },
   "overrides": {
     "@modelcontextprotocol/sdk": {
