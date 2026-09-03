@@ -20,8 +20,14 @@ import { track } from "./analytics";
 import { buildSideA, buildSideB, opFace } from "./cam/flip";
 import { defaultRotarySettings } from "./cam/klein";
 import { laserPreviewPaths } from "./cam/lasergcode";
-import { rasterizeStockInWorker } from "./cam/rasterWorkerClient";
-import { rasterizeStock, type RasterEvent } from "./cam/stockRasterizer";
+import { rasterizeStockInWorker, rasterizeTimelineInWorker } from "./cam/rasterWorkerClient";
+import {
+  materializeEvents,
+  rasterizeStock,
+  type RasterEvent,
+  type RasterEventSpec,
+  type RasterReplayContext,
+} from "./cam/stockRasterizer";
 import { type CAMOperation, getAssociatedOperations } from "./cam/types";
 import { WebGLPreview } from "./cam/webglPreview";
 import { stockFrame } from "./cam/toolpathAnimation";
@@ -232,7 +238,9 @@ export class App {
   private preview3DVisible = false;
   private playButton: HTMLButtonElement | null = null;
   private stopButton: HTMLButtonElement | null = null;
-  private simState: "idle" | "playing" | "paused" = "idle";
+  private simState: "idle" | "building" | "playing" | "paused" = "idle";
+  /** Bumped on reset; a stale in-flight timeline build is dropped. */
+  private simSeq = 0;
   private previewFocusOpId: string | null = null;
   private focusSelect: HTMLSelectElement | null = null;
   /** Which face the 3D preview carves for a double-sided (flip) job. */
@@ -709,8 +717,8 @@ export class App {
     return idx >= 0 ? { ops: ops.slice(0, idx + 1), doc } : { ops, doc };
   }
 
-  /** Record the rasterizer's timeline and replay it progressively in the preview. */
-  private toggleSimulation(btn: HTMLButtonElement): void {
+  /** Record the rasterizer's timeline (off-thread) and replay it progressively. */
+  private async toggleSimulation(btn: HTMLButtonElement): Promise<void> {
     if (!this.webglPreview) return;
     if (this.simState === "playing") {
       this.webglPreview.pause();
@@ -724,6 +732,7 @@ export class App {
       btn.textContent = "⏸ Pause";
       return;
     }
+    if (this.simState === "building") return; // a build is already in flight
     const { ops, doc } = this.previewInput();
     if (doc.isRotary) {
       toast("Toolpath animation is for flat mill jobs so far.");
@@ -738,31 +747,63 @@ export class App {
     const simOps = focusIdx >= 0 ? [ops[focusIdx]] : ops;
     const baseOps = focusIdx >= 0 ? ops.slice(0, focusIdx) : [];
 
-    // Record the ordered timeline on the main thread: the events carry closures,
-    // so they can't cross the worker boundary. "Simulate" is an explicit action,
-    // so the synchronous cost (the same the preview falls back to when the worker
-    // can't be used) is acceptable.
-    const events: RasterEvent[] = [];
+    // Record the ordered timeline off the main thread: a relief's
+    // contact-field/steep split runs for seconds, so doing it in the worker keeps
+    // the UI responsive. Falls back to the synchronous rasterizer if the worker
+    // can't be used (the same cost the static preview already accepts).
+    const seq = ++this.simSeq;
+    this.simState = "building";
+    busyOn("Building simulation…");
     let hm: ReturnType<typeof rasterizeStock>;
+    let events: RasterEvent[];
+    let base: Float32Array | undefined;
     try {
-      hm = rasterizeStock(simOps, doc, events);
+      let specs: RasterEventSpec[];
+      let offX: number;
+      let offY: number;
+      try {
+        const t = await rasterizeTimelineInWorker(doc, simOps, baseOps);
+        hm = t.hm;
+        specs = t.specs;
+        offX = t.offX;
+        offY = t.offY;
+        base = t.base ?? undefined;
+      } catch {
+        specs = [];
+        hm = rasterizeStock(simOps, doc, specs);
+        offX = hm.offX ?? 0;
+        offY = hm.offY ?? 0;
+        base = baseOps.length > 0 ? rasterizeStock(baseOps, doc).data : undefined;
+      }
+      const ctx: RasterReplayContext = {
+        w: hm.gridW,
+        h: hm.gridH,
+        stockT: hm.stockT,
+        isLaser: !!hm.laser,
+        offX,
+        offY,
+      };
+      events = materializeEvents(specs, ctx);
     } catch {
+      this.simState = "idle";
       toast("Couldn't build the toolpath.");
       return;
+    } finally {
+      busyOff();
     }
+    if (seq !== this.simSeq) return; // stopped/reset while the worker was running
+
     if (events.length < 2) {
+      this.simState = "idle";
       toast("No toolpath to animate — add a toolpath first.");
       return;
     }
 
     // Base = the stock after the preceding toolpaths (or uncut when isolating the
     // first one). setReveal clears the status, so a bare base here is fine.
-    let base: Float32Array | undefined;
     let renderHm = hm;
-    if (baseOps.length > 0) {
-      const baseHm = rasterizeStock(baseOps, doc);
-      base = baseHm.data;
-      renderHm = { ...hm, data: baseHm.data };
+    if (base !== undefined) {
+      renderHm = { ...hm, data: base };
     } else if (focusIdx >= 0) {
       renderHm = { ...hm, data: new Float32Array(hm.gridW * hm.gridH).fill(hm.stockT) };
     }
@@ -795,6 +836,7 @@ export class App {
 
   /** Reset the play/pause UI to idle and stop any in-flight animation. */
   private resetSimulation(): void {
+    this.simSeq++; // drop any in-flight timeline build
     if (!this.webglPreview) return;
     this.webglPreview.pause();
     this.simState = "idle";
@@ -873,6 +915,9 @@ export class App {
    */
   private async update3DPreview(): Promise<void> {
     if (!this.webglPreview || !this.preview3DVisible) return;
+    // Don't let a debounced static-preview update clobber an active simulation:
+    // a fresh render clears the reveal and would strand the play/pause UI.
+    if (this.simState !== "idle") return;
     const gen = ++this.previewGen;
     const { ops, doc } = this.scopedOps();
     // For a rotary job, wrap the preview onto the cylinder (diameter from the

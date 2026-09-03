@@ -1,7 +1,12 @@
 import { expect, test } from "vitest";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity, RectEntity } from "../src/model/entities";
-import { rasterizeStock, replayRaster, type RasterEvent } from "../src/cam/stockRasterizer";
+import {
+  rasterizeStock,
+  replayRaster,
+  type RasterEventSpec,
+  type RasterReplayContext,
+} from "../src/cam/stockRasterizer";
 import type { CAMOperation } from "../src/cam/types";
 
 const baseOp = (over: Partial<CAMOperation>): CAMOperation => ({
@@ -45,15 +50,23 @@ function maxAbsDiff(a: Float32Array, b: Float32Array): number {
 }
 
 function assertReplayMatches(ops: CAMOperation[], doc: CADDocument): void {
-  const events: RasterEvent[] = [];
+  const specs: RasterEventSpec[] = [];
   const oneShot = rasterizeStock(ops, doc);
-  const recorded = rasterizeStock(ops, doc, events);
-  const replayed = replayRaster(events, recorded.gridW, recorded.gridH, recorded.stockT);
+  const recorded = rasterizeStock(ops, doc, specs);
+  const ctx: RasterReplayContext = {
+    w: recorded.gridW,
+    h: recorded.gridH,
+    stockT: recorded.stockT,
+    isLaser: !!recorded.laser,
+    offX: recorded.offX ?? 0,
+    offY: recorded.offY ?? 0,
+  };
+  const replayed = replayRaster(specs, ctx);
 
   // Positive controls: the job actually cut, and the event stream is non-empty —
   // an uncut job records nothing, and an empty replay trivially equals an empty
   // raster, which would make this test vacuous.
-  expect(events.length).toBeGreaterThan(0);
+  expect(specs.length).toBeGreaterThan(0);
   let minH = oneShot.stockT;
   for (let i = 0; i < oneShot.data.length; i++) {
     if (oneShot.data[i] < minH) minH = oneShot.data[i];
@@ -139,11 +152,45 @@ test("a long profile side is subdivided into ~1mm chunks for the reveal", () => 
   const rect = doc.add(new RectEntity({ x: 10, y: 10 }, { x: 110, y: 50 })); // 100×40mm rect
   const op = baseOp({ id: "p", type: "profile", entityIds: [rect.id], depth: -3 });
 
-  const events: RasterEvent[] = [];
-  rasterizeStock([op], doc, events);
+  const specs: RasterEventSpec[] = [];
+  rasterizeStock([op], doc, specs);
 
   // The 100mm sides split into ~1mm chunks, so the sweep count far exceeds the
   // four raw rectangle sides — the reveal would otherwise pop each side in whole.
-  const sweeps = events.filter((e) => e.kind === "sweep");
+  const sweeps = specs.filter((e) => e.kind === "sweep");
   expect(sweeps.length).toBeGreaterThan(100);
+});
+
+test("recorded specs survive serialization (the worker boundary)", () => {
+  const doc = new CADDocument({ width: 100, height: 80 });
+  doc.stockThickness = 10;
+  const rect = doc.add(new RectEntity({ x: 10, y: 10 }, { x: 90, y: 50 }));
+  const ops = [
+    baseOp({ id: "p", type: "profile", entityIds: [rect.id], depth: -4 }),
+    baseOp({
+      id: "vc",
+      type: "vcarve",
+      toolType: "v-bit",
+      vAngle: 60,
+      diameter: 12,
+      entityIds: [rect.id],
+      depth: -4,
+    }),
+  ];
+  const specs: RasterEventSpec[] = [];
+  const hm = rasterizeStock(ops, doc, specs);
+
+  // Simulate the postMessage boundary. Structured clone preserves plain data
+  // exactly like JSON round-trips it (the optional tool fields default either way),
+  // so this is the same path the worker takes.
+  const roundTripped = JSON.parse(JSON.stringify(specs)) as RasterEventSpec[];
+  const ctx: RasterReplayContext = {
+    w: hm.gridW,
+    h: hm.gridH,
+    stockT: hm.stockT,
+    isLaser: !!hm.laser,
+    offX: hm.offX ?? 0,
+    offY: hm.offY ?? 0,
+  };
+  expect(maxAbsDiff(replayRaster(roundTripped, ctx), hm.data)).toBeLessThan(1e-3);
 });

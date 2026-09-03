@@ -4,7 +4,7 @@
 
 import { serializeDoc } from "../io/fileio";
 import type { CADDocument } from "../model/document";
-import type { HeightMap } from "./stockRasterizer";
+import type { HeightMap, RasterEventSpec } from "./stockRasterizer";
 import type { CAMOperation } from "./types";
 
 interface RasterResponse {
@@ -17,6 +17,10 @@ interface RasterResponse {
   stockT?: number;
   laser?: boolean;
   cellMM?: number;
+  offX?: number;
+  offY?: number;
+  specs?: RasterEventSpec[];
+  baseData?: ArrayBuffer | null;
   error?: string;
 }
 
@@ -28,6 +32,21 @@ function getWorker(): Worker {
     worker = new Worker(new URL("./rasterWorker.ts", import.meta.url), { type: "module" });
   }
   return worker;
+}
+
+function toHeightMap(e: RasterResponse): HeightMap {
+  return {
+    data: new Float32Array(e.data!),
+    gridW: e.gridW!,
+    gridH: e.gridH!,
+    stockW: e.stockW!,
+    stockH: e.stockH!,
+    stockT: e.stockT!,
+    laser: e.laser,
+    cellMM: e.cellMM,
+    offX: e.offX,
+    offY: e.offY,
+  };
 }
 
 /**
@@ -49,18 +68,56 @@ export function rasterizeStockInWorker(doc: CADDocument, ops: CAMOperation[]): P
         reject(new Error(e.data.error));
         return;
       }
-      resolve({
-        data: new Float32Array(e.data.data!),
-        gridW: e.data.gridW!,
-        gridH: e.data.gridH!,
-        stockW: e.data.stockW!,
-        stockH: e.data.stockH!,
-        stockT: e.data.stockT!,
-        laser: e.data.laser,
-        cellMM: e.data.cellMM,
-      });
+      resolve(toHeightMap(e.data));
     };
     w.addEventListener("message", onMessage);
     w.postMessage({ seq, file, opsJson });
+  });
+}
+
+/** The simulation timeline: the recorded cuts + the base field for an isolated op. */
+export interface RasterTimeline {
+  hm: HeightMap;
+  specs: RasterEventSpec[];
+  offX: number;
+  offY: number;
+  base: Float32Array | null;
+}
+
+/**
+ * Record the ordered cut list for `simOps` in the worker (so a relief's
+ * contact-field/steep split runs off the main thread), plus the base field for
+ * `baseOps` when isolating one toolpath. The returned specs are data-only; call
+ * `materializeEvents` to rebuild the closures on the main thread.
+ */
+export function rasterizeTimelineInWorker(
+  doc: CADDocument,
+  simOps: CAMOperation[],
+  baseOps: CAMOperation[],
+): Promise<RasterTimeline> {
+  const file = serializeDoc(doc, "preview");
+  const simOpsJson = JSON.stringify(simOps);
+  const baseOpsJson = JSON.stringify(baseOps);
+  const seq = ++nextSeq;
+  const w = getWorker();
+
+  return new Promise<RasterTimeline>((resolve, reject) => {
+    const onMessage = (e: MessageEvent<RasterResponse>): void => {
+      if (e.data.seq !== seq) return;
+      w.removeEventListener("message", onMessage);
+      if (e.data.error) {
+        reject(new Error(e.data.error));
+        return;
+      }
+      resolve({
+        hm: toHeightMap(e.data),
+        specs: e.data.specs ?? [],
+        offX: e.data.offX ?? 0,
+        offY: e.data.offY ?? 0,
+        base: e.data.baseData ? new Float32Array(e.data.baseData) : null,
+      });
+    };
+    w.addEventListener("message", onMessage);
+    w.postMessage({ seq, file, simOpsJson, baseOpsJson });
   });
 }

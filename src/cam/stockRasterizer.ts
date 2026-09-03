@@ -122,6 +122,13 @@ export interface HeightMap {
    * build the field by hand — the preview then falls back to the legacy mapping.
    */
   cellMM?: number;
+  /**
+   * Stock-rect origin in CELLS — the grid translation `rasterizeStock` applies to
+   * world mm. Needed to replay recorded events (see `materializeEvents`), so the
+   * worker hands them back alongside the field.
+   */
+  offX?: number;
+  offY?: number;
 }
 
 /**
@@ -177,30 +184,125 @@ export interface RasterEvent {
 }
 
 /**
+ * The tool-shape fields `makeEnvelope`/`stampPaint` read off an op. This is the
+ * serializable slice of a CAMOperation, so a recorded event can cross the worker
+ * boundary and be rebuilt on the main thread.
+ */
+export interface RasterToolSpec {
+  toolType: CAMOperation["toolType"];
+  diameter: number;
+  vAngle?: number;
+  tipDiameter?: number;
+  tipAngle?: number;
+  type: CAMOperation["type"];
+  rasterDotPitch?: number;
+}
+
+/**
+ * A recorded cut WITHOUT its closure, so it survives `postMessage`. Rebuilt into
+ * a {@link RasterEvent} by {@link materializeEvents} on the main thread.
+ */
+export type RasterEventSpec =
+  | {
+      kind: "sweep";
+      x0: number;
+      y0: number;
+      x1: number;
+      y1: number;
+      tip: number;
+      /** Height the tool enters material at — the stock top, or a v-carve's start depth. */
+      surfaceT: number;
+      tool: RasterToolSpec;
+    }
+  | {
+      kind: "stamp";
+      x0: number;
+      y0: number;
+      x1: number;
+      y1: number;
+      tip: number;
+      tool: RasterToolSpec;
+    };
+
+/** The grid/context a replay needs to rebuild each event's closure. */
+export interface RasterReplayContext {
+  w: number;
+  h: number;
+  stockT: number;
+  isLaser: boolean;
+  offX: number;
+  offY: number;
+}
+
+function toolSpecOf(op: CAMOperation): RasterToolSpec {
+  return {
+    toolType: op.toolType,
+    diameter: op.diameter,
+    vAngle: op.vAngle,
+    tipDiameter: op.tipDiameter,
+    tipAngle: op.tipAngle,
+    type: op.type,
+    rasterDotPitch: op.rasterDotPitch,
+  };
+}
+
+/** Rebuild each event's closure from its serializable spec + the shared context. */
+export function materializeEvents(
+  specs: readonly RasterEventSpec[],
+  ctx: RasterReplayContext,
+): RasterEvent[] {
+  const { w, h, stockT, isLaser, offX, offY } = ctx;
+  return specs.map((s) => {
+    if (s.kind === "sweep") {
+      const env = makeEnvelope(s.tool, s.surfaceT, isLaser);
+      const a = { x: s.x0, y: s.y0 };
+      const b = { x: s.x1, y: s.y1 };
+      return {
+        kind: "sweep",
+        apply: (d2: Float32Array) => sweepSegment(d2, w, h, env, a, b, s.tip, offX, offY),
+        x0: s.x0,
+        y0: s.y0,
+        x1: s.x1,
+        y1: s.y1,
+        tip: s.tip,
+      };
+    }
+    const paint = stampPaint(s.tool, w, h, stockT, isLaser);
+    return {
+      kind: "stamp",
+      apply: (d2: Float32Array) => paint(d2, s.x0 - offX, s.y0 - offY, s.tip),
+      x0: s.x0,
+      y0: s.y0,
+      x1: s.x1,
+      y1: s.y1,
+      tip: s.tip,
+    };
+  });
+}
+
+/**
  * The recorder active for the duration of one synchronous `rasterizeStock` call.
  * `makeSegFn`/`makeStampFn` read it, so every cut — including the chamfer and
  * v-carve passes that build their own painters — is captured without threading a
  * parameter through the whole per-op dispatch. Re-entrancy is impossible here:
  * rasterization is synchronous and never calls back into itself.
  */
-let activeRecorder: RasterEvent[] | null = null;
+let activeRecorder: RasterEventSpec[] | null = null;
 
 /** Replay recorded events into a fresh grid (the B2 reveal's guard). */
 export function replayRaster(
-  events: readonly RasterEvent[],
-  gridW: number,
-  gridH: number,
-  stockT: number,
+  specs: readonly RasterEventSpec[],
+  ctx: RasterReplayContext,
 ): Float32Array {
-  const data = new Float32Array(gridW * gridH).fill(stockT);
-  for (const ev of events) ev.apply(data);
+  const data = new Float32Array(ctx.w * ctx.h).fill(ctx.stockT);
+  for (const ev of materializeEvents(specs, ctx)) ev.apply(data);
   return data;
 }
 
 export function rasterizeStock(
   ops: CAMOperation[],
   doc: CADDocument,
-  record?: RasterEvent[],
+  record?: RasterEventSpec[],
 ): HeightMap {
   const s = rasterSetup(doc);
   const { gridW, gridH, stockT, isLaser } = s;
@@ -236,6 +338,8 @@ export function rasterizeStock(
     stockT,
     laser: isLaser,
     cellMM: 1 / RES,
+    offX: s.offX,
+    offY: s.offY,
   };
 }
 
@@ -985,7 +1089,7 @@ type StampPaint = (data: Float32Array, x: number, y: number, depth: number) => v
 
 /** Build the point-stamp shape for an op — the body of {@link makeStampFn}. */
 function stampPaint(
-  op: CAMOperation,
+  op: RasterToolSpec,
   w: number,
   h: number,
   stockT: number,
@@ -1053,16 +1157,17 @@ function makeStampFn(
   offY = 0,
 ): StampFn {
   const paint = stampPaint(op, w, h, stockT, isLaser);
+  const tool = toolSpecOf(op);
   return (cx, cy, d) => {
     if (activeRecorder) {
       activeRecorder.push({
         kind: "stamp",
-        apply: (d2) => paint(d2, cx - offX, cy - offY, d),
         x0: cx,
         y0: cy,
         x1: cx,
         y1: cy,
         tip: d,
+        tool,
       });
     }
     paint(data, cx - offX, cy - offY, d);
@@ -1103,7 +1208,7 @@ interface ToolEnvelope {
  * `surfaceT` is the height the tool enters material at — the stock top, or the
  * floor an earlier op left — which is what bounds a cone's lateral reach.
  */
-function makeEnvelope(op: CAMOperation, surfaceT: number, isLaser: boolean): ToolEnvelope {
+function makeEnvelope(op: RasterToolSpec, surfaceT: number, isLaser: boolean): ToolEnvelope {
   const zero = (): number => 0;
   if (isLaser) {
     // Same floor as the point stamp: a sub-cell dot covers no whole cell and a
@@ -1254,6 +1359,7 @@ function makeSegFn(
   offY: number,
 ): SegFn {
   const env = makeEnvelope(op, surfaceT, isLaser);
+  const tool = toolSpecOf(op);
   // Split long sweeps into ~1mm chunks when recording the reveal timeline, so a
   // profile side cuts progressively instead of popping in whole. The chunks tile
   // the segment exactly, so replaying them is the same swept volume up to
@@ -1268,16 +1374,15 @@ function makeSegFn(
       for (let i = 0; i < steps; i++) {
         const t0 = i / steps;
         const t1 = (i + 1) / steps;
-        const a = { x: p0.x + vx * t0, y: p0.y + vy * t0 };
-        const b = { x: p0.x + vx * t1, y: p0.y + vy * t1 };
         activeRecorder.push({
           kind: "sweep",
-          apply: (d2) => sweepSegment(d2, w, h, env, a, b, depth, offX, offY),
-          x0: a.x,
-          y0: a.y,
-          x1: b.x,
-          y1: b.y,
+          x0: p0.x + vx * t0,
+          y0: p0.y + vy * t0,
+          x1: p0.x + vx * t1,
+          y1: p0.y + vy * t1,
           tip: depth,
+          surfaceT,
+          tool,
         });
       }
     }

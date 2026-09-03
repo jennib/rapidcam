@@ -22,6 +22,16 @@ const OUT = process.env.PROBE_OUT ?? join(process.cwd(), "probe-out");
 const TAG = process.env.PROBE_TAG ?? "current";
 
 /** Several lines engraved with a V-bit — a toolpath with rapids, plunges and cuts. */
+// ~30 parallel lines keep the reveal long enough (~20 s at 120 mm/s) that it can't
+// finish while the slow CI box is still booting the worker and running assertions.
+const LINES = Array.from({ length: 30 }, (_, i) => ({
+  id: `ent${i + 1}`,
+  type: "line",
+  a: { x: 20, y: 2 + i * 2.5 },
+  b: { x: 100, y: 2 + i * 2.5 },
+  layerId: "layer-0",
+}));
+
 const DOC = JSON.stringify({
   version: 3,
   name: "toolpath animation probe",
@@ -32,13 +42,7 @@ const DOC = JSON.stringify({
   groups: [],
   layers: [{ id: "layer-0", name: "Default", color: "#cdd2da", visible: true, locked: false }],
   activeLayerId: "layer-0",
-  entities: [
-    { id: "ent1", type: "line", a: { x: 20, y: 62 }, b: { x: 100, y: 62 }, layerId: "layer-0" },
-    { id: "ent2", type: "line", a: { x: 20, y: 30 }, b: { x: 100, y: 50 }, layerId: "layer-0" },
-    { id: "ent3", type: "line", a: { x: 20, y: 55 }, b: { x: 100, y: 55 }, layerId: "layer-0" },
-    { id: "ent4", type: "line", a: { x: 20, y: 45 }, b: { x: 100, y: 45 }, layerId: "layer-0" },
-    { id: "ent5", type: "line", a: { x: 20, y: 20 }, b: { x: 100, y: 20 }, layerId: "layer-0" },
-  ],
+  entities: LINES,
   constraints: [],
   dimensions: [],
   variables: [],
@@ -49,7 +53,7 @@ const DOC = JSON.stringify({
       id: "op1",
       name: "V engrave",
       type: "engrave",
-      entityIds: ["ent1", "ent2", "ent3", "ent4", "ent5"],
+      entityIds: LINES.map((l) => l.id),
       side: "outside",
       toolType: "v-bit",
       toolNumber: 1,
@@ -125,9 +129,13 @@ test("the Simulate button animates the tool marker without page errors", async (
   const shot = join(OUT, `toolpath-animation-${TAG}.png`);
   await host.screenshot({ path: shot });
 
-  // Resume, then exit via the stop button back to the full preview.
+  // Exercise resume, then pause again so we stop from a stable paused state
+  // (a stop while playing could race the reveal finishing and resetting the UI).
   await btn.click();
   await expect(btn).toHaveText("⏸ Pause");
+  await btn.click();
+  await expect(btn).toHaveText("▶ Resume");
+
   const stop = host.locator(".webgl-stop-btn");
   await expect(stop).toBeVisible();
   await stop.click();
