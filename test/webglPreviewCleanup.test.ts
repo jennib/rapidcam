@@ -416,6 +416,50 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
     expect(mockGL.drawElements).toHaveBeenCalled();
   });
 
+  it("stops claiming to be restoring once a restore is clearly not coming", () => {
+    vi.useFakeTimers();
+    try {
+      const preview = new WebGLPreview(host);
+      preview.render(flatHm());
+      const canvas = host.querySelector("canvas") as HTMLCanvasElement;
+      const status = host.querySelector(".webgl-status") as HTMLElement;
+
+      canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
+      expect(status.textContent).toContain("restoring");
+
+      // Cancelling the lost event asks the browser for a restore; it does not
+      // promise one. A message still saying "restoring" minutes later is the UI
+      // asserting something false, and hides the only action left to the user.
+      vi.advanceTimersByTime(4000);
+      expect(status.textContent).not.toContain("restoring");
+      expect(status.textContent).toContain("Reload");
+      expect(preview.isContextLost).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the reload prompt away when the restore does arrive", () => {
+    vi.useFakeTimers();
+    try {
+      const preview = new WebGLPreview(host);
+      preview.render(flatHm());
+      const canvas = host.querySelector("canvas") as HTMLCanvasElement;
+      const status = host.querySelector(".webgl-status") as HTMLElement;
+
+      canvas.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
+      canvas.dispatchEvent(new Event("webglcontextrestored"));
+      // Positive control: the restore really did happen, so a quiet status below
+      // means the timer was cancelled and not that the loss never registered.
+      expect(preview.isContextLost).toBe(false);
+
+      vi.advanceTimersByTime(10_000);
+      expect(status.textContent ?? "").not.toContain("Reload");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("stops the animation loop while the context is lost", () => {
     const preview = new WebGLPreview(host);
     preview.render(flatHm());

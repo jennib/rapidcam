@@ -604,6 +604,13 @@ const DEFAULT_ZOOM = 1.0;
 const MAX_PREVIEW_DPR = 2;
 
 /**
+ * How long the "restoring…" message may stand before it is replaced by one that
+ * tells the user to reload. Long enough for a restore that is actually coming
+ * (Chromium's is prompt), short enough that nobody sits watching a false claim.
+ */
+const RESTORE_GRACE_MS = 4000;
+
+/**
  * The overlay message for the 3D preview, or null to show nothing. When the
  * block shows cuts, stay silent. When it doesn't, the message depends on WHY:
  * with no toolpaths this is the normal state for a geometry-only file (every
@@ -812,6 +819,8 @@ export class WebGLPreview {
   private texH = 0;
   /** True between `webglcontextlost` and `webglcontextrestored`; every GL call is a no-op then. */
   private contextLost = false;
+  /** Swaps the "restoring…" message for a reload prompt if no restore arrives. */
+  private lostTimer: ReturnType<typeof setTimeout> | null = null;
   private indexCount = 0;
   private boxProgram!: WebGLProgram;
   private boxVAO: WebGLVertexArrayObject | null = null;
@@ -1004,9 +1013,24 @@ export class WebGLPreview {
     this.pause();
     this.statusEl.textContent = "3D preview lost the graphics context — restoring…";
     this.statusEl.style.display = "block";
+    // Cancelling the event asks for a restore; it does not promise one, and a
+    // driver that has run out of room may never give it back. Say "restoring" only
+    // for as long as that can still be true — a message that sits there claiming
+    // to be working is the UI telling the user something false, and it is also
+    // the difference between "wait" and "reload", which is the only thing they can
+    // act on. This message is the one diagnostic that survives a declined
+    // analytics banner, so it is what a reporter can be asked about.
+    if (this.lostTimer !== null) clearTimeout(this.lostTimer);
+    this.lostTimer = setTimeout(() => {
+      this.lostTimer = null;
+      if (!this.contextLost || this.disposed) return;
+      this.statusEl.textContent =
+        "3D preview lost the graphics context and could not get it back. Reload the page to restore it.";
+    }, RESTORE_GRACE_MS);
     // Reported, not thrown: this is the only signal that says whether a white
     // preview on a given device is a context loss or something else. `captureError`
     // dedupes, so a device that loses the context repeatedly still sends one.
+    // It is consent-gated, so it may send nothing at all — hence the message above.
     captureError(new Error("WebGL context lost"), {
       where: "WebGLPreview",
       gridW: this.gridW,
@@ -1029,6 +1053,10 @@ export class WebGLPreview {
   private handleContextRestored = (): void => {
     if (this.disposed) return;
     this.contextLost = false;
+    if (this.lostTimer !== null) {
+      clearTimeout(this.lostTimer);
+      this.lostTimer = null;
+    }
 
     this.vao = null;
     this.vbo = null;
@@ -1070,6 +1098,10 @@ export class WebGLPreview {
     if (this.animFrame !== null) {
       cancelAnimationFrame(this.animFrame);
       this.animFrame = null;
+    }
+    if (this.lostTimer !== null) {
+      clearTimeout(this.lostTimer);
+      this.lostTimer = null;
     }
 
     this.canvas.remove();
