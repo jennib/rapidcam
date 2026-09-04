@@ -8,6 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The 3-D preview no longer says it is restoring a graphics context that is
+  never coming back.** When a tablet or laptop GPU drops the preview's rendering
+  context, the app asks the browser to give it back — but asking is not getting,
+  and a driver that has run out of room may never oblige. The message said
+  "restoring…" and then said it indefinitely, which told you something untrue and
+  hid the one thing you could actually do about it. It now waits a few seconds
+  for the restore that was asked for, and if it doesn't arrive, says so and tells
+  you to reload the page.
+
 ## [1.9.0] — 2026-09-03
 
 RapidCAM learns to cut in three dimensions. An STL dropped on the canvas is
