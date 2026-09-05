@@ -71,7 +71,16 @@
           </main>
           <div id="split-divider" class="hidden"></div>
           <div id="webgl-host" class="hidden">
-            <button id="floating-3d-close-btn" class="floating-view-btn" title="Close 3D Preview" aria-label="Close 3D Preview">✕</button>
+            <!-- Top-right overlay cluster. Everything anchored to this corner
+                 lives here and is laid out by flex, because three separate
+                 `top:10px; right:10px` overlays simply stacked on each other:
+                 the scope select is appended after the close button and covered
+                 it entirely. -->
+            <div class="webgl-topright">
+              <div class="webgl-topright-row">
+                <button id="floating-3d-close-btn" class="floating-view-btn" title="Close 3D Preview" aria-label="Close 3D Preview">✕</button>
+              </div>
+            </div>
           </div>
         </div>
         <div id="right-panel">

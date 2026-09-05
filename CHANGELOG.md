@@ -23,6 +23,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **The 3-D preview's close button is no longer buried under the toolpath scope
+  dropdown.** The close ✕, the "preview up to toolpath" select and the
+  removed-nothing notice were each pinned to the same corner with the same stack
+  order, so whichever arrived last covered the rest — and since the ✕ is part of
+  the page and the select is added when the preview opens, the control for
+  leaving the preview was the one you could not press. The corner is now a single
+  strip that lays its contents out side by side, so they cannot bury each other
+  however many there come to be.
+
 - **Switching a pocket to "Flood-fill Regions" now lets you click an area.** The
   toolpath dialog opens with area picking already armed, but each boundary mode
   installs its own canvas handler and switching between them did not rebind it —

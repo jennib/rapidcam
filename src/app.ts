@@ -676,6 +676,27 @@ export class App {
   }
 
   /**
+   * The preview's top-right overlay cluster (see index.html). Appending an
+   * overlay straight to `webglHost` puts it back to competing for the corner
+   * with its own `position: absolute`, which is the bug this exists to prevent —
+   * so anything anchored top-right goes through here.
+   *
+   * `row` is the horizontal strip the close button already sits in; the cluster
+   * itself stacks rows downward.
+   */
+  private topRight(
+    webglHost: HTMLElement,
+    where: "row" | "stack",
+  ): HTMLElement {
+    const cluster = webglHost.querySelector<HTMLElement>(".webgl-topright");
+    if (!cluster) throw new Error("3-D preview is missing its top-right overlay cluster");
+    if (where === "stack") return cluster;
+    const row = cluster.querySelector<HTMLElement>(".webgl-topright-row");
+    if (!row) throw new Error("3-D preview is missing its top-right overlay row");
+    return row;
+  }
+
+  /**
    * Lazily add the "this toolpath removed nothing" notice.
    *
    * The preview is deliberately faithful — an op that cuts no material draws
@@ -689,7 +710,7 @@ export class App {
     const el = document.createElement("div");
     el.className = "webgl-silent-notice";
     el.style.display = "none";
-    webglHost.appendChild(el);
+    this.topRight(webglHost, "stack").appendChild(el);
     this.silentNotice = el;
   }
 
@@ -741,7 +762,10 @@ export class App {
       this.resetSimulation();
       this.schedulePreviewUpdate();
     });
-    webglHost.appendChild(sel);
+    // Before the close button, so ✕ keeps the corner itself — where a close
+    // control is looked for, and where it was being buried.
+    const row = this.topRight(webglHost, "row");
+    row.insertBefore(sel, row.firstChild);
     this.focusSelect = sel;
     this.updateFocusSelect();
   }

@@ -1182,14 +1182,52 @@ button.cbtn.solve {
 }
 
 /* Double-sided (flip) A/B preview toggle, top-left of the 3D pane. */
+/* The preview's top-right overlay cluster.
+   The close button, the "preview up to toolpath" scope select and the
+   removed-nothing notice were each absolutely positioned at top:10px/right:10px
+   with the same z-index, so they stacked: whichever was in the DOM last painted
+   over the rest, and the ✕ — static markup, therefore first — lost to a select
+   appended by JS. One flex frame owns the corner instead, and the pieces cannot
+   collide however many there come to be. */
+.webgl-topright {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  /* Sized against the host, not its own content, so the notice below can wrap
+     rather than stretching the row it sits under. */
+  max-width: min(340px, calc(100% - 20px));
+  /* A positioning frame, not a surface: clicks fall through its empty space to
+     the preview underneath, and each child takes its own back. */
+  pointer-events: none;
+}
+.webgl-topright > *,
+.webgl-topright-row > * {
+  pointer-events: auto;
+}
+.webgl-topright-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+/* Inside the cluster, flex does the placing — a child that keeps its own corner
+   offsets is back out of the flow and back on top of its neighbours. */
+.webgl-topright .floating-view-btn,
+.webgl-topright .webgl-focus-select,
+.webgl-topright .webgl-silent-notice {
+  position: static;
+  top: auto;
+  right: auto;
+}
+
 /* "This toolpath removed nothing." Sits under the scope selector, top-right —
    the corner that already answers "what am I looking at". */
 .webgl-silent-notice {
-  position: absolute;
-  top: 44px;
-  right: 10px;
-  z-index: 10;
-  max-width: min(320px, 70%);
+  max-width: 100%;
   padding: 7px 9px;
   border-radius: 4px;
   font-size: 11px;
