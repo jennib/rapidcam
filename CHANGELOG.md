@@ -8,7 +8,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **A toolpath that cuts nothing now says so, where you are looking.** A pocket
+  whose area is narrower than the bit posts no motion at all, and the 3-D preview
+  — which is deliberately faithful to the program — drew nothing. Nothing is also
+  what a broken preview draws, and the only surface that told you which was the
+  export dialog, several steps later. Three places now say it: the picked area
+  lists "too small for the ⌀6mm bit — cuts nothing" as you choose it, the toolpath
+  dialog warns when an inside profile or an entity-bound pocket is swallowed by
+  its own cutter, and the 3-D preview names the toolpaths that removed no
+  material and why. All three follow the bit, so shrinking it clears the warning
+  in front of you. Export is unchanged and still lets you proceed.
+
 ### Fixed
+
+- **Switching a pocket to "Flood-fill Regions" now lets you click an area.** The
+  toolpath dialog opens with area picking already armed, but each boundary mode
+  installs its own canvas handler and switching between them did not rebind it —
+  so choosing Flood-fill Regions and then clicking a face did nothing at all,
+  until you toggled Pick off and on again.
 
 - **The 3-D preview no longer says it is restoring a graphics context that is
   never coming back.** When a tablet or laptop GPU drops the preview's rendering

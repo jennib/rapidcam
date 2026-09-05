@@ -53,6 +53,13 @@ export interface LintFinding {
   /** Geometry involved in the finding, for canvas highlight while the
    *  pre-flight dialog is up; absent when not applicable (move-stream checks). */
   entityIds?: string[];
+  /**
+   * The operation the finding belongs to, for surfaces that show findings
+   * beside a specific op (op dialog, op list, 3-D preview) rather than as one
+   * flat pre-flight list. Absent on move-stream checks, which see the posted
+   * program and not the ops that produced it.
+   */
+  opId?: string;
 }
 
 export interface LintContext {

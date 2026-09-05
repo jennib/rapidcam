@@ -227,6 +227,209 @@ function checkDeclaredCornerRadii(doc: CADDocument): LintFinding[] {
 const CORNER_RADIUS_EPS = 1e-6;
 
 /**
+ * How much of one boundary a tool can reach. Shared by the op-level check below
+ * and by {@link regionReach}, so the picker row, the op dialog and the pre-flight
+ * dialog cannot disagree about whether a shape is cuttable — three derivations
+ * of "too small" would drift, and the one that drifted would either nag about a
+ * cut that works or stay silent on one that does not.
+ */
+type BoundaryOutcome =
+  /** The erosion is empty: the tool cannot enter this boundary at all. */
+  | { kind: "dead" }
+  /** It fits, but with no room to move — a 6.35mm hole and a 6mm cutter. */
+  | { kind: "hairline" }
+  /** It cuts; `pieces` is what the tool leaves behind (possibly nothing). */
+  | { kind: "pieces"; pieces: Vec2[][] };
+
+/**
+ * Inward case (pocket, inside profile): OPENING — erode by the tool radius and
+ * dilate back. See the module doc for why both join models run.
+ */
+function inwardOutcome(nominal: Vec2[][], rm: number, dia: number): BoundaryOutcome {
+  const eroded = offsetPolygons(nominal, -rm, ROUND);
+  if (eroded.length === 0) return { kind: "dead" };
+
+  // Check if the entire eroded region is confined to a tiny space.
+  // If the clearing path is narrower than 10% of the tool diameter,
+  // it's a "hairline pocket" (e.g. 6.35mm hole with 6mm tool) that technically
+  // fits but has no room for proper clearing motion. Long slots survive this.
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const poly of eroded) {
+    for (const p of poly) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+  }
+  if (Math.max(maxX - minX, maxY - minY) < dia * 0.1) return { kind: "hairline" };
+
+  const openedRound = offsetPolygons(eroded, rm, ROUND);
+  const openedMiter = offsetPolygons(offsetPolygons(nominal, -rm, MITER), rm, MITER);
+  return {
+    kind: "pieces",
+    pieces: intersectPolygonSets(
+      subtractPolygonSets(nominal, openedRound),
+      subtractPolygonSets(nominal, openedMiter),
+    ),
+  };
+}
+
+/**
+ * Outward case (outside profile): CLOSING — dilate outward, erode back. Notches
+ * narrower than the tool seal shut under both join models and survive the
+ * intersection. An outside profile always has somewhere to cut, so there is no
+ * dead or hairline verdict here.
+ */
+function outwardOutcome(nominal: Vec2[][], rm: number): BoundaryOutcome {
+  const closedRound = offsetPolygons(offsetPolygons(nominal, rm, ROUND), -rm, ROUND);
+  const closedMiter = offsetPolygons(offsetPolygons(nominal, rm, MITER), -rm, MITER);
+  return {
+    kind: "pieces",
+    pieces: intersectPolygonSets(
+      subtractPolygonSets(closedRound, nominal),
+      subtractPolygonSets(closedMiter, nominal),
+    ),
+  };
+}
+
+/**
+ * Whether a picked pocket area is cuttable by a given tool — the same opening
+ * test {@link checkOpMachinability} runs, exposed for the region picker so a row
+ * can say "too small for this tool" while you pick it, rather than at export.
+ *
+ * `outer`/`holes` come straight from a `PickedRegion`; the winding fix-up
+ * matches what {@link nominalSets} does for a stored region ref.
+ */
+export function regionReach(
+  outer: Vec2[],
+  holes: Vec2[][],
+  diameter: number,
+): "ok" | "hairline" | "dead" {
+  const r = diameter / 2;
+  if (!(r > MORPH_EPS)) return "ok";
+  const outcome = inwardOutcome([ccw(outer), ...holes.map(cw)], r + MORPH_EPS, diameter);
+  return outcome.kind === "pieces" ? "ok" : outcome.kind;
+}
+
+/**
+ * Findings for ONE mill profile/pocket op whose tool cannot reach part (or any)
+ * of its geometry.
+ *
+ * Split out from {@link checkMachinability} so the op dialog and the 3-D preview
+ * can ask about a single op — including one being edited that is not in
+ * `doc.operations` yet — without re-deriving the test.
+ */
+export function checkOpMachinability(doc: CADDocument, op: CAMOperation): LintFinding[] {
+  if (doc.isLaser) return [];
+  if (op.type !== "profile" && op.type !== "pocket") return [];
+  // A library tool overrides the inline diameter — lint the tool that cuts.
+  const eff = resolveOpTool(op, doc.tools);
+  const r = eff.diameter / 2;
+  if (!(r > MORPH_EPS)) return [];
+  const inward = op.type === "pocket" || op.side === "inside";
+  const rm = inward ? r + MORPH_EPS : r - MORPH_EPS;
+
+  const sets = nominalSets(doc, op);
+  if (sets.length === 0 || sets.reduce((n, s) => n + s.paths.length, 0) > MAX_LOOPS_PER_OP)
+    return [];
+
+  let pieceCount = 0;
+  let pieceArea = 0;
+  let deadBoundaries = 0;
+  let hairlineBoundaries = 0;
+  const flagged = new Set<string>();
+
+  for (const { paths: nominal, ids } of sets) {
+    const outcome = inward ? inwardOutcome(nominal, rm, eff.diameter) : outwardOutcome(nominal, rm);
+    if (outcome.kind === "dead") {
+      deadBoundaries++;
+      for (const id of ids) flagged.add(id);
+      continue;
+    }
+    if (outcome.kind === "hairline") {
+      hairlineBoundaries++;
+      for (const id of ids) flagged.add(id);
+      continue;
+    }
+    const { count, area } = significantPieces(outcome.pieces, r);
+    if (count > 0) for (const id of ids) flagged.add(id);
+    pieceCount += count;
+    pieceArea += area;
+  }
+
+  const dia = eff.diameter;
+  const entityIds = flagged.size ? [...flagged] : undefined;
+  // Every finding carries the op it came from, so a caller showing findings
+  // beside an op list or the preview can attribute them without parsing the
+  // name back out of the message.
+  const at = { opId: op.id, ...(entityIds ? { entityIds } : {}) };
+
+  if (deadBoundaries > 0 && pieceCount === 0 && hairlineBoundaries === 0) {
+    return [
+      {
+        code: "unreachable-features",
+        severity: "warning",
+        message:
+          `"${op.name}": no part of its geometry is reachable by the ` +
+          `⌀${dia} mm tool — the toolpath will be empty.`,
+        ...at,
+      },
+    ];
+  }
+  if (hairlineBoundaries > 0 && deadBoundaries === 0 && pieceCount === 0) {
+    return [
+      {
+        code: "unreachable-features",
+        severity: "warning",
+        message:
+          `"${op.name}": ${hairlineBoundaries} feature region${hairlineBoundaries === 1 ? " is a" : "s are"} ` +
+          `'hairline' fit${hairlineBoundaries === 1 ? "" : "s"} — the tool technically fits, but the clearance ` +
+          `is too tight for clearing motion. Use a drill, a smaller tool, or enlarge the feature.`,
+        ...at,
+      },
+    ];
+  }
+  if (pieceCount > 0 || deadBoundaries > 0 || hairlineBoundaries > 0) {
+    const extra = [];
+    if (deadBoundaries > 0)
+      extra.push(
+        `${deadBoundaries} boundar${deadBoundaries === 1 ? "y" : "ies"} entirely unreachable`,
+      );
+    if (hairlineBoundaries > 0)
+      extra.push(`${hairlineBoundaries} hairline fit${hairlineBoundaries === 1 ? "" : "s"}`);
+    const extraStr = extra.length > 0 ? ` (${extra.join(", ")})` : "";
+
+    if (pieceCount > 0) {
+      return [
+        {
+          code: "unreachable-features",
+          severity: "warning",
+          message:
+            `"${op.name}": ${pieceCount} feature region${pieceCount === 1 ? "" : "s"} ` +
+            `(≈${pieceArea.toFixed(1)} mm² total) are narrower than the ⌀${dia} mm tool ` +
+            `can reach and will be left uncut${extraStr} — use a smaller tool or widen the features.`,
+          ...at,
+        },
+      ];
+    }
+    // Fallback if only dead and hairline boundaries exist
+    return [
+      {
+        code: "unreachable-features",
+        severity: "warning",
+        message: `"${op.name}": toolpath has reachability issues${extraStr} — use a smaller tool or widen the features.`,
+        ...at,
+      },
+    ];
+  }
+  return [];
+}
+
+/**
  * Findings for every mill profile/pocket op whose tool cannot reach part (or
  * any) of its geometry, plus any declared corner radius it cannot produce
  * ({@link checkDeclaredCornerRadii}). Non-blocking warnings; surfaced via
@@ -234,137 +437,8 @@ const CORNER_RADIUS_EPS = 1e-6;
  */
 export function checkMachinability(doc: CADDocument): LintFinding[] {
   if (doc.isLaser) return [];
-  const findings: LintFinding[] = checkDeclaredCornerRadii(doc);
-
-  for (const op of doc.operations) {
-    if (op.type !== "profile" && op.type !== "pocket") continue;
-    // A library tool overrides the inline diameter — lint the tool that cuts.
-    const eff = resolveOpTool(op, doc.tools);
-    const r = eff.diameter / 2;
-    if (!(r > MORPH_EPS)) continue;
-    const inward = op.type === "pocket" || op.side === "inside";
-    const rm = inward ? r + MORPH_EPS : r - MORPH_EPS;
-
-    const sets = nominalSets(doc, op);
-    if (sets.length === 0 || sets.reduce((n, s) => n + s.paths.length, 0) > MAX_LOOPS_PER_OP)
-      continue;
-
-    let pieceCount = 0;
-    let pieceArea = 0;
-    let deadBoundaries = 0;
-    let hairlineBoundaries = 0;
-    const flagged = new Set<string>();
-
-    for (const { paths: nominal, ids } of sets) {
-      let pieces: Vec2[][];
-      if (inward) {
-        // Opening: erode by the tool radius, dilate back. An empty erosion
-        // means the tool cannot enter this boundary at all — the silent
-        // `profilePolygon → []` / "pocket too small" case.
-        const eroded = offsetPolygons(nominal, -rm, ROUND);
-        if (eroded.length === 0) {
-          deadBoundaries++;
-          for (const id of ids) flagged.add(id);
-          continue;
-        }
-
-        // Check if the entire eroded region is confined to a tiny space.
-        // If the clearing path is narrower than 10% of the tool diameter,
-        // it's a "hairline pocket" (e.g. 6.35mm hole with 6mm tool) that technically
-        // fits but has no room for proper clearing motion. Long slots survive this.
-        let minX = Infinity,
-          minY = Infinity,
-          maxX = -Infinity,
-          maxY = -Infinity;
-        for (const poly of eroded) {
-          for (const p of poly) {
-            if (p.x < minX) minX = p.x;
-            if (p.x > maxX) maxX = p.x;
-            if (p.y < minY) minY = p.y;
-            if (p.y > maxY) maxY = p.y;
-          }
-        }
-        const maxDim = Math.max(maxX - minX, maxY - minY);
-        if (maxDim < eff.diameter * 0.1) {
-          hairlineBoundaries++;
-          for (const id of ids) flagged.add(id);
-          continue;
-        }
-
-        const openedRound = offsetPolygons(eroded, rm, ROUND);
-        const openedMiter = offsetPolygons(offsetPolygons(nominal, -rm, MITER), rm, MITER);
-        pieces = intersectPolygonSets(
-          subtractPolygonSets(nominal, openedRound),
-          subtractPolygonSets(nominal, openedMiter),
-        );
-      } else {
-        // Closing: dilate outward, erode back — notches narrower than the
-        // tool seal shut under both join models and survive the intersection.
-        const closedRound = offsetPolygons(offsetPolygons(nominal, rm, ROUND), -rm, ROUND);
-        const closedMiter = offsetPolygons(offsetPolygons(nominal, rm, MITER), -rm, MITER);
-        pieces = intersectPolygonSets(
-          subtractPolygonSets(closedRound, nominal),
-          subtractPolygonSets(closedMiter, nominal),
-        );
-      }
-      const { count, area } = significantPieces(pieces, r);
-      if (count > 0) for (const id of ids) flagged.add(id);
-      pieceCount += count;
-      pieceArea += area;
-    }
-
-    const dia = eff.diameter;
-    const entityIds = flagged.size ? [...flagged] : undefined;
-    if (deadBoundaries > 0 && pieceCount === 0 && hairlineBoundaries === 0) {
-      findings.push({
-        code: "unreachable-features",
-        severity: "warning",
-        message:
-          `"${op.name}": no part of its geometry is reachable by the ` +
-          `⌀${dia} mm tool — the toolpath will be empty.`,
-        ...(entityIds ? { entityIds } : {}),
-      });
-    } else if (hairlineBoundaries > 0 && deadBoundaries === 0 && pieceCount === 0) {
-      findings.push({
-        code: "unreachable-features",
-        severity: "warning",
-        message:
-          `"${op.name}": ${hairlineBoundaries} feature region${hairlineBoundaries === 1 ? " is a" : "s are"} ` +
-          `'hairline' fit${hairlineBoundaries === 1 ? "" : "s"} — the tool technically fits, but the clearance ` +
-          `is too tight for clearing motion. Use a drill, a smaller tool, or enlarge the feature.`,
-        ...(entityIds ? { entityIds } : {}),
-      });
-    } else if (pieceCount > 0 || deadBoundaries > 0 || hairlineBoundaries > 0) {
-      const extra = [];
-      if (deadBoundaries > 0)
-        extra.push(
-          `${deadBoundaries} boundar${deadBoundaries === 1 ? "y" : "ies"} entirely unreachable`,
-        );
-      if (hairlineBoundaries > 0)
-        extra.push(`${hairlineBoundaries} hairline fit${hairlineBoundaries === 1 ? "" : "s"}`);
-      const extraStr = extra.length > 0 ? ` (${extra.join(", ")})` : "";
-
-      if (pieceCount > 0) {
-        findings.push({
-          code: "unreachable-features",
-          severity: "warning",
-          message:
-            `"${op.name}": ${pieceCount} feature region${pieceCount === 1 ? "" : "s"} ` +
-            `(≈${pieceArea.toFixed(1)} mm² total) are narrower than the ⌀${dia} mm tool ` +
-            `can reach and will be left uncut${extraStr} — use a smaller tool or widen the features.`,
-          ...(entityIds ? { entityIds } : {}),
-        });
-      } else {
-        // Fallback if only dead and hairline boundaries exist
-        findings.push({
-          code: "unreachable-features",
-          severity: "warning",
-          message: `"${op.name}": toolpath has reachability issues${extraStr} — use a smaller tool or widen the features.`,
-          ...(entityIds ? { entityIds } : {}),
-        });
-      }
-    }
-  }
-
-  return findings;
+  return [
+    ...checkDeclaredCornerRadii(doc),
+    ...doc.operations.flatMap((op) => checkOpMachinability(doc, op)),
+  ];
 }

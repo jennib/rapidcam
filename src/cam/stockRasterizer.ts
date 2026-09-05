@@ -115,6 +115,16 @@ export interface HeightMap {
   /** Shade the surface as a laser burn (scorch/char) rather than a milled cut. */
   laser?: boolean;
   /**
+   * Ops that ran and removed NOTHING — the field after them is bit-identical to
+   * the field before. The 3-D preview reports these, because an op that cuts no
+   * material is indistinguishable from an op the preview failed to draw, and the
+   * user is looking at the one picture that cannot tell them apart.
+   *
+   * Absent on synthetic height maps built by hand (tests) and on any path that
+   * did not run the ops itself.
+   */
+  silentOpIds?: string[];
+  /**
    * Physical size of one grid cell (mm). The rasterizer stamps at a uniform
    * `1/RES` mm per cell; the WebGL preview must map cells back to world mm with
    * THIS size (not `stockW/(gridW-1)` per axis) or a square cut on non-square
@@ -319,6 +329,17 @@ export function rasterizeStock(
   const { gridW, gridH, stockT, isLaser } = s;
   const data = new Float32Array(gridW * gridH).fill(stockT);
 
+  // Which ops left the field exactly as they found it — see `HeightMap.silentOpIds`.
+  //
+  // Measured against the field rather than inferred from the op, because the
+  // reasons an op removes nothing are open-ended (tool wider than the pocket, a
+  // depth of 0, geometry that resolves to nothing, a mill op in a laser job) and
+  // any list of them would be a second model to keep in step with this one. Every
+  // write here is a `min` guard, so "some cell differs" IS "material came off".
+  const silentOpIds: string[] = [];
+  const before = new Float32Array(data.length);
+  before.set(data);
+
   const recorder: Recorder = record ?? null;
   for (const op of ops) {
     rasterizeOp(
@@ -334,6 +355,17 @@ export function rasterizeStock(
       s.offY,
       recorder,
     );
+    // Early-exits on the first cut cell, so an op that cuts costs almost nothing;
+    // only an op that cut anything pays the re-sync copy.
+    let cut = false;
+    for (let i = 0; i < data.length; i++) {
+      if (data[i] !== before[i]) {
+        cut = true;
+        break;
+      }
+    }
+    if (cut) before.set(data);
+    else silentOpIds.push(op.id);
   }
 
   return {
@@ -347,6 +379,7 @@ export function rasterizeStock(
     cellMM: 1 / RES,
     offX: s.offX,
     offY: s.offY,
+    silentOpIds,
   };
 }
 

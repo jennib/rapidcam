@@ -1182,6 +1182,24 @@ button.cbtn.solve {
 }
 
 /* Double-sided (flip) A/B preview toggle, top-left of the 3D pane. */
+/* "This toolpath removed nothing." Sits under the scope selector, top-right —
+   the corner that already answers "what am I looking at". */
+.webgl-silent-notice {
+  position: absolute;
+  top: 44px;
+  right: 10px;
+  z-index: 10;
+  max-width: min(320px, 70%);
+  padding: 7px 9px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  pointer-events: none;
+}
+
 .webgl-side-toggle {
   position: absolute;
   top: 10px;
@@ -1731,7 +1749,8 @@ button.cbtn.solve {
    sixth copy of the amber literal is exactly the drift `--warn` above is stuck on. */
 .npd-discard-warning,
 .stl-warning,
-.tlib-number-warning {
+.tlib-number-warning,
+.tp-reach-warn {
   font-size: 12px;
   line-height: 1.4;
   color: var(--warn);
@@ -1840,6 +1859,15 @@ button.cbtn.solve {
   font-size: 12px;
   font-style: italic;
   padding: 4px 0;
+}
+
+/* A picked area the loaded bit cannot enter. Sits under the area's size, so the
+   size and the reason it can't be cut read as one line of thought. */
+.tp-area-warn {
+  color: var(--warn);
+  font-size: 11px;
+  line-height: 1.3;
+  margin-top: 2px;
 }
 
 .cam-gen-btn {
