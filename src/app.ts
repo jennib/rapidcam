@@ -21,7 +21,9 @@ import { buildSideA, buildSideB, opFace } from "./cam/flip";
 import { defaultRotarySettings } from "./cam/klein";
 import { laserPreviewPaths } from "./cam/lasergcode";
 import { rasterizeStockInWorker, rasterizeTimelineInWorker } from "./cam/rasterWorkerClient";
+import { checkOpMachinability } from "./cam/machinability";
 import {
+  type HeightMap,
   materializeEvents,
   rasterizeStock,
   type RasterEvent,
@@ -235,6 +237,7 @@ export class App {
   private typeToDrawGen = 0;
 
   private webglPreview: WebGLPreview | null = null;
+  private silentNotice: HTMLElement | null = null;
   private preview3DVisible = false;
   private playButton: HTMLButtonElement | null = null;
   private stopButton: HTMLButtonElement | null = null;
@@ -612,6 +615,7 @@ export class App {
       this.ensureSideToggle(webglHost);
       this.ensurePlayButton(webglHost);
       this.ensureFocusSelect(webglHost);
+      this.ensureSilentNotice(webglHost);
       this.updateSideToggle();
       this.schedulePreviewUpdate();
       document.getElementById("floating-3d-btn")?.classList.add("hidden");
@@ -671,6 +675,82 @@ export class App {
     this.stopButton = stop;
   }
 
+  /**
+   * The preview's top-right overlay cluster (see index.html). Appending an
+   * overlay straight to `webglHost` puts it back to competing for the corner
+   * with its own `position: absolute`, which is the bug this exists to prevent —
+   * so anything anchored top-right goes through here.
+   *
+   * `row` is the horizontal strip the close button already sits in; the cluster
+   * itself stacks rows downward.
+   */
+  private topRight(
+    webglHost: HTMLElement,
+    where: "row" | "stack",
+  ): HTMLElement {
+    const cluster = webglHost.querySelector<HTMLElement>(".webgl-topright");
+    if (!cluster) throw new Error("3-D preview is missing its top-right overlay cluster");
+    if (where === "stack") return cluster;
+    const row = cluster.querySelector<HTMLElement>(".webgl-topright-row");
+    if (!row) throw new Error("3-D preview is missing its top-right overlay row");
+    return row;
+  }
+
+  /**
+   * Lazily add the "this toolpath removed nothing" notice.
+   *
+   * The preview is deliberately faithful — an op that cuts no material draws
+   * nothing — and that is indistinguishable from a preview that failed. Every
+   * other readout of this lives behind an export (the Apollo pre-flight dialog),
+   * so the one screen where the symptom appears was the one screen that never
+   * explained it.
+   */
+  private ensureSilentNotice(webglHost: HTMLElement): void {
+    if (this.silentNotice) return;
+    const el = document.createElement("div");
+    el.className = "webgl-silent-notice";
+    el.style.display = "none";
+    this.topRight(webglHost, "stack").appendChild(el);
+    this.silentNotice = el;
+  }
+
+  /**
+   * Name the ops that left the stock untouched, and say why when the
+   * machinability check knows — "no part of its geometry is reachable by the ⌀6mm
+   * tool" is the actionable half, and it is the same sentence the pre-flight
+   * dialog uses rather than a second wording of the same fact.
+   */
+  private updateSilentNotice(hm: HeightMap, ops: CAMOperation[]): void {
+    const el = this.silentNotice;
+    if (!el) return;
+    const silent = new Set(hm.silentOpIds ?? []);
+    // Facing binds to no geometry and can legitimately skim nothing when the
+    // stock is already flat; flagging it would train the notice to be ignored.
+    const named = ops.filter((op) => silent.has(op.id) && op.type !== "face");
+    if (named.length === 0) {
+      el.style.display = "none";
+      return;
+    }
+    el.innerHTML = "";
+    const head = document.createElement("div");
+    head.style.fontWeight = "600";
+    head.textContent =
+      named.length === 1
+        ? "1 toolpath removes no material"
+        : `${named.length} toolpaths remove no material`;
+    el.appendChild(head);
+    for (const op of named) {
+      const line = document.createElement("div");
+      line.style.marginTop = "3px";
+      const why = checkOpMachinability(this.doc, op)[0];
+      line.textContent = why
+        ? `${op.name} — ${why.message.replace(/^"[^"]*":\s*/, "")}`
+        : `${op.name} — nothing to cut, so nothing is drawn.`;
+      el.appendChild(line);
+    }
+    el.style.display = "";
+  }
+
   /** Lazily add the "preview up to toolpath" scope selector. */
   private ensureFocusSelect(webglHost: HTMLElement): void {
     if (this.focusSelect) return;
@@ -682,7 +762,10 @@ export class App {
       this.resetSimulation();
       this.schedulePreviewUpdate();
     });
-    webglHost.appendChild(sel);
+    // Before the close button, so ✕ keeps the corner itself — where a close
+    // control is looked for, and where it was being buried.
+    const row = this.topRight(webglHost, "row");
+    row.insertBefore(sel, row.firstChild);
     this.focusSelect = sel;
     this.updateFocusSelect();
   }
@@ -940,9 +1023,12 @@ export class App {
       const hm = await rasterizeStockInWorker(doc, ops);
       if (gen !== this.previewGen || !this.preview3DVisible) return;
       this.webglPreview.render(hm, rotary, ops.length > 0);
+      this.updateSilentNotice(hm, ops);
     } catch {
       if (gen !== this.previewGen || !this.preview3DVisible) return;
-      this.webglPreview.render(rasterizeStock(ops, doc), rotary, ops.length > 0);
+      const hm = rasterizeStock(ops, doc);
+      this.webglPreview.render(hm, rotary, ops.length > 0);
+      this.updateSilentNotice(hm, ops);
     } finally {
       busyOff();
     }

@@ -19,6 +19,7 @@ interface RasterResponse {
   cellMM?: number;
   offX?: number;
   offY?: number;
+  silentOpIds?: string[];
   specs?: RasterEventSpec[];
   baseData?: ArrayBuffer | null;
   error?: string;
@@ -46,6 +47,7 @@ function toHeightMap(e: RasterResponse): HeightMap {
     cellMM: e.cellMM,
     offX: e.offX,
     offY: e.offY,
+    silentOpIds: e.silentOpIds,
   };
 }
 

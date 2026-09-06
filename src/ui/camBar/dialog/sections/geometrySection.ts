@@ -7,6 +7,7 @@ import {
   groupLinesIntoClosedChains,
   pointInPolygon,
 } from "../../../../cam/loops";
+import { checkOpMachinability, regionReach } from "../../../../cam/machinability";
 import { interiorPoint, regionAtPoint } from "../../../../cam/regions";
 import { textToContours } from "../../../../cam/textOutlines";
 import { groupContoursIntoRegions } from "../../../../cam/vcarve";
@@ -20,9 +21,15 @@ import {
   LineEntity,
   TextEntity,
 } from "../../../../model/entities";
-import { describeEntity, findContiguousChain, isValidFor } from "../../../camBarHelpers";
-import { dField, dSection } from "../dialogDom";
-import type { OpDialogEvents, OpState } from "../opDialogState";
+import { type CAMOperation, DEFAULTS } from "../../../../cam/types";
+import {
+  describeEntity,
+  findContiguousChain,
+  isValidFor,
+  OP_SHAPE_OF_COMBO,
+} from "../../../camBarHelpers";
+import { dField, dSection, lenU } from "../dialogDom";
+import { effectiveToolDiameter, type OpDialogEvents, type OpState } from "../opDialogState";
 
 export interface GeometrySectionController {
   root: HTMLElement;
@@ -59,6 +66,15 @@ export function buildGeometrySection(
       state.entityIds.clear();
     } else {
       state.regionSeeds = [];
+    }
+    // Pick mode installs a DIFFERENT canvas handler per boundary mode, and a
+    // pocket opens with pick mode already on — so switching mode without
+    // restarting it left the previous mode's handler bound. Choosing
+    // "Flood-fill Regions" and then clicking a face did nothing at all until you
+    // toggled Pick off and on again, with no sign of why.
+    if (pickModeActive) {
+      stopPickMode();
+      startPickMode();
     }
     renderEntities();
   });
@@ -244,11 +260,64 @@ export function buildGeometrySection(
   const entityList = document.createElement("div");
   geoSec.appendChild(entityList);
 
+  /**
+   * "This tool cannot cut this geometry" for the bindings an area row cannot
+   * speak for: an inside profile swallowed by its own cutter, and a pocket bound
+   * by entity rather than by picked area. Region mode is deliberately excluded —
+   * the per-area rows already say it, per area, and saying it twice in one dialog
+   * reads as two different problems.
+   *
+   * Probe-op idiom borrowed from cutSection's `floorUnderThisOp`: the op being
+   * edited is not in `doc.operations` (and on a new op does not exist at all), so
+   * the check is handed a candidate built from the live dialog state.
+   */
+  const reachWarn = document.createElement("div");
+  reachWarn.className = "tp-reach-warn";
+  reachWarn.style.display = "none";
+  geoSec.appendChild(reachWarn);
+
+  const updateReachWarn = () => {
+    const regionMode =
+      (state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay") &&
+      state.pocketBoundaryMode === "regions";
+    const shape = OP_SHAPE_OF_COMBO[state.combo];
+    if (regionMode || (shape.type !== "profile" && shape.type !== "pocket")) {
+      reachWarn.style.display = "none";
+      return;
+    }
+    const probe: CAMOperation = {
+      ...DEFAULTS,
+      id: "__reachProbe__",
+      name: state.name || "This toolpath",
+      type: shape.type,
+      side: shape.side,
+      entityIds: [...state.entityIds],
+      islandIds: [...state.islandIds],
+      regions: undefined,
+      toolType: state.toolType,
+      diameter: effectiveToolDiameter(doc, state),
+      toolId: state.toolId,
+      depth: state.depth,
+    };
+    const findings = checkOpMachinability(doc, probe);
+    if (findings.length === 0) {
+      reachWarn.style.display = "none";
+      return;
+    }
+    // The finding opens with the op name in quotes, which is redundant beside
+    // the name field two rows up — strip it and let the sentence start.
+    reachWarn.textContent = `⚠ ${findings[0].message.replace(/^"[^"]*":\s*/, "")}`;
+    reachWarn.style.display = "";
+  };
+
   // Pocket geometry: list of picked flood-fill regions (seed points whose
   // enclosed faces are recomputed from live geometry).
   const renderRegionList = () => {
     const loops = collectClosedLoops(doc.entities);
     const items = state.regionSeeds.map((seed) => ({ seed, region: regionAtPoint(seed, loops) }));
+    // The bit that will actually cut, not the inline field — a library tool
+    // overrides it, and a reach warning about the wrong cutter is worse than none.
+    const dia = effectiveToolDiameter(doc, state);
 
     const highlight = new Set<string>();
     const fills: Vec2[][][] = [];
@@ -283,7 +352,7 @@ export function buildGeometrySection(
       row.className = `tp-entity-row${it.region ? "" : " tp-entity-disabled"}`;
       row.style.cssText = "display:flex;align-items:center;gap:8px;";
 
-      const desc = document.createElement("span");
+      const desc = document.createElement("div");
       desc.style.flex = "1";
       if (it.region) {
         let minX = Infinity,
@@ -302,6 +371,24 @@ export function buildGeometrySection(
             ? ` — ${it.region.holes.length} island${it.region.holes.length === 1 ? "" : "s"}`
             : "";
         desc.textContent = `Area ${idx + 1} — ${size}${isl}`;
+        // An area the loaded bit cannot enter posts no motion at all, and the
+        // 3-D preview honestly shows nothing — which reads as a broken preview
+        // rather than a tool that does not fit. Say it beside the area, while
+        // the tool is still one field away.
+        const reach = regionReach(it.region.outer, it.region.holes, dia);
+        if (reach !== "ok") {
+          const warn = document.createElement("div");
+          warn.className = "tp-area-warn";
+          warn.textContent =
+            reach === "dead"
+              ? `⚠ too small for the ⌀${lenU(dia, doc)} bit — cuts nothing`
+              : `⚠ only just fits the ⌀${lenU(dia, doc)} bit — no room to clear`;
+          warn.title =
+            reach === "dead"
+              ? "The bit is wider than this area, so there is nowhere for its centre to travel. The toolpath comes out empty and nothing appears in the 3-D preview. Pick a smaller bit, or a larger area."
+              : "The bit fits, but with almost no clearance to move — the cut will be a single scraping pass. Use a drill for a hole this size, or a smaller bit.";
+          desc.appendChild(warn);
+        }
       } else {
         desc.textContent = `Area ${idx + 1} — no longer enclosed`;
         desc.style.opacity = "0.45";
@@ -338,6 +425,7 @@ export function buildGeometrySection(
 
   renderEntities = () => {
     events.emitRefreshBeamLayer();
+    updateReachWarn();
     if (
       (state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay") &&
       (state.regionSeeds.length > 0 || pickModeActive)
@@ -626,6 +714,14 @@ export function buildGeometrySection(
     if (dialogBody) dialogBody.scrollTop = prevBodyScroll;
   };
 
+  // The area rows carry a reach warning computed from the bit, which lives in
+  // the tool section — without this the warning keeps describing the previous
+  // cutter, and shrinking the bit to fix it appears to do nothing.
+  const unsubToolChange = events.onCutGeometryChanged(() => {
+    if (state.regionSeeds.length > 0) renderEntities();
+    updateReachWarn();
+  });
+
   return {
     root: geoSec,
     renderEntities,
@@ -634,6 +730,7 @@ export function buildGeometrySection(
     getPickActive: () => pickModeActive,
     cleanup: () => {
       if (unsubPickMode) unsubPickMode();
+      unsubToolChange();
     },
     updateModeVisibility: () => {
       modeRow.style.display =

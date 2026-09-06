@@ -74,6 +74,7 @@ scope.onmessage = async (e) => {
           cellMM: hm.cellMM,
           offX: hm.offX,
           offY: hm.offY,
+          silentOpIds: hm.silentOpIds,
           specs,
           baseData,
         },
@@ -98,6 +99,7 @@ scope.onmessage = async (e) => {
         cellMM: hm.cellMM,
         offX: hm.offX,
         offY: hm.offY,
+        silentOpIds: hm.silentOpIds,
       },
       [buffer],
     );

@@ -1182,6 +1182,62 @@ button.cbtn.solve {
 }
 
 /* Double-sided (flip) A/B preview toggle, top-left of the 3D pane. */
+/* The preview's top-right overlay cluster.
+   The close button, the "preview up to toolpath" scope select and the
+   removed-nothing notice were each absolutely positioned at top:10px/right:10px
+   with the same z-index, so they stacked: whichever was in the DOM last painted
+   over the rest, and the ✕ — static markup, therefore first — lost to a select
+   appended by JS. One flex frame owns the corner instead, and the pieces cannot
+   collide however many there come to be. */
+.webgl-topright {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  /* Sized against the host, not its own content, so the notice below can wrap
+     rather than stretching the row it sits under. */
+  max-width: min(340px, calc(100% - 20px));
+  /* A positioning frame, not a surface: clicks fall through its empty space to
+     the preview underneath, and each child takes its own back. */
+  pointer-events: none;
+}
+.webgl-topright > *,
+.webgl-topright-row > * {
+  pointer-events: auto;
+}
+.webgl-topright-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+/* Inside the cluster, flex does the placing — a child that keeps its own corner
+   offsets is back out of the flow and back on top of its neighbours. */
+.webgl-topright .floating-view-btn,
+.webgl-topright .webgl-focus-select,
+.webgl-topright .webgl-silent-notice {
+  position: static;
+  top: auto;
+  right: auto;
+}
+
+/* "This toolpath removed nothing." Sits under the scope selector, top-right —
+   the corner that already answers "what am I looking at". */
+.webgl-silent-notice {
+  max-width: 100%;
+  padding: 7px 9px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  pointer-events: none;
+}
+
 .webgl-side-toggle {
   position: absolute;
   top: 10px;
@@ -1731,7 +1787,8 @@ button.cbtn.solve {
    sixth copy of the amber literal is exactly the drift `--warn` above is stuck on. */
 .npd-discard-warning,
 .stl-warning,
-.tlib-number-warning {
+.tlib-number-warning,
+.tp-reach-warn {
   font-size: 12px;
   line-height: 1.4;
   color: var(--warn);
@@ -1840,6 +1897,15 @@ button.cbtn.solve {
   font-size: 12px;
   font-style: italic;
   padding: 4px 0;
+}
+
+/* A picked area the loaded bit cannot enter. Sits under the area's size, so the
+   size and the reason it can't be cut read as one line of thought. */
+.tp-area-warn {
+  color: var(--warn);
+  font-size: 11px;
+  line-height: 1.3;
+  margin-top: 2px;
 }
 
 .cam-gen-btn {

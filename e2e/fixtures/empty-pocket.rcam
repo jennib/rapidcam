@@ -1,0 +1,58 @@
+{
+  "version": 3,
+  "name": "Keychain Tag",
+  "canvas": { "width": 90, "height": 50 },
+  "displayUnit": "mm",
+  "stockThickness": 3,
+  "origin": { "x": "left", "y": "front", "z": "top" },
+  "groups": [],
+  "layers": [
+    { "id": "layer-0", "name": "Default", "color": "#cdd2da", "visible": true, "locked": false }
+  ],
+  "activeLayerId": "layer-0",
+  "entities": [
+    {
+      "type": "rectangle",
+      "p0": { "x": 15, "y": 12 },
+      "p1": { "x": 75, "y": 36 },
+      "id": "ent1",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    },
+    {
+      "type": "circle",
+      "center": { "x": 25, "y": 24 },
+      "radius": 3,
+      "id": "ent2",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    }
+  ],
+  "constraints": [],
+  "dimensions": [],
+  "variables": [],
+  "bindings": [],
+  "patterns": [],
+  "operations": [
+    {
+      "id": "cam-empty-pocket",
+      "name": "Pocket 1",
+      "type": "pocket",
+      "side": "outside",
+      "entityIds": ["ent1", "ent2"],
+      "toolType": "end-mill",
+      "toolNumber": 1,
+      "diameter": 6,
+      "feedrate": 1000,
+      "plungeRate": 300,
+      "spindleSpeed": 18000,
+      "safeZ": 5,
+      "depth": -3,
+      "stepdown": 1.5,
+      "stepover": 0.4,
+      "pocketStrategy": "offset",
+      "regions": [{ "containingLoops": [["ent1"], ["ent2"]] }]
+    }
+  ],
+  "tools": []
+}
