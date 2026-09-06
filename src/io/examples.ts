@@ -34,6 +34,8 @@ const ORDER = [
   "enclosure-lid.rcam",
   "box-joint-tab-slot.rcam",
   "vcarve-sign.rcam",
+  "inlay-coaster.rcam",
+  "relief-medallion.rcam",
   "laser-coaster.rcam", // Tier 4 — other machine kinds
   "rotary-spiral-dowel.rcam",
   "tumbler-wrap.rcam",
@@ -66,6 +68,10 @@ const DESCRIPTIONS: Record<string, string> = {
     "A box-joint panel with interlocking tabs and slots.",
   "vcarve-sign.rcam":
     "A carved wooden sign with V-carve lettering and a chamfered edge.",
+  "inlay-coaster.rcam":
+    "A V-carve inlay: one toolpath posts the pocket and its matching plug.",
+  "relief-medallion.rcam":
+    "A 3-D relief carved from a height map, roughed then finished.",
   "laser-coaster.rcam":
     "A laser drink coaster with engraves and a kerf-compensated cut.",
   "rotary-spiral-dowel.rcam":
