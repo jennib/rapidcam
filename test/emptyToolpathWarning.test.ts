@@ -14,7 +14,7 @@ import { checkMachinability, checkOpMachinability, regionReach } from "../src/ca
 import { collectClosedLoops } from "../src/cam/loops";
 import { resolveRegion } from "../src/cam/regions";
 import { rasterizeStock } from "../src/cam/stockRasterizer";
-import { type CAMOperation, DEFAULTS, type RegionRef } from "../src/cam/types";
+import { type CAMOperation, DEFAULTS, type RegionRef, OP_EXPECTED_TO_CUT } from "../src/cam/types";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity, RectEntity } from "../src/model/entities";
 
@@ -164,4 +164,28 @@ test("silent ops are reported per op, not collapsed", () => {
   const live = { ...pocket(tag, [bodyRef], 6), id: "cam-pocket-2", name: "Pocket 2" };
   const hm = rasterizeStock([dead, live], doc);
   expect(hm.silentOpIds).toEqual(["cam-pocket-1"]);
+});
+
+/**
+ * `score` and `face` remove nothing BY DESIGN — a score marks a fold line
+ * without cutting through, and a facing pass skims nothing when the blank is
+ * already flat. Before this table they were filtered by a hand-written
+ * `op.type !== "face"` in app.ts, so the fold-tray example opened with a
+ * standing "1 toolpath removes no material" banner naming its score pass.
+ *
+ * Asserted from both ends: the two exemptions are exactly these, and every
+ * other op type still reports. A one-sided check would pass on a table that
+ * had quietly exempted everything.
+ */
+test("only the ops that legitimately cut nothing are exempt from the silent notice", () => {
+  const exempt = Object.entries(OP_EXPECTED_TO_CUT)
+    .filter(([, cuts]) => !cuts)
+    .map(([type]) => type)
+    .sort();
+  expect(exempt).toEqual(["face", "score"]);
+
+  for (const [type, cuts] of Object.entries(OP_EXPECTED_TO_CUT)) {
+    if (type === "face" || type === "score") continue;
+    expect(cuts, `${type} removing nothing is a defect and must still be reported`).toBe(true);
+  }
 });

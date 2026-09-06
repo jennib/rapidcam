@@ -30,7 +30,7 @@ import {
   type RasterEventSpec,
   type RasterReplayContext,
 } from "./cam/stockRasterizer";
-import { type CAMOperation, getAssociatedOperations } from "./cam/types";
+import { type CAMOperation, getAssociatedOperations, OP_EXPECTED_TO_CUT } from "./cam/types";
 import { WebGLPreview } from "./cam/webglPreview";
 import { stockFrame } from "./cam/toolpathAnimation";
 import { toast } from "./ui/toast";
@@ -724,9 +724,9 @@ export class App {
     const el = this.silentNotice;
     if (!el) return;
     const silent = new Set(hm.silentOpIds ?? []);
-    // Facing binds to no geometry and can legitimately skim nothing when the
-    // stock is already flat; flagging it would train the notice to be ignored.
-    const named = ops.filter((op) => silent.has(op.id) && op.type !== "face");
+    // Facing and scoring remove nothing by design — see OP_EXPECTED_TO_CUT for
+    // why naming them would train the notice to be ignored.
+    const named = ops.filter((op) => silent.has(op.id) && OP_EXPECTED_TO_CUT[op.type]);
     if (named.length === 0) {
       el.style.display = "none";
       return;

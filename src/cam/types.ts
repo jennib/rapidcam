@@ -640,6 +640,38 @@ export const DEFAULTS = {
  * exists to keep separate — so a start depth on a `faceTarget: "bed"` pass is
  * measured from the board, not from any workpiece.
  */
+/**
+ * Whether an op that removed NO material is worth telling the user about.
+ *
+ * The 3-D preview names toolpaths that left the stock untouched, because an op
+ * that silently cuts nothing is one of the ways a program passes every check and
+ * still makes the wrong part. Two types would be named every single time:
+ *
+ * - **score** — a score pass marks a fold line WITHOUT cutting through. Removing
+ *   no material is not a symptom, it is the entire operation.
+ * - **face** — binds to no geometry and legitimately skims nothing when the
+ *   blank is already flat.
+ *
+ * Both are `false`, for the reason the notice exists at all: a warning that
+ * fires on every correct job trains people to ignore it, and then it is not
+ * there for the pocket whose bit really cannot reach.
+ *
+ * Total over `CAMOpType` on purpose — a new op type is a decision here, not a
+ * silent inheritance of whatever the last branch happened to be.
+ */
+export const OP_EXPECTED_TO_CUT: Readonly<Record<CAMOpType, boolean>> = {
+  profile: true,
+  engrave: true,
+  drill: true,
+  pocket: true,
+  chamfer: true,
+  vcarve: true,
+  inlay: true,
+  "relief-rough": true,
+  score: false,
+  face: false,
+};
+
 export const OP_HONOURS_START_DEPTH: Readonly<Record<CAMOpType, boolean>> = {
   profile: true,
   engrave: true,

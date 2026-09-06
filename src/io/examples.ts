@@ -36,7 +36,9 @@ const ORDER = [
   "vcarve-sign.rcam",
   "inlay-coaster.rcam",
   "relief-medallion.rcam",
+  "surfaced-sign-blank.rcam",
   "laser-coaster.rcam", // Tier 4 — other machine kinds
+  "fold-tray.rcam",
   "rotary-spiral-dowel.rcam",
   "tumbler-wrap.rcam",
 ];
@@ -74,6 +76,10 @@ const DESCRIPTIONS: Record<string, string> = {
     "A 3-D relief carved from a height map, roughed then finished.",
   "laser-coaster.rcam":
     "A laser drink coaster with engraves and a kerf-compensated cut.",
+  "surfaced-sign-blank.rcam":
+    "A rough board skimmed flat, then a sign blank cut from it.",
+  "fold-tray.rcam":
+    "A laser tray net: scored fold lines, then a cut-through outline.",
   "rotary-spiral-dowel.rcam":
     "A Ø30 × 150 mm dowel on a rotary 4th axis with helical flutes.",
   "tumbler-wrap.rcam":

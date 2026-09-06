@@ -32,6 +32,7 @@ const knownLint: Record<string, [check: string, message: RegExp][]> = {
     ["lint", /manual tool change/],
   ],
   "rotary-spiral-dowel.rcam": [["lint", /manual tool change/]],
+  "surfaced-sign-blank.rcam": [["lint", /manual tool change/]],
   "vcarve-sign.rcam": [["lint", /manual tool change/]],
 };
 
