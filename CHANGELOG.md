@@ -8,6 +8,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.10.0] — 2026-09-08
+
+Every toolpath type now has a worked example. Four join the bundle — a V-carve
+inlay, a 3-D relief carved from a height map, a laser score-and-fold tray net,
+and a facing pass that skims a rough board before cutting a part from it — which
+closes the last gaps in the set and, in the process, turned up two defects nobody
+had seen because those toolpaths had never been opened in anger.
+
+The other half of the release is about saying things out loud. An inlay is one
+toolpath and two physical boards, and the file only ever describes one of them:
+the fit section now states the size and thickness board B has to be, the 3-D
+preview names the board it is showing, and Send G-code asks which of the two you
+are about to run. Opening a file checks it even when the program is too big to
+simulate, rather than reporting nothing and looking clean. A toolpath that
+removes no material says so. Trimming says when it took a constraint with it.
+And the Insert menu finally says what each generator makes.
+
 ### Added
 
 - **The Insert menu says what each generator makes.** It listed bare names —
