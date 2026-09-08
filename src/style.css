@@ -1218,6 +1218,26 @@ button.cbtn.solve {
    offsets is back out of the flow and back on top of its neighbours. */
 .webgl-topright .floating-view-btn,
 .webgl-topright .webgl-focus-select,
+.webgl-topright .webgl-board-note {
+  position: static;
+  top: auto;
+  right: auto;
+}
+
+/* "Board A — the pocket." An inlay is one toolpath and two boards; the preview
+   can only draw the one the document models. Same corner as the silent notice,
+   which is where "what am I looking at" is already answered. */
+.webgl-board-note {
+  max-width: 100%;
+  padding: 7px 9px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-dim, #b9c1cc);
+  background: var(--panel, rgba(28, 32, 38, 0.92));
+  border: 1px solid var(--border, #39414c);
+}
+
 .webgl-topright .webgl-silent-notice {
   position: static;
   top: auto;

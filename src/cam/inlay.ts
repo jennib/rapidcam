@@ -45,6 +45,7 @@
  * supplies one when the selection has not already drawn it.
  */
 import type { Vec2 } from "../core/vec2";
+import type { CADDocument } from "../model/document";
 import type { CAMOperation } from "./types";
 import {
   type CarveRegion,
@@ -230,6 +231,69 @@ export function inlayFitForOp(op: CAMOperation): InlayFit {
     glueGap: op.glueGap ?? DEFAULT_INLAY_FIT.glueGap,
     sawAllowance: op.sawAllowance ?? DEFAULT_INLAY_FIT.sawAllowance,
   };
+}
+
+/** The smallest board B that can hold an inlay's male side. */
+export interface MaleBoardMinimum {
+  widthMM: number;
+  heightMM: number;
+  /** The male clears its whole field to this depth, so a thinner board is cut through. */
+  thicknessMM: number;
+}
+
+/**
+ * The board the PLUG needs — which is not the board the pocket needs.
+ *
+ * The male carries a boundary rectangle inflated from the design by
+ * `inlayMargin` on every side, because the field around the design has to be
+ * cleared away for the plug to stand proud. So board B is **larger** than board
+ * A by twice the margin in each axis, and it has to be at least
+ * `pocketDepth + sawAllowance` thick or the field cut goes through it.
+ *
+ * That is the opposite of what people reach for. The plug is the contrasting
+ * species, and the contrasting piece is usually the offcut — the smaller one.
+ * The document models ONE stock, so nothing downstream can check board B for
+ * you; stating the requirement is what the app can honestly do instead.
+ *
+ * Null when the op binds no geometry, which `checkEmptyOps` already reports.
+ */
+export function minimumMaleBoard(
+  entityIds: Iterable<string>,
+  doc: CADDocument,
+  fit: { pocketDepth: number; sawAllowance: number; inlayMargin: number },
+): MaleBoardMinimum | null {
+  const ids = new Set(entityIds);
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const e of doc.entities) {
+    if (!ids.has(e.id)) continue;
+    const b = e.bounds();
+    minX = Math.min(minX, b.min.x);
+    minY = Math.min(minY, b.min.y);
+    maxX = Math.max(maxX, b.max.x);
+    maxY = Math.max(maxY, b.max.y);
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) return null;
+
+  const margin = Math.max(0, fit.inlayMargin);
+  return {
+    widthMM: maxX - minX + 2 * margin,
+    heightMM: maxY - minY + 2 * margin,
+    thicknessMM: Math.abs(fit.pocketDepth) + Math.max(0, fit.sawAllowance),
+  };
+}
+
+/** {@link minimumMaleBoard} for a stored op, the way `inlayParamsForOp` reads one. */
+export function minimumMaleBoardForOp(
+  op: CAMOperation,
+  doc: CADDocument,
+): MaleBoardMinimum | null {
+  return minimumMaleBoard(op.entityIds, doc, {
+    ...inlayFitForOp(op),
+    inlayMargin: inlayMarginForOp(op),
+  });
 }
 
 /** The male boundary margin read off an inlay op, defaulting to {@link DEFAULT_INLAY_MARGIN}. */

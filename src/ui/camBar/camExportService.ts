@@ -43,7 +43,7 @@ import { stockFootprint } from "../../model/document";
 import { TextEntity } from "../../model/entities";
 import { busyOff, busyOn, nextPaint } from "../busy";
 import { openExportPreview } from "../exportPreviewDialog";
-import { confirmDialog } from "../modal";
+import { choiceDialog, confirmDialog } from "../modal";
 import { type SendTarget, showSenderDialog } from "../senderDialog";
 import { maybeShowSharePrompt } from "../sharePrompt";
 import { toast } from "../toast";
@@ -571,13 +571,31 @@ export class CamExportService {
   }
 
   private async sendInlay(app: SendTarget): Promise<void> {
+    // An inlay is two boards cut in two separate setups, often on two different
+    // days. Always starting at the pocket meant someone who had already cut
+    // board A had to push that program to a live machine again just to reach the
+    // plug — so ask which board they are actually about to run.
+    const which = await choiceDialog<"both" | "female" | "male">({
+      title: "Which board?",
+      message:
+        "An inlay is two boards: the pocket (board A) and the plug (board B).\n" +
+        "\n" +
+        "They are cut in separate setups, so pick the one on your machine now.",
+      choices: [
+        { value: "both", label: "Both, in order", primary: true },
+        { value: "female", label: "Pocket only" },
+        { value: "male", label: "Plug only" },
+      ],
+    });
+    if (which === null) return;
+
     const { female, male } = await generateInlayProgramsInWorker(
       this.doc,
       this.doc.operations,
       this.gcodeOpts(),
     );
-    if (!(await this.preflight(female))) return;
-    if (!(await this.preflight(male))) return;
+    if (which !== "male" && !(await this.preflight(female))) return;
+    if (which !== "female" && !(await this.preflight(male))) return;
     const a = await this.thumbnailed(female);
     const b = await this.thumbnailed(male);
 
@@ -585,6 +603,30 @@ export class CamExportService {
     const stamp = timeStamp();
     const nameA = formatExportName({ project, scope: "inlay-female", stamp });
     const nameB = formatExportName({ project, scope: "inlay-male", stamp });
+
+    // Straight to the plug: board A is already cut, and the stock on the machine
+    // is board B.
+    if (which === "male") {
+      toast(app === "GEditor" ? "Opening the plug in GEditor…" : `Sending the plug to ${app}…`);
+      const only = await this.sendProgram(app, nameB, b);
+      track("gcode_sent_machine", { app, ok: only.ok, hint: only.hint, inlay: "male" });
+      if (!only.ok) {
+        await confirmDialog({
+          title: `Couldn't ${this.sendVerb(app)} the plug`,
+          message: only.error ?? "",
+          confirmLabel: "Close",
+          cancelLabel: "Close",
+        });
+        return;
+      }
+      toast(
+        app === "GEditor"
+          ? "Plug open in GEditor."
+          : `Plug loaded — press Play in ${app} to run it.`,
+      );
+      maybeShowSharePrompt();
+      return;
+    }
 
     toast(app === "GEditor" ? "Opening the pocket in GEditor…" : `Sending the pocket to ${app}…`);
     const resA = await this.sendProgram(app, nameA, a);
@@ -597,6 +639,15 @@ export class CamExportService {
         cancelLabel: "Close",
       });
       if (dl) await this.generateInlay();
+      return;
+    }
+
+    if (which === "female") {
+      toast(
+        app === "GEditor"
+          ? "Pocket open in GEditor. Send G-code again for the plug when board B is on."
+          : `Pocket loaded — press Play in ${app}. Send G-code again for the plug when board B is on.`,
+      );
       return;
     }
 

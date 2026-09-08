@@ -238,6 +238,7 @@ export class App {
 
   private webglPreview: WebGLPreview | null = null;
   private silentNotice: HTMLElement | null = null;
+  private boardNote: HTMLElement | null = null;
   private preview3DVisible = false;
   private playButton: HTMLButtonElement | null = null;
   private stopButton: HTMLButtonElement | null = null;
@@ -616,6 +617,7 @@ export class App {
       this.ensurePlayButton(webglHost);
       this.ensureFocusSelect(webglHost);
       this.ensureSilentNotice(webglHost);
+      this.ensureBoardNote(webglHost);
       this.updateSideToggle();
       this.schedulePreviewUpdate();
       document.getElementById("floating-3d-btn")?.classList.add("hidden");
@@ -720,6 +722,38 @@ export class App {
    * tool" is the actionable half, and it is the same sentence the pre-flight
    * dialog uses rather than a second wording of the same fact.
    */
+  /**
+   * Lazily add the "which board is this" note for an inlay.
+   *
+   * An inlay is ONE toolpath and TWO physical boards, and the preview can only
+   * show one of them — the pocket, since the plug is a different piece of stock
+   * the document does not model. Without saying so, the preview reads as the
+   * whole job: a board with a design cut into it, no indication that half the
+   * work is missing or which half you are looking at.
+   */
+  private ensureBoardNote(webglHost: HTMLElement): void {
+    if (this.boardNote) return;
+    const el = document.createElement("div");
+    el.className = "webgl-board-note";
+    el.style.display = "none";
+    this.topRight(webglHost, "stack").appendChild(el);
+    this.boardNote = el;
+  }
+
+  /** Name the previewed board when the job has an inlay in it. */
+  private updateBoardNote(): void {
+    const el = this.boardNote;
+    if (!el) return;
+    const inlay = this.doc.operations.find((op) => op.type === "inlay");
+    if (!inlay) {
+      el.style.display = "none";
+      return;
+    }
+    el.textContent =
+      "Board A — the pocket. The plug (board B) is cut from a second board and is not previewed.";
+    el.style.display = "";
+  }
+
   private updateSilentNotice(hm: HeightMap, ops: CAMOperation[]): void {
     const el = this.silentNotice;
     if (!el) return;
@@ -1024,6 +1058,7 @@ export class App {
       if (gen !== this.previewGen || !this.preview3DVisible) return;
       this.webglPreview.render(hm, rotary, ops.length > 0);
       this.updateSilentNotice(hm, ops);
+      this.updateBoardNote();
     } catch {
       if (gen !== this.previewGen || !this.preview3DVisible) return;
       const hm = rasterizeStock(ops, doc);

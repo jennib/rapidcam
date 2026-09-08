@@ -822,6 +822,13 @@ function checkRestToolMismatch(doc: CADDocument): LintFinding | null {
  * An inlay's male board clears its field to pocketDepth + sawAllowance; when
  * that exceeds the document's stock thickness, a same-thickness board is cut
  * through — the one inlay mistake nothing downstream recovers from.
+ *
+ * It is measured against the ONE stock the document has, because that is all a
+ * `.rcam` carries: the pocket and the plug are separate physical boards and only
+ * one of them can be described. So this catches "board B is too thin" only when
+ * board B is the thickness you typed. The message says which board it means, and
+ * `minimumMaleBoard` states the requirement up front in the dialog, since a
+ * check that can only see one board cannot be the whole answer.
  */
 function checkInlayFit(doc: CADDocument): LintFinding[] {
   const findings: LintFinding[] = [];
@@ -836,11 +843,12 @@ function checkInlayFit(doc: CADDocument): LintFinding[] {
       message:
         "Inlay " +
         op.name +
-        ": pocket depth + saw allowance = " +
+        ": the PLUG board (board B) is cleared to pocket depth + saw allowance = " +
         through +
-        "mm exceeds the " +
+        "mm, which exceeds this file's " +
         doc.stockThickness +
-        "mm stock — the male board is cut through. Use thicker stock or reduce the saw allowance.",
+        "mm stock — board B is cut through. The two boards are separate pieces and the file " +
+        "only describes one, so use a thicker board B, or reduce the saw allowance.",
     });
   }
   return findings;
@@ -1419,6 +1427,92 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
   ];
 }
 
+/**
+ * The half of pre-flight that needs only the DOCUMENT — no posted program.
+ *
+ * Split out because these are the checks every file can afford. Posting is what
+ * costs: a fine relief emits 100k+ lines and takes seconds, which is why the
+ * import check used to skip such files entirely and hand back "no issues" for a
+ * job nobody had looked at. These run regardless, so a file that is too
+ * expensive to dry-run still gets told about a plug that cuts through its board,
+ * a tool-number collision, geometry no tool can reach, or a profile that eats
+ * the part beside it.
+ *
+ * The dividing line is mechanical: a check belongs here when it reads
+ * `ctx.doc`, and in {@link lintGCode} when it reads the move stream.
+ */
+export function lintDocument(ctx: LintContext): LintFinding[] {
+  const doc = ctx.doc;
+  if (!doc) return [];
+  const findings: (LintFinding | null)[] = [...lintDocumentFast(ctx)];
+  {
+    // One measurement of the in-process stock, shared by both checks: it walks
+    // the whole program's height field, so asking twice would rasterize twice.
+    // A laser job never reads it — every start depth there is caught as
+    // unsupported before the floor matters, and a beam cannot air-cut — so it
+    // is not measured at all.
+    const floors = isLaser(ctx.machineKind)
+      ? new Map<string, OpFloor>()
+      : opStockFloors(doc.operations, doc);
+    findings.push(...checkStartDepth(doc, floors));
+    findings.push(...checkAirCut(doc, floors));
+  }
+  // Also rasterizes: `reliefFinishRemaining` builds the surface left after
+  // roughing to see how deep a bite the finish actually takes. Measured 216ms on
+  // the bundled medallion and 36 SECONDS on the same model at 0.05mm rows.
+  findings.push(checkReliefEngagement(doc));
+  return findings.filter((f): f is LintFinding => f !== null);
+}
+
+/**
+ * The document checks that need NO in-process stock model — the half that is
+ * affordable on any file at all.
+ *
+ * The dividing line is RASTERIZING: `opStockFloors` walks the whole program's
+ * height field, and `reliefFinishRemaining` builds the surface roughing leaves.
+ * Both are tens of milliseconds on an ordinary job and tens of SECONDS on a
+ * relief at a fine row spacing (measured: floors 299ms -> 83s and engagement
+ * 216ms -> 36s, going from 0.6mm to 0.05mm rows), so they belong on the same
+ * side of the budget as posting.
+ *
+ * Getting this line wrong is not a style question — the first cut of this split
+ * left the engagement check on the cheap side, which re-imposed 36 seconds on
+ * exactly the files the budget exists to protect.
+ * Everything here reads op fields and geometry directly, which is why a file too
+ * expensive to dry-run can still be told about a plug that cuts through its
+ * board, a tool-number collision, or a profile that eats the part beside it.
+ */
+export function lintDocumentFast(ctx: LintContext): LintFinding[] {
+  const doc = ctx.doc;
+  if (!doc) return [];
+  const findings: (LintFinding | null)[] = [];
+
+  // Empty-toolpath is doc-level and machine-agnostic (an empty cut/engrave on a
+  // laser cuts nothing too); the move stream can't see it since it emits none.
+  findings.push(checkEmptyOps(doc));
+  findings.push(checkToolNumberCollision(doc));
+  findings.push(checkRestToolMismatch(doc));
+  findings.push(...checkTabWidth(doc));
+  findings.push(checkReliefPassMismatch(doc));
+  findings.push(...checkInlayFit(doc));
+  findings.push(...checkReliefThroughStock(doc));
+  findings.push(checkReliefStepoverGap(doc));
+  findings.push(checkSpoilboardMixed(doc));
+  // Also machine-agnostic, and paired with machinable.ts — see that module.
+  findings.push(checkHiddenGeometry(doc));
+  // Machine-agnostic too: a laser will happily burn a clamp.
+  findings.push(checkMachinedFixture(doc));
+  if (!isLaser(ctx.machineKind)) {
+    // Geometry the ops' tools can't reach (silent at toolpath time — the offset
+    // just swallows narrow features).
+    findings.push(...checkMachinability(doc));
+    // Milling-only for the reason in its header.
+    findings.push(...checkProfileCollision(doc));
+  }
+
+  return findings.filter((f): f is LintFinding => f !== null);
+}
+
 export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
   const moves = parseMoves(gcode, ctx.zTop);
   const findings: (LintFinding | null)[] = [];
@@ -1426,34 +1520,7 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
   // XY bounds apply to every machine; the Z-based checks are milling-only (a
   // laser has no Z axis — no plunge, no depth, no through-cut).
   findings.push(checkOutOfBounds(moves, ctx));
-  // Empty-toolpath is doc-level and machine-agnostic (an empty cut/engrave on a
-  // laser cuts nothing too); the move stream can't see it since it emits none.
-  if (ctx.doc) findings.push(checkEmptyOps(ctx.doc));
-  if (ctx.doc) findings.push(checkToolNumberCollision(ctx.doc));
-  if (ctx.doc) findings.push(checkRestToolMismatch(ctx.doc));
-  if (ctx.doc) findings.push(...checkTabWidth(ctx.doc));
-  if (ctx.doc) findings.push(checkReliefPassMismatch(ctx.doc));
-  if (ctx.doc) findings.push(...checkInlayFit(ctx.doc));
-  if (ctx.doc) findings.push(...checkReliefThroughStock(ctx.doc));
-  if (ctx.doc) findings.push(checkReliefStepoverGap(ctx.doc));
-  if (ctx.doc) findings.push(checkReliefEngagement(ctx.doc));
-  if (ctx.doc) findings.push(checkSpoilboardMixed(ctx.doc));
-  // Also machine-agnostic, and paired with machinable.ts — see that module.
-  if (ctx.doc) findings.push(checkHiddenGeometry(ctx.doc));
-  // Machine-agnostic too: a laser will happily burn a clamp.
-  if (ctx.doc) findings.push(checkMachinedFixture(ctx.doc));
-  if (ctx.doc) {
-    // One measurement of the in-process stock, shared by both checks: it walks
-    // the whole program's height field (11-33ms on the bundled examples), so
-    // asking twice would rasterize twice. A laser job never reads it — every
-    // start depth there is caught as unsupported before the floor matters, and
-    // a beam cannot air-cut — so it is not measured at all.
-    const floors = isLaser(ctx.machineKind)
-      ? new Map<string, OpFloor>()
-      : opStockFloors(ctx.doc.operations, ctx.doc);
-    findings.push(...checkStartDepth(ctx.doc, floors));
-    findings.push(...checkAirCut(ctx.doc, floors));
-  }
+  findings.push(...lintDocument(ctx));
   if (!isLaser(ctx.machineKind)) {
     findings.push(checkRapidThroughStock(moves, ctx));
     findings.push(checkOverDeep(moves, ctx));
@@ -1461,12 +1528,6 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
     findings.push(checkFixtures(moves, ctx));
     findings.push(checkBedTravel(moves, ctx));
     findings.push(checkMissingToolChange(gcode));
-    // Document-level: geometry the ops' tools can't reach (silent at toolpath
-    // time — the offset just swallows narrow features). Needs the doc, so
-    // hand-built contexts without one skip it.
-    if (ctx.doc) findings.push(...checkMachinability(ctx.doc));
-    // Also document-level, and milling-only for the reason in its header.
-    if (ctx.doc) findings.push(...checkProfileCollision(ctx.doc));
   }
 
   const order: Record<LintSeverity, number> = { error: 0, warning: 1 };

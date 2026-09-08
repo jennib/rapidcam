@@ -1,6 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { closeAllModals, confirmDialog, isModalOpen, registerModal } from "../src/ui/modal";
+import {
+  choiceDialog,
+  closeAllModals,
+  confirmDialog,
+  isModalOpen,
+  registerModal,
+} from "../src/ui/modal";
 
 /**
  * The shared modal spine. 23 files call `registerModal`, and the behaviours it
@@ -287,4 +293,53 @@ describe("nesting", () => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+/**
+ * `choiceDialog` exists because the alternative was overloading a confirm's
+ * Cancel to mean a third answer. The inlay send flow has three: pocket, plug, or
+ * both — and a Cancel that quietly means "send the plug" is how someone runs a
+ * program on a live machine that they were trying to back out of.
+ */
+describe("choiceDialog", () => {
+  const buttons = () => [...document.querySelectorAll(".tp-dialog-footer button")] as HTMLButtonElement[];
+  const opts = {
+    title: "Which board?",
+    message: "line one\n\nline two",
+    choices: [
+      { value: "both" as const, label: "Both, in order", primary: true },
+      { value: "female" as const, label: "Pocket only" },
+      { value: "male" as const, label: "Plug only" },
+    ],
+  };
+
+  test("resolves the value of the choice that was pressed", async () => {
+    const p = choiceDialog(opts);
+    buttons().find((b) => b.textContent === "Plug only")!.click();
+    await expect(p).resolves.toBe("male");
+  });
+
+  test("every choice gets its own button, plus a Cancel that is NOT one of them", async () => {
+    const p = choiceDialog(opts);
+    const labels = buttons().map((b) => b.textContent);
+    expect(labels).toEqual(["Cancel", "Both, in order", "Pocket only", "Plug only"]);
+    buttons()[0].click();
+    // The whole point: backing out resolves null, never a third answer.
+    await expect(p).resolves.toBeNull();
+  });
+
+  test("Escape backs out with null rather than choosing", async () => {
+    const p = choiceDialog(opts);
+    expect(isModalOpen()).toBe(true);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await expect(p).resolves.toBeNull();
+    expect(isModalOpen()).toBe(false);
+  });
+
+  test("focuses the primary choice, so Enter takes the recommended path", async () => {
+    const p = choiceDialog(opts);
+    expect(document.activeElement).toBe(buttons().find((b) => b.textContent === "Both, in order"));
+    buttons()[0].click();
+    await p;
+  });
 });
