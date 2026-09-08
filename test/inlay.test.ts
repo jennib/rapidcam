@@ -5,11 +5,14 @@ import {
   inlayContours,
   inlayParams,
   inlayRegions,
+  minimumMaleBoard,
   mirrorX,
   radialClearance,
 } from "../src/cam/inlay";
 import { vcarveRegion, type VCarveParams } from "../src/cam/vcarve";
 import type { Vec2 } from "../src/core/vec2";
+import { CADDocument } from "../src/model/document";
+import { RectEntity } from "../src/model/entities";
 
 /**
  * A 90° V-bit is used throughout because tan(45°) = 1 exactly, so every depth
@@ -220,5 +223,51 @@ describe("defaults", () => {
     expect(DEFAULT_INLAY_FIT.glueGap).toBeGreaterThan(0);
     expect(DEFAULT_INLAY_FIT.sawAllowance).toBeGreaterThan(0);
     expect(DEFAULT_INLAY_FIT.pocketDepth).toBeGreaterThan(DEFAULT_INLAY_FIT.glueGap);
+  });
+});
+
+/**
+ * The plug's board is not the pocket's board, and the document models only ONE
+ * stock — so nothing downstream can check board B. Stating its minimum is the
+ * only honest thing the app can do, which makes this number user-facing: it is
+ * read out in the inlay dialog.
+ *
+ * The trap it exists for: board B has to be BIGGER than board A. The male
+ * clears a field around the design, so it is wider by the margin on every side —
+ * while the plug is the contrasting species, which is the piece most likely to
+ * be a small offcut.
+ */
+describe("minimumMaleBoard", () => {
+  const doc = new CADDocument({ width: 300, height: 300 }, "mm");
+  const design = doc.add(new RectEntity({ x: 50, y: 40 }, { x: 130, y: 100 })); // 80 x 60
+  const fit = { pocketDepth: 3, sawAllowance: 1.5, inlayMargin: 10 };
+
+  test("grows the design by the inlay margin on EVERY side", () => {
+    const min = minimumMaleBoard([design.id], doc, fit);
+    expect(min).not.toBeNull();
+    // 80 x 60 design + 10mm of cleared field on all four sides.
+    expect(min?.widthMM).toBeCloseTo(100);
+    expect(min?.heightMM).toBeCloseTo(80);
+  });
+
+  test("is thick enough for the field cut: pocket + saw allowance", () => {
+    expect(minimumMaleBoard([design.id], doc, fit)?.thicknessMM).toBeCloseTo(4.5);
+  });
+
+  test("board B is strictly LARGER than the design it comes from", () => {
+    const min = minimumMaleBoard([design.id], doc, fit);
+    const b = design.bounds();
+    expect(min!.widthMM).toBeGreaterThan(b.max.x - b.min.x);
+    expect(min!.heightMM).toBeGreaterThan(b.max.y - b.min.y);
+  });
+
+  test("a zero margin still needs a board the size of the design", () => {
+    const min = minimumMaleBoard([design.id], doc, { ...fit, inlayMargin: 0 });
+    expect(min?.widthMM).toBeCloseTo(80);
+    expect(min?.heightMM).toBeCloseTo(60);
+  });
+
+  test("null when the op binds nothing — checkEmptyOps reports that, not this", () => {
+    expect(minimumMaleBoard([], doc, fit)).toBeNull();
   });
 });

@@ -230,6 +230,101 @@ export interface PromptOptions {
   placeholder?: string;
 }
 
+export interface ChoiceOption<T extends string> {
+  value: T;
+  label: string;
+  /** Rendered as the primary (filled) button. At most one. */
+  primary?: boolean;
+}
+
+export interface ChoiceOptions<T extends string> {
+  title: string;
+  message: string;
+  choices: ChoiceOption<T>[];
+  /** Dismiss-button label. Default "Cancel". */
+  cancelLabel?: string;
+}
+
+/**
+ * A promise-based chooser for when there are genuinely MORE THAN TWO answers.
+ * Resolves the chosen value, or null on Cancel / Escape / backdrop-click.
+ *
+ * Exists because the alternative was overloading `confirmDialog`'s Cancel to
+ * mean a third answer — "send the plug instead" on the button people press to
+ * back out — and a Cancel that does something is how a user ends up running a
+ * program they were trying not to run.
+ */
+export function choiceDialog<T extends string>(opts: ChoiceOptions<T>): Promise<T | null> {
+  return new Promise((resolve) => {
+    const backdrop = document.createElement("div");
+    backdrop.className = "tp-backdrop";
+
+    const dialog = document.createElement("div");
+    dialog.className = "tp-dialog";
+    dialog.style.width = "380px";
+    dialog.addEventListener("click", (e) => e.stopPropagation());
+    backdrop.appendChild(dialog);
+
+    const hdr = document.createElement("div");
+    hdr.className = "tp-dialog-header";
+    const h = document.createElement("h3");
+    h.textContent = opts.title;
+    hdr.appendChild(h);
+    dialog.appendChild(hdr);
+
+    const body = document.createElement("div");
+    body.className = "tp-dialog-body";
+    for (const line of opts.message.split("\n")) {
+      const el = document.createElement("div");
+      el.textContent = line;
+      el.style.fontSize = "13px";
+      el.style.color = "var(--text)";
+      el.style.lineHeight = "1.5";
+      if (line === "") el.style.height = "6px";
+      body.appendChild(el);
+    }
+    dialog.appendChild(body);
+
+    let settled = false;
+    const finish = (result: T | null) => {
+      if (settled) return;
+      settled = true;
+      dispose();
+      backdrop.remove();
+      resolve(result);
+    };
+    const dispose = registerModal(backdrop, () => finish(null));
+
+    const ftr = document.createElement("div");
+    ftr.className = "tp-dialog-footer";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.className = "btn";
+    cancelBtn.textContent = opts.cancelLabel ?? "Cancel";
+    cancelBtn.addEventListener("click", () => finish(null));
+    ftr.appendChild(cancelBtn);
+
+    let primary: HTMLButtonElement | null = null;
+    for (const c of opts.choices) {
+      const b = document.createElement("button");
+      b.className = c.primary ? "btn tp-apply-btn" : "btn";
+      b.textContent = c.label;
+      b.addEventListener("click", () => finish(c.value));
+      ftr.appendChild(b);
+      if (c.primary && !primary) primary = b;
+    }
+    dialog.appendChild(ftr);
+
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) finish(null);
+    });
+
+    document.body.appendChild(backdrop);
+    // Focus synchronously, for the reason spelled out in `confirmDialog`: a
+    // deferred focus leaves a window where typing lands in the wrong control.
+    (primary ?? cancelBtn).focus();
+  });
+}
+
 /**
  * A styled, promise-based text prompt. Resolves the entered string, or null on
  * Cancel / Escape / backdrop-click. Replaces native `prompt()`.

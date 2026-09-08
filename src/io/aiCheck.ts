@@ -14,6 +14,7 @@
  * disk, and tests can pass a stub.
  */
 
+import { buildLintContext, lintDocumentFast } from "../cam/lint";
 import { postPrograms } from "../cam/postPrograms";
 import { reliefRasterLengthMM } from "../cam/reliefEstimate";
 import { validateExpr } from "../core/expr";
@@ -375,6 +376,35 @@ function boundsIssues(doc: CADDocument): AiIssue[] {
  * and now reported as skipped.
  */
 /**
+ * The affordable half of pre-flight as issues: document checks that need
+ * neither the posted program nor the in-process stock model.
+ *
+ * `lintDocumentFast`, not `lintDocument` — the latter measures stock floors,
+ * which rasterizes the height field and on a fine relief takes MINUTES. Running
+ * it here would have re-imposed the exact cost the budget exists to avoid, on
+ * exactly the files the budget protects.
+ */
+function docOnlyIssues(doc: CADDocument): AiIssue[] {
+  try {
+    return lintDocumentFast(buildLintContext(doc)).map((f) => ({
+      severity: "warning" as const,
+      check: "lint" as const,
+      message: `${f.severity}: ${f.message}`,
+    }));
+  } catch (e) {
+    // This now runs on every file, including the ones too costly to post. It
+    // must not be the thing that takes validation down with it.
+    return [
+      {
+        severity: "warning",
+        check: "toolpath",
+        message: `document checks could not run: ${(e as Error).message}`,
+      },
+    ];
+  }
+}
+
+/**
  * Raster length a file may plan before its dry-run is judged too slow to run
  * inside an import check — about a second of generation. See the note above
  * for the measurements this comes from.
@@ -400,14 +430,18 @@ function toolpathIssues(doc: CADDocument): AiIssue[] {
       planned += len;
     }
     if (planned > RELIEF_DRY_RUN_BUDGET_MM) {
+      // Not "no issues": the document half of pre-flight is affordable for any
+      // file, so it still runs. Only the checks that need the emitted program
+      // are given up, and the giving up is reported.
       return [
         {
           severity: "warning",
           check: "toolpath",
           message: Number.isFinite(planned)
-            ? `toolpath checks skipped: this file plans ${Math.round(planned / 1000)}m of raster scanning, too much to dry-run here — export in the app to see its pre-flight findings`
-            : "toolpath checks skipped: a raster image operation cannot be dry-run here — export in the app to see its pre-flight findings",
+            ? `the program was not dry-run: this file plans ${Math.round(planned / 1000)}m of raster scanning. Document checks below still ran; export in the app for the rest`
+            : "the program was not dry-run: a raster image operation is too costly to post here. Document checks below still ran; export in the app for the rest",
         },
+        ...docOnlyIssues(doc),
       ];
     }
   }
@@ -440,12 +474,16 @@ function toolpathIssues(doc: CADDocument): AiIssue[] {
       ...lintIssues,
     ];
   } catch (e) {
+    // The document checks do not depend on the program, and one of them is
+    // often WHY generation failed — so report them alongside rather than
+    // handing back only "it failed".
     return [
       {
         severity: "error",
         check: "toolpath",
         message: `G-code generation failed: ${(e as Error).message}`,
       },
+      ...docOnlyIssues(doc),
     ];
   }
 }

@@ -482,6 +482,12 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         heading: "V-Carve Inlay",
         body: "A V-carve inlay cuts one design into two boards from a single operation. Board A gets the pocket (a V-carve to a flat floor at the pocket depth); board B gets the plug — the same design inside a boundary, the surrounding field cleared and mirrored so the plug is the correct hand once flipped and glued. The glue gap makes the plug slightly narrower than the pocket at every depth (by the gap times the tangent of half the bit angle), leaving room for the glue; the saw allowance deepens only the male, leaving stock to saw and plane flush.",
+        tips: [
+          "The two boards are two separate pieces of wood, and the file describes only one of them. The pocket board's thickness is what you set as the stock; board B is yours to keep track of.",
+          "Board B must be BIGGER than board A, which catches people out. The plug needs the field around the design cleared away so it stands proud, so the male toolpath is wider than the female by the inlay margin on every side. Reaching for a small offcut in the contrasting species is the natural move and the wrong one — the toolpath runs off its edge.",
+          "Board B must also be at least pocket depth + saw allowance thick, or the field cut goes straight through it. The Inlay fit section states the minimum size and thickness for you as you change the numbers.",
+          "Cut the pocket first, then mount board B and re-zero Z on its top face before running the plug. The two programs share nothing but the fit.",
+        ],
       },
     ],
   },

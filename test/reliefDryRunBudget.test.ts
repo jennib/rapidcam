@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { buildLintContext, lintDocumentFast } from "../src/cam/lint";
 import { reliefRasterLengthMM } from "../src/cam/reliefEstimate";
 import { checkRcamText } from "../src/io/aiCheck";
 import { serializeDoc } from "../src/io/fileio";
@@ -65,7 +66,7 @@ function reliefDoc(rows: number, laser = false): CADDocument {
 
 const check = (doc: CADDocument) => checkRcamText(JSON.stringify(serializeDoc(doc, "t")));
 const skips = (r: { issues: { check: string; message: string }[] }) =>
-  r.issues.filter((i) => i.check === "toolpath" && /checks skipped/.test(i.message));
+  r.issues.filter((i) => i.check === "toolpath" && /not dry-run/.test(i.message));
 
 test("an affordable relief IS dry-run — the exemption is no longer by op type", () => {
   const doc = reliefDoc(0.6);
@@ -94,7 +95,7 @@ test("a laser raster has no predictor, so it is skipped and says that instead", 
   const r = check(reliefDoc(0.6, true));
   const [skip] = skips(r);
   expect(skip, "a laser raster must still report the skip").toBeTruthy();
-  expect(skip.message).toMatch(/cannot be dry-run/);
+  expect(skip.message).toMatch(/too costly to post/);
 });
 
 test("CONTROL: a document with no raster op is unaffected by the budget", () => {
@@ -102,4 +103,50 @@ test("CONTROL: a document with no raster op is unaffected by the budget", () => 
   doc.stockThickness = 20;
   const r = check(doc);
   expect(skips(r), "the budget must not fire on a file with no images").toEqual([]);
+});
+
+test("an unaffordable file still gets the document half of pre-flight", () => {
+  const doc = reliefDoc(0.05);
+  // A defect nothing needs the posted program to see: a toolpath bound to no
+  // geometry at all. Before the split this file reported "no issues" — the
+  // relief made it too costly to dry-run, and the whole check was abandoned.
+  doc.operations.push({
+    id: "op2",
+    name: "Bound to nothing",
+    type: "pocket",
+    entityIds: [],
+    side: "inside",
+    toolType: "end-mill",
+    toolNumber: 2,
+    diameter: 6,
+    feedrate: 1000,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+    depth: -3,
+    stepdown: 2,
+    stepover: 0.4,
+  });
+
+  const r = check(doc);
+  expect(skips(r), "this file must still be too costly to dry-run").not.toEqual([]);
+  const empty = r.issues.filter((i) => /Bound to nothing/.test(i.message));
+  expect(empty, "the document checks must run even when the program cannot").not.toEqual([]);
+});
+
+/**
+ * The boundary is RASTERIZING, and it is easy to put a check on the wrong side
+ * of it — the first cut of this split left `checkReliefEngagement` in the fast
+ * half, which re-imposed 36 SECONDS on exactly the files the budget protects.
+ *
+ * A timing assertion because the property IS timing. The bound is deliberately
+ * loose: the regression it guards was 36s, real cost is single-digit ms, so 2s
+ * separates them without being flaky on a loaded machine.
+ */
+test("the fast half stays fast on a relief no one could afford to post", () => {
+  const doc = reliefDoc(0.05);
+  const t = performance.now();
+  lintDocumentFast(buildLintContext(doc));
+  const ms = performance.now() - t;
+  expect(ms, `lintDocumentFast took ${ms.toFixed(0)}ms — did a rasterizing check move into it?`).toBeLessThan(2000);
 });

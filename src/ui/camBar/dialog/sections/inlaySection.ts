@@ -4,7 +4,7 @@
  * feels, which is what a Vectric user thinks in).
  */
 
-import { radialClearance } from "../../../../cam/inlay";
+import { minimumMaleBoard, radialClearance } from "../../../../cam/inlay";
 import type { CADDocument } from "../../../../model/document";
 import { dSection, lenU, paramRow } from "../dialogDom";
 import type { OpDialogEvents, OpState } from "../opDialogState";
@@ -27,9 +27,26 @@ export function buildInlaySection(
   const clearance = document.createElement("div");
   clearance.style.cssText = "font-size:11px;color:var(--accent);padding:2px 0 6px 0;";
 
+  // The plug's board is NOT the pocket's board: the male clears a field around
+  // the design, so it needs `inlayMargin` more on every side and enough
+  // thickness to take pocket + saw allowance. The document models one stock, so
+  // nothing downstream can check board B — saying the number is what we can do.
+  const boardNote = document.createElement("div");
+  boardNote.style.cssText = "font-size:11px;color:var(--muted);padding:0 0 6px 0;";
+
   const updateClearance = (): void => {
     const r = radialClearance(state.glueGap, state.vAngle);
     clearance.textContent = `${state.glueGap}${du} gap on a ${state.vAngle}° bit = ${lenU(r, doc)} of glue space per side`;
+
+    const min = minimumMaleBoard(state.entityIds, doc, {
+      pocketDepth: state.pocketDepth,
+      sawAllowance: state.sawAllowance,
+      inlayMargin: state.inlayMargin,
+    });
+    boardNote.textContent = min
+      ? `Board B (the plug) needs at least ${lenU(min.widthMM, doc)} × ${lenU(min.heightMM, doc)} × ${lenU(min.thicknessMM, doc)} — larger than board A, because the field around the design is cleared away.`
+      : "";
+    boardNote.style.display = min ? "" : "none";
   };
 
   const pocketRow = paramRow(
@@ -87,6 +104,7 @@ export function buildInlaySection(
   sec.appendChild(clearance);
   sec.appendChild(sawRow.el);
   sec.appendChild(marginRow.el);
+  sec.appendChild(boardNote);
 
   // The readout depends on the V-bit angle chosen in the tool section, so it
   // refreshes when that changes too.
