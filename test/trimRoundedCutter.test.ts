@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { CADDocument } from "../src/model/document";
+import { makeConstraint } from "../src/model/constraints";
+import { makeDimension } from "../src/model/dimensions";
 import { LineEntity, RectEntity } from "../src/model/entities";
 import { TrimTool } from "../src/tools/trimTool";
 import type { ToolContext, ToolPointerEvent } from "../src/tools/tool";
@@ -38,6 +40,21 @@ function makeCtx(doc: CADDocument): ToolContext {
     setHint() {},
     snap: new SnapEngine(),
   };
+}
+
+function clickWith(doc: CADDocument, pos: Vec2, notify: (m: string) => void): void {
+  const e: ToolPointerEvent = {
+    world: pos,
+    worldRaw: pos,
+    screen: pos,
+    snap: null,
+    button: 0,
+    shiftKey: false,
+    ctrlKey: false,
+    altKey: false,
+  };
+  const ctx = makeCtx(doc);
+  new TrimTool().onPointerDown(e, { ...ctx, notify });
 }
 
 function click(doc: CADDocument, pos: Vec2): void {
@@ -142,5 +159,72 @@ describe("a rounded rectangle as the trim cutter", () => {
     const leftEnd = Math.min(kept[0].a.x, kept[0].b.x);
     expect(leftEnd).toBeGreaterThan(5.55);
     expect(leftEnd).toBeLessThan(5.72);
+  });
+});
+
+/**
+ * Trimming REPLACES the entity: `applyPolylineTrim` builds new pieces with new
+ * ids, so `pruneReferences` drops everything that named the original. The
+ * geometry behaviour is right — a trimmed rectangle is not a rectangle, and a
+ * dimension on its width has nothing left to measure — but it used to happen in
+ * total silence, which is how a sketch stops being parametric without anyone
+ * noticing. Filleting a rectangle was fixed for exactly this.
+ *
+ * GH #208 asked whether the constraints survive. They cannot; the finding is
+ * that you were not told.
+ */
+describe("trimming a constrained rectangle", () => {
+  const constrainedDoc = () => {
+    const doc = new CADDocument({ width: 200, height: 200 });
+    const rect = new RectEntity({ x: 20, y: 20 }, { x: 120, y: 90 });
+    rect.cornerRadii = [10, 10, 10, 10];
+    doc.add(rect);
+    doc.add(new LineEntity({ x: 60, y: 0 }, { x: 60, y: 200 }));
+    doc.addConstraint(
+      makeConstraint("fixedPoint", {
+        points: [{ entityId: rect.id, key: "bl" }],
+        params: [20, 20],
+      }),
+    );
+    doc.addDimension(
+      makeDimension("horizontal", {
+        points: [
+          { entityId: rect.id, key: "bl" },
+          { entityId: rect.id, key: "br" },
+        ],
+        value: 100,
+        offset: -12,
+      }),
+    );
+    return { doc, rect };
+  };
+
+  it("leaves nothing dangling — the references go with the shape", () => {
+    const { doc } = constrainedDoc();
+    click(doc, { x: 40, y: 20 });
+    const ids = new Set(doc.entities.map((e) => e.id));
+    const refs = [
+      ...doc.constraints.flatMap((c) => (c.points ?? []).map((pt) => pt.entityId)),
+      ...doc.dimensions.flatMap((d) => (d.points ?? []).map((pt) => pt.entityId)),
+    ];
+    expect(refs.filter((id) => !ids.has(id))).toEqual([]);
+  });
+
+  it("says what it dropped, instead of losing it in silence", () => {
+    const { doc } = constrainedDoc();
+    const said: string[] = [];
+    clickWith(doc, { x: 40, y: 20 }, (m) => said.push(m));
+    // Both went: the fixedPoint and the driving width dimension.
+    expect(doc.constraints.length + doc.dimensions.length).toBe(0);
+    expect(said.join(" ")).toMatch(/Trim removed 2 constraints and dimensions/);
+  });
+
+  it("CONTROL: an ordinary trim of unconstrained geometry stays quiet", () => {
+    const doc = new CADDocument({ width: 200, height: 200 });
+    doc.add(rectWithTopLeft(0));
+    doc.add(new LineEntity({ x: -20, y: 45 }, { x: 120, y: 45 }));
+    const said: string[] = [];
+    clickWith(doc, { x: -10, y: 45 }, (m) => said.push(m));
+    expect(said, "nothing was lost, so there is nothing to say").toEqual([]);
   });
 });

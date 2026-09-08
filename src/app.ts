@@ -420,7 +420,11 @@ export class App {
       },
       edit: this.commandContext(),
       insert: {
-        generators: Object.values(GENERATORS).map((g) => ({ id: g.id, name: g.name })),
+        generators: Object.values(GENERATORS).map((g) => ({
+          id: g.id,
+          name: g.name,
+          description: g.description,
+        })),
         onInsertGenerator: (id) =>
           openGeneratorDialog({
             solve: () => this.runSolve(),

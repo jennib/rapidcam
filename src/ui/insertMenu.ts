@@ -7,7 +7,7 @@
 
 export interface InsertMenuCallbacks {
   /** Available parametric generators, listed in the menu. */
-  generators: { id: string; name: string }[];
+  generators: { id: string; name: string; description: string }[];
   /** Insert a new feature from the generator with this id. */
   onInsertGenerator: (id: string) => void;
 }
@@ -67,13 +67,19 @@ export class InsertMenu {
       this.item(`${g.name}…`, "", () => {
         this.close();
         this.cb.onInsertGenerator(g.id);
-      });
+      }, g.description);
     }
   }
 
-  private item(text: string, shortcut: string, onClick: () => void): void {
+  /**
+   * `description` is what makes this menu usable: it listed bare names for
+   * months, and you could not tell what any of them produced without opening
+   * each dialog in turn (#209). The name stays the thing you click; the line
+   * under it says what you get.
+   */
+  private item(text: string, shortcut: string, onClick: () => void, description?: string): void {
     const div = document.createElement("div");
-    div.className = "fmenu-item";
+    div.className = description ? "fmenu-item fmenu-item--described" : "fmenu-item";
     const label = document.createElement("span");
     label.textContent = text;
     div.appendChild(label);
@@ -82,6 +88,12 @@ export class InsertMenu {
       kbd.className = "fmenu-kbd";
       kbd.textContent = shortcut;
       div.appendChild(kbd);
+    }
+    if (description) {
+      const d = document.createElement("span");
+      d.className = "fmenu-item-desc";
+      d.textContent = description;
+      div.appendChild(d);
     }
     div.addEventListener("click", onClick);
     this.dropdown.appendChild(div);

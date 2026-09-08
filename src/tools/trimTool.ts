@@ -626,6 +626,24 @@ function erasePreview(ent: Entity): PreviewShape | null {
   return null;
 }
 
+/**
+ * Say how much of the sketch's intent the trim took with it.
+ *
+ * Counted rather than inspected: `pruneReferences` drops constraints and
+ * dimensions whose entity is gone, and the count before minus after is exactly
+ * what the user lost. Nothing is reported when nothing was dropped, so the
+ * ordinary trim of unconstrained geometry stays quiet.
+ */
+function reportDroppedRefs(before: number, ctx: ToolContext): void {
+  const lost = before - (ctx.doc.constraints.length + ctx.doc.dimensions.length);
+  if (lost <= 0) return;
+  ctx.notify(
+    lost === 1
+      ? "Trim removed 1 constraint or dimension — the shape it referenced no longer exists."
+      : `Trim removed ${lost} constraints and dimensions — the shape they referenced no longer exists.`,
+  );
+}
+
 export class TrimTool implements Tool {
   readonly id = "trim";
   readonly label = "Trim";
@@ -756,12 +774,22 @@ export class TrimTool implements Tool {
     const h = this.hit(e.worldRaw, ctx.doc, ctx.view.scale);
     if (!h) return;
     ctx.pushHistory();
+    // Trimming REPLACES the entity — the pieces are new objects with new ids —
+    // so anything that referenced the original is pruned with it. That is
+    // correct (a trimmed rectangle is no longer a rectangle, and a dimension on
+    // its width has nothing left to measure), but it must not be silent: losing
+    // a driving dimension without being told is how a sketch quietly stops being
+    // parametric. Same reasoning as filleting a rectangle, which was fixed for
+    // exactly this, and the same convention as the other modify tools, which say
+    // why they did what they did.
+    const before = ctx.doc.constraints.length + ctx.doc.dimensions.length;
     if (h.kind === "erase") ctx.doc.remove(h.ent);
     else if (h.kind === "line") applyLineTrim(h.ent, h.clickT, h.ixs, ctx.doc);
     else if (h.kind === "circle") applyCircleTrim(h.ent, h.clickTheta, h.thetas, ctx.doc);
     else if (h.kind === "poly") applyPolylineTrim(h.ent, h.poly, ctx.doc);
     else if (h.kind === "bezier") applyBezierTrim(h.ent, h.clickT, h.ixs, ctx.doc);
     else applyArcTrim(h.ent, h.clickOff, h.ixs, ctx.doc);
+    reportDroppedRefs(before, ctx);
     ctx.solve();
     ctx.doc.emitChange();
     this.hover = null;

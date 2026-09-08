@@ -217,6 +217,8 @@ function rect(w: number, h: number): Pt[] {
 export const box: Generator = {
   id: "finger-box",
   name: "Finger-Joint Box",
+  description:
+    "An open-top finger-jointed box, laid out flat — four walls, the bottom panel, and the grooves it drops into.",
   build(s) {
     const length = s.param("length", 100, { unit: "len", min: 10, label: "Length (X)" });
     const width = s.param("width", 60, { unit: "len", min: 10, label: "Width (Y)" });

@@ -46,6 +46,17 @@ export interface Generator {
   id: string;
   /** Human-readable label for the generator picker. */
   name: string;
+
+  /**
+   * One line saying what this produces, shown under the name in the Insert
+   * menu.
+   *
+   * Required, not optional: the menu listed bare names for months and a user
+   * reported that you cannot tell what any of them make without opening each
+   * dialog in turn. An optional field would have let the next generator ship
+   * back into exactly that state.
+   */
+  description: string;
   /**
    * Where the run lands.
    *

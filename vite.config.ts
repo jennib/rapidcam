@@ -121,20 +121,35 @@ export default defineConfig({
     outDir: "dist",
     sourcemap: true,
     /**
-     * Set just above the current main chunk (~1044 kB) so real growth still
-     * warns, rather than silenced outright.
+     * Set just above the current main chunk so real growth still warns, rather
+     * than silenced outright. A limit that fires on every build is not a
+     * warning — it is noise people learn to scroll past — so the number is
+     * re-baselined against a MEASUREMENT each time, never just raised.
      *
-     * The default 1000 kB had been firing on every build for weeks and was
-     * measured rather than obeyed: it counts UNCOMPRESSED bytes, while what
-     * crosses the wire is ~295 kB gzipped. On a production build served by
-     * `vite preview`, with the browser cache disabled and the server warmed,
-     * time-to-interactive (the welcome screen on screen) was 306ms unthrottled,
-     * 591ms on fast 4G and 1,279ms on slow 4G. There is no user-visible problem
-     * to fix, and code-splitting for its own sake would add real complexity for
-     * no measured benefit. Re-measure with scripts/load-probe.e2e.ts before
-     * acting on this warning.
+     * It counts UNCOMPRESSED bytes, and what crosses the wire is far less.
+     * Measured on a production build served by `vite preview`, browser cache
+     * disabled, server warmed, via scripts/load-probe.e2e.ts:
+     *
+     *                    chunk    transferred   TTI unthr / fast4G / slow4G
+     *   2026-08 baseline ~1044kB     ~295kB      306ms /  591ms / 1,279ms
+     *   2026-09-08       ~1526kB      494kB      323ms /  898ms / 1,728ms
+     *
+     * Growth is real — that is the tripwire working — but 1.7s to interactive
+     * on slow 4G is not a user-visible problem, and code-splitting is not the
+     * lever it looks like: attributing the chunk through its sourcemap puts
+     * ~82% of it in FIRST-PARTY code (src/ui 939kB, src/cam 905kB, src/model
+     * 374kB, src/tools 330kB). The only sizeable dependencies are opentype.js
+     * (516kB), needed the moment any text renders — and the featured example
+     * has text — and clipper2-ts (217kB), needed as soon as anyone makes a
+     * toolpath. Splitting either buys ~0.2-0.3s on slow 4G for real complexity
+     * in the load path.
+     *
+     * THE LINE, so it is a decision and not a drift: at roughly +50% again
+     * (~2300kB / ~750kB transferred) slow-4G TTI lands near 2.5s, and that is
+     * the point to split rather than re-baseline. Re-measure with the probe
+     * before acting on this warning either way.
      */
-    chunkSizeWarningLimit: 1100,
+    chunkSizeWarningLimit: 1600,
   },
   test: {
     /**
