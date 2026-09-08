@@ -400,6 +400,7 @@ test("generator-declared variables are not duplicated across regenerations", () 
   const testGen: Generator = {
     id: "test-var-gen",
     name: "Test Var Gen",
+    description: "test fixture",
     build(s) {
       const r = s.param("r", 5, { min: 1 });
       s.variable("testR", "5");
@@ -434,6 +435,7 @@ test("keyed entities keep their ids when the emit order changes", () => {
   const testGen: Generator = {
     id: "test-key-gen",
     name: "Test Key Gen",
+    description: "test fixture",
     build(s) {
       const swap = s.param("swap", 0, {});
       const emitA = () => {
@@ -894,4 +896,35 @@ test("regenerateFeature preserves a nudged insert's offset exactly (footprint st
   expect(after.min.x).toBeCloseTo(before.min.x, 6);
   expect(after.min.y).toBeCloseTo(before.min.y, 6);
   expect(again!.feature.offset).toEqual(second.feature.offset);
+});
+
+/**
+ * The Insert menu listed bare names for months, and a user reported that you
+ * cannot tell what any of them produce without opening each dialog in turn
+ * (#209). `description` is therefore REQUIRED on the interface — the compiler
+ * names every generator that lacks one, which is the only mechanism that stops
+ * the next one shipping back into the same state.
+ *
+ * These assert the field is actually usable copy rather than present-and-empty,
+ * because "" satisfies a `string` and would render an empty line under the name.
+ */
+test("every generator says what it produces, in usable prose", () => {
+  const bad: string[] = [];
+  for (const g of Object.values(GENERATORS)) {
+    const d = g.description ?? "";
+    if (d.trim().length < 25) bad.push(`${g.id}: too short to say anything ("${d}")`);
+    // A description that just repeats the name teaches nothing.
+    if (d.trim().toLowerCase() === g.name.toLowerCase()) bad.push(`${g.id}: only repeats its name`);
+    if (d !== d.trim()) bad.push(`${g.id}: stray whitespace`);
+  }
+  expect(bad).toEqual([]);
+});
+
+test("every registered generator is described — no silent gaps", () => {
+  const missing = Object.values(GENERATORS)
+    .filter((g) => !g.description)
+    .map((g) => g.id);
+  expect(missing).toEqual([]);
+  // Positive control: the registry is not empty, so the check above is not vacuous.
+  expect(Object.values(GENERATORS).length).toBeGreaterThan(3);
 });

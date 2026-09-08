@@ -18,6 +18,8 @@ import type { Pt } from "./sketch";
 export const gear: Generator = {
   id: "spur-gear",
   name: "Spur Gear",
+  description:
+    "An involute spur gear: a toothed outline and its centre bore, from a module and a tooth count.",
   build(s) {
     const teeth = s.param("teeth", 20, { min: 6, int: true, label: "Teeth" });
     // No "(mm)" in the label: the dialog appends whichever unit the document is

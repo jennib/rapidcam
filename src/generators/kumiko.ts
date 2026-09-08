@@ -284,6 +284,8 @@ export const kumiko: Generator = {
   // regenerating. A stale-but-stable id is the cheaper half of that trade.
   id: "kumiko-asanoha",
   name: "Kumiko Panel",
+  description:
+    "A cut-out kumiko lattice: a grid of half-lapped bars with traditional infill leaves in every cell.",
 
   build(s: Sketch): Handle[] {
     // Declared first so it heads the dialog. Features saved before this param

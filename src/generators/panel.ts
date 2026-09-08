@@ -23,6 +23,8 @@ import type { Handle } from "./sketch";
 export const panel: Generator = {
   id: "panel",
   name: "Panel",
+  description:
+    "A rectangular blank with an optional recessed inner panel — one Width and Height you can drive from a formula, which four separate lines cannot give you.",
   build(s) {
     const width = s.param("width", 150, { unit: "len", min: 1, label: "Width" });
     const height = s.param("height", 100, { unit: "len", min: 1, label: "Height" });

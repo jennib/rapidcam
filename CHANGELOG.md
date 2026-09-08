@@ -10,6 +10,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **The Insert menu says what each generator makes.** It listed bare names —
+  Panel…, Clamp…, Kumiko Panel… — so the only way to find out what one produced
+  was to open its dialog and read the parameters. Every generator now carries a
+  one-line description shown under its name in the menu.
+
+- **Four new bundled examples, covering every toolpath type.** **Inlay Coaster**
+  is a V-carve inlay — one toolpath posting the pocket and its matching plug as
+  two files, on a word whose "O" has a counter, because keeping a counter as
+  standing material on the male board is the case most likely to go wrong.
+  **Relief Medallion** is a 3-D relief carved from a height map, which is the
+  same path an imported STL takes: roughed with an end mill, then finished with a
+  ball nose and a contour pass over the steep wall. **Fold-Up Tray** is a laser
+  score/fold job — four scored bend lines at low power, then the net cut through
+  at full power. **Surfaced Sign Blank** skims a rough board flat and cuts a part
+  from it, which is the workflow facing belongs to. With these, all ten toolpath
+  types have an example.
+
+- **An inlay now tells you about its second board.** An inlay is one toolpath and
+  two physical boards, and the file only describes one piece of stock. The Inlay
+  fit section now states the minimum size and thickness board B has to be, and
+  the 3-D preview names the board it is showing — it draws the pocket, because
+  the plug is cut from stock the document does not model. Board B has to be
+  *larger* than board A, since the plug needs the field around the design cleared
+  away, which is the opposite of the offcut most people reach for.
+
+- **Send G-code asks which board of an inlay you are running.** Pocket, plug, or
+  both in order. Previously it always started at the pocket, so anyone who had
+  already cut board A had to push that program to a live machine again just to
+  reach the plug.
+
 - **A toolpath that cuts nothing now says so, where you are looking.** A pocket
   whose area is narrower than the bit posts no motion at all, and the 3-D preview
   — which is deliberately faithful to the program — drew nothing. Nothing is also
@@ -21,7 +51,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   material and why. All three follow the bit, so shrinking it clears the warning
   in front of you. Export is unchanged and still lets you proceed.
 
+### Changed
+
+- **Opening a file now checks it even when the program is too big to simulate.**
+  The import check dry-runs the real program and reports the same pre-flight
+  findings the export dialog shows — but it used to give up entirely on any file
+  with a relief or raster engrave, since those can post over a hundred thousand
+  lines, and hand back "no issues" for a job it had not looked at. It now runs
+  every check that needs only the document, whatever the file costs, and when the
+  program itself is too expensive to generate it says so instead of reporting
+  nothing. Reliefs that *are* affordable are simply checked as normal.
+
 ### Fixed
+
+- **Trimming now tells you when it removed a constraint or a dimension.** A trim
+  replaces the shape with its remaining pieces, so anything that referenced the
+  original goes with it — a driving width dimension on a rectangle has nothing
+  left to measure once the rectangle is in two parts. That was correct and
+  completely silent, which is how a sketch stops being parametric without anyone
+  noticing. It now says how many were dropped and why.
+
+- **The pre-flight warning for a plug that cuts through its board now says which
+  board.** It advised "use thicker stock" as though an inlay had one, when the
+  measurement only ever applies to board B.
 
 - **The 3-D preview's close button is no longer buried under the toolpath scope
   dropdown.** The close ✕, the "preview up to toolpath" select and the

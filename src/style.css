@@ -1357,6 +1357,27 @@ button.cbtn.solve {
   border-radius: 0;
   gap: 24px;
 }
+/* A generator entry is a name plus a line saying what it produces, so it stacks
+   instead of sitting on one row with the shortcut column. */
+.fmenu-item--described {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 7px 12px;
+  max-width: 360px;
+}
+
+.fmenu-item-desc {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-dim, #9aa4b0);
+  white-space: normal;
+}
+
+.fmenu-item--described:hover .fmenu-item-desc {
+  color: #e8edf3;
+}
+
 .fmenu-item:hover {
   background: var(--accent-dim);
   color: #fff;

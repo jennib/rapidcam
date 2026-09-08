@@ -14,6 +14,8 @@ import type { Generator } from "./index";
 export const boxJoint: Generator = {
   id: "box-joint",
   name: "Box Joint Panel",
+  description:
+    "A rectangular panel with interlocking fingers combed along its top edge, so two of them mesh at a right angle.",
   build(s) {
     const width = s.param("width", 120, { unit: "len", min: 1, label: "Width" });
     const height = s.param("height", 50, { unit: "len", min: 1, label: "Height" });

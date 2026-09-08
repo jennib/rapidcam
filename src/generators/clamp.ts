@@ -41,6 +41,8 @@ const LAYER = { name: "Workholding", color: "#e0a555" };
 export const clamp: Generator = {
   id: "clamp",
   name: "Clamp",
+  description:
+    "A hold-down clamp placed against an edge of the blank, on the workholding layer so toolpaths keep clear of it.",
   placement: "stock",
   build(s: Sketch): Handle[] {
     const edge = s.param("edge", 0, {

@@ -17,6 +17,7 @@ import { applyFile, serializeDoc } from "../src/io/fileio";
 const testGen: Generator = {
   id: "test-expr-gen",
   name: "Test Expr Gen",
+  description: "test fixture",
   build(s) {
     const w = s.param("width", 50, { min: 10, max: 500 });
     return [s.circle({ x: 0, y: 0 }, w / 2)];
