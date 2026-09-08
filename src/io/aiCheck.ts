@@ -15,6 +15,7 @@
  */
 
 import { postPrograms } from "../cam/postPrograms";
+import { reliefRasterLengthMM } from "../cam/reliefEstimate";
 import { validateExpr } from "../core/expr";
 import { validateBlockTree } from "../model/blockTree";
 import {
@@ -361,15 +362,55 @@ function boundsIssues(doc: CADDocument): AiIssue[] {
  *   the lint's own severity) so a machinability advisory never blocks an
  *   import the app itself would allow to export.
  *
- * Skipped entirely when an op targets a raster image, whose relief/raster
- * generation can emit 100k+ lines.
+ * A relief is dry-run only when it is affordable. Generation cost tracks the
+ * raster length the op plans, which `reliefRasterLengthMM` predicts analytically
+ * without emitting anything — measured on the bundled medallion: 120m of raster
+ * posts in 0.3s, 220m in 0.8s, 420m in 4s, 620m in 11.5s. Past the budget the
+ * checks are SKIPPED AND SAID TO BE, because the failure this whole function
+ * exists to prevent is a file that passes every check while cutting nothing, and
+ * silently returning "no issues" for the one op type we did not look at is that
+ * same failure wearing a clean shirt.
+ *
+ * A laser raster has no such predictor, so it keeps the old behaviour — skipped,
+ * and now reported as skipped.
  */
+/**
+ * Raster length a file may plan before its dry-run is judged too slow to run
+ * inside an import check — about a second of generation. See the note above
+ * for the measurements this comes from.
+ */
+const RELIEF_DRY_RUN_BUDGET_MM = 250_000;
+
 function toolpathIssues(doc: CADDocument): AiIssue[] {
   if (doc.operations.length === 0) return [];
   const imageIds = new Set(
     doc.entities.filter((e) => e instanceof RasterImageEntity).map((e) => e.id),
   );
-  if (doc.operations.some((op) => op.entityIds.some((id) => imageIds.has(id)))) return [];
+  const imageOps = doc.operations.filter((op) => op.entityIds.some((id) => imageIds.has(id)));
+  if (imageOps.length > 0) {
+    let planned = 0;
+    for (const op of imageOps) {
+      const len = reliefRasterLengthMM(op, doc);
+      // null = not a mill relief (a laser raster), so there is nothing cheap to
+      // predict from. Treat it as unaffordable rather than guessing.
+      if (len === null) {
+        planned = Number.POSITIVE_INFINITY;
+        break;
+      }
+      planned += len;
+    }
+    if (planned > RELIEF_DRY_RUN_BUDGET_MM) {
+      return [
+        {
+          severity: "warning",
+          check: "toolpath",
+          message: Number.isFinite(planned)
+            ? `toolpath checks skipped: this file plans ${Math.round(planned / 1000)}m of raster scanning, too much to dry-run here — export in the app to see its pre-flight findings`
+            : "toolpath checks skipped: a raster image operation cannot be dry-run here — export in the app to see its pre-flight findings",
+        },
+      ];
+    }
+  }
   try {
     const { programs } = postPrograms(doc, "check");
     const notes = new Set<string>();

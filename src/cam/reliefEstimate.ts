@@ -19,6 +19,25 @@ import { reliefImageIds } from "./reliefOps";
 import { DEFAULTS, type CAMOperation } from "./types";
 
 export function reliefEstimateSeconds(op: CAMOperation, doc: CADDocument): number | null {
+  const lenMM = reliefRasterLengthMM(op, doc);
+  if (lenMM === null) return null;
+  return op.feedrate > 0 ? (lenMM / op.feedrate) * 60 : 0;
+}
+
+/**
+ * How much scanning a relief op will do, in mm — the raster length, with no
+ * reference to how fast it is run.
+ *
+ * Split from the time estimate because one caller needs the WORK and not the
+ * duration: an import check has to decide whether dry-running this op is
+ * affordable, and cut time is the wrong question there — halve the feedrate and
+ * the relief takes twice as long to run while costing exactly the same to
+ * generate. Deriving one from the other would also read a `feedrate: 0` file as
+ * doing no work at all.
+ *
+ * Null for anything that is not a mill relief.
+ */
+export function reliefRasterLengthMM(op: CAMOperation, doc: CADDocument): number | null {
   // A laser's engrave-on-image is a raster, not a mill relief — the depth and
   // stepover this formula reads are meaningless there.
   if (doc.isLaser) return null;
@@ -45,6 +64,5 @@ export function reliefEstimateSeconds(op: CAMOperation, doc: CADDocument): numbe
     passes = Math.max(1, Math.ceil(maxDepth / stepdown));
     rows = ent.heightMM / reliefSpacing(op).lineInterval;
   }
-  const lenMM = rows * ent.widthMM * passes;
-  return op.feedrate > 0 ? (lenMM / op.feedrate) * 60 : 0;
+  return rows * ent.widthMM * passes;
 }
