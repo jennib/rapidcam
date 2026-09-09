@@ -3,6 +3,17 @@
   "cleanUrls": true,
   "redirects": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "^(www\\.)?rapidcam\\.app$"
+        }
+      ],
+      "destination": "https://app.rcamhub.com/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [
         {
