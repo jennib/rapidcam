@@ -94,6 +94,11 @@ describe("the registry is the only place a storage key is spelled out", () => {
     expect([...'localStorage.getItem("rapidcam:machine:bed")'.matchAll(LITERAL_KEY)]
       .every((m) => LEGACY_VALUES.has(m[1]))).toBe(true);
 
+    // The registry's own doc comment names these five directories. Quietly
+    // dropping one would shrink the scan while the comment kept promising it —
+    // the same overstated-claim bug this guard exists to have fixed.
+    expect(SCANNED).toEqual(["src", "cli", "e2e", "mcp", "scripts"]);
+
     const files = SCANNED.flatMap((d) => tsFilesUnder(join(repoRoot, d)));
     expect(files.length).toBeGreaterThan(50);
     expect(files.some((f) => f.endsWith(join("src", "core", "storageKeys.ts")))).toBe(true);
