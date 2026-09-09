@@ -1,0 +1,70 @@
+name: Publish format mirror
+
+# Option A of "open-source the format": this repo stays the source of truth,
+# and after CI validates `main` (schema/examples drift guard included) this
+# workflow stages the published contract and pushes it to the public
+# rcam-format mirror. The mirror is derived — never hand-edited here.
+#
+# Requires two settings on this repo:
+#   - secrets.FORMAT_MIRROR_TOKEN: a fine-grained PAT (or deploy key) with
+#     contents:write on the mirror repository only.
+#   - vars.FORMAT_MIRROR_REPO (optional): "owner/repo" of the mirror; defaults
+#     to rcamhub/rcam-format.
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish to rcam-format
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # dist/ is gitignored, so the merge driver must be rebuilt before staging.
+      - name: Build the merge driver
+        run: npm run build:merge-driver
+
+      - name: Stage the mirror tree
+        run: npx tsx scripts/stage-format-publish.ts --out dist/format-mirror
+
+      - name: Push to rcam-format
+        env:
+          MIRROR_REPO: ${{ vars.FORMAT_MIRROR_REPO }}
+          MIRROR_TOKEN: ${{ secrets.FORMAT_MIRROR_TOKEN }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          : "${MIRROR_TOKEN:?FORMAT_MIRROR_TOKEN secret is not set}"
+          repo="${MIRROR_REPO:-rcamhub/rcam-format}"
+          checkout="dist/mirror-checkout"
+          git clone --quiet --depth 1 \
+            "https://x-access-token:${MIRROR_TOKEN}@github.com/${repo}.git" "$checkout"
+          cd "$checkout"
+          git rm -r --quiet --ignore-unmatch . || true
+          cp -a ../format-mirror/. .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Mirror is already up to date; nothing to push."
+            exit 0
+          fi
+          git -c user.name="rcam format bot" -c user.email="format-bot@rcamhub.com" \
+            commit -m "Sync format contract at ${SOURCE_SHA}"
+          git push origin HEAD:main

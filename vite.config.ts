@@ -6,6 +6,7 @@ import type { Plugin } from "vite";
 // the result unchanged and ignores that key.
 import { defineConfig } from "vitest/config";
 import pkg from "./package.json" with { type: "json" };
+import { assembleLlmsFull } from "./scripts/llmsFull.ts";
 
 const repoRoot = dirname(fileURLToPath(import.meta.url));
 
@@ -17,26 +18,14 @@ const repoRoot = dirname(fileURLToPath(import.meta.url));
  * whole authoring contract. Exported for the tripwire test.
  */
 export function llmsFullText(): string {
-  const read = (rel: string) => readFileSync(join(repoRoot, rel), "utf8").trimEnd();
-  const banner = (title: string, url: string) =>
-    `\n\n${"=".repeat(78)}\nSECTION: ${title}\nCanonical URL: ${url}\n${"=".repeat(78)}\n\n`;
-  return (
-    read("public/llms.txt") +
-    banner(".rcam format guide", "https://rcamhub.com/docs/rcam-format-v3.md") +
-    read("docs/rcam-format-v3.md") +
-    banner(
-      ".rcam JSON Schema (draft 2020-12)",
-      "https://rcamhub.com/schema/rcam-v3.schema.json",
-    ) +
-    "```json\n" +
-    read("public/schema/rcam-v3.schema.json") +
-    "\n```" +
-    banner("AI integration guide", "https://rcamhub.com/docs/ai-integration.md") +
-    read("docs/ai-integration.md") +
-    banner("Version control guide", "https://rcamhub.com/docs/version-control.md") +
-    read("docs/version-control.md") +
-    "\n"
-  );
+  const read = (rel: string) => readFileSync(join(repoRoot, rel), "utf8");
+  return assembleLlmsFull({
+    llmsTxt: read("public/llms.txt"),
+    formatGuide: read("docs/rcam-format-v3.md"),
+    schema: read("public/schema/rcam-v3.schema.json"),
+    aiGuide: read("docs/ai-integration.md"),
+    versionControl: read("docs/version-control.md"),
+  });
 }
 
 /**
