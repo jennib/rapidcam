@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { StorageKeys } from "../src/core/storageKeys";
+import { LegacyStorageKeys } from "../src/core/storageMigration";
 
 /**
  * Enforces the claim `storageKeys.ts` makes about itself: that it is the ONLY
@@ -19,6 +20,24 @@ import { StorageKeys } from "../src/core/storageKeys";
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const REGISTRY = join("src", "core", "storageKeys.ts");
 
+/**
+ * Every directory whose code can touch a real browser's storage.
+ *
+ * `src/` alone was not enough, and the gap was not theoretical: nine keys were
+ * typed straight into `cli/` and `e2e/`, where the rename's find-and-replace
+ * reached them but this guard did not. An e2e `removeItem` on a key that has
+ * since been renamed is a silent no-op — the spec keeps passing while testing
+ * nothing at all.
+ */
+const SCANNED = ["src", "cli", "e2e", "mcp", "scripts"];
+
+/**
+ * The historical key names ARE data — `storageMigration.ts` and its tests have
+ * to spell them out, because they are what sits on real users' disks and cannot
+ * be derived from anything. Only CURRENT keys must come from the registry.
+ */
+const LEGACY_VALUES = new Set(LegacyStorageKeys.map(([legacy]) => legacy));
+
 function tsFilesUnder(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir)) {
@@ -33,18 +52,23 @@ function tsFilesUnder(dir: string): string[] {
  * Finds `localStorage.getItem("…")` and friends — a key written inline instead
  * of imported from the registry. Matches the quote styles the codebase uses.
  */
-const LITERAL_KEY = /localStorage\s*\.\s*(?:get|set|remove)Item\s*\(\s*["'`]/g;
+const LITERAL_KEY = /localStorage\s*\.\s*(?:get|set|remove)Item\s*\(\s*["'`]([^"'`]*)["'`]/g;
 
 describe("the registry is the only place a storage key is spelled out", () => {
   test("no source file passes a literal string to localStorage", () => {
     const offenders: string[] = [];
-    for (const file of tsFilesUnder(join(repoRoot, "src"))) {
-      const rel = file.slice(repoRoot.length + 1);
-      if (rel === REGISTRY) continue;
-      const src = readFileSync(file, "utf8");
-      for (const m of src.matchAll(LITERAL_KEY)) {
-        const line = src.slice(0, m.index).split("\n").length;
-        offenders.push(`${rel}:${line}`);
+    for (const dir of SCANNED) {
+      for (const file of tsFilesUnder(join(repoRoot, dir))) {
+        const rel = file.slice(repoRoot.length + 1);
+        if (rel === REGISTRY) continue;
+        const src = readFileSync(file, "utf8");
+        for (const m of src.matchAll(LITERAL_KEY)) {
+          // A pre-rename name is DATA — storageMigration and its tests must
+          // spell those out, because they are what is on real users' disks.
+          if (LEGACY_VALUES.has(m[1])) continue;
+          const line = src.slice(0, m.index).split("\n").length;
+          offenders.push(`${rel}:${line} ("${m[1]}")`);
+        }
       }
     }
     expect(
@@ -66,9 +90,23 @@ describe("the registry is the only place a storage key is spelled out", () => {
       0,
     );
 
-    const files = tsFilesUnder(join(repoRoot, "src"));
+    // ...and a legacy name is deliberately allowed through.
+    expect([...'localStorage.getItem("rapidcam:machine:bed")'.matchAll(LITERAL_KEY)]
+      .every((m) => LEGACY_VALUES.has(m[1]))).toBe(true);
+
+    // The registry's own doc comment names these five directories. Quietly
+    // dropping one would shrink the scan while the comment kept promising it —
+    // the same overstated-claim bug this guard exists to have fixed.
+    expect(SCANNED).toEqual(["src", "cli", "e2e", "mcp", "scripts"]);
+
+    const files = SCANNED.flatMap((d) => tsFilesUnder(join(repoRoot, d)));
     expect(files.length).toBeGreaterThan(50);
     expect(files.some((f) => f.endsWith(join("src", "core", "storageKeys.ts")))).toBe(true);
+    // Prove the widened scan really reaches outside src/ — naming real files in
+    // the two directories the nine hardcoded keys were actually found in, so a
+    // separator or glob mistake cannot quietly shrink the scan back to src/.
+    expect(files.some((f) => f.endsWith(join("e2e", "share-open.e2e.ts")))).toBe(true);
+    expect(files.some((f) => f.endsWith(join("cli", "render.ts")))).toBe(true);
   });
 
   test("no two entries in the registry share a value", () => {

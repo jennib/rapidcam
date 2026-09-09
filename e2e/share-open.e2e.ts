@@ -41,3 +41,58 @@ test("the redirect launcher page carries the design into the app", async ({ page
   await page.goto(redirect);
   await expect.poll(() => loadedEntityCount(page), { timeout: 15_000 }).toBeGreaterThan(0);
 });
+
+/**
+ * The claim the whole old-domain redirect rests on, finally driven.
+ *
+ * `vercel.json` 308s all of rapidcam.app to app.rcamhub.com so that share links
+ * copied before the rename keep working. That only holds because of a browser
+ * behaviour nobody here controls: a share link carries its design in the URL
+ * **fragment**, a fragment is never sent to the server, and the browser
+ * re-applies it to a redirect target that has no fragment of its own.
+ *
+ * That was asserted in the changelog, in docs/hosting.md and in two commit
+ * messages before anything tested it. It happens to be true — but "happens to
+ * be true" is not a guard, and the failure mode is silent: swap the redirect
+ * for a rewrite, or give the destination a fragment of its own, and every share
+ * link ever copied stops carrying its design, with nothing going red.
+ *
+ * No network here. The old host is intercepted and answered with the same 308
+ * the real config serves.
+ */
+test("a share link copied before the rename survives the redirect", async ({ page }) => {
+  await page.route(
+    (url) => url.host === "rapidcam.app",
+    (route) => route.fulfill({ status: 308, headers: { location: APP_URL } }),
+  );
+
+  const oldUrl = await buildOpenUrl(exampleText, "https://rapidcam.app/");
+  await page.goto(oldUrl);
+
+  // The design arrived, which is the only proof that matters — the app clears
+  // the fragment once it has read the payload, so inspecting location.hash
+  // afterwards would report a working link as broken.
+  await expect.poll(() => loadedEntityCount(page), { timeout: 15_000 }).toBeGreaterThan(0);
+  expect(new URL(page.url()).origin).toBe(new URL(APP_URL).origin);
+});
+
+/**
+ * Negative control for the test above, and a real hazard in its own right.
+ *
+ * A redirect target that carries its OWN fragment wins: the browser does not
+ * merge them, it drops the original. So the assertion above is only meaningful
+ * if it can fail — and this is the specific edit that would break it.
+ */
+test("the control: a destination with its own fragment drops the design", async ({ page }) => {
+  await page.route(
+    (url) => url.host === "rapidcam.app",
+    (route) => route.fulfill({ status: 308, headers: { location: `${APP_URL}#other=1` } }),
+  );
+
+  const oldUrl = await buildOpenUrl(exampleText, "https://rapidcam.app/");
+  await page.goto(oldUrl);
+  await page.waitForFunction(() => "__app" in window, undefined, { timeout: 15_000 });
+
+  // Nothing but the implicit origin point: the payload never arrived.
+  await expect.poll(() => loadedEntityCount(page)).toBe(0);
+});

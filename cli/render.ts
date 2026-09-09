@@ -11,6 +11,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { repoRoot } from "./core";
+import { StorageKeys } from "../src/core/storageKeys";
 
 export interface RenderHost {
   /** Render one .rcam text to a PNG buffer. */
@@ -42,9 +43,10 @@ export async function startRenderHost(
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: size });
   // Pre-answer the analytics consent banner so no overlay crosses the canvas.
-  await page.addInitScript(() => {
-    localStorage.setItem("rcam:analytics-consent", "denied");
-  });
+  await page.addInitScript(
+    (key) => localStorage.setItem(key, "denied"),
+    StorageKeys.analyticsConsent,
+  );
   await page.goto(url);
   await page.waitForFunction(() => window.__app !== undefined);
 

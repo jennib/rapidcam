@@ -15,6 +15,7 @@
  */
 import type { Page } from "@playwright/test";
 import { expect, openDoc, test } from "./appFixture";
+import { StorageKeys } from "../src/core/storageKeys";
 
 const LASER_DOC = JSON.stringify({
   version: 3,
@@ -79,12 +80,12 @@ async function withOp(page: Page, op: unknown, extra: Record<string, unknown> = 
 }
 
 const presets = (page: Page) =>
-  page.evaluate(() => JSON.parse(localStorage.getItem("rcam:laser-presets") ?? "[]"));
+  page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "[]"), StorageKeys.laserPresets);
 const captureBtn = (page: Page) => page.locator('.tp-icon-btn[title*="material preset"]');
 
 test("saves the card's beam settings under a name you choose", async ({ page }) => {
   await withOp(page, CELL_OP);
-  await page.evaluate(() => localStorage.removeItem("rcam:laser-presets"));
+  await page.evaluate((key) => localStorage.removeItem(key), StorageKeys.laserPresets);
 
   await expect(captureBtn(page)).toHaveCount(1);
   await captureBtn(page).click();
@@ -111,7 +112,7 @@ test("saves the card's beam settings under a name you choose", async ({ page }) 
 
 test("saves nothing when the name is cancelled", async ({ page }) => {
   await withOp(page, CELL_OP);
-  await page.evaluate(() => localStorage.removeItem("rcam:laser-presets"));
+  await page.evaluate((key) => localStorage.removeItem(key), StorageKeys.laserPresets);
   await captureBtn(page).click();
   await page.waitForTimeout(300);
   await page.keyboard.press("Escape");
@@ -134,7 +135,7 @@ test("records what the layer actually cuts, not the operation's own numbers", as
     doc.emitChange();
   });
   await page.waitForTimeout(250);
-  await page.evaluate(() => localStorage.removeItem("rcam:laser-presets"));
+  await page.evaluate((key) => localStorage.removeItem(key), StorageKeys.laserPresets);
 
   await captureBtn(page).click();
   await page.waitForTimeout(300);
@@ -173,7 +174,7 @@ test("what it saves comes back out of the toolpath dialog's picker", async ({ pa
   // the picker that offers presets for that job kind, or the two halves have
   // drifted on what "cut" means.
   await withOp(page, CELL_OP);
-  await page.evaluate(() => localStorage.removeItem("rcam:laser-presets"));
+  await page.evaluate((key) => localStorage.removeItem(key), StorageKeys.laserPresets);
   await captureBtn(page).click();
   await page.waitForTimeout(300);
   await page.keyboard.press("Enter");
