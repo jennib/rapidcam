@@ -48,10 +48,10 @@ test("Help reaches the version-control topic and shows how to install the merge 
   // The thing people open this for: the command that installs the driver, and
   // the URL it downloads. If either stops rendering the topic is decoration.
   const body = dialog.locator(".help-dialog-body");
-  await expect(body).toContainText("rapidcam-merge.mjs");
+  await expect(body).toContainText("rcam-merge.mjs");
   await expect(body).toContainText("merge.rcam.driver");
 
-  const snippet = body.locator("pre, code").filter({ hasText: "rapidcam-merge.mjs" }).first();
+  const snippet = body.locator("pre, code").filter({ hasText: "rcam-merge.mjs" }).first();
   const snippetBox = await snippet.boundingBox();
   expect(snippetBox, "the install snippet is not laid out on screen").not.toBeNull();
   expect(snippetBox?.width ?? 0).toBeGreaterThan(0);

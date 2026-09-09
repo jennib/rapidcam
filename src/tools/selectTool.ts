@@ -194,7 +194,7 @@ export class SelectTool implements Tool {
     //    Points win because this is a parametric constraint sketcher, not an
     //    Illustrator-style bounding-box editor. Every CAD in that tradition —
     //    AutoCAD grips, Fusion / SolidWorks / Onshape sketch mode — drags the
-    //    point directly and makes scaling an explicit command; RapidCAM already
+    //    point directly and makes scaling an explicit command; rcam already
     //    has ScaleTool and RotateTool for that. (Illustrator and LightBurn keep
     //    both, but separate them with a node-edit MODE rather than by silently
     //    ranking one over the other, which is the thing that was wrong here.)

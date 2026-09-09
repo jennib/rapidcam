@@ -1,4 +1,4 @@
-# Developing RapidCAM
+# Developing rcam
 
 This document covers the development workflow, code conventions, and the checks a change has to pass.
 
@@ -10,13 +10,13 @@ This document covers the development workflow, code conventions, and the checks 
 
 ## Licence
 
-RapidCAM is proprietary software — see [LICENSE](LICENSE). The source is confidential; do not redistribute it or publish excerpts from it. Anything you contribute becomes part of the proprietary codebase under the copyright holder's ownership.
+rcam is proprietary software — see [LICENSE](LICENSE). The source is confidential; do not redistribute it or publish excerpts from it. Anything you contribute becomes part of the proprietary codebase under the copyright holder's ownership.
 
 ## Development setup
 
 ```bash
-git clone https://github.com/jennib/rapidcam.git
-cd rapidcam
+git clone https://github.com/jennib/rcam.git
+cd rcam
 npm install
 npm run dev          # dev server at http://localhost:5173
 npm run validate     # must pass before opening a PR
@@ -100,4 +100,4 @@ Use the [bug report template](.github/ISSUE_TEMPLATE/bug_report.md). Include:
 - Steps to reproduce
 - Expected vs. actual behaviour
 - Browser and OS version
-- A minimal `.rapidcam` project file if the bug is geometry-specific
+- A minimal `.rcam` project file if the bug is geometry-specific

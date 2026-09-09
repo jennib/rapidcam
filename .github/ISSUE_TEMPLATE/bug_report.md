@@ -26,8 +26,8 @@ labels: bug
 
 - Browser + version:
 - OS:
-- RapidCAM version / commit:
+- rcam version / commit:
 
 ## Project file
 
-<!-- If the bug is geometry-specific, attach or paste the `.rapidcam` JSON here. -->
+<!-- If the bug is geometry-specific, attach or paste the `.rcam` JSON here. -->

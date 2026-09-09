@@ -13,7 +13,7 @@ import {
  * story are ones that actually happened.
  */
 
-const ROOT = "C:/Users/jenni/Projects/rapidcam";
+const ROOT = "C:/Users/jenni/Projects/rcam";
 const NONE = new Set<number>();
 
 function proc(over: Partial<ProcSample> & { pid: number }): ProcSample {
@@ -150,10 +150,10 @@ describe("belongsToRepo", () => {
   test("matches despite Windows' two spellings of the same path", () => {
     // The sampler gets backslashes from one API and forward slashes from
     // another; a miss here means a runaway is never even considered.
-    expect(belongsToRepo("node C:\\Users\\jenni\\Projects\\rapidcam\\node_modules\\x", ROOT)).toBe(
+    expect(belongsToRepo("node C:\\Users\\jenni\\Projects\\rcam\\node_modules\\x", ROOT)).toBe(
       true,
     );
-    expect(belongsToRepo("node c:/users/jenni/projects/rapidcam/node_modules/x", ROOT)).toBe(true);
+    expect(belongsToRepo("node c:/users/jenni/projects/rcam/node_modules/x", ROOT)).toBe(true);
   });
 
   test("someone else's Node service is none of our business", () => {

@@ -7,7 +7,7 @@ import { buildOpenUrl, writeRedirectPage } from "../cli/open";
 import { ORIGIN_ENTITY_ID } from "../src/model/document";
 
 /**
- * The `rapidcam open` / MCP `open_in_app` delivery path, end to end: a share
+ * The `rcam open` / MCP `open_in_app` delivery path, end to end: a share
  * URL built headlessly in Node must load in the real app, both directly and
  * via the redirect page the launcher uses to dodge OS command-line limits.
  */

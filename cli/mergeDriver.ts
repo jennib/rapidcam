@@ -1,14 +1,14 @@
 /**
  * The `.rcam` merge driver as a standalone program.
  *
- * `cli/rapidcam.ts merge` does the same job and more — it also runs the full
+ * `cli/rcam.ts merge` does the same job and more — it also runs the full
  * `validate` pass on the result — but it needs this repository checked out and
- * `tsx` to run it. RapidCAM is a web app, so the people most likely to keep
+ * `tsx` to run it. rcam is a web app, so the people most likely to keep
  * designs in git have neither. This entry exists to be BUILT into one
- * dependency-free file (`dist/rapidcam-merge.mjs`, served from the site next to
+ * dependency-free file (`dist/rcam-merge.mjs`, served from the site next to
  * the schema and the format guide) that plain `node` can run:
  *
- *   git config merge.rcam.driver "node ~/rapidcam-merge.mjs %O %A %B"
+ *   git config merge.rcam.driver "node ~/rcam-merge.mjs %O %A %B"
  *
  * It is deliberately the smaller tier. The deep checks — dangling references,
  * whether the constraint system still solves, whether the toolpaths still cut
@@ -23,19 +23,19 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { mergeRcam } from "../src/io/rcamMerge";
 
-const USAGE = `rapidcam-merge — three-way merge for .rcam designs
+const USAGE = `rcam-merge — three-way merge for .rcam designs
 
-  node rapidcam-merge.mjs <base> <ours> <theirs> [-o <out>]
+  node rcam-merge.mjs <base> <ours> <theirs> [-o <out>]
 
 Writes the merge over <ours> (what git's %A expects) unless -o is given, and
 exits non-zero when something needs a person. As a git merge driver:
 
-  git config merge.rcam.name "RapidCAM .rcam merge"
-  git config merge.rcam.driver "node /path/to/rapidcam-merge.mjs %O %A %B"
+  git config merge.rcam.name "rcam .rcam merge"
+  git config merge.rcam.driver "node /path/to/rcam-merge.mjs %O %A %B"
   echo "*.rcam merge=rcam" >> .gitattributes
 
 For the deeper checks — dangling references, whether it still solves, whether
-the toolpaths still cut — run \`rapidcam validate\` on the result.`;
+the toolpaths still cut — run \`rcam validate\` on the result.`;
 
 /** Parse a `.rcam`, refusing anything this tier cannot safely handle. */
 function read(path: string): Record<string, unknown> {
@@ -57,7 +57,7 @@ function read(path: string): Record<string, unknown> {
   // guessing at an older shape and merging something subtly wrong.
   if (version !== 3) {
     throw new Error(
-      `${path} is version ${String(version)}; this driver reads version 3. Open and re-save it in RapidCAM first.`,
+      `${path} is version ${String(version)}; this driver reads version 3. Open and re-save it in rcam first.`,
     );
   }
   return file as Record<string, unknown>;
@@ -113,6 +113,6 @@ export function main(argv: string[]): number {
 }
 
 // Only when run as a program, so the test can import `main` and call it.
-if (process.argv[1] && /rapidcam-merge|mergeDriver/.test(process.argv[1])) {
+if (process.argv[1] && /rcam-merge|mergeDriver/.test(process.argv[1])) {
   process.exit(main(process.argv));
 }

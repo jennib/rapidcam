@@ -21,7 +21,7 @@ import { registerModal } from "./modal";
 import { toast } from "./toast";
 
 /** The single URL an autonomous agent needs — /llms.txt links everything else. */
-const AGENT_DOCS_URL = "https://rapidcam.app/llms.txt";
+const AGENT_DOCS_URL = "https://rcamhub.com/llms.txt";
 
 export interface AiAssistantCallbacks {
   /**
@@ -111,7 +111,7 @@ export function showAiAssistantDialog(
   const intro = document.createElement("p");
   intro.style.cssText = "font-size:13px;color:var(--text-dim);margin:0 0 14px 0;";
   intro.textContent =
-    "Have any AI chat (Claude, ChatGPT, …) design for this machine: copy a prompt out, paste its .rcam JSON back. RapidCAM checks the result and writes the fix-it report for you.";
+    "Have any AI chat (Claude, ChatGPT, …) design for this machine: copy a prompt out, paste its .rcam JSON back. rcam checks the result and writes the fix-it report for you.";
 
   const sectionCss = "font-size:13px;font-weight:600;margin:14px 0 6px 0;";
   const hintCss = "font-size:12px;color:var(--text-dim);margin:0 0 8px 0;";

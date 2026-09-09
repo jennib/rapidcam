@@ -21,10 +21,11 @@ import { zipStore } from "../io/zip";
 import { serializeDoc } from "../io/fileio";
 import { renderGcodeThumbnails } from "../io/gcodeThumbnailRender";
 import type { StitchPreview } from "../view/overlay";
+import { StorageKeys } from "../core/storageKeys";
 import { registerModal } from "./modal";
 import { toast } from "../ui/toast";
 
-const STORE_KEY = "rapidcam:stitch:settings";
+const STORE_KEY = StorageKeys.stitchSettings;
 
 interface Settings {
   tileW: number;

@@ -101,9 +101,10 @@ export function comboOf(op: CAMOperation, doc?: CADDocument): OpCombo {
   if (op.type === "profile") return op.side === "outside" ? "profile-outside" : "profile-inside";
   // A relief is one merged job: its roughing pass OR its finish pass (an engrave
   // on an image) both present as the "3-D Relief" type. Without a doc an engrave
-  // is just an engrave.
+  // is just an engrave. On a laser machine, relief carving does not exist; an image
+  // engrave is a raster laser engrave.
   if (op.type === "relief-rough") return "relief";
-  if (op.type === "engrave" && doc && reliefImageIds(op, doc).length > 0) return "relief";
+  if (op.type === "engrave" && doc && !doc.isLaser && reliefImageIds(op, doc).length > 0) return "relief";
   return COMBO_OF_TYPE[op.type];
 }
 
@@ -116,10 +117,10 @@ export function autoName(combo: OpCombo, doc: CADDocument): string {
  * The op-type a freshly opened toolpath dialog should start on:
  * - editing an existing op → its own type;
  * - a new op in a laser doc → a beam-capable type (profile/engrave);
- * - a new op whose selection includes a raster image → **Engrave**, because an
- *   image can only be engraved. Any other default would let the geometry list
- *   strip the image as "invalid for profile", leaving the op with no geometry
- *   (and Apply then rejecting it as an empty selection).
+ * - a new op whose selection includes a raster image → **Engrave** (laser) or
+ *   **3-D Relief** (mill), because an image can only be engraved. Any other default
+ *   would let the geometry list strip the image as "invalid for profile", leaving
+ *   the op with no geometry (and Apply then rejecting it as an empty selection).
  */
 export function defaultCombo(
   existing: CAMOperation | null,
@@ -137,8 +138,10 @@ export function defaultCombo(
     combo !== "score"
   )
     combo = "profile-outside";
-  // A new op on an image starts as the merged relief job, not a bare engrave.
-  if (!existing && preSelected.some((e) => e instanceof RasterImageEntity)) combo = "relief";
+  // A new op on an image starts as the merged relief job (mill) or engrave (laser).
+  if (!existing && preSelected.some((e) => e instanceof RasterImageEntity)) {
+    combo = isLaser ? "engrave" : "relief";
+  }
   return combo;
 }
 

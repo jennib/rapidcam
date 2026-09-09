@@ -27,7 +27,7 @@ import { intersectionsNear } from "../core/intersect";
  * These are AutoCAD's object-snap markers, and a CAD user reads them without
  * looking at any label — which is exactly why getting one wrong is worse than
  * having no marker: a diamond means QUADRANT to anyone who has used AutoCAD,
- * and RapidCAM was drawing a diamond for "somewhere along this line" while
+ * and rcam was drawing a diamond for "somewhere along this line" while
  * drawing the actual quadrant as a square, indistinguishable from an endpoint.
  * Someone reaching for the top of a circle got a point on its rim near the top.
  *

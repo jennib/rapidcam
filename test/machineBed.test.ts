@@ -66,7 +66,7 @@ describe("machine bed preference", () => {
   });
 
   test("a corrupt stored value reads as unset, not as NaN travel", () => {
-    localStorage.setItem("rapidcam:machine:bed", "not-a-size");
+    localStorage.setItem("rcam:machine:bed", "not-a-size");
     expect(getBed()).toBeNull();
   });
 });

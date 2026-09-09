@@ -15,7 +15,7 @@
  *
  * Why this is ours and not a dependency: the only question that matters here is
  * "will the controller selected three fields up in this very dialog accept this
- * word", and that is a fact about RapidCAM's post list, not about G-code. The
+ * word", and that is a fact about rcam's post list, not about G-code. The
  * general-purpose references are built for industrial controls (Fanuc, Haas,
  * Mazak) and would happily explain canned cycles `G81`-`G89` or `M98`
  * subprograms to a GRBL user whose controller errors on them — worse than
@@ -153,7 +153,7 @@ export interface GlossaryEntry {
    *  Anything true of only one belongs in {@link divergence}. */
   caution?: string;
   /**
-   * True when RapidCAM's own generator emits this code. Drives two things: the
+   * True when rcam's own generator emits this code. Drives two things: the
    * catalogue never offers it (a second `M5` in a start block stops the spindle
    * the post just started), and the drift guard in test/gcodeGlossary.test.ts
    * asserts this set matches what cam/gcode.ts + the posts actually write.
@@ -261,7 +261,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     support: LINUXCNC_ONLY,
     divergence: {
       linuxcnc: "Your post emits this for engraved curves; the others flatten them to G1 segments.",
-      grbl: "GRBL has no spline support — RapidCAM flattens curves to G1 segments for it instead.",
+      grbl: "GRBL has no spline support — rcam flattens curves to G1 segments for it instead.",
       marlin: "Marlin's G5 is a Bezier curve behind the BEZIER_CURVE_SUPPORT build flag.",
     },
     emitted: true,
@@ -294,7 +294,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     summary: "Every coordinate from here on is read as inches.",
     support: ALL,
     caution:
-      "RapidCAM posts everything in millimetres and emits G21. A G20 in a custom block " +
+      "rcam posts everything in millimetres and emits G21. A G20 in a custom block " +
       "silently reinterprets the whole program 25.4x too large.",
   },
   {
@@ -317,7 +317,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     summary: "Coordinates are distances to move from the current position.",
     support: ALL,
     caution:
-      "RapidCAM's whole program is written in absolute (G90). Leaving G91 active at the " +
+      "rcam's whole program is written in absolute (G90). Leaving G91 active at the " +
       "end of a custom start block makes every following move relative — the toolpath " +
       "walks off the stock.",
   },
@@ -466,7 +466,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   {
     code: "G40",
     title: "Cancel cutter compensation",
-    summary: "Stop offsetting the path for tool radius. RapidCAM already offsets its own paths.",
+    summary: "Stop offsetting the path for tool radius. rcam already offsets its own paths.",
     support: CNC_ONLY,
   },
   {
@@ -491,7 +491,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     divergence: {
       grbl:
         "GRBL supports no canned cycles at all (G81-G89). Spell the moves out, or run the " +
-        "drilling as a RapidCAM toolpath. This is the most common thing to find in a start " +
+        "drilling as a rcam toolpath. This is the most common thing to find in a start " +
         "block copied from an industrial control.",
     },
   },
@@ -569,7 +569,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     title: "End program",
     summary: "End the program where it stands.",
     support: ALL,
-    caution: "RapidCAM already ends every program with M30. A second ending truncates the job.",
+    caution: "rcam already ends every program with M30. A second ending truncates the job.",
   },
   {
     code: "M6",
@@ -587,7 +587,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     title: "End program and rewind",
     summary: "End the program and reset it to the top, ready to run again.",
     support: ALL,
-    caution: "RapidCAM emits this itself as the last line. Do not add another.",
+    caution: "rcam emits this itself as the last line. Do not add another.",
     emitted: true,
   },
   {
@@ -596,7 +596,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     summary: "Jump to a numbered subprogram and come back when it returns.",
     support: { grbl: "no", linuxcnc: "no", marlin: "no", smoothie: "no" },
     caution:
-      "None of RapidCAM's controllers support M98/M99. LinuxCNC uses O-codes for subroutines " +
+      "None of rcam's controllers support M98/M99. LinuxCNC uses O-codes for subroutines " +
       "instead; GRBL has no subprograms at all.",
   },
 ];
@@ -609,7 +609,7 @@ export function lookup(code: string): GlossaryEntry | undefined {
 }
 
 /**
- * Codes RapidCAM's own generator writes. The catalogue never offers these, and
+ * Codes rcam's own generator writes. The catalogue never offers these, and
  * test/gcodeGlossary.test.ts asserts this set equals what cam/gcode.ts,
  * cam/klein.ts and the two post registries actually emit — so adding an M-code
  * to a post without documenting it fails the build rather than drifting.
@@ -706,7 +706,7 @@ export function annotate(block: string, postId: string | undefined): AnnotatedLi
         text,
         status: "unknown" as const,
         code: action.code,
-        note: `${action.code} is not in RapidCAM's reference. Check your controller's manual before running it.`,
+        note: `${action.code} is not in rcam's reference. Check your controller's manual before running it.`,
       };
     }
 
@@ -775,7 +775,7 @@ export interface BlockOption {
  *    there waits for nothing.
  *  - "Set units / absolute mode" — already in the header, three lines above where
  *    the custom block lands.
- *  - Canned cycles, cutter comp, subprograms — RapidCAM computes its own offset
+ *  - Canned cycles, cutter comp, subprograms — rcam computes its own offset
  *    paths, and GRBL supports none of them.
  */
 export const BLOCK_CATALOGUE: readonly BlockOption[] = [
@@ -988,7 +988,7 @@ export function checkBlock(block: string, opts: CheckOptions): BlockFinding[] {
     //
     // A well-formed code we simply don't document is NOT flagged here. `G10 L20
     // P1 X0` is a perfectly good start-block line that is absent from the table,
-    // and "unknown to RapidCAM" is not the same claim as "wrong" — saying so
+    // and "unknown to rcam" is not the same claim as "wrong" — saying so
     // would be the false-warning problem this field already had once.
     const residue = unlexedResidue(text);
     if (residue && !/^[$%]/.test(bare.trim())) {
@@ -1003,7 +1003,7 @@ export function checkBlock(block: string, opts: CheckOptions): BlockFinding[] {
       return;
     }
 
-    // A word written without a space (`G0X10Y20`) is legal on GRBL, but RapidCAM's
+    // A word written without a space (`G0X10Y20`) is legal on GRBL, but rcam's
     // pre-flight parser splits on whitespace (cam/lint.ts parseMoves), so the whole
     // line collapses to one unparseable token and the coordinates are lost — that
     // move is then invisible to the out-of-bounds and over-deep checks. The
@@ -1017,7 +1017,7 @@ export function checkBlock(block: string, opts: CheckOptions): BlockFinding[] {
         line: n,
         message:
           `Line ${n} runs words together (${bare.trim()}). Your controller accepts it, but ` +
-          `RapidCAM's pre-flight check cannot read it, so this move is skipped by the ` +
+          `rcam's pre-flight check cannot read it, so this move is skipped by the ` +
           `out-of-bounds and depth checks. Put spaces between the words.`,
       });
     }
@@ -1050,7 +1050,7 @@ export function checkBlock(block: string, opts: CheckOptions): BlockFinding[] {
           severity: "error",
           line: n,
           message:
-            `Line ${n} switches the controller to inches (G20). RapidCAM posts in ` +
+            `Line ${n} switches the controller to inches (G20). rcam posts in ` +
             `millimetres — every coordinate after this is read 25.4x too large.`,
         });
         continue;
@@ -1062,7 +1062,7 @@ export function checkBlock(block: string, opts: CheckOptions): BlockFinding[] {
           severity: "error",
           line: n,
           message:
-            `Line ${n} ends the program (${w.code}). RapidCAM emits M30 itself as the last ` +
+            `Line ${n} ends the program (${w.code}). rcam emits M30 itself as the last ` +
             `line, so everything after this point never runs.`,
         });
         continue;
@@ -1087,7 +1087,7 @@ export function checkBlock(block: string, opts: CheckOptions): BlockFinding[] {
           severity: "warning",
           line: n,
           message:
-            `Coolant is enabled in Machine Settings, so RapidCAM already switches ${w.code} ` +
+            `Coolant is enabled in Machine Settings, so rcam already switches ${w.code} ` +
             `per operation. Line ${n} will fight it — either remove it, or turn coolant off ` +
             `and drive the output from here.`,
         });
@@ -1104,7 +1104,7 @@ export function checkBlock(block: string, opts: CheckOptions): BlockFinding[] {
           severity: "warning",
           line: n,
           message:
-            `Line ${n} controls the spindle/beam (${w.code}). RapidCAM already starts it per ` +
+            `Line ${n} controls the spindle/beam (${w.code}). rcam already starts it per ` +
             `toolpath and stops it at the end, so this runs outside its control — in a start ` +
             `block it spins up before the first move is positioned.`,
         });
@@ -1117,7 +1117,7 @@ export function checkBlock(block: string, opts: CheckOptions): BlockFinding[] {
           severity: "warning",
           line: n,
           message:
-            `RapidCAM already emits ${w.code} (${entry.title}) in the program header. ` +
+            `rcam already emits ${w.code} (${entry.title}) in the program header. ` +
             `Line ${n} duplicates it.`,
         });
       }

@@ -1268,7 +1268,7 @@ export function entityFromSnapshot(es: EntitySnapshot, freshId?: string): Entity
       break;
     default:
       // A type this build does not know — a hand- or AI-authored file with a typo,
-      // or one written by a later RapidCAM. `restore` drops and reports it.
+      // or one written by a later rcam. `restore` drops and reports it.
       return undefined;
   }
   e.selected = es.selected ?? false;
@@ -1361,7 +1361,7 @@ const KNOWN_ENTITY_TYPES: ReadonlySet<string> = new Set(
  *
  * The same story as `unreadableDimensionTypes`: a hand- or AI-authored `.rcam`
  * with a typo (File → Open does not schema-validate), or a file from a later
- * RapidCAM. Such geometry cannot be drawn or cut, and saying so beats it
+ * rcam. Such geometry cannot be drawn or cut, and saying so beats it
  * vanishing — quietly, and permanently on the next save.
  */
 /**
@@ -2484,7 +2484,7 @@ export class CADDocument {
         return e;
       })
       // A type this build does not know leaves `e` undefined — a hand- or
-      // AI-authored file with a typo, or one written by a later RapidCAM. The
+      // AI-authored file with a typo, or one written by a later rcam. The
       // `if (e)` above already declined to touch it; without this filter it
       // still landed in `entities` as a HOLE, and the first thing downstream to
       // read `.id` off it threw. Dropped instead, and named on load by

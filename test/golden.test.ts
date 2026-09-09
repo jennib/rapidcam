@@ -5,6 +5,13 @@
  * `doc.canvas` / `doc.stockThickness` directly; because the stock fills the frame
  * at the origin, the output MUST stay byte-identical. If a hash changes here, a
  * refactor step altered behavior — stop and diff before touching the hash.
+ *
+ * The baselines moved once, for the rcam rename: the program header comment
+ * went from "; RapidCAM generated G-code - https://rapidcam.app" to its rcam
+ * form. That was verified rather than assumed — substituting the old header
+ * back into the current output reproduced all four previous hashes exactly,
+ * which proves the change is confined to that one comment line and no motion
+ * moved. Do the same before ever blessing a new hash here.
  */
 import { test, expect } from "vitest";
 import { createHash } from "node:crypto";
@@ -136,10 +143,10 @@ function laserGcode(): string {
 // re-pinning; the laps, the pocket, the tabs and every header are identical.
 // Pinned by profileLeadSide.test.ts, which asserts the side rather than a hash.
 const GOLDEN = {
-  enclosure: "893352a1b88b958a5cfbe70d1cdf9c76ae8d19ddd0c9c6a359e9008e1e7cde75",
-  rotary: "d2228e4a0e443e6b470284c98594750009ddb6c547a67706cf2843c43a734b13",
-  laser: "f3e5f9507f27537af3aed24b87a86529e246937d36e48327912626e00a29c51a",
-  centerBed: "7ade9976a6df896e4a385ea7c0096fa75a5cb5a46611ade4cd10f3bb582e402e",
+  enclosure: "55344686b344406ba42117c217b54e8f6c42a5dd933e5bc94ca95c569ee68305",
+  rotary: "d5a9523c1be99e8a73b847cfbddabb9d3f9c8388b255b149c5535396ed71e397",
+  laser: "1b7ddc083cddac173bf278e92978ff22e743aa898ad997b290a91837cd35dbac",
+  centerBed: "9d437447b356cc3f1541549ecd4ae3696e083817eaab1964b0f2b29ac498643a",
 };
 
 test("golden: flat-mill (Enclosure Lid) G-code is byte-stable", () => {

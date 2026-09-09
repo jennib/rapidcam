@@ -1,6 +1,46 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "^(www\\.)?rapidcam\\.app$"
+        }
+      ],
+      "destination": "https://app.rcamhub.com/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "^rcamhub\\.com$"
+        }
+      ],
+      "destination": "https://app.rcamhub.com/",
+      "permanent": false
+    },
+    {
+      "source": "/:path((?!schema/|docs/|examples/|llms|rcam-merge\\.mjs).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "^rcamhub\\.com$"
+        }
+      ],
+      "destination": "https://app.rcamhub.com/:path",
+      "permanent": false
+    },
+    {
+      "source": "/rapidcam-merge.mjs",
+      "destination": "/rcam-merge.mjs",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/assets/(.*)",
@@ -60,7 +100,7 @@
       ]
     },
     {
-      "source": "/rapidcam-merge.mjs",
+      "source": "/rcam-merge.mjs",
       "headers": [
         {
           "key": "Cache-Control",

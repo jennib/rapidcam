@@ -1,9 +1,9 @@
-# RapidCAM AI integration
+# rcam AI integration
 
-RapidCAM is built so AI tools — chat assistants and autonomous agents alike —
+rcam is built so AI tools — chat assistants and autonomous agents alike —
 can author, check, and iterate on real, machinable designs. This guide covers
 every integration surface. It is published at
-**`https://rapidcam.app/docs/ai-integration.md`**; the file-format contract it
+**`https://rcamhub.com/docs/ai-integration.md`**; the file-format contract it
 builds on lives in the [.rcam format guide](rcam-format-v3.md).
 
 The design principle behind all of it: **optimize the AI's second attempt, not
@@ -52,7 +52,7 @@ Every pasted file passes through, in order:
 |-------|---------|
 | JSON | malformed output, truncated replies |
 | Schema | wrong/missing fields, bad enum values (violations name the allowed values) |
-| Loader | anything RapidCAM itself cannot open |
+| Loader | anything rcam itself cannot open |
 | References | operations/constraints/dimensions/bindings pointing at entities that don't exist; unknown `toolId`s |
 | Solver | contradictory constraint systems that don't converge; geometry stored away from where its own driving dimensions put it (a warning — the file opens, then visibly moves) |
 | Bounds | geometry outside the sheet |
@@ -76,23 +76,23 @@ silence — so an AI-authored file reaching the app by any route gets checked.
 ## Stable URLs for web-connected AIs
 
 Everything an AI needs to author `.rcam` files is served at stable URLs,
-indexed by [`/llms.txt`](https://rapidcam.app/llms.txt):
+indexed by [`/llms.txt`](https://rcamhub.com/llms.txt):
 
 | URL | Contents |
 |-----|----------|
-| `https://rapidcam.app/llms.txt` | index of all of the below |
-| `https://rapidcam.app/llms-full.txt` | **single-fetch bundle**: the index, format guide, JSON Schema, and this guide inlined in one file — for fetch tools that cannot follow links out of a fetched page |
-| `https://rapidcam.app/docs/rcam-format-v3.md` | the authoring guide: entity/constraint/dimension vocabulary, CAM operations, gotchas |
-| `https://rapidcam.app/schema/rcam-v3.schema.json` | machine-readable JSON Schema (draft 2020-12; this URL is its `$id`) |
-| `https://rapidcam.app/docs/ai-integration.md` | this document |
-| `https://rapidcam.app/examples/index.json` | list of bundled golden examples |
-| `https://rapidcam.app/examples/<name>.rcam` | any listed example (all schema-validated on every commit) |
+| `https://rcamhub.com/llms.txt` | index of all of the below |
+| `https://rcamhub.com/llms-full.txt` | **single-fetch bundle**: the index, format guide, JSON Schema, and this guide inlined in one file — for fetch tools that cannot follow links out of a fetched page |
+| `https://rcamhub.com/docs/rcam-format-v3.md` | the authoring guide: entity/constraint/dimension vocabulary, CAM operations, gotchas |
+| `https://rcamhub.com/schema/rcam-v3.schema.json` | machine-readable JSON Schema (draft 2020-12; this URL is its `$id`) |
+| `https://rcamhub.com/docs/ai-integration.md` | this document |
+| `https://rcamhub.com/examples/index.json` | list of bundled golden examples |
+| `https://rcamhub.com/examples/<name>.rcam` | any listed example (all schema-validated on every commit) |
 
 ---
 
 ## Headless CLI
 
-For scripts and agents working in a RapidCAM checkout (`git clone` +
+For scripts and agents working in a rcam checkout (`git clone` +
 `npm install`), the same pipeline runs in Node with no browser window:
 
 ```bash
@@ -113,12 +113,12 @@ npm run cli -- decode "<share-url>"          # share link → .rcam JSON (quote 
   (files are still written).
 - **`render`** boots the real app on an ephemeral dev server and screenshots
   the drawing canvas — geometry, dimensions, and stock outline exactly as
-  RapidCAM draws them. First call pays a ~10 s browser boot.
+  rcam draws them. First call pays a ~10 s browser boot.
 - **`open`** is the hand-off: it validates (refusing on errors), encodes the
   design into a share-link URL — the `#d=` fragment format, so the design
-  never touches a server — and launches the default browser at it. RapidCAM
+  never touches a server — and launches the default browser at it. rcam
   opens with the design loaded as a fresh document. `--url http://localhost:5173/`
-  targets a dev server instead of rapidcam.app. Designs too large for a URL
+  targets a dev server instead of rcamhub.com. Designs too large for a URL
   (typically image-bearing reliefs) are refused with a save-the-file hint.
 - **`decode`** is `open` in reverse: it turns a share link — the user copies
   one with **File ▸ Copy Share Link** — back into pretty-printed `.rcam` JSON
@@ -133,10 +133,10 @@ npm run cli -- decode "<share-url>"          # share link → .rcam JSON (quote 
 The [Model Context Protocol](https://modelcontextprotocol.io) server gives MCP
 clients — Claude Code, Claude Desktop, and others — the full **author →
 validate → post → look at a render → open in the user's browser** loop as
-tools. From a RapidCAM checkout:
+tools. From a rcam checkout:
 
 ```bash
-claude mcp add rapidcam -- npx tsx mcp/server.ts   # Claude Code
+claude mcp add rcam -- npx tsx mcp/server.ts   # Claude Code
 npm run mcp                                        # or run it directly (stdio)
 ```
 
@@ -203,5 +203,5 @@ highest-leverage habits:
 - **Never author `__origin__`**, and never include `fonts`/`images` arrays;
   keep existing `fontId`/`imageId` references intact when modifying.
 - **Expect a report, not applause.** When the user (or agent harness) returns
-  a "RapidCAM import report", fix every listed issue and reply with the
+  a "rcam import report", fix every listed issue and reply with the
   complete corrected file as a single JSON code block — never a diff.

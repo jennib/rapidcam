@@ -6,8 +6,8 @@ import { showShareDialog } from "./shareDialog";
 
 // Both are served by the app itself (see the docs/schema routes in vite.config.ts),
 // not from a source repository — the source is not public.
-const FORMAT_DOC_URL = "https://rapidcam.app/docs/rcam-format-v3.md";
-const SCHEMA_URL = "https://rapidcam.app/schema/rcam-v3.schema.json";
+const FORMAT_DOC_URL = "https://rcamhub.com/docs/rcam-format-v3.md";
+const SCHEMA_URL = "https://rcamhub.com/schema/rcam-v3.schema.json";
 
 function openExternal(url: string): void {
   window.open(url, "_blank", "noopener,noreferrer");
@@ -66,7 +66,7 @@ export class HelpMenu {
       showHelpDialog();
     });
     this.sep();
-    this.item("Share RapidCAM…", () => {
+    this.item("Share rcam…", () => {
       this.close();
       showShareDialog();
     });
@@ -78,7 +78,7 @@ export class HelpMenu {
       this.close();
       showPrivacyDialog();
     });
-    this.item("About RapidCAM…", () => {
+    this.item("About rcam…", () => {
       this.close();
       showAboutDialog();
     });

@@ -49,7 +49,7 @@ function sampleWindows(): ProcSample[] {
   const out = execFileSync(
     "powershell.exe",
     ["-NoProfile", "-NonInteractive", "-Command", ps],
-    { encoding: "utf8", env: { ...process.env, RAPIDCAM_ROOT: REPO_ROOT }, maxBuffer: 32 * 1024 * 1024 },
+    { encoding: "utf8", env: { ...process.env, RCAM_ROOT: REPO_ROOT }, maxBuffer: 32 * 1024 * 1024 },
   ).trim();
   if (!out) return [];
   const raw = JSON.parse(out) as

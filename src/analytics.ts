@@ -340,7 +340,7 @@ function renderBanner(): void {
   const text = document.createElement("span");
   text.style.flex = "1 1 240px";
   text.textContent =
-    "RapidCAM can send anonymous usage analytics and crash reports to help " +
+    "rcam can send anonymous usage analytics and crash reports to help " +
     "improve the app. Nothing is collected unless you allow it.";
 
   // Separate, opt-in-only checkbox for session replay. This records the actual

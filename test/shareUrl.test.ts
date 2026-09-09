@@ -19,8 +19,8 @@ const exampleText = readFileSync(join(here, "..", "examples", "bolt-circle.rcam"
 describe("headless share URLs", () => {
   it("round-trips a design through the share-link codec in Node", async () => {
     const file = parseRcam(exampleText);
-    const url = await shareUrlForFile(file, "https://rapidcam.app/");
-    expect(url.startsWith("https://rapidcam.app/#d=g")).toBe(true); // g = gzip codec
+    const url = await shareUrlForFile(file, "https://rcamhub.com/");
+    expect(url.startsWith("https://rcamhub.com/#d=g")).toBe(true); // g = gzip codec
     const decoded = await decodeDesign(url.split("#d=")[1]);
     expect(decoded.name).toBe(file.name);
     expect(decoded.entities).toEqual(file.entities);
@@ -40,9 +40,9 @@ describe("headless share URLs", () => {
   });
 
   it("writeRedirectPage embeds the URL safely", () => {
-    const page = writeRedirectPage("https://rapidcam.app/#d=gABC");
+    const page = writeRedirectPage("https://rcamhub.com/#d=gABC");
     const html = readFileSync(page, "utf8");
-    expect(html).toContain('location.replace("https://rapidcam.app/#d=gABC")');
+    expect(html).toContain('location.replace("https://rcamhub.com/#d=gABC")');
   });
 });
 
@@ -67,14 +67,14 @@ describe("decodeShareUrl (the reverse direction)", () => {
   });
 
   it("rejects a URL with no design payload with a pointer to Copy Share Link", async () => {
-    await expect(decodeShareUrl("https://rapidcam.app/")).rejects.toThrow(/no design payload/);
-    await expect(decodeShareUrl("https://rapidcam.app/#other=1")).rejects.toThrow(
+    await expect(decodeShareUrl("https://rcamhub.com/")).rejects.toThrow(/no design payload/);
+    await expect(decodeShareUrl("https://rcamhub.com/#other=1")).rejects.toThrow(
       /Copy Share Link/,
     );
   });
 
   it("rejects an unknown codec with a clear message", async () => {
-    await expect(decodeShareUrl("https://rapidcam.app/#d=xABC")).rejects.toThrow(
+    await expect(decodeShareUrl("https://rcamhub.com/#d=xABC")).rejects.toThrow(
       /Unknown share-link codec "x"/,
     );
   });

@@ -1,5 +1,5 @@
 /**
- * Stitch phase 2a — a parser/emitter for RapidCAM's *own* mill G-code.
+ * Stitch phase 2a — a parser/emitter for rcam's *own* mill G-code.
  *
  * Tiling clips a finished toolpath into machine-bed-sized pieces. Since the
  * generator emits G-code text with no intermediate motion representation, we
@@ -74,7 +74,7 @@ export interface GProgram {
 
 const MOVE_WORDS = new Set(["G0", "G1", "G2", "G3", "G00", "G01", "G02", "G03"]);
 
-/** Parse RapidCAM mill G-code into position-resolved events. */
+/** Parse rcam mill G-code into position-resolved events. */
 export function parseProgram(gcode: string): GProgram {
   const events: GEvent[] = [];
   let x = 0,

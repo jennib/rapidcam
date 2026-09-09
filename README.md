@@ -2,13 +2,13 @@
 
 
 
-# RapidCAM
+# rcam
 
 **CAD/CAM for desktop CNC — right in your browser.**
 
 Sketch a part, lock it down with real parametric constraints, generate toolpaths, and export GRBL or LinuxCNC G-code. No install, no account, no upload — your designs and G-code never leave your browser.
 
-### 👉 [Try it now at rapidcam.app](https://rapidcam.app) — nothing to install
+### 👉 [Try it now at rcamhub.com](https://rcamhub.com) — nothing to install
 
 https://github.com/user-attachments/assets/c4c5327a-c474-4d0b-95a6-56a732f8f3a5
 
@@ -16,7 +16,7 @@ https://github.com/user-attachments/assets/c4c5327a-c474-4d0b-95a6-56a732f8f3a5
 |---|---|---|
 | ![Sketch editor](docs/screenshots/editor.png) | ![Constraints](docs/screenshots/constraints.png) | ![CAM](docs/screenshots/cam.png) |
 
-**Why RapidCAM?**
+**Why rcam?**
 
 - **Runs anywhere** — it's a web app. Open it on any machine, no setup.
 - **Truly parametric** — a Levenberg-Marquardt constraint solver with driving dimensions and variables. Type a variable formula straight into a property field (a circle's radius, a line's length, an image's size/angle…), reference variables from other variables, and constrain engrave images to the geometry around them — so edits stay consistent (not just a drawing program).
@@ -52,7 +52,7 @@ https://github.com/user-attachments/assets/c4c5327a-c474-4d0b-95a6-56a732f8f3a5
 
 ### Parametric constraint solver
 
-RapidCAM uses a **Levenberg-Marquardt** solver with Tikhonov regularisation. Non-pinned degrees of freedom are always anchored so that editing a driving dimension produces a minimal-movement solution (no unexpected rotations).
+rcam uses a **Levenberg-Marquardt** solver with Tikhonov regularisation. Non-pinned degrees of freedom are always anchored so that editing a driving dimension produces a minimal-movement solution (no unexpected rotations).
 
 **Available constraints** (applied from the constraint bar or automatically by tools):
 
@@ -169,7 +169,7 @@ it by hand: cut the interior while the part is still held by the sheet).
 | Laser output | Switch the machine type to **laser** for fixed-Z beam output: vector **cut** (optional kerf compensation), vector **engrave**, and low-power **score/fold** lines, plus **area-fill engrave** (scan-line flood of closed shapes, counters left clear) and **greyscale raster engrave** of an imported image (sweeps the photo as scan rows, modulating beam power per pixel — darker = more power — with invert and overscan). Power (%) + pass count instead of spindle/Z. Pick a laser controller — GRBL/FluidNC (`M4` dynamic or `M3` constant), Marlin, Smoothieware, or LinuxCNC (PWM spindle) — each an editable post in `src/cam/laserposts/`. Per-op air assist (M8/M9). Power and speed can live **on the layer** instead of on each toolpath, so the whole job is described by colour and built in one press — see [Laser jobs from layers](#laser-jobs-from-layers). A built-in **Material Test** generator sweeps power × speed across a labelled grid so you can dial in settings for a new material. Reuses the same geometry as milling; designed so waterjet/plasma can slot in later | A **rotary** laser (tumblers, bottles, pens, bats) is its own machine type — **Laser — Rotary (cylinder)** — which brings the cylinder stock model, the wrap hint and the carved-cylinder preview to the beam. It posts by **axis substitution**: the wrapped axis stays an ordinary linear word in surface millimetres and the program carries a banner stating what one revolution must measure (set the rotary's steps/mm from it), because GRBL — which drives most laser rotaries — has no 4th axis to send degrees to |
 | G-code export | GRBL and LinuxCNC post-processors (mill) / selectable laser controllers (laser); post per-operation or a ticked subset to one file; per-op coolant (`M7`/`M8`) and machine-wide custom start/end blocks; every `.nc` embeds a PrusaSlicer-compatible PNG thumbnail for OS file-browser previews |
 | Pre-flight checks | Every export or send lints the posted program first and confirms before writing anything: rapids travelling sideways below the stock top, moves outside the stock while engaged, cuts below the stock bottom, straight plunges at cutting feed, a manual tool change with no pause, and fixture/clamp collisions |
-| Send G-code | Post the program straight to a running **gSender** or **ncSender** over its local API instead of downloading — including both sides of a two-sided job in sequence — or open it in **GEditor** ([editor.rapidcam.app](https://editor.rapidcam.app)) to read, edit and 3D-simulate it first |
+| Send G-code | Post the program straight to a running **gSender** or **ncSender** over its local API instead of downloading — including both sides of a two-sided job in sequence — or open it in **GEditor** ([editor.rcamhub.com](https://editor.rcamhub.com)) to read, edit and 3D-simulate it first |
 | Toolpath preview | 3D WebGL stock simulation of the cut (profile, pocket, engrave, v-carve, chamfer, drill, image relief + relief roughing — showing the true tool-envelope). A **rotary** job renders the carved stock as a **cylinder** — the engraving wraps around the dowel and you can orbit right under it; laser documents instead show a flat on-canvas preview of the beam cut paths. A **▶ Simulate** button animates the cutter along the actual posted toolpath, carving the stock away in order — one toolpath or the whole job, with a scope selector to isolate a toolpath, a scrubber, and a corner label that names the cutter in use (swapping shape and label as a multi-tool job changes tools) |
 
 > **Open vs. closed geometry:** Engrave cuts follow any path on its centreline, including standalone arcs and beziers (emitted as native `G2`/`G3` arcs where possible). Profile and pocket operations require *closed* geometry — a lone arc, line, open polyline, or bezier is skipped with an explanatory `; NOTE:` in the G-code rather than silently dropped. Combine segments into a closed loop (or use a closed polyline / region pick) to profile or pocket them.
@@ -182,7 +182,7 @@ it by hand: cut the interior while the part is still held by the sheet).
 - **DXF export** — **File → Export DXF** writes true arcs, splines (béziers stay exact NURBS curves), closed polylines, and text as engraveable outline polylines, with layer names preserved — for handoff to LightBurn, QCAD, LibreCAD, Fusion, or a laser-cutting service
 - **3-D model import** — **File → Import 3D Model (STL)…** rasterises a mesh into a height field to carve as a relief. An STL states no units and no up axis, so the dialog asks: millimetres or inches, which way is up (including *Z down* to carve the underside as a mould), and how finely to sample the detail. It can also trace the model's silhouette and add a tabbed Profile cutout to free the finished carving from the blank. Overhangs are filled in — a height field holds one Z per point — and the preview shows you where before you cut
 - **Image import** — **File → Import Image…** places a photo (PNG/JPEG/…) on the canvas as a sized, movable raster for laser raster engraving or CNC relief carving (downscaled and stored greyscale)
-- **Version control** — `.rcam` is pretty-printed JSON that saves byte-identically when nothing changed, so git diffs show only real edits; a **merge driver** ([one 15 kB file, plain `node`](https://rapidcam.app/rapidcam-merge.mjs)) merges two people's edits by shape instead of by line, so both adding a shape is not a conflict — see **[docs/version-control.md](docs/version-control.md)**
+- **Version control** — `.rcam` is pretty-printed JSON that saves byte-identically when nothing changed, so git diffs show only real edits; a **merge driver** ([one 15 kB file, plain `node`](https://rcamhub.com/rcam-merge.mjs)) merges two people's edits by shape instead of by line, so both adding a shape is not a conflict — see **[docs/version-control.md](docs/version-control.md)**
 - **Embedded G-code thumbnails** — exported `.nc` files carry a part preview that Windows Explorer (PowerToys / slicer shell handler), macOS Finder (Quick Look) and Linux file managers (Nautilus/Thunar) can show once a G-code thumbnailer is installed and associated with `.nc`
 
 ---
@@ -271,7 +271,7 @@ src/
     ├── dxfExport.ts    # Minimal AC1015 writer (arcs, splines, text outlines)
     ├── gsender.ts      # "Send to gSender" handoff (POST to its local API)
     ├── ncsender.ts     # "Send to ncSender" handoff (POST to its local API)
-    ├── geditor.ts      # "Open in GEditor" handoff (window handshake, editor.rapidcam.app)
+    ├── geditor.ts      # "Open in GEditor" handoff (window handshake, editor.rcamhub.com)
     ├── examples.ts     # Bundled example projects (inlined from examples/)
     └── projectManager.ts
 ```
@@ -292,8 +292,8 @@ src/
 ### Install and run
 
 ```bash
-git clone https://github.com/jennib/rapidcam.git
-cd rapidcam
+git clone https://github.com/jennib/rcam.git
+cd rcam
 npm install
 npm run dev        # starts Vite dev server at http://localhost:5173
 ```
@@ -320,7 +320,7 @@ are upgraded automatically). It's documented for external tooling:
   point-key vocabularies, constraint/dimension semantics, CAM operations, gotchas).
 - [`public/schema/rcam-v3.schema.json`](public/schema/rcam-v3.schema.json) — machine-readable
   JSON Schema (draft 2020-12) for validating generated files. Published at its
-  canonical URL **https://rapidcam.app/schema/rcam-v3.schema.json**.
+  canonical URL **https://rcamhub.com/schema/rcam-v3.schema.json**.
 
 Both are kept honest by a drift-guard test that validates every bundled
 [example](examples/) against the schema (`npm test -- rcam-schema`).
@@ -334,10 +334,10 @@ cannot do on its own (two people each adding a shape both append to the same
 lines and conflict every time, on edits that do not overlap at all).
 
 ```sh
-curl -O https://rapidcam.app/rapidcam-merge.mjs
+curl -O https://rcamhub.com/rcam-merge.mjs
 
-git config merge.rcam.name "RapidCAM .rcam merge"
-git config merge.rcam.driver "node /full/path/to/rapidcam-merge.mjs %O %A %B"
+git config merge.rcam.name "rcam .rcam merge"
+git config merge.rcam.driver "node /full/path/to/rcam-merge.mjs %O %A %B"
 echo "*.rcam merge=rcam" >> .gitattributes
 ```
 
@@ -353,7 +353,7 @@ of each case, and the fuller merge available with the repo checked out.
 ## AI integration
 
 The `.rcam` format is designed so LLMs can author real, machinable designs,
-and RapidCAM meets them at every level — full details, tool references, and
+and rcam meets them at every level — full details, tool references, and
 authoring tips in **[docs/ai-integration.md](docs/ai-integration.md)**:
 
 - **In the app** — **File ▸ AI Assistant** copies a self-contained prompt
@@ -368,7 +368,7 @@ authoring tips in **[docs/ai-integration.md](docs/ai-integration.md)**:
   (**File ▸ Open**) get the same review — issues appear in a dialog with the
   same copyable report.
 - **For web-connected AIs** — hand any agent the single URL
-  [`https://rapidcam.app/llms.txt`](public/llms.txt): it indexes the format
+  [`https://rcamhub.com/llms.txt`](public/llms.txt): it indexes the format
   guide, schema, examples, and AI guide at stable URLs. (The app homepage's
   HTML also points AI readers there, so agents find it on their own.)
 - **Headless CLI** — `npm run cli -- validate|post|render|open|decode`
@@ -377,7 +377,7 @@ authoring tips in **[docs/ai-integration.md](docs/ai-integration.md)**:
   into the user's browser via a share link, and `decode`, which turns a
   copied share link back into `.rcam` JSON so an agent can read and modify
   the user's current design.
-- **MCP server** — `claude mcp add rapidcam -- npx tsx mcp/server.ts` gives
+- **MCP server** — `claude mcp add rcam -- npx tsx mcp/server.ts` gives
   MCP clients (Claude Code, Claude Desktop, …) the full author → validate →
   post → *look at a render* → *open in the user's browser* loop as tools.
 
@@ -385,13 +385,13 @@ authoring tips in **[docs/ai-integration.md](docs/ai-integration.md)**:
 
 ## Privacy & analytics
 
-RapidCAM can collect anonymous usage analytics (via PostHog) to help guide development, but **only with your explicit consent**:
+rcam can collect anonymous usage analytics (via PostHog) to help guide development, but **only with your explicit consent**:
 
 - On first visit you'll see a small banner; nothing is sent unless you choose **Allow analytics**.
 - Browsers with **Do Not Track** enabled are never tracked and never shown the banner.
-- Your choice is stored locally and can be changed at any time from **Help → Privacy & Analytics** (or cleared entirely via site data / the `rapidcam_analytics_consent` localStorage key to be asked again). Turning a consent off there takes effect immediately.
+- Your choice is stored locally and can be changed at any time from **Help → Privacy & Analytics** (or cleared entirely via site data / the `rcam:analytics-consent` localStorage key to be asked again). Turning a consent off there takes effect immediately.
 - By default, analytics records only coarse interaction events (e.g. "tool activated", "g-code generated"). Your G-code and project files never leave the browser.
-- **Session replay is a separate, opt-in-only choice.** The banner has an extra checkbox — left **unchecked** by default — that, if you tick it, enables session replay. Because the drawing lives in a `<canvas>`, replay captures the **pixels of your on-screen drawing** (throttled, low-quality) so geometry is visible in replays. Leave it unchecked to keep your geometry off our servers. It's stored separately (`rapidcam_analytics_replay_consent`) and is never enabled just because you allowed usage analytics.
+- **Session replay is a separate, opt-in-only choice.** The banner has an extra checkbox — left **unchecked** by default — that, if you tick it, enables session replay. Because the drawing lives in a `<canvas>`, replay captures the **pixels of your on-screen drawing** (throttled, low-quality) so geometry is visible in replays. Leave it unchecked to keep your geometry off our servers. It's stored separately (`rcam:analytics-replay-consent`) and is never enabled just because you allowed usage analytics.
 
 A local development build collects nothing unless a PostHog key is configured.
 
@@ -405,9 +405,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and code con
 
 ## License
 
-RapidCAM is **proprietary software**. Copyright (c) 2026 RapidCAM, all rights reserved.
+rcam is **proprietary software**. Copyright (c) 2026 rcamhub, all rights reserved.
 
-Access to this source code does not grant a licence to use, copy, modify, redistribute, or host it. Use of the hosted app at [rapidcam.app](https://rapidcam.app) is governed by that service's terms.
+Access to this source code does not grant a licence to use, copy, modify, redistribute, or host it. Use of the hosted app at [rcamhub.com](https://rcamhub.com) is governed by that service's terms.
 
 Licensing enquiries are welcome — contact the author.
 

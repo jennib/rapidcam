@@ -31,13 +31,18 @@ test("isValidFor: an image is engrave-only (not profile/pocket/vcarve/drill)", (
   expect(isValidFor(e, "drill")).toBe(false);
 });
 
-test("defaultCombo: a new op with an image selected starts on 3-D Relief", () => {
+test("defaultCombo: a new op with an image selected starts on 3-D Relief (mill) or Engrave (laser)", () => {
   // This is the regression guard: defaulting to a profile op would strip the
   // image as invalid-for-profile and leave the op with no geometry.
-  expect(defaultCombo(null, [img()], true, doc())).toBe("relief");
+  const laserDoc = doc();
+  laserDoc.machineKind = "laser";
+  expect(defaultCombo(null, [img()], true, laserDoc)).toBe("engrave");
   expect(defaultCombo(null, [img()], false, doc())).toBe("relief");
-  // Mixed selection that includes an image still defaults to relief.
-  expect(defaultCombo(null, [new CircleEntity({ x: 0, y: 0 }, 5), img()], true, doc())).toBe(
+  // Mixed selection that includes an image defaults to engrave on laser, relief on mill.
+  expect(defaultCombo(null, [new CircleEntity({ x: 0, y: 0 }, 5), img()], true, laserDoc)).toBe(
+    "engrave",
+  );
+  expect(defaultCombo(null, [new CircleEntity({ x: 0, y: 0 }, 5), img()], false, doc())).toBe(
     "relief",
   );
 });
@@ -90,6 +95,12 @@ test("defaultCombo: editing an existing op keeps its own type (image default is 
   expect(defaultCombo(pocket, [], true, doc())).toBe("profile-outside");
   const eng = { type: "engrave", entityIds: [] as string[] } as CAMOperation;
   expect(defaultCombo(eng, [], true, doc())).toBe("engrave");
+  // Editing a laser engrave on a raster image preserves engrave (does not become cut).
+  const laserD = doc();
+  laserD.machineKind = "laser";
+  const imgEnt = laserD.add(new RasterImageEntity("img-z", { x: 0, y: 0 }, 10, 10, 0));
+  const laserImgEng = { type: "engrave", entityIds: [imgEnt.id] } as CAMOperation;
+  expect(defaultCombo(laserImgEng, [], true, laserD)).toBe("engrave");
 });
 
 test("comboOf splits profile by side", () => {
@@ -99,7 +110,7 @@ test("comboOf splits profile by side", () => {
   expect(comboOf({ type: "pocket" } as CAMOperation)).toBe("pocket");
 });
 
-test("comboOf: a relief rough and an image engrave both present as 3-D Relief", () => {
+test("comboOf: a relief rough and an image engrave both present as 3-D Relief on mill", () => {
   const d = doc();
   const image = d.add(new RasterImageEntity("img-y", { x: 0, y: 0 }, 10, 10, 0));
   const rough = { type: "relief-rough", entityIds: [image.id] } as CAMOperation;
@@ -109,6 +120,14 @@ test("comboOf: a relief rough and an image engrave both present as 3-D Relief", 
   expect(comboOf(finish, d)).toBe("relief");
   expect(comboOf(lineEngrave, d)).toBe("engrave");
   expect(comboOf(lineEngrave)).toBe("engrave"); // no doc → a plain engrave
+});
+
+test("comboOf: an image engrave on a laser document presents as engrave (not relief)", () => {
+  const d = doc();
+  d.machineKind = "laser";
+  const image = d.add(new RasterImageEntity("img-y", { x: 0, y: 0 }, 10, 10, 0));
+  const finish = { type: "engrave", entityIds: [image.id] } as CAMOperation;
+  expect(comboOf(finish, d)).toBe("engrave");
 });
 
 test("isValidFor: drill accepts only circles", () => {

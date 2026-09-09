@@ -38,7 +38,7 @@ async function create(page: import("@playwright/test").Page, w: string, h: strin
 
 test("New Project: typed size is the STOCK, sheet is derived", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 1000 });
-  await page.addInitScript(() => localStorage.removeItem("rapidcam:machine:bed"));
+  await page.addInitScript(() => localStorage.removeItem("rcam:machine:bed"));
   await page.goto("/");
   await waitForApp(page);
   await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
@@ -52,7 +52,7 @@ test("New Project: typed size is the STOCK, sheet is derived", async ({ page }) 
 
 test("New Project with a bed: the sheet IS the bed", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 1000 });
-  await page.addInitScript(() => localStorage.setItem("rapidcam:machine:bed", "800x400"));
+  await page.addInitScript(() => localStorage.setItem("rcam:machine:bed", "800x400"));
   await page.goto("/");
   await waitForApp(page);
   await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();

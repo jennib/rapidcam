@@ -13,7 +13,7 @@ import { registerModal } from "./modal";
 
 /**
  * Where a finished program can go. The first two are machine senders reached at a
- * local address; GEditor is the browser editor/simulator at editor.rapidcam.app —
+ * local address; GEditor is the browser editor/simulator at editor.rcamhub.com —
  * offered here because reviewing the program is the other thing you do with it,
  * and this is where the operator already is when they've finished a job.
  */

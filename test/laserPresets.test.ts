@@ -17,7 +17,7 @@ import {
  * not an implementation detail.
  */
 
-const KEY = "rapidcam:laser-presets";
+const KEY = "rcam:laser-presets";
 
 function fakeLocalStorage(): Storage {
   const store = new Map<string, string>();

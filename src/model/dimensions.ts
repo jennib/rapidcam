@@ -1205,7 +1205,7 @@ const KNOWN_TYPES: ReadonlySet<string> = new Set(
  *
  * A file can carry one two ways: a hand-authored or AI-authored `.rcam` with a
  * typo (File → Open does not validate against the schema — that check lives on
- * the AI-assistant path), or a file written by a later RapidCAM. Either way the
+ * the AI-assistant path), or a file written by a later rcam. Either way the
  * dimension cannot be drawn or solved, and saying so beats letting it vanish.
  */
 export function unreadableDimensionTypes(dims: readonly Dimension[]): string[] {

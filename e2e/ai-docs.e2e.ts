@@ -30,16 +30,16 @@ test("app still boots with the middleware active (module requests pass through)"
 test("bare document fetches are served with the right content", async ({ request }) => {
   const llms = await request.get("/llms.txt");
   expect(llms.ok()).toBe(true);
-  expect(await llms.text()).toContain("RapidCAM");
+  expect(await llms.text()).toContain("rcam");
 
   const full = await request.get("/llms-full.txt");
   expect(full.ok()).toBe(true);
   expect(full.headers()["content-type"]).toContain("text/plain");
   const fullText = await full.text();
   for (const url of [
-    "https://rapidcam.app/docs/rcam-format-v3.md",
-    "https://rapidcam.app/schema/rcam-v3.schema.json",
-    "https://rapidcam.app/docs/ai-integration.md",
+    "https://rcamhub.com/docs/rcam-format-v3.md",
+    "https://rcamhub.com/schema/rcam-v3.schema.json",
+    "https://rcamhub.com/docs/ai-integration.md",
   ]) {
     expect(fullText).toContain(`Canonical URL: ${url}`);
   }

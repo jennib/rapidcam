@@ -5,7 +5,7 @@
  * gSender (Sienci Labs) is an Electron app whose main process runs a small HTTP
  * server (the cncjs lineage). Two facts make a browser handoff possible:
  *   - it mounts `cors()` with no options, so it answers cross-origin requests
- *     from any page (including rapidcam.app);
+ *     from any page (including rcamhub.com);
  *   - its JWT guard is effectively a no-op (the failure handler bypasses), and
  *     `POST /api/signin` hands out a token even with no users configured — so we
  *     grab one for forwards-compatibility but don't depend on it.
@@ -104,7 +104,7 @@ function unreachableMsg(base: string): string {
     return (
       `${head} This is a plain-http address on another machine, which your browser ` +
       `blocks from an https page. Allow "Insecure content" for this site in the ` +
-      `browser's site settings, or open RapidCAM over http on your network.`
+      `browser's site settings, or open rcam over http on your network.`
     );
   }
   return head;

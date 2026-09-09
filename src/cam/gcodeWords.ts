@@ -10,7 +10,7 @@
  * about is what counts as a word, so that fact lives here once.
  *
  * The tolerant grammar is the point. Controllers accept `G0X10Y20` with no
- * delimiters and `X 10` with a gap, and RapidCAM's own posts always write neither
+ * delimiters and `X 10` with a gap, and rcam's own posts always write neither
  * — they emit exactly one space between words. So this leniency exists purely for
  * text a HUMAN typed, which reaches the program through the custom start/end
  * blocks in Machine Settings (core/prefs.ts, injected verbatim by gcode.ts

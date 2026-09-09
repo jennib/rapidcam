@@ -60,8 +60,8 @@ const DESCRIPTIONS: Record<string, string> = {
     "An L-profile driven to Fully constrained with H/V constraints.",
   "bolt-circle.rcam":
     "A 6-hole bolt flange driven by variables and a circular pattern.",
-  "rapidcam-logo.rcam":
-    "The RapidCAM mark as a sketch: beziers, construction geometry, constraints.",
+  "rcam-logo.rcam":
+    "The rcam mark as a sketch: beziers, construction geometry, constraints.",
   "mounting-plate-cam.rcam":
     "The mounting plate with ready-to-run drill and profile toolpaths.",
   "enclosure-lid.rcam":

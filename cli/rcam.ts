@@ -1,5 +1,5 @@
 /**
- * RapidCAM headless CLI — lets scripts and AI agents drive the author →
+ * rcam headless CLI — lets scripts and AI agents drive the author →
  * validate → post → look loop without a human in the browser.
  *
  *   npm run cli -- validate <file.rcam>
@@ -16,32 +16,32 @@ import { basename, dirname, join, resolve } from "node:path";
 import { buildErrorReport } from "../src/io/aiCheck";
 import { mergeRcamText, postRcamText, validateRcamText } from "./core";
 
-const USAGE = `RapidCAM CLI
+const USAGE = `rcam CLI
 
 Usage:
-  rapidcam validate <file.rcam>            schema + load + constraint-solve checks
-  rapidcam post <file.rcam> [-o <dir>]     generate G-code (.nc) + Apollo pre-flight lint
-  rapidcam render <file.rcam> [-o <png>]   render the design to a PNG (headless Chromium)
-  rapidcam open <file.rcam> [--url <base>] validate, then open the design in the browser
-                                           (share-link URL; default base https://rapidcam.app/)
-  rapidcam merge <base> <ours> <theirs> [-o <out>]
+  rcam validate <file.rcam>            schema + load + constraint-solve checks
+  rcam post <file.rcam> [-o <dir>]     generate G-code (.nc) + Apollo pre-flight lint
+  rcam render <file.rcam> [-o <png>]   render the design to a PNG (headless Chromium)
+  rcam open <file.rcam> [--url <base>] validate, then open the design in the browser
+                                           (share-link URL; default base https://app.rcamhub.com/)
+  rcam merge <base> <ours> <theirs> [-o <out>]
                                            three-way merge two edited designs, keyed by id
                                            rather than by line. Writes over <ours> unless -o
                                            is given, and exits non-zero on a conflict — the
                                            contract a git merge driver needs. Install without
                                            a checkout of this repo — one dependency-free file:
-                                             curl -O https://rapidcam.app/rapidcam-merge.mjs
-                                             git config merge.rcam.driver "node /abs/path/rapidcam-merge.mjs %O %A %B"
+                                             curl -O https://rcamhub.com/rcam-merge.mjs
+                                             git config merge.rcam.driver "node /abs/path/rcam-merge.mjs %O %A %B"
                                              echo "*.rcam merge=rcam" >> .gitattributes
-                                           Guide: https://rapidcam.app/docs/version-control.md
-  rapidcam decode "<share-url>" [-o <out.rcam>]
+                                           Guide: https://rcamhub.com/docs/version-control.md
+  rcam decode "<share-url>" [-o <out.rcam>]
                                            turn a share link (File > Copy Share Link) back into
                                            .rcam JSON — quote the URL so the shell keeps the #…
                                            fragment; prints to stdout unless -o is given
 
 The published authoring contract for .rcam files:
-  guide   https://rapidcam.app/docs/rcam-format-v3.md
-  schema  https://rapidcam.app/schema/rcam-v3.schema.json`;
+  guide   https://rcamhub.com/docs/rcam-format-v3.md
+  schema  https://rcamhub.com/schema/rcam-v3.schema.json`;
 
 function argValue(args: string[], flag: string): string | undefined {
   const i = args.indexOf(flag);

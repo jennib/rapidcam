@@ -1,5 +1,5 @@
 {
-  "name": "rapidcam",
+  "name": "rcam",
   "version": "1.10.0",
   "description": "Web-based parametric 2D vector editor — foundation for a CNC CAM program",
   "license": "UNLICENSED",
@@ -11,14 +11,14 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && tsx scripts/build-merge-driver.ts",
-    "//build:merge-driver": "Bundles cli/mergeDriver.ts into dist/rapidcam-merge.mjs — one dependency-free file `node` can run as a git merge driver, for people who keep designs in git without a checkout of this repo. Part of `build` so it cannot rot.",
+    "//build:merge-driver": "Bundles cli/mergeDriver.ts into dist/rcam-merge.mjs — one dependency-free file `node` can run as a git merge driver, for people who keep designs in git without a checkout of this repo. Part of `build` so it cannot rot.",
     "build:merge-driver": "tsx scripts/build-merge-driver.ts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint src test scripts cli mcp e2e",
     "format": "biome format --write src test scripts cli mcp e2e",
     "test": "vitest run",
-    "cli": "tsx cli/rapidcam.ts",
+    "cli": "tsx cli/rcam.ts",
     "mcp": "tsx mcp/server.ts",
     "test:e2e": "playwright test",
     "//probe": "Measurement probes in scripts/*.e2e.ts — NOT tests, not in validate. `npm run probe -- scripts/load-probe.e2e.ts` runs one.",
@@ -29,7 +29,9 @@
     "//doctor": "Guards every measured run: repo-local processes are sampled twice and reported by CPU RATE, because total CPU cannot tell a spinning process from one that worked hard an hour ago. `-- --kill` terminates them. Skipped on CI.",
     "doctor": "tsx scripts/doctor.ts",
     "clean": "node clean.js",
-    "fonts:catalogue": "tsx scripts/build-font-catalogue.ts"
+    "fonts:catalogue": "tsx scripts/build-font-catalogue.ts",
+    "//og:card": "Regenerates public/rcam-og.png, the link-preview card. NOT part of `build` — the output is a committed binary and rebuilding it every time would churn the diff. Re-run when the brand, tagline or domain changes.",
+    "og:card": "tsx scripts/build-og-card.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.11",

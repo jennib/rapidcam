@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { build } from "vite";
 
 const OUT_DIR = "dist";
-const OUT_FILE = "rapidcam-merge.mjs";
+const OUT_FILE = "rcam-merge.mjs";
 
 /**
  * Generous next to the ~10 kB this actually is, tight enough that pulling in

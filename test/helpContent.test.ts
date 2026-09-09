@@ -54,13 +54,13 @@ describe("Help Content & Dialog", () => {
     const topic = HELP_TOPICS.find((t) => t.id === "version-control");
     const text = JSON.stringify(topic);
     expect(text).toContain(artifact as string);
-    expect(text).toContain(`https://rapidcam.app/${artifact}`);
+    expect(text).toContain(`https://rcamhub.com/${artifact}`);
 
     // And the published guide the help points at must agree, since that is the
     // page someone lands on when the four lines here are not enough.
     const doc = readFileSync(join(root, "docs/version-control.md"), "utf8");
-    expect(doc).toContain(`https://rapidcam.app/${artifact}`);
-    expect(text).toContain("rapidcam.app/docs/version-control.md");
+    expect(doc).toContain(`https://rcamhub.com/${artifact}`);
+    expect(text).toContain("rcamhub.com/docs/version-control.md");
   });
 
   /**
@@ -210,7 +210,7 @@ describe("Help Content & Dialog", () => {
     expect(isModalOpen()).toBe(true);
 
     const dialogHeader = document.querySelector(".tp-dialog-header h3");
-    expect(dialogHeader?.textContent).toContain("RapidCAM Documentation");
+    expect(dialogHeader?.textContent).toContain("rcam Documentation");
 
     closeAllModals();
     expect(isModalOpen()).toBe(false);

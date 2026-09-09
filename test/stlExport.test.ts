@@ -37,7 +37,7 @@ describe("STL export engine", () => {
     expect(result.triangleCount).toBeGreaterThan(0);
     expect(result.buffer.byteLength).toBe(84 + 50 * result.triangleCount);
 
-    // Round-trip parse through RapidCAM's STL importer
+    // Round-trip parse through rcam's STL importer
     const parsed = parseSTL(result.buffer);
     expect(parsed.format).toBe("binary");
     expect(parsed.count).toBe(result.triangleCount);

@@ -52,7 +52,7 @@ test("live: bed set in the dialog refuses a job that needs more travel", async (
   await bedY.fill("120");
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(dlg).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem("rapidcam:machine:bed"))).toBe("120x120");
+  expect(await page.evaluate(() => localStorage.getItem("rcam:machine:bed"))).toBe("120x120");
 
   await page.locator(".rtab", { hasText: "Toolpaths" }).click();
   await page.locator(".cam-gen-btn").click();

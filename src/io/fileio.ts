@@ -442,7 +442,7 @@ export async function openFile(): Promise<{
       const [handle] = await (window as any).showOpenFilePicker({
         types: [
           {
-            description: "RapidCAM Project (.rcam)",
+            description: "rcam Project (.rcam)",
             accept: {
               "application/json": [".rcam"],
             },
