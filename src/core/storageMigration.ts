@@ -11,6 +11,27 @@
  * recipes, machine profile and post-processor are all still on disk, addressed
  * by a name nothing asks for any more. That is the failure this file prevents.
  *
+ * ## What it does NOT do, and why it is still here
+ *
+ * It does not rescue anyone from the domain move. Browser storage is
+ * partitioned by ORIGIN, and the app moved from `rapidcam.app` to
+ * `app.rcamhub.com` at the same time as the rename — so on the production
+ * origin no visitor has ever had a `rapidcam*` key, and this will never copy
+ * anything there. Reaching that data would need a page served from the old
+ * origin; that was considered and declined, because almost nobody had
+ * configured a machine on it.
+ *
+ * Saying so plainly matters more than it looks: a reader who believes this
+ * rescued existing users would also believe the next origin change is free.
+ * It is not.
+ *
+ * It stays because it is cheap and three things still depend on it: a local or
+ * self-hosted build carries its keys across in place; `LegacyStorageKeys` is
+ * the only written record of the four prefixes the values used to use, and the
+ * exact mapping any future handoff would need; and the drift test that pairs
+ * it with {@link StorageKeys} is what now enforces "a changed key value needs a
+ * migration route in the same commit".
+ *
  * ## The rules it follows
  *
  * - **Copy, never move.** The legacy entry is left exactly where it is. If this
