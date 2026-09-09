@@ -92,6 +92,27 @@ describe("SVG elliptical arc import", () => {
     expect(last.y).toBeCloseTo(70, 6); // 100 − 30
   });
 
+  it("a CIRCULAR arc under a non-uniform transform is an ellipse too, and arrives as points", () => {
+    // scale(2,1) is not a similarity, so the circle it maps is an ellipse — the
+    // same case as the test above, reached by the transform rather than by the
+    // radii. Deciding on the radii alone would emit an ArcEntity here and quietly
+    // un-stretch the curve back to a circle.
+    const ents = importSvg(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">` +
+        `<path transform="scale(2,1)" d="M 10 50 A 40 40 0 0 1 50 10"/></svg>`,
+    ).entities;
+    expect(ents.some((e) => e instanceof ArcEntity)).toBe(false);
+
+    const poly = ents.find((e) => e instanceof PolylineEntity) as PolylineEntity | undefined;
+    expect(poly, "the arc must still arrive as geometry").toBeDefined();
+    const xs = poly!.points.map((p) => p.x);
+    const ys = poly!.points.map((p) => p.y);
+    // The positive control: it is stretched, not merely relocated. Untransformed
+    // this quadrant spans 40×40mm; doubling X must make it 80 wide and 40 tall.
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(80, 3);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(40, 3);
+  });
+
   it("a zero-radius arc degrades to a straight line, per the spec", () => {
     const ents = parse("M 10 10 A 0 0 0 0 1 50 10");
     expect(ents).toHaveLength(1);

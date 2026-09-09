@@ -124,8 +124,52 @@ describe("SVG path data under a transform", () => {
     const poly = ents[0] as PolylineEntity;
     expect(poly).toBeInstanceOf(PolylineEntity);
     expect(poly.closed).toBe(true);
-    expect(xy(poly.points[0])).toEqual([5, 95]);
-    expect(xy(poly.points[poly.points.length - 1])).toEqual([5, 95]);
+    // Three corners, not four. `closed` already joins the last point to the
+    // first, so repeating the start as a fourth point is a zero-length segment,
+    // which this used to assert.
+    expect(poly.points.map(xy)).toEqual([
+      [5, 95],
+      [15, 95],
+      [15, 85],
+    ]);
+  });
+
+  it("does not close a polyline that is only part of its subpath", () => {
+    // The Z here closes the SUBPATH — the run of Ls back to M0,0. Marking the
+    // trailing run closed instead joins (30,10) to (10,10): a chord straight
+    // across the shape. A logo import came in with 58 of them, one slashed
+    // through every glyph that mixed a curve with a straight.
+    const ents = parse(`<path d="M0,0 C5,5 5,5 10,10 L30,10 L30,0 Z"/>`);
+    const polys = ents.filter((e): e is PolylineEntity => e instanceof PolylineEntity);
+    expect(polys).toHaveLength(1);
+    expect(polys[0].closed).toBe(false);
+    // ...and it carries Z's closing leg back to the subpath start as real
+    // geometry, so the contour is still closed end to end.
+    expect(polys[0].points.map(xy)).toEqual([
+      [10, 90],
+      [30, 90],
+      [30, 100],
+      [0, 100],
+    ]);
+  });
+
+  it("adds Z's closing leg to a subpath made only of curves", () => {
+    // No polyline run is pending at the Z, so the closing line used to be
+    // dropped outright and the contour imported with a gap.
+    const ents = parse(`<path d="M0,0 C5,5 5,5 10,10 C20,20 20,20 30,30 Z"/>`);
+    const line = onlyLine(ents.filter((e) => e instanceof LineEntity));
+    expect(xy(line.a)).toEqual([30, 70]);
+    expect(xy(line.b)).toEqual([0, 100]);
+  });
+
+  it("drops the return-to-start leg most exporters write before Z", () => {
+    // `L0,0 Z` — the closing leg spelled out, then Z on top of it. Every path in
+    // the logo that prompted this is shaped this way; keeping both leaves a
+    // zero-length segment in the contour.
+    const ents = parse(`<path d="M0,0 L10,0 L10,10 L0,0 Z"/>`);
+    const poly = ents[0] as PolylineEntity;
+    expect(poly.closed).toBe(true);
+    expect(poly.points).toHaveLength(3);
   });
 
   it("mirrors a curve to the mirror image of the untransformed curve", () => {

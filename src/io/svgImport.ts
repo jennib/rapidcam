@@ -14,8 +14,18 @@
  * <g> is recursed into. transform= is honoured on every one of them.
  * <ellipse> emits a warning and is skipped.
  *
- * Supported path commands: M/m, L/l, H/h, V/v, C/c, S/s, Q/q, T/t, Z/z
- * A/a (arc): current position is updated but the segment is skipped (warning).
+ * Supported path commands: M/m, L/l, H/h, V/v, C/c, S/s, Q/q, T/t, A/a, Z/z
+ *
+ * A/a lands as an ArcEntity only when it is circular AND the map is a
+ * similarity — the one case this model can hold exactly. A genuine ellipse, or
+ * a circle under a non-uniform scale or a skew, is flattened to a polyline
+ * instead; a degenerate arc becomes the straight line the spec calls for.
+ * See test/svgArcImport.test.ts, which drives all four.
+ *
+ * This paragraph used to say the segment was skipped with a warning, which was
+ * true until arcs were implemented and false for a long time after. It is the
+ * kind of line nothing reddens when it rots, so it is worth re-reading against
+ * the code rather than trusting.
  */
 
 import type { Vec2 } from "../core/vec2";
@@ -42,6 +52,19 @@ import {
 export type Mat = readonly [number, number, number, number, number, number];
 
 const IDENTITY: Mat = [1, 0, 0, 1, 0, 0];
+
+/**
+ * World mm below which Z's closing line back to the sub-path start is treated
+ * as already there. Far under any CAM tolerance, so the contour reads as closed
+ * either way; the point is to not litter the document with sub-nanometre lines
+ * when a curve lands on its own start with the usual float wobble.
+ */
+const CLOSE_EPS = 1e-6;
+
+/** True when two world-mm points are the same point as far as {@link CLOSE_EPS} cares. */
+function coincident(a: Vec2, b: Vec2): boolean {
+  return Math.hypot(a.x - b.x, a.y - b.y) <= CLOSE_EPS;
+}
 
 /** `outer ∘ inner` — inner applies to the point first. */
 function compose(outer: Mat, inner: Mat): Mat {
@@ -413,6 +436,13 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
   let curU: Vec2 = { x: 0, y: 0 }; // current pen (SVG user units)
   let cur: Vec2 = applyPt(sc.m, 0, 0); // the same point, in world mm
   let subStartU: Vec2 = { x: 0, y: 0 }; // last M position, user units (for Z)
+  /**
+   * Index into `entities` where the current sub-path began. If nothing has been
+   * flushed since the last M then the pending `polyPts` run IS the whole
+   * sub-path, which is the only case where Z may set the polyline's own
+   * `closed` flag — see the Z handler.
+   */
+  let subStartIdx = 0;
   let lastCubicCtrl: Vec2 | null = null; // last cubic p2, world (for S)
   let lastQuadCtrl: Vec2 | null = null; // last quadratic q1, world (for T)
   let polyPts: Vec2[] = []; // pending line points, world
@@ -435,6 +465,15 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
   }
 
   function flushPoly(closed: boolean): void {
+    // A closed polyline already joins its last point to its first, so a trailing
+    // point sitting on the first one is a zero-length segment. Most exporters
+    // write the return-to-start leg explicitly and then add `z` on top of it —
+    // every path in the logo that prompted this does — so this is the common
+    // case, not a corner one.
+    if (closed) {
+      while (polyPts.length > 2 && coincident(polyPts[polyPts.length - 1], polyPts[0]))
+        polyPts.pop();
+    }
     if (polyPts.length < 2) {
       polyPts = [];
       return;
@@ -483,6 +522,7 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           flushPoly(false);
           pen(target(ns, 0, rel));
           subStartU = { ...curU };
+          subStartIdx = entities.length;
           lastCubicCtrl = null;
           lastQuadCtrl = null;
           effectiveCmd = "L"; // subsequent pairs are implicit L
@@ -619,9 +659,31 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           break;
         }
         case "Z": {
-          if (polyPts.length > 0) {
-            polyPts.push(mapU(subStartU));
+          // Z closes the SUB-PATH, which is not the same thing as closing the
+          // polyline run that happens to be pending.
+          //
+          // A run is only a fragment of its sub-path as soon as one curve or
+          // arc has been flushed ahead of it, and `closed` on a fragment means
+          // "join my last point back to MY first" — a chord straight across the
+          // glyph. An imported logo came in with 58 of them, one slashed
+          // through every letter that mixed a curve with a straight.
+          const startW = mapU(subStartU);
+          if (entities.length === subStartIdx && polyPts.length > 0) {
+            // Nothing flushed since M: this run is the whole sub-path, so it can
+            // carry the closure itself. Appending the start point as well would
+            // leave a zero-length final segment (30 more of them in that logo).
             flushPoly(true);
+          } else {
+            // Otherwise Z is what it says on the tin: a straight line back to
+            // the sub-path start, appended to an OPEN run. A sub-path made only
+            // of curves has no pending run at all, and still needs that line
+            // whenever the last curve did not land on the start — without it the
+            // contour imports with a gap, which no offset or pocket can use.
+            if (!coincident(cur, startW)) {
+              ensurePoly();
+              polyPts.push(startW);
+            }
+            flushPoly(false);
           }
           pen(subStartU);
           lastCubicCtrl = null;
