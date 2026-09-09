@@ -98,6 +98,45 @@ describe("vercel.json", () => {
     }
   });
 
+  /**
+   * `/:path*` does NOT match the root on Vercel. This was measured, not
+   * assumed: with the rule live, `rapidcam.app/foo` returned 308 while
+   * `rapidcam.app/` returned 200 — cache-busted and with `Cache-Control:
+   * no-cache`, so it was the rule and not a stale edge response.
+   *
+   * That is the worst path to miss. A share link is `<host>/#d=<design>`, and a
+   * fragment is never sent to the server, so EVERY share link is a request for
+   * `/`. Missing it left the app serving from the old origin — the two-origin
+   * storage split that these redirects exist to prevent.
+   *
+   * So a host that redirects its paths must also redirect its root, explicitly.
+   */
+  it("every redirected host also redirects its own root", () => {
+    const hostOf = (r: Record<string, unknown>) =>
+      ((r.has as { type: string; value: string }[] | undefined) ?? [])
+        .filter((h) => h.type === "host")
+        .map((h) => h.value)
+        .join("|");
+
+    const redirects = cfg.redirects ?? [];
+    const wildcardHosts = new Set(
+      redirects
+        .filter((r) => typeof r.source === "string" && (r.source as string).includes(":path"))
+        .map(hostOf)
+        .filter(Boolean),
+    );
+    const rootHosts = new Set(redirects.filter((r) => r.source === "/").map(hostOf).filter(Boolean));
+
+    expect(wildcardHosts.size, "no wildcard host rules found — did redirects change?")
+      .toBeGreaterThan(0);
+    for (const host of wildcardHosts) {
+      expect(
+        rootHosts.has(host),
+        `${host} redirects its paths but not "/" — every share link is a request for "/"`,
+      ).toBe(true);
+    }
+  });
+
   it("the old domain's redirect is permanent, and the apex's is not", () => {
     const byHost = (needle: string) =>
       (cfg.redirects ?? []).filter((r) =>
