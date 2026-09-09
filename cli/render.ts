@@ -43,7 +43,7 @@ export async function startRenderHost(
   const page = await browser.newPage({ viewport: size });
   // Pre-answer the analytics consent banner so no overlay crosses the canvas.
   await page.addInitScript(() => {
-    localStorage.setItem("rapidcam_analytics_consent", "denied");
+    localStorage.setItem("rcam:analytics-consent", "denied");
   });
   await page.goto(url);
   await page.waitForFunction(() => window.__app !== undefined);

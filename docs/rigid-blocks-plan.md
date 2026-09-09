@@ -410,7 +410,7 @@ file in the flat shape.
 
 Written 2026-08-28 before any code, per §13. The conventions below were taken
 from AutoCAD (`BEDIT` / `REFEDIT` / `EXPLODE`), Fusion component activation, and
-SolidWorks blocks; where they agree, RapidCAM does what they do.
+SolidWorks blocks; where they agree, rcam does what they do.
 
 ### 14.1 The shape: a forest of blocks over world-space members
 
@@ -546,7 +546,7 @@ and no green test would show it.
 ### 14.6 Explode goes down one level
 
 AutoCAD's `EXPLODE` on a nested block yields the child *block references*, not
-loose geometry; you explode again to go deeper. RapidCAM matches: exploding block
+loose geometry; you explode again to go deeper. rcam matches: exploding block
 `P` deletes `P`'s group record, leaves `P`'s direct entities loose, and promotes
 `P`'s child blocks to top level (clearing their `parentGroupId`). They stay
 blocks. "Remove from Block" likewise detaches a fully-selected child block from

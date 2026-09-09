@@ -39,7 +39,7 @@ export class TopBar {
 
   private build(): void {
     const brand = el("div", "brand");
-    brand.innerHTML = '<img src="/rapidcam-logo.svg" height="32" alt="RapidCAM">';
+    brand.innerHTML = '<img src="/rcam-logo.svg" height="32" alt="rcam">';
     this.host.appendChild(brand);
 
     new FileMenu(this.host, this.cb.file);

@@ -1,0 +1,260 @@
+import { IDBFactory } from "fake-indexeddb";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { StorageKeys } from "../src/core/storageKeys";
+import { LegacyStorageKeys, migrateLegacyStorage } from "../src/core/storageMigration";
+
+/**
+ * Drives the rcam rename's storage migration.
+ *
+ * The rename moved every localStorage key off four inconsistent `rapidcam*`
+ * prefixes onto one `rcam:` prefix, and renamed the IndexedDB database. Both
+ * are addresses of REAL users' saved data: get one wrong and the app does not
+ * error, it just behaves as though that user had never configured anything —
+ * no tool library, no laser recipes, no machine profile, no autosave draft.
+ * There is no exception to catch and nothing on screen to explain it, so the
+ * only place a mistake here can surface is this file.
+ */
+
+function fakeLocalStorage(seed: Record<string, string> = {}): Storage {
+  const store = new Map<string, string>(Object.entries(seed));
+  return {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+    },
+    removeItem: (k: string) => {
+      store.delete(k);
+    },
+    clear: () => store.clear(),
+    key: (i: number) => [...store.keys()][i] ?? null,
+    get length() {
+      return store.size;
+    },
+  } as unknown as Storage;
+}
+
+describe("the migration table covers the registry", () => {
+  /**
+   * The drift guard. `LegacyStorageKeys` restates every new key name, because
+   * the old names are data that cannot be derived from anything. That
+   * duplication is the failure mode this repo sees most, so it is pinned rather
+   * than trusted: add a key to the registry without a migration route, or
+   * mistype one here, and this reddens.
+   */
+  test("every StorageKeys value is the target of exactly one legacy pair", () => {
+    const targets = LegacyStorageKeys.map(([, current]) => current);
+    for (const [name, value] of Object.entries(StorageKeys)) {
+      const hits = targets.filter((t) => t === value);
+      expect(hits, `StorageKeys.${name} (${value}) has no migration route`).toHaveLength(1);
+    }
+  });
+
+  test("no legacy pair points at a key the registry no longer has", () => {
+    const known = new Set<string>(Object.values(StorageKeys));
+    for (const [legacy, current] of LegacyStorageKeys) {
+      expect(known.has(current), `${legacy} migrates to ${current}, not a StorageKey`).toBe(true);
+    }
+  });
+
+  test("no two legacy keys collide on one destination, and none is its own source", () => {
+    const seen = new Set<string>();
+    for (const [legacy, current] of LegacyStorageKeys) {
+      expect(seen.has(legacy), `${legacy} appears twice as a source`).toBe(false);
+      seen.add(legacy);
+      // A pair that moves a key onto itself is a typo that would silently do
+      // nothing; every real pair renames.
+      expect(legacy).not.toBe(current);
+    }
+  });
+
+  test("every current key uses the single rcam: prefix the rename standardised on", () => {
+    for (const [name, value] of Object.entries(StorageKeys)) {
+      expect(value, `StorageKeys.${name}`).toMatch(/^rcam:/);
+    }
+  });
+
+  /**
+   * Positive control for the three assertions above. They are all shaped
+   * "nothing is wrong", which is exactly the shape that passes when the thing
+   * being checked is empty or misspelled — so prove the table is non-empty and
+   * really does hold the historical names, not a set of new-name pairs.
+   */
+  test("the table is populated and really does carry the pre-rename names", () => {
+    expect(LegacyStorageKeys.length).toBe(Object.keys(StorageKeys).length);
+    const sources = LegacyStorageKeys.map(([legacy]) => legacy);
+    expect(sources).toContain("rapidcam_analytics_consent");
+    expect(sources).toContain("rapidcam-tool-library");
+    expect(sources).toContain("rapidcam.senderApp");
+    expect(sources).toContain("rcam-recents");
+  });
+});
+
+describe("migrateLegacyStorage", () => {
+  test("moves a real machine profile across, value intact", () => {
+    const s = fakeLocalStorage({
+      "rapidcam:machine:postMill": "grbl",
+      "rapidcam:machine:bed": "1200x1200",
+      "rapidcam-tool-library": '[{"id":"t1","diameter":6}]',
+    });
+    expect(migrateLegacyStorage(s)).toBe(3);
+    expect(s.getItem(StorageKeys.postMill)).toBe("grbl");
+    expect(s.getItem(StorageKeys.machineBed)).toBe("1200x1200");
+    expect(s.getItem(StorageKeys.toolLibrary)).toBe('[{"id":"t1","diameter":6}]');
+  });
+
+  test("copies rather than moves, so a rollback still finds the old data", () => {
+    const s = fakeLocalStorage({ "rapidcam:laser-presets": '{"ply":{"power":80}}' });
+    migrateLegacyStorage(s);
+    expect(s.getItem("rapidcam:laser-presets")).toBe('{"ply":{"power":80}}');
+  });
+
+  test("never overwrites a value already at the new address", () => {
+    const s = fakeLocalStorage({
+      "rapidcam:machine:bed": "300x300",
+      [StorageKeys.machineBed]: "1200x1200",
+    });
+    expect(migrateLegacyStorage(s)).toBe(0);
+    expect(s.getItem(StorageKeys.machineBed)).toBe("1200x1200");
+  });
+
+  test("is idempotent — a second run moves nothing and changes nothing", () => {
+    const s = fakeLocalStorage({ "rapidcam:machine:bed": "600x400" });
+    expect(migrateLegacyStorage(s)).toBe(1);
+    expect(migrateLegacyStorage(s)).toBe(0);
+    expect(s.getItem(StorageKeys.machineBed)).toBe("600x400");
+  });
+
+  test("a user who changed a setting after migrating keeps the change", () => {
+    const s = fakeLocalStorage({ "rapidcam:machine:bed": "300x300" });
+    migrateLegacyStorage(s);
+    s.setItem(StorageKeys.machineBed, "1200x1200");
+    // A later boot must not stamp the stale legacy value back over it.
+    migrateLegacyStorage(s);
+    expect(s.getItem(StorageKeys.machineBed)).toBe("1200x1200");
+  });
+
+  test("a brand-new user migrates nothing and gets no spurious keys", () => {
+    const s = fakeLocalStorage();
+    expect(migrateLegacyStorage(s)).toBe(0);
+    expect(s.length).toBe(0);
+  });
+
+  /**
+   * A denied analytics consent that fails to migrate does not read as "denied"
+   * — it reads as "never asked", which re-opens a question the user already
+   * answered no to. That is the one migrated key where a miss is a privacy
+   * regression rather than an inconvenience, so it gets its own test.
+   */
+  test("a DENIED analytics consent survives, rather than reverting to never-asked", () => {
+    const s = fakeLocalStorage({ rapidcam_analytics_consent: "denied" });
+    migrateLegacyStorage(s);
+    expect(s.getItem(StorageKeys.analyticsConsent)).toBe("denied");
+  });
+
+  test("does not throw when storage rejects a write, and still migrates the rest", () => {
+    const s = fakeLocalStorage({
+      "rapidcam:machine:bed": "600x400",
+      "rapidcam:machine:postMill": "grbl",
+    });
+    const real = s.setItem.bind(s);
+    let thrown = false;
+    s.setItem = (k: string, v: string) => {
+      if (!thrown) {
+        thrown = true;
+        throw new DOMException("QuotaExceededError");
+      }
+      real(k, v);
+    };
+    expect(() => migrateLegacyStorage(s)).not.toThrow();
+    expect(thrown).toBe(true);
+    // Which of the two throws depends on table order, so assert the property
+    // that matters rather than a specific key: one write failed, and the loop
+    // carried on to complete the other instead of abandoning the rest.
+    const landed = [StorageKeys.postMill, StorageKeys.machineBed].filter(
+      (k) => s.getItem(k) !== null,
+    );
+    expect(landed).toHaveLength(1);
+  });
+});
+
+describe("the IndexedDB half", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubGlobal("indexedDB", new IDBFactory());
+  });
+
+  /** Seed a pre-rename `rapidcam` database with the two stores and some rows. */
+  function seedLegacyDb(rows: Record<string, Record<string, unknown>>): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open("rapidcam", 2);
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore("drafts");
+        req.result.createObjectStore("recents");
+      };
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction(["drafts", "recents"], "readwrite");
+        for (const [store, entries] of Object.entries(rows)) {
+          for (const [k, v] of Object.entries(entries)) tx.objectStore(store).put(v, k);
+        }
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      };
+    });
+  }
+
+  test("the first open of rcam carries the legacy drafts and recents across", async () => {
+    await seedLegacyDb({
+      drafts: { current: { name: "widget", data: { entities: [1, 2, 3] } } },
+      recents: { "a.rcam": { name: "a.rcam" }, "b.rcam": { name: "b.rcam" } },
+    });
+    const { openDb, idbGet, idbKeys, STORE_DRAFTS, STORE_RECENTS } = await import("../src/io/idb");
+    const db = await openDb();
+    expect(db).not.toBeNull();
+    const draft = await idbGet<{ name: string }>(db!, STORE_DRAFTS, "current");
+    expect(draft?.name).toBe("widget");
+    expect((await idbKeys(db!, STORE_RECENTS)).sort()).toEqual(["a.rcam", "b.rcam"]);
+  });
+
+  test("the legacy database is left intact, so a rollback still has its cache", async () => {
+    await seedLegacyDb({ drafts: { current: { name: "widget" } }, recents: {} });
+    const { openDb } = await import("../src/io/idb");
+    await openDb();
+    const still = await new Promise<unknown>((resolve) => {
+      const req = indexedDB.open("rapidcam");
+      req.onsuccess = () => {
+        const tx = req.result.transaction("drafts", "readonly");
+        const g = tx.objectStore("drafts").get("current");
+        g.onsuccess = () => {
+          req.result.close();
+          resolve(g.result);
+        };
+      };
+    });
+    expect((still as { name: string }).name).toBe("widget");
+  });
+
+  test("a second open does not re-copy over what the user has since changed", async () => {
+    await seedLegacyDb({ drafts: { current: { name: "old" } }, recents: {} });
+    const { openDb, idbPut, idbGet, STORE_DRAFTS } = await import("../src/io/idb");
+    const first = await openDb();
+    await idbPut(first!, STORE_DRAFTS, "current", { name: "new" });
+    first!.close();
+    const second = await openDb();
+    const draft = await idbGet<{ name: string }>(second!, STORE_DRAFTS, "current");
+    expect(draft?.name).toBe("new");
+  });
+
+  test("a brand-new user opens cleanly and is left no empty legacy database", async () => {
+    const { openDb, idbKeys, STORE_DRAFTS } = await import("../src/io/idb");
+    const db = await openDb();
+    expect(db).not.toBeNull();
+    expect(await idbKeys(db!, STORE_DRAFTS)).toEqual([]);
+    const names = (await indexedDB.databases()).map((d) => d.name);
+    expect(names).not.toContain("rapidcam");
+  });
+});

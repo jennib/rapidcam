@@ -2,6 +2,7 @@ import "./style.css";
 import { installErrorCapture, showConsentBannerIfNeeded } from "./analytics";
 import { App } from "./app";
 import { installLongTaskWatch, longTasks } from "./core/longTasks";
+import { migrateLegacyStorage } from "./core/storageMigration";
 import { syncColorsFromTheme } from "./view/colors";
 import { initTooltips } from "./ui/tooltip";
 
@@ -39,10 +40,10 @@ function showMobileWarning(): boolean {
   overlay.className = "mobile-warning";
   overlay.innerHTML = `
     <div class="mobile-warning-card">
-      <img src="/rapidcam-logo.svg" alt="RapidCAM" class="mobile-warning-logo" />
-      <h1 class="mobile-warning-title">RapidCAM</h1>
+      <img src="/rcam-logo.svg" alt="rcam" class="mobile-warning-logo" />
+      <h1 class="mobile-warning-title">rcam</h1>
       <p class="mobile-warning-body">
-        RapidCAM is a precision CAD/CAM tool designed for desktop use.
+        rcam is a precision CAD/CAM tool designed for desktop use.
         It requires a keyboard, mouse, and a screen at least 1024&nbsp;px wide
         to use effectively.
       </p>
@@ -102,7 +103,7 @@ function bootApp(): void {
     !webglHost ||
     !splitDivider
   ) {
-    throw new Error("RapidCAM: required DOM elements are missing");
+    throw new Error("rcam: required DOM elements are missing");
   }
 
   const app = new App(canvas, {
@@ -131,6 +132,18 @@ function bootApp(): void {
     window.__longTasks = longTasks;
   }
 }
+
+// FIRST, ahead of every other statement here: move the rcam rename's legacy
+// localStorage keys to their new addresses. Nothing in this module's imports
+// reads storage at import time, so this is genuinely the earliest read.
+//
+// The ordering against `installErrorCapture` below is load-bearing, not
+// stylistic. Analytics consent is one of the migrated keys, and consent is
+// three-state: granted, denied, and never-asked. Reading it before the move
+// would find the new address empty and treat a user who had already answered as
+// never-asked — re-prompting someone who granted, and, far worse, quietly
+// reopening the question for someone who DENIED.
+migrateLegacyStorage();
 
 // Before anything runs, so a failure during App construction or draft restore is
 // reported too. Consent-gated internally — installing early captures nothing on

@@ -4,7 +4,7 @@
  *
  * A `.rcam` can carry one two ways: hand-authored or AI-authored with a typo in
  * `type` (File → Open does not validate against the schema — that check lives
- * on the AI-assistant path), or written by a later RapidCAM. Either is ordinary.
+ * on the AI-assistant path), or written by a later rcam. Either is ordinary.
  *
  * What used to happen: `dimensionMeasure`'s switch had no default, so it fell
  * off the end and returned `undefined`. `dimensionResiduals` guarded only

@@ -535,7 +535,7 @@ export function checkRcamText(text: string, validateSchema?: SchemaValidator): A
     issues.push({
       severity: "error",
       check: "load",
-      message: `RapidCAM could not load the file: ${(e as Error).message}`,
+      message: `rcam could not load the file: ${(e as Error).message}`,
     });
     return { file, doc: null, issues, ok: false };
   }
@@ -605,11 +605,11 @@ export function buildErrorReport(result: AiCheckResult, name = "pasted file"): s
   const errors = allErrors.slice(0, MAX_ERRORS);
   const warnings = dedup.filter((i) => i.severity === "warning");
   const lines: string[] = [];
-  lines.push(`# RapidCAM import report — ${name}`);
+  lines.push(`# rcam import report — ${name}`);
   lines.push("");
   lines.push(
     allErrors.length
-      ? `The .rcam file failed ${allErrors.length} check${allErrors.length === 1 ? "" : "s"} in RapidCAM. Fix every issue below and reply with the complete corrected file as a single JSON code block.`
+      ? `The .rcam file failed ${allErrors.length} check${allErrors.length === 1 ? "" : "s"} in rcam. Fix every issue below and reply with the complete corrected file as a single JSON code block.`
       : "The .rcam file imported, with warnings worth reviewing.",
   );
   if (errors.length) {
@@ -625,7 +625,7 @@ export function buildErrorReport(result: AiCheckResult, name = "pasted file"): s
   }
   lines.push(
     "",
-    "Reference: format guide https://rapidcam.app/docs/rcam-format-v3.md — schema https://rapidcam.app/schema/rcam-v3.schema.json",
+    "Reference: format guide https://rcamhub.com/docs/rcam-format-v3.md — schema https://rcamhub.com/schema/rcam-v3.schema.json",
   );
   return lines.join("\n");
 }

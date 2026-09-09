@@ -608,7 +608,7 @@ export function regenerateStockPlacedFeatures(
 /**
  * Reconcile features right after a file loads: regenerate any feature whose
  * expression-driven params no longer match the loaded params (the classic
- * hand- or AI-authored mismatch, or a variable edited outside RapidCAM).
+ * hand- or AI-authored mismatch, or a variable edited outside rcam).
  * Well-formed files are untouched (mirrors
  * {@link ../model/patternEngine.reconcileLoadedPatterns}).
  */

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { StorageKeys } from "../src/core/storageKeys";
 
 /**
  * Covers exception capture, which is consent-gated on exactly the same terms as
@@ -41,7 +42,7 @@ function fakeLocalStorage(): Storage {
   } as unknown as Storage;
 }
 
-const CONSENT = "rapidcam_analytics_consent";
+const CONSENT = StorageKeys.analyticsConsent;
 
 beforeEach(() => {
   vi.resetModules();

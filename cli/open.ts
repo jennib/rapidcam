@@ -1,5 +1,5 @@
 /**
- * `rapidcam open` — deliver a .rcam design into the user's browser.
+ * `rcam open` — deliver a .rcam design into the user's browser.
  *
  * The design is encoded into a share-link URL (the app's own `#d=` format:
  * gzip + base64url in the fragment, so it never touches a server) and the
@@ -24,7 +24,7 @@ import { shareUrlForFile } from "../src/io/shareLink";
 export const MAX_OPEN_URL = 500_000;
 
 /** Encode .rcam text into an app share URL against `base`. Throws when too large. */
-export async function buildOpenUrl(text: string, base = "https://rapidcam.app/"): Promise<string> {
+export async function buildOpenUrl(text: string, base = "https://app.rcamhub.com/"): Promise<string> {
   const url = await shareUrlForFile(parseRcam(text), base);
   if (url.length > MAX_OPEN_URL) {
     throw new Error(
@@ -41,12 +41,12 @@ export async function buildOpenUrl(text: string, base = "https://rapidcam.app/")
  * exact page the launcher uses.)
  */
 export function writeRedirectPage(url: string): string {
-  const page = join(mkdtempSync(join(tmpdir(), "rapidcam-open-")), "open.html");
+  const page = join(mkdtempSync(join(tmpdir(), "rcam-open-")), "open.html");
   // The URL is JSON-escaped into the script; base64url payloads cannot
   // contain "</script>" so the tag cannot be broken out of.
   writeFileSync(
     page,
-    `<!doctype html><meta charset="utf-8"><title>Opening RapidCAM…</title>` +
+    `<!doctype html><meta charset="utf-8"><title>Opening rcam…</title>` +
       `<script>location.replace(${JSON.stringify(url)});</script>`,
   );
   return page;

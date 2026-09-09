@@ -22,18 +22,18 @@ export function llmsFullText(): string {
     `\n\n${"=".repeat(78)}\nSECTION: ${title}\nCanonical URL: ${url}\n${"=".repeat(78)}\n\n`;
   return (
     read("public/llms.txt") +
-    banner(".rcam format guide", "https://rapidcam.app/docs/rcam-format-v3.md") +
+    banner(".rcam format guide", "https://rcamhub.com/docs/rcam-format-v3.md") +
     read("docs/rcam-format-v3.md") +
     banner(
       ".rcam JSON Schema (draft 2020-12)",
-      "https://rapidcam.app/schema/rcam-v3.schema.json",
+      "https://rcamhub.com/schema/rcam-v3.schema.json",
     ) +
     "```json\n" +
     read("public/schema/rcam-v3.schema.json") +
     "\n```" +
-    banner("AI integration guide", "https://rapidcam.app/docs/ai-integration.md") +
+    banner("AI integration guide", "https://rcamhub.com/docs/ai-integration.md") +
     read("docs/ai-integration.md") +
-    banner("Version control guide", "https://rapidcam.app/docs/version-control.md") +
+    banner("Version control guide", "https://rcamhub.com/docs/version-control.md") +
     read("docs/version-control.md") +
     "\n"
   );
@@ -82,7 +82,7 @@ function aiDocsPlugin(): Plugin {
     ];
   }
   return {
-    name: "rapidcam-ai-docs",
+    name: "rcam-ai-docs",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = req.url ?? "";

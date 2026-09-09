@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { StorageKeys } from "../src/core/storageKeys";
 
 /**
  * Guards the privacy invariant that session replay (canvas-pixel capture) is a
@@ -35,8 +36,8 @@ function fakeLocalStorage(): Storage {
   } as unknown as Storage;
 }
 
-const CONSENT = "rapidcam_analytics_consent";
-const REPLAY = "rapidcam_analytics_replay_consent";
+const CONSENT = StorageKeys.analyticsConsent;
+const REPLAY = StorageKeys.analyticsReplayConsent;
 
 beforeEach(() => {
   vi.resetModules();

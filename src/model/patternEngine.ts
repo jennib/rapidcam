@@ -351,7 +351,7 @@ function expectedStepCount(doc: CADDocument, pat: PatternDef, resolved: PatternS
  * Reconcile patterns right after a file loads: if a pattern's stored
  * `instanceIds` don't match the count its (expression-driven) params resolve to —
  * the classic hand- or AI-authored mismatch — regenerate it so the document is
- * self-consistent. Well-formed files (RapidCAM's own output) are untouched: the
+ * self-consistent. Well-formed files (rcam's own output) are untouched: the
  * count already matches, so nothing regenerates. Source staleness is NOT checked
  * here (geometry loads as-saved), preserving any deliberately positioned copies.
  */

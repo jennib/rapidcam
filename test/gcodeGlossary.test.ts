@@ -2,7 +2,7 @@
  * Drift guard for cam/gcodeGlossary, plus behaviour tests for the block checks.
  *
  * The guard is the reason this file exists. The glossary is a table of facts
- * about what RapidCAM's generators emit, written by hand beside generators that
+ * about what rcam's generators emit, written by hand beside generators that
  * change — precisely the shape of defect this codebase keeps producing (one fact
  * written twice, nothing making the copies agree). So rather than trusting the
  * `emitted` flags, this posts REAL programs through every post-processor the app
@@ -352,7 +352,7 @@ describe("annotate", () => {
   test("an unknown code says so rather than guessing", () => {
     const line = annotate("G76 P1", "grbl")[0];
     expect(line.status).toBe("unknown");
-    expect(line.note).toMatch(/not in RapidCAM's reference/i);
+    expect(line.note).toMatch(/not in rcam's reference/i);
   });
 });
 

@@ -338,7 +338,7 @@ export function repairBlockTree(host: GroupHost & Partial<DefinitionHost>): stri
 /**
  * True when inserting an instance of `childDefId` into `parentDefId` would make
  * a definition contain itself. AutoCAD refuses such an insert outright; so does
- * RapidCAM, at insert as well as at load (plan §14.1).
+ * rcam, at insert as well as at load (plan §14.1).
  */
 export function wouldCycle(host: DefinitionHost, parentDefId: string, childDefId: string): boolean {
   if (parentDefId === childDefId) return true;

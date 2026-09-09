@@ -1,33 +1,33 @@
-# RapidCAM
+# rcam
 
-> RapidCAM (https://rapidcam.app) is a browser-based parametric 2D CAD +
+> rcam (https://rcamhub.com) is a browser-based parametric 2D CAD +
 > CAM application for CNC mills, rotary (4th-axis) machines, and lasers. Its
 > project format, `.rcam`, is plain JSON with a published JSON Schema, and is
 > explicitly designed so that automated tools — including LLMs — can author
 > valid design files.
 
 **Can you only fetch a single URL?** Some AI tools cannot follow links found
-in a fetched page. Fetch [the single-file bundle](https://rapidcam.app/llms-full.txt)
+in a fetched page. Fetch [the single-file bundle](https://rcamhub.com/llms-full.txt)
 instead — this index plus the full format guide, the JSON Schema, and the AI
 integration guide, inlined as one plain-text document.
 
 ## File format (.rcam)
 
-- [Format guide](https://rapidcam.app/docs/rcam-format-v3.md): the human- and
+- [Format guide](https://rcamhub.com/docs/rcam-format-v3.md): the human- and
   AI-readable authoring guide — point-key vocabulary, constraint semantics,
   CAM operations, and gotchas the schema can't express
-- [JSON Schema, draft 2020-12](https://rapidcam.app/schema/rcam-v3.schema.json):
+- [JSON Schema, draft 2020-12](https://rcamhub.com/schema/rcam-v3.schema.json):
   the machine-readable contract (this URL is also the schema's `$id`)
-- [Examples index](https://rapidcam.app/examples/index.json): bundled golden
+- [Examples index](https://rcamhub.com/examples/index.json): bundled golden
   example projects, each validated against the schema on every commit; fetch
-  any listed file at `https://rapidcam.app/examples/<name>`
-- [AI integration guide](https://rapidcam.app/docs/ai-integration.md): every
-  way an AI can work with RapidCAM — the in-app assistant loop, this index,
+  any listed file at `https://rcamhub.com/examples/<name>`
+- [AI integration guide](https://rcamhub.com/docs/ai-integration.md): every
+  way an AI can work with rcam — the in-app assistant loop, this index,
   the headless CLI, and the MCP server — plus authoring tips
-- [Version control guide](https://rapidcam.app/docs/version-control.md): keeping
+- [Version control guide](https://rcamhub.com/docs/version-control.md): keeping
   `.rcam` files in git — why saving an unchanged design is byte-identical, and
   the merge driver that reconciles two edits by shape instead of by line
-  ([rapidcam-merge.mjs](https://rapidcam.app/rapidcam-merge.mjs), one
+  ([rcam-merge.mjs](https://rcamhub.com/rcam-merge.mjs), one
   dependency-free file run by `node`). Relevant when generating files that will
   be merged: mint ids the way the format guide describes, not with a counter.
 
@@ -124,7 +124,7 @@ integration guide, inlined as one plain-text document.
 - All lengths are millimetres and all angles are radians (CCW), regardless of
   the file's `displayUnit`. The world frame is Y-up.
 - You do not need exact coordinates: emit rough positions plus constraints and
-  dimensions, and RapidCAM's parametric solver snaps the geometry exact.
+  dimensions, and rcam's parametric solver snaps the geometry exact.
 - A **rounded, coved or chamfered rectangle is still a `rectangle`** — give it
   `cornerRadii` (one radius per corner, `bl` `br` `tr` `tl`) and `cornerType`
   (`"round"` | `"inverted"` | `"chamfer"`). Do not tessellate one into a
@@ -162,9 +162,9 @@ integration guide, inlined as one plain-text document.
 
 - Declare `"version": 3` and validate your output against the schema before
   presenting it to a user.
-- Opening a file in RapidCAM reports schema, solver, and CAM lint problems;
+- Opening a file in rcam reports schema, solver, and CAM lint problems;
   iterate on that feedback rather than aiming for a perfect first attempt.
-- Agents on the user's machine with a RapidCAM checkout can run those same
+- Agents on the user's machine with a rcam checkout can run those same
   checks headlessly (CLI: `npm run cli -- validate|post|render|open|decode`)
   or as MCP tools (`npm run mcp`), including `open` — which delivers a
   validated design straight into the user's browser via a share-link URL —

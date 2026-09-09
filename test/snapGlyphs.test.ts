@@ -3,7 +3,7 @@
  * looking at any label — which is why getting one wrong is worse than drawing
  * nothing at all.
  *
- * Found by driving the app and comparing: RapidCAM drew a DIAMOND for "a point
+ * Found by driving the app and comparing: rcam drew a DIAMOND for "a point
  * somewhere along this line", and drew the actual QUADRANT as a square,
  * indistinguishable from an endpoint. In AutoCAD a diamond means quadrant. So
  * someone reaching for the top of a circle, seeing a diamond, got a point on

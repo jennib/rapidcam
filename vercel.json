@@ -1,6 +1,26 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
+  "redirects": [
+    {
+      "//": "The old domain. Everything on rapidcam.app moves to the app subdomain, path intact. Share links carry their design in the URL FRAGMENT, and a browser re-applies the fragment to a redirect target that has none of its own — so every link ever copied keeps working, provided rapidcam.app stays pointed at this project.",
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?rapidcam\\.app"
+        }
+      ],
+      "destination": "https://app.rcamhub.com/:path*",
+      "permanent": true
+    },
+    {
+      "//": "The git merge driver was published under the old name, and people have a `git config merge.rcam.driver` line pointing at a file they downloaded from this path. Renaming the build output without this would 404 them.",
+      "source": "/rapidcam-merge.mjs",
+      "destination": "/rcam-merge.mjs",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/assets/(.*)",
@@ -60,7 +80,7 @@
       ]
     },
     {
-      "source": "/rapidcam-merge.mjs",
+      "source": "/rcam-merge.mjs",
       "headers": [
         {
           "key": "Cache-Control",

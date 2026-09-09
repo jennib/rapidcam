@@ -783,7 +783,7 @@ export function generateLaserGCode(
   if (md.notes?.trim()) metaLines.push(`; Notes: ${md.notes.trim().replace(/\r?\n/g, " ")}`);
 
   const lines: string[] = [
-    "; RapidCAM generated G-code - https://rapidcam.app",
+    "; rcam generated G-code - https://rcamhub.com",
     ...metaLines,
     `; Laser post-processor: ${post.name}`,
     `; ${ops.length} toolpath${ops.length !== 1 ? "s" : ""}`,

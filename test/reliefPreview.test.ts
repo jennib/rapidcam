@@ -198,7 +198,7 @@ function rampCarve(stockT: number, depth: number) {
 }
 
 test("relief preview: a carve deeper than the stock CLIPS at the table, it does not rescale", () => {
-  const deep = rampCarve(10, 19); // 19mm model, RapidCAM's default 10mm blank
+  const deep = rampCarve(10, 19); // 19mm model, rcam's default 10mm blank
   const room = rampCarve(25, 19); // the same model with stock to spare
 
   // Wherever the model fits in the blank, the two carves are the SAME surface.

@@ -1,7 +1,7 @@
 /**
  * Tripwire for the product's positioning claims.
  *
- * RapidCAM is closed source (see LICENSE) and is no longer described as free.
+ * rcam is closed source (see LICENSE) and is no longer described as free.
  * Both claims had been spread across marketing copy, the shipped UI and even
  * the pixels of the social card, so removing them once is not the same as
  * keeping them gone — "free, open-source, browser-based CAD/CAM" is exactly the
@@ -31,12 +31,17 @@ const read = (rel: string) => readFileSync(join(repoRoot, rel), "utf8");
  */
 const SURFACES: ReadonlyArray<{ path: string; marker: string }> = [
   { path: "index.html", marker: "<title>" },
-  { path: "public/llms.txt", marker: "rapidcam.app" },
+  { path: "public/llms.txt", marker: "rcamhub.com" },
   { path: "src/ui/shareDialog.ts", marker: "SHARE_TITLE" },
   { path: "src/ui/aboutDialog.ts", marker: "about-version" },
   { path: "src/ui/welcomeScreen.ts", marker: "welcome" },
   { path: "src/docs/helpContent.ts", marker: "Fully constrained" },
-  { path: "README.md", marker: "# RapidCAM" },
+  { path: "README.md", marker: "# rcam" },
+  // The social card's words are PIXELS in the shipped .png, so they cannot be
+  // read back out. Its generator is the only text form they have — which is
+  // the point: the card carried a retired "free, open-source" claim for a
+  // while precisely because no check could see inside it.
+  { path: "scripts/build-og-card.ts", marker: "const COPY" },
 ];
 
 /** Phrases that assert the project is open source. No legitimate use here. */
@@ -52,7 +57,7 @@ const SOURCE_CLAIMS: readonly RegExp[] = [
 
 /**
  * The technical senses of `free` that are NOT price claims. Each is a phrase,
- * not the bare word, so a new "RapidCAM is free" cannot hide behind one.
+ * not the bare word, so a new "rcam is free" cannot hide behind one.
  */
 const ALLOWED_FREE: readonly RegExp[] = [
   /\bfree DOFs?\b/i, // solver vocabulary
@@ -84,7 +89,7 @@ function sourceClaims(text: string): string[] {
 
 describe("positioning claims", () => {
   it("reads every surface it claims to check", () => {
-    expect(SURFACES).toHaveLength(7);
+    expect(SURFACES).toHaveLength(8);
     for (const { path, marker } of SURFACES) {
       const text = read(path);
       expect(text.length, `${path} is empty`).toBeGreaterThan(200);
@@ -92,11 +97,11 @@ describe("positioning claims", () => {
     }
   });
 
-  it.each(SURFACES.map((s) => s.path))("%s does not claim RapidCAM is open source", (path) => {
+  it.each(SURFACES.map((s) => s.path))("%s does not claim rcam is open source", (path) => {
     expect(sourceClaims(read(path))).toEqual([]);
   });
 
-  it.each(SURFACES.map((s) => s.path))("%s does not claim RapidCAM is free", (path) => {
+  it.each(SURFACES.map((s) => s.path))("%s does not claim rcam is free", (path) => {
     // A failure here is a decision, not a typo: if the new `free` is solver or
     // CAM vocabulary, add the PHRASE to ALLOWED_FREE. If it is about price, it
     // does not belong on a user-facing surface at all.
@@ -127,7 +132,7 @@ describe("positioning claims", () => {
  * 1200x630, so scrapers laid out a preview that never matched the artwork.
  */
 describe("the social card is the file index.html declares", () => {
-  const png = readFileSync(join(repoRoot, "public/rapidcam-og.png"));
+  const png = readFileSync(join(repoRoot, "public/rcam-og.png"));
   const indexHtml = read("index.html");
 
   const declared = (prop: "width" | "height"): number => {
@@ -160,7 +165,7 @@ describe("the detectors actually detect", () => {
   it.each([
     "**Open-source CAD/CAM for desktop CNC — right in your browser.**",
     "- **Open source** — AGPL-3.0, with a commercial license available.",
-    'content="RapidCAM — open-source CAD/CAM in the browser"',
+    'content="rcam — open-source CAD/CAM in the browser"',
     'this.externalItem("Source on GitHub", REPO_URL);',
     "This project is licensed under the GNU Affero General Public License v3.0.",
   ])("flags the source claim %#", (shipped) => {
@@ -168,10 +173,10 @@ describe("the detectors actually detect", () => {
   });
 
   it.each([
-    "RapidCAM — Free Browser-Based CAD/CAM for Desktop CNC",
-    "RapidCAM is a free, open-source CAD/CAM app that runs in your browser.",
+    "rcam — Free Browser-Based CAD/CAM for Desktop CNC",
+    "rcam is a free, open-source CAD/CAM app that runs in your browser.",
     "it's free, open-source, and runs in the browser. No install, no account:",
-    "> RapidCAM (https://rapidcam.app) is a free, browser-based parametric 2D CAD",
+    "> rcam (https://rcamhub.com) is a free, browser-based parametric 2D CAD",
   ])("flags the price claim %#", (shipped) => {
     expect(priceClaims(shipped).length).toBeGreaterThan(0);
   });

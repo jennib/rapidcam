@@ -70,7 +70,7 @@ function tileHeader(
   o: StitchGCodeOptions,
 ): string {
   return [
-    `; RapidCAM Stitch — ${name}`,
+    `; rcam Stitch — ${name}`,
     `; Tile column ${col + 1}/${plan.cols}, row ${row + 1}/${plan.rows} (bed ${o.tileW}×${o.tileH}mm)`,
     `; Local origin (X0 Y0) is this tile's lower-left corner — re-zero here after repositioning the stock`,
     "",

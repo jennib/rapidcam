@@ -54,7 +54,7 @@ describe("showError", () => {
   });
 
   it("is dismissed by its close button", () => {
-    showError("This RapidCAM share link is invalid or corrupted.");
+    showError("This rcam share link is invalid or corrupted.");
     const close = document.querySelector<HTMLButtonElement>(".error-notice-close");
     expect(close).not.toBeNull();
     close?.click();

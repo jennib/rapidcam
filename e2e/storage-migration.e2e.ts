@@ -1,0 +1,182 @@
+import { expect, test } from "@playwright/test";
+import { StorageKeys } from "../src/core/storageKeys";
+import { APP_URL, waitForApp } from "./appFixture";
+
+/**
+ * Drives the rcam rename's storage migration in a real browser.
+ *
+ * `test/storageMigration.test.ts` covers the logic, but it hands the migration
+ * a fake `Storage` object and a `fake-indexeddb`. Neither proves the thing that
+ * actually matters: that the migration is WIRED — that it runs on boot, against
+ * the real `localStorage` and the real IndexedDB, early enough to matter. A
+ * migration that is correct and never called looks exactly like a user whose
+ * settings vanished.
+ *
+ * Note this uses the plain `test`, not `appFixture`'s. That fixture seeds the
+ * NEW consent key before boot, which is precisely the value the migration is
+ * supposed to produce — using it here would mask the bug it exists to catch.
+ *
+ * The shape of each test is: load once (so the origin exists and the app has
+ * created its current-generation stores), plant a pre-rename browser state,
+ * reload, and assert the user's things came with them.
+ */
+
+/** The pre-rename addresses, spelled out — these are what is on real disks. */
+const LEGACY = {
+  consent: "rapidcam_analytics_consent",
+  bed: "rapidcam:machine:bed",
+  toolLibrary: "rapidcam-tool-library",
+  senderApp: "rapidcam.senderApp",
+  recents: "rcam-recents",
+} as const;
+
+test("a pre-rename machine profile survives the rename", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+
+  await page.evaluate((legacy) => {
+    localStorage.clear();
+    localStorage.setItem(legacy.consent, "denied");
+    localStorage.setItem(legacy.bed, "1200x1200");
+    localStorage.setItem(legacy.toolLibrary, '[{"id":"t1","diameter":6}]');
+    // The dotted prefix only these two ever used.
+    localStorage.setItem(legacy.senderApp, "gSender");
+    // This one was already `rcam`, just with the wrong separator.
+    localStorage.setItem(legacy.recents, "[]");
+  }, LEGACY);
+
+  await page.reload();
+  await waitForApp(page);
+
+  const after = await page.evaluate((keys) => {
+    const out: Record<string, string | null> = {};
+    for (const [name, key] of Object.entries(keys)) out[name] = localStorage.getItem(key);
+    return out;
+  }, StorageKeys as unknown as Record<string, string>);
+
+  expect(after.machineBed).toBe("1200x1200");
+  expect(after.toolLibrary).toBe('[{"id":"t1","diameter":6}]');
+  expect(after.senderApp).toBe("gSender");
+  expect(after.recents).toBe("[]");
+  expect(after.analyticsConsent).toBe("denied");
+});
+
+/**
+ * The privacy property, driven end to end rather than asserted about a string.
+ *
+ * A consent that fails to migrate does not read as "denied" — it reads as
+ * "never asked", and the app's response to "never asked" is to put the banner
+ * back up. So the real test is not what is in storage, it is whether a user who
+ * already said no gets asked again.
+ */
+test("a user who declined analytics before the rename is not asked again", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+
+  await page.evaluate((key) => {
+    localStorage.clear();
+    localStorage.setItem(key, "denied");
+  }, LEGACY.consent);
+
+  await page.reload();
+  await waitForApp(page);
+
+  await expect(page.locator("#analytics-consent-banner")).toHaveCount(0);
+});
+
+/**
+ * Positive control for the test above. "The banner is absent" passes just as
+ * happily if the banner were deleted, renamed, or broken — so prove that this
+ * same page, with no consent recorded at all, really does show it.
+ */
+test("the control: with no consent recorded, the banner does appear", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await waitForApp(page);
+
+  await expect(page.locator("#analytics-consent-banner")).toBeVisible();
+});
+
+/**
+ * The autosave draft is the one thing split across BOTH stores: a
+ * `{ name, savedAt }` pointer in localStorage, read synchronously at first
+ * paint so the welcome screen can offer "Restore Unsaved Draft" without
+ * awaiting a database, and the actual document in IndexedDB. Migrating one
+ * without the other is the specific failure that would produce a card offering
+ * a draft that then fails to open.
+ *
+ * So this drives the user's path rather than reading the database directly.
+ * `openDb()` is deliberately lazy — nothing opens it during boot — and the copy
+ * runs inside it, which means a test that inspected IndexedDB straight after
+ * load would be asserting on a database that had not been opened yet and would
+ * report a working migration as broken.
+ */
+test("a pre-rename autosave draft is still offered, and still opens", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+
+  // Plant a pre-rename browser: pointer in localStorage, payload in the old
+  // database, and the new database removed so the next boot is the one that
+  // creates it — which is when the copy runs.
+  await page.evaluate(async (pointerKey) => {
+    localStorage.clear();
+    localStorage.setItem("rapidcam_analytics_consent", "denied");
+    localStorage.setItem(
+      pointerKey,
+      JSON.stringify({ name: "legacy-widget", savedAt: Date.now() }),
+    );
+    await new Promise<void>((done) => {
+      const del = indexedDB.deleteDatabase("rcam");
+      del.onsuccess = () => done();
+      del.onerror = () => done();
+      del.onblocked = () => done();
+    });
+    await new Promise<void>((done, fail) => {
+      const req = indexedDB.open("rapidcam", 2);
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore("drafts");
+        req.result.createObjectStore("recents");
+      };
+      req.onerror = () => fail(req.error);
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction("drafts", "readwrite");
+        tx.objectStore("drafts").put(
+          {
+            name: "legacy-widget",
+            savedAt: Date.now(),
+            data: {
+              version: 3,
+              name: "legacy-widget",
+              displayUnit: "mm",
+              canvas: { width: 100, height: 80 },
+              entities: [],
+            },
+          },
+          "current",
+        );
+        tx.oncomplete = () => {
+          db.close();
+          done();
+        };
+        tx.onerror = () => fail(tx.error);
+      };
+    });
+  }, "rapidcam:autosave-draft");
+
+  await page.reload();
+  await waitForApp(page);
+
+  // The localStorage half: the pointer migrated, so the card is offered at all.
+  const restore = page.locator(".welcome-card-restore");
+  await expect(restore).toBeVisible();
+  await expect(restore).toContainText("legacy-widget");
+
+  // The IndexedDB half: opening it actually finds the document. Before the
+  // migration this is where it broke — a card that opens nothing.
+  await restore.click();
+  await expect(page).toHaveTitle(/legacy-widget/);
+});

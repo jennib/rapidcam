@@ -44,7 +44,7 @@ test("splits a design wider than the bed into tiles, each in its own local origi
   expect(res.tiles).toHaveLength(2);
 
   for (const tile of res.tiles) {
-    expect(tile.gcode.startsWith("; RapidCAM Stitch")).toBe(true);
+    expect(tile.gcode.startsWith("; rcam Stitch")).toBe(true);
     const cuts = cutMoves(parseProgram(tile.gcode));
     expect(cuts.length).toBeGreaterThan(0); // each tile actually cuts something
     for (const m of cuts) {

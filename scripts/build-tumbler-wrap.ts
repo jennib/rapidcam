@@ -66,7 +66,7 @@ const ticks = Array.from({ length: TICKS }, (_, k) => {
 // axis — a quarter turn CCW from the usual left-to-right. (Artwork for a rotary
 // job is rotated like this whenever you want it to read around the part.)
 const name = doc.add(
-  new TextEntity("RAPIDCAM", "roboto-bold", 18, { x: 0, y: 0 }, Math.PI / 2),
+  new TextEntity("RCAM", "roboto-bold", 18, { x: 0, y: 0 }, Math.PI / 2),
 );
 // Centre it in the band using the real ink box, both along the axis and around
 // the circumference.

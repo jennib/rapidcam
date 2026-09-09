@@ -49,7 +49,7 @@ function write(name: string, body: unknown): string {
 }
 
 /** Call it the way git does: argv[0] and [1] are the runtime and the script. */
-const run = (...args: string[]) => main(["node", "rapidcam-merge.mjs", ...args]);
+const run = (...args: string[]) => main(["node", "rcam-merge.mjs", ...args]);
 
 test("a clean merge writes over OURS and exits 0 — what git's %A expects", () => {
   const circle = { type: "circle", id: "ent-t", center: { x: 5, y: 5 }, radius: 2, layerId: "layer-0" };
@@ -87,7 +87,7 @@ test("an older file is refused by name, not merged on a guess", () => {
   const old = write("o3.rcam", { ...design(), version: 2 });
   expect(run(base, old, base)).toBe(1);
   expect(out.join("\n")).toContain("version 2");
-  expect(out.join("\n")).toContain("re-save it in RapidCAM");
+  expect(out.join("\n")).toContain("re-save it in rcam");
 });
 
 test("a missing or unparseable file is reported, not thrown", () => {

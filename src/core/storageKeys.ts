@@ -4,76 +4,96 @@
  * One place to see all keys (so two features can't silently collide) and the
  * only place key strings are written as literals — importing a constant instead
  * of retyping a string removes the "a typo creates a brand-new key" bug class.
+ * That claim is now enforced rather than asserted: `storageKeys.test.ts` greps
+ * the source for stray `localStorage.getItem("...")` literals and fails on one.
+ * It used to be false — `rcam:stitch:settings` lived in `stitchDialog.ts`
+ * and was invisible here.
  *
- * The string VALUES are frozen: changing one orphans existing users' saved data
- * (their old entry stops resolving). Only ever ADD entries here. The historical
- * inconsistency in the values (`rapidcam_` vs `rapidcam-` vs `rapidcam:` vs
- * `rcam-`) is preserved deliberately for exactly that reason.
+ * ## Why the values may look "wrong" to change
+ *
+ * A key's string VALUE is the address of a real user's saved data. Changing one
+ * without moving what lives there orphans it: their tool library, laser recipes
+ * and machine profile simply stop resolving, silently, with no error to explain
+ * it. For most of this file's life that made the values frozen, which is why
+ * they had drifted into four prefixes (`rcam_`, `rcam-`, `rcam:`
+ * and `rcam.`) that nobody could tidy.
+ *
+ * The rcam rename lifted that, once: {@link LegacyStorageKeys} in
+ * `storageMigration.ts` moves every old address to its new one on first load,
+ * so the values below could be renamed AND normalised onto a single `rcam:`
+ * prefix in the same pass. That was a one-time licence, not a new freedom.
+ *
+ * **The rule is back in force.** To change a value now, add a pair to the
+ * migration table in the same commit — `storageMigration.test.ts` fails if a
+ * value here has no route from its predecessor.
  */
 export const StorageKeys = {
   /** Analytics consent choice ("granted" | "denied"). */
-  analyticsConsent: "rapidcam_analytics_consent",
+  analyticsConsent: "rcam:analytics-consent",
   /**
    * Session-replay consent choice ("granted" | "denied"). Separate from, and
    * stricter than, `analyticsConsent`: replay records the actual on-screen
    * drawing (canvas pixels), so it requires its own explicit opt-in and
    * defaults off even when usage analytics is allowed.
    */
-  analyticsReplayConsent: "rapidcam_analytics_replay_consent",
+  analyticsReplayConsent: "rcam:analytics-replay-consent",
   /** Serialized user tool library. */
-  toolLibrary: "rapidcam-tool-library",
+  toolLibrary: "rcam:tool-library",
   /** Saved reusable blocks (name + member snapshots in local frame). */
-  blockLibrary: "rapidcam:block-library",
+  blockLibrary: "rcam:block-library",
   /** Saved laser material recipes (power/speed/passes per material + job kind).
    *  Personal to the machine — never referenced by id from a saved .rcam. */
-  laserPresets: "rapidcam:laser-presets",
+  laserPresets: "rcam:laser-presets",
   /** Post-processor for a spindle head. Stored per head type because machine
    *  type is a property of the DESIGN — one flat post would meet a laser
    *  design with a mill controller. Moved off the document in .rcam v3. */
-  postMill: "rapidcam:machine:postMill",
+  postMill: "rcam:machine:post-mill",
   /** Post-processor for a beam head. See {@link postMill}. */
-  postLaser: "rapidcam:machine:postLaser",
+  postLaser: "rcam:machine:post-laser",
   /** Machine has an automatic tool changer (emit T/M6). Moved off the document
    *  in .rcam v3 — it is a router capability, not a property of a drawing. */
-  hasToolChanger: "rapidcam:machine:hasToolChanger",
+  hasToolChanger: "rcam:machine:has-tool-changer",
   /** Which axis word this machine's 4th axis answers to ("A" | "B"). */
-  rotaryAxisWord: "rapidcam:machine:rotaryAxisWord",
+  rotaryAxisWord: "rcam:machine:rotary-axis-word",
   /** Chord tolerance (mm) for flattening arcs into a rotary wrap — a controller
    *  capability, so machine-wide rather than per design. */
-  rotaryArcTolerance: "rapidcam:machine:rotaryArcTolerance",
+  rotaryArcTolerance: "rcam:machine:rotary-arc-tolerance",
   /** Machine travel envelope "WxH" in mm, or absent when the user hasn't said.
    *  Absent is the DEFAULT and must stay usable: requiring a bed size before you
    *  can draw is the setup friction this app exists to avoid. */
-  machineBed: "rapidcam:machine:bed",
+  machineBed: "rcam:machine:bed",
   /** Custom G-code program-start snippet. */
-  gcodeCustomStart: "rapidcam:gcode:customStart",
+  gcodeCustomStart: "rcam:gcode:custom-start",
   /** Custom G-code program-end snippet. */
-  gcodeCustomEnd: "rapidcam:gcode:customEnd",
+  gcodeCustomEnd: "rcam:gcode:custom-end",
   /** Whether exported G-code embeds a PNG part preview (`; thumbnail begin`). */
-  gcodeEmbedThumbnails: "rapidcam:gcode:embedThumbnails",
+  gcodeEmbedThumbnails: "rcam:gcode:embed-thumbnails",
   /** Whether the machine has coolant (gates M7/M8 emission). */
-  machineHasCoolant: "rapidcam:machine:hasCoolant",
+  machineHasCoolant: "rcam:machine:has-coolant",
   /** Recently opened project list. */
-  recents: "rcam-recents",
-  /** Autosaved working document, restored on next launch. */
-  autosaveDraft: "rapidcam:autosave-draft",
+  recents: "rcam:recents",
+  /** Autosaved working document, restored on next launch. Only a small
+   *  `{ name, savedAt }` POINTER lives here; the payload is in IndexedDB. The
+   *  two move together — see the note in `storageMigration.ts`. */
+  autosaveDraft: "rcam:autosave-draft",
   /** Last dragged position of the toolpath dialog. */
-  toolpathDialogPosition: "rapidcam:toolpath-dialog-position",
+  toolpathDialogPosition: "rcam:toolpath-dialog-position",
   /** Last position and size of the tool library dialog. */
-  toolLibraryDialogPosition: "rapidcam:tool-library-dialog-position",
+  toolLibraryDialogPosition: "rcam:tool-library-dialog-position",
   /** Default canvas/stock settings for new projects. */
-  defaultProjectSettings: "rapidcam:defaultProjectSettings",
+  defaultProjectSettings: "rcam:default-project-settings",
   /** Machine type picked for the most recent new project ("mill" | "laser"),
    *  remembered so the New Project dialog defaults to it next time. */
-  lastMachineKind: "rapidcam:lastMachineKind",
+  lastMachineKind: "rcam:last-machine-kind",
   /** Counter for share-prompt throttling (show every Nth export). */
-  sharePromptCounter: "rapidcam:sharePromptCounter",
+  sharePromptCounter: "rcam:share-prompt-counter",
   /** gSender base URL for the "Send to gSender" handoff (e.g. http://localhost:8000). */
-  gsenderUrl: "rapidcam:gsender:url",
-  /** ncSender base URL for the "Send to ncSender" handoff (e.g. http://localhost:8090).
-   *  Value uses the legacy `rapidcam.` dotted prefix — preserved, do not "normalize". */
-  ncsenderUrl: "rapidcam.ncsenderUrl",
-  /** Chosen sender app for the export handoff ("gSender" | "ncSender" | "ask").
-   *  Value uses the legacy `rapidcam.` dotted prefix — preserved, do not "normalize". */
-  senderApp: "rapidcam.senderApp",
+  gsenderUrl: "rcam:gsender:url",
+  /** ncSender base URL for the "Send to ncSender" handoff (e.g. http://localhost:8090). */
+  ncsenderUrl: "rcam:ncsender:url",
+  /** Chosen sender app for the export handoff ("gSender" | "ncSender" | "ask"). */
+  senderApp: "rcam:sender-app",
+  /** Tile size and overlap for the stitch (tiled-output) dialog. Lived as a bare
+   *  literal in `stitchDialog.ts` until the rename swept it in here. */
+  stitchSettings: "rcam:stitch:settings",
 } as const;

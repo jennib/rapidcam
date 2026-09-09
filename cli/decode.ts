@@ -1,5 +1,5 @@
 /**
- * `rapidcam decode` — the reverse of `rapidcam open`: turn a share-link URL
+ * `rcam decode` — the reverse of `rcam open`: turn a share-link URL
  * (the app's `#d=` fragment format) back into .rcam JSON. This is how an
  * agent gets hold of the user's *current* design — the user copies a link
  * with File ▸ Copy Share Link, the agent decodes it, edits, validates, and
@@ -14,7 +14,7 @@ import { decodeDesign } from "../src/io/shareLink";
  */
 function extractPayload(input: string): string {
   const s = input.trim();
-  if (!s) throw new Error("empty input — paste a RapidCAM share link (…#d=…)");
+  if (!s) throw new Error("empty input — paste a rcam share link (…#d=…)");
 
   const hash = s.indexOf("#");
   const looksLikeUrl = /^[a-z][a-z0-9+.-]*:\/\//i.test(s);
@@ -23,7 +23,7 @@ function extractPayload(input: string): string {
     const payload = new URLSearchParams(fragment).get("d");
     if (!payload) {
       throw new Error(
-        "no design payload in the link — a RapidCAM share URL carries the design in its " +
+        "no design payload in the link — a rcam share URL carries the design in its " +
           "#d=… fragment (File ▸ Copy Share Link). Note: quote the URL in a shell, or the " +
           "shell strips everything after the #.",
       );

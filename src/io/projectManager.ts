@@ -110,7 +110,7 @@ export class ProjectManager {
    */
   updateTitle(): void {
     const name = this.currentFileName;
-    document.title = this.isDirty ? `● ${name} — RapidCAM` : `${name} — RapidCAM`;
+    document.title = this.isDirty ? `● ${name} — rcam` : `${name} — rcam`;
   }
 
   /**
@@ -245,7 +245,7 @@ export class ProjectManager {
    * when it finds problems, offer the same copyable fix-it report the
    * paste-import shows. Runs after the document is already on screen —
    * opening is never blocked — and stays silent for clean files, which every
-   * file RapidCAM itself saves should be. Disk files are the ones that arrive
+   * file rcam itself saves should be. Disk files are the ones that arrive
    * from outside (hand-edited, AI-generated), so only fileOpen reviews;
    * recents/resume would re-nag every session for a known file.
    */
@@ -341,7 +341,7 @@ export class ProjectManager {
           : `${this.currentFileName}.rcam`,
         types: [
           {
-            description: "RapidCAM Project (.rcam)",
+            description: "rcam Project (.rcam)",
             accept: { "application/json": [".rcam"] },
           },
         ],
@@ -517,7 +517,7 @@ export class ProjectManager {
    * A file can name a dimension type this build has never heard of — a
    * hand-authored or AI-authored `.rcam` with a typo (File → Open does not
    * validate against the schema; that check lives on the AI-assistant path), or
-   * a file written by a later RapidCAM.
+   * a file written by a later rcam.
    *
    * Such a dimension cannot be drawn or solved, and until now it took the whole
    * document down with it: the measurement came back `undefined`, that became a
@@ -548,14 +548,14 @@ export class ProjectManager {
     if (kinds.length === 0) return;
     // One sentence about the whole document, so a toast rather than the font
     // report's showError — and 10s, because the next save bakes the loss in.
-    // "a newer RapidCAM" only fits an unknown TYPE. A null coordinate is a
+    // "a newer rcam" only fits an unknown TYPE. A null coordinate is a
     // broken file, not a future one, and guessing wrong sends the user looking
     // for a version that will open it.
     const newerLikely = ents.length > 0 || cons.length > 0 || dims.length > 0;
     toast(
       `This file has ${kinds.join(" and ")} this version can't read. ` +
         "They are not drawn and will be lost on the next save." +
-        (newerLikely ? " It may have been made by a newer RapidCAM." : ""),
+        (newerLikely ? " It may have been made by a newer rcam." : ""),
       10000,
     );
   }
@@ -1085,7 +1085,7 @@ export class ProjectManager {
         const choice = await chooseImportScale({
           displayUnit: this.doc.displayUnit,
           title: "How big is this SVG?",
-          intro: `“${file.name}” has no width or height, so RapidCAM can't tell how big it is.`,
+          intro: `“${file.name}” has no width or height, so rcam can't tell how big it is.`,
           bounds,
           options: recommendSvgScale(bounds, this.doc.canvas),
         });

@@ -38,9 +38,9 @@ export function showPrivacyDialog(): void {
   intro.className = "about-desc";
   intro.style.textAlign = "left";
   intro.textContent = dnt
-    ? "Your browser has Do Not Track enabled, so RapidCAM collects nothing and " +
+    ? "Your browser has Do Not Track enabled, so rcam collects nothing and " +
       "never will — these settings are disabled."
-    : "All processing is local. Choose what, if anything, RapidCAM may send to " +
+    : "All processing is local. Choose what, if anything, rcam may send to " +
       "help improve the app. You can change this at any time.";
 
   // --- Usage analytics row ---

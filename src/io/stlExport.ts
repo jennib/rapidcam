@@ -433,7 +433,7 @@ function writeBinarySTL(triangles: [Vec3, Vec3, Vec3][]): ArrayBuffer {
   const view = new DataView(buffer);
 
   // 80-byte header string
-  const headerText = "RapidCAM Binary STL Export - rapidcam.app";
+  const headerText = "rcam Binary STL Export - rcamhub.com";
   for (let i = 0; i < Math.min(headerText.length, 80); i++) {
     view.setUint8(i, headerText.charCodeAt(i));
   }

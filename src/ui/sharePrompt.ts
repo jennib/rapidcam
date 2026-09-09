@@ -40,12 +40,12 @@ export function maybeShowSharePrompt(): void {
   if (c % THROTTLE_N !== 0) return;
 
   // Don't stack multiple banners
-  if (document.getElementById("rapidcam-share-prompt")) return;
+  if (document.getElementById("rcam-share-prompt")) return;
 
-  const shareUrl = "https://rapidcam.app";
+  const shareUrl = "https://rcamhub.com";
 
   const banner = document.createElement("div");
-  banner.id = "rapidcam-share-prompt";
+  banner.id = "rcam-share-prompt";
   banner.setAttribute("role", "status");
   banner.style.cssText = [
     "position:fixed",
@@ -65,28 +65,28 @@ export function maybeShowSharePrompt(): void {
     "align-items:center",
     "flex-wrap:wrap",
     "max-width:min(600px, calc(100vw - 32px))",
-    "animation:rapidcam-share-fade-in 0.3s ease",
+    "animation:rcam-share-fade-in 0.3s ease",
   ].join(";");
 
   // Inject the keyframe once if not already present
-  if (!document.getElementById("rapidcam-share-style")) {
+  if (!document.getElementById("rcam-share-style")) {
     const style = document.createElement("style");
-    style.id = "rapidcam-share-style";
+    style.id = "rcam-share-style";
     style.textContent =
-      "@keyframes rapidcam-share-fade-in { from { opacity:0; transform:translateX(-50%) translateY(8px); }" +
+      "@keyframes rcam-share-fade-in { from { opacity:0; transform:translateX(-50%) translateY(8px); }" +
       " to { opacity:1; transform:translateX(-50%) translateY(0); } }";
     document.head.appendChild(style);
   }
 
   const text = document.createElement("span");
   text.style.cssText = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
-  text.textContent = "Enjoying RapidCAM? Share it:";
+  text.textContent = "Enjoying rcam? Share it:";
 
   const link = document.createElement("span");
   link.style.cssText =
     "color:var(--accent, #4aa3ff);font-family:monospace;font-size:12px;" +
     "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;";
-  link.textContent = "rapidcam.app";
+  link.textContent = "rcamhub.com";
 
   const copyBtn = document.createElement("button");
   copyBtn.textContent = "Copy link";

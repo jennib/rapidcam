@@ -3,7 +3,7 @@
  *
  * AutoCAD's FILLET works on lines that fall short of each other: it extends
  * them to the arc, and with radius 0 extends them to a sharp corner — which is
- * how a great many corners get closed. RapidCAM only ever offered a corner
+ * how a great many corners get closed. rcam only ever offered a corner
  * where two endpoints already coincided (`findCorner` matched within
  * CORNER_EPS), so a pair of lines that nearly met could not be filleted at all.
  *

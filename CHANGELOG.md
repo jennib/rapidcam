@@ -1,12 +1,66 @@
 # Changelog
 
-All notable changes to RapidCAM are documented here.
+All notable changes to rcam (formerly RapidCAM) are documented here. Entries
+predating the rename name the product as it was called when they shipped, and
+are left that way deliberately — a changelog is a record of what was released.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
 ## [Unreleased]
+
+### Changed
+
+- **RapidCAM is now rcam, and the app lives at app.rcamhub.com.** The old name
+  risked colliding with another company's, so the product, the CLI, the MCP
+  server and the wordmark all move to `rcam` — a name the file format has
+  quietly used since v1 (`.rcam`). `rcamhub.com` itself is the landing site;
+  the editor is one subdomain of it, alongside `editor.rcamhub.com`.
+
+  The `.rcam` schema, the format and AI guides, `llms.txt` and the examples
+  index keep their `rcamhub.com` addresses rather than moving under the app.
+  A schema `$id` is a permanent identifier, and those documents describe the
+  FORMAT, which outlives any one editor's URL.
+
+- **Stored settings are moved to their new names on first load.** Every
+  preference lived at an address beginning `rapidcam`, and the autosave cache
+  lived in an IndexedDB database of that name. Renaming those without moving
+  what is in them does not fail loudly — it just presents a configured machine
+  as a brand-new one, with no tool library, no laser recipes, no post-processor
+  and no restorable draft. rcam now copies every one of them to its new address,
+  including the analytics-consent choice, so a "denied" stays denied rather than
+  reverting to being asked again. The copies are copies: the old entries are
+  left untouched, so rolling back to a pre-rename build finds its data exactly
+  where it left it.
+
+  **This does not carry data across the domain move.** Browser storage is
+  partitioned by origin, so a machine profile saved on `rapidcam.app` is not
+  visible to `app.rcamhub.com` and no amount of renaming keys reaches it — if
+  you configured a machine on the old domain, you will need to set it up again.
+  Carrying it across needs a separate one-time handoff served from the old
+  origin, which this release does not include.
+
+  The move was also the one chance to tidy addresses that had drifted into four
+  different prefixes (`rapidcam_`, `rapidcam-`, `rapidcam:` and `rapidcam.`),
+  and they are now uniformly `rcam:`. One key — the stitch dialog's tile
+  settings — had escaped the central registry entirely and was only found
+  because of this sweep; a test now fails if another one is ever written inline.
+
+### Note for anyone with a share link or a merge driver
+
+Every share link ever copied is a `rapidcam.app` URL. `vercel.json` now
+redirects that whole domain to `app.rcamhub.com` with the path intact — and
+because a share link carries its design in the URL *fragment*, which the browser
+re-applies to a redirect that has no fragment of its own, those links keep
+working. This holds only for as long as `rapidcam.app` stays pointed at the app.
+
+The git merge driver is now published as `rcam-merge.mjs`; the old path
+redirects, so an existing `git config merge.rcam.driver` line keeps resolving.
+
+"Open in GEditor" now hands off to `editor.rcamhub.com`. GEditor is a separate
+project on the same domain, and the handoff checks that origin before posting a
+program to it — so this only works once the editor is live there.
 
 ## [1.10.0] — 2026-09-08
 

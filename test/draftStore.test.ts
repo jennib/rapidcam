@@ -33,7 +33,7 @@ function fakeLocalStorage(): Storage {
   } as unknown as Storage;
 }
 
-const POINTER_KEY = "rapidcam:autosave-draft";
+const POINTER_KEY = "rcam:autosave-draft";
 
 function sampleFile(): RcamFile {
   return {

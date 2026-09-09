@@ -347,7 +347,7 @@ export function constraintResiduals(c: Constraint, geo: Geo): number[] {
     case "fixed":
       return []; // enforced by removing DOFs, not by an equation
     // A type this build does not know — a hand- or AI-authored file with a
-    // typo, or one from a later RapidCAM. `c.type` is typed, so this is
+    // typo, or one from a later rcam. `c.type` is typed, so this is
     // unreachable from our own code; runtime data is under no such obligation.
     // Without it the switch fell off the end and returned `undefined`, and the
     // solver's `for (const v of constraintResiduals(...))` THREW on it — one

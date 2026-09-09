@@ -743,3 +743,47 @@ describe("Add-Toolpath dialog: what the tab width actually leaves", () => {
     expect(shown(hint(dialog))).toBe(false);
   });
 });
+
+describe("Laser toolpath edit dialog: type preservation", () => {
+  test("editing a laser engrave toolpath on an image opens dialog with Engrave selected", () => {
+    const doc = new CADDocument({ width: 200, height: 200 });
+    doc.machineKind = "laser";
+    const imgEnt = doc.add(new RasterImageEntity("img-laser-1", { x: 0, y: 0 }, 50, 50, 0));
+    const engOp: CAMOperation = {
+      id: "op-laser-engrave",
+      name: "Engrave 1",
+      type: "engrave",
+      entityIds: [imgEnt.id],
+      side: "outside",
+      toolType: "end-mill",
+      toolNumber: 1,
+      diameter: 0,
+      feedrate: 3000,
+      plungeRate: 300,
+      spindleSpeed: 0,
+      safeZ: 0,
+      depth: 0,
+      stepdown: 1,
+      stepover: 0.1,
+      laserPower: 80,
+      laserPasses: 1,
+    };
+    doc.operations = [engOp];
+
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    new CamBar(host, doc);
+
+    const editBtn = host.querySelector("button[title='Edit']") as HTMLButtonElement | null;
+    expect(editBtn).not.toBeNull();
+    editBtn!.click();
+
+    const dialog = document.querySelector(".tp-dialog") as HTMLElement | null;
+    expect(dialog).not.toBeNull();
+
+    const sel = dialog!.querySelector('[data-testid="op-type-select"]') as HTMLSelectElement;
+    expect(sel.value).toBe("engrave");
+    const selectedOption = sel.options[sel.selectedIndex];
+    expect(selectedOption.textContent).toContain("Engrave");
+  });
+});
