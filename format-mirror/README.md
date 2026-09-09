@@ -37,8 +37,8 @@ rcam application repository; on every passing CI run the schema, guide, and
 examples are published here automatically. Changes are welcome as issues or
 pull requests, but they are applied upstream and re-published — the canonical
 authoring location is the rcam source repository. Full schema validation of the
-examples runs in that repository before anything reaches here; the CI in this
-repository (`scripts/check.mjs`) verifies the published tree's structure.
+examples runs in that repository before anything reaches here; run
+`node scripts/check.mjs` locally to verify a published tree's structure.
 
 ## Authoring `.rcam` files
 

@@ -58,7 +58,7 @@ response carries this project's own CORS and cache headers, and its
 `X-Vercel-Id` shows the extra proxy hops.
 
 The same contract is also mirrored, file for file, to a public
-**`rcam-format`** repository (`github.com/rcamhub/rcam-format`) under CC0/MIT,
+**`rcam-format`** repository (`github.com/jennib/rcamhub-rcam-format`) under CC0/MIT,
 so the format can be adopted without opening this application. The mirror is
 derived — `.github/workflows/publish-format.yml` stages it after CI passes —
 so this repo remains the one place the format is authored, and the rewrite

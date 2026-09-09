@@ -14,5 +14,5 @@ same way you would treat any untrusted input to a script you run.
 ## Reporting a vulnerability
 
 Report privately via
-https://github.com/rcamhub/rcam-format/security/advisories/new (or contact the
+https://github.com/jennib/rcamhub-rcam-format/security/advisories/new (or contact
 maintainers). Include steps to reproduce and any file involved.

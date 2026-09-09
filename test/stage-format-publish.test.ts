@@ -68,10 +68,9 @@ describe("stage-format-publish", () => {
     expect(driver).toContain('console.log("hi")');
   });
 
-  it("copies the mirror-owned files (README, LICENSE, CI, check script)", () => {
+  it("copies the mirror-owned files (README, LICENSE, check script)", () => {
     expect(read("README.md")).toContain("CC0");
     expect(read("LICENSE-MIT")).toContain("MIT License");
-    expect(existsSync(join(outDir, ".github", "workflows", "ci.yml"))).toBe(true);
     expect(existsSync(join(outDir, "scripts", "check.mjs"))).toBe(true);
   });
 

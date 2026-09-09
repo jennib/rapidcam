@@ -321,7 +321,7 @@ are upgraded automatically). It's documented for external tooling:
 - [`public/schema/rcam-v3.schema.json`](public/schema/rcam-v3.schema.json) — machine-readable
   JSON Schema (draft 2020-12) for validating generated files. Published at its
   canonical URL **https://rcamhub.com/schema/rcam-v3.schema.json**.
-- [`rcam-format`](https://github.com/rcamhub/rcam-format) — the public, permissively-licensed
+- [`rcam-format`](https://github.com/jennib/rcamhub-rcam-format) — the public, permissively-licensed
   mirror of the format (schema, guide, and examples are CC0-1.0; the merge driver is MIT),
   published automatically from this repository on every passing build.
 
