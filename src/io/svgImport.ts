@@ -3,11 +3,15 @@
  *
  * Coordinate system:
  *   SVG uses Y-down. The document uses Y-up mm.
- *   Scale and flip: x_cam = x_svg * scaleX, y_cam = H_mm − y_svg * scaleY.
- *   Relative SVG deltas flip Y sign: dy_cam = −dy_svg * scaleY.
+ *   One affine matrix carries the whole mapping: the viewBox origin shift, the
+ *   unit scale, the Y-flip, and every enclosing transform= composed into it.
+ *   Path data is read in SVG user units and mapped only as each point is
+ *   emitted — under a rotation or a mirror a relative delta is not a scaled
+ *   delta, it is the matrix's linear part applied to a vector, and the old
+ *   “add dx*scaleX to the world point” shortcut has no general form.
  *
  * Supported elements: <path>, <line>, <rect>, <circle>, <polyline>, <polygon>
- * <g> is recursed into; a transform= attribute emits a warning (ignored).
+ * <g> is recursed into. transform= is honoured on every one of them.
  * <ellipse> emits a warning and is skipped.
  *
  * Supported path commands: M/m, L/l, H/h, V/v, C/c, S/s, Q/q, T/t, Z/z
@@ -24,6 +28,128 @@ import {
   CircleEntity,
   RectEntity,
 } from "../model/entities";
+
+// ---------------------------------------------------------------------------
+// Affine matrices
+// ---------------------------------------------------------------------------
+
+/**
+ * A 2D affine map in SVG's own component order:
+ *   x' = a·x + c·y + e
+ *   y' = b·x + d·y + f
+ * so `[a, b, c, d, e, f]` is literally the argument list of `matrix(...)`.
+ */
+export type Mat = readonly [number, number, number, number, number, number];
+
+const IDENTITY: Mat = [1, 0, 0, 1, 0, 0];
+
+/** `outer ∘ inner` — inner applies to the point first. */
+function compose(outer: Mat, inner: Mat): Mat {
+  const [a1, b1, c1, d1, e1, f1] = outer;
+  const [a2, b2, c2, d2, e2, f2] = inner;
+  return [
+    a1 * a2 + c1 * b2,
+    b1 * a2 + d1 * b2,
+    a1 * c2 + c1 * d2,
+    b1 * c2 + d1 * d2,
+    a1 * e2 + c1 * f2 + e1,
+    b1 * e2 + d1 * f2 + f1,
+  ];
+}
+
+/** Map a position — translation included. */
+function applyPt(m: Mat, x: number, y: number): Vec2 {
+  return { x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] };
+}
+
+function det(m: Mat): number {
+  return m[0] * m[3] - m[1] * m[2];
+}
+
+/**
+ * True when the linear part takes circles to circles: a rotation, a uniform
+ * scale, a mirror, or any composition of those. A mirror qualifies — its
+ * determinant is negative but its two axes stay equal and perpendicular — and
+ * that matters, because mirrored art is the case this parser was extended to
+ * read. Rejecting it here would turn every hole in a mirrored drawing into a
+ * 64-gon.
+ */
+function isSimilarity(m: Mat): boolean {
+  const [a, b, c, d] = m;
+  const sx = a * a + b * b;
+  const sy = c * c + d * d;
+  const tol = 1e-9 * Math.max(sx, sy, 1);
+  return Math.abs(sx - sy) < tol && Math.abs(a * c + b * d) < tol;
+}
+
+/** The uniform length scale of a similarity (see {@link isSimilarity}). */
+function scaleOf(m: Mat): number {
+  return Math.hypot(m[0], m[1]);
+}
+
+/** True when the map keeps X on X and Y on Y, so an axis-aligned box stays one. */
+function isAxisAligned(m: Mat): boolean {
+  const s = Math.max(Math.abs(m[0]), Math.abs(m[3]), 1);
+  return Math.abs(m[1]) < 1e-9 * s && Math.abs(m[2]) < 1e-9 * s;
+}
+
+/**
+ * Parse a `transform` attribute into one matrix.
+ *
+ * The list applies left to right as nested coordinate systems, so
+ * `translate(…) rotate(…)` is translate ∘ rotate: the rotation happens first,
+ * in the translated frame.
+ *
+ * An unrecognised term is skipped with a warning instead of abandoning the
+ * list. Dropping one term misplaces a shape; dropping the attribute — which is
+ * what this importer used to do to every one of them — misplaces the drawing.
+ */
+export function parseTransform(attr: string): Mat {
+  let m: Mat = IDENTITY;
+  const re = /([a-zA-Z]+)\s*\(([^)]*)\)/g;
+  let match = re.exec(attr);
+  while (match !== null) {
+    const name = match[1].toLowerCase();
+    const args = match[2]
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number)
+      .filter(Number.isFinite);
+    const term = transformTerm(name, args);
+    if (term) m = compose(m, term);
+    else console.warn(`[svgImport] transform ${name}(…) is not supported — term ignored`);
+    match = re.exec(attr);
+  }
+  return m;
+}
+
+function transformTerm(name: string, a: number[]): Mat | null {
+  switch (name) {
+    case "matrix":
+      return a.length >= 6 ? [a[0], a[1], a[2], a[3], a[4], a[5]] : null;
+    case "translate":
+      return a.length >= 1 ? [1, 0, 0, 1, a[0], a[1] ?? 0] : null;
+    case "scale":
+      // scale(s) is uniform; scale(sx, sy) is not. scale(-1, 1) is the mirror.
+      return a.length >= 1 ? [a[0], 0, 0, a[1] ?? a[0], 0, 0] : null;
+    case "rotate": {
+      if (a.length < 1) return null;
+      const t = (a[0] * Math.PI) / 180;
+      const cs = Math.cos(t);
+      const sn = Math.sin(t);
+      const rot: Mat = [cs, sn, -sn, cs, 0, 0];
+      if (a.length < 3) return rot;
+      // rotate(θ, cx, cy) = translate(cx, cy) rotate(θ) translate(−cx, −cy)
+      return compose(compose([1, 0, 0, 1, a[1], a[2]], rot), [1, 0, 0, 1, -a[1], -a[2]]);
+    }
+    case "skewx":
+      return a.length >= 1 ? [1, 0, Math.tan((a[0] * Math.PI) / 180), 1, 0, 0] : null;
+    case "skewy":
+      return a.length >= 1 ? [1, Math.tan((a[0] * Math.PI) / 180), 0, 1, 0, 0] : null;
+    default:
+      return null;
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Unit / scale helpers
@@ -52,10 +178,21 @@ function parseDim(s: string): { value: number; unit: string } | null {
   return { value: parseFloat(m[1]), unit: (m[2] ?? "").toLowerCase() };
 }
 
+/**
+ * How the file's coordinates reach the document. Named for what it used to
+ * hold — a pair of scale factors and a height to flip about — which is no
+ * longer enough on its own: a `transform=` can rotate or mirror, and those do
+ * not decompose into an X scale and a Y scale. The matrix is the whole answer,
+ * and it is deliberately the ONLY answer here, so nothing can read a stale
+ * scale factor that leaves the element's own transform out.
+ */
 interface SvgScale {
-  scaleX: number; // SVG user units → mm
-  scaleY: number;
-  H: number; // physical document height in mm (used for Y-flip)
+  /**
+   * SVG user space → world mm for the element currently being read: the
+   * viewBox origin shift, the unit scale and the Y-flip, with every enclosing
+   * `transform=` composed in.
+   */
+  m: Mat;
   /**
    * True when the file gave nothing to derive a physical size from, so the
    * scale below is a guess rather than a reading. The caller must ask before
@@ -71,6 +208,8 @@ function computeScale(svgEl: Element, mmPerUnitOverride?: number): SvgScale {
     .split(/[\s,]+/)
     .map(Number);
   const hasVb = vbParts.length >= 4 && vbParts.every(Number.isFinite);
+  const vbX = hasVb ? vbParts[0] : 0;
+  const vbY = hasVb ? vbParts[1] : 0;
   const vbW = hasVb ? vbParts[2] : null;
   const vbH = hasVb ? vbParts[3] : null;
 
@@ -102,7 +241,25 @@ function computeScale(svgEl: Element, mmPerUnitOverride?: number): SvgScale {
   }
 
   const H = hMm ?? (vbH ? vbH * scaleY : 100);
-  return { scaleX, scaleY, H, assumed };
+  // Base map: slide the viewBox origin to (0,0), scale to mm, flip Y.
+  //   x_mm = (x_svg − vbX)·scaleX
+  //   y_mm = H − (y_svg − vbY)·scaleY
+  // The origin shift used to be missing. It is invisible in the `0 0 w h`
+  // viewBox that every test and most exporters use, and it slides the whole
+  // drawing by (vbX, vbY) in any other — Inkscape and several CAD exporters
+  // emit a non-zero origin routinely.
+  const m: Mat = [scaleX, 0, 0, -scaleY, -vbX * scaleX, H + vbY * scaleY];
+  return { m, assumed };
+}
+
+/**
+ * The same reading with one element's `transform=` composed in. The element's
+ * own transform applies first (it is the innermost frame), so it goes on the
+ * right of the composition.
+ */
+function withTransform(sc: SvgScale, attr: string | null): SvgScale {
+  if (!attr) return sc;
+  return { ...sc, m: compose(sc.m, parseTransform(attr)) };
 }
 
 // ---------------------------------------------------------------------------
@@ -110,12 +267,7 @@ function computeScale(svgEl: Element, mmPerUnitOverride?: number): SvgScale {
 // ---------------------------------------------------------------------------
 
 function absXY(x: number, y: number, sc: SvgScale): Vec2 {
-  return { x: x * sc.scaleX, y: sc.H - y * sc.scaleY };
-}
-
-/** World (Y-up mm) → SVG user units (Y-down); the inverse of {@link absXY}. */
-function toSvgXY(p: Vec2, sc: SvgScale): Vec2 {
-  return { x: p.x / (sc.scaleX || 1), y: (sc.H - p.y) / (sc.scaleY || 1) };
+  return applyPt(sc.m, x, y);
 }
 
 /**
@@ -127,13 +279,14 @@ function toSvgXY(p: Vec2, sc: SvgScale): Vec2 {
  * segment is degenerate and the spec calls for a straight line.
  *
  * The maths is SVG 1.1 appendix F.6.5 (endpoint → centre parameterisation),
- * done in SVG space and then mapped out, because that is the space rx/ry and
- * the rotation are expressed in. The Y-flip on the way out reverses the sweep,
- * which is why the sign work below is worth doing rather than eyeballing.
+ * done in user space and then mapped out, because that is the space rx/ry and
+ * the rotation are expressed in. The map reverses the sweep whenever it flips
+ * handedness, which is why the sign work below is worth doing rather than
+ * eyeballing — and the Y-flip alone already flips it once.
  */
 function svgArcToWorld(
-  fromWorld: Vec2,
-  toWorld: Vec2,
+  p1: Vec2,
+  p2: Vec2,
   rxIn: number,
   ryIn: number,
   xRotDeg: number,
@@ -144,8 +297,6 @@ function svgArcToWorld(
   | { kind: "arc"; center: Vec2; radius: number; startAngle: number; endAngle: number }
   | { kind: "points"; points: Vec2[] }
   | null {
-  const p1 = toSvgXY(fromWorld, sc);
-  const p2 = toSvgXY(toWorld, sc);
   let rx = Math.abs(rxIn);
   let ry = Math.abs(ryIn);
   if (rx < 1e-12 || ry < 1e-12) return null;
@@ -190,21 +341,26 @@ function svgArcToWorld(
   if (!sweep && delta > 0) delta -= Math.PI * 2;
   if (sweep && delta < 0) delta += Math.PI * 2;
 
-  const uniform = Math.abs(Math.abs(sc.scaleX) - Math.abs(sc.scaleY)) < 1e-9;
   const circular = Math.abs(rx - ry) < 1e-9 * Math.max(rx, ry, 1);
-  if (uniform && circular) {
-    // A circle in SVG space is a circle in world space. Flipping Y negates
-    // every angle, so a clockwise SVG sweep is a counter-clockwise world one.
-    const start = -theta1;
-    const end = -(theta1 + delta); // = start + the world sweep, un-normalised
+  if (circular && isSimilarity(sc.m)) {
+    // A circle survives a similarity as a circle. The start angle is read off
+    // the mapped geometry rather than derived from theta1, because the map can
+    // now carry a rotation or a mirror on top of the Y-flip; the sweep reverses
+    // exactly when the map flips handedness, which is what the sign of the
+    // determinant reports. A plain Y-flip is the det < 0 case, so this reduces
+    // to the `start = −theta1` it replaces wherever that used to apply.
+    const center = applyPt(sc.m, cx, cy);
+    const startPt = applyPt(sc.m, p1.x, p1.y);
+    const start = Math.atan2(startPt.y - center.y, startPt.x - center.x);
+    const end = start + (det(sc.m) < 0 ? -delta : delta); // start + signed world sweep
     // ArcEntity is stored CCW from start to end and is undirected as geometry,
     // so a clockwise world sweep is the same arc with its ends swapped. Because
     // `end` is `start` plus the signed sweep (never renormalised), min/max is
     // exactly that swap — and never silently selects the other arc.
     return {
       kind: "arc",
-      center: absXY(cx, cy, sc),
-      radius: rx * Math.abs(sc.scaleX),
+      center,
+      radius: rx * scaleOf(sc.m),
       startAngle: Math.min(start, end),
       endAngle: Math.max(start, end),
     };
@@ -221,15 +377,6 @@ function svgArcToWorld(
     );
   }
   return { kind: "points", points };
-}
-
-// Apply an absolute SVG X onto a known CAM point (used for H command).
-function absX(x: number, sc: SvgScale): number {
-  return x * sc.scaleX;
-}
-// Apply an absolute SVG Y onto a known CAM point (used for V command).
-function absY(y: number, sc: SvgScale): number {
-  return sc.H - y * sc.scaleY;
 }
 
 // ---------------------------------------------------------------------------
@@ -258,12 +405,34 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
   const tokens = tokenizePath(d);
   let i = 0;
 
-  // Sub-path state
-  let cur: Vec2 = { x: 0, y: 0 }; // current pen (CAM coords)
-  let subStart: Vec2 = { x: 0, y: 0 }; // last M position (for Z)
-  let lastCubicCtrl: Vec2 | null = null; // last cubic p2 (for S)
-  let lastQuadCtrl: Vec2 | null = null; // last quadratic q1 (for T)
-  let polyPts: Vec2[] = []; // pending line points
+  // Sub-path state. The pen is tracked in SVG user units (`curU`) with its
+  // mapped twin (`cur`) kept alongside. Relative deltas, H and V are all
+  // defined in user space, and once the map can carry a rotation or a mirror
+  // there is no way to apply them to a world point directly — the old
+  // `cur.x + dx * scaleX` was only ever right for an axis-aligned map.
+  let curU: Vec2 = { x: 0, y: 0 }; // current pen (SVG user units)
+  let cur: Vec2 = applyPt(sc.m, 0, 0); // the same point, in world mm
+  let subStartU: Vec2 = { x: 0, y: 0 }; // last M position, user units (for Z)
+  let lastCubicCtrl: Vec2 | null = null; // last cubic p2, world (for S)
+  let lastQuadCtrl: Vec2 | null = null; // last quadratic q1, world (for T)
+  let polyPts: Vec2[] = []; // pending line points, world
+
+  const mapU = (u: Vec2): Vec2 => applyPt(sc.m, u.x, u.y);
+
+  /** Move the pen to a user-space point, keeping the world twin in step. */
+  function pen(u: Vec2): void {
+    curU = { ...u };
+    cur = mapU(u);
+  }
+
+  /**
+   * The user-space point at argument `k` of `ns`. Every relative coordinate in
+   * one command is relative to the point that command started from, so this
+   * reads `curU` and callers must not advance the pen until they are done.
+   */
+  function target(ns: number[], k: number, rel: boolean): Vec2 {
+    return rel ? { x: curU.x + ns[k], y: curU.y + ns[k + 1] } : { x: ns[k], y: ns[k + 1] };
+  }
 
   function flushPoly(closed: boolean): void {
     if (polyPts.length < 2) {
@@ -302,7 +471,7 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
     const rel = letter !== letter.toUpperCase() && letter.toLowerCase() !== "z";
     const cmd = letter.toUpperCase();
 
-    // After an M, implicit repetitions become L (SVG spec §9.3.3).
+    // After an M, implicit repetitions become L (SVG spec 9.3.3).
     let effectiveCmd = cmd;
 
     // Process one segment per iteration; repeat while next token is a number.
@@ -312,10 +481,8 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           const ns = take(2);
           if (ns.length < 2) break;
           flushPoly(false);
-          cur = rel
-            ? { x: cur.x + ns[0] * sc.scaleX, y: cur.y - ns[1] * sc.scaleY }
-            : absXY(ns[0], ns[1], sc);
-          subStart = { ...cur };
+          pen(target(ns, 0, rel));
+          subStartU = { ...curU };
           lastCubicCtrl = null;
           lastQuadCtrl = null;
           effectiveCmd = "L"; // subsequent pairs are implicit L
@@ -325,9 +492,7 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           const ns = take(2);
           if (ns.length < 2) break;
           ensurePoly();
-          cur = rel
-            ? { x: cur.x + ns[0] * sc.scaleX, y: cur.y - ns[1] * sc.scaleY }
-            : absXY(ns[0], ns[1], sc);
+          pen(target(ns, 0, rel));
           polyPts.push({ ...cur });
           lastCubicCtrl = null;
           lastQuadCtrl = null;
@@ -337,7 +502,7 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           const ns = take(1);
           if (ns.length < 1) break;
           ensurePoly();
-          cur = { x: rel ? cur.x + ns[0] * sc.scaleX : absX(ns[0], sc), y: cur.y };
+          pen({ x: rel ? curU.x + ns[0] : ns[0], y: curU.y });
           polyPts.push({ ...cur });
           lastCubicCtrl = null;
           lastQuadCtrl = null;
@@ -347,7 +512,7 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           const ns = take(1);
           if (ns.length < 1) break;
           ensurePoly();
-          cur = { x: cur.x, y: rel ? cur.y - ns[0] * sc.scaleY : absY(ns[0], sc) };
+          pen({ x: curU.x, y: rel ? curU.y + ns[0] : ns[0] });
           polyPts.push({ ...cur });
           lastCubicCtrl = null;
           lastQuadCtrl = null;
@@ -358,19 +523,14 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           if (ns.length < 6) break;
           flushPoly(false);
           const p0 = { ...cur };
-          const p1 = rel
-            ? { x: cur.x + ns[0] * sc.scaleX, y: cur.y - ns[1] * sc.scaleY }
-            : absXY(ns[0], ns[1], sc);
-          const p2 = rel
-            ? { x: cur.x + ns[2] * sc.scaleX, y: cur.y - ns[3] * sc.scaleY }
-            : absXY(ns[2], ns[3], sc);
-          const p3 = rel
-            ? { x: cur.x + ns[4] * sc.scaleX, y: cur.y - ns[5] * sc.scaleY }
-            : absXY(ns[4], ns[5], sc);
+          const p1 = mapU(target(ns, 0, rel));
+          const p2 = mapU(target(ns, 2, rel));
+          const endU = target(ns, 4, rel);
+          const p3 = mapU(endU);
           entities.push(new BezierEntity(p0, p1, p2, p3));
           lastCubicCtrl = { ...p2 };
           lastQuadCtrl = null;
-          cur = { ...p3 };
+          pen(endU);
           break;
         }
         case "S": {
@@ -379,19 +539,18 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           flushPoly(false);
           const p0 = { ...cur };
           // Reflect the last cubic control point around cur, or use cur if none.
+          // Reflection is affine-invariant, so doing it in world space lands on
+          // the same point as reflecting in user space and mapping afterwards.
           const p1 = lastCubicCtrl
             ? { x: 2 * cur.x - lastCubicCtrl.x, y: 2 * cur.y - lastCubicCtrl.y }
             : { ...cur };
-          const p2 = rel
-            ? { x: cur.x + ns[0] * sc.scaleX, y: cur.y - ns[1] * sc.scaleY }
-            : absXY(ns[0], ns[1], sc);
-          const p3 = rel
-            ? { x: cur.x + ns[2] * sc.scaleX, y: cur.y - ns[3] * sc.scaleY }
-            : absXY(ns[2], ns[3], sc);
+          const p2 = mapU(target(ns, 0, rel));
+          const endU = target(ns, 2, rel);
+          const p3 = mapU(endU);
           entities.push(new BezierEntity(p0, p1, p2, p3));
           lastCubicCtrl = { ...p2 };
           lastQuadCtrl = null;
-          cur = { ...p3 };
+          pen(endU);
           break;
         }
         case "Q": {
@@ -399,19 +558,16 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           if (ns.length < 4) break;
           flushPoly(false);
           const p0 = { ...cur };
-          const q1 = rel
-            ? { x: cur.x + ns[0] * sc.scaleX, y: cur.y - ns[1] * sc.scaleY }
-            : absXY(ns[0], ns[1], sc);
-          const p3 = rel
-            ? { x: cur.x + ns[2] * sc.scaleX, y: cur.y - ns[3] * sc.scaleY }
-            : absXY(ns[2], ns[3], sc);
-          // Degree elevation: Q(p0, q1, p3) → cubic C(p0, p1c, p2c, p3).
+          const q1 = mapU(target(ns, 0, rel));
+          const endU = target(ns, 2, rel);
+          const p3 = mapU(endU);
+          // Degree elevation: Q(p0, q1, p3) -> cubic C(p0, p1c, p2c, p3).
           const p1c = { x: p0.x + (2 / 3) * (q1.x - p0.x), y: p0.y + (2 / 3) * (q1.y - p0.y) };
           const p2c = { x: p3.x + (2 / 3) * (q1.x - p3.x), y: p3.y + (2 / 3) * (q1.y - p3.y) };
           entities.push(new BezierEntity(p0, p1c, p2c, p3));
           lastQuadCtrl = { ...q1 };
           lastCubicCtrl = null;
-          cur = { ...p3 };
+          pen(endU);
           break;
         }
         case "T": {
@@ -423,15 +579,14 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           const q1: Vec2 = lastQuadCtrl
             ? { x: 2 * cur.x - lastQuadCtrl.x, y: 2 * cur.y - lastQuadCtrl.y }
             : { ...cur };
-          const p3 = rel
-            ? { x: cur.x + ns[0] * sc.scaleX, y: cur.y - ns[1] * sc.scaleY }
-            : absXY(ns[0], ns[1], sc);
+          const endU = target(ns, 0, rel);
+          const p3 = mapU(endU);
           const p1c = { x: p0.x + (2 / 3) * (q1.x - p0.x), y: p0.y + (2 / 3) * (q1.y - p0.y) };
           const p2c = { x: p3.x + (2 / 3) * (q1.x - p3.x), y: p3.y + (2 / 3) * (q1.y - p3.y) };
           entities.push(new BezierEntity(p0, p1c, p2c, p3));
           lastQuadCtrl = { ...q1 };
           lastCubicCtrl = null;
-          cur = { ...p3 };
+          pen(endU);
           break;
         }
         case "A": {
@@ -441,10 +596,10 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           const ns = take(7);
           if (ns.length < 7) break;
           const from = { ...cur };
-          const to = rel
-            ? { x: cur.x + ns[5] * sc.scaleX, y: cur.y - ns[6] * sc.scaleY }
-            : absXY(ns[5], ns[6], sc);
-          const arc = svgArcToWorld(from, to, ns[0], ns[1], ns[2], ns[3] !== 0, ns[4] !== 0, sc);
+          const fromU = { ...curU };
+          const toU = target(ns, 5, rel);
+          const to = mapU(toU);
+          const arc = svgArcToWorld(fromU, toU, ns[0], ns[1], ns[2], ns[3] !== 0, ns[4] !== 0, sc);
           if (arc?.kind === "arc") {
             flushPoly(false);
             entities.push(new ArcEntity(arc.center, arc.radius, arc.startAngle, arc.endAngle));
@@ -458,17 +613,17 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
             if (arc) for (const p of arc.points) polyPts.push(p);
             else polyPts.push({ ...to });
           }
-          cur = to;
+          pen(toU);
           lastCubicCtrl = null;
           lastQuadCtrl = null;
           break;
         }
         case "Z": {
           if (polyPts.length > 0) {
-            polyPts.push({ ...subStart });
+            polyPts.push(mapU(subStartU));
             flushPoly(true);
           }
-          cur = { ...subStart };
+          pen(subStartU);
           lastCubicCtrl = null;
           lastQuadCtrl = null;
           break;
@@ -502,19 +657,19 @@ function fa(el: Element, name: string): number {
   return parseFloat(el.getAttribute(name) ?? "0") || 0;
 }
 
-function processElement(el: Element, sc: SvgScale, out: Entity[]): void {
+function processElement(el: Element, parentSc: SvgScale, out: Entity[]): void {
   for (const child of Array.from(el.children)) {
-    // Strip namespace prefix (e.g. "svg:path" → "path")
+    // Strip namespace prefix (e.g. "svg:path" -> "path")
     const tag = child.tagName.toLowerCase().replace(/^[^:]+:/, "");
+
+    // Every one of these elements may carry its own transform, not just <g>.
+    // The file that prompted this had `matrix(-1,0,0,1,...)` on each of its 104
+    // <path> elements and no <g> at all, so warning only on the group — which
+    // is what this did — printed nothing at all and imported the art mirrored.
+    const sc = withTransform(parentSc, child.getAttribute("transform"));
 
     switch (tag) {
       case "g":
-        if (child.hasAttribute("transform")) {
-          console.warn(
-            `[svgImport] <g transform="${child.getAttribute("transform")}"> — ` +
-              "transforms are not supported; coordinates will be wrong",
-          );
-        }
         processElement(child, sc, out);
         break;
 
@@ -536,9 +691,25 @@ function processElement(el: Element, sc: SvgScale, out: Entity[]): void {
         break;
 
       case "circle": {
-        const r = fa(child, "r") * sc.scaleX;
-        if (r > 0) {
-          out.push(new CircleEntity(absXY(fa(child, "cx"), fa(child, "cy"), sc), r));
+        const r = fa(child, "r");
+        if (r <= 0) break;
+        const c = { x: fa(child, "cx"), y: fa(child, "cy") };
+        if (isSimilarity(sc.m)) {
+          out.push(new CircleEntity(absXY(c.x, c.y, sc), r * scaleOf(sc.m)));
+        } else {
+          // A non-uniform scale or a skew turns the circle into an ellipse,
+          // which this model cannot hold. Approximating beats the alternative:
+          // dropping it would leave a hole uncut with nothing said.
+          console.warn(
+            "[svgImport] <circle> under a non-uniform transform is an ellipse — " +
+              "approximated as a polygon",
+          );
+          const pts: Vec2[] = [];
+          for (let k = 0; k < 64; k++) {
+            const t = (k / 64) * Math.PI * 2;
+            pts.push(absXY(c.x + r * Math.cos(t), c.y + r * Math.sin(t), sc));
+          }
+          out.push(new PolylineEntity(pts, true));
         }
         break;
       }
@@ -554,14 +725,35 @@ function processElement(el: Element, sc: SvgScale, out: Entity[]): void {
         const rw = fa(child, "width"),
           rh = fa(child, "height");
         if (rw > 0 && rh > 0) {
-          // SVG rect: top-left = (rx, ry), bottom-right = (rx+rw, ry+rh) in Y-down.
-          // After Y-flip: minPt (Y-up) = absXY of the bottom-right Y, maxPt = absXY of the top-left Y.
-          out.push(
-            new RectEntity(
-              absXY(rx, ry + rh, sc), // Y-up bottom-left  = SVG bottom
-              absXY(rx + rw, ry, sc), // Y-up top-right    = SVG top
-            ),
-          );
+          if (isAxisAligned(sc.m)) {
+            // SVG rect: top-left = (rx, ry), bottom-right = (rx+rw, ry+rh) in Y-down.
+            // After Y-flip: minPt (Y-up) = absXY of the bottom-right Y, maxPt = absXY of the top-left Y.
+            // A mirror stays axis-aligned, so the two corners can arrive
+            // swapped; RectEntity is built from min/max, not from which corner
+            // came first.
+            const a = absXY(rx, ry + rh, sc);
+            const b = absXY(rx + rw, ry, sc);
+            out.push(
+              new RectEntity(
+                { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) },
+                { x: Math.max(a.x, b.x), y: Math.max(a.y, b.y) },
+              ),
+            );
+          } else {
+            // Rotated or skewed: RectEntity is axis-aligned by construction, so
+            // holding this as one would silently square the corners back up.
+            out.push(
+              new PolylineEntity(
+                [
+                  absXY(rx, ry, sc),
+                  absXY(rx + rw, ry, sc),
+                  absXY(rx + rw, ry + rh, sc),
+                  absXY(rx, ry + rh, sc),
+                ],
+                true,
+              ),
+            );
+          }
         }
         break;
       }
