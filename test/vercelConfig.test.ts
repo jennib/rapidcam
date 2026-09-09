@@ -137,18 +137,35 @@ describe("vercel.json", () => {
     }
   });
 
-  it("the old domain's redirect is permanent, and the apex's is not", () => {
-    const byHost = (needle: string) =>
-      (cfg.redirects ?? []).filter((r) =>
-        ((r.has as { value: string }[] | undefined) ?? []).some((h) => h.value.includes(needle)),
-      );
+  /**
+   * The old domain is gone for good, so its hop should be cached by browsers.
+   *
+   * There is deliberately nothing here about the apex: `rcamhub.com` is served
+   * by the landing project and never reaches this one, so a rule for it would
+   * be dead config. See docs/hosting.md for what to add if that ever changes.
+   */
+  it("the old domain's redirect is permanent", () => {
+    const oldDomain = (cfg.redirects ?? []).filter((r) =>
+      ((r.has as { value: string }[] | undefined) ?? []).some((h) => h.value.includes("rapidcam")),
+    );
+    expect(oldDomain.length, "no rapidcam.app rules found — did redirects change?")
+      .toBeGreaterThan(0);
+    for (const r of oldDomain) expect(r.permanent).toBe(true);
+  });
 
-    // rapidcam.app is gone for good: cache the hop.
-    for (const r of byHost("rapidcam")) expect(r.permanent).toBe(true);
-    // The apex is destined for the landing site, so this hop must NOT be cached
-    // — see docs/hosting.md.
-    const apex = byHost("rcamhub");
-    expect(apex.length).toBeGreaterThan(0);
-    for (const r of apex) expect(r.permanent).toBe(false);
+  it("carries no rule for a host this project never receives", () => {
+    const hosts = (cfg.redirects ?? [])
+      .flatMap((r) => (r.has as { value: string }[] | undefined) ?? [])
+      .map((h) => h.value);
+    // Compare BEHAVIOUR, not text. An earlier version of this checked string
+    // equality against "^rcamhub\.com$" — but in a TS string literal `\.`
+    // collapses to `.`, so it compared against a pattern nobody writes and
+    // passed against the very rule it was meant to catch.
+    for (const pattern of hosts) {
+      expect(
+        new RegExp(pattern).test("rcamhub.com"),
+        `${pattern} matches the apex, which is served by the landing project and never reaches here`,
+      ).toBe(false);
+    }
   });
 });

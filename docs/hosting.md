@@ -43,19 +43,39 @@ A JSON Schema `$id` is a permanent identifier — `rcam-v3.schema.json` declares
 the **format**, which outlives any particular editor URL. Putting them under the
 app would mean moving them again the next time the app moves.
 
-Right now this repo generates and serves them (see `aiDocsPlugin` in
-`vite.config.ts`). Two ways to keep the apex answering:
+**How that works today:** the landing project owns `rcamhub.com` and *rewrites*
+those paths to `app.rcamhub.com`, e.g.
 
-1. **Now:** attach `rcamhub.com` to this project. The redirect rules already
-   exclude those paths, so the apex serves them and sends everything else to
-   `app.rcamhub.com`.
-2. **Once the landing site exists:** move `rcamhub.com` to that project and have
-   it rewrite those paths back here, e.g.
-   `{ "source": "/schema/:p*", "destination": "https://app.rcamhub.com/schema/:p*" }`.
+```json
+{ "source": "/schema/:p*", "destination": "https://app.rcamhub.com/schema/:p*" }
+```
 
-The apex catch-all is a **307, not a 308**, precisely so that step 2 is possible:
-a permanent redirect would sit in browser caches long after the landing site
-took over.
+A rewrite, not a redirect, and not a copy — which matters. This repo stays the
+single source of truth: it is still what generates the schema, `llms.txt` and
+the docs (see `aiDocsPlugin` in `vite.config.ts`), so there is no second copy to
+drift. You can confirm it is still a rewrite rather than a duplicate: the
+response carries this project's own CORS and cache headers, and its
+`X-Vercel-Id` shows the extra proxy hops.
+
+**Nothing in this repo's `vercel.json` handles the apex.** Requests for
+`rcamhub.com` reach the landing project and never arrive here, so a rule for
+that host would be dead config. If the apex is ever pointed back at this
+project, the rules to add are a `/` redirect plus a catch-all that excludes the
+contract paths:
+
+```json
+{ "source": "/:path((?!schema/|docs/|examples/|llms|rcam-merge\.mjs).*)",
+  "has": [{ "type": "host", "value": "^rcamhub\.com$" }],
+  "destination": "https://app.rcamhub.com/:path", "permanent": false }
+```
+
+Temporary (307), because an apex arrangement is the kind of thing that moves
+again, and a cached permanent redirect is painful to undo.
+
+**The apex is the primary, not `www`.** `www.rcamhub.com` redirects to it. That
+direction is deliberate: it matches the schema `$id`, the landing page's own
+canonical, and every URL written into the app, the docs and `llms.txt`. Flipping
+it would leave the `$id` resolving through a hop.
 
 ## The old domain
 
