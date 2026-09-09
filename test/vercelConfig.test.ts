@@ -1,0 +1,115 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Guards `vercel.json` against the mistakes that only show up as a failed
+ * deployment.
+ *
+ * Vercel validates that file against a schema whose sections are all
+ * `additionalProperties: false`, and a violation does not degrade — the whole
+ * deployment is rejected with "Configuration error" before anything builds. So
+ * the feedback arrives by email, minutes later, attached to a commit that
+ * looked fine locally and passed every check here.
+ *
+ * That is exactly what happened: a `//` key was added to each redirect to
+ * explain it, which is a trick `package.json` tolerates and this file does not.
+ * The rationale now lives in `docs/hosting.md`, where prose is allowed.
+ *
+ * The key lists below are copied from https://openapi.vercel.sh/vercel.json
+ * (read 2026-09-09). They are a duplicate of Vercel's schema and can drift —
+ * but the alternative is a network fetch inside the test suite, which is worse.
+ * If Vercel adds a key and you want it, add it here too; the failure direction
+ * is safe (it complains about something new rather than passing something bad).
+ */
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+const raw = readFileSync(join(repoRoot, "vercel.json"), "utf8");
+
+const ALLOWED = {
+  redirects: ["source", "destination", "permanent", "statusCode", "has", "missing", "env"],
+  headers: ["source", "headers", "has", "missing"],
+  rewrites: [
+    "source",
+    "destination",
+    "statusCode",
+    "has",
+    "missing",
+    "env",
+    "respectOriginCacheControl",
+    "transforms",
+  ],
+} as const;
+
+interface VercelConfig {
+  redirects?: Record<string, unknown>[];
+  headers?: Record<string, unknown>[];
+  rewrites?: Record<string, unknown>[];
+}
+
+describe("vercel.json", () => {
+  it("is parseable JSON", () => {
+    expect(() => JSON.parse(raw)).not.toThrow();
+  });
+
+  const cfg = JSON.parse(raw) as VercelConfig;
+
+  it.each(Object.keys(ALLOWED))("every %s entry uses only keys Vercel accepts", (section) => {
+    const entries = cfg[section as keyof VercelConfig] ?? [];
+    const allowed = new Set<string>(ALLOWED[section as keyof typeof ALLOWED]);
+    for (const [i, entry] of entries.entries()) {
+      const bad = Object.keys(entry).filter((k) => !allowed.has(k));
+      expect(bad, `${section}[${i}] — Vercel rejects the whole deployment for this`).toEqual([]);
+    }
+  });
+
+  /**
+   * Positive control. The assertion above is "this list is empty", which passes
+   * just as well when there are no entries to check at all — so prove there is
+   * real content, and that a planted bad key would actually be caught.
+   */
+  it("the check has something to check, and would catch a stray key", () => {
+    expect(cfg.redirects?.length ?? 0).toBeGreaterThan(0);
+    expect(cfg.headers?.length ?? 0).toBeGreaterThan(0);
+
+    const allowed = new Set<string>(ALLOWED.redirects);
+    const planted = { source: "/x", destination: "/y", "//": "an explanation" };
+    expect(Object.keys(planted).filter((k) => !allowed.has(k))).toEqual(["//"]);
+  });
+
+  /**
+   * A host pattern that also matches the redirect's own destination points the
+   * app at itself, and Vercel will serve that loop happily — it is valid
+   * config. Only a test can say it is wrong.
+   */
+  it("no host pattern matches the app's own domain", () => {
+    const hosts = (cfg.redirects ?? [])
+      .flatMap((r) => (r.has as { type: string; value: string }[] | undefined) ?? [])
+      .filter((h) => h.type === "host")
+      .map((h) => h.value);
+
+    expect(hosts.length, "no host rules found — did the redirects change?").toBeGreaterThan(0);
+    for (const pattern of hosts) {
+      expect(
+        new RegExp(pattern).test("app.rcamhub.com"),
+        `host pattern ${pattern} matches the app itself — infinite redirect`,
+      ).toBe(false);
+    }
+  });
+
+  it("the old domain's redirect is permanent, and the apex's is not", () => {
+    const byHost = (needle: string) =>
+      (cfg.redirects ?? []).filter((r) =>
+        ((r.has as { value: string }[] | undefined) ?? []).some((h) => h.value.includes(needle)),
+      );
+
+    // rapidcam.app is gone for good: cache the hop.
+    for (const r of byHost("rapidcam")) expect(r.permanent).toBe(true);
+    // The apex is destined for the landing site, so this hop must NOT be cached
+    // — see docs/hosting.md.
+    const apex = byHost("rcamhub");
+    expect(apex.length).toBeGreaterThan(0);
+    for (const r of apex) expect(r.permanent).toBe(false);
+  });
+});
