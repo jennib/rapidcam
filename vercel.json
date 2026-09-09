@@ -8,11 +8,35 @@
       "has": [
         {
           "type": "host",
-          "value": "(www\\.)?rapidcam\\.app"
+          "value": "^(www\\.)?rapidcam\\.app$"
         }
       ],
       "destination": "https://app.rcamhub.com/:path*",
       "permanent": true
+    },
+    {
+      "//": "The apex root, which the pattern above cannot match (it needs a path segment).",
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "^rcamhub\\.com$"
+        }
+      ],
+      "destination": "https://app.rcamhub.com/",
+      "permanent": false
+    },
+    {
+      "//": "The apex serves the FORMAT's public contract — schema $id, docs, llms.txt, examples, merge driver — and redirects everything else to the app. Two reasons for the redirect: the app must have exactly ONE origin (browser storage is partitioned by origin, so an app reachable at both addresses would split every user's tool library in half), and the apex is destined for the landing site. TEMPORARY (307, not 308) on purpose: when the landing project takes this domain it should proxy the contract paths back here, and a cached permanent redirect would be painful to undo. Inert until rcamhub.com is attached to this project.",
+      "source": "/:path((?!schema/|docs/|examples/|llms|rcam-merge\\.mjs).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "^rcamhub\\.com$"
+        }
+      ],
+      "destination": "https://app.rcamhub.com/:path",
+      "permanent": false
     },
     {
       "//": "The git merge driver was published under the old name, and people have a `git config merge.rcam.driver` line pointing at a file they downloaded from this path. Renaming the build output without this would 404 them.",
