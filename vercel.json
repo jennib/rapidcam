@@ -25,28 +25,6 @@
       "permanent": true
     },
     {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "^rcamhub\\.com$"
-        }
-      ],
-      "destination": "https://app.rcamhub.com/",
-      "permanent": false
-    },
-    {
-      "source": "/:path((?!schema/|docs/|examples/|llms|rcam-merge\\.mjs).*)",
-      "has": [
-        {
-          "type": "host",
-          "value": "^rcamhub\\.com$"
-        }
-      ],
-      "destination": "https://app.rcamhub.com/:path",
-      "permanent": false
-    },
-    {
       "source": "/rapidcam-merge.mjs",
       "destination": "/rcam-merge.mjs",
       "permanent": true
