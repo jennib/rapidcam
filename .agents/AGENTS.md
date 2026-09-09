@@ -28,3 +28,12 @@
   can cut anyway. Reverse this decision only on evidence that 0.05 mm of wall
   placement is costing someone a part.
 
+## Format publishing
+
+- The `.rcam` format is open-sourced by mirror-publish: this repo is the single
+  source of truth, and CI auto-publishes `public/schema/`,
+  `docs/rcam-format-v3.md`, `examples/`, and `public/llms.txt` to the public
+  `jennib/rcamhub-rcam-format` mirror after CI passes.
+- Edit the source-of-truth files here — never `format-mirror/` (the mirror's own
+  files) and never the mirror repo directly. See CLAUDE.md for details.
+

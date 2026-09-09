@@ -74,6 +74,29 @@ mentions the field, and the kitchen-sink case in
 [test/rcam-schema.test.ts](test/rcam-schema.test.ts) — a shape that never
 appears there has no drift guard.
 
+## The public format mirror
+
+The `.rcam` format is open-sourced by **mirror-publish**, not by moving the
+format elsewhere. This repo stays the single source of truth; after CI passes on
+`main`, `.github/workflows/publish-format.yml` runs
+`scripts/stage-format-publish.ts`, which assembles the schema, authoring guide,
+examples, `llms.txt`, and merge driver into the public
+[`jennib/rcamhub-rcam-format`](https://github.com/jennib/rcamhub-rcam-format)
+repo (CC0-1.0 for the data, MIT for the code). You never edit that repo — it is
+derived and overwritten by the next publish.
+
+- `format-mirror/` holds the mirror's **own** files (README, LICENSE,
+  CODE_OF_CONDUCT, SECURITY, `scripts/check.mjs`) and is copied verbatim by the
+  staging script. It is not the source of truth — the source is
+  `public/schema/`, `docs/`, `examples/`, and `public/llms.txt`.
+- The one transformation the staging script makes is rewriting the guide's
+  `public/schema/` links to `schema/` (the mirror layout).
+  `test/stage-format-publish.test.ts` pins this; a new `public/schema` reference
+  in the guide trips the rewrite check.
+- A format change is just the checklist above plus `npm run validate`; the
+  publish is automatic. The mirror intentionally has no CI workflow — its
+  `scripts/check.mjs` is a manual self-check.
+
 ## A note on claims
 
 Prose asserting a safety property is a TODO until a test drives it. A comment
