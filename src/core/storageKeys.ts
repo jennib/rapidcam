@@ -4,10 +4,20 @@
  * One place to see all keys (so two features can't silently collide) and the
  * only place key strings are written as literals — importing a constant instead
  * of retyping a string removes the "a typo creates a brand-new key" bug class.
- * That claim is now enforced rather than asserted: `storageKeys.test.ts` greps
- * the source for stray `localStorage.getItem("...")` literals and fails on one.
- * It used to be false — `rcam:stitch:settings` lived in `stitchDialog.ts`
- * and was invisible here.
+ * That claim is now enforced rather than asserted: `storageKeys.test.ts` scans
+ * `src/`, `cli/`, `e2e/`, `mcp/` and `scripts/` for stray
+ * `localStorage.getItem("...")` literals and fails naming the file and the key.
+ *
+ * It was false twice. First in `stitchDialog.ts`, which typed
+ * `rapidcam:stitch:settings` inline and so appeared in no inventory. Then in
+ * the guard itself, which at first scanned only `src/` while nine more keys sat
+ * hardcoded in `cli/` and `e2e/` — where a rename's find-and-replace reaches
+ * them but nothing checks them. That second gap is the quieter one: an e2e
+ * `removeItem` aimed at a key that has since been renamed is a no-op, so the
+ * spec goes on passing while testing nothing.
+ *
+ * A PRE-RENAME key name is the exception and is allowed to be a literal, because
+ * it is data — see {@link LegacyStorageKeys}.
  *
  * ## Why the values may look "wrong" to change
  *

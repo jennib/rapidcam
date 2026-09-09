@@ -2,6 +2,7 @@ import { expect, openDoc, test } from "./appFixture";
 import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
 import { serializeDoc } from "../src/io/fileio";
+import { StorageKeys } from "../src/core/storageKeys";
 
 /**
  * The bed setting's WIRING, which unit tests structurally cannot reach: that the
@@ -52,7 +53,9 @@ test("live: bed set in the dialog refuses a job that needs more travel", async (
   await bedY.fill("120");
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(dlg).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem("rcam:machine:bed"))).toBe("120x120");
+  expect(await page.evaluate((key) => localStorage.getItem(key), StorageKeys.machineBed)).toBe(
+    "120x120",
+  );
 
   await page.locator(".rtab", { hasText: "Toolpaths" }).click();
   await page.locator(".cam-gen-btn").click();
