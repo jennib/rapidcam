@@ -14,15 +14,14 @@
  * So these tests press the controls rather than measuring them.
  */
 import { readFileSync } from "node:fs";
-import { expect, openDoc, test } from "./appFixture";
+import { expect, openDoc, openPreview3D, test } from "./appFixture";
 
 const rcam = readFileSync("e2e/fixtures/empty-pocket.rcam", "utf8");
 
 test("every top-right preview overlay can actually be pressed", async ({ page }) => {
   await openDoc(page, rcam);
-  await page.locator("#floating-3d-btn").click();
+  await openPreview3D(page);
   const host = page.locator("#webgl-host");
-  await expect(host).not.toHaveClass(/hidden/);
 
   // The worst case for crowding: this fixture's pocket cuts nothing, so the
   // notice is up too and all three overlays share the corner.
@@ -64,9 +63,8 @@ test("the close button stays pressable on a narrow preview pane", async ({ page 
   // narrower viewport would test nothing but that overlay.
   await page.setViewportSize({ width: 1024, height: 700 });
   await openDoc(page, rcam);
-  await page.locator("#floating-3d-btn").click();
+  await openPreview3D(page);
   const host = page.locator("#webgl-host");
-  await expect(host).not.toHaveClass(/hidden/);
 
   const closeBtn = page.locator("#floating-3d-close-btn");
   const box = await closeBtn.boundingBox();
