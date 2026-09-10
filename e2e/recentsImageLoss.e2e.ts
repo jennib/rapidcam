@@ -138,7 +138,13 @@ test("an image survives a save, a reload, and reopening from Recents", async ({ 
   const recentHasImages = Boolean(recent.data.images?.length);
 
   // ---- reload: the module-level IMAGES registry starts empty -----------------
-  await page.reload();
+  // `domcontentloaded`, not the default `load`: the very next line waits for
+  // the app to publish `window.__app`, which is the real readiness gate, and
+  // waiting for every subresource first is a stricter condition than this test
+  // needs. It is also the one that breaks — the whole suite shares one dev
+  // server, and while another worker's page was busy the `load` event lagged
+  // past the 30s timeout even though the app itself was up.
+  await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
   // ---- session B: reopen it from Recents, the way a user actually would ------

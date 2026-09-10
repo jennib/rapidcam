@@ -45,7 +45,13 @@ test("a pre-rename machine profile survives the rename", async ({ page }) => {
     localStorage.setItem(legacy.recents, "[]");
   }, LEGACY);
 
-  await page.reload();
+  // `domcontentloaded`, not the default `load`: the very next line waits for
+  // the app to publish `window.__app`, which is the real readiness gate, and
+  // waiting for every subresource first is a stricter condition than this test
+  // needs. It is also the one that breaks — the whole suite shares one dev
+  // server, and while another worker's page was busy the `load` event lagged
+  // past the 30s timeout even though the app itself was up.
+  await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
   const after = await page.evaluate((keys) => {
@@ -78,7 +84,7 @@ test("a user who declined analytics before the rename is not asked again", async
     localStorage.setItem(key, "denied");
   }, LEGACY.consent);
 
-  await page.reload();
+  await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
   await expect(page.locator("#analytics-consent-banner")).toHaveCount(0);
@@ -94,7 +100,7 @@ test("the control: with no consent recorded, the banner does appear", async ({ p
   await waitForApp(page);
 
   await page.evaluate(() => localStorage.clear());
-  await page.reload();
+  await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
   await expect(page.locator("#analytics-consent-banner")).toBeVisible();
@@ -167,7 +173,7 @@ test("a pre-rename autosave draft is still offered, and still opens", async ({ p
     });
   }, "rapidcam:autosave-draft");
 
-  await page.reload();
+  await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
   // The localStorage half: the pointer migrated, so the card is offered at all.
