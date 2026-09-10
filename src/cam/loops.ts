@@ -243,35 +243,37 @@ function groupSegsIntoClosedChains(segs: OpenSeg[]): OpenSeg[][] {
         // here has produced one — a hatch is drawn as separate lines that do
         // not share endpoints.
         if (used.has(s)) continue;
-        const ring = smallestRingThrough(g, s, undefined, used);
-        for (const r of ring ?? [s]) used.add(r);
-        if (!ring) continue;
-        const key = ringKey(chainSegsToPolygon(ring));
+        const found = smallestRingThrough(g, s, undefined, used);
+        for (const r of found?.segs ?? [s]) used.add(r);
+        if (!found) continue;
+        const key = ringKey(found.verts);
         if (seen.has(key)) continue;
         seen.add(key);
-        chains.push(ring);
+        chains.push(found.segs);
       }
       continue;
     }
-    // No junction: the component is a simple cycle or an open path, so the
-    // first segment's ring is the whole of it and one search settles it.
-    const claimed = new Set<OpenSeg>();
-    for (const s of part.segs) {
-      if (claimed.has(s)) continue;
-      const ring = smallestRingThrough(g, s, claimed);
-      if (!ring) continue;
-      for (const r of ring) claimed.add(r);
-      chains.push(ring);
-    }
+    // No junction, so every node carries at most two segments: the component is
+    // a simple cycle or a simple path, and it is a CYCLE exactly when it has as
+    // many segments as nodes. Counting is the whole test.
+    //
+    // Worth doing rather than letting the search discover it. A path answers
+    // null from every segment, so searching each one walked the whole component
+    // each time — QUADRATIC in exactly the shape a DXF with a gap in it has.
+    // One unclosed chain of 2000 segments took 244ms; it is a comparison now,
+    // and the curve is flat.
+    if (part.segs.length !== part.nodes) continue;
+    const found = smallestRingThrough(g, part.segs[0]);
+    if (found) chains.push(found.segs);
   }
   return chains;
 }
 
 /**
- * The segments split into connected components, each flagged for whether any of
- * its nodes carries three or more segments.
+ * The segments split into connected components, each with its node count and a
+ * flag for whether any of its nodes carries three or more segments.
  */
-function componentsOf(g: SegGraph): { segs: OpenSeg[]; junction: boolean }[] {
+function componentsOf(g: SegGraph): { segs: OpenSeg[]; nodes: number; junction: boolean }[] {
   const nodeComp = new Map<number, number>();
   let next = 0;
   for (let n = 0; n < g.adj.length; n++) {
@@ -286,13 +288,17 @@ function componentsOf(g: SegGraph): { segs: OpenSeg[]; junction: boolean }[] {
           queue.push(to);
         }
   }
-  const out: { segs: OpenSeg[]; junction: boolean }[] = Array.from({ length: next }, () => ({
-    segs: [],
+  const out = Array.from({ length: next }, () => ({
+    segs: [] as OpenSeg[],
+    nodes: 0,
     junction: false,
   }));
   for (const [seg, e] of g.ends) out[nodeComp.get(e.a) as number].segs.push(seg);
-  for (let n = 0; n < g.adj.length; n++)
-    if (g.adj[n].length > 2) out[nodeComp.get(n) as number].junction = true;
+  for (let n = 0; n < g.adj.length; n++) {
+    const c = out[nodeComp.get(n) as number];
+    c.nodes++;
+    if (g.adj[n].length > 2) c.junction = true;
+  }
   return out.filter((c) => c.segs.length > 0);
 }
 
@@ -383,13 +389,17 @@ function smallestRingThrough(
   start: OpenSeg,
   claimed?: ReadonlySet<OpenSeg>,
   avoid?: ReadonlySet<OpenSeg>,
-): OpenSeg[] | null {
+): { segs: OpenSeg[]; verts: Vec2[] } | null {
   const banned = new Set<OpenSeg>(claimed ?? []);
   banned.delete(start);
   for (let attempt = 0; attempt < 8; attempt++) {
     const ring = shortestCycle(g, start, banned, avoid);
     if (!ring) return null;
-    if (enclosesArea(chainSegsToPolygon(ring))) return ring;
+    // The boundary comes back with the ring. Every caller needs it — to name
+    // the ring, or to be the loop — and it is a concatenation of every point in
+    // the ring, which is not something to do twice on a 5000-segment outline.
+    const verts = chainSegsToPolygon(ring);
+    if (enclosesArea(verts)) return { segs: ring, verts };
     for (const s of ring) if (s !== start) banned.add(s);
   }
   return null;
@@ -590,22 +600,20 @@ function enclosesArea(verts: Vec2[]): boolean {
  * every PICK, and building every ring in the document to answer about one is
  * work the pick should not pay for.
  *
- * Measured on an idle machine, 2026-09-10, best of three, on scattered
- * unconnected lines — what an ordinary DXF import produces:
+ * Both are LINEAR in the segment count now, so what separates them is a
+ * constant factor rather than a cliff, and asking per pick is affordable
+ * either way. What matters is that neither is quadratic any more: the greedy
+ * walk they replaced rescanned every other segment for each one that chained to
+ * nothing, and 5000 scattered lines — what a DXF import produces — took
+ * 757.6ms against a few tens of ms now.
  *
- * | segments | every ring | this one |
- * |---|---|---|
- * | 500 | 2.5ms | 2.2ms |
- * | 2000 | 12.7ms | 4.3ms |
- * | 5000 | 40.4ms | 12.0ms |
+ * Measured 2026-09-10. This machine varies by 2-3x between runs, so read the
+ * order of magnitude and not the digits; the CURVE is the reproducible part.
  *
- * The gap used to be far wider — 757.6ms at 5000, because the greedy walk it
- * replaced rescanned every other segment for each one that chained to nothing.
- * Fixing GH #228 removed that from both. The cost of doing so is a single large
- * ring, where welding 10,000 endpoints into a graph is more work than the old
- * walk's shrinking scan: 5000 segments in one ring went 9.5ms to 30.2ms.
- * Toolpath generation pays that once, and it buys shapes CAM could not see at
- * all.
+ * The cost of that is a single large ring, where welding 10,000 endpoints into
+ * a graph is more work than the old walk's shrinking scan — roughly 10ms to
+ * 30ms at 5000 segments. Toolpath generation pays it once, and it buys shapes
+ * CAM could not see at all (GH #228).
  *
  * Construction geometry is NOT filtered here, exactly as its sibling does not:
  * the caller decides, and `collectClosedLoops` and the offset tool both exclude
@@ -623,10 +631,11 @@ export function closedChainFrom(entities: Iterable<Entity>, startId: string): Re
   // One implementation of "the smallest ring through a segment", shared with
   // the whole-document walk. Two walks of the same idea was the drift hazard;
   // there is now only the one.
-  const ring = smallestRingThrough(buildSegGraph(segs), start);
-  if (!ring) return null;
-  const verts = chainSegsToPolygon(ring);
-  return verts.length >= 3 ? { verts, ids: ring.map((s) => s.id) } : null;
+  // No further check on the result: `smallestRingThrough` returns only rings
+  // that enclose real area, which is a stronger statement than "at least three
+  // points" and the reason this used to re-test the point count.
+  const found = smallestRingThrough(buildSegGraph(segs), start);
+  return found ? { verts: found.verts, ids: found.segs.map((s) => s.id) } : null;
 }
 
 /**

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { collectClosedLoops } from "../src/cam/loops";
 import { applyFile } from "../src/io/fileio";
 import { CADDocument } from "../src/model/document";
-import { ArcEntity, LineEntity } from "../src/model/entities";
+import { ArcEntity, LineEntity, PolylineEntity } from "../src/model/entities";
 
 /**
  * What `collectClosedLoops` finds in every shipped example, pinned by the thing
@@ -50,6 +50,13 @@ describe("collectClosedLoops is stable across every shipped example", () => {
 });
 
 /**
+ * These also carry the two shapes that close on a SINGLE entity — a
+ * full-circle arc and an open polyline whose ends meet. The old walk required
+ * at least two segments in a chain and so found neither, though both are
+ * closed outlines and a DXF import produces both. Finding them was a
+ * consequence of the #228 fix rather than its aim, which is exactly why they
+ * are pinned here.
+ *
  * The shipped examples barely exercise chaining — exactly ONE of the sixteen
  * holds a loop made of more than one entity. So the shapes that the chaining
  * code actually has opinions about are built here, with FIXED ids so the
@@ -132,6 +139,27 @@ const SHAPES: Record<string, () => CADDocument> = {
     const d = new CADDocument({ width: 400, height: 400 });
     ring(d, "a", 0, 0, 100, 60);
     d.add(new LineEntity({ x: 0, y: 0 }, { x: 100, y: 60 }, "diag"));
+    return d;
+  },
+  "a single entity that closes on ITSELF — a full-circle arc": () => {
+    const d = new CADDocument({ width: 400, height: 400 });
+    d.add(new ArcEntity({ x: 100, y: 100 }, 40, 0, 0, "fullarc"));
+    return d;
+  },
+  "a single entity that closes on ITSELF — an open polyline whose ends meet": () => {
+    const d = new CADDocument({ width: 400, height: 400 });
+    d.add(
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 60, y: 0 },
+          { x: 60, y: 40 },
+          { x: 0, y: 0 },
+        ],
+        false, // not FLAGGED closed, but the ends coincide
+        "selfclose",
+      ),
+    );
     return d;
   },
   "loose lines that chain to nothing": () => {

@@ -38,9 +38,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   brace each produced **no closed loops whatever** — no region to seed, no
   profile to cut, and no error to say why. Each segment now asks for the
   smallest ring through it, so all three are found, and a braced box comes back
-  as its two halves rather than as nothing. This also removed the old walk's
+  as its two halves rather than as nothing. Two more shapes come with it: a
+  full-circle arc and an open polyline whose ends meet are both closed
+  outlines, both are what a DXF import produces, and the old walk needed two
+  entities in a chain so it found neither. This also removed the old walk's
   quadratic cost on unchained geometry: 5000 scattered lines went from 757ms to
-  40ms.
+  a few tens of ms, and one unclosed 2000-segment chain from 244ms to 7ms.
 
 - **Offsetting a rounded or bevelled rectangle threw its corners away.** The
   copy came back as a plain rectangle with square corners. It now carries each

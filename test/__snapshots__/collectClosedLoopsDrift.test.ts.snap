@@ -145,6 +145,18 @@ exports[`collectClosedLoops on the shapes chaining has opinions about > a ring w
 ]
 `;
 
+exports[`collectClosedLoops on the shapes chaining has opinions about > a single entity that closes on ITSELF — a full-circle arc 1`] = `
+[
+  "fullarc",
+]
+`;
+
+exports[`collectClosedLoops on the shapes chaining has opinions about > a single entity that closes on ITSELF — an open polyline whose ends meet 1`] = `
+[
+  "selfclose",
+]
+`;
+
 exports[`collectClosedLoops on the shapes chaining has opinions about > an open chain — three sides 1`] = `[]`;
 
 exports[`collectClosedLoops on the shapes chaining has opinions about > loose lines that chain to nothing 1`] = `[]`;
