@@ -24,8 +24,15 @@ Thumbs.db
 # Editor
 .idea/
 
-# Claude Code local settings
-.claude/
+# Claude Code. Settings stay local: `settings.local.json` is machine-specific by
+# name, and `settings.json` here is an accumulated pile of one-off permission
+# approvals rather than curated project policy — sharing it would widen everyone
+# else's permissions by accident. `skills/` is different: a project skill is repo
+# knowledge, like CLAUDE.md, and the whole point of writing one down is that it
+# outlives the session. (`.claude/*` rather than `.claude/`, or git never
+# descends far enough to see the exception.)
+.claude/*
+!.claude/skills/
 
 # Test scratch files (local experiments, not part of the test suite)
 test_*.ts
