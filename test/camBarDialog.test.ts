@@ -196,6 +196,77 @@ describe("Add-Toolpath dialog: per-type field visibility", () => {
     selectType(dialog, "profile-inside");
     expect(shown(row(dialog, "Cut direction"))).toBe(true);
   });
+
+  /**
+   * The four relief rows that could never be hidden, found by opening the app:
+   * every other relief control kept a reference (`reliefGammaRow.el`) so
+   * `updateReliefVisibility` could reach it, while these were appended straight
+   * into the section — `cutSec.appendChild(dField(...))` — with nothing left
+   * holding them. A row nothing holds cannot be hidden, so a plain Profile op
+   * offered a photo's Background threshold and a v-carve boundary.
+   *
+   * They are inert there (a profile op serialises none of those fields), which
+   * is exactly why nothing caught it: the toolpath was right and only the dialog
+   * lied. helpContent describes all four as relief controls, so the app was also
+   * disagreeing with its own help.
+   *
+   * The positive control matters more than usual here — "hidden on a profile"
+   * passes just as well if they are hidden EVERYWHERE, which would delete the
+   * feature rather than fix it.
+   */
+  describe("relief-only rows", () => {
+    /** The "Carve boundary (optional)" caption and the loop checkboxes under it. */
+    const carveBoundaryRows = (dialog: HTMLElement): HTMLElement[] => {
+      const label = [...dialog.querySelectorAll(".props-row")].find((e) =>
+        e.textContent?.startsWith("Carve boundary"),
+      ) as HTMLElement | undefined;
+      if (!label) throw new Error('no "Carve boundary" caption');
+      const box = label.nextElementSibling as HTMLElement | null;
+      if (!box) throw new Error("no carve-boundary checkbox row after the caption");
+      return [label, box];
+    };
+
+    /** A mill doc whose only entity is a selected greyscale image. */
+    function reliefImageDoc(): CADDocument {
+      registerEmbeddedImage({
+        id: "relief-vis-dlg",
+        name: "relief-vis-dlg",
+        width: 2,
+        height: 2,
+        data: btoa(String.fromCharCode(0, 128, 200, 255)),
+      });
+      const doc = new CADDocument({ width: 300, height: 200 });
+      doc.stockThickness = 19.05;
+      const img = new RasterImageEntity("relief-vis-dlg", { x: 10, y: 10 }, 40, 40, 0);
+      doc.add(img);
+      img.selected = true;
+      return doc;
+    }
+
+    test("are hidden on a profile op, freshly opened and after switching type", () => {
+      const dialog = openDialog(millDoc());
+
+      // Freshly opened on the default profile-outside.
+      expect(shown(row(dialog, "Background threshold"))).toBe(false);
+      expect(shown(row(dialog, "Boundary offset"))).toBe(false);
+      for (const el of carveBoundaryRows(dialog)) expect(shown(el)).toBe(false);
+
+      // And after driving the dropdown, which is the other copy of these rules.
+      selectType(dialog, "pocket");
+      expect(shown(row(dialog, "Background threshold"))).toBe(false);
+      expect(shown(row(dialog, "Boundary offset"))).toBe(false);
+      for (const el of carveBoundaryRows(dialog)) expect(shown(el)).toBe(false);
+    });
+
+    test("are offered for an image relief, which is what they configure", () => {
+      const dialog = openDialog(reliefImageDoc());
+      selectType(dialog, "relief");
+
+      expect(shown(row(dialog, "Background threshold"))).toBe(true);
+      expect(shown(row(dialog, "Boundary offset"))).toBe(true);
+      for (const el of carveBoundaryRows(dialog)) expect(shown(el)).toBe(true);
+    });
+  });
 });
 
 describe("Add-Toolpath dialog: display units", () => {

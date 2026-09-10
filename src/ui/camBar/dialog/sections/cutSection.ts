@@ -589,7 +589,10 @@ export function buildCutSection(
     const v = parseFloat(reliefWhiteInp.value);
     if (Number.isFinite(v)) state.reliefWhiteThreshold = Math.min(1, Math.max(0.01, v));
   });
-  cutSec.appendChild(dField("Background threshold (0–1)", reliefWhiteInp));
+  // Held, not appended anonymously: `updateReliefVisibility` can only hide a row
+  // something still points at, and this one used to be offered on every op type.
+  const reliefWhiteRow = dField("Background threshold (0–1)", reliefWhiteInp);
+  cutSec.appendChild(reliefWhiteRow);
 
   // Carve boundary: restrict the raster to inside chosen closed loops. This is
   // the Vectric "machining boundary" — kills the air-cut around the subject.
@@ -660,7 +663,8 @@ export function buildCutSection(
     const v = parseFloat(reliefBoundOffInp.value);
     if (Number.isFinite(v)) state.reliefBoundaryOffset = v;
   });
-  cutSec.appendChild(dField("Boundary offset (mm, 0 = none)", reliefBoundOffInp));
+  const reliefBoundOffRow = dField("Boundary offset (mm, 0 = none)", reliefBoundOffInp);
+  cutSec.appendChild(reliefBoundOffRow);
 
   // Live cut-time estimate — a relief is a long job (often tens of minutes to
   // hours); surface it so a multi-MB, hour-long program isn't a surprise.
@@ -1026,8 +1030,20 @@ export function buildCutSection(
     for (const r of [cuspRow, cuspNoteRow, steepRow])
       r.style.display = isFinish && !halftoning ? "" : "none";
     reliefDotRow.el.style.display = isFinish ? "" : "none";
-    // Image controls (invert / tone curve / estimate) belong to the relief finish.
-    for (const r of [reliefInvRow, reliefGammaRow, reliefEstRow])
+    // Image controls (invert / tone curve / estimate) belong to the relief finish,
+    // and so do the background threshold and the carve boundary — a profile has no
+    // photo to threshold and no raster to confine. Those four were appended with
+    // nothing holding them, so this loop could not reach them and they showed on
+    // every op type; helpContent describes all of them as relief controls.
+    for (const r of [
+      reliefInvRow,
+      reliefGammaRow,
+      reliefEstRow,
+      reliefWhiteRow,
+      boundaryLabel,
+      boundaryBox,
+      reliefBoundOffRow,
+    ])
       r.style.display = isFinish ? "" : "none";
     // The THIRD copy of this tool list, found only by driving the dialog: the
     // emitter and the preview were deduped and this one still snapped the

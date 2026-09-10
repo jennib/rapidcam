@@ -1689,6 +1689,12 @@ export class App {
 
     const docSnap = this.doc.snapshot();
 
+    // Captured for the announcement at the bottom — see the comment there for why
+    // "did this actually change anything" has to be asked rather than assumed.
+    const hadValue = dim.value;
+    const hadExpr = dim.expr;
+    const wasDriving = dim.driving;
+
     dim.value = v;
     dim.expr = expr;
     dim.driving = true;
@@ -1722,6 +1728,23 @@ export class App {
     }
 
     this.project.pushHistory(docSnap);
+    // Announce it, but only if it IS a change.
+    //
+    // The solve already moved the geometry and the canvas already repainted, so
+    // this looked finished — but a dimension's value is mutated in place here
+    // rather than through one of the document's own mutators, so nothing fired
+    // `onChange` and its twelve subscribers slept through the edit. The visible
+    // half was the properties panel, which kept rendering the OLD number beside a
+    // canvas label showing the new one (e2e/dim-edit-refresh.e2e.ts).
+    //
+    // The equality check is not defensive tidiness, it is load-bearing. The
+    // on-canvas editor commits on BLUR (dimEditor.ts), so merely clicking away
+    // from it re-commits the value it already holds — and an unconditional
+    // announcement there rebuilds the properties panel underneath the click that
+    // caused it. That ate the ƒx variable picker: clicking its badge blurred the
+    // editor, the panel was wiped mid-click, and the menu never opened.
+    // e2e/dim-fx-variable-picker.e2e.ts is the guard for that half.
+    if (dim.value !== hadValue || dim.expr !== hadExpr || !wasDriving) this.doc.emitChange();
     return true;
   }
 
