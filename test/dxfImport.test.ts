@@ -75,6 +75,36 @@ test("ARC converts degrees to radians, CCW sweep preserved", () => {
   expect(a.endPoint.y).toBeCloseTo(0, 10);
 });
 
+/**
+ * The reflex case, found by importing one into the running app and measuring
+ * what came back. Every other ARC fixture here sweeps less than 180° with the
+ * end angle numerically above the start, so all of them survive a "normalise so
+ * start < end" rewrite — and that rewrite would turn this 270° arc into the 90°
+ * one on the other side of the circle. A DXF arc is ALWAYS counter-clockwise
+ * from start to end; that is what makes 90° → 0° the long way round, and it is
+ * the whole reason the pair cannot be reordered.
+ *
+ * Bounds are the assertion because they are what the mistake changes: taking the
+ * short way keeps the arc in one quadrant, while the true sweep reaches the
+ * extreme of every axis.
+ */
+test("an ARC whose end angle is below its start sweeps the LONG way (CCW, 270°)", () => {
+  const { entities } = importDxf(
+    dxf([0, "ARC", 10, 0, 20, 0, 40, 10, 50, 90, 51, 0], { units: 4 }),
+  );
+  const a = entities[0] as ArcEntity;
+  expect(a).toBeInstanceOf(ArcEntity);
+  expect(a.startAngle).toBeCloseTo(Math.PI / 2, 10);
+  expect(a.endAngle).toBeCloseTo(0, 10);
+
+  // 270° of a circle touches -X, -Y and +X extremes; only +Y is the lone endpoint.
+  const b = a.bounds();
+  expect(b.min.x).toBeCloseTo(-10, 6);
+  expect(b.min.y).toBeCloseTo(-10, 6);
+  expect(b.max.x).toBeCloseTo(10, 6);
+  expect(b.max.y).toBeCloseTo(10, 6);
+});
+
 test("closed LWPOLYLINE without bulges stays one closed polyline", () => {
   const { entities } = importDxf(
     dxf(
