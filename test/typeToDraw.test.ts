@@ -32,6 +32,7 @@ import { FilletTool } from "../src/tools/filletTool";
 import { ChamferTool } from "../src/tools/chamferTool";
 import { MeasureTool } from "../src/tools/measureTool";
 import { TrimTool } from "../src/tools/trimTool";
+import { OffsetTool } from "../src/tools/offsetTool";
 
 interface Spy {
   ctx: ToolContext;
@@ -44,7 +45,9 @@ function makeCtx(doc: CADDocument): Spy {
   const spy: Spy = { fields: [], opened: false, ctx: null as unknown as ToolContext };
   spy.ctx = {
     doc,
-    view: { scale: 1 } as ToolContext["view"],
+    // `toWorldLen` as well as `scale`: the Offset tool sizes its pick band with
+    // it, and a mock view without it throws rather than failing an assertion.
+    view: { scale: 1, toWorldLen: (px: number) => px } as unknown as ToolContext["view"],
     requestRender() {},
     solve() {},
     pushHistory() {},
@@ -143,6 +146,15 @@ const DRIVERS: Record<string, { tool: () => Tool; arm: (t: Tool, s: Spy) => void
       withCorner(s.ctx.doc);
       t.onPointerDown?.(evt({ x: 0, y: 0 }), s.ctx);
       t.onPointerUp?.(evt({ x: 0, y: 0 }), s.ctx);
+    },
+  },
+  offset: {
+    tool: () => new OffsetTool(),
+    arm: (t, s) => {
+      // One line, and the pick lands on it: the field opens as soon as there is
+      // something to offset, so the distance can be typed before choosing a side.
+      s.ctx.doc.add(new LineEntity({ x: 0, y: 0 }, { x: 100, y: 0 }));
+      t.onPointerDown?.(evt({ x: 50, y: 0 }), s.ctx);
     },
   },
 };

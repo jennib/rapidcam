@@ -10,7 +10,52 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Offset takes an exact distance, and shows the one you are on.** It could
+  only be eyeballed: click the entity, click roughly where you wanted the copy,
+  and measure afterwards to find out what you got. Type a number instead — in
+  whatever unit the document is showing — and the cursor still chooses which
+  side, as AutoCAD's OFFSET does. The current distance now reads out beside the
+  pointer either way, which Fillet and Chamfer have always done.
+
+- **Offset follows a closed chain.** A shape drawn as several entities joined
+  end to end — a box of four lines, or one whose corners were rounded into
+  line-and-arc pieces — offset to a single parallel line, because the tool saw
+  the one entity you clicked. Hold `Shift` at the second click and it offsets
+  the whole ring instead, using the same chaining CAM already uses to cut it.
+  Without `Shift` a single entity offsets exactly as before, which matters
+  because a lone line's offset inherits its constraints and a closed polyline
+  cannot carry them.
+
+### Fixed
+
+- **Offsetting a rounded or bevelled rectangle threw its corners away.** The
+  copy came back as a plain rectangle with square corners. It now carries each
+  corner, and puts it at the distance you actually asked for: a fillet's centre
+  does not move, so its radius grows by the offset, while a 45° bevel has to
+  grow its setback by `(2 − √2)` times it to stay parallel — growing it by the
+  offset instead left the bevel only 0.7 of the way out.
+
+- **A tool that cannot reach into a corner is now reported on mixed shapes.**
+  The pre-flight check asked whether the whole shape was of the tight corner
+  type, so a shape with one uncuttable cove beside a bevel was skipped
+  entirely and posted clean. It checks corner by corner.
+
+- **The in-app help described three Offset features that do not exist** — dual
+  offsets, a choice of corner style, and selecting contours before running it.
+  Help, README and the status-bar hint now describe the tool that is there.
+
 ### Changed
+
+- **Corner treatments are per corner.** Rounding one corner of a chamfered
+  rectangle used to re-type all four, because a shape carried a single corner
+  type; it announced itself, but it still meant you could not have a bevel on
+  one corner and a round on the next. Each corner now keeps its own, as AutoCAD
+  and Fusion allow. In a `.rcam` file the treatment is still written as the
+  scalar `cornerType` whenever every shaped corner agrees, and only spelt out
+  per corner as `cornerTypes` when they differ — so files written before this
+  are unchanged on re-save and still open in an older build.
 
 - **RapidCAM is now rcam, and the app lives at app.rcamhub.com.** The old name
   risked colliding with another company's, so the product, the CLI, the MCP

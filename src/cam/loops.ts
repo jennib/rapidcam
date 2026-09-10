@@ -364,6 +364,141 @@ export function collectClosedLoops(entities: Iterable<Entity>): RegionLoop[] {
   return loops;
 }
 
+/** True when a ring encloses real area — a degenerate one is not a shape. */
+function enclosesArea(verts: Vec2[]): boolean {
+  if (verts.length < 3) return false;
+  let a2 = 0;
+  for (let i = 0, j = verts.length - 1; i < verts.length; j = i++)
+    a2 += verts[j].x * verts[i].y - verts[i].x * verts[j].y;
+  return Math.abs(a2 / 2) > EPS;
+}
+
+/**
+ * The smallest closed ring through `startId` — or null when it is in none.
+ *
+ * Exists because the offset tool asks on every PICK, and
+ * {@link chainOpenCurvesIntoLoops} answers by building every chain in the
+ * document, which is quadratic in the segment count: each segment that chains
+ * to nothing rescans every other one. Measured on an idle machine, 2026-09-10,
+ * best of three, on scattered unconnected lines — what an ordinary DXF import
+ * produces — and on one large ring:
+ *
+ * | segments | whole-document walk | from one pick |
+ * |---|---|---|
+ * | 500 scattered | 9.6ms | 2.2ms |
+ * | 2000 scattered | 126.1ms | 4.3ms |
+ * | 5000 scattered | 757.6ms | 12.0ms |
+ * | 5000 in one ring | 9.5ms | 11.5ms |
+ *
+ * 757ms is a visible stall on a click. The ring case is a wash, which is the
+ * point: the cost now follows the PICK rather than the document.
+ *
+ * **It is not the same answer as the whole-document walk, and deliberately so.**
+ * Where that one finds a ring containing the pick, this finds the same pieces.
+ * But a ring with a SPUR — a box with one line touching a corner — defeats it
+ * entirely: `collectClosedLoops` returns zero loops there, so that box cannot be
+ * region-picked or profiled at all, while this still finds its four sides from
+ * any of them. Going the other way, this declines a ring enclosing nothing,
+ * which is what DUPLICATED geometry produces: a line lying on its own twin.
+ * `test/closedChainFrom.test.ts` pins all three of those.
+ *
+ * Construction geometry is NOT filtered here, exactly as its sibling does not:
+ * the caller decides, and `collectClosedLoops` and the offset tool both exclude
+ * it.
+ */
+export function closedChainFrom(entities: Iterable<Entity>, startId: string): RegionLoop | null {
+  const segs: OpenSeg[] = [];
+  for (const e of entities) {
+    const s = openSegOf(e);
+    if (s) segs.push(s);
+  }
+  const start = segs.find((s) => s.id === startId);
+  if (!start) return null;
+
+  // Weld coincident endpoints into NODES. Buckets one EPS across, searched 3x3,
+  // so two ends that agree to within EPS meet even when they fall either side
+  // of a cell boundary.
+  const near = (p: Vec2, q: Vec2) => Math.hypot(p.x - q.x, p.y - q.y) < EPS;
+  const nodes: Vec2[] = [];
+  const buckets = new Map<string, number[]>();
+  const nodeFor = (p: Vec2): number => {
+    const cx = Math.floor(p.x / EPS);
+    const cy = Math.floor(p.y / EPS);
+    const k = `${cx}:${cy}`;
+    // Own cell first. Endpoints that were meant to meet almost always land in
+    // it, and taking that path in one lookup rather than nine matters: this
+    // runs twice per segment, and the nine-key sweep measured 28.6ms on a
+    // 5000-segment ring against 6.2ms for the whole-document walk it replaced.
+    const home = buckets.get(k);
+    if (home) for (const n of home) if (near(nodes[n], p)) return n;
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++) {
+        if (dx === 0 && dy === 0) continue;
+        for (const n of buckets.get(`${cx + dx}:${cy + dy}`) ?? [])
+          if (near(nodes[n], p)) return n;
+      }
+    const id = nodes.length;
+    nodes.push(p);
+    if (home) home.push(id);
+    else buckets.set(k, [id]);
+    return id;
+  };
+
+  const ends = segs.map((seg) => ({ seg, a: nodeFor(seg.a), b: nodeFor(seg.b) }));
+  const adj: { seg: OpenSeg; to: number }[][] = nodes.map(() => []);
+  for (const e of ends) {
+    adj[e.a].push({ seg: e.seg, to: e.b });
+    adj[e.b].push({ seg: e.seg, to: e.a });
+  }
+  const startEnds = ends.find((e) => e.seg === start);
+  if (!startEnds) return null;
+
+  // The ring is the shortest way back from one end of the picked segment to the
+  // other WITHOUT using it again — breadth-first over the welded points.
+  //
+  // Over the POINTS, not the segments. Marking segments visited instead is
+  // unsound: a branch that leads nowhere claims a segment the real ring needed,
+  // and the ring is then never found. Over points, each one is settled once and
+  // by its shortest route, which is what makes the answer both correct and the
+  // same every time.
+  //
+  // Breadth-first at all because a greedy walk is defeated by a junction — a box
+  // with one line touching a corner has two ways on from there, and taking the
+  // spur dead-ends, so picking THAT edge found nothing while its three
+  // neighbours found the ring. Depth-first with backtracking fixes that but
+  // answers arbitrarily: two boxes sharing an edge gave the four-segment ring
+  // from some edges and the eight-segment one around both from others. "The
+  // smallest ring through the edge you clicked" is a contract that can be
+  // explained to someone.
+  const prev: ({ seg: OpenSeg; from: number } | null)[] = nodes.map(() => null);
+  const seen = nodes.map(() => false);
+  seen[startEnds.b] = true;
+  const queue = [startEnds.b];
+  for (let head = 0; head < queue.length && !seen[startEnds.a]; head++) {
+    const at = queue[head];
+    for (const { seg, to } of adj[at]) {
+      if (seg === start || seen[to]) continue;
+      seen[to] = true;
+      prev[to] = { seg, from: at };
+      queue.push(to);
+    }
+  }
+  if (!seen[startEnds.a]) return null;
+
+  const comp: OpenSeg[] = [];
+  for (let n = startEnds.a; prev[n]; n = (prev[n] as { from: number }).from)
+    comp.push((prev[n] as { seg: OpenSeg }).seg);
+  comp.reverse();
+  comp.unshift(start);
+
+  const verts = chainSegsToPolygon(comp);
+  // A ring enclosing nothing is not a shape. It happens when geometry is
+  // DUPLICATED — a line lying on top of another closes on its twin — and
+  // answering "no ring" there is honest: what the smallest ring through that
+  // edge encloses really is nothing.
+  return enclosesArea(verts) ? { verts, ids: comp.map((s) => s.id) } : null;
+}
+
 /**
  * Chain a selection's open curves (lines, arcs, beziers, open polylines) into
  * closed loops — e.g. a rectangle outline whose corners were filleted into

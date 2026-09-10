@@ -215,7 +215,10 @@ export const TOOLS: Record<string, ToolReference> = {
     group: "modify",
     key: "o",
     label: "Offset",
-    hint: "Click an entity, then click the side to offset to",
+    // Shift is advertised here as well as in the mid-gesture hint, so it is
+    // discoverable BEFORE the pick — the same way Fillet's whole-shape Shift is.
+    hint: "Click an entity, then the side · type an exact distance · Shift = the whole chain",
+    typeToDraw: true,
   },
   fillet: {
     create: () => new FilletTool(),

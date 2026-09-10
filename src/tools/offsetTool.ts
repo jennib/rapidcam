@@ -16,9 +16,11 @@ import {
 } from "../model/entities";
 import { distToSegment } from "../core/geom";
 import { offsetPolygon } from "../cam/offset";
+import { closedChainFrom, type RegionLoop } from "../cam/loops";
 import type { PreviewShape } from "../view/overlay";
 import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import { ICONS } from "./icons";
+import { formatLengthWithUnit, parseLength } from "../core/units";
 
 // ---------------------------------------------------------------------------
 // Geometry helpers
@@ -542,6 +544,88 @@ export function commitOffset(entity: Entity, d: number, ctx: ToolContext): void 
 }
 
 // ---------------------------------------------------------------------------
+// Closed chains
+// ---------------------------------------------------------------------------
+
+/**
+ * The closed chain the picked entity belongs to, or null when it is not in one.
+ *
+ * A rectangle drawn as four lines, or one whose corners were filleted into a
+ * line/arc ring, is a closed shape to the eye and to CAM — `collectClosedLoops`
+ * has always cut it as one — but to this tool it was four unrelated entities,
+ * so offsetting it gave one parallel line. This is the same chaining CAM uses,
+ * so what the offset follows and what the toolpath cuts are the same ring by
+ * construction rather than by two implementations agreeing.
+ *
+ * Construction geometry is excluded, exactly as `collectClosedLoops` excludes
+ * it: it is reference, not part. A construction line therefore always takes the
+ * single-entity path, which is what it did before.
+ *
+ * A loop of ONE entity is not a chain — a self-closing open polyline is its own
+ * shape, and its own branch already handles it.
+ */
+function closedChainOf(doc: CADDocument, entity: Entity): RegionLoop | null {
+  // Only an open curve can be part of a chain; a rectangle, circle or closed
+  // polyline is already a loop on its own.
+  if (!(entity instanceof LineEntity || entity instanceof ArcEntity || entity instanceof PolylineEntity))
+    return null;
+  if (entity instanceof PolylineEntity && entity.closed) return null;
+
+  const loop = closedChainFrom(
+    doc.entities.filter((e) => !e.isConstruction),
+    entity.id,
+  );
+  return loop && loop.ids.length > 1 ? loop : null;
+}
+
+/**
+ * Signed distance from a closed chain: positive outside, matching the closed
+ * polyline and rectangle convention so the cursor picks the side the same way
+ * whatever it is over.
+ */
+function signedOffsetFromChain(chain: RegionLoop, cursor: Vec2): number {
+  const d = distToEdges(cursor, chain.verts, true);
+  return pointInPolygon(cursor, chain.verts) ? -d : d;
+}
+
+/**
+ * The chain's offset, as the rings it actually produces.
+ *
+ * One polyline per ring, because that is what the result IS: a chain of four
+ * lines offset inward far enough splits into nothing, and a concave one can
+ * split into several — which `offsetPolygon` already models and four
+ * independently offset lines could never express.
+ */
+function offsetChainRings(chain: RegionLoop, d: number): Vec2[][] {
+  if (Math.abs(d) < 1e-4) return []; // same dead band buildPreviews uses
+  return offsetPolygon(chain.verts, d);
+}
+
+/** Add a closed chain's offset to the document, selected. */
+export function commitChainOffset(chain: RegionLoop, d: number, ctx: ToolContext): void {
+  for (const e of ctx.doc.entities) e.selected = false;
+  for (const pts of offsetChainRings(chain, d)) {
+    const e = new PolylineEntity(pts, true);
+    e.selected = true;
+    ctx.doc.add(e);
+  }
+  ctx.doc.emitChange();
+}
+
+/**
+ * The distance typed into the Type to Draw field, in mm, or null when the field
+ * holds nothing usable.
+ *
+ * Through `parseLength` with the document's display unit, so a value typed in a
+ * document showing inches means inches — the conversion every dialog in this
+ * app has had to be fixed for more than once.
+ */
+function readDistance(raws: string[], ctx: ToolContext): number | null {
+  const v = parseLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);
+  return v !== null && Number.isFinite(v) && v > 0 ? v : null;
+}
+
+// ---------------------------------------------------------------------------
 // Tool
 // ---------------------------------------------------------------------------
 
@@ -556,17 +640,58 @@ export class OffsetTool implements Tool {
   private pickedId: EntityId | null = null;
   private previews: PreviewShape[] = [];
   private lastD = 0;
+  /**
+   * The closed chain the pick belongs to, found ONCE when it is picked.
+   *
+   * Chaining walks every entity and tessellates each one, so asking per pointer
+   * move would put that on every frame of a drag — the O(n) question asked to
+   * make a per-frame decision that has bitten the corner code twice. The shape
+   * cannot change between the two clicks of this gesture, so once is enough.
+   */
+  private chain: RegionLoop | null = null;
+  /**
+   * An exact distance typed into the Type to Draw field, or null while the
+   * distance is whatever the cursor says.
+   *
+   * A MAGNITUDE, never signed. Which side the copy goes on stays the cursor's
+   * job — that is AutoCAD's OFFSET too, where the distance is typed and the
+   * side is then picked — so typing 5 and moving across the shape flips the
+   * copy from one side to the other without retyping it.
+   */
+  private typedD: number | null = null;
+  /** Last cursor position, so a keystroke can rebuild the preview without one. */
+  private cursor: Vec2 | null = null;
+  /**
+   * Whether Shift was held at the last POINTER event — which is also the last
+   * time the preview was drawn.
+   *
+   * Enter arrives through the Type to Draw field, which has the keyboard and
+   * reports no modifiers, so the whole-chain decision cannot be re-read at that
+   * moment. Taking the pointer's answer is not a compromise: the preview on
+   * screen was built from this same flag, so Enter commits the thing that is
+   * being shown. Releasing Shift without moving leaves both unchanged
+   * together, which is why they cannot disagree.
+   */
+  private shift = false;
 
   onActivate(_ctx: ToolContext): void {
     this.phase = "idle";
     this.pickedId = null;
+    this.chain = null;
+    this.typedD = null;
+    this.cursor = null;
     this.previews = [];
   }
 
   cancel(ctx: ToolContext): void {
     this.phase = "idle";
     this.pickedId = null;
+    this.chain = null;
+    this.typedD = null;
+    this.cursor = null;
     this.previews = [];
+    ctx.closeTypeToDraw();
+    ctx.setHint(null);
     ctx.requestRender();
   }
 
@@ -578,32 +703,123 @@ export class OffsetTool implements Tool {
       const ent = ctx.doc.hitTest(e.worldRaw, tol);
       if (ent) {
         this.pickedId = ent.id;
+        this.chain = closedChainOf(ctx.doc, ent);
         this.phase = "placing";
+        this.typedD = null;
+        this.cursor = e.worldRaw;
+        ctx.openTypeToDraw(e.world, [{ placeholder: `Distance (${ctx.doc.displayUnit})` }], {
+          onCommit: (raws) => this.commitTyped(raws, ctx),
+          onCancel: () => this.cancel(ctx),
+          onChange: (raws) => {
+            this.typedD = readDistance(raws, ctx);
+            this.refresh(ctx);
+          },
+        });
+        // Only when there IS one: the table hint already advertises Shift, and
+        // this replaces it mid-gesture to confirm a chain was actually found
+        // and how much it takes in. A pick with no chain leaves the table hint
+        // standing rather than promising something this pick cannot do.
+        if (this.chain)
+          ctx.setHint(`Click the side · Shift = the whole chain (${this.chain.ids.length} pieces)`);
       }
     } else {
+      ctx.closeTypeToDraw();
+      // Shift read at the COMMIT click, not the pick: the decision is what this
+      // gesture meant, and the preview is what tells the user the modifier is
+      // there. Same rule as the Fillet tool's whole-shape Shift.
+      //
+      // Recomputed here rather than committing the standing `lastD`, because
+      // that was measured under the LAST MOVE's modifiers. Pressing Shift
+      // between the last move and the click would otherwise offset the whole
+      // ring by a distance measured to the single entity — and on a box that
+      // often agrees, which is exactly how it would have survived.
+      this.cursor = e.worldRaw;
+      this.shift = e.shiftKey;
+      this.refresh(ctx);
+
       const ent = ctx.doc.entities.find((en) => en.id === this.pickedId);
       if (ent && Math.abs(this.lastD) > 1e-4) {
         ctx.pushHistory();
-        commitOffset(ent, this.lastD, ctx);
+        if (this.chain && this.shift) commitChainOffset(this.chain, this.lastD, ctx);
+        else commitOffset(ent, this.lastD, ctx);
       }
       this.phase = "idle";
       this.pickedId = null;
+      this.chain = null;
+      this.typedD = null;
+      this.cursor = null;
       this.previews = [];
+      ctx.setHint(null);
     }
   }
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
     if (this.phase !== "placing") return;
+    this.cursor = e.worldRaw;
+    this.shift = e.shiftKey;
+    this.refresh(ctx);
+  }
+
+  /**
+   * Rebuild `lastD` and the preview from the last known cursor and the typed
+   * distance. Called from BOTH the pointer move and a keystroke, so a value
+   * typed without moving the mouse redraws — and so the two can never compute
+   * the distance differently.
+   */
+  private refresh(ctx: ToolContext): void {
     const ent = ctx.doc.entities.find((en) => en.id === this.pickedId);
-    if (!ent) {
-      this.cancel(ctx);
+    if (!ent || !this.cursor) {
+      if (!ent) this.cancel(ctx);
       return;
     }
-
-    const d = computeSignedOffset(ent, e.worldRaw);
+    const chained = this.chain && this.shift ? this.chain : null;
+    const raw = chained
+      ? signedOffsetFromChain(chained, this.cursor)
+      : computeSignedOffset(ent, this.cursor);
+    // A typed value sets the SIZE; the cursor still chooses the side. With the
+    // cursor exactly on the boundary there is no side yet, so it goes outward —
+    // which is the answer for a closed shape and a deterministic one for a line.
+    const d = this.typedD !== null ? (raw !== null && raw < 0 ? -this.typedD : this.typedD) : raw;
     this.lastD = d ?? 0;
-    this.previews = d !== null ? buildPreviews(ent, d) : [];
+
+    const shapes: PreviewShape[] =
+      d === null
+        ? []
+        : chained
+          ? offsetChainRings(chained, d).map((pts) => ({
+              kind: "polyline" as const,
+              points: pts,
+              closed: true,
+            }))
+          : buildPreviews(ent, d);
+    // The distance, beside the cursor. Without it the only way to know what
+    // this offset will be is to make it and measure it — Fillet and Chamfer
+    // have both shown their value while dragging all along.
+    if (shapes.length > 0 && Math.abs(this.lastD) > 1e-4)
+      shapes.push({
+        kind: "text",
+        pos: this.cursor,
+        text: formatLengthWithUnit(Math.abs(this.lastD), ctx.doc.displayUnit),
+        dx: 12,
+        dy: -12,
+      });
+    this.previews = shapes;
     ctx.requestRender();
+  }
+
+  /** Enter in the Type to Draw field: commit at the typed distance. */
+  private commitTyped(raws: string[], ctx: ToolContext): boolean {
+    const v = readDistance(raws, ctx);
+    if (v === null || v <= 0) return false;
+    this.typedD = v;
+    this.refresh(ctx);
+    const ent = ctx.doc.entities.find((en) => en.id === this.pickedId);
+    if (!ent || Math.abs(this.lastD) < 1e-4) return false;
+    ctx.pushHistory();
+    if (this.chain && this.shift) commitChainOffset(this.chain, this.lastD, ctx);
+    else commitOffset(ent, this.lastD, ctx);
+    this.cancel(ctx);
+    return true;
   }
 
   getOverlay(): ToolOverlay {

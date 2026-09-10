@@ -242,3 +242,58 @@ test("Escape dismisses the fields and draws nothing", async ({ page }) => {
   expect(drawn).toHaveLength(1);
   expect(polar(drawn[0]).length).toBeCloseTo(30, 1);
 });
+
+test("Offset takes an exact distance, and the cursor still picks the side", async ({ page }) => {
+  // The one thing no unit test can show: that Offset's field is really BUILT
+  // and focused after the pick, that typing reaches the tool, and that the copy
+  // lands on the side the pointer is on rather than wherever the number says.
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await newProject(page);
+
+  // A horizontal line to offset.
+  await page.keyboard.press("l");
+  const a = await toPx(page, [40, 80]);
+  const b = await toPx(page, [140, 80]);
+  await page.mouse.click(a.x, a.y);
+  await page.mouse.move(b.x, b.y);
+  await page.mouse.click(b.x, b.y);
+  await page.keyboard.press("Escape");
+  expect(await lines(page)).toHaveLength(1);
+
+  await page.keyboard.press("o");
+  // Pick the line at its midpoint.
+  const mid = await toPx(page, [90, 80]);
+  await page.mouse.click(mid.x, mid.y);
+
+  const editor = page.locator(".type-to-draw");
+  await expect(editor).toBeVisible();
+  const field = editor.locator("input");
+  await expect(field).toHaveCount(1);
+  await expect(field).toHaveAttribute("placeholder", "Distance (mm)");
+  await expect(field).toBeFocused();
+
+  // Move BELOW the line, so the copy must go below it — then ask for 25mm,
+  // which is nothing like the ~40mm the pointer is sitting at.
+  //
+  // Moved in STEPS, and to a point well clear of the field. The field opens at
+  // the pick and covers the canvas around it (`elementFromPoint` there returns
+  // the input), so a pointer that teleports onto it delivers no canvas move at
+  // all and the side is never chosen. A real pointer travels, and so does this
+  // one — but a single-jump move here would be testing Playwright, not the app.
+  const below = await toPx(page, [90, 40]);
+  await page.mouse.move(below.x, below.y, { steps: 4 });
+  await page.keyboard.type("25");
+  await page.keyboard.press("Enter");
+
+  const drawn = await lines(page);
+  expect(drawn).toHaveLength(2);
+  const copy = drawn.find((l) => Math.abs(l.a.y - 80) > 1e-6);
+  if (!copy) throw new Error("no offset copy was made");
+  // 25mm, on the side the pointer was on — not 25 above, and not 8 below.
+  expect(copy.a.y).toBeCloseTo(55, 3);
+  expect(copy.b.y).toBeCloseTo(55, 3);
+  expect(Math.abs(copy.b.x - copy.a.x)).toBeCloseTo(100, 3);
+
+  await expect(editor).toHaveCount(0);
+});
