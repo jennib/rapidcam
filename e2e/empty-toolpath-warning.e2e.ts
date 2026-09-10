@@ -14,15 +14,14 @@
  * of bug that has shipped from this repo before — hence the boundingBox checks.
  */
 import { readFileSync } from "node:fs";
-import { expect, FINISH_FIELD, openDoc, test } from "./appFixture";
+import { expect, FINISH_FIELD, openDoc, openPreview3D, test } from "./appFixture";
 
 const rcam = readFileSync("e2e/fixtures/empty-pocket.rcam", "utf8");
 
 test("the 3-D preview says which toolpath removed nothing", async ({ page }) => {
   await openDoc(page, rcam);
 
-  await page.locator("#floating-3d-btn").click();
-  await expect(page.locator("#webgl-host")).not.toHaveClass(/hidden/);
+  await openPreview3D(page);
 
   const notice = page.locator(".webgl-silent-notice");
   await expect(notice).toBeVisible();

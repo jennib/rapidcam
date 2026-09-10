@@ -105,6 +105,53 @@ export async function waitForApp(page: Page): Promise<void> {
  */
 export const FINISH_FIELD = '.tp-field:visible:not([data-stage="rough"] *)';
 
+/**
+ * Open the 3-D preview and wait for it to have actually rendered once.
+ *
+ * `#webgl-host` un-hides on the click, which is why two specs used it as the
+ * gate — but nothing the preview *shows* exists yet at that moment. The stock
+ * and the silent-toolpath notice are written at the end of `update3DPreview`,
+ * after an AWAITED worker rasterisation, and the call into it is debounced
+ * before that. So the host being visible says only that the panel opened.
+ *
+ * Under one worker the rasterisation beat the next assertion and both specs
+ * passed for months. With a second spec running beside them it does not, and
+ * the failure reads `expect(.webgl-silent-notice).toBeVisible()` — a notice
+ * that looks broken when the truth is that nothing has been computed yet.
+ *
+ * The gate is the pass itself, in two halves that cannot be observed apart:
+ * `previewGen` ticks at the TOP of a pass (so the debounce has fired), and the
+ * busy stack drains at the END of one. Both are existing state — this adds no
+ * test-only seam to the app.
+ *
+ * The ceiling is explicit because the default is not a decision: this is a
+ * WebGL app rasterising stock in a worker under two Playwright workers, which
+ * is not a 5s job on a loaded box. It returns the moment the pass lands, so a
+ * passing run pays nothing for the headroom; it only changes how long a preview
+ * that genuinely never renders takes to report — and it reports that, rather
+ * than blaming whatever the test looked at next.
+ */
+export async function openPreview3D(page: Page): Promise<void> {
+  await page.locator("#floating-3d-btn").click();
+  await expect(page.locator("#webgl-host")).not.toHaveClass(/hidden/);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const app = (window as unknown as { __app?: { previewGen?: number } }).__app;
+          const started = (app?.previewGen ?? 0) > 0;
+          const busy = document.querySelector(".app-busy") as HTMLElement | null;
+          const idle = !busy || busy.style.display === "none";
+          return started && idle;
+        }),
+      {
+        message: "the 3-D preview never completed a rasterisation pass",
+        timeout: 30_000,
+      },
+    )
+    .toBe(true);
+}
+
 export async function openDoc(page: Page, rcamText: string): Promise<void> {
   await page.goto(await buildOpenUrl(rcamText, APP_URL));
   await waitForApp(page);
