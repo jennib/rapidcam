@@ -24,7 +24,9 @@ describe("Dimension leader line extension test", () => {
 
     const geo = (id: string) => doc.entities.find((e) => e.id === id);
 
-    // Pass pxPerMm = 1.6 (zoom ~55%)
+    // Pass pxPerMm = 1.6 — zoomed out to ~42% (see zoomPercent in statusBar.ts;
+    // 100% is actual size, 3.78 px/mm). The old "~55%" here read the percentage
+    // by a third rule, agreeing with neither the code nor its comment.
     const layout = dimensionLayout(dim, geo, "mm", 1.6);
 
     expect(layout).not.toBeNull();

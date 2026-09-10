@@ -1,7 +1,7 @@
 /** Bottom status bar: live cursor coordinates, zoom, and snap toggles. */
 
 import type { Vec2 } from "../core/vec2";
-import { fromMM } from "../core/units";
+import { fromMM, MM_PER_INCH } from "../core/units";
 import type { CADDocument } from "../model/document";
 import { editBlockStatus } from "../model/blockLibrary";
 import type { SnapEngine } from "../input/snapping";
@@ -58,6 +58,40 @@ export interface SolveStatusLabel {
  *
  * Pure, so it can be tested without building a StatusBar (see solveStatusLabel).
  */
+/**
+ * CSS defines one inch as exactly 96 px, whatever the glass underneath is doing.
+ * That is what makes "actual size" computable here at all: the viewport works in
+ * CSS pixels (see viewport.ts), so this is an exact conversion in CSS terms and
+ * only as true physically as the display's real pixel pitch is to 96dpi.
+ */
+const CSS_PX_PER_INCH = 96;
+
+/** Viewport scale (px per mm) at which the drawing is life size. */
+const PX_PER_MM_AT_ACTUAL_SIZE = CSS_PX_PER_INCH / MM_PER_INCH;
+
+/**
+ * The zoom readout, as a whole percentage, where **100% is actual size** — a
+ * part measures on screen what it measures in the material.
+ *
+ * This used to be `scale * 10`, which put 100% at 10 px/mm: not actual size, not
+ * one pixel per unit, not anything nameable. Its own comment claimed "1px ≈ 1
+ * screen unit" (that would be `* 100`) and a test elsewhere read 1.6 px/mm as
+ * "~55%" (neither). Three readings of one line, and no test on any of them.
+ *
+ * Actual size is the reading a percentage can usefully carry in a CAM app, it is
+ * what the mm-unit design tools that show a percentage mean by it, and it does
+ * not shift when the document switches mm↔inch. AutoCAD and Fusion show no zoom
+ * percentage at all, so neither argues against it.
+ */
+export function zoomPercent(scale: number): number {
+  return Math.round((scale / PX_PER_MM_AT_ACTUAL_SIZE) * 100);
+}
+
+/** Inverse of {@link zoomPercent} — the scale (px per mm) that reads as `pct`. */
+export function scaleForZoomPercent(pct: number): number {
+  return (pct / 100) * PX_PER_MM_AT_ACTUAL_SIZE;
+}
+
 export function patternStatusLabel(staleCount: number, blockedCount = 0): string {
   const parts: string[] = [];
   const fixable = Math.max(0, staleCount - blockedCount);
@@ -244,8 +278,8 @@ export class StatusBar {
   }
 
   setZoom(scale: number): void {
-    // scale is px/mm; report as a percentage relative to 1px ≈ 1 screen unit.
-    this.zoomEl.innerHTML = `Zoom <b>${(scale * 10).toFixed(0)}%</b>`;
+    this.zoomEl.innerHTML = `Zoom <b>${zoomPercent(scale)}%</b>`;
+    this.zoomEl.title = "100% is actual size — the part measures on screen what it measures in the material";
   }
 
   setPatternStatus(staleCount: number, blockedCount = 0): void {

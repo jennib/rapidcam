@@ -1,6 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { patternStatusLabel, solveStatusLabel } from "../src/ui/statusBar";
+import {
+  patternStatusLabel,
+  scaleForZoomPercent,
+  solveStatusLabel,
+  zoomPercent,
+} from "../src/ui/statusBar";
 import type { SolveResult } from "../src/solver/solver";
+import { MM_PER_INCH } from "../src/core/units";
 import { COLORS } from "../src/view/colors";
 
 const res = (o: Partial<SolveResult>): SolveResult => ({
@@ -120,5 +126,54 @@ describe("patternStatusLabel", () => {
     expect(patternStatusLabel(0, 2)).toBe(
       "⚠ 2 patterns can't regenerate — the panel it fills was deleted",
     );
+  });
+});
+
+/**
+ * The zoom readout had no test and no settled meaning. It was `scale * 10`,
+ * i.e. 100% at 10 px/mm, under a comment claiming "1px ≈ 1 screen unit" (which
+ * would be `* 100`), while a comment in dimensionLeaderExtender.test.ts read
+ * 1.6 px/mm as "~55%" (which is neither). Three beliefs, one line, nothing
+ * asserting any of them.
+ *
+ * 100% now means ACTUAL SIZE: a part measures on screen what it measures in the
+ * material. That is the reading this app's percentage can usefully have — it is
+ * the question a CAM user actually asks of a zoom number, it is what the mm-unit
+ * design tools showing a percentage mean by it (Inkscape, Illustrator), and it
+ * does not move when the document switches mm↔inch. AutoCAD and Fusion show no
+ * percentage at all, so neither contradicts this.
+ *
+ * "Actual size" is at the browser's NOMINAL resolution: CSS defines 1in = 96px,
+ * so it is exact in CSS pixels and only as true on glass as the display's real
+ * pixel pitch is to 96dpi. Every tool that shows a percentage has this caveat.
+ */
+describe("zoomPercent", () => {
+  it("reads 100% when one model inch covers one CSS inch", () => {
+    // Not a restatement of the formula: 96 CSS px per inch is the CSS spec's
+    // own definition, so this pins the readout to a fact outside this module.
+    const scaleAt100 = scaleForZoomPercent(100); // px per mm
+    expect(MM_PER_INCH * scaleAt100).toBeCloseTo(96, 6);
+    expect(zoomPercent(scaleAt100)).toBe(100);
+  });
+
+  it("halves and doubles with the scale", () => {
+    const s = scaleForZoomPercent(100);
+    expect(zoomPercent(s / 2)).toBe(50);
+    expect(zoomPercent(s * 2)).toBe(200);
+  });
+
+  it("does NOT call 10 px/mm actual size — that was the old magic number", () => {
+    expect(zoomPercent(10)).not.toBe(100);
+  });
+
+  it("never rounds to a meaningless 0% at the zoomed-out limit", () => {
+    // MIN_SCALE is 0.02 px/mm (viewport.ts). The old `* 10` showed "0%" there.
+    expect(zoomPercent(0.02)).toBeGreaterThan(0);
+  });
+
+  it("stays an integer percentage across the whole zoom range", () => {
+    for (const s of [0.02, 0.5, 1.6, 3, 10, 400]) {
+      expect(Number.isInteger(zoomPercent(s))).toBe(true);
+    }
   });
 });
