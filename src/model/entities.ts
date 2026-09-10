@@ -766,7 +766,7 @@ export class RectEntity extends Entity {
    * used to replace the entity with a polyline, which is why "you can't edit a
    * fillet" and why constraints on it needed rescuing (#53). A radius here is
    * an editable property: change it, zero it, or switch its
-   * {@link cornerType} — the entity, its id and every constraint naming its
+   * {@link cornerTypes} — the entity, its id and every constraint naming its
    * corners are untouched.
    *
    * Stored as asked for, not as drawn: a radius too big for the current size is
@@ -775,8 +775,29 @@ export class RectEntity extends Entity {
    * quietly destroying it.
    */
   cornerRadii: [number, number, number, number] = [0, 0, 0, 0];
-  /** How the non-zero corners are cut. See {@link CornerType}. */
-  cornerType: CornerType = "round";
+  /**
+   * How each corner is cut, in `corners()` order — bl, br, tr, tl, exactly
+   * parallel to {@link cornerRadii}. See {@link CornerType}.
+   *
+   * Per corner, not per shape. A chamfer on one corner beside a fillet on the
+   * next is ordinary work in AutoCAD and Fusion, where a corner is separate
+   * geometry; while this was one whole-shape value, shaping any corner silently
+   * retyped the other three, and the tools had to announce that to stop it
+   * reading as a bug.
+   *
+   * A SQUARE corner still carries a type. It is not drawn, so it changes
+   * nothing on screen or in the program, but it means zeroing a radius and
+   * setting it again brings the corner back as what it was rather than as the
+   * default. (The polyline's map is the other way round — see
+   * {@link PolylineEntity.cornerTypes} — because there a key that outlives its
+   * vertex is a real hazard and here the four corners cannot go anywhere.)
+   */
+  cornerTypes: [CornerType, CornerType, CornerType, CornerType] = [
+    "round",
+    "round",
+    "round",
+    "round",
+  ];
 
   constructor(p0: Vec2, p1: Vec2, id?: EntityId) {
     super(id);
@@ -843,6 +864,34 @@ export class RectEntity extends Entity {
     return this.effectiveCornerRadii().some((r) => r > CORNER_R_EPS);
   }
 
+  /** The treatment at corner `i`, in {@link corners} order. */
+  cornerTypeAt(i: number): CornerType {
+    return this.cornerTypes[i] ?? "round";
+  }
+
+  /** Retype all four corners at once — the properties panel's whole-shape control. */
+  setAllCornerTypes(type: CornerType): void {
+    this.cornerTypes = [type, type, type, type];
+  }
+
+  /**
+   * The one treatment every SHAPED corner carries, or null when they differ.
+   *
+   * The single definition of "is this shape mixed" — the properties panel, the
+   * save and every whole-shape control read it, so they cannot disagree about
+   * what counts. Square corners are excluded because they draw nothing: a
+   * chamfer beside three square corners is a chamfered rectangle, not a mixed
+   * one. With nothing shaped at all there is no mixture to report, so the
+   * answer is the first corner's type — what a fresh shape's controls should
+   * show.
+   */
+  uniformCornerType(): CornerType | null {
+    const shaped = [0, 1, 2, 3].filter((i) => this.cornerRadii[i] > CORNER_R_EPS);
+    const of = shaped.length > 0 ? shaped : [0];
+    const first = this.cornerTypeAt(of[0]);
+    return of.every((i) => this.cornerTypeAt(i) === first) ? first : null;
+  }
+
   /**
    * Whether radius `r` fits at corner `index` beside its neighbours' radii.
    *
@@ -878,6 +927,11 @@ export class RectEntity extends Entity {
   private permuteCornerRadii(order: readonly [number, number, number, number]): void {
     const r = this.cornerRadii;
     this.cornerRadii = [r[order[0]], r[order[1]], r[order[2]], r[order[3]]];
+    // The TYPE travels with the radius. Carrying one and not the other puts a
+    // bevel where the user drew a fillet — the same silent, all-the-way-to-the-
+    // G-code wrongness this permutation exists to prevent for the radius.
+    const t = this.cornerTypes;
+    this.cornerTypes = [t[order[0]], t[order[1]], t[order[2]], t[order[3]]];
   }
   /** Mirror the corner treatments about a vertical axis: bl↔br, tl↔tr. */
   mirrorCornersX(): void {
@@ -937,7 +991,8 @@ export class RectEntity extends Entity {
       const T2 = { x: P.x + r[i] * dNext.x, y: P.y + r[i] * dNext.y };
       ends.push({ in: T1, out: T2 });
 
-      if (this.cornerType === "chamfer") {
+      const type = this.cornerTypeAt(i);
+      if (type === "chamfer") {
         cut.push({ kind: "line", a: T1, b: T2 });
         continue;
       }
@@ -945,7 +1000,7 @@ export class RectEntity extends Entity {
       // each. Inverted: centred ON the corner, so the arc bulges away from it —
       // the concave cove — and meets both edges square.
       const centre =
-        this.cornerType === "round"
+        type === "round"
           ? { x: P.x + r[i] * (dPrev.x + dNext.x), y: P.y + r[i] * (dPrev.y + dNext.y) }
           : P;
       cut.push({
@@ -955,7 +1010,7 @@ export class RectEntity extends Entity {
         startAngle: Math.atan2(T1.y - centre.y, T1.x - centre.x),
         endAngle: Math.atan2(T2.y - centre.y, T2.x - centre.x),
         // A convex corner rounds CCW on a CCW ring; the cove goes the other way.
-        ccw: this.cornerType === "round",
+        ccw: type === "round",
       });
     }
 
@@ -1082,7 +1137,7 @@ export class RectEntity extends Entity {
   override duplicate(): RectEntity {
     const e = new RectEntity(this.p0, this.p1);
     e.cornerRadii = [...this.cornerRadii];
-    e.cornerType = this.cornerType;
+    e.cornerTypes = [...this.cornerTypes];
     this.copyCommonTo(e);
     return e;
   }
@@ -1200,9 +1255,9 @@ export class PolylineEntity extends Entity {
   /** Present only while this closed polyline is still a pristine regular polygon. */
   polygon?: PolygonParams;
   /**
-   * Corner size per vertex, keyed by VERTEX ID — mm, and what the vertex's
-   * {@link cornerType} makes of it (radius for round/inverted, setback for
-   * chamfer; see {@link cornerSetback}).
+   * Corner size per vertex, keyed by VERTEX ID — mm, and what the vertex's own
+   * {@link cornerTypes} entry makes of it (radius for round/inverted, setback
+   * for chamfer; see {@link cornerSetback}).
    *
    * This is what makes a filleted polyline stay a POLYLINE. A fillet used to
    * splice ~90 vertices in where one used to be, so the corner could never be
@@ -1223,8 +1278,23 @@ export class PolylineEntity extends Entity {
    * and back out restores the corner instead of destroying it.
    */
   cornerRadii: Map<string, number> = new Map();
-  /** How the shaped corners are cut. One type per polyline, as for a rectangle. */
-  cornerType: CornerType = "round";
+  /**
+   * How each corner is cut, keyed by VERTEX ID — the same addressing
+   * {@link cornerRadii} uses.
+   *
+   * Per corner, not per polyline: a chamfer beside a fillet is ordinary work,
+   * and one whole-shape value silently retyped every other corner. Keyed for
+   * the same reason the radii are — a splice or a reversal must not be able to
+   * move a treatment onto a different vertex — and pruned with them when the
+   * VERTEX goes, so no key outlives the vertex it names.
+   *
+   * An entry may name a vertex carrying no radius. A treatment with no size
+   * draws nothing, so it costs nothing to keep, and keeping it means setting a
+   * type before a size is not a silent no-op and that zeroing a corner does not
+   * forget what it was — the same as a rectangle's four fixed corners. The save
+   * writes only the shaped ones, so an unused entry never reaches a file.
+   */
+  cornerTypes: Map<string, CornerType> = new Map();
 
   constructor(points: Vec2[], closed = false, id?: EntityId, vertexIds?: string[]) {
     super(id);
@@ -1264,6 +1334,7 @@ export class PolylineEntity extends Entity {
     this.vertexIds = this.points.map((_, i) => String(i));
     // Ids are reset, so nothing a corner was keyed to still exists.
     this.cornerRadii.clear();
+    this.cornerTypes.clear();
   }
 
   /**
@@ -1275,8 +1346,10 @@ export class PolylineEntity extends Entity {
   spliceVertices(start: number, deleteCount: number, ...newPoints: Vec2[]): void {
     const newIds = newPoints.map(() => this.mintVertexId());
     this.points.splice(start, deleteCount, ...newPoints.map(clone));
-    for (const gone of this.vertexIds.splice(start, deleteCount, ...newIds))
+    for (const gone of this.vertexIds.splice(start, deleteCount, ...newIds)) {
       this.cornerRadii.delete(gone);
+      this.cornerTypes.delete(gone);
+    }
   }
 
   /**
@@ -1298,9 +1371,10 @@ export class PolylineEntity extends Entity {
   reverse(): void {
     this.points.reverse();
     this.vertexIds.reverse();
-    // `cornerRadii` needs nothing: it is keyed by vertex id, so each corner is
-    // already attached to the vertex that moved. That is the point of keying it
-    // that way rather than adding a third array to keep in step here.
+    // `cornerRadii` and `cornerTypes` need nothing: both are keyed by vertex
+    // id, so each corner is already attached to the vertex that moved. That is
+    // the point of keying them that way rather than adding arrays to keep in
+    // step here.
   }
 
   /**
@@ -1378,6 +1452,34 @@ export class PolylineEntity extends Entity {
     return Number.isFinite(v) && (v as number) > CORNER_R_EPS ? (v as number) : 0;
   }
 
+  /** The treatment at vertex index `i`; round for a vertex carrying no corner. */
+  cornerTypeAt(i: number): CornerType {
+    return this.cornerTypes.get(this.vertexIds[i]) ?? "round";
+  }
+
+  /**
+   * The one treatment every SHAPED vertex carries, or null when they differ.
+   * The polyline twin of {@link RectEntity.uniformCornerType}, and the single
+   * definition of "is this shape mixed" for a polyline.
+   */
+  uniformCornerType(): CornerType | null {
+    let seen: CornerType | null = null;
+    for (let i = 0; i < this.points.length; i++) {
+      if (this.cornerValueAt(i) <= 0) continue;
+      const t = this.cornerTypeAt(i);
+      if (seen === null) seen = t;
+      else if (seen !== t) return null;
+    }
+    if (seen !== null) return seen;
+    // Nothing shaped, so there is no mixture to report: answer with the first
+    // vertex that COULD be shaped, which is what a fresh shape's controls
+    // should read — the rectangle falls back to its corner 0 the same way.
+    for (let i = 0; i < this.points.length; i++) {
+      if (this.isShapeableVertex(i)) return this.cornerTypeAt(i);
+    }
+    return "round";
+  }
+
   /**
    * The corner values as they can actually be drawn: each scaled so two corners
    * sharing an edge cannot overrun it.
@@ -1415,7 +1517,7 @@ export class PolylineEntity extends Entity {
     const eat = new Map<number, number>();
     for (const [i, v] of want) {
       const w = this.wedgeAt(i);
-      if (w) eat.set(i, cornerSetback(w, v, this.cornerType));
+      if (w) eat.set(i, cornerSetback(w, v, this.cornerTypeAt(i)));
     }
 
     // Edge i runs from vertex i to vertex i+1, and both its ends eat into it.
@@ -1504,7 +1606,7 @@ export class PolylineEntity extends Entity {
     const n = this.points.length;
     const k = this.points.map((_, i) => {
       const w = this.wedgeAt(i);
-      return w ? cornerSetback(w, 1, this.cornerType) : 0;
+      return w ? cornerSetback(w, 1, this.cornerTypeAt(i)) : 0;
     });
     let best = Infinity;
     for (let i = 0; i < this.segmentCount(); i++) {
@@ -1527,9 +1629,9 @@ export class PolylineEntity extends Entity {
    * still fail to leave room for the next one. Asked before committing, so an
    * impossible corner is refused out loud instead of silently clamped down.
    */
-  fitsCornerValue(i: number, value: number): boolean {
+  fitsCornerValue(i: number, value: number, type?: CornerType): boolean {
     if (!(value > CORNER_R_EPS)) return true; // square always fits
-    return value <= this.maxCornerValueAt(i) + CORNER_R_EPS;
+    return value <= this.maxCornerValueAt(i, type) + CORNER_R_EPS;
   }
 
   /**
@@ -1540,19 +1642,24 @@ export class PolylineEntity extends Entity {
    * fitsCornerValue} asks it, and the properties panel clamps to it so the panel
    * can never report a corner the shape does not have.
    */
-  maxCornerValueAt(i: number): number {
+  maxCornerValueAt(i: number, type?: CornerType): number {
     if (!this.isShapeableVertex(i)) return 0;
     const w = this.wedgeAt(i);
     if (!w) return 0;
     const n = this.points.length;
     // Setback is linear in the value, so the room left on a leg converts back
-    // into a value by dividing by the per-unit setback.
-    const perUnit = cornerSetback(w, 1, this.cornerType);
+    // into a value by dividing by the per-unit setback. `type` is the treatment
+    // ABOUT to be applied: a chamfer and a fillet eat different amounts of the
+    // same leg away from 90 degrees, so asking with the corner's current type
+    // would answer a question nobody asked.
+    const perUnit = cornerSetback(w, 1, type ?? this.cornerTypeAt(i));
     if (!(perUnit > 0)) return 0;
+    // Each neighbour eats its leg at ITS OWN type — the whole point of the
+    // treatments being per corner.
     const neighbour = (j: number): number => {
       const wj = this.wedgeAt(j);
       const v = this.cornerValueAt(j);
-      return wj && v > 0 ? cornerSetback(wj, v, this.cornerType) : 0;
+      return wj && v > 0 ? cornerSetback(wj, v, this.cornerTypeAt(j)) : 0;
     };
     const room = Math.min(w.len1 - neighbour((i + n - 1) % n), w.len2 - neighbour((i + 1) % n));
     return Math.max(0, room / perUnit);
@@ -1576,7 +1683,7 @@ export class PolylineEntity extends Entity {
     const out = new Map<number, { in: Vec2; out: Vec2; cut: OutlinePart }>();
     for (const [i, v] of this.clampedCorners()) {
       const w = this.wedgeAt(i);
-      const c = w ? cornerCut(w, v, this.cornerType) : null;
+      const c = w ? cornerCut(w, v, this.cornerTypeAt(i)) : null;
       if (c) out.set(i, c);
     }
     return out.size > 0 ? out : null;
@@ -1698,7 +1805,7 @@ export class PolylineEntity extends Entity {
     // Vertex ids are carried over, so the corners land back on the same
     // vertices they were keyed to.
     e.cornerRadii = new Map(this.cornerRadii);
-    e.cornerType = this.cornerType;
+    e.cornerTypes = new Map(this.cornerTypes);
     if (this.polygon) e.polygon = { ...this.polygon, center: { ...this.polygon.center } };
     return e;
   }
@@ -1761,21 +1868,52 @@ export class PolylineEntity extends Entity {
     this.setAllCornerValues(Number.isFinite(v) && v > 0 ? v : 0);
   }
 
-  /** Put `value` on every vertex that can carry a corner (0 clears them all). */
-  setAllCornerValues(value: number): void {
+  /**
+   * Put `value` on every vertex that can carry a corner (0 clears them all).
+   *
+   * `type` retypes them too; omitted, each corner keeps the treatment it has,
+   * so driving the size from a formula does not quietly flatten a mixed shape.
+   */
+  setAllCornerValues(value: number, type?: CornerType): void {
     this.cornerRadii.clear();
-    if (!(value > CORNER_R_EPS)) return;
+    if (!(value > CORNER_R_EPS)) {
+      if (type) this.setAllCornerTypes(type);
+      return;
+    }
     for (let i = 0; i < this.points.length; i++) {
-      if (this.isShapeableVertex(i)) this.cornerRadii.set(this.vertexIds[i], value);
+      if (!this.isShapeableVertex(i)) continue;
+      const id = this.vertexIds[i];
+      this.cornerRadii.set(id, value);
+      if (type) this.cornerTypes.set(id, type);
     }
   }
 
-  /** Set (or clear, with 0) the corner at vertex index `i`. */
-  setCornerValue(i: number, value: number): void {
+  /**
+   * Retype every corner at once — the properties panel's whole-shape control.
+   *
+   * Covers vertices carrying no size too, so it can be called in either order:
+   * setting the treatment and then the size gives the shape that was asked for
+   * rather than silently doing nothing.
+   */
+  setAllCornerTypes(type: CornerType): void {
+    for (let i = 0; i < this.points.length; i++) {
+      if (this.isShapeableVertex(i)) this.cornerTypes.set(this.vertexIds[i], type);
+    }
+  }
+
+  /**
+   * Set (or clear, with 0) the corner at vertex index `i`.
+   *
+   * `type` retypes just this corner; omitted, an existing corner keeps its
+   * treatment and a new one is round. The two maps are written together here so
+   * they cannot fall out of step.
+   */
+  setCornerValue(i: number, value: number, type?: CornerType): void {
     const id = this.vertexIds[i];
     if (id === undefined) return;
+    if (type) this.cornerTypes.set(id, type);
     if (value > CORNER_R_EPS && this.isShapeableVertex(i)) this.cornerRadii.set(id, value);
-    else this.cornerRadii.delete(id);
+    else this.cornerRadii.delete(id); // the treatment stays: see cornerTypes
   }
 
   override getPoint(key: string): Vec2 {

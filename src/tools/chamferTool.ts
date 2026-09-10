@@ -31,7 +31,6 @@ import {
   findCorner,
   getCornerDirs,
   joinCornerEnds,
-  reportRetype,
   setRectCorner,
   setPolyCorner,
   trimCornerLegs,
@@ -152,8 +151,6 @@ function check(corner: Corner, distance: number): { ok: boolean; why?: string } 
 
 /** Bevel the corner, saying so when it could not take the setback. */
 function commit(corner: Corner, distance: number, ctx: ToolContext): void {
-  // Said BEFORE applying, while the rectangle still holds the old type.
-  reportRetype(corner, "chamfer", ctx);
   if (!applyChamfer(corner, distance, ctx.doc))
     ctx.notify("That distance is too big for this corner.");
 }

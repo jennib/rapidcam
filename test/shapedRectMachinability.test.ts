@@ -28,7 +28,7 @@ function doc(type: CornerType, radius: number, side: "outside" | "inside", diame
   const d = new CADDocument({ width: 300, height: 200 }, "mm");
   const rect = d.add(new RectEntity({ x: 20, y: 20 }, { x: 120, y: 90 }));
   rect.cornerRadii = [radius, radius, radius, radius];
-  rect.cornerType = type;
+  rect.setAllCornerTypes(type);
   const op: CAMOperation = {
     id: "op",
     name: "cut",
@@ -108,7 +108,7 @@ test("a radius already clamped away by a small rectangle is not reported", () =>
   const d = new CADDocument({ width: 300, height: 200 }, "mm");
   const rect = d.add(new RectEntity({ x: 0, y: 0 }, { x: 40, y: 40 }));
   rect.cornerRadii = [30, 30, 30, 30]; // clamps to 20
-  rect.cornerType = "inverted";
+  rect.setAllCornerTypes("inverted");
   d.operations.push({
     id: "op",
     name: "cut",
@@ -135,4 +135,28 @@ test("it reaches the real pre-flight path, not just this unit call", () => {
   const d = doc("inverted", 2, "outside", 8);
   const findings = lintGCode(generateGCode(d.operations, d), buildLintContext(d, {}));
   expect(findings.some((f) => f.code === "corner-tighter-than-tool")).toBe(true);
+});
+
+test("a cove is still reported when it sits BESIDE a chamfer", () => {
+  // Treatments are per corner, so a shape can mix them. This check used to ask
+  // whether the ENTITY was of the tight type and skip it wholesale otherwise —
+  // which on a mixed shape reported nothing at all, and an uncuttable cove
+  // posted clean. It matches corner by corner now.
+  const d = doc("inverted", 2, "outside", 8);
+  const rect = d.entities.find((e): e is RectEntity => e instanceof RectEntity)!;
+  rect.cornerTypes = ["inverted", "chamfer", "chamfer", "chamfer"];
+
+  const findings = checkMachinability(d);
+  expect(findings).toHaveLength(1);
+  expect(findings[0].message).toContain("R2 mm");
+});
+
+test("the chamfers on that shape are not themselves reported", () => {
+  // Positive control for the test above: a bevel has no radius for a tool to
+  // fail to reach into, so an all-chamfer version of the same shape is clean
+  // and the finding above really came from the cove.
+  const d = doc("inverted", 2, "outside", 8);
+  const rect = d.entities.find((e): e is RectEntity => e instanceof RectEntity)!;
+  rect.setAllCornerTypes("chamfer");
+  expect(checkMachinability(d)).toEqual([]);
 });

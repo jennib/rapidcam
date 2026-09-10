@@ -31,7 +31,7 @@ function shapedDoc(type: "round" | "inverted" | "chamfer"): CADDocument {
   const doc = new CADDocument({ width: 200, height: 200 });
   const rect = doc.add(new RectEntity({ x: 20, y: 30 }, { x: 20 + W, y: 30 + H }));
   rect.cornerRadii = [R, R, R, R];
-  rect.cornerType = type;
+  rect.setAllCornerTypes(type);
   return doc;
 }
 

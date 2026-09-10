@@ -79,7 +79,7 @@ function rectWithTopLeft(r: number, type: "round" | "inverted" = "round"): RectE
   const rect = new RectEntity({ x: 0, y: 0 }, { x: 100, y: 50 });
   // corners() order is bl, br, tr, tl — index 3 is the top-left.
   rect.cornerRadii = [0, 0, 0, r];
-  rect.cornerType = type;
+  rect.setAllCornerTypes(type);
   return rect;
 }
 

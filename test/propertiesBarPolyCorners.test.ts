@@ -93,12 +93,12 @@ test("the corner type is the same dropdown a rectangle gets", () => {
   const sel = row(host, "Corner").querySelector("select") as HTMLSelectElement;
   expect([...sel.options].map((o) => o.textContent)).toEqual(["Round", "Inverted", "Chamfer"]);
   chooseType(host, "chamfer");
-  expect(pl.cornerType).toBe("chamfer");
+  expect(pl.uniformCornerType()).toBe("chamfer");
 });
 
 test("the whole-shape field is labelled for the treatment it sets", () => {
   expect(findRow(mount(doc), "Radius")).not.toBeNull();
-  pl.cornerType = "chamfer";
+  pl.setAllCornerTypes("chamfer");
   document.body.replaceChildren();
   expect(findRow(mount(doc), "Chamfer")).not.toBeNull();
 });
@@ -112,7 +112,7 @@ test("a per-vertex row exists for every shapeable vertex, and commits", () => {
 });
 
 test("the per-vertex row is labelled for the treatment too", () => {
-  pl.cornerType = "chamfer";
+  pl.setAllCornerTypes("chamfer");
   const host = mount(doc);
   expect(findRow(host, "1 C")).not.toBeNull();
   expect(findRow(host, "1 R")).toBeNull();

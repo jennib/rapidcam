@@ -285,6 +285,45 @@ describe("transforms carry what is indexed by the shape", () => {
     }
   });
 
+  it("a transform carries the corner TYPE, not just its size", () => {
+    // Corner treatments are per corner, so a rectangle can hold a chamfer and a
+    // fillet at once — and a permutation that moved the radii and left the
+    // types behind would put the bevel on the wrong corner, silently, all the
+    // way to the G-code. Asserted by where each treatment physically IS.
+    const shaped = () => {
+      const r = new RectEntity({ x: 0, y: 0 }, { x: 100, y: 50 });
+      r.cornerRadii = [10, 0, 6, 0]; // bl, tr
+      r.cornerTypes = ["chamfer", "round", "round", "round"];
+      return r;
+    };
+    /** Where the one corner of this treatment physically is. */
+    const at = (r: RectEntity, type: "chamfer" | "round"): Vec2 => {
+      const i = r.cornerRadii.findIndex((v, k) => v > 0 && r.cornerTypeAt(k) === type);
+      expect(i, `no shaped ${type} corner survived`).toBeGreaterThanOrEqual(0);
+      return r.corners()[i];
+    };
+
+    const h = shaped();
+    const [bevelH, filletH] = [at(h, "chamfer"), at(h, "round")];
+    applyFlipH([h], 50);
+    expect(at(h, "chamfer")).toEqual({ x: 100 - bevelH.x, y: bevelH.y });
+    expect(at(h, "round")).toEqual({ x: 100 - filletH.x, y: filletH.y });
+
+    const v = shaped();
+    const [bevelV, filletV] = [at(v, "chamfer"), at(v, "round")];
+    applyFlipV([v], 25);
+    expect(at(v, "chamfer")).toEqual({ x: bevelV.x, y: 50 - bevelV.y });
+    expect(at(v, "round")).toEqual({ x: filletV.x, y: 50 - filletV.y });
+
+    // A quarter-turn moves both treatments round with their own corners.
+    const r = shaped();
+    const bevelR = at(r, "chamfer");
+    applyRotate([r], 50, 25, Math.PI / 2);
+    const got = at(r, "chamfer");
+    expect(got.x).toBeCloseTo(50 - (bevelR.y - 25));
+    expect(got.y).toBeCloseTo(25 + (bevelR.x - 50));
+  });
+
   it("two flips and four quarter-turns are the identity on corner treatments", () => {
     const radii: [number, number, number, number] = [1, 2, 3, 4];
     const a = new RectEntity({ x: 0, y: 0 }, { x: 100, y: 50 });

@@ -182,7 +182,7 @@ describe("Fillet", () => {
     expect(ofType(doc, RectEntity), "still a rectangle").toHaveLength(1);
     expect(ofType(doc, PolylineEntity)).toHaveLength(0);
     expect(rect.cornerRadii).toEqual([8, 0, 0, 0]); // bl only
-    expect(rect.cornerType).toBe("round");
+    expect(rect.uniformCornerType()).toBe("round");
     // And it is really rounded, not merely flagged: the corner point is no
     // longer on the boundary.
     expect(rect.outlinePoints()).not.toContainEqual({ x: 0, y: 0 });
@@ -238,7 +238,7 @@ describe("Fillet", () => {
     expect(ofType(doc, ArcEntity), "a polyline corner stays one polyline").toHaveLength(0);
     expect(pl.points).toHaveLength(4); // the vertex list is untouched
     expect(pl.cornerValueAt(1)).toBe(5);
-    expect(pl.cornerType).toBe("round");
+    expect(pl.uniformCornerType()).toBe("round");
     // The BOUNDARY is what changed — and it is still editable, which is the
     // whole point: setting it back to 0 restores the sharp corner exactly.
     expect(pl.outlinePoints().length).toBeGreaterThan(4);
@@ -294,33 +294,76 @@ describe("Chamfer", () => {
     expect(ofType(doc, RectEntity)).toHaveLength(1);
     expect(ofType(doc, PolylineEntity)).toHaveLength(0);
     expect(rect.cornerRadii).toEqual([0, 0, 8, 0]);
-    expect(rect.cornerType).toBe("chamfer");
+    expect(rect.uniformCornerType()).toBe("chamfer");
     // 4 corners, one traded for two bevel ends.
     expect(rect.outlinePoints()).toHaveLength(5);
   });
 
-  it("says so when shaping one corner re-types the others", () => {
-    // A rectangle has ONE corner type, so filleting a chamfered rectangle
-    // rounds all four. Not guessable, so it is said out loud.
+  it("leaves the OTHER corners' treatment alone — a chamfer beside a fillet", () => {
+    // The reported behaviour: chamfer one corner, fillet another, and the
+    // chamfer turned into a fillet. Corner treatments are per corner now, as
+    // they are in AutoCAD and Fusion, so both survive on one rectangle.
     const doc = new CADDocument({ width: 400, height: 300 });
     const rect = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 100, y: 60 }));
-    rect.cornerRadii = [0, 0, 5, 0];
-    rect.cornerType = "chamfer";
     const h = makeCtx(doc);
-    clickCorner(new FilletTool(), h, { x: 0, y: 0 });
+
+    clickCorner(new ChamferTool(), h, { x: 100, y: 60 }); // tr
+    h.type("8");
+    clickCorner(new FilletTool(), h, { x: 0, y: 0 }); // bl
     h.type("6");
 
-    expect(rect.cornerType).toBe("round");
-    expect(h.notices.join(" ")).toMatch(/one corner type/i);
+    expect(rect.cornerRadii).toEqual([6, 0, 8, 0]);
+    expect(rect.cornerTypes[2]).toBe("chamfer");
+    expect(rect.cornerTypes[0]).toBe("round");
+    // Both are actually DRAWN that way, not merely stored: a bevel is a
+    // straight run between its two ends, a fillet is an arc.
+    const parts = rect.outlineParts();
+    expect(parts.filter((p) => p.kind === "arc")).toHaveLength(1);
+    // Nothing was retyped, so there is nothing to announce.
+    expect(h.notices).toEqual([]);
   });
 
-  it("stays quiet when nothing else was shaped to re-type", () => {
+  it("mixes treatments on a POLYLINE too, one vertex at a time", () => {
     const doc = new CADDocument({ width: 400, height: 300 });
-    doc.add(new RectEntity({ x: 0, y: 0 }, { x: 100, y: 60 }));
+    const pl = doc.add(
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 100, y: 0 },
+          { x: 100, y: 60 },
+          { x: 0, y: 60 },
+        ],
+        true,
+      ),
+    );
     const h = makeCtx(doc);
-    clickCorner(new ChamferTool(), h, { x: 0, y: 0 });
+
+    clickCorner(new ChamferTool(), h, { x: 100, y: 0 });
+    h.type("8");
+    clickCorner(new FilletTool(), h, { x: 0, y: 60 });
     h.type("6");
+
+    expect(pl.cornerTypeAt(1)).toBe("chamfer");
+    expect(pl.cornerTypeAt(3)).toBe("round");
+    expect(pl.uniformCornerType()).toBeNull(); // i.e. "mixed"
     expect(h.notices).toEqual([]);
+  });
+
+  it("a corner squared off and re-shaped comes back as what it was", () => {
+    const doc = new CADDocument({ width: 400, height: 300 });
+    const rect = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 100, y: 60 }));
+    const h = makeCtx(doc);
+
+    clickCorner(new ChamferTool(), h, { x: 0, y: 0 });
+    h.type("8");
+    clickCorner(new ChamferTool(), h, { x: 0, y: 0 });
+    h.type("0"); // AutoCAD's FILLET-radius-0: square it off
+    expect(rect.cornerRadii[0]).toBe(0);
+
+    // The treatment survives a square corner, so setting a size again does not
+    // silently give back a different shape.
+    rect.cornerRadii[0] = 5;
+    expect(rect.cornerTypeAt(0)).toBe("chamfer");
   });
 });
 

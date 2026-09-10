@@ -975,10 +975,24 @@ export type EntitySnapshot = EntitySnapshotCommon &
     // `restore` — see ORIGIN_ENTITY_ID.
     | { type: "point"; pos: Vec2 }
     | { type: "circle"; center: Vec2; radius: number }
-    // cornerRadii/cornerType are written only when a corner is actually shaped,
-    // so a plain rectangle — every rectangle in every existing file — serialises
-    // byte-for-byte as it always did.
-    | { type: "rectangle"; p0: Vec2; p1: Vec2; cornerRadii?: number[]; cornerType?: CornerType }
+    // cornerRadii and the corner treatment are written only when a corner is
+    // actually shaped, so a plain rectangle — every rectangle in every existing
+    // file — serialises byte-for-byte as it always did.
+    //
+    // The treatment is per corner, but it is written as the scalar `cornerType`
+    // whenever every shaped corner agrees, and only spelt out as `cornerTypes`
+    // when they differ. That keeps the common shape a one-word field a human
+    // can read, keeps every file written before corners could be mixed
+    // byte-identical on re-save, and keeps such a file loadable by an older
+    // build. `cornerTypes` wins when both are present.
+    | {
+        type: "rectangle";
+        p0: Vec2;
+        p1: Vec2;
+        cornerRadii?: number[];
+        cornerType?: CornerType;
+        cornerTypes?: CornerType[];
+      }
     // cornerRadii is keyed by VERTEX ID, not by position — the same addressing
     // constraints and dimensions use — and like a rectangle's it is written only
     // when a corner is actually shaped, so every existing polyline serialises
@@ -991,6 +1005,7 @@ export type EntitySnapshot = EntitySnapshotCommon &
         polygon?: PolygonParams;
         cornerRadii?: Record<string, number>;
         cornerType?: CornerType;
+        cornerTypes?: Record<string, CornerType>;
       }
     | { type: "arc"; center: Vec2; radius: number; startAngle: number; endAngle: number }
     | { type: "bezier"; p0: Vec2; p1: Vec2; p2: Vec2; p3: Vec2 }
@@ -1101,7 +1116,14 @@ export function entityToSnapshot(e: Entity): EntitySnapshot {
         // momentarily too small for its corners must reopen with them intact
         // (see RectEntity.effectiveCornerRadii).
         ...(re.cornerRadii.some((r) => r > 0)
-          ? { cornerRadii: [...re.cornerRadii], cornerType: re.cornerType }
+          ? {
+              cornerRadii: [...re.cornerRadii],
+              // Scalar while the shaped corners agree, the full four only when
+              // they do not — see the `rectangle` snapshot type.
+              ...(re.uniformCornerType() !== null
+                ? { cornerType: re.uniformCornerType() as CornerType }
+                : { cornerTypes: [...re.cornerTypes] }),
+            }
           : {}),
         ...entityCommon(re),
       };
@@ -1168,7 +1190,20 @@ export function entityToSnapshot(e: Entity): EntitySnapshot {
         ...(pe.cornerRadii.size > 0
           ? {
               cornerRadii: Object.fromEntries(pe.cornerRadii),
-              cornerType: pe.cornerType,
+              // Only the SHAPED vertices: `cornerTypes` may hold a treatment
+              // for a vertex with no size, which draws nothing and must not
+              // reach the file — writing it would also make save→load→save
+              // differ from save, since the load drops it again.
+              ...(pe.uniformCornerType() !== null
+                ? { cornerType: pe.uniformCornerType() as CornerType }
+                : {
+                    cornerTypes: Object.fromEntries(
+                      [...pe.cornerRadii.keys()].map((vid) => [
+                        vid,
+                        pe.cornerTypes.get(vid) ?? "round",
+                      ]),
+                    ),
+                  }),
             }
           : {}),
         ...entityCommon(pe),
@@ -1214,7 +1249,14 @@ export function entityFromSnapshot(es: EntitySnapshot, freshId?: string): Entity
           return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
         }) as [number, number, number, number];
       }
-      if (es.cornerType && CORNER_TYPES.includes(es.cornerType)) rect.cornerType = es.cornerType;
+      // `cornerTypes` wins; the scalar fills all four; neither leaves the
+      // default. Junk in either is dropped rather than reaching the geometry.
+      const rectType = (t: unknown): CornerType | null =>
+        typeof t === "string" && CORNER_TYPES.includes(t as CornerType) ? (t as CornerType) : null;
+      const rectFallback = rectType(es.cornerType) ?? "round";
+      rect.cornerTypes = [0, 1, 2, 3].map(
+        (i) => rectType(es.cornerTypes?.[i]) ?? rectFallback,
+      ) as [CornerType, CornerType, CornerType, CornerType];
       e = rect;
       break;
     }
@@ -1235,7 +1277,19 @@ export function entityFromSnapshot(es: EntitySnapshot, freshId?: string): Entity
             pl.cornerRadii.set(vid, v);
         }
       }
-      if (es.cornerType && CORNER_TYPES.includes(es.cornerType)) pl.cornerType = es.cornerType;
+      // Kept strictly parallel to `cornerRadii`: a treatment is stored only for
+      // a vertex that actually carries a corner, whichever field it came from.
+      const polyFallback =
+        typeof es.cornerType === "string" && CORNER_TYPES.includes(es.cornerType)
+          ? es.cornerType
+          : "round";
+      for (const vid of pl.cornerRadii.keys()) {
+        const t = es.cornerTypes?.[vid];
+        pl.cornerTypes.set(
+          vid,
+          typeof t === "string" && CORNER_TYPES.includes(t) ? t : polyFallback,
+        );
+      }
       e = pl;
       break;
     }

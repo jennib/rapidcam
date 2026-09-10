@@ -29,7 +29,7 @@ function shapedDoc(type: CornerType, radius = R): { doc: CADDocument; rect: Rect
   const doc = new CADDocument({ width: 200, height: 200 }, "mm");
   const rect = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 20 + W, y: 20 + H }));
   rect.cornerRadii = [radius, radius, radius, radius];
-  rect.cornerType = type;
+  rect.setAllCornerTypes(type);
   return { doc, rect };
 }
 

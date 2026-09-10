@@ -71,7 +71,7 @@ function polyDoc(type: (typeof CORNER_TYPES)[number], value = R) {
       "pl",
     ),
   );
-  pl.cornerType = type;
+  pl.setAllCornerTypes(type);
   pl.setAllCornerValues(value);
   return { doc, pl };
 }
@@ -79,7 +79,7 @@ function polyDoc(type: (typeof CORNER_TYPES)[number], value = R) {
 function rectDoc(type: (typeof CORNER_TYPES)[number], value = R) {
   const doc = new CADDocument({ width: 200, height: 200 }, "mm");
   const rect = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 20 + W, y: 20 + H }, "rc"));
-  rect.cornerType = type;
+  rect.setAllCornerTypes(type);
   rect.cornerRadii = [value, value, value, value];
   return { doc, rect };
 }
