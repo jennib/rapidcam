@@ -193,8 +193,11 @@ describe("where it deliberately differs from the whole-document walk", () => {
 
   it("finds a ring with a SPUR at a corner, which the whole-document walk cannot", () => {
     // A box with one line touching a corner. `collectClosedLoops` finds nothing
-    // at all here — so that box cannot be region-picked or profiled either,
-    // which is a real gap in CAM and not something this test is fixing.
+    // at all here — so that box cannot be region-picked or profiled either.
+    // That is a real gap in CAM, tracked as #228, and this asserts the CURRENT
+    // behaviour rather than the wanted one: when #228 is fixed these two
+    // expectations are what should fail, and they are the reminder to delete
+    // them rather than a claim that zero loops is right.
     const d = boxDoc();
     d.add(new LineEntity({ x: 0, y: 0 }, { x: -40, y: -40 }));
 
