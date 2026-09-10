@@ -195,54 +195,254 @@ function openSegOf(e: Entity): OpenSeg | null {
   return null;
 }
 
-/** Walk open segments into closed chains by endpoint adjacency (any curve type). */
+/**
+ * Every closed ring in `segs`, found one segment at a time.
+ *
+ * Used to walk each connected component greedily, taking the first neighbour at
+ * every step — which a JUNCTION defeats. At a corner with two ways on it took
+ * one, dead-ended, and threw the component away, so a shape with anything
+ * touching a corner had no loops at all: a box with a spur, a box with a
+ * duplicated edge, and a box with a diagonal brace each returned NOTHING, and
+ * so could not be region-picked or profiled (GH #228).
+ *
+ * Now each unclaimed segment asks {@link smallestRingThrough}, and the segments
+ * of a ring that is found are claimed so the next one does not re-use them.
+ * That also drops the old walk's quadratic cost on unchained geometry — every
+ * segment that chained to nothing used to rescan every other one.
+ *
+ * "Smallest ring through this segment" is the whole rule, and it is what makes
+ * a braced box come out as its two halves rather than as one arbitrary loop.
+ */
 function groupSegsIntoClosedChains(segs: OpenSeg[]): OpenSeg[][] {
-  const near = (p: Vec2, q: Vec2) => Math.hypot(p.x - q.x, p.y - q.y) < EPS;
-  const unused = new Set(segs);
+  const g = buildSegGraph(segs);
   const chains: OpenSeg[][] = [];
-  while (unused.size > 0) {
-    const start = unused.values().next().value as OpenSeg;
-    unused.delete(start);
-    const comp: OpenSeg[] = [start];
-    let frontA = start.a,
-      frontB = start.b;
-    let growing = true;
-    while (growing) {
-      growing = false;
-      for (const s of unused) {
-        if (near(frontB, s.a)) {
-          comp.push(s);
-          unused.delete(s);
-          frontB = s.b;
-          growing = true;
-          break;
-        }
-        if (near(frontB, s.b)) {
-          comp.push(s);
-          unused.delete(s);
-          frontB = s.a;
-          growing = true;
-          break;
-        }
-        if (near(frontA, s.a)) {
-          comp.unshift(s);
-          unused.delete(s);
-          frontA = s.b;
-          growing = true;
-          break;
-        }
-        if (near(frontA, s.b)) {
-          comp.unshift(s);
-          unused.delete(s);
-          frontA = s.a;
-          growing = true;
-          break;
-        }
+
+  // A node where three or more segments meet is a JUNCTION, and a component
+  // containing one needs different treatment from a plain ring — so the two are
+  // separated first, and the ordinary case never pays for the awkward one.
+  const comp = componentsOf(g);
+  for (const part of comp) {
+    if (part.junction) {
+      // Every segment asks for its own ring, and nothing is claimed: an
+      // interior edge borders TWO faces, and claiming it for the first would
+      // lose the second — a box with a diagonal brace has two halves, and only
+      // one of them could be picked. Deduped by the SHAPE each ring encloses,
+      // not by its segments, so a duplicated edge does not yield the same
+      // outline twice under two different names.
+      const seen = new Set<string>();
+      const used = new Set<OpenSeg>();
+      for (const s of part.segs) {
+        // Only segments no emitted ring covers yet. Searching from one that is
+        // already in a ring finds its OTHER side, which is right for a genuine
+        // shared edge and wrong for a duplicated one — box B came back built
+        // from box A's coincident line rather than its own. Starting only from
+        // uncovered segments reaches each face through an edge that is its own.
+        //
+        // The cost: a face whose every edge already belongs to other faces is
+        // not reached. That needs a real planar-face traversal, and no drawing
+        // here has produced one — a hatch is drawn as separate lines that do
+        // not share endpoints.
+        if (used.has(s)) continue;
+        const found = smallestRingThrough(g, s, undefined, used);
+        for (const r of found?.segs ?? [s]) used.add(r);
+        if (!found) continue;
+        const key = ringKey(found.verts);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        chains.push(found.segs);
       }
+      continue;
     }
-    if (comp.length >= 2 && near(frontA, frontB)) chains.push(comp);
+    // No junction, so every node carries at most two segments: the component is
+    // a simple cycle or a simple path, and it is a CYCLE exactly when it has as
+    // many segments as nodes. Counting is the whole test.
+    //
+    // Worth doing rather than letting the search discover it. A path answers
+    // null from every segment, so searching each one walked the whole component
+    // each time — QUADRATIC in exactly the shape a DXF with a gap in it has.
+    // One unclosed chain of 2000 segments took 244ms; it is a comparison now,
+    // and the curve is flat.
+    if (part.segs.length !== part.nodes) continue;
+    const found = smallestRingThrough(g, part.segs[0]);
+    if (found) chains.push(found.segs);
   }
   return chains;
+}
+
+/**
+ * The segments split into connected components, each with its node count and a
+ * flag for whether any of its nodes carries three or more segments.
+ */
+function componentsOf(g: SegGraph): { segs: OpenSeg[]; nodes: number; junction: boolean }[] {
+  const nodeComp = new Map<number, number>();
+  let next = 0;
+  for (let n = 0; n < g.adj.length; n++) {
+    if (nodeComp.has(n)) continue;
+    const id = next++;
+    const queue = [n];
+    nodeComp.set(n, id);
+    for (let head = 0; head < queue.length; head++)
+      for (const { to } of g.adj[queue[head]])
+        if (!nodeComp.has(to)) {
+          nodeComp.set(to, id);
+          queue.push(to);
+        }
+  }
+  const out = Array.from({ length: next }, () => ({
+    segs: [] as OpenSeg[],
+    nodes: 0,
+    junction: false,
+  }));
+  for (const [seg, e] of g.ends) out[nodeComp.get(e.a) as number].segs.push(seg);
+  for (let n = 0; n < g.adj.length; n++) {
+    const c = out[nodeComp.get(n) as number];
+    c.nodes++;
+    if (g.adj[n].length > 2) c.junction = true;
+  }
+  return out.filter((c) => c.segs.length > 0);
+}
+
+/**
+ * A ring named by the SHAPE it encloses.
+ *
+ * Two rings made of different segments can describe the same outline: a
+ * duplicated edge gives one ring through the original and one through its twin.
+ * Keyed by their segments those are two answers; keyed by what they enclose
+ * they are one, which is what a region pick and a profile both want.
+ *
+ * Shares {@link centroidAreaKey} with the text-contour naming, which needed the
+ * same thing for the same reason — a name for a closed outline that survives
+ * being re-flattened.
+ */
+function ringKey(verts: Vec2[]): string {
+  return centroidAreaKey(verts);
+}
+
+/** Segments as a graph: endpoints welded into nodes, segments as the edges. */
+interface SegGraph {
+  ends: Map<OpenSeg, { a: number; b: number }>;
+  adj: { seg: OpenSeg; to: number }[][];
+}
+
+/**
+ * Weld coincident endpoints into nodes and index the segments on them.
+ *
+ * Buckets one EPS across, searched 3x3, so two ends that agree to within EPS
+ * meet even when they fall either side of a cell boundary — with the segment's
+ * OWN cell tried first, because endpoints meant to meet almost always land in
+ * it and this runs twice per segment.
+ */
+function buildSegGraph(segs: OpenSeg[]): SegGraph {
+  const near = (p: Vec2, q: Vec2) => Math.hypot(p.x - q.x, p.y - q.y) < EPS;
+  const nodes: Vec2[] = [];
+  const buckets = new Map<string, number[]>();
+  const nodeFor = (p: Vec2): number => {
+    const cx = Math.floor(p.x / EPS);
+    const cy = Math.floor(p.y / EPS);
+    const k = `${cx}:${cy}`;
+    const home = buckets.get(k);
+    if (home) for (const n of home) if (near(nodes[n], p)) return n;
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++) {
+        if (dx === 0 && dy === 0) continue;
+        for (const n of buckets.get(`${cx + dx}:${cy + dy}`) ?? [])
+          if (near(nodes[n], p)) return n;
+      }
+    const id = nodes.length;
+    nodes.push(p);
+    if (home) home.push(id);
+    else buckets.set(k, [id]);
+    return id;
+  };
+
+  const ends = new Map<OpenSeg, { a: number; b: number }>();
+  for (const seg of segs) ends.set(seg, { a: nodeFor(seg.a), b: nodeFor(seg.b) });
+  const adj: { seg: OpenSeg; to: number }[][] = nodes.map(() => []);
+  for (const [seg, e] of ends) {
+    adj[e.a].push({ seg, to: e.b });
+    adj[e.b].push({ seg, to: e.a });
+  }
+  return { ends, adj };
+}
+
+/**
+ * The fewest-segment ring through `start` that encloses real area, or null.
+ *
+ * The shortest way back from one end of `start` to the other without using it
+ * again — breadth-first over the welded POINTS, not over the segments. Marking
+ * segments visited instead is unsound: a branch that leads nowhere claims a
+ * segment the real ring needed, and the ring is then never found.
+ *
+ * Breadth-first rather than a walk with backtracking because backtracking finds
+ * *a* ring but not a predictable one — two boxes sharing an edge gave the
+ * four-segment ring from some edges and the eight-segment one around both from
+ * others. "The smallest ring through this segment" is one answer, every time,
+ * and it is a rule that can be explained to someone.
+ *
+ * A ring enclosing NOTHING is not a shape: a duplicated segment closes on its
+ * own twin. Rather than answer "no ring" for an edge that plainly has one, the
+ * twin is set aside and the search runs again — bounded, so nested duplicates
+ * cannot spin.
+ */
+function smallestRingThrough(
+  g: SegGraph,
+  start: OpenSeg,
+  claimed?: ReadonlySet<OpenSeg>,
+  avoid?: ReadonlySet<OpenSeg>,
+): { segs: OpenSeg[]; verts: Vec2[] } | null {
+  const banned = new Set<OpenSeg>(claimed ?? []);
+  banned.delete(start);
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const ring = shortestCycle(g, start, banned, avoid);
+    if (!ring) return null;
+    // The boundary comes back with the ring. Every caller needs it — to name
+    // the ring, or to be the loop — and it is a concatenation of every point in
+    // the ring, which is not something to do twice on a 5000-segment outline.
+    const verts = chainSegsToPolygon(ring);
+    if (enclosesArea(verts)) return { segs: ring, verts };
+    for (const s of ring) if (s !== start) banned.add(s);
+  }
+  return null;
+}
+
+/** The fewest-segment cycle through `start`, ignoring `banned`; null if none. */
+function shortestCycle(
+  g: SegGraph,
+  start: OpenSeg,
+  banned: ReadonlySet<OpenSeg>,
+  avoid?: ReadonlySet<OpenSeg>,
+): OpenSeg[] | null {
+  const se = g.ends.get(start);
+  if (!se) return null;
+  const prev = new Map<number, { seg: OpenSeg; from: number }>();
+  const seen = new Set<number>([se.b]);
+  const queue = [se.b];
+  for (let head = 0; head < queue.length && !seen.has(se.a); head++) {
+    // Fresh segments before ones another ring already used. Two rings of the
+    // same length are equally correct, so the tie has to be broken by
+    // SOMETHING — and breaking it toward the unused one keeps two boxes drawn
+    // against each other made of their own edges instead of one borrowing its
+    // neighbour's coincident line. That difference is invisible on screen and
+    // total in a saved region reference, which names a loop by its entity ids.
+    const here = g.adj[queue[head]];
+    for (const pass of avoid ? [false, true] : [true]) {
+      for (const { seg, to } of here) {
+        if (avoid && avoid.has(seg) !== pass) continue;
+        if (seg === start || banned.has(seg) || seen.has(to)) continue;
+        seen.add(to);
+        prev.set(to, { seg, from: queue[head] });
+        queue.push(to);
+      }
+    }
+  }
+  if (!seen.has(se.a)) return null;
+  const back: OpenSeg[] = [];
+  for (let n = se.a; prev.has(n); ) {
+    const step = prev.get(n) as { seg: OpenSeg; from: number };
+    back.push(step.seg);
+    n = step.from;
+  }
+  return [start, ...back.reverse()];
 }
 
 /** Concatenate a chain's densified points into a single closed polygon outline. */
@@ -280,9 +480,6 @@ function contourKey(e: TextEntity, pts: Vec2[]): string {
   const cos = Math.cos(-e.angle),
     sin = Math.sin(-e.angle);
   const size = e.sizeMM || 1;
-  let cx = 0,
-    cy = 0,
-    area2 = 0;
   const local: Vec2[] = new Array(pts.length);
   for (let i = 0; i < pts.length; i++) {
     let { x, y } = pts[i];
@@ -294,16 +491,37 @@ function contourKey(e: TextEntity, pts: Vec2[]): string {
       dy = y - e.position.y;
     local[i] = { x: (dx * cos - dy * sin) / size, y: (dx * sin + dy * cos) / size };
   }
-  // Polygon centroid and area, so a dense arc and a coarse one agree — a vertex
-  // mean would drift with the flattening.
-  for (let i = 0, j = local.length - 1; i < local.length; j = i++) {
-    const cross = local[j].x * local[i].y - local[i].x * local[j].y;
+  return centroidAreaKey(local);
+}
+
+/**
+ * A closed outline named by its polygon CENTROID and AREA, quantised.
+ *
+ * Centroid alone is not enough — a glyph's outer contour and its counter are
+ * very nearly concentric — so the area goes in too, which separates them by a
+ * wide margin. Quantised because re-flattening the curves moves the last few
+ * digits, and a name that changes when nothing moved is not a name.
+ *
+ * A polygon centroid rather than a vertex mean, so a dense arc and a coarse one
+ * agree; a mean drifts with the flattening. A degenerate outline has no
+ * centroid, so it falls back to naming its first point.
+ *
+ * One definition, because two callers want the same thing: naming a text
+ * contour, and telling two rings that enclose the same outline apart from two
+ * that do not.
+ */
+function centroidAreaKey(pts: Vec2[]): string {
+  let cx = 0;
+  let cy = 0;
+  let area2 = 0;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const cross = pts[j].x * pts[i].y - pts[i].x * pts[j].y;
     area2 += cross;
-    cx += (local[j].x + local[i].x) * cross;
-    cy += (local[j].y + local[i].y) * cross;
+    cx += (pts[j].x + pts[i].x) * cross;
+    cy += (pts[j].y + pts[i].y) * cross;
   }
   const q = (n: number) => (Math.abs(n) < 5e-4 ? "0" : n.toFixed(3));
-  if (Math.abs(area2) < 1e-9) return `d${q(local[0].x)}:${q(local[0].y)}`; // degenerate
+  if (Math.abs(area2) < 1e-9) return `d${q(pts[0]?.x ?? 0)}:${q(pts[0]?.y ?? 0)}`; // degenerate
   return `${q(cx / (3 * area2))}:${q(cy / (3 * area2))}:${q(Math.abs(area2 / 2))}`;
 }
 
@@ -376,31 +594,26 @@ function enclosesArea(verts: Vec2[]): boolean {
 /**
  * The smallest closed ring through `startId` — or null when it is in none.
  *
- * Exists because the offset tool asks on every PICK, and
- * {@link chainOpenCurvesIntoLoops} answers by building every chain in the
- * document, which is quadratic in the segment count: each segment that chains
- * to nothing rescans every other one. Measured on an idle machine, 2026-09-10,
- * best of three, on scattered unconnected lines — what an ordinary DXF import
- * produces — and on one large ring:
+ * The same answer {@link collectClosedLoops} would put that segment in, by
+ * construction: both go through {@link smallestRingThrough}, asked here for one
+ * segment instead of for all of them. It exists because the offset tool asks on
+ * every PICK, and building every ring in the document to answer about one is
+ * work the pick should not pay for.
  *
- * | segments | whole-document walk | from one pick |
- * |---|---|---|
- * | 500 scattered | 9.6ms | 2.2ms |
- * | 2000 scattered | 126.1ms | 4.3ms |
- * | 5000 scattered | 757.6ms | 12.0ms |
- * | 5000 in one ring | 9.5ms | 11.5ms |
+ * Both are LINEAR in the segment count now, so what separates them is a
+ * constant factor rather than a cliff, and asking per pick is affordable
+ * either way. What matters is that neither is quadratic any more: the greedy
+ * walk they replaced rescanned every other segment for each one that chained to
+ * nothing, and 5000 scattered lines — what a DXF import produces — took
+ * 757.6ms against a few tens of ms now.
  *
- * 757ms is a visible stall on a click. The ring case is a wash, which is the
- * point: the cost now follows the PICK rather than the document.
+ * Measured 2026-09-10. This machine varies by 2-3x between runs, so read the
+ * order of magnitude and not the digits; the CURVE is the reproducible part.
  *
- * **It is not the same answer as the whole-document walk, and deliberately so.**
- * Where that one finds a ring containing the pick, this finds the same pieces.
- * But a ring with a SPUR — a box with one line touching a corner — defeats it
- * entirely: `collectClosedLoops` returns zero loops there, so that box cannot be
- * region-picked or profiled at all, while this still finds its four sides from
- * any of them. Going the other way, this declines a ring enclosing nothing,
- * which is what DUPLICATED geometry produces: a line lying on its own twin.
- * `test/closedChainFrom.test.ts` pins all three of those.
+ * The cost of that is a single large ring, where welding 10,000 endpoints into
+ * a graph is more work than the old walk's shrinking scan — roughly 10ms to
+ * 30ms at 5000 segments. Toolpath generation pays it once, and it buys shapes
+ * CAM could not see at all (GH #228).
  *
  * Construction geometry is NOT filtered here, exactly as its sibling does not:
  * the caller decides, and `collectClosedLoops` and the offset tool both exclude
@@ -415,88 +628,14 @@ export function closedChainFrom(entities: Iterable<Entity>, startId: string): Re
   const start = segs.find((s) => s.id === startId);
   if (!start) return null;
 
-  // Weld coincident endpoints into NODES. Buckets one EPS across, searched 3x3,
-  // so two ends that agree to within EPS meet even when they fall either side
-  // of a cell boundary.
-  const near = (p: Vec2, q: Vec2) => Math.hypot(p.x - q.x, p.y - q.y) < EPS;
-  const nodes: Vec2[] = [];
-  const buckets = new Map<string, number[]>();
-  const nodeFor = (p: Vec2): number => {
-    const cx = Math.floor(p.x / EPS);
-    const cy = Math.floor(p.y / EPS);
-    const k = `${cx}:${cy}`;
-    // Own cell first. Endpoints that were meant to meet almost always land in
-    // it, and taking that path in one lookup rather than nine matters: this
-    // runs twice per segment, and the nine-key sweep measured 28.6ms on a
-    // 5000-segment ring against 6.2ms for the whole-document walk it replaced.
-    const home = buckets.get(k);
-    if (home) for (const n of home) if (near(nodes[n], p)) return n;
-    for (let dx = -1; dx <= 1; dx++)
-      for (let dy = -1; dy <= 1; dy++) {
-        if (dx === 0 && dy === 0) continue;
-        for (const n of buckets.get(`${cx + dx}:${cy + dy}`) ?? [])
-          if (near(nodes[n], p)) return n;
-      }
-    const id = nodes.length;
-    nodes.push(p);
-    if (home) home.push(id);
-    else buckets.set(k, [id]);
-    return id;
-  };
-
-  const ends = segs.map((seg) => ({ seg, a: nodeFor(seg.a), b: nodeFor(seg.b) }));
-  const adj: { seg: OpenSeg; to: number }[][] = nodes.map(() => []);
-  for (const e of ends) {
-    adj[e.a].push({ seg: e.seg, to: e.b });
-    adj[e.b].push({ seg: e.seg, to: e.a });
-  }
-  const startEnds = ends.find((e) => e.seg === start);
-  if (!startEnds) return null;
-
-  // The ring is the shortest way back from one end of the picked segment to the
-  // other WITHOUT using it again — breadth-first over the welded points.
-  //
-  // Over the POINTS, not the segments. Marking segments visited instead is
-  // unsound: a branch that leads nowhere claims a segment the real ring needed,
-  // and the ring is then never found. Over points, each one is settled once and
-  // by its shortest route, which is what makes the answer both correct and the
-  // same every time.
-  //
-  // Breadth-first at all because a greedy walk is defeated by a junction — a box
-  // with one line touching a corner has two ways on from there, and taking the
-  // spur dead-ends, so picking THAT edge found nothing while its three
-  // neighbours found the ring. Depth-first with backtracking fixes that but
-  // answers arbitrarily: two boxes sharing an edge gave the four-segment ring
-  // from some edges and the eight-segment one around both from others. "The
-  // smallest ring through the edge you clicked" is a contract that can be
-  // explained to someone.
-  const prev: ({ seg: OpenSeg; from: number } | null)[] = nodes.map(() => null);
-  const seen = nodes.map(() => false);
-  seen[startEnds.b] = true;
-  const queue = [startEnds.b];
-  for (let head = 0; head < queue.length && !seen[startEnds.a]; head++) {
-    const at = queue[head];
-    for (const { seg, to } of adj[at]) {
-      if (seg === start || seen[to]) continue;
-      seen[to] = true;
-      prev[to] = { seg, from: at };
-      queue.push(to);
-    }
-  }
-  if (!seen[startEnds.a]) return null;
-
-  const comp: OpenSeg[] = [];
-  for (let n = startEnds.a; prev[n]; n = (prev[n] as { from: number }).from)
-    comp.push((prev[n] as { seg: OpenSeg }).seg);
-  comp.reverse();
-  comp.unshift(start);
-
-  const verts = chainSegsToPolygon(comp);
-  // A ring enclosing nothing is not a shape. It happens when geometry is
-  // DUPLICATED — a line lying on top of another closes on its twin — and
-  // answering "no ring" there is honest: what the smallest ring through that
-  // edge encloses really is nothing.
-  return enclosesArea(verts) ? { verts, ids: comp.map((s) => s.id) } : null;
+  // One implementation of "the smallest ring through a segment", shared with
+  // the whole-document walk. Two walks of the same idea was the drift hazard;
+  // there is now only the one.
+  // No further check on the result: `smallestRingThrough` returns only rings
+  // that enclose real area, which is a stronger statement than "at least three
+  // points" and the reason this used to re-test the point count.
+  const found = smallestRingThrough(buildSegGraph(segs), start);
+  return found ? { verts: found.verts, ids: found.segs.map((s) => s.id) } : null;
 }
 
 /**

@@ -28,9 +28,11 @@ import {
  * wherever the whole-document walk puts an entity in a ring, the pick-walk
  * finds the same pieces and the same boundary.
  *
- * They are NOT identical, though, and the second block pins exactly where they
- * part — because an undocumented difference between two walks is the drift
- * itself, not a guard against it.
+ * They now share one implementation of "the smallest ring through a segment",
+ * asked here for one segment instead of for all of them, so the second block
+ * pins the shapes that implementation has opinions about — the ones that used
+ * to make a greedy walk answer nothing, or answer differently depending which
+ * edge you clicked.
  */
 
 /** The whole-document walk's answer for one entity: its ring, or null. */
@@ -182,7 +184,7 @@ describe("closedChainFrom on its own terms", () => {
   });
 });
 
-describe("where it deliberately differs from the whole-document walk", () => {
+describe("the shapes a greedy walk could not answer", () => {
   /** A box of four lines, plus whatever else the case adds. */
   function boxDoc(): CADDocument {
     const d = new CADDocument({ width: 400, height: 400 });
@@ -191,27 +193,40 @@ describe("where it deliberately differs from the whole-document walk", () => {
   }
   const lines = (d: CADDocument) => d.entities.filter((e) => e instanceof LineEntity);
 
-  it("finds a ring with a SPUR at a corner, which the whole-document walk cannot", () => {
-    // A box with one line touching a corner. `collectClosedLoops` finds nothing
-    // at all here — so that box cannot be region-picked or profiled either.
-    // That is a real gap in CAM, tracked as #228, and this asserts the CURRENT
-    // behaviour rather than the wanted one: when #228 is fixed these two
-    // expectations are what should fail, and they are the reminder to delete
-    // them rather than a claim that zero loops is right.
+  it("finds a ring with a SPUR at a corner — and so does CAM now (GH #228)", () => {
+    // A box with one line touching a corner. This used to defeat the greedy
+    // walk entirely: `collectClosedLoops` returned NOTHING, so the box could
+    // not be region-picked or profiled at all. Both walks find it now, which is
+    // the whole of #228.
     const d = boxDoc();
     d.add(new LineEntity({ x: 0, y: 0 }, { x: -40, y: -40 }));
 
-    expect(collectClosedLoops(d.entities), "the CAM gap this documents").toHaveLength(0);
-    expect(chainOpenCurvesIntoLoops(d.entities).loops).toHaveLength(0);
+    expect(collectClosedLoops(d.entities), "GH #228: the box CAM could not see").toHaveLength(1);
+    expect(chainOpenCurvesIntoLoops(d.entities).loops).toHaveLength(1);
 
-    // Every one of the four sides finds the ring — including the two at the
-    // spurred corner, where a greedy walk took the spur and dead-ended.
+    // Every one of the four sides finds it — including the two at the spurred
+    // corner, where the greedy walk took the spur and dead-ended, so whether
+    // the tool worked depended on which edge you clicked.
     for (const e of lines(d).slice(0, 4)) {
       const got = closedChainFrom(d.entities, e.id);
       expect(got?.ids, `picking ${e.id} lost the ring`).toHaveLength(4);
     }
     // The spur itself is in no ring.
     expect(closedChainFrom(d.entities, lines(d)[4].id)).toBeNull();
+  });
+
+  it("a braced box is TWO faces, not one and not none", () => {
+    // A diagonal between two corners. The greedy walk found nothing at all;
+    // claiming the brace for the first face found only one of them. An interior
+    // edge borders two faces, and both have to be pickable.
+    const d = boxDoc();
+    d.add(new LineEntity({ x: 0, y: 0 }, { x: 100, y: 60 }, "diag"));
+
+    const loops = collectClosedLoops(d.entities);
+    expect(loops).toHaveLength(2);
+    expect(loops.every((l) => l.ids.includes("diag")), "both faces use the brace").toBe(true);
+    // Two halves of a 100x60 box: each is half its area.
+    for (const l of loops) expect(Math.abs(signedArea(l.verts))).toBeCloseTo(3000, 6);
   });
 
   it("gives the SAME ring from every side, not one that depends on where you clicked", () => {
@@ -230,11 +245,20 @@ describe("where it deliberately differs from the whole-document walk", () => {
     expect([...sizes]).toEqual([4]);
   });
 
-  it("declines a ring that encloses nothing — duplicated geometry", () => {
-    // A line lying on its own twin closes on it. The smallest ring through
-    // either really does enclose nothing, so there is no shape to offset, and
-    // saying so beats handing back a zero-area loop. The whole-document walk
-    // answers differently here; this is the one place it is more generous.
+  it("looks past a DUPLICATED edge instead of stopping on the shape it encloses", () => {
+    // A line lying on its own twin closes on it, enclosing nothing. Stopping
+    // there answered "no ring" for an edge that plainly has one, so the twin is
+    // set aside and the search runs again.
+    const d = boxDoc();
+    const dup = d.add(new LineEntity({ x: 0, y: 0 }, { x: 100, y: 0 }, "dup"));
+    expect(closedChainFrom(d.entities, dup.id)?.ids).toHaveLength(4);
+    // And the duplicate does not make CAM see the same outline twice.
+    expect(collectClosedLoops(d.entities)).toHaveLength(1);
+  });
+
+  it("two lines that are nothing BUT each other still enclose nothing", () => {
+    // The positive control for the test above: with no third way round, a
+    // zero-area pair is all there is, and null is the honest answer.
     const d = new CADDocument({ width: 400, height: 400 });
     const a = d.add(new LineEntity({ x: 0, y: 0 }, { x: 100, y: 0 }));
     d.add(new LineEntity({ x: 100, y: 0 }, { x: 0, y: 0 }));

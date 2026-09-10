@@ -30,6 +30,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A shape with anything touching a corner could not be cut at all** (#228).
+  Chaining walked each connected run of entities greedily, taking the first
+  neighbour at every step, which a junction defeats: at a corner with two ways
+  on it took one, dead-ended, and threw the whole run away. So a box with a line
+  touching a corner, a box with a duplicated edge, and a box with a diagonal
+  brace each produced **no closed loops whatever** — no region to seed, no
+  profile to cut, and no error to say why. Each segment now asks for the
+  smallest ring through it, so all three are found, and a braced box comes back
+  as its two halves rather than as nothing. Two more shapes come with it: a
+  full-circle arc and an open polyline whose ends meet are both closed
+  outlines, both are what a DXF import produces, and the old walk needed two
+  entities in a chain so it found neither. This also removed the old walk's
+  quadratic cost on unchained geometry: 5000 scattered lines went from 757ms to
+  a few tens of ms, and one unclosed 2000-segment chain from 244ms to 7ms.
+
 - **Offsetting a rounded or bevelled rectangle threw its corners away.** The
   copy came back as a plain rectangle with square corners. It now carries each
   corner, and puts it at the distance you actually asked for: a fillet's centre
