@@ -128,6 +128,88 @@ test("drawer-style box emits 4 walls + bottom + 4 grooves, correctly sized", () 
   expect(frontGroove.h).toBeCloseTo(t, 3); // 6
 });
 
+/**
+ * Does the bottom actually DROP IN? The test above checks that every part has
+ * the size the generator meant to give it; this one checks the sizes fit each
+ * other, which is a different question and the one the user finds out about
+ * with nine cut parts on the bench.
+ *
+ * The geometry, all from box.ts's own formulas: the cavity is `outer − 2t`, the
+ * bottom is `outer − t` so it enters a `t/2` groove on each side, and each
+ * groove is inset `t` from its wall's corners so the pocket clears the corner
+ * fingers. Those two insets disagree — the bottom reaches to `t/2` from the
+ * corner while the groove stops at `t` — so a plain rectangular bottom lands a
+ * `t/2` square of itself on solid wall at all four corners, and the box will
+ * not close. Found by generating one and rasterising the assembly.
+ *
+ * Notching the bottom is the fix that keeps the existing joint: extending the
+ * grooves instead would cut into the corner fingers, which is exactly what
+ * their inset exists to prevent.
+ *
+ * Note what this could NOT have been caught by: notching changes no bounding
+ * box, so every dimension asserted above is identical before and after.
+ */
+test("the drawer bottom clears the wall corners, so the box actually closes", () => {
+  const t = 6;
+  const L = 100;
+  const W = 60;
+  const s = new Sketch({
+    params: { length: L, width: W, height: 40, thickness: t, fingerWidth: 12 },
+  });
+  const parts = box.build(s);
+  const bottom = parts[4].entity as PolylineEntity;
+
+  // Lay the flat-cut bottom back into assembled coordinates. It is centred in
+  // the cavity, so its extremes run [t/2, L−t/2] × [t/2, W−t/2].
+  const bb = bottom.bounds();
+  const poly = bottom.points.map((p) => ({
+    x: p.x - bb.min.x + t / 2,
+    y: p.y - bb.min.y + t / 2,
+  }));
+
+  /** Ray-cast point-in-polygon. */
+  const covers = (pt: Pt): boolean => {
+    let hit = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[i];
+      const b = poly[j];
+      if (a.y > pt.y !== b.y > pt.y && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x)
+        hit = !hit;
+    }
+    return hit;
+  };
+
+  // The tongue must still be there along each edge — without this the notches
+  // could "pass" by eating the whole panel, and the bottom would drop through.
+  const inGroove = (3 * t) / 4; // inside the t/2-deep groove band
+  expect(covers({ x: L / 2, y: inGroove })).toBe(true);
+  expect(covers({ x: L / 2, y: W - inGroove })).toBe(true);
+  expect(covers({ x: inGroove, y: W / 2 })).toBe(true);
+  expect(covers({ x: L - inGroove, y: W / 2 })).toBe(true);
+
+  // The notch must stop where the groove starts, not eat into it: just inside
+  // the groove's first millimetre the tongue is still required. Without this a
+  // notch of any size passes the corner checks below by removing more panel.
+  expect(covers({ x: t + t / 4, y: inGroove })).toBe(true);
+  expect(covers({ x: inGroove, y: t + t / 4 })).toBe(true);
+
+  // ...and must NOT be there in the four corner squares, where both walls are
+  // solid because neither groove reaches.
+  for (const corner of [
+    { x: inGroove, y: inGroove },
+    { x: L - inGroove, y: inGroove },
+    { x: inGroove, y: W - inGroove },
+    { x: L - inGroove, y: W - inGroove },
+  ]) {
+    expect(covers(corner)).toBe(false);
+  }
+
+  // The notches must not shrink the panel: the tongue still engages the full
+  // groove, so the outer extremes are unchanged at (L−t) × (W−t).
+  expect(bb.max.x - bb.min.x).toBeCloseTo(L - t, 6);
+  expect(bb.max.y - bb.min.y).toBeCloseTo(W - t, 6);
+});
+
 test("box grooves commit onto a separate 'Groove pockets' layer", () => {
   const doc = new CADDocument({ width: 400, height: 400 });
   const res = runGenerator(doc, GENERATORS["finger-box"], {});

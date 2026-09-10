@@ -214,6 +214,33 @@ function rect(w: number, h: number): Pt[] {
   ];
 }
 
+/**
+ * {@link rect}, with a square notch of side `n` removed from each corner — same
+ * winding, same outer extremes, twelve points instead of four.
+ *
+ * This is what lets the drawer bottom drop in. Its edges have to overhang the
+ * cavity to reach the grooves, but the grooves stop short of the corners to
+ * clear the corner fingers, so the overhanging square at each corner has
+ * nothing to sit in and lands on solid wall. Cutting those squares away is the
+ * fix that leaves the joint alone.
+ */
+function notchedRect(w: number, h: number, n: number): Pt[] {
+  return [
+    { x: n, y: 0 },
+    { x: w - n, y: 0 },
+    { x: w - n, y: n },
+    { x: w, y: n },
+    { x: w, y: h - n },
+    { x: w - n, y: h - n },
+    { x: w - n, y: h },
+    { x: n, y: h },
+    { x: n, y: h - n },
+    { x: 0, y: h - n },
+    { x: 0, y: n },
+    { x: n, y: n },
+  ];
+}
+
 export const box: Generator = {
   id: "finger-box",
   name: "Finger-Joint Box",
@@ -262,7 +289,14 @@ export const box: Generator = {
     // Bottom drops into the grooves: cavity (outer − 2t) plus the groove depth
     // (t/2) it enters on each side → (length − t) × (width − t), less the
     // clearance so it seats snugly in the widened channel below.
-    const bottom = rect(length - t - clearance, width - t - clearance);
+    //
+    // Corners notched by the groove depth, because the grooves below are inset
+    // `t` from each corner while this panel reaches to `t/2` from it: without
+    // the notch each corner puts a t/2 square of panel onto solid wall and the
+    // box will not close. t/2 is the exact overhang at clearance 0 and more
+    // than enough above it (the true overhang is (t−clearance)/2), so the
+    // corner simply gains a little extra room as clearance grows.
+    const bottom = notchedRect(length - t - clearance, width - t - clearance, t / 2);
 
     // A groove (dado) on each wall, inset t from the corners so it clears the
     // corner fingers, a channel t wide (t + clearance, widened to match clearance)
