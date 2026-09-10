@@ -1,0 +1,170 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`collectClosedLoops is stable across every shipped example > bolt-circle.rcam 1`] = `
+[
+  "ent1",
+  "ent2",
+  "ent3",
+  "ent4",
+  "ent5",
+  "ent6",
+  "ent7",
+  "ent8",
+]
+`;
+
+exports[`collectClosedLoops is stable across every shipped example > box-joint-tab-slot.rcam 1`] = `
+[
+  "panel",
+]
+`;
+
+exports[`collectClosedLoops is stable across every shipped example > bracket.rcam 1`] = `
+[
+  "ent1",
+]
+`;
+
+exports[`collectClosedLoops is stable across every shipped example > enclosure-lid.rcam 1`] = `
+[
+  "ent1",
+  "ent2",
+  "ent3",
+]
+`;
+
+exports[`collectClosedLoops is stable across every shipped example > fold-tray.rcam 1`] = `
+[
+  "ent-mtpn1wq8-81mra0,ent-mtpn1wq8-ow82oz,ent-mtpn1wq8-r8hwsz,ent-mtpn1wq8-zhyx4w",
+  "ent-mtpn1wq8-f19iv4",
+]
+`;
+
+exports[`collectClosedLoops is stable across every shipped example > inlay-coaster.rcam 1`] = `
+[
+  "ent-mtp3qb1j-kgfhf3",
+]
+`;
+
+exports[`collectClosedLoops is stable across every shipped example > keychain-tag.rcam 1`] = `
+[
+  "ent1",
+  "ent2",
+]
+`;
+
+exports[`collectClosedLoops is stable across every shipped example > laser-coaster.rcam 1`] = `
+[
+  "ent1",
+  "ent2",
+  "ent3",
+]
+`;
+
+exports[`collectClosedLoops is stable across every shipped example > mounting-plate.rcam 1`] = `
+[
+  "ent1",
+  "ent4",
+  "ent5",
+  "ent6",
+  "ent7",
+]
+`;
+
+exports[`collectClosedLoops is stable across every shipped example > mounting-plate-cam.rcam 1`] = `
+[
+  "ent1",
+  "ent4",
+  "ent5",
+  "ent6",
+  "ent7",
+]
+`;
+
+exports[`collectClosedLoops is stable across every shipped example > rcam-logo.rcam 1`] = `
+[
+  "hub",
+  "nodeDot",
+  "ring",
+]
+`;
+
+exports[`collectClosedLoops is stable across every shipped example > relief-medallion.rcam 1`] = `[]`;
+
+exports[`collectClosedLoops is stable across every shipped example > rotary-spiral-dowel.rcam 1`] = `[]`;
+
+exports[`collectClosedLoops is stable across every shipped example > surfaced-sign-blank.rcam 1`] = `
+[
+  "ent-mtpn4rp3-rg6ywt",
+]
+`;
+
+exports[`collectClosedLoops is stable across every shipped example > tumbler-wrap.rcam 1`] = `[]`;
+
+exports[`collectClosedLoops is stable across every shipped example > vcarve-sign.rcam 1`] = `
+[
+  "ent1",
+]
+`;
+
+exports[`collectClosedLoops on the shapes chaining has opinions about > a filleted ring — lines and arcs 1`] = `
+[
+  "f0,f1,f2,f3,f4,f5,f6,f7",
+]
+`;
+
+exports[`collectClosedLoops on the shapes chaining has opinions about > a ring inside a ring 1`] = `
+[
+  "a0,a1,a2,a3",
+  "b0,b1,b2,b3",
+]
+`;
+
+exports[`collectClosedLoops on the shapes chaining has opinions about > a ring with a DIAGONAL brace between two corners 1`] = `
+[
+  "a0,a1,diag",
+  "a2,a3,diag",
+]
+`;
+
+exports[`collectClosedLoops on the shapes chaining has opinions about > a ring with a DUPLICATED edge 1`] = `
+[
+  "a0,a1,a2,a3",
+]
+`;
+
+exports[`collectClosedLoops on the shapes chaining has opinions about > a ring with a SPUR at a corner (GH #228) 1`] = `
+[
+  "a0,a1,a2,a3",
+]
+`;
+
+exports[`collectClosedLoops on the shapes chaining has opinions about > a ring with an OPEN TAIL off a corner 1`] = `
+[
+  "a0,a1,a2,a3",
+]
+`;
+
+exports[`collectClosedLoops on the shapes chaining has opinions about > an open chain — three sides 1`] = `[]`;
+
+exports[`collectClosedLoops on the shapes chaining has opinions about > loose lines that chain to nothing 1`] = `[]`;
+
+exports[`collectClosedLoops on the shapes chaining has opinions about > one ring of four lines 1`] = `
+[
+  "a0,a1,a2,a3",
+]
+`;
+
+exports[`collectClosedLoops on the shapes chaining has opinions about > two disjoint rings 1`] = `
+[
+  "a0,a1,a2,a3",
+  "b0,b1,b2,b3",
+]
+`;
+
+exports[`collectClosedLoops on the shapes chaining has opinions about > two rings sharing an edge line's endpoints 1`] = `
+[
+  "a0,a1,a2,a3",
+  "b0,b1,b2,b3",
+]
+`;
