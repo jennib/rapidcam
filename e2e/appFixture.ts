@@ -44,7 +44,22 @@ export const test = base.extend({
   },
 });
 
-/** Resolve once main.ts has published its dev hook, i.e. the app is fully wired. */
+/**
+ * Resolve once main.ts has published its dev hook, i.e. the app is fully wired.
+ *
+ * The timeout is EXPLICIT because the default is not a decision. `expect.poll`
+ * falls back to `expect.timeout`, which is 5s when the config sets none — and
+ * this waits for a Vite dev server to compile and boot a WebGL CAM app, with
+ * two workers and one shared server, which is not a 5s job on a loaded box.
+ *
+ * A poll ceiling is not a delay: this returns the moment `__app` appears, so
+ * raising it costs a passing run nothing and only changes how long a genuine
+ * failure to boot takes to report. That is why it is not the thing the repo
+ * warns about — the 30s TEST timeout is still what catches a hang, and it has
+ * not moved. Lifting this off its accidental default matters most on the
+ * reload path, where the navigation now resolves at `domcontentloaded` and this
+ * poll is the only thing left waiting for the app.
+ */
 export async function waitForApp(page: Page): Promise<void> {
   await expect
     .poll(
@@ -52,6 +67,7 @@ export async function waitForApp(page: Page): Promise<void> {
         page.evaluate(() => "__app" in window && Boolean((window as { __app?: unknown }).__app)),
       {
         message: "app never published window.__app — it threw during boot, or this is a prod build",
+        timeout: 15_000,
       },
     )
     .toBe(true);
