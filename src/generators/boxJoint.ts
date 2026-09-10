@@ -33,6 +33,20 @@ export const boxJoint: Generator = {
     const w = width / fingers;
     const c = Math.min(clearance, (w / 2) * 0.9);
     if (c > 0) s.note(`Clearance adds ~${s.len(c)} of gap per mating face.`);
+    // The mate for this panel is another copy of it, flipped over, which reads
+    // the comb backwards. An odd count makes that comb a palindrome — reversed
+    // it is itself rather than its complement — so a tab meets a tab at each
+    // end and the pair will not go together. Even counts alternate correctly,
+    // which is why the default is 6.
+    //
+    // Said rather than silently corrected: an odd count is the right answer when
+    // the partner is a differently-phased panel instead of a copy, and quietly
+    // changing the number the user typed would hide that choice from them.
+    if (fingers % 2 === 1) {
+      s.note(
+        `${fingers} fingers is an odd count, so this panel will not mesh with a flipped copy of itself — a tab meets a tab at each end. Use an even count for a self-mating pair.`,
+      );
+    }
     const top = height;
 
     // Boundary x-positions between runs, nominally k·w. Clearance shifts each

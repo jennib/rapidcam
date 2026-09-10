@@ -1,4 +1,4 @@
-import { test, expect } from "vitest";
+import { describe, test, expect } from "vitest";
 import { CADDocument } from "../src/model/document";
 import { type ArcEntity, CircleEntity, PolylineEntity, RectEntity } from "../src/model/entities";
 import { makeVariable } from "../src/model/variables";
@@ -648,6 +648,79 @@ test("gear notes an involute undercut warning below ~17 teeth, none at 20", () =
   const ok = new Sketch({ params: { teeth: 20, module: 2, bore: 0 } });
   gear.build(ok);
   expect(ok.notes.some((n) => /undercut/i.test(n))).toBe(false);
+});
+
+/**
+ * boxJoint's own description promises that "two such panels mesh at a right
+ * angle", and until now nothing drove that claim — the M6 complementarity grid
+ * below covers `comb()` as the finger BOX uses it (two walls built from
+ * deliberately opposite `firstActive` phases), which is a different arrangement
+ * from two copies of one panel.
+ *
+ * This generator emits a single panel, so the second one IS the first, flipped
+ * over. Flipping mirrors the comb left-to-right, so the panels interlock only
+ * when the reversed pattern is the pattern's complement — and that holds for an
+ * EVEN finger count and fails for an odd one, where the pattern is a palindrome
+ * and a tab lands on a tab at both ends.
+ *
+ * The default of 6 is what settles the intended arrangement: it satisfies the
+ * claim under flipping and could not under any same-direction reading, since two
+ * identical same-phase combs never complement each other.
+ */
+describe("box joint: two panels actually mesh", () => {
+  /** The comb read as one symbol per finger: T = tab (full height), _ = slot. */
+  const patternOf = (fingers: number): string => {
+    const s = new Sketch({ params: { width: 120, height: 50, thickness: 6, fingers } });
+    const poly = boxJoint.build(s)[0].entity as PolylineEntity;
+    const pts = poly.points;
+    const b = poly.bounds();
+    const topAt = (x: number): number => {
+      let best = Number.NEGATIVE_INFINITY;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i];
+        const c = pts[(i + 1) % pts.length];
+        if (x < Math.min(a.x, c.x) - 1e-9 || x > Math.max(a.x, c.x) + 1e-9) continue;
+        const t = Math.abs(c.x - a.x) < 1e-9 ? 0 : (x - a.x) / (c.x - a.x);
+        best = Math.max(best, a.y + t * (c.y - a.y));
+      }
+      return best;
+    };
+    let out = "";
+    for (let i = 0; i < fingers; i++) {
+      const x = b.min.x + ((i + 0.5) * (b.max.x - b.min.x)) / fingers;
+      out += Math.abs(topAt(x) - b.max.y) < 1e-6 ? "T" : "_";
+    }
+    return out;
+  };
+
+  const flippedComplementsItself = (p: string): boolean =>
+    [...p].reverse().join("") ===
+    [...p].map((ch) => (ch === "T" ? "_" : "T")).join("");
+
+  test("the default, and every even count, interlocks with a flipped copy", () => {
+    expect(patternOf(6)).toBe("T_T_T_"); // the shipped default
+    for (const n of [2, 4, 6, 8, 12]) {
+      expect(flippedComplementsItself(patternOf(n))).toBe(true);
+    }
+  });
+
+  test("an odd count cannot interlock — and the generator says so rather than staying quiet", () => {
+    // The geometric fact: a palindrome, so a tab meets a tab at both ends.
+    for (const n of [3, 5, 7]) {
+      expect(flippedComplementsItself(patternOf(n))).toBe(false);
+    }
+    // The part a user can actually act on. `fingers` accepts any integer >= 1,
+    // so the only thing standing between an odd count and two panels that will
+    // not go together is this note.
+    const s = new Sketch({ params: { width: 120, height: 50, thickness: 6, fingers: 5 } });
+    boxJoint.build(s);
+    expect(s.notes.join(" ")).toMatch(/even/i);
+
+    // ...and it must stay quiet when the count is fine, or it is just noise.
+    const ok = new Sketch({ params: { width: 120, height: 50, thickness: 6, fingers: 6 } });
+    boxJoint.build(ok);
+    expect(ok.notes.join(" ")).not.toMatch(/even/i);
+  });
 });
 
 test("boxJoint clearance widens every slot and narrows interior tabs by exactly the clearance", () => {
