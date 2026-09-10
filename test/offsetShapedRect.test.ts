@@ -205,6 +205,9 @@ describe("the offset preview shows what the offset commits", () => {
       view,
       requestRender: () => {},
       pushHistory: () => {},
+      setHint: () => {},
+      openTypeToDraw: () => {},
+      closeTypeToDraw: () => {},
     } as unknown as ToolContext;
 
     const at = (x: number, y: number): ToolPointerEvent =>
@@ -224,7 +227,7 @@ describe("the offset preview shows what the offset commits", () => {
     tool.onPointerDown(at(100, 50), ctx); // pick: on the bottom edge
     tool.onPointerMove(at(100, 45), ctx); // 5mm outside it
 
-    const previews = tool.getOverlay().previews;
+    const previews = tool.getOverlay().previews.filter((p) => p.kind === "polyline");
     expect(previews).toHaveLength(1);
     const preview = previews[0];
     if (preview.kind !== "polyline") throw new Error("expected a polyline preview");
