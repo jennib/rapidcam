@@ -36,7 +36,6 @@ import {
   getCornerDirs,
   joinCornerEnds,
   refreshCorner,
-  reportRetype,
   setRectCorner,
   shapeCorners,
   setPolyCorner,
@@ -231,8 +230,6 @@ function check(corner: Corner, radius: number): { ok: boolean; why?: string } {
 /** One corner or the whole shape, saying so when a corner could not take it. */
 function commit(corner: Corner, radius: number, all: boolean, ctx: ToolContext): void {
   if (!all) {
-    // Said BEFORE applying, while the rectangle still holds the old type.
-    reportRetype(corner, "round", ctx);
     if (!applyFillet(corner, radius, ctx.doc))
       ctx.notify("That radius is too big for this corner.");
     return;

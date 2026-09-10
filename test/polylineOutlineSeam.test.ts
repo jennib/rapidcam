@@ -64,7 +64,7 @@ function docWith(shaped: boolean): { doc: CADDocument; ent: PolylineEntity } {
     // test-only subclass overriding outlinePoints() to cut the corners back —
     // which is what made this guard load-bearing during a pass that shipped no
     // radii at all. The shape is the same; only the storage changed.
-    ent.cornerType = "chamfer";
+    ent.setAllCornerTypes("chamfer");
     ent.setAllCornerValues(CUT);
   }
   return { doc, ent };

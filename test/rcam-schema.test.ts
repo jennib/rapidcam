@@ -484,13 +484,123 @@ describe("rectangle corner radii round-trip", () => {
     const doc = new CADDocument({ width: 100, height: 100 });
     const r = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 50, y: 30 }));
     r.cornerRadii = [5, 0, 2.5, 8];
-    r.cornerType = "chamfer";
+    r.setAllCornerTypes("chamfer");
 
     const back = reopen(doc).entities.find((e): e is RectEntity => e instanceof RectEntity)!;
     expect(back.cornerRadii).toEqual([5, 0, 2.5, 8]);
-    expect(back.cornerType).toBe("chamfer");
+    expect(back.uniformCornerType()).toBe("chamfer");
     // The boundary is what actually gets cut — compare that, not just the fields.
     expect(back.outlinePoints()).toEqual(r.outlinePoints());
+  });
+
+  it("mixed corner treatments survive a save/open cycle", () => {
+    const doc = new CADDocument({ width: 100, height: 100 });
+    const r = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 50, y: 30 }));
+    r.cornerRadii = [5, 0, 2.5, 8];
+    r.cornerTypes = ["chamfer", "round", "inverted", "round"];
+
+    const back = reopen(doc).entities.find((e): e is RectEntity => e instanceof RectEntity)!;
+    expect(back.cornerTypes).toEqual(["chamfer", "round", "inverted", "round"]);
+    // The boundary is what gets cut — a bevel, a cove and a fillet in the right
+    // places, not just four strings that round-tripped.
+    expect(back.outlinePoints()).toEqual(r.outlinePoints());
+  });
+
+  it("writes the SCALAR while the corners agree and the array only when they differ", () => {
+    // Two encodings of one thing, so the rule has to be exact: a shape whose
+    // corners match must serialise as it did before mixing was possible, or
+    // every existing file churns on re-save.
+    const doc = new CADDocument({ width: 100, height: 100 });
+    const r = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 50, y: 30 }));
+    r.cornerRadii = [5, 5, 5, 5];
+    r.setAllCornerTypes("chamfer");
+    const uniform = (serializeDoc(doc, "u") as { entities: Record<string, unknown>[] }).entities.find(
+      (e) => e.type === "rectangle",
+    )!;
+    expect(uniform.cornerType).toBe("chamfer");
+    expect(Object.keys(uniform)).not.toContain("cornerTypes");
+
+    // A SQUARE corner's stored treatment is not a disagreement — it draws
+    // nothing, so a chamfered rectangle with three square corners is still
+    // compact.
+    r.cornerRadii = [5, 0, 0, 0];
+    r.cornerTypes = ["chamfer", "round", "round", "round"];
+    const oneShaped = (serializeDoc(doc, "u") as { entities: Record<string, unknown>[] }).entities.find(
+      (e) => e.type === "rectangle",
+    )!;
+    expect(oneShaped.cornerType).toBe("chamfer");
+    expect(Object.keys(oneShaped)).not.toContain("cornerTypes");
+
+    r.cornerRadii = [5, 5, 0, 0];
+    const mixed = (serializeDoc(doc, "m") as { entities: Record<string, unknown>[] }).entities.find(
+      (e) => e.type === "rectangle",
+    )!;
+    expect(mixed.cornerTypes).toEqual(["chamfer", "round", "round", "round"]);
+    expect(Object.keys(mixed)).not.toContain("cornerType");
+  });
+
+  it("a polyline's unshaped vertices keep a treatment in memory but never in the file", () => {
+    // `cornerTypes` may name a vertex with no size — that is what lets a type be
+    // set before a size, and what makes a squared-off corner come back as what
+    // it was. Writing one would make save→open→save differ from save.
+    const doc = new CADDocument({ width: 100, height: 100 });
+    const p = doc.add(
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 40, y: 0 },
+          { x: 40, y: 40 },
+          { x: 0, y: 40 },
+        ],
+        true,
+        undefined,
+        ["0", "1", "2", "3"],
+      ),
+    );
+    p.setAllCornerTypes("chamfer");
+    p.setCornerValue(1, 5);
+    p.setCornerValue(2, 4, "round");
+    expect(p.cornerTypes.size).toBe(4); // all four remembered in memory
+
+    const file = serializeDoc(doc, "p") as { entities: Record<string, unknown>[] };
+    const out = file.entities.find((e) => e.type === "polyline")!;
+    expect(out.cornerTypes).toEqual({ "1": "chamfer", "2": "round" });
+
+    // Byte-stable: reopening and saving again produces the same field.
+    const again = serializeDoc(reopen(doc), "p") as { entities: Record<string, unknown>[] };
+    expect(again.entities.find((e) => e.type === "polyline")!.cornerTypes).toEqual({
+      "1": "chamfer",
+      "2": "round",
+    });
+  });
+
+  it("a file carrying only the scalar cornerType still loads — cornerTypes wins when both appear", () => {
+    const file = minimalDoc();
+    file.entities = [
+      {
+        type: "rectangle",
+        id: "r1",
+        p0: { x: 0, y: 0 },
+        p1: { x: 40, y: 40 },
+        cornerRadii: [5, 5, 5, 5],
+        cornerType: "chamfer",
+      },
+      {
+        type: "rectangle",
+        id: "r2",
+        p0: { x: 50, y: 0 },
+        p1: { x: 90, y: 40 },
+        cornerRadii: [5, 5, 5, 5],
+        cornerType: "chamfer",
+        cornerTypes: ["round", "round", "inverted", "round"],
+      },
+    ];
+    expect(validate(file)).toBe(true);
+    const doc = new CADDocument({ width: 100, height: 100 });
+    applyFile(doc, file);
+    const [r1, r2] = doc.entities.filter((e): e is RectEntity => e instanceof RectEntity);
+    expect(r1.cornerTypes).toEqual(["chamfer", "chamfer", "chamfer", "chamfer"]);
+    expect(r2.cornerTypes).toEqual(["round", "round", "inverted", "round"]);
   });
 
   it("keeps the radius a shrunken rectangle cannot currently draw", () => {
@@ -513,7 +623,7 @@ describe("rectangle corner radii round-trip", () => {
     applyFile(doc, file);
     const rect = doc.entities.find((e): e is RectEntity => e instanceof RectEntity)!;
     expect(rect.cornerRadii).toEqual([0, 0, 0, 0]);
-    expect(rect.cornerType).toBe("round");
+    expect(rect.uniformCornerType()).toBe("round");
     expect(rect.outlinePoints()).toEqual(rect.corners());
   });
 
@@ -537,7 +647,7 @@ describe("rectangle corner radii round-trip", () => {
     applyFile(doc, file);
     const rect = doc.entities.find((e): e is RectEntity => e instanceof RectEntity)!;
     expect(rect.cornerRadii).toEqual([2, 0, 0, 0]);
-    expect(rect.cornerType).toBe("round");
+    expect(rect.uniformCornerType()).toBe("round");
     for (const p of rect.outlinePoints()) {
       expect(Number.isFinite(p.x) && Number.isFinite(p.y)).toBe(true);
     }
@@ -595,13 +705,13 @@ describe("polyline corner radii round-trip", () => {
     const p = doc.add(square());
     p.cornerRadii.set("1", 5);
     p.cornerRadii.set("3", 2.5);
-    p.cornerType = "chamfer";
+    p.setAllCornerTypes("chamfer");
 
     const back = reopen(doc).entities.find(
       (e): e is PolylineEntity => e instanceof PolylineEntity,
     )!;
     expect(Object.fromEntries(back.cornerRadii)).toEqual({ "1": 5, "3": 2.5 });
-    expect(back.cornerType).toBe("chamfer");
+    expect(back.uniformCornerType()).toBe("chamfer");
     // The boundary is what actually gets cut — compare that, not just the fields.
     expect(back.outlinePoints()).toEqual(p.outlinePoints());
   });
@@ -657,7 +767,7 @@ describe("polyline corner radii round-trip", () => {
     applyFile(doc, file);
     const pl = doc.entities.find((e): e is PolylineEntity => e instanceof PolylineEntity)!;
     expect(pl.cornerRadii.size).toBe(0);
-    expect(pl.cornerType).toBe("round");
+    expect(pl.uniformCornerType()).toBe("round");
     expect(pl.outlinePoints()).toEqual(pl.points);
   });
 
@@ -684,7 +794,7 @@ describe("polyline corner radii round-trip", () => {
     applyFile(doc, file);
     const pl = doc.entities.find((e): e is PolylineEntity => e instanceof PolylineEntity)!;
     expect(Object.fromEntries(pl.cornerRadii)).toEqual({ "1": 2 }); // "9" names no vertex
-    expect(pl.cornerType).toBe("round");
+    expect(pl.uniformCornerType()).toBe("round");
     for (const p of pl.outlinePoints()) {
       expect(Number.isFinite(p.x) && Number.isFinite(p.y)).toBe(true);
     }
@@ -1048,7 +1158,14 @@ function allEntityTypesDoc(): CADDocument {
   // additionalProperties:false guard if something here sets them.
   const rounded = doc.add(new RectEntity({ x: 60, y: 60 }, { x: 90, y: 85 }));
   rounded.cornerRadii = [4, 0, 2.5, 4];
-  rounded.cornerType = "inverted";
+  rounded.setAllCornerTypes("inverted");
+  // A MIXED rectangle. Corner treatments are per corner, and the save writes
+  // the compact scalar `cornerType` whenever they agree — so `cornerTypes`
+  // reaches the additionalProperties:false guard only through a shape whose
+  // corners actually differ.
+  const mixed = doc.add(new RectEntity({ x: 100, y: 60 }, { x: 130, y: 85 }));
+  mixed.cornerRadii = [4, 0, 3, 0];
+  mixed.cornerTypes = ["chamfer", "round", "round", "round"];
   const clamp = doc.add(new RectEntity({ x: 0, y: 200 }, { x: 60, y: 240 }));
   clamp.layerId = "layer-clamps";
   clamp.fixtureHeight = 12;
@@ -1070,8 +1187,24 @@ function allEntityTypesDoc(): CADDocument {
   // A shaped vertex, keyed by id — so the kitchen-sink covers the polyline
   // corner fields the same way it covers `polygon` and `vertexIds`.
   poly.cornerRadii.set("vb", 3);
-  poly.cornerType = "inverted";
+  poly.setAllCornerTypes("inverted");
   doc.add(poly);
+  // The polyline half of the same gap: a mixed one, so the keyed `cornerTypes`
+  // object is covered too.
+  const mixedPoly = new PolylineEntity(
+    [
+      { x: 250, y: 150 },
+      { x: 290, y: 150 },
+      { x: 290, y: 190 },
+      { x: 250, y: 190 },
+    ],
+    true,
+    undefined,
+    ["ma", "mb", "mc", "md"],
+  );
+  mixedPoly.setCornerValue(1, 5, "chamfer");
+  mixedPoly.setCornerValue(3, 4, "round");
+  doc.add(mixedPoly);
   doc.add(new TextEntity("Hi", "roboto-regular", 10, { x: 200, y: 200 }, 0.2));
   // A free-standing point, as a DXF POINT record imports as. Named and moved off
   // the origin so the round-trip cannot pass by accidentally matching the WCS

@@ -51,14 +51,16 @@ test("Shift-drag rounds every corner of the rectangle", async ({ page }) => {
     return {
       type: e.type,
       radii: e.cornerRadii ?? null,
-      cornerType: e.cornerType ?? null,
+      // Per corner, so read all four — a whole-shape `cornerType` would have
+      // gone on reading `undefined` here and comparing it to nothing.
+      cornerTypes: e.cornerTypes ?? null,
       // The boundary the renderer and every toolpath actually read.
       outline: e.outlinePoints ? e.outlinePoints().length : 4,
     };
   });
   console.log("RESULT:", JSON.stringify(out));
   expect(out.type).toBe("rectangle");
-  expect(out.cornerType).toBe("round");
+  expect(out.cornerTypes).toEqual(["round", "round", "round", "round"]);
   // All four, not just the one under the cursor.
   expect(out.radii.filter((r: number) => r > 0)).toHaveLength(4);
   // And really rounded: four tessellated corners, not four corner points.

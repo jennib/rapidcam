@@ -16,7 +16,6 @@
 import { type Vec2, dist } from "../core/vec2";
 import type { CADDocument } from "../model/document";
 import {
-  CORNER_TYPE_LABELS,
   type CornerType,
   LineEntity,
   PolylineEntity,
@@ -36,6 +35,11 @@ import {
  * constraint naming them are untouched, and the radius stays editable in
  * Properties afterwards.
  *
+ * Shapes ONE corner. A rectangle's four treatments are independent, so a
+ * chamfer here leaves a fillet on the next corner alone — as AutoCAD and Fusion
+ * do, and as this did not until the treatments stopped being a single
+ * whole-shape value.
+ *
  * Returns false when the radius will not fit beside its neighbour's — two
  * corners share an edge, so 30mm and 40mm corners cannot both sit on a 60mm
  * side. The caller says so rather than letting the clamp quietly draw something
@@ -46,12 +50,12 @@ export function setRectCorner(corner: RectCorner, value: number, type: CornerTyp
   if (value < 0) return false;
   // Zero CLEARS the corner — AutoCAD's FILLET with radius 0 — so it is a real
   // result rather than the non-answer the old `!(value > 0)` treated it as.
-  // It skips the fits test (nothing has ever failed to fit), and it leaves
-  // `cornerType` alone: a square corner has no shape to name, and the type is
-  // whole-shape, so writing it would retype every other corner for nothing.
+  // It skips the fits test (nothing has ever failed to fit), and it leaves the
+  // corner's stored type alone: a square corner draws nothing, so the type only
+  // decides what it comes back as if a radius is set here again.
   if (value > 0) {
     if (!rect.fitsCornerRadius(corner.index, value)) return false;
-    rect.cornerType = type;
+    rect.cornerTypes[corner.index] = type;
   }
   rect.cornerRadii[corner.index] = value;
   return true;
@@ -76,52 +80,18 @@ export function setRectCorner(corner: RectCorner, value: number, type: CornerTyp
 export function setPolyCorner(corner: PolyCorner, value: number, type: CornerType): boolean {
   const pl = corner.entity;
   if (value < 0) return false;
-  // Zero clears it — see setRectCorner. No retype for the same reason: the type
-  // is whole-shape, and squaring one corner says nothing about the others.
+  // Zero clears the corner, type and all — a polyline's treatments are keyed by
+  // vertex id and pruned with the radii, so there is nothing left to name.
   if (value === 0) {
     pl.setCornerValue(corner.index, 0);
     return true;
   }
-  // The type is whole-shape, so a value that fits must be judged against it.
-  const prev = pl.cornerType;
-  pl.cornerType = type;
-  if (!pl.fitsCornerValue(corner.index, value)) {
-    pl.cornerType = prev;
-    return false;
-  }
-  pl.setCornerValue(corner.index, value);
+  // Judged against the type ABOUT to be applied: away from 90 degrees a bevel
+  // and a fillet eat different amounts of the same leg, so what fits depends on
+  // which is being asked for.
+  if (!pl.fitsCornerValue(corner.index, value, type)) return false;
+  pl.setCornerValue(corner.index, value, type);
   return true;
-}
-
-/**
- * Tell the user when shaping one corner re-typed the others.
- *
- * A rectangle has ONE corner type (as in Vectric), so filleting a corner of an
- * already-chamfered rectangle rounds all four. That is the right model — the
- * alternative is a preview that draws an arc and a tool that cuts a bevel — but
- * it is not guessable, so it is said out loud, and only when other corners were
- * actually shaped and therefore actually changed.
- */
-export function reportRetype(
-  corner: Corner,
-  type: CornerType,
-  ctx: { notify(msg: string): void },
-): void {
-  if (corner.kind === "rect") {
-    const rect = corner.entity;
-    if (rect.cornerType === type) return;
-    if (!rect.cornerRadii.some((r, i) => i !== corner.index && r > 0)) return;
-    ctx.notify(
-      `All corners are now ${CORNER_TYPE_LABELS[type]} — a rectangle has one corner type.`,
-    );
-    return;
-  }
-  if (corner.kind !== "poly") return;
-  const pl = corner.entity;
-  if (pl.cornerType === type) return;
-  const others = pl.points.some((_, i) => i !== corner.index && pl.cornerValueAt(i) > 0);
-  if (!others) return;
-  ctx.notify(`All corners are now ${CORNER_TYPE_LABELS[type]} — a polyline has one corner type.`);
 }
 
 /**

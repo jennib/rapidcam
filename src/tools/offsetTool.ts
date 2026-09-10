@@ -176,6 +176,65 @@ function offsetOpenPolyline(pts: Vec2[], d: number): Vec2[] {
   return result;
 }
 
+/**
+ * The rectangle that offsetting `r` by `d` produces, or null when the offset
+ * collapses it to nothing.
+ *
+ * A rectangle stays a RECTANGLE through an offset — corner treatments intact
+ * and still editable — because both the round and the chamfer offset to the
+ * same treatment at a new setback, exactly:
+ *
+ * - **round** — the fillet's centre sits `r` in from both edges, and the offset
+ *   moves both of those edges by `d`, so the centre does not move at all and
+ *   the radius becomes `r + d`.
+ * - **chamfer** — the 45° bevel lies `r/√2` from the corner, while the corner
+ *   itself moves `d` along BOTH axes. Holding the bevel parallel at distance
+ *   `d` therefore costs `(2 − √2)·d` of setback, not `d`. Offsetting a 10mm
+ *   chamfer outward by 5 gives 12.93mm, and `r + d` would leave the bevel only
+ *   0.707·d out — an offset that is not the distance the user asked for.
+ *
+ * A SQUARE corner stays square rather than picking up a radius of `d`: that is
+ * the miter join {@link offsetPolygon} uses everywhere else here, and it is
+ * what keeps a plain rectangle's offset the plain rectangle it always was.
+ *
+ * The radii are read from {@link RectEntity.effectiveCornerRadii}, not from
+ * `cornerRadii`, because an offset must follow the boundary as DRAWN — a radius
+ * clamped down to fit the current size is the shape you are offsetting.
+ *
+ * The inverted (cove) corner is not on this path; see {@link commitOffset}.
+ */
+function offsetRect(r: RectEntity, d: number): RectEntity | null {
+  const newMin = { x: r.minPt.x - d, y: r.minPt.y - d };
+  const newMax = { x: r.maxPt.x + d, y: r.maxPt.y + d };
+  if (newMax.x <= newMin.x || newMax.y <= newMin.y) return null;
+
+  const out = new RectEntity(newMin, newMax);
+  out.cornerTypes = [...r.cornerTypes];
+  // Per corner: the treatments are independent, so a chamfer and a fillet on
+  // one rectangle each grow by their own rule.
+  out.cornerRadii = r.effectiveCornerRadii().map((v, i) => {
+    if (!(v > 0)) return 0;
+    const grow = r.cornerTypeAt(i) === "chamfer" ? d * (2 - Math.SQRT2) : d;
+    return Math.max(0, v + grow);
+  }) as [number, number, number, number];
+  return out;
+}
+
+/**
+ * True when this rectangle's corners cannot survive the offset as corners.
+ *
+ * A cove's arc is centred ON the corner point, so offsetting it keeps that
+ * centre and changes the radius to `r − d` — but the offset rectangle's corner
+ * has MOVED, and a `RectEntity` can only centre a cove on its own corner. There
+ * is no radius that makes it come out right, so the honest answer is the
+ * general polygon offset and a polyline, the same result a filleted polyline
+ * has always given. Approximating it as a rectangle would put the cove in the
+ * wrong place, silently, all the way through to the G-code.
+ */
+function needsPolygonOffset(r: RectEntity): boolean {
+  return r.effectiveCornerRadii().some((v, i) => v > 0 && r.cornerTypeAt(i) === "inverted");
+}
+
 /** Build preview shapes for the given entity offset by d mm. */
 function buildPreviews(entity: Entity, d: number): PreviewShape[] {
   if (Math.abs(d) < 1e-4) return [];
@@ -228,21 +287,18 @@ function buildPreviews(entity: Entity, d: number): PreviewShape[] {
     }
     case "rectangle": {
       const r = entity as RectEntity;
-      const newMin = { x: r.minPt.x - d, y: r.minPt.y - d };
-      const newMax = { x: r.maxPt.x + d, y: r.maxPt.y + d };
-      if (newMax.x <= newMin.x || newMax.y <= newMin.y) return [];
-      return [
-        {
-          kind: "polyline",
-          points: [
-            { x: newMin.x, y: newMin.y },
-            { x: newMax.x, y: newMin.y },
-            { x: newMax.x, y: newMax.y },
-            { x: newMin.x, y: newMax.y },
-          ],
+      if (needsPolygonOffset(r)) {
+        return offsetPolygon(r.outlinePoints(), d).map((pts) => ({
+          kind: "polyline" as const,
+          points: pts,
           closed: true,
-        },
-      ];
+        }));
+      }
+      // The preview is the committed rectangle's own boundary, so the two
+      // cannot drift apart: an unshaped rectangle still previews as exactly its
+      // four corners, and a shaped one previews the corners it will get.
+      const out = offsetRect(r, d);
+      return out ? [{ kind: "polyline", points: out.outlinePoints(), closed: true }] : [];
     }
   }
   return [];
@@ -466,10 +522,16 @@ export function commitOffset(entity: Entity, d: number, ctx: ToolContext): void 
     }
     case "rectangle": {
       const r = entity as RectEntity;
-      const newMin = { x: r.minPt.x - d, y: r.minPt.y - d };
-      const newMax = { x: r.maxPt.x + d, y: r.maxPt.y + d };
-      if (newMax.x <= newMin.x || newMax.y <= newMin.y) return;
-      const e = new RectEntity(newMin, newMax);
+      if (needsPolygonOffset(r)) {
+        for (const pts of offsetPolygon(r.outlinePoints(), d)) {
+          const e = new PolylineEntity(pts, true);
+          e.selected = true;
+          ctx.doc.add(e);
+        }
+        break;
+      }
+      const e = offsetRect(r, d);
+      if (!e) return;
       e.selected = true;
       ctx.doc.add(e);
       break;

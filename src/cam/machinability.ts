@@ -189,13 +189,18 @@ function checkDeclaredCornerRadii(doc: CADDocument): LintFinding[] {
       const ent = doc.entities.find((e) => e.id === id);
       // Rectangles and polylines alike — a DECLARED radius is the user's claim
       // about the finished part either way, so it can be checked by number.
-      // (Chamfered corners are excluded by the `tight` match: a bevel has no
-      // radius for a tool to fail to reach into.)
+      //
+      // Matched CORNER BY CORNER, because the treatments are per corner: a
+      // shape with one fillet beside three bevels is still a shape with a
+      // fillet the tool may not reach into, and testing the shape as a whole
+      // (as this did while there was one type per entity) would report nothing
+      // at all for it. Chamfered corners drop out of the match on their own —
+      // a bevel has no radius for a tool to fail to reach into.
       const declared: number[] | null =
-        ent instanceof RectEntity && ent.cornerType === tight
-          ? ent.effectiveCornerRadii()
-          : ent instanceof PolylineEntity && ent.cornerType === tight
-            ? ent.effectiveCornerValues()
+        ent instanceof RectEntity
+          ? ent.effectiveCornerRadii().filter((_, i) => ent.cornerTypeAt(i) === tight)
+          : ent instanceof PolylineEntity
+            ? ent.effectiveCornerValues().filter((_, i) => ent.cornerTypeAt(i) === tight)
             : null;
       if (!declared) continue;
       // The radii as they will be DRAWN, so a corner already clamped away by a

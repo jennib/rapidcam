@@ -120,6 +120,9 @@ function assertEveryEntityHasAPanel(_t: never): void {
   /* nothing to draw, and nothing worth throwing over */
 }
 
+/** The dropdown value standing for "these corners differ" — never a real type. */
+const MIXED_CORNER_TYPE = "";
+
 export class PropertiesBar {
   /** Font catalogue for the Style row — one fetch for the whole app, not per render. */
   private static catalogue: FontCatalogue | null = null;
@@ -1772,16 +1775,34 @@ export class PropertiesBar {
     const sel = document.createElement("select");
     sel.className = "dim";
     sel.style.flex = "1";
+    // The treatments are per corner, so the shape can be mixed. `Mixed` is a
+    // READOUT and not a choice — it appears only when the shaped corners
+    // disagree, and picking a real type from here retypes the whole shape,
+    // which is what this row has always done. One corner at a time is the
+    // Fillet and Chamfer tools' job.
+    const current = entity.uniformCornerType();
+    if (current === null) {
+      const opt = document.createElement("option");
+      opt.value = MIXED_CORNER_TYPE;
+      opt.textContent = "Mixed";
+      sel.appendChild(opt);
+    }
     for (const t of CORNER_TYPES) {
       const opt = document.createElement("option");
       opt.value = t;
       opt.textContent = CORNER_TYPE_LABELS[t];
-      if (t === entity.cornerType) opt.selected = true;
       sel.appendChild(opt);
     }
+    // Selected AFTER the options are in the select, not by setting `selected`
+    // on each one as it is built: an option's selectedness only reaches its
+    // select on insertion, and a detached one is not reliably honoured.
+    sel.value = current ?? MIXED_CORNER_TYPE;
     sel.addEventListener("change", () => {
+      const t = sel.value as CornerType;
+      if (!CORNER_TYPES.includes(t)) return; // the Mixed placeholder
       this.applyEdit(() => {
-        entity.cornerType = sel.value as CornerType;
+        if (poly) entity.setAllCornerTypes(t);
+        else entity.cornerTypes = [t, t, t, t];
       });
     });
     row.append(lbl, sel);
@@ -1813,7 +1834,7 @@ export class PropertiesBar {
     // distance is the same either way, but "Radius" on a bevel reads wrong.
     this.bindingRow(
       sec,
-      entity.cornerType === "chamfer" ? "Chamfer" : "Radius",
+      current === "chamfer" ? "Chamfer" : "Radius",
       entity.id,
       "cr",
       uniform ? (shown[0] ?? 0) : 0,
@@ -1931,7 +1952,7 @@ export class PropertiesBar {
       if (!entity.closed && (i === 0 || i === entity.points.length - 1)) return;
       this.numRow(
         list,
-        `${i} ${entity.cornerType === "chamfer" ? "C" : "R"}`,
+        `${i} ${entity.cornerTypeAt(i) === "chamfer" ? "C" : "R"}`,
         entity.cornerValueAt(i),
         "mm",
         (v) => {

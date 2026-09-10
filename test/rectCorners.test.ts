@@ -48,7 +48,7 @@ test("no radius: the outline is exactly the four corners", () => {
 test("round corners cut a square-minus-quarter-disc from each corner", () => {
   const r = rect();
   r.cornerRadii = [8, 8, 8, 8];
-  r.cornerType = "round";
+  r.setAllCornerTypes("round");
   const area = signedArea(r.outlinePoints(FINE));
   expect(area).toBeCloseTo(W * H - 8 * 8 * (4 - Math.PI), 1);
   expect(area).toBeGreaterThan(0); // still CCW
@@ -57,7 +57,7 @@ test("round corners cut a square-minus-quarter-disc from each corner", () => {
 test("inverted corners bite a quarter disc out of each corner", () => {
   const r = rect();
   r.cornerRadii = [8, 8, 8, 8];
-  r.cornerType = "inverted";
+  r.setAllCornerTypes("inverted");
   const area = signedArea(r.outlinePoints(FINE));
   expect(area).toBeCloseTo(W * H - Math.PI * 8 * 8, 1);
   expect(area).toBeGreaterThan(0);
@@ -66,7 +66,7 @@ test("inverted corners bite a quarter disc out of each corner", () => {
 test("chamfered corners cut a right triangle off each corner", () => {
   const r = rect();
   r.cornerRadii = [8, 8, 8, 8];
-  r.cornerType = "chamfer";
+  r.setAllCornerTypes("chamfer");
   const pts = r.outlinePoints();
   expect(pts).toHaveLength(8); // two per corner, no tessellation
   expect(signedArea(pts)).toBeCloseTo(W * H - 2 * 8 * 8, 6);
@@ -80,7 +80,7 @@ test("an inverted corner takes MORE material than a round one of the same radius
   round.cornerRadii = [8, 8, 8, 8];
   const cove = rect();
   cove.cornerRadii = [8, 8, 8, 8];
-  cove.cornerType = "inverted";
+  cove.setAllCornerTypes("inverted");
   expect(signedArea(cove.outlinePoints(FINE))).toBeLessThan(signedArea(round.outlinePoints(FINE)));
 });
 
@@ -96,7 +96,7 @@ test("a round corner is tangent to both edges; an inverted one meets them square
 
   // Inverted: the cove is centred ON the corner, so every point of it is
   // exactly r away — that IS the difference between a cove and a fillet.
-  r.cornerType = "inverted";
+  r.setAllCornerTypes("inverted");
   expect(near(r)).toBeCloseTo(8, 3);
 });
 
@@ -118,7 +118,7 @@ test("every corner treatment stays inside the bounding box", () => {
   for (const type of ["round", "inverted", "chamfer"] as const) {
     const r = rect();
     r.cornerRadii = [8, 4, 12, 2];
-    r.cornerType = type;
+    r.setAllCornerTypes(type);
     const b = r.bounds();
     for (const p of r.outlinePoints(FINE)) {
       expect(p.x, type).toBeGreaterThanOrEqual(b.min.x - 1e-9);
@@ -209,10 +209,10 @@ test("fitsCornerRadius refuses what would not fit beside its neighbours", () => 
 test("radii survive duplication", () => {
   const r = rect();
   r.cornerRadii = [1, 2, 3, 4];
-  r.cornerType = "chamfer";
+  r.setAllCornerTypes("chamfer");
   const copy = r.duplicate();
   expect(copy.cornerRadii).toEqual([1, 2, 3, 4]);
-  expect(copy.cornerType).toBe("chamfer");
+  expect(copy.uniformCornerType()).toBe("chamfer");
   copy.cornerRadii[0] = 9;
   expect(r.cornerRadii[0]).toBe(1); // copied, not shared
 });
@@ -237,7 +237,7 @@ test("the four NAMED corners stay where they are, whatever shape they are cut", 
   const r = rect();
   const before = r.corners();
   r.cornerRadii = [8, 8, 8, 8];
-  r.cornerType = "inverted";
+  r.setAllCornerTypes("inverted");
   expect(r.corners()).toEqual(before);
   expect(r.getPoint("bl")).toEqual(before[0]);
   expect(r.snapPoints().find((s) => s.key === "tr")?.pos).toEqual(before[2]);
@@ -248,9 +248,9 @@ test("a patterned copy carries its corners", () => {
   // would show up as a row of rectangles where only the first is rounded.
   const r = rect();
   r.cornerRadii = [3, 3, 3, 3];
-  r.cornerType = "inverted";
+  r.setAllCornerTypes("inverted");
   const copy = r.duplicate();
   copy.translate({ x: 100, y: 0 });
   expect(copy.outlinePoints().length).toBe(r.outlinePoints().length);
-  expect(copy.cornerType).toBe("inverted");
+  expect(copy.uniformCornerType()).toBe("inverted");
 });

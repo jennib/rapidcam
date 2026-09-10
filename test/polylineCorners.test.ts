@@ -52,11 +52,11 @@ describe("a polyline's corners are a rectangle's, at 90°", () => {
   for (const type of CORNER_TYPES) {
     it(`${type}: the boundary is identical to the same rectangle's`, () => {
       const pl = square();
-      pl.cornerType = type;
+      pl.setAllCornerTypes(type);
       pl.setAllCornerValues(R);
 
       const rect = new RectEntity({ x: 0, y: 0 }, { x: W, y: H });
-      rect.cornerType = type;
+      rect.setAllCornerTypes(type);
       rect.cornerRadii = [R, R, R, R];
 
       const a = pl.outlinePoints(0.001);
@@ -85,7 +85,7 @@ describe("a polyline's corners are a rectangle's, at 90°", () => {
     };
     for (const type of CORNER_TYPES) {
       const pl = square();
-      pl.cornerType = type;
+      pl.setAllCornerTypes(type);
       pl.setAllCornerValues(R);
       // Tessellation makes the ring inscribe (round) or circumscribe (inverted)
       // the true arc, so the tolerance is the flattening budget, not slack.
@@ -96,7 +96,7 @@ describe("a polyline's corners are a rectangle's, at 90°", () => {
   it("keeps the CCW winding CAM compensates from", () => {
     for (const type of CORNER_TYPES) {
       const pl = square();
-      pl.cornerType = type;
+      pl.setAllCornerTypes(type);
       pl.setAllCornerValues(R);
       expect(Math.sign(signedArea(pl.outlinePoints())), type).toBe(
         Math.sign(signedArea(pl.points)),
@@ -277,10 +277,10 @@ describe("the rest of the entity keeps up", () => {
 
   it("a duplicate carries its corners", () => {
     const pl = square();
-    pl.cornerType = "chamfer";
+    pl.setAllCornerTypes("chamfer");
     pl.setCornerValue(1, 7);
     const copy = pl.duplicate();
-    expect(copy.cornerType).toBe("chamfer");
+    expect(copy.uniformCornerType()).toBe("chamfer");
     expect(copy.cornerValueAt(1)).toBe(7);
     expect(copy.outlinePoints()).toEqual(pl.outlinePoints());
   });
@@ -320,7 +320,7 @@ describe("the rest of the entity keeps up", () => {
       const before = pl.bounds();
       pl.setAllCornerValues(8);
       for (const type of CORNER_TYPES) {
-        pl.cornerType = type;
+        pl.setAllCornerTypes(type);
         expect(pl.bounds(), `${name}/${type}`).toEqual(before);
         for (const p of pl.outlinePoints()) {
           expect(p.x, `${name}/${type} x`).toBeGreaterThanOrEqual(before.min.x - 1e-9);

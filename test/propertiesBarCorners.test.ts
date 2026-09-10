@@ -81,14 +81,46 @@ test("the corner type is a dropdown of the three treatments", () => {
   expect(sel.value).toBe("round");
 
   chooseType(host, "inverted");
-  expect(rect.cornerType).toBe("inverted");
+  expect(rect.uniformCornerType()).toBe("inverted");
+});
+
+test("differing TREATMENTS read as mixed, and the dropdown offers no fourth type", () => {
+  // A rectangle can hold a chamfer beside a fillet, so a whole-shape dropdown
+  // showing one of them would say the shape is something it is not. `Mixed` is
+  // a readout: it appears only when the shaped corners disagree, and it is not
+  // a treatment anything can be set to.
+  rect.cornerRadii = [5, 0, 5, 0];
+  rect.cornerTypes = ["chamfer", "round", "round", "round"];
+  const host = mount(doc);
+  const sel = row(host, "Corner").querySelector("select") as HTMLSelectElement;
+  expect([...sel.options].map((o) => o.textContent)).toEqual([
+    "Mixed",
+    "Round",
+    "Inverted",
+    "Chamfer",
+  ]);
+  expect(sel.selectedOptions[0].textContent).toBe("Mixed");
+
+  // Picking a real type is whole-shape, as this row has always been.
+  chooseType(host, "inverted");
+  expect(rect.cornerTypes).toEqual(["inverted", "inverted", "inverted", "inverted"]);
+});
+
+test("a SQUARE corner's stored treatment is not a disagreement", () => {
+  // Only DRAWN corners count. A chamfer beside three square corners is a
+  // chamfered rectangle, and reading `Mixed` there would be noise.
+  rect.cornerRadii = [5, 0, 0, 0];
+  rect.cornerTypes = ["chamfer", "round", "round", "round"];
+  const sel = row(mount(doc), "Corner").querySelector("select") as HTMLSelectElement;
+  expect([...sel.options].map((o) => o.textContent)).toEqual(["Round", "Inverted", "Chamfer"]);
+  expect(sel.value).toBe("chamfer");
 });
 
 test("the field is labelled for the treatment it is setting", () => {
   // Vectric calls the same distance "Radius" for a round and "Chamfer" for a
   // bevel. Same number, but "Radius" on a straight bevel reads as a mistake.
   expect(() => row(mount(doc), "Radius")).not.toThrow();
-  rect.cornerType = "chamfer";
+  rect.setAllCornerTypes("chamfer");
   expect(() => row(mount(doc), "Chamfer")).not.toThrow();
 });
 
@@ -118,7 +150,7 @@ test("a radius bigger than the rectangle can hold is clamped, and SHOWN clamped"
 
 test("the rows read back what the Fillet tool wrote", () => {
   rect.cornerRadii = [4, 4, 4, 4];
-  rect.cornerType = "inverted";
+  rect.setAllCornerTypes("inverted");
   const host = mount(doc);
   const sel = row(host, "Corner").querySelector("select") as HTMLSelectElement;
   expect(sel.value).toBe("inverted");
