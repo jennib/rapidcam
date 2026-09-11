@@ -1437,7 +1437,9 @@ export class App {
       if (!ent.selected || ent.locked || this.doc.selectionGroupOf(ent.id)) continue;
       // `dragOnlyPoints` included for the same reason the order matters: a
       // polybezier's handles are grabbable but are not DOFs, so leaving them
-      // out here shows a resize cursor over a press that drags a handle.
+      // out gives NO affordance at all over a press that drags a handle —
+      // measured in the app as `default`, not the resize cursor the comment
+      // above describes for the DOF-versus-transform-handle case.
       for (const p of [...ent.dofPoints(), ...ent.dragOnlyPoints()]) {
         if (dist(screen, this.view.worldToScreen(p.pos)) < 10) return "pointer";
       }
