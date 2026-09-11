@@ -94,6 +94,7 @@ function ctxFor(doc: CADDocument): CommandContext {
     regenerateStalePatterns: () => {},
     deleteSelection: () => {},
     fitView: () => {},
+    fitSelection: () => {},
     previewSink: () => {},
   };
 }

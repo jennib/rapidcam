@@ -67,6 +67,7 @@ test("the palette renders every tool, in registration order, with its group divi
     "Polyline (P)",
     "Polygon (N)",
     "Bezier (B)",
+    "Point (G)",
     "Text",
     "|",
     "Dimension (D)",

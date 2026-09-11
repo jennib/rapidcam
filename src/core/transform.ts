@@ -32,6 +32,36 @@ export function selectionBounds(entities: Entity[]): Bounds | null {
 }
 
 /**
+ * Smallest world extent Zoom to Selection will frame, in mm.
+ *
+ * A point has no size and a horizontal line has no height. `Viewport.fit`
+ * guards a zero-extent box only by clamping the scale, so fitting those raw
+ * lands at MAX_SCALE (400 px/mm) — a screen of empty space around something
+ * invisible. 20mm is about a thumb's width of context at a working zoom, and
+ * matches the answer AutoCAD's ZOOM Object gives for a point.
+ */
+export const MIN_ZOOM_EXTENT_MM = 20;
+
+/**
+ * The bounds Zoom to Selection should frame, or null when nothing is selected.
+ *
+ * Exported rather than left inline in `App.fitSelection` so the padding rule
+ * has one home: the first version of this lived in app.ts behind a private
+ * method needing a DOM, and its test reimplemented the arithmetic — a copy
+ * checked against a copy, which is the drift this codebase keeps paying for.
+ */
+export function zoomToSelectionBounds(entities: Entity[]): Bounds | null {
+  const b = selectionBounds(entities);
+  if (!b) return null;
+  const padX = Math.max(0, (MIN_ZOOM_EXTENT_MM - (b.max.x - b.min.x)) / 2);
+  const padY = Math.max(0, (MIN_ZOOM_EXTENT_MM - (b.max.y - b.min.y)) / 2);
+  return {
+    min: { x: b.min.x - padX, y: b.min.y - padY },
+    max: { x: b.max.x + padX, y: b.max.y + padY },
+  };
+}
+
+/**
  * Scale `entities` about (cx, cy).
  *
  * Returns how many of them could only take a UNIFORM scale — circles, arcs and

@@ -148,6 +148,7 @@ describe("a command can carry more than one chord", () => {
         "regenerate-patterns:Ctrl+Shift+P",
         "select-all:Ctrl+A",
         "toggle-construction:X",
+        "zoom-selection:Z",
         "explode-block:Ctrl+Shift+G",
       ].sort(),
     );

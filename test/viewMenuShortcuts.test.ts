@@ -20,6 +20,8 @@ function openMenu(): HTMLElement {
   document.body.appendChild(host);
   new ViewMenu(host, {
     onFit: () => {},
+    onZoomSelection: () => {},
+    hasSelection: () => true,
     onToggle3D: () => {},
     is3DVisible: () => false,
     previewLabel: () => "3D Preview",

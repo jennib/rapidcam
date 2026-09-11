@@ -45,6 +45,7 @@ function ctxFor(doc: CADDocument, over: Partial<CommandContext> = {}): CommandCo
     regenerateStalePatterns: () => {},
     deleteSelection: () => {},
     fitView: () => {},
+    fitSelection: () => {},
     previewSink: () => {},
     ...over,
   };
@@ -125,6 +126,7 @@ describe("the layouts and the table agree", () => {
       "hex-pattern",
       "regenerate-patterns",
       "fit-view",
+      "zoom-selection",
     ]);
   });
 

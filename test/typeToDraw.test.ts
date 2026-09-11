@@ -14,6 +14,7 @@
 
 import { describe, it, expect } from "vitest";
 import { CADDocument } from "../src/model/document";
+import { Viewport } from "../src/view/viewport";
 import { LineEntity } from "../src/model/entities";
 import { SnapEngine } from "../src/input/snapping";
 import { TYPE_TO_DRAW_TOOLS } from "../src/tools/shortcuts";
@@ -21,6 +22,7 @@ import type { Tool, ToolContext, ToolPointerEvent } from "../src/tools/tool";
 import type { Vec2 } from "../src/core/vec2";
 
 import { LineTool } from "../src/tools/lineTool";
+import { PointTool } from "../src/tools/pointTool";
 import { PolylineTool } from "../src/tools/polylineTool";
 import { RectTool } from "../src/tools/rectTool";
 import { CircleTool } from "../src/tools/circleTool";
@@ -41,13 +43,27 @@ interface Spy {
   opened: boolean;
 }
 
+/** A real Viewport at the scale these cases were written for. */
+function realView(): Viewport {
+  const v = new Viewport();
+  v.scale = 1;
+  v.width = 1200;
+  v.height = 900;
+  return v;
+}
+
 function makeCtx(doc: CADDocument): Spy {
   const spy: Spy = { fields: [], opened: false, ctx: null as unknown as ToolContext };
   spy.ctx = {
     doc,
-    // `toWorldLen` as well as `scale`: the Offset tool sizes its pick band with
-    // it, and a mock view without it throws rather than failing an assertion.
-    view: { scale: 1, toWorldLen: (px: number) => px } as unknown as ToolContext["view"],
+    // A REAL Viewport, not a stub. This was `{ scale, toWorldLen }`, and each
+    // tool that reached for one more method (Offset wanted `toWorldLen`, Point
+    // wants `visibleWorldBounds`) threw rather than failing an assertion — a
+    // stub that grows a method per tool is a stub that breaks on the next one.
+    //
+    // `scale = 1` is kept deliberately: the Offset tool sizes its pick band as
+    // screen px / scale, and the existing cases were written against 1.
+    view: realView(),
     requestRender() {},
     solve() {},
     pushHistory() {},
@@ -95,6 +111,13 @@ const DRIVERS: Record<string, { tool: () => Tool; arm: (t: Tool, s: Spy) => void
   line: {
     tool: () => new LineTool(),
     arm: (t, s) => t.onPointerDown?.(evt({ x: 10, y: 10 }), s.ctx),
+  },
+  point: {
+    tool: () => new PointTool(),
+    // Armed by ACTIVATION, not by a first click. A point is a coordinate, so
+    // typing one is the whole gesture rather than a refinement of a drag —
+    // every other tool here opens its field partway through one.
+    arm: (t, s) => t.onActivate?.(s.ctx),
   },
   polyline: {
     tool: () => new PolylineTool(),

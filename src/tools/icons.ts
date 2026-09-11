@@ -10,6 +10,11 @@ export const ICONS = {
     '<line x1="5" y1="19" x2="19" y2="5"/><circle cx="5" cy="19" r="1.6" fill="currentColor"/><circle cx="19" cy="5" r="1.6" fill="currentColor"/>',
   ),
   rect: wrap('<rect x="4" y="6" width="16" height="12" rx="0.5"/>'),
+  // A drill-centre mark: the crosshair CAD draws a point as, with the point
+  // itself filled so it reads at 24px.
+  point: wrap(
+    '<circle cx="12" cy="12" r="2.2" fill="currentColor"/><line x1="12" y1="3" x2="12" y2="7.5"/><line x1="12" y1="16.5" x2="12" y2="21"/><line x1="3" y1="12" x2="7.5" y2="12"/><line x1="16.5" y1="12" x2="21" y2="12"/>',
+  ),
   circle: wrap(
     '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>',
   ),
