@@ -28,6 +28,7 @@ import {
   type BezierEntity,
   type CircleEntity,
   type EllipseEntity,
+  type PolyBezierEntity,
   CORNER_TYPE_LABELS,
   CORNER_TYPES,
   type CornerType,
@@ -41,6 +42,7 @@ import {
   TextEntity,
 } from "../model/entities";
 import type { TextAlign } from "../core/fontManager";
+import { cornerNode, smoothNode } from "../model/polyBezier";
 import { uniqueId } from "../model/ids";
 import { type Variable, varMap } from "../model/variables";
 import type { PreviewShape } from "../view/overlay";
@@ -317,6 +319,9 @@ export class PropertiesBar {
         break;
       case "ellipse":
         this.buildEllipseProperties(entity as EllipseEntity);
+        break;
+      case "polybezier":
+        this.buildPolyBezierProperties(entity as PolyBezierEntity);
         break;
       case "arc":
         this.buildArcProperties(entity as ArcEntity);
@@ -1602,6 +1607,77 @@ export class PropertiesBar {
     this.originCoordRow(sec, "Cy", "y", entity.id, "c", entity.center.y, (v) => {
       entity.center = { x: entity.center.x, y: v };
     });
+    this.constructionRow(sec, entity);
+    this.content.appendChild(sec);
+  }
+
+  /**
+   * A curve's shape lives in its handles, which are dragged on the canvas —
+   * there is no useful numeric field for "this bend". So this section reports
+   * what the curve IS and offers the two things that are genuinely decisions:
+   * whether it closes, and whether its joints are smooth.
+   *
+   * The smooth control is all-or-nothing because it is a whole-shape question
+   * asked of a selected curve; a single joint is toggled on the canvas, where
+   * you can see which one you mean. Same reasoning as a rectangle's corner
+   * TYPE being whole-shape while its radius is per corner.
+   */
+  private buildPolyBezierProperties(entity: PolyBezierEntity): void {
+    const sec = this.createSection("CURVE");
+
+    const info = document.createElement("div");
+    info.className = "props-row";
+    const infoLbl = document.createElement("span");
+    infoLbl.textContent = "Segments";
+    const infoVal = document.createElement("span");
+    infoVal.textContent = String(entity.segmentCount());
+    info.append(infoLbl, infoVal);
+    sec.appendChild(info);
+
+    const closedRow = document.createElement("div");
+    closedRow.className = "props-row";
+    const closedLbl = document.createElement("span");
+    closedLbl.textContent = "Closed";
+    const closedBox = document.createElement("input");
+    closedBox.type = "checkbox";
+    closedBox.checked = entity.closed;
+    closedBox.addEventListener("change", () => {
+      this.applyEdit(() => {
+        entity.closed = closedBox.checked;
+      });
+    });
+    closedRow.append(closedLbl, closedBox);
+    sec.appendChild(closedRow);
+
+    const smoothRow = document.createElement("div");
+    smoothRow.className = "props-row";
+    const smoothLbl = document.createElement("span");
+    smoothLbl.textContent = "Smooth joints";
+    const smoothBox = document.createElement("input");
+    smoothBox.type = "checkbox";
+    // Indeterminate when the curve has some of each, which is a real state and
+    // reads better than showing one of them as if it spoke for all.
+    const all = entity.nodes.every((n) => n.smooth);
+    const none = entity.nodes.every((n) => !n.smooth);
+    smoothBox.checked = all;
+    smoothBox.indeterminate = !all && !none;
+    smoothBox.addEventListener("change", () => {
+      this.applyEdit(() => {
+        for (let i = 0; i < entity.nodes.length; i++) {
+          // `smoothNode` rather than setting the flag and reflowing: a corner's
+          // handles are tucked on its knot, and reflowing a zero-length handle
+          // keeps it at zero, so the checkbox used to tick and change nothing.
+          // It pulls them out along the neighbours' chord instead. `cornerNode`
+          // retracts them for the same reason in reverse — clearing the flag
+          // alone leaves the joint visibly rounded.
+          if (smoothBox.checked) smoothNode(entity.nodes, entity.closed, i);
+          else cornerNode(entity.nodes, i);
+        }
+      });
+    });
+    smoothRow.append(smoothLbl, smoothBox);
+    sec.appendChild(smoothRow);
+
     this.constructionRow(sec, entity);
     this.content.appendChild(sec);
   }

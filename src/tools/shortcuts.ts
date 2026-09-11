@@ -60,6 +60,7 @@ import { SlotTool } from "./slotTool";
 import { PolylineTool } from "./polylineTool";
 import { PolygonTool } from "./polygonTool";
 import { BezierTool } from "./bezierTool";
+import { PenTool } from "./penTool";
 import { PointTool } from "./pointTool";
 import { TextTool } from "./textTool";
 import { DimensionTool } from "./dimensionTool";
@@ -198,6 +199,19 @@ export const TOOLS: Record<string, ToolReference> = {
     key: "b",
     label: "Bezier",
     hint: "Click start and end — or type the chord — then the two curve handles",
+    typeToDraw: true,
+  },
+  // Sits straight after Bezier: one cubic, then the chain of them. Key "h" for
+  // want of a mnemonic — Illustrator and Inkscape both bind the pen to "p",
+  // which is Polyline here, and "b" is the single Bezier. h/j/k/y are what is
+  // left once the palette, "x" (construction) and "z" (zoom to selection) have
+  // taken theirs.
+  pen: {
+    create: () => new PenTool(),
+    group: "drawing",
+    key: "h",
+    label: "Pen",
+    hint: "Click for a corner, drag for a smooth curve · click the first node to close · Enter finishes",
     typeToDraw: true,
   },
   // Key "g": every other letter the palette wants is taken, "p" is Polyline and

@@ -15,6 +15,7 @@ import {
   type LineEntity,
   type CircleEntity,
   type EllipseEntity,
+  type PolyBezierEntity,
   type RectEntity,
   type PointEntity,
   PolylineEntity,
@@ -802,6 +803,29 @@ export class Renderer {
         ctx.arc(s.x, s.y, view.toScreenLen(c.radius), 0, Math.PI * 2);
         break;
       }
+      case "polybezier": {
+        // Stroked as real CUBICS via bezierCurveTo, not as the flattened
+        // outline: the canvas draws a true curve at any zoom, where a polyline
+        // at a fixed tolerance shows its facets once you zoom in far enough.
+        // CAM still uses `outlinePoints`, which is the same curve sampled.
+        const pb = e as PolyBezierEntity;
+        const n = pb.segmentCount();
+        if (n === 0) break;
+        const first = pb.segment(0);
+        if (!first) break;
+        const s0 = view.worldToScreen(first[0]);
+        ctx.moveTo(s0.x, s0.y);
+        for (let i = 0; i < n; i++) {
+          const s = pb.segment(i);
+          if (!s) continue;
+          const c1 = view.worldToScreen(s[1]);
+          const c2 = view.worldToScreen(s[2]);
+          const p3 = view.worldToScreen(s[3]);
+          ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, p3.x, p3.y);
+        }
+        if (pb.closed) ctx.closePath();
+        break;
+      }
       case "ellipse": {
         // `outlinePoints` rather than ctx.ellipse(): one tessellation serves the
         // canvas, CAM, the boolean ops and hit-testing, so what is drawn and
@@ -950,6 +974,10 @@ export class Renderer {
       this.drawBezierHandles(e as BezierEntity, view);
       return;
     }
+    if (e.type === "polybezier") {
+      this.drawPolyBezierHandles(e as PolyBezierEntity, view);
+      return;
+    }
     const ctx = this.ctx;
     ctx.fillStyle = COLORS.entitySelected;
     for (const sp of e.snapPoints()) {
@@ -991,6 +1019,60 @@ export class Renderer {
       ctx.beginPath();
       ctx.arc(s.x, s.y, 3.5, 0, Math.PI * 2);
       ctx.stroke();
+    }
+  }
+
+  /**
+   * A chain's knots and handles, in the single bezier's visual language: a
+   * filled square on each on-curve knot, a dashed arm out to each handle, an
+   * open circle on the handle itself.
+   *
+   * Drawn for every node, not only a "current" one. These are the grips
+   * `SelectTool` hit-tests (`dofPoints` for the knots, `dragOnlyPoints` for the
+   * handles) — an invisible grip is an uneditable curve.
+   *
+   * A handle sitting exactly on its knot is a corner with nothing pulled out;
+   * its circle would just fatten the knot square, so it is skipped.
+   */
+  private drawPolyBezierHandles(e: PolyBezierEntity, view: Viewport): void {
+    const ctx = this.ctx;
+    const HANDLE_OUT_PX = 1.5; // below this the handle is tucked on the knot
+
+    ctx.save();
+    ctx.strokeStyle = COLORS.entitySelected;
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.5;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    for (const n of e.nodes) {
+      const sp = view.worldToScreen(n.pos);
+      for (const h of [n.inH, n.outH]) {
+        const sh = view.worldToScreen(h);
+        if (Math.hypot(sh.x - sp.x, sh.y - sp.y) < HANDLE_OUT_PX) continue;
+        ctx.moveTo(sp.x, sp.y);
+        ctx.lineTo(sh.x, sh.y);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = COLORS.entitySelected;
+    for (const n of e.nodes) {
+      const s = view.worldToScreen(n.pos);
+      ctx.fillRect(s.x - 2.5, s.y - 2.5, 5, 5);
+    }
+
+    ctx.strokeStyle = COLORS.entitySelected;
+    ctx.lineWidth = 1.5;
+    for (const n of e.nodes) {
+      const sp = view.worldToScreen(n.pos);
+      for (const h of [n.inH, n.outH]) {
+        const sh = view.worldToScreen(h);
+        if (Math.hypot(sh.x - sp.x, sh.y - sp.y) < HANDLE_OUT_PX) continue;
+        ctx.beginPath();
+        ctx.arc(sh.x, sh.y, 3.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
   }
 

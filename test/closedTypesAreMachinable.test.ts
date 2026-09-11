@@ -23,6 +23,7 @@ import {
   BezierEntity,
   CircleEntity,
   EllipseEntity,
+  PolyBezierEntity,
   ENTITY_TYPES,
   type Entity,
   type EntityType,
@@ -33,6 +34,7 @@ import {
   RectEntity,
   TextEntity,
 } from "../src/model/entities";
+import { bezierNode } from "../src/model/polyBezier";
 import { collectClosedLoops } from "../src/cam/loops";
 import { signedArea } from "../src/cam/offset";
 
@@ -41,6 +43,9 @@ const BUILDERS: Record<EntityType, () => Entity> = {
   line: () => new LineEntity({ x: 0, y: 0 }, { x: 40, y: 0 }),
   circle: () => new CircleEntity({ x: 50, y: 50 }, 20),
   ellipse: () => new EllipseEntity({ x: 50, y: 50 }, 30, 18, Math.PI / 6),
+  // OPEN by default, like the specimens of the other curve types. The closed
+  // form has its own case below — see CLOSED_BY_FLAG.
+  polybezier: () => polyBez(false),
   rectangle: () => new RectEntity({ x: 0, y: 0 }, { x: 40, y: 25 }),
   polyline: () =>
     new PolylineEntity(
@@ -74,7 +79,31 @@ const CLOSED_ALONE: EntityType[] = ["circle", "ellipse", "rectangle", "polyline"
  * — they only become loops by chaining with others, which
  * `chainOpenCurvesIntoLoops` covers.
  */
-const OPEN_ALONE: EntityType[] = ["line", "arc", "bezier", "point", "image"];
+const OPEN_ALONE: EntityType[] = ["line", "arc", "bezier", "point", "image", "polybezier"];
+
+/**
+ * Types whose open/closed-ness is a FLAG rather than a property of the type.
+ *
+ * `polybezier` is the first. It sits in OPEN_ALONE above because that is what a
+ * default specimen is, but "a lone polybezier yields no loop" would be a
+ * half-truth on its own — so its closed form is asserted separately. A future
+ * type with the same shape belongs here too.
+ */
+const CLOSED_BY_FLAG: EntityType[] = ["polybezier"];
+
+/** An S-bend chain, open or closed, with handles actually pulled out. */
+function polyBez(closed: boolean): Entity {
+  const a = bezierNode("a", { x: 0, y: 0 });
+  const b = bezierNode("b", { x: 60, y: 0 });
+  const c = bezierNode("c", { x: 30, y: 45 });
+  a.outH = { x: 20, y: -25 };
+  b.inH = { x: 40, y: -25 };
+  b.outH = { x: 70, y: 25 };
+  c.inH = { x: 50, y: 50 };
+  c.outH = { x: 10, y: 40 };
+  a.inH = { x: -10, y: 15 };
+  return new PolyBezierEntity([a, b, c], closed);
+}
 
 describe("closed entity types are machinable", () => {
   it("classifies every entity type as closed, open, or deliberately excluded", () => {
@@ -100,6 +129,17 @@ describe("closed entity types are machinable", () => {
   for (const type of OPEN_ALONE) {
     it(`a lone ${type} yields no loop, as an open curve should`, () => {
       expect(collectClosedLoops([BUILDERS[type]()])).toEqual([]);
+    });
+  }
+
+  for (const type of CLOSED_BY_FLAG) {
+    it(`a CLOSED ${type} yields a loop, even though its open form does not`, () => {
+      // The flag is the whole difference, so both halves are asserted: the open
+      // case above says "no loop", and this says the same entity closed IS one.
+      // Testing only one of them would report half the contract.
+      const loops = collectClosedLoops([polyBez(true)]);
+      expect(loops).toHaveLength(1);
+      expect(Math.abs(signedArea(loops[0].verts))).toBeGreaterThan(100);
     });
   }
 

@@ -25,6 +25,7 @@ import {
   BezierEntity,
   CircleEntity,
   EllipseEntity,
+  PolyBezierEntity,
   type Entity,
   ENTITY_TYPES,
   type EntityType,
@@ -35,6 +36,7 @@ import {
   RectEntity,
   TextEntity,
 } from "../src/model/entities";
+import { bezierNode } from "../src/model/polyBezier";
 import { applyFlipH, applyFlipV, applyRotate, applyScale } from "../src/core/transform";
 
 /**
@@ -46,6 +48,13 @@ const BUILDERS: Record<EntityType, () => Entity> = {
   line: () => new LineEntity({ x: 10, y: 20 }, { x: 40, y: 30 }),
   circle: () => new CircleEntity({ x: 25, y: 35 }, 8),
   ellipse: () => new EllipseEntity({ x: 30, y: 30 }, 14, 8, Math.PI / 7),
+  polybezier: () => {
+    const a = bezierNode("a", { x: 10, y: 10 });
+    const b = bezierNode("b", { x: 60, y: 40 });
+    a.outH = { x: 30, y: 45 };
+    b.inH = { x: 40, y: 5 };
+    return new PolyBezierEntity([a, b], false);
+  },
   rectangle: () => new RectEntity({ x: 10, y: 15 }, { x: 40, y: 45 }),
   polyline: () =>
     new PolylineEntity(

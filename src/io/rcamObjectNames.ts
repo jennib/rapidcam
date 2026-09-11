@@ -108,6 +108,15 @@ function describeEntityJson(o: Record<string, unknown>, unit: Unit): string | nu
     }
     case "bezier":
       return `Bezier curve${name}${at(o.p0, unit)}`;
+    case "polybezier": {
+      const nodes = Array.isArray(o.nodes) ? o.nodes : [];
+      // Segments, not nodes — a closed chain has one more segment than nodes,
+      // and the segment count is what the shape actually has.
+      const segs = nodes.length < 2 ? 0 : o.closed === true ? nodes.length : nodes.length - 1;
+      const what = o.closed === true ? "Closed curve" : "Curve";
+      const first = (nodes[0] ?? {}) as { pos?: unknown };
+      return `${what}${name} (${segs} segment${segs === 1 ? "" : "s"})${at(first.pos, unit)}`;
+    }
     case "text": {
       const t = typeof o.text === "string" ? o.text : "";
       const shown = t.length > 18 ? `${t.slice(0, 18)}…` : t;

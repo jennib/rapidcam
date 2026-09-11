@@ -17,6 +17,7 @@ import {
   BezierEntity,
   CircleEntity,
   EllipseEntity,
+  PolyBezierEntity,
   LineEntity,
   PolylineEntity,
   RECT_EDGE_KEYS,
@@ -250,6 +251,15 @@ export class SnapEngine {
           } else if (e instanceof ArcEntity) {
             const pos = projectOnRim(rawWorld, e.center, e.radius, e);
             if (pos) consider(pos, "nearest", e.id);
+          } else if (e instanceof PolyBezierEntity) {
+            // `nearest`, not `pointOnLine`: a cubic is a curved body, and no
+            // constraint can hold a point on one — see the kinds note above.
+            const pts = e.outlinePoints();
+            const n = pts.length;
+            const count = e.closed ? n : n - 1;
+            for (let i = 0; i < count; i++) {
+              consider(projectOnSegment(rawWorld, pts[i], pts[(i + 1) % n]), "nearest", e.id);
+            }
           } else if (e instanceof EllipseEntity) {
             // Projected onto the OUTLINE rather than solved analytically: the
             // nearest point on an ellipse has no closed form, and this is the

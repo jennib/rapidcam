@@ -18,6 +18,7 @@ import {
   BezierEntity,
   CircleEntity,
   EllipseEntity,
+  PolyBezierEntity,
   ENTITY_TYPES,
   type Entity,
   type EntityType,
@@ -28,12 +29,20 @@ import {
   RectEntity,
   TextEntity,
 } from "../src/model/entities";
+import { bezierNode } from "../src/model/polyBezier";
 import { commitOffset, offsetRefusal } from "../src/tools/offsetTool";
 
 const BUILDERS: Record<EntityType, () => Entity> = {
   line: () => new LineEntity({ x: 0, y: 0 }, { x: 40, y: 0 }),
   circle: () => new CircleEntity({ x: 20, y: 20 }, 10),
   ellipse: () => new EllipseEntity({ x: 20, y: 20 }, 14, 8),
+  polybezier: () => {
+    const a = bezierNode("a", { x: 10, y: 10 });
+    const b = bezierNode("b", { x: 60, y: 40 });
+    a.outH = { x: 30, y: 45 };
+    b.inH = { x: 40, y: 5 };
+    return new PolyBezierEntity([a, b], false);
+  },
   arc: () => new ArcEntity({ x: 20, y: 20 }, 10, 0, Math.PI / 2),
   polyline: () =>
     new PolylineEntity(
@@ -53,7 +62,7 @@ const BUILDERS: Record<EntityType, () => Entity> = {
 };
 
 /** Types `commitOffset` actually builds a parallel copy for. */
-const OFFSETTABLE: EntityType[] = ["line", "circle", "ellipse", "arc", "polyline", "rectangle"];
+const OFFSETTABLE: EntityType[] = ["line", "circle", "ellipse", "polybezier", "arc", "polyline", "rectangle"];
 
 function harness(entity: Entity) {
   const doc = new CADDocument({ width: 300, height: 250 });

@@ -25,6 +25,7 @@ import {
   BezierEntity,
   CircleEntity,
   EllipseEntity,
+  PolyBezierEntity,
   ENTITY_TYPES,
   LineEntity,
   PointEntity,
@@ -33,6 +34,7 @@ import {
   RectEntity,
   TextEntity,
 } from "../src/model/entities";
+import { bezierNode } from "../src/model/polyBezier";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "..");
@@ -1157,6 +1159,21 @@ function allEntityTypesDoc(): CADDocument {
   // Rotated, and with every optional field exercised: an ellipse that saved
   // its angle only when zero would validate here otherwise.
   doc.add(new EllipseEntity({ x: 90, y: 40 }, 18, 10, Math.PI / 5));
+  // A CLOSED chain with a deliberate corner in it, so both the `closed` flag
+  // and a `smooth: false` node are exercised — a specimen of all-smooth open
+  // nodes would validate while saying nothing about either.
+  {
+    const a = bezierNode("pba", { x: 140, y: 40 });
+    const bb = bezierNode("pbb", { x: 190, y: 40 }, false);
+    const cc = bezierNode("pbc", { x: 165, y: 80 });
+    a.outH = { x: 155, y: 20 };
+    bb.inH = { x: 175, y: 20 };
+    bb.outH = { x: 205, y: 60 };
+    cc.inH = { x: 185, y: 85 };
+    cc.outH = { x: 145, y: 75 };
+    a.inH = { x: 125, y: 55 };
+    doc.add(new PolyBezierEntity([a, bb, cc], true));
+  }
   // Shaped corners: per-corner radii AND a non-default corner type. Both are
   // omitted from a square rectangle's output, so they only reach the
   // additionalProperties:false guard if something here sets them.

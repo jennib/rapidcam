@@ -15,6 +15,19 @@ import {
   type TextAlign,
 } from "../core/fontManager";
 import {
+  type BezierNode,
+  bezierChainBounds,
+  bezierSegment,
+  bezierSegmentCount,
+  distToBezierChain,
+  flattenBezierChain,
+  handleKey,
+  nodeKey,
+  parseNodeKey,
+  reflowSmooth,
+  translateNode,
+} from "./polyBezier";
+import {
   angleInArc,
   bezierBounds,
   clamp,
@@ -22,6 +35,7 @@ import {
   distToCircle,
   distToSegment,
   flattenBezier,
+  splitBezier,
   TAU,
 } from "../core/geom";
 import { add, clone, dist, mid, sub, type Vec2 } from "../core/vec2";
@@ -36,6 +50,7 @@ export type EntityType =
   | "polyline"
   | "arc"
   | "bezier"
+  | "polybezier"
   | "point"
   | "text"
   | "image";
@@ -62,6 +77,7 @@ export const ENTITY_TYPES: Record<EntityType, true> = {
   polyline: true,
   arc: true,
   bezier: true,
+  polybezier: true,
   point: true,
   text: true,
   image: true,
@@ -412,6 +428,26 @@ export abstract class Entity {
   /** All points that the user can pick to select or constrain. By default same as dofPoints. */
   pickablePoints(): DofPoint[] {
     return this.dofPoints();
+  }
+  /**
+   * Points a drag can grab that are NOT solver DOFs and NOT constrainable —
+   * pure shape apparatus, like a bezier chain's handles.
+   *
+   * The default is empty, so declaring one is opt-in and no existing type
+   * changes. `SelectTool` adds these to its grip hit-test; the drag pins them,
+   * and a pin lands a point through `setPoint` whether or not the solver has a
+   * variable for it.
+   *
+   * The separation is not tidiness. `PolyBezierEntity` reflows a smooth node's
+   * opposite handle inside `setPoint`, so two handles of one node move each
+   * other. A solver variable whose `set` moves ANOTHER variable breaks the
+   * finite-difference Jacobian that `numericJacobian` builds — it perturbs one
+   * variable at a time and assumes the rest hold still. Constrainable is worse
+   * again: a constraint on a point the solver cannot vary is one that looks
+   * attached and never resolves.
+   */
+  dragOnlyPoints(): DofPoint[] {
+    return [];
   }
   /** Returns which DOF components are affected/controlled by a point key. */
   dofsAffectedBy(key: string): { key: string; axis: "x" | "y" }[] {
@@ -2292,9 +2328,17 @@ export class ArcEntity extends Entity {
  * Cubic Bezier curve: start p0, control handle near start p1,
  * control handle near end p2, end p3.
  *
- * Endpoint DOFs (p0, p3) participate fully in the constraint system.
- * Handle DOFs (p1, p2) are drag-only — they are anchored during solves so
- * the curve shape is preserved, but they are never constraint targets.
+ * All four are point DOFs: the endpoints p0/p3 AND the handles p1/p2 are
+ * solver variables and can be constraint targets, which is what lets a
+ * handle be dragged at all — `SelectTool` grabs from `dofPoints`.
+ *
+ * This comment used to say the handles were "never constraint targets" and
+ * that they were "anchored during solves", and so did the format guide and
+ * the schema. Neither holds: a coincident constraint on p1 resolves (pinned
+ * in test/bezierTool.test.ts), and EVERY non-pinned DOF is anchored, which
+ * is a preference for minimal change rather than anything about handles.
+ * {@link PolyBezierEntity} is where a handle really is drag-only, and it
+ * has to keep them out of `dofPoints` to get there.
  */
 export class BezierEntity extends Entity {
   readonly type = "bezier" as const;
@@ -2379,6 +2423,163 @@ export class BezierEntity extends Entity {
 }
 
 // ---------------------------------------------------------------------------
+
+/**
+ * A chain of cubic Bezier segments — see model/polyBezier.ts for the shape and
+ * for why a node carries its own id.
+ *
+ * The single-cubic {@link BezierEntity} stays: it is what an SVG `C` command
+ * imports as today, it is what the Bezier tool draws, and a one-segment
+ * polybezier would be a heavier way to say the same thing. This is the type for
+ * a curve that has JOINTS.
+ */
+export class PolyBezierEntity extends Entity {
+  readonly type = "polybezier" as const;
+  nodes: BezierNode[];
+  closed: boolean;
+
+  constructor(nodes: BezierNode[], closed = false, id?: EntityId) {
+    super(id);
+    this.nodes = nodes.map((n) => ({
+      id: n.id,
+      pos: clone(n.pos),
+      inH: clone(n.inH),
+      outH: clone(n.outH),
+      smooth: n.smooth,
+    }));
+    this.closed = closed;
+  }
+
+  /** How many cubic segments; a closed chain has one more than an open one. */
+  segmentCount(): number {
+    return bezierSegmentCount(this.nodes, this.closed);
+  }
+
+  /** The four control points of segment `i`, or null when there is none. */
+  segment(i: number): [Vec2, Vec2, Vec2, Vec2] | null {
+    return bezierSegment(this.nodes, this.closed, i);
+  }
+
+  /**
+   * Flattened boundary in world mm — THE SEAM, the polybezier's twin of
+   * {@link RectEntity.outlinePoints}. CAM, the boolean ops, intersections and
+   * hit-testing all come through here, so there is one flattening and not one
+   * per consumer.
+   */
+  outlinePoints(toleranceMM = 0.05): Vec2[] {
+    return flattenBezierChain(this.nodes, this.closed, toleranceMM);
+  }
+
+  override bounds(): Bounds {
+    const b = bezierChainBounds(this.nodes, this.closed);
+    return b ?? { min: { x: 0, y: 0 }, max: { x: 0, y: 0 } };
+  }
+
+  override distanceTo(p: Vec2): number {
+    return distToBezierChain(this.nodes, this.closed, p);
+  }
+
+  /**
+   * Knots snap as vertices; the midpoint of each segment snaps as a midpoint.
+   *
+   * Handles are deliberately NOT snap points. They are construction apparatus
+   * that happens to be draggable — snapping other geometry to one would attach
+   * a part to something with no presence in the cut.
+   */
+  override snapPoints(): SnapPoint[] {
+    const pts: SnapPoint[] = this.nodes.map((n) => ({
+      pos: clone(n.pos),
+      kind: "vertex" as const,
+      entityId: this.id,
+      key: nodeKey(n.id),
+    }));
+    for (let i = 0; i < this.segmentCount(); i++) {
+      const s = this.segment(i);
+      if (!s) continue;
+      // The curve's own midpoint (t = 0.5), not the chord's — de Casteljau at
+      // a half gives it exactly.
+      const m = splitBezier(s[0], s[1], s[2], s[3], 0.5).left[3];
+      pts.push({ pos: m, kind: "midpoint", entityId: this.id });
+    }
+    return pts;
+  }
+
+  override translate(d: Vec2): void {
+    for (const n of this.nodes) translateNode(n, d);
+  }
+
+  override duplicate(): PolyBezierEntity {
+    const e = new PolyBezierEntity(this.nodes, this.closed);
+    this.copyCommonTo(e);
+    return e;
+  }
+
+  /** Knots are constrainable; handles are not — as BezierEntity's p1/p2 are not. */
+  override dofPoints(): DofPoint[] {
+    return this.nodes.map((n) => ({ key: nodeKey(n.id), pos: clone(n.pos) }));
+  }
+
+  /**
+   * The handles — draggable, but neither solver variables nor constrainable.
+   *
+   * This is what makes the curve editable at all: `SelectTool` adds these to
+   * its grip hit-test and the drag writes back through {@link setPoint}, which
+   * is where smoothness is enforced. So dragging one handle of a smooth node
+   * turns its partner, without the drag code knowing anything about it.
+   *
+   * Why not `dofPoints`, where {@link BezierEntity} puts its p1/p2: that reflow
+   * means one handle's setter moves the other, and the solver's Jacobian is
+   * built by perturbing one variable at a time with the rest assumed still.
+   * `pickablePoints` is wrong for the same reason from the other side — it is
+   * what Ctrl+click and the dimension tool read, and a constraint anchored to a
+   * point no solver variable can move would never resolve.
+   */
+  override dragOnlyPoints(): DofPoint[] {
+    const out: DofPoint[] = [];
+    for (const n of this.nodes) {
+      out.push({ key: handleKey(n.id, "in"), pos: clone(n.inH) });
+      out.push({ key: handleKey(n.id, "out"), pos: clone(n.outH) });
+    }
+    return out;
+  }
+
+  private node(id: string): BezierNode | undefined {
+    return this.nodes.find((n) => n.id === id);
+  }
+
+  override getPoint(key: string): Vec2 {
+    const k = parseNodeKey(key);
+    const n = k && this.node(k.id);
+    if (!k || !n) return super.getPoint(key);
+    return clone(k.part === "pos" ? n.pos : k.part === "in" ? n.inH : n.outH);
+  }
+
+  /**
+   * Move one knot or handle.
+   *
+   * Moving a KNOT carries both its handles, so the curve translates locally
+   * rather than being re-shaped by a move. Moving a HANDLE of a smooth node
+   * turns the opposite one to match — the invariant is enforced here, at the
+   * one place every writer goes through (a drag, the solver, a paste), rather
+   * than at whichever call site remembers.
+   */
+  override setPoint(key: string, v: Vec2): void {
+    const k = parseNodeKey(key);
+    const n = k && this.node(k.id);
+    if (!k || !n) return;
+    if (k.part === "pos") {
+      translateNode(n, { x: v.x - n.pos.x, y: v.y - n.pos.y });
+      return;
+    }
+    if (k.part === "in") {
+      n.inH = clone(v);
+      reflowSmooth(n, "in");
+    } else {
+      n.outH = clone(v);
+      reflowSmooth(n, "out");
+    }
+  }
+}
 
 /**
  * Text entity — stores editable text with font metadata.

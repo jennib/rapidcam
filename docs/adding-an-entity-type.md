@@ -1,7 +1,12 @@
 # Adding an entity type
 
-Written from actually doing it — `ellipse`, #243. The counts and the order below
-are what that change cost, not an estimate.
+Written from actually doing it twice — `ellipse` (#243) and `polybezier`
+(#248). The counts and the order below are what those changes cost, not an
+estimate.
+
+The second one is why §5 exists. Everything in §1–§4 was already written down
+after the ellipse and it held; every real bug in the second pass was in the UI
+ripples, which nothing forces and nothing had described.
 
 The headline: **the compiler forces 9 of the places, and the `instanceof` chains
 force none.** Those chains are where a new type draws perfectly, saves perfectly,
@@ -91,7 +96,65 @@ updating rather than weakening:
 Pick a free single key by checking `TOOL_SHORTCUTS`; most letters are taken, and
 `x` is the construction toggle.
 
-## 5. Scalars: freedom or parameter?
+## 5. The UI ripples nothing forces
+
+The compiler's nine sites (§1) get the type into the document. None of the
+following is a compile error, none has an exhaustiveness guard, and each one
+fails by looking fine.
+
+**A grip that is not DRAWN is a grip that does not exist.** `renderer.drawHandles`
+branches on type and otherwise falls back to drawing the entity's snap points —
+so a new type gets *something*, which is worse than getting nothing, because the
+selection looks handled. A polybezier under that fallback shows its knots and
+none of its handles: the curve is selectable, hit-testable, saveable, and
+impossible to re-shape, with no error anywhere.
+
+**There are three point lists and they mean three different things.** Getting
+this wrong is silent in both directions:
+
+| List | Meaning | Read by |
+|---|---|---|
+| `dofPoints()` | solver variables; also the default grips | the solver, `SelectTool`'s grip hit-test |
+| `pickablePoints()` | what may be constrained or dimensioned (defaults to `dofPoints`) | Ctrl+click, `DimensionTool`, `doc.pickPoint` |
+| `dragOnlyPoints()` | grips that are neither | `SelectTool`'s grip hit-test |
+
+Put a point in `pickablePoints` that the solver has no variable for and you get a
+constraint that looks attached and never resolves. Put one in `dofPoints` whose
+setter moves *another* point — as a smooth node's handles do — and you corrupt
+the finite-difference Jacobian, which perturbs one variable at a time and assumes
+the rest hold still. That is the whole reason `dragOnlyPoints` exists.
+
+While you are there: the same file's comments may be lying about the type next
+door. `BezierEntity` was documented as having "drag-only" handles that were
+"never constraint targets" in its own comment, in the format guide and in the
+schema — three copies, all false, because nothing enforced it. A one-line solver
+probe settled it in a minute.
+
+**A control that ticks and does nothing still ticks.** The polybezier's "Smooth
+joints" checkbox set `smooth` on every node and called `reflowSmooth`, which
+mirrors one handle onto the other *keeping the other's own length*. On a chain
+drawn with plain clicks that length is zero, so the box ticked, the model
+changed, nothing moved — and the handles could not be dragged out by hand
+either, because they sit under the knot where the grip hit-test finds the knot
+first. There was no way at all to curve a clicked chain. Every unit test passed;
+the app said so in one click.
+
+**A dialog field is not a text field.** From #244, same class:
+
+- `<input>` strips newlines on assignment — HTML value sanitisation, no error.
+  A multi-line value round-trips through the properties panel and comes back
+  flattened. Use `<textarea>`.
+- **Enter commits the dialog** unless the field is exempted. Every unit test for
+  multi-line text passed while multi-line was reachable only by PASTE, because
+  no unit test types.
+- happy-dom reports hidden controls as visible, so a DOM test cannot tell you a
+  new control is reachable. `e2e/unreachable-controls.e2e.ts` and a
+  `boundingBox().width > 0` can.
+
+The rule underneath all of it: **a unit test of a UI component tests the
+component.** Only driving the app tests whether the app wires it up.
+
+## 6. Scalars: freedom or parameter?
 
 A scalar that no constraint reads is a **parameter**, not a degree of freedom —
 except that declaring it in `dofScalars()` is what buys the ƒx formula channel.
@@ -103,7 +166,7 @@ So declare them. The DOF count does not move — an ellipse with `rx`, `ry` and
 `angle` declared still reports **2 free**, its centre. That was verified by
 driving the app, not by reading the solver.
 
-## 6. What to verify, in order
+## 7. What to verify, in order
 
 1. `npx tsc --noEmit` after the union edit — the free checklist.
 2. The three coverage tests, which will red on the chains.

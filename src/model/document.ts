@@ -320,6 +320,7 @@ import {
   type Bounds,
   CircleEntity,
   EllipseEntity,
+  PolyBezierEntity,
   CORNER_TYPES,
   type CornerType,
   Entity,
@@ -982,6 +983,13 @@ export type EntitySnapshot = EntitySnapshotCommon &
     // — writes the same bytes it would without the field, which is what the
     // merge driver's byte-stability rests on.
     | { type: "ellipse"; center: Vec2; rx: number; ry: number; angle?: number }
+    // The first entity whose payload is a variable-length array. `closed` is
+    // omitted when false so an open chain — the common one — stays compact.
+    | {
+        type: "polybezier";
+        nodes: { id: string; pos: Vec2; inH: Vec2; outH: Vec2; smooth: boolean }[];
+        closed?: boolean;
+      }
     // cornerRadii and the corner treatment are written only when a corner is
     // actually shaped, so a plain rectangle — every rectangle in every existing
     // file — serialises byte-for-byte as it always did.
@@ -1115,6 +1123,24 @@ export function entityToSnapshot(e: Entity): EntitySnapshot {
         center: { ...ce.center },
         radius: ce.radius,
         ...entityCommon(ce),
+      };
+    }
+    case "polybezier": {
+      const pb = e as PolyBezierEntity;
+      return {
+        type: "polybezier",
+        // Node objects, not parallel arrays — the shape the entity uses, so a
+        // reader cannot pair the wrong handle with a knot. `smooth` is written
+        // out per node because a corner is a deliberate choice, not a default.
+        nodes: pb.nodes.map((n) => ({
+          id: n.id,
+          pos: { ...n.pos },
+          inH: { ...n.inH },
+          outH: { ...n.outH },
+          smooth: n.smooth,
+        })),
+        ...(pb.closed ? { closed: true } : {}),
+        ...entityCommon(pb),
       };
     }
     case "ellipse": {
@@ -1271,6 +1297,26 @@ export function entityFromSnapshot(es: EntitySnapshot, freshId?: string): Entity
     case "ellipse":
       e = new EllipseEntity({ ...es.center }, es.rx, es.ry, es.angle ?? 0, id);
       break;
+    case "polybezier": {
+      // Validated rather than trusted: this is the first entity whose payload
+      // is a variable-length ARRAY, and File -> Open does not schema-check.
+      // A node missing a handle, or a nodes list that is not an array, would
+      // otherwise reach the geometry as NaN and take the whole solve with it.
+      const raw = Array.isArray(es.nodes) ? es.nodes : [];
+      const nodes = raw
+        .filter((n) => n && typeof n.id === "string" && vec2ish(n.pos))
+        .map((n) => ({
+          id: n.id,
+          pos: { ...n.pos },
+          // A handle that did not survive falls back to the knot, which is a
+          // corner with no curvature — visibly wrong rather than NaN.
+          inH: vec2ish(n.inH) ? { ...n.inH } : { ...n.pos },
+          outH: vec2ish(n.outH) ? { ...n.outH } : { ...n.pos },
+          smooth: n.smooth !== false,
+        }));
+      e = new PolyBezierEntity(nodes, es.closed === true, id);
+      break;
+    }
     case "rectangle": {
       const rect = new RectEntity({ ...es.p0 }, { ...es.p1 }, id);
       // Tolerant of a hand-authored file: the schema says four numbers, but
@@ -1432,6 +1478,20 @@ export interface CanvasSize {
 type ChangeListener = () => void;
 
 /**
+ * A plausible Vec2 from untrusted JSON.
+ *
+ * `File → Open` does not validate against the schema, and a polybezier's
+ * payload is a variable-length array of nodes — so a hand- or AI-authored file
+ * can hand us a node with a missing or non-numeric handle. Letting that through
+ * puts NaN into the geometry and takes the whole solve with it, silently; the
+ * dimension that NaN'd a solve is the same story.
+ */
+function vec2ish(v: unknown): v is Vec2 {
+  const p = v as { x?: unknown; y?: unknown } | null;
+  return !!p && Number.isFinite(p.x) && Number.isFinite(p.y);
+}
+
+/**
  * Entity types this build can revive — every arm of `restore`'s switch.
  *
  * Built from a `Record<EntityType, true>` so adding a member to the union
@@ -1443,6 +1503,7 @@ const KNOWN_ENTITY_TYPES: ReadonlySet<string> = new Set(
     line: true,
     circle: true,
     ellipse: true,
+    polybezier: true,
     rectangle: true,
     polyline: true,
     arc: true,

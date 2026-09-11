@@ -12,6 +12,7 @@ import type {
   LineEntity,
   CircleEntity,
   EllipseEntity,
+  PolyBezierEntity,
   ArcEntity,
   RectEntity,
   PolylineEntity,
@@ -87,6 +88,17 @@ function primitives(e: Entity): Prims {
     case "arc": {
       const a = e as ArcEntity;
       return { segs: [], circs: [{ c: a.center, r: a.radius, a0: a.startAngle, a1: a.endAngle }] };
+    }
+    case "polybezier": {
+      // Flattened, as the single bezier below is. Same tessellation the canvas
+      // and CAM use, so a crossing marker lands on the curve as drawn.
+      const pb = e as PolyBezierEntity;
+      const pts = pb.outlinePoints(0.1);
+      const segs: Seg[] = [];
+      const n = pts.length;
+      const count = pb.closed ? n : n - 1;
+      for (let i = 0; i < count; i++) segs.push({ a: pts[i], b: pts[(i + 1) % n] });
+      return { segs, circs: [] };
     }
     case "ellipse": {
       // Tessellated, as the bezier below is: there is no closed form for a

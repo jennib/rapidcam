@@ -12,6 +12,7 @@ import {
   LineEntity,
   CircleEntity,
   type EllipseEntity,
+  type PolyBezierEntity,
   ArcEntity,
   PolylineEntity,
   RectEntity,
@@ -100,6 +101,16 @@ function computeSignedOffset(entity: Entity, cursor: Vec2): number | null {
     case "arc": {
       const a = entity as ArcEntity;
       return dist(cursor, a.center) - a.radius;
+    }
+    case "polybezier": {
+      const pb = entity as PolyBezierEntity;
+      const pts = pb.outlinePoints();
+      if (pts.length < 2) return null;
+      // An OPEN chain has no inside, so the sign is which side of it you are
+      // on — the same convention an open polyline uses.
+      if (!pb.closed) return signedDistToOpenPolyline(cursor, pts);
+      const dd = distToEdges(cursor, pts, true);
+      return pointInPolygon(cursor, pts) ? -dd : dd;
     }
     case "ellipse": {
       // Inside/outside against the OUTLINE, not against a radius: an ellipse has
@@ -270,6 +281,19 @@ function buildPreviews(entity: Entity, d: number): PreviewShape[] {
       const newR = c.radius + d;
       if (newR <= 0) return [];
       return [{ kind: "circle", center: { ...c.center }, radius: newR }];
+    }
+    case "polybezier": {
+      const pb = entity as PolyBezierEntity;
+      const pts = pb.outlinePoints();
+      if (pts.length < 2) return [];
+      if (!pb.closed) {
+        return [{ kind: "polyline" as const, points: offsetOpenPolyline(pts, d), closed: false }];
+      }
+      return offsetPolygon(pts, d).map((ring) => ({
+        kind: "polyline" as const,
+        points: ring,
+        closed: true,
+      }));
     }
     case "ellipse": {
       // Previewed as the polylines it will actually become — NOT as an ellipse
@@ -524,6 +548,7 @@ const OFFSET_REFUSAL: Record<EntityType, string | null> = {
   line: null,
   circle: null,
   ellipse: null,
+  polybezier: null,
   arc: null,
   polyline: null,
   rectangle: null,
@@ -572,6 +597,26 @@ export function commitOffset(entity: Entity, d: number, ctx: ToolContext): void 
       const e = new ArcEntity({ ...a.center }, newR, a.startAngle, a.endAngle);
       e.selected = true;
       ctx.doc.add(e);
+      break;
+    }
+    case "polybezier": {
+      // Same story as the ellipse: the offset of a cubic is not a cubic, so it
+      // comes back as polylines. An OPEN chain gives one open polyline; a
+      // closed one can split into several rings or vanish entirely.
+      const pb = entity as PolyBezierEntity;
+      const pts = pb.outlinePoints();
+      if (pts.length < 2) return;
+      if (pb.closed) {
+        for (const ring of offsetPolygon(pts, d)) {
+          const e = new PolylineEntity(ring, true);
+          e.selected = true;
+          ctx.doc.add(e);
+        }
+      } else {
+        const e = new PolylineEntity(offsetOpenPolyline(pts, d), false);
+        e.selected = true;
+        ctx.doc.add(e);
+      }
       break;
     }
     case "ellipse": {

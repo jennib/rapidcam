@@ -25,6 +25,7 @@ import { LineTool } from "../src/tools/lineTool";
 import { EllipseTool } from "../src/tools/ellipseTool";
 import { PointTool } from "../src/tools/pointTool";
 import { PolylineTool } from "../src/tools/polylineTool";
+import { PenTool } from "../src/tools/penTool";
 import { RectTool } from "../src/tools/rectTool";
 import { CircleTool } from "../src/tools/circleTool";
 import { ArcTool } from "../src/tools/arcTool";
@@ -131,6 +132,16 @@ const DRIVERS: Record<string, { tool: () => Tool; arm: (t: Tool, s: Spy) => void
   bezier: {
     tool: () => new BezierTool(),
     arm: (t, s) => t.onPointerDown?.(evt({ x: 10, y: 10 }), s.ctx), // the chord only
+  },
+  pen: {
+    tool: () => new PenTool(),
+    // Down THEN up: the pen arms its field on pointer-up, because the press is
+    // also the handle-pull gesture and a field opened mid-drag would be
+    // competing with it.
+    arm: (t, s) => {
+      t.onPointerDown?.(evt({ x: 10, y: 10 }), s.ctx);
+      t.onPointerUp?.(evt({ x: 10, y: 10 }), s.ctx);
+    },
   },
   rect: {
     tool: () => new RectTool(),

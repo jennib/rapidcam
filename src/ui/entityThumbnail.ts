@@ -19,6 +19,12 @@ interface Pt {
   y: number;
 }
 
+/** A usable point from untrusted JSON — see the polybezier branch. */
+const isPt = (v: unknown): v is Pt => {
+  const p = v as Pt | null;
+  return !!p && Number.isFinite(p.x) && Number.isFinite(p.y);
+};
+
 const n = (v: number): string => parseFloat(v.toFixed(3)).toString();
 const esc = (s: string): string =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -88,6 +94,36 @@ export function renderThumbnailSvg(file: RcamFile): string | null {
         acc(c.x - r, fy(c.y) - r);
         acc(c.x + r, fy(c.y) + r);
         prims.push(`<circle cx="${n(c.x)}" cy="${n(fy(c.y))}" r="${n(r)}"/>`);
+        break;
+      }
+      case "polybezier": {
+        // Raw JSON from a file this did not write, so every field is checked
+        // rather than trusted — same as the ellipse and circle below. `nd`
+        // rather than `n` for the loop variable: `n` is this module's number
+        // formatter and shadowing it here would be a trap for the next edit.
+        const nodes = Array.isArray(e.nodes) ? (e.nodes as Record<string, Pt>[]) : [];
+        const ok = nodes.filter((nd) => nd && isPt(nd.pos) && isPt(nd.inH) && isPt(nd.outH));
+        if (ok.length < 2) break;
+        const closed = e.closed === true;
+        const segs = closed ? ok.length : ok.length - 1;
+        const d: string[] = [`M ${n(ok[0].pos.x)} ${n(fy(ok[0].pos.y))}`];
+        for (let i = 0; i < segs; i++) {
+          const a = ok[i];
+          const c = ok[(i + 1) % ok.length];
+          // The CONTROL polygon, not the curve: a cubic never reaches its
+          // handles, so this box is a superset and the thumbnail can sit a
+          // little small inside it. That is the right trade here — nothing is
+          // ever cropped, and the alternative is flattening every cubic to
+          // frame a 40px picture.
+          for (const q of [a.pos, a.outH, c.inH, c.pos]) acc(q.x, fy(q.y));
+          d.push(
+            `C ${n(a.outH.x)} ${n(fy(a.outH.y))} ` +
+              `${n(c.inH.x)} ${n(fy(c.inH.y))} ` +
+              `${n(c.pos.x)} ${n(fy(c.pos.y))}`,
+          );
+        }
+        if (closed) d.push("Z");
+        prims.push(`<path d="${d.join(" ")}"/>`);
         break;
       }
       case "ellipse": {

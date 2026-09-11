@@ -113,7 +113,13 @@ export function buildBlockModel(
         const ent = byId.get(id);
         if (!ent) continue;
         blockByEntity.set(id, blk);
-        for (const p of ent.dofPoints()) {
+        // `dragOnlyPoints` too — a polybezier's handles are not solver DOFs,
+        // but they are geometry, and a rigid body carries ALL of its geometry.
+        // Capturing only the knots and reprojecting those moves each knot to
+        // the right rotated place while `setPoint` merely TRANSLATES its
+        // handles with it: the curve ends up in position with its bulges still
+        // pointing the way they did before the block turned.
+        for (const p of [...ent.dofPoints(), ...ent.dragOnlyPoints()]) {
           const local = rotate(sub(p.pos, blk.origin), -blk.angle);
           blockLocal.set(`${id}:${p.key}`, local);
           const d = len(local);
@@ -142,7 +148,10 @@ export function buildBlockModel(
           if (!inSet(id)) continue;
           const ent = byId.get(id);
           if (!ent) continue;
-          for (const p of ent.dofPoints()) {
+          // Knots FIRST, then handles — the order the spread gives. Setting a
+          // knot translates its handles along with it, so the handles must be
+          // written afterwards to land on their own rotated positions.
+          for (const p of [...ent.dofPoints(), ...ent.dragOnlyPoints()]) {
             const r = blockLocal.get(`${id}:${p.key}`);
             if (r) ent.setPoint(p.key, add(rotate(r, a), o));
           }

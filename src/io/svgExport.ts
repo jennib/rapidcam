@@ -19,6 +19,7 @@ import {
   RasterImageEntity,
   CircleEntity,
   EllipseEntity,
+  PolyBezierEntity,
   RectEntity,
   PolylineEntity,
   ArcEntity,
@@ -249,6 +250,33 @@ export function exportSvg(doc: CADDocument): SvgExportResult {
         lines.push(
           `${indent}<path d="${arcPath(e.center.x, e.center.y, e.radius, e.startAngle, e.endAngle, H)}" />`,
         );
+      } else if (e instanceof PolyBezierEntity) {
+        // ONE `<path>` with a C per segment, so the chain leaves as one object
+        // and the GEOMETRY is exact — no flattening, no tolerance.
+        //
+        // It does not come back as one: `parsePath` still makes a BezierEntity
+        // per cubic, so a re-import gives the same curve as several entities.
+        // Folding a run of C commands into a chain means restructuring that
+        // function around its polyline-run machinery and deserves its own
+        // review; see the note in model/polyBezier.ts. Said here rather than
+        // left for someone to discover from the shape of the result.
+        const segs = e.segmentCount();
+        if (segs > 0) {
+          const first = e.segment(0);
+          if (first) {
+            const d: string[] = [`M ${sv(first[0].x)} ${sv(fy(first[0].y, H))}`];
+            for (let i = 0; i < segs; i++) {
+              const s = e.segment(i);
+              if (!s) continue;
+              d.push(
+                `C ${sv(s[1].x)} ${sv(fy(s[1].y, H))} ${sv(s[2].x)} ${sv(fy(s[2].y, H))} ` +
+                  `${sv(s[3].x)} ${sv(fy(s[3].y, H))}`,
+              );
+            }
+            if (e.closed) d.push("Z");
+            lines.push(`${indent}<path d="${d.join(" ")}" />`);
+          }
+        }
       } else if (e instanceof BezierEntity) {
         const x0 = sv(e.p0.x),
           y0 = sv(fy(e.p0.y, H));

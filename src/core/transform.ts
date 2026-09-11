@@ -6,6 +6,7 @@ import {
   BezierEntity,
   CircleEntity,
   EllipseEntity,
+  PolyBezierEntity,
   type Entity,
   LineEntity,
   PolylineEntity,
@@ -107,6 +108,16 @@ export function applyScale(
       scalePt(e.p1);
       scalePt(e.p2);
       scalePt(e.p3);
+    } else if (e instanceof PolyBezierEntity) {
+      // Every point, knots and handles alike — which is exactly why handles are
+      // stored absolute. A non-uniform scale is EXACT here: a cubic's control
+      // points map affinely, so the scaled curve is still a cubic through the
+      // scaled points. No `uniformOnly` to report.
+      for (const n of e.nodes) {
+        scalePt(n.pos);
+        scalePt(n.inH);
+        scalePt(n.outH);
+      }
     } else if (e instanceof EllipseEntity) {
       scalePt(e.center);
       // An AXIS-ALIGNED ellipse takes a non-uniform scale EXACTLY — that is the
@@ -208,6 +219,12 @@ export function applyRotate(
       rotPt(e.p3);
     } else if (e instanceof CircleEntity) {
       rotPt(e.center);
+    } else if (e instanceof PolyBezierEntity) {
+      for (const n of e.nodes) {
+        rotPt(n.pos);
+        rotPt(n.inH);
+        rotPt(n.outH);
+      }
     } else if (e instanceof EllipseEntity) {
       // Rigid: spin the centre about the pivot, add to its own orientation —
       // the same treatment text and images get, and the reason `angle` is on
@@ -334,6 +351,16 @@ export function applyFlipH(entities: Entity[], cx: number): void {
         maxX = Math.max(e.p0.x, e.p1.x);
       e.p0.x = minX;
       e.p1.x = maxX;
+    } else if (e instanceof PolyBezierEntity) {
+      // Mirroring keeps each handle attached to its own knot, so `inH`/`outH`
+      // are NOT swapped: the chain still runs in the same order, it is just
+      // reflected. (Swapping them is `reverseNodes`, which is a different
+      // operation — reversing the direction of travel.)
+      for (const n of e.nodes) {
+        flipPt(n.pos);
+        flipPt(n.inH);
+        flipPt(n.outH);
+      }
     } else if (e instanceof EllipseEntity) {
       // Mirroring about a VERTICAL line takes a direction θ to π − θ. The
       // semi-axes are unchanged — an ellipse is symmetric about both of its own
@@ -549,6 +576,12 @@ export function applyFlipV(entities: Entity[], cy: number): void {
         maxY = Math.max(e.p0.y, e.p1.y);
       e.p0.y = minY;
       e.p1.y = maxY;
+    } else if (e instanceof PolyBezierEntity) {
+      for (const n of e.nodes) {
+        flipPt(n.pos);
+        flipPt(n.inH);
+        flipPt(n.outH);
+      }
     } else if (e instanceof EllipseEntity) {
       // About a HORIZONTAL line, θ goes to −θ. See applyFlipH.
       flipPt(e.center);

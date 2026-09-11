@@ -210,7 +210,10 @@ export class SelectTool implements Tool {
     for (const ent of ctx.doc.entities) {
       if (!ent.selected || ent.locked) continue;
       if (ctx.doc.selectionGroupOf(ent.id)) continue;
-      for (const p of ent.dofPoints()) {
+      // `dragOnlyPoints` are grabbable but not solver DOFs — a bezier chain's
+      // handles. Drop the second list and a polybezier's curve can only be
+      // moved knot by knot, never re-shaped.
+      for (const p of [...ent.dofPoints(), ...ent.dragOnlyPoints()]) {
         const d = dist(e.screen, ctx.view.worldToScreen(p.pos));
         if (d < 10 && d < hitDist) {
           hitPoint = { entityId: ent.id, key: p.key };
