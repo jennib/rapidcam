@@ -17,7 +17,13 @@
 
 import { type Vec2, distSq } from "../core/vec2";
 import { parseAngle, parseLength } from "../core/units";
-import { ArcEntity, CircleEntity, LineEntity, type SnapPoint } from "../model/entities";
+import {
+  ArcEntity,
+  CircleEntity,
+  type EntityId,
+  LineEntity,
+  type SnapPoint,
+} from "../model/entities";
 import {
   type Constraint,
   lineRefEntityId,
@@ -227,6 +233,32 @@ export function constraintsForSnap(
   return out;
 }
 
+/**
+ * Which constraint holds a point ON `ref`, or null when nothing here can.
+ *
+ * This mapping was inline in the intersection branch below, and the body-snap
+ * branch needed the same answer — one fact, about to be written twice. `ref`
+ * may name one EDGE of a multi-edge shape (`<id>#mid_b`, or a polyline
+ * segment's start-vertex id), so the owner is resolved to choose the type while
+ * the constraint targets the qualified ref: `pointOnLine` against a bare
+ * rectangle id would hold the point nowhere.
+ *
+ * Null for anything that cannot be named to a single curve — a bezier, a text
+ * outline. There is no `pointOnBezier`, and an inert constraint is worse than
+ * none: it reads as holding the point while holding nothing.
+ */
+function pointOnConstraintFor(
+  ctx: ToolContext,
+  ref: EntityId,
+): "pointOnLine" | "pointOnCircle" | "pointOnArc" | null {
+  const target = ctx.doc.entities.find((x) => x.id === lineRefEntityId(ref));
+  // An edge or a polyline segment IS a line.
+  if (ref.includes(SEGMENT_SEP) || target instanceof LineEntity) return "pointOnLine";
+  if (target instanceof CircleEntity) return "pointOnCircle";
+  if (target instanceof ArcEntity) return "pointOnArc";
+  return null;
+}
+
 function buildForSnap(
   ctx: ToolContext,
   newEntityId: string,
@@ -240,23 +272,7 @@ function buildForSnap(
     // makes it an intersection rather than a coincidence of coordinates. With
     // only one the point slides along the other curve the moment anything moves.
     for (const ref of snap.crossIds) {
-      // `ref` may name one EDGE of a multi-edge shape (`<id>#mid_b`, or a
-      // polyline segment's start-vertex id). Resolve the owner to choose the
-      // constraint, but constrain against the qualified ref, or `pointOnLine`
-      // would target the whole rectangle and hold the point nowhere.
-      const target = ctx.doc.entities.find((x) => x.id === lineRefEntityId(ref));
-      const isEdge = ref.includes(SEGMENT_SEP);
-      const type =
-        isEdge || target instanceof LineEntity
-          ? "pointOnLine" // an edge or segment IS a line
-          : target instanceof CircleEntity
-            ? "pointOnCircle"
-            : target instanceof ArcEntity
-              ? "pointOnArc"
-              : null;
-      // Anything whose crossing still cannot be named to a single curve — a
-      // flattened bezier, a text outline — is skipped rather than given an
-      // inert constraint.
+      const type = pointOnConstraintFor(ctx, ref);
       if (!type) continue;
       emit(
         makeConstraint(type, {
@@ -276,17 +292,28 @@ function buildForSnap(
         ],
       }),
     );
-  } else if (snap.kind === "pointOnLine" && snap.entityId) {
-    // A rectangle can't be named as a whole here: pointOnLine resolves one
-    // LINE, so a bare rect id resolved to nothing and the constraint silently
-    // held the point nowhere. Qualify it with the edge that was snapped to.
+  } else if ((snap.kind === "pointOnLine" || snap.kind === "nearest") && snap.entityId) {
+    // A body snap HOLDS the point on the body, it does not merely drop it
+    // there. `nearest` (a circle/arc/bezier rim) was left out when the curve
+    // snaps landed, and that was a mistake: before them a rim did not snap at
+    // all, so a loose point looked loose. Snapping without constraining turned
+    // that into a point sitting exactly on the rim and attached to nothing —
+    // "looked parametric and was not", which is the report behind
+    // test/snapAutoConstrain.test.ts.
+    //
+    // The ENTITY decides the constraint, not the snap kind. A rectangle can't
+    // be named as a whole (pointOnLine resolves one LINE, so a bare rect id
+    // held the point nowhere), so the edge qualifies the target.
     const target = snap.edgeKey ? `${snap.entityId}${SEGMENT_SEP}${snap.edgeKey}` : snap.entityId;
-    emit(
-      makeConstraint("pointOnLine", {
-        points: [{ entityId: newEntityId, key: newKey }],
-        entities: [target],
-      }),
-    );
+    const type = pointOnConstraintFor(ctx, target);
+    if (type) {
+      emit(
+        makeConstraint(type, {
+          points: [{ entityId: newEntityId, key: newKey }],
+          entities: [target],
+        }),
+      );
+    }
   }
 }
 

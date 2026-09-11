@@ -1,0 +1,119 @@
+/**
+ * Importing an SVG that loses something must SAY so, in the app.
+ *
+ * #238 was that `importSvg` had no warnings channel at all, so `<ellipse>` was
+ * dropped on a `console.warn` nobody sees and the drawing arrived missing a
+ * feature. The fix added the channel and a toast — and `test/svgImportWarnings.
+ * test.ts` drives the parser thoroughly while never touching the one line that
+ * puts anything in front of a person.
+ *
+ * That is the wrong half to leave untested. A parser returning a perfect
+ * `warnings` array that nothing renders is exactly as silent as the bug was.
+ * This drives File → Import SVG and reads the toast.
+ */
+
+import type { Page } from "@playwright/test";
+import { APP_URL, expect, test, waitForApp } from "./appFixture";
+
+/**
+ * Start on an EMPTY document.
+ *
+ * `openDoc` goes through the share URL, which both skips the welcome screen and
+ * requires geometry to have landed — neither of which suits a test whose whole
+ * subject is what the import puts into an empty drawing. So this takes the
+ * route a person takes, which also clears the welcome dialog that otherwise
+ * swallows the File menu click.
+ */
+async function newProject(page: Page): Promise<void> {
+  await page.goto(APP_URL);
+  await page
+    .locator(".welcome-card")
+    .filter({ hasText: /New Project/i })
+    .click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+  await waitForApp(page);
+  await expect(page.locator(".welcome-backdrop")).toHaveCount(0);
+}
+
+/** A rect that imports exactly, and an ellipse that can only be approximated. */
+const SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">
+  <rect x="10" y="10" width="20" height="20"/>
+  <ellipse cx="50" cy="50" rx="30" ry="15"/>
+</svg>`;
+
+async function importSvg(page: Page, svg: string): Promise<void> {
+  // The importer builds a transient <input type="file"> and clicks it, so the
+  // file arrives through the chooser rather than through a locator.
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByText("Import SVG", { exact: true }).click();
+  await (await chooser).setFiles({
+    name: "logo.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(svg),
+  });
+}
+
+test("live: an SVG that loses geometry says so, and keeps the shape", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await newProject(page);
+
+  await importSvg(page, SVG);
+
+  // The geometry arrives whole: the rect exactly, the ellipse approximated.
+  // Before the fix this was ONE entity and the ellipse was simply gone.
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() =>
+          (window as any).__app.doc.entities
+            .filter((e: any) => e.id !== "__origin__")
+            .map((e: any) => e.type)
+            .sort(),
+        ),
+      { timeout: 5000 },
+    )
+    .toEqual(["polyline", "rectangle"]);
+
+  // And the app SAYS what it had to approximate. role=status is the toast.
+  const toast = page.getByRole("status").filter({ hasText: /SVG:/ });
+  await expect(toast).toBeVisible();
+  await expect(toast).toContainText(/ellipse/i);
+
+  // The polyline is the right SIZE — a tessellation that ignored rx/ry would
+  // still satisfy every assertion above.
+  const box = await page.evaluate(() => {
+    const poly = (window as any).__app.doc.entities.find((e: any) => e.type === "polyline");
+    const b = poly.bounds();
+    return { w: b.max.x - b.min.x, h: b.max.y - b.min.y };
+  });
+  expect(box.w).toBeCloseTo(60, 0); // 2 × rx
+  expect(box.h).toBeCloseTo(30, 0); // 2 × ry
+});
+
+test("live: an SVG it read exactly says nothing", async ({ page }) => {
+  // The control, and the reason this matters: a toast that fires on every
+  // import is one people stop reading. It must mean "something was lost".
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await newProject(page);
+
+  await importSvg(
+    page,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">
+       <rect x="10" y="10" width="20" height="20"/>
+       <circle cx="50" cy="50" r="10"/>
+     </svg>`,
+  );
+
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(
+          () => (window as any).__app.doc.entities.filter((e: any) => e.id !== "__origin__").length,
+        ),
+      { timeout: 5000 },
+    )
+    .toBe(2);
+
+  await expect(page.getByRole("status").filter({ hasText: /SVG:/ })).toHaveCount(0);
+});

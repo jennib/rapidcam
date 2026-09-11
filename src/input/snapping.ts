@@ -187,20 +187,28 @@ export class SnapEngine {
       // lines and rectangle edges here — hovering a circle's rim, an arc, a
       // polyline segment or a bezier snapped to nothing at all (#240).
       //
-      // Two kinds come out of this, and the difference is not cosmetic:
+      // Two kinds come out of this, naming the SHAPE of the body:
       //
-      //   pointOnLine — a STRAIGHT body. `autoJoin` (tools/lineTool.ts) turns
-      //     one of these into a `pointOnLine` constraint, so the point is held
-      //     on the edge afterwards rather than merely dropped on it. Only safe
-      //     where `lineGeom` can resolve the reference: a bare line id, a
-      //     `<id>#<edgeKey>` rectangle/stock edge, or a
-      //     `<id>#<startVertexId>` polyline segment via segmentByStartVertexId.
+      //   pointOnLine — a straight body: a line, a rectangle or stock edge, or
+      //     a polyline segment. Segments carry the start-vertex id as `edgeKey`
+      //     because that is what `segmentByStartVertexId` resolves and what
+      //     survives a vertex insert; a bare polyline or rectangle id would
+      //     resolve to nothing.
       //
-      //   nearest — a CURVED body. `autoJoin` ignores it, which is the point:
-      //     a `pointOnLine` constraint naming a circle resolves to nothing and
-      //     would hold the point nowhere, exactly the way a bare rect id used
-      //     to. Wiring these to `pointOnCircle`/`pointOnArc` instead is a real
-      //     follow-on, and deliberately not done here — this restores the snap.
+      //   nearest — a curved body: a circle or arc rim, or a bezier.
+      //
+      // Both are CONSTRAINED, not merely landed on — `autoJoin`
+      // (tools/lineTool.ts) picks the constraint from the ENTITY, so a rim gets
+      // `pointOnCircle`/`pointOnArc` and a straight body gets `pointOnLine`.
+      // The kind here is about what the user is pointing at, not about what the
+      // tool is allowed to do with it. (A bezier still gets none: there is no
+      // `pointOnBezier`, and an inert constraint is worse than none.)
+      //
+      // Shipping the curve snaps WITHOUT that wiring was a mistake worth
+      // recording: before them a rim did not snap at all, so a loose point
+      // looked loose. Snapping without constraining put the point exactly on
+      // the rim and attached to nothing — "looked parametric and was not", the
+      // report behind test/snapAutoConstrain.test.ts.
       if (!best) {
         /** Offer a candidate; keeps the nearest within the pickup radius. */
         const consider = (
