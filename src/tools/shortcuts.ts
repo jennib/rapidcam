@@ -54,6 +54,7 @@ import { SelectTool } from "./selectTool";
 import { LineTool } from "./lineTool";
 import { RectTool } from "./rectTool";
 import { CircleTool } from "./circleTool";
+import { EllipseTool } from "./ellipseTool";
 import { ArcTool } from "./arcTool";
 import { SlotTool } from "./slotTool";
 import { PolylineTool } from "./polylineTool";
@@ -147,6 +148,16 @@ export const TOOLS: Record<string, ToolReference> = {
     key: "c",
     label: "Circle",
     hint: "Click the centre then a point on it, or drag out · type for an exact diameter",
+    typeToDraw: true,
+  },
+  // Key "w": "e" is Extend and "l" is Line. AutoCAD abbreviates ELLIPSE to EL,
+  // a two-key chord this palette has no notion of.
+  ellipse: {
+    create: () => new EllipseTool(),
+    group: "drawing",
+    key: "w",
+    label: "Ellipse",
+    hint: "Click the centre then drag out both axes, or type two diameters",
     typeToDraw: true,
   },
   arc: {

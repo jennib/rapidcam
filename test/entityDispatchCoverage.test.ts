@@ -7,6 +7,7 @@ import {
   ArcEntity,
   BezierEntity,
   CircleEntity,
+  EllipseEntity,
   ENTITY_TYPES,
   type Entity,
   type EntityType,
@@ -68,6 +69,10 @@ function specimen(type: EntityType): Entity {
   switch (type) {
     case "line":
       return new LineEntity({ x: 10, y: 10 }, { x: 60, y: 40 });
+    case "ellipse":
+      // Rotated on purpose: an unrotated ellipse would pass a renderer that
+      // ignored `angle` and drew an axis-aligned one.
+      return new EllipseEntity({ x: 40, y: 40 }, 28, 16, Math.PI / 7);
     case "point":
       return new PointEntity({ x: 30, y: 30 });
     case "circle":

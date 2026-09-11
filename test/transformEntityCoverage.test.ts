@@ -24,6 +24,7 @@ import {
   ArcEntity,
   BezierEntity,
   CircleEntity,
+  EllipseEntity,
   type Entity,
   ENTITY_TYPES,
   type EntityType,
@@ -44,6 +45,7 @@ import { applyFlipH, applyFlipV, applyRotate, applyScale } from "../src/core/tra
 const BUILDERS: Record<EntityType, () => Entity> = {
   line: () => new LineEntity({ x: 10, y: 20 }, { x: 40, y: 30 }),
   circle: () => new CircleEntity({ x: 25, y: 35 }, 8),
+  ellipse: () => new EllipseEntity({ x: 30, y: 30 }, 14, 8, Math.PI / 7),
   rectangle: () => new RectEntity({ x: 10, y: 15 }, { x: 40, y: 45 }),
   polyline: () =>
     new PolylineEntity(

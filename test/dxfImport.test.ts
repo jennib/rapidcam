@@ -4,6 +4,7 @@ import {
   LineEntity,
   CircleEntity,
   ArcEntity,
+  EllipseEntity,
   PolylineEntity,
   PointEntity,
 } from "../src/model/entities";
@@ -403,20 +404,23 @@ test("SPLINE tessellates to a polyline that interpolates its clamped ends", () =
   expect(warnings.some((w) => w.includes("spline"))).toBe(true);
 });
 
-test("ELLIPSE tessellates to a closed polyline with the right extents", () => {
+test("a full ELLIPSE arrives as a real ellipse with the right extents", () => {
   // Center (10,0), major axis endpoint (+20,0), ratio 0.5 → 40×20 ellipse.
+  // This used to tessellate to a 64-gon; there is an entity to hold it now
+  // (#243), so it comes in exact and stays editable. The EXTENTS are asserted
+  // either way — that is the part that says the axes and ratio were read right.
   const { entities } = importDxf(
     dxf([0, "ELLIPSE", 10, 10, 20, 0, 11, 20, 21, 0, 40, 0.5], { units: 4 }),
   );
-  const pl = entities[0] as PolylineEntity;
-  expect(pl).toBeInstanceOf(PolylineEntity);
-  expect(pl.closed).toBe(true);
-  const xs = pl.points.map((p) => p.x),
-    ys = pl.points.map((p) => p.y);
-  expect(Math.max(...xs)).toBeCloseTo(30, 6);
-  expect(Math.min(...xs)).toBeCloseTo(-10, 6);
-  expect(Math.max(...ys)).toBeCloseTo(10, 1);
-  expect(Math.min(...ys)).toBeCloseTo(-10, 1);
+  const el = entities[0] as EllipseEntity;
+  expect(el).toBeInstanceOf(EllipseEntity);
+  expect(el.rx).toBeCloseTo(20, 6);
+  expect(el.ry).toBeCloseTo(10, 6);
+  const b = el.bounds();
+  expect(b.max.x).toBeCloseTo(30, 6);
+  expect(b.min.x).toBeCloseTo(-10, 6);
+  expect(b.max.y).toBeCloseTo(10, 6);
+  expect(b.min.y).toBeCloseTo(-10, 6);
 });
 
 test("unsupported entities are skipped and summarized in warnings", () => {

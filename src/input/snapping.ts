@@ -16,6 +16,7 @@ import {
   ArcEntity,
   BezierEntity,
   CircleEntity,
+  EllipseEntity,
   LineEntity,
   PolylineEntity,
   RECT_EDGE_KEYS,
@@ -249,6 +250,15 @@ export class SnapEngine {
           } else if (e instanceof ArcEntity) {
             const pos = projectOnRim(rawWorld, e.center, e.radius, e);
             if (pos) consider(pos, "nearest", e.id);
+          } else if (e instanceof EllipseEntity) {
+            // Projected onto the OUTLINE rather than solved analytically: the
+            // nearest point on an ellipse has no closed form, and this is the
+            // same tessellation the canvas draws, so the snap lands on the
+            // curve the user can see.
+            const pts = e.outlinePoints();
+            for (let i = 0; i < pts.length; i++) {
+              consider(projectOnSegment(rawWorld, pts[i], pts[(i + 1) % pts.length]), "nearest", e.id);
+            }
           } else if (e instanceof BezierEntity) {
             // Flattened, as intersect.ts already flattens it for crossings.
             const pts = flattenBezier(e.p0, e.p1, e.p2, e.p3, BEZIER_SNAP_TOLERANCE_MM);

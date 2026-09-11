@@ -90,6 +90,30 @@ export function renderThumbnailSvg(file: RcamFile): string | null {
         prims.push(`<circle cx="${n(c.x)}" cy="${n(fy(c.y))}" r="${n(r)}"/>`);
         break;
       }
+      case "ellipse": {
+        // Reads raw JSON from a file it did not write, so every field is
+        // checked rather than trusted — same as the circle above.
+        const c = e.center as Pt,
+          rx = e.rx as number,
+          ry = e.ry as number;
+        if (!c || !(rx > 0) || !(ry > 0)) break;
+        const ang = typeof e.angle === "number" ? e.angle : 0;
+        // Bounds of the ROTATED ellipse: using rx/ry raw would crop a rotated
+        // one out of its own thumbnail.
+        const hx = Math.hypot(rx * Math.cos(ang), ry * Math.sin(ang));
+        const hy = Math.hypot(rx * Math.sin(ang), ry * Math.cos(ang));
+        acc(c.x - hx, fy(c.y) - hy);
+        acc(c.x + hx, fy(c.y) + hy);
+        // SVG rotates clockwise in a Y-down frame, which is the same sense as
+        // CCW in the Y-up world once `fy` has flipped it — so the angle passes
+        // through negated, exactly once.
+        const deg = (-ang * 180) / Math.PI;
+        const xf = ang ? ` transform="rotate(${n(deg)} ${n(c.x)} ${n(fy(c.y))})"` : "";
+        prims.push(
+          `<ellipse cx="${n(c.x)}" cy="${n(fy(c.y))}" rx="${n(rx)}" ry="${n(ry)}"${xf}/>`,
+        );
+        break;
+      }
       case "rectangle": {
         const p0 = e.p0 as Pt,
           p1 = e.p1 as Pt;

@@ -24,6 +24,7 @@ import {
   ArcEntity,
   BezierEntity,
   CircleEntity,
+  EllipseEntity,
   ENTITY_TYPES,
   LineEntity,
   PointEntity,
@@ -1153,6 +1154,9 @@ function allEntityTypesDoc(): CADDocument {
   line.isConstruction = true;
   line.layerId = "layer-1";
   doc.add(new CircleEntity({ x: 40, y: 40 }, 6));
+  // Rotated, and with every optional field exercised: an ellipse that saved
+  // its angle only when zero would validate here otherwise.
+  doc.add(new EllipseEntity({ x: 90, y: 40 }, 18, 10, Math.PI / 5));
   // Shaped corners: per-corner radii AND a non-default corner type. Both are
   // omitted from a square rectangle's output, so they only reach the
   // additionalProperties:false guard if something here sets them.

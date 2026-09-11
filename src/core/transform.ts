@@ -5,6 +5,7 @@ import {
   ArcEntity,
   BezierEntity,
   CircleEntity,
+  EllipseEntity,
   type Entity,
   LineEntity,
   PolylineEntity,
@@ -106,6 +107,28 @@ export function applyScale(
       scalePt(e.p1);
       scalePt(e.p2);
       scalePt(e.p3);
+    } else if (e instanceof EllipseEntity) {
+      scalePt(e.center);
+      // An AXIS-ALIGNED ellipse takes a non-uniform scale EXACTLY — that is the
+      // whole advantage it has over a circle, and stretching one with the W/H
+      // fields is an ordinary thing to do. At any other angle the result is a
+      // sheared ellipse whose axes are no longer rx/ry, which this model cannot
+      // hold, so it falls back to uniform and reports itself like a circle.
+      const q = Math.abs(((e.angle % Math.PI) + Math.PI) % Math.PI);
+      const alongX = q < 1e-6 || Math.abs(q - Math.PI) < 1e-6;
+      const alongY = Math.abs(q - Math.PI / 2) < 1e-6;
+      if (!nonUniform || alongX) {
+        e.rx *= Math.abs(sx);
+        e.ry *= Math.abs(nonUniform ? sy : sx);
+      } else if (alongY) {
+        // rx runs along WORLD Y here, so the factors swap.
+        e.rx *= Math.abs(sy);
+        e.ry *= Math.abs(sx);
+      } else {
+        uniformOnly++;
+        e.rx *= Math.abs(sx);
+        e.ry *= Math.abs(sx);
+      }
     } else if (e instanceof CircleEntity) {
       if (nonUniform) uniformOnly++;
       scalePt(e.center);
@@ -185,6 +208,12 @@ export function applyRotate(
       rotPt(e.p3);
     } else if (e instanceof CircleEntity) {
       rotPt(e.center);
+    } else if (e instanceof EllipseEntity) {
+      // Rigid: spin the centre about the pivot, add to its own orientation —
+      // the same treatment text and images get, and the reason `angle` is on
+      // the entity at all.
+      rotPt(e.center);
+      e.angle = normalizeAngle(e.angle + angle);
     } else if (e instanceof PointEntity) {
       // A point has no orientation to add the angle to, but it has a POSITION
       // that must swing round the pivot with everything else. See applyFlipH.
@@ -305,6 +334,13 @@ export function applyFlipH(entities: Entity[], cx: number): void {
         maxX = Math.max(e.p0.x, e.p1.x);
       e.p0.x = minX;
       e.p1.x = maxX;
+    } else if (e instanceof EllipseEntity) {
+      // Mirroring about a VERTICAL line takes a direction θ to π − θ. The
+      // semi-axes are unchanged — an ellipse is symmetric about both of its own
+      // axes, so reflecting it gives an ellipse of the same size, just aimed
+      // the other way.
+      flipPt(e.center);
+      e.angle = normalizeAngle(Math.PI - e.angle);
     } else if (e instanceof PointEntity) {
       // A point has no orientation, but it still has a POSITION. Leaving it out
       // left it sitting still while the rest of the selection mirrored around
@@ -513,6 +549,10 @@ export function applyFlipV(entities: Entity[], cy: number): void {
         maxY = Math.max(e.p0.y, e.p1.y);
       e.p0.y = minY;
       e.p1.y = maxY;
+    } else if (e instanceof EllipseEntity) {
+      // About a HORIZONTAL line, θ goes to −θ. See applyFlipH.
+      flipPt(e.center);
+      e.angle = normalizeAngle(-e.angle);
     } else if (e instanceof PointEntity) {
       flipPt(e.pos); // see applyFlipH
     } else if (e instanceof RasterImageEntity) {

@@ -80,6 +80,7 @@ describe("the tool reference table matches the tools themselves", () => {
       "line",
       "rect",
       "circle",
+      "ellipse",
       "arc",
       "slot",
       "polyline",

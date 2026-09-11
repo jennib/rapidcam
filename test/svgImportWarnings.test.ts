@@ -14,7 +14,7 @@
 
 import { describe, expect, it } from "vitest";
 import { importSvg } from "../src/io/svgImport";
-import { PolylineEntity } from "../src/model/entities";
+import { EllipseEntity, PolylineEntity } from "../src/model/entities";
 
 const svg = (body: string): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">${body}</svg>`;
@@ -26,24 +26,34 @@ describe("SVG import warnings", () => {
     expect(r.warnings).toEqual([]);
   });
 
-  it("keeps an <ellipse> as a polyline and says it approximated it", () => {
-    // The regression: this used to return ONE entity and no warning.
+  it("imports an <ellipse> EXACTLY, with nothing to report", () => {
+    // History, because this line moved twice. Originally the element was
+    // DROPPED in silence (#238). Then it was tessellated to a polyline and the
+    // approximation reported. Now there is a real ellipse entity to hold it
+    // (#243), so it arrives exact — and an exact import has nothing to warn
+    // about, which is why the warning assertion became its absence.
     const r = importSvg(
       svg(`<rect x="10" y="10" width="20" height="20"/><ellipse cx="50" cy="50" rx="30" ry="15"/>`),
     );
     expect(r.entities).toHaveLength(2);
 
-    const poly = r.entities.find((e): e is PolylineEntity => e instanceof PolylineEntity);
-    expect(poly, "the ellipse should arrive as a closed polyline").toBeDefined();
-    expect(poly?.closed).toBe(true);
+    const el = r.entities.find((e): e is EllipseEntity => e instanceof EllipseEntity);
+    expect(el, "the ellipse should arrive as a real EllipseEntity").toBeDefined();
+    // The right SIZE, not merely the right type: rx/ry swapped, or a diameter
+    // read as a radius, would satisfy the type check above.
+    expect(el?.rx).toBeCloseTo(30, 3);
+    expect(el?.ry).toBeCloseTo(15, 3);
 
-    // It must be the right SIZE, not merely present — a tessellation that
-    // ignored rx/ry would still satisfy every assertion above.
-    const b = (poly as PolylineEntity).bounds();
-    expect(b.max.x - b.min.x).toBeCloseTo(60, 1); // 2 × rx
-    expect(b.max.y - b.min.y).toBeCloseTo(30, 1); // 2 × ry
+    expect(r.warnings).toEqual([]);
+  });
 
-    expect(r.warnings.join(" ")).toMatch(/ellipse/i);
+  it("still approximates an ellipse a non-uniform transform has sheared", () => {
+    // The one case no ellipse entity can hold — and the control proving the
+    // branch above is a real decision rather than the only path.
+    const r = importSvg(svg(`<g transform="scale(2,1)"><ellipse cx="25" cy="50" rx="10" ry="6"/></g>`));
+    expect(r.entities.some((e) => e instanceof PolylineEntity)).toBe(true);
+    expect(r.entities.some((e) => e instanceof EllipseEntity)).toBe(false);
+    expect(r.warnings.join(" ")).toMatch(/non-uniform/i);
   });
 
   it("drops an ellipse with no radius without inventing a warning", () => {

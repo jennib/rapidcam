@@ -62,6 +62,7 @@ test("the palette renders every tool, in registration order, with its group divi
     "Line (L)",
     "Rectangle (R)",
     "Circle (C)",
+    "Ellipse (W)",
     "Arc (A)",
     "Slot (U)",
     "Polyline (P)",

@@ -9,6 +9,7 @@
  *
  * Mapping:
  *   LineEntity     → LINE            CircleEntity → CIRCLE
+ *   EllipseEntity  → ELLIPSE
  *   ArcEntity      → ARC (CCW °)     PointEntity  → POINT
  *   RectEntity     → closed LWPOLYLINE
  *   PolylineEntity → LWPOLYLINE
@@ -26,6 +27,7 @@ import { ORIGIN_ENTITY_ID } from "../model/document";
 import {
   LineEntity,
   CircleEntity,
+  EllipseEntity,
   RectEntity,
   PolylineEntity,
   ArcEntity,
@@ -116,6 +118,27 @@ export function exportDxf(doc: CADDocument): DxfExportResult {
       tag(10, nv(e.center.x));
       tag(20, nv(e.center.y));
       tag(40, nv(e.radius));
+    } else if (e instanceof EllipseEntity) {
+      // DXF ELLIPSE: centre (10/20), the MAJOR axis endpoint RELATIVE to the
+      // centre (11/21), and the minor/major ratio (40). Codes 41/42 are the
+      // start and end parameters — 0 to 2π for the full ellipse this always is.
+      //
+      // The major axis is whichever semi-axis is LONGER: the ratio must be ≤ 1
+      // or readers (this importer included) reconstruct a different shape. When
+      // ry is the longer one the axis vector turns a quarter-turn and the ratio
+      // inverts, which is the same ellipse described the way the format wants.
+      const major = e.rx >= e.ry ? e.rx : e.ry;
+      const minor = e.rx >= e.ry ? e.ry : e.rx;
+      const ang = e.rx >= e.ry ? e.angle : e.angle + Math.PI / 2;
+      tag(0, "ELLIPSE");
+      tag(8, layer);
+      tag(10, nv(e.center.x));
+      tag(20, nv(e.center.y));
+      tag(11, nv(major * Math.cos(ang)));
+      tag(21, nv(major * Math.sin(ang)));
+      tag(40, nv(major > 0 ? minor / major : 1));
+      tag(41, nv(0));
+      tag(42, nv(Math.PI * 2));
     } else if (e instanceof ArcEntity) {
       // Both conventions are CCW from start to end — only rad→deg conversion.
       tag(0, "ARC");

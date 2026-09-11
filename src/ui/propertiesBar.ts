@@ -27,6 +27,7 @@ import {
   type ArcEntity,
   type BezierEntity,
   type CircleEntity,
+  type EllipseEntity,
   CORNER_TYPE_LABELS,
   CORNER_TYPES,
   type CornerType,
@@ -312,6 +313,9 @@ export class PropertiesBar {
         break;
       case "circle":
         this.buildCircleProperties(entity as CircleEntity);
+        break;
+      case "ellipse":
+        this.buildEllipseProperties(entity as EllipseEntity);
         break;
       case "arc":
         this.buildArcProperties(entity as ArcEntity);
@@ -1552,6 +1556,44 @@ export class PropertiesBar {
     this.originCoordRow(sec, "Cy", "y", entity.id, "c", entity.center.y, (v) => {
       entity.center = { x: entity.center.x, y: v };
     });
+    this.constructionRow(sec, entity);
+    this.content.appendChild(sec);
+  }
+
+  /**
+   * Rx/Ry as SEMI-axes, labelled so the number is unambiguous.
+   *
+   * The Circle row above says "Radius" and the design tree says "⌀" — an
+   * ellipse has two of each, and "Width/Height" would read as the bounding box,
+   * which is a different number once it is rotated. `rx`/`ry` is also what the
+   * .rcam field, AutoCAD's ELLIPSE and SVG's <ellipse> all mean.
+   */
+  private buildEllipseProperties(entity: EllipseEntity): void {
+    const sec = this.createSection("ELLIPSE");
+    this.bindingRow(sec, "Rx (semi-axis)", entity.id, "rx", entity.rx, "mm", (v) => {
+      if (v > 0) entity.rx = v;
+    });
+    this.bindingRow(sec, "Ry (semi-axis)", entity.id, "ry", entity.ry, "mm", (v) => {
+      if (v > 0) entity.ry = v;
+    });
+    this.originCoordRow(sec, "Cx", "x", entity.id, "c", entity.center.x, (v) => {
+      entity.center = { x: v, y: entity.center.y };
+    });
+    this.originCoordRow(sec, "Cy", "y", entity.id, "c", entity.center.y, (v) => {
+      entity.center = { x: entity.center.x, y: v };
+    });
+    this.bindingRow(
+      sec,
+      "Angle",
+      entity.id,
+      "angle",
+      entity.angle,
+      "°",
+      (v) => entity.setScalar("angle", (v * Math.PI) / 180),
+      1,
+      // Formula reads in degrees; the "angle" DOF stays radians — as text does.
+      Math.PI / 180,
+    );
     this.constructionRow(sec, entity);
     this.content.appendChild(sec);
   }

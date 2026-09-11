@@ -34,6 +34,7 @@ import { type CADDocument, ORIGIN_ENTITY_ID, STOCK_ENTITY_ID } from "../model/do
 import {
   type ArcEntity,
   type CircleEntity,
+  type EllipseEntity,
   type Entity,
   type LineEntity,
   type PointEntity,
@@ -1171,6 +1172,12 @@ export function describeEntity(e: Entity, unit: "mm" | "in" = "mm"): string {
       return `Circle ⌀${len((e as CircleEntity).radius * 2)}`;
     case "arc":
       return `Arc R${len((e as ArcEntity).radius)}`;
+    case "ellipse": {
+      // Diameters, matching the Circle row above and the properties panel: a
+      // machinist reads a hole across, not from the middle.
+      const el = e as EllipseEntity;
+      return `Ellipse ${len(el.rx * 2)} × ${len(el.ry * 2)}`;
+    }
     case "rectangle": {
       const r = e as RectEntity;
       return `Rectangle ${len(r.width)} × ${len(r.height)}`;
