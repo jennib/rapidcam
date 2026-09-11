@@ -8,6 +8,7 @@ import { type Vec2, dist } from "../core/vec2";
 import {
   type Entity,
   type EntityId,
+  type EntityType,
   LineEntity,
   CircleEntity,
   ArcEntity,
@@ -470,6 +471,51 @@ function inheritOffsetConstraints(parent: Entity, child: Entity, ctx: ToolContex
   }
 }
 
+/**
+ * Why this entity type cannot be offset, or `null` when it can.
+ *
+ * **One table, not two.** `commitOffset`'s switch below is the fact "these
+ * types can be offset"; the tool needs the same fact before the pick, to refuse
+ * out loud instead of leading the user through a gesture that commits nothing.
+ * Writing that as a separate list of ids is exactly the duplicated-table drift
+ * this codebase keeps paying for, so the two are the same record: a `null` here
+ * promises a case down there, and a string is the refusal.
+ *
+ * `Record<EntityType, …>` so adding an entity type is a COMPILE ERROR here
+ * until somebody decides whether it offsets — the same trick `ENTITY_TYPES` and
+ * `CONSTRAINT_GLYPH` use.
+ *
+ * This is the silent-refusal class #89 fixed in fillet, chamfer and extend, and
+ * it survived here: `commitOffset` had no `default`, while `doc.hitTest` picks
+ * any entity with a `distanceTo` — so a bezier or a text object entered the
+ * placing phase, opened the Type to Draw field, drew no preview, and committed
+ * nothing without a word (#239).
+ *
+ * The messages name a way forward where there is one — text has a real one,
+ * since Explode already converts it to the glyph outlines offset accepts.
+ *
+ * And they are SHORT on purpose. The status bar carries cursor, zoom, the solve
+ * state, the notify and the active tool's hint on one row; the first draft of
+ * the bezier line ran to 95 characters and wrapped the whole bar to two lines,
+ * which is the trap `tools/shortcuts.ts` already warns about for hints.
+ */
+const OFFSET_REFUSAL: Record<EntityType, string | null> = {
+  line: null,
+  circle: null,
+  arc: null,
+  polyline: null,
+  rectangle: null,
+  bezier: "Offset doesn't work on bezier curves.",
+  text: "Explode text to curves first, then offset.",
+  point: "A point can't be offset.",
+  image: "An image can't be offset.",
+};
+
+/** Whether Offset can act on this entity at all; the reason when it cannot. */
+export function offsetRefusal(entity: Entity): string | null {
+  return OFFSET_REFUSAL[entity.type];
+}
+
 export function commitOffset(entity: Entity, d: number, ctx: ToolContext): void {
   for (const e of ctx.doc.entities) e.selected = false;
 
@@ -538,6 +584,12 @@ export function commitOffset(entity: Entity, d: number, ctx: ToolContext): void 
       ctx.doc.add(e);
       break;
     }
+    default:
+      // Unreachable through the tool — `onPointerDown` refuses these at the
+      // pick. Kept so this function is safe for any caller and so the switch
+      // cannot go back to falling through in silence, which is the whole bug.
+      ctx.notify(OFFSET_REFUSAL[entity.type] ?? "That object can't be offset.");
+      return;
   }
 
   ctx.doc.emitChange();
@@ -702,6 +754,17 @@ export class OffsetTool implements Tool {
       const tol = ctx.view.toWorldLen(8);
       const ent = ctx.doc.hitTest(e.worldRaw, tol);
       if (ent) {
+        // Refuse HERE, not at the commit click. The whole symptom was being led
+        // through the gesture — field open, hint showing, no preview — only for
+        // the second click to do nothing. Staying idle leaves the tool ready
+        // for another pick, which is what AutoCAD's OFFSET does too.
+        //
+        // A click on empty space stays silent: that is a miss, not a refusal.
+        const why = offsetRefusal(ent);
+        if (why) {
+          ctx.notify(why);
+          return;
+        }
         this.pickedId = ent.id;
         this.chain = closedChainOf(ctx.doc, ent);
         this.phase = "placing";
