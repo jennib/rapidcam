@@ -164,6 +164,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Endpoint & Midpoint Snapping: Snaps to vertices and exact mid-lengths of lines and arcs.",
           "Center & Quadrant Snapping: Snaps to circle/arc centers and 0°, 90°, 180°, 270° cardinal points.",
           "Intersection Snapping: Snaps to exact intersections between intersecting entities.",
+          "Nearest Snapping: With no exact point nearby, snaps to the closest point anywhere along whatever is under the cursor — a line, a rectangle or stock edge, a polyline segment, a circle or arc rim, or a bezier. Landing on a straight edge this way also constrains the point to it.",
           // Cardinal only. This line used to promise 45° and 135° too, which
           // `orthoSnap` has never done — it picks whichever of the two axes the
           // cursor is nearer, so a cursor at 45° collapses to horizontal (#242).

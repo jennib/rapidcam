@@ -8,12 +8,17 @@
  */
 
 import { type Vec2, dist, sub, dot, add, scale } from "../core/vec2";
-import { distToSegment } from "../core/geom";
+import { angleInArc, flattenBezier } from "../core/geom";
 import {
   type SnapPoint,
   type SnapKind,
   type EntityId,
+  ArcEntity,
+  BezierEntity,
+  CircleEntity,
   LineEntity,
+  PolylineEntity,
+  RECT_EDGE_KEYS,
   RectEntity,
 } from "../model/entities";
 import { type CADDocument, STOCK_ENTITY_ID } from "../model/document";
@@ -47,12 +52,62 @@ export const SNAP_GLYPHS: Record<SnapKind, SnapGlyph> = {
   nearest: "hourglass",
 };
 
+/**
+ * The point on segment a→b closest to `p`, clamped to the segment's ends.
+ *
+ * This projection was written out three times — for a line, for each edge of a
+ * rectangle, and for each edge of the stock rect — and adding polylines would
+ * have made it five. One copy now; the callers differ only in which segments
+ * they offer and what they name them.
+ */
+function projectOnSegment(p: Vec2, a: Vec2, b: Vec2): Vec2 {
+  const dir = sub(b, a);
+  const lenSq = dot(dir, dir);
+  const t = lenSq > 1e-12 ? Math.max(0, Math.min(1, dot(sub(p, a), dir) / lenSq)) : 0;
+  return add(a, scale(dir, t));
+}
+
+/**
+ * The point on a circle's rim closest to `p`, or on an arc's rim when the
+ * bearing falls inside its sweep.
+ *
+ * **Null outside an arc's sweep, rather than clamped to an end.** The nearest
+ * point on a clamped arc IS one of its endpoints, and those are already offered
+ * as `endpoint` snaps at a higher priority with their own marker. Returning
+ * them here would report an endpoint under the "somewhere along this" glyph.
+ *
+ * Null too at the exact centre, where every rim point is equidistant and there
+ * is no nearest one to name.
+ */
+function projectOnRim(
+  p: Vec2,
+  center: Vec2,
+  radius: number,
+  sweep?: { startAngle: number; endAngle: number },
+): Vec2 | null {
+  const d = sub(p, center);
+  const r = Math.hypot(d.x, d.y);
+  if (r < 1e-9 || radius <= 0) return null;
+  const theta = Math.atan2(d.y, d.x);
+  if (sweep && !angleInArc(theta, sweep.startAngle, sweep.endAngle)) return null;
+  return { x: center.x + (d.x / r) * radius, y: center.y + (d.y / r) * radius };
+}
+
 /** Clamp `raw` to the nearest cardinal axis (H or V) through `start`. */
 export function orthoSnap(start: Vec2, raw: Vec2): Vec2 {
   const dx = raw.x - start.x;
   const dy = raw.y - start.y;
   return Math.abs(dx) >= Math.abs(dy) ? { x: raw.x, y: start.y } : { x: start.x, y: raw.y };
 }
+
+/**
+ * Chord tolerance, in mm, when a bezier is flattened to answer a body snap.
+ *
+ * Matches what `core/intersect.ts` already flattens curves at for crossings, so
+ * the point the cursor snaps to and the point a crossing reports are the same
+ * approximation of the curve rather than two that disagree near the tolerance.
+ */
+const BEZIER_SNAP_TOLERANCE_MM = 0.1;
 
 /** How near an axis counts as on it, in mm. */
 const ORTHO_EPS = 1e-6;
@@ -126,79 +181,86 @@ export class SnapEngine {
         }
       }
 
-      // Point-on-line / edge snap: if no endpoint, midpoint or intersection is close,
-      // snap to the nearest point on any line / edge body within pixelTolerance.
+      // Body snap: with no endpoint, midpoint, centre, quadrant, vertex or
+      // intersection close by, land "somewhere along" whatever is under the
+      // cursor. AutoCAD calls this NEArest, and it only worked on straight
+      // lines and rectangle edges here — hovering a circle's rim, an arc, a
+      // polyline segment or a bezier snapped to nothing at all (#240).
+      //
+      // Two kinds come out of this, and the difference is not cosmetic:
+      //
+      //   pointOnLine — a STRAIGHT body. `autoJoin` (tools/lineTool.ts) turns
+      //     one of these into a `pointOnLine` constraint, so the point is held
+      //     on the edge afterwards rather than merely dropped on it. Only safe
+      //     where `lineGeom` can resolve the reference: a bare line id, a
+      //     `<id>#<edgeKey>` rectangle/stock edge, or a
+      //     `<id>#<startVertexId>` polyline segment via segmentByStartVertexId.
+      //
+      //   nearest — a CURVED body. `autoJoin` ignores it, which is the point:
+      //     a `pointOnLine` constraint naming a circle resolves to nothing and
+      //     would hold the point nowhere, exactly the way a bare rect id used
+      //     to. Wiring these to `pointOnCircle`/`pointOnArc` instead is a real
+      //     follow-on, and deliberately not done here — this restores the snap.
       if (!best) {
+        /** Offer a candidate; keeps the nearest within the pickup radius. */
+        const consider = (
+          pos: Vec2,
+          kind: SnapKind,
+          entityId: EntityId,
+          edgeKey?: string,
+        ): void => {
+          const px = dist(view.worldToScreen(pos), screen);
+          if (px <= bestPx) {
+            bestPx = px;
+            best = edgeKey ? { pos, kind, entityId, edgeKey } : { pos, kind, entityId };
+          }
+        };
+
         for (const e of this.snappableEntities(doc, exclude)) {
           if (e instanceof LineEntity) {
-            const dWorld = distToSegment(rawWorld, e.a, e.b);
-            const dPx = dWorld * view.scale;
-            if (dPx <= this.pixelTolerance) {
-              const dir = sub(e.b, e.a);
-              const lenSq = dot(dir, dir);
-              const t =
-                lenSq > 1e-12 ? Math.max(0, Math.min(1, dot(sub(rawWorld, e.a), dir) / lenSq)) : 0;
-              const proj = add(e.a, scale(dir, t));
-              const projPx = dist(view.worldToScreen(proj), screen);
-              if (projPx <= bestPx) {
-                bestPx = projPx;
-                best = { pos: proj, kind: "pointOnLine", entityId: e.id };
-              }
-            }
+            consider(projectOnSegment(rawWorld, e.a, e.b), "pointOnLine", e.id);
           } else if (e instanceof RectEntity) {
-            const corners = e.corners();
             // corners() runs bl, br, tr, tl — so edge i spans the same sides
             // RectEntity.snapPoints names mid_b, mid_r, mid_t, mid_l.
-            const edgeKeys = ["mid_b", "mid_r", "mid_t", "mid_l"] as const;
+            const c = e.corners();
             for (let i = 0; i < 4; i++) {
-              const ca = corners[i];
-              const cb = corners[(i + 1) % 4];
-              const dWorld = distToSegment(rawWorld, ca, cb);
-              if (dWorld * view.scale <= this.pixelTolerance) {
-                const dir = sub(cb, ca);
-                const lenSq = dot(dir, dir);
-                const t =
-                  lenSq > 1e-12 ? Math.max(0, Math.min(1, dot(sub(rawWorld, ca), dir) / lenSq)) : 0;
-                const proj = add(ca, scale(dir, t));
-                const projPx = dist(view.worldToScreen(proj), screen);
-                if (projPx <= bestPx) {
-                  bestPx = projPx;
-                  best = { pos: proj, kind: "pointOnLine", entityId: e.id, edgeKey: edgeKeys[i] };
-                }
-              }
+              const pos = projectOnSegment(rawWorld, c[i], c[(i + 1) % 4]);
+              consider(pos, "pointOnLine", e.id, RECT_EDGE_KEYS[i]);
+            }
+          } else if (e instanceof PolylineEntity) {
+            // Keyed by the segment's START VERTEX id — what
+            // `segmentByStartVertexId` resolves, and what survives a vertex
+            // insert. `intersect.ts` keys its polyline segments the same way.
+            for (let i = 0; i < e.segmentCount(); i++) {
+              const [a, b] = e.segment(i);
+              consider(projectOnSegment(rawWorld, a, b), "pointOnLine", e.id, e.vertexIds[i]);
+            }
+          } else if (e instanceof CircleEntity) {
+            const pos = projectOnRim(rawWorld, e.center, e.radius);
+            if (pos) consider(pos, "nearest", e.id);
+          } else if (e instanceof ArcEntity) {
+            const pos = projectOnRim(rawWorld, e.center, e.radius, e);
+            if (pos) consider(pos, "nearest", e.id);
+          } else if (e instanceof BezierEntity) {
+            // Flattened, as intersect.ts already flattens it for crossings.
+            const pts = flattenBezier(e.p0, e.p1, e.p2, e.p3, BEZIER_SNAP_TOLERANCE_MM);
+            for (let i = 0; i < pts.length - 1; i++) {
+              consider(projectOnSegment(rawWorld, pts[i], pts[i + 1]), "nearest", e.id);
             }
           }
         }
 
         if (doc.stockRect && !doc.isRotary) {
           const r = doc.stockRect;
-          const bl = { x: r.x, y: r.y };
-          const br = { x: r.x + r.width, y: r.y };
-          const tr = { x: r.x + r.width, y: r.y + r.height };
-          const tl = { x: r.x, y: r.y + r.height };
-          const corners = [bl, br, tr, tl];
-          const edgeKeys = ["mid_b", "mid_r", "mid_t", "mid_l"] as const;
+          const c = [
+            { x: r.x, y: r.y },
+            { x: r.x + r.width, y: r.y },
+            { x: r.x + r.width, y: r.y + r.height },
+            { x: r.x, y: r.y + r.height },
+          ];
           for (let i = 0; i < 4; i++) {
-            const ca = corners[i];
-            const cb = corners[(i + 1) % 4];
-            const dWorld = distToSegment(rawWorld, ca, cb);
-            if (dWorld * view.scale <= this.pixelTolerance) {
-              const dir = sub(cb, ca);
-              const lenSq = dot(dir, dir);
-              const t =
-                lenSq > 1e-12 ? Math.max(0, Math.min(1, dot(sub(rawWorld, ca), dir) / lenSq)) : 0;
-              const proj = add(ca, scale(dir, t));
-              const projPx = dist(view.worldToScreen(proj), screen);
-              if (projPx <= bestPx) {
-                bestPx = projPx;
-                best = {
-                  pos: proj,
-                  kind: "pointOnLine",
-                  entityId: STOCK_ENTITY_ID,
-                  edgeKey: edgeKeys[i],
-                };
-              }
-            }
+            const pos = projectOnSegment(rawWorld, c[i], c[(i + 1) % 4]);
+            consider(pos, "pointOnLine", STOCK_ENTITY_ID, RECT_EDGE_KEYS[i]);
           }
         }
       }

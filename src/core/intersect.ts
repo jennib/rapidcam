@@ -17,6 +17,7 @@ import type {
   BezierEntity,
   EntityId,
 } from "../model/entities";
+import { RECT_EDGE_KEYS } from "../model/entities";
 import {
   segSegIntersect,
   segCircleIntersect,
@@ -63,12 +64,7 @@ function primitives(e: Entity): Prims {
       // which is exactly the order RECT_EDGE_CORNERS names them in.
       const c = (e as RectEntity).corners();
       return {
-        segs: [
-          { a: c[0], b: c[1], ref: "mid_b" },
-          { a: c[1], b: c[2], ref: "mid_r" },
-          { a: c[2], b: c[3], ref: "mid_t" },
-          { a: c[3], b: c[0], ref: "mid_l" },
-        ],
+        segs: RECT_EDGE_KEYS.map((ref, i) => ({ a: c[i], b: c[(i + 1) % 4], ref })),
         circs: [],
       };
     }
