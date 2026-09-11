@@ -50,6 +50,7 @@ import { uniqueId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
 import { explodeSelected } from "../tools/explodeCommand";
+import { BOOLEAN_LABELS, type BooleanOp, booleanSelected } from "../tools/booleanCommand";
 import { joinSelected } from "../tools/joinCommand";
 import { openBlockLibraryDialog } from "../ui/blockLibraryDialog";
 import { openGeneratorDialog } from "../ui/generatorDialog";
@@ -417,6 +418,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     why: () => "Select two or more lines or arcs to join.",
     run: (ctx) => attempt(ctx, () => joinSelected(ctx.doc).why),
   },
+  ...booleanCommands(),
   {
     id: "explode",
     label: "Explode",
@@ -733,6 +735,37 @@ export const EDIT_COMMANDS: EditCommand[] = [
 ];
 
 /**
+ * Union / Subtract / Intersect, from one builder.
+ *
+ * Three rows differing only in the op and its caption. Written out separately
+ * they drift — the middle one ends up running the wrong operation, which is
+ * exactly the failure `centerCommands` below was built to avoid.
+ *
+ * `enabled` asks only for two selected entities. Anything subtler — nothing
+ * CLOSED in the selection, shapes that do not overlap, a subtraction that
+ * cancels out — is a real geometric answer and `booleanSelected` gives it in
+ * words, the way `joinSelected` does.
+ */
+function booleanCommands(): EditCommand[] {
+  const captions: Record<BooleanOp, string> = {
+    union: "Union",
+    // Names the rule rather than leaving it to be discovered: the shape BEHIND
+    // survives, which is Illustrator's "Minus Front" and the order the Design
+    // Tree already shows.
+    subtract: "Subtract (front from back)",
+    intersect: "Intersect",
+  };
+  return (Object.keys(captions) as BooleanOp[]).map((op) => ({
+    id: `boolean-${op}`,
+    label: captions[op],
+    visible: hasSelection,
+    enabled: (ctx: CommandContext) => ctx.doc.selected.length >= 2,
+    why: () => `Select two or more closed shapes to ${BOOLEAN_LABELS[op].toLowerCase()}.`,
+    run: (ctx: CommandContext) => attempt(ctx, () => booleanSelected(ctx.doc, op).why),
+  }));
+}
+
+/**
  * Centre the selection inside the largest selected shape, per axis.
  *
  * Three rows from one builder: they differ only in the axis and the wording of
@@ -818,6 +851,9 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   "delete",
   "join",
   "explode",
+  "boolean-union",
+  "boolean-subtract",
+  "boolean-intersect",
   "make-block",
   "edit-block",
   "remove-from-block",
@@ -843,6 +879,9 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   "delete",
   "join",
   "explode",
+  "boolean-union",
+  "boolean-subtract",
+  "boolean-intersect",
   "make-block",
   "edit-block",
   "remove-from-block",
