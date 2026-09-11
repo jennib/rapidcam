@@ -28,6 +28,7 @@ import {
   LineEntity,
   CircleEntity,
   EllipseEntity,
+  PolyBezierEntity,
   RectEntity,
   PolylineEntity,
   ArcEntity,
@@ -83,6 +84,34 @@ export function exportDxf(doc: CADDocument): DxfExportResult {
   // tan(θ/4) of the segment's included angle, positive CCW. It is how a
   // polyline carries an arc, and what lets a rounded rectangle export as one
   // closed profile rather than as a tessellated approximation of itself.
+  /**
+   * One cubic as a SPLINE — a cubic Bezier is exactly a degree-3 NURBS with
+   * clamped knots.
+   *
+   * Shared by the single bezier and by every segment of a polybezier, so the
+   * two cannot come to disagree about the knot vector.
+   */
+  const cubicSpline = (
+    p0: { x: number; y: number },
+    p1: { x: number; y: number },
+    p2: { x: number; y: number },
+    p3: { x: number; y: number },
+    layer: string,
+  ) => {
+    tag(0, "SPLINE");
+    tag(8, layer);
+    tag(70, 8); // planar
+    tag(71, 3);
+    tag(72, 8);
+    tag(73, 4);
+    tag(74, 0);
+    for (const k of [0, 0, 0, 0, 1, 1, 1, 1]) tag(40, k);
+    for (const q of [p0, p1, p2, p3]) {
+      tag(10, nv(q.x));
+      tag(20, nv(q.y));
+    }
+  };
+
   const lwpolyline = (
     pts: { x: number; y: number; bulge?: number }[],
     closed: boolean,
@@ -186,18 +215,19 @@ export function exportDxf(doc: CADDocument): DxfExportResult {
     } else if (e instanceof PolylineEntity) {
       if (e.points.length >= 2) lwpolyline(e.outlinePoints(), e.closed, layer);
     } else if (e instanceof BezierEntity) {
-      // A cubic Bézier is exactly a degree-3 NURBS with clamped knots.
-      tag(0, "SPLINE");
-      tag(8, layer);
-      tag(70, 8); // planar
-      tag(71, 3);
-      tag(72, 8);
-      tag(73, 4);
-      tag(74, 0);
-      for (const k of [0, 0, 0, 0, 1, 1, 1, 1]) tag(40, k);
-      for (const p of [e.p0, e.p1, e.p2, e.p3]) {
-        tag(10, nv(p.x));
-        tag(20, nv(p.y));
+      cubicSpline(e.p0, e.p1, e.p2, e.p3, layer);
+    } else if (e instanceof PolyBezierEntity) {
+      // ONE SPLINE PER SEGMENT, not one spline for the chain.
+      //
+      // A chain of cubics IS expressible as a single higher-knot-count NURBS,
+      // but building that knot vector by hand is a subtle thing to get wrong in
+      // a way that only shows up in someone else's CAD. Per-segment splines are
+      // exact, and DXF has no way to say "these are one object" anyway short of
+      // a block. The geometry survives; only the grouping does not, and the
+      // .rcam file is what carries that.
+      for (let i = 0; i < e.segmentCount(); i++) {
+        const s = e.segment(i);
+        if (s) cubicSpline(s[0], s[1], s[2], s[3], layer);
       }
     } else if (e instanceof TextEntity) {
       if (!e.text) continue;

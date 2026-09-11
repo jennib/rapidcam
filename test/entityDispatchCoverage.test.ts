@@ -8,6 +8,7 @@ import {
   BezierEntity,
   CircleEntity,
   EllipseEntity,
+  PolyBezierEntity,
   ENTITY_TYPES,
   type Entity,
   type EntityType,
@@ -18,6 +19,7 @@ import {
   RectEntity,
   TextEntity,
 } from "../src/model/entities";
+import { bezierNode } from "../src/model/polyBezier";
 import { describeEntity } from "../src/ui/designTree";
 import { renderThumbnailSvg } from "../src/ui/entityThumbnail";
 import { Renderer } from "../src/view/renderer";
@@ -69,6 +71,15 @@ function specimen(type: EntityType): Entity {
   switch (type) {
     case "line":
       return new LineEntity({ x: 10, y: 10 }, { x: 60, y: 40 });
+    case "polybezier": {
+      // A real S-bend: handles pulled out, so it draws as a curve rather than
+      // as two coincident points that would satisfy an "is anything drawn" test.
+      const a = bezierNode("a", { x: 10, y: 20 });
+      const bb = bezierNode("b", { x: 60, y: 50 });
+      a.outH = { x: 35, y: 55 };
+      bb.inH = { x: 40, y: 10 };
+      return new PolyBezierEntity([a, bb], false);
+    }
     case "ellipse":
       // Rotated on purpose: an unrotated ellipse would pass a renderer that
       // ignored `angle` and drew an axis-aligned one.

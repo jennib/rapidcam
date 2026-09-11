@@ -9,6 +9,7 @@ import {
   LineEntity,
   CircleEntity,
   EllipseEntity,
+  PolyBezierEntity,
   RectEntity,
   PolylineEntity,
   ArcEntity,
@@ -191,6 +192,13 @@ function openSegOf(e: Entity): OpenSeg | null {
   }
   if (e instanceof PolylineEntity && !e.closed && e.points.length >= 2) {
     const pts = e.outlinePoints();
+    return { id: e.id, a: pts[0], b: pts[pts.length - 1], pts };
+  }
+  if (e instanceof PolyBezierEntity && !e.closed && e.segmentCount() >= 1) {
+    // An OPEN chain is an open curve like any other: it can join a line or an
+    // arc at its ends to close a ring. A CLOSED one is already a loop and is
+    // collected above, not here.
+    const pts = e.outlinePoints(0.1);
     return { id: e.id, a: pts[0], b: pts[pts.length - 1], pts };
   }
   return null;
@@ -546,6 +554,12 @@ export function collectClosedLoops(entities: Iterable<Entity>): RegionLoop[] {
         }),
         ids: [e.id],
       });
+    } else if (e instanceof PolyBezierEntity && e.closed && e.segmentCount() >= 2) {
+      // A closed chain is a boundary on its own. `segmentCount() >= 2` is just
+      // "has any segment at all" here — a closed chain of n nodes has n
+      // segments and needs two nodes to have any (see `bezierSegmentCount`), so
+      // there is no such thing as a one-segment closed chain to exclude.
+      loops.push({ verts: e.outlinePoints(), ids: [e.id] });
     } else if (e instanceof EllipseEntity) {
       // An ellipse is always a closed loop, so it goes straight in — via its own
       // `outlinePoints`, the one tessellation the canvas, the boolean ops and

@@ -4,8 +4,13 @@
  * `BezierEntity` is exactly one cubic, and `tangent` covers only line+circle/arc
  * and circle/arc pairs — so a freehand curve had to be drawn segment by
  * segment, each an independent entity, kinking at every seam with nothing able
- * to hold the tangents in line (#248). An imported SVG path arrived the same
- * way: one `BezierEntity` per cubic.
+ * to hold the tangents in line (#248).
+ *
+ * SVG import STILL produces one `BezierEntity` per cubic — folding a run of
+ * `C` commands into one chain means restructuring `parsePath` around its
+ * polyline-run machinery, which deserves its own review. Export already writes
+ * a chain as a single `<path>`, so a round trip keeps the geometry exactly and
+ * loses only the grouping. Noted here rather than left to be discovered.
  *
  * ## Shape
  *
@@ -197,6 +202,89 @@ export function parseNodeKey(key: string): { id: string; part: "pos" | "in" | "o
   if (body.endsWith(".in")) return { id: body.slice(0, -3), part: "in" };
   if (body.endsWith(".out")) return { id: body.slice(0, -4), part: "out" };
   return body ? { id: body, part: "pos" } : null;
+}
+
+/**
+ * Fraction of the distance to a neighbouring knot that a freshly-smoothed
+ * handle reaches. A third is the value a cubic needs to approximate a circular
+ * arc, and it is what Inkscape's "make node smooth" and every
+ * curve-through-points fit use.
+ */
+const AUTO_HANDLE_FRACTION = 1 / 3;
+
+/**
+ * Make node `i` smooth, pulling its handles OUT if they have nowhere to point.
+ *
+ * `reflowSmooth` is the wrong tool for this: it keeps the OPPOSITE handle's own
+ * length, and a corner node's handles are both tucked on the knot at length
+ * zero — so flipping `smooth` on a corner reflowed zero onto zero and changed
+ * nothing at all. A chain drawn with plain clicks could never be curved
+ * afterwards, because a handle hidden under its knot cannot be grabbed either.
+ * Found by driving the app, not by reading this file.
+ *
+ * So each handle KEEPS the length it has and is GIVEN one if it has none. The
+ * direction comes from whichever handle is already pulled out — respecting a
+ * shape someone has set by hand — and only when neither is, from the chord
+ * between the two NEIGHBOURING knots, which is the tangent a smooth curve
+ * through three points has. A supplied length is {@link AUTO_HANDLE_FRACTION}
+ * of the gap to that side's neighbour, taken per side so an uneven chain does
+ * not get a handle longer than its own segment.
+ *
+ * An END node of an open chain has one neighbour, so the chord degenerates to
+ * the single segment it does have; both handles lie along it. The unused one
+ * costs nothing and is there the moment the chain is closed or extended.
+ */
+export function smoothNode(nodes: BezierNode[], closed: boolean, i: number): void {
+  const n = nodes[i];
+  if (!n) return;
+  n.smooth = true;
+
+  const inLen = dist(n.inH, n.pos);
+  const outLen = dist(n.outH, n.pos);
+  const count = nodes.length;
+  const prev = i > 0 ? nodes[i - 1] : closed ? nodes[count - 1] : undefined;
+  const next = i < count - 1 ? nodes[i + 1] : closed ? nodes[0] : undefined;
+
+  // The forward tangent, as a unit vector: the way `outH` points.
+  let ux: number;
+  let uy: number;
+  if (outLen >= HANDLE_EPS) {
+    ux = (n.outH.x - n.pos.x) / outLen;
+    uy = (n.outH.y - n.pos.y) / outLen;
+  } else if (inLen >= HANDLE_EPS) {
+    ux = (n.pos.x - n.inH.x) / inLen;
+    uy = (n.pos.y - n.inH.y) / inLen;
+  } else {
+    if (!prev && !next) return; // a lone node has no direction to take
+    const from = prev?.pos ?? n.pos;
+    const to = next?.pos ?? n.pos;
+    const d = dist(from, to);
+    if (d < HANDLE_EPS) return; // neighbours on top of each other: no direction
+    ux = (to.x - from.x) / d;
+    uy = (to.y - from.y) / d;
+  }
+
+  const backReach = (prev ? dist(n.pos, prev.pos) : dist(n.pos, next?.pos ?? n.pos)) * AUTO_HANDLE_FRACTION;
+  const fwdReach = (next ? dist(n.pos, next.pos) : dist(n.pos, prev?.pos ?? n.pos)) * AUTO_HANDLE_FRACTION;
+  const back = inLen >= HANDLE_EPS ? inLen : backReach;
+  const fwd = outLen >= HANDLE_EPS ? outLen : fwdReach;
+  n.inH = { x: n.pos.x - ux * back, y: n.pos.y - uy * back };
+  n.outH = { x: n.pos.x + ux * fwd, y: n.pos.y + uy * fwd };
+}
+
+/**
+ * Make node `i` a corner, pulling its handles back onto the knot.
+ *
+ * The mirror of {@link smoothNode}, and it has to retract rather than just
+ * clear the flag: a node whose handles stay where a smooth pull put them still
+ * draws a curve, so "corner" would leave the joint visibly rounded.
+ */
+export function cornerNode(nodes: BezierNode[], i: number): void {
+  const n = nodes[i];
+  if (!n) return;
+  n.smooth = false;
+  n.inH = clone(n.pos);
+  n.outH = clone(n.pos);
 }
 
 /** Reverse the chain in place, swapping each node's handles with it. */

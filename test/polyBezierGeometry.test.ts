@@ -8,16 +8,20 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { distToSegment } from "../src/core/geom";
+import { dist } from "../src/core/vec2";
 import {
   bezierChainBounds,
   bezierNode,
   bezierSegment,
   bezierSegmentCount,
+  cornerNode,
   distToBezierChain,
   flattenBezierChain,
   parseNodeKey,
   reflowSmooth,
   reverseNodes,
+  smoothNode,
   translateNode,
   type BezierNode,
 } from "../src/model/polyBezier";
@@ -201,6 +205,118 @@ describe("structural edits", () => {
       expect(after[i].x).toBeCloseTo(before[i].x, 6);
       expect(after[i].y).toBeCloseTo(before[i].y, 6);
     }
+  });
+});
+
+describe("making a node smooth pulls handles OUT when there are none", () => {
+  /** A, B, C in a straight row 100 apart, every handle tucked on its knot. */
+  const row = (): BezierNode[] => [
+    bezierNode("a", { x: 0, y: 0 }, false),
+    bezierNode("b", { x: 100, y: 0 }, false),
+    bezierNode("c", { x: 200, y: 0 }, false),
+  ];
+
+  it("gives a CORNER node handles it did not have", () => {
+    // The bug this exists for: flipping `smooth` and calling `reflowSmooth`
+    // mirrors a zero-length handle onto a zero-length handle, so a chain drawn
+    // with plain clicks could never be curved — and its handles cannot be
+    // dragged out either, because they sit under the knot where the grip
+    // hit-test finds the knot first. Found by driving the app.
+    const ns = row();
+    smoothNode(ns, false, 1);
+    expect(ns[1].smooth).toBe(true);
+    expect(dist(ns[1].inH, ns[1].pos)).toBeGreaterThan(1);
+    expect(dist(ns[1].outH, ns[1].pos)).toBeGreaterThan(1);
+  });
+
+  it("points them along the chord between the NEIGHBOURS", () => {
+    // A smooth curve through three points leaves the middle one parallel to the
+    // line joining the outer two. Here that is the +X axis.
+    const ns = row();
+    ns[0].pos = { x: 0, y: 40 };
+    ns[2].pos = { x: 200, y: 40 }; // both neighbours raised: chord still +X
+    smoothNode(ns, false, 1);
+    expect(ns[1].outH.y).toBeCloseTo(ns[1].pos.y, 9);
+    expect(ns[1].outH.x).toBeGreaterThan(ns[1].pos.x);
+    expect(ns[1].inH.x).toBeLessThan(ns[1].pos.x);
+  });
+
+  it("reaches a third of the way to each neighbour, per side", () => {
+    const ns = row();
+    ns[2].pos = { x: 400, y: 0 }; // the forward gap is now 300, the back one 100
+    smoothNode(ns, false, 1);
+    expect(dist(ns[1].inH, ns[1].pos)).toBeCloseTo(100 / 3, 6);
+    expect(dist(ns[1].outH, ns[1].pos)).toBeCloseTo(300 / 3, 6);
+  });
+
+  it("leaves a handle that IS pulled out alone, and just reflows it", () => {
+    // Re-smoothing a node someone has already shaped must not throw their
+    // handle away and replace it with the automatic one.
+    const ns = row();
+    ns[1].outH = { x: 140, y: 60 };
+    smoothNode(ns, false, 1);
+    expect(ns[1].outH).toEqual({ x: 140, y: 60 });
+    expect(ns[1].inH.x).toBeLessThan(100); // mirrored, not auto-placed
+  });
+
+  it("handles an END node of an open chain, which has one neighbour", () => {
+    const ns = row();
+    smoothNode(ns, false, 0);
+    expect(dist(ns[0].outH, ns[0].pos)).toBeCloseTo(100 / 3, 6);
+    expect(Number.isFinite(ns[0].inH.x)).toBe(true);
+  });
+
+  it("uses the wrap-around neighbours on a CLOSED chain", () => {
+    // Node 0's "previous" is the last node. Without the wrap it would be
+    // treated as an end and lean the wrong way.
+    const ns = row();
+    smoothNode(ns, true, 0);
+    expect(dist(ns[0].inH, ns[0].pos)).toBeCloseTo(200 / 3, 6); // gap back to "c"
+    expect(dist(ns[0].outH, ns[0].pos)).toBeCloseTo(100 / 3, 6);
+  });
+
+  it("survives neighbours sitting on top of each other", () => {
+    const ns = [
+      bezierNode("a", { x: 50, y: 0 }, false),
+      bezierNode("b", { x: 100, y: 0 }, false),
+      bezierNode("c", { x: 50, y: 0 }, false),
+    ];
+    smoothNode(ns, false, 1);
+    expect(Number.isFinite(ns[1].inH.x) && Number.isFinite(ns[1].outH.y)).toBe(true);
+  });
+
+  it("cornerNode retracts the handles, not just the flag", () => {
+    // Clearing `smooth` alone leaves the joint visibly rounded — the curve is
+    // drawn from the handles, which do not care about the flag.
+    const ns = row();
+    smoothNode(ns, false, 1);
+    cornerNode(ns, 1);
+    expect(ns[1].smooth).toBe(false);
+    expect(ns[1].inH).toEqual(ns[1].pos);
+    expect(ns[1].outH).toEqual(ns[1].pos);
+  });
+
+  it("actually rounds the corner, measured on the flattened outline", () => {
+    // The claim the whole function exists for, checked on geometry rather than
+    // on handle coordinates. An L of three corner nodes flattens to the two
+    // straight legs exactly; smoothing the elbow must lift the curve off them.
+    const ns = [
+      bezierNode("a", { x: 0, y: 0 }, false),
+      bezierNode("b", { x: 100, y: 0 }, false),
+      bezierNode("c", { x: 100, y: 200 }, false),
+    ];
+    /** How far `p` sits from the sharp L itself. */
+    const offL = (p: { x: number; y: number }) =>
+      Math.min(
+        distToSegment(p, { x: 0, y: 0 }, { x: 100, y: 0 }),
+        distToSegment(p, { x: 100, y: 0 }, { x: 100, y: 200 }),
+      );
+    const before = flattenBezierChain(ns, false, 0.05);
+    expect(Math.max(...before.map(offL))).toBeLessThan(1e-6);
+
+    smoothNode(ns, false, 1);
+    const after = flattenBezierChain(ns, false, 0.05);
+    expect(Math.max(...after.map(offL))).toBeGreaterThan(5);
   });
 });
 

@@ -8,7 +8,9 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { BezierEntity } from "../src/model/entities";
+import { BezierEntity, PointEntity } from "../src/model/entities";
+import { makeConstraint } from "../src/model/constraints";
+import { solve } from "../src/solver/solver";
 import { CADDocument } from "../src/model/document";
 import { BezierTool } from "../src/tools/bezierTool";
 import type { ToolContext } from "../src/tools/tool";
@@ -148,5 +150,43 @@ describe("BezierTool — Type to Draw on the chord", () => {
     // A control arm has no dimension worth typing, so the count never grew.
     expect(h.opens, "a handle opened a field — see the bezierTool header").toBe(1);
     expect(beziersOf(doc)).toHaveLength(1);
+  });
+});
+
+describe("a bezier's handles ARE part of the constraint system", () => {
+  it("solves a coincident anchored to p1", () => {
+    // The entity comment, the format guide and the schema all used to say the
+    // handles were "drag-only" and "never constraint targets". They are not:
+    // `dofPoints()` returns all four, so `pickablePoints()` offers p1 to
+    // Ctrl+click and the solver has variables for it. Nothing enforced the
+    // claim, and three copies of it said so for as long as it was written down.
+    //
+    // The distinction matters now that PolyBezierEntity has handles that really
+    // are drag-only — it keeps them OUT of dofPoints to get there, which is a
+    // different shape of type, not the same one described loosely.
+    const doc = new CADDocument({ width: 300, height: 300 });
+    const b = new BezierEntity(
+      { x: 0, y: 0 },
+      { x: 30, y: 40 },
+      { x: 70, y: -40 },
+      { x: 100, y: 0 },
+    );
+    const p = new PointEntity({ x: 10, y: 90 });
+    doc.add(b);
+    doc.add(p);
+    expect(b.pickablePoints().map((x) => x.key)).toContain("p1");
+
+    doc.addConstraint(
+      makeConstraint("coincident", {
+        points: [
+          { entityId: b.id, key: "p1" },
+          { entityId: p.id, key: "p" },
+        ],
+      }),
+    );
+    solve(doc);
+    // They meet: the handle moved off (30,40) and the point off (10,90).
+    expect(Math.hypot(b.p1.x - p.pos.x, b.p1.y - p.pos.y)).toBeLessThan(1e-4);
+    expect(Math.hypot(b.p1.x - 30, b.p1.y - 40)).toBeGreaterThan(1);
   });
 });

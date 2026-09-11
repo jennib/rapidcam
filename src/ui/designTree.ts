@@ -35,6 +35,7 @@ import {
   type ArcEntity,
   type CircleEntity,
   type EllipseEntity,
+  type PolyBezierEntity,
   type Entity,
   type LineEntity,
   type PointEntity,
@@ -1172,6 +1173,13 @@ export function describeEntity(e: Entity, unit: "mm" | "in" = "mm"): string {
       return `Circle ⌀${len((e as CircleEntity).radius * 2)}`;
     case "arc":
       return `Arc R${len((e as ArcEntity).radius)}`;
+    case "polybezier": {
+      const pb = e as PolyBezierEntity;
+      const segs = pb.segmentCount();
+      // Segments, not nodes: it is what the shape has, and it stays right for a
+      // closed chain, which has one more segment than it has nodes.
+      return `${pb.closed ? "Closed" : "Open"} curve (${segs} segment${segs === 1 ? "" : "s"})`;
+    }
     case "ellipse": {
       // Diameters, matching the Circle row above and the properties panel: a
       // machinist reads a hole across, not from the middle.
