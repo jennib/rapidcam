@@ -77,6 +77,7 @@ import {
   selectionSnapPositions,
 } from "./tools/selectTool";
 import { createTools, TOOL_HINTS, TOOL_SHORTCUTS } from "./tools/shortcuts";
+import { zoomToSelectionBounds } from "./core/transform";
 import {
   ToolManager,
   type ToolPointerEvent,
@@ -437,6 +438,8 @@ export class App {
       },
       view: {
         onFit: () => this.fitView(),
+        onZoomSelection: () => this.fitSelection(),
+        hasSelection: () => this.doc.selected.length > 0,
         onToggle3D: () => this.toggle3DPreview(dom.canvasHost, dom.webglHost, dom.splitDivider),
         is3DVisible: () => this.preview3DVisible || this.laserPreviewVisible,
         previewLabel: () => (this.doc.isLaser ? "Laser Preview" : "3D Preview"),
@@ -1227,6 +1230,7 @@ export class App {
       regenerateStalePatterns: () => this.doRegeneratePatterns(),
       deleteSelection: () => void this.deleteSelected(),
       fitView: () => this.fitView(),
+      fitSelection: () => this.fitSelection(),
       previewSink: this.generatorPreviewSink,
     };
   }
@@ -1294,6 +1298,23 @@ export class App {
     };
     const gb = this.doc.bounds();
     const b = gb ? unionBounds(wa, gb) : wa;
+    this.view.fit(b, 48);
+    this.requestRender();
+  }
+
+  /**
+   * Zoom to the selected geometry alone (#247).
+   *
+   * `fitView` deliberately fits the work area UNION everything, so a 5mm detail
+   * on a 1200mm sheet could only be reached by scroll-wheeling to it.
+   *
+   * The padding that keeps a point or a perfectly horizontal line from pinning
+   * the scale to MAX_SCALE lives in `zoomToSelectionBounds`, where a test can
+   * reach it without a DOM.
+   */
+  private fitSelection(): void {
+    const b = zoomToSelectionBounds(this.doc.selected);
+    if (!b) return;
     this.view.fit(b, 48);
     this.requestRender();
   }

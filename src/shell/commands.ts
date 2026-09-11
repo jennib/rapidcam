@@ -114,6 +114,15 @@ export interface CommandContext {
   deleteSelection(): void;
 
   fitView(): void;
+  /**
+   * Zoom to the selected geometry alone.
+   *
+   * Separate from {@link fitView} on purpose. A single key that fits the
+   * selection when there is one and everything when there is not would be one
+   * fewer binding and one more control whose meaning depends on state — and
+   * "why did that zoom somewhere else" is a worse failure than an extra row.
+   */
+  fitSelection(): void;
 
   /**
    * The dialog preview ghost, which the renderer owns. `hiddenIds` names the
@@ -699,6 +708,28 @@ export const EDIT_COMMANDS: EditCommand[] = [
     label: "Fit View",
     run: (ctx) => ctx.fitView(),
   },
+  {
+    id: "zoom-selection",
+    label: "Zoom to Selection",
+    // `z` is free: every single letter the tool palette claims is in
+    // TOOL_SHORTCUTS, and `x` is the construction toggle. Ctrl+Z is undo, which
+    // is a different chord. AutoCAD spells this ZOOM → Object; the mnemonic
+    // survives the abbreviation.
+    bindings: [{ key: "z" }],
+    // Both, and they answer different questions. A CONTEXT menu popped over
+    // empty space hides the row — a column of greyed rows is not a menu. The
+    // Edit and View menus show it greyed, because a top-level menu lists what
+    // the app can do. `test/editCommands.test.ts` pins the distinction and
+    // caught this row offering itself over empty space.
+    visible: (ctx) => ctx.doc.selected.length > 0,
+    enabled: (ctx) => ctx.doc.selected.length > 0,
+    // Short on purpose: the status bar carries cursor, zoom, solve state, this
+    // message AND the active tool's hint on one row, and Select's hint is the
+    // longest in the app. The first draft ran to 52 characters and wrapped the
+    // bar to two lines — the same trap the offset refusals hit.
+    why: () => "Select something to zoom to.",
+    run: (ctx) => ctx.fitSelection(),
+  },
 ];
 
 /**
@@ -831,6 +862,7 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   SEP,
   "regenerate-patterns",
   "fit-view",
+  "zoom-selection",
 ];
 
 /** Commands that no menu offers — keyboard only. Derived, never typed. */

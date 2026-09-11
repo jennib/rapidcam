@@ -1,5 +1,8 @@
 export interface ViewMenuCallbacks {
   onFit: () => void;
+  /** Zoom to the selection; `hasSelection` decides whether the row is live. */
+  onZoomSelection: () => void;
+  hasSelection: () => boolean;
   onToggle3D: () => void;
   is3DVisible: () => boolean;
   /** Menu label for the preview toggle — varies by machine (3D mill vs laser). */
@@ -70,6 +73,17 @@ export class ViewMenu {
       this.close();
       this.cb.onFit();
     });
+    // Greyed, not hidden, when nothing is selected — the same rule the Edit
+    // menu applies, so a command that exists does not vanish and reappear.
+    this.item(
+      "Zoom to Selection",
+      "Z",
+      () => {
+        this.close();
+        this.cb.onZoomSelection();
+      },
+      !this.cb.hasSelection(),
+    );
     this.separator();
     const dimsOn = this.cb.areDimensionsVisible();
     this.item(`${dimsOn ? "✓ " : "   "}Dimensions`, "", () => {
@@ -107,9 +121,11 @@ export class ViewMenu {
     this.dropdown.appendChild(div);
   }
 
-  private item(text: string, shortcut: string, onClick: () => void): void {
+  private item(text: string, shortcut: string, onClick: () => void, disabled = false): void {
     const div = document.createElement("div");
-    div.className = "fmenu-item";
+    // Same class the Edit menu uses for a greyed row, so one disabled style
+    // covers both menus rather than two that drift apart.
+    div.className = disabled ? "fmenu-item disabled" : "fmenu-item";
     const label = document.createElement("span");
     label.textContent = text;
     div.appendChild(label);
@@ -119,7 +135,7 @@ export class ViewMenu {
       kbd.textContent = shortcut;
       div.appendChild(kbd);
     }
-    div.addEventListener("click", onClick);
+    if (!disabled) div.addEventListener("click", onClick);
     this.dropdown.appendChild(div);
   }
 }

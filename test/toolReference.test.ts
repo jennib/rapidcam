@@ -85,6 +85,7 @@ describe("the tool reference table matches the tools themselves", () => {
       "polyline",
       "polygon",
       "bezier",
+      "point",
       "text",
       "dimension",
       "measure",

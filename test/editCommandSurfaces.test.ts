@@ -54,6 +54,7 @@ function testContext(doc = new CADDocument({ width: 200, height: 200 })): Comman
     regenerateStalePatterns: () => {},
     deleteSelection: () => {},
     fitView: () => {},
+    fitSelection: () => {},
     previewSink: () => {},
   };
   return ctx;
@@ -249,6 +250,7 @@ describe("shortcut overlay — as it stands", () => {
       ["Ctrl+J / Ctrl+Shift+J", "Join / explode"],
       ["Ctrl+Shift+P", "Regenerate stale patterns"],
       ["X", "Toggle construction geometry"],
+      ["Z", "Zoom to selection"],
       ["Ctrl+B", "Show / hide the design tree"],
       ["Ctrl while dragging", "Disable snapping for that move"],
       ["Shift + drag", "Marquee select, even starting over objects"],

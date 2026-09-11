@@ -59,6 +59,7 @@ import { SlotTool } from "./slotTool";
 import { PolylineTool } from "./polylineTool";
 import { PolygonTool } from "./polygonTool";
 import { BezierTool } from "./bezierTool";
+import { PointTool } from "./pointTool";
 import { TextTool } from "./textTool";
 import { DimensionTool } from "./dimensionTool";
 import { MeasureTool } from "./measureTool";
@@ -186,6 +187,17 @@ export const TOOLS: Record<string, ToolReference> = {
     key: "b",
     label: "Bezier",
     hint: "Click start and end — or type the chord — then the two curve handles",
+    typeToDraw: true,
+  },
+  // Key "g": every other letter the palette wants is taken, "p" is Polyline and
+  // "x" is the construction toggle. AutoCAD's own command is POINT, which has
+  // no single-key default either.
+  point: {
+    create: () => new PointTool(),
+    group: "drawing",
+    key: "g",
+    label: "Point",
+    hint: "Click to drop a reference point · snaps and constrains like any other · type an exact X/Y",
     typeToDraw: true,
   },
   // No key: "x" is the construction-geometry toggle (Fusion convention, see
