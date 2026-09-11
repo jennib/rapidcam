@@ -24,7 +24,7 @@ import {
   type RasterImageEntity,
   type Bounds,
 } from "../model/entities";
-import { getFont, textPath } from "../core/fontManager";
+import { getFont, layoutTextLines, textPath } from "../core/fontManager";
 import { getImageCanvas, heightfieldMeta } from "../core/imageManager";
 import {
   constraintAnchors,
@@ -875,11 +875,24 @@ export class Renderer {
         ctx.translate(sp.x, sp.y);
         ctx.rotate(-te.angle);
         // opentype path is Y-down; canvas is also Y-down (after worldToScreen) ✓
-        const otPath = textPath(font, te.text, sizePx);
-        const pathData = otPath?.toPathData(2);
-        if (pathData) {
-          const p2d = new Path2D(pathData);
-          ctx.stroke(p2d);
+        //
+        // One stroke PER LINE, placed by the shared layout (#244) — the same
+        // call `textToContours` and the ink box make. `dy` is Y-UP in the
+        // layout's frame and this context is Y-down, so it is subtracted.
+        for (const line of layoutTextLines(
+          te.fontId,
+          te.text,
+          te.sizeMM,
+          te.align,
+          te.lineSpacing,
+        )) {
+          const otPath = textPath(font, line.text, sizePx);
+          const pathData = otPath?.toPathData(2);
+          if (!pathData) continue;
+          ctx.save();
+          ctx.translate(view.toScreenLen(line.dx), -view.toScreenLen(line.dy));
+          ctx.stroke(new Path2D(pathData));
+          ctx.restore();
         }
         ctx.restore();
         return; // already stroked, skip the outer stroke() call

@@ -313,6 +313,7 @@ export function builtinContext(doc: CADDocument): StockContext {
 }
 
 import type { CAMOperation, LaserRecipe, ToolDef } from "../cam/types";
+import { DEFAULT_LINE_SPACING, type TextAlign } from "../core/fontManager";
 import {
   ArcEntity,
   BezierEntity,
@@ -1022,6 +1023,10 @@ export type EntitySnapshot = EntitySnapshotCommon &
         sizeMM: number;
         position: Vec2;
         angle: number;
+        /** Absent = "left". Line breaks are newlines inside `text`. */
+        align?: TextAlign;
+        /** Absent = DEFAULT_LINE_SPACING, as a multiple of `sizeMM`. */
+        lineSpacing?: number;
       }
     // widthExpr/heightExpr/angleExpr are LEGACY (read-only): pre-unification image
     // formulas, migrated to scalar bindings on load and never written back out.
@@ -1179,6 +1184,11 @@ export function entityToSnapshot(e: Entity): EntitySnapshot {
         sizeMM: te.sizeMM,
         position: { ...te.position },
         angle: te.angle,
+        // Both omitted at their defaults, so every text written before #244 —
+        // one line, left-aligned — re-saves byte-identical. The merge driver
+        // rests on that.
+        ...(te.align !== "left" ? { align: te.align } : {}),
+        ...(te.lineSpacing !== DEFAULT_LINE_SPACING ? { lineSpacing: te.lineSpacing } : {}),
         ...entityCommon(te),
       };
     }
@@ -1323,7 +1333,16 @@ export function entityFromSnapshot(es: EntitySnapshot, freshId?: string): Entity
       e = new BezierEntity({ ...es.p0 }, { ...es.p1 }, { ...es.p2 }, { ...es.p3 }, id);
       break;
     case "text":
-      e = new TextEntity(es.text, es.fontId, es.sizeMM, { ...es.position }, es.angle, id);
+      e = new TextEntity(
+        es.text,
+        es.fontId,
+        es.sizeMM,
+        { ...es.position },
+        es.angle,
+        id,
+        es.align ?? "left",
+        es.lineSpacing ?? DEFAULT_LINE_SPACING,
+      );
       break;
     case "image":
       e = new RasterImageEntity(

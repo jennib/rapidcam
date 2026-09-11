@@ -9,7 +9,11 @@
  * All coordinates are in document millimetres, in a Y-up world frame.
  */
 
-import { getTextInkBox } from "../core/fontManager";
+import {
+  DEFAULT_LINE_SPACING,
+  getTextInkBox,
+  type TextAlign,
+} from "../core/fontManager";
 import {
   angleInArc,
   bezierBounds,
@@ -2390,6 +2394,20 @@ export class TextEntity extends Entity {
   position: Vec2;
   angle: number;
   /**
+   * How the rows of a multi-line block line up (#244).
+   *
+   * `position` stays the anchor, and alignment says which part of line 0 it
+   * anchors: baseline-LEFT for "left", baseline-CENTRE for "center",
+   * baseline-RIGHT for "right". So every text written before this — one line,
+   * left-aligned — is unchanged.
+   */
+  align: TextAlign;
+  /**
+   * Row pitch as a multiple of `sizeMM`. See DEFAULT_LINE_SPACING for why it is
+   * a multiple of the size rather than the font's own metrics.
+   */
+  lineSpacing: number;
+  /**
    * Transient world-space reflection applied when this text is expanded to
    * contours (see textToContours). Used by double-sided machining to mirror
    * bottom-face text so it engraves backwards and reads correctly from the
@@ -2405,6 +2423,8 @@ export class TextEntity extends Entity {
     position: Vec2,
     angle = 0,
     id?: EntityId,
+    align: TextAlign = "left",
+    lineSpacing: number = DEFAULT_LINE_SPACING,
   ) {
     super(id);
     this.text = text;
@@ -2412,6 +2432,8 @@ export class TextEntity extends Entity {
     this.sizeMM = sizeMM;
     this.position = clone(position);
     this.angle = angle;
+    this.align = align;
+    this.lineSpacing = lineSpacing;
   }
 
   /**
@@ -2421,11 +2443,26 @@ export class TextEntity extends Entity {
    * 0.6-em-per-character estimate.
    */
   localBox(): Bounds {
-    const ink = getTextInkBox(this.fontId, this.text, this.sizeMM);
+    const ink = getTextInkBox(
+      this.fontId,
+      this.text,
+      this.sizeMM,
+      this.align,
+      this.lineSpacing,
+    );
     if (ink) return ink;
+    // No font loaded yet: a crude estimate, but it must still span the BLOCK.
+    // Using `text.length` across a multi-line string would have measured every
+    // row end to end as one very wide line, so the placeholder box for a short
+    // three-line sign came out wider than the work area.
+    const rows = this.text.split("\n");
+    const cols = Math.max(1, ...rows.map((r) => r.length));
+    const w = this.sizeMM * 0.6 * cols;
+    const dx = this.align === "center" ? -w / 2 : this.align === "right" ? -w : 0;
+    const drop = (rows.length - 1) * this.lineSpacing * this.sizeMM;
     return {
-      min: { x: 0, y: 0 },
-      max: { x: this.sizeMM * 0.6 * Math.max(this.text.length, 1), y: this.sizeMM * 1.2 },
+      min: { x: dx, y: -drop },
+      max: { x: dx + w, y: this.sizeMM * 1.2 },
     };
   }
 
@@ -2538,7 +2575,16 @@ export class TextEntity extends Entity {
   }
 
   override duplicate(): TextEntity {
-    const e = new TextEntity(this.text, this.fontId, this.sizeMM, this.position, this.angle);
+    const e = new TextEntity(
+      this.text,
+      this.fontId,
+      this.sizeMM,
+      this.position,
+      this.angle,
+      undefined,
+      this.align,
+      this.lineSpacing,
+    );
     this.copyCommonTo(e);
     return e;
   }
@@ -2599,6 +2645,11 @@ export class TextEntity extends Entity {
     return [
       { key: "size", value: this.sizeMM },
       { key: "angle", value: this.angle },
+      // Bindable so a parametric sign can drive its leading from a variable.
+      // Nothing constrains it, but `freeScalarKeys` returns [] for this type so
+      // `fixUndrivenScalars` pins it unless a formula drives it — the ƒx
+      // channel costs the solver nothing. Same reasoning as a rect's `cr`.
+      { key: "lineSpacing", value: this.lineSpacing },
     ];
   }
   override setScalar(key: string, v: number): void {
@@ -2606,6 +2657,9 @@ export class TextEntity extends Entity {
     // negative one yields no contours at all (an empty toolpath, silently).
     if (key === "size") this.sizeMM = Math.max(1e-6, v);
     else if (key === "angle") this.angle = v;
+    // Guarded like the size: a zero or negative pitch stacks every row on one
+    // line, which reads as the text having vanished.
+    else if (key === "lineSpacing") this.lineSpacing = Math.max(1e-6, v);
   }
 }
 

@@ -101,7 +101,7 @@ describe("text size and angle", () => {
         .dofScalars()
         .map((s) => s.key)
         .sort(),
-    ).toEqual(["angle", "size"]);
+    ).toEqual(["angle", "lineSpacing", "size"]);
 
     t.setScalar("size", 25);
     expect(t.sizeMM).toBe(25);
