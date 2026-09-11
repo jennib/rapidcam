@@ -77,6 +77,22 @@ export type SnapKind =
   | "nearest";
 
 /**
+ * The four edge keys **in `corners()` order** — edge `i` runs from `corners()[i]`
+ * to `corners()[i + 1]`, and this names it.
+ *
+ * `corners()` runs bl, br, tr, tl, so the edges run bottom, right, top, left.
+ * That pairing was written out separately in `RectEntity.snapPoints`, twice in
+ * the snap engine's body-snap pass, and again in `core/intersect.ts` — four
+ * copies of one fact, each a silent off-by-one away from naming the wrong side
+ * of a part. Anything walking `corners()` should index this rather than repeat
+ * the list.
+ *
+ * (`STOCK_POINT_KEYS` in document.ts is a different shape — corners *and* edge
+ * midpoints, for the snap-point list — so it is not a fifth copy of this.)
+ */
+export const RECT_EDGE_KEYS = ["mid_b", "mid_r", "mid_t", "mid_l"] as const;
+
+/**
  * Which two corners bound each edge of a 4-corner entity. Rectangles and the
  * stock rect name their corners bl/br/tr/tl; images name theirs c0..c3.
  *
@@ -1113,7 +1129,7 @@ export class RectEntity extends Entity {
       entityId: this.id,
       key: cornerKeys[i],
     }));
-    const midKeys = ["mid_b", "mid_r", "mid_t", "mid_l"] as const;
+    const midKeys = RECT_EDGE_KEYS;
     for (let i = 0; i < 4; i++) {
       pts.push({
         pos: mid(c[i], c[(i + 1) % 4]),
