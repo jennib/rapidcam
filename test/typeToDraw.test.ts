@@ -22,6 +22,7 @@ import type { Tool, ToolContext, ToolPointerEvent } from "../src/tools/tool";
 import type { Vec2 } from "../src/core/vec2";
 
 import { LineTool } from "../src/tools/lineTool";
+import { EllipseTool } from "../src/tools/ellipseTool";
 import { PointTool } from "../src/tools/pointTool";
 import { PolylineTool } from "../src/tools/polylineTool";
 import { RectTool } from "../src/tools/rectTool";
@@ -111,6 +112,10 @@ const DRIVERS: Record<string, { tool: () => Tool; arm: (t: Tool, s: Spy) => void
   line: {
     tool: () => new LineTool(),
     arm: (t, s) => t.onPointerDown?.(evt({ x: 10, y: 10 }), s.ctx),
+  },
+  ellipse: {
+    tool: () => new EllipseTool(),
+    arm: (t, s) => t.onPointerDown?.(evt({ x: 10, y: 10 }), s.ctx), // after the centre click
   },
   point: {
     tool: () => new PointTool(),

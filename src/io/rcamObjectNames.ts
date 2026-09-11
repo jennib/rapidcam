@@ -83,6 +83,12 @@ function describeEntityJson(o: Record<string, unknown>, unit: Unit): string | nu
     }
     case "circle":
       return `Circle${name} ⌀${len(num(o.radius) === null ? null : (o.radius as number) * 2, unit)}${at(o.center, unit)}`;
+    case "ellipse": {
+      // Diameters, matching the Circle line above and the design tree — the
+      // stored fields are semi-axes, so both are doubled here.
+      const d = (v: unknown) => len(num(v) === null ? null : (v as number) * 2, unit);
+      return `Ellipse${name} ${d(o.rx)} × ${d(o.ry)}${at(o.center, unit)}`;
+    }
     case "arc":
       return `Arc${name} R${len(o.radius, unit)}${at(o.center, unit)}`;
     case "rectangle": {

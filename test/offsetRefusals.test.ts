@@ -17,6 +17,7 @@ import {
   ArcEntity,
   BezierEntity,
   CircleEntity,
+  EllipseEntity,
   ENTITY_TYPES,
   type Entity,
   type EntityType,
@@ -32,6 +33,7 @@ import { commitOffset, offsetRefusal } from "../src/tools/offsetTool";
 const BUILDERS: Record<EntityType, () => Entity> = {
   line: () => new LineEntity({ x: 0, y: 0 }, { x: 40, y: 0 }),
   circle: () => new CircleEntity({ x: 20, y: 20 }, 10),
+  ellipse: () => new EllipseEntity({ x: 20, y: 20 }, 14, 8),
   arc: () => new ArcEntity({ x: 20, y: 20 }, 10, 0, Math.PI / 2),
   polyline: () =>
     new PolylineEntity(
@@ -51,7 +53,7 @@ const BUILDERS: Record<EntityType, () => Entity> = {
 };
 
 /** Types `commitOffset` actually builds a parallel copy for. */
-const OFFSETTABLE: EntityType[] = ["line", "circle", "arc", "polyline", "rectangle"];
+const OFFSETTABLE: EntityType[] = ["line", "circle", "ellipse", "arc", "polyline", "rectangle"];
 
 function harness(entity: Entity) {
   const doc = new CADDocument({ width: 300, height: 250 });

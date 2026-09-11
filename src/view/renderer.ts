@@ -14,6 +14,7 @@ import {
   type Entity,
   type LineEntity,
   type CircleEntity,
+  type EllipseEntity,
   type RectEntity,
   type PointEntity,
   PolylineEntity,
@@ -799,6 +800,18 @@ export class Renderer {
         const c = e as CircleEntity;
         const s = view.worldToScreen(c.center);
         ctx.arc(s.x, s.y, view.toScreenLen(c.radius), 0, Math.PI * 2);
+        break;
+      }
+      case "ellipse": {
+        // `outlinePoints` rather than ctx.ellipse(): one tessellation serves the
+        // canvas, CAM, the boolean ops and hit-testing, so what is drawn and
+        // what is cut cannot drift. The tolerance is half a screen pixel in
+        // world units, as the rectangle below uses.
+        const el = e as EllipseEntity;
+        const p = el.outlinePoints(view.toWorldLen(0.5)).map((q: Vec2) => view.worldToScreen(q));
+        ctx.moveTo(p[0].x, p[0].y);
+        for (let i = 1; i < p.length; i++) ctx.lineTo(p[i].x, p[i].y);
+        ctx.closePath();
         break;
       }
       case "rectangle": {

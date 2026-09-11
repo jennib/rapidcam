@@ -27,6 +27,7 @@ export type EntityId = string;
 export type EntityType =
   | "line"
   | "circle"
+  | "ellipse"
   | "rectangle"
   | "polyline"
   | "arc"
@@ -52,6 +53,7 @@ export type EntityType =
 export const ENTITY_TYPES: Record<EntityType, true> = {
   line: true,
   circle: true,
+  ellipse: true,
   rectangle: true,
   polyline: true,
   arc: true,
@@ -572,6 +574,174 @@ export class CircleEntity extends Entity {
   }
   override setScalar(key: string, v: number): void {
     if (key === "r") this.radius = Math.abs(v);
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+/**
+ * An axis-pair ellipse: a centre, two semi-axes, and its own rotation.
+ *
+ * `rx`/`ry` are SEMI-axes — radii, not diameters — which is what both AutoCAD's
+ * ELLIPSE and SVG's `<ellipse>` mean by them, and what every file this imports
+ * from carries. The properties panel says "Rx"/"Ry" for the same reason.
+ *
+ * `angle` is on the ENTITY rather than being baked into tessellated points, and
+ * that is the whole reason this type exists rather than a 64-gon: without it
+ * `applyRotate` would have to flatten the ellipse to a polyline the first time
+ * anyone turned it, which is exactly the lossy round-trip #243 was filed about.
+ * Text and images carry their orientation the same way.
+ *
+ * **No arc form.** A partial ellipse would need a start/end parameter and a
+ * sweep, and every consumer that treats this as a closed loop — CAM, the
+ * boolean ops, region detection — would need an open branch. DXF's ELLIPSE does
+ * carry a sweep; the importer tessellates those to a polyline as it always has,
+ * and only a full ellipse becomes one of these.
+ */
+export class EllipseEntity extends Entity {
+  readonly type = "ellipse" as const;
+  center: Vec2;
+  rx: number;
+  ry: number;
+  /** CCW rotation of the rx axis from +X, radians (world Y-up). */
+  angle: number;
+
+  constructor(center: Vec2, rx: number, ry: number, angle = 0, id?: EntityId) {
+    super(id);
+    this.center = clone(center);
+    this.rx = Math.abs(rx);
+    this.ry = Math.abs(ry);
+    this.angle = angle;
+  }
+
+  /** Map a point from the ellipse's own frame into world space. */
+  private toWorld(lx: number, ly: number): Vec2 {
+    const c = Math.cos(this.angle),
+      s = Math.sin(this.angle);
+    return { x: this.center.x + lx * c - ly * s, y: this.center.y + lx * s + ly * c };
+  }
+
+  /**
+   * Exact axis-aligned bounds of the ROTATED ellipse.
+   *
+   * Not the rotated corners of the rx/ry box — that box is circumscribed, so
+   * using it would report a selection rectangle visibly larger than the shape
+   * at any angle but a multiple of 90°. The true half-extent along x is
+   * hypot(rx·cos θ, ry·sin θ), which is the standard result and costs the same.
+   */
+  override bounds(): Bounds {
+    const c = Math.cos(this.angle),
+      s = Math.sin(this.angle);
+    const hx = Math.hypot(this.rx * c, this.ry * s);
+    const hy = Math.hypot(this.rx * s, this.ry * c);
+    return {
+      min: { x: this.center.x - hx, y: this.center.y - hy },
+      max: { x: this.center.x + hx, y: this.center.y + hy },
+    };
+  }
+
+  /**
+   * Closed outline in world mm — THE SEAM, the ellipse's twin of
+   * {@link RectEntity.outlinePoints}. Everything that has to treat this as a
+   * boundary (CAM loops, the boolean ops, intersections, hit-testing) goes
+   * through here, so there is one tessellation and not one per consumer.
+   *
+   * The step count is sized on the largest RADIUS OF CURVATURE, which for an
+   * ellipse is `max² / min` — at the end of the MINOR axis, where the curve is
+   * flattest. Not the larger semi-axis: for a 40 × 25 ellipse that is 40 while
+   * the flattest radius is 64, so budgeting on 40 lets the real chord error run
+   * 1.6× over the tolerance asked for. Measured, not reasoned — the area of a
+   * tessellation at 0.005mm came out 0.52mm² short of pi*rx*ry instead of the
+   * ~0.2 the tolerance implies.
+   */
+  outlinePoints(toleranceMM = 0.05): Vec2[] {
+    const hi = Math.max(this.rx, this.ry);
+    const lo = Math.min(this.rx, this.ry);
+    const r = lo > 0 ? (hi * hi) / lo : hi;
+    let steps = 64;
+    if (toleranceMM > 0 && toleranceMM < r) {
+      steps = Math.min(512, Math.max(16, Math.ceil(TAU / (2 * Math.acos(1 - toleranceMM / r)))));
+    }
+    return Array.from({ length: steps }, (_, i) => {
+      const t = (i / steps) * TAU;
+      return this.toWorld(this.rx * Math.cos(t), this.ry * Math.sin(t));
+    });
+  }
+
+  override distanceTo(p: Vec2): number {
+    // No closed form for the distance to an ellipse, so measure against the
+    // same outline everything else uses rather than a second approximation.
+    const pts = this.outlinePoints(0.05);
+    let d = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < pts.length; i++) {
+      d = Math.min(d, distToSegment(p, pts[i], pts[(i + 1) % pts.length]));
+    }
+    return d;
+  }
+
+  /**
+   * Centre plus the four axis ends.
+   *
+   * `quadrant` is the honest kind for those: they are where the outline meets
+   * its own axes, which is what a CAD user reaches for and what the diamond
+   * marker means. They are NOT the extremes of the bounding box once the
+   * ellipse is rotated — those are not on the axes and have no name.
+   */
+  override snapPoints(): SnapPoint[] {
+    return [
+      { pos: clone(this.center), kind: "center", entityId: this.id, key: "c" },
+      { pos: this.toWorld(this.rx, 0), kind: "quadrant", entityId: this.id },
+      { pos: this.toWorld(-this.rx, 0), kind: "quadrant", entityId: this.id },
+      { pos: this.toWorld(0, this.ry), kind: "quadrant", entityId: this.id },
+      { pos: this.toWorld(0, -this.ry), kind: "quadrant", entityId: this.id },
+    ];
+  }
+
+  override translate(d: Vec2): void {
+    this.center = add(this.center, d);
+  }
+
+  override duplicate(): EllipseEntity {
+    const e = new EllipseEntity(this.center, this.rx, this.ry, this.angle);
+    this.copyCommonTo(e);
+    return e;
+  }
+
+  override dofPoints(): DofPoint[] {
+    return [{ key: "c", pos: clone(this.center) }];
+  }
+  override getPoint(key: string): Vec2 {
+    if (key === "c") return clone(this.center);
+    return super.getPoint(key);
+  }
+  override setPoint(key: string, v: Vec2): void {
+    if (key === "c") this.center = clone(v);
+  }
+
+  /**
+   * `rx` and `ry` as scalar DOFs, so a formula can drive either.
+   *
+   * Nothing CONSTRAINS them — there is no `pointOnEllipse` or ellipse tangency
+   * yet — which by the usual rule would make them parameters rather than
+   * freedoms. They are declared anyway for the same reason a rectangle's corner
+   * radius is: `freeScalarKeys` returns `[]` for this type, so
+   * `fixUndrivenScalars` pins both unless a binding drives one, and the DOF
+   * count of an ordinary ellipse does not move. The declaration buys the ƒx
+   * channel and costs the solver nothing.
+   */
+  override dofScalars(): DofScalar[] {
+    return [
+      { key: "rx", value: this.rx },
+      { key: "ry", value: this.ry },
+      // Orientation is bindable too, as text's and an image's are — same
+      // pinning, same reason.
+      { key: "angle", value: this.angle },
+    ];
+  }
+  override setScalar(key: string, v: number): void {
+    if (key === "rx") this.rx = Math.abs(v);
+    else if (key === "ry") this.ry = Math.abs(v);
+    else if (key === "angle") this.angle = v;
   }
 }
 

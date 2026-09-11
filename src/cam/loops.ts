@@ -8,6 +8,7 @@ import {
   type Entity,
   LineEntity,
   CircleEntity,
+  EllipseEntity,
   RectEntity,
   PolylineEntity,
   ArcEntity,
@@ -545,6 +546,13 @@ export function collectClosedLoops(entities: Iterable<Entity>): RegionLoop[] {
         }),
         ids: [e.id],
       });
+    } else if (e instanceof EllipseEntity) {
+      // An ellipse is always a closed loop, so it goes straight in — via its own
+      // `outlinePoints`, the one tessellation the canvas, the boolean ops and
+      // hit-testing all share. Missing this branch is the difference between an
+      // ellipse you can DRAW and one that gets CUT, and nothing would have said
+      // which you had.
+      loops.push({ verts: e.outlinePoints(), ids: [e.id] });
     } else if (e instanceof RectEntity) {
       loops.push({ verts: e.outlinePoints(), ids: [e.id] });
     } else if (e instanceof PolylineEntity && e.closed && e.points.length >= 3) {

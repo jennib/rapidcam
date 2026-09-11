@@ -318,6 +318,7 @@ import {
   BezierEntity,
   type Bounds,
   CircleEntity,
+  EllipseEntity,
   CORNER_TYPES,
   type CornerType,
   Entity,
@@ -975,6 +976,11 @@ export type EntitySnapshot = EntitySnapshotCommon &
     // `restore` — see ORIGIN_ENTITY_ID.
     | { type: "point"; pos: Vec2 }
     | { type: "circle"; center: Vec2; radius: number }
+    // `rx`/`ry` are SEMI-axes, matching AutoCAD's ELLIPSE and SVG's <ellipse>.
+    // `angle` is omitted when zero so an axis-aligned ellipse — the common case
+    // — writes the same bytes it would without the field, which is what the
+    // merge driver's byte-stability rests on.
+    | { type: "ellipse"; center: Vec2; rx: number; ry: number; angle?: number }
     // cornerRadii and the corner treatment are written only when a corner is
     // actually shaped, so a plain rectangle — every rectangle in every existing
     // file — serialises byte-for-byte as it always did.
@@ -1104,6 +1110,20 @@ export function entityToSnapshot(e: Entity): EntitySnapshot {
         center: { ...ce.center },
         radius: ce.radius,
         ...entityCommon(ce),
+      };
+    }
+    case "ellipse": {
+      const el = e as EllipseEntity;
+      return {
+        type: "ellipse",
+        center: { ...el.center },
+        rx: el.rx,
+        ry: el.ry,
+        // Omitted when unrotated, so an axis-aligned ellipse saves the same
+        // bytes it would have without the field — the byte-stability the merge
+        // driver depends on.
+        ...(el.angle !== 0 ? { angle: el.angle } : {}),
+        ...entityCommon(el),
       };
     }
     case "rectangle": {
@@ -1237,6 +1257,9 @@ export function entityFromSnapshot(es: EntitySnapshot, freshId?: string): Entity
       break;
     case "circle":
       e = new CircleEntity({ ...es.center }, es.radius, id);
+      break;
+    case "ellipse":
+      e = new EllipseEntity({ ...es.center }, es.rx, es.ry, es.angle ?? 0, id);
       break;
     case "rectangle": {
       const rect = new RectEntity({ ...es.p0 }, { ...es.p1 }, id);
@@ -1400,6 +1423,7 @@ const KNOWN_ENTITY_TYPES: ReadonlySet<string> = new Set(
   Object.keys({
     line: true,
     circle: true,
+    ellipse: true,
     rectangle: true,
     polyline: true,
     arc: true,

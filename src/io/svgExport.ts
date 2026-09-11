@@ -18,6 +18,7 @@ import {
   PointEntity,
   RasterImageEntity,
   CircleEntity,
+  EllipseEntity,
   RectEntity,
   PolylineEntity,
   ArcEntity,
@@ -208,6 +209,19 @@ export function exportSvg(doc: CADDocument): SvgExportResult {
       } else if (e instanceof CircleEntity) {
         lines.push(
           `${indent}<circle cx="${sv(e.center.x)}" cy="${sv(fy(e.center.y, H))}" r="${sv(e.radius)}" />`,
+        );
+      } else if (e instanceof EllipseEntity) {
+        // `<ellipse>` with a rotate() transform about its own centre, which is
+        // exactly what the importer reads back — so the round-trip is lossless
+        // rather than turning into a polygon on the way out.
+        //
+        // The angle is NEGATED because the file is Y-down and the model is
+        // Y-up: `fy` flips the centre, and the rotation has to flip with it.
+        const cy = fy(e.center.y, H);
+        const deg = (-e.angle * 180) / Math.PI;
+        const xf = e.angle ? ` transform="rotate(${sv(deg)} ${sv(e.center.x)} ${sv(cy)})"` : "";
+        lines.push(
+          `${indent}<ellipse cx="${sv(e.center.x)}" cy="${sv(cy)}" rx="${sv(e.rx)}" ry="${sv(e.ry)}"${xf} />`,
         );
       } else if (e instanceof RectEntity) {
         if (e.hasShapedCorners()) {

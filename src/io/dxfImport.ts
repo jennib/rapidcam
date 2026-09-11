@@ -29,6 +29,7 @@ import {
   type Entity,
   LineEntity,
   CircleEntity,
+  EllipseEntity,
   ArcEntity,
   PolylineEntity,
   PointEntity,
@@ -360,9 +361,25 @@ function parseEllipse(m: Map<number, number>, out: Entity[], warnings: string[])
   // and the tessellation loop below — up to billions of iterations (a hang/OOM
   // DoS on import).
   const span = Math.min(u1 - u0, Math.PI * 2);
-  const full = Math.abs(span - Math.PI * 2) < 1e-9;
+  // 1e-6 rad (0.00006 degrees), not 1e-9. DXF is a text format and every writer
+  // rounds — this one writes 6 decimals, so its own full ellipse comes back as
+  // 6.283185 and misses 2pi by 3e-7. At 1e-9 a file rcam had just written
+  // re-imported as a 64-gon. No genuine partial arc is within a millionth of a
+  // radian of closed.
+  const full = Math.abs(span - Math.PI * 2) < 1e-6;
   // point(u) = c + major·cos u + minor·sin u, minor ⟂ major scaled by ratio
   const minor = { x: -major.y * ratio, y: major.x * ratio };
+  // A FULL ellipse is now a first-class entity, so it arrives exactly: rx/ry
+  // editable afterwards, and a lossless round-trip back out. Only a partial
+  // sweep still tessellates — an elliptical ARC needs start/end parameters this
+  // model does not carry, and every consumer treats EllipseEntity as closed.
+  if (full) {
+    const rx = Math.hypot(major.x, major.y);
+    if (rx > 1e-9) {
+      out.push(new EllipseEntity(c, rx, rx * ratio, Math.atan2(major.y, major.x)));
+      return;
+    }
+  }
   const nSeg = Math.max(8, Math.ceil(64 * (span / (Math.PI * 2))));
   const pts: Vec2[] = [];
   const last = full ? nSeg - 1 : nSeg; // closed loop: skip duplicate end point
@@ -374,7 +391,8 @@ function parseEllipse(m: Map<number, number>, out: Entity[], warnings: string[])
     });
   }
   out.push(new PolylineEntity(pts, full));
-  warnings.push("ellipse tessellated to a polyline");
+  // Reached only for a partial sweep now; the message says which case it is.
+  warnings.push("elliptical arc tessellated to a polyline");
 }
 
 // ---------------------------------------------------------------------------

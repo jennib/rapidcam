@@ -35,10 +35,19 @@ async function newProject(page: Page): Promise<void> {
   await expect(page.locator(".welcome-backdrop")).toHaveCount(0);
 }
 
-/** A rect that imports exactly, and an ellipse that can only be approximated. */
+/**
+ * A rect that imports exactly, and a ROUNDED rect whose corner radii cannot be
+ * held — so something is genuinely lost and the toast has something to say.
+ *
+ * This was `<ellipse>` until #243 gave the model a real ellipse entity, at
+ * which point the ellipse imported exactly and this test was asserting a toast
+ * for a loss that no longer happened. A test for "the app reports what it lost"
+ * needs a case where it still loses something; picking one that got FIXED is
+ * how such a test quietly starts proving nothing.
+ */
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">
   <rect x="10" y="10" width="20" height="20"/>
-  <ellipse cx="50" cy="50" rx="30" ry="15"/>
+  <rect x="50" y="50" width="30" height="20" rx="4"/>
 </svg>`;
 
 async function importSvg(page: Page, svg: string): Promise<void> {
@@ -73,22 +82,22 @@ test("live: an SVG that loses geometry says so, and keeps the shape", async ({ p
         ),
       { timeout: 5000 },
     )
-    .toEqual(["polyline", "rectangle"]);
+    .toEqual(["rectangle", "rectangle"]);
 
   // And the app SAYS what it had to approximate. role=status is the toast.
   const toast = page.getByRole("status").filter({ hasText: /SVG:/ });
   await expect(toast).toBeVisible();
-  await expect(toast).toContainText(/ellipse/i);
+  await expect(toast).toContainText(/corner radii/i);
 
-  // The polyline is the right SIZE — a tessellation that ignored rx/ry would
-  // still satisfy every assertion above.
+  // The geometry still ARRIVES, at the right size — reporting a loss is not a
+  // licence to drop the shape, which is what #238 was about.
   const box = await page.evaluate(() => {
-    const poly = (window as any).__app.doc.entities.find((e: any) => e.type === "polyline");
-    const b = poly.bounds();
+    const rects = (window as any).__app.doc.entities.filter((e: any) => e.type === "rectangle");
+    const b = rects[1].bounds();
     return { w: b.max.x - b.min.x, h: b.max.y - b.min.y };
   });
-  expect(box.w).toBeCloseTo(60, 0); // 2 × rx
-  expect(box.h).toBeCloseTo(30, 0); // 2 × ry
+  expect(box.w).toBeCloseTo(30, 0);
+  expect(box.h).toBeCloseTo(20, 0);
 });
 
 test("live: an SVG it read exactly says nothing", async ({ page }) => {

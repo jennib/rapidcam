@@ -12,7 +12,8 @@
  *
  * Supported elements: <path>, <line>, <rect>, <circle>, <polyline>, <polygon>
  * <g> is recursed into. transform= is honoured on every one of them.
- * <ellipse> is tessellated to a closed polyline, with a warning (no ellipse entity).
+ * <ellipse> imports EXACTLY as an EllipseEntity under a similarity; a non-uniform
+ * transform still tessellates it to a polyline, with a warning.
  *
  * Supported path commands: M/m, L/l, H/h, V/v, C/c, S/s, Q/q, T/t, A/a, Z/z
  *
@@ -36,6 +37,7 @@ import {
   PolylineEntity,
   BezierEntity,
   CircleEntity,
+  EllipseEntity,
   RectEntity,
 } from "../model/entities";
 
@@ -844,13 +846,32 @@ function processElement(
           ery = fa(child, "ry");
         if (erx > 0 && ery > 0) {
           const ec = { x: fa(child, "cx"), y: fa(child, "cy") };
-          const pts: Vec2[] = [];
-          for (let k = 0; k < ELLIPSE_SEGMENTS; k++) {
-            const t = (k / ELLIPSE_SEGMENTS) * Math.PI * 2;
-            pts.push(absXY(ec.x + erx * Math.cos(t), ec.y + ery * Math.sin(t), sc));
+          if (isSimilarity(sc.m)) {
+            // EXACT now. This branch used to tessellate and warn (#238, which
+            // was itself an improvement on dropping the element); there is a
+            // real ellipse entity to hold it, so nothing is lost and nothing
+            // needs saying.
+            //
+            // The Y-flip in `sc.m` mirrors the shape, which negates its
+            // orientation — read the angle off the mapped x-axis rather than
+            // assuming zero, or a rotated ellipse lands mirrored.
+            const k = scaleOf(sc.m);
+            const o = absXY(ec.x, ec.y, sc);
+            const ax = absXY(ec.x + 1, ec.y, sc);
+            out.push(
+              new EllipseEntity(o, erx * k, ery * k, Math.atan2(ax.y - o.y, ax.x - o.x)),
+            );
+          } else {
+            // A non-uniform scale or a skew turns it into something no ellipse
+            // can hold, so this one still approximates — and still says so.
+            const pts: Vec2[] = [];
+            for (let k2 = 0; k2 < ELLIPSE_SEGMENTS; k2++) {
+              const t = (k2 / ELLIPSE_SEGMENTS) * Math.PI * 2;
+              pts.push(absXY(ec.x + erx * Math.cos(t), ec.y + ery * Math.sin(t), sc));
+            }
+            out.push(new PolylineEntity(pts, true));
+            log.warn("ellipse under a non-uniform transform — approximated as a polyline");
           }
-          out.push(new PolylineEntity(pts, true));
-          log.warn("ellipse approximated as a polyline");
         }
         break;
       }

@@ -11,6 +11,7 @@ import {
   type EntityType,
   LineEntity,
   CircleEntity,
+  type EllipseEntity,
   ArcEntity,
   PolylineEntity,
   RectEntity,
@@ -99,6 +100,15 @@ function computeSignedOffset(entity: Entity, cursor: Vec2): number | null {
     case "arc": {
       const a = entity as ArcEntity;
       return dist(cursor, a.center) - a.radius;
+    }
+    case "ellipse": {
+      // Inside/outside against the OUTLINE, not against a radius: an ellipse has
+      // no single radius to compare, and the sign is all this is for. Same
+      // in/out convention as the closed polyline below.
+      const el = entity as EllipseEntity;
+      const pts = el.outlinePoints();
+      const d = distToEdges(cursor, pts, true);
+      return pointInPolygon(cursor, pts) ? -d : d;
     }
     case "polyline": {
       const pl = entity as PolylineEntity;
@@ -260,6 +270,17 @@ function buildPreviews(entity: Entity, d: number): PreviewShape[] {
       const newR = c.radius + d;
       if (newR <= 0) return [];
       return [{ kind: "circle", center: { ...c.center }, radius: newR }];
+    }
+    case "ellipse": {
+      // Previewed as the polylines it will actually become — NOT as an ellipse
+      // with rx+d/ry+d, which is a different and wrong shape (the offset of an
+      // ellipse is not an ellipse). What is shown is what commitOffset adds.
+      const el = entity as EllipseEntity;
+      return offsetPolygon(el.outlinePoints(), d).map((pts) => ({
+        kind: "polyline" as const,
+        points: pts,
+        closed: true,
+      }));
     }
     case "arc": {
       const a = entity as ArcEntity;
@@ -502,6 +523,7 @@ function inheritOffsetConstraints(parent: Entity, child: Entity, ctx: ToolContex
 const OFFSET_REFUSAL: Record<EntityType, string | null> = {
   line: null,
   circle: null,
+  ellipse: null,
   arc: null,
   polyline: null,
   rectangle: null,
@@ -550,6 +572,19 @@ export function commitOffset(entity: Entity, d: number, ctx: ToolContext): void 
       const e = new ArcEntity({ ...a.center }, newR, a.startAngle, a.endAngle);
       e.selected = true;
       ctx.doc.add(e);
+      break;
+    }
+    case "ellipse": {
+      // The offset of an ellipse is NOT an ellipse — it is a higher-order curve
+      // this model cannot hold — so it comes back as closed polylines, exactly
+      // as a shaped rectangle does. One per ring, because a large inward offset
+      // can split the shape or erase it.
+      const el = entity as EllipseEntity;
+      for (const pts of offsetPolygon(el.outlinePoints(), d)) {
+        const e = new PolylineEntity(pts, true);
+        e.selected = true;
+        ctx.doc.add(e);
+      }
       break;
     }
     case "polyline": {
