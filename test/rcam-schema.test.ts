@@ -1209,7 +1209,12 @@ function allEntityTypesDoc(): CADDocument {
   mixedPoly.setCornerValue(1, 5, "chamfer");
   mixedPoly.setCornerValue(3, 4, "round");
   doc.add(mixedPoly);
-  doc.add(new TextEntity("Hi", "roboto-regular", 10, { x: 200, y: 200 }, 0.2));
+  // Multi-line, centred, with a non-default spacing — so the optional #244
+  // fields are actually exercised. A specimen at its defaults would validate
+  // while saying nothing about them, since both are omitted when default.
+  doc.add(
+    new TextEntity("Hi\nthere", "roboto-regular", 10, { x: 200, y: 200 }, 0.2, undefined, "center", 1.5),
+  );
   // A free-standing point, as a DXF POINT record imports as. Named and moved off
   // the origin so the round-trip cannot pass by accidentally matching the WCS
   // origin, which is filtered out of every snapshot.

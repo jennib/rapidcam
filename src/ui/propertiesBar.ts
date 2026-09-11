@@ -40,6 +40,7 @@ import {
   type RectEntity,
   TextEntity,
 } from "../model/entities";
+import type { TextAlign } from "../core/fontManager";
 import { uniqueId } from "../model/ids";
 import { type Variable, varMap } from "../model/variables";
 import type { PreviewShape } from "../view/overlay";
@@ -1198,10 +1199,15 @@ export class PropertiesBar {
     textRow.className = "props-row";
     const textLbl = document.createElement("span");
     textLbl.textContent = "Text";
-    const textIn = document.createElement("input");
-    textIn.type = "text";
+    // A TEXTAREA, not an <input>. HTML's value-sanitisation strips newlines
+    // from an input, so opening this panel on a multi-line text and touching
+    // any field would have silently flattened it to one line — losing the
+    // user's line breaks with nothing said (#244).
+    const textIn = document.createElement("textarea");
     textIn.value = entity.text;
+    textIn.rows = 2;
     textIn.style.flex = "1";
+    textIn.style.resize = "vertical";
     textIn.addEventListener("change", () => {
       // applyEdit re-solves, so a centring/alignment constraint re-flows the text
       // to fit the new string (its ink extents changed).
@@ -1211,6 +1217,46 @@ export class PropertiesBar {
     });
     textRow.append(textLbl, textIn);
     sec.appendChild(textRow);
+
+    // Align — the same three choices the Text dialog offers, so the two
+    // surfaces do not disagree about what a text can be.
+    const alignRow = document.createElement("div");
+    alignRow.className = "props-row";
+    const alignLbl = document.createElement("span");
+    alignLbl.textContent = "Align";
+    const alignSel = document.createElement("select");
+    alignSel.style.flex = "1";
+    for (const [v, t] of [
+      ["left", "Left"],
+      ["center", "Centre"],
+      ["right", "Right"],
+    ] as const) {
+      const o = document.createElement("option");
+      o.value = v;
+      o.textContent = t;
+      o.selected = entity.align === v;
+      alignSel.appendChild(o);
+    }
+    alignSel.addEventListener("change", () => {
+      this.applyEdit(() => {
+        entity.align = alignSel.value as TextAlign;
+      });
+    });
+    alignRow.append(alignLbl, alignSel);
+    sec.appendChild(alignRow);
+
+    // Line spacing, bindable like every other scalar on this panel.
+    this.bindingRow(
+      sec,
+      "Line spacing (x)",
+      entity.id,
+      "lineSpacing",
+      entity.lineSpacing,
+      "",
+      (v) => {
+        if (v > 0) entity.lineSpacing = v;
+      },
+    );
 
     // Font
     const fontRow = document.createElement("div");

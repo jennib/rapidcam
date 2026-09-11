@@ -756,6 +756,8 @@ export class SelectTool implements Tool {
           fontId: hitEnt.fontId,
           sizeMM: hitEnt.sizeMM,
           angle: hitEnt.angle,
+          align: hitEnt.align,
+          lineSpacing: hitEnt.lineSpacing,
         },
         applyLabel: "Apply",
         title: "Edit Text",
@@ -768,6 +770,8 @@ export class SelectTool implements Tool {
           hitEnt.fontId = p.fontId;
           hitEnt.sizeMM = p.sizeMM;
           hitEnt.angle = p.angle;
+          hitEnt.align = p.align;
+          hitEnt.lineSpacing = p.lineSpacing;
           // Re-solve so any centring/alignment constraint on the text re-flows it
           // to fit the new string/size (the ink extents changed).
           ctx.solve();

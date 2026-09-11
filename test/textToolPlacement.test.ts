@@ -69,9 +69,13 @@ function makeCtx(doc: CADDocument) {
   return { ctx, activateTool };
 }
 
-/** The dialog's text field is the first `<input>` it builds. */
-function textField(): HTMLInputElement {
-  return document.querySelector<HTMLInputElement>(".tp-dialog input")!;
+/**
+ * The dialog's text field is a TEXTAREA — an `<input>` cannot hold a newline,
+ * which is what made multi-line text unreachable (#244). Addressed by tag
+ * rather than by position, so another field above it cannot silently steal it.
+ */
+function textField(): HTMLTextAreaElement {
+  return document.querySelector<HTMLTextAreaElement>(".tp-dialog textarea")!;
 }
 
 function clickButton(label: string): void {
@@ -159,7 +163,8 @@ test("the live preview shows glyph outlines at the anchor as the text changes", 
 
   tool.onPointerDown(evt({ x: 5, y: 5 }), ctx);
   // The font the dialog would show is the one loaded in beforeAll.
-  const fontSel = document.querySelector<HTMLSelectElement>(".tp-dialog select")!;
+  // `.tp-font`, not "the first select": the dialog also builds an Align select.
+  const fontSel = document.querySelector<HTMLSelectElement>(".tp-dialog select.tp-font")!;
   fontSel.value = fontId;
   const inp = textField();
   inp.value = "PEW";

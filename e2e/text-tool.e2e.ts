@@ -55,8 +55,19 @@ test("click to place, then type straight into the dialog", async ({ page }) => {
 
   // The fix under test: focus survives the pointerdown, so the user can type
   // immediately without first clicking into the Text field.
-  const textField = dialog.locator("input").first();
+  //
+  // A TEXTAREA, not `input.first()`. The field became one so it can hold line
+  // breaks (#244), and `input.first()` then resolved to the web-font search box
+  // further down the dialog — which reports "inactive" and reads as the focus
+  // fix having regressed, rather than as a locator pointing somewhere else.
+  const textField = dialog.locator("textarea");
   await expect(textField).toBeFocused();
   await page.keyboard.type("HELLO");
   await expect(textField).toHaveValue("HELLO");
+
+  // And the point of the change: Enter puts in a line break rather than
+  // submitting, so a second row is reachable from the keyboard alone.
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("THERE");
+  await expect(textField).toHaveValue("HELLO\nTHERE");
 });

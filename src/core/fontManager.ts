@@ -170,22 +170,122 @@ const INK_CACHE_MAX = 512;
  * the user sees. Returns null when the font isn't loaded or the string has no
  * ink (e.g. only spaces) — callers fall back to an estimate.
  */
+/** How a multi-line block lines its rows up. */
+export type TextAlign = "left" | "center" | "right";
+
+/**
+ * Default line spacing, as a multiple of the text's own size.
+ *
+ * A multiple of `sizeMM` rather than the font's own ascender/descender metrics:
+ * those differ per family, so the same document would re-flow on a font change,
+ * and a user typing 1.5 means "one and a half times the size I asked for".
+ * LightBurn and Vectric both present it this way. 1.2 is the usual default
+ * leading and matches CSS `normal` closely enough that pasted copy looks right.
+ */
+export const DEFAULT_LINE_SPACING = 1.2;
+
+/**
+ * Advance width of one line in mm — the typographic width, INCLUDING side
+ * bearings and trailing spaces.
+ *
+ * Alignment uses this rather than the ink box because that is what every text
+ * engine does: centring on ink makes a line ending in a comma sit visibly
+ * off-centre from the one above it.
+ */
+export function textAdvance(font: Font, text: string, sizeMM: number): number {
+  if (!text) return 0;
+  try {
+    return font.getAdvanceWidth(text, sizeMM);
+  } catch {
+    // Same failure mode textPath guards: some families throw in opentype's
+    // shaping. Sum the glyph advances by hand rather than report zero, which
+    // would stack every line on the same left edge.
+    const scale = sizeMM / font.unitsPerEm;
+    let w = 0;
+    for (const ch of text) w += (font.charToGlyph(ch).advanceWidth ?? 0) * scale;
+    return w;
+  }
+}
+
+/** One line of a text block and where it sits in the block's local frame. */
+export interface TextLineLayout {
+  text: string;
+  /** Local x offset, from alignment. */
+  dx: number;
+  /** Local y offset, Y-UP: line 0 is 0 and later lines are negative. */
+  dy: number;
+}
+
+/**
+ * Lay a text block out into lines — THE SEAM.
+ *
+ * Three things draw text and they must agree: the canvas renderer, the ink box
+ * that hit-testing and the selection frame use, and `textToContours`, which is
+ * what actually gets CUT. Each had its own call to `textPath`. Laying out in
+ * any one of them is how you get text that previews centred and cuts
+ * left-aligned.
+ *
+ * Origin is the baseline-left of line 0 for `left`, its baseline-CENTRE for
+ * `center` and baseline-right for `right` — so an existing single left-aligned
+ * line, which is every text entity written before this, is unchanged: one line,
+ * dx 0, dy 0.
+ *
+ * Returns an empty array for empty text, and never a line for a font that could
+ * not be resolved — callers already handle "no font, nothing to draw".
+ */
+export function layoutTextLines(
+  fontId: string,
+  text: string,
+  sizeMM: number,
+  align: TextAlign = "left",
+  lineSpacing: number = DEFAULT_LINE_SPACING,
+): TextLineLayout[] {
+  if (!text) return [];
+  const font = getFont(fontId);
+  const rows = text.split("\n");
+  return rows.map((line, i) => {
+    let dx = 0;
+    if (align !== "left" && font) {
+      const w = textAdvance(font, line, sizeMM);
+      dx = align === "center" ? -w / 2 : -w;
+    }
+    // `i === 0 ? 0` avoids a -0 on the first row: harmless arithmetically,
+    // but it leaks into snapshots and assertions as a different value.
+    return { text: line, dx, dy: i === 0 ? 0 : -i * lineSpacing * sizeMM };
+  });
+}
+
 export function getTextInkBox(
   fontId: string,
   text: string,
   sizeMM: number,
+  align: TextAlign = "left",
+  lineSpacing: number = DEFAULT_LINE_SPACING,
 ): { min: Vec2; max: Vec2 } | null {
-  const key = `${fontId}\u0000${sizeMM}\u0000${text}`;
+  const key = `${align}:${lineSpacing}:${fontId}\u0000${sizeMM}\u0000${text}`;
   const hit = INK_CACHE.get(key);
   if (hit !== undefined) return hit ? { min: { ...hit.min }, max: { ...hit.max } } : null;
 
   const font = getFont(fontId);
   let box: { min: Vec2; max: Vec2 } | null = null;
   if (font) {
-    const path = textPath(font, text, sizeMM);
-    if (path && path.commands.length > 0) {
+    // The union of every LINE's ink, each shifted to where the shared layout
+    // puts it, so the selection frame and the hit-test cover the whole block
+    // rather than only its first row.
+    for (const line of layoutTextLines(fontId, text, sizeMM, align, lineSpacing)) {
+      const path = textPath(font, line.text, sizeMM);
+      if (!path || path.commands.length === 0) continue; // a blank line has no ink
       const bb = path.getBoundingBox();
-      box = { min: { x: bb.x1, y: -bb.y2 }, max: { x: bb.x2, y: -bb.y1 } };
+      const lb = {
+        min: { x: bb.x1 + line.dx, y: -bb.y2 + line.dy },
+        max: { x: bb.x2 + line.dx, y: -bb.y1 + line.dy },
+      };
+      box = box
+        ? {
+            min: { x: Math.min(box.min.x, lb.min.x), y: Math.min(box.min.y, lb.min.y) },
+            max: { x: Math.max(box.max.x, lb.max.x), y: Math.max(box.max.y, lb.max.y) },
+          }
+        : lb;
     }
   }
   if (INK_CACHE.size >= INK_CACHE_MAX) INK_CACHE.clear();

@@ -3,17 +3,28 @@
  * Called by TextTool (create) and SelectTool (double-click edit).
  */
 
-import { listFonts, defaultFontId, loadFromFile, initBundledFonts } from "../core/fontManager";
+import {
+  DEFAULT_LINE_SPACING,
+  type TextAlign,
+  defaultFontId,
+  initBundledFonts,
+  listFonts,
+  loadFromFile,
+} from "../core/fontManager";
 import { formatLength, parseLength, type Unit } from "../core/units";
 import { showError } from "./errorNotice";
 import { registerModal } from "./modal";
 import { openWebFontDialog } from "./webFontDialog";
 
 export interface TextParams {
+  /** Newlines are line breaks. */
   text: string;
   fontId: string;
   sizeMM: number;
   angle: number; // radians
+  align: TextAlign;
+  /** Row pitch as a multiple of sizeMM. */
+  lineSpacing: number;
 }
 
 export interface TextDialogOptions {
@@ -81,13 +92,47 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
   dialog.appendChild(body);
 
   // Text
-  const textInp = addField(body, "Text", (inp) => {
-    inp.type = "text";
-    inp.className = "dim";
-    inp.value = initial.text ?? "";
-    inp.style.width = "200px";
-    inp.placeholder = "Enter text…";
-  });
+  // A TEXTAREA, not an <input>: an input cannot hold a newline at all, so
+  // multi-line text was unreachable from the UI however well the model
+  // supported it (#244). Enter inserts a line break; the footer button applies.
+  const textRow = document.createElement("div");
+  textRow.className = "tp-field";
+  const textLbl = document.createElement("label");
+  textLbl.textContent = "Text";
+  const textInp = document.createElement("textarea");
+  textInp.className = "dim";
+  textInp.value = initial.text ?? "";
+  textInp.rows = 3;
+  textInp.style.width = "200px";
+  textInp.style.resize = "vertical";
+  textInp.placeholder = "Enter text…";
+  textRow.appendChild(textLbl);
+  textRow.appendChild(textInp);
+  body.appendChild(textRow);
+
+  // Alignment. A <select> rather than three buttons: it is one control with one
+  // value, it reads in any locale, and it matches the font row directly above.
+  const alignRow = document.createElement("div");
+  alignRow.className = "tp-field";
+  const alignLbl = document.createElement("label");
+  alignLbl.textContent = "Align";
+  const alignSel = document.createElement("select");
+  alignSel.className = "dim tp-align";
+  alignSel.style.width = "180px";
+  for (const [v, t] of [
+    ["left", "Left"],
+    ["center", "Centre"],
+    ["right", "Right"],
+  ] as const) {
+    const o = document.createElement("option");
+    o.value = v;
+    o.textContent = t;
+    o.selected = (initial.align ?? "left") === v;
+    alignSel.appendChild(o);
+  }
+  alignRow.appendChild(alignLbl);
+  alignRow.appendChild(alignSel);
+  body.appendChild(alignRow);
 
   // Font selector
   const fontRow = document.createElement("div");
@@ -96,7 +141,10 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
   fontLbl.textContent = "Font";
   fontRow.appendChild(fontLbl);
   const fontSel = document.createElement("select");
-  fontSel.className = "dim";
+  // A named hook, not "the first select in the dialog": adding the Align row
+  // above made that positional assumption wrong, and it failed as a font that
+  // would not seed rather than as a selector that had moved.
+  fontSel.className = "dim tp-font";
   fontSel.style.width = "180px";
   fontRow.appendChild(fontSel);
   body.appendChild(fontRow);
@@ -210,14 +258,33 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
     inp.style.width = "90px";
   });
 
+  // Line spacing, as a multiple of the height above — not a length, so it does
+  // not carry a unit and does not change when the document's units do.
+  const spacingInp = addField(body, "Line spacing (×)", (inp) => {
+    inp.type = "number";
+    inp.className = "dim";
+    inp.value = String(initial.lineSpacing ?? DEFAULT_LINE_SPACING);
+    inp.step = "0.1";
+    inp.min = "0.1";
+    inp.style.width = "90px";
+  });
+
   // Live preview: report the current fields (debounced) so the caller can
   // redraw the glyphs as they are typed. Reads the same fields apply() commits,
   // through the same length parse.
+  /** Spacing, refusing a value that would stack every row on one line. */
+  const readSpacing = (): number => {
+    const v = parseFloat(spacingInp.value);
+    return Number.isFinite(v) && v > 0 ? v : (initial.lineSpacing ?? DEFAULT_LINE_SPACING);
+  };
+
   const snapshot = (): TextParams => ({
     text: textInp.value.trim(),
     fontId: fontSel.value,
     sizeMM: Math.max(0.5, parseLength(sizeInp.value, displayUnit) ?? initial.sizeMM ?? 10),
     angle: ((parseFloat(angleInp.value) || 0) * Math.PI) / 180,
+    align: alignSel.value as TextAlign,
+    lineSpacing: readSpacing(),
   });
   const emitChange = (): void => {
     if (!onChange) return;
@@ -228,6 +295,8 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
   fontSel.addEventListener("change", emitChange);
   sizeInp.addEventListener("input", emitChange);
   angleInp.addEventListener("input", emitChange);
+  alignSel.addEventListener("change", emitChange);
+  spacingInp.addEventListener("input", emitChange);
 
   // Footer
   const ftr = document.createElement("div");
@@ -271,6 +340,8 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
       fontId: fontSel.value,
       sizeMM: Math.max(0.5, parsed ?? initial.sizeMM ?? 10),
       angle: ((parseFloat(angleInp.value) || 0) * Math.PI) / 180,
+      align: alignSel.value as TextAlign,
+      lineSpacing: readSpacing(),
     });
   };
 
@@ -281,8 +352,19 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
 
   // Allow Enter to apply (Escape is handled globally by the modal manager,
   // which invokes the registered `cancel`).
+  //
+  // EXCEPT inside the Text field, where Enter is a LINE BREAK — the whole point
+  // of making it a textarea (#244). Without this exemption the dialog closed on
+  // the first Enter, so a second row could only be pasted in, never typed: the
+  // feature would have looked finished and been half unreachable.
+  //
+  // Ctrl/Cmd+Enter still applies from inside the field, which is the usual way
+  // out of a multi-line box, and the footer button always does.
   dialog.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") applyBtn.click();
+    if (e.key !== "Enter") return;
+    const inText = e.target === textInp;
+    if (inText && !(e.ctrlKey || e.metaKey)) return; // a newline, not a commit
+    applyBtn.click();
   });
 
   backdrop.addEventListener("click", (e) => {

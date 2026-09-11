@@ -29,9 +29,10 @@ afterEach(() => {
 
 /** The dialog reads its font from a `<select>` populated by the font manager,
  *  which loads nothing under test — so stand one in, the way a loaded font
- *  would appear. It is the only `<select>` the dialog builds. */
+ *  would appear. Addressed by its own class: the dialog grew a second select
+ *  (Align) and "the only select" stopped being true. */
 function seedFont(): void {
-  const sel = document.querySelector<HTMLSelectElement>(".tp-dialog select")!;
+  const sel = document.querySelector<HTMLSelectElement>(".tp-dialog select.tp-font")!;
   const opt = document.createElement("option");
   opt.value = "test-font";
   opt.textContent = "Test Font";
@@ -39,9 +40,32 @@ function seedFont(): void {
   sel.value = "test-font";
 }
 
+/**
+ * The text field is a TEXTAREA, not an input — an input cannot hold a newline,
+ * which is what made multi-line text unreachable (#244). Selecting it by tag
+ * keeps these tests pointed at the field rather than at whichever input happens
+ * to come first.
+ */
+function textField(): HTMLTextAreaElement {
+  return document.querySelector<HTMLTextAreaElement>(".tp-dialog textarea")!;
+}
+
+/**
+ * The Height input, found through its own LABEL.
+ *
+ * This was `querySelectorAll("input")[1]`, which silently became the Angle
+ * field when a Line-spacing input was added — the test then failed on a value
+ * mismatch rather than on a selector, which is a much longer way round to the
+ * same fix.
+ */
+function heightField(): HTMLInputElement {
+  const rows = [...document.querySelectorAll(".tp-dialog .tp-field")];
+  const row = rows.find((r) => /^Height/.test(r.querySelector("label")?.textContent ?? ""));
+  return row!.querySelector<HTMLInputElement>("input")!;
+}
+
 function typeText(s: string): void {
-  const inp = document.querySelector<HTMLInputElement>(".tp-dialog input")!;
-  inp.value = s;
+  textField().value = s;
 }
 
 function clickBackdrop(): void {
@@ -90,7 +114,7 @@ test("onChange fires (debounced) with the edited fields", () => {
     onApply: () => {},
   });
   seedFont();
-  const inp = document.querySelector<HTMLInputElement>(".tp-dialog input")!;
+  const inp = textField();
   inp.value = "Warning: Pew Pew Pew";
   inp.dispatchEvent(new Event("input", { bubbles: true }));
 
@@ -180,6 +204,51 @@ test("an inch document shows inches, and commits millimetres", () => {
   expect(onApply.mock.calls[0][0].sizeMM).toBeCloseTo(25.4, 6);
 });
 
+test("Enter in the Text field is a line break, not a commit", () => {
+  // Without this exemption the dialog closed on the first Enter, so a second
+  // row could only ever be PASTED in — the feature would have looked finished
+  // and been half unreachable. Found by driving, not by a unit test.
+  const onApply = vi.fn<(p: TextParams) => void>();
+  openTextDialog({
+    initial: { sizeMM: 10 },
+    applyLabel: "Place",
+    title: "Place Text",
+    displayUnit: "mm",
+    onApply,
+  });
+  seedFont();
+  typeText("HELLO");
+
+  textField().dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+  );
+  expect(onApply, "Enter in the text field must not commit").not.toHaveBeenCalled();
+
+  // Ctrl+Enter is the way out of a multi-line box, and still applies.
+  textField().dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }),
+  );
+  expect(onApply).toHaveBeenCalledTimes(1);
+});
+
+test("Enter elsewhere in the dialog still applies", () => {
+  // The control: the exemption is scoped to the text field, not a blanket
+  // removal of Enter-to-apply.
+  const onApply = vi.fn<(p: TextParams) => void>();
+  openTextDialog({
+    initial: { sizeMM: 10 },
+    applyLabel: "Place",
+    title: "Place Text",
+    displayUnit: "mm",
+    onApply,
+  });
+  seedFont();
+  typeText("HELLO");
+
+  heightField().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  expect(onApply).toHaveBeenCalledTimes(1);
+});
+
 test("a suffix or fraction overrides the document unit", () => {
   const onApply = vi.fn<(p: TextParams) => void>();
   openTextDialog({
@@ -192,7 +261,7 @@ test("a suffix or fraction overrides the document unit", () => {
   seedFont();
   typeText("HELLO");
 
-  const size = [...document.querySelectorAll<HTMLInputElement>(".tp-dialog input")][1];
+  const size = heightField();
   size.value = '1/2"';
   document.querySelector<HTMLElement>(".tp-apply-btn")!.click();
   expect(onApply.mock.calls[0][0].sizeMM).toBeCloseTo(12.7, 6);
@@ -210,7 +279,7 @@ test("an unreadable height keeps the size it opened with", () => {
   seedFont();
   typeText("HELLO");
 
-  const size = [...document.querySelectorAll<HTMLInputElement>(".tp-dialog input")][1];
+  const size = heightField();
   size.value = "not a number";
   document.querySelector<HTMLElement>(".tp-apply-btn")!.click();
   // Not the 10mm hardcoded default the old `|| 10` fell back to.

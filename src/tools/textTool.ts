@@ -4,7 +4,12 @@ import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import type { PreviewShape } from "../view/overlay";
 import { ICONS } from "./icons";
 import { openTextDialog, type TextParams } from "../ui/textEditDialog";
-import { defaultFontId, getTextInkBox } from "../core/fontManager";
+import {
+  DEFAULT_LINE_SPACING,
+  type TextAlign,
+  defaultFontId,
+  getTextInkBox,
+} from "../core/fontManager";
 import { textToContours } from "../cam/textOutlines";
 
 /**
@@ -25,6 +30,8 @@ export class TextTool implements Tool {
   private pendingFontId = "";
   private pendingSizeMM = 10;
   private pendingAngle = 0;
+  private pendingAlign: TextAlign = "left";
+  private pendingSpacing = DEFAULT_LINE_SPACING;
 
   // Live-placement state.
   private pendingText = "";
@@ -81,6 +88,8 @@ export class TextTool implements Tool {
         fontId: this.pendingFontId || defaultFontId(),
         sizeMM: this.pendingSizeMM,
         angle: this.pendingAngle,
+        align: this.pendingAlign,
+        lineSpacing: this.pendingSpacing,
       },
       applyLabel: "Place",
       title: "Place Text",
@@ -93,6 +102,10 @@ export class TextTool implements Tool {
         this.pendingFontId = p.fontId;
         this.pendingSizeMM = p.sizeMM;
         this.pendingAngle = p.angle;
+    this.pendingAlign = p.align;
+    this.pendingSpacing = p.lineSpacing;
+        this.pendingAlign = p.align;
+        this.pendingSpacing = p.lineSpacing;
         this.rebuildPreview();
         ctx.requestRender();
       },
@@ -116,7 +129,16 @@ export class TextTool implements Tool {
     const anchor = this.anchor;
     if (!anchor) return;
     ctx.pushHistory();
-    const ent = new TextEntity(p.text, p.fontId, p.sizeMM, { ...anchor }, p.angle);
+    const ent = new TextEntity(
+      p.text,
+      p.fontId,
+      p.sizeMM,
+      { ...anchor },
+      p.angle,
+      undefined,
+      p.align,
+      p.lineSpacing,
+    );
     ctx.doc.addSelected(ent);
     // Remember the choices for the next placement.
     this.pendingFontId = p.fontId;
@@ -152,6 +174,9 @@ export class TextTool implements Tool {
         this.pendingSizeMM,
         anchor,
         this.pendingAngle,
+        undefined,
+        this.pendingAlign,
+        this.pendingSpacing,
       );
       const contours = textToContours(ent);
       if (contours.length > 0) {
@@ -163,7 +188,13 @@ export class TextTool implements Tool {
           })),
         );
       } else {
-        const ink = getTextInkBox(this.pendingFontId, this.pendingText, this.pendingSizeMM);
+        const ink = getTextInkBox(
+          this.pendingFontId,
+          this.pendingText,
+          this.pendingSizeMM,
+          this.pendingAlign,
+          this.pendingSpacing,
+        );
         const box = ink ?? {
           min: { x: 0, y: 0 },
           max: {

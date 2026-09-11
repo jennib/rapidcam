@@ -3,10 +3,10 @@
  * Used by gcode.ts and stockRasterizer.ts to expand text into cuttable geometry.
  */
 
-import { getFont, textPath } from "../core/fontManager";
-import { unionPolygons } from "./offset";
+import { getFont, layoutTextLines, textPath } from "../core/fontManager";
 import type { Vec2 } from "../core/vec2";
 import type { TextEntity } from "../model/entities";
+import { unionPolygons } from "./offset";
 
 export interface TextContour {
   points: Vec2[];
@@ -17,66 +17,89 @@ export function textToContours(ent: TextEntity, toleranceMM = 0.05): TextContour
   const font = getFont(ent.fontId);
   if (!font || !ent.text) return [];
 
-  const path = textPath(font, ent.text, ent.sizeMM);
-  if (!path) return [];
   const cos = Math.cos(ent.angle);
   const sin = Math.sin(ent.angle);
-
-  // opentype path is Y-down (ascenders at negative Y).
-  // Flip Y to convert to world Y-up, then rotate and translate to ent.position.
-  const xfm = (px: number, py: number): Vec2 => {
-    const lx = px,
-      ly = -py;
-    return {
-      x: ent.position.x + lx * cos - ly * sin,
-      y: ent.position.y + lx * sin + ly * cos,
-    };
-  };
 
   const contours: TextContour[] = [];
   let current: Vec2[] = [];
 
-  for (const cmd of path.commands) {
-    switch (cmd.type) {
-      case "M":
-        // Fonts often omit explicit Z; treat any accumulated subpath as closed.
-        if (current.length > 1) contours.push({ points: current, closed: true });
-        current = [xfm(cmd.x!, cmd.y!)];
-        break;
-      case "L":
-        current.push(xfm(cmd.x!, cmd.y!));
-        break;
-      case "C": {
-        if (current.length === 0) break;
-        const p0 = current[current.length - 1];
-        flattenCubic(
-          p0,
-          xfm(cmd.x1!, cmd.y1!),
-          xfm(cmd.x2!, cmd.y2!),
-          xfm(cmd.x!, cmd.y!),
-          current,
-          toleranceMM,
-        );
-        break;
+  // One path PER LINE, placed by the shared layout (#244). The renderer and the
+  // ink box call `layoutTextLines` too, so what previews, what the selection
+  // frame covers, and what gets CUT are the same arrangement by construction —
+  // rather than three implementations that have to be kept agreeing.
+  for (const line of layoutTextLines(
+    ent.fontId,
+    ent.text,
+    ent.sizeMM,
+    ent.align,
+    ent.lineSpacing,
+  )) {
+    const path = textPath(font, line.text, ent.sizeMM);
+    if (!path) continue;
+
+    // opentype path is Y-down (ascenders at negative Y). Flip Y to world Y-up,
+    // add the line's own offset, then rotate and translate to ent.position.
+    const xfm = (px: number, py: number): Vec2 => {
+      const lx = px + line.dx,
+        ly = -py + line.dy;
+      return {
+        x: ent.position.x + lx * cos - ly * sin,
+        y: ent.position.y + lx * sin + ly * cos,
+      };
+    };
+
+    for (const cmd of path.commands) {
+      switch (cmd.type) {
+        case "M":
+          // Fonts often omit explicit Z; treat any accumulated subpath as closed.
+          if (current.length > 1) contours.push({ points: current, closed: true });
+          current = [xfm(cmd.x!, cmd.y!)];
+          break;
+        case "L":
+          current.push(xfm(cmd.x!, cmd.y!));
+          break;
+        case "C": {
+          if (current.length === 0) break;
+          const p0 = current[current.length - 1];
+          flattenCubic(
+            p0,
+            xfm(cmd.x1!, cmd.y1!),
+            xfm(cmd.x2!, cmd.y2!),
+            xfm(cmd.x!, cmd.y!),
+            current,
+            toleranceMM,
+          );
+          break;
+        }
+        case "Q": {
+          if (current.length === 0) break;
+          const p0 = current[current.length - 1];
+          const pc = xfm(cmd.x1!, cmd.y1!);
+          const p2 = xfm(cmd.x!, cmd.y!);
+          // Promote quadratic to cubic
+          const cp1: Vec2 = {
+            x: p0.x + (2 / 3) * (pc.x - p0.x),
+            y: p0.y + (2 / 3) * (pc.y - p0.y),
+          };
+          const cp2: Vec2 = {
+            x: p2.x + (2 / 3) * (pc.x - p2.x),
+            y: p2.y + (2 / 3) * (pc.y - p2.y),
+          };
+          flattenCubic(p0, cp1, cp2, p2, current, toleranceMM);
+          break;
+        }
+        case "Z":
+          if (current.length > 1) contours.push({ points: current, closed: true });
+          current = [];
+          break;
       }
-      case "Q": {
-        if (current.length === 0) break;
-        const p0 = current[current.length - 1];
-        const pc = xfm(cmd.x1!, cmd.y1!);
-        const p2 = xfm(cmd.x!, cmd.y!);
-        // Promote quadratic to cubic
-        const cp1: Vec2 = { x: p0.x + (2 / 3) * (pc.x - p0.x), y: p0.y + (2 / 3) * (pc.y - p0.y) };
-        const cp2: Vec2 = { x: p2.x + (2 / 3) * (pc.x - p2.x), y: p2.y + (2 / 3) * (pc.y - p2.y) };
-        flattenCubic(p0, cp1, cp2, p2, current, toleranceMM);
-        break;
-      }
-      case "Z":
-        if (current.length > 1) contours.push({ points: current, closed: true });
-        current = [];
-        break;
     }
+    // A font often omits the final Z; flush whatever this line accumulated
+    // before the next one starts, or its last contour would be joined to the
+    // first contour of the line below.
+    if (current.length > 1) contours.push({ points: current, closed: true });
+    current = [];
   }
-  if (current.length > 1) contours.push({ points: current, closed: true });
 
   // Merge the glyph's sub-paths before anyone cuts them.
   //
