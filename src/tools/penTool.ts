@@ -10,16 +10,22 @@
  *   Escape               → cancel
  *
  * That press-drag-release is the pen gesture in Illustrator, Inkscape, Affinity
- * and Figma alike, and it is the only interaction in this app where a drag
- * means something other than "the same thing as a click, but faster"
- * (dragDraw.ts). It is also the only way to place a smooth node and its handles
- * in one gesture, which is what makes drawing a curve fast rather than a
- * two-pass exercise.
+ * and Figma alike, and it is what lets a smooth node and its handles be placed
+ * in one movement rather than in two passes.
  *
- * Named "Pen" rather than "Spline" because that is the gesture: AutoCAD's
- * SPLINE and Fusion's fit-point spline interpolate THROUGH points with no
- * handles to grab, which is not what this does. `Bezier` (one cubic, four
- * clicks) stays as it is — this is the tool for a curve with joints.
+ * This app already distinguishes a click from a drag in two ways, and the pen
+ * is a third: `dragDraw.ts` makes a drag reach the SAME result as a second
+ * click, faster; fillet and chamfer make a click ask for a typed value and a
+ * drag set it by hand — two routes to one number. Here the two gestures produce
+ * different GEOMETRY: a corner node or a smooth one. Nothing else in the app
+ * does that, so do not "simplify" the two paths into one.
+ *
+ * Named "Pen" rather than "Spline" for what it does, not for what its name
+ * would suggest: `Bezier` already exists here for a single cubic, so a "Spline"
+ * beside it would read as a different KIND of curve. AutoCAD's SPLINE offers
+ * both fit points and control vertices, and Fusion's fit-point spline
+ * interpolates through its points — neither is this gesture. This is the tool
+ * for a curve with JOINTS.
  *
  * Type to Draw applies to the CHORD between knots, exactly as on the polyline:
  * a Length/Angle pair opens after each node for the one about to be placed, and
@@ -28,8 +34,9 @@
  *
  * NOT here, deliberately, and filed rather than implied: the explicit node
  * commands — toggle smooth/corner, insert a node on a segment, delete a node
- * from one. The entity supports all three; they need menu rows, a context menu
- * and their own tests, which is a second change, not a bigger first one.
+ * from one (#258). The model supports all three already; they need menu rows, a
+ * context menu and their own tests, which is a second change, not a bigger
+ * first one.
  */
 
 import { type Vec2, dist, distSq } from "../core/vec2";
