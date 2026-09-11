@@ -19,8 +19,11 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { CADDocument } from "../src/model/document";
-import { PolyBezierEntity } from "../src/model/entities";
+import { CADDocument, ORIGIN_ENTITY_ID } from "../src/model/document";
+import { makeDimension } from "../src/model/dimensions";
+import { computeSourceSnapshot } from "../src/model/patterns";
+import { solve } from "../src/solver/solver";
+import { LineEntity, PolyBezierEntity } from "../src/model/entities";
 import { bezierNode, handleKey, nodeKey, type BezierNode } from "../src/model/polyBezier";
 
 /** A two-node S with both handles pulled out horizontally, node "a" smooth. */
@@ -153,6 +156,99 @@ describe("the three point lists say three different things", () => {
         expect(Math.hypot(s.pos.x - n.outH.x, s.pos.y - n.outH.y)).toBeGreaterThan(1e-6);
       }
     }
+  });
+});
+
+describe("inside a rigid block", () => {
+  it("turns its handles with the block, not just its knots", () => {
+    // A rigid body carries ALL of its geometry. `blockModel` captured and
+    // reprojected `dofPoints` only, and a polybezier's handles are not among
+    // them — so each knot landed in the right rotated place while `setPoint`
+    // merely TRANSLATED its handles along, leaving the curve in position with
+    // its bulges pointing the way they did before the block turned.
+    //
+    // `BezierEntity` never had this problem because its p1/p2 ARE dofPoints,
+    // which is exactly why the new list needed finding rather than assuming.
+    const doc = new CADDocument({ width: 400, height: 400 }, "mm");
+    const a = bezierNode("a", { x: 0, y: 0 }, true);
+    const b = bezierNode("b", { x: 40, y: 0 }, true);
+    a.outH = { x: 10, y: 20 };
+    a.inH = { x: -10, y: -20 };
+    b.inH = { x: 30, y: 20 };
+    b.outH = { x: 50, y: -20 };
+    const pb = doc.add(new PolyBezierEntity([a, b], false)) as PolyBezierEntity;
+    const ln = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 0, y: 30 })) as LineEntity;
+    doc.groups.push({
+      id: "blk",
+      name: "",
+      entityIds: [pb.id, ln.id],
+      rigid: true,
+      origin: { x: 0, y: 0 },
+      angle: 0,
+    });
+
+    const before = { x: 10, y: 20 }; // node a's out-handle, relative to its knot
+    // Two dimensions on the OTHER member that the block can only meet by
+    // turning: pin the free end of a vertical 30mm line onto the +X axis.
+    doc.addDimension(
+      makeDimension("horizontal", {
+        points: [
+          { entityId: ORIGIN_ENTITY_ID, key: "p" },
+          { entityId: ln.id, key: "b" },
+        ],
+        value: 30,
+        offset: 0,
+      }),
+    );
+    doc.addDimension(
+      makeDimension("vertical", {
+        points: [
+          { entityId: ORIGIN_ENTITY_ID, key: "p" },
+          { entityId: ln.id, key: "b" },
+        ],
+        value: 0,
+        offset: 0,
+      }),
+    );
+    expect(solve(doc).converged).toBe(true);
+
+    const turned = doc.groups[0].angle ?? 0;
+    expect(Math.abs(turned), "the block never turned, so this proves nothing").toBeGreaterThan(0.02);
+
+    const n = pb.nodes[0];
+    const rel = { x: n.outH.x - n.pos.x, y: n.outH.y - n.pos.y };
+    const want = {
+      x: before.x * Math.cos(turned) - before.y * Math.sin(turned),
+      y: before.x * Math.sin(turned) + before.y * Math.cos(turned),
+    };
+    expect(rel.x).toBeCloseTo(want.x, 3);
+    expect(rel.y).toBeCloseTo(want.y, 3);
+    // Length is preserved either way, so it is the DIRECTION that is the test —
+    // asserted above — and this only guards against a handle being dropped.
+    expect(Math.hypot(rel.x, rel.y)).toBeCloseTo(Math.hypot(before.x, before.y), 3);
+  });
+});
+
+describe("as a pattern source", () => {
+  it("is stale when a HANDLE moves, not only when a knot does", () => {
+    // `computeSourceSnapshot` hashes the source's points to decide whether the
+    // copies are out of date. It read `dofPoints` only — so re-shaping a curve
+    // by dragging a handle, which moves no knot at all, left every copy showing
+    // the old shape with nothing saying the pattern was stale.
+    const e = chain();
+    const entities = [e];
+    const base = computeSourceSnapshot(entities, [e.id]);
+
+    // A control first: moving a KNOT must change the hash. If it did not, the
+    // handle assertion below would be measuring a broken hash, not a fixed one.
+    const moved = e.duplicate();
+    moved.setPoint(nodeKey("a"), { x: 5, y: 5 });
+    expect(computeSourceSnapshot([moved], [moved.id])).not.toBe(
+      computeSourceSnapshot([e.duplicate()], [e.id]),
+    );
+
+    e.setPoint(handleKey("a", "out"), { x: 10, y: 70 });
+    expect(computeSourceSnapshot(entities, [e.id])).not.toBe(base);
   });
 });
 

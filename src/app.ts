@@ -1435,7 +1435,10 @@ export class App {
     // A cursor that names the wrong action is worse than no cursor at all.
     for (const ent of this.doc.entities) {
       if (!ent.selected || ent.locked || this.doc.selectionGroupOf(ent.id)) continue;
-      for (const p of ent.dofPoints()) {
+      // `dragOnlyPoints` included for the same reason the order matters: a
+      // polybezier's handles are grabbable but are not DOFs, so leaving them
+      // out here shows a resize cursor over a press that drags a handle.
+      for (const p of [...ent.dofPoints(), ...ent.dragOnlyPoints()]) {
         if (dist(screen, this.view.worldToScreen(p.pos)) < 10) return "pointer";
       }
     }

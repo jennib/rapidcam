@@ -211,7 +211,10 @@ export function computeSourceSnapshot(
   for (const id of boundaryId === undefined ? sourceIds : [...sourceIds, boundaryId]) {
     const ent = entities.find((e) => e.id === id);
     if (!ent) continue;
-    for (const p of ent.dofPoints()) {
+    // `dragOnlyPoints` too: dragging a polybezier's HANDLE re-shapes the curve
+    // without moving a single knot, so a hash over DOFs alone calls the source
+    // unchanged and every copy keeps the old shape.
+    for (const p of [...ent.dofPoints(), ...ent.dragOnlyPoints()]) {
       const pt = ent.getPoint(p.key);
       h = (Math.imul(h, 0x01000193) ^ (Math.round(pt.x * 1e6) | 0)) | 0;
       h = (Math.imul(h, 0x01000193) ^ (Math.round(pt.y * 1e6) | 0)) | 0;
