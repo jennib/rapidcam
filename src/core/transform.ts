@@ -109,6 +109,9 @@ export function applyScale(
         maxY = Math.max(e.p0.y, e.p1.y);
       e.p0 = { x: minX, y: minY };
       e.p1 = { x: maxX, y: maxY };
+    } else if (e instanceof PointEntity) {
+      // A point has no size to scale, but it has a POSITION. See applyFlipH.
+      scalePt(e.pos);
     } else if (e instanceof RasterImageEntity) {
       scalePt(e.position);
       e.widthMM *= Math.abs(sx);
@@ -152,6 +155,10 @@ export function applyRotate(
       rotPt(e.p3);
     } else if (e instanceof CircleEntity) {
       rotPt(e.center);
+    } else if (e instanceof PointEntity) {
+      // A point has no orientation to add the angle to, but it has a POSITION
+      // that must swing round the pivot with everything else. See applyFlipH.
+      rotPt(e.pos);
     } else if (e instanceof RasterImageEntity) {
       // Rigid-rotate the image: spin its anchor about the pivot and add the angle
       // to its own orientation. The raster/relief generators sweep in the image's

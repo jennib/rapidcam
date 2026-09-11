@@ -12,7 +12,7 @@
  *
  * Supported elements: <path>, <line>, <rect>, <circle>, <polyline>, <polygon>
  * <g> is recursed into. transform= is honoured on every one of them.
- * <ellipse> emits a warning and is skipped.
+ * <ellipse> is tessellated to a closed polyline, with a warning (no ellipse entity).
  *
  * Supported path commands: M/m, L/l, H/h, V/v, C/c, S/s, Q/q, T/t, A/a, Z/z
  *
@@ -60,6 +60,19 @@ const IDENTITY: Mat = [1, 0, 0, 1, 0, 0];
  * when a curve lands on its own start with the usual float wobble.
  */
 const CLOSE_EPS = 1e-6;
+
+/**
+ * Segments used when an ellipse has to become a polyline — a skewed `<circle>`
+ * or an `<ellipse>`, neither of which this model can hold exactly.
+ *
+ * One constant for both, because they are the same approximation: the two were
+ * about to be two hardcoded 64s, and a pair of literals that must agree is how
+ * the sagitta of one quietly stops matching the other.
+ *
+ * 64 puts the chord error under 0.2% of the radius, which is inside CAM
+ * tolerance for anything this is likely to be used for.
+ */
+const ELLIPSE_SEGMENTS = 64;
 
 /** True when two world-mm points are the same point as far as {@link CLOSE_EPS} cares. */
 function coincident(a: Vec2, b: Vec2): boolean {
@@ -127,7 +140,7 @@ function isAxisAligned(m: Mat): boolean {
  * list. Dropping one term misplaces a shape; dropping the attribute — which is
  * what this importer used to do to every one of them — misplaces the drawing.
  */
-export function parseTransform(attr: string): Mat {
+export function parseTransform(attr: string, log?: WarningLog): Mat {
   let m: Mat = IDENTITY;
   const re = /([a-zA-Z]+)\s*\(([^)]*)\)/g;
   let match = re.exec(attr);
@@ -140,6 +153,7 @@ export function parseTransform(attr: string): Mat {
       .filter(Number.isFinite);
     const term = transformTerm(name, args);
     if (term) m = compose(m, term);
+    else if (log) log.warn(`transform ${name}(…) is not supported — term ignored`);
     else console.warn(`[svgImport] transform ${name}(…) is not supported — term ignored`);
     match = re.exec(attr);
   }
@@ -280,9 +294,9 @@ function computeScale(svgEl: Element, mmPerUnitOverride?: number): SvgScale {
  * own transform applies first (it is the innermost frame), so it goes on the
  * right of the composition.
  */
-function withTransform(sc: SvgScale, attr: string | null): SvgScale {
+function withTransform(sc: SvgScale, attr: string | null, log?: WarningLog): SvgScale {
   if (!attr) return sc;
-  return { ...sc, m: compose(sc.m, parseTransform(attr)) };
+  return { ...sc, m: compose(sc.m, parseTransform(attr, log)) };
 }
 
 // ---------------------------------------------------------------------------
@@ -719,7 +733,12 @@ function fa(el: Element, name: string): number {
   return parseFloat(el.getAttribute(name) ?? "0") || 0;
 }
 
-function processElement(el: Element, parentSc: SvgScale, out: Entity[]): void {
+function processElement(
+  el: Element,
+  parentSc: SvgScale,
+  out: Entity[],
+  log: WarningLog,
+): void {
   for (const child of Array.from(el.children)) {
     // Strip namespace prefix (e.g. "svg:path" -> "path")
     const tag = child.tagName.toLowerCase().replace(/^[^:]+:/, "");
@@ -728,11 +747,11 @@ function processElement(el: Element, parentSc: SvgScale, out: Entity[]): void {
     // The file that prompted this had `matrix(-1,0,0,1,...)` on each of its 104
     // <path> elements and no <g> at all, so warning only on the group — which
     // is what this did — printed nothing at all and imported the art mirrored.
-    const sc = withTransform(parentSc, child.getAttribute("transform"));
+    const sc = withTransform(parentSc, child.getAttribute("transform"), log);
 
     switch (tag) {
       case "g":
-        processElement(child, sc, out);
+        processElement(child, sc, out, log);
         break;
 
       case "path": {
@@ -762,13 +781,10 @@ function processElement(el: Element, parentSc: SvgScale, out: Entity[]): void {
           // A non-uniform scale or a skew turns the circle into an ellipse,
           // which this model cannot hold. Approximating beats the alternative:
           // dropping it would leave a hole uncut with nothing said.
-          console.warn(
-            "[svgImport] <circle> under a non-uniform transform is an ellipse — " +
-              "approximated as a polygon",
-          );
+          log.warn("a circle under a non-uniform transform is an ellipse — approximated as a polygon");
           const pts: Vec2[] = [];
-          for (let k = 0; k < 64; k++) {
-            const t = (k / 64) * Math.PI * 2;
+          for (let k = 0; k < ELLIPSE_SEGMENTS; k++) {
+            const t = (k / ELLIPSE_SEGMENTS) * Math.PI * 2;
             pts.push(absXY(c.x + r * Math.cos(t), c.y + r * Math.sin(t), sc));
           }
           out.push(new PolylineEntity(pts, true));
@@ -778,9 +794,7 @@ function processElement(el: Element, parentSc: SvgScale, out: Entity[]): void {
 
       case "rect": {
         if (fa(child, "rx") || fa(child, "ry")) {
-          console.warn(
-            "[svgImport] Rounded rect (rx/ry) — corner radii ignored, importing as plain rect",
-          );
+          log.warn("rounded rect (rx/ry) — corner radii ignored, imported as a plain rect");
         }
         const rx = fa(child, "x"),
           ry = fa(child, "y");
@@ -820,9 +834,26 @@ function processElement(el: Element, parentSc: SvgScale, out: Entity[]): void {
         break;
       }
 
-      case "ellipse":
-        console.warn("[svgImport] <ellipse> is not supported — skipped");
+      case "ellipse": {
+        // Tessellated, NOT skipped. There is no ellipse entity to hold this
+        // exactly (#243), but dropping it left a hole uncut with nothing said —
+        // the same reasoning the skewed-<circle> branch above already applies,
+        // and the DXF importer already applies to ELLIPSE. The warning says the
+        // shape is an approximation; silence said the shape was never there.
+        const erx = fa(child, "rx"),
+          ery = fa(child, "ry");
+        if (erx > 0 && ery > 0) {
+          const ec = { x: fa(child, "cx"), y: fa(child, "cy") };
+          const pts: Vec2[] = [];
+          for (let k = 0; k < ELLIPSE_SEGMENTS; k++) {
+            const t = (k / ELLIPSE_SEGMENTS) * Math.PI * 2;
+            pts.push(absXY(ec.x + erx * Math.cos(t), ec.y + ery * Math.sin(t), sc));
+          }
+          out.push(new PolylineEntity(pts, true));
+          log.warn("ellipse approximated as a polyline");
+        }
         break;
+      }
 
       case "polyline":
       case "polygon": {
@@ -846,8 +877,43 @@ function processElement(el: Element, parentSc: SvgScale, out: Entity[]): void {
  * Parse an SVG string and return the equivalent document entities.
  * The caller is responsible for adding them to the CADDocument.
  */
+/**
+ * Collects what the parser had to approximate or drop, so the caller can tell
+ * the user. See {@link SvgImportResult.warnings} for why this exists.
+ *
+ * Deduplicated with a count, because these fire per ELEMENT: one file arrived
+ * with `matrix(-1,0,0,1,…)` on each of its 104 `<path>` elements, and 104
+ * identical lines in a toast is the same as none.
+ */
+class WarningLog {
+  private counts = new Map<string, number>();
+
+  warn(msg: string): void {
+    this.counts.set(msg, (this.counts.get(msg) ?? 0) + 1);
+    // Kept alongside the collected list: the console line is for whoever is
+    // debugging an import, the returned string is for the person cutting it.
+    console.warn(`[svgImport] ${msg}`);
+  }
+
+  list(): string[] {
+    return [...this.counts].map(([msg, n]) => (n > 1 ? `${msg} (×${n})` : msg));
+  }
+}
+
 export interface SvgImportResult {
   entities: Entity[];
+  /**
+   * What was approximated or dropped on the way in, ready to show the user.
+   *
+   * This did not exist, and the cost was a part cut with a feature missing:
+   * `<ellipse>` was skipped on a bare `console.warn` nobody sees, so an SVG
+   * imported as a drawing that looked complete and was not (#238). The DXF
+   * importer has always collected these and the SVG *exporter* reports its own
+   * losses; this was the one path with nowhere to report to.
+   *
+   * Empty means nothing was lost — the caller can stay quiet.
+   */
+  warnings: string[];
   /**
    * The file declared no physical size, so the scale was guessed. The same
    * drawing imports at 100 mm or 26.46 mm depending on whether the root carries
@@ -867,11 +933,12 @@ export function importSvg(svgText: string, opts: { mmPerUnit?: number } = {}): S
     root.tagName.toLowerCase().replace(/^[^:]+:/, "") !== "svg"
   ) {
     console.warn("[svgImport] Failed to parse SVG — not a valid SVG document");
-    return { entities: [], unitsAssumed: false };
+    return { entities: [], unitsAssumed: false, warnings: ["not a valid SVG document"] };
   }
 
   const sc = computeScale(root, opts.mmPerUnit);
   const entities: Entity[] = [];
-  processElement(root, sc, entities);
-  return { entities, unitsAssumed: sc.assumed };
+  const log = new WarningLog();
+  processElement(root, sc, entities, log);
+  return { entities, unitsAssumed: sc.assumed, warnings: log.list() };
 }

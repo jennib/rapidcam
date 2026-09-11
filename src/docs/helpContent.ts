@@ -164,7 +164,12 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Endpoint & Midpoint Snapping: Snaps to vertices and exact mid-lengths of lines and arcs.",
           "Center & Quadrant Snapping: Snaps to circle/arc centers and 0°, 90°, 180°, 270° cardinal points.",
           "Intersection Snapping: Snaps to exact intersections between intersecting entities.",
-          "Orthogonal Snap: Hold (Shift) while drawing lines to snap along 0°, 45°, 90°, 135°, and 180° axes.",
+          // Cardinal only. This line used to promise 45° and 135° too, which
+          // `orthoSnap` has never done — it picks whichever of the two axes the
+          // cursor is nearer, so a cursor at 45° collapses to horizontal (#242).
+          // For an exact 45°, type the angle: the Line and Polyline tools both
+          // take one through Type to Draw, which is the sentence below.
+          "Orthogonal Snap: Hold (Shift) while drawing lines to snap to horizontal or vertical. For any other exact angle, type it instead — see Type to Draw.",
         ],
       },
     ],

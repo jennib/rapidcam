@@ -1110,6 +1110,15 @@ export class ProjectManager {
       this.doc.groups.push(group);
     }
     this.doc.emitChange();
+
+    // Say what was approximated or dropped, exactly as the DXF path does. This
+    // is read from the LAST import result, so a re-import after the scale
+    // prompt reports that run's warnings rather than the discarded first pass.
+    const notes = result.warnings;
+    if (notes.length) {
+      const shown = notes.slice(0, 2).join(" · ");
+      toast(`SVG: ${shown}${notes.length > 2 ? ` · +${notes.length - 2} more` : ""}`, 6000);
+    }
   }
 
   svgExport(): void {
