@@ -60,6 +60,7 @@ type Mode =
   | "maybeDragEntity"
   | "dragEntity"
   | "marquee"
+  | "maybeDragTransform"
   | "dragScale"
   | "dragRotate"
   | "maybeDragDimLabel"
@@ -100,6 +101,14 @@ export class SelectTool implements Tool {
   private dragSnapshot: DocSnapshot | null = null;
   private originalBounds: Bounds | null = null;
   private activeHandleId: string | null = null;
+  /**
+   * The handle a press landed on, held until the gesture proves itself a drag.
+   * Paired with the transform box's bounds as they were at the press — nothing
+   * has moved by the time it is promoted, so this is the same value the old
+   * pointer-down capture took.
+   */
+  private pendingHandle: TransformHandle | null = null;
+  private pendingBounds: Bounds | null = null;
   /**
    * The dimension being dragged by either of its grips. ONE field, not one per
    * grip: only one drag is ever live, and two fields would have to be kept in
@@ -246,16 +255,46 @@ export class SelectTool implements Tool {
           }
         }
         if (hitHandle) {
-          ctx.pushHistory();
-          this.dragSnapshot = ctx.doc.snapshot();
-          this.originalBounds = box.bounds;
-          this.activeHandleId = hitHandle.id;
-          this.mode = hitHandle.type === "scale" ? "dragScale" : "dragRotate";
+          // ARMED, not claimed. A handle is a place to start a DRAG; a click on
+          // one is not a transform at all, and claiming the press outright made
+          // it swallow both — the geometry under the handle became unpickable,
+          // and the press still cost an undo step for a gesture that changed
+          // nothing. That bites on the most ordinary CAM selection there is: the
+          // corner holes of a rectangular pattern land on the bounding box's own
+          // corner handles, so shift-clicking four holes selects three and the
+          // fourth click silently does nothing. (Which one dies depends on the
+          // order — it is whichever click lands nearest a handle of the set
+          // already selected.)
+          //
+          // So defer, the way `maybeDragPoint`, `maybeDragEntity` and the two
+          // dimension grips already do: promote on the move threshold, and let
+          // pointer-up resolve a click against whatever is under the handle.
+          // History moves to the promotion with it, for the reason spelled out
+          // on the dimension-label grip: `pushHistory` does not dedupe.
+          this.pendingHandle = hitHandle;
+          this.pendingBounds = box.bounds;
+          this.mode = "maybeDragTransform";
           return;
         }
       }
     }
 
+    this.pressBelowHandles(e, ctx);
+  }
+
+  /**
+   * What a press resolves to once the transform handles have passed on it.
+   *
+   * Split out of `onPointerDown` so pointer-up can run it for a handle press
+   * that never became a drag — the click has to land on what is UNDERNEATH,
+   * and that is this whole ladder (constraints, dimension grips, entity bodies,
+   * inside-the-selection, marquee), not a re-implementation of part of it.
+   *
+   * Deliberately NOT called eagerly from the handle branch: the entity ladder
+   * changes the selection at press time, which would tear down the very
+   * selection the handle belongs to before a drag could scale it.
+   */
+  private pressBelowHandles(e: ToolPointerEvent, ctx: ToolContext): void {
     // Constraints & Dimensions
     const hitConstraint = pickConstraintAt(ctx.doc, ctx.view, e.screen);
     if (hitConstraint) {
@@ -400,7 +439,25 @@ export class SelectTool implements Tool {
   }
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
-    if (this.mode === "maybeDragPoint" && dist(e.screen, this.downScreen) > DRAG_THRESHOLD_PX) {
+    if (
+      this.mode === "maybeDragTransform" &&
+      this.pendingHandle &&
+      dist(e.screen, this.downScreen) > DRAG_THRESHOLD_PX
+    ) {
+      // The press has proved itself a drag: now it is a transform, and only now
+      // does it cost an undo step. Nothing has moved since the press, so the
+      // armed bounds are still the bounds this scale must be measured against.
+      ctx.pushHistory();
+      this.dragSnapshot = ctx.doc.snapshot();
+      this.originalBounds = this.pendingBounds;
+      this.activeHandleId = this.pendingHandle.id;
+      this.mode = this.pendingHandle.type === "scale" ? "dragScale" : "dragRotate";
+      this.pendingHandle = null;
+      this.pendingBounds = null;
+    } else if (
+      this.mode === "maybeDragPoint" &&
+      dist(e.screen, this.downScreen) > DRAG_THRESHOLD_PX
+    ) {
       if (ctx.currentDof() <= 0) {
         ctx.notify("Fully constrained — edit a dimension or remove a constraint to move this");
         this.mode = "idle";
@@ -842,6 +899,14 @@ export class SelectTool implements Tool {
   }
 
   onPointerUp(e: ToolPointerEvent, ctx: ToolContext): void {
+    // A handle press that never became a drag is an ordinary click, and has to
+    // resolve against what sits under the handle. Run the rest of the press
+    // ladder now, then let the chain below finish it exactly as it would have.
+    if (this.mode === "maybeDragTransform") {
+      this.pendingHandle = null;
+      this.pendingBounds = null;
+      this.pressBelowHandles(e, ctx);
+    }
     if (this.mode === "dragPoint" && this.dragPoint) {
       this.tryJoinDroppedPoint(ctx);
     }
@@ -895,6 +960,8 @@ export class SelectTool implements Tool {
     this.dragSnapshot = null;
     this.originalBounds = null;
     this.activeHandleId = null;
+    this.pendingHandle = null;
+    this.pendingBounds = null;
     this.dragDimId = null;
     this.pickedEntId = null;
     this.scaleWarned = false;
@@ -944,6 +1011,8 @@ export class SelectTool implements Tool {
     this.dragSnapshot = null;
     this.originalBounds = null;
     this.activeHandleId = null;
+    this.pendingHandle = null;
+    this.pendingBounds = null;
     this.dragDimId = null;
     this.scaleWarned = false;
     this.dragSnapPoints = [];

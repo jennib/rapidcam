@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  cursorReadout,
   patternStatusLabel,
   scaleForZoomPercent,
   solveStatusLabel,
@@ -175,5 +176,81 @@ describe("zoomPercent", () => {
     for (const s of [0.02, 0.5, 1.6, 3, 10, 400]) {
       expect(Number.isInteger(zoomPercent(s))).toBe(true);
     }
+  });
+});
+
+describe("cursorReadout", () => {
+  // The usual project: 120 x 100 stock placed at (50,50), origin centred — so
+  // resolveOrigin is world (110,100) and that is what G-code calls X0 Y0.
+  const centred = { ox: 110, oy: 100 };
+
+  it("reads zero where the origin glyph is drawn", () => {
+    // Driven in the app before this existed: hovering the marker read
+    // "X 110.00 Y 100.00" while the posted program called the same point X0 Y0.
+    expect(cursorReadout({ x: 110, y: 100 }, centred, "mm")).toEqual({
+      x: "0.00",
+      y: "0.00",
+    });
+  });
+
+  it("agrees with the coordinates the program is posted in", () => {
+    // The NEMA 23 bolt hole at world (86.43, 76.43) posts as X-23.57 Y-23.57.
+    expect(cursorReadout({ x: 86.43, y: 76.43 }, centred, "mm")).toEqual({
+      x: "-23.57",
+      y: "-23.57",
+    });
+  });
+
+  it("is signed about which side of the origin the cursor is on", () => {
+    expect(cursorReadout({ x: 170, y: 150 }, centred, "mm")).toEqual({
+      x: "60.00",
+      y: "50.00",
+    });
+    expect(cursorReadout({ x: 50, y: 50 }, centred, "mm")).toEqual({
+      x: "-60.00",
+      y: "-50.00",
+    });
+  });
+
+  it("follows the origin corner, not the canvas", () => {
+    // origin: left/front on the same stock — the front-left corner becomes zero
+    // and every reading turns positive.
+    const frontLeft = { ox: 50, oy: 50 };
+    expect(cursorReadout({ x: 110, y: 100 }, frontLeft, "mm")).toEqual({
+      x: "60.00",
+      y: "50.00",
+    });
+  });
+
+  it("converts inches at the unit's own precision", () => {
+    // 25.4mm right of a centred origin is exactly one inch.
+    expect(cursorReadout({ x: 135.4, y: 100 }, centred, "in")).toEqual({
+      x: "1.000",
+      y: "0.000",
+    });
+  });
+
+  it("subtracts in mm, then converts ONCE", () => {
+    // Formatting each term first and subtracting the display values loses the
+    // third decimal: 110.015 and 110 both round to 4.331in, so that route reads
+    // "0.000" for a cursor that is 0.001in off the origin. Chosen by search —
+    // the obvious 25.4mm case gives the same answer either way and guards
+    // nothing. Mutation-checked against exactly that wrong implementation.
+    expect(cursorReadout({ x: 110.015, y: 100 }, centred, "in").x).toBe("0.001");
+  });
+
+  it("never shows a negative zero", () => {
+    // The WCS zero is usually mid-stock, so the cursor crosses it constantly;
+    // a hair to the left used to format as "-0.00".
+    expect(cursorReadout({ x: 109.999, y: 99.999 }, centred, "mm")).toEqual({
+      x: "0.00",
+      y: "0.00",
+    });
+    expect(cursorReadout({ x: 109.99, y: 100 }, centred, "in")).toEqual({
+      x: "0.000",
+      y: "0.000",
+    });
+    // ...but a real negative still keeps its sign.
+    expect(cursorReadout({ x: 109.9, y: 100 }, centred, "mm").x).toBe("-0.10");
   });
 });
