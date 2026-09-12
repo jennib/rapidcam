@@ -576,7 +576,13 @@ export class Renderer {
           )
         : null;
     for (const e of doc.entities) {
-      if (e.id === ORIGIN_ENTITY_ID) continue; // rendered by drawOrigin
+      // Never drawn as a point. NOT "rendered by drawOrigin", which this said
+      // for a long time and which is false: drawOrigin puts the axis glyph at
+      // resolveOrigin (the WCS zero, mid-stock on a centred origin), while this
+      // entity is the sketch datum pinned at world (0,0). Two different points,
+      // and on any project made through New Project the stock lands at (50,50)
+      // so they are never the same one.
+      if (e.id === ORIGIN_ENTITY_ID) continue;
       const b = e.bounds();
       if (b.max.x < vb.min.x || b.min.x > vb.max.x || b.max.y < vb.min.y || b.min.y > vb.max.y)
         continue;

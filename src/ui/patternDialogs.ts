@@ -10,7 +10,7 @@
  * document variables (e.g. "pitch", "pitch * 2").
  */
 
-import { builtinContext, type CADDocument } from "../model/document";
+import { builtinContext, type CADDocument, resolveOrigin } from "../model/document";
 import { selectionBounds } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
 import type { Entity, EntityId } from "../model/entities";
@@ -412,10 +412,18 @@ function buildCircularDialog(
     p?.countExpr ?? String(p?.count ?? 6),
     "(count or variable)",
   );
-  // Labelled and read in the document's unit, like every other length field.
+  // Labelled and read in the document's unit, like every other length field —
+  // and in WCS, like every other POSITION the app shows. `Pattern.cx/cy` stay
+  // world; only this dialog's frame changes, so no saved file moves.
   const cu = doc.displayUnit;
-  const cxInp2 = addTextField(body, `Centre X (${cu})`, formatLength(p?.cx ?? defCx, cu), "");
-  const cyInp2 = addTextField(body, `Centre Y (${cu})`, formatLength(p?.cy ?? defCy, cu), "");
+  const { ox: pox, oy: poy } = resolveOrigin(doc);
+  const cxInp2 = addTextField(body, `Centre X (${cu})`, formatLength((p?.cx ?? defCx) - pox, cu), "");
+  const cyInp2 = addTextField(body, `Centre Y (${cu})`, formatLength((p?.cy ?? defCy) - poy, cu), "");
+  /** Field text (WCS, display unit) -> the world mm the pattern stores. */
+  const readCentre = (text: string, offset: number): number | null => {
+    const v = parseLength(text, cu);
+    return v === null ? null : v + offset;
+  };
   const angInp = addTextField(
     body,
     "Total angle (°)",
@@ -435,8 +443,8 @@ function buildCircularDialog(
         ? "Invalid count — enter a whole number or a variable."
         : `${n} instances${full ? ", full circle" : `, ${deg}° arc`}`;
     if (!onPreview) return;
-    const ccx = parseLength(cxInp2.value, cu);
-    const ccy = parseLength(cyInp2.value, cu);
+    const ccx = readCentre(cxInp2.value, pox);
+    const ccy = readCentre(cyInp2.value, poy);
     if (n === null || ccx === null || ccy === null || !Number.isFinite(deg)) {
       onPreview(null);
       return;
@@ -456,8 +464,8 @@ function buildCircularDialog(
 
   addFooter(dialog, backdrop, editing ? "Re-apply" : "Create", () => {
     const count = resolveCount(cntInp.value, doc, 2);
-    const cx = parseLength(cxInp2.value, cu) ?? Number.NaN;
-    const cy = parseLength(cyInp2.value, cu) ?? Number.NaN;
+    const cx = readCentre(cxInp2.value, pox) ?? Number.NaN;
+    const cy = readCentre(cyInp2.value, poy) ?? Number.NaN;
     const totalAngle = (parseFloat(angInp.value) || 360) * (Math.PI / 180);
     if (count === null) {
       toast("Invalid count — enter a whole number or a variable name.");

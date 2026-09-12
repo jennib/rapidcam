@@ -32,7 +32,7 @@ import {
   applyScale,
   selectionBounds,
 } from "../../../core/transform";
-import type { CADDocument, GroupDef } from "../../../model/document";
+import { type CADDocument, type GroupDef, resolveOrigin } from "../../../model/document";
 import type { Bounds, Entity } from "../../../model/entities";
 import { type LengthCodec, lengthCodec } from "../lengthCodec";
 
@@ -137,25 +137,32 @@ export class TransformSections {
 
     const rowPos = document.createElement("div");
     rowPos.className = "props-row";
+    // A POSITION, so it reads in WCS like the entity rows above it and like the
+    // status bar — not the raw world coordinate. Getting this wrong would put
+    // "Cx -23.57" directly above "X 83.68" for the same circle. Only the two
+    // position fields shift; W/H a few pixels away are sizes and have no frame.
+    const { ox, oy } = resolveOrigin(this.host.doc);
     const lblX = document.createElement("span");
     lblX.textContent = "X";
-    const fX = this.lengthField(x);
+    const fX = this.lengthField(x - ox);
     const lblY = document.createElement("span");
     lblY.textContent = "Y";
-    const fY = this.lengthField(y);
+    const fY = this.lengthField(y - oy);
     rowPos.append(lblX, fX.el, lblY, fY.el, this.unitLabel());
 
     const applyPos = () => {
-      const newX = fX.readMM();
-      const newY = fY.readMM();
+      const readX = fX.readMM();
+      const readY = fY.readMM();
       // Unreadable input puts the field back rather than moving the selection to
       // NaN — the old parseFloat let "" through as NaN and bailed silently,
       // leaving the bad text on screen as though it had been accepted.
-      if (newX === null || newY === null) {
-        fX.setMM(x);
-        fY.setMM(y);
+      if (readX === null || readY === null) {
+        fX.setMM(x - ox);
+        fY.setMM(y - oy);
         return;
       }
+      const newX = readX + ox;
+      const newY = readY + oy;
       const dx = newX - x;
       const dy = newY - y;
       if (dx === 0 && dy === 0) return;

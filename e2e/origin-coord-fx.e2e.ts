@@ -4,8 +4,15 @@
  * X/Y) didn't, because a point's X/Y isn't a scalar DOF the ScalarBinding
  * channel drives. Fixed by reusing hiddenDimRow's existing mechanism — a
  * formula parks in a hidden horizontal/vertical dimension — anchored to the
- * WCS origin (always world (0,0)) instead of another point on the same
- * entity, since Cx literally IS "horizontal distance from world zero".
+ * sketch datum instead of another point on the same entity.
+ *
+ * That datum is `__origin__`, pinned at world (0,0). It is NOT the WCS origin,
+ * which this comment used to claim was "always world (0,0)": the axis glyph is
+ * drawn at `resolveOrigin`, and a fresh project puts the blank at world (50,50),
+ * so the two are never the same point. The FIELD reads and writes WCS (the zero
+ * the posted program uses); the stored dimension stays a world distance from the
+ * datum, because horizontal/vertical dimensions are unsigned and WCS
+ * coordinates go negative. See model/variables.ts `wcsCoordAxis`.
  */
 import { test, expect, waitForApp, APP_URL } from "./appFixture";
 import type { Page } from "@playwright/test";
@@ -88,7 +95,22 @@ test("a circle's Cx gets an fx picker, drives the centre by a variable, and leav
         window as unknown as { __app: { doc: { entities: CenterEntity[] } } }
       ).__app.doc.entities.find((e) => e.center)!.center!,
   );
-  expect(center.x).toBeCloseTo(220, 3);
+  // `spacing` is 220 in WCS — the same frame the field displays, the status bar
+  // reads and the program posts. A fresh project sets the origin on the blank's
+  // left/front corner, so the WCS zero is the blank's own position and the
+  // circle lands that much further out in world terms. Derived from the
+  // document rather than hard-coded, so this says WHY it is not 220.
+  const { originX, originIsLeft } = await page.evaluate(() => {
+    const doc = (
+      window as unknown as {
+        __app: { doc: { stockRect: { x: number } | null; origin: { x: string } } };
+      }
+    ).__app.doc;
+    return { originX: doc.stockRect?.x ?? 0, originIsLeft: doc.origin.x === "left" };
+  });
+  expect(originIsLeft, "the derivation below only holds for a left-edge origin").toBe(true);
+  expect(originX).toBeGreaterThan(0); // or this test proves nothing about frames
+  expect(center.x).toBeCloseTo(220 + originX, 3);
   expect(center.y).toBeCloseTo(100, 3); // Cy untouched by driving Cx
 
   // The Cx field shows the FORMULA, matching every other ƒx-driven field.
