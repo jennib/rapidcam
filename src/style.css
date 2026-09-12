@@ -1334,11 +1334,24 @@ button.cbtn.solve {
 }
 
 /* ---------- File menu dropdown ---------- */
+/*
+ * A dropdown is as tall as its rows and `position: fixed`, so nothing stopped
+ * it running off the bottom of the window — and its rows down there were
+ * simply unclickable, with no scrollbar to say so. On a 720px laptop the File
+ * menu's example list put THIRTEEN rows out of reach, from "Enclosure Lid"
+ * down; the Edit menu is one command table away from the same.
+ *
+ * Capped to the viewport below the menu bar, scrolling when it has to. The
+ * common case has no scrollbar because the menu still fits.
+ */
 .fmenu-dropdown {
   display: none;
   position: fixed;
   z-index: 10000;
   min-width: 200px;
+  max-height: calc(100vh - 52px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 6px;

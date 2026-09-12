@@ -47,7 +47,7 @@
  * a chain of independent beziers could only ever produce by accident.
  */
 
-import { bezierBounds, distToSegment, flattenBezier } from "../core/geom";
+import { bezierBounds, distToSegment, evalBezier, flattenBezier, splitBezier } from "../core/geom";
 import { add, clone, dist, type Vec2 } from "../core/vec2";
 
 /** One on-curve knot and the two handles that meet there. */
@@ -285,6 +285,115 @@ export function cornerNode(nodes: BezierNode[], i: number): void {
   n.smooth = false;
   n.inH = clone(n.pos);
   n.outH = clone(n.pos);
+}
+
+/**
+ * Split segment `i` at parameter `t`, inserting a node there (#258).
+ *
+ * The curve does not move. De Casteljau's split of a cubic is two cubics that
+ * together trace the original exactly, so the new node lands ON the curve and
+ * the four handles around it are the ones that keep it there — which is the
+ * whole reason to split rather than to guess a position and re-fit.
+ *
+ * The new node is SMOOTH, and not as a choice: the split hands back control
+ * points that are already collinear through it. Saying otherwise would make
+ * `smooth` disagree with the geometry it describes.
+ *
+ * Returns the index of the new node, or -1 when there was no such segment.
+ */
+export function insertNodeAt(
+  nodes: BezierNode[],
+  closed: boolean,
+  i: number,
+  t: number,
+  id: string,
+): number {
+  const seg = bezierSegment(nodes, closed, i);
+  if (!seg) return -1;
+  const tt = Math.min(1 - 1e-6, Math.max(1e-6, t));
+  const { left, right } = splitBezier(seg[0], seg[1], seg[2], seg[3], tt);
+
+  const a = nodes[i];
+  const bNode = nodes[(i + 1) % nodes.length];
+  a.outH = left[1];
+  bNode.inH = right[2];
+
+  const mid: BezierNode = {
+    id,
+    pos: clone(left[3]),
+    inH: left[2],
+    outH: right[1],
+    smooth: true,
+  };
+  nodes.splice(i + 1, 0, mid);
+  return i + 1;
+}
+
+/**
+ * Remove node `i`, rejoining its neighbours.
+ *
+ * The curve DOES move here, and there is no way for it not to: the span it ran
+ * through is gone. The neighbours keep their own handles, so the change is
+ * local to the two segments that become one.
+ *
+ * Refused below two remaining nodes — a chain of one has no segment, and an
+ * entity that draws nothing is worse than a delete that says no.
+ */
+export function deleteNodeAt(nodes: BezierNode[], i: number): boolean {
+  if (i < 0 || i >= nodes.length || nodes.length <= 2) return false;
+  nodes.splice(i, 1);
+  return true;
+}
+
+/** Index of the node with `id`, or -1. */
+export function nodeIndexById(nodes: BezierNode[], id: string): number {
+  return nodes.findIndex((n) => n.id === id);
+}
+
+/**
+ * Which segment of the chain `p` is nearest, and where along it.
+ *
+ * Bracketed on a sampled polyline then refined by bisection on the true curve
+ * — the same two-step the single bezier's trim uses, and for the same reason:
+ * there is no closed form for the nearest point on a cubic.
+ */
+export function closestOnChain(
+  nodes: BezierNode[],
+  closed: boolean,
+  p: Vec2,
+): { segment: number; t: number; dist: number } | null {
+  const count = bezierSegmentCount(nodes, closed);
+  if (count === 0) return null;
+  let best = { segment: -1, t: 0, dist: Number.POSITIVE_INFINITY };
+  const SAMPLES = 24;
+  for (let i = 0; i < count; i++) {
+    const s = bezierSegment(nodes, closed, i);
+    if (!s) continue;
+    for (let k = 0; k <= SAMPLES; k++) {
+      const t = k / SAMPLES;
+      const q = evalBezier(s[0], s[1], s[2], s[3], t);
+      const d = dist(q, p);
+      if (d < best.dist) best = { segment: i, t, dist: d };
+    }
+  }
+  if (best.segment < 0) return null;
+
+  const s = bezierSegment(nodes, closed, best.segment);
+  if (s) {
+    let lo = Math.max(0, best.t - 1 / SAMPLES);
+    let hi = Math.min(1, best.t + 1 / SAMPLES);
+    for (let k = 0; k < 24; k++) {
+      const m1 = lo + (hi - lo) / 3;
+      const m2 = hi - (hi - lo) / 3;
+      const d1 = dist(evalBezier(s[0], s[1], s[2], s[3], m1), p);
+      const d2 = dist(evalBezier(s[0], s[1], s[2], s[3], m2), p);
+      if (d1 < d2) hi = m2;
+      else lo = m1;
+    }
+    const t = (lo + hi) / 2;
+    best = { segment: best.segment, t, dist: dist(evalBezier(s[0], s[1], s[2], s[3], t), p) };
+  }
+  return best;
 }
 
 /** Reverse the chain in place, swapping each node's handles with it. */

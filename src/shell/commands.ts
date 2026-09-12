@@ -50,6 +50,13 @@ import { uniqueId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
 import { explodeSelected } from "../tools/explodeCommand";
+import {
+  curveUnderPointer,
+  deleteSelectedNodes,
+  insertNodeUnderPointer,
+  selectedNodes,
+  setSelectedNodesSmooth,
+} from "./nodeCommands";
 import { BOOLEAN_LABELS, type BooleanOp, booleanSelected } from "../tools/booleanCommand";
 import { joinSelected } from "../tools/joinCommand";
 import { openBlockLibraryDialog } from "../ui/blockLibraryDialog";
@@ -255,6 +262,30 @@ function attempt(ctx: CommandContext, apply: () => string | null | undefined): v
   }
 }
 
+/**
+ * How close a right-click must be to a curve to add a point to it, in mm.
+ *
+ * A world distance rather than screen pixels because a command does not know
+ * the zoom — the context menu hands it a world position and nothing else.
+ * Generous on purpose: the alternative to a hit is a menu row that is not
+ * there, which reads as the feature missing rather than as a near miss.
+ */
+const NODE_PICK_MM = 4;
+/**
+ * `attempt`, plus the change notification a node edit needs.
+ *
+ * `attempt` ends at `solve()`, which is enough for every command that adds or
+ * removes an ENTITY — the selection changes and the panels rebuild off that.
+ * A node edit changes one entity's insides and touches neither, so nothing told
+ * the Properties panel anything: it went on reading "Segments 2" beside a curve
+ * that had just grown a third. Caught by driving the app and looking at the
+ * screenshot, not by the model, which was right all along.
+ */
+function nodeEdit(ctx: CommandContext, apply: () => string | null | undefined): void {
+  attempt(ctx, apply);
+  ctx.doc.emitChange();
+}
+
 const hasSelection = (ctx: CommandContext): boolean => ctx.doc.selected.length > 0;
 
 /** Whether any selected entity belongs to a rigid block. */
@@ -419,6 +450,38 @@ export const EDIT_COMMANDS: EditCommand[] = [
     run: (ctx) => attempt(ctx, () => joinSelected(ctx.doc).why),
   },
   ...booleanCommands(),
+  {
+    id: "node-insert",
+    label: "Add Point Here",
+    // No binding: it needs a POSITION on the curve, and only the context menu
+    // carries one. A keyboard shortcut would have to invent a place to put it.
+    visible: (ctx) => curveUnderPointer(ctx.doc, ctx.pointerWorld, NODE_PICK_MM) !== null,
+    run: (ctx) => nodeEdit(ctx, () => insertNodeUnderPointer(ctx.doc, ctx.pointerWorld, NODE_PICK_MM)),
+  },
+  {
+    id: "node-delete",
+    label: (ctx) => (selectedNodes(ctx.doc).length > 1 ? "Delete Points" : "Delete Point"),
+    menuLabel: "Delete Curve Point",
+    visible: (ctx) => selectedNodes(ctx.doc).length > 0,
+    run: (ctx) => nodeEdit(ctx, () => deleteSelectedNodes(ctx.doc)),
+  },
+  {
+    id: "node-corner",
+    label: "Make Corner",
+    // Hidden for a FITTED curve: its joints are smooth because that is what
+    // fitting means, so offering to change one would be a control that ticks
+    // and does nothing — the exact bug the whole-shape version of this had.
+    visible: (ctx) =>
+      selectedNodes(ctx.doc).some((n) => !n.entity.fit && n.entity.nodes[n.index].smooth),
+    run: (ctx) => nodeEdit(ctx, () => setSelectedNodesSmooth(ctx.doc, false)),
+  },
+  {
+    id: "node-smooth",
+    label: "Make Smooth",
+    visible: (ctx) =>
+      selectedNodes(ctx.doc).some((n) => !n.entity.fit && !n.entity.nodes[n.index].smooth),
+    run: (ctx) => nodeEdit(ctx, () => setSelectedNodesSmooth(ctx.doc, true)),
+  },
   {
     id: "explode",
     label: "Explode",
@@ -841,6 +904,18 @@ export function command(id: string): EditCommand {
  * file. `test/editCommands.test.ts` checks every id against the table and every
  * table row against the layouts, so neither a typo nor an omission is silent.
  */
+/**
+ * The Edit menu. NOTE it shows every row here and greys the disabled ones —
+ * `visible` governs the CONTEXT menu only (see EditCommand). So a row added
+ * here is a row always on screen, and this menu is already tall enough that
+ * three more pushed the pattern rows off the bottom of a 900px window, where
+ * Playwright found them "outside of the viewport" rather than missing.
+ *
+ * That is why the curve-node commands are context-menu only: they act on a
+ * point you Ctrl+clicked on the canvas, so the right-click that knows where you
+ * are is their natural home, and a permanent row for them would be dead weight
+ * in every document that has no curve in it.
+ */
 export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   "copy",
   "cut",
@@ -890,6 +965,11 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   "insert-block",
   "trace-image",
   "toggle-construction",
+  SEP,
+  "node-insert",
+  "node-delete",
+  "node-corner",
+  "node-smooth",
   SEP,
   "center-h",
   "center-v",
