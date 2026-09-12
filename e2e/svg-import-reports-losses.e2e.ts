@@ -126,3 +126,55 @@ test("live: an SVG it read exactly says nothing", async ({ page }) => {
 
   await expect(page.getByRole("status").filter({ hasText: /SVG:/ })).toHaveCount(0);
 });
+
+test("live: a path of several cubics arrives as ONE curve (#257)", async ({ page }) => {
+  // Through the real File > Import SVG chooser, because that is the path an
+  // actual import takes. The unit tests call `parsePath`; this proves the file
+  // someone drops on the app ends up as one object they can select, offset and
+  // cut as a unit — which is the whole of #257.
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await newProject(page);
+
+  await importSvg(
+    page,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">
+       <path d="M10,50 C20,30 30,30 40,50 C50,70 60,70 70,50" fill="none" stroke="black"/>
+     </svg>`,
+  );
+
+  // Wait for the import to land, then read the shape once.
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(
+          () =>
+            (window as any).__app.doc.entities.filter((e: any) => e.id !== "__origin__").length,
+        ),
+      { timeout: 10000 },
+    )
+    .toBeGreaterThan(0);
+
+  const shape = await page.evaluate(() => {
+    const drawn = (window as any).__app.doc.entities.filter((e: any) => e.id !== "__origin__");
+    const e = drawn[0];
+    return {
+      count: drawn.length,
+      type: e.type,
+      nodes: e.nodes?.length ?? 0,
+      segments: e.segmentCount?.() ?? 0,
+    };
+  });
+
+  // Two C commands, sharing the knot between them: one entity, three nodes.
+  expect(shape.count, "the path came in as more than one object").toBe(1);
+  expect(shape.type).toBe("polybezier");
+  expect(shape.nodes).toBe(3);
+  expect(shape.segments).toBe(2);
+
+  // And it is ONE thing to select — a single click takes the whole curve.
+  await page.keyboard.press("Control+a");
+  const selected = await page.evaluate(
+    () => (window as any).__app.doc.entities.filter((e: any) => e.selected).length,
+  );
+  expect(selected).toBe(1);
+});

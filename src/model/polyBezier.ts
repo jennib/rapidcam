@@ -6,11 +6,10 @@
  * segment, each an independent entity, kinking at every seam with nothing able
  * to hold the tangents in line (#248).
  *
- * SVG import STILL produces one `BezierEntity` per cubic (#257) — folding a run
- * of `C` commands into one chain means restructuring `parsePath` around its
- * polyline-run machinery, which deserves its own review. Export already writes
- * a chain as a single `<path>`, so a round trip keeps the geometry exactly and
- * loses only the grouping; `test/polyBezierRoundTrip.test.ts` measures both.
+ * SVG import builds these too (#257): a run of consecutive cubics in one path
+ * accumulates and flushes as ONE chain, the same way a run of lines flushes as
+ * one polyline. So a curve drawn here, exported and read back comes back as the
+ * curve it was, not as a handful of unrelated segments.
  *
  * ## Shape
  *
