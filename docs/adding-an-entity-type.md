@@ -58,6 +58,15 @@ failure of a different kind.
   switch. A document of only the new type otherwise has no thumbnail at all.
 - **`io/rcamObjectNames.ts`** — the merge driver's human description. Guarded by
   `test/rcamObjectNames.test.ts`, which drives its list off the schema.
+- **`tools/trimTool.ts` and `tools/extend.ts`** — both dispatch on `instanceof`
+  and fall through to an **empty segment list**, and an empty list is not a
+  neutral default in either. Trim's hit loop skips it; Extend's ray meets
+  nothing. So a missing branch does not refuse the type, it makes the type
+  **invisible**: no hover highlight, no message, and no use as a cutting edge or
+  an extension target for anything else. `ellipse` and `polybezier` both shipped
+  that way (#259) — and this section is where they should have been caught, in a
+  doc written from the first of them. `test/trimExtendCoverage.test.ts` now
+  drives every member of the union through both tools.
 - **`io/dxfExport.ts`, `io/svgExport.ts`** — and the matching importers, if the
   format has a native form. **Write a round-trip test**: export and import are
   separate code and can each look right while disagreeing. A sign flip on a
