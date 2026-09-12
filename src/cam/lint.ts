@@ -23,7 +23,7 @@
 
 import type { CADDocument } from "../model/document";
 import { resolveOrigin, stockFootprint, isLaser } from "../model/document";
-import { RasterImageEntity } from "../model/entities";
+import { type Bounds, type Entity, RasterImageEntity } from "../model/entities";
 import {
   type CAMOperation,
   cutterKey,
@@ -1378,6 +1378,102 @@ function clearanceTo(paths: Vec2[][], victim: Vec2[], sign: 1 | -1, reach: numbe
  * to be nested essentially touching before the beam width alone destroyed a
  * neighbour; the real hazard there is heat, which this models nothing about.
  */
+/**
+ * ERROR/WARNING: an operation that runs after the part it cuts has been cut free.
+ *
+ * Cutting a shape out is the last thing you do. Everything else — holes,
+ * pockets, engraving — has to happen while the part is still held by the sheet
+ * around it. Get the order wrong and the part is loose when the next operation
+ * touches it: it spins, lifts, or on a laser drops through the bed, and whatever
+ * came after lands somewhere else or on the honeycomb.
+ *
+ * Nothing else catches this, because nothing is WRONG with either operation.
+ * The same two ops in the other order are perfect, the geometry is identical and
+ * the posted program is valid G-code — only the sequence is unmachinable. That
+ * makes it the opposite of {@link checkProfileCollision}, which is spatial (two
+ * shapes nested closer than a tool diameter); this one is temporal.
+ *
+ * Severity turns on TABS, because they decide whether it is certain scrap:
+ *  - no tabs — the part is genuinely free the moment the last pass closes, so
+ *    the following op is cutting something nothing is holding. `error`.
+ *  - tabs — the part is still bridged to the sheet. Poor practice (it can flex
+ *    and chatter, and a tab can snap) rather than guaranteed loss. `warning`.
+ *
+ * Both are advisory: pre-flight relabels the button "Export anyway" and never
+ * disables it, so a user who knows something the checker does not still gets
+ * their file.
+ *
+ * BOTH sides of a profile count, which is not obvious. An outside profile runs
+ * the cutter outside the loop and frees the piece within it; an inside profile
+ * runs it inside and frees that same piece as a slug. They differ over which
+ * side keeps the drawn dimension, not over what comes loose. Excluding inside
+ * profiles — on the reasoning that a bore's slug is waste — only suppressed the
+ * true case: a slug is waste when nothing is inside it, and when something IS
+ * (a large opening, machined afterwards) that work lands on a free piece. Found
+ * by mutation: the exclusion could be deleted with every test still green.
+ */
+function checkCutFreeBeforeFinish(doc: CADDocument): LintFinding[] {
+  const machinable = doc.entities.filter((e) => isMachinable(doc, e));
+  const liveIds = new Set(machinable.map((e) => e.id));
+  const out: LintFinding[] = [];
+
+  /** Does this op sever the material all the way round a shape, freeing
+   *  whatever is inside it? Either side of a profile does — see the note above. */
+  const freesWhatIsInside = (op: CAMOperation): boolean => {
+    if (op.type !== "profile") return false;
+    // A beam cut is through by definition; `score` and `engrave` are the laser
+    // op types that are not, and neither is a profile.
+    if (isLaser(doc.machineKind)) return true;
+    return Math.abs(op.depth) >= doc.stockThickness - 1e-6;
+  };
+
+  for (let i = 0; i < doc.operations.length; i++) {
+    const freeing = doc.operations[i];
+    if (!freesWhatIsInside(freeing)) continue;
+    if (!freeing.entityIds.some((id) => liveIds.has(id))) continue; // emits nothing
+
+    for (const set of nominalSets(doc, freeing)) {
+      const own = new Set(set.ids);
+      for (let j = i + 1; j < doc.operations.length; j++) {
+        const later = doc.operations[j];
+        const stranded = later.entityIds
+          .map((id) => machinable.find((e) => e.id === id))
+          .filter((e): e is Entity => !!e && !own.has(e.id))
+          .filter((e) => enclosedBy([boundsPolygon(e.bounds())], set.paths[0]));
+        if (stranded.length === 0) continue;
+
+        const tabbed = freeing.tabs?.enabled === true;
+        out.push({
+          code: "cut-free-before-finish",
+          severity: tabbed ? "warning" : "error",
+          message:
+            `"${later.name}" runs after "${freeing.name}" has already cut this part free, so it ` +
+            (tabbed
+              ? "machines a part held only by its tabs — it can flex, chatter, or snap a tab loose. "
+              : "machines a part nothing is holding: it can spin, lift, or drop through the bed. ") +
+            "Cutting the outline is the last step — move it after the operations that work inside it.",
+          entityIds: [...set.ids, ...stranded.map((e) => e.id)],
+          opId: later.id,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** A bounds rectangle as a polygon. Deliberately coarser than the geometry: a
+ *  box fully inside the freed shape is inside it however the shape is drawn,
+ *  and erring toward under-reporting is the right direction for a check that
+ *  can raise an error. */
+function boundsPolygon(b: Bounds): Vec2[] {
+  return [
+    { x: b.min.x, y: b.min.y },
+    { x: b.max.x, y: b.min.y },
+    { x: b.max.x, y: b.max.y },
+    { x: b.min.x, y: b.max.y },
+  ];
+}
+
 function checkProfileCollision(doc: CADDocument): LintFinding[] {
   const machinable = doc.entities.filter((e) => isMachinable(doc, e));
   const victims = collectClosedLoops(machinable);
@@ -1537,6 +1633,9 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
     // Milling-only for the reason in its header.
     findings.push(...checkProfileCollision(doc));
   }
+  // Machine-agnostic: a laser part drops through the bed the moment it is free,
+  // which is worse than a milled one sitting in its own slot.
+  findings.push(...checkCutFreeBeforeFinish(doc));
 
   return findings.filter((f): f is LintFinding => f !== null);
 }
