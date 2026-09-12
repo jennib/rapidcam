@@ -814,7 +814,7 @@ export class TrimTool implements Tool {
     // fidelity loss rather than only a type change: the pieces are chords off
     // the curve, at `outlinePoints`' tolerance. Neither has a partial form to
     // return to — there is no elliptical-arc entity, and a split chain is its
-    // own piece of work (#260) — so the conversion is right, but it must be
+    // own piece of work (#261) — so the conversion is right, but it must be
     // said. Same reasoning as `reportDroppedRefs` below: a trim that quietly
     // costs something is the thing to avoid, not a trim that costs something.
     const faceted =
