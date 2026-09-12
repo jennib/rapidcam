@@ -57,6 +57,13 @@ import {
 } from "../core/geom";
 import type { PreviewShape } from "../view/overlay";
 import { ICONS } from "./icons";
+import {
+  closestOnChain,
+  freshNodeId,
+  insertNodeAt,
+  parseNodeKey,
+  type BezierNode,
+} from "../model/polyBezier";
 
 const HIT_PX = 12;
 const EPS = 1e-9;
@@ -496,8 +503,24 @@ function bezierSubCurve(b: BezierEntity, t1: number, t2: number): [Vec2, Vec2, V
  * cutter-side function are bracketed on a sampled grid, then refined by
  * bisection on the exact curve.
  */
-function bezierIntersections(bez: BezierEntity, doc: CADDocument): number[] {
-  const B = (t: number) => evalBezier(bez.p0, bez.p1, bez.p2, bez.p3, t);
+/**
+ * Where one cubic crosses everything else in the document, as parameters in
+ * (0,1).
+ *
+ * Takes control points and the id to ignore rather than an entity, so a chain
+ * can ask the same question of each of its segments while still excluding
+ * ITSELF — a chain passed segment by segment would otherwise find its own
+ * neighbours and cut at every knot.
+ */
+function cubicIntersections(
+  c0: Vec2,
+  c1: Vec2,
+  c2: Vec2,
+  c3: Vec2,
+  selfId: string,
+  doc: CADDocument,
+): number[] {
+  const B = (t: number) => evalBezier(c0, c1, c2, c3, t);
   const N = BEZ_SAMPLES;
   const samples: Vec2[] = Array.from({ length: N + 1 }, (_, i) => B(i / N));
 
@@ -526,7 +549,7 @@ function bezierIntersections(bez: BezierEntity, doc: CADDocument): number[] {
   };
 
   for (const ent of doc.entities) {
-    if (ent.id === bez.id || ent.isConstruction) continue;
+    if (ent.id === selfId || ent.isConstruction) continue;
     if (ent instanceof CircleEntity || ent instanceof ArcEntity) {
       const { center, radius } = ent;
       collect(
@@ -555,6 +578,205 @@ function bezierIntersections(bez: BezierEntity, doc: CADDocument): number[] {
 
   const inside = ts.filter((t) => t > EPS_T && t < 1 - EPS_T).sort((a, b) => a - b);
   return inside.filter((t, i) => i === 0 || t - inside[i - 1] > EPS_T);
+}
+
+/**
+ * Trimming a CHAIN, keeping it a chain (#261).
+ *
+ * A chain position is one number: `segment + t`, so the whole curve runs
+ * 0 — segmentCount and the crossings sort like any other parameter. Every
+ * function below speaks that unit.
+ *
+ * The cut itself reuses `insertNodeAt`, which splits a segment by de Casteljau
+ * and provably does not move the curve. So a trim is: put real nodes at the cut
+ * points, then SLICE the node list. Nothing here re-derives a split, which is
+ * the part that would otherwise drift from the node commands' version of it.
+ */
+function chainIntersections(pb: PolyBezierEntity, doc: CADDocument): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < pb.segmentCount(); i++) {
+    const s = pb.segment(i);
+    if (!s) continue;
+    for (const tt of cubicIntersections(s[0], s[1], s[2], s[3], pb.id, doc)) out.push(i + tt);
+  }
+  const sorted = out.sort((a, b) => a - b);
+  return sorted.filter((u, i) => i === 0 || u - sorted[i - 1] > EPS_T);
+}
+
+/** Where along the chain the pointer is, in the same `segment + t` unit. */
+function chainClickU(pb: PolyBezierEntity, worldPos: Vec2): number {
+  const hit = closestOnChain(pb.liveNodes(), pb.closed, worldPos);
+  return hit ? hit.segment + hit.t : 0;
+}
+
+/**
+ * A copy of `nodes` with real nodes at each of `us`, and where they landed.
+ *
+ * Highest first, so inserting one cannot shift the position of another still to
+ * come — the same hazard the multi-node delete has, and the same answer.
+ */
+function nodesCutAt(
+  pb: PolyBezierEntity,
+  us: number[],
+): { nodes: BezierNode[]; indices: number[] } {
+  const nodes = pb.liveNodes().map((n) => ({
+    id: n.id,
+    pos: { ...n.pos },
+    inH: { ...n.inH },
+    outH: { ...n.outH },
+    smooth: n.smooth,
+  }));
+  const marks = new Map<number, number>();
+  for (const u of [...us].sort((a, b) => b - a)) {
+    const seg = Math.floor(u);
+    const at = insertNodeAt(nodes, pb.closed, seg, u - seg, freshNodeId(nodes, "c"));
+    if (at < 0) continue;
+    marks.set(u, at);
+    // Every mark already placed sits AFTER this one, so it shifted by one.
+    for (const [k, v] of marks) if (k > u) marks.set(k, v + 1);
+  }
+  return {
+    nodes,
+    indices: [...us].sort((a, b) => a - b).map((u) => marks.get(u) ?? -1),
+  };
+}
+
+/**
+ * The span of the chain the click asks to remove, as a `[lo, hi]` pair.
+ *
+ * On an OPEN chain a click before every crossing trims back from the start and
+ * a click after them all trims from the end, exactly as a line does. On a
+ * CLOSED one the span is the arc between the two crossings that contains the
+ * click, wrapping if it has to — the same shape of question `circleRemovedSpan`
+ * answers for a circle, in chain units rather than radians.
+ */
+function chainRemovedSpan(
+  pb: PolyBezierEntity,
+  clickU: number,
+  us: number[],
+): { lo: number; hi: number } | null {
+  const total = pb.segmentCount();
+  if (!pb.closed) {
+    const lo = [...us].reverse().find((u) => u <= clickU);
+    const hi = us.find((u) => u > clickU);
+    if (lo === undefined && hi === undefined) return null;
+    return { lo: lo ?? 0, hi: hi ?? total };
+  }
+  // Closed: the crossings cut the ring into arcs; take the one holding the
+  // click. The last arc wraps past the end and back to the first crossing.
+  for (let i = 0; i < us.length; i++) {
+    const a = us[i];
+    const b = us[(i + 1) % us.length];
+    const holds = b > a ? clickU >= a && clickU < b : clickU >= a || clickU < b;
+    if (holds) return { lo: a, hi: b };
+  }
+  return null;
+}
+
+/** The removed span, flattened, for the hover highlight. */
+function flattenChainSpan(pb: PolyBezierEntity, lo: number, hi: number): Vec2[] {
+  const pts: Vec2[] = [];
+  const total = pb.segmentCount();
+  const wraps = hi < lo;
+  const end = wraps ? hi + total : hi;
+  const STEP = 0.04;
+  for (let u = lo; u <= end + 1e-9; u += STEP) {
+    const uu = u % total;
+    const seg = pb.segment(Math.floor(uu));
+    if (!seg) continue;
+    pts.push(evalBezier(seg[0], seg[1], seg[2], seg[3], uu - Math.floor(uu)));
+  }
+  return pts;
+}
+
+/**
+ * Remove the clicked span, leaving chains rather than a polyline.
+ *
+ * The original entity becomes the first surviving piece and a second entity is
+ * added when the cut leaves two — the shape `applyBezierTrim` already has, so
+ * constraints on the surviving START stay put and only the far piece needs
+ * remapping.
+ */
+function applyChainTrim(
+  pb: PolyBezierEntity,
+  clickU: number,
+  us: number[],
+  doc: CADDocument,
+): void {
+  const span = chainRemovedSpan(pb, clickU, us);
+  if (!span) return;
+  const total = pb.segmentCount();
+
+  if (pb.closed) {
+    // A ring loses the clicked arc and becomes ONE open chain: the complement,
+    // running from the far cut round to the near one.
+    const { nodes, indices } = nodesCutAt(pb, [span.lo, span.hi]);
+    const [loAt, hiAt] = indices;
+    if (loAt < 0 || hiAt < 0) return;
+    const kept = [...nodes.slice(hiAt), ...nodes.slice(0, loAt + 1)];
+    if (kept.length < 2) {
+      doc.remove(pb);
+      return;
+    }
+    pb.nodes = kept;
+    pb.closed = false;
+    return;
+  }
+
+  const fromStart = span.lo <= 0;
+  const toEnd = span.hi >= total;
+
+  if (fromStart && toEnd) {
+    doc.remove(pb);
+    return;
+  }
+  if (fromStart) {
+    const { nodes, indices } = nodesCutAt(pb, [span.hi]);
+    if (indices[0] < 0) return;
+    pb.nodes = nodes.slice(indices[0]);
+    return;
+  }
+  if (toEnd) {
+    const { nodes, indices } = nodesCutAt(pb, [span.lo]);
+    if (indices[0] < 0) return;
+    pb.nodes = nodes.slice(0, indices[0] + 1);
+    return;
+  }
+
+  // A cut in the middle: two pieces. The far one becomes a new entity, and any
+  // constraint naming a node that went with it moves too.
+  const { nodes, indices } = nodesCutAt(pb, [span.lo, span.hi]);
+  const [loAt, hiAt] = indices;
+  if (loAt < 0 || hiAt < 0) return;
+  const near = nodes.slice(0, loAt + 1);
+  const far = nodes.slice(hiAt);
+  if (near.length < 2 || far.length < 2) {
+    pb.nodes = near.length >= 2 ? near : far;
+    return;
+  }
+
+  const second = new PolyBezierEntity(far, false, undefined, pb.fit);
+  second.isConstruction = pb.isConstruction;
+  second.layerId = pb.layerId;
+
+  const movedIds = new Set(far.map((n) => n.id));
+  for (const c of doc.constraints) {
+    for (const q of c.points ?? []) {
+      if (q.entityId !== pb.id) continue;
+      const k = parseNodeKey(q.key);
+      if (k && movedIds.has(k.id)) q.entityId = second.id;
+    }
+  }
+  // Body constraints named the whole curve, which is now two of them.
+  doc.constraints = doc.constraints.filter((c) => !c.entities?.includes(pb.id));
+
+  pb.nodes = near;
+  doc.add(second);
+}
+
+/** The single bezier's crossings — the same question about its one cubic. */
+function bezierIntersections(bez: BezierEntity, doc: CADDocument): number[] {
+  return cubicIntersections(bez.p0, bez.p1, bez.p2, bez.p3, bez.id, doc);
 }
 
 /** Curve parameter closest to a world position (sampled). */
@@ -623,6 +845,7 @@ type Hit =
   | { kind: "arc"; ent: ArcEntity; clickOff: number; ixs: ArcIx[] }
   | { kind: "poly"; ent: Entity; poly: PolyHit }
   | { kind: "bezier"; ent: BezierEntity; clickT: number; ixs: number[] }
+  | { kind: "chain"; ent: PolyBezierEntity; clickU: number; us: number[] }
   | { kind: "erase"; ent: Entity };
 
 /** Whole-entity preview for the erase case. */
@@ -716,6 +939,16 @@ export class TrimTool implements Tool {
       if (clickOff <= 0 || clickOff >= span) return null; // hit the endpoint cap, not the body
       return { kind: "arc", ent, clickOff, ixs };
     }
+    if (ent instanceof PolyBezierEntity) {
+      // Before the generic path route below: a chain keeps its cubics, where
+      // that route would flatten it to a polyline (#261). It still FLATTENS as
+      // a cutter — `entitySegments` is unchanged — because approximating the
+      // thing doing the cutting costs nothing.
+      const us = chainIntersections(ent, doc);
+      if (us.length === 0) return { kind: "erase", ent };
+      if (ent.closed && us.length < 2) return null; // one cut cannot open a ring span
+      return { kind: "chain", ent, clickU: chainClickU(ent, worldPos), us };
+    }
     const path = pathOf(ent);
     if (path) {
       // Polyline, rectangle, ellipse and polybezier all arrive here: once a
@@ -773,6 +1006,12 @@ export class TrimTool implements Tool {
       if (piece.length < 2) return null;
       return { kind: "polyline", points: piece, closed: false };
     }
+    if (h.kind === "chain") {
+      const span = chainRemovedSpan(h.ent, h.clickU, h.us);
+      if (!span) return null;
+      const pts = flattenChainSpan(h.ent, span.lo, span.hi);
+      return pts.length < 2 ? null : { kind: "polyline", points: pts, closed: false };
+    }
     if (h.kind === "bezier") {
       const lo = [...h.ixs].reverse().find((t) => t <= h.clickT) ?? 0;
       const hi = h.ixs.find((t) => t > h.clickT) ?? 1;
@@ -817,13 +1056,16 @@ export class TrimTool implements Tool {
     // own piece of work (#261) — so the conversion is right, but it must be
     // said. Same reasoning as `reportDroppedRefs` below: a trim that quietly
     // costs something is the thing to avoid, not a trim that costs something.
-    const faceted =
-      h.kind === "poly" && (h.ent instanceof EllipseEntity || h.ent instanceof PolyBezierEntity);
+    // Only the ellipse now: a chain keeps its cubics (#261), so the one type
+    // left with no partial form to return to is the one with no elliptical-arc
+    // entity to become.
+    const faceted = h.kind === "poly" && h.ent instanceof EllipseEntity;
     if (h.kind === "erase") ctx.doc.remove(h.ent);
     else if (h.kind === "line") applyLineTrim(h.ent, h.clickT, h.ixs, ctx.doc);
     else if (h.kind === "circle") applyCircleTrim(h.ent, h.clickTheta, h.thetas, ctx.doc);
     else if (h.kind === "poly") applyPolylineTrim(h.ent, h.poly, ctx.doc);
     else if (h.kind === "bezier") applyBezierTrim(h.ent, h.clickT, h.ixs, ctx.doc);
+    else if (h.kind === "chain") applyChainTrim(h.ent, h.clickU, h.us, ctx.doc);
     else applyArcTrim(h.ent, h.clickOff, h.ixs, ctx.doc);
     if (faceted) ctx.notify("Trimmed — the curve is now a polyline.");
     reportDroppedRefs(before, ctx);
