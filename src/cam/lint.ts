@@ -24,7 +24,13 @@
 import type { CADDocument } from "../model/document";
 import { resolveOrigin, stockFootprint, isLaser } from "../model/document";
 import { RasterImageEntity } from "../model/entities";
-import { type CAMOperation, OP_HONOURS_START_DEPTH, resolveOpTool, startDepthOf } from "./types";
+import {
+  type CAMOperation,
+  cutterKey,
+  OP_HONOURS_START_DEPTH,
+  resolveOpTool,
+  startDepthOf,
+} from "./types";
 import { fixturePolygons, type Fixture } from "./fixtures";
 import { lexWords } from "./gcodeWords";
 import { isHalftone } from "./halftone";
@@ -441,8 +447,9 @@ function checkFastPlunge(moves: Move[]): LintFinding | null {
  *    and the identical numbers someone typed by hand.
  */
 function distinctCutters(ops: CAMOperation[], doc: CADDocument): CAMOperation[] {
-  const shape = (o: CAMOperation) =>
-    `${o.toolType}|${Math.round(o.diameter * 1000)}|${Math.round((o.vAngle ?? 0) * 100)}|${Math.round((o.tipDiameter ?? 0) * 1000)}`;
+  // Shared with generators/suggestOps, which hands out the numbers this check
+  // polices — see cutterKey's docblock for why they must be one definition.
+  const shape = cutterKey;
   const known = new Set(doc.tools.map((t) => t.id));
   const resolvedId = (o: CAMOperation): string | null =>
     o.toolId && known.has(o.toolId) ? o.toolId : null;

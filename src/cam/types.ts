@@ -794,6 +794,24 @@ export function selectedOpsInOrder(
   return operations.filter((op) => ids.has(op.id));
 }
 
+/**
+ * What makes two operations the SAME cutter, by geometry alone.
+ *
+ * Two things read this and must not disagree: Apollo's `tool-number-collision`
+ * check, which refuses a program where one T-number covers two cutters, and
+ * `generators/suggestOps`, which hands out the numbers in the first place. They
+ * were one hand-written key and one `DEFAULTS.toolNumber` for every op, so
+ * three generators shipped jobs the app's own pre-flight rejected.
+ *
+ * Geometry only — library identity is a second tier the collision check applies
+ * on top (two ⌀6 end mills from the library are not one tool), and it has no
+ * meaning for an op that never referenced the library. Call it on a RESOLVED op
+ * ({@link resolveOpTool}) wherever a `toolId` may be in play.
+ */
+export function cutterKey(op: CAMOperation): string {
+  return `${op.toolType}|${Math.round(op.diameter * 1000)}|${Math.round((op.vAngle ?? 0) * 100)}|${Math.round((op.tipDiameter ?? 0) * 1000)}`;
+}
+
 export function resolveOpTool(op: CAMOperation, tools?: ToolDef[]): CAMOperation {
   if (!op.toolId || !tools || tools.length === 0) return op;
   const t = tools.find((td) => td.id === op.toolId);

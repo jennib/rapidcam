@@ -17,7 +17,7 @@
  */
 
 import type { CADDocument } from "../model/document";
-import { type CAMOperation, DEFAULTS } from "../cam/types";
+import { type CAMOperation, cutterKey, DEFAULTS, resolveOpTool } from "../cam/types";
 import { refsFromSeeds, seedsFromEntityIds } from "../cam/regions";
 import { tabWidthFor } from "../cam/tabs";
 import { uniqueId } from "../model/ids";
@@ -171,5 +171,50 @@ export function buildSuggestedOps(doc: CADDocument, sketch: Sketch): CAMOperatio
     );
     if (op) ops.push(op);
   }
+  assignToolNumbers(doc, ops);
   return ops;
+}
+
+/**
+ * Give each distinct cutter in `ops` its own tool number, reusing the number a
+ * cutter already has in `doc` and never taking one another cutter holds.
+ *
+ * `buildOp` cannot do this: it sees one suggestion at a time, so every op came
+ * out on `DEFAULTS.toolNumber`. A generator asking for two tools — the finger
+ * box's ⌀6 profile and its groove pocket, the gear's root gap and bore, the
+ * kumiko lattice and its frame — therefore produced a job Apollo refuses with
+ * `tool-number-collision`, which is to say the app handed the user a program
+ * its own pre-flight would not let out of the door.
+ *
+ * Reusing an existing number matters as much as avoiding one: inserting a
+ * generator whose profile is the same ⌀6 end mill an earlier toolpath already
+ * runs as T1 must stay T1, or the program pauses for a tool change that is not
+ * one. Same cutter, same number; different cutter, different number.
+ *
+ * Mutates in place — the ops are about to be committed in one history step and
+ * a second list to keep in step is the drift this file already avoids.
+ */
+export function assignToolNumbers(doc: CADDocument, ops: CAMOperation[]): void {
+  const byCutter = new Map<string, number>();
+  const taken = new Set<number>();
+  for (const existing of doc.operations) {
+    const resolved = resolveOpTool(existing, doc.tools);
+    const key = cutterKey(resolved);
+    if (!byCutter.has(key)) byCutter.set(key, existing.toolNumber);
+    taken.add(existing.toolNumber);
+  }
+
+  let next = 1;
+  for (const op of ops) {
+    const key = cutterKey(resolveOpTool(op, doc.tools));
+    const known = byCutter.get(key);
+    if (known !== undefined) {
+      op.toolNumber = known;
+      continue;
+    }
+    while (taken.has(next)) next++;
+    op.toolNumber = next;
+    byCutter.set(key, next);
+    taken.add(next);
+  }
 }
