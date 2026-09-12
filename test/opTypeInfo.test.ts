@@ -3,7 +3,13 @@ import { generateGCode } from "../src/cam/gcode";
 import type { CAMOperation } from "../src/cam/types";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity, RectEntity } from "../src/model/entities";
-import { labelFor, OP_TYPE_BY_COMBO, OP_TYPES, opTypesFor } from "../src/ui/camBar/opTypeInfo";
+import {
+  blurbFor,
+  labelFor,
+  OP_TYPE_BY_COMBO,
+  OP_TYPES,
+  opTypesFor,
+} from "../src/ui/camBar/opTypeInfo";
 import { AUTO_NAME_RE, autoName, isValidFor } from "../src/ui/camBarHelpers";
 
 /**
@@ -220,5 +226,37 @@ describe("the blurbs' claims hold against the code", () => {
     const vc = { ...base, id: "o2", type: "vcarve" as const };
     expect(generateGCode([vc], doc)).toMatch(/[Vv].?carve requires a V-bit|requires a V-bit/i);
     expect(OP_TYPE_BY_COMBO.vcarve.blurb).toMatch(/V-bit/);
+  });
+});
+
+describe("what a laser document is told", () => {
+  /**
+   * The blurbs are claims, and on a beam machine two of them were claims about
+   * a machine the user does not have: "Cuts around a shape with THE TOOL on the
+   * outside of the line" under a heading that reads "Cut (outside)", in a dialog
+   * whose only fields are Power, Passes, Kerf and Air assist. Engrave led with
+   * "at a fixed depth", and a laser document has no depth field at all.
+   *
+   * `laserLabel` already existed for exactly this split; the blurb had no
+   * counterpart, so one string had to serve both machines and served the mill.
+   */
+  const MILL_ONLY = /\bthe tool\b|\bspindle\b|\bend[- ]mill\b|\bstepdown\b|\bdepth\b|\bV-bit\b/i;
+
+  for (const info of opTypesFor("laser")) {
+    test(`${info.combo}: the laser blurb promises nothing a laser cannot do`, () => {
+      expect(blurbFor(info, "laser")).not.toMatch(MILL_ONLY);
+    });
+  }
+
+  test("a mill still gets the mill wording", () => {
+    const outside = OP_TYPE_BY_COMBO["profile-outside"];
+    expect(blurbFor(outside, "mill")).toMatch(/the tool/);
+    expect(blurbFor(outside, "laser")).not.toMatch(/the tool/);
+  });
+
+  test("a type with no laser wording falls back to the shared blurb", () => {
+    // Score is laser-only and reads correctly already, so it carries no override.
+    const score = OP_TYPE_BY_COMBO.score;
+    expect(blurbFor(score, "laser")).toBe(score.blurb);
   });
 });
