@@ -43,6 +43,15 @@ existing files re-save byte-identical — the merge driver depends on that.
 None of these are compile errors and none have exhaustiveness. Each is a silent
 failure of a different kind.
 
+**Assume this list is SHORT.** It has been wrong three times: it was missing
+`trimTool` and `extend` (#259, both new types invisible to them), and
+`mirrorTool` (found auditing the curve work — three types unmirrorable). Each
+time the doc was written from a real change and still failed to name a site that
+same change had fallen through. So: before believing a type is done, **grep
+every tool in `src/tools/` for one of the type names already in the union** and
+see which files never mention any of them. That takes a minute and does not
+depend on this list being complete.
+
 - **`cam/loops.ts` → `collectClosedLoops`** — *if the type is a closed shape.*
   Miss it and the shape draws and never cuts. This is the worst one.
   `test/closedTypesAreMachinable.test.ts` exists to catch it and requires the new
@@ -67,6 +76,13 @@ failure of a different kind.
   that way (#259) — and this section is where they should have been caught, in a
   doc written from the first of them. `test/trimExtendCoverage.test.ts` now
   drives every member of the union through both tools.
+- **`tools/mirrorTool.ts`** — `mirrorEntity` is an `instanceof` chain returning
+  `null` for anything it does not know, and `null` means "skipped" at the call
+  site. It says so out loud, which is better than silence, but it still meant
+  `ellipse`, `polybezier` AND `point` could not be mirrored at all (#267) — three types
+  this very checklist was written to protect. `test/mirrorCoverage.test.ts` now
+  drives every member of the union through it, and checks the result actually
+  crossed the axis rather than merely being non-null.
 - **`io/dxfExport.ts`, `io/svgExport.ts`** — and the matching importers, if the
   format has a native form. **Write a round-trip test**: export and import are
   separate code and can each look right while disagreeing. A sign flip on a

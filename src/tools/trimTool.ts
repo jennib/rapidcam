@@ -599,8 +599,41 @@ function chainIntersections(pb: PolyBezierEntity, doc: CADDocument): number[] {
     if (!s) continue;
     for (const tt of cubicIntersections(s[0], s[1], s[2], s[3], pb.id, doc)) out.push(i + tt);
   }
+  // Crossings AT a knot, which the per-segment search cannot see.
+  //
+  // `cubicIntersections` keeps only t strictly inside (0,1), which is right for
+  // a lone bezier — a crossing at its endpoint has nothing beyond it to remove.
+  // On a chain an interior knot has curve on both sides, so a cutter through one
+  // is a perfectly good place to cut, and dropping it made Trim ERASE the whole
+  // curve instead. Knots are exactly where this happens: you draw a curve
+  // through a point, then trim against a line through the same point.
+  const first = pb.closed ? 0 : 1;
+  const last = pb.closed ? pb.nodes.length - 1 : pb.nodes.length - 2;
+  for (let i = first; i <= last; i++) {
+    if (touchesSomething(pb.nodes[i].pos, pb.id, doc)) out.push(i);
+  }
   const sorted = out.sort((a, b) => a - b);
   return sorted.filter((u, i) => i === 0 || u - sorted[i - 1] > EPS_T);
+}
+
+/** Does any other entity pass through `p`? Used for a crossing at a knot. */
+function touchesSomething(p: Vec2, selfId: string, doc: CADDocument): boolean {
+  for (const ent of doc.entities) {
+    if (ent.id === selfId || ent.isConstruction) continue;
+    if (ent instanceof TextEntity || ent instanceof PointEntity) continue;
+    if (ent instanceof CircleEntity) {
+      if (Math.abs(distToCircle(p, ent.center, ent.radius)) < EPS_LEN) return true;
+      continue;
+    }
+    if (ent instanceof ArcEntity) {
+      if (distToArc(p, ent.center, ent.radius, ent.startAngle, ent.endAngle) < EPS_LEN) return true;
+      continue;
+    }
+    for (const s of entitySegments(ent)) {
+      if (distToSegment(p, s.a, s.b) < EPS_LEN) return true;
+    }
+  }
+  return false;
 }
 
 /** Where along the chain the pointer is, in the same `segment + t` unit. */
@@ -707,6 +740,17 @@ function applyChainTrim(
   if (!span) return;
   const total = pb.segmentCount();
 
+  // A FITTED curve stops fitting here, and its computed handles become its own.
+  //
+  // Its shape is a function of its knots, so a piece that kept fitting would
+  // re-fair itself over the knots it had left — the user removes one end and
+  // the rest of the curve MOVES. Measured at 1.3mm on a 260mm curve, silently.
+  // Trim is not an edit to the point set; it is "remove this bit, leave the
+  // rest", which is what every other trim in this file does and what the single
+  // bezier has always done. `nodesCutAt` reads through `liveNodes`, so the
+  // handles being frozen are the fitted ones.
+  pb.fit = false;
+
   if (pb.closed) {
     // A ring loses the clicked arc and becomes ONE open chain: the complement,
     // running from the far cut round to the near one.
@@ -755,7 +799,7 @@ function applyChainTrim(
     return;
   }
 
-  const second = new PolyBezierEntity(far, false, undefined, pb.fit);
+  const second = new PolyBezierEntity(far, false, undefined, false);
   second.isConstruction = pb.isConstruction;
   second.layerId = pb.layerId;
 
@@ -1060,6 +1104,10 @@ export class TrimTool implements Tool {
     // left with no partial form to return to is the one with no elliptical-arc
     // entity to become.
     const faceted = h.kind === "poly" && h.ent instanceof EllipseEntity;
+    // A fitted curve stops fitting when it is cut (see `applyChainTrim`). The
+    // SHAPE is preserved, which is the thing that matters, but the curve no
+    // longer re-fairs when a point moves and that is worth one line.
+    const unfitted = h.kind === "chain" && h.ent.fit;
     if (h.kind === "erase") ctx.doc.remove(h.ent);
     else if (h.kind === "line") applyLineTrim(h.ent, h.clickT, h.ixs, ctx.doc);
     else if (h.kind === "circle") applyCircleTrim(h.ent, h.clickTheta, h.thetas, ctx.doc);
@@ -1068,6 +1116,7 @@ export class TrimTool implements Tool {
     else if (h.kind === "chain") applyChainTrim(h.ent, h.clickU, h.us, ctx.doc);
     else applyArcTrim(h.ent, h.clickOff, h.ixs, ctx.doc);
     if (faceted) ctx.notify("Trimmed — the curve is now a polyline.");
+    else if (unfitted) ctx.notify("Trimmed — the curve no longer fits its points.");
     reportDroppedRefs(before, ctx);
     ctx.solve();
     ctx.doc.emitChange();

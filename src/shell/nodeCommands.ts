@@ -139,8 +139,15 @@ export function deleteSelectedNodes(doc: CADDocument): string | null {
  * Insert a node where the pointer is, on the one selected curve.
  *
  * The new node is SELECTED on the way out, so the thing just created is the
- * thing the next command acts on — and so it is visible, which is the only
- * evidence the command did anything on a curve that deliberately does not move.
+ * thing the next command acts on — and so it is visible, which on a DRAWN
+ * curve is the only evidence the command did anything, because the shape is
+ * unchanged by construction.
+ *
+ * On a FITTED curve the shape does shift, by around a millimetre on a curve a
+ * few hundred long. That is not a defect in the split, which is exact: the fit
+ * is parameterised by chord length, so a knot added mid-span changes the
+ * spacing the calculation runs on. It is the same reason moving a point
+ * re-fairs the whole curve, and it is the contract a fitted curve has.
  */
 export function insertNodeUnderPointer(
   doc: CADDocument,
