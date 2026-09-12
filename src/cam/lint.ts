@@ -1416,6 +1416,9 @@ function clearanceTo(paths: Vec2[][], victim: Vec2[], sign: 1 | -1, reach: numbe
 function checkCutFreeBeforeFinish(doc: CADDocument): LintFinding[] {
   const machinable = doc.entities.filter((e) => isMachinable(doc, e));
   const liveIds = new Set(machinable.map((e) => e.id));
+  // Keyed, not scanned: this is read once per entity of every later op, for
+  // every loop of every cutout, so a linear find here is three loops deep.
+  const byId = new Map(machinable.map((e) => [e.id, e]));
   const out: LintFinding[] = [];
   /** The finding already raised for an op pair, so a second loop of the same
    *  cutout widens its highlight instead of adding another row. */
@@ -1434,7 +1437,7 @@ function checkCutFreeBeforeFinish(doc: CADDocument): LintFinding[] {
       for (let j = i + 1; j < doc.operations.length; j++) {
         const later = doc.operations[j];
         const stranded = later.entityIds
-          .map((id) => machinable.find((e) => e.id === id))
+          .map((id) => byId.get(id))
           .filter((e): e is Entity => !!e && !own.has(e.id))
           .filter((e) => enclosedBy([boundsPolygon(e.bounds())], set.paths[0]));
         if (stranded.length === 0) continue;

@@ -164,14 +164,19 @@ test("suggested tools are clamped to enter slots and tooth spaces, and still pos
 test("suggested ops keep cutting the right geometry across a param regen", () => {
   const doc = new CADDocument({ width: 500, height: 500 });
   const res = runGenerator(doc, GENERATORS["finger-box"], {}, { createOps: true });
-  const profileIds = [...doc.operations[0].entityIds];
-  const pocketIds = [...doc.operations[1].entityIds];
+  // By TYPE. Read positionally, these names became lies the moment ops were
+  // emitted inside-out — `profileIds` held the pocket's ids and the test still
+  // passed, because it only compares before with after.
+  const idsOf = (type: string) => [...doc.operations.find((o) => o.type === type)!.entityIds];
+  const profileIds = idsOf("profile");
+  const pocketIds = idsOf("pocket");
 
   regenerateFeature(doc, res.feature.id, { thickness: 5, height: 50 });
 
-  // Id-stable regen: the ops still reference live entities, unchanged.
-  expect(doc.operations[0].entityIds).toEqual(profileIds);
-  expect(doc.operations[1].entityIds).toEqual(pocketIds);
+  // Id-stable regen: the ops still reference live entities, unchanged — and the
+  // profile still cuts panels while the pocket still cuts grooves.
+  expect(idsOf("profile")).toEqual(profileIds);
+  expect(idsOf("pocket")).toEqual(pocketIds);
   const live = new Set(doc.entities.map((e) => e.id));
   for (const id of [...profileIds, ...pocketIds]) expect(live.has(id)).toBe(true);
 });
