@@ -1549,12 +1549,20 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
   }
   if (problems.length === 0) return [];
 
+  // One sentence per DISTINCT problem. An op naming several shapes reports once
+  // per shape, and where they share a victim at the same clearance those
+  // sentences are word-for-word identical — two bores in one op produced the
+  // same "sweeps through rectangle ... has 0mm" twice, with nothing to tell the
+  // reader which bore either referred to. Identical text carries no second
+  // fact; different clearances still list separately, because those do.
+  const distinct = [...new Set(problems)];
+
   return [
     {
       code: "profile-collision",
       severity: "error",
       message:
-        `${problems.join("; ")}. An outside profile cuts BESIDE the part, so it removes ` +
+        `${distinct.join("; ")}. An outside profile cuts BESIDE the part, so it removes ` +
         `material a full tool diameter past the line you drew — the neighbouring geometry ` +
         `is machined away while the program posts clean and the preview looks right. ` +
         `Space the geometry to the clearance named above, cut the parts in separate ` +

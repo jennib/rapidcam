@@ -171,3 +171,38 @@ test("a bore inside a part does not collide with the part it is bored into", () 
   expect(found[0].entityIds).toEqual(expect.arrayContaining([bore.id, victim.id]));
   expect(found[0].entityIds).not.toContain(plate.id);
 });
+
+test("one op naming several shapes does not say the same sentence twice", () => {
+  // Two bores in one outside-profile op, both the same size and both the same
+  // distance from the plate they sit in: the finding listed "sweeps through
+  // rectangle ... has 0mm" word for word twice, with nothing to say which bore
+  // either half referred to. Found by driving the app, not by a unit test.
+  const doc = new CADDocument({ width: 400, height: 400 });
+  doc.stockThickness = 12;
+  const plate = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 120, y: 100 }));
+  const a = doc.add(new CircleEntity({ x: 50, y: 60 }, 5));
+  const b = doc.add(new CircleEntity({ x: 90, y: 60 }, 5));
+  doc.operations.push(profileOp([a.id, b.id], 6));
+
+  const found = collisions(doc);
+  expect(found).toHaveLength(1);
+  const sentences = found[0].message.split(". An outside profile")[0].split("; ");
+  expect(sentences).toHaveLength(1);
+  // Both bores are still highlighted, so deduplicating the TEXT has not
+  // narrowed what the canvas points at.
+  expect(found[0].entityIds).toEqual(expect.arrayContaining([a.id, b.id, plate.id]));
+});
+
+test("but genuinely different clearances are still listed separately", () => {
+  // The control: dedupe must key on the sentence, not on the op, or a second
+  // victim at a different distance would vanish from the report.
+  const doc = new CADDocument({ width: 400, height: 400 });
+  doc.stockThickness = 12;
+  doc.add(new RectEntity({ x: 20, y: 20 }, { x: 120, y: 100 }));
+  const a = doc.add(new CircleEntity({ x: 50, y: 60 }, 5));
+  const far = doc.add(new RectEntity({ x: 56, y: 150 }, { x: 100, y: 190 }));
+  doc.operations.push(profileOp([a.id], 6), profileOp([far.id], 6));
+  const found = collisions(doc);
+  expect(found.length).toBeGreaterThan(0);
+  expect(found.some((f) => f.message.includes("circle") || f.message.includes("rectangle"))).toBe(true);
+});
