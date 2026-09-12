@@ -103,9 +103,20 @@ export function mirrorEntity(ent: Entity, A: Vec2, B: Vec2): Entity | null {
     // node's two handles with it (`reverseNodes`), which is why that is not
     // just an array reverse.
     //
-    // `liveNodes`, not `nodes`: a FITTED curve computes its handles lazily, and
-    // one that has never been drawn still has them tucked on their knots — the
-    // mirror image would come back as a polygon.
+    // `liveNodes`, not `nodes` — but for a fitted curve the two are currently
+    // equivalent, and the comment that first stood here claimed otherwise.
+    //
+    // The claim was that a raw read would mirror the polygon through the knots,
+    // because a fitted curve derives its handles lazily. It is false: the copy
+    // carries `fit` across and re-derives its own handles from the reflected
+    // knots, and reflection is a similarity, so fit-then-reflect equals
+    // reflect-then-fit. Swapping this call for `ent.nodes` reddens nothing in
+    // either suite, and no test can be written that it would — there is no
+    // behavioural difference to observe.
+    //
+    // Kept because it costs nothing and stops being free the moment anything
+    // here yields an UNfitted copy: that copy keeps the handles it is handed,
+    // and a curve that has never been drawn hands over a polygon.
     const nodes = ent.liveNodes().map((n) => ({
       id: n.id,
       pos: r(n.pos),
