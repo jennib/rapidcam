@@ -143,8 +143,11 @@ describe("the shapes that carry orientation", () => {
     );
     const m = mirrorEntity(src, A, B) as PolyBezierEntity;
     expect(m.fit).toBe(true);
-    // And it is genuinely curved on the far side, not the polygon a never-read
-    // fitted curve would mirror into if its handles were read raw.
+    // And genuinely curved on the far side. NOTE this does not test how the
+    // source handles were read: the copy is fitted, so it re-derives its own
+    // handles whatever it was given. What it pins is that `fit` crosses over —
+    // a copy that arrived unfitted would keep whatever handles it was handed,
+    // and a never-drawn source would hand it a polygon.
     expect(m.outlinePoints(0.01).length).toBeGreaterThan(40);
   });
 });
