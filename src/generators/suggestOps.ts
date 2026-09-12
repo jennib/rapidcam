@@ -17,7 +17,14 @@
  */
 
 import type { CADDocument } from "../model/document";
-import { type CAMOperation, cutterKey, DEFAULTS, resolveOpTool } from "../cam/types";
+import type { Bounds } from "../model/entities";
+import {
+  type CAMOperation,
+  cutterKey,
+  DEFAULTS,
+  resolveOpTool,
+  seversOutline,
+} from "../cam/types";
 import { refsFromSeeds, seedsFromEntityIds } from "../cam/regions";
 import { tabWidthFor } from "../cam/tabs";
 import { uniqueId } from "../model/ids";
@@ -171,8 +178,84 @@ export function buildSuggestedOps(doc: CADDocument, sketch: Sketch): CAMOperatio
     );
     if (op) ops.push(op);
   }
+  orderInsideOut(ops, doc);
   assignToolNumbers(doc, ops);
   return ops;
+}
+
+/**
+ * Order a generator's operations INSIDE-OUT: anything that works within a shape
+ * runs before the cut that frees that shape.
+ *
+ * Cutting an outline severs the part from the sheet, so every hole, pocket and
+ * engraving inside it has to happen first. Generators declared it the other way
+ * round, and Apollo's `cut-free-before-finish` check reported them — the app
+ * warning about jobs the app itself had just written. The finger box pocketed
+ * grooves into five panels it had already cut loose; the spur gear bored its
+ * centre after freeing the gear.
+ *
+ * Containment, not category, is the rule, and the gear is why: BOTH of its ops
+ * are through profiles, so a simple "cutouts last" partition leaves them exactly
+ * as they were. What decides the order is that the bore sits inside the body.
+ *
+ * Containment is judged on bounds — enough for generator output, which nests
+ * plain shapes, and cheap. Where it could disagree with the linter's polygon
+ * test, the guard is `test/generatorOps.test.ts`, which asserts the linter is
+ * SILENT for every generator rather than asserting this function's own opinion.
+ *
+ * A stable topological order: ops with nothing inside them keep their declared
+ * sequence, so a generator that cares about the order among its inner passes
+ * still gets it.
+ */
+function orderInsideOut(ops: CAMOperation[], doc: CADDocument): void {
+  if (ops.length < 2) return;
+  const stock = { thickness: doc.stockThickness, isLaser: doc.isLaser };
+  const boundsOf = (op: CAMOperation): Bounds | null => {
+    let b: Bounds | null = null;
+    for (const id of op.entityIds) {
+      const e = doc.entities.find((x) => x.id === id);
+      if (!e) continue;
+      const q = e.bounds();
+      b = b
+        ? {
+            min: { x: Math.min(b.min.x, q.min.x), y: Math.min(b.min.y, q.min.y) },
+            max: { x: Math.max(b.max.x, q.max.x), y: Math.max(b.max.y, q.max.y) },
+          }
+        : q;
+    }
+    return b;
+  };
+  const bounds = new Map(ops.map((op) => [op.id, boundsOf(op)]));
+  const contains = (outer: Bounds | null | undefined, inner: Bounds | null | undefined): boolean =>
+    !!outer &&
+    !!inner &&
+    outer.min.x <= inner.min.x + 1e-9 &&
+    outer.min.y <= inner.min.y + 1e-9 &&
+    outer.max.x >= inner.max.x - 1e-9 &&
+    outer.max.y >= inner.max.y - 1e-9 &&
+    // Strictly bigger somewhere, or an op would be held back by its own twin.
+    (outer.max.x - outer.min.x > inner.max.x - inner.min.x + 1e-9 ||
+      outer.max.y - outer.min.y > inner.max.y - inner.min.y + 1e-9);
+
+  /** Ops that must run before `op`: everything sitting inside what it frees. */
+  const waitsFor = (op: CAMOperation): CAMOperation[] =>
+    seversOutline(op, stock)
+      ? ops.filter((other) => other !== op && contains(bounds.get(op.id), bounds.get(other.id)))
+      : [];
+
+  const done = new Set<CAMOperation>();
+  const order: CAMOperation[] = [];
+  // Small n (a generator emits two or three), so a plain ready-scan is clearer
+  // than a graph. A cycle cannot starve it: the fallback emits the first op left.
+  while (order.length < ops.length) {
+    const next =
+      ops.find((op) => !done.has(op) && waitsFor(op).every((d) => done.has(d))) ??
+      ops.find((op) => !done.has(op))!;
+    done.add(next);
+    order.push(next);
+  }
+  ops.length = 0;
+  ops.push(...order);
 }
 
 /**

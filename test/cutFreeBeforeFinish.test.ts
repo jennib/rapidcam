@@ -185,3 +185,27 @@ describe("on a laser", () => {
     expect(findings(doc)).toEqual([]);
   });
 });
+
+test("a cutout naming several shapes is ONE finding, highlighting all of them", () => {
+  // The finger box reported its groove pocket four times over — once per panel
+  // in the same cutout op. That is one mistake, and the kind of repetition that
+  // gets a check switched off.
+  const doc = new CADDocument({ width: 500, height: 400 });
+  doc.stockThickness = 12;
+  const panels = [0, 1, 2, 3].map((i) =>
+    doc.add(new RectEntity({ x: 20 + i * 100, y: 20 }, { x: 100 + i * 100, y: 100 })),
+  );
+  const grooves = panels.map((_, i) =>
+    doc.add(new RectEntity({ x: 40 + i * 100, y: 40 }, { x: 80 + i * 100, y: 50 })),
+  );
+  doc.operations.push(
+    op({ name: "Cut panels", entityIds: panels.map((p) => p.id) }),
+    op({ name: "Grooves", type: "pocket", entityIds: grooves.map((g) => g.id) }),
+  );
+
+  const f = findings(doc);
+  expect(f).toHaveLength(1);
+  // ...and it still points at every panel and groove involved, so the canvas
+  // highlight is not narrowed to the first one by the deduplication.
+  for (const e of [...panels, ...grooves]) expect(f[0].entityIds).toContain(e.id);
+});

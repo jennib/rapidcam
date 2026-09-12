@@ -29,6 +29,7 @@ import {
   cutterKey,
   OP_HONOURS_START_DEPTH,
   resolveOpTool,
+  seversOutline,
   startDepthOf,
 } from "./types";
 import { fixturePolygons, type Fixture } from "./fixtures";
@@ -1416,16 +1417,12 @@ function checkCutFreeBeforeFinish(doc: CADDocument): LintFinding[] {
   const machinable = doc.entities.filter((e) => isMachinable(doc, e));
   const liveIds = new Set(machinable.map((e) => e.id));
   const out: LintFinding[] = [];
+  /** The finding already raised for an op pair, so a second loop of the same
+   *  cutout widens its highlight instead of adding another row. */
+  const pairs = new Map<string, LintFinding>();
 
-  /** Does this op sever the material all the way round a shape, freeing
-   *  whatever is inside it? Either side of a profile does — see the note above. */
-  const freesWhatIsInside = (op: CAMOperation): boolean => {
-    if (op.type !== "profile") return false;
-    // A beam cut is through by definition; `score` and `engrave` are the laser
-    // op types that are not, and neither is a profile.
-    if (isLaser(doc.machineKind)) return true;
-    return Math.abs(op.depth) >= doc.stockThickness - 1e-6;
-  };
+  const stock = { thickness: doc.stockThickness, isLaser: isLaser(doc.machineKind) };
+  const freesWhatIsInside = (op: CAMOperation): boolean => seversOutline(op, stock);
 
   for (let i = 0; i < doc.operations.length; i++) {
     const freeing = doc.operations[i];
@@ -1443,18 +1440,31 @@ function checkCutFreeBeforeFinish(doc: CADDocument): LintFinding[] {
         if (stranded.length === 0) continue;
 
         const tabbed = freeing.tabs?.enabled === true;
-        out.push({
+        // One finding per PAIR of operations. A cutout naming five panels is one
+        // mistake, not five: the finger box reported its groove pocket four
+        // times over, which is the kind of noise that gets a check switched off.
+        const pair = `${freeing.id}>${later.id}`;
+        const hit = [...set.ids, ...stranded.map((e) => e.id)];
+        const seen = pairs.get(pair);
+        if (seen) {
+          for (const id of hit) if (!seen.entityIds?.includes(id)) seen.entityIds?.push(id);
+          continue;
+        }
+        const finding: LintFinding = {
           code: "cut-free-before-finish",
           severity: tabbed ? "warning" : "error",
-          message:
-            `"${later.name}" runs after "${freeing.name}" has already cut this part free, so it ` +
-            (tabbed
-              ? "machines a part held only by its tabs — it can flex, chatter, or snap a tab loose. "
-              : "machines a part nothing is holding: it can spin, lift, or drop through the bed. ") +
-            "Cutting the outline is the last step — move it after the operations that work inside it.",
-          entityIds: [...set.ids, ...stranded.map((e) => e.id)],
+          message: tabbed
+            ? `"${later.name}" runs after "${freeing.name}" has cut this part out, so it machines ` +
+              "a part held only by its tabs — it can flex, chatter, or snap a tab loose. " +
+              "Cutting the outline is the last step — move it after the operations that work inside it."
+            : `"${later.name}" runs after "${freeing.name}" has already cut this part free, so it ` +
+              "machines a part nothing is holding: it can spin, lift, or drop through the bed. " +
+              "Cutting the outline is the last step — move it after the operations that work inside it.",
+          entityIds: hit,
           opId: later.id,
-        });
+        };
+        pairs.set(pair, finding);
+        out.push(finding);
       }
     }
   }
