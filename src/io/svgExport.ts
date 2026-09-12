@@ -254,12 +254,9 @@ export function exportSvg(doc: CADDocument): SvgExportResult {
         // ONE `<path>` with a C per segment, so the chain leaves as one object
         // and the GEOMETRY is exact — no flattening, no tolerance.
         //
-        // It does not come back as one: `parsePath` still makes a BezierEntity
-        // per cubic, so a re-import gives the same curve as several entities.
-        // Folding a run of C commands into a chain means restructuring that
-        // function around its polyline-run machinery and deserves its own
-        // review; see the note in model/polyBezier.ts. Said here rather than
-        // left for someone to discover from the shape of the result.
+        // And it comes back as one (#257): `parsePath` folds a run of cubics
+        // into a chain, so the round trip keeps the grouping as well as the
+        // geometry. `test/polyBezierRoundTrip.test.ts` measures both ways.
         const segs = e.segmentCount();
         if (segs > 0) {
           const first = e.segment(0);

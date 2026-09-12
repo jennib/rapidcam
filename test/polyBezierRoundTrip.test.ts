@@ -6,14 +6,13 @@
  * The claim this file exists to hold honest is one the source makes in three
  * places — `model/polyBezier.ts`, `io/svgExport.ts` and the format guide:
  *
- *   **the geometry survives a round trip exactly; only the GROUPING is lost.**
+ *   **the geometry survives a round trip exactly, and so does the grouping.**
  *
- * Import does not yet fold a run of `C` commands back into one chain, so a
- * curve exported as one object returns as several. That is a real limitation
- * and it is written down rather than implied. What must NOT be true is that the
- * curve itself changes — a chain that comes back as a flattened polyline, or
- * with its handles shifted, is a different claim entirely and would make the
- * sentence above a lie.
+ * Since #257 the GROUPING survives as well: import folds a run of `C` commands
+ * back into one chain. What must NOT change is the curve itself — a chain that
+ * came back as a flattened polyline, or with its handles shifted, would be a
+ * different claim entirely and would make the sentence above a lie. That is
+ * still what the measurements below are for.
  *
  * So this measures the SHAPE, by sampling both sides and comparing point sets.
  * Counting entities would pass while the curve was quietly re-cut; the two
@@ -154,14 +153,16 @@ describe("SVG", () => {
     sameCurve(src, back, 0.05);
   });
 
-  it("comes back as several entities — the grouping is what is lost", () => {
-    // Pinned as a KNOWN limitation, not as a wish. If import ever does fold a
-    // run of cubics into one chain, this test fails and says where to update
-    // the three comments that promise only the geometry survives.
+  it("comes back as ONE chain — the grouping survives too (#257)", () => {
+    // This used to pin the opposite, as a known limitation: import made a
+    // BezierEntity per cubic, so a curve exported as one object returned as
+    // several. #257 folded the run back into a chain, and the test that had
+    // pinned the limitation is what said so.
     const back = importSvg(exportSvg(docWith(chain())).svg).entities;
     const drawn = back.filter((e) => e.id !== "__origin__");
-    expect(drawn.every((e) => e.type === "bezier")).toBe(true);
-    expect(drawn).toHaveLength(2); // one per cubic, not one chain
+    expect(drawn).toHaveLength(1);
+    expect(drawn[0].type).toBe("polybezier");
+    expect((drawn[0] as PolyBezierEntity).nodes).toHaveLength(3); // the knots it went out with
   });
 });
 

@@ -36,10 +36,12 @@ import {
   LineEntity,
   PolylineEntity,
   BezierEntity,
+  PolyBezierEntity,
   CircleEntity,
   EllipseEntity,
   RectEntity,
 } from "../model/entities";
+import type { BezierNode } from "../model/polyBezier";
 
 // ---------------------------------------------------------------------------
 // Affine matrices
@@ -462,6 +464,21 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
   let lastCubicCtrl: Vec2 | null = null; // last cubic p2, world (for S)
   let lastQuadCtrl: Vec2 | null = null; // last quadratic q1, world (for T)
   let polyPts: Vec2[] = []; // pending line points, world
+  /**
+   * Pending CURVE run, world — the twin of `polyPts` (#257).
+   *
+   * A path's cubics used to arrive as one `BezierEntity` each, so a curve drawn
+   * anywhere and exported here came back as a handful of unrelated objects:
+   * impossible to select as one, and with nothing holding its joints together.
+   * Consecutive cubics now accumulate here and flush as a single chain, the
+   * same way consecutive lines accumulate in `polyPts` and flush as a polyline.
+   *
+   * Every site that emits a cubic appends here; every site that emits anything
+   * else flushes first. That is the discipline `polyPts` already keeps, and the
+   * reason the two can never interleave into one entity.
+   */
+  let curveNodes: BezierNode[] = [];
+  let nextCurveNodeId = 1;
 
   const mapU = (u: Vec2): Vec2 => applyPt(sc.m, u.x, u.y);
 
@@ -502,8 +519,97 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
     polyPts = [];
   }
 
+  /**
+   * Are this node's two handles collinear through it — i.e. does the curve
+   * pass smoothly?
+   *
+   * Inferred rather than assumed. An `S` command guarantees it by definition
+   * and most exporters write one; a `C` run may or may not, and calling every
+   * joint smooth would make the flag disagree with the geometry it describes.
+   * A handle sitting ON its knot is a corner: there is no direction to be
+   * collinear with.
+   */
+  function joinsSmoothly(inH: Vec2, pos: Vec2, outH: Vec2): boolean {
+    const ax = inH.x - pos.x;
+    const ay = inH.y - pos.y;
+    const bx = outH.x - pos.x;
+    const by = outH.y - pos.y;
+    const la = Math.hypot(ax, ay);
+    const lb = Math.hypot(bx, by);
+    if (la < 1e-9 || lb < 1e-9) return false;
+    const cross = Math.abs(ax * by - ay * bx) / (la * lb);
+    const dot = (ax * bx + ay * by) / (la * lb);
+    return cross < 1e-3 && dot < 0; // near-parallel AND pointing opposite ways
+  }
+
+  /** Add one cubic to the pending run, starting it if there is none. */
+  function pushCubic(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2): void {
+    const last = curveNodes[curveNodes.length - 1];
+    if (!last || !coincident(last.pos, p0)) {
+      // A gap means this cubic does not continue the run — start a new one.
+      flushCurve(false);
+      curveNodes.push({
+        id: String(nextCurveNodeId++),
+        pos: { ...p0 },
+        inH: { ...p0 },
+        outH: { ...p1 },
+        smooth: false,
+      });
+    } else {
+      last.outH = { ...p1 };
+      last.smooth = joinsSmoothly(last.inH, last.pos, last.outH);
+    }
+    curveNodes.push({
+      id: String(nextCurveNodeId++),
+      pos: { ...p3 },
+      inH: { ...p2 },
+      outH: { ...p3 },
+      smooth: false,
+    });
+  }
+
+  /**
+   * Emit the pending curve run.
+   *
+   * A run of ONE cubic still becomes a `BezierEntity`: that is what every file
+   * written before this and every test expects, and a one-segment chain would
+   * be a heavier way to say the same thing.
+   */
+  function flushCurve(closed: boolean): void {
+    if (curveNodes.length < 2) {
+      curveNodes = [];
+      return;
+    }
+    if (closed) {
+      // A final node sitting on the first is the return-to-start leg written
+      // out explicitly, which most exporters do before adding `z` on top — the
+      // same duplicate `flushPoly` drops. Its in-handle is the closing
+      // segment's control and has to survive onto the node that remains.
+      while (curveNodes.length > 2 && coincident(curveNodes[curveNodes.length - 1].pos, curveNodes[0].pos)) {
+        const dropped = curveNodes.pop();
+        if (!dropped) break;
+        curveNodes[0].inH = dropped.inH;
+        curveNodes[0].smooth = joinsSmoothly(
+          curveNodes[0].inH,
+          curveNodes[0].pos,
+          curveNodes[0].outH,
+        );
+      }
+    }
+    if (curveNodes.length === 2 && !closed) {
+      const [a, b] = curveNodes;
+      entities.push(new BezierEntity(a.pos, a.outH, b.inH, b.pos));
+    } else {
+      entities.push(new PolyBezierEntity(curveNodes, closed));
+    }
+    curveNodes = [];
+  }
+
   // Ensure polyline starts at cur if not already tracking points.
   function ensurePoly(): void {
+    // A line run beginning ends any curve run — the two cannot share an
+    // entity, so whichever was pending is emitted before the other starts.
+    flushCurve(false);
     if (polyPts.length === 0) polyPts.push({ ...cur });
   }
 
@@ -535,6 +641,7 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
         case "M": {
           const ns = take(2);
           if (ns.length < 2) break;
+          flushCurve(false);
           flushPoly(false);
           pen(target(ns, 0, rel));
           subStartU = { ...curU };
@@ -583,7 +690,7 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           const p2 = mapU(target(ns, 2, rel));
           const endU = target(ns, 4, rel);
           const p3 = mapU(endU);
-          entities.push(new BezierEntity(p0, p1, p2, p3));
+          pushCubic(p0, p1, p2, p3);
           lastCubicCtrl = { ...p2 };
           lastQuadCtrl = null;
           pen(endU);
@@ -603,7 +710,7 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           const p2 = mapU(target(ns, 0, rel));
           const endU = target(ns, 2, rel);
           const p3 = mapU(endU);
-          entities.push(new BezierEntity(p0, p1, p2, p3));
+          pushCubic(p0, p1, p2, p3);
           lastCubicCtrl = { ...p2 };
           lastQuadCtrl = null;
           pen(endU);
@@ -620,7 +727,7 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           // Degree elevation: Q(p0, q1, p3) -> cubic C(p0, p1c, p2c, p3).
           const p1c = { x: p0.x + (2 / 3) * (q1.x - p0.x), y: p0.y + (2 / 3) * (q1.y - p0.y) };
           const p2c = { x: p3.x + (2 / 3) * (q1.x - p3.x), y: p3.y + (2 / 3) * (q1.y - p3.y) };
-          entities.push(new BezierEntity(p0, p1c, p2c, p3));
+          pushCubic(p0, p1c, p2c, p3);
           lastQuadCtrl = { ...q1 };
           lastCubicCtrl = null;
           pen(endU);
@@ -639,7 +746,7 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           const p3 = mapU(endU);
           const p1c = { x: p0.x + (2 / 3) * (q1.x - p0.x), y: p0.y + (2 / 3) * (q1.y - p0.y) };
           const p2c = { x: p3.x + (2 / 3) * (q1.x - p3.x), y: p3.y + (2 / 3) * (q1.y - p3.y) };
-          entities.push(new BezierEntity(p0, p1c, p2c, p3));
+          pushCubic(p0, p1c, p2c, p3);
           lastQuadCtrl = { ...q1 };
           lastCubicCtrl = null;
           pen(endU);
@@ -657,7 +764,8 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           const to = mapU(toU);
           const arc = svgArcToWorld(fromU, toU, ns[0], ns[1], ns[2], ns[3] !== 0, ns[4] !== 0, sc);
           if (arc?.kind === "arc") {
-            flushPoly(false);
+            flushCurve(false);
+          flushPoly(false);
             entities.push(new ArcEntity(arc.center, arc.radius, arc.startAngle, arc.endAngle));
           } else {
             // Either an ellipse — nothing in this model can hold one, so it
@@ -684,7 +792,15 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           // glyph. An imported logo came in with 58 of them, one slashed
           // through every letter that mixed a curve with a straight.
           const startW = mapU(subStartU);
-          if (entities.length === subStartIdx && polyPts.length > 0) {
+          // A sub-path made ONLY of curves closes the chain itself, exactly as
+          // a run of lines closes the polyline below — and for the same
+          // reason: it IS the whole sub-path, so "join my last point to my
+          // first" means what Z means. Closing the chain also supplies the leg
+          // back to the start, with the handles at each end tucked on their
+          // knots, which is a straight line drawn the honest way.
+          if (curveNodes.length >= 2 && polyPts.length === 0 && entities.length === subStartIdx) {
+            flushCurve(true);
+          } else if (entities.length === subStartIdx && polyPts.length > 0) {
             // Nothing flushed since M: this run is the whole sub-path, so it can
             // carry the closure itself. Appending the start point as well would
             // leave a zero-length final segment (30 more of them in that logo).
@@ -695,6 +811,7 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
             // of curves has no pending run at all, and still needs that line
             // whenever the last curve did not land on the start — without it the
             // contour imports with a gap, which no offset or pocket can use.
+            flushCurve(false);
             if (!coincident(cur, startW)) {
               ensurePoly();
               polyPts.push(startW);
@@ -710,6 +827,7 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
     } while (typeof tokens[i] === "number" && effectiveCmd !== "Z");
   }
 
+  flushCurve(false); // flush any trailing curve run
   flushPoly(false); // flush any trailing open polyline
   return entities;
 }

@@ -6,11 +6,13 @@ import {
   ArcEntity,
   CircleEntity,
   LineEntity,
+  type PolyBezierEntity,
   PolylineEntity,
   RectEntity,
   type Entity,
 } from "../src/model/entities";
 import type { Vec2 } from "../src/core/vec2";
+import { collectClosedLoops } from "../src/cam/loops";
 
 /**
  * SVG `transform=` and the viewBox origin.
@@ -153,13 +155,75 @@ describe("SVG path data under a transform", () => {
     ]);
   });
 
-  it("adds Z's closing leg to a subpath made only of curves", () => {
-    // No polyline run is pending at the Z, so the closing line used to be
-    // dropped outright and the contour imported with a gap.
+  it("folds a run of cubics into ONE chain (#257)", () => {
+    // The thing #257 is about. Three C commands used to arrive as three
+    // unrelated BezierEntities: impossible to select as one object, and with
+    // nothing holding the joints together when either side was edited.
+    const ents = parse(
+      `<path d="M0,0 C10,0 20,10 30,10 C40,10 50,20 60,20 C70,20 80,10 90,10"/>`,
+    );
+    const drawn = ents.filter((e) => e.id !== "__origin__");
+    expect(drawn).toHaveLength(1);
+    const pb = drawn[0] as PolyBezierEntity;
+    expect(pb.type).toBe("polybezier");
+    expect(pb.segmentCount()).toBe(3);
+    expect(pb.nodes).toHaveLength(4); // knots SHARED, not four separate pairs
+  });
+
+  it("still imports a lone cubic as a plain bezier", () => {
+    // A one-segment chain would be a heavier way to say the same thing, and
+    // every file written before this expects a BezierEntity here.
+    const ents = parse(`<path d="M0,0 C10,0 20,10 30,10"/>`);
+    const drawn = ents.filter((e) => e.id !== "__origin__");
+    expect(drawn).toHaveLength(1);
+    expect(drawn[0].type).toBe("bezier");
+  });
+
+  it("breaks the chain where a straight segment interrupts it", () => {
+    // Curves and lines cannot share an entity, so a run ends where the other
+    // begins — the same discipline the polyline run has always kept.
+    const ents = parse(`<path d="M0,0 C10,0 20,10 30,10 L50,10 C60,10 70,20 80,20"/>`);
+    const drawn = ents.filter((e) => e.id !== "__origin__");
+    expect(drawn.map((e) => e.type)).toEqual(["bezier", "line", "bezier"]);
+  });
+
+  it("marks a joint smooth only when the handles really are in line", () => {
+    // An S command is collinear by definition; a C run may or may not be.
+    // Calling every joint smooth would make the flag disagree with the shape.
+    const smooth = parse(`<path d="M0,0 C10,0 20,10 30,10 S50,20 60,20"/>`);
+    const pbS = smooth.find((e) => e.type === "polybezier") as PolyBezierEntity;
+    expect(pbS.nodes[1].smooth, "an S joint came in as a corner").toBe(true);
+
+    // A deliberate kink: the two handles either side of (30,10) point the
+    // same way rather than opposite ways.
+    const kinked = parse(`<path d="M0,0 C10,0 20,10 30,10 C20,30 70,20 80,20"/>`);
+    const pbK = kinked.find((e) => e.type === "polybezier") as PolyBezierEntity;
+    expect(pbK.nodes[1].smooth, "a kink came in as a smooth joint").toBe(false);
+  });
+
+  it("closes a subpath made only of curves, as one closed chain", () => {
+    // The concern here has always been a GAP: no polyline run is pending at the
+    // Z, so the closing line was once dropped outright and the contour came in
+    // open. It was then fixed by appending a separate LineEntity.
+    //
+    // Since #257 the cubics fold into a chain, so Z closes the chain itself and
+    // the closing leg is its own last segment — one closed entity instead of
+    // two curves and a line. Better for the same reason the fix existed: the
+    // contour is closed end to end, and now CAM gets it as a single loop rather
+    // than three pieces to chain up.
     const ents = parse(`<path d="M0,0 C5,5 5,5 10,10 C20,20 20,20 30,30 Z"/>`);
-    const line = onlyLine(ents.filter((e) => e instanceof LineEntity));
-    expect(xy(line.a)).toEqual([30, 70]);
-    expect(xy(line.b)).toEqual([0, 100]);
+    const drawn = ents.filter((e) => e.id !== "__origin__");
+    expect(drawn).toHaveLength(1);
+    const pb = drawn[0] as PolyBezierEntity;
+    expect(pb.type).toBe("polybezier");
+    expect(pb.closed, "the contour came back open").toBe(true);
+    expect(pb.knotPoints().map(xy)).toEqual([
+      [0, 100],
+      [10, 90],
+      [30, 70],
+    ]);
+    // The claim that matters, measured rather than inferred from the flag.
+    expect(collectClosedLoops(ents), "CAM saw no closed loop").toHaveLength(1);
   });
 
   it("drops the return-to-start leg most exporters write before Z", () => {
