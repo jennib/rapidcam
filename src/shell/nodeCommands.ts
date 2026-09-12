@@ -35,6 +35,7 @@ import {
   cornerNode,
   deleteNodeAt,
   insertNodeAt,
+  freshNodeId,
   nodeIndexById,
   nodeKey,
   parseNodeKey,
@@ -149,25 +150,9 @@ export function insertNodeUnderPointer(
   const hit = curveUnderPointer(doc, world, tolMM);
   if (!hit) return "Right-click on a selected curve to add a point to it.";
   const { entity, segment, t } = hit;
-  const id = freshNodeId(entity);
+  const id = freshNodeId(entity.nodes);
   const at = insertNodeAt(entity.nodes, entity.closed, segment, t, id);
   if (at < 0) return "That is not on the curve.";
   doc.selectedPoints = [{ entityId: entity.id, key: nodeKey(id) }];
   return null;
-}
-
-/**
- * An id no node of this curve already uses.
- *
- * Counting upward from the node count rather than from the highest existing id:
- * ids are opaque strings (the Pen tool writes "1", "2", …, a loaded file could
- * hold anything), so "one more than the biggest number" is not a question that
- * always has an answer. This one always terminates and never collides.
- */
-function freshNodeId(e: PolyBezierEntity): string {
-  const taken = new Set(e.nodes.map((n) => n.id));
-  for (let i = e.nodes.length; ; i++) {
-    const id = String(i);
-    if (!taken.has(id)) return id;
-  }
 }

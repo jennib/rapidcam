@@ -395,6 +395,26 @@ export function closestOnChain(
   return best;
 }
 
+/**
+ * A node id `nodes` does not already use.
+ *
+ * Counting upward rather than from the highest existing id: ids are opaque
+ * strings (the Pen tool writes "1", "2", a loaded file could hold anything), so
+ * "one more than the biggest number" is not a question that always has an
+ * answer. This one always terminates and never collides.
+ *
+ * Lives here because two callers wanted it — inserting a node from the context
+ * menu, and cutting one in at a trim. Two copies of an id-minting rule is how
+ * they end up disagreeing about what counts as taken.
+ */
+export function freshNodeId(nodes: BezierNode[], prefix = ""): string {
+  const taken = new Set(nodes.map((n) => n.id));
+  for (let i = nodes.length; ; i++) {
+    const id = `${prefix}${i}`;
+    if (!taken.has(id)) return id;
+  }
+}
+
 /** Reverse the chain in place, swapping each node's handles with it. */
 export function reverseNodes(nodes: BezierNode[]): void {
   nodes.reverse();
