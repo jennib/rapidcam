@@ -61,6 +61,7 @@ import { PolylineTool } from "./polylineTool";
 import { PolygonTool } from "./polygonTool";
 import { BezierTool } from "./bezierTool";
 import { PenTool } from "./penTool";
+import { SplineTool } from "./splineTool";
 import { PointTool } from "./pointTool";
 import { TextTool } from "./textTool";
 import { DimensionTool } from "./dimensionTool";
@@ -212,6 +213,17 @@ export const TOOLS: Record<string, ToolReference> = {
     key: "h",
     label: "Pen",
     hint: "Click for a corner, drag for a smooth curve · click the first node to close · Enter finishes",
+    typeToDraw: true,
+  },
+  // Straight after Pen, because the pair is the point: Pen shapes a curve with
+  // handles, Spline computes one through the points you give it. Key "j" for
+  // want of anything better â "s" is Scale, and j/k/y are all that is left.
+  spline: {
+    create: () => new SplineTool(),
+    group: "drawing",
+    key: "j",
+    label: "Spline",
+    hint: "Click the points the curve must pass through Â· type exact X/Y Â· Enter finishes",
     typeToDraw: true,
   },
   // Key "g": every other letter the palette wants is taken, "p" is Polyline and

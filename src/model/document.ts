@@ -989,6 +989,7 @@ export type EntitySnapshot = EntitySnapshotCommon &
         type: "polybezier";
         nodes: { id: string; pos: Vec2; inH: Vec2; outH: Vec2; smooth: boolean }[];
         closed?: boolean;
+        fit?: boolean;
       }
     // cornerRadii and the corner treatment are written only when a corner is
     // actually shaped, so a plain rectangle — every rectangle in every existing
@@ -1132,7 +1133,7 @@ export function entityToSnapshot(e: Entity): EntitySnapshot {
         // Node objects, not parallel arrays — the shape the entity uses, so a
         // reader cannot pair the wrong handle with a knot. `smooth` is written
         // out per node because a corner is a deliberate choice, not a default.
-        nodes: pb.nodes.map((n) => ({
+        nodes: pb.liveNodes().map((n) => ({
           id: n.id,
           pos: { ...n.pos },
           inH: { ...n.inH },
@@ -1140,6 +1141,11 @@ export function entityToSnapshot(e: Entity): EntitySnapshot {
           smooth: n.smooth,
         })),
         ...(pb.closed ? { closed: true } : {}),
+        // Written when set, omitted when not, like `closed`. The handles are
+        // written out EITHER WAY: they are computed for a fitted curve, but a
+        // reader that knows nothing about `fit` still gets the right shape
+        // from them, which is what an open format is for.
+        ...(pb.fit ? { fit: true } : {}),
         ...entityCommon(pb),
       };
     }
@@ -1314,7 +1320,7 @@ export function entityFromSnapshot(es: EntitySnapshot, freshId?: string): Entity
           outH: vec2ish(n.outH) ? { ...n.outH } : { ...n.pos },
           smooth: n.smooth !== false,
         }));
-      e = new PolyBezierEntity(nodes, es.closed === true, id);
+      e = new PolyBezierEntity(nodes, es.closed === true, id, es.fit === true);
       break;
     }
     case "rectangle": {

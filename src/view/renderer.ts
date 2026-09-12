@@ -1038,6 +1038,20 @@ export class Renderer {
     const ctx = this.ctx;
     const HANDLE_OUT_PX = 1.5; // below this the handle is tucked on the knot
 
+    // A FITTED curve draws its knots and nothing else. Its handles are computed
+    // and `dragOnlyPoints` offers none, so drawing them would put a row of
+    // grips on screen that cannot be grabbed — the same lie as a grip that
+    // exists and is not drawn, told the other way round. The points ARE the
+    // curve here, and they are what there is to move.
+    if (e.fit) {
+      ctx.fillStyle = COLORS.entitySelected;
+      for (const n of e.nodes) {
+        const s = view.worldToScreen(n.pos);
+        ctx.fillRect(s.x - 2.5, s.y - 2.5, 5, 5);
+      }
+      return;
+    }
+
     ctx.save();
     ctx.strokeStyle = COLORS.entitySelected;
     ctx.lineWidth = 1;
