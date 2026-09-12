@@ -1649,6 +1649,37 @@ export class PropertiesBar {
     closedRow.append(closedLbl, closedBox);
     sec.appendChild(closedRow);
 
+    // A FITTED curve's joints are not yours to set — they are smooth because
+    // that is what fitting means, and unticking would be undone on the next
+    // read. So the control is replaced rather than disabled: what someone
+    // actually wants here is to stop the curve being fitted and take the
+    // handles over, which is the Pen tool's curve.
+    if (entity.fit) {
+      const fitRow = document.createElement("div");
+      fitRow.className = "props-row";
+      const fitLbl = document.createElement("span");
+      fitLbl.textContent = "Through points";
+      const fitBox = document.createElement("input");
+      fitBox.type = "checkbox";
+      fitBox.checked = true;
+      fitBox.title =
+        "The curve is computed to pass through its points. Untick to keep the shape and edit it by hand instead.";
+      fitBox.addEventListener("change", () => {
+        this.applyEdit(() => {
+          // Freeze: the handles it last computed become the author's. Reading
+          // the outline first guarantees they are up to date before the flag
+          // stops maintaining them.
+          entity.outlinePoints();
+          entity.fit = false;
+        });
+      });
+      fitRow.append(fitLbl, fitBox);
+      sec.appendChild(fitRow);
+      this.constructionRow(sec, entity);
+      this.content.appendChild(sec);
+      return;
+    }
+
     const smoothRow = document.createElement("div");
     smoothRow.className = "props-row";
     const smoothLbl = document.createElement("span");

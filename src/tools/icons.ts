@@ -43,6 +43,14 @@ export const ICONS = {
       '<rect x="9.3" y="10.8" width="2.4" height="2.4" fill="currentColor" stroke="none"/>' +
       '<circle cx="6.6" cy="11.3" r="1.4"/><circle cx="14.5" cy="12.7" r="1.4"/>',
   ),
+  // Points with a fair curve threaded through them — the dots are the input,
+  // where the Pen's icon shows handles, which are not part of this tool.
+  spline: wrap(
+    '<path d="M3 18 C7 18 8 6 12 6 C16 6 17 15 21 15"/>' +
+      '<circle cx="3" cy="18" r="1.7" fill="currentColor"/>' +
+      '<circle cx="12" cy="6" r="1.7" fill="currentColor"/>' +
+      '<circle cx="21" cy="15" r="1.7" fill="currentColor"/>',
+  ),
   rotate: wrap('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'),
   scale: wrap('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'),
   text: wrap('<path d="M4 7V4h16v3M9 20h6M12 4v16"/>'),

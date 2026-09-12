@@ -26,6 +26,7 @@ import { EllipseTool } from "../src/tools/ellipseTool";
 import { PointTool } from "../src/tools/pointTool";
 import { PolylineTool } from "../src/tools/polylineTool";
 import { PenTool } from "../src/tools/penTool";
+import { SplineTool } from "../src/tools/splineTool";
 import { RectTool } from "../src/tools/rectTool";
 import { CircleTool } from "../src/tools/circleTool";
 import { ArcTool } from "../src/tools/arcTool";
@@ -142,6 +143,14 @@ const DRIVERS: Record<string, { tool: () => Tool; arm: (t: Tool, s: Spy) => void
       t.onPointerDown?.(evt({ x: 10, y: 10 }), s.ctx);
       t.onPointerUp?.(evt({ x: 10, y: 10 }), s.ctx);
     },
+  },
+  spline: {
+    tool: () => new SplineTool(),
+    // Armed by ACTIVATION, like the Point tool and for the same reason: the
+    // fields take an absolute X/Y, so the first point can be typed without
+    // clicking anywhere first. Every other drawing tool needs an anchor before
+    // a length or angle means anything.
+    arm: (t, s) => t.onActivate?.(s.ctx),
   },
   rect: {
     tool: () => new RectTool(),

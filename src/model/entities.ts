@@ -27,6 +27,7 @@ import {
   reflowSmooth,
   translateNode,
 } from "./polyBezier";
+import { fitHandles } from "./splineFit";
 import {
   angleInArc,
   bezierBounds,
@@ -2438,7 +2439,36 @@ export class PolyBezierEntity extends Entity {
   nodes: BezierNode[];
   closed: boolean;
 
-  constructor(nodes: BezierNode[], closed = false, id?: EntityId) {
+  /**
+   * FIT mode: the handles are not yours, they are computed from the knots.
+   *
+   * This is the whole difference between the Pen tool and the Spline tool
+   * (#262). Pen gives you handles to drag; Spline takes the points the curve
+   * must pass through and works the bend out for you — which is what someone
+   * with measured coordinates needs. One flag, because the geometry either way
+   * is the same chain of cubics, so CAM, offset, trim, both exporters and every
+   * other consumer carry on unchanged.
+   *
+   * Clearing the flag freezes the last computed handles and hands the curve to
+   * the Pen — "convert to a drawn curve", in one assignment.
+   */
+  fit: boolean;
+
+  /**
+   * Signature of the knots the stored handles were fitted to, or NaN when they
+   * have not been fitted at all.
+   *
+   * The fit is LAZY and keyed on the knots rather than recomputed by whoever
+   * moves one, because plenty of code moves one: `setPoint` for a drag, the
+   * solver and a paste — but also all four transforms in core/transform.ts,
+   * which write `n.pos` directly and would never think to tell us. A dirty flag
+   * set in `setPoint` would be stale the moment a curve was scaled, and stale
+   * handles draw a curve that no longer passes through its own points. Keying
+   * on the knots makes that unrepresentable instead of merely unlikely.
+   */
+  private fitHash = Number.NaN;
+
+  constructor(nodes: BezierNode[], closed = false, id?: EntityId, fit = false) {
     super(id);
     this.nodes = nodes.map((n) => ({
       id: n.id,
@@ -2448,6 +2478,43 @@ export class PolyBezierEntity extends Entity {
       smooth: n.smooth,
     }));
     this.closed = closed;
+    this.fit = fit;
+  }
+
+  /** Cheap signature of every knot position plus the closed flag. */
+  private knotHash(): number {
+    let h = this.closed ? 0x811c9dc5 : 0x01000193;
+    for (const n of this.nodes) {
+      h = (Math.imul(h, 0x01000193) ^ (Math.round(n.pos.x * 1e6) | 0)) | 0;
+      h = (Math.imul(h, 0x01000193) ^ (Math.round(n.pos.y * 1e6) | 0)) | 0;
+    }
+    return h;
+  }
+
+  /**
+   * Bring the handles into line with the knots, if this is a fitted curve and
+   * the knots have moved since they last were.
+   *
+   * Every read goes through here. Cheap enough to: the solve is linear in the
+   * node count, where `outlinePoints` — which most callers want next —
+   * flattens every segment.
+   */
+  private ensureFit(): void {
+    if (!this.fit) return;
+    const h = this.knotHash();
+    if (h === this.fitHash) return;
+    const fitted = fitHandles(
+      this.nodes.map((n) => n.pos),
+      this.closed,
+    );
+    for (let i = 0; i < this.nodes.length; i++) {
+      this.nodes[i].inH = fitted[i].inH;
+      this.nodes[i].outH = fitted[i].outH;
+      // A fitted joint is always smooth — that is what C2 means. Recorded on
+      // the node so freezing to a Pen curve inherits it.
+      this.nodes[i].smooth = true;
+    }
+    this.fitHash = h;
   }
 
   /** How many cubic segments; a closed chain has one more than an open one. */
@@ -2455,8 +2522,29 @@ export class PolyBezierEntity extends Entity {
     return bezierSegmentCount(this.nodes, this.closed);
   }
 
+  /** Positions of the knots — the points a fitted curve passes through. */
+  knotPoints(): Vec2[] {
+    return this.nodes.map((n) => clone(n.pos));
+  }
+
+  /**
+   * The nodes, with a fitted curve's handles brought up to date first.
+   *
+   * Anything reading the handles from OUTSIDE the entity must come through
+   * here rather than touching `nodes`. Saving is the case that caught this: a
+   * fitted curve built and saved without ever being drawn wrote every handle
+   * still tucked on its knot, and the file drew as a polygon in any reader that
+   * did not implement `fit` — which is exactly the reader the handles are
+   * written out for.
+   */
+  liveNodes(): BezierNode[] {
+    this.ensureFit();
+    return this.nodes;
+  }
+
   /** The four control points of segment `i`, or null when there is none. */
   segment(i: number): [Vec2, Vec2, Vec2, Vec2] | null {
+    this.ensureFit();
     return bezierSegment(this.nodes, this.closed, i);
   }
 
@@ -2467,15 +2555,18 @@ export class PolyBezierEntity extends Entity {
    * per consumer.
    */
   outlinePoints(toleranceMM = 0.05): Vec2[] {
+    this.ensureFit();
     return flattenBezierChain(this.nodes, this.closed, toleranceMM);
   }
 
   override bounds(): Bounds {
+    this.ensureFit();
     const b = bezierChainBounds(this.nodes, this.closed);
     return b ?? { min: { x: 0, y: 0 }, max: { x: 0, y: 0 } };
   }
 
   override distanceTo(p: Vec2): number {
+    this.ensureFit();
     return distToBezierChain(this.nodes, this.closed, p);
   }
 
@@ -2487,6 +2578,7 @@ export class PolyBezierEntity extends Entity {
    * a part to something with no presence in the cut.
    */
   override snapPoints(): SnapPoint[] {
+    this.ensureFit();
     const pts: SnapPoint[] = this.nodes.map((n) => ({
       pos: clone(n.pos),
       kind: "vertex" as const,
@@ -2509,7 +2601,7 @@ export class PolyBezierEntity extends Entity {
   }
 
   override duplicate(): PolyBezierEntity {
-    const e = new PolyBezierEntity(this.nodes, this.closed);
+    const e = new PolyBezierEntity(this.nodes, this.closed, undefined, this.fit);
     this.copyCommonTo(e);
     return e;
   }
@@ -2535,6 +2627,11 @@ export class PolyBezierEntity extends Entity {
    * point no solver variable can move would never resolve.
    */
   override dragOnlyPoints(): DofPoint[] {
+    // A FITTED curve offers none. Its handles are computed from the knots, so
+    // anything dragged would be recomputed out from under the cursor on the
+    // very next read — a grip that does not hold is worse than no grip. Move
+    // the points instead; that is what the curve is made of.
+    if (this.fit) return [];
     const out: DofPoint[] = [];
     for (const n of this.nodes) {
       out.push({ key: handleKey(n.id, "in"), pos: clone(n.inH) });
@@ -2549,6 +2646,7 @@ export class PolyBezierEntity extends Entity {
 
   override getPoint(key: string): Vec2 {
     const k = parseNodeKey(key);
+    if (k && k.part !== "pos") this.ensureFit();
     const n = k && this.node(k.id);
     if (!k || !n) return super.getPoint(key);
     return clone(k.part === "pos" ? n.pos : k.part === "in" ? n.inH : n.outH);
@@ -2571,6 +2669,10 @@ export class PolyBezierEntity extends Entity {
       translateNode(n, { x: v.x - n.pos.x, y: v.y - n.pos.y });
       return;
     }
+    // Writing a handle of a fitted curve is meaningless — the next read
+    // recomputes it. Ignored rather than honoured-then-lost, so nothing
+    // upstream believes it took.
+    if (this.fit) return;
     if (k.part === "in") {
       n.inH = clone(v);
       reflowSmooth(n, "in");

@@ -1174,6 +1174,28 @@ function allEntityTypesDoc(): CADDocument {
     a.inH = { x: 125, y: 55 };
     doc.add(new PolyBezierEntity([a, bb, cc], true));
   }
+
+  // A FITTED curve, so the `fit` flag has a kitchen-sink specimen too. Its
+  // handles are computed rather than given, which is exactly why it needs to
+  // appear here: the serializer writes them out anyway, and nothing else would
+  // notice if it stopped.
+  {
+    const ids = ["fa", "fb", "fc", "fd"];
+    const pts = [
+      { x: 240, y: 40 },
+      { x: 265, y: 75 },
+      { x: 300, y: 50 },
+      { x: 330, y: 90 },
+    ];
+    doc.add(
+      new PolyBezierEntity(
+        pts.map((q, i) => bezierNode(ids[i], q)),
+        false,
+        undefined,
+        true,
+      ),
+    );
+  }
   // Shaped corners: per-corner radii AND a non-default corner type. Both are
   // omitted from a square rectangle's output, so they only reach the
   // additionalProperties:false guard if something here sets them.
