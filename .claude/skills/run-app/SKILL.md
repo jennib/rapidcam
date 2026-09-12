@@ -71,7 +71,7 @@ await cdp.evaluate(`[...document.querySelectorAll("button")]
 
 Poll for `window.__app`; a fixed sleep races the boot.
 
-## 5. The four traps
+## 5. The traps
 
 **A pointer move outside the canvas ELEMENT delivers nothing.** The canvas does
 not fill the window (measured 56,88 → 1226,825 at 1500×950). A world point below
@@ -91,6 +91,37 @@ it.
 **The Rect tool makes ONE `rectangle` entity**, not four lines — one click
 selects it. Double-click chain-select is for shapes drawn as separate lines, and
 it takes the whole connected component, a spur included.
+
+**`cdp.enter()` does NOT commit a plain `<input>`, and that looks exactly like a
+broken panel.** Chrome turns Enter into a text field's `change` event off the
+**keypress**, and `press()` sends `rawKeyDown`, which produces no keypress. So
+every field wired the DOM-standard way — `inp.addEventListener("change", …)`,
+which is all of `propertiesBar.ts` — silently keeps its old value while the
+input still shows what you typed. It reads as "Enter doesn't commit, Tab does",
+a plausible, reportable, *false* bug; it cost a full audit detour. The
+type-to-draw field and the CAM dialog have their own `keydown`/Enter handlers,
+so those commit fine with `cdp.enter()` — which makes the fault look
+field-specific rather than harness-wide. Use this instead:
+
+```js
+const realEnter = async (cdp) => {
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter",
+    code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13,
+    text: "\r", unmodifiedText: "\r" });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter",
+    code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+};
+```
+
+The control that settles it in one round trip, and the reason to reach for one
+before believing any "the app ignores my input": build a bare `<input>` with a
+`change` listener, drive it the same way, and see whether `change` fires at all.
+
+**Editing a `src/` file mid-session can wedge the page.** Vite HMR triggers a
+reload, the app's `beforeunload` raises a native "Leave site?" dialog, and a
+native dialog blocks `Runtime.evaluate` — every later call hangs with no error,
+which reads as a hung app. Recover with `Page.handleJavaScriptDialog
+{accept:true}`, or relaunch. Prefer finishing the drive *before* editing source.
 
 ## 6. Driving, and checking what happened
 

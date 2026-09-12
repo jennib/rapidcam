@@ -1298,6 +1298,17 @@ const SWEEP_TOUCH_AREA = 0.01;
 const polyArea = (p: Vec2[]): number => Math.abs(signedArea(p));
 
 /**
+ * Does `victim` contain all of `paths`? Asked with the same clipper the sweep
+ * uses rather than a point-in-polygon sample, so a concave outline that a few
+ * sampled vertices would call "inside" is judged by actual area.
+ */
+function enclosedBy(paths: Vec2[][], victim: Vec2[]): boolean {
+  if (paths.length === 0 || victim.length < 3) return false;
+  const outside = subtractPolygonSets(paths, [victim]);
+  return outside.reduce((a, p) => a + polyArea(p), 0) <= SWEEP_TOUCH_AREA;
+}
+
+/**
  * How much clearance `victim` actually has from `paths` — the smallest offset of
  * `paths` (outward when `sign` is 1, inward when −1) that first overlaps it,
  * found by bisection over the same offset arithmetic the cut itself uses.
@@ -1391,6 +1402,16 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
 
       for (const v of victims) {
         if (v.ids.some((id) => own.has(id))) continue; // the op's own geometry
+        // The inside branch's counterpart to subtracting `nominal` above. An
+        // inside sweep is an annulus lying, by construction, strictly within the
+        // op's own outline, so ANY loop enclosing that outline encloses the whole
+        // band — and a plain area test reports the plate a bore is cut into as
+        // the bore's victim, every time. That is the same "fires on every drilled
+        // plate" failure the outside branch is guarded against, reached from the
+        // other side. A loop that contains the cut is the material the cut is a
+        // feature OF, not a neighbour it damages; one contained BY the cut (a
+        // part parked in the middle of a ring) is still a victim and still fires.
+        if (op.side !== "outside" && enclosedBy(set.paths, v.verts)) continue;
         const hit = intersectPolygonSets(swept, [v.verts]);
         const area = hit.reduce((a, p) => a + polyArea(p), 0);
         if (area <= SWEEP_TOUCH_AREA) continue;

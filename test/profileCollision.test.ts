@@ -137,3 +137,37 @@ test("an inside profile sweeps inward, and is judged against what is inside", ()
   expect(found[0].entityIds).toEqual(expect.arrayContaining([frame.id, inner.id]));
   expect(found[0].entityIds).not.toContain(outside.id);
 });
+
+/**
+ * The inverse of the case above, and the one the header warns about: the op is
+ * on the SMALL shape and the enclosing outline is the candidate victim.
+ *
+ * An inside profile's swept band is `nominal − inflate(nominal, −reach)` — an
+ * annulus that lies, by construction, strictly inside the op's own outline.
+ * Anything that CONTAINS that outline therefore contains the whole band, so a
+ * plain area intersection reports the part a bore is drilled into as the bore's
+ * victim, every time. The outside branch is guarded (it subtracts `nominal`, so
+ * a hole in the hollow is not a victim); the inside branch has no counterpart.
+ *
+ * Driven in the app first: a 60x60 square with a centred 20mm bore and a 3mm
+ * cutter — 20mm of clearance on every side — reports a blocking pre-flight
+ * ERROR reading "needs 3mm of clearance from that outline and has 0mm".
+ */
+test("a bore inside a part does not collide with the part it is bored into", () => {
+  const doc = new CADDocument({ width: 400, height: 400 });
+  doc.stockThickness = 12;
+  const plate = doc.add(new RectEntity({ x: 40, y: 40 }, { x: 100, y: 100 }));
+  // Dead centre, 20mm clear of every edge — nothing a 3mm cutter can reach.
+  const bore = doc.add(new CircleEntity({ x: 70, y: 70 }, 10));
+  doc.operations.push(profileOp([bore.id], 3, { side: "inside" }));
+
+  expect(collisions(doc)).toHaveLength(0);
+
+  // Control: the same op DOES still have to fire on something genuinely inside
+  // its swept band, or this test would pass by disabling the check.
+  const victim = doc.add(new CircleEntity({ x: 70, y: 61 }, 1));
+  const found = collisions(doc);
+  expect(found).toHaveLength(1);
+  expect(found[0].entityIds).toEqual(expect.arrayContaining([bore.id, victim.id]));
+  expect(found[0].entityIds).not.toContain(plate.id);
+});
