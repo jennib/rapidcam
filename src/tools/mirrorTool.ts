@@ -10,7 +10,10 @@
 import { type Vec2, dot, sub } from "../core/vec2";
 import {
   type Entity,
+  EllipseEntity,
   LineEntity,
+  PointEntity,
+  PolyBezierEntity,
   CircleEntity,
   ArcEntity,
   PolylineEntity,
@@ -19,6 +22,7 @@ import {
   TextEntity,
   RasterImageEntity,
 } from "../model/entities";
+import { reverseNodes } from "../model/polyBezier";
 import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 import { ICONS } from "./icons";
 
@@ -75,6 +79,42 @@ export function mirrorEntity(ent: Entity, A: Vec2, B: Vec2): Entity | null {
   }
   if (ent instanceof BezierEntity) {
     const e = new BezierEntity(r(ent.p0), r(ent.p1), r(ent.p2), r(ent.p3));
+    e.isConstruction = ent.isConstruction;
+    return e;
+  }
+  if (ent instanceof PointEntity) {
+    const e = new PointEntity(r(ent.pos));
+    e.isConstruction = ent.isConstruction;
+    return e;
+  }
+  if (ent instanceof EllipseEntity) {
+    // An ellipse is symmetric about both its own axes, so the semi-axes are
+    // unchanged and only its orientation moves: reflecting about an axis at
+    // angle phi takes a direction theta to 2*phi - theta. The same rule the
+    // image branch below uses, and what `applyFlipH` does for the special case
+    // of a vertical axis.
+    const e = new EllipseEntity(r(ent.center), ent.rx, ent.ry, reflectAngle(ent.angle, axisAngle));
+    e.isConstruction = ent.isConstruction;
+    return e;
+  }
+  if (ent instanceof PolyBezierEntity) {
+    // Reflect every point, then reverse — the same winding correction the
+    // polyline branch makes, for the same reason. Reversing a chain swaps each
+    // node's two handles with it (`reverseNodes`), which is why that is not
+    // just an array reverse.
+    //
+    // `liveNodes`, not `nodes`: a FITTED curve computes its handles lazily, and
+    // one that has never been drawn still has them tucked on their knots — the
+    // mirror image would come back as a polygon.
+    const nodes = ent.liveNodes().map((n) => ({
+      id: n.id,
+      pos: r(n.pos),
+      inH: r(n.inH),
+      outH: r(n.outH),
+      smooth: n.smooth,
+    }));
+    reverseNodes(nodes);
+    const e = new PolyBezierEntity(nodes, ent.closed, undefined, ent.fit);
     e.isConstruction = ent.isConstruction;
     return e;
   }
