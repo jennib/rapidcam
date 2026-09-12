@@ -271,6 +271,20 @@ function attempt(ctx: CommandContext, apply: () => string | null | undefined): v
  * there, which reads as the feature missing rather than as a near miss.
  */
 const NODE_PICK_MM = 4;
+/**
+ * `attempt`, plus the change notification a node edit needs.
+ *
+ * `attempt` ends at `solve()`, which is enough for every command that adds or
+ * removes an ENTITY — the selection changes and the panels rebuild off that.
+ * A node edit changes one entity's insides and touches neither, so nothing told
+ * the Properties panel anything: it went on reading "Segments 2" beside a curve
+ * that had just grown a third. Caught by driving the app and looking at the
+ * screenshot, not by the model, which was right all along.
+ */
+function nodeEdit(ctx: CommandContext, apply: () => string | null | undefined): void {
+  attempt(ctx, apply);
+  ctx.doc.emitChange();
+}
 
 const hasSelection = (ctx: CommandContext): boolean => ctx.doc.selected.length > 0;
 
@@ -442,15 +456,14 @@ export const EDIT_COMMANDS: EditCommand[] = [
     // No binding: it needs a POSITION on the curve, and only the context menu
     // carries one. A keyboard shortcut would have to invent a place to put it.
     visible: (ctx) => curveUnderPointer(ctx.doc, ctx.pointerWorld, NODE_PICK_MM) !== null,
-    run: (ctx) =>
-      attempt(ctx, () => insertNodeUnderPointer(ctx.doc, ctx.pointerWorld, NODE_PICK_MM)),
+    run: (ctx) => nodeEdit(ctx, () => insertNodeUnderPointer(ctx.doc, ctx.pointerWorld, NODE_PICK_MM)),
   },
   {
     id: "node-delete",
     label: (ctx) => (selectedNodes(ctx.doc).length > 1 ? "Delete Points" : "Delete Point"),
     menuLabel: "Delete Curve Point",
     visible: (ctx) => selectedNodes(ctx.doc).length > 0,
-    run: (ctx) => attempt(ctx, () => deleteSelectedNodes(ctx.doc)),
+    run: (ctx) => nodeEdit(ctx, () => deleteSelectedNodes(ctx.doc)),
   },
   {
     id: "node-corner",
@@ -460,14 +473,14 @@ export const EDIT_COMMANDS: EditCommand[] = [
     // and does nothing — the exact bug the whole-shape version of this had.
     visible: (ctx) =>
       selectedNodes(ctx.doc).some((n) => !n.entity.fit && n.entity.nodes[n.index].smooth),
-    run: (ctx) => attempt(ctx, () => setSelectedNodesSmooth(ctx.doc, false)),
+    run: (ctx) => nodeEdit(ctx, () => setSelectedNodesSmooth(ctx.doc, false)),
   },
   {
     id: "node-smooth",
     label: "Make Smooth",
     visible: (ctx) =>
       selectedNodes(ctx.doc).some((n) => !n.entity.fit && !n.entity.nodes[n.index].smooth),
-    run: (ctx) => attempt(ctx, () => setSelectedNodesSmooth(ctx.doc, true)),
+    run: (ctx) => nodeEdit(ctx, () => setSelectedNodesSmooth(ctx.doc, true)),
   },
   {
     id: "explode",
@@ -891,6 +904,18 @@ export function command(id: string): EditCommand {
  * file. `test/editCommands.test.ts` checks every id against the table and every
  * table row against the layouts, so neither a typo nor an omission is silent.
  */
+/**
+ * The Edit menu. NOTE it shows every row here and greys the disabled ones —
+ * `visible` governs the CONTEXT menu only (see EditCommand). So a row added
+ * here is a row always on screen, and this menu is already tall enough that
+ * three more pushed the pattern rows off the bottom of a 900px window, where
+ * Playwright found them "outside of the viewport" rather than missing.
+ *
+ * That is why the curve-node commands are context-menu only: they act on a
+ * point you Ctrl+clicked on the canvas, so the right-click that knows where you
+ * are is their natural home, and a permanent row for them would be dead weight
+ * in every document that has no curve in it.
+ */
 export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   "copy",
   "cut",
@@ -901,9 +926,6 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   "delete",
   "join",
   "explode",
-  "node-delete",
-  "node-corner",
-  "node-smooth",
   "boolean-union",
   "boolean-subtract",
   "boolean-intersect",

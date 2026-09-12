@@ -416,3 +416,64 @@ test("the 3-D Relief dialog keeps its roughing controls reachable on and off", a
   await expect(leaveForFinish).toBeVisible();
   expect(await unreachableControls(page)).toEqual([]);
 });
+
+/**
+ * Every row of a menu-bar dropdown must be INSIDE the window.
+ *
+ * The sweep above looks for content laid out past a container's edge. A menu is
+ * a different shape of the same fault: the dropdown is only as tall as its
+ * rows, so it does not overflow anything — it simply runs off the bottom of
+ * the viewport, and the rows down there are unclickable.
+ *
+ * Found the hard way. Three rows added to the Edit menu pushed its pattern
+ * entries below the fold, and what failed was `pattern-preview.e2e.ts`, with
+ * Playwright reporting "element is outside of the viewport" on a test about
+ * hexagonal lattices. Nothing said "the menu got too tall". This does.
+ *
+ * The Edit menu is the one worth guarding: it shows EVERY command it lists and
+ * greys the disabled ones (`visible` governs only the context menu), so it
+ * grows with the command table and never shrinks with the document.
+ */
+test("every menu-bar dropdown row is inside the window", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  // Past the welcome screen: its backdrop covers the menu bar, so a click on
+  // "File" resolves the button and then waits forever for it to be clickable.
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+
+  for (const name of ["File", "Edit", "Insert", "View", "Settings", "Help"]) {
+    const button = page.getByRole("button", { name, exact: true });
+    if ((await button.count()) === 0) continue;
+    await button.click();
+
+    const offscreen = await page.evaluate(() => {
+      const h = window.innerHeight;
+      const bad: string[] = [];
+      for (const menu of document.querySelectorAll(".fmenu-dropdown")) {
+        const box = menu.getBoundingClientRect();
+        if (box.height === 0) continue; // closed
+        // A menu that SCROLLS is fine — the rows below the fold can be
+        // reached, which is the same exemption the sweep above makes for a
+        // container with a horizontal scrollbar. What is not fine is a menu
+        // laid out past the edge with no way to get at the rest.
+        const style = getComputedStyle(menu);
+        const scrolls =
+          /auto|scroll/.test(style.overflowY) && menu.scrollHeight > menu.clientHeight + 1;
+        if (scrolls) continue;
+        if (box.bottom > h + 0.5 || box.top < -0.5) {
+          bad.push(
+            `${(menu.textContent ?? "").trim().slice(0, 30)} @ ${Math.round(box.top)}..${Math.round(box.bottom)}`,
+          );
+        }
+      }
+      return { bad, h };
+    });
+
+    expect(
+      offscreen.bad,
+      `${name} menu rows outside the ${offscreen.h}px window — they cannot be clicked`,
+    ).toEqual([]);
+    await page.keyboard.press("Escape");
+  }
+});

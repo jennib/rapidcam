@@ -349,3 +349,52 @@ describe("Make Corner and Make Smooth", () => {
     expect(h.visible("node-smooth")).toBe(false);
   });
 });
+
+describe("the UI is told the curve changed", () => {
+  /**
+   * A node edit changes one entity's insides and leaves both the entity list
+   * and the selection alone — so unlike Explode or Join, nothing downstream
+   * notices on its own. The Properties panel went on reading "Segments 2"
+   * beside a curve that had just grown a third, which the model was quite
+   * happy about and only a screenshot revealed.
+   */
+  const changesEmitted = (run: (h: Harness, e: PolyBezierEntity) => void): number => {
+    const h = harness();
+    const e = curve();
+    h.doc.add(e);
+    let n = 0;
+    h.doc.onChange(() => n++);
+    run(h, e);
+    return n;
+  };
+
+  it("emits after Delete Point", () => {
+    expect(
+      changesEmitted((h, e) => {
+        pickNode(h, e, 1);
+        h.run("node-delete");
+      }),
+    ).toBeGreaterThan(0);
+  });
+
+  it("emits after Make Corner", () => {
+    expect(
+      changesEmitted((h, e) => {
+        pickNode(h, e, 1);
+        h.run("node-corner");
+      }),
+    ).toBeGreaterThan(0);
+  });
+
+  it("emits after a refusal too, so nothing is left showing a half-applied state", () => {
+    const h = harness();
+    const e = curve();
+    h.doc.add(e);
+    h.doc.selectedPoints = [];
+    let n = 0;
+    h.doc.onChange(() => n++);
+    h.run("node-delete"); // refuses: nothing picked
+    expect(h.flashed.length).toBeGreaterThan(0);
+    expect(n).toBeGreaterThan(0);
+  });
+});
