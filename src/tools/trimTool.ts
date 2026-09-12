@@ -33,6 +33,8 @@ import {
   PolylineEntity,
   RectEntity,
   BezierEntity,
+  EllipseEntity,
+  PolyBezierEntity,
   TextEntity,
   PointEntity,
   type Entity,
@@ -71,28 +73,50 @@ interface Seg {
 }
 
 /**
- * An entity as straight segments for intersection purposes. Exact for lines,
- * polylines and rectangles; beziers are flattened. Circles/arcs are handled
- * exactly by the callers and return [] here.
+ * The boundary of a PATH-shaped entity: its outline, and whether it closes.
+ *
+ * Four types answer to this — polyline, rectangle, ellipse and polybezier —
+ * and from here on Trim treats them identically, which is why they share one
+ * `Hit` kind. Everything type-specific about them ends at this function.
+ *
+ * `outlinePoints()` rather than the vertex or corner list, for every one of
+ * them. That was already the choice `hit` made for a rectangle, with the reason
+ * written out: a shaped rectangle is bounded by its corner ARCS, and presenting
+ * the square corner let a rounded or coved rectangle cut at a corner it does
+ * not have. The polyline branch here used to read raw `points` and so carried
+ * exactly that bug for a polyline with corner radii — cutting against sharp
+ * corners while the trim itself followed the rounds. An unshaped polyline or
+ * rectangle yields exactly its vertices, so the plain case is unchanged.
+ */
+function pathOf(ent: Entity): { points: Vec2[]; closed: boolean } | null {
+  if (ent instanceof PolylineEntity) return { points: ent.outlinePoints(), closed: ent.closed };
+  if (ent instanceof RectEntity) return { points: ent.outlinePoints(), closed: true };
+  if (ent instanceof EllipseEntity) return { points: ent.outlinePoints(), closed: true };
+  if (ent instanceof PolyBezierEntity) return { points: ent.outlinePoints(), closed: ent.closed };
+  return null;
+}
+
+/**
+ * An entity as straight segments for intersection purposes. Exact for lines;
+ * every path type comes through {@link pathOf}; beziers are flattened.
+ * Circles/arcs are handled exactly by the callers and return [] here.
+ *
+ * An entity this does not know is INVISIBLE to the tool, not refused by it —
+ * the hit loop skips an empty list — so a new entity type silently stops being
+ * trimmable, and stops working as a cutting edge for anything else. That is how
+ * `ellipse` and `polybezier` both shipped unreachable (#259).
+ * `test/trimExtendCoverage.test.ts` drives every member of the union through
+ * here so the next one cannot do the same.
  */
 function entitySegments(ent: Entity): Seg[] {
   if (ent instanceof LineEntity) return [{ a: ent.a, b: ent.b }];
-  if (ent instanceof PolylineEntity) {
-    const n = ent.points.length;
-    const m = ent.closed ? n : n - 1;
+  const path = pathOf(ent);
+  if (path) {
+    const { points: pts, closed } = path;
+    const m = closed ? pts.length : pts.length - 1;
     const segs: Seg[] = [];
-    for (let i = 0; i < m; i++) segs.push({ a: ent.points[i], b: ent.points[(i + 1) % n] });
+    for (let i = 0; i < m; i++) segs.push({ a: pts[i], b: pts[(i + 1) % pts.length] });
     return segs;
-  }
-  if (ent instanceof RectEntity) {
-    // outlinePoints, not corners() — the same choice `hit` makes for a rectangle
-    // being trimmed, and for the same reason: a shaped rectangle is bounded by
-    // its corner arcs. Presenting the square corner here let a rounded or coved
-    // rectangle CUT at a corner it does not have, up to its own radius away from
-    // the boundary. An unshaped rectangle yields exactly its four corners, so
-    // the plain case is unchanged in both result and work done.
-    const pts = ent.outlinePoints();
-    return pts.map((a, i) => ({ a, b: pts[(i + 1) % pts.length] }));
   }
   if (ent instanceof BezierEntity) {
     const pts = flattenBezier(ent.p0, ent.p1, ent.p2, ent.p3, BEZ_TOL);
@@ -421,11 +445,7 @@ function polylineRemovedPiece(h: PolyHit): Vec2[] {
   return cleanPath(openPiece(h.points, cum, lo ?? 0, hi ?? total));
 }
 
-function applyPolylineTrim(
-  target: PolylineEntity | RectEntity,
-  h: PolyHit,
-  doc: CADDocument,
-): void {
+function applyPolylineTrim(target: Entity, h: PolyHit, doc: CADDocument): void {
   const cum = pathCum(h.points, h.closed);
   const total = cum[cum.length - 1];
   const mk = (pts: Vec2[]): PolylineEntity | LineEntity | null => {
@@ -601,7 +621,7 @@ type Hit =
   | { kind: "line"; ent: LineEntity; clickT: number; ixs: LineIx[] }
   | { kind: "circle"; ent: CircleEntity; clickTheta: number; thetas: number[] }
   | { kind: "arc"; ent: ArcEntity; clickOff: number; ixs: ArcIx[] }
-  | { kind: "poly"; ent: PolylineEntity | RectEntity; poly: PolyHit }
+  | { kind: "poly"; ent: Entity; poly: PolyHit }
   | { kind: "bezier"; ent: BezierEntity; clickT: number; ixs: number[] }
   | { kind: "erase"; ent: Entity };
 
@@ -623,6 +643,11 @@ function erasePreview(ent: Entity): PreviewShape | null {
   if (ent instanceof RectEntity) return { kind: "rect", p0: ent.minPt, p1: ent.maxPt };
   if (ent instanceof BezierEntity)
     return { kind: "bezier", p0: ent.p0, p1: ent.p1, p2: ent.p2, p3: ent.p3 };
+  // Ellipse and polybezier preview as their own outline. Without this the
+  // erase case — an entity that crosses nothing is removed whole — highlights
+  // NOTHING, and the click that follows deletes a shape the hover never marked.
+  const path = pathOf(ent);
+  if (path) return { kind: "polyline", points: path.points, closed: path.closed };
   return null;
 }
 
@@ -691,11 +716,13 @@ export class TrimTool implements Tool {
       if (clickOff <= 0 || clickOff >= span) return null; // hit the endpoint cap, not the body
       return { kind: "arc", ent, clickOff, ixs };
     }
-    if (ent instanceof PolylineEntity || ent instanceof RectEntity) {
-      // outlinePoints, not the vertex/corner list: trimming follows the
-      // boundary as drawn, so a cut across a rounded corner lands on the round.
-      const points = ent.outlinePoints();
-      const closed = ent instanceof RectEntity ? true : ent.closed;
+    const path = pathOf(ent);
+    if (path) {
+      // Polyline, rectangle, ellipse and polybezier all arrive here: once a
+      // shape is "an outline plus a closed flag" there is nothing left for
+      // Trim to tell apart. Trimming follows the boundary as DRAWN, so a cut
+      // across a rounded corner lands on the round.
+      const { points, closed } = path;
       const crossings = polylinePathIntersections(points, closed, ent.id, doc);
       if (crossings.length === 0) return { kind: "erase", ent };
       // A single cut can't remove a span of a closed loop.
@@ -783,12 +810,22 @@ export class TrimTool implements Tool {
     // exactly this, and the same convention as the other modify tools, which say
     // why they did what they did.
     const before = ctx.doc.constraints.length + ctx.doc.dimensions.length;
+    // A trimmed ellipse or polybezier comes back as a POLYLINE, and that is a
+    // fidelity loss rather than only a type change: the pieces are chords off
+    // the curve, at `outlinePoints`' tolerance. Neither has a partial form to
+    // return to — there is no elliptical-arc entity, and a split chain is its
+    // own piece of work (#260) — so the conversion is right, but it must be
+    // said. Same reasoning as `reportDroppedRefs` below: a trim that quietly
+    // costs something is the thing to avoid, not a trim that costs something.
+    const faceted =
+      h.kind === "poly" && (h.ent instanceof EllipseEntity || h.ent instanceof PolyBezierEntity);
     if (h.kind === "erase") ctx.doc.remove(h.ent);
     else if (h.kind === "line") applyLineTrim(h.ent, h.clickT, h.ixs, ctx.doc);
     else if (h.kind === "circle") applyCircleTrim(h.ent, h.clickTheta, h.thetas, ctx.doc);
     else if (h.kind === "poly") applyPolylineTrim(h.ent, h.poly, ctx.doc);
     else if (h.kind === "bezier") applyBezierTrim(h.ent, h.clickT, h.ixs, ctx.doc);
     else applyArcTrim(h.ent, h.clickOff, h.ixs, ctx.doc);
+    if (faceted) ctx.notify("Trimmed — the curve is now a polyline.");
     reportDroppedRefs(before, ctx);
     ctx.solve();
     ctx.doc.emitChange();

@@ -13,6 +13,8 @@ import {
   PolylineEntity,
   RectEntity,
   BezierEntity,
+  EllipseEntity,
+  PolyBezierEntity,
 } from "../model/entities";
 import {
   segSegIntersect,
@@ -31,24 +33,42 @@ const onCircle = (c: Vec2, r: number, a: number): Vec2 => ({
   y: c.y + r * Math.sin(a),
 });
 
-/** Straight segments of an entity used as extension targets. */
+/**
+ * Straight segments of an entity used as extension TARGETS — what a line or
+ * arc can grow to meet. (Only lines and arcs are extendABLE; everything else
+ * appears here and nowhere else.)
+ *
+ * An entity this does not know is invisible: the ray meets nothing and the
+ * extension stops short, or reports "nothing in that direction" over a shape
+ * plainly in the way. `ellipse` and `polybezier` both shipped that way (#259),
+ * and `test/trimExtendCoverage.test.ts` now drives every member of the union
+ * through here.
+ *
+ * Every path type goes through `outlinePoints()`, which is also the fix for a
+ * latent one: this read a rectangle's `corners()` and a polyline's raw
+ * `points`, so a shape with corner radii offered SHARP corners as targets and
+ * a line extended to a corner the drawing does not have — up to one radius
+ * off the boundary. trimTool.ts carries the same note. An unshaped rectangle
+ * or polyline yields exactly its vertices, so the plain case is unchanged.
+ */
 function entitySegs(e: Entity): [Vec2, Vec2][] {
   if (e instanceof LineEntity) return [[e.a, e.b]];
-  if (e instanceof PolylineEntity) {
-    const n = e.points.length;
-    const m = e.closed ? n : n - 1;
+  const path =
+    e instanceof PolylineEntity
+      ? { points: e.outlinePoints(), closed: e.closed }
+      : e instanceof RectEntity
+        ? { points: e.outlinePoints(), closed: true }
+        : e instanceof EllipseEntity
+          ? { points: e.outlinePoints(), closed: true }
+          : e instanceof PolyBezierEntity
+            ? { points: e.outlinePoints(), closed: e.closed }
+            : null;
+  if (path) {
+    const { points: pts, closed } = path;
+    const m = closed ? pts.length : pts.length - 1;
     const out: [Vec2, Vec2][] = [];
-    for (let i = 0; i < m; i++) out.push([e.points[i], e.points[(i + 1) % n]]);
+    for (let i = 0; i < m; i++) out.push([pts[i], pts[(i + 1) % pts.length]]);
     return out;
-  }
-  if (e instanceof RectEntity) {
-    const c = e.corners();
-    return [
-      [c[0], c[1]],
-      [c[1], c[2]],
-      [c[2], c[3]],
-      [c[3], c[0]],
-    ];
   }
   if (e instanceof BezierEntity) {
     const p = flattenBezier(e.p0, e.p1, e.p2, e.p3, 0.1);
