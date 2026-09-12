@@ -50,6 +50,13 @@ import { uniqueId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
 import { explodeSelected } from "../tools/explodeCommand";
+import {
+  curveUnderPointer,
+  deleteSelectedNodes,
+  insertNodeUnderPointer,
+  selectedNodes,
+  setSelectedNodesSmooth,
+} from "./nodeCommands";
 import { BOOLEAN_LABELS, type BooleanOp, booleanSelected } from "../tools/booleanCommand";
 import { joinSelected } from "../tools/joinCommand";
 import { openBlockLibraryDialog } from "../ui/blockLibraryDialog";
@@ -255,6 +262,16 @@ function attempt(ctx: CommandContext, apply: () => string | null | undefined): v
   }
 }
 
+/**
+ * How close a right-click must be to a curve to add a point to it, in mm.
+ *
+ * A world distance rather than screen pixels because a command does not know
+ * the zoom — the context menu hands it a world position and nothing else.
+ * Generous on purpose: the alternative to a hit is a menu row that is not
+ * there, which reads as the feature missing rather than as a near miss.
+ */
+const NODE_PICK_MM = 4;
+
 const hasSelection = (ctx: CommandContext): boolean => ctx.doc.selected.length > 0;
 
 /** Whether any selected entity belongs to a rigid block. */
@@ -419,6 +436,39 @@ export const EDIT_COMMANDS: EditCommand[] = [
     run: (ctx) => attempt(ctx, () => joinSelected(ctx.doc).why),
   },
   ...booleanCommands(),
+  {
+    id: "node-insert",
+    label: "Add Point Here",
+    // No binding: it needs a POSITION on the curve, and only the context menu
+    // carries one. A keyboard shortcut would have to invent a place to put it.
+    visible: (ctx) => curveUnderPointer(ctx.doc, ctx.pointerWorld, NODE_PICK_MM) !== null,
+    run: (ctx) =>
+      attempt(ctx, () => insertNodeUnderPointer(ctx.doc, ctx.pointerWorld, NODE_PICK_MM)),
+  },
+  {
+    id: "node-delete",
+    label: (ctx) => (selectedNodes(ctx.doc).length > 1 ? "Delete Points" : "Delete Point"),
+    menuLabel: "Delete Curve Point",
+    visible: (ctx) => selectedNodes(ctx.doc).length > 0,
+    run: (ctx) => attempt(ctx, () => deleteSelectedNodes(ctx.doc)),
+  },
+  {
+    id: "node-corner",
+    label: "Make Corner",
+    // Hidden for a FITTED curve: its joints are smooth because that is what
+    // fitting means, so offering to change one would be a control that ticks
+    // and does nothing — the exact bug the whole-shape version of this had.
+    visible: (ctx) =>
+      selectedNodes(ctx.doc).some((n) => !n.entity.fit && n.entity.nodes[n.index].smooth),
+    run: (ctx) => attempt(ctx, () => setSelectedNodesSmooth(ctx.doc, false)),
+  },
+  {
+    id: "node-smooth",
+    label: "Make Smooth",
+    visible: (ctx) =>
+      selectedNodes(ctx.doc).some((n) => !n.entity.fit && !n.entity.nodes[n.index].smooth),
+    run: (ctx) => attempt(ctx, () => setSelectedNodesSmooth(ctx.doc, true)),
+  },
   {
     id: "explode",
     label: "Explode",
@@ -851,6 +901,9 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   "delete",
   "join",
   "explode",
+  "node-delete",
+  "node-corner",
+  "node-smooth",
   "boolean-union",
   "boolean-subtract",
   "boolean-intersect",
@@ -890,6 +943,11 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   "insert-block",
   "trace-image",
   "toggle-construction",
+  SEP,
+  "node-insert",
+  "node-delete",
+  "node-corner",
+  "node-smooth",
   SEP,
   "center-h",
   "center-v",
