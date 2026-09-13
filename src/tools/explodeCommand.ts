@@ -6,8 +6,15 @@
  * (one editable Width/Height). Exploding it is the "unlock" into the flexible
  * form: four LineEntities wired with the SAME parallel + perpendicular +
  * coincident constraints the old Rectangle tool used to emit up front, so the
- * result is a fully-constrained, rotatable rectangle — nothing is lost versus
- * the four-line rectangle of before, you just start locked and unlock on demand.
+ * result is a fully-constrained, rotatable rectangle — you just start locked and
+ * unlock on demand.
+ *
+ * This used to claim "nothing is lost versus the four-line rectangle of before".
+ * That was false: every dimension and every point constraint on the rectangle
+ * was destroyed by the explode, because replacing the shape left its anchors
+ * pointing at an id that no longer existed. They are moved onto the new edges
+ * now — see {@link repoint}, which also lists the few anchors that still cannot
+ * follow.
  * (Join is a different operation — it chains lines into a closed polyline, not
  * back into a RectEntity.)
  *
@@ -31,7 +38,7 @@ import {
   TextEntity,
 } from "../model/entities";
 import { textToContours } from "../cam/textOutlines";
-import { type Constraint, makeConstraint } from "../model/constraints";
+import { type Constraint, type PointRef, makeConstraint } from "../model/constraints";
 import type { CADDocument } from "../model/document";
 
 /**
@@ -44,7 +51,12 @@ import type { CADDocument } from "../model/document";
  * plus bottom∥top, left∥right, bottom⊥left. Together: 4 lines with 5 DOF
  * (position + width + height + rotation), the same as a hand-drawn rectangle.
  */
-function explodeRectangle(rect: RectEntity): { lines: Entity[]; constraints: Constraint[] } {
+function explodeRectangle(rect: RectEntity): {
+  lines: Entity[];
+  constraints: Constraint[];
+  /** Where each of the rectangle's own point keys now lives. See {@link repoint}. */
+  keyMap: Map<string, PointRef>;
+} {
   // A shaped rectangle explodes into what it actually IS — straight runs plus a
   // true arc per rounded corner (a chamfer is already a straight run). It cannot
   // take the rigid-rectangle constraint set: those four lines no longer meet,
@@ -65,6 +77,9 @@ function explodeRectangle(rect: RectEntity): { lines: Entity[]; constraints: Con
             ),
       ),
       constraints: [],
+      // A cut corner is not a corner any more, so `bl` and friends have nowhere
+      // to point. Anything anchored to one is dropped, as it was before.
+      keyMap: new Map(),
     };
   }
 
@@ -91,7 +106,53 @@ function explodeRectangle(rect: RectEntity): { lines: Entity[]; constraints: Con
     coin(right, "b", top, "b"), // top-right
     coin(top, "a", left, "b"), // top-left
   ];
-  return { lines: [bottom, right, top, left], constraints };
+  // The same four corner identities the constraints above are built from, so
+  // the two cannot disagree about which line owns which corner.
+  const keyMap = new Map<string, PointRef>([
+    ["bl", { entityId: bottom.id, key: "a" }],
+    ["br", { entityId: bottom.id, key: "b" }],
+    ["tr", { entityId: right.id, key: "b" }],
+    ["tl", { entityId: top.id, key: "a" }],
+    ["mid_b", { entityId: bottom.id, key: "mid" }],
+    ["mid_r", { entityId: right.id, key: "mid" }],
+    ["mid_t", { entityId: top.id, key: "mid" }],
+    ["mid_l", { entityId: left.id, key: "mid" }],
+  ]);
+  return { lines: [bottom, right, top, left], constraints, keyMap };
+}
+
+/**
+ * Move every dimension and constraint anchored to `oldId` onto the parts that
+ * replaced it.
+ *
+ * Without this, exploding a rectangle silently destroyed every dimension on it.
+ * `doc.remove` prunes references to an id that no longer exists — correctly,
+ * that is what keeps a deleted shape from leaving dangling anchors — but the
+ * geometry here is not deleted, it is replaced, and the corners are all still
+ * there as endpoints of the new lines. The docblock at the top of this file
+ * claimed "nothing is lost versus the four-line rectangle of before"; six
+ * dimensions and a coincident constraint were, on a plain 40x20 rectangle.
+ *
+ * What still drops, said plainly rather than left to be discovered: `center`,
+ * which no single line has; the `<key>@<t>` anchors a dimension picked partway
+ * along an edge carries, since an edge on a line is spelled differently from an
+ * edge on a rectangle; and constraints that name the rectangle as a whole
+ * (`entities`, e.g. a `fixed`) rather than one of its points — a rectangle's
+ * fixedness is not a property of any one of its four edges.
+ */
+function repoint(doc: CADDocument, oldId: EntityId, keyMap: Map<string, PointRef>): void {
+  if (keyMap.size === 0) return;
+  const move = (refs: PointRef[] | undefined): void => {
+    for (const ref of refs ?? []) {
+      if (ref.entityId !== oldId) continue;
+      const to = keyMap.get(ref.key);
+      if (!to) continue;
+      ref.entityId = to.entityId;
+      ref.key = to.key;
+    }
+  };
+  for (const d of doc.dimensions) move(d.points);
+  for (const c of doc.constraints) move(c.points);
 }
 
 /** Plain (unconstrained) segments of an open or closed polyline. */
@@ -143,6 +204,7 @@ export function explodeSelected(doc: CADDocument): ExplodeOutcome {
   const toRemove: EntityId[] = [];
   const toAdd: Entity[] = [];
   const constraints: Constraint[] = [];
+  const repoints: { oldId: EntityId; keyMap: Map<string, PointRef> }[] = [];
   let fontMissing = false;
 
   for (const e of selected) {
@@ -151,6 +213,7 @@ export function explodeSelected(doc: CADDocument): ExplodeOutcome {
       const r = explodeRectangle(e as RectEntity);
       lines = r.lines;
       constraints.push(...r.constraints);
+      if (r.keyMap.size > 0) repoints.push({ oldId: e.id, keyMap: r.keyMap });
     } else if (e.type === "polyline") {
       lines = explodePolyline(e as PolylineEntity);
     } else if (e instanceof TextEntity) {
@@ -181,9 +244,14 @@ export function explodeSelected(doc: CADDocument): ExplodeOutcome {
       why: "Nothing here can be exploded — lines, circles and arcs are already single objects.",
     };
   }
-  for (const id of toRemove) doc.remove(id);
-  // Lines must exist before their constraints reference them.
+  // Order is load-bearing, and getting it wrong makes `repoint` silently inert.
+  // `doc.remove` prunes every reference to an id that is no longer in
+  // `doc.entities` — so the new lines have to BE there before the anchors are
+  // moved onto them, and the old shape can only go once they have moved. Add,
+  // repoint, then remove.
   for (const ln of toAdd) doc.add(ln);
+  for (const r of repoints) repoint(doc, r.oldId, r.keyMap);
+  for (const id of toRemove) doc.remove(id);
   for (const c of constraints) doc.addConstraint(c);
   return { exploded: toRemove.length, why: null };
 }
