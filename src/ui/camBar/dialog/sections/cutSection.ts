@@ -17,7 +17,7 @@ import {
 } from "../../../../cam/types";
 import { OP_SHAPE_OF_COMBO, refsFromSeeds } from "../../../camBarHelpers";
 import { getMachineHasCoolant } from "../../../../core/prefs";
-import { formatLength, toMM } from "../../../../core/units";
+import { formatFeed, formatLength, toMM } from "../../../../core/units";
 import type { CADDocument } from "../../../../model/document";
 import { type Entity, RasterImageEntity } from "../../../../model/entities";
 import { dField, dSection, lenU, paramRow } from "../dialogDom";
@@ -706,7 +706,10 @@ export function buildCutSection(
     const mins = state.feedrate > 0 ? lenMM / state.feedrate : 0;
     const time =
       mins >= 90 ? `${(mins / 60).toFixed(1)} h` : `${Math.max(1, Math.round(mins))} min`;
-    reliefEstSpan.textContent = `≈ ${time} to cut @ ${state.feedrate} mm/min · ${Math.round(rows)} rows × ${passes} pass${passes > 1 ? "es" : ""}`;
+    // The Feed field a few rows above this is unit-aware; this estimate quoted
+    // the same number raw, so an inch project read "1000 mm/min" beside a field
+    // saying "39.4". `state.feedrate` is internal mm/min like every stored rate.
+    reliefEstSpan.textContent = `≈ ${time} to cut @ ${formatFeed(state.feedrate, du)} ${du}/min · ${Math.round(rows)} rows × ${passes} pass${passes > 1 ? "es" : ""}`;
   };
 
   const strategySelect = document.createElement("select");

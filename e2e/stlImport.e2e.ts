@@ -283,3 +283,33 @@ test("the preview shows WHERE an undercut gets filled in, including below the wa
   await expect(warning).toContainText("deep where it is worst");
   expect(await redShare(page)).toBeGreaterThan(shallow);
 });
+
+test("the import dialog measures the model in the document's unit, not always mm", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await freshProject(page);
+
+  // Every readout in this dialog used to be raw millimetres with "mm" welded
+  // on. The dialog's own Units control is a DIFFERENT question — it says what
+  // the FILE is in — so an inch project read "40.0 x 40.0 mm" with no way to
+  // ask for inches. The test above pins the mm side; this is the other half,
+  // and without it that one passes against a dialog that can only say mm.
+  await page.evaluate(() => {
+    const app = (window as unknown as { __app: { doc: { displayUnit: string } } }).__app;
+    app.doc.displayUnit = "in";
+  });
+
+  // The same 40mm dome, 20mm tall: 1.5748in across, 0.7874in deep.
+  await importSTL(page, Buffer.from(binarySTL(hemisphere(20, 32, 64))), "dome.stl");
+
+  const dialog = page.locator("#stl-backdrop");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("1.57 × 1.57 in");
+  await expect(dialog).toContainText("0.79 in deep");
+  // The unit is named ONCE across a size, the way every other size readout in
+  // the app names it — never "1.57 in x 1.57 in".
+  await expect(dialog).not.toContainText("1.57 in × 1.57 in");
+  // And no stray millimetre survives anywhere in the dialog's own readouts.
+  await expect(dialog).not.toContainText("40.0 × 40.0 mm");
+});

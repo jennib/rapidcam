@@ -46,6 +46,7 @@
  * which is the most useful thing it does.
  */
 
+import { fromMM, type Unit } from "../core/units";
 import {
   type Heightfield,
   type HeightfieldQuality,
@@ -79,10 +80,24 @@ const UP_AXES: [UpAxis, string][] = [
 export function openSTLImportDialog(
   mesh: STLMesh,
   name: string,
+  /**
+   * The DOCUMENT's unit, which is a different question from the unit selector
+   * in this dialog: that one asks what the FILE is in, this one says what the
+   * answer is measured in. Conflating the two is a mistake importScaleDialog
+   * already made and had fixed; every readout here was still raw millimetres.
+   *
+   * Required rather than defaulted, so the typecheck names the caller instead
+   * of silently leaving it on mm.
+   */
+  displayUnit: Unit,
   onPlace: (hf: Heightfield, name: string, createOutline: boolean) => void,
 ): void {
   document.getElementById("stl-backdrop")?.remove();
 
+  /** A millimetre length in the user's unit, bare, at `fmt`'s magnitude-keyed precision. */
+  const num = (mm: number): string => fmt(fromMM(mm, displayUnit));
+  /** The same, with the unit appended. */
+  const len = (mm: number): string => `${num(mm)} ${displayUnit}`;
   const suggestion = suggestUnitScale(mesh);
   let scale = suggestion.scale;
   let up: UpAxis = "+Z";
@@ -227,7 +242,7 @@ export function openSTLImportDialog(
     // dialog's scrolling body on a 620px-tall window.
     warning.textContent =
       `Full 3-D shape, not a relief: ${Math.round(plinth * 100)}% of this carving ` +
-      `will be solid plinth a cutter can't reach under, up to ${fmt(hf.plinthWorstMM)} mm ` +
+      `will be solid plinth a cutter can't reach under, up to ${len(hf.plinthWorstMM)} ` +
       `deep where it is worst (red in the preview). If the model has a flatter ` +
       `side, try another up axis.`;
 
@@ -250,16 +265,16 @@ export function openSTLImportDialog(
       ? "Trace the perimeter and add a tabbed Profile cutout"
       : "This model fills its whole footprint — there is no perimeter to trace.";
 
-    sizeOut.textContent = `${fmt(hf.widthMM)} × ${fmt(hf.heightMM)} mm`;
-    depthOut.textContent = `${fmt(zRange)} mm deep`;
+    sizeOut.textContent = `${num(hf.widthMM)} × ${len(hf.heightMM)}`;
+    depthOut.textContent = `${len(zRange)} deep`;
     resolutionOut.textContent = `${hf.width} × ${hf.height} px`;
     hint.textContent =
-      `Carve depth at true scale is ${fmt(zRange)} mm, over ${hf.width}×${hf.height} samples ` +
-      `(${fmt(hf.widthMM / hf.width)} mm per sample). ` +
+      `Carve depth at true scale is ${len(zRange)}, over ${hf.width}×${hf.height} samples ` +
+      `(${len(hf.widthMM / hf.width)} per sample). ` +
       (suggestion.confident
         ? ""
         : `Units could not be told from the model — at the other setting it would be ` +
-          `${fmt(hf.widthMM * (scale === 1 ? 25.4 : 1 / 25.4))} mm wide. `) +
+          `${len(hf.widthMM * (scale === 1 ? 25.4 : 1 / 25.4))} wide. `) +
       (hf.zMaxMM <= hf.zMinMM ? "This model is flat: there is no relief to carve. " : "") +
       // Below PLINTH_WARN there is no warning, and a shallow undercut lives
       // exactly there — a 1mm lip reads 8.7%. The red is already on the preview;
@@ -267,7 +282,7 @@ export function openSTLImportDialog(
       // threshold to decide when the user deserves to be told.
       (hf.plinthWorstMM > 0
         ? `Red marks what the carve fills in solid — air under an overhang a 3-axis ` +
-          `cutter cannot reach, up to ${fmt(hf.plinthWorstMM)} mm deep. `
+          `cutter cannot reach, up to ${len(hf.plinthWorstMM)} deep. `
         : "");
   };
 

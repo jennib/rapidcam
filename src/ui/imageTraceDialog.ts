@@ -19,6 +19,7 @@
  * measures it and says so, because the preview alone does not give it away.
  */
 
+import { formatLength, formatLengthWithUnit } from "../core/units";
 import {
   defaultSmoothingTolMM,
   suggestThreshold,
@@ -74,6 +75,12 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   // Both defaults are sized against the PIXEL, because both are answers about
   // the pixel grid: a tolerance under half a cell cannot remove a single stair
   // step, and a speck smaller than a few cells is sampling noise, not a feature.
+  // Every readout below is a LENGTH, and this dialog printed all of them in raw
+  // millimetres with "mm" welded on, whatever unit the document was set to. It
+  // was written the day AFTER the units sweep recorded in the cam-dialog-units
+  // work, and imports nothing from core/units — the exact shape that sweep
+  // exists to stop recurring.
+  const du = doc.displayUnit;
   const pitchMM = defaultSmoothingTolMM(entity.widthMM, imgEntry.width);
   let smoothTolMM = pitchMM;
   let minAreaMM2 = pitchMM * pitchMM * (isHeightfield ? 4 : 16);
@@ -216,11 +223,11 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   const smVal = document.createElement("span");
   smVal.style.cssText =
     "min-width:52px; text-align:right; font-family:var(--font-mono, monospace);";
-  smVal.textContent = `${smoothTolMM.toFixed(2)} mm`;
+  smVal.textContent = formatLengthWithUnit(smoothTolMM, du);
 
   smInput.addEventListener("input", () => {
     smoothTolMM = (parseInt(smInput.value, 10) / 100) * pitchMM;
-    smVal.textContent = `${smoothTolMM.toFixed(2)} mm`;
+    smVal.textContent = formatLengthWithUnit(smoothTolMM, du);
     scheduleTrace();
   });
   smWrap.append(smInput, smVal);
@@ -241,7 +248,7 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
     "min-width:52px; text-align:right; font-family:var(--font-mono, monospace);";
   const nsShow = (): void => {
     const cells = parseInt(nsInput.value, 10);
-    nsVal.textContent = cells === 0 ? "off" : `${(cells * pitchMM).toFixed(2)} mm`;
+    nsVal.textContent = cells === 0 ? "off" : formatLengthWithUnit(cells * pitchMM, du);
   };
   nsShow();
   nsInput.addEventListener("input", () => {
@@ -365,7 +372,14 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
         if (!l.isOuter) continue;
         const xs = l.points.map((p) => p.x);
         const ys = l.points.map((p) => p.y);
-        extent = ` · ${(Math.max(...xs) - Math.min(...xs)).toFixed(1)} × ${(Math.max(...ys) - Math.min(...ys)).toFixed(1)} mm`;
+        // Eyeballing precision (1dp mm, 2dp in) rather than formatLength's
+        // padding: this is a sanity check on a traced outline, so a plain
+        // "305.0 × 210.0 mm" must not become "305.00 × 210.00". The same
+        // call importScaleDialog's preview makes, for the same reason.
+        const p = du === "in" ? 2 : 1;
+        const w = Math.max(...xs) - Math.min(...xs);
+        const h = Math.max(...ys) - Math.min(...ys);
+        extent = ` · ${formatLength(w, du, p)} × ${formatLength(h, du, p)} ${du}`;
         break;
       }
       statsEl.textContent =
