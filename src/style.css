@@ -1,4 +1,12 @@
 :root {
+  /* The app is dark, but native form controls follow `color-scheme`, not our
+     tokens. Without this, Chrome paints them light: an UNCHECKED checkbox is a
+     solid white box — the brightest thing in the properties panel — so
+     "Construction Mode [ ]" reads as switched ON. Reported as exactly that:
+     "I click construction in the circle's properties ... the general
+     construction toggle is now on". It never was; it only looked it.
+     `accent-color` below does not help — it colours the CHECKED state only. */
+  color-scheme: dark;
   --bg: #1e1f24;
   --panel: #26282f;
   --panel-2: #2e313a;
@@ -957,23 +965,15 @@ button.cbtn.solve {
   justify-content: center;
   gap: 8px;
 }
+/* Armed is a mode that silently changes what the next shape IS, so it gets a
+   second signal beyond the checkbox glyph: the button itself lights. 7c3ca5a
+   flattened this rule to match the inactive one because a `.cm-led` dot carried
+   the state instead; 531f80d put the checkbox back and left both the dead LED
+   rules and this flattened rule, so the button had no on-appearance at all. */
 .props-content .props-construction-btn.active {
-  background: var(--panel-2);
-  border-color: var(--border);
+  background: var(--accent-dim);
+  border-color: var(--accent);
   color: var(--text);
-}
-/* LED indicator — grey when off, bright green when on */
-.cm-led {
-  flex: 0 0 auto;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #444;
-  box-shadow: none;
-}
-.props-construction-btn.active .cm-led {
-  background: #4ade80;
-  box-shadow: 0 0 6px #4ade80;
 }
 .props-content .btn:hover:not(:disabled) {
   background: var(--accent);
