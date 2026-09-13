@@ -221,13 +221,23 @@ function applyLineTrim(line: LineEntity, clickT: number, ixs: LineIx[], doc: CAD
     // Split: keep a→P1 as the original entity, add a new entity P2→b.
     const oldB = { ...line.b };
 
-    // Remap constraints at endpoint b to the new entity.
+    // Remap anchors at endpoint b to the new entity.
     const line2 = new LineEntity({ ...P2 }, oldB);
     line2.isConstruction = line.isConstruction;
     line2.layerId = line.layerId;
 
-    for (const c of doc.constraints) {
-      for (const p of c.points ?? []) {
+    // BOTH collections, which this used to get half right: it remapped
+    // constraints and left dimensions behind. A dimension does not go dangling
+    // when that happens — `b` still resolves, on the stub the original line has
+    // become — so it silently starts measuring something else. A 40mm width
+    // across a line split at 15 quietly read 15, and a DRIVING one would then
+    // have hauled the geometry to a value the user never asked for. Worse than
+    // a prune, because nothing looks wrong.
+    for (const refs of [
+      ...doc.constraints.map((c) => c.points),
+      ...doc.dimensions.map((d) => d.points),
+    ]) {
+      for (const p of refs ?? []) {
         if (p.entityId === line.id && p.key === "b") p.entityId = line2.id;
       }
     }
