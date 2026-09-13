@@ -48,8 +48,8 @@ exports[`collectClosedLoops is stable across every shipped example > inlay-coast
 
 exports[`collectClosedLoops is stable across every shipped example > keychain-tag.rcam 1`] = `
 [
-  "ent1",
-  "ent2",
+  "ent-tag-body",
+  "ent-tag-hole",
 ]
 `;
 
@@ -78,6 +78,14 @@ exports[`collectClosedLoops is stable across every shipped example > mounting-pl
   "ent5",
   "ent6",
   "ent7",
+]
+`;
+
+exports[`collectClosedLoops is stable across every shipped example > parametric-box.rcam 1`] = `
+[
+  "ent-base-panel",
+  "ent-end-panel",
+  "ent-side-panel",
 ]
 `;
 
