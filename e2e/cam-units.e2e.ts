@@ -38,20 +38,23 @@ test("CAM Add-Toolpath dialog labels and inputs use displayUnit (in)", async ({ 
   await expect(dialog.getByText(/Diameter \(in\)/).first()).toBeVisible();
   await expect(dialog.getByText(/Feed \(in\/min\)/).first()).toBeVisible();
 
-  // Verify formatted values (no long float tail like 0.23622047244094488)
-  // Default tool diameter is 6mm -> "0.236"
+  // Values arrive formatted — no long float tail like 0.23622047244094488 — AND
+  // as inch-shop numbers rather than the metric defaults converted. This used to
+  // pin "0.236", "39.4" and "-0.118", which was pinning the conversion: no shop
+  // stocks a 0.236in end mill, and every row read as a measurement of something
+  // rather than a choice anyone made. `DEFAULTS` is still metric (it doubles as
+  // the fallback for a field a saved file omits); only the dialog's seeding
+  // varies. See test/opSeedDefaults.test.ts for the table and its rules.
   const diamInput = dialog.locator(FINISH_FIELD, { hasText: "Diameter (in)" }).locator("input");
-  await expect(diamInput).toHaveValue("0.236");
+  await expect(diamInput).toHaveValue("0.250"); // a 1/4in cutter
 
-  // Default feedrate is 1000mm/min -> "39.4"
   const feedInput = dialog.locator(FINISH_FIELD, { hasText: "Feed (in/min)" }).locator("input");
-  await expect(feedInput).toHaveValue("39.4");
+  await expect(feedInput).toHaveValue("40.0");
 
-  // Default depth is -3mm -> "-0.118"
   // Anchored: `hasText` with a string is a case-insensitive SUBSTRING match, so
   // a bare "Depth" also matches the "Start depth" row above it.
   const depthInput = dialog.locator(FINISH_FIELD, { hasText: /^Depth \(in\)/ }).locator("input");
-  await expect(depthInput).toHaveValue("-0.118");
+  await expect(depthInput).toHaveValue("-0.125"); // 1/8in
 
   // Edit Depth to -0.75 in (which is -19.05 mm)
   await depthInput.fill("-0.75");

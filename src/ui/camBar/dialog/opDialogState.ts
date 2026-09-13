@@ -14,7 +14,7 @@ import type {
   LeadType,
   ToolType,
 } from "../../../cam/types";
-import { DEFAULTS } from "../../../cam/types";
+import { opSeedDefaults } from "../../../cam/types";
 import { heightfieldMeta } from "../../../core/imageManager";
 import type { Vec2 } from "../../../core/vec2";
 import type { Unit } from "../../../core/units";
@@ -229,6 +229,11 @@ export function createInitialOpState(
   preSelectedEnts: Entity[],
 ): OpState {
   const isLaser = doc.isLaser;
+  // Every default below comes from here rather than DEFAULTS directly, so a new
+  // operation in an inch project is seeded with inch-shop numbers rather than the
+  // metric ones converted — a 1/4in cutter, not 0.236in. DEFAULTS itself stays
+  // unit-independent: it is also the fallback for a field a saved file omits.
+  const seed = opSeedDefaults(doc.displayUnit);
   const preSelected = new Set(preSelectedEnts.map((e) => e.id));
   // initialCombo picks the starting op type (and defaults an image selection to
   // Engrave so it isn't stripped as invalid-for-profile — see defaultCombo).
@@ -266,39 +271,39 @@ export function createInitialOpState(
       (initialCombo === "engrave" || initialCombo === "relief") &&
       preSelectedEnts.some((e) => e instanceof RasterImageEntity)
         ? "ball-nose"
-        : DEFAULTS.toolType)) as ToolType,
-    toolNumber: finish?.toolNumber ?? DEFAULTS.toolNumber,
-    diameter: finish?.diameter ?? DEFAULTS.diameter,
-    vAngle: finish?.vAngle ?? DEFAULTS.vAngle,
-    tipDiameter: finish?.tipDiameter ?? DEFAULTS.tipDiameter,
-    tipAngle: finish?.tipAngle ?? DEFAULTS.tipAngle,
-    feedrate: finish?.feedrate ?? DEFAULTS.feedrate,
-    plungeRate: finish?.plungeRate ?? DEFAULTS.plungeRate,
-    spindleSpeed: finish?.spindleSpeed ?? DEFAULTS.spindleSpeed,
-    safeZ: finish?.safeZ ?? DEFAULTS.safeZ,
-    depth: finish?.depth ?? modelDepth(preSelectedEnts) ?? DEFAULTS.depth,
-    startDepth: finish?.startDepth ?? DEFAULTS.startDepth,
-    stepdown: finish?.stepdown ?? DEFAULTS.stepdown,
-    peckDepth: finish?.peckDepth ?? DEFAULTS.peckDepth,
+        : seed.toolType)) as ToolType,
+    toolNumber: finish?.toolNumber ?? seed.toolNumber,
+    diameter: finish?.diameter ?? seed.diameter,
+    vAngle: finish?.vAngle ?? seed.vAngle,
+    tipDiameter: finish?.tipDiameter ?? seed.tipDiameter,
+    tipAngle: finish?.tipAngle ?? seed.tipAngle,
+    feedrate: finish?.feedrate ?? seed.feedrate,
+    plungeRate: finish?.plungeRate ?? seed.plungeRate,
+    spindleSpeed: finish?.spindleSpeed ?? seed.spindleSpeed,
+    safeZ: finish?.safeZ ?? seed.safeZ,
+    depth: finish?.depth ?? modelDepth(preSelectedEnts) ?? seed.depth,
+    startDepth: finish?.startDepth ?? seed.startDepth,
+    stepdown: finish?.stepdown ?? seed.stepdown,
+    peckDepth: finish?.peckDepth ?? seed.peckDepth,
     pocketBoundaryMode: (finish?.regions?.length ? "regions" : "entities") as
       | "regions"
       | "entities",
     finishPass: finish?.finishPass ?? false,
-    finishAllowance: finish?.finishAllowance ?? DEFAULTS.finishAllowance,
+    finishAllowance: finish?.finishAllowance ?? seed.finishAllowance,
     restToolDiameter: finish?.restToolDiameter ?? 0,
     faceTarget: finish?.faceTarget ?? "stock",
     faceOverhang: finish?.faceOverhang ?? 0,
     faceDirection: finish?.faceDirection ?? "x",
-    chamferWidth: finish?.chamferWidth ?? DEFAULTS.chamferWidth,
-    chamferSide: (finish?.chamferSide ?? DEFAULTS.chamferSide) as ChamferSide,
+    chamferWidth: finish?.chamferWidth ?? seed.chamferWidth,
+    chamferSide: (finish?.chamferSide ?? seed.chamferSide) as ChamferSide,
     sharpenCorners: finish?.sharpenCorners ?? false,
-    vStep: finish?.vStep ?? DEFAULTS.vStep,
+    vStep: finish?.vStep ?? seed.vStep,
     vHopClearance: finish?.vHopClearance ?? 0,
-    pocketDepth: finish?.pocketDepth ?? DEFAULTS.pocketDepth,
-    glueGap: finish?.glueGap ?? DEFAULTS.glueGap,
-    sawAllowance: finish?.sawAllowance ?? DEFAULTS.sawAllowance,
-    inlayMargin: finish?.inlayMargin ?? DEFAULTS.inlayMargin,
-    coolant: (finish?.coolant ?? DEFAULTS.coolant) as CoolantMode,
+    pocketDepth: finish?.pocketDepth ?? seed.pocketDepth,
+    glueGap: finish?.glueGap ?? seed.glueGap,
+    sawAllowance: finish?.sawAllowance ?? seed.sawAllowance,
+    inlayMargin: finish?.inlayMargin ?? seed.inlayMargin,
+    coolant: (finish?.coolant ?? seed.coolant) as CoolantMode,
     entityIds: new Set<string>(finish?.entityIds ?? [...preSelected]),
     islandIds: new Set<string>(finish?.islandIds ?? []),
     followPattern: finish?.followPattern ?? true,
@@ -317,9 +322,9 @@ export function createInitialOpState(
     // any tool at or above it. See cam/tabs.tabWidthFor. Reads the same diameter
     // the state above takes, so the default and the field it is sized against
     // cannot disagree.
-    tabWidth: finish?.tabs?.width ?? tabWidthFor(finish?.diameter ?? DEFAULTS.diameter),
+    tabWidth: finish?.tabs?.width ?? tabWidthFor(finish?.diameter ?? seed.diameter),
     tabHeight: finish?.tabs?.height ?? 2,
-    stepover: finish?.stepover ?? DEFAULTS.stepover,
+    stepover: finish?.stepover ?? seed.stepover,
     cornerStyle: (finish?.cornerStyle ?? "none") as CornerStyle,
     // New profiles default to climb (best on rigid CNC); an existing profile
     // without the field defaults to whatever its raw winding already cuts, so
@@ -333,12 +338,12 @@ export function createInitialOpState(
     leadOutLen: finish?.leadOut?.length ?? 2,
     // A score/fold marks the surface, not through it — seed a low default power
     // for a new one (a full-power score would burn through the fold line).
-    laserPower: finish?.laserPower ?? (initialCombo === "score" ? 15 : DEFAULTS.laserPower),
-    laserPasses: finish?.laserPasses ?? DEFAULTS.laserPasses,
-    kerfWidth: finish?.kerfWidth ?? DEFAULTS.kerfWidth,
+    laserPower: finish?.laserPower ?? (initialCombo === "score" ? 15 : seed.laserPower),
+    laserPasses: finish?.laserPasses ?? seed.laserPasses,
+    kerfWidth: finish?.kerfWidth ?? seed.kerfWidth,
     laserFill: finish?.laserFill ?? false,
-    laserFillSpacing: finish?.laserFillSpacing ?? DEFAULTS.laserFillSpacing,
-    laserOverscan: finish?.laserOverscan ?? DEFAULTS.laserOverscan,
+    laserFillSpacing: finish?.laserFillSpacing ?? seed.laserFillSpacing,
+    laserOverscan: finish?.laserOverscan ?? seed.laserOverscan,
     airAssist: finish?.airAssist ?? false,
     laserOverride: finish?.laserOverride ?? false,
     // Laser wants a fine line interval (≈ beam width); a mill relief's stepover
@@ -348,15 +353,15 @@ export function createInitialOpState(
     rasterLineInterval:
       finish?.rasterLineInterval ??
       (isLaser
-        ? DEFAULTS.rasterLineInterval
-        : Math.max(0.05, (finish?.diameter ?? DEFAULTS.diameter) * FINISH_STEPOVER_FRACTION)),
+        ? seed.rasterLineInterval
+        : Math.max(0.05, (finish?.diameter ?? seed.diameter) * FINISH_STEPOVER_FRACTION)),
     rasterDotPitch: finish?.rasterDotPitch ?? 0,
-    rasterMinPower: finish?.rasterMinPower ?? DEFAULTS.rasterMinPower,
+    rasterMinPower: finish?.rasterMinPower ?? seed.rasterMinPower,
     rasterInvert: finish?.rasterInvert ?? false,
     rasterDither: finish?.rasterDither ?? "none",
     reliefGamma: finish?.reliefGamma ?? 1,
     halftone: finish?.halftone ?? false,
-    halftoneLand: finish?.halftoneLand ?? DEFAULTS.halftoneLand,
+    halftoneLand: finish?.halftoneLand ?? seed.halftoneLand,
     reliefSteepPass: finish?.reliefSteepPass ?? false,
     reliefWhiteThreshold: finish?.reliefWhiteThreshold ?? 0.96,
     reliefBoundaryIds: new Set<string>(finish?.reliefBoundaryIds ?? []),
@@ -378,23 +383,23 @@ export function createInitialOpState(
       // ball-nose finish with no pause and no warning. `checkMissingToolChange`
       // cannot catch it either: with one number there is no manual-change marker
       // to find.
-      toolNumber: rough?.toolNumber ?? (finish?.toolNumber ?? DEFAULTS.toolNumber) + 1,
+      toolNumber: rough?.toolNumber ?? (finish?.toolNumber ?? seed.toolNumber) + 1,
       // Twice the finisher. Roughing exists to move bulk, and a rougher the same
       // size as the finish tool also makes the stock model degenerate — the
       // opening it leaves is the one the finish would have cut anyway, so there
       // is nothing for the finish to skip. 2x matches the tier's own advice
       // (Easel pairs a 1/4in or 1/8in rougher with a 1/8in ball nose).
-      diameter: rough?.diameter ?? (finish?.diameter ?? DEFAULTS.diameter) * 2,
-      vAngle: rough?.vAngle ?? DEFAULTS.vAngle,
-      tipDiameter: rough?.tipDiameter ?? DEFAULTS.tipDiameter,
-      tipAngle: rough?.tipAngle ?? DEFAULTS.tipAngle,
-      feedrate: rough?.feedrate ?? DEFAULTS.feedrate,
-      plungeRate: rough?.plungeRate ?? DEFAULTS.plungeRate,
-      spindleSpeed: rough?.spindleSpeed ?? DEFAULTS.spindleSpeed,
-      safeZ: rough?.safeZ ?? DEFAULTS.safeZ,
-      stepdown: rough?.stepdown ?? DEFAULTS.stepdown,
-      stepover: rough?.stepover ?? DEFAULTS.stepover,
-      finishAllowance: rough?.finishAllowance ?? DEFAULTS.finishAllowance,
+      diameter: rough?.diameter ?? (finish?.diameter ?? seed.diameter) * 2,
+      vAngle: rough?.vAngle ?? seed.vAngle,
+      tipDiameter: rough?.tipDiameter ?? seed.tipDiameter,
+      tipAngle: rough?.tipAngle ?? seed.tipAngle,
+      feedrate: rough?.feedrate ?? seed.feedrate,
+      plungeRate: rough?.plungeRate ?? seed.plungeRate,
+      spindleSpeed: rough?.spindleSpeed ?? seed.spindleSpeed,
+      safeZ: rough?.safeZ ?? seed.safeZ,
+      stepdown: rough?.stepdown ?? seed.stepdown,
+      stepover: rough?.stepover ?? seed.stepover,
+      finishAllowance: rough?.finishAllowance ?? seed.finishAllowance,
       rampAngle: rough?.rampAngle,
       paramExprs: rough?.paramExprs ? { ...rough.paramExprs } : {},
     },

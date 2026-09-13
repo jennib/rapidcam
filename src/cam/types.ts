@@ -615,6 +615,58 @@ export const DEFAULTS = {
 } as const;
 
 /**
+ * What the Add Toolpath dialog seeds a NEW operation with, in the unit the
+ * project is working in.
+ *
+ * {@link DEFAULTS} stays unit-independent and must: it is also the fallback for
+ * a field a saved `.rcam` omits, so making IT depend on the display unit would
+ * make a file's meaning depend on a setting the file does not carry. Only the
+ * dialog's seeding varies, which is why this is a separate table.
+ *
+ * The inch column is not the metric one converted. Converted, it reads
+ * 0.236in diameter, 39.4 in/min, 0.197in safe Z, 0.118in depth, 0.059in
+ * stepdown — every one a measurement of something rather than a choice anybody
+ * made, and no shop stocks a 0.236in end mill. These are the nearest ordinary
+ * inch-shop values: a 1/4in cutter, 40 and 12 in/min, 0.2in clearance, 1/8in
+ * depth, 1/16in stepdown, 0.010in left for the finisher.
+ *
+ * Only the fields a shop picks by convention are here. The fineness settings —
+ * v-carve pitch, raster line interval — are quality parameters derived from the
+ * tool and the material, not round numbers anyone chooses, so converting them
+ * would invent a convention rather than follow one; they stay as conversions.
+ */
+const INCH_SEED_MM = {
+  diameter: 6.35, // 1/4"
+  feedrate: 1016, // 40 in/min
+  plungeRate: 304.8, // 12 in/min
+  safeZ: 5.08, // 0.2"
+  depth: -3.175, // 1/8"
+  // 0.050in, not 1/16in. A round default has to SURVIVE being displayed, and
+  // inches show to three decimals: 1/16 is 0.0625, which renders "0.063" and is
+  // no longer a number anybody chose. 0.050 renders exactly, is an ordinary
+  // conservative stepdown for a 1/4in cutter, and keeps roughly the metric
+  // column's fraction of the diameter (20% against 25%).
+  stepdown: 1.27,
+  finishAllowance: 0.254, // 0.010"
+  chamferWidth: 3.175, // 1/8"
+  pocketDepth: 3.175, // 1/8"
+} as const;
+
+/**
+ * {@link DEFAULTS} with its number literals widened. `DEFAULTS` is `as const`,
+ * so `diameter` is typed `6` rather than `number` and no other value fits it.
+ * The union-typed fields (tool type, coolant, chamfer side) keep their types.
+ */
+export type OpSeedDefaults = {
+  [K in keyof typeof DEFAULTS]: (typeof DEFAULTS)[K] extends number ? number : (typeof DEFAULTS)[K];
+};
+
+/** {@link DEFAULTS}, with the shop-convention lengths in `unit`'s round numbers. */
+export function opSeedDefaults(unit: Unit): OpSeedDefaults {
+  return unit === "in" ? { ...DEFAULTS, ...INCH_SEED_MM } : DEFAULTS;
+}
+
+/**
  * Which op types honour {@link CAMOperation.startDepth}.
  *
  * Total over `CAMOpType`, so adding an op type is a type error here rather than

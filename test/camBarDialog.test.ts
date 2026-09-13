@@ -277,23 +277,55 @@ describe("Add-Toolpath dialog: display units", () => {
     expect(row(dialog, "Feed").querySelector("label")?.textContent).toContain("(in/min)");
   });
 
-  test("inch values are converted and rounded, never raw floats", () => {
+  test("inch values arrive rounded, never as raw floats", () => {
+    // The original point of this test, and still the point: a value that
+    // reaches the box as 0.7500000000000001 is the bug the whole units effort
+    // was about. The SHAPE of the string is what pins that.
     const dialog = openDialog(millDoc("in"));
-    // 6mm default diameter is 0.2362204724409449in — it must arrive rounded.
-    const diam = row(dialog, "Diameter").querySelector("input") as HTMLInputElement;
-    expect(diam.value).toMatch(/^\d+\.\d{1,4}$/);
-    expect(Number(diam.value)).toBeCloseTo(6 / 25.4, 3);
+    expect((row(dialog, "Diameter").querySelector("input") as HTMLInputElement).value).toMatch(
+      /^\d+\.\d{1,4}$/,
+    );
+    expect((row(dialog, "Depth").querySelector("input") as HTMLInputElement).value).toMatch(
+      /^-?\d+\.\d{1,4}$/,
+    );
+  });
 
-    const depth = row(dialog, "Depth").querySelector("input") as HTMLInputElement;
-    expect(depth.value).toMatch(/^-?\d+\.\d{1,4}$/);
-    expect(Number(depth.value)).toBeCloseTo(-3 / 25.4, 3);
+  test("an inch project is seeded with inch-shop numbers, not converted metric ones", () => {
+    // This test used to assert the diameter was 6/25.4 = 0.2362in, pinning the
+    // conversion. That was the defect rather than the contract: no shop stocks a
+    // 0.236in end mill, and every row read as a measurement of something rather
+    // than a choice anyone made. DEFAULTS stays metric — it is also the fallback
+    // for a field a saved file omits — and only the dialog's seeding varies.
+    const dialog = openDialog(millDoc("in"));
+    const value = (label: string) =>
+      Number((row(dialog, label).querySelector("input") as HTMLInputElement).value);
+
+    expect(value("Diameter"), "a 1/4in cutter").toBeCloseTo(0.25, 4);
+    expect(value("Depth"), "1/8in").toBeCloseTo(-0.125, 4);
+    // 0.050in rather than 1/16in: inches display to three decimals, so 0.0625
+    // would render "0.063" and stop being a round number at the only place the
+    // user sees it.
+    expect(value("Stepdown"), "0.050in").toBeCloseTo(0.05, 4);
+    expect(value("Safe Z"), "0.2in clearance").toBeCloseTo(0.2, 4);
+    expect(value("Feed"), "40 in/min").toBeCloseTo(40, 2);
+    expect(value("Plunge"), "12 in/min").toBeCloseTo(12, 2);
+
+    // The control: none of them is the metric default converted.
+    expect(value("Diameter")).not.toBeCloseTo(6 / 25.4, 3);
+    expect(value("Depth")).not.toBeCloseTo(-3 / 25.4, 3);
   });
 
   test("a millimetre document keeps mm labels and unconverted values", () => {
+    // The control on the inch case above: the metric seeding is untouched, so
+    // the two columns cannot both be coming from one converted source.
     const dialog = openDialog(millDoc("mm"));
     expect(row(dialog, "Depth").querySelector("label")?.textContent).toContain("(mm)");
-    const diam = row(dialog, "Diameter").querySelector("input") as HTMLInputElement;
-    expect(Number(diam.value)).toBeCloseTo(6, 6);
+    const value = (label: string) =>
+      Number((row(dialog, label).querySelector("input") as HTMLInputElement).value);
+    expect(value("Diameter")).toBeCloseTo(6, 6);
+    expect(value("Depth")).toBeCloseTo(-3, 6);
+    expect(value("Stepdown")).toBeCloseTo(1.5, 6);
+    expect(value("Feed")).toBeCloseTo(1000, 6);
   });
 });
 
