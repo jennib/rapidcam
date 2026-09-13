@@ -32,11 +32,13 @@ const examples = readdirSync(examplesDir).filter((f) => f.endsWith(".rcam"));
  * Pinned 1:1 so a NEW finding on any example still fails the build.
  */
 const knownLint: Record<string, [check: string, message: RegExp][]> = {
-  "enclosure-lid.rcam": [["lint", /below the stock bottom/]],
-  "mounting-plate-cam.rcam": [
-    ["lint", /below the stock bottom/],
-    ["lint", /manual tool change/],
-  ],
+  // The two `below the stock bottom` entries that used to sit here went the same
+  // way as the box-joint one, and for the same reason. Both examples cut to -12
+  // on 10mm stock — 2mm past — where `build-surfaced-sign-blank.ts` uses
+  // `-(STOCK + 1)` and explains why one millimetre is the number that frees the
+  // part without gouging the spoilboard. Nothing forced the extra millimetre.
+  // An exception with no cause is recording a bug; the depths are -11 now.
+  "mounting-plate-cam.rcam": [["lint", /manual tool change/]],
   "relief-medallion.rcam": [["lint", /manual tool change/]],
   "rotary-spiral-dowel.rcam": [["lint", /manual tool change/]],
   "surfaced-sign-blank.rcam": [["lint", /manual tool change/]],
