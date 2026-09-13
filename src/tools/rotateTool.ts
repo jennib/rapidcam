@@ -1,5 +1,5 @@
 import { type Vec2, dist } from "../core/vec2";
-import { applyRotate, editingBlockOf, rotateBlock, selectionBounds, singleBlockOf, getRectanglePolygon } from "../core/transform";
+import { applyRotate, dragRotation, editingBlockOf, rotateBlock, rotationReadout, selectionBounds, singleBlockOf, getRectanglePolygon } from "../core/transform";
 import type { DocSnapshot } from "../model/document";
 import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import type { TransformBox, TransformHandle } from "../view/overlay";
@@ -178,8 +178,8 @@ export class RotateTool implements Tool {
       const cy = (ob.min.y + ob.max.y) / 2;
 
       const startAngle = Math.atan2(this.dragStartWorld.y - cy, this.dragStartWorld.x - cx);
-      const currentAngle = Math.atan2(e.worldRaw.y - cy, e.worldRaw.x - cx);
-      const angle = currentAngle - startAngle;
+      const angle = dragRotation(startAngle, { x: cx, y: cy }, e.worldRaw, e.shiftKey);
+      ctx.setHint(rotationReadout(angle, e.shiftKey));
 
       const block = singleBlockOf(ctx.doc.selected, ctx.doc) ?? editingBlockOf(ctx.doc.selected, ctx.doc);
       if (block) rotateBlock(block, ctx.doc, cx, cy, angle);
@@ -223,6 +223,7 @@ export class RotateTool implements Tool {
         }
       }
     } else if (this.mode === "dragRotate") {
+      ctx.setHint(null);
       ctx.doc.emitChange();
     }
 
