@@ -2523,11 +2523,19 @@ export function estimateOpSeconds(
  * Does estimating this op need the document's raster image PIXELS?
  *
  * The mirror of {@link estimateOpSeconds} directly above, and it lives here so
- * the two cannot drift apart: it answers "true" exactly when that function
- * falls through to `generateGCode` with an image in play. It asks by CALLING
- * the analytic estimator rather than by restating the conditions that pick it —
- * the arithmetic is microseconds, and a second copy of "which ops are analytic"
- * is the drift this repo keeps paying for.
+ * the two cannot drift apart. It asks by CALLING the analytic estimator rather
+ * than by restating the conditions that pick it — the arithmetic is
+ * microseconds, and a second copy of "which ops are analytic" is the drift this
+ * repo keeps paying for.
+ *
+ * The rule is: **the analytic estimator declined, and the op names an image.**
+ * This used to say it answers true "exactly when that function falls through to
+ * `generateGCode` with an image in play", which is narrower than what actually
+ * holds and wrong about one branch — an `inlay` never reaches `generateGCode`
+ * at all, it is answered by `generateInlayPrograms` above. The predicate covers
+ * it anyway, and not by accident: `reliefImageIds` asks what ENTITIES the op
+ * names rather than which branch the estimator took, so an op type that grows a
+ * new analytic path is still classified correctly.
  *
  * The commonest heavy document needs no pixels at all: a mill relief's estimate
  * reads its image entity's millimetre size and never looks inside it. That lets
