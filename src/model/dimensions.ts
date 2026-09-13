@@ -110,6 +110,30 @@ export type DimensionType =
    * `offset` is meaningless and stays 0.
    */
   | "point-line-distance";
+
+/**
+ * The dimension types whose `value` is in DEGREES rather than radians.
+ *
+ * Named once, because the exception was documented three different ways and two
+ * of them were wrong. `docs/rcam-format-v3.md` said `value` is "mm, or radians
+ * for `type: "angle"`" twenty lines above a table listing two types as DEGREES,
+ * and called `angle-x` "the one angular type stored in degrees" on the row
+ * directly above `arc-sweep`, which is the other one. `public/llms.txt` — the
+ * file that exists BECAUSE some AI tools fetch a single URL and read nothing
+ * else — said flatly that all angles are radians and never mentioned either.
+ *
+ * The cost of believing it is silent: `"type": "angle-x", "value": 0.785`
+ * asking for 45° instead lands a line at 0.785°, which is a drawing that looks
+ * plausible and is wrong. `test/dimensionUnitClaims.test.ts` holds both
+ * documents to this set.
+ *
+ * Why these two are degrees at all is on their union members above: both back a
+ * property FIELD, and a dimension's `expr` evaluates straight into `value` with
+ * no unit applied, so storing radians made typing `45` and a variable worth `45`
+ * mean different things in the same box.
+ */
+export const DEGREE_DIMENSION_TYPES: readonly DimensionType[] = ["angle-x", "arc-sweep"];
+
 export type LinearDimType = "distance" | "horizontal" | "vertical" | "line-distance";
 
 export interface Dimension {
