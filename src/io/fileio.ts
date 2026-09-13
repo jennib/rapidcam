@@ -366,13 +366,37 @@ export function saveFile(doc: CADDocument, name: string): void {
  * generators downstream never see undefined. App-written files carry all
  * three, so this is a no-op for them.
  */
+/**
+ * Backfill the fields older files may not carry, WITHOUT moving any key that is
+ * already there.
+ *
+ * This used to spread the raw op over a literal holding the three defaults, and
+ * that reorders: in JavaScript a key written before a spread keeps its POSITION
+ * even when the spread overwrites its value, so every loaded operation came
+ * back with `side`, `stepdown` and `stepover` hoisted to the front whatever
+ * order the file had them in.
+ *
+ * The cost is the property `rcamCanonicalForm.test.ts` exists to protect —
+ * "the same document must serialise to the same bytes every time... opening a
+ * file and saving it dirties lines nobody edited, and every one of those is a
+ * conflict waiting for the next merge". Draw a part, save, reopen, save again,
+ * and every operation in the file rewrote itself. The guard could not see it
+ * because it starts from a file on disk, which is already in loaded order, so
+ * re-serialising it is a no-op; only a document built IN MEMORY and then
+ * round-tripped shows the difference.
+ *
+ * `in` rather than `??`, deliberately: it matches what the spread did about
+ * presence exactly, so an operation that explicitly carries `undefined` is
+ * treated the same as before and this stays an ordering change only.
+ */
 function normalizeOperations(ops: unknown[] | undefined): unknown[] {
-  return (ops ?? []).map((raw) => ({
-    side: "outside",
-    stepdown: DEFAULTS.stepdown,
-    stepover: DEFAULTS.stepover,
-    ...(raw as Record<string, unknown>),
-  }));
+  return (ops ?? []).map((raw) => {
+    const op = { ...(raw as Record<string, unknown>) };
+    if (!("side" in op)) op.side = "outside";
+    if (!("stepdown" in op)) op.stepdown = DEFAULTS.stepdown;
+    if (!("stepover" in op)) op.stepover = DEFAULTS.stepover;
+    return op;
+  });
 }
 
 export function applyFile(doc: CADDocument, fileIn: RcamFile): void {

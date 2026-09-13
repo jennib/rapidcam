@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { CADDocument, docGeo } from "../src/model/document";
-import { LineEntity } from "../src/model/entities";
+import { CircleEntity, LineEntity, PolylineEntity } from "../src/model/entities";
 import { TrimTool } from "../src/tools/trimTool";
 import type { ToolContext, ToolPointerEvent } from "../src/tools/tool";
 import { SnapEngine } from "../src/input/snapping";
@@ -134,5 +134,96 @@ describe("a trim that splits a line", () => {
     expect(kept, "the constraint was lost").toBeTruthy();
     const bRef = kept?.points?.find((p) => p.key === "b");
     expect(bRef?.entityId, "it must follow the new piece, not stay on the stub").not.toBe(line.id);
+  });
+
+  it("a trimmed circle keeps the radius dimension the arc still answers", () => {
+    // Predicted by the pattern rather than stumbled on: trim was the last of
+    // the three operations that REPLACE geometry, and the comment here used to
+    // read "also prunes constraints/dimensions that referenced the circle" —
+    // describing the loss without justifying it. An arc cut from a circle has
+    // that circle's centre and radius, so the dimension still measures it.
+    const doc = new CADDocument({ width: 200, height: 200 });
+    const c = doc.add(new CircleEntity({ x: 0, y: 0 }, 10));
+    doc.add(new LineEntity({ x: 0, y: -20 }, { x: 0, y: 20 }));
+    doc.dimensions.push({
+      id: "d1",
+      type: "radius",
+      points: [],
+      entities: [c.id],
+      value: 10,
+      driving: false,
+      offset: 0,
+    } as Dimension);
+    expect(measure(doc), "control: 10 before the trim").toBe(10);
+
+    click(makeCtx(doc), { x: 10, y: 0 });
+
+    expect(doc.entities.some((e) => e.type === "arc"), "the circle became an arc").toBe(true);
+    expect(doc.dimensions).toHaveLength(1);
+    expect(measure(doc)).toBe(10);
+  });
+
+  it("a trimmed polyline keeps a dimension on a vertex that survived", () => {
+    const doc = new CADDocument({ width: 200, height: 200 });
+    const pl = doc.add(
+      new PolylineEntity([{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 30 }], false),
+    );
+    doc.add(new LineEntity({ x: 20, y: -5 }, { x: 20, y: 5 }));
+    const other = doc.add(new LineEntity({ x: 0, y: 60 }, { x: 10, y: 60 }));
+    doc.dimensions.push({
+      id: "d1",
+      type: "vertical",
+      points: [
+        // v2 is the far corner, on the piece that SURVIVES the trim. Its
+        // vertex ids are minted fresh when the piece is rebuilt, so a key
+        // lookup cannot find it — only its position can, which is why the
+        // repoint matches on position.
+        { entityId: pl.id, key: "v2" },
+        { entityId: other.id, key: "a" },
+      ],
+      entities: [],
+      value: 30,
+      driving: false,
+      offset: -12,
+    } as Dimension);
+    const before = measure(doc);
+    expect(before, "control: it measures something before the trim").toBeGreaterThan(0);
+
+    click(makeCtx(doc), { x: 10, y: 0 }); // removes the stub before the crossing
+
+    expect(doc.dimensions).toHaveLength(1);
+    expect(measure(doc), "the surviving corner is still there to measure to").toBe(before);
+  });
+
+  it("does NOT hand a whole-entity reference to one arbitrary half of a split", () => {
+    // The other side of the rule, and it survived a mutation until this existed.
+    // A point reference has a position to follow, so it can always find its
+    // piece. A reference that names the ENTITY — a `fixed` constraint, a radius
+    // dimension — has no such handle: when a shape becomes two, there is no one
+    // successor to mean. Pruning is the honest answer; silently attaching to
+    // whichever piece happens to be first is a constraint the user never wrote.
+    const doc = new CADDocument({ width: 200, height: 200 });
+    const pl = doc.add(
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 40, y: 0 },
+        ],
+        false,
+      ),
+    );
+    doc.add(new LineEntity({ x: 15, y: -5 }, { x: 15, y: 5 }));
+    doc.add(new LineEntity({ x: 25, y: -5 }, { x: 25, y: 5 }));
+    doc.addConstraint(makeConstraint("fixed", { entities: [pl.id] }));
+    const id = doc.constraints[0].id;
+
+    click(makeCtx(doc), { x: 20, y: 0 }); // removes the middle, leaving two pieces
+
+    const survivors = doc.entities.filter((e) => e.type === "line" || e.type === "polyline");
+    expect(survivors.length, "control: the trim really did split it").toBeGreaterThanOrEqual(4);
+    expect(
+      doc.constraints.find((c) => c.id === id),
+      "a fixed constraint was silently re-pointed at one half",
+    ).toBeUndefined();
   });
 });
