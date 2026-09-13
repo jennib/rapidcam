@@ -30,6 +30,7 @@ const ORDER = [
   "mounting-plate.rcam",
   "bracket.rcam", // Tier 2 — constraints / variables / patterns
   "bolt-circle.rcam",
+  "parametric-box.rcam",
   "mounting-plate-cam.rcam", // Tier 3 — full CAM pipeline
   "enclosure-lid.rcam",
   "box-joint-tab-slot.rcam",
@@ -60,6 +61,8 @@ const DESCRIPTIONS: Record<string, string> = {
     "An L-profile driven to Fully constrained with H/V constraints.",
   "bolt-circle.rcam":
     "A 6-hole bolt flange driven by variables and a circular pattern.",
+  "parametric-box.rcam":
+    "Three flat-pack panels resized together by four variables and a binding.",
   "rcam-logo.rcam":
     "The rcam mark as a sketch: beziers, construction geometry, constraints.",
   "mounting-plate-cam.rcam":

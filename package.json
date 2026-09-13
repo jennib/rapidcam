@@ -31,7 +31,8 @@
     "clean": "node clean.js",
     "fonts:catalogue": "tsx scripts/build-font-catalogue.ts",
     "//og:card": "Regenerates public/rcam-og.png, the link-preview card. NOT part of `build` — the output is a committed binary and rebuilding it every time would churn the diff. Re-run when the brand, tagline or domain changes.",
-    "og:card": "tsx scripts/build-og-card.ts"
+    "og:card": "tsx scripts/build-og-card.ts",
+    "examples": "tsx scripts/build-examples.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.11",

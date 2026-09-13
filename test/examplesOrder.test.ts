@@ -36,24 +36,43 @@ test("keychain-tag example centers text and grows rectangle with text size", () 
   const examples = getExamples();
   const keychain = examples.find((e) => e.name === "Keychain Tag");
   expect(keychain).toBeDefined();
-  const con3 = (keychain!.file.constraints as any[])?.find((c) => c.id === "con3");
-  expect(con3?.type).toBe("horizontal");
-  expect(con3?.points).toEqual([
-    { entityId: "ent3", key: "center" },
-    { entityId: "ent2", key: "c" },
+  // Ids are semantic since the example moved to scripts/build-keychain-tag.ts —
+  // `ent-tag-body` rather than `ent1`, which is the counter shape `COUNTER_ID_RE`
+  // exists to keep out of persisted files. The margins are the growth mechanism
+  // and are what this test is really about, so they are still named explicitly.
+  const level = (keychain!.file.constraints as any[])?.find(
+    (c) => c.id === "con-tag-name-level",
+  );
+  expect(level?.type).toBe("horizontal");
+  expect(level?.points).toEqual([
+    { entityId: "ent-tag-hole", key: "c" },
+    { entityId: "ent-tag-name", key: "center" },
   ]);
-  const dim1 = (keychain!.file.dimensions as any[])?.find((d) => d.id === "dim1");
-  expect(dim1?.type).toBe("horizontal");
-  expect(dim1?.points).toEqual([
-    { entityId: "ent2", key: "c" },
-    { entityId: "ent3", key: "mid_l" },
+  const marginL = (keychain!.file.dimensions as any[])?.find(
+    (d) => d.id === "dim-tag-margin-left",
+  );
+  expect(marginL?.type).toBe("horizontal");
+  expect(marginL?.points).toEqual([
+    { entityId: "ent-tag-hole", key: "c" },
+    { entityId: "ent-tag-name", key: "mid_l" },
   ]);
-  const dim4 = (keychain!.file.dimensions as any[])?.find((d) => d.id === "dim4");
-  expect(dim4?.type).toBe("horizontal");
-  expect(dim4?.points).toEqual([
-    { entityId: "ent3", key: "mid_r" },
-    { entityId: "ent1", key: "br" },
+  const marginR = (keychain!.file.dimensions as any[])?.find(
+    (d) => d.id === "dim-tag-margin-right",
+  );
+  expect(marginR?.type).toBe("horizontal");
+  expect(marginR?.points).toEqual([
+    { entityId: "ent-tag-name", key: "mid_r" },
+    { entityId: "ent-tag-body", key: "br" },
   ]);
+  // The tag must have NO width dimension: the width is derived from the name
+  // plus its margins, and dimensioning it would freeze the thing being shown.
+  const widthDim = (keychain!.file.dimensions as any[])?.find(
+    (d) =>
+      d.type === "horizontal" &&
+      d.points?.[0]?.entityId === "ent-tag-body" &&
+      d.points?.[1]?.entityId === "ent-tag-body",
+  );
+  expect(widthDim, "a width dimension would stop the tag growing").toBeUndefined();
 
   const doc = new CADDocument({ width: 200, height: 100 });
   applyFile(doc, keychain!.file);
@@ -69,7 +88,7 @@ test("keychain-tag example centers text and grows rectangle with text size", () 
   const res2 = solve(doc);
   expect(res2.converged).toBe(true);
   expect(rect.width).toBeGreaterThan(initialWidth + 20);
-  expect(rect.p1.x).toBeCloseTo(text.getPoint("mid_r").x + 11.35, 2);
-  expect(text.getPoint("mid_l").x).toBeCloseTo(25 + 11.35, 2);
+  expect(rect.p1.x).toBeCloseTo(text.getPoint("mid_r").x + 12, 2);
+  expect(text.getPoint("mid_l").x).toBeCloseTo(25 + 12, 2);
   expect(text.getPoint("center").y).toBeCloseTo(24, 2);
 });
