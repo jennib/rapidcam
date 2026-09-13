@@ -3,8 +3,15 @@
  * of all currently selected entities across that axis.
  *
  * Arcs are reflected correctly (centre + direction reversal).
- * RectEntity (axis-aligned) is converted to a closed PolylineEntity after
- * reflection since the result is not axis-aligned.
+ *
+ * A RectEntity stays a RectEntity when the axis is vertical or horizontal, and
+ * becomes a closed PolylineEntity otherwise. This used to convert every time,
+ * explained as "the result is not axis-aligned" — true of a slanted axis and
+ * false of the common one. Mirroring a part about its own centreline is what
+ * this tool is mostly for, and that result is still axis-aligned, so converting
+ * it threw away the rectangle's W/H fields, its resize handles and its indexed
+ * corner treatments for nothing. `flipSelectionH/V` already kept rectangles
+ * rectangular through exactly this reflection; the two agree now.
  */
 
 import { type Vec2, dot, sub } from "../core/vec2";
@@ -130,7 +137,26 @@ export function mirrorEntity(ent: Entity, A: Vec2, B: Vec2): Entity | null {
     return e;
   }
   if (ent instanceof RectEntity) {
-    // RectEntity is axis-aligned; reflected result is a closed polyline.
+    // An axis-aligned mirror keeps it a rectangle. Reflecting `p0`/`p1` can swap
+    // which is the min and which the max, but the constructor normalises that
+    // itself — core/transform's flip has to re-sort only because it MUTATES an
+    // existing rect in place rather than building one.
+    //
+    // The corner treatments do need work: they are INDEXED (bl, br, tr, tl), so
+    // they must be permuted to follow where each corner lands, or a rounded
+    // corner reappears on the wrong side and the copy is not a mirror image.
+    const vertical = Math.abs(d.x) < 1e-9;
+    const horizontal = Math.abs(d.y) < 1e-9;
+    if (vertical || horizontal) {
+      const e = new RectEntity(r(ent.p0), r(ent.p1));
+      e.cornerRadii = [...ent.cornerRadii];
+      e.cornerTypes = [...ent.cornerTypes];
+      if (vertical) e.mirrorCornersX();
+      else e.mirrorCornersY();
+      e.isConstruction = ent.isConstruction;
+      return e;
+    }
+    // Any other axis leans the rectangle, which RectEntity cannot hold.
     // outlinePoints, not corners: a mirrored rounded rectangle must come back
     // rounded, not squared off.
     const pts = [...ent.outlinePoints()].reverse().map(r);

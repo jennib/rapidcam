@@ -227,3 +227,63 @@ describe("mirrored about a DIAGONAL axis", () => {
     });
   }
 });
+
+describe("a rectangle survives an axis-aligned mirror as a rectangle", () => {
+  /**
+   * Mirroring a part about its own centreline is most of what this tool is for,
+   * and that result is still axis-aligned — so converting it to a polyline threw
+   * away the W/H fields, the resize handles and the indexed corner treatments
+   * for nothing. The conversion was explained as "the result is not
+   * axis-aligned", which is true of a slanted axis and false of this one.
+   *
+   * `RectEntity.cornerRadii`'s own docblock makes the case: rounding a corner
+   * used to replace the entity with a polyline, "which is why you can't edit a
+   * fillet" (#53). Mirror was still doing it.
+   */
+  const VERT_A: Vec2 = { x: 0, y: -60 };
+  const VERT_B: Vec2 = { x: 0, y: 60 };
+  const HORIZ_A: Vec2 = { x: -60, y: 0 };
+  const HORIZ_B: Vec2 = { x: 60, y: 0 };
+
+  it("stays a RectEntity across a vertical axis", () => {
+    const m = mirrorEntity(new RectEntity({ x: 10, y: 0 }, { x: 50, y: 25 }), VERT_A, VERT_B);
+    expect(m).toBeInstanceOf(RectEntity);
+    const r = m as RectEntity;
+    // p0/p1 are a min/max pair, and reflecting both swaps which is which.
+    expect([r.p0.x, r.p0.y]).toEqual([-50, 0]);
+    expect([r.p1.x, r.p1.y]).toEqual([-10, 25]);
+  });
+
+  it("stays a RectEntity across a horizontal axis", () => {
+    const m = mirrorEntity(new RectEntity({ x: 10, y: 5 }, { x: 50, y: 25 }), HORIZ_A, HORIZ_B);
+    expect(m).toBeInstanceOf(RectEntity);
+    const r = m as RectEntity;
+    expect([r.p0.x, r.p0.y]).toEqual([10, -25]);
+    expect([r.p1.x, r.p1.y]).toEqual([50, -5]);
+  });
+
+  it("carries a rounded corner to the corner it actually lands on", () => {
+    // The subtle half. Corner treatments are INDEXED bl, br, tr, tl. A rect at
+    // x 10..50 rounded at its BOTTOM-LEFT, mirrored about the y axis, spans
+    // -50..-10 — and the corner that was at x=10 is now at x=-10, which is that
+    // copy's BOTTOM-RIGHT. Left un-permuted, the round would reappear on the
+    // wrong side and the copy would not be a mirror image at all.
+    const src = new RectEntity({ x: 10, y: 0 }, { x: 50, y: 25 });
+    src.cornerRadii = [4, 0, 0, 0]; // bl only
+    const r = mirrorEntity(src, VERT_A, VERT_B) as RectEntity;
+    expect(r.cornerRadii).toEqual([0, 4, 0, 0]); // br
+    expect(src.cornerRadii).toEqual([4, 0, 0, 0]); // and the original is untouched
+  });
+
+  it("still falls back to a polyline on a slanted axis", () => {
+    // The control: RectEntity is axis-aligned only, so a leaning result genuinely
+    // cannot be one. Without this, "always return a rect" would pass everything
+    // above and silently un-lean every diagonal mirror.
+    const m = mirrorEntity(
+      new RectEntity({ x: 10, y: 0 }, { x: 50, y: 25 }),
+      { x: -20, y: -20 },
+      { x: 60, y: 60 },
+    );
+    expect(m).toBeInstanceOf(PolylineEntity);
+  });
+});
