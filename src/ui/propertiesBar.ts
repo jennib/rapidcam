@@ -40,6 +40,7 @@ import {
   type RasterImageEntity,
   type RectEntity,
   TextEntity,
+  toggleConstruction,
 } from "../model/entities";
 import type { TextAlign } from "../core/fontManager";
 import { cornerNode, smoothNode } from "../model/polyBezier";
@@ -266,11 +267,12 @@ export class PropertiesBar {
         break;
       }
     }
+    let summarySection: HTMLElement | null = null;
     if (involvedGroup) {
       const fullySelected = involvedGroup.entityIds.every((id) => selectedIds.has(id));
       this.buildGroupSection(involvedGroup, fullySelected);
     } else if (selected.length >= 2) {
-      this.buildCreateGroupSection();
+      summarySection = this.buildCreateGroupSection();
     }
 
     // Entity-specific properties. Single selection gets the full panel; a
@@ -282,6 +284,13 @@ export class PropertiesBar {
     } else if (selected.length >= 2 && selected.every((e) => e instanceof TextEntity)) {
       this.buildMultiTextProperties(selected as TextEntity[]);
     }
+
+    // Construction, for two or more. A single entity carries this row inside its
+    // own geometry section above; a multi-selection has no such section (and the
+    // TEXT batch editor is not the place for it), so it gets its own. Without
+    // this the only way to mark several shapes as reference geometry was the X
+    // hotkey, which the panel never mentions.
+    if (selected.length >= 2) this.buildMultiConstructionSection(selected, summarySection);
 
     // Layer
     this.buildLayerSection(selected);
@@ -371,7 +380,7 @@ export class PropertiesBar {
     this.originCoordRow(sec, "Y", "y", entity.id, "p", entity.pos.y, (v) => {
       entity.pos = { x: entity.pos.x, y: v };
     });
-    this.constructionRow(sec, entity);
+    this.constructionRow(sec, [entity]);
     this.content.appendChild(sec);
   }
 
@@ -541,7 +550,7 @@ export class PropertiesBar {
       Math.PI / 180,
     );
 
-    this.constructionRow(sec, entity);
+    this.constructionRow(sec, [entity]);
     this.content.appendChild(sec);
   }
 
@@ -714,11 +723,19 @@ export class PropertiesBar {
     this.doc.emitChange();
   }
 
-  /** "Construction" checkbox — a property of THIS entity (reference geometry
+  /** "Construction" checkbox — a property of THESE entities (reference geometry
    *  shown for snapping/layout but excluded from toolpaths and export). Never
    *  touches doc.isConstructionMode: that's the separate mode governing what
-   *  NEW shapes are drawn as, not what an already-drawn one currently is. */
-  private constructionRow(sec: HTMLElement, entity: Entity): void {
+   *  NEW shapes are drawn as, not what an already-drawn one currently is.
+   *
+   *  Takes a list rather than one entity because a multi-selection needs the
+   *  same row and used to have no row at all — X was the only way to mark
+   *  several shapes, and nothing on screen said so. A mixed list shows the box
+   *  indeterminate, the same "these differ" signal the Layer row gives with its
+   *  disabled "Mixed Layers" option, and the flip itself is
+   *  {@link toggleConstruction} so this row and the X hotkey cannot disagree
+   *  about when a press clears rather than sets. */
+  private constructionRow(sec: HTMLElement, entities: Entity[]): void {
     const row = document.createElement("div");
     row.className = "props-row";
     const lbl = document.createElement("span");
@@ -726,10 +743,18 @@ export class PropertiesBar {
     lbl.title = "Reference geometry — excluded from toolpaths and export.";
     const cb = document.createElement("input");
     cb.type = "checkbox";
-    cb.checked = entity.isConstruction;
+    const marked = entities.filter((e) => e.isConstruction).length;
+    cb.checked = marked === entities.length;
+    cb.indeterminate = marked > 0 && marked < entities.length;
+    if (cb.indeterminate) {
+      cb.title = `${marked} of ${entities.length} selected are construction — this marks all of them.`;
+    }
+    // The browser has already flipped `cb.checked` by the time this fires, and
+    // for a mixed selection that lands on "checked" — which is what we want, but
+    // it is the toggle rule that decides, not the box.
     cb.addEventListener("change", () => {
       this.pushHistory();
-      entity.isConstruction = cb.checked;
+      toggleConstruction(entities);
       this.doc.emitChange();
     });
     row.append(lbl, cb);
@@ -1356,7 +1381,7 @@ export class PropertiesBar {
       Math.PI / 180,
     );
 
-    this.constructionRow(sec, entity);
+    this.constructionRow(sec, [entity]);
     this.content.appendChild(sec);
   }
 
@@ -1626,7 +1651,7 @@ export class PropertiesBar {
     this.originCoordRow(sec, "Cy", "y", entity.id, "c", entity.center.y, (v) => {
       entity.center = { x: entity.center.x, y: v };
     });
-    this.constructionRow(sec, entity);
+    this.constructionRow(sec, [entity]);
     this.content.appendChild(sec);
   }
 
@@ -1694,7 +1719,7 @@ export class PropertiesBar {
       });
       fitRow.append(fitLbl, fitBox);
       sec.appendChild(fitRow);
-      this.constructionRow(sec, entity);
+      this.constructionRow(sec, [entity]);
       this.content.appendChild(sec);
       return;
     }
@@ -1728,7 +1753,7 @@ export class PropertiesBar {
     smoothRow.append(smoothLbl, smoothBox);
     sec.appendChild(smoothRow);
 
-    this.constructionRow(sec, entity);
+    this.constructionRow(sec, [entity]);
     this.content.appendChild(sec);
   }
 
@@ -1766,7 +1791,7 @@ export class PropertiesBar {
       // Formula reads in degrees; the "angle" DOF stays radians — as text does.
       Math.PI / 180,
     );
-    this.constructionRow(sec, entity);
+    this.constructionRow(sec, [entity]);
     this.content.appendChild(sec);
   }
 
@@ -1835,7 +1860,7 @@ export class PropertiesBar {
     this.originCoordRow(sec, "Cy", "y", entity.id, "c", entity.center.y, (v) => {
       entity.center = { x: entity.center.x, y: v };
     });
-    this.constructionRow(sec, entity);
+    this.constructionRow(sec, [entity]);
     this.content.appendChild(sec);
   }
 
@@ -1866,7 +1891,7 @@ export class PropertiesBar {
         entity[key] = { x: entity[key].x, y: v };
       });
     }
-    this.constructionRow(sec, entity);
+    this.constructionRow(sec, [entity]);
     this.content.appendChild(sec);
   }
 
@@ -1928,7 +1953,7 @@ export class PropertiesBar {
     this.originCoordRow(sec, "By", "y", entity.id, "b", entity.b.y, (v) => {
       entity.b = { x: entity.b.x, y: v };
     });
-    this.constructionRow(sec, entity);
+    this.constructionRow(sec, [entity]);
     this.content.appendChild(sec);
   }
 
@@ -1955,7 +1980,7 @@ export class PropertiesBar {
       entity.p1 = { x: m.x + w, y: m.y + v };
     });
     this.cornerRows(sec, entity);
-    this.constructionRow(sec, entity);
+    this.constructionRow(sec, [entity]);
     this.content.appendChild(sec);
   }
 
@@ -2181,7 +2206,7 @@ export class PropertiesBar {
     });
     sec.appendChild(list);
 
-    this.constructionRow(sec, entity);
+    this.constructionRow(sec, [entity]);
     this.content.appendChild(sec);
   }
 
@@ -2345,7 +2370,7 @@ export class PropertiesBar {
     this.content.appendChild(sec);
   }
 
-  private buildCreateGroupSection(): void {
+  private buildCreateGroupSection(): HTMLElement {
     const sec = this.createSection(`Selection · ${this.doc.selected.length} entities`);
     const btn = document.createElement("button");
     btn.className = "btn";
@@ -2369,10 +2394,33 @@ export class PropertiesBar {
     });
     sec.appendChild(btn);
     this.content.appendChild(sec);
+    // Returned so the multi-selection Construction row can join this section
+    // rather than open a second one titled almost the same thing.
+    return sec;
   }
 
   // ---------------------------------------------------------------------------
   // Layer
+
+  /**
+   * The "Construction" row for a multi-selection, in its own section so it sits
+   * beside Layer — the other property that applies to everything selected at
+   * once — rather than inside one entity's geometry section.
+   */
+  private buildMultiConstructionSection(selected: Entity[], summary: HTMLElement | null): void {
+    // Joins the "Selection · N entities" section when there is one, so the panel
+    // does not show two adjacent fieldsets both legended SELECTION. A grouped
+    // selection has no such section — the one above it describes the GROUP, and
+    // hanging a row that acts on the SELECTION off that would misread whenever
+    // the group is only partly selected — so that case opens its own.
+    if (summary) {
+      this.constructionRow(summary, selected);
+      return;
+    }
+    const sec = this.createSection("Selection");
+    this.constructionRow(sec, selected);
+    this.content.appendChild(sec);
+  }
 
   private buildLayerSection(selected: Entity[]): void {
     const sec = this.createSection("Layer");

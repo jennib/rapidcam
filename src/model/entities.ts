@@ -3200,6 +3200,27 @@ export function boundsContains(b: Bounds, p: Vec2): boolean {
   return p.x >= b.min.x && p.x <= b.max.x && p.y >= b.min.y && p.y <= b.max.y;
 }
 
+/**
+ * Flip a group of entities between construction and normal, all together.
+ *
+ * All-or-nothing rather than per-entity: only when EVERY one is already
+ * construction does this clear them, so a mixed bag becomes all-construction on
+ * the first press and all-normal on the second. A per-entity flip would invert a
+ * mixed selection into the complementary mixed selection, which is never what
+ * anyone means by one press of X.
+ *
+ * Lives here because two callers need the identical rule — the
+ * `toggle-construction` command (X, and the right-click entry) and the
+ * Construction checkbox in the properties panel. It was a single copy in the
+ * command until the panel grew a multi-selection row; a second copy of "when
+ * does this clear rather than set" is exactly the shape of drift this repo keeps
+ * finding. Pure: no history, no change event — the callers own those.
+ */
+export function toggleConstruction(entities: Entity[]): void {
+  const allAreConstruction = entities.every((e) => e.isConstruction);
+  for (const e of entities) e.isConstruction = !allAreConstruction;
+}
+
 export { clamp };
 
 // ---------------------------------------------------------------------------

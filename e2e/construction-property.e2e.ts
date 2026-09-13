@@ -144,3 +144,48 @@ test("the top-of-panel Construction Mode button only appears with nothing select
   await expect(modeBtn).toHaveCount(0);
   await expect(page.locator(".props-section", { hasText: "CIRCLE" })).toBeVisible();
 });
+
+/**
+ * Two or more selected used to show no Construction control anywhere — not in
+ * the selection summary, not beside Layer. `X` worked and the panel never said
+ * so, which made marking several shapes as reference geometry a thing you could
+ * only do if you already knew it existed.
+ *
+ * Checked here rather than only in happy-dom because happy-dom reports a control
+ * that is laid out nowhere as perfectly visible; the box has to have real width
+ * on screen and take a real click.
+ */
+test("a multi-selection shows a Construction checkbox that is really on screen", async ({
+  page,
+}) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await newProject(page);
+
+  await drawCircle(page, [110, 100], [122, 100]);
+  await drawCircle(page, [160, 100], [172, 100]);
+  await pickTool(page, "Select");
+
+  const edge = async (x: number): Promise<{ x: number; y: number }> => toPx(page, [x, 100]);
+  const a = await edge(122);
+  await page.mouse.click(a.x, a.y);
+  const b = await edge(172);
+  await page.keyboard.down("Shift");
+  await page.mouse.click(b.x, b.y);
+  await page.keyboard.up("Shift");
+
+  const row = page.locator(".props-row", { hasText: "Construction" });
+  const box = row.locator("input[type=checkbox]");
+  await expect(box).toBeVisible();
+  const rect = await box.boundingBox();
+  expect(rect, "the Construction checkbox has no box on screen").not.toBeNull();
+  expect(rect?.width ?? 0).toBeGreaterThan(0);
+  expect(rect?.height ?? 0).toBeGreaterThan(0);
+
+  await box.check();
+  const after = await docState(page);
+  expect(after.entities).toHaveLength(2);
+  expect(after.entities.every((e) => e.isConstruction), "both circles must be marked").toBe(true);
+  // Still the entities' own property, never the draw mode.
+  expect(after.isConstructionMode).toBe(false);
+});

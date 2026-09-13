@@ -45,7 +45,7 @@ import {
 } from "../model/blockLibrary";
 import { blockSubtreeEntityIds, dofRootOf, selectionBlockOf } from "../model/blockTree";
 import { type CADDocument, type GroupDef, ORIGIN_ENTITY_ID } from "../model/document";
-import { RasterImageEntity } from "../model/entities";
+import { RasterImageEntity, toggleConstruction } from "../model/entities";
 import { uniqueId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
@@ -507,8 +507,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
       const selected = ctx.doc.selected;
       ctx.pushHistory();
       if (selected.length > 0) {
-        const allAreConstruction = selected.every((e) => e.isConstruction);
-        for (const e of selected) e.isConstruction = !allAreConstruction;
+        toggleConstruction(selected);
       } else {
         ctx.doc.isConstructionMode = !ctx.doc.isConstructionMode;
       }
