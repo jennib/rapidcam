@@ -96,6 +96,42 @@ interface Variable {
   set(v: number): void;
 }
 
+/**
+ * How far any ONE constraint may sit from satisfied before the sketch is
+ * reported as conflicting, in mm.
+ *
+ * Judged per constraint, not on the norm of all of them, and that distinction
+ * was a real bug rather than a nicety. `converged` used to read
+ * `norm(constraintVec()) < 1e-4`, and a Euclidean norm grows with √(equation
+ * count): the same per-constraint accuracy over more constraints sums to a
+ * bigger number. So a document reported "Over-constrained / conflicting" for no
+ * reason except being larger.
+ *
+ * Measured on the parametric-box example, editing one variable that drives
+ * several panels. Per-constraint error after one solve is **3.6e-5 mm on a width
+ * and 7.2e-5 mm on a pin, constant from 1 to 400 rectangles** — the geometry is
+ * identical, nothing is mis-cut, 36 nanometres against a machine resolving
+ * 0.01mm. Only the norm moved: under 1e-4 for one panel, over it for two, and
+ * ~1.6e-3 at four hundred. The status bar then told the user their drawing
+ * conflicted, the warning persisted until they happened to edit another
+ * variable, and `docs/helpContent.ts` advised them to go and DELETE one of the
+ * constraints involved — destructive advice for a conflict that did not exist.
+ *
+ * A max rather than an RMS: RMS would let one genuinely broken constraint hide
+ * among many satisfied ones, which is the failure this check exists to catch.
+ */
+const CONVERGED_TOL = 1e-4;
+
+/** The single worst constraint violation, which is what {@link CONVERGED_TOL} judges. */
+function worstResidual(v: number[]): number {
+  let worst = 0;
+  for (const r of v) {
+    const a = Math.abs(r);
+    if (a > worst) worst = a;
+  }
+  return worst;
+}
+
 const MAX_ITER = 80;
 const LAMBDA_TRIES = 12;
 const RESIDUAL_TOL = 1e-6; // mm
@@ -512,10 +548,11 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
   const dof = Math.max(0, n - equations);
 
   const finish = (): SolveResult => {
-    const crn = norm(constraintVec());
+    const cv = constraintVec();
+    const crn = norm(cv);
     return {
       hasConstraints,
-      converged: crn < 1e-4,
+      converged: worstResidual(cv) < CONVERGED_TOL,
       residualNorm: crn,
       dof,
       variables: n,
