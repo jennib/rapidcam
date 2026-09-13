@@ -3,7 +3,7 @@ import { evalExpr, type VarMap } from "../core/expr";
 import type { Unit } from "../core/units";
 import { parseLength } from "../core/units";
 import type { Dimension } from "./dimensions";
-import { uniqueId } from "./ids";
+import { ORIGIN_ENTITY_ID, uniqueId } from "./ids";
 
 export interface Variable {
   id: string;
@@ -425,6 +425,42 @@ export function evaluateOperations(
 }
 
 /**
+ * Which axis this dimension expresses a **WCS coordinate** on, or null if it is
+ * an ordinary measurement.
+ *
+ * The properties panel's coordinate rows (Cx, Cy, Ax, X…) are hidden
+ * horizontal/vertical dimensions from the sketch datum at world (0,0). The
+ * number shown in the box is the WCS coordinate — the same zero the posted
+ * program and the drawn origin glyph use — so a FORMULA typed into the same box
+ * has to mean the same thing, or `55` and `50+5` land in different places. That
+ * is this codebase's existing rule, stated on the angle row: "a literal and a
+ * formula in this box mean the same thing".
+ *
+ * `Dimension.value` itself stays a world distance from the datum. It has to:
+ * {@link dimensionMeasure} reads horizontal/vertical as `Math.abs(dx)`, so an
+ * unsigned value is the only thing a dimension can hold, and world coordinates
+ * are positive where WCS ones are routinely negative. The WCS frame lives at the
+ * two edges — the field and this conversion — and nowhere in between.
+ *
+ * Restricted to HIDDEN dimensions on purpose: a visible dimension a user drew
+ * from the origin point shows its measured length on the canvas, and
+ * reinterpreting its formula would make the label and the formula disagree.
+ */
+export function wcsCoordAxis(d: Dimension): "x" | "y" | null {
+  if (!d.hidden || !d.driving) return null;
+  if (!d.points?.some((p) => p.entityId === ORIGIN_ENTITY_ID)) return null;
+  if (d.type === "horizontal") return "x";
+  if (d.type === "vertical") return "y";
+  return null;
+}
+
+/** Where the WCS zero sits on `axis`, in world mm. 0 when there is no stock context. */
+export function wcsCoordOffset(axis: "x" | "y", ctx?: number | StockContext): number {
+  if (typeof ctx !== "object" || ctx === null) return 0;
+  return axis === "x" ? ctx.originX : ctx.originY;
+}
+
+/**
  * Evaluate all variable exprs, dimension expressions, and CAM operation expressions
  * that reference variables. Call this before every solve or when variables change.
  */
@@ -445,8 +481,14 @@ export function evaluateAll(
   for (const d of dims) {
     if (!d.expr) continue;
     const v = evalExpr(d.expr, vm);
-    if (v !== null && v > 0 && d.value !== v) {
-      d.value = v;
+    if (v === null) continue;
+    // A coordinate row's formula is written in WCS; the dimension stores the
+    // world distance from the datum. Convert before the sanity check, or a
+    // perfectly good coordinate left of the origin reads as a negative size.
+    const axis = wcsCoordAxis(d);
+    const stored = axis === null ? v : v + wcsCoordOffset(axis, ctx);
+    if (stored > 0 && d.value !== stored) {
+      d.value = stored;
       changed = true;
     }
   }

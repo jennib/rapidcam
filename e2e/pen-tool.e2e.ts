@@ -52,6 +52,50 @@ interface ChainState {
 }
 
 /** The one polybezier in the document, as plain data. */
+/** A point the curve actually passes through, found by asking the entity. The
+ *  chord midpoint is NOT on a curve that bends, and picking one by hand risks
+ *  landing on a transform handle — both of which this test did. */
+async function pointOnCurve(page: Page): Promise<[number, number]> {
+  return page.evaluate(() => {
+    interface E {
+      type: string;
+      distanceTo(p: { x: number; y: number }): number;
+      bounds(): { min: { x: number; y: number }; max: { x: number; y: number } };
+    }
+    const doc = (window as unknown as { __app: { doc: { entities: E[] } } }).__app.doc;
+    const c = doc.entities.find((x) => x.type === "polybezier")!;
+    const b = c.bounds();
+    // Scan the bounding box for the closest point to the curve that is also
+    // well clear of every bbox corner and edge midpoint (where the handles are).
+    const handles: { x: number; y: number }[] = [];
+    for (const x of [b.min.x, (b.min.x + b.max.x) / 2, b.max.x])
+      for (const y of [b.min.y, (b.min.y + b.max.y) / 2, b.max.y]) handles.push({ x, y });
+    let best: [number, number] = [0, 0];
+    let bestD = Infinity;
+    for (let x = b.min.x; x <= b.max.x; x += 0.5) {
+      for (let y = b.min.y; y <= b.max.y; y += 0.5) {
+        const clear = Math.min(...handles.map((h) => Math.hypot(h.x - x, h.y - y)));
+        if (clear < 10) continue;
+        const d = c.distanceTo({ x, y });
+        if (d < bestD) {
+          bestD = d;
+          best = [x, y];
+        }
+      }
+    }
+    return best;
+  });
+}
+
+async function selectedTypes(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const doc = (
+      window as unknown as { __app: { doc: { entities: { type: string; selected: boolean }[] } } }
+    ).__app.doc;
+    return doc.entities.filter((e) => e.selected).map((e) => e.type);
+  });
+}
+
 async function chain(page: Page): Promise<ChainState | null> {
   return page.evaluate(() => {
     interface Pt {
@@ -203,8 +247,21 @@ test("the handles it leaves behind can be grabbed and dragged", async ({ page })
   expect(before!.nodes[1].outH).toEqual([175, 105]);
 
   await pickTool(page, "Select");
-  const onCurve = await toPx(page, [100, 60]);
+  // Click a point genuinely ON the curve, asked of the model rather than
+  // guessed. It used to click (100,60) — the midpoint of the CHORD, which this
+  // curve bulges away from, and which happens to be the transform box's `n`
+  // handle almost exactly. That click selected nothing; it only looked like it
+  // worked because the chain was already selected from finishing the pen, and
+  // because a handle press was silently swallowing the click. Assert the
+  // selection so this can never quietly ride on prior state again.
+  await page.evaluate(() => {
+    const doc = (window as unknown as { __app: { doc: { entities: { selected: boolean }[] } } })
+      .__app.doc;
+    for (const e of doc.entities) e.selected = false;
+  });
+  const onCurve = await toPx(page, await pointOnCurve(page));
   await page.mouse.click(onCurve.x, onCurve.y); // select the chain so its grips draw
+  expect(await selectedTypes(page), "the click did not select the curve").toEqual(["polybezier"]);
 
   // Grab the out-handle where the model says it is, and drag it somewhere else.
   const grip = await toPx(page, [175, 105]);

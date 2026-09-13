@@ -17,6 +17,7 @@ import { registerEmbeddedFont } from "../src/core/fontManager";
 import { solve } from "../src/solver/solver";
 import { generateGCode } from "../src/cam/gcode";
 import { generateRotaryProgram } from "../src/cam/klein";
+import { buildLintContext, lintGCode } from "../src/cam/lint";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "..");
@@ -72,6 +73,38 @@ describe("bundled examples load and post", () => {
         expect(g).toMatch(/G1 /); // real cutting moves, not an empty program
         expect(g).toContain("M30");
       }
+    });
+  }
+});
+
+/**
+ * And every example must survive its own pre-flight.
+ *
+ * The suite above proves an example POSTS. It says nothing about whether the
+ * program it posts is one the app itself would let out of the door: Apollo runs
+ * on every export, and a finding at `error` severity turns the export button
+ * into "Export anyway". An example that ships in that state is a tutorial whose
+ * first lesson is to override a safety check.
+ *
+ * Errors only. Warnings are a legitimate thing for an example to demonstrate —
+ * two of them cut through onto the spoilboard on purpose, and say so.
+ */
+describe("bundled examples survive their own pre-flight", () => {
+  for (const file of exampleFiles) {
+    it(`${file}: exports with no pre-flight error`, () => {
+      const parsed = parseRcam(readFileSync(join(examplesDir, file), "utf8"));
+      const doc = new CADDocument({ width: 100, height: 100 });
+      applyFile(doc, parsed);
+      solve(doc);
+      if (doc.operations.length === 0) return;
+
+      const program = doc.isRotary
+        ? generateRotaryProgram(doc).program
+        : generateGCode(doc.operations, doc);
+      const errors = lintGCode(program, buildLintContext(doc)).filter(
+        (f) => f.severity === "error",
+      );
+      expect(errors.map((f) => `${f.code}: ${f.message}`)).toEqual([]);
     });
   }
 });

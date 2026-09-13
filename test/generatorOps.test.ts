@@ -6,13 +6,15 @@
 import { test, expect } from "vitest";
 import { CADDocument } from "../src/model/document";
 import { generateGCode } from "../src/cam/gcode";
+import { type CAMOperation, seversOutline } from "../src/cam/types";
 import { DEFAULT_STANDING_TAB, standingTabWidth, tabWidthFor } from "../src/cam/tabs";
 import { GENERATORS, regenerateFeature, runGenerator } from "../src/generators/index";
 import { sketchPreviews } from "../src/generators/preview";
 import { Sketch } from "../src/generators/sketch";
 import { gear } from "../src/generators/gear";
-import { buildOp } from "../src/generators/suggestOps";
+import { assignToolNumbers, buildOp } from "../src/generators/suggestOps";
 import { PolylineEntity } from "../src/model/entities";
+import { buildLintContext, lintGCode } from "../src/cam/lint";
 
 test("box insert with createOps produces a through profile op and a groove pocket op", () => {
   const doc = new CADDocument({ width: 500, height: 500 });
@@ -22,7 +24,10 @@ test("box insert with createOps produces a through profile op and a groove pocke
   expect(res.operations).toHaveLength(2);
   expect(doc.operations).toHaveLength(2);
 
-  const [profile, pocket] = res.operations;
+  // Found by TYPE, not position: the cutout is emitted last now (see the
+  // ordering test below), and a positional read would silently pick the wrong op.
+  const profile = res.operations.find((o) => o.type === "profile")!;
+  const pocket = res.operations.find((o) => o.type === "pocket")!;
   // Walls + bottom: through cut at exactly -stockThickness (the "⊥ stock"
   // convention), dog-boned so fingers seat.
   expect(profile.type).toBe("profile");
@@ -81,7 +86,10 @@ test("gear suggests body profile (no corner relief) and a clamped-tool bore", ()
   );
 
   expect(res.operations).toHaveLength(2);
-  const [body, bore] = res.operations;
+  // By SIDE, not position: ops are emitted inside-out, so the bore (which sits
+  // within the gear) now runs first.
+  const body = res.operations.find((o) => o.side === "outside")!;
+  const bore = res.operations.find((o) => o.side === "inside")!;
   expect(body.side).toBe("outside");
   expect(body.cornerStyle).toBeUndefined(); // dog-boning involute roots would gouge
   expect(bore.side).toBe("inside");
@@ -144,9 +152,10 @@ test("suggested tools are clamped to enter slots and tooth spaces, and still pos
   // Default 20T/m2 gear: root gap ≈ 2.23mm — the 6mm default could never cut
   // between the teeth (the bug class the groove pocket already exposed).
   const gdoc = new CADDocument({ width: 300, height: 300 });
-  const g = runGenerator(gdoc, GENERATORS["spur-gear"], {}, { createOps: true });
-  expect(g.operations[0].diameter).toBeGreaterThan(2);
-  expect(g.operations[0].diameter).toBeLessThan(2.5);
+  runGenerator(gdoc, GENERATORS["spur-gear"], {}, { createOps: true });
+  const gBody = gdoc.operations.find((o) => o.side === "outside")!;
+  expect(gBody.diameter).toBeGreaterThan(2);
+  expect(gBody.diameter).toBeLessThan(2.5);
   const gCode = generateGCode(gdoc.operations, gdoc);
   expect(gCode).toContain("G1");
   expect(gCode).not.toMatch(/skipped/i);
@@ -155,14 +164,19 @@ test("suggested tools are clamped to enter slots and tooth spaces, and still pos
 test("suggested ops keep cutting the right geometry across a param regen", () => {
   const doc = new CADDocument({ width: 500, height: 500 });
   const res = runGenerator(doc, GENERATORS["finger-box"], {}, { createOps: true });
-  const profileIds = [...doc.operations[0].entityIds];
-  const pocketIds = [...doc.operations[1].entityIds];
+  // By TYPE. Read positionally, these names became lies the moment ops were
+  // emitted inside-out — `profileIds` held the pocket's ids and the test still
+  // passed, because it only compares before with after.
+  const idsOf = (type: string) => [...doc.operations.find((o) => o.type === type)!.entityIds];
+  const profileIds = idsOf("profile");
+  const pocketIds = idsOf("pocket");
 
   regenerateFeature(doc, res.feature.id, { thickness: 5, height: 50 });
 
-  // Id-stable regen: the ops still reference live entities, unchanged.
-  expect(doc.operations[0].entityIds).toEqual(profileIds);
-  expect(doc.operations[1].entityIds).toEqual(pocketIds);
+  // Id-stable regen: the ops still reference live entities, unchanged — and the
+  // profile still cuts panels while the pocket still cuts grooves.
+  expect(idsOf("profile")).toEqual(profileIds);
+  expect(idsOf("pocket")).toEqual(pocketIds);
   const live = new Set(doc.entities.map((e) => e.id));
   for (const id of [...profileIds, ...pocketIds]) expect(live.has(id)).toBe(true);
 });
@@ -171,7 +185,10 @@ test("box insert: the through outside profile gets auto hold-down tabs, the groo
   const doc = new CADDocument({ width: 500, height: 500 });
   const res = runGenerator(doc, GENERATORS["finger-box"], { thickness: 8 }, { createOps: true });
 
-  const [profile, pocket] = res.operations;
+  // Found by TYPE, not position: the cutout is emitted last now (see the
+  // ordering test below), and a positional read would silently pick the wrong op.
+  const profile = res.operations.find((o) => o.type === "profile")!;
+  const pocket = res.operations.find((o) => o.type === "pocket")!;
   expect(profile.tabs?.enabled).toBe(true);
   expect(profile.tabs?.strategy).toBe("spacing");
   expect(profile.tabs?.height).toBe(Math.min(2, doc.stockThickness / 2));
@@ -187,7 +204,10 @@ test("gear insert: body profile gets tabs, the inside bore does not; small tool 
   const doc = new CADDocument({ width: 300, height: 300 });
   const res = runGenerator(doc, GENERATORS["spur-gear"], {}, { createOps: true });
 
-  const [body, bore] = res.operations;
+  // By SIDE, not position: ops are emitted inside-out, so the bore (which sits
+  // within the gear) now runs first.
+  const body = res.operations.find((o) => o.side === "outside")!;
+  const bore = res.operations.find((o) => o.side === "inside")!;
   expect(body.side).toBe("outside");
   expect(body.tabs?.enabled).toBe(true);
   expect(body.tabs?.strategy).toBe("spacing");
@@ -294,3 +314,97 @@ test("buildOp: a cutout on a laser document is a beam cut, with no spindle and n
   // not follow the op onto a laser.
   expect(op!.tabs).toBeUndefined();
 });
+
+/**
+ * Every distinct cutter a generator asks for must get its own tool number.
+ *
+ * `buildOp` set `toolNumber: DEFAULTS.toolNumber` on every suggestion, so any
+ * generator that wants two different tools — the finger box (⌀6 profile + a
+ * groove pocket at t/2), the spur gear (root gap + bore), the kumiko panel
+ * (lattice + outline) — handed back a job the app's OWN pre-flight refuses:
+ * "T1 is used by more than one cutter … it will run straight from one cutter
+ * into the next without stopping for the swap."
+ *
+ * Asserted through Apollo rather than by comparing numbers here, so this test
+ * and the check the user actually meets cannot drift apart about what counts
+ * as a distinct cutter (toolType + diameter + vAngle + tip, see lint.ts).
+ */
+for (const [id, gen] of Object.entries(GENERATORS)) {
+  test(`${id}: every distinct cutter gets its own tool number`, () => {
+    const doc = new CADDocument({ width: 500, height: 500 });
+    runGenerator(doc, gen, {}, { createOps: true });
+    if (doc.operations.length < 2) return; // nothing to collide with
+    const collisions = lintGCode(generateGCode(doc.operations, doc), buildLintContext(doc)).filter(
+      (f) => f.code === "tool-number-collision",
+    );
+    expect(collisions.map((f) => f.message)).toEqual([]);
+  });
+}
+
+test("a generator reuses the number a cutter already has, and skips numbers another holds", () => {
+  const doc = new CADDocument({ width: 500, height: 500 });
+  // A document already running two cutters: a ⌀6 end mill as T1 and a ⌀3 as T4.
+  doc.operations.push(
+    { ...buildOp(doc, { name: "existing 6", kind: "profile-outside", depth: -3 }, [])!, toolNumber: 1, diameter: 6 },
+    { ...buildOp(doc, { name: "existing 3", kind: "profile-outside", depth: -3 }, [])!, toolNumber: 4, diameter: 3 },
+  );
+
+  const fresh: CAMOperation[] = [
+    { ...buildOp(doc, { name: "same as T1", kind: "profile-outside", depth: -3 }, [])!, diameter: 6 },
+    { ...buildOp(doc, { name: "same as T4", kind: "profile-outside", depth: -3 }, [])!, diameter: 3 },
+    { ...buildOp(doc, { name: "brand new", kind: "profile-outside", depth: -3 }, [])!, diameter: 1.5 },
+  ];
+  assignToolNumbers(doc, fresh);
+
+  // Same cutter keeps its number — otherwise the program pauses for a tool
+  // change that is not one.
+  expect(fresh[0].toolNumber).toBe(1);
+  expect(fresh[1].toolNumber).toBe(4);
+  // A cutter nobody has yet takes the lowest free number, NOT 1 (taken by the
+  // ⌀6) and NOT 4 (taken by the ⌀3).
+  expect(fresh[2].toolNumber).toBe(2);
+
+  // And the whole set is collision-free by Apollo's own reckoning.
+  doc.operations.push(...fresh);
+  expect(
+    lintGCode("", buildLintContext(doc))
+      .filter((f) => f.code === "tool-number-collision")
+      .map((f) => f.message),
+  ).toEqual([]);
+});
+
+/**
+ * A generator emits the cutout LAST.
+ *
+ * Cutting the outline frees the part, so everything that works inside it has to
+ * come first. The generators declared it the other way round, and Apollo's
+ * `cut-free-before-finish` check reported them — the app warning about jobs the
+ * app itself had just written. The finger box pocketed grooves into five panels
+ * it had already cut loose; the spur gear bored its centre after freeing the
+ * gear.
+ *
+ * Asserted through the linter as well as the order, so this test and the check a
+ * user actually meets cannot drift apart about what "frees the part" means.
+ */
+for (const [id, gen] of Object.entries(GENERATORS)) {
+  test(`${id}: emits its cutout last, and pre-flight agrees`, () => {
+    const doc = new CADDocument({ width: 500, height: 500 });
+    runGenerator(doc, gen, {}, { createOps: true });
+    if (doc.operations.length < 2) return;
+
+    const stock = { thickness: doc.stockThickness, isLaser: doc.isLaser };
+    const cutoutAt = doc.operations.map((o, i) => (seversOutline(o, stock) ? i : -1)).filter((i) => i >= 0);
+    const otherAt = doc.operations.map((o, i) => (seversOutline(o, stock) ? -1 : i)).filter((i) => i >= 0);
+    if (cutoutAt.length && otherAt.length) {
+      expect(Math.min(...cutoutAt), `${id}: a cutout runs before other work`).toBeGreaterThan(
+        Math.max(...otherAt),
+      );
+    }
+
+    expect(
+      lintGCode(generateGCode(doc.operations, doc), buildLintContext(doc))
+        .filter((f) => f.code === "cut-free-before-finish")
+        .map((f) => f.message),
+    ).toEqual([]);
+  });
+}

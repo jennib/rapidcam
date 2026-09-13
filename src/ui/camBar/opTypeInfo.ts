@@ -80,6 +80,14 @@ export interface OpTypeBody {
   label: string;
   /** Heading when the document is a laser, where the same op is spoken of differently. */
   laserLabel?: string;
+  /**
+   * The blurb to show on a beam machine, where the shared one would describe a
+   * machine the user does not have. Same split as `laserLabel`, which existed
+   * without it — so "Cut (outside)" was captioned "…with the tool on the
+   * outside of the line" in a dialog whose only fields are Power, Passes, Kerf
+   * and Air assist. Omit it when the shared wording is already true of both.
+   */
+  laserBlurb?: string;
   /** One sentence: what this toolpath does to the material. */
   blurb: string;
   /** Set only when the op does NOT stand alone — the thing that has to accompany it. */
@@ -104,6 +112,8 @@ const TABLE = {
     laserLabel: "Cut (outside)",
     blurb:
       "Cuts around a shape with the tool on the outside of the line, so the part keeps the size you drew.",
+    laserBlurb:
+      "Cuts around a shape with the beam just outside the line, so the part keeps the size you drew.",
     machines: ["mill", "laser"],
   },
   "profile-inside": {
@@ -112,6 +122,8 @@ const TABLE = {
     laserLabel: "Cut (inside)",
     blurb:
       "Cuts around a shape with the tool on the inside of the line — for a hole or opening that has to keep its size.",
+    laserBlurb:
+      "Cuts around a shape with the beam just inside the line — for a hole or opening that has to keep its size.",
     machines: ["mill", "laser"],
   },
   pocket: {
@@ -149,6 +161,8 @@ const TABLE = {
     laserLabel: "Engrave (centreline)",
     blurb:
       "Traces a line at a fixed depth — and, on a laser, engraves a raster image by modulating power per dot.",
+    laserBlurb:
+      "Runs the beam along a line at low power to mark it — or engraves a raster image by modulating power per dot.",
     machines: ["mill", "laser"],
   },
   relief: {
@@ -222,4 +236,9 @@ export function opTypesFor(kind: MachineKindFor): readonly OpTypeInfo[] {
 /** The heading to show for `info` on this machine kind. */
 export function labelFor(info: OpTypeInfo, kind: MachineKindFor): string {
   return kind === "laser" && info.laserLabel ? info.laserLabel : info.label;
+}
+
+/** The caption to show for `info` on this machine kind. */
+export function blurbFor(info: OpTypeInfo, kind: MachineKindFor): string {
+  return kind === "laser" && info.laserBlurb ? info.laserBlurb : info.blurb;
 }

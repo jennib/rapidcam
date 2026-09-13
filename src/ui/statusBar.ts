@@ -1,8 +1,8 @@
-/** Bottom status bar: live cursor coordinates, zoom, and snap toggles. */
+/** Bottom status bar: live cursor coordinates (in WCS), zoom, and snap toggles. */
 
 import type { Vec2 } from "../core/vec2";
-import { fromMM, MM_PER_INCH } from "../core/units";
-import type { CADDocument } from "../model/document";
+import { formatLength, MM_PER_INCH, type Unit } from "../core/units";
+import { type CADDocument, resolveOrigin } from "../model/document";
 import { editBlockStatus } from "../model/blockLibrary";
 import type { SnapEngine } from "../input/snapping";
 import type { SolveResult } from "../solver/solver";
@@ -150,6 +150,42 @@ export function solveStatusLabel(
   };
 }
 
+/**
+ * The cursor readout, in **WCS** — the same zero the posted program uses, and
+ * the same zero the origin glyph is drawn at.
+ *
+ * It used to print the raw world point, which is the canvas's own zero and
+ * nothing a machine ever sees. With the usual `origin: center` that put the
+ * readout 110,100 away from the truth: hovering the origin marker — literally
+ * `resolveOrigin`, the point G-code calls X0 Y0 — read "X 110.00 Y 100.00".
+ *
+ * Subtract in mm and format once. Converting each term separately would round
+ * twice, and `formatLength` already owns the per-unit precision that the two
+ * `toFixed(u === "in" ? 3 : 2)` calls here used to restate.
+ *
+ * Pure, so the arithmetic is testable without a DOM; {@link StatusBar.setCursor}
+ * just applies it.
+ */
+export function cursorReadout(
+  world: Vec2,
+  origin: { ox: number; oy: number },
+  unit: Unit,
+): { x: string; y: string } {
+  return {
+    x: noNegativeZero(formatLength(world.x - origin.ox, unit)),
+    y: noNegativeZero(formatLength(world.y - origin.oy, unit)),
+  };
+}
+
+/**
+ * "-0.00" → "0.00". A hair to the left of zero formats with a sign that says
+ * nothing and reads as a glitch. Tolerable while the readout's zero sat in a
+ * corner of the canvas; the WCS zero is usually the middle of the stock, so the
+ * cursor crosses it constantly. Done on the string, so it holds for whatever
+ * precision the unit asks for.
+ */
+const noNegativeZero = (s: string): string => (/^-0(\.0+)?$/.test(s) ? s.slice(1) : s);
+
 export class StatusBar {
   private coordEl!: HTMLElement;
   private zoomEl!: HTMLElement;
@@ -250,8 +286,7 @@ export class StatusBar {
       this.coordEl.innerHTML = `X —  Y —  <b>${u}</b>`;
       return;
     }
-    const x = fromMM(world.x, u).toFixed(u === "in" ? 3 : 2);
-    const y = fromMM(world.y, u).toFixed(u === "in" ? 3 : 2);
+    const { x, y } = cursorReadout(world, resolveOrigin(this.doc), u);
     this.coordEl.innerHTML = `X <b>${x}</b>  Y <b>${y}</b>  ${u}`;
   }
 

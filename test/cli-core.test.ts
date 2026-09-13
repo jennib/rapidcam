@@ -19,13 +19,19 @@ const examples = readdirSync(examplesDir).filter((f) => f.endsWith(".rcam"));
  * validate now dry-runs the real machine program(s) and surfaces the Apollo
  * pre-flight lint as warnings — the import check says what the export says.
  * These examples legitimately trip advisories the app itself shows at export:
- * box-joint cuts a profile on the stock edge, the through-cut examples kiss
- * 2 mm into the spoilboard, and the multi-tool jobs rely on the sender
- * pausing on the tool-change comment.
+ * the through-cut examples kiss 2 mm into the spoilboard, and the multi-tool
+ * jobs rely on the sender pausing on the tool-change comment.
+ *
+ * box-joint used to be listed too, for an `out-of-bounds` ERROR — its panel sat
+ * flush in the stock's corner, so an outside profile swung the cutter a radius
+ * off the blank. That was recorded here as legitimate; it was not. Nothing
+ * forced the layout: the panel is 120x60 on 140x80 stock, so there were 20 mm
+ * going spare in each axis, and at -6.5 mm the cutter was past the material
+ * rather than merely at its edge. The panel is centred now and the exception is
+ * gone, which makes this guard stricter rather than looser.
  * Pinned 1:1 so a NEW finding on any example still fails the build.
  */
 const knownLint: Record<string, [check: string, message: RegExp][]> = {
-  "box-joint-tab-slot.rcam": [["lint", /outside the stock/]],
   "enclosure-lid.rcam": [["lint", /below the stock bottom/]],
   "mounting-plate-cam.rcam": [
     ["lint", /below the stock bottom/],
@@ -61,11 +67,10 @@ describe("headless core over the bundled examples", () => {
         for (const p of post.programs) {
           expect(p.gcode.split("\n").length).toBeGreaterThan(10);
           const errorCodes = p.lint.filter((l) => l.severity === "error").map((l) => l.code);
-          // box-joint cuts a profile on the stock edge, so the tool centre
-          // legitimately swings a radius outside the stock — the app surfaces
-          // the same advisory and lets the user export anyway.
-          const known = f === "box-joint-tab-slot.rcam" ? ["out-of-bounds"] : [];
-          expect(errorCodes, `${p.name}: ${JSON.stringify(p.lint)}`).toEqual(known);
+          // No example may post an error. The one exception that used to live
+          // here (box-joint, out-of-bounds) was a badly laid-out example, not a
+          // legitimate advisory — see the note on knownLint above.
+          expect(errorCodes, `${p.name}: ${JSON.stringify(p.lint)}`).toEqual([]);
         }
       });
     }

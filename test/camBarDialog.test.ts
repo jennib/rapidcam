@@ -858,3 +858,51 @@ describe("Laser toolpath edit dialog: type preservation", () => {
     expect(selectedOption.textContent).toContain("Engrave");
   });
 });
+
+describe("the type caption a beam machine shows", () => {
+  /**
+   * The caption under the Type dropdown is the one field in the dialog you
+   * cannot sanity-check by reading it back, so it has to be true of the machine
+   * you actually have. On a laser it said "Cuts around a shape with THE TOOL on
+   * the outside of the line", under a heading reading "Cut (outside)", in a
+   * dialog whose only fields are Power, Passes, Kerf and Air assist.
+   *
+   * Driven through the real dialog, not through `blurbFor`: the table can be
+   * right while the two places that read it (the caption and the dropdown
+   * option's tooltip) go on showing the mill string.
+   */
+  const laserDoc = (): CADDocument => {
+    const doc = new CADDocument({ width: 300, height: 200 });
+    doc.machineKind = "laser";
+    doc.stockThickness = 3;
+    doc.add(new RectEntity({ x: 0, y: 0 }, { x: 100, y: 100 }));
+    return doc;
+  };
+
+  const caption = (dialog: HTMLElement) =>
+    (dialog.querySelector(".tp-type-hint") as HTMLElement | null)?.textContent ?? "";
+
+  test("the caption names the beam, not a tool", () => {
+    const dialog = openDialog(laserDoc());
+    selectType(dialog, "profile-outside");
+    expect(caption(dialog)).toMatch(/beam/i);
+    expect(caption(dialog)).not.toMatch(/the tool/i);
+
+    selectType(dialog, "profile-inside");
+    expect(caption(dialog)).not.toMatch(/the tool/i);
+  });
+
+  test("the dropdown option's tooltip agrees with the caption", () => {
+    const dialog = openDialog(laserDoc());
+    const opt = [...dialog.querySelectorAll("option")].find(
+      (o) => (o as HTMLOptionElement).value === "profile-outside",
+    ) as HTMLOptionElement;
+    expect(opt.title).not.toMatch(/the tool/i);
+  });
+
+  test("a mill still reads the mill wording", () => {
+    const dialog = openDialog(millDoc());
+    selectType(dialog, "profile-outside");
+    expect(caption(dialog)).toMatch(/the tool/i);
+  });
+});

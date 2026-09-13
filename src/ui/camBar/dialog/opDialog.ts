@@ -21,7 +21,7 @@ import {
 import { registerModal } from "../../modal";
 import { toast } from "../../toast";
 import { opTypeDiagram } from "../opTypeDiagram";
-import { labelFor, OP_TYPE_BY_COMBO, opTypesFor } from "../opTypeInfo";
+import { blurbFor, labelFor, OP_TYPE_BY_COMBO, opTypesFor } from "../opTypeInfo";
 import { buildDialogShell, dField } from "./dialogDom";
 import { createInitialOpState, OpDialogEvents, type OpState } from "./opDialogState";
 import { buildCutSection } from "./sections/cutSection";
@@ -99,7 +99,10 @@ export function openOpDialog(options: OpDialogOptions): void {
     // The blurb the picker shows as a card; here it is the option's tooltip, so
     // the explanation is reachable from the dropdown too rather than only from
     // the route that happens to open the picker.
-    o.title = info.pairsWith ? `${info.blurb}\n\nPairs with ${info.pairsWith}` : info.blurb;
+    const blurb = blurbFor(info, isLaser ? "laser" : "mill");
+    o.title = info.pairsWith ? `${blurb}
+
+Pairs with ${info.pairsWith}` : blurb;
     typeSelect.appendChild(o);
   }
   typeSelect.value = state.combo;
@@ -128,7 +131,7 @@ export function openOpDialog(options: OpDialogOptions): void {
   const updateTypeHint = (): void => {
     const info = OP_TYPE_BY_COMBO[state.combo];
     typeArt.replaceChildren(opTypeDiagram(state.combo));
-    typeBlurb.textContent = info.blurb;
+    typeBlurb.textContent = blurbFor(info, isLaser ? "laser" : "mill");
     typePairs.textContent = info.pairsWith ? `Pairs with ${info.pairsWith}` : "";
     typePairs.style.display = info.pairsWith ? "" : "none";
   };

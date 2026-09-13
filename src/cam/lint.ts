@@ -23,8 +23,15 @@
 
 import type { CADDocument } from "../model/document";
 import { resolveOrigin, stockFootprint, isLaser } from "../model/document";
-import { RasterImageEntity } from "../model/entities";
-import { type CAMOperation, OP_HONOURS_START_DEPTH, resolveOpTool, startDepthOf } from "./types";
+import { type Bounds, type Entity, RasterImageEntity } from "../model/entities";
+import {
+  type CAMOperation,
+  cutterKey,
+  OP_HONOURS_START_DEPTH,
+  resolveOpTool,
+  seversOutline,
+  startDepthOf,
+} from "./types";
 import { fixturePolygons, type Fixture } from "./fixtures";
 import { lexWords } from "./gcodeWords";
 import { isHalftone } from "./halftone";
@@ -441,8 +448,9 @@ function checkFastPlunge(moves: Move[]): LintFinding | null {
  *    and the identical numbers someone typed by hand.
  */
 function distinctCutters(ops: CAMOperation[], doc: CADDocument): CAMOperation[] {
-  const shape = (o: CAMOperation) =>
-    `${o.toolType}|${Math.round(o.diameter * 1000)}|${Math.round((o.vAngle ?? 0) * 100)}|${Math.round((o.tipDiameter ?? 0) * 1000)}`;
+  // Shared with generators/suggestOps, which hands out the numbers this check
+  // polices — see cutterKey's docblock for why they must be one definition.
+  const shape = cutterKey;
   const known = new Set(doc.tools.map((t) => t.id));
   const resolvedId = (o: CAMOperation): string | null =>
     o.toolId && known.has(o.toolId) ? o.toolId : null;
@@ -1298,6 +1306,17 @@ const SWEEP_TOUCH_AREA = 0.01;
 const polyArea = (p: Vec2[]): number => Math.abs(signedArea(p));
 
 /**
+ * Does `victim` contain all of `paths`? Asked with the same clipper the sweep
+ * uses rather than a point-in-polygon sample, so a concave outline that a few
+ * sampled vertices would call "inside" is judged by actual area.
+ */
+function enclosedBy(paths: Vec2[][], victim: Vec2[]): boolean {
+  if (paths.length === 0 || victim.length < 3) return false;
+  const outside = subtractPolygonSets(paths, [victim]);
+  return outside.reduce((a, p) => a + polyArea(p), 0) <= SWEEP_TOUCH_AREA;
+}
+
+/**
  * How much clearance `victim` actually has from `paths` — the smallest offset of
  * `paths` (outward when `sign` is 1, inward when −1) that first overlaps it,
  * found by bisection over the same offset arithmetic the cut itself uses.
@@ -1360,6 +1379,114 @@ function clearanceTo(paths: Vec2[][], victim: Vec2[], sign: 1 | -1, reach: numbe
  * to be nested essentially touching before the beam width alone destroyed a
  * neighbour; the real hazard there is heat, which this models nothing about.
  */
+/**
+ * ERROR/WARNING: an operation that runs after the part it cuts has been cut free.
+ *
+ * Cutting a shape out is the last thing you do. Everything else — holes,
+ * pockets, engraving — has to happen while the part is still held by the sheet
+ * around it. Get the order wrong and the part is loose when the next operation
+ * touches it: it spins, lifts, or on a laser drops through the bed, and whatever
+ * came after lands somewhere else or on the honeycomb.
+ *
+ * Nothing else catches this, because nothing is WRONG with either operation.
+ * The same two ops in the other order are perfect, the geometry is identical and
+ * the posted program is valid G-code — only the sequence is unmachinable. That
+ * makes it the opposite of {@link checkProfileCollision}, which is spatial (two
+ * shapes nested closer than a tool diameter); this one is temporal.
+ *
+ * Severity turns on TABS, because they decide whether it is certain scrap:
+ *  - no tabs — the part is genuinely free the moment the last pass closes, so
+ *    the following op is cutting something nothing is holding. `error`.
+ *  - tabs — the part is still bridged to the sheet. Poor practice (it can flex
+ *    and chatter, and a tab can snap) rather than guaranteed loss. `warning`.
+ *
+ * Both are advisory: pre-flight relabels the button "Export anyway" and never
+ * disables it, so a user who knows something the checker does not still gets
+ * their file.
+ *
+ * BOTH sides of a profile count, which is not obvious. An outside profile runs
+ * the cutter outside the loop and frees the piece within it; an inside profile
+ * runs it inside and frees that same piece as a slug. They differ over which
+ * side keeps the drawn dimension, not over what comes loose. Excluding inside
+ * profiles — on the reasoning that a bore's slug is waste — only suppressed the
+ * true case: a slug is waste when nothing is inside it, and when something IS
+ * (a large opening, machined afterwards) that work lands on a free piece. Found
+ * by mutation: the exclusion could be deleted with every test still green.
+ */
+function checkCutFreeBeforeFinish(doc: CADDocument): LintFinding[] {
+  const machinable = doc.entities.filter((e) => isMachinable(doc, e));
+  const liveIds = new Set(machinable.map((e) => e.id));
+  // Keyed, not scanned: this is read once per entity of every later op, for
+  // every loop of every cutout, so a linear find here is three loops deep.
+  const byId = new Map(machinable.map((e) => [e.id, e]));
+  const out: LintFinding[] = [];
+  /** The finding already raised for an op pair, so a second loop of the same
+   *  cutout widens its highlight instead of adding another row. */
+  const pairs = new Map<string, LintFinding>();
+
+  const stock = { thickness: doc.stockThickness, isLaser: isLaser(doc.machineKind) };
+  const freesWhatIsInside = (op: CAMOperation): boolean => seversOutline(op, stock);
+
+  for (let i = 0; i < doc.operations.length; i++) {
+    const freeing = doc.operations[i];
+    if (!freesWhatIsInside(freeing)) continue;
+    if (!freeing.entityIds.some((id) => liveIds.has(id))) continue; // emits nothing
+
+    for (const set of nominalSets(doc, freeing)) {
+      const own = new Set(set.ids);
+      for (let j = i + 1; j < doc.operations.length; j++) {
+        const later = doc.operations[j];
+        const stranded = later.entityIds
+          .map((id) => byId.get(id))
+          .filter((e): e is Entity => !!e && !own.has(e.id))
+          .filter((e) => enclosedBy([boundsPolygon(e.bounds())], set.paths[0]));
+        if (stranded.length === 0) continue;
+
+        const tabbed = freeing.tabs?.enabled === true;
+        // One finding per PAIR of operations. A cutout naming five panels is one
+        // mistake, not five: the finger box reported its groove pocket four
+        // times over, which is the kind of noise that gets a check switched off.
+        const pair = `${freeing.id}>${later.id}`;
+        const hit = [...set.ids, ...stranded.map((e) => e.id)];
+        const seen = pairs.get(pair);
+        if (seen) {
+          for (const id of hit) if (!seen.entityIds?.includes(id)) seen.entityIds?.push(id);
+          continue;
+        }
+        const finding: LintFinding = {
+          code: "cut-free-before-finish",
+          severity: tabbed ? "warning" : "error",
+          message: tabbed
+            ? `"${later.name}" runs after "${freeing.name}" has cut this part out, so it machines ` +
+              "a part held only by its tabs — it can flex, chatter, or snap a tab loose. " +
+              "Cutting the outline is the last step — move it after the operations that work inside it."
+            : `"${later.name}" runs after "${freeing.name}" has already cut this part free, so it ` +
+              "machines a part nothing is holding: it can spin, lift, or drop through the bed. " +
+              "Cutting the outline is the last step — move it after the operations that work inside it.",
+          entityIds: hit,
+          opId: later.id,
+        };
+        pairs.set(pair, finding);
+        out.push(finding);
+      }
+    }
+  }
+  return out;
+}
+
+/** A bounds rectangle as a polygon. Deliberately coarser than the geometry: a
+ *  box fully inside the freed shape is inside it however the shape is drawn,
+ *  and erring toward under-reporting is the right direction for a check that
+ *  can raise an error. */
+function boundsPolygon(b: Bounds): Vec2[] {
+  return [
+    { x: b.min.x, y: b.min.y },
+    { x: b.max.x, y: b.min.y },
+    { x: b.max.x, y: b.max.y },
+    { x: b.min.x, y: b.max.y },
+  ];
+}
+
 function checkProfileCollision(doc: CADDocument): LintFinding[] {
   const machinable = doc.entities.filter((e) => isMachinable(doc, e));
   const victims = collectClosedLoops(machinable);
@@ -1391,6 +1518,16 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
 
       for (const v of victims) {
         if (v.ids.some((id) => own.has(id))) continue; // the op's own geometry
+        // The inside branch's counterpart to subtracting `nominal` above. An
+        // inside sweep is an annulus lying, by construction, strictly within the
+        // op's own outline, so ANY loop enclosing that outline encloses the whole
+        // band — and a plain area test reports the plate a bore is cut into as
+        // the bore's victim, every time. That is the same "fires on every drilled
+        // plate" failure the outside branch is guarded against, reached from the
+        // other side. A loop that contains the cut is the material the cut is a
+        // feature OF, not a neighbour it damages; one contained BY the cut (a
+        // part parked in the middle of a ring) is still a victim and still fires.
+        if (op.side !== "outside" && enclosedBy(set.paths, v.verts)) continue;
         const hit = intersectPolygonSets(swept, [v.verts]);
         const area = hit.reduce((a, p) => a + polyArea(p), 0);
         if (area <= SWEEP_TOUCH_AREA) continue;
@@ -1412,12 +1549,20 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
   }
   if (problems.length === 0) return [];
 
+  // One sentence per DISTINCT problem. An op naming several shapes reports once
+  // per shape, and where they share a victim at the same clearance those
+  // sentences are word-for-word identical — two bores in one op produced the
+  // same "sweeps through rectangle ... has 0mm" twice, with nothing to tell the
+  // reader which bore either referred to. Identical text carries no second
+  // fact; different clearances still list separately, because those do.
+  const distinct = [...new Set(problems)];
+
   return [
     {
       code: "profile-collision",
       severity: "error",
       message:
-        `${problems.join("; ")}. An outside profile cuts BESIDE the part, so it removes ` +
+        `${distinct.join("; ")}. An outside profile cuts BESIDE the part, so it removes ` +
         `material a full tool diameter past the line you drew — the neighbouring geometry ` +
         `is machined away while the program posts clean and the preview looks right. ` +
         `Space the geometry to the clearance named above, cut the parts in separate ` +
@@ -1509,6 +1654,9 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
     // Milling-only for the reason in its header.
     findings.push(...checkProfileCollision(doc));
   }
+  // Machine-agnostic: a laser part drops through the bed the moment it is free,
+  // which is worse than a milled one sitting in its own slot.
+  findings.push(...checkCutFreeBeforeFinish(doc));
 
   return findings.filter((f): f is LintFinding => f !== null);
 }

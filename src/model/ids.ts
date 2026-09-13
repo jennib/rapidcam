@@ -9,6 +9,20 @@
  *   ids that never leave it.
  */
 
+/**
+ * The hidden `PointEntity` every document carries as its sketch datum, pinned at
+ * world (0,0).
+ *
+ * Declared here rather than in document.ts so `model/variables.ts` can recognise
+ * a datum-anchored dimension without importing document.ts, which imports it.
+ * document.ts re-exports it, so the 30 call sites that read it from there are
+ * unchanged and there is still one definition.
+ *
+ * NOT the same point as the WCS origin the axis glyph is drawn at — that one is
+ * `resolveOrigin(doc)` and moves with the stock and `doc.origin`.
+ */
+export const ORIGIN_ENTITY_ID = "__origin__";
+
 const counters: Record<string, number> = {};
 
 export function nextId(prefix: string): string {

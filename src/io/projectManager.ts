@@ -172,7 +172,14 @@ export class ProjectManager {
     const hasWork = this.doc.entities.some((e) => e.id !== ORIGIN_ENTITY_ID);
     openNewProjectDialog(
       {
-        name: this.currentFileName === "Untitled" ? "Untitled" : this.currentFileName,
+        // A new project is not the old one renamed: the drawing below is about
+        // to be cleared, so carrying its name over names a blank document after
+        // work it no longer contains — and, because the posted program's file
+        // name is built from it, ships `OldPart_all_<date>.nc` to the machine
+        // for a different part. Fresh, like Fusion's "Untitled" and AutoCAD's
+        // "Drawing1"; the field is editable, so keeping the old name is one
+        // keystroke rather than the default.
+        name: "Untitled",
       },
       (cfg) => {
         this.isDocumentLoading = true;

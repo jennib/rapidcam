@@ -223,7 +223,7 @@ export const TOOLS: Record<string, ToolReference> = {
     group: "drawing",
     key: "j",
     label: "Spline",
-    hint: "Click the points the curve must pass through Â· type exact X/Y Â· Enter finishes",
+    hint: "Click the points the curve must pass through · type exact X/Y · Enter finishes",
     typeToDraw: true,
   },
   // Key "g": every other letter the palette wants is taken, "p" is Polyline and

@@ -794,6 +794,54 @@ export function selectedOpsInOrder(
   return operations.filter((op) => ids.has(op.id));
 }
 
+/**
+ * What makes two operations the SAME cutter, by geometry alone.
+ *
+ * Two things read this and must not disagree: Apollo's `tool-number-collision`
+ * check, which refuses a program where one T-number covers two cutters, and
+ * `generators/suggestOps`, which hands out the numbers in the first place. They
+ * were one hand-written key and one `DEFAULTS.toolNumber` for every op, so
+ * three generators shipped jobs the app's own pre-flight rejected.
+ *
+ * Geometry only — library identity is a second tier the collision check applies
+ * on top (two ⌀6 end mills from the library are not one tool), and it has no
+ * meaning for an op that never referenced the library. Call it on a RESOLVED op
+ * ({@link resolveOpTool}) wherever a `toolId` may be in play.
+ */
+/**
+ * Does this operation sever the material all the way round a shape, freeing
+ * whatever lies inside it?
+ *
+ * BOTH sides of a profile do. An outside profile runs the cutter outside the
+ * loop and frees the piece within it; an inside profile runs it inside and frees
+ * that same piece as a slug. They differ over which side keeps the drawn
+ * dimension, not over what comes loose.
+ *
+ * Two things read this and must not disagree: Apollo's `cut-free-before-finish`
+ * check, which refuses a program that machines a part after freeing it, and
+ * `generators/suggestOps`, which decides what order to emit a generator's
+ * operations in. One of them believing a pocket-then-cutout job was fine while
+ * the other flagged it is exactly how a generator came to ship a job the app's
+ * own pre-flight warns about.
+ *
+ * Takes the two facts it needs rather than the document, so `cam/types` stays
+ * free of a `model/document` import.
+ */
+export function seversOutline(
+  op: CAMOperation,
+  stock: { thickness: number; isLaser: boolean },
+): boolean {
+  if (op.type !== "profile") return false;
+  // A beam cut is through by definition; `score` and `engrave` are the laser op
+  // types that are not, and neither of those is a profile.
+  if (stock.isLaser) return true;
+  return Math.abs(op.depth) >= stock.thickness - 1e-6;
+}
+
+export function cutterKey(op: CAMOperation): string {
+  return `${op.toolType}|${Math.round(op.diameter * 1000)}|${Math.round((op.vAngle ?? 0) * 100)}|${Math.round((op.tipDiameter ?? 0) * 1000)}`;
+}
+
 export function resolveOpTool(op: CAMOperation, tools?: ToolDef[]): CAMOperation {
   if (!op.toolId || !tools || tools.length === 0) return op;
   const t = tools.find((td) => td.id === op.toolId);

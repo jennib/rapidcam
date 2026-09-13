@@ -336,7 +336,8 @@ import {
   TextEntity,
 } from "./entities";
 
-export const ORIGIN_ENTITY_ID = "__origin__";
+import { ORIGIN_ENTITY_ID } from "./ids";
+export { ORIGIN_ENTITY_ID };
 
 /**
  * Sentinel `PointRef.entityId` for the stock rectangle's corners/edge-midpoints —

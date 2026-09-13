@@ -44,7 +44,7 @@ import {
 import type { TextAlign } from "../core/fontManager";
 import { cornerNode, smoothNode } from "../model/polyBezier";
 import { uniqueId } from "../model/ids";
-import { type Variable, varMap } from "../model/variables";
+import { type Variable, varMap, wcsCoordOffset } from "../model/variables";
 import type { PreviewShape } from "../view/overlay";
 import { ContextMenu, type ContextMenuEntry } from "./contextMenu";
 import { openGeneratorDialog } from "./generatorDialog";
@@ -1018,10 +1018,15 @@ export class PropertiesBar {
      * displayed unit to the stored one, so an angle can read in degrees while
      * `Dimension.value` stays radians.
      */
-    opts: { entities?: EntityId[]; scale?: number } = {},
+    opts: { entities?: EntityId[]; scale?: number; offset?: number } = {},
   ): void {
     const byEntities = opts.entities;
     const scale = opts.scale ?? 1;
+    // `offset` is to frames what `scale` is to units: the field reads and writes
+    // `stored - offset`, so a coordinate row can show the WCS number while
+    // `Dimension.value` stays the world distance from the sketch datum. Zero for
+    // every size row, which has no frame to speak of.
+    const offset = opts.offset ?? 0;
     const pkey = (p: PointRef) => `${p.entityId}:${p.key}`;
     const wantKeys = new Set(points.map(pkey));
     // Match ANY driving dimension of this measurement (hidden OR a user's visible
@@ -1042,7 +1047,8 @@ export class PropertiesBar {
     // A field declared in "mm" is a length: show/read its literal in the
     // document's unit (formulas over variables always evaluate in internal mm).
     const len = lengthCodec(this.doc.displayUnit, unit, decimals);
-    const fmtLit = (mm: number) => (len.isLength ? len.show(mm) : mm.toFixed(decimals ?? 3));
+    const fmtLit = (stored: number) =>
+      len.isLength ? len.show(stored - offset) : (stored - offset).toFixed(decimals ?? 3);
     const row = document.createElement("div");
     row.className = "props-row";
     const lbl = document.createElement("span");
@@ -1091,9 +1097,17 @@ export class PropertiesBar {
       // formula (always evaluated in internal mm).
       const lit = len.isLength ? len.read(raw) : /^-?\d*\.?\d+$/.test(raw) ? parseFloat(raw) : null;
       if (lit !== null) {
-        // `lit` is in the DISPLAY unit; dimensions store internal (mm, radians).
-        const v = lit * scale;
-        if (!allowNonPositive && v <= 0) {
+        // `lit` is in the DISPLAY unit and frame; dimensions store internal
+        // (mm, radians) in the world frame.
+        const v = lit * scale + offset;
+        // Judged on what the user TYPED, not on what gets stored. This changes
+        // nothing today — verified by mutation: every row carrying an `offset`
+        // is a coordinate, and coordinates set `allowNonPositive`, so the two
+        // expressions cannot disagree. It is written this way because the day an
+        // offset row is NOT a coordinate, checking the stored value would reject
+        // a legal entry (or accept a nonsense one) for a reason nothing on
+        // screen explains.
+        if (!allowNonPositive && lit * scale <= 0) {
           reset();
           return;
         }
@@ -1184,6 +1198,11 @@ export class PropertiesBar {
       // `Cx = 25.400` came to sit above `X = 12.70`.
       undefined,
       true, // a coordinate: 0 and negatives are ordinary positions
+      // Read and written in WCS — the zero the posted program uses and the one
+      // the axis glyph is drawn at. It used to show the raw world coordinate, so
+      // a hole dead on the origin marker read "Cx 110.00" beside a status bar
+      // saying "X 0.00". See wcsCoordAxis for why the stored value stays world.
+      { offset: wcsCoordOffset(axis, builtinContext(this.doc)) },
     );
   }
 
