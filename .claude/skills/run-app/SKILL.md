@@ -162,6 +162,16 @@ what exposed the off-canvas trap above in one round trip.
 await cdp.close();          // CDP Browser.close: ONLY the automation instance
 ```
 
+**Kill the dev server before running Playwright, not after.** `playwright.config.ts`
+sets `reuseExistingServer: !process.env.CI`, so locally the suite does not start
+its own server — it USES the one this skill told you to start. If yours has been
+up across source edits (and after a few HMR reloads it may be serving a module
+graph that no longer matches the files), the suite tests that instead, and the
+failure mode is a false GREEN. Measured: a deliberately mutated `pointTool.ts`
+passed its own e2e guard with a stale server on 5173, and failed the moment the
+port was free. The config comments warn about a *leaked* server from a previous
+run; a server you started on purpose is the same hazard and easier to forget.
+
 **Never `taskkill /IM chrome.exe`** — the user runs their own Chrome. Then stop
 the dev server by the PID holding its port, not by killing node broadly:
 
