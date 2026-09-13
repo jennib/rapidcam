@@ -1456,6 +1456,20 @@ export interface DocSnapshot {
   // document-level settings — present in all in-memory snapshots; may be
   // absent in snapshots deserialized from old .rcam files (handled in restore)
   canvas?: CanvasSize;
+  /**
+   * The project's display unit.
+   *
+   * Undo has to carry this, because a unit switch is not only a display
+   * change: `SettingsBar` rewrites every bare-number variable to pin it to the
+   * unit it was authored in ({@link pinVariableUnits}) before flipping, and
+   * says in its own comment that the two "have to be undoable" together. They
+   * were not. Undo put the exprs back and left the unit switched, so a `w = 10`
+   * authored in a mm project came back as a bare `10` read as INCHES — 254mm,
+   * the exact corruption the pinning exists to prevent, reintroduced by the
+   * undo that was meant to reverse it. Silent, too: nothing re-evaluates a
+   * variable until the next solve.
+   */
+  displayUnit?: Unit;
   stockThickness?: number;
   /** Incrementing serial counter. Default 1 when absent (older files). */
   counter?: number;
@@ -2565,6 +2579,7 @@ export class CADDocument {
       selectedDimensionId: this.selectedDimensionId,
       editingBlockPath: [...this.editingBlockPath],
       canvas: { ...this.canvas },
+      displayUnit: this.displayUnit,
       stockThickness: this.stockThickness,
       counter: this.counter,
       stockRect: this.stockRect ? { ...this.stockRect } : null,
@@ -2693,6 +2708,7 @@ export class CADDocument {
         ? [s.editingBlockId]
         : [];
     if (s.canvas) this.canvas = { ...s.canvas };
+    if (s.displayUnit !== undefined) this.displayUnit = s.displayUnit;
     if (s.stockThickness !== undefined) this.stockThickness = s.stockThickness;
     if (s.counter !== undefined) this.counter = s.counter;
     this.stockRect = s.stockRect ? { ...s.stockRect } : null;
