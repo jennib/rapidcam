@@ -12,6 +12,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Rotation snaps to 15° while you hold Shift, and the status bar reads the
+  angle as you turn.** Free rotation is still what a drag does; Shift
+  constrains it, as it does in Illustrator, Inkscape and LightBurn. This is
+  also the only way a mouse can land on an exact quarter turn — which matters
+  because a rectangle stays a rectangle, with its Width and Height fields, only
+  at an exact multiple of 90°. Dragging one "to 90" previously always turned it
+  into a plain outline.
+
+- **A dimension that loses the shape it measured is now reported.** Rotating a
+  dimensioned rectangle off-axis rebuilds it as an outline, and the dimension
+  had nothing left to hold on to — it stopped drawing, stopped driving, and the
+  status bar went on saying the sketch was fully constrained. The bar now names
+  it, and undo brings it back.
+
+- **Pre-flight catches tabs that cannot hold anything.** Tabs on a cut that
+  never reaches through the stock bridge a part that was never freed, so either
+  the depth or the tabs is not what you meant. A shallow cut on its own is
+  still an ordinary rebate and says nothing.
+
 - **Offset takes an exact distance, and shows the one you are on.** It could
   only be eyeballed: click the entity, click roughly where you wanted the copy,
   and measure afterwards to find out what you got. Type a number instead — in
@@ -29,6 +48,43 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   cannot carry them.
 
 ### Fixed
+
+- **Exploding, joining or trimming a shape destroyed the dimensions on it.**
+  Every corner and edge the dimensions measured was still there, on the pieces
+  that replaced the shape, but the dimensions were dropped anyway. They now
+  follow the geometry. Trimming was the worst of the three and the hardest to
+  notice: it moved the constraints across and left the dimensions behind, so a
+  40mm width across a line split at 15mm quietly read 15mm — and a driving one
+  then pulled the part to match.
+
+- **Undoing a units change left the drawing in the new unit.** Switching
+  between millimetres and inches rewrites any variable written as a bare number
+  so it keeps its meaning. Undo put the variable back and not the unit, so a
+  variable authored as 10mm returned as 10 inches — 254mm — on the next solve,
+  silently, because nothing re-reads a variable until something moves.
+
+- **A generated cutout stayed at the thickness it was made for.** Generate a
+  box for 6mm ply, change the blank to 12mm, and the cutout was still 6mm deep:
+  the part never came free, and the hold-down tabs the generator added were
+  bridging something that was never loose. Every generator did this. The cut
+  now follows the blank.
+
+- **Saving a file you had just opened rewrote every toolpath in it.** The data
+  was identical, but the fields inside each operation came back in a different
+  order, so version control saw a change to a file nobody had edited.
+
+- **Construction Mode looked switched on when it was off.** The app never told
+  the browser which colour scheme it uses, so Chrome drew native checkboxes in
+  light mode — an unticked box was the brightest thing on the panel. Nothing
+  was ever wrong with the behaviour, only with what it looked like.
+
+- **Two or more shapes selected together could not be marked as construction.**
+  The control appeared only for a single selection, so doing it to several
+  shapes at once was reachable only if you already knew the `X` shortcut. A
+  mixed selection now shows as such and says how many.
+
+- **The 3D model and image trace dialogs showed millimetres in an inch
+  project**, as did the 3D relief time estimate's feed rate.
 
 - **A shape with anything touching a corner could not be cut at all** (#228).
   Chaining walked each connected run of entities greedily, taking the first
@@ -62,6 +118,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Help, README and the status-bar hint now describe the tool that is there.
 
 ### Changed
+
+- **An inch project starts with inch-shop numbers.** New Project offered a
+  blank of 7.874 × 5.906 × 0.394 in and Add Toolpath a 0.236in cutter at
+  39.4 in/min — the millimetre defaults converted, which read as measurements
+  of something rather than anything anyone chose. They are now 8 × 6 × ½ in,
+  a ¼ in cutter, 40 and 12 in/min, 0.2in clearance and ⅛ in deep. Millimetre
+  projects are unchanged, and a size you have typed yourself still converts
+  exactly when you switch units rather than snapping to a default.
 
 - **Corner treatments are per corner.** Rounding one corner of a chamfered
   rectangle used to re-type all four, because a shape carried a single corner
