@@ -25,7 +25,7 @@
  * flattened for intersection purposes when they act as cutters.
  */
 
-import type { Vec2 } from "../core/vec2";
+import { type Vec2, dist } from "../core/vec2";
 import {
   LineEntity,
   CircleEntity,
@@ -38,6 +38,7 @@ import {
   TextEntity,
   PointEntity,
   type Entity,
+  type EntityId,
 } from "../model/entities";
 import type { CADDocument } from "../model/document";
 import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
@@ -276,6 +277,71 @@ function circleRemovedSpan(clickTheta: number, thetas: number[]): { start: numbe
   };
 }
 
+/**
+ * Move every reference from a shape being replaced onto what replaces it.
+ *
+ * Trim is the last of the operations that REPLACE geometry rather than edit it
+ * (explode and join were the others), and all three lost their anchors the same
+ * way: `doc.remove` prunes references to an id that is no longer in
+ * `doc.entities`, which is right for a DELETE and wrong for a swap where the
+ * geometry is still on screen.
+ *
+ * Two kinds of reference, because dimensions use both. A radius or diameter
+ * dimension names its subject in `entities`; a linear one names points. Whole-
+ * entity refs move wholesale — an arc cut from a circle has that circle's
+ * centre and radius, so a radius dimension on it still measures the same thing.
+ * Point refs move to whichever new piece has a point in the same place, the
+ * same rule `joinCommand` uses and for the same reason: the pieces are rebuilt,
+ * so there is no index to carry across, only a position.
+ *
+ * MUST be called after the replacements are in `doc.entities` and before the
+ * original leaves it. Both halves are load-bearing, and getting either wrong
+ * leaves this silently inert rather than failing.
+ */
+function repointOnto(doc: CADDocument, oldId: EntityId, pieces: Entity[]): void {
+  const TOL = 1e-6;
+  const pointAt = (p: Vec2): { entityId: EntityId; key: string } | null => {
+    for (const e of pieces) {
+      for (const dp of e.pickablePoints()) {
+        if (dist(dp.pos, p) < TOL) return { entityId: e.id, key: dp.key };
+      }
+    }
+    return null;
+  };
+  const movePoints = (refs: { entityId: EntityId; key: string }[] | undefined): void => {
+    for (const ref of refs ?? []) {
+      if (ref.entityId !== oldId) continue;
+      const src = doc.entities.find((e) => e.id === oldId);
+      if (!src) continue;
+      let pos: Vec2;
+      try {
+        pos = src.getPoint(ref.key);
+      } catch {
+        continue;
+      }
+      const to = pointAt(pos);
+      if (!to) continue;
+      ref.entityId = to.entityId;
+      ref.key = to.key;
+    }
+  };
+  // A whole-entity reference can only follow when the swap is one-for-one;
+  // split into pieces there is no single successor to name.
+  const soleHeir = pieces.length === 1 ? pieces[0].id : null;
+  const moveEntities = (ids: EntityId[] | undefined): void => {
+    if (!soleHeir || !ids) return;
+    for (let i = 0; i < ids.length; i++) if (ids[i] === oldId) ids[i] = soleHeir;
+  };
+  for (const d of doc.dimensions) {
+    movePoints(d.points);
+    moveEntities(d.entities);
+  }
+  for (const c of doc.constraints) {
+    movePoints(c.points);
+    moveEntities(c.entities);
+  }
+}
+
 function applyCircleTrim(
   circle: CircleEntity,
   clickTheta: number,
@@ -287,8 +353,11 @@ function applyCircleTrim(
   const arc = new ArcEntity(circle.center, circle.radius, end, start);
   arc.isConstruction = circle.isConstruction;
   arc.layerId = circle.layerId;
-  doc.remove(circle); // also prunes constraints/dimensions that referenced the circle
+  // Add, repoint, then remove — see repointOnto. The arc has the circle's
+  // centre and radius, so a radius dimension on it still measures the same arc.
   doc.add(arc);
+  repointOnto(doc, circle.id, [arc]);
+  doc.remove(circle);
 }
 
 // --- arc target ------------------------------------------------------------
@@ -492,8 +561,9 @@ function applyPolylineTrim(target: Entity, h: PolyHit, doc: CADDocument): void {
       if (p) pieces.push(p);
     }
   }
-  doc.remove(target); // prunes constraints/dimensions referencing it
   for (const p of pieces) doc.add(p);
+  repointOnto(doc, target.id, pieces);
+  doc.remove(target);
 }
 
 // --- bezier target -----------------------------------------------------------
