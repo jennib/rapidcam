@@ -33,6 +33,22 @@ export async function attach() {
       const { res, rej } = pending.get(msg.id);
       pending.delete(msg.id);
       msg.error ? rej(new Error(JSON.stringify(msg.error))) : res(msg.result);
+      return;
+    }
+    // Dismiss native dialogs the moment Chrome offers one, or the renderer
+    // stops answering and every later call hangs with no error.
+    //
+    // The one that actually happens: edit a `src/` file mid-drive, Vite HMR
+    // reloads the page, and the app's `beforeunload` raises "Leave site?".
+    //
+    // This MUST be automatic, because after the fact there is no way back.
+    // `Page.enable` (above) makes Chrome hand the dialog to THIS session rather
+    // than auto-dismissing it, and a dialog handed to a session dies with it —
+    // a fresh connection asking `Page.handleJavaScriptDialog` is told
+    // "No dialog is showing" while the renderer stays blocked forever.
+    // Verified by reproducing the wedge deliberately, 2026-09-13.
+    if (msg.method === "Page.javascriptDialogOpening") {
+      ws.send(JSON.stringify({ id: ++id, method: "Page.handleJavaScriptDialog", params: { accept: true } }));
     }
   };
   const send = (method, params = {}) =>

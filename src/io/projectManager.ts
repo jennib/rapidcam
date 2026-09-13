@@ -851,7 +851,7 @@ export class ProjectManager {
       );
 
     const name = mesh.name || file.name.replace(/\.[^.]+$/, "");
-    openSTLImportDialog(mesh, name, (hf, modelName, createOutline) => {
+    openSTLImportDialog(mesh, name, this.doc.displayUnit, (hf, modelName, createOutline) => {
       const zRangeMM = hf.zMaxMM - hf.zMinMM;
       // The depth range is part of the image's identity, not just its pixels —
       // see registerHeightfield. Placed at the model's TRUE SIZE, because a

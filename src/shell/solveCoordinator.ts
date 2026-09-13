@@ -18,7 +18,8 @@
 
 import { track } from "../analytics";
 import { regenerateStaleFeatures, regenerateStockPlacedFeatures } from "../generators/index";
-import { builtinContext, type CADDocument } from "../model/document";
+import { builtinContext, type CADDocument, docGeo } from "../model/document";
+import { detachedDimensions } from "../model/dimensions";
 import {
   isSourceStale,
   patternsWithMissingBoundary,
@@ -79,6 +80,18 @@ export interface SolveSinks {
     staleCount: number,
     blockedCount: number,
   ): void;
+
+  /**
+   * How many dimensions name a point their entity no longer has.
+   *
+   * Its own fact rather than a field on the solve verdict, because the two
+   * disagree by design: a detached dimension contributes no residual, so the
+   * solve genuinely IS converged and may genuinely read "Fully constrained".
+   * That reading is correct and useless on its own — this is the line that
+   * says the geometry is locked down by one fewer dimension than the drawing
+   * shows.
+   */
+  publishDetachedDimensions(count: number): void;
 
   requestRender(): void;
 
@@ -161,6 +174,13 @@ export class SolveCoordinator {
       this.lastResult = res;
       this.lastStatus = computeEntityDofStatus(this.doc, res);
       this.updatePatternStaleness();
+      // Only on a settled solve, never mid-drag: this walks every dimension's
+      // anchors, and a drag re-solves on every pointer move. Nothing can detach
+      // a dimension DURING a drag anyway — the entity swap that does it
+      // (applyRotate rebuilding a rectangle as a polyline) lands as one edit.
+      this.sinks.publishDetachedDimensions(
+        detachedDimensions(this.doc.dimensions, docGeo(this.doc)).length,
+      );
       this.reportHealth(res);
     }
 

@@ -94,6 +94,24 @@ function renderOriginSvg(xSel: string, ySel: string, zSel: string): string {
 }
 
 /**
+ * The stock a new project starts with, per unit, stored in mm like everything else.
+ *
+ * Two sets rather than one converted set, because **a converted default reads as
+ * a measurement of something.** 200 x 150 x 10 mm is obviously a starting point;
+ * the same numbers in inches are 7.874 x 5.906 x 0.394, which look like a part
+ * someone measured, on the very first screen of the app. The inch figures are
+ * the nearest round blank to the metric one (8 x 6 x 1/2 inch), so neither unit
+ * is the translated one.
+ *
+ * The same lesson as the Fit-to-canvas margin, which showed a flat 10mm as
+ * "0.394" in an inch document and now picks a round number per unit.
+ */
+const STOCK_DEFAULTS_MM: Record<Unit, { width: number; height: number; thick: number; diameter: number }> = {
+  mm: { width: 200, height: 150, thick: 10, diameter: 50 },
+  in: { width: 203.2, height: 152.4, thick: 12.7, diameter: 50.8 }, // 8 x 6 x 1/2, 2in rod
+};
+
+/**
  * Open the guided new-project setup dialog.
  * `initial` pre-fills the form (pass current doc values when editing).
  * `onConfirm` is called when the user clicks "Create Project".
@@ -135,12 +153,25 @@ export function openNewProjectDialog(
   let unit: Unit = initial.displayUnit ?? defaults.displayUnit ?? "mm";
   const vals = {
     name: initial.name ?? "Untitled",
-    width: initial.width ?? defaults.width ?? 200,
-    height: initial.height ?? defaults.height ?? 150,
-    thick: initial.stockThickness ?? defaults.stockThickness ?? 10,
+    width: initial.width ?? defaults.width ?? STOCK_DEFAULTS_MM[unit].width,
+    height: initial.height ?? defaults.height ?? STOCK_DEFAULTS_MM[unit].height,
+    thick: initial.stockThickness ?? defaults.stockThickness ?? STOCK_DEFAULTS_MM[unit].thick,
     // Rotary cylinder diameter (mm) — from a saved rotary default, else a sensible rod.
-    diameter: initial.rotary?.diameter ?? defaults.rotary?.diameter ?? 50,
+    diameter: initial.rotary?.diameter ?? defaults.rotary?.diameter ?? STOCK_DEFAULTS_MM[unit].diameter,
   };
+  /**
+   * Stock fields the user has actually typed into.
+   *
+   * Switching Units converts what is in the boxes, which is right for a number
+   * the user chose and wrong for one they were merely shown: opening in mm and
+   * picking inches is the ordinary first-run path for an inch user, and
+   * converting there is what puts 7.874 on screen no matter how round the
+   * defaults are. An untouched field takes the new unit's default instead.
+   * Tracked rather than inferred by comparing against the default, because a
+   * user who deliberately types 200 and switches unit must not have their own
+   * number quietly rounded to 8 inches.
+   */
+  const typedIn = new Set<HTMLInputElement>();
 
   // ---- scaffold ----
   const backdrop = document.createElement("div");
@@ -450,16 +481,27 @@ export function openNewProjectDialog(
   dialog.appendChild(ftr);
 
   // unit change: reformat dimension inputs in new unit
+  for (const inp of [wInp, hInp, dInp, tInp]) {
+    inp.addEventListener("input", () => typedIn.add(inp));
+  }
+
   unitSel.addEventListener("change", () => {
-    const w = parseLength(wInp.value, unit) ?? vals.width;
-    const h = parseLength(hInp.value, unit) ?? vals.height;
-    const d = parseLength(dInp.value, unit) ?? vals.diameter;
-    const t = parseLength(tInp.value, unit) ?? vals.thick;
+    const read = (inp: HTMLInputElement, fallback: number) => parseLength(inp.value, unit) ?? fallback;
+    const w = read(wInp, vals.width);
+    const h = read(hInp, vals.height);
+    const d = read(dInp, vals.diameter);
+    const t = read(tInp, vals.thick);
     unit = unitSel.value as Unit;
-    wInp.value = formatLength(w, unit);
-    hInp.value = formatLength(h, unit);
-    dInp.value = formatLength(d, unit);
-    tInp.value = formatLength(t, unit);
+    const def = STOCK_DEFAULTS_MM[unit];
+    // A number the user typed follows them across the unit change; one they
+    // never touched is a default, and defaults belong to the unit.
+    const show = (inp: HTMLInputElement, typedMM: number, defaultMM: number) => {
+      inp.value = formatLength(typedIn.has(inp) ? typedMM : defaultMM, unit);
+    };
+    show(wInp, w, def.width);
+    show(hInp, h, def.height);
+    show(dInp, d, def.diameter);
+    show(tInp, t, def.thick);
   });
 
   // keyboard (Enter submits from any field except when the Cancel button holds focus)

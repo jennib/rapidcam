@@ -92,6 +92,36 @@ export function scaleForZoomPercent(pct: number): number {
   return (pct / 100) * PX_PER_MM_AT_ACTUAL_SIZE;
 }
 
+/**
+ * A dimension that lost its anchor, named rather than left to vanish.
+ *
+ * The symptom without this is silent and total: the dimension stops drawing,
+ * stops driving, and the solve still reports "Fully constrained" — so the
+ * drawing says the width is locked at 40 and nothing is holding it there.
+ *
+ * Split into a short label and a tooltip the way {@link solveStatusLabel} is,
+ * and for the same reason: the whole sentence in the bar wrapped it to two
+ * lines and squeezed "Under-constrained · N free" and the snap toggles either
+ * side of it. Driving the app is the only thing that shows that — the DOM says
+ * nothing about how wide a flex row renders.
+ *
+ * Says "detached" rather than naming the mechanism. What the user did was
+ * rotate a rectangle; that this replaced a RectEntity with a PolylineEntity and
+ * invalidated a `bl` key is the app's business, not theirs. The tooltip carries
+ * what they can act on.
+ */
+export function detachedDimensionLabel(count: number): { text: string; tooltip: string } {
+  if (count <= 0) return { text: "", tooltip: "" };
+  const n = count === 1 ? "1 dimension" : `${count} dimensions`;
+  // Phrased without a pronoun for the measured shape, so one sentence reads
+  // correctly at any count. `patternStatusLabel` below says "the panel it
+  // fills" and goes plural-blind at two; not a reason to repeat it.
+  return {
+    text: `⚠ ${n} detached`,
+    tooltip: `The measured shape was replaced, so ${count === 1 ? "this dimension is" : "these dimensions are"} no longer attached to anything — ${count === 1 ? "it draws" : "they draw"} nothing and ${count === 1 ? "holds" : "hold"} nothing. Undo the change, or delete and re-apply the dimension.`,
+  };
+}
+
 export function patternStatusLabel(staleCount: number, blockedCount = 0): string {
   const parts: string[] = [];
   const fixable = Math.max(0, staleCount - blockedCount);
@@ -191,6 +221,7 @@ export class StatusBar {
   private zoomEl!: HTMLElement;
   private solveEl!: HTMLElement;
   private patternEl!: HTMLElement;
+  private detachedEl!: HTMLElement;
   private blockEl!: HTMLElement;
   private flashEl!: HTMLElement;
   private flashTimer: number | null = null;
@@ -238,6 +269,10 @@ export class StatusBar {
     this.patternEl = statusItem("");
     this.patternEl.style.color = "var(--warn)";
     this.host.appendChild(this.patternEl);
+
+    this.detachedEl = statusItem("");
+    this.detachedEl.style.color = "var(--warn)";
+    this.host.appendChild(this.detachedEl);
 
     // The Edit Block breadcrumb. PERSISTENT, not a flash: it answers "am I
     // still inside a block?", which a message that fades cannot.
@@ -319,6 +354,12 @@ export class StatusBar {
 
   setPatternStatus(staleCount: number, blockedCount = 0): void {
     this.patternEl.textContent = patternStatusLabel(staleCount, blockedCount);
+  }
+
+  setDetachedDimensions(count: number): void {
+    const { text, tooltip } = detachedDimensionLabel(count);
+    this.detachedEl.textContent = text;
+    this.detachedEl.title = tooltip;
   }
 
   setSolveStatus(res: SolveResult | null, hasUnderDefined?: boolean): void {

@@ -939,6 +939,50 @@ function checkTabWidth(doc: CADDocument): LintFinding[] {
   return findings;
 }
 
+/**
+ * ERROR: tabs are on, but the cut never reaches through the stock.
+ *
+ * The sibling of {@link checkTabWidth}, and the same failure from the other
+ * side. That one catches a tab the cutter machines away; this one catches a tab
+ * with nothing to do, because the part it is meant to hold was never freed.
+ *
+ * Enabling tabs is an explicit statement of intent, and that is what makes this
+ * safe to call an error rather than a matter of taste. A shallow profile on its
+ * own is perfectly legitimate — a rebate, a decorative groove, the first of
+ * several setups — so depth alone says nothing. Tabs exist for exactly one
+ * purpose: to bridge a part to the sheet so it does not come loose when the cut
+ * closes. Ask for them on a cut that cannot free anything and one of the two
+ * settings is wrong, whichever way round the user meant it.
+ *
+ * Found by building a real part: a 4x3in plate on a 1/2in blank with the
+ * profile left at the default 3mm depth. Pre-flight passed clean, twice — once
+ * with tabs off (ambiguous, and still not reported) and once with them on.
+ *
+ * Shares {@link seversOutline} with `cut-free-before-finish` and
+ * `generators/suggestOps` rather than re-deriving "does this cut through",
+ * which is the whole reason that helper exists: two surfaces disagreeing about
+ * it is how a generator once shipped a job the app's own pre-flight warned about.
+ */
+function checkTabsOnShallowCut(doc: CADDocument): LintFinding[] {
+  const stock = { thickness: doc.stockThickness, isLaser: isLaser(doc.machineKind) };
+  const findings: LintFinding[] = [];
+  for (const op of doc.operations) {
+    if (op.type !== "profile" || !op.tabs?.enabled) continue;
+    if (seversOutline(op, stock)) continue;
+    findings.push({
+      code: "tabs-on-shallow-cut",
+      severity: "error",
+      message:
+        `"${op.name}": tabs are on, but the cut only reaches ${Math.abs(op.depth)}mm into ` +
+        `${stock.thickness}mm stock, so the part is never cut free and the tabs hold nothing. ` +
+        `Set the depth to at least ${stock.thickness}mm to cut through, or turn the tabs off ` +
+        `if this pass is meant to be shallow.`,
+      entityIds: op.entityIds,
+    });
+  }
+  return findings;
+}
+
 function checkReliefPassMismatch(doc: CADDocument): LintFinding | null {
   const roughs = doc.operations.filter((o) => o.type === "relief-rough");
   const finishes = doc.operations.filter((o) => o.type === "engrave");
@@ -1638,6 +1682,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   findings.push(checkToolNumberCollision(doc));
   findings.push(checkRestToolMismatch(doc));
   findings.push(...checkTabWidth(doc));
+  findings.push(...checkTabsOnShallowCut(doc));
   findings.push(checkReliefPassMismatch(doc));
   findings.push(...checkInlayFit(doc));
   findings.push(...checkReliefThroughStock(doc));

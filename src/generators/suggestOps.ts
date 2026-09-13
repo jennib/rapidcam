@@ -37,6 +37,32 @@ function resolveDepth(doc: CADDocument, depth: number | "through"): number {
 }
 
 /**
+ * The formula that KEEPS a "through" depth through the full stock, rather than
+ * freezing whatever the blank happened to be at the moment the generator ran.
+ *
+ * `resolveDepth` above answers "how deep, right now"; on its own that is all the
+ * operation ever remembers. Generate a finger box on 6mm ply, change the blank
+ * to 12mm, and the cutout is still 6mm deep: the part is never cut free, the
+ * hold-down tabs the generator added are holding something that was never
+ * loose, and every generator did this. The intent — cut through the material —
+ * was known at build time and thrown away.
+ *
+ * `paramExprs` is the mechanism that already exists for this: every numeric CAM
+ * field can be driven by an expression over the document's variables, `stock`
+ * among them, re-evaluated on each solve. So the generators do not need a
+ * regeneration hook, only to record what they meant.
+ *
+ * Nothing changes on the day the generator runs — "-stock" evaluates to exactly
+ * the literal it replaces — so the initial job is byte-identical and only a
+ * LATER change to the blank behaves differently.
+ *
+ * The minus sign is for READERS, not for the arithmetic: `OP_PARAMS` clamps
+ * depth with `-Math.abs(v)`, so "stock" would drive it identically. Spelled to
+ * match the sign the field actually stores.
+ */
+const THROUGH_DEPTH_EXPR = "-stock";
+
+/**
  * Conservative small-tool derating heuristic — NOT physics. At the shared
  * default spindle speed, chipload roughly scales with diameter, so a tool
  * much narrower than the default needs a proportionally slower feed or it's
@@ -82,6 +108,7 @@ function baseOp(doc: CADDocument, spec: OpSpec, entityIds: string[]): CAMOperati
     spindleSpeed: DEFAULTS.spindleSpeed,
     safeZ: DEFAULTS.safeZ,
     depth: resolveDepth(doc, spec.depth),
+    ...(spec.depth === "through" ? { paramExprs: { depth: THROUGH_DEPTH_EXPR } } : {}),
     stepdown: spec.stepdown ?? DEFAULTS.stepdown,
     stepover: DEFAULTS.stepover,
   };

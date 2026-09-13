@@ -62,4 +62,76 @@ describe("New Project naming", () => {
     create();
     expect(pm.currentFileName).toBe("Bracket v2");
   });
+
+  /**
+   * A default must be a round number in whatever unit it is shown in.
+   *
+   * The stock defaults were 200 x 150 x 10 mm converted on demand, so an inch
+   * user's very first screen offered a blank of 7.874 x 5.906 x 0.394 in —
+   * numbers that read as a measurement of some specific part rather than a
+   * starting point. Same lesson as the Fit-to-canvas margin, which showed a flat
+   * 10mm as "0.394" and now picks a round number per unit.
+   *
+   * Switching units is the path that matters: the dialog opens in mm, so an inch
+   * user reaches inches by changing the selector, and converting what is in the
+   * boxes is exactly what put the awkward numbers there.
+   */
+  const stockField = (label: string): HTMLInputElement => {
+    const rows = [...document.querySelectorAll("#npd-backdrop label")];
+    const lab = rows.find((l) => l.textContent?.trim() === label);
+    if (!lab) throw new Error(`no "${label}" row in the dialog`);
+    let n: HTMLElement | null = lab.parentElement;
+    for (let i = 0; i < 3 && n; i++) {
+      const inp = n.querySelector("input[type=text]") as HTMLInputElement | null;
+      if (inp) return inp;
+      n = n.parentElement;
+    }
+    throw new Error(`no input beside "${label}"`);
+  };
+  const setUnit = (u: string): void => {
+    const sel = document.querySelector("#npd-backdrop select") as HTMLSelectElement;
+    sel.value = u;
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const stock = () => ({
+    w: stockField("Width").value,
+    h: stockField("Height").value,
+    t: stockField("Thickness").value,
+  });
+
+  it("offers a round blank in millimetres", () => {
+    // The control for the inch case below: both readings come from the same
+    // defaults, so neither can be a hardcoded string.
+    pm.fileNew();
+    expect(stock()).toEqual({ w: "200.00", h: "150.00", t: "10.00" });
+  });
+
+  it("offers a round blank in inches, not the millimetre one converted", () => {
+    pm.fileNew();
+    setUnit("in");
+    // 8 x 6 x 1/2, the nearest round blank to 200 x 150 x 10.
+    expect(stock()).toEqual({ w: "8.000", h: "6.000", t: "0.500" });
+    // What it used to say, and the whole point of the change.
+    expect(stockField("Width").value).not.toBe("7.874");
+  });
+
+  it("keeps a size the user actually typed, converting it honestly", () => {
+    // The other half: defaults belong to the unit, but a number the user chose
+    // is theirs. Snapping a typed 123.4mm to 8in would be a silent 65% edit.
+    pm.fileNew();
+    const w = stockField("Width");
+    w.value = "123.4";
+    w.dispatchEvent(new Event("input", { bubbles: true }));
+    setUnit("in");
+    expect(w.value).toBe("4.858");
+    // ...while the fields beside it, untouched, still take the inch default.
+    expect(stockField("Height").value).toBe("6.000");
+  });
+
+  it("does not drift when the unit is switched back and forth", () => {
+    pm.fileNew();
+    setUnit("in");
+    setUnit("mm");
+    expect(stock()).toEqual({ w: "200.00", h: "150.00", t: "10.00" });
+  });
 });

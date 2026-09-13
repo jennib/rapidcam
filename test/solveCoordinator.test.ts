@@ -27,6 +27,7 @@ function recordingSinks() {
     entityStatus: [] as EntityStatusMap[],
     solveStatus: [] as { converged: boolean | null; anyUnderDefined: boolean }[],
     staleness: [] as { ids: Set<string>; count: number; blocked: number }[],
+    detached: [] as number[],
     renders: 0,
     historyPushes: 0,
   };
@@ -36,6 +37,7 @@ function recordingSinks() {
       calls.solveStatus.push({ converged: res?.converged ?? null, anyUnderDefined }),
     publishPatternStaleness: (ids, count, blocked) =>
       calls.staleness.push({ ids, count, blocked }),
+    publishDetachedDimensions: (count) => calls.detached.push(count),
     requestRender: () => {
       calls.renders++;
     },
@@ -62,6 +64,40 @@ describe("SolveCoordinator — committed solves", () => {
     expect(calls.solveStatus).toHaveLength(1);
     expect(calls.staleness).toHaveLength(1);
     expect(calls.renders).toBe(1);
+  });
+
+  it("publishes the detached-dimension count, and it is zero on a healthy document", () => {
+    // The control for the case below. A count that is never anything but zero
+    // would pass that one on its own.
+    const { doc } = docWithLine();
+    const { sinks, calls } = recordingSinks();
+    new SolveCoordinator(doc, sinks).run();
+    expect(calls.detached).toEqual([0]);
+  });
+
+  it("publishes a detached dimension, which the solve verdict cannot express", () => {
+    // A dimension naming a point its entity does not have. The solve converges
+    // — the dimension contributes no residual — so this count is the only thing
+    // that can tell the status bar anything is wrong. See
+    // test/detachedDimensions.test.ts for how a real edit produces one.
+    const { doc, lineId } = docWithLine();
+    doc.dimensions.push({
+      id: "d1",
+      type: "horizontal",
+      points: [
+        { entityId: lineId, key: "a" },
+        { entityId: lineId, key: "no-such-point" },
+      ],
+      entities: [],
+      value: 50,
+      driving: true,
+      offset: -10,
+    });
+    const { sinks, calls } = recordingSinks();
+    new SolveCoordinator(doc, sinks).run();
+
+    expect(calls.detached).toEqual([1]);
+    expect(calls.solveStatus[0].converged, "the solve itself is content").toBe(true);
   });
 
   it("reports a loose line as under-defined, so the status bar matches the blue geometry", () => {

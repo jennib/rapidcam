@@ -297,3 +297,62 @@ test("Offset takes an exact distance, and the cursor still picks the side", asyn
 
   await expect(editor).toHaveCount(0);
 });
+
+/**
+ * Escape gives the KEYBOARD back, and that is the whole reason the Point tool
+ * closes its field rather than re-arming it.
+ *
+ * Point is the one tool whose field opens on ACTIVATION instead of partway
+ * through a gesture — a point is a coordinate, so typing one is the whole
+ * gesture. The field takes focus, and `App.onKeyDown` returns early on a typing
+ * target, so while it is open every single-key tool shortcut goes into the box
+ * instead of switching tools. Escape closing the field is what ends that.
+ *
+ * This is written down because the obvious "improvement" is to make Escape
+ * re-arm the field: `ToolManager.activate` early-returns when the requested tool
+ * is already active, so after Escape pressing G does not bring the field back,
+ * which looks like a dead end. It is not — the recovery is that the keyboard
+ * works again, so V then G takes two keystrokes. Re-arming would trade that for
+ * a real dead end: the field would take focus forever and no tool shortcut
+ * could ever fire again.
+ *
+ * A unit test cannot see any of this. Driving PointTool's `cancel` directly and
+ * asserting the field re-opens passes happily while the app gets worse, which is
+ * exactly what happened before this test existed.
+ */
+test("Escape out of the Point tool restores the single-key shortcuts", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await newProject(page);
+
+  const activeTool = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { __app: { tools: { active: { id: string } } } }).__app.tools.active
+          .id,
+    );
+  const editor = page.locator(".type-to-draw");
+
+  await page.keyboard.press("g");
+  expect(await activeTool()).toBe("point");
+  // Armed by activation, and holding focus.
+  await expect(editor).toBeVisible();
+  await expect(editor.locator("input").first()).toBeFocused();
+
+  // While it holds focus, a tool shortcut is just text: V does NOT switch.
+  await page.keyboard.press("v");
+  expect(await activeTool(), "a tool shortcut fired while the X/Y field had focus").toBe("point");
+
+  await page.keyboard.press("Escape");
+  await expect(editor).toHaveCount(0);
+
+  // ...and now the keyboard is the app's again.
+  await page.keyboard.press("v");
+  expect(await activeTool(), "Escape did not give the keyboard back").toBe("select");
+
+  // The round trip: G re-activates Point from another tool, field and all, so
+  // nothing is stranded.
+  await page.keyboard.press("g");
+  expect(await activeTool()).toBe("point");
+  await expect(editor).toBeVisible();
+});
