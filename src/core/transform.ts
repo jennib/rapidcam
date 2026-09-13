@@ -16,6 +16,7 @@ import {
   TextEntity,
 } from "../model/entities";
 import { dist, type Vec2 } from "./vec2";
+import { formatAngle } from "./units";
 
 export function selectionBounds(entities: Entity[]): Bounds | null {
   if (entities.length === 0) return null;
@@ -187,6 +188,54 @@ export function applyScale(
     }
   }
   return { uniformOnly };
+}
+
+/**
+ * Increment a constrained rotation snaps to, in degrees.
+ *
+ * 15 is what Illustrator, Inkscape and LightBurn all use for a Shift-rotate,
+ * and it divides the angles anyone actually asks for by hand: 30, 45, 90.
+ */
+export const ROTATE_SNAP_DEG = 15;
+
+/**
+ * The angle a rotate drag has turned through, optionally constrained.
+ *
+ * One definition for all three places a drag can rotate something — the Rotate
+ * tool's corner handles, the select tool's rotate stem, and Alt-dragging a
+ * selection — which had three copies of `atan2(...) - startAngle` and would
+ * have needed three copies of the snapping too. Two of them already disagreed
+ * about where the drag starts: the corner handles measure from where the
+ * pointer went down, and the stem measures from straight up, which is why that
+ * is a parameter rather than a second point.
+ *
+ * Free rotation is the default and Shift constrains it, the way every drawing
+ * program does it. Not the reverse: a CAM user placing a part on a sheet is
+ * usually nudging it to fit, and a tool that could only stop at 15° steps would
+ * be the one needing a modifier to do the ordinary thing.
+ */
+export function dragRotation(
+  startAngle: number,
+  centre: Vec2,
+  cursor: Vec2,
+  constrain: boolean,
+): number {
+  const raw = Math.atan2(cursor.y - centre.y, cursor.x - centre.x) - startAngle;
+  if (!constrain) return raw;
+  const step = (ROTATE_SNAP_DEG * Math.PI) / 180;
+  return Math.round(raw / step) * step;
+}
+
+/**
+ * A rotation as the status bar should read it: signed, and the short way round.
+ *
+ * Without the normalisation a small anticlockwise turn reads "350.00" — true,
+ * and not what the user just did.
+ */
+export function rotationReadout(angle: number, constrained: boolean): string {
+  return constrained
+    ? `Rotating ${formatAngle(normalizeAngle(angle))} · ${ROTATE_SNAP_DEG}° steps`
+    : `Rotating ${formatAngle(normalizeAngle(angle))} · hold Shift for ${ROTATE_SNAP_DEG}° steps`;
 }
 
 export function applyRotate(

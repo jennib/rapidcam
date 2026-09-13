@@ -1,5 +1,5 @@
 import { distToSegment } from "../core/geom";
-import { applyRotate, applyScale, blockIdsForDragExclude, editingBlockOf, rotateBlock, selectionBounds, singleBlockOf, translateBlock } from "../core/transform";
+import { applyRotate, applyScale, blockIdsForDragExclude, dragRotation, editingBlockOf, rotateBlock, rotationReadout, selectionBounds, singleBlockOf, translateBlock } from "../core/transform";
 import { editBlockStatus, enterBlockEdit, exitBlockEdit } from "../model/blockLibrary";
 import { clone, dist, sub, type Vec2 } from "../core/vec2";
 import type { Geo } from "../model/constraints";
@@ -82,6 +82,9 @@ const HINTED_MODES: ReadonlySet<Mode> = new Set<Mode>([
   "dragDimLabel",
   "maybeDragDimLine",
   "dragDimLine",
+  // The rotate stem writes a live angle; a mode that sets a hint and is not
+  // listed here leaves it on the status bar after the gesture ends.
+  "dragRotate",
 ]);
 
 export class SelectTool implements Tool {
@@ -617,8 +620,8 @@ export class SelectTool implements Tool {
         const cy = (ob.min.y + ob.max.y) / 2;
 
         const startAngle = Math.atan2(this.dragStartWorld.y - cy, this.dragStartWorld.x - cx);
-        const currentAngle = Math.atan2(e.worldRaw.y - cy, e.worldRaw.x - cx);
-        const angle = currentAngle - startAngle;
+        const angle = dragRotation(startAngle, { x: cx, y: cy }, e.worldRaw, e.shiftKey);
+        ctx.setHint(rotationReadout(angle, e.shiftKey));
 
         const block = singleBlockOf(ctx.doc.selected, ctx.doc) ?? editingBlockOf(ctx.doc.selected, ctx.doc);
         if (block) rotateBlock(block, ctx.doc, cx, cy, angle);
@@ -757,9 +760,10 @@ export class SelectTool implements Tool {
       const cx = (ob.min.x + ob.max.x) / 2;
       const cy = (ob.min.y + ob.max.y) / 2;
 
-      const startAngle = Math.PI / 2; // "n" direction in standard atan2
-      const currentAngle = Math.atan2(e.worldRaw.y - cy, e.worldRaw.x - cx);
-      const angle = currentAngle - startAngle;
+      // The stem points straight up, so the turn is measured from there rather
+      // than from where the pointer went down.
+      const angle = dragRotation(Math.PI / 2, { x: cx, y: cy }, e.worldRaw, e.shiftKey);
+      ctx.setHint(rotationReadout(angle, e.shiftKey));
 
       const unfixedSelected = ctx.doc.selected.filter((x) => ctx.doc.isMovable(x));
       applyRotate(unfixedSelected, cx, cy, angle, (oldE, newE) => {
