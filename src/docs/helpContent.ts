@@ -1076,6 +1076,11 @@ export const HELP_TOPICS: HelpTopic[] = [
             ["Ctrl + B", "Toggle Design Tree & Variables Sidebar."],
             ["Delete / Backspace", "Delete selected entities or constraints."],
             ["Space + Drag", "Pan viewport canvas."],
+            ["Middle-drag", "Pan the canvas — the same gesture as every other CAD app."],
+            [
+              "Middle double-click",
+              "Fit the whole drawing in the window (Zoom Extents). The reflex for when the drawing has gone off screen.",
+            ],
             ["Mouse Wheel", "Zoom in / out at cursor location."],
             ["Escape", "Cancel active tool / Deselect all / Return to Select tool."],
           ],

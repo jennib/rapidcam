@@ -218,6 +218,15 @@ export class App {
   // pan state
   private panning = false;
   private panLast: Vec2 = { x: 0, y: 0 };
+  /**
+   * Last middle-button press, for the double-click that fits the view.
+   *
+   * Timed by hand rather than read from `PointerEvent.detail`, which is the
+   * obvious way and does not work: `detail` is the click count on a MOUSE
+   * event, and on `pointerdown` Chrome leaves it **0** — measured, both
+   * presses. Using it would have compiled, run, and silently never fired.
+   */
+  private lastMiddleDown: { t: number; x: number; y: number } = { t: 0, x: 0, y: 0 };
   private spaceDown = false;
 
   private dimEditor = new DimEditor();
@@ -1475,6 +1484,25 @@ export class App {
     // (or to do something else entirely). The list's own rows stop propagation,
     // so picking from it never reaches here.
     this.dismissSelectOther();
+    // Double-click the middle button to fit the drawing — Zoom Extents, the way
+    // AutoCAD and Fusion both spell it, and the reflex a CAD user reaches for
+    // when the model has gone off screen. It cost nothing to add: `fit-view` is
+    // the one view command with no shortcut at all (`z` already zooms to the
+    // selection), and the single letters are gone — every one but `k` is a tool.
+    if (ev.button === 1) {
+      const now = performance.now();
+      const near =
+        Math.abs(screen.x - this.lastMiddleDown.x) < 5 &&
+        Math.abs(screen.y - this.lastMiddleDown.y) < 5;
+      if (near && now - this.lastMiddleDown.t < 500) {
+        // Cleared, so a third press starts a fresh pair rather than fitting again.
+        this.lastMiddleDown = { t: 0, x: 0, y: 0 };
+        this.fitView();
+        ev.preventDefault();
+        return;
+      }
+      this.lastMiddleDown = { t: now, x: screen.x, y: screen.y };
+    }
     const isPan = ev.button === 1 || (ev.button === 0 && this.spaceDown);
     if (isPan) {
       this.panning = true;
