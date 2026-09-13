@@ -1215,6 +1215,38 @@ export function unreadableDimensionTypes(dims: readonly Dimension[]): string[] {
 }
 
 /**
+ * Dimensions that name a point their entity does not have.
+ *
+ * The entity still EXISTS — `pruneReferences` checks ids, and the id is fine —
+ * but the key no longer resolves against it, so `readPoint` returns null,
+ * `dimensionMeasure` returns null, and `dimensionResiduals` contributes
+ * nothing. The dimension then stops driving, stops drawing, and stays in the
+ * file: a 40mm width that is no longer holding anything at 40, with the status
+ * bar reporting a clean "Fully constrained" over the top of it.
+ *
+ * How a live document gets one: rotate a dimensioned rectangle off-axis.
+ * `applyRotate` cannot keep an axis-aligned RectEntity at 45 degrees, so it
+ * rebuilds the shape as a PolylineEntity REUSING THE SAME ID — and a polyline
+ * has no `bl`/`br`. Same failure for any future edit that changes an entity's
+ * point vocabulary in place.
+ *
+ * Deliberately NOT pruned. A dimension is the user's work and the rotate that
+ * detached it is one Ctrl+Z away; deleting it here would make that undo restore
+ * geometry without its dimension. Reporting keeps the file honest instead —
+ * the same choice [[patternStatusLabel]] makes for a pattern whose panel is
+ * gone.
+ *
+ * Counts only anchors in `points`. A radius or diameter dimension names its
+ * circle through `entities` and carries no points, so `some` on an empty array
+ * excludes it without a special case — and a `__stock__` anchor resolves through `geo` like any other, so a
+ * stock-anchored dimension is not an orphan either. Both are guarded by tests:
+ * the stock case is precisely the one `pruneReferences` got wrong twice.
+ */
+export function detachedDimensions(dims: readonly Dimension[], geo: Geo): Dimension[] {
+  return dims.filter((d) => d.points.some((p) => readPoint(geo, p) === null));
+}
+
+/**
  * Identity of what a dimension MEASURES, ignoring how it is drawn. Two
  * dimensions sharing this key measure exactly the same thing, so only one of
  * them can drive it — a second is redundant, and a third asking for a

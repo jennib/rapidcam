@@ -1251,6 +1251,7 @@ export class App {
         this.renderer.stalePatternEntityIds = staleEntityIds;
         this.statusBar.setPatternStatus(staleCount, blockedCount);
       },
+      publishDetachedDimensions: (count) => this.statusBar.setDetachedDimensions(count),
       requestRender: () => this.requestRender(),
       pushHistory: () => this.project.pushHistory(),
     };
