@@ -12,6 +12,39 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Two ways to draw a curve.** The **Pen** tool shapes one with handles, the
+  way an illustration program does. The **Spline** tool takes the points the
+  curve must pass THROUGH and works out the bend — which is what you need when
+  the points are real: measured off a part, read from a table of offsets, traced
+  from a scan. With handles alone you cannot say "go through here", you nudge
+  until it looks close. Either way it is one object with joints, not a run of
+  separate arcs, so it selects, offsets and cuts as one.
+
+- **A curve's nodes can be edited after you draw it.** Add a point, delete one,
+  or make a single joint sharp or smooth without changing the rest — the first
+  thing anyone reaches for after drawing a curve that is nearly right. Ctrl+click
+  picks a node, the same way the select tool already advertises.
+
+- **Ellipses are real objects.** Every route in used to flatten one to a 64-sided
+  polygon: a DXF `ELLIPSE` became a polyline, an SVG `<ellipse>` was dropped and
+  later approximated, and nothing could draw one at all. Rx, Ry and the angle now
+  stay editable, survive a save, and round-trip through both formats.
+
+- **Text can be more than one line**, with an alignment and a row pitch. The edit
+  field could not hold a newline at all, so a two-row sign was unreachable
+  however well everything else behaved.
+
+- **Union, subtract and intersect closed shapes.** Overlapping shapes always CUT
+  correctly — what there was no route to was merging them into one outline you
+  can then offset, dimension or fillet. The inputs are kept and marked as
+  construction rather than consumed, so nothing is destroyed and CAM does not cut
+  them twice.
+
+- **A Point tool, and Zoom to Selection.** Points existed in the format, as snap
+  targets and as drill centres, with no way to create one but a DXF import or a
+  plugin. The tool stays armed between clicks, as AutoCAD's POINT does, because a
+  bolt circle is a run of them.
+
 - **Rotation snaps to 15° while you hold Shift, and the status bar reads the
   angle as you turn.** Free rotation is still what a drag does; Shift
   constrains it, as it does in Illustrator, Inkscape and LightBurn. This is
@@ -48,6 +81,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   cannot carry them.
 
 ### Fixed
+
+- **Trim and Extend could not see an ellipse or a curve** — not refused,
+  invisible: hovering one highlighted nothing and clicking did nothing, and
+  neither could act as a cutting edge or an extension target for anything else.
+
+- **Trimming a curve left a polyline.** The chain was flattened, cut, and handed
+  back as short straight chords. Cutting a chain of cubics yields chains of
+  cubics, and it now does — the cut lands on the curve itself and the pieces stay
+  curves.
+
+- **A curve imported from SVG arrived as a handful of separate objects**, one
+  per cubic segment: impossible to select as one, with nothing holding its joints
+  together when either side was edited. A run of them now comes in as a single
+  curve.
+
+- **A box-joint panel with an odd number of fingers could not mesh with its own
+  flip.** The generator emits one panel and the second is the first turned over,
+  which reads the comb backwards — that interlocks only when the reversed pattern
+  is the pattern's complement, which an odd count is not. Half the valid inputs
+  silently produced two panels that would not go together; it now says so.
 
 - **Exploding, joining or trimming a shape destroyed the dimensions on it.**
   Every corner and edge the dimensions measured was still there, on the pieces
