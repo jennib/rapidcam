@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+_Nothing yet._
+
+---
+
+## [1.11.0] — 2026-09-13
+
 ### Added
 
 - **Two ways to draw a curve.** The **Pen** tool shapes one with handles, the
