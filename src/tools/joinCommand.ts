@@ -2,6 +2,12 @@
  * Join: chains selected lines, arcs, and open polylines that share endpoints
  * into one polyline per connected run.  Closes the result if the chain loops.
  * Arcs are tessellated (~2° per step) since PolylineEntity stores linear pts.
+ *
+ * Dimensions and constraints anchored to the pieces move onto the polyline that
+ * replaces them — see {@link repointOntoChain}. Join is the inverse of Explode,
+ * and the pair is offered as the escape hatch out of a rigid rectangle; a round
+ * trip that silently destroys every dimension on the shape is not an escape
+ * hatch, which is what it was.
  */
 
 import { type Vec2, dist, clone } from "../core/vec2";
@@ -13,6 +19,7 @@ import {
   PolylineEntity,
 } from "../model/entities";
 import type { CADDocument } from "../model/document";
+import type { PointRef } from "../model/constraints";
 import { TAU } from "../core/geom";
 
 const JOIN_TOL = 0.01; // mm — endpoint-matching tolerance
@@ -147,6 +154,56 @@ export interface JoinOutcome {
   why: string | null;
 }
 
+/**
+ * Move every anchor on the joined pieces onto the vertex of the polyline that
+ * now sits where it sat.
+ *
+ * Matched by POSITION rather than by index, because there is no index to match:
+ * a chain is built by walking segments end to end, an arc becomes ~90 points,
+ * and a reversed segment contributes its points backwards. Position is also the
+ * relation join itself is built on — two ends are the same end when they are
+ * within {@link JOIN_TOL} — so this asks exactly the question the command has
+ * already answered, rather than inventing a second notion of sameness.
+ *
+ * Endpoint anchors only. A line's `mid` is not a vertex of the chain and has no
+ * key on the polyline, so those still drop; so do constraints that name a
+ * segment as a whole (`entities`), since a polyline is one entity and its
+ * segments are not separately nameable. Both prune as before.
+ *
+ * Call BETWEEN adding the polylines and removing the pieces: `doc.remove`
+ * prunes anchors pointing at anything absent from `doc.entities`, so the
+ * destination has to exist before the anchors move and the source can only go
+ * once they have. Getting that order wrong leaves this silently inert.
+ */
+function repointOntoChain(doc: CADDocument, joinedIds: Set<EntityId>, added: PolylineEntity[]): void {
+  const vertexAt = (p: Vec2): PointRef | null => {
+    for (const pl of added) {
+      const i = pl.points.findIndex((q) => dist(q, p) < JOIN_TOL);
+      if (i >= 0) return { entityId: pl.id, key: `v${pl.vertexIds[i]}` };
+    }
+    return null;
+  };
+  const move = (refs: PointRef[] | undefined): void => {
+    for (const ref of refs ?? []) {
+      if (!joinedIds.has(ref.entityId)) continue;
+      const src = doc.entities.find((e) => e.id === ref.entityId);
+      if (!src) continue;
+      let pos: Vec2;
+      try {
+        pos = src.getPoint(ref.key);
+      } catch {
+        continue; // a key this piece never had; it prunes as before
+      }
+      const to = vertexAt(pos);
+      if (!to) continue;
+      ref.entityId = to.entityId;
+      ref.key = to.key;
+    }
+  };
+  for (const d of doc.dimensions) move(d.points);
+  for (const c of doc.constraints) move(c.points);
+}
+
 export function joinSelected(doc: CADDocument): JoinOutcome {
   const selected = doc.entities.filter((e) => e.selected);
   const segs = selected.map(toSeg).filter((s): s is Seg => s !== null);
@@ -190,7 +247,9 @@ export function joinSelected(doc: CADDocument): JoinOutcome {
     return { joined: 0, why: `Those ends don't meet — join needs them within ${JOIN_TOL}mm.` };
   }
 
-  for (const id of joinedIds) doc.remove(id);
+  // Add, repoint, then remove — the order is load-bearing; see repointOntoChain.
   for (const pl of toAdd) doc.add(pl);
+  repointOntoChain(doc, joinedIds, toAdd);
+  for (const id of joinedIds) doc.remove(id);
   return { joined: toAdd.length, why: null };
 }
