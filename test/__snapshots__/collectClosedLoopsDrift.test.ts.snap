@@ -35,8 +35,8 @@ exports[`collectClosedLoops is stable across every shipped example > enclosure-l
 
 exports[`collectClosedLoops is stable across every shipped example > fold-tray.rcam 1`] = `
 [
-  "ent-mtpn1wq8-81mra0,ent-mtpn1wq8-ow82oz,ent-mtpn1wq8-r8hwsz,ent-mtpn1wq8-zhyx4w",
-  "ent-mtpn1wq8-f19iv4",
+  "ent-fold-bottom,ent-fold-left,ent-fold-right,ent-fold-top",
+  "ent-net",
 ]
 `;
 
