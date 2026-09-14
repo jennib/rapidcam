@@ -25,6 +25,15 @@ exports[`collectClosedLoops is stable across every shipped example > bracket.rca
 ]
 `;
 
+exports[`collectClosedLoops is stable across every shipped example > clamped-toolplate.rcam 1`] = `
+[
+  "ent-clamp-left-clamp",
+  "ent-clamp-right-clamp",
+  "ent-plate",
+  "ent-pocket",
+]
+`;
+
 exports[`collectClosedLoops is stable across every shipped example > enclosure-lid.rcam 1`] = `
 [
   "ent-boss",

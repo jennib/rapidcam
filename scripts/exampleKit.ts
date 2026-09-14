@@ -178,3 +178,91 @@ export function reid<T extends { id: string }>(entity: T, id: string): T {
   Object.defineProperty(entity, "id", { value: id, writable: false, configurable: true });
   return entity;
 }
+
+/**
+ * Re-id everything a {@link runGenerator} call just minted, deterministically.
+ *
+ * A generated feature is the one case where a builder cannot choose its own ids:
+ * the point is to go through the REAL generator path — the same
+ * `runGenerator` the Insert dialog calls, so the example is a document the app
+ * would actually produce — and that path mints `feat-…`, `grp-…` and `ent-…`
+ * with `uniqueId`. Re-running the builder would then churn every one of them.
+ *
+ * Entities are named by their generator KEY where they have one (`Sketch.key()`),
+ * which is the id the generator itself considers stable across a parameter edit,
+ * and by emit index otherwise. Keying is what lets a regenerate pair old geometry
+ * with new, so an example whose keyed ids are meaningful survives a parameter
+ * edit with its CAM operations still pointing at the right shapes.
+ *
+ * Everything that refers to an id is rewritten with it: the group's member list,
+ * the feature's `keyIds` map, and any operation already built from the feature's
+ * suggested ops. Constraints and dimensions are rewritten too, so this is safe to
+ * call before or after they are added.
+ */
+export function reidGeneratedFeature(
+  doc: CADDocument,
+  result: { feature: { id: string; keyIds?: Record<string, string> }; group: { id: string; entityIds: string[] } },
+  prefix: string,
+  /**
+   * Layer ids present BEFORE the generator ran. A generator declaring a layer
+   * (`Sketch.layer()`) mints its id with `uniqueId` too, and that one is easy to
+   * miss: the geometry ids stop churning, the file looks stable, and every
+   * entity's `layerId` keeps moving. Passing the before-set is what makes the
+   * new layer identifiable without guessing from the shape of an id.
+   */
+  layersBefore?: ReadonlySet<string>,
+): void {
+  const { feature, group } = result;
+
+  if (layersBefore) {
+    for (const l of doc.layers) {
+      if (layersBefore.has(l.id)) continue;
+      const old = l.id;
+      l.id = `layer-${l.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+      for (const e of doc.entities) if (e.layerId === old) e.layerId = l.id;
+      if (doc.activeLayerId === old) doc.activeLayerId = l.id;
+    }
+  }
+  const keyOf = new Map<string, string>();
+  for (const [key, id] of Object.entries(feature.keyIds ?? {})) keyOf.set(id, key);
+
+  const rename = new Map<string, string>();
+  group.entityIds.forEach((old, i) => {
+    rename.set(old, `ent-${prefix}-${keyOf.get(old) ?? i}`);
+  });
+
+  for (const e of doc.entities) {
+    const next = rename.get(e.id);
+    if (next) reid(e, next);
+  }
+  group.entityIds = group.entityIds.map((id) => rename.get(id) ?? id);
+  if (feature.keyIds) {
+    feature.keyIds = Object.fromEntries(
+      Object.entries(feature.keyIds).map(([k, v]) => [k, rename.get(v) ?? v]),
+    );
+  }
+  for (const op of doc.operations) {
+    op.entityIds = op.entityIds.map((id) => rename.get(id) ?? id);
+  }
+  for (const c of doc.constraints) {
+    for (const p of c.points ?? []) p.entityId = rename.get(p.entityId) ?? p.entityId;
+    if (c.entities) c.entities = c.entities.map((id) => rename.get(id) ?? id);
+  }
+  for (const d of doc.dimensions) {
+    for (const p of d.points ?? []) p.entityId = rename.get(p.entityId) ?? p.entityId;
+    if (d.entities) d.entities = d.entities.map((id) => rename.get(id) ?? id);
+  }
+
+  // `runGenerator` pushes these very objects onto the document, so assigning
+  // here renames them in place — no lookup needed. `groupId` is re-pointed
+  // explicitly because it is a copy of the old string, not a reference.
+  const oldGroupId = group.id;
+  group.id = `grp-${prefix}`;
+  feature.id = `feat-${prefix}`;
+  for (const f of doc.features) {
+    if (f.groupId === oldGroupId) f.groupId = group.id;
+  }
+  for (const g of doc.groups) {
+    if (g.parentGroupId === oldGroupId) g.parentGroupId = group.id;
+  }
+}

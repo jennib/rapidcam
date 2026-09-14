@@ -11,6 +11,7 @@ import type { Example } from "./exampleKit";
 import { example as boltCircle } from "./build-bolt-circle";
 import { example as boxJointTabSlot } from "./build-box-joint-tab-slot";
 import { example as bracket } from "./build-bracket";
+import { example as clampedToolplate } from "./build-clamped-toolplate";
 import { example as laserCoaster } from "./build-laser-coaster";
 import { example as enclosureLid } from "./build-enclosure-lid";
 import { example as foldTray } from "./build-fold-tray";
@@ -29,6 +30,7 @@ export const EXAMPLES: Example[] = [
   boltCircle,
   boxJointTabSlot,
   bracket,
+  clampedToolplate,
   enclosureLid,
   foldTray,
   inlayCoaster,
