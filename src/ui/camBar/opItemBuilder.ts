@@ -149,6 +149,17 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   const item = document.createElement("div");
   item.className = "tp-op-item";
   item.draggable = true;
+  // Clicking a row draws that toolpath's cutter path on the canvas, and NOTHING
+  // said so: the row took no selected state, so clicking one changed nothing
+  // visible in the panel, and the feature was only findable by clicking a row
+  // for some other reason and noticing the drawing had changed. The class below
+  // gives the row the operation's own colour, which is the colour its path is
+  // drawn in — so the panel and the canvas say the same thing.
+  const isHighlighted = highlightedOpId === op.id;
+  item.classList.toggle("tp-op-highlighted", isHighlighted);
+  item.title = isHighlighted
+    ? "Showing this toolpath's path on the drawing — click again to hide it"
+    : "Click to show this toolpath's path on the drawing";
 
   item.addEventListener("dragstart", (e) => {
     dragState.srcIndex = index;

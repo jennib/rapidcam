@@ -1268,12 +1268,19 @@ button.cbtn.solve {
   border-color: var(--accent-dim);
 }
 
-/* The 3-D preview's orientation triad. Top-left, clear of Simulate (bottom
-   left), Reset View (bottom right) and the toolpath filter (top right). */
+/* The 3-D preview's orientation triad.
+   Top-right and BELOW the toolpath filter — where Fusion, SolidWorks and
+   Onshape all put a view gizmo, and the one corner of this pane with nothing
+   else in it.
+   It shipped at top-LEFT first, which is the busiest corner here: the Side A /
+   Side B toggle and the simulation's tool label both sit at 10,10, and both are
+   `display: none` most of the time. Verified against a single-sided job, the
+   triad looked fine; opened on a two-sided one it was underneath the side
+   toggle. e2e/preview-overlays.e2e.ts now measures the whole pane instead. */
 .webgl-axes {
   position: absolute;
-  top: 8px;
-  left: 8px;
+  top: 50px;
+  right: 10px;
   width: 52px;
   height: 52px;
   z-index: 10;
@@ -1344,10 +1351,17 @@ button.cbtn.solve {
   opacity: 0.85;
 }
 
-/* Corner label naming the cutter during a simulation. */
+/* Corner label naming the cutter during a simulation.
+   Below the Side A / Side B toggle rather than on top of it. Both were at
+   10,10, and both are showing at once exactly when it matters — simulating a
+   two-sided job — so the label covered the control that says which side you are
+   looking at. It had been that way since the side toggle landed; measuring the
+   whole pane for e2e/preview-overlays.e2e.ts is what surfaced it.
+   The pane now reads as two columns of chrome: side toggle then tool label down
+   the left, toolpath filter then orientation triad down the right. */
 .webgl-tool-label {
   position: absolute;
-  top: 10px;
+  top: 46px;
   left: 10px;
   z-index: 10;
   background: var(--panel);
@@ -1720,6 +1734,15 @@ button.cbtn.solve {
 .tp-op-item:hover {
   border-color: var(--accent-dim);
 }
+/* The row whose cutter path is currently drawn on the canvas. It takes the
+   operation's own colour (`--tp-color`, the same one the swatch and the path
+   use), so the panel and the drawing are visibly the same statement. Before
+   this the row took no selected state at all: clicking one changed nothing in
+   the panel, which is how a canvas full of toolpath went unfound. */
+.tp-op-item.tp-op-highlighted {
+  border-color: var(--tp-color, var(--accent));
+  box-shadow: inset 2px 0 0 var(--tp-color, var(--accent));
+}
 .tp-op-item.tp-dragging {
   opacity: 0.4;
 }
@@ -1959,6 +1982,60 @@ button.cbtn.solve {
   height: 1px;
   background: var(--border);
   margin: 4px 0;
+}
+
+/* A job SETTING in the toolpaths panel: its name, its current value, and a way
+   to change it. Two-sided machining is the one that lives here — it is stored
+   on the document and decides what Generate G-code produces, so it belongs with
+   the setup above the separator, not with the export actions below it, and it
+   has to show whether it is on. As a plain "Two-sided (flip)…" button it looked
+   identical on a job that was two-sided and one that was not. */
+.cam-setting-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel-2);
+  font-size: 12px;
+}
+.cam-setting-label {
+  flex: 0 0 auto;
+  color: var(--text);
+}
+.cam-setting-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+  text-align: right;
+}
+/* On. The accent is what the rest of the chrome uses for an active state. */
+.cam-setting-row.cam-setting-on {
+  border-color: var(--accent-dim);
+}
+.cam-setting-row.cam-setting-on .cam-setting-value {
+  color: var(--accent);
+  font-weight: 600;
+}
+.cam-setting-btn {
+  flex: 0 0 auto;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.cam-setting-btn:hover {
+  border-color: var(--accent);
+  color: #fff;
 }
 
 /* --- toolpath dialog --- */

@@ -24,6 +24,8 @@ import {
 import { openOpDialog } from "./camBar/dialog/opDialog";
 import { buildOpItem, buildReliefGroupItem } from "./camBar/opItemBuilder";
 import { findReliefPair } from "../cam/reliefOps";
+import { opFace } from "../cam/flip";
+import { formatLength } from "../core/units";
 
 export class CamBar {
   private content!: HTMLElement;
@@ -37,6 +39,8 @@ export class CamBar {
   private fromLayersBtn: HTMLButtonElement | null = null;
   private stitchBtn: HTMLButtonElement | null = null;
   private flipBtn: HTMLButtonElement | null = null;
+  private flipRow: HTMLElement | null = null;
+  private flipValueEl: HTMLElement | null = null;
   /** The three whose enabled state depends on there being a toolpath to act on. */
   private addBtn: HTMLButtonElement | null = null;
   private genBtn: HTMLButtonElement | null = null;
@@ -165,6 +169,9 @@ export class CamBar {
     this.content.appendChild(fromLayersBtn);
     this.fromLayersBtn = fromLayersBtn;
 
+    // Double-sided machining: a job setting, above the export separator.
+    if (this.onFlipPreview) this.buildFlipRow();
+
     const sep = document.createElement("div");
     sep.className = "cam-sep";
     this.content.appendChild(sep);
@@ -190,13 +197,22 @@ export class CamBar {
       void this.exportService.exportSelected(selectedIds);
     });
 
-    // Tile a design too big for the machine bed into per-tile files (Stitch).
+    // Tiling is an EXPORT, so it sits with the exports: it writes one file per
+    // tile and changes nothing about the document. Two-sided is a job SETTING —
+    // it is stored on the document, tags operations with a face, and decides
+    // what Generate G-code produces — so it sits above the separator with the
+    // rest of the setup (see `buildFlipRow`).
+    //
+    // They used to be two identical-looking buttons side by side underneath
+    // Generate and Send, which is what made them confusing: nothing said that
+    // one was a mode you turn on and the other was a thing that happens once.
     if (this.onStitchPreview) {
       const stitchBtn = document.createElement("button");
       stitchBtn.className = "cam-add-btn";
       stitchBtn.style.cssText = "width:100%;margin-top:6px;";
-      stitchBtn.textContent = "Tile for small machine…";
-      stitchBtn.title = "Split a design larger than the machine bed into per-tile G-code";
+      stitchBtn.textContent = "Export as tiles…";
+      stitchBtn.title =
+        "Split a design larger than the machine bed into one G-code file per tile";
       stitchBtn.addEventListener("click", () => {
         openStitchWorkflow(
           this.doc,
@@ -209,21 +225,6 @@ export class CamBar {
       this.stitchBtn = stitchBtn;
     }
 
-    // Double-sided (flip) machining: assign ops a face, bore registration pins,
-    // export a top + mirrored bottom program.
-    if (this.onFlipPreview) {
-      const flipBtn = document.createElement("button");
-      flipBtn.className = "cam-add-btn";
-      flipBtn.style.cssText = "width:100%;margin-top:6px;";
-      flipBtn.textContent = "Two-sided (flip)…";
-      flipBtn.title = "Set up double-sided machining with registration pins";
-      flipBtn.addEventListener("click", () => {
-        openFlipWorkflow(this.workflowContext, this.onFlipPreview);
-      });
-      this.content.appendChild(flipBtn);
-      this.flipBtn = flipBtn;
-    }
-
     // Last, not first: renderOps() also decides which machine-kind-specific
     // buttons are shown, so running it before they exist left every one of them
     // at its default visibility until the first document change happened to
@@ -231,7 +232,74 @@ export class CamBar {
     this.renderOps();
   }
 
+  /**
+   * The two-sided row: what the setting currently IS, and a way to change it.
+   *
+   * It was a button reading "Two-sided (flip)…" that looked exactly the same
+   * whether the job was two-sided or not. Opening the Flip Spacer Block example
+   * — a document whose whole point is the flip, with two operations badged for
+   * the bottom face and a Side A / Side B toggle in the 3-D preview — the one
+   * control named after the feature said nothing about it being on.
+   *
+   * A setting shows its value. The value here is worth stating in full, because
+   * the two facts that decide whether the flipped part lines up are the mirror
+   * axis and the registration method, and both are easy to set and forget.
+   */
+  private buildFlipRow(): void {
+    const row = document.createElement("div");
+    row.className = "cam-setting-row";
+
+    const label = document.createElement("span");
+    label.className = "cam-setting-label";
+    label.textContent = "Two-sided";
+
+    const value = document.createElement("span");
+    value.className = "cam-setting-value";
+
+    const btn = document.createElement("button");
+    btn.className = "cam-setting-btn";
+    btn.addEventListener("click", () => {
+      openFlipWorkflow(this.workflowContext, this.onFlipPreview);
+    });
+
+    row.append(label, value, btn);
+    this.content.appendChild(row);
+    this.flipRow = row;
+    this.flipValueEl = value;
+    this.flipBtn = btn;
+  }
+
+  /** Reflect `doc.flip` into the two-sided row. */
+  private refreshFlipRow(): void {
+    if (!this.flipValueEl || !this.flipBtn || !this.flipRow) return;
+    const flip = this.doc.flip;
+    this.flipRow.classList.toggle("cam-setting-on", !!flip);
+    if (!flip) {
+      this.flipValueEl.textContent = "Off";
+      this.flipBtn.textContent = "Set up…";
+      this.flipRow.title = "Cut both faces of the stock, flipping it between two programs";
+      return;
+    }
+    const bottom = this.doc.operations.filter((op) => opFace(op) === "bottom").length;
+    const axis = flip.axis === "h" ? "flip left–right" : "flip near–far";
+    const reg =
+      flip.registration === "pins"
+        ? `⌀${formatLength(flip.pinDiameter, this.doc.displayUnit)} pins`
+        : "no pins";
+    this.flipValueEl.textContent = `On · ${reg}`;
+    this.flipBtn.textContent = "Edit…";
+    // The count is the thing that catches a half-finished setup: two-sided is
+    // on, and nothing is assigned to the second side.
+    this.flipRow.title =
+      `Two-sided machining is on: ${axis}, ${reg}. ` +
+      (bottom === 0
+        ? "No toolpath is assigned to the bottom face yet, so only one program will be produced."
+        : // The verb agrees too: "1 toolpath cuts", "2 toolpaths cut".
+          `${bottom} toolpath${bottom === 1 ? " cuts" : "s cut"} the bottom face.`);
+  }
+
   private updateModeButtons(): void {
+    this.refreshFlipRow();
     // Both handlers below require a flat MILL, but this only hid them for a
     // rotary — so on a laser document "Tile" and "Two-sided" were visible,
     // enabled, and refused with a toast every time they were clicked. Match the
@@ -239,7 +307,7 @@ export class CamBar {
     // offered.
     const millOnly = this.doc.machineKind === "mill";
     if (this.stitchBtn) this.stitchBtn.style.display = millOnly ? "" : "none";
-    if (this.flipBtn) this.flipBtn.style.display = millOnly ? "" : "none";
+    if (this.flipRow) this.flipRow.style.display = millOnly ? "" : "none";
   }
 
   // --- list rendering --------------------------------------------------------
@@ -264,7 +332,12 @@ export class CamBar {
     const hasOps = this.doc.operations.length > 0;
     const why = "Add at least one toolpath first";
 
-    for (const btn of [this.genBtn, this.sendBtn, this.stitchBtn, this.flipBtn]) {
+    // Two-sided is NOT in this list. `openFlipWorkflow` has no op-count
+    // precondition — only a machine-kind one — and the order of work runs the
+    // other way: you cannot assign an operation to the bottom face until the
+    // job is two-sided, so requiring an operation first was backwards. Tiling
+    // does refuse an empty list (`openStitchWorkflow`), so it stays.
+    for (const btn of [this.genBtn, this.sendBtn, this.stitchBtn]) {
       if (!btn) continue;
       btn.disabled = !hasOps;
       // Restore the button's own explanation when it is usable again, rather

@@ -112,13 +112,24 @@ async function loadDoc(
   }, spec);
 }
 
-/** Whether a CAM-panel button matching `label` is on screen. */
+/**
+ * Whether a CAM-panel control matching `label` is on screen.
+ *
+ * Both the action buttons and the setting ROWS, because they are no longer
+ * the same shape: tiling is an export and stayed a button, while two-sided is
+ * a job setting and is now a row that shows whether it is on. Scoped to
+ * `button.cam-add-btn` alone this silently stopped covering two-sided.
+ */
 async function btnShown(page: Page, label: RegExp): Promise<boolean[]> {
   return page.evaluate((src) => {
     const re = new RegExp(src, "i");
-    return [...document.querySelectorAll<HTMLButtonElement>("button.cam-add-btn")]
-      .filter((b) => re.test(b.textContent ?? ""))
-      .map((b) => getComputedStyle(b).display !== "none");
+    const controls = [
+      ...document.querySelectorAll<HTMLElement>("button.cam-add-btn"),
+      ...document.querySelectorAll<HTMLElement>(".cam-setting-row"),
+    ];
+    return controls
+      .filter((el) => re.test(el.textContent ?? ""))
+      .map((el) => getComputedStyle(el).display !== "none");
   }, label.source);
 }
 
@@ -380,7 +391,7 @@ test("each machine kind offers only the actions that work on it", async ({ page 
 
   const survey = async () => ({
     fromLayers: await btnShown(page, /Toolpaths from Layers/),
-    tile: await btnShown(page, /Tile/),
+    tile: await btnShown(page, /as tiles/),
     twoSided: await btnShown(page, /Two-sided/),
     materialTest: await btnShown(page, /Material Test/),
     manageTools: await btnShown(page, /Manage Tools/),

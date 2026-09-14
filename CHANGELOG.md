@@ -23,7 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   contour, outside it, or on the line. The assigned geometry dims while the path
   is up, so the bright line is the cut.
 
-- **The 3-D preview has an orientation triad.** X, Y and Z in the top-left
+- **The 3-D preview has an orientation triad.** X, Y and Z in the top-right
   corner, turning with the view. The preview orbits freely and had nothing on it
   saying which way was which, which matters here more than in a modelling app —
   the thing being looked at is a piece of stock whose orientation on the bed is
@@ -56,6 +56,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   whose own chrome ate most of the box, so a white layer and a grey one both
   read as a grey square.
 
+- **Two-sided machining says whether it is on.** It was a button reading
+  "Two-sided (flip)…" that looked exactly the same on a two-sided job as on a
+  one-sided one — so the Flip Spacer Block example, whose whole point is the
+  flip, gave no sign of it from the control named after it. It is now a row
+  showing the registration method, with the number of toolpaths cutting the
+  second face in its tooltip (and a warning when that number is zero, which
+  silently produces one program instead of two).
+
+- **The two job buttons are sorted by what they are.** "Tile for small
+  machine…" and "Two-sided (flip)…" sat side by side below Generate and Send as
+  two identical buttons, but they are not the same kind of thing: tiling writes
+  one file per tile and changes nothing about the document, while two-sided is
+  stored on the document and decides what Generate G-code produces. Two-sided
+  has moved up with the setup; tiling stays with the exports and is now called
+  "Export as tiles…".
+
+- **A selected toolpath looks selected.** Clicking a toolpath row draws its
+  cutter path on the drawing, and nothing in the panel said so — the row took no
+  selected state at all, so the only way to find the feature was to click a row
+  for another reason and notice the canvas had changed. The row now takes the
+  operation's own colour, the one its path is drawn in.
+
 ### Fixed
 
 - **The unsaved-changes dot appeared for looking at things.** Clicking a
@@ -65,6 +87,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   identical to the one that was loaded still flagged as edited. The `●` beside
   the project name is the only thing that says whether Ctrl+S is needed, and a
   false one teaches you to ignore the true one.
+
+- **The 3-D preview's tool label covered the Side A / Side B toggle.** Both were
+  pinned to the same corner, and both are on screen at once in exactly one
+  situation — simulating a two-sided job, which is when knowing which side you
+  are looking at matters most. The pane's chrome now reads as two columns, and
+  a new check measures every overlay in it rather than trusting that one
+  arrangement looked right.
 
 - **A generated part snapped back to where it was inserted.** Insert a box, drag
   it where you want it, then change one of its parameters — and it jumped back
