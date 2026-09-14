@@ -9,15 +9,41 @@
  */
 import type { Example } from "./exampleKit";
 import { example as boltCircle } from "./build-bolt-circle";
+import { example as boxJointTabSlot } from "./build-box-joint-tab-slot";
 import { example as bracket } from "./build-bracket";
 import { example as laserCoaster } from "./build-laser-coaster";
 import { example as enclosureLid } from "./build-enclosure-lid";
 import { example as foldTray } from "./build-fold-tray";
+import { example as inlayCoaster } from "./build-inlay-coaster";
 import { example as keychainTag } from "./build-keychain-tag";
 import { camExample as mountingPlateCam, sketchExample as mountingPlate } from "./build-mounting-plate";
 import { example as parametricBox } from "./build-parametric-box";
+import { example as rcamLogo } from "./build-rcam-logo";
+import { example as reliefMedallion } from "./build-relief-medallion";
+import { example as rotarySpiralDowel } from "./build-rotary-spiral-dowel";
+import { example as surfacedSignBlank } from "./build-surfaced-sign-blank";
+import { example as tumblerWrap } from "./build-tumbler-wrap";
+import { example as vcarveSign } from "./build-vcarve-sign";
 
-export const EXAMPLES: Example[] = [boltCircle, bracket, enclosureLid, foldTray, laserCoaster, keychainTag, mountingPlate, mountingPlateCam, parametricBox];
+export const EXAMPLES: Example[] = [
+  boltCircle,
+  boxJointTabSlot,
+  bracket,
+  enclosureLid,
+  foldTray,
+  inlayCoaster,
+  laserCoaster,
+  keychainTag,
+  mountingPlate,
+  mountingPlateCam,
+  parametricBox,
+  rcamLogo,
+  reliefMedallion,
+  rotarySpiralDowel,
+  surfacedSignBlank,
+  tumblerWrap,
+  vcarveSign,
+];
 
 /**
  * Examples still authored as raw `.rcam` with no builder.
@@ -29,13 +55,4 @@ export const EXAMPLES: Example[] = [boltCircle, bracket, enclosureLid, foldTray,
  * every file in `examples/`, so converting one without striking it here fails,
  * and so does adding a new example that is neither.
  */
-export const NOT_YET_BUILT = [
-  "box-joint-tab-slot.rcam",
-  "inlay-coaster.rcam",
-  "rcam-logo.rcam",
-  "relief-medallion.rcam",
-  "rotary-spiral-dowel.rcam",
-  "surfaced-sign-blank.rcam",
-  "tumbler-wrap.rcam",
-  "vcarve-sign.rcam",
-];
+export const NOT_YET_BUILT: string[] = [];

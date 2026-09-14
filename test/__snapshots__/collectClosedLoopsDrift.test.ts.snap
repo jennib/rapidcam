@@ -15,7 +15,7 @@ exports[`collectClosedLoops is stable across every shipped example > bolt-circle
 
 exports[`collectClosedLoops is stable across every shipped example > box-joint-tab-slot.rcam 1`] = `
 [
-  "panel",
+  "ent-panel",
 ]
 `;
 
@@ -42,7 +42,7 @@ exports[`collectClosedLoops is stable across every shipped example > fold-tray.r
 
 exports[`collectClosedLoops is stable across every shipped example > inlay-coaster.rcam 1`] = `
 [
-  "ent-mtp3qb1j-kgfhf3",
+  "ent-coaster-blank",
 ]
 `;
 
@@ -91,9 +91,9 @@ exports[`collectClosedLoops is stable across every shipped example > parametric-
 
 exports[`collectClosedLoops is stable across every shipped example > rcam-logo.rcam 1`] = `
 [
-  "hub",
-  "nodeDot",
-  "ring",
+  "ent-hub",
+  "ent-node",
+  "ent-ring",
 ]
 `;
 
@@ -103,7 +103,7 @@ exports[`collectClosedLoops is stable across every shipped example > rotary-spir
 
 exports[`collectClosedLoops is stable across every shipped example > surfaced-sign-blank.rcam 1`] = `
 [
-  "ent-mtpn4rp3-rg6ywt",
+  "ent-sign-blank",
 ]
 `;
 
@@ -111,7 +111,7 @@ exports[`collectClosedLoops is stable across every shipped example > tumbler-wra
 
 exports[`collectClosedLoops is stable across every shipped example > vcarve-sign.rcam 1`] = `
 [
-  "ent1",
+  "ent-board",
 ]
 `;
 
