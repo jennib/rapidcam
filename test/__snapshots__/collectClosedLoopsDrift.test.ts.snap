@@ -55,9 +55,9 @@ exports[`collectClosedLoops is stable across every shipped example > keychain-ta
 
 exports[`collectClosedLoops is stable across every shipped example > laser-coaster.rcam 1`] = `
 [
-  "ent1",
-  "ent2",
-  "ent3",
+  "ent-coaster-edge",
+  "ent-ring-inner",
+  "ent-ring-outer",
 ]
 `;
 
