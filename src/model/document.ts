@@ -1601,11 +1601,14 @@ function hasNaNBounds(e: Entity): boolean {
 /**
  * Every entity id a feature or a pattern owns, as a set.
  *
- * The bulk form of {@link CADDocument.isControlledEntity}, for callers that
- * classify the whole document in one pass rather than asking per entity —
- * `computeEntityDofStatus` builds one of these for every solve. Same rule, one
- * place: the editor and the DOF badge disagreed for exactly as long as they each
- * had their own copy of it.
+ * Used by `computeEntityDofStatus` to decide which geometry is driven by
+ * something other than the constraint solver, and so should read as `defined`
+ * rather than loose — an inserted gear must not render blue for want of a
+ * constraint it was never going to have.
+ *
+ * Exported rather than inlined so that the rule has ONE statement. It is the
+ * kind of thing that grows a second copy the moment another caller needs it,
+ * and a table that exists twice is this repo's most reliable source of bugs.
  */
 export function controlledEntityIds(doc: {
   features: readonly FeatureInstance[];
@@ -2435,48 +2438,17 @@ export class CADDocument {
    * drag still follows, because that is the constraint doing its job; use the
    * `fixed` constraint when you mean "the solver may not move this".
    *
-   * Also false for geometry a feature or a pattern owns — see
-   * {@link isControlledEntity}. That geometry is regenerated from its
-   * parameters, so a hand-move is not a change the document can keep: it sticks
-   * until the next regenerate and is then discarded in silence. Refusing the
-   * gesture is the honest answer; the way to move a generated part is to edit
-   * the thing that generates it.
+   * Generated geometry IS movable, and deliberately so: placing an inserted part
+   * by dragging it is the natural gesture, and `e2e/insert-then-drag` exists to
+   * hold that. What makes it safe is `noteFeatureTranslation` in
+   * generators/index.ts, which records the move in the feature's own `offset` so
+   * a later regenerate rebuilds it where the user put it.
    */
   isMovable(e: Entity): boolean {
     if (e.locked) return false;
-    if (this.isControlledEntity(e.id)) return false;
     return !this.constraints.some((c) => c.type === "fixed" && c.entities.includes(e.id));
   }
 
-  /**
-   * Is this entity's geometry owned by a feature or a pattern — i.e. produced by
-   * something that will regenerate it from parameters?
-   *
-   * The single definition of "controlled", and it is single ON PURPOSE. The DOF
-   * analysis has always treated this geometry as `defined` rather than loose
-   * (correctly — a generator owns its output, so an inserted gear should not
-   * render blue for want of a constraint), while the editor let the very same
-   * geometry be dragged and nudged. Two answers to one question, from two copies
-   * of the rule. {@link isMovable} and `computeEntityDofStatus` now both come
-   * here, so they cannot disagree again.
-   *
-   * The pattern SOURCE is deliberately not controlled: it is geometry the user
-   * drew, and the pattern follows it rather than owning it.
-   *
-   * Ordered cheapest-first, and both collections are empty in most documents, so
-   * this costs two length checks on the common path — it is called per selected
-   * entity inside drag loops.
-   */
-  isControlledEntity(id: EntityId): boolean {
-    for (const f of this.features) {
-      const g = this.groups.find((gr) => gr.id === f.groupId);
-      if (g?.entityIds.includes(id)) return true;
-    }
-    for (const p of this.patterns) {
-      for (const inst of p.instanceIds) if (inst.includes(id)) return true;
-    }
-    return false;
-  }
 
   /**
    * Everything that must travel WITH a drag: entities tied to `moving` by a

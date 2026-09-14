@@ -39,7 +39,7 @@ import { measure } from "./core/longTasks";
 import { getPostFor } from "./core/prefs";
 import { singleBlockOf, translateBlock } from "./core/transform";
 import { dist, type Vec2 } from "./core/vec2";
-import { findFeatureForEntities, GENERATORS } from "./generators/index";
+import { findFeatureForEntities, GENERATORS, noteFeatureTranslation } from "./generators/index";
 import { SnapEngine, type SnapResult } from "./input/snapping";
 import { ProjectManager } from "./io/projectManager";
 import { consumeSharedDesign } from "./io/shareLink";
@@ -2194,22 +2194,6 @@ export class App {
       );
       return;
     }
-    // Generated geometry refuses to move, and has to SAY so. A feature owns its
-    // output and rebuilds it from parameters, so the nudge would be discarded at
-    // the next regenerate — but without this the keypress is simply swallowed,
-    // and a swallowed gesture reads as a broken app. The `dof` check above does
-    // not catch it: a feature's geometry is deliberately not counted as loose, so
-    // a document made entirely of it still reports dof > 0 from everything else.
-    //
-    // Placed before `pushHistory` on purpose, so a refused nudge does not leave
-    // an undo step that undoes nothing.
-    if (
-      this.doc.selected.every((e) => !this.doc.isMovable(e)) &&
-      this.doc.selected.some((e) => this.doc.isControlledEntity(e.id))
-    ) {
-      this.statusBar.flash("Generated geometry — edit the feature or pattern to move it");
-      return;
-    }
     if (firstPress) this.project.pushHistory();
     const before = selectionSnapPositions(this.doc);
     const block = singleBlockOf(this.doc.selected, this.doc);
@@ -2220,6 +2204,9 @@ export class App {
       const pins: PinMap = new Map();
       const moving = this.doc.selected.filter((e) => this.doc.isMovable(e));
       for (const e of moving) e.translate({ x: dx, y: dy });
+      // A nudge is a drag by another name here too: record it in the feature's
+      // offset so a later regenerate does not undo it.
+      noteFeatureTranslation(this.doc, moving, { x: dx, y: dy });
       // Same carry rule as a mouse drag — a nudge is a drag by another name.
       for (const e of this.doc.carriedBy(moving)) e.translate({ x: dx, y: dy });
       for (const e of this.doc.selected) {

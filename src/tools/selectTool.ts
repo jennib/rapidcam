@@ -35,6 +35,7 @@ import {
   type SnapPoint,
   TextEntity,
 } from "../model/entities";
+import { noteFeatureTranslation } from "../generators/index";
 import { constraintJacobianRankChange, type PinMap } from "../solver/solver";
 import { buildConstraintsFor } from "../ui/constraintBar";
 import { openTextDialog } from "../ui/textEditDialog";
@@ -669,6 +670,9 @@ export class SelectTool implements Tool {
           } else {
             const moving = ctx.doc.selected.filter((ent) => ctx.doc.isMovable(ent));
             for (const ent of moving) ent.translate(d);
+            // Keep a generated feature's own offset in step, so a parameter edit
+            // afterwards rebuilds it where it was dragged to.
+            noteFeatureTranslation(ctx.doc, moving, d);
             // Carry whatever is positionally constrained to the selection. A rigid
             // translation keeps those constraints satisfied, so the solver starts
             // with nothing to undo — without this it "satisfies" them by springing
@@ -956,21 +960,6 @@ export class SelectTool implements Tool {
 
     if (this.mode === "dragEntity" && this.dragResisted) {
       ctx.notify("Constraints resisted the move — double-click selects connected geometry");
-    }
-    // A drag that moved nothing because every selected entity is generated. Said
-    // at the END of the gesture, once, for the same reason the resisted-move
-    // message is: during the drag it would fire on every pointermove.
-    //
-    // Geometry a feature or pattern owns is rebuilt from parameters, so a
-    // hand-move is discarded at the next regenerate — refusing it is right, but
-    // a refusal nobody explains reads as an app that has stopped responding.
-    if (
-      (this.mode === "dragEntity" || this.mode === "dragScale" || this.mode === "dragRotate") &&
-      ctx.doc.selected.length > 0 &&
-      ctx.doc.selected.every((e) => !ctx.doc.isMovable(e)) &&
-      ctx.doc.selected.some((e) => ctx.doc.isControlledEntity(e.id))
-    ) {
-      ctx.notify("Generated geometry — edit the feature or pattern to move it");
     }
 
     this.mode = "idle";
