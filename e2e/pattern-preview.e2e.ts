@@ -28,20 +28,35 @@ const PITCH = 120;
 const CLEAR_MARGIN = 1000;
 
 /**
- * Resolve after the app has had two clear animation frames to repaint.
+ * Resolve once the canvas has finished changing on its own.
+ *
+ * Two parts, both learned the hard way.
  *
  * The renderer is rAF-scheduled, so reading the canvas straight after typing
  * can sample the frame BEFORE the redraw. Standalone that is almost always
  * invisible; under a loaded two-worker run it is not, which is how a green
  * spec failed only in the full suite.
+ *
+ * And the canvas now draws every toolpath's cutter path, posted in a worker on
+ * a debounce. The generator this spec inserts SUGGESTS TOOLPATHS, so a second
+ * after Apply the canvas gains lines that were not in the baseline — and the
+ * hash comparison read that as "the ghost never cleared after Cancel". Waiting
+ * for the paths to land is the honest fix: the canvas really does have an
+ * asynchronous part, and a measurement taken across it is measuring the clock.
  */
 async function settle(page: any): Promise<void> {
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
-  );
+  await page.evaluate(async () => {
+    const doc = (window as any).__app.doc;
+    const deadline = performance.now() + 4000;
+    // Bounded: an op whose generator throws never produces a path, and this
+    // must not hang the spec on it.
+    while (doc.toolpathBackplots.length !== doc.operations.length && performance.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  });
 }
 
 const shot = async (page: any): Promise<string> => {
@@ -228,9 +243,7 @@ test("editing a pattern previews the new layout IN PLACE OF the old copies", asy
   // All three copies are committed by now, so plain doc bounds cover them.
   await fitView(page);
   const committedInk = await settledInk(page);
-  const entitiesCommitted = await page.evaluate(
-    () => (window as any).__app.doc.entities.length,
-  );
+  const entitiesCommitted = await page.evaluate(() => (window as any).__app.doc.entities.length);
 
   // Re-open it — the dialog must recognise the existing pattern — and wind the
   // count DOWN.
