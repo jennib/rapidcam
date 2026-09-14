@@ -36,11 +36,21 @@ jobs:
     # run is on an identical tree, because a squash of an up-to-date branch
     # produces the same files the PR just tested.
     #
-    # It is the expensive half by a wide margin. Measured 2026-09-14:
-    # E2E 5m06s against Type check & build 2m17s, so this roughly halves what a
-    # merged PR costs. That mattered: a night of 20 PRs ran the account out of
-    # Actions minutes, which fails jobs before their first step and takes the
-    # format-mirror publish down with it.
+    # It is the expensive half by a wide margin. Measured 2026-09-14, with
+    # GitHub billing each job rounded up to the minute:
+    #
+    #             PR run            main run          total
+    #   before    3 + 6 = 9         3 + 6 = 9         18
+    #   after     3 + 6 = 9         4 (typecheck)      13
+    #
+    # So about 28%, not the "halves it" this comment claimed on the day — main
+    # still runs the typecheck, which that figure forgot. Corrected once the
+    # post-change main run had actually been measured, which is the only way the
+    # number should ever have been written.
+    #
+    # That it mattered at all: a night of 20 PRs ran the account out of Actions
+    # minutes, which fails jobs before their first step and takes the
+    # format-mirror publish down with it. The bigger lever is fewer, larger PRs.
     #
     # The trade, stated plainly: main itself no longer gets an end-to-end run.
     # What still protects it is that nothing reaches main except through a PR
