@@ -16,7 +16,7 @@ import {
 import { GENERATORS } from "../generators/index";
 import { findBinding } from "../model/bindings";
 import { enterBlockEdit, finishBlockEdit } from "../model/blockLibrary";
-import type { Constraint, ConstraintType, PointRef } from "../model/constraints";
+import { CONSTRAINT_LABELS, type Constraint, type PointRef } from "../model/constraints";
 import { type Dimension, type DimensionType, makeDimension } from "../model/dimensions";
 import {
   builtinContext,
@@ -79,26 +79,6 @@ export function varPickerEntries(
   return entries;
 }
 
-const CON_LABELS: Record<ConstraintType, string> = {
-  coincident: "Coincident",
-  horizontal: "Horizontal",
-  vertical: "Vertical",
-  parallel: "Parallel",
-  perpendicular: "Perpendicular",
-  equal: "Equal",
-  concentric: "Concentric",
-  pointOnLine: "Point on Line",
-  tangent: "Tangent",
-  pointOnArc: "Point on Arc",
-  pointOnCircle: "Point on Circle",
-  symmetric: "Symmetric",
-  collinear: "Collinear",
-  midpoint: "Midpoint",
-  angle: "Angle",
-  fixedPoint: "Fixed Point",
-  center: "Center",
-  fixed: "Fixed",
-};
 
 /**
  * Reached only if some `EntityType` has no geometry panel.
@@ -665,7 +645,7 @@ export class PropertiesBar {
     val.type = "text";
     val.disabled = true;
     val.style.flex = "1";
-    val.value = CON_LABELS[con.type] ?? con.type;
+    val.value = CONSTRAINT_LABELS[con.type] ?? con.type;
     typeRow.append(lbl, val);
     sec.appendChild(typeRow);
 
