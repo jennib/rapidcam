@@ -70,7 +70,10 @@ describe("icon semantics", () => {
     // The big one is the circle; the small one is the point marker.
     const [circle, ring] = cs[0].r > cs[1].r ? [cs[0], cs[1]] : [cs[1], cs[0]];
     const d = Math.hypot(ring.cx - circle.cx, ring.cy - circle.cy);
-    expect(Math.abs(d - circle.r), `point is ${d.toFixed(2)} from centre, r=${circle.r}`).toBeLessThan(0.3);
+    expect(
+      Math.abs(d - circle.r),
+      `point is ${d.toFixed(2)} from centre, r=${circle.r}`,
+    ).toBeLessThan(0.3);
   });
 
   it("draws point-on-arc's point on the arc", () => {
@@ -150,6 +153,133 @@ describe("icon semantics", () => {
   });
 
   /**
+   * Tangent draws something that actually touches.
+   *
+   * It was a circle with a vertical line down its right side — the SolidWorks
+   * arrangement, and at 20px a lowercase "d". The line is horizontal and full
+   * width now, with the circle resting on it, so the contact point is the
+   * bottom of the circle where the eye goes rather than its rightmost extreme,
+   * which is the hardest place on a circle to see a touch.
+   *
+   * Whatever the arrangement, the two have to MEET: a tangent icon whose line
+   * misses the circle, or cuts it, is the same class of defect as
+   * `pointOnArc`'s point floating clear of its arc. One of the drafts for this
+   * cut the circle by 1.8 units and looked, correctly, like a lasso.
+   */
+  it("draws tangent's line touching its circle, at exactly one point", () => {
+    const svg = CONSTRAINT_ICONS.tangent;
+    const c = circles(svg)[0];
+    const m = /<path d="M([-\d.]+) ([-\d.]+)h([-\d.]+)"/.exec(svg);
+    expect(m, `no horizontal line in tangent: ${svg}`).not.toBeNull();
+    const lineY = Number(m![2]);
+    const x0 = Number(m![1]);
+    const x1 = x0 + Number(m![3]);
+    // Touching: the centre is exactly r from the line.
+    expect(
+      Math.abs(Math.abs(c.cy - lineY) - c.r),
+      "the line does not touch the circle",
+    ).toBeLessThan(0.05);
+    // ...and the contact point is ON the drawn segment, not past its end.
+    expect(c.cx).toBeGreaterThan(x0);
+    expect(c.cx).toBeLessThan(x1);
+    // The line has to read as a line, not as a stem: wider than the circle.
+    expect(x1 - x0).toBeGreaterThan(c.r * 2 * 1.5);
+    expect(svg, "the vertical line is what made it a 'd'").not.toMatch(/v1[0-9]/);
+  });
+
+  /**
+   * Perpendicular draws the right-angle tick, which is the whole difference
+   * between "these two meet" and "these two meet SQUARE". Without it the icon
+   * is a plain corner, and read as an "L".
+   */
+  it("draws perpendicular's right-angle tick, in the corner", () => {
+    const svg = CONSTRAINT_ICONS.perpendicular;
+    const arms = /<path d="M([-\d.]+) ([-\d.]+)v([-\d.]+)h([-\d.]+)"/.exec(svg);
+    expect(arms, `no corner in perpendicular: ${svg}`).not.toBeNull();
+    const cornerX = Number(arms![1]);
+    const cornerY = Number(arms![2]) + Number(arms![3]);
+
+    const tick = /<path d="M([-\d.]+) ([-\d.]+)h([-\d.]+)v([-\d.]+)"/.exec(svg);
+    expect(tick, `no right-angle tick in perpendicular: ${svg}`).not.toBeNull();
+    const tx = Number(tick![1]);
+    const ty = Number(tick![2]);
+    const size = Number(tick![3]);
+    // It starts on the vertical arm and closes back onto the horizontal one.
+    expect(tx).toBe(cornerX);
+    expect(ty + Number(tick![4])).toBeCloseTo(cornerY, 5);
+    expect(size, "the tick is bigger than the corner it marks").toBeLessThan(6);
+  });
+
+  /**
+   * Collinear draws two SEGMENTS on one line — the convention, and also, as two
+   * equal dashes, a hyphen pair. Unequal lengths and marked endpoints are what
+   * make them read as line entities; the one thing that must never drift is the
+   * claim itself, which is that they are collinear.
+   */
+  it("draws collinear's segments on one line, unequal, with their ends marked", () => {
+    const svg = CONSTRAINT_ICONS.collinear;
+    const segs = [...svg.matchAll(/<path d="M([-\d.]+) ([-\d.]+)h([-\d.]+)"/g)].map((m) => ({
+      x: Number(m[1]),
+      y: Number(m[2]),
+      len: Number(m[3]),
+    }));
+    expect(segs.length, "collinear should draw two segments").toBe(2);
+    expect(segs[0].y, "the two segments are not on the same line").toBe(segs[1].y);
+    expect(segs[0].len, "two equal dashes read as a hyphen pair").not.toBe(segs[1].len);
+    // A gap between them, or they are one segment drawn twice.
+    expect(segs[1].x).toBeGreaterThan(segs[0].x + segs[0].len);
+
+    const dots = circles(svg);
+    expect(dots.length, "each segment's ends should be marked").toBe(4);
+    const xs = dots.map((d) => d.cx).sort((a, b) => a - b);
+    expect(xs).toEqual(
+      [segs[0].x, segs[0].x + segs[0].len, segs[1].x, segs[1].x + segs[1].len].sort(
+        (a, b) => a - b,
+      ),
+    );
+    for (const d of dots) expect(d.cy, "a dot is off the line").toBe(segs[0].y);
+  });
+
+  /**
+   * A bezier's handles point at its control points. Drawing a handle anywhere
+   * else is a picture of a curve that does not exist — and the handles are the
+   * only thing separating this icon from the Spline tool's.
+   */
+  it("draws the bezier tool's handles along its own control points", () => {
+    const svg = ICONS.bezier;
+    const cubic =
+      /<path d="M([-\d.]+) ([-\d.]+) C([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(
+        svg,
+      );
+    expect(cubic, `no cubic in the bezier icon: ${svg}`).not.toBeNull();
+    const [p0, c1, c2, p1] = [
+      { x: +cubic![1], y: +cubic![2] },
+      { x: +cubic![3], y: +cubic![4] },
+      { x: +cubic![5], y: +cubic![6] },
+      { x: +cubic![7], y: +cubic![8] },
+    ];
+    const lines = [
+      ...svg.matchAll(/<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/g),
+    ].map((m) => [
+      { x: +m[1], y: +m[2] },
+      { x: +m[3], y: +m[4] },
+    ]);
+    expect(lines.length, "a cubic has two handles").toBe(2);
+    const joins = lines.map(([a, b]) => `${a.x},${a.y}->${b.x},${b.y}`).sort();
+    expect(joins).toEqual(
+      [`${p0.x},${p0.y}->${c1.x},${c1.y}`, `${p1.x},${p1.y}->${c2.x},${c2.y}`].sort(),
+    );
+    // Short handles. The old ones were fourteen units of near-vertical line at
+    // each end, which with the curve between them came out as a slanted "H".
+    for (const [a, b] of lines) {
+      expect(
+        Math.hypot(b.x - a.x, b.y - a.y),
+        "a handle long enough to read as a stem",
+      ).toBeLessThan(9);
+    }
+  });
+
+  /**
    * A dash that carries meaning stays a dash.
    *
    * `icons.ts` said Trim drew "the middle dashed to indicate removal". It drew
@@ -226,4 +356,3 @@ function arcCentres(a: {
     { x: mx - ux * h, y: my - uy * h },
   ];
 }
-

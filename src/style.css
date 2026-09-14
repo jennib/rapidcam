@@ -1883,6 +1883,7 @@ button.cbtn.solve {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  margin-right: auto;
 }
 
 .tp-icon-btn {
@@ -1913,15 +1914,25 @@ button.cbtn.solve {
   background: #7c3aed;
   color: #fff;
 }
+/* A relief pass. TWO lines, not one: on a single row the tool label was the
+   flexible element between a stage name, a run time and two buttons, and it
+   lost — measured at 16 of the 109 pixels its text needed, rendering as "T…".
+   The ordinary card went two-row for the same reason. */
 .tp-op-group-child {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
   /* indent under the badge/handle so the passes read as children of the job */
   padding: 3px 2px 3px 18px;
   font-size: 11px;
   color: var(--text-dim);
+}
+.tp-op-group-child-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 .tp-op-group-child + .tp-op-group-child {
   border-top: 1px solid var(--text-dim);
@@ -1945,7 +1956,9 @@ button.cbtn.solve {
   color: var(--text);
 }
 .tp-op-group-tool {
-  flex: 1 1 auto;
+  /* Its own line now, so it gets the card's width rather than what is left of
+     it. Still clipped rather than wrapped: a tool line that reflows changes the
+     card's height as you edit, and the title attribute carries the full text. */
   min-width: 0;
   font-family: var(--mono);
   white-space: nowrap;
@@ -2609,7 +2622,11 @@ button.cbtn.solve {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
-  width: 680px;
+  /* Wide enough for the examples to be a GALLERY. At 680px the card used 63%
+     of a 1476px window and its examples column was 275px — two narrow columns
+     showing ONE of twenty-one examples, beside a Quick Start column holding two
+     buttons and a lot of nothing. Measured after: 9 of 21. */
+  width: 1040px;
   max-width: 90%;
   margin: auto; /* centres in the backdrop when it fits; scrolls when not */
   box-shadow:
@@ -3003,7 +3020,9 @@ button.btn.btn-primary:hover:not(:disabled) {
 }
 .welcome-content {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
+  /* Examples get the room, not Quick Start. It was 1.2fr 1fr the other way
+     round, which gave the widest column to two buttons. */
+  grid-template-columns: minmax(220px, 0.7fr) 2.4fr;
   gap: 24px;
   animation: welcomeRise 0.35s ease-out both;
   animation-delay: 0.12s;
@@ -3222,13 +3241,18 @@ button.btn.btn-primary:hover:not(:disabled) {
 
 .welcome-example-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* As many columns as fit, rather than always two: four on a desktop window,
+     three at 1040px, and it degrades to fewer on its own. */
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   grid-auto-rows: min-content;
   align-items: start;
   gap: 8px;
   /* The tallest block on the card — cap it against the viewport so the card
-     itself fits on short laptops instead of pushing past the screen. */
-  max-height: min(300px, calc(30 * var(--vh)));
+     itself fits on short laptops instead of pushing past the screen. Measured
+     at three window sizes with the wider card: 1500x950 shows 9 examples,
+     1280x800 shows 5, and 1040x660 (just above the mobile cutoff) shows 4,
+     none of them overflowing the backdrop or clipping a card. */
+  max-height: min(600px, calc(58 * var(--vh)));
   overflow-y: auto;
 }
 

@@ -24,6 +24,7 @@ import { promptDialog } from "../modal";
 import { toast } from "../toast";
 import type { CADDocument } from "../../model/document";
 import { getBeamLayer } from "./dialog/dialogDom";
+import { opColor as paletteColor } from "./opColors";
 import { type OpEstimateManager, setEstimateLabel } from "./opEstimateManager";
 
 /**
@@ -53,17 +54,6 @@ const OP_BADGE: Record<CAMOpType, string> = {
   face: "FCE",
 };
 
-export const TP_PALETTE = [
-  "#4aa3ff",
-  "#f59e42",
-  "#4cdc9a",
-  "#e05a9f",
-  "#b97cf5",
-  "#f5e04c",
-  "#5ad8e0",
-  "#f55a5a",
-];
-
 export interface OpItemCallbacks {
   onHighlightOp: (id: string | null) => void;
   onToggleSelectOp: (id: string, selected: boolean) => void;
@@ -72,6 +62,8 @@ export interface OpItemCallbacks {
   /** Delete several operations in one history step (a relief job's two passes). */
   onDeleteOps: (ops: CAMOperation[]) => void;
   onExportOp: (op: CAMOperation, index: number) => void;
+  /** Export several operations into ONE program — a relief job's two passes. */
+  onExportOps: (ops: CAMOperation[], name: string) => void;
   onReorderOps: (
     srcIndex: number,
     srcCount: number,
@@ -206,7 +198,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     onHighlightOp(highlightedOpId === op.id ? null : op.id);
   });
 
-  const opColor = TP_PALETTE[index % TP_PALETTE.length];
+  const opColor = paletteColor(doc, op.id);
   item.style.setProperty("--tp-color", opColor);
 
   // Two-row card: identity on top (checkbox · handle · swatch · badge · name),
@@ -387,11 +379,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   const dlBtn = document.createElement("button");
   dlBtn.className = "tp-icon-btn";
   dlBtn.title = "Export this toolpath";
-  dlBtn.innerHTML =
-    `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">` +
-    `<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>` +
-    `<polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>` +
-    `</svg>`;
+  dlBtn.innerHTML = ICON_DOWNLOAD;
   dlBtn.addEventListener("click", () => onExportOp(op, index));
 
   const editBtn = document.createElement("button");
@@ -477,6 +465,12 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   return item;
 }
 
+/** The same download glyph the ordinary card's export button draws inline. */
+const ICON_DOWNLOAD =
+  `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">` +
+  `<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>` +
+  `<polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>` +
+  `</svg>`;
 const ICON_EDIT =
   `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">` +
   `<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>` +
@@ -503,20 +497,23 @@ export function buildReliefGroupItem(
   const {
     doc,
     opsList,
+    selectedOpIds,
     highlightedOpId,
     dragState,
     estimateManager,
     onHighlightOp,
+    onToggleSelectOp,
     onEditOp,
     onDeleteOp,
     onDeleteOps,
+    onExportOps,
     onReorderOps,
   } = ctx;
 
   const item = document.createElement("div");
   item.className = "tp-op-item tp-op-group";
   item.draggable = true;
-  item.style.setProperty("--tp-color", TP_PALETTE[index % TP_PALETTE.length]);
+  item.style.setProperty("--tp-color", paletteColor(doc, finish.id));
 
   item.addEventListener("dragstart", (e) => {
     dragState.srcIndex = index;
@@ -558,14 +555,40 @@ export function buildReliefGroupItem(
     onReorderOps(src, dragState.srcCount, index, 2, insertBefore);
   });
 
-  // Header: the whole job, with a single edit and a delete-both.
+  // Header: the whole job.
+  //
+  // It carries what every other card's header carries — a select checkbox, a
+  // colour swatch, an export button — because the relief card is the only one
+  // that did not, and each omission cost a real capability. Without the
+  // checkbox a relief job could not join a combined export at all; without the
+  // export button it could not be written to a file from the list; without the
+  // swatch it was the one job whose colour you had to find by clicking it.
   const header = document.createElement("div");
   header.className = "tp-op-top";
+
+  // One checkbox for two operations. A relief is roughing AND finishing — a
+  // program with only the finish cuts full-depth into un-roughed stock — so
+  // this selects the pair or neither, never half a job.
+  const sel = document.createElement("input");
+  sel.type = "checkbox";
+  sel.className = "tp-select";
+  sel.title = "Select for combined export (both passes)";
+  sel.checked = selectedOpIds.has(rough.id) && selectedOpIds.has(finish.id);
+  sel.addEventListener("click", (e) => e.stopPropagation());
+  sel.addEventListener("change", () => {
+    onToggleSelectOp(rough.id, sel.checked);
+    onToggleSelectOp(finish.id, sel.checked);
+  });
+  header.appendChild(sel);
+
   const handle = document.createElement("span");
   handle.className = "tp-drag-handle";
   handle.textContent = "⠿";
   handle.title = "Drag to reorder";
   header.appendChild(handle);
+  const swatch = document.createElement("span");
+  swatch.className = "tp-color-swatch";
+  header.appendChild(swatch);
   const badge = document.createElement("span");
   badge.className = "tp-badge tp-badge-relief";
   badge.textContent = "3D";
@@ -577,6 +600,11 @@ export function buildReliefGroupItem(
   header.appendChild(nameEl);
   const actions = document.createElement("div");
   actions.className = "tp-op-actions";
+  actions.appendChild(
+    iconButton("Export this relief job (both passes)", ICON_DOWNLOAD, () =>
+      onExportOps([rough, finish], `op${index + 1}-${finish.name}`),
+    ),
+  );
   actions.appendChild(iconButton("Edit", ICON_EDIT, () => onEditOp(finish)));
   actions.appendChild(
     iconButton("Delete both passes", ICON_DELETE, () => onDeleteOps([rough, finish])),
@@ -584,46 +612,74 @@ export function buildReliefGroupItem(
   header.appendChild(actions);
   item.appendChild(header);
 
-  item.appendChild(passRow("Roughing", rough, true));
-  item.appendChild(passRow("Finishing", finish, false));
+  item.appendChild(passRow("Roughing", rough));
+  item.appendChild(passRow("Finishing", finish));
 
   return item;
 
-  function passRow(stage: string, op: CAMOperation, canDelete: boolean): HTMLElement {
+  /**
+   * One pass of the job.
+   *
+   * Two lines, not one. On a single line the tool label was the flexible
+   * element between a fixed stage name, a run time and two buttons, and it lost
+   * — measured in the running panel at 225px wide, it had 16 of the 109 pixels
+   * its text needed and rendered as "T…". The ordinary card went two-row for
+   * exactly this reason; so does this.
+   *
+   * Both passes carry the same actions. Roughing could be deleted on its own
+   * and finishing could not, which read as a rule about reliefs and was really
+   * just an omission: deleting the finish leaves a roughing operation, which is
+   * a legitimate job on its own and which the list already knows how to draw.
+   */
+  function passRow(stage: string, op: CAMOperation): HTMLElement {
     const row = document.createElement("div");
     row.className = "tp-op-group-child";
-    // Which PASS is showing its path. `tp-op-active` marks the group card as a
-    // whole (CamBar.renderOps), which cannot say which of the two passes was
-    // clicked — and they have different tools, depths and run times. Same class
-    // name, one level down, so the panel has one vocabulary for "this is the
-    // one on the canvas".
+    // Each pass in its OWN colour — they are two operations with two cutter
+    // paths on the canvas, and the inset bar has to agree with the path it is
+    // about. The card's own `--tp-color` is the finishing pass's.
+    row.style.setProperty("--tp-color", paletteColor(doc, op.id));
+    // Which PASS is in front. `tp-op-active` marks the group card as a whole
+    // (CamBar.renderOps), which cannot say which of the two passes was clicked
+    // — and they have different tools, depths and run times. Same class name,
+    // one level down, so the panel has one vocabulary for "this is the one in
+    // front".
     const rowHighlighted = highlightedOpId === op.id;
     row.classList.toggle("tp-op-active", rowHighlighted);
     row.title = rowHighlighted
-      ? "Showing this pass's path on the drawing — click again to hide it"
-      : "Click to show this pass's path on the drawing";
+      ? "This pass's cutter path is brought forward on the drawing — click again to let it back into the set"
+      : "Click to bring this pass's cutter path forward on the drawing";
     row.addEventListener("click", (e) => {
       if ((e.target as HTMLElement).closest(".tp-icon-btn")) return;
       onHighlightOp(highlightedOpId === op.id ? null : op.id);
     });
+
+    const top = document.createElement("div");
+    top.className = "tp-op-group-child-top";
     const stageEl = document.createElement("span");
     stageEl.className = "tp-op-group-stage";
     stageEl.textContent = stage;
-    row.appendChild(stageEl);
-    const tool = document.createElement("span");
-    tool.className = "tp-op-group-tool";
-    tool.textContent = `T${op.toolNumber} ⌀${formatLength(op.diameter, doc.displayUnit)} ${toolLabelOf(op)}`;
-    row.appendChild(tool);
+    top.appendChild(stageEl);
     const est = document.createElement("span");
     est.className = "tp-op-group-est";
     const cached = estimateManager.getCached(op);
     setEstimateLabel(est, cached !== undefined ? `~${formatDuration(cached)}` : "…");
     est.title = "Estimated run time (constant-feed ballpark; excludes accel/dwell).";
     estimateManager.registerElement(op.id, est);
-    row.appendChild(est);
-    row.appendChild(iconButton("Edit", ICON_EDIT, () => onEditOp(op)));
-    if (canDelete)
-      row.appendChild(iconButton("Delete roughing pass", ICON_DELETE, () => onDeleteOp(rough)));
+    top.appendChild(est);
+    const rowActions = document.createElement("div");
+    rowActions.className = "tp-op-actions";
+    rowActions.appendChild(iconButton("Edit", ICON_EDIT, () => onEditOp(op)));
+    rowActions.appendChild(
+      iconButton(`Delete ${stage.toLowerCase()} pass`, ICON_DELETE, () => onDeleteOp(op)),
+    );
+    top.appendChild(rowActions);
+    row.appendChild(top);
+
+    const tool = document.createElement("span");
+    tool.className = "tp-op-group-tool";
+    tool.textContent = `T${op.toolNumber} ⌀${formatLength(op.diameter, doc.displayUnit)} ${toolLabelOf(op)}`;
+    tool.title = tool.textContent;
+    row.appendChild(tool);
     return row;
   }
 

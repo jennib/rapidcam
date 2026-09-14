@@ -34,6 +34,48 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **A toolpath keeps its colour when you reorder the list.** Colours came from
+  each operation's position, so dragging a toolpath to change cut order
+  re-coloured every toolpath in the document — the swatch you were following,
+  the row you had selected, and the cutter path on the drawing. A colour now
+  belongs to the operation; deleting one frees its colour for the next one you
+  add.
+
+- **Two toolpath colours were already the interface's.** The first toolpath in
+  every document was drawn in `#4aa3ff`, which is exactly the accent blue the
+  interface uses for "this is active" — and eight-tenths of a shade from the
+  blue that means "this geometry can still move". The eighth was the danger red,
+  to within a distance no one could see. Both are replaced, and every entry's
+  distance from the rest of the palette is now measured and pinned. The closest
+  one left is the seventh, a hair from the dimension teal.
+
+- **The relief card is a toolpath card like any other.** It had no select
+  checkbox, so a relief job could not join a combined export at all, and no
+  export button, so it could not be written to a file from the list either. It
+  had no colour swatch. Its three rows offered three different sets of actions —
+  the finishing pass could not be deleted on its own, which read as a rule about
+  reliefs and was an omission. And its tool line had 16 of the 109 pixels its
+  text needed, so it read "T…". All four are fixed; the passes are two lines
+  each now, the way every other card already was, and each pass carries its own
+  colour because each draws its own cutter path.
+
+- **The welcome screen shows its examples.** Twenty-one examples in a box two
+  columns wide, of which exactly ONE was fully on screen at a normal desktop
+  size — next to a Quick Start column that had the wider half of the card for
+  two buttons. The card is wider, the examples take the space, and the grid
+  fills as many columns as fit: nine visible at 1440×900, four at the smallest
+  window the app will open in.
+
+- **Four more icons that read as letters.** Tangent was a circle with a vertical
+  line down its side — the convention, and also a lowercase "d"; it is a circle
+  resting on a line now, touching where the eye actually looks. Perpendicular
+  was a bare corner, an "L", and now carries the right-angle tick that is the
+  whole difference between "these meet" and "these meet square". Collinear was
+  two equal dashes, which is a hyphen pair; the segments are unequal with their
+  ends marked. The Bezier tool's two fourteen-unit near-vertical handles made a
+  slanted "H" — they are short and horizontal now, along the curve's own
+  tangents, which is where a handle actually points.
+
 - **Interface icons that drew the wrong thing.** Point on arc drew its point
   five units clear of the arc it was supposedly on — and read as a head and
   shoulders. Trim was a plain `+`, the same shape as the Point tool's crosshair,

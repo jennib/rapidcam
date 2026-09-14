@@ -45,7 +45,7 @@ import {
   isRotary,
   resolveOrigin,
 } from "../../model/document";
-import { TP_PALETTE } from "./opItemBuilder";
+import { opColor } from "./opColors";
 import { opPathKey } from "./opProgramKey";
 
 /** The worker-shaped backplotter; injectable so the manager is unit-testable. */
@@ -117,13 +117,13 @@ export class CamBackplotManager {
     const next: BackplotLayer[] = [];
     const liveKeys = new Set<string>();
     if (this.drawable()) {
-      this.doc.operations.forEach((op, i) => {
+      for (const op of this.doc.operations) {
         const key = opPathKey(this.doc, op, optsJson);
         liveKeys.add(key);
         const segments = this.cache.get(key);
-        if (!segments || segments.length === 0) return;
-        next.push({ opId: op.id, color: TP_PALETTE[i % TP_PALETTE.length], segments });
-      });
+        if (!segments || segments.length === 0) continue;
+        next.push({ opId: op.id, color: opColor(this.doc, op.id), segments });
+      }
     }
 
     // Keep the cache the size of the document, not the size of the session. A
