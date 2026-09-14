@@ -27,16 +27,16 @@ exports[`collectClosedLoops is stable across every shipped example > bracket.rca
 
 exports[`collectClosedLoops is stable across every shipped example > enclosure-lid.rcam 1`] = `
 [
-  "ent1",
-  "ent2",
-  "ent3",
+  "ent-boss",
+  "ent-lid",
+  "ent-recess",
 ]
 `;
 
 exports[`collectClosedLoops is stable across every shipped example > fold-tray.rcam 1`] = `
 [
-  "ent-mtpn1wq8-81mra0,ent-mtpn1wq8-ow82oz,ent-mtpn1wq8-r8hwsz,ent-mtpn1wq8-zhyx4w",
-  "ent-mtpn1wq8-f19iv4",
+  "ent-fold-bottom,ent-fold-left,ent-fold-right,ent-fold-top",
+  "ent-net",
 ]
 `;
 
@@ -55,9 +55,9 @@ exports[`collectClosedLoops is stable across every shipped example > keychain-ta
 
 exports[`collectClosedLoops is stable across every shipped example > laser-coaster.rcam 1`] = `
 [
-  "ent1",
-  "ent2",
-  "ent3",
+  "ent-coaster-edge",
+  "ent-ring-inner",
+  "ent-ring-outer",
 ]
 `;
 
