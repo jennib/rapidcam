@@ -11,12 +11,13 @@ import type { Example } from "./exampleKit";
 import { example as boltCircle } from "./build-bolt-circle";
 import { example as bracket } from "./build-bracket";
 import { example as laserCoaster } from "./build-laser-coaster";
+import { example as enclosureLid } from "./build-enclosure-lid";
 import { example as foldTray } from "./build-fold-tray";
 import { example as keychainTag } from "./build-keychain-tag";
 import { camExample as mountingPlateCam, sketchExample as mountingPlate } from "./build-mounting-plate";
 import { example as parametricBox } from "./build-parametric-box";
 
-export const EXAMPLES: Example[] = [boltCircle, bracket, foldTray, laserCoaster, keychainTag, mountingPlate, mountingPlateCam, parametricBox];
+export const EXAMPLES: Example[] = [boltCircle, bracket, enclosureLid, foldTray, laserCoaster, keychainTag, mountingPlate, mountingPlateCam, parametricBox];
 
 /**
  * Examples still authored as raw `.rcam` with no builder.
@@ -30,7 +31,6 @@ export const EXAMPLES: Example[] = [boltCircle, bracket, foldTray, laserCoaster,
  */
 export const NOT_YET_BUILT = [
   "box-joint-tab-slot.rcam",
-  "enclosure-lid.rcam",
   "inlay-coaster.rcam",
   "rcam-logo.rcam",
   "relief-medallion.rcam",

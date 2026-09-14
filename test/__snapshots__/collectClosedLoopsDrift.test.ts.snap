@@ -27,9 +27,9 @@ exports[`collectClosedLoops is stable across every shipped example > bracket.rca
 
 exports[`collectClosedLoops is stable across every shipped example > enclosure-lid.rcam 1`] = `
 [
-  "ent1",
-  "ent2",
-  "ent3",
+  "ent-boss",
+  "ent-lid",
+  "ent-recess",
 ]
 `;
 
