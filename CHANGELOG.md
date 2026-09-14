@@ -10,7 +10,70 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-_Nothing yet._
+### Added
+
+- **Double-click the middle mouse button to fit the drawing.** Zoom Extents, the
+  way AutoCAD and Fusion both spell it — the reflex for when the drawing has gone
+  off screen. Fitting the whole sketch was the one view command with no shortcut
+  at all, and there was no key left to give it: every single letter but one is a
+  tool. Middle-drag has always panned; it is now written down in the shortcut
+  table too, which it never was.
+
+- **A new example — Parametric Box Panels.** Three flat-pack panels resized
+  together by four variables, and the first bundled file to show the three
+  parametric channels side by side: a dimension formula for a width or a height,
+  a *binding* for a corner radius (which drives all three panels at once and
+  draws nothing on the canvas), and `stock` as a built-in, so the end panel
+  follows the material thickness set in Settings.
+
+### Fixed
+
+- **A perfectly good drawing could report "Over-constrained / conflicting"
+  purely for being large.** Editing one variable that drove two or more parts was
+  enough to trigger it, the warning stayed until you happened to edit another
+  variable, and the help text then advised deleting one of the constraints
+  involved — for a conflict that did not exist. The geometry was never wrong by
+  more than a few ten-thousandths of a millimetre; the check that judged it was
+  summing every constraint's error into one number, which grows with the size of
+  the drawing. It now asks whether any single constraint is unsatisfied.
+
+- **Two bundled examples cut 2 mm past the bottom of the stock**, so opening the
+  "ready-to-run" CAM example and pressing Export met a pre-flight warning first.
+  One millimetre into the spoilboard is what frees a part; both now do that.
+
+- **The keychain tag example had a hole that was not actually held anywhere.** It
+  sat on the tag's centreline by coincidence rather than by constraint, so the
+  sketch opened under-constrained. Every bundled example now carries named
+  parts, real layers and a description, rather than reading like a test fixture.
+
+- **The Design Tree announced a 45° line as "45.00 mm".** Two of the dimension
+  types are angles stored in degrees, and the tree's formatter only recognised a
+  third one as angular, so those two were written out as lengths.
+
+- **The same object was named differently in different panels.** A dimension was
+  "Line to line" in the Design Tree and "Line to Line" in the properties panel,
+  and the gap between two circles was "Gap" in one and "Circle Gap" in the other.
+  More awkwardly, the constraint that makes one thing follow another's centre was
+  called "Follow centre" by the constraint bar and the tree, and plainly "Center"
+  by the properties panel — which reads as something symmetric, and it is not.
+  Each name is now written once.
+
+- **Pre-flight could not see a pocket.** The check that catches an operation
+  running after its part has been cut free — the one that stops a loose part
+  spinning or dropping through the bed — only looked at operations that name
+  their geometry directly. A pocket picked by flood-fill names a *region*
+  instead, so the commonest case of the mistake was invisible to it. The same
+  blind spot hid the warning for machining a clamp and for cutting hidden
+  geometry.
+
+### Changed
+
+- **The authoring guide and `llms.txt` were wrong about angle units**, in the two
+  places most likely to be written by a formula or by an LLM. Angles are radians
+  everywhere *except* the `angle-x` and `arc-sweep` dimensions, which are stored
+  in degrees — and both documents said, flatly, that all angles are radians. A
+  file asking for 45° the radians way landed a line at 0.785°: plausible-looking,
+  and wrong.
 
 ---
 
