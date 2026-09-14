@@ -81,8 +81,8 @@ take it all the way to G-code:
    multiple depth passes, with an arc lead-in/out and four **tabs** so the part
    stays attached to the stock until you're done.
 
-Both cut to Z−12 — 2 mm past the 10 mm stock for clean breakthrough into the
-spoilboard. The plate sits inside a 170 × 130 mm stock so the outside profile has
+Both cut to Z−11 — 1 mm past the 10 mm stock for clean breakthrough into the
+spoilboard, which is the overcut the pre-flight check allows before it warns. The plate sits inside a 170 × 130 mm stock so the outside profile has
 room to run. Edit the geometry and the toolpaths follow it; hit **Generate
 G-code** to export (the project is set to the GRBL post-processor).
 
@@ -90,7 +90,7 @@ G-code** to export (the project is set to the GRBL post-processor).
 > conservative starting points for **plywood or MDF on a small hobby router**
 > (Ø6 end mill: 900 mm/min, 250 mm/min plunge, 2 mm per pass, 18 000 rpm;
 > Ø8 drill: 120 mm/min plunge, 6 000 rpm). **Always tune them for your own
-> material, tooling, and machine before cutting** — and check that Z−12 into the
+> material, tooling, and machine before cutting** — and check that Z−11 into the
 > spoilboard, the chosen WCS origin, and the manual tool change all match your
 > setup.
 
