@@ -351,3 +351,53 @@ describe("per-clamp height (entity → layer → full-height)", () => {
     expect(heights).toEqual([8, 20]);
   });
 });
+
+/**
+ * Naming the clamp through a REGION rather than by entity id.
+ *
+ * `checkMachinedFixture` read `op.entityIds` alone, so a pocket picked by
+ * flood-fill — which carries `entityIds: []` and names its target in
+ * `regions[].containingLoops` — cut the clamp without this warning. The job was
+ * not silent: `fixture-collision` still fired, because that one reasons about
+ * MOVES rather than about what the op names. But the two say different things,
+ * and "you are machining a clamp" is the one that matches what is happening.
+ *
+ * Same root as the order check's blind spot (see `opTargetEntityIds`): an op has
+ * three ways to name geometry and this read one of them.
+ */
+describe("a clamp named through a region", () => {
+  const regionPocket = (ids: string[]) =>
+    ({
+      ...profileOp([]),
+      id: "op-region",
+      name: "Pocket",
+      type: "pocket",
+      side: "inside",
+      entityIds: [],
+      regions: [{ containingLoops: [ids] }],
+    }) as ReturnType<typeof profileOp>;
+
+  test("raises machined-fixture, like naming it directly", () => {
+    const doc = new CADDocument({ width: 200, height: 150 });
+    withClamp(doc, [90, 10, 110, 30], 20);
+    const clampEnt = doc.entities.find((e) => e.layerId === "clamps")!;
+    doc.operations = [regionPocket([clampEnt.id])];
+    const g = generateGCode(doc.operations, doc);
+    const f = lintGCode(g, buildLintContext(doc)).find((x) => x.code === "machined-fixture");
+    expect(f, "a region-named clamp is invisible to the check").toBeDefined();
+    expect(f!.entityIds).toEqual([clampEnt.id]);
+  });
+
+  test("an op that names no fixture geometry still says nothing", () => {
+    // The control. Every assertion above wants a finding, and a check that fired
+    // on every pocket would satisfy them and be useless.
+    const doc = new CADDocument({ width: 200, height: 150 });
+    withClamp(doc, [90, 10, 110, 30], 20);
+    const part = doc.add(new RectEntity({ x: 10, y: 60 }, { x: 60, y: 110 }));
+    doc.operations = [regionPocket([part.id])];
+    const g = generateGCode(doc.operations, doc);
+    expect(lintGCode(g, buildLintContext(doc)).some((x) => x.code === "machined-fixture")).toBe(
+      false,
+    );
+  });
+});

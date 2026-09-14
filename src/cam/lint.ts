@@ -1145,7 +1145,7 @@ function checkReliefEngagement(doc: CADDocument): LintFinding | null {
 function checkHiddenGeometry(doc: CADDocument): LintFinding | null {
   const affected = new Map<string, string[]>();
   for (const op of doc.operations) {
-    const hidden = hiddenOpEntityIds(doc, op.entityIds);
+    const hidden = hiddenOpEntityIds(doc, opTargetEntityIds(op));
     if (hidden.length > 0) affected.set(op.name, hidden);
   }
   if (affected.size === 0) return null;
@@ -1186,7 +1186,12 @@ function checkMachinedFixture(doc: CADDocument): LintFinding | null {
   const byId = new Map(doc.entities.map((e) => [e.id, e]));
   const affected = new Map<string, string[]>();
   for (const op of doc.operations) {
-    const onFixture = op.entityIds.filter((id) => {
+    // All three ways an op names geometry. A flood-filled pocket carries
+    // `entityIds: []` and names its target in `regions`, so reading entityIds
+    // alone let it cut a clamp without this warning — `fixture-collision` still
+    // fired, but that one reasons about MOVES, and "you are machining a clamp"
+    // is the sentence that matches what is happening.
+    const onFixture = opTargetEntityIds(op).filter((id) => {
       const e = byId.get(id);
       // A hidden one is already excluded from output and reported by
       // checkHiddenGeometry; warning about it twice would just be noise.
