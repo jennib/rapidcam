@@ -21,7 +21,7 @@ exports[`collectClosedLoops is stable across every shipped example > box-joint-t
 
 exports[`collectClosedLoops is stable across every shipped example > bracket.rcam 1`] = `
 [
-  "ent1",
+  "ent-bracket",
 ]
 `;
 
