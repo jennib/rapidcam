@@ -98,14 +98,17 @@ export const example: Example = {
     );
     // The boss sits at the midpoint of the lid's diagonal — its centre.
     //
-    // `midpoint` and not `center`, and the difference is not stylistic. The
-    // one-way `center` follower is evaluated against a SNAPSHOT of its reference
-    // taken at the start of the solve (see the comment on its residual), so when
-    // the reference itself moves during that same solve — which is exactly what
-    // editing the lid's width does — the mover follows where the reference USED
-    // to be and only catches up on the next solve. Measured: lid 120 -> 160
-    // left the follower behind for one whole solve. `midpoint` is an ordinary
-    // two-sided residual and lands in one.
+    // `midpoint` rather than `center`, though now only on grounds of clarity:
+    // naming the two corners it sits between says what the boss is FOR, where a
+    // one-way follower says only that something tracks something else.
+    //
+    // It was once a correctness choice as well. `center` is evaluated against a
+    // snapshot of its reference, and that snapshot used to be taken once per
+    // solve, so a reference that moved during the solve — editing this lid's
+    // width is exactly that — left the mover a whole solve behind. `solve()` now
+    // iterates the snapshot to a fixed point, and
+    // `test/centerFollowsInOneSolve.test.ts` holds it there, so `center` would
+    // work here too.
     doc.addConstraint(
       withId(
         makeConstraint("midpoint", {
