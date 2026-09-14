@@ -1,5 +1,6 @@
 import { getImageGrid } from "../core/imageManager";
 import type { Vec2 } from "../core/vec2";
+import { circleSegments } from "../core/geom";
 import { type CADDocument, resolveOrigin, stockBox, stockFootprint } from "../model/document";
 import {
   ArcEntity,
@@ -1100,7 +1101,7 @@ function pocketCircle(
   // Islands make smooth concentric arcs impossible — fall back to the general
   // polygon clearer (tessellated), which handles arbitrary islands.
   if (islands.length > 0) {
-    const nSegs = Math.max(64, Math.ceil((2 * Math.PI * r) / 0.5));
+    const nSegs = circleSegments(r);
     const verts: Vec2[] = Array.from({ length: nSegs }, (_, i) => {
       const a = (i / nSegs) * 2 * Math.PI;
       return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
@@ -2067,7 +2068,7 @@ function inlayRegionGcode(
         contours.push(ent.outlinePoints());
       } else if (ent instanceof CircleEntity) {
         canCarryBoundary = true;
-        const nSegs = Math.max(64, Math.ceil((2 * Math.PI * ent.radius) / 0.5));
+        const nSegs = circleSegments(ent.radius);
         contours.push(
           Array.from({ length: nSegs }, (_, i) => {
             const a = (i / nSegs) * 2 * Math.PI;
@@ -2211,7 +2212,7 @@ function toolpathBody(
       const e = entityMap.get(id);
       if (!e || e.isConstruction) continue;
       if (e instanceof CircleEntity) {
-        const nSegs = Math.max(64, Math.ceil((2 * Math.PI * e.radius) / 0.5));
+        const nSegs = circleSegments(e.radius);
         islands.push(
           Array.from({ length: nSegs }, (_, i) => {
             const a = (i / nSegs) * 2 * Math.PI;
@@ -2325,7 +2326,7 @@ function toolpathBody(
       if (ent instanceof RectEntity) outer = ent.outlinePoints();
       else if (ent instanceof PolylineEntity && ent.closed) outer = ent.outlinePoints();
       else if (ent instanceof CircleEntity) {
-        const nSegs = Math.max(64, Math.ceil((2 * Math.PI * ent.radius) / 0.5));
+        const nSegs = circleSegments(ent.radius);
         outer = Array.from({ length: nSegs }, (_, i) => {
           const a = (i / nSegs) * 2 * Math.PI;
           return {

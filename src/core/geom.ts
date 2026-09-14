@@ -281,6 +281,32 @@ export function splitBezier(
   };
 }
 
+/**
+ * How many straight segments to approximate a full circle of `radius` with.
+ *
+ * `Math.max(64, Math.ceil((2 * Math.PI * r) / 0.5))` was written out NINE times
+ * across `cam/gcode.ts` (the posted program), `cam/stockRasterizer.ts` (the 3-D
+ * preview) and `cam/loops.ts` (the region finder). Those three have to agree
+ * about what a circle IS: the region finder decides what a pocket encloses, the
+ * generator cuts it, and the preview shows what was cut. Approximating the same
+ * arc three different ways is a divergence with nowhere to surface — every
+ * layer would look internally consistent.
+ *
+ * Two rules, and both matter. The 0.5mm chord keeps a large circle smooth
+ * enough that the flats do not reach the material; the floor of 64 keeps a SMALL
+ * one from becoming a visible polygon, where the chord rule alone would happily
+ * return 13 segments for a Ø1 hole.
+ *
+ * Not `flattenBezier`'s tolerance parameter: this one is a fixed CAM convention
+ * rather than a per-call choice, and making it an argument would invite the nine
+ * call sites to start disagreeing again with the knowledge that they may.
+ */
+export const CIRCLE_CHORD_MM = 0.5;
+
+export function circleSegments(radius: number): number {
+  return Math.max(64, Math.ceil((2 * Math.PI * radius) / CIRCLE_CHORD_MM));
+}
+
 /** Adaptively flatten a cubic Bezier to a polyline within the given chord tolerance (mm).
  *  The first point (p0) is always included; the result ends at p3. */
 export function flattenBezier(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, tolerance: number): Vec2[] {
