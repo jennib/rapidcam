@@ -59,7 +59,7 @@ import { reliefEncodingFor, reliefToolSupported } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
 import { reliefRest, restCentreRegions } from "./rest";
 import { steepSplit } from "./steep";
-import { computeTabRegions, pathLengths, resolveTabCount, splitPathForTabs } from "./tabs";
+import { computeTabRegions, pathLengths, planTabs, resolveTabCount, splitPathForTabs } from "./tabs";
 import { textToContours } from "./textOutlines";
 import { ballHeight, coneHeight, taperedBallHeight, toolContactField } from "./toolProfile";
 import {
@@ -1738,16 +1738,10 @@ function rasProfilePolygon(
   const dogbone = op.cornerStyle === "dogbone" || op.cornerStyle === "tbone";
 
   const tabs = op.tabs;
-  const tabsBySpacing = tabs?.strategy === "spacing" && (tabs.spacing ?? 0) > 0;
-  const hasTabs = !!(
-    tabs?.enabled &&
-    (tabs.count > 0 || tabsBySpacing) &&
-    tabs.width > 0 &&
-    tabs.height > 0
-  );
-  // Match the G-code: tab height is measured from the stock bottom, not the cut
-  // floor, so a through-cut's tabs stay in real material. See cam/gcode.ts.
-  const tabZOff = hasTabs ? Math.max(op.depth, -stockT) + tabs!.height : 0;
+  const tabPlan = planTabs(tabs, op.depth, stockT);
+  const tabsBySpacing = tabPlan.bySpacing;
+  const hasTabs = tabPlan.active;
+  const tabZOff = tabPlan.floorZ;
 
   // Lead-in/out lengths (linear approximation of the cut path — enough to carve
   // the lead grooves into the height field so the preview matches the G-code).

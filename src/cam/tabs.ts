@@ -154,3 +154,54 @@ export const DEFAULT_STANDING_TAB = 4;
 export function tabWidthFor(diameter: number, standing: number = DEFAULT_STANDING_TAB): number {
   return diameter + standing;
 }
+
+/**
+ * Whether tabs are cut at all, how their count is decided, and the Z the
+ * toolpath rides at over one.
+ *
+ * All three were written out twice — once in `cam/gcode.ts`, which posts the
+ * program, and once in `cam/stockRasterizer.ts`, which carves the 3-D preview —
+ * nine near-identical lines apart from one variable name. The rasterizer's copy
+ * carried the comment "Match the G-code … See cam/gcode.ts", which is the whole
+ * problem stated out loud: the only thing keeping the preview and the program
+ * agreeing about tab height was a note asking the next person to remember.
+ *
+ * Drift there has a specific shape. The preview would show tabs at one height
+ * and the machine would cut them at another, and the preview is exactly where a
+ * user checks whether their part is still held.
+ *
+ * The height is measured from the STOCK BOTTOM, not the cut floor: a through-cut
+ * (depth past the stock) would otherwise sink the tab into the spoilboard,
+ * holding nothing. `max` keeps a shallow profile's tab at its own floor, since
+ * its cut never reaches the stock bottom.
+ */
+export interface TabPlan {
+  /** Tabs are enabled, countable and big enough to leave material. */
+  active: boolean;
+  /** The count comes from `spacing` along the perimeter rather than from `count`. */
+  bySpacing: boolean;
+  /** Z the toolpath rides at across a tab. 0 when inactive. */
+  floorZ: number;
+  /** Spacing to pass to {@link computeTabRegions}, or undefined when counting. */
+  spacing: number | undefined;
+}
+
+export function planTabs(
+  tabs: { enabled?: boolean; strategy?: string; count?: number; spacing?: number; width?: number; height?: number } | undefined,
+  depth: number,
+  stockThickness: number,
+): TabPlan {
+  const bySpacing = tabs?.strategy === "spacing" && (tabs.spacing ?? 0) > 0;
+  const active = !!(
+    tabs?.enabled &&
+    ((tabs.count ?? 0) > 0 || bySpacing) &&
+    (tabs.width ?? 0) > 0 &&
+    (tabs.height ?? 0) > 0
+  );
+  return {
+    active,
+    bySpacing,
+    floorZ: active ? Math.max(depth, -stockThickness) + (tabs?.height ?? 0) : 0,
+    spacing: bySpacing ? tabs?.spacing : undefined,
+  };
+}

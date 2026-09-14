@@ -71,7 +71,7 @@ import {
   restCentreRegions,
   restRegions,
 } from "./rest";
-import { computeTabRegions, pathLengths, resolveTabCount, splitPathForTabs } from "./tabs";
+import { computeTabRegions, pathLengths, planTabs, resolveTabCount, splitPathForTabs } from "./tabs";
 import { estimateGCodeTime, insertTimeEstimateComment } from "./timeEstimate";
 import {
   type CarveRegion,
@@ -134,18 +134,10 @@ function profilePolygon(
     : [];
 
   const tabs = op.tabs;
-  const tabsBySpacing = tabs?.strategy === "spacing" && (tabs.spacing ?? 0) > 0;
-  const hasTabs = !!(
-    tabs?.enabled &&
-    (tabs.count > 0 || tabsBySpacing) &&
-    tabs.width > 0 &&
-    tabs.height > 0
-  );
-  // Tabs leave `height` mm of material measured from the STOCK BOTTOM, not the cut
-  // floor: a through-cut (depth past the stock) would otherwise sink the tab into
-  // the spoilboard, holding nothing. `max` keeps a shallow profile's tab at its own
-  // floor (its cut never reaches the stock bottom).
-  const tabZOff = hasTabs ? Math.max(op.depth, -stockThickness) + tabs!.height : 0;
+  const tabPlan = planTabs(tabs, op.depth, stockThickness);
+  const tabsBySpacing = tabPlan.bySpacing;
+  const hasTabs = tabPlan.active;
+  const tabZOff = tabPlan.floorZ;
 
   const liType = op.leadIn?.type ?? "none";
   const loType = op.leadOut?.type ?? "none";
