@@ -981,6 +981,38 @@ export function resolveOpLaser(
 }
 
 /**
+ * Stepover in MILLIMETRES for an operation — the distance between adjacent
+ * passes, which the op stores as a fraction of the cutter.
+ *
+ * `Math.max(0.01, (op.stepover ?? 0.4) * op.diameter)` was written out EIGHT
+ * times — six in cam/gcode.ts, two in cam/stockRasterizer.ts — with the default
+ * as a bare `0.4` in every one, beside a {@link DEFAULTS}`.stepover` that is also
+ * 0.4 and is what the field documents itself as. So the named default was not
+ * load-bearing: changing it would have moved the dialog's initial value and
+ * nothing else, and every op arriving without a stepover would have carried on
+ * at the old number.
+ *
+ * `stepover` is typed as required, so the fallback only fires for a document
+ * that did not supply one — a hand- or AI-authored `.rcam`, which the format
+ * explicitly invites. That is exactly when it should mean the documented
+ * default rather than a copy of what it used to be.
+ *
+ * The 0.01mm floor keeps a zero or negative stepover from making a pass count
+ * that never terminates. Relief has its own, coarser floor and its own pitch —
+ * left alone deliberately.
+ *
+ * A NINTH copy survives, and knowingly: `CADDocument.restore` fills a missing
+ * stepover with a bare `0.4` as a document loads, which is where most of them
+ * get one. It is not folded in here because `model/` imports `cam/` for TYPES
+ * ONLY — there is not one runtime import in that direction — and making this the
+ * first is a layering call worth taking deliberately rather than as a side
+ * effect of tidying a constant.
+ */
+export function stepoverMM(op: Pick<CAMOperation, "stepover" | "diameter">): number {
+  return Math.max(0.01, (op.stepover ?? DEFAULTS.stepover) * op.diameter);
+}
+
+/**
  * Every entity an operation WORKS ON, from all three places one can be named.
  *
  * `entityIds` is only the direct case. A pocket picked by flood-fill carries

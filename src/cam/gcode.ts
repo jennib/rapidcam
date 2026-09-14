@@ -33,6 +33,7 @@ import {
   chamferSharpSequence,
   DEFAULTS,
   resolveOpTool,
+  stepoverMM,
   startDepthOf,
 } from "./types";
 
@@ -629,7 +630,7 @@ function pocketPolygon(
     const header =
       `; rest machining after dia ${n(restD)}mm: ${leftover.length} area` +
       `${leftover.length === 1 ? "" : "s"}, ${n(restArea(leftover))}mm2 standing`;
-    const stepoverMM = Math.max(0.01, (op.stepover ?? 0.4) * op.diameter);
+    const restStepover = stepoverMM(op);
     // The centre set is handed to the clearer as-is: it is already where the
     // cutter may go, so insetting it again by a radius would shrink the pass off
     // the very stock it exists to take.
@@ -638,7 +639,7 @@ function pocketPolygon(
         clearCentreRegion(
           [r.outer, ...r.holes],
           op.diameter / 2,
-          stepoverMM,
+          restStepover,
           islands.map((h) => h),
         ),
         `rest, ${n(restArea(leftover))}mm2`,
@@ -783,7 +784,7 @@ function faceSurface(
     oy = 0;
   }
   const toolR = op.diameter / 2;
-  const stepover = Math.max(0.01, (op.stepover ?? 0.4) * op.diameter);
+  const stepover = stepoverMM(op);
   const plan = facePlan(target, toolR, stepover, op.faceOverhang ?? 0, op.faceDirection ?? "x");
   if (!plan || plan.rows.length === 0) {
     return [`; NOTE: nothing to face — check the stock size and tool diameter — skipped`];
@@ -918,7 +919,7 @@ function pocketPolygonAdaptive(
   zOff: number,
 ): string[] {
   const toolR = op.diameter / 2;
-  const stepover = Math.max(0.01, (op.stepover ?? 0.4) * op.diameter);
+  const stepover = stepoverMM(op);
   const moves = adaptiveClear(verts, islands, toolR, { stepover });
   if (moves.length === 0) return [`; NOTE: pocket too small for ⌀${op.diameter}mm tool — skipped`];
   return emitClearingMoves(moves, `adaptive, ${moves.length} moves`, op, ox, oy, zOff, true);
@@ -939,7 +940,7 @@ function pocketPolygonOffset(
   zOff: number,
 ): string[] {
   const toolR = op.diameter / 2;
-  const stepover = Math.max(0.01, (op.stepover ?? 0.4) * op.diameter);
+  const stepover = stepoverMM(op);
   const moves = contourParallelClear(verts, islands, toolR, stepover);
   if (moves.length === 0) return [`; NOTE: pocket too small for ⌀${op.diameter}mm tool — skipped`];
 
@@ -957,7 +958,7 @@ function pocketPolygonRaster(
   zOff: number,
 ): string[] {
   const toolR = op.diameter / 2;
-  const stepover = Math.max(0.01, (op.stepover ?? 0.4) * op.diameter);
+  const stepover = stepoverMM(op);
   // Normalise winding to CCW so the inward (-toolR) inset always shrinks the
   // boundary, regardless of the source geometry's winding direction.
   const ccw = signedArea(verts) >= 0 ? verts : [...verts].reverse();
@@ -1111,7 +1112,7 @@ function pocketCircle(
   const cutR = r - toolR;
   if (cutR <= 0) return [`; NOTE: pocket circle too small for ⌀${op.diameter}mm tool — skipped`];
 
-  const so = Math.max(0.01, (op.stepover ?? 0.4) * op.diameter);
+  const so = stepoverMM(op);
   const allowance = finishAllowance(op);
   // Rough out to the wall less the allowance; the finishing lap takes the wall.
   const roughR = allowance > 0 ? Math.max(0.01, cutR - allowance) : cutR;
