@@ -15,6 +15,7 @@
  */
 
 import { formatAngle, formatLengthWithUnit } from "../core/units";
+import { describeDimension } from "./dimensionLabels";
 import { childGroupsOf } from "../model/blockTree";
 import {
   captureBlockTree,
@@ -84,21 +85,6 @@ const TYPE_ICONS: Record<string, string> = {
   text: "T",
   image: "▨",
   point: "•",
-};
-
-const DIM_LABELS: Record<string, string> = {
-  distance: "Distance",
-  horizontal: "Horizontal",
-  vertical: "Vertical",
-  radius: "Radius",
-  diameter: "Diameter",
-  angle: "Angle",
-  arclength: "Arc length",
-  "line-distance": "Line to line",
-  "point-line-distance": "Point to line",
-  "circle-gap": "Gap",
-  "angle-x": "Angle to X",
-  "arc-sweep": "Arc Sweep",
 };
 
 export class DesignTreePanel {
@@ -1226,10 +1212,3 @@ function assertEveryEntityIsDescribed(t: never): string {
   return String(t);
 }
 
-/** One-line human description of a dimension, e.g. `Diameter 35.00 mm`. */
-export function describeDimension(dim: Dimension, unit: "mm" | "in" = "mm"): string {
-  const label = DIM_LABELS[dim.type] ?? dim.type;
-  const value =
-    dim.type === "angle" ? formatAngle(dim.value) : formatLengthWithUnit(dim.value, unit);
-  return `${label} ${value}`;
-}
