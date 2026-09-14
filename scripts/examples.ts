@@ -9,9 +9,10 @@
  */
 import type { Example } from "./exampleKit";
 import { example as keychainTag } from "./build-keychain-tag";
+import { camExample as mountingPlateCam, sketchExample as mountingPlate } from "./build-mounting-plate";
 import { example as parametricBox } from "./build-parametric-box";
 
-export const EXAMPLES: Example[] = [keychainTag, parametricBox];
+export const EXAMPLES: Example[] = [keychainTag, mountingPlate, mountingPlateCam, parametricBox];
 
 /**
  * Examples still authored as raw `.rcam` with no builder.
@@ -31,8 +32,6 @@ export const NOT_YET_BUILT = [
   "fold-tray.rcam",
   "inlay-coaster.rcam",
   "laser-coaster.rcam",
-  "mounting-plate-cam.rcam",
-  "mounting-plate.rcam",
   "rcam-logo.rcam",
   "relief-medallion.rcam",
   "rotary-spiral-dowel.rcam",
