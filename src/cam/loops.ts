@@ -16,7 +16,7 @@ import {
   BezierEntity,
   TextEntity,
 } from "../model/entities";
-import { flattenBezier } from "../core/geom";
+import { circleSegments, flattenBezier } from "../core/geom";
 import { textToContours } from "./textOutlines";
 
 const TAU = Math.PI * 2;
@@ -546,7 +546,7 @@ export function collectClosedLoops(entities: Iterable<Entity>): RegionLoop[] {
   for (const e of entities) {
     if (e.isConstruction) continue;
     if (e instanceof CircleEntity) {
-      const n = Math.max(64, Math.ceil((2 * Math.PI * e.radius) / 0.5));
+      const n = circleSegments(e.radius);
       loops.push({
         verts: Array.from({ length: n }, (_, i) => {
           const a = (i / n) * 2 * Math.PI;

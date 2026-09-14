@@ -20,7 +20,7 @@
  * exists to catch.
  */
 
-import { flattenBezier } from "../core/geom";
+import { circleSegments, flattenBezier } from "../core/geom";
 import { getImageGrid } from "../core/imageManager";
 import type { Vec2 } from "../core/vec2";
 import { type CADDocument, stockFootprint } from "../model/document";
@@ -598,7 +598,7 @@ function rasterizeOp(
       const e = entityMap.get(id) as any;
       if (!e || e.isConstruction) continue;
       if (e instanceof CircleEntity) {
-        const nSegs = Math.max(64, Math.ceil((2 * Math.PI * e.radius) / 0.5));
+        const nSegs = circleSegments(e.radius);
         islands.push(
           Array.from({ length: nSegs }, (_: unknown, i: number) => {
             const a = (i / nSegs) * 2 * Math.PI;
@@ -956,7 +956,7 @@ function rasVcarve(
     } else if (ent instanceof PolylineEntity && ent.closed) {
       carve({ outer: ent.outlinePoints(), holes: [] });
     } else if (ent instanceof CircleEntity) {
-      const nSegs = Math.max(64, Math.ceil((2 * Math.PI * ent.radius) / 0.5));
+      const nSegs = circleSegments(ent.radius);
       const outer = Array.from({ length: nSegs }, (_, i) => {
         const a = (i / nSegs) * 2 * Math.PI;
         return {
@@ -1933,7 +1933,7 @@ function rasPocketCircle(
   const restD = op.restToolDiameter ?? 0;
   if (restD > op.diameter && islands.length === 0 && restD / 2 <= r) return;
   if (islands.length > 0) {
-    const nSegs = Math.max(64, Math.ceil((2 * Math.PI * r) / 0.5));
+    const nSegs = circleSegments(r);
     const verts: Vec2[] = Array.from({ length: nSegs }, (_, i) => {
       const a = (i / nSegs) * 2 * Math.PI;
       return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
@@ -1943,7 +1943,7 @@ function rasPocketCircle(
   }
   const cutR = r - toolR;
   if (cutR <= 0) return;
-  const nSegs = Math.max(64, Math.ceil((2 * Math.PI * cutR) / 0.5));
+  const nSegs = circleSegments(cutR);
   const verts: Vec2[] = Array.from({ length: nSegs }, (_, i) => {
     const a = (i / nSegs) * 2 * Math.PI;
     return { x: cx + cutR * Math.cos(a), y: cy + cutR * Math.sin(a) };
