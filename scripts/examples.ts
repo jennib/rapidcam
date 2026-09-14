@@ -11,6 +11,10 @@ import type { Example } from "./exampleKit";
 import { example as boltCircle } from "./build-bolt-circle";
 import { example as boxJointTabSlot } from "./build-box-joint-tab-slot";
 import { example as bracket } from "./build-bracket";
+import { example as blockHolePattern } from "./build-block-hole-pattern";
+import { example as clampedToolplate } from "./build-clamped-toolplate";
+import { example as flipSpacerBlock } from "./build-flip-spacer-block";
+import { example as nestedSheet } from "./build-nested-sheet";
 import { example as laserCoaster } from "./build-laser-coaster";
 import { example as enclosureLid } from "./build-enclosure-lid";
 import { example as foldTray } from "./build-fold-tray";
@@ -28,7 +32,10 @@ import { example as vcarveSign } from "./build-vcarve-sign";
 export const EXAMPLES: Example[] = [
   boltCircle,
   boxJointTabSlot,
+  blockHolePattern,
   bracket,
+  clampedToolplate,
+  flipSpacerBlock,
   enclosureLid,
   foldTray,
   inlayCoaster,
@@ -36,6 +43,7 @@ export const EXAMPLES: Example[] = [
   keychainTag,
   mountingPlate,
   mountingPlateCam,
+  nestedSheet,
   parametricBox,
   rcamLogo,
   reliefMedallion,

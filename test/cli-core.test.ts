@@ -38,6 +38,14 @@ const knownLint: Record<string, [check: string, message: RegExp][]> = {
   // `-(STOCK + 1)` and explains why one millimetre is the number that frees the
   // part without gouging the spoilboard. Nothing forced the extra millimetre.
   // An exception with no cause is recording a bug; the depths are -11 now.
+  //
+  // `manual tool change` is the one advisory an example genuinely cannot fix:
+  // whether the machine has an automatic changer is a MACHINE setting, and no
+  // `.rcam` carries it, so every multi-tool job posts a commented `M0` and this
+  // warning. That is the linter being right. It is listed per file rather than
+  // waived by pattern so that a multi-tool example acquiring a SECOND advisory
+  // still fails here.
+  "block-hole-pattern.rcam": [["lint", /manual tool change/]],
   "mounting-plate-cam.rcam": [["lint", /manual tool change/]],
   "relief-medallion.rcam": [["lint", /manual tool change/]],
   "rotary-spiral-dowel.rcam": [["lint", /manual tool change/]],

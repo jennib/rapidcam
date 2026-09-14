@@ -31,9 +31,13 @@ export const ORDER = [
   "bracket.rcam", // Tier 2 — constraints / variables / patterns
   "bolt-circle.rcam",
   "parametric-box.rcam",
+  "block-hole-pattern.rcam",
   "rcam-logo.rcam", // Bonus — the rcam mark, where examples/README.md puts it
   "mounting-plate-cam.rcam", // Tier 3 — full CAM pipeline
   "enclosure-lid.rcam",
+  "clamped-toolplate.rcam",
+  "nested-sheet.rcam",
+  "flip-spacer-block.rcam",
   "box-joint-tab-slot.rcam",
   "vcarve-sign.rcam",
   "inlay-coaster.rcam",
@@ -68,8 +72,19 @@ const DESCRIPTIONS: Record<string, string> = {
     "The rcam mark as a sketch: beziers, construction geometry, constraints.",
   "mounting-plate-cam.rcam":
     "The mounting plate with ready-to-run drill and profile toolpaths.",
+  // NOT "adaptive" — this file clears with `offset`, and saying otherwise named a
+  // strategy it does not use while also conflating two that are alternatives.
+  // `clamped-toolplate.rcam` is where adaptive actually lives.
   "enclosure-lid.rcam":
-    "A pocketed lid with an adaptive pocket around a central boss.",
+    "A pocketed lid: the pocket is named by its boundary loops and survives reflow.",
+  "clamped-toolplate.rcam":
+    "A plate held by generated clamps, with a deep pocket cleared adaptively.",
+  "nested-sheet.rcam":
+    "Six parts nested on one sheet: holes first, tabbed outlines last.",
+  "flip-spacer-block.rcam":
+    "Machined on both faces: two setups, two programs, located by dowel pins.",
+  "block-hole-pattern.rcam":
+    "One block definition placed four times — edit it once, all four follow.",
   "box-joint-tab-slot.rcam":
     "A box-joint panel with interlocking tabs and slots.",
   "vcarve-sign.rcam":
