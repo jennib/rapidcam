@@ -618,3 +618,42 @@ export function reconcileLoadedFeatures(doc: CADDocument): void {
     regenerateFeature(doc, f.id, resolveFeatureParams(doc, f));
   }
 }
+
+/**
+ * Record that a feature's geometry has been dragged or nudged, so the move
+ * survives the next regenerate.
+ *
+ * {@link FeatureInstance.offset} is the translation applied to a generator's
+ * origin-based output, and its documented purpose is that editing a parameter
+ * rebuilds the feature WHERE IT SITS rather than back at the origin. Nothing
+ * kept it current: the geometry moved and the offset did not, so the next
+ * parameter edit quietly put the part back where it was inserted. Measured on a
+ * finger-box — inserted at x 91, dragged to 116, regenerated at 91.
+ *
+ * Lives here rather than on `CADDocument` because the decision needs the
+ * GENERATOR: a `placement: "stock"` feature reads the blank instead of carrying
+ * an offset, so `runGenerator` gives it `{0,0}` and regeneration re-derives its
+ * position. Shifting that value is inert — the clamp still lands on the blank
+ * edge — but it would leave a number in the file that nothing reads and that
+ * contradicts where the part is.
+ *
+ * Only when the WHOLE feature moved. Dragging one member of a feature is not a
+ * translation of the feature, and shifting the offset for it would relocate
+ * everything else the next time the generator ran.
+ */
+export function noteFeatureTranslation(
+  doc: CADDocument,
+  moved: readonly Entity[],
+  d: { x: number; y: number },
+): void {
+  if (doc.features.length === 0 || (d.x === 0 && d.y === 0)) return;
+  const movedIds = new Set(moved.map((e) => e.id));
+  for (const f of doc.features) {
+    if (!f.offset) continue;
+    if (stockPlaced(GENERATORS[f.generatorId] ?? ({} as Generator))) continue;
+    const g = doc.groups.find((gr) => gr.id === f.groupId);
+    if (!g || g.entityIds.length === 0) continue;
+    if (!g.entityIds.every((id) => movedIds.has(id))) continue;
+    f.offset = { x: f.offset.x + d.x, y: f.offset.y + d.y };
+  }
+}

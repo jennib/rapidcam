@@ -23,7 +23,13 @@ import {
   lineRefEntityId,
 } from "../model/constraints";
 import { dimensionResiduals } from "../model/dimensions";
-import { builtinContext, type CADDocument, docGeo, ORIGIN_ENTITY_ID } from "../model/document";
+import {
+  builtinContext,
+  type CADDocument,
+  controlledEntityIds,
+  docGeo,
+  ORIGIN_ENTITY_ID,
+} from "../model/document";
 import type { EntityId } from "../model/entities";
 import {
   ArcEntity,
@@ -1166,14 +1172,15 @@ export function computeEntityDofStatus(
   // inserted Panel/gear/box or a patterned copy doesn't render under-defined
   // (blue) despite being fully controlled. (The pattern SOURCE is ordinary
   // geometry and is left to the normal analysis.)
-  const controlled = new Set<EntityId>();
-  for (const f of doc.features) {
-    const g = doc.groups.find((gr) => gr.id === f.groupId);
-    if (g) for (const id of g.entityIds) controlled.add(id);
-  }
-  for (const p of doc.patterns) {
-    for (const inst of p.instanceIds) for (const id of inst) controlled.add(id);
-  }
+  //
+  // `controlledEntityIds` rather than a local copy of that rule, and the reason
+  // is a bug this file was half of. "Fully controlled" above was true of
+  // REGENERATION and false of EDITING: the same geometry dragged and nudged
+  // freely, kept the move, and lost it at the next regenerate — while the status
+  // bar read "Fully constrained ✓", because this pass had already declared it
+  // defined. `CADDocument.isMovable` now refuses to move it, and both answers
+  // come from the one definition so they cannot part company again.
+  const controlled = controlledEntityIds(doc);
 
   if (vars.length === 0) return statusMap;
 

@@ -39,7 +39,7 @@ import { measure } from "./core/longTasks";
 import { getPostFor } from "./core/prefs";
 import { singleBlockOf, translateBlock } from "./core/transform";
 import { dist, type Vec2 } from "./core/vec2";
-import { findFeatureForEntities, GENERATORS } from "./generators/index";
+import { findFeatureForEntities, GENERATORS, noteFeatureTranslation } from "./generators/index";
 import { SnapEngine, type SnapResult } from "./input/snapping";
 import { ProjectManager } from "./io/projectManager";
 import { consumeSharedDesign } from "./io/shareLink";
@@ -2204,6 +2204,9 @@ export class App {
       const pins: PinMap = new Map();
       const moving = this.doc.selected.filter((e) => this.doc.isMovable(e));
       for (const e of moving) e.translate({ x: dx, y: dy });
+      // A nudge is a drag by another name here too: record it in the feature's
+      // offset so a later regenerate does not undo it.
+      noteFeatureTranslation(this.doc, moving, { x: dx, y: dy });
       // Same carry rule as a mouse drag — a nudge is a drag by another name.
       for (const e of this.doc.carriedBy(moving)) e.translate({ x: dx, y: dy });
       for (const e of this.doc.selected) {

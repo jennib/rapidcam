@@ -35,6 +35,7 @@ import {
   type SnapPoint,
   TextEntity,
 } from "../model/entities";
+import { noteFeatureTranslation } from "../generators/index";
 import { constraintJacobianRankChange, type PinMap } from "../solver/solver";
 import { buildConstraintsFor } from "../ui/constraintBar";
 import { openTextDialog } from "../ui/textEditDialog";
@@ -669,6 +670,9 @@ export class SelectTool implements Tool {
           } else {
             const moving = ctx.doc.selected.filter((ent) => ctx.doc.isMovable(ent));
             for (const ent of moving) ent.translate(d);
+            // Keep a generated feature's own offset in step, so a parameter edit
+            // afterwards rebuilds it where it was dragged to.
+            noteFeatureTranslation(ctx.doc, moving, d);
             // Carry whatever is positionally constrained to the selection. A rigid
             // translation keeps those constraints satisfied, so the solver starts
             // with nothing to undo — without this it "satisfies" them by springing

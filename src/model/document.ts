@@ -1598,6 +1598,34 @@ function hasNaNBounds(e: Entity): boolean {
   }
 }
 
+/**
+ * Every entity id a feature or a pattern owns, as a set.
+ *
+ * Used by `computeEntityDofStatus` to decide which geometry is driven by
+ * something other than the constraint solver, and so should read as `defined`
+ * rather than loose — an inserted gear must not render blue for want of a
+ * constraint it was never going to have.
+ *
+ * Exported rather than inlined so that the rule has ONE statement. It is the
+ * kind of thing that grows a second copy the moment another caller needs it,
+ * and a table that exists twice is this repo's most reliable source of bugs.
+ */
+export function controlledEntityIds(doc: {
+  features: readonly FeatureInstance[];
+  groups: readonly GroupDef[];
+  patterns: readonly { instanceIds: readonly (readonly EntityId[])[] }[];
+}): Set<EntityId> {
+  const out = new Set<EntityId>();
+  for (const f of doc.features) {
+    const g = doc.groups.find((gr) => gr.id === f.groupId);
+    if (g) for (const id of g.entityIds) out.add(id);
+  }
+  for (const p of doc.patterns) {
+    for (const inst of p.instanceIds) for (const id of inst) out.add(id);
+  }
+  return out;
+}
+
 export function unreadableEntityTypes(entities: readonly { type?: string }[]): string[] {
   const bad = new Set<string>();
   for (const e of entities) if (!KNOWN_ENTITY_TYPES.has(String(e.type))) bad.add(String(e.type));
@@ -2409,11 +2437,18 @@ export class CADDocument {
    * Note this does not pin the SOLVER. A locked entity coincident with one you
    * drag still follows, because that is the constraint doing its job; use the
    * `fixed` constraint when you mean "the solver may not move this".
+   *
+   * Generated geometry IS movable, and deliberately so: placing an inserted part
+   * by dragging it is the natural gesture, and `e2e/insert-then-drag` exists to
+   * hold that. What makes it safe is `noteFeatureTranslation` in
+   * generators/index.ts, which records the move in the feature's own `offset` so
+   * a later regenerate rebuilds it where the user put it.
    */
   isMovable(e: Entity): boolean {
     if (e.locked) return false;
     return !this.constraints.some((c) => c.type === "fixed" && c.entities.includes(e.id));
   }
+
 
   /**
    * Everything that must travel WITH a drag: entities tied to `moving` by a
