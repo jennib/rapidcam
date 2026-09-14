@@ -25,12 +25,13 @@ const modules = import.meta.glob("../../examples/*.rcam", {
  * Listed files appear in this order; any others sort after them, alphabetically.
  * Keyed on filename so renaming the display `name` doesn't reshuffle the list.
  */
-const ORDER = [
+export const ORDER = [
   "keychain-tag.rcam", // Tier 1 — first contact
   "mounting-plate.rcam",
   "bracket.rcam", // Tier 2 — constraints / variables / patterns
   "bolt-circle.rcam",
   "parametric-box.rcam",
+  "rcam-logo.rcam", // Bonus — the rcam mark, where examples/README.md puts it
   "mounting-plate-cam.rcam", // Tier 3 — full CAM pipeline
   "enclosure-lid.rcam",
   "box-joint-tab-slot.rcam",
