@@ -181,6 +181,40 @@ export default defineConfig({
      */
     maxWorkers: 4,
     /**
+     * Two ways of making this suite faster have been measured here. Neither is
+     * in force; both are written down so the next person does not re-run the
+     * experiment blind.
+     *
+     * `isolate: false` — REJECTED, and not on speed. It reaches ~60s against a
+     * ~130s baseline, but it is not a faster run of the same suite, it is a
+     * different suite: two runs failed DIFFERENT files (propertiesBarFontStyle
+     * plus two others, then collectClosedLoopsDrift) and the wall-clock swung
+     * 60s to 116s, because sharing one module registry across ~400 files leaks
+     * state between them. A result that depends on what else ran is the thing
+     * the cap above exists to prevent. Do not trade it back for 30 seconds.
+     *
+     * `pool: "threads"` — INCONCLUSIVE on this machine, which is the finding.
+     * Threads reliably cut the per-file overhead (`import` and `environment`,
+     * the phases that dominate a ~400-file run) and just as reliably raised
+     * `tests`, since four threads share one process heap on a 16GB box. Net
+     * wall-clock, whole suite green every time, 2026-09-13:
+     *
+     *                       forks          threads
+     *     session 1      185s, 134s      94s, 119s   → threads wins
+     *     after reboot   173s, 116s     140s, 167s   → threads loses
+     *
+     * The spread WITHIN each pool (116-185s for forks) is wider than the gap
+     * between them, and the two sessions disagree about the sign. At n=4 this
+     * box cannot resolve a ~20% difference, so there is nothing here to act on
+     * — and a min-of-2 in either direction is how you would talk yourself into
+     * believing otherwise. If this is revisited, settle it with many more runs
+     * on a quiet machine, not with a pair.
+     *
+     * Note that `doctor` cannot see the usual culprit: it samples repo-owned JS
+     * runtimes, so an IDE, a language server or a browser — which is what moved
+     * these numbers — is invisible to it.
+     */
+    /**
      * Makes the suite's `fetch` deterministic offline: serves the .rcam schema so
      * `loadSchemaValidator` returns a real validator instead of `null`, and
      * answers the bundled-font requests instead of dialling localhost:3000.

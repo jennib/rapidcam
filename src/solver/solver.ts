@@ -166,7 +166,100 @@ const ANCHOR_DIM = 1e-6;
 /** Pins: point-ref-key (`${entityId}:${pointKey}`) → world target. */
 export type PinMap = Map<string, Vec2>;
 
+/**
+ * How many times {@link solve} will re-snapshot the `center` targets and solve
+ * again. Two is the number that does the work: pass 1 settles the REFERENCE
+ * (which no `center` residual can influence, by construction), so pass 2 reads a
+ * target that is already final and the mover lands on it. Pass 3 exists only to
+ * observe that nothing moved and stop. The cap is a backstop against a cycle,
+ * not a budget anything is expected to spend.
+ */
+const MAX_CENTER_PASSES = 4;
+
+/**
+ * The worst distance between a `center` mover and where its reference centre is
+ * RIGHT NOW — the live measure, not the snapshot the pass just solved against.
+ *
+ * This is deliberately the same thing `computeEntityDofStatus` reads. The bug
+ * being fixed here was precisely that the solver judged itself against the
+ * snapshot while the DOF check judged against live geometry, so the sketch could
+ * report "fully constrained" with a mover 20mm out of place. Driving the
+ * iteration off the live measure makes the two agree by construction rather than
+ * by a comment promising they do.
+ */
+function worstCenterGap(doc: CADDocument, byId: Map<string, Entity>): number {
+  let worst = 0;
+  for (const c of doc.constraints) {
+    if (c.type !== "center") continue;
+    const moverRef = c.points?.[0];
+    const r1 = c.points?.[1];
+    if (!moverRef || !r1) continue;
+    const mover = byId.get(moverRef.entityId);
+    const e1 = byId.get(r1.entityId);
+    const e2 = c.points?.[2] ? byId.get(c.points[2].entityId) : undefined;
+    if (!mover || !e1) continue;
+    try {
+      const m = mover.getPoint(moverRef.key);
+      const p1 = e1.getPoint(r1.key);
+      const p2 = c.points[2] && e2 ? e2.getPoint(c.points[2].key) : null;
+      const t = p2 ? { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 } : p1;
+      const axis = c.params?.[0];
+      if (axis !== 1) worst = Math.max(worst, Math.abs(m.x - t.x));
+      if (axis !== 0) worst = Math.max(worst, Math.abs(m.y - t.y));
+    } catch {
+      // A stale point key resolves to nothing; it is not a gap to chase.
+    }
+  }
+  return worst;
+}
+
+/**
+ * Solve the document, iterating the one-way `center` snapshot to a fixed point.
+ *
+ * `center` is one-way by design: {@link solvePass} freezes the reference centre
+ * as a CONSTANT target so the finite-difference Jacobian never couples the
+ * residual back to the reference, and the mover can never push the thing it is
+ * centred on. That part is right and this wrapper does not disturb it.
+ *
+ * What was wrong is that the snapshot was taken once and the reference could
+ * move during the very same pass — which is exactly what editing a driving
+ * dimension does. The mover then chased the reference's OLD centre and caught up
+ * only on the next solve, and the app gives a dimension edit exactly one:
+ * `SolveCoordinator.onVariablesChanged()` calls `run()` once and re-runs only if
+ * a pattern or feature regenerated. So the user typed 160 and watched the recess
+ * stay put, while the status bar said `dof=0`, fully constrained.
+ *
+ * Re-snapshotting and re-solving converges rather than oscillating for the same
+ * reason the constraint is one-way: the reference's position does not depend on
+ * the mover, so it is final after the first pass. `test/centerFollowsInOneSolve`
+ * pins the behaviour, the one-way property, and the catch-up that used to be the
+ * only way to get the right answer.
+ *
+ * Documents with no `center` constraint take exactly one pass and pay only
+ * `doc.constraints.some(...)` for the privilege — this is not on the hot path
+ * for anything that does not use the feature.
+ */
 export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
+  let res = solvePass(doc, pins);
+  if (!doc.constraints.some((c) => c.type === "center")) return res;
+
+  const byId = new Map<string, Entity>(doc.entities.map((e) => [e.id, e]));
+  let gap = worstCenterGap(doc, byId);
+  for (let pass = 1; pass < MAX_CENTER_PASSES && gap > CONVERGED_TOL; pass++) {
+    res = solvePass(doc, pins);
+    const next = worstCenterGap(doc, byId);
+    // Stop when a pass stops helping, not only when it succeeds. A mover that
+    // CANNOT reach its reference centre — pinned elsewhere, or fought by another
+    // constraint — would otherwise spend the whole cap on every solve, and a
+    // drag solves on every frame. One wasted pass bounds that; the geometry is
+    // unchanged either way, so this costs nothing but the pass it skips.
+    if (next >= gap) break;
+    gap = next;
+  }
+  return res;
+}
+
+function solvePass(doc: CADDocument, pins?: PinMap): SolveResult {
   const byId = new Map<string, Entity>(doc.entities.map((e) => [e.id, e]));
   const geo: Geo = docGeo(doc);
   // Binding targets are constant during a solve (they depend only on variables,
@@ -469,8 +562,15 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
   // so a dragged reference is captured at its new spot), and treat it as a
   // CONSTANT target. Because the target is constant during the solve, the FD
   // Jacobian never couples this residual back to the reference — only the mover
-  // moves, and editing the mover can't drift the reference. The snapshot
-  // refreshes every solve, so moving/resizing the reference re-centres the mover.
+  // moves, and editing the mover can't drift the reference.
+  //
+  // The snapshot is constant within a PASS, and that is the whole point. It is
+  // `solve()` above — not this function — that re-snapshots and calls back in
+  // until the target stops moving, which is what makes a reference that moves
+  // during the edit (a driving dimension) still re-centre the mover in the one
+  // solve the user gets. This comment used to claim the per-solve refresh was
+  // enough on its own; it was not, and the recess sat 20mm out while the sketch
+  // reported `dof=0`.
   const centerCons = doc.constraints.filter((c) => c.type === "center");
   const readRefPoint = (ref: { entityId: string; key: string } | undefined): Vec2 | null => {
     if (!ref) return null;
