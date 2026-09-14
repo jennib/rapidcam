@@ -128,7 +128,7 @@ export function createGcodeBlockEditor(opts: {
       if (option.caution) {
         const caution = document.createElement("div");
         caution.className = "gbe-option-caution";
-        caution.textContent = `⚠ ${option.caution}`;
+        caution.textContent = `Caution · ${option.caution}`;
         row.append(caution);
       }
       row.addEventListener("click", () => insert(lines));
@@ -184,7 +184,7 @@ export function createGcodeBlockEditor(opts: {
       const row = document.createElement("button");
       row.type = "button";
       row.className = `gbe-finding ${f.severity === "error" ? "gbe-bad" : "gbe-caution"}`;
-      row.textContent = `${f.severity === "error" ? "⛔" : "⚠"} ${f.message}`;
+      row.textContent = `${f.severity === "error" ? "Error" : "Warning"} · ${f.message}`;
       if (f.line !== undefined) {
         row.classList.add("gbe-finding--linked");
         row.title = `Go to line ${f.line}`;

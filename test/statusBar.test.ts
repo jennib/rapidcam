@@ -125,7 +125,7 @@ describe("patternStatusLabel", () => {
     // A boundary replaced by an open polyline is blocked without changing the
     // source hash, so blockedCount can exceed staleCount.
     expect(patternStatusLabel(0, 2)).toBe(
-      "⚠ 2 patterns can't regenerate — the panel it fills was deleted",
+      "2 patterns can't regenerate — the panel it fills was deleted",
     );
   });
 });

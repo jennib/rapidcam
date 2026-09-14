@@ -339,7 +339,7 @@ test("live: an over-constrained sketch flags in both places, and clears in both"
   const status = page.locator("#statusbar");
 
   await expect(status).toContainText("Over-constrained");
-  await expect(badge).toHaveText("⚠ Conflicting");
+  await expect(badge).toHaveText("Conflicting");
 
   // Deleting the culprit from the tree must clear BOTH — the tree's delete
   // re-solves, and the badge follows the same value the bar does.
@@ -348,7 +348,7 @@ test("live: an over-constrained sketch flags in both places, and clears in both"
   await culprit.locator("button[title='Delete this constraint']").click();
 
   await expect(status).not.toContainText("Over-constrained");
-  await expect(badge).not.toHaveText("⚠ Conflicting");
+  await expect(badge).not.toHaveText("Conflicting");
 });
 
 test("live: the tree holds still during a scale drag, then catches up", async ({ page }) => {

@@ -135,7 +135,7 @@ export class VariablesBar {
         evalExpr(v.expr, varMap(this.doc.variables, builtinContext(this.doc))) === null
       ) {
         valInput.style.borderColor = "var(--danger, #e05555)";
-        valInput.title = "⚠ Formula error — unknown variable or invalid expression";
+        valInput.title = "Formula error — unknown variable or invalid expression";
       }
 
       // Error label

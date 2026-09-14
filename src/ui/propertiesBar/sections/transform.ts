@@ -35,6 +35,7 @@ import {
 import { type CADDocument, type GroupDef, resolveOrigin } from "../../../model/document";
 import type { Bounds, Entity } from "../../../model/entities";
 import { type LengthCodec, lengthCodec } from "../lengthCodec";
+import { STATE_ICONS } from "../../stateIcons";
 
 /** What the Transform sections need from the panel around them. */
 export interface TransformHost {
@@ -191,7 +192,7 @@ export class TransformSections {
     const fW = this.lengthField(w, { percentOf: w });
     const btnLock = document.createElement("button");
     btnLock.className = this.scaleLocked ? "btn active" : "btn";
-    btnLock.textContent = this.scaleLocked ? "🔒" : "🔓";
+    btnLock.innerHTML = this.scaleLocked ? STATE_ICONS.lock : STATE_ICONS.unlock;
     btnLock.title = "Toggle aspect ratio lock";
     const lblH = document.createElement("span");
     lblH.textContent = "H";
@@ -199,7 +200,7 @@ export class TransformSections {
 
     btnLock.addEventListener("click", () => {
       this.scaleLocked = !this.scaleLocked;
-      btnLock.textContent = this.scaleLocked ? "🔒" : "🔓";
+      btnLock.innerHTML = this.scaleLocked ? STATE_ICONS.lock : STATE_ICONS.unlock;
       btnLock.className = this.scaleLocked ? "btn active" : "btn";
     });
 

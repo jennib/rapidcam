@@ -912,7 +912,7 @@ describe("solve status on the Constraints folder", () => {
       (s) => solveStatusLabel(result(s))!.short,
     );
     expect(new Set(shorts).size).toBe(3);
-    expect(shorts[0]).toMatch(/⚠/); // over-constrained is the one that must shout
+    expect(shorts[0]).toMatch(/Conflicting/); // over-constrained is the one that must shout
   });
 
   test("shows nothing when there is no status to report", async () => {

@@ -166,7 +166,7 @@ export function buildCutSection(
     startHint.textContent =
       Math.abs(state.startDepth - floor.floorDepth) < 1e-6
         ? `✓ starts on the floor ${by} left`
-        : `💡 ${by} has already cleared this area to ${lenU(floor.floorDepth, doc)}`;
+        : `${by} has already cleared this area to ${lenU(floor.floorDepth, doc)}`;
   };
 
   const throughBtn = document.createElement("button");
@@ -366,7 +366,7 @@ export function buildCutSection(
     ];
     if (plan.minCoverage > 0)
       parts.push(`lightest ${Math.round(plan.minCoverage * 100)}% (flat tip — no highlights)`);
-    if (plan.capped) parts.push(`⚠ bit runs out of flute at ${lenU(plan.usableDepth, doc)}`);
+    if (plan.capped) parts.push(`Warning · bit runs out of flute at ${lenU(plan.usableDepth, doc)}`);
     halftoneInfoSpan.textContent = `${bit.vAngle}° bit ${lenU(depth, doc)} deep → ${parts.join(" · ")}`;
   };
 
@@ -467,7 +467,7 @@ export function buildCutSection(
       // would be inventing one.
       cuspInp.value = "";
       cuspInp.placeholder = "passes don't overlap";
-      cuspNoteSpan.textContent = `⚠ ${pct} — wider than the bit, so full-height ridges are left uncut. ${lenU(r.suggested, doc)} is the usual finish stepover.`;
+      cuspNoteSpan.textContent = `Warning · ${pct} — wider than the bit, so full-height ridges are left uncut. ${lenU(r.suggested, doc)} is the usual finish stepover.`;
       return;
     }
     cuspInp.placeholder = "";

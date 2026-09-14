@@ -94,7 +94,7 @@ export function main(argv: string[]): number {
   // sends someone to the right hole. Both are printed — the id is what you
   // search the file for once you know which one you want.
   for (const c of result.conflicts) {
-    console.log(c.what ? `  ✗ ${c.what}` : `  ✗ ${c.where}`);
+    console.log(c.what ? `  Conflict · ${c.what}` : `  Conflict · ${c.where}`);
     console.log(`      ${c.reason}`);
     // The value that was discarded, next to the one that survived. Resolving a
     // conflict is choosing between the two, and a report that shows only the

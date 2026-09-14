@@ -55,7 +55,7 @@ test("an outside profile too close to its neighbour is refused at pre-flight", a
   await expect(preflight).toContainText("6mm of clearance");
   await expect(preflight).toContainText("has 2mm");
   // An error, not a warning — it colours the confirm red and cuts a real part away.
-  await expect(preflight).toContainText("⛔");
+  await expect(preflight).toContainText("Error");
 
   await preflight.locator("button", { hasText: "Review first" }).click();
   await expect(preflight).toHaveCount(0);

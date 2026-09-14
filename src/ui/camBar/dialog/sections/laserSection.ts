@@ -115,7 +115,7 @@ export function buildLaserSection(
       f.badge.style.opacity = layer ? "0.25" : "";
     }
     if (layer) {
-      layerNote.textContent = `⚡ Power, speed and passes come from the "${layer.name}" layer.`;
+      layerNote.textContent = `Power, speed and passes come from the "${layer.name}" layer.`;
       layerNote.title =
         "Edit them in the Layers panel to change every toolpath cutting this layer.";
       layerBtn.textContent = "Use custom settings";

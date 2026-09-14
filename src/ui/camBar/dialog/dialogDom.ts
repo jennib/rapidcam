@@ -141,7 +141,7 @@ export function paramRow(
       const len = unitConv === "len" ? parseLength(expr, getUnit()) : null;
       const ev = len ?? evalExpr(expr, vm);
       const broken = ev === null || !Number.isFinite(ev);
-      badge.textContent = broken ? "⚠" : "ƒx";
+      badge.textContent = broken ? "broken" : "ƒx";
       badge.style.color = broken ? "var(--danger,#e05555)" : "var(--accent,#5b9)";
       badge.style.opacity = "0.95";
       badge.title = broken

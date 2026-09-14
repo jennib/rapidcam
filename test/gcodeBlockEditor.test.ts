@@ -126,7 +126,7 @@ describe("explanation and findings", () => {
 
   test("an inches switch is surfaced as an error", () => {
     const ui = open({ value: "G20" });
-    expect(ui.findings()[0]).toContain("⛔");
+    expect(ui.findings()[0]).toContain("Error");
     expect(ui.findings()[0]).toContain("25.4");
   });
 });

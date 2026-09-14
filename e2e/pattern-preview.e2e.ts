@@ -125,6 +125,47 @@ async function settledInk(page: any): Promise<number> {
   return last;
 }
 
+/**
+ * Fit the view to the drawing (optionally leaving room for copies that are not
+ * in the document yet) before measuring ink.
+ *
+ * Every ink assertion in this file compares two canvas readings, which only
+ * means anything while the geometry it is counting is ON the canvas. Without
+ * this the view is whatever the app happened to leave, so the measurements
+ * silently depended on how wide the chrome either side of the canvas was.
+ *
+ * That is not hypothetical and not this spec's first brush with it: the mirror
+ * test below already carries a comment about copies landing "off-screen, where
+ * nothing can change". Measured on otherwise-untouched main, widening the tool
+ * palette by nine pixels (88 → 97) drops the third copy off the canvas and
+ * takes `committedInk - previewInk` from a clear pass to 13 — an assertion
+ * about pattern geometry, decided by a toolbar.
+ *
+ * `padX`/`padY` are for the GHOST cases: a previewed copy is not in
+ * `doc.bounds()`, so the room it needs has to be asked for explicitly.
+ * Call this once, before the first reading — re-fitting between two readings
+ * would change the scale and compare two different pictures.
+ */
+async function fitView(page: any, padX = 0, padY = 0): Promise<void> {
+  await page.evaluate(
+    ({ px, py }: { px: number; py: number }) => {
+      const app = (window as any).__app;
+      const b = app.doc.bounds();
+      if (!b) return;
+      app.view.fit(
+        {
+          min: { x: b.min.x - 20, y: b.min.y - py - 20 },
+          max: { x: b.max.x + px + 20, y: b.max.y + py + 20 },
+        },
+        16,
+      );
+      app.requestRender();
+    },
+    { px: padX, py: padY },
+  );
+  await settle(page);
+}
+
 /** Ink pixels on the scene canvas — anything not the background colour. */
 async function inkPixels(page: any): Promise<number> {
   return await page.evaluate(() => {
@@ -184,6 +225,8 @@ test("editing a pattern previews the new layout IN PLACE OF the old copies", asy
   // selected entities draw in a different colour, with handles, and comparing
   // across a selection change measures the highlight, not the geometry.
   await page.keyboard.press("Control+a");
+  // All three copies are committed by now, so plain doc bounds cover them.
+  await fitView(page);
   const committedInk = await settledInk(page);
   const entitiesCommitted = await page.evaluate(
     () => (window as any).__app.doc.entities.length,
@@ -264,17 +307,31 @@ test("the mirror checkboxes are reachable and change the ghost", async ({ page }
   await fields.nth(0).fill("3");
   await fields.nth(1).fill(String(PITCH));
   await fields.nth(1).dispatchEvent("input");
-  const plainInk = await settledInk(page);
+  // Two further copies are ghosted to the +X side and are not in doc.bounds().
+  await fitView(page, 2 * PITCH);
+  const plain = await shot(page);
 
-  // Ticking mirror must redraw the ghost — a chiral motif reflected covers a
-  // different set of pixels.
+  /*
+   * Ticking mirror must redraw the ghost.
+   *
+   * Compared as a PICTURE, not as an ink count. Reflecting a motif moves ink
+   * around without changing how much of it there is, so the count barely
+   * shifts even though the drawing plainly differs: measured on main, this
+   * assertion's margin over CLEAR_MARGIN was 1137 vs 1000 — 13%, for a check
+   * whose own file warns the delta should be "thousands of pixels and not
+   * tens". Nine pixels of extra tool-palette width took it to 903 and the test
+   * red, which is a toolbar deciding a question about mirroring.
+   *
+   * A screenshot hash asks the thing the test is actually named after — did
+   * the ghost redraw — and it cannot be talked out of an answer by chrome
+   * width, scale, or ink that happens to balance. It is also what the first
+   * test in this file already uses for exactly this question.
+   */
   await boxes.nth(0).check();
   await boxes.nth(0).dispatchEvent("input");
   await expect
-    .poll(async () => Math.abs((await settledInk(page)) - plainInk) > CLEAR_MARGIN, {
-      message: "ticking mirror did not change the ghost",
-    })
-    .toBe(true);
+    .poll(async () => await shot(page), { message: "ticking mirror did not change the ghost" })
+    .not.toBe(plain);
 });
 
 test("the hexagonal pattern dialog is reachable and ghosts a staggered lattice", async ({
@@ -295,6 +352,9 @@ test("the hexagonal pattern dialog is reachable and ghosts a staggered lattice",
   await expect(genDialog).toBeHidden();
 
   await page.keyboard.press("Control+a");
+  // A 3x3 lattice is ghosted below; leave room for it before the baseline, so
+  // both readings are taken at one scale.
+  await fitView(page, 2 * PITCH, 2 * PITCH);
   const baseline = await settledInk(page);
 
   await page.getByRole("button", { name: "Edit", exact: true }).click();

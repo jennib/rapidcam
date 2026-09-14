@@ -316,7 +316,7 @@ test("re-tuning a layer after building re-tunes the program, without rebuilding"
   expect(after).not.toContain("S150");
   // And the CAM list shows the new number, attributed to the layer it came from.
   await expect(page.locator(".tp-op-item", { hasText: "Score" })).toContainText("8%");
-  await expect(page.locator(".tp-op-item", { hasText: "Score" })).toContainText("⚡Score");
+  await expect(page.locator(".tp-op-item", { hasText: "Score" })).toContainText("beam: Score");
 });
 
 test("a rotary laser job wraps with its per-layer settings intact", async ({ page }) => {

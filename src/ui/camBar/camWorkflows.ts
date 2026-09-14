@@ -30,7 +30,10 @@ export async function toolpathsFromLayersWorkflow(ctx: CamWorkflowContext): Prom
     const why = skipped.length
       ? skipped.map((s: { layer: string; why: string }) => `“${s.layer}” — ${s.why}`).join("; ")
       : "no layer has a job type yet";
-    toast(`Nothing to build: ${why}. Set one with ⚡ in the Layers panel.`, 4200);
+    // Names the control in words rather than by drawing its glyph inline: the
+    // button is a drawn bolt now, and a sentence that reproduces an emoji only
+    // points at the right button for as long as the button IS that emoji.
+    toast(`Nothing to build: ${why}. Set one with the beam button in the Layers panel.`, 4200);
     return;
   }
 

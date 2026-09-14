@@ -212,5 +212,17 @@ test("an image with no pixels warns on load instead of failing silently", async 
   ).toBeVisible();
 
   // And the drawing shows the dashed placeholder, not the picture.
-  expect(await whitePixelCount(page), "no pixels to draw").toBe(0);
+  //
+  // A threshold, not `toBe(0)`. The old exact zero was coupled to the canvas's
+  // exact WIDTH: the view fits the drawing to the canvas, so any change to the
+  // chrome either side re-fits it and moves every antialiased edge. Measured on
+  // otherwise-untouched main, widening the tool palette by nine pixels
+  // (88 → 97) makes this read 4 — four near-white subpixels out of ~600,000,
+  // with no image drawn and nothing about images changed.
+  //
+  // The scale that matters is set by this spec's own positive control above:
+  // a VISIBLE image is >100 white pixels, and in practice several thousand. So
+  // anything under 20 is "no picture" by the same measure, and 20 is still five
+  // times below the floor the control calls visible.
+  expect(await whitePixelCount(page), "no pixels to draw").toBeLessThan(20);
 });

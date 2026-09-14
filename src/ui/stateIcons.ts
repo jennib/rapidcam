@@ -1,6 +1,6 @@
 /**
- * Inline SVG icons for the per-object state toggles in the Layers panel and the
- * Design Tree. 24×24 on a currentColor stroke, matching tools/icons.ts.
+ * Inline SVG icons for the Layers panel, the Design Tree and the panel/dialog
+ * chrome around them. 24×24 on a currentColor stroke, matching tools/icons.ts.
  *
  * These replace emoji (👁 / 🕶). The sunglasses glyph was the specific
  * complaint: it is a DARK glyph, so on a dark panel it read as a smudge, and no
@@ -19,6 +19,14 @@
  * through — so "hidden" is legible from the SHAPE rather than from noticing
  * that one dark blob differs from another. Emoji additionally render
  * differently per platform, which a drawn icon does not.
+ *
+ * That reasoning applied to the eye and the padlock and stopped there, so the
+ * Layers panel shipped a row reading [SVG eye] [SVG padlock] [🗜] [🗑] — two
+ * hairline strokes that inherit the button's colour beside two filled glyphs
+ * that don't, measured at 20×20, 20×20, 17.2×19 and 15.1×19 because an emoji's
+ * width is whatever the platform's emoji font says it is. `bin`, `clamp`,
+ * `bolt` and `search` below close that out; test/noEmojiIcons.test.ts is what
+ * stops the next one arriving.
  */
 
 const wrap = (inner: string): string =>
@@ -49,4 +57,23 @@ export const STATE_ICONS = {
   unlock: wrap(
     '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
   ),
+  /** Delete. Lid, handle, tapered body — the conventional bin, replacing 🗑. */
+  bin: wrap(
+    '<path d="M4 7h16"/><path d="M10 4h4a1 1 0 0 1 1 1v2H9V5a1 1 0 0 1 1-1z"/>' +
+      '<path d="M6.5 7l.9 12.1A1 1 0 0 0 8.4 20h7.2a1 1 0 0 0 1-.9L17.5 7"/>' +
+      '<path d="M10.5 10.5v6M13.5 10.5v6"/>',
+  ),
+  /**
+   * Workholding (fixture) layer. A hold-down bar studded to the table over the
+   * stock — what the layer actually means — rather than 🗜, which at 19px read
+   * as two arrows pointing at each other and named nothing.
+   */
+  clamp: wrap(
+    '<rect x="3" y="15.5" width="18" height="5.5" rx="1"/>' +
+      '<path d="M5.5 15.5v-3h13v3"/><path d="M12 12.5V4.5"/><path d="M9.5 4.5h5"/>',
+  ),
+  /** Per-layer beam recipe (power/speed). The conventional power bolt, replacing ⚡. */
+  bolt: wrap('<path d="M13.5 2.5L5 13.5h6l-.5 8L19 10.5h-6z"/>'),
+  /** Search / no results. Replaces 🔍. */
+  search: wrap('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L20.5 20.5"/>'),
 } as const;

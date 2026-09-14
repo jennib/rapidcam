@@ -177,7 +177,7 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
       for (const f of opts.findings) {
         const row = document.createElement("div");
         row.style.cssText = `font-size:12px;line-height:1.4;color:${f.severity === "error" ? "#ff6b6b" : "var(--warn)"};`;
-        row.textContent = `${f.severity === "error" ? "⛔" : "⚠"} ${f.message}`;
+        row.textContent = `${f.severity === "error" ? "Error" : "Warning"} · ${f.message}`;
         box.appendChild(row);
       }
       body.appendChild(box);

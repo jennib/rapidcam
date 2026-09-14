@@ -80,8 +80,13 @@ body {
   flex: 0 0 auto;
 }
 
-/* Undo/redo are stroke icons (tools/icons.ts) rendered inside .btn. */
-#topbar .btn svg {
+/* Stroke icons (tools/icons.ts, ui/stateIcons.ts) rendered inside a .btn:
+   topbar undo/redo/fullscreen, and the properties panel's aspect-ratio lock.
+   An <svg> with no width/height falls back to 300×150, so this is not
+   cosmetic — without it the button blows its panel open. Was scoped to
+   #topbar while that was the only such button; kept as one rule rather than
+   copied per home, so the two cannot drift to different sizes. */
+button.btn svg {
   width: 14px;
   height: 14px;
   display: block;
@@ -307,23 +312,39 @@ button.cbtn.solve {
 }
 
 /* ---------- Tool palette ---------- */
+/* The palette WRAPS into a second column rather than scrolling or shrinking.
+   Scrolling hides tools behind a gesture and puts the one you want off-screen;
+   shrinking — what a `flex-shrink: 1` column did here for a long time, silently
+   — kept them all visible by making every one of them smaller, measured down to
+   26px against a specified 40px. Wrapping keeps every tool visible at full size
+   and spends horizontal space instead, which the window has.
+
+   `width` is deliberately absent: a wrapping column container is sized by its
+   columns, so the palette widens by exactly one column when it needs one. This
+   also retires the three `@media (max-height: …)` grid overrides that used to
+   re-lay-out the palette at 850/700/580px — wrapping is continuous, so there is
+   no breakpoint to fall off. */
 #toolpalette {
-  width: 56px;
   flex: 0 0 auto;
   background: var(--panel);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
   align-items: center;
-  padding: 8px 0;
+  padding: 8px 6px;
   gap: 4px;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
 }
 
+/* One size at every window height — see #toolpalette for why that needed
+   saying. `flex-shrink: 0` was the first fix here and is deliberately NOT
+   present: with `flex-wrap: wrap` above, an overflowing column wraps instead
+   of shrinking, so the declaration changed nothing. Removing it was checked
+   rather than assumed — e2e/tool-palette-sizing.e2e.ts passes at all seven
+   heights without it, and fails on `flex-wrap: nowrap`, which is what
+   actually carries this. */
 .tool-btn {
   width: 40px;
   height: 40px;
@@ -351,6 +372,10 @@ button.cbtn.solve {
   height: 22px;
   stroke-width: 2px;
 }
+/* A 1px rule was the first thing the shrinking column spent — measured 0.66px
+   at a 950px viewport and 0px at 860px, so the palette's only grouping cue
+   disappeared exactly when the buttons were smallest and it was needed most.
+   Wrapping fixed that too; the guard measures these as well as the buttons. */
 .tool-sep {
   width: 32px;
   height: 1px;
@@ -3356,6 +3381,15 @@ body.design-tree-open #design-tree-toggle {
   color: var(--text-dim);
   font-size: 11px;
 }
+/* A `badgeIcon` (designTree.folderNode) puts markup in this slot rather than a
+   glyph. An <svg> with no width/height falls back to 300×150, so it needs a
+   size here or it bursts the row. */
+.tree-icon svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+  margin: 0 auto;
+}
 .tree-row.selected .tree-icon {
   color: #cfe6ff;
 }
@@ -3732,6 +3766,13 @@ body.design-tree-open #design-tree-toggle {
   text-align: center;
   font-size: 13px;
   color: var(--text-dim);
+}
+.help-empty-icon svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+  margin: 0 auto 6px;
+  opacity: 0.75;
 }
 
 .help-nav-item {
@@ -4213,31 +4254,12 @@ body.design-tree-open #design-tree-toggle {
     margin: 0 6px;
   }
 
-  /* Two-column tool palette: comfortable button size instead of tiny glyphs */
-  #toolpalette {
-    width: 88px;
-    display: grid;
-    grid-template-columns: repeat(2, 36px);
-    justify-content: center;
-    align-content: flex-start;
-    padding: 6px 4px;
-    gap: 4px;
-  }
-  .tool-btn {
-    width: 36px;
-    height: 36px;
-    border-radius: 6px;
-  }
-  .tool-btn svg {
-    width: 20px;
-    height: 20px;
-  }
-  .tool-sep {
-    grid-column: 1 / -1;
-    width: 100%;
-    height: 1px;
-    margin: 3px 0;
-  }
+  /* The tool palette is NOT re-laid-out here. It wraps into as many columns as
+     it needs at every height (see #toolpalette), so it needs no breakpoint —
+     and a grid override here is what produced the discontinuity this replaced:
+     at 851px the flex column squashed its buttons to 26px, at 850px this grid
+     took over at 36px, and making the window one pixel shorter made every tool
+     38% bigger. */
 }
 
 @media (max-height: 700px) {
@@ -4290,31 +4312,8 @@ body.design-tree-open #design-tree-toggle {
     padding: 2px 6px;
   }
 
-  /* Two-column layout remains clean, comfortable, and easy to click */
-  #toolpalette {
-    width: 84px;
-    display: grid;
-    grid-template-columns: repeat(2, 34px);
-    justify-content: center;
-    align-content: flex-start;
-    padding: 4px;
-    gap: 4px;
-  }
-  .tool-btn {
-    width: 34px;
-    height: 34px;
-    border-radius: 5px;
-  }
-  .tool-btn svg {
-    width: 18px;
-    height: 18px;
-  }
-  .tool-sep {
-    grid-column: 1 / -1;
-    width: 100%;
-    height: 1px;
-    margin: 2px 0;
-  }
+  /* Tool palette: see the note in the 850px block. It wraps, so it is not
+     re-laid-out per breakpoint and its buttons keep one size everywhere. */
   #statusbar {
     height: 24px;
     font-size: 10px;
@@ -4367,30 +4366,9 @@ body.design-tree-open #design-tree-toggle {
     height: 14px;
     margin: 0 3px;
   }
-  #toolpalette {
-    width: 78px;
-    display: grid;
-    grid-template-columns: repeat(2, 32px);
-    justify-content: center;
-    align-content: flex-start;
-    padding: 3px;
-    gap: 3px;
-  }
-  .tool-btn {
-    width: 32px;
-    height: 32px;
-    border-radius: 4px;
-  }
-  .tool-btn svg {
-    width: 17px;
-    height: 17px;
-  }
-  .tool-sep {
-    grid-column: 1 / -1;
-    width: 100%;
-    height: 1px;
-    margin: 1px 0;
-  }
+  /* Tool palette: see the note in the 850px block. Even here it wraps rather
+     than shrinking — a 32px button on a short laptop screen was the hardest
+     one to hit on the smallest screen, which is backwards. */
   #statusbar {
     height: 22px;
     font-size: 10px;

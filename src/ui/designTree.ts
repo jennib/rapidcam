@@ -399,6 +399,13 @@ export class DesignTreePanel {
     title: string;
     count?: number;
     badge?: string;
+    /**
+     * SVG badge, for when the concept already has a drawn icon. Separate from
+     * `badge` rather than sniffing the string: `badge` carries typographic
+     * marks (▣, ⟷, ⚯) set with textContent, and this carries markup set with
+     * innerHTML — one field doing both would decide which by guessing.
+     */
+    badgeIcon?: string;
     color?: string;
     visible?: boolean;
     locked?: boolean;
@@ -434,6 +441,11 @@ export class DesignTreePanel {
       dot.className = "tree-color-dot";
       dot.style.backgroundColor = opts.color;
       label.appendChild(dot);
+    } else if (opts.badgeIcon) {
+      const badge = document.createElement("span");
+      badge.className = "tree-icon";
+      badge.innerHTML = opts.badgeIcon;
+      label.appendChild(badge);
     } else if (opts.badge) {
       const badge = document.createElement("span");
       badge.className = "tree-icon";
@@ -508,7 +520,10 @@ export class DesignTreePanel {
       id: `group:${groupId}`,
       title: name || (rigid ? "Block" : "Group"),
       count: ents.length,
-      badge: rigid ? "🔒" : "▣",
+      // A rigid block is locked geometry, so it takes the same padlock the
+      // lock toggle uses two rows down rather than a second, emoji rendering
+      // of the same idea. A plain group keeps its typographic mark.
+      ...(rigid ? { badgeIcon: STATE_ICONS.lock } : { badge: "▣" }),
       visible: anyVisible,
       locked: allLocked,
       labelTitle: rigid
@@ -899,7 +914,7 @@ export class DesignTreePanel {
     el.className = "tree-actions";
     const btn = document.createElement("button");
     btn.className = "tree-action-btn tree-action-danger";
-    btn.textContent = "🗑";
+    btn.innerHTML = STATE_ICONS.bin;
     if (blockedBy) {
       // Shown but refused, rather than hidden: a bin that silently does nothing
       // (which is what deleting a locked entity would do) is worse than one that

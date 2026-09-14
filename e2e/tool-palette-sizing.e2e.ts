@@ -1,0 +1,154 @@
+/**
+ * The tool palette keeps one button size at every window height, and wraps into
+ * another column rather than shrinking or scrolling.
+ *
+ * What it used to do: `#toolpalette` is a flex COLUMN, and a flex item's
+ * default `flex-shrink: 1` let the browser pay for an overflowing column out of
+ * its children's heights. Measured in the running app, a `.tool-btn` specified
+ * `height: 40px` rendered at 37.4px at a 1200px viewport, 27.5px at 950px and
+ * 26px at 860px, while the 1px `.tool-sep` — the palette's only grouping cue —
+ * collapsed to 0.66px and then to 0.
+ *
+ * Three `@media (max-height: …)` blocks then re-laid the palette out as a grid
+ * at 850/700/580px, each with its own smaller button. Because grid items don't
+ * shrink, those blocks were the only place the buttons were honest, which
+ * produced the tell that made this unmistakable: making the window one pixel
+ * SHORTER (851px → 850px) took every button from 26px to 36px.
+ *
+ * Both mechanisms are gone. The palette wraps, so it adds a column when it
+ * needs one and every button is 40px at every height. That is what the sizes
+ * below are: not a range to stay within, one number that must not move.
+ *
+ * This lives in e2e because it is a layout fact and nothing else can see it —
+ * happy-dom performs no layout, so every `getBoundingClientRect()` there is
+ * zero and a unit test would pass against the bug it is meant to catch.
+ */
+import { test, expect, waitForApp, APP_URL } from "./appFixture";
+
+/** What style.css declares, in the one rule that now applies at every height. */
+const SPEC_BUTTON_PX = 40;
+const SPEC_ICON_PX = 22;
+
+/**
+ * Heights spanning the three retired breakpoints (850, 700, 580) and the band
+ * above them where the squash was worst. 851 and 850 are the pair that used to
+ * differ by 10px across a single pixel of window.
+ */
+const HEIGHTS = [1200, 950, 860, 851, 850, 700, 600];
+
+for (const height of HEIGHTS) {
+  test(`tool buttons are ${SPEC_BUTTON_PX}px at a ${height}px viewport`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height });
+    await page.goto(APP_URL);
+    await waitForApp(page);
+
+    const buttons = page.locator("#toolpalette .tool-btn");
+    await expect(buttons.first()).toBeVisible();
+
+    // Control. Every size assertion below would pass vacuously against an
+    // empty list, so prove there is a real palette before measuring it.
+    const count = await buttons.count();
+    expect(count, "the palette should have built a button per tool").toBeGreaterThan(10);
+
+    // Every button, not a sample: shrink was distributed across the column, so
+    // one button could sit at spec while its neighbours did not.
+    for (let i = 0; i < count; i++) {
+      const box = await buttons.nth(i).boundingBox();
+      expect(box, `tool button ${i} should have a layout box`).not.toBeNull();
+      expect(box?.height, `tool button ${i} is not ${SPEC_BUTTON_PX}px`).toBeCloseTo(
+        SPEC_BUTTON_PX,
+        0,
+      );
+    }
+
+    // The icon is a second, independent witness: it is sized by its own rule,
+    // and the retired media blocks used to shrink it to 20px, 18px and 17px.
+    const iconBox = await buttons.first().locator("svg").boundingBox();
+    expect(iconBox?.height, "the tool icon should not shrink either").toBeCloseTo(SPEC_ICON_PX, 0);
+
+    // Group separators are what make the palette read as bands rather than one
+    // undifferentiated run, and they were the first thing the shrink spent.
+    const seps = page.locator("#toolpalette .tool-sep");
+    const sepCount = await seps.count();
+    expect(sepCount, "the palette should draw group separators").toBeGreaterThan(0);
+    for (let i = 0; i < sepCount; i++) {
+      const box = await seps.nth(i).boundingBox();
+      expect(box?.height, `separator ${i} collapsed to nothing`).toBeGreaterThanOrEqual(1);
+    }
+  });
+}
+
+test("the palette wraps into another column instead of shrinking or scrolling", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(APP_URL);
+  await waitForApp(page);
+
+  const shape = await page.evaluate(() => {
+    const p = document.getElementById("toolpalette");
+    if (!p) return null;
+    const btns = [...document.querySelectorAll<HTMLElement>(".tool-btn")];
+    // Distinct left offsets = distinct columns.
+    const columns = new Set(btns.map((b) => Math.round(b.getBoundingClientRect().left)));
+    const right = p.getBoundingClientRect().right;
+    return {
+      columns: columns.size,
+      scrollHeight: p.scrollHeight,
+      clientHeight: p.clientHeight,
+      scrollWidth: p.scrollWidth,
+      clientWidth: p.clientWidth,
+      // The widest button edge must stay inside the palette: a wrapping column
+      // container that mis-computes its own width overflows silently, and the
+      // extra column then sits on top of the canvas.
+      overflowPx: Math.max(...btns.map((b) => b.getBoundingClientRect().right)) - right,
+    };
+  });
+
+  expect(shape, "#toolpalette should exist").not.toBeNull();
+  expect(shape?.columns, "26 tools at 40px cannot fit one column here").toBeGreaterThan(1);
+  expect(shape?.scrollHeight, "the palette should not scroll vertically").toBeLessThanOrEqual(
+    shape?.clientHeight ?? 0,
+  );
+  expect(shape?.scrollWidth, "the palette should not scroll horizontally").toBeLessThanOrEqual(
+    shape?.clientWidth ?? 0,
+  );
+  expect(shape?.overflowPx, "a wrapped column is overflowing the palette box").toBeLessThanOrEqual(
+    0,
+  );
+});
+
+test("a tool tooltip clears the palette rather than covering its other column", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(APP_URL);
+  await waitForApp(page);
+
+  // The welcome screen is a modal <dialog>, so it swallows the hover below.
+  // Unlike the sizing tests above — which only measure, and can measure
+  // through it — this one needs a real pointer on a real button.
+  const welcome = page.locator(".welcome-backdrop");
+  await welcome.locator(".welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+  await expect(welcome).toHaveCount(0);
+
+  // Anchoring the tip to the BUTTON put it at x=54 with the palette's right
+  // edge at x=97, i.e. on top of the second column's buttons.
+  const rect = page.locator("#toolpalette .tool-btn").filter({ has: page.locator("svg") }).nth(2);
+  await rect.hover();
+
+  const tip = page.locator(".ui-tooltip");
+  await expect(tip).toBeVisible();
+
+  const placement = await page.evaluate(() => {
+    const t = document.querySelector(".ui-tooltip");
+    const p = document.getElementById("toolpalette");
+    if (!t || !p) return null;
+    return { tipLeft: t.getBoundingClientRect().left, paletteRight: p.getBoundingClientRect().right };
+  });
+
+  expect(placement).not.toBeNull();
+  expect(
+    placement?.tipLeft,
+    "the tooltip is sitting on top of the palette instead of beside it",
+  ).toBeGreaterThanOrEqual(placement?.paletteRight ?? 0);
+});

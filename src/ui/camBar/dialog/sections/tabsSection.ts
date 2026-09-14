@@ -63,7 +63,7 @@ export function buildTabsSection(
     } else {
       tabWidthHint.style.color = "var(--danger,#e05555)";
       tabWidthHint.textContent =
-        `⛔ no tab remains — the ⌀${lenU(dia, doc)} tool cuts it clean away. ` +
+        `Error · no tab remains — the ⌀${lenU(dia, doc)} tool cuts it clean away. ` +
         `Use at least ${lenU(tabWidthFor(dia), doc)} for a ${lenU(DEFAULT_STANDING_TAB, doc)} tab.`;
     }
   };

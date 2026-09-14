@@ -84,7 +84,7 @@ describe("AI Assistant · Clear", () => {
 
     // Stand in for a failed check: the error path reveals both of these.
     resultBox.style.display = "block";
-    resultBox.textContent = "✗ 1 error:\n• [schema] entities/0 must have property 'type'";
+    resultBox.textContent = "1 error:\n• [schema] entities/0 must have property 'type'";
     copyReportBtn.style.display = "";
     typeInto(paste, "not json at all");
 

@@ -354,7 +354,7 @@ export function openToolLibraryDialog(unit: Unit): void {
       if (shared) {
         const warn = document.createElement("span");
         warn.dataset.testid = "tlib-list-dupe";
-        warn.textContent = "⚠";
+        warn.textContent = "duplicate";
         warn.style.cssText = "flex:0 0 auto;";
         if (t.id !== selectedId) warn.style.color = "var(--warn)";
         warn.title = `Tool number ${t.number} is used by more than one tool`;
