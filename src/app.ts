@@ -2194,6 +2194,22 @@ export class App {
       );
       return;
     }
+    // Generated geometry refuses to move, and has to SAY so. A feature owns its
+    // output and rebuilds it from parameters, so the nudge would be discarded at
+    // the next regenerate — but without this the keypress is simply swallowed,
+    // and a swallowed gesture reads as a broken app. The `dof` check above does
+    // not catch it: a feature's geometry is deliberately not counted as loose, so
+    // a document made entirely of it still reports dof > 0 from everything else.
+    //
+    // Placed before `pushHistory` on purpose, so a refused nudge does not leave
+    // an undo step that undoes nothing.
+    if (
+      this.doc.selected.every((e) => !this.doc.isMovable(e)) &&
+      this.doc.selected.some((e) => this.doc.isControlledEntity(e.id))
+    ) {
+      this.statusBar.flash("Generated geometry — edit the feature or pattern to move it");
+      return;
+    }
     if (firstPress) this.project.pushHistory();
     const before = selectionSnapPositions(this.doc);
     const block = singleBlockOf(this.doc.selected, this.doc);
