@@ -84,7 +84,9 @@ take it all the way to G-code:
 Both cut to Z−11 — 1 mm past the 10 mm stock for clean breakthrough into the
 spoilboard, which is the overcut the pre-flight check allows before it warns. The plate sits inside a 170 × 130 mm stock so the outside profile has
 room to run. Edit the geometry and the toolpaths follow it; hit **Generate
-G-code** to export (the project is set to the GRBL post-processor).
+G-code** to export. The post-processor is NOT part of the file — it is a machine
+setting of yours (Settings › Machine), which is why the same design runs on
+whatever controller you own.
 
 > **⚠️ Feeds & speeds are example values, not a recipe.** They're set as
 > conservative starting points for **plywood or MDF on a small hobby router**

@@ -3,7 +3,11 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -17,7 +21,19 @@
     "noEmit": true,
     "useDefineForClassFields": true,
     "forceConsistentCasingInFileNames": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
-  "include": ["src", "test", "cli", "mcp", "e2e"]
+  "include": [
+    "src",
+    "test",
+    "cli",
+    "mcp",
+    "e2e",
+    "scripts"
+  ],
+  "exclude": [
+    "scripts/**/*.e2e.ts"
+  ]
 }

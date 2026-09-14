@@ -8,11 +8,12 @@
  * checked, or is checked against a file nothing regenerates.
  */
 import type { Example } from "./exampleKit";
+import { example as boltCircle } from "./build-bolt-circle";
 import { example as keychainTag } from "./build-keychain-tag";
 import { camExample as mountingPlateCam, sketchExample as mountingPlate } from "./build-mounting-plate";
 import { example as parametricBox } from "./build-parametric-box";
 
-export const EXAMPLES: Example[] = [keychainTag, mountingPlate, mountingPlateCam, parametricBox];
+export const EXAMPLES: Example[] = [boltCircle, keychainTag, mountingPlate, mountingPlateCam, parametricBox];
 
 /**
  * Examples still authored as raw `.rcam` with no builder.
@@ -25,7 +26,6 @@ export const EXAMPLES: Example[] = [keychainTag, mountingPlate, mountingPlateCam
  * and so does adding a new example that is neither.
  */
 export const NOT_YET_BUILT = [
-  "bolt-circle.rcam",
   "box-joint-tab-slot.rcam",
   "bracket.rcam",
   "enclosure-lid.rcam",

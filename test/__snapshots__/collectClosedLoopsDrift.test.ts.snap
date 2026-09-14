@@ -2,14 +2,14 @@
 
 exports[`collectClosedLoops is stable across every shipped example > bolt-circle.rcam 1`] = `
 [
-  "ent1",
-  "ent2",
-  "ent3",
-  "ent4",
-  "ent5",
-  "ent6",
-  "ent7",
-  "ent8",
+  "ent-bolt-hole-0",
+  "ent-bolt-hole-1",
+  "ent-bolt-hole-2",
+  "ent-bolt-hole-3",
+  "ent-bolt-hole-4",
+  "ent-bolt-hole-5",
+  "ent-bore",
+  "ent-flange-od",
 ]
 `;
 

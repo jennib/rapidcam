@@ -159,3 +159,22 @@ export const LAYER_COLOR = {
   construction: "#868e96",
   text: "#da77f2",
 } as const;
+
+/**
+ * Give an already-constructed entity a deterministic id.
+ *
+ * `Entity.id` is readonly and is normally passed to the constructor — {@link named}
+ * relies on that. This exists for the one case that cannot: geometry produced by
+ * the model's OWN generators, where the point of the builder is to go through the
+ * real path rather than to hand-place the result. A circular pattern's copies
+ * come from `duplicate()` + `applyRotate`, exactly as the pattern dialog makes
+ * them, and arrive carrying a fresh `uniqueId`.
+ *
+ * Re-constructing the copy from its geometry instead would work for a circle and
+ * quietly stop being faithful the moment a pattern holds a polyline or a text.
+ * So the copy is real and only its id is replaced.
+ */
+export function reid<T extends { id: string }>(entity: T, id: string): T {
+  Object.defineProperty(entity, "id", { value: id, writable: false, configurable: true });
+  return entity;
+}
