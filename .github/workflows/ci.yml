@@ -31,6 +31,27 @@ jobs:
 
   e2e:
     name: E2E (Playwright)
+    # Pull requests only. Every change used to run this suite TWICE — once on the
+    # PR, once again on the push to main after the squash-merge — and the second
+    # run is on an identical tree, because a squash of an up-to-date branch
+    # produces the same files the PR just tested.
+    #
+    # It is the expensive half by a wide margin. Measured 2026-09-14:
+    # E2E 5m06s against Type check & build 2m17s, so this roughly halves what a
+    # merged PR costs. That mattered: a night of 20 PRs ran the account out of
+    # Actions minutes, which fails jobs before their first step and takes the
+    # format-mirror publish down with it.
+    #
+    # The trade, stated plainly: main itself no longer gets an end-to-end run.
+    # What still protects it is that nothing reaches main except through a PR
+    # that did. If that ever stops being true — a direct push, or a merge that
+    # resolves conflicts and so changes the tree — this exemption stops being
+    # safe and should come out.
+    #
+    # `Type check & build` deliberately still runs on main: `publish-format.yml`
+    # triggers on CI concluding `success` there, and a skipped job does not
+    # change that conclusion.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
 
     steps:
