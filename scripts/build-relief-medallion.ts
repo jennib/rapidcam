@@ -78,7 +78,6 @@ const imageId = registerHeightfield("Medallion", PX, PX, gray, { zRangeMM: Z_RAN
 
 const doc = new CADDocument({ width: SIZE + 2 * MARGIN, height: SIZE + 2 * MARGIN }, "mm");
 doc.stockThickness = STOCK;
-doc.postProcessor = "grbl";
 
 const medallion = doc.add(
   new RasterImageEntity(imageId, { x: MARGIN, y: MARGIN }, SIZE, SIZE, 0),

@@ -41,7 +41,6 @@ const LENGTH = 120; // mm of engravable height, along the rotary axis
 const doc = new CADDocument({ width: LENGTH, height: CIRC }, "mm");
 doc.machineKind = "laser-rotary";
 doc.rotary = { axisWord: "A", diameter: DIAMETER, wrapAxis: "y" };
-doc.postProcessor = "grbl-dynamic";
 doc.stockThickness = 1.2; // the tumbler wall; a beam emits no Z, so it's informational
 
 // --- geometry ---------------------------------------------------------------

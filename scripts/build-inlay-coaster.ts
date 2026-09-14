@@ -41,7 +41,6 @@ await loadFromUrl(FONT, "Roboto Bold", `data:font/woff;base64,${bytes.toString("
 
 const doc = new CADDocument({ width: BOARD + 2 * MARGIN, height: BOARD + 2 * MARGIN }, "mm");
 doc.stockThickness = STOCK;
-doc.postProcessor = "grbl";
 
 const board = doc.add(
   new RectEntity({ x: MARGIN, y: MARGIN }, { x: MARGIN + BOARD, y: MARGIN + BOARD }),

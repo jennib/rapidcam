@@ -38,7 +38,6 @@ const CORNER = 10;
 
 const doc = new CADDocument({ width: BLANK_W + 2 * M, height: BLANK_H + 2 * M }, "mm");
 doc.stockThickness = STOCK;
-doc.postProcessor = "grbl";
 // The blank sits inside the sheet. Facing takes its extent from THIS.
 doc.stockRect = { x: M, y: M, width: BLANK_W, height: BLANK_H };
 
