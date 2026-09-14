@@ -98,6 +98,8 @@ export const TOKEN_MIRRORS: Partial<Record<keyof typeof COLORS, string>> = {
   entityConstruction: "--canvas-dim",
   selectionRectBorder: "--accent",
   toolpathHighlight: "--tp-color",
+  constraintGlyph: "--constraint-glyph",
+  dimension: "--dimension",
 };
 
 /**

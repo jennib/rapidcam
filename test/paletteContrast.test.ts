@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { TOKEN_MIRRORS } from "../src/view/colors";
+import { COLORS, TOKEN_MIRRORS } from "../src/view/colors";
 
 /**
  * The palette's contrast guard.
@@ -113,6 +113,32 @@ describe("palette contrast", () => {
       expect(TOKENS.has(name), `${name} is mirrored by view/colors.ts but not defined in :root`).toBe(
         true,
       );
+    }
+  });
+
+  /**
+   * colors.ts says of its mirrored entries: "the defaults above must equal the
+   * token's value so behavior is identical before the first sync". That was
+   * prose with nothing driving it.
+   *
+   * It matters for a real window. `syncColorsFromTheme()` runs at boot, so
+   * every frame drawn before it — and every code path that reads COLORS without
+   * a DOM at all, which is most of the unit suite — uses the literal in
+   * colors.ts. If the two drift, the canvas renders one colour in tests and
+   * another in the app, and nothing says so.
+   */
+  it("every mirrored default equals the token it mirrors", () => {
+    const entries = Object.entries(TOKEN_MIRRORS).filter(([, v]) => Boolean(v));
+    expect(entries.length, "no mirrors to check — the guard would be vacuous").toBeGreaterThan(0);
+    for (const [key, cssVar] of entries) {
+      const token = TOKENS.get(cssVar as string);
+      expect(token, `${cssVar} missing from :root`).toBeTruthy();
+      const fallback = (COLORS as Record<string, string>)[key];
+      expect(
+        fallback.toLowerCase(),
+        `COLORS.${key} is ${fallback} but ${cssVar} is ${token} — they must match, ` +
+          `or the canvas draws one colour before syncColorsFromTheme() and another after`,
+      ).toBe((token as string).toLowerCase());
     }
   });
 });

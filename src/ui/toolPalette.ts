@@ -28,6 +28,9 @@ export class ToolPalette {
     tools.forEach((tool) => {
       const btn = document.createElement("button");
       btn.className = "tool-btn";
+      // Stable hook for per-tool styling. Matching on the tooltip text instead
+      // would break the moment a label or its shortcut changed.
+      btn.dataset.tool = tool.id;
       const key = shortcutForTool(tool.id);
       const tip = key ? `${tool.label} (${key})` : tool.label;
       btn.dataset.tip = tip;
