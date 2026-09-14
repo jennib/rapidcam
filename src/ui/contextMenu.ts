@@ -1,3 +1,5 @@
+import { placeAt } from "./overlayPlacement";
+
 export interface ContextMenuItem {
   label: string;
   shortcut?: string;
@@ -65,11 +67,10 @@ export class ContextMenu {
     this.el.style.display = "block";
     this.isOpen = true;
 
-    const rect = this.el.getBoundingClientRect();
-    const x = Math.min(clientX, window.innerWidth - rect.width - 4);
-    const y = Math.min(clientY, window.innerHeight - rect.height - 4);
-    this.el.style.left = `${Math.max(4, x)}px`;
-    this.el.style.top = `${Math.max(4, y)}px`;
+    // `clientX/Y` and the measured rect are viewport coordinates; this element
+    // carries the interface-size zoom, which multiplies whatever is written
+    // into left/top. See overlayPlacement.ts — at scale 1 this is unchanged.
+    placeAt(this.el, clientX, clientY);
   }
 
   close(): void {

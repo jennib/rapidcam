@@ -1,3 +1,4 @@
+import { placeUnder } from "./overlayPlacement";
 /**
  * Insert menu: one entry per registered parametric generator (see
  * generators/index.ts), each opening that generator's parameter dialog to add
@@ -46,9 +47,7 @@ export class InsertMenu {
 
   private openMenu(): void {
     this.buildItems();
-    const rect = this.btn.getBoundingClientRect();
-    this.dropdown.style.top = `${rect.bottom + 4}px`;
-    this.dropdown.style.left = `${rect.left}px`;
+    placeUnder(this.dropdown, this.btn);
     this.dropdown.style.display = "block";
     this.isOpen = true;
     this.btn.classList.add("active");

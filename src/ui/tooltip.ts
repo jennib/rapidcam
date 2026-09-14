@@ -10,6 +10,8 @@
  * on the left), flips to the left near the right edge, and clamps vertically.
  */
 
+import { toOverlaySpace } from "./overlayPlacement";
+
 const DELAY = 300;
 
 let tipEl: HTMLElement | null = null;
@@ -71,8 +73,10 @@ function show(target: HTMLElement): void {
   let top = r.top + r.height / 2 - th / 2;
   top = Math.max(4, Math.min(top, window.innerHeight - th - 4));
 
-  el.style.left = `${Math.round(left)}px`;
-  el.style.top = `${Math.round(top)}px`;
+  // Both are viewport coordinates, and this element carries the interface-size
+  // zoom, which multiplies whatever is written here. See overlayPlacement.ts.
+  el.style.left = `${Math.round(toOverlaySpace(left))}px`;
+  el.style.top = `${Math.round(toOverlaySpace(top))}px`;
 }
 
 function schedule(target: HTMLElement, immediate = false): void {

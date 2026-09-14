@@ -1,3 +1,4 @@
+import { placeUnder } from "./overlayPlacement";
 /**
  * The Edit menu — a rendering of the command table, not a second copy of it.
  *
@@ -54,9 +55,7 @@ export class EditMenu {
 
   private openMenu(): void {
     this.buildItems();
-    const rect = this.btn.getBoundingClientRect();
-    this.dropdown.style.top = `${rect.bottom + 4}px`;
-    this.dropdown.style.left = `${rect.left}px`;
+    placeUnder(this.dropdown, this.btn);
     this.dropdown.style.display = "block";
     this.isOpen = true;
     this.btn.classList.add("active");
