@@ -191,6 +191,10 @@ export class Renderer {
     // marks.
     if (this.diff) this.drawDiffMarkers(doc, view);
     if (this.laserPreview) this.drawLaserPreview(view);
+    // Over the geometry the toolpath was derived from, under the dimensions and
+    // constraint badges: the path is what the machine does to the drawing, so it
+    // reads as a layer on top of it, but it must not bury the annotations.
+    this.drawToolpathBackplot(doc, view);
     if (this.showDimensions) this.drawDimensions(doc, view, overlay);
     this.drawConstraints(doc, view, overlay);
     this.drawSelectedSegments(doc, view);
@@ -646,6 +650,13 @@ export class Renderer {
       const width = 1.5;
       this.ctx.save();
       if (inContext && !inContext.has(e.id)) this.ctx.globalAlpha = DIMMED_OUT_OF_CONTEXT;
+      // Once the cutter path itself is on screen, the geometry the operation is
+      // ASSIGNED steps back and becomes context. Both are drawn in the
+      // operation's colour, so at full strength a profile shows two identical
+      // outlines a tool-radius apart with nothing saying which is the part and
+      // which is the cut. Dimming the one that is not the answer is what makes
+      // the other one the answer.
+      if (isToolpathHighlight && doc.toolpathBackplot) this.ctx.globalAlpha *= 0.45;
       if (e.isConstruction) {
         this.ctx.setLineDash([5, 5]);
       } else if (layer.fixture) {
@@ -1333,6 +1344,76 @@ export class Renderer {
       ctx.fill();
       ctx.stroke();
     }
+  }
+
+  // --- toolpath preview ----------------------------------------------------
+  /**
+   * The highlighted operation's cutter path, on the 2-D canvas.
+   *
+   * Selecting a toolpath used to shade the geometry it was ASSIGNED, which
+   * says what you picked and nothing about where the tool goes: a profile
+   * highlighted its contour identically whether it cut inside it, outside it,
+   * or on the line, and lead-ins, ramps and tabs had no 2-D representation at
+   * all. Vectric and LightBurn both draw the path in their 2-D view; rcam put
+   * the whole answer in the 3-D preview.
+   *
+   * Cut moves take the operation's own colour — the same one its list swatch
+   * and its highlighted geometry use, so the three are obviously one thing.
+   * Rapids are dashed and dim: they are where the tool is NOT cutting, and
+   * drawing them at the same weight turns a dense pocket into a scribble.
+   *
+   * The segments come from `doc.toolpathBackplot`, parsed from the posted
+   * program — see the field's note for why it is not re-derived.
+   */
+  private drawToolpathBackplot(doc: CADDocument, view: Viewport): void {
+    const segs = doc.toolpathBackplot;
+    if (!segs || segs.length === 0) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    const stroke = (rapid: boolean) => {
+      ctx.beginPath();
+      let drew = false;
+      for (const seg of segs) {
+        if (seg.rapid !== rapid || seg.pts.length < 2) continue;
+        const s = view.worldToScreen(seg.pts[0]);
+        ctx.moveTo(s.x, s.y);
+        for (let i = 1; i < seg.pts.length; i++) {
+          const p = view.worldToScreen(seg.pts[i]);
+          ctx.lineTo(p.x, p.y);
+        }
+        drew = true;
+      }
+      if (drew) ctx.stroke();
+    };
+
+    const color = doc.toolpathHighlightColor ?? COLORS.toolpathHighlight;
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.35;
+    stroke(true);
+
+    // Cut moves, over a casing in the canvas background colour.
+    //
+    // The casing is not decoration. The geometry an operation is assigned is
+    // ALREADY drawn in this same colour (`toolpathHighlightColor`), so without
+    // it a profile shows two orange outlines a tool-radius apart and nothing
+    // says which is the part and which is the cut. The dark outline makes the
+    // path read as a layer lying on top of the drawing — the same trick
+    // `STATE_ICONS.eyeOff` uses for its slash, and for the same reason: a mark
+    // has to be separable from what it is drawn over.
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = COLORS.background;
+    stroke(false);
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = color;
+    stroke(false);
+    ctx.restore();
   }
 
   // --- laser preview -------------------------------------------------------

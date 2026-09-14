@@ -9,6 +9,7 @@ import type { StitchPreview, FlipPreview } from "../view/overlay";
 import type { CAMOperation } from "../cam/types";
 import { openToolLibraryDialog } from "./toolLibraryDialog";
 import { openLaserPresetsDialog } from "./laserPresetsDialog";
+import { generateGCodeInWorker } from "../cam/gcodeWorkerClient";
 import { CamExportService } from "./camBar/camExportService";
 import { OpEstimateManager } from "./camBar/opEstimateManager";
 import { CamHighlighter } from "./camBar/camHighlighter";
@@ -60,7 +61,14 @@ export class CamBar {
       onOpGenerated: (opId, seconds) => this.estimateManager.setCachedById(opId, seconds),
     });
     this.estimateManager = new OpEstimateManager(this.doc, () => this.exportService.gcodeOpts());
-    this.highlighter = new CamHighlighter(this.doc);
+    // The highlighter backplots the selected op by POSTING it — the same worker
+    // and the same options the export uses, so the path drawn on the canvas is
+    // the path in the file. Expanding pattern instances is the generator's job,
+    // so a bolt circle backplots all of its holes without anything here knowing
+    // that patterns exist.
+    this.highlighter = new CamHighlighter(this.doc, (op) =>
+      generateGCodeInWorker(this.doc, [op], this.exportService.gcodeOpts()),
+    );
     this.selectionManager = new CamSelectionManager();
 
     this.build();

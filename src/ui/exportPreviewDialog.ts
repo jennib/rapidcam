@@ -12,6 +12,7 @@ import { registerModal } from "./modal";
 import { parseGcodePath } from "../cam/gcodePath";
 import { estimateGCodeTime, formatDuration } from "../cam/timeEstimate";
 import type { LintFinding } from "../cam/lint";
+import { setEstimateLabel } from "./camBar/opEstimateManager";
 
 export interface ExportPreviewOptions {
   /** The full posted program. */
@@ -143,8 +144,11 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
       `<span style="color:${CUT_COLOR};">━ cut</span>` +
       `<span style="color:${RAPID_COLOR};">┄ rapid</span>`;
     const runTime = document.createElement("div");
-    runTime.style.cssText = "font-size:14px;font-weight:600;";
-    runTime.textContent = `⏱ ~${formatDuration(est.seconds)}`;
+    // inline-flex + an explicit svg size: an unsized inline <svg> renders at
+    // the 300×150 default. Same note as `.webgl-play-btn svg` in style.css.
+    runTime.style.cssText =
+      "font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:5px;";
+    setEstimateLabel(runTime, `~${formatDuration(est.seconds)}`);
     runTime.title = `Cut ${formatDuration(est.cutSeconds)} · rapid ${formatDuration(
       est.rapidSeconds,
     )} — constant-feed ballpark (no accel/dwell).`;

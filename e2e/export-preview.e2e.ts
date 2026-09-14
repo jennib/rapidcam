@@ -44,7 +44,10 @@ test("draws a backplot, shows run time, and Export resolves true", async ({ page
   );
 
   await expect(page.locator(".tp-dialog h3")).toHaveText("Export preview");
-  await expect(page.locator(".tp-dialog")).toContainText("⏱"); // run-time line
+  // The run-time line. Its clock is a drawn <svg> now, not a `⏱` in the
+  // text, so assert the estimate itself plus the presence of the icon.
+  await expect(page.locator(".tp-dialog")).toContainText(/~\d/);
+  await expect(page.locator(".tp-dialog svg")).not.toHaveCount(0);
   await expect(page.locator(".tp-dialog")).toContainText("part.nc");
 
   // The backplot actually drew the cut path (many cut-coloured pixels). Poll so we

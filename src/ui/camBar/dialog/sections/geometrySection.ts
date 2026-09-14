@@ -328,7 +328,7 @@ export function buildGeometrySection(
     }
     doc.toolpathHighlightIds = highlight;
     doc.regionPickFills = fills;
-    doc.emitChange();
+    doc.emitViewChange();
 
     const prevListScroll =
       entityList.querySelector<HTMLElement>(".tp-entity-list")?.scrollTop ?? entityList.scrollTop;
@@ -435,7 +435,7 @@ export function buildGeometrySection(
     }
     doc.toolpathHighlightIds = new Set([...state.entityIds, ...state.islandIds]);
     doc.regionPickFills = null;
-    doc.emitChange();
+    doc.emitViewChange();
 
     const prevListScroll =
       entityList.querySelector<HTMLElement>(".tp-entity-list")?.scrollTop ?? entityList.scrollTop;

@@ -109,15 +109,16 @@ export class LayersBar {
       };
       row.appendChild(radio);
 
-      // Color picker
+      // Colour picker. Styling lives in `.layer-color` — `border: none` alone
+      // does NOT flatten an <input type="color">: the browser draws the swatch
+      // inside its own padded wrapper, so at 20×20 most of the box was chrome
+      // and the colour itself was a ~10px square. Two layers whose colours
+      // differ (a white part, a grey centreline) both read as "grey square".
       const colorInp = document.createElement("input");
       colorInp.type = "color";
+      colorInp.className = "layer-color";
       colorInp.value = layer.color;
-      colorInp.style.width = "20px";
-      colorInp.style.height = "20px";
-      colorInp.style.padding = "0";
-      colorInp.style.border = "none";
-      colorInp.style.cursor = "pointer";
+      colorInp.title = `Layer colour — ${layer.color}`;
       colorInp.onchange = () => {
         this.pushHistory();
         layer.color = colorInp.value;

@@ -49,19 +49,57 @@ import { join } from "node:path";
  * rather than writing "Error · 1 error".
  */
 
-const UI_DIR = fileURLToPath(new URL("../src/ui", import.meta.url));
+/**
+ * ## Where the rule applies
+ *
+ * `src/ui` was the whole scan, and the argument leaked out of it in both
+ * directions. The 3-D preview's transport controls are built in `src/app.ts`
+ * and `src/cam/webglPreview.ts` — `▶ Simulate`, `⏸ Pause`, `⟳ Reset View`,
+ * typed straight into `textContent` on buttons — and this test had never
+ * opened either file. So the surfaces were scanned by where the code happened
+ * to live rather than by what it renders.
+ *
+ * `src/view` and `src/tools` are in too: `src/view` is the canvas renderer,
+ * which is exempt from DRAWN icons (a canvas cannot take an `<svg>`) but not
+ * from shipping an emoji, and `src/tools/icons.ts` is where the drawn icons
+ * are defined.
+ *
+ * Deliberately NOT scanned: `src/docs` (help prose, which quotes the canvas
+ * badges by name and should), `src/cam` beyond the preview module (G-code
+ * comments, where `⌀` and `→` are the notation), and `cli/` + `mcp/`, whose
+ * output is a terminal, not an interface.
+ */
+const SCAN = [
+  "../src/ui",
+  "../src/view",
+  "../src/tools",
+  "../src/app.ts",
+  "../src/cam/webglPreview.ts",
+].map((p) => fileURLToPath(new URL(p, import.meta.url)));
 
 /**
  * Astral pictographs, plus the BMP characters that were standing in for an
  * icon or a severity word: `⚡` (a layer button), and `⚠`/`⛔`/`✗` (the
  * severity markers — see "Severity is a WORD" above).
+ *
+ * `⏱` (U+23F1) and `⏸` (U+23F8) joined them. Both sit in the run Segoe UI
+ * Emoji claims on Windows, so either could come back coloured and at the emoji
+ * font's advance width — the original complaint, exactly. `⏱` additionally
+ * failed the size argument: it labelled the run-time estimate on a toolpath
+ * card, set at 11px, where the hands that distinguish a stopwatch from any
+ * other small circle are about a pixel. Both are now drawn icons
+ * (`ICONS.pause`, `ICONS.clock`).
  */
-const EMOJI = /[\u{1F300}-\u{1FAFF}\u{26A1}\u{26D4}\u{26A0}\u{2717}]/u;
+const EMOJI = /[\u{1F300}-\u{1FAFF}\u{26A1}\u{26D4}\u{26A0}\u{2717}\u{23F1}\u{23F8}]/u;
 
-function tsFilesUnder(dir: string): string[] {
+/** Every `.ts` under `pathOrFile`, or just it when it names a single file. */
+function tsFilesUnder(pathOrFile: string): string[] {
+  if (!statSync(pathOrFile).isDirectory()) {
+    return pathOrFile.endsWith(".ts") ? [pathOrFile] : [];
+  }
   const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
+  for (const name of readdirSync(pathOrFile)) {
+    const p = join(pathOrFile, name);
     if (statSync(p).isDirectory()) out.push(...tsFilesUnder(p));
     else if (name.endsWith(".ts")) out.push(p);
   }
@@ -94,28 +132,35 @@ function offendingLines(file: string): string[] {
 }
 
 describe("no emoji as interface icons", () => {
-  const files = tsFilesUnder(UI_DIR);
+  const files = SCAN.flatMap(tsFilesUnder);
 
   // Positive control. Every assertion below is a NEGATIVE — "nothing found" —
   // and a scanner that walked an empty directory, or a regex that matched
   // nothing, would satisfy all of them while reading zero bytes.
-  it("actually reads the UI source tree", () => {
+  it("actually reads the interface source trees", () => {
     expect(files.length).toBeGreaterThan(40);
     expect(files.some((f) => f.endsWith("layersBar.ts"))).toBe(true);
     expect(files.some((f) => f.endsWith("stateIcons.ts"))).toBe(true);
     expect(files.some((f) => f.endsWith("transform.ts"))).toBe(true);
+    // The three that were outside the old scan, and shipped `▶ ⏸ ⟳` because of it.
+    expect(files.some((f) => f.endsWith("app.ts"))).toBe(true);
+    expect(files.some((f) => f.endsWith("webglPreview.ts"))).toBe(true);
+    expect(files.some((f) => f.endsWith("icons.ts"))).toBe(true);
   });
 
   // Second control, on the detector rather than the file list: prove the regex
   // fires on exactly the glyphs that were removed, and stays quiet on the
   // typographic marks the UI legitimately uses.
   it("flags the glyphs that were removed and spares the ones that stayed", () => {
-    for (const bad of ["🗑", "🗜", "⚡", "🔒", "🔓", "🔍", "💡", "👁", "⛔", "⚠", "✗"]) {
+    for (const bad of ["🗑", "🗜", "⚡", "🔒", "🔓", "🔍", "💡", "👁", "⛔", "⚠", "✗", "⏱", "⏸"]) {
       expect(EMOJI.test(`btn.innerHTML = "${bad}";`), `${bad} should be flagged`).toBe(true);
     }
     // `✓` stays — it marks a state that IS good, and has no severity word to
-    // be. The rest are structural marks, not severity.
-    for (const ok of ["✓", "✕", "⬚", "▣", "⟷", "⚯", "✎", "⌀", "⊥", "▸", "▾"]) {
+    // be. The rest are structural marks, not severity: `◀`/`▶` are the Compare
+    // bar's prev/next arrows, a matched directional pair that renders from the
+    // UI font, and `⟳` marks a stale-pattern line in the status bar and the
+    // rotary overlay's canvas label — prose, where a drawn icon cannot go.
+    for (const ok of ["✓", "✕", "⬚", "▣", "⟷", "⚯", "✎", "⌀", "⊥", "▸", "▾", "◀", "▶", "⟳"]) {
       expect(EMOJI.test(`el.textContent = "${ok}";`), `${ok} should be allowed`).toBe(false);
     }
   });

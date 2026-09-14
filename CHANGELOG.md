@@ -10,7 +10,61 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **The 2-D canvas draws the selected toolpath.** Click a toolpath in the panel
+  and the cutter path appears over the drawing: the offset side, the lead-in
+  arc, the ramps, the tabs, and the rapids between them as dashed lines — so a
+  drill operation now shows the order it visits its holes. It is backplotted
+  from the *posted program*, not re-derived, so it cannot disagree with the file
+  you send to the machine. Selecting a toolpath used to shade the geometry the
+  operation was assigned and nothing more, which says what you picked but not
+  where the tool goes: a profile looked identical whether it cut inside the
+  contour, outside it, or on the line. The assigned geometry dims while the path
+  is up, so the bright line is the cut.
+
+- **The 3-D preview has an orientation triad.** X, Y and Z in the top-left
+  corner, turning with the view. The preview orbits freely and had nothing on it
+  saying which way was which, which matters here more than in a modelling app —
+  the thing being looked at is a piece of stock whose orientation on the bed is
+  the whole question.
+
+### Changed
+
+- **Interface icons that drew the wrong thing.** Point on arc drew its point
+  five units clear of the arc it was supposedly on — and read as a head and
+  shoulders. Trim was a plain `+`, the same shape as the Point tool's crosshair,
+  and its own comment described a dash it had never drawn; it is scissors now,
+  the way AutoCAD spells it. Three pairs were the same picture: Symmetric and
+  "Center horizontally" (both a dashed axis with a box either side), the Ellipse
+  tool and the Layers panel's visibility eye, and the Offset tool and the
+  Concentric constraint. The centring icons also drew the object *off* the
+  centreline, which is the opposite of what they do.
+
+- **Every toolpath type's badge is a badge.** Six of the ten — pocket, chamfer,
+  V-carve, inlay, face, relief roughing — had no colour rule and rendered as
+  bare grey text beside the four that did, so a three-toolpath V-carve job
+  showed two words and one blue pill, encoding nothing.
+
+- **The Design Tree speaks the canvas's colour language.** Constraint rows are
+  the amber a constraint badge is drawn in and dimension rows the teal a
+  dimension is drawn in, matching the constraint toolbar and the Dimension tool.
+  Constraint names no longer clip to "Eq…" and "Midpo…" — the type holds its
+  width and the subject beside it does the truncating.
+
+- **Layer colours look like colours.** The swatch was an `<input type="color">`
+  whose own chrome ate most of the box, so a white layer and a grey one both
+  read as a grey square.
+
 ### Fixed
+
+- **The unsaved-changes dot appeared for looking at things.** Clicking a
+  toolpath to highlight it, opening and *cancelling* a toolpath dialog, or
+  running a pre-flight check all marked the project as having unsaved work — and
+  the marker never cleared, because clearing the highlight again left a document
+  identical to the one that was loaded still flagged as edited. The `●` beside
+  the project name is the only thing that says whether Ctrl+S is needed, and a
+  false one teaches you to ignore the true one.
 
 - **A generated part snapped back to where it was inserted.** Insert a box, drag
   it where you want it, then change one of its parameters — and it jumped back

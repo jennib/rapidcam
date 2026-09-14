@@ -1,7 +1,7 @@
 /**
  * Per-op run-time cache for the toolpaths list.
  *
- * Estimates are DEBOUNCED and GENERATED IN A WORKER: the list renders a "⏱ …"
+ * Estimates are DEBOUNCED and GENERATED IN A WORKER: the list renders a clock-and-ellipsis
  * placeholder, then a single debounced round-trip (the G-code worker posts each
  * op's program and measures it) fills the times in. This restores live per-op
  * times without the old main-thread chunker, which generated one op per turn —
@@ -33,6 +33,34 @@ import { expandOpPatternTargets } from "../../cam/patternExpand";
 import { formatDuration } from "../../cam/timeEstimate";
 import { type CAMOperation, resolveOpTool } from "../../cam/types";
 import { type CADDocument, entityToSnapshot } from "../../model/document";
+import { ICONS } from "../../tools/icons";
+
+/**
+ * Paint a run-time estimate into an op card's time slot: the drawn clock, then
+ * the text.
+ *
+ * One function because three call sites set this string and they had drifted
+ * into three copies of the same `⏱ ~…` template. The glyph itself went for the
+ * reason test/noEmojiIcons.test.ts gives: `⏱` is U+23F1, inside the block
+ * Segoe UI Emoji claims, so Windows was free to render it coloured and at the
+ * emoji font's advance width — and at the 11px this row is set at there is no
+ * room for the hands that distinguish a stopwatch from any other small circle.
+ */
+export function setEstimateLabel(el: HTMLElement, text: string): void {
+  el.innerHTML = ICONS.clock;
+  // Size the icon HERE, in `em`, not in a CSS rule per call site. An inline
+  // <svg> with no width/height renders at the 300×150 default — the trap
+  // `.tree-icon svg` in style.css already documents — and these three slots are
+  // set at three different font sizes (11px card row, 11px relief child, 14px
+  // export dialog). One `em` makes the clock match whatever text it sits in,
+  // and makes a fourth call site correct without anyone remembering to style it.
+  const svg = el.querySelector("svg");
+  if (svg) {
+    svg.setAttribute("width", "1em");
+    svg.setAttribute("height", "1em");
+  }
+  el.appendChild(document.createTextNode(text));
+}
 
 /** The worker-shaped estimator; injectable so the manager is unit-testable. */
 type EstimateFn = (
@@ -173,7 +201,7 @@ export class OpEstimateManager {
         const op = this.doc.operations.find((o) => o.id === id);
         if (!op || this.opTimeKey(op) !== key) continue;
         const el = this.opEstEls.get(id);
-        if (el) el.textContent = `⏱ ~${formatDuration(seconds)}`;
+        if (el) setEstimateLabel(el, `~${formatDuration(seconds)}`);
       }
     } catch (err) {
       // Not fatal — the list keeps its placeholders. Logged because the silent
@@ -199,6 +227,6 @@ export class OpEstimateManager {
     if (!op) return;
     this.opTimeCache.set(this.opTimeKey(op), seconds);
     const el = this.opEstEls.get(opId);
-    if (el) el.textContent = `⏱ ~${formatDuration(seconds)}`;
+    if (el) setEstimateLabel(el, `~${formatDuration(seconds)}`);
   }
 }

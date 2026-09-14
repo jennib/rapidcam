@@ -69,6 +69,7 @@ import {
 import { SolveCoordinator, type SolveSinks } from "./shell/solveCoordinator";
 import type { EntityStatusMap, PinMap } from "./solver/solver";
 import type { CenterAxis } from "./tools/centerCommand";
+import { ICONS } from "./tools/icons";
 import {
   computeTransformBox,
   meanDeviation,
@@ -672,12 +673,23 @@ export class App {
     this.sideToggle = wrap;
   }
 
+  /**
+   * Label the simulation button: a drawn icon plus the word.
+   *
+   * One helper rather than four `textContent =` lines, because the three
+   * labels are set from four places and the icon has to travel with the word.
+   */
+  private setPlayLabel(btn: HTMLButtonElement, icon: string, label: string): void {
+    btn.innerHTML = icon;
+    btn.appendChild(document.createTextNode(label));
+  }
+
   /** Lazily add the play/pause + stop controls that drive the toolpath animation. */
   private ensurePlayButton(webglHost: HTMLElement): void {
     if (this.playButton) return;
     const b = document.createElement("button");
     b.className = "webgl-play-btn";
-    b.textContent = "▶ Simulate";
+    this.setPlayLabel(b, ICONS.play, "Simulate");
     b.title = "Animate the tool along the posted toolpath";
     b.addEventListener("click", () => this.toggleSimulation(b));
     webglHost.appendChild(b);
@@ -856,13 +868,13 @@ export class App {
     if (this.simState === "playing") {
       this.webglPreview.pause();
       this.simState = "paused";
-      btn.textContent = "▶ Resume";
+      this.setPlayLabel(btn, ICONS.play, "Resume");
       return;
     }
     if (this.simState === "paused") {
       this.webglPreview.play();
       this.simState = "playing";
-      btn.textContent = "⏸ Pause";
+      this.setPlayLabel(btn, ICONS.pause, "Pause");
       return;
     }
     if (this.simState === "building") return; // a build is already in flight
@@ -957,7 +969,7 @@ export class App {
     );
     this.webglPreview.play();
     this.simState = "playing";
-    btn.textContent = "⏸ Pause";
+    this.setPlayLabel(btn, ICONS.pause, "Pause");
     if (this.stopButton) this.stopButton.style.display = "block";
   }
 
@@ -973,7 +985,7 @@ export class App {
     if (!this.webglPreview) return;
     this.webglPreview.pause();
     this.simState = "idle";
-    if (this.playButton) this.playButton.textContent = "▶ Simulate";
+    if (this.playButton) this.setPlayLabel(this.playButton, ICONS.play, "Simulate");
     if (this.stopButton) this.stopButton.style.display = "none";
   }
 

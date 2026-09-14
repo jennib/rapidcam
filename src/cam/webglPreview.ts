@@ -9,6 +9,7 @@ import {
   type ToolSample,
 } from "./toolpathAnimation";
 import { TOOL_TYPE_LABELS, type ToolType } from "./types";
+import { ICONS } from "../tools/icons";
 
 // ---------------------------------------------------------------------------
 // GLSL sources
@@ -854,6 +855,8 @@ export class WebGLPreview {
   private scrubEl: HTMLInputElement | null = null;
   /** Corner label naming the cutter currently being simulated. */
   private toolLabelEl: HTMLDivElement | null = null;
+  /** The orientation triad overlay; see {@link updateAxisGizmo}. */
+  private axisEl: SVGSVGElement | null = null;
   /** Called when the reveal finishes (instead of looping). */
   onRevealEnd: (() => void) | null = null;
 
@@ -909,7 +912,8 @@ export class WebGLPreview {
 
     this.resetBtn = document.createElement("button");
     this.resetBtn.className = "webgl-reset-btn";
-    this.resetBtn.textContent = "⟳ Reset View";
+    this.resetBtn.innerHTML = ICONS.resetView;
+    this.resetBtn.appendChild(document.createTextNode("Reset View"));
     this.resetBtn.addEventListener("click", () => this.resetView(), {
       signal: this.abortController.signal,
     });
@@ -935,11 +939,18 @@ export class WebGLPreview {
     this.toolLabelEl.className = "webgl-tool-label";
     this.toolLabelEl.style.display = "none";
 
+    // Orientation triad — see `updateAxisGizmo`. 44×44 viewBox, origin at 22,22.
+    this.axisEl = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    this.axisEl.setAttribute("viewBox", "0 0 44 44");
+    this.axisEl.setAttribute("class", "webgl-axes");
+    this.axisEl.setAttribute("aria-hidden", "true");
+
     host.appendChild(this.canvas);
     host.appendChild(this.resetBtn);
     host.appendChild(this.scrubEl);
     host.appendChild(this.statusEl);
     host.appendChild(this.toolLabelEl);
+    host.appendChild(this.axisEl);
 
     // antialias:true → MSAA on the default framebuffer, which cleans up the
     // stepped silhouette where cut walls meet the floor.
@@ -1109,6 +1120,7 @@ export class WebGLPreview {
     this.scrubEl?.remove();
     this.statusEl.remove();
     this.toolLabelEl?.remove();
+    this.axisEl?.remove();
 
     const gl = this.gl;
     if (gl) {
@@ -1875,8 +1887,68 @@ export class WebGLPreview {
     return { diag, target: [this.panX, this.stockT * 0.5 + this.panY, this.panZ] };
   }
 
+  /**
+   * The axis triad, bottom-left: which way X, Y and Z point right now.
+   *
+   * The preview orbits freely and had nothing on it saying which way was
+   * which. Two drags in and there is no way to tell the near edge of the stock
+   * from the far one, or +X from −X — which matters here more than in a
+   * modelling app, because the thing being looked at is a piece of stock whose
+   * orientation on the machine bed is the whole question.
+   *
+   * Drawn as a flat SVG rather than a GL pass: it needs no depth buffer, no
+   * pick handling and no shader, and it stays crisp at any DPR.
+   *
+   * The axes are named in the DOCUMENT's terms (Z up, Y away from the
+   * operator), not the renderer's. GL space here is X = X, Y = height,
+   * Z = −document Y (see the surface shader), so the mapping is applied below
+   * rather than left for the reader to rediscover.
+   */
+  private updateAxisGizmo(): void {
+    if (!this.axisEl) return;
+    const sy = Math.sin(this.pitch);
+    const cy = Math.cos(this.pitch);
+    const sw = Math.sin(this.yaw);
+    const cw = Math.cos(this.yaw);
+    // Screen projection of a GL-space direction through the current view basis:
+    //   right = ( cos yaw, 0, -sin yaw )
+    //   up    = ( -sin pitch sin yaw, cos pitch, -sin pitch cos yaw )
+    // Screen Y is inverted because SVG's Y grows downward.
+    const project = (d: [number, number, number]): [number, number] => [
+      d[0] * cw + d[2] * -sw,
+      -(d[0] * -sy * sw + d[1] * cy + d[2] * -sy * cw),
+    ];
+    const AXES: { name: string; dir: [number, number, number]; color: string }[] = [
+      { name: "X", dir: [1, 0, 0], color: "#ff6b6b" },
+      { name: "Y", dir: [0, 0, -1], color: "#6bdc7f" },
+      { name: "Z", dir: [0, 1, 0], color: "#6bb8ff" },
+    ];
+    const R = 17;
+    // Farthest-first, so a near axis overlaps a far one rather than the reverse.
+    // Depth is along the view direction: eye - target, i.e. the `up`/`right`
+    // basis's third vector.
+    const depth = (d: [number, number, number]) =>
+      d[0] * cy * sw + d[1] * sy + d[2] * cy * cw;
+    const ordered = [...AXES].sort((a, b) => depth(a.dir) - depth(b.dir));
+    this.axisEl.innerHTML = ordered
+      .map(({ name, dir, color }) => {
+        const [px, py] = project(dir);
+        const x = 22 + px * R;
+        const y = 22 + py * R;
+        return (
+          `<line x1="22" y1="22" x2="${x.toFixed(2)}" y2="${y.toFixed(2)}" ` +
+          `stroke="${color}" stroke-width="1.8" stroke-linecap="round"/>` +
+          `<text x="${(22 + px * (R + 5)).toFixed(2)}" y="${(22 + py * (R + 5)).toFixed(2)}" ` +
+          `fill="${color}" font-size="9" font-weight="700" text-anchor="middle" ` +
+          `dominant-baseline="central">${name}</text>`
+        );
+      })
+      .join("");
+  }
+
   private draw(): void {
     if (this.disposed || this.contextLost) return;
+    this.updateAxisGizmo();
     const gl = this.gl;
     if (!gl || this.indexCount === 0 || this.stockW === 0) return;
 

@@ -27,7 +27,7 @@ import { expect, openDoc, test } from "./appFixture";
 
 const rcam = readFileSync("e2e/fixtures/op-estimate.rcam", "utf8");
 
-/** Seconds behind a card's "⏱ ~1 min 12 s", or null while it still reads "⏱ …". */
+/** Seconds behind a card's "~1 min 12 s", or null while it still reads "…". */
 function parseDuration(text: string | null): number | null {
   if (!text || text.includes("…")) return null;
   const h = /(\d+)\s*h/.exec(text);
@@ -54,7 +54,10 @@ test("a toolpath card fills in its run time, and re-estimates when the cut chang
   // is not the point of the spec — it is the baseline the next assertion has to
   // move off, so that "a time appeared" cannot be satisfied by a card that was
   // never a placeholder in the first place.
-  await expect(time).toHaveText("⏱ …");
+  await expect(time).toHaveText("…");
+  // The clock beside it is a drawn icon; the text check above would still
+  // pass if it silently stopped being emitted.
+  await expect(time.locator("svg")).toHaveCount(1);
 
   // --- the round trip actually happens ---------------------------------------
   // Nothing is clicked to make this happen: rendering the list is the trigger.
@@ -62,7 +65,7 @@ test("a toolpath card fills in its run time, and re-estimates when the cut chang
     let seconds: number | null = null;
     await expect
       .poll(async () => (seconds = parseDuration(await time.textContent())), {
-        message: "the card never left its ⏱ … placeholder — the worker estimate never landed",
+        message: "the card never left its … placeholder — the worker estimate never landed",
         timeout: 15_000,
       })
       .not.toBeNull();

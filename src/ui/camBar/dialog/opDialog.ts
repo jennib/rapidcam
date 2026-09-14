@@ -66,7 +66,7 @@ export function openOpDialog(options: OpDialogOptions): void {
     doc.regionPickFills = null;
     doc.regionPickHoverFill = null;
     doc.toolpathHighlightIds = null;
-    doc.emitChange();
+    doc.emitViewChange();
     unregisterModal();
     document.getElementById("tp-dialog-backdrop")?.remove();
   };

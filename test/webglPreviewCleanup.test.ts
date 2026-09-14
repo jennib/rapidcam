@@ -119,7 +119,9 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
 
   it("attaches DOM elements and creates resources on construction", () => {
     const preview = new WebGLPreview(host);
-    expect(host.children.length).toBe(5); // canvas, resetBtn, scrub, statusEl, tool label
+    // canvas, resetBtn, scrub, statusEl, tool label, axis triad. Counting
+    // them is what caught the triad being attached and never removed.
+    expect(host.children.length).toBe(6);
     expect(preview.isDisposed).toBe(false);
     expect(mockGL.createProgram).toHaveBeenCalledTimes(4); // flat, box, cyl, marker
   });
