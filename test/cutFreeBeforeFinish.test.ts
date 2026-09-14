@@ -209,3 +209,63 @@ test("a cutout naming several shapes is ONE finding, highlighting all of them", 
   // highlight is not narrowed to the first one by the deduplication.
   for (const e of [...panels, ...grooves]) expect(f[0].entityIds).toContain(e.id);
 });
+
+/**
+ * The blind spot: an operation that names its geometry by REGION rather than by
+ * entity.
+ *
+ * A pocket is the classic thing that must happen before the cutout, and a pocket
+ * picked by flood-fill carries `entityIds: []` — its target lives in
+ * `regions[].containingLoops`. The check read `later.entityIds` alone, so for
+ * that whole op type it could never fire: `enclosure-lid` ships a pocket and a
+ * tabbed profile, and reversing them produced no finding at all.
+ *
+ * `getAssociatedOperations` in cam/types.ts already knew an op's targets come
+ * from three places — `entityIds`, `islandIds` and region loops. This check knew
+ * about one.
+ */
+describe("ops that name their geometry by region", () => {
+  test("a flood-filled pocket after the cutout is still caught", () => {
+    const { doc, plate, bore } = plateWithBore();
+    doc.operations.push(
+      op({ name: "Cut outline", entityIds: [plate.id] }),
+      op({
+        name: "Pocket",
+        type: "pocket",
+        side: "inside",
+        entityIds: [],
+        regions: [{ containingLoops: [[bore.id]] }],
+        depth: -4,
+      }),
+    );
+    const f = findings(doc);
+    expect(f, "a region-targeted op is invisible to the order check").toHaveLength(1);
+    expect(f[0].message).toMatch(/"Pocket" runs after "Cut outline"/);
+  });
+
+  test("an island-only op after the cutout is caught too", () => {
+    const { doc, plate, bore } = plateWithBore();
+    doc.operations.push(
+      op({ name: "Cut outline", entityIds: [plate.id] }),
+      op({ name: "Clear around boss", type: "pocket", side: "inside", entityIds: [], islandIds: [bore.id], depth: -4 }),
+    );
+    expect(findings(doc)).toHaveLength(1);
+  });
+
+  test("the same pocket in the RIGHT order still says nothing", () => {
+    // The control that keeps the fix from being "fire on everything".
+    const { doc, plate, bore } = plateWithBore();
+    doc.operations.push(
+      op({
+        name: "Pocket",
+        type: "pocket",
+        side: "inside",
+        entityIds: [],
+        regions: [{ containingLoops: [[bore.id]] }],
+        depth: -4,
+      }),
+      op({ name: "Cut outline", entityIds: [plate.id] }),
+    );
+    expect(findings(doc)).toEqual([]);
+  });
+});
