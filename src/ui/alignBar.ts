@@ -9,19 +9,41 @@ import type { CADDocument } from "../model/document";
 import type { CenterAxis } from "../tools/centerCommand";
 import { canCenter } from "../tools/centerCommand";
 
-/** Stroke icons for the three centring actions, matching ui/constraintIcons.ts. */
+/**
+ * Stroke icons for the three centring actions, matching ui/constraintIcons.ts.
+ *
+ * Each draws ONE object sitting on the centreline between the container's
+ * edges — the align-centre picture every layout tool uses, and the picture of
+ * what these buttons actually do.
+ *
+ * They used to draw two boxes placed symmetrically EITHER SIDE of a dashed
+ * axis, which is the mirror/symmetry picture, not the centring one. That was
+ * wrong twice over: it showed the object off the centreline, the opposite of
+ * the result; and `centerH` came out pixel-for-pixel the same drawing as the
+ * Symmetric constraint eight buttons to its left (dashed vertical axis, a
+ * rounded box either side, differing only by 2 units of rect height). Two
+ * different commands, one picture, in one bar.
+ *
+ * `centerBoth` marks its axes as four dashed stubs rather than a full cross:
+ * drawn with container edges on all four sides it became a box inside a box,
+ * which is the Offset tool's icon.
+ */
 const wrap = (inner: string): string =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 
-const ICONS = {
+/** The object being centred — the same 7×7 box in all three. */
+const SUBJECT = `<rect x="8.5" y="8.5" width="7" height="7" rx="1.5"/>`;
+
+/** Exported so test/iconSemantics.ts can check them against the constraint set. */
+export const ALIGN_ICONS = {
   centerH: wrap(
-    `<path d="M12 4v16" stroke-dasharray="3 3"/><rect x="3" y="7" width="6" height="10" rx="1"/><rect x="15" y="7" width="6" height="10" rx="1"/>`,
+    `<path d="M3.5 4v16M20.5 4v16"/><path d="M12 5v14" stroke-dasharray="3 3"/>${SUBJECT}`,
   ),
   centerV: wrap(
-    `<path d="M4 12h16" stroke-dasharray="3 3"/><rect x="7" y="3" width="10" height="6" rx="1"/><rect x="7" y="15" width="10" height="6" rx="1"/>`,
+    `<path d="M4 3.5h16M4 20.5h16"/><path d="M5 12h14" stroke-dasharray="3 3"/>${SUBJECT}`,
   ),
   centerBoth: wrap(
-    `<path d="M12 4v16M4 12h16" stroke-dasharray="3 3"/><rect x="8" y="8" width="8" height="8" rx="1"/>`,
+    `${SUBJECT}<path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" stroke-dasharray="2.2 2.2"/>`,
   ),
 } as const;
 
@@ -37,19 +59,19 @@ const BUTTONS: AlignButton[] = [
     ariaLabel: "Center horizontally",
     title: "Center horizontally in the selected shape",
     axis: "h",
-    icon: ICONS.centerH,
+    icon: ALIGN_ICONS.centerH,
   },
   {
     ariaLabel: "Center vertically",
     title: "Center vertically in the selected shape",
     axis: "v",
-    icon: ICONS.centerV,
+    icon: ALIGN_ICONS.centerV,
   },
   {
     ariaLabel: "Center both",
     title: "Center in the selected shape (both axes)",
     axis: "both",
-    icon: ICONS.centerBoth,
+    icon: ALIGN_ICONS.centerBoth,
   },
 ];
 

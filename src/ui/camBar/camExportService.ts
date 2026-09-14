@@ -122,7 +122,7 @@ export class CamExportService {
     // measured ~54ms per MB, and a relief posts tens of them.
     const est = ctxOpts?.est ?? estimateGCodeTime(gcode);
     const message = [
-      `⏱ Estimated run time ~${formatDuration(est.seconds)} (cut ${formatDuration(est.cutSeconds)}, rapid ${formatDuration(est.rapidSeconds)})`,
+      `Estimated run time ~${formatDuration(est.seconds)} (cut ${formatDuration(est.cutSeconds)}, rapid ${formatDuration(est.rapidSeconds)})`,
       "",
       `${findings.length} pre-flight issue${findings.length > 1 ? "s" : ""} found:`,
       "",
@@ -134,7 +134,7 @@ export class CamExportService {
     const highlightIds = findings.flatMap((f) => f.entityIds ?? []);
     if (highlightIds.length) {
       this.doc.toolpathHighlightIds = new Set(highlightIds);
-      this.doc.emitChange();
+      this.doc.emitViewChange();
     }
     try {
       return await confirmDialog({
@@ -148,7 +148,7 @@ export class CamExportService {
     } finally {
       if (highlightIds.length) {
         this.doc.toolpathHighlightIds = null;
-        this.doc.emitChange();
+        this.doc.emitViewChange();
       }
     }
   }

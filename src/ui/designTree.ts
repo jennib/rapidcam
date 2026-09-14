@@ -809,7 +809,11 @@ export class DesignTreePanel {
     label.className = "tree-label-group";
 
     const icon = document.createElement("span");
-    icon.className = "tree-icon";
+    // `tree-dim-glyph` paints it `--dimension`, the colour a dimension is drawn
+    // in on the canvas — the same rule the constraint rows and the Dimension
+    // tool button follow. It read `--text-dim` here, so the panel that lists
+    // dimensions was the one place they were not their own colour.
+    icon.className = "tree-icon tree-dim-glyph";
     icon.textContent = dim.driving ? "⟷" : "⟨⟩";
     icon.title = dim.driving ? "Driving dimension" : "Reference dimension";
 
@@ -880,9 +884,18 @@ export class DesignTreePanel {
     label.append(icon, text);
 
     if (subject) {
+      // The constraint's TYPE is the row's identity and is never user text, so
+      // it holds its width and the subject does all the clipping. `.tree-label`
+      // alone does not achieve that: flex shrink is weighted by basis, so
+      // against the subject's `flex: 0 8 auto` an eight-character name still
+      // gave up its last three pixels — measured, in the Mounting Plate
+      // example, as "Midpoint" rendered at 42px against a 45px natural width,
+      // i.e. "Midpo…". Three pixels is enough to make "Equal" read "Eq…".
+      text.classList.add("tree-label-type");
       const subjectEl = document.createElement("span");
       subjectEl.className = "tree-subject";
       subjectEl.textContent = subject;
+      subjectEl.title = subject;
       label.appendChild(subjectEl);
     }
 

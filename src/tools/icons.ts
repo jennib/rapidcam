@@ -15,9 +15,11 @@ export const ICONS = {
   point: wrap(
     '<circle cx="12" cy="12" r="2.2" fill="currentColor"/><line x1="12" y1="3" x2="12" y2="7.5"/><line x1="12" y1="16.5" x2="12" y2="21"/><line x1="3" y1="12" x2="7.5" y2="12"/><line x1="16.5" y1="12" x2="21" y2="12"/>',
   ),
-  ellipse: wrap(
-    '<ellipse cx="12" cy="12" rx="9" ry="5.5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>',
-  ),
+  // Tilted, and with no centre dot. An axis-aligned ellipse with a filled pupil
+  // is the eye — the same figure STATE_ICONS.eye draws for "layer visible", two
+  // panels away and on screen at the same time. A tilt no eye has settles it;
+  // adding axis marks instead did not (it read as a crosshair or a lash line).
+  ellipse: wrap('<ellipse cx="12" cy="12" rx="9.5" ry="5.5" transform="rotate(-27 12 12)"/>'),
   circle: wrap(
     '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>',
   ),
@@ -28,7 +30,13 @@ export const ICONS = {
   arc: wrap(
     '<path d="M5 19 A10 10 0 0 1 19 5"/><circle cx="5" cy="19" r="1.4" fill="currentColor"/><circle cx="19" cy="5" r="1.4" fill="currentColor"/>',
   ),
-  offset: wrap('<circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="8.5"/>'),
+  // A shape and a parallel copy of it. Two concentric CIRCLES — what this drew
+  // before — is the Concentric constraint's icon in the bar directly above.
+  // Offset applies to any chain, so a rounded box says it without borrowing a
+  // circle; the corner radius also keeps it apart from the Rect tool.
+  offset: wrap(
+    '<rect x="7.5" y="9" width="9" height="6" rx="1.5"/><rect x="3" y="5" width="18" height="14" rx="3"/>',
+  ),
   bezier: wrap(
     '<path d="M4 18 C6 4 18 20 20 6"/><circle cx="4" cy="18" r="1.5" fill="currentColor"/><circle cx="20" cy="6" r="1.5" fill="currentColor"/><line x1="4" y1="18" x2="6" y2="4" opacity="0.5"/><line x1="20" y1="6" x2="18" y2="20" opacity="0.5"/>',
   ),
@@ -72,11 +80,18 @@ export const ICONS = {
       '<line x1="4" y1="14" x2="14" y2="20"/>' +
       '<line x1="14" y1="20" x2="20" y2="20"/>',
   ),
-  // A line split at a crossing edge, with the middle dashed to indicate removal.
+  // Scissors over the line they cut — AutoCAD's TRIM symbol.
+  //
+  // This used to be a horizontal line with a 4-unit gap at the centre and a
+  // vertical line through it, described in this comment as "the middle dashed
+  // to indicate removal". It was not dashed: three plain strokes, and a gap
+  // that size vanishes at 24px, so the icon rendered as a plain `+` — one the
+  // Point tool's crosshair also renders as, nine buttons away. Dashing the
+  // removed stub for real was tried and reads as `⊢`, i.e. as Extend.
   trim: wrap(
-    '<line x1="3" y1="12" x2="10" y2="12"/>' +
-      '<line x1="14" y1="12" x2="21" y2="12"/>' +
-      '<line x1="12" y1="5" x2="12" y2="19"/>',
+    '<path d="M2.5 20.5h19"/>' +
+      '<path d="M7.5 3.5 15.5 14M15.5 3.5 7.5 14"/>' +
+      '<circle cx="6.6" cy="15.6" r="2"/><circle cx="16.4" cy="15.6" r="2"/>',
   ),
   // A line growing (dashed extension) to meet a wall on the right.
   extend: wrap(
@@ -109,4 +124,18 @@ export const ICONS = {
   tree: wrap(
     `<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v4"/><path d="M12 11H5v6"/><path d="M12 11h7v6"/>`,
   ),
+  // Transport controls for the 3-D preview's simulation, and the clock the CAM
+  // list marks its run-time estimates with. These were `▶ ⏸ ⟳ ⏱` typed into
+  // `textContent`, which is what `ui/stateIcons.ts` and test/noEmojiIcons.test.ts
+  // argue against — except those four sat outside `src/ui`, or outside the
+  // test's character ranges, so nothing said so. `⏸` and `⏱` in particular are
+  // in the block Segoe UI Emoji claims, so on Windows they could come back
+  // coloured and at whatever advance width that font chose.
+  play: wrap('<path d="M7 4.5 19.5 12 7 19.5z" fill="currentColor"/>'),
+  pause: wrap(
+    '<rect x="6.5" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/>' +
+      '<rect x="13.5" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/>',
+  ),
+  resetView: wrap('<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/>'),
+  clock: wrap('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
 } as const;

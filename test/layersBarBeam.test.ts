@@ -203,9 +203,15 @@ test('"Toolpaths from Layers" is laser-only, and builds one path per job layer',
 });
 
 test("mill-only actions are not offered on machines that refuse them", () => {
-  // "Tile" and "Two-sided" both bail with a toast unless the machine is a flat
-  // mill, but were only hidden for a rotary — so a laser document showed two
-  // enabled buttons that refused every click.
+  // "Export as tiles" and "Two-sided" both bail with a toast unless the machine
+  // is a flat mill, but were only hidden for a rotary — so a laser document
+  // showed two enabled controls that refused every click.
+  //
+  // They are no longer the same KIND of control: tiling is an export action and
+  // stayed a button, while two-sided is a job setting and is now a row showing
+  // whether it is on. Both still have to disappear together, so this collects
+  // both shapes rather than just the buttons — scoping it to `button` again
+  // would silently stop covering the setting.
   const shown = (doc: CADDocument) => {
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -219,9 +225,16 @@ test("mill-only actions are not offered on machines that refuse them", () => {
       () => {},
       () => {},
     );
-    return [...host.querySelectorAll<HTMLButtonElement>("button.cam-add-btn")]
-      .filter((b) => /Tile|Two-sided/i.test(b.textContent ?? ""))
-      .map((b) => `${b.textContent?.trim()}:${b.style.display === "none" ? "hidden" : "shown"}`);
+    const controls = [
+      ...host.querySelectorAll<HTMLElement>("button.cam-add-btn"),
+      ...host.querySelectorAll<HTMLElement>(".cam-setting-row"),
+    ];
+    return controls
+      .filter((el) => /tiles|Two-sided/i.test(el.textContent ?? ""))
+      .map((el) => {
+        const name = el.classList.contains("cam-setting-row") ? "Two-sided" : el.textContent?.trim();
+        return `${name}:${el.style.display === "none" ? "hidden" : "shown"}`;
+      });
   };
 
   const mill = new CADDocument({ width: 200, height: 100 });

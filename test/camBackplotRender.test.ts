@@ -1,0 +1,243 @@
+import { describe, expect, it } from "vitest";
+import type { ToolpathSegment } from "../src/cam/gcodePath";
+import type { Vec2 } from "../src/core/vec2";
+import { type BackplotLayer, CADDocument } from "../src/model/document";
+import { LineEntity } from "../src/model/entities";
+import { COLORS } from "../src/view/colors";
+import { emptyOverlay } from "../src/view/overlay";
+import { Renderer } from "../src/view/renderer";
+import { Viewport } from "../src/view/viewport";
+
+/**
+ * How the canvas draws the job's cutter paths: all of them, with the selected
+ * one in front.
+ *
+ * The emphasis has to survive a busy drawing, so it is not carried by opacity
+ * alone — the focused path is heavier, opaque, cased against the background,
+ * and the only one whose rapids are drawn. Each of those is checkable here, and
+ * each of them is a thing someone could quietly drop while "simplifying" the
+ * draw call into one loop.
+ */
+
+const FOCUS = "#f59e42"; // TP_PALETTE[1]
+const OTHER = "#4cdc9a"; // TP_PALETTE[2]
+/** The drawing's own colour, so a stroke of it can be found among the rest. */
+const GEOMETRY = "#ff00ff";
+
+interface StrokeCall {
+  style: string;
+  width: number;
+  alpha: number;
+  dashed: boolean;
+  pts: number[][];
+}
+
+/**
+ * A canvas whose 2D context records each `stroke()` with the state it was
+ * issued under, instead of painting.
+ *
+ * A Proxy rather than a hand-written stub, for the reason
+ * test/polylineOutlineSeam.test.ts gives: the renderer touches a lot of the 2D
+ * API, and a stub needs updating every time it touches one more.
+ */
+function recordingCanvas(): { canvas: HTMLCanvasElement; strokes: StrokeCall[] } {
+  const strokes: StrokeCall[] = [];
+  let pts: number[][] = [];
+  let dashed = false;
+  const state: Record<string, unknown> = { strokeStyle: "", lineWidth: 0, globalAlpha: 1 };
+  const ctx = new Proxy(
+    {},
+    {
+      get(_t, prop) {
+        if (prop === "measureText") return () => ({ width: 10 });
+        if (prop === "canvas") return canvas;
+        if (prop === "beginPath") return () => (pts = []);
+        if (prop === "moveTo" || prop === "lineTo")
+          return (x: number, y: number) => {
+            pts.push([Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
+          };
+        if (prop === "setLineDash") return (d: number[]) => (dashed = d.length > 0);
+        if (prop === "stroke")
+          return () => {
+            if (pts.length === 0) return;
+            strokes.push({
+              style: String(state.strokeStyle),
+              width: Number(state.lineWidth),
+              alpha: Number(state.globalAlpha),
+              dashed,
+              pts,
+            });
+            pts = [];
+          };
+        if (prop === "createLinearGradient" || prop === "createPattern")
+          return () => ({ addColorStop() {} });
+        return () => undefined;
+      },
+      set(_t, prop, value) {
+        state[prop as string] = value;
+        return true;
+      },
+    },
+  ) as CanvasRenderingContext2D;
+  const canvas = {
+    getContext: () => ctx,
+    width: 600,
+    height: 400,
+    style: {},
+  } as unknown as HTMLCanvasElement;
+  return { canvas, strokes };
+}
+
+function seg(rapid: boolean, ...pts: Vec2[]): ToolpathSegment {
+  return { rapid, pts };
+}
+
+/** A two-operation job: a square cut with a rapid in, and a triangle. */
+function twoLayers(): BackplotLayer[] {
+  return [
+    {
+      opId: "focus",
+      color: FOCUS,
+      segments: [
+        seg(true, { x: 0, y: 0 }, { x: 10, y: 10 }),
+        seg(false, { x: 10, y: 10 }, { x: 40, y: 10 }, { x: 40, y: 40 }, { x: 10, y: 10 }),
+      ],
+    },
+    {
+      opId: "other",
+      color: OTHER,
+      segments: [
+        seg(true, { x: 0, y: 0 }, { x: 60, y: 60 }),
+        seg(false, { x: 60, y: 60 }, { x: 90, y: 60 }, { x: 90, y: 90 }),
+      ],
+    },
+  ];
+}
+
+function renderWith(layers: BackplotLayer[], focusId: string | null, scale = 3): StrokeCall[] {
+  const doc = new CADDocument({ width: 200, height: 200 }, "mm");
+  doc.layers[0].color = GEOMETRY;
+  doc.add(new LineEntity({ x: 0, y: 0 }, { x: 10, y: 0 }, "L1"));
+  doc.toolpathBackplots = layers;
+  doc.toolpathBackplotFocusId = focusId;
+  const { canvas, strokes } = recordingCanvas();
+  const view = new Viewport();
+  view.setSize(600, 400);
+  view.scale = scale;
+  view.tx = 0;
+  view.ty = 400;
+  new Renderer(canvas).render(doc, view, emptyOverlay());
+  return strokes;
+}
+
+const inColor = (strokes: StrokeCall[], color: string) => strokes.filter((s) => s.style === color);
+
+describe("drawing the job's cutter paths", () => {
+  /**
+   * The control. Everything below identifies a backplot by its colour, so the
+   * suite would keep passing if some other part of the renderer happened to
+   * stroke in the same colour and the backplot drew nothing at all.
+   */
+  it("draws nothing in a toolpath colour when there are no paths", () => {
+    const strokes = renderWith([], null);
+    expect(inColor(strokes, FOCUS)).toEqual([]);
+    expect(inColor(strokes, OTHER)).toEqual([]);
+  });
+
+  it("draws every operation's path, selected or not", () => {
+    const strokes = renderWith(twoLayers(), "focus");
+    expect(inColor(strokes, FOCUS).length).toBeGreaterThan(0);
+    expect(inColor(strokes, OTHER).length).toBeGreaterThan(0);
+  });
+
+  it("draws the selected path heavier and opaque, and the rest faint", () => {
+    const strokes = renderWith(twoLayers(), "focus");
+    const cutFocus = inColor(strokes, FOCUS).filter((s) => !s.dashed);
+    const cutOther = inColor(strokes, OTHER).filter((s) => !s.dashed);
+    expect(cutFocus.length).toBe(1);
+    expect(cutOther.length).toBe(1);
+    expect(cutFocus[0].width).toBeGreaterThan(cutOther[0].width);
+    expect(cutFocus[0].alpha).toBe(1);
+    expect(cutOther[0].alpha).toBeLessThan(1);
+  });
+
+  /**
+   * Rapids are where the tool is NOT cutting. Worth seeing for the operation
+   * you are studying; across five operations they are a scribble over the
+   * drawing, so only the focused path has them.
+   */
+  it("draws rapids only for the selected path", () => {
+    const strokes = renderWith(twoLayers(), "focus");
+    expect(inColor(strokes, FOCUS).filter((s) => s.dashed).length).toBe(1);
+    expect(inColor(strokes, OTHER).filter((s) => s.dashed).length).toBe(0);
+  });
+
+  /**
+   * The casing — a wide stroke in the canvas background colour under the cut
+   * moves — is what separates the path from the geometry it is drawn over,
+   * which is in the same colour. Under every path at once it would be a dark
+   * mat with the drawing beneath it, so it too goes only under the focused one.
+   */
+  it("cases the selected path against the background, and only that one", () => {
+    const layers = twoLayers();
+    const focused = renderWith(layers, "focus");
+    const casings = (s: StrokeCall[]) =>
+      s.filter((c) => c.style === COLORS.background && c.width >= 4);
+    expect(casings(focused).length).toBe(1);
+    expect(casings(renderWith(layers, null)).length).toBe(0);
+  });
+
+  it("puts the selected path on top of the others", () => {
+    const strokes = renderWith(twoLayers(), "other");
+    const lastOther = strokes.map((s) => s.style).lastIndexOf(OTHER);
+    const lastFocus = strokes.map((s) => s.style).lastIndexOf(FOCUS);
+    expect(lastOther).toBeGreaterThan(lastFocus);
+  });
+
+  /**
+   * The unselected paths go UNDER the drawing and the selected one over it.
+   *
+   * Both on top read fine on outlines and hid the part on anything filled: a
+   * relief's finishing pass is 90k points of raster scan across the whole
+   * model, and examples/relief-medallion.rcam opened with its height map
+   * completely buried under its own toolpath. The order carries the same
+   * meaning the weight does — the selected path is the answer, the rest are
+   * context — so it is not an implementation detail of one draw call.
+   */
+  it("keeps the unselected paths behind the drawing and the selected one in front", () => {
+    const styles = renderWith(twoLayers(), "focus").map((s) => s.style);
+    const geometry = styles.indexOf(GEOMETRY);
+    expect(geometry, "the drawing itself was never stroked").toBeGreaterThan(-1);
+    expect(styles.lastIndexOf(OTHER), "an unselected path drew over the drawing").toBeLessThan(
+      geometry,
+    );
+    expect(styles.lastIndexOf(FOCUS), "the selected path drew under the drawing").toBeGreaterThan(
+      geometry,
+    );
+  });
+
+  /**
+   * A backplot is tessellated for the MACHINE — 0.4mm arc chords — so zoomed
+   * out to see a whole job most of its points are the same screen pixel. One
+   * measured pocket is 180k of them, drawn on every frame of every pan. Points
+   * that do not move the pen are dropped; the endpoint never is, so the drawn
+   * path still ends exactly where the program does.
+   */
+  it("skips points that land on the pixel it is already at", () => {
+    const pts: Vec2[] = [];
+    for (let i = 0; i <= 100; i++) pts.push({ x: i * 0.4, y: 0 });
+    const layer: BackplotLayer = { opId: "dense", color: OTHER, segments: [seg(false, ...pts)] };
+
+    // 0.1 px/mm: consecutive points are 0.04px apart, far inside a pixel.
+    const coarse = inColor(renderWith([layer], null, 0.1), OTHER)[0];
+    expect(coarse.pts.length).toBeLessThan(10);
+    expect(coarse.pts[coarse.pts.length - 1], "the path stopped short of its end").toEqual([
+      Math.round(40 * 0.1 * 100) / 100,
+      400,
+    ]);
+
+    // 20 px/mm: 8px apart, every one of them visible and kept.
+    const fine = inColor(renderWith([layer], null, 20), OTHER)[0];
+    expect(fine.pts.length).toBe(pts.length);
+  });
+});

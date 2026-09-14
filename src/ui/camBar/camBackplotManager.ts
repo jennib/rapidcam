@@ -1,0 +1,212 @@
+/**
+ * Per-op cutter paths for the 2-D canvas.
+ *
+ * Every operation's path is drawn, all the time — not just the selected one.
+ * The first version drew only the highlighted op's path and the feature was
+ * unfindable: "I don't know where to look for toolpath visualization if you did
+ * that." It is also not how CAM software behaves. Vectric and Fusion both show
+ * the job's toolpaths together and emphasise the one you are working on, which
+ * is the more useful picture anyway — the question you ask of a 2-D view is
+ * usually "do these two operations overlap", and one path at a time cannot
+ * answer it.
+ *
+ * Shaped after {@link OpEstimateManager}, because it is the same problem: an
+ * expensive per-op post, wanted live while the user edits. Same debounce, same
+ * one-batch-at-a-time rule, same cache identity ({@link opPathKey}), same
+ * capture-the-key-before-the-round-trip guard. What differs is the frame — see
+ * `publish` — and that the result is drawn rather than written into a label.
+ *
+ * Cost, measured over examples/ on 2026-09-14 (generate + parse, per op):
+ * every example but two posts its whole job in under 55ms and under 6k path
+ * points. The two that don't are clamped-toolplate (one pocket, 180k points,
+ * 1.18s) and relief-medallion (92k points, 0.90s). Generating is the worker's
+ * problem and lands about a second after the document opens.
+ *
+ * DRAWING a path that long is not free and is not hidden here. Measured in the
+ * running app on clamped-toolplate at its opening zoom: 40.5ms median frame
+ * with the path on the canvas against 16.6ms without — 180k line segments, of
+ * which the renderer's sub-pixel filter drops none at that zoom, because 0.4mm
+ * arc chords are 1.16px apart there. Every other example is thousands of
+ * points, not hundreds of thousands, and costs nothing measurable. The same
+ * cost was already being paid by whichever op you SELECTED; what changed is
+ * that it is now always paid. If it ever needs to go, the levers are a coarser
+ * filter (`BACKPLOT_MIN_STEP_SQ`, at the price of moving the drawn path by up
+ * to its own line width) or per-toolpath visibility, which is what Vectric
+ * gives you and rcam does not have yet.
+ */
+
+import type { GCodeOptions } from "../../cam/gcode";
+import type { ToolpathSegment } from "../../cam/gcodePath";
+import { backplotOpsInWorker, type OpBackplotResult } from "../../cam/gcodeWorkerClient";
+import type { CAMOperation } from "../../cam/types";
+import {
+  type BackplotLayer,
+  type CADDocument,
+  isRotary,
+  resolveOrigin,
+} from "../../model/document";
+import { TP_PALETTE } from "./opItemBuilder";
+import { opPathKey } from "./opProgramKey";
+
+/** The worker-shaped backplotter; injectable so the manager is unit-testable. */
+type BackplotFn = (
+  doc: CADDocument,
+  ops: CAMOperation[],
+  opts: GCodeOptions,
+) => Promise<OpBackplotResult[]>;
+
+export class CamBackplotManager {
+  private cache = new Map<string, ToolpathSegment[]>();
+  private timer: number | null = null;
+  private running = false;
+  private again = false;
+
+  constructor(
+    private doc: CADDocument,
+    private getGcodeOpts: () => GCodeOptions,
+    private backplotFn: BackplotFn = backplotOpsInWorker,
+  ) {}
+
+  /**
+   * Bring the canvas up to date: publish whatever is already cached, then post
+   * anything missing on a debounce. Called from `CamBar.renderOps`, so it runs
+   * on every document change — which is exactly when an op's path can have
+   * moved.
+   */
+  public refresh(): void {
+    this.publish();
+    if (this.pending().length === 0) return;
+    if (this.timer !== null) window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => void this.run(), 250);
+  }
+
+  private pending(): { op: CAMOperation; key: string }[] {
+    if (!this.drawable()) return [];
+    const optsJson = JSON.stringify(this.getGcodeOpts());
+    const out: { op: CAMOperation; key: string }[] = [];
+    for (const op of this.doc.operations) {
+      const key = opPathKey(this.doc, op, optsJson);
+      if (!this.cache.has(key)) out.push({ op, key });
+    }
+    return out;
+  }
+
+  /**
+   * A rotary job has no 2-D cutter path to draw.
+   *
+   * Its program wraps Y onto the A axis (see cam/klein.ts), so the XY walk that
+   * backplots every other machine kind returns a straight line across the
+   * drawing at whatever Y the program last mentioned — a confident picture of a
+   * path that does not exist. Drawing nothing is the honest answer until the
+   * canvas can show an unrolled cylinder.
+   */
+  private drawable(): boolean {
+    return !isRotary(this.doc.machineKind);
+  }
+
+  /**
+   * Rebuild `doc.toolpathBackplots` from the cache, in op order.
+   *
+   * Only announces a change when the list actually differs. `CamBar` re-renders
+   * the ops list on every document change, including the transient one this
+   * emits, so an unconditional emit here is an infinite loop — a repaint that
+   * schedules the repaint that schedules it.
+   */
+  private publish(): void {
+    const optsJson = JSON.stringify(this.getGcodeOpts());
+    const next: BackplotLayer[] = [];
+    const liveKeys = new Set<string>();
+    if (this.drawable()) {
+      this.doc.operations.forEach((op, i) => {
+        const key = opPathKey(this.doc, op, optsJson);
+        liveKeys.add(key);
+        const segments = this.cache.get(key);
+        if (!segments || segments.length === 0) return;
+        next.push({ opId: op.id, color: TP_PALETTE[i % TP_PALETTE.length], segments });
+      });
+    }
+
+    // Keep the cache the size of the document, not the size of the session. A
+    // key changes whenever the op or its geometry does, so editing for an hour
+    // would otherwise accumulate every intermediate path — and these are not
+    // small: one measured pocket is 180k points. Undo re-posts; a leak of that
+    // shape does not announce itself.
+    for (const key of [...this.cache.keys()]) {
+      if (!liveKeys.has(key)) this.cache.delete(key);
+    }
+
+    const prev = this.doc.toolpathBackplots;
+    const same =
+      prev.length === next.length &&
+      prev.every(
+        (p, i) =>
+          p.opId === next[i].opId && p.color === next[i].color && p.segments === next[i].segments,
+      );
+    if (same) return;
+    this.doc.toolpathBackplots = next;
+    this.doc.emitViewChange();
+  }
+
+  /**
+   * Post the pending ops and file their paths.
+   *
+   * Best-effort: any failure leaves the canvas showing whatever it already had,
+   * which is what it showed before this existed. A backplot is an extra and
+   * must never be the reason the app looks broken.
+   */
+  private async run(): Promise<void> {
+    this.timer = null;
+    // One batch at a time — the worker runs its queue serially, so a second
+    // concurrent request also sits in front of the user's next export.
+    if (this.running) {
+      this.again = true;
+      return;
+    }
+    this.running = true;
+    try {
+      const pending = this.pending();
+      if (pending.length === 0) return;
+      // Captured BEFORE the round trip, like the estimate manager's keys and
+      // for the same reason: a path measured for the op as it was is not a path
+      // for whatever the op became while the worker was busy. Filed under the
+      // captured key, a mid-flight edit simply leaves that op pending.
+      //
+      // The origin goes with them. A posted program is written about the work
+      // origin, so its coordinates are the drawing's minus (ox, oy) — on a
+      // centre-zeroed 200mm blank, every point is 100mm from the geometry it
+      // cuts. Shifting it back here, once, is why `BackplotLayer.segments` can
+      // promise canvas coordinates and the renderer can stay ignorant of CAM.
+      const { ox, oy } = resolveOrigin(this.doc);
+      const results = await this.backplotFn(
+        this.doc,
+        pending.map((p) => p.op),
+        this.getGcodeOpts(),
+      );
+      const keyById = new Map(pending.map((p) => [p.op.id, p.key]));
+      for (const { id, segments } of results) {
+        if (segments === null) continue; // that op's generator threw
+        const key = keyById.get(id);
+        if (key === undefined) continue;
+        this.cache.set(
+          key,
+          segments.map((s) => ({
+            rapid: s.rapid,
+            pts: s.pts.map((p) => ({ x: p.x + ox, y: p.y + oy })),
+          })),
+        );
+      }
+      this.publish();
+    } catch (err) {
+      // Logged, not swallowed: the silent version made a real worker failure
+      // indistinguishable from "no Worker here", and both look like a canvas
+      // that simply never draws a path.
+      console.warn("toolpath backplot failed", err);
+    } finally {
+      this.running = false;
+      if (this.again) {
+        this.again = false;
+        this.refresh();
+      }
+    }
+  }
+}

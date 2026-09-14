@@ -823,6 +823,36 @@ button.cbtn.solve {
   width: auto;
 }
 
+/* The layer's colour, as a colour and nothing else.
+   `border: none` does not flatten an <input type="color">: the browser paints
+   the swatch inside its own padded wrapper, so at 20×20 the actual colour was
+   about a 10px square inside two rings of chrome — and a white part layer and
+   a grey centreline layer both read as "grey square". The vendor pseudo
+   elements are the only way to reach that wrapper; `::-moz-color-swatch` is
+   the Firefox half. Keeping the native <input> keeps the OS colour picker. */
+.layer-color {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+.layer-color::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.layer-color::-webkit-color-swatch {
+  border: none;
+  border-radius: 3px;
+}
+.layer-color::-moz-color-swatch {
+  border: none;
+  border-radius: 3px;
+}
+
 .layer-row .icon-btn {
   padding: 3px 3px;
   font-size: 13px;
@@ -1238,6 +1268,43 @@ button.cbtn.solve {
   border-color: var(--accent-dim);
 }
 
+/* The 3-D preview's orientation triad.
+   Top-right and BELOW the toolpath filter — where Fusion, SolidWorks and
+   Onshape all put a view gizmo, and the one corner of this pane with nothing
+   else in it.
+   It shipped at top-LEFT first, which is the busiest corner here: the Side A /
+   Side B toggle and the simulation's tool label both sit at 10,10, and both are
+   `display: none` most of the time. Verified against a single-sided job, the
+   triad looked fine; opened on a two-sided one it was underneath the side
+   toggle. e2e/preview-overlays.e2e.ts now measures the whole pane instead. */
+.webgl-axes {
+  position: absolute;
+  top: 50px;
+  right: 10px;
+  width: 52px;
+  height: 52px;
+  z-index: 10;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+/* Icon + word in one button. An <svg> with no width/height falls back to
+   300×150, so every inline icon needs a size wherever it lands — the same trap
+   `.tree-icon svg` documents. `inline-flex` is what keeps the glyph on the
+   text's baseline rather than sitting it on the line box's bottom. */
+.webgl-play-btn,
+.webgl-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.webgl-play-btn svg,
+.webgl-reset-btn svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+}
+
 .webgl-stop-btn {
   position: absolute;
   bottom: 10px;
@@ -1284,10 +1351,17 @@ button.cbtn.solve {
   opacity: 0.85;
 }
 
-/* Corner label naming the cutter during a simulation. */
+/* Corner label naming the cutter during a simulation.
+   Below the Side A / Side B toggle rather than on top of it. Both were at
+   10,10, and both are showing at once exactly when it matters — simulating a
+   two-sided job — so the label covered the control that says which side you are
+   looking at. It had been that way since the side toggle landed; measuring the
+   whole pane for e2e/preview-overlays.e2e.ts is what surfaced it.
+   The pane now reads as two columns of chrome: side toggle then tool label down
+   the left, toolpath filter then orientation triad down the right. */
 .webgl-tool-label {
   position: absolute;
-  top: 10px;
+  top: 46px;
   left: 10px;
   z-index: 10;
   background: var(--panel);
@@ -1699,6 +1773,22 @@ button.cbtn.solve {
   opacity: 0.85;
 }
 
+/**
+ * The type chip on a toolpath card. EVERY `CAMOpType` gets one.
+ *
+ * Only profile/engrave/score/drill had a rule, so the other six — PKT, CHM,
+ * VCV, INL, FCE, RUF — inherited the bare `.tp-badge` below, whose background
+ * is transparent. A V-carve job's three cards then read as two grey words and
+ * one blue pill, and the pill meant nothing except that someone had written a
+ * rule for `profile`. The base rule now carries a neutral chip so a type whose
+ * colour is missing still looks like a badge; the per-type rules only tint it.
+ *
+ * `.tp-badge-relief-rough` and `.tp-badge-relief` are two different chips, not
+ * a typo for each other. A relief job normally renders as a GROUP card whose
+ * header carries `3D` in `.tp-badge-relief` (further down this file); a
+ * roughing op standing on its own renders as an ordinary card, and takes
+ * `tp-badge-relief-rough` from its op type. Only the first had a colour.
+ */
 .tp-badge {
   font-size: 10px;
   font-weight: 700;
@@ -1706,6 +1796,8 @@ button.cbtn.solve {
   border-radius: 3px;
   letter-spacing: 0.05em;
   flex: 0 0 auto;
+  background: var(--panel-2);
+  color: var(--text);
 }
 .tp-badge-profile {
   background: var(--accent-dim);
@@ -1721,6 +1813,30 @@ button.cbtn.solve {
 }
 .tp-badge-drill {
   background: #15803d;
+  color: #fff;
+}
+.tp-badge-pocket {
+  background: #b45309;
+  color: #fff;
+}
+.tp-badge-chamfer {
+  background: #9a3412;
+  color: #fff;
+}
+.tp-badge-vcarve {
+  background: #6d28d9;
+  color: #fff;
+}
+.tp-badge-inlay {
+  background: #a21caf;
+  color: #fff;
+}
+.tp-badge-relief-rough {
+  background: #5b21b6;
+  color: #fff;
+}
+.tp-badge-face {
+  background: #3f6212;
   color: #fff;
 }
 
@@ -1756,6 +1872,17 @@ button.cbtn.solve {
   font-size: 11px;
   color: var(--text-dim);
   font-family: var(--mono);
+}
+
+/* The run-time rows — an ordinary op card, and a relief group's two children.
+   Layout only: the clock's SIZE is set in `em` by `setEstimateLabel`, so it
+   tracks the font size of whichever slot it lands in rather than needing a rule
+   per call site. */
+.tp-op-time,
+.tp-op-group-est {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .tp-icon-btn {
@@ -1798,6 +1925,16 @@ button.cbtn.solve {
 }
 .tp-op-group-child + .tp-op-group-child {
   border-top: 1px solid var(--text-dim);
+}
+/* The relief PASS whose cutter path is on the canvas.
+   `.tp-op-item.tp-op-active` marks the whole group card, which is as fine as it
+   can be for an ordinary operation but not for a relief: the card holds two
+   passes with different tools and different run times, and clicking one of them
+   backplots that one. The inset bar rather than a border, because a child row
+   inside an already-bordered card cannot have one without fighting it. */
+.tp-op-group-child.tp-op-active {
+  box-shadow: inset 2px 0 0 var(--tp-color, var(--accent));
+  color: var(--text);
 }
 .tp-op-group-child:hover {
   color: var(--text);
@@ -1846,6 +1983,60 @@ button.cbtn.solve {
   height: 1px;
   background: var(--border);
   margin: 4px 0;
+}
+
+/* A job SETTING in the toolpaths panel: its name, its current value, and a way
+   to change it. Two-sided machining is the one that lives here — it is stored
+   on the document and decides what Generate G-code produces, so it belongs with
+   the setup above the separator, not with the export actions below it, and it
+   has to show whether it is on. As a plain "Two-sided (flip)…" button it looked
+   identical on a job that was two-sided and one that was not. */
+.cam-setting-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel-2);
+  font-size: 12px;
+}
+.cam-setting-label {
+  flex: 0 0 auto;
+  color: var(--text);
+}
+.cam-setting-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+  text-align: right;
+}
+/* On. The accent is what the rest of the chrome uses for an active state. */
+.cam-setting-row.cam-setting-on {
+  border-color: var(--accent-dim);
+}
+.cam-setting-row.cam-setting-on .cam-setting-value {
+  color: var(--accent);
+  font-weight: 600;
+}
+.cam-setting-btn {
+  flex: 0 0 auto;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.cam-setting-btn:hover {
+  border-color: var(--accent);
+  color: #fff;
 }
 
 /* --- toolpath dialog --- */
@@ -3411,8 +3602,14 @@ button.btn.btn-primary:hover:not(:disabled) {
 
 /* The design-tree toggle opens a panel rather than a tool: give its icon the
    brand green so it reads as "tree" and stands apart from the neutral tools. */
+/* Neutral, like every other palette button that is not painted the colour of
+   what it makes. This was `#5dcaa5` — a green written once, bound to no token,
+   with no note saying what it meant, thirty lines below the comment that says a
+   control takes a colour only when it creates geometry drawn in that colour.
+   The design-tree toggle creates nothing; it opens a panel. Its `open` state is
+   already the accent, which is what the rest of the chrome uses for "active". */
 #design-tree-toggle {
-  color: #5dcaa5;
+  color: #a8adb8;
 }
 
 body.design-tree-open #design-tree-toggle {
@@ -3561,6 +3758,15 @@ body.design-tree-open #design-tree-toggle {
   font-weight: 600;
 }
 
+/* A row whose label is a TYPE, not user text (the constraint rows). It keeps
+   its width and the subject beside it absorbs every pixel of the overflow.
+   `max-width` is the backstop: a pathological name still clips rather than
+   squeezing the subject out of existence entirely. */
+.tree-label-type {
+  flex: 0 0 auto;
+  max-width: 62%;
+}
+
 /* What a constraint joins. Dimmed and allowed to shrink away first, so a long
    subject clips before the constraint's own name does — the name is what you
    scan for, the subject is what you confirm with. */
@@ -3579,17 +3785,30 @@ body.design-tree-open #design-tree-toggle {
 
 /* The constraint bar and tree share the stroke icons (ui/constraintIcons.ts);
    the canvas keeps its text badges, since a canvas cannot draw SVG. */
+/* Same rule as the constraint bar and the Dimension tool: a control is painted
+   the colour of the thing it names. A constraint badge on the canvas is
+   `--constraint-glyph`, so a constraint ROW here is too — it was `--accent`,
+   the interface blue, which made the one surface that lists constraints the one
+   surface that did not use their colour. */
 .tree-constraint-glyph {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent);
+  color: var(--constraint-glyph);
 }
 .tree-constraint-glyph svg {
   width: 14px;
   height: 14px;
 }
 .tree-row.selected .tree-constraint-glyph {
+  color: #fff;
+}
+
+/* A dimension row, in the colour dimensions are drawn on the canvas. */
+.tree-dim-glyph {
+  color: var(--dimension);
+}
+.tree-row.selected .tree-dim-glyph {
   color: #fff;
 }
 

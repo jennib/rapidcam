@@ -4,12 +4,13 @@
 
 import type { FlipPrograms } from "./flip";
 import { estimateNeedsImagePixels, type GCodeOptions } from "./gcode";
+import type { ToolpathSegment } from "./gcodePath";
 import type { RotaryProgram } from "./klein";
 import { serializeDoc } from "../io/fileio";
 import type { CADDocument } from "../model/document";
 import type { CAMOperation } from "./types";
 
-type Kind = "gcode" | "flip" | "inlay" | "rotary" | "estimate";
+type Kind = "gcode" | "flip" | "inlay" | "rotary" | "estimate" | "backplot";
 
 interface GcodeResponse {
   seq: number;
@@ -73,7 +74,10 @@ export function generateGCodeInWorker(
   return request("gcode", doc, opts, ops) as Promise<string>;
 }
 
-export function generateFlipProgramsInWorker(doc: CADDocument, opts: GCodeOptions): Promise<FlipPrograms> {
+export function generateFlipProgramsInWorker(
+  doc: CADDocument,
+  opts: GCodeOptions,
+): Promise<FlipPrograms> {
   return request("flip", doc, opts) as Promise<FlipPrograms>;
 }
 
@@ -85,7 +89,10 @@ export function generateInlayProgramsInWorker(
   return request("inlay", doc, opts, ops) as Promise<{ female: string; male: string }>;
 }
 
-export function generateRotaryProgramInWorker(doc: CADDocument, opts: GCodeOptions): Promise<RotaryProgram> {
+export function generateRotaryProgramInWorker(
+  doc: CADDocument,
+  opts: GCodeOptions,
+): Promise<RotaryProgram> {
   return request("rotary", doc, opts) as Promise<RotaryProgram>;
 }
 
@@ -104,3 +111,24 @@ export function estimateOpsInWorker(
   return request("estimate", doc, opts, ops) as Promise<OpEstimateResult[]>;
 }
 
+export interface OpBackplotResult {
+  id: string;
+  /** G-code-frame XY polylines, or null when that op's generator threw — see gcodeWorker.ts. */
+  segments: ToolpathSegment[] | null;
+}
+
+/**
+ * Backplot a batch of ops for the 2-D canvas: the worker posts each program and
+ * walks it into rapid/cut polylines.
+ *
+ * Note these come back in the G-CODE frame. The caller shifts them by
+ * `resolveOrigin` — see `camBackplotManager.ts`, which is the only caller and
+ * carries the reasoning.
+ */
+export function backplotOpsInWorker(
+  doc: CADDocument,
+  ops: CAMOperation[],
+  opts: GCodeOptions,
+): Promise<OpBackplotResult[]> {
+  return request("backplot", doc, opts, ops) as Promise<OpBackplotResult[]>;
+}

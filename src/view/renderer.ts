@@ -3,6 +3,7 @@
 import type { Vec2 } from "../core/vec2";
 import { type Unit, formatLength } from "../core/units";
 import {
+  type BackplotLayer,
   type CADDocument,
   resolveOrigin,
   docGeo,
@@ -47,15 +48,23 @@ import type {
 } from "./overlay";
 import { SNAP_GLYPHS } from "../input/snapping";
 import { blockSubtreeEntityIds } from "../model/blockTree";
-import {
-  cloudRadiusPx,
-  cloudsWorthDrawing,
-  needsCloud,
-  type DiffView,
-} from "./diffView";
+import { cloudRadiusPx, cloudsWorthDrawing, needsCloud, type DiffView } from "./diffView";
 
 /** Alpha for geometry outside the block being edited (Edit Block context). */
 const DIMMED_OUT_OF_CONTEXT = 0.25;
+
+/**
+ * Squared screen distance below which a backplot point is skipped — 0.75px.
+ *
+ * Sub-pixel, so the drawn path cannot move by as much as a pixel: a skipped run
+ * lies inside a disc of this radius around the last point that WAS drawn. That
+ * bound is the reason for the value, and it also bounds what the filter can
+ * buy — at an ordinary zoom a backplot's 0.4mm arc chords are already more than
+ * a pixel apart and nothing is dropped at all. It earns its keep zoomed out to
+ * a whole sheet, where most of a path's points are the same pixel. See
+ * `strokeBackplotLayer`, and `camBackplotManager.ts` for the frame times.
+ */
+const BACKPLOT_MIN_STEP_SQ = 0.75 * 0.75;
 
 /**
  * A revision cloud: a ring of outward bumps, drawn in screen px.
@@ -186,11 +195,18 @@ export class Renderer {
     // hidden by what used to be. (In the probe, drawing removals last buried
     // every addition beneath them.)
     this.drawDiffGhosts(view);
+    // The unselected toolpaths' cutter paths, UNDER the drawing — see
+    // `drawToolpathBackplot` for why the two halves are split around it.
+    this.drawToolpathBackplot(doc, view, false);
     this.drawEntities(doc, view, overlay);
     // Clouds go over both, so a marked change is not covered by the geometry it
     // marks.
     if (this.diff) this.drawDiffMarkers(doc, view);
     if (this.laserPreview) this.drawLaserPreview(view);
+    // Over the geometry the toolpath was derived from, under the dimensions and
+    // constraint badges: the path is what the machine does to the drawing, so it
+    // reads as a layer on top of it, but it must not bury the annotations.
+    this.drawToolpathBackplot(doc, view, true);
     if (this.showDimensions) this.drawDimensions(doc, view, overlay);
     this.drawConstraints(doc, view, overlay);
     this.drawSelectedSegments(doc, view);
@@ -646,6 +662,13 @@ export class Renderer {
       const width = 1.5;
       this.ctx.save();
       if (inContext && !inContext.has(e.id)) this.ctx.globalAlpha = DIMMED_OUT_OF_CONTEXT;
+      // Once the cutter path itself is on screen, the geometry the operation is
+      // ASSIGNED steps back and becomes context. Both are drawn in the
+      // operation's colour, so at full strength a profile shows two identical
+      // outlines a tool-radius apart with nothing saying which is the part and
+      // which is the cut. Dimming the one that is not the answer is what makes
+      // the other one the answer.
+      if (isToolpathHighlight && doc.toolpathBackplots.length > 0) this.ctx.globalAlpha *= 0.45;
       if (e.isConstruction) {
         this.ctx.setLineDash([5, 5]);
       } else if (layer.fixture) {
@@ -675,7 +698,12 @@ export class Renderer {
     const vb = view.visibleWorldBounds();
     const onScreen = (e: Entity): boolean => {
       const b = e.bounds();
-      return !(b.max.x < vb.min.x || b.min.x > vb.max.x || b.max.y < vb.min.y || b.min.y > vb.max.y);
+      return !(
+        b.max.x < vb.min.x ||
+        b.min.x > vb.max.x ||
+        b.max.y < vb.min.y ||
+        b.min.y > vb.max.y
+      );
     };
 
     if (diff.show.removed) {
@@ -1333,6 +1361,141 @@ export class Renderer {
       ctx.fill();
       ctx.stroke();
     }
+  }
+
+  // --- toolpath preview ----------------------------------------------------
+  /**
+   * The job's cutter paths, on the 2-D canvas.
+   *
+   * Selecting a toolpath used to shade the geometry it was ASSIGNED, which
+   * says what you picked and nothing about where the tool goes: a profile
+   * highlighted its contour identically whether it cut inside it, outside it,
+   * or on the line, and lead-ins, ramps and tabs had no 2-D representation at
+   * all. Vectric and LightBurn both draw the path in their 2-D view; rcam put
+   * the whole answer in the 3-D preview.
+   *
+   * Each path takes its operation's own colour — the same one its list swatch
+   * and its highlighted geometry use, so the three are obviously one thing.
+   * Every operation's path is drawn; the selected one is emphasised. See
+   * `strokeBackplotLayer` for how, and `camBackplotManager.ts` for why all of
+   * them.
+   *
+   * The segments come from `doc.toolpathBackplots`, parsed from the posted
+   * programs — see the field's note for why they are not re-derived.
+   *
+   * Called TWICE per frame, and the split is the point: the unselected paths go
+   * under the drawing and the selected one goes over it. Both on top read fine
+   * on line geometry, and hid the part on anything filled — a relief's
+   * finishing pass is 90k points of raster scan covering the whole model, so
+   * `examples/relief-medallion.rcam` opened with its height map completely
+   * buried under its own toolpath. Under the drawing, a dense path like that is
+   * simply hidden until you select it, and on a document of outlines (every
+   * other example) it still shows, because an outline covers almost nothing.
+   * That also makes the z-order carry the same meaning as the weight: the
+   * selected path is the answer, the rest are context.
+   */
+  private drawToolpathBackplot(doc: CADDocument, view: Viewport, wantFocused: boolean): void {
+    const layers = doc.toolpathBackplots;
+    if (layers.length === 0) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    const focusId = doc.toolpathBackplotFocusId;
+    if (wantFocused) {
+      const focus = layers.find((l) => l.opId === focusId);
+      if (focus) this.strokeBackplotLayer(focus, view, true);
+    } else {
+      for (const layer of layers) {
+        if (layer.opId !== focusId) this.strokeBackplotLayer(layer, view, false);
+      }
+    }
+    ctx.restore();
+  }
+
+  /**
+   * One operation's path.
+   *
+   * The difference between focused and not has to survive a busy drawing, so it
+   * is carried four ways at once rather than by opacity alone: weight, opacity,
+   * the casing, and whether the rapids are drawn at all. Rapids are where the
+   * tool is NOT cutting — useful when you are studying one operation, pure
+   * noise multiplied across five — so only the focused path has them.
+   */
+  private strokeBackplotLayer(layer: BackplotLayer, view: Viewport, focused: boolean): void {
+    const ctx = this.ctx;
+
+    const stroke = (rapid: boolean) => {
+      ctx.beginPath();
+      let drew = false;
+      for (const seg of layer.segments) {
+        if (seg.rapid !== rapid || seg.pts.length < 2) continue;
+        // The projection is inlined rather than going through
+        // `view.worldToScreen`, which allocates a Vec2 per call. This loop runs
+        // over every point of every operation on every frame, and a measured
+        // pocket is 180k points on its own — 180k short-lived objects per frame
+        // is GC pressure during a pan, for arithmetic that is two multiplies.
+        let lx = seg.pts[0].x * view.scale + view.tx;
+        let ly = -seg.pts[0].y * view.scale + view.ty;
+        ctx.moveTo(lx, ly);
+        const last = seg.pts.length - 1;
+        for (let i = 1; i <= last; i++) {
+          const sx = seg.pts[i].x * view.scale + view.tx;
+          const sy = -seg.pts[i].y * view.scale + view.ty;
+          // Drop points that land on the pixel we are already at. A backplot is
+          // tessellated for the MACHINE — 0.4mm arc chords — so zoomed out to
+          // see the whole job most of those points are the same pixel, and
+          // issuing them costs a path segment each for no visible difference.
+          // The segment's own endpoint is always emitted, so a path still ends
+          // exactly where the program does.
+          const dx = sx - lx;
+          const dy = sy - ly;
+          if (i !== last && dx * dx + dy * dy < BACKPLOT_MIN_STEP_SQ) continue;
+          ctx.lineTo(sx, sy);
+          lx = sx;
+          ly = sy;
+        }
+        drew = true;
+      }
+      if (drew) ctx.stroke();
+    };
+
+    if (focused) {
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = layer.color;
+      ctx.globalAlpha = 0.35;
+      stroke(true);
+    }
+
+    // Cut moves, over a casing in the canvas background colour.
+    //
+    // The casing is not decoration. The geometry an operation is assigned is
+    // ALREADY drawn in this same colour (`toolpathHighlightColor`), so without
+    // it a profile shows two orange outlines a tool-radius apart and nothing
+    // says which is the part and which is the cut. The dark outline makes the
+    // path read as a layer lying on top of the drawing — the same trick
+    // `STATE_ICONS.eyeOff` uses for its slash, and for the same reason: a mark
+    // has to be separable from what it is drawn over. Only the focused path
+    // gets one: a casing under every path turns a five-operation job into a
+    // dark mat with the drawing underneath it.
+    ctx.setLineDash([]);
+    if (focused) {
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = COLORS.background;
+      stroke(false);
+    }
+    // Measured, not guessed. At 0.4/1.0px against 1.0/1.8px the two states were
+    // all but indistinguishable side by side on the mounting-plate example —
+    // the palette is bright and the canvas is dark, so opacity buys much less
+    // separation than the numbers suggest. Widened and dropped until the
+    // difference reads at a glance without the faint paths disappearing.
+    ctx.globalAlpha = focused ? 1 : 0.28;
+    ctx.lineWidth = focused ? 2.4 : 1;
+    ctx.strokeStyle = layer.color;
+    stroke(false);
   }
 
   // --- laser preview -------------------------------------------------------

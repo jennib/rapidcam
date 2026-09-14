@@ -90,7 +90,12 @@ export class ProjectManager {
     private doc: CADDocument,
     private cb: ProjectManagerCallbacks,
   ) {
-    this.doc.onChange(() => {
+    // A transient emission is the toolpath highlight or the region-pick
+    // shading — view state that lives on the document but is not written to the
+    // file. It must not dirty the project or wake autosave; see
+    // `CADDocument.emitViewChange`.
+    this.doc.onChange((transient) => {
+      if (transient) return;
       this.markDirty();
       this.scheduleAutosave();
     });

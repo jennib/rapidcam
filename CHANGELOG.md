@@ -10,7 +10,94 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **The 2-D canvas draws the job's cutter paths.** Open a document with
+  toolpaths and every operation's path is on the drawing, each in its own
+  colour: the offset side, the lead-in arc, the ramps and the tabs. Click a
+  toolpath in the panel and its path comes forward — heavier, opaque, and the
+  only one showing its rapids as dashed lines, so a drill operation shows the
+  order it visits its holes. The paths are backplotted from the *posted
+  programs*, not re-derived, so they cannot disagree with the file you send to
+  the machine. Selecting a toolpath used to shade the geometry the operation was
+  assigned and nothing more, which says what you picked but not where the tool
+  goes: a profile looked identical whether it cut inside the contour, outside
+  it, or on the line. The assigned geometry dims while a path is selected, so
+  the bright line is the cut. A rotary job draws no path — its program wraps Y
+  onto the A axis, and a flat XY walk of that is not where the tool goes.
+
+- **The 3-D preview has an orientation triad.** X, Y and Z in the top-right
+  corner, turning with the view. The preview orbits freely and had nothing on it
+  saying which way was which, which matters here more than in a modelling app —
+  the thing being looked at is a piece of stock whose orientation on the bed is
+  the whole question.
+
+### Changed
+
+- **Interface icons that drew the wrong thing.** Point on arc drew its point
+  five units clear of the arc it was supposedly on — and read as a head and
+  shoulders. Trim was a plain `+`, the same shape as the Point tool's crosshair,
+  and its own comment described a dash it had never drawn; it is scissors now,
+  the way AutoCAD spells it. Three pairs were the same picture: Symmetric and
+  "Center horizontally" (both a dashed axis with a box either side), the Ellipse
+  tool and the Layers panel's visibility eye, and the Offset tool and the
+  Concentric constraint. The centring icons also drew the object *off* the
+  centreline, which is the opposite of what they do.
+
+- **Every toolpath type's badge is a badge.** Six of the ten — pocket, chamfer,
+  V-carve, inlay, face, relief roughing — had no colour rule and rendered as
+  bare grey text beside the four that did, so a three-toolpath V-carve job
+  showed two words and one blue pill, encoding nothing.
+
+- **The Design Tree speaks the canvas's colour language.** Constraint rows are
+  the amber a constraint badge is drawn in and dimension rows the teal a
+  dimension is drawn in, matching the constraint toolbar and the Dimension tool.
+  Constraint names no longer clip to "Eq…" and "Midpo…" — the type holds its
+  width and the subject beside it does the truncating.
+
+- **Layer colours look like colours.** The swatch was an `<input type="color">`
+  whose own chrome ate most of the box, so a white layer and a grey one both
+  read as a grey square.
+
+- **Two-sided machining says whether it is on.** It was a button reading
+  "Two-sided (flip)…" that looked exactly the same on a two-sided job as on a
+  one-sided one — so the Flip Spacer Block example, whose whole point is the
+  flip, gave no sign of it from the control named after it. It is now a row
+  showing the registration method, with the number of toolpaths cutting the
+  second face in its tooltip (and a warning when that number is zero, which
+  silently produces one program instead of two).
+
+- **The two job buttons are sorted by what they are.** "Tile for small
+  machine…" and "Two-sided (flip)…" sat side by side below Generate and Send as
+  two identical buttons, but they are not the same kind of thing: tiling writes
+  one file per tile and changes nothing about the document, while two-sided is
+  stored on the document and decides what Generate G-code produces. Two-sided
+  has moved up with the setup; tiling stays with the exports and is now called
+  "Export as tiles…".
+
+- **A toolpath row says what clicking it does.** Clicking one brings its cutter
+  path forward on the drawing, and nothing announced that: the row's highlight
+  already meant "selected", so it could not tell you the click had gained a
+  second meaning. A relief job's individual passes now take that highlight too —
+  the card as a whole cannot say which of its two passes, with different tools
+  and depths, is the one in front.
+
 ### Fixed
+
+- **The unsaved-changes dot appeared for looking at things.** Clicking a
+  toolpath to highlight it, opening and *cancelling* a toolpath dialog, or
+  running a pre-flight check all marked the project as having unsaved work — and
+  the marker never cleared, because clearing the highlight again left a document
+  identical to the one that was loaded still flagged as edited. The `●` beside
+  the project name is the only thing that says whether Ctrl+S is needed, and a
+  false one teaches you to ignore the true one.
+
+- **The 3-D preview's tool label covered the Side A / Side B toggle.** Both were
+  pinned to the same corner, and both are on screen at once in exactly one
+  situation — simulating a two-sided job, which is when knowing which side you
+  are looking at matters most. The pane's chrome now reads as two columns, and
+  a new check measures every overlay in it rather than trusting that one
+  arrangement looked right.
 
 - **A generated part snapped back to where it was inserted.** Insert a box, drag
   it where you want it, then change one of its parameters — and it jumped back
@@ -19,6 +106,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   moved the geometry without updating that record, so the next edit rebuilt it
   from the stale one. Dragging and nudging now both keep it, and a part moved
   before a parameter change stays put.
+
+- **Deleting the last toolpath left its cutter path on the drawing.** The panel
+  stops building rows when the list is empty — sensibly — and the canvas update
+  sat after that point, so a document with no operations kept drawing the path
+  of the one it used to have.
 
 ---
 

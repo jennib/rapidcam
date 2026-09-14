@@ -10,7 +10,7 @@ import { CamBar } from "../src/ui/camBar";
 import { OpEstimateManager } from "../src/ui/camBar/opEstimateManager";
 
 /**
- * Per-op run-time estimates: a "⏱ …" placeholder, then a 150ms-debounced
+ * Per-op run-time estimates: a clock-and-ellipsis placeholder, then a 150ms-debounced
  * worker round-trip (which posts each op's G-code) fills the times in.
  *
  * Most of what is guarded here is the CACHE KEY, because the failure mode is
@@ -50,8 +50,12 @@ test("the op list renders a placeholder before the debounced estimate lands", ()
   document.body.appendChild(host);
   new CamBar(host, doc);
 
-  const times = [...host.querySelectorAll(".tp-op-time")].map((e) => e.textContent);
-  expect(times).toEqual(["⏱ …"]);
+  // The clock is a drawn <svg> beside the text, not a `⏱` inside it — see
+  // `setEstimateLabel`. Assert both halves: the text alone would still pass if
+  // the icon silently stopped being emitted.
+  const slots = [...host.querySelectorAll<HTMLElement>(".tp-op-time")];
+  expect(slots.map((e) => e.textContent)).toEqual(["…"]);
+  expect(slots.map((e) => !!e.querySelector("svg"))).toEqual([true]);
 });
 
 test("scheduleOpEstimates fills missing times from the worker", async () => {
@@ -60,7 +64,7 @@ test("scheduleOpEstimates fills missing times from the worker", async () => {
   const results: OpEstimateResult[] = [{ id: "op0", seconds: 42 }];
   const mgr = new OpEstimateManager(doc, () => ({}), async () => results);
   const el = document.createElement("div");
-  el.textContent = "⏱ …";
+  el.textContent = "…";
   mgr.registerElement("op0", el);
 
   mgr.scheduleOpEstimates();
@@ -99,7 +103,7 @@ test("setCachedById records and renders a generated toolpath's time", () => {
   mgr.setCachedById("op0", 42);
 
   expect(mgr.getCached(doc.operations[0])).toBe(42);
-  expect(el.textContent).not.toBe("⏱ …");
+  expect(el.textContent).not.toBe("…");
   expect(el.textContent).toContain("42");
 });
 
@@ -149,7 +153,8 @@ test("editing the bound TOOL's feedrate invalidates the estimate", async () => {
 
   const slow = mgr.getCached(doc.operations[0]);
   expect(slow).toBeGreaterThan((fast as number) * 3);
-  expect(el.textContent).toBe(`⏱ ~${formatDuration(slow as number)}`);
+  expect(el.textContent).toBe(`~${formatDuration(slow as number)}`);
+  expect(el.querySelector("svg"), "the clock icon went missing").toBeTruthy();
   vi.useRealTimers();
 });
 
@@ -190,7 +195,7 @@ test("an op edited mid-flight is not backdated to the in-flight answer", async (
     });
   });
   const el = document.createElement("div");
-  el.textContent = "⏱ …";
+  el.textContent = "…";
   mgr.registerElement("op0", el);
 
   mgr.scheduleOpEstimates();
@@ -203,7 +208,7 @@ test("an op edited mid-flight is not backdated to the in-flight answer", async (
   // 42s belonged to the op as it was. The edited op must not inherit it, and
   // its card must not show it.
   expect(mgr.getCached(doc.operations[0])).toBeUndefined();
-  expect(el.textContent).toBe("⏱ …");
+  expect(el.textContent).toBe("…");
 
   // And it must not be stuck: the next schedule asks again.
   const before = calls;
@@ -266,7 +271,7 @@ test("a failed op keeps its placeholder instead of claiming ~0 s", async () => {
     { id: "op0", seconds: null },
   ]);
   const el = document.createElement("div");
-  el.textContent = "⏱ …";
+  el.textContent = "…";
   mgr.registerElement("op0", el);
 
   mgr.scheduleOpEstimates();
@@ -274,7 +279,7 @@ test("a failed op keeps its placeholder instead of claiming ~0 s", async () => {
 
   // The worker reports null, not 0, when a generator throws — "⏱ ~0 s" is a
   // confident claim that the op is free.
-  expect(el.textContent).toBe("⏱ …");
+  expect(el.textContent).toBe("…");
   expect(mgr.getCached(doc.operations[0])).toBeUndefined();
   vi.useRealTimers();
 });

@@ -6,7 +6,13 @@ import { opFace } from "../../cam/flip";
 import { opPatternTargetCount } from "../../cam/patternExpand";
 import { shareReliefImage } from "../../cam/reliefOps";
 import { formatDuration } from "../../cam/timeEstimate";
-import { type CAMOperation, DEFAULTS, resolveOpLaser, startDepthOf } from "../../cam/types";
+import {
+  type CAMOperation,
+  type CAMOpType,
+  DEFAULTS,
+  resolveOpLaser,
+  startDepthOf,
+} from "../../cam/types";
 import {
   addPreset,
   newPresetId,
@@ -18,7 +24,34 @@ import { promptDialog } from "../modal";
 import { toast } from "../toast";
 import type { CADDocument } from "../../model/document";
 import { getBeamLayer } from "./dialog/dialogDom";
-import type { OpEstimateManager } from "./opEstimateManager";
+import { type OpEstimateManager, setEstimateLabel } from "./opEstimateManager";
+
+/**
+ * The three-letter type badge on a toolpath card.
+ *
+ * A `Record<CAMOpType, …>` on purpose. This was a nested ternary whose last
+ * branch was a bare `: "DRL"` — so every type it did not name fell through to
+ * the drill badge. It happened to name nine of the ten, but an eleventh op type
+ * would have shipped labelled DRL with nothing red: `adding a CAM op type`
+ * already touches a dozen places, and a fall-through is the one shape that
+ * cannot be the compiler's problem. A Record of the union is: leave a type out
+ * and `tsc` names it.
+ *
+ * `profile` is the exception, and stays at the call site — it is the one type
+ * whose badge depends on a field (`side`), reading IN or OUT.
+ */
+const OP_BADGE: Record<CAMOpType, string> = {
+  profile: "OUT", // overridden per `op.side`; see the call site
+  pocket: "PKT",
+  engrave: "ENG",
+  drill: "DRL",
+  chamfer: "CHM",
+  vcarve: "VCV",
+  inlay: "INL",
+  "relief-rough": "RUF",
+  score: "SCR",
+  face: "FCE",
+};
 
 export const TP_PALETTE = [
   "#4aa3ff",
@@ -116,6 +149,18 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   const item = document.createElement("div");
   item.className = "tp-op-item";
   item.draggable = true;
+  // What clicking the row DOES. The selected state itself is `tp-op-active`,
+  // added by `CamBar.renderOps` and styled in the operation's own colour — that
+  // already existed. What was missing is anywhere saying what the click changes
+  // on the DRAWING, which is not guessable from a highlight that also meant
+  // "this row is selected" before any path was drawn.
+  //
+  // "bring forward", not "show": every toolpath's cutter path is already on the
+  // drawing. Promising to show one would be a promise the click does not keep.
+  const isHighlighted = highlightedOpId === op.id;
+  item.title = isHighlighted
+    ? "This toolpath's cutter path is brought forward on the drawing — click again to let it back into the set"
+    : "Click to bring this toolpath's cutter path forward on the drawing";
 
   item.addEventListener("dragstart", (e) => {
     dragState.srcIndex = index;
@@ -196,27 +241,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   const badge = document.createElement("span");
   badge.className = `tp-badge tp-badge-${op.type}`;
   badge.textContent =
-    op.type === "profile"
-      ? op.side === "outside"
-        ? "OUT"
-        : "IN"
-      : op.type === "pocket"
-        ? "PKT"
-        : op.type === "engrave"
-          ? "ENG"
-          : op.type === "chamfer"
-            ? "CHM"
-            : op.type === "vcarve"
-              ? "VCV"
-              : op.type === "inlay"
-                ? "INL"
-                : op.type === "relief-rough"
-                  ? "RUF"
-                  : op.type === "score"
-                    ? "SCR"
-                    : op.type === "face"
-                      ? "FCE"
-                      : "DRL";
+    op.type === "profile" ? (op.side === "outside" ? "OUT" : "IN") : OP_BADGE[op.type];
   topRow.appendChild(badge);
 
   // Double-sided: mark bottom-face ops so they're distinguishable in the list.
@@ -293,7 +318,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     est.className = "tp-op-params tp-op-time";
     est.style.opacity = "0.7";
     const cached = estimateManager.getCached(op);
-    est.textContent = cached !== undefined ? `⏱ ~${formatDuration(cached)}` : "⏱ …";
+    setEstimateLabel(est, cached !== undefined ? `~${formatDuration(cached)}` : "…");
     est.title = "Estimated run time (constant-feed ballpark; excludes accel/dwell).";
     info.appendChild(est);
     estimateManager.registerElement(op.id, est);
@@ -567,6 +592,16 @@ export function buildReliefGroupItem(
   function passRow(stage: string, op: CAMOperation, canDelete: boolean): HTMLElement {
     const row = document.createElement("div");
     row.className = "tp-op-group-child";
+    // Which PASS is showing its path. `tp-op-active` marks the group card as a
+    // whole (CamBar.renderOps), which cannot say which of the two passes was
+    // clicked — and they have different tools, depths and run times. Same class
+    // name, one level down, so the panel has one vocabulary for "this is the
+    // one on the canvas".
+    const rowHighlighted = highlightedOpId === op.id;
+    row.classList.toggle("tp-op-active", rowHighlighted);
+    row.title = rowHighlighted
+      ? "Showing this pass's path on the drawing — click again to hide it"
+      : "Click to show this pass's path on the drawing";
     row.addEventListener("click", (e) => {
       if ((e.target as HTMLElement).closest(".tp-icon-btn")) return;
       onHighlightOp(highlightedOpId === op.id ? null : op.id);
@@ -582,7 +617,7 @@ export function buildReliefGroupItem(
     const est = document.createElement("span");
     est.className = "tp-op-group-est";
     const cached = estimateManager.getCached(op);
-    est.textContent = cached !== undefined ? `⏱ ~${formatDuration(cached)}` : "⏱ …";
+    setEstimateLabel(est, cached !== undefined ? `~${formatDuration(cached)}` : "…");
     est.title = "Estimated run time (constant-feed ballpark; excludes accel/dwell).";
     estimateManager.registerElement(op.id, est);
     row.appendChild(est);

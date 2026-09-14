@@ -295,10 +295,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         body: "Geometric constraints define mathematical relationships between points, lines, circles, and arcs. Instead of manually moving vertices when a dimension changes, constraints maintain your design intent (e.g., keeping two lines parallel, a hole centered, or two circles concentric) while the solver dynamically updates connected geometry.",
       },
       {
-        heading: "Complete Constraints Roster & Visual Glyphs",
-        body: "rcam supports 18 distinct geometric constraint types. Select the relevant entities, then click the glyph on the CONSTRAINTS toolbar above the canvas — constraints have no keyboard shortcuts, because every letter is already bound to a drawing tool:",
+        heading: "Complete Constraints Roster & Canvas Badges",
+        body: "rcam supports 18 distinct geometric constraint types. Select the relevant entities, then click the button on the CONSTRAINTS toolbar above the canvas — hover any button for its name and what it needs selected. Constraints have no keyboard shortcuts, because every letter is already bound to a drawing tool. The Badge column below is the mark drawn beside the geometry on the canvas once the constraint exists; the toolbar buttons are drawn icons, not these characters:",
         table: {
-          headers: ["Constraint", "Glyph", "Description & Entity Requirements"],
+          headers: ["Constraint", "Badge", "Description & Entity Requirements"],
           rows: [
             [
               "Coincident",
