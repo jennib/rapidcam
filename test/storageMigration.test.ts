@@ -33,6 +33,27 @@ function fakeLocalStorage(seed: Record<string, string> = {}): Storage {
   } as unknown as Storage;
 }
 
+/**
+ * Keys created AFTER the one-time rcam rename.
+ *
+ * The two assertions below were written when `StorageKeys` and
+ * `LegacyStorageKeys` were necessarily 1:1 — the rename swept every key that
+ * existed, so each one had a pre-rename name. A key introduced since has no
+ * such name, and inventing one (`rapidcam:ui-scale`, say) would put a false
+ * record in the only written history of what these keys used to be called, and
+ * make the migration copy from an address that never held anything.
+ *
+ * So they are listed here instead, by name, one line each. That keeps the guard
+ * doing its real job — a key that DID exist at the rename must keep its route,
+ * and no route may point at a key the registry has dropped — while saying out
+ * loud which keys post-date it. Adding a line here is a deliberate act a
+ * reviewer can see; it is not a way to silence the check.
+ */
+const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
+  // Interface size (core/uiScale.ts). New surface, new key, no predecessor.
+  "uiScale",
+]);
+
 describe("the migration table covers the registry", () => {
   /**
    * The drift guard. `LegacyStorageKeys` restates every new key name, because
@@ -44,6 +65,15 @@ describe("the migration table covers the registry", () => {
   test("every StorageKeys value is the target of exactly one legacy pair", () => {
     const targets = LegacyStorageKeys.map(([, current]) => current);
     for (const [name, value] of Object.entries(StorageKeys)) {
+      if (POST_RENAME_KEYS.has(name as keyof typeof StorageKeys)) {
+        // No predecessor to migrate from — but it must still not have one,
+        // or the list above is hiding a route that does exist.
+        expect(
+          targets.filter((t) => t === value),
+          `StorageKeys.${name} is listed as post-rename but has a migration route`,
+        ).toHaveLength(0);
+        continue;
+      }
       const hits = targets.filter((t) => t === value);
       expect(hits, `StorageKeys.${name} (${value}) has no migration route`).toHaveLength(1);
     }
@@ -80,7 +110,13 @@ describe("the migration table covers the registry", () => {
    * really does hold the historical names, not a set of new-name pairs.
    */
   test("the table is populated and really does carry the pre-rename names", () => {
-    expect(LegacyStorageKeys.length).toBe(Object.keys(StorageKeys).length);
+    // Every key that existed at the rename, and only those.
+    expect(LegacyStorageKeys.length).toBe(Object.keys(StorageKeys).length - POST_RENAME_KEYS.size);
+    // And the exemption list is not quietly growing to cover a real key: every
+    // name in it must actually be in the registry.
+    for (const name of POST_RENAME_KEYS) {
+      expect(StorageKeys[name], `POST_RENAME_KEYS names "${name}", which is not a StorageKey`).toBeTruthy();
+    }
     const sources = LegacyStorageKeys.map(([legacy]) => legacy);
     expect(sources).toContain("rapidcam_analytics_consent");
     expect(sources).toContain("rapidcam-tool-library");

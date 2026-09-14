@@ -5,6 +5,10 @@
  */
 export function toast(message: string, ms = 2600): void {
   const t = document.createElement("div");
+  // Classed as well as inline-styled so the interface-size rule can reach it —
+  // a message that stays 13px while the app around it is at 130% is the one
+  // piece of text you most need to read.
+  t.className = "toast";
   t.setAttribute("role", "status");
   t.textContent = message;
   t.style.cssText = [

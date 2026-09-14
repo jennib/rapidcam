@@ -1,3 +1,6 @@
+import { getUiScale, setUiScale, UI_SCALES } from "../core/uiScale";
+import { placeUnder } from "./overlayPlacement";
+
 export interface ViewMenuCallbacks {
   onFit: () => void;
   /** Zoom to the selection; `hasSelection` decides whether the row is live. */
@@ -49,9 +52,7 @@ export class ViewMenu {
 
   private openMenu(): void {
     this.buildItems();
-    const rect = this.btn.getBoundingClientRect();
-    this.dropdown.style.top = `${rect.bottom + 4}px`;
-    this.dropdown.style.left = `${rect.left}px`;
+    placeUnder(this.dropdown, this.btn);
     this.dropdown.style.display = "block";
     this.isOpen = true;
     this.btn.classList.add("active");
@@ -102,6 +103,24 @@ export class ViewMenu {
       this.close();
       this.cb.onToggle3D();
     });
+    // How big the CHROME is drawn — distinct from everything above, which is
+    // about the drawing. It lives in View rather than in either settings
+    // surface because it is a property of the person at the machine, not of
+    // the machine (Settings) or the design (Project Settings).
+    this.separator();
+    this.heading("Interface Size");
+    const current = getUiScale();
+    for (const opt of UI_SCALES) {
+      this.item(`${opt.id === current ? "✓ " : "   "}${opt.label}`, opt.percent, () => {
+        this.close();
+        setUiScale(opt.id);
+        // Rebuild so the tick lands on the new row. The menu is closed by now,
+        // so this costs nothing visible and saves a stale tick next time it
+        // opens — the failure mode where the screen and the menu disagree.
+        this.buildItems();
+      });
+    }
+
     this.separator();
     this.item("Toggle Fullscreen", "F11", () => {
       this.close();
@@ -118,6 +137,22 @@ export class ViewMenu {
   private separator(): void {
     const div = document.createElement("div");
     div.className = "fmenu-sep";
+    this.dropdown.appendChild(div);
+  }
+
+  /**
+   * A non-interactive label above a group of related rows. Same class the File
+   * and Help menus already use for this, rather than a second heading style
+   * that would drift away from them.
+   *
+   * Without it the three sizes read as three unrelated commands — "Normal",
+   * "Large", "Larger" says nothing about what is being sized, in a menu that
+   * also zooms the drawing.
+   */
+  private heading(text: string): void {
+    const div = document.createElement("div");
+    div.className = "fmenu-section-label";
+    div.textContent = text;
     this.dropdown.appendChild(div);
   }
 

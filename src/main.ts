@@ -3,6 +3,7 @@ import { installErrorCapture, showConsentBannerIfNeeded } from "./analytics";
 import { App } from "./app";
 import { installLongTaskWatch, longTasks } from "./core/longTasks";
 import { migrateLegacyStorage } from "./core/storageMigration";
+import { applyUiScale, getUiScale } from "./core/uiScale";
 import { syncColorsFromTheme } from "./view/colors";
 import { initTooltips } from "./ui/tooltip";
 
@@ -64,6 +65,9 @@ function showMobileWarning(): boolean {
 function bootApp(): void {
   // Pull the CSS theme tokens into the canvas palette before anything renders.
   syncColorsFromTheme();
+  // Before the panels are built, so a saved interface size is what the first
+  // frame paints rather than something that jumps a moment after it appears.
+  applyUiScale(getUiScale());
   initTooltips();
 
   const canvas = document.getElementById("scene") as HTMLCanvasElement | null;

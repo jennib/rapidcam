@@ -9,6 +9,7 @@ import { clampOpParam, varMap } from "../../../model/variables";
 import { ContextMenu } from "../../contextMenu";
 import { varPickerEntries } from "../../propertiesBar";
 import { opLayerId } from "../../../cam/types";
+import { uiScaleFactor } from "../../overlayPlacement";
 
 export function dSection(title: string): HTMLElement {
   const sec = document.createElement("div");
@@ -281,8 +282,16 @@ export function buildDialogShell(
   /** Below this the dialog is unusable, so it stops shrinking and overflows instead. */
   const MIN_H = 220;
   const applyPos = (left: number, top: number) => {
-    const maxLeft = Math.max(0, window.innerWidth - 100);
-    const maxTop = Math.max(0, window.innerHeight - 50);
+    // `left`/`top` are in the dialog's OWN space, but the window is measured in
+    // visual pixels, and this element carries the interface-size zoom. Without
+    // dividing, a 130% app clamps against a window it thinks is 30% larger than
+    // it is and sizes the dialog past the bottom of the screen — measured at
+    // 1075px tall in an 851px window. See ui/overlayPlacement.ts.
+    const z = uiScaleFactor();
+    const winW = window.innerWidth / z;
+    const winH = window.innerHeight / z;
+    const maxLeft = Math.max(0, winW - 100);
+    const maxTop = Math.max(0, winH - 50);
     const t = Math.max(0, Math.min(top, maxTop));
     dialog.style.position = "absolute";
     dialog.style.margin = "0";
@@ -293,7 +302,7 @@ export function buildDialogShell(
     // left below the dialog, which was most of it once the default top sat under
     // the toolbars — and dragging the dialog upward gained nothing. This way the
     // dialog always fills to the bottom of the window from wherever it sits.
-    dialog.style.maxHeight = `${Math.max(MIN_H, window.innerHeight - t - MARGIN)}px`;
+    dialog.style.maxHeight = `${Math.max(MIN_H, winH - t - MARGIN)}px`;
   };
 
   let positioned = false;
@@ -351,8 +360,11 @@ export function buildDialogShell(
     startTop = 0;
   const onMouseMove = (e: MouseEvent) => {
     if (!isDragging) return;
-    dialog.style.left = `${startLeft + (e.clientX - startX)}px`;
-    dialog.style.top = `${startTop + (e.clientY - startY)}px`;
+    // Pointer deltas are visual pixels; `left`/`top` are in the dialog's own
+    // pre-zoom space. Undivided, the dialog outruns the cursor at 130%.
+    const z = uiScaleFactor();
+    dialog.style.left = `${startLeft + (e.clientX - startX) / z}px`;
+    dialog.style.top = `${startTop + (e.clientY - startY) / z}px`;
   };
   const onMouseUp = () => {
     isDragging = false;

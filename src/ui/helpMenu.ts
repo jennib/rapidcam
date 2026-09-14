@@ -4,6 +4,7 @@ import { showHelpDialog } from "./helpDialog";
 import { showPrivacyDialog } from "./privacyDialog";
 import { showShareDialog } from "./shareDialog";
 
+import { placeUnder } from "./overlayPlacement";
 // Both are served by the app itself (see the docs/schema routes in vite.config.ts),
 // not from a source repository — the source is not public.
 const FORMAT_DOC_URL = "https://rcamhub.com/docs/rcam-format-v3.md";
@@ -44,9 +45,7 @@ export class HelpMenu {
 
   private openMenu(): void {
     this.buildItems();
-    const rect = this.btn.getBoundingClientRect();
-    this.dropdown.style.top = `${rect.bottom + 4}px`;
-    this.dropdown.style.left = `${rect.left}px`;
+    placeUnder(this.dropdown, this.btn);
     this.dropdown.style.display = "block";
     this.isOpen = true;
     this.btn.classList.add("active");
