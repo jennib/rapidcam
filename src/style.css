@@ -42,10 +42,66 @@
   --warn: #c8982a;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --mono: "SF Mono", "Cascadia Code", Consolas, "Liberation Mono", monospace;
+
+  /* Interface size. Set from core/uiScale.ts; 1 until someone picks otherwise.
+     Lives in THIS :root rather than a second one — test/constructionToggleAppearance.ts
+     reads the last `:root` in the file, so a second block silently became the
+     one it inspected and it stopped finding `color-scheme`. */
+  --ui-scale: 1;
+  /* Viewport units as measured from INSIDE a zoomed overlay. `vh`/`vw` resolve
+     against the real viewport and are then multiplied by the element's zoom, so
+     a dialog capped at `100vh - 24px` is 30% taller than the screen at 130% and
+     its bottom rows fall off — measured at 1075px tall in an 851px window.
+     Dividing first cancels the zoom that is about to be applied; at scale 1
+     these are plain vh/vw. */
+  --vh: calc(1vh / var(--ui-scale));
+  --vw: calc(1vw / var(--ui-scale));
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* ---------- Interface size ---------- */
+/* Set from core/uiScale.ts; 1 until someone picks otherwise.
+
+   Applied to the chrome CONTAINERS and never to #main-area, so the drawing
+   stays exactly the size the user zoomed it to while the furniture around it
+   grows. Browser zoom cannot do this — it takes the canvas with it.
+
+   `zoom` rather than a font-size sweep: it scales padding, control heights and
+   icon boxes along with the text, so labels grow inside furniture that grew
+   too. A `--ui-font-scale` in calc() would have meant touching ~200 hard-coded
+   px values and would still have left the furniture behind.
+
+   Panels widening makes the canvas narrower, which the ResizeObserver on the
+   canvas parent (app.ts) already handles — there is no resize to fire by hand. */
+
+#topbar,
+#subbar,
+#toolpalette,
+#design-tree-container,
+#right-panel,
+#statusbar {
+  zoom: var(--ui-scale);
+}
+
+/* Chrome that does NOT live inside those containers: dialogs, menus, the
+   tooltip, toasts, notices, and the buttons floating over the canvas. All are
+   appended to <body> or sit inside #canvas-host, so the rule above cannot
+   reach them, and without this a 130% app opens a 100% dialog.
+
+   `.fmenu-dropdown` covers all five menu bars and the context menu;
+   `.tp-backdrop` covers every modal dialog in the app. */
+.tp-backdrop,
+.welcome-backdrop,
+.fmenu-dropdown,
+.ui-tooltip,
+.app-busy,
+.error-notice,
+.toast,
+.floating-view-btn {
+  zoom: var(--ui-scale);
 }
 
 html,
@@ -1374,7 +1430,7 @@ button.cbtn.solve {
   position: fixed;
   z-index: 10000;
   min-width: 200px;
-  max-height: calc(100vh - 52px);
+  max-height: calc(100 * var(--vh) - 52px);
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--panel);
@@ -1788,7 +1844,7 @@ button.cbtn.solve {
   /* Fallback only. buildDialogShell sets an inline max-height from the dialog's
      actual top edge, so it fills to the bottom of the window from wherever it
      sits; this value applies to any path that doesn't position the dialog. */
-  max-height: calc(100vh - 24px);
+  max-height: calc(100 * var(--vh) - 24px);
   display: flex;
   flex-direction: column;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
@@ -2117,8 +2173,8 @@ button.cbtn.solve {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  max-width: min(560px, calc(100vw - 32px));
-  max-height: 40vh;
+  max-width: min(560px, calc(100 * var(--vw) - 32px));
+  max-height: calc(40 * var(--vh));
   padding: 10px 12px;
   background: var(--panel, #26282f);
   color: var(--text, #d7dae0);
@@ -2246,11 +2302,22 @@ button.cbtn.solve {
 }
 
 /* ---------- Status bar ---------- */
+/* The densest row in the app: cursor, zoom, solve state, the per-tool hint and
+   two snap toggles, all on one line.
+
+   `min-height` rather than `height`, and allowed to wrap. At --ui-scale 1.3 the
+   fixed 26px box could not hold its contents: items squeezed below their text
+   width and wrapped INSIDE themselves, so "Fully constrained" broke across two
+   lines inside a box only tall enough for one and the row read as damaged. It
+   now grows to a second line instead, and `white-space: nowrap` on the items
+   keeps each one whole so the break falls between them rather than through a
+   word. At scale 1 nothing wraps and the row is what it always was. */
 #statusbar {
   display: flex;
   align-items: center;
-  gap: 18px;
-  height: 26px;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  min-height: 26px;
   padding: 0 12px;
   background: var(--panel);
   border-top: 1px solid var(--border);
@@ -2258,6 +2325,9 @@ button.cbtn.solve {
   font-family: var(--mono);
   font-size: 11px;
   flex: 0 0 auto;
+}
+#statusbar > * {
+  white-space: nowrap;
 }
 .status-item b {
   color: var(--text);
@@ -2426,7 +2496,7 @@ button.cbtn.solve {
   border-radius: 12px;
   padding: 32px 36px 28px;
   width: 420px;
-  max-width: 90vw;
+  max-width: calc(90 * var(--vw));
   position: relative;
   text-align: center;
   display: flex;
@@ -2463,7 +2533,7 @@ button.cbtn.solve {
      button is pushed off the bottom of the viewport and the dialog cannot be
      completed — which no DOM-level test can see, so it is enforced by
      e2e/gbe-visual.e2e.ts asserting Save stays in the viewport. */
-  max-height: calc(100vh - 48px);
+  max-height: calc(100 * var(--vh) - 48px);
   overflow-y: auto;
 }
 .post-settings-title {
@@ -2929,7 +2999,7 @@ button.btn.btn-primary:hover:not(:disabled) {
   gap: 8px;
   /* The tallest block on the card — cap it against the viewport so the card
      itself fits on short laptops instead of pushing past the screen. */
-  max-height: min(300px, 30vh);
+  max-height: min(300px, calc(30 * var(--vh)));
   overflow-y: auto;
 }
 
@@ -3129,7 +3199,7 @@ button.btn.btn-primary:hover:not(:disabled) {
   border-radius: 12px;
   padding: 32px 36px 28px;
   width: 460px;
-  max-width: 92vw;
+  max-width: calc(92 * var(--vw));
   position: relative;
   display: flex;
   flex-direction: column;
@@ -3643,9 +3713,9 @@ body.design-tree-open #design-tree-toggle {
 /* ---------- Help Document Viewer Dialog ---------- */
 .help-dialog {
   width: 960px !important;
-  max-width: 94vw !important;
+  max-width: calc(94 * var(--vw)) !important;
   height: 680px !important;
-  max-height: 88vh !important;
+  max-height: calc(88 * var(--vh)) !important;
   border-radius: 10px !important;
   overflow: hidden !important;
   box-shadow:

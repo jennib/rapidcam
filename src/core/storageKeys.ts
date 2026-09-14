@@ -36,6 +36,11 @@
  * **The rule is back in force.** To change a value now, add a pair to the
  * migration table in the same commit — `storageMigration.test.ts` fails if a
  * value here has no route from its predecessor.
+ *
+ * A brand-new key is the one case with nothing to migrate FROM, and inventing a
+ * pre-rename name for it would put a false entry in the only written record of
+ * what these keys used to be called. Those are named in `POST_RENAME_KEYS` in
+ * that test instead — one deliberate line per key.
  */
 export const StorageKeys = {
   /** Analytics consent choice ("granted" | "denied"). */
@@ -106,4 +111,8 @@ export const StorageKeys = {
   /** Tile size and overlap for the stitch (tiled-output) dialog. Lived as a bare
    *  literal in `stitchDialog.ts` until the rename swept it in here. */
   stitchSettings: "rcam:stitch:settings",
+  /** How large the interface chrome is drawn ("normal" | "large" | "larger").
+   *  A property of the PERSON at the machine, not of the machine or the design,
+   *  which is why it sits outside both settings surfaces — see core/uiScale.ts. */
+  uiScale: "rcam:ui-scale",
 } as const;
