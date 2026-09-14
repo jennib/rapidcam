@@ -1,6 +1,6 @@
 {
   "name": "rcam",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "Web-based parametric 2D vector editor — foundation for a CNC CAM program",
   "license": "UNLICENSED",
   "private": true,
