@@ -6,19 +6,22 @@ import { RectEntity } from "../src/model/entities";
 import type { CAMOperation } from "../src/cam/types";
 
 /**
- * Clicking a toolpath row draws that toolpath's cutter path on the drawing, and
- * the panel has to say so.
+ * Clicking a toolpath row brings that toolpath's cutter path forward on the
+ * drawing, and the panel has to say so.
  *
  * The 2-D backplot shipped with no way to find it — reported verbatim: "I don't
- * know where to look for toolpath visualization if you did that."
+ * know where to look for toolpath visualization if you did that." The fix for
+ * that is elsewhere: every operation's path is now drawn all the time, so there
+ * is nothing to discover. What is left for the row to explain is the smaller
+ * thing the click still does, which is change which path is in front.
  *
  * The first fix written for this was wrong about why. It added a selected state
  * to the row, on the belief that the row had none. It did: `tp-op-active` has
  * marked the highlighted card in the operation's own colour since the chrome
  * colour-language change, and the duplicate has been removed. What was actually
  * missing is anywhere SAYING what the click does — a highlight that already
- * meant "this row is selected" before the path existed does not announce a new
- * meaning by staying the same.
+ * meant "this row is selected" does not announce a second meaning by staying
+ * the same.
  *
  * What is genuinely new here: the tooltip, and the same selected state one
  * level down on a relief's individual passes, which `tp-op-active` cannot reach
@@ -58,10 +61,10 @@ const rows = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>(".tp-
 describe("the highlighted toolpath row", () => {
   it("tells you what clicking it does", () => {
     const { host } = mount();
-    expect(rows(host)[0].title).toMatch(/show this toolpath's path on the drawing/i);
+    expect(rows(host)[0].title).toMatch(/bring this toolpath's cutter path forward/i);
   });
 
-  it("marks itself while its path is on the drawing, and only itself", () => {
+  it("marks itself while its path is in front, and only itself", () => {
     const { host } = mount();
     expect(rows(host).some((r) => r.classList.contains("tp-op-active"))).toBe(false);
 
@@ -70,7 +73,7 @@ describe("the highlighted toolpath row", () => {
     const after = rows(host);
     expect(after[0].classList.contains("tp-op-active"), "the clicked row").toBe(true);
     expect(after[1].classList.contains("tp-op-active"), "the other row").toBe(false);
-    expect(after[0].title).toMatch(/click again to hide/i);
+    expect(after[0].title).toMatch(/click again/i);
   });
 
   it("clears the mark when the same row is clicked again", () => {
@@ -79,7 +82,7 @@ describe("the highlighted toolpath row", () => {
     expect(rows(host)[0].classList.contains("tp-op-active")).toBe(true);
     rows(host)[0].click();
     expect(rows(host)[0].classList.contains("tp-op-active")).toBe(false);
-    expect(rows(host)[0].title).toMatch(/click to show/i);
+    expect(rows(host)[0].title).toMatch(/click to bring/i);
   });
 
   /**

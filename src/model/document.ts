@@ -1341,9 +1341,12 @@ export function entityFromSnapshot(es: EntitySnapshot, freshId?: string): Entity
       const rectType = (t: unknown): CornerType | null =>
         typeof t === "string" && CORNER_TYPES.includes(t as CornerType) ? (t as CornerType) : null;
       const rectFallback = rectType(es.cornerType) ?? "round";
-      rect.cornerTypes = [0, 1, 2, 3].map(
-        (i) => rectType(es.cornerTypes?.[i]) ?? rectFallback,
-      ) as [CornerType, CornerType, CornerType, CornerType];
+      rect.cornerTypes = [0, 1, 2, 3].map((i) => rectType(es.cornerTypes?.[i]) ?? rectFallback) as [
+        CornerType,
+        CornerType,
+        CornerType,
+        CornerType,
+      ];
       e = rect;
       break;
     }
@@ -1504,6 +1507,23 @@ export interface CanvasSize {
  * change means "unsaved work". See {@link CADDocument.emitViewChange}.
  */
 type ChangeListener = (transient: boolean) => void;
+
+/**
+ * One operation's backplotted cutter path, ready to draw.
+ *
+ * `segments` are in CANVAS coordinates, not the G-code's. A posted program is
+ * written about the work origin ({@link resolveOrigin}), so on any document
+ * whose origin is not the stock's front-left corner the two frames differ —
+ * centre-origin on a 200mm blank puts the whole path 100mm off the geometry it
+ * cuts. Whoever fills this in shifts it back; see
+ * {@link CADDocument.toolpathBackplots}.
+ */
+export interface BackplotLayer {
+  opId: string;
+  /** The operation's palette colour — the same one its row, swatch and highlighted geometry carry. */
+  color: string;
+  segments: ToolpathSegment[];
+}
 
 /**
  * A plausible Vec2 from untrusted JSON.
@@ -1806,8 +1826,8 @@ export class CADDocument {
   /** Colour to draw highlighted toolpath entities in. Null = use the default toolpath highlight colour. */
   toolpathHighlightColor: string | null = null;
   /**
-   * The highlighted operation's cutter path, backplotted from its POSTED
-   * program. Null when nothing is highlighted or the post is still running.
+   * Every operation's cutter path, backplotted from its POSTED program — one
+   * entry per op, in list order, in CANVAS coordinates.
    *
    * Highlighting an op used to shade the geometry it was assigned and stop
    * there, which answers "what did I pick" but not "where does the tool go" —
@@ -1817,10 +1837,27 @@ export class CADDocument {
    * computation can disagree with what the machine is sent, and then the
    * picture is worse than none. Same reasoning as the 3-D preview's.
    *
+   * ALL of them are drawn, not just the selected one. Drawing only the
+   * selected op's path made the feature unfindable — reported verbatim, "I
+   * don't know where to look for toolpath visualization if you did that" — and
+   * it is not what a CAM user expects: Vectric and Fusion both show the job's
+   * paths together and emphasise the one you are working on. See
+   * {@link toolpathBackplotFocusId}.
+   *
    * Transient, like the two fields above: announced with
    * {@link emitViewChange}, never written to `.rcam`.
    */
-  toolpathBackplot: ToolpathSegment[] | null = null;
+  toolpathBackplots: BackplotLayer[] = [];
+
+  /**
+   * The operation drawn at full strength, over the rest. Null = nothing
+   * selected, and every path is drawn at the same faint weight.
+   *
+   * Separate from {@link toolpathBackplots} on purpose: selecting a row must
+   * re-emphasise instantly, and the paths themselves arrive from a worker on a
+   * debounce. One scalar means a click never waits on a post.
+   */
+  toolpathBackplotFocusId: string | null = null;
 
   /**
    * When set, left-clicks on the canvas are routed here (world coords) instead
@@ -2026,7 +2063,8 @@ export class CADDocument {
     // Transient dialog/highlight state must not survive a document swap.
     this.toolpathHighlightIds = null;
     this.toolpathHighlightColor = null;
-    this.toolpathBackplot = null;
+    this.toolpathBackplots = [];
+    this.toolpathBackplotFocusId = null;
     this.regionPickHandler = null;
     this.regionHoverHandler = null;
     this.regionPickFills = null;
@@ -2493,7 +2531,6 @@ export class CADDocument {
     if (e.locked) return false;
     return !this.constraints.some((c) => c.type === "fixed" && c.entities.includes(e.id));
   }
-
 
   /**
    * Everything that must travel WITH a drag: entities tied to `moving` by a

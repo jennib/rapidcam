@@ -29,11 +29,11 @@
 
 import type { GCodeOptions } from "../../cam/gcode";
 import { estimateOpsInWorker, type OpEstimateResult } from "../../cam/gcodeWorkerClient";
-import { expandOpPatternTargets } from "../../cam/patternExpand";
 import { formatDuration } from "../../cam/timeEstimate";
-import { type CAMOperation, resolveOpTool } from "../../cam/types";
-import { type CADDocument, entityToSnapshot } from "../../model/document";
+import type { CAMOperation } from "../../cam/types";
+import type { CADDocument } from "../../model/document";
 import { ICONS } from "../../tools/icons";
+import { opProgramKey } from "./opProgramKey";
 
 /**
  * Paint a run-time estimate into an op card's time slot: the drawn clock, then
@@ -97,48 +97,13 @@ export class OpEstimateManager {
   /**
    * Cache identity: everything a posted program's LENGTH is a function of.
    *
-   * A miss costs one re-estimate; a false hit puts a wrong number on a card the
-   * operator reads before cutting, and nothing ever corrects it — the op looks
-   * unchanged forever after. So the key must name every input, and the two that
-   * bit hardest are the ones the op's own JSON does NOT carry:
-   *
-   * - **The resolved tool.** With `toolId` set, feeds and diameter come from
-   *   `doc.tools`, not from the op ({@link resolveOpTool}). Halving a bound
-   *   tool's feedrate in the library took a measured op from 85.8s to 333.5s
-   *   while the card still read "~1 min" — the op JSON never moved.
-   * - **The geometry.** The op holds `entityIds`, not points. Scaling the
-   *   rectangle a profile follows changes the cut length and nothing else, so
-   *   the entities' own snapshots go in the key too.
-   *
-   * Origin stays out: it shifts coordinates, not lengths. Cost is dominated by
-   * the geometry fingerprint — 1.67ms at the densest legal kumiko panel (1236
-   * targets), microseconds on an ordinary document. Memoize per render if that
-   * ever shows up in a profile; it does not today.
+   * The reasoning — and the two inputs the op's own JSON does not carry, each
+   * of which cost a wrong number on a card — lives with the function itself in
+   * `opProgramKey.ts`, because the 2-D backplot now keys off the same thing and
+   * a second copy of that reasoning would be a second thing to keep true.
    */
   public opTimeKey(op: CAMOperation): string {
-    const resolved = resolveOpTool(op, this.doc.tools);
-    return [
-      this.doc.machineKind,
-      this.doc.stockThickness,
-      JSON.stringify(resolved),
-      this.geometryKey(op),
-    ].join("|");
-  }
-
-  /**
-   * Snapshots of the entities this op actually cuts — through the SAME pattern
-   * expansion the generator applies ({@link expandOpPatternTargets}), because a
-   * pattern's instances are never in the op's stored `entityIds`. Fingerprinting
-   * the literal ids instead would miss a bolt-circle count going 6 → 12: twice
-   * the holes, same key, same stale time on the card.
-   */
-  private geometryKey(op: CAMOperation): string {
-    const wanted = new Set(expandOpPatternTargets(op, this.doc).entityIds);
-    const parts: string[] = [];
-    for (const e of this.doc.entities) {
-      if (wanted.has(e.id)) parts.push(JSON.stringify(entityToSnapshot(e)));
-    }
-    return parts.join("");
+    return opProgramKey(this.doc, op);
   }
 
   /**

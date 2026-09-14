@@ -12,16 +12,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **The 2-D canvas draws the selected toolpath.** Click a toolpath in the panel
-  and the cutter path appears over the drawing: the offset side, the lead-in
-  arc, the ramps, the tabs, and the rapids between them as dashed lines — so a
-  drill operation now shows the order it visits its holes. It is backplotted
-  from the *posted program*, not re-derived, so it cannot disagree with the file
-  you send to the machine. Selecting a toolpath used to shade the geometry the
-  operation was assigned and nothing more, which says what you picked but not
-  where the tool goes: a profile looked identical whether it cut inside the
-  contour, outside it, or on the line. The assigned geometry dims while the path
-  is up, so the bright line is the cut.
+- **The 2-D canvas draws the job's cutter paths.** Open a document with
+  toolpaths and every operation's path is on the drawing, each in its own
+  colour: the offset side, the lead-in arc, the ramps and the tabs. Click a
+  toolpath in the panel and its path comes forward — heavier, opaque, and the
+  only one showing its rapids as dashed lines, so a drill operation shows the
+  order it visits its holes. The paths are backplotted from the *posted
+  programs*, not re-derived, so they cannot disagree with the file you send to
+  the machine. Selecting a toolpath used to shade the geometry the operation was
+  assigned and nothing more, which says what you picked but not where the tool
+  goes: a profile looked identical whether it cut inside the contour, outside
+  it, or on the line. The assigned geometry dims while a path is selected, so
+  the bright line is the cut. A rotary job draws no path — its program wraps Y
+  onto the A axis, and a flat XY walk of that is not where the tool goes.
 
 - **The 3-D preview has an orientation triad.** X, Y and Z in the top-right
   corner, turning with the view. The preview orbits freely and had nothing on it
@@ -72,12 +75,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   has moved up with the setup; tiling stays with the exports and is now called
   "Export as tiles…".
 
-- **A toolpath row says what clicking it does.** Clicking one draws its cutter
-  path on the drawing, and nothing announced that: the row's highlight already
-  meant "selected" before the path existed, so it could not tell you the click
-  had gained a new meaning. A relief job's individual passes now take that
-  highlight too — the card as a whole cannot say which of its two passes, with
-  different tools and depths, is the one on the canvas.
+- **A toolpath row says what clicking it does.** Clicking one brings its cutter
+  path forward on the drawing, and nothing announced that: the row's highlight
+  already meant "selected", so it could not tell you the click had gained a
+  second meaning. A relief job's individual passes now take that highlight too —
+  the card as a whole cannot say which of its two passes, with different tools
+  and depths, is the one in front.
 
 ### Fixed
 
@@ -103,6 +106,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   moved the geometry without updating that record, so the next edit rebuilt it
   from the stale one. Dragging and nudging now both keep it, and a part moved
   before a parameter change stays put.
+
+- **Deleting the last toolpath left its cutter path on the drawing.** The panel
+  stops building rows when the list is empty — sensibly — and the canvas update
+  sat after that point, so a document with no operations kept drawing the path
+  of the one it used to have.
 
 ---
 

@@ -1,32 +1,44 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
+import type { OpBackplotResult } from "../src/cam/gcodeWorkerClient";
+import { parseGcodePath } from "../src/cam/gcodePath";
+import type { CAMOperation } from "../src/cam/types";
+import { ProjectManager } from "../src/io/projectManager";
 import { CADDocument } from "../src/model/document";
 import { LineEntity } from "../src/model/entities";
-import { ProjectManager } from "../src/io/projectManager";
+import { CamBar } from "../src/ui/camBar";
+import { CamBackplotManager } from "../src/ui/camBar/camBackplotManager";
 import { CamHighlighter } from "../src/ui/camBar/camHighlighter";
-import type { CAMOperation } from "../src/cam/types";
 
 /**
- * The selected toolpath's cutter path, on the 2-D canvas.
+ * Every operation's cutter path, on the 2-D canvas.
  *
  * Highlighting an operation shaded the geometry it was ASSIGNED and stopped
  * there — which answers "what did I pick" and nothing about where the tool
  * goes. A profile looked identical whether it cut inside the contour, outside
  * it, or on the line; lead-ins, ramps and tabs had no 2-D representation at
- * all. So the highlighter now also posts the op and backplots the real program.
+ * all. So the panel posts the ops and backplots the real programs.
  *
- * What needs guarding is the asynchrony. A post is a worker round-trip, and the
- * user can click a second toolpath — or click the same one again to deselect —
- * while the first is still in flight. Without a generation check the late
- * answer wins, and the canvas then shows one operation's cutter path over
- * another operation's geometry, which is worse than showing no path: both
- * marks are in the operation colour, so it reads as a coherent picture of a
- * toolpath that does not exist.
+ * The first version drew ONE path — the selected op's — and summoned it on the
+ * click. That failed twice over. It was unfindable ("I don't know where to look
+ * for toolpath visualization if you did that"), and one path at a time cannot
+ * answer the question a 2-D view is for: do these two operations overlap.
+ * Vectric and Fusion both draw the job's paths together and emphasise the one
+ * you are working on, and that is what this does now. Selecting a row changes
+ * which path is emphasised, never whether a path exists.
+ *
+ * What needs guarding is the asynchrony. A post is a worker round-trip and the
+ * user keeps editing while it runs, so a path can arrive for an operation that
+ * has already changed. The guard is the cache key, captured before the request
+ * goes out — see `opProgramKey.ts`.
  */
 
-function docWithOps(...ids: string[]) {
+/** A square of cutting moves, as a posted program would express it. */
+const SQUARE = "G21\nG90\nG0 X0 Y0\nG1 X10 Y0\nG1 X10 Y10\nG1 X0 Y10\nG1 X0 Y0\n";
+
+function docWithOps(...ids: string[]): CADDocument {
   const doc = new CADDocument({ width: 200, height: 200 }, "mm");
-  const line = new LineEntity({ x: 0, y: 0 }, { x: 10, y: 0 });
+  const line = new LineEntity({ x: 0, y: 0 }, { x: 10, y: 0 }, "L1");
   doc.add(line);
   for (const id of ids) {
     doc.operations.push({
@@ -34,99 +46,228 @@ function docWithOps(...ids: string[]) {
       name: id,
       type: "profile",
       entityIds: [line.id],
+      // A real value, because two of the tests below edit it and back again to
+      // ask what the cache did. Starting from `undefined` never returns to the
+      // same key — the field is absent from the first fingerprint and present
+      // in the third — which made the round trip look like a re-post whether
+      // the cache had been pruned or not.
+      depth: -3,
     } as CAMOperation);
   }
   return doc;
 }
 
-/** A square of cutting moves, as a posted program would express it. */
-const SQUARE = "G21\nG90\nG0 X0 Y0\nG1 X10 Y0\nG1 X10 Y10\nG1 X0 Y10\nG1 X0 Y0\n";
+/** A backplot source that answers every op with the same program. */
+function posts(gcode: string): {
+  fn: (d: CADDocument, ops: CAMOperation[]) => Promise<OpBackplotResult[]>;
+  calls: string[][];
+} {
+  const calls: string[][] = [];
+  return {
+    calls,
+    fn: async (_d, ops) => {
+      calls.push(ops.map((o) => o.id));
+      return ops.map((op) => ({ id: op.id, segments: parseGcodePath(gcode).segments }));
+    },
+  };
+}
 
 describe("2-D toolpath backplot", () => {
-  it("backplots the highlighted operation's posted program", async () => {
-    const doc = docWithOps("op1");
-    const hl = new CamHighlighter(doc, async () => SQUARE);
-    hl.highlightOp("op1");
-    expect(doc.toolpathBackplot, "cleared synchronously while the post runs").toBeNull();
+  it("draws every operation's path, not just a selected one", async () => {
+    const doc = docWithOps("op1", "op2");
+    const src = posts(SQUARE);
+    new CamBackplotManager(doc, () => ({}), src.fn).refresh();
 
-    await vi.waitFor(() => expect(doc.toolpathBackplot).not.toBeNull());
-    const segs = doc.toolpathBackplot!;
-    expect(segs.some((s) => !s.rapid)).toBe(true);
-    // Four G1 moves around a square, merged into one cutting polyline.
-    const cut = segs.filter((s) => !s.rapid);
-    expect(cut.reduce((n, s) => n + s.pts.length, 0)).toBeGreaterThanOrEqual(5);
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(2));
+    expect(doc.toolpathBackplots.map((l) => l.opId)).toEqual(["op1", "op2"]);
+    for (const layer of doc.toolpathBackplots) {
+      expect(
+        layer.segments.some((s) => !s.rapid),
+        `${layer.opId} has no cutting moves`,
+      ).toBe(true);
+    }
+    // One worker round-trip for the batch, not one per op.
+    expect(src.calls).toEqual([["op1", "op2"]]);
   });
 
-  it("clears the path when the highlight is dropped", async () => {
-    const doc = docWithOps("op1");
-    const hl = new CamHighlighter(doc, async () => SQUARE);
-    hl.highlightOp("op1");
-    await vi.waitFor(() => expect(doc.toolpathBackplot).not.toBeNull());
-    hl.highlightOp(null);
-    expect(doc.toolpathBackplot).toBeNull();
+  it("gives each operation the colour its row and swatch carry", async () => {
+    const doc = docWithOps("op1", "op2");
+    const src = posts(SQUARE);
+    new CamBackplotManager(doc, () => ({}), src.fn).refresh();
+
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(2));
+    const [a, b] = doc.toolpathBackplots;
+    expect(a.color).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(a.color, "two operations must not share a colour").not.toBe(b.color);
+
+    // The same palette entry the highlighted row is painted with — the swatch,
+    // the row and the path are meant to read as one thing.
+    new CamHighlighter(doc).highlightOp("op2");
+    expect(doc.toolpathHighlightColor).toBe(b.color);
   });
 
   /**
-   * The one that matters. Two posts in flight, answering out of order: the
-   * second highlight's path must be what lands, and the first one's late
-   * answer must be dropped rather than painted over it.
+   * The bug this branch introduced and this test exists to keep out.
+   *
+   * A posted program is written about the WORK origin, so its coordinates are
+   * the drawing's minus (ox, oy). Zero the job on the centre of a 200mm blank
+   * and every point of the program is 100mm from the geometry it cuts. Drawn
+   * unshifted, the path is a confident picture of a cut in the wrong place.
    */
-  it("drops a post that the highlight has already moved past", async () => {
-    const doc = docWithOps("op1", "op2");
-    const resolvers: ((g: string) => void)[] = [];
-    const hl = new CamHighlighter(
-      doc,
-      () => new Promise<string>((res) => resolvers.push(res)),
-    );
+  it("puts the path where the cut is, on a job that is not zeroed at the corner", async () => {
+    const centred = docWithOps("op1");
+    centred.origin = { x: "center", y: "center", z: "top" };
+    // Program coordinates for a cut that runs from the middle of the blank to
+    // 10mm right of it — i.e. canvas (100,100) → (110,100).
+    const src = posts("G21\nG90\nG1 X0 Y0\nG1 X10 Y0\n");
+    new CamBackplotManager(centred, () => ({}), src.fn).refresh();
 
-    hl.highlightOp("op1");
-    hl.highlightOp("op2");
-    expect(resolvers.length).toBe(2);
-
-    // op2 answers first, then op1's stale post finally lands.
-    resolvers[1]("G21\nG90\nG1 X5 Y5\nG1 X6 Y6\n");
-    await vi.waitFor(() => expect(doc.toolpathBackplot).not.toBeNull());
-    const afterOp2 = doc.toolpathBackplot;
-
-    resolvers[0](SQUARE);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(doc.toolpathBackplot, "op1's late post overwrote op2's path").toBe(afterOp2);
+    await vi.waitFor(() => expect(centred.toolpathBackplots.length).toBe(1));
+    const pts = centred.toolpathBackplots[0].segments.flatMap((s) => s.pts);
+    expect(pts[0]).toEqual({ x: 100, y: 100 });
+    expect(pts[pts.length - 1]).toEqual({ x: 110, y: 100 });
   });
 
-  it("drops a late post after the highlight was cleared entirely", async () => {
+  /**
+   * A rotary program wraps Y onto the A axis (cam/klein.ts), so an XY walk of
+   * it returns a straight line across the drawing at whatever Y was last
+   * mentioned — a path that does not exist. Nothing is the honest answer.
+   */
+  it("draws nothing for a rotary job", async () => {
     const doc = docWithOps("op1");
-    let resolve!: (g: string) => void;
-    const hl = new CamHighlighter(doc, () => new Promise<string>((r) => (resolve = r)));
-    hl.highlightOp("op1");
-    hl.highlightOp(null);
-    resolve(SQUARE);
+    doc.machineKind = "mill-rotary";
+    const src = posts(SQUARE);
+    new CamBackplotManager(doc, () => ({}), src.fn).refresh();
+
+    await new Promise((r) => setTimeout(r, 300));
+    expect(doc.toolpathBackplots).toEqual([]);
+    expect(src.calls, "posted a rotary op it cannot draw").toEqual([]);
+  });
+
+  it("drops an operation's path when the operation is deleted", async () => {
+    const doc = docWithOps("op1", "op2");
+    const src = posts(SQUARE);
+    const mgr = new CamBackplotManager(doc, () => ({}), src.fn);
+    mgr.refresh();
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(2));
+
+    doc.operations = doc.operations.filter((o) => o.id !== "op1");
+    mgr.refresh();
+    expect(doc.toolpathBackplots.map((l) => l.opId)).toEqual(["op2"]);
+  });
+
+  /**
+   * The one that matters for asynchrony. An op edited while its post is in
+   * flight must not be painted with the path measured for what it used to be:
+   * the answer is filed under the key captured at request time, which no longer
+   * matches, so the op simply stays pending and gets re-posted.
+   */
+  it("does not paint an operation with a path measured before it was edited", async () => {
+    const doc = docWithOps("op1");
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const seen: number[] = [];
+    const mgr = new CamBackplotManager(
+      doc,
+      () => ({}),
+      async (_d, ops) => {
+        seen.push(ops.length);
+        await gate;
+        return ops.map((op) => ({ id: op.id, segments: parseGcodePath(SQUARE).segments }));
+      },
+    );
+    mgr.refresh();
+    await vi.waitFor(() => expect(seen.length).toBe(1));
+
+    // The op changes while the worker is busy — a different depth is a
+    // different program.
+    doc.operations[0] = { ...doc.operations[0], depth: -9 } as CAMOperation;
+    release();
     await new Promise((r) => setTimeout(r, 0));
-    expect(doc.toolpathBackplot).toBeNull();
+    expect(doc.toolpathBackplots, "painted a stale path").toEqual([]);
+
+    // ...and the edited op is still pending, so the next refresh re-posts it.
+    mgr.refresh();
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
   });
 
   /**
    * A backplot is an extra. A generator that throws — a half-configured op, no
-   * Worker in a headless environment — must leave the geometry highlight doing
-   * what it always did, not make selecting a toolpath look broken.
+   * Worker in a headless environment — must leave everything else drawing.
    */
-  it("survives a post that throws, and keeps the geometry highlight", async () => {
-    const doc = docWithOps("op1");
-    const hl = new CamHighlighter(doc, async () => {
-      throw new Error("no worker here");
-    });
-    hl.highlightOp("op1");
-    await new Promise((r) => setTimeout(r, 0));
-    expect(doc.toolpathBackplot).toBeNull();
-    expect(doc.toolpathHighlightIds?.size).toBe(1);
-    expect(doc.toolpathHighlightColor).not.toBeNull();
+  it("keeps the other operations' paths when one op's generator throws", async () => {
+    const doc = docWithOps("op1", "op2");
+    new CamBackplotManager(
+      doc,
+      () => ({}),
+      async (_d, ops) =>
+        ops.map((op) => ({
+          id: op.id,
+          segments: op.id === "op1" ? null : parseGcodePath(SQUARE).segments,
+        })),
+    ).refresh();
+
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
+    expect(doc.toolpathBackplots[0].opId).toBe("op2");
   });
 
-  it("works with no post source at all", () => {
+  it("survives a post source that rejects", async () => {
     const doc = docWithOps("op1");
-    const hl = new CamHighlighter(doc);
-    hl.highlightOp("op1");
-    expect(doc.toolpathHighlightColor).not.toBeNull();
-    expect(doc.toolpathBackplot).toBeNull();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    new CamBackplotManager(
+      doc,
+      () => ({}),
+      async () => {
+        throw new Error("no worker here");
+      },
+    ).refresh();
+
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+    expect(doc.toolpathBackplots).toEqual([]);
+    warn.mockRestore();
+  });
+
+  /**
+   * `CamBar` re-renders its list on every document change — including the
+   * transient one this publishes — and every render calls `refresh`. An emit
+   * that does not check whether anything actually changed is therefore not a
+   * wasted repaint but an infinite loop.
+   */
+  it("announces nothing when a refresh changes nothing", async () => {
+    const doc = docWithOps("op1");
+    const src = posts(SQUARE);
+    const mgr = new CamBackplotManager(doc, () => ({}), src.fn);
+    mgr.refresh();
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
+
+    const seen = vi.fn();
+    doc.onChange(seen);
+    mgr.refresh();
+    mgr.refresh();
+    expect(seen).not.toHaveBeenCalled();
+    expect(src.calls.length, "re-posted a path it already had").toBe(1);
+  });
+
+  /**
+   * The cache is keyed by what the program depends on, so an hour of editing
+   * would otherwise accumulate every intermediate path — and one measured
+   * pocket is 180k points. Entries for keys the document no longer has are
+   * dropped, which is only observable as a re-post when an edit is undone.
+   */
+  it("forgets the path for a version of the op that no longer exists", async () => {
+    const doc = docWithOps("op1");
+    const src = posts(SQUARE);
+    const mgr = new CamBackplotManager(doc, () => ({}), src.fn);
+    mgr.refresh();
+    await vi.waitFor(() => expect(src.calls.length).toBe(1));
+
+    doc.operations[0] = { ...doc.operations[0], depth: -9 } as CAMOperation;
+    mgr.refresh();
+    await vi.waitFor(() => expect(src.calls.length).toBe(2));
+
+    doc.operations[0] = { ...doc.operations[0], depth: -3 } as CAMOperation;
+    mgr.refresh();
+    await vi.waitFor(() => expect(src.calls.length).toBe(3));
   });
 
   /** Like the highlight itself, a backplot is view state — never unsaved work. */
@@ -145,10 +286,84 @@ describe("2-D toolpath backplot", () => {
     // `markClean` itself announces a dirty-state change; the question here is
     // whether anything AFTER it does.
     onDirtyChanged.mockClear();
-    const hl = new CamHighlighter(doc, async () => SQUARE);
-    hl.highlightOp("op1");
-    await vi.waitFor(() => expect(doc.toolpathBackplot).not.toBeNull());
+    new CamBackplotManager(doc, () => ({}), posts(SQUARE).fn).refresh();
+
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
     expect(pm.isDirty).toBe(false);
     expect(onDirtyChanged).not.toHaveBeenCalled();
+  });
+});
+
+describe("which path is emphasised", () => {
+  it("follows the highlighted row, and clears with it", () => {
+    const doc = docWithOps("op1", "op2");
+    const hl = new CamHighlighter(doc);
+
+    hl.highlightOp("op2");
+    expect(doc.toolpathBackplotFocusId).toBe("op2");
+    hl.highlightOp(null);
+    expect(doc.toolpathBackplotFocusId).toBeNull();
+  });
+
+  /**
+   * Deselecting used to erase the picture, because the path only existed while
+   * a row was selected. Now every path is drawn and the selection only decides
+   * which one is in front — so letting go of a row must leave the others alone.
+   */
+  it("leaves every path on the drawing when the selection is dropped", async () => {
+    const doc = docWithOps("op1", "op2");
+    new CamBackplotManager(doc, () => ({}), posts(SQUARE).fn).refresh();
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(2));
+
+    const hl = new CamHighlighter(doc);
+    hl.highlightOp("op1");
+    hl.highlightOp(null);
+    expect(doc.toolpathBackplots.length).toBe(2);
+  });
+});
+
+describe("the panel keeps the canvas honest", () => {
+  /**
+   * Found by driving the app: delete the last toolpath and its cutter path
+   * stayed on the drawing, for a document that no longer had an operation to
+   * explain it.
+   *
+   * `CamBar.renderOps` returned early on an empty list — sensibly, since there
+   * were no rows to build — and the backplot refresh sat after that return.
+   * The empty list is exactly the case the canvas most needs telling about, so
+   * the two background jobs now run outside the part that can return early.
+   */
+  it("takes the last toolpath's path off the drawing when the toolpath is deleted", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const doc = docWithOps("op1");
+    // The card builder formats the op's tool and depths, so this one needs the
+    // fields a real operation carries — `docWithOps` builds the minimum the
+    // manager reads, which is less.
+    doc.operations[0] = {
+      ...doc.operations[0],
+      toolNumber: 1,
+      toolType: "end-mill",
+      diameter: 6,
+      stepdown: 1,
+      feedrate: 1000,
+      plungeRate: 300,
+      spindleSpeed: 12000,
+      safeZ: 5,
+    } as CAMOperation;
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    new CamBar(host, doc);
+
+    // Stand in for a landed post: a path is on the canvas for the one op.
+    doc.toolpathBackplots = [
+      { opId: "op1", color: "#4aa3ff", segments: parseGcodePath(SQUARE).segments },
+    ];
+
+    doc.operations = [];
+    doc.emitChange();
+
+    expect(doc.toolpathBackplots, "a path for an operation that no longer exists").toEqual([]);
+    host.remove();
+    warn.mockRestore();
   });
 });

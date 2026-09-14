@@ -9,10 +9,10 @@ import type { StitchPreview, FlipPreview } from "../view/overlay";
 import type { CAMOperation } from "../cam/types";
 import { openToolLibraryDialog } from "./toolLibraryDialog";
 import { openLaserPresetsDialog } from "./laserPresetsDialog";
-import { generateGCodeInWorker } from "../cam/gcodeWorkerClient";
 import { CamExportService } from "./camBar/camExportService";
 import { OpEstimateManager } from "./camBar/opEstimateManager";
 import { CamHighlighter } from "./camBar/camHighlighter";
+import { CamBackplotManager } from "./camBar/camBackplotManager";
 import { CamSelectionManager } from "./camBar/camSelectionManager";
 import {
   type CamWorkflowContext,
@@ -48,6 +48,7 @@ export class CamBar {
 
   private exportService: CamExportService;
   private estimateManager: OpEstimateManager;
+  private backplotManager: CamBackplotManager;
   private highlighter: CamHighlighter;
   private selectionManager: CamSelectionManager;
 
@@ -65,14 +66,13 @@ export class CamBar {
       onOpGenerated: (opId, seconds) => this.estimateManager.setCachedById(opId, seconds),
     });
     this.estimateManager = new OpEstimateManager(this.doc, () => this.exportService.gcodeOpts());
-    // The highlighter backplots the selected op by POSTING it — the same worker
-    // and the same options the export uses, so the path drawn on the canvas is
+    // Every op's cutter path on the canvas, backplotted by POSTING it — the
+    // same worker and the same options the export uses, so the path drawn is
     // the path in the file. Expanding pattern instances is the generator's job,
     // so a bolt circle backplots all of its holes without anything here knowing
-    // that patterns exist.
-    this.highlighter = new CamHighlighter(this.doc, (op) =>
-      generateGCodeInWorker(this.doc, [op], this.exportService.gcodeOpts()),
-    );
+    // that patterns exist. The highlighter only says which one is emphasised.
+    this.backplotManager = new CamBackplotManager(this.doc, () => this.exportService.gcodeOpts());
+    this.highlighter = new CamHighlighter(this.doc);
     this.selectionManager = new CamSelectionManager();
 
     this.build();
@@ -211,8 +211,7 @@ export class CamBar {
       stitchBtn.className = "cam-add-btn";
       stitchBtn.style.cssText = "width:100%;margin-top:6px;";
       stitchBtn.textContent = "Export as tiles…";
-      stitchBtn.title =
-        "Split a design larger than the machine bed into one G-code file per tile";
+      stitchBtn.title = "Split a design larger than the machine bed into one G-code file per tile";
       stitchBtn.addEventListener("click", () => {
         openStitchWorkflow(
           this.doc,
@@ -352,7 +351,22 @@ export class CamBar {
     this.genBtn?.classList.toggle("cam-btn-primary", hasOps);
   }
 
+  /**
+   * Re-render the panel, then bring the two background jobs up to date.
+   *
+   * They live out here rather than at the foot of `renderOpsList` because that
+   * method returns early on an empty list, and the empty list is exactly when
+   * the canvas most needs telling: deleting the last toolpath left its cutter
+   * path on the drawing, for a document that no longer had an operation to
+   * explain it. Anything that must run on EVERY render belongs here.
+   */
   private renderOps(): void {
+    this.renderOpsList();
+    this.estimateManager.scheduleOpEstimates();
+    this.backplotManager.refresh();
+  }
+
+  private renderOpsList(): void {
     // Tools (end mills / V-bits) are a milling concept — hide "Manage Tools" for
     // a laser and show "Material Test" instead. Re-evaluated here so it follows a
     // machine-type change.
@@ -470,7 +484,6 @@ export class CamBar {
       }
       this.opsList.appendChild(item);
     }
-    this.estimateManager.scheduleOpEstimates();
   }
 
   // --- dialog ----------------------------------------------------------------

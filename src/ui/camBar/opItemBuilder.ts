@@ -151,13 +151,16 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   item.draggable = true;
   // What clicking the row DOES. The selected state itself is `tp-op-active`,
   // added by `CamBar.renderOps` and styled in the operation's own colour — that
-  // already existed. What was missing is anywhere saying that the click draws
-  // the toolpath's cutter path on the drawing, which is not guessable from a
-  // highlight that also meant "this row is selected" before the path existed.
+  // already existed. What was missing is anywhere saying what the click changes
+  // on the DRAWING, which is not guessable from a highlight that also meant
+  // "this row is selected" before any path was drawn.
+  //
+  // "bring forward", not "show": every toolpath's cutter path is already on the
+  // drawing. Promising to show one would be a promise the click does not keep.
   const isHighlighted = highlightedOpId === op.id;
   item.title = isHighlighted
-    ? "Showing this toolpath's path on the drawing — click again to hide it"
-    : "Click to show this toolpath's path on the drawing";
+    ? "This toolpath's cutter path is brought forward on the drawing — click again to let it back into the set"
+    : "Click to bring this toolpath's cutter path forward on the drawing";
 
   item.addEventListener("dragstart", (e) => {
     dragState.srcIndex = index;
@@ -237,7 +240,8 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
 
   const badge = document.createElement("span");
   badge.className = `tp-badge tp-badge-${op.type}`;
-  badge.textContent = op.type === "profile" ? (op.side === "outside" ? "OUT" : "IN") : OP_BADGE[op.type];
+  badge.textContent =
+    op.type === "profile" ? (op.side === "outside" ? "OUT" : "IN") : OP_BADGE[op.type];
   topRow.appendChild(badge);
 
   // Double-sided: mark bottom-face ops so they're distinguishable in the list.

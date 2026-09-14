@@ -13,11 +13,17 @@ import { initBundledFonts } from "../core/fontManager";
 import { applyFile, type RcamFile } from "../io/fileio";
 import { CADDocument } from "../model/document";
 import { generateFlipPrograms } from "./flip";
-import { estimateOpSeconds, generateGCode, generateInlayPrograms, type GCodeOptions } from "./gcode";
+import {
+  estimateOpSeconds,
+  generateGCode,
+  generateInlayPrograms,
+  type GCodeOptions,
+} from "./gcode";
+import { parseGcodePath } from "./gcodePath";
 import { generateRotaryProgram } from "./klein";
 import type { CAMOperation } from "./types";
 
-type Kind = "gcode" | "flip" | "inlay" | "rotary" | "estimate";
+type Kind = "gcode" | "flip" | "inlay" | "rotary" | "estimate" | "backplot";
 
 interface GcodeRequest {
   seq: number;
@@ -66,6 +72,23 @@ scope.onmessage = async (e) => {
           return { id: op.id, seconds: null };
         }
       });
+    } else if (kind === "backplot") {
+      // The canvas backplot: post each op and walk its program into XY
+      // polylines. Parsed HERE rather than on the main thread because the
+      // program is the big object — a pocket on examples/clamped-toolplate.rcam
+      // posts to 180k path points, and shipping the text back to be parsed
+      // there would put both the transfer and the walk on the UI thread.
+      //
+      // `segments: null` on failure for the same reason `estimate` returns a
+      // null time: a half-configured op must leave the canvas as it was, not
+      // draw an empty path that reads as "this op cuts nothing".
+      result = (ops ?? []).map((op) => {
+        try {
+          return { id: op.id, segments: parseGcodePath(generateGCode([op], doc, opts)).segments };
+        } catch {
+          return { id: op.id, segments: null };
+        }
+      });
     }
 
     scope.postMessage({ seq, result });
@@ -73,4 +96,3 @@ scope.onmessage = async (e) => {
     scope.postMessage({ seq, error: err instanceof Error ? err.message : String(err) });
   }
 };
-
