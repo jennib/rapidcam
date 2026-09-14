@@ -25,26 +25,45 @@ import { COLORS } from "../src/view/colors";
  * below tells you what you actually did.
  */
 
-/** Colours that can be on the canvas, or in the chrome, at the same time. */
-const RIVALS: Record<string, string> = {
+/**
+ * Colours the canvas draws SOLID and keeps: geometry, dimensions, the diff.
+ * A cutter path is a thin line drawn among these and kept there too, so a
+ * palette entry close to one of them is two meanings a glance apart.
+ */
+const PERSISTENT: Record<string, string> = {
   "--accent": "#4aa3ff",
-  "--danger": "#ff5d5d",
-  "--warn": "#c8982a",
   "--dimension": "#4ccdc9",
-  "--constraint-glyph": "#ffd98a",
+  "--text": "#d7dae0",
+  "--text-dim": "#b0b7c3",
+  "--canvas-dim": COLORS.entityConstruction,
   entity: COLORS.entity,
   entitySelected: COLORS.entitySelected,
   entityConflict: COLORS.entityConflict,
   entityUnderDefined: COLORS.entityUnderDefined,
   entityPatternStale: COLORS.entityPatternStale,
-  preview: COLORS.preview,
-  snapMarker: COLORS.snapMarker,
   diffAdded: COLORS.diffAdded,
   diffRemoved: COLORS.diffRemoved,
   diffChanged: COLORS.diffChanged,
-  fixture: COLORS.fixture,
   background: COLORS.background,
 };
+
+/**
+ * Marks that are gone by the time you look again, or that are drawn dashed.
+ * A snap glyph lasts a gesture; a drag ghost lasts a drag; a fixture is dashed
+ * because it is a keep-out and not a cut. Being near one of these is liveable
+ * in a way that being near a dimension is not — so they get their own, lower
+ * bar rather than being left out of the guard entirely.
+ */
+const TRANSIENT: Record<string, string> = {
+  preview: COLORS.preview,
+  snapMarker: COLORS.snapMarker,
+  fixture: COLORS.fixture,
+  "--warn": "#c8982a",
+  "--constraint-glyph": "#ffd98a",
+  "--danger": "#ff5d5d",
+};
+
+const RIVALS: Record<string, string> = { ...PERSISTENT, ...TRANSIENT };
 
 /** CIE76 ΔE — good enough to answer "would a person call these the same colour". */
 function deltaE(a: string, b: string): number {
@@ -68,10 +87,12 @@ function deltaE(a: string, b: string): number {
   return Math.hypot(l1 - l2, a1 - a2, b1 - b2);
 }
 
-const nearestRival = (c: string): [string, number] =>
-  Object.entries(RIVALS)
+const nearestIn = (set: Record<string, string>, c: string): [string, number] =>
+  Object.entries(set)
     .map(([n, h]) => [n, deltaE(c, h)] as [string, number])
     .sort((x, y) => x[1] - y[1])[0];
+
+const nearestRival = (c: string): [string, number] => nearestIn(RIVALS, c);
 
 describe("the toolpath palette", () => {
   it("has eight distinct colours", () => {
@@ -81,14 +102,31 @@ describe("the toolpath palette", () => {
   });
 
   /**
-   * The hard rule. ΔE 6 is about where two colours stop being tellable apart
-   * when they are not side by side, which is the situation on a canvas: the
-   * path is over here and the conflicted entity is over there.
+   * The hard rule, in two parts, because two different situations are being
+   * guarded.
+   *
+   * Against what the canvas draws solid and KEEPS, the bar is high: those marks
+   * sit beside a cutter path indefinitely, and the path is the same kind of
+   * thing — a thin line. Three entries used to fail this. `#4aa3ff` was
+   * `--accent` exactly; `#f55a5a` was 3.3 from the red a conflicted entity is
+   * drawn in; `#5ad8e0` was 8.1 from the dimension teal, which is on screen on
+   * essentially every document.
+   *
+   * Against marks that are TRANSIENT or drawn dashed the bar is lower, and
+   * deliberately so: the orange sits 9.9 from the fixture amber and that is
+   * fine, because a fixture is dashed and a toolpath is not.
    */
-  it("never reuses a colour that already means something else", () => {
+  it("keeps clear of every colour the canvas draws solid and keeps", () => {
     for (const [i, c] of TP_PALETTE.entries()) {
-      const [name, d] = nearestRival(c);
-      expect(d, `TP_PALETTE[${i}] ${c} is ΔE ${d.toFixed(1)} from ${name}`).toBeGreaterThan(6);
+      const [name, d] = nearestIn(PERSISTENT, c);
+      expect(d, `TP_PALETTE[${i}] ${c} is ΔE ${d.toFixed(1)} from ${name}`).toBeGreaterThan(12);
+    }
+  });
+
+  it("is at least tellable apart from the transient and dashed marks", () => {
+    for (const [i, c] of TP_PALETTE.entries()) {
+      const [name, d] = nearestIn(TRANSIENT, c);
+      expect(d, `TP_PALETTE[${i}] ${c} is ΔE ${d.toFixed(1)} from ${name}`).toBeGreaterThan(8);
     }
   });
 
@@ -109,7 +147,7 @@ describe("the toolpath palette", () => {
       "#e05a9f → entityConflict 38.6",
       "#b97cf5 → preview 16.4",
       "#f5e04c → snapMarker 11.6",
-      "#5ad8e0 → --dimension 8.1",
+      "#bef264 → diffAdded 34.4",
       "#fca5a5 → entityConflict 31.8",
     ]);
   });

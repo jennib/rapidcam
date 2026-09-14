@@ -41,13 +41,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   belongs to the operation; deleting one frees its colour for the next one you
   add.
 
-- **Two toolpath colours were already the interface's.** The first toolpath in
+- **Three toolpath colours were already the interface's.** The first toolpath in
   every document was drawn in `#4aa3ff`, which is exactly the accent blue the
-  interface uses for "this is active" — and eight-tenths of a shade from the
-  blue that means "this geometry can still move". The eighth was the danger red,
-  to within a distance no one could see. Both are replaced, and every entry's
-  distance from the rest of the palette is now measured and pinned. The closest
-  one left is the seventh, a hair from the dimension teal.
+  interface uses for "this is active" — and a shade from the blue that means
+  "this geometry can still move". The eighth was the danger red, to within a
+  distance no one could see. The seventh was the dimension teal, near enough
+  that a cutter path and a dimension line, both thin, were a glance apart on
+  every document that has dimensions — which is all of them. All three are
+  replaced. Every entry's distance from every colour the app already uses is now
+  measured and pinned, and the three that are still closest are all marks that
+  are drawn dashed or that vanish when you let go of the mouse.
 
 - **The relief card is a toolpath card like any other.** It had no select
   checkbox, so a relief job could not join a combined export at all, and no

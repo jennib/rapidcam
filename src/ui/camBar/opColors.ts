@@ -29,8 +29,8 @@ import type { CADDocument } from "../../model/document";
  * canvas draws — because a cutter path is drawn ON that canvas, beside the
  * geometry, the dimensions and the diff.
  *
- * Two entries were the same colour as something that already meant something
- * else, which is a defect and not a matter of taste:
+ * Three entries were a colour that already meant something else, which is a
+ * defect and not a matter of taste:
  *
  * - `#4aa3ff` WAS `--accent` exactly (ΔE 0.0) — so the first toolpath in every
  *   document was the interface's generic "this is active" blue, and it was 8.6
@@ -38,6 +38,11 @@ import type { CADDocument } from "../../model/document";
  *   move". Now `#38bdf8`: 24.5 from `--accent`.
  * - `#f55a5a` was 3.3 from `--danger` and 9.3 from `entityConflict`, the red a
  *   conflicted entity is drawn in. Now `#fca5a5`: 31.8 from both.
+ * - `#5ad8e0` was 8.1 from `--dimension`. That is the one the canvas could least
+ *   afford: dimensions are on screen constantly and are drawn as thin lines,
+ *   exactly what a cutter path is, so the two were a glance apart. Drawn side by
+ *   side at the unfocused path's own weight and opacity they were barely two
+ *   colours. Now `#bef264`: 34.4 from anything, and the app keeps cyan.
  *
  * What is left, measured (CIE76 ΔE against src/view/colors.ts and the :root
  * tokens), closest first — none is an identity, and each is listed so the next
@@ -45,12 +50,20 @@ import type { CADDocument } from "../../model/document";
  *
  * | palette         | nearest             | ΔE   | why it is tolerable          |
  * |-----------------|---------------------|------|------------------------------|
- * | `#5ad8e0` (6)   | `--dimension`       |  8.1 | the closest one left; OPEN   |
  * | `#f59e42` (1)   | `fixture`           |  9.9 | fixtures are drawn DASHED    |
  * | `#f5e04c` (5)   | `snapMarker`        | 11.6 | a snap mark is transient     |
  * | `#b97cf5` (4)   | `preview`           | 16.4 | a ghost is transient         |
+ * | `#38bdf8` (0)   | `--accent`          | 24.5 | clear                        |
  * | `#4cdc9a` (2)   | `diffAdded`         | 24.9 | clear                        |
+ * | `#fca5a5` (7)   | `entityConflict`    | 31.8 | clear                        |
+ * | `#bef264` (6)   | `diffAdded`         | 34.4 | clear                        |
  * | `#e05a9f` (3)   | `entityConflict`    | 38.6 | clear                        |
+ *
+ * The three that remain under 20 are all TRANSIENT or DASHED marks, which is
+ * the difference that makes them liveable: a snap glyph and a drag ghost are
+ * gone by the time you look again, and a fixture is drawn dashed. The binding
+ * constraint is now the orange against the fixture amber, not anything the
+ * canvas draws solid and keeps.
  *
  * `test/toolpathPalette.test.ts` holds these numbers. Change a colour and it
  * tells you what the new distance is, so the table cannot quietly rot.
@@ -62,7 +75,7 @@ export const TP_PALETTE = [
   "#e05a9f",
   "#b97cf5",
   "#f5e04c",
-  "#5ad8e0",
+  "#bef264",
   "#fca5a5",
 ];
 
