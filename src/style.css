@@ -1728,18 +1728,24 @@ button.cbtn.solve {
 }
 
 /* add + separator */
+/* Quiet by default. These were all `--accent-dim` fills, which put six equally
+   loud buttons on an empty Toolpaths panel and left nothing to say which one to
+   press — including three that could not run at all yet. The accent fill is now
+   a single signal, applied by .cam-btn-primary below and moved between controls
+   by camBar.updateActionState(). */
 .cam-add-btn {
   width: 100%;
   padding: 5px 10px;
-  background: var(--accent-dim);
-  border: 1px solid var(--accent);
-  color: #fff;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
   border-radius: 4px;
   cursor: pointer;
   font-size: 12px;
 }
-.cam-add-btn:hover {
-  background: var(--accent);
+.cam-add-btn:hover:not(:disabled) {
+  border-color: var(--accent-dim);
+  background: var(--surface);
 }
 
 .cam-sep {
@@ -1987,20 +1993,57 @@ button.cbtn.solve {
   margin-top: 2px;
 }
 
+/* The headline action keeps its size and weight in every state — that is what
+   marks it as the end of the workflow — but takes its FILL from
+   .cam-btn-primary like everything else, so it is not accent-filled while it
+   is disabled. */
 .cam-gen-btn {
   width: 100%;
   padding: 8px;
-  background: var(--accent-dim);
-  border: 1px solid var(--accent);
-  color: #fff;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
   border-radius: 4px;
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
 }
 
-.cam-gen-btn:hover {
+.cam-gen-btn:hover:not(:disabled) {
+  border-color: var(--accent-dim);
+  background: var(--surface);
+}
+
+/* The one "do this next" control. Exactly one button in the panel carries this
+   at a time; camBar.updateActionState() decides which, and
+   test/camBarActionState.test.ts holds the "exactly one" part. Declared after
+   both rules above so it wins on source order at equal specificity. */
+.cam-btn-primary {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: #fff;
+}
+.cam-btn-primary:hover:not(:disabled) {
   background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* An action that cannot run yet. Shown rather than hidden, so the workflow
+   stays legible, with its `title` saying what is missing.
+
+   Hollowed out rather than faded: `opacity: 0.45` was the first attempt and
+   measured 4.39:1 for the label against the panel behind it — under WCAG AA,
+   and under what every other piece of text in this app is held to. Opacity also
+   composites the whole control against whatever sits behind it, so one rule
+   drifts per surface. An explicit colour does not: --text-dim is 7.29:1 on
+   --panel. e2e/cam-panel-hierarchy.e2e.ts measures this where it paints,
+   because no unit test can. */
+.cam-add-btn:disabled,
+.cam-gen-btn:disabled {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-dim);
+  cursor: not-allowed;
 }
 
 /* Inline dimension value editor floating over the canvas */

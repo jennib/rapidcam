@@ -36,6 +36,10 @@ export class CamBar {
   private fromLayersBtn: HTMLButtonElement | null = null;
   private stitchBtn: HTMLButtonElement | null = null;
   private flipBtn: HTMLButtonElement | null = null;
+  /** The three whose enabled state depends on there being a toolpath to act on. */
+  private addBtn: HTMLButtonElement | null = null;
+  private genBtn: HTMLButtonElement | null = null;
+  private sendBtn: HTMLButtonElement | null = null;
 
   private exportService: CamExportService;
   private estimateManager: OpEstimateManager;
@@ -104,6 +108,7 @@ export class CamBar {
     addBtn.textContent = "+ Add Toolpath";
     addBtn.addEventListener("click", () => this.openDialog(null));
     btnRow.appendChild(addBtn);
+    this.addBtn = addBtn;
 
     const libBtn = document.createElement("button");
     libBtn.className = "cam-add-btn";
@@ -161,6 +166,7 @@ export class CamBar {
     genBtn.textContent = "Generate G-code";
     genBtn.addEventListener("click", () => void this.exportService.generate());
     this.content.appendChild(genBtn);
+    this.genBtn = genBtn;
 
     const sendBtn = document.createElement("button");
     sendBtn.className = "cam-add-btn";
@@ -170,6 +176,7 @@ export class CamBar {
       "Load these toolpaths into a running sender application, or open them in GEditor";
     sendBtn.addEventListener("click", () => void this.exportService.sendToMachine());
     this.content.appendChild(sendBtn);
+    this.sendBtn = sendBtn;
 
     this.selectionManager.createButton(this.content, (selectedIds) => {
       void this.exportService.exportSelected(selectedIds);
@@ -228,6 +235,42 @@ export class CamBar {
   }
 
   // --- list rendering --------------------------------------------------------
+  /**
+   * One primary action, and nothing offered that cannot run.
+   *
+   * The panel used to paint every button in the same accent fill — six of them
+   * on an empty document, all enabled, with "Generate G-code" the largest and
+   * boldest thing on it directly above an empty state reading "No toolpaths
+   * yet". Clicking it did answer, correctly, with "Add at least one toolpath
+   * first." — as a toast at the bottom-centre of the canvas, roughly 800px from
+   * the button pressed. The panel was asking to be told what it already knew.
+   *
+   * So: the downstream actions are disabled until there is something to act on
+   * and say why on themselves, and the single accent fill moves to whichever
+   * action is actually next — "+ Add Toolpath" while the list is empty,
+   * "Generate G-code" once it is not. `title` carries the reason because these
+   * are desktop controls; the empty state below says the same thing in prose
+   * for anyone who never hovers.
+   */
+  private updateActionState(): void {
+    const hasOps = this.doc.operations.length > 0;
+    const why = "Add at least one toolpath first";
+
+    for (const btn of [this.genBtn, this.sendBtn, this.stitchBtn, this.flipBtn]) {
+      if (!btn) continue;
+      btn.disabled = !hasOps;
+      // Restore the button's own explanation when it is usable again, rather
+      // than leaving the refusal on a control that no longer refuses.
+      const own = btn.dataset.tipOwn ?? btn.title;
+      if (btn.dataset.tipOwn === undefined) btn.dataset.tipOwn = own;
+      btn.title = hasOps ? (btn.dataset.tipOwn ?? "") : why;
+    }
+
+    // The accent fill is the "do this next" signal, so exactly one carries it.
+    this.addBtn?.classList.toggle("cam-btn-primary", !hasOps);
+    this.genBtn?.classList.toggle("cam-btn-primary", hasOps);
+  }
+
   private renderOps(): void {
     // Tools (end mills / V-bits) are a milling concept — hide "Manage Tools" for
     // a laser and show "Material Test" instead. Re-evaluated here so it follows a
@@ -239,6 +282,9 @@ export class CamBar {
     if (this.fromLayersBtn) this.fromLayersBtn.style.display = laser ? "" : "none";
     // Tile/Two-sided are flat-mill-only — hidden for a rotary job.
     this.updateModeButtons();
+    // Before the empty-list return below, not after: this is the state the
+    // EMPTY panel most needs to be right about.
+    this.updateActionState();
 
     // Drop selections for ops that no longer exist (deleted).
     const live = new Set(this.doc.operations.map((o) => o.id));
