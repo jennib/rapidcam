@@ -69,6 +69,7 @@ import {
   DEFAULTS,
   resolveOpTool,
   startDepthOf,
+  stepoverMM,
 } from "./types";
 import {
   type CarveRegion,
@@ -565,7 +566,7 @@ function rasterizeOp(
       const plan = facePlan(
         box,
         op.diameter / 2,
-        Math.max(0.01, (op.stepover ?? 0.4) * op.diameter),
+        stepoverMM(op),
         op.faceOverhang ?? 0,
         op.faceDirection ?? "x",
       );
@@ -1849,7 +1850,7 @@ function rasPocketPolygon(
   sweep: SegFn,
 ): void {
   const toolR = op.diameter / 2;
-  const stepover = Math.max(0.01, (op.stepover ?? 0.4) * op.diameter);
+  const stepover = stepoverMM(op);
 
   // Rest machining takes only what a bigger tool left, so the preview has to
   // remove only that. Without this the simulation showed the whole pocket
