@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+_Nothing yet._
+
+---
+
+## [1.12.0] — 2026-09-14
+
 ### Added
 
 - **Double-click the middle mouse button to fit the drawing.** Zoom Extents, the
@@ -25,6 +31,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   a *binding* for a corner radius (which drives all three panels at once and
   draws nothing on the canvas), and `stock` as a built-in, so the end panel
   follows the material thickness set in Settings.
+
+- **Four more new examples**, each covering something no bundled file showed
+  before:
+
+  - **Clamped Toolplate** — a thick plate held down by two clamps while a deep
+    pocket is cleared. The blank is positioned *inside* a larger work area,
+    because the clamps sit on the bed outside the material; the clamps are
+    generated, so selecting one offers to edit it rather than treating it as
+    anonymous geometry; and they land on a layer marked as workholding, which is
+    what makes pre-flight treat them as keep-outs instead of things to cut. It is
+    also the first file to use **adaptive clearing** — which is not a better
+    default but a trade, several times further to travel, and earns it here
+    because 14 mm deep with a 6 mm cutter is exactly where an ordinary pocket's
+    cutting load spikes. The plate is never cut free, which is what a fixtured
+    job looks like.
+  - **Nested Sheet** — six parts on one sheet, and the lesson is order. Every
+    hole is bored while its part is still attached to the sheet, and all six
+    outlines are cut last: one tool change instead of six, and the sheet stays
+    rigid as long as possible. Every part keeps tabs.
+  - **Flip Spacer Block** — machined on *both* faces, so it posts two programs
+    rather than one. Dowel-pin holes are bored through the stock at the end of
+    the first program; the blank is turned over onto those pins to locate the
+    second. The outline is cut last, from the second setup, because a part
+    released in the first cannot be flipped and relocated.
+  - **Block Hole Pattern** — one block definition placed four times. A block is
+    not a copy: edit the definition and all four mounting feet change. Each is
+    rotated a quarter turn more than the last, so the anti-rotation dowels all
+    point inward.
 
 ### Fixed
 
@@ -66,6 +100,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   blind spot hid the warning for machining a clamp and for cutting hidden
   geometry.
 
+- **A feature centred on something else stayed behind when that thing was
+  resized.** Type a new width for a lid and the recess centred in it kept the
+  old centre — visibly off, and only catching up if you happened to edit
+  something else afterwards. Worse, nothing said so: the drawing reported
+  *Fully constrained* the whole time, because the check that judges it was
+  reading the live geometry while the solver was working from a snapshot taken
+  before the edit. Measured on a lid taken from 120 mm to 160 mm, the recess sat
+  20 mm out. The two now agree, and the feature re-centres in the one solve an
+  edit gets.
+
+- **The box-joint example's fingers were the wrong depth to fit.** A box joint's
+  fingers are as deep as the panel they pass through — that *is* the joint — and
+  the file declared exactly that as a parameter, then drew 10 mm fingers on 6 mm
+  stock. Cut as drawn, they would have stood 4 mm proud. The outline is derived
+  from the parameters now, so the two cannot disagree again.
+
+- **The rotary dowel example's wrap seam did not quite close.** Its canvas height
+  is the circumference of the dowel, and it was written as a four-decimal
+  rounding of it, so a line drawn across the wrapped axis landed fractionally
+  short of where it started. Far too small to cut, and still wrong for a file
+  whose whole job is to teach that the canvas *is* the unrolled surface.
+
+- **A file that left out a cutting parameter used a stale copy of the default.**
+  The stepover fallback was written out by hand in eight places rather than read
+  from the documented default, so changing that default would have moved the
+  dialog's initial value and nothing else — every operation arriving without one
+  would have gone on cutting at the old number, in both the posted program and
+  the preview. It only fires for a hand- or AI-authored file, which is exactly
+  the case the format invites.
+
 ### Changed
 
 - **The authoring guide and `llms.txt` were wrong about angle units**, in the two
@@ -74,6 +138,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in degrees — and both documents said, flatly, that all angles are radians. A
   file asking for 45° the radians way landed a line at 0.785°: plausible-looking,
   and wrong.
+
+- **Every bundled example is now generated from a checked-in builder**, and
+  guarded three ways: each builder must still reproduce its file exactly, the
+  directory must be fully accounted for, and every builder must be wired in. That
+  last check was added after it found four builders that were committed, were
+  type-checked, and were imported by nothing at all — so they had quietly stopped
+  matching the files they claimed to produce. A builder nothing runs is worse
+  than no builder, because it reads as maintained. The practical effect is that
+  the examples can be maintained at all: they had drifted because re-running a
+  builder rewrote every internal id, which made regenerating one a diff of pure
+  noise.
+
+  The examples themselves gained what a drawing somebody actually made has —
+  named parts instead of "Rectangle / Circle / Text", real layers instead of one
+  called "Default", a job description, and relationships in place of coordinates
+  that only meant anything on the day they were measured.
+
+- **The authoring guide never mentioned `features[]`**, the collection that
+  carries re-editable generator output, nor four other property names the schema
+  accepts. The schema and the guide are published together and sold as a pair —
+  one the machine-readable contract, the other the human- and AI-readable
+  reference — so an author working from the reference had no way to know the
+  collection exists. Also documented: the laser dithering modes, and a polygon's
+  side count.
 
 ---
 
