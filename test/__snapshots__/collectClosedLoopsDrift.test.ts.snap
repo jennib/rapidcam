@@ -1,5 +1,23 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`collectClosedLoops is stable across every shipped example > block-hole-pattern.rcam 1`] = `
+[
+  "ent-foot-bore",
+  "ent-foot-boss",
+  "ent-foot-dowel",
+  "ent-foot2-bore",
+  "ent-foot2-boss",
+  "ent-foot2-dowel",
+  "ent-foot3-bore",
+  "ent-foot3-boss",
+  "ent-foot3-dowel",
+  "ent-foot4-bore",
+  "ent-foot4-boss",
+  "ent-foot4-dowel",
+  "ent-plate",
+]
+`;
+
 exports[`collectClosedLoops is stable across every shipped example > bolt-circle.rcam 1`] = `
 [
   "ent-bolt-hole-0",
@@ -39,6 +57,14 @@ exports[`collectClosedLoops is stable across every shipped example > enclosure-l
   "ent-boss",
   "ent-lid",
   "ent-recess",
+]
+`;
+
+exports[`collectClosedLoops is stable across every shipped example > flip-spacer-block.rcam 1`] = `
+[
+  "ent-bottom-pocket",
+  "ent-part",
+  "ent-top-recess",
 ]
 `;
 
@@ -87,6 +113,29 @@ exports[`collectClosedLoops is stable across every shipped example > mounting-pl
   "ent-hole-tl",
   "ent-hole-tr",
   "ent-plate",
+]
+`;
+
+exports[`collectClosedLoops is stable across every shipped example > nested-sheet.rcam 1`] = `
+[
+  "ent-hole-1a",
+  "ent-hole-1b",
+  "ent-hole-2a",
+  "ent-hole-2b",
+  "ent-hole-3a",
+  "ent-hole-3b",
+  "ent-hole-4a",
+  "ent-hole-4b",
+  "ent-hole-5a",
+  "ent-hole-5b",
+  "ent-hole-6a",
+  "ent-hole-6b",
+  "ent-part-1",
+  "ent-part-2",
+  "ent-part-3",
+  "ent-part-4",
+  "ent-part-5",
+  "ent-part-6",
 ]
 `;
 
