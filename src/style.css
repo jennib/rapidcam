@@ -25,6 +25,15 @@
      real geometry — brightening UI text must not brighten those. Mirrored into
      COLORS by view/colors.ts; nothing else should use it. */
   --canvas-dim: #8b909c;
+  /* The colour a constraint badge is drawn in on the canvas, mirrored into
+     COLORS.constraintGlyph by view/colors.ts. Defined here rather than only in
+     colors.ts so the constraint BAR can be painted the same colour as the thing
+     its buttons create — one value, not two copies that drift. */
+  --constraint-glyph: #ffd98a;
+  /* The colour dimensions are drawn in on the canvas, mirrored into
+     COLORS.dimension. Same reason as --constraint-glyph above: the tool that
+     creates them is painted with it. */
+  --dimension: #4ccdc9;
   --accent: #4aa3ff;
   --accent-dim: #2f6aa8;
   --danger: #ff5d5d;
@@ -316,9 +325,27 @@ button.cbtn:hover:not(:disabled) {
   border-color: var(--accent);
   color: #fff;
 }
+/* Hollowed rather than faded, matching the CAM panel's disabled buttons.
+   `opacity: 0.35` put the glyph at 3.3:1 against the bar — below AA, on the
+   control whose whole job is to say which constraint you cannot apply yet. */
 button.cbtn:disabled {
-  opacity: 0.35;
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-dim);
   cursor: default;
+}
+
+/* A constraint button is painted the colour of the thing it creates: a
+   constraint badge on the canvas is drawn in --constraint-glyph, so the button
+   that makes one carries it too. This is the canvas vocabulary extended
+   outward, not decoration added — the discipline is that a colour keeps the
+   meaning it already has.
+
+   Scoped to #constraintbar deliberately. The align buttons share the .cbtn
+   class but do not create constraints, and leaving them neutral also separates
+   the two halves of a bar that reads as one long row of grey glyphs. */
+#constraintbar button.cbtn:not(:disabled) {
+  color: var(--constraint-glyph);
 }
 button.cbtn.solve {
   background: var(--accent-dim);
@@ -417,6 +444,17 @@ button.cbtn.solve {
 .tool-btn:hover {
   background: var(--panel-2);
   color: var(--text);
+}
+
+/* The same rule as the constraint bar: a control is painted the colour of what
+   it creates. Dimensions are the only geometry in this app drawn in a colour of
+   their own (--dimension), so Dimension is the only tool that takes one — which
+   is the rule being applied consistently, not an exception to it. Every other
+   tool draws --entity geometry and stays neutral.
+
+   Not on :hover or .active, both of which set their own colour deliberately. */
+.tool-btn[data-tool="dimension"]:not(:hover):not(.active) {
+  color: var(--dimension);
 }
 .tool-btn.active {
   background: var(--accent-dim);
