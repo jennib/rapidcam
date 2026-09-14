@@ -6,18 +6,23 @@ import { RectEntity } from "../src/model/entities";
 import type { CAMOperation } from "../src/cam/types";
 
 /**
- * Clicking a toolpath row draws that toolpath's cutter path on the drawing —
- * and the panel has to say so, twice over.
+ * Clicking a toolpath row draws that toolpath's cutter path on the drawing, and
+ * the panel has to say so.
  *
- * The 2-D backplot shipped with no way to find it. The row took no selected
- * state at all, so clicking one changed nothing visible in the panel; the only
- * way to discover the feature was to click a row for some other reason and
- * happen to notice the canvas had changed. Reported, verbatim: "I don't know
- * where to look for toolpath visualization if you did that."
+ * The 2-D backplot shipped with no way to find it — reported verbatim: "I don't
+ * know where to look for toolpath visualization if you did that."
  *
- * So: a tooltip that names the action, and a selected state in the operation's
- * OWN colour — the colour its swatch already uses and the colour its path is
- * drawn in — so the panel and the canvas are visibly one statement.
+ * The first fix written for this was wrong about why. It added a selected state
+ * to the row, on the belief that the row had none. It did: `tp-op-active` has
+ * marked the highlighted card in the operation's own colour since the chrome
+ * colour-language change, and the duplicate has been removed. What was actually
+ * missing is anywhere SAYING what the click does — a highlight that already
+ * meant "this row is selected" before the path existed does not announce a new
+ * meaning by staying the same.
+ *
+ * What is genuinely new here: the tooltip, and the same selected state one
+ * level down on a relief's individual passes, which `tp-op-active` cannot reach
+ * because it marks the group card as a whole.
  */
 
 function op(id: string, name: string): CAMOperation {
@@ -58,22 +63,22 @@ describe("the highlighted toolpath row", () => {
 
   it("marks itself while its path is on the drawing, and only itself", () => {
     const { host } = mount();
-    expect(rows(host).some((r) => r.classList.contains("tp-op-highlighted"))).toBe(false);
+    expect(rows(host).some((r) => r.classList.contains("tp-op-active"))).toBe(false);
 
     rows(host)[0].click();
 
     const after = rows(host);
-    expect(after[0].classList.contains("tp-op-highlighted"), "the clicked row").toBe(true);
-    expect(after[1].classList.contains("tp-op-highlighted"), "the other row").toBe(false);
+    expect(after[0].classList.contains("tp-op-active"), "the clicked row").toBe(true);
+    expect(after[1].classList.contains("tp-op-active"), "the other row").toBe(false);
     expect(after[0].title).toMatch(/click again to hide/i);
   });
 
   it("clears the mark when the same row is clicked again", () => {
     const { host } = mount();
     rows(host)[0].click();
-    expect(rows(host)[0].classList.contains("tp-op-highlighted")).toBe(true);
+    expect(rows(host)[0].classList.contains("tp-op-active")).toBe(true);
     rows(host)[0].click();
-    expect(rows(host)[0].classList.contains("tp-op-highlighted")).toBe(false);
+    expect(rows(host)[0].classList.contains("tp-op-active")).toBe(false);
     expect(rows(host)[0].title).toMatch(/click to show/i);
   });
 

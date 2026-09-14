@@ -72,11 +72,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   has moved up with the setup; tiling stays with the exports and is now called
   "Export as tiles…".
 
-- **A selected toolpath looks selected.** Clicking a toolpath row draws its
-  cutter path on the drawing, and nothing in the panel said so — the row took no
-  selected state at all, so the only way to find the feature was to click a row
-  for another reason and notice the canvas had changed. The row now takes the
-  operation's own colour, the one its path is drawn in.
+- **A toolpath row says what clicking it does.** Clicking one draws its cutter
+  path on the drawing, and nothing announced that: the row's highlight already
+  meant "selected" before the path existed, so it could not tell you the click
+  had gained a new meaning. A relief job's individual passes now take that
+  highlight too — the card as a whole cannot say which of its two passes, with
+  different tools and depths, is the one on the canvas.
 
 ### Fixed
 

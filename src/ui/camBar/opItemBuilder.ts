@@ -149,14 +149,12 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   const item = document.createElement("div");
   item.className = "tp-op-item";
   item.draggable = true;
-  // Clicking a row draws that toolpath's cutter path on the canvas, and NOTHING
-  // said so: the row took no selected state, so clicking one changed nothing
-  // visible in the panel, and the feature was only findable by clicking a row
-  // for some other reason and noticing the drawing had changed. The class below
-  // gives the row the operation's own colour, which is the colour its path is
-  // drawn in — so the panel and the canvas say the same thing.
+  // What clicking the row DOES. The selected state itself is `tp-op-active`,
+  // added by `CamBar.renderOps` and styled in the operation's own colour — that
+  // already existed. What was missing is anywhere saying that the click draws
+  // the toolpath's cutter path on the drawing, which is not guessable from a
+  // highlight that also meant "this row is selected" before the path existed.
   const isHighlighted = highlightedOpId === op.id;
-  item.classList.toggle("tp-op-highlighted", isHighlighted);
   item.title = isHighlighted
     ? "Showing this toolpath's path on the drawing — click again to hide it"
     : "Click to show this toolpath's path on the drawing";
@@ -590,6 +588,16 @@ export function buildReliefGroupItem(
   function passRow(stage: string, op: CAMOperation, canDelete: boolean): HTMLElement {
     const row = document.createElement("div");
     row.className = "tp-op-group-child";
+    // Which PASS is showing its path. `tp-op-active` marks the group card as a
+    // whole (CamBar.renderOps), which cannot say which of the two passes was
+    // clicked — and they have different tools, depths and run times. Same class
+    // name, one level down, so the panel has one vocabulary for "this is the
+    // one on the canvas".
+    const rowHighlighted = highlightedOpId === op.id;
+    row.classList.toggle("tp-op-active", rowHighlighted);
+    row.title = rowHighlighted
+      ? "Showing this pass's path on the drawing — click again to hide it"
+      : "Click to show this pass's path on the drawing";
     row.addEventListener("click", (e) => {
       if ((e.target as HTMLElement).closest(".tp-icon-btn")) return;
       onHighlightOp(highlightedOpId === op.id ? null : op.id);

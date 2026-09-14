@@ -1734,15 +1734,6 @@ button.cbtn.solve {
 .tp-op-item:hover {
   border-color: var(--accent-dim);
 }
-/* The row whose cutter path is currently drawn on the canvas. It takes the
-   operation's own colour (`--tp-color`, the same one the swatch and the path
-   use), so the panel and the drawing are visibly the same statement. Before
-   this the row took no selected state at all: clicking one changed nothing in
-   the panel, which is how a canvas full of toolpath went unfound. */
-.tp-op-item.tp-op-highlighted {
-  border-color: var(--tp-color, var(--accent));
-  box-shadow: inset 2px 0 0 var(--tp-color, var(--accent));
-}
 .tp-op-item.tp-dragging {
   opacity: 0.4;
 }
@@ -1934,6 +1925,16 @@ button.cbtn.solve {
 }
 .tp-op-group-child + .tp-op-group-child {
   border-top: 1px solid var(--text-dim);
+}
+/* The relief PASS whose cutter path is on the canvas.
+   `.tp-op-item.tp-op-active` marks the whole group card, which is as fine as it
+   can be for an ordinary operation but not for a relief: the card holds two
+   passes with different tools and different run times, and clicking one of them
+   backplots that one. The inset bar rather than a border, because a child row
+   inside an already-bordered card cannot have one without fighting it. */
+.tp-op-group-child.tp-op-active {
+  box-shadow: inset 2px 0 0 var(--tp-color, var(--accent));
+  color: var(--text);
 }
 .tp-op-group-child:hover {
   color: var(--text);
