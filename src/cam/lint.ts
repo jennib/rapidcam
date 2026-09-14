@@ -28,6 +28,7 @@ import {
   type CAMOperation,
   cutterKey,
   OP_HONOURS_START_DEPTH,
+  opTargetEntityIds,
   resolveOpTool,
   seversOutline,
   startDepthOf,
@@ -1480,7 +1481,12 @@ function checkCutFreeBeforeFinish(doc: CADDocument): LintFinding[] {
       const own = new Set(set.ids);
       for (let j = i + 1; j < doc.operations.length; j++) {
         const later = doc.operations[j];
-        const stranded = later.entityIds
+        // All three ways an op names geometry, not just `entityIds`. A pocket
+        // picked by flood-fill has none of those and carries its target in
+        // `regions` — and a pocket is precisely the thing that has to run before
+        // the outline is severed, so reading `entityIds` alone made the check
+        // blind to its own commonest case.
+        const stranded = opTargetEntityIds(later)
           .map((id) => byId.get(id))
           .filter((e): e is Entity => !!e && !own.has(e.id))
           .filter((e) => enclosedBy([boundsPolygon(e.bounds())], set.paths[0]));

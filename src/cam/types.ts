@@ -981,6 +981,38 @@ export function resolveOpLaser(
 }
 
 /**
+ * Every entity an operation WORKS ON, from all three places one can be named.
+ *
+ * `entityIds` is only the direct case. A pocket picked by flood-fill carries
+ * `entityIds: []` and names its target in `regions[].containingLoops`; an op
+ * clearing around a boss names it in `islandIds`. {@link getAssociatedOperations}
+ * has always had to look in all three — this is the same knowledge, from the
+ * other direction, so a caller asking "what does this op touch?" cannot see a
+ * third of the answer.
+ *
+ * It was `cam/lint.ts`'s order check that could: reading `entityIds` alone, it
+ * was structurally blind to region-targeted ops, which is exactly the pocket
+ * that must run BEFORE the outline is cut free. `enclosure-lid` ships that pair
+ * and reversing them reported nothing.
+ *
+ * Region ids carry a `#n` loop suffix; `regionRefBaseId` strips it, and both
+ * spellings are returned because callers match against either.
+ */
+export function opTargetEntityIds(op: CAMOperation): EntityId[] {
+  const out = new Set<EntityId>(op.entityIds ?? []);
+  for (const id of op.islandIds ?? []) out.add(id);
+  for (const r of op.regions ?? []) {
+    for (const loop of r.containingLoops) {
+      for (const id of loop) {
+        out.add(id);
+        out.add(regionRefBaseId(id));
+      }
+    }
+  }
+  return [...out];
+}
+
+/**
  * Return all CAM operations in `operations` that reference any of the given `entityIds`
  * (as direct target entities, islands, or region loop boundaries).
  */
