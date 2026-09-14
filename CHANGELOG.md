@@ -10,7 +10,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-_Nothing yet._
+### Fixed
+
+- **A generated part snapped back to where it was inserted.** Insert a box, drag
+  it where you want it, then change one of its parameters — and it jumped back
+  to the spot it first appeared in. The feature records the position it was
+  placed at so that editing a parameter rebuilds it *where it sits*; dragging it
+  moved the geometry without updating that record, so the next edit rebuilt it
+  from the stale one. Dragging and nudging now both keep it, and a part moved
+  before a parameter change stays put.
 
 ---
 
