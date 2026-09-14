@@ -21,15 +21,26 @@ const PLATE = readFileSync(fileURLToPath(new URL("../examples/mounting-plate.rca
  * the edits this design cannot argue with.
  */
 function edited(): string {
-  const d = JSON.parse(PLATE) as { entities: Record<string, unknown>[] };
-  d.entities = d.entities.filter((e) => e.id !== "ent6");
+  const d = JSON.parse(PLATE) as {
+    entities: Record<string, unknown>[];
+    layers?: { id: string }[];
+  };
+  // Drop one HOLE and add one circle, both chosen by shape rather than by id.
+  // This used to name `ent6` and `layer-0` outright, and both evaporated the day
+  // the example moved to a builder with semantic ids and real layer names —
+  // failing as "Removed, 1" not appearing, which reads like a broken diff rather
+  // than a stale fixture. Nothing here should care what the plate calls things.
+  const holes = d.entities.filter((e) => e.type === "circle");
+  if (holes.length < 2) throw new Error(`expected the plate to have holes, saw ${holes.length}`);
+  const dropped = holes[holes.length - 1];
+  d.entities = d.entities.filter((e) => e !== dropped);
   d.entities.push({
     type: "circle",
     center: { x: 85, y: 65 },
     radius: 7,
     id: "ent-new-1",
     isConstruction: false,
-    layerId: "layer-0",
+    layerId: (dropped.layerId as string) ?? d.layers?.[0]?.id ?? "layer-0",
   });
   return JSON.stringify(d);
 }

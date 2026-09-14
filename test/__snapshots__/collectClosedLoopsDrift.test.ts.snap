@@ -63,21 +63,21 @@ exports[`collectClosedLoops is stable across every shipped example > laser-coast
 
 exports[`collectClosedLoops is stable across every shipped example > mounting-plate.rcam 1`] = `
 [
-  "ent1",
-  "ent4",
-  "ent5",
-  "ent6",
-  "ent7",
+  "ent-hole-bl",
+  "ent-hole-br",
+  "ent-hole-tl",
+  "ent-hole-tr",
+  "ent-plate",
 ]
 `;
 
 exports[`collectClosedLoops is stable across every shipped example > mounting-plate-cam.rcam 1`] = `
 [
-  "ent1",
-  "ent4",
-  "ent5",
-  "ent6",
-  "ent7",
+  "ent-hole-bl",
+  "ent-hole-br",
+  "ent-hole-tl",
+  "ent-hole-tr",
+  "ent-plate",
 ]
 `;
 
