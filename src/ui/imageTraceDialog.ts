@@ -361,10 +361,10 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
     const totalVertices = currentLoops.reduce((sum, l) => sum + l.points.length, 0);
     const warn = coverageWarn(currentLoops, entity.widthMM, entity.heightMM);
     if (currentLoops.length === 0) {
-      statsEl.textContent = "⚠ No contours found at this threshold.";
+      statsEl.textContent = "Warning · No contours found at this threshold.";
       statsEl.style.color = "var(--warn, #e6a23c)";
     } else if (warn) {
-      statsEl.textContent = `⚠ ${warn}`;
+      statsEl.textContent = `Warning · ${warn}`;
       statsEl.style.color = "var(--warn, #e6a23c)";
     } else {
       let extent = "";

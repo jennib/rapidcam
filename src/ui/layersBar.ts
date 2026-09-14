@@ -167,7 +167,7 @@ export class LayersBar {
       // / keep-outs: not machined, and pre-flight flags any move that would hit one.
       const fixBtn = document.createElement("button");
       fixBtn.className = "icon-btn";
-      fixBtn.innerHTML = "🗜";
+      fixBtn.innerHTML = STATE_ICONS.clamp;
       fixBtn.style.opacity = layer.fixture ? "1" : "0.35";
       fixBtn.title = layer.fixture
         ? "Workholding layer (clamps / keep-outs) — click to make it a normal layer"
@@ -213,7 +213,7 @@ export class LayersBar {
       if (this.doc.isLaser && !layer.fixture) {
         const beamBtn = document.createElement("button");
         beamBtn.className = "icon-btn layer-beam-toggle";
-        beamBtn.innerHTML = "⚡";
+        beamBtn.innerHTML = STATE_ICONS.bolt;
         beamBtn.style.opacity = layer.laser ? "1" : "0.35";
         beamBtn.title = layer.laser
           ? "This layer sets its own power and speed — click to let each toolpath keep its own"
@@ -239,7 +239,7 @@ export class LayersBar {
       // Delete button
       const delBtn = document.createElement("button");
       delBtn.className = "icon-btn danger";
-      delBtn.innerHTML = "🗑";
+      delBtn.innerHTML = STATE_ICONS.bin;
       delBtn.title = "Delete Layer";
       delBtn.disabled = this.doc.layers.length <= 1;
       delBtn.style.opacity = delBtn.disabled ? "0.3" : "1";

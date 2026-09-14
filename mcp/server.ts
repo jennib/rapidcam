@@ -108,10 +108,10 @@ server.registerTool(
       return text(`post failed: ${(e as Error).message}`);
     }
     const parts: string[] = [];
-    for (const w of post.warnings) parts.push(`⚠ ${w}`);
+    for (const w of post.warnings) parts.push(`Warning · ${w}`);
     for (const p of post.programs) {
       parts.push(`## ${p.name} (${p.gcode.split("\n").length} lines)`);
-      for (const f of p.lint) parts.push(`${f.severity === "error" ? "✗" : "⚠"} [${f.code}] ${f.message}`);
+      for (const f of p.lint) parts.push(`${f.severity === "error" ? "Error" : "Warning"} [${f.code}] ${f.message}`);
       if (p.lint.length === 0) parts.push("pre-flight lint: clean");
       parts.push("```gcode\n" + p.gcode + "\n```");
     }

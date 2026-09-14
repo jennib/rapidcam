@@ -10,6 +10,7 @@ import {
   type HelpCodeSnippet,
 } from "../docs/helpContent";
 import { registerModal } from "./modal";
+import { STATE_ICONS } from "./stateIcons";
 
 /**
  * Inline SVG icons for the Help viewer, drawn in the same 24x24 currentColor
@@ -214,7 +215,7 @@ export function showHelpDialog(initialTopicId?: string): void {
     if (filtered.length === 0) {
       const empty = document.createElement("div");
       empty.className = "help-empty-results";
-      empty.innerHTML = `<div style="font-size:20px;margin-bottom:6px;">🔍</div><div>No matching topics found</div><div style="font-size:11px;opacity:0.7;margin-top:4px;">Try searching for "pocket", "laser", "arc", or "G0"</div>`;
+      empty.innerHTML = `<div class="help-empty-icon">${STATE_ICONS.search}</div><div>No matching topics found</div><div style="font-size:12px;opacity:0.8;margin-top:4px;">Try searching for "pocket", "laser", "arc", or "G0"</div>`;
       navList.appendChild(empty);
       return;
     }

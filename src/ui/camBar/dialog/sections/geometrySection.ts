@@ -306,7 +306,7 @@ export function buildGeometrySection(
     }
     // The finding opens with the op name in quotes, which is redundant beside
     // the name field two rows up — strip it and let the sentence start.
-    reachWarn.textContent = `⚠ ${findings[0].message.replace(/^"[^"]*":\s*/, "")}`;
+    reachWarn.textContent = `Warning · ${findings[0].message.replace(/^"[^"]*":\s*/, "")}`;
     reachWarn.style.display = "";
   };
 
@@ -381,8 +381,8 @@ export function buildGeometrySection(
           warn.className = "tp-area-warn";
           warn.textContent =
             reach === "dead"
-              ? `⚠ too small for the ⌀${lenU(dia, doc)} bit — cuts nothing`
-              : `⚠ only just fits the ⌀${lenU(dia, doc)} bit — no room to clear`;
+              ? `Warning · too small for the ⌀${lenU(dia, doc)} bit — cuts nothing`
+              : `Warning · only just fits the ⌀${lenU(dia, doc)} bit — no room to clear`;
           warn.title =
             reach === "dead"
               ? "The bit is wider than this area, so there is nowhere for its centre to travel. The toolpath comes out empty and nothing appears in the 3-D preview. Pick a smaller bit, or a larger area."

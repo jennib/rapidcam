@@ -362,7 +362,7 @@ export class PropertiesBar {
     span.style.cssText = "opacity:0.65;font-size:11px;";
     span.textContent = e
       ? `${e.width}×${e.height}px · ~${Math.round(e.width / (entity.widthMM / 25.4))} dpi`
-      : "⚠ image pixels not loaded";
+      : "Warning · image pixels not loaded";
     info.appendChild(span);
     sec.appendChild(info);
 
@@ -782,7 +782,7 @@ export class PropertiesBar {
    * feature was invisible.) States:
    *   - literal (unbound): dim `ƒx`; click opens the variable picker.
    *   - bound: accent `ƒx`; click unbinds (`onUnbind`).
-   *   - broken: danger `⚠`; click unbinds.
+   *   - broken: a danger `broken` badge; click unbinds.
    */
   /**
    * Native type-ahead for variable names on a field that accepts a formula.
@@ -825,7 +825,7 @@ export class PropertiesBar {
     const { input, bound, broken } = opts;
     const active = bound || broken;
     const badge = document.createElement("span");
-    badge.textContent = broken ? "⚠" : "ƒx";
+    badge.textContent = broken ? "broken" : "ƒx";
     const color = broken
       ? "var(--danger,#e05555)"
       : bound
@@ -1287,7 +1287,7 @@ export class PropertiesBar {
     if (!known.some((f) => f.id === entity.fontId)) {
       const opt = document.createElement("option");
       opt.value = entity.fontId;
-      opt.textContent = `⚠ missing: ${entity.fontId}`;
+      opt.textContent = `missing: ${entity.fontId}`;
       opt.selected = true;
       fontSel.appendChild(opt);
     }
@@ -1505,7 +1505,7 @@ export class PropertiesBar {
     if (commonFont !== null && !known.some((f) => f.id === commonFont)) {
       const opt = document.createElement("option");
       opt.value = commonFont;
-      opt.textContent = `⚠ missing: ${commonFont}`;
+      opt.textContent = `missing: ${commonFont}`;
       opt.selected = true;
       fontSel.appendChild(opt);
     }

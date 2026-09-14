@@ -117,7 +117,12 @@ export function detachedDimensionLabel(count: number): { text: string; tooltip: 
   // correctly at any count. `patternStatusLabel` below says "the panel it
   // fills" and goes plural-blind at two; not a reason to repeat it.
   return {
-    text: `⚠ ${n} detached`,
+    // No "Warning ·" prefix here, unlike the panels: the status bar is a single
+    // crowded row and this label is capped at 28 characters (see
+    // test/detachedDimensions.test.ts, where the cap exists because the first
+    // version wrapped to two lines and squashed the readouts either side).
+    // "detached" already names the fault, and the item carries the warn colour.
+    text: `${n} detached`,
     tooltip: `The measured shape was replaced, so ${count === 1 ? "this dimension is" : "these dimensions are"} no longer attached to anything — ${count === 1 ? "it draws" : "they draw"} nothing and ${count === 1 ? "holds" : "hold"} nothing. Undo the change, or delete and re-apply the dimension.`,
   };
 }
@@ -130,7 +135,8 @@ export function patternStatusLabel(staleCount: number, blockedCount = 0): string
   }
   if (blockedCount > 0) {
     const n = blockedCount === 1 ? "1 pattern" : `${blockedCount} patterns`;
-    parts.push(`⚠ ${n} can't regenerate — the panel it fills was deleted`);
+    // Same reason as detachedDimensionLabel above: status-bar row, no prefix.
+    parts.push(`${n} can't regenerate — the panel it fills was deleted`);
   }
   return parts.join(" · ");
 }
@@ -147,8 +153,8 @@ export function solveStatusLabel(
   const underDefined = hasUnderDefined ?? res.dof > 0;
   if (!res.converged) {
     return {
-      html: "⚠ Over-constrained / conflicting",
-      short: "⚠ Conflicting",
+      html: "Over-constrained / conflicting",
+      short: "Conflicting",
       color: "var(--danger)",
       tooltip:
         "Conflicting or redundant constraints — the sketch can't satisfy them all at once. Remove a constraint or dimension to resolve it.",

@@ -52,10 +52,20 @@ function show(target: HTMLElement): void {
   const th = el.offsetHeight;
   const gap = 8;
 
-  // Prefer the right of the trigger; flip left near the right edge, and clamp
+  /**
+   * Horizontal anchor. For a button inside a multi-column container the
+   * trigger's own edge is the wrong thing to clear: the tool palette wraps
+   * into a second column, so a tip placed at a first-column button's right
+   * edge (measured x=54) landed on top of the second column (palette right
+   * edge x=97) and hid the buttons the user was about to read. Clearing the
+   * CONTAINER keeps the tip beside the palette rather than inside it.
+   */
+  const host = target.closest("#toolpalette")?.getBoundingClientRect() ?? r;
+
+  // Prefer the right of the anchor; flip left near the right edge, and clamp
   // vertically to the viewport.
-  let left = r.right + gap;
-  if (left + tw > window.innerWidth - 4) left = r.left - tw - gap;
+  let left = host.right + gap;
+  if (left + tw > window.innerWidth - 4) left = host.left - tw - gap;
   left = Math.max(4, left);
 
   let top = r.top + r.height / 2 - th / 2;

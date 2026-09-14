@@ -184,7 +184,7 @@ test("an inside profile swallowed by its own bit warns at dialog level", () => {
   expect(warn?.style.display).toBe("");
   expect(warn?.textContent).toContain("the toolpath will be empty");
   // The op name is stripped: it is redundant beside the name field above.
-  expect(warn?.textContent?.startsWith("⚠ no part")).toBe(true);
+  expect(warn?.textContent?.startsWith("Warning · no part")).toBe(true);
 
   setDiameter(dialog, 2);
   expect(reachWarn(dialog)?.style.display).toBe("none");

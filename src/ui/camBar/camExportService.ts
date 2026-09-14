@@ -126,7 +126,7 @@ export class CamExportService {
       "",
       `${findings.length} pre-flight issue${findings.length > 1 ? "s" : ""} found:`,
       "",
-      ...findings.flatMap((f) => [`${f.severity === "error" ? "⛔" : "⚠"} ${f.message}`, ""]),
+      ...findings.flatMap((f) => [`${f.severity === "error" ? "Error" : "Warning"} · ${f.message}`, ""]),
       "Export anyway?",
     ].join("\n");
     // Findings that name geometry (machinability) highlight it on the canvas
@@ -253,7 +253,7 @@ export class CamExportService {
     if (warnings.length > 0) {
       const proceed = await confirmDialog({
         title: "Rotary wrap setup",
-        message: `${warnings.map((w: string) => `⚠ ${w}`).join("\n\n")}\n\n${continueLabel}?`,
+        message: `${warnings.map((w: string) => `Warning · ${w}`).join("\n\n")}\n\n${continueLabel}?`,
         confirmLabel: continueLabel,
         cancelLabel: "Review first",
       });
@@ -274,7 +274,7 @@ export class CamExportService {
     if (warnings.length > 0) {
       const proceed = await confirmDialog({
         title: "Two-sided setup",
-        message: `${warnings.map((w: string) => `⚠ ${w}`).join("\n\n")}\n\nExport anyway?`,
+        message: `${warnings.map((w: string) => `Warning · ${w}`).join("\n\n")}\n\nExport anyway?`,
         confirmLabel: "Export anyway",
         cancelLabel: "Review first",
       });
@@ -477,7 +477,7 @@ export class CamExportService {
     if (warnings.length > 0) {
       const proceed = await confirmDialog({
         title: "Two-sided setup",
-        message: `${warnings.map((w: string) => `⚠ ${w}`).join("\n\n")}\n\nContinue anyway?`,
+        message: `${warnings.map((w: string) => `Warning · ${w}`).join("\n\n")}\n\nContinue anyway?`,
         confirmLabel: "Continue anyway",
         cancelLabel: "Review first",
       });

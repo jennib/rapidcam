@@ -320,13 +320,13 @@ test("the operation list shows the layer's numbers, and follows a move between l
 
   const summary = () => host.querySelector(".tp-op-params")?.textContent ?? "";
   expect(summary()).toContain("100%");
-  expect(summary()).toContain("⚡Cut"); // says where the numbers came from
+  expect(summary()).toContain("beam: Cut"); // says where the numbers came from
   expect(summary()).not.toContain("80%"); // the op's own value is not what runs
 
   rect.layerId = "l-score";
   doc.emitChange();
   expect(summary()).toContain("15%");
-  expect(summary()).toContain("⚡Score");
+  expect(summary()).toContain("beam: Score");
 });
 
 test("the toolpath dialog names the layer driving the beam, and can fork off it", () => {

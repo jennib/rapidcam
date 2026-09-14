@@ -261,7 +261,11 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
         : op.type === "profile" && (beam.kerfWidth ?? 0) > 0
           ? ` · kerf ${lenU(beam.kerfWidth ?? 0)}`
           : "") +
-      (beamLayer ? ` · ⚡${beamLayer.name}` : "")
+      // `beam:` rather than a ⚡ glyph. This line is assembled as textContent
+      // alongside `⌀` and `·`, which are typographic marks that render from
+      // the UI font; the bolt was the one emoji in it, and it named the layer
+      // recipe by a picture nobody can guess from.
+      (beamLayer ? ` · beam: ${beamLayer.name}` : "")
     : `T${op.toolNumber} ⌀${lenU(op.diameter)} ${toolLabel}  ${lenU(op.depth)}` +
       // A cut starting below the surface reads as a RANGE, so the list has to
       // show both ends. Without this the row says "6mm" whether the op removes
@@ -274,7 +278,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   // chamfer) left in a laser document won't produce a toolpath — flag it here
   // rather than letting it surface only as a "; NOTE:" buried in the G-code.
   if (doc.isLaser && op.type !== "profile" && op.type !== "engrave" && op.type !== "score") {
-    params.textContent = "⚠ no laser equivalent — use Cut, Score, or Engrave";
+    params.textContent = "Warning · no laser equivalent — use Cut, Score, or Engrave";
     params.style.color = "var(--warn)";
     item.title = `"${op.name}" is a ${op.type} operation: it has no laser toolpath and is skipped during G-code export.`;
   }
@@ -301,7 +305,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     const warn = document.createElement("div");
     warn.className = "tp-op-params";
     warn.style.color = "var(--warn)";
-    warn.textContent = "⚠ roughing goes below the finish surface";
+    warn.textContent = "Warning · roughing goes below the finish surface";
     warn.title = gouge;
     info.appendChild(warn);
   }
@@ -327,7 +331,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     const warn = document.createElement("div");
     warn.className = "tp-op-params";
     warn.style.color = "var(--warn)";
-    warn.textContent = "⚠ no geometry — cuts nothing";
+    warn.textContent = "Warning · no geometry — cuts nothing";
     warn.title =
       "This toolpath isn't bound to any shape, so it produces no motion and is skipped on export. Select the shape(s) it should cut, then delete and re-add this toolpath (or use Edit).";
     info.appendChild(warn);

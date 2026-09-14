@@ -286,7 +286,7 @@ export function showAiAssistantDialog(
         resultBox.style.display = "block";
         resultBox.style.borderColor = "#b8860b";
         resultBox.textContent =
-          `⚠ Imported "${name}" — ${warnings.length} warning${warnings.length === 1 ? "" : "s"}. ` +
+          `Imported "${name}" — ${warnings.length} warning${warnings.length === 1 ? "" : "s"}. ` +
           "The design is on the canvas; close this when you've read them.\n" +
           warnings.map((i) => `• [${i.check}] ${i.message}`).join("\n") +
           schemaNote;
@@ -299,7 +299,7 @@ export function showAiAssistantDialog(
       resultBox.style.display = "block";
       resultBox.style.borderColor = "#a33";
       resultBox.textContent =
-        `✗ ${errs.length} error${errs.length === 1 ? "" : "s"}` +
+        `${errs.length} error${errs.length === 1 ? "" : "s"}` +
         (warns.length ? `, ${warns.length} warning${warns.length === 1 ? "" : "s"}` : "") +
         ":\n" +
         result.issues.map((i) => `• [${i.check}] ${i.message}`).join("\n") +

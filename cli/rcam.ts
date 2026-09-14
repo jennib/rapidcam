@@ -95,14 +95,14 @@ async function main(): Promise<number> {
       }
       mkdirSync(outDir, { recursive: true });
       let lintErrors = 0;
-      for (const w of post.warnings) console.log(`⚠ ${w}`);
+      for (const w of post.warnings) console.log(`Warning · ${w}`);
       for (const p of post.programs) {
         const outPath = join(outDir, p.name);
         writeFileSync(outPath, p.gcode);
         console.log(`wrote ${outPath} (${p.gcode.split("\n").length} lines)`);
         for (const f of p.lint) {
           if (f.severity === "error") lintErrors++;
-          console.log(`  ${f.severity === "error" ? "✗" : "⚠"} [${f.code}] ${f.message}`);
+          console.log(`  ${f.severity === "error" ? "Error" : "Warning"} [${f.code}] ${f.message}`);
         }
       }
       if (lintErrors) {
@@ -138,8 +138,8 @@ ${USAGE}`);
       // looked at. A file of conflict markers would not even parse.
       writeFileSync(outPath, outcome.text);
       console.log(`wrote ${outPath}`);
-      for (const c of outcome.conflicts) console.log(`  ✗ ${c.where}: ${c.reason}`);
-      for (const i of outcome.check.issues) console.log(`  ${i.severity === "error" ? "✗" : "⚠"} [${i.check}] ${i.message}`);
+      for (const c of outcome.conflicts) console.log(`  Conflict · ${c.where}: ${c.reason}`);
+      for (const i of outcome.check.issues) console.log(`  ${i.severity === "error" ? "Error" : "Warning"} [${i.check}] ${i.message}`);
       if (outcome.ok) {
         console.log("merged cleanly.");
         return 0;
@@ -173,7 +173,7 @@ ${outcome.conflicts.length} conflict${outcome.conflicts.length === 1 ? "" : "s"}
       console.log(
         `opened "${baseNameOf(target)}" in the browser (${url.length}-char link; the design stays client-side).`,
       );
-      for (const i of result.issues) console.log(`  ⚠ [${i.check}] ${i.message}`);
+      for (const i of result.issues) console.log(`  Warning [${i.check}] ${i.message}`);
       return 0;
     }
 

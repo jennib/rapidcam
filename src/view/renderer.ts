@@ -444,7 +444,7 @@ export class Renderer {
     ctx.fillText(hint.legend, head.x, head.y + 8);
     if (hint.warning) {
       ctx.fillStyle = "#f5a623";
-      ctx.fillText(`⚠ ${hint.warning}`, head.x, head.y + 24);
+      ctx.fillText(`Warning · ${hint.warning}`, head.x, head.y + 24);
     }
     ctx.restore();
   }

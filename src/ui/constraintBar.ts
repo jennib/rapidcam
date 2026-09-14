@@ -330,7 +330,7 @@ export class ConstraintBar {
       return (id) => m.get(id);
     })();
     if (res.constraints.some((c) => tangentContactOutsideArcSweep(c, geo))) {
-      this.message("Added tangent — ⚠ contact point lies outside the arc's sweep", "warn");
+      this.message("Added tangent — contact point lies outside the arc's sweep", "warn");
       return;
     }
 

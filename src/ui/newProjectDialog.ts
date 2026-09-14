@@ -208,7 +208,7 @@ export function openNewProjectDialog(
     const warn = document.createElement("div");
     warn.className = "npd-discard-warning";
     warn.textContent =
-      "⚠ Creating a new project discards the current drawing. Save first if you want to keep it.";
+      "Warning · Creating a new project discards the current drawing. Save first if you want to keep it.";
     body.appendChild(warn);
   }
 

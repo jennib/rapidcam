@@ -248,7 +248,7 @@ export function openGeneratorDialog(opts: GeneratorDialogOptions): void {
     "opacity:.7;font-size:11px;margin-top:6px;max-width:260px;white-space:pre-line;color:#e0a555";
   body.appendChild(warnEl);
   const renderWarnings = (warnings: string[]): void => {
-    warnEl.textContent = warnings.map((w) => `⚠ ${w}`).join("\n");
+    warnEl.textContent = warnings.map((w) => `Warning · ${w}`).join("\n");
     warnEl.style.display = warnings.length ? "" : "none";
   };
 
