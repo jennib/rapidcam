@@ -8,10 +8,10 @@ import type { SolveResult } from "../src/solver/solver";
 import {
   constraintSubject,
   DesignTreePanel,
-  describeDimension,
   describeEntity,
   shortLabels,
 } from "../src/ui/designTree";
+import { describeDimension } from "../src/ui/dimensionLabels";
 import { solveStatusLabel } from "../src/ui/statusBar";
 
 /**

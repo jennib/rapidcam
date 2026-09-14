@@ -1,4 +1,5 @@
 import { evalExpr } from "../core/expr";
+import { DIM_LABELS } from "./dimensionLabels";
 import { listFonts } from "../core/fontManager";
 import { regularPolygonPoints } from "../core/geom";
 import { getImageEntry } from "../core/imageManager";
@@ -77,21 +78,6 @@ export function varPickerEntries(
   }
   return entries;
 }
-
-const DIM_LABELS: Record<DimensionType, string> = {
-  distance: "Distance",
-  horizontal: "Horizontal",
-  vertical: "Vertical",
-  radius: "Radius",
-  diameter: "Diameter",
-  angle: "Angle",
-  arclength: "Arc Length",
-  "line-distance": "Line to Line",
-  "point-line-distance": "Point to Line",
-  "circle-gap": "Circle Gap",
-  "angle-x": "Angle to X",
-  "arc-sweep": "Arc Sweep",
-};
 
 const CON_LABELS: Record<ConstraintType, string> = {
   coincident: "Coincident",
