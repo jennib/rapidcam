@@ -126,7 +126,10 @@ export class CamExportService {
       "",
       `${findings.length} pre-flight issue${findings.length > 1 ? "s" : ""} found:`,
       "",
-      ...findings.flatMap((f) => [`${f.severity === "error" ? "Error" : "Warning"} · ${f.message}`, ""]),
+      ...findings.flatMap((f) => [
+        `${f.severity === "error" ? "Error" : "Warning"} · ${f.message}`,
+        "",
+      ]),
       "Export anyway?",
     ].join("\n");
     // Findings that name geometry (machinability) highlight it on the canvas
@@ -213,19 +216,37 @@ export class CamExportService {
   /** Export a chosen subset of toolpaths into a single file. */
   public async exportSelected(selectedOpIds: ReadonlySet<string>): Promise<void> {
     const ops = selectedOpsInOrder(this.doc.operations, selectedOpIds);
+    await this.exportOps(ops, `selected-${ops.length}`, {
+      what: `${ops.length} selected toolpath${ops.length > 1 ? "s" : ""}`,
+    });
+  }
+
+  /**
+   * Post several operations into ONE program and download it.
+   *
+   * Split out of {@link exportSelected} for the relief card's export button: a
+   * relief is roughing AND finishing, and a program with only the finish cuts
+   * full depth into stock nothing has cleared. The checkbox selects the pair
+   * for the same reason. `subset: true` in the analytics either way — this is
+   * "some of the toolpaths", not the job.
+   */
+  public async exportOps(
+    ops: CAMOperation[],
+    baseName: string,
+    opts: { what?: string } = {},
+  ): Promise<void> {
     if (ops.length === 0) return;
     // An inlay in the selection is two boards — post the pair, not one program.
     if (ops.some((op) => op.type === "inlay")) {
-      await this.exportInlayPrograms(ops, `selected-${ops.length}`);
+      await this.exportInlayPrograms(ops, baseName);
       return;
     }
     const gcode = await this.generateProgram(ops);
     if (!(await this.preflight(gcode))) return;
     track("gcode_generated", { operation_count: ops.length, subset: true });
-    const file = this.download(await this.thumbnailed(gcode), this.exportName(`selected-${ops.length}`));
-    toast(
-      `Exported ${ops.length} selected toolpath${ops.length > 1 ? "s" : ""}${this.depthSummary(ops)} → ${file}`,
-    );
+    const file = this.download(await this.thumbnailed(gcode), this.exportName(baseName));
+    const what = opts.what ?? `${ops.length} toolpath${ops.length > 1 ? "s" : ""}`;
+    toast(`Exported ${what}${this.depthSummary(ops)} → ${file}`);
     maybeShowSharePrompt();
   }
 
@@ -241,7 +262,10 @@ export class CamExportService {
     if (!(await this.preflight(code, { est }))) return;
     // Prefix with the toolpath's 1-based list position so two same-named ops
     // (e.g. several "Pocket"s) get distinct, order-matching filenames.
-    const file = this.download(await this.thumbnailed(code), this.exportName(`op${index + 1}-${op.name}`));
+    const file = this.download(
+      await this.thumbnailed(code),
+      this.exportName(`op${index + 1}-${op.name}`),
+    );
     toast(`Exported "${op.name}" → ${file}`);
   }
 
@@ -285,7 +309,10 @@ export class CamExportService {
     // Side A may bore the registration pins past the stock bottom by design —
     // allow that depth rather than failing pre-flight on it.
     if (
-      !(await this.preflight(gcodeA, hasPins ? { extraDepthBelowBottom: flip.pinDepth } : undefined))
+      !(await this.preflight(
+        gcodeA,
+        hasPins ? { extraDepthBelowBottom: flip.pinDepth } : undefined,
+      ))
     )
       return;
     if (!(await this.preflight(gcodeB))) return;
@@ -487,9 +514,7 @@ export class CamExportService {
     const b = await this.thumbnailed(sideB);
     // Side A may bore the registration pins past the stock bottom by design —
     // allow that depth rather than failing pre-flight on it.
-    if (
-      !(await this.preflight(a, hasPins ? { extraDepthBelowBottom: flip.pinDepth } : undefined))
-    )
+    if (!(await this.preflight(a, hasPins ? { extraDepthBelowBottom: flip.pinDepth } : undefined)))
       return;
 
     const project = this.projectName();

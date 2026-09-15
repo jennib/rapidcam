@@ -37,8 +37,23 @@ export const ICONS = {
   offset: wrap(
     '<rect x="7.5" y="9" width="9" height="6" rx="1.5"/><rect x="3" y="5" width="18" height="14" rx="3"/>',
   ),
+  // One cubic with its handles, drawn the way a vector editor draws one: a
+  // filled anchor at each end, a hollow control point, and a bar between them.
+  //
+  // The handles used to run from (4,18) to (6,4) and from (20,6) to (18,20) —
+  // fourteen units of near-vertical line at each end, which with the curve
+  // between them came out as a slanted "H". They are horizontal now, along the
+  // curve's own tangent at each end, which is both what a handle IS and the one
+  // direction that cannot be mistaken for a letter's stem. Rendered at button
+  // size before being accepted; a first draft with square anchors AND control
+  // circles was legible at 64px and a tangle at 20.
   bezier: wrap(
-    '<path d="M4 18 C6 4 18 20 20 6"/><circle cx="4" cy="18" r="1.5" fill="currentColor"/><circle cx="20" cy="6" r="1.5" fill="currentColor"/><line x1="4" y1="18" x2="6" y2="4" opacity="0.5"/><line x1="20" y1="6" x2="18" y2="20" opacity="0.5"/>',
+    '<path d="M4 17 C10 17 14 7 20 7"/>' +
+      '<line x1="4" y1="17" x2="10" y2="17" opacity="0.45"/>' +
+      '<line x1="20" y1="7" x2="14" y2="7" opacity="0.45"/>' +
+      '<circle cx="4" cy="17" r="1.7" fill="currentColor"/>' +
+      '<circle cx="20" cy="7" r="1.7" fill="currentColor"/>' +
+      '<circle cx="10" cy="17" r="1.3"/><circle cx="14" cy="7" r="1.3"/>',
   ),
   // A curve with a node in the MIDDLE and its arms out — the thing that
   // distinguishes a pen chain from the single cubic above it, whose icon shows

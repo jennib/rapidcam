@@ -57,6 +57,25 @@ function docWithOps(...ids: string[]): CADDocument {
   return doc;
 }
 
+/**
+ * The extra fields the CARD builder reads — tool, feeds, safe Z.
+ * `docWithOps` builds the minimum the manager reads, which is less; anything
+ * that mounts the real panel needs these or the card throws formatting them.
+ */
+function withCardFields(op: CAMOperation): CAMOperation {
+  return {
+    ...op,
+    toolNumber: 1,
+    toolType: "end-mill",
+    diameter: 6,
+    stepdown: 1,
+    feedrate: 1000,
+    plungeRate: 300,
+    spindleSpeed: 12000,
+    safeZ: 5,
+  } as CAMOperation;
+}
+
 /** A backplot source that answers every op with the same program. */
 function posts(gcode: string): {
   fn: (d: CADDocument, ops: CAMOperation[]) => Promise<OpBackplotResult[]>;
@@ -333,26 +352,47 @@ describe("the panel keeps the canvas honest", () => {
    * The empty list is exactly the case the canvas most needs telling about, so
    * the two background jobs now run outside the part that can return early.
    */
+  /**
+   * A disposed panel does no further work.
+   *
+   * The panel schedules two debounced timers the moment it renders. A timer
+   * outlives whatever scheduled it, so one that fires after the panel is gone
+   * reaches for a document and a `window` that may not be there — and in a test
+   * run, for a `console.warn` whose RPC channel is closing. CI failed on exactly
+   * that: every test passed, one unhandled rejection, exit 1.
+   */
+  it("stops its background work when the panel is disposed", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const doc = docWithOps("op1");
+      doc.operations[0] = withCardFields(doc.operations[0]);
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      const bar = new CamBar(host, doc);
+
+      bar.dispose();
+      await vi.advanceTimersByTimeAsync(3000);
+
+      // Undisposed, the backplot post fires here, finds no Worker, and warns.
+      expect(warn, "a disposed panel was still posting").not.toHaveBeenCalled();
+      host.remove();
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("takes the last toolpath's path off the drawing when the toolpath is deleted", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const doc = docWithOps("op1");
-    // The card builder formats the op's tool and depths, so this one needs the
-    // fields a real operation carries — `docWithOps` builds the minimum the
-    // manager reads, which is less.
-    doc.operations[0] = {
-      ...doc.operations[0],
-      toolNumber: 1,
-      toolType: "end-mill",
-      diameter: 6,
-      stepdown: 1,
-      feedrate: 1000,
-      plungeRate: 300,
-      spindleSpeed: 12000,
-      safeZ: 5,
-    } as CAMOperation;
+    doc.operations[0] = withCardFields(doc.operations[0]);
     const host = document.createElement("div");
     document.body.appendChild(host);
-    new CamBar(host, doc);
+    // Disposed below: the panel schedules a debounced post the moment it
+    // renders, and a timer that fires after the test has ended reaches for an
+    // environment vitest has already torn down.
+    const bar = new CamBar(host, doc);
 
     // Stand in for a landed post: a path is on the canvas for the one op.
     doc.toolpathBackplots = [
@@ -363,6 +403,7 @@ describe("the panel keeps the canvas honest", () => {
     doc.emitChange();
 
     expect(doc.toolpathBackplots, "a path for an operation that no longer exists").toEqual([]);
+    bar.dispose();
     host.remove();
     warn.mockRestore();
   });

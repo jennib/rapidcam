@@ -6,7 +6,7 @@ import { collectClosedLoops } from "../../cam/loops";
 import { resolveRegion } from "../../cam/regions";
 import type { Vec2 } from "../../core/vec2";
 import type { CADDocument } from "../../model/document";
-import { TP_PALETTE } from "./opItemBuilder";
+import { opColor } from "./opColors";
 
 export class CamHighlighter {
   private highlightedOpId: string | null = null;
@@ -19,9 +19,8 @@ export class CamHighlighter {
 
   highlightOp(id: string | null): void {
     this.highlightedOpId = id;
-    const opIndex = id ? this.doc.operations.findIndex((o) => o.id === id) : -1;
-    const op = opIndex >= 0 ? this.doc.operations[opIndex] : null;
-    this.doc.toolpathHighlightColor = op ? TP_PALETTE[opIndex % TP_PALETTE.length] : null;
+    const op = id ? (this.doc.operations.find((o) => o.id === id) ?? null) : null;
+    this.doc.toolpathHighlightColor = op ? opColor(this.doc, op.id) : null;
     if (op?.regions?.length) {
       const loops = collectClosedLoops(this.doc.entities);
       const highlight = new Set<string>();

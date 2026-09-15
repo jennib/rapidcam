@@ -13,6 +13,7 @@ import { CamExportService } from "./camBar/camExportService";
 import { OpEstimateManager } from "./camBar/opEstimateManager";
 import { CamHighlighter } from "./camBar/camHighlighter";
 import { CamBackplotManager } from "./camBar/camBackplotManager";
+import { syncOpColors } from "./camBar/opColors";
 import { CamSelectionManager } from "./camBar/camSelectionManager";
 import {
   type CamWorkflowContext,
@@ -361,6 +362,10 @@ export class CamBar {
    * explain it. Anything that must run on EVERY render belongs here.
    */
   private renderOps(): void {
+    // Before anything reads a colour: hand one to every new operation and take
+    // back the ones whose operation is gone. See opColors.ts — a toolpath's
+    // colour follows the toolpath, not its position in the list.
+    syncOpColors(this.doc);
     this.renderOpsList();
     this.estimateManager.scheduleOpEstimates();
     this.backplotManager.refresh();
@@ -437,6 +442,11 @@ export class CamBar {
       onExportOp: (op: CAMOperation, index: number) => {
         void this.exportService.exportSingleOp(op, index);
       },
+      onExportOps: (ops: CAMOperation[], name: string) => {
+        void this.exportService.exportOps(ops, name, {
+          what: `${ops.length} toolpaths`,
+        });
+      },
       onReorderOps: (
         srcIndex: number,
         srcCount: number,
@@ -498,6 +508,19 @@ export class CamBar {
         this.renderOps();
       },
     });
+  }
+
+  /**
+   * Stop the panel's background work.
+   *
+   * The panel owns two debounced timers — the per-op run-time estimates and the
+   * canvas backplots — and both outlive the call that scheduled them. Anything
+   * that drops the panel has to stop them, or they fire against a document and
+   * a `window` that are no longer there.
+   */
+  public dispose(): void {
+    this.estimateManager.dispose();
+    this.backplotManager.dispose();
   }
 
   private toggleCollapse(): void {
