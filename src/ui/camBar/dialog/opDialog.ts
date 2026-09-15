@@ -206,9 +206,19 @@ Pairs with ${info.pairsWith}` : blurb,
    * the canvas keeps its ordinary selection behaviour.
    */
   const armPickIfEmpty = (): void => {
-    if (state.combo === "pocket" || (state.entityIds.size === 0 && state.regionSeeds.length === 0)) {
-      startPickMode();
-    }
+    // Asked of the mode that is actually on. A pocket used to arm pick
+    // unconditionally, which was right for the empty one it was written for and
+    // wrong for every other: EDITING a pocket that already cuts something opened
+    // with the canvas armed, so a stray click added a shape to a finished
+    // toolpath. Region mode counts seeds and entity mode counts shapes, because
+    // in each the other set is the one the mode ignores.
+    const regionMode =
+      (state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay") &&
+      state.pocketBoundaryMode === "regions";
+    const nothingToCut = regionMode
+      ? state.regionSeeds.length === 0
+      : state.entityIds.size === 0;
+    if (nothingToCut) startPickMode();
   };
 
 

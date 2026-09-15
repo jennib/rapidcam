@@ -140,7 +140,11 @@ export async function revealAllToolpathFields(dialog: Locator): Promise<void> {
   // the dialog into its long form, and whether a control can actually be
   // reached is `unreachable-controls.e2e.ts`'s own subject, asserted by its
   // layout sweep rather than by this.
-  const links = dialog.locator(".tp-disclosure:visible");
+  // `[data-disclosure]`, not `.tp-disclosure`: the geometry section's "Show all
+  // N shapes in the drawing" link borrows the same class for its styling, and it
+  // discloses a different axis entirely — the whole document, not this section's
+  // advanced rows. Only the per-section links carry the attribute.
+  const links = dialog.locator("[data-disclosure]:visible");
   for (let i = 0; i < (await links.count()); i++) {
     const link = links.nth(i);
     if (/more/.test((await link.textContent()) ?? "")) await link.dispatchEvent("click");

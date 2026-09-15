@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test } from "vitest";
 import { CAM_TERMS, VCARVE_FLAT_DEPTH_LABEL } from "../src/cam/camTerms";
-import type { CAMOperation } from "../src/cam/types";
+import { DEFAULTS, type CAMOperation } from "../src/cam/types";
 import { registerEmbeddedImage } from "../src/core/imageManager";
 import { CADDocument } from "../src/model/document";
 import { RasterImageEntity, RectEntity } from "../src/model/entities";
@@ -44,6 +44,30 @@ function openDialog(doc: CADDocument): HTMLElement {
 
   const dialog = document.querySelector(".tp-dialog") as HTMLElement | null;
   if (!dialog) throw new Error("dialog did not open");
+  return dialog;
+}
+
+/**
+ * Open the EDIT dialog for the document's first toolpath.
+ *
+ * `openDialog` presses "+ Add Toolpath", which is a different path through
+ * `openOpDialog` — `existing` is null, no state is loaded from an operation, and
+ * anything that depends on the toolpath already having geometry is untestable
+ * through it. The card's Edit button is the route a user takes.
+ */
+function openEditDialog(doc: CADDocument): HTMLElement {
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  new CamBar(host, doc);
+
+  const edit = [...host.querySelectorAll<HTMLButtonElement>(".tp-op-item button")].find(
+    (b) => b.title === "Edit",
+  );
+  if (!edit) throw new Error("no Edit button on the toolpath card");
+  edit.click();
+
+  const dialog = document.querySelector(".tp-dialog") as HTMLElement | null;
+  if (!dialog) throw new Error("edit dialog did not open");
   return dialog;
 }
 
@@ -979,5 +1003,42 @@ describe("a tool forced by one op type does not follow you to the next", () => {
 
     selectType(dialog, "pocket");
     expect(toolTypeOf(dialog)).toBe("v-bit");
+  });
+});
+
+/**
+ * Pick mode arms itself when the toolpath has nothing to cut, so the canvas is
+ * live the moment a dialog opens needing geometry. It must NOT arm when the
+ * toolpath already cuts something: a pocket used to arm unconditionally, so
+ * opening an existing one to change its depth left the canvas armed and a stray
+ * click added a shape to a finished operation.
+ */
+describe("pick mode arms only when there is nothing to cut", () => {
+  const pickBtn = (dialog: HTMLElement): HTMLButtonElement =>
+    [...dialog.querySelectorAll("button")].find((b) => b.textContent === "Pick") as HTMLButtonElement;
+
+  test("a new pocket with nothing selected arms the canvas", () => {
+    const dialog = openDialog(millDoc());
+    selectType(dialog, "pocket");
+    expect(pickBtn(dialog).classList.contains("active")).toBe(true);
+  });
+
+  test("editing a pocket that already cuts something does not", () => {
+    const doc = millDoc();
+    const rect = doc.entities.find((e) => e.type === "rectangle");
+    if (!rect) throw new Error("fixture lost its rectangle");
+    doc.operations = [
+      {
+        ...DEFAULTS,
+        id: "op1",
+        name: "Pocket 1",
+        type: "pocket",
+        entityIds: [rect.id],
+        diameter: 6,
+        depth: -4,
+      } as CAMOperation,
+    ];
+    const dialog = openEditDialog(doc);
+    expect(pickBtn(dialog).classList.contains("active")).toBe(false);
   });
 });

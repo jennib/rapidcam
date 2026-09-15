@@ -12,6 +12,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Pre-flight warns when an area-clearing toolpath is loaded with a round
+  cutter.** A pocket or facing pass spaces its rows for the cutter's full
+  diameter, because that is the only width it has to go on. A V-bit or a
+  ball-nose is that wide only at its widest point, so every shallower pass is
+  narrower than the spacing assumes and the rows stop overlapping — a ridged
+  floor and walls short of the line, from a program that posted without
+  complaint. Every check in this area ran the other way round until now,
+  refusing a V-carve *without* a V-bit and saying nothing about a pocket *with*
+  one. It is a warning rather than an error, because setting the diameter to the
+  width the bit really cuts at that depth makes the numbers right.
+
 - **The 2-D canvas draws the job's cutter paths.** Open a document with
   toolpaths and every operation's path is on the drawing, each in its own
   colour: the offset side, the lead-in arc, the ramps and the tabs. Click a
@@ -33,6 +44,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the whole question.
 
 ### Changed
+
+- **The toolpath dialog leads with what you are cutting.** The geometry section
+  was last, under every feed, depth and pass setting, so on nine of the ten
+  toolpath types you scrolled past every number in the dialog to reach the one
+  question you opened it to answer. It is now first. The tool settings collapse
+  to a single line naming the bit — `End Mill · ⌀6.00 mm · T1 · 18000 rpm` —
+  which is what those seven rows were telling you anyway, and the settings most
+  jobs never touch sit behind a **Show N more** link in the section they belong
+  to, counted for the type you actually picked. A profile went from seventeen
+  rows to four and no longer scrolls.
+
+- **The geometry section lists the shapes the toolpath cuts, not the drawing.**
+  It used to list every shape in the document as checkboxes grouped by layer, so
+  a design with two hundred shapes produced a two-hundred-row list and the three
+  that were ticked had to be found among them. It now says what is in the
+  toolpath, with each shape removable and lighting up on the drawing as you
+  point at it. The full list is still one click away under **Show all N shapes
+  in the drawing**, because a shape hidden under another one is genuinely easier
+  to tick off a list than to hit on the canvas. Shapes left standing inside a
+  pocket are labelled as islands — they had no interface at all before, so a
+  file that carried them showed them nowhere while the toolpath cut around them
+  exactly as asked.
+
+- **The toolpath type menu draws each type.** The cross-section that explains
+  what a type removes was only ever shown for the type you had already chosen,
+  which is the one moment you no longer need it. Every type now carries its
+  drawing in the menu, so a pocket and a profile can be told apart while you are
+  still deciding. The caption below is larger too, and the material the cut
+  removes breathes gently so that "what does this take away" is the part that
+  moves.
 
 - **A toolpath keeps its colour when you reorder the list.** Colours came from
   each operation's position, so dragging a toolpath to change cut order
@@ -128,6 +169,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and depths, is the one in front.
 
 ### Fixed
+
+- **A V-bit borrowed by a V-carve stayed loaded for the next toolpath.** A
+  V-carve needs a V-bit — its slope comes from the bit's angle — so choosing one
+  loads a V-bit for you. Nothing put your own bit back. Load a ¼" end mill, look
+  at V-carve, return to Pocket, and the pocket was cut with the V-bit, at the
+  V's nominal width, with the link to your library tool quietly broken. The
+  dialog now hands your tool back the moment nothing needs the substitute, and
+  leaves alone any bit you chose yourself.
 
 - **The unsaved-changes dot appeared for looking at things.** Clicking a
   toolpath to highlight it, opening and *cancelling* a toolpath dialog, or

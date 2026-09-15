@@ -495,6 +495,11 @@ export function buildGeometrySection(
       desc.textContent = ent ? describeEntity(ent, doc.displayUnit) : "Shape no longer in drawing";
       if (!ent) desc.style.opacity = "0.45";
       if (kind === "island") {
+        // A real space before the badge. The badge is spaced by CSS, so this is
+        // invisible — but `textContent` is not, and without it the row reads as
+        // "Circle 24.00 millisland" to anything that flattens the markup,
+        // a screen reader included.
+        desc.appendChild(document.createTextNode(" "));
         const tag = document.createElement("span");
         tag.className = "tp-island-tag";
         tag.textContent = "island";
@@ -833,7 +838,12 @@ export function buildGeometrySection(
     // Nothing to disclose when every shape in the drawing is already in the
     // toolpath — the chips above can remove them, so the list would only repeat
     // what is already on screen.
-    all.style.display = ents.every((e) => state.entityIds.has(e.id)) ? "none" : "";
+    // Islands count as picked. Without them an op that holds every shape in the
+    // drawing — a pocket and its two islands — still offered to show a list with
+    // nothing in it left to add.
+    all.style.display = ents.every((e) => state.entityIds.has(e.id) || state.islandIds.has(e.id))
+      ? "none"
+      : "";
     allToggle.addEventListener("click", () => {
       showAllGeometry = !showAllGeometry;
       applyAll();
