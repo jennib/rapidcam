@@ -1641,6 +1641,47 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
  * The dividing line is mechanical: a check belongs here when it reads
  * `ctx.doc`, and in {@link lintGCode} when it reads the move stream.
  */
+/**
+ * WARNING: an area-clearing toolpath is loaded with a cutter that is not flat.
+ *
+ * `emitPocket` insets the boundary by `op.diameter / 2` and spaces its rows by
+ * `stepoverMM(op)`. Neither reads `op.toolType` — so the program clears at the
+ * cutter's NOMINAL width whatever shape it is. A V-bit or a ball-nose is only
+ * that wide at its widest point; everywhere shallower it is narrower than the
+ * pitch assumes, the rows stop overlapping, and the floor comes out ridged with
+ * the walls short of the line.
+ *
+ * The guarding elsewhere runs the other way round entirely: `gcode.ts` refuses a
+ * chamfer or a v-carve WITHOUT a V-bit. Nothing refused a pocket WITH one,
+ * which is the half that posts valid G-code for the wrong part.
+ *
+ * WARNING, not error: setting the diameter to the bit's real width at the
+ * intended depth makes the arithmetic right, so this is "check this", not "this
+ * cannot run". A drill is not flagged — it does not clear an area, it makes
+ * holes, and `emitDrill` never rasters rows.
+ */
+function checkAreaClearingTool(doc: CADDocument): LintFinding | null {
+  const ROUND_TOOLS = new Set(["v-bit", "ball-nose", "tapered-ball-nose"]);
+  const bad = doc.operations.filter(
+    (op) => (op.type === "pocket" || op.type === "face") && ROUND_TOOLS.has(op.toolType),
+  );
+  if (bad.length === 0) return null;
+  const names = bad.map((o) => `"${o.name}" (⌀${o.diameter}mm ${o.toolType})`).join(", ");
+  return {
+    code: "pocket-needs-flat-tool",
+    severity: "warning",
+    message:
+      `${bad.length} area-clearing toolpath${bad.length > 1 ? "s" : ""} (${names}) ` +
+      `${bad.length > 1 ? "are" : "is"} loaded with a tool that is not flat-bottomed. ` +
+      `The rows are spaced for the full ⌀ above, but a V-bit or ball-nose is only ` +
+      `that wide at its widest point — shallower passes will not overlap, leaving ` +
+      `ridges on the floor. Use an end mill, or set the diameter to the width the ` +
+      `bit actually cuts at this depth.`,
+    entityIds: bad.flatMap((o) => o.entityIds),
+    opId: bad.length === 1 ? bad[0].id : undefined,
+  };
+}
+
 export function lintDocument(ctx: LintContext): LintFinding[] {
   const doc = ctx.doc;
   if (!doc) return [];
@@ -1692,6 +1733,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   findings.push(checkEmptyOps(doc));
   findings.push(checkToolNumberCollision(doc));
   findings.push(checkRestToolMismatch(doc));
+  findings.push(checkAreaClearingTool(doc));
   findings.push(...checkTabWidth(doc));
   findings.push(...checkTabsOnShallowCut(doc));
   findings.push(checkReliefPassMismatch(doc));

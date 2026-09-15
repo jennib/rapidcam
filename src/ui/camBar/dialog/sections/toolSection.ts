@@ -450,6 +450,11 @@ export function buildToolSection(
     // `change` — so the notification has to be sent by hand or sections gated on
     // the tool type miss the library route entirely.
     events.emitToolTypeChanged(state.toolType);
+    // Picking from the library is as deliberate as picking a type, and it is the
+    // one route that also sets an id worth handing back.
+    chosenType = t.toolType;
+    chosenToolId = t.id;
+    forcedType = null;
   };
 
   updateToolTypeVisibility();
@@ -459,6 +464,13 @@ export function buildToolSection(
   // the state as it stood before `applyToolDef`/`updateUnitIndicator` had run.
   applyToolCollapse();
   toolTypeSelect.addEventListener("change", () => {
+    if (!applyingForced) {
+      // A deliberate pick. It becomes the tool a later release hands back, and
+      // it cancels any outstanding force.
+      chosenType = toolTypeSelect.value as ToolType;
+      chosenToolId = undefined;
+      forcedType = null;
+    }
     fork();
     state.toolType = toolTypeSelect.value as ToolType;
     // A tapered ball-nose's tip is a BALL; leaving it 0 would make it a sharp
@@ -473,10 +485,49 @@ export function buildToolSection(
     events.emitToolTypeChanged(state.toolType);
   });
 
-  events.onSetToolType((t: ToolType) => {
-    if (toolTypeSelect.value === t) return;
+  /**
+   * What the PERSON last chose, so a tool a gate imposed can be handed back.
+   *
+   * `applyingForced` is what separates the two: `onSetToolType` reaches the
+   * select by dispatching a real `change`, which is the same event a user's pick
+   * fires, so without a flag the forced value would immediately be recorded as
+   * the user's choice and there would be nothing left to restore.
+   */
+  let chosenType: ToolType = state.toolType;
+  let chosenToolId: string | undefined = state.toolId;
+  let forcedType: ToolType | null = null;
+  let applyingForced = false;
+
+  const setToolTypeProgrammatically = (t: ToolType): void => {
+    applyingForced = true;
     toolTypeSelect.value = t;
     toolTypeSelect.dispatchEvent(new Event("change"));
+    applyingForced = false;
+  };
+
+  events.onSetToolType((t: ToolType) => {
+    if (toolTypeSelect.value === t) return;
+    // Recorded BEFORE the dispatch, and only the first force in a run: a second
+    // gate firing over the first must not overwrite the user's original tool
+    // with the first gate's substitute.
+    forcedType = t;
+    setToolTypeProgrammatically(t);
+  });
+
+  events.onReleaseToolType(() => {
+    if (forcedType === null) return;
+    // Someone has changed it since; whatever is loaded now is theirs.
+    if (toolTypeSelect.value !== forcedType || chosenType === forcedType) {
+      forcedType = null;
+      return;
+    }
+    setToolTypeProgrammatically(chosenType);
+    // After the dispatch, because the change handler calls `fork()` and would
+    // clear it again — the library link is half of what "put my tool back"
+    // means, and restoring the type alone leaves an unlinked cutter wearing the
+    // right name.
+    state.toolId = chosenToolId;
+    forcedType = null;
   });
 
   return toolSec;

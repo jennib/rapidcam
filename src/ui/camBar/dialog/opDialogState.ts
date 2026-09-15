@@ -413,6 +413,7 @@ export function createInitialOpState(
 export class OpDialogEvents {
   private cutGeometryChangedListeners: Array<() => void> = [];
   private setToolTypeListeners: Array<(t: ToolType) => void> = [];
+  private releaseToolTypeListeners: Array<() => void> = [];
   private toolTypeChangedListeners: Array<(t: ToolType) => void> = [];
   private refreshBeamLayerListeners: Array<() => void> = [];
 
@@ -453,6 +454,32 @@ export class OpDialogEvents {
 
   public emitSetToolType(t: ToolType): void {
     for (const fn of this.setToolTypeListeners) fn(t);
+  }
+
+  /**
+   * Nothing in the current state requires a particular cutter any more — put
+   * back whatever the user had before a gate forced one.
+   *
+   * The counterpart to {@link onSetToolType}, and the half that was missing.
+   * Forcing was one-way: a v-carve imposes a V-bit (its slope comes from the
+   * bit's angle, and the emitter refuses to post one without it), and returning
+   * to a pocket left the V-bit loaded. That direction is unguarded everywhere
+   * downstream — `gcode.ts` refuses a v-carve WITHOUT a V-bit but posts a pocket
+   * WITH one quite happily, clearing at the V's nominal diameter as if it were a
+   * flat cutter. The first sign is the part.
+   *
+   * The listener restores only a type it forced, and only if the user has not
+   * chosen one since; a deliberate V-bit is not ours to undo.
+   */
+  public onReleaseToolType(fn: () => void): () => void {
+    this.releaseToolTypeListeners.push(fn);
+    return () => {
+      this.releaseToolTypeListeners = this.releaseToolTypeListeners.filter((l) => l !== fn);
+    };
+  }
+
+  public emitReleaseToolType(): void {
+    for (const fn of this.releaseToolTypeListeners) fn();
   }
 
   /**

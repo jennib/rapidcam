@@ -15,7 +15,7 @@ import {
   DEFAULTS,
   OP_HONOURS_START_DEPTH,
 } from "../../../../cam/types";
-import { OP_SHAPE_OF_COMBO, refsFromSeeds } from "../../../camBarHelpers";
+import { type OpCombo, OP_SHAPE_OF_COMBO, refsFromSeeds } from "../../../camBarHelpers";
 import { getMachineHasCoolant } from "../../../../core/prefs";
 import { formatFeed, formatLength, toMM } from "../../../../core/units";
 import type { CADDocument } from "../../../../model/document";
@@ -31,6 +31,27 @@ export interface CutSectionController {
   update: () => void;
   updateReliefEstimate: () => void;
 }
+
+/**
+ * Op types that need no particular cutter, so a tool an earlier type forced is
+ * handed back on arrival here.
+ *
+ * Deliberately a short ALLOW-list rather than "everything except chamfer and
+ * v-carve". Engrave, inlay and the two relief stages each run their own tool
+ * gate — a relief finish demands a ball-nose unless the steep pass is on, a
+ * halftone demands a V-bit — and releasing on the way into one of those would
+ * mean two rules writing the same select in the same update, with the order
+ * deciding the winner. These five force nothing and never have, which is what
+ * makes handing the tool back unambiguous; anything less obvious stays out
+ * until it has a test of its own.
+ */
+const RELEASES_A_FORCED_TOOL = new Set<OpCombo>([
+  "profile-outside",
+  "profile-inside",
+  "pocket",
+  "drill",
+  "face",
+]);
 
 export function buildCutSection(
   doc: CADDocument,
@@ -1150,6 +1171,8 @@ export function buildCutSection(
     // Chamfer and v-carve both need a V-bit (the cut angle comes from the tool).
     if ((state.combo === "chamfer" || state.combo === "vcarve") && state.toolType !== "v-bit") {
       events.emitSetToolType("v-bit");
+    } else if (RELEASES_A_FORCED_TOOL.has(state.combo)) {
+      events.emitReleaseToolType();
     }
     events.emitCutGeometryChanged();
     // Last: the count must be taken AFTER every row above has been gated in or

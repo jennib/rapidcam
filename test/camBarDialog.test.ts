@@ -938,3 +938,46 @@ describe("the type caption a beam machine shows", () => {
     expect(caption(dialog)).toMatch(/the tool/i);
   });
 });
+
+/**
+ * A toolpath type that REQUIRES a V-bit forces one (a v-carve's slope comes from
+ * the bit's angle, and `gcode.ts` refuses to post one without it). Nothing put
+ * the old bit back, so merely passing THROUGH V-carve on the way to a pocket
+ * left the pocket cutting with a V-bit — and that is the dangerous direction,
+ * because the emitter guards only "this op needs a V-bit", never "this op cannot
+ * use one". A pocket posts perfectly valid G-code that clears with the V's
+ * nominal diameter as if it were a flat cutter, so the first sign of it is the
+ * part.
+ *
+ * Measured before the fix: load the ⌀6.35 end mill, visit V-carve, return to
+ * Pocket, and Apply wrote `{ type: "pocket", toolType: "v-bit", diameter: 6.35 }`.
+ */
+describe("a tool forced by one op type does not follow you to the next", () => {
+  const toolTypeOf = (dialog: HTMLElement): string =>
+    (dialog.querySelector('[data-testid="tool-type-select"]') as HTMLSelectElement).value;
+
+  test("returning from V-carve to a pocket restores the bit you had", () => {
+    const dialog = openDialog(millDoc());
+    expect(toolTypeOf(dialog)).toBe("end-mill");
+
+    selectType(dialog, "vcarve");
+    // The forcing itself is correct and must not regress.
+    expect(toolTypeOf(dialog)).toBe("v-bit");
+
+    selectType(dialog, "pocket");
+    expect(toolTypeOf(dialog)).toBe("end-mill");
+  });
+
+  test("a V-bit the USER chose is left alone", () => {
+    // The mirror, and the reason this cannot simply reset on every type change:
+    // a deliberate choice is not ours to undo. Without this, the test above
+    // passes just as well for code that stamps "end-mill" over everything.
+    const dialog = openDialog(millDoc());
+    const sel = dialog.querySelector('[data-testid="tool-type-select"]') as HTMLSelectElement;
+    sel.value = "v-bit";
+    sel.dispatchEvent(new Event("change"));
+
+    selectType(dialog, "pocket");
+    expect(toolTypeOf(dialog)).toBe("v-bit");
+  });
+});
