@@ -254,7 +254,8 @@ describe("Help content stays true to the app", () => {
   });
 
   /**
-   * The region-picking help names a control ("Flood-fill Regions") and promises a
+   * The region-picking help names a control ("Click inside an area (flood fill)")
+   * and promises a
    * behaviour (a letter's counter is pickable on LIVE text). Both are claims about
    * the app, and both are cheap to check — a renamed dropdown option or a
    * regression in text loop identity would otherwise leave the help quietly wrong.
@@ -263,7 +264,7 @@ describe("Help content stays true to the app", () => {
   const plainText = allText.replace(/\\"/g, '"');
 
   it("names the boundary-mode control the dialog actually offers", () => {
-    const claim = plainText.match(/Boundary mode to "([^"]+)"/);
+    const claim = plainText.match(/"What to cut" to "([^"]+)"/);
     expect(claim, "the region-picking help must exist to be checked").toBeTruthy();
     const src = readFileSync(
       join(dirname(fileURLToPath(import.meta.url)), "..", "src", "ui", "camBar", "dialog", "sections", "geometrySection.ts"),

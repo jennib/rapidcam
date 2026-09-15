@@ -192,6 +192,26 @@ Pairs with ${info.pairsWith}` : blurb,
   const { renderEntities, startPickMode, stopPickMode, getPickActive } = geom;
   geomCleanup = geom.cleanup;
 
+  /**
+   * Pick mode starts on when the toolpath has nothing to cut yet.
+   *
+   * A dialog that opens with an empty geometry list and an inert canvas gives no
+   * clue that the canvas is the thing to click; "press Pick first" is a step
+   * whose only purpose was to arm a mode the user already wanted. A pocket
+   * always armed it — this is that behaviour generalised to the condition that
+   * actually justified it, which is having nothing picked rather than being a
+   * pocket.
+   *
+   * An op opened for EDITING normally has geometry, so this leaves it alone and
+   * the canvas keeps its ordinary selection behaviour.
+   */
+  const armPickIfEmpty = (): void => {
+    if (state.combo === "pocket" || (state.entityIds.size === 0 && state.regionSeeds.length === 0)) {
+      startPickMode();
+    }
+  };
+
+
   // Follow pattern
   const touchesPattern = [...state.entityIds].some((id) =>
     doc.patterns.some((p) => p.sourceIds.includes(id) || p.instanceIds.flat().includes(id)),
@@ -254,16 +274,12 @@ Pairs with ${info.pairsWith}` : blurb,
     updateTypeHint();
     if (getPickActive()) stopPickMode();
     updateAllSections();
-    if (state.combo === "pocket") {
-      startPickMode();
-    }
+    armPickIfEmpty();
     renderEntities();
   });
 
   updateAllSections();
-  if (state.combo === "pocket") {
-    startPickMode();
-  }
+  armPickIfEmpty();
   renderEntities();
 
   const opTargetsImage = (ids: Set<string>): boolean => {

@@ -143,14 +143,14 @@ describe("Add-Toolpath dialog: per-type field visibility", () => {
     expect(depthRowOf(dialog).title).toBe("");
   });
 
-  test("switching to Inlay reveals the Boundary mode (regions) picker", () => {
+  test("switching to Inlay reveals the \"What to cut\" (area vs outline) picker", () => {
     const dialog = openDialog(millDoc());
     // A profile op has no flood-fill region concept.
-    expect(shown(row(dialog, "Boundary mode"))).toBe(false);
+    expect(shown(row(dialog, "What to cut"))).toBe(false);
 
     selectType(dialog, "inlay");
 
-    expect(shown(row(dialog, "Boundary mode"))).toBe(true);
+    expect(shown(row(dialog, "What to cut"))).toBe(true);
   });
 
   test("switching to 3-D Relief turns roughing on with its fields already populated", () => {

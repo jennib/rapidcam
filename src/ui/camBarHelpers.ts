@@ -8,7 +8,6 @@ import { collectClosedLoops } from "../cam/loops";
 import { interiorPoint, resolveRegion, seedsFromEntityIds } from "../cam/regions";
 import { reliefImageIds } from "../cam/reliefOps";
 import type { CAMOperation, CAMOpType, RegionRef } from "../cam/types";
-import { formatLength } from "../core/units";
 import type { Vec2 } from "../core/vec2";
 import { dist } from "../core/vec2";
 import type { CADDocument } from "../model/document";
@@ -143,19 +142,6 @@ export function defaultCombo(
     combo = isLaser ? "engrave" : "relief";
   }
   return combo;
-}
-
-export function describeEntity(e: Entity, doc: CADDocument): string {
-  const u = doc.displayUnit;
-  if (e instanceof LineEntity) return `Line — ${formatLength(dist(e.a, e.b), u)}`;
-  if (e instanceof CircleEntity) return `Circle — r=${formatLength(e.radius, u)}`;
-  if (e instanceof RectEntity)
-    return `Rectangle — ${formatLength(e.width, u)} × ${formatLength(e.height, u)}`;
-  if (e instanceof PolylineEntity)
-    return `Polyline — ${e.points.length} pts${e.closed ? " (closed)" : " (open)"}`;
-  if (e instanceof TextEntity)
-    return `Text — "${e.text.length > 20 ? `${e.text.slice(0, 20)}…` : e.text}"`;
-  return "Entity";
 }
 
 export interface OpSelectionCheck {

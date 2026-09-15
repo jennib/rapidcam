@@ -12,7 +12,6 @@ import {
 import {
   comboOf,
   isValidFor,
-  describeEntity,
   findContiguousChain,
   defaultCombo,
   checkOpSelection,
@@ -198,11 +197,13 @@ test("isValidFor: construction geometry is never valid", () => {
   expect(isValidFor(c, "engrave")).toBe(false);
 });
 
-test("describeEntity labels a circle with its radius", () => {
-  const doc = new CADDocument({ width: 100, height: 100 });
-  const c = new CircleEntity({ x: 0, y: 0 }, 5);
-  expect(describeEntity(c, doc)).toMatch(/Circle/);
-});
+// `describeEntity` moved: the cam dialog now uses ui/designTree's copy, which is
+// a total switch over `e.type` rather than an instanceof chain with no arc,
+// bezier, point or image case. The assertion that lived here — "a circle's label
+// says Circle" — is strictly weaker than the two guards that remain, so nothing
+// is lost by dropping it: `designTree.test.ts` pins the exact string
+// ("Circle ⌀35.00 mm"), and `entityDispatchCoverage.test.ts` fails if ANY entity
+// type goes unnamed, which is the case the deleted copy actually got wrong.
 
 test("findContiguousChain walks connected line segments", () => {
   const doc = new CADDocument({ width: 100, height: 100 });

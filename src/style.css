@@ -2156,6 +2156,46 @@ button.cbtn.solve {
   display: none !important;
 }
 
+/* ---------- Geometry section: what this toolpath cuts ----------
+
+   The section leads with the picked shapes rather than with the document. See
+   geometrySection.ts for why; the short version is that the old list was every
+   valid entity in the drawing as checkboxes, and the handful that were ticked
+   had to be found among them. */
+.tp-picked-summary {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+  padding: 2px 2px 4px;
+}
+
+.tp-picked-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* An island is a shape the toolpath goes AROUND, not one it cuts, so the row
+   has to say which it is — the two are otherwise identical lines of text. */
+.tp-island-tag {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tp-all-geometry {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
 /* ---------- The toolpath Type picker ----------
 
    A listbox rather than a <select>, because no native menu in Chrome OR Firefox

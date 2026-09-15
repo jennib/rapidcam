@@ -23,11 +23,11 @@ import {
 } from "../../../../model/entities";
 import { type CAMOperation, DEFAULTS } from "../../../../cam/types";
 import {
-  describeEntity,
   findContiguousChain,
   isValidFor,
   OP_SHAPE_OF_COMBO,
 } from "../../../camBarHelpers";
+import { describeEntity } from "../../../designTree";
 import { dField, dSection, lenU } from "../dialogDom";
 import { effectiveToolDiameter, type OpDialogEvents, type OpState } from "../opDialogState";
 
@@ -48,6 +48,8 @@ export function buildGeometrySection(
 ): GeometrySectionController {
   let renderEntities!: () => void;
   let pickModeActive = false;
+  /** Whether the whole-document checkbox list is disclosed. Outlives a re-render. */
+  let showAllGeometry = false;
   let unsubPickMode: (() => void) | null = null;
 
   // geometry section
@@ -55,9 +57,14 @@ export function buildGeometrySection(
 
   const modeSelect = document.createElement("select");
   modeSelect.className = "d-input tp-boundary-mode";
+  // Plain words, not the implementation's. "Flood-fill Regions" and "Explicit
+  // Entities" are both names for how the CODE finds the geometry; what the user
+  // is choosing between is clicking inside a shape or clicking its outline.
+  // The conventional term stays in parentheses so the concept is still
+  // searchable — see the house rule on CAM vocabulary.
   modeSelect.innerHTML = `
-    <option value="regions">Flood-fill Regions</option>
-    <option value="entities">Explicit Entities</option>
+    <option value="regions">Click inside an area (flood fill)</option>
+    <option value="entities">Pick the outlines yourself</option>
   `;
   modeSelect.value = state.pocketBoundaryMode;
   modeSelect.addEventListener("change", () => {
@@ -79,7 +86,7 @@ export function buildGeometrySection(
     renderEntities();
   });
 
-  const modeRow = dField("Boundary mode", modeSelect);
+  const modeRow = dField("What to cut", modeSelect);
   modeRow.style.display =
     state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay" ? "" : "none";
   geoSec.appendChild(modeRow);
@@ -426,10 +433,18 @@ export function buildGeometrySection(
   renderEntities = () => {
     events.emitRefreshBeamLayer();
     updateReachWarn();
-    if (
+    // Which list to draw follows the BOUNDARY MODE, not merely the op type.
+    //
+    // This used to render the area list for any pocket/v-carve/inlay whose pick
+    // mode was armed, without asking which mode was armed — so a pocket set to
+    // "pick the outlines yourself" showed the area list's empty message ("click
+    // inside an enclosed area") directly under a hint saying "click entities on
+    // the canvas", while `startPickMode` had correctly installed the ENTITY
+    // handler. Two of the three surfaces agreed and the loudest one did not.
+    const regionMode =
       (state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay") &&
-      (state.regionSeeds.length > 0 || pickModeActive)
-    ) {
+      state.pocketBoundaryMode === "regions";
+    if (regionMode && (state.regionSeeds.length > 0 || pickModeActive)) {
       renderRegionList();
       return;
     }
@@ -456,6 +471,87 @@ export function buildGeometrySection(
       entityList.appendChild(mt);
       return;
     }
+
+    // --- what this toolpath actually cuts -----------------------------------
+    //
+    // The picked shapes, not the document. This list used to be every valid
+    // entity in the drawing, as checkboxes, grouped by layer — so a 200-entity
+    // design produced a 200-row list inside a dialog body 727px tall, and the
+    // three or four rows that were ticked had to be hunted for among them. The
+    // area rows in region mode already worked the other way round and read far
+    // better: say what is in the toolpath, and offer a way to add more.
+    //
+    // The full list is still reachable below, because picking by checkbox is
+    // genuinely better for a shape the canvas makes hard to hit.
+    const pickedRow = (id: string, set: Set<string>, kind: "boundary" | "island") => {
+      const ent = doc.entities.find((x) => x.id === id);
+      const row = document.createElement("div");
+      row.className = `tp-entity-row tp-picked-row${ent ? "" : " tp-entity-disabled"}`;
+
+      const desc = document.createElement("div");
+      desc.style.flex = "1";
+      // A picked entity the document no longer has is not a crash, it is a
+      // stale reference — say so rather than rendering a blank row.
+      desc.textContent = ent ? describeEntity(ent, doc.displayUnit) : "Shape no longer in drawing";
+      if (!ent) desc.style.opacity = "0.45";
+      if (kind === "island") {
+        const tag = document.createElement("span");
+        tag.className = "tp-island-tag";
+        tag.textContent = "island";
+        tag.title = "Left standing — the toolpath clears around this shape.";
+        desc.appendChild(tag);
+      }
+
+      // Hovering a row lights the shape on the canvas, the same affordance the
+      // area rows have.
+      row.addEventListener("mouseenter", () => {
+        doc.toolpathHighlightIds = new Set([id]);
+        doc.emitViewChange();
+      });
+      row.addEventListener("mouseleave", () => {
+        doc.toolpathHighlightIds = new Set([...state.entityIds, ...state.islandIds]);
+        doc.emitViewChange();
+      });
+
+      const rm = document.createElement("button");
+      rm.className = "btn";
+      rm.style.cssText = "padding:2px 8px;font-size:10px;";
+      rm.textContent = "✕";
+      rm.title = "Remove this shape from the toolpath";
+      rm.addEventListener("click", () => {
+        set.delete(id);
+        if (ent) ent.selected = false;
+        renderEntities();
+      });
+
+      row.append(desc, rm);
+      return row;
+    };
+
+    const picked = [...state.entityIds];
+    const islands = [...state.islandIds];
+
+    const summary = document.createElement("div");
+    summary.className = "tp-picked-summary";
+    summary.dataset.testid = "geometry-summary";
+    const shapes = `${picked.length} shape${picked.length === 1 ? "" : "s"}`;
+    summary.textContent =
+      islands.length > 0
+        ? `${shapes}, ${islands.length} island${islands.length === 1 ? "" : "s"}`
+        : shapes;
+    if (picked.length === 0) {
+      summary.textContent = pickModeActive
+        ? "Nothing picked yet — click a shape on the canvas"
+        : "Nothing picked yet — press Pick, then click a shape on the canvas";
+      summary.classList.add("tp-entity-empty");
+    }
+    entityList.appendChild(summary);
+
+    for (const id of picked) entityList.appendChild(pickedRow(id, state.entityIds, "boundary"));
+    // Islands had NO user interface at all: `renderSection` was only ever called
+    // for "boundary", so an op loaded from a file with islands showed them
+    // nowhere while Apply faithfully wrote them back. Shown here, and removable.
+    for (const id of islands) entityList.appendChild(pickedRow(id, state.islandIds, "island"));
 
     // Build entity → group reverse map
     const entityGroupMap = new Map<string, GroupDef>();
@@ -499,7 +595,7 @@ export function buildGeometrySection(
       });
 
       const desc = document.createElement("span");
-      desc.textContent = describeEntity(e, doc);
+      desc.textContent = describeEntity(e, doc.displayUnit);
       if (inOther) {
         desc.style.opacity = "0.45";
         desc.title = section === "boundary" ? "Assigned to Islands" : "Assigned to Boundary";
@@ -707,9 +803,45 @@ export function buildGeometrySection(
       return el;
     };
 
+    // The whole-document list, behind a disclosure.
+    //
+    // Kept, rather than deleted, because the canvas is not always the better
+    // pointer: a shape under another shape, a hairline, or a run of identical
+    // parts is genuinely easier to tick off a list. It is no longer what the
+    // section OPENS on, which was the complaint.
+    //
+    // The open/closed state lives outside `renderEntities` so that picking a
+    // shape — which re-renders this whole subtree — does not fold the list up
+    // again under the cursor that is still using it.
+    const all = document.createElement("div");
+    all.className = "tp-all-geometry";
+    const allToggle = document.createElement("button");
+    allToggle.type = "button";
+    allToggle.className = "tp-disclosure";
+    allToggle.dataset.testid = "show-all-geometry";
     const list = makeSectionList();
-    entityList.appendChild(list);
+    const applyAll = () => {
+      // `style.display`, not the `hidden` attribute: `.tp-entity-list` sets
+      // `display: flex`, and a class selector outranks the user-agent's
+      // `[hidden] { display: none }` — so the list rendered in full while
+      // `list.hidden` reported true, which is a confusing thing to debug.
+      list.style.display = showAllGeometry ? "" : "none";
+      allToggle.textContent = showAllGeometry
+        ? "Hide the full list ▴"
+        : `Show all ${ents.length} shape${ents.length === 1 ? "" : "s"} in the drawing ▾`;
+    };
+    // Nothing to disclose when every shape in the drawing is already in the
+    // toolpath — the chips above can remove them, so the list would only repeat
+    // what is already on screen.
+    all.style.display = ents.every((e) => state.entityIds.has(e.id)) ? "none" : "";
+    allToggle.addEventListener("click", () => {
+      showAllGeometry = !showAllGeometry;
+      applyAll();
+    });
+    all.append(allToggle, list);
+    entityList.appendChild(all);
     renderSection("boundary", list);
+    applyAll();
     list.scrollTop = prevListScroll;
     if (dialogBody) dialogBody.scrollTop = prevBodyScroll;
   };
