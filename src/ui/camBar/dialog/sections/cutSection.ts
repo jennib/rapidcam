@@ -597,24 +597,33 @@ export function buildCutSection(
   const reliefGammaRow = dField("Tone curve (gamma, 1 = linear)", reliefGammaInp);
   cutSec.appendChild(reliefGammaRow);
 
-  // Background threshold: a photo's "white" is rarely pure white, so below this
-  // greyscale value a dot is background — left at the surface instead of air-cut.
-  const reliefWhiteInp = document.createElement("input");
-  reliefWhiteInp.type = "number";
-  reliefWhiteInp.className = "dim";
-  reliefWhiteInp.step = "any";
-  reliefWhiteInp.min = "0.01";
-  reliefWhiteInp.max = "1";
-  reliefWhiteInp.value = String(state.reliefWhiteThreshold);
-  reliefWhiteInp.title =
-    "Background threshold (0..1). A dot at or above this greyscale is background and is left at the surface rather than cut. Lower it when the photo's backdrop is grey rather than white. Ignored on an STL heightfield.";
-  reliefWhiteInp.addEventListener("change", () => {
-    const v = parseFloat(reliefWhiteInp.value);
-    if (Number.isFinite(v)) state.reliefWhiteThreshold = Math.min(1, Math.max(0.01, v));
-  });
+  // Background threshold: a photo's "white" is rarely pure white, so a dot AT OR
+  // ABOVE this greyscale value is background — left at the surface instead of
+  // air-cut. The direction is load-bearing and has been written down backwards
+  // twice (here and in the relief help); `rasterEngrave` blanks `g >=
+  // whiteThreshold`.
+  // A `paramRow`, not a bare input, so the value can be driven by a formula and
+  // so the clamp is the SAME one a bound expression gets — `paramRow` commits
+  // through `clampOpParam`, and this row used to carry its own inline
+  // `Math.min(1, Math.max(0.01, v))` that nothing else in the app shared.
+  const reliefWhiteRowH = paramRow(
+    doc,
+    state,
+    "reliefWhiteThreshold",
+    "Background threshold (0–1)",
+    () => state.reliefWhiteThreshold,
+    (v) => {
+      state.reliefWhiteThreshold = v;
+    },
+    undefined,
+    {
+      title:
+        "Background threshold (0..1). A dot at or above this greyscale is background and is left at the surface rather than cut. Lower it when the photo's backdrop is grey rather than white. Ignored on an STL heightfield.",
+    },
+  );
   // Held, not appended anonymously: `updateReliefVisibility` can only hide a row
   // something still points at, and this one used to be offered on every op type.
-  const reliefWhiteRow = dField("Background threshold (0–1)", reliefWhiteInp);
+  const reliefWhiteRow = reliefWhiteRowH.el;
   cutSec.appendChild(reliefWhiteRow);
 
   // Carve boundary: restrict the raster to inside chosen closed loops. This is
@@ -675,18 +684,25 @@ export function buildCutSection(
   }
   cutSec.appendChild(boundaryBox);
 
-  const reliefBoundOffInp = document.createElement("input");
-  reliefBoundOffInp.type = "number";
-  reliefBoundOffInp.className = "dim";
-  reliefBoundOffInp.step = "any";
-  reliefBoundOffInp.value = String(state.reliefBoundaryOffset);
-  reliefBoundOffInp.title =
-    "Expand the carve boundary outward by this much (mm) so the tool's flank reaches the drawn edge. Positive = carve past the loop, negative = inset. 0 = none.";
-  reliefBoundOffInp.addEventListener("change", () => {
-    const v = parseFloat(reliefBoundOffInp.value);
-    if (Number.isFinite(v)) state.reliefBoundaryOffset = v;
-  });
-  const reliefBoundOffRow = dField("Boundary offset (mm, 0 = none)", reliefBoundOffInp);
+  // A length, so it takes the "len" conversion and reads in the document's
+  // display unit like every other millimetre field — the bare input did not, and
+  // showed millimetres to an inch-unit document.
+  const reliefBoundOffRowH = paramRow(
+    doc,
+    state,
+    "reliefBoundaryOffset",
+    `Boundary offset (${doc.displayUnit}, 0 = none)`,
+    () => state.reliefBoundaryOffset,
+    (v) => {
+      state.reliefBoundaryOffset = v;
+    },
+    "len",
+    {
+      title:
+        "Expand the carve boundary outward by this much so the tool's flank reaches the drawn edge. Positive = carve past the loop, negative = inset. 0 = none.",
+    },
+  );
+  const reliefBoundOffRow = reliefBoundOffRowH.el;
   cutSec.appendChild(reliefBoundOffRow);
 
   // Live cut-time estimate — a relief is a long job (often tens of minutes to

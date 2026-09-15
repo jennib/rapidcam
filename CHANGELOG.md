@@ -170,6 +170,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Both of a 3-D relief's optional region fields take a formula, and the
+  boundary offset reads in the document's unit.** `reliefWhiteThreshold` and
+  `reliefBoundaryOffset` were missing from the shared parameter table, so a
+  `paramExprs` entry naming either was dropped in silence — the operation kept
+  its plain number and said nothing — while `llms.txt` and the format guide both
+  promised an expression per numeric op field. Their dialog rows now carry the
+  same ƒx badge and clamp every other numeric field does, and the boundary
+  offset, previously a bare millimetre input, converts with the document (an inch
+  project showed it millimetres). The threshold clamps to 0.01..1, the range
+  `cam/types.ts` documents — safe to cap because an STL heightfield substitutes
+  its own `1.01` and never reads the field.
+
 - **A V-bit borrowed by a V-carve stayed loaded for the next toolpath.** A
   V-carve needs a V-bit — its slope comes from the bit's angle — so choosing one
   loads a V-bit for you. Nothing put your own bit back. Load a ¼" end mill, look

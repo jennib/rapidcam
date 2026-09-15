@@ -488,7 +488,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Set Depth to 0 for no floor at all — every stroke runs to its own natural point, however deep that is. A new V-Carve operation starts at 3mm, so wide shapes are already floored unless you change it.",
           "Which you want depends on the geometry: closely spaced lettering reaches its point well before 3mm and never notices the floor, while a wide open shape would carve far deeper than the stock without one. Check the 3D preview.",
           "The floor is cleared by the V-bit itself, on rings no closer together than the V-carve pitch — there is no separate flat-endmill clearance pass. Because the bit comes to a point, that leaves a small cusp between the rings, set by the pitch and the bit angle: a finer pitch or a wider bit leaves less of it. It is invisible at lettering sizes, but for a wide floor that has to be genuinely flat, add a Pocket operation with an end mill to clear it.",
-          "Start depth carves onto a floor an earlier toolpath already cleared, so lettering can sit in the bottom of a pocket without the bit cutting air on the way down.",
+          "Start depth carves onto a floor an earlier toolpath already cleared, so lettering can sit in the bottom of a pocket without the bit cutting air on the way down. It is one of the Cut section's less-used settings, so the toolpath dialog keeps it behind that section's Show N more link until you ask for it.",
         ],
       },
       {
@@ -585,8 +585,8 @@ export const HELP_TOPICS: HelpTopic[] = [
         tips: [
           "Tone curve (gamma, 1 = linear) reshapes how mid-greys map to depth, which is the main control over how a photograph reads once carved.",
           "Invert (carve the light areas) swaps which end of the range is cut — the difference between a relief and the mould that would cast it.",
-          "Background threshold (0–1) treats everything below a brightness as background to leave uncut, so a subject on a plain backdrop does not carve its own rectangle.",
-          "Carve boundary (optional) confines the carving to a shape you drew, with Boundary offset (mm, 0 = none) to inset or outset that edge.",
+          "Background threshold (0–1) treats every dot at or above that brightness as background to leave uncut, so a subject on a plain backdrop does not carve its own rectangle. Lower it when the backdrop is grey rather than white.",
+          "Carve boundary (optional) confines the carving to a shape you drew, with Boundary offset to inset or outset that edge — positive carves past the loop, negative insets it, 0 leaves it alone.",
         ],
       },
       {

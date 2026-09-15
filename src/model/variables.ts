@@ -347,6 +347,22 @@ const OP_PARAMS: Record<string, OpParamSpec> = {
   laserPasses: flat("laserPasses", intAtLeast(1)),
   kerfWidth: flat("kerfWidth", atLeast(0)),
   laserFillSpacing: flat("laserFillSpacing", atLeast(0.01)),
+  // Mill relief. Both were plain inputs for a while and so bindable from
+  // neither a formula nor a file, while `llms.txt` and the format guide both
+  // promised "an expression per numeric op field". The ranges are the ones the
+  // field's own doc in cam/types.ts states.
+  //
+  // The threshold is safe to floor and cap because an STL HEIGHTFIELD never
+  // reads it: `reliefEncodingFor` substitutes HEIGHTFIELD_WHITE_THRESHOLD
+  // (1.01, deliberately above 1 so nothing is ever blanked) for the encoded
+  // path. Were that not so, capping at 1 here would re-enable blanking on the
+  // top 4% of a model's height range — 1 mm off a 25 mm model, silently.
+  reliefWhiteThreshold: flat("reliefWhiteThreshold", within(0.01, 1)),
+  // Signed on purpose: positive carves past the loop, negative insets it. No
+  // bound to impose — the useful magnitude is a tool radius, and the field is
+  // ignored outright without `reliefBoundaryIds`.
+  reliefBoundaryOffset: flat("reliefBoundaryOffset", (v) => v),
+
   laserOverscan: flat("laserOverscan", atLeast(0)),
   rasterLineInterval: flat("rasterLineInterval", atLeast(0.01)),
   rasterDotPitch: flat("rasterDotPitch", atLeast(0)),

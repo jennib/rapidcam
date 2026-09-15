@@ -177,7 +177,10 @@ describe("Help Content & Dialog", () => {
       "Invert (carve the light areas)",
       "Background threshold (0\u20131)",
       "Carve boundary (optional)",
-      "Boundary offset (mm, 0 = none)",
+      // No unit in the name: the row label carries the DOCUMENT's display unit
+      // ("Boundary offset (in, 0 = none)" in an inch project), so a help string
+      // naming millimetres would be wrong half the time and unfindable here.
+      "Boundary offset",
       "V-carve halftone (photo as V-grooves)",
       "Finish allowance",
     ]) {
@@ -274,6 +277,79 @@ describe("Help content stays true to the app", () => {
       src.includes(`>${(claim as RegExpMatchArray)[1]}<`),
       `help tells the user to pick "${(claim as RegExpMatchArray)[1]}", which is not an option in the dialog`,
     ).toBe(true);
+  });
+
+  /**
+   * The help tells the reader Start depth is hidden until they expand the Cut
+   * section. That is a claim about the dialog, and a cheap one to check: if the
+   * row stops being advanced — or the disclosure is renamed — the sentence sends
+   * someone hunting for a control that is sitting in plain sight, or for a link
+   * that no longer says that.
+   */
+  it("only says Start depth is behind a disclosure while the row really is", () => {
+    expect(/Start depth/.test(plainText), "the Start depth help must exist to be checked").toBe(
+      true,
+    );
+    const claimsHidden = /Start depth[\s\S]{0,400}?Show N more/.test(plainText);
+    const src = readFileSync(
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        "..",
+        "src",
+        "ui",
+        "camBar",
+        "dialog",
+        "sections",
+        "cutSection.ts",
+      ),
+      "utf8",
+    );
+    // `markAdvanced(startRow.el)` is what puts it behind the section's link.
+    const rowIsAdvanced = /markAdvanced\(startRow\.el\)/.test(src);
+    expect(
+      claimsHidden,
+      rowIsAdvanced
+        ? "Start depth IS an advanced row, so the help should say where to find it"
+        : "Start depth is NOT an advanced row any more — the help still says it is hidden",
+    ).toBe(rowIsAdvanced);
+    // The link is built as `Show ${n} more ▾` in dialogDom.ts, never the literal
+    // "Show more" — so the sentence is pinned to the label the app really builds.
+    const dom = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "..", "src", "ui", "camBar", "dialog", "dialogDom.ts"),
+      "utf8",
+    );
+    expect(dom, 'the help names a "Show N more" link the dialog no longer builds').toMatch(
+      /`Show \$\{n\} more/,
+    );
+  });
+
+  /**
+   * The relief help states which side of the Background threshold counts as
+   * background. It said "below" while `rasterEngrave` blanks a dot AT OR ABOVE
+   * the threshold (`g >= whiteThreshold`, three call sites), and the row's own
+   * tooltip, `cam/types.ts`, the schema and the authoring guide all say at/above
+   * — so following the help set the threshold the wrong way and blanked the
+   * subject instead of the backdrop. Pinned to the code, not a remembered rule.
+   */
+  it("says the background threshold the same way round the code implements it", () => {
+    const tip = plainText.match(/Background threshold \(0\u20131\)([^"]*)/);
+    expect(tip, "the Background threshold tip must exist to be checked").toBeTruthy();
+    const sentence = (tip as RegExpMatchArray)[1];
+    expect(sentence, "the relief help must say which side of the threshold is background").toMatch(
+      /at or above/,
+    );
+    expect(sentence, 'the help states the inverted rule ("below ... background")').not.toMatch(
+      /\bbelow\b/,
+    );
+    const eng = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "..", "src", "cam", "rasterEngrave.ts"),
+      "utf8",
+    );
+    // The comparison's direction is the load-bearing fact; the sentence above
+    // must move with it.
+    expect(eng, "rasterEngrave must still blank the background at/above the threshold").toMatch(
+      /g >= whiteThreshold/,
+    );
   });
 
   it("only promises picking inside live text if a text counter really resolves", async () => {
