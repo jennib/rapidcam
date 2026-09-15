@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { CAMOperation } from "../src/cam/types";
 import { registerEmbeddedImage } from "../src/core/imageManager";
 import { CADDocument } from "../src/model/document";
@@ -93,10 +93,21 @@ function reliefDoc(): CADDocument {
   return doc;
 }
 
+/**
+ * Mount the panel, and remember to stop it.
+ *
+ * The panel schedules two debounced timers the moment it renders — the run-time
+ * estimates and the canvas backplots. Left running, they fire after the test
+ * ends, into an environment vitest has already torn down: their `console.warn`
+ * for "no Worker here" then goes down an RPC channel that is closing, and the
+ * whole run fails with every test passed. That is exactly how CI failed this
+ * file while it was green locally.
+ */
+const mounted: CamBar[] = [];
 function mount(doc: CADDocument): HTMLElement {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new CamBar(host, doc);
+  mounted.push(new CamBar(host, doc));
   return host;
 }
 
@@ -111,6 +122,10 @@ const titles = (el: HTMLElement) =>
 describe("the relief card carries what every other card carries", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
+  });
+
+  afterEach(() => {
+    for (const bar of mounted.splice(0)) bar.dispose();
   });
 
   test("its checkbox selects BOTH passes, because half a relief is not a job", () => {

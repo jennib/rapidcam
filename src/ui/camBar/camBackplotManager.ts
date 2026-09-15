@@ -60,6 +60,7 @@ export class CamBackplotManager {
   private timer: number | null = null;
   private running = false;
   private again = false;
+  private disposed = false;
 
   constructor(
     private doc: CADDocument,
@@ -68,12 +69,30 @@ export class CamBackplotManager {
   ) {}
 
   /**
+   * Stop the pending post and answer nothing further.
+   *
+   * A debounced timer outlives whatever scheduled it, and a post that lands
+   * after its panel is gone is not just wasted: it reaches for a document and a
+   * `window` that may no longer be there. CI found this the hard way — a unit
+   * test mounted the panel, ended, and the timer fired into a torn-down
+   * environment, whose `console.warn` went down an RPC channel that was already
+   * closing. Every test passed and the run still failed.
+   */
+  public dispose(): void {
+    this.disposed = true;
+    if (this.timer !== null) window.clearTimeout(this.timer);
+    this.timer = null;
+    this.cache.clear();
+  }
+
+  /**
    * Bring the canvas up to date: publish whatever is already cached, then post
    * anything missing on a debounce. Called from `CamBar.renderOps`, so it runs
    * on every document change — which is exactly when an op's path can have
    * moved.
    */
   public refresh(): void {
+    if (this.disposed) return;
     this.publish();
     if (this.pending().length === 0) return;
     if (this.timer !== null) window.clearTimeout(this.timer);
@@ -156,6 +175,7 @@ export class CamBackplotManager {
    */
   private async run(): Promise<void> {
     this.timer = null;
+    if (this.disposed) return;
     // One batch at a time — the worker runs its queue serially, so a second
     // concurrent request also sits in front of the user's next export.
     if (this.running) {
@@ -203,7 +223,7 @@ export class CamBackplotManager {
       console.warn("toolpath backplot failed", err);
     } finally {
       this.running = false;
-      if (this.again) {
+      if (this.again && !this.disposed) {
         this.again = false;
         this.refresh();
       }

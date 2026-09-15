@@ -75,12 +75,21 @@ export class OpEstimateManager {
   private opEstTimer: number | null = null;
   private opEstRunning = false;
   private opEstAgain = false;
+  private disposed = false;
 
   constructor(
     private doc: CADDocument,
     private getGcodeOpts: () => GCodeOptions,
     private estimateFn: EstimateFn = estimateOpsInWorker,
   ) {}
+
+  /** Stop the pending estimate. See `CamBackplotManager.dispose` for why. */
+  public dispose(): void {
+    this.disposed = true;
+    if (this.opEstTimer !== null) window.clearTimeout(this.opEstTimer);
+    this.opEstTimer = null;
+    this.opEstEls.clear();
+  }
 
   public registerElement(opId: string, el: HTMLElement): void {
     this.opEstEls.set(opId, el);
@@ -111,6 +120,7 @@ export class OpEstimateManager {
    * document changes coalesces into one worker round-trip.
    */
   public scheduleOpEstimates(): void {
+    if (this.disposed) return;
     const pending = this.doc.operations.some(
       (op) => this.opEstEls.has(op.id) && !this.opTimeCache.has(this.opTimeKey(op)),
     );
@@ -134,6 +144,7 @@ export class OpEstimateManager {
    */
   private async runOpEstimates(): Promise<void> {
     this.opEstTimer = null;
+    if (this.disposed) return;
     // One batch at a time. Without this a schedule arriving mid-flight opened a
     // second concurrent request, and the worker runs its queue serially — so the
     // duplicates also sit in front of the user's next export.
@@ -175,7 +186,7 @@ export class OpEstimateManager {
       console.warn("op run-time estimate failed", err);
     } finally {
       this.opEstRunning = false;
-      if (this.opEstAgain) {
+      if (this.opEstAgain && !this.disposed) {
         this.opEstAgain = false;
         this.scheduleOpEstimates();
       }

@@ -510,6 +510,19 @@ export class CamBar {
     });
   }
 
+  /**
+   * Stop the panel's background work.
+   *
+   * The panel owns two debounced timers — the per-op run-time estimates and the
+   * canvas backplots — and both outlive the call that scheduled them. Anything
+   * that drops the panel has to stop them, or they fire against a document and
+   * a `window` that are no longer there.
+   */
+  public dispose(): void {
+    this.estimateManager.dispose();
+    this.backplotManager.dispose();
+  }
+
   private toggleCollapse(): void {
     this.isCollapsed = !this.isCollapsed;
     this.host.classList.toggle("collapsed", this.isCollapsed);
