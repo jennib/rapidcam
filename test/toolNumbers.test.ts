@@ -232,9 +232,14 @@ function loadFromLibrary(dialog: HTMLElement, name: string): void {
   ) as HTMLButtonElement | undefined;
   if (!loadBtn) throw new Error("no 'Load from Library' button");
   loadBtn.click();
-  const row = [...dialog.querySelectorAll("div")].find(
-    (d) => d.children.length === 3 && d.textContent?.includes(name),
-  ) as HTMLElement | undefined;
+  // By class, not by shape. This used to look for "a div with exactly three
+  // children containing the name", which matched the Tool SECTION the moment it
+  // grew a third child, and clicking that toggles the section rather than
+  // loading anything — three tests failed on a change that had nothing to do
+  // with tool numbers.
+  const row = [...dialog.querySelectorAll<HTMLElement>(".tp-lib-row")].find((d) =>
+    d.textContent?.includes(name),
+  );
   if (!row) throw new Error(`no library row for "${name}"`);
   row.click();
 }

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, FINISH_FIELD, openDoc, test } from "./appFixture";
+import { expect, FINISH_FIELD, openDoc, revealAllToolpathFields, test } from "./appFixture";
 
 /**
  * The `profile-collision` lint (#162), driven through the real app.
@@ -35,6 +35,8 @@ test("an outside profile too close to its neighbour is refused at pre-flight", a
 
   await page.locator("button.cam-add-btn", { hasText: "Add Toolpath" }).click();
   const dlg = page.locator(".tp-dialog");
+  // Diameter lives in the Tool section, which now starts collapsed.
+  await revealAllToolpathFields(dlg);
   await dlg.locator('[data-testid="op-type-select"]').selectOption("profile-outside");
   await dlg
     .locator(FINISH_FIELD)

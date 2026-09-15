@@ -16,7 +16,6 @@ export interface ReliefRoughSectionController {
 export function buildReliefRoughSection(
   doc: CADDocument,
   state: OpState,
-  isNew: boolean,
 ): ReliefRoughSectionController {
   const sec = dSection("Roughing");
   // Marks the whole stage so a lookup can say which half of the dialog it means.
@@ -41,7 +40,7 @@ export function buildReliefRoughSection(
 
   if (rr) {
     body.appendChild(
-      buildToolSection(doc, rr, roughEvents, isNew, "Roughing Tool", "rough-tool-type-select"),
+      buildToolSection(doc, rr, roughEvents, "Roughing Tool", "rough-tool-type-select"),
     );
     body.appendChild(
       paramRow(

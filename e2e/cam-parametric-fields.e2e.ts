@@ -15,7 +15,7 @@
  *    silently did not work. SettingsBar now runs the same path a variable edit
  *    does (which also regenerates features sized to the material).
  */
-import { FINISH_FIELD, expect, openDoc, test } from "./appFixture";
+import { FINISH_FIELD, expect, openDoc, revealAllToolpathFields, test } from "./appFixture";
 import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
 import { serializeDoc } from "../src/io/fileio";
@@ -66,6 +66,8 @@ test("a CAM field clamps identically whether typed or driven, and tracks the sto
   await page.locator("button.cam-add-btn", { hasText: "+ Add Toolpath" }).click();
   const dialog = page.locator(".tp-dialog");
   await expect(dialog).toBeVisible();
+  // Start depth, below, is an advanced row.
+  await revealAllToolpathFields(dialog);
 
   // --- The shared clamp table, through the real input ---------------------
   await page.locator('[data-testid="op-type-select"]').selectOption("pocket");

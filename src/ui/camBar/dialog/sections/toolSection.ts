@@ -9,13 +9,12 @@ import { toast } from "../../../toast";
 import type { ToolState, OpDialogEvents } from "../opDialogState";
 import { dSection, dField, paramRow } from "../dialogDom";
 import { CAM_TERMS } from "../../../../cam/camTerms";
-import { type Unit, formatNativeLength } from "../../../../core/units";
+import { type Unit, formatFeed, formatNativeLength } from "../../../../core/units";
 
 export function buildToolSection(
   doc: CADDocument,
   state: ToolState,
   events: OpDialogEvents,
-  isNew: boolean,
   title = "Tool",
   /**
    * Test handle for this section's tool-type select. A 3-D Relief job builds this
@@ -71,16 +70,52 @@ export function buildToolSection(
     refreshLabelFns.push(apply);
   };
 
-  let toolExpanded = isNew;
+  /**
+   * What the collapsed section says instead of nothing.
+   *
+   * The seven rows below describe a cutter that, for most jobs, was decided the
+   * moment a library tool was picked — they are a readout, not seven questions.
+   * Collapsed they were previously invisible, so the only way to check which bit
+   * an op would run was to expand and read seven numbers; the summary is the
+   * same answer in one line, and it is why the section can now start collapsed
+   * on a NEW op too rather than only when editing an existing one.
+   */
+  const toolSummary = document.createElement("div");
+  toolSummary.className = "tp-tool-summary";
+  toolSummary.dataset.testid = "tool-summary";
+
+  const describeTool = (): string => {
+    const u = toolUnit();
+    // `formatNativeLength` already carries its unit; `formatFeed` does not, which
+    // is why only the feed appends one here.
+    const parts = [TOOL_TYPE_LABELS[state.toolType], `⌀${formatNativeLength(state.diameter, u)}`];
+    if (state.toolType === "v-bit" || state.toolType === "tapered-ball-nose") {
+      parts.push(`${state.vAngle}°`);
+    }
+    parts.push(`T${state.toolNumber}`);
+    parts.push(`${state.spindleSpeed} rpm`);
+    parts.push(`${formatFeed(state.feedrate, u)} ${u}/min`);
+    return parts.join(" · ");
+  };
+
+  let toolExpanded = false;
   const applyToolCollapse = () => {
     toolContent.style.display = toolExpanded ? "" : "none";
+    toolSummary.style.display = toolExpanded ? "none" : "";
     toolArrow.textContent = toolExpanded ? "▲" : "▼";
+    // Rebuilt on the way back to collapsed rather than on every keystroke: the
+    // library picker and all seven fields live inside `toolContent`, so the only
+    // way to change any of them is to expand first.
+    if (!toolExpanded) {
+      toolSummary.textContent = describeTool();
+      toolSummary.title = "Click the section title to change the tool";
+    }
   };
   toolSectionTitle.addEventListener("click", () => {
     toolExpanded = !toolExpanded;
     applyToolCollapse();
   });
-  applyToolCollapse();
+  toolSec.appendChild(toolSummary);
 
   // --- library row ---
   const libRow = document.createElement("div");
@@ -115,6 +150,13 @@ export function buildToolSection(
     }
     for (const t of tools) {
       const row = document.createElement("div");
+      // A real handle rather than a shape. Tests used to find these rows by
+      // "a div with exactly three children" — and the Tool section itself
+      // acquired a third child (the collapsed summary), so the heuristic
+      // matched the SECTION first and clicked it, toggling the collapse instead
+      // of loading a tool. A structural guess about a row is a guess about
+      // every ancestor of that row too.
+      row.className = "tp-lib-row";
       row.style.cssText =
         "display:flex;align-items:center;gap:6px;padding:5px 8px;cursor:pointer;" +
         "border-bottom:1px solid var(--border);font-size:11px;";
@@ -412,6 +454,10 @@ export function buildToolSection(
 
   updateToolTypeVisibility();
   updateUnitIndicator();
+  // Last, not beside its definition: the summary quotes the diameter, feed and
+  // tool number, and those rows are seeded above. Called earlier it would render
+  // the state as it stood before `applyToolDef`/`updateUnitIndicator` had run.
+  applyToolCollapse();
   toolTypeSelect.addEventListener("change", () => {
     fork();
     state.toolType = toolTypeSelect.value as ToolType;

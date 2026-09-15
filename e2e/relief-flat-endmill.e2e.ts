@@ -11,7 +11,7 @@
  * Found by driving the app and reading the screenshot. This is that drive, kept.
  */
 import type { Page } from "@playwright/test";
-import { APP_URL, expect, test, waitForApp } from "./appFixture";
+import { APP_URL, expect, revealAllToolpathFields, test, waitForApp } from "./appFixture";
 import { binarySTL, overhangBlock } from "../test/stlFixtures";
 
 async function reliefDialog(page: Page) {
@@ -45,6 +45,8 @@ async function reliefDialog(page: Page) {
   });
   const dialog = page.locator(".tp-dialog");
   await expect(dialog).toBeVisible();
+  // Tool Type is in the Tool section, which now starts collapsed.
+  await revealAllToolpathFields(dialog);
   return dialog;
 }
 

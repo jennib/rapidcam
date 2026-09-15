@@ -11,7 +11,7 @@
  * at exactly the moment a user selected V-Carve.
  */
 import { readFileSync } from "node:fs";
-import { expect, FINISH_FIELD, openDoc, test } from "./appFixture";
+import { expect, FINISH_FIELD, openDoc, revealAllToolpathFields, test } from "./appFixture";
 
 const rcam = readFileSync("e2e/fixtures/start-depth.rcam", "utf8");
 /** ids as serializeDoc wrote them — see the fixture. */
@@ -54,6 +54,9 @@ test("a v-carve started on a pocket floor cuts into it", async ({ page }) => {
   await select(INNER);
   await page.locator("button.cam-add-btn", { hasText: "Add Toolpath" }).click();
   dlg = pageDialog(page);
+  // Start depth is an advanced row; the Tool fields sit in the collapsed
+  // Tool section. Both are hidden in the dialog's short form.
+  await revealAllToolpathFields(dlg);
   await dlg.locator('[data-testid="op-type-select"]').selectOption("vcarve");
   // A v-carve relabels this row: the field is the carve's FLOOR, not its depth.
   await fieldIn(dlg, /^Flat depth \(mm/).fill("-6");

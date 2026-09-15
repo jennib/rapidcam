@@ -7,7 +7,7 @@
  * dialog at all. What has to hold in the app is that typing a surface finish
  * lands a stepover in the DOCUMENT — the field that is actually persisted.
  */
-import { FINISH_FIELD, test, expect, openDoc } from "./appFixture";
+import { FINISH_FIELD, test, expect, openDoc, revealAllToolpathFields } from "./appFixture";
 
 /** A height map (`zRangeMM` present), which is what a relief finish targets. */
 function reliefDoc(): string {
@@ -59,6 +59,9 @@ async function openToolpathDialog(page: import("@playwright/test").Page): Promis
     (document.querySelector(".cam-add-btn") as HTMLElement | null)?.click();
   });
   await expect(page.locator(".tp-dialog")).toBeVisible();
+  // Tool Type and the relief cut rows sit behind the short form's two
+  // disclosures — the collapsed Tool section and the per-section "Show N more".
+  await revealAllToolpathFields(page.locator(".tp-dialog"));
 }
 
 const fieldRow = (page: import("@playwright/test").Page, label: string) =>

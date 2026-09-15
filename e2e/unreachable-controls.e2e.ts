@@ -20,7 +20,7 @@
  * The app measured clean in every scene below at the time of writing, so a
  * failure here is a new defect, not a pre-existing backlog item.
  */
-import { test, expect, openDoc, waitForApp, APP_URL } from "./appFixture";
+import { test, expect, openDoc, waitForApp, revealAllToolpathFields, APP_URL } from "./appFixture";
 import type { Page } from "@playwright/test";
 import { CADDocument } from "../src/model/document";
 import { LineEntity, RectEntity } from "../src/model/entities";
@@ -258,6 +258,10 @@ test("the Add Toolpath dialog fits its controls too", async ({ page }) => {
   });
 
   await expect(page.locator(".tp-dialog")).toBeVisible();
+  // Sweep the LONG form: the short form hides the advanced rows and collapses
+  // the Tool section, so sweeping it would skip most of the controls this test
+  // exists to measure.
+  await revealAllToolpathFields(page.locator(".tp-dialog"));
   expect(await unreachableControls(page)).toEqual([]);
 });
 
@@ -284,6 +288,8 @@ test("the Add Toolpath dialog fits the tapered ball-nose's extra tip field", asy
   });
 
   await expect(page.locator(".tp-dialog")).toBeVisible();
+  // The Tool section starts collapsed; its type select cannot be driven shut.
+  await revealAllToolpathFields(page.locator(".tp-dialog"));
   // The tapered tool reveals the V-angle and Ball-Tip rows — the one case the
   // default end-mill dialog never renders, and the one only a real layout sweep
   // (not a querySelector) can check.

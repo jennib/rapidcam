@@ -23,7 +23,7 @@
  * `consent-clickthrough.e2e.ts` deliberately exercises the banner and must keep
  * using the plain `test` from @playwright/test.
  */
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { buildOpenUrl } from "../cli/open";
 import { ORIGIN_ENTITY_ID } from "../src/model/document";
 import { StorageKeys } from "../src/core/storageKeys";
@@ -104,6 +104,77 @@ export async function waitForApp(page: Page): Promise<void> {
  * *the row the user is looking at* — rather than a DOM position.
  */
 export const FINISH_FIELD = '.tp-field:visible:not([data-stage="rough"] *)';
+
+/**
+ * Put the toolpath dialog into its long form: every section's advanced rows
+ * shown, and the Tool section expanded.
+ *
+ * The dialog opens in a SHORT form — rows marked `data-adv` sit behind their
+ * own section's "Show N more" link, and the seven tool rows behind the collapsed
+ * Tool section, which is why nine of the ten op types no longer scroll. Both
+ * hide real, working fields, and `FINISH_FIELD` matches only `:visible` rows, so
+ * a spec that asserts on Start depth, Feed or Diameter finds nothing at all and
+ * fails with a timeout that says nothing about why.
+ *
+ * Call this in any spec that drives a field the short form hides. It is
+ * deliberately NOT folded into the dialog-opening helper: a spec that works on
+ * the fields the short form shows should keep exercising the short form, since
+ * that is what a user meets.
+ *
+ * Each link's state is sticky in localStorage, so this reads the label before
+ * clicking rather than toggling blind — a second call in the same browser
+ * context would otherwise close what the first opened. A link is only present
+ * when the current op type HAS advanced rows, so finding none is a valid state,
+ * not a failure.
+ */
+export async function revealAllToolpathFields(dialog: Locator): Promise<void> {
+  // `dispatchEvent`, not `click`, throughout this helper.
+  //
+  // Some specs drive the app entirely from `page.evaluate` and never dismiss the
+  // welcome overlay — a `<dialog open>` in the TOP LAYER, which intercepts every
+  // real pointer event no matter what is underneath it. Those specs sweep the
+  // toolpath dialog's layout perfectly happily (layout is computed regardless of
+  // stacking) but cannot receive a hit-tested click.
+  //
+  // Nothing is lost by bypassing the hit test here: this helper exists to put
+  // the dialog into its long form, and whether a control can actually be
+  // reached is `unreachable-controls.e2e.ts`'s own subject, asserted by its
+  // layout sweep rather than by this.
+  const links = dialog.locator(".tp-disclosure:visible");
+  for (let i = 0; i < (await links.count()); i++) {
+    const link = links.nth(i);
+    if (/more/.test((await link.textContent()) ?? "")) await link.dispatchEvent("click");
+  }
+  // Expand EVERY collapsed tool section, not just the first. A 3-D Relief
+  // dialog carries two — the finish tool and the Roughing Tool — and they
+  // collapse independently, so a single click leaves half the tool fields
+  // hidden while the assertion that they are gone matches the other section's
+  // summary and never passes.
+  //
+  // Each summary is present exactly when its section is collapsed, so it is
+  // both the thing to click past and the signal that the click worked. Bounded
+  // rather than `while`, so a summary that refuses to go fails as an assertion
+  // instead of hanging the spec.
+  // Indexed over a fixed set, NOT chained off `.first()`. Playwright locators
+  // are lazy: `visibleSummaries.first().locator("..")` re-resolves AFTER the
+  // click that hid the first one, so it then points at the OTHER tool section
+  // and the assertion waits forever on a summary nothing collapsed. The set of
+  // sections does not change when one expands, so nth(i) is stable.
+  // `:has(> …)`, a DIRECT child. A 3-D Relief nests its Roughing Tool section
+  // inside the Roughing section, so a descendant `:has()` matches the outer
+  // Roughing section too — and clicking THAT title collapses nothing, because
+  // only a tool section has a collapse handler. The click then succeeds, the
+  // summary stays visible, and the failure points at the wrong element.
+  const toolSections = dialog.locator(".tp-dialog-section:has(> [data-testid='tool-summary'])");
+  const count = await toolSections.count();
+  for (let i = 0; i < count; i++) {
+    const section = toolSections.nth(i);
+    const summary = section.locator("[data-testid='tool-summary']");
+    if (!(await summary.isVisible())) continue;
+    await section.locator(".tp-dialog-section-title").first().dispatchEvent("click");
+    await expect(summary).toBeHidden();
+  }
+}
 
 /**
  * Open the 3-D preview and wait for it to have actually rendered once.

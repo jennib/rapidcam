@@ -21,6 +21,7 @@ import {
 import { registerModal } from "../../modal";
 import { toast } from "../../toast";
 import { opTypeDiagram } from "../opTypeDiagram";
+import { buildOpTypePicker } from "./opTypePicker";
 import { blurbFor, labelFor, OP_TYPE_BY_COMBO, opTypesFor } from "../opTypeInfo";
 import { buildDialogShell, dField } from "./dialogDom";
 import { createInitialOpState, OpDialogEvents, type OpState } from "./opDialogState";
@@ -86,27 +87,34 @@ export function openOpDialog(options: OpDialogOptions): void {
   body.appendChild(dField("Name", nameInput));
 
   // Type
-  const typeSelect = document.createElement("select");
-  typeSelect.className = "unit";
-  // Nine selects in this dialog share `.unit`, so positional selectors are the
-  // only handle e2e had on this one. Named so it survives layout changes.
-  typeSelect.dataset.testid = "op-type-select";
-  const combos = opTypesFor(isLaser ? "laser" : "mill");
-  for (const info of combos) {
-    const o = document.createElement("option");
-    o.value = info.combo;
-    o.textContent = labelFor(info, isLaser ? "laser" : "mill");
-    // The blurb the picker shows as a card; here it is the option's tooltip, so
-    // the explanation is reachable from the dropdown too rather than only from
-    // the route that happens to open the picker.
-    const blurb = blurbFor(info, isLaser ? "laser" : "mill");
-    o.title = info.pairsWith ? `${blurb}
+  //
+  // A custom listbox rather than a `<select>`, so each type's cross-section can
+  // sit beside its name while you are still CHOOSING — see opTypePicker.ts for
+  // the two native routes that were measured and rejected, and why. A real
+  // `<select>` still backs it and still carries `data-testid="op-type-select"`,
+  // so every existing consumer and spec drives the same element as before.
+  const machine = isLaser ? "laser" : "mill";
+  const combos = opTypesFor(machine);
+  const typePicker = buildOpTypePicker({
+    testId: "op-type-select",
+    value: state.combo,
+    items: combos.map((info) => {
+      // The blurb explains what the type does; the pairing line says what it
+      // needs NEXT. Both reach the row as its tooltip, so the explanation is
+      // available without leaving the menu.
+      const blurb = blurbFor(info, machine);
+      return {
+        value: info.combo,
+        label: labelFor(info, machine),
+        title: info.pairsWith ? `${blurb}
 
-Pairs with ${info.pairsWith}` : blurb;
-    typeSelect.appendChild(o);
-  }
-  typeSelect.value = state.combo;
-  body.appendChild(dField("Type", typeSelect));
+Pairs with ${info.pairsWith}` : blurb,
+      };
+    }),
+  });
+  const typeSelect = typePicker.select;
+  body.appendChild(dField("Type", typePicker.root));
+
 
   // A caption for the type, because the type is the one field in this dialog you
   // cannot sanity-check by reading it back: every other row is a number you can
@@ -137,43 +145,50 @@ Pairs with ${info.pairsWith}` : blurb;
   };
   updateTypeHint();
 
-  // Tool section (collapsible — starts collapsed when editing an existing op).
+  // --- sections ---
+  //
+  // BUILD order and DOM order are deliberately separate below. The sections talk
+  // to each other through `events` at construction time — the geometry section
+  // emits a beam-layer refresh the laser section listens for — so reordering the
+  // constructor calls would change who is subscribed when. Build in the original
+  // order, append in the order the user decides things.
+
+  // Tool section (collapsible — starts collapsed, showing a one-line summary).
   // Hidden for a laser (no spindle/Z/tool-library concept); the laser section
   // below carries the feed instead.
-  const toolSec = buildToolSection(doc, state, events, isNew);
+  const toolSec = buildToolSection(doc, state, events);
   if (isLaser) toolSec.style.display = "none";
-  body.appendChild(toolSec);
 
-  // Cut Section
   const cut = buildCutSection(doc, state, events);
-  body.appendChild(cut.root);
-
   // V-carve inlay fit — the four numbers that make a plug seat in a pocket.
   const inlay = buildInlaySection(doc, state, events);
-  body.appendChild(inlay.root);
-
   // Roughing stage — a 3-D Relief's second tool + stepdown/stepover/allowance.
-  const rough = buildReliefRoughSection(doc, state, isNew);
-  body.appendChild(rough.root);
-
-  // Laser Section
+  const rough = buildReliefRoughSection(doc, state);
   const laser = buildLaserSection(doc, state, events);
   if (!isLaser) laser.root.style.display = "none";
-  body.appendChild(laser.root);
-
-  // Tabs Section
   const tabs = buildTabsSection(doc, state, events);
   if (isLaser) tabs.root.style.display = "none";
-  body.appendChild(tabs.root);
-
-  // Lead Section
   const lead = buildLeadSection(doc, state);
   if (isLaser) lead.root.style.display = "none";
+  const geom = buildGeometrySection(doc, state, events);
+
+  // Geometry FIRST, above the tool and the numbers.
+  //
+  // "What am I cutting" is the first thing decided and the only one with no
+  // usable default — every other section opens on a value that will post valid
+  // G-code, while an op with no geometry cuts nothing. It sat last, under ~15
+  // rows of feeds and depths, so on nine of the ten op types you had to scroll
+  // past every number in the dialog to reach the one question you actually came
+  // to answer. Fusion, Vectric and LightBurn all put the selection first.
+  body.appendChild(geom.root);
+  body.appendChild(toolSec);
+  body.appendChild(cut.root);
+  body.appendChild(inlay.root);
+  body.appendChild(rough.root);
+  body.appendChild(laser.root);
+  body.appendChild(tabs.root);
   body.appendChild(lead.root);
 
-  // Geometry Section
-  const geom = buildGeometrySection(doc, state, events);
-  body.appendChild(geom.root);
   const { renderEntities, startPickMode, stopPickMode, getPickActive } = geom;
   geomCleanup = geom.cleanup;
 
@@ -261,6 +276,7 @@ Pairs with ${info.pairsWith}` : blurb;
   // Footer
   const footer = document.createElement("div");
   footer.className = "tp-dialog-footer";
+
   const cancelBtn = document.createElement("button");
   cancelBtn.className = "btn";
   cancelBtn.textContent = "Cancel";

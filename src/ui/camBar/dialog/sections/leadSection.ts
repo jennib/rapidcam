@@ -4,7 +4,7 @@
 import type { CADDocument } from "../../../../model/document";
 import type { LeadType } from "../../../../cam/types";
 import type { OpState } from "../opDialogState";
-import { dSection, dField, paramRow } from "../dialogDom";
+import { attachDisclosure, dSection, dField, markAdvanced, paramRow } from "../dialogDom";
 
 export function buildLeadSection(
   doc: CADDocument,
@@ -40,7 +40,12 @@ export function buildLeadSection(
       state.leadInType = v;
     },
   );
-  leadSec.appendChild(dField("Lead-in", liSel));
+  // Every row here is advanced: both leads default to None, so on a default
+  // profile this section is four controls saying "off" twice. The section
+  // header stays visible with its own "Show 2 more" link rather than the
+  // section vanishing — someone looking for a lead-in can still find where it
+  // lives.
+  leadSec.appendChild(markAdvanced(dField("Lead-in", liSel)));
   const liLenRow = paramRow(
     doc,
     state,
@@ -52,7 +57,7 @@ export function buildLeadSection(
     },
     "len",
   );
-  leadSec.appendChild(liLenRow.el);
+  leadSec.appendChild(markAdvanced(liLenRow.el));
 
   const loSel = makeLeadSelect(
     () => state.leadOutType,
@@ -60,7 +65,7 @@ export function buildLeadSection(
       state.leadOutType = v;
     },
   );
-  leadSec.appendChild(dField("Lead-out", loSel));
+  leadSec.appendChild(markAdvanced(dField("Lead-out", loSel)));
   const loLenRow = paramRow(
     doc,
     state,
@@ -72,15 +77,17 @@ export function buildLeadSection(
     },
     "len",
   );
-  leadSec.appendChild(loLenRow.el);
+  leadSec.appendChild(markAdvanced(loLenRow.el));
 
   const update = () => {
     const isProfile = state.combo.startsWith("profile");
     leadSec.style.display = isProfile ? "" : "none";
     liLenRow.el.style.display = isProfile && state.leadInType !== "none" ? "" : "none";
     loLenRow.el.style.display = isProfile && state.leadOutType !== "none" ? "" : "none";
+    disclosure.refresh();
   };
 
+  const disclosure = attachDisclosure(leadSec, "lead");
   update();
   return { root: leadSec, update };
 }

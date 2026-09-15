@@ -21,7 +21,7 @@ import {
   SAVE_PRESET_TITLE,
 } from "../../../../cam/laserPresets";
 import type { OpState, OpDialogEvents } from "../opDialogState";
-import { dSection, dField, paramRow, feedU, beamLayer } from "../dialogDom";
+import { attachDisclosure, dSection, dField, markAdvanced, paramRow, feedU, beamLayer } from "../dialogDom";
 
 export function buildLaserSection(
   doc: CADDocument,
@@ -149,7 +149,9 @@ export function buildLaserSection(
   sec.appendChild(feed.el);
   sec.appendChild(power.el);
   sec.appendChild(passes.el);
-  sec.appendChild(kerf.el);
+  // Advanced: a kerf correction is a measured property of one machine on one
+  // material, not a per-job decision, and it defaults to 0 (= off).
+  sec.appendChild(markAdvanced(kerf.el));
 
   // Fill (area engrave)
   const fillChk = document.createElement("input");
@@ -181,7 +183,7 @@ export function buildLaserSection(
   );
   sec.appendChild(fillRow);
   sec.appendChild(fillSpacing.el);
-  sec.appendChild(overscan.el);
+  sec.appendChild(markAdvanced(overscan.el));
 
   // Raster engrave
   const rLine = paramRow(
@@ -274,7 +276,7 @@ export function buildLaserSection(
   const rInvRow = dField("Invert (engrave light areas)", invChk);
   sec.appendChild(rLine.el);
   sec.appendChild(rDot.el);
-  sec.appendChild(rMin.el);
+  sec.appendChild(markAdvanced(rMin.el));
   sec.appendChild(rDitherRow);
   sec.appendChild(rDitherSwatchRow);
   sec.appendChild(rInvRow);
@@ -287,7 +289,7 @@ export function buildLaserSection(
   airChk.addEventListener("change", () => {
     state.airAssist = airChk.checked;
   });
-  sec.appendChild(dField("Air assist (M8/M9)", airChk));
+  sec.appendChild(markAdvanced(dField("Air assist (M8/M9)", airChk)));
 
   // --- material presets ----------------------------------------------------
   // Recipes are per-machine and per-material, so the picker only offers ones
@@ -458,7 +460,10 @@ export function buildLaserSection(
     // Min power tunes the greyscale power ramp; it's meaningless once dithering
     // fires every dot at full power, so hide it then.
     rMin.el.style.display = isRaster && state.rasterDither === "none" ? "" : "none";
+    disclosure.refresh();
   };
+
+  const disclosure = attachDisclosure(sec, "laser");
 
   rDitherSel.addEventListener("change", () => {
     state.rasterDither = rDitherSel.value as DitherMode;

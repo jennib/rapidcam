@@ -52,6 +52,9 @@ function fakeLocalStorage(seed: Record<string, string> = {}): Storage {
 const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // Interface size (core/uiScale.ts). New surface, new key, no predecessor.
   "uiScale",
+  // Which toolpath-dialog sections show their advanced rows. New surface (the
+  // per-section disclosure), new key, no predecessor.
+  "toolpathOpenSections",
 ]);
 
 describe("the migration table covers the registry", () => {

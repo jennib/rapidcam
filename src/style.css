@@ -2148,6 +2148,182 @@ button.cbtn.solve {
   flex: 0 0 auto;
 }
 
+/* The short form. See dialogDom.markAdvanced for why this is a stylesheet rule
+   on an attribute rather than inline display: every section already drives
+   `style.display` on these rows to gate them by op type, and the two reasons a
+   row can be hidden must not overwrite each other. */
+.tp-dialog-section:not(.tp-section-open) [data-adv] {
+  display: none !important;
+}
+
+/* ---------- The toolpath Type picker ----------
+
+   A listbox rather than a <select>, because no native menu in Chrome OR Firefox
+   can draw a picture beside an option — see opTypePicker.ts for the table of
+   what was measured. Everything below exists to make a div read as the same
+   widget as the eight real selects it sits among, so the values here
+   deliberately restate `select.unit` rather than inheriting from it. */
+.tp-type-picker {
+  position: relative;
+  flex: 1 1 auto;
+  width: 0;
+}
+
+/* The real <select>, clipped rather than display:none — Playwright's
+   selectOption() cannot reach a display-hidden control, and six specs drive this
+   element. aria-hidden + tabindex=-1 in the TS keep assistive tech meeting one
+   control rather than two. */
+.tp-type-native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tp-type-trigger {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 3px 7px;
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.tp-type-picker.open .tp-type-trigger,
+.tp-type-trigger:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+.tp-type-trigger-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tp-type-caret {
+  margin-left: auto;
+  padding-left: 4px;
+  color: var(--text-dim);
+  font-size: 9px;
+}
+.tp-type-art-inline {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+/* Sized to its CONTENT, not to the trigger: the longest label ("3-D Relief
+   (image or model)") is wider than the field, and clipping it to the trigger's
+   width put a horizontal scrollbar under the menu. Native menus grow instead. */
+/* Anchored to the field's RIGHT edge, growing leftward — not left-anchored.
+
+   Two things go wrong when it grows rightward. The longest label ("3-D Relief
+   (image or model)") is wider than the field, so the menu ran past the dialog's
+   right edge and clipped; and an absolutely-positioned `max-content` box still
+   extends its scroll container's scrollable area, so the dialog body grew a
+   horizontal scrollbar under everything. Growing left does neither: the field's
+   right edge is already near the dialog's, and overflow to the LEFT of a
+   content box creates no scroll in a left-to-right document.
+
+   Sized to its content rather than to the trigger, because clipping the labels
+   to a 228px field is what the menu exists to avoid. */
+.tp-type-list {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: auto;
+  margin-top: 3px;
+  z-index: 50;
+  width: max-content;
+  min-width: 100%;
+  max-width: 300px;
+  max-height: 340px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 45%);
+}
+
+.tp-type-opt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tp-type-opt svg {
+  flex: 0 0 auto;
+  border-radius: 2px;
+}
+/* `active` is where the KEYBOARD is, `selected` is what the op currently uses.
+   They are usually the same row and must not look identical when they are not:
+   arrowing down past the current type has to show you have moved. */
+.tp-type-opt.active {
+  background: var(--panel-2);
+}
+.tp-type-opt.selected {
+  background: var(--accent-dim);
+  color: #fff;
+}
+
+/* The cross-sections in the menu are decoration at a glance, not the caption's
+   single focal drawing — ten of them breathing at once is a twitching menu. */
+.tp-type-picker .tp-cut {
+  animation: none;
+}
+
+/* The per-section disclosure link. Set as quiet text rather than a button: it
+   reveals rows that are already there, so it should read as part of the
+   section's own structure, not as a third action competing with Cancel/Apply. */
+.tp-disclosure {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  color: var(--text-dim);
+  cursor: pointer;
+  text-align: left;
+}
+.tp-disclosure:hover {
+  color: var(--accent-text, #9dc0ff);
+  text-decoration: underline;
+}
+.tp-disclosure:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The collapsed Tool section's one-line readout. Monospace digits so the
+   diameter and the feed line up against the rows they replace. */
+.tp-tool-summary {
+  font-size: 11px;
+  color: var(--text-dim);
+  padding: 2px 2px 0;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
 .tp-apply-btn {
   background: var(--accent-dim) !important;
   border-color: var(--accent) !important;
@@ -4590,14 +4766,47 @@ body.design-tree-open #design-tree-toggle {
 }
 
 /* Fixed width so the text column doesn't reflow as the diagram changes; the
-   aspect ratio matches opTypeDiagram's viewBox. */
+   aspect ratio matches opTypeDiagram's viewBox.
+
+   Grown from 96x51. At that size the drawing was legible only if you already
+   knew what it showed — which is the one reader it was not for. The dialog can
+   afford the 40px now that the advanced rows are behind a disclosure. */
 .tp-type-art {
-  flex: 0 0 96px;
-  height: 51px;
+  flex: 0 0 150px;
+  /* 144px of content inside the padding, at the viewBox's 120:64 — a height that
+     does not match letterboxes the drawing and gives back the space just won. */
+  height: 85px;
   background: var(--panel-2);
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 3px;
+}
+
+/* The removed material breathes, so "what does this take away" is the thing that
+   moves rather than something to work out from the fill. One slow cycle, no
+   position change — a drawing that jumps reads as a glitch beside a form.
+
+   Held at full strength under prefers-reduced-motion rather than dropped to the
+   mid value: the point of the animation is the contrast between cut and stock,
+   and someone who has asked for stillness should get the clearer frame, not the
+   average of two. */
+.tp-type-art .tp-cut {
+  animation: tp-cut-breathe 2.6s ease-in-out infinite;
+}
+@keyframes tp-cut-breathe {
+  0%,
+  100% {
+    fill-opacity: 0.18;
+  }
+  50% {
+    fill-opacity: 0.46;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tp-type-art .tp-cut {
+    animation: none;
+    fill-opacity: 0.46;
+  }
 }
 
 .tp-type-hint > div:last-child {

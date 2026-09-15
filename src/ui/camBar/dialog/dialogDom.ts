@@ -32,6 +32,124 @@ export function dField(label: string, control: HTMLElement, help?: string): HTML
   return g;
 }
 
+/**
+ * Mark a field row as advanced: hidden until the user asks for all settings.
+ *
+ * The flag is an ATTRIBUTE, and the hiding is done by a stylesheet rule on the
+ * dialog (`.tp-dialog:not(.tp-show-all) [data-adv]`), deliberately NOT by
+ * `style.display`. Every section already drives `style.display` on these same
+ * rows to gate them by op type — `cutSection.update()` alone sets it on ~25
+ * rows — so a disclosure that also wrote inline display would be overwritten by
+ * the next `update()` call and flicker back into view. Two independent reasons a
+ * row can be hidden need two independent mechanisms; the inline one says "this
+ * op type has no such setting", this one says "you asked for the short form".
+ *
+ * `!important` is what makes the two compose in the right order: a row the op
+ * type hides stays hidden either way, and a row the op type shows is still
+ * suppressed while the short form is on.
+ */
+export function markAdvanced<T extends HTMLElement>(el: T): T {
+  el.setAttribute("data-adv", "");
+  return el;
+}
+
+/**
+ * Sections whose advanced rows the user last left expanded.
+ *
+ * Private windows and blocked site data throw on access, and a corrupt entry is
+ * as likely as a missing one; every path here falls back to "nothing expanded",
+ * which is the short form — safe, because every row is one click away either
+ * way.
+ */
+function openSections(): Set<string> {
+  try {
+    const raw = localStorage.getItem(StorageKeys.toolpathOpenSections);
+    if (!raw) return new Set();
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.filter((v) => typeof v === "string")) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function setSectionOpen(key: string, open: boolean): void {
+  const s = openSections();
+  if (open) s.add(key);
+  else s.delete(key);
+  try {
+    localStorage.setItem(StorageKeys.toolpathOpenSections, JSON.stringify([...s]));
+  } catch {
+    // Ignore — the class on the section still applies for this session.
+  }
+}
+
+export interface DisclosureHandle {
+  /**
+   * Re-count the advanced rows this op type actually has and re-label the link,
+   * hiding it entirely when there are none. Call from the section's `update()`:
+   * which rows are gated in or out changes with the op type, and a link that
+   * reveals nothing is worse than no link at all.
+   */
+  refresh: () => void;
+}
+
+/**
+ * Give a section an in-place disclosure for its {@link markAdvanced} rows.
+ *
+ * Per section, at the foot of the section, rather than one switch for the whole
+ * dialog. A single "Show all settings" was the first thing built here and it was
+ * wrong in a way worth recording: it is a lever with no locality — you tick it
+ * in the footer and rows appear somewhere above, possibly scrolled off-screen,
+ * with nothing to say what appeared or where. It also answers the wrong
+ * question. Nobody wants "all of it"; they want the one row they came for, and
+ * the section it lives in is the clue they already have. Fusion, Vectric and
+ * LightBurn all disclose per section for this reason.
+ *
+ * The link must be appended LAST, so call this after the section's rows are in.
+ */
+export function attachDisclosure(section: HTMLElement, key: string): DisclosureHandle {
+  const link = document.createElement("button");
+  link.type = "button";
+  link.className = "tp-disclosure";
+  link.dataset.disclosure = key;
+
+  let open = openSections().has(key);
+
+  /**
+   * Advanced rows this op type actually shows. A row the op type has gated out
+   * carries an inline `display:none` and is not counted — the alternative is a
+   * chamfer offering "Show 4 more" and revealing one.
+   */
+  const liveAdvanced = (): HTMLElement[] =>
+    [...section.querySelectorAll<HTMLElement>("[data-adv]")].filter(
+      (el) => el.style.display !== "none",
+    );
+
+  const refresh = () => {
+    const n = liveAdvanced().length;
+    link.style.display = n === 0 ? "none" : "";
+    link.textContent = open ? "Show fewer ▴" : `Show ${n} more ▾`;
+    link.title = open
+      ? "Hide the settings most jobs leave alone"
+      : "Show the settings most jobs leave alone";
+  };
+
+  const apply = () => {
+    section.classList.toggle("tp-section-open", open);
+    refresh();
+  };
+
+  link.addEventListener("click", () => {
+    open = !open;
+    setSectionOpen(key, open);
+    apply();
+  });
+
+  section.appendChild(link);
+  apply();
+  return { refresh };
+}
+
 export function lenU(mm: number, doc: CADDocument): string {
   const du = doc.displayUnit;
   return `${formatLength(mm, du)}${du}`;

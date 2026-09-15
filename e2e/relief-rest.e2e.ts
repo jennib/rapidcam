@@ -12,7 +12,7 @@
  * spec now guards that the Rest row is pocket-only and that a relief applies as
  * two ops with no rest diameter.
  */
-import { test, expect, waitForApp, openDoc, APP_URL } from "./appFixture";
+import { test, expect, waitForApp, openDoc, revealAllToolpathFields, APP_URL } from "./appFixture";
 
 /**
  * A document carrying a HEIGHT MAP (`zRangeMM` present) and nothing else, because
@@ -99,6 +99,10 @@ test("the Rest row shows for a pocket only — hidden for a relief and a profile
     (document.querySelector(".cam-add-btn") as HTMLElement | null)?.click(),
   );
   await expect(page.locator(".tp-dialog")).toBeVisible();
+  // The Rest row is an advanced row. This test is about the op-TYPE gate, which
+  // is a separate axis from the short form — so reveal the long form and let the
+  // assertions below speak for the axis they are about.
+  await revealAllToolpathFields(page.locator(".tp-dialog"));
 
   const typeSelect = page.locator(".tp-dialog select").first();
   const row = restRow(page);

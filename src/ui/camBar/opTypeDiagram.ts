@@ -137,15 +137,41 @@ const DRAW: Record<OpCombo, (svg: SVGSVGElement) => void> = {
  * Build the diagram for `combo`. The caller sets the display size; this only
  * fixes the aspect ratio.
  */
-export function opTypeDiagram(combo: OpCombo): SVGSVGElement {
+export interface OpTypeDiagramOptions {
+  /**
+   * Fixed pixel width instead of filling the caller's box.
+   *
+   * The caption strip sizes the drawing from CSS, but a row in the type picker
+   * is laid out BY its contents — a `100%` height there resolves against a box
+   * that does not exist yet and collapses to nothing. The height follows the
+   * viewBox's 120:64 so a fixed width is never letterboxed.
+   */
+  width?: number;
+}
+
+export function opTypeDiagram(combo: OpCombo, opts?: OpTypeDiagramOptions): SVGSVGElement {
+  const px = opts?.width;
   const svg = node("svg", {
     viewBox: `0 0 ${W} ${H}`,
-    width: "100%",
-    height: "100%",
+    width: px ? String(px) : "100%",
+    height: px ? String(Math.round((px * H) / W)) : "100%",
     role: "presentation",
     focusable: "false",
   });
   svg.style.display = "block";
   DRAW[combo](svg);
+  // Tag the removed material so the stylesheet can animate it (see .tp-cut).
+  // Derived from the same `CUT` constant the drawings are painted with rather
+  // than hand-applied at each of the twenty-odd call sites, so a new diagram
+  // gets the class by using the shared style and cannot forget it — and a
+  // diagram that stops using CUT stops animating, which is also correct.
+  // Compared in JS rather than through an `[style="…"]` attribute selector: the
+  // value carries `var(--accent,#2d6cdf)`, and whether a DOM normalises the
+  // style attribute before a selector sees it is not something to bet on here —
+  // happy-dom and Chrome need not agree, and the failure would be a silent
+  // no-op in the tests' DOM only.
+  for (const el of svg.querySelectorAll("*")) {
+    if (el.getAttribute("style") === CUT) el.classList.add("tp-cut");
+  }
   return svg;
 }

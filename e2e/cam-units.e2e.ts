@@ -1,4 +1,4 @@
-import { FINISH_FIELD, expect, openDoc, test } from "./appFixture";
+import { FINISH_FIELD, expect, openDoc, revealAllToolpathFields, test } from "./appFixture";
 import { CADDocument } from "../src/model/document";
 import { LineEntity } from "../src/model/entities";
 import { serializeDoc } from "../src/io/fileio";
@@ -32,6 +32,8 @@ test("CAM Add-Toolpath dialog labels and inputs use displayUnit (in)", async ({ 
   // Verify dialog backdrop/class is visible
   const dialog = page.locator(".tp-dialog");
   await expect(dialog).toBeVisible();
+  // Diameter, Feed and Start depth are all hidden in the dialog's short form.
+  await revealAllToolpathFields(dialog);
 
   // Verify unit labels in the dialog
   await expect(dialog.getByText(/Depth \(in\)/).first()).toBeVisible();

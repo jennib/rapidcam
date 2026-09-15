@@ -20,7 +20,7 @@ import { getMachineHasCoolant } from "../../../../core/prefs";
 import { formatFeed, formatLength, toMM } from "../../../../core/units";
 import type { CADDocument } from "../../../../model/document";
 import { type Entity, RasterImageEntity } from "../../../../model/entities";
-import { dField, dSection, lenU, paramRow } from "../dialogDom";
+import { attachDisclosure, dField, dSection, lenU, markAdvanced, paramRow } from "../dialogDom";
 import { CAM_TERMS, STEEP_PASS_LABEL, VCARVE_FLAT_DEPTH_LABEL } from "../../../../cam/camTerms";
 import { reliefToolSupported } from "../../../../cam/reliefEncoding";
 import type { OpDialogEvents, OpState } from "../opDialogState";
@@ -136,11 +136,13 @@ export function buildCutSection(
     updateStartHint();
   });
   startRow.el.querySelector(".tp-fx-badge")?.after(floorBtn);
-  cutSec.appendChild(startRow.el);
+  // Advanced: 0 on every fresh op, and only ever non-zero when sinking into a
+  // floor an earlier toolpath already cleared.
+  cutSec.appendChild(markAdvanced(startRow.el));
 
   const startHint = document.createElement("div");
   startHint.style.cssText = "font-size:11px;color:var(--accent);padding:3px 0 4px 0;display:none;";
-  cutSec.appendChild(startHint);
+  cutSec.appendChild(markAdvanced(startHint));
 
   /**
    * The hint carries the whole affordance. Without it the button is a mystery,
@@ -799,7 +801,7 @@ export function buildCutSection(
   faceOverhangRow.el.title =
     "The cutter already overhangs the edge by its own radius. Add to that when the " +
     "blank's true size is uncertain, or it sits slightly out of square.";
-  cutSec.appendChild(faceOverhangRow.el);
+  cutSec.appendChild(markAdvanced(faceOverhangRow.el));
 
   // Rest machining — clear only what a bigger tool left standing. 0 = off, so
   // the field is one number rather than a checkbox plus a number.
@@ -819,7 +821,7 @@ export function buildCutSection(
     "cuts only what that tool could not reach — the corners of a pocket, or the " +
     "narrow valleys of a relief a big cutter cannot drop into. Leave at 0 to clear " +
     "the whole area.";
-  cutSec.appendChild(restRow.el);
+  cutSec.appendChild(markAdvanced(restRow.el));
 
   // Finishing pass — profile + pocket only. Leaves an allowance during
   // roughing and removes it in a final full-depth wall lap.
@@ -828,7 +830,7 @@ export function buildCutSection(
   finishChk.className = "settings-checkbox";
   finishChk.checked = state.finishPass;
   const finishRow = dField("Finishing pass", finishChk, CAM_TERMS.finishPass);
-  cutSec.appendChild(finishRow);
+  cutSec.appendChild(markAdvanced(finishRow));
 
   const finishAllowRow = paramRow(
     doc,
@@ -842,7 +844,7 @@ export function buildCutSection(
     "len",
     { help: CAM_TERMS.finishAllowance },
   );
-  cutSec.appendChild(finishAllowRow.el);
+  cutSec.appendChild(markAdvanced(finishAllowRow.el));
 
   finishChk.addEventListener("change", () => {
     state.finishPass = finishChk.checked;
@@ -869,7 +871,7 @@ export function buildCutSection(
     state.cornerStyle = cornerSelect.value as "none" | "dogbone" | "tbone";
   });
   const cornerRow = dField("Corner overcut", cornerSelect, CAM_TERMS.cornerOvercut);
-  cutSec.appendChild(cornerRow);
+  cutSec.appendChild(markAdvanced(cornerRow));
 
   // Cut direction — profile contours (mill). Climb vs conventional relative to
   // the M3 spindle; visibility is set in the combo handler below.
@@ -889,7 +891,7 @@ export function buildCutSection(
     state.cutDirection = dirSelect.value as "climb" | "conventional";
   });
   const dirRow = dField("Cut direction", dirSelect, CAM_TERMS.cutDirection);
-  cutSec.appendChild(dirRow);
+  cutSec.appendChild(markAdvanced(dirRow));
 
   // Plunge ramp angle — pocket and relief-rough ramp into the cut instead of
   // plunging straight. Empty = the per-context default (shown as placeholder);
@@ -909,7 +911,7 @@ export function buildCutSection(
       help: CAM_TERMS.rampAngle,
     },
   );
-  cutSec.appendChild(rampRow.el);
+  cutSec.appendChild(markAdvanced(rampRow.el));
 
   const chamHint = document.createElement("div");
   chamHint.className = "cam-vbit-hint";
@@ -953,7 +955,7 @@ export function buildCutSection(
     state.chamferSide = chamSideSelect.value as ChamferSide;
   });
   const chamSideRow = dField("Bevel side", chamSideSelect);
-  cutSec.appendChild(chamSideRow);
+  cutSec.appendChild(markAdvanced(chamSideRow));
 
   const sharpenChk = document.createElement("input");
   sharpenChk.type = "checkbox";
@@ -963,7 +965,7 @@ export function buildCutSection(
     state.sharpenCorners = sharpenChk.checked;
   });
   const sharpenRow = dField("Sharpen corners", sharpenChk);
-  cutSec.appendChild(sharpenRow);
+  cutSec.appendChild(markAdvanced(sharpenRow));
   updateChamHint();
 
   events.onCutGeometryChanged(() => {
@@ -1003,7 +1005,7 @@ export function buildCutSection(
     coolantSelect.addEventListener("change", () => {
       state.coolant = coolantSelect.value as CoolantMode;
     });
-    cutSec.appendChild(dField("Coolant", coolantSelect));
+    cutSec.appendChild(markAdvanced(dField("Coolant", coolantSelect)));
   }
 
   if (isLaser) cutSec.style.display = "none";
@@ -1150,8 +1152,12 @@ export function buildCutSection(
       events.emitSetToolType("v-bit");
     }
     events.emitCutGeometryChanged();
+    // Last: the count must be taken AFTER every row above has been gated in or
+    // out for this op type, or the link offers rows this type does not have.
+    disclosure.refresh();
   };
 
+  const disclosure = attachDisclosure(cutSec, "cut");
   updateVBitHint();
   update();
 

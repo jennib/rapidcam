@@ -95,6 +95,14 @@ export const StorageKeys = {
   toolpathDialogPosition: "rcam:toolpath-dialog-position",
   /** Last position and size of the tool library dialog. */
   toolLibraryDialogPosition: "rcam:tool-library-dialog-position",
+  /** Which toolpath-dialog sections have their advanced rows expanded, as a JSON
+   *  array of section keys. Sticky because it describes how much CAM the PERSON
+   *  wants to see, the same kind of preference as `uiScale` — someone who opens
+   *  the Cut section's extra rows wants them on the next toolpath too, not to
+   *  re-find the link each time. Per section rather than one global flag: the
+   *  answer is rarely "all of it", and a single switch gives no clue what it
+   *  turned on or where. */
+  toolpathOpenSections: "rcam:toolpath-open-sections",
   /** Default canvas/stock settings for new projects. */
   defaultProjectSettings: "rcam:default-project-settings",
   /** Machine type picked for the most recent new project ("mill" | "laser"),
