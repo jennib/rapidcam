@@ -64,6 +64,8 @@ export interface BezierNode {
   outH: Vec2;
   /** Hold `inH` and `outH` collinear through `pos`; false is a corner. */
   smooth: boolean;
+  /** When smooth, also hold the two handles at EQUAL length — a "mirror" node. */
+  symmetric?: boolean;
 }
 
 /** Below this, a handle sits on its knot and has no direction to mirror. */
@@ -86,10 +88,15 @@ function mirrorHandle(pos: Vec2, from: Vec2, len: number): Vec2 {
  */
 export function reflowSmooth(n: BezierNode, moved: "in" | "out"): void {
   if (!n.smooth) return;
+  // A symmetric node mirrors the other handle at the MOVED handle's length, so
+  // the pair stays equal; a plain smooth node mirrors direction only, keeping
+  // the opposite handle's own length.
   if (moved === "out") {
-    n.inH = mirrorHandle(n.pos, n.outH, dist(n.inH, n.pos));
+    const len = n.symmetric ? dist(n.outH, n.pos) : dist(n.inH, n.pos);
+    n.inH = mirrorHandle(n.pos, n.outH, len);
   } else {
-    n.outH = mirrorHandle(n.pos, n.inH, dist(n.outH, n.pos));
+    const len = n.symmetric ? dist(n.inH, n.pos) : dist(n.outH, n.pos);
+    n.outH = mirrorHandle(n.pos, n.inH, len);
   }
 }
 
@@ -237,6 +244,7 @@ export function smoothNode(nodes: BezierNode[], closed: boolean, i: number): voi
   const n = nodes[i];
   if (!n) return;
   n.smooth = true;
+  n.symmetric = false;
 
   const inLen = dist(n.inH, n.pos);
   const outLen = dist(n.outH, n.pos);
@@ -282,8 +290,31 @@ export function cornerNode(nodes: BezierNode[], i: number): void {
   const n = nodes[i];
   if (!n) return;
   n.smooth = false;
+  n.symmetric = false;
   n.inH = clone(n.pos);
   n.outH = clone(n.pos);
+}
+
+/**
+ * Make node `i` symmetric: smooth, with both handles mirroring each other at the
+ * SAME length (Figma's "mirror", Inkscape's "symmetric").
+ *
+ * A corner has no handles to mirror, so `smoothNode` runs first to give the knot
+ * a direction along its neighbours' chord; the result is then equalised to the
+ * longer handle. `smoothNode`'s equal-length cousin.
+ */
+export function symmetricNode(nodes: BezierNode[], closed: boolean, i: number): void {
+  const n = nodes[i];
+  if (!n) return;
+  smoothNode(nodes, closed, i); // a tucked node has no direction to mirror
+  n.symmetric = true;
+  const inLen = dist(n.inH, n.pos);
+  const outLen = dist(n.outH, n.pos);
+  if (outLen >= inLen && outLen >= HANDLE_EPS) {
+    n.inH = mirrorHandle(n.pos, n.outH, outLen);
+  } else if (inLen >= HANDLE_EPS) {
+    n.outH = mirrorHandle(n.pos, n.inH, inLen);
+  }
 }
 
 /**

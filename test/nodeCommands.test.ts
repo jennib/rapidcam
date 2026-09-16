@@ -350,6 +350,47 @@ describe("Make Corner and Make Smooth", () => {
   });
 });
 
+describe("Make Symmetric", () => {
+  it("offers on a smooth node and hides once it is symmetric", () => {
+    const h = harness();
+    const e = curve();
+    h.doc.add(e);
+    pickNode(h, e, 1);
+    expect(h.visible("node-symmetric")).toBe(true);
+
+    h.run("node-symmetric");
+    expect(e.nodes[1].symmetric).toBe(true);
+    expect(h.visible("node-symmetric")).toBe(false);
+  });
+
+  it("equalises the handles, not just the flag", () => {
+    const h = harness();
+    const e = curve();
+    h.doc.add(e);
+    pickNode(h, e, 1);
+    e.nodes[1].inH = { x: 30, y: 40 }; // length 30
+    e.nodes[1].outH = { x: 110, y: 40 }; // length 50
+    h.run("node-symmetric");
+    const inLen = Math.hypot(
+      e.nodes[1].inH.x - e.nodes[1].pos.x,
+      e.nodes[1].inH.y - e.nodes[1].pos.y,
+    );
+    const outLen = Math.hypot(
+      e.nodes[1].outH.x - e.nodes[1].pos.x,
+      e.nodes[1].outH.y - e.nodes[1].pos.y,
+    );
+    expect(inLen).toBeCloseTo(outLen, 9);
+  });
+
+  it("offers NEITHER on a fitted curve", () => {
+    const h = harness();
+    const e = curve(true);
+    h.doc.add(e);
+    pickNode(h, e, 1);
+    expect(h.visible("node-symmetric")).toBe(false);
+  });
+});
+
 describe("the UI is told the curve changed", () => {
   /**
    * A node edit changes one entity's insides and leaves both the entity list

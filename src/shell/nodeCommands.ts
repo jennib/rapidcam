@@ -40,6 +40,7 @@ import {
   nodeKey,
   parseNodeKey,
   smoothNode,
+  symmetricNode,
 } from "../model/polyBezier";
 import type { Vec2 } from "../core/vec2";
 
@@ -102,6 +103,19 @@ export function setSelectedNodesSmooth(doc: CADDocument, smooth: boolean): strin
   for (const { entity, index } of nodes) {
     if (smooth) smoothNode(entity.nodes, entity.closed, index);
     else cornerNode(entity.nodes, index);
+  }
+  return null;
+}
+
+/**
+ * Make every selected node symmetric: smooth, with both handles at equal length.
+ * Hidden for a fitted curve, whose handles are computed and always smooth.
+ */
+export function setSelectedNodesSymmetric(doc: CADDocument): string | null {
+  const nodes = selectedNodes(doc).filter((n) => !n.entity.fit);
+  if (nodes.length === 0) return "Ctrl+click a point on a curve first.";
+  for (const { entity, index } of nodes) {
+    symmetricNode(entity.nodes, entity.closed, index);
   }
   return null;
 }

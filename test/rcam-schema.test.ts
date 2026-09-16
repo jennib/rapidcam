@@ -914,6 +914,7 @@ function allEntityTypesDoc(): CADDocument {
     cc.inH = { x: 185, y: 85 };
     cc.outH = { x: 145, y: 75 };
     a.inH = { x: 125, y: 55 };
+    a.symmetric = true; // exercise the optional symmetric flag
     doc.add(new PolyBezierEntity([a, bb, cc], true));
   }
 

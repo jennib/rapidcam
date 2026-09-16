@@ -130,6 +130,7 @@ export function mirrorEntity(ent: Entity, A: Vec2, B: Vec2): Entity | null {
       inH: r(n.inH),
       outH: r(n.outH),
       smooth: n.smooth,
+      symmetric: n.symmetric,
     }));
     reverseNodes(nodes);
     const e = new PolyBezierEntity(nodes, ent.closed, undefined, ent.fit);

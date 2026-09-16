@@ -39,6 +39,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   are carried over exactly, and an arc or circle in the mix is refused rather
   than silently flattened into a cubic.
 
+- **A curve node can be made symmetric.** A symmetric node holds both handles at
+  equal length — a "mirror" node — so dragging either side re-balances the other
+  to match, instead of keeping its own length as a plain smooth node does.
+  Ctrl+click a node and choose **Make Symmetric** from the context menu. The new
+  `symmetric` flag is optional on each node, so files written before it load
+  unchanged.
+
 - **A Reverse command flips a path's direction.** Select any line, arc, curve or
   polyline and reverse it from the Edit or context menu. For an open path this is
   the only control over where a cut starts and which way it runs — `cutDirection`
