@@ -70,7 +70,7 @@ function makeCtx(doc: CADDocument): Harness {
   return h;
 }
 
-function evt(pos: Vec2, screen?: Vec2): ToolPointerEvent {
+function evt(pos: Vec2, screen?: Vec2, shiftKey = false, altKey = false): ToolPointerEvent {
   return {
     world: pos,
     worldRaw: pos,
@@ -80,9 +80,9 @@ function evt(pos: Vec2, screen?: Vec2): ToolPointerEvent {
     screen: screen ?? pos,
     snap: null,
     button: 0,
-    shiftKey: false,
+    shiftKey,
     ctrlKey: false,
-    altKey: false,
+    altKey,
   };
 }
 
@@ -97,6 +97,26 @@ function drag(t: PenTool, h: Harness, p: Vec2, to: Vec2): void {
   t.onPointerDown(evt(p), h.ctx);
   t.onPointerMove(evt(to), h.ctx);
   t.onPointerUp(evt(to), h.ctx);
+}
+
+/** A Shift-modified pen drag: the pull is constrained to a 45° step. */
+function dragShift(t: PenTool, h: Harness, p: Vec2, to: Vec2): void {
+  t.onPointerDown(evt(p), h.ctx);
+  t.onPointerMove(evt(to, to, true), h.ctx);
+  t.onPointerUp(evt(to), h.ctx);
+}
+
+/** An Alt-click: press and release on the spot with Alt held. */
+function altClick(t: PenTool, h: Harness, p: Vec2): void {
+  t.onPointerDown(evt(p, p, false, true), h.ctx);
+  t.onPointerUp(evt(p, p, false, true), h.ctx);
+}
+
+/** An Alt-modified pen drag: only the OUT handle is placed (the pair breaks). */
+function altDrag(t: PenTool, h: Harness, p: Vec2, to: Vec2): void {
+  t.onPointerDown(evt(p, p, false, true), h.ctx);
+  t.onPointerMove(evt(to, to, false, true), h.ctx);
+  t.onPointerUp(evt(to, to, false, true), h.ctx);
 }
 
 const press = (t: PenTool, h: Harness, key: string) =>
@@ -190,6 +210,115 @@ describe("the press is two gestures", () => {
     press(t, h, "Enter");
 
     expect(only(doc).nodes[0].smooth).toBe(false);
+  });
+});
+
+describe("Shift constrains the pull", () => {
+  it("snaps the handle pair onto a 45° step and leaves the knot put", () => {
+    const doc = new CADDocument({ width: 400, height: 300 });
+    const h = makeCtx(doc);
+    const t = new PenTool();
+    // Pull to (25, 40): bearing ~58°, which Shift rounds onto the 45° step.
+    dragShift(t, h, { x: 0, y: 0 }, { x: 25, y: 40 });
+    click(t, h, { x: 60, y: 0 });
+    press(t, h, "Enter");
+
+    const n = only(doc).nodes[0];
+    expect(n.smooth).toBe(true);
+    expect(n.pos).toEqual({ x: 0, y: 0 });
+    const len = Math.hypot(25, 40);
+    const c = Math.cos(Math.PI / 4);
+    const s = Math.sin(Math.PI / 4);
+    expect(n.outH.x).toBeCloseTo(len * c, 9);
+    expect(n.outH.y).toBeCloseTo(len * s, 9);
+    // Reflected through the knot at the same length — the symmetric invariant.
+    expect(n.inH.x).toBeCloseTo(-len * c, 9);
+    expect(n.inH.y).toBeCloseTo(-len * s, 9);
+  });
+
+  it("without Shift the pull still follows the pointer exactly", () => {
+    const doc = new CADDocument({ width: 400, height: 300 });
+    const h = makeCtx(doc);
+    const t = new PenTool();
+    drag(t, h, { x: 0, y: 0 }, { x: 25, y: 40 });
+    click(t, h, { x: 60, y: 0 });
+    press(t, h, "Enter");
+
+    const n = only(doc).nodes[0];
+    expect(n.outH).toEqual({ x: 25, y: 40 });
+    expect(n.inH).toEqual({ x: -25, y: -40 });
+  });
+});
+
+describe("Alt converts and breaks while drawing", () => {
+  it("Alt-click pulls a corner's handles out as it turns smooth", () => {
+    const doc = new CADDocument({ width: 400, height: 300 });
+    const h = makeCtx(doc);
+    const t = new PenTool();
+    click(t, h, { x: 0, y: 0 });
+    click(t, h, { x: 60, y: 0 });
+    click(t, h, { x: 60, y: 40 });
+    altClick(t, h, { x: 60, y: 0 }); // toggle the middle node to smooth
+    press(t, h, "Enter");
+
+    const n = only(doc).nodes[1];
+    expect(n.smooth).toBe(true);
+    // `smoothNode`, not just the flag: the handles are pulled OFF the knot.
+    expect(Math.hypot(n.inH.x - n.pos.x, n.inH.y - n.pos.y)).toBeGreaterThan(0);
+    expect(Math.hypot(n.outH.x - n.pos.x, n.outH.y - n.pos.y)).toBeGreaterThan(0);
+  });
+
+  it("Alt-click on a smooth node retracts its handles back to a corner", () => {
+    const doc = new CADDocument({ width: 400, height: 300 });
+    const h = makeCtx(doc);
+    const t = new PenTool();
+    drag(t, h, { x: 0, y: 0 }, { x: 0, y: 30 }); // node 0 smooth
+    click(t, h, { x: 60, y: 0 });
+    altClick(t, h, { x: 0, y: 0 }); // toggle node 0 back to a corner
+    press(t, h, "Enter");
+
+    const n = only(doc).nodes[0];
+    expect(n.smooth).toBe(false);
+    expect(n.inH).toEqual(n.pos);
+    expect(n.outH).toEqual(n.pos);
+  });
+
+  it("Alt-click on the first node converts it instead of closing", () => {
+    const doc = new CADDocument({ width: 400, height: 300 });
+    const h = makeCtx(doc);
+    const t = new PenTool();
+    click(t, h, { x: 0, y: 0 });
+    click(t, h, { x: 60, y: 0 });
+    click(t, h, { x: 60, y: 40 });
+    altClick(t, h, { x: 0, y: 0 });
+    press(t, h, "Enter");
+
+    const pb = only(doc);
+    expect(pb.closed).toBe(false);
+    expect(pb.nodes).toHaveLength(3);
+    expect(pb.nodes[0].smooth).toBe(true);
+  });
+
+  it("Alt-drag places only the out-handle, keeping the arriving side straight", () => {
+    const doc = new CADDocument({ width: 400, height: 300 });
+    const h = makeCtx(doc);
+    const t = new PenTool();
+    click(t, h, { x: 0, y: 0 });
+    altDrag(t, h, { x: 80, y: 0 }, { x: 80, y: 40 });
+    click(t, h, { x: 160, y: 0 });
+    press(t, h, "Enter");
+
+    const pb = only(doc);
+    const n = pb.nodes[1];
+    expect(n.smooth).toBe(false);
+    expect(n.pos).toEqual({ x: 80, y: 0 });
+    expect(n.outH).toEqual({ x: 80, y: 40 });
+    expect(n.inH).toEqual({ x: 80, y: 0 }); // tucked → arriving segment straight
+
+    const arr = pb.outlinePoints(0.01).filter((p) => p.x > 0 && p.x < 80);
+    expect(Math.max(...arr.map((p) => Math.abs(p.y)))).toBeLessThan(1e-9);
+    const dep = pb.outlinePoints(0.01).filter((p) => p.x > 80 && p.x < 160);
+    expect(Math.max(...dep.map((p) => Math.abs(p.y)))).toBeGreaterThan(1);
   });
 });
 

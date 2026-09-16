@@ -10,17 +10,26 @@
  * hatch, which is what it was.
  */
 
-import { type Vec2, dist, clone } from "../core/vec2";
+import { type Vec2, dist, clone, sub } from "../core/vec2";
 import {
   type Entity,
   type EntityId,
   type LineEntity,
   type ArcEntity,
+  BezierEntity,
+  PolyBezierEntity,
   PolylineEntity,
 } from "../model/entities";
 import type { CADDocument } from "../model/document";
 import type { PointRef } from "../model/constraints";
 import { TAU } from "../core/geom";
+import {
+  bezierNode,
+  freshNodeId,
+  nodeKey,
+  reverseNodes,
+  type BezierNode,
+} from "../model/polyBezier";
 
 const JOIN_TOL = 0.01; // mm — endpoint-matching tolerance
 
@@ -62,6 +71,177 @@ function toSeg(e: Entity): Seg | null {
     return { id: pl.id, pts: pl.points.map(clone) };
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Curve pieces — a join that must not flatten a cubic into a polyline
+// ---------------------------------------------------------------------------
+
+interface CubicSeg {
+  id: EntityId;
+  /** The piece's knots and handles, deep-copied so stitching cannot mutate the source. */
+  nodes: BezierNode[];
+}
+
+/**
+ * A piece as a cubic chain, when it can be one. Lines and open polylines are
+ * exact (a degenerate cubic is a straight line); curves are exact; arcs and
+ * circles are NOT a cubic and return null — the caller refuses them aloud.
+ */
+function toCubicSeg(e: Entity): CubicSeg | null {
+  if (e instanceof PolyBezierEntity) {
+    if (e.closed || e.nodes.length < 2) return null;
+    return {
+      id: e.id,
+      nodes: e.liveNodes().map((n) => ({
+        id: n.id,
+        pos: clone(n.pos),
+        inH: clone(n.inH),
+        outH: clone(n.outH),
+        smooth: n.smooth,
+      })),
+    };
+  }
+  if (e instanceof BezierEntity) {
+    return {
+      id: e.id,
+      nodes: [bezierNode("p0", e.p0, false), bezierNode("p3", e.p3, false)],
+    };
+  }
+  if (e.type === "line") {
+    const l = e as LineEntity;
+    return { id: l.id, nodes: [bezierNode("a", l.a, false), bezierNode("b", l.b, false)] };
+  }
+  if (e.type === "polyline") {
+    const pl = e as PolylineEntity;
+    if (pl.closed || pl.points.length < 2) return null;
+    return { id: pl.id, nodes: pl.points.map((p, i) => bezierNode(String(i), p, false)) };
+  }
+  return null;
+}
+
+/** Deep-copy one node. */
+function cloneNode(n: BezierNode): BezierNode {
+  return { id: n.id, pos: clone(n.pos), inH: clone(n.inH), outH: clone(n.outH), smooth: n.smooth };
+}
+
+/**
+ * Copy `nodes` into a chain with collision-free ids, using {@link freshNodeId} —
+ * the polybezier's own minting rule — over an array that grows as each id is
+ * taken, so two pieces that both call their first node "1" do not merge on one.
+ */
+function retagInto(nodes: BezierNode[], reserved: BezierNode[]): BezierNode[] {
+  const acc = [...reserved]; // ids already in use, for freshNodeId's `taken` set
+  const out: BezierNode[] = [];
+  for (const n of nodes) {
+    const id = freshNodeId(acc);
+    acc.push({ ...n, id }); // reserve it so the next mint cannot reuse it
+    out.push({ id, pos: clone(n.pos), inH: clone(n.inH), outH: clone(n.outH), smooth: n.smooth });
+  }
+  return out;
+}
+
+/** Are `inH` and `outH` collinear through `pos` and pointing opposite ways? */
+function seamSmooth(pos: Vec2, inH: Vec2, outH: Vec2): boolean {
+  const di = sub(inH, pos);
+  const du = sub(outH, pos);
+  const li = Math.hypot(di.x, di.y);
+  const lo = Math.hypot(du.x, du.y);
+  if (li < 1e-9 || lo < 1e-9) return false;
+  // sin(angle) = |cross| / (li * lo); collinear when it vanishes.
+  if (Math.abs(di.x * du.y - di.y * du.x) > 1e-6 * li * lo) return false;
+  return di.x * du.x + di.y * du.y < 0;
+}
+
+interface CubicChain {
+  nodes: BezierNode[];
+  ids: EntityId[];
+}
+
+/** Splice `piece` after the chain's tail: adopt its leaving handle at the seam. */
+function spliceTail(chain: CubicChain, piece: BezierNode[]): void {
+  const retagged = retagInto(piece, chain.nodes);
+  const seam = chain.nodes[chain.nodes.length - 1];
+  const head = retagged[0];
+  seam.outH = clone(head.outH);
+  seam.smooth = seamSmooth(seam.pos, seam.inH, seam.outH);
+  for (let i = 1; i < retagged.length; i++) chain.nodes.push(retagged[i]);
+}
+
+/** Splice `piece` before the chain's head: adopt its arriving handle at the seam. */
+function spliceHead(chain: CubicChain, piece: BezierNode[]): void {
+  const retagged = retagInto(piece, chain.nodes);
+  const seam = chain.nodes[0];
+  const foot = retagged[retagged.length - 1];
+  seam.inH = clone(foot.inH);
+  seam.smooth = seamSmooth(seam.pos, seam.inH, seam.outH);
+  for (let i = retagged.length - 2; i >= 0; i--) chain.nodes.unshift(retagged[i]);
+}
+
+/** Walk the pieces end to end (reversing where needed) into one node chain each. */
+function buildCubicChains(segs: CubicSeg[]): CubicChain[] {
+  const pool = segs.slice();
+  const used = new Set<EntityId>();
+  const chains: CubicChain[] = [];
+
+  for (const seed of pool) {
+    if (used.has(seed.id)) continue;
+    used.add(seed.id);
+    const chain: CubicChain = { nodes: seed.nodes.map(cloneNode), ids: [seed.id] };
+
+    // Grow from the tail.
+    let grew = true;
+    while (grew) {
+      grew = false;
+      const tail = chain.nodes[chain.nodes.length - 1].pos;
+      for (const seg of pool) {
+        if (used.has(seg.id)) continue;
+        const head = seg.nodes[0].pos;
+        const foot = seg.nodes[seg.nodes.length - 1].pos;
+        if (dist(tail, head) < JOIN_TOL) {
+          spliceTail(chain, seg.nodes);
+        } else if (dist(tail, foot) < JOIN_TOL) {
+          const rev = seg.nodes.map(cloneNode);
+          reverseNodes(rev);
+          spliceTail(chain, rev);
+        } else {
+          continue;
+        }
+        chain.ids.push(seg.id);
+        used.add(seg.id);
+        grew = true;
+        break;
+      }
+    }
+
+    // Grow from the head.
+    grew = true;
+    while (grew) {
+      grew = false;
+      const head = chain.nodes[0].pos;
+      for (const seg of pool) {
+        if (used.has(seg.id)) continue;
+        const sHead = seg.nodes[0].pos;
+        const foot = seg.nodes[seg.nodes.length - 1].pos;
+        if (dist(head, foot) < JOIN_TOL) {
+          spliceHead(chain, seg.nodes);
+        } else if (dist(head, sHead) < JOIN_TOL) {
+          const rev = seg.nodes.map(cloneNode);
+          reverseNodes(rev);
+          spliceHead(chain, rev);
+        } else {
+          continue;
+        }
+        chain.ids.push(seg.id);
+        used.add(seg.id);
+        grew = true;
+        break;
+      }
+    }
+
+    chains.push(chain);
+  }
+  return chains;
 }
 
 // ---------------------------------------------------------------------------
@@ -175,14 +355,13 @@ export interface JoinOutcome {
  * destination has to exist before the anchors move and the source can only go
  * once they have. Getting that order wrong leaves this silently inert.
  */
-function repointOntoChain(doc: CADDocument, joinedIds: Set<EntityId>, added: PolylineEntity[]): void {
-  const vertexAt = (p: Vec2): PointRef | null => {
-    for (const pl of added) {
-      const i = pl.points.findIndex((q) => dist(q, p) < JOIN_TOL);
-      if (i >= 0) return { entityId: pl.id, key: `v${pl.vertexIds[i]}` };
-    }
-    return null;
-  };
+/**
+ * Move every anchor on the joined pieces onto the point that now sits where it
+ * sat, matched by POSITION — see {@link repointOntoChain} for why position.
+ * `at` names the destination lookup; the polyline and cubic paths differ only
+ * in how a position spells a point key (`v<id>` vs `n<id>`).
+ */
+function moveAnchors(doc: CADDocument, joinedIds: Set<EntityId>, at: (p: Vec2) => PointRef | null): void {
   const move = (refs: PointRef[] | undefined): void => {
     for (const ref of refs ?? []) {
       if (!joinedIds.has(ref.entityId)) continue;
@@ -194,7 +373,7 @@ function repointOntoChain(doc: CADDocument, joinedIds: Set<EntityId>, added: Pol
       } catch {
         continue; // a key this piece never had; it prunes as before
       }
-      const to = vertexAt(pos);
+      const to = at(pos);
       if (!to) continue;
       ref.entityId = to.entityId;
       ref.key = to.key;
@@ -204,8 +383,89 @@ function repointOntoChain(doc: CADDocument, joinedIds: Set<EntityId>, added: Pol
   for (const c of doc.constraints) move(c.points);
 }
 
+function repointOntoChain(doc: CADDocument, joinedIds: Set<EntityId>, added: PolylineEntity[]): void {
+  const vertexAt = (p: Vec2): PointRef | null => {
+    for (const pl of added) {
+      const i = pl.points.findIndex((q) => dist(q, p) < JOIN_TOL);
+      if (i >= 0) return { entityId: pl.id, key: `v${pl.vertexIds[i]}` };
+    }
+    return null;
+  };
+  moveAnchors(doc, joinedIds, vertexAt);
+}
+
+function repointOntoCubicChain(
+  doc: CADDocument,
+  joinedIds: Set<EntityId>,
+  added: PolyBezierEntity[],
+): void {
+  const nodeAt = (p: Vec2): PointRef | null => {
+    for (const pb of added) {
+      const i = pb.nodes.findIndex((n) => dist(n.pos, p) < JOIN_TOL);
+      if (i >= 0) return { entityId: pb.id, key: nodeKey(pb.nodes[i].id) };
+    }
+    return null;
+  };
+  moveAnchors(doc, joinedIds, nodeAt);
+}
+
+/**
+ * Join when a curve is involved. The result is a {@link PolyBezierEntity}, so a
+ * cubic stays a cubic; a line or open polyline in the selection is carried over
+ * exactly (a degenerate cubic is a straight line). Arcs and circles cannot be a
+ * cubic and are refused aloud rather than approximated — flattening them would
+ * be a silent shape change, the one thing this file's history is about.
+ */
+function joinSelectedCubic(doc: CADDocument, selected: Entity[]): JoinOutcome {
+  const hasArc = selected.some((e) => e.type === "arc" || e.type === "circle");
+  const segs = selected.map(toCubicSeg).filter((s): s is CubicSeg => s !== null);
+  if (segs.length < 2) {
+    return {
+      joined: 0,
+      why: hasArc
+        ? "An arc or circle is not a cubic curve — join those without a curve selected."
+        : selected.length < 2
+          ? "Select two or more curves or lines to join."
+          : "Only curves, lines and polylines can be joined.",
+    };
+  }
+
+  const chains = buildCubicChains(segs);
+  const joinedIds = new Set<EntityId>();
+  const toAdd: PolyBezierEntity[] = [];
+
+  for (const chain of chains) {
+    if (chain.ids.length < 2) continue;
+    const head = chain.nodes[0].pos;
+    const tail = chain.nodes[chain.nodes.length - 1].pos;
+    const closed = dist(head, tail) < JOIN_TOL;
+    const nodes = closed ? chain.nodes.slice(0, -1) : chain.nodes;
+    const pb = new PolyBezierEntity(nodes, closed);
+    pb.selected = true;
+    const firstSrc = selected.find((e) => e.id === chain.ids[0]);
+    if (firstSrc) pb.layerId = firstSrc.layerId;
+    for (const id of chain.ids) joinedIds.add(id);
+    toAdd.push(pb);
+  }
+
+  if (joinedIds.size === 0) {
+    return { joined: 0, why: `Those ends don't meet — join needs them within ${JOIN_TOL}mm.` };
+  }
+
+  // Add, repoint, then remove — the order is load-bearing; see moveAnchors.
+  for (const pb of toAdd) doc.add(pb);
+  repointOntoCubicChain(doc, joinedIds, toAdd);
+  for (const id of joinedIds) doc.remove(id);
+  return { joined: toAdd.length, why: null };
+}
+
 export function joinSelected(doc: CADDocument): JoinOutcome {
   const selected = doc.entities.filter((e) => e.selected);
+  const hasCurve = selected.some(
+    (e) => e instanceof PolyBezierEntity || e instanceof BezierEntity,
+  );
+  if (hasCurve) return joinSelectedCubic(doc, selected);
+
   const segs = selected.map(toSeg).filter((s): s is Seg => s !== null);
   if (segs.length < 2) {
     // Two failure modes worth telling apart. This one is the selection: a
@@ -214,7 +474,7 @@ export function joinSelected(doc: CADDocument): JoinOutcome {
       joined: 0,
       why:
         selected.length < 2
-          ? "Select two or more lines or arcs to join."
+          ? "Select two or more lines, arcs or curves to join."
           : "Only lines, arcs and polylines can be joined.",
     };
   }

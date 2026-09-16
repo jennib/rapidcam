@@ -446,7 +446,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     enabled: (ctx) => ctx.doc.selected.length >= 2,
     // The wording joinSelected itself uses for this case, so reaching the
     // refusal by keyboard and by command reads the same.
-    why: () => "Select two or more lines or arcs to join.",
+    why: () => "Select two or more lines, arcs or curves to join.",
     run: (ctx) => attempt(ctx, () => joinSelected(ctx.doc).why),
   },
   ...booleanCommands(),

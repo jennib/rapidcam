@@ -103,6 +103,27 @@ export function orthoSnap(start: Vec2, raw: Vec2): Vec2 {
 }
 
 /**
+ * Snap the vector from `origin` to `raw` onto the nearest multiple of `stepRad`,
+ * keeping its length — a pen handle pulled with Shift held lands on a 45° step.
+ *
+ * NOT `orthoSnap`, which clamps to the nearer cardinal axis. A handle wants the
+ * whole 45° lattice — 0°, 45°, 90°, … — the way Illustrator constrains a handle
+ * drag with Shift, and `orthoSnap` cannot express a diagonal. Two different
+ * questions, side by side on purpose.
+ */
+export function snapAngleSteps(origin: Vec2, raw: Vec2, stepRad: number): Vec2 {
+  const dx = raw.x - origin.x;
+  const dy = raw.y - origin.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-9 || stepRad <= 0) return { x: raw.x, y: raw.y };
+  const snapped = Math.round(Math.atan2(dy, dx) / stepRad) * stepRad;
+  return {
+    x: origin.x + len * Math.cos(snapped),
+    y: origin.y + len * Math.sin(snapped),
+  };
+}
+
+/**
  * Chord tolerance, in mm, when a bezier is flattened to answer a body snap.
  *
  * Matches what `core/intersect.ts` already flattens curves at for crossings, so
