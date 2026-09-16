@@ -989,7 +989,7 @@ export type EntitySnapshot = EntitySnapshotCommon &
     // omitted when false so an open chain — the common one — stays compact.
     | {
         type: "polybezier";
-        nodes: { id: string; pos: Vec2; inH: Vec2; outH: Vec2; smooth: boolean }[];
+        nodes: { id: string; pos: Vec2; inH: Vec2; outH: Vec2; smooth: boolean; symmetric?: boolean }[];
         closed?: boolean;
         fit?: boolean;
       }
@@ -1141,6 +1141,7 @@ export function entityToSnapshot(e: Entity): EntitySnapshot {
           inH: { ...n.inH },
           outH: { ...n.outH },
           smooth: n.smooth,
+          ...(n.symmetric ? { symmetric: true } : {}),
         })),
         ...(pb.closed ? { closed: true } : {}),
         // Written when set, omitted when not, like `closed`. The handles are
@@ -1321,6 +1322,7 @@ export function entityFromSnapshot(es: EntitySnapshot, freshId?: string): Entity
           inH: vec2ish(n.inH) ? { ...n.inH } : { ...n.pos },
           outH: vec2ish(n.outH) ? { ...n.outH } : { ...n.pos },
           smooth: n.smooth !== false,
+          symmetric: n.symmetric === true,
         }));
       e = new PolyBezierEntity(nodes, es.closed === true, id, es.fit === true);
       break;

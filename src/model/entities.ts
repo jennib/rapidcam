@@ -2476,6 +2476,7 @@ export class PolyBezierEntity extends Entity {
       inH: clone(n.inH),
       outH: clone(n.outH),
       smooth: n.smooth,
+      symmetric: n.symmetric,
     }));
     this.closed = closed;
     this.fit = fit;

@@ -57,6 +57,7 @@ import {
   insertNodeUnderPointer,
   selectedNodes,
   setSelectedNodesSmooth,
+  setSelectedNodesSymmetric,
 } from "./nodeCommands";
 import { BOOLEAN_LABELS, type BooleanOp, booleanSelected } from "../tools/booleanCommand";
 import { joinSelected } from "../tools/joinCommand";
@@ -486,6 +487,14 @@ export const EDIT_COMMANDS: EditCommand[] = [
     visible: (ctx) =>
       selectedNodes(ctx.doc).some((n) => !n.entity.fit && !n.entity.nodes[n.index].smooth),
     run: (ctx) => nodeEdit(ctx, () => setSelectedNodesSmooth(ctx.doc, true)),
+  },
+  {
+    id: "node-symmetric",
+    label: "Make Symmetric",
+    // Hidden for a node already symmetric — offering it would be a no-op.
+    visible: (ctx) =>
+      selectedNodes(ctx.doc).some((n) => !n.entity.fit && !n.entity.nodes[n.index].symmetric),
+    run: (ctx) => nodeEdit(ctx, () => setSelectedNodesSymmetric(ctx.doc)),
   },
   {
     id: "explode",
@@ -993,6 +1002,7 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   "node-delete",
   "node-corner",
   "node-smooth",
+  "node-symmetric",
   SEP,
   "center-h",
   "center-v",

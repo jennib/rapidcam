@@ -126,6 +126,7 @@ describe("the layouts and the table agree", () => {
       "node-delete",
       "node-corner",
       "node-smooth",
+      "node-symmetric",
       "center-h",
       "center-v",
       "center-both",

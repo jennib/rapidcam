@@ -738,6 +738,7 @@ function nodesCutAt(
     inH: { ...n.inH },
     outH: { ...n.outH },
     smooth: n.smooth,
+    symmetric: n.symmetric,
   }));
   const marks = new Map<number, number>();
   for (const u of [...us].sort((a, b) => b - a)) {

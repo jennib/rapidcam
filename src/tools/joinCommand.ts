@@ -99,6 +99,7 @@ function toCubicSeg(e: Entity): CubicSeg | null {
         inH: clone(n.inH),
         outH: clone(n.outH),
         smooth: n.smooth,
+        symmetric: n.symmetric,
       })),
     };
   }
@@ -122,7 +123,7 @@ function toCubicSeg(e: Entity): CubicSeg | null {
 
 /** Deep-copy one node. */
 function cloneNode(n: BezierNode): BezierNode {
-  return { id: n.id, pos: clone(n.pos), inH: clone(n.inH), outH: clone(n.outH), smooth: n.smooth };
+  return { id: n.id, pos: clone(n.pos), inH: clone(n.inH), outH: clone(n.outH), smooth: n.smooth, symmetric: n.symmetric };
 }
 
 /**
@@ -136,7 +137,7 @@ function retagInto(nodes: BezierNode[], reserved: BezierNode[]): BezierNode[] {
   for (const n of nodes) {
     const id = freshNodeId(acc);
     acc.push({ ...n, id }); // reserve it so the next mint cannot reuse it
-    out.push({ id, pos: clone(n.pos), inH: clone(n.inH), outH: clone(n.outH), smooth: n.smooth });
+    out.push({ id, pos: clone(n.pos), inH: clone(n.inH), outH: clone(n.outH), smooth: n.smooth, symmetric: n.symmetric });
   }
   return out;
 }
