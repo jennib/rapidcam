@@ -324,6 +324,29 @@ describe("2-D toolpath backplot", () => {
     expect(src.calls.length, "re-posted a path it already had").toBe(1);
   });
 
+  it("does not re-announce when a flip job's pin layer is unchanged", async () => {
+    const doc = docWithOps();
+    doc.flip = {
+      axis: "h",
+      registration: "pins",
+      pinDiameter: 6,
+      pinDepth: 4,
+      pins: [
+        { x: 100, y: 20 },
+        { x: 100, y: 180 },
+      ],
+    };
+    const mgr = new CamBackplotManager(doc, () => ({}), posts(SQUARE).fn);
+    mgr.refresh();
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
+
+    const seen = vi.fn();
+    doc.onChange(seen);
+    mgr.refresh();
+    mgr.refresh();
+    expect(seen, "the memoized pin layer must not re-emit on a no-op refresh").not.toHaveBeenCalled();
+  });
+
   /**
    * The cache is keyed by what the program depends on, so an hour of editing
    * would otherwise accumulate every intermediate path — and one measured

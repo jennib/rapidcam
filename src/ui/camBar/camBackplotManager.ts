@@ -65,6 +65,9 @@ const FLIP_PINS_LAYER_ID = "__flip-pins";
 
 export class CamBackplotManager {
   private cache = new Map<string, ToolpathSegment[]>();
+  /** Memoized pin layer, so `publish` returns the same reference while flip is unchanged. */
+  private pinLayer: BackplotLayer | null = null;
+  private pinLayerKey = "";
   private timer: number | null = null;
   private running = false;
   private again = false;
@@ -91,6 +94,8 @@ export class CamBackplotManager {
     if (this.timer !== null) window.clearTimeout(this.timer);
     this.timer = null;
     this.cache.clear();
+    this.pinLayer = null;
+    this.pinLayerKey = "";
   }
 
   /**
@@ -170,23 +175,30 @@ export class CamBackplotManager {
     // Registration pins: a flip job with pins bores dowel holes at the end of
     // side A, but those holes are synthetic (built only at export) so no op
     // carries them. Draw them from `doc.flip.pins` — the same source pinBore
-    // reads — so the canvas shows where the stock is registered.
+    // reads — so the canvas shows where the stock is registered. Memoized: the
+    // layer must be the SAME reference across publishes, or the `same`
+    // short-circuit below never fires and a flip job re-emits forever.
     if (this.doc.flip && flipUsesPins(this.doc)) {
       const flip = this.doc.flip;
-      next.push({
-        opId: FLIP_PINS_LAYER_ID,
-        color: COLORS.fixture,
-        drill: true,
-        diameter: flip.pinDiameter,
-        segments: flip.pins.map((p) => ({
-          rapid: false,
-          plunge: true,
-          pts: [
-            { x: p.x, y: p.y },
-            { x: p.x, y: p.y },
-          ],
-        })),
-      });
+      const key = `${flip.pinDiameter}|${JSON.stringify(flip.pins)}`;
+      if (this.pinLayer === null || this.pinLayerKey !== key) {
+        this.pinLayerKey = key;
+        this.pinLayer = {
+          opId: FLIP_PINS_LAYER_ID,
+          color: COLORS.fixture,
+          drill: true,
+          diameter: flip.pinDiameter,
+          segments: flip.pins.map((p) => ({
+            rapid: false,
+            plunge: true,
+            pts: [
+              { x: p.x, y: p.y },
+              { x: p.x, y: p.y },
+            ],
+          })),
+        };
+      }
+      next.push(this.pinLayer);
     }
 
     // Keep the cache the size of the document, not the size of the session. A
