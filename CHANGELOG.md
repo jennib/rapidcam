@@ -103,6 +103,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   colour, so its extent and scan direction are readable without burying the
   image. The selected relief still comes forward at full weight.
 
+- **The canvas shows a flip job's registration pins.** A two-sided job with
+  pins bores dowel holes at the end of side A, but those holes are synthetic —
+  built only at export — so no operation carried them and the canvas showed
+  nothing. The pin bore now draws at `doc.flip.pins`, in the fixture amber, so
+  the registration is visible before cutting.
+
+- **Rotary jobs draw their unrolled path.** The 2-D canvas is the unrolled
+  cylinder surface, and the backplot posts the FLAT program (never the wrapped
+  A/B-degree one), so a rotary op's XY walk is already in surface millimetres —
+  exactly where the tool goes. Both mill-rotary and laser-rotary now draw their
+  cutter paths, which previously were suppressed entirely.
+
 - **The 3-D preview has an orientation triad.** X, Y and Z in the top-right
   corner, turning with the view. The preview orbits freely and had nothing on it
   saying which way was which, which matters here more than in a modelling app —

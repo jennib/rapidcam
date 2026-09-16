@@ -44,7 +44,6 @@ import { resolveOpTool, type CAMOperation } from "../../cam/types";
 import {
   type BackplotLayer,
   type CADDocument,
-  isRotary,
   resolveOrigin,
 } from "../../model/document";
 import { COLORS } from "../../view/colors";
@@ -109,7 +108,6 @@ export class CamBackplotManager {
   }
 
   private pending(): PendingEntry[] {
-    if (!this.drawable()) return [];
     const optsJson = JSON.stringify(this.getGcodeOpts());
     const out: PendingEntry[] = [];
     for (const op of this.doc.operations) {
@@ -125,17 +123,13 @@ export class CamBackplotManager {
   }
 
   /**
-   * A rotary job has no 2-D cutter path to draw.
-   *
-   * Its program wraps Y onto the A axis (see cam/klein.ts), so the XY walk that
-   * backplots every other machine kind returns a straight line across the
-   * drawing at whatever Y the program last mentioned — a confident picture of a
-   * path that does not exist. Drawing nothing is the honest answer until the
-   * canvas can show an unrolled cylinder.
+   * Every machine kind is drawn, rotary included. The backplot posts each op
+   * through `generateGCode` — the FLAT (unrolled) program, not the wrapped
+   * `generateRotaryProgram` — so a rotary job's XY walk is already in surface
+   * millimetres on the unrolled canvas: exactly where the tool goes. The wrap to
+   * A/B degrees happens only in `generateRotaryProgram`, which the backplot
+   * never calls.
    */
-  private drawable(): boolean {
-    return !isRotary(this.doc.machineKind);
-  }
 
   /**
    * Rebuild `doc.toolpathBackplots` from the cache, in op order.
@@ -149,52 +143,50 @@ export class CamBackplotManager {
     const optsJson = JSON.stringify(this.getGcodeOpts());
     const next: BackplotLayer[] = [];
     const liveKeys = new Set<string>();
-    if (this.drawable()) {
-      for (const op of this.doc.operations) {
-        const drill = op.type === "drill";
-        const bottomFace = !!this.doc.flip && opFace(op) === "bottom";
-        const relief =
-          op.type === "relief-rough" ||
-          (op.type === "engrave" && !this.doc.isLaser && reliefImageIds(op, this.doc).length > 0);
-        const variants = op.type === "inlay" ? ["female", "male"] : [""];
-        for (const variant of variants) {
-          const key = opPathKey(this.doc, op, optsJson, variant);
-          liveKeys.add(key);
-          const segments = this.cache.get(key);
-          if (!segments || segments.length === 0) continue;
-          next.push({
-            opId: op.id,
-            color: opColor(this.doc, op.id),
-            segments,
-            ...(drill ? { drill: true, diameter: resolveOpTool(op, this.doc.tools).diameter } : {}),
-            ...(variant === "male" ? { variant: "male" as const } : {}),
-            ...(bottomFace ? { face: "bottom" as const } : {}),
-            ...(relief ? { relief: true as const } : {}),
-          });
-        }
-      }
-
-      // Registration pins: a flip job with pins bores dowel holes at the end of
-      // side A, but those holes are synthetic (built only at export) so no op
-      // carries them. Draw them from `doc.flip.pins` — the same source pinBore
-      // reads — so the canvas shows where the stock is registered.
-      if (this.doc.flip && flipUsesPins(this.doc)) {
-        const flip = this.doc.flip;
+    for (const op of this.doc.operations) {
+      const drill = op.type === "drill";
+      const bottomFace = !!this.doc.flip && opFace(op) === "bottom";
+      const relief =
+        op.type === "relief-rough" ||
+        (op.type === "engrave" && !this.doc.isLaser && reliefImageIds(op, this.doc).length > 0);
+      const variants = op.type === "inlay" ? ["female", "male"] : [""];
+      for (const variant of variants) {
+        const key = opPathKey(this.doc, op, optsJson, variant);
+        liveKeys.add(key);
+        const segments = this.cache.get(key);
+        if (!segments || segments.length === 0) continue;
         next.push({
-          opId: FLIP_PINS_LAYER_ID,
-          color: COLORS.fixture,
-          drill: true,
-          diameter: flip.pinDiameter,
-          segments: flip.pins.map((p) => ({
-            rapid: false,
-            plunge: true,
-            pts: [
-              { x: p.x, y: p.y },
-              { x: p.x, y: p.y },
-            ],
-          })),
+          opId: op.id,
+          color: opColor(this.doc, op.id),
+          segments,
+          ...(drill ? { drill: true, diameter: resolveOpTool(op, this.doc.tools).diameter } : {}),
+          ...(variant === "male" ? { variant: "male" as const } : {}),
+          ...(bottomFace ? { face: "bottom" as const } : {}),
+          ...(relief ? { relief: true as const } : {}),
         });
       }
+    }
+
+    // Registration pins: a flip job with pins bores dowel holes at the end of
+    // side A, but those holes are synthetic (built only at export) so no op
+    // carries them. Draw them from `doc.flip.pins` — the same source pinBore
+    // reads — so the canvas shows where the stock is registered.
+    if (this.doc.flip && flipUsesPins(this.doc)) {
+      const flip = this.doc.flip;
+      next.push({
+        opId: FLIP_PINS_LAYER_ID,
+        color: COLORS.fixture,
+        drill: true,
+        diameter: flip.pinDiameter,
+        segments: flip.pins.map((p) => ({
+          rapid: false,
+          plunge: true,
+          pts: [
+            { x: p.x, y: p.y },
+            { x: p.x, y: p.y },
+          ],
+        })),
+      });
     }
 
     // Keep the cache the size of the document, not the size of the session. A

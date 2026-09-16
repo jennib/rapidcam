@@ -206,19 +206,18 @@ describe("2-D toolpath backplot", () => {
   });
 
   /**
-   * A rotary program wraps Y onto the A axis (cam/klein.ts), so an XY walk of
-   * it returns a straight line across the drawing at whatever Y was last
-   * mentioned — a path that does not exist. Nothing is the honest answer.
+   * A rotary job's backplot posts the FLAT (unrolled) program — not the wrapped
+   * one — so its XY walk is already in surface millimetres on the unrolled
+   * canvas: the path the tool actually takes. It is drawn like any other op.
    */
-  it("draws nothing for a rotary job", async () => {
+  it("draws a rotary job's unrolled path", async () => {
     const doc = docWithOps("op1");
     doc.machineKind = "mill-rotary";
     const src = posts(SQUARE);
     new CamBackplotManager(doc, () => ({}), src.fn).refresh();
 
-    await new Promise((r) => setTimeout(r, 300));
-    expect(doc.toolpathBackplots).toEqual([]);
-    expect(src.calls, "posted a rotary op it cannot draw").toEqual([]);
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
+    expect(src.calls).toEqual([["op1"]]);
   });
 
   it("drops an operation's path when the operation is deleted", async () => {
