@@ -19,6 +19,7 @@ import {
   type CADDocument,
   type DocSnapshot,
   deriveSheet,
+  entitiesWithNaNGeometry,
   entitiesWithNullFields,
   isRotary,
   ORIGIN_ENTITY_ID,
@@ -493,7 +494,19 @@ export class ProjectManager {
     this.isDocumentLoading = true;
     this.history = new History<DocSnapshot>();
     this.cb.onCloseEditors();
-    applyFile(this.doc, file);
+    try {
+      applyFile(this.doc, file);
+    } catch (e) {
+      // `applyFile` trusts a file's shape (File -> Open does not schema-check),
+      // and `restore` is the last line of defence. A malformed field it does not
+      // guard must not wedge the app with `isDocumentLoading` latched true
+      // forever — that disables markDirty and autosave. Report it, reset the
+      // latch, and bail; the same pattern already protects restoreDraft.
+      console.error(`Could not open "${name}":`, e);
+      showError(`Could not open "${name}" — the file is malformed.`);
+      this.isDocumentLoading = false;
+      return;
+    }
     this.currentFileName = name;
     this.currentFileHandle = handle;
     if (clearDraft) dropDraft();
@@ -553,8 +566,15 @@ export class ProjectManager {
     // A readable TYPE whose numbers are null. Counted rather than named,
     // because what is wrong with it is not a word you could show.
     const holes = entitiesWithNullFields((file.entities ?? []) as unknown[]);
+    // A readable TYPE whose numbers are not numbers (a string or missing
+    // coordinate). These are the entities `restore` drops via hasNaNBounds, and
+    // until now nothing named them — a shape vanishing with no word is a part
+    // cut without that feature. Counted rather than named, on the same rule as
+    // `holes`: what is wrong is not a word you could show.
+    const nan = entitiesWithNaNGeometry((file.entities ?? []) as unknown[]);
     if (ents.length) kinds.push(`geometry (${ents.join(", ")})`);
     if (holes) kinds.push(`${holes} shape${holes === 1 ? "" : "s"} with missing coordinates`);
+    if (nan) kinds.push(`${nan} shape${nan === 1 ? "" : "s"} with non-numeric geometry`);
     if (cons.length) kinds.push(`constraints (${cons.join(", ")})`);
     if (dims.length) kinds.push(`dimensions (${dims.join(", ")})`);
     if (kinds.length === 0) return;

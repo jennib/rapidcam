@@ -93,7 +93,7 @@ function parseMetadata(text: string): { name: string; category: string; variants
   for (const block of text.matchAll(/fonts\s*\{([^}]*)\}/g)) {
     const body = block[1];
     const filename = /filename:\s*"([^"]+)"/.exec(body)?.[1];
-    if (!filename || !filename.toLowerCase().endsWith(".ttf")) continue;
+    if (!filename?.toLowerCase().endsWith(".ttf")) continue;
     // Fact 2 above: one file, one entry. A variable font's other weights are not
     // separate outlines, and offering them would be a lie.
     if (seenFiles.has(filename)) continue;

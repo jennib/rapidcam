@@ -1351,8 +1351,15 @@ export function entityFromSnapshot(es: EntitySnapshot, freshId?: string): Entity
       break;
     }
     case "polyline": {
+      // Validated rather than trusted, exactly as `polybezier` is: this is the
+      // other entity whose payload is a variable-length ARRAY, and File -> Open
+      // does not schema-check. `points` that is not an array (or a point that is
+      // not a finite vec2) used to throw here and take the whole open with it; a
+      // bad point is dropped, and none at all leaves the ordinary empty polyline
+      // (its bounds are ±Infinity, which hasNaNBounds deliberately accepts).
+      const raw: unknown[] = Array.isArray(es.points) ? es.points : [];
       const pl = new PolylineEntity(
-        es.points.map((p) => ({ ...p })),
+        raw.filter(vec2ish).map((p) => ({ ...p })),
         es.closed,
         id,
         es.vertexIds,
@@ -1623,6 +1630,28 @@ function hasNaNBounds(e: Entity): boolean {
   } catch {
     return true; // it could not even measure itself
   }
+}
+
+/**
+ * Raw entities that revive to NaN bounds — corrupt numbers, not an empty shape.
+ *
+ * `restore` drops these silently (see {@link hasNaNBounds}), which is the worst
+ * outcome: a hand- or AI-authored `.rcam` with a non-numeric coordinate loads
+ * without the shape and without a word, so a part is cut without that feature.
+ * Counted here so the open path can say so — mirroring
+ * {@link entitiesWithNullFields}, which counts the other class of drop (a null
+ * where a value belongs). A null-bearing entity is excluded: `applyFile` removes
+ * it before `restore` ever sees it, and `entitiesWithNullFields` already counts
+ * it.
+ */
+export function entitiesWithNaNGeometry(entities: readonly unknown[]): number {
+  let n = 0;
+  for (const raw of entities) {
+    if (hasNullField(raw)) continue;
+    const e = entityFromSnapshot(raw as EntitySnapshot);
+    if (e && hasNaNBounds(e)) n++;
+  }
+  return n;
 }
 
 /**
