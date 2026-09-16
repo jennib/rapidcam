@@ -12,6 +12,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **The Pen tool's handle pull honours Shift.** Dragging a smooth node with
+  (Shift) held keeps its handles on a 45° step — the way a vector editor
+  constrains a handle drag — instead of following the pointer exactly. The knot
+  stays where it was clicked and the pull keeps its length, so the pair stays
+  symmetric. It is a new `snapAngleSteps` step, not `orthoSnap`: that clamps to
+  the nearer cardinal axis, which cannot express a diagonal.
+
+- **A curve chain can now be exploded into its parts.** Exploding a Pen-drawn
+  (or Spline) curve turns each straight run into a line and each curved segment
+  into a single cubic Bezier — exactly, the parts trace the original with no
+  re-fit. Dimensions and constraints anchored to a knot move onto the part that
+  now carries it. What is lost, said plainly, is the smooth link *across* a
+  seam: each part is independent now, so dragging a handle at a former joint no
+  longer turns its partner.
+
+- **The Pen tool understands Alt while drawing.** Alt-click on an already-placed
+  node turns it from a corner into a smooth joint and back, and Alt-drag places
+  only the forward handle, breaking the pair so the arriving side stays straight
+  — the two mid-gesture edits every vector editor offers that the pen lacked,
+  forcing a finish, a Select-tool re-pick and a context-menu command instead.
+
+- **Two curves can now be joined into one.** Join used to accept only lines,
+  arcs and open polylines, so a curve had to be drawn as one chain in a single
+  pass. Joining now keeps the curve: lines and open polylines in the selection
+  are carried over exactly, and an arc or circle in the mix is refused rather
+  than silently flattened into a cubic.
+
 - **Pre-flight warns when an area-clearing toolpath is loaded with a round
   cutter.** A pocket or facing pass spaces its rows for the cutter's full
   diameter, because that is the only width it has to go on. A V-bit or a

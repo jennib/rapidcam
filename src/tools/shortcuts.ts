@@ -212,7 +212,7 @@ export const TOOLS: Record<string, ToolReference> = {
     group: "drawing",
     key: "h",
     label: "Pen",
-    hint: "Click for a corner, drag for a smooth curve · click the first node to close · Enter finishes",
+    hint: "Click for a corner, drag for a smooth curve (Shift = 45°, Alt = break) · Alt-click a node to convert it · click the first node to close · Enter finishes",
     typeToDraw: true,
   },
   // Straight after Pen, because the pair is the point: Pen shapes a curve with

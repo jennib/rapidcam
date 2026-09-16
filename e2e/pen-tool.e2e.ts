@@ -286,3 +286,90 @@ test("the handles it leaves behind can be grabbed and dragged", async ({ page })
   const bearing = (h: [number, number]) => Math.atan2(h[1] - n.pos[1], h[0] - n.pos[0]);
   expect(Math.abs(Math.abs(bearing(n.inH) - bearing(n.outH)) - Math.PI)).toBeLessThan(0.02);
 });
+
+test("a Shift-modified drag snaps the handles onto a 45° step", async ({ page }) => {
+  // The unit test proves `snapAngleSteps` and the pen's shift branch; this one
+  // proves the Shift survives the trip from a real browser through `App.toolEvent`
+  // into `onPointerMove` — the same gap `e2e/dimension-label-drag.e2e.ts` pins
+  // for Alt. A modifier lost on the way is indistinguishable, at the unit level,
+  // from a correct implementation.
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await newProject(page);
+
+  await pickTool(page, "Pen");
+  const a = await toPx(page, [60, 60]);
+  const b = await toPx(page, [140, 60]);
+  // Pull to a ~37° bearing; Shift must round it onto the 45° step.
+  const pull = await toPx(page, [172, 84]);
+  const c = await toPx(page, [220, 60]);
+
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.up(); // a plain click: corner
+
+  await page.mouse.move(b.x, b.y);
+  await page.mouse.down();
+  await page.keyboard.down("Shift");
+  await page.mouse.move(pull.x, pull.y);
+  await page.keyboard.up("Shift");
+  await page.mouse.up();
+
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.keyboard.press("Enter");
+
+  const pb = await chain(page);
+  expect(pb, "the pen drew no polybezier at all").not.toBeNull();
+  const n = pb!.nodes[1];
+  expect(n.smooth).toBe(true);
+  expect(n.pos, "the knot stays where it was clicked").toEqual([140, 60]);
+
+  const ang = Math.atan2(n.outH[1] - n.pos[1], n.outH[0] - n.pos[0]);
+  const deg = ((Math.round((ang * 180) / Math.PI) % 360) + 360) % 360;
+  expect(Math.min(deg % 45, 45 - (deg % 45))).toBeLessThan(2);
+});
+
+test("an Alt-modified drag breaks the handle pair", async ({ page }) => {
+  // The same delivery claim as the Shift test, for the modifier most likely to
+  // be eaten by a browser or OS shortcut: Alt-drag must reach `onPointerMove`
+  // and place only the forward handle, leaving the arriving side straight.
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await newProject(page);
+
+  await pickTool(page, "Pen");
+  const a = await toPx(page, [60, 60]);
+  const b = await toPx(page, [140, 60]);
+  const pull = await toPx(page, [140, 100]);
+  const c = await toPx(page, [220, 60]);
+
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.up(); // a plain click: corner
+
+  await page.mouse.move(b.x, b.y);
+  await page.mouse.down();
+  await page.keyboard.down("Alt");
+  await page.mouse.move(pull.x, pull.y);
+  await page.keyboard.up("Alt");
+  await page.mouse.up();
+
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.keyboard.press("Enter");
+
+  const pb = await chain(page);
+  expect(pb, "the pen drew no polybezier at all").not.toBeNull();
+  const n = pb!.nodes[1];
+  expect(n.smooth).toBe(false);
+  expect(n.pos, "the knot stays where it was clicked").toEqual([140, 60]);
+  expect(n.inH, "the arriving handle stays tucked").toEqual([140, 60]);
+  // The forward handle is out, so the leaving side curves.
+  expect(Math.hypot(n.outH[0] - n.pos[0], n.outH[1] - n.pos[1])).toBeGreaterThan(10);
+  expect(pb!.bow, "the leaving side never curved").toBeGreaterThan(2);
+});
+
+

@@ -4,6 +4,8 @@
  *
  *   click                → a CORNER node
  *   click and DRAG       → a SMOOTH node, the drag pulling its handles out
+ *   Alt-click a node     → toggle it corner ↔ smooth
+ *   Alt-DRAG             → place only the OUT handle (break the pair)
  *   click the first node → close and finish
  *   Enter / double-click → finish open
  *   Backspace            → drop the last node
@@ -32,21 +34,22 @@
  * a typed node is a corner (drag is how a handle gets pulled, and there is no
  * dimension a drawing puts on a control arm — see bezierTool.ts).
  *
- * NOT here, deliberately, and filed rather than implied: the explicit node
- * commands — toggle smooth/corner, insert a node on a segment, delete a node
- * from one (#258). The model supports all three already; they need menu rows, a
- * context menu and their own tests, which is a second change, not a bigger
- * first one.
+ * NOT here, deliberately, and filed rather than implied: inserting or deleting
+ * a node MID-GESTURE (#258). The three node commands — insert, delete, toggle —
+ * did ship as context-menu rows, and Alt-click now toggles one while drawing;
+ * but insert and delete need a position and a selection the pen does not carry,
+ * so those two stay menu-only.
  */
 
 import { type Vec2, dist, distSq } from "../core/vec2";
 import { parseAngle, parseLength } from "../core/units";
 import { PolyBezierEntity, type SnapPoint } from "../model/entities";
-import { bezierNode, nodeKey, type BezierNode } from "../model/polyBezier";
+import { bezierNode, cornerNode, nodeKey, smoothNode, type BezierNode } from "../model/polyBezier";
 import type { PreviewShape } from "../view/overlay";
 import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 import { ICONS } from "./icons";
 import { autoJoin } from "./lineTool";
+import { snapAngleSteps } from "../input/snapping";
 
 /**
  * How far the pointer must travel before a press counts as a handle pull, in
@@ -54,6 +57,9 @@ import { autoJoin } from "./lineTool";
  * shaky hand does not quietly round the joint.
  */
 const PULL_THRESHOLD_PX = 3;
+
+/** The Shift-modifier step for a handle pull, in radians: 45°. */
+const PULL_STEP_RAD = Math.PI / 4;
 
 export class PenTool implements Tool {
   readonly id = "pen";
@@ -80,6 +86,20 @@ export class PenTool implements Tool {
     const world = typed ? this.nextPoint(e.world) : e.world;
 
     if (prev && distSq(prev.pos, world) < 1e-9) return; // ignore the duplicate of a double-click
+
+    // Alt-click converts the node under the cursor instead of placing a new one
+    // — and instead of closing, when it is the first node. `smoothNode`/`cornerNode`
+    // are the SAME rule the context-menu commands use, so the two cannot drift.
+    if (e.altKey && !typed && this.nodes.length > 0) {
+      const tol = ctx.view.toWorldLen(8);
+      const idx = this.nodes.findIndex((n) => dist(n.pos, world) <= tol);
+      if (idx >= 0) {
+        if (this.nodes[idx].smooth) cornerNode(this.nodes, idx);
+        else smoothNode(this.nodes, false, idx);
+        ctx.requestRender();
+        return;
+      }
+    }
 
     // Clicking the first knot closes the chain. A node placed with a drag
     // already has its in-handle pulled out, so closing onto one closes SMOOTHLY
@@ -120,9 +140,21 @@ export class PenTool implements Tool {
         // came out dead straight, kinking into the curve at every node. Both
         // sides of a pen drag bend, in every vector editor that has one.
         const n = this.pulling;
-        n.smooth = true;
-        n.outH = { x: e.worldRaw.x, y: e.worldRaw.y };
-        n.inH = { x: 2 * n.pos.x - n.outH.x, y: 2 * n.pos.y - n.outH.y };
+        // Shift keeps the pull on a 45° step — the handle lattice, not the
+        // cardinal-only `orthoSnap` the line tools use for segments. The knot
+        // stays put and the length is preserved, so the pair stays symmetric.
+        const raw = e.shiftKey ? snapAngleSteps(n.pos, e.worldRaw, PULL_STEP_RAD) : e.worldRaw;
+        if (e.altKey) {
+          // Alt-DRAG breaks the pair: only the OUT handle is placed, the
+          // arriving handle stays tucked on the knot, so the joint is a corner
+          // that curves one way only.
+          n.smooth = false;
+          n.outH = { x: raw.x, y: raw.y };
+        } else {
+          n.smooth = true;
+          n.outH = { x: raw.x, y: raw.y };
+          n.inH = { x: 2 * n.pos.x - n.outH.x, y: 2 * n.pos.y - n.outH.y };
+        }
       }
       ctx.requestRender();
       return;

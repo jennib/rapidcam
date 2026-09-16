@@ -1,6 +1,6 @@
 /**
- * Explode: breaks selected rectangles and polylines into individual line
- * segments so each edge can be selected, dimensioned, and constrained on its own.
+ * Explode: breaks selected rectangles, polylines and curve chains into their
+ * parts so each edge can be selected, dimensioned, and constrained on its own.
  *
  * A RectEntity is the simple, whole-shape primitive the Rectangle tool now draws
  * (one editable Width/Height). Exploding it is the "unlock" into the flexible
@@ -19,7 +19,8 @@
  * back into a RectEntity.)
  *
  * A polyline explodes into plain, unconstrained segments (its edges carry no
- * implied parallelism). Arcs/circles/beziers are left untouched.
+ * implied parallelism). A curve chain explodes into one line per straight run
+ * and one BezierEntity per curved segment. Arcs/circles are left untouched.
  *
  * Text explodes into its glyph outlines — the "convert text to curves" every
  * drawing program has, and which Fusion likewise puts on Explode. It is how you
@@ -30,9 +31,11 @@
 
 import {
   ArcEntity,
+  BezierEntity,
   type Entity,
   type EntityId,
   LineEntity,
+  PolyBezierEntity,
   PolylineEntity,
   type RectEntity,
   TextEntity,
@@ -40,6 +43,8 @@ import {
 import { textToContours } from "../cam/textOutlines";
 import { type Constraint, type PointRef, makeConstraint } from "../model/constraints";
 import type { CADDocument } from "../model/document";
+import { nodeKey } from "../model/polyBezier";
+import { dist } from "../core/vec2";
 
 /**
  * Four edge lines of `rect` plus the constraint set that makes them a rigid,
@@ -170,6 +175,46 @@ function explodePolyline(pl: PolylineEntity): LineEntity[] {
   return out;
 }
 
+/** Below this a handle sits on its knot, so the segment is a straight run. */
+const CURVE_STRAIGHT_EPS = 1e-6;
+
+/**
+ * Break a curve chain into what it actually IS: one line per straight run
+ * (both handles tucked on their knots), one BezierEntity per curved segment.
+ *
+ * The split is exact — each segment is read straight off the chain, so the
+ * parts trace the original with no refit. `keyMap` records where each knot's
+ * key (`n<id>`) now lives, so dimensions and point constraints anchored to the
+ * curve move onto the parts instead of being pruned by `doc.remove`.
+ *
+ * What is lost, said plainly: the smooth invariant ACROSS a seam. Each part is
+ * an independent entity, so dragging a handle at a former joint no longer turns
+ * its partner on the other side.
+ */
+function explodeCurve(pb: PolyBezierEntity): { parts: Entity[]; keyMap: Map<string, PointRef> } {
+  const nodes = pb.liveNodes(); // freeze a fitted curve's handles before reading segments
+  const parts: Entity[] = [];
+  const keyMap = new Map<string, PointRef>();
+  const count = pb.segmentCount();
+  for (let i = 0; i < count; i++) {
+    const seg = pb.segment(i);
+    if (!seg) continue;
+    const a = nodes[i];
+    const b = nodes[(i + 1) % nodes.length];
+    const straight =
+      dist(seg[1], seg[0]) < CURVE_STRAIGHT_EPS && dist(seg[2], seg[3]) < CURVE_STRAIGHT_EPS;
+    const ent = straight
+      ? new LineEntity(seg[0], seg[3])
+      : new BezierEntity(seg[0], seg[1], seg[2], seg[3]);
+    parts.push(ent);
+    const aKey = straight ? "a" : "p0";
+    const bKey = straight ? "b" : "p3";
+    if (!keyMap.has(nodeKey(a.id))) keyMap.set(nodeKey(a.id), { entityId: ent.id, key: aKey });
+    if (!keyMap.has(nodeKey(b.id))) keyMap.set(nodeKey(b.id), { entityId: ent.id, key: bKey });
+  }
+  return { parts, keyMap };
+}
+
 /**
  * Explode selected rectangles/polylines into line segments. A rectangle also
  * gains the constraint set that keeps it a rectangle (see {@link explodeRectangle}).
@@ -208,29 +253,33 @@ export function explodeSelected(doc: CADDocument): ExplodeOutcome {
   let fontMissing = false;
 
   for (const e of selected) {
-    let lines: Entity[];
+    let parts: Entity[];
     if (e.type === "rectangle") {
       const r = explodeRectangle(e as RectEntity);
-      lines = r.lines;
+      parts = r.lines;
       constraints.push(...r.constraints);
       if (r.keyMap.size > 0) repoints.push({ oldId: e.id, keyMap: r.keyMap });
     } else if (e.type === "polyline") {
-      lines = explodePolyline(e as PolylineEntity);
+      parts = explodePolyline(e as PolylineEntity);
+    } else if (e instanceof PolyBezierEntity) {
+      const r = explodeCurve(e);
+      parts = r.parts;
+      if (r.keyMap.size > 0) repoints.push({ oldId: e.id, keyMap: r.keyMap });
     } else if (e instanceof TextEntity) {
-      lines = explodeText(e);
+      parts = explodeText(e);
       // Distinguishable from "text explodes to nothing": no font, no outlines.
-      if (lines.length === 0) fontMissing = true;
+      if (parts.length === 0) fontMissing = true;
     } else {
-      continue; // arcs/circles/beziers/points are left as-is
+      continue; // arcs/circles/points are left as-is
     }
-    if (lines.length === 0) continue;
-    for (const ln of lines) {
-      ln.layerId = e.layerId;
-      ln.isConstruction = e.isConstruction;
-      ln.selected = true;
+    if (parts.length === 0) continue;
+    for (const part of parts) {
+      part.layerId = e.layerId;
+      part.isConstruction = e.isConstruction;
+      part.selected = true;
     }
     toRemove.push(e.id);
-    toAdd.push(...lines);
+    toAdd.push(...parts);
   }
 
   if (toRemove.length === 0) {
