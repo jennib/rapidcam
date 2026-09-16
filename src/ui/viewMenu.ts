@@ -12,6 +12,9 @@ export interface ViewMenuCallbacks {
   previewLabel: () => string;
   onToggleDimensions: () => void;
   areDimensionsVisible: () => boolean;
+  /** The job's cutter paths on the 2-D canvas (see camBackplotManager.ts). */
+  onToggleToolpaths: () => void;
+  areToolpathsVisible: () => boolean;
   /** Rotary wrap hint — only offered for a `mill-rotary` document (see rotaryOverlay.ts). */
   onToggleRotaryWrap: () => void;
   isRotaryWrapVisible: () => boolean;
@@ -90,6 +93,11 @@ export class ViewMenu {
     this.item(`${dimsOn ? "✓ " : "   "}Dimensions`, "", () => {
       this.close();
       this.cb.onToggleDimensions();
+    });
+    const toolpathsOn = this.cb.areToolpathsVisible();
+    this.item(`${toolpathsOn ? "✓ " : "   "}Toolpaths`, "", () => {
+      this.close();
+      this.cb.onToggleToolpaths();
     });
     if (this.cb.isRotaryDoc()) {
       const wrapOn = this.cb.isRotaryWrapVisible();

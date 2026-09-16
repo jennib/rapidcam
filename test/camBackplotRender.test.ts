@@ -114,7 +114,12 @@ function twoLayers(): BackplotLayer[] {
   ];
 }
 
-function renderWith(layers: BackplotLayer[], focusId: string | null, scale = 3): StrokeCall[] {
+function renderWith(
+  layers: BackplotLayer[],
+  focusId: string | null,
+  scale = 3,
+  showToolpathBackplot = true,
+): StrokeCall[] {
   const doc = new CADDocument({ width: 200, height: 200 }, "mm");
   doc.layers[0].color = GEOMETRY;
   doc.add(new LineEntity({ x: 0, y: 0 }, { x: 10, y: 0 }, "L1"));
@@ -126,7 +131,9 @@ function renderWith(layers: BackplotLayer[], focusId: string | null, scale = 3):
   view.scale = scale;
   view.tx = 0;
   view.ty = 400;
-  new Renderer(canvas).render(doc, view, emptyOverlay());
+  const renderer = new Renderer(canvas);
+  renderer.showToolpathBackplot = showToolpathBackplot;
+  renderer.render(doc, view, emptyOverlay());
   return strokes;
 }
 
@@ -148,6 +155,15 @@ describe("drawing the job's cutter paths", () => {
     const strokes = renderWith(twoLayers(), "focus");
     expect(inColor(strokes, FOCUS).length).toBeGreaterThan(0);
     expect(inColor(strokes, OTHER).length).toBeGreaterThan(0);
+  });
+
+  /** View ▸ Toolpaths: hiding the preview leaves the drawing, only the paths go. */
+  it("draws no cutter paths when the toolpath preview is toggled off", () => {
+    const strokes = renderWith(twoLayers(), "focus", 3, false);
+    expect(inColor(strokes, FOCUS)).toEqual([]);
+    expect(inColor(strokes, OTHER)).toEqual([]);
+    // The drawing itself is still there — the toggle must not blank the canvas.
+    expect(strokes.some((s) => s.style === GEOMETRY)).toBe(true);
   });
 
   it("draws the selected path heavier and opaque, and the rest faint", () => {

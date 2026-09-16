@@ -458,6 +458,11 @@ export class App {
           this.requestRender();
         },
         areDimensionsVisible: () => this.renderer.showDimensions,
+        onToggleToolpaths: () => {
+          this.renderer.showToolpathBackplot = !this.renderer.showToolpathBackplot;
+          this.requestRender();
+        },
+        areToolpathsVisible: () => this.renderer.showToolpathBackplot,
         onToggleRotaryWrap: () => {
           this.renderer.showRotaryWrap = !this.renderer.showRotaryWrap;
           this.requestRender();

@@ -137,6 +137,13 @@ export class Renderer {
   /** View preference (transient, not persisted): draw dimension annotations. */
   showDimensions = true;
   /**
+   * View preference (transient, not persisted): draw the job's cutter paths on
+   * the 2-D canvas. Toggled from View ▸ Toolpaths. The paths are still computed
+   * and cached by `camBackplotManager.ts` while hidden, so toggling back on
+   * shows them instantly — only the per-frame stroke work is skipped.
+   */
+  showToolpathBackplot = true;
+  /**
    * View preference (transient, not persisted): draw the rotary wrap hint — the
    * degree ruler, quarter-turn guides and seam edges that explain what the flat
    * canvas becomes on the cylinder. Ignored unless the doc is `mill-rotary`.
@@ -197,7 +204,7 @@ export class Renderer {
     this.drawDiffGhosts(view);
     // The unselected toolpaths' cutter paths, UNDER the drawing — see
     // `drawToolpathBackplot` for why the two halves are split around it.
-    this.drawToolpathBackplot(doc, view, false);
+    if (this.showToolpathBackplot) this.drawToolpathBackplot(doc, view, false);
     this.drawEntities(doc, view, overlay);
     // Clouds go over both, so a marked change is not covered by the geometry it
     // marks.
@@ -206,7 +213,7 @@ export class Renderer {
     // Over the geometry the toolpath was derived from, under the dimensions and
     // constraint badges: the path is what the machine does to the drawing, so it
     // reads as a layer on top of it, but it must not bury the annotations.
-    this.drawToolpathBackplot(doc, view, true);
+    if (this.showToolpathBackplot) this.drawToolpathBackplot(doc, view, true);
     if (this.showDimensions) this.drawDimensions(doc, view, overlay);
     this.drawConstraints(doc, view, overlay);
     this.drawSelectedSegments(doc, view);

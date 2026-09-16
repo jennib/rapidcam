@@ -27,6 +27,8 @@ function openMenu(): HTMLElement {
     previewLabel: () => "3D Preview",
     onToggleDimensions: () => {},
     areDimensionsVisible: () => true,
+    onToggleToolpaths: () => {},
+    areToolpathsVisible: () => true,
     onToggleRotaryWrap: () => {},
     isRotaryWrapVisible: () => false,
     isRotaryDoc: () => false,
