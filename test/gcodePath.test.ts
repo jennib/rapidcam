@@ -37,6 +37,28 @@ describe("parseGcodePath", () => {
     ]);
   });
 
+  test("a pure Z plunge is its own flagged segment", () => {
+    const { segments } = parseGcodePath("G0 X10 Y0\nG1 Z-2 F120");
+    expect(segments).toHaveLength(2);
+    expect(segments[1].plunge).toBe(true);
+    expect(segments[1].rapid).toBe(false);
+    expect(segments[1].pts).toEqual([
+      { x: 10, y: 0 },
+      { x: 10, y: 0 },
+    ]);
+  });
+
+  test("a plunge does not merge into the lateral cut that follows it", () => {
+    const { segments } = parseGcodePath("G0 X10 Y0\nG1 Z-2 F120\nG1 X20 Y0 F600");
+    expect(segments).toHaveLength(3);
+    expect(segments[1].plunge).toBe(true); // the plunge, alone
+    expect(segments[2].plunge).toBeUndefined(); // the cut is a normal path
+    expect(segments[2].pts).toEqual([
+      { x: 10, y: 0 },
+      { x: 20, y: 0 },
+    ]);
+  });
+
   test("an arc tessellates onto its true circle and ends exactly at the endpoint", () => {
     const { segments } = parseGcodePath("G0 X10 Y0\nG3 X0 Y10 I-10 J0 F600"); // quarter, r=10, centre (0,0)
     const cut = segments[1];

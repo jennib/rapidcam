@@ -32,6 +32,17 @@ interface StrokeCall {
   pts: number[][];
 }
 
+/** An `arc()` painted with either `stroke()` (fill=false) or `fill()` (fill=true). */
+interface ArcCall {
+  style: string;
+  alpha: number;
+  width: number;
+  cx: number;
+  cy: number;
+  r: number;
+  fill: boolean;
+}
+
 /**
  * A canvas whose 2D context records each `stroke()` with the state it was
  * issued under, instead of painting.
@@ -40,11 +51,18 @@ interface StrokeCall {
  * test/polylineOutlineSeam.test.ts gives: the renderer touches a lot of the 2D
  * API, and a stub needs updating every time it touches one more.
  */
-function recordingCanvas(): { canvas: HTMLCanvasElement; strokes: StrokeCall[] } {
+function recordingCanvas(): { canvas: HTMLCanvasElement; strokes: StrokeCall[]; arcs: ArcCall[] } {
   const strokes: StrokeCall[] = [];
+  const arcs: ArcCall[] = [];
   let pts: number[][] = [];
   let dashed = false;
-  const state: Record<string, unknown> = { strokeStyle: "", lineWidth: 0, globalAlpha: 1 };
+  let arcPending: { cx: number; cy: number; r: number } | null = null;
+  const state: Record<string, unknown> = {
+    strokeStyle: "",
+    fillStyle: "",
+    lineWidth: 0,
+    globalAlpha: 1,
+  };
   const ctx = new Proxy(
     {},
     {
@@ -56,9 +74,26 @@ function recordingCanvas(): { canvas: HTMLCanvasElement; strokes: StrokeCall[] }
           return (x: number, y: number) => {
             pts.push([Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
           };
+        if (prop === "arc")
+          return (x: number, y: number, r: number) => {
+            arcPending = { cx: x, cy: y, r };
+          };
         if (prop === "setLineDash") return (d: number[]) => (dashed = d.length > 0);
         if (prop === "stroke")
           return () => {
+            if (arcPending) {
+              arcs.push({
+                cx: arcPending.cx,
+                cy: arcPending.cy,
+                r: arcPending.r,
+                fill: false,
+                style: String(state.strokeStyle),
+                alpha: Number(state.globalAlpha),
+                width: Number(state.lineWidth),
+              });
+              arcPending = null;
+              return;
+            }
             if (pts.length === 0) return;
             strokes.push({
               style: String(state.strokeStyle),
@@ -68,6 +103,21 @@ function recordingCanvas(): { canvas: HTMLCanvasElement; strokes: StrokeCall[] }
               pts,
             });
             pts = [];
+          };
+        if (prop === "fill")
+          return () => {
+            if (arcPending) {
+              arcs.push({
+                cx: arcPending.cx,
+                cy: arcPending.cy,
+                r: arcPending.r,
+                fill: true,
+                style: String(state.fillStyle),
+                alpha: Number(state.globalAlpha),
+                width: 0,
+              });
+              arcPending = null;
+            }
           };
         if (prop === "createLinearGradient" || prop === "createPattern")
           return () => ({ addColorStop() {} });
@@ -85,7 +135,7 @@ function recordingCanvas(): { canvas: HTMLCanvasElement; strokes: StrokeCall[] }
     height: 400,
     style: {},
   } as unknown as HTMLCanvasElement;
-  return { canvas, strokes };
+  return { canvas, strokes, arcs };
 }
 
 function seg(rapid: boolean, ...pts: Vec2[]): ToolpathSegment {
@@ -114,18 +164,34 @@ function twoLayers(): BackplotLayer[] {
   ];
 }
 
-function renderWith(
+/** A drill operation: a rapid in and two pure plunges (its cutting moves). */
+function drillLayer(): BackplotLayer {
+  const plunge = (x: number, y: number): ToolpathSegment => ({
+    rapid: false,
+    plunge: true,
+    pts: [{ x, y }, { x, y }],
+  });
+  return {
+    opId: "drill",
+    color: OTHER,
+    drill: true,
+    diameter: 8,
+    segments: [seg(true, { x: 0, y: 0 }, { x: 10, y: 10 }), plunge(10, 10), plunge(40, 40)],
+  };
+}
+
+function renderWithExtras(
   layers: BackplotLayer[],
   focusId: string | null,
   scale = 3,
   showToolpathBackplot = true,
-): StrokeCall[] {
+): { strokes: StrokeCall[]; arcs: ArcCall[] } {
   const doc = new CADDocument({ width: 200, height: 200 }, "mm");
   doc.layers[0].color = GEOMETRY;
   doc.add(new LineEntity({ x: 0, y: 0 }, { x: 10, y: 0 }, "L1"));
   doc.toolpathBackplots = layers;
   doc.toolpathBackplotFocusId = focusId;
-  const { canvas, strokes } = recordingCanvas();
+  const { canvas, strokes, arcs } = recordingCanvas();
   const view = new Viewport();
   view.setSize(600, 400);
   view.scale = scale;
@@ -134,7 +200,16 @@ function renderWith(
   const renderer = new Renderer(canvas);
   renderer.showToolpathBackplot = showToolpathBackplot;
   renderer.render(doc, view, emptyOverlay());
-  return strokes;
+  return { strokes, arcs };
+}
+
+function renderWith(
+  layers: BackplotLayer[],
+  focusId: string | null,
+  scale = 3,
+  showToolpathBackplot = true,
+): StrokeCall[] {
+  return renderWithExtras(layers, focusId, scale, showToolpathBackplot).strokes;
 }
 
 const inColor = (strokes: StrokeCall[], color: string) => strokes.filter((s) => s.style === color);
@@ -255,5 +330,45 @@ describe("drawing the job's cutter paths", () => {
     // 20 px/mm: 8px apart, every one of them visible and kept.
     const fine = inColor(renderWith([layer], null, 20), OTHER)[0];
     expect(fine.pts.length).toBe(pts.length);
+  });
+
+  // --- drill-hole markers --------------------------------------------------
+
+  /**
+   * A drill's cutting moves are pure plunges — no XY extent — so the path has
+   * nothing to stroke. The canvas substitutes a marker at each hole instead: a
+   * bit-sized ring and a centre dot, always visible, not just when selected.
+   */
+  it("draws a bit-sized ring and centre dot at every drill hole, even unselected", () => {
+    const { arcs } = renderWithExtras([drillLayer()], null, 3);
+    const rings = arcs.filter((a) => a.style === OTHER && !a.fill);
+    const dots = arcs.filter((a) => a.style === OTHER && a.fill);
+    expect(rings.length).toBe(2);
+    expect(dots.length).toBe(2);
+    // Ring radius = bit diameter/2 × scale = 4 × 3 = 12px (above the 3px floor).
+    expect(rings.map((r) => r.r)).toEqual([12, 12]);
+    // Centre dot is a constant small screen radius.
+    expect(dots.map((d) => d.r)).toEqual([1.6, 1.6]);
+  });
+
+  it("emphasises the marker for the selected drill and fades it otherwise", () => {
+    const focused = renderWithExtras([drillLayer()], "drill", 3).arcs.filter(
+      (a) => a.style === OTHER,
+    );
+    const unfocused = renderWithExtras([drillLayer()], null, 3).arcs.filter(
+      (a) => a.style === OTHER,
+    );
+    expect(focused[0].alpha).toBe(1);
+    expect(unfocused[0].alpha).toBeCloseTo(0.55);
+  });
+
+  it("draws no markers for non-drill operations", () => {
+    const { arcs } = renderWithExtras(twoLayers(), "focus");
+    expect(arcs.filter((a) => a.style === FOCUS || a.style === OTHER)).toEqual([]);
+  });
+
+  it("hides drill markers with the View ▸ Toolpaths toggle", () => {
+    const { arcs } = renderWithExtras([drillLayer()], null, 3, false);
+    expect(arcs.filter((a) => a.style === OTHER)).toEqual([]);
   });
 });

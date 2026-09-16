@@ -16,6 +16,13 @@ import { wordMap } from "./gcodeWords";
 export interface ToolpathSegment {
   /** true = G0 traverse (drawn faint/dashed), false = a cutting move. */
   rapid: boolean;
+  /**
+   * True when this is a pure plunge — a linear feed move with no XY change, only
+   * Z. Its 2-D footprint is a single point, which the canvas backplot draws as a
+   * hole marker rather than a path (see `BackplotLayer.drill`). A plunge is its
+   * own segment, never merged into a neighbouring run.
+   */
+  plunge?: boolean;
   /** Connected world-XY polyline (mm). Consecutive same-kind moves are merged. */
   pts: Vec2[];
 }
@@ -109,7 +116,16 @@ export function parseGcodePath(gcode: string): GcodeToolpath {
       pts.push({ x: nx, y: ny }); // exact endpoint (avoids tessellation drift)
       grow(false, pts);
     } else {
-      grow(motion === 0, [{ x: nx, y: ny }]);
+      // A linear feed that only changes Z is a pure plunge — the drill case.
+      // Its XY footprint is one point, so it must be its own segment: merged
+      // into a following lateral cut it would tag that whole run as a plunge.
+      const plunge = motion === 1 && nx === x && ny === y && w.has("Z");
+      if (plunge) {
+        segments.push({ rapid: false, pts: [{ x, y }, { x, y }], plunge: true });
+        cur = null;
+      } else {
+        grow(motion === 0, [{ x: nx, y: ny }]);
+      }
     }
 
     x = nx;

@@ -38,7 +38,7 @@
 import type { GCodeOptions } from "../../cam/gcode";
 import type { ToolpathSegment } from "../../cam/gcodePath";
 import { backplotOpsInWorker, type OpBackplotResult } from "../../cam/gcodeWorkerClient";
-import type { CAMOperation } from "../../cam/types";
+import { resolveOpTool, type CAMOperation } from "../../cam/types";
 import {
   type BackplotLayer,
   type CADDocument,
@@ -141,7 +141,13 @@ export class CamBackplotManager {
         liveKeys.add(key);
         const segments = this.cache.get(key);
         if (!segments || segments.length === 0) continue;
-        next.push({ opId: op.id, color: opColor(this.doc, op.id), segments });
+        const drill = op.type === "drill";
+        next.push({
+          opId: op.id,
+          color: opColor(this.doc, op.id),
+          segments,
+          ...(drill ? { drill: true, diameter: resolveOpTool(op, this.doc.tools).diameter } : {}),
+        });
       }
     }
 
@@ -159,7 +165,11 @@ export class CamBackplotManager {
       prev.length === next.length &&
       prev.every(
         (p, i) =>
-          p.opId === next[i].opId && p.color === next[i].color && p.segments === next[i].segments,
+          p.opId === next[i].opId &&
+          p.color === next[i].color &&
+          p.segments === next[i].segments &&
+          p.drill === next[i].drill &&
+          p.diameter === next[i].diameter,
       );
     if (same) return;
     this.doc.toolpathBackplots = next;
@@ -211,6 +221,7 @@ export class CamBackplotManager {
           key,
           segments.map((s) => ({
             rapid: s.rapid,
+            ...(s.plunge ? { plunge: true } : {}),
             pts: s.pts.map((p) => ({ x: p.x + ox, y: p.y + oy })),
           })),
         );
