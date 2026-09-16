@@ -7,6 +7,7 @@ import { ProjectManager } from "../src/io/projectManager";
 import { CADDocument } from "../src/model/document";
 import { LineEntity } from "../src/model/entities";
 import { CamBar } from "../src/ui/camBar";
+import { COLORS } from "../src/view/colors";
 import { CamBackplotManager } from "../src/ui/camBar/camBackplotManager";
 import { CamHighlighter } from "../src/ui/camBar/camHighlighter";
 
@@ -142,6 +143,28 @@ describe("2-D toolpath backplot", () => {
 
     await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
     expect(doc.toolpathBackplots[0].relief).toBe(true);
+  });
+
+  it("draws the flip registration pins so their bore is visible", async () => {
+    const doc = docWithOps();
+    doc.flip = {
+      axis: "h",
+      registration: "pins",
+      pinDiameter: 6,
+      pinDepth: 4,
+      pins: [
+        { x: 100, y: 20 },
+        { x: 100, y: 180 },
+      ],
+    };
+    new CamBackplotManager(doc, () => ({}), posts(SQUARE).fn).refresh();
+
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
+    const pin = doc.toolpathBackplots[0];
+    expect(pin.drill).toBe(true);
+    expect(pin.diameter).toBe(6);
+    expect(pin.color).toBe(COLORS.fixture);
+    expect(pin.segments.filter((s) => s.plunge)).toHaveLength(2);
   });
 
   it("gives each operation the colour its row and swatch carry", async () => {

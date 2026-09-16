@@ -38,7 +38,7 @@
 import type { GCodeOptions } from "../../cam/gcode";
 import type { ToolpathSegment } from "../../cam/gcodePath";
 import { backplotOpsInWorker, type OpBackplotResult } from "../../cam/gcodeWorkerClient";
-import { opFace } from "../../cam/flip";
+import { flipUsesPins, opFace } from "../../cam/flip";
 import { reliefImageIds } from "../../cam/reliefOps";
 import { resolveOpTool, type CAMOperation } from "../../cam/types";
 import {
@@ -47,6 +47,7 @@ import {
   isRotary,
   resolveOrigin,
 } from "../../model/document";
+import { COLORS } from "../../view/colors";
 import { opColor } from "./opColors";
 import { opPathKey } from "./opProgramKey";
 
@@ -59,6 +60,9 @@ type BackplotFn = (
 
 /** One program to post: the op plus which variant (an inlay posts two). */
 type PendingEntry = { op: CAMOperation; key: string; variant: string };
+
+/** Sentinel op id for the flip registration-pin layer (not a real operation). */
+const FLIP_PINS_LAYER_ID = "__flip-pins";
 
 export class CamBackplotManager {
   private cache = new Map<string, ToolpathSegment[]>();
@@ -168,6 +172,28 @@ export class CamBackplotManager {
             ...(relief ? { relief: true as const } : {}),
           });
         }
+      }
+
+      // Registration pins: a flip job with pins bores dowel holes at the end of
+      // side A, but those holes are synthetic (built only at export) so no op
+      // carries them. Draw them from `doc.flip.pins` — the same source pinBore
+      // reads — so the canvas shows where the stock is registered.
+      if (this.doc.flip && flipUsesPins(this.doc)) {
+        const flip = this.doc.flip;
+        next.push({
+          opId: FLIP_PINS_LAYER_ID,
+          color: COLORS.fixture,
+          drill: true,
+          diameter: flip.pinDiameter,
+          segments: flip.pins.map((p) => ({
+            rapid: false,
+            plunge: true,
+            pts: [
+              { x: p.x, y: p.y },
+              { x: p.x, y: p.y },
+            ],
+          })),
+        });
       }
     }
 
