@@ -66,6 +66,13 @@ const DIMMED_OUT_OF_CONTEXT = 0.25;
  */
 const BACKPLOT_MIN_STEP_SQ = 0.75 * 0.75;
 
+/** Minimum ring radius (px) of a drill-hole marker, so a small bit stays visible zoomed out. */
+const DRILL_RING_MIN_PX = 3;
+/** Centre-dot radius (px) inside the drill-hole marker ring. */
+const DRILL_DOT_PX = 1.6;
+/** Unfocused drill-marker opacity — stronger than a path (0.28) so holes still read. */
+const DRILL_MARKER_ALPHA_UNFOCUSED = 0.55;
+
 /**
  * A revision cloud: a ring of outward bumps, drawn in screen px.
  *
@@ -214,6 +221,9 @@ export class Renderer {
     // constraint badges: the path is what the machine does to the drawing, so it
     // reads as a layer on top of it, but it must not bury the annotations.
     if (this.showToolpathBackplot) this.drawToolpathBackplot(doc, view, true);
+    // Drill-hole markers go over the geometry (see the method) but are part of
+    // the toolpath overlay, so the View ▸ Toolpaths toggle hides them too.
+    if (this.showToolpathBackplot) this.drawDrillMarkers(doc, view);
     if (this.showDimensions) this.drawDimensions(doc, view, overlay);
     this.drawConstraints(doc, view, overlay);
     this.drawSelectedSegments(doc, view);
@@ -1503,6 +1513,55 @@ export class Renderer {
     ctx.lineWidth = focused ? 2.4 : 1;
     ctx.strokeStyle = layer.color;
     stroke(false);
+  }
+
+  // --- drill markers -------------------------------------------------------
+  /**
+   * Drill-hole markers, drawn for every drill operation whether selected or not.
+   *
+   * A drill's cutting moves are pure Z plunges — zero XY extent — so its path
+   * has nothing to stroke. Other CAM packages substitute a marker here, and so
+   * does this: a ring the size of the bit (floored to a few pixels so a small
+   * bit stays visible zoomed out) and a filled centre dot, in the operation's
+   * colour. The ring is drawn even when it matches the hole circle — the normal
+   * case, which just tints the hole the operation's colour — because when it
+   * does NOT match it is the visible "wrong bit" signal.
+   *
+   * Drawn over the geometry, unlike the unfocused paths (which sit under it): a
+   * few dozen tiny rings cannot bury the part the way a 90k-point raster can.
+   * Rapids stay focus-only — see `strokeBackplotLayer` — so the hole ORDER still
+   * requires selecting the op.
+   */
+  private drawDrillMarkers(doc: CADDocument, view: Viewport): void {
+    const ctx = this.ctx;
+    const focusId = doc.toolpathBackplotFocusId;
+    for (const layer of doc.toolpathBackplots) {
+      if (!layer.drill || !layer.diameter || layer.diameter <= 0) continue;
+      const focused = layer.opId === focusId;
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.setLineDash([]);
+      ctx.strokeStyle = layer.color;
+      ctx.fillStyle = layer.color;
+      ctx.globalAlpha = focused ? 1 : DRILL_MARKER_ALPHA_UNFOCUSED;
+      const ringR = Math.max((layer.diameter / 2) * view.scale, DRILL_RING_MIN_PX);
+      ctx.lineWidth = focused ? 2 : 1.4;
+
+      for (const seg of layer.segments) {
+        if (!seg.plunge) continue;
+        const p = seg.pts[0];
+        const sx = p.x * view.scale + view.tx;
+        const sy = -p.y * view.scale + view.ty;
+        ctx.beginPath();
+        ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sx, sy, DRILL_DOT_PX, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 
   // --- laser preview -------------------------------------------------------

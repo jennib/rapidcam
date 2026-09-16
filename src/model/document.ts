@@ -1532,6 +1532,14 @@ export interface BackplotLayer {
   /** The operation's palette colour — the same one its row, swatch and highlighted geometry carry. */
   color: string;
   segments: ToolpathSegment[];
+  /**
+   * True when this operation is a drill: the renderer draws a hole marker (a
+   * bit-sized ring and a centre dot) at every {@link ToolpathSegment.plunge}
+   * point, because a drill's cutting moves have no 2-D extent to stroke.
+   */
+  drill?: boolean;
+  /** Effective tool diameter (mm) for the marker ring; present on drill layers. */
+  diameter?: number;
 }
 
 /**
