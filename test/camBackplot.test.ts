@@ -109,6 +109,26 @@ describe("2-D toolpath backplot", () => {
     expect(src.calls).toEqual([["op1", "op2"]]);
   });
 
+  it("posts an inlay twice so both boards reach the canvas", async () => {
+    const doc = docWithOps();
+    doc.operations.push({
+      id: "inl",
+      name: "inlay",
+      type: "inlay",
+      entityIds: ["L1"],
+      side: "outside",
+    } as CAMOperation);
+    const src = posts(SQUARE);
+    new CamBackplotManager(doc, () => ({}), src.fn).refresh();
+
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(2));
+    const layers = doc.toolpathBackplots;
+    expect(layers.map((l) => l.opId)).toEqual(["inl", "inl"]);
+    expect(layers.some((l) => l.variant === "male")).toBe(true);
+    // The pocket and the plug are separate posts, not one program.
+    expect(src.calls).toEqual([["inl"], ["inl"]]);
+  });
+
   it("gives each operation the colour its row and swatch carry", async () => {
     const doc = docWithOps("op1", "op2");
     const src = posts(SQUARE);

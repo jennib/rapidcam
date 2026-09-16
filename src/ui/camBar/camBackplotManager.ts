@@ -38,6 +38,7 @@
 import type { GCodeOptions } from "../../cam/gcode";
 import type { ToolpathSegment } from "../../cam/gcodePath";
 import { backplotOpsInWorker, type OpBackplotResult } from "../../cam/gcodeWorkerClient";
+import { opFace } from "../../cam/flip";
 import { resolveOpTool, type CAMOperation } from "../../cam/types";
 import {
   type BackplotLayer,
@@ -54,6 +55,9 @@ type BackplotFn = (
   ops: CAMOperation[],
   opts: GCodeOptions,
 ) => Promise<OpBackplotResult[]>;
+
+/** One program to post: the op plus which variant (an inlay posts two). */
+type PendingEntry = { op: CAMOperation; key: string; variant: string };
 
 export class CamBackplotManager {
   private cache = new Map<string, ToolpathSegment[]>();
@@ -99,13 +103,18 @@ export class CamBackplotManager {
     this.timer = window.setTimeout(() => void this.run(), 250);
   }
 
-  private pending(): { op: CAMOperation; key: string }[] {
+  private pending(): PendingEntry[] {
     if (!this.drawable()) return [];
     const optsJson = JSON.stringify(this.getGcodeOpts());
-    const out: { op: CAMOperation; key: string }[] = [];
+    const out: PendingEntry[] = [];
     for (const op of this.doc.operations) {
-      const key = opPathKey(this.doc, op, optsJson);
-      if (!this.cache.has(key)) out.push({ op, key });
+      // An inlay posts two programs from one op: the pocket ("female") and the
+      // complemented, mirrored plug ("male"). Everything else posts one.
+      const variants = op.type === "inlay" ? ["female", "male"] : [""];
+      for (const variant of variants) {
+        const key = opPathKey(this.doc, op, optsJson, variant);
+        if (!this.cache.has(key)) out.push({ op, key, variant });
+      }
     }
     return out;
   }
@@ -137,17 +146,23 @@ export class CamBackplotManager {
     const liveKeys = new Set<string>();
     if (this.drawable()) {
       for (const op of this.doc.operations) {
-        const key = opPathKey(this.doc, op, optsJson);
-        liveKeys.add(key);
-        const segments = this.cache.get(key);
-        if (!segments || segments.length === 0) continue;
         const drill = op.type === "drill";
-        next.push({
-          opId: op.id,
-          color: opColor(this.doc, op.id),
-          segments,
-          ...(drill ? { drill: true, diameter: resolveOpTool(op, this.doc.tools).diameter } : {}),
-        });
+        const bottomFace = !!this.doc.flip && opFace(op) === "bottom";
+        const variants = op.type === "inlay" ? ["female", "male"] : [""];
+        for (const variant of variants) {
+          const key = opPathKey(this.doc, op, optsJson, variant);
+          liveKeys.add(key);
+          const segments = this.cache.get(key);
+          if (!segments || segments.length === 0) continue;
+          next.push({
+            opId: op.id,
+            color: opColor(this.doc, op.id),
+            segments,
+            ...(drill ? { drill: true, diameter: resolveOpTool(op, this.doc.tools).diameter } : {}),
+            ...(variant === "male" ? { variant: "male" as const } : {}),
+            ...(bottomFace ? { face: "bottom" as const } : {}),
+          });
+        }
       }
     }
 
@@ -169,7 +184,9 @@ export class CamBackplotManager {
           p.color === next[i].color &&
           p.segments === next[i].segments &&
           p.drill === next[i].drill &&
-          p.diameter === next[i].diameter,
+          p.diameter === next[i].diameter &&
+          p.variant === next[i].variant &&
+          p.face === next[i].face,
       );
     if (same) return;
     this.doc.toolpathBackplots = next;
@@ -207,25 +224,35 @@ export class CamBackplotManager {
       // cuts. Shifting it back here, once, is why `BackplotLayer.segments` can
       // promise canvas coordinates and the renderer can stay ignorant of CAM.
       const { ox, oy } = resolveOrigin(this.doc);
-      const results = await this.backplotFn(
-        this.doc,
-        pending.map((p) => p.op),
-        this.getGcodeOpts(),
-      );
-      const keyById = new Map(pending.map((p) => [p.op.id, p.key]));
-      for (const { id, segments } of results) {
-        if (segments === null) continue; // that op's generator threw
-        const key = keyById.get(id);
-        if (key === undefined) continue;
-        this.cache.set(
-          key,
-          segments.map((s) => ({
-            rapid: s.rapid,
-            ...(s.plunge ? { plunge: true } : {}),
-            pts: s.pts.map((p) => ({ x: p.x + ox, y: p.y + oy })),
-          })),
+      const opts = this.getGcodeOpts();
+
+      const file = async (entries: PendingEntry[], extra: GCodeOptions): Promise<void> => {
+        if (entries.length === 0) return;
+        const results = await this.backplotFn(
+          this.doc,
+          entries.map((p) => p.op),
+          { ...opts, ...extra },
         );
-      }
+        const keyById = new Map(entries.map((p) => [p.op.id, p.key]));
+        for (const { id, segments } of results) {
+          if (segments === null) continue; // that op's generator threw
+          const key = keyById.get(id);
+          if (key === undefined) continue;
+          this.cache.set(
+            key,
+            segments.map((s) => ({
+              rapid: s.rapid,
+              ...(s.plunge ? { plunge: true } : {}),
+              pts: s.pts.map((p) => ({ x: p.x + ox, y: p.y + oy })),
+            })),
+          );
+        }
+      };
+
+      // Two batches: the ordinary program(s), then the inlay plugs — which need
+      // the emit-time inlaySide the ordinary opts do not carry.
+      await file(pending.filter((p) => p.variant !== "male"), {});
+      await file(pending.filter((p) => p.variant === "male"), { inlaySide: "male" });
       this.publish();
     } catch (err) {
       // Logged, not swallowed: the silent version made a real worker failure

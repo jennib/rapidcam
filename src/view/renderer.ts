@@ -1421,11 +1421,16 @@ export class Renderer {
 
     const focusId = doc.toolpathBackplotFocusId;
     if (wantFocused) {
-      const focus = layers.find((l) => l.opId === focusId);
-      if (focus) this.strokeBackplotLayer(focus, view, true);
+      for (const layer of layers) {
+        if (layer.opId === focusId) this.strokeBackplotLayer(layer, view, true);
+      }
     } else {
       for (const layer of layers) {
-        if (layer.opId !== focusId) this.strokeBackplotLayer(layer, view, false);
+        if (layer.opId === focusId) continue;
+        // An inlay's plug only makes sense beside its pocket, so it appears
+        // while the op is selected, never as unfocused clutter.
+        if (layer.variant === "male") continue;
+        this.strokeBackplotLayer(layer, view, false);
       }
     }
     ctx.restore();
@@ -1442,6 +1447,10 @@ export class Renderer {
    */
   private strokeBackplotLayer(layer: BackplotLayer, view: Viewport, focused: boolean): void {
     const ctx = this.ctx;
+    // A dashed layer is a path in a different frame from the drawing's: the
+    // inlay plug (the mirrored, complemented board) or a bottom-face op (side B,
+    // mirrored at export). Dashes say "not cut where the drawing is drawn".
+    const dashedLayer = layer.variant === "male" || layer.face === "bottom";
 
     const stroke = (rapid: boolean) => {
       ctx.beginPath();
@@ -1497,7 +1506,7 @@ export class Renderer {
     // has to be separable from what it is drawn over. Only the focused path
     // gets one: a casing under every path turns a five-operation job into a
     // dark mat with the drawing underneath it.
-    ctx.setLineDash([]);
+    ctx.setLineDash(dashedLayer ? [4, 4] : []);
     if (focused) {
       ctx.globalAlpha = 1;
       ctx.lineWidth = 5;

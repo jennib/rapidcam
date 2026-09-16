@@ -440,6 +440,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         tips: [
           "Click a toolpath in the CAM Operations Bar to bring its path forward — heavier, opaque, and the only one showing its rapid moves as dashed lines, so a drill operation shows the order it visits its holes.",
           "Hide or show the whole overlay from View ▸ Toolpaths. It is on by default; a rotary job draws no flat path, because its program wraps one axis onto the rotary and a flat walk would not be where the tool goes.",
+          "A dashed path is in a different frame from the drawing: an inlay's plug board (shown while the op is selected), or a bottom-face op of a two-sided job, whose program is mirrored about the flip axis at export.",
         ],
       },
       {

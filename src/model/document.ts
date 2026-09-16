@@ -1540,6 +1540,18 @@ export interface BackplotLayer {
   drill?: boolean;
   /** Effective tool diameter (mm) for the marker ring; present on drill layers. */
   diameter?: number;
+  /**
+   * "male" on the plug board of an inlay (the pocket board is drawn normally).
+   * Two layers share one op; the plug is drawn dashed and only while the op is
+   * selected. Absent for single-program operations.
+   */
+  variant?: "male";
+  /**
+   * "bottom" when this op cuts side B of a two-sided (flip) job. Its path is
+   * drawn dashed: the drawing shows side A, and side B's program is mirrored
+   * about the flip axis at export.
+   */
+  face?: "bottom";
 }
 
 /**

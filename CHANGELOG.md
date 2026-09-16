@@ -86,6 +86,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   back on is instant and the picture never falls out of step with the file
   you would send to the machine.
 
+- **Drill toolpaths draw their holes.** A drill posts only plunges, so its path
+  had nothing to stroke and the op was invisible until selected. The canvas now
+  draws a bit-sized ring and a centre dot at every hole, in the operation's
+  colour, whether or not the op is selected.
+
+- **The canvas shows an inlay's two boards, and marks a flip job's bottom face.**
+  An inlay now backplots both programs — the pocket, and, dashed while the op is
+  selected, the mirrored plug. A bottom-face op of a two-sided job is drawn
+  dashed: the drawing shows side A, and side B's program is mirrored about the
+  flip axis at export.
+
 - **The 3-D preview has an orientation triad.** X, Y and Z in the top-right
   corner, turning with the view. The preview orbits freely and had nothing on it
   saying which way was which, which matters here more than in a modelling app —

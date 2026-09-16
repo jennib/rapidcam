@@ -371,4 +371,44 @@ describe("drawing the job's cutter paths", () => {
     const { arcs } = renderWithExtras([drillLayer()], null, 3, false);
     expect(arcs.filter((a) => a.style === OTHER)).toEqual([]);
   });
+
+  // --- inlay & two-sided layers ---------------------------------------------
+
+  it("draws the inlay plug dashed, and only while the op is selected", () => {
+    const female: BackplotLayer = {
+      opId: "inl",
+      color: OTHER,
+      segments: [seg(false, { x: 0, y: 0 }, { x: 20, y: 20 })],
+    };
+    const male: BackplotLayer = {
+      opId: "inl",
+      color: OTHER,
+      variant: "male",
+      segments: [seg(false, { x: 0, y: 0 }, { x: 10, y: 10 })],
+    };
+    // Unselected: only the pocket is drawn, and it is solid.
+    const unfocused = renderWithExtras([female, male], null, 3).strokes.filter(
+      (s) => s.style === OTHER,
+    );
+    expect(unfocused.length).toBe(1);
+    expect(unfocused[0].dashed).toBe(false);
+    // Selected: both boards come forward; the plug is dashed, the pocket solid.
+    const focused = renderWithExtras([female, male], "inl", 3).strokes.filter(
+      (s) => s.style === OTHER,
+    );
+    expect(focused.length).toBe(2);
+    expect(focused.map((s) => s.dashed)).toEqual([false, true]);
+  });
+
+  it("draws a bottom-face op dashed", () => {
+    const layer: BackplotLayer = {
+      opId: "bot",
+      color: OTHER,
+      face: "bottom",
+      segments: [seg(false, { x: 0, y: 0 }, { x: 10, y: 10 })],
+    };
+    const strokes = renderWithExtras([layer], null, 3).strokes.filter((s) => s.style === OTHER);
+    expect(strokes.length).toBe(1);
+    expect(strokes[0].dashed).toBe(true);
+  });
 });
