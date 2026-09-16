@@ -116,6 +116,7 @@ export class CamBackplotManager {
     const optsJson = JSON.stringify(this.getGcodeOpts());
     const out: PendingEntry[] = [];
     for (const op of this.doc.operations) {
+      if (this.doc.hiddenBackplotOpIds.has(op.id)) continue;
       // An inlay posts two programs from one op: the pocket ("female") and the
       // complemented, mirrored plug ("male"). Everything else posts one.
       const variants = op.type === "inlay" ? ["female", "male"] : [""];
@@ -149,6 +150,7 @@ export class CamBackplotManager {
     const next: BackplotLayer[] = [];
     const liveKeys = new Set<string>();
     for (const op of this.doc.operations) {
+      const hidden = this.doc.hiddenBackplotOpIds.has(op.id);
       const drill = op.type === "drill";
       const bottomFace = !!this.doc.flip && opFace(op) === "bottom";
       const relief =
@@ -158,13 +160,17 @@ export class CamBackplotManager {
       for (const variant of variants) {
         const key = opPathKey(this.doc, op, optsJson, variant);
         liveKeys.add(key);
+        // A hidden op keeps its cache entry (so un-hiding is instant) but draws
+        // no layer.
+        if (hidden) continue;
         const segments = this.cache.get(key);
         if (!segments || segments.length === 0) continue;
         next.push({
           opId: op.id,
           color: opColor(this.doc, op.id),
           segments,
-          ...(drill ? { drill: true, diameter: resolveOpTool(op, this.doc.tools).diameter } : {}),
+          diameter: resolveOpTool(op, this.doc.tools).diameter,
+          ...(drill ? { drill: true } : {}),
           ...(variant === "male" ? { variant: "male" as const } : {}),
           ...(bottomFace ? { face: "bottom" as const } : {}),
           ...(relief ? { relief: true as const } : {}),

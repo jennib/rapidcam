@@ -420,6 +420,13 @@ export class CamBar {
       onToggleSelectOp: (id: string, selected: boolean) => {
         this.selectionManager.toggle(id, selected);
       },
+      onToggleOpVisibility: (id: string) => {
+        const hidden = this.doc.hiddenBackplotOpIds;
+        if (hidden.has(id)) hidden.delete(id);
+        else hidden.add(id);
+        // onChange → renderOps re-renders the card and refreshes the backplots.
+        this.doc.emitViewChange();
+      },
       onEditOp: (op: CAMOperation) => this.openDialog(op),
       onDeleteOp: (op: CAMOperation) => {
         this.pushHistory?.();

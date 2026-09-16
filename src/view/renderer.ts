@@ -74,6 +74,10 @@ const DRILL_DOT_PX = 1.6;
 const DRILL_MARKER_ALPHA_UNFOCUSED = 0.55;
 /** Unfocused relief-raster opacity — fainter than a path (0.28) so a dense scan wash doesn't bury the image it carves. */
 const RELIEF_UNFOCUSED_ALPHA = 0.15;
+/** Cut-direction chevrons: spacing (px), size, and how many to draw before giving up on a dense path. */
+const CHEVRON_SPACING_PX = 48;
+const CHEVRON_SIZE_PX = 5;
+const CHEVRON_MAX = 64;
 
 /**
  * A revision cloud: a ring of outward bumps, drawn in screen px.
@@ -152,6 +156,8 @@ export class Renderer {
    * shows them instantly — only the per-frame stroke work is skipped.
    */
   showToolpathBackplot = true;
+  /** View preference (transient): draw the focused toolpath's swept-width ribbon. */
+  showToolpathSwath = false;
   /**
    * View preference (transient, not persisted): draw the rotary wrap hint — the
    * degree ruler, quarter-turn guides and seam edges that explain what the flat
@@ -1506,6 +1512,18 @@ export class Renderer {
       stroke(true);
     }
 
+    // The focused toolpath's swept width: a translucent ribbon the diameter of
+    // the tool, so a missed corner or a slot narrower than the bit is visible.
+    // Drawn under the casing + centreline. A V-bit or ball-nose's width varies
+    // with depth, so this is the bit's maximum diameter (documented).
+    if (focused && this.showToolpathSwath && layer.diameter && layer.diameter > 0) {
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.16;
+      ctx.lineWidth = layer.diameter * view.scale;
+      ctx.strokeStyle = layer.color;
+      stroke(false);
+    }
+
     // Cut moves, over a casing in the canvas background colour.
     //
     // The casing is not decoration. The geometry an operation is assigned is
@@ -1533,6 +1551,86 @@ export class Renderer {
     ctx.lineWidth = focused ? 2.4 : 1;
     ctx.strokeStyle = layer.color;
     stroke(false);
+    if (focused) this.drawCutDirectionChevrons(layer, view);
+  }
+
+  // --- drill markers -------------------------------------------------------
+  /**
+   * Cut-direction chevrons on the focused path, plus a dot at the entry point.
+   *
+   * A profile's climb vs conventional winding, and an open curve's start/end,
+   * are invisible on a bare centreline. Because the segments come from the
+   * POSTED program, the arrows show the TRUE travel direction — the winding the
+   * `cutDirection` setting produced, plus the lead-in and ramp — rather than a
+   * re-derived guess. Focused-only, like the rapids, so a five-op job doesn't
+   * sprout arrows; drill and relief layers are skipped (a plunge or scan row has
+   * no meaningful direction to read).
+   */
+  private drawCutDirectionChevrons(layer: BackplotLayer, view: Viewport): void {
+    if (layer.relief || layer.drill) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.strokeStyle = layer.color;
+    ctx.fillStyle = layer.color;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([]);
+
+    let start: { x: number; y: number } | null = null;
+    let acc = 0;
+    let count = 0;
+
+    for (const seg of layer.segments) {
+      if (seg.rapid || seg.pts.length < 2 || count >= CHEVRON_MAX) break;
+      for (let i = 1; i < seg.pts.length; i++) {
+        const a = seg.pts[i - 1];
+        const b = seg.pts[i];
+        const ax = a.x * view.scale + view.tx;
+        const ay = -a.y * view.scale + view.ty;
+        const bx = b.x * view.scale + view.tx;
+        const by = -b.y * view.scale + view.ty;
+        if (start === null) start = { x: ax, y: ay };
+        const dx = bx - ax;
+        const dy = by - ay;
+        const d = Math.hypot(dx, dy);
+        if (d < 1e-6) continue;
+        const ux = dx / d;
+        const uy = dy / d;
+        // Space chevrons at CHEVRON_SPACING_PX, carrying `acc` across segments
+        // and interpolating within a long one — a straight edge is a single
+        // two-point segment, so a "one arrow per point" rule would put a lone
+        // arrow at its far end and none along it.
+        let t = 0;
+        while (count < CHEVRON_MAX) {
+          const need = CHEVRON_SPACING_PX - acc;
+          if (need > d - t) {
+            acc += d - t;
+            break;
+          }
+          t += need;
+          const px = ax + ux * t;
+          const py = ay + uy * t;
+          const cxp = -uy * CHEVRON_SIZE_PX;
+          const cyp = ux * CHEVRON_SIZE_PX;
+          const cxm = px - ux * CHEVRON_SIZE_PX;
+          const cym = py - uy * CHEVRON_SIZE_PX;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(cxm + cxp, cym + cyp);
+          ctx.moveTo(px, py);
+          ctx.lineTo(cxm - cxp, cym - cyp);
+          ctx.stroke();
+          count++;
+          acc = 0;
+        }
+      }
+    }
+
+    if (start) {
+      ctx.beginPath();
+      ctx.arc(start.x, start.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   // --- drill markers -------------------------------------------------------

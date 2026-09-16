@@ -15,6 +15,9 @@ export interface ViewMenuCallbacks {
   /** The job's cutter paths on the 2-D canvas (see camBackplotManager.ts). */
   onToggleToolpaths: () => void;
   areToolpathsVisible: () => boolean;
+  /** The focused toolpath's swept-width ribbon (see camBackplotManager.ts). */
+  onToggleSwath: () => void;
+  isSwathVisible: () => boolean;
   /** Rotary wrap hint — only offered for a `mill-rotary` document (see rotaryOverlay.ts). */
   onToggleRotaryWrap: () => void;
   isRotaryWrapVisible: () => boolean;
@@ -98,6 +101,11 @@ export class ViewMenu {
     this.item(`${toolpathsOn ? "✓ " : "   "}Toolpaths`, "", () => {
       this.close();
       this.cb.onToggleToolpaths();
+    });
+    const swathOn = this.cb.isSwathVisible();
+    this.item(`${swathOn ? "✓ " : "   "}Tool Swath`, "", () => {
+      this.close();
+      this.cb.onToggleSwath();
     });
     if (this.cb.isRotaryDoc()) {
       const wrapOn = this.cb.isRotaryWrapVisible();

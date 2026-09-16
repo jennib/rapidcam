@@ -115,6 +115,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   exactly where the tool goes. Both mill-rotary and laser-rotary now draw their
   cutter paths, which previously were suppressed entirely.
 
+- **Per-op path visibility, cut-direction chevrons, and a tool-swath ribbon.** An
+  eye on each toolpath card shows and hides that op's cutter path (beneath the
+  global View ▸ Toolpaths switch); the focused path draws small chevrons showing
+  the TRUE travel direction — climb/conventional winding, lead-in and ramp,
+  straight from the posted program — with a dot at the entry point; and
+  View ▸ Tool Swath draws the focused tool's swept width as a translucent ribbon,
+  so a missed corner or a slot narrower than the bit is visible.
+
+
 - **The 3-D preview has an orientation triad.** X, Y and Z in the top-right
   corner, turning with the view. The preview orbits freely and had nothing on it
   saying which way was which, which matters here more than in a modelling app —

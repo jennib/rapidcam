@@ -167,6 +167,32 @@ describe("2-D toolpath backplot", () => {
     expect(pin.segments.filter((s) => s.plunge)).toHaveLength(2);
   });
 
+  it("hides a hidden op's path without re-posting when unhidden", async () => {
+    const doc = docWithOps("op1", "op2");
+    const src = posts(SQUARE);
+    const mgr = new CamBackplotManager(doc, () => ({}), src.fn);
+    mgr.refresh();
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(2));
+
+    doc.hiddenBackplotOpIds.add("op1");
+    mgr.refresh();
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
+    expect(doc.toolpathBackplots[0].opId).toBe("op2");
+
+    doc.hiddenBackplotOpIds.delete("op1");
+    mgr.refresh();
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(2));
+    expect(src.calls.length, "un-hiding must not re-post").toBe(1);
+  });
+
+  it("carries every op's tool diameter so the swath ribbon can draw", async () => {
+    const doc = docWithOps("op1");
+    doc.operations[0] = { ...doc.operations[0], diameter: 6 } as CAMOperation;
+    new CamBackplotManager(doc, () => ({}), posts(SQUARE).fn).refresh();
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
+    expect(doc.toolpathBackplots[0].diameter).toBe(6);
+  });
+
   it("gives each operation the colour its row and swatch carry", async () => {
     const doc = docWithOps("op1", "op2");
     const src = posts(SQUARE);

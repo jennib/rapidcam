@@ -1538,7 +1538,7 @@ export interface BackplotLayer {
    * point, because a drill's cutting moves have no 2-D extent to stroke.
    */
   drill?: boolean;
-  /** Effective tool diameter (mm) for the marker ring; present on drill layers. */
+  /** Effective tool diameter (mm) — the drill-marker ring and the focused swath ribbon. */
   diameter?: number;
   /**
    * "male" on the plug board of an inlay (the pocket board is drawn normally).
@@ -1882,6 +1882,13 @@ export class CADDocument {
   toolpathHighlightIds: Set<string> | null = null;
   /** Colour to draw highlighted toolpath entities in. Null = use the default toolpath highlight colour. */
   toolpathHighlightColor: string | null = null;
+  /**
+   * Operation ids whose cutter paths are hidden on the 2-D canvas (the eye on
+   * the toolpath card). Transient view state — announced with
+   * {@link emitViewChange}, never written to `.rcam`. The global View ▸
+   * Toolpaths switch hides ALL paths; this hides one op's path beneath it.
+   */
+  hiddenBackplotOpIds: Set<string> = new Set();
   /**
    * Every operation's cutter path, backplotted from its POSTED program — one
    * entry per op, in list order, in CANVAS coordinates.

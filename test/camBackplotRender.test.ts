@@ -185,6 +185,7 @@ function renderWithExtras(
   focusId: string | null,
   scale = 3,
   showToolpathBackplot = true,
+  showToolpathSwath = false,
 ): { strokes: StrokeCall[]; arcs: ArcCall[] } {
   const doc = new CADDocument({ width: 200, height: 200 }, "mm");
   doc.layers[0].color = GEOMETRY;
@@ -199,6 +200,7 @@ function renderWithExtras(
   view.ty = 400;
   const renderer = new Renderer(canvas);
   renderer.showToolpathBackplot = showToolpathBackplot;
+  renderer.showToolpathSwath = showToolpathSwath;
   renderer.render(doc, view, emptyOverlay());
   return { strokes, arcs };
 }
@@ -393,8 +395,9 @@ describe("drawing the job's cutter paths", () => {
     expect(unfocused.length).toBe(1);
     expect(unfocused[0].dashed).toBe(false);
     // Selected: both boards come forward; the plug is dashed, the pocket solid.
+    // Filter to the 2.4px centreline strokes — chevrons (1.6px) ride on top.
     const focused = renderWithExtras([female, male], "inl", 3).strokes.filter(
-      (s) => s.style === OTHER,
+      (s) => s.style === OTHER && s.width === 2.4,
     );
     expect(focused.length).toBe(2);
     expect(focused.map((s) => s.dashed)).toEqual([false, true]);
@@ -439,5 +442,36 @@ describe("drawing the job's cutter paths", () => {
     const cut = strokes.filter((s) => s.style === OTHER)[0];
     const geometry = strokes.findIndex((s) => s.style === GEOMETRY);
     expect(strokes.indexOf(cut)).toBeLessThan(geometry);
+  });
+
+  it("draws cut-direction chevrons only on the focused path", () => {
+    const layer: BackplotLayer = {
+      opId: "prof",
+      color: OTHER,
+      segments: [seg(false, { x: 0, y: 0 }, { x: 100, y: 0 })],
+    };
+    const focused = renderWithExtras([layer], "prof", 3).strokes.filter((s) => s.style === OTHER);
+    const unfocused = renderWithExtras([layer], null, 3).strokes.filter((s) => s.style === OTHER);
+    // Chevrons are stroked at a distinct 1.6px width, over the 2.4px centreline.
+    expect(focused.some((s) => s.width === 1.6), "focused path draws chevrons").toBe(true);
+    expect(unfocused.some((s) => s.width === 1.6), "unfocused path draws no chevrons").toBe(false);
+  });
+
+  it("draws the swept-width ribbon for the focused op only when enabled", () => {
+    const layer: BackplotLayer = {
+      opId: "prof",
+      color: OTHER,
+      diameter: 8,
+      segments: [seg(false, { x: 0, y: 0 }, { x: 40, y: 0 })],
+    };
+    const withSwath = renderWithExtras([layer], "prof", 3, true, true).strokes.filter(
+      (s) => s.style === OTHER,
+    );
+    const without = renderWithExtras([layer], "prof", 3, true, false).strokes.filter(
+      (s) => s.style === OTHER,
+    );
+    // Ribbon lineWidth = diameter × scale = 24px.
+    expect(withSwath.some((s) => s.width === 24), "enabled swath draws the tool envelope").toBe(true);
+    expect(without.some((s) => s.width === 24), "disabled swath draws nothing").toBe(false);
   });
 });

@@ -463,6 +463,11 @@ export class App {
           this.requestRender();
         },
         areToolpathsVisible: () => this.renderer.showToolpathBackplot,
+        onToggleSwath: () => {
+          this.renderer.showToolpathSwath = !this.renderer.showToolpathSwath;
+          this.requestRender();
+        },
+        isSwathVisible: () => this.renderer.showToolpathSwath,
         onToggleRotaryWrap: () => {
           this.renderer.showRotaryWrap = !this.renderer.showRotaryWrap;
           this.requestRender();
