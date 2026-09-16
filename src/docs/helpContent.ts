@@ -435,6 +435,14 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: "Seeing your toolpaths on the drawing",
+        body: "As soon as a document has toolpaths, the 2-D canvas draws each operation's cutter path in that operation's colour — the offset side, the lead-in arc, the ramps and the tabs. The paths are backplotted from the *posted* programs, not re-derived, so the line on the drawing is the line in the file you send to the machine.",
+        tips: [
+          "Click a toolpath in the CAM Operations Bar to bring its path forward — heavier, opaque, and the only one showing its rapid moves as dashed lines, so a drill operation shows the order it visits its holes.",
+          "Hide or show the whole overlay from View ▸ Toolpaths. It is on by default; a rotary job draws no flat path, because its program wraps one axis onto the rotary and a flat walk would not be where the tool goes.",
+        ],
+      },
+      {
         heading: "Profile Cutting & Holding Tabs",
         body: "When cutting completely through a sheet of stock material, parts will break loose and vibrate or jam the spinning cutter during the final pass. rcam leaves holding tabs to keep parts anchored to the stock frame until machining completes.",
         tips: [
