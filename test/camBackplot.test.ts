@@ -129,6 +129,21 @@ describe("2-D toolpath backplot", () => {
     expect(src.calls).toEqual([["inl"], ["inl"]]);
   });
 
+  it("marks a relief op so the canvas draws it over the image", async () => {
+    const doc = docWithOps();
+    doc.operations.push({
+      id: "rr",
+      name: "rough",
+      type: "relief-rough",
+      entityIds: ["L1"],
+      side: "outside",
+    } as CAMOperation);
+    new CamBackplotManager(doc, () => ({}), posts(SQUARE).fn).refresh();
+
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
+    expect(doc.toolpathBackplots[0].relief).toBe(true);
+  });
+
   it("gives each operation the colour its row and swatch carry", async () => {
     const doc = docWithOps("op1", "op2");
     const src = posts(SQUARE);

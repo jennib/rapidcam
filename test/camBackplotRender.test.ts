@@ -411,4 +411,33 @@ describe("drawing the job's cutter paths", () => {
     expect(strokes.length).toBe(1);
     expect(strokes[0].dashed).toBe(true);
   });
+
+  it("draws an unselected relief faintly over the drawing, not hidden under it", () => {
+    const relief: BackplotLayer = {
+      opId: "rel",
+      color: OTHER,
+      relief: true,
+      segments: [seg(false, { x: 0, y: 0 }, { x: 40, y: 40 })],
+    };
+    const { strokes } = renderWithExtras([relief], null, 3);
+    const cut = strokes.filter((s) => s.style === OTHER);
+    const geometry = strokes.findIndex((s) => s.style === GEOMETRY);
+    expect(cut.length).toBe(1);
+    // Over the drawing, unlike an ordinary unfocused path which sits under it.
+    expect(strokes.indexOf(cut[0])).toBeGreaterThan(geometry);
+    // Fainter than an ordinary unfocused path (0.28), so it reads as a wash.
+    expect(cut[0].alpha).toBeLessThan(0.28);
+  });
+
+  it("keeps an ordinary unselected path under the drawing", () => {
+    const layer: BackplotLayer = {
+      opId: "plain",
+      color: OTHER,
+      segments: [seg(false, { x: 0, y: 0 }, { x: 40, y: 40 })],
+    };
+    const { strokes } = renderWithExtras([layer], null, 3);
+    const cut = strokes.filter((s) => s.style === OTHER)[0];
+    const geometry = strokes.findIndex((s) => s.style === GEOMETRY);
+    expect(strokes.indexOf(cut)).toBeLessThan(geometry);
+  });
 });

@@ -39,6 +39,7 @@ import type { GCodeOptions } from "../../cam/gcode";
 import type { ToolpathSegment } from "../../cam/gcodePath";
 import { backplotOpsInWorker, type OpBackplotResult } from "../../cam/gcodeWorkerClient";
 import { opFace } from "../../cam/flip";
+import { reliefImageIds } from "../../cam/reliefOps";
 import { resolveOpTool, type CAMOperation } from "../../cam/types";
 import {
   type BackplotLayer,
@@ -148,6 +149,9 @@ export class CamBackplotManager {
       for (const op of this.doc.operations) {
         const drill = op.type === "drill";
         const bottomFace = !!this.doc.flip && opFace(op) === "bottom";
+        const relief =
+          op.type === "relief-rough" ||
+          (op.type === "engrave" && !this.doc.isLaser && reliefImageIds(op, this.doc).length > 0);
         const variants = op.type === "inlay" ? ["female", "male"] : [""];
         for (const variant of variants) {
           const key = opPathKey(this.doc, op, optsJson, variant);
@@ -161,6 +165,7 @@ export class CamBackplotManager {
             ...(drill ? { drill: true, diameter: resolveOpTool(op, this.doc.tools).diameter } : {}),
             ...(variant === "male" ? { variant: "male" as const } : {}),
             ...(bottomFace ? { face: "bottom" as const } : {}),
+            ...(relief ? { relief: true as const } : {}),
           });
         }
       }
@@ -186,7 +191,8 @@ export class CamBackplotManager {
           p.drill === next[i].drill &&
           p.diameter === next[i].diameter &&
           p.variant === next[i].variant &&
-          p.face === next[i].face,
+          p.face === next[i].face &&
+          p.relief === next[i].relief,
       );
     if (same) return;
     this.doc.toolpathBackplots = next;

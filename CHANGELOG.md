@@ -97,6 +97,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   dashed: the drawing shows side A, and side B's program is mirrored about the
   flip axis at export.
 
+- **Relief toolpaths are visible without selecting them.** A relief raster used
+  to hide under the image it carves — invisible until you clicked the op. The
+  unselected relief now draws faintly over the drawing, a wash of the operation's
+  colour, so its extent and scan direction are readable without burying the
+  image. The selected relief still comes forward at full weight.
+
 - **The 3-D preview has an orientation triad.** X, Y and Z in the top-right
   corner, turning with the view. The preview orbits freely and had nothing on it
   saying which way was which, which matters here more than in a modelling app —

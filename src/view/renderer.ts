@@ -72,6 +72,8 @@ const DRILL_RING_MIN_PX = 3;
 const DRILL_DOT_PX = 1.6;
 /** Unfocused drill-marker opacity — stronger than a path (0.28) so holes still read. */
 const DRILL_MARKER_ALPHA_UNFOCUSED = 0.55;
+/** Unfocused relief-raster opacity — fainter than a path (0.28) so a dense scan wash doesn't bury the image it carves. */
+const RELIEF_UNFOCUSED_ALPHA = 0.15;
 
 /**
  * A revision cloud: a ring of outward bumps, drawn in screen px.
@@ -224,6 +226,7 @@ export class Renderer {
     // Drill-hole markers go over the geometry (see the method) but are part of
     // the toolpath overlay, so the View ▸ Toolpaths toggle hides them too.
     if (this.showToolpathBackplot) this.drawDrillMarkers(doc, view);
+    if (this.showToolpathBackplot) this.drawReliefOverlays(doc, view);
     if (this.showDimensions) this.drawDimensions(doc, view, overlay);
     this.drawConstraints(doc, view, overlay);
     this.drawSelectedSegments(doc, view);
@@ -1430,6 +1433,9 @@ export class Renderer {
         // An inlay's plug only makes sense beside its pocket, so it appears
         // while the op is selected, never as unfocused clutter.
         if (layer.variant === "male") continue;
+        // Relief rasters are re-drawn faintly OVER the drawing in
+        // `drawReliefOverlays`; under the image they would be invisible.
+        if (layer.relief) continue;
         this.strokeBackplotLayer(layer, view, false);
       }
     }
@@ -1445,7 +1451,12 @@ export class Renderer {
    * tool is NOT cutting — useful when you are studying one operation, pure
    * noise multiplied across five — so only the focused path has them.
    */
-  private strokeBackplotLayer(layer: BackplotLayer, view: Viewport, focused: boolean): void {
+  private strokeBackplotLayer(
+    layer: BackplotLayer,
+    view: Viewport,
+    focused: boolean,
+    unfocusedAlpha = 0.28,
+  ): void {
     const ctx = this.ctx;
     // A dashed layer is a path in a different frame from the drawing's: the
     // inlay plug (the mirrored, complemented board) or a bottom-face op (side B,
@@ -1518,7 +1529,7 @@ export class Renderer {
     // the palette is bright and the canvas is dark, so opacity buys much less
     // separation than the numbers suggest. Widened and dropped until the
     // difference reads at a glance without the faint paths disappearing.
-    ctx.globalAlpha = focused ? 1 : 0.28;
+    ctx.globalAlpha = focused ? 1 : unfocusedAlpha;
     ctx.lineWidth = focused ? 2.4 : 1;
     ctx.strokeStyle = layer.color;
     stroke(false);
@@ -1571,6 +1582,32 @@ export class Renderer {
       }
       ctx.restore();
     }
+  }
+
+  // --- relief overlays -----------------------------------------------------
+  /**
+   * Unselected relief paths, drawn faintly OVER the drawing.
+   *
+   * A relief is a dense raster — a finish pass is tens of thousands of scan
+   * rows over the whole model. Drawn over the image at full weight it would
+   * bury the thing it carves, so the unselected path normally sits UNDER the
+   * drawing. But under a relief's own image that is indistinguishable from not
+   * being there at all. This pass re-draws it over, at a fraction of the
+   * ordinary path's opacity, so it reads as a wash — the relief's extent and
+   * scan direction — instead of vanishing. The selected relief still comes
+   * forward at full weight via the focused pass.
+   */
+  private drawReliefOverlays(doc: CADDocument, view: Viewport): void {
+    const ctx = this.ctx;
+    const focusId = doc.toolpathBackplotFocusId;
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    for (const layer of doc.toolpathBackplots) {
+      if (!layer.relief || layer.opId === focusId) continue;
+      this.strokeBackplotLayer(layer, view, false, RELIEF_UNFOCUSED_ALPHA);
+    }
+    ctx.restore();
   }
 
   // --- laser preview -------------------------------------------------------

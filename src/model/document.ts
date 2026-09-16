@@ -1552,6 +1552,12 @@ export interface BackplotLayer {
    * about the flip axis at export.
    */
   face?: "bottom";
+  /**
+   * True for a mill relief (its roughing pass, or an engrave over a greyscale
+   * image). A relief raster is dense, so when unselected it is drawn faintly
+   * OVER the drawing rather than hidden under the image it carves.
+   */
+  relief?: boolean;
 }
 
 /**
