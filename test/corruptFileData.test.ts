@@ -21,8 +21,13 @@
 import { describe, expect, it } from "vitest";
 import { applyFile } from "../src/io/fileio";
 import { unreadableConstraintTypes } from "../src/model/constraints";
-import { CADDocument, entitiesWithNullFields, unreadableEntityTypes } from "../src/model/document";
-import { LineEntity } from "../src/model/entities";
+import {
+  CADDocument,
+  entitiesWithNaNGeometry,
+  entitiesWithNullFields,
+  unreadableEntityTypes,
+} from "../src/model/document";
+import { LineEntity, type PolylineEntity } from "../src/model/entities";
 import { solve } from "../src/solver/solver";
 
 const file = (entities: unknown[], constraints: unknown[] = []) =>
@@ -259,5 +264,70 @@ describe("geometry that is not a number", () => {
       }
     }
     expect(bad).toEqual([]);
+  });
+});
+
+describe("a polyline whose points is not an array", () => {
+  it("does not throw and loads as an empty polyline", () => {
+    const doc = new CADDocument({ width: 200, height: 160 });
+    expect(() =>
+      applyFile(
+        doc,
+        file([
+          {
+            type: "polyline",
+            id: "bad",
+            points: "garbage",
+            closed: false,
+            layerId: "layer-0",
+          },
+        ]),
+      ),
+    ).not.toThrow();
+    // Junk points reduce to an empty polyline — kept as the ordinary empty
+    // shape, not NaN geometry that would take the whole solve down.
+    expect(ids(doc)).toEqual(["bad"]);
+  });
+
+  it("keeps the valid points and drops the junk ones", () => {
+    const doc = new CADDocument({ width: 200, height: 160 });
+    applyFile(
+      doc,
+      file([
+        {
+          type: "polyline",
+          id: "mixed",
+          points: [{ x: 0, y: 0 }, "bad", { x: 10, y: 5 }],
+          vertexIds: ["v1", "v2", "v3"],
+          closed: false,
+          layerId: "layer-0",
+        },
+      ]),
+    );
+    const pl = doc.entities.find((e): e is PolylineEntity => e.id === "mixed");
+    expect(pl?.points).toHaveLength(2);
+  });
+});
+
+describe("entitiesWithNaNGeometry", () => {
+  it("counts a readable type whose numbers are not numbers", () => {
+    expect(
+      entitiesWithNaNGeometry([
+        line("ok", 0, 0, 50, 0),
+        { type: "circle", id: "c", center: { x: 30, y: 30 }, radius: "ten", layerId: "layer-0" },
+        // b is missing, so the line's extent is NaN.
+        { type: "line", id: "miss", a: { x: 0, y: 0 }, layerId: "layer-0" },
+      ]),
+    ).toBe(2);
+  });
+
+  it("does not count a null-bearing entity — that is the other class of drop", () => {
+    expect(
+      entitiesWithNaNGeometry([{ type: "line", id: "nul", a: { x: null, y: 0 }, b: { x: 1, y: 1 } }]),
+    ).toBe(0);
+  });
+
+  it("counts zero for clean geometry", () => {
+    expect(entitiesWithNaNGeometry([line("ok", 0, 0, 50, 0)])).toBe(0);
   });
 });

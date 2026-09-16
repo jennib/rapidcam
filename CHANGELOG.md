@@ -170,6 +170,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A malformed `.rcam` could wedge the open path.** `File → Open` does not
+  schema-validate, so a field in a shape the model does not expect — a polyline
+  whose `points` is a string rather than an array is the common one — threw
+  inside `restore` after the loading flag was already set, leaving it latched
+  true forever. That silently disabled the unsaved-changes dot and autosave, and
+  a file that does not open is already the worst failure; one that does not open
+  *and* stops later saves is worse. Opening now catches the failure, reports it,
+  and resets the flag, and the polyline guard drops a junk point rather than
+  throwing.
+
+- **A shape with non-numeric geometry was dropped in silence.** The same
+  unvalidated path lets a coordinate that is a string or missing reach the
+  document as NaN, which `restore` discarded without a word — and permanently on
+  the next save. A part cut without that feature is a part ruined without a sign,
+  the exact failure this format exists to prevent. The post-open warning now
+  counts shapes dropped for non-numeric geometry, alongside the ones it already
+  counted for missing coordinates.
+
 - **Both of a 3-D relief's optional region fields take a formula, and the
   boundary offset reads in the document's unit.** `reliefWhiteThreshold` and
   `reliefBoundaryOffset` were missing from the shared parameter table, so a

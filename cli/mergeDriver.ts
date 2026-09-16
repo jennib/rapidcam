@@ -21,6 +21,7 @@
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
+import type { RcamFile } from "../src/io/fileio";
 import { mergeRcam } from "../src/io/rcamMerge";
 
 const USAGE = `rcam-merge — three-way merge for .rcam designs
@@ -79,7 +80,11 @@ export function main(argv: string[]): number {
 
   let result: ReturnType<typeof mergeRcam>;
   try {
-    result = mergeRcam(read(basePath) as never, read(oursPath) as never, read(theirsPath) as never);
+    result = mergeRcam(
+      read(basePath) as unknown as RcamFile,
+      read(oursPath) as unknown as RcamFile,
+      read(theirsPath) as unknown as RcamFile,
+    );
   } catch (e) {
     console.error((e as Error).message);
     return 1;
