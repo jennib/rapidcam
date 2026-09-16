@@ -78,6 +78,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the bright line is the cut. A rotary job draws no path — its program wraps Y
   onto the A axis, and a flat XY walk of that is not where the tool goes.
 
+- **The 2-D cutter paths can be toggled off.** The job's paths are on the
+  drawing by default, but a dense job — a relief finishing pass is 90k points
+  of raster scan — pays real frame time for them and the part can disappear
+  under its own toolpath. **View ▸ Toolpaths** shows and hides the overlay.
+  The paths are still posted and cached in the background, so turning them
+  back on is instant and the picture never falls out of step with the file
+  you would send to the machine.
+
 - **The 3-D preview has an orientation triad.** X, Y and Z in the top-right
   corner, turning with the view. The preview orbits freely and had nothing on it
   saying which way was which, which matters here more than in a modelling app —
