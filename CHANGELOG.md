@@ -39,6 +39,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   are carried over exactly, and an arc or circle in the mix is refused rather
   than silently flattened into a cubic.
 
+- **A Reverse command flips a path's direction.** Select any line, arc, curve or
+  polyline and reverse it from the Edit or context menu. For an open path this is
+  the only control over where a cut starts and which way it runs — `cutDirection`
+  re-orients only CLOSED profiles by winding, and an open curve is machined in the
+  order its points are stored. Circles, ellipses and rectangles are refused: their
+  direction is not a point order, and the CAM side already normalises it.
+
 - **Pre-flight warns when an area-clearing toolpath is loaded with a round
   cutter.** A pocket or facing pass spaces its rows for the cutter's full
   diameter, because that is the only width it has to go on. A V-bit or a

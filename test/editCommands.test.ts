@@ -110,6 +110,7 @@ describe("the layouts and the table agree", () => {
       "delete",
       "join",
       "explode",
+      "reverse",
       "boolean-union",
       "boolean-subtract",
       "boolean-intersect",

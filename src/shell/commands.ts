@@ -50,6 +50,7 @@ import { uniqueId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
 import { explodeSelected } from "../tools/explodeCommand";
+import { isReversibleEntity, reverseSelected } from "../tools/reverseCommand";
 import {
   curveUnderPointer,
   deleteSelectedNodes,
@@ -288,6 +289,10 @@ function nodeEdit(ctx: CommandContext, apply: () => string | null | undefined): 
 
 const hasSelection = (ctx: CommandContext): boolean => ctx.doc.selected.length > 0;
 
+/** Whether any selected entity carries a traversal direction that can flip. */
+const hasReversibleSelection = (ctx: CommandContext): boolean =>
+  ctx.doc.selected.some(isReversibleEntity);
+
 /** Whether any selected entity belongs to a rigid block. */
 const hasBlockSelection = (ctx: CommandContext): boolean =>
   ctx.doc.selected.some((e) => {
@@ -490,6 +495,23 @@ export const EDIT_COMMANDS: EditCommand[] = [
     enabled: hasSelection,
     why: () => "Select something to explode.", // explodeSelected's own wording
     run: (ctx) => attempt(ctx, () => explodeSelected(ctx.doc).why),
+  },
+  {
+    id: "reverse",
+    label: "Reverse",
+    // No binding: the obvious chord (Ctrl+R) is the browser's reload, and a
+    // direction-flip reached beside Join/Explode in the menus needs no key.
+    visible: hasReversibleSelection,
+    enabled: hasReversibleSelection,
+    why: () => "Select a line, arc, curve or polyline to reverse.",
+    run: (ctx) =>
+      nodeEdit(ctx, () => {
+        const out = reverseSelected(ctx.doc);
+        if (out.reversed > 0) {
+          ctx.flash(`Reversed ${out.reversed} ${out.reversed === 1 ? "object" : "objects"}`);
+        }
+        return out.why;
+      }),
   },
   {
     id: "toggle-construction",
@@ -925,6 +947,7 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   "delete",
   "join",
   "explode",
+  "reverse",
   "boolean-union",
   "boolean-subtract",
   "boolean-intersect",
@@ -953,6 +976,7 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   "delete",
   "join",
   "explode",
+  "reverse",
   "boolean-union",
   "boolean-subtract",
   "boolean-intersect",
