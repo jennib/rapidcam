@@ -56,7 +56,7 @@ function interfaceFields(file: string[], iface: string): string[] {
 
   // Walk braces rather than regex the body: the interface contains nested object
   // types, and a lazy match would stop at the first inner `}`.
-  let i = src.indexOf("{", start);
+  const i = src.indexOf("{", start);
   let depth = 0;
   let j = i;
   for (; j < src.length; j++) {
