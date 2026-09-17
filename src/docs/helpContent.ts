@@ -695,6 +695,8 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Bullnose / Corner Radius: Flat endmill with rounded corner edges for high-strength pockets.",
           "Drill Bit: Standard 118° or 135° split-point twist drills for hole boring.",
           "Laser Tool: Configurable beam spot diameter, max wattage, and PWM frequency.",
+          "Import Fusion 360 Tool Libraries: Click 'Import...' or drag and drop Autodesk Fusion 360 (.tools or .json) files to preview, search, filter by type, and batch-import tools with automatic T-number assignment.",
+          "Quick Search & Filter: Use the search box at the top of the Tool Library sidebar to quickly filter your bits by name, type, diameter, or tool number.",
         ],
       },
       {

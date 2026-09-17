@@ -79,6 +79,9 @@ Each entry answers: *what does the app say that is false if this site is missed?
     rejects).
 26. kitchen-sink doc (`test/rcam-schema.test.ts`) — skip and **the schema enum is never
     exercised**; the drift guard can't see it.
+27. `src/io/fusionToolsImport.ts` (`convertFusionTool`) — map the raw Fusion 360 geometry
+    and tool type into the new `toolType`; skip and **imported Fusion library tools of this
+    type fall back to an end mill or default type**.
 
 ## Composite-cutter specifics (what was unique to this shape)
 
