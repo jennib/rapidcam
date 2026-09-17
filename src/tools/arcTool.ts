@@ -7,6 +7,11 @@ import { makeDimension } from "../model/dimensions";
 import { parseLength } from "../core/units";
 import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import { ICONS } from "./icons";
+import {
+  extractAlignmentTargets,
+  resolvePointAlignment,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 
 type Phase = "center" | "start" | "end";
 
@@ -23,23 +28,32 @@ export class ArcTool implements Tool {
   private startSnap: SnapPoint | null = null;
   private clockwise = false;
   private cursor: Vec2 = { x: 0, y: 0 };
+  private alignmentGuides: AlignmentGuide[] = [];
 
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
 
     if (this.phase === "center") {
-      this.center = e.world;
+      const targets = extractAlignmentTargets(ctx.doc);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      this.center = aligned.pos;
       this.centerSnap = e.snap?.key ? e.snap : null;
+      this.alignmentGuides = [];
       this.phase = "start";
     } else if (this.phase === "start") {
-      const r = dist(this.center!, e.world);
+      const extra = this.center ? [this.center] : undefined;
+      const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const pos = aligned.pos;
+      const r = dist(this.center!, pos);
       if (r < 1e-6) return;
       this.radius = r;
-      this.startAngle = Math.atan2(e.world.y - this.center!.y, e.world.x - this.center!.x);
+      this.startAngle = Math.atan2(pos.y - this.center!.y, pos.x - this.center!.x);
       this.startSnap = e.snap?.key ? e.snap : null;
+      this.alignmentGuides = [];
       this.phase = "end";
       const unit = ctx.doc.displayUnit;
-      ctx.openTypeToDraw(e.world, [{ placeholder: `Arc length (${unit})` }], {
+      ctx.openTypeToDraw(pos, [{ placeholder: `Arc length (${unit})` }], {
         onCommit: (raws) => this.commitByLength(raws[0] ?? "", ctx),
         onCancel: () => this.cancel(ctx),
         // One field, so Tab is free for the tool: it flips the arc's direction.
@@ -55,12 +69,27 @@ export class ArcTool implements Tool {
     }
   }
 
-  onPointerMove(e: ToolPointerEvent, _ctx: ToolContext): void {
-    this.cursor = e.world;
+  onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
+    const extra: Vec2[] = [];
+    if (this.center) extra.push(this.center);
+    if (this.phase === "end" && this.center && this.radius > 0) {
+      extra.push(ptOnCircle(this.center, this.radius, this.startAngle));
+    }
+    const targets = extractAlignmentTargets(ctx.doc, undefined, extra.length > 0 ? extra : undefined);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = aligned.guides;
+    this.cursor = aligned.pos;
+    ctx.requestRender();
   }
 
   getOverlay(): ToolOverlay {
-    if (this.phase === "center") return { previews: [], selectionRect: null };
+    if (this.phase === "center") {
+      return {
+        previews: [],
+        selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+      };
+    }
 
     const center = this.center!;
     const r = this.phase === "start" ? dist(center, this.cursor) : this.radius;
@@ -73,6 +102,7 @@ export class ArcTool implements Tool {
           { kind: "point", pos: center },
         ],
         selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
       };
     }
 
@@ -90,7 +120,11 @@ export class ArcTool implements Tool {
       { kind: "arc" as const, center, radius: r, startAngle: arcA, endAngle: arcB },
       { kind: "text" as const, pos: this.cursor, text: hintText },
     ];
-    return { previews, selectionRect: null };
+    return {
+      previews,
+      selectionRect: null,
+      alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+    };
   }
 
   onKeyDown(e: KeyboardEvent, ctx: ToolContext): void {
@@ -110,6 +144,7 @@ export class ArcTool implements Tool {
     this.centerSnap = null;
     this.startSnap = null;
     this.clockwise = false;
+    this.alignmentGuides = [];
     ctx.requestRender();
   }
 
@@ -184,6 +219,7 @@ export class ArcTool implements Tool {
     this.center = null;
     this.centerSnap = null;
     this.startSnap = null;
+    this.alignmentGuides = [];
   }
 
   private addSnappedConstraints(

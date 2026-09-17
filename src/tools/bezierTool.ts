@@ -22,6 +22,11 @@ import { makeConstraint } from "../model/constraints";
 import type { PreviewShape } from "../view/overlay";
 import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import { ICONS } from "./icons";
+import {
+  extractAlignmentTargets,
+  resolvePointAlignment,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 
 type Phase = "p0" | "p3" | "p1" | "p2";
 
@@ -40,6 +45,7 @@ export class BezierTool implements Tool {
   /** Type-to-draw overrides for the chord, in mm and radians CCW from +X. */
   private typedLen: number | null = null;
   private typedAngle: number | null = null;
+  private alignmentGuides: AlignmentGuide[] = [];
 
   onActivate(_ctx: ToolContext): void {
     this.phase = "p0";
@@ -52,19 +58,27 @@ export class BezierTool implements Tool {
     this.p3Snap = null;
     this.typedLen = null;
     this.typedAngle = null;
+    this.alignmentGuides = [];
     ctx.setHint(null);
     ctx.requestRender();
   }
 
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
-    const p = e.world;
+    const extra: Vec2[] = [];
+    if (this.phase !== "p0") extra.push(this.p0);
+    if (this.phase === "p1" || this.phase === "p2") extra.push(this.p3);
+    if (this.phase === "p2") extra.push(this.p1);
+    const targets = extractAlignmentTargets(ctx.doc, undefined, extra.length > 0 ? extra : undefined);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const p = aligned.pos;
 
     switch (this.phase) {
       case "p0":
         this.p0 = p;
         this.p0Snap = e.snap?.key ? e.snap : null;
         this.cursor = p;
+        this.alignmentGuides = [];
         this.phase = "p3";
         ctx.setHint("Click the end point, or type the chord's length and angle");
         ctx.openTypeToDraw(
@@ -85,6 +99,7 @@ export class BezierTool implements Tool {
         // A typed chord end is already exact — take it over the click position,
         // which is also what the preview has been showing.
         const typed = this.typedLen !== null || this.typedAngle !== null;
+        this.alignmentGuides = [];
         this.setChordEnd(
           typed ? this.chordEnd(p) : p,
           typed ? null : e.snap?.key ? e.snap : null,
@@ -96,6 +111,7 @@ export class BezierTool implements Tool {
       case "p1":
         this.p1 = p;
         this.cursor = p;
+        this.alignmentGuides = [];
         this.phase = "p2";
         break;
 
@@ -111,6 +127,7 @@ export class BezierTool implements Tool {
         this.phase = "p0";
         this.p0Snap = null;
         this.p3Snap = null;
+        this.alignmentGuides = [];
         ctx.setHint(null);
         break;
       }
@@ -172,8 +189,15 @@ export class BezierTool implements Tool {
   }
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
-    this.cursor = e.world;
-    if (this.phase !== "p0") ctx.requestRender();
+    const extra: Vec2[] = [];
+    if (this.phase !== "p0") extra.push(this.p0);
+    if (this.phase === "p1" || this.phase === "p2") extra.push(this.p3);
+    if (this.phase === "p2") extra.push(this.p1);
+    const targets = extractAlignmentTargets(ctx.doc, undefined, extra.length > 0 ? extra : undefined);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = aligned.guides;
+    this.cursor = aligned.pos;
+    ctx.requestRender();
   }
 
   getOverlay(): ToolOverlay {
@@ -209,7 +233,11 @@ export class BezierTool implements Tool {
         break;
     }
 
-    return { previews, selectionRect: null };
+    return {
+      previews,
+      selectionRect: null,
+      alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+    };
   }
 
   onKeyDown(e: KeyboardEvent, ctx: ToolContext): void {

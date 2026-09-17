@@ -50,6 +50,11 @@ import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 import { ICONS } from "./icons";
 import { autoJoin } from "./lineTool";
 import { snapAngleSteps } from "../input/snapping";
+import {
+  extractAlignmentTargets,
+  resolvePointAlignment,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 
 /**
  * How far the pointer must travel before a press counts as a handle pull, in
@@ -76,14 +81,20 @@ export class PenTool implements Tool {
   private typedLen: number | null = null;
   private typedAngle: number | null = null;
   private nextNodeId = 1;
+  private alignmentGuides: AlignmentGuide[] = [];
 
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
     const prev = this.nodes[this.nodes.length - 1];
+    const extra = this.nodes.map((n) => n.pos);
+    const targets = extractAlignmentTargets(ctx.doc, undefined, extra.length > 0 ? extra : undefined);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const pos = aligned.pos;
+
     const typed = prev != null && (this.typedLen !== null || this.typedAngle !== null);
     // A typed knot is already exact; snapping it would move it off the length
     // or angle that was asked for.
-    const world = typed ? this.nextPoint(e.world) : e.world;
+    const world = typed ? this.nextPoint(pos) : pos;
 
     if (prev && distSq(prev.pos, world) < 1e-9) return; // ignore the duplicate of a double-click
 
@@ -122,32 +133,18 @@ export class PenTool implements Tool {
       this.armFields(world, ctx);
     }
     this.cursor = world;
+    this.alignmentGuides = [];
     ctx.requestRender();
   }
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
-    this.cursor = e.world;
     if (this.pulling && this.pressScreen) {
+      this.cursor = e.world;
+      this.alignmentGuides = [];
       if (dist(e.screen, this.pressScreen) >= PULL_THRESHOLD_PX) {
-        // The knot stays where it was clicked; the drag places its OUT handle
-        // and the in-handle is reflected through the knot at the SAME length.
-        //
-        // Symmetric, deliberately, and NOT `reflowSmooth`: that keeps the
-        // opposite handle's own length, which is right for editing an existing
-        // joint and wrong here, because at creation the opposite handle is
-        // tucked on the knot with length zero. Driving the tool is what caught
-        // it — the first version called `reflowSmooth` and the arriving segment
-        // came out dead straight, kinking into the curve at every node. Both
-        // sides of a pen drag bend, in every vector editor that has one.
         const n = this.pulling;
-        // Shift keeps the pull on a 45° step — the handle lattice, not the
-        // cardinal-only `orthoSnap` the line tools use for segments. The knot
-        // stays put and the length is preserved, so the pair stays symmetric.
         const raw = e.shiftKey ? snapAngleSteps(n.pos, e.worldRaw, PULL_STEP_RAD) : e.worldRaw;
         if (e.altKey) {
-          // Alt-DRAG breaks the pair: only the OUT handle is placed, the
-          // arriving handle stays tucked on the knot, so the joint is a corner
-          // that curves one way only.
           n.smooth = false;
           n.outH = { x: raw.x, y: raw.y };
         } else {
@@ -159,7 +156,12 @@ export class PenTool implements Tool {
       ctx.requestRender();
       return;
     }
-    if (this.nodes.length > 0) ctx.requestRender();
+    const extra = this.nodes.map((n) => n.pos);
+    const targets = extractAlignmentTargets(ctx.doc, undefined, extra.length > 0 ? extra : undefined);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = aligned.guides;
+    this.cursor = aligned.pos;
+    ctx.requestRender();
   }
 
   onPointerUp(_e: ToolPointerEvent, ctx: ToolContext): void {
@@ -190,12 +192,19 @@ export class PenTool implements Tool {
     this.pressScreen = null;
     this.typedLen = null;
     this.typedAngle = null;
+    this.alignmentGuides = [];
     ctx.setHint(null);
     ctx.requestRender();
   }
 
   getOverlay(): ToolOverlay {
-    if (this.nodes.length === 0) return { previews: [], selectionRect: null };
+    if (this.nodes.length === 0) {
+      return {
+        previews: [],
+        selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+      };
+    }
     const previews: PreviewShape[] = [];
 
     // Every settled segment, as the real cubic it will become.
@@ -220,7 +229,11 @@ export class PenTool implements Tool {
     }
 
     for (const n of this.nodes) previews.push({ kind: "point", pos: n.pos });
-    return { previews, selectionRect: null };
+    return {
+      previews,
+      selectionRect: null,
+      alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+    };
   }
 
   /** Add a node at `world`, as a corner until a pull says otherwise. */
@@ -332,6 +345,7 @@ export class PenTool implements Tool {
     this.snaps = [];
     this.pulling = null;
     this.pressScreen = null;
+    this.alignmentGuides = [];
     ctx.setHint(null);
     ctx.requestRender();
   }

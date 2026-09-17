@@ -2,7 +2,12 @@ import { parseLength } from "../core/units";
 import { PointEntity } from "../model/entities";
 import { ICONS } from "./icons";
 import { autoJoin } from "./lineTool";
-import type { Tool, ToolContext, ToolPointerEvent } from "./tool";
+import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
+import {
+  extractAlignmentTargets,
+  resolvePointAlignment,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 
 /**
  * Point tool — place a single reference point per click.
@@ -29,6 +34,7 @@ export class PointTool implements Tool {
 
   /** Where the last point went, so the field re-opens beside it. */
   private lastPlaced: { x: number; y: number } | null = null;
+  private alignmentGuides: AlignmentGuide[] = [];
 
   onActivate(ctx: ToolContext): void {
     this.lastPlaced = null;
@@ -37,15 +43,30 @@ export class PointTool implements Tool {
 
   cancel(ctx: ToolContext): void {
     ctx.closeTypeToDraw();
+    this.alignmentGuides = [];
+    ctx.requestRender();
   }
 
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
-    this.place(ctx, e.world.x, e.world.y, e);
+    const targets = extractAlignmentTargets(ctx.doc);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.place(ctx, aligned.pos.x, aligned.pos.y, e);
   }
 
-  onPointerMove(_e: ToolPointerEvent, ctx: ToolContext): void {
+  onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
+    const targets = extractAlignmentTargets(ctx.doc);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = aligned.guides;
     ctx.requestRender();
+  }
+
+  getOverlay(): ToolOverlay {
+    return {
+      previews: [],
+      selectionRect: null,
+      alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+    };
   }
 
   /**

@@ -27,6 +27,11 @@ import { isDragRelease } from "./dragDraw";
 import { ICONS } from "./icons";
 import { autoJoin } from "./lineTool";
 import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
+import {
+  extractAlignmentTargets,
+  resolvePointAlignment,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 
 /** Below this, in mm, an axis has not been dragged out at all. */
 const MIN_AXIS_MM = 1e-6;
@@ -44,21 +49,25 @@ export class EllipseTool implements Tool {
   /** Typed diameters in mm; null = that axis follows the cursor. */
   private typedDx: number | null = null;
   private typedDy: number | null = null;
+  private alignmentGuides: AlignmentGuide[] = [];
 
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
     if (!this.center) {
-      this.center = e.world;
+      const targets = extractAlignmentTargets(ctx.doc);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      this.center = aligned.pos;
       // The WHOLE snap, not just an exact-point one — the same reasoning as
       // circleTool: a centre most often lands on a point along a line or on a
       // crossing, and filtering those out leaves the ellipse looking
       // constrained while nothing holds it.
       this.centerSnap = e.snap ?? null;
       this.anchorScreen = e.screen;
-      this.cursor = e.world;
+      this.cursor = aligned.pos;
+      this.alignmentGuides = [];
       ctx.setHint("Drag out both axes, or type two diameters");
       const u = ctx.doc.displayUnit;
-      ctx.openTypeToDraw(e.world, [{ placeholder: `Ø x (${u})` }, { placeholder: `Ø y (${u})` }], {
+      ctx.openTypeToDraw(aligned.pos, [{ placeholder: `Ø x (${u})` }, { placeholder: `Ø y (${u})` }], {
         onCommit: (raws) => this.commitByText(raws, ctx),
         onCancel: () => this.cancel(ctx),
         onChange: (raws) => {
@@ -69,7 +78,10 @@ export class EllipseTool implements Tool {
       });
     } else {
       ctx.closeTypeToDraw();
-      const { rx, ry } = this.axesFor(e.world);
+      const extra = this.center ? [this.center] : undefined;
+      const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const { rx, ry } = this.axesFor(aligned.pos);
       if (!this.commitEllipse(rx, ry, ctx)) {
         // Snapping can pull the second point back onto the centre. Saying so
         // beats a gesture that reads as having done nothing.
@@ -86,12 +98,22 @@ export class EllipseTool implements Tool {
   }
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
-    this.cursor = e.world;
+    const extra = this.center ? [this.center] : undefined;
+    const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = aligned.guides;
+    this.cursor = aligned.pos;
     if (this.center) ctx.requestRender();
   }
 
   getOverlay(): ToolOverlay {
-    if (!this.center) return { previews: [], selectionRect: null };
+    if (!this.center) {
+      return {
+        previews: [],
+        selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+      };
+    }
     const { rx, ry } = this.axesFor(this.cursor);
     const c = this.center;
     // The ellipse itself, plus the box it is inscribed in — the box is what
@@ -119,6 +141,7 @@ export class EllipseTool implements Tool {
         { kind: "point", pos: c },
       ],
       selectionRect: null,
+      alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
     };
   }
 
@@ -190,6 +213,7 @@ export class EllipseTool implements Tool {
     this.centerSnap = null;
     this.typedDx = null;
     this.typedDy = null;
+    this.alignmentGuides = [];
     ctx.setHint(null);
   }
 }

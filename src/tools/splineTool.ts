@@ -42,6 +42,11 @@ import type { PreviewShape } from "../view/overlay";
 import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 import { ICONS } from "./icons";
 import { autoJoin } from "./lineTool";
+import {
+  extractAlignmentTargets,
+  resolvePointAlignment,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 
 /** Middle of what is on screen — the Point tool's anchor, same idiom. */
 function centreOfView(ctx: ToolContext): Vec2 {
@@ -61,11 +66,16 @@ export class SplineTool implements Tool {
   /** Typed absolute coordinates, in mm. Null means "follow the cursor". */
   private typedX: number | null = null;
   private typedY: number | null = null;
+  private alignmentGuides: AlignmentGuide[] = [];
 
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
+    const targets = extractAlignmentTargets(ctx.doc, undefined, this.points.length > 0 ? this.points : undefined);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const pos = aligned.pos;
+
     const typed = this.typedX !== null || this.typedY !== null;
-    const world = typed ? this.nextPoint(e.world) : e.world;
+    const world = typed ? this.nextPoint(pos) : pos;
     const prev = this.points[this.points.length - 1];
     if (prev && distSq(prev, world) < 1e-9) return; // the duplicate of a double-click
 
@@ -77,12 +87,16 @@ export class SplineTool implements Tool {
       }
     }
     this.addPoint(world, typed ? null : (e.snap ?? null), ctx);
+    this.alignmentGuides = [];
     ctx.requestRender();
   }
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
-    this.cursor = e.world;
-    if (this.points.length > 0) ctx.requestRender();
+    const targets = extractAlignmentTargets(ctx.doc, undefined, this.points.length > 0 ? this.points : undefined);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = aligned.guides;
+    this.cursor = aligned.pos;
+    ctx.requestRender();
   }
 
   onDoubleClick(_e: ToolPointerEvent, ctx: ToolContext): void {
@@ -105,6 +119,7 @@ export class SplineTool implements Tool {
     this.snaps = [];
     this.typedX = null;
     this.typedY = null;
+    this.alignmentGuides = [];
     ctx.setHint(null);
     ctx.requestRender();
   }
@@ -119,7 +134,13 @@ export class SplineTool implements Tool {
    * a polyline.
    */
   getOverlay(): ToolOverlay {
-    if (this.points.length === 0) return { previews: [], selectionRect: null };
+    if (this.points.length === 0) {
+      return {
+        previews: [],
+        selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+      };
+    }
     const pts = [...this.points, this.nextPoint(this.cursor)];
     const previews: PreviewShape[] = [];
 
@@ -137,7 +158,11 @@ export class SplineTool implements Tool {
     }
     // The points themselves, which are the thing being placed.
     for (const p of this.points) previews.push({ kind: "point", pos: p });
-    return { previews, selectionRect: null };
+    return {
+      previews,
+      selectionRect: null,
+      alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+    };
   }
 
   private addPoint(world: Vec2, snap: SnapPoint | null, ctx: ToolContext): void {
@@ -251,6 +276,7 @@ export class SplineTool implements Tool {
     }
     this.points = [];
     this.snaps = [];
+    this.alignmentGuides = [];
     ctx.setHint(null);
     ctx.requestRender();
   }

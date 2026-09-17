@@ -25,6 +25,11 @@ import { ICONS } from "./icons";
 import { orthoConstraintFor, orthoSnap } from "../input/snapping";
 
 import { autoJoin, resolveShiftedSnap } from "./lineTool";
+import {
+  extractAlignmentTargets,
+  resolvePointAlignment,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 
 export class PolylineTool implements Tool {
   readonly id = "polyline";
@@ -37,16 +42,21 @@ export class PolylineTool implements Tool {
   /** Type-to-draw overrides for the segment in progress, in mm and radians CCW. */
   private typedLen: number | null = null;
   private typedAngle: number | null = null;
+  private alignmentGuides: AlignmentGuide[] = [];
 
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
     const prev = this.points[this.points.length - 1];
 
+    const targets = extractAlignmentTargets(ctx.doc, undefined, this.points.length > 0 ? this.points : undefined);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const pos = aligned.pos;
+
     const typed = prev != null && (this.typedLen !== null || this.typedAngle !== null);
     const shifted = !typed && e.shiftKey && prev != null;
     // A typed endpoint is already exact; snapping it would move it off the
     // length or angle that was asked for.
-    const world = typed ? this.nextPoint(e.world) : shifted ? orthoSnap(prev, e.world) : e.world;
+    const world = typed ? this.nextPoint(pos) : shifted ? orthoSnap(prev, pos) : pos;
     const snap = typed ? null : shifted ? resolveShiftedSnap(e.snap, world) : e.snap;
 
     if (prev && distSq(prev, world) < 1e-9) return; // ignore duplicate click
@@ -64,8 +74,12 @@ export class PolylineTool implements Tool {
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
     const prev = this.points[this.points.length - 1];
-    this.cursor = prev && e.shiftKey ? orthoSnap(prev, e.world) : e.world;
-    if (this.points.length > 0) ctx.requestRender();
+    const targets = extractAlignmentTargets(ctx.doc, undefined, this.points.length > 0 ? this.points : undefined);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = aligned.guides;
+    const pos = aligned.pos;
+    this.cursor = prev && e.shiftKey ? orthoSnap(prev, pos) : pos;
+    ctx.requestRender();
   }
 
   onDoubleClick(_e: ToolPointerEvent, ctx: ToolContext): void {
@@ -83,7 +97,13 @@ export class PolylineTool implements Tool {
   }
 
   getOverlay(): ToolOverlay {
-    if (this.points.length === 0) return { previews: [], selectionRect: null };
+    if (this.points.length === 0) {
+      return {
+        previews: [],
+        selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+      };
+    }
     const pts = [...this.points, this.nextPoint(this.cursor)];
     return {
       previews: [
@@ -91,6 +111,7 @@ export class PolylineTool implements Tool {
         ...this.points.map((p) => ({ kind: "point" as const, pos: p })),
       ],
       selectionRect: null,
+      alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
     };
   }
 
@@ -100,6 +121,7 @@ export class PolylineTool implements Tool {
     this.snaps = [];
     this.typedLen = null;
     this.typedAngle = null;
+    this.alignmentGuides = [];
     ctx.requestRender();
   }
 
@@ -219,6 +241,7 @@ export class PolylineTool implements Tool {
     }
     this.points = [];
     this.snaps = [];
+    this.alignmentGuides = [];
     ctx.requestRender();
   }
 }

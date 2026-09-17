@@ -10,6 +10,11 @@ import { parseLength } from "../core/units";
 import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import { ICONS } from "./icons";
 import { isDragRelease } from "./dragDraw";
+import {
+  extractAlignmentTargets,
+  resolvePointAlignment,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 
 type Phase = "center" | "radius";
 
@@ -22,6 +27,7 @@ export class PolygonTool implements Tool {
   private center: Vec2 | null = null;
   private sides = 6;
   private cursor: Vec2 = { x: 0, y: 0 };
+  private alignmentGuides: AlignmentGuide[] = [];
 
   /** Where the centre was pressed, for press-drag-release (see dragDraw.ts). */
   private anchorScreen: Vec2 | null = null;
@@ -30,11 +36,14 @@ export class PolygonTool implements Tool {
     if (e.button !== 0) return;
 
     if (this.phase === "center") {
-      this.center = e.world;
+      const targets = extractAlignmentTargets(ctx.doc);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      this.center = aligned.pos;
       this.anchorScreen = e.screen;
+      this.alignmentGuides = [];
       this.phase = "radius";
       ctx.openTypeToDraw(
-        e.world,
+        aligned.pos,
         [
           { placeholder: "Sides", initial: this.sides.toString() },
           { placeholder: `Ø (${ctx.doc.displayUnit})` },
@@ -53,14 +62,18 @@ export class PolygonTool implements Tool {
       );
     } else {
       ctx.closeTypeToDraw();
-      const r = dist(this.center!, e.world);
+      const extra = this.center ? [this.center] : undefined;
+      const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const pos = aligned.pos;
+      const r = dist(this.center!, pos);
       if (r < 1e-6) {
         // Snapping can pull the second point onto the first. Refusing silently
         // reads as "my drag did nothing" — say why (see ToolContext.notify).
         ctx.notify("Radius snapped to zero — zoom in or toggle snap.");
         return;
       }
-      this.commit(r, vecAngle(sub(e.world, this.center!)), ctx);
+      this.commit(r, vecAngle(sub(pos, this.center!)), ctx);
     }
   }
 
@@ -71,20 +84,34 @@ export class PolygonTool implements Tool {
   }
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
-    this.cursor = e.world;
-    if (this.phase !== "center") ctx.requestRender();
+    const extra = this.center ? [this.center] : undefined;
+    const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = aligned.guides;
+    this.cursor = aligned.pos;
+    ctx.requestRender();
   }
 
   getOverlay(): ToolOverlay {
     const hint = `${this.sides} sides  ([ / ] or type N×Ø)`;
 
     if (this.phase === "center") {
-      return { previews: [], selectionRect: null };
+      return {
+        previews: [],
+        selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+      };
     }
 
     const center = this.center!;
     const r = dist(center, this.cursor);
-    if (r < 1e-6) return { previews: [{ kind: "point", pos: center }], selectionRect: null };
+    if (r < 1e-6) {
+      return {
+        previews: [{ kind: "point", pos: center }],
+        selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+      };
+    }
 
     const startAngle = vecAngle(sub(this.cursor, center));
     const pts = regularPolygonPoints(center, r, this.sides, startAngle);
@@ -96,6 +123,7 @@ export class PolygonTool implements Tool {
         { kind: "text", pos: this.cursor, text: hint },
       ],
       selectionRect: null,
+      alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
     };
   }
 
@@ -166,5 +194,6 @@ export class PolygonTool implements Tool {
     this.phase = "center";
     this.center = null;
     this.anchorScreen = null;
+    this.alignmentGuides = [];
   }
 }

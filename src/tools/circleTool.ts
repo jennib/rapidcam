@@ -20,6 +20,11 @@ import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import { ICONS } from "./icons";
 import { isDragRelease } from "./dragDraw";
 import { autoJoin } from "./lineTool";
+import {
+  extractAlignmentTargets,
+  resolvePointAlignment,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 
 export class CircleTool implements Tool {
   readonly id = "circle";
@@ -33,11 +38,14 @@ export class CircleTool implements Tool {
   private cursor: Vec2 = { x: 0, y: 0 };
   /** Type-to-draw override, in mm; null = the radius follows the cursor. */
   private typedDia: number | null = null;
+  private alignmentGuides: AlignmentGuide[] = [];
 
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
     if (!this.center) {
-      this.center = e.world;
+      const targets = extractAlignmentTargets(ctx.doc);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      this.center = aligned.pos;
       // Keep the WHOLE snap, not just an exact-point one. Filtering to
       // `snap.key` threw away the two cases a centre most often lands on — a
       // point along a line, and a crossing of two — so a circle placed on an
@@ -45,9 +53,10 @@ export class CircleTool implements Tool {
       // constraint, and the first edit to either line left it behind.
       this.centerSnap = e.snap ?? null;
       this.anchorScreen = e.screen;
-      this.cursor = e.world;
+      this.cursor = aligned.pos;
+      this.alignmentGuides = [];
       ctx.setHint("Click a point on the circle, or type a diameter");
-      ctx.openTypeToDraw(e.world, [{ placeholder: `Ø (${ctx.doc.displayUnit})` }], {
+      ctx.openTypeToDraw(aligned.pos, [{ placeholder: `Ø (${ctx.doc.displayUnit})` }], {
         onCommit: (raws) => this.commitByText(raws, ctx),
         onCancel: () => this.cancel(ctx),
         onChange: (raws) => {
@@ -57,7 +66,10 @@ export class CircleTool implements Tool {
       });
     } else {
       ctx.closeTypeToDraw();
-      if (!this.commitCircle(this.radiusFor(e.world), ctx)) {
+      const extra = this.center ? [this.center] : undefined;
+      const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      if (!this.commitCircle(this.radiusFor(aligned.pos), ctx)) {
         // Snapping can pull the second point onto the first. Refusing silently
         // reads as "my drag did nothing" — say why (see ToolContext.notify).
         ctx.notify("Radius snapped to zero — zoom in or toggle snap.");
@@ -73,12 +85,22 @@ export class CircleTool implements Tool {
   }
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
-    this.cursor = e.world;
-    if (this.center) ctx.requestRender();
+    const extra = this.center ? [this.center] : undefined;
+    const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = aligned.guides;
+    this.cursor = aligned.pos;
+    ctx.requestRender();
   }
 
   getOverlay(): ToolOverlay {
-    if (!this.center) return { previews: [], selectionRect: null };
+    if (!this.center) {
+      return {
+        previews: [],
+        selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+      };
+    }
     const r = this.radiusFor(this.cursor);
     // The rubber band ends ON the circle rather than at the cursor, so a typed
     // diameter reads as a radius line and not as a stray tail poking out of it.
@@ -97,6 +119,7 @@ export class CircleTool implements Tool {
         { kind: "point", pos: this.center },
       ],
       selectionRect: null,
+      alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
     };
   }
 
@@ -158,6 +181,7 @@ export class CircleTool implements Tool {
     this.anchorScreen = null;
     this.centerSnap = null;
     this.typedDia = null;
+    this.alignmentGuides = [];
     ctx.setHint(null);
   }
 }

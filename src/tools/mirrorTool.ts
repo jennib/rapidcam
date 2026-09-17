@@ -192,6 +192,12 @@ export function mirrorEntity(ent: Entity, A: Vec2, B: Vec2): Entity | null {
 
 // ---------------------------------------------------------------------------
 
+import {
+  extractAlignmentTargets,
+  resolvePointAlignment,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
+
 export class MirrorTool implements Tool {
   readonly id = "mirror";
   readonly label = "Mirror";
@@ -199,6 +205,7 @@ export class MirrorTool implements Tool {
 
   private axisStart: Vec2 | null = null;
   private cursor: Vec2 = { x: 0, y: 0 };
+  private alignmentGuides: AlignmentGuide[] = [];
 
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
@@ -223,15 +230,22 @@ export class MirrorTool implements Tool {
           }
           ctx.doc.emitChange();
         }
+        this.alignmentGuides = [];
         ctx.requestRender();
         return; // Done in one click
       }
 
       // If no line clicked, start drawing an axis
-      this.axisStart = { ...e.world };
+      const targets = extractAlignmentTargets(ctx.doc);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      this.axisStart = { ...aligned.pos };
+      this.alignmentGuides = [];
     } else {
+      const extra = this.axisStart ? [this.axisStart] : undefined;
+      const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
       const A = this.axisStart;
-      const B = e.world;
+      const B = aligned.pos;
       const dx = B.x - A.x,
         dy = B.y - A.y;
       if (dx * dx + dy * dy > 1e-10 && ctx.doc.selected.length > 0) {
@@ -248,25 +262,38 @@ export class MirrorTool implements Tool {
         ctx.doc.emitChange();
       }
       this.axisStart = null;
+      this.alignmentGuides = [];
       ctx.requestRender();
     }
   }
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
-    this.cursor = { ...e.world };
-    if (this.axisStart) ctx.requestRender();
+    const extra = this.axisStart ? [this.axisStart] : undefined;
+    const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = aligned.guides;
+    this.cursor = { ...aligned.pos };
+    ctx.requestRender();
   }
 
   cancel(ctx: ToolContext): void {
     this.axisStart = null;
+    this.alignmentGuides = [];
     ctx.requestRender();
   }
 
   getOverlay(): ToolOverlay {
-    if (!this.axisStart) return { previews: [], selectionRect: null };
+    if (!this.axisStart) {
+      return {
+        previews: [],
+        selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+      };
+    }
     return {
       previews: [{ kind: "line", a: this.axisStart, b: this.cursor }],
       selectionRect: null,
+      alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
     };
   }
 }

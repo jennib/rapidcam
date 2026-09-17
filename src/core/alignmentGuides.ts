@@ -473,8 +473,69 @@ export function findAlignmentGuidesForPoint(
     });
   }
 
+  // If both X and Y snapped to the exact same 0-size reference point (e.g. origin or extra anchor point),
+  // avoid collapsing diagonal motion (e.g. 45°) into a single 0D point.
+  if (
+    bestXTarget !== null &&
+    bestYTarget !== null &&
+    bestXTarget === bestYTarget &&
+    bestXTarget.bounds.min.x === bestXTarget.bounds.max.x &&
+    bestXTarget.bounds.min.y === bestXTarget.bounds.max.y
+  ) {
+    const diffX = Math.abs(rawWorld.x - bestTargetX!);
+    const diffY = Math.abs(rawWorld.y - bestTargetY!);
+    const diffDiff = Math.abs(diffX - diffY) * view.scale;
+    if (diffDiff < 1.0) {
+      // Roughly equal distance (diagonal): do not snap either axis to this point
+      snappedX = rawWorld.x;
+      snappedY = rawWorld.y;
+      guides.length = 0;
+    } else if (diffX < diffY) {
+      // Dominantly vertical alignment (closer in X)
+      snappedY = rawWorld.y;
+      const yIdx = guides.findIndex((g) => g.axis === "y");
+      if (yIdx >= 0) guides.splice(yIdx, 1);
+    } else {
+      // Dominantly horizontal alignment (closer in Y)
+      snappedX = rawWorld.x;
+      const xIdx = guides.findIndex((g) => g.axis === "x");
+      if (xIdx >= 0) guides.splice(xIdx, 1);
+    }
+  }
+
   return {
     snappedWorld: { x: snappedX, y: snappedY },
     guides,
+  };
+}
+
+/**
+ * Convenience helper for tools to evaluate alignment guides for a point/cursor event.
+ * If ctrlKey is true or e.snap is active, handles fallback/priority correctly.
+ */
+export function resolvePointAlignment(
+  rawWorld: Vec2,
+  world: Vec2,
+  snap: unknown,
+  targets: AlignmentTarget[],
+  view: Viewport,
+  ctrlKey = false,
+  pixelTolerance = 6,
+): { pos: Vec2; guides: AlignmentGuide[] } {
+  if (ctrlKey) {
+    return { pos: world, guides: [] };
+  }
+  const alignRes = findAlignmentGuidesForPoint(rawWorld, targets, view, pixelTolerance);
+  if (snap) {
+    return { pos: world, guides: alignRes.guides };
+  }
+  const hasX = alignRes.guides.some((g) => g.axis === "x");
+  const hasY = alignRes.guides.some((g) => g.axis === "y");
+  return {
+    pos: {
+      x: hasX ? alignRes.snappedWorld.x : world.x,
+      y: hasY ? alignRes.snappedWorld.y : world.y,
+    },
+    guides: alignRes.guides,
   };
 }

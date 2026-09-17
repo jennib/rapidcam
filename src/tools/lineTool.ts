@@ -34,6 +34,11 @@ import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import { ICONS } from "./icons";
 import { isDragRelease } from "./dragDraw";
 import { orthoConstraintFor, orthoSnap } from "../input/snapping";
+import {
+  extractAlignmentTargets,
+  resolvePointAlignment,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 
 export class LineTool implements Tool {
   readonly id = "line";
@@ -48,17 +53,21 @@ export class LineTool implements Tool {
   /** Type-to-draw overrides, in mm and radians CCW from +X; null = follow the cursor. */
   private typedLen: number | null = null;
   private typedAngle: number | null = null;
+  private alignmentGuides: AlignmentGuide[] = [];
 
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
     if (!this.start) {
-      this.start = e.world;
+      const targets = extractAlignmentTargets(ctx.doc);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      this.start = aligned.pos;
       this.startSnap = e.snap;
       this.anchorScreen = e.screen;
-      this.cursor = e.world;
+      this.cursor = aligned.pos;
+      this.alignmentGuides = [];
       ctx.setHint("Click the end, or type a length and angle · Shift = ortho");
       ctx.openTypeToDraw(
-        e.world,
+        aligned.pos,
         [{ placeholder: `Length (${ctx.doc.displayUnit})` }, { placeholder: "Angle (°)" }],
         {
           onCommit: (raws) => this.commitByText(raws, ctx),
@@ -71,15 +80,19 @@ export class LineTool implements Tool {
       );
     } else {
       ctx.closeTypeToDraw();
+      const extra = this.start ? [this.start] : undefined;
+      const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const pos = aligned.pos;
       // A typed endpoint is already exact: snapping it (ortho or object) would
       // move it off the length or angle that was asked for.
       const typed = this.typedLen !== null || this.typedAngle !== null;
       const shifted = !typed && e.shiftKey;
       const world = typed
-        ? this.endPoint(e.world)
+        ? this.endPoint(pos)
         : shifted
-          ? orthoSnap(this.start, e.world)
-          : e.world;
+          ? orthoSnap(this.start, pos)
+          : pos;
       const endSnap = typed ? null : shifted ? resolveShiftedSnap(e.snap, world) : e.snap;
       if (!this.commitLine(world, endSnap, ctx)) {
         // Snapping can pull the second point onto the first. Refusing silently
@@ -99,18 +112,30 @@ export class LineTool implements Tool {
   }
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
-    this.cursor = this.start && e.shiftKey ? orthoSnap(this.start, e.world) : e.world;
-    if (this.start) ctx.requestRender();
+    const extra = this.start ? [this.start] : undefined;
+    const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = aligned.guides;
+    const pos = aligned.pos;
+    this.cursor = this.start && e.shiftKey ? orthoSnap(this.start, pos) : pos;
+    ctx.requestRender();
   }
 
   getOverlay(): ToolOverlay {
-    if (!this.start) return { previews: [], selectionRect: null };
+    if (!this.start) {
+      return {
+        previews: [],
+        selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+      };
+    }
     return {
       previews: [
         { kind: "line", a: this.start, b: this.endPoint(this.cursor) },
         { kind: "point", pos: this.start },
       ],
       selectionRect: null,
+      alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
     };
   }
 
@@ -195,6 +220,7 @@ export class LineTool implements Tool {
     this.startSnap = null;
     this.typedLen = null;
     this.typedAngle = null;
+    this.alignmentGuides = [];
     ctx.setHint(null);
   }
 }

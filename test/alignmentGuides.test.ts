@@ -10,6 +10,19 @@ import { RectEntity, LineEntity } from "../src/model/entities";
 import { Viewport } from "../src/view/viewport";
 import { SelectTool } from "../src/tools/selectTool";
 import { ScaleTool } from "../src/tools/scaleTool";
+import { LineTool } from "../src/tools/lineTool";
+import { RectTool } from "../src/tools/rectTool";
+import { CircleTool } from "../src/tools/circleTool";
+import { PolylineTool } from "../src/tools/polylineTool";
+import { ArcTool } from "../src/tools/arcTool";
+import { PolygonTool } from "../src/tools/polygonTool";
+import { SlotTool } from "../src/tools/slotTool";
+import { EllipseTool } from "../src/tools/ellipseTool";
+import { PointTool } from "../src/tools/pointTool";
+import { BezierTool } from "../src/tools/bezierTool";
+import { PenTool } from "../src/tools/penTool";
+import { SplineTool } from "../src/tools/splineTool";
+import { MirrorTool } from "../src/tools/mirrorTool";
 import { SnapEngine } from "../src/input/snapping";
 import type { ToolContext, ToolPointerEvent } from "../src/tools/tool";
 
@@ -340,6 +353,242 @@ describe("Alignment Guides and Snapping", () => {
 
       tool.onPointerUp(pointerEvt(view, { x: 150.05, y: 149.95 }), ctx);
       expect(tool.getOverlay().alignmentGuides).toBeNull();
+    });
+  });
+
+  describe("Creation Tools Integration", () => {
+    it("LineTool provides alignment guides for start and end points (including start point leveling)", () => {
+      const { view, doc } = setup();
+      const ctx = createMockContext(doc, view);
+      const tool = new LineTool();
+
+      // Move cursor near target left edge (100)
+      tool.onPointerMove(pointerEvt(view, { x: 100.05, y: 50 }), ctx);
+      let overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+
+      // Click to start line at (100, 50)
+      tool.onPointerDown(pointerEvt(view, { x: 100.05, y: 50 }), ctx);
+
+      // Move end point horizontally level with start point (y ~ 50) and vertically aligned with target right edge (150)
+      tool.onPointerMove(pointerEvt(view, { x: 149.95, y: 50.05 }), ctx);
+      overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      // Should align horizontally to start point Y (50)
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "y" && Math.abs(g.coord - 50) < 1e-6)).toBe(true);
+      // Should align vertically to target right edge X (150)
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 150) < 1e-6)).toBe(true);
+    });
+
+    it("RectTool provides alignment guides during creation", () => {
+      const { view, doc } = setup();
+      const ctx = createMockContext(doc, view);
+      const tool = new RectTool();
+
+      // Start rect at (0, 0)
+      tool.onPointerDown(pointerEvt(view, { x: 0, y: 0 }), ctx);
+
+      // Drag opposite corner near target bottom-left (100, 100)
+      tool.onPointerMove(pointerEvt(view, { x: 100.05, y: 99.95 }), ctx);
+      const overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "y" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+    });
+
+    it("CircleTool provides alignment guides for center and radius point", () => {
+      const { view, doc } = setup();
+      const ctx = createMockContext(doc, view);
+      const tool = new CircleTool();
+
+      // Move cursor near target center (125, 125)
+      tool.onPointerMove(pointerEvt(view, { x: 125.05, y: 124.95 }), ctx);
+      let overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 125) < 1e-6)).toBe(true);
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "y" && Math.abs(g.coord - 125) < 1e-6)).toBe(true);
+
+      // Click center
+      tool.onPointerDown(pointerEvt(view, { x: 125.05, y: 124.95 }), ctx);
+
+      // Drag radius point near target edge (150, 125)
+      tool.onPointerMove(pointerEvt(view, { x: 150.05, y: 125 }), ctx);
+      overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 150) < 1e-6)).toBe(true);
+    });
+
+    it("PolylineTool aligns new vertex with previous vertex coordinates and other geometry", () => {
+      const { view, doc } = setup();
+      const ctx = createMockContext(doc, view);
+      const tool = new PolylineTool();
+
+      // First vertex at (20, 40)
+      tool.onPointerDown(pointerEvt(view, { x: 20, y: 40 }), ctx);
+
+      // Move near x = 100 (target left) and y = 40 (previous vertex)
+      tool.onPointerMove(pointerEvt(view, { x: 100.05, y: 39.95 }), ctx);
+      const overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "y" && Math.abs(g.coord - 40) < 1e-6)).toBe(true);
+    });
+
+    it("ArcTool provides alignment guides for center, start, and end points", () => {
+      const { view, doc } = setup();
+      const ctx = createMockContext(doc, view);
+      const tool = new ArcTool();
+
+      // Step 1: Center
+      tool.onPointerMove(pointerEvt(view, { x: 100.05, y: 100.05 }), ctx);
+      let overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+
+      tool.onPointerDown(pointerEvt(view, { x: 100, y: 100 }), ctx);
+
+      // Step 2: Start point
+      tool.onPointerMove(pointerEvt(view, { x: 150.05, y: 100 }), ctx);
+      overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 150) < 1e-6)).toBe(true);
+    });
+
+    it("PolygonTool provides alignment guides for center and radius point", () => {
+      const { view, doc } = setup();
+      const ctx = createMockContext(doc, view);
+      const tool = new PolygonTool();
+
+      tool.onPointerMove(pointerEvt(view, { x: 100.05, y: 100.05 }), ctx);
+      let overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+
+      tool.onPointerDown(pointerEvt(view, { x: 100, y: 100 }), ctx);
+      tool.onPointerMove(pointerEvt(view, { x: 150.05, y: 100 }), ctx);
+      overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 150) < 1e-6)).toBe(true);
+    });
+
+    it("SlotTool provides alignment guides across its creation phases", () => {
+      const { view, doc } = setup();
+      const ctx = createMockContext(doc, view);
+      const tool = new SlotTool();
+
+      tool.onPointerMove(pointerEvt(view, { x: 100.05, y: 100.05 }), ctx);
+      let overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+
+      tool.onPointerDown(pointerEvt(view, { x: 100, y: 100 }), ctx);
+      tool.onPointerMove(pointerEvt(view, { x: 150.05, y: 100 }), ctx);
+      overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 150) < 1e-6)).toBe(true);
+    });
+
+    it("EllipseTool provides alignment guides for center and axes", () => {
+      const { view, doc } = setup();
+      const ctx = createMockContext(doc, view);
+      const tool = new EllipseTool();
+
+      tool.onPointerMove(pointerEvt(view, { x: 100.05, y: 100.05 }), ctx);
+      let overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+
+      tool.onPointerDown(pointerEvt(view, { x: 100, y: 100 }), ctx);
+      tool.onPointerMove(pointerEvt(view, { x: 150.05, y: 100 }), ctx);
+      overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 150) < 1e-6)).toBe(true);
+    });
+
+    it("PointTool provides alignment guides when placing points", () => {
+      const { view, doc } = setup();
+      const ctx = createMockContext(doc, view);
+      const tool = new PointTool();
+
+      tool.onPointerMove(pointerEvt(view, { x: 125.05, y: 125.05 }), ctx);
+      const overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 125) < 1e-6)).toBe(true);
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "y" && Math.abs(g.coord - 125) < 1e-6)).toBe(true);
+    });
+
+    it("BezierTool provides alignment guides during chord and control points creation", () => {
+      const { view, doc } = setup();
+      const ctx = createMockContext(doc, view);
+      const tool = new BezierTool();
+
+      tool.onPointerMove(pointerEvt(view, { x: 100.05, y: 100.05 }), ctx);
+      let overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+
+      tool.onPointerDown(pointerEvt(view, { x: 100, y: 100 }), ctx);
+      tool.onPointerMove(pointerEvt(view, { x: 150.05, y: 100 }), ctx);
+      overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 150) < 1e-6)).toBe(true);
+    });
+
+    it("PenTool provides alignment guides for node placement", () => {
+      const { view, doc } = setup();
+      const ctx = createMockContext(doc, view);
+      const tool = new PenTool();
+
+      tool.onPointerMove(pointerEvt(view, { x: 100.05, y: 100.05 }), ctx);
+      let overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+
+      tool.onPointerDown(pointerEvt(view, { x: 100, y: 100 }), ctx);
+      tool.onPointerUp(pointerEvt(view, { x: 100, y: 100 }), ctx);
+
+      tool.onPointerMove(pointerEvt(view, { x: 150.05, y: 100 }), ctx);
+      overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 150) < 1e-6)).toBe(true);
+    });
+
+    it("SplineTool provides alignment guides for fit points", () => {
+      const { view, doc } = setup();
+      const ctx = createMockContext(doc, view);
+      const tool = new SplineTool();
+
+      tool.onPointerMove(pointerEvt(view, { x: 100.05, y: 100.05 }), ctx);
+      let overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+
+      tool.onPointerDown(pointerEvt(view, { x: 100, y: 100 }), ctx);
+      tool.onPointerMove(pointerEvt(view, { x: 150.05, y: 100 }), ctx);
+      overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 150) < 1e-6)).toBe(true);
+    });
+
+    it("MirrorTool provides alignment guides for mirror line points", () => {
+      const { view, doc } = setup();
+      const ctx = createMockContext(doc, view);
+      const tool = new MirrorTool();
+
+      // First point on mirror axis
+      tool.onPointerMove(pointerEvt(view, { x: 100.05, y: 50 }), ctx);
+      let overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+
+      tool.onPointerDown(pointerEvt(view, { x: 100, y: 50 }), ctx);
+
+      // Second point on mirror axis (vertical alignment with point 1)
+      tool.onPointerMove(pointerEvt(view, { x: 100.05, y: 200 }), ctx);
+      overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
     });
   });
 });

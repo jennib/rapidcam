@@ -36,6 +36,11 @@ import { RectEntity } from "../model/entities";
 import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import { ICONS } from "./icons";
 import { isDragRelease } from "./dragDraw";
+import {
+  extractAlignmentTargets,
+  resolvePointAlignment,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 
 export class RectTool implements Tool {
   readonly id = "rect";
@@ -49,6 +54,7 @@ export class RectTool implements Tool {
   private typedW: number | null = null;
   private typedH: number | null = null;
   private isCenter: boolean = false;
+  private alignmentGuides: AlignmentGuide[] = [];
 
   onActivate(ctx: ToolContext): void {
     ctx.setHint(HINT_START);
@@ -58,11 +64,14 @@ export class RectTool implements Tool {
     if (e.button !== 0) return;
     this.isCenter = e.altKey;
     if (!this.start) {
-      this.start = e.world;
+      const targets = extractAlignmentTargets(ctx.doc);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      this.start = aligned.pos;
       this.anchorScreen = e.screen;
+      this.alignmentGuides = [];
       ctx.setHint(HINT_SECOND);
       ctx.openTypeToDraw(
-        e.world,
+        aligned.pos,
         [
           { placeholder: `W (${ctx.doc.displayUnit})` },
           { placeholder: `H (${ctx.doc.displayUnit})` },
@@ -81,7 +90,10 @@ export class RectTool implements Tool {
       );
     } else {
       ctx.closeTypeToDraw();
-      const { p0, p1 } = this.getRectExtents(e.world);
+      const extra = this.start ? [this.start] : undefined;
+      const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const { p0, p1 } = this.getRectExtents(aligned.pos);
       const w = Math.abs(p1.x - p0.x);
       const h = Math.abs(p1.y - p0.y);
       if (w > 1e-6 && h > 1e-6) {
@@ -97,6 +109,7 @@ export class RectTool implements Tool {
       this.anchorScreen = null;
       this.typedW = null;
       this.typedH = null;
+      this.alignmentGuides = [];
       ctx.setHint(HINT_START);
     }
   }
@@ -108,9 +121,13 @@ export class RectTool implements Tool {
   }
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
-    this.cursor = e.world;
+    const extra = this.start ? [this.start] : undefined;
+    const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = aligned.guides;
+    this.cursor = aligned.pos;
     this.isCenter = e.altKey;
-    if (this.start) ctx.requestRender();
+    ctx.requestRender();
   }
 
   private getRectExtents(cursorWorld: Vec2): { p0: Vec2; p1: Vec2 } {
@@ -146,7 +163,13 @@ export class RectTool implements Tool {
   }
 
   getOverlay(): ToolOverlay {
-    if (!this.start) return { previews: [], selectionRect: null };
+    if (!this.start) {
+      return {
+        previews: [],
+        selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+      };
+    }
 
     const { p0, p1 } = this.getRectExtents(this.cursor);
 
@@ -156,6 +179,7 @@ export class RectTool implements Tool {
         { kind: "point", pos: this.start },
       ],
       selectionRect: null,
+      alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
     };
   }
 
@@ -169,6 +193,7 @@ export class RectTool implements Tool {
     this.anchorScreen = null;
     this.typedW = null;
     this.typedH = null;
+    this.alignmentGuides = [];
     ctx.setHint(HINT_START);
     ctx.requestRender();
   }

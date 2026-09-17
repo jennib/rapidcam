@@ -6,6 +6,11 @@ import { makeConstraint } from "../model/constraints";
 import { parseLength } from "../core/units";
 import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import { ICONS } from "./icons";
+import {
+  extractAlignmentTargets,
+  resolvePointAlignment,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 
 type Phase = "first" | "second" | "radius";
 
@@ -20,20 +25,29 @@ export class SlotTool implements Tool {
   private c2: Vec2 | null = null;
   private c2Snap: SnapPoint | null = null;
   private cursor: Vec2 = { x: 0, y: 0 };
+  private alignmentGuides: AlignmentGuide[] = [];
 
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
 
     if (this.phase === "first") {
-      this.c1 = e.world;
+      const targets = extractAlignmentTargets(ctx.doc);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      this.c1 = aligned.pos;
       this.c1Snap = e.snap?.key ? e.snap : null;
+      this.alignmentGuides = [];
       this.phase = "second";
     } else if (this.phase === "second") {
-      if (dist(this.c1!, e.world) < 1e-6) return;
-      this.c2 = e.world;
+      const extra = this.c1 ? [this.c1] : undefined;
+      const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
+      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const pos = aligned.pos;
+      if (dist(this.c1!, pos) < 1e-6) return;
+      this.c2 = pos;
       this.c2Snap = e.snap?.key ? e.snap : null;
+      this.alignmentGuides = [];
       this.phase = "radius";
-      ctx.openTypeToDraw(e.world, [{ placeholder: `Slot width (${ctx.doc.displayUnit})` }], {
+      ctx.openTypeToDraw(pos, [{ placeholder: `Slot width (${ctx.doc.displayUnit})` }], {
         onCommit: (raws) => this.commitByWidth(raws[0] ?? "", ctx),
         onCancel: () => this.cancel(ctx),
       });
@@ -45,12 +59,25 @@ export class SlotTool implements Tool {
     }
   }
 
-  onPointerMove(e: ToolPointerEvent, _ctx: ToolContext): void {
-    this.cursor = e.world;
+  onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
+    const extra: Vec2[] = [];
+    if (this.c1) extra.push(this.c1);
+    if (this.c2) extra.push(this.c2);
+    const targets = extractAlignmentTargets(ctx.doc, undefined, extra.length > 0 ? extra : undefined);
+    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = aligned.guides;
+    this.cursor = aligned.pos;
+    ctx.requestRender();
   }
 
   getOverlay(): ToolOverlay {
-    if (this.phase === "first") return { previews: [], selectionRect: null };
+    if (this.phase === "first") {
+      return {
+        previews: [],
+        selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+      };
+    }
 
     const c1 = this.c1!;
 
@@ -61,25 +88,38 @@ export class SlotTool implements Tool {
           { kind: "line", a: c1, b: this.cursor },
         ],
         selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
       };
     }
 
     // "radius" phase — show slot preview
     const c2 = this.c2!;
     const d = dist(c1, c2);
-    if (d < 1e-6) return { previews: [], selectionRect: null };
+    if (d < 1e-6) {
+      return {
+        previews: [],
+        selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+      };
+    }
 
     const r = this.cursorRadius();
-    if (r < 1e-6)
+    if (r < 1e-6) {
       return {
         previews: [
           { kind: "point", pos: c1 },
           { kind: "point", pos: c2 },
         ],
         selectionRect: null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
       };
+    }
 
-    return { previews: slotPreviews(c1, c2, r), selectionRect: null };
+    return {
+      previews: slotPreviews(c1, c2, r),
+      selectionRect: null,
+      alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+    };
   }
 
   onKeyDown(e: KeyboardEvent, ctx: ToolContext): void {
@@ -163,6 +203,7 @@ export class SlotTool implements Tool {
     this.c1Snap = null;
     this.c2 = null;
     this.c2Snap = null;
+    this.alignmentGuides = [];
   }
 }
 
