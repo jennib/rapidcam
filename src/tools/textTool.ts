@@ -11,6 +11,11 @@ import {
   getTextInkBox,
 } from "../core/fontManager";
 import { textToContours } from "../cam/textOutlines";
+import {
+  extractAlignmentTargets,
+  resolvePointAlignment,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 
 /**
  * Text tool — place first, then type (the Fusion / SolidWorks / LightBurn flow).
@@ -40,12 +45,14 @@ export class TextTool implements Tool {
   private closeDialog: (() => void) | null = null;
   /** Cached preview shapes, rebuilt only when the pending state changes. */
   private previewShapes: PreviewShape[] = [];
+  private alignmentGuides: AlignmentGuide[] = [];
 
   onActivate(_ctx: ToolContext): void {
     this.anchor = null;
     this.dialogOpen = false;
     this.pendingText = "";
     this.closeDialog = null;
+    this.alignmentGuides = [];
     this.rebuildPreview();
   }
 
@@ -53,21 +60,32 @@ export class TextTool implements Tool {
     this.closeDialog?.();
     this.closeDialog = null;
     this.dialogOpen = false;
+    this.alignmentGuides = [];
   }
 
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
+    const targets = extractAlignmentTargets(ctx.doc);
+    const align = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = [];
     if (!this.dialogOpen) {
       // First click sets the anchor and opens the editor.
-      this.anchor = { ...e.world };
+      this.anchor = { ...align.pos };
       this.openDialog(ctx);
     } else {
       // A canvas click while the dialog is open moves the anchor (the
       // drag-to-place that Fusion and LightBurn allow).
-      this.anchor = { ...e.world };
+      this.anchor = { ...align.pos };
       this.rebuildPreview();
       ctx.requestRender();
     }
+  }
+
+  onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
+    const targets = extractAlignmentTargets(ctx.doc);
+    const align = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = align.guides;
+    ctx.requestRender();
   }
 
   cancel(ctx: ToolContext): void {
@@ -76,6 +94,7 @@ export class TextTool implements Tool {
     this.dialogOpen = false;
     this.anchor = null;
     this.pendingText = "";
+    this.alignmentGuides = [];
     this.rebuildPreview();
     ctx.requestRender();
   }
@@ -148,6 +167,7 @@ export class TextTool implements Tool {
     this.dialogOpen = false;
     this.anchor = null;
     this.pendingText = "";
+    this.alignmentGuides = [];
     this.rebuildPreview();
     ctx.requestRender();
     // Placing text is a FINISHED gesture, so hand back to Select — leaving the
@@ -223,6 +243,10 @@ export class TextTool implements Tool {
   }
 
   getOverlay(): ToolOverlay {
-    return { previews: this.previewShapes, selectionRect: null };
+    return {
+      previews: this.previewShapes,
+      selectionRect: null,
+      alignmentGuides: this.alignmentGuides,
+    };
   }
 }

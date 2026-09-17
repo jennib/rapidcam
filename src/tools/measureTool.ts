@@ -13,6 +13,11 @@ import { type Unit, formatLength, formatLengthWithUnit } from "../core/units";
 import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import type { PreviewShape } from "../view/overlay";
 import { ICONS } from "./icons";
+import {
+  extractAlignmentTargets,
+  resolvePointAlignment,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 
 export class MeasureTool implements Tool {
   readonly id = "measure";
@@ -23,6 +28,7 @@ export class MeasureTool implements Tool {
   private cursor: Vec2 = { x: 0, y: 0 };
   private locked = false; // second point placed → readout frozen
   private unit: Unit = "mm";
+  private alignmentGuides: AlignmentGuide[] = [];
 
   onActivate(ctx: ToolContext): void {
     this.unit = ctx.doc.displayUnit;
@@ -32,20 +38,29 @@ export class MeasureTool implements Tool {
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
     this.unit = ctx.doc.displayUnit;
+    const extraPoints = this.first && !this.locked ? [this.first] : undefined;
+    const targets = extractAlignmentTargets(ctx.doc, undefined, extraPoints);
+    const align = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = [];
     if (!this.first || this.locked) {
-      this.first = e.world; // start (or restart) a measurement
-      this.cursor = e.world;
+      this.first = align.pos; // start (or restart) a measurement
+      this.cursor = align.pos;
       this.locked = false;
     } else {
-      this.cursor = e.world; // drop the second point and freeze
+      this.cursor = align.pos; // drop the second point and freeze
       this.locked = true;
     }
     ctx.requestRender();
   }
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
-    if (!this.first || this.locked) return;
-    this.cursor = e.world;
+    const extraPoints = this.first && !this.locked ? [this.first] : undefined;
+    const targets = extractAlignmentTargets(ctx.doc, undefined, extraPoints);
+    const align = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    this.alignmentGuides = align.guides;
+    if (this.first && !this.locked) {
+      this.cursor = align.pos;
+    }
     ctx.requestRender();
   }
 
@@ -59,7 +74,9 @@ export class MeasureTool implements Tool {
   }
 
   getOverlay(): ToolOverlay {
-    if (!this.first) return { previews: [], selectionRect: null };
+    if (!this.first) {
+      return { previews: [], selectionRect: null, alignmentGuides: this.alignmentGuides };
+    }
     const a = this.first,
       b = this.cursor;
     const previews: PreviewShape[] = [{ kind: "point", pos: a }];
@@ -78,11 +95,12 @@ export class MeasureTool implements Tool {
         { kind: "text", pos: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, text, dx: 8, dy: -8 },
       );
     }
-    return { previews, selectionRect: null };
+    return { previews, selectionRect: null, alignmentGuides: this.alignmentGuides };
   }
 
   private reset(): void {
     this.first = null;
     this.locked = false;
+    this.alignmentGuides = [];
   }
 }

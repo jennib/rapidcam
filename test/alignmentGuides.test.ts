@@ -23,6 +23,8 @@ import { BezierTool } from "../src/tools/bezierTool";
 import { PenTool } from "../src/tools/penTool";
 import { SplineTool } from "../src/tools/splineTool";
 import { MirrorTool } from "../src/tools/mirrorTool";
+import { TextTool } from "../src/tools/textTool";
+import { MeasureTool } from "../src/tools/measureTool";
 import { SnapEngine } from "../src/input/snapping";
 import type { ToolContext, ToolPointerEvent } from "../src/tools/tool";
 
@@ -589,6 +591,39 @@ describe("Alignment Guides and Snapping", () => {
       overlay = tool.getOverlay();
       expect(overlay.alignmentGuides).toBeDefined();
       expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+    });
+
+    it("TextTool provides alignment guides when placing the text anchor", () => {
+      const { view, doc } = setup();
+      const ctx = createMockContext(doc, view);
+      const tool = new TextTool();
+
+      tool.onPointerMove(pointerEvt(view, { x: 100.05, y: 100.05 }), ctx);
+      const overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "y" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+    });
+
+    it("MeasureTool provides alignment guides when measuring distances", () => {
+      const { view, doc } = setup();
+      const ctx = createMockContext(doc, view);
+      const tool = new MeasureTool();
+
+      // First point on target left edge
+      tool.onPointerMove(pointerEvt(view, { x: 100.05, y: 50 }), ctx);
+      let overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 100) < 1e-6)).toBe(true);
+
+      tool.onPointerDown(pointerEvt(view, { x: 100, y: 50 }), ctx);
+
+      // Second point horizontally aligned with first point (y ~ 50) and target right edge (150)
+      tool.onPointerMove(pointerEvt(view, { x: 149.95, y: 50.05 }), ctx);
+      overlay = tool.getOverlay();
+      expect(overlay.alignmentGuides).toBeDefined();
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "y" && Math.abs(g.coord - 50) < 1e-6)).toBe(true);
+      expect(overlay.alignmentGuides!.some((g) => g.axis === "x" && Math.abs(g.coord - 150) < 1e-6)).toBe(true);
     });
   });
 });

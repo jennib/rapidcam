@@ -78,6 +78,15 @@ Line-type constraints (horizontal, vertical, parallel, perpendicular, collinear,
 
 The **Align** toolbar (and the right-click menu) centres the selected item(s) inside a container in one click — **Center H**, **Center V**, or **Center** (both). Select the thing to move plus the shape to centre it in (a rectangle — including one drawn as four lines — a circle, or another block) and click. It's **fully live but one-way**: the mover re-centres as you edit it *and* follows the container if you move or resize it, while the container itself never moves. (Under the hood it's a directional `center` constraint; delete it to un-centre.)
 
+### Smart alignment hints & snapping
+
+When moving objects, resizing transform boxes, dragging endpoints/vertices, measuring, or placing new shapes with any drawing or creation tool, **smart alignment hints** automatically appear as vibrant dashed guide lines:
+
+- **Axis alignment** — Snaps to edges, centres, and bounding boxes of unselected geometry, the stock boundary, the origin `(0, 0)`, and the shape's own previous vertices/anchors (e.g. horizontal/vertical leveling against a line's start point).
+- **Supported tools** — All creation tools (Line, Rectangle, Circle, Polyline, Arc, Slot, Polygon, Ellipse, Bezier, Pen, Spline, Point, Text, Mirror), measurement (Measure), and manipulation (Select, Scale).
+- **Visual feedback** — High-contrast dashed magenta guide lines with cross-tick markers and reference endpoints indicate aligned axes.
+- **Suppression** — Hold <kbd>Ctrl</kbd> during any move, resize, or drawing gesture to temporarily suppress alignment snapping and guide lines for freehand placement.
+
 **DOF-based entity colouring:** After each solve, every entity is coloured by its constraint status — **blue** = under-defined (free DOFs remain), **normal** = fully defined, **red** = over-constrained or conflicting. The analysis uses RREF null-space decomposition so that mutual dependencies between entities are handled correctly.
 
 ### Rigid blocks
