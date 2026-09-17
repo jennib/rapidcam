@@ -6,6 +6,11 @@ import {
   singleBlockOf,
   getRectanglePolygon,
 } from "../core/transform";
+import {
+  extractAlignmentTargets,
+  findAlignmentGuidesForScale,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 import type { DocSnapshot } from "../model/document";
 import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import type { TransformBox, TransformHandle } from "../view/overlay";
@@ -21,6 +26,8 @@ export class ScaleTool implements Tool {
   private dragStartWorld: Vec2 = { x: 0, y: 0 };
   private dragSnapshot: DocSnapshot | null = null;
   private originalBounds: { min: Vec2; max: Vec2 } | null = null;
+  private activeHandleId: string | null = null;
+  private alignmentGuides: AlignmentGuide[] = [];
 
   private marqueeStart: Vec2 = { x: 0, y: 0 };
   private marqueeEnd: Vec2 = { x: 0, y: 0 };
@@ -86,6 +93,10 @@ export class ScaleTool implements Tool {
     this.currentTransformBox = { bounds: b, handles };
   }
 
+  onActivate(ctx: ToolContext): void {
+    this.updateTransformBox(ctx);
+  }
+
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
     this.downScreen = e.screen;
@@ -107,6 +118,7 @@ export class ScaleTool implements Tool {
         }
         if (hit) {
           this.mode = "dragScale";
+          this.activeHandleId = hit;
           ctx.pushHistory();
           this.dragSnapshot = ctx.doc.snapshot();
           this.originalBounds = tb.bounds;
@@ -182,8 +194,33 @@ export class ScaleTool implements Tool {
       const cx = (ob.min.x + ob.max.x) / 2;
       const cy = (ob.min.y + ob.max.y) / 2;
 
+      this.alignmentGuides = [];
+      let candidateWorld = e.worldRaw;
+      if (!e.ctrlKey) {
+        const exclude = new Set(ctx.doc.selected.map((s) => s.id));
+        const targets = extractAlignmentTargets(ctx.doc, exclude);
+        const alignRes = findAlignmentGuidesForScale(
+          this.activeHandleId ?? "scale-ne",
+          e.worldRaw,
+          ob,
+          cx,
+          cy,
+          targets,
+          ctx.view,
+        );
+        candidateWorld = alignRes.snappedWorld;
+        this.alignmentGuides = alignRes.guides;
+      }
+      ctx.setHint(
+        this.alignmentGuides.length > 0
+          ? "Aligned · hold Ctrl to disable snapping"
+          : e.ctrlKey
+            ? "Snapping disabled"
+            : null,
+      );
+
       const startDist = dist(this.dragStartWorld, { x: cx, y: cy });
-      const currentDist = dist(e.worldRaw, { x: cx, y: cy });
+      const currentDist = dist(candidateWorld, { x: cx, y: cy });
 
       const scale = startDist > 1e-4 ? currentDist / startDist : 1;
 
@@ -229,6 +266,19 @@ export class ScaleTool implements Tool {
 
     this.mode = "idle";
     this.dragSnapshot = null;
+    this.activeHandleId = null;
+    this.alignmentGuides = [];
+    ctx.setHint(null);
+    this.updateTransformBox(ctx);
+    ctx.requestRender();
+  }
+
+  cancel(ctx: ToolContext): void {
+    this.mode = "idle";
+    this.dragSnapshot = null;
+    this.activeHandleId = null;
+    this.alignmentGuides = [];
+    ctx.setHint(null);
     this.updateTransformBox(ctx);
     ctx.requestRender();
   }
@@ -241,6 +291,7 @@ export class ScaleTool implements Tool {
           ? { a: this.marqueeStart, b: this.marqueeEnd, crossing: false }
           : null,
       transformBox: this.currentTransformBox,
+      alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
     };
   }
 }

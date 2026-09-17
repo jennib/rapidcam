@@ -85,6 +85,9 @@ export const COLORS = {
   // elsewhere, so a wrap guide never reads as geometry, a dimension or a ghost.
   rotaryWrap: "#cf7fb8",
   rotaryWrapGuide: "rgba(207,127,184,0.22)",
+
+  // Smart alignment hints (dynamic alignment guides during move/scale)
+  alignmentGuide: "#f43f5e",
 };
 
 /**

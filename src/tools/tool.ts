@@ -5,7 +5,7 @@ import type { SnapPoint } from "../model/entities";
 import type { CADDocument } from "../model/document";
 import type { Dimension } from "../model/dimensions";
 import type { Viewport } from "../view/viewport";
-import type { PreviewShape, TransformBox } from "../view/overlay";
+import type { PreviewShape, TransformBox, AlignmentGuide } from "../view/overlay";
 import type { PinMap } from "../solver/solver";
 import type { SnapEngine } from "../input/snapping";
 
@@ -104,6 +104,8 @@ export interface ToolOverlay {
   /** Snap marker contributed by the tool (e.g. drag snapping); wins over the
    *  cursor snap when present. */
   snap?: SnapPoint | null;
+  /** Smart alignment hints (alignment guides during move/scale), if any. */
+  alignmentGuides?: AlignmentGuide[] | null;
 }
 
 const EMPTY_OVERLAY: ToolOverlay = { previews: [], selectionRect: null };
@@ -183,6 +185,7 @@ export class ToolManager {
     this.active.cancel?.(this.ctx);
     this.ctx.requestRender();
   }
+
   overlay(): ToolOverlay {
     return this.active.getOverlay?.(this.ctx) ?? EMPTY_OVERLAY;
   }

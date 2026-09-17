@@ -45,6 +45,7 @@ import type {
   DiagnosticMarker,
   StitchPreview,
   FlipPreview,
+  AlignmentGuide,
 } from "./overlay";
 import { SNAP_GLYPHS } from "../input/snapping";
 import { blockSubtreeEntityIds } from "../model/blockTree";
@@ -241,6 +242,7 @@ export class Renderer {
     this.drawPreviews(view, overlay.previews);
     this.drawSnap(view, overlay);
     this.drawTransformBox(view, overlay);
+    if (overlay.alignmentGuides?.length) this.drawAlignmentGuides(view, overlay.alignmentGuides);
     if (overlay.diagnostics?.length) this.drawDiagnostics(view, overlay.diagnostics);
     if (overlay.stitchPreview) this.drawStitchPreview(view, overlay.stitchPreview);
     if (overlay.flipPreview) this.drawFlipPreview(view, overlay.flipPreview);
@@ -2262,6 +2264,81 @@ export class Renderer {
         ctx.stroke();
       }
     }
+    ctx.restore();
+  }
+
+  private drawAlignmentGuides(view: Viewport, guides: AlignmentGuide[]): void {
+    if (!guides.length) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.strokeStyle = COLORS.alignmentGuide;
+    ctx.fillStyle = COLORS.alignmentGuide;
+    ctx.lineWidth = 1.25;
+
+    for (const guide of guides) {
+      if (guide.axis === "x") {
+        const sx = Math.round(view.worldToScreen({ x: guide.coord, y: 0 }).x) + 0.5;
+        const sFrom = view.worldToScreen({ x: guide.coord, y: guide.from }).y;
+        const sTo = view.worldToScreen({ x: guide.coord, y: guide.to }).y;
+        const syMin = Math.min(sFrom, sTo) - 14;
+        const syMax = Math.max(sFrom, sTo) + 14;
+
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(sx, syMin);
+        ctx.lineTo(sx, syMax);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        if (guide.refPos) {
+          for (const ref of guide.refPos) {
+            const sRef = view.worldToScreen(ref);
+            const ry = Math.round(sRef.y) + 0.5;
+            // Cross tick mark
+            ctx.beginPath();
+            ctx.moveTo(sx - 4, ry);
+            ctx.lineTo(sx + 4, ry);
+            ctx.stroke();
+
+            // Dot indicator
+            ctx.beginPath();
+            ctx.arc(sx, ry, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else {
+        const sy = Math.round(view.worldToScreen({ x: 0, y: guide.coord }).y) + 0.5;
+        const sFrom = view.worldToScreen({ x: guide.from, y: guide.coord }).x;
+        const sTo = view.worldToScreen({ x: guide.to, y: guide.coord }).x;
+        const sxMin = Math.min(sFrom, sTo) - 14;
+        const sxMax = Math.max(sFrom, sTo) + 14;
+
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(sxMin, sy);
+        ctx.lineTo(sxMax, sy);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        if (guide.refPos) {
+          for (const ref of guide.refPos) {
+            const sRef = view.worldToScreen(ref);
+            const rx = Math.round(sRef.x) + 0.5;
+            // Cross tick mark
+            ctx.beginPath();
+            ctx.moveTo(rx, sy - 4);
+            ctx.lineTo(rx, sy + 4);
+            ctx.stroke();
+
+            // Dot indicator
+            ctx.beginPath();
+            ctx.arc(rx, sy, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    }
+
     ctx.restore();
   }
 

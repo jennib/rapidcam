@@ -1311,6 +1311,7 @@ export class App {
       hoverConstraint: this.currentHoverConstraint,
       hoverDimension: this.currentHoverDimension,
       transformBox: to.transformBox,
+      alignmentGuides: to.alignmentGuides ?? null,
       diagnostics: this.dxfDiagnostics,
       stitchPreview: this.stitchPreview,
       flipPreview: this.flipPreview,

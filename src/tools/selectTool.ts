@@ -50,6 +50,13 @@ import { noteFeatureTranslation } from "../generators/index";
 import { constraintJacobianRankChange, type PinMap } from "../solver/solver";
 import { buildConstraintsFor } from "../ui/constraintBar";
 import { openTextDialog } from "../ui/textEditDialog";
+import {
+  extractAlignmentTargets,
+  findAlignmentGuidesForMove,
+  findAlignmentGuidesForScale,
+  findAlignmentGuidesForPoint,
+  type AlignmentGuide,
+} from "../core/alignmentGuides";
 import type { TransformBox, TransformHandle } from "../view/overlay";
 import type { Viewport } from "../view/viewport";
 import { constraintsForSnap } from "./lineTool";
@@ -89,7 +96,9 @@ const DRAG_THRESHOLD_PX = 4;
  * something that has to agree.
  */
 const HINTED_MODES: ReadonlySet<Mode> = new Set<Mode>([
+  "dragPoint",
   "dragEntity",
+  "dragScale",
   "maybeDragDimLabel",
   "dragDimLabel",
   "maybeDragDimLine",
@@ -140,6 +149,7 @@ export class SelectTool implements Tool {
   private dragSnapPoints: Vec2[] = [];
   private dragExclude = new Set<string>();
   private dragSnapTarget: SnapPoint | null = null;
+  private alignmentGuides: AlignmentGuide[] = [];
   /** True when the last drag move landed far from where the cursor asked —
    *  constraints anchored elsewhere fought the move. Reported on pointer-up. */
   private dragResisted = false;
@@ -467,6 +477,8 @@ export class SelectTool implements Tool {
       this.originalBounds = this.pendingBounds;
       this.activeHandleId = this.pendingHandle.id;
       this.mode = this.pendingHandle.type === "scale" ? "dragScale" : "dragRotate";
+      this.dragExclude = new Set(ctx.doc.selected.map((s) => s.id));
+      for (const id of blockIdsForDragExclude(ctx.doc, ctx.doc.selected)) this.dragExclude.add(id);
       this.pendingHandle = null;
       this.pendingBounds = null;
     } else if (
@@ -616,17 +628,51 @@ export class SelectTool implements Tool {
           ctx.solve(pinsForSelected(ctx.doc));
         }
       } else {
+        this.alignmentGuides = [];
+        let targetPos = e.world;
+        if (!e.ctrlKey) {
+          const exclude = new Set([this.dragPoint.entityId]);
+          const ent = ctx.doc.entities.find((x) => x.id === this.dragPoint!.entityId);
+          const otherPoints: Vec2[] = [];
+          if (ent) {
+            for (const p of [...ent.pickablePoints(), ...ent.dragOnlyPoints()]) {
+              if (p.key !== this.dragPoint!.key) otherPoints.push(p.pos);
+            }
+          }
+          const targets = extractAlignmentTargets(ctx.doc, exclude, otherPoints);
+          const alignRes = findAlignmentGuidesForPoint(e.worldRaw, targets, ctx.view);
+          const hasXAlign = alignRes.guides.some((g) => g.axis === "x");
+          const hasYAlign = alignRes.guides.some((g) => g.axis === "y");
+          if (!e.snap) {
+            targetPos = {
+              x: hasXAlign ? alignRes.snappedWorld.x : e.world.x,
+              y: hasYAlign ? alignRes.snappedWorld.y : e.world.y,
+            };
+          }
+          this.alignmentGuides = alignRes.guides;
+        }
         // Remember what the point is hovering over, so the RELEASE can turn a
         // visual coincidence into a real constraint. Without this the point
         // merely lands on the same coordinates and drifts apart again the
         // moment anything else moves.
         this.dropSnap = e.snap;
-        const pins: PinMap = new Map([[pointRefKey(this.dragPoint), e.world]]);
+        ctx.setHint(
+          this.dropSnap
+            ? `Snapped to ${this.dropSnap.kind} · hold Ctrl to disable snapping`
+            : this.alignmentGuides.length > 0
+              ? "Aligned · hold Ctrl to disable snapping"
+              : e.ctrlKey
+                ? "Snapping disabled"
+                : null,
+        );
+        const pins: PinMap = new Map([[pointRefKey(this.dragPoint), targetPos]]);
         ctx.solve(pins);
+        ctx.requestRender();
       }
     } else if (this.mode === "dragEntity" && this.dragSnapshot && this.originalBounds) {
       ctx.doc.restore(this.dragSnapshot);
       if (e.altKey) {
+        this.alignmentGuides = [];
         const ob = this.originalBounds;
         const cx = (ob.min.x + ob.max.x) / 2;
         const cy = (ob.min.y + ob.max.y) / 2;
@@ -651,6 +697,7 @@ export class SelectTool implements Tool {
         // Snap the move against other geometry / the grid (Ctrl suppresses;
         // Alt is taken by the rotate gesture above).
         this.dragSnapTarget = null;
+        this.alignmentGuides = [];
         if (!e.ctrlKey) {
           const r = ctx.snap.resolveDrag(
             d,
@@ -661,15 +708,29 @@ export class SelectTool implements Tool {
           );
           d = r.delta;
           this.dragSnapTarget = r.snap;
+
+          if (this.originalBounds) {
+            const targets = extractAlignmentTargets(ctx.doc, this.dragExclude);
+            const alignRes = findAlignmentGuidesForMove(
+              this.originalBounds,
+              d,
+              targets,
+              ctx.view,
+            );
+            d = alignRes.delta;
+            this.alignmentGuides = alignRes.guides;
+          }
         }
         // Teach the modifier at the moment it matters: while a snap has hold
         // of the drag, the hint line says how to break free.
         ctx.setHint(
           this.dragSnapTarget
             ? `Snapped to ${this.dragSnapTarget.kind} · hold Ctrl to disable snapping`
-            : e.ctrlKey
-              ? "Snapping disabled"
-              : null,
+            : this.alignmentGuides.length > 0
+              ? "Aligned · hold Ctrl to disable snapping"
+              : e.ctrlKey
+                ? "Snapping disabled"
+                : null,
         );
         if (d.x !== 0 || d.y !== 0) {
           const block = singleBlockOf(ctx.doc.selected, ctx.doc);
@@ -701,6 +762,8 @@ export class SelectTool implements Tool {
             this.dragResisted =
               meanDeviation(this.dragSnapPoints, d, selectionSnapPositions(ctx.doc)) > 0.4 * req;
           }
+        } else {
+          ctx.requestRender();
         }
       }
     } else if (this.mode === "marquee") {
@@ -723,6 +786,30 @@ export class SelectTool implements Tool {
         else if (id.includes("w")) cx = ob.max.x;
       }
 
+      this.alignmentGuides = [];
+      let candidateWorld = e.worldRaw;
+      if (!e.ctrlKey) {
+        const targets = extractAlignmentTargets(ctx.doc, this.dragExclude);
+        const alignRes = findAlignmentGuidesForScale(
+          id,
+          e.worldRaw,
+          ob,
+          cx,
+          cy,
+          targets,
+          ctx.view,
+        );
+        candidateWorld = alignRes.snappedWorld;
+        this.alignmentGuides = alignRes.guides;
+      }
+      ctx.setHint(
+        this.alignmentGuides.length > 0
+          ? "Aligned · hold Ctrl to disable snapping"
+          : e.ctrlKey
+            ? "Snapping disabled"
+            : null,
+      );
+
       let sx = 1,
         sy = 1;
       let origDx = 0,
@@ -734,8 +821,8 @@ export class SelectTool implements Tool {
       if (id.includes("n")) origDy = ob.max.y - cy;
       else if (id.includes("s")) origDy = ob.min.y - cy;
 
-      const curDx = e.worldRaw.x - cx;
-      const curDy = e.worldRaw.y - cy;
+      const curDx = candidateWorld.x - cx;
+      const curDy = candidateWorld.y - cy;
 
       if (origDx !== 0) sx = curDx / origDx;
       if (origDy !== 0) sy = curDy / origDy;
@@ -770,6 +857,7 @@ export class SelectTool implements Tool {
       }
 
       ctx.solve();
+      ctx.requestRender();
     } else if (this.mode === "dragRotate" && this.dragSnapshot && this.originalBounds) {
       ctx.doc.restore(this.dragSnapshot);
       const ob = this.originalBounds;
@@ -989,6 +1077,7 @@ export class SelectTool implements Tool {
     this.dragExclude.clear();
     this.dragSnapTarget = null;
     this.dragResisted = false;
+    this.alignmentGuides = [];
     ctx.requestRender();
   }
 
@@ -1010,9 +1099,14 @@ export class SelectTool implements Tool {
         selectionRect: null,
         transformBox: this.getTransformBox(ctx),
         snap: this.mode === "dragEntity" ? this.dragSnapTarget : null,
+        alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
       };
     }
-    return { previews: [], selectionRect: null };
+    return {
+      previews: [],
+      selectionRect: null,
+      alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
+    };
   }
 
   cancel(ctx: ToolContext): void {
@@ -1039,6 +1133,7 @@ export class SelectTool implements Tool {
     this.dragExclude.clear();
     this.dragSnapTarget = null;
     this.dragResisted = false;
+    this.alignmentGuides = [];
     if (wasDragging) ctx.doc.emitChange();
     ctx.requestRender();
   }

@@ -48,6 +48,9 @@ export interface FlipPreview {
   pins: Vec2[];
 }
 
+import type { AlignmentGuide } from "../core/alignmentGuides";
+export type { AlignmentGuide };
+
 export interface Overlay {
   /** In-progress geometry drawn in the preview style. */
   previews: PreviewShape[];
@@ -69,6 +72,8 @@ export interface Overlay {
   hoverDimension?: string | null;
   /** Interactive transform handles (drawn in fixed screen size) */
   transformBox?: TransformBox | null;
+  /** Smart alignment hints (alignment guides during move/scale), if any. */
+  alignmentGuides?: AlignmentGuide[] | null;
 }
 
 export function emptyOverlay(): Overlay {
