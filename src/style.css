@@ -3261,6 +3261,75 @@ button.btn.btn-primary:hover:not(:disabled) {
   padding-bottom: 8px;
 }
 
+.welcome-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+}
+
+.welcome-section-header .welcome-section-title {
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
+.welcome-example-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.welcome-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--bg);
+  padding: 2px 3px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+}
+
+.welcome-filter-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  padding: 0 4px 0 2px;
+  user-select: none;
+}
+
+.welcome-filter-btn {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 2px 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  line-height: 1.3;
+  user-select: none;
+}
+
+.welcome-filter-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.welcome-filter-btn--active {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
 .welcome-cards {
   display: flex;
   flex-direction: column;
@@ -3503,6 +3572,46 @@ button.btn.btn-primary:hover:not(:disabled) {
   border-bottom: 1px solid var(--border);
   color: #7f8a9c;
   transition: color 0.15s ease;
+  position: relative;
+}
+
+.welcome-example-kind-badge {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 1px 5px;
+  border-radius: 3px;
+  line-height: 1.3;
+  pointer-events: none;
+  z-index: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.welcome-badge--cnc-flat {
+  background: rgba(74, 163, 255, 0.18);
+  color: #93c5fd;
+  border: 1px solid rgba(74, 163, 255, 0.35);
+}
+
+.welcome-badge--cnc-rotary {
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.35);
+}
+
+.welcome-badge--laser-flat {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.welcome-badge--laser-rotary {
+  background: rgba(168, 85, 247, 0.2);
+  color: #c084fc;
+  border: 1px solid rgba(168, 85, 247, 0.4);
 }
 
 .welcome-example-card:hover .welcome-example-thumb {
@@ -3557,16 +3666,17 @@ button.btn.btn-primary:hover:not(:disabled) {
 
 .welcome-example-badge {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  font-size: 10px;
+  top: 5px;
+  right: 5px;
+  font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: #fff;
   background: var(--accent);
-  padding: 2px 7px;
+  padding: 1px 6px;
   border-radius: 999px;
+  z-index: 1;
 }
 
 .welcome-recents-empty {

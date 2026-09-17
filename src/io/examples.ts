@@ -1,4 +1,61 @@
 import { normalizeRcam, type RcamFile } from "./fileio";
+import { isLaser, isRotary, type MachineKind } from "../model/document";
+
+export type ExampleProcess = "cnc" | "laser";
+export type ExampleStock = "flat" | "rotary";
+
+export interface ExampleKindInfo {
+  machineKind: MachineKind;
+  isLaser: boolean;
+  isRotary: boolean;
+  process: ExampleProcess;
+  stock: ExampleStock;
+  /** Concise badge label for cards, e.g. "Flat CNC", "Rotary CNC", "Flat Laser", "Rotary Laser" */
+  label: string;
+  /** Short machine label: "CNC" or "Laser" */
+  processLabel: string;
+  /** Short stock label: "Flat" or "Rotary" */
+  stockLabel: string;
+  /** CSS class modifier for badge styling */
+  badgeClass: string;
+}
+
+export function getExampleKind(file: RcamFile): ExampleKindInfo {
+  const machineKind: MachineKind = file.machineKind ?? "mill";
+  const laser = isLaser(machineKind);
+  const rotary = isRotary(machineKind);
+  const process: ExampleProcess = laser ? "laser" : "cnc";
+  const stock: ExampleStock = rotary ? "rotary" : "flat";
+
+  let label: string;
+  let badgeClass: string;
+
+  if (laser && rotary) {
+    label = "Rotary Laser";
+    badgeClass = "welcome-badge--laser-rotary";
+  } else if (laser) {
+    label = "Flat Laser";
+    badgeClass = "welcome-badge--laser-flat";
+  } else if (rotary) {
+    label = "Rotary CNC";
+    badgeClass = "welcome-badge--cnc-rotary";
+  } else {
+    label = "Flat CNC";
+    badgeClass = "welcome-badge--cnc-flat";
+  }
+
+  return {
+    machineKind,
+    isLaser: laser,
+    isRotary: rotary,
+    process,
+    stock,
+    label,
+    processLabel: laser ? "Laser" : "CNC",
+    stockLabel: rotary ? "Rotary" : "Flat",
+    badgeClass,
+  };
+}
 
 export interface ExampleEntry {
   name: string;
