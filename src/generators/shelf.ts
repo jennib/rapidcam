@@ -1,0 +1,160 @@
+/**
+ * Cabinet Shelf / Dado Joinery Generator — parametric cabinetry casework side
+ * panels and mating shelves with through or blind dado slots and optional rabbets.
+ *
+ * Emits:
+ *  - 2× Side panels (left and right with mirrored dado slots).
+ *  - N× Shelves (notched for blind dados when blind style is selected).
+ *  - Optional top and bottom panels.
+ *  - Dado/rabbet pocket rectangles on a "Dado Pockets" layer.
+ *
+ * Centred on the origin; the runner places it in the work area.
+ */
+
+import type { Generator } from "./index";
+import type { Handle, Pt } from "./sketch";
+
+function rectPoly(x: number, y: number, w: number, h: number): Pt[] {
+  return [
+    { x, y },
+    { x: x + w, y },
+    { x: x + w, y: y + h },
+    { x, y: y + h },
+  ];
+}
+
+function notchedShelf(w: number, d: number, frontInset: number, tenonDepth: number): Pt[] {
+  if (frontInset <= 0) return rectPoly(0, 0, w, d);
+  // Shelf notched at front corners so the tenon steps back to hide inside the blind dado
+  return [
+    { x: 0, y: 0 },
+    { x: w, y: 0 },
+    { x: w, y: d - frontInset },
+    { x: w - tenonDepth, y: d - frontInset },
+    { x: w - tenonDepth, y: d },
+    { x: tenonDepth, y: d },
+    { x: tenonDepth, y: d - frontInset },
+    { x: 0, y: d - frontInset },
+  ];
+}
+
+export const shelf: Generator = {
+  id: "cabinet-shelf",
+  name: "Cabinet Shelf / Dado",
+  description:
+    "Parametric cabinetry side panels and matching shelves with through or blind dado joints.",
+  build(s) {
+    const height = s.param("height", 600, { unit: "len", min: 100, label: "Side panel height" });
+    const depth = s.param("depth", 300, { unit: "len", min: 50, label: "Cabinet depth" });
+    const t = s.param("thickness", 18, { unit: "len", min: 3, label: "Material thickness" });
+    const shelfCount = s.param("shelfCount", 2, { int: true, min: 1, max: 10, label: "Interior shelves" });
+    const shelfWidth = s.param("shelfWidth", 400, { unit: "len", min: 50, label: "Shelf width span" });
+    const dadoDepth = s.param("dadoDepth", 9, { unit: "len", min: 1, label: "Dado pocket depth" });
+    const blindDado = s.param("blindDado", 1, {
+      choices: [
+        { value: 0, label: "Through dado (full depth)" },
+        { value: 1, label: "Blind dado (front inset stop)" },
+      ],
+      label: "Dado style",
+    });
+    const blindInset = s.param("blindInset", 15, { unit: "len", min: 0, label: "Blind front inset" });
+    const topBottomRabbet = s.param("topBottomRabbet", 1, {
+      choices: [
+        { value: 0, label: "None (butt joints)" },
+        { value: 1, label: "Rabbet top & bottom panels" },
+      ],
+      label: "Top/bottom joint",
+    });
+
+    const isBlind = blindDado === 1 && blindInset > 0;
+    const actualBlindInset = isBlind ? Math.min(blindInset, depth / 3) : 0;
+    const dadoLength = depth - actualBlindInset;
+
+    const g = Math.max(2 * t, 12);
+
+    // Calculate Y positions for shelves (evenly spaced between top and bottom)
+    const shelfYPositions: number[] = [];
+    const usableH = height - 2 * t;
+    const shelfSpacing = usableH / (shelfCount + 1);
+    for (let i = 1; i <= shelfCount; i++) {
+      shelfYPositions.push(t + i * shelfSpacing - t / 2);
+    }
+
+    if (topBottomRabbet === 1) {
+      shelfYPositions.unshift(0); // bottom rabbet
+      shelfYPositions.push(height - t); // top rabbet
+    }
+
+    const sidePanelOutline = rectPoly(0, 0, depth, height);
+
+    const shift = (pts: Pt[], ox: number, oy: number): Pt[] =>
+      pts.map((p) => ({ x: p.x + ox, y: p.y + oy }));
+
+    const keyed = (k: string, pts: Pt[]): Handle => {
+      s.key(k);
+      return s.polyline(pts, { closed: true });
+    };
+
+    // Position Left and Right side panels
+    const xSideLeft = 0;
+    const xSideRight = depth + g;
+    const profiles: Handle[] = [
+      keyed("side-left", shift(sidePanelOutline, xSideLeft, 0)),
+      keyed("side-right", shift(sidePanelOutline, xSideRight, 0)),
+    ];
+
+    // Position Shelf panels (stacked in column 3)
+    const totalShelvesToCut = shelfCount + (topBottomRabbet === 1 ? 2 : 0);
+    const xShelf = 2 * (depth + g);
+    // Shelf width: internal span + 2 * dadoDepth (to fit into left/right dados)
+    const cutShelfW = shelfWidth + 2 * dadoDepth;
+
+    for (let i = 0; i < totalShelvesToCut; i++) {
+      const yPos = i * (depth + g);
+      const isTopBottom = topBottomRabbet === 1 && (i === 0 || i === totalShelvesToCut - 1);
+      const shelfPts = isBlind && !isTopBottom
+        ? notchedShelf(cutShelfW, depth, actualBlindInset, dadoDepth)
+        : rectPoly(0, 0, cutShelfW, depth);
+
+      const label = isTopBottom ? (i === 0 ? "panel-bottom" : "panel-top") : `shelf-${i}`;
+      profiles.push(keyed(label, shift(shelfPts, xShelf, yPos)));
+    }
+
+    // Dado and Rabbet Pockets on the side panels
+    s.layer("Dado Pockets", "#f59e0b");
+    const dadoPockets: Handle[] = [];
+
+    for (let i = 0; i < shelfYPositions.length; i++) {
+      const sy = shelfYPositions[i];
+      // Left side dado (front is on left X = 0, so through from right to blindInset)
+      const leftDadoPts = rectPoly(actualBlindInset, sy, dadoLength, t);
+      // Right side dado (mirrored)
+      const rightDadoPts = rectPoly(actualBlindInset, sy, dadoLength, t);
+
+      dadoPockets.push(
+        keyed(`dado-left-${i}`, shift(leftDadoPts, xSideLeft, 0)),
+        keyed(`dado-right-${i}`, shift(rightDadoPts, xSideRight, 0)),
+      );
+    }
+    s.layer(); // back to default
+
+    s.suggestOp({
+      name: "Dado slots & Rabbets — Pocket",
+      kind: "pocket",
+      targets: dadoPockets,
+      depth: -Math.abs(dadoDepth),
+      cornerStyle: "dogbone",
+      toolDiameter: Math.max(1, Math.min(6, t)),
+    });
+
+    s.suggestOp({
+      name: "Cabinet panels & Shelves — Profile (outside)",
+      kind: "profile-outside",
+      targets: profiles,
+      depth: "through",
+      cornerStyle: "dogbone",
+    });
+
+    return [...profiles, ...dadoPockets];
+  },
+};

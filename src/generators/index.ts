@@ -40,6 +40,11 @@ import { gear } from "./gear";
 import { box } from "./box";
 import { clamp } from "./clamp";
 import { kumiko } from "./kumiko";
+import { tray } from "./tray";
+import { livingHinge } from "./livingHinge";
+import { slidingBox } from "./slidingBox";
+import { shelf } from "./shelf";
+import { spoilboard } from "./spoilboard";
 
 export interface Generator {
   /** Stable id (kebab-case), also the group name prefix. */
@@ -93,6 +98,11 @@ export const GENERATORS: Record<string, Generator> = {
   [box.id]: box,
   [clamp.id]: clamp,
   [kumiko.id]: kumiko,
+  [tray.id]: tray,
+  [livingHinge.id]: livingHinge,
+  [slidingBox.id]: slidingBox,
+  [shelf.id]: shelf,
+  [spoilboard.id]: spoilboard,
 };
 
 /** True when `gen` places itself against the blank rather than being centred. */
