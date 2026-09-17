@@ -111,7 +111,12 @@ test("clipReliefField: cells outside the boundary become level 0, exactly", () =
     levelStep: 1 / 255,
     rows: [0, 1, 2, 3].map((y) => ({ y: y + 0.5, levels: new Float32Array([1, 1, 1, 1]) })),
   };
-  const clipped = clipReliefField(field, reliefOp([imgId], { reliefBoundaryIds: [rectId] }), doc, ent);
+  const clipped = clipReliefField(
+    field,
+    reliefOp([imgId], { reliefBoundaryIds: [rectId] }),
+    doc,
+    ent,
+  );
   for (const row of clipped.rows) expect(Array.from(row.levels)).toEqual([1, 1, 0, 0]);
 });
 
@@ -128,7 +133,10 @@ test("relief boundary: a positive offset widens the carved region", () => {
   const { doc, imgId, rectId } = docWithBoundary();
   // Offset +2 expands the loop to x 10..14 → the whole image is inside again.
   const xs = cutXs(
-    generateGCode([reliefOp([imgId], { reliefBoundaryIds: [rectId], reliefBoundaryOffset: 2 })], doc),
+    generateGCode(
+      [reliefOp([imgId], { reliefBoundaryIds: [rectId], reliefBoundaryOffset: 2 })],
+      doc,
+    ),
   );
   expect(xs.some((x) => x > 12)).toBe(true);
 });
@@ -160,7 +168,10 @@ test("relief blank skip: white background rows produce no surface trace", () => 
   });
   const doc = new CADDocument({ width: 40, height: 40 });
   const img = doc.add(new RasterImageEntity(bufferId, { x: 10, y: 20 }, 4, 4, 0));
-  const g = generateGCode([reliefOp([img.id], { diameter: 1, rasterLineInterval: 2, rasterDotPitch: 2 })], doc);
+  const g = generateGCode(
+    [reliefOp([img.id], { diameter: 1, rasterLineInterval: 2, rasterDotPitch: 2 })],
+    doc,
+  );
   const xs = cutXs(g);
   expect(xs.length).toBe(1); // the single black pixel, no white trace
 });

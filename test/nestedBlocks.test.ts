@@ -187,8 +187,18 @@ describe("block-tree invariants", () => {
   test("a definition containing itself is reported, repaired and refused up front", () => {
     const doc = new CADDocument({ width: 200, height: 200 }, "mm");
     doc.blockDefinitions.push(
-      { id: "d1", name: "A", entities: [], children: [{ definitionId: "d2", origin: { x: 0, y: 0 }, angle: 0 }] },
-      { id: "d2", name: "B", entities: [], children: [{ definitionId: "d1", origin: { x: 0, y: 0 }, angle: 0 }] },
+      {
+        id: "d1",
+        name: "A",
+        entities: [],
+        children: [{ definitionId: "d2", origin: { x: 0, y: 0 }, angle: 0 }],
+      },
+      {
+        id: "d2",
+        name: "B",
+        entities: [],
+        children: [{ definitionId: "d1", origin: { x: 0, y: 0 }, angle: 0 }],
+      },
     );
     expect(validateBlockTree(doc).join(" ")).toContain("contains itself");
     // The same question asked before an insert, which is where AutoCAD refuses.
@@ -202,9 +212,9 @@ describe("block-tree invariants", () => {
     const { doc, circle } = nestedDoc();
     const snap = doc.snapshot();
     // Corrupt the SNAPSHOT, the way a hand-written or AI-written file arrives.
-    (snap.groups as { id: string; entityIds: string[] }[]).find(
-      (g) => g.id === "outer",
-    )!.entityIds.push(circle.id);
+    (snap.groups as { id: string; entityIds: string[] }[])
+      .find((g) => g.id === "outer")!
+      .entityIds.push(circle.id);
 
     const fresh = new CADDocument({ width: 300, height: 200 }, "mm");
     fresh.restore(snap);
@@ -280,10 +290,7 @@ describe("nested blocks in the solver", () => {
 
     // Parent geometry to child geometry: the distance across the boundary is
     // preserved to machine precision, which is what "one rigid body" means.
-    expect(Math.hypot(circle.center.x - line.a.x, circle.center.y - line.a.y)).toBeCloseTo(
-      span,
-      9,
-    );
+    expect(Math.hypot(circle.center.x - line.a.x, circle.center.y - line.a.y)).toBeCloseTo(span, 9);
     expect(circle.center.x).not.toBeCloseTo(before.x, 3);
     // The child's STORED transform travelled with it. It is a referable anchor
     // (Phase 2c), so leaving it behind would strand every dimension and snap
@@ -604,7 +611,11 @@ describe("nested definitions", () => {
   test("scale composes down the tree: parent 2 x child 3 puts the child at 6", () => {
     const doc = new CADDocument({ width: 400, height: 400 }, "mm");
     doc.blockDefinitions.push(
-      { id: "d-child", name: "Child", entities: [entityToSnapshot(new CircleEntity({ x: 0, y: 0 }, 1))] },
+      {
+        id: "d-child",
+        name: "Child",
+        entities: [entityToSnapshot(new CircleEntity({ x: 0, y: 0 }, 1))],
+      },
       {
         id: "d-parent",
         name: "Parent",
@@ -660,7 +671,9 @@ describe("nested definitions", () => {
 
   test("round trip: a nested document reloads with its nesting intact", () => {
     const { doc } = nestedDoc();
-    const file = serializeDoc(doc, "nested") as { groups: { id: string; parentGroupId?: string }[] };
+    const file = serializeDoc(doc, "nested") as {
+      groups: { id: string; parentGroupId?: string }[];
+    };
     expect(file.groups.find((g) => g.id === "inner")!.parentGroupId).toBe("outer");
 
     const reopened = new CADDocument({ width: 300, height: 200 }, "mm");

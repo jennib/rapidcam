@@ -118,7 +118,9 @@ const after = generateGCode([rough, finishOp()], doc);
 const cut = after.indexOf("Manual tool change to T2");
 const afterFinish = cut >= 0 ? after.slice(cut) : after;
 
-console.log("60×60mm dome + two 5mm channels, 20mm deep; ⌀12 rough (3mm steps, 0.5mm allowance), ⌀3 finish (0.3mm rows, 1mm stepdown)\n");
+console.log(
+  "60×60mm dome + two 5mm channels, 20mm deep; ⌀12 rough (3mm steps, 0.5mm allowance), ⌀3 finish (0.3mm rows, 1mm stepdown)\n",
+);
 report("finish, no rough (old)", before);
 report("finish, after rough", afterFinish);
 const header = afterFinish.match(/; after [^\n]+/);

@@ -35,7 +35,13 @@ const design = (over: Record<string, unknown> = {}) => ({
   layers: [{ id: "layer-0", name: "D", color: "#fff", visible: true, locked: false }],
   activeLayerId: "layer-0",
   entities: [
-    { type: "rectangle", id: "ent-a", p0: { x: 0, y: 0 }, p1: { x: 10, y: 10 }, layerId: "layer-0" },
+    {
+      type: "rectangle",
+      id: "ent-a",
+      p0: { x: 0, y: 0 },
+      p1: { x: 10, y: 10 },
+      layerId: "layer-0",
+    },
   ],
   constraints: [],
   dimensions: [],
@@ -52,7 +58,13 @@ function write(name: string, body: unknown): string {
 const run = (...args: string[]) => main(["node", "rcam-merge.mjs", ...args]);
 
 test("a clean merge writes over OURS and exits 0 — what git's %A expects", () => {
-  const circle = { type: "circle", id: "ent-t", center: { x: 5, y: 5 }, radius: 2, layerId: "layer-0" };
+  const circle = {
+    type: "circle",
+    id: "ent-t",
+    center: { x: 5, y: 5 },
+    radius: 2,
+    layerId: "layer-0",
+  };
   const base = write("b1.rcam", design());
   const ours = write("o1.rcam", design());
   const theirs = write("t1.rcam", design({ entities: [...design().entities, circle] }));
@@ -63,8 +75,7 @@ test("a clean merge writes over OURS and exits 0 — what git's %A expects", () 
 });
 
 test("a conflict exits non-zero and still leaves a loadable design", () => {
-  const moved = (x: number) =>
-    design({ entities: [{ ...design().entities[0], p0: { x, y: 0 } }] });
+  const moved = (x: number) => design({ entities: [{ ...design().entities[0], p0: { x, y: 0 } }] });
   const base = write("b2.rcam", design());
   const ours = write("o2.rcam", moved(111));
   const theirs = write("t2.rcam", moved(222));

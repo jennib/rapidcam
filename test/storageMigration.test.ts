@@ -123,7 +123,10 @@ describe("the migration table covers the registry", () => {
     // And the exemption list is not quietly growing to cover a real key: every
     // name in it must actually be in the registry.
     for (const name of POST_RENAME_KEYS) {
-      expect(StorageKeys[name], `POST_RENAME_KEYS names "${name}", which is not a StorageKey`).toBeTruthy();
+      expect(
+        StorageKeys[name],
+        `POST_RENAME_KEYS names "${name}", which is not a StorageKey`,
+      ).toBeTruthy();
     }
     const sources = LegacyStorageKeys.map(([legacy]) => legacy);
     expect(sources).toContain("rapidcam_analytics_consent");

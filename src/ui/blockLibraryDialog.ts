@@ -7,7 +7,13 @@
  */
 
 import type { Vec2 } from "../core/vec2";
-import { deleteBlock, insertBlockAsGroup, insertLinkedBlock, listBlocks, renameBlock } from "../model/blockLibrary";
+import {
+  deleteBlock,
+  insertBlockAsGroup,
+  insertLinkedBlock,
+  listBlocks,
+  renameBlock,
+} from "../model/blockLibrary";
 import type { CADDocument } from "../model/document";
 import { promptDialog } from "./modal";
 import { toast } from "./toast";
@@ -56,7 +62,8 @@ export function openBlockLibraryDialog(
   scaleInput.step = "0.1";
   scaleInput.value = "1";
   scaleInput.className = "tp-input";
-  scaleInput.style.cssText = "width:90px;background:var(--panel);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:13px;padding:6px 8px;";
+  scaleInput.style.cssText =
+    "width:90px;background:var(--panel);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:13px;padding:6px 8px;";
   scaleRow.append(scaleLabel, scaleInput);
   body.appendChild(scaleRow);
 
@@ -79,7 +86,8 @@ export function openBlockLibraryDialog(
   if (blocks.length === 0) {
     const empty = document.createElement("div");
     empty.style.cssText = "padding:10px;font-size:12px;color:var(--text-dim);";
-    empty.textContent = "The library is empty — select a block and choose Edit ▸ Save Block to Library.";
+    empty.textContent =
+      "The library is empty — select a block and choose Edit ▸ Save Block to Library.";
     list.appendChild(empty);
   } else {
     for (const def of blocks) {
@@ -88,7 +96,8 @@ export function openBlockLibraryDialog(
         "display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--border);border-radius:5px;";
 
       const name = document.createElement("div");
-      name.style.cssText = "flex:1;font-size:13px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+      name.style.cssText =
+        "flex:1;font-size:13px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
       name.textContent = def.name;
       name.title = `${def.name} · ${def.entities.length} member${def.entities.length === 1 ? "" : "s"}`;
 

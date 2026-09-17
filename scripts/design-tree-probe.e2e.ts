@@ -90,7 +90,9 @@ for (const n of [500, 2000]) {
     // Baseline geometry. Each scale drag GROWS the plate, so without restoring
     // this between runs the transform handle walks off-canvas and later drags
     // grab nothing at all — which reads as a spectacular speed-up.
-    const baseline = await page.evaluate(() => JSON.stringify((window as any).__app.doc.snapshot()));
+    const baseline = await page.evaluate(() =>
+      JSON.stringify((window as any).__app.doc.snapshot()),
+    );
 
     /** Select everything, grab the transform box's top-right handle, scale it. */
     const scaleDrag = async (): Promise<{ ms: number; rebuilds: number }> => {
@@ -176,13 +178,16 @@ for (const n of [500, 2000]) {
       const ms = (Date.now() - t0) / 20;
       await page.mouse.up();
       // Put it back so the second run starts from the same place.
-      await page.evaluate((p: { x: number; y: number }) => {
-        const app = (window as any).__app;
-        const h = app.doc.entities.find((e: any) => e.id === "h0");
-        h.center = { ...p };
-        app.doc.clearSelection();
-        app.doc.emitChange();
-      }, { x: 20, y: 20 });
+      await page.evaluate(
+        (p: { x: number; y: number }) => {
+          const app = (window as any).__app;
+          const h = app.doc.entities.find((e: any) => e.id === "h0");
+          h.center = { ...p };
+          app.doc.clearSelection();
+          app.doc.emitChange();
+        },
+        { x: 20, y: 20 },
+      );
       return ms;
     };
 

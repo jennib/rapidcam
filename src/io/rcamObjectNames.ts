@@ -94,8 +94,14 @@ function describeEntityJson(o: Record<string, unknown>, unit: Unit): string | nu
     case "rectangle": {
       const p0 = (o.p0 ?? {}) as P;
       const p1 = (o.p1 ?? {}) as P;
-      const w = num(p0.x) !== null && num(p1.x) !== null ? Math.abs((p1.x as number) - (p0.x as number)) : null;
-      const h = num(p0.y) !== null && num(p1.y) !== null ? Math.abs((p1.y as number) - (p0.y as number)) : null;
+      const w =
+        num(p0.x) !== null && num(p1.x) !== null
+          ? Math.abs((p1.x as number) - (p0.x as number))
+          : null;
+      const h =
+        num(p0.y) !== null && num(p1.y) !== null
+          ? Math.abs((p1.y as number) - (p0.y as number))
+          : null;
       const size = w !== null && h !== null ? ` ${len(w, unit)} × ${len(h, unit)}` : "";
       return `Rectangle${name}${size}${at(o.p0, unit)}`;
     }
@@ -103,7 +109,10 @@ function describeEntityJson(o: Record<string, unknown>, unit: Unit): string | nu
       const pts = Array.isArray(o.points) ? o.points : [];
       const poly = (o.polygon ?? null) as { sides?: unknown } | null;
       const sides = num(poly?.sides);
-      const what = sides !== null ? `Polygon${name} (${sides} sides)` : `${o.closed ? "Closed" : "Open"} polyline${name} (${pts.length} points)`;
+      const what =
+        sides !== null
+          ? `Polygon${name} (${sides} sides)`
+          : `${o.closed ? "Closed" : "Open"} polyline${name} (${pts.length} points)`;
       return `${what}${at(pts[0], unit)}`;
     }
     case "bezier":

@@ -54,11 +54,14 @@ test("a pre-rename machine profile survives the rename", async ({ page }) => {
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
-  const after = await page.evaluate((keys) => {
-    const out: Record<string, string | null> = {};
-    for (const [name, key] of Object.entries(keys)) out[name] = localStorage.getItem(key);
-    return out;
-  }, StorageKeys as unknown as Record<string, string>);
+  const after = await page.evaluate(
+    (keys) => {
+      const out: Record<string, string | null> = {};
+      for (const [name, key] of Object.entries(keys)) out[name] = localStorage.getItem(key);
+      return out;
+    },
+    StorageKeys as unknown as Record<string, string>,
+  );
 
   expect(after.machineBed).toBe("1200x1200");
   expect(after.toolLibrary).toBe('[{"id":"t1","diameter":6}]');

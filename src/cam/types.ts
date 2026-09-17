@@ -159,8 +159,7 @@ export const regionRefSubId = (id: EntityId, sub: string): string => `${id}#${su
  * encoded keys — so a collision can at worst miss an association, never resolve
  * the wrong loop.
  */
-export const regionRefBaseId = (id: string): EntityId =>
-  id.replace(/#[0-9d.:-]+$/, "");
+export const regionRefBaseId = (id: string): EntityId => id.replace(/#[0-9d.:-]+$/, "");
 
 export interface CAMOperation {
   id: string;
@@ -1064,7 +1063,7 @@ export function getAssociatedOperations(
       matches = true;
     } else if (
       op.regions?.some((r) =>
-          r.containingLoops.some((loop) =>
+        r.containingLoops.some((loop) =>
           // Exact first: an entity whose own id ends in "#3" still matches.
           loop.some((id) => targetSet.has(id) || targetSet.has(regionRefBaseId(id))),
         ),

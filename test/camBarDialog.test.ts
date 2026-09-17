@@ -167,7 +167,7 @@ describe("Add-Toolpath dialog: per-type field visibility", () => {
     expect(depthRowOf(dialog).title).toBe("");
   });
 
-  test("switching to Inlay reveals the \"What to cut\" (area vs outline) picker", () => {
+  test('switching to Inlay reveals the "What to cut" (area vs outline) picker', () => {
     const dialog = openDialog(millDoc());
     // A profile op has no flood-fill region concept.
     expect(shown(row(dialog, "What to cut"))).toBe(false);
@@ -823,8 +823,8 @@ describe("Add-Toolpath dialog: what the tab width actually leaves", () => {
   /** Open a profile dialog with tabs switched on, as a user would. */
   function openWithTabs(doc: CADDocument): HTMLElement {
     const dialog = openDialog(doc); // defaults to a profile op
-    const cb = [...dialog.querySelectorAll("input[type=checkbox]")].find(
-      (c) => c.parentElement?.textContent?.includes("Enable tabs"),
+    const cb = [...dialog.querySelectorAll("input[type=checkbox]")].find((c) =>
+      c.parentElement?.textContent?.includes("Enable tabs"),
     ) as HTMLInputElement;
     cb.click();
     return dialog;
@@ -833,7 +833,9 @@ describe("Add-Toolpath dialog: what the tab width actually leaves", () => {
   test("the default width is derived from the tool and the hint says what it leaves", () => {
     const dialog = openWithTabs(millDoc());
     // ⌀6mm default end mill → 10mm default width → a real 4mm tab.
-    expect((row(dialog, "Tab width").querySelector("input") as HTMLInputElement).value).toBe("10.00");
+    expect((row(dialog, "Tab width").querySelector("input") as HTMLInputElement).value).toBe(
+      "10.00",
+    );
     expect(shown(hint(dialog))).toBe(true);
     expect(hint(dialog).textContent).toContain("leaves a 4.00mm tab");
   });
@@ -1015,7 +1017,9 @@ describe("a tool forced by one op type does not follow you to the next", () => {
  */
 describe("pick mode arms only when there is nothing to cut", () => {
   const pickBtn = (dialog: HTMLElement): HTMLButtonElement =>
-    [...dialog.querySelectorAll("button")].find((b) => b.textContent === "Pick") as HTMLButtonElement;
+    [...dialog.querySelectorAll("button")].find(
+      (b) => b.textContent === "Pick",
+    ) as HTMLButtonElement;
 
   test("a new pocket with nothing selected arms the canvas", () => {
     const dialog = openDialog(millDoc());

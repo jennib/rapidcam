@@ -62,7 +62,15 @@ const BUILDERS: Record<EntityType, () => Entity> = {
 };
 
 /** Types `commitOffset` actually builds a parallel copy for. */
-const OFFSETTABLE: EntityType[] = ["line", "circle", "ellipse", "polybezier", "arc", "polyline", "rectangle"];
+const OFFSETTABLE: EntityType[] = [
+  "line",
+  "circle",
+  "ellipse",
+  "polybezier",
+  "arc",
+  "polyline",
+  "rectangle",
+];
 
 function harness(entity: Entity) {
   const doc = new CADDocument({ width: 300, height: 250 });

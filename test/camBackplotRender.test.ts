@@ -169,7 +169,10 @@ function drillLayer(): BackplotLayer {
   const plunge = (x: number, y: number): ToolpathSegment => ({
     rapid: false,
     plunge: true,
-    pts: [{ x, y }, { x, y }],
+    pts: [
+      { x, y },
+      { x, y },
+    ],
   });
   return {
     opId: "drill",
@@ -454,8 +457,14 @@ describe("drawing the job's cutter paths", () => {
     const focused = renderWithExtras([layer], "prof", 3).strokes.filter((s) => s.style === OTHER);
     const unfocused = renderWithExtras([layer], null, 3).strokes.filter((s) => s.style === OTHER);
     // Chevrons are stroked at a distinct 1.6px width, over the 2.4px centreline.
-    expect(focused.some((s) => s.width === 1.6), "focused path draws chevrons").toBe(true);
-    expect(unfocused.some((s) => s.width === 1.6), "unfocused path draws no chevrons").toBe(false);
+    expect(
+      focused.some((s) => s.width === 1.6),
+      "focused path draws chevrons",
+    ).toBe(true);
+    expect(
+      unfocused.some((s) => s.width === 1.6),
+      "unfocused path draws no chevrons",
+    ).toBe(false);
   });
 
   it("draws the swept-width ribbon for the focused op only when enabled", () => {
@@ -472,8 +481,14 @@ describe("drawing the job's cutter paths", () => {
       (s) => s.style === OTHER,
     );
     // Ribbon lineWidth = diameter × scale = 24px.
-    expect(withSwath.some((s) => s.width === 24), "enabled swath draws the tool envelope").toBe(true);
-    expect(without.some((s) => s.width === 24), "disabled swath draws nothing").toBe(false);
+    expect(
+      withSwath.some((s) => s.width === 24),
+      "enabled swath draws the tool envelope",
+    ).toBe(true);
+    expect(
+      without.some((s) => s.width === 24),
+      "disabled swath draws nothing",
+    ).toBe(false);
   });
 
   it("draws chevrons across dense sub-pixel segments after a leading rapid move", () => {
@@ -491,6 +506,9 @@ describe("drawing the job's cutter paths", () => {
       ],
     };
     const focused = renderWithExtras([layer], "dense", 3).strokes.filter((s) => s.style === OTHER);
-    expect(focused.some((s) => s.width === 1.6), "dense path with leading rapid draws chevrons").toBe(true);
+    expect(
+      focused.some((s) => s.width === 1.6),
+      "dense path with leading rapid draws chevrons",
+    ).toBe(true);
   });
 });

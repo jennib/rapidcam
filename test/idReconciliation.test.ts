@@ -118,7 +118,12 @@ test("no production source mints a counter id", () => {
   const offenders = files
     .filter((f) => !f.endsWith("ids.ts"))
     .filter((f) => mints(readFileSync(f, "utf8")))
-    .map((f) => f.slice(root.length + 1).split(sep).join("/"));
+    .map((f) =>
+      f
+        .slice(root.length + 1)
+        .split(sep)
+        .join("/"),
+    );
 
   // `nextId` itself stays in ids.ts — it is still the right tool for an id that
   // never leaves one document, and the guards above use it as their control.

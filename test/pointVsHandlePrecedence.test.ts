@@ -76,8 +76,7 @@ function click(tool: SelectTool, ctx: ToolContext, world: P, shiftKey = false) {
   tool.onPointerUp(e, ctx);
 }
 
-const selectedIds = (doc: CADDocument) =>
-  doc.entities.filter((x) => x.selected).map((x) => x.id);
+const selectedIds = (doc: CADDocument) => doc.entities.filter((x) => x.selected).map((x) => x.id);
 
 test("the conflict is real: a selected line's endpoint IS a scale handle", () => {
   const doc = new CADDocument({ width: 200, height: 200 }, "mm");

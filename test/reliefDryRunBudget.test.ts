@@ -71,7 +71,9 @@ const skips = (r: { issues: { check: string; message: string }[] }) =>
 test("an affordable relief IS dry-run — the exemption is no longer by op type", () => {
   const doc = reliefDoc(0.6);
   const planned = reliefRasterLengthMM(doc.operations[0], doc);
-  expect(planned, "0.6mm rows over a 100mm image should be well under budget").toBeLessThan(250_000);
+  expect(planned, "0.6mm rows over a 100mm image should be well under budget").toBeLessThan(
+    250_000,
+  );
 
   const r = check(doc);
   expect(r.ok).toBe(true);
@@ -148,5 +150,8 @@ test("the fast half stays fast on a relief no one could afford to post", () => {
   const t = performance.now();
   lintDocumentFast(buildLintContext(doc));
   const ms = performance.now() - t;
-  expect(ms, `lintDocumentFast took ${ms.toFixed(0)}ms — did a rasterizing check move into it?`).toBeLessThan(2000);
+  expect(
+    ms,
+    `lintDocumentFast took ${ms.toFixed(0)}ms — did a rasterizing check move into it?`,
+  ).toBeLessThan(2000);
 });

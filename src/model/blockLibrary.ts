@@ -381,9 +381,8 @@ export function insertLinkedBlock(
   // edited — AutoCAD BEDIT does the same, and it is the most direct way to
   // build a nested block. Refused when it would make a definition contain
   // itself, which AutoCAD refuses outright (plan §14.1).
-  const parent = doc.editingBlock !== null
-    ? doc.groups.find((g) => g.id === doc.editingBlock)
-    : undefined;
+  const parent =
+    doc.editingBlock !== null ? doc.groups.find((g) => g.id === doc.editingBlock) : undefined;
   if (parent?.definitionId && wouldCycle(doc, parent.definitionId, libDef.id)) return [];
   const def = findOrAddDefinition(doc, libDef);
   const { entities, groups } = materializeDefinitionTree(doc, def, opts, {

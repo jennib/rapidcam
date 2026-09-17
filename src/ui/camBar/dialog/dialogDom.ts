@@ -245,7 +245,11 @@ export function paramRow(
   };
 
   const toView = (v: number): string =>
-    unitConv === "feed" ? formatFeed(v, getUnit()) : unitConv === "len" ? formatLength(v, getUnit()) : String(v);
+    unitConv === "feed"
+      ? formatFeed(v, getUnit())
+      : unitConv === "len"
+        ? formatLength(v, getUnit())
+        : String(v);
   const toModel = (v: number) => (unitConv ? toMM(v, getUnit()) : v);
 
   const badge = document.createElement("span");

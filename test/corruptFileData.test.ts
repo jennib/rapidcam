@@ -323,7 +323,9 @@ describe("entitiesWithNaNGeometry", () => {
 
   it("does not count a null-bearing entity — that is the other class of drop", () => {
     expect(
-      entitiesWithNaNGeometry([{ type: "line", id: "nul", a: { x: null, y: 0 }, b: { x: 1, y: 1 } }]),
+      entitiesWithNaNGeometry([
+        { type: "line", id: "nul", a: { x: null, y: 0 }, b: { x: 1, y: 1 } },
+      ]),
     ).toBe(0);
   });
 

@@ -63,10 +63,15 @@ export class InsertMenu {
   private buildItems(): void {
     this.dropdown.innerHTML = "";
     for (const g of this.cb.generators) {
-      this.item(`${g.name}…`, "", () => {
-        this.close();
-        this.cb.onInsertGenerator(g.id);
-      }, g.description);
+      this.item(
+        `${g.name}…`,
+        "",
+        () => {
+          this.close();
+          this.cb.onInsertGenerator(g.id);
+        },
+        g.description,
+      );
     }
   }
 

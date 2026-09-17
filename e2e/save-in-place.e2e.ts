@@ -68,7 +68,10 @@ async function fileMenu(page: Page, item: string): Promise<void> {
 async function drawCircle(page: Page, x: number, y: number): Promise<void> {
   await page.keyboard.press("c");
   await page.locator("canvas").first().click({ position: { x, y } });
-  await page.locator("canvas").first().click({ position: { x: x + 40, y } });
+  await page
+    .locator("canvas")
+    .first()
+    .click({ position: { x: x + 40, y } });
 }
 
 test("a second save writes the open file and clears the unsaved marker", async ({ page }) => {

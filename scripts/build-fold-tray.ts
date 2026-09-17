@@ -38,10 +38,7 @@ export const example: Example = {
   file: "examples/fold-tray.rcam",
   name: "Fold-Up Tray",
   build() {
-    const doc = new CADDocument(
-      { width: W + 2 * D + 2 * M, height: H + 2 * D + 2 * M },
-      "mm",
-    );
+    const doc = new CADDocument({ width: W + 2 * D + 2 * M, height: H + 2 * D + 2 * M }, "mm");
     doc.machineKind = "laser";
     doc.stockThickness = CARD;
     doc.metadata = {
@@ -113,9 +110,7 @@ export const example: Example = {
     // net point by point would be 24 constraints teaching nobody anything, and
     // an example must not open under-defined (test/examplesConstrained).
     for (const e of [net, ...folds]) {
-      doc.addConstraint(
-        withId(makeConstraint("fixed", { entities: [e.id] }), `con-fixed-${e.id}`),
-      );
+      doc.addConstraint(withId(makeConstraint("fixed", { entities: [e.id] }), `con-fixed-${e.id}`));
     }
     doc.addDimension(
       withId(

@@ -8,7 +8,7 @@ export function showFeedbackDialog(): void {
   const backdrop = document.createElement("div");
   backdrop.className = "welcome-backdrop";
   backdrop.style.zIndex = "9999";
-  let unregister: () => void = () => { };
+  let unregister: () => void = () => {};
   const close = () => {
     unregister();
     backdrop.remove();

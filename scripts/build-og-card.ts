@@ -40,8 +40,10 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
  */
 function fontFace(family: string, weight: number, file: string): string {
   const b64 = readFileSync(join(repoRoot, "public", "fonts", file)).toString("base64");
-  return `@font-face{font-family:'${family}';font-weight:${weight};font-style:normal;` +
-    `src:url(data:font/woff2;base64,${b64}) format('woff2');}`;
+  return (
+    `@font-face{font-family:'${family}';font-weight:${weight};font-style:normal;` +
+    `src:url(data:font/woff2;base64,${b64}) format('woff2');}`
+  );
 }
 
 const FONTS =

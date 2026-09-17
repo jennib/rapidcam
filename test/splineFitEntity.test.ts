@@ -74,7 +74,8 @@ function matchesFreshFit(e: PolyBezierEntity): number {
   const c = fresh.outlinePoints(0.01);
   if (a.length !== c.length) return Number.POSITIVE_INFINITY;
   let worst = 0;
-  for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.hypot(a[i].x - c[i].x, a[i].y - c[i].y));
+  for (let i = 0; i < a.length; i++)
+    worst = Math.max(worst, Math.hypot(a[i].x - c[i].x, a[i].y - c[i].y));
   return worst;
 }
 
@@ -87,9 +88,7 @@ describe("the curve stays the fit of its own points", () => {
       PTS.map((p, i) => bezierNode(`n${i}`, p)),
       false,
     );
-    expect(e.outlinePoints(0.01).length).toBeGreaterThan(
-      straight.outlinePoints(0.01).length * 2,
-    );
+    expect(e.outlinePoints(0.01).length).toBeGreaterThan(straight.outlinePoints(0.01).length * 2);
     expect(matchesFreshFit(e)).toBeLessThan(1e-9);
   });
 
@@ -235,7 +234,10 @@ describe("what is drawn matches what can be grabbed", () => {
         get(_t, prop) {
           if (prop === "measureText") return () => ({ width: 10 });
           if (prop === "canvas") return canvas;
-          if (prop === "arc") return () => { arcs++; };
+          if (prop === "arc")
+            return () => {
+              arcs++;
+            };
           if (prop === "createLinearGradient" || prop === "createPattern")
             return () => ({ addColorStop() {} });
           return () => undefined;
@@ -274,9 +276,6 @@ describe("what is drawn matches what can be grabbed", () => {
     expect(handles).toBeGreaterThan(0);
     const withoutFit = handleCirclesDrawn(drawn);
 
-    expect(
-      withoutFit - withFit,
-      "the grips drawn did not match the grips offered",
-    ).toBe(handles);
+    expect(withoutFit - withFit, "the grips drawn did not match the grips offered").toBe(handles);
   });
 });

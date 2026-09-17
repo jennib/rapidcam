@@ -35,7 +35,9 @@ export function assembleLlmsFull(parts: LlmsFullParts): string {
     banner(".rcam format guide", BANNER_URLS.formatGuide) +
     trim(parts.formatGuide) +
     banner(".rcam JSON Schema (draft 2020-12)", BANNER_URLS.schema) +
-    "```json\n" + trim(parts.schema) + "\n```" +
+    "```json\n" +
+    trim(parts.schema) +
+    "\n```" +
     banner("AI integration guide", BANNER_URLS.aiGuide) +
     trim(parts.aiGuide) +
     banner("Version control guide", BANNER_URLS.versionControl) +

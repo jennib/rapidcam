@@ -51,7 +51,16 @@ function pointRig() {
 }
 
 const evt = (world: { x: number; y: number }, snap: unknown = null) =>
-  ({ world, worldRaw: world, screen: world, snap, button: 0, shiftKey: false, ctrlKey: false, altKey: false }) as any;
+  ({
+    world,
+    worldRaw: world,
+    screen: world,
+    snap,
+    button: 0,
+    shiftKey: false,
+    ctrlKey: false,
+    altKey: false,
+  }) as any;
 
 describe("Point tool", () => {
   it("places one point per click and stays armed", () => {

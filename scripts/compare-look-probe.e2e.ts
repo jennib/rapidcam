@@ -12,18 +12,36 @@ import { join } from "node:path";
 import { openDoc, test } from "../e2e/appFixture";
 
 const OUT = process.env.PROBE_OUT ?? join(process.cwd(), "probe-out");
-const PLATE = readFileSync(fileURLToPath(new URL("../examples/mounting-plate.rcam", import.meta.url)), "utf8");
+const PLATE = readFileSync(
+  fileURLToPath(new URL("../examples/mounting-plate.rcam", import.meta.url)),
+  "utf8",
+);
 
 /** An UNCONSTRAINED design, so raw coordinate edits survive the solve. */
 function plain(mutate: (e: Record<string, any>[]) => Record<string, any>[]): string {
   const entities: Record<string, any>[] = [];
   for (let i = 0; i < 40; i++)
-    entities.push({ type: "circle", center: { x: 20 + (i % 8) * 18, y: 20 + Math.floor(i / 8) * 18 }, radius: 5, id: `c${i}`, isConstruction: false, layerId: "layer-0" });
+    entities.push({
+      type: "circle",
+      center: { x: 20 + (i % 8) * 18, y: 20 + Math.floor(i / 8) * 18 },
+      radius: 5,
+      id: `c${i}`,
+      isConstruction: false,
+      layerId: "layer-0",
+    });
   return JSON.stringify({
-    version: 3, name: "Array", canvas: { width: 170, height: 110 }, displayUnit: "mm",
-    stockThickness: 12, origin: { x: "left", y: "bottom", z: "top" }, groups: [],
+    version: 3,
+    name: "Array",
+    canvas: { width: 170, height: 110 },
+    displayUnit: "mm",
+    stockThickness: 12,
+    origin: { x: "left", y: "bottom", z: "top" },
+    groups: [],
     layers: [{ id: "layer-0", name: "Default", color: "#cdd2da", visible: true, locked: false }],
-    activeLayerId: "layer-0", entities: mutate(entities), constraints: [], dimensions: [],
+    activeLayerId: "layer-0",
+    entities: mutate(entities),
+    constraints: [],
+    dimensions: [],
   });
 }
 
@@ -34,7 +52,14 @@ const CASES: { name: string; before: string; after: string }[] = [
     after: (() => {
       const d = JSON.parse(PLATE);
       d.entities = d.entities.filter((e: any) => e.id !== "ent6");
-      d.entities.push({ type: "circle", center: { x: 85, y: 65 }, radius: 7, id: "new1", isConstruction: false, layerId: "layer-0" });
+      d.entities.push({
+        type: "circle",
+        center: { x: 85, y: 65 },
+        radius: 7,
+        id: "new1",
+        isConstruction: false,
+        layerId: "layer-0",
+      });
       return JSON.stringify(d);
     })(),
   },
@@ -42,10 +67,17 @@ const CASES: { name: string; before: string; after: string }[] = [
     name: "B-array-few-changes",
     before: plain((e) => e),
     after: plain((e) => {
-      e[11].center.x += 0.2;          // the invisible one — must get a cloud
-      e[22].center.x += 3;            // plainly visible — must NOT get a cloud
-      e[30].radius = 7;               // visible
-      e.push({ type: "circle", center: { x: 110, y: 92 }, radius: 5, id: "c40", isConstruction: false, layerId: "layer-0" });
+      e[11].center.x += 0.2; // the invisible one — must get a cloud
+      e[22].center.x += 3; // plainly visible — must NOT get a cloud
+      e[30].radius = 7; // visible
+      e.push({
+        type: "circle",
+        center: { x: 110, y: 92 },
+        radius: 5,
+        id: "c40",
+        isConstruction: false,
+        layerId: "layer-0",
+      });
       return e.filter((x) => x.id !== "c5");
     }),
   },
@@ -81,7 +113,11 @@ test("compare, photographed", async ({ page }) => {
       const app = (window as unknown as { __app: Record<string, any> }).__app;
       app.view.fit(app.project.doc.bounds());
       app.requestRender();
-      return { counts: app.compare.diff.counts, other: app.compare.diff.other.length, scale: app.view.scale };
+      return {
+        counts: app.compare.diff.counts,
+        other: app.compare.diff.other.length,
+        scale: app.view.scale,
+      };
     });
     await page.waitForTimeout(400);
     await page.screenshot({ path: join(OUT, `real-${c.name}.png`) });
@@ -94,7 +130,9 @@ test("compare, photographed", async ({ page }) => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: join(OUT, `real-${c.name}-picked.png`) });
     }
-    notes.push(`${c.name}: ${JSON.stringify(info.counts)} other=${info.other} @ ${info.scale.toFixed(2)} px/mm`);
+    notes.push(
+      `${c.name}: ${JSON.stringify(info.counts)} other=${info.other} @ ${info.scale.toFixed(2)} px/mm`,
+    );
   }
   console.log(`\n=== Compare With, as shipped ===\n${notes.join("\n")}\n${OUT}\n`);
 });

@@ -9,11 +9,7 @@
  * All coordinates are in document millimetres, in a Y-up world frame.
  */
 
-import {
-  DEFAULT_LINE_SPACING,
-  getTextInkBox,
-  type TextAlign,
-} from "../core/fontManager";
+import { DEFAULT_LINE_SPACING, getTextInkBox, type TextAlign } from "../core/fontManager";
 import {
   type BezierNode,
   bezierChainBounds,
@@ -2747,13 +2743,7 @@ export class TextEntity extends Entity {
    * 0.6-em-per-character estimate.
    */
   localBox(): Bounds {
-    const ink = getTextInkBox(
-      this.fontId,
-      this.text,
-      this.sizeMM,
-      this.align,
-      this.lineSpacing,
-    );
+    const ink = getTextInkBox(this.fontId, this.text, this.sizeMM, this.align, this.lineSpacing);
     if (ink) return ink;
     // No font loaded yet: a crude estimate, but it must still span the BLOCK.
     // Using `text.length` across a multi-line string would have measured every

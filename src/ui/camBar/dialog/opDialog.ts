@@ -106,15 +106,16 @@ export function openOpDialog(options: OpDialogOptions): void {
       return {
         value: info.combo,
         label: labelFor(info, machine),
-        title: info.pairsWith ? `${blurb}
+        title: info.pairsWith
+          ? `${blurb}
 
-Pairs with ${info.pairsWith}` : blurb,
+Pairs with ${info.pairsWith}`
+          : blurb,
       };
     }),
   });
   const typeSelect = typePicker.select;
   body.appendChild(dField("Type", typePicker.root));
-
 
   // A caption for the type, because the type is the one field in this dialog you
   // cannot sanity-check by reading it back: every other row is a number you can
@@ -215,12 +216,9 @@ Pairs with ${info.pairsWith}` : blurb,
     const regionMode =
       (state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay") &&
       state.pocketBoundaryMode === "regions";
-    const nothingToCut = regionMode
-      ? state.regionSeeds.length === 0
-      : state.entityIds.size === 0;
+    const nothingToCut = regionMode ? state.regionSeeds.length === 0 : state.entityIds.size === 0;
     if (nothingToCut) startPickMode();
   };
-
 
   // Follow pattern
   const touchesPattern = [...state.entityIds].some((id) =>

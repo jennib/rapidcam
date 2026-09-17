@@ -93,7 +93,8 @@ export function parseGrblStatus(raw: string, prevStatus?: MachineStatus): Machin
 
   // State is the first token, possibly with sub-state (e.g. "Hold:0")
   const stateRaw = parts[0].split(":")[0];
-  const state = (stateRaw.charAt(0).toUpperCase() + stateRaw.slice(1).toLowerCase()) as MachineState;
+  const state = (stateRaw.charAt(0).toUpperCase() +
+    stateRaw.slice(1).toLowerCase()) as MachineState;
 
   const wpos: MachineCoordinates = prevStatus ? { ...prevStatus.wpos } : { x: 0, y: 0, z: 0 };
   const mpos: MachineCoordinates = prevStatus ? { ...prevStatus.mpos } : { x: 0, y: 0, z: 0 };
@@ -179,7 +180,11 @@ export function parseGrblStatus(raw: string, prevStatus?: MachineStatus): Machin
 }
 
 /** Formats a GRBL jog command: $J=G91 G21 <axis><dist> F<feed> */
-export function formatJogCommand(axis: "X" | "Y" | "Z" | "A", distance: number, feedRate: number): string {
+export function formatJogCommand(
+  axis: "X" | "Y" | "Z" | "A",
+  distance: number,
+  feedRate: number,
+): string {
   const ax = axis.toUpperCase();
   const d = distance >= 0 ? `+${distance.toFixed(4)}` : distance.toFixed(4);
   const f = Math.max(1, Math.round(feedRate));
@@ -426,7 +431,10 @@ export class WebSerialEngine {
           const line = buffer.slice(0, lineEndIdx).trim();
           // Advance past any trailing \r or \n
           let advance = lineEndIdx + 1;
-          while (advance < buffer.length && (buffer[advance] === "\r" || buffer[advance] === "\n")) {
+          while (
+            advance < buffer.length &&
+            (buffer[advance] === "\r" || buffer[advance] === "\n")
+          ) {
             advance++;
           }
           buffer = buffer.slice(advance);
@@ -596,7 +604,10 @@ export class WebSerialEngine {
   ): Promise<{ ok: boolean; error?: string }> {
     try {
       // 1. Probe motion
-      const probeRes = await this.sendCommand(`G91 G38.2 Z-${Math.abs(maxTravel)} F${feedRate}`, 15000);
+      const probeRes = await this.sendCommand(
+        `G91 G38.2 Z-${Math.abs(maxTravel)} F${feedRate}`,
+        15000,
+      );
       if (probeRes.startsWith("error") || probeRes.startsWith("ALARM")) {
         return { ok: false, error: `Probe failed: ${probeRes}` };
       }
@@ -657,7 +668,8 @@ export class WebSerialEngine {
       error?: string,
     ): StreamProgress => {
       const elapsed = (Date.now() - startTime) / 1000;
-      const pct = totalLines > 0 ? Math.min(100, Math.round((currentLine / totalLines) * 100)) : 100;
+      const pct =
+        totalLines > 0 ? Math.min(100, Math.round((currentLine / totalLines) * 100)) : 100;
       const estTotal = currentLine > 0 ? (elapsed / currentLine) * totalLines : 0;
       const progress: StreamProgress = {
         currentLine,

@@ -180,8 +180,7 @@ export class Clipboard {
       clones: sel.map((e) => e.duplicate()),
       groups: copied.map((g) => ({
         idxs: g.entityIds.map((id) => idToIdx.get(id)!),
-        parentIdx:
-          g.parentGroupId !== undefined ? (groupPos.get(g.parentGroupId) ?? -1) : -1,
+        parentIdx: g.parentGroupId !== undefined ? (groupPos.get(g.parentGroupId) ?? -1) : -1,
         ...(g.rigid ? { rigid: true } : {}),
         ...(g.origin ? { origin: { ...g.origin } } : {}),
         ...(g.angle !== undefined ? { angle: g.angle } : {}),

@@ -79,7 +79,6 @@ export function varPickerEntries(
   return entries;
 }
 
-
 /**
  * Reached only if some `EntityType` has no geometry panel.
  *
@@ -396,7 +395,12 @@ export class PropertiesBar {
       if (expr) {
         if (existing) existing.expr = expr;
         else
-          this.doc.bindings.push({ id: uniqueId("bind"), entityId: entity.id, scalarKey: key, expr });
+          this.doc.bindings.push({
+            id: uniqueId("bind"),
+            entityId: entity.id,
+            scalarKey: key,
+            expr,
+          });
       } else {
         if (existing) this.doc.bindings = this.doc.bindings.filter((b) => b !== existing);
         entity.setScalar(key, value);

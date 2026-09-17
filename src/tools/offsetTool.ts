@@ -699,7 +699,13 @@ export function commitOffset(entity: Entity, d: number, ctx: ToolContext): void 
 function closedChainOf(doc: CADDocument, entity: Entity): RegionLoop | null {
   // Only an open curve can be part of a chain; a rectangle, circle or closed
   // polyline is already a loop on its own.
-  if (!(entity instanceof LineEntity || entity instanceof ArcEntity || entity instanceof PolylineEntity))
+  if (
+    !(
+      entity instanceof LineEntity ||
+      entity instanceof ArcEntity ||
+      entity instanceof PolylineEntity
+    )
+  )
     return null;
   if (entity instanceof PolylineEntity && entity.closed) return null;
 

@@ -201,7 +201,10 @@ export function reid<T extends { id: string }>(entity: T, id: string): T {
  */
 export function reidGeneratedFeature(
   doc: CADDocument,
-  result: { feature: { id: string; keyIds?: Record<string, string> }; group: { id: string; entityIds: string[] } },
+  result: {
+    feature: { id: string; keyIds?: Record<string, string> };
+    group: { id: string; entityIds: string[] };
+  },
   prefix: string,
   /**
    * Layer ids present BEFORE the generator ran. A generator declaring a layer
@@ -218,7 +221,10 @@ export function reidGeneratedFeature(
     for (const l of doc.layers) {
       if (layersBefore.has(l.id)) continue;
       const old = l.id;
-      l.id = `layer-${l.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+      l.id = `layer-${l.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")}`;
       for (const e of doc.entities) if (e.layerId === old) e.layerId = l.id;
       if (doc.activeLayerId === old) doc.activeLayerId = l.id;
     }

@@ -370,7 +370,10 @@ describe("2-D toolpath backplot", () => {
     doc.onChange(seen);
     mgr.refresh();
     mgr.refresh();
-    expect(seen, "the memoized pin layer must not re-emit on a no-op refresh").not.toHaveBeenCalled();
+    expect(
+      seen,
+      "the memoized pin layer must not re-emit on a no-op refresh",
+    ).not.toHaveBeenCalled();
   });
 
   /**
@@ -542,7 +545,9 @@ describe("the panel keeps the canvas honest", () => {
 
     const groupCard = host.querySelector(".tp-op-group") as HTMLElement;
     expect(groupCard, "relief group card rendered").not.toBeNull();
-    const groupEye = groupCard.querySelector(".tp-op-top .tp-op-actions .tp-icon-btn") as HTMLButtonElement;
+    const groupEye = groupCard.querySelector(
+      ".tp-op-top .tp-op-actions .tp-icon-btn",
+    ) as HTMLButtonElement;
     expect(groupEye, "group eye button exists").not.toBeNull();
 
     // Click to hide both passes

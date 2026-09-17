@@ -91,12 +91,7 @@ export class PointTool implements Tool {
   }
 
   /** Add one point, constrain it to whatever it landed on, and stay armed. */
-  private place(
-    ctx: ToolContext,
-    x: number,
-    y: number,
-    e: ToolPointerEvent | null,
-  ): void {
+  private place(ctx: ToolContext, x: number, y: number, e: ToolPointerEvent | null): void {
     ctx.pushHistory();
     const ent = new PointEntity({ x, y });
     ctx.doc.add(ent);

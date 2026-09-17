@@ -63,13 +63,10 @@ async function toPx(page: Page, mm: [number, number]) {
 }
 
 const readDim = (page: Page) =>
-  page.evaluate(
-    (id) => {
-      const d = (window as any).__app.doc.dimensions.find((x: any) => x.id === id);
-      return { offset: d.offset, textOffset: d.textOffset ?? null };
-    },
-    DIM_ID,
-  );
+  page.evaluate((id) => {
+    const d = (window as any).__app.doc.dimensions.find((x: any) => x.id === id);
+    return { offset: d.offset, textOffset: d.textOffset ?? null };
+  }, DIM_ID);
 
 /** Press at a world point and drag to another, in several moves. */
 async function dragWorld(page: Page, from: [number, number], to: [number, number]) {

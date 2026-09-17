@@ -262,7 +262,10 @@ describe("the sweep is exact for flat-footprint tools too", () => {
     for (let x = 30; x <= 50; x += 1 / RES) {
       let half = 0;
       for (let dy = 0; dy <= diameter; dy += 1 / RES)
-        if (hm.data[Math.round((20 + dy) * RES) * hm.gridW + Math.round(x * RES)] < hm.stockT - 1e-9)
+        if (
+          hm.data[Math.round((20 + dy) * RES) * hm.gridW + Math.round(x * RES)] <
+          hm.stockT - 1e-9
+        )
           half = dy;
       widths.push(half);
     }

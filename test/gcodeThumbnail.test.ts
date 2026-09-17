@@ -24,15 +24,21 @@ describe("formatThumbnailBlock", () => {
       expect(line.startsWith("; ")).toBe(true);
       expect(line.length - 2).toBeLessThanOrEqual(76);
     }
-    expect(lines.slice(1, -1).map((l) => l.slice(2)).join("")).toBe(b64);
+    expect(
+      lines
+        .slice(1, -1)
+        .map((l) => l.slice(2))
+        .join(""),
+    ).toBe(b64);
   });
 
   it("decodes back to the original PNG bytes", () => {
     const lines = formatThumbnailBlock({ width: 16, height: 16 }, PNG).split("\n");
-    const b64 = lines.slice(1, -1).map((l) => l.slice(2)).join("");
-    expect(Buffer.from(b64, "base64").toString("hex")).toBe(
-      Buffer.from(PNG_BYTES).toString("hex"),
-    );
+    const b64 = lines
+      .slice(1, -1)
+      .map((l) => l.slice(2))
+      .join("");
+    expect(Buffer.from(b64, "base64").toString("hex")).toBe(Buffer.from(PNG_BYTES).toString("hex"));
   });
 });
 
@@ -53,9 +59,7 @@ describe("insertThumbnailBlock", () => {
   });
 
   it("falls back to the top when there is no G21", () => {
-    expect(insertThumbnailBlock("; rcam\nG90\n", "THUMB")).toBe(
-      "THUMB\n; rcam\nG90\n",
-    );
+    expect(insertThumbnailBlock("; rcam\nG90\n", "THUMB")).toBe("THUMB\n; rcam\nG90\n");
   });
 
   it("is a no-op for an empty block", () => {

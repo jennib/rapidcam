@@ -142,7 +142,9 @@ const shapes: [string, number[][]][] = [
   ["1mm channel", channelled(1)],
 ];
 
-console.log(`${"model".padEnd(30)} ${"tool".padStart(6)} ${"missed".padStart(8)} ${"worst".padStart(9)}`);
+console.log(
+  `${"model".padEnd(30)} ${"tool".padStart(6)} ${"missed".padStart(8)} ${"worst".padStart(9)}`,
+);
 console.log("-".repeat(58));
 for (const [name, tris] of shapes) {
   for (const d of [6, 3, 1]) {

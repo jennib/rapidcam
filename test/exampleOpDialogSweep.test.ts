@@ -62,9 +62,9 @@ describe("every bundled example's toolpaths open in the editor", () => {
       document.body.appendChild(host);
       new CamBar(host, fresh);
 
-      const editButtons = [...host.querySelectorAll<HTMLButtonElement>(".tp-op-item button")].filter(
-        (b) => b.title === "Edit",
-      );
+      const editButtons = [
+        ...host.querySelectorAll<HTMLButtonElement>(".tp-op-item button"),
+      ].filter((b) => b.title === "Edit");
       // A sweep that finds no buttons passes while testing nothing — the exact
       // shape of vacuous green this repo keeps meeting.
       expect(editButtons.length).toBeGreaterThan(0);

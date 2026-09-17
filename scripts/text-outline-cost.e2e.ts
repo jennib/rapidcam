@@ -16,14 +16,21 @@ test("how much geometry does text actually become", async ({ page }) => {
     const fontId = list[0] ?? "";
     const rows: any[] = [];
     for (const [label, text, size] of [
-      ["short", "Hi", 14], ["word", "Hello", 14], ["sign", "WORKSHOP", 25],
+      ["short", "Hi", 14],
+      ["word", "Hello", 14],
+      ["sign", "WORKSHOP", 25],
       ["sentence", "The quick brown fox", 12],
     ] as [string, string, number][]) {
       const t = new ents.TextEntity(text, fontId, size, { x: 0, y: 0 }, 0);
       for (const tol of [0.05, 0.2]) {
         const cs = mod.textToContours(t, tol);
-        rows.push({ label, text, tol, contours: cs.length,
-          points: cs.reduce((n: number, c: any) => n + c.points.length, 0) });
+        rows.push({
+          label,
+          text,
+          tol,
+          contours: cs.length,
+          points: cs.reduce((n: number, c: any) => n + c.points.length, 0),
+        });
       }
     }
     return { fontId, fontCount: list.length, rows };

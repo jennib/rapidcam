@@ -37,10 +37,7 @@ const propertiesBar = readFileSync(join(repoRoot, "src/ui/propertiesBar.ts"), "u
  * matches a class merely *named* in a comment — including the ones in this
  * file's own header, which would make the drift guard fire on its own docs.
  */
-const css = readFileSync(join(repoRoot, "src/style.css"), "utf8").replace(
-  /\/\*[\s\S]*?\*\//g,
-  "",
-);
+const css = readFileSync(join(repoRoot, "src/style.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 /**
  * Body of the last rule whose selector list is exactly `selector`.

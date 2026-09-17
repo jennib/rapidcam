@@ -88,7 +88,11 @@ export const example: Example = {
     );
     board.layerId = BOARD_LAYER;
 
-    const word = named(doc, new TextEntity(WORD, FONT, SIZE, { x: 0, y: 0 }, 0, "ent-inlay-word"), "Inlay lettering");
+    const word = named(
+      doc,
+      new TextEntity(WORD, FONT, SIZE, { x: 0, y: 0 }, 0, "ent-inlay-word"),
+      "Inlay lettering",
+    );
     word.layerId = DESIGN;
     // Seed it centred from its REAL ink extents, measured through the same
     // glyphs the app will draw, so the file opens composed. The constraint below

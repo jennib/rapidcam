@@ -138,6 +138,8 @@ describe("a file's binding reaches the field it names", () => {
 
     evaluateOperations(reloaded.operations, reloaded.variables, reloaded.stockThickness);
     expect(op?.reliefWhiteThreshold, "the threshold clamps to its documented maximum").toBe(1);
-    expect(op?.reliefBoundaryOffset, "the offset resolves in millimetres whatever the unit").toBe(1);
+    expect(op?.reliefBoundaryOffset, "the offset resolves in millimetres whatever the unit").toBe(
+      1,
+    );
   });
 });

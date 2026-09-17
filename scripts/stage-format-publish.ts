@@ -14,7 +14,15 @@
  * `public/` reference may survive), so a new such link would trip the test.
  */
 
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assembleLlmsFull } from "./llmsFull";
@@ -138,10 +146,13 @@ async function main(): Promise<void> {
   const outDir = outIdx === -1 ? join(repoRoot, "dist", "format-mirror") : process.argv[outIdx + 1];
   if (!outDir) throw new Error("--out requires a path");
   const result = stageFormatPublish(outDir);
-  console.log(`staged ${result.files.length} files (${result.exampleCount} examples) into ${outDir}`);
+  console.log(
+    `staged ${result.files.length} files (${result.exampleCount} examples) into ${outDir}`,
+  );
 }
 
-const isMain = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+const isMain =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   main().catch((error) => {
     console.error(`stage-format-publish failed: ${(error as Error).message}`);

@@ -147,8 +147,7 @@ test("live: a path of several cubics arrives as ONE curve (#257)", async ({ page
     .poll(
       async () =>
         page.evaluate(
-          () =>
-            (window as any).__app.doc.entities.filter((e: any) => e.id !== "__origin__").length,
+          () => (window as any).__app.doc.entities.filter((e: any) => e.id !== "__origin__").length,
         ),
       { timeout: 10000 },
     )

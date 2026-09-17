@@ -83,7 +83,9 @@ test("the steep pass admits a flat end mill, and withdrawing it takes the tool b
   // The note is its own row beneath the field, not a child of it.
   const cuspNote = dialog.locator(".props-row").filter({ hasText: "flat bit leaves no cusp" });
   await expect(cuspNote).toHaveCount(1);
-  await expect(dialog.locator(".tp-field").filter({ hasText: "Cusp height" }).locator("input.dim")).toHaveValue("");
+  await expect(
+    dialog.locator(".tp-field").filter({ hasText: "Cusp height" }).locator("input.dim"),
+  ).toHaveValue("");
 
   // And turning the contours off takes the tool with them, so the op is never
   // left in a state the emitter would skip.

@@ -84,8 +84,10 @@ describe("the examples README describes the files that ship", () => {
     [...s.matchAll(/Z[−-](\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
 
   it("names at least one depth somewhere, or the check is vacuous", () => {
-    expect(namedDepths(text).length, "no Z depths in the README — has the wording changed?")
-      .toBeGreaterThan(0);
+    expect(
+      namedDepths(text).length,
+      "no Z depths in the README — has the wording changed?",
+    ).toBeGreaterThan(0);
     expect(shippedDepths().size).toBeGreaterThan(3);
   });
 

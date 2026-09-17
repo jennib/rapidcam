@@ -2,28 +2,55 @@ import { test, expect, waitForApp } from "../e2e/appFixture";
 
 /** Perforated plate: every hole pinned except hole 0, which stays draggable. */
 function plate(holes: number) {
-  const cols = Math.ceil(Math.sqrt(holes)), pitch = 12;
-  const W = cols * pitch + 40, H = Math.ceil(holes / cols) * pitch + 40;
+  const cols = Math.ceil(Math.sqrt(holes)),
+    pitch = 12;
+  const W = cols * pitch + 40,
+    H = Math.ceil(holes / cols) * pitch + 40;
   const entities: any[] = [];
   const constraints: any[] = [];
   for (let i = 0; i < holes; i++) {
-    const cx = 20 + (i % cols) * pitch, cy = 20 + Math.floor(i / cols) * pitch;
-    entities.push({ type: "circle", id: `h${i}`, center: { x: cx, y: cy }, radius: 4,
-      selected: false, isConstruction: false, layerId: "layer-0" });
-    if (i > 0) constraints.push({ id: `c${i}`, type: "fixedPoint", entities: [],
-      points: [{ entityId: `h${i}`, key: "c" }], params: [cx, cy] });
+    const cx = 20 + (i % cols) * pitch,
+      cy = 20 + Math.floor(i / cols) * pitch;
+    entities.push({
+      type: "circle",
+      id: `h${i}`,
+      center: { x: cx, y: cy },
+      radius: 4,
+      selected: false,
+      isConstruction: false,
+      layerId: "layer-0",
+    });
+    if (i > 0)
+      constraints.push({
+        id: `c${i}`,
+        type: "fixedPoint",
+        entities: [],
+        points: [{ entityId: `h${i}`, key: "c" }],
+        params: [cx, cy],
+      });
   }
-  return { canvas: { width: W, height: H }, displayUnit: "mm", stockThickness: 6, entities, constraints,
-    dimensions: [], groups: [], features: [],
+  return {
+    canvas: { width: W, height: H },
+    displayUnit: "mm",
+    stockThickness: 6,
+    entities,
+    constraints,
+    dimensions: [],
+    groups: [],
+    features: [],
     layers: [{ id: "layer-0", name: "L", color: "#8ab4f8", visible: true, locked: false }],
-    activeLayerId: "layer-0", tools: [], operations: [] };
+    activeLayerId: "layer-0",
+    tools: [],
+    operations: [],
+  };
 }
 
 for (const n of [500, 2000]) {
   test(`real mouse drag on a ${n}-hole plate`, async ({ page }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width: 1400, height: 900 });
-    await page.goto("/"); await waitForApp(page);
+    await page.goto("/");
+    await waitForApp(page);
     await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
     const npd = page.locator("#npd-backdrop");
     await npd.getByRole("button", { name: "Create Project" }).click();
@@ -45,7 +72,10 @@ for (const n of [500, 2000]) {
       const cv = document.querySelector("canvas") as HTMLCanvasElement;
       const r = cv.getBoundingClientRect();
       (window as any).__frames = 0;
-      const tick = () => { (window as any).__frames++; requestAnimationFrame(tick); };
+      const tick = () => {
+        (window as any).__frames++;
+        requestAnimationFrame(tick);
+      };
       requestAnimationFrame(tick);
       return { x: r.left + p.x, y: r.top + p.y };
     });
@@ -55,7 +85,7 @@ for (const n of [500, 2000]) {
     // Pure hover first: no button, pointer wandering over the document.
     const th = Date.now();
     for (let i = 1; i <= 20; i++) await page.mouse.move(start.x + i * 3, start.y + i * 2);
-    console.log(`  HOVER ${(( Date.now() - th) / 20).toFixed(0)}ms/move`);
+    console.log(`  HOVER ${((Date.now() - th) / 20).toFixed(0)}ms/move`);
 
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
@@ -75,6 +105,8 @@ for (const n of [500, 2000]) {
       const h = (window as any).__app.doc.entities.find((e: any) => e.id === "h0");
       return { x: +h.center.x.toFixed(2), y: +h.center.y.toFixed(2) };
     });
-    console.log(`FEEL ${n} >> ${MOVES} moves in ${elapsed}ms = ${(elapsed / MOVES).toFixed(0)}ms/move, ~${(1000 / (elapsed / MOVES)).toFixed(0)}fps, frames=${frames}, hole0=${JSON.stringify(moved)}`);
+    console.log(
+      `FEEL ${n} >> ${MOVES} moves in ${elapsed}ms = ${(elapsed / MOVES).toFixed(0)}ms/move, ~${(1000 / (elapsed / MOVES)).toFixed(0)}fps, frames=${frames}, hole0=${JSON.stringify(moved)}`,
+    );
   });
 }

@@ -64,8 +64,10 @@ function report(label: string, params: Record<string, number>) {
   }
 
   console.log(`\n=== ${label} ===`);
-  console.log(`  ${doc.entities.length} entities, ${doc.operations.length} ops, ` +
-    `${doc.operations[0]?.entityIds.length ?? 0} targets on op 1`);
+  console.log(
+    `  ${doc.entities.length} entities, ${doc.operations.length} ops, ` +
+      `${doc.operations[0]?.entityIds.length ?? 0} targets on op 1`,
+  );
   console.log(`  gen.build()      : ${ms(build)}  every debounced keystroke`);
   console.log(`  runGenerator()   : ${ms(insert)}  Insert`);
   console.log(`  regenerateFeat() : ${ms(regen)}  Update`);
@@ -77,5 +79,10 @@ function report(label: string, params: Record<string, number>) {
 
 report("defaults", {});
 report("dense (worst legal panel)", {
-  pattern: 0, width: 400, height: 400, pitch: 30, bar: 2, frame: 5,
+  pattern: 0,
+  width: 400,
+  height: 400,
+  pitch: 30,
+  bar: 2,
+  frame: 5,
 });

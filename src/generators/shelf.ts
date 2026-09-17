@@ -47,8 +47,17 @@ export const shelf: Generator = {
     const height = s.param("height", 600, { unit: "len", min: 100, label: "Side panel height" });
     const depth = s.param("depth", 300, { unit: "len", min: 50, label: "Cabinet depth" });
     const t = s.param("thickness", 18, { unit: "len", min: 3, label: "Material thickness" });
-    const shelfCount = s.param("shelfCount", 2, { int: true, min: 1, max: 10, label: "Interior shelves" });
-    const shelfWidth = s.param("shelfWidth", 400, { unit: "len", min: 50, label: "Shelf width span" });
+    const shelfCount = s.param("shelfCount", 2, {
+      int: true,
+      min: 1,
+      max: 10,
+      label: "Interior shelves",
+    });
+    const shelfWidth = s.param("shelfWidth", 400, {
+      unit: "len",
+      min: 50,
+      label: "Shelf width span",
+    });
     const dadoDepth = s.param("dadoDepth", 9, { unit: "len", min: 1, label: "Dado pocket depth" });
     const blindDado = s.param("blindDado", 1, {
       choices: [
@@ -57,7 +66,11 @@ export const shelf: Generator = {
       ],
       label: "Dado style",
     });
-    const blindInset = s.param("blindInset", 15, { unit: "len", min: 0, label: "Blind front inset" });
+    const blindInset = s.param("blindInset", 15, {
+      unit: "len",
+      min: 0,
+      label: "Blind front inset",
+    });
     const topBottomRabbet = s.param("topBottomRabbet", 1, {
       choices: [
         { value: 0, label: "None (butt joints)" },
@@ -112,9 +125,10 @@ export const shelf: Generator = {
     for (let i = 0; i < totalShelvesToCut; i++) {
       const yPos = i * (depth + g);
       const isTopBottom = topBottomRabbet === 1 && (i === 0 || i === totalShelvesToCut - 1);
-      const shelfPts = isBlind && !isTopBottom
-        ? notchedShelf(cutShelfW, depth, actualBlindInset, dadoDepth)
-        : rectPoly(0, 0, cutShelfW, depth);
+      const shelfPts =
+        isBlind && !isTopBottom
+          ? notchedShelf(cutShelfW, depth, actualBlindInset, dadoDepth)
+          : rectPoly(0, 0, cutShelfW, depth);
 
       const label = isTopBottom ? (i === 0 ? "panel-bottom" : "panel-top") : `shelf-${i}`;
       profiles.push(keyed(label, shift(shelfPts, xShelf, yPos)));

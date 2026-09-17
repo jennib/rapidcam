@@ -251,11 +251,7 @@ export interface SerializeDocOptions {
   embedImages?: boolean;
 }
 
-export function serializeDoc(
-  doc: CADDocument,
-  name: string,
-  opts?: SerializeDocOptions,
-): RcamFile {
+export function serializeDoc(doc: CADDocument, name: string, opts?: SerializeDocOptions): RcamFile {
   const snap = doc.snapshot();
   // Only persist tools actually referenced by an operation, so tools the user
   // forked away from don't linger in the saved file.

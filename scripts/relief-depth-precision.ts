@@ -113,9 +113,7 @@ function replayCheck(z: Float64Array, hf: Heightfield): { bad: number; worst: nu
   let worst = 0;
   for (let i = 0; i < z.length; i++) {
     const q =
-      z[i] === -Infinity
-        ? 0
-        : Math.min(255, Math.max(0, Math.round((z[i] - hf.zMinMM) * k)));
+      z[i] === -Infinity ? 0 : Math.min(255, Math.max(0, Math.round((z[i] - hf.zMinMM) * k)));
     const d = Math.abs(q - hf.gray[i]);
     if (d > 0) bad++;
     if (d > worst) worst = d;
@@ -322,10 +320,14 @@ function run(name: string, tris: Tri[], stepover: number): void {
   console.log(
     `    equal-Z runs       ${pad(tA.runs)} ${tC.runs}   (${(tC.runs / Math.max(1, tA.runs)).toFixed(2)}x moves)`,
   );
-  console.log(`    median run         ${pad(tA.medianRunMM.toFixed(3))} ${tC.medianRunMM.toFixed(3)} mm`);
+  console.log(
+    `    median run         ${pad(tA.medianRunMM.toFixed(3))} ${tC.medianRunMM.toFixed(3)} mm`,
+  );
   console.log(`    p90 run            ${pad(tA.p90RunMM.toFixed(3))} ${tC.p90RunMM.toFixed(3)} mm`);
   console.log(`    max run            ${pad(tA.maxRunMM.toFixed(3))} ${tC.maxRunMM.toFixed(3)} mm`);
-  console.log(`    median riser       ${pad(tA.medianRiserUM.toFixed(1))} ${tC.medianRiserUM.toFixed(1)} um`);
+  console.log(
+    `    median riser       ${pad(tA.medianRiserUM.toFixed(1))} ${tC.medianRiserUM.toFixed(1)} um`,
+  );
 
   // -------------------------------------------------------------------------
   // The gouge correction, which is where toolProfile.ts:345 predicts a finer
@@ -342,11 +344,19 @@ function run(name: string, tris: Tri[], stepover: number): void {
   const uC = terraces(gC, depth);
   const uD = terraces(gD, depth);
   const ratio = (u: Terrace) => `${(u.runs / Math.max(1, uA.runs)).toFixed(2)}x`;
-  console.log(`\n  AFTER the tool-profile dilation (d3 ball-nose, cusp ${(cusp * 1000).toFixed(1)} um)`);
-  console.log(`                       A (today)        B (1/4096)       C (exact)        D (derived 1/${Math.round(1 / derivedStep)})`);
+  console.log(
+    `\n  AFTER the tool-profile dilation (d3 ball-nose, cusp ${(cusp * 1000).toFixed(1)} um)`,
+  );
+  console.log(
+    `                       A (today)        B (1/4096)       C (exact)        D (derived 1/${Math.round(1 / derivedStep)})`,
+  );
   console.log(`    equal-Z runs       ${pad(uA.runs)} ${pad(uB.runs)} ${pad(uC.runs)} ${uD.runs}`);
-  console.log(`    vs today           ${pad("1.00x")} ${pad(ratio(uB))} ${pad(ratio(uC))} ${ratio(uD)}`);
-  console.log(`    distinct levels    ${pad(uA.levels)} ${pad(uB.levels)} ${pad(uC.levels)} ${uD.levels}`);
+  console.log(
+    `    vs today           ${pad("1.00x")} ${pad(ratio(uB))} ${pad(ratio(uC))} ${ratio(uD)}`,
+  );
+  console.log(
+    `    distinct levels    ${pad(uA.levels)} ${pad(uB.levels)} ${pad(uC.levels)} ${uD.levels}`,
+  );
 
   const dgAC = diff(zOf(gA, depth), zOf(gC, depth));
   const dgBC = diff(zOf(gB, depth), zOf(gC, depth));

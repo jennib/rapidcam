@@ -94,9 +94,7 @@ describe("describeDimension", () => {
   it("a degrees dimension reads the same in an inch project", () => {
     // Angles have no unit system. A document in inches must not restate them.
     for (const type of DEGREE_DIMENSION_TYPES) {
-      expect(describeDimension(dim(type, 30), "in")).toBe(
-        describeDimension(dim(type, 30), "mm"),
-      );
+      expect(describeDimension(dim(type, 30), "in")).toBe(describeDimension(dim(type, 30), "mm"));
     }
   });
 });

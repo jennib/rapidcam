@@ -354,8 +354,7 @@ function buildSegGraph(segs: OpenSeg[]): SegGraph {
     for (let dx = -1; dx <= 1; dx++)
       for (let dy = -1; dy <= 1; dy++) {
         if (dx === 0 && dy === 0) continue;
-        for (const n of buckets.get(`${cx + dx}:${cy + dy}`) ?? [])
-          if (near(nodes[n], p)) return n;
+        for (const n of buckets.get(`${cx + dx}:${cy + dy}`) ?? []) if (near(nodes[n], p)) return n;
       }
     const id = nodes.length;
     nodes.push(p);

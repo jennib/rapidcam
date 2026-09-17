@@ -334,7 +334,8 @@ export function showWelcomeScreen(
     const applyFilter = () => {
       let visibleCount = 0;
       for (const item of cardItems) {
-        const matchProcess = selectedProcess === "all" || item.entry.kind.process === selectedProcess;
+        const matchProcess =
+          selectedProcess === "all" || item.entry.kind.process === selectedProcess;
         const matchStock = selectedStock === "all" || item.entry.kind.stock === selectedStock;
         const visible = matchProcess && matchStock;
         item.card.style.display = visible ? "" : "none";

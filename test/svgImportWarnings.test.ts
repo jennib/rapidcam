@@ -21,7 +21,9 @@ const svg = (body: string): string =>
 
 describe("SVG import warnings", () => {
   it("says nothing about a file it read exactly", () => {
-    const r = importSvg(svg(`<rect x="10" y="10" width="20" height="20"/><circle cx="50" cy="50" r="10"/>`));
+    const r = importSvg(
+      svg(`<rect x="10" y="10" width="20" height="20"/><circle cx="50" cy="50" r="10"/>`),
+    );
     expect(r.entities).toHaveLength(2);
     expect(r.warnings).toEqual([]);
   });
@@ -50,7 +52,9 @@ describe("SVG import warnings", () => {
   it("still approximates an ellipse a non-uniform transform has sheared", () => {
     // The one case no ellipse entity can hold — and the control proving the
     // branch above is a real decision rather than the only path.
-    const r = importSvg(svg(`<g transform="scale(2,1)"><ellipse cx="25" cy="50" rx="10" ry="6"/></g>`));
+    const r = importSvg(
+      svg(`<g transform="scale(2,1)"><ellipse cx="25" cy="50" rx="10" ry="6"/></g>`),
+    );
     expect(r.entities.some((e) => e instanceof PolylineEntity)).toBe(true);
     expect(r.entities.some((e) => e instanceof EllipseEntity)).toBe(false);
     expect(r.warnings.join(" ")).toMatch(/non-uniform/i);

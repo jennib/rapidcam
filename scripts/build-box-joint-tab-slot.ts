@@ -101,9 +101,7 @@ export const example: Example = {
     );
     panel.layerId = PANEL;
 
-    doc.addConstraint(
-      withId(makeConstraint("fixed", { entities: [panel.id] }), "con-panel-fixed"),
-    );
+    doc.addConstraint(withId(makeConstraint("fixed", { entities: [panel.id] }), "con-panel-fixed"));
 
     // A REFERENCE dimension: it reports the tab width rather than driving it.
     // The panel is `fixed`, so a driving dimension here would conflict.

@@ -32,7 +32,14 @@ import { estimateNeedsImagePixels } from "../src/cam/gcode";
  */
 
 function op(over: Partial<CAMOperation>): CAMOperation {
-  return { ...DEFAULTS, id: "o1", name: "o", type: "profile", entityIds: [], ...over } as CAMOperation;
+  return {
+    ...DEFAULTS,
+    id: "o1",
+    name: "o",
+    type: "profile",
+    entityIds: [],
+    ...over,
+  } as CAMOperation;
 }
 
 function doc() {

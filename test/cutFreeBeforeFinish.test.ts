@@ -247,7 +247,14 @@ describe("ops that name their geometry by region", () => {
     const { doc, plate, bore } = plateWithBore();
     doc.operations.push(
       op({ name: "Cut outline", entityIds: [plate.id] }),
-      op({ name: "Clear around boss", type: "pocket", side: "inside", entityIds: [], islandIds: [bore.id], depth: -4 }),
+      op({
+        name: "Clear around boss",
+        type: "pocket",
+        side: "inside",
+        entityIds: [],
+        islandIds: [bore.id],
+        depth: -4,
+      }),
     );
     expect(findings(doc)).toHaveLength(1);
   });

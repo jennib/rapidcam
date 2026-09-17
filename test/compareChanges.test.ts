@@ -59,7 +59,12 @@ test("a move is reported in the display unit, not raw millimetres", () => {
 
 test("added and removed rows say so and carry their geometry", () => {
   const out = rows(
-    { entities: [{ id: "a", cls: "added" }, { id: "b", cls: "removed" }] },
+    {
+      entities: [
+        { id: "a", cls: "added" },
+        { id: "b", cls: "removed" },
+      ],
+    },
     [circle("b", 50, 50)],
     [circle("a", 10, 10)],
   );
@@ -95,7 +100,12 @@ test("changes that differ do NOT collapse", () => {
   const before = [circle("a", 0, 0), circle("b", 50, 0)];
   const after = [circle("a", 0.2, 0), circle("b", 53, 0)];
   const out = rows(
-    { entities: [{ id: "a", cls: "changed" }, { id: "b", cls: "changed" }] },
+    {
+      entities: [
+        { id: "a", cls: "changed" },
+        { id: "b", cls: "changed" },
+      ],
+    },
     before,
     after,
   );
@@ -107,7 +117,12 @@ test("different entity types are listed apart even when they moved the same way"
   const rect = (id: string, x: number): RectEntity =>
     Object.assign(new RectEntity({ x, y: 0 }, { x: x + 10, y: 10 }), { id });
   const out = rows(
-    { entities: [{ id: "a", cls: "changed" }, { id: "r", cls: "changed" }] },
+    {
+      entities: [
+        { id: "a", cls: "changed" },
+        { id: "r", cls: "changed" },
+      ],
+    },
     [circle("a", 0, 0), rect("r", 40)],
     [circle("a", 3, 0), rect("r", 43)],
   );

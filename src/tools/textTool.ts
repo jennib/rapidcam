@@ -102,8 +102,8 @@ export class TextTool implements Tool {
         this.pendingFontId = p.fontId;
         this.pendingSizeMM = p.sizeMM;
         this.pendingAngle = p.angle;
-    this.pendingAlign = p.align;
-    this.pendingSpacing = p.lineSpacing;
+        this.pendingAlign = p.align;
+        this.pendingSpacing = p.lineSpacing;
         this.pendingAlign = p.align;
         this.pendingSpacing = p.lineSpacing;
         this.rebuildPreview();

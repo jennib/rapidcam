@@ -186,7 +186,9 @@ function pinBore(
   const stepdown = proto?.stepdown ?? DEFAULTS.stepdown;
 
   const r = flip.pinDiameter / 2;
-  const circles = flip.pins.map((p) => new CircleEntity({ x: p.x, y: p.y }, r, uniqueId("flippin")));
+  const circles = flip.pins.map(
+    (p) => new CircleEntity({ x: p.x, y: p.y }, r, uniqueId("flippin")),
+  );
   // A pin wider than the tool is bored out (helical pocket-on-circle); a pin at
   // ~tool diameter is a straight drilled hole.
   const helical = flip.pinDiameter > diameter + 0.2;

@@ -52,9 +52,7 @@ export function buildToolSection(
     const u = toolUnit();
     unitBadge.textContent = u;
     unitBadge.title =
-      u === "in"
-        ? "Tool specified in inches (imperial)"
-        : "Tool specified in millimetres (metric)";
+      u === "in" ? "Tool specified in inches (imperial)" : "Tool specified in millimetres (metric)";
     for (const fn of refreshLabelFns) fn();
   };
 
@@ -167,8 +165,7 @@ export function buildToolSection(
         row.style.background = "";
       });
       const numSpan = document.createElement("span");
-      numSpan.style.cssText =
-        "flex:0 0 auto;min-width:22px;font-weight:600;color:var(--text-dim);";
+      numSpan.style.cssText = "flex:0 0 auto;min-width:22px;font-weight:600;color:var(--text-dim);";
       numSpan.textContent = typeof t.number === "number" ? `T${t.number}` : "—";
       numSpan.title =
         typeof t.number === "number"
@@ -292,7 +289,12 @@ export function buildToolSection(
       events.emitCutGeometryChanged();
     },
     "len",
-    { onFork: fork, onChange: () => events.emitCutGeometryChanged(), help: CAM_TERMS.diameter, unit: () => toolUnit() },
+    {
+      onFork: fork,
+      onChange: () => events.emitCutGeometryChanged(),
+      help: CAM_TERMS.diameter,
+      unit: () => toolUnit(),
+    },
   );
   withUnitLabel(diamRow, "Diameter", "len");
   const vAngleRow = paramRow(

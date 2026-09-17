@@ -182,7 +182,11 @@ export const slidingBox: Generator = {
     const t = s.param("thickness", 4, { unit: "len", min: 1.5, label: "Material thickness" });
     const f = s.param("fingerW", 8, { unit: "len", min: 2, label: "Finger comb width" });
     const clearance = s.param("clearance", 0.1, { unit: "len", min: 0, label: "Joint clearance" });
-    const lidClearance = s.param("lidClearance", 0.3, { unit: "len", min: 0, label: "Lid clearance" });
+    const lidClearance = s.param("lidClearance", 0.3, {
+      unit: "len",
+      min: 0,
+      label: "Lid clearance",
+    });
     const thumbPull = s.param("thumbPull", 1, {
       choices: [
         { value: 0, label: "None" },
@@ -255,7 +259,7 @@ export const slidingBox: Generator = {
     const yRight = yLeft + totalH + g;
 
     const yBottom = 0;
-    const yLid = (outerW - t) + g;
+    const yLid = outerW - t + g;
 
     const keyed = (k: string, pts: Pt[]): Handle => {
       s.key(k);

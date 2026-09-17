@@ -185,7 +185,10 @@ test("a multi-selection shows a Construction checkbox that is really on screen",
   await box.check();
   const after = await docState(page);
   expect(after.entities).toHaveLength(2);
-  expect(after.entities.every((e) => e.isConstruction), "both circles must be marked").toBe(true);
+  expect(
+    after.entities.every((e) => e.isConstruction),
+    "both circles must be marked",
+  ).toBe(true);
   // Still the entities' own property, never the draw mode.
   expect(after.isConstructionMode).toBe(false);
 });

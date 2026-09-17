@@ -96,9 +96,7 @@ describe("its curvature is continuous through every point", () => {
       const a = accelEnd(before);
       const b = accelStart(after);
       // Per the header: comparable only once divided by the span squared.
-      out.push(
-        Math.hypot(a.x / (hb * hb) - b.x / (ha * ha), a.y / (hb * hb) - b.y / (ha * ha)),
-      );
+      out.push(Math.hypot(a.x / (hb * hb) - b.x / (ha * ha), a.y / (hb * hb) - b.y / (ha * ha)));
     }
     return out;
   }

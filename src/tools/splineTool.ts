@@ -126,7 +126,13 @@ export class SplineTool implements Tool {
     if (pts.length >= 2) {
       const H = fitHandles(pts, false);
       for (let i = 0; i < pts.length - 1; i++) {
-        previews.push({ kind: "bezier", p0: pts[i], p1: H[i].outH, p2: H[i + 1].inH, p3: pts[i + 1] });
+        previews.push({
+          kind: "bezier",
+          p0: pts[i],
+          p1: H[i].outH,
+          p2: H[i + 1].inH,
+          p3: pts[i + 1],
+        });
       }
     }
     // The points themselves, which are the thing being placed.
@@ -166,7 +172,10 @@ export class SplineTool implements Tool {
     );
     ctx.openTypeToDraw(
       at,
-      [{ placeholder: `X (${ctx.doc.displayUnit})` }, { placeholder: `Y (${ctx.doc.displayUnit})` }],
+      [
+        { placeholder: `X (${ctx.doc.displayUnit})` },
+        { placeholder: `Y (${ctx.doc.displayUnit})` },
+      ],
       {
         onCommit: (raws) => this.commitByText(raws, ctx),
         onCancel: () => this.cancel(ctx),

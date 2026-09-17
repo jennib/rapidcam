@@ -196,9 +196,12 @@ test("getAssociatedOperations sees through a region ref's glyph-contour suffix",
   // A pocket picked inside a letter names ONE contour of the text ("t7#3"), not
   // the whole entity. Deleting or editing the text must still cascade to it —
   // otherwise the op silently outlives the geometry it was cut from.
-  const op = baseOp({ id: "op1", name: "Counter", entityIds: [], regions: [
-    { containingLoops: [["t7#0"], ["t7#3"]] },
-  ] });
+  const op = baseOp({
+    id: "op1",
+    name: "Counter",
+    entityIds: [],
+    regions: [{ containingLoops: [["t7#0"], ["t7#3"]] }],
+  });
 
   expect(getAssociatedOperations([op], ["t7"]).map((o) => o.id)).toEqual(["op1"]);
   expect(getAssociatedOperations([op], ["t70"])).toEqual([]); // not a prefix match
@@ -208,9 +211,12 @@ test("an entity whose own id ends in a #N suffix still cascades", () => {
   // Ids from an imported file are arbitrary strings, so one can collide with the
   // glyph-contour encoding. Matching the id exactly before decoding means the
   // collision can only ever miss, never mis-target.
-  const op = baseOp({ id: "op1", name: "Odd", entityIds: [], regions: [
-    { containingLoops: [["weird#3"]] },
-  ] });
+  const op = baseOp({
+    id: "op1",
+    name: "Odd",
+    entityIds: [],
+    regions: [{ containingLoops: [["weird#3"]] }],
+  });
 
   expect(getAssociatedOperations([op], ["weird#3"]).map((o) => o.id)).toEqual(["op1"]);
   expect(getAssociatedOperations([op], ["weird"]).map((o) => o.id)).toEqual(["op1"]);
@@ -219,15 +225,21 @@ test("an entity whose own id ends in a #N suffix still cascades", () => {
 test("a real glyph-contour ref still cascades to its text entity", () => {
   // The suffix a TextEntity contour actually carries: centroid and area in em
   // units, not an ordinal. Deleting the text must still take the pocket with it.
-  const op = baseOp({ id: "op1", name: "Counter", entityIds: [], regions: [
-    { containingLoops: [["ent1#0.932:0.264:0.212"], ["ent1#0.932:0.264:0.097"]] },
-  ] });
+  const op = baseOp({
+    id: "op1",
+    name: "Counter",
+    entityIds: [],
+    regions: [{ containingLoops: [["ent1#0.932:0.264:0.212"], ["ent1#0.932:0.264:0.097"]] }],
+  });
 
   expect(getAssociatedOperations([op], ["ent1"]).map((o) => o.id)).toEqual(["op1"]);
   expect(getAssociatedOperations([op], ["ent2"])).toEqual([]);
   // A negative centroid (text placed left of its own origin) parses the same.
-  const neg = baseOp({ id: "op2", name: "N", entityIds: [], regions: [
-    { containingLoops: [["ent9#-0.412:-0.088:0.150"]] },
-  ] });
+  const neg = baseOp({
+    id: "op2",
+    name: "N",
+    entityIds: [],
+    regions: [{ containingLoops: [["ent9#-0.412:-0.088:0.150"]] }],
+  });
   expect(getAssociatedOperations([neg], ["ent9"]).map((o) => o.id)).toEqual(["op2"]);
 });

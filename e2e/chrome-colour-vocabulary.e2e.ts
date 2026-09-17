@@ -102,7 +102,9 @@ test("an applicable constraint button carries the constraint colour", async ({ p
   // Control: the bar must exist and some button must be applicable, or the
   // assertion below is about a button that was never in the enabled state.
   expect(enabled.total, "no constraint bar found").toBeGreaterThan(5);
-  expect(enabled.live, "no constraint is applicable to a whole-drawing selection").toBeGreaterThan(0);
+  expect(enabled.live, "no constraint is applicable to a whole-drawing selection").toBeGreaterThan(
+    0,
+  );
 
   const got = await paint(page, "#e2e-live-constraint");
   expect(got).not.toBeNull();
@@ -168,5 +170,7 @@ test("a disabled constraint button is readable, not faded", async ({ page }) => 
   expect(got!.disabled).toBe(true);
   // `opacity: 0.35` measured 3.3:1 here. A control that exists to say which
   // constraint you cannot apply yet is the wrong place to make words hard to read.
-  expect(got!.contrast, `disabled constraint glyph is ${got!.contrast}:1`).toBeGreaterThanOrEqual(AA);
+  expect(got!.contrast, `disabled constraint glyph is ${got!.contrast}:1`).toBeGreaterThanOrEqual(
+    AA,
+  );
 });

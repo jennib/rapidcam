@@ -213,7 +213,9 @@ describe("inside a rigid block", () => {
     expect(solve(doc).converged).toBe(true);
 
     const turned = doc.groups[0].angle ?? 0;
-    expect(Math.abs(turned), "the block never turned, so this proves nothing").toBeGreaterThan(0.02);
+    expect(Math.abs(turned), "the block never turned, so this proves nothing").toBeGreaterThan(
+      0.02,
+    );
 
     const n = pb.nodes[0];
     const rel = { x: n.outH.x - n.pos.x, y: n.outH.y - n.pos.y };
@@ -284,7 +286,10 @@ describe("persistence", () => {
     const doc = new CADDocument({ width: 200, height: 200 });
     doc.add(chain());
     const snap = doc.snapshot();
-    const ent = snap.entities.find((s) => s.type === "polybezier") as unknown as Record<string, unknown>;
+    const ent = snap.entities.find((s) => s.type === "polybezier") as unknown as Record<
+      string,
+      unknown
+    >;
 
     const load = (nodes: unknown): PolyBezierEntity | undefined => {
       ent.nodes = nodes;
@@ -294,9 +299,15 @@ describe("persistence", () => {
     };
 
     expect(load("not an array")!.nodes).toHaveLength(0);
-    expect(load([{ id: "a", pos: { x: 1, y: 2 } }, { id: "b", pos: { x: 9, y: 9 } }])!.nodes[0].outH)
-      .toEqual({ x: 1, y: 2 }); // a missing handle falls back to its knot
-    expect(load([{ id: "a", pos: { x: 0, y: 0 } }, { pos: { x: 1, y: 1 } }])!.nodes).toHaveLength(1);
+    expect(
+      load([
+        { id: "a", pos: { x: 1, y: 2 } },
+        { id: "b", pos: { x: 9, y: 9 } },
+      ])!.nodes[0].outH,
+    ).toEqual({ x: 1, y: 2 }); // a missing handle falls back to its knot
+    expect(load([{ id: "a", pos: { x: 0, y: 0 } }, { pos: { x: 1, y: 1 } }])!.nodes).toHaveLength(
+      1,
+    );
 
     // On the handles the segment actually USES. A first draft put the NaN on
     // the first node's IN handle, which an open two-node chain never reads —
@@ -304,7 +315,12 @@ describe("persistence", () => {
     // a.pos -> a.outH -> b.inH -> b.pos, and both of those carry one here.
     const nan = load([
       { id: "a", pos: { x: 0, y: 0 }, inH: { x: -5, y: 0 }, outH: { x: Number.NaN, y: 0 } },
-      { id: "b", pos: { x: 10, y: 0 }, inH: { x: 8, y: Number.POSITIVE_INFINITY }, outH: { x: 12, y: 0 } },
+      {
+        id: "b",
+        pos: { x: 10, y: 0 },
+        inH: { x: 8, y: Number.POSITIVE_INFINITY },
+        outH: { x: 12, y: 0 },
+      },
     ]);
     const pts = nan!.outlinePoints(0.05);
     expect(pts.length).toBeGreaterThan(0);

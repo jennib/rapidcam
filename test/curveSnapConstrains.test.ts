@@ -122,7 +122,9 @@ describe("a body snap constrains the point to the body", () => {
 
   it("gives a bezier nothing, because no constraint can hold a point on one", () => {
     const r = rig();
-    r.doc.add(new BezierEntity({ x: 0, y: 0 }, { x: 20, y: 40 }, { x: 60, y: 40 }, { x: 80, y: 0 }));
+    r.doc.add(
+      new BezierEntity({ x: 0, y: 0 }, { x: 20, y: 40 }, { x: 60, y: 40 }, { x: 80, y: 0 }),
+    );
     const line = r.doc.add(new LineEntity({ x: 250, y: 250 }, { x: 0, y: 0 }));
     const got = constraintsAt(r, { x: 40, y: 30 }, line.id);
 

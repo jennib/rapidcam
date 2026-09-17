@@ -724,10 +724,7 @@ export class App {
    * `row` is the horizontal strip the close button already sits in; the cluster
    * itself stacks rows downward.
    */
-  private topRight(
-    webglHost: HTMLElement,
-    where: "row" | "stack",
-  ): HTMLElement {
+  private topRight(webglHost: HTMLElement, where: "row" | "stack"): HTMLElement {
     const cluster = webglHost.querySelector<HTMLElement>(".webgl-topright");
     if (!cluster) throw new Error("3-D preview is missing its top-right overlay cluster");
     if (where === "stack") return cluster;
@@ -2319,7 +2316,9 @@ export class App {
       const insertIdx = entries.findIndex(
         (e) =>
           typeof e === "object" &&
-          (e.label === "Explode Block" || e.label === "Make Block" || e.label === "Remove from Block"),
+          (e.label === "Explode Block" ||
+            e.label === "Make Block" ||
+            e.label === "Remove from Block"),
       );
       if (insertIdx !== -1) {
         entries.splice(insertIdx + 1, 0, moveToLayerItem);

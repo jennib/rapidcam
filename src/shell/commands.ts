@@ -462,7 +462,8 @@ export const EDIT_COMMANDS: EditCommand[] = [
     // No binding: it needs a POSITION on the curve, and only the context menu
     // carries one. A keyboard shortcut would have to invent a place to put it.
     visible: (ctx) => curveUnderPointer(ctx.doc, ctx.pointerWorld, NODE_PICK_MM) !== null,
-    run: (ctx) => nodeEdit(ctx, () => insertNodeUnderPointer(ctx.doc, ctx.pointerWorld, NODE_PICK_MM)),
+    run: (ctx) =>
+      nodeEdit(ctx, () => insertNodeUnderPointer(ctx.doc, ctx.pointerWorld, NODE_PICK_MM)),
   },
   {
     id: "node-delete",
@@ -728,8 +729,10 @@ export const EDIT_COMMANDS: EditCommand[] = [
     label: "Linear Pattern…",
     visible: hasSelection,
     run: (ctx) =>
-      openLinearPatternDialog(ctx.doc, () => ctx.pushHistory(), (s, hidden) =>
-        ctx.previewSink(s, hidden),
+      openLinearPatternDialog(
+        ctx.doc,
+        () => ctx.pushHistory(),
+        (s, hidden) => ctx.previewSink(s, hidden),
       ),
   },
   {
@@ -737,8 +740,10 @@ export const EDIT_COMMANDS: EditCommand[] = [
     label: "Circular Pattern…",
     visible: hasSelection,
     run: (ctx) =>
-      openCircularPatternDialog(ctx.doc, () => ctx.pushHistory(), (s, hidden) =>
-        ctx.previewSink(s, hidden),
+      openCircularPatternDialog(
+        ctx.doc,
+        () => ctx.pushHistory(),
+        (s, hidden) => ctx.previewSink(s, hidden),
       ),
   },
   {
@@ -746,8 +751,10 @@ export const EDIT_COMMANDS: EditCommand[] = [
     label: "Hexagonal Pattern…",
     visible: hasSelection,
     run: (ctx) =>
-      openHexPatternDialog(ctx.doc, () => ctx.pushHistory(), (s, hidden) =>
-        ctx.previewSink(s, hidden),
+      openHexPatternDialog(
+        ctx.doc,
+        () => ctx.pushHistory(),
+        (s, hidden) => ctx.previewSink(s, hidden),
       ),
   },
   {

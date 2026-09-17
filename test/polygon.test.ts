@@ -76,6 +76,11 @@ describe("rectInsidePolygon", () => {
 
   it("rejects a degenerate boundary rather than treating it as everywhere", () => {
     expect(rectInsidePolygon(box(10, 10, 20, 20), [])).toBe(false);
-    expect(rectInsidePolygon(box(10, 10, 20, 20), [{ x: 0, y: 0 }, { x: 1, y: 1 }])).toBe(false);
+    expect(
+      rectInsidePolygon(box(10, 10, 20, 20), [
+        { x: 0, y: 0 },
+        { x: 1, y: 1 },
+      ]),
+    ).toBe(false);
   });
 });

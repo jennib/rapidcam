@@ -34,9 +34,7 @@ function twoSquares(gap: number): { doc: CADDocument; a: RectEntity; b: RectEnti
   const doc = new CADDocument({ width: 400, height: 400 });
   doc.stockThickness = 12;
   const a = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 50, y: 50 }));
-  const b = doc.add(
-    new RectEntity({ x: 50 + gap, y: 20 }, { x: 50 + gap + 30, y: 50 }),
-  );
+  const b = doc.add(new RectEntity({ x: 50 + gap, y: 20 }, { x: 50 + gap + 30, y: 50 }));
   return { doc, a, b };
 }
 
@@ -204,5 +202,7 @@ test("but genuinely different clearances are still listed separately", () => {
   doc.operations.push(profileOp([a.id], 6), profileOp([far.id], 6));
   const found = collisions(doc);
   expect(found.length).toBeGreaterThan(0);
-  expect(found.some((f) => f.message.includes("circle") || f.message.includes("rectangle"))).toBe(true);
+  expect(found.some((f) => f.message.includes("circle") || f.message.includes("rectangle"))).toBe(
+    true,
+  );
 });

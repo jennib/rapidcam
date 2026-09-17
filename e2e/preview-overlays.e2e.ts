@@ -30,7 +30,6 @@ const rcam = readFileSync("e2e/fixtures/empty-pocket.rcam", "utf8");
  */
 test.describe.configure({ mode: "default" });
 
-
 test("every top-right preview overlay can actually be pressed", async ({ page }) => {
   await openDoc(page, rcam);
   await openPreview3D(page);
@@ -176,7 +175,10 @@ async function openExample(page: Page, name: string): Promise<void> {
   await card.scrollIntoViewIfNeeded();
   await card.click();
   await expect(page.locator(".welcome-backdrop")).toHaveCount(0);
-  await page.getByRole("button", { name: "No thanks" }).click({ timeout: 2000 }).catch(() => {});
+  await page
+    .getByRole("button", { name: "No thanks" })
+    .click({ timeout: 2000 })
+    .catch(() => {});
   await page.locator(".rtab", { hasText: "Toolpaths" }).click();
 }
 

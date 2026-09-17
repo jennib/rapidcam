@@ -49,7 +49,10 @@ const entsOf = (doc: CADDocument, ids: string[]): Entity[] =>
   ids.map((id) => doc.entities.find((e) => e.id === id)!);
 
 const minXOf = (doc: CADDocument, id: string): number =>
-  +doc.entities.find((e) => e.id === id)!.bounds().min.x.toFixed(3);
+  +doc.entities
+    .find((e) => e.id === id)!
+    .bounds()
+    .min.x.toFixed(3);
 
 describe("a dragged feature stays where it was put", () => {
   it("still lets you move generated geometry at all", () => {

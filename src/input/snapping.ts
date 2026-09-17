@@ -288,7 +288,11 @@ export class SnapEngine {
             // curve the user can see.
             const pts = e.outlinePoints();
             for (let i = 0; i < pts.length; i++) {
-              consider(projectOnSegment(rawWorld, pts[i], pts[(i + 1) % pts.length]), "nearest", e.id);
+              consider(
+                projectOnSegment(rawWorld, pts[i], pts[(i + 1) % pts.length]),
+                "nearest",
+                e.id,
+              );
             }
           } else if (e instanceof BezierEntity) {
             // Flattened, as intersect.ts already flattens it for crossings.

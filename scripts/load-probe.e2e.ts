@@ -17,12 +17,17 @@ for (const p of PROFILES) {
     // faster than "fast 4G".
     await client.send("Network.setCacheDisabled", { cacheDisabled: true });
     await client.send("Network.emulateNetworkConditions", {
-      offline: false, downloadThroughput: p.down, uploadThroughput: p.up, latency: p.rtt,
+      offline: false,
+      downloadThroughput: p.down,
+      uploadThroughput: p.up,
+      latency: p.rtt,
     });
     // encodedDataLength is what actually crossed the wire (post-compression);
     // content-length is frequently absent and undercounts badly.
     let bytes = 0;
-    client.on("Network.loadingFinished", (e: any) => { bytes += e.encodedDataLength ?? 0; });
+    client.on("Network.loadingFinished", (e: any) => {
+      bytes += e.encodedDataLength ?? 0;
+    });
 
     // Warm the preview server first: the very first request pays disk reads the
     // later ones do not, which made the first profile measured look slowest
@@ -41,6 +46,8 @@ for (const p of PROFILES) {
     const painted = Date.now() - t0;
     await page.locator(".welcome-example-card").first().waitFor({ timeout: 120_000 });
     const usable = Date.now() - t0;
-    console.log(`LOAD ${p.name.padEnd(26)} dom=${domReady}ms  welcome=${painted}ms  examples=${usable}ms  transferred=${Math.round(bytes / 1024)}KB`);
+    console.log(
+      `LOAD ${p.name.padEnd(26)} dom=${domReady}ms  welcome=${painted}ms  examples=${usable}ms  transferred=${Math.round(bytes / 1024)}KB`,
+    );
   });
 }

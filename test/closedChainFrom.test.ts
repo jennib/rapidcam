@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  chainOpenCurvesIntoLoops,
-  closedChainFrom,
-  collectClosedLoops,
-} from "../src/cam/loops";
+import { chainOpenCurvesIntoLoops, closedChainFrom, collectClosedLoops } from "../src/cam/loops";
 import { signedArea } from "../src/cam/offset";
 import { CADDocument } from "../src/model/document";
 import {
@@ -78,8 +74,7 @@ const CASES: Record<string, () => CADDocument> = {
   "a ring beside loose lines that chain to nothing": () => {
     const d = new CADDocument({ width: 400, height: 400 });
     box(d, 0, 0, 100, 60);
-    for (let i = 0; i < 6; i++)
-      d.add(new LineEntity({ x: 200, y: i * 10 }, { x: 240, y: i * 10 }));
+    for (let i = 0; i < 6; i++) d.add(new LineEntity({ x: 200, y: i * 10 }, { x: 240, y: i * 10 }));
     return d;
   },
   "an OPEN chain — three sides of a box": () => {
@@ -224,7 +219,10 @@ describe("the shapes a greedy walk could not answer", () => {
 
     const loops = collectClosedLoops(d.entities);
     expect(loops).toHaveLength(2);
-    expect(loops.every((l) => l.ids.includes("diag")), "both faces use the brace").toBe(true);
+    expect(
+      loops.every((l) => l.ids.includes("diag")),
+      "both faces use the brace",
+    ).toBe(true);
     // Two halves of a 100x60 box: each is half its area.
     for (const l of loops) expect(Math.abs(signedArea(l.verts))).toBeCloseTo(3000, 6);
   });

@@ -22,7 +22,9 @@ import { expect, test, waitForApp } from "./appFixture";
  */
 
 const scale = (page: import("@playwright/test").Page) =>
-  page.evaluate(() => (window as unknown as { __app: { view: { scale: number } } }).__app.view.scale);
+  page.evaluate(
+    () => (window as unknown as { __app: { view: { scale: number } } }).__app.view.scale,
+  );
 
 /** Push the view somewhere the drawing is not, so fitting has visible work to do. */
 async function wreckView(page: import("@playwright/test").Page): Promise<void> {

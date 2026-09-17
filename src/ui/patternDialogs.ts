@@ -47,10 +47,7 @@ import { toast } from "./toast";
  * produce, or null to clear. Optional — without one the dialogs behave exactly
  * as they did, showing counts but no geometry.
  */
-export type PreviewSink = (
-  shapes: PreviewShape[] | null,
-  hiddenIds?: ReadonlySet<string>,
-) => void;
+export type PreviewSink = (shapes: PreviewShape[] | null, hiddenIds?: ReadonlySet<string>) => void;
 
 /** Backdrop element carrying its own registered close (unregister + remove). */
 interface BackdropEl extends HTMLElement {
@@ -417,8 +414,18 @@ function buildCircularDialog(
   // world; only this dialog's frame changes, so no saved file moves.
   const cu = doc.displayUnit;
   const { ox: pox, oy: poy } = resolveOrigin(doc);
-  const cxInp2 = addTextField(body, `Centre X (${cu})`, formatLength((p?.cx ?? defCx) - pox, cu), "");
-  const cyInp2 = addTextField(body, `Centre Y (${cu})`, formatLength((p?.cy ?? defCy) - poy, cu), "");
+  const cxInp2 = addTextField(
+    body,
+    `Centre X (${cu})`,
+    formatLength((p?.cx ?? defCx) - pox, cu),
+    "",
+  );
+  const cyInp2 = addTextField(
+    body,
+    `Centre Y (${cu})`,
+    formatLength((p?.cy ?? defCy) - poy, cu),
+    "",
+  );
   /** Field text (WCS, display unit) -> the world mm the pattern stores. */
   const readCentre = (text: string, offset: number): number | null => {
     const v = parseLength(text, cu);
@@ -792,7 +799,11 @@ function boundaryControls(
   body: HTMLElement,
   doc: CADDocument,
   existing: { sourceIds: EntityId[]; boundaryId?: EntityId } | null,
-): { inputs: HTMLInputElement[]; sourceIds: () => EntityId[]; boundaryId: () => EntityId | undefined } {
+): {
+  inputs: HTMLInputElement[];
+  sourceIds: () => EntityId[];
+  boundaryId: () => EntityId | undefined;
+} {
   const stored =
     existing?.boundaryId !== undefined
       ? (doc.entities.find((e) => e.id === existing.boundaryId) ?? null)

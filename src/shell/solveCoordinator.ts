@@ -254,9 +254,9 @@ export class SolveCoordinator {
 
   private updatePatternStaleness(): void {
     // isSourceStale is the ONE definition of this. Recomputing the hash here
-            // meant a second copy, and it drifted the moment the boundary joined the
-            // snapshot: the engine counted a moved panel as stale and this did not,
-            // so the status bar stayed silent while the copies were wrong.
+    // meant a second copy, and it drifted the moment the boundary joined the
+    // snapshot: the engine counted a moved panel as stale and this did not,
+    // so the status bar stayed silent while the copies were wrong.
     const stale = new Set<string>();
     for (const pat of this.doc.patterns) {
       if (isSourceStale(this.doc, pat)) stale.add(pat.id);

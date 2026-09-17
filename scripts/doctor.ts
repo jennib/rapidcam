@@ -46,11 +46,11 @@ function sampleWindows(): ProcSample[] {
           age  = if ($_.CreationDate) { ((Get-Date) - $_.CreationDate).TotalSeconds } else { 0 }
         }
       } | ConvertTo-Json -Compress -Depth 3`;
-  const out = execFileSync(
-    "powershell.exe",
-    ["-NoProfile", "-NonInteractive", "-Command", ps],
-    { encoding: "utf8", env: { ...process.env, RCAM_ROOT: REPO_ROOT }, maxBuffer: 32 * 1024 * 1024 },
-  ).trim();
+  const out = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], {
+    encoding: "utf8",
+    env: { ...process.env, RCAM_ROOT: REPO_ROOT },
+    maxBuffer: 32 * 1024 * 1024,
+  }).trim();
   if (!out) return [];
   const raw = JSON.parse(out) as
     | { pid: number; ppid: number; cmd: string; cpu: number; age: number }
@@ -116,7 +116,9 @@ function selfChain(rows: readonly ProcSample[]): Set<number> {
 }
 
 function shorten(cmd: string): string {
-  const trimmed = cmd.replace(/"/g, "").replace(new RegExp(REPO_ROOT.replace(/[\\/]/g, "[\\\\/]"), "gi"), ".");
+  const trimmed = cmd
+    .replace(/"/g, "")
+    .replace(new RegExp(REPO_ROOT.replace(/[\\/]/g, "[\\\\/]"), "gi"), ".");
   return trimmed.length > 96 ? `${trimmed.slice(0, 93)}...` : trimmed;
 }
 
@@ -201,7 +203,9 @@ async function main(): Promise<void> {
 }
 
 function report(r: StrayVerdict): void {
-  console.error(`  pid ${r.pid}  ${r.coreFraction.toFixed(2)} cores  ${Math.round(r.ageSeconds / 60)} min old`);
+  console.error(
+    `  pid ${r.pid}  ${r.coreFraction.toFixed(2)} cores  ${Math.round(r.ageSeconds / 60)} min old`,
+  );
   console.error(`      ${shorten(r.cmd)}`);
 }
 

@@ -15,12 +15,7 @@
 
 import { type Vec2, dist } from "../core/vec2";
 import type { CADDocument } from "../model/document";
-import {
-  type CornerType,
-  LineEntity,
-  PolylineEntity,
-  RectEntity,
-} from "../model/entities";
+import { type CornerType, LineEntity, PolylineEntity, RectEntity } from "../model/entities";
 
 /**
  * Shape a rectangle's corner by setting its radius, rather than by cutting the

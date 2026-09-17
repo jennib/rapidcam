@@ -55,10 +55,7 @@
  * nothing at the CAM end.
  */
 import type { CAMOperation } from "../src/cam/types";
-import {
-  captureIntoDefinition,
-  materializeDefinitionTree,
-} from "../src/model/blockLibrary";
+import { captureIntoDefinition, materializeDefinitionTree } from "../src/model/blockLibrary";
 import { validateBlockTree } from "../src/model/blockTree";
 import { makeConstraint } from "../src/model/constraints";
 import { makeDimension } from "../src/model/dimensions";

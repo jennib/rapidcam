@@ -216,9 +216,9 @@ test("the Trace Outline dialog reaches the user, and every control has a box", a
 });
 
 /** Every CAM operation on the document, flattened to what a cutout must be. */
-async function operations(page: Page): Promise<
-  { type: string; side: string; depth: number; entityIds: string[]; tabs: boolean }[]
-> {
+async function operations(
+  page: Page,
+): Promise<{ type: string; side: string; depth: number; entityIds: string[]; tabs: boolean }[]> {
   return page.evaluate(() => {
     const doc = (window as { __app?: any }).__app.project.doc;
     return doc.operations.map((o: any) => ({

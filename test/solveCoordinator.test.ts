@@ -35,8 +35,7 @@ function recordingSinks() {
     publishEntityStatus: (s) => calls.entityStatus.push(s),
     publishSolveStatus: (res, anyUnderDefined) =>
       calls.solveStatus.push({ converged: res?.converged ?? null, anyUnderDefined }),
-    publishPatternStaleness: (ids, count, blocked) =>
-      calls.staleness.push({ ids, count, blocked }),
+    publishPatternStaleness: (ids, count, blocked) => calls.staleness.push({ ids, count, blocked }),
     publishDetachedDimensions: (count) => calls.detached.push(count),
     requestRender: () => {
       calls.renders++;

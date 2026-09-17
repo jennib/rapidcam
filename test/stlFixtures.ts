@@ -236,14 +236,7 @@ export function sliverPlate(size = 100, thin = 0.002, strips = 400): Tri[] {
 }
 
 /** An axis-aligned box as 12 triangles. */
-export function box(
-  x0: number,
-  y0: number,
-  z0: number,
-  x1: number,
-  y1: number,
-  z1: number,
-): Tri[] {
+export function box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Tri[] {
   const v = [
     [x0, y0, z0],
     [x1, y0, z0],

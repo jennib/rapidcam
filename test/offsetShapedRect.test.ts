@@ -87,9 +87,7 @@ describe("offsetting a rectangle carries its corner treatment", () => {
         .outlineParts()
         .find(
           (p) =>
-            p.kind === "line" &&
-            Math.abs(p.b.x - p.a.x) > 1e-9 &&
-            Math.abs(p.b.y - p.a.y) > 1e-9,
+            p.kind === "line" && Math.abs(p.b.x - p.a.x) > 1e-9 && Math.abs(p.b.y - p.a.y) > 1e-9,
         );
       if (b?.kind !== "line") throw new Error("no bevel on this rectangle");
       return b;

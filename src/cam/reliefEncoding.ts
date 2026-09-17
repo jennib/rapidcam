@@ -135,10 +135,7 @@ export function reliefToolSupported(
  * would buy, and it is below what any spindle holds — which is why there is no
  * second depth channel in the format.
  */
-export function heightfieldLevelStep(
-  op: CAMOperation,
-  lineIntervalMM: number,
-): number | undefined {
+export function heightfieldLevelStep(op: CAMOperation, lineIntervalMM: number): number | undefined {
   const depth = Math.abs(op.depth);
   if (!(depth > 0)) return undefined;
   const cusp = cuspHeight(op, lineIntervalMM);

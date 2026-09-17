@@ -125,7 +125,16 @@ describe("entityPreviews covers the whole entity set", () => {
 
   it("previews every copy of a patterned motif, not just the source", () => {
     const doc = freshDoc();
-    const a = doc.add(new PolylineEntity([{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 5 }], true));
+    const a = doc.add(
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 5, y: 0 },
+          { x: 5, y: 5 },
+        ],
+        true,
+      ),
+    );
     const b = doc.add(new CircleEntity({ x: 2, y: 2 }, 1));
     const ghost = previewPatternCopies(doc, [a.id, b.id], {
       kind: "linear",

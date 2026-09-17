@@ -1,5 +1,16 @@
 import { distToSegment } from "../core/geom";
-import { applyRotate, applyScale, blockIdsForDragExclude, dragRotation, editingBlockOf, rotateBlock, rotationReadout, selectionBounds, singleBlockOf, translateBlock } from "../core/transform";
+import {
+  applyRotate,
+  applyScale,
+  blockIdsForDragExclude,
+  dragRotation,
+  editingBlockOf,
+  rotateBlock,
+  rotationReadout,
+  selectionBounds,
+  singleBlockOf,
+  translateBlock,
+} from "../core/transform";
 import { editBlockStatus, enterBlockEdit, exitBlockEdit } from "../model/blockLibrary";
 import { clone, dist, sub, type Vec2 } from "../core/vec2";
 import type { Geo } from "../model/constraints";
@@ -624,7 +635,8 @@ export class SelectTool implements Tool {
         const angle = dragRotation(startAngle, { x: cx, y: cy }, e.worldRaw, e.shiftKey);
         ctx.setHint(rotationReadout(angle, e.shiftKey));
 
-        const block = singleBlockOf(ctx.doc.selected, ctx.doc) ?? editingBlockOf(ctx.doc.selected, ctx.doc);
+        const block =
+          singleBlockOf(ctx.doc.selected, ctx.doc) ?? editingBlockOf(ctx.doc.selected, ctx.doc);
         if (block) rotateBlock(block, ctx.doc, cx, cy, angle);
         else {
           const unfixedSelected = ctx.doc.selected.filter((x) => ctx.doc.isMovable(x));

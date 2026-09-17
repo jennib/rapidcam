@@ -106,7 +106,10 @@ function renderOriginSvg(xSel: string, ySel: string, zSel: string): string {
  * The same lesson as the Fit-to-canvas margin, which showed a flat 10mm as
  * "0.394" in an inch document and now picks a round number per unit.
  */
-const STOCK_DEFAULTS_MM: Record<Unit, { width: number; height: number; thick: number; diameter: number }> = {
+const STOCK_DEFAULTS_MM: Record<
+  Unit,
+  { width: number; height: number; thick: number; diameter: number }
+> = {
   mm: { width: 200, height: 150, thick: 10, diameter: 50 },
   in: { width: 203.2, height: 152.4, thick: 12.7, diameter: 50.8 }, // 8 x 6 x 1/2, 2in rod
 };
@@ -157,7 +160,8 @@ export function openNewProjectDialog(
     height: initial.height ?? defaults.height ?? STOCK_DEFAULTS_MM[unit].height,
     thick: initial.stockThickness ?? defaults.stockThickness ?? STOCK_DEFAULTS_MM[unit].thick,
     // Rotary cylinder diameter (mm) — from a saved rotary default, else a sensible rod.
-    diameter: initial.rotary?.diameter ?? defaults.rotary?.diameter ?? STOCK_DEFAULTS_MM[unit].diameter,
+    diameter:
+      initial.rotary?.diameter ?? defaults.rotary?.diameter ?? STOCK_DEFAULTS_MM[unit].diameter,
   };
   /**
    * Stock fields the user has actually typed into.
@@ -486,7 +490,8 @@ export function openNewProjectDialog(
   }
 
   unitSel.addEventListener("change", () => {
-    const read = (inp: HTMLInputElement, fallback: number) => parseLength(inp.value, unit) ?? fallback;
+    const read = (inp: HTMLInputElement, fallback: number) =>
+      parseLength(inp.value, unit) ?? fallback;
     const w = read(wInp, vals.width);
     const h = read(hInp, vals.height);
     const d = read(dInp, vals.diameter);

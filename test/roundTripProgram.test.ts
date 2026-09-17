@@ -56,7 +56,9 @@ function strip(program: string): string {
 }
 
 function post(doc: CADDocument): string {
-  return strip(doc.isRotary ? generateRotaryProgram(doc).program : generateGCode(doc.operations, doc));
+  return strip(
+    doc.isRotary ? generateRotaryProgram(doc).program : generateGCode(doc.operations, doc),
+  );
 }
 
 function load(text: string): CADDocument {

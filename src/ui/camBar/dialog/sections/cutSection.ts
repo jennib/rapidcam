@@ -389,7 +389,8 @@ export function buildCutSection(
     ];
     if (plan.minCoverage > 0)
       parts.push(`lightest ${Math.round(plan.minCoverage * 100)}% (flat tip — no highlights)`);
-    if (plan.capped) parts.push(`Warning · bit runs out of flute at ${lenU(plan.usableDepth, doc)}`);
+    if (plan.capped)
+      parts.push(`Warning · bit runs out of flute at ${lenU(plan.usableDepth, doc)}`);
     halftoneInfoSpan.textContent = `${bit.vAngle}° bit ${lenU(depth, doc)} deep → ${parts.join(" · ")}`;
   };
 

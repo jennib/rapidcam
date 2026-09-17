@@ -55,7 +55,14 @@ describe("captureBlock", () => {
 
   test("returns an empty array for a block with no live members", () => {
     const doc = new CADDocument({ width: 100, height: 100 });
-    const block: GroupDef = { id: "blk-x", name: "", entityIds: ["missing"], rigid: true, origin: { x: 0, y: 0 }, angle: 0 };
+    const block: GroupDef = {
+      id: "blk-x",
+      name: "",
+      entityIds: ["missing"],
+      rigid: true,
+      origin: { x: 0, y: 0 },
+      angle: 0,
+    };
     expect(captureBlock(doc, block)).toEqual([]);
   });
 });
@@ -66,7 +73,11 @@ describe("instantiateBlock", () => {
     const def = { id: "d", name: "Widget", entities: captureBlock(doc, block), updatedAt: 0 };
 
     // Insert at (200,100), scaled x2, rotated 90° CCW.
-    const inserted = instantiateBlock(doc, def, { origin: { x: 200, y: 100 }, scale: 2, angle: Math.PI / 2 });
+    const inserted = instantiateBlock(doc, def, {
+      origin: { x: 200, y: 100 },
+      scale: 2,
+      angle: Math.PI / 2,
+    });
 
     expect(inserted).toHaveLength(2);
     const line = inserted.find((e) => e.type === "line") as LineEntity;

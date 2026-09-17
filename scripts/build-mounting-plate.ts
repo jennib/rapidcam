@@ -110,13 +110,7 @@ function plateSketch(doc: CADDocument): { plateId: string; holeIds: string[] } {
 
   // Each centreline's ends sit at the midpoints of the plate edges they span, so
   // both re-centre the moment the plate is resized.
-  const mid = (
-    id: string,
-    line: LineEntity,
-    end: "a" | "b",
-    c1: string,
-    c2: string,
-  ): void => {
+  const mid = (id: string, line: LineEntity, end: "a" | "b", c1: string, c2: string): void => {
     doc.addConstraint(
       withId(
         makeConstraint("midpoint", {
@@ -159,10 +153,7 @@ function plateSketch(doc: CADDocument): { plateId: string; holeIds: string[] } {
   // One diameter dimension drives all four through these.
   for (const [i, other] of [br, tl, tr].entries()) {
     doc.addConstraint(
-      withId(
-        makeConstraint("equal", { entities: [bl.id, other.id] }),
-        `con-hole-equal-${i + 1}`,
-      ),
+      withId(makeConstraint("equal", { entities: [bl.id, other.id] }), `con-hole-equal-${i + 1}`),
     );
   }
 
@@ -211,7 +202,10 @@ function plateSketch(doc: CADDocument): { plateId: string; holeIds: string[] } {
         offset: 8,
       }),
     ],
-    ["dim-hole-dia", makeDimension("diameter", { entities: [bl.id], value: HOLE_DIA, offset: 2.356 })],
+    [
+      "dim-hole-dia",
+      makeDimension("diameter", { entities: [bl.id], value: HOLE_DIA, offset: 2.356 }),
+    ],
   ] as const) {
     doc.addDimension(withId(d, id));
   }

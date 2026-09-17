@@ -139,7 +139,11 @@ function sameValue(a: unknown, b: unknown): boolean {
     return a.every((v, i) => sameValue(v, b[i]));
   }
   if (isPlainObject(a) && isPlainObject(b)) {
-    const keys = new Set([...Object.keys(a), ...Object.keys(b)].filter((k) => a[k] !== undefined || b[k] !== undefined));
+    const keys = new Set(
+      [...Object.keys(a), ...Object.keys(b)].filter(
+        (k) => a[k] !== undefined || b[k] !== undefined,
+      ),
+    );
     for (const k of keys) if (!sameValue(a[k], b[k])) return false;
     return true;
   }
@@ -270,7 +274,10 @@ export function diffRcam(a: RcamFile, b: RcamFile): RcamDiff {
 
   const other: RcamDiff["other"] = [];
   for (const key of OTHER_COLLECTIONS) {
-    for (const d of diffCollection(a[key] as unknown[] | undefined, b[key] as unknown[] | undefined))
+    for (const d of diffCollection(
+      a[key] as unknown[] | undefined,
+      b[key] as unknown[] | undefined,
+    ))
       other.push({ ...d, collection: key });
   }
   for (const key of SCALARS) {

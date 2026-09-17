@@ -70,7 +70,10 @@ describe("label tables are singular", () => {
 
       // Positive control: the owner really does declare one, so a typo'd regex
       // that matches nothing cannot pass this as "no duplicates".
-      expect(declarers.some((f) => f.endsWith(owner)), `${owner} declares none`).toBe(true);
+      expect(
+        declarers.some((f) => f.endsWith(owner)),
+        `${owner} declares none`,
+      ).toBe(true);
       expect(declarers, `a second Record<${type}, string> exists`).toHaveLength(1);
     });
   }

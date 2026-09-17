@@ -158,7 +158,10 @@ describe("a trim that splits a line", () => {
 
     click(makeCtx(doc), { x: 10, y: 0 });
 
-    expect(doc.entities.some((e) => e.type === "arc"), "the circle became an arc").toBe(true);
+    expect(
+      doc.entities.some((e) => e.type === "arc"),
+      "the circle became an arc",
+    ).toBe(true);
     expect(doc.dimensions).toHaveLength(1);
     expect(measure(doc)).toBe(10);
   });
@@ -166,7 +169,14 @@ describe("a trim that splits a line", () => {
   it("a trimmed polyline keeps a dimension on a vertex that survived", () => {
     const doc = new CADDocument({ width: 200, height: 200 });
     const pl = doc.add(
-      new PolylineEntity([{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 30 }], false),
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 40, y: 0 },
+          { x: 40, y: 30 },
+        ],
+        false,
+      ),
     );
     doc.add(new LineEntity({ x: 20, y: -5 }, { x: 20, y: 5 }));
     const other = doc.add(new LineEntity({ x: 0, y: 60 }, { x: 10, y: 60 }));

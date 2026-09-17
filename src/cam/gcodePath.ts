@@ -121,7 +121,14 @@ export function parseGcodePath(gcode: string): GcodeToolpath {
       // into a following lateral cut it would tag that whole run as a plunge.
       const plunge = motion === 1 && nx === x && ny === y && w.has("Z");
       if (plunge) {
-        segments.push({ rapid: false, pts: [{ x, y }, { x, y }], plunge: true });
+        segments.push({
+          rapid: false,
+          pts: [
+            { x, y },
+            { x, y },
+          ],
+          plunge: true,
+        });
         cur = null;
       } else {
         grow(motion === 0, [{ x: nx, y: ny }]);

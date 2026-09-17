@@ -383,13 +383,7 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
       data: new Float32Array(400).fill(10),
     });
     expect(mockGL.texStorage2D.mock.calls.length).toBe(storageAfterFirst + 1);
-    expect(mockGL.texStorage2D).toHaveBeenLastCalledWith(
-      mockGL.TEXTURE_2D,
-      1,
-      mockGL.R32F,
-      20,
-      20,
-    );
+    expect(mockGL.texStorage2D).toHaveBeenLastCalledWith(mockGL.TEXTURE_2D, 1, mockGL.R32F, 20, 20);
   });
 
   it("cancels webglcontextlost so the browser will restore, and rebuilds on restore", () => {

@@ -9,7 +9,10 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, openDoc, test } from "./appFixture";
 
-const PLATE = readFileSync(fileURLToPath(new URL("../examples/mounting-plate.rcam", import.meta.url)), "utf8");
+const PLATE = readFileSync(
+  fileURLToPath(new URL("../examples/mounting-plate.rcam", import.meta.url)),
+  "utf8",
+);
 
 /**
  * The open design: the plate with one hole deleted and one added.
@@ -113,7 +116,12 @@ test("diff colour beats the under-defined blue", async ({ page }) => {
     const diff = app.renderer.diff as { classOf: Map<string, string> } | null;
     const out: Record<string, number> = {};
     for (const v of diff?.classOf.values() ?? []) out[v] = (out[v] ?? 0) + 1;
-    return { out, dofFree: [...(app.entityStatus as Map<string, string>).values()].filter((s) => s === "under-defined").length };
+    return {
+      out,
+      dofFree: [...(app.entityStatus as Map<string, string>).values()].filter(
+        (s) => s === "under-defined",
+      ).length,
+    };
   });
   expect(classes.dofFree).toBeGreaterThan(0); // the hazard is real in this design
   expect(classes.out).toMatchObject({ added: 1 });
@@ -122,7 +130,9 @@ test("diff colour beats the under-defined blue", async ({ page }) => {
   expect(classes.out.changed ?? 0).toBe(0);
 });
 
-test("hiding a class removes it from the canvas, and Exit restores the editor", async ({ page }) => {
+test("hiding a class removes it from the canvas, and Exit restores the editor", async ({
+  page,
+}) => {
   await openDoc(page, edited());
   await stubPicker(page, PLATE);
   await openCompare(page);
@@ -247,7 +257,9 @@ test("a whole array nudged 0.2 mm collapses to one row that states the distance"
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("moved 0.20 mm");
   await expect(rows.first()).toContainText("×40");
-  await expect(page.locator("#comparebar").getByRole("button", { name: /^Changed, 40/ })).toBeVisible();
+  await expect(
+    page.locator("#comparebar").getByRole("button", { name: /^Changed, 40/ }),
+  ).toBeVisible();
 });
 
 test("picking a change frames it and clouds it", async ({ page }) => {
@@ -342,7 +354,9 @@ test("a shape drawn during a compare joins the diff instead of falling out of it
   const drawn = page.locator("#comparelist .cmpl-row:not(.off)");
   await expect(drawn).toHaveCount(1);
   await expect(drawn).toContainText("added");
-  await expect(page.locator("#comparebar").getByRole("button", { name: /^Added, 1/ })).toBeVisible();
+  await expect(
+    page.locator("#comparebar").getByRole("button", { name: /^Added, 1/ }),
+  ).toBeVisible();
 
   // ...and every entity is classified, so nothing is drawn in the ordinary
   // colours in the middle of a diff.
@@ -369,7 +383,9 @@ test("a refresh keeps the class toggles the user set", async ({ page }) => {
   // would pass whether the bar was rebuilt or not, and the toggle check below
   // would then be guarding nothing.
   await drawCircle(page);
-  await expect(page.locator("#comparebar").getByRole("button", { name: /^Added, 2/ })).toBeVisible();
+  await expect(
+    page.locator("#comparebar").getByRole("button", { name: /^Added, 2/ }),
+  ).toBeVisible();
 
   // The hidden class must stay hidden — a rebuild is not a reset.
   await expect(

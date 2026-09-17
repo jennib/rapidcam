@@ -112,7 +112,9 @@ describe("region picking inside live text", () => {
     const loops = collectClosedLoops(doc.entities);
     expect(loops).toHaveLength(2); // outer ring + counter
 
-    const outer = loops.find((l) => !loops.some((o) => o !== l && pointInPolygon(l.verts[0], o.verts)));
+    const outer = loops.find(
+      (l) => !loops.some((o) => o !== l && pointInPolygon(l.verts[0], o.verts)),
+    );
     const counter = loops.find((l) => l !== outer) as (typeof loops)[number];
     expect(outer).toBeDefined();
 
@@ -194,7 +196,10 @@ describe("region picking inside live text", () => {
 
     const refs = bodies.map((b) => {
       const holes = loops.filter((h) => h !== b && pointInPolygon(h.verts[0], b.verts));
-      const p = interiorPoint(b.verts, holes.map((h) => h.verts)) as Vec2;
+      const p = interiorPoint(
+        b.verts,
+        holes.map((h) => h.verts),
+      ) as Vec2;
       return refAtPoint(p, loops) as NonNullable<ReturnType<typeof refAtPoint>>;
     });
     expect(refs.every(Boolean)).toBe(true);
@@ -295,7 +300,10 @@ describe("region picking inside live text", () => {
     const after = resolveRegion(ref, collectClosedLoops(doc.entities));
     expect(after).not.toBeNull();
     // Same contour of the same glyph, just placed differently.
-    expect(areaOf((after as NonNullable<typeof after>).outer) / t.sizeMM ** 2).toBeCloseTo(shape, 2);
+    expect(areaOf((after as NonNullable<typeof after>).outer) / t.sizeMM ** 2).toBeCloseTo(
+      shape,
+      2,
+    );
   });
 
   it("survives editing a LATER character", () => {

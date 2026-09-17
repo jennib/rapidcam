@@ -58,19 +58,15 @@ export class EllipseTool implements Tool {
       this.cursor = e.world;
       ctx.setHint("Drag out both axes, or type two diameters");
       const u = ctx.doc.displayUnit;
-      ctx.openTypeToDraw(
-        e.world,
-        [{ placeholder: `Ø x (${u})` }, { placeholder: `Ø y (${u})` }],
-        {
-          onCommit: (raws) => this.commitByText(raws, ctx),
-          onCancel: () => this.cancel(ctx),
-          onChange: (raws) => {
-            this.typedDx = this.readDia(raws[0], ctx);
-            this.typedDy = this.readDia(raws[1], ctx);
-            ctx.requestRender();
-          },
+      ctx.openTypeToDraw(e.world, [{ placeholder: `Ø x (${u})` }, { placeholder: `Ø y (${u})` }], {
+        onCommit: (raws) => this.commitByText(raws, ctx),
+        onCancel: () => this.cancel(ctx),
+        onChange: (raws) => {
+          this.typedDx = this.readDia(raws[0], ctx);
+          this.typedDy = this.readDia(raws[1], ctx);
+          ctx.requestRender();
         },
-      );
+      });
     } else {
       ctx.closeTypeToDraw();
       const { rx, ry } = this.axesFor(e.world);

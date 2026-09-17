@@ -58,10 +58,14 @@ function mount(doc: CADDocument): HTMLElement {
 
 /** The panel's action buttons, by their visible label. */
 function button(host: HTMLElement, label: string): HTMLButtonElement {
-  const all = [...host.querySelectorAll<HTMLButtonElement>("button.cam-add-btn, button.cam-gen-btn")];
+  const all = [
+    ...host.querySelectorAll<HTMLButtonElement>("button.cam-add-btn, button.cam-gen-btn"),
+  ];
   const found = all.find((b) => b.textContent?.includes(label));
   if (!found) {
-    throw new Error(`no button matching "${label}"; saw: ${all.map((b) => b.textContent).join(" | ")}`);
+    throw new Error(
+      `no button matching "${label}"; saw: ${all.map((b) => b.textContent).join(" | ")}`,
+    );
   }
   return found;
 }

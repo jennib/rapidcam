@@ -12,7 +12,9 @@ describe("Welcome Screen Example Indicators & Classification", () => {
     const examples = getExamples();
     expect(examples.length).toBeGreaterThan(0);
 
-    const dowel = examples.find((e) => e.file.name === "Rotary Spiral Dowel" || e.name.includes("Rotary Spiral"));
+    const dowel = examples.find(
+      (e) => e.file.name === "Rotary Spiral Dowel" || e.name.includes("Rotary Spiral"),
+    );
     expect(dowel).toBeDefined();
     const dowelKind = getExampleKind(dowel!.file);
     expect(dowelKind.process).toBe("cnc");
@@ -21,7 +23,9 @@ describe("Welcome Screen Example Indicators & Classification", () => {
     expect(dowelKind.isLaser).toBe(false);
     expect(dowelKind.isRotary).toBe(true);
 
-    const tumbler = examples.find((e) => e.file.name === "Tumbler Wrap" || e.name.includes("Tumbler"));
+    const tumbler = examples.find(
+      (e) => e.file.name === "Tumbler Wrap" || e.name.includes("Tumbler"),
+    );
     expect(tumbler).toBeDefined();
     const tumblerKind = getExampleKind(tumbler!.file);
     expect(tumblerKind.process).toBe("laser");
@@ -30,7 +34,9 @@ describe("Welcome Screen Example Indicators & Classification", () => {
     expect(tumblerKind.isLaser).toBe(true);
     expect(tumblerKind.isRotary).toBe(true);
 
-    const laserCoaster = examples.find((e) => e.file.name === "Laser Coaster" || e.name.includes("Laser Coaster"));
+    const laserCoaster = examples.find(
+      (e) => e.file.name === "Laser Coaster" || e.name.includes("Laser Coaster"),
+    );
     expect(laserCoaster).toBeDefined();
     const laserCoasterKind = getExampleKind(laserCoaster!.file);
     expect(laserCoasterKind.process).toBe("laser");
@@ -39,7 +45,9 @@ describe("Welcome Screen Example Indicators & Classification", () => {
     expect(laserCoasterKind.isLaser).toBe(true);
     expect(laserCoasterKind.isRotary).toBe(false);
 
-    const plate = examples.find((e) => e.file.name === "Mounting Plate" || e.name === "Mounting Plate");
+    const plate = examples.find(
+      (e) => e.file.name === "Mounting Plate" || e.name === "Mounting Plate",
+    );
     expect(plate).toBeDefined();
     const plateKind = getExampleKind(plate!.file);
     expect(plateKind.process).toBe("cnc");
@@ -75,10 +83,14 @@ describe("Welcome Screen Example Indicators & Classification", () => {
     expect(badgeTexts).toContain("Rotary Laser");
 
     // Filter buttons in Process and Stock groups
-    const processBtns = document.querySelectorAll<HTMLButtonElement>('button[data-filter-type="process"]');
+    const processBtns = document.querySelectorAll<HTMLButtonElement>(
+      'button[data-filter-type="process"]',
+    );
     expect(processBtns.length).toBe(3); // All, CNC, Laser
 
-    const stockBtns = document.querySelectorAll<HTMLButtonElement>('button[data-filter-type="stock"]');
+    const stockBtns = document.querySelectorAll<HTMLButtonElement>(
+      'button[data-filter-type="stock"]',
+    );
     expect(stockBtns.length).toBe(3); // All, Flat, Rotary
 
     const cncBtn = Array.from(processBtns).find((b) => b.dataset.value === "cnc")!;

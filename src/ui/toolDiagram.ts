@@ -136,7 +136,14 @@ function drawBallNose(svg: SVGElement, t: ToolDef): void {
   const d = `M ${CX - halfW} ${topY} L ${CX - halfW} ${bodyBottom} A ${halfW} ${halfW} 0 0 0 ${CX + halfW} ${bodyBottom} L ${CX + halfW} ${topY} Z`;
   svg.appendChild(node("path", { d }, OUTLINE));
   dimH(svg, CX - halfW, CX + halfW, topY - 12, `⌀ ${formatNativeLength(t.diameter, unitOf(t))}`);
-  label(svg, CX, bodyBottom + halfW + 12, `r = ${formatNativeLength(t.diameter / 2, unitOf(t))} (⌀/2)`, "middle", LBL);
+  label(
+    svg,
+    CX,
+    bodyBottom + halfW + 12,
+    `r = ${formatNativeLength(t.diameter / 2, unitOf(t))} (⌀/2)`,
+    "middle",
+    LBL,
+  );
 }
 
 /**
@@ -165,7 +172,14 @@ function drawTaperedBallNose(svg: SVGElement, t: ToolDef): void {
   svg.appendChild(node("path", { d }, OUTLINE));
   dimH(svg, lx, rx, topY - 12, `⌀ ${formatNativeLength(t.diameter, unitOf(t))}`);
   label(svg, CX, apexY - depth / 2, `${vAngle}°`, "middle", LBL_A);
-  label(svg, CX, apexY + 14, `tip ⌀ ${tipMM > 0 ? formatNativeLength(tipMM, unitOf(t)) : "—"}`, "middle", LBL);
+  label(
+    svg,
+    CX,
+    apexY + 14,
+    `tip ⌀ ${tipMM > 0 ? formatNativeLength(tipMM, unitOf(t)) : "—"}`,
+    "middle",
+    LBL,
+  );
 }
 
 function drawDrill(svg: SVGElement, t: ToolDef): void {

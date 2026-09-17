@@ -271,8 +271,10 @@ export function smoothNode(nodes: BezierNode[], closed: boolean, i: number): voi
     uy = (to.y - from.y) / d;
   }
 
-  const backReach = (prev ? dist(n.pos, prev.pos) : dist(n.pos, next?.pos ?? n.pos)) * AUTO_HANDLE_FRACTION;
-  const fwdReach = (next ? dist(n.pos, next.pos) : dist(n.pos, prev?.pos ?? n.pos)) * AUTO_HANDLE_FRACTION;
+  const backReach =
+    (prev ? dist(n.pos, prev.pos) : dist(n.pos, next?.pos ?? n.pos)) * AUTO_HANDLE_FRACTION;
+  const fwdReach =
+    (next ? dist(n.pos, next.pos) : dist(n.pos, prev?.pos ?? n.pos)) * AUTO_HANDLE_FRACTION;
   const back = inLen >= HANDLE_EPS ? inLen : backReach;
   const fwd = outLen >= HANDLE_EPS ? outLen : fwdReach;
   n.inH = { x: n.pos.x - ux * back, y: n.pos.y - uy * back };
@@ -455,4 +457,3 @@ export function reverseNodes(nodes: BezierNode[]): void {
     n.outH = t;
   }
 }
-

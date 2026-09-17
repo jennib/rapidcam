@@ -103,10 +103,9 @@ describe("examples are reproducible from their builders", () => {
     it(`${ex.file} matches its builder`, async () => {
       const built = `${JSON.stringify(serializeDoc(await ex.build(), ex.name), null, 2)}\n`;
       const committed = readFileSync(join(repoRoot, ex.file), "utf8");
-      expect(
-        built,
-        `${ex.file} is out of date with its builder — run \`npm run examples\``,
-      ).toBe(committed);
+      expect(built, `${ex.file} is out of date with its builder — run \`npm run examples\``).toBe(
+        committed,
+      );
     });
   }
 });

@@ -214,9 +214,7 @@ describe("Add Point Here", () => {
       }
       return best;
     };
-    const far = probe
-      .outlinePoints(0.01)
-      .reduce((hi, q) => (segDist(q) > segDist(hi) ? q : hi));
+    const far = probe.outlinePoints(0.01).reduce((hi, q) => (segDist(q) > segDist(hi) ? q : hi));
     expect(
       segDist(far),
       "curve and polygon never part by more than the pick band, so this proves nothing",

@@ -31,7 +31,6 @@ import { varMap } from "../model/variables";
 import { solve } from "../solver/solver";
 import { applyFile, normalizeRcam, type RcamFile } from "./fileio";
 
-
 /**
  * How far geometry may move under a solve before it is worth reporting. Well
  * under anything a machine can hold, and well over the ~1e-5 mm a converged

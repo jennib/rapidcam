@@ -3,7 +3,13 @@ import { describe, expect, test } from "vitest";
 import { applyFile, serializeDoc } from "../src/io/fileio";
 import { checkRcamText } from "../src/io/aiCheck";
 import { dimensionMeasure, makeDimension } from "../src/model/dimensions";
-import { blockSnapPoints, CADDocument, docGeo, ORIGIN_ENTITY_ID, refsAnchorBlockBbox } from "../src/model/document";
+import {
+  blockSnapPoints,
+  CADDocument,
+  docGeo,
+  ORIGIN_ENTITY_ID,
+  refsAnchorBlockBbox,
+} from "../src/model/document";
 import { CircleEntity, LineEntity } from "../src/model/entities";
 import { solve } from "../src/solver/solver";
 
@@ -73,9 +79,7 @@ describe("block-level dimensioning", () => {
 
   test("snapPoints exposes a block's points for drawing-tool snapping", () => {
     const { doc, blockId } = blockDoc();
-    expect(doc.snapPoints().some((p) => p.entityId === blockId && p.key === "center")).toBe(
-      true,
-    );
+    expect(doc.snapPoints().some((p) => p.entityId === blockId && p.key === "center")).toBe(true);
   });
 
   test("refsAnchorBlockBbox flags bbox points but not origin or plain entities", () => {

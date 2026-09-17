@@ -44,8 +44,7 @@ test("which space should a downscale average in", async ({ page }) => {
 
   const rows = await page.evaluate(
     async ({ IMAGES, REDUCTIONS, MAX_DEPTH_MM, GAMMAS }) => {
-      const srgbToLinear = (v: number) =>
-        v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      const srgbToLinear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
       const linearToSrgb = (v: number) =>
         v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055;
 

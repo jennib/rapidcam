@@ -135,7 +135,8 @@ describe("3-D preview agrees with the program", () => {
     // what any correct toolpath can remove.
     const ringArea = (r: Vec2[]) => {
       let a = 0;
-      for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j].x * r[i].y - r[i].x * r[j].y;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+        a += r[j].x * r[i].y - r[i].x * r[j].y;
       return Math.abs(a / 2);
     };
     const grossMM2 = regions.reduce((s, r) => s + ringArea(r.outer), 0);

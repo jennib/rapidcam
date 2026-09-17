@@ -43,7 +43,8 @@ async function readPanel(page: Page): Promise<{ readings: LabelReading[]; contro
       const x = v / 255;
       return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
     };
-    const lum = (c: number[]): number => 0.2126 * chan(c[0]) + 0.7152 * chan(c[1]) + 0.0722 * chan(c[2]);
+    const lum = (c: number[]): number =>
+      0.2126 * chan(c[0]) + 0.7152 * chan(c[1]) + 0.0722 * chan(c[2]);
     const ratio = (a: number[], b: number[]): number => {
       const x = lum(a);
       const y = lum(b);
@@ -106,11 +107,16 @@ test("every action label clears AA, disabled ones included", async ({ page }) =>
   // is real; the second says we actually found the panel, because an empty
   // list of readings satisfies every assertion in the loop.
   expect(control, "black on white must be 21:1 or the contrast maths is broken").toBeCloseTo(21, 1);
-  expect(readings.length, "no action buttons found — did the panel render?").toBeGreaterThanOrEqual(4);
+  expect(readings.length, "no action buttons found — did the panel render?").toBeGreaterThanOrEqual(
+    4,
+  );
 
   // The state under test: with no toolpaths, most of these are disabled. If
   // they were all enabled this spec would be measuring the wrong thing.
-  expect(readings.some((r) => r.disabled), "expected some disabled buttons here").toBe(true);
+  expect(
+    readings.some((r) => r.disabled),
+    "expected some disabled buttons here",
+  ).toBe(true);
 
   for (const r of readings) {
     expect(

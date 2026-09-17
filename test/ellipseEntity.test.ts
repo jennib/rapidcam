@@ -177,13 +177,30 @@ describe("DXF round trip", () => {
   it("still tessellates a partial elliptical arc, and says so", () => {
     // The deliberate limit: EllipseEntity is closed, so a sweep cannot be one.
     const dxf = [
-      "0", "SECTION", "2", "ENTITIES",
-      "0", "ELLIPSE",
-      "10", "0", "20", "0",
-      "11", "20", "21", "0",
-      "40", "0.5",
-      "41", "0", "42", String(TAU / 4),
-      "0", "ENDSEC", "0", "EOF",
+      "0",
+      "SECTION",
+      "2",
+      "ENTITIES",
+      "0",
+      "ELLIPSE",
+      "10",
+      "0",
+      "20",
+      "0",
+      "11",
+      "20",
+      "21",
+      "0",
+      "40",
+      "0.5",
+      "41",
+      "0",
+      "42",
+      String(TAU / 4),
+      "0",
+      "ENDSEC",
+      "0",
+      "EOF",
     ].join("\n");
     const res = importDxf(dxf, { mmPerUnit: 1 });
     expect(res.entities.some((x) => x instanceof PolylineEntity)).toBe(true);

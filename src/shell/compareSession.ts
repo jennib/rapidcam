@@ -94,11 +94,7 @@ export function buildCompare(
  * when the list is rebuilt, and silently moving the highlight to whatever now
  * sits at that index would point at the wrong change.
  */
-export function refreshCompare(
-  session: CompareSession,
-  doc: CADDocument,
-  docName: string,
-): void {
+export function refreshCompare(session: CompareSession, doc: CADDocument, docName: string): void {
   const { other, beforeDoc, beforeById } = session;
   const mine = serializeDoc(doc, docName);
   const diff = diffRcam(other, mine);

@@ -92,7 +92,12 @@ describe("joining curves", () => {
     b.inH = { x: 30, y: -20 };
     const A = doc.add(new PolyBezierEntity([a, b], false)) as PolyBezierEntity;
     const L = doc.add(new LineEntity({ x: 60, y: 0 }, { x: 120, y: 0 })) as LineEntity;
-    doc.dimensions.push(widthDim([[A.id, nodeKey("a")], [A.id, nodeKey("b")]]));
+    doc.dimensions.push(
+      widthDim([
+        [A.id, nodeKey("a")],
+        [A.id, nodeKey("b")],
+      ]),
+    );
     expect(measure(doc), "control: 60 before the join").toBe(60);
     A.selected = L.selected = true;
 

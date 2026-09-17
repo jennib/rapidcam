@@ -27,9 +27,11 @@ const stair = steppedBlock(30, 30, 3, 2);
 console.log("=== format detection ===");
 const domeBin = binarySTL(dome);
 const domeAsc = asciiSTL(dome, "dome");
-console.log(`binary fixture header starts with "solid": ${
-  new TextDecoder().decode(new Uint8Array(domeBin, 0, 5)) === "solid"
-}`);
+console.log(
+  `binary fixture header starts with "solid": ${
+    new TextDecoder().decode(new Uint8Array(domeBin, 0, 5)) === "solid"
+  }`,
+);
 console.log(`isBinarySTL(binary) = ${isBinarySTL(domeBin)}   (must be true)`);
 console.log(`isBinarySTL(ascii)  = ${isBinarySTL(domeAsc)}   (must be false)`);
 
@@ -48,7 +50,9 @@ for (let i = 0; i < a.vertices.length; i++)
 console.log(`count ${a.count} vs ${b.count}; worst vertex delta = ${worst}`);
 
 console.log("\n=== NaN handling ===");
-const poisoned = dome.slice(0, 10).map((t, i) => (i === 3 ? [...t.slice(0, 4), NaN, ...t.slice(5)] : t));
+const poisoned = dome
+  .slice(0, 10)
+  .map((t, i) => (i === 3 ? [...t.slice(0, 4), NaN, ...t.slice(5)] : t));
 const pm = parseSTL(binarySTL(poisoned));
 report("10 tris, 1 NaN", pm);
 console.log(`bounds finite: ${[pm.min.x, pm.max.z].every(Number.isFinite)} (must be true)`);
@@ -56,7 +60,10 @@ console.log(`bounds finite: ${[pm.min.x, pm.max.z].every(Number.isFinite)} (must
 console.log("\n=== degenerate inputs ===");
 report("empty buffer", parseSTL(new ArrayBuffer(0)));
 report("zero triangles", parseSTL(binarySTL([])));
-report("garbage text", parseSTL(new TextEncoder().encode("not an stl at all").buffer as ArrayBuffer));
+report(
+  "garbage text",
+  parseSTL(new TextEncoder().encode("not an stl at all").buffer as ArrayBuffer),
+);
 
 // ---------------------------------------------------------------------------
 // The heightfield. LOOK at it.
@@ -148,11 +155,20 @@ console.log("  size(mm)  thin(mm)   aspect     coord^2/area   worst min-barycent
 
 /** The weights exactly as `stlHeightfield` computes them, winding normalised. */
 function baryMin(
-  au: number, av: number, bu: number, bv: number, cu: number, cv: number,
-  px: number, py: number,
+  au: number,
+  av: number,
+  bu: number,
+  bv: number,
+  cu: number,
+  cv: number,
+  px: number,
+  py: number,
 ): number {
   let area2 = (bu - au) * (cv - av) - (bv - av) * (cu - au);
-  let Bu = bu, Bv = bv, Cu = cu, Cv = cv;
+  let Bu = bu,
+    Bv = bv,
+    Cu = cu,
+    Cv = cv;
   if (area2 < 0) {
     [Bu, Cu] = [cu, bu];
     [Bv, Cv] = [cv, bv];

@@ -694,8 +694,7 @@ describe("box joint: two panels actually mesh", () => {
   };
 
   const flippedComplementsItself = (p: string): boolean =>
-    [...p].reverse().join("") ===
-    [...p].map((ch) => (ch === "T" ? "_" : "T")).join("");
+    [...p].reverse().join("") === [...p].map((ch) => (ch === "T" ? "_" : "T")).join("");
 
   test("the default, and every even count, interlocks with a flipped copy", () => {
     expect(patternOf(6)).toBe("T_T_T_"); // the shipped default

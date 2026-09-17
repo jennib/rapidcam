@@ -43,9 +43,14 @@ let view: Viewport;
 let snap: SnapEngine;
 
 /** Ask the engine what is under a WORLD point, the way a pointer move does. */
-function snapAt(p: { x: number; y: number }): { kind: SnapKind; entityId: string; edgeKey?: string; pos: { x: number; y: number } } | null {
+function snapAt(p: {
+  x: number;
+  y: number;
+}): { kind: SnapKind; entityId: string; edgeKey?: string; pos: { x: number; y: number } } | null {
   const s = snap.resolve(view.worldToScreen(p), view, doc);
-  return s.snap ? { kind: s.snap.kind, entityId: s.snap.entityId, edgeKey: s.snap.edgeKey, pos: s.snap.pos } : null;
+  return s.snap
+    ? { kind: s.snap.kind, entityId: s.snap.entityId, edgeKey: s.snap.edgeKey, pos: s.snap.pos }
+    : null;
 }
 
 function add<T extends Entity>(e: T): T {

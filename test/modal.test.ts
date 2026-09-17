@@ -302,7 +302,8 @@ afterEach(() => {
  * program on a live machine that they were trying to back out of.
  */
 describe("choiceDialog", () => {
-  const buttons = () => [...document.querySelectorAll(".tp-dialog-footer button")] as HTMLButtonElement[];
+  const buttons = () =>
+    [...document.querySelectorAll(".tp-dialog-footer button")] as HTMLButtonElement[];
   const opts = {
     title: "Which board?",
     message: "line one\n\nline two",
@@ -315,7 +316,9 @@ describe("choiceDialog", () => {
 
   test("resolves the value of the choice that was pressed", async () => {
     const p = choiceDialog(opts);
-    buttons().find((b) => b.textContent === "Plug only")!.click();
+    buttons()
+      .find((b) => b.textContent === "Plug only")!
+      .click();
     await expect(p).resolves.toBe("male");
   });
 

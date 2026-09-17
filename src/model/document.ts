@@ -989,7 +989,14 @@ export type EntitySnapshot = EntitySnapshotCommon &
     // omitted when false so an open chain — the common one — stays compact.
     | {
         type: "polybezier";
-        nodes: { id: string; pos: Vec2; inH: Vec2; outH: Vec2; smooth: boolean; symmetric?: boolean }[];
+        nodes: {
+          id: string;
+          pos: Vec2;
+          inH: Vec2;
+          outH: Vec2;
+          smooth: boolean;
+          symmetric?: boolean;
+        }[];
         closed?: boolean;
         fit?: boolean;
       }

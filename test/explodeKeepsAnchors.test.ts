@@ -96,9 +96,10 @@ describe("explode carries the anchors onto the new edges", () => {
 
     const kept = doc.constraints.find((c) => c.id === mine);
     expect(kept, "the user's own constraint was pruned").toBeTruthy();
-    expect(kept?.points?.some((p) => p.entityId === r.id), "still points at the dead rect").toBe(
-      false,
-    );
+    expect(
+      kept?.points?.some((p) => p.entityId === r.id),
+      "still points at the dead rect",
+    ).toBe(false);
   });
 
   it("drops `center`, which no single edge has", () => {

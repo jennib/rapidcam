@@ -46,7 +46,12 @@ async function toPx(page: Page, mm: [number, number]): Promise<{ x: number; y: n
 interface ChainState {
   closed: boolean;
   segs: number;
-  nodes: { smooth: boolean; pos: [number, number]; inH: [number, number]; outH: [number, number] }[];
+  nodes: {
+    smooth: boolean;
+    pos: [number, number];
+    inH: [number, number];
+    outH: [number, number];
+  }[];
   /** Farthest the flattened curve strays from the straight line through the knots. */
   bow: number;
 }
@@ -371,5 +376,3 @@ test("an Alt-modified drag breaks the handle pair", async ({ page }) => {
   expect(Math.hypot(n.outH[0] - n.pos[0], n.outH[1] - n.pos[1])).toBeGreaterThan(10);
   expect(pb!.bow, "the leaving side never curved").toBeGreaterThan(2);
 });
-
-

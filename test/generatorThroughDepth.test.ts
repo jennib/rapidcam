@@ -76,9 +76,9 @@ describe("a generated through-cut follows the stock thickness", () => {
       const { doc, co } = generated(key, 6);
       doc.stockThickness = 12;
       co.onStockChanged();
-      expect(
-        lintDocumentFast(buildLintContext(doc)).map((f) => `${f.severity}:${f.code}`),
-      ).toEqual([]);
+      expect(lintDocumentFast(buildLintContext(doc)).map((f) => `${f.severity}:${f.code}`)).toEqual(
+        [],
+      );
     });
   }
 

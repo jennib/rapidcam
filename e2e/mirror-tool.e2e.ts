@@ -61,9 +61,27 @@ const SCENE = [
     // rather than read.
     fit: true,
     nodes: [
-      { id: "a", pos: { x: 150, y: 60 }, inH: { x: 150, y: 60 }, outH: { x: 150, y: 60 }, smooth: true },
-      { id: "b", pos: { x: 210, y: 120 }, inH: { x: 210, y: 120 }, outH: { x: 210, y: 120 }, smooth: true },
-      { id: "c", pos: { x: 270, y: 55 }, inH: { x: 270, y: 55 }, outH: { x: 270, y: 55 }, smooth: true },
+      {
+        id: "a",
+        pos: { x: 150, y: 60 },
+        inH: { x: 150, y: 60 },
+        outH: { x: 150, y: 60 },
+        smooth: true,
+      },
+      {
+        id: "b",
+        pos: { x: 210, y: 120 },
+        inH: { x: 210, y: 120 },
+        outH: { x: 210, y: 120 },
+        smooth: true,
+      },
+      {
+        id: "c",
+        pos: { x: 270, y: 55 },
+        inH: { x: 270, y: 55 },
+        outH: { x: 270, y: 55 },
+        smooth: true,
+      },
     ],
   },
   { type: "point", id: "pt-1", pos: { x: 160, y: 150 } },

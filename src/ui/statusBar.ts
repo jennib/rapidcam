@@ -355,7 +355,8 @@ export class StatusBar {
 
   setZoom(scale: number): void {
     this.zoomEl.innerHTML = `Zoom <b>${zoomPercent(scale)}%</b>`;
-    this.zoomEl.title = "100% is actual size — the part measures on screen what it measures in the material";
+    this.zoomEl.title =
+      "100% is actual size — the part measures on screen what it measures in the material";
   }
 
   setPatternStatus(staleCount: number, blockedCount = 0): void {

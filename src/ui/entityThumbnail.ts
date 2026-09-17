@@ -145,9 +145,7 @@ export function renderThumbnailSvg(file: RcamFile): string | null {
         // through negated, exactly once.
         const deg = (-ang * 180) / Math.PI;
         const xf = ang ? ` transform="rotate(${n(deg)} ${n(c.x)} ${n(fy(c.y))})"` : "";
-        prims.push(
-          `<ellipse cx="${n(c.x)}" cy="${n(fy(c.y))}" rx="${n(rx)}" ry="${n(ry)}"${xf}/>`,
-        );
+        prims.push(`<ellipse cx="${n(c.x)}" cy="${n(fy(c.y))}" rx="${n(rx)}" ry="${n(ry)}"${xf}/>`);
         break;
       }
       case "rectangle": {

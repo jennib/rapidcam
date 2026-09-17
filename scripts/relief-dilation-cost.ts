@@ -18,9 +18,21 @@ import { toolContactField } from "../src/cam/toolProfile";
 import type { CAMOperation } from "../src/cam/types";
 
 const op = (diameter: number): CAMOperation => ({
-  id: "o", name: "relief", type: "engrave", entityIds: [], side: "outside",
-  toolType: "ball-nose", toolNumber: 1, diameter, feedrate: 1500, plungeRate: 300,
-  spindleSpeed: 18000, safeZ: 5, depth: -3, stepdown: 3, stepover: 0.4,
+  id: "o",
+  name: "relief",
+  type: "engrave",
+  entityIds: [],
+  side: "outside",
+  toolType: "ball-nose",
+  toolNumber: 1,
+  diameter,
+  feedrate: 1500,
+  plungeRate: 300,
+  spindleSpeed: 18000,
+  safeZ: 5,
+  depth: -3,
+  stepdown: 3,
+  stepover: 0.4,
 });
 
 /** A source image of `px`² pixels under one of three characters. */

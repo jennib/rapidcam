@@ -585,7 +585,10 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
       // out explicitly, which most exporters do before adding `z` on top — the
       // same duplicate `flushPoly` drops. Its in-handle is the closing
       // segment's control and has to survive onto the node that remains.
-      while (curveNodes.length > 2 && coincident(curveNodes[curveNodes.length - 1].pos, curveNodes[0].pos)) {
+      while (
+        curveNodes.length > 2 &&
+        coincident(curveNodes[curveNodes.length - 1].pos, curveNodes[0].pos)
+      ) {
         const dropped = curveNodes.pop();
         if (!dropped) break;
         curveNodes[0].inH = dropped.inH;
@@ -765,7 +768,7 @@ export function parsePath(d: string, sc: SvgScale): Entity[] {
           const arc = svgArcToWorld(fromU, toU, ns[0], ns[1], ns[2], ns[3] !== 0, ns[4] !== 0, sc);
           if (arc?.kind === "arc") {
             flushCurve(false);
-          flushPoly(false);
+            flushPoly(false);
             entities.push(new ArcEntity(arc.center, arc.radius, arc.startAngle, arc.endAngle));
           } else {
             // Either an ellipse — nothing in this model can hold one, so it
@@ -853,12 +856,7 @@ function fa(el: Element, name: string): number {
   return parseFloat(el.getAttribute(name) ?? "0") || 0;
 }
 
-function processElement(
-  el: Element,
-  parentSc: SvgScale,
-  out: Entity[],
-  log: WarningLog,
-): void {
+function processElement(el: Element, parentSc: SvgScale, out: Entity[], log: WarningLog): void {
   for (const child of Array.from(el.children)) {
     // Strip namespace prefix (e.g. "svg:path" -> "path")
     const tag = child.tagName.toLowerCase().replace(/^[^:]+:/, "");
@@ -901,7 +899,9 @@ function processElement(
           // A non-uniform scale or a skew turns the circle into an ellipse,
           // which this model cannot hold. Approximating beats the alternative:
           // dropping it would leave a hole uncut with nothing said.
-          log.warn("a circle under a non-uniform transform is an ellipse — approximated as a polygon");
+          log.warn(
+            "a circle under a non-uniform transform is an ellipse — approximated as a polygon",
+          );
           const pts: Vec2[] = [];
           for (let k = 0; k < ELLIPSE_SEGMENTS; k++) {
             const t = (k / ELLIPSE_SEGMENTS) * Math.PI * 2;
@@ -976,9 +976,7 @@ function processElement(
             const k = scaleOf(sc.m);
             const o = absXY(ec.x, ec.y, sc);
             const ax = absXY(ec.x + 1, ec.y, sc);
-            out.push(
-              new EllipseEntity(o, erx * k, ery * k, Math.atan2(ax.y - o.y, ax.x - o.x)),
-            );
+            out.push(new EllipseEntity(o, erx * k, ery * k, Math.atan2(ax.y - o.y, ax.x - o.x)));
           } else {
             // A non-uniform scale or a skew turns it into something no ellipse
             // can hold, so this one still approximates — and still says so.

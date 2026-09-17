@@ -219,9 +219,7 @@ test("Enter in the Text field is a line break, not a commit", () => {
   seedFont();
   typeText("HELLO");
 
-  textField().dispatchEvent(
-    new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
-  );
+  textField().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   expect(onApply, "Enter in the text field must not commit").not.toHaveBeenCalled();
 
   // Ctrl+Enter is the way out of a multi-line box, and still applies.

@@ -105,11 +105,7 @@ export const example: Example = {
         ] as const) {
           const h = named(
             doc,
-            new CircleEntity(
-              { x: hx, y: y + PART_H / 2 },
-              HOLE_DIA / 2,
-              `ent-hole-${n}${tag}`,
-            ),
+            new CircleEntity({ x: hx, y: y + PART_H / 2 }, HOLE_DIA / 2, `ent-hole-${n}${tag}`),
             `Part ${n} hole ${tag.toUpperCase()}`,
           );
           h.layerId = HOLES;

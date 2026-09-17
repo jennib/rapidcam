@@ -59,7 +59,13 @@ import { reliefEncodingFor, reliefToolSupported } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
 import { reliefRest, restCentreRegions } from "./rest";
 import { steepSplit } from "./steep";
-import { computeTabRegions, pathLengths, planTabs, resolveTabCount, splitPathForTabs } from "./tabs";
+import {
+  computeTabRegions,
+  pathLengths,
+  planTabs,
+  resolveTabCount,
+  splitPathForTabs,
+} from "./tabs";
 import { textToContours } from "./textOutlines";
 import { ballHeight, coneHeight, taperedBallHeight, toolContactField } from "./toolProfile";
 import {

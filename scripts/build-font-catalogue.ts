@@ -83,7 +83,9 @@ function styleLabel(weight: number, style: string): string {
  * parser for a build script: `name`, `category`, and each `fonts { … }` block's
  * weight/style/filename.
  */
-function parseMetadata(text: string): { name: string; category: string; variants: Variant[] } | null {
+function parseMetadata(
+  text: string,
+): { name: string; category: string; variants: Variant[] } | null {
   const name = /^name:\s*"([^"]+)"/m.exec(text)?.[1];
   if (!name) return null;
   const category = /^category:\s*"?([A-Z_]+)"?/m.exec(text)?.[1] ?? "SANS_SERIF";

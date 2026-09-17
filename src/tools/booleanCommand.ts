@@ -22,7 +22,12 @@
  * gentler-sounding option.
  */
 
-import { intersectPolygonSets, signedArea, subtractPolygonSets, unionPolygons } from "../cam/offset";
+import {
+  intersectPolygonSets,
+  signedArea,
+  subtractPolygonSets,
+  unionPolygons,
+} from "../cam/offset";
 import { collectClosedLoops, type RegionLoop } from "../cam/loops";
 import type { CADDocument } from "../model/document";
 import { type Entity, PolylineEntity } from "../model/entities";

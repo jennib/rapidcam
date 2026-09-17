@@ -117,9 +117,10 @@ describe("closed entity types are machinable", () => {
   for (const type of CLOSED_ALONE) {
     it(`a lone ${type} yields a loop with real area`, () => {
       const loops = collectClosedLoops([BUILDERS[type]()]);
-      expect(loops.length, `${type} produced no machinable loop — it would draw but never cut`).toBe(
-        1,
-      );
+      expect(
+        loops.length,
+        `${type} produced no machinable loop — it would draw but never cut`,
+      ).toBe(1);
       // Area, not merely "a loop": a degenerate ring of coincident points would
       // satisfy a count and cut nothing.
       expect(Math.abs(signedArea(loops[0].verts))).toBeGreaterThan(1);

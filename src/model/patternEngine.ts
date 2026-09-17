@@ -357,8 +357,7 @@ function expectedStepCount(doc: CADDocument, pat: PatternDef, resolved: PatternS
  */
 export function reconcileLoadedPatterns(doc: CADDocument): void {
   for (const pat of [...doc.patterns]) {
-    const mismatch =
-      pat.instanceIds.length !== expectedStepCount(doc, pat, resolveShape(doc, pat));
+    const mismatch = pat.instanceIds.length !== expectedStepCount(doc, pat, resolveShape(doc, pat));
     if (!mismatch && !isParamStale(doc, pat)) continue;
     regenerateStored(doc, pat);
   }

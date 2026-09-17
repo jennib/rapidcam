@@ -112,7 +112,8 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:var(--bg-card,#1d1e24);border:1px solid var(--border,#2c2e38);border-radius:6px;";
 
   const statusBadge = document.createElement("div");
-  statusBadge.style.cssText = "display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;";
+  statusBadge.style.cssText =
+    "display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;";
   const statusDot = document.createElement("span");
   statusDot.style.cssText = "width:8px;height:8px;border-radius:50%;background:#888;";
   const statusText = document.createElement("span");
@@ -223,7 +224,8 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
 
     const val = document.createElement("div");
     val.id = `dro-val-${axis.toLowerCase()}`;
-    val.style.cssText = "font-size:18px;font-weight:bold;font-family:monospace;color:#5aa0ff;margin:4px 0;";
+    val.style.cssText =
+      "font-size:18px;font-weight:bold;font-family:monospace;color:#5aa0ff;margin:4px 0;";
     val.textContent = "0.000";
 
     const zeroBtn = document.createElement("button");
@@ -321,7 +323,8 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
 
   // Jog Buttons Layout (XY pad on left, Z column on right)
   const jogPadRow = document.createElement("div");
-  jogPadRow.style.cssText = "display:flex;justify-content:space-around;align-items:center;gap:16px;margin:4px 0;";
+  jogPadRow.style.cssText =
+    "display:flex;justify-content:space-around;align-items:center;gap:16px;margin:4px 0;";
 
   // XY Grid
   const xyGrid = document.createElement("div");
@@ -410,7 +413,9 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   probeBtn.style.cssText = "font-size:11px;padding:4px 8px;margin-top:2px;";
   probeBtn.textContent = "Start Probe Z";
   probeBtn.addEventListener("click", async () => {
-    const thickMm = isInch ? parseFloat(probeThickInput.value) * 25.4 : parseFloat(probeThickInput.value);
+    const thickMm = isInch
+      ? parseFloat(probeThickInput.value) * 25.4
+      : parseFloat(probeThickInput.value);
     if (Number.isNaN(thickMm) || thickMm <= 0) {
       toast("Invalid touch plate thickness");
       return;
@@ -510,7 +515,8 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
 
   const startBtn = document.createElement("button");
   startBtn.className = "cam-gen-btn";
-  startBtn.style.cssText = "flex:2;height:38px;padding:6px 14px;margin:0;font-size:13px;font-weight:bold;";
+  startBtn.style.cssText =
+    "flex:2;height:38px;padding:6px 14px;margin:0;font-size:13px;font-weight:bold;";
   startBtn.textContent = "▶ Start Cutting";
   if (!opts.gcode) startBtn.disabled = true;
 

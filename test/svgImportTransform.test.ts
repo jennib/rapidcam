@@ -30,7 +30,10 @@ import { collectClosedLoops } from "../src/cam/loops";
  */
 
 /** A 100×100 mm document, 1 user unit = 1 mm, so world mm = (x, 100 − y). */
-function parse(body: string, root = 'width="100mm" height="100mm" viewBox="0 0 100 100"'): Entity[] {
+function parse(
+  body: string,
+  root = 'width="100mm" height="100mm" viewBox="0 0 100 100"',
+): Entity[] {
   return importSvg(`<svg xmlns="http://www.w3.org/2000/svg" ${root}>${body}</svg>`).entities;
 }
 
@@ -159,9 +162,7 @@ describe("SVG path data under a transform", () => {
     // The thing #257 is about. Three C commands used to arrive as three
     // unrelated BezierEntities: impossible to select as one object, and with
     // nothing holding the joints together when either side was edited.
-    const ents = parse(
-      `<path d="M0,0 C10,0 20,10 30,10 C40,10 50,20 60,20 C70,20 80,10 90,10"/>`,
-    );
+    const ents = parse(`<path d="M0,0 C10,0 20,10 30,10 C40,10 50,20 60,20 C70,20 80,10 90,10"/>`);
     const drawn = ents.filter((e) => e.id !== "__origin__");
     expect(drawn).toHaveLength(1);
     const pb = drawn[0] as PolyBezierEntity;
@@ -360,10 +361,7 @@ describe("viewBox origin", () => {
 
   it("handles a negative viewBox origin", () => {
     const l = onlyLine(
-      parse(
-        `<path d="M0,-50 L100,-50"/>`,
-        'width="100mm" height="100mm" viewBox="0 -50 100 100"',
-      ),
+      parse(`<path d="M0,-50 L100,-50"/>`, 'width="100mm" height="100mm" viewBox="0 -50 100 100"'),
     );
     expect(xy(l.a)).toEqual([0, 100]);
     expect(xy(l.b)).toEqual([100, 100]);

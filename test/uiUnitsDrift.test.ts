@@ -65,7 +65,9 @@ function offenders(): { file: string; line: number; text: string }[] {
     relative(repoRoot, join(repoRoot, f)).split("\\").join("/"),
   );
   // The glob resolving to nothing looks exactly like every file being clean.
-  expect(files.length, "the source glob found no UI files — the scan is broken").toBeGreaterThan(20);
+  expect(files.length, "the source glob found no UI files — the scan is broken").toBeGreaterThan(
+    20,
+  );
 
   const found: { file: string; line: number; text: string }[] = [];
   for (const file of files) {
@@ -91,9 +93,9 @@ describe("no UI surface prints raw millimetres", () => {
         : `raw millimetres in the UI:\n${bad
             .map((o) => `  ${o.file}:${o.line}  ${o.text}`)
             .join("\n")}\n\n` +
-          "A length shown to the user goes through core/units with doc.displayUnit. " +
-          "If this one genuinely means millimetres (a controller setting, a posted " +
-          "program), add the FILE to ALLOWED with the reason.",
+            "A length shown to the user goes through core/units with doc.displayUnit. " +
+            "If this one genuinely means millimetres (a controller setting, a posted " +
+            "program), add the FILE to ALLOWED with the reason.",
     ).toEqual([]);
   });
 

@@ -68,9 +68,7 @@ describe("decodeShareUrl (the reverse direction)", () => {
 
   it("rejects a URL with no design payload with a pointer to Copy Share Link", async () => {
     await expect(decodeShareUrl("https://rcamhub.com/")).rejects.toThrow(/no design payload/);
-    await expect(decodeShareUrl("https://rcamhub.com/#other=1")).rejects.toThrow(
-      /Copy Share Link/,
-    );
+    await expect(decodeShareUrl("https://rcamhub.com/#other=1")).rejects.toThrow(/Copy Share Link/);
   });
 
   it("rejects an unknown codec with a clear message", async () => {

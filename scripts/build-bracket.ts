@@ -39,7 +39,14 @@ const POINTS = [
 ];
 
 /** Segment i runs from vertex i; even ones lie flat, odd ones stand up. */
-const ORTHO = ["horizontal", "vertical", "horizontal", "vertical", "horizontal", "vertical"] as const;
+const ORTHO = [
+  "horizontal",
+  "vertical",
+  "horizontal",
+  "vertical",
+  "horizontal",
+  "vertical",
+] as const;
 
 export const example: Example = {
   file: "examples/bracket.rcam",
@@ -62,11 +69,7 @@ export const example: Example = {
     // the same physical vertex has the same id in every copy of this file — and
     // `spliceVertices` is the only thing that mints fresh ones, which nothing
     // here does.
-    const outline = named(
-      doc,
-      new PolylineEntity(POINTS, true, "ent-bracket"),
-      "Bracket outline",
-    );
+    const outline = named(doc, new PolylineEntity(POINTS, true, "ent-bracket"), "Bracket outline");
     outline.layerId = "layer-part";
 
     doc.addConstraint(
@@ -92,10 +95,22 @@ export const example: Example = {
       { entityId: outline.id, key: `v${b}` },
     ];
     for (const [id, d] of [
-      ["dim-bracket-span", makeDimension("horizontal", { points: span(0, 1), value: SPAN, offset: -10 })],
-      ["dim-bracket-rise", makeDimension("vertical", { points: span(0, 5), value: RISE, offset: -10 })],
-      ["dim-bracket-leg-h", makeDimension("vertical", { points: span(1, 2), value: LEG, offset: 10 })],
-      ["dim-bracket-leg-v", makeDimension("horizontal", { points: span(4, 5), value: LEG, offset: 10 })],
+      [
+        "dim-bracket-span",
+        makeDimension("horizontal", { points: span(0, 1), value: SPAN, offset: -10 }),
+      ],
+      [
+        "dim-bracket-rise",
+        makeDimension("vertical", { points: span(0, 5), value: RISE, offset: -10 }),
+      ],
+      [
+        "dim-bracket-leg-h",
+        makeDimension("vertical", { points: span(1, 2), value: LEG, offset: 10 }),
+      ],
+      [
+        "dim-bracket-leg-v",
+        makeDimension("horizontal", { points: span(4, 5), value: LEG, offset: 10 }),
+      ],
     ] as const) {
       doc.addDimension(withId(d, id));
     }

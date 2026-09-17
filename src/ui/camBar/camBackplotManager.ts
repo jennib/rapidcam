@@ -41,11 +41,7 @@ import { backplotOpsInWorker, type OpBackplotResult } from "../../cam/gcodeWorke
 import { flipUsesPins, opFace } from "../../cam/flip";
 import { reliefImageIds } from "../../cam/reliefOps";
 import { resolveOpTool, type CAMOperation } from "../../cam/types";
-import {
-  type BackplotLayer,
-  type CADDocument,
-  resolveOrigin,
-} from "../../model/document";
+import { type BackplotLayer, type CADDocument, resolveOrigin } from "../../model/document";
 import { COLORS } from "../../view/colors";
 import { opColor } from "./opColors";
 import { opPathKey } from "./opProgramKey";
@@ -293,8 +289,14 @@ export class CamBackplotManager {
 
       // Two batches: the ordinary program(s), then the inlay plugs — which need
       // the emit-time inlaySide the ordinary opts do not carry.
-      await file(pending.filter((p) => p.variant !== "male"), {});
-      await file(pending.filter((p) => p.variant === "male"), { inlaySide: "male" });
+      await file(
+        pending.filter((p) => p.variant !== "male"),
+        {},
+      );
+      await file(
+        pending.filter((p) => p.variant === "male"),
+        { inlaySide: "male" },
+      );
       this.publish();
     } catch (err) {
       // Logged, not swallowed: the silent version made a real worker failure

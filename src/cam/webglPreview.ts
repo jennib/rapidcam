@@ -1927,8 +1927,7 @@ export class WebGLPreview {
     // Farthest-first, so a near axis overlaps a far one rather than the reverse.
     // Depth is along the view direction: eye - target, i.e. the `up`/`right`
     // basis's third vector.
-    const depth = (d: [number, number, number]) =>
-      d[0] * cy * sw + d[1] * sy + d[2] * cy * cw;
+    const depth = (d: [number, number, number]) => d[0] * cy * sw + d[1] * sy + d[2] * cy * cw;
     const ordered = [...AXES].sort((a, b) => depth(a.dir) - depth(b.dir));
     this.axisEl.innerHTML = ordered
       .map(({ name, dir, color }) => {

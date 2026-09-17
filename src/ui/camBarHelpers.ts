@@ -103,7 +103,8 @@ export function comboOf(op: CAMOperation, doc?: CADDocument): OpCombo {
   // is just an engrave. On a laser machine, relief carving does not exist; an image
   // engrave is a raster laser engrave.
   if (op.type === "relief-rough") return "relief";
-  if (op.type === "engrave" && doc && !doc.isLaser && reliefImageIds(op, doc).length > 0) return "relief";
+  if (op.type === "engrave" && doc && !doc.isLaser && reliefImageIds(op, doc).length > 0)
+    return "relief";
   return COMBO_OF_TYPE[op.type];
 }
 

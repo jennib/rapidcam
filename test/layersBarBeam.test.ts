@@ -232,7 +232,9 @@ test("mill-only actions are not offered on machines that refuse them", () => {
     return controls
       .filter((el) => /tiles|Two-sided/i.test(el.textContent ?? ""))
       .map((el) => {
-        const name = el.classList.contains("cam-setting-row") ? "Two-sided" : el.textContent?.trim();
+        const name = el.classList.contains("cam-setting-row")
+          ? "Two-sided"
+          : el.textContent?.trim();
         return `${name}:${el.style.display === "none" ? "hidden" : "shown"}`;
       });
   };

@@ -13,7 +13,12 @@
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
-import { PLINTH_WARN, stlHeightfield, type Heightfield, type UpAxis } from "../src/cam/stlHeightfield";
+import {
+  PLINTH_WARN,
+  stlHeightfield,
+  type Heightfield,
+  type UpAxis,
+} from "../src/cam/stlHeightfield";
 import { parseSTL, suggestUnitScale, type STLMesh } from "../src/io/stlImport";
 import { rasterField } from "../src/cam/rasterEngrave";
 import { HEIGHTFIELD_WHITE_THRESHOLD } from "../src/cam/reliefEncoding";
@@ -278,17 +283,41 @@ const UP = (process.env.UP ?? "+Z") as UpAxis;
 function reorient(mesh: STLMesh, up: UpAxis): STLMesh {
   if (up === "+Z") return mesh;
   const B: Record<string, [number[], number[], number[]]> = {
-    "-Z": [[1, 0, 0], [0, -1, 0], [0, 0, -1]],
-    "+Y": [[1, 0, 0], [0, 0, -1], [0, 1, 0]],
-    "-Y": [[1, 0, 0], [0, 0, 1], [0, -1, 0]],
-    "+X": [[0, 1, 0], [0, 0, 1], [1, 0, 0]],
-    "-X": [[0, 1, 0], [0, 0, -1], [-1, 0, 0]],
+    "-Z": [
+      [1, 0, 0],
+      [0, -1, 0],
+      [0, 0, -1],
+    ],
+    "+Y": [
+      [1, 0, 0],
+      [0, 0, -1],
+      [0, 1, 0],
+    ],
+    "-Y": [
+      [1, 0, 0],
+      [0, 0, 1],
+      [0, -1, 0],
+    ],
+    "+X": [
+      [0, 1, 0],
+      [0, 0, 1],
+      [1, 0, 0],
+    ],
+    "-X": [
+      [0, 1, 0],
+      [0, 0, -1],
+      [-1, 0, 0],
+    ],
   };
   const [U, V, H] = B[up];
   const v = mesh.vertices;
   const out = new Float32Array(v.length);
-  let mnx = Infinity, mny = Infinity, mnz = Infinity;
-  let mxx = -Infinity, mxy = -Infinity, mxz = -Infinity;
+  let mnx = Infinity,
+    mny = Infinity,
+    mnz = Infinity;
+  let mxx = -Infinity,
+    mxy = -Infinity,
+    mxz = -Infinity;
   for (let i = 0; i < v.length; i += 3) {
     const x = v[i] * U[0] + v[i + 1] * U[1] + v[i + 2] * U[2];
     const y = v[i] * V[0] + v[i + 1] * V[1] + v[i + 2] * V[2];
@@ -363,8 +392,7 @@ function show(hf: Heightfield, label: string, cols = 76): void {
     `\n--- ${label}: ${hf.width}x${hf.height} cells, ` +
       `${hf.widthMM.toFixed(1)}x${hf.heightMM.toFixed(1)}mm, ` +
       `z ${hf.zMinMM.toFixed(2)}..${hf.zMaxMM.toFixed(2)}mm, empty=${(
-        (hf.emptyCells / (hf.width * hf.height)) *
-        100
+        (hf.emptyCells / (hf.width * hf.height)) * 100
       ).toFixed(1)}%`,
   );
   // Rows are squashed twice as hard as columns: a terminal cell is ~2:1 tall.
@@ -382,7 +410,6 @@ function show(hf: Heightfield, label: string, cols = 76): void {
 // Synthetic shapes: shapes whose answer is known in closed form, so a wrong
 // implementation is caught before any real file is interpreted.
 // ---------------------------------------------------------------------------
-
 
 /** A hollow open-topped tube: the case an empty-cell ratio cannot see at all. */
 function vase(rOuter = 20, wall = 2, h = 40, n = 96): Tri[] {
@@ -406,8 +433,28 @@ function vase(rOuter = 20, wall = 2, h = 40, n = 96): Tri[] {
   for (let j = 0; j < n; j++) {
     const f0 = (j / n) * 2 * Math.PI;
     const f1 = ((j + 1) / n) * 2 * Math.PI;
-    tris.push([0, 0, 0, rOuter * Math.cos(f1), rOuter * Math.sin(f1), 0, rOuter * Math.cos(f0), rOuter * Math.sin(f0), 0]);
-    tris.push([0, 0, wall, rInner * Math.cos(f0), rInner * Math.sin(f0), wall, rInner * Math.cos(f1), rInner * Math.sin(f1), wall]);
+    tris.push([
+      0,
+      0,
+      0,
+      rOuter * Math.cos(f1),
+      rOuter * Math.sin(f1),
+      0,
+      rOuter * Math.cos(f0),
+      rOuter * Math.sin(f0),
+      0,
+    ]);
+    tris.push([
+      0,
+      0,
+      wall,
+      rInner * Math.cos(f0),
+      rInner * Math.sin(f0),
+      wall,
+      rInner * Math.cos(f1),
+      rInner * Math.sin(f1),
+      wall,
+    ]);
     const A: [number, number, number] = [rInner * Math.cos(f0), rInner * Math.sin(f0), h];
     const B: [number, number, number] = [rInner * Math.cos(f1), rInner * Math.sin(f1), h];
     const C: [number, number, number] = [rOuter * Math.cos(f1), rOuter * Math.sin(f1), h];
@@ -419,7 +466,6 @@ function vase(rOuter = 20, wall = 2, h = 40, n = 96): Tri[] {
   }
   return tris;
 }
-
 
 /** A torus lying flat: a real undercut, and a hole through the middle. */
 function torus(R = 20, r = 6, nMaj = 96, nMin = 48): Tri[] {
@@ -578,11 +624,17 @@ function load3MF(path: string): { name: string; mesh: STLMesh }[] {
     while ((tm = T.exec(tBlock)) !== null) tri.push(+tm[1], +tm[2], +tm[3]);
     if (tri.length === 0) continue;
     const verts = new Float32Array(tri.length * 3);
-    let mnx = Infinity, mny = Infinity, mnz = Infinity;
-    let mxx = -Infinity, mxy = -Infinity, mxz = -Infinity;
+    let mnx = Infinity,
+      mny = Infinity,
+      mnz = Infinity;
+    let mxx = -Infinity,
+      mxy = -Infinity,
+      mxz = -Infinity;
     for (let i = 0; i < tri.length; i++) {
       const o = tri[i] * 3;
-      const x = xs[o], y = xs[o + 1], z = xs[o + 2];
+      const x = xs[o],
+        y = xs[o + 1],
+        z = xs[o + 2];
       verts[i * 3] = x;
       verts[i * 3 + 1] = y;
       verts[i * 3 + 2] = z;
@@ -616,7 +668,9 @@ function loadAny(f: string): { name: string; mesh: STLMesh }[] {
   return [
     {
       name: basename(f),
-      mesh: parseSTL(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer),
+      mesh: parseSTL(
+        buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer,
+      ),
     },
   ];
 }
@@ -817,7 +871,9 @@ if (process.env.REST) {
     let lo = 0;
     for (const hi of buckets) {
       const n = real.filter((r) => r.openPct >= lo && r.openPct < hi).length;
-      console.log(`  ${`${lo}–${hi}%`.padStart(10)} ${String(n).padStart(4)} ${"█".repeat(Math.min(70, n))}`);
+      console.log(
+        `  ${`${lo}–${hi}%`.padStart(10)} ${String(n).padStart(4)} ${"█".repeat(Math.min(70, n))}`,
+      );
       lo = hi;
     }
     const worth = real.filter((r) => r.deepPct >= 0.5).length;
@@ -864,7 +920,8 @@ if (process.env.REST) {
       for (let x = 0; x < W; x++) {
         const mx = (x / W) * MM;
         let z = depth; // height above the base plane, mm
-        if (mx > 12 && mx < 17) z = 0; // 5mm slot: a ⌀3 fits, a ⌀6 does not
+        if (mx > 12 && mx < 17)
+          z = 0; // 5mm slot: a ⌀3 fits, a ⌀6 does not
         else if (mx > 26) z = 3; // a wide step down: 7mm deep, a ⌀6 clears it
         gray[y * W + x] = Math.round((z / depth) * 255);
       }
@@ -905,8 +962,10 @@ if (process.env.REST) {
       `\n=== ${MM}mm plate, ${depth}mm deep: a 5mm slot at x=12..17 and a step down at x>26 ===` +
         `\n    cells ${field.cols}x${field.rows.length} at ${pitch.toFixed(1)}mm; ⌀${ROUGH_D} roughed, ⌀${REST_D} resting`,
     );
-    draw("depth field (. = stock top, @ = full depth)", (row, c) =>
-      RAMP[Math.min(RAMP.length - 1, Math.round(field.rows[row].levels[c] * (RAMP.length - 1)))],
+    draw(
+      "depth field (. = stock top, @ = full depth)",
+      (row, c) =>
+        RAMP[Math.min(RAMP.length - 1, Math.round(field.rows[row].levels[c] * (RAMP.length - 1)))],
     );
     draw("SHIPPED mask — difference of openings (# = cut)", (row, c) =>
       r.kind === "mask" && r.keep(row, c) ? "#" : ".",
@@ -956,7 +1015,12 @@ if (args.length > 0) {
         // not something anyone would carve; they only add noise to the corpus.
         if (mesh.count < 100) continue;
         const t0 = performance.now();
-        const r = measure(name + (UP === "+Z" ? "" : ` [${UP}]`), mesh, suggestUnitScale(mesh).scale, "");
+        const r = measure(
+          name + (UP === "+Z" ? "" : ` [${UP}]`),
+          mesh,
+          suggestUnitScale(mesh).scale,
+          "",
+        );
         r.note = `${(performance.now() - t0).toFixed(0)}ms`;
         real.push(r);
       }

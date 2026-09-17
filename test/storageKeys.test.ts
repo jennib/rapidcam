@@ -86,13 +86,16 @@ describe("the registry is the only place a storage key is spelled out", () => {
     const planted = 'localStorage.getItem("rcam:sneaky-key")';
     expect([...planted.matchAll(LITERAL_KEY)]).toHaveLength(1);
     // ...and does not fire on the correct, constant-based form.
-    expect([...'localStorage.getItem(StorageKeys.machineBed)'.matchAll(LITERAL_KEY)]).toHaveLength(
+    expect([..."localStorage.getItem(StorageKeys.machineBed)".matchAll(LITERAL_KEY)]).toHaveLength(
       0,
     );
 
     // ...and a legacy name is deliberately allowed through.
-    expect([...'localStorage.getItem("rapidcam:machine:bed")'.matchAll(LITERAL_KEY)]
-      .every((m) => LEGACY_VALUES.has(m[1]))).toBe(true);
+    expect(
+      [...'localStorage.getItem("rapidcam:machine:bed")'.matchAll(LITERAL_KEY)].every((m) =>
+        LEGACY_VALUES.has(m[1]),
+      ),
+    ).toBe(true);
 
     // The registry's own doc comment names these five directories. Quietly
     // dropping one would shrink the scan while the comment kept promising it —

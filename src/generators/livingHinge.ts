@@ -21,7 +21,11 @@ export const livingHinge: Generator = {
     const width = s.param("width", 100, { unit: "len", min: 10, label: "Total width" });
     const height = s.param("height", 60, { unit: "len", min: 10, label: "Hinge height" });
     const cutPitch = s.param("cutPitch", 3, { unit: "len", min: 1, label: "Column cut pitch" });
-    const slitLength = s.param("slitLength", 15, { unit: "len", min: 2, label: "Slit segment length" });
+    const slitLength = s.param("slitLength", 15, {
+      unit: "len",
+      min: 2,
+      label: "Slit segment length",
+    });
     const gap = s.param("gap", 2, { unit: "len", min: 0.5, label: "Vertical segment gap" });
     const border = s.param("border", 5, { unit: "len", min: 0, label: "Solid margin" });
     const pattern = s.param("pattern", 1, {

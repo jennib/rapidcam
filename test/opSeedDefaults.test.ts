@@ -40,8 +40,16 @@ describe("the inch seed", () => {
     // wrong in. The v-carve pitch and raster interval are quality settings
     // derived from the tool and the material, not round numbers anyone picks,
     // so giving them an inch "convention" would invent one rather than follow it.
-    for (const k of ["stepover", "spindleSpeed", "vAngle", "tipAngle", "vStep",
-      "rasterLineInterval", "startDepth", "peckDepth"] as const) {
+    for (const k of [
+      "stepover",
+      "spindleSpeed",
+      "vAngle",
+      "tipAngle",
+      "vStep",
+      "rasterLineInterval",
+      "startDepth",
+      "peckDepth",
+    ] as const) {
       expect(inch[k], k).toBe(mm[k]);
     }
   });
@@ -50,8 +58,15 @@ describe("the inch seed", () => {
     // The rule, as a guard rather than a judgement call: whatever the box shows
     // must parse back to the value that was seeded. A default that cannot
     // round-trip its own rendering is not round, it just looks round in mm.
-    const lengths = ["diameter", "depth", "safeZ", "stepdown", "finishAllowance",
-      "chamferWidth", "pocketDepth"] as const;
+    const lengths = [
+      "diameter",
+      "depth",
+      "safeZ",
+      "stepdown",
+      "finishAllowance",
+      "chamferWidth",
+      "pocketDepth",
+    ] as const;
     let checked = 0;
     for (const k of lengths) {
       const seeded = inch[k] as number;

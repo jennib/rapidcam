@@ -137,7 +137,9 @@ test("clicking the canvas still hits what it points at, at every size", async ({
     await page.mouse.click(hit!.x, hit!.y);
 
     const selected = await page.evaluate(() => (window as any).__app.doc.selected.length);
-    expect(selected, `a click at ${id} selected nothing — canvas mapping is off`).toBeGreaterThan(0);
+    expect(selected, `a click at ${id} selected nothing — canvas mapping is off`).toBeGreaterThan(
+      0,
+    );
   }
 });
 
@@ -168,7 +170,10 @@ test("a menu opens under its own button at every size", async ({ page }) => {
     });
 
     expect(placement, `the View menu did not open at ${id}`).not.toBeNull();
-    expect(Math.abs(placement!.dx), `menu is ${placement!.dx}px off its button at ${id}`).toBeLessThan(2);
+    expect(
+      Math.abs(placement!.dx),
+      `menu is ${placement!.dx}px off its button at ${id}`,
+    ).toBeLessThan(2);
     expect(placement!.dy, `menu is ${placement!.dy}px below its button at ${id}`).toBeLessThan(12);
     expect(placement!.onScreen, `menu ran off screen at ${id}`).toBe(true);
     await page.keyboard.press("Escape");
@@ -197,9 +202,10 @@ test("the toolpath dialog stays on screen at every size", async ({ page }) => {
       };
     });
 
-    expect(fit.bottom, `dialog runs ${fit.bottom - fit.vh}px below the window at ${id}`).toBeLessThanOrEqual(
-      fit.vh,
-    );
+    expect(
+      fit.bottom,
+      `dialog runs ${fit.bottom - fit.vh}px below the window at ${id}`,
+    ).toBeLessThanOrEqual(fit.vh);
     expect(fit.right, `dialog runs past the right edge at ${id}`).toBeLessThanOrEqual(fit.vw);
 
     // Apply is the control: a dialog can "fit" while its footer is clipped by

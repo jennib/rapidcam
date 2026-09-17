@@ -47,7 +47,10 @@ import { fileURLToPath } from "node:url";
 const SCHEMA_PATH = "/schema/rcam-v3.schema.json";
 const FONT_PATH = /\/fonts\//;
 const here = dirname(fileURLToPath(import.meta.url));
-const schemaText = readFileSync(join(here, "..", "..", "public", "schema", "rcam-v3.schema.json"), "utf8");
+const schemaText = readFileSync(
+  join(here, "..", "..", "public", "schema", "rcam-v3.schema.json"),
+  "utf8",
+);
 
 const original: typeof globalThis.fetch | undefined = globalThis.fetch?.bind(globalThis);
 

@@ -286,10 +286,7 @@ export function minimumMaleBoard(
 }
 
 /** {@link minimumMaleBoard} for a stored op, the way `inlayParamsForOp` reads one. */
-export function minimumMaleBoardForOp(
-  op: CAMOperation,
-  doc: CADDocument,
-): MaleBoardMinimum | null {
+export function minimumMaleBoardForOp(op: CAMOperation, doc: CADDocument): MaleBoardMinimum | null {
   return minimumMaleBoard(op.entityIds, doc, {
     ...inlayFitForOp(op),
     inlayMargin: inlayMarginForOp(op),

@@ -21,7 +21,15 @@ import {
   SAVE_PRESET_TITLE,
 } from "../../../../cam/laserPresets";
 import type { OpState, OpDialogEvents } from "../opDialogState";
-import { attachDisclosure, dSection, dField, markAdvanced, paramRow, feedU, beamLayer } from "../dialogDom";
+import {
+  attachDisclosure,
+  dSection,
+  dField,
+  markAdvanced,
+  paramRow,
+  feedU,
+  beamLayer,
+} from "../dialogDom";
 
 export function buildLaserSection(
   doc: CADDocument,

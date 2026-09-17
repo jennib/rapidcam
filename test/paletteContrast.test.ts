@@ -110,9 +110,10 @@ describe("palette contrast", () => {
     const mirrored = Object.values(TOKEN_MIRRORS).filter((v): v is string => Boolean(v));
     expect(mirrored.length).toBeGreaterThan(0);
     for (const name of mirrored) {
-      expect(TOKENS.has(name), `${name} is mirrored by view/colors.ts but not defined in :root`).toBe(
-        true,
-      );
+      expect(
+        TOKENS.has(name),
+        `${name} is mirrored by view/colors.ts but not defined in :root`,
+      ).toBe(true);
     }
   });
 

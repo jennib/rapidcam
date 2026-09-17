@@ -253,7 +253,10 @@ function programCarves(toolType: ToolType, steep: boolean): boolean {
   const doc = new CADDocument({ width: 60, height: 60 });
   doc.stockThickness = 10;
   doc.add(new RasterImageEntity(id, { x: 10, y: 10 }, 20, 20, 0));
-  const op = reliefOp([doc.entities.find((e) => e.type === "image")!.id], overrides(toolType, steep));
+  const op = reliefOp(
+    [doc.entities.find((e) => e.type === "image")!.id],
+    overrides(toolType, steep),
+  );
   // Modal G-code: a constant-Z contour sets Z once and then emits G1 X Y with no
   // Z word, so requiring Z on the same line misses every contour move.
   return /^G1 (X|Y)-?[\d.]/m.test(generateGCode([op], doc));

@@ -81,7 +81,8 @@ function offCurve(pts: Vec2[], ref: Vec2[]): number {
   let worst = 0;
   for (const p of pts) {
     let best = Number.POSITIVE_INFINITY;
-    for (let i = 0; i + 1 < ref.length; i++) best = Math.min(best, distToSegment(p, ref[i], ref[i + 1]));
+    for (let i = 0; i + 1 < ref.length; i++)
+      best = Math.min(best, distToSegment(p, ref[i], ref[i + 1]));
     worst = Math.max(worst, best);
   }
   return worst;
@@ -247,7 +248,10 @@ describe("a FITTED curve, trimmed", () => {
     tool.onPointerDown(evt(stub), ctx);
 
     const curves = doc.entities.filter((e): e is PolyBezierEntity => e instanceof PolyBezierEntity);
-    expect(curves.every((c) => !c.fit), "a piece is still fitting").toBe(true);
+    expect(
+      curves.every((c) => !c.fit),
+      "a piece is still fitting",
+    ).toBe(true);
     expect(said.filter((m) => /no longer fits/i.test(m))).toHaveLength(1);
   });
 

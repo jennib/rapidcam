@@ -187,7 +187,16 @@ export interface TabPlan {
 }
 
 export function planTabs(
-  tabs: { enabled?: boolean; strategy?: string; count?: number; spacing?: number; width?: number; height?: number } | undefined,
+  tabs:
+    | {
+        enabled?: boolean;
+        strategy?: string;
+        count?: number;
+        spacing?: number;
+        width?: number;
+        height?: number;
+      }
+    | undefined,
   depth: number,
   stockThickness: number,
 ): TabPlan {

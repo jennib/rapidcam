@@ -123,7 +123,14 @@ function toCubicSeg(e: Entity): CubicSeg | null {
 
 /** Deep-copy one node. */
 function cloneNode(n: BezierNode): BezierNode {
-  return { id: n.id, pos: clone(n.pos), inH: clone(n.inH), outH: clone(n.outH), smooth: n.smooth, symmetric: n.symmetric };
+  return {
+    id: n.id,
+    pos: clone(n.pos),
+    inH: clone(n.inH),
+    outH: clone(n.outH),
+    smooth: n.smooth,
+    symmetric: n.symmetric,
+  };
 }
 
 /**
@@ -137,7 +144,14 @@ function retagInto(nodes: BezierNode[], reserved: BezierNode[]): BezierNode[] {
   for (const n of nodes) {
     const id = freshNodeId(acc);
     acc.push({ ...n, id }); // reserve it so the next mint cannot reuse it
-    out.push({ id, pos: clone(n.pos), inH: clone(n.inH), outH: clone(n.outH), smooth: n.smooth, symmetric: n.symmetric });
+    out.push({
+      id,
+      pos: clone(n.pos),
+      inH: clone(n.inH),
+      outH: clone(n.outH),
+      smooth: n.smooth,
+      symmetric: n.symmetric,
+    });
   }
   return out;
 }
@@ -362,7 +376,11 @@ export interface JoinOutcome {
  * `at` names the destination lookup; the polyline and cubic paths differ only
  * in how a position spells a point key (`v<id>` vs `n<id>`).
  */
-function moveAnchors(doc: CADDocument, joinedIds: Set<EntityId>, at: (p: Vec2) => PointRef | null): void {
+function moveAnchors(
+  doc: CADDocument,
+  joinedIds: Set<EntityId>,
+  at: (p: Vec2) => PointRef | null,
+): void {
   const move = (refs: PointRef[] | undefined): void => {
     for (const ref of refs ?? []) {
       if (!joinedIds.has(ref.entityId)) continue;
@@ -384,7 +402,11 @@ function moveAnchors(doc: CADDocument, joinedIds: Set<EntityId>, at: (p: Vec2) =
   for (const c of doc.constraints) move(c.points);
 }
 
-function repointOntoChain(doc: CADDocument, joinedIds: Set<EntityId>, added: PolylineEntity[]): void {
+function repointOntoChain(
+  doc: CADDocument,
+  joinedIds: Set<EntityId>,
+  added: PolylineEntity[],
+): void {
   const vertexAt = (p: Vec2): PointRef | null => {
     for (const pl of added) {
       const i = pl.points.findIndex((q) => dist(q, p) < JOIN_TOL);
@@ -462,9 +484,7 @@ function joinSelectedCubic(doc: CADDocument, selected: Entity[]): JoinOutcome {
 
 export function joinSelected(doc: CADDocument): JoinOutcome {
   const selected = doc.entities.filter((e) => e.selected);
-  const hasCurve = selected.some(
-    (e) => e instanceof PolyBezierEntity || e instanceof BezierEntity,
-  );
+  const hasCurve = selected.some((e) => e instanceof PolyBezierEntity || e instanceof BezierEntity);
   if (hasCurve) return joinSelectedCubic(doc, selected);
 
   const segs = selected.map(toSeg).filter((s): s is Seg => s !== null);

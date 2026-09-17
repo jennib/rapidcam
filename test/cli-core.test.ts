@@ -108,7 +108,15 @@ it("validate warns when the stored geometry does not satisfy its own constraints
     entities: [
       { type: "line", id: "e1", a: { x: 10, y: 10 }, b: { x: 60, y: 10 }, layerId: "layer-0" },
     ],
-    constraints: [{ id: "c1", type: "fixedPoint", points: [{ entityId: "e1", key: "a" }], entities: [], params: [10, 10] }],
+    constraints: [
+      {
+        id: "c1",
+        type: "fixedPoint",
+        points: [{ entityId: "e1", key: "a" }],
+        entities: [],
+        params: [10, 10],
+      },
+    ],
     dimensions: [
       {
         id: "d1",
@@ -165,11 +173,19 @@ describe("merge, then check what came out", () => {
   it("a clean merge of unrelated additions validates", () => {
     const ours = structuredClone(base);
     ours.entities.push({
-      type: "circle", id: "e-ours", center: { x: 80, y: 80 }, radius: 4, layerId: "layer-0",
+      type: "circle",
+      id: "e-ours",
+      center: { x: 80, y: 80 },
+      radius: 4,
+      layerId: "layer-0",
     } as never);
     const theirs = structuredClone(base);
     theirs.entities.push({
-      type: "circle", id: "e-theirs", center: { x: 20, y: 80 }, radius: 4, layerId: "layer-0",
+      type: "circle",
+      id: "e-theirs",
+      center: { x: 20, y: 80 },
+      radius: 4,
+      layerId: "layer-0",
     } as never);
 
     const out = mergeRcamText(txt(base), txt(ours), txt(theirs));
@@ -178,7 +194,10 @@ describe("merge, then check what came out", () => {
     expect(out.ok).toBe(true);
     const merged = JSON.parse(out.text);
     expect(merged.entities.map((e: { id: string }) => e.id)).toEqual([
-      "e1", "e2", "e-ours", "e-theirs",
+      "e1",
+      "e2",
+      "e-ours",
+      "e-theirs",
     ]);
   });
 
@@ -188,8 +207,13 @@ describe("merge, then check what came out", () => {
     // and the result references an entity that is gone.
     const ours = structuredClone(base);
     ours.dimensions.push({
-      id: "d1", type: "diameter", points: [], entities: ["e2"],
-      value: 10, driving: true, offset: 2,
+      id: "d1",
+      type: "diameter",
+      points: [],
+      entities: ["e2"],
+      value: 10,
+      driving: true,
+      offset: 2,
     } as never);
     const theirs = structuredClone(base);
     theirs.entities = theirs.entities.filter((e) => e.id !== "e2");
@@ -215,22 +239,36 @@ describe("formulas that cannot be resolved", () => {
   const doc = (over: Record<string, unknown> = {}) =>
     JSON.stringify(
       {
-        version: 3, name: "v", canvas: { width: 100, height: 100 }, displayUnit: "mm",
+        version: 3,
+        name: "v",
+        canvas: { width: 100, height: 100 },
+        displayUnit: "mm",
         layers: [{ id: "layer-0", name: "D", color: "#fff", visible: true, locked: false }],
         activeLayerId: "layer-0",
         entities: [
           { type: "line", id: "e1", a: { x: 10, y: 10 }, b: { x: 60, y: 10 }, layerId: "layer-0" },
         ],
-        constraints: [], dimensions: [], variables: [], ...over,
+        constraints: [],
+        dimensions: [],
+        variables: [],
+        ...over,
       },
       null,
       2,
     );
 
   const dim = (expr: string) => ({
-    id: "d1", type: "horizontal",
-    points: [{ entityId: "e1", key: "a" }, { entityId: "e1", key: "b" }],
-    entities: [], value: 50, driving: true, offset: -8, expr,
+    id: "d1",
+    type: "horizontal",
+    points: [
+      { entityId: "e1", key: "a" },
+      { entityId: "e1", key: "b" },
+    ],
+    entities: [],
+    value: 50,
+    driving: true,
+    offset: -8,
+    expr,
   });
   const width = { id: "v1", name: "width", expr: "50", value: 50 };
 
@@ -238,8 +276,9 @@ describe("formulas that cannot be resolved", () => {
     // The control, and it is load-bearing twice over: it proves the check can
     // pass, and that the map really carries the built-ins. A checker with its
     // own idea of which names exist reports `stock` as undefined.
-    expect(validateRcamText(doc({ variables: [width], dimensions: [dim("width / 2")] })).issues)
-      .toEqual([]);
+    expect(
+      validateRcamText(doc({ variables: [width], dimensions: [dim("width / 2")] })).issues,
+    ).toEqual([]);
     expect(validateRcamText(doc({ dimensions: [dim("stock * 2")] })).issues).toEqual([]);
   });
 
@@ -254,7 +293,9 @@ describe("formulas that cannot be resolved", () => {
   it("a variable's own expr is left alone — it has a unit-aware grammar", () => {
     // "1/2in" and "50mm" are legal there and this parser rejects them, so
     // checking them here would fail every file that uses a plain length.
-    const r = validateRcamText(doc({ variables: [{ id: "v1", name: "w", expr: "1/2in", value: 12.7 }] }));
+    const r = validateRcamText(
+      doc({ variables: [{ id: "v1", name: "w", expr: "1/2in", value: 12.7 }] }),
+    );
     expect(r.issues).toEqual([]);
   });
 
@@ -272,7 +313,9 @@ describe("formulas that cannot be resolved", () => {
 
     const out = mergeRcamText(base, ours, theirs);
     expect(out.conflicts, "structurally there is nothing to disagree about").toEqual([]);
-    expect(out.check.issues.some((i) => i.check === "refs" && i.message.includes("pcd"))).toBe(true);
+    expect(out.check.issues.some((i) => i.check === "refs" && i.message.includes("pcd"))).toBe(
+      true,
+    );
     expect(out.ok).toBe(false);
   });
 });

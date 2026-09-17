@@ -1,5 +1,11 @@
 import { type Vec2, dist } from "../core/vec2";
-import { applyScale, scaleBlock, selectionBounds, singleBlockOf, getRectanglePolygon } from "../core/transform";
+import {
+  applyScale,
+  scaleBlock,
+  selectionBounds,
+  singleBlockOf,
+  getRectanglePolygon,
+} from "../core/transform";
 import type { DocSnapshot } from "../model/document";
 import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import type { TransformBox, TransformHandle } from "../view/overlay";

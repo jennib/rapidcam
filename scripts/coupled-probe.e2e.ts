@@ -11,20 +11,49 @@ function chain(n: number) {
   const constraints: any[] = [];
   for (let i = 0; i < n; i++) {
     const x = i * 8;
-    entities.push({ type: "line", id: `l${i}`, a: { x, y: 20 + (i % 2) * 6 },
-      b: { x: x + 8, y: 20 + ((i + 1) % 2) * 6 }, selected: false, isConstruction: false, layerId: "layer-0" });
+    entities.push({
+      type: "line",
+      id: `l${i}`,
+      a: { x, y: 20 + (i % 2) * 6 },
+      b: { x: x + 8, y: 20 + ((i + 1) % 2) * 6 },
+      selected: false,
+      isConstruction: false,
+      layerId: "layer-0",
+    });
     if (i > 0) {
-      constraints.push({ id: `k${i}`, type: "coincident", entities: [],
-        points: [{ entityId: `l${i - 1}`, key: "b" }, { entityId: `l${i}`, key: "a" }] });
+      constraints.push({
+        id: `k${i}`,
+        type: "coincident",
+        entities: [],
+        points: [
+          { entityId: `l${i - 1}`, key: "b" },
+          { entityId: `l${i}`, key: "a" },
+        ],
+      });
     }
   }
   // Pin one end so the chain isn't free-floating — realistic and typical.
-  constraints.push({ id: "pin", type: "fixedPoint", entities: [],
-    points: [{ entityId: "l0", key: "a" }], params: [0, 20] });
-  return { canvas: { width: n * 8 + 40, height: 120 }, displayUnit: "mm", stockThickness: 6,
-    entities, constraints, dimensions: [], groups: [], features: [],
+  constraints.push({
+    id: "pin",
+    type: "fixedPoint",
+    entities: [],
+    points: [{ entityId: "l0", key: "a" }],
+    params: [0, 20],
+  });
+  return {
+    canvas: { width: n * 8 + 40, height: 120 },
+    displayUnit: "mm",
+    stockThickness: 6,
+    entities,
+    constraints,
+    dimensions: [],
+    groups: [],
+    features: [],
     layers: [{ id: "layer-0", name: "Layer 1", color: "#8ab4f8", visible: true, locked: false }],
-    activeLayerId: "layer-0", tools: [], operations: [] };
+    activeLayerId: "layer-0",
+    tools: [],
+    operations: [],
+  };
 }
 
 for (const n of [25, 50, 100, 200]) {

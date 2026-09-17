@@ -345,14 +345,31 @@ test("a generator reuses the number a cutter already has, and skips numbers anot
   const doc = new CADDocument({ width: 500, height: 500 });
   // A document already running two cutters: a ⌀6 end mill as T1 and a ⌀3 as T4.
   doc.operations.push(
-    { ...buildOp(doc, { name: "existing 6", kind: "profile-outside", depth: -3 }, [])!, toolNumber: 1, diameter: 6 },
-    { ...buildOp(doc, { name: "existing 3", kind: "profile-outside", depth: -3 }, [])!, toolNumber: 4, diameter: 3 },
+    {
+      ...buildOp(doc, { name: "existing 6", kind: "profile-outside", depth: -3 }, [])!,
+      toolNumber: 1,
+      diameter: 6,
+    },
+    {
+      ...buildOp(doc, { name: "existing 3", kind: "profile-outside", depth: -3 }, [])!,
+      toolNumber: 4,
+      diameter: 3,
+    },
   );
 
   const fresh: CAMOperation[] = [
-    { ...buildOp(doc, { name: "same as T1", kind: "profile-outside", depth: -3 }, [])!, diameter: 6 },
-    { ...buildOp(doc, { name: "same as T4", kind: "profile-outside", depth: -3 }, [])!, diameter: 3 },
-    { ...buildOp(doc, { name: "brand new", kind: "profile-outside", depth: -3 }, [])!, diameter: 1.5 },
+    {
+      ...buildOp(doc, { name: "same as T1", kind: "profile-outside", depth: -3 }, [])!,
+      diameter: 6,
+    },
+    {
+      ...buildOp(doc, { name: "same as T4", kind: "profile-outside", depth: -3 }, [])!,
+      diameter: 3,
+    },
+    {
+      ...buildOp(doc, { name: "brand new", kind: "profile-outside", depth: -3 }, [])!,
+      diameter: 1.5,
+    },
   ];
   assignToolNumbers(doc, fresh);
 
@@ -393,8 +410,12 @@ for (const [id, gen] of Object.entries(GENERATORS)) {
     if (doc.operations.length < 2) return;
 
     const stock = { thickness: doc.stockThickness, isLaser: doc.isLaser };
-    const cutoutAt = doc.operations.map((o, i) => (seversOutline(o, stock) ? i : -1)).filter((i) => i >= 0);
-    const otherAt = doc.operations.map((o, i) => (seversOutline(o, stock) ? -1 : i)).filter((i) => i >= 0);
+    const cutoutAt = doc.operations
+      .map((o, i) => (seversOutline(o, stock) ? i : -1))
+      .filter((i) => i >= 0);
+    const otherAt = doc.operations
+      .map((o, i) => (seversOutline(o, stock) ? -1 : i))
+      .filter((i) => i >= 0);
     if (cutoutAt.length && otherAt.length) {
       expect(Math.min(...cutoutAt), `${id}: a cutout runs before other work`).toBeGreaterThan(
         Math.max(...otherAt),

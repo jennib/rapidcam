@@ -14,11 +14,7 @@
  * makes that a compile error instead, which is the whole reason to have one
  * table rather than two.
  */
-import {
-  DEGREE_DIMENSION_TYPES,
-  type Dimension,
-  type DimensionType,
-} from "../model/dimensions";
+import { DEGREE_DIMENSION_TYPES, type Dimension, type DimensionType } from "../model/dimensions";
 import { formatAngle, formatLengthWithUnit } from "../core/units";
 
 export const DIM_LABELS: Record<DimensionType, string> = {

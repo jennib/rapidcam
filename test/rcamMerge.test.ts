@@ -126,9 +126,33 @@ test("an array is merged whole, never spliced element by element", () => {
     closed: true,
     layerId: "layer-0",
   });
-  const base = file({ entities: [poly([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }])] });
-  const ours = file({ entities: [poly([{ x: 5, y: 5 }, { x: 10, y: 0 }, { x: 10, y: 10 }])] });
-  const theirs = file({ entities: [poly([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 99, y: 99 }])] });
+  const base = file({
+    entities: [
+      poly([
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+      ]),
+    ],
+  });
+  const ours = file({
+    entities: [
+      poly([
+        { x: 5, y: 5 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+      ]),
+    ],
+  });
+  const theirs = file({
+    entities: [
+      poly([
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 99, y: 99 },
+      ]),
+    ],
+  });
 
   const r = mergeRcam(base, ours, theirs);
   // Both moved a vertex of one polyline. Merging the lists positionally would
@@ -245,9 +269,18 @@ const orphans = (r: ReturnType<typeof mergeRcam>) =>
 
 test("a shape the other side added to a toolpath is reported, not quietly left uncut", () => {
   const op = (entityIds: string[]) => ({
-    id: "op1", name: "cut", type: "profile", entityIds,
-    toolType: "end-mill", toolNumber: 1, diameter: 3, feedrate: 800,
-    plungeRate: 300, spindleSpeed: 18000, safeZ: 5, depth: 3,
+    id: "op1",
+    name: "cut",
+    type: "profile",
+    entityIds,
+    toolType: "end-mill",
+    toolNumber: 1,
+    diameter: 3,
+    feedrate: 800,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+    depth: 3,
   });
   const base = file({ operations: [op(["ent-a"])] } as Partial<RcamFile>);
   const ours = file({
@@ -275,7 +308,9 @@ test("both regenerating one pattern reports every instance left over", () => {
       entities: [circ("ent-src", 0), ...inst(tag, n)],
       patterns: [
         {
-          id: "pat-1", kind: "linear", sourceIds: ["ent-src"],
+          id: "pat-1",
+          kind: "linear",
+          sourceIds: ["ent-src"],
           instanceIds: [inst(tag, n).map((e) => e.id)],
           params: { countX: n, countY: 1, spacingX: 10, spacingY: 0 },
         },
@@ -287,14 +322,22 @@ test("both regenerating one pattern reports every instance left over", () => {
   // loose circles sitting exactly where the pattern is, which would be cut.
   const r = mergeRcam(withPattern("base", 3), withPattern("A", 4), withPattern("B", 5));
   expect(orphans(r)).toEqual([
-    "entities[ent-B-0]", "entities[ent-B-1]", "entities[ent-B-2]",
-    "entities[ent-B-3]", "entities[ent-B-4]",
+    "entities[ent-B-0]",
+    "entities[ent-B-1]",
+    "entities[ent-B-2]",
+    "entities[ent-B-3]",
+    "entities[ent-B-4]",
   ]);
 });
 
 test("ungrouping something on purpose is NOT reported", () => {
   const grp = (entityIds: string[]) => ({
-    id: "grp-1", name: "Fixture", entityIds, rigid: true, origin: { x: 0, y: 0 }, angle: 0,
+    id: "grp-1",
+    name: "Fixture",
+    entityIds,
+    rigid: true,
+    origin: { x: 0, y: 0 },
+    angle: 0,
   });
   const base = file({ groups: [grp(["ent-a", "ent-b"])] } as Partial<RcamFile>);
   const ours = file({ groups: [grp(["ent-a"])] } as Partial<RcamFile>);

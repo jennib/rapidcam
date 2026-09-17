@@ -344,7 +344,6 @@ describe("heightfield quality presets and resolution scaling", () => {
   });
 });
 
-
 describe("plinthMM: WHERE the fill is, which the ratio cannot say", () => {
   /** Cells carrying any fill, over cells the model covers, and the mean over those. */
   const spread = (hf: ReturnType<typeof field>) => {

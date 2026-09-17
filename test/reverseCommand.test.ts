@@ -55,7 +55,14 @@ describe("reverse", () => {
   it("reverses a polyline keeping each vertex on its own id", () => {
     const doc = new CADDocument({ width: 400, height: 300 });
     const pl = doc.add(
-      new PolylineEntity([{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 20 }], false),
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 40, y: 0 },
+          { x: 40, y: 20 },
+        ],
+        false,
+      ),
     ) as PolylineEntity;
     const before = pl.getPoint("v1"); // vertex 1 sits at (40,0)
     pl.selected = true;

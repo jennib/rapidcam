@@ -8,8 +8,10 @@ import {
 import { TOOL_TYPE_LABELS, type ToolDef, type ToolType } from "../cam/types";
 import { StorageKeys } from "../core/storageKeys";
 import { formatFeed, formatLength, formatNativeLength, toMM, type Unit } from "../core/units";
+import { parseFusionTools } from "../io/fusionToolsImport";
 import { confirmDialog, registerModal } from "./modal";
 import { buildToolDiagram } from "./toolDiagram";
+import { openToolImportDialog } from "./toolImportDialog";
 
 export function openToolLibraryDialog(unit: Unit): void {
   document.getElementById("tlib-backdrop")?.remove();
@@ -210,6 +212,45 @@ export function openToolLibraryDialog(unit: Unit): void {
   body.style.flexDirection = "row";
   dialog.appendChild(body);
 
+  // Drag & drop file import onto dialog
+  dialog.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  dialog.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    const lower = file.name.toLowerCase();
+    if (!lower.endsWith(".tools") && !lower.endsWith(".json")) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const parsedItems = await parseFusionTools(buf);
+      if (parsedItems.length === 0) return;
+      openToolImportDialog({
+        filename: file.name,
+        items: parsedItems,
+        currentLibrary: tools,
+        unit: unit,
+        onImport: (importedDefs) => {
+          saveCurrentEdit();
+          for (const def of importedDefs) {
+            tools.push(def);
+          }
+          saveLibrary(tools);
+          if (importedDefs.length > 0) {
+            selectedId = importedDefs[0].id;
+            currentEdit = JSON.parse(JSON.stringify(importedDefs[0]));
+          }
+          render();
+        },
+      });
+    } catch (err) {
+      console.error("Failed to parse tool library:", err);
+    }
+  });
+
   // sidebar
   const sidebar = document.createElement("div");
   sidebar.className = "tlib-sidebar";
@@ -220,6 +261,32 @@ export function openToolLibraryDialog(unit: Unit): void {
   sidebar.style.flex = "0 0 auto";
   body.appendChild(sidebar);
 
+  // Search / filter bar at top of sidebar
+  let filterText = "";
+  const sidebarHeader = document.createElement("div");
+  sidebarHeader.className = "tlib-sidebar-header";
+  sidebarHeader.style.padding = "6px 8px";
+  sidebarHeader.style.borderBottom = "1px solid var(--border)";
+
+  const searchInp = document.createElement("input");
+  searchInp.type = "text";
+  searchInp.placeholder = "Filter tools...";
+  searchInp.className = "tp-input tlib-search-input";
+  searchInp.style.width = "100%";
+  searchInp.style.boxSizing = "border-box";
+  searchInp.style.padding = "4px 8px";
+  searchInp.style.fontSize = "11px";
+  searchInp.style.borderRadius = "4px";
+  searchInp.style.border = "1px solid var(--border)";
+  searchInp.style.background = "var(--panel)";
+  searchInp.style.color = "var(--text)";
+  searchInp.addEventListener("input", () => {
+    filterText = searchInp.value.toLowerCase().trim();
+    renderList();
+  });
+  sidebarHeader.appendChild(searchInp);
+  sidebar.appendChild(sidebarHeader);
+
   const listEl = document.createElement("div");
   listEl.className = "tlib-list";
   listEl.style.flex = "1 1 auto";
@@ -229,6 +296,8 @@ export function openToolLibraryDialog(unit: Unit): void {
   const sidebarFooter = document.createElement("div");
   sidebarFooter.style.padding = "10px";
   sidebarFooter.style.borderTop = "1px solid var(--border)";
+  sidebarFooter.style.display = "flex";
+  sidebarFooter.style.gap = "6px";
   sidebarFooter.style.flex = "0 0 auto";
   sidebar.appendChild(sidebarFooter);
 
@@ -256,9 +325,56 @@ export function openToolLibraryDialog(unit: Unit): void {
 
   const addBtn = document.createElement("button");
   addBtn.className = "cam-add-btn";
+  addBtn.style.flex = "1 1 auto";
   addBtn.textContent = "+ New Tool";
   addBtn.addEventListener("click", addNewTool);
   sidebarFooter.appendChild(addBtn);
+
+  const importBtn = document.createElement("button");
+  importBtn.className = "btn";
+  importBtn.style.padding = "6px 10px";
+  importBtn.style.fontSize = "12px";
+  importBtn.title = "Import Fusion 360 Tool Library (.tools, .json)";
+  importBtn.textContent = "Import...";
+
+  const fileInput = document.createElement("input");
+  fileInput.type = "file";
+  fileInput.accept = ".tools,.json";
+  fileInput.style.display = "none";
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const parsedItems = await parseFusionTools(buf);
+      if (parsedItems.length === 0) return;
+      openToolImportDialog({
+        filename: file.name,
+        items: parsedItems,
+        currentLibrary: tools,
+        unit: unit,
+        onImport: (importedDefs) => {
+          saveCurrentEdit();
+          for (const def of importedDefs) {
+            tools.push(def);
+          }
+          saveLibrary(tools);
+          if (importedDefs.length > 0) {
+            selectedId = importedDefs[0].id;
+            currentEdit = JSON.parse(JSON.stringify(importedDefs[0]));
+          }
+          render();
+        },
+      });
+    } catch (err) {
+      console.error("Failed to parse tool library:", err);
+    } finally {
+      fileInput.value = "";
+    }
+  });
+  importBtn.addEventListener("click", () => fileInput.click());
+  sidebarFooter.appendChild(importBtn);
+  sidebarFooter.appendChild(fileInput);
 
   // editor
   const editorWrap = document.createElement("div");
@@ -292,8 +408,31 @@ export function openToolLibraryDialog(unit: Unit): void {
       listEl.appendChild(empty);
       return;
     }
+
+    const filteredTools = filterText
+      ? tools.filter((t) => {
+          const nameMatch = t.name.toLowerCase().includes(filterText);
+          const typeMatch = t.toolType.toLowerCase().includes(filterText);
+          const numMatch = t.number !== undefined && String(t.number) === filterText;
+          const diamMatch = formatLength(t.diameter, tu(t)).toLowerCase().includes(filterText);
+          return nameMatch || typeMatch || numMatch || diamMatch;
+        })
+      : tools;
+
+    if (filteredTools.length === 0) {
+      const empty = document.createElement("div");
+      empty.style.padding = "12px";
+      empty.style.color = "var(--text-dim)";
+      empty.style.fontSize = "12px";
+      empty.style.fontStyle = "italic";
+      empty.style.textAlign = "center";
+      empty.textContent = "No matching tools";
+      listEl.appendChild(empty);
+      return;
+    }
+
     const dupes = new Set(duplicateToolNumbers(tools));
-    for (const t of tools) {
+    for (const t of filteredTools) {
       const item = document.createElement("div");
       item.className = "tlib-list-item";
       item.style.padding = "8px 12px";

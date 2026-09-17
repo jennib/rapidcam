@@ -34,9 +34,7 @@ function parseDuration(text: string | null): number | null {
   const m = /(\d+)\s*min/.exec(text);
   const s = /(\d+)\s*s\b/.exec(text);
   if (!h && !m && !s) return null;
-  return (
-    Number(h?.[1] ?? 0) * 3600 + Number(m?.[1] ?? 0) * 60 + Number(s?.[1] ?? 0)
-  );
+  return Number(h?.[1] ?? 0) * 3600 + Number(m?.[1] ?? 0) * 60 + Number(s?.[1] ?? 0);
 }
 
 test("a toolpath card fills in its run time, and re-estimates when the cut changes", async ({
@@ -112,7 +110,9 @@ test("a toolpath card fills in its run time, and re-estimates when the cut chang
   await page.evaluate(() => {
     const doc = (
       window as unknown as {
-        __app: { project: { doc: { tools: { id: string; feedrate: number }[]; emitChange(): void } } };
+        __app: {
+          project: { doc: { tools: { id: string; feedrate: number }[]; emitChange(): void } };
+        };
       }
     ).__app.project.doc;
     const tool = doc.tools.find((t) => t.id === "tool1");

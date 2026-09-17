@@ -21,17 +21,29 @@ export const spoilboard: Generator = {
     "A machine wasteboard grid with threaded insert through-holes, counterbores, and T-track channels.",
   build(s) {
     const gridWidth = s.param("gridWidth", 400, { unit: "len", min: 50, label: "Table width (X)" });
-    const gridHeight = s.param("gridHeight", 300, { unit: "len", min: 50, label: "Table height (Y)" });
+    const gridHeight = s.param("gridHeight", 300, {
+      unit: "len",
+      min: 50,
+      label: "Table height (Y)",
+    });
     const spacingX = s.param("spacingX", 50, { unit: "len", min: 10, label: "Hole spacing X" });
     const spacingY = s.param("spacingY", 50, { unit: "len", min: 10, label: "Hole spacing Y" });
     const margin = s.param("margin", 25, { unit: "len", min: 5, label: "Border margin" });
-    const holeDiameter = s.param("holeDiameter", 6.5, { unit: "len", min: 1, label: "Through hole Ø" });
+    const holeDiameter = s.param("holeDiameter", 6.5, {
+      unit: "len",
+      min: 1,
+      label: "Through hole Ø",
+    });
     const counterboreDiameter = s.param("counterboreDiameter", 12, {
       unit: "len",
       min: 0,
       label: "Counterbore Ø (0 = none)",
     });
-    const counterboreDepth = s.param("counterboreDepth", 4, { unit: "len", min: 0, label: "Counterbore depth" });
+    const counterboreDepth = s.param("counterboreDepth", 4, {
+      unit: "len",
+      min: 0,
+      label: "Counterbore depth",
+    });
     const stagger = s.param("stagger", 0, {
       choices: [
         { value: 0, label: "Standard orthogonal grid" },
@@ -39,8 +51,16 @@ export const spoilboard: Generator = {
       ],
       label: "Hole arrangement",
     });
-    const tSlotWidth = s.param("tSlotWidth", 0, { unit: "len", min: 0, label: "T-track slot width (0 = none)" });
-    const tSlotSpacing = s.param("tSlotSpacing", 100, { unit: "len", min: 20, label: "T-track spacing" });
+    const tSlotWidth = s.param("tSlotWidth", 0, {
+      unit: "len",
+      min: 0,
+      label: "T-track slot width (0 = none)",
+    });
+    const tSlotSpacing = s.param("tSlotSpacing", 100, {
+      unit: "len",
+      min: 20,
+      label: "T-track spacing",
+    });
     const tSlotDepth = s.param("tSlotDepth", 10, { unit: "len", min: 0, label: "T-track depth" });
 
     const halfW = gridWidth / 2;

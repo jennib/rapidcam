@@ -620,9 +620,7 @@ export class DesignTreePanel {
       for (const child of childGroupsOf(this.doc, groupId)) {
         const childEnts = siblings.get(child.id);
         if (!childEnts) continue;
-        folder.childrenEl.appendChild(
-          this.groupNode(child.id, child.name, childEnts, siblings),
-        );
+        folder.childrenEl.appendChild(this.groupNode(child.id, child.name, childEnts, siblings));
       }
     }
     return folder.nodeEl;
@@ -1344,4 +1342,3 @@ export function describeEntity(e: Entity, unit: "mm" | "in" = "mm"): string {
 function assertEveryEntityIsDescribed(t: never): string {
   return String(t);
 }
-

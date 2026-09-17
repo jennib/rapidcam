@@ -62,7 +62,11 @@ test("scheduleOpEstimates fills missing times from the worker", async () => {
   vi.useFakeTimers();
   const doc = millDoc();
   const results: OpEstimateResult[] = [{ id: "op0", seconds: 42 }];
-  const mgr = new OpEstimateManager(doc, () => ({}), async () => results);
+  const mgr = new OpEstimateManager(
+    doc,
+    () => ({}),
+    async () => results,
+  );
   const el = document.createElement("div");
   el.textContent = "…";
   mgr.registerElement("op0", el);
@@ -79,10 +83,14 @@ test("scheduleOpEstimates skips ops that already have a cached time", async () =
   vi.useFakeTimers();
   const doc = millDoc();
   let calls = 0;
-  const mgr = new OpEstimateManager(doc, () => ({}), async () => {
-    calls++;
-    return [];
-  });
+  const mgr = new OpEstimateManager(
+    doc,
+    () => ({}),
+    async () => {
+      calls++;
+      return [];
+    },
+  );
   const el = document.createElement("div");
   mgr.registerElement("op0", el);
   mgr.setCachedById("op0", 7);
@@ -134,8 +142,10 @@ test("editing the bound TOOL's feedrate invalidates the estimate", async () => {
   doc.operations[0].toolId = "t1";
 
   // The real estimator, so the numbers are the generator's and not a fixture's.
-  const mgr = new OpEstimateManager(doc, () => ({}), async (d, ops) =>
-    ops.map((o) => ({ id: o.id, seconds: estimateOpSeconds(o, d, {}) })),
+  const mgr = new OpEstimateManager(
+    doc,
+    () => ({}),
+    async (d, ops) => ops.map((o) => ({ id: o.id, seconds: estimateOpSeconds(o, d, {}) })),
   );
   const el = document.createElement("div");
   mgr.registerElement("op0", el);
@@ -161,8 +171,10 @@ test("editing the bound TOOL's feedrate invalidates the estimate", async () => {
 test("resizing the geometry an op cuts invalidates the estimate", async () => {
   vi.useFakeTimers();
   const doc = millDoc();
-  const mgr = new OpEstimateManager(doc, () => ({}), async (d, ops) =>
-    ops.map((o) => ({ id: o.id, seconds: estimateOpSeconds(o, d, {}) })),
+  const mgr = new OpEstimateManager(
+    doc,
+    () => ({}),
+    async (d, ops) => ops.map((o) => ({ id: o.id, seconds: estimateOpSeconds(o, d, {}) })),
   );
   mgr.registerElement("op0", document.createElement("div"));
   mgr.scheduleOpEstimates();
@@ -188,12 +200,16 @@ test("an op edited mid-flight is not backdated to the in-flight answer", async (
   const doc = millDoc();
   let calls = 0;
   let resolveFn!: (r: OpEstimateResult[]) => void;
-  const mgr = new OpEstimateManager(doc, () => ({}), () => {
-    calls++;
-    return new Promise<OpEstimateResult[]>((res) => {
-      resolveFn = res;
-    });
-  });
+  const mgr = new OpEstimateManager(
+    doc,
+    () => ({}),
+    () => {
+      calls++;
+      return new Promise<OpEstimateResult[]>((res) => {
+        resolveFn = res;
+      });
+    },
+  );
   const el = document.createElement("div");
   el.textContent = "…";
   mgr.registerElement("op0", el);
@@ -223,10 +239,14 @@ test("only one estimate batch is in flight at a time", async () => {
   const doc = millDoc();
   let calls = 0;
   const resolvers: ((r: OpEstimateResult[]) => void)[] = [];
-  const mgr = new OpEstimateManager(doc, () => ({}), () => {
-    calls++;
-    return new Promise<OpEstimateResult[]>((res) => resolvers.push(res));
-  });
+  const mgr = new OpEstimateManager(
+    doc,
+    () => ({}),
+    () => {
+      calls++;
+      return new Promise<OpEstimateResult[]>((res) => resolvers.push(res));
+    },
+  );
   mgr.registerElement("op0", document.createElement("div"));
 
   mgr.scheduleOpEstimates();
@@ -250,10 +270,14 @@ test("a burst of changes coalesces into one round-trip", async () => {
   vi.useFakeTimers();
   const doc = millDoc();
   let calls = 0;
-  const mgr = new OpEstimateManager(doc, () => ({}), async () => {
-    calls++;
-    return [];
-  });
+  const mgr = new OpEstimateManager(
+    doc,
+    () => ({}),
+    async () => {
+      calls++;
+      return [];
+    },
+  );
   mgr.registerElement("op0", document.createElement("div"));
   for (let i = 0; i < 10; i++) {
     mgr.scheduleOpEstimates();
@@ -267,9 +291,11 @@ test("a burst of changes coalesces into one round-trip", async () => {
 test("a failed op keeps its placeholder instead of claiming ~0 s", async () => {
   vi.useFakeTimers();
   const doc = millDoc();
-  const mgr = new OpEstimateManager(doc, () => ({}), async () => [
-    { id: "op0", seconds: null },
-  ]);
+  const mgr = new OpEstimateManager(
+    doc,
+    () => ({}),
+    async () => [{ id: "op0", seconds: null }],
+  );
   const el = document.createElement("div");
   el.textContent = "…";
   mgr.registerElement("op0", el);

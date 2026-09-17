@@ -146,8 +146,10 @@ describe("every command that edits the document is undoable", () => {
     // and report a clean sweep of nothing. Both halves matter: commands RUN,
     // and commands that actually changed something.
     const { ran, skipped } = sweep();
-    expect(ran.length, `only ${ran.length} commands ran; skipped: ${skipped.join(", ")}`)
-      .toBeGreaterThanOrEqual(17);
+    expect(
+      ran.length,
+      `only ${ran.length} commands ran; skipped: ${skipped.join(", ")}`,
+    ).toBeGreaterThanOrEqual(17);
     expect(ran.filter((o) => o.changed).length).toBeGreaterThanOrEqual(15);
   });
 

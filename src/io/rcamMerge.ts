@@ -251,10 +251,7 @@ function mergeCollection(
           reason: "added on both sides with the same id but different content — kept ours",
         });
       } else {
-        keep.set(
-          id,
-          mergeValue(`${name}[${id}]`, b.get(id), o.get(id), t.get(id), conflicts),
-        );
+        keep.set(id, mergeValue(`${name}[${id}]`, b.get(id), o.get(id), t.get(id), conflicts));
       }
       continue;
     }
@@ -487,7 +484,6 @@ export function mergeRcam(base: RcamFile, ours: RcamFile, theirs: RcamFile): Mer
   return { merged, conflicts, ok: conflicts.length === 0 };
 }
 
-
 /** `entities[ent-x].p0.y` -> `["entities", "ent-x"]`; null for a bare scalar. */
 function addressOf(where: string): [collection: string, id: string] | null {
   const m = /^([A-Za-z]+)\[([^\]]+)\]/.exec(where);
@@ -608,9 +604,7 @@ function addValues(
   theirs: RcamFile,
   unit: Unit,
 ): void {
-  const rest = addr
-    ? c.where.slice(`${addr[0]}[${addr[1]}]`.length).replace(/^\./, "")
-    : c.where;
+  const rest = addr ? c.where.slice(`${addr[0]}[${addr[1]}]`.length).replace(/^\./, "") : c.where;
   // No field part means the whole object disagreed — there is nothing to line
   // up side by side, and two serialised objects would bury the report.
   if (!rest) return;

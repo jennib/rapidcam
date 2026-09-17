@@ -96,7 +96,12 @@ describe("exploding a curve chain", () => {
     const b = bezierNode("b", { x: 60, y: 0 }, false);
     b.inH = { x: 40, y: 0 };
     const pb = doc.add(new PolyBezierEntity([a, b], false)) as PolyBezierEntity;
-    doc.dimensions.push(widthDim([[pb.id, nodeKey("a")], [pb.id, nodeKey("b")]]));
+    doc.dimensions.push(
+      widthDim([
+        [pb.id, nodeKey("a")],
+        [pb.id, nodeKey("b")],
+      ]),
+    );
     expect(measure(doc), "control: 60 before the explode").toBe(60);
     pb.selected = true;
 

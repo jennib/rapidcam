@@ -42,9 +42,10 @@ describe("the offered sizes", () => {
 
     const factors = UI_SCALES.map((o) => o.scale);
     expect(new Set(factors).size, "two sizes with the same factor").toBe(factors.length);
-    expect([...factors].sort((a, b) => a - b), "sizes should be listed small to large").toEqual(
-      factors,
-    );
+    expect(
+      [...factors].sort((a, b) => a - b),
+      "sizes should be listed small to large",
+    ).toEqual(factors);
     // The default must be a true no-op, or every user pays for the feature.
     expect(scaleFactorOf(DEFAULT_UI_SCALE)).toBe(1);
   });

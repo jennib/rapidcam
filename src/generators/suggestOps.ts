@@ -18,13 +18,7 @@
 
 import type { CADDocument } from "../model/document";
 import type { Bounds } from "../model/entities";
-import {
-  type CAMOperation,
-  cutterKey,
-  DEFAULTS,
-  resolveOpTool,
-  seversOutline,
-} from "../cam/types";
+import { type CAMOperation, cutterKey, DEFAULTS, resolveOpTool, seversOutline } from "../cam/types";
 import { refsFromSeeds, seedsFromEntityIds } from "../cam/regions";
 import { tabWidthFor } from "../cam/tabs";
 import { uniqueId } from "../model/ids";

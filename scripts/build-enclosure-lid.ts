@@ -192,7 +192,10 @@ export const example: Example = {
           offset: 6,
         }),
       ],
-      ["dim-boss-dia", makeDimension("diameter", { entities: [boss.id], value: BOSS_DIA, offset: 2.356 })],
+      [
+        "dim-boss-dia",
+        makeDimension("diameter", { entities: [boss.id], value: BOSS_DIA, offset: 2.356 }),
+      ],
     ] as const) {
       doc.addDimension(withId(d, id));
     }

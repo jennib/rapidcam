@@ -15,9 +15,7 @@ function chain(n: number): CADDocument {
   for (let i = 0; i < n; i++) {
     const x = i * 8;
     lines.push(
-      doc.add(
-        new LineEntity({ x, y: 20 + (i % 2) * 6 }, { x: x + 8, y: 20 + ((i + 1) % 2) * 6 }),
-      ),
+      doc.add(new LineEntity({ x, y: 20 + (i % 2) * 6 }, { x: x + 8, y: 20 + ((i + 1) % 2) * 6 })),
     );
     if (i > 0)
       doc.addConstraint(
@@ -30,7 +28,10 @@ function chain(n: number): CADDocument {
       );
   }
   doc.addConstraint(
-    makeConstraint("fixedPoint", { points: [{ entityId: lines[0].id, key: "a" }], params: [0, 20] }),
+    makeConstraint("fixedPoint", {
+      points: [{ entityId: lines[0].id, key: "a" }],
+      params: [0, 20],
+    }),
   );
   return doc;
 }

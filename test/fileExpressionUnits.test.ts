@@ -29,7 +29,12 @@
  */
 import { describe, expect, it } from "vitest";
 import { CADDocument } from "../src/model/document";
-import { evaluateOperations, evaluateVariables, makeVariable, varMap } from "../src/model/variables";
+import {
+  evaluateOperations,
+  evaluateVariables,
+  makeVariable,
+  varMap,
+} from "../src/model/variables";
 import { DEFAULTS, type CAMOperation } from "../src/cam/types";
 
 /** Resolve `expr` as an operation's depth binding, returning the magnitude in mm. */

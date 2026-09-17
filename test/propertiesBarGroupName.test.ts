@@ -17,7 +17,14 @@ function mount(doc: CADDocument): { host: HTMLElement; pushHistory: ReturnType<t
   const host = document.createElement("div");
   document.body.appendChild(host);
   const pushHistory = vi.fn();
-  new PropertiesBar(host, doc, pushHistory, () => {}, () => {}, () => true);
+  new PropertiesBar(
+    host,
+    doc,
+    pushHistory,
+    () => {},
+    () => {},
+    () => true,
+  );
   return { host, pushHistory };
 }
 

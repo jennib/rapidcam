@@ -20,7 +20,10 @@ import { example as enclosureLid } from "./build-enclosure-lid";
 import { example as foldTray } from "./build-fold-tray";
 import { example as inlayCoaster } from "./build-inlay-coaster";
 import { example as keychainTag } from "./build-keychain-tag";
-import { camExample as mountingPlateCam, sketchExample as mountingPlate } from "./build-mounting-plate";
+import {
+  camExample as mountingPlateCam,
+  sketchExample as mountingPlate,
+} from "./build-mounting-plate";
 import { example as parametricBox } from "./build-parametric-box";
 import { example as rcamLogo } from "./build-rcam-logo";
 import { example as reliefMedallion } from "./build-relief-medallion";

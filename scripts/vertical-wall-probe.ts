@@ -99,7 +99,9 @@ function report(toolType: ToolType, stepover: number, steep: boolean): void {
     `${toolType}  ⌀${TOOL_D}  stepover ${stepover}mm  reliefSteepPass=${steep}  ` +
       `(${moves.length} cutting moves)`,
   );
-  console.log(`  top(>-1mm)=${top}   WALL(-1..-${(depth - 2).toFixed(0)})=${wall}   ground=${ground}`);
+  console.log(
+    `  top(>-1mm)=${top}   WALL(-1..-${(depth - 2).toFixed(0)})=${wall}   ground=${ground}`,
+  );
   for (const nt of notes) console.log(`  ${nt.slice(0, 150)}`);
 
   // The distinct Z levels inside the wall band: one per contour ring if the

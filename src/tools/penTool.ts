@@ -112,7 +112,7 @@ export class PenTool implements Tool {
       }
     }
 
-    const n = this.addNode(world, typed ? null : e.snap ?? null);
+    const n = this.addNode(world, typed ? null : (e.snap ?? null));
     if (!typed) {
       // Arm the pull. It becomes a real one only once the pointer moves —
       // see PULL_THRESHOLD_PX.

@@ -50,7 +50,12 @@ const measure = (doc: CADDocument) =>
 describe("join carries the anchors onto the polyline", () => {
   it("a dimension across a joined edge survives and still measures it", () => {
     const { doc, bottom } = fourLines();
-    doc.dimensions.push(widthDim([[bottom.id, "a"], [bottom.id, "b"]]));
+    doc.dimensions.push(
+      widthDim([
+        [bottom.id, "a"],
+        [bottom.id, "b"],
+      ]),
+    );
     expect(measure(doc), "control: 40 before the join").toBe(40);
 
     expect(joinSelected(doc).why).toBeNull();
@@ -65,7 +70,12 @@ describe("join carries the anchors onto the polyline", () => {
     // the one polyline. A repoint that mapped by source entity rather than by
     // position would collapse both onto the same vertex and measure zero.
     const { doc, bottom, top } = fourLines();
-    doc.dimensions.push(widthDim([[bottom.id, "a"], [top.id, "a"]]));
+    doc.dimensions.push(
+      widthDim([
+        [bottom.id, "a"],
+        [top.id, "a"],
+      ]),
+    );
     const before = measure(doc);
     joinSelected(doc);
     expect(measure(doc)).toBe(before);
@@ -97,7 +107,12 @@ describe("join carries the anchors onto the polyline", () => {
     // through the explode (fixed earlier) and died on the way back.
     const doc = new CADDocument({ width: 400, height: 300 });
     const r = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 40, y: 20 }));
-    doc.dimensions.push(widthDim([[r.id, "bl"], [r.id, "br"]]));
+    doc.dimensions.push(
+      widthDim([
+        [r.id, "bl"],
+        [r.id, "br"],
+      ]),
+    );
     r.selected = true;
 
     expect(explodeSelected(doc).why).toBeNull();
@@ -114,8 +129,21 @@ describe("join carries the anchors onto the polyline", () => {
     // Stated rather than silently true: a line's midpoint is not a point on the
     // polyline, so there is no key to carry it to.
     const { doc, bottom } = fourLines();
-    const other = doc.add(new PolylineEntity([{ x: 100, y: 0 }, { x: 140, y: 0 }], false));
-    doc.dimensions.push(widthDim([[bottom.id, "mid"], [other.id, "v0"]]));
+    const other = doc.add(
+      new PolylineEntity(
+        [
+          { x: 100, y: 0 },
+          { x: 140, y: 0 },
+        ],
+        false,
+      ),
+    );
+    doc.dimensions.push(
+      widthDim([
+        [bottom.id, "mid"],
+        [other.id, "v0"],
+      ]),
+    );
     joinSelected(doc);
     expect(doc.dimensions).toHaveLength(0);
   });

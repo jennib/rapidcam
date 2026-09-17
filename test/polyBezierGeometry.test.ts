@@ -162,10 +162,12 @@ describe("bounds and distance", () => {
     // whose extremum is at t = 1/2 - sqrt(3)/6, giving 40/sqrt(3) = 23.094/2.
     // Asserted from that rather than from a remembered number — the first
     // draft of this line guessed 15 and the code was right.
-    const exact = 120 * (() => {
-      const t = 0.5 - Math.sqrt(3) / 6;
-      return t * (1 - t) * (1 - 2 * t);
-    })();
+    const exact =
+      120 *
+      (() => {
+        const t = 0.5 - Math.sqrt(3) / 6;
+        return t * (1 - t) * (1 - 2 * t);
+      })();
     const b = bezierChainBounds(chain(), false);
     expect(b).not.toBeNull();
     expect(b!.max.y).toBeLessThan(40); // nowhere near the handle

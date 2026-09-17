@@ -1,12 +1,16 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { CADDocument, DEFAULT_LAYER_ID, ORIGIN_ENTITY_ID, type LayerDef } from "../src/model/document";
+import {
+  CADDocument,
+  DEFAULT_LAYER_ID,
+  ORIGIN_ENTITY_ID,
+  type LayerDef,
+} from "../src/model/document";
 import { CircleEntity, LineEntity, RectEntity } from "../src/model/entities";
 import { DesignTreePanel, setTreeDragPayload, getTreeDragPayload } from "../src/ui/designTree";
 import { LayersBar } from "../src/ui/layersBar";
 
-const flush = (): Promise<void> =>
-  new Promise((resolve) => requestAnimationFrame(() => resolve()));
+const flush = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
 describe("CADDocument.moveEntitiesToLayer", () => {
   let doc: CADDocument;
@@ -236,9 +240,13 @@ describe("LayersBar Context Menu and Actions", () => {
 
   function rightClickLayer(name: string): void {
     const rows = [...host.querySelectorAll<HTMLElement>(".layer-row")];
-    const target = rows.find((r) => r.querySelector<HTMLInputElement>("input[type='text']")?.value === name);
+    const target = rows.find(
+      (r) => r.querySelector<HTMLInputElement>("input[type='text']")?.value === name,
+    );
     if (!target) throw new Error(`Layer row "${name}" not found`);
-    target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 20, clientY: 20 }));
+    target.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, clientX: 20, clientY: 20 }),
+    );
   }
 
   function menuItems(): { label: string; disabled: boolean; click: () => void }[] {
@@ -268,7 +276,7 @@ describe("LayersBar Context Menu and Actions", () => {
     expect(pushHistory).toHaveBeenCalledTimes(1);
   });
 
-    test("Select All on Layer selects only objects on that layer", () => {
+  test("Select All on Layer selects only objects on that layer", () => {
     line.layerId = "layer-2";
     const other = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 10, y: 10 }));
     other.layerId = DEFAULT_LAYER_ID;
@@ -298,4 +306,3 @@ describe("LayersBar Context Menu and Actions", () => {
     expect(pushHistory).toHaveBeenCalledTimes(1);
   });
 });
-

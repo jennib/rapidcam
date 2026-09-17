@@ -119,8 +119,7 @@ function altDrag(t: PenTool, h: Harness, p: Vec2, to: Vec2): void {
   t.onPointerUp(evt(to, to, false, true), h.ctx);
 }
 
-const press = (t: PenTool, h: Harness, key: string) =>
-  t.onKeyDown({ key } as KeyboardEvent, h.ctx);
+const press = (t: PenTool, h: Harness, key: string) => t.onKeyDown({ key } as KeyboardEvent, h.ctx);
 
 const only = (doc: CADDocument): PolyBezierEntity => {
   const found = doc.entities.filter((e): e is PolyBezierEntity => e instanceof PolyBezierEntity);

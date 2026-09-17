@@ -125,10 +125,17 @@ describe("vercel.json", () => {
         .map(hostOf)
         .filter(Boolean),
     );
-    const rootHosts = new Set(redirects.filter((r) => r.source === "/").map(hostOf).filter(Boolean));
+    const rootHosts = new Set(
+      redirects
+        .filter((r) => r.source === "/")
+        .map(hostOf)
+        .filter(Boolean),
+    );
 
-    expect(wildcardHosts.size, "no wildcard host rules found — did redirects change?")
-      .toBeGreaterThan(0);
+    expect(
+      wildcardHosts.size,
+      "no wildcard host rules found — did redirects change?",
+    ).toBeGreaterThan(0);
     for (const host of wildcardHosts) {
       expect(
         rootHosts.has(host),
@@ -148,8 +155,9 @@ describe("vercel.json", () => {
     const oldDomain = (cfg.redirects ?? []).filter((r) =>
       ((r.has as { value: string }[] | undefined) ?? []).some((h) => h.value.includes("rapidcam")),
     );
-    expect(oldDomain.length, "no rapidcam.app rules found — did redirects change?")
-      .toBeGreaterThan(0);
+    expect(oldDomain.length, "no rapidcam.app rules found — did redirects change?").toBeGreaterThan(
+      0,
+    );
     for (const r of oldDomain) expect(r.permanent).toBe(true);
   });
 

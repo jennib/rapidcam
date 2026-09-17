@@ -40,17 +40,13 @@ test("keychain-tag example centers text and grows rectangle with text size", () 
   // `ent-tag-body` rather than `ent1`, which is the counter shape `COUNTER_ID_RE`
   // exists to keep out of persisted files. The margins are the growth mechanism
   // and are what this test is really about, so they are still named explicitly.
-  const level = (keychain!.file.constraints as any[])?.find(
-    (c) => c.id === "con-tag-name-level",
-  );
+  const level = (keychain!.file.constraints as any[])?.find((c) => c.id === "con-tag-name-level");
   expect(level?.type).toBe("horizontal");
   expect(level?.points).toEqual([
     { entityId: "ent-tag-hole", key: "c" },
     { entityId: "ent-tag-name", key: "center" },
   ]);
-  const marginL = (keychain!.file.dimensions as any[])?.find(
-    (d) => d.id === "dim-tag-margin-left",
-  );
+  const marginL = (keychain!.file.dimensions as any[])?.find((d) => d.id === "dim-tag-margin-left");
   expect(marginL?.type).toBe("horizontal");
   expect(marginL?.points).toEqual([
     { entityId: "ent-tag-hole", key: "c" },
@@ -119,8 +115,9 @@ test("every example is placed in the learning order and described", () => {
 
   // ORDER is opt-in, so an example missing from it does not fail — it just
   // drifts to the alphabetical tail, which is what happened to rcam-logo.
-  const files = readdirSync(join(dirname(fileURLToPath(import.meta.url)), "..", "examples"))
-    .filter((f) => f.endsWith(".rcam"));
+  const files = readdirSync(join(dirname(fileURLToPath(import.meta.url)), "..", "examples")).filter(
+    (f) => f.endsWith(".rcam"),
+  );
   expect(files.length).toBe(entries.length); // nothing skipped as malformed
   const unplaced = files.filter((f) => !ORDER.includes(f));
   expect(unplaced, `examples with no place in the learning order: ${unplaced.join(", ")}`).toEqual(

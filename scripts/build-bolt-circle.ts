@@ -108,8 +108,14 @@ export const example: Example = {
     );
 
     for (const [id, d] of [
-      ["dim-flange-od", makeDimension("diameter", { entities: [outer.id], value: FLANGE_R * 2, offset: -0.7 })],
-      ["dim-bore", makeDimension("diameter", { entities: [bore.id], value: BORE_R * 2, offset: 2.2 })],
+      [
+        "dim-flange-od",
+        makeDimension("diameter", { entities: [outer.id], value: FLANGE_R * 2, offset: -0.7 }),
+      ],
+      [
+        "dim-bore",
+        makeDimension("diameter", { entities: [bore.id], value: BORE_R * 2, offset: 2.2 }),
+      ],
       [
         "dim-pcd",
         makeDimension("horizontal", {

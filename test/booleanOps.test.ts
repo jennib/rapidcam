@@ -30,7 +30,9 @@ function rig() {
   /** Closed outlines CAM would machine, i.e. excluding construction geometry. */
   const machinable = () => collectClosedLoops(doc.entities);
   const results = () =>
-    doc.entities.filter((e): e is PolylineEntity => e instanceof PolylineEntity && !e.isConstruction);
+    doc.entities.filter(
+      (e): e is PolylineEntity => e instanceof PolylineEntity && !e.isConstruction,
+    );
   return { doc, select, machinable, results };
 }
 
@@ -101,7 +103,10 @@ describe("boolean operations", () => {
     // Outer boundary and the hole's ring — a plate with a hole is two closed
     // outlines, and dropping the inner one would fill the hole in.
     expect(out.created).toBe(2);
-    const areas = r.results().map(area).sort((x, y) => y - x);
+    const areas = r
+      .results()
+      .map(area)
+      .sort((x, y) => y - x);
     expect(areas[0]).toBeCloseTo(10000, 0);
     expect(areas[1]).toBeCloseTo(Math.PI * 400, -1);
   });
@@ -155,8 +160,24 @@ describe("what CAM sees afterwards", () => {
 describe("refusals are geometric answers, not silence", () => {
   it("refuses when the selection holds nothing closed", () => {
     const r = rig();
-    const a = r.doc.add(new PolylineEntity([{ x: 0, y: 0 }, { x: 50, y: 0 }], false));
-    const b = r.doc.add(new PolylineEntity([{ x: 0, y: 9 }, { x: 50, y: 9 }], false));
+    const a = r.doc.add(
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 50, y: 0 },
+        ],
+        false,
+      ),
+    );
+    const b = r.doc.add(
+      new PolylineEntity(
+        [
+          { x: 0, y: 9 },
+          { x: 50, y: 9 },
+        ],
+        false,
+      ),
+    );
     r.select(a, b);
 
     const out = booleanSelected(r.doc, "union");
@@ -170,7 +191,15 @@ describe("refusals are geometric answers, not silence", () => {
     // place half the time.
     const r = rig();
     const only = r.doc.add(new RectEntity({ x: 0, y: 0 }, { x: 10, y: 10 }));
-    const open = r.doc.add(new PolylineEntity([{ x: 0, y: 50 }, { x: 50, y: 50 }], false));
+    const open = r.doc.add(
+      new PolylineEntity(
+        [
+          { x: 0, y: 50 },
+          { x: 50, y: 50 },
+        ],
+        false,
+      ),
+    );
     r.select(only, open);
 
     const out = booleanSelected(r.doc, "union");

@@ -55,7 +55,7 @@ export function exportSTL(
   options: StlExportOptions = {},
 ): StlExportResult {
   const scope = options.scope ?? "part_only";
-  const cutoffTabs = options.cutoffTabs ?? (scope === "part_only");
+  const cutoffTabs = options.cutoffTabs ?? scope === "part_only";
   const warnings: string[] = [];
 
   // Determine rotary configuration

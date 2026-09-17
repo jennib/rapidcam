@@ -73,7 +73,13 @@ import {
   restCentreRegions,
   restRegions,
 } from "./rest";
-import { computeTabRegions, pathLengths, planTabs, resolveTabCount, splitPathForTabs } from "./tabs";
+import {
+  computeTabRegions,
+  pathLengths,
+  planTabs,
+  resolveTabCount,
+  splitPathForTabs,
+} from "./tabs";
 import { estimateGCodeTime, insertTimeEstimateComment } from "./timeEstimate";
 import {
   type CarveRegion,
@@ -1351,7 +1357,9 @@ function reliefImage(
   // With none, the stock is the uncut blank and every expression below reduces to
   // the pre-stock-model behaviour — a single-op relief stays byte-identical.
   const hasStock = priorOps.length > 0;
-  const stockFloor = hasStock ? reliefStockFloor(field, grid, enc, priorOps, maxDepth, doc, ent) : null;
+  const stockFloor = hasStock
+    ? reliefStockFloor(field, grid, enc, priorOps, maxDepth, doc, ent)
+    : null;
   let maxRemainingMM = 0;
   let withinAllowance = 0;
   let overAllowance = 0;

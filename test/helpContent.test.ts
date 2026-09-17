@@ -270,7 +270,16 @@ describe("Help content stays true to the app", () => {
     const claim = plainText.match(/"What to cut" to "([^"]+)"/);
     expect(claim, "the region-picking help must exist to be checked").toBeTruthy();
     const src = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), "..", "src", "ui", "camBar", "dialog", "sections", "geometrySection.ts"),
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        "..",
+        "src",
+        "ui",
+        "camBar",
+        "dialog",
+        "sections",
+        "geometrySection.ts",
+      ),
       "utf8",
     );
     expect(
@@ -315,7 +324,15 @@ describe("Help content stays true to the app", () => {
     // The link is built as `Show ${n} more ▾` in dialogDom.ts, never the literal
     // "Show more" — so the sentence is pinned to the label the app really builds.
     const dom = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), "..", "src", "ui", "camBar", "dialog", "dialogDom.ts"),
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        "..",
+        "src",
+        "ui",
+        "camBar",
+        "dialog",
+        "dialogDom.ts",
+      ),
       "utf8",
     );
     expect(dom, 'the help names a "Show N more" link the dialog no longer builds').toMatch(
@@ -375,7 +392,8 @@ describe("Help content stays true to the app", () => {
 
     const ringArea = (r: Vec2[]) => {
       let a = 0;
-      for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j].x * r[i].y - r[i].x * r[j].y;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+        a += r[j].x * r[i].y - r[i].x * r[j].y;
       return Math.abs(a / 2);
     };
 

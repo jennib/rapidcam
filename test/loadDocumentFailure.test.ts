@@ -49,7 +49,9 @@ describe("loadDocument with a malformed file", () => {
     // `constraints` as a non-array makes restore throw after the loading flag is
     // already set — the exact "wedged" shape this guards against. clearDraft is
     // off so the draft store (IndexedDB) is not exercised.
-    expect(() => pm.loadDocument(file({ constraints: "garbage" }), "bad", null, false)).not.toThrow();
+    expect(() =>
+      pm.loadDocument(file({ constraints: "garbage" }), "bad", null, false),
+    ).not.toThrow();
 
     pm.markDirty();
     // If the latch were still true, markDirty would return early and isDirty

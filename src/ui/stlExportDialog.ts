@@ -427,7 +427,8 @@ export function openStlExportDialog(opts: StlExportDialogOptions): void {
   tabsLabel.style.fontWeight = "500";
 
   const tabsSubLabel = document.createElement("span");
-  tabsSubLabel.textContent = "Disables tab bridges during export so profile cuts go all the way through.";
+  tabsSubLabel.textContent =
+    "Disables tab bridges during export so profile cuts go all the way through.";
   tabsSubLabel.style.fontSize = "11px";
   tabsSubLabel.style.color = "var(--text-dim)";
 

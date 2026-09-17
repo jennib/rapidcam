@@ -103,16 +103,20 @@ test("a 0.2 mm move IS a change — the tolerance does not swallow an edit", () 
 });
 
 test("and neither does it swallow 0.01 mm, which is a dimension somebody chose", () => {
-  expect(diffRcam(doc([circle("c1", 10, 10)]), doc([circle("c1", 10.01, 10)])).entities).toHaveLength(1);
+  expect(
+    diffRcam(doc([circle("c1", 10, 10)]), doc([circle("c1", 10.01, 10)])).entities,
+  ).toHaveLength(1);
 });
 
 test("re-identification survives a solver hair — the whole point of quantising", () => {
-  const before = Array.from({ length: 40 }, (_, i) => circle(`c${i}`, (i % 8) * 18, Math.floor(i / 8) * 18));
+  const before = Array.from({ length: 40 }, (_, i) =>
+    circle(`c${i}`, (i % 8) * 18, Math.floor(i / 8) * 18),
+  );
   // Regenerated: new ids AND recomputed coordinates that land a hair off.
   const after = before.map((e, i) => ({
     ...e,
     id: `c${i}-regen`,
-    center: { x: ((i % 8) * 18) + 3e-9, y: (Math.floor(i / 8) * 18) - 7e-9 },
+    center: { x: (i % 8) * 18 + 3e-9, y: Math.floor(i / 8) * 18 - 7e-9 },
   }));
   expect(diffRcam(doc(before), doc(after)).entities).toEqual([]);
 });
@@ -124,7 +128,22 @@ test("an array is a leaf: a moved vertex reports `points`, never a spliced index
     points: pts.map(([x, y]) => ({ x, y })),
     closed: true,
   });
-  const [d] = diffRcam(doc([poly([[0, 0], [10, 0], [10, 10]])]), doc([poly([[0, 0], [10, 0], [10, 12]])])).entities;
+  const [d] = diffRcam(
+    doc([
+      poly([
+        [0, 0],
+        [10, 0],
+        [10, 10],
+      ]),
+    ]),
+    doc([
+      poly([
+        [0, 0],
+        [10, 0],
+        [10, 12],
+      ]),
+    ]),
+  ).entities;
   expect(d.fields).toEqual(["points"]);
 });
 
@@ -135,7 +154,9 @@ test("an array is a leaf: a moved vertex reports `points`, never a spliced index
  * stopped working would also say.
  */
 test("a regenerated pattern — new ids, identical geometry — is not a change", () => {
-  const before = Array.from({ length: 40 }, (_, i) => circle(`c${i}`, (i % 8) * 18, Math.floor(i / 8) * 18));
+  const before = Array.from({ length: 40 }, (_, i) =>
+    circle(`c${i}`, (i % 8) * 18, Math.floor(i / 8) * 18),
+  );
   const after = before.map((e) => ({ ...e, id: `${e.id as string}-regen` }));
   expect(diffRcam(doc(before), doc(after)).entities).toEqual([]);
 });

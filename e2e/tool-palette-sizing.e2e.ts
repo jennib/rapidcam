@@ -118,7 +118,9 @@ test("the palette wraps into another column instead of shrinking or scrolling", 
   );
 });
 
-test("a tool tooltip clears the palette rather than covering its other column", async ({ page }) => {
+test("a tool tooltip clears the palette rather than covering its other column", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(APP_URL);
   await waitForApp(page);
@@ -133,7 +135,10 @@ test("a tool tooltip clears the palette rather than covering its other column", 
 
   // Anchoring the tip to the BUTTON put it at x=54 with the palette's right
   // edge at x=97, i.e. on top of the second column's buttons.
-  const rect = page.locator("#toolpalette .tool-btn").filter({ has: page.locator("svg") }).nth(2);
+  const rect = page
+    .locator("#toolpalette .tool-btn")
+    .filter({ has: page.locator("svg") })
+    .nth(2);
   await rect.hover();
 
   const tip = page.locator(".ui-tooltip");
@@ -143,7 +148,10 @@ test("a tool tooltip clears the palette rather than covering its other column", 
     const t = document.querySelector(".ui-tooltip");
     const p = document.getElementById("toolpalette");
     if (!t || !p) return null;
-    return { tipLeft: t.getBoundingClientRect().left, paletteRight: p.getBoundingClientRect().right };
+    return {
+      tipLeft: t.getBoundingClientRect().left,
+      paletteRight: p.getBoundingClientRect().right,
+    };
   });
 
   expect(placement).not.toBeNull();

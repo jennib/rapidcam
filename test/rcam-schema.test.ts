@@ -517,9 +517,9 @@ describe("rectangle corner radii round-trip", () => {
     const r = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 50, y: 30 }));
     r.cornerRadii = [5, 5, 5, 5];
     r.setAllCornerTypes("chamfer");
-    const uniform = (serializeDoc(doc, "u") as { entities: Record<string, unknown>[] }).entities.find(
-      (e) => e.type === "rectangle",
-    )!;
+    const uniform = (
+      serializeDoc(doc, "u") as { entities: Record<string, unknown>[] }
+    ).entities.find((e) => e.type === "rectangle")!;
     expect(uniform.cornerType).toBe("chamfer");
     expect(Object.keys(uniform)).not.toContain("cornerTypes");
 
@@ -528,9 +528,9 @@ describe("rectangle corner radii round-trip", () => {
     // compact.
     r.cornerRadii = [5, 0, 0, 0];
     r.cornerTypes = ["chamfer", "round", "round", "round"];
-    const oneShaped = (serializeDoc(doc, "u") as { entities: Record<string, unknown>[] }).entities.find(
-      (e) => e.type === "rectangle",
-    )!;
+    const oneShaped = (
+      serializeDoc(doc, "u") as { entities: Record<string, unknown>[] }
+    ).entities.find((e) => e.type === "rectangle")!;
     expect(oneShaped.cornerType).toBe("chamfer");
     expect(Object.keys(oneShaped)).not.toContain("cornerTypes");
 
@@ -995,7 +995,16 @@ function allEntityTypesDoc(): CADDocument {
   // fields are actually exercised. A specimen at its defaults would validate
   // while saying nothing about them, since both are omitted when default.
   doc.add(
-    new TextEntity("Hi\nthere", "roboto-regular", 10, { x: 200, y: 200 }, 0.2, undefined, "center", 1.5),
+    new TextEntity(
+      "Hi\nthere",
+      "roboto-regular",
+      10,
+      { x: 200, y: 200 },
+      0.2,
+      undefined,
+      "center",
+      1.5,
+    ),
   );
   // A free-standing point, as a DXF POINT record imports as. Named and moved off
   // the origin so the round-trip cannot pass by accidentally matching the WCS

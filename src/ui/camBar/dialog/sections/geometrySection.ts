@@ -22,11 +22,7 @@ import {
   TextEntity,
 } from "../../../../model/entities";
 import { type CAMOperation, DEFAULTS } from "../../../../cam/types";
-import {
-  findContiguousChain,
-  isValidFor,
-  OP_SHAPE_OF_COMBO,
-} from "../../../camBarHelpers";
+import { findContiguousChain, isValidFor, OP_SHAPE_OF_COMBO } from "../../../camBarHelpers";
 import { describeEntity } from "../../../designTree";
 import { dField, dSection, lenU } from "../dialogDom";
 import { effectiveToolDiameter, type OpDialogEvents, type OpState } from "../opDialogState";

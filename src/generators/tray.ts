@@ -95,7 +95,11 @@ export const tray: Generator = {
 
       if (wLeft > 0 && wRight > 0 && hRight > 0) {
         addPocket("pocket-0", { x: x0, y: y0 }, { w: wLeft, h: innerH });
-        addPocket("pocket-1", { x: x0 + wLeft + divider, y: y0 + hRight + divider }, { w: wRight, h: hRight });
+        addPocket(
+          "pocket-1",
+          { x: x0 + wLeft + divider, y: y0 + hRight + divider },
+          { w: wRight, h: hRight },
+        );
         addPocket("pocket-2", { x: x0 + wLeft + divider, y: y0 }, { w: wRight, h: hRight });
       } else {
         s.note("Divider thickness is too wide for 3 pockets.");
@@ -107,7 +111,11 @@ export const tray: Generator = {
 
       if (wCell > 0 && hCell > 0) {
         addPocket("pocket-0", { x: x0, y: y0 + hCell + divider }, { w: wCell, h: hCell });
-        addPocket("pocket-1", { x: x0 + wCell + divider, y: y0 + hCell + divider }, { w: wCell, h: hCell });
+        addPocket(
+          "pocket-1",
+          { x: x0 + wCell + divider, y: y0 + hCell + divider },
+          { w: wCell, h: hCell },
+        );
         addPocket("pocket-2", { x: x0, y: y0 }, { w: wCell, h: hCell });
         addPocket("pocket-3", { x: x0 + wCell + divider, y: y0 }, { w: wCell, h: hCell });
       } else {

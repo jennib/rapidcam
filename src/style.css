@@ -2437,6 +2437,42 @@ button.cbtn.solve {
   padding: 8px 10px;
 }
 
+/* Tool Library Import & Type Badges */
+.tlib-badge-end-mill {
+  color: #60a5fa;
+  border-color: rgba(96, 165, 250, 0.3) !important;
+  background: rgba(96, 165, 250, 0.1) !important;
+}
+.tlib-badge-ball-nose {
+  color: #2dd4bf;
+  border-color: rgba(45, 212, 191, 0.3) !important;
+  background: rgba(45, 212, 191, 0.1) !important;
+}
+.tlib-badge-v-bit {
+  color: #c084fc;
+  border-color: rgba(192, 132, 252, 0.3) !important;
+  background: rgba(192, 132, 252, 0.1) !important;
+}
+.tlib-badge-tapered-ball-nose {
+  color: #fb923c;
+  border-color: rgba(251, 146, 60, 0.3) !important;
+  background: rgba(251, 146, 60, 0.1) !important;
+}
+.tlib-badge-drill {
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.3) !important;
+  background: rgba(74, 222, 128, 0.1) !important;
+}
+
+.tlib-import-list table th {
+  color: var(--text-dim);
+  font-weight: 600;
+  user-select: none;
+}
+.tlib-import-list table tr:hover td {
+  background: var(--hover);
+}
+
 /* dialog sections (fieldset-style) */
 .tp-dialog-section {
   position: relative;
