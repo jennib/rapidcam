@@ -16,7 +16,7 @@ import { registerModal } from "./modal";
  * Where a finished program can go:
  * - gSender / ncSender: machine senders reached at a local address;
  * - WebSerial: direct USB serial machine connection and streaming;
- * - GEditor: browser editor/simulator at editor.rcamhub.com.
+ * - GEditor: browser editor/simulator at editor.rapidcam.app.
  */
 export type SendTarget = "gSender" | "ncSender" | "GEditor" | "WebSerial";
 

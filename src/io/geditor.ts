@@ -1,6 +1,6 @@
 /**
  * "Open in GEditor" — hand a generated program to the browser-based G-code editor
- * and 3D simulator at editor.rcamhub.com, so the operator can read, tweak and
+ * and 3D simulator at editor.rapidcam.app, so the operator can read, tweak and
  * backplot it before it ever reaches a controller.
  *
  * Unlike gSender/ncSender this is not a local HTTP server, so the handoff is
@@ -22,7 +22,7 @@
  */
 
 /** The published editor. */
-export const GEDITOR_URL = "https://editor.rcamhub.com/";
+export const GEDITOR_URL = "https://editor.rapidcam.app/";
 
 /** The one origin we accept a READY from, and the only one we post a program to. */
 const GEDITOR_ORIGIN = new URL(GEDITOR_URL).origin;

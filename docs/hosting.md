@@ -12,7 +12,7 @@ before anything builds. `test/vercelConfig.test.ts` now catches that locally.
 |---|---|---|
 | `rcamhub.com` | the landing site, and the `.rcam` format's public contract | landing (eventually) |
 | `app.rcamhub.com` | this editor | this repo |
-| `editor.rcamhub.com` | GEditor, the G-code editor and simulator | separate project |
+| `editor.rapidcam.app` | GEditor, the G-code editor and simulator | separate project |
 | `rapidcam.app` | nothing — redirects to the app | this repo |
 
 ## The app must have exactly one origin
