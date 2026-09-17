@@ -5,7 +5,7 @@ import { parseGcodePath } from "../src/cam/gcodePath";
 import type { CAMOperation } from "../src/cam/types";
 import { ProjectManager } from "../src/io/projectManager";
 import { CADDocument } from "../src/model/document";
-import { LineEntity } from "../src/model/entities";
+import { LineEntity, RasterImageEntity } from "../src/model/entities";
 import { CamBar } from "../src/ui/camBar";
 import { COLORS } from "../src/view/colors";
 import { CamBackplotManager } from "../src/ui/camBar/camBackplotManager";
@@ -509,6 +509,52 @@ describe("the panel keeps the canvas honest", () => {
     doc.emitChange();
 
     expect(doc.toolpathBackplots, "a path for an operation that no longer exists").toEqual([]);
+    bar.dispose();
+    host.remove();
+    warn.mockRestore();
+  });
+
+  it("hides both passes when the relief group header eye is clicked", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const doc = new CADDocument({ width: 200, height: 200 }, "mm");
+    const img = doc.add(new RasterImageEntity("img1", { x: 0, y: 0 }, 50, 50, 0));
+    const rough = withCardFields({
+      id: "rough",
+      name: "Roughing",
+      type: "relief-rough",
+      entityIds: [img.id],
+      toolNumber: 1,
+      diameter: 6,
+    } as CAMOperation);
+    const finish = withCardFields({
+      id: "finish",
+      name: "Finishing",
+      type: "engrave",
+      entityIds: [img.id],
+      toolNumber: 2,
+      diameter: 3,
+    } as CAMOperation);
+    doc.operations = [rough, finish];
+
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const bar = new CamBar(host, doc);
+
+    const groupCard = host.querySelector(".tp-op-group") as HTMLElement;
+    expect(groupCard, "relief group card rendered").not.toBeNull();
+    const groupEye = groupCard.querySelector(".tp-op-top .tp-op-actions .tp-icon-btn") as HTMLButtonElement;
+    expect(groupEye, "group eye button exists").not.toBeNull();
+
+    // Click to hide both passes
+    groupEye.click();
+    expect(doc.hiddenBackplotOpIds.has("rough")).toBe(true);
+    expect(doc.hiddenBackplotOpIds.has("finish")).toBe(true);
+
+    // Click again to unhide both passes
+    groupEye.click();
+    expect(doc.hiddenBackplotOpIds.has("rough")).toBe(false);
+    expect(doc.hiddenBackplotOpIds.has("finish")).toBe(false);
+
     bar.dispose();
     host.remove();
     warn.mockRestore();

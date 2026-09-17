@@ -1578,21 +1578,35 @@ export class Renderer {
     let start: { x: number; y: number } | null = null;
     let acc = 0;
     let count = 0;
+    ctx.beginPath();
+    let drewChevrons = false;
 
     for (const seg of layer.segments) {
-      if (seg.rapid || seg.pts.length < 2 || count >= CHEVRON_MAX) break;
-      for (let i = 1; i < seg.pts.length; i++) {
-        const a = seg.pts[i - 1];
-        const b = seg.pts[i];
-        const ax = a.x * view.scale + view.tx;
-        const ay = -a.y * view.scale + view.ty;
-        const bx = b.x * view.scale + view.tx;
-        const by = -b.y * view.scale + view.ty;
-        if (start === null) start = { x: ax, y: ay };
-        const dx = bx - ax;
-        const dy = by - ay;
+      if (seg.rapid || seg.pts.length < 2) continue;
+      if (count >= CHEVRON_MAX) break;
+
+      let lx = seg.pts[0].x * view.scale + view.tx;
+      let ly = -seg.pts[0].y * view.scale + view.ty;
+      if (start === null) start = { x: lx, y: ly };
+
+      const last = seg.pts.length - 1;
+      for (let i = 1; i <= last; i++) {
+        const sx = seg.pts[i].x * view.scale + view.tx;
+        const sy = -seg.pts[i].y * view.scale + view.ty;
+        const dx = sx - lx;
+        const dy = sy - ly;
+        // Skip sub-pixel steps (the same bound the centreline stroke uses): a
+        // chevron only needs placing where the path actually moves on screen,
+        // and skipping keeps a focused 180k-point pocket from walking every
+        // chord with a hypot when the whole job is zoomed out to a few pixels.
+        if (i !== last && dx * dx + dy * dy < BACKPLOT_MIN_STEP_SQ) continue;
+
         const d = Math.hypot(dx, dy);
-        if (d < 1e-6) continue;
+        if (d < 1e-6) {
+          lx = sx;
+          ly = sy;
+          continue;
+        }
         const ux = dx / d;
         const uy = dy / d;
         // Space chevrons at CHEVRON_SPACING_PX, carrying `acc` across segments
@@ -1607,23 +1621,26 @@ export class Renderer {
             break;
           }
           t += need;
-          const px = ax + ux * t;
-          const py = ay + uy * t;
+          const px = lx + ux * t;
+          const py = ly + uy * t;
           const cxp = -uy * CHEVRON_SIZE_PX;
           const cyp = ux * CHEVRON_SIZE_PX;
           const cxm = px - ux * CHEVRON_SIZE_PX;
           const cym = py - uy * CHEVRON_SIZE_PX;
-          ctx.beginPath();
           ctx.moveTo(px, py);
           ctx.lineTo(cxm + cxp, cym + cyp);
           ctx.moveTo(px, py);
           ctx.lineTo(cxm - cxp, cym - cyp);
-          ctx.stroke();
+          drewChevrons = true;
           count++;
           acc = 0;
         }
+        lx = sx;
+        ly = sy;
+        if (count >= CHEVRON_MAX) break;
       }
     }
+    if (drewChevrons) ctx.stroke();
 
     if (start) {
       ctx.beginPath();

@@ -245,7 +245,7 @@ describe("drawing the job's cutter paths", () => {
 
   it("draws the selected path heavier and opaque, and the rest faint", () => {
     const strokes = renderWith(twoLayers(), "focus");
-    const cutFocus = inColor(strokes, FOCUS).filter((s) => !s.dashed);
+    const cutFocus = inColor(strokes, FOCUS).filter((s) => !s.dashed && s.width > 2);
     const cutOther = inColor(strokes, OTHER).filter((s) => !s.dashed);
     expect(cutFocus.length).toBe(1);
     expect(cutOther.length).toBe(1);
@@ -366,7 +366,8 @@ describe("drawing the job's cutter paths", () => {
 
   it("draws no markers for non-drill operations", () => {
     const { arcs } = renderWithExtras(twoLayers(), "focus");
-    expect(arcs.filter((a) => a.style === FOCUS || a.style === OTHER)).toEqual([]);
+    const rings = arcs.filter((a) => (a.style === FOCUS || a.style === OTHER) && !a.fill);
+    expect(rings).toEqual([]);
   });
 
   it("hides drill markers with the View ▸ Toolpaths toggle", () => {
@@ -473,5 +474,23 @@ describe("drawing the job's cutter paths", () => {
     // Ribbon lineWidth = diameter × scale = 24px.
     expect(withSwath.some((s) => s.width === 24), "enabled swath draws the tool envelope").toBe(true);
     expect(without.some((s) => s.width === 24), "disabled swath draws nothing").toBe(false);
+  });
+
+  it("draws chevrons across dense sub-pixel segments after a leading rapid move", () => {
+    // A rapid plunge followed by 100 tiny 0.1mm chords that together total 10mm (30px at scale 3).
+    const densePts: Vec2[] = [{ x: 0, y: 0 }];
+    for (let i = 1; i <= 100; i++) {
+      densePts.push({ x: i * 0.5, y: 0 }); // 50mm line divided into 100 short chords
+    }
+    const layer: BackplotLayer = {
+      opId: "dense",
+      color: OTHER,
+      segments: [
+        seg(true, { x: 0, y: 50 }, { x: 0, y: 0 }), // leading rapid
+        { rapid: false, pts: densePts },
+      ],
+    };
+    const focused = renderWithExtras([layer], "dense", 3).strokes.filter((s) => s.style === OTHER);
+    expect(focused.some((s) => s.width === 1.6), "dense path with leading rapid draws chevrons").toBe(true);
   });
 });

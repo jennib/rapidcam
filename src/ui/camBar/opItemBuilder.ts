@@ -67,6 +67,8 @@ export interface OpItemCallbacks {
   onExportOps: (ops: CAMOperation[], name: string) => void;
   /** Show/hide this op's cutter path on the 2-D canvas (the eye). */
   onToggleOpVisibility: (id: string) => void;
+  /** Show/hide several operations' cutter paths together (a relief job's two passes). */
+  onToggleOpsVisibility: (ids: string[]) => void;
   onReorderOps: (
     srcIndex: number,
     srcCount: number,
@@ -517,6 +519,8 @@ export function buildReliefGroupItem(
     onHighlightOp,
     onToggleSelectOp,
     onEditOp,
+    onToggleOpVisibility,
+    onToggleOpsVisibility,
     onDeleteOp,
     onDeleteOps,
     onExportOps,
@@ -613,6 +617,15 @@ export function buildReliefGroupItem(
   header.appendChild(nameEl);
   const actions = document.createElement("div");
   actions.className = "tp-op-actions";
+  const groupHidden =
+    doc.hiddenBackplotOpIds.has(rough.id) && doc.hiddenBackplotOpIds.has(finish.id);
+  actions.appendChild(
+    iconButton(
+      groupHidden ? "Show both passes' cutter paths" : "Hide both passes' cutter paths",
+      groupHidden ? STATE_ICONS.eyeOff : STATE_ICONS.eye,
+      () => onToggleOpsVisibility([rough.id, finish.id]),
+    ),
+  );
   actions.appendChild(
     iconButton("Export this relief job (both passes)", ICON_DOWNLOAD, () =>
       onExportOps([rough, finish], `op${index + 1}-${finish.name}`),
@@ -681,6 +694,14 @@ export function buildReliefGroupItem(
     top.appendChild(est);
     const rowActions = document.createElement("div");
     rowActions.className = "tp-op-actions";
+    const passHidden = doc.hiddenBackplotOpIds.has(op.id);
+    rowActions.appendChild(
+      iconButton(
+        passHidden ? "Show this pass's cutter path" : "Hide this pass's cutter path",
+        passHidden ? STATE_ICONS.eyeOff : STATE_ICONS.eye,
+        () => onToggleOpVisibility(op.id),
+      ),
+    );
     rowActions.appendChild(iconButton("Edit", ICON_EDIT, () => onEditOp(op)));
     rowActions.appendChild(
       iconButton(`Delete ${stage.toLowerCase()} pass`, ICON_DELETE, () => onDeleteOp(op)),

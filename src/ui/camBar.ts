@@ -427,6 +427,15 @@ export class CamBar {
         // onChange → renderOps re-renders the card and refreshes the backplots.
         this.doc.emitViewChange();
       },
+      onToggleOpsVisibility: (ids: string[]) => {
+        const hidden = this.doc.hiddenBackplotOpIds;
+        const allHidden = ids.every((id) => hidden.has(id));
+        for (const id of ids) {
+          if (allHidden) hidden.delete(id);
+          else hidden.add(id);
+        }
+        this.doc.emitViewChange();
+      },
       onEditOp: (op: CAMOperation) => this.openDialog(op),
       onDeleteOp: (op: CAMOperation) => {
         this.pushHistory?.();
