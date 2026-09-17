@@ -88,7 +88,7 @@ describe("DesignTree Move to Layer", () => {
   let line: LineEntity;
   let circle: CircleEntity;
   let host: HTMLElement;
-  let pushHistory: ReturnType<typeof vi.fn>;
+  let pushHistory: any;
   let panel: DesignTreePanel;
 
   const layer2: LayerDef = {
@@ -113,7 +113,7 @@ describe("DesignTree Move to Layer", () => {
       onHoverEntity: () => {},
       onHoverDimension: () => {},
       onHoverConstraint: () => {},
-      pushHistory,
+      pushHistory: pushHistory as any,
       onDeleteSelection: () => {},
       onGroup: () => {},
     });
@@ -213,8 +213,7 @@ describe("LayersBar Context Menu and Actions", () => {
   let doc: CADDocument;
   let line: LineEntity;
   let host: HTMLElement;
-  let pushHistory: ReturnType<typeof vi.fn>;
-  let layersBar: LayersBar;
+  let pushHistory: any;
 
   const layer2: LayerDef = {
     id: "layer-2",
@@ -232,7 +231,7 @@ describe("LayersBar Context Menu and Actions", () => {
     host = document.createElement("div");
     document.body.appendChild(host);
     pushHistory = vi.fn();
-    layersBar = new LayersBar(host, doc, pushHistory);
+    new LayersBar(host, doc, pushHistory as any);
   });
 
   function rightClickLayer(name: string): void {

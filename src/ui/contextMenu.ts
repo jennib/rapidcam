@@ -139,7 +139,7 @@ export class ContextMenu {
     if (hasChildren && enabled) {
       let mySubmenu: HTMLElement | null = null;
       const openSubmenu = () => {
-        if (mySubmenu && mySubmenu.isConnected) return;
+        if (mySubmenu?.isConnected) return;
         this.closeSubmenus();
 
         mySubmenu = document.createElement("div");

@@ -74,11 +74,11 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   const hdrEstopBtn = document.createElement("button");
   hdrEstopBtn.style.cssText =
     "background:#d90429;color:#fff;border:1px solid #ef233c;border-radius:4px;font-size:12px;font-weight:800;padding:4px 10px;cursor:pointer;display:flex;align-items:center;gap:4px;box-shadow:0 2px 6px rgba(217,4,41,0.3);";
-  hdrEstopBtn.textContent = "🛑 STOP";
+  hdrEstopBtn.textContent = "STOP";
   hdrEstopBtn.title = "Immediate Emergency Stop / Abort";
   hdrEstopBtn.addEventListener("click", async () => {
     await serialEngine.emergencyStop();
-    toast("🛑 Machine Stopped (E-Stop)");
+    toast("Machine Stopped (E-Stop)");
   });
 
   const closeBtn = document.createElement("button");
@@ -517,7 +517,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   const pauseBtn = document.createElement("button");
   pauseBtn.className = "btn";
   pauseBtn.style.cssText = "flex:1;height:38px;padding:6px 12px;font-size:13px;font-weight:bold;";
-  pauseBtn.textContent = "⏸ Pause (!)";
+  pauseBtn.textContent = "Pause (!)";
   pauseBtn.disabled = true;
 
   runRow.append(startBtn, pauseBtn);
@@ -526,7 +526,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   const abortBtn = document.createElement("button");
   abortBtn.style.cssText =
     "width:100%;height:48px;background:#d90429;color:#ffffff;border:2px solid #ef233c;border-radius:6px;font-size:15px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 12px rgba(217,4,41,0.35);transition:background 0.15s,transform 0.1s;";
-  abortBtn.textContent = "🛑 EMERGENCY STOP / ABORT";
+  abortBtn.textContent = "EMERGENCY STOP / ABORT";
   abortBtn.title = "Immediately halt machine motion and abort current job";
   abortBtn.disabled = true;
 
@@ -610,7 +610,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     startBtn.disabled = false;
     pauseBtn.disabled = true;
     abortBtn.disabled = !serialEngine.isConnected();
-    toast("🛑 Machine stopped & job aborted.");
+    toast("Machine stopped & job aborted.");
   });
 
   // 6. Console / Terminal Accordion

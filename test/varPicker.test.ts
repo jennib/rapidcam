@@ -24,8 +24,8 @@ describe("varPickerEntries (ƒx variable picker)", () => {
     expect(item(entries[1]).label).toContain("plateW");
     expect(item(entries[2]).label).toContain("hole");
 
-    item(entries[1]).onClick();
-    item(entries[2]).onClick();
+    item(entries[1]).onClick!();
+    item(entries[2]).onClick!();
     expect(picked).toEqual(["plateW", "hole"]);
   });
 });

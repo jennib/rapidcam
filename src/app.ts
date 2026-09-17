@@ -33,7 +33,6 @@ import {
 import { type CAMOperation, getAssociatedOperations, OP_EXPECTED_TO_CUT } from "./cam/types";
 import { WebGLPreview } from "./cam/webglPreview";
 import { stockFrame } from "./cam/toolpathAnimation";
-import { toast } from "./ui/toast";
 import { initBundledFonts } from "./core/fontManager";
 import { measure } from "./core/longTasks";
 import { getPostFor } from "./core/prefs";
@@ -2309,7 +2308,7 @@ export class App {
           colorDot: l.color,
           enabled: selectedEnts.some((e) => e.layerId !== l.id),
           onClick: () => {
-            this.pushHistory();
+            this.project.pushHistory();
             this.doc.moveEntitiesToLayer(selectedEnts, l.id);
             toast(`Moved to ${l.name}`);
           },
