@@ -6,11 +6,16 @@ import { JOB_KIND_LABELS } from "../cam/laserJob";
 import { loadPresets } from "../cam/laserPresets";
 import { formatLength, fromMM, parseLength, toMM } from "../core/units";
 import { STATE_ICONS } from "./stateIcons";
+import { ContextMenu } from "./contextMenu";
+import { toast } from "./toast";
+import { blockSubtreeEntityIds } from "../model/blockTree";
+import { getTreeDragPayload, setTreeDragPayload } from "./designTree";
 
 export class LayersBar {
   private content!: HTMLElement;
   private listEl!: HTMLElement;
   private isCollapsed = false;
+  private readonly menu = new ContextMenu();
 
   constructor(
     private host: HTMLElement,
@@ -244,41 +249,126 @@ export class LayersBar {
       delBtn.title = "Delete Layer";
       delBtn.disabled = this.doc.layers.length <= 1;
       delBtn.style.opacity = delBtn.disabled ? "0.3" : "1";
-      delBtn.onclick = async () => {
-        if (this.doc.layers.length <= 1) return;
-
-        // Through the document, so the count matches what actually goes: the
-        // hidden origin entity sits on layer-0 and is not one of the user's
-        // objects (it used to be counted, and then deleted).
-        const entsOnLayer = this.doc.entitiesOnLayer(layer.id);
-        if (entsOnLayer.length > 0) {
-          const ops = getAssociatedOperations(
-            this.doc.operations,
-            entsOnLayer.map((e) => e.id),
-          );
-          const opsNote =
-            ops.length > 0
-              ? `\n\nWarning: ${entsOnLayer.length > 1 ? "Objects on this layer are" : "An object on this layer is"} associated with toolpath${ops.length > 1 ? "s" : ""}:\n${[...new Set(ops.map((o) => o.name))].map((n) => `• ${n}`).join("\n")}`
-              : "";
-          const ok = await confirmDialog({
-            title: "Delete layer?",
-            message: `Layer "${layer.name}" contains ${entsOnLayer.length} object${entsOnLayer.length > 1 ? "s" : ""}.\nDeleting the layer deletes them too.${opsNote}`,
-            confirmLabel: "Delete",
-            danger: true,
-          });
-          if (!ok) return;
-        }
-
-        this.pushHistory();
-        this.doc.removeLayer(layer.id);
-      };
+      delBtn.onclick = () => void this.deleteLayer(layer);
       row.appendChild(delBtn);
+
+      row.addEventListener("contextmenu", (ev) => this.showLayerMenu(ev, layer));
+
+      row.addEventListener("dragover", (e) => {
+        const payload = getTreeDragPayload();
+        if (!payload) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+        row.classList.add("drop-target");
+      });
+      row.addEventListener("dragleave", () => {
+        row.classList.remove("drop-target");
+      });
+      row.addEventListener("drop", (e) => {
+        e.preventDefault();
+        row.classList.remove("drop-target");
+        const payload = getTreeDragPayload();
+        if (!payload) return;
+        if (payload.type === "entity") {
+          const ent = this.doc.entities.find((x) => x.id === payload.id);
+          if (ent && ent.layerId !== layer.id) {
+            this.pushHistory();
+            const targets =
+              ent.selected && this.doc.selected.length > 1 ? this.doc.selected : [ent];
+            this.doc.moveEntitiesToLayer(targets, layer.id);
+            toast(`Moved to ${layer.name}`);
+          }
+        } else if (payload.type === "group") {
+          const g = this.doc.groups.find((x) => x.id === payload.id);
+          if (g) {
+            const memberIds = blockSubtreeEntityIds(this.doc, g);
+            this.pushHistory();
+            this.doc.moveEntitiesToLayer(memberIds, layer.id);
+            toast(`Moved to ${layer.name}`);
+          }
+        }
+        setTreeDragPayload(null);
+      });
 
       this.listEl.appendChild(row);
 
       if (this.doc.isLaser && !layer.fixture && layer.laser)
         this.listEl.appendChild(this.beamRow(layer));
     }
+  }
+
+  private showLayerMenu(ev: MouseEvent, layer: LayerDef): void {
+    ev.preventDefault();
+    ev.stopPropagation();
+
+    const selectedEnts = this.doc.selected;
+    const canMoveSelection =
+      selectedEnts.length > 0 && selectedEnts.some((e) => e.layerId !== layer.id);
+    const entsOnLayer = this.doc.entitiesOnLayer(layer.id);
+
+    this.menu.show(ev.clientX, ev.clientY, [
+      {
+        label: "Move Selection Here",
+        enabled: canMoveSelection,
+        onClick: () => {
+          this.pushHistory();
+          this.doc.moveEntitiesToLayer(selectedEnts, layer.id);
+          toast(`Moved selection to ${layer.name}`);
+        },
+      },
+      {
+        label: "Select All on Layer",
+        enabled: entsOnLayer.length > 0,
+        onClick: () => {
+          this.doc.clearSelection();
+          for (const e of entsOnLayer) e.selected = true;
+          this.doc.emitChange();
+        },
+      },
+      {
+        label: "Set as Active Layer",
+        enabled: this.doc.activeLayerId !== layer.id,
+        onClick: () => {
+          this.doc.activeLayerId = layer.id;
+          this.doc.emitChange();
+        },
+      },
+      "sep",
+      {
+        label: "Delete Layer",
+        enabled: this.doc.layers.length > 1,
+        onClick: () => void this.deleteLayer(layer),
+      },
+    ]);
+  }
+
+  private async deleteLayer(layer: LayerDef): Promise<void> {
+    if (this.doc.layers.length <= 1) return;
+
+    // Through the document, so the count matches what actually goes: the
+    // hidden origin entity sits on layer-0 and is not one of the user's
+    // objects (it used to be counted, and then deleted).
+    const entsOnLayer = this.doc.entitiesOnLayer(layer.id);
+    if (entsOnLayer.length > 0) {
+      const ops = getAssociatedOperations(
+        this.doc.operations,
+        entsOnLayer.map((e) => e.id),
+      );
+      const opsNote =
+        ops.length > 0
+          ? `\n\nWarning: ${entsOnLayer.length > 1 ? "Objects on this layer are" : "An object on this layer is"} associated with toolpath${ops.length > 1 ? "s" : ""}:\n${[...new Set(ops.map((o) => o.name))].map((n) => `• ${n}`).join("\n")}`
+          : "";
+      const ok = await confirmDialog({
+        title: "Delete layer?",
+        message: `Layer "${layer.name}" contains ${entsOnLayer.length} object${entsOnLayer.length > 1 ? "s" : ""}.\nDeleting the layer deletes them too.${opsNote}`,
+        confirmLabel: "Delete",
+        danger: true,
+      });
+      if (!ok) return;
+    }
+
+    this.pushHistory();
+    this.doc.removeLayer(layer.id);
   }
 
   /**

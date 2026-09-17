@@ -2035,6 +2035,30 @@ export class CADDocument {
   }
 
   /**
+   * Move the given entities to `targetLayerId`.
+   *
+   * Rejects invalid target layer IDs and excludes the hidden WCS origin.
+   * Emits a change notification when at least one entity was changed.
+   * Returns the count of moved entities.
+   */
+  moveEntitiesToLayer(entitiesOrIds: (Entity | string)[], targetLayerId: string): number {
+    if (!this.layers.some((l) => l.id === targetLayerId)) return 0;
+    const ids = new Set(entitiesOrIds.map((e) => (typeof e === "string" ? e : e.id)));
+    ids.delete(ORIGIN_ENTITY_ID);
+    let count = 0;
+    for (const e of this.entities) {
+      if (ids.has(e.id) && e.layerId !== targetLayerId) {
+        e.layerId = targetLayerId;
+        count++;
+      }
+    }
+    if (count > 0) {
+      this.emitChange();
+    }
+    return count;
+  }
+
+  /**
    * Delete a layer and everything drawn on it.
    *
    * This lived in `layersBar` as three lines that filtered `entities` and

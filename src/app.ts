@@ -109,6 +109,7 @@ import { StatusBar, solveStatusLabel } from "./ui/statusBar";
 import { editBlockStatus, exitBlockEdit } from "./model/blockLibrary";
 import { ToolPalette } from "./ui/toolPalette";
 import { TopBar } from "./ui/topBar";
+import { toast } from "./ui/toast";
 import { VariablesBar } from "./ui/variablesBar";
 import { showWelcomeScreen } from "./ui/welcomeScreen";
 import type {
@@ -2298,6 +2299,40 @@ export class App {
             onClick: () => runCommand(entry, ctx),
           },
     );
+
+    if (this.doc.selected.length > 0 && this.doc.layers.length > 1) {
+      const selectedEnts = this.doc.selected;
+      const moveToLayerItem: ContextMenuEntry = {
+        label: "Move to Layer",
+        children: this.doc.layers.map((l) => ({
+          label: l.name,
+          colorDot: l.color,
+          enabled: selectedEnts.some((e) => e.layerId !== l.id),
+          onClick: () => {
+            this.pushHistory();
+            this.doc.moveEntitiesToLayer(selectedEnts, l.id);
+            toast(`Moved to ${l.name}`);
+          },
+        })),
+      };
+
+      // Place after block commands if present, or before the view navigation commands
+      const insertIdx = entries.findIndex(
+        (e) =>
+          typeof e === "object" &&
+          (e.label === "Explode Block" || e.label === "Make Block" || e.label === "Remove from Block"),
+      );
+      if (insertIdx !== -1) {
+        entries.splice(insertIdx + 1, 0, moveToLayerItem);
+      } else {
+        const lastSepIdx = entries.lastIndexOf("sep");
+        if (lastSepIdx !== -1) {
+          entries.splice(lastSepIdx, 0, moveToLayerItem);
+        } else {
+          entries.push(moveToLayerItem);
+        }
+      }
+    }
 
     this.contextMenu.show(ev.clientX, ev.clientY, entries);
   }

@@ -16,7 +16,7 @@
 
 import { formatAngle, formatLengthWithUnit } from "../core/units";
 import { describeDimension } from "./dimensionLabels";
-import { childGroupsOf } from "../model/blockTree";
+import { blockSubtreeEntityIds, childGroupsOf } from "../model/blockTree";
 import {
   captureBlockTree,
   enterBlockEdit,
@@ -24,6 +24,19 @@ import {
   renameBlockDefinition,
   saveBlock,
 } from "../model/blockLibrary";
+
+export interface TreeDragPayload {
+  type: "entity" | "group";
+  id: string;
+}
+
+let activeTreeDrag: TreeDragPayload | null = null;
+export function setTreeDragPayload(p: TreeDragPayload | null): void {
+  activeTreeDrag = p;
+}
+export function getTreeDragPayload(): TreeDragPayload | null {
+  return activeTreeDrag;
+}
 import {
   CONSTRAINT_LABELS,
   type Constraint,
@@ -306,6 +319,42 @@ export class DesignTreePanel {
       });
       folder.rowEl.classList.toggle("active-layer", this.doc.activeLayerId === layer.id);
 
+      folder.rowEl.addEventListener("dragover", (e) => {
+        const payload = getTreeDragPayload();
+        if (!payload) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+        folder.rowEl.classList.add("tree-drop-target");
+      });
+      folder.rowEl.addEventListener("dragleave", () => {
+        folder.rowEl.classList.remove("tree-drop-target");
+      });
+      folder.rowEl.addEventListener("drop", (e) => {
+        e.preventDefault();
+        folder.rowEl.classList.remove("tree-drop-target");
+        const payload = getTreeDragPayload();
+        if (!payload) return;
+        if (payload.type === "entity") {
+          const ent = this.doc.entities.find((x) => x.id === payload.id);
+          if (ent && ent.layerId !== layer.id) {
+            this.pushHistory();
+            const targets =
+              ent.selected && this.doc.selected.length > 1 ? this.doc.selected : [ent];
+            this.doc.moveEntitiesToLayer(targets, layer.id);
+            toast(`Moved to ${layer.name}`);
+          }
+        } else if (payload.type === "group") {
+          const g = this.doc.groups.find((x) => x.id === payload.id);
+          if (g) {
+            const memberIds = blockSubtreeEntityIds(this.doc, g);
+            this.pushHistory();
+            this.doc.moveEntitiesToLayer(memberIds, layer.id);
+            toast(`Moved to ${layer.name}`);
+          }
+        }
+        setTreeDragPayload(null);
+      });
+
       // Feature groups first (they read as assemblies), then loose geometry.
       const grouped = new Map<string, Entity[]>();
       const loose: Entity[] = [];
@@ -555,6 +604,13 @@ export class DesignTreePanel {
       },
     });
     folder.rowEl.classList.toggle("selected", selected);
+    folder.rowEl.draggable = true;
+    folder.rowEl.addEventListener("dragstart", (e) => {
+      e.stopPropagation();
+      e.dataTransfer?.setData("text/plain", groupId);
+      setTreeDragPayload({ type: "group", id: groupId });
+    });
+    folder.rowEl.addEventListener("dragend", () => setTreeDragPayload(null));
     folder.rowEl.addEventListener("contextmenu", (ev) => this.showGroupMenu(ev, groupId));
 
     for (const ent of ents) folder.childrenEl.appendChild(this.entityNode(ent));
@@ -577,6 +633,13 @@ export class DesignTreePanel {
     row.className = "tree-row tree-item";
     row.classList.toggle("selected", ent.selected);
     row.classList.toggle("hidden-item", !ent.visible);
+    row.draggable = true;
+    row.addEventListener("dragstart", (e) => {
+      e.stopPropagation();
+      e.dataTransfer?.setData("text/plain", ent.id);
+      setTreeDragPayload({ type: "entity", id: ent.id });
+    });
+    row.addEventListener("dragend", () => setTreeDragPayload(null));
 
     const label = document.createElement("div");
     label.className = "tree-label-group";
@@ -678,6 +741,25 @@ export class DesignTreePanel {
     ev.stopPropagation();
     const def = this.doc.groups.find((g) => g.id === groupId);
     const editing = this.doc.editingBlock === groupId;
+    const memberIds = def ? blockSubtreeEntityIds(this.doc, def) : [];
+    const moveToLayerEntry =
+      this.doc.layers.length > 1 && def
+        ? [
+            {
+              label: "Move to Layer",
+              children: this.doc.layers.map((l) => ({
+                label: l.name,
+                colorDot: l.color,
+                onClick: () => {
+                  this.pushHistory();
+                  this.doc.moveEntitiesToLayer(memberIds, l.id);
+                  toast(`Moved to ${l.name}`);
+                },
+              })),
+            },
+          ]
+        : [];
+
     this.menu.show(ev.clientX, ev.clientY, [
       ...(def?.rigid || editing
         ? [
@@ -687,6 +769,7 @@ export class DesignTreePanel {
             },
           ]
         : []),
+      ...moveToLayerEntry,
       ...(def?.rigid && !editing
         ? [{ label: "Save Block to Library", onClick: () => void this.saveBlockToLibrary(groupId) }]
         : []),
@@ -760,8 +843,30 @@ export class DesignTreePanel {
         return g !== null && !this.doc.isEditingBlock(g.id);
       });
     const editing = group !== null && this.doc.editingBlock === group.id;
+
+    const targets = ent.selected && this.doc.selected.length > 1 ? this.doc.selected : [ent];
+    const moveToLayerEntry =
+      this.doc.layers.length > 1
+        ? [
+            {
+              label: "Move to Layer",
+              children: this.doc.layers.map((l) => ({
+                label: l.name,
+                colorDot: l.color,
+                enabled: targets.some((t) => t.layerId !== l.id),
+                onClick: () => {
+                  this.pushHistory();
+                  this.doc.moveEntitiesToLayer(targets, l.id);
+                  toast(`Moved to ${l.name}`);
+                },
+              })),
+            },
+          ]
+        : [];
+
     this.menu.show(ev.clientX, ev.clientY, [
       { label: "Make Block", enabled: canMakeBlock, onClick: () => this.onGroup?.() },
+      ...moveToLayerEntry,
       ...(group
         ? group.rigid
           ? [

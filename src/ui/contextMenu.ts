@@ -3,21 +3,24 @@ import { placeAt } from "./overlayPlacement";
 export interface ContextMenuItem {
   label: string;
   shortcut?: string;
+  colorDot?: string;
   /** Defaults to true. Disabled items render dimmed and ignore clicks. */
   enabled?: boolean;
-  onClick: () => void;
+  /** Optional nested submenu entries */
+  children?: ContextMenuEntry[];
+  onClick?: () => void;
 }
 
 export type ContextMenuEntry = ContextMenuItem | "sep";
 
 /**
- * A right-click popup menu positioned at the cursor. Reuses the `.fmenu-*`
- * styling shared with the top-bar dropdowns. A single instance is reused for
- * every invocation; call `show()` with the entries relevant to the click.
+ * A right-click popup menu positioned at the cursor with nested submenu support.
+ * Reuses the `.fmenu-*` styling shared with the top-bar dropdowns.
  */
 export class ContextMenu {
   private el: HTMLElement;
   private isOpen = false;
+  private submenus: HTMLElement[] = [];
 
   constructor() {
     this.el = document.createElement("div");
@@ -30,7 +33,11 @@ export class ContextMenu {
     document.addEventListener(
       "pointerdown",
       (e) => {
-        if (this.isOpen && !this.el.contains(e.target as Node)) this.close();
+        if (!this.isOpen) return;
+        const target = e.target as Node;
+        if (this.el.contains(target)) return;
+        if (this.submenus.some((s) => s.contains(target))) return;
+        this.close();
       },
       true,
     );
@@ -42,24 +49,8 @@ export class ContextMenu {
   }
 
   show(clientX: number, clientY: number, entries: ContextMenuEntry[]): void {
-    this.el.innerHTML = "";
-    let itemCount = 0;
-    let lastWasSep = true; // suppress a leading separator
-    for (const entry of entries) {
-      if (entry === "sep") {
-        if (lastWasSep) continue;
-        this.sep();
-        lastWasSep = true;
-      } else {
-        this.item(entry);
-        itemCount++;
-        lastWasSep = false;
-      }
-    }
-    if (itemCount === 0) return;
-    // Drop a trailing separator if one slipped through.
-    const last = this.el.lastElementChild;
-    if (last?.classList.contains("fmenu-sep")) last.remove();
+    this.closeSubmenus();
+    this.renderEntries(this.el, entries);
 
     // Render off-screen to measure, then clamp within the viewport.
     this.el.style.left = "0px";
@@ -75,24 +66,61 @@ export class ContextMenu {
 
   close(): void {
     if (!this.isOpen) return;
+    this.closeSubmenus();
     this.el.style.display = "none";
     this.isOpen = false;
   }
 
-  private sep(): void {
-    const div = document.createElement("div");
-    div.className = "fmenu-sep";
-    this.el.appendChild(div);
+  private closeSubmenus(): void {
+    for (const sub of this.submenus) {
+      sub.remove();
+    }
+    this.submenus = [];
   }
 
-  private item(it: ContextMenuItem): void {
+  private renderEntries(container: HTMLElement, entries: ContextMenuEntry[]): void {
+    container.innerHTML = "";
+    let itemCount = 0;
+    let lastWasSep = true; // suppress a leading separator
+    for (const entry of entries) {
+      if (entry === "sep") {
+        if (lastWasSep) continue;
+        const div = document.createElement("div");
+        div.className = "fmenu-sep";
+        container.appendChild(div);
+        lastWasSep = true;
+      } else {
+        this.renderItem(container, entry);
+        itemCount++;
+        lastWasSep = false;
+      }
+    }
+    if (itemCount === 0) return;
+    // Drop a trailing separator if one slipped through.
+    const last = container.lastElementChild;
+    if (last?.classList.contains("fmenu-sep")) last.remove();
+  }
+
+  private renderItem(container: HTMLElement, it: ContextMenuItem): void {
     const enabled = it.enabled !== false;
+    const hasChildren = Boolean(it.children && it.children.length > 0);
     const div = document.createElement("div");
     div.className = enabled ? "fmenu-item" : "fmenu-item disabled";
 
+    const left = document.createElement("div");
+    left.className = "fmenu-item-left";
+
+    if (it.colorDot) {
+      const dot = document.createElement("span");
+      dot.className = "fmenu-color-dot";
+      dot.style.backgroundColor = it.colorDot;
+      left.appendChild(dot);
+    }
+
     const label = document.createElement("span");
     label.textContent = it.label;
-    div.appendChild(label);
+    left.appendChild(label);
+    div.appendChild(left);
 
     if (it.shortcut) {
       const kbd = document.createElement("span");
@@ -101,12 +129,54 @@ export class ContextMenu {
       div.appendChild(kbd);
     }
 
-    if (enabled) {
+    if (hasChildren) {
+      const arrow = document.createElement("span");
+      arrow.className = "fmenu-arrow";
+      arrow.textContent = "›";
+      div.appendChild(arrow);
+    }
+
+    if (hasChildren && enabled) {
+      let mySubmenu: HTMLElement | null = null;
+      const openSubmenu = () => {
+        if (mySubmenu && mySubmenu.isConnected) return;
+        this.closeSubmenus();
+
+        mySubmenu = document.createElement("div");
+        mySubmenu.className = "fmenu-dropdown ctxmenu ctxmenu-sub";
+        mySubmenu.addEventListener("contextmenu", (e) => e.preventDefault());
+        this.renderEntries(mySubmenu, it.children!);
+        document.body.appendChild(mySubmenu);
+        this.submenus.push(mySubmenu);
+
+        mySubmenu.style.left = "0px";
+        mySubmenu.style.top = "0px";
+        mySubmenu.style.display = "block";
+
+        const r = div.getBoundingClientRect();
+        const subRect = mySubmenu.getBoundingClientRect();
+        let x = r.right - 2;
+        if (x + subRect.width > window.innerWidth - 4) {
+          x = Math.max(4, r.left - subRect.width + 2);
+        }
+        placeAt(mySubmenu, x, r.top - 4);
+      };
+
+      div.addEventListener("pointerenter", openSubmenu);
+      div.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openSubmenu();
+      });
+    } else if (enabled) {
+      div.addEventListener("pointerenter", () => {
+        this.closeSubmenus();
+      });
       div.addEventListener("click", () => {
         this.close();
-        it.onClick();
+        it.onClick?.();
       });
     }
-    this.el.appendChild(div);
+
+    container.appendChild(div);
   }
 }

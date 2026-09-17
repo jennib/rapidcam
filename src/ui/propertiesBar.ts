@@ -2423,8 +2423,7 @@ export class PropertiesBar {
     sel.addEventListener("change", () => {
       if (sel.value === "mixed") return;
       this.pushHistory();
-      for (const e of selected) e.layerId = sel.value;
-      this.doc.emitChange();
+      this.doc.moveEntitiesToLayer(selected, sel.value);
     });
 
     sec.appendChild(sel);

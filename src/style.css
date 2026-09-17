@@ -1608,6 +1608,46 @@ button.cbtn.solve {
   color: rgba(255, 255, 255, 0.7);
 }
 
+.fmenu-arrow {
+  font-size: 12px;
+  line-height: 1;
+  color: var(--text-dim);
+  margin-left: auto;
+  padding-left: 8px;
+  flex-shrink: 0;
+}
+.fmenu-item:hover .fmenu-arrow {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.fmenu-color-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.fmenu-item-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tree-row.tree-drop-target {
+  background: var(--accent-dim) !important;
+  outline: 1px dashed var(--accent, #3b82f6);
+  outline-offset: -1px;
+}
+
+.layer-row.drop-target {
+  background: rgba(59, 130, 246, 0.25) !important;
+  outline: 1px dashed var(--accent, #3b82f6);
+  outline-offset: -1px;
+}
+
 .fmenu-sep {
   height: 1px;
   background: var(--border);
