@@ -81,6 +81,7 @@ import {
   splitPathForTabs,
 } from "./tabs";
 import { estimateGCodeTime, insertTimeEstimateComment } from "./timeEstimate";
+import { orderDrillPoints, orderEntitiesByProximity } from "./traverseOptimize";
 import {
   type CarveRegion,
   groupContoursIntoRegions,
@@ -2262,7 +2263,11 @@ function toolpathBody(
       .map((id) => entityMap.get(id))
       .filter((e): e is Entity => !!e && !e.isConstruction);
     const { loops, leftover } = chainOpenCurvesIntoLoops(candidates);
-    for (const { verts, ids } of loops) {
+    const orderedLoops =
+      loops.length > 1
+        ? orderEntitiesByProximity(loops, (l) => l.verts[0] ?? { x: 0, y: 0 }, { x: ox, y: oy })
+        : loops;
+    for (const { verts, ids } of orderedLoops) {
       if (op.type === "pocket") lines.push(...pocketPolygon(verts, islands, op, ox, oy, zOff));
       else if (op.type === "chamfer") lines.push(...chamferPolygon(verts, op, ox, oy, zOff));
       else if (op.type === "vcarve")
@@ -2279,23 +2284,47 @@ function toolpathBody(
     }
   }
 
-  let firstDrill = true;
-  for (const id of op.entityIds) {
-    if (chainedIds.has(id) || islandSet.has(id)) continue;
-    const ent = entityMap.get(id);
-    if (!ent || ent.isConstruction) continue;
+  // Drilling: collect all drill circle entities, optimize rapid traverse with TSP solver,
+  // and emit peck/plunge cycles in the shortest-travel sequence.
+  if (op.type === "drill") {
+    const circles = op.entityIds
+      .filter((id) => !islandSet.has(id))
+      .map((id) => entityMap.get(id))
+      .filter((e): e is CircleEntity => e instanceof CircleEntity && !e.isConstruction);
 
-    if (op.type === "drill") {
-      if (ent instanceof CircleEntity) {
-        // Establish safe Z once, before the first hole, then peck each hole.
-        if (firstDrill) {
-          lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
-          firstDrill = false;
-        }
+    if (circles.length > 0) {
+      lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
+      const orderedCircles = orderDrillPoints(circles, (c) => c.center, { x: ox, y: oy });
+      for (const ent of orderedCircles) {
         lines.push(...drillPoint(ent.center.x, ent.center.y, op, ox, oy, zOff));
       }
-      continue;
     }
+    return lines;
+  }
+
+  const unchainedIds = op.entityIds.filter((id) => !chainedIds.has(id) && !islandSet.has(id));
+  const candidateEnts = unchainedIds
+    .map((id) => entityMap.get(id))
+    .filter((e): e is Entity => !!e && !e.isConstruction);
+
+  const getEntityAnchor = (ent: Entity): Vec2 => {
+    if (ent instanceof CircleEntity) return ent.center;
+    if (ent instanceof RectEntity) return ent.outlinePoints()[0] ?? ent.minPt;
+    if (ent instanceof PolylineEntity) return ent.points[0] ?? { x: 0, y: 0 };
+    if (ent instanceof LineEntity) return ent.a;
+    if (ent instanceof ArcEntity) return ent.startPoint;
+    if (ent instanceof BezierEntity) return ent.p0;
+    if (ent instanceof TextEntity) return ent.position;
+    if (ent instanceof RasterImageEntity) return ent.position;
+    return { x: 0, y: 0 };
+  };
+
+  const orderedEntities =
+    candidateEnts.length > 1
+      ? orderEntitiesByProximity(candidateEnts, getEntityAnchor, { x: ox, y: oy })
+      : candidateEnts;
+
+  for (const ent of orderedEntities) {
 
     // Expand TextEntity to glyph contours and re-dispatch
     if (ent instanceof TextEntity) {

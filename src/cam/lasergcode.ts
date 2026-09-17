@@ -43,6 +43,7 @@ import { rasterRows, rasterRowsWithIslands } from "./pocket";
 import { groupContoursIntoRegions } from "./vcarve";
 import { fitArcs } from "./arcfit";
 import { expandOpPatternTargets } from "./patternExpand";
+import { orderOpenChains } from "./traverseOptimize";
 import { insertTimeEstimateComment } from "./timeEstimate";
 import { n, toAsciiGcode, X, Y } from "./postprocessors/base";
 import { type LaserPost, getLaserPost } from "./laserposts";
@@ -493,6 +494,27 @@ function laserOpItems(op: CAMOperation, doc: CADDocument, post: LaserPost): Lase
         });
     }
   }
+
+  // Optimize rapid travel across multiple open score/engrave paths:
+  if (items.length > 1 && (op.type === "score" || op.type === "engrave")) {
+    const openPolys = items.filter(
+      (it): it is { kind: "poly"; pts: Vec2[]; closed: boolean } =>
+        it.kind === "poly" && !it.closed,
+    );
+    if (openPolys.length > 1) {
+      const otherItems = items.filter((it) => it.kind !== "poly" || it.closed);
+      const { ox, oy } = resolveOrigin(doc);
+      const chains = openPolys.map((it) => ({ pts: it.pts, data: it }));
+      const ordered = orderOpenChains(chains, { x: ox, y: oy }, true);
+      const orderedPolys: LaserItem[] = ordered.map((ch) => ({
+        kind: "poly",
+        pts: ch.pts,
+        closed: false,
+      }));
+      return [...otherItems, ...orderedPolys];
+    }
+  }
+
   return items;
 }
 
