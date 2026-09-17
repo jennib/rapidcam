@@ -5,8 +5,9 @@ import { parseGcodePath } from "../src/cam/gcodePath";
 import type { CAMOperation } from "../src/cam/types";
 import { ProjectManager } from "../src/io/projectManager";
 import { CADDocument } from "../src/model/document";
-import { LineEntity } from "../src/model/entities";
+import { LineEntity, RasterImageEntity } from "../src/model/entities";
 import { CamBar } from "../src/ui/camBar";
+import { COLORS } from "../src/view/colors";
 import { CamBackplotManager } from "../src/ui/camBar/camBackplotManager";
 import { CamHighlighter } from "../src/ui/camBar/camHighlighter";
 
@@ -109,6 +110,89 @@ describe("2-D toolpath backplot", () => {
     expect(src.calls).toEqual([["op1", "op2"]]);
   });
 
+  it("posts an inlay twice so both boards reach the canvas", async () => {
+    const doc = docWithOps();
+    doc.operations.push({
+      id: "inl",
+      name: "inlay",
+      type: "inlay",
+      entityIds: ["L1"],
+      side: "outside",
+    } as CAMOperation);
+    const src = posts(SQUARE);
+    new CamBackplotManager(doc, () => ({}), src.fn).refresh();
+
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(2));
+    const layers = doc.toolpathBackplots;
+    expect(layers.map((l) => l.opId)).toEqual(["inl", "inl"]);
+    expect(layers.some((l) => l.variant === "male")).toBe(true);
+    // The pocket and the plug are separate posts, not one program.
+    expect(src.calls).toEqual([["inl"], ["inl"]]);
+  });
+
+  it("marks a relief op so the canvas draws it over the image", async () => {
+    const doc = docWithOps();
+    doc.operations.push({
+      id: "rr",
+      name: "rough",
+      type: "relief-rough",
+      entityIds: ["L1"],
+      side: "outside",
+    } as CAMOperation);
+    new CamBackplotManager(doc, () => ({}), posts(SQUARE).fn).refresh();
+
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
+    expect(doc.toolpathBackplots[0].relief).toBe(true);
+  });
+
+  it("draws the flip registration pins so their bore is visible", async () => {
+    const doc = docWithOps();
+    doc.flip = {
+      axis: "h",
+      registration: "pins",
+      pinDiameter: 6,
+      pinDepth: 4,
+      pins: [
+        { x: 100, y: 20 },
+        { x: 100, y: 180 },
+      ],
+    };
+    new CamBackplotManager(doc, () => ({}), posts(SQUARE).fn).refresh();
+
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
+    const pin = doc.toolpathBackplots[0];
+    expect(pin.drill).toBe(true);
+    expect(pin.diameter).toBe(6);
+    expect(pin.color).toBe(COLORS.fixture);
+    expect(pin.segments.filter((s) => s.plunge)).toHaveLength(2);
+  });
+
+  it("hides a hidden op's path without re-posting when unhidden", async () => {
+    const doc = docWithOps("op1", "op2");
+    const src = posts(SQUARE);
+    const mgr = new CamBackplotManager(doc, () => ({}), src.fn);
+    mgr.refresh();
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(2));
+
+    doc.hiddenBackplotOpIds.add("op1");
+    mgr.refresh();
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
+    expect(doc.toolpathBackplots[0].opId).toBe("op2");
+
+    doc.hiddenBackplotOpIds.delete("op1");
+    mgr.refresh();
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(2));
+    expect(src.calls.length, "un-hiding must not re-post").toBe(1);
+  });
+
+  it("carries every op's tool diameter so the swath ribbon can draw", async () => {
+    const doc = docWithOps("op1");
+    doc.operations[0] = { ...doc.operations[0], diameter: 6 } as CAMOperation;
+    new CamBackplotManager(doc, () => ({}), posts(SQUARE).fn).refresh();
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
+    expect(doc.toolpathBackplots[0].diameter).toBe(6);
+  });
+
   it("gives each operation the colour its row and swatch carry", async () => {
     const doc = docWithOps("op1", "op2");
     const src = posts(SQUARE);
@@ -148,19 +232,18 @@ describe("2-D toolpath backplot", () => {
   });
 
   /**
-   * A rotary program wraps Y onto the A axis (cam/klein.ts), so an XY walk of
-   * it returns a straight line across the drawing at whatever Y was last
-   * mentioned — a path that does not exist. Nothing is the honest answer.
+   * A rotary job's backplot posts the FLAT (unrolled) program — not the wrapped
+   * one — so its XY walk is already in surface millimetres on the unrolled
+   * canvas: the path the tool actually takes. It is drawn like any other op.
    */
-  it("draws nothing for a rotary job", async () => {
+  it("draws a rotary job's unrolled path", async () => {
     const doc = docWithOps("op1");
     doc.machineKind = "mill-rotary";
     const src = posts(SQUARE);
     new CamBackplotManager(doc, () => ({}), src.fn).refresh();
 
-    await new Promise((r) => setTimeout(r, 300));
-    expect(doc.toolpathBackplots).toEqual([]);
-    expect(src.calls, "posted a rotary op it cannot draw").toEqual([]);
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
+    expect(src.calls).toEqual([["op1"]]);
   });
 
   it("drops an operation's path when the operation is deleted", async () => {
@@ -265,6 +348,29 @@ describe("2-D toolpath backplot", () => {
     mgr.refresh();
     expect(seen).not.toHaveBeenCalled();
     expect(src.calls.length, "re-posted a path it already had").toBe(1);
+  });
+
+  it("does not re-announce when a flip job's pin layer is unchanged", async () => {
+    const doc = docWithOps();
+    doc.flip = {
+      axis: "h",
+      registration: "pins",
+      pinDiameter: 6,
+      pinDepth: 4,
+      pins: [
+        { x: 100, y: 20 },
+        { x: 100, y: 180 },
+      ],
+    };
+    const mgr = new CamBackplotManager(doc, () => ({}), posts(SQUARE).fn);
+    mgr.refresh();
+    await vi.waitFor(() => expect(doc.toolpathBackplots.length).toBe(1));
+
+    const seen = vi.fn();
+    doc.onChange(seen);
+    mgr.refresh();
+    mgr.refresh();
+    expect(seen, "the memoized pin layer must not re-emit on a no-op refresh").not.toHaveBeenCalled();
   });
 
   /**
@@ -403,6 +509,52 @@ describe("the panel keeps the canvas honest", () => {
     doc.emitChange();
 
     expect(doc.toolpathBackplots, "a path for an operation that no longer exists").toEqual([]);
+    bar.dispose();
+    host.remove();
+    warn.mockRestore();
+  });
+
+  it("hides both passes when the relief group header eye is clicked", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const doc = new CADDocument({ width: 200, height: 200 }, "mm");
+    const img = doc.add(new RasterImageEntity("img1", { x: 0, y: 0 }, 50, 50, 0));
+    const rough = withCardFields({
+      id: "rough",
+      name: "Roughing",
+      type: "relief-rough",
+      entityIds: [img.id],
+      toolNumber: 1,
+      diameter: 6,
+    } as CAMOperation);
+    const finish = withCardFields({
+      id: "finish",
+      name: "Finishing",
+      type: "engrave",
+      entityIds: [img.id],
+      toolNumber: 2,
+      diameter: 3,
+    } as CAMOperation);
+    doc.operations = [rough, finish];
+
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const bar = new CamBar(host, doc);
+
+    const groupCard = host.querySelector(".tp-op-group") as HTMLElement;
+    expect(groupCard, "relief group card rendered").not.toBeNull();
+    const groupEye = groupCard.querySelector(".tp-op-top .tp-op-actions .tp-icon-btn") as HTMLButtonElement;
+    expect(groupEye, "group eye button exists").not.toBeNull();
+
+    // Click to hide both passes
+    groupEye.click();
+    expect(doc.hiddenBackplotOpIds.has("rough")).toBe(true);
+    expect(doc.hiddenBackplotOpIds.has("finish")).toBe(true);
+
+    // Click again to unhide both passes
+    groupEye.click();
+    expect(doc.hiddenBackplotOpIds.has("rough")).toBe(false);
+    expect(doc.hiddenBackplotOpIds.has("finish")).toBe(false);
+
     bar.dispose();
     host.remove();
     warn.mockRestore();

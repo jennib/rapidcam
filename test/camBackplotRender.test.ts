@@ -185,6 +185,7 @@ function renderWithExtras(
   focusId: string | null,
   scale = 3,
   showToolpathBackplot = true,
+  showToolpathSwath = false,
 ): { strokes: StrokeCall[]; arcs: ArcCall[] } {
   const doc = new CADDocument({ width: 200, height: 200 }, "mm");
   doc.layers[0].color = GEOMETRY;
@@ -199,6 +200,7 @@ function renderWithExtras(
   view.ty = 400;
   const renderer = new Renderer(canvas);
   renderer.showToolpathBackplot = showToolpathBackplot;
+  renderer.showToolpathSwath = showToolpathSwath;
   renderer.render(doc, view, emptyOverlay());
   return { strokes, arcs };
 }
@@ -243,7 +245,7 @@ describe("drawing the job's cutter paths", () => {
 
   it("draws the selected path heavier and opaque, and the rest faint", () => {
     const strokes = renderWith(twoLayers(), "focus");
-    const cutFocus = inColor(strokes, FOCUS).filter((s) => !s.dashed);
+    const cutFocus = inColor(strokes, FOCUS).filter((s) => !s.dashed && s.width > 2);
     const cutOther = inColor(strokes, OTHER).filter((s) => !s.dashed);
     expect(cutFocus.length).toBe(1);
     expect(cutOther.length).toBe(1);
@@ -364,11 +366,131 @@ describe("drawing the job's cutter paths", () => {
 
   it("draws no markers for non-drill operations", () => {
     const { arcs } = renderWithExtras(twoLayers(), "focus");
-    expect(arcs.filter((a) => a.style === FOCUS || a.style === OTHER)).toEqual([]);
+    const rings = arcs.filter((a) => (a.style === FOCUS || a.style === OTHER) && !a.fill);
+    expect(rings).toEqual([]);
   });
 
   it("hides drill markers with the View ▸ Toolpaths toggle", () => {
     const { arcs } = renderWithExtras([drillLayer()], null, 3, false);
     expect(arcs.filter((a) => a.style === OTHER)).toEqual([]);
+  });
+
+  // --- inlay & two-sided layers ---------------------------------------------
+
+  it("draws the inlay plug dashed, and only while the op is selected", () => {
+    const female: BackplotLayer = {
+      opId: "inl",
+      color: OTHER,
+      segments: [seg(false, { x: 0, y: 0 }, { x: 20, y: 20 })],
+    };
+    const male: BackplotLayer = {
+      opId: "inl",
+      color: OTHER,
+      variant: "male",
+      segments: [seg(false, { x: 0, y: 0 }, { x: 10, y: 10 })],
+    };
+    // Unselected: only the pocket is drawn, and it is solid.
+    const unfocused = renderWithExtras([female, male], null, 3).strokes.filter(
+      (s) => s.style === OTHER,
+    );
+    expect(unfocused.length).toBe(1);
+    expect(unfocused[0].dashed).toBe(false);
+    // Selected: both boards come forward; the plug is dashed, the pocket solid.
+    // Filter to the 2.4px centreline strokes — chevrons (1.6px) ride on top.
+    const focused = renderWithExtras([female, male], "inl", 3).strokes.filter(
+      (s) => s.style === OTHER && s.width === 2.4,
+    );
+    expect(focused.length).toBe(2);
+    expect(focused.map((s) => s.dashed)).toEqual([false, true]);
+  });
+
+  it("draws a bottom-face op dashed", () => {
+    const layer: BackplotLayer = {
+      opId: "bot",
+      color: OTHER,
+      face: "bottom",
+      segments: [seg(false, { x: 0, y: 0 }, { x: 10, y: 10 })],
+    };
+    const strokes = renderWithExtras([layer], null, 3).strokes.filter((s) => s.style === OTHER);
+    expect(strokes.length).toBe(1);
+    expect(strokes[0].dashed).toBe(true);
+  });
+
+  it("draws an unselected relief faintly over the drawing, not hidden under it", () => {
+    const relief: BackplotLayer = {
+      opId: "rel",
+      color: OTHER,
+      relief: true,
+      segments: [seg(false, { x: 0, y: 0 }, { x: 40, y: 40 })],
+    };
+    const { strokes } = renderWithExtras([relief], null, 3);
+    const cut = strokes.filter((s) => s.style === OTHER);
+    const geometry = strokes.findIndex((s) => s.style === GEOMETRY);
+    expect(cut.length).toBe(1);
+    // Over the drawing, unlike an ordinary unfocused path which sits under it.
+    expect(strokes.indexOf(cut[0])).toBeGreaterThan(geometry);
+    // Fainter than an ordinary unfocused path (0.28), so it reads as a wash.
+    expect(cut[0].alpha).toBeLessThan(0.28);
+  });
+
+  it("keeps an ordinary unselected path under the drawing", () => {
+    const layer: BackplotLayer = {
+      opId: "plain",
+      color: OTHER,
+      segments: [seg(false, { x: 0, y: 0 }, { x: 40, y: 40 })],
+    };
+    const { strokes } = renderWithExtras([layer], null, 3);
+    const cut = strokes.filter((s) => s.style === OTHER)[0];
+    const geometry = strokes.findIndex((s) => s.style === GEOMETRY);
+    expect(strokes.indexOf(cut)).toBeLessThan(geometry);
+  });
+
+  it("draws cut-direction chevrons only on the focused path", () => {
+    const layer: BackplotLayer = {
+      opId: "prof",
+      color: OTHER,
+      segments: [seg(false, { x: 0, y: 0 }, { x: 100, y: 0 })],
+    };
+    const focused = renderWithExtras([layer], "prof", 3).strokes.filter((s) => s.style === OTHER);
+    const unfocused = renderWithExtras([layer], null, 3).strokes.filter((s) => s.style === OTHER);
+    // Chevrons are stroked at a distinct 1.6px width, over the 2.4px centreline.
+    expect(focused.some((s) => s.width === 1.6), "focused path draws chevrons").toBe(true);
+    expect(unfocused.some((s) => s.width === 1.6), "unfocused path draws no chevrons").toBe(false);
+  });
+
+  it("draws the swept-width ribbon for the focused op only when enabled", () => {
+    const layer: BackplotLayer = {
+      opId: "prof",
+      color: OTHER,
+      diameter: 8,
+      segments: [seg(false, { x: 0, y: 0 }, { x: 40, y: 0 })],
+    };
+    const withSwath = renderWithExtras([layer], "prof", 3, true, true).strokes.filter(
+      (s) => s.style === OTHER,
+    );
+    const without = renderWithExtras([layer], "prof", 3, true, false).strokes.filter(
+      (s) => s.style === OTHER,
+    );
+    // Ribbon lineWidth = diameter × scale = 24px.
+    expect(withSwath.some((s) => s.width === 24), "enabled swath draws the tool envelope").toBe(true);
+    expect(without.some((s) => s.width === 24), "disabled swath draws nothing").toBe(false);
+  });
+
+  it("draws chevrons across dense sub-pixel segments after a leading rapid move", () => {
+    // A rapid plunge followed by 100 tiny 0.1mm chords that together total 10mm (30px at scale 3).
+    const densePts: Vec2[] = [{ x: 0, y: 0 }];
+    for (let i = 1; i <= 100; i++) {
+      densePts.push({ x: i * 0.5, y: 0 }); // 50mm line divided into 100 short chords
+    }
+    const layer: BackplotLayer = {
+      opId: "dense",
+      color: OTHER,
+      segments: [
+        seg(true, { x: 0, y: 50 }, { x: 0, y: 0 }), // leading rapid
+        { rapid: false, pts: densePts },
+      ],
+    };
+    const focused = renderWithExtras([layer], "dense", 3).strokes.filter((s) => s.style === OTHER);
+    expect(focused.some((s) => s.width === 1.6), "dense path with leading rapid draws chevrons").toBe(true);
   });
 });

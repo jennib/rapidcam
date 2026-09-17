@@ -21,6 +21,7 @@ import {
 } from "../../cam/laserPresets";
 import { formatFeed, formatLength } from "../../core/units";
 import { promptDialog } from "../modal";
+import { STATE_ICONS } from "../stateIcons";
 import { toast } from "../toast";
 import type { CADDocument } from "../../model/document";
 import { getBeamLayer } from "./dialog/dialogDom";
@@ -64,6 +65,10 @@ export interface OpItemCallbacks {
   onExportOp: (op: CAMOperation, index: number) => void;
   /** Export several operations into ONE program — a relief job's two passes. */
   onExportOps: (ops: CAMOperation[], name: string) => void;
+  /** Show/hide this op's cutter path on the 2-D canvas (the eye). */
+  onToggleOpVisibility: (id: string) => void;
+  /** Show/hide several operations' cutter paths together (a relief job's two passes). */
+  onToggleOpsVisibility: (ids: string[]) => void;
   onReorderOps: (
     srcIndex: number,
     srcCount: number,
@@ -135,6 +140,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     onEditOp,
     onDeleteOp,
     onExportOp,
+    onToggleOpVisibility,
     onReorderOps,
   } = ctx;
 
@@ -454,6 +460,15 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   if (doc.isLaser && (op.type === "profile" || op.type === "engrave" || op.type === "score")) {
     actions.appendChild(presetBtn);
   }
+  // Per-op path visibility — an eye, so a dense job can drop the ops it is not
+  // studying. The global View ▸ Toolpaths switch still hides everything.
+  const eyeBtn = document.createElement("button");
+  eyeBtn.className = "tp-icon-btn";
+  const hidden = doc.hiddenBackplotOpIds.has(op.id);
+  eyeBtn.innerHTML = hidden ? STATE_ICONS.eyeOff : STATE_ICONS.eye;
+  eyeBtn.title = hidden ? "Show this toolpath's cutter path" : "Hide this toolpath's cutter path";
+  eyeBtn.addEventListener("click", () => onToggleOpVisibility(op.id));
+  actions.appendChild(eyeBtn);
   actions.appendChild(dlBtn);
   actions.appendChild(editBtn);
   actions.appendChild(delBtn);
@@ -504,6 +519,8 @@ export function buildReliefGroupItem(
     onHighlightOp,
     onToggleSelectOp,
     onEditOp,
+    onToggleOpVisibility,
+    onToggleOpsVisibility,
     onDeleteOp,
     onDeleteOps,
     onExportOps,
@@ -600,6 +617,15 @@ export function buildReliefGroupItem(
   header.appendChild(nameEl);
   const actions = document.createElement("div");
   actions.className = "tp-op-actions";
+  const groupHidden =
+    doc.hiddenBackplotOpIds.has(rough.id) && doc.hiddenBackplotOpIds.has(finish.id);
+  actions.appendChild(
+    iconButton(
+      groupHidden ? "Show both passes' cutter paths" : "Hide both passes' cutter paths",
+      groupHidden ? STATE_ICONS.eyeOff : STATE_ICONS.eye,
+      () => onToggleOpsVisibility([rough.id, finish.id]),
+    ),
+  );
   actions.appendChild(
     iconButton("Export this relief job (both passes)", ICON_DOWNLOAD, () =>
       onExportOps([rough, finish], `op${index + 1}-${finish.name}`),
@@ -668,6 +694,14 @@ export function buildReliefGroupItem(
     top.appendChild(est);
     const rowActions = document.createElement("div");
     rowActions.className = "tp-op-actions";
+    const passHidden = doc.hiddenBackplotOpIds.has(op.id);
+    rowActions.appendChild(
+      iconButton(
+        passHidden ? "Show this pass's cutter path" : "Hide this pass's cutter path",
+        passHidden ? STATE_ICONS.eyeOff : STATE_ICONS.eye,
+        () => onToggleOpVisibility(op.id),
+      ),
+    );
     rowActions.appendChild(iconButton("Edit", ICON_EDIT, () => onEditOp(op)));
     rowActions.appendChild(
       iconButton(`Delete ${stage.toLowerCase()} pass`, ICON_DELETE, () => onDeleteOp(op)),

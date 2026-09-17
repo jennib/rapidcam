@@ -164,7 +164,7 @@ describe("the relief card carries what every other card carries", () => {
       titles(r).map((t) => t.replace(/roughing|finishing/i, "this")),
     );
     expect(rough).toEqual(finish);
-    expect(rough.length, "a pass row should edit and delete").toBe(2);
+    expect(rough.length, "a pass row should offer visibility toggle, edit, and delete").toBe(3);
   });
 
   test("deleting one pass deletes that pass, not the other", () => {

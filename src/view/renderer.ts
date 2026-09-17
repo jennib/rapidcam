@@ -72,6 +72,12 @@ const DRILL_RING_MIN_PX = 3;
 const DRILL_DOT_PX = 1.6;
 /** Unfocused drill-marker opacity — stronger than a path (0.28) so holes still read. */
 const DRILL_MARKER_ALPHA_UNFOCUSED = 0.55;
+/** Unfocused relief-raster opacity — fainter than a path (0.28) so a dense scan wash doesn't bury the image it carves. */
+const RELIEF_UNFOCUSED_ALPHA = 0.15;
+/** Cut-direction chevrons: spacing (px), size, and how many to draw before giving up on a dense path. */
+const CHEVRON_SPACING_PX = 48;
+const CHEVRON_SIZE_PX = 5;
+const CHEVRON_MAX = 64;
 
 /**
  * A revision cloud: a ring of outward bumps, drawn in screen px.
@@ -150,6 +156,8 @@ export class Renderer {
    * shows them instantly — only the per-frame stroke work is skipped.
    */
   showToolpathBackplot = true;
+  /** View preference (transient): draw the focused toolpath's swept-width ribbon. */
+  showToolpathSwath = false;
   /**
    * View preference (transient, not persisted): draw the rotary wrap hint — the
    * degree ruler, quarter-turn guides and seam edges that explain what the flat
@@ -224,6 +232,7 @@ export class Renderer {
     // Drill-hole markers go over the geometry (see the method) but are part of
     // the toolpath overlay, so the View ▸ Toolpaths toggle hides them too.
     if (this.showToolpathBackplot) this.drawDrillMarkers(doc, view);
+    if (this.showToolpathBackplot) this.drawReliefOverlays(doc, view);
     if (this.showDimensions) this.drawDimensions(doc, view, overlay);
     this.drawConstraints(doc, view, overlay);
     this.drawSelectedSegments(doc, view);
@@ -1421,11 +1430,19 @@ export class Renderer {
 
     const focusId = doc.toolpathBackplotFocusId;
     if (wantFocused) {
-      const focus = layers.find((l) => l.opId === focusId);
-      if (focus) this.strokeBackplotLayer(focus, view, true);
+      for (const layer of layers) {
+        if (layer.opId === focusId) this.strokeBackplotLayer(layer, view, true);
+      }
     } else {
       for (const layer of layers) {
-        if (layer.opId !== focusId) this.strokeBackplotLayer(layer, view, false);
+        if (layer.opId === focusId) continue;
+        // An inlay's plug only makes sense beside its pocket, so it appears
+        // while the op is selected, never as unfocused clutter.
+        if (layer.variant === "male") continue;
+        // Relief rasters are re-drawn faintly OVER the drawing in
+        // `drawReliefOverlays`; under the image they would be invisible.
+        if (layer.relief) continue;
+        this.strokeBackplotLayer(layer, view, false);
       }
     }
     ctx.restore();
@@ -1440,8 +1457,17 @@ export class Renderer {
    * tool is NOT cutting — useful when you are studying one operation, pure
    * noise multiplied across five — so only the focused path has them.
    */
-  private strokeBackplotLayer(layer: BackplotLayer, view: Viewport, focused: boolean): void {
+  private strokeBackplotLayer(
+    layer: BackplotLayer,
+    view: Viewport,
+    focused: boolean,
+    unfocusedAlpha = 0.28,
+  ): void {
     const ctx = this.ctx;
+    // A dashed layer is a path in a different frame from the drawing's: the
+    // inlay plug (the mirrored, complemented board) or a bottom-face op (side B,
+    // mirrored at export). Dashes say "not cut where the drawing is drawn".
+    const dashedLayer = layer.variant === "male" || layer.face === "bottom";
 
     const stroke = (rapid: boolean) => {
       ctx.beginPath();
@@ -1486,6 +1512,18 @@ export class Renderer {
       stroke(true);
     }
 
+    // The focused toolpath's swept width: a translucent ribbon the diameter of
+    // the tool, so a missed corner or a slot narrower than the bit is visible.
+    // Drawn under the casing + centreline. A V-bit or ball-nose's width varies
+    // with depth, so this is the bit's maximum diameter (documented).
+    if (focused && this.showToolpathSwath && layer.diameter && layer.diameter > 0) {
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.16;
+      ctx.lineWidth = layer.diameter * view.scale;
+      ctx.strokeStyle = layer.color;
+      stroke(false);
+    }
+
     // Cut moves, over a casing in the canvas background colour.
     //
     // The casing is not decoration. The geometry an operation is assigned is
@@ -1497,7 +1535,7 @@ export class Renderer {
     // has to be separable from what it is drawn over. Only the focused path
     // gets one: a casing under every path turns a five-operation job into a
     // dark mat with the drawing underneath it.
-    ctx.setLineDash([]);
+    ctx.setLineDash(dashedLayer ? [4, 4] : []);
     if (focused) {
       ctx.globalAlpha = 1;
       ctx.lineWidth = 5;
@@ -1509,10 +1547,107 @@ export class Renderer {
     // the palette is bright and the canvas is dark, so opacity buys much less
     // separation than the numbers suggest. Widened and dropped until the
     // difference reads at a glance without the faint paths disappearing.
-    ctx.globalAlpha = focused ? 1 : 0.28;
+    ctx.globalAlpha = focused ? 1 : unfocusedAlpha;
     ctx.lineWidth = focused ? 2.4 : 1;
     ctx.strokeStyle = layer.color;
     stroke(false);
+    if (focused) this.drawCutDirectionChevrons(layer, view);
+  }
+
+  // --- drill markers -------------------------------------------------------
+  /**
+   * Cut-direction chevrons on the focused path, plus a dot at the entry point.
+   *
+   * A profile's climb vs conventional winding, and an open curve's start/end,
+   * are invisible on a bare centreline. Because the segments come from the
+   * POSTED program, the arrows show the TRUE travel direction — the winding the
+   * `cutDirection` setting produced, plus the lead-in and ramp — rather than a
+   * re-derived guess. Focused-only, like the rapids, so a five-op job doesn't
+   * sprout arrows; drill and relief layers are skipped (a plunge or scan row has
+   * no meaningful direction to read).
+   */
+  private drawCutDirectionChevrons(layer: BackplotLayer, view: Viewport): void {
+    if (layer.relief || layer.drill) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.strokeStyle = layer.color;
+    ctx.fillStyle = layer.color;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([]);
+
+    let start: { x: number; y: number } | null = null;
+    let acc = 0;
+    let count = 0;
+    ctx.beginPath();
+    let drewChevrons = false;
+
+    for (const seg of layer.segments) {
+      if (seg.rapid || seg.pts.length < 2) continue;
+      if (count >= CHEVRON_MAX) break;
+
+      let lx = seg.pts[0].x * view.scale + view.tx;
+      let ly = -seg.pts[0].y * view.scale + view.ty;
+      if (start === null) start = { x: lx, y: ly };
+
+      const last = seg.pts.length - 1;
+      for (let i = 1; i <= last; i++) {
+        const sx = seg.pts[i].x * view.scale + view.tx;
+        const sy = -seg.pts[i].y * view.scale + view.ty;
+        const dx = sx - lx;
+        const dy = sy - ly;
+        // Skip sub-pixel steps (the same bound the centreline stroke uses): a
+        // chevron only needs placing where the path actually moves on screen,
+        // and skipping keeps a focused 180k-point pocket from walking every
+        // chord with a hypot when the whole job is zoomed out to a few pixels.
+        if (i !== last && dx * dx + dy * dy < BACKPLOT_MIN_STEP_SQ) continue;
+
+        const d = Math.hypot(dx, dy);
+        if (d < 1e-6) {
+          lx = sx;
+          ly = sy;
+          continue;
+        }
+        const ux = dx / d;
+        const uy = dy / d;
+        // Space chevrons at CHEVRON_SPACING_PX, carrying `acc` across segments
+        // and interpolating within a long one — a straight edge is a single
+        // two-point segment, so a "one arrow per point" rule would put a lone
+        // arrow at its far end and none along it.
+        let t = 0;
+        while (count < CHEVRON_MAX) {
+          const need = CHEVRON_SPACING_PX - acc;
+          if (need > d - t) {
+            acc += d - t;
+            break;
+          }
+          t += need;
+          const px = lx + ux * t;
+          const py = ly + uy * t;
+          const cxp = -uy * CHEVRON_SIZE_PX;
+          const cyp = ux * CHEVRON_SIZE_PX;
+          const cxm = px - ux * CHEVRON_SIZE_PX;
+          const cym = py - uy * CHEVRON_SIZE_PX;
+          ctx.moveTo(px, py);
+          ctx.lineTo(cxm + cxp, cym + cyp);
+          ctx.moveTo(px, py);
+          ctx.lineTo(cxm - cxp, cym - cyp);
+          drewChevrons = true;
+          count++;
+          acc = 0;
+        }
+        lx = sx;
+        ly = sy;
+        if (count >= CHEVRON_MAX) break;
+      }
+    }
+    if (drewChevrons) ctx.stroke();
+
+    if (start) {
+      ctx.beginPath();
+      ctx.arc(start.x, start.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   // --- drill markers -------------------------------------------------------
@@ -1562,6 +1697,32 @@ export class Renderer {
       }
       ctx.restore();
     }
+  }
+
+  // --- relief overlays -----------------------------------------------------
+  /**
+   * Unselected relief paths, drawn faintly OVER the drawing.
+   *
+   * A relief is a dense raster — a finish pass is tens of thousands of scan
+   * rows over the whole model. Drawn over the image at full weight it would
+   * bury the thing it carves, so the unselected path normally sits UNDER the
+   * drawing. But under a relief's own image that is indistinguishable from not
+   * being there at all. This pass re-draws it over, at a fraction of the
+   * ordinary path's opacity, so it reads as a wash — the relief's extent and
+   * scan direction — instead of vanishing. The selected relief still comes
+   * forward at full weight via the focused pass.
+   */
+  private drawReliefOverlays(doc: CADDocument, view: Viewport): void {
+    const ctx = this.ctx;
+    const focusId = doc.toolpathBackplotFocusId;
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    for (const layer of doc.toolpathBackplots) {
+      if (!layer.relief || layer.opId === focusId) continue;
+      this.strokeBackplotLayer(layer, view, false, RELIEF_UNFOCUSED_ALPHA);
+    }
+    ctx.restore();
   }
 
   // --- laser preview -------------------------------------------------------

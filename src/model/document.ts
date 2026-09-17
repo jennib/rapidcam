@@ -1538,8 +1538,26 @@ export interface BackplotLayer {
    * point, because a drill's cutting moves have no 2-D extent to stroke.
    */
   drill?: boolean;
-  /** Effective tool diameter (mm) for the marker ring; present on drill layers. */
+  /** Effective tool diameter (mm) — the drill-marker ring and the focused swath ribbon. */
   diameter?: number;
+  /**
+   * "male" on the plug board of an inlay (the pocket board is drawn normally).
+   * Two layers share one op; the plug is drawn dashed and only while the op is
+   * selected. Absent for single-program operations.
+   */
+  variant?: "male";
+  /**
+   * "bottom" when this op cuts side B of a two-sided (flip) job. Its path is
+   * drawn dashed: the drawing shows side A, and side B's program is mirrored
+   * about the flip axis at export.
+   */
+  face?: "bottom";
+  /**
+   * True for a mill relief (its roughing pass, or an engrave over a greyscale
+   * image). A relief raster is dense, so when unselected it is drawn faintly
+   * OVER the drawing rather than hidden under the image it carves.
+   */
+  relief?: boolean;
 }
 
 /**
@@ -1864,6 +1882,13 @@ export class CADDocument {
   toolpathHighlightIds: Set<string> | null = null;
   /** Colour to draw highlighted toolpath entities in. Null = use the default toolpath highlight colour. */
   toolpathHighlightColor: string | null = null;
+  /**
+   * Operation ids whose cutter paths are hidden on the 2-D canvas (the eye on
+   * the toolpath card). Transient view state — announced with
+   * {@link emitViewChange}, never written to `.rcam`. The global View ▸
+   * Toolpaths switch hides ALL paths; this hides one op's path beneath it.
+   */
+  hiddenBackplotOpIds: Set<string> = new Set();
   /**
    * Every operation's cutter path, backplotted from its POSTED program — one
    * entry per op, in list order, in CANVAS coordinates.

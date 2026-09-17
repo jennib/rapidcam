@@ -74,11 +74,17 @@ export function opProgramKey(doc: CADDocument, op: CAMOperation): string {
  *   at all. Small string, cheap to include, and leaving it out means a settings
  *   change silently keeps the old picture.
  */
-export function opPathKey(doc: CADDocument, op: CAMOperation, optsJson: string): string {
+export function opPathKey(
+  doc: CADDocument,
+  op: CAMOperation,
+  optsJson: string,
+  variant = "",
+): string {
   return [
     opProgramKey(doc, op),
     JSON.stringify(doc.origin),
     doc.stockRect ? JSON.stringify(doc.stockRect) : "",
+    variant,
     optsJson,
   ].join("|");
 }

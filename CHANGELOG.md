@@ -86,6 +86,44 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   back on is instant and the picture never falls out of step with the file
   you would send to the machine.
 
+- **Drill toolpaths draw their holes.** A drill posts only plunges, so its path
+  had nothing to stroke and the op was invisible until selected. The canvas now
+  draws a bit-sized ring and a centre dot at every hole, in the operation's
+  colour, whether or not the op is selected.
+
+- **The canvas shows an inlay's two boards, and marks a flip job's bottom face.**
+  An inlay now backplots both programs — the pocket, and, dashed while the op is
+  selected, the mirrored plug. A bottom-face op of a two-sided job is drawn
+  dashed: the drawing shows side A, and side B's program is mirrored about the
+  flip axis at export.
+
+- **Relief toolpaths are visible without selecting them.** A relief raster used
+  to hide under the image it carves — invisible until you clicked the op. The
+  unselected relief now draws faintly over the drawing, a wash of the operation's
+  colour, so its extent and scan direction are readable without burying the
+  image. The selected relief still comes forward at full weight.
+
+- **The canvas shows a flip job's registration pins.** A two-sided job with
+  pins bores dowel holes at the end of side A, but those holes are synthetic —
+  built only at export — so no operation carried them and the canvas showed
+  nothing. The pin bore now draws at `doc.flip.pins`, in the fixture amber, so
+  the registration is visible before cutting.
+
+- **Rotary jobs draw their unrolled path.** The 2-D canvas is the unrolled
+  cylinder surface, and the backplot posts the FLAT program (never the wrapped
+  A/B-degree one), so a rotary op's XY walk is already in surface millimetres —
+  exactly where the tool goes. Both mill-rotary and laser-rotary now draw their
+  cutter paths, which previously were suppressed entirely.
+
+- **Per-op path visibility, cut-direction chevrons, and a tool-swath ribbon.** An
+  eye on each toolpath card shows and hides that op's cutter path (beneath the
+  global View ▸ Toolpaths switch); the focused path draws small chevrons showing
+  the TRUE travel direction — climb/conventional winding, lead-in and ramp,
+  straight from the posted program — with a dot at the entry point; and
+  View ▸ Tool Swath draws the focused tool's swept width as a translucent ribbon,
+  so a missed corner or a slot narrower than the bit is visible.
+
+
 - **The 3-D preview has an orientation triad.** X, Y and Z in the top-right
   corner, turning with the view. The preview orbits freely and had nothing on it
   saying which way was which, which matters here more than in a modelling app —

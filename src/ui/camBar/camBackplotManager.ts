@@ -38,13 +38,15 @@
 import type { GCodeOptions } from "../../cam/gcode";
 import type { ToolpathSegment } from "../../cam/gcodePath";
 import { backplotOpsInWorker, type OpBackplotResult } from "../../cam/gcodeWorkerClient";
+import { flipUsesPins, opFace } from "../../cam/flip";
+import { reliefImageIds } from "../../cam/reliefOps";
 import { resolveOpTool, type CAMOperation } from "../../cam/types";
 import {
   type BackplotLayer,
   type CADDocument,
-  isRotary,
   resolveOrigin,
 } from "../../model/document";
+import { COLORS } from "../../view/colors";
 import { opColor } from "./opColors";
 import { opPathKey } from "./opProgramKey";
 
@@ -55,8 +57,17 @@ type BackplotFn = (
   opts: GCodeOptions,
 ) => Promise<OpBackplotResult[]>;
 
+/** One program to post: the op plus which variant (an inlay posts two). */
+type PendingEntry = { op: CAMOperation; key: string; variant: string };
+
+/** Sentinel op id for the flip registration-pin layer (not a real operation). */
+const FLIP_PINS_LAYER_ID = "__flip-pins";
+
 export class CamBackplotManager {
   private cache = new Map<string, ToolpathSegment[]>();
+  /** Memoized pin layer, so `publish` returns the same reference while flip is unchanged. */
+  private pinLayer: BackplotLayer | null = null;
+  private pinLayerKey = "";
   private timer: number | null = null;
   private running = false;
   private again = false;
@@ -83,6 +94,8 @@ export class CamBackplotManager {
     if (this.timer !== null) window.clearTimeout(this.timer);
     this.timer = null;
     this.cache.clear();
+    this.pinLayer = null;
+    this.pinLayerKey = "";
   }
 
   /**
@@ -99,29 +112,30 @@ export class CamBackplotManager {
     this.timer = window.setTimeout(() => void this.run(), 250);
   }
 
-  private pending(): { op: CAMOperation; key: string }[] {
-    if (!this.drawable()) return [];
+  private pending(): PendingEntry[] {
     const optsJson = JSON.stringify(this.getGcodeOpts());
-    const out: { op: CAMOperation; key: string }[] = [];
+    const out: PendingEntry[] = [];
     for (const op of this.doc.operations) {
-      const key = opPathKey(this.doc, op, optsJson);
-      if (!this.cache.has(key)) out.push({ op, key });
+      if (this.doc.hiddenBackplotOpIds.has(op.id)) continue;
+      // An inlay posts two programs from one op: the pocket ("female") and the
+      // complemented, mirrored plug ("male"). Everything else posts one.
+      const variants = op.type === "inlay" ? ["female", "male"] : [""];
+      for (const variant of variants) {
+        const key = opPathKey(this.doc, op, optsJson, variant);
+        if (!this.cache.has(key)) out.push({ op, key, variant });
+      }
     }
     return out;
   }
 
   /**
-   * A rotary job has no 2-D cutter path to draw.
-   *
-   * Its program wraps Y onto the A axis (see cam/klein.ts), so the XY walk that
-   * backplots every other machine kind returns a straight line across the
-   * drawing at whatever Y the program last mentioned — a confident picture of a
-   * path that does not exist. Drawing nothing is the honest answer until the
-   * canvas can show an unrolled cylinder.
+   * Every machine kind is drawn, rotary included. The backplot posts each op
+   * through `generateGCode` — the FLAT (unrolled) program, not the wrapped
+   * `generateRotaryProgram` — so a rotary job's XY walk is already in surface
+   * millimetres on the unrolled canvas: exactly where the tool goes. The wrap to
+   * A/B degrees happens only in `generateRotaryProgram`, which the backplot
+   * never calls.
    */
-  private drawable(): boolean {
-    return !isRotary(this.doc.machineKind);
-  }
 
   /**
    * Rebuild `doc.toolpathBackplots` from the cache, in op order.
@@ -135,20 +149,62 @@ export class CamBackplotManager {
     const optsJson = JSON.stringify(this.getGcodeOpts());
     const next: BackplotLayer[] = [];
     const liveKeys = new Set<string>();
-    if (this.drawable()) {
-      for (const op of this.doc.operations) {
-        const key = opPathKey(this.doc, op, optsJson);
+    for (const op of this.doc.operations) {
+      const hidden = this.doc.hiddenBackplotOpIds.has(op.id);
+      const drill = op.type === "drill";
+      const bottomFace = !!this.doc.flip && opFace(op) === "bottom";
+      const relief =
+        op.type === "relief-rough" ||
+        (op.type === "engrave" && !this.doc.isLaser && reliefImageIds(op, this.doc).length > 0);
+      const variants = op.type === "inlay" ? ["female", "male"] : [""];
+      for (const variant of variants) {
+        const key = opPathKey(this.doc, op, optsJson, variant);
         liveKeys.add(key);
+        // A hidden op keeps its cache entry (so un-hiding is instant) but draws
+        // no layer.
+        if (hidden) continue;
         const segments = this.cache.get(key);
         if (!segments || segments.length === 0) continue;
-        const drill = op.type === "drill";
         next.push({
           opId: op.id,
           color: opColor(this.doc, op.id),
           segments,
-          ...(drill ? { drill: true, diameter: resolveOpTool(op, this.doc.tools).diameter } : {}),
+          diameter: resolveOpTool(op, this.doc.tools).diameter,
+          ...(drill ? { drill: true } : {}),
+          ...(variant === "male" ? { variant: "male" as const } : {}),
+          ...(bottomFace ? { face: "bottom" as const } : {}),
+          ...(relief ? { relief: true as const } : {}),
         });
       }
+    }
+
+    // Registration pins: a flip job with pins bores dowel holes at the end of
+    // side A, but those holes are synthetic (built only at export) so no op
+    // carries them. Draw them from `doc.flip.pins` — the same source pinBore
+    // reads — so the canvas shows where the stock is registered. Memoized: the
+    // layer must be the SAME reference across publishes, or the `same`
+    // short-circuit below never fires and a flip job re-emits forever.
+    if (this.doc.flip && flipUsesPins(this.doc)) {
+      const flip = this.doc.flip;
+      const key = `${flip.pinDiameter}|${JSON.stringify(flip.pins)}`;
+      if (this.pinLayer === null || this.pinLayerKey !== key) {
+        this.pinLayerKey = key;
+        this.pinLayer = {
+          opId: FLIP_PINS_LAYER_ID,
+          color: COLORS.fixture,
+          drill: true,
+          diameter: flip.pinDiameter,
+          segments: flip.pins.map((p) => ({
+            rapid: false,
+            plunge: true,
+            pts: [
+              { x: p.x, y: p.y },
+              { x: p.x, y: p.y },
+            ],
+          })),
+        };
+      }
+      next.push(this.pinLayer);
     }
 
     // Keep the cache the size of the document, not the size of the session. A
@@ -169,7 +225,10 @@ export class CamBackplotManager {
           p.color === next[i].color &&
           p.segments === next[i].segments &&
           p.drill === next[i].drill &&
-          p.diameter === next[i].diameter,
+          p.diameter === next[i].diameter &&
+          p.variant === next[i].variant &&
+          p.face === next[i].face &&
+          p.relief === next[i].relief,
       );
     if (same) return;
     this.doc.toolpathBackplots = next;
@@ -207,25 +266,35 @@ export class CamBackplotManager {
       // cuts. Shifting it back here, once, is why `BackplotLayer.segments` can
       // promise canvas coordinates and the renderer can stay ignorant of CAM.
       const { ox, oy } = resolveOrigin(this.doc);
-      const results = await this.backplotFn(
-        this.doc,
-        pending.map((p) => p.op),
-        this.getGcodeOpts(),
-      );
-      const keyById = new Map(pending.map((p) => [p.op.id, p.key]));
-      for (const { id, segments } of results) {
-        if (segments === null) continue; // that op's generator threw
-        const key = keyById.get(id);
-        if (key === undefined) continue;
-        this.cache.set(
-          key,
-          segments.map((s) => ({
-            rapid: s.rapid,
-            ...(s.plunge ? { plunge: true } : {}),
-            pts: s.pts.map((p) => ({ x: p.x + ox, y: p.y + oy })),
-          })),
+      const opts = this.getGcodeOpts();
+
+      const file = async (entries: PendingEntry[], extra: GCodeOptions): Promise<void> => {
+        if (entries.length === 0) return;
+        const results = await this.backplotFn(
+          this.doc,
+          entries.map((p) => p.op),
+          { ...opts, ...extra },
         );
-      }
+        const keyById = new Map(entries.map((p) => [p.op.id, p.key]));
+        for (const { id, segments } of results) {
+          if (segments === null) continue; // that op's generator threw
+          const key = keyById.get(id);
+          if (key === undefined) continue;
+          this.cache.set(
+            key,
+            segments.map((s) => ({
+              rapid: s.rapid,
+              ...(s.plunge ? { plunge: true } : {}),
+              pts: s.pts.map((p) => ({ x: p.x + ox, y: p.y + oy })),
+            })),
+          );
+        }
+      };
+
+      // Two batches: the ordinary program(s), then the inlay plugs — which need
+      // the emit-time inlaySide the ordinary opts do not carry.
+      await file(pending.filter((p) => p.variant !== "male"), {});
+      await file(pending.filter((p) => p.variant === "male"), { inlaySide: "male" });
       this.publish();
     } catch (err) {
       // Logged, not swallowed: the silent version made a real worker failure

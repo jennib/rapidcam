@@ -29,6 +29,8 @@ function openMenu(): HTMLElement {
     areDimensionsVisible: () => true,
     onToggleToolpaths: () => {},
     areToolpathsVisible: () => true,
+    onToggleSwath: () => {},
+    isSwathVisible: () => false,
     onToggleRotaryWrap: () => {},
     isRotaryWrapVisible: () => false,
     isRotaryDoc: () => false,
