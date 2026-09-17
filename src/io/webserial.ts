@@ -1,0 +1,777 @@
+/**
+ * Direct Machine Connection via Web Serial API (`navigator.serial`).
+ *
+ * Provides USB/serial connection, real-time DRO status parsing (GRBL / FluidNC / Marlin),
+ * jogging ($J=G91...), axis zeroing (G10 L20 P1), touch plate Z-probing (G38.2),
+ * and ping-pong G-code streaming with dual-mode tool change support (ATC pass-through vs
+ * manual tool change pause with in-place jog & probe).
+ */
+
+export interface MachineCoordinates {
+  x: number;
+  y: number;
+  z: number;
+  a?: number;
+}
+
+export type MachineState =
+  | "Idle"
+  | "Run"
+  | "Hold"
+  | "Jog"
+  | "Alarm"
+  | "Door"
+  | "Check"
+  | "Home"
+  | "Sleep"
+  | "Disconnected"
+  | "Unknown";
+
+export interface MachineStatus {
+  state: MachineState;
+  /** Work position (WPos) — coordinates relative to the active work origin (G54). */
+  wpos: MachineCoordinates;
+  /** Machine position (MPos) — absolute coordinates relative to machine home. */
+  mpos: MachineCoordinates;
+  feedRate: number;
+  spindleSpeed: number;
+  /** Active pins (e.g. 'P' for probe triggered, 'X', 'Y', 'Z' for limit switches). */
+  pins: string;
+  /** Planner and RX buffer availability if reported by controller. */
+  buffer?: { plan: number; rx: number };
+  raw?: string;
+}
+
+export interface StreamProgress {
+  currentLine: number;
+  totalLines: number;
+  percent: number;
+  elapsedSeconds: number;
+  estimatedSeconds: number;
+  status: "idle" | "streaming" | "paused" | "tool_change" | "completed" | "aborted" | "error";
+  currentGcodeLine: string;
+  activeTool?: number;
+  error?: string;
+}
+
+export interface ToolChangeInfo {
+  toolNumber: number;
+  toolName?: string;
+  diameter?: number;
+  spindleSpeed?: number;
+  lineIndex: number;
+  previousPos: MachineCoordinates;
+}
+
+export interface StreamOptions {
+  hasToolChanger?: boolean;
+  onProgress?: (p: StreamProgress) => void;
+  onToolChange?: (info: ToolChangeInfo) => void;
+  onLog?: (line: string, direction: "in" | "out") => void;
+}
+
+export interface WebSerialEvents {
+  onStatus?: (status: MachineStatus) => void;
+  onLog?: (line: string, direction: "in" | "out") => void;
+  onDisconnect?: () => void;
+  onError?: (err: Error) => void;
+}
+
+/** Check if Web Serial API is available in the current browser/context. */
+export function isWebSerialSupported(): boolean {
+  return typeof navigator !== "undefined" && "serial" in navigator;
+}
+
+/** Parse GRBL / FluidNC status reports: e.g. `<Idle|MPos:0.000,0.000,0.000|WPos:0.000,0.000,0.000|FS:500,1000|Pn:P>` */
+export function parseGrblStatus(raw: string, prevStatus?: MachineStatus): MachineStatus | null {
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("<") || !trimmed.endsWith(">")) return null;
+
+  const inner = trimmed.slice(1, -1);
+  const parts = inner.split("|");
+  if (parts.length === 0) return null;
+
+  // State is the first token, possibly with sub-state (e.g. "Hold:0")
+  const stateRaw = parts[0].split(":")[0];
+  const state = (stateRaw.charAt(0).toUpperCase() + stateRaw.slice(1).toLowerCase()) as MachineState;
+
+  const wpos: MachineCoordinates = prevStatus ? { ...prevStatus.wpos } : { x: 0, y: 0, z: 0 };
+  const mpos: MachineCoordinates = prevStatus ? { ...prevStatus.mpos } : { x: 0, y: 0, z: 0 };
+  let feedRate = prevStatus?.feedRate ?? 0;
+  let spindleSpeed = prevStatus?.spindleSpeed ?? 0;
+  let pins = "";
+  let buffer: { plan: number; rx: number } | undefined;
+
+  let hasWpos = false;
+  let hasMpos = false;
+  const wco: MachineCoordinates = { x: 0, y: 0, z: 0 };
+  let hasWco = false;
+
+  for (let i = 1; i < parts.length; i++) {
+    const part = parts[i];
+    const [key, val] = part.split(":");
+    if (!key || !val) continue;
+
+    if (key === "WPos") {
+      const coords = val.split(",").map(Number);
+      if (coords.length >= 3 && !coords.some(Number.isNaN)) {
+        wpos.x = coords[0];
+        wpos.y = coords[1];
+        wpos.z = coords[2];
+        if (coords.length >= 4) wpos.a = coords[3];
+        hasWpos = true;
+      }
+    } else if (key === "MPos") {
+      const coords = val.split(",").map(Number);
+      if (coords.length >= 3 && !coords.some(Number.isNaN)) {
+        mpos.x = coords[0];
+        mpos.y = coords[1];
+        mpos.z = coords[2];
+        if (coords.length >= 4) mpos.a = coords[3];
+        hasMpos = true;
+      }
+    } else if (key === "WCO") {
+      const coords = val.split(",").map(Number);
+      if (coords.length >= 3 && !coords.some(Number.isNaN)) {
+        wco.x = coords[0];
+        wco.y = coords[1];
+        wco.z = coords[2];
+        if (coords.length >= 4) wco.a = coords[3];
+        hasWco = true;
+      }
+    } else if (key === "FS" || key === "F") {
+      const fs = val.split(",").map(Number);
+      if (fs.length >= 1 && !Number.isNaN(fs[0])) feedRate = fs[0];
+      if (fs.length >= 2 && !Number.isNaN(fs[1])) spindleSpeed = fs[1];
+    } else if (key === "Pn") {
+      pins = val;
+    } else if (key === "Bf") {
+      const bf = val.split(",").map(Number);
+      if (bf.length >= 2 && !Number.isNaN(bf[0]) && !Number.isNaN(bf[1])) {
+        buffer = { plan: bf[0], rx: bf[1] };
+      }
+    }
+  }
+
+  // Calculate WPos from MPos - WCO or vice versa if only one was sent
+  if (hasMpos && !hasWpos && hasWco) {
+    wpos.x = mpos.x - wco.x;
+    wpos.y = mpos.y - wco.y;
+    wpos.z = mpos.z - wco.z;
+    if (mpos.a !== undefined && wco.a !== undefined) wpos.a = mpos.a - wco.a;
+  } else if (hasWpos && !hasMpos && hasWco) {
+    mpos.x = wpos.x + wco.x;
+    mpos.y = wpos.y + wco.y;
+    mpos.z = wpos.z + wco.z;
+    if (wpos.a !== undefined && wco.a !== undefined) mpos.a = wpos.a + wco.a;
+  }
+
+  return {
+    state,
+    wpos,
+    mpos,
+    feedRate,
+    spindleSpeed,
+    pins,
+    buffer,
+    raw: trimmed,
+  };
+}
+
+/** Formats a GRBL jog command: $J=G91 G21 <axis><dist> F<feed> */
+export function formatJogCommand(axis: "X" | "Y" | "Z" | "A", distance: number, feedRate: number): string {
+  const ax = axis.toUpperCase();
+  const d = distance >= 0 ? `+${distance.toFixed(4)}` : distance.toFixed(4);
+  const f = Math.max(1, Math.round(feedRate));
+  return `$J=G91 G21 ${ax}${d} F${f}`;
+}
+
+/** Formats axis zeroing command: G10 L20 P1 <axis>0 */
+export function formatZeroCommand(axis?: "X" | "Y" | "Z" | "A"): string {
+  if (!axis) return "G10 L20 P1 X0 Y0 Z0";
+  return `G10 L20 P1 ${axis.toUpperCase()}0`;
+}
+
+/**
+ * Controller class managing Web Serial communications, status polling,
+ * jogging, origin setup, probing, and program streaming.
+ */
+export class WebSerialEngine {
+  // Use any to represent browser SerialPort / ReadableStream without requiring @types/w3c-web-serial
+  private port: any = null;
+  private reader: any = null;
+  private writer: any = null;
+  private readAbortController: AbortController | null = null;
+  private readLoopPromise: Promise<void> | null = null;
+
+  private pollTimer: any = null;
+  private statusListeners: Set<(s: MachineStatus) => void> = new Set();
+  private logListeners: Set<(line: string, dir: "in" | "out") => void> = new Set();
+  private disconnectListeners: Set<() => void> = new Set();
+
+  private lastStatus: MachineStatus = {
+    state: "Disconnected",
+    wpos: { x: 0, y: 0, z: 0 },
+    mpos: { x: 0, y: 0, z: 0 },
+    feedRate: 0,
+    spindleSpeed: 0,
+    pins: "",
+  };
+
+  // Streaming State
+  private isStreaming = false;
+  private isPaused = false;
+  private isToolChangePaused = false;
+  private streamAbortRequested = false;
+  private toolChangeResolver: (() => void) | null = null;
+  private pendingResponses: ((val: string) => void)[] = [];
+
+  public isConnected(): boolean {
+    return this.port !== null && this.lastStatus.state !== "Disconnected";
+  }
+
+  public isStreamActive(): boolean {
+    return this.isStreaming;
+  }
+
+  public isPausedForToolChange(): boolean {
+    return this.isToolChangePaused;
+  }
+
+  public getStatus(): MachineStatus {
+    return { ...this.lastStatus };
+  }
+
+  public onStatus(cb: (s: MachineStatus) => void): () => void {
+    this.statusListeners.add(cb);
+    return () => this.statusListeners.delete(cb);
+  }
+
+  public onLog(cb: (line: string, dir: "in" | "out") => void): () => void {
+    this.logListeners.add(cb);
+    return () => this.logListeners.delete(cb);
+  }
+
+  public onDisconnect(cb: () => void): () => void {
+    this.disconnectListeners.add(cb);
+    return () => this.disconnectListeners.delete(cb);
+  }
+
+  private emitStatus(s: MachineStatus): void {
+    this.lastStatus = s;
+    for (const cb of this.statusListeners) {
+      try {
+        cb(s);
+      } catch (e) {
+        console.error("[WebSerial] status callback error:", e);
+      }
+    }
+  }
+
+  private emitLog(line: string, dir: "in" | "out"): void {
+    for (const cb of this.logListeners) {
+      try {
+        cb(line, dir);
+      } catch (e) {
+        console.error("[WebSerial] log callback error:", e);
+      }
+    }
+  }
+
+  /**
+   * Request user permission and connect to a serial device.
+   */
+  public async connect(baudRate = 115200, existingPort?: any): Promise<boolean> {
+    if (!isWebSerialSupported()) {
+      throw new Error("Web Serial API is not supported in this browser.");
+    }
+
+    if (this.isConnected()) {
+      await this.disconnect();
+    }
+
+    try {
+      const serial = (navigator as any).serial;
+      this.port = existingPort ?? (await serial.requestPort());
+      if (!this.port) return false;
+
+      await this.port.open({
+        baudRate,
+        dataBits: 8,
+        stopBits: 1,
+        parity: "none",
+        bufferSize: 8192,
+      });
+
+      this.readAbortController = new AbortController();
+      this.readLoopPromise = this.startReadLoop();
+
+      // Start periodic status query ('?')
+      this.startPolling();
+
+      // Send a newline and status query to wake up controller
+      await this.writeRaw("\r\n?\r\n");
+
+      return true;
+    } catch (err: any) {
+      this.port = null;
+      throw err;
+    }
+  }
+
+  /**
+   * Disconnect and release locks cleanly.
+   */
+  public async disconnect(): Promise<void> {
+    this.stopPolling();
+    this.isStreaming = false;
+    this.isPaused = false;
+    this.isToolChangePaused = false;
+
+    if (this.readAbortController) {
+      this.readAbortController.abort();
+      this.readAbortController = null;
+    }
+
+    try {
+      if (this.reader) {
+        await this.reader.cancel();
+        this.reader.releaseLock();
+        this.reader = null;
+      }
+    } catch {
+      /* ignore reader release errors */
+    }
+
+    try {
+      if (this.writer) {
+        await this.writer.close();
+        this.writer.releaseLock();
+        this.writer = null;
+      }
+    } catch {
+      /* ignore writer release errors */
+    }
+
+    if (this.readLoopPromise) {
+      try {
+        await this.readLoopPromise;
+      } catch {
+        /* ignore loop end errors */
+      }
+      this.readLoopPromise = null;
+    }
+
+    if (this.port) {
+      try {
+        await this.port.close();
+      } catch (e) {
+        console.warn("[WebSerial] Error closing port:", e);
+      }
+      this.port = null;
+    }
+
+    this.emitStatus({
+      state: "Disconnected",
+      wpos: { x: 0, y: 0, z: 0 },
+      mpos: { x: 0, y: 0, z: 0 },
+      feedRate: 0,
+      spindleSpeed: 0,
+      pins: "",
+    });
+
+    for (const cb of this.disconnectListeners) {
+      try {
+        cb();
+      } catch {}
+    }
+  }
+
+  private startPolling(): void {
+    this.stopPolling();
+    this.pollTimer = setInterval(() => {
+      if (this.isConnected()) {
+        void this.writeRaw("?");
+      }
+    }, 250);
+  }
+
+  private stopPolling(): void {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+  }
+
+  /**
+   * Continuous background read loop with UTF-8 decoding and line buffering.
+   */
+  private async startReadLoop(): Promise<void> {
+    const textDecoder = new TextDecoderStream();
+    const readableClosed = this.port.readable.pipeTo(textDecoder.writable);
+    this.reader = textDecoder.readable.getReader();
+
+    let buffer = "";
+
+    try {
+      while (true) {
+        const { value, done } = await this.reader.read();
+        if (done) break;
+        if (!value) continue;
+
+        buffer += value;
+        while (true) {
+          const lineEndIdx = buffer.search(/[\r\n]/);
+          if (lineEndIdx === -1) break;
+          const line = buffer.slice(0, lineEndIdx).trim();
+          // Advance past any trailing \r or \n
+          let advance = lineEndIdx + 1;
+          while (advance < buffer.length && (buffer[advance] === "\r" || buffer[advance] === "\n")) {
+            advance++;
+          }
+          buffer = buffer.slice(advance);
+
+          if (line.length > 0) {
+            this.handleIncomingLine(line);
+          }
+        }
+      }
+    } catch (err: any) {
+      if (err.name !== "AbortError") {
+        console.warn("[WebSerial] Read loop error:", err);
+      }
+    } finally {
+      try {
+        await readableClosed.catch(() => {});
+      } catch {}
+    }
+  }
+
+  private handleIncomingLine(line: string): void {
+    // 1. Status reports <...>
+    if (line.startsWith("<") && line.endsWith(">")) {
+      const parsed = parseGrblStatus(line, this.lastStatus);
+      if (parsed) {
+        this.emitStatus(parsed);
+      }
+      return;
+    }
+
+    this.emitLog(line, "in");
+
+    // 2. Response resolution for command promises
+    if (line === "ok" || line.startsWith("error:") || line.startsWith("ALARM:")) {
+      const resolver = this.pendingResponses.shift();
+      if (resolver) resolver(line);
+    }
+  }
+
+  /** Send raw string or realtime single-byte characters directly to machine. */
+  public async writeRaw(data: string): Promise<void> {
+    if (!this.port?.writable) return;
+    const encoder = new TextEncoder();
+    const bytes = encoder.encode(data);
+    const writer = this.port.writable.getWriter();
+    try {
+      await writer.write(bytes);
+    } finally {
+      writer.releaseLock();
+    }
+  }
+
+  /** Send a command line and wait for 'ok' / 'error' response. */
+  public async sendCommand(cmd: string, timeoutMs = 5000): Promise<string> {
+    const trimmed = cmd.trim();
+    if (!trimmed) return "ok";
+
+    this.emitLog(trimmed, "out");
+
+    return new Promise((resolve, reject) => {
+      let timer: any;
+
+      const handler = (res: string) => {
+        clearTimeout(timer);
+        resolve(res);
+      };
+
+      timer = setTimeout(() => {
+        const idx = this.pendingResponses.indexOf(handler);
+        if (idx !== -1) this.pendingResponses.splice(idx, 1);
+        reject(new Error(`Command timed out: "${trimmed}"`));
+      }, timeoutMs);
+
+      this.pendingResponses.push(handler);
+      this.writeRaw(`${trimmed}\n`).catch((err) => {
+        clearTimeout(timer);
+        const idx = this.pendingResponses.indexOf(handler);
+        if (idx !== -1) this.pendingResponses.splice(idx, 1);
+        reject(err);
+      });
+    });
+  }
+
+  // --- Real-Time Single-Byte Action Commands ---
+
+  /** Soft reset (Ctrl+X / 0x18) — aborts motions and resets alarms/queue. */
+  public async reset(): Promise<void> {
+    await this.writeRaw("\x18");
+  }
+
+  /** Feed Hold / Pause ('!') — immediately decelerates to a stop. */
+  public async feedHold(): Promise<void> {
+    this.isPaused = true;
+    await this.writeRaw("!");
+  }
+
+  /** Cycle Start / Resume ('~') — resumes motion from a feed hold. */
+  public async cycleStart(): Promise<void> {
+    this.isPaused = false;
+    await this.writeRaw("~");
+  }
+
+  /** Emergency Stop / Abort: immediately feed-holds, cancels active jogs, resets controller (0x18), and halts stream. */
+  public async emergencyStop(): Promise<void> {
+    this.abortStream();
+    this.isPaused = false;
+    try {
+      await this.writeRaw("!\x85\x18");
+    } catch (e) {
+      console.warn("[WebSerial] Error during emergency stop:", e);
+    }
+  }
+
+  /** Jog cancel (0x85) — immediately halts active jogging. */
+  public async cancelJog(): Promise<void> {
+    await this.writeRaw("\x85");
+  }
+
+  // --- Setup & Machine Positioning Actions ---
+
+  /** Run homing cycle ($H). */
+  public async home(): Promise<string> {
+    return this.sendCommand("$H", 30000);
+  }
+
+  /** Unlock alarm state ($X). */
+  public async unlock(): Promise<string> {
+    return this.sendCommand("$X");
+  }
+
+  /** Zero all work axes (X0 Y0 Z0). */
+  public async zeroAll(): Promise<string> {
+    return this.sendCommand(formatZeroCommand());
+  }
+
+  /** Zero a specific work axis. */
+  public async zeroAxis(axis: "X" | "Y" | "Z" | "A"): Promise<string> {
+    return this.sendCommand(formatZeroCommand(axis));
+  }
+
+  /** Jog an axis relative distance at feed rate. */
+  public async jog(axis: "X" | "Y" | "Z" | "A", distance: number, feedRate: number): Promise<void> {
+    const cmd = formatJogCommand(axis, distance, feedRate);
+    this.emitLog(cmd, "out");
+    await this.writeRaw(`${cmd}\n`);
+  }
+
+  /** Rapid to Work Origin (lifts to safe Z first, then moves X0 Y0). */
+  public async goToWorkOrigin(safeZ = 5): Promise<void> {
+    // Lift Z
+    await this.sendCommand(`G90 G0 Z${safeZ}`);
+    // Rapid XY
+    await this.sendCommand("G0 X0 Y0");
+  }
+
+  /**
+   * Touch plate Z-probe cycle:
+   * 1. Probe down: `G91 G38.2 Z-<maxTravel> F<feedRate>`
+   * 2. Set work Z: `G10 L20 P1 Z<plateThickness>`
+   * 3. Retract: `G91 G0 Z<retract> G90`
+   */
+  public async probeZ(
+    plateThickness: number,
+    maxTravel = 25,
+    feedRate = 100,
+    retract = 5,
+  ): Promise<{ ok: boolean; error?: string }> {
+    try {
+      // 1. Probe motion
+      const probeRes = await this.sendCommand(`G91 G38.2 Z-${Math.abs(maxTravel)} F${feedRate}`, 15000);
+      if (probeRes.startsWith("error") || probeRes.startsWith("ALARM")) {
+        return { ok: false, error: `Probe failed: ${probeRes}` };
+      }
+
+      // 2. Set coordinate offset to plate thickness
+      await this.sendCommand(`G10 L20 P1 Z${plateThickness.toFixed(4)}`);
+
+      // 3. Retract to safe clearance
+      await this.sendCommand(`G91 G0 Z${Math.abs(retract)} G90`);
+
+      return { ok: true };
+    } catch (e: any) {
+      // Retract attempt if error occurred
+      try {
+        await this.sendCommand(`G91 G0 Z${Math.abs(retract)} G90`);
+      } catch {}
+      return { ok: false, error: e.message || "Probe failed" };
+    }
+  }
+
+  // --- Program Streaming & Tool Change Management ---
+
+  /**
+   * Stream a complete G-code program with ping-pong flow control and tool change handling.
+   */
+  public async streamProgram(gcode: string, opts: StreamOptions = {}): Promise<StreamProgress> {
+    if (this.isStreaming) {
+      throw new Error("A program is already currently streaming.");
+    }
+
+    this.isStreaming = true;
+    this.isPaused = false;
+    this.isToolChangePaused = false;
+    this.streamAbortRequested = false;
+
+    const rawLines = gcode.split(/\r?\n/);
+    const validLines: { line: string; originalIndex: number }[] = [];
+
+    for (let i = 0; i < rawLines.length; i++) {
+      const line = rawLines[i].trim();
+      if (!line) continue;
+      // Strip comments but preserve pure tool change markers
+      const isToolMarker = line.startsWith("; *** Manual tool change");
+      if (line.startsWith(";") && !isToolMarker) continue;
+      if (line.startsWith("(") && line.endsWith(")")) continue;
+
+      validLines.push({ line, originalIndex: i });
+    }
+
+    const totalLines = validLines.length;
+    const startTime = Date.now();
+    let activeTool = 1;
+
+    const reportProgress = (
+      currentLine: number,
+      status: StreamProgress["status"],
+      currentGcodeLine: string,
+      error?: string,
+    ): StreamProgress => {
+      const elapsed = (Date.now() - startTime) / 1000;
+      const pct = totalLines > 0 ? Math.min(100, Math.round((currentLine / totalLines) * 100)) : 100;
+      const estTotal = currentLine > 0 ? (elapsed / currentLine) * totalLines : 0;
+      const progress: StreamProgress = {
+        currentLine,
+        totalLines,
+        percent: pct,
+        elapsedSeconds: elapsed,
+        estimatedSeconds: Math.max(0, estTotal - elapsed),
+        status,
+        currentGcodeLine,
+        activeTool,
+        error,
+      };
+      opts.onProgress?.(progress);
+      return progress;
+    };
+
+    let lineIndex = 0;
+    while (lineIndex < totalLines) {
+      if (this.streamAbortRequested) {
+        this.isStreaming = false;
+        return reportProgress(lineIndex, "aborted", "Job stopped by operator.");
+      }
+
+      // Handle pause / hold
+      while (this.isPaused && !this.streamAbortRequested) {
+        reportProgress(lineIndex, "paused", validLines[lineIndex]?.line ?? "");
+        await new Promise((r) => setTimeout(r, 150));
+      }
+
+      if (this.streamAbortRequested) {
+        this.isStreaming = false;
+        return reportProgress(lineIndex, "aborted", "Job stopped by operator.");
+      }
+
+      const { line, originalIndex } = validLines[lineIndex];
+
+      // Detect tool number changes (e.g. T2 M6 or ; *** Manual tool change to T2 ...)
+      const toolMatch = line.match(/T(\d+)/i);
+      if (toolMatch) {
+        activeTool = parseInt(toolMatch[1], 10);
+      }
+
+      // Manual Tool Change Detection
+      const isManualToolComment = line.startsWith("; *** Manual tool change");
+      const isM6 = /\bM0?6\b/i.test(line);
+
+      if (!opts.hasToolChanger && (isManualToolComment || isM6)) {
+        this.isToolChangePaused = true;
+        const prevPos = { ...this.lastStatus.wpos };
+
+        // Parse tool info from comment or G-code line
+        const diaMatch = line.match(/⌀([\d.]+)mm/i);
+        const diameter = diaMatch ? parseFloat(diaMatch[1]) : undefined;
+
+        opts.onToolChange?.({
+          toolNumber: activeTool,
+          diameter,
+          lineIndex: originalIndex,
+          previousPos: prevPos,
+        });
+
+        reportProgress(lineIndex, "tool_change", line);
+
+        // Wait until operator swaps tool, re-zeros/probes Z, and clicks Resume
+        await new Promise<void>((resolve) => {
+          this.toolChangeResolver = resolve;
+        });
+
+        this.isToolChangePaused = false;
+        this.toolChangeResolver = null;
+
+        // Skip the comment line or M6 since it's already manually handled
+        lineIndex++;
+        continue;
+      }
+
+      // Send G-code command line and await response
+      reportProgress(lineIndex, "streaming", line);
+
+      try {
+        const res = await this.sendCommand(line);
+        if (res.startsWith("error:") || res.startsWith("ALARM:")) {
+          this.isStreaming = false;
+          return reportProgress(lineIndex, "error", line, `Controller ${res}`);
+        }
+      } catch (err: any) {
+        this.isStreaming = false;
+        return reportProgress(lineIndex, "error", line, err.message);
+      }
+
+      lineIndex++;
+    }
+
+    this.isStreaming = false;
+    return reportProgress(totalLines, "completed", "Job completed successfully.");
+  }
+
+  /** Resume from a manual tool change pause after tool swap and Z touch-off. */
+  public resumeToolChange(): void {
+    if (this.toolChangeResolver) {
+      this.toolChangeResolver();
+    }
+  }
+
+  /** Abort the running program stream and reset controller. */
+  public async abortStream(): Promise<void> {
+    this.streamAbortRequested = true;
+    this.isPaused = false;
+    if (this.toolChangeResolver) {
+      this.toolChangeResolver();
+    }
+    await this.reset();
+  }
+}
+
+/** Global singleton instance for the app lifecycle. */
+export const serialEngine = new WebSerialEngine();

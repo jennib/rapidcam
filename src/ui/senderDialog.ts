@@ -7,17 +7,18 @@ import {
 } from "../core/prefs";
 import { testGsenderConnection } from "../io/gsender";
 import { testNcsenderConnection } from "../io/ncsender";
+import { isWebSerialSupported } from "../io/webserial";
 import { GEDITOR_URL } from "../io/geditor";
 import { toast } from "./toast";
 import { registerModal } from "./modal";
 
 /**
- * Where a finished program can go. The first two are machine senders reached at a
- * local address; GEditor is the browser editor/simulator at editor.rcamhub.com —
- * offered here because reviewing the program is the other thing you do with it,
- * and this is where the operator already is when they've finished a job.
+ * Where a finished program can go:
+ * - gSender / ncSender: machine senders reached at a local address;
+ * - WebSerial: direct USB serial machine connection and streaming;
+ * - GEditor: browser editor/simulator at editor.rcamhub.com.
  */
-export type SendTarget = "gSender" | "ncSender" | "GEditor";
+export type SendTarget = "gSender" | "ncSender" | "GEditor" | "WebSerial";
 
 export function showSenderDialog(onSend: (app: SendTarget) => void): void {
   const backdrop = document.createElement("div");
@@ -43,15 +44,26 @@ export function showSenderDialog(onSend: (app: SendTarget) => void): void {
   let unregister: () => void = () => {};
 
   const close = () => {
-    // Only a machine sender is worth remembering as a default: the pref exists to
-    // pick between gSender and ncSender, and GEditor is a review step, not a
-    // destination.
     if (finalApp && finalApp !== "GEditor" && remCb.checked) {
       setSenderApp(finalApp);
     }
     unregister();
     backdrop.remove();
   };
+
+  // Web Serial direct machine card
+  const sCard = createSenderCard({
+    name: "Direct USB / Web Serial",
+    blurb: isWebSerialSupported()
+      ? "Connect directly to your GRBL / FluidNC controller via USB to jog, zero, probe, and stream."
+      : "Web Serial is not supported in this browser (use Chrome or Edge for direct USB).",
+    sendLabel: "Open Controller",
+    onSend: () => {
+      finalApp = "WebSerial";
+      onSend("WebSerial");
+      close();
+    },
+  });
 
   // gSender card
   const gCard = createSenderCard({
@@ -91,8 +103,7 @@ export function showSenderDialog(onSend: (app: SendTarget) => void): void {
     },
   });
 
-  // GEditor card — a hosted web app, so there's no address to configure and
-  // nothing to test: the button either opens a tab or the browser blocks it.
+  // GEditor card
   const eCard = createSenderCard({
     name: "GEditor",
     blurb: `Read, edit and 3D-simulate the program in your browser first (${GEDITOR_URL.replace(/^https?:\/\/|\/$/g, "")}).`,
@@ -104,7 +115,7 @@ export function showSenderDialog(onSend: (app: SendTarget) => void): void {
     },
   });
 
-  body.append(gCard, nCard, eCard);
+  body.append(sCard, gCard, nCard, eCard);
 
   const remRow = document.createElement("label");
   remRow.style.cssText = "display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;";

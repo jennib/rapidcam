@@ -1,0 +1,744 @@
+/**
+ * Direct Machine Control (Web Serial / USB) Modal Dialog.
+ *
+ * Provides a clean interface for USB CNC connection, real-time DRO,
+ * homing, jogging, origin zeroing, touch plate Z-probing, and G-code streaming
+ * with manual tool change & ATC handling.
+ */
+
+import { registerModal } from "./modal";
+import {
+  serialEngine,
+  type MachineStatus,
+  type StreamProgress,
+  type ToolChangeInfo,
+  isWebSerialSupported,
+} from "../io/webserial";
+import {
+  getSerialBaudRate,
+  setSerialBaudRate,
+  getSerialProbeThickness,
+  setSerialProbeThickness,
+  getSerialProbeFeed,
+  getHasToolChanger,
+} from "../core/prefs";
+import { formatLength } from "../core/units";
+import { toast } from "./toast";
+import type { CADDocument } from "../model/document";
+
+export interface SerialControlOptions {
+  doc?: CADDocument;
+  gcode?: string;
+  filename?: string;
+  onClose?: () => void;
+}
+
+const BAUD_RATES = [115200, 250000, 57600, 38400, 19200, 9600];
+const JOG_STEPS_MM = [0.1, 1, 10, 50, 100];
+const JOG_STEPS_IN = [0.001, 0.01, 0.1, 1];
+
+export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
+  const displayUnit = opts.doc?.displayUnit ?? "mm";
+  const isInch = displayUnit === "in";
+  const jogSteps = isInch ? JOG_STEPS_IN : JOG_STEPS_MM;
+  let currentJogStep = jogSteps[1]; // default 1mm or 0.01in
+  const jogFeed = 1000; // mm/min
+
+  const backdrop = document.createElement("div");
+  backdrop.className = "tp-backdrop";
+
+  const dialog = document.createElement("div");
+  dialog.className = "tp-dialog";
+  dialog.style.width = "540px";
+  dialog.style.maxWidth = "calc(100vw - 32px)";
+  dialog.style.maxHeight = "90vh";
+  dialog.style.display = "flex";
+  dialog.style.flexDirection = "column";
+  dialog.addEventListener("click", (e) => e.stopPropagation());
+  backdrop.appendChild(dialog);
+
+  // Header
+  const hdr = document.createElement("div");
+  hdr.className = "tp-dialog-header";
+  hdr.style.display = "flex";
+  hdr.style.justifyContent = "space-between";
+  hdr.style.alignItems = "center";
+
+  const title = document.createElement("h3");
+  title.textContent = "Machine Controller (USB Serial)";
+  title.style.margin = "0";
+
+  const hdrRight = document.createElement("div");
+  hdrRight.style.cssText = "display:flex;align-items:center;gap:10px;";
+
+  const hdrEstopBtn = document.createElement("button");
+  hdrEstopBtn.style.cssText =
+    "background:#d90429;color:#fff;border:1px solid #ef233c;border-radius:4px;font-size:12px;font-weight:800;padding:4px 10px;cursor:pointer;display:flex;align-items:center;gap:4px;box-shadow:0 2px 6px rgba(217,4,41,0.3);";
+  hdrEstopBtn.textContent = "🛑 STOP";
+  hdrEstopBtn.title = "Immediate Emergency Stop / Abort";
+  hdrEstopBtn.addEventListener("click", async () => {
+    await serialEngine.emergencyStop();
+    toast("🛑 Machine Stopped (E-Stop)");
+  });
+
+  const closeBtn = document.createElement("button");
+  closeBtn.className = "tp-dialog-close";
+  closeBtn.textContent = "✕";
+
+  hdrRight.append(hdrEstopBtn, closeBtn);
+  hdr.append(title, hdrRight);
+  dialog.appendChild(hdr);
+
+  // Body container
+  const body = document.createElement("div");
+  body.className = "tp-dialog-body";
+  body.style.cssText = "display:flex;flex-direction:column;gap:14px;overflow-y:auto;padding:16px;";
+  dialog.appendChild(body);
+
+  let unregister: () => void = () => {};
+  let cleanupEngineListeners: () => void = () => {};
+
+  const close = () => {
+    cleanupEngineListeners();
+    unregister();
+    backdrop.remove();
+    opts.onClose?.();
+  };
+  closeBtn.addEventListener("click", close);
+
+  // 1. Connection Bar
+  const connCard = document.createElement("div");
+  connCard.style.cssText =
+    "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:var(--bg-card,#1d1e24);border:1px solid var(--border,#2c2e38);border-radius:6px;";
+
+  const statusBadge = document.createElement("div");
+  statusBadge.style.cssText = "display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;";
+  const statusDot = document.createElement("span");
+  statusDot.style.cssText = "width:8px;height:8px;border-radius:50%;background:#888;";
+  const statusText = document.createElement("span");
+  statusText.textContent = "Disconnected";
+  statusBadge.append(statusDot, statusText);
+
+  const connControls = document.createElement("div");
+  connControls.style.cssText = "display:flex;align-items:center;gap:8px;";
+
+  const baudSelect = document.createElement("select");
+  baudSelect.className = "unit";
+  baudSelect.style.padding = "4px 8px";
+  for (const b of BAUD_RATES) {
+    const o = document.createElement("option");
+    o.value = String(b);
+    o.textContent = `${b} baud`;
+    if (b === getSerialBaudRate()) o.selected = true;
+    baudSelect.appendChild(o);
+  }
+  baudSelect.addEventListener("change", () => {
+    setSerialBaudRate(Number(baudSelect.value));
+  });
+
+  const connectBtn = document.createElement("button");
+  connectBtn.className = "cam-gen-btn";
+  connectBtn.style.padding = "4px 14px";
+  connectBtn.style.margin = "0";
+  connectBtn.textContent = "Connect";
+
+  connControls.append(baudSelect, connectBtn);
+  connCard.append(statusBadge, connControls);
+  body.appendChild(connCard);
+
+  // Check browser support
+  if (!isWebSerialSupported()) {
+    const notice = document.createElement("div");
+    notice.style.cssText =
+      "padding:10px;background:rgba(255,180,0,0.1);border:1px solid rgba(255,180,0,0.3);border-radius:6px;font-size:12px;color:#ffc107;";
+    notice.textContent =
+      "Web Serial is not supported in this browser. Please use Chrome, Edge, or a WebSerial-enabled browser.";
+    body.appendChild(notice);
+    connectBtn.disabled = true;
+  }
+
+  // 2. Machine State & Live DRO Card
+  const droCard = document.createElement("div");
+  droCard.style.cssText =
+    "display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--bg-card,#1d1e24);border:1px solid var(--border,#2c2e38);border-radius:6px;";
+
+  const droHdr = document.createElement("div");
+  droHdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
+
+  const statePill = document.createElement("span");
+  statePill.style.cssText =
+    "padding:2px 8px;border-radius:12px;font-size:11px;font-weight:bold;text-transform:uppercase;background:#333;color:#bbb;";
+  statePill.textContent = "DISCONNECTED";
+
+  const machineBtns = document.createElement("div");
+  machineBtns.style.cssText = "display:flex;gap:6px;";
+
+  const unlockBtn = document.createElement("button");
+  unlockBtn.className = "btn";
+  unlockBtn.style.padding = "2px 8px";
+  unlockBtn.style.fontSize = "11px";
+  unlockBtn.textContent = "Unlock ($X)";
+  unlockBtn.title = "Clear alarm state";
+  unlockBtn.addEventListener("click", async () => {
+    try {
+      await serialEngine.unlock();
+      toast("Sent Unlock ($X)");
+    } catch (e: any) {
+      toast(e.message);
+    }
+  });
+
+  const homeBtn = document.createElement("button");
+  homeBtn.className = "btn";
+  homeBtn.style.padding = "2px 8px";
+  homeBtn.style.fontSize = "11px";
+  homeBtn.textContent = "Home ($H)";
+  homeBtn.title = "Run machine homing cycle";
+  homeBtn.addEventListener("click", async () => {
+    try {
+      toast("Homing machine…");
+      await serialEngine.home();
+      toast("Homing complete.");
+    } catch (e: any) {
+      toast(e.message);
+    }
+  });
+
+  machineBtns.append(unlockBtn, homeBtn);
+  droHdr.append(statePill, machineBtns);
+  droCard.appendChild(droHdr);
+
+  // DRO Numerical Readout Grid
+  const droGrid = document.createElement("div");
+  droGrid.style.cssText = "display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;";
+
+  const createAxisBlock = (axis: "X" | "Y" | "Z") => {
+    const col = document.createElement("div");
+    col.style.cssText =
+      "display:flex;flex-direction:column;align-items:center;padding:8px;background:rgba(0,0,0,0.25);border-radius:4px;";
+
+    const label = document.createElement("div");
+    label.style.cssText = "font-size:11px;font-weight:bold;color:#888;";
+    label.textContent = `${axis} (${displayUnit})`;
+
+    const val = document.createElement("div");
+    val.id = `dro-val-${axis.toLowerCase()}`;
+    val.style.cssText = "font-size:18px;font-weight:bold;font-family:monospace;color:#5aa0ff;margin:4px 0;";
+    val.textContent = "0.000";
+
+    const zeroBtn = document.createElement("button");
+    zeroBtn.className = "btn";
+    zeroBtn.style.cssText = "font-size:10px;padding:2px 6px;width:100%;margin-top:2px;";
+    zeroBtn.textContent = `Zero ${axis}`;
+    zeroBtn.addEventListener("click", async () => {
+      try {
+        await serialEngine.zeroAxis(axis);
+        toast(`Set ${axis} to 0`);
+      } catch (e: any) {
+        toast(e.message);
+      }
+    });
+
+    col.append(label, val, zeroBtn);
+    return { col, val };
+  };
+
+  const xBlock = createAxisBlock("X");
+  const yBlock = createAxisBlock("Y");
+  const zBlock = createAxisBlock("Z");
+  droGrid.append(xBlock.col, yBlock.col, zBlock.col);
+  droCard.appendChild(droGrid);
+
+  // DRO Origin Utilities
+  const droOriginRow = document.createElement("div");
+  droOriginRow.style.cssText = "display:flex;justify-content:space-between;gap:8px;margin-top:4px;";
+
+  const zeroAllBtn = document.createElement("button");
+  zeroAllBtn.className = "btn";
+  zeroAllBtn.style.cssText = "flex:1;font-size:11px;padding:4px 8px;";
+  zeroAllBtn.textContent = "Zero All (X0 Y0 Z0)";
+  zeroAllBtn.addEventListener("click", async () => {
+    try {
+      await serialEngine.zeroAll();
+      toast("Work origin set to (0, 0, 0)");
+    } catch (e: any) {
+      toast(e.message);
+    }
+  });
+
+  const goOriginBtn = document.createElement("button");
+  goOriginBtn.className = "btn";
+  goOriginBtn.style.cssText = "flex:1;font-size:11px;padding:4px 8px;";
+  goOriginBtn.textContent = "Go to X0 Y0";
+  goOriginBtn.addEventListener("click", async () => {
+    try {
+      await serialEngine.goToWorkOrigin();
+      toast("Moved to X0 Y0");
+    } catch (e: any) {
+      toast(e.message);
+    }
+  });
+
+  droOriginRow.append(zeroAllBtn, goOriginBtn);
+  droCard.appendChild(droOriginRow);
+  body.appendChild(droCard);
+
+  // 3. Jog Controls & Z-Probe
+  const jogCard = document.createElement("div");
+  jogCard.style.cssText =
+    "display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--bg-card,#1d1e24);border:1px solid var(--border,#2c2e38);border-radius:6px;";
+
+  const jogHdr = document.createElement("div");
+  jogHdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
+  const jogTitle = document.createElement("div");
+  jogTitle.style.cssText = "font-size:12px;font-weight:bold;color:#bbb;";
+  jogTitle.textContent = "Jog Machine";
+
+  // Step selector
+  const stepRow = document.createElement("div");
+  stepRow.style.cssText = "display:flex;gap:4px;";
+  const stepBtns: HTMLButtonElement[] = [];
+
+  for (const s of jogSteps) {
+    const btn = document.createElement("button");
+    btn.className = "btn";
+    btn.style.cssText = "padding:2px 6px;font-size:11px;";
+    btn.textContent = `${s}${displayUnit}`;
+    if (s === currentJogStep) {
+      btn.classList.add("btn-primary");
+    }
+    btn.addEventListener("click", () => {
+      currentJogStep = s;
+      for (const b of stepBtns) b.classList.remove("btn-primary");
+      btn.classList.add("btn-primary");
+    });
+    stepBtns.push(btn);
+    stepRow.appendChild(btn);
+  }
+
+  jogHdr.append(jogTitle, stepRow);
+  jogCard.appendChild(jogHdr);
+
+  // Jog Buttons Layout (XY pad on left, Z column on right)
+  const jogPadRow = document.createElement("div");
+  jogPadRow.style.cssText = "display:flex;justify-content:space-around;align-items:center;gap:16px;margin:4px 0;";
+
+  // XY Grid
+  const xyGrid = document.createElement("div");
+  xyGrid.style.cssText = "display:grid;grid-template-columns:repeat(3, 46px);gap:5px;";
+
+  const createJogBtn = (label: string, onClick: () => void, isStop = false) => {
+    const b = document.createElement("button");
+    b.className = "btn";
+    if (isStop) {
+      b.style.cssText =
+        "height:38px;font-weight:800;font-size:11px;background:#d90429;color:#fff;border:1px solid #ef233c;border-radius:4px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 6px rgba(217,4,41,0.35);";
+    } else {
+      b.style.cssText =
+        "height:38px;font-weight:bold;font-size:13px;display:flex;align-items:center;justify-content:center;";
+    }
+    b.textContent = label;
+    b.addEventListener("click", onClick);
+    return b;
+  };
+
+  const jogAction = (axis: "X" | "Y" | "Z", dir: 1 | -1) => {
+    const distMm = isInch ? currentJogStep * 25.4 * dir : currentJogStep * dir;
+    void serialEngine.jog(axis, distMm, jogFeed);
+  };
+
+  const emptyCell = () => {
+    const d = document.createElement("div");
+    return d;
+  };
+
+  xyGrid.append(
+    emptyCell(),
+    createJogBtn("Y+", () => jogAction("Y", 1)),
+    emptyCell(),
+    createJogBtn("X-", () => jogAction("X", -1)),
+    createJogBtn("STOP", () => void serialEngine.cancelJog(), true),
+    createJogBtn("X+", () => jogAction("X", 1)),
+    emptyCell(),
+    createJogBtn("Y-", () => jogAction("Y", -1)),
+    emptyCell(),
+  );
+
+  // Z Column
+  const zCol = document.createElement("div");
+  zCol.style.cssText = "display:flex;flex-direction:column;gap:6px;width:72px;";
+  const zUp = createJogBtn("Z+ ▲", () => jogAction("Z", 1));
+  zUp.style.height = "52px";
+  const zDown = createJogBtn("Z- ▼", () => jogAction("Z", -1));
+  zDown.style.height = "52px";
+  zCol.append(zUp, zDown);
+
+  // Probe Z Section
+  const probeSection = document.createElement("div");
+  probeSection.style.cssText =
+    "display:flex;flex-direction:column;gap:6px;flex:1;padding:8px;background:rgba(0,0,0,0.2);border-radius:4px;";
+
+  const probeTitle = document.createElement("div");
+  probeTitle.style.cssText = "font-size:11px;font-weight:bold;color:#888;";
+  probeTitle.textContent = "Touch Plate Z-Probe";
+
+  const probeInputRow = document.createElement("div");
+  probeInputRow.style.cssText = "display:flex;align-items:center;gap:6px;font-size:11px;";
+  const probeThickLab = document.createElement("span");
+  probeThickLab.textContent = `Plate (${displayUnit}):`;
+
+  const probeThickInput = document.createElement("input");
+  probeThickInput.type = "number";
+  probeThickInput.step = isInch ? "0.01" : "0.1";
+  probeThickInput.className = "unit";
+  probeThickInput.style.width = "60px";
+  probeThickInput.style.padding = "2px 4px";
+  const initThickMm = getSerialProbeThickness();
+  probeThickInput.value = isInch ? (initThickMm / 25.4).toFixed(3) : initThickMm.toFixed(1);
+
+  probeThickInput.addEventListener("change", () => {
+    const val = parseFloat(probeThickInput.value);
+    if (!Number.isNaN(val) && val > 0) {
+      setSerialProbeThickness(isInch ? val * 25.4 : val);
+    }
+  });
+
+  probeInputRow.append(probeThickLab, probeThickInput);
+
+  const probeBtn = document.createElement("button");
+  probeBtn.className = "btn btn-primary";
+  probeBtn.style.cssText = "font-size:11px;padding:4px 8px;margin-top:2px;";
+  probeBtn.textContent = "Start Probe Z";
+  probeBtn.addEventListener("click", async () => {
+    const thickMm = isInch ? parseFloat(probeThickInput.value) * 25.4 : parseFloat(probeThickInput.value);
+    if (Number.isNaN(thickMm) || thickMm <= 0) {
+      toast("Invalid touch plate thickness");
+      return;
+    }
+
+    probeBtn.disabled = true;
+    probeBtn.textContent = "Probing…";
+    toast("Probing Z… ensure probe clip is attached!");
+
+    const res = await serialEngine.probeZ(thickMm, 25, getSerialProbeFeed());
+    probeBtn.disabled = false;
+    probeBtn.textContent = "Start Probe Z";
+
+    if (res.ok) {
+      toast(`Z zeroed to plate surface (${formatLength(thickMm, displayUnit)}${displayUnit})`);
+    } else {
+      toast(`Probe error: ${res.error}`);
+    }
+  });
+
+  probeSection.append(probeTitle, probeInputRow, probeBtn);
+
+  jogPadRow.append(xyGrid, zCol, probeSection);
+  jogCard.appendChild(jogPadRow);
+  body.appendChild(jogCard);
+
+  // 4. Tool Change Overlay (Conditionally Displayed)
+  const toolChangeCard = document.createElement("div");
+  toolChangeCard.style.cssText =
+    "display:none;flex-direction:column;gap:8px;padding:12px;background:rgba(255,170,0,0.15);border:1px solid rgba(255,170,0,0.5);border-radius:6px;";
+
+  const tcHdr = document.createElement("div");
+  tcHdr.style.cssText = "font-size:13px;font-weight:bold;color:#ffb703;";
+  tcHdr.textContent = "Tool Change Required";
+
+  const tcDesc = document.createElement("div");
+  tcDesc.style.cssText = "font-size:12px;";
+  tcDesc.textContent = "Please insert new tool and re-zero Z before resuming.";
+
+  const tcResumeBtn = document.createElement("button");
+  tcResumeBtn.className = "cam-gen-btn";
+  tcResumeBtn.style.cssText = "padding:6px 16px;margin-top:4px;";
+  tcResumeBtn.textContent = "Resume Cutting";
+  tcResumeBtn.addEventListener("click", () => {
+    serialEngine.resumeToolChange();
+    toolChangeCard.style.display = "none";
+    toast("Resuming job…");
+  });
+
+  toolChangeCard.append(tcHdr, tcDesc, tcResumeBtn);
+  body.appendChild(toolChangeCard);
+
+  // 5. G-Code Streaming Card
+  const streamCard = document.createElement("div");
+  streamCard.style.cssText =
+    "display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--bg-card,#1d1e24);border:1px solid var(--border,#2c2e38);border-radius:6px;";
+
+  const streamHdr = document.createElement("div");
+  streamHdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
+  const streamTitle = document.createElement("div");
+  streamTitle.style.cssText = "font-size:12px;font-weight:bold;color:#bbb;";
+  streamTitle.textContent = opts.filename ? `Program: ${opts.filename}` : "G-Code Program Streamer";
+
+  const streamStatus = document.createElement("div");
+  streamStatus.style.cssText = "font-size:11px;color:#888;";
+  streamStatus.textContent = "Ready";
+
+  streamHdr.append(streamTitle, streamStatus);
+  streamCard.appendChild(streamHdr);
+
+  // Progress Bar
+  const progTrack = document.createElement("div");
+  progTrack.style.cssText =
+    "width:100%;height:10px;background:rgba(0,0,0,0.4);border-radius:5px;overflow:hidden;border:1px solid var(--border,#2c2e38);";
+  const progFill = document.createElement("div");
+  progFill.style.cssText =
+    "width:0%;height:100%;background:linear-gradient(90deg, #5aa0ff, #00d2ff);transition:width 0.2s;";
+  progTrack.appendChild(progFill);
+  streamCard.appendChild(progTrack);
+
+  // Progress Meta (Lines, Elapsed, Remaining)
+  const progMeta = document.createElement("div");
+  progMeta.style.cssText = "display:flex;justify-content:space-between;font-size:11px;color:#888;";
+  const progLines = document.createElement("span");
+  progLines.textContent = "Lines: 0 / 0 (0%)";
+  const progTime = document.createElement("span");
+  progTime.textContent = "Elapsed: 00:00";
+  progMeta.append(progLines, progTime);
+  streamCard.appendChild(progMeta);
+
+  // Stream Action Buttons (Tiered layout with large Emergency Stop)
+  const streamActions = document.createElement("div");
+  streamActions.style.cssText = "display:flex;flex-direction:column;gap:8px;margin-top:6px;";
+
+  const runRow = document.createElement("div");
+  runRow.style.cssText = "display:flex;gap:8px;";
+
+  const startBtn = document.createElement("button");
+  startBtn.className = "cam-gen-btn";
+  startBtn.style.cssText = "flex:2;height:38px;padding:6px 14px;margin:0;font-size:13px;font-weight:bold;";
+  startBtn.textContent = "▶ Start Cutting";
+  if (!opts.gcode) startBtn.disabled = true;
+
+  const pauseBtn = document.createElement("button");
+  pauseBtn.className = "btn";
+  pauseBtn.style.cssText = "flex:1;height:38px;padding:6px 12px;font-size:13px;font-weight:bold;";
+  pauseBtn.textContent = "⏸ Pause (!)";
+  pauseBtn.disabled = true;
+
+  runRow.append(startBtn, pauseBtn);
+
+  // Large Emergency Stop button
+  const abortBtn = document.createElement("button");
+  abortBtn.style.cssText =
+    "width:100%;height:48px;background:#d90429;color:#ffffff;border:2px solid #ef233c;border-radius:6px;font-size:15px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 12px rgba(217,4,41,0.35);transition:background 0.15s,transform 0.1s;";
+  abortBtn.textContent = "🛑 EMERGENCY STOP / ABORT";
+  abortBtn.title = "Immediately halt machine motion and abort current job";
+  abortBtn.disabled = true;
+
+  abortBtn.addEventListener("mouseenter", () => {
+    if (!abortBtn.disabled) abortBtn.style.background = "#ef233c";
+  });
+  abortBtn.addEventListener("mouseleave", () => {
+    if (!abortBtn.disabled) abortBtn.style.background = "#d90429";
+  });
+
+  streamActions.append(runRow, abortBtn);
+  streamCard.appendChild(streamActions);
+  body.appendChild(streamCard);
+
+  // Streaming Event Handlers
+  let isPausedState = false;
+
+  startBtn.addEventListener("click", async () => {
+    if (!opts.gcode) return;
+    if (!serialEngine.isConnected()) {
+      toast("Please connect to machine first.");
+      return;
+    }
+
+    startBtn.disabled = true;
+    pauseBtn.disabled = false;
+    abortBtn.disabled = false;
+    isPausedState = false;
+    pauseBtn.textContent = "Pause (!)";
+
+    try {
+      await serialEngine.streamProgram(opts.gcode, {
+        hasToolChanger: getHasToolChanger(),
+        onProgress: (p: StreamProgress) => {
+          progFill.style.width = `${p.percent}%`;
+          progLines.textContent = `Line ${p.currentLine} / ${p.totalLines} (${p.percent}%)`;
+          const elMin = Math.floor(p.elapsedSeconds / 60);
+          const elSec = Math.floor(p.elapsedSeconds % 60);
+          progTime.textContent = `Elapsed: ${String(elMin).padStart(2, "0")}:${String(elSec).padStart(2, "0")}`;
+          streamStatus.textContent = p.status.toUpperCase();
+
+          if (p.status === "tool_change") {
+            toolChangeCard.style.display = "flex";
+            tcDesc.textContent = `Insert Tool #${p.activeTool} then click Resume Cutting below.`;
+          }
+        },
+        onToolChange: (info: ToolChangeInfo) => {
+          toolChangeCard.style.display = "flex";
+          const diaLabel = info.diameter
+            ? ` (⌀${formatLength(info.diameter, displayUnit)}${displayUnit})`
+            : "";
+          tcDesc.textContent = `Insert Tool #${info.toolNumber}${diaLabel} then click Resume Cutting below.`;
+        },
+      });
+      toast("Job completed!");
+    } catch (e: any) {
+      toast(`Stream error: ${e.message}`);
+    } finally {
+      startBtn.disabled = false;
+      pauseBtn.disabled = true;
+      abortBtn.disabled = true;
+    }
+  });
+
+  pauseBtn.addEventListener("click", async () => {
+    if (!isPausedState) {
+      await serialEngine.feedHold();
+      isPausedState = true;
+      pauseBtn.textContent = "Resume (~)";
+      toast("Feed hold applied.");
+    } else {
+      await serialEngine.cycleStart();
+      isPausedState = false;
+      pauseBtn.textContent = "Pause (!)";
+      toast("Resumed.");
+    }
+  });
+
+  abortBtn.addEventListener("click", async () => {
+    await serialEngine.emergencyStop();
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+    abortBtn.disabled = !serialEngine.isConnected();
+    toast("🛑 Machine stopped & job aborted.");
+  });
+
+  // 6. Console / Terminal Accordion
+  const logCard = document.createElement("details");
+  logCard.style.cssText =
+    "padding:8px 12px;background:var(--bg-card,#1d1e24);border:1px solid var(--border,#2c2e38);border-radius:6px;font-size:12px;";
+  const logSummary = document.createElement("summary");
+  logSummary.style.cssText = "cursor:pointer;font-weight:bold;color:#888;";
+  logSummary.textContent = "Console / Terminal";
+  logCard.appendChild(logSummary);
+
+  const logBox = document.createElement("div");
+  logBox.style.cssText =
+    "height:80px;overflow-y:auto;background:#101114;border:1px solid #222;border-radius:4px;padding:6px;font-family:monospace;font-size:11px;color:#00ff99;margin-top:6px;";
+  logCard.appendChild(logBox);
+
+  const cmdRow = document.createElement("div");
+  cmdRow.style.cssText = "display:flex;gap:6px;margin-top:6px;";
+  const cmdInput = document.createElement("input");
+  cmdInput.type = "text";
+  cmdInput.placeholder = "Send G-code command (e.g. G0 X10)";
+  cmdInput.className = "unit";
+  cmdInput.style.flex = "1";
+
+  const cmdSend = document.createElement("button");
+  cmdSend.className = "btn";
+  cmdSend.textContent = "Send";
+
+  const sendManualCmd = async () => {
+    const val = cmdInput.value.trim();
+    if (!val) return;
+    cmdInput.value = "";
+    try {
+      const res = await serialEngine.sendCommand(val);
+      logBox.innerHTML += `<div>&gt; ${val} &rarr; ${res}</div>`;
+      logBox.scrollTop = logBox.scrollHeight;
+    } catch (e: any) {
+      logBox.innerHTML += `<div style="color:#ff5555">&gt; ${val} &rarr; ${e.message}</div>`;
+    }
+  };
+
+  cmdSend.addEventListener("click", sendManualCmd);
+  cmdInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") void sendManualCmd();
+  });
+
+  cmdRow.append(cmdInput, cmdSend);
+  logCard.appendChild(cmdRow);
+  body.appendChild(logCard);
+
+  // Engine Event Listeners
+  const updateUIStatus = (s: MachineStatus) => {
+    const isConn = s.state !== "Disconnected";
+    statusDot.style.background = isConn ? "#00ff99" : "#888";
+    statusText.textContent = isConn ? "Connected" : "Disconnected";
+    connectBtn.textContent = isConn ? "Disconnect" : "Connect";
+    connectBtn.className = isConn ? "btn" : "cam-gen-btn";
+    abortBtn.disabled = !isConn;
+    abortBtn.style.opacity = isConn ? "1" : "0.5";
+    abortBtn.style.cursor = isConn ? "pointer" : "not-allowed";
+    hdrEstopBtn.disabled = !isConn;
+    hdrEstopBtn.style.opacity = isConn ? "1" : "0.5";
+    hdrEstopBtn.style.cursor = isConn ? "pointer" : "not-allowed";
+
+    statePill.textContent = s.state.toUpperCase();
+    if (s.state === "Idle") {
+      statePill.style.background = "rgba(0,255,150,0.2)";
+      statePill.style.color = "#00ff99";
+    } else if (s.state === "Run" || s.state === "Jog") {
+      statePill.style.background = "rgba(0,180,255,0.2)";
+      statePill.style.color = "#00d2ff";
+    } else if (s.state === "Hold") {
+      statePill.style.background = "rgba(255,180,0,0.2)";
+      statePill.style.color = "#ffb703";
+    } else if (s.state === "Alarm") {
+      statePill.style.background = "rgba(255,50,50,0.2)";
+      statePill.style.color = "#ff5555";
+    } else {
+      statePill.style.background = "#333";
+      statePill.style.color = "#bbb";
+    }
+
+    const fmt = (v: number) => (isInch ? (v / 25.4).toFixed(3) : v.toFixed(3));
+    xBlock.val.textContent = fmt(s.wpos.x);
+    yBlock.val.textContent = fmt(s.wpos.y);
+    zBlock.val.textContent = fmt(s.wpos.z);
+  };
+
+  const offStatus = serialEngine.onStatus(updateUIStatus);
+  const offLog = serialEngine.onLog((line: string, dir: "in" | "out") => {
+    const el = document.createElement("div");
+    el.style.color = dir === "out" ? "#5aa0ff" : "#00ff99";
+    el.textContent = `${dir === "out" ? ">" : "<"} ${line}`;
+    logBox.appendChild(el);
+    if (logBox.children.length > 50) logBox.firstChild?.remove();
+    logBox.scrollTop = logBox.scrollHeight;
+  });
+
+  cleanupEngineListeners = () => {
+    offStatus();
+    offLog();
+  };
+
+  // Connect Button Action
+  connectBtn.addEventListener("click", async () => {
+    if (serialEngine.isConnected()) {
+      await serialEngine.disconnect();
+      toast("Disconnected from machine.");
+    } else {
+      try {
+        connectBtn.disabled = true;
+        connectBtn.textContent = "Connecting…";
+        const ok = await serialEngine.connect(getSerialBaudRate());
+        if (ok) {
+          toast("Connected to machine over USB serial!");
+        }
+      } catch (err: any) {
+        toast(`Connection failed: ${err.message}`);
+      } finally {
+        connectBtn.disabled = false;
+        updateUIStatus(serialEngine.getStatus());
+      }
+    }
+  });
+
+  // Initial State Render
+  updateUIStatus(serialEngine.getStatus());
+
+  document.body.appendChild(backdrop);
+  unregister = registerModal(backdrop, close);
+}

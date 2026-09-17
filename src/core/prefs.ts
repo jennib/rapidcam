@@ -30,10 +30,18 @@ const ROTARY_AXIS_WORD_KEY = StorageKeys.rotaryAxisWord;
 const ARC_TOLERANCE_KEY = StorageKeys.rotaryArcTolerance;
 const BED_KEY = StorageKeys.machineBed;
 const THUMBNAILS_KEY = StorageKeys.gcodeEmbedThumbnails;
+const SERIAL_BAUD_KEY = StorageKeys.serialBaudRate;
+const SERIAL_PROBE_THICKNESS_KEY = StorageKeys.serialProbeThickness;
+const SERIAL_PROBE_FEED_KEY = StorageKeys.serialProbeFeed;
+const SERIAL_PROBE_MAX_DIST_KEY = StorageKeys.serialProbeMaxDistance;
 
 /** Fallbacks when the profile has never been configured on this computer. */
 export const DEFAULT_POST_MILL = "linuxcnc";
 export const DEFAULT_POST_LASER = "grbl-dynamic";
+export const DEFAULT_SERIAL_BAUD = 115200;
+export const DEFAULT_PROBE_THICKNESS = 15.0; // mm
+export const DEFAULT_PROBE_FEED = 100; // mm/min
+export const DEFAULT_PROBE_MAX_DIST = 25; // mm
 /** Chord tolerance (mm) for flattening arcs into a rotary wrap. */
 export const DEFAULT_ARC_TOLERANCE = 0.1;
 
@@ -124,7 +132,7 @@ export const DEFAULT_GSENDER_URL = "http://localhost:8000";
 /** Where ncSender listens for G-code uploads. */
 export const DEFAULT_NCSENDER_URL = "http://localhost:8090";
 
-export type SenderApp = "gSender" | "ncSender" | "ask";
+export type SenderApp = "gSender" | "ncSender" | "WebSerial" | "ask";
 
 export interface CustomGcode {
   /** Lines injected once near the top of the program (after G21/G90/G17). */
@@ -205,12 +213,100 @@ export function setNcsenderUrl(url: string): void {
   }
 }
 
+export function getSerialBaudRate(): number {
+  try {
+    const raw = localStorage.getItem(SERIAL_BAUD_KEY);
+    const n = Number(raw);
+    return n > 0 ? n : DEFAULT_SERIAL_BAUD;
+  } catch {
+    return DEFAULT_SERIAL_BAUD;
+  }
+}
+
+export function setSerialBaudRate(baud: number): void {
+  try {
+    if (baud && baud !== DEFAULT_SERIAL_BAUD) {
+      localStorage.setItem(SERIAL_BAUD_KEY, String(baud));
+    } else {
+      localStorage.removeItem(SERIAL_BAUD_KEY);
+    }
+  } catch {
+    /* private mode / storage disabled */
+  }
+}
+
+export function getSerialProbeThickness(): number {
+  try {
+    const raw = localStorage.getItem(SERIAL_PROBE_THICKNESS_KEY);
+    const n = Number(raw);
+    return n > 0 ? n : DEFAULT_PROBE_THICKNESS;
+  } catch {
+    return DEFAULT_PROBE_THICKNESS;
+  }
+}
+
+export function setSerialProbeThickness(thicknessMm: number): void {
+  try {
+    if (thicknessMm > 0 && thicknessMm !== DEFAULT_PROBE_THICKNESS) {
+      localStorage.setItem(SERIAL_PROBE_THICKNESS_KEY, String(thicknessMm));
+    } else {
+      localStorage.removeItem(SERIAL_PROBE_THICKNESS_KEY);
+    }
+  } catch {
+    /* private mode / storage disabled */
+  }
+}
+
+export function getSerialProbeFeed(): number {
+  try {
+    const raw = localStorage.getItem(SERIAL_PROBE_FEED_KEY);
+    const n = Number(raw);
+    return n > 0 ? n : DEFAULT_PROBE_FEED;
+  } catch {
+    return DEFAULT_PROBE_FEED;
+  }
+}
+
+export function setSerialProbeFeed(feedMmMin: number): void {
+  try {
+    if (feedMmMin > 0 && feedMmMin !== DEFAULT_PROBE_FEED) {
+      localStorage.setItem(SERIAL_PROBE_FEED_KEY, String(feedMmMin));
+    } else {
+      localStorage.removeItem(SERIAL_PROBE_FEED_KEY);
+    }
+  } catch {
+    /* private mode / storage disabled */
+  }
+}
+
+export function getSerialProbeMaxDistance(): number {
+  try {
+    const raw = localStorage.getItem(SERIAL_PROBE_MAX_DIST_KEY);
+    const n = Number(raw);
+    return n > 0 ? n : DEFAULT_PROBE_MAX_DIST;
+  } catch {
+    return DEFAULT_PROBE_MAX_DIST;
+  }
+}
+
+export function setSerialProbeMaxDistance(maxDistMm: number): void {
+  try {
+    if (maxDistMm > 0 && maxDistMm !== DEFAULT_PROBE_MAX_DIST) {
+      localStorage.setItem(SERIAL_PROBE_MAX_DIST_KEY, String(maxDistMm));
+    } else {
+      localStorage.removeItem(SERIAL_PROBE_MAX_DIST_KEY);
+    }
+  } catch {
+    /* private mode / storage disabled */
+  }
+}
+
 export function getSenderApp(): SenderApp {
   try {
     // Validate rather than blindly cast: localStorage is external input and could
     // hold a stale/garbage value from an older build. Anything unrecognized → "ask".
     const raw = localStorage.getItem(SENDER_APP_KEY);
-    return raw === "gSender" || raw === "ncSender" ? raw : "ask";
+    return raw === "gSender" || raw === "ncSender" || raw === "WebSerial" ? raw : "ask";
   } catch {
     return "ask";
   }

@@ -78,7 +78,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         callout: {
           type: "tip",
           title: "Core Workflow at a Glance",
-          text: "1. Draft 2D Vector Geometry → 2. Apply Geometric Constraints & Driving Dimensions → 3. Assign CAM Toolpaths (Profile, Pocket, Drill, V-Carve, Laser) → 4. Preview & 3D Simulate → 5. Export the G-Code, or send it to gSender, ncSender or GEditor.",
+          text: "1. Draft 2D Vector Geometry → 2. Apply Geometric Constraints & Driving Dimensions → 3. Assign CAM Toolpaths (Profile, Pocket, Drill, V-Carve, Laser) → 4. Preview & 3D Simulate → 5. Export the G-Code, connect directly over USB / Web Serial, or send to gSender, ncSender or GEditor.",
         },
       },
       {
@@ -905,6 +905,18 @@ export const HELP_TOPICS: HelpTopic[] = [
           title: "Flat mill jobs for now",
           text: "The animated replay currently covers flat mill jobs; a rotary job is skipped with a notice.",
         },
+      },
+      {
+        heading: "Direct Machine USB Control (Web Serial)",
+        body: "Connect your computer directly to your CNC machine or laser controller (GRBL, FluidNC, Marlin) using a USB cable and the Web Serial API. No intermediate sender software is required.",
+        tips: [
+          "Live Machine DRO: Real-time Work Position (WPos) and Machine Position (MPos) readout, feed rate, and spindle speed.",
+          "Homing & Axis Zeroing: One-click homing ($H), alarm unlock ($X), and individual or global axis zeroing (G10 L20 P1).",
+          "Jog Controls: Precise directional jogging with configurable step sizes (0.1mm to 100mm) and speed settings.",
+          "Touch Plate Z-Probing: Automated G38.2 probe cycle with custom plate thickness for rapid surface zeroing.",
+          "Tool Change Handling: Automated pause and guidance for manual bit changes, with full support for hardware ATCs.",
+          "G-Code Streaming: Ping-pong transmission with real-time Feed Hold (!), Resume (~), and Abort soft-reset (Ctrl+X).",
+        ],
       },
     ],
   },

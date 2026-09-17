@@ -43,6 +43,7 @@ import { stockFootprint } from "../../model/document";
 import { TextEntity } from "../../model/entities";
 import { busyOff, busyOn, nextPaint } from "../busy";
 import { openExportPreview } from "../exportPreviewDialog";
+import { showSerialControlDialog } from "../serialControlDialog";
 import { choiceDialog, confirmDialog } from "../modal";
 import { type SendTarget, showSenderDialog } from "../senderDialog";
 import { maybeShowSharePrompt } from "../sharePrompt";
@@ -418,15 +419,17 @@ export class CamExportService {
         return sendToNcsender(getNcsenderUrl(), name, gcode);
       case "GEditor":
         return openInGeditor(name, gcode);
+      case "WebSerial":
+        showSerialControlDialog({ doc: this.doc, gcode, filename: name });
+        return Promise.resolve({ ok: true });
     }
   }
 
   /**
-   * "open" / "send" — GEditor is a tab you open, not a machine you send to, and
-   * the wording either side of that follows it around the messages below.
+   * "open" / "send" — GEditor and WebSerial are interfaces you open, not servers you POST to.
    */
   private sendVerb(app: SendTarget): string {
-    return app === "GEditor" ? "open" : "send";
+    return app === "GEditor" || app === "WebSerial" ? "open" : "send";
   }
 
   private async doSendToMachine(app: SendTarget): Promise<void> {
@@ -453,7 +456,11 @@ export class CamExportService {
     gcode = await this.thumbnailed(gcode);
     if (!(await this.preflight(gcode))) return;
 
-    toast(app === "GEditor" ? "Opening GEditor…" : `Sending to ${app}…`);
+    if (app === "WebSerial") {
+      toast("Opening Machine Controller…");
+    } else {
+      toast(app === "GEditor" ? "Opening GEditor…" : `Sending to ${app}…`);
+    }
     // One name for both the send and any fallback download below.
     const jobName = this.exportName(isRotary ? "all-rotary" : "all");
 
@@ -467,6 +474,9 @@ export class CamExportService {
     });
 
     if (res.ok) {
+      if (app === "WebSerial") {
+        return;
+      }
       if (app === "GEditor") {
         // No share prompt here: focus has just moved to the editor tab, so a
         // prompt in the tab behind it would only be found by accident.

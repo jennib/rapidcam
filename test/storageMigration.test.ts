@@ -55,6 +55,11 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // Which toolpath-dialog sections show their advanced rows. New surface (the
   // per-section disclosure), new key, no predecessor.
   "toolpathOpenSections",
+  // Direct Web Serial machine connection & touch plate Z-probing settings.
+  "serialBaudRate",
+  "serialProbeThickness",
+  "serialProbeFeed",
+  "serialProbeMaxDistance",
 ]);
 
 describe("the migration table covers the registry", () => {

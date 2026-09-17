@@ -114,8 +114,16 @@ export const StorageKeys = {
   gsenderUrl: "rcam:gsender:url",
   /** ncSender base URL for the "Send to ncSender" handoff (e.g. http://localhost:8090). */
   ncsenderUrl: "rcam:ncsender:url",
-  /** Chosen sender app for the export handoff ("gSender" | "ncSender" | "ask"). */
+  /** Chosen sender app for the export handoff ("gSender" | "ncSender" | "WebSerial" | "ask"). */
   senderApp: "rcam:sender-app",
+  /** Baud rate for direct Web Serial / USB machine connection (default 115200). */
+  serialBaudRate: "rcam:serial:baud-rate",
+  /** Touch plate thickness (mm) for Z probing via Web Serial. */
+  serialProbeThickness: "rcam:serial:probe-thickness",
+  /** Probe feed rate (mm/min) for G38.2 probing. */
+  serialProbeFeed: "rcam:serial:probe-feed",
+  /** Maximum travel distance (mm) for Z probing before timing out. */
+  serialProbeMaxDistance: "rcam:serial:probe-max-dist",
   /** Tile size and overlap for the stitch (tiled-output) dialog. Lived as a bare
    *  literal in `stitchDialog.ts` until the rename swept it in here. */
   stitchSettings: "rcam:stitch:settings",
