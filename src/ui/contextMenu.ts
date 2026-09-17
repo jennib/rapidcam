@@ -50,7 +50,7 @@ export class ContextMenu {
 
   show(clientX: number, clientY: number, entries: ContextMenuEntry[]): void {
     this.closeSubmenus();
-    this.renderEntries(this.el, entries);
+    this.renderEntries(this.el, entries, 0);
 
     // Render off-screen to measure, then clamp within the viewport.
     this.el.style.left = "0px";
@@ -71,14 +71,14 @@ export class ContextMenu {
     this.isOpen = false;
   }
 
-  private closeSubmenus(): void {
-    for (const sub of this.submenus) {
-      sub.remove();
+  private closeSubmenus(fromLevel: number = 0): void {
+    while (this.submenus.length > fromLevel) {
+      const sub = this.submenus.pop();
+      if (sub) sub.remove();
     }
-    this.submenus = [];
   }
 
-  private renderEntries(container: HTMLElement, entries: ContextMenuEntry[]): void {
+  private renderEntries(container: HTMLElement, entries: ContextMenuEntry[], level = 0): void {
     container.innerHTML = "";
     let itemCount = 0;
     let lastWasSep = true; // suppress a leading separator
@@ -90,7 +90,7 @@ export class ContextMenu {
         container.appendChild(div);
         lastWasSep = true;
       } else {
-        this.renderItem(container, entry);
+        this.renderItem(container, entry, level);
         itemCount++;
         lastWasSep = false;
       }
@@ -101,7 +101,7 @@ export class ContextMenu {
     if (last?.classList.contains("fmenu-sep")) last.remove();
   }
 
-  private renderItem(container: HTMLElement, it: ContextMenuItem): void {
+  private renderItem(container: HTMLElement, it: ContextMenuItem, level: number): void {
     const enabled = it.enabled !== false;
     const hasChildren = Boolean(it.children && it.children.length > 0);
     const div = document.createElement("div");
@@ -140,12 +140,12 @@ export class ContextMenu {
       let mySubmenu: HTMLElement | null = null;
       const openSubmenu = () => {
         if (mySubmenu?.isConnected) return;
-        this.closeSubmenus();
+        this.closeSubmenus(level);
 
         mySubmenu = document.createElement("div");
         mySubmenu.className = "fmenu-dropdown ctxmenu ctxmenu-sub";
         mySubmenu.addEventListener("contextmenu", (e) => e.preventDefault());
-        this.renderEntries(mySubmenu, it.children!);
+        this.renderEntries(mySubmenu, it.children!, level + 1);
         document.body.appendChild(mySubmenu);
         this.submenus.push(mySubmenu);
 
@@ -169,7 +169,7 @@ export class ContextMenu {
       });
     } else if (enabled) {
       div.addEventListener("pointerenter", () => {
-        this.closeSubmenus();
+        this.closeSubmenus(level);
       });
       div.addEventListener("click", () => {
         this.close();
