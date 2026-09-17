@@ -1,10 +1,5 @@
 import { getRecents, type RecentEntry } from "../io/fileio";
-import {
-  getExamples,
-  getExampleKind,
-  type ExampleEntry,
-  type ExampleKindInfo,
-} from "../io/examples";
+import { getExamples, type ExampleEntry } from "../io/examples";
 import { renderThumbnailSvg } from "./entityThumbnail";
 import { getDraftMeta } from "../io/draftStore";
 import { registerModal } from "./modal";
@@ -334,15 +329,13 @@ export function showWelcomeScreen(
     let selectedProcess: ProcessFilter = "all";
     let selectedStock: StockFilter = "all";
 
-    const cardItems: { card: HTMLElement; kind: ExampleKindInfo }[] = [];
-    const processButtons: HTMLButtonElement[] = [];
-    const stockButtons: HTMLButtonElement[] = [];
+    const cardItems: { card: HTMLElement; entry: ExampleEntry }[] = [];
 
     const applyFilter = () => {
       let visibleCount = 0;
       for (const item of cardItems) {
-        const matchProcess = selectedProcess === "all" || item.kind.process === selectedProcess;
-        const matchStock = selectedStock === "all" || item.kind.stock === selectedStock;
+        const matchProcess = selectedProcess === "all" || item.entry.kind.process === selectedProcess;
+        const matchStock = selectedStock === "all" || item.entry.kind.stock === selectedStock;
         const visible = matchProcess && matchStock;
         item.card.style.display = visible ? "" : "none";
         if (visible) visibleCount++;
@@ -352,77 +345,70 @@ export function showWelcomeScreen(
       }
     };
 
-    // Process filter group: All | CNC | Laser
-    const processGroup = document.createElement("div");
-    processGroup.className = "welcome-filter-group";
-    processGroup.setAttribute("role", "group");
-    processGroup.setAttribute("aria-label", "Filter by process");
+    const createFilterGroup = <T extends string>(
+      label: string,
+      filterType: string,
+      defs: { key: T; label: string }[],
+      onSelect: (val: T) => void,
+    ) => {
+      const group = document.createElement("div");
+      group.className = "welcome-filter-group";
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", `Filter by ${filterType}`);
 
-    const processLabel = document.createElement("span");
-    processLabel.className = "welcome-filter-label";
-    processLabel.textContent = "Process:";
-    processGroup.appendChild(processLabel);
+      const span = document.createElement("span");
+      span.className = "welcome-filter-label";
+      span.textContent = label;
+      group.appendChild(span);
 
-    const processDefs: { key: ProcessFilter; label: string }[] = [
-      { key: "all", label: "All" },
-      { key: "cnc", label: "CNC" },
-      { key: "laser", label: "Laser" },
-    ];
+      const buttons: HTMLButtonElement[] = [];
+      for (const def of defs) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "welcome-filter-btn";
+        if (def.key === "all") btn.classList.add("welcome-filter-btn--active");
+        btn.dataset.filterType = filterType;
+        btn.dataset.value = def.key;
+        btn.textContent = def.label;
+        btn.addEventListener("click", () => {
+          for (const b of buttons) {
+            b.classList.toggle("welcome-filter-btn--active", b.dataset.value === def.key);
+          }
+          onSelect(def.key);
+        });
+        buttons.push(btn);
+        group.appendChild(btn);
+      }
+      return group;
+    };
 
-    for (const def of processDefs) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "welcome-filter-btn";
-      if (def.key === "all") btn.classList.add("welcome-filter-btn--active");
-      btn.dataset.filterType = "process";
-      btn.dataset.value = def.key;
-      btn.textContent = def.label;
-      btn.addEventListener("click", () => {
-        selectedProcess = def.key;
-        for (const b of processButtons) {
-          b.classList.toggle("welcome-filter-btn--active", b.dataset.value === def.key);
-        }
+    const processGroup = createFilterGroup(
+      "Process:",
+      "process",
+      [
+        { key: "all", label: "All" },
+        { key: "cnc", label: "CNC" },
+        { key: "laser", label: "Laser" },
+      ],
+      (val) => {
+        selectedProcess = val;
         applyFilter();
-      });
-      processButtons.push(btn);
-      processGroup.appendChild(btn);
-    }
+      },
+    );
 
-    // Stock filter group: All | Flat | Rotary
-    const stockGroup = document.createElement("div");
-    stockGroup.className = "welcome-filter-group";
-    stockGroup.setAttribute("role", "group");
-    stockGroup.setAttribute("aria-label", "Filter by stock");
-
-    const stockLabel = document.createElement("span");
-    stockLabel.className = "welcome-filter-label";
-    stockLabel.textContent = "Stock:";
-    stockGroup.appendChild(stockLabel);
-
-    const stockDefs: { key: StockFilter; label: string }[] = [
-      { key: "all", label: "All" },
-      { key: "flat", label: "Flat" },
-      { key: "rotary", label: "Rotary" },
-    ];
-
-    for (const def of stockDefs) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "welcome-filter-btn";
-      if (def.key === "all") btn.classList.add("welcome-filter-btn--active");
-      btn.dataset.filterType = "stock";
-      btn.dataset.value = def.key;
-      btn.textContent = def.label;
-      btn.addEventListener("click", () => {
-        selectedStock = def.key;
-        for (const b of stockButtons) {
-          b.classList.toggle("welcome-filter-btn--active", b.dataset.value === def.key);
-        }
+    const stockGroup = createFilterGroup(
+      "Stock:",
+      "stock",
+      [
+        { key: "all", label: "All" },
+        { key: "flat", label: "Flat" },
+        { key: "rotary", label: "Rotary" },
+      ],
+      (val) => {
+        selectedStock = val;
         applyFilter();
-      });
-      stockButtons.push(btn);
-      stockGroup.appendChild(btn);
-    }
+      },
+    );
 
     filterContainer.appendChild(processGroup);
     filterContainer.appendChild(stockGroup);
@@ -438,14 +424,14 @@ export function showWelcomeScreen(
     emptyNotice.style.gridColumn = "1 / -1";
     emptyNotice.textContent = "No examples match the selected filters.";
     exContainer.appendChild(emptyNotice);
+
     for (const ex of examples) {
-      const kindInfo = getExampleKind(ex.file);
       const card = document.createElement("div");
       card.className = "welcome-example-card";
       if (ex.featured) card.classList.add("welcome-example-card--featured");
-      card.dataset.process = kindInfo.process;
-      card.dataset.stock = kindInfo.stock;
-      card.dataset.machineKind = kindInfo.machineKind;
+      card.dataset.process = ex.kind.process;
+      card.dataset.stock = ex.kind.stock;
+      card.dataset.machineKind = ex.kind.machineKind;
 
       // Geometry preview — drops a first-time user straight into "I could make that".
       const thumb = document.createElement("div");
@@ -455,8 +441,8 @@ export function showWelcomeScreen(
 
       // Machine & stock kind badge
       const kindBadge = document.createElement("span");
-      kindBadge.className = `welcome-example-kind-badge ${kindInfo.badgeClass}`;
-      kindBadge.textContent = kindInfo.label;
+      kindBadge.className = `welcome-example-kind-badge ${ex.kind.badgeClass}`;
+      kindBadge.textContent = ex.kind.label;
       thumb.appendChild(kindBadge);
 
       if (ex.featured) {
@@ -503,7 +489,7 @@ export function showWelcomeScreen(
 
       makeFocusable(card);
       exContainer.appendChild(card);
-      cardItems.push({ card, kind: kindInfo });
+      cardItems.push({ card, entry: ex });
     }
     rightCol.appendChild(exContainer);
   }

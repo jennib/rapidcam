@@ -12,54 +12,56 @@ export interface ExampleKindInfo {
   stock: ExampleStock;
   /** Concise badge label for cards, e.g. "Flat CNC", "Rotary CNC", "Flat Laser", "Rotary Laser" */
   label: string;
-  /** Short machine label: "CNC" or "Laser" */
-  processLabel: string;
-  /** Short stock label: "Flat" or "Rotary" */
-  stockLabel: string;
   /** CSS class modifier for badge styling */
   badgeClass: string;
 }
 
+const KIND_METADATA: Record<
+  MachineKind,
+  { process: ExampleProcess; stock: ExampleStock; label: string; badgeClass: string }
+> = {
+  mill: {
+    process: "cnc",
+    stock: "flat",
+    label: "Flat CNC",
+    badgeClass: "welcome-badge--cnc-flat",
+  },
+  "mill-rotary": {
+    process: "cnc",
+    stock: "rotary",
+    label: "Rotary CNC",
+    badgeClass: "welcome-badge--cnc-rotary",
+  },
+  laser: {
+    process: "laser",
+    stock: "flat",
+    label: "Flat Laser",
+    badgeClass: "welcome-badge--laser-flat",
+  },
+  "laser-rotary": {
+    process: "laser",
+    stock: "rotary",
+    label: "Rotary Laser",
+    badgeClass: "welcome-badge--laser-rotary",
+  },
+};
+
 export function getExampleKind(file: RcamFile): ExampleKindInfo {
-  const machineKind: MachineKind = file.machineKind ?? "mill";
-  const laser = isLaser(machineKind);
-  const rotary = isRotary(machineKind);
-  const process: ExampleProcess = laser ? "laser" : "cnc";
-  const stock: ExampleStock = rotary ? "rotary" : "flat";
-
-  let label: string;
-  let badgeClass: string;
-
-  if (laser && rotary) {
-    label = "Rotary Laser";
-    badgeClass = "welcome-badge--laser-rotary";
-  } else if (laser) {
-    label = "Flat Laser";
-    badgeClass = "welcome-badge--laser-flat";
-  } else if (rotary) {
-    label = "Rotary CNC";
-    badgeClass = "welcome-badge--cnc-rotary";
-  } else {
-    label = "Flat CNC";
-    badgeClass = "welcome-badge--cnc-flat";
-  }
-
+  const rawKind = file.machineKind as MachineKind | undefined;
+  const machineKind: MachineKind = rawKind && rawKind in KIND_METADATA ? rawKind : "mill";
+  const meta = KIND_METADATA[machineKind] ?? KIND_METADATA.mill;
   return {
     machineKind,
-    isLaser: laser,
-    isRotary: rotary,
-    process,
-    stock,
-    label,
-    processLabel: laser ? "Laser" : "CNC",
-    stockLabel: rotary ? "Rotary" : "Flat",
-    badgeClass,
+    isLaser: isLaser(machineKind),
+    isRotary: isRotary(machineKind),
+    ...meta,
   };
 }
 
 export interface ExampleEntry {
   name: string;
   file: RcamFile;
+  kind: ExampleKindInfo;
   /** One-line blurb shown on the welcome screen's example cards. */
   description?: string;
   /** Marked card is promoted to a full-width "Featured" slot. */
@@ -176,6 +178,7 @@ export function getExamples(): ExampleEntry[] {
         entry: {
           name: file.name || fallback,
           file,
+          kind: getExampleKind(file),
           description: DESCRIPTIONS[base],
           featured: base === FEATURED_FILE,
         },
