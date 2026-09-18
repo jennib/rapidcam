@@ -6,6 +6,7 @@ import { EditMenu } from "./editMenu";
 import { InsertMenu, type InsertMenuCallbacks } from "./insertMenu";
 import { ViewMenu, type ViewMenuCallbacks } from "./viewMenu";
 import { HelpMenu } from "./helpMenu";
+import { hubOrigin } from "../io/rcamhub";
 
 export interface TopBarCallbacks {
   onUndo: () => void;
@@ -77,6 +78,19 @@ export class TopBar {
 
     const spacer = el("div", "topbar-spacer");
     this.host.appendChild(spacer);
+
+    // A way to the hub, mirroring the "Open the app →" link rcamhub carries in
+    // the other direction. An anchor rather than a button so middle-click and
+    // ctrl-click do what people expect of a link, and a new tab so nobody loses
+    // an unsaved drawing by following it.
+    const hubLink = document.createElement("a");
+    hubLink.className = "btn";
+    hubLink.href = hubOrigin();
+    hubLink.target = "_blank";
+    hubLink.rel = "noopener";
+    hubLink.textContent = "rcamhub ↗";
+    hubLink.title = "Browse and publish designs on rcamhub.com";
+    this.host.appendChild(hubLink);
 
     const fullscreenBtn = button("", () => {
       if (!document.fullscreenElement) {

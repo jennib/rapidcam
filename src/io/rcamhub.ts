@@ -29,6 +29,11 @@ import { normalizeRcam, type RcamFile } from "./fileio";
 const HUB_ORIGIN: string =
   (import.meta.env?.VITE_RCAMHUB_ORIGIN as string | undefined) ?? "https://rcamhub.com";
 
+/** The hub's origin, for linking to it from the app. */
+export function hubOrigin(): string {
+  return HUB_ORIGIN;
+}
+
 /** `username/slug`, as it appears in a hub URL. */
 export interface HubRef {
   username: string;
