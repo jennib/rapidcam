@@ -41,6 +41,7 @@ import { dist, type Vec2 } from "./core/vec2";
 import { findFeatureForEntities, GENERATORS, noteFeatureTranslation } from "./generators/index";
 import { SnapEngine, type SnapResult } from "./input/snapping";
 import { ProjectManager } from "./io/projectManager";
+import { consumeHubLink } from "./io/hubLink";
 import { consumeSharedDesign } from "./io/shareLink";
 import type { Geo } from "./model/constraints";
 import {
@@ -587,6 +588,17 @@ export class App {
       this.project.loadDocument(shared.file, shared.name);
       return;
     }
+
+    // A design published on rcamhub, opened by reference rather than by having
+    // the whole document in the URL. Checked after the share link because a
+    // share link is self-contained and cannot fail on the network.
+    const fromHub = await consumeHubLink();
+    if (fromHub) {
+      track("hub_design_opened");
+      this.project.loadDocument(fromHub.file, fromHub.name);
+      return;
+    }
+
     this.openStartScreen();
   }
 
