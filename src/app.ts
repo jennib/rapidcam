@@ -405,6 +405,23 @@ export class App {
         onShareLink: () => {
           void this.project.copyShareLink();
         },
+        onSaveToHub: () => {
+          // Lazy-loaded for the same reason the AI assistant is: a dialog nobody
+          // opens should not sit in the initial bundle.
+          void (async () => {
+            const { showHubSaveDialog } = await import("./ui/hubSaveDialog");
+            const { serializeDoc } = await import("./io/fileio");
+            track("hub_save_opened");
+            // Same pair copyShareLink() uses: the document plus the name the
+            // project is tracking, which is what serializeDoc writes as the
+            // design's name.
+            const file = serializeDoc(this.doc, this.project.currentFileName);
+            showHubSaveDialog({
+              file,
+              suggestedTitle: file.name || this.project.currentFileName || "",
+            });
+          })();
+        },
         onOpenRecent: (e) => this.project.fileOpenRecent(e),
         onOpenExample: (e) => this.project.loadExample(e),
         onAiAssistant: async () => {

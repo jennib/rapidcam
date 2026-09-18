@@ -15,6 +15,7 @@ export interface FileMenuCallbacks {
   onSaveAs: () => void;
   onCopyFile: () => void;
   onShareLink: () => void;
+  onSaveToHub: () => void;
   onOpenRecent: (entry: RecentEntry) => void;
   onOpenExample: (entry: ExampleEntry) => void;
   onAiAssistant: () => void;
@@ -112,6 +113,10 @@ export class FileMenu {
     this.item("Copy Share Link", "", () => {
       this.close();
       this.cb.onShareLink();
+    });
+    this.item("Save to rcamhub…", "", () => {
+      this.close();
+      this.cb.onSaveToHub();
     });
     this.sep();
     this.item("AI Assistant…", "", () => {

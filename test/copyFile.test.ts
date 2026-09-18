@@ -61,6 +61,7 @@ describe("Copy File to Clipboard feature", () => {
         called = true;
       },
       onShareLink: () => {},
+    onSaveToHub: () => {},
       onOpenRecent: () => {},
       onOpenExample: () => {},
       onAiAssistant: () => {},

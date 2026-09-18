@@ -1,0 +1,267 @@
+import { registerModal } from "./modal";
+import {
+  hubIdentity,
+  hubSignInUrl,
+  hubVocabularies,
+  saveToHub,
+  type HubVocabularies,
+} from "../io/rcamhub";
+import type { RcamFile } from "../io/fileio";
+
+/**
+ * Save the open design to a rcamhub account.
+ *
+ * Everything the hub needs is asked for here, but the hub decides: the document
+ * is validated and the thumbnail rendered on its side, so this dialog cannot
+ * put anything into the gallery that the hub would not accept from its own
+ * publish form.
+ *
+ * Saves as a DRAFT unless the box is ticked. Reaching for Save inside an editor
+ * is not obviously a decision to publish something publicly under a licence, and
+ * the difference deserves a deliberate click rather than a default.
+ */
+export function showHubSaveDialog(opts: {
+  file: RcamFile;
+  suggestedTitle: string;
+}): void {
+  const backdrop = document.createElement("div");
+  backdrop.className = "welcome-backdrop";
+  backdrop.style.zIndex = "9999";
+  let unregister: () => void = () => {};
+  const close = () => {
+    unregister();
+    backdrop.remove();
+  };
+
+  const card = document.createElement("div");
+  card.className = "feedback-dialog";
+
+  const closeBtn = document.createElement("button");
+  closeBtn.className = "about-close";
+  closeBtn.textContent = "✕";
+  closeBtn.addEventListener("click", () => close());
+
+  const title = document.createElement("h2");
+  title.className = "feedback-title";
+  title.textContent = "Save to rcamhub";
+
+  const status = document.createElement("p");
+  status.className = "feedback-label";
+  status.textContent = "Checking your rcamhub account…";
+
+  card.appendChild(closeBtn);
+  card.appendChild(title);
+  card.appendChild(status);
+  backdrop.appendChild(card);
+
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) close();
+  });
+  unregister = registerModal(backdrop, close);
+  document.body.appendChild(backdrop);
+
+  void (async () => {
+    // Both at once: neither depends on the other, and the dialog is useless
+    // until both have answered.
+    const [identity, vocab] = await Promise.all([hubIdentity(), hubVocabularies()]);
+
+    if (!identity) {
+      status.textContent = "";
+      const p = document.createElement("p");
+      p.className = "feedback-label";
+      p.textContent = "You are not signed in to rcamhub.";
+      const a = document.createElement("a");
+      a.href = hubSignInUrl();
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.className = "feedback-btn-send";
+      a.textContent = "Sign in to rcamhub";
+      a.style.display = "inline-block";
+      a.style.marginTop = "10px";
+      const hint = document.createElement("p");
+      hint.className = "feedback-label";
+      hint.textContent = "Sign in there, then come back and try again.";
+      status.replaceWith(p);
+      card.appendChild(a);
+      card.appendChild(hint);
+      return;
+    }
+
+    if (!vocab) {
+      status.textContent = "Could not reach rcamhub to load its categories. Try again shortly.";
+      return;
+    }
+
+    status.remove();
+    buildForm(card, close, opts, identity.displayName ?? identity.username ?? "your account", vocab);
+  })();
+}
+
+function buildForm(
+  card: HTMLElement,
+  close: () => void,
+  opts: { file: RcamFile; suggestedTitle: string },
+  who: string,
+  vocab: HubVocabularies,
+): void {
+  const label = (text: string) => {
+    const l = document.createElement("label");
+    l.className = "feedback-label";
+    l.textContent = text;
+    return l;
+  };
+
+  const whoLine = document.createElement("p");
+  whoLine.className = "feedback-label";
+  whoLine.textContent = `Signed in as ${who}.`;
+
+  const titleInput = document.createElement("input");
+  titleInput.className = "feedback-select";
+  titleInput.type = "text";
+  titleInput.maxLength = 120;
+  titleInput.value = opts.suggestedTitle;
+
+  const summaryInput = document.createElement("input");
+  summaryInput.className = "feedback-select";
+  summaryInput.type = "text";
+  summaryInput.maxLength = 300;
+  summaryInput.placeholder = "One line, shown on the gallery card";
+
+  const catSelect = document.createElement("select");
+  catSelect.className = "feedback-select";
+  for (const c of vocab.categories) {
+    const o = document.createElement("option");
+    o.value = c.slug;
+    o.textContent = c.label;
+    catSelect.appendChild(o);
+  }
+
+  const licSelect = document.createElement("select");
+  licSelect.className = "feedback-select";
+  for (const l of vocab.licenses) {
+    const o = document.createElement("option");
+    o.value = l.id;
+    o.textContent = l.commercial ? l.label : `${l.label} (non-commercial)`;
+    licSelect.appendChild(o);
+  }
+  // CC BY is the hub's own default, and matching it keeps the two consistent.
+  const ccBy = vocab.licenses.find((l) => l.id === "CC-BY-4.0");
+  if (ccBy) licSelect.value = ccBy.id;
+
+  const tagsInput = document.createElement("input");
+  tagsInput.className = "feedback-select";
+  tagsInput.type = "text";
+  tagsInput.placeholder = "comma separated, up to 12";
+
+  const publishRow = document.createElement("label");
+  publishRow.className = "feedback-label";
+  publishRow.style.display = "flex";
+  publishRow.style.alignItems = "center";
+  publishRow.style.gap = "8px";
+  const publishBox = document.createElement("input");
+  publishBox.type = "checkbox";
+  publishRow.appendChild(publishBox);
+  publishRow.appendChild(
+    document.createTextNode("Publish it now — otherwise it is saved as a draft only you can see"),
+  );
+
+  const problem = document.createElement("p");
+  problem.className = "feedback-label";
+  problem.style.display = "none";
+
+  const actions = document.createElement("div");
+  actions.className = "feedback-actions";
+  const cancelBtn = document.createElement("button");
+  cancelBtn.className = "feedback-btn-cancel";
+  cancelBtn.textContent = "Cancel";
+  cancelBtn.addEventListener("click", () => close());
+  const saveBtn = document.createElement("button");
+  saveBtn.className = "feedback-btn-send";
+  saveBtn.textContent = "Save to rcamhub";
+
+  saveBtn.addEventListener("click", () => {
+    const titleValue = titleInput.value.trim();
+    if (!titleValue) {
+      problem.style.display = "";
+      problem.textContent = "Give the design a title.";
+      titleInput.focus();
+      return;
+    }
+
+    saveBtn.disabled = true;
+    cancelBtn.disabled = true;
+    saveBtn.textContent = "Saving…";
+    problem.style.display = "none";
+
+    void (async () => {
+      const result = await saveToHub({
+        file: opts.file,
+        title: titleValue,
+        summary: summaryInput.value.trim(),
+        category: catSelect.value,
+        license: licSelect.value,
+        tags: tagsInput.value.split(",").map((t) => t.trim()).filter(Boolean),
+        publish: publishBox.checked,
+      });
+
+      if (result.ok) {
+        // Replace the form with the link rather than closing: the URL is the
+        // useful part, and closing a dialog the moment it succeeds hides it.
+        card.replaceChildren();
+        const done = document.createElement("h2");
+        done.className = "feedback-title";
+        done.textContent = publishBox.checked ? "Published" : "Saved as a draft";
+        const link = document.createElement("a");
+        link.href = result.url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.className = "feedback-btn-send";
+        link.textContent = "Open it on rcamhub";
+        link.style.display = "inline-block";
+        link.style.marginTop = "12px";
+        const closeRow = document.createElement("div");
+        closeRow.className = "feedback-actions";
+        const ok = document.createElement("button");
+        ok.className = "feedback-btn-cancel";
+        ok.textContent = "Close";
+        ok.addEventListener("click", () => close());
+        closeRow.appendChild(ok);
+        card.append(done, link, closeRow);
+        return;
+      }
+
+      saveBtn.disabled = false;
+      cancelBtn.disabled = false;
+      saveBtn.textContent = "Save to rcamhub";
+      problem.style.display = "";
+      problem.textContent =
+        "signedOut" in result && result.signedOut
+          ? "Your rcamhub session has expired. Sign in again and retry."
+          : [result.error, ...(result.details ?? [])].join(" ");
+    })();
+  });
+
+  actions.appendChild(cancelBtn);
+  actions.appendChild(saveBtn);
+
+  card.append(
+    whoLine,
+    label("Title"),
+    titleInput,
+    label("Summary (optional)"),
+    summaryInput,
+    label("Category"),
+    catSelect,
+    label("Licence"),
+    licSelect,
+    label("Tags (optional)"),
+    tagsInput,
+    publishRow,
+    problem,
+    actions,
+  );
+
+  // Synchronously — a deferred focus steals typed input (see ui/modal.ts).
+  titleInput.focus();
+  titleInput.select();
+}

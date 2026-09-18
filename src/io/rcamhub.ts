@@ -178,6 +178,36 @@ export async function saveToHub(input: SaveToHubInput): Promise<SaveToHubResult>
   };
 }
 
+export interface HubVocabularies {
+  categories: { slug: string; label: string }[];
+  licenses: { id: string; label: string; commercial: boolean }[];
+}
+
+/**
+ * The categories and licences the hub accepts.
+ *
+ * Fetched rather than kept here. The hub owns these lists and enforces them with
+ * a foreign key, and the two projects are separate repositories — so a copy in
+ * this file could not be held to the hub's by any test, and would drift into
+ * offering a category that saving then rejects.
+ *
+ * Returns null on failure so the caller can say "could not reach rcamhub"
+ * rather than showing an empty dropdown that looks like the hub has no
+ * categories.
+ */
+export async function hubVocabularies(): Promise<HubVocabularies | null> {
+  try {
+    const res = await fetch(`${HUB_ORIGIN}/api/vocabularies`, { credentials: "omit" });
+    if (!res.ok) return null;
+    const body = (await res.json()) as HubVocabularies;
+    if (!Array.isArray(body.categories) || !Array.isArray(body.licenses)) return null;
+    if (body.categories.length === 0 || body.licenses.length === 0) return null;
+    return body;
+  } catch {
+    return null;
+  }
+}
+
 /** Where to send someone who needs to sign in, returning here afterwards. */
 export function hubSignInUrl(): string {
   return `${HUB_ORIGIN}/login`;
