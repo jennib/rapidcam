@@ -4,6 +4,7 @@ import {
   hubSignInUrl,
   hubVocabularies,
   saveToHub,
+  signInToHub,
   type HubVocabularies,
 } from "../io/rcamhub";
 import type { RcamFile } from "../io/fileio";
@@ -65,36 +66,108 @@ export function showHubSaveDialog(opts: {
     // until both have answered.
     const [identity, vocab] = await Promise.all([hubIdentity(), hubVocabularies()]);
 
-    if (!identity) {
-      status.textContent = "";
-      const p = document.createElement("p");
-      p.className = "feedback-label";
-      p.textContent = "You are not signed in to rcamhub.";
-      const a = document.createElement("a");
-      a.href = hubSignInUrl();
-      a.target = "_blank";
-      a.rel = "noopener";
-      a.className = "feedback-btn-send";
-      a.textContent = "Sign in to rcamhub";
-      a.style.display = "inline-block";
-      a.style.marginTop = "10px";
-      const hint = document.createElement("p");
-      hint.className = "feedback-label";
-      hint.textContent = "Sign in there, then come back and try again.";
-      status.replaceWith(p);
-      card.appendChild(a);
-      card.appendChild(hint);
+    if (!vocab) {
+      status.textContent = "Could not reach rcamhub to load its categories. Try again shortly.";
       return;
     }
 
-    if (!vocab) {
-      status.textContent = "Could not reach rcamhub to load its categories. Try again shortly.";
+    if (!identity) {
+      status.remove();
+      showSignedOut(card, close, opts, vocab);
       return;
     }
 
     status.remove();
     buildForm(card, close, opts, identity.displayName ?? identity.username ?? "your account", vocab);
   })();
+}
+
+/**
+ * The signed-out state: sign in here, then carry straight on to the form.
+ *
+ * It used to be a link that opened the hub in another tab and asked the person
+ * to come back and try again — which meant leaving the app, losing the dialog,
+ * and remembering what they had been doing. Signing in is not a different task
+ * from saving; it is a step in it, and it belongs in the same window.
+ *
+ * The plain link survives as the fallback for a blocked popup, which is the one
+ * case where the old flow is the only flow available.
+ */
+function showSignedOut(
+  card: HTMLElement,
+  close: () => void,
+  opts: { file: RcamFile; suggestedTitle: string },
+  vocab: HubVocabularies,
+): void {
+  const block = document.createElement("div");
+
+  const p = document.createElement("p");
+  p.className = "feedback-label";
+  p.textContent =
+    "Saving to rcamhub needs an account. Designing and cutting does not — you can keep using rcam without one.";
+
+  const signIn = document.createElement("button");
+  signIn.className = "feedback-btn-send";
+  signIn.textContent = "Sign in to rcamhub";
+  signIn.style.display = "inline-block";
+  signIn.style.marginTop = "10px";
+
+  const note = document.createElement("p");
+  note.className = "feedback-label";
+  note.style.display = "none";
+
+  signIn.addEventListener("click", () => {
+    signIn.disabled = true;
+    signIn.textContent = "Waiting for sign-in…";
+    note.style.display = "";
+    note.textContent = "A rcamhub window has opened. This dialog continues once you are signed in.";
+
+    // Not awaited before window.open: see signInToHub().
+    void (async () => {
+      const result = await signInToHub();
+
+      if (result.ok) {
+        block.remove();
+        buildForm(
+          card,
+          close,
+          opts,
+          result.identity.displayName ?? result.identity.username ?? "your account",
+          vocab,
+        );
+        return;
+      }
+
+      signIn.disabled = false;
+      signIn.textContent = "Sign in to rcamhub";
+
+      if (result.reason === "blocked") {
+        // Nothing this dialog does will open that window, so stop offering a
+        // button that cannot work and hand over the link instead.
+        signIn.remove();
+        const a = document.createElement("a");
+        a.href = hubSignInUrl();
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.className = "feedback-btn-send";
+        a.textContent = "Open rcamhub sign-in";
+        a.style.display = "inline-block";
+        a.style.marginTop = "10px";
+        block.insertBefore(a, note);
+        note.textContent =
+          "Your browser blocked the sign-in window. Open it with the link above, sign in, then come back and try again.";
+        return;
+      }
+
+      note.textContent =
+        result.reason === "cancelled"
+          ? "That window closed before you were signed in."
+          : "That took long enough that rcam stopped waiting. Try again when you are ready.";
+    })();
+  });
+
+  block.append(p, signIn, note);
+  card.appendChild(block);
 }
 
 function buildForm(

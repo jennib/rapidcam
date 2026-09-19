@@ -217,3 +217,70 @@ export async function hubVocabularies(): Promise<HubVocabularies | null> {
 export function hubSignInUrl(): string {
   return `${HUB_ORIGIN}/login`;
 }
+
+export type SignInResult =
+  | { ok: true; identity: HubIdentity }
+  /** The browser refused the popup. The caller should offer a plain link. */
+  | { ok: false; reason: "blocked" }
+  /** They closed the window without signing in. */
+  | { ok: false; reason: "cancelled" }
+  /** Nothing happened for long enough that waiting stopped being useful. */
+  | { ok: false; reason: "timeout" };
+
+/** How long to keep asking before giving up on a window nobody is using. */
+const SIGN_IN_TIMEOUT_MS = 5 * 60_000;
+const SIGN_IN_POLL_MS = 1500;
+
+/**
+ * Sign in to the hub without leaving the app.
+ *
+ * The popup loads the hub's OWN login page, which is the whole point: this app
+ * never sees a password, never stores a token, and Google sign-in keeps working
+ * because nothing here has to reimplement it. Putting an email-and-password form
+ * in a CAD app would spread credential handling to a second origin to save one
+ * window.
+ *
+ * Nothing is posted back from the popup either, and it does not need to be. The
+ * hub's session cookie is scoped to `.rcamhub.com`, so the moment the hub sets
+ * it, a credentialed request from this origin carries it — which makes "are they
+ * signed in yet?" a question to ask `/api/me`, not a message to listen for. That
+ * also means this needs no cooperating page on the hub, no postMessage origin
+ * check, and no shared secret.
+ *
+ * `window.open` is the first thing that happens, before any `await`, because a
+ * popup opened after the call stack returns to the browser is a popup blocked.
+ * An async function's body runs synchronously up to its first await, so calling
+ * this straight from a click handler keeps the user gesture intact.
+ */
+export async function signInToHub(): Promise<SignInResult> {
+  const popup = window.open(
+    hubSignInUrl(),
+    "rcamhub-signin",
+    "popup=yes,width=520,height=700",
+  );
+  if (!popup) return { ok: false, reason: "blocked" };
+
+  const deadline = Date.now() + SIGN_IN_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, SIGN_IN_POLL_MS));
+
+    const identity = await hubIdentity();
+    if (identity) {
+      popup.close();
+      return { ok: true, identity };
+    }
+
+    // `closed` is readable across origins, and closing a window this script
+    // opened is permitted — neither needs access to the hub's document.
+    if (popup.closed) {
+      // One last look before calling it a cancellation: signing in and closing
+      // the window yourself is a perfectly ordinary thing to do, and it would
+      // otherwise read as giving up.
+      const late = await hubIdentity();
+      return late ? { ok: true, identity: late } : { ok: false, reason: "cancelled" };
+    }
+  }
+
+  popup.close();
+  return { ok: false, reason: "timeout" };
+}
