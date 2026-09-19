@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from "vitest";
 import type { CAMOperation } from "../src/cam/types";
 import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
-import { CamBar } from "../src/ui/camBar";
+import { mountCamBar } from "./support/camBar";
 
 /**
  * The Toolpaths panel offers one action at a time, and never offers one that
@@ -52,7 +52,7 @@ function profileOp(id: string): CAMOperation {
 function mount(doc: CADDocument): HTMLElement {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new CamBar(host, doc);
+  mountCamBar(host, doc);
   return host;
 }
 

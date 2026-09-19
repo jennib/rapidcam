@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { CamBar } from "../src/ui/camBar";
 import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
 import { defaultFlipSettings } from "../src/cam/flip";
 import type { CAMOperation } from "../src/cam/types";
+import { mountCamBar } from "./support/camBar";
 
 /**
  * A setting shows its value.
@@ -25,7 +25,7 @@ import type { CAMOperation } from "../src/cam/types";
 function mount(doc: CADDocument): HTMLElement {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new CamBar(
+  mountCamBar(
     host,
     doc,
     () => {},

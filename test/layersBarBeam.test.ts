@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, test } from "vitest";
 import { LayersBar } from "../src/ui/layersBar";
-import { CamBar } from "../src/ui/camBar";
 import { CADDocument } from "../src/model/document";
 import { LineEntity, RectEntity } from "../src/model/entities";
+import { mountCamBar } from "./support/camBar";
 
 /**
  * DOM cover for the per-layer beam recipe controls. cam/types.ts owns the
@@ -166,7 +166,7 @@ test('"Toolpaths from Layers" is laser-only, and builds one path per job layer',
   const mill = new CADDocument({ width: 200, height: 100 });
   const millHost = document.createElement("div");
   document.body.appendChild(millHost);
-  new CamBar(millHost, mill);
+  mountCamBar(millHost, mill);
   const millBtn = millHost.querySelector<HTMLButtonElement>(".cam-from-layers-btn");
   expect(millBtn?.style.display).toBe("none");
 
@@ -188,7 +188,7 @@ test('"Toolpaths from Layers" is laser-only, and builds one path per job layer',
 
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new CamBar(host, doc);
+  mountCamBar(host, doc);
   const btn = host.querySelector<HTMLButtonElement>(".cam-from-layers-btn")!;
   expect(btn.style.display).not.toBe("none");
 
@@ -218,7 +218,7 @@ test("mill-only actions are not offered on machines that refuse them", () => {
     // Both buttons are only built when their preview callbacks are supplied, so
     // a CamBar without them has nothing to assert on (and `.every()` on the
     // empty result would pass vacuously — hence the length check below).
-    new CamBar(
+    mountCamBar(
       host,
       doc,
       () => {},
@@ -331,7 +331,7 @@ test("the operation list shows the layer's numbers, and follows a move between l
 
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new CamBar(host, doc);
+  mountCamBar(host, doc);
 
   const summary = () => host.querySelector(".tp-op-params")?.textContent ?? "";
   expect(summary()).toContain("100%");
@@ -354,7 +354,7 @@ test("the toolpath dialog names the layer driving the beam, and can fork off it"
 
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new CamBar(host, doc);
+  mountCamBar(host, doc);
   (
     [...host.querySelectorAll("button.cam-add-btn")].find((b) =>
       b.textContent?.includes("Add Toolpath"),

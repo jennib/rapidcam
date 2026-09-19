@@ -6,6 +6,7 @@ import { CADDocument } from "../src/model/document";
 import { RasterImageEntity } from "../src/model/entities";
 import { CamBar } from "../src/ui/camBar";
 import { CamExportService } from "../src/ui/camBar/camExportService";
+import { mountCamBar } from "./support/camBar";
 
 /**
  * The relief card is a toolpath card like any other.
@@ -107,7 +108,7 @@ const mounted: CamBar[] = [];
 function mount(doc: CADDocument): HTMLElement {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  mounted.push(new CamBar(host, doc));
+  mounted.push(mountCamBar(host, doc));
   return host;
 }
 

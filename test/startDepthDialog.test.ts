@@ -12,12 +12,12 @@ import { beforeEach, describe, expect, test } from "vitest";
 import type { CAMOperation } from "../src/cam/types";
 import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
-import { CamBar } from "../src/ui/camBar";
+import { mountCamBar } from "./support/camBar";
 
 function openDialog(doc: CADDocument): HTMLElement {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new CamBar(host, doc);
+  mountCamBar(host, doc);
   const addBtn = [...host.querySelectorAll("button.cam-add-btn")].find((b) =>
     b.textContent?.includes("Add Toolpath"),
   ) as HTMLButtonElement | undefined;

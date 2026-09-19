@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test } from "vitest";
-import { CamBar } from "../src/ui/camBar";
 import { CADDocument } from "../src/model/document";
 import { RasterImageEntity } from "../src/model/entities";
 import { registerEmbeddedImage } from "../src/core/imageManager";
 import { createInitialOpState } from "../src/ui/camBar/dialog/opDialogState";
 import type { CAMOperation } from "../src/cam/types";
+import { mountCamBar } from "./support/camBar";
 
 function roughOp(entityIds: string[], over: Partial<CAMOperation> = {}): CAMOperation {
   return {
@@ -138,7 +138,7 @@ describe("Add-Toolpath dialog: a relief writes two ops", () => {
     image.selected = true;
     const host = document.createElement("div");
     document.body.appendChild(host);
-    new CamBar(host, doc);
+    mountCamBar(host, doc);
 
     const addBtn = [...host.querySelectorAll("button.cam-add-btn")].find((b) =>
       b.textContent?.includes("Add Toolpath"),

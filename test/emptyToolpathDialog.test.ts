@@ -14,7 +14,7 @@
 import { beforeEach, expect, test } from "vitest";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity, RectEntity } from "../src/model/entities";
-import { CamBar } from "../src/ui/camBar";
+import { mountCamBar } from "./support/camBar";
 
 // Each test opens its own dialog; without this `querySelector(".tp-dialog")`
 // finds the PREVIOUS test's dialog, bound to a different document.
@@ -35,7 +35,7 @@ function tagDoc(): { doc: CADDocument; hole: CircleEntity } {
 function openDialog(doc: CADDocument): HTMLElement {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new CamBar(host, doc);
+  mountCamBar(host, doc);
   const addBtn = [...host.querySelectorAll("button.cam-add-btn")].find((b) =>
     b.textContent?.includes("Add Toolpath"),
   ) as HTMLButtonElement | undefined;

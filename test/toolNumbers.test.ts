@@ -10,9 +10,9 @@ import { resolveOpTool, type ToolDef } from "../src/cam/types";
 import { generateGCode } from "../src/cam/gcode";
 import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
-import { CamBar } from "../src/ui/camBar";
 import { closeAllModals } from "../src/ui/modal";
 import { openToolLibraryDialog } from "../src/ui/toolLibraryDialog";
+import { mountCamBar } from "./support/camBar";
 
 /**
  * Tool numbers in the LIBRARY: allocation, the duplicate check, and the two
@@ -206,7 +206,7 @@ test("a new tool takes a free number rather than colliding with an existing one"
 function openOpDialog(doc: CADDocument): HTMLElement {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new CamBar(host, doc);
+  mountCamBar(host, doc);
   const addBtn = [...host.querySelectorAll("button.cam-add-btn")].find((b) =>
     b.textContent?.includes("Add Toolpath"),
   ) as HTMLButtonElement | undefined;

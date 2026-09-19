@@ -6,10 +6,10 @@ import type { CAMOperation } from "../src/cam/types";
 import { ProjectManager } from "../src/io/projectManager";
 import { CADDocument } from "../src/model/document";
 import { LineEntity, RasterImageEntity } from "../src/model/entities";
-import { CamBar } from "../src/ui/camBar";
 import { COLORS } from "../src/view/colors";
 import { CamBackplotManager } from "../src/ui/camBar/camBackplotManager";
 import { CamHighlighter } from "../src/ui/camBar/camHighlighter";
+import { mountCamBar } from "./support/camBar";
 
 /**
  * Every operation's cutter path, on the 2-D canvas.
@@ -478,7 +478,7 @@ describe("the panel keeps the canvas honest", () => {
       doc.operations[0] = withCardFields(doc.operations[0]);
       const host = document.createElement("div");
       document.body.appendChild(host);
-      const bar = new CamBar(host, doc);
+      const bar = mountCamBar(host, doc);
 
       bar.dispose();
       await vi.advanceTimersByTimeAsync(3000);
@@ -501,7 +501,7 @@ describe("the panel keeps the canvas honest", () => {
     // Disposed below: the panel schedules a debounced post the moment it
     // renders, and a timer that fires after the test has ended reaches for an
     // environment vitest has already torn down.
-    const bar = new CamBar(host, doc);
+    const bar = mountCamBar(host, doc);
 
     // Stand in for a landed post: a path is on the canvas for the one op.
     doc.toolpathBackplots = [
@@ -541,7 +541,7 @@ describe("the panel keeps the canvas honest", () => {
 
     const host = document.createElement("div");
     document.body.appendChild(host);
-    const bar = new CamBar(host, doc);
+    const bar = mountCamBar(host, doc);
 
     const groupCard = host.querySelector(".tp-op-group") as HTMLElement;
     expect(groupCard, "relief group card rendered").not.toBeNull();

@@ -6,8 +6,8 @@ import { formatDuration } from "../src/cam/timeEstimate";
 import type { CAMOperation } from "../src/cam/types";
 import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
-import { CamBar } from "../src/ui/camBar";
 import { OpEstimateManager } from "../src/ui/camBar/opEstimateManager";
+import { mountCamBar } from "./support/camBar";
 
 /**
  * Per-op run-time estimates: a clock-and-ellipsis placeholder, then a 150ms-debounced
@@ -48,7 +48,7 @@ test("the op list renders a placeholder before the debounced estimate lands", ()
   const doc = millDoc();
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new CamBar(host, doc);
+  mountCamBar(host, doc);
 
   // The clock is a drawn <svg> beside the text, not a `⏱` inside it — see
   // `setEstimateLabel`. Assert both halves: the text alone would still pass if

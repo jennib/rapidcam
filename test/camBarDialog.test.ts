@@ -6,7 +6,7 @@ import { registerEmbeddedImage } from "../src/core/imageManager";
 import { CADDocument } from "../src/model/document";
 import { RasterImageEntity, RectEntity } from "../src/model/entities";
 import { applyOpParam, makeVariable } from "../src/model/variables";
-import { CamBar } from "../src/ui/camBar";
+import { mountCamBar } from "./support/camBar";
 
 /**
  * DOM-level cover for the Add-Toolpath dialog, which until now was guarded only
@@ -34,7 +34,7 @@ import { CamBar } from "../src/ui/camBar";
 function openDialog(doc: CADDocument): HTMLElement {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new CamBar(host, doc);
+  mountCamBar(host, doc);
 
   const addBtn = [...host.querySelectorAll("button.cam-add-btn")].find((b) =>
     b.textContent?.includes("Add Toolpath"),
@@ -58,7 +58,7 @@ function openDialog(doc: CADDocument): HTMLElement {
 function openEditDialog(doc: CADDocument): HTMLElement {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new CamBar(host, doc);
+  mountCamBar(host, doc);
 
   const edit = [...host.querySelectorAll<HTMLButtonElement>(".tp-op-item button")].find(
     (b) => b.title === "Edit",
@@ -901,7 +901,7 @@ describe("Laser toolpath edit dialog: type preservation", () => {
 
     const host = document.createElement("div");
     document.body.appendChild(host);
-    new CamBar(host, doc);
+    mountCamBar(host, doc);
 
     const editBtn = host.querySelector("button[title='Edit']") as HTMLButtonElement | null;
     expect(editBtn).not.toBeNull();

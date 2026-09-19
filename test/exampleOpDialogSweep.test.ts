@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 import { CADDocument } from "../src/model/document";
 import { applyFile, parseRcam } from "../src/io/fileio";
 import { registerEmbeddedFont } from "../src/core/fontManager";
-import { CamBar } from "../src/ui/camBar";
+import { mountCamBar } from "./support/camBar";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "..");
@@ -60,7 +60,7 @@ describe("every bundled example's toolpaths open in the editor", () => {
       const fresh = loadExample(file);
       const host = document.createElement("div");
       document.body.appendChild(host);
-      new CamBar(host, fresh);
+      mountCamBar(host, fresh);
 
       const editButtons = [
         ...host.querySelectorAll<HTMLButtonElement>(".tp-op-item button"),

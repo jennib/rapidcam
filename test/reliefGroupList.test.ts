@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test } from "vitest";
-import { CamBar } from "../src/ui/camBar";
 import { CADDocument } from "../src/model/document";
 import { RasterImageEntity } from "../src/model/entities";
 import { registerEmbeddedImage } from "../src/core/imageManager";
 import type { CAMOperation } from "../src/cam/types";
+import { mountCamBar } from "./support/camBar";
 
 function roughOp(entityIds: string[], over: Partial<CAMOperation> = {}): CAMOperation {
   return {
@@ -69,7 +69,7 @@ function imageDoc(): { doc: CADDocument; image: RasterImageEntity } {
 function mount(doc: CADDocument): HTMLElement {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new CamBar(host, doc);
+  mountCamBar(host, doc);
   return host;
 }
 

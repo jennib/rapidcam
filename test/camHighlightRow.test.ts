@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { CamBar } from "../src/ui/camBar";
 import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
 import type { CAMOperation } from "../src/cam/types";
+import { mountCamBar } from "./support/camBar";
 
 /**
  * Clicking a toolpath row brings that toolpath's cutter path forward on the
@@ -52,7 +52,7 @@ function mount(): { host: HTMLElement; doc: CADDocument } {
   doc.operations.push(op("a", "Profile"), op("b", "Pocket"));
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new CamBar(host, doc);
+  mountCamBar(host, doc);
   return { host, doc };
 }
 
