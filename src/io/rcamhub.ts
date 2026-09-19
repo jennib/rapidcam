@@ -112,6 +112,8 @@ export async function hubIdentity(): Promise<HubIdentity | null> {
 
 export interface SaveToHubInput {
   file: RcamFile;
+  /** `username/slug` of the design this was derived from, if any. */
+  remixOf?: string | null;
   title: string;
   category: string;
   license: string;
@@ -152,6 +154,10 @@ export async function saveToHub(input: SaveToHubInput): Promise<SaveToHubResult>
         license: input.license,
         tags: input.tags ?? [],
         publish: input.publish === true,
+        // A reference, never an id: the hub resolves it, re-reads that design
+        // through this session, and re-checks the licence rules. Sending it is
+        // asking, not telling.
+        remixOf: input.remixOf ?? null,
       }),
     });
   } catch {
@@ -186,6 +192,8 @@ export async function saveToHub(input: SaveToHubInput): Promise<SaveToHubResult>
 export interface HubVocabularies {
   categories: { slug: string; label: string }[];
   licenses: { id: string; label: string; commercial: boolean }[];
+  /** Present when asked about a remix. Absent for an ordinary save. */
+  remixOf?: { title: string; license: string; remixable: boolean };
 }
 
 /**
@@ -200,13 +208,33 @@ export interface HubVocabularies {
  * rather than showing an empty dropdown that looks like the hub has no
  * categories.
  */
-export async function hubVocabularies(): Promise<HubVocabularies | null> {
+export async function hubVocabularies(remixOf?: string | null): Promise<HubVocabularies | null> {
+  // With a parent, the hub returns only the licences a remix of it may carry.
+  // Asking rather than deciding: the compatibility rules are a decision table
+  // over licence flags, and a copy of them here would drift into offering a
+  // licence the hub then refuses — which is the failure this endpoint exists to
+  // prevent for categories already.
+  const url = remixOf
+    ? `${HUB_ORIGIN}/api/vocabularies?remixOf=${encodeURIComponent(remixOf)}`
+    : `${HUB_ORIGIN}/api/vocabularies`;
   try {
-    const res = await fetch(`${HUB_ORIGIN}/api/vocabularies`, { credentials: "omit" });
+    const res = await fetch(url, { credentials: "omit" });
+
+    // The parent is gone, unpublished, or never existed. Fall back to an
+    // ordinary save: the document in front of the person is still theirs to
+    // publish, and there is no longer a design to attribute it to.
+    if (res.status === 404 && remixOf) return hubVocabularies(null);
+
     if (!res.ok) return null;
     const body = (await res.json()) as HubVocabularies;
     if (!Array.isArray(body.categories) || !Array.isArray(body.licenses)) return null;
-    if (body.categories.length === 0 || body.licenses.length === 0) return null;
+    if (body.categories.length === 0) return null;
+
+    // An empty licence list means "broken" for an ordinary save and "this may
+    // not be remixed" for a remix — the same shape, opposite meanings. Only the
+    // first is a failure.
+    if (body.licenses.length === 0 && !body.remixOf) return null;
+
     return body;
   } catch {
     return null;

@@ -54,6 +54,7 @@ import {
 import type { ExampleEntry } from "./examples";
 import type { RcamFile, RecentEntry } from "./fileio";
 import { applyFile, openFile, pushRecent, saveFile, serializeDoc } from "./fileio";
+import { forgetHubOrigin } from "./hubLink";
 import { loadRecentPayload } from "./recentsStore";
 import { buildDesignLink } from "./shareLink";
 import { exportSTL, type StlExportOptions } from "./stlExport";
@@ -492,6 +493,11 @@ export class ProjectManager {
     clearDraft = true,
   ): void {
     this.isDocumentLoading = true;
+    // Whatever is being loaded, it is no longer the hub design that was open.
+    // Cleared HERE rather than at each call site so a load path added later
+    // cannot quietly inherit a stale attribution; the hub open re-establishes it
+    // afterwards, which is the one place that should.
+    forgetHubOrigin();
     this.history = new History<DocSnapshot>();
     this.cb.onCloseEditors();
     try {

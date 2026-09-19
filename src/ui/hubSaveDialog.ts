@@ -24,6 +24,8 @@ import type { RcamFile } from "../io/fileio";
 export function showHubSaveDialog(opts: {
   file: RcamFile;
   suggestedTitle: string;
+  /** `username/slug` this document was opened from, when it came from the hub. */
+  remixOf?: string | null;
 }): void {
   const backdrop = document.createElement("div");
   backdrop.className = "welcome-backdrop";
@@ -64,10 +66,24 @@ export function showHubSaveDialog(opts: {
   void (async () => {
     // Both at once: neither depends on the other, and the dialog is useless
     // until both have answered.
-    const [identity, vocab] = await Promise.all([hubIdentity(), hubVocabularies()]);
+    const [identity, vocab] = await Promise.all([
+      hubIdentity(),
+      hubVocabularies(opts.remixOf),
+    ]);
 
     if (!vocab) {
       status.textContent = "Could not reach rcamhub to load its categories. Try again shortly.";
+      return;
+    }
+
+    // A licence that forbids derivatives ends the conversation, and it ends it
+    // before asking anyone to sign in or fill anything in. The hub's own remix
+    // page says the same thing: only the author can grant this, and no amount of
+    // form-filling here changes that.
+    if (vocab.remixOf && !vocab.remixOf.remixable) {
+      status.textContent =
+        `“${vocab.remixOf.title}” is published under ${vocab.remixOf.license}, which does not ` +
+        `permit derivatives. Only its author can give permission to publish work based on it.`;
       return;
     }
 
@@ -96,7 +112,7 @@ export function showHubSaveDialog(opts: {
 function showSignedOut(
   card: HTMLElement,
   close: () => void,
-  opts: { file: RcamFile; suggestedTitle: string },
+  opts: { file: RcamFile; suggestedTitle: string; remixOf?: string | null },
   vocab: HubVocabularies,
 ): void {
   const block = document.createElement("div");
@@ -173,7 +189,7 @@ function showSignedOut(
 function buildForm(
   card: HTMLElement,
   close: () => void,
-  opts: { file: RcamFile; suggestedTitle: string },
+  opts: { file: RcamFile; suggestedTitle: string; remixOf?: string | null },
   who: string,
   vocab: HubVocabularies,
 ): void {
@@ -187,6 +203,19 @@ function buildForm(
   const whoLine = document.createElement("p");
   whoLine.className = "feedback-label";
   whoLine.textContent = `Signed in as ${who}.`;
+
+  // What this was built from. Shown only when the hub confirmed the parent —
+  // `opts.remixOf` says where the document came from, `vocab.remixOf` says the
+  // hub agrees it can be derived from, and the second is the one to trust.
+  const remixLine = document.createElement("p");
+  remixLine.className = "feedback-label";
+  if (vocab.remixOf) {
+    remixLine.textContent =
+      `Saving as a remix of “${vocab.remixOf.title}” (${vocab.remixOf.license}). ` +
+      `The licences below are the ones a remix of it may carry.`;
+  } else {
+    remixLine.style.display = "none";
+  }
 
   const titleInput = document.createElement("input");
   titleInput.className = "feedback-select";
@@ -269,6 +298,9 @@ function buildForm(
     void (async () => {
       const result = await saveToHub({
         file: opts.file,
+        // Only when the hub confirmed it: opts.remixOf alone would attribute a
+        // design to a parent the hub may have since unpublished or relicensed.
+        remixOf: vocab.remixOf ? opts.remixOf : null,
         title: titleValue,
         summary: summaryInput.value.trim(),
         category: catSelect.value,
@@ -319,6 +351,7 @@ function buildForm(
 
   card.append(
     whoLine,
+    remixLine,
     label("Title"),
     titleInput,
     label("Summary (optional)"),

@@ -12,12 +12,46 @@
  */
 
 import { showError } from "../ui/errorNotice";
-import { openFromHub, parseHubRef } from "./rcamhub";
+import { openFromHub, parseHubRef, type HubRef } from "./rcamhub";
 import type { RcamFile } from "./fileio";
 
 const HASH_KEY = "hub";
 
-export async function consumeHubLink(): Promise<{ file: RcamFile; name: string } | null> {
+/**
+ * The design this session opened from the hub, if any.
+ *
+ * Remembered so that saving it back can offer to record the lineage. Module
+ * state rather than anything persisted: it describes what is open NOW, and a
+ * stale one would attribute somebody's own work to a design they looked at
+ * yesterday. Cleared whenever a different document is loaded — see
+ * {@link forgetHubOrigin}.
+ */
+let openedFrom: HubRef | null = null;
+
+/** Record that this hub design is now open. Called after the document loads. */
+export function rememberHubOrigin(ref: HubRef): void {
+  openedFrom = ref;
+}
+
+/** The hub design currently open, as `username/slug`, or null. */
+export function hubOriginRef(): string | null {
+  return openedFrom ? `${openedFrom.username}/${openedFrom.slug}` : null;
+}
+
+/**
+ * Forget it. Called when any other document is opened or created, because from
+ * that moment the thing in front of the person is not the hub's design and a
+ * remix attribution would be a lie.
+ */
+export function forgetHubOrigin(): void {
+  openedFrom = null;
+}
+
+export async function consumeHubLink(): Promise<{
+  file: RcamFile;
+  name: string;
+  ref: HubRef;
+} | null> {
   const raw = location.hash.replace(/^#/, "");
   const value = new URLSearchParams(raw).get(HASH_KEY);
   if (!value) return null;
@@ -35,7 +69,7 @@ export async function consumeHubLink(): Promise<{ file: RcamFile; name: string }
 
   try {
     const file = await openFromHub(ref);
-    return { file, name: file.name || `${ref.username}/${ref.slug}` };
+    return { file, name: file.name || `${ref.username}/${ref.slug}`, ref };
   } catch (e) {
     showError(e instanceof Error ? e.message : "Could not open that design from rcamhub.");
     return null;

@@ -41,7 +41,7 @@ import { dist, type Vec2 } from "./core/vec2";
 import { findFeatureForEntities, GENERATORS, noteFeatureTranslation } from "./generators/index";
 import { SnapEngine, type SnapResult } from "./input/snapping";
 import { ProjectManager } from "./io/projectManager";
-import { consumeHubLink } from "./io/hubLink";
+import { consumeHubLink, hubOriginRef, rememberHubOrigin } from "./io/hubLink";
 import { consumeSharedDesign } from "./io/shareLink";
 import type { Geo } from "./model/constraints";
 import {
@@ -419,6 +419,9 @@ export class App {
             showHubSaveDialog({
               file,
               suggestedTitle: file.name || this.project.currentFileName || "",
+              // Set only while the open document came from the hub, so a save
+              // offers to record what it was built from.
+              remixOf: hubOriginRef(),
             });
           })();
         },
@@ -613,6 +616,9 @@ export class App {
     if (fromHub) {
       track("hub_design_opened");
       this.project.loadDocument(fromHub.file, fromHub.name);
+      // After the load, which clears it: this is the one document that IS the
+      // hub's, and saving it back may offer to record that.
+      rememberHubOrigin(fromHub.ref);
       return;
     }
 
