@@ -240,6 +240,75 @@ export function renderThumbnailSvg(file: RcamFile): string | null {
 
   if ((prims.length === 0 && pointMarks.length === 0) || !Number.isFinite(minX)) return null;
 
+  // ---------------------------------------------------------------------
+  // The wrap, for a rotary document.
+  //
+  // A rotary canvas IS the unrolled surface of the rod: one axis runs along its
+  // length, the other is the circumference, and the diameter-to-canvas lock
+  // keeps that axis exactly one turn (pi * D). Drawn flat with nothing to say
+  // so, the spiral-dowel example is four disconnected strokes — two verticals
+  // and two diagonals — and nobody would guess it is a dowel with two helical
+  // flutes and a ring at each end. The geometry was never wrong; the context
+  // was missing.
+  //
+  // This is the same answer view/rotaryOverlay.ts gives on the canvas, minus
+  // its degree ruler: the ruler's labels are unreadable at thumbnail size, and
+  // a thumbnail is answering "what is this" rather than "where is 90 degrees".
+  // What survives is the pair of seam edges — the two lines that are the SAME
+  // line on the rod — and the quarter turns between them.
+  //
+  // Drawn after the geometry so the marks sit behind nothing and, more
+  // importantly, after the bounds are known: the seam spans whatever the
+  // drawing spans, not the whole stock, because the view is fitted to the
+  // geometry rather than to the canvas.
+  const rotary = file.rotary as { wrapAxis?: string } | undefined;
+  const isRotaryDoc =
+    !!rotary && ["mill-rotary", "laser-rotary"].includes(String(file.machineKind ?? ""));
+  if (isRotaryDoc) {
+    const wrapY = (rotary.wrapAxis ?? "y") === "y";
+    const extent = wrapY ? H : (file.canvas?.width ?? 0);
+    if (extent > 0) {
+      // 0 and one full turn are the seam; the quarters are the graduations
+      // between. Fractions rather than angles: this says "it wraps, and this is
+      // how far round", which is all a preview can carry.
+      const marks: { at: number; seam: boolean }[] = [
+        { at: 0, seam: true },
+        { at: 0.25, seam: false },
+        { at: 0.5, seam: false },
+        { at: 0.75, seam: false },
+        { at: 1, seam: true },
+      ];
+      const lines: string[] = [];
+      for (const m of marks) {
+        const v = extent * m.at;
+        // A seam is solid and a quarter is dashed, and both are faint: they are
+        // the paper this is drawn on, not part of the part.
+        const style = m.seam
+          ? ` stroke-opacity="0.55"`
+          : ` stroke-opacity="0.3" stroke-dasharray="2 3"`;
+        if (wrapY) {
+          lines.push(
+            `<line x1="${n(minX)}" y1="${n(fy(v))}" x2="${n(maxX)}" y2="${n(fy(v))}"${style}/>`,
+          );
+        } else {
+          lines.push(`<line x1="${n(v)}" y1="${n(minY)}" x2="${n(v)}" y2="${n(maxY)}"${style}/>`);
+        }
+      }
+      // The seam has to be INSIDE the view even when no geometry reaches it —
+      // a design sitting in the middle of the rod would otherwise be framed
+      // without the thing that explains it.
+      if (wrapY) {
+        acc(minX, fy(0));
+        acc(maxX, fy(extent));
+      } else {
+        acc(0, minY);
+        acc(extent, maxY);
+      }
+      // Unshifted onto the front so the geometry draws over the marks.
+      prims.unshift(...lines);
+    }
+  }
+
   const bw = Math.max(maxX - minX, 0.001),
     bh = Math.max(maxY - minY, 0.001);
   const pad = Math.max(bw, bh) * 0.08 + 0.5;
