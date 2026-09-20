@@ -215,6 +215,102 @@ select.unit:focus {
   flex: 1 1 auto;
 }
 
+/* ---------- The way out to rcamhub ---------- */
+
+/*
+ * The one control in the toolbar that leaves the app, so the one that is
+ * allowed to look like an object rather than a label: a chrome pill carrying
+ * rcamhub's own mark and wordmark.
+ *
+ * It used to be `<a class="btn">`, and every button rule in this file is
+ * written `button.btn` — so it matched nothing and rendered as a default blue
+ * underlined link. See ui/topBar.ts.
+ *
+ * The metal is four stops with a hard break at the middle, which is the whole
+ * trick: real chrome shows a horizon where it stops reflecting the sky and
+ * starts reflecting the ground, and a smooth two-stop ramp reads as plastic.
+ * The insets are the rest of it — a light top edge and a dark bottom one give
+ * the bevel that the 1px border alone cannot.
+ */
+.hub-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px 0 8px;
+  border-radius: 999px;
+  border: 1px solid #575e6b;
+  background: linear-gradient(180deg, #646c7a 0%, #464c58 47%, #23262e 53%, #3f4550 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  transition:
+    background 120ms ease,
+    box-shadow 120ms ease,
+    border-color 120ms ease;
+}
+.hub-link:hover {
+  background: linear-gradient(180deg, #737b8a 0%, #515866 47%, #2b2f38 53%, #4a5160 100%);
+  border-color: #5c6472;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.5);
+}
+/* Pressed: the bevel inverts and the pill sinks a pixel. */
+.hub-link:active {
+  transform: translateY(1px);
+  background: linear-gradient(180deg, #23262e 0%, #383d47 53%, #474d59 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, 0.45),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+.hub-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* The mark is aria-hidden decoration next to the wordmark, but it is also the
+   only thing that identifies the destination at a glance — so it gets the
+   brightest ink in the pill rather than the dimmest. */
+.hub-link-mark {
+  width: 20px;
+  height: 20px;
+  display: block;
+  flex: 0 0 auto;
+  color: #5dcaa5;
+}
+/* "rcam" is the app you are in and "hub" is where the link goes, which is the
+   split rcamhub's own header draws. Kept as one word — no space, no gap — for
+   the reason its layout.tsx records: a gap between the two halves reads as two
+   words. */
+/* The logo's inner ring and crosshair. See ui/topBar.ts for why the hub's own
+   `#0284C7` does not survive the move onto this darker, greyer surface. */
+.hub-link-mark .hub-mark-inner {
+  stroke: var(--accent);
+}
+.hub-link-word {
+  display: inline-block;
+}
+.hub-link-hub {
+  color: var(--text-dim);
+  font-weight: 500;
+}
+.hub-link-arrow {
+  font-size: 10px;
+  line-height: 1;
+  color: var(--text-dim);
+  margin-left: -1px;
+}
+
+
 button.btn {
   background: var(--panel-2);
   border: 1px solid var(--border);
@@ -5060,6 +5156,16 @@ body.design-tree-open #design-tree-toggle {
     padding: 4px 8px;
     font-size: 12px;
   }
+  #topbar .hub-link {
+    height: 26px;
+    font-size: 11px;
+    gap: 6px;
+    padding: 0 10px 0 7px;
+  }
+  #topbar .hub-link-mark {
+    width: 16px;
+    height: 16px;
+  }
   .topbar-sep {
     height: 18px;
   }
@@ -5103,6 +5209,16 @@ body.design-tree-open #design-tree-toggle {
   #topbar .btn {
     padding: 3px 6px;
     font-size: 11px;
+  }
+  #topbar .hub-link {
+    height: 23px;
+    font-size: 11px;
+    gap: 5px;
+    padding: 0 9px 0 6px;
+  }
+  #topbar .hub-link-mark {
+    width: 15px;
+    height: 15px;
   }
   .topbar-filename {
     font-size: 11px;
@@ -5163,6 +5279,16 @@ body.design-tree-open #design-tree-toggle {
   #topbar .btn {
     padding: 2px 5px;
     font-size: 10px;
+  }
+  #topbar .hub-link {
+    height: 21px;
+    font-size: 10px;
+    gap: 5px;
+    padding: 0 8px 0 5px;
+  }
+  #topbar .hub-link-mark {
+    width: 14px;
+    height: 14px;
   }
   .topbar-filename {
     font-size: 10px;
