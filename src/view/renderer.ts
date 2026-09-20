@@ -26,7 +26,7 @@ import {
   type RasterImageEntity,
   type Bounds,
 } from "../model/entities";
-import { getFont, layoutTextLines, textPath } from "../core/fontManager";
+import { getFont, layoutTextLines, textPathData } from "../core/fontManager";
 import { getImageCanvas, heightfieldMeta } from "../core/imageManager";
 import {
   constraintAnchors,
@@ -972,8 +972,7 @@ export class Renderer {
           te.align,
           te.lineSpacing,
         )) {
-          const otPath = textPath(font, line.text, sizePx);
-          const pathData = otPath?.toPathData(2);
+          const pathData = textPathData(font, line.text, sizePx);
           if (!pathData) continue;
           ctx.save();
           ctx.translate(view.toScreenLen(line.dx), -view.toScreenLen(line.dy));

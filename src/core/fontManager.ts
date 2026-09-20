@@ -152,6 +152,44 @@ export function textPath(font: Font, text: string, sizeMM: number): Path | null 
   }
 }
 
+/**
+ * The same outlines as {@link textPath}, as SVG path data ready for a `Path2D`
+ * — every sub-path explicitly closed.
+ *
+ * Two opentype.js behaviours meet badly here and this is where they are pulled
+ * apart. A TrueType glyph carries no `Z`: its contours come back as an explicit
+ * line home to the start point. `toPathData`'s optimizer then deletes a final
+ * `L` that lands on the sub-path start, because it assumes a `Z` will close the
+ * shape — and with no `Z` in the path, nothing does. The optimizer only looks
+ * at the LAST command, so exactly one contour per run lost its closing edge:
+ * the counter of the P in "SHOP" rendered with its top open.
+ *
+ * `optimize: false` keeps the line home; the `Z` gives the two ends a mitred
+ * join instead of two butt caps meeting at a corner. Note `flipY` — passing a
+ * bare number means `{decimalPlaces, flipY: false}` inside opentype, but an
+ * options OBJECT defaults it to TRUE and would render every glyph upside down.
+ */
+export function textPathData(font: Font, text: string, sizeMM: number): string | null {
+  const path = textPath(font, text, sizeMM);
+  if (!path || path.commands.length === 0) return null;
+  const closed = new opentype.Path();
+  for (const cmd of path.commands) {
+    if (cmd.type === "M" && closed.commands.length > 0) closed.commands.push({ type: "Z" });
+    closed.commands.push(cmd);
+  }
+  if (closed.commands[closed.commands.length - 1].type !== "Z") {
+    closed.commands.push({ type: "Z" });
+  }
+  // opentype.js 2.x takes an options object; @types/opentype.js still describes
+  // the 1.x signature (a bare number), so the call is typed here.
+  const toPathData = closed.toPathData as unknown as (o: {
+    decimalPlaces: number;
+    optimize: boolean;
+    flipY: boolean;
+  }) => string;
+  return toPathData.call(closed, { decimalPlaces: 2, optimize: false, flipY: false });
+}
+
 /** Whether a font can produce outlines at all — the gate for accepting a new one. */
 export function canRenderText(font: Font): boolean {
   const p = textPath(font, "Ag1", 10);
