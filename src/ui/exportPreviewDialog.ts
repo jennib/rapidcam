@@ -9,14 +9,14 @@
  */
 
 import { registerModal } from "./modal";
-import { parseGcodePath } from "../cam/gcodePath";
+import { parseGcodePath, type ToolpathSegment, type ToolpathBounds } from "../cam/gcodePath";
 import { estimateGCodeTime, formatDuration } from "../cam/timeEstimate";
 import type { LintFinding } from "../cam/lint";
 import { setEstimateLabel } from "./camBar/opEstimateManager";
 
 export interface ExportPreviewOptions {
-  /** The full posted program. */
-  gcode: string;
+  /** The full posted program (optional if pre-computed segments are provided). */
+  gcode?: string;
   /** Proposed download filename (shown, not editable). */
   filename: string;
   /** Number of toolpaths in the job. */
@@ -25,13 +25,29 @@ export interface ExportPreviewOptions {
   stockLabel: string;
   /** Pre-flight lint findings (may be empty). */
   findings: LintFinding[];
+  /** Pre-computed toolpath segments for backplot (used for DSP/binary posts). */
+  segments?: ToolpathSegment[];
+  /** Toolpath bounds (used with segments). */
+  bounds?: ToolpathBounds | null;
+  /** Pre-computed total runtime in seconds. */
+  estimatedSeconds?: number;
+  estimatedCutSeconds?: number;
+  estimatedRapidSeconds?: number;
+  /** Flag to indicate experimental post-processor (e.g. Ruida). */
+  isExperimental?: boolean;
 }
 
 const CUT_COLOR = "#5aa0ff";
 const RAPID_COLOR = "rgba(150,150,162,0.55)";
 
-/** Draw the toolpath into `canvas`, fit to its bounds (Y-up → screen Y-down). */
-function drawBackplot(canvas: HTMLCanvasElement, gcode: string, cssW: number, cssH: number): void {
+/** Draw toolpath segments into `canvas`, fit to bounds (Y-up → screen Y-down). */
+function drawToolpathSegments(
+  canvas: HTMLCanvasElement,
+  segments: ToolpathSegment[],
+  bounds: ToolpathBounds | null,
+  cssW: number,
+  cssH: number,
+): void {
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(cssW * dpr);
   canvas.height = Math.round(cssH * dpr);
@@ -50,14 +66,11 @@ function drawBackplot(canvas: HTMLCanvasElement, gcode: string, cssW: number, cs
     ctx.fillText(text, cssW / 2, cssH / 2);
   };
 
-  // A dithered/relief raster can post an enormous program; parsing + drawing every
-  // move would jank the dialog. The run time + summary still show — just skip the plot.
-  if (gcode.length > 2_500_000) {
+  if (segments.length > 20_000) {
     note("Backplot omitted for a large program");
     return;
   }
 
-  const { segments, bounds } = parseGcodePath(gcode);
   if (!bounds) {
     note("No toolpath motion");
     return;
@@ -96,6 +109,35 @@ function drawBackplot(canvas: HTMLCanvasElement, gcode: string, cssW: number, cs
   ctx.setLineDash([]);
 }
 
+/** Draw the toolpath into `canvas`, fit to its bounds (Y-up → screen Y-down). */
+function drawBackplot(canvas: HTMLCanvasElement, gcode: string, cssW: number, cssH: number): void {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  canvas.style.width = `${cssW}px`;
+  canvas.style.height = `${cssH}px`;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#15161a";
+  ctx.fillRect(0, 0, cssW, cssH);
+
+  const note = (text: string): void => {
+    ctx.fillStyle = "rgba(200,200,210,0.6)";
+    ctx.font = "13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(text, cssW / 2, cssH / 2);
+  };
+
+  if (gcode.length > 2_500_000) {
+    note("Backplot omitted for a large program");
+    return;
+  }
+
+  const { segments, bounds } = parseGcodePath(gcode);
+  drawToolpathSegments(canvas, segments, bounds, cssW, cssH);
+}
+
 /**
  * Show the export preview. Resolves true to export, false on Cancel / Escape /
  * backdrop-click. If any finding is an error, the primary button reads "Export
@@ -105,7 +147,14 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
   return new Promise((resolve) => {
     const errors = opts.findings.filter((f) => f.severity === "error").length;
     const warnings = opts.findings.length - errors;
-    const est = estimateGCodeTime(opts.gcode);
+    const est =
+      opts.estimatedSeconds !== undefined
+        ? {
+            seconds: opts.estimatedSeconds,
+            cutSeconds: opts.estimatedCutSeconds ?? opts.estimatedSeconds,
+            rapidSeconds: opts.estimatedRapidSeconds ?? 0,
+          }
+        : estimateGCodeTime(opts.gcode ?? "");
 
     const backdrop = document.createElement("div");
     backdrop.className = "tp-backdrop";
@@ -121,12 +170,30 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     hdr.className = "tp-dialog-header";
     const h = document.createElement("h3");
     h.textContent = "Export preview";
+    if (opts.isExperimental) {
+      const badge = document.createElement("span");
+      badge.textContent = "EXPERIMENTAL";
+      badge.style.cssText =
+        "display:inline-block;margin-left:8px;padding:2px 6px;font-size:11px;font-weight:700;letter-spacing:0.04em;border-radius:4px;background:#f59e0b;color:#111;vertical-align:middle;";
+      h.appendChild(badge);
+    }
     hdr.appendChild(h);
     dialog.appendChild(hdr);
 
     const body = document.createElement("div");
     body.className = "tp-dialog-body";
     dialog.appendChild(body);
+
+    if (opts.isExperimental) {
+      const expNotice = document.createElement("div");
+      expNotice.style.cssText =
+        "margin-bottom:12px;padding:8px 10px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);" +
+        "background:rgba(245,158,11,0.08);color:#fbbf24;font-size:12px;line-height:1.4;";
+      expNotice.innerHTML =
+        "<strong>Experimental Post-Processor:</strong> This export produces binary controller bytecode. " +
+        "Always dry-run framing on your machine's physical control panel with laser power off before cutting.";
+      body.appendChild(expNotice);
+    }
 
     // Backplot.
     const canvas = document.createElement("canvas");
@@ -219,7 +286,12 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     // Draw after layout so the canvas has its final CSS width.
     requestAnimationFrame(() => {
       const cssW = canvas.clientWidth || 490;
-      drawBackplot(canvas, opts.gcode, cssW, Math.round(cssW * 0.5));
+      const cssH = Math.round(cssW * 0.5);
+      if (opts.segments) {
+        drawToolpathSegments(canvas, opts.segments, opts.bounds ?? null, cssW, cssH);
+      } else if (opts.gcode) {
+        drawBackplot(canvas, opts.gcode, cssW, cssH);
+      }
       okBtn.focus();
     });
   });

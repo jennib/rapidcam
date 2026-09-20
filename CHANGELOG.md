@@ -12,6 +12,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Experimental Ruida DSP (.rd) export for CO₂/fiber lasers.** RapidCAM can now
+  export toolpaths directly to the proprietary Ruida RDC6442/6445 binary format
+  (`.rd`), marked prominently as **[EXPERIMENTAL]** in the UI with an operator
+  risk confirmation modal before downloading. The binary exporter compiles
+  vector cuts, markings/scores, area fills, and greyscale photographic rasters
+  directly into scrambled Ruida bytecode (`0x88` move, `0xA8` cut, 5-byte base-127
+  micrometer coordinates, 14-bit min/max power, air assist commands, and EOF).
+  The implementation is accompanied by a dedicated laser pre-flight linter
+  checking for machine bed perimeter overtravel, 0% power, and 0 feed anomalies,
+  as well as controller homing corner configuration (Top-Right, Top-Left,
+  Bottom-Left) in Post Settings. See [docs/ruida-dsp-export.md](docs/ruida-dsp-export.md).
+
 - **The Pen tool's handle pull honours Shift.** Dragging a smooth node with
   (Shift) held keeps its handles on a 45° step — the way a vector editor
   constrains a handle drag — instead of following the pointer exactly. The knot

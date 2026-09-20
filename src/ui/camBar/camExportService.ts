@@ -30,7 +30,13 @@ import {
   getNcsenderUrl,
   getPostFor,
   getRotaryAxisWord,
+  getRuidaHomingCorner,
+  getRuidaMagicByte,
 } from "../../core/prefs";
+import { getLaserPost } from "../../cam/laserposts";
+import { isBinaryLaserPost, type LaserPost } from "../../cam/laserposts/base";
+import { laserToolpathPreview } from "../../cam/laser/laserGeometry";
+import { lintLaserJob } from "../../cam/laser/laserLinter";
 import { formatLength } from "../../core/units";
 import { openInGeditor } from "../../io/geditor";
 import { sendToGsender } from "../../io/gsender";
@@ -157,10 +163,94 @@ export class CamExportService {
     }
   }
 
+  private getLaserPost(): LaserPost {
+    return getLaserPost(getPostFor("laser"));
+  }
+
+  /**
+   * Export laser operations using a binary controller post-processor (e.g. Ruida .rd).
+   * Includes safety pre-flight risk agreement dialog, geometric backplot preview, and binary download.
+   */
+  public async exportBinaryLaser(
+    ops: CAMOperation[],
+    baseName: string,
+    opts: { what?: string; isAll?: boolean } = {},
+  ): Promise<void> {
+    if (ops.length === 0) return;
+    if (!(await this.confirmMissingFonts())) return;
+    const post = this.getLaserPost();
+    if (!isBinaryLaserPost(post)) return;
+
+    if (post.isExperimental) {
+      const agreed = await confirmDialog({
+        title: `Experimental Post-Processor: ${post.name}`,
+        message:
+          `${post.name} is an EXPERIMENTAL feature.\n\n` +
+          "• Ruida uses binary controller bytecode rather than human-readable G-code.\n" +
+          "• Always verify framing on your machine's physical control panel with laser emission disabled before cutting.\n" +
+          "• Ensure your controller homing corner is correctly configured in Machine Settings.\n\n" +
+          "Do you agree to proceed at your own risk?",
+        confirmLabel: "I understand, proceed",
+        cancelLabel: "Cancel",
+        danger: true,
+      });
+      if (!agreed) return;
+    }
+
+    const findings = lintLaserJob(this.doc, ops, { bed: getBed() });
+    const preview = laserToolpathPreview(this.doc, ops);
+    const foot = stockFootprint(this.doc);
+    const fw = formatLength(foot.width, "mm");
+    const fh = formatLength(foot.height, "mm");
+    const stockLabel = `${fw} × ${fh}mm`;
+    const name = this.exportName(baseName, post.extension);
+
+    const proceed = await openExportPreview({
+      filename: name,
+      opCount: ops.length,
+      stockLabel,
+      findings,
+      segments: preview.segments,
+      bounds: preview.bounds,
+      estimatedSeconds: preview.totalSeconds,
+      estimatedCutSeconds: preview.cutSeconds,
+      estimatedRapidSeconds: preview.rapidSeconds,
+      isExperimental: post.isExperimental,
+    });
+    if (!proceed) return;
+
+    busyOn("Encoding Ruida bytecode…");
+    await nextPaint();
+    let bytes: Uint8Array;
+    try {
+      bytes = post.encode(this.doc, ops, {
+        bed: getBed(),
+        homingCorner: getRuidaHomingCorner(),
+        magicByte: getRuidaMagicByte(),
+      });
+    } finally {
+      busyOff();
+    }
+
+    track("binary_laser_generated", {
+      post: post.id,
+      operation_count: ops.length,
+      bytes: bytes.length,
+    });
+    const file = this.download(bytes, name, post.mimeType);
+    const what = opts.what ?? `${ops.length} toolpath${ops.length > 1 ? "s" : ""}`;
+    toast(`Exported ${what} (${bytes.length} bytes) → ${file}`);
+    maybeShowSharePrompt();
+  }
+
   /** Export all toolpaths. */
   public async generate(): Promise<void> {
     if (this.doc.operations.length === 0) {
       toast("Add at least one toolpath first.");
+      return;
+    }
+    if (this.doc.isLaser && isBinaryLaserPost(this.getLaserPost())) {
+      await this.exportBinaryLaser(this.doc.operations, "all", { isAll: true });
       return;
     }
     if (!(await this.confirmMissingFonts())) return;
@@ -237,6 +327,10 @@ export class CamExportService {
     opts: { what?: string } = {},
   ): Promise<void> {
     if (ops.length === 0) return;
+    if (this.doc.isLaser && isBinaryLaserPost(this.getLaserPost())) {
+      await this.exportBinaryLaser(ops, baseName, opts);
+      return;
+    }
     // An inlay in the selection is two boards — post the pair, not one program.
     if (ops.some((op) => op.type === "inlay")) {
       await this.exportInlayPrograms(ops, baseName);
@@ -255,6 +349,12 @@ export class CamExportService {
   public async exportSingleOp(op: CAMOperation, index: number): Promise<void> {
     if (op.type === "inlay") {
       await this.exportInlayPrograms([op], `op${index + 1}-${op.name}`);
+      return;
+    }
+    if (this.doc.isLaser && isBinaryLaserPost(this.getLaserPost())) {
+      const preview = laserToolpathPreview(this.doc, [op]);
+      this.ctx.onOpGenerated?.(op.id, preview.totalSeconds);
+      await this.exportBinaryLaser([op], `op${index + 1}-${op.name}`, { what: `"${op.name}"` });
       return;
     }
     const code = await this.generateProgram([op]);
@@ -395,6 +495,10 @@ export class CamExportService {
   public async sendToMachine(): Promise<void> {
     if (this.doc.operations.length === 0) {
       toast("Add at least one toolpath first.");
+      return;
+    }
+    if (this.doc.isLaser && isBinaryLaserPost(this.getLaserPost())) {
+      toast("Send to Machine is for G-code streaming. Use Export to download the .rd file for Ruida DSP.");
       return;
     }
     showSenderDialog((selectedApp) => {
@@ -768,8 +872,11 @@ export class CamExportService {
     return formatExportName({ project: this.projectName(), scope, ext });
   }
 
-  public download(code: string, filename: string): string {
-    const blob = new Blob([code], { type: "text/plain" });
+  public download(code: string | Uint8Array, filename: string, mimeType?: string): string {
+    const isBinary = code instanceof Uint8Array;
+    const blob = new Blob([code as BlobPart], {
+      type: mimeType ?? (isBinary ? "application/octet-stream" : "text/plain"),
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;

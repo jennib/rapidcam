@@ -15,6 +15,8 @@ import {
   setBed,
   getEmbedGcodeThumbnails,
   setEmbedGcodeThumbnails,
+  getRuidaHomingCorner,
+  setRuidaHomingCorner,
 } from "../core/prefs";
 import {
   type CADDocument,
@@ -25,7 +27,8 @@ import {
   type RotarySettings,
 } from "../model/document";
 import { formatLength, parseLength } from "../core/units";
-import { laserPostOptions } from "../cam/laserposts";
+import { laserPostOptions, getLaserPost } from "../cam/laserposts";
+import { isBinaryLaserPost } from "../cam/laserposts/base";
 import { defaultRotarySettings, circumference, ARC_TOL_DEFAULT } from "../cam/klein";
 import { registerModal } from "./modal";
 import { createGcodeBlockEditor, type BlockContext } from "./gcodeBlockEditor";
@@ -96,6 +99,24 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   const ppSelect = document.createElement("select");
   ppSelect.className = "unit post-settings-select";
   const ppField = labeledRow("Post-processor", ppSelect);
+
+  const ruidaBanner = document.createElement("div");
+  ruidaBanner.style.cssText =
+    "margin:8px 0 12px;padding:8px 10px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);" +
+    "background:rgba(245,158,11,0.08);color:#fbbf24;font-size:12px;line-height:1.4;";
+  ruidaBanner.innerHTML =
+    "<strong>Experimental Post-Processor:</strong> Ruida DSP (.rd) produces binary controller bytecode. " +
+    "Verify bed dimensions, homing corner, and frame on your machine keypad before cutting.";
+
+  const homingSelect = smallSelect(
+    [
+      ["top-right", "Top-Right (Standard CO2)"],
+      ["top-left", "Top-Left"],
+      ["bottom-left", "Bottom-Left"],
+    ],
+    getRuidaHomingCorner(),
+  );
+  const homingRow = labeledRow("Controller homing corner", homingSelect);
 
   const tcCheck = document.createElement("input");
   tcCheck.type = "checkbox";
@@ -342,6 +363,21 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     endArea.dispose();
   };
 
+  const updatePostVisibility = (): void => {
+    const kind = kindSelect.value as MachineKind;
+    const laser = isLaser(kind);
+    const isBinary = laser && isBinaryLaserPost(getLaserPost(ppSelect.value));
+    ruidaBanner.style.display = isBinary ? "" : "none";
+    homingRow.style.display = isBinary ? "" : "none";
+    thumbRow.style.display = laser ? "none" : "";
+    note.style.display = isBinary ? "none" : "";
+    startArea.field.style.display = isBinary ? "none" : "";
+    endArea.field.style.display = isBinary ? "none" : "";
+  };
+  ppSelect.addEventListener("change", updatePostVisibility);
+  kindSelect.addEventListener("change", updatePostVisibility);
+  updatePostVisibility();
+
   const buttons = document.createElement("div");
   buttons.className = "post-settings-buttons";
   const cancel = document.createElement("button");
@@ -383,6 +419,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     }
     // Machine profile (localStorage) — never written into the .rcam.
     setPostFor(isLaser(kind) ? "laser" : "mill", ppSelect.value);
+    setRuidaHomingCorner(homingSelect.value as "top-right" | "top-left" | "bottom-left");
     setHasToolChanger(tcCheck.checked);
     setRotaryAxisWord(rWordSelect.value as "A" | "B");
     setArcTolerance(Math.max(0.001, Number(tolInput.value) || ARC_TOL_DEFAULT));
@@ -405,6 +442,8 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     title,
     kindField,
     ppField,
+    ruidaBanner,
+    homingRow,
     tcRow,
     coolantRow,
     thumbRow,

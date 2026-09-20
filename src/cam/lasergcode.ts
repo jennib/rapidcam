@@ -12,42 +12,32 @@
  */
 
 import type { Vec2 } from "../core/vec2";
-import { machinableEntityMap } from "./machinable";
-import { flattenBezier } from "../core/geom";
 import { type CADDocument, resolveOrigin, stockFootprint } from "../model/document";
-import {
-  type Entity,
-  LineEntity,
-  CircleEntity,
-  RectEntity,
-  PolylineEntity,
-  BezierEntity,
-  TextEntity,
-  ArcEntity,
-  RasterImageEntity,
-} from "../model/entities";
-import { textToContours } from "./textOutlines";
-import {
-  rasterEngrave,
-  type RasterScanRow,
-  type RasterXf,
-  makeRasterXf,
-  xfPoint,
-} from "./rasterEngrave";
-import { getImageGrid } from "../core/imageManager";
+import { type ArcEntity, RasterImageEntity } from "../model/entities";
+import { type RasterScanRow, type RasterXf, xfPoint } from "./rasterEngrave";
 import type { CAMOperation } from "./types";
 import { DEFAULTS, resolveOpLaser } from "./types";
-import { offsetPolygon, signedArea } from "./offset";
-import { chainOpenCurvesIntoLoops } from "./loops";
-import { rasterRows, rasterRowsWithIslands } from "./pocket";
-import { groupContoursIntoRegions } from "./vcarve";
 import { fitArcs } from "./arcfit";
 import { expandOpPatternTargets } from "./patternExpand";
-import { orderOpenChains } from "./traverseOptimize";
 import { insertTimeEstimateComment } from "./timeEstimate";
 import { n, toAsciiGcode, X, Y } from "./postprocessors/base";
-import { type LaserPost, getLaserPost } from "./laserposts";
-import { AIR_ON_DEFAULT, AIR_OFF_DEFAULT } from "./laserposts/base";
+import {
+  type LaserGCodePost,
+  DEFAULT_LASER_POST,
+  getLaserPost,
+} from "./laserposts";
+import { AIR_ON_DEFAULT, AIR_OFF_DEFAULT, isBinaryLaserPost } from "./laserposts/base";
+import {
+  type LaserFillGeometry,
+  type LaserPrim,
+  laserFillGeometry,
+  laserOpItems,
+  circlePolyline,
+  arcPolyline,
+} from "./laser/laserGeometry";
+
+export { type LaserFillGeometry, laserFillGeometry, laserOpItems };
+
 
 export interface LaserGCodeOptions {
   /**
@@ -172,351 +162,7 @@ function traceArc(arc: ArcEntity, passes: number, cut: CutCtx, ox: number, oy: n
   return lines;
 }
 
-/**
- * Kerf-compensate a closed contour for a profile cut: offset outward ("outside")
- * or inward ("inside") by half the op's kerf width. 0 kerf = cut on the line.
- */
-function kerfPaths(verts: Vec2[], op: CAMOperation, post: LaserPost): Vec2[][] {
-  const kerf = op.kerfWidth ?? 0;
-  if (!post.kerfCompensated || kerf <= 0) return [verts];
-  const ccw = signedArea(verts) >= 0 ? verts : [...verts].reverse();
-  const d = (op.side === "outside" ? 1 : -1) * (kerf / 2);
-  const offs = offsetPolygon(ccw, d);
-  return offs.length ? offs : [];
-}
 
-// --- per-operation geometry --------------------------------------------------
-
-/** A drawable/cuttable primitive produced by an op's geometry dispatch. */
-type LaserPrim =
-  | { kind: "poly"; pts: Vec2[]; closed: boolean }
-  | { kind: "circle"; cx: number; cy: number; r: number }
-  | { kind: "arc"; arc: ArcEntity }
-  | { kind: "fill"; segs: Vec2[][]; overscan: number }
-  | { kind: "raster"; rows: RasterScanRow[]; overscan: number; xf: RasterXf };
-
-/** One dispatch result: a cut primitive or a skip note, kept in entity order. */
-type LaserItem = LaserPrim | { kind: "note"; text: string };
-
-/** Circle radius after profile kerf compensation (engrave = on the centreline). */
-function profileCircleRadius(r: number, op: CAMOperation, post: LaserPost): number {
-  const kerf = post.kerfCompensated ? (op.kerfWidth ?? 0) : 0;
-  return r + (op.side === "outside" ? 1 : -1) * (kerf / 2);
-}
-
-/** Closed contour rings of an entity for area fill, or null if it isn't closed. */
-function fillableContours(ent: Entity): Vec2[][] | null {
-  if (ent instanceof CircleEntity) return [circlePolyline(ent.center.x, ent.center.y, ent.radius)];
-  if (ent instanceof RectEntity) return [ent.outlinePoints()];
-  if (ent instanceof PolylineEntity) return ent.closed ? [ent.outlinePoints()] : null;
-  if (ent instanceof TextEntity) {
-    const cs = textToContours(ent)
-      .filter((c) => c.closed)
-      .map((c) => c.points);
-    return cs.length ? cs : null;
-  }
-  return null; // line / arc / bezier are open — nothing to fill
-}
-
-/** Scan-line fill of a region as a list of beam-on segments (each [a, b]). */
-function fillSegments(outer: Vec2[], holes: Vec2[][], spacing: number): Vec2[][] {
-  const rows =
-    holes.length > 0 ? rasterRowsWithIslands(outer, holes, spacing) : rasterRows(outer, spacing);
-  const segs: Vec2[][] = [];
-  for (const row of rows)
-    for (let i = 0; i + 1 < row.length; i += 2) segs.push([row[i], row[i + 1]]);
-  return segs;
-}
-
-/** What an area-fill engrave actually burns: region outlines plus the flood. */
-export interface LaserFillGeometry {
-  /** Closed rings burned as crisp edges — outer boundaries and their holes. */
-  outlines: Vec2[][];
-  /** Beam-on scan segments flooding the interiors (each `[a, b]`), world mm. */
-  segments: Vec2[][];
-  /** Ids of targeted entities that aren't closed, so can't be filled. */
-  skipped: string[];
-}
-
-/**
- * Resolve what an `laserFill` engrave burns, in world mm: every targeted closed
- * contour grouped even–odd into solids-with-holes (so letter counters stay
- * clear), each region outlined, and the interiors flooded with scan segments.
- *
- * Exported because the 3-D preview must remove exactly the material the beam
- * removes. When the height-map rasterizer computed its own idea of an engrave it
- * only ever stroked the outline, so a solid fill previewed as hollow lettering —
- * the program and the picture disagreed. One implementation, one answer.
- */
-export function laserFillGeometry(
-  op: CAMOperation,
-  entityMap: Map<string, Entity>,
-): LaserFillGeometry {
-  const contours: Vec2[][] = [];
-  const skipped: string[] = [];
-  for (const id of op.entityIds) {
-    const ent = entityMap.get(id);
-    if (!ent || ent.isConstruction) continue;
-    const cs = fillableContours(ent);
-    if (cs) contours.push(...cs);
-    else skipped.push(ent.id);
-  }
-  const spacing = Math.max(0.01, op.laserFillSpacing ?? DEFAULTS.laserFillSpacing);
-  const outlines: Vec2[][] = [];
-  const segments: Vec2[][] = [];
-  for (const region of groupContoursIntoRegions(contours)) {
-    outlines.push(region.outer, ...region.holes);
-    segments.push(...fillSegments(region.outer, region.holes, spacing));
-  }
-  return { outlines, segments, skipped };
-}
-
-/**
- * Build the raster-engrave primitive for one image entity: resolve its greyscale
- * pixels, sweep them into power-modulated scan rows at the op's resolution, and
- * attach the entity's local→world transform (so the emitter rotates each point).
- * The rows stay in image-local mm; a rotated image engraves along its own tilted
- * rows. Returns a skip note if the pixels are missing or it produces no burn.
- */
-function rasterItemsForImage(ent: RasterImageEntity, op: CAMOperation): LaserItem[] {
-  const grid = getImageGrid(ent.imageId);
-  if (!grid) return [{ kind: "note", text: `image (${ent.id}) pixels not loaded — skipped` }];
-
-  const rows = rasterEngrave(grid, {
-    widthMM: ent.widthMM,
-    heightMM: ent.heightMM,
-    lineIntervalMM:
-      op.rasterLineInterval && op.rasterLineInterval > 0
-        ? op.rasterLineInterval
-        : DEFAULTS.rasterLineInterval,
-    dotPitchMM: op.rasterDotPitch,
-    maxPower: op.laserPower ?? DEFAULTS.laserPower,
-    minPower: op.rasterMinPower ?? DEFAULTS.rasterMinPower,
-    invert: op.rasterInvert,
-    dither: op.rasterDither,
-    flipX: ent.flipX,
-    flipY: ent.flipY,
-  });
-  if (rows.length === 0)
-    return [
-      { kind: "note", text: `image (${ent.id}) engraved nothing (blank or zero size) — skipped` },
-    ];
-
-  return [
-    {
-      kind: "raster",
-      rows,
-      overscan: Math.max(0, op.laserOverscan ?? 0),
-      xf: makeRasterXf(ent.position, ent.angle),
-    },
-  ];
-}
-
-/**
- * Push the kerf-compensated ring(s) of a closed profile contour. If an inside
- * kerf is wider than the feature, the offset collapses to nothing — emit a note
- * instead of silently dropping the cut (mirrors the mill path's warnings).
- */
-function pushClosedProfile(
-  items: LaserItem[],
-  verts: Vec2[],
-  op: CAMOperation,
-  post: LaserPost,
-): void {
-  const paths = kerfPaths(verts, op, post);
-  if (paths.length === 0) {
-    items.push({
-      kind: "note",
-      text: `a closed profile vanished under inside kerf ${op.kerfWidth}mm (wider than the feature) — skipped`,
-    });
-    return;
-  }
-  for (const p of paths) items.push({ kind: "poly", pts: p, closed: true });
-}
-
-/**
- * Expand an operation's entities into ordered cut primitives (kerf applied for
- * closed profiles) plus any skip notes. Shared by the G-code emitter and the
- * flat preview so the two can never drift — see {@link laserOpBody} and
- * {@link laserPreviewPaths}. Volumetric op types yield a single note.
- */
-function laserOpItems(op: CAMOperation, doc: CADDocument, post: LaserPost): LaserItem[] {
-  if (op.type !== "profile" && op.type !== "engrave" && op.type !== "score")
-    return [
-      {
-        kind: "note",
-        text: `${op.type} has no laser equivalent — use Cut, Score, or Engrave; skipped`,
-      },
-    ];
-
-  const entityMap = machinableEntityMap(doc);
-  // A score/fold follows the geometry centreline with no kerf offset (like a
-  // vector engrave) — only "profile" is a kerf-compensated cut.
-  const profile = op.type === "profile";
-  const items: LaserItem[] = [];
-
-  // Raster engrave: an Engrave op targeting image entities. Each image is swept as
-  // a greyscale raster (power per dot). Images are handled exclusively — any other
-  // entity in the same op is noted and ignored, since a raster sweep and a vector
-  // trace don't mix in one op.
-  if (op.type === "engrave") {
-    const live = op.entityIds
-      .map((id) => entityMap.get(id))
-      .filter((e): e is Entity => !!e && !e.isConstruction);
-    const images = live.filter((e): e is RasterImageEntity => e instanceof RasterImageEntity);
-    if (images.length > 0) {
-      for (const img of images) items.push(...rasterItemsForImage(img, op));
-      const others = live.length - images.length;
-      if (others > 0)
-        items.push({
-          kind: "note",
-          text: `raster engrave ignores ${others} non-image entit${others === 1 ? "y" : "ies"} in this op`,
-        });
-      return items;
-    }
-  }
-
-  // Area-fill engrave: gather every closed contour, group even–odd into solids
-  // with holes (so letter counters stay clear), outline each, then flood the
-  // interior with scan-line segments. Replaces the centreline dispatch below.
-  if (op.type === "engrave" && op.laserFill) {
-    const { outlines, segments, skipped } = laserFillGeometry(op, entityMap);
-    for (const id of skipped)
-      items.push({ kind: "note", text: `${id} skipped — fill needs a closed shape` });
-    // Outline every region first (crisp edges), then flood. Keeping the flood
-    // last matters for overscan on modal heads: its per-block S leaves power at 0,
-    // which is fine right before the op's beam-off but would starve a later cut.
-    for (const ring of outlines) items.push({ kind: "poly", pts: ring, closed: true });
-    if (segments.length > 0)
-      items.push({ kind: "fill", segs: segments, overscan: Math.max(0, op.laserOverscan ?? 0) });
-    return items;
-  }
-
-  // Chain selected open curves (lines, arcs, beziers, open polylines) into
-  // closed loops (profile only) — so a rounded-rectangle outline of lines +
-  // fillet arcs cuts as one closed shape. Loose lines are noted; other
-  // unchained open curves fall through to the per-entity notes below.
-  const chainedIds = new Set<string>();
-  if (profile) {
-    const candidates = op.entityIds
-      .map((id) => entityMap.get(id))
-      .filter((e): e is Entity => !!e && !e.isConstruction);
-    const { loops, leftover } = chainOpenCurvesIntoLoops(candidates);
-    for (const { verts, ids } of loops) {
-      pushClosedProfile(items, verts, op, post);
-      for (const id of ids) chainedIds.add(id);
-    }
-    const looseLines = leftover.filter((e): e is LineEntity => e instanceof LineEntity);
-    if (looseLines.length > 0) {
-      items.push({
-        kind: "note",
-        text: `${looseLines.length} selected line(s) do not form a closed polygon — skipped`,
-      });
-      for (const e of looseLines) chainedIds.add(e.id);
-    }
-  }
-
-  for (const id of op.entityIds) {
-    if (chainedIds.has(id)) continue;
-    const ent = entityMap.get(id);
-    if (!ent || ent.isConstruction) continue;
-
-    // Text → glyph contours (closed for profile; each contour for engrave).
-    if (ent instanceof TextEntity) {
-      const contours = textToContours(ent);
-      if (contours.length === 0) {
-        items.push({ kind: "note", text: `text "${ent.text}" — font not loaded or no glyphs` });
-        continue;
-      }
-      for (const c of contours) {
-        if (profile && c.closed) pushClosedProfile(items, c.points, op, post);
-        else items.push({ kind: "poly", pts: c.points, closed: c.closed });
-      }
-      continue;
-    }
-    if (ent instanceof CircleEntity) {
-      const r = profile ? profileCircleRadius(ent.radius, op, post) : ent.radius;
-      if (r > 0) items.push({ kind: "circle", cx: ent.center.x, cy: ent.center.y, r });
-      else
-        items.push({
-          kind: "note",
-          text: `circle (${ent.id}) vanished under inside kerf ${op.kerfWidth}mm (radius ≤ 0) — skipped`,
-        });
-      continue;
-    }
-    if (ent instanceof RectEntity) {
-      const base = ent.outlinePoints();
-      if (profile) pushClosedProfile(items, base, op, post);
-      else items.push({ kind: "poly", pts: base, closed: true });
-      continue;
-    }
-    if (ent instanceof PolylineEntity) {
-      const base = ent.outlinePoints();
-      if (ent.closed) {
-        if (profile) pushClosedProfile(items, base, op, post);
-        else items.push({ kind: "poly", pts: base, closed: true });
-      } else if (profile) {
-        items.push({
-          kind: "note",
-          text: `open polyline (${ent.id}) skipped — profile requires closed geometry`,
-        });
-      } else {
-        items.push({ kind: "poly", pts: base, closed: false });
-      }
-      continue;
-    }
-    if (ent instanceof LineEntity) {
-      // Profile-chained lines were handled above; a leftover single line can only
-      // be engraved (it's an open path).
-      if (!profile) items.push({ kind: "poly", pts: [ent.a, ent.b], closed: false });
-      continue;
-    }
-    if (ent instanceof ArcEntity) {
-      if (profile)
-        items.push({
-          kind: "note",
-          text: `arc (${ent.id}) skipped — profile requires closed geometry (use Engrave for an open arc)`,
-        });
-      else items.push({ kind: "arc", arc: ent });
-      continue;
-    }
-    if (ent instanceof BezierEntity) {
-      if (profile)
-        items.push({
-          kind: "note",
-          text: `bezier (${ent.id}) skipped in profile — beziers are open paths`,
-        });
-      else
-        items.push({
-          kind: "poly",
-          pts: flattenBezier(ent.p0, ent.p1, ent.p2, ent.p3, 0.05),
-          closed: false,
-        });
-    }
-  }
-
-  // Optimize rapid travel across multiple open score/engrave paths:
-  if (items.length > 1 && (op.type === "score" || op.type === "engrave")) {
-    const openPolys = items.filter(
-      (it): it is { kind: "poly"; pts: Vec2[]; closed: boolean } =>
-        it.kind === "poly" && !it.closed,
-    );
-    if (openPolys.length > 1) {
-      const otherItems = items.filter((it) => it.kind !== "poly" || it.closed);
-      const { ox, oy } = resolveOrigin(doc);
-      const chains = openPolys.map((it) => ({ pts: it.pts, data: it }));
-      const ordered = orderOpenChains(chains, { x: ox, y: oy }, true);
-      const orderedPolys: LaserItem[] = ordered.map((ch) => ({
-        kind: "poly",
-        pts: ch.pts,
-        closed: false,
-      }));
-      return [...otherItems, ...orderedPolys];
-    }
-  }
-
-  return items;
-}
 
 /**
  * Trace area-fill scan segments `passes` times. With overscan, each lit run is
@@ -568,7 +214,7 @@ function traceRaster(
   passes: number,
   feed: number,
   overscan: number,
-  post: LaserPost,
+  post: LaserGCodePost,
   maxPower: number | undefined,
   ox: number,
   oy: number,
@@ -620,7 +266,7 @@ function emitPrim(
   cut: CutCtx,
   ox: number,
   oy: number,
-  post: LaserPost,
+  post: LaserGCodePost,
   maxPower: number | undefined,
 ): string[] {
   switch (prim.kind) {
@@ -656,10 +302,10 @@ function laserOpBody(
   doc: CADDocument,
   ox: number,
   oy: number,
-  post: LaserPost,
+  post: LaserGCodePost,
   maxPower: number | undefined,
 ): string[] {
-  const items = laserOpItems(op, doc, post);
+  const items = laserOpItems(op, doc, { kerfCompensated: post.kerfCompensated });
   // Nothing cuttable (only notes, e.g. a volumetric op type): surface the notes
   // without firing the beam.
   if (!items.some((it) => it.kind !== "note"))
@@ -689,27 +335,6 @@ function laserOpBody(
 
 // --- flat preview ------------------------------------------------------------
 
-/** Sample a circle into a closed polyline for the on-canvas preview. */
-function circlePolyline(cx: number, cy: number, r: number): Vec2[] {
-  const segs = Math.max(48, Math.ceil((2 * Math.PI * r) / 0.5));
-  return Array.from({ length: segs }, (_, i) => {
-    const a = (i / segs) * 2 * Math.PI;
-    return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
-  });
-}
-
-/** Sample an arc into an open polyline for the on-canvas preview. */
-function arcPolyline(arc: ArcEntity): Vec2[] {
-  const span = (((arc.endAngle - arc.startAngle) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-  const segs = Math.max(2, Math.ceil((arc.radius * span) / 0.5));
-  return Array.from({ length: segs + 1 }, (_, i) => {
-    const a = arc.startAngle + span * (i / segs);
-    return {
-      x: arc.center.x + arc.radius * Math.cos(a),
-      y: arc.center.y + arc.radius * Math.sin(a),
-    };
-  });
-}
 
 /** A cut path for the flat preview, in model/world coordinates. `intensity`
  *  (0..1) is set for raster-engrave runs so the preview can shade each dot by
@@ -743,7 +368,7 @@ export function laserPreviewPaths(
   for (const raw of rawOps) {
     // Same order as the generator, so the preview shows the layer's numbers.
     const op = expandOpPatternTargets(resolveOpLaser(raw, doc.layers, doc.entities), doc);
-    for (const it of laserOpItems(op, doc, post)) {
+    for (const it of laserOpItems(op, doc, { kerfCompensated: post.kerfCompensated })) {
       if (it.kind === "note") continue;
       if (it.kind === "circle")
         paths.push({ pts: circlePolyline(it.cx, it.cy, it.r), closed: true });
@@ -792,7 +417,8 @@ export function generateLaserGCode(
   );
   const { ox, oy } = resolveOrigin(doc); // Z origin is irrelevant for a laser
   const foot = stockFootprint(doc);
-  const post = getLaserPost(opts.postProcessor);
+  const rawPost = getLaserPost(opts.postProcessor);
+  const post: LaserGCodePost = isBinaryLaserPost(rawPost) ? DEFAULT_LASER_POST : (rawPost as unknown as LaserGCodePost);
   const maxPower = opts.laserMaxPower;
 
   const xLabel = { left: "Left", center: "Center", right: "Right" }[doc.origin.x];

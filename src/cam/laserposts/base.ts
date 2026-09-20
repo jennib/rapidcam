@@ -16,13 +16,26 @@
  * would implement (a `G4` dwell before each cut); lasers pierce instantly and
  * leave it undefined.
  */
-export interface LaserPost {
+import type { CADDocument } from "../../model/document";
+import type { CAMOperation } from "../types";
+
+export type LaserPostFormat = "gcode" | "binary";
+
+export interface BaseLaserPost {
   /** Stable id stored in the document (as `postProcessor`) and used for lookup. */
   readonly id: string;
   /** Human label for the machine-settings dropdown. */
   readonly name: string;
+  /** Post output format ("gcode" text or "binary" bytecode). Defaults to "gcode". */
+  readonly format?: LaserPostFormat;
   /** Whether closed profiles should be kerf-compensated (true for every beam/jet). */
   readonly kerfCompensated: boolean;
+  /** Whether this post-processor is experimental (triggers safety confirmation in UI). */
+  readonly isExperimental?: boolean;
+}
+
+export interface LaserGCodePost extends BaseLaserPost {
+  readonly format?: "gcode";
   /**
    * When true, power rides on each cutting move as an inline `S` word (Smoothie);
    * when false, {@link beamOn} sets it modally and cut moves carry no `S`.
@@ -51,6 +64,24 @@ export interface LaserPost {
   /** Optional pierce step before a cut (waterjet/plasma); unused by lasers. */
   pierce?(): string[];
 }
+
+export interface LaserBinaryPost extends BaseLaserPost {
+  readonly format: "binary";
+  /** File extension without leading dot, e.g. "rd". */
+  readonly extension: string;
+  /** MIME type for file download, e.g. "application/octet-stream". */
+  readonly mimeType: string;
+  /** Encode CAD document and operations into native controller bytecode. */
+  encode(doc: CADDocument, ops: CAMOperation[], opts?: Record<string, unknown>): Uint8Array;
+}
+
+export type LaserPost = LaserGCodePost | LaserBinaryPost;
+
+/** Type guard checking whether a post-processor produces binary bytecode. */
+export function isBinaryLaserPost(p: LaserPost): p is LaserBinaryPost {
+  return p.format === "binary";
+}
+
 
 /** Default air-assist commands (a relay on the flood output) when a post doesn't override. */
 export const AIR_ON_DEFAULT = ["M8 ; air assist on"];

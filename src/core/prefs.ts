@@ -67,6 +67,53 @@ export function setPostFor(head: "mill" | "laser", id: string): void {
   }
 }
 
+const RUIDA_HOMING_CORNER_KEY = "rcam_ruida_homing_corner";
+const RUIDA_MAGIC_BYTE_KEY = "rcam_ruida_magic_byte";
+
+export type RuidaHomingCorner = "top-right" | "top-left" | "bottom-left";
+export const DEFAULT_RUIDA_HOMING_CORNER: RuidaHomingCorner = "top-right";
+export const DEFAULT_RUIDA_MAGIC_BYTE = 0x88;
+
+export function getRuidaHomingCorner(): RuidaHomingCorner {
+  try {
+    const v = localStorage.getItem(RUIDA_HOMING_CORNER_KEY);
+    if (v === "top-left" || v === "bottom-left" || v === "top-right") return v;
+  } catch {
+    /* storage disabled */
+  }
+  return DEFAULT_RUIDA_HOMING_CORNER;
+}
+
+export function setRuidaHomingCorner(corner: RuidaHomingCorner): void {
+  try {
+    localStorage.setItem(RUIDA_HOMING_CORNER_KEY, corner);
+  } catch {
+    /* storage disabled */
+  }
+}
+
+export function getRuidaMagicByte(): number {
+  try {
+    const v = localStorage.getItem(RUIDA_MAGIC_BYTE_KEY);
+    if (v !== null) {
+      const n = parseInt(v, 16);
+      if (!Number.isNaN(n) && n >= 0 && n <= 255) return n;
+    }
+  } catch {
+    /* storage disabled */
+  }
+  return DEFAULT_RUIDA_MAGIC_BYTE;
+}
+
+export function setRuidaMagicByte(byte: number): void {
+  try {
+    localStorage.setItem(RUIDA_MAGIC_BYTE_KEY, byte.toString(16));
+  } catch {
+    /* storage disabled */
+  }
+}
+
+
 /** Whether the machine has an automatic tool changer (emit T/M6 rather than M0). */
 export function getHasToolChanger(): boolean {
   try {

@@ -1,4 +1,4 @@
-import { type LaserPost, scaledPower } from "./base";
+import { type LaserGCodePost, scaledPower } from "./base";
 
 /**
  * GRBL / FluidNC laser with **M4 dynamic power** — the beam power scales with the
@@ -7,7 +7,7 @@ import { type LaserPost, scaledPower } from "./base";
  * Power is `S 0–$30` (default max 1000); GRBL laser mode (`$32=1`) makes `G0`
  * rapids travel with the beam off.
  */
-export const GRBL_DYNAMIC: LaserPost = {
+export const GRBL_DYNAMIC: LaserGCodePost = {
   id: "grbl-dynamic",
   name: "GRBL / FluidNC (M4 dynamic)",
   kerfCompensated: true,
