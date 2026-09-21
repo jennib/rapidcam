@@ -473,7 +473,6 @@ export class App {
         hasSelection: () => this.doc.selected.length > 0,
         onToggle3D: () => this.toggle3DPreview(dom.canvasHost, dom.webglHost, dom.splitDivider),
         is3DVisible: () => this.preview3DVisible || this.laserPreviewVisible,
-        previewLabel: () => (this.doc.isLaser ? "Laser Preview" : "3D Preview"),
         onToggleDimensions: () => {
           this.renderer.showDimensions = !this.renderer.showDimensions;
           this.requestRender();

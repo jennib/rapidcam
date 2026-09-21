@@ -24,7 +24,6 @@ function openMenu(): HTMLElement {
     hasSelection: () => true,
     onToggle3D: () => {},
     is3DVisible: () => false,
-    previewLabel: () => "3D Preview",
     onToggleDimensions: () => {},
     areDimensionsVisible: () => true,
     onToggleToolpaths: () => {},

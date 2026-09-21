@@ -1,6 +1,18 @@
 import { getUiScale, setUiScale, UI_SCALES } from "../core/uiScale";
 import { placeUnder } from "./overlayPlacement";
 
+/**
+ * The ONE name for the preview toggle. The menu row used to be relabelled
+ * "Laser Preview" on a laser document while the button over the canvas stayed
+ * "3D" / "Toggle 3D Preview" — two names for one control, and a user looking
+ * for the 3D preview in a laser job found no row called that and concluded
+ * laser jobs have none. They do: the same pane opens, and it shows the burn.
+ *
+ * `index.html` spells the button's title and aria-label from this word too;
+ * `test/previewToggleLabel.test.ts` is what keeps the two surfaces in step.
+ */
+export const PREVIEW_TOGGLE_LABEL = "3D Preview";
+
 export interface ViewMenuCallbacks {
   onFit: () => void;
   /** Zoom to the selection; `hasSelection` decides whether the row is live. */
@@ -8,8 +20,6 @@ export interface ViewMenuCallbacks {
   hasSelection: () => boolean;
   onToggle3D: () => void;
   is3DVisible: () => boolean;
-  /** Menu label for the preview toggle — varies by machine (3D mill vs laser). */
-  previewLabel: () => string;
   onToggleDimensions: () => void;
   areDimensionsVisible: () => boolean;
   /** The job's cutter paths on the 2-D canvas (see camBackplotManager.ts). */
@@ -115,7 +125,7 @@ export class ViewMenu {
       });
     }
     const checked = this.cb.is3DVisible();
-    this.item((checked ? "✓ " : "   ") + this.cb.previewLabel(), "", () => {
+    this.item((checked ? "✓ " : "   ") + PREVIEW_TOGGLE_LABEL, "", () => {
       this.close();
       this.cb.onToggle3D();
     });
