@@ -188,6 +188,91 @@ describe("rcam v3 schema", () => {
    * "(width - 2 * wall) / (count + 1)" is thirty-two; nothing a person types is
    * near either limit. This refuses the machine-generated case.
    */
+  /**
+   * The same cap, everywhere an expression is stored.
+   *
+   * `variables[].expr` was capped first because rcamhub renders it, but a
+   * formula is a formula: a dimension's, a binding's, a pattern's count, and
+   * the per-param maps on features and operations are all the same free text
+   * evaluated by the same evaluator. Capping one and leaving nine was an
+   * accident of which field happened to be looked at first.
+   *
+   * A schema-level check rather than one instance test per site, so the next
+   * `somethingExpr` somebody adds is covered by existing code. The instance
+   * test below is what proves the constraint actually bites at validation.
+   */
+  it("caps every expression field in the schema", () => {
+    const uncapped: string[] = [];
+
+    const walk = (node: unknown, path: string): void => {
+      if (Array.isArray(node)) {
+        node.forEach((v, i) => {
+          walk(v, `${path}[${i}]`);
+        });
+        return;
+      }
+      if (!node || typeof node !== "object") return;
+      const obj = node as Record<string, any>;
+
+      for (const [key, value] of Object.entries(obj)) {
+        const isExprName = key === "expr" || key.endsWith("Expr");
+        if (isExprName && value?.type === "string" && value.maxLength === undefined) {
+          uncapped.push(`${path}.${key}`);
+        }
+        // paramExprs is a map whose VALUES are the expressions.
+        if (key === "paramExprs" && value?.additionalProperties?.type === "string") {
+          if (value.additionalProperties.maxLength === undefined) {
+            uncapped.push(`${path}.${key}.additionalProperties`);
+          }
+        }
+        walk(value, `${path}.${key}`);
+      }
+    };
+    walk(schema, "");
+
+    // Positive control: a walker that finds nothing would pass vacuously.
+    const seen: string[] = [];
+    const count = (node: unknown): void => {
+      if (Array.isArray(node)) {
+        node.forEach(count);
+        return;
+      }
+      if (!node || typeof node !== "object") return;
+      for (const [k, v] of Object.entries(node as Record<string, any>)) {
+        if ((k === "expr" || k.endsWith("Expr")) && v?.type === "string") seen.push(k);
+        count(v);
+      }
+    };
+    count(schema);
+    expect(seen.length, "no expression fields found — has the walker broken?").toBeGreaterThan(8);
+
+    expect(uncapped, "expression fields with no maxLength").toEqual([]);
+  });
+
+  it("rejects an over-long dimension expr", () => {
+    const doc = minimalDoc();
+    doc.entities.push({ type: "circle", id: "ent2", center: { x: 10, y: 10 }, radius: 5 });
+    const dim = (expr: string) => ({
+      id: "d1",
+      type: "diameter",
+      points: [],
+      entities: ["ent1"],
+      value: 20,
+      driving: true,
+      offset: 0.6,
+      expr,
+    });
+
+    doc.dimensions = [dim("pcd / 2")];
+    expect(validate(doc), "an ordinary formula must still pass").toBe(true);
+
+    doc.dimensions = [dim("1".repeat(256))];
+    expect(validate(doc)).toBe(true);
+
+    doc.dimensions = [dim("1".repeat(257))];
+    expect(validate(doc)).toBe(false);
+  });
+
   it("rejects a variable name or expr past its length cap", () => {
     const withVar = (name: string, expr: string) => {
       const doc = minimalDoc();
