@@ -249,6 +249,70 @@ describe("rcam v3 schema", () => {
     expect(uncapped, "expression fields with no maxLength").toEqual([]);
   });
 
+  /**
+   * The param maps are bounded in BOTH directions — how long a key may be and
+   * how many there may be.
+   *
+   * Capping the expression values alone bounded nothing: `params` and
+   * `paramExprs` are keyed by the same names, so a document could carry a
+   * million one-character keys and still satisfy every maxLength in the file.
+   *
+   * These three are keyed by a FIXED vocabulary — a generator's declared params
+   * (spoilboard has the most, at twelve) and an operation's numeric fields
+   * (thirty-five). 128 is far above both and still refuses the generated case.
+   * The longest real key is `counterboreDiameter` at nineteen characters, so 64
+   * is generous for the same reason it is on a variable's name.
+   *
+   * Deliberately NOT applied to polylineEntity's `cornerRadii` and
+   * `cornerTypes`, which are keyed by VERTEX ID: those scale with the geometry,
+   * a polyline may legitimately carry thousands, and a bound copied from here
+   * would refuse real drawings. Different kind of map, different question.
+   */
+  it("bounds the param maps by key length and count", () => {
+    const maps = [
+      ["feature", "params"],
+      ["feature", "paramExprs"],
+      ["operation", "paramExprs"],
+    ] as const;
+
+    const problems: string[] = [];
+    for (const [def, prop] of maps) {
+      const node = schema.$defs[def]?.properties?.[prop];
+      if (!node) {
+        problems.push(`${def}.${prop} missing from the schema`);
+        continue;
+      }
+      if (node.maxProperties === undefined) problems.push(`${def}.${prop} has no maxProperties`);
+      if (node.propertyNames?.maxLength === undefined) {
+        problems.push(`${def}.${prop} has no propertyNames.maxLength`);
+      }
+    }
+    expect(problems, "unbounded param maps").toEqual([]);
+  });
+
+  it("rejects a feature with too many params, or an over-long param key", () => {
+    const withParams = (params: Record<string, number>) => {
+      const doc = minimalDoc();
+      doc.features = [
+        { id: "f1", generatorId: "box", groupId: "g1", params },
+      ];
+      return doc;
+    };
+
+    // Control first: the shape must be valid, or a rejection below proves
+    // nothing about keys or counts. This is how the dimension test caught its
+    // own bad fixture.
+    expect(validate(withParams({ width: 100 })), "an ordinary feature must pass").toBe(true);
+
+    const many = (n: number) =>
+      Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i}`, i]));
+    expect(validate(withParams(many(128)))).toBe(true);
+    expect(validate(withParams(many(129)))).toBe(false);
+
+    expect(validate(withParams({ ["k".repeat(64)]: 1 }))).toBe(true);
+    expect(validate(withParams({ ["k".repeat(65)]: 1 }))).toBe(false);
+  });
+
   it("rejects an over-long dimension expr", () => {
     const doc = minimalDoc();
     doc.entities.push({ type: "circle", id: "ent2", center: { x: 10, y: 10 }, radius: 5 });

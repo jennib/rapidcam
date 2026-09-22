@@ -158,7 +158,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   linear/circular/hex pattern count and spacing expressions, and the per-param
   `paramExprs` maps on features and operations. They are all the same free text
   read by the same evaluator, and a schema walk in the tests fails on any
-  expression field added later without one.
+  expression field added later without one. The **param maps are now bounded in
+  both directions** as well — `features[].params`, `features[].paramExprs` and
+  `operations[].paramExprs` take at most 128 entries with keys of at most 64
+  characters, since capping only the values left a document free to carry a
+  million one-character keys. Not applied to a polyline's `cornerRadii` or
+  `cornerTypes`, which are keyed by vertex id and scale with the drawing.
 
 - **The toolpath dialog leads with what you are cutting.** The geometry section
   was last, under every feed, depth and pass setting, so on nine of the ten
