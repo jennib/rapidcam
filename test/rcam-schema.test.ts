@@ -177,6 +177,34 @@ describe("rcam v3 schema", () => {
     expect(validate(doc)).toBe(false);
   });
 
+  /**
+   * A variable's name and expr are the two free-text fields in the format that
+   * anything downstream is likely to RENDER. rcamhub puts them on a public
+   * design page, and the name is an identifier so it can never be markup — but
+   * an unbounded one is still a megabyte of layout, and expr had no pattern at
+   * all, so it could be any string of any length.
+   *
+   * The caps are generous on purpose. "fingerDepth" is eleven characters and
+   * "(width - 2 * wall) / (count + 1)" is thirty-two; nothing a person types is
+   * near either limit. This refuses the machine-generated case.
+   */
+  it("rejects a variable name or expr past its length cap", () => {
+    const withVar = (name: string, expr: string) => {
+      const doc = minimalDoc();
+      doc.variables = [{ id: "v", name, expr, value: 1 }];
+      return doc;
+    };
+
+    // Sanity: the shape itself is fine, so a failure below is about length.
+    expect(validate(withVar("width", "100"))).toBe(true);
+
+    expect(validate(withVar("w".repeat(64), "1"))).toBe(true);
+    expect(validate(withVar("w".repeat(65), "1"))).toBe(false);
+
+    expect(validate(withVar("w", "1".repeat(256)))).toBe(true);
+    expect(validate(withVar("w", "1".repeat(257)))).toBe(false);
+  });
+
   it("accepts pattern params carrying a count expression", () => {
     const doc = minimalDoc();
     doc.variables = [{ id: "v", name: "n", expr: "3", value: 3 }];
