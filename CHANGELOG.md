@@ -144,6 +144,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **A variable's `name` and `expr` are now length-capped in the `.rcam` schema**
+  — 64 and 256 characters. `name` carried an identifier pattern but no length,
+  and `expr` carried neither, so a schema-valid document could hold a
+  ten-thousand-character identifier and a megabyte formula. Nothing typed by
+  hand is near either limit (`fingerDepth` is eleven characters,
+  `(width - 2 * wall) / (count + 1)` is thirty-two); the caps refuse the
+  machine-generated case. These are the format's two free-text fields a
+  consumer is most likely to render — rcamhub puts them on a public design
+  page — and a consumer should not have to discover that the format itself
+  made no promise about their size.
+
 - **The toolpath dialog leads with what you are cutting.** The geometry section
   was last, under every feed, depth and pass setting, so on nine of the ten
   toolpath types you scrolled past every number in the dialog to reach the one
