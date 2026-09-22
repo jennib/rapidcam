@@ -290,6 +290,68 @@ describe("rcam v3 schema", () => {
     expect(problems, "unbounded param maps").toEqual([]);
   });
 
+  /**
+   * keyIds is bounded per ENTRY and deliberately not by COUNT.
+   *
+   * It looks like the param maps and is not one. Its keys are generator-emitted
+   * entity names, and generators compute them per piece of geometry:
+   *
+   *     livingHinge   s.key(`slit-${col}-${slitIdx}`)
+   *     spoilboard    s.key(`hole-${idx}`), `cb-${idx}`, `tslot-${i}`
+   *
+   * The params that drive those counts declare a `min` and no `max` — only
+   * seven `max:` declarations exist across every generator, none on
+   * gridWidth, spacingX, cutPitch or width — so a 2400 mm table at 10 mm
+   * spacing is ~28,800 holes and as many counterbores. There is no ceiling to
+   * derive, and a maxProperties copied from the param maps would refuse real
+   * spoilboards and living hinges.
+   *
+   * So each key and each value is bounded, which is safe at any count, and the
+   * ABSENCE of maxProperties is asserted rather than left to be noticed —
+   * otherwise the next person tidying this file adds one and breaks a document
+   * nobody has drawn yet.
+   */
+  it("bounds each keyIds entry but not how many there are", () => {
+    const keyIds = schema.$defs.feature.properties.keyIds;
+
+    expect(keyIds.propertyNames?.maxLength, "keyIds keys must be length-capped").toBeDefined();
+    expect(
+      keyIds.additionalProperties?.maxLength,
+      "keyIds values are entity ids and must be length-capped",
+    ).toBeDefined();
+    expect(
+      keyIds.maxProperties,
+      "keyIds must NOT cap the count: generators emit one key per hole or slit, and the params driving those counts have no max",
+    ).toBeUndefined();
+  });
+
+  it("rejects an over-long keyIds key or entity id, at any count", () => {
+    const withKeyIds = (keyIds: Record<string, string>) => {
+      const doc = minimalDoc();
+      doc.features = [
+        { id: "f1", generatorId: "spoilboard", groupId: "g1", params: { spacingX: 50 }, keyIds },
+      ];
+      return doc;
+    };
+
+    // Control: the shape must be valid or the rejections below prove nothing.
+    expect(validate(withKeyIds({ "hole-0": "ent-hole-0" })), "an ordinary feature must pass").toBe(
+      true,
+    );
+
+    // A spoilboard's worth of holes must still be accepted.
+    const many = Object.fromEntries(
+      Array.from({ length: 5000 }, (_, i) => [`hole-${i}`, `ent-hole-${i}`]),
+    );
+    expect(validate(withKeyIds(many)), "5000 keyed entities is a real spoilboard").toBe(true);
+
+    expect(validate(withKeyIds({ ["k".repeat(64)]: "ent-1" }))).toBe(true);
+    expect(validate(withKeyIds({ ["k".repeat(65)]: "ent-1" }))).toBe(false);
+
+    expect(validate(withKeyIds({ k: "e".repeat(128) }))).toBe(true);
+    expect(validate(withKeyIds({ k: "e".repeat(129) }))).toBe(false);
+  });
+
   it("rejects a feature with too many params, or an over-long param key", () => {
     const withParams = (params: Record<string, number>) => {
       const doc = minimalDoc();
