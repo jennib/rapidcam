@@ -162,8 +162,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   both directions** as well — `features[].params`, `features[].paramExprs` and
   `operations[].paramExprs` take at most 128 entries with keys of at most 64
   characters, since capping only the values left a document free to carry a
-  million one-character keys. Not applied to a polyline's `cornerRadii` or
-  `cornerTypes`, which are keyed by vertex id and scale with the drawing.
+  million one-character keys. A feature's `keyIds` is bounded per entry too —
+  64-character keys, 128-character entity ids — but deliberately carries NO
+  count limit: generators emit one key per hole or slit and the params driving
+  those counts have no maximum, so any ceiling would refuse real spoilboards.
+  Also not applied to a polyline's `cornerRadii` or `cornerTypes`, which are
+  keyed by vertex id and scale the same way.
 
 - **The toolpath dialog leads with what you are cutting.** The geometry section
   was last, under every feed, depth and pass setting, so on nine of the ten
