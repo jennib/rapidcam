@@ -105,8 +105,8 @@ const ICON = `
  * describing.
  */
 const COPY = {
-  subtitle: "Browser-Based CAD/CAM for CNC, Laser and Rotary 4th Axis",
-  tertiary: "2D parametric sketch · constraints · toolpaths · G-code — no install, no account",
+  subtitle: "Parametric CAD/CAM for CNC, Laser and Rotary 4th Axis",
+  tertiary: "2D sketch · constraints · toolpaths · G-code — no install, no account",
   domain: "rapidcam.app",
 };
 

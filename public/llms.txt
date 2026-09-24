@@ -1,6 +1,6 @@
 # RapidCAM
 
-> RapidCAM (https://rapidcam.app) is a browser-based parametric 2D CAD +
+> RapidCAM (https://rapidcam.app) is a parametric 2D CAD +
 > CAM application for CNC mills, rotary (4th-axis) machines, and lasers. Its
 > project format, `.rcam`, is plain JSON with a published JSON Schema, and is
 > explicitly designed so that automated tools — including LLMs — can author

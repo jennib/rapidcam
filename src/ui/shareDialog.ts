@@ -8,7 +8,7 @@ import { copyToClipboard } from "./clipboard";
 import { registerModal } from "./modal";
 
 const SHARE_URL = "https://rapidcam.app";
-const SHARE_TITLE = "RapidCAM — Browser-Based CAD/CAM for Desktop CNC";
+const SHARE_TITLE = "RapidCAM — Parametric CAD/CAM for Desktop CNC";
 const SHARE_TEXT =
   "I'm using RapidCAM to design parts and generate G-code — it runs right in the browser. No install, no account:";
 

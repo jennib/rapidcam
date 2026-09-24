@@ -4,7 +4,7 @@
 
 # RapidCAM
 
-**CAD/CAM for desktop CNC — right in your browser.**
+**Parametric CAD/CAM for desktop CNC.**
 
 Sketch a part, lock it down with real parametric constraints, generate toolpaths, and export GRBL or LinuxCNC G-code. No install, no account, no upload — your designs and G-code never leave your browser.
 
