@@ -60,6 +60,9 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   "serialProbeThickness",
   "serialProbeFeed",
   "serialProbeMaxDistance",
+  // rcamhub OAuth tokens (io/hubAuth.ts). New with token sign-in; the cookie it
+  // replaces was never in localStorage.
+  "hubAuth",
 ]);
 
 describe("the migration table covers the registry", () => {

@@ -64,6 +64,7 @@ describe("examples are reproducible from their builders", () => {
    * than being silently swept up by a clever pattern.
    */
   const NOT_EXAMPLE_BUILDERS = [
+    "build-desktop-icon.ts", // renders build/icon.png, guarded by desktopBuild.test.ts
     "build-examples.ts", // the runner itself
     "build-font-catalogue.ts",
     "build-merge-driver.ts",

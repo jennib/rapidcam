@@ -1,0 +1,206 @@
+// @vitest-environment happy-dom
+import "fake-indexeddb/auto";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import mainConfig, { MAC_MIN_SYSTEM_VERSION } from "../electron-builder.config.mjs";
+import legacyConfig, {
+  LEGACY_ELECTRON_VERSION,
+  LEGACY_MAC_MIN_SYSTEM_VERSION,
+} from "../electron-builder.legacy-mac.config.mjs";
+import pkg from "../package.json" with { type: "json" };
+import {
+  type DesktopBridge,
+  installDesktopFileOpen,
+  pathFileHandle,
+} from "../src/io/desktopBridge";
+import { ProjectManager } from "../src/io/projectManager";
+import { CADDocument } from "../src/model/document";
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+/**
+ * The desktop app (Electron) — what can go wrong without anything else reddening.
+ */
+
+/**
+ * The oldest macOS each Electron major runs on, from Electron's release notes.
+ *
+ * This table is the guard against the failure that bites Electron apps on
+ * upgrade: bump Electron, leave `minimumSystemVersion` where it was, and macOS
+ * happily INSTALLS the new build on a Mac it cannot run on — the app then
+ * refuses to open, and the user is left with nothing that launches. An
+ * unlisted major fails the test on purpose: look the floor up, add the row.
+ */
+const ELECTRON_MAC_FLOOR: Record<number, string> = {
+  43: "12.0", // last line for macOS 12 Monterey
+  44: "13.0", // Chromium 151 raised the floor to Ventura
+};
+
+const major = (v: string) => Number(v.replace(/^[^\d]*/, "").split(".")[0]);
+const asNumber = (v: string) => Number.parseFloat(v);
+
+describe("desktop packaging: macOS floors", () => {
+  it("the main build declares the floor its Electron actually needs", () => {
+    const electronMajor = major(pkg.devDependencies.electron);
+    const floor = ELECTRON_MAC_FLOOR[electronMajor];
+    expect(floor, `add Electron ${electronMajor}'s macOS floor to ELECTRON_MAC_FLOOR`).toBeDefined();
+    expect(asNumber(MAC_MIN_SYSTEM_VERSION)).toBeGreaterThanOrEqual(asNumber(floor));
+    expect(mainConfig.mac?.minimumSystemVersion).toBe(MAC_MIN_SYSTEM_VERSION);
+  });
+
+  it("the legacy build runs on Monterey, on an Electron that still does", () => {
+    expect(LEGACY_MAC_MIN_SYSTEM_VERSION).toBe("12.0");
+    expect(legacyConfig.electronVersion).toBe(LEGACY_ELECTRON_VERSION);
+    const floor = ELECTRON_MAC_FLOOR[major(LEGACY_ELECTRON_VERSION)];
+    expect(floor).toBeDefined();
+    expect(asNumber(LEGACY_MAC_MIN_SYSTEM_VERSION)).toBeGreaterThanOrEqual(asNumber(floor));
+    expect(legacyConfig.mac?.minimumSystemVersion).toBe(LEGACY_MAC_MIN_SYSTEM_VERSION);
+  });
+
+  it("the legacy build is genuinely older — otherwise it is a second copy of the main build", () => {
+    expect(major(LEGACY_ELECTRON_VERSION)).toBeLessThan(major(pkg.devDependencies.electron));
+    expect(asNumber(LEGACY_MAC_MIN_SYSTEM_VERSION)).toBeLessThan(asNumber(MAC_MIN_SYSTEM_VERSION));
+  });
+
+  it("the two builds can never be mistaken for each other by name", () => {
+    // An update feed or download page that picks by name must not serve the
+    // Ventura build to a Monterey Mac.
+    expect(legacyConfig.artifactName).not.toBe(mainConfig.artifactName);
+    expect(legacyConfig.artifactName).toContain("macos12");
+  });
+
+  it("every Mac build is universal — Intel and Apple Silicon in one download", () => {
+    for (const cfg of [mainConfig, legacyConfig]) {
+      const targets = cfg.mac?.target as { arch: string[] }[];
+      expect(targets.length).toBeGreaterThan(0);
+      for (const t of targets) expect(t.arch).toEqual(["universal"]);
+    }
+  });
+});
+
+describe("desktop packaging: platforms and files", () => {
+  it("Windows and Linux ship for both x64 and arm64", () => {
+    for (const targets of [mainConfig.win?.target, mainConfig.linux?.target]) {
+      for (const t of targets as { arch: string[] }[]) {
+        expect([...t.arch].sort()).toEqual(["arm64", "x64"]);
+      }
+    }
+  });
+
+  it("Windows ships as TWO installers — x64, plus a separate one for ARM — never a combined one", () => {
+    // Decided 2026-09-24: the combined x64+arm64 installer is ~218 MB, twice
+    // what nearly every user needs. electron-builder builds it by DEFAULT, so
+    // dropping this flag brings it back without anything else changing.
+    expect(mainConfig.nsis?.buildUniversalInstaller).toBe(false);
+  });
+
+  it("registers .rcam, so a double-click opens rcam", () => {
+    const assoc = mainConfig.fileAssociations as { ext: string }[];
+    expect(assoc.map((a) => a.ext)).toContain("rcam");
+    expect(legacyConfig.fileAssociations).toEqual(mainConfig.fileAssociations);
+  });
+
+  it("the entry point it packages is the one the shell compiles to", () => {
+    const tsconfig = JSON.parse(readFileSync(join(repoRoot, "electron/tsconfig.json"), "utf8"));
+    expect(pkg.main).toBe("dist-electron/main.js");
+    expect(tsconfig.compilerOptions.outDir).toBe("../dist-electron");
+    expect(mainConfig.files).toContain("dist-electron/**");
+  });
+
+  it("build/icon.png is a real 1024x1024 PNG (every platform's icon is derived from it)", () => {
+    const png = readFileSync(join(repoRoot, "build/icon.png"));
+    expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    expect(png.readUInt32BE(16)).toBe(1024);
+    expect(png.readUInt32BE(20)).toBe(1024);
+  });
+});
+
+function fakeBridge(initial = "") {
+  const files = new Map<string, string>([["/work/part.rcam", initial]]);
+  const writes: [string, string][] = [];
+  let listener: ((f: { path: string; name: string; text: string }) => void) | null = null;
+  const bridge: DesktopBridge = {
+    platform: "test",
+    onOpenFile: (cb) => {
+      listener = cb;
+    },
+    readFile: async (p) => files.get(p) ?? "",
+    writeFile: async (p, t) => {
+      writes.push([p, t]);
+      files.set(p, t);
+    },
+  };
+  return { bridge, writes, deliver: (f: { path: string; name: string; text: string }) => listener?.(f) };
+}
+
+describe("desktop bridge: a file the OS opened", () => {
+  afterEach(() => {
+    delete window.rcamDesktop;
+    delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+  });
+
+  it("the handle writes nothing until close, then the whole text once", async () => {
+    const { bridge, writes } = fakeBridge();
+    const w = await pathFileHandle(bridge, "/work/part.rcam", "part.rcam").createWritable();
+    await w.write("{");
+    await w.write("}");
+    expect(writes).toEqual([]);
+    await w.close();
+    expect(writes).toEqual([["/work/part.rcam", "{}"]]);
+  });
+
+  it("an aborted write leaves the file alone", async () => {
+    const { bridge, writes } = fakeBridge();
+    const w = await pathFileHandle(bridge, "/work/part.rcam", "part.rcam").createWritable();
+    await w.write("half a file");
+    await w.abort();
+    expect(writes).toEqual([]);
+  });
+
+  it("in a browser (no bridge) nothing is installed", () => {
+    const open = vi.fn();
+    installDesktopFileOpen(open);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("double-click then Save overwrites THAT file — no picker, no download", async () => {
+    const text = readFileSync(join(repoRoot, "examples/bolt-circle.rcam"), "utf8");
+    const { bridge, writes, deliver } = fakeBridge(text);
+    window.rcamDesktop = bridge;
+    // Electron is Chromium, so the picker exists; Save must not reach for it.
+    const picker = vi.fn();
+    (window as { showSaveFilePicker?: unknown }).showSaveFilePicker = picker;
+
+    const doc = new CADDocument({ width: 200, height: 160 }, "mm");
+    const pm = new ProjectManager(doc, {
+      onDocumentChange: () => {},
+      onDirtyChanged: () => {},
+      onSolve: () => {},
+      onFitView: () => {},
+      onCloseEditors: () => {},
+      onDiagnostics: () => {},
+    });
+    const opened = new Promise<void>((resolve) =>
+      installDesktopFileOpen(async (t, n, h) => {
+        await pm.openFileText(t, n, h);
+        resolve();
+      }),
+    );
+    deliver({ path: "/work/part.rcam", name: "part.rcam", text });
+    await opened;
+
+    expect(pm.currentFileName).toBe("part");
+    // Control: the document really loaded, so the save below writes a real design.
+    expect(doc.entities.length).toBeGreaterThan(1);
+
+    await pm.fileSave();
+    expect(picker).not.toHaveBeenCalled();
+    expect(writes).toHaveLength(1);
+    expect(writes[0][0]).toBe("/work/part.rcam");
+    const saved = JSON.parse(writes[0][1]);
+    expect(saved.entities.length).toBe(JSON.parse(text).entities.length);
+    expect(pm.isDirty).toBe(false);
+  });
+});

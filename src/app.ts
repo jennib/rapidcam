@@ -621,6 +621,8 @@ export class App {
       return;
     }
 
+    // The desktop app may already have opened a double-clicked file.
+    if (this.project.openedFromOs) return;
     this.openStartScreen();
   }
 

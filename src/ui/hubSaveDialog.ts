@@ -1,7 +1,6 @@
 import { registerModal } from "./modal";
 import {
   hubIdentity,
-  hubSignInUrl,
   hubVocabularies,
   saveToHub,
   signInToHub,
@@ -66,10 +65,7 @@ export function showHubSaveDialog(opts: {
   void (async () => {
     // Both at once: neither depends on the other, and the dialog is useless
     // until both have answered.
-    const [identity, vocab] = await Promise.all([
-      hubIdentity(),
-      hubVocabularies(opts.remixOf),
-    ]);
+    const [identity, vocab] = await Promise.all([hubIdentity(), hubVocabularies(opts.remixOf)]);
 
     if (!vocab) {
       status.textContent = "Could not reach rcamhub to load its categories. Try again shortly.";
@@ -94,7 +90,13 @@ export function showHubSaveDialog(opts: {
     }
 
     status.remove();
-    buildForm(card, close, opts, identity.displayName ?? identity.username ?? "your account", vocab);
+    buildForm(
+      card,
+      close,
+      opts,
+      identity.displayName ?? identity.username ?? "your account",
+      vocab,
+    );
   })();
 }
 
@@ -158,27 +160,22 @@ function showSignedOut(
       signIn.textContent = "Sign in to rcamhub";
 
       if (result.reason === "blocked") {
-        // Nothing this dialog does will open that window, so stop offering a
-        // button that cannot work and hand over the link instead.
-        signIn.remove();
-        const a = document.createElement("a");
-        a.href = hubSignInUrl();
-        a.target = "_blank";
-        a.rel = "noopener";
-        a.className = "feedback-btn-send";
-        a.textContent = "Open rcamhub sign-in";
-        a.style.display = "inline-block";
-        a.style.marginTop = "10px";
-        block.insertBefore(a, note);
+        // No fallback link on purpose: signing in on the hub's own tab would
+        // sign them in THERE and give this app no token. The popup is the only
+        // route, so say how to let it through.
         note.textContent =
-          "Your browser blocked the sign-in window. Open it with the link above, sign in, then come back and try again.";
+          "Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.";
         return;
       }
 
       note.textContent =
         result.reason === "cancelled"
           ? "That window closed before you were signed in."
-          : "That took long enough that rcam stopped waiting. Try again when you are ready.";
+          : result.reason === "denied"
+            ? "Not connected — you chose Not now on rcamhub."
+            : result.reason === "error"
+              ? result.message
+              : "That took long enough that rcam stopped waiting. Try again when you are ready.";
     })();
   });
 
@@ -305,7 +302,10 @@ function buildForm(
         summary: summaryInput.value.trim(),
         category: catSelect.value,
         license: licSelect.value,
-        tags: tagsInput.value.split(",").map((t) => t.trim()).filter(Boolean),
+        tags: tagsInput.value
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean),
         publish: publishBox.checked,
       });
 

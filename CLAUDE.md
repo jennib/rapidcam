@@ -54,6 +54,18 @@ Only after that is it worth suspecting the diff. Hours have gone into chasing
 - Kill what you start. A hand-started `tsx mcp/server.ts` whose parent is
   `cmd.exe` has no client to exit with and will outlive the session.
 
+## The desktop app
+
+`electron/` wraps the unchanged web build in Electron — see
+[electron/README.md](electron/README.md) for what is verified and what is not.
+Two things to know before touching it:
+
+- **Bumping Electron can strand Mac users.** A new major may raise the macOS
+  floor; `test/desktopBuild.test.ts` fails on an Electron major it has no floor
+  for, on purpose. Look the floor up, add the row — never just delete the check.
+- **Kill what you launch.** A test launch leaves `electron.exe` (dev) or
+  `rcam.exe` (packaged) running, and `doctor` does not look for either.
+
 ## Verification commands
 
 - `npm run validate` — doctor + biome lint + `tsc --noEmit` + vitest + build.

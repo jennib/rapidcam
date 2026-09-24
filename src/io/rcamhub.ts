@@ -2,13 +2,15 @@
  * Talking to rcamhub.com — opening a published design, and saving one to an
  * account.
  *
- * Two things make this simpler than it looks.
- *
- * There is no Supabase dependency and no token handling here. The hub's session
- * cookie is scoped to `.rcamhub.com`, so the browser already sends it with a
- * credentialed request from app.rcamhub.com — this app never reads, parses or
- * stores a session. Signing in happens on the hub; the only thing to handle is
- * a 401.
+ * Two ways to be signed in, and the order matters. With an OAuth token
+ * (io/hubAuth.ts), every request carries `Authorization: Bearer` — that is what
+ * works from rapidcam.app and the desktop app, where the hub's cookie is a
+ * third-party cookie Safari and Firefox refuse to send. Without one, requests
+ * fall back to the hub's `.rcamhub.com` session cookie, which only works while
+ * the app is served from inside rcamhub.com (app.rcamhub.com). The fallback is
+ * what keeps saving working through the move; once the app has left
+ * rcamhub.com it simply finds no cookie and reads as signed out. Signing IN is
+ * OAuth only ({@link signInToHub}).
  *
  * And the app never writes to the hub's database. It posts a `.rcam` document to
  * an endpoint that validates it and renders the thumbnail server-side, because
@@ -19,6 +21,7 @@
  */
 
 import { normalizeRcam, type RcamFile } from "./fileio";
+import { hubFetch, loadTokens, signInWithOAuth } from "./hubAuth";
 
 /**
  * Where the hub lives.
@@ -93,16 +96,25 @@ export interface HubIdentity {
 }
 
 /**
+ * A request to one of the hub's app endpoints, as whoever is signed in: with the
+ * OAuth token when there is one, otherwise with the `.rcamhub.com` cookie.
+ */
+function hubRequest(url: string, init: RequestInit = {}): Promise<Response> {
+  if (loadTokens()) return hubFetch(url, init);
+  return fetch(url, { ...init, credentials: "include" });
+}
+
+/**
  * Ask the hub who is signed in.
  *
- * Credentialed, so the shared cookie goes along. A 401 is the ordinary
+ * With the token, or the shared cookie (see {@link hubRequest}). A 401 is the ordinary
  * signed-out answer, not an error worth surfacing — and a network failure is
  * treated the same way, because "cannot tell" and "not signed in" should lead to
  * the same, safe UI.
  */
 export async function hubIdentity(): Promise<HubIdentity | null> {
   try {
-    const res = await fetch(`${HUB_ORIGIN}/api/me`, { credentials: "include" });
+    const res = await hubRequest(`${HUB_ORIGIN}/api/me`);
     if (!res.ok) return null;
     return (await res.json()) as HubIdentity;
   } catch {
@@ -131,9 +143,9 @@ export type SaveToHubResult =
 /**
  * Save the current design to a rcamhub account.
  *
- * `credentials: "include"` is what carries the session; the hub names this
- * origin in its CORS allow-list and sets Allow-Credentials, which is the pair
- * that makes a credentialed cross-origin request legal at all.
+ * Signed in by token or cookie ({@link hubRequest}). The hub names this origin
+ * in its CORS allow-list either way; the cookie path additionally needs
+ * Allow-Credentials, which the hub grants only to origins inside rcamhub.com.
  *
  * Signed out is returned as its own case rather than an error string, because
  * the caller's response to it is different: offer a way to sign in, not an
@@ -142,9 +154,8 @@ export type SaveToHubResult =
 export async function saveToHub(input: SaveToHubInput): Promise<SaveToHubResult> {
   let res: Response;
   try {
-    res = await fetch(`${HUB_ORIGIN}/api/designs`, {
+    res = await hubRequest(`${HUB_ORIGIN}/api/designs`, {
       method: "POST",
-      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         rcam: input.file,
@@ -241,74 +252,43 @@ export async function hubVocabularies(remixOf?: string | null): Promise<HubVocab
   }
 }
 
-/** Where to send someone who needs to sign in, returning here afterwards. */
-export function hubSignInUrl(): string {
-  return `${HUB_ORIGIN}/login`;
-}
-
 export type SignInResult =
   | { ok: true; identity: HubIdentity }
-  /** The browser refused the popup. The caller should offer a plain link. */
+  /** The browser refused the popup. Only allowing pop-ups fixes it — a plain
+   *  link to the hub would sign them in THERE and give this app no token. */
   | { ok: false; reason: "blocked" }
   /** They closed the window without signing in. */
   | { ok: false; reason: "cancelled" }
   /** Nothing happened for long enough that waiting stopped being useful. */
-  | { ok: false; reason: "timeout" };
-
-/** How long to keep asking before giving up on a window nobody is using. */
-const SIGN_IN_TIMEOUT_MS = 5 * 60_000;
-const SIGN_IN_POLL_MS = 1500;
+  | { ok: false; reason: "timeout" }
+  /** They pressed "Not now" on the hub's consent page. */
+  | { ok: false; reason: "denied" }
+  /** The OAuth exchange failed; `message` says how. */
+  | { ok: false; reason: "error"; message: string };
 
 /**
- * Sign in to the hub without leaving the app.
+ * Sign in to the hub without leaving the app: OAuth 2.1 + PKCE through a popup
+ * (io/hubAuth.ts), then ask the hub who that is.
  *
- * The popup loads the hub's OWN login page, which is the whole point: this app
- * never sees a password, never stores a token, and Google sign-in keeps working
- * because nothing here has to reimplement it. Putting an email-and-password form
- * in a CAD app would spread credential handling to a second origin to save one
- * window.
+ * The popup shows the hub's OWN login and consent pages, so this app never sees
+ * a password and Google sign-in keeps working without being reimplemented here.
+ * What it gets back is a token, which — unlike the `.rcamhub.com` cookie this
+ * used to wait for — works from rapidcam.app, in Safari and Firefox, and in the
+ * desktop app.
  *
- * Nothing is posted back from the popup either, and it does not need to be. The
- * hub's session cookie is scoped to `.rcamhub.com`, so the moment the hub sets
- * it, a credentialed request from this origin carries it — which makes "are they
- * signed in yet?" a question to ask `/api/me`, not a message to listen for. That
- * also means this needs no cooperating page on the hub, no postMessage origin
- * check, and no shared secret.
- *
- * `window.open` is the first thing that happens, before any `await`, because a
- * popup opened after the call stack returns to the browser is a popup blocked.
- * An async function's body runs synchronously up to its first await, so calling
- * this straight from a click handler keeps the user gesture intact.
+ * MUST be called straight from a click handler: signInWithOAuth opens the popup
+ * before its first `await`, and one `await` above it here would spend the user
+ * gesture and let the popup blocker eat the window.
  */
 export async function signInToHub(): Promise<SignInResult> {
-  const popup = window.open(
-    hubSignInUrl(),
-    "rcamhub-signin",
-    "popup=yes,width=520,height=700",
-  );
-  if (!popup) return { ok: false, reason: "blocked" };
-
-  const deadline = Date.now() + SIGN_IN_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, SIGN_IN_POLL_MS));
-
-    const identity = await hubIdentity();
-    if (identity) {
-      popup.close();
-      return { ok: true, identity };
-    }
-
-    // `closed` is readable across origins, and closing a window this script
-    // opened is permitted — neither needs access to the hub's document.
-    if (popup.closed) {
-      // One last look before calling it a cancellation: signing in and closing
-      // the window yourself is a perfectly ordinary thing to do, and it would
-      // otherwise read as giving up.
-      const late = await hubIdentity();
-      return late ? { ok: true, identity: late } : { ok: false, reason: "cancelled" };
-    }
-  }
-
-  popup.close();
-  return { ok: false, reason: "timeout" };
+  const result = await signInWithOAuth();
+  if (!result.ok) return result;
+  const identity = await hubIdentity();
+  return identity
+    ? { ok: true, identity }
+    : {
+        ok: false,
+        reason: "error",
+        message: "Signed in, but rcamhub did not recognise the account.",
+      };
 }
