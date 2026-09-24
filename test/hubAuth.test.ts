@@ -1,0 +1,242 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { StorageKeys } from "../src/core/storageKeys";
+
+/**
+ * rcamhub sign-in by OAuth 2.1 + PKCE (src/io/hubAuth.ts) — the replacement for
+ * riding the `.rcamhub.com` cookie, which stops working once the app leaves
+ * rcamhub.com. What each test guards is a way this fails SILENTLY: a wrong
+ * challenge is only refused by the server, a lost refresh token signs the user
+ * out for no visible reason, and a mismatched `state` accepted would complete
+ * someone else's sign-in.
+ */
+
+type HubAuth = typeof import("../src/io/hubAuth");
+let auth: HubAuth;
+
+beforeEach(async () => {
+  vi.resetModules();
+  vi.stubEnv("VITE_RAPIDCAM_OAUTH_CLIENT_ID", "client-123");
+  vi.stubEnv("VITE_SUPABASE_URL", "https://sb.example");
+  localStorage.clear();
+  auth = await import("../src/io/hubAuth");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const tokens = (
+  over: Partial<{ accessToken: string; refreshToken: string; expiresAt: number }> = {},
+) =>
+  localStorage.setItem(
+    StorageKeys.hubAuth,
+    JSON.stringify({
+      accessToken: "A1",
+      refreshToken: "R1",
+      expiresAt: Date.now() + 3_600_000,
+      ...over,
+    }),
+  );
+
+const tokenResponse = (a: string, r: string) =>
+  new Response(JSON.stringify({ access_token: a, refresh_token: r, expires_in: 3600 }), {
+    status: 200,
+  });
+
+describe("PKCE", () => {
+  it("matches RFC 7636's own worked example", async () => {
+    expect(await auth.pkceChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")).toBe(
+      "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    );
+  });
+
+  it("a verifier is 43 url-safe characters, and never the same twice", () => {
+    const a = auth.randomToken();
+    expect(a).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(auth.randomToken()).not.toBe(a);
+  });
+});
+
+describe("the popup's side: consumeOAuthCallback", () => {
+  const at = (search: string) => history.replaceState(null, "", `/${search}`);
+
+  it("an ordinary page load is not a callback", () => {
+    at("");
+    expect(auth.consumeOAuthCallback()).toBe(false);
+    at("?code=abc"); // no state: not an authorization response
+    expect(auth.consumeOAuthCallback()).toBe(false);
+  });
+
+  it("relays code + state to the opener and scrubs them from the URL", async () => {
+    at("?code=abc&state=s1");
+    vi.spyOn(window, "close").mockImplementation(() => {});
+    const got = new Promise<unknown>((resolve) => {
+      const ch = new BroadcastChannel("rapidcam-oauth");
+      ch.onmessage = (e) => {
+        ch.close();
+        resolve(e.data);
+      };
+    });
+    expect(auth.consumeOAuthCallback()).toBe(true);
+    expect(await got).toEqual({ search: "?code=abc&state=s1" });
+    expect(location.search).toBe("");
+  });
+});
+
+describe("signInWithOAuth", () => {
+  function fakePopup() {
+    const popup = {
+      closed: false,
+      location: { href: "" },
+      close: vi.fn(() => (popup.closed = true)),
+    };
+    vi.spyOn(window, "open").mockReturnValue(popup as unknown as Window);
+    return popup;
+  }
+  const answer = (search: string) => {
+    const ch = new BroadcastChannel("rapidcam-oauth");
+    ch.postMessage({ search });
+    ch.close();
+  };
+  const until = async (f: () => boolean) => {
+    for (let i = 0; i < 100 && !f(); i++) await new Promise((r) => setTimeout(r, 5));
+  };
+
+  it("a response carrying someone else's state is refused and NEVER exchanged", async () => {
+    const popup = fakePopup();
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = auth.signInWithOAuth();
+    await until(() => popup.location.href.length > 0);
+    answer("?code=stolen&state=not-yours");
+    expect(await result).toMatchObject({ ok: false, reason: "error" });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(auth.loadTokens()).toBeNull();
+  });
+
+  it("the verifier sent to the token endpoint is the one the challenge was made from", async () => {
+    const popup = fakePopup();
+    const fetchSpy = vi.fn(async () => tokenResponse("A1", "R1"));
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = auth.signInWithOAuth();
+    await until(() => popup.location.href.length > 0);
+
+    const authorize = new URL(popup.location.href);
+    expect(authorize.origin + authorize.pathname).toBe(
+      "https://sb.example/auth/v1/oauth/authorize",
+    );
+    expect(authorize.searchParams.get("client_id")).toBe("client-123");
+    expect(authorize.searchParams.get("code_challenge_method")).toBe("S256");
+    const state = authorize.searchParams.get("state")!;
+
+    answer(`?code=good&state=${state}`);
+    expect(await result).toEqual({ ok: true });
+
+    const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://sb.example/auth/v1/oauth/token");
+    const body = new URLSearchParams(String(init.body));
+    expect(body.get("grant_type")).toBe("authorization_code");
+    expect(body.get("code")).toBe("good");
+    expect(body.get("redirect_uri")).toBe(authorize.searchParams.get("redirect_uri"));
+    expect(await auth.pkceChallenge(body.get("code_verifier")!)).toBe(
+      authorize.searchParams.get("code_challenge"),
+    );
+    expect(auth.loadTokens()?.refreshToken).toBe("R1");
+  });
+
+  it("Not now on the consent page is its own answer, not an error", async () => {
+    const popup = fakePopup();
+    vi.stubGlobal("fetch", vi.fn());
+    const result = auth.signInWithOAuth();
+    await until(() => popup.location.href.length > 0);
+    const state = new URL(popup.location.href).searchParams.get("state");
+    answer(`?error=access_denied&state=${state}`);
+    expect(await result).toEqual({ ok: false, reason: "denied" });
+  });
+});
+
+describe("refresh and hubFetch", () => {
+  it("two callers at once make ONE refresh — the token rotates, a second would burn it", async () => {
+    tokens({ expiresAt: 0 });
+    const fetchSpy = vi.fn(async () => tokenResponse("A2", "R2"));
+    vi.stubGlobal("fetch", fetchSpy);
+    const [a, b] = await Promise.all([auth.accessToken(), auth.accessToken()]);
+    expect([a, b]).toEqual(["A2", "A2"]);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const body = new URLSearchParams(
+      String((fetchSpy.mock.calls[0] as unknown as [string, RequestInit])[1].body),
+    );
+    expect(body.get("refresh_token")).toBe("R1");
+    // The ROTATED token is what is kept.
+    expect(auth.loadTokens()?.refreshToken).toBe("R2");
+  });
+
+  it("offline is not signed out: a network failure keeps the tokens", async () => {
+    tokens({ expiresAt: 0 });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+    expect(await auth.accessToken()).toBeNull();
+    expect(auth.loadTokens()?.refreshToken).toBe("R1");
+  });
+
+  it("a REFUSED refresh (revoked on the hub) does sign out (control)", async () => {
+    tokens({ expiresAt: 0 });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 })),
+    );
+    expect(await auth.accessToken()).toBeNull();
+    expect(auth.loadTokens()).toBeNull();
+  });
+
+  it("sends the bearer token without cookies, and retries ONCE after a 401", async () => {
+    tokens();
+    const calls: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        calls.push({ url, init });
+        if (url.endsWith("/oauth/token")) return tokenResponse("A2", "R2");
+        const bearer = (init.headers as Record<string, string>).Authorization;
+        return new Response(null, { status: bearer === "Bearer A2" ? 200 : 401 });
+      }),
+    );
+    const res = await auth.hubFetch("https://hub.example/api/me");
+    expect(res.status).toBe(200);
+    const api = calls.filter((c) => c.url === "https://hub.example/api/me");
+    expect(api.map((c) => (c.init.headers as Record<string, string>).Authorization)).toEqual([
+      "Bearer A1",
+      "Bearer A2",
+    ]);
+    expect(api.every((c) => c.init.credentials === "omit")).toBe(true);
+  });
+});
+
+describe("io/rcamhub.ts uses the token when it has one", () => {
+  it("hubIdentity: bearer and no cookies with a token; the cookie without one (control)", async () => {
+    const hub = await import("../src/io/rcamhub");
+    const seen: RequestInit[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        seen.push(init);
+        return new Response(JSON.stringify({ username: "jb", displayName: "J" }), { status: 200 });
+      }),
+    );
+
+    tokens();
+    expect(await hub.hubIdentity()).toEqual({ username: "jb", displayName: "J" });
+    expect((seen[0].headers as Record<string, string>).Authorization).toBe("Bearer A1");
+    expect(seen[0].credentials).toBe("omit");
+
+    localStorage.clear();
+    await hub.hubIdentity();
+    expect(seen[1].credentials).toBe("include");
+    expect((seen[1].headers as Record<string, string> | undefined)?.Authorization).toBeUndefined();
+  });
+});

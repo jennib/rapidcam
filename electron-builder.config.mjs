@@ -1,0 +1,77 @@
+/**
+ * electron-builder config for the desktop app — the MAIN build.
+ *
+ *   Windows  x64 + arm64            NSIS installer
+ *   macOS    universal (Intel + Apple Silicon), macOS 13 Ventura or newer
+ *   Linux    x64 + arm64            AppImage + .deb
+ *
+ * Macs on macOS 12 Monterey get the separate legacy build in
+ * `electron-builder.legacy-mac.config.mjs`, pinned to the last Electron that
+ * runs there. The two MUST stay distinguishable (different artifact names, and
+ * different update channels once auto-update exists): an updater that offers
+ * this build to a Monterey Mac installs an app macOS then refuses to open.
+ * `test/desktopBuild.test.ts` guards both floors against the Electron version.
+ */
+
+/** macOS floor for this build. Must match what the packaged Electron requires — see the test. */
+export const MAC_MIN_SYSTEM_VERSION = "13.0";
+
+/** @type {import("electron-builder").Configuration} */
+export const base = {
+  appId: "com.rcamhub.rcam",
+  productName: "rcam",
+  copyright: "Copyright © rcam",
+  directories: { output: "release", buildResources: "build" },
+  // The web build is self-contained (Vite bundles every dependency), so the
+  // package needs only it and the shell — not node_modules.
+  files: ["dist/**", "!dist/**/*.map", "dist-electron/**", "package.json", "!node_modules/**"],
+  // Nothing from node_modules is packaged, so nothing native needs rebuilding.
+  npmRebuild: false,
+  asar: true,
+  fileAssociations: [
+    {
+      ext: "rcam",
+      name: "rcam Project",
+      description: "rcam Project",
+      mimeType: "application/x-rcam+json",
+      role: "Editor",
+    },
+  ],
+  // No auto-update feed yet; this is where its channel will be declared.
+  publish: null,
+};
+
+/** @type {import("electron-builder").Configuration} */
+export default {
+  ...base,
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: electron-builder expands ${…} macros itself; a JS template would expand them first, to nothing.
+  artifactName: "rcam-${version}-${os}-${arch}.${ext}",
+  mac: {
+    target: [
+      { target: "dmg", arch: ["universal"] },
+      { target: "zip", arch: ["universal"] },
+    ],
+    category: "public.app-category.graphics-design",
+    minimumSystemVersion: MAC_MIN_SYSTEM_VERSION,
+    hardenedRuntime: true,
+  },
+  win: {
+    target: [{ target: "nsis", arch: ["x64", "arm64"] }],
+  },
+  nsis: {
+    // One installer per architecture (~107 MB each). Left on, electron-builder
+    // ALSO emits a combined x64+arm64 installer that is twice the size.
+    buildUniversalInstaller: false,
+    oneClick: false,
+    allowToChangeInstallationDirectory: true,
+  },
+  linux: {
+    target: [
+      { target: "AppImage", arch: ["x64", "arm64"] },
+      { target: "deb", arch: ["x64", "arm64"] },
+    ],
+    category: "Graphics",
+    // The contact CODE_OF_CONDUCT.md already publishes; a .deb must name a maintainer.
+    maintainer: "rcam <jenni.b@gmail.com>",
+  },
+};

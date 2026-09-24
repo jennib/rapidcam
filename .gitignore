@@ -36,3 +36,7 @@ Thumbs.db
 
 # Test scratch files (local experiments, not part of the test suite)
 test_*.ts
+
+# Desktop app (Electron): compiled shell and packaged installers
+dist-electron/
+release/

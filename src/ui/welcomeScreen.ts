@@ -45,6 +45,19 @@ function makeFocusable(card: HTMLElement): void {
   });
 }
 
+/** Closes the splash on screen, if any — set while one is showing. */
+let closeCurrent: (() => void) | null = null;
+
+/**
+ * Take the start screen down because a document arrived by another route — the
+ * desktop app's double-click. Opening a file from the OS must land in that
+ * file, as it does in every desktop CAD app, not behind a splash asking what to
+ * open. No-op when no splash is showing.
+ */
+export function closeWelcomeScreen(): void {
+  closeCurrent?.();
+}
+
 export function showWelcomeScreen(
   onNew: () => void,
   onOpen: () => void,
@@ -86,7 +99,9 @@ export function showWelcomeScreen(
   const closeSplash = (): void => {
     unregister();
     backdrop.remove();
+    if (closeCurrent === closeSplash) closeCurrent = null;
   };
+  closeCurrent = closeSplash;
 
   const container = document.createElement("div");
   container.className = "welcome-container";

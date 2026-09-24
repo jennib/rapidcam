@@ -4,6 +4,9 @@ import { App } from "./app";
 import { installLongTaskWatch, longTasks } from "./core/longTasks";
 import { migrateLegacyStorage } from "./core/storageMigration";
 import { applyUiScale, getUiScale } from "./core/uiScale";
+import { installDesktopFileOpen } from "./io/desktopBridge";
+import { consumeOAuthCallback } from "./io/hubAuth";
+import { closeWelcomeScreen } from "./ui/welcomeScreen";
 import { syncColorsFromTheme } from "./view/colors";
 import { initTooltips } from "./ui/tooltip";
 
@@ -129,6 +132,10 @@ function bootApp(): void {
     splitDivider,
   });
   wireRightPanelTabs();
+  // Desktop app only: files opened from the OS (double-click, "Open with").
+  installDesktopFileOpen(async (text, name, handle) => {
+    if (await app.project.openFileText(text, name, handle)) closeWelcomeScreen();
+  });
   showConsentBannerIfNeeded();
   // Dev-only inspection hook for automated UI verification (stripped from prod builds).
   if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) {
@@ -136,6 +143,13 @@ function bootApp(): void {
     window.__longTasks = longTasks;
   }
 }
+
+// Before everything, the one case that is not the editor at all: this page load
+// is the rcamhub sign-in popup coming back with an OAuth code. It relays the
+// code to the window that asked and closes — booting a whole editor inside a
+// sign-in popup would be slow, and would run a second autosave against the
+// first window's storage. See io/hubAuth.ts.
+const isOAuthCallback = consumeOAuthCallback();
 
 // FIRST, ahead of every other statement here: move the rcam rename's legacy
 // localStorage keys to their new addresses. Nothing in this module's imports
@@ -147,14 +161,18 @@ function bootApp(): void {
 // would find the new address empty and treat a user who had already answered as
 // never-asked — re-prompting someone who granted, and, far worse, quietly
 // reopening the question for someone who DENIED.
-migrateLegacyStorage();
+if (!isOAuthCallback) bootEverything();
 
-// Before anything runs, so a failure during App construction or draft restore is
-// reported too. Consent-gated internally — installing early captures nothing on
-// its own.
-installErrorCapture();
-// Likewise early: boot and document restore are themselves candidates for the
-// blocks this watches for.
-installLongTaskWatch();
+function bootEverything(): void {
+  migrateLegacyStorage();
 
-if (!showMobileWarning()) bootApp();
+  // Before anything runs, so a failure during App construction or draft restore is
+  // reported too. Consent-gated internally — installing early captures nothing on
+  // its own.
+  installErrorCapture();
+  // Likewise early: boot and document restore are themselves candidates for the
+  // blocks this watches for.
+  installLongTaskWatch();
+
+  if (!showMobileWarning()) bootApp();
+}

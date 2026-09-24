@@ -53,7 +53,7 @@ import {
 } from "./dxfRepair";
 import type { ExampleEntry } from "./examples";
 import type { RcamFile, RecentEntry } from "./fileio";
-import { applyFile, openFile, pushRecent, saveFile, serializeDoc } from "./fileio";
+import { applyFile, openFile, parseRcam, pushRecent, saveFile, serializeDoc } from "./fileio";
 import { forgetHubOrigin } from "./hubLink";
 import { loadRecentPayload } from "./recentsStore";
 import { buildDesignLink } from "./shareLink";
@@ -252,6 +252,41 @@ export class ProjectManager {
     this.loadDocument(result.file, result.name, result.handle ?? null);
     void this.reviewOpenedFile(result.file, result.name);
   }
+
+  /**
+   * Open a file the operating system handed us — the desktop app's double-click
+   * or "Open with". Same path as File → Open from here on (discard prompt,
+   * recents, post-open review); `handle` is what makes a later Save overwrite
+   * that file instead of asking where to put it.
+   */
+  async openFileText(
+    text: string,
+    fileName: string,
+    handle: FileSystemFileHandle,
+  ): Promise<boolean> {
+    const name = fileName.replace(/\.rcam$/i, "");
+    let file: RcamFile;
+    try {
+      file = parseRcam(text);
+    } catch {
+      showError(`Could not open "${name}" — not a valid .rcam file.`);
+      return false;
+    }
+    if (!(await this.confirmDiscard(`open "${name}"`))) return false;
+    pushRecent({ name, savedAt: Date.now(), data: file });
+    track("project_opened", { source: "os" });
+    this.loadDocument(file, name, handle);
+    this.openedFromOs = true;
+    void this.reviewOpenedFile(file, name);
+    return true;
+  }
+
+  /**
+   * Set once a file the OS handed us has loaded. The start screen checks it: the
+   * file can arrive BEFORE startup gets round to showing the splash, and the
+   * splash must not then cover it.
+   */
+  openedFromOs = false;
 
   /**
    * Post-open review: run the AI Assistant's check pipeline (schema, refs,
