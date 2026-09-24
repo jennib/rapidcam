@@ -240,3 +240,30 @@ describe("io/rcamhub.ts uses the token when it has one", () => {
     expect((seen[1].headers as Record<string, string> | undefined)?.Authorization).toBeUndefined();
   });
 });
+
+describe("the cookie fallback only runs where the cookie can work", () => {
+  it("rcamhub.com hosts and local dev may try it; rapidcam.app and the desktop app may not", async () => {
+    const { cookieCanReachHub } = await import("../src/io/rcamhub");
+    for (const h of ["app.rcamhub.com", "rcamhub.com", "localhost", "127.0.0.1"]) {
+      expect(cookieCanReachHub(h), h).toBe(true);
+    }
+    for (const h of [
+      "rapidcam.app",
+      "www.rapidcam.app",
+      "rapidcam",
+      "evilrcamhub.com",
+      "rcamhub.com.evil.example",
+    ]) {
+      expect(cookieCanReachHub(h), h).toBe(false);
+    }
+  });
+
+  it("off rcamhub.com with no token: signed out, and NO request is made", async () => {
+    const hub = await import("../src/io/rcamhub");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.stubGlobal("location", { ...location, hostname: "rapidcam.app" });
+    expect(await hub.hubIdentity()).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});

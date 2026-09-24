@@ -7,7 +7,7 @@ code.
 
 | File | What it is |
 |---|---|
-| `main.ts` | Main process: serves `dist/` at `app://rcam/`, file association, port picker, menu, window lockdown |
+| `main.ts` | Main process: serves `dist/` at `app://rapidcam/`, file association, port picker, menu, window lockdown |
 | `preload.cts` | The whole bridge the page can see (`window.rcamDesktop`) — keep it small |
 | `../src/io/desktopBridge.ts` | The page's side: turns an OS-opened path into a handle `ProjectManager` can Save to |
 | `../electron-builder.config.mjs` | Main build: Windows + Linux (x64, arm64), macOS 13+ universal |
@@ -25,6 +25,22 @@ npm run desktop:icon            # re-render build/icon.png from public/icon.svg
 Installers are built on the OS they target: Windows installers on Windows, the
 Mac `.dmg` on a Mac, Linux packages on Linux. Cross-building is unreliable, and
 Mac signing only works on a Mac.
+
+## Releasing
+
+`.github/workflows/release.yml` builds every installer on GitHub's Windows, Mac
+and Linux machines and attaches them to a **draft** release:
+
+1. Bump `version` in `package.json` and commit it on `main` (the workflow
+   refuses a tag that disagrees, since the file names come from that version).
+2. `git tag v1.13.0 && git push origin v1.13.0`.
+3. When the run finishes, open the draft under **Releases**, check the files,
+   and press **Publish**.
+
+It runs **only** on a tag or by hand (Actions → Release → Run workflow, which
+keeps the installers as run artifacts instead of making a release). Never on a
+PR: it costs roughly 170 billed minutes a run, most of it macOS at 10×, and
+`test/desktopBuild.test.ts` fails if a PR trigger is added.
 
 ## Platforms
 
@@ -59,6 +75,11 @@ Driven for real on Windows 11 (x64), 2026-09-24:
   names, and `requestPort()` returns the chosen one
 - the packaged app (`release/win-unpacked`) serves the schema, fonts and both
   CAM workers from inside `app.asar`
+- rcamhub sign-in, against a local hub + Supabase: the popup opens, the main
+  process catches the OAuth redirect (`catchOAuthRedirect`), the token is issued
+  and `/api/me` answers with it. Signed out, it makes no hub request at all.
+  The origin is `app://rapidcam`, which the hub's CORS allow-list names exactly
+  — it was `app://rcam` for one build, and the hub refused it.
 
 **Not verified or not done yet:**
 - **macOS and Linux builds:** never run. The Mac Edit menu in particular
@@ -67,9 +88,7 @@ Driven for real on Windows 11 (x64), 2026-09-24:
   an Apple Developer ID and notarisation, or Gatekeeper blocks the app.
 - **Auto-update:** none. When it is added, the main and legacy Mac builds need
   separate update channels.
-- **CI:** no workflow builds installers yet.
-- **rcamhub sign-in:** the desktop origin is `app://rcam`. The hub's
-  credentialed requests will fail unless the hub allows that origin.
+- **Release workflow:** written but never run yet; the first tagged release is its first test.
 - **Storage:** autosave, recents and settings live under the desktop origin,
   separate from the website's. Nothing migrates between the two; users bring
   work across as `.rcam` files.
