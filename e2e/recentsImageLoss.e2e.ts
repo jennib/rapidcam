@@ -120,9 +120,19 @@ test("an image survives a save, a reload, and reopening from Recents", async ({ 
   await page.goto(await buildOpenUrl(DESIGN, APP_URL));
   await waitForApp(page);
 
+  // Polled, not sampled once. `waitForApp` means the app EXISTS, not that the
+  // share link's design has loaded — that is async (decompress, then decode
+  // the image) and lands ~100ms later. Sampled at once this read 0 on main in
+  // 1 run of 3, and more often once boot did a little more work, while the
+  // image in fact drew every time (48209 px, by a 100ms timeline probe).
+  await expect
+    .poll(() => whitePixelCount(page), {
+      message: "positive control: the image should be visible on load",
+      timeout: 10_000,
+    })
+    .toBeGreaterThan(100);
   const whiteBefore = await whitePixelCount(page);
   await page.locator("canvas").first().screenshot({ path: "test-results/A-authored.png" });
-  expect(whiteBefore, "positive control: the image should be visible on load").toBeGreaterThan(100);
 
   const savedA = await saveAndRead(page, "Image Probe");
   const fileA = JSON.parse(savedA);
