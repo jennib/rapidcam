@@ -96,11 +96,30 @@ export interface HubIdentity {
 }
 
 /**
+ * Whether this page could carry the hub's `.rcamhub.com` cookie at all: served
+ * from rcamhub.com itself, or local development (which the hub allows
+ * credentials from). From rapidcam.app or the desktop app's `app://rapidcam`
+ * the hub refuses credentials outright, so trying only fails CORS — a console
+ * error on every open of the save dialog, found by driving the desktop app.
+ */
+export function cookieCanReachHub(host = location.hostname): boolean {
+  return (
+    host === "rcamhub.com" ||
+    host.endsWith(".rcamhub.com") ||
+    host === "localhost" ||
+    host === "127.0.0.1"
+  );
+}
+
+/**
  * A request to one of the hub's app endpoints, as whoever is signed in: with the
- * OAuth token when there is one, otherwise with the `.rcamhub.com` cookie.
+ * OAuth token when there is one, otherwise with the `.rcamhub.com` cookie where
+ * that can work. Anywhere else, no token means signed out — answered here, as
+ * the 401 the hub would give, without a request that cannot succeed.
  */
 function hubRequest(url: string, init: RequestInit = {}): Promise<Response> {
   if (loadTokens()) return hubFetch(url, init);
+  if (!cookieCanReachHub()) return Promise.resolve(new Response(null, { status: 401 }));
   return fetch(url, { ...init, credentials: "include" });
 }
 

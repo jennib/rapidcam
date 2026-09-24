@@ -44,7 +44,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = resolve(here, "..", "dist");
 
 /**
- * The app is served from `app://rcam/`, not `file://`. A `file://` page has an
+ * The app is served from `app://rapidcam/`, not `file://`. A `file://` page has an
  * opaque origin: module workers (the G-code and raster workers) refuse to load,
  * the absolute fetches the app makes (`/schema/…`, `/fonts/…`) resolve to the
  * filesystem root, and IndexedDB autosave has nowhere stable to live. A
@@ -55,7 +55,11 @@ const WEB_ROOT = resolve(here, "..", "dist");
  * desktop app brings their work across as .rcam files.
  */
 const SCHEME = "app";
-const HOST = "rcam";
+// The hub's CORS allow-list names this exact origin (rcamhub lib/cors.ts,
+// TOKEN_APP_ORIGINS) — change one and the desktop app can no longer sign in
+// or save. It was "rcam" for one build and the hub refused it: caught by
+// driving the desktop sign-in against a local hub.
+const HOST = "rapidcam";
 const APP_ORIGIN = `${SCHEME}://${HOST}`;
 
 /**
@@ -97,7 +101,7 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
-/** Serve `dist/` under `app://rcam/`, refusing anything that escapes it. */
+/** Serve `dist/` under `app://rapidcam/`, refusing anything that escapes it. */
 function serveWebRoot(): void {
   protocol.handle(SCHEME, async (request) => {
     const url = new URL(request.url);
@@ -224,7 +228,7 @@ function installSerialChooser(): void {
   });
 
   // Our own page may use the device APIs it asks for; nothing else may.
-  // Chromium reports our origin as "app://rcam"; `isAppUrl` accepts it as-is.
+  // Chromium reports our origin as "app://rapidcam"; `isAppUrl` accepts it as-is.
   session.defaultSession.setPermissionCheckHandler((_wc, _perm, origin) => isAppUrl(origin));
   session.defaultSession.setPermissionRequestHandler((wc, _perm, callback) =>
     callback(isAppUrl(wc.getURL())),

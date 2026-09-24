@@ -1,0 +1,135 @@
+name: Release
+
+# Builds the desktop installers and attaches them to a DRAFT GitHub Release.
+#
+# Runs on a version tag (`git tag v1.13.0 && git push origin v1.13.0`) and
+# by hand (Actions → Release → Run workflow). NEVER on pull requests or pushes
+# to main: this is the most expensive workflow in the repo by far, and a night
+# of 20 PRs has already run the account out of Actions minutes once (see the
+# comment on the e2e job in ci.yml).
+#
+# What one release costs, roughly, in BILLED minutes — this repo is private,
+# so each OS is multiplied (Linux 1x, Windows 2x, macOS 10x):
+#
+#   Linux    ~6 min x 1   =  ~6
+#   Windows  ~8 min x 2   = ~16
+#   macOS   ~15 min x 10  = ~150   (two builds: main + the macOS 12 legacy one)
+#
+# ~170 billed minutes per release, almost all of it macOS. Estimates, not yet
+# measured — replace them with a real run's numbers, as ci.yml does.
+#
+# By hand (no tag) the installers are kept as workflow artifacts instead of a
+# release, for trying a build without publishing anything.
+#
+# UNSIGNED until certificates exist. Windows shows "unknown publisher"; macOS
+# Gatekeeper blocks the app. See electron/README.md, "Not verified or not done".
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Check version, open draft release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The installer file names come from package.json's version. A tag that
+      # disagrees would publish "v1.13.0" containing rcam-1.12.0-*.exe.
+      - name: Tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          pkg="v$(node -p "require('./package.json').version")"
+          if [ "$pkg" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json ($pkg). Bump the version, commit, then tag."
+            exit 1
+          fi
+
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+              --title "$GITHUB_REF_NAME" --generate-notes
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: prepare
+    strategy:
+      # One OS failing should not throw away the other two's installers.
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-latest
+            args: --win
+          - name: linux
+            os: ubuntu-latest
+            args: --linux
+          - name: macos
+            os: macos-latest
+            args: --mac
+    runs-on: ${{ matrix.os }}
+    env:
+      # No signing certificates yet: stop electron-builder hunting for one.
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the web app and the desktop shell
+        run: |
+          npm run build
+          npm run desktop:build
+
+      - name: Package
+        shell: bash
+        run: npx electron-builder --config electron-builder.config.mjs ${{ matrix.args }} --publish never
+
+      # macOS 12 Monterey: the same app on the last Electron that runs there.
+      - name: Package (macOS 12 legacy)
+        if: matrix.name == 'macos'
+        run: npx electron-builder --config electron-builder.legacy-mac.config.mjs --mac --publish never
+
+      - name: Attach to the draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(release/*.exe release/*.dmg release/*.zip release/*.AppImage release/*.deb)
+          if [ ${#files[@]} -eq 0 ]; then echo "::error::No installers in release/"; exit 1; fi
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+
+      - name: Keep as workflow artifacts (manual runs)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: installers-${{ matrix.name }}
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/*.zip
+            release/*.AppImage
+            release/*.deb
+          retention-days: 7
+          if-no-files-found: error

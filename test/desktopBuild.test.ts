@@ -109,6 +109,30 @@ describe("desktop packaging: platforms and files", () => {
     expect(mainConfig.files).toContain("dist-electron/**");
   });
 
+  it("the desktop app's origin is app://rapidcam — the one the hub's CORS allow-list names", () => {
+    // rcamhub lib/cors.ts TOKEN_APP_ORIGINS lists "app://rapidcam". Another host
+    // here and the hub refuses every sign-in and save from the desktop app —
+    // which is what shipped for one build, as "app://rcam".
+    const main = readFileSync(join(repoRoot, "electron/main.ts"), "utf8");
+    expect(main).toMatch(/const SCHEME = "app";/);
+    expect(main).toMatch(/const HOST = "rapidcam";/);
+  });
+
+  it("the release workflow runs ONLY on a version tag or by hand — never on PRs or pushes", () => {
+    // ~170 billed minutes a run, mostly macOS at 10x. On pull_request, or on
+    // push to a branch, it would spend that on every change; a night of 20 PRs
+    // already ran the account out of minutes once. The triggers are read as
+    // text: a block that grows a `pull_request:` or `branches:` fails here.
+    const wf = readFileSync(join(repoRoot, ".github/workflows/release.yml"), "utf8");
+    const on = wf.slice(wf.indexOf("\non:"), wf.indexOf("\npermissions:"));
+    expect(on).toMatch(/tags: \["v\*"\]/);
+    expect(on).toMatch(/workflow_dispatch:/);
+    expect(on).not.toMatch(/pull_request|branches|schedule/);
+    // And it packages the SAME configs the tests above guard.
+    expect(wf).toContain("electron-builder --config electron-builder.config.mjs");
+    expect(wf).toContain("electron-builder --config electron-builder.legacy-mac.config.mjs --mac");
+  });
+
   it("build/icon.png is a real 1024x1024 PNG (every platform's icon is derived from it)", () => {
     const png = readFileSync(join(repoRoot, "build/icon.png"));
     expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
