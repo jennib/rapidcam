@@ -92,9 +92,35 @@ describe("vercel.json", () => {
     expect(hosts.length, "no host rules found — did the redirects change?").toBeGreaterThan(0);
     for (const pattern of hosts) {
       expect(
-        new RegExp(pattern).test("app.rcamhub.com"),
+        new RegExp(pattern).test("rapidcam.app"),
         `host pattern ${pattern} matches the app itself — infinite redirect`,
       ).toBe(false);
+    }
+  });
+
+  /**
+   * The two hosts that must send people to rapidcam.app, checked by what the
+   * patterns MATCH rather than how they are written: an unescaped `.` matches
+   * any character, and escaping has been eaten on the way into this file more
+   * than once (a heredoc turned `\\.` into `.` while this very rule was being
+   * written). `appXrcamhub.com` is the tell — only a sloppy pattern matches it.
+   */
+  it("app.rcamhub.com and www.rapidcam.app redirect, exactly those hosts", () => {
+    const hosts = (cfg.redirects ?? [])
+      .flatMap((r) => (r.has as { type: string; value: string }[] | undefined) ?? [])
+      .filter((h) => h.type === "host")
+      .map((h) => new RegExp(h.value));
+    const redirected = (host: string) => hosts.some((re) => re.test(host));
+
+    expect(redirected("app.rcamhub.com")).toBe(true);
+    expect(redirected("www.rapidcam.app")).toBe(true);
+    for (const host of [
+      "rapidcam.app",
+      "appXrcamhub.com",
+      "wwwXrapidcam.app",
+      "x.app.rcamhub.com",
+    ]) {
+      expect(redirected(host), host).toBe(false);
     }
   });
 
@@ -152,12 +178,19 @@ describe("vercel.json", () => {
    * be dead config. See docs/hosting.md for what to add if that ever changes.
    */
   it("the old domain's redirect is permanent", () => {
+    // app.rcamhub.com since the move back to rapidcam.app (2026-09-24). Vercel
+    // sends these with `max-age=0, must-revalidate`, so "permanent" does not
+    // mean browsers pin it forever — the reverse move (rapidcam.app pointing
+    // HERE) was undone without leaving anyone in a redirect loop.
     const oldDomain = (cfg.redirects ?? []).filter((r) =>
-      ((r.has as { value: string }[] | undefined) ?? []).some((h) => h.value.includes("rapidcam")),
+      ((r.has as { value: string }[] | undefined) ?? []).some((h) =>
+        new RegExp(h.value).test("app.rcamhub.com"),
+      ),
     );
-    expect(oldDomain.length, "no rapidcam.app rules found — did redirects change?").toBeGreaterThan(
-      0,
-    );
+    expect(
+      oldDomain.length,
+      "no app.rcamhub.com rules found — did redirects change?",
+    ).toBeGreaterThan(0);
     for (const r of oldDomain) expect(r.permanent).toBe(true);
   });
 

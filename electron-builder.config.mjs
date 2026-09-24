@@ -18,9 +18,12 @@ export const MAC_MIN_SYSTEM_VERSION = "13.0";
 
 /** @type {import("electron-builder").Configuration} */
 export const base = {
-  appId: "com.rcamhub.rcam",
-  productName: "rcam",
-  copyright: "Copyright © rcam",
+  // Reverse-DNS of rapidcam.app. It was "com.rcamhub.rcam" in pre-release test
+  // builds; changing it makes a new app rather than an upgrade, which is only
+  // acceptable because nothing had been released under the old id.
+  appId: "app.rapidcam.desktop",
+  productName: "RapidCAM",
+  copyright: "Copyright © RapidCAM",
   directories: { output: "release", buildResources: "build" },
   // The web build is self-contained (Vite bundles every dependency), so the
   // package needs only it and the shell — not node_modules.
@@ -31,8 +34,8 @@ export const base = {
   fileAssociations: [
     {
       ext: "rcam",
-      name: "rcam Project",
-      description: "rcam Project",
+      name: "RapidCAM Project",
+      description: "RapidCAM Project",
       mimeType: "application/x-rcam+json",
       role: "Editor",
     },
@@ -45,7 +48,7 @@ export const base = {
 export default {
   ...base,
   // biome-ignore lint/suspicious/noTemplateCurlyInString: electron-builder expands ${…} macros itself; a JS template would expand them first, to nothing.
-  artifactName: "rcam-${version}-${os}-${arch}.${ext}",
+  artifactName: "RapidCAM-${version}-${os}-${arch}.${ext}",
   mac: {
     target: [
       { target: "dmg", arch: ["universal"] },
@@ -72,6 +75,6 @@ export default {
     ],
     category: "Graphics",
     // The contact CODE_OF_CONDUCT.md already publishes; a .deb must name a maintainer.
-    maintainer: "rcam <jenni.b@gmail.com>",
+    maintainer: "RapidCAM <jenni.b@gmail.com>",
   },
 };

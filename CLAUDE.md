@@ -64,7 +64,7 @@ Two things to know before touching it:
   floor; `test/desktopBuild.test.ts` fails on an Electron major it has no floor
   for, on purpose. Look the floor up, add the row — never just delete the check.
 - **Kill what you launch.** A test launch leaves `electron.exe` (dev) or
-  `rcam.exe` (packaged) running, and `doctor` does not look for either.
+  `RapidCAM.exe` (packaged) running, and `doctor` does not look for either.
 
 ## Verification commands
 

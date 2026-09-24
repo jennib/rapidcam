@@ -68,7 +68,7 @@ export function showFeedbackDialog(): void {
       descArea.classList.add("feedback-textarea--error");
       return;
     }
-    const subject = encodeURIComponent(`[rcam] ${category}`);
+    const subject = encodeURIComponent(`[RapidCAM] ${category}`);
     const encodedBody = encodeURIComponent(body);
     window.location.href = `mailto:${FEEDBACK_EMAIL}?subject=${subject}&body=${encodedBody}`;
     close();

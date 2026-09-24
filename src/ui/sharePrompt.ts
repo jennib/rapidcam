@@ -42,7 +42,7 @@ export function maybeShowSharePrompt(): void {
   // Don't stack multiple banners
   if (document.getElementById("rcam-share-prompt")) return;
 
-  const shareUrl = "https://rcamhub.com";
+  const shareUrl = "https://rapidcam.app";
 
   const banner = document.createElement("div");
   banner.id = "rcam-share-prompt";
@@ -80,13 +80,13 @@ export function maybeShowSharePrompt(): void {
 
   const text = document.createElement("span");
   text.style.cssText = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
-  text.textContent = "Enjoying rcam? Share it:";
+  text.textContent = "Enjoying RapidCAM? Share it:";
 
   const link = document.createElement("span");
   link.style.cssText =
     "color:var(--accent, #4aa3ff);font-family:monospace;font-size:12px;" +
     "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;";
-  link.textContent = "rcamhub.com";
+  link.textContent = "rapidcam.app";
 
   const copyBtn = document.createElement("button");
   copyBtn.textContent = "Copy link";

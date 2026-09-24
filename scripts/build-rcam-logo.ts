@@ -1,5 +1,5 @@
 /**
- * The rcam mark, drawn with the editor's own primitives.
+ * The RapidCAM mark, drawn with the editor's own primitives.
  *
  * The one bundled example with **no operations at all**, deliberately. It is a
  * drawing, and it is here to show the sketch side on its own: circles held
@@ -48,12 +48,12 @@ const GUIDE = "layer-guide";
 
 export const example: Example = {
   file: "examples/rcam-logo.rcam",
-  name: "rcam Logo",
+  name: "RapidCAM Logo",
   build() {
     const doc = new CADDocument({ width: SIZE, height: SIZE }, "mm");
     doc.stockThickness = STOCK;
     doc.metadata = {
-      job: "rcam mark",
+      job: "RapidCAM mark",
       revision: "A",
       notes:
         "A drawing, not a job — the one bundled example with no operations. The 80mm ring is construction geometry: dimensioned and drawn dashed, never cut. " +

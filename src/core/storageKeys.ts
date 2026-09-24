@@ -25,13 +25,18 @@
  * without moving what lives there orphans it: their tool library, laser recipes
  * and machine profile simply stop resolving, silently, with no error to explain
  * it. For most of this file's life that made the values frozen, which is why
- * they had drifted into four prefixes (`rcam_`, `rcam-`, `rcam:`
- * and `rcam.`) that nobody could tidy.
+ * they had drifted into four prefixes (`rapidcam_`, `rapidcam-`, `rapidcam:`
+ * and `rapidcam.`) that nobody could tidy. (This sentence once read `rcam_`,
+ * `rcam-`… — the rename's find-and-replace rewrote the history it records.)
  *
- * The rcam rename lifted that, once: {@link LegacyStorageKeys} in
+ * The RapidCAM → rcam rename (2026-09-08) lifted that, once: {@link LegacyStorageKeys} in
  * `storageMigration.ts` moves every old address to its new one on first load,
  * so the values below could be renamed AND normalised onto a single `rcam:`
  * prefix in the same pass. That was a one-time licence, not a new freedom.
+ *
+ * The name went back to RapidCAM on 2026-09-24 and the keys deliberately did
+ * NOT: `rcam:` is now simply the prefix, like the `.rcam` extension, and a
+ * second migration would have cost users a round trip for nothing visible.
  *
  * **The rule is back in force.** To change a value now, add a pair to the
  * migration table in the same commit — `storageMigration.test.ts` fails if a

@@ -91,7 +91,7 @@ export const ORDER = [
   "bolt-circle.rcam",
   "parametric-box.rcam",
   "block-hole-pattern.rcam",
-  "rcam-logo.rcam", // Bonus — the rcam mark, where examples/README.md puts it
+  "rcam-logo.rcam", // Bonus — the RapidCAM mark, where examples/README.md puts it
   "mounting-plate-cam.rcam", // Tier 3 — full CAM pipeline
   "enclosure-lid.rcam",
   "clamped-toolplate.rcam",
@@ -122,7 +122,7 @@ const DESCRIPTIONS: Record<string, string> = {
   "bracket.rcam": "An L-profile driven to Fully constrained with H/V constraints.",
   "bolt-circle.rcam": "A 6-hole bolt flange driven by variables and a circular pattern.",
   "parametric-box.rcam": "Three flat-pack panels resized together by four variables and a binding.",
-  "rcam-logo.rcam": "The rcam mark as a sketch: beziers, construction geometry, constraints.",
+  "rcam-logo.rcam": "The RapidCAM mark as a sketch: beziers, construction geometry, constraints.",
   "mounting-plate-cam.rcam": "The mounting plate with ready-to-run drill and profile toolpaths.",
   // NOT "adaptive" — this file clears with `offset`, and saying otherwise named a
   // strategy it does not use while also conflating two that are alternatives.

@@ -2325,7 +2325,6 @@ function toolpathBody(
       : candidateEnts;
 
   for (const ent of orderedEntities) {
-
     // Expand TextEntity to glyph contours and re-dispatch
     if (ent instanceof TextEntity) {
       const contours = textToContours(ent);
@@ -2655,7 +2654,7 @@ export function generateGCode(
   if (md.notes?.trim()) metaLines.push(`; Notes: ${md.notes.trim().replace(/\r?\n/g, " ")}`);
 
   const lines: string[] = [
-    "; rcam generated G-code - https://rcamhub.com",
+    "; RapidCAM generated G-code - https://rapidcam.app",
     ...metaLines,
     `; Post-processor: ${pp.name}`,
     `; ${ops.length} toolpath${ops.length !== 1 ? "s" : ""}`,

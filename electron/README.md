@@ -1,4 +1,4 @@
-# rcam desktop (Electron)
+# RapidCAM desktop (Electron)
 
 The desktop app is the web app, unchanged, in an Electron shell. `dist/` is the
 same build the website serves; this folder adds a window, the `.rcam` file
@@ -51,7 +51,7 @@ PR: it costs roughly 170 billed minutes a run, most of it macOS at 10×, and
 | macOS 12 Monterey | legacy (Electron 43) | universal |
 | Linux | main | x64, arm64 — AppImage and .deb |
 
-**Windows downloads:** `rcam-<version>-win-x64.exe` is THE Windows download
+**Windows downloads:** `RapidCAM-<version>-win-x64.exe` is THE Windows download
 (Intel and AMD, which is almost everyone). `…-win-arm64.exe` is for Windows on
 ARM laptops (Snapdragon / Copilot+ PCs). A download page shows one button for
 x64, with a small "Windows on ARM" link below it, as VS Code and Chrome do. A

@@ -143,7 +143,7 @@ Two conclusions, and they point the same way:
    already sourced *"missing bits between roughing and finishing passes"*.
 2. **A relief finish is conventionally a single pass.** Vectric states it as a rule.
    That is only safe because a rest-aware or well-set-up job leaves ≤ the allowance
-   everywhere. rcam has a `stepdown` on the finish precisely because it *isn't*
+   everywhere. RapidCAM has a `stepdown` on the finish precisely because it *isn't*
    safe — the stepdown is a workaround for the missing stock model, and it is the
    workaround that costs 3¾ hours.
 

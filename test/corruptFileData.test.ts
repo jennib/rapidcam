@@ -4,7 +4,7 @@
  *
  * `File → Open` does not validate against the schema (that check lives on the
  * AI-assistant path), so a hand- or AI-authored file with a typo, or one from a
- * later rcam, arrives intact and is trusted. Three ways that used to go
+ * later RapidCAM, arrives intact and is trusted. Three ways that used to go
  * wrong, all found by probing after the same defect was fixed for dimensions:
  *
  *   unknown CONSTRAINT type → `constraintResiduals` fell off the end of its

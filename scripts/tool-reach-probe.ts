@@ -167,6 +167,6 @@ console.log("  dome it cuts perfectly, because a heightfield puts the background
 console.log("  depth and no ball can cut that inside corner.");
 console.log("  And no CAM package scores this as a number anyway - Vectric simulates it,");
 console.log("  Fusion and PowerMill answer it with a stock model and a rest pass.");
-console.log("  rcam's own 3-D preview already shows a bit failing to reach: a d6 on a");
+console.log("  RapidCAM's own 3-D preview already shows a bit failing to reach: a d6 on a");
 console.log("  3mm channel previews 0.50mm of an 8mm channel. That is the convention, and");
 console.log("  it works. Look at the preview.");

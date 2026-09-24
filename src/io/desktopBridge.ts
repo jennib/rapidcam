@@ -60,7 +60,7 @@ export function pathFileHandle(
       const parts: string[] = [];
       return {
         async write(data: unknown): Promise<void> {
-          if (typeof data !== "string") throw new TypeError("rcam desktop: text writes only");
+          if (typeof data !== "string") throw new TypeError("RapidCAM desktop: text writes only");
           parts.push(data);
         },
         async close(): Promise<void> {

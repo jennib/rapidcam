@@ -1398,7 +1398,7 @@ export class Renderer {
    * says what you picked and nothing about where the tool goes: a profile
    * highlighted its contour identically whether it cut inside it, outside it,
    * or on the line, and lead-ins, ramps and tabs had no 2-D representation at
-   * all. Vectric and LightBurn both draw the path in their 2-D view; rcam put
+   * all. Vectric and LightBurn both draw the path in their 2-D view; RapidCAM put
    * the whole answer in the 3-D preview.
    *
    * Each path takes its operation's own colour — the same one its list swatch

@@ -113,15 +113,15 @@ export function showWelcomeScreen(
   header.className = "welcome-header";
 
   const logo = document.createElement("img");
-  logo.src = "/rcam-logo.svg";
-  logo.alt = "rcam";
+  logo.src = "/rapidcam-logo.svg";
+  logo.alt = "RapidCAM";
   logo.className = "welcome-logo";
 
   const welcome = document.createElement("div");
   welcome.className = "welcome-intro";
   welcome.innerHTML = `
-    <p class="welcome-intro-heading">Welcome to rcam</p>
-    <p class="welcome-intro-body">rcam is a parametric 2D CAD/CAM editor built for CNC and laser.
+    <p class="welcome-intro-heading">Welcome to RapidCAM</p>
+    <p class="welcome-intro-body">RapidCAM is a parametric 2D CAD/CAM editor built for CNC and laser.
     Draw with fully constrained geometry and variables to keep your design exact as you iterate. 
     When you're ready, generate G-code for profiles, pockets, V-carving, 3D relief carving, 
     rotary 4th-axis, and laser engraving directly from your drawing.</p>
@@ -233,7 +233,7 @@ export function showWelcomeScreen(
     </div>
     <div class="welcome-card-details">
       <div class="welcome-card-title">Open File</div>
-      <div class="welcome-card-desc">Load an existing rcam project</div>
+      <div class="welcome-card-desc">Load an existing RapidCAM project</div>
     </div>
   `;
   openCard.addEventListener("click", () => {

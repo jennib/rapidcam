@@ -363,7 +363,7 @@ function parseEllipse(m: Map<number, number>, out: Entity[], warnings: string[])
   const span = Math.min(u1 - u0, Math.PI * 2);
   // 1e-6 rad (0.00006 degrees), not 1e-9. DXF is a text format and every writer
   // rounds — this one writes 6 decimals, so its own full ellipse comes back as
-  // 6.283185 and misses 2pi by 3e-7. At 1e-9 a file rcam had just written
+  // 6.283185 and misses 2pi by 3e-7. At 1e-9 a file RapidCAM had just written
   // re-imported as a 64-gon. No genuine partial arc is within a millionth of a
   // radian of closed.
   const full = Math.abs(span - Math.PI * 2) < 1e-6;

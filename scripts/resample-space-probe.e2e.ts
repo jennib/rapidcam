@@ -30,7 +30,7 @@ const IMAGES = [
   "/docs/screenshots/editor.png",
   "/docs/screenshots/cam.png",
   "/docs/screenshots/constraints.png",
-  "/rcam-logo.png",
+  "/rapidcam-logo.png",
 ];
 
 const REDUCTIONS = [2, 4, 8];

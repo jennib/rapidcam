@@ -7,10 +7,10 @@
       "has": [
         {
           "type": "host",
-          "value": "^(www\\.)?rapidcam\\.app$"
+          "value": "^app\\.rcamhub\\.com$"
         }
       ],
-      "destination": "https://app.rcamhub.com/",
+      "destination": "https://rapidcam.app/",
       "permanent": true
     },
     {
@@ -18,15 +18,52 @@
       "has": [
         {
           "type": "host",
-          "value": "^(www\\.)?rapidcam\\.app$"
+          "value": "^app\\.rcamhub\\.com$"
         }
       ],
-      "destination": "https://app.rcamhub.com/:path*",
+      "destination": "https://rapidcam.app/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "^www\\.rapidcam\\.app$"
+        }
+      ],
+      "destination": "https://rapidcam.app/",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "^www\\.rapidcam\\.app$"
+        }
+      ],
+      "destination": "https://rapidcam.app/:path*",
       "permanent": true
     },
     {
       "source": "/rapidcam-merge.mjs",
       "destination": "/rcam-merge.mjs",
+      "permanent": true
+    },
+    {
+      "source": "/rcam-og.png",
+      "destination": "/rapidcam-og.png",
+      "permanent": true
+    },
+    {
+      "source": "/rcam-logo.svg",
+      "destination": "/rapidcam-logo.svg",
+      "permanent": true
+    },
+    {
+      "source": "/rcam-logo.png",
+      "destination": "/rapidcam-logo.png",
       "permanent": true
     }
   ],

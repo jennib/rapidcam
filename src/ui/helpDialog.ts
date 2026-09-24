@@ -72,7 +72,7 @@ export function showHelpDialog(initialTopicId?: string): void {
   titleGroup.className = "help-header-title-group";
 
   const h3 = document.createElement("h3");
-  h3.textContent = "rcam Documentation & User Guide";
+  h3.textContent = "RapidCAM Documentation & User Guide";
   titleGroup.appendChild(h3);
 
   const badge = document.createElement("span");

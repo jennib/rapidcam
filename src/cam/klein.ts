@@ -272,7 +272,7 @@ export function wrapGCode(
     // other standard comment syntax, and `parseMove` reads words wherever it finds
     // them: `(then G0 X50 Y10)` was being read as a real move, so a line that only
     // *described* a position became a commanded one — the parentheses vanished from
-    // the output and the machine went there. rcam's own posts write `;`
+    // the output and the machine went there. RapidCAM's own posts write `;`
     // comments, so this only ever arrived via a custom program block or a
     // hand-edited file, but a phantom rapid on a rotary job is not a defect worth
     // leaving to chance. Captured, not discarded, so the text still reaches the

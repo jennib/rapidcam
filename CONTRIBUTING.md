@@ -1,4 +1,4 @@
-# Developing rcam
+# Developing RapidCAM
 
 This document covers the development workflow, code conventions, and the checks a change has to pass.
 
@@ -10,13 +10,13 @@ This document covers the development workflow, code conventions, and the checks 
 
 ## Licence
 
-rcam is proprietary software — see [LICENSE](LICENSE). The source is confidential; do not redistribute it or publish excerpts from it. Anything you contribute becomes part of the proprietary codebase under the copyright holder's ownership.
+RapidCAM is proprietary software — see [LICENSE](LICENSE). The source is confidential; do not redistribute it or publish excerpts from it. Anything you contribute becomes part of the proprietary codebase under the copyright holder's ownership.
 
 ## Development setup
 
 ```bash
 git clone https://github.com/jennib/rcam.git
-cd rcam
+cd RapidCAM
 npm install
 npm run dev          # dev server at http://localhost:5173
 npm run validate     # must pass before opening a PR

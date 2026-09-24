@@ -29,7 +29,7 @@
  * fires.
  *
  * Deliberately NOT common-line cut (adjacent parts sharing one pass). That halves
- * the cutting but leaves both neighbours held by half as much material, and rcam
+ * the cutting but leaves both neighbours held by half as much material, and RapidCAM
  * has no common-line mode to demonstrate — an example must not imply a feature
  * that does not exist.
  */

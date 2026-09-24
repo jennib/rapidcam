@@ -1,5 +1,5 @@
 /**
- * Render `public/rcam-og.png`, the social/link-preview card.
+ * Render `public/rapidcam-og.png`, the social/link-preview card.
  *
  * This exists because the card kept rotting. It was produced by hand, so there
  * was nothing in the repo that said what it should look like or how to make
@@ -54,7 +54,7 @@ export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
 
 /**
- * The brand palette, matching `public/rcam-logo.svg` exactly — these were
+ * The brand palette, matching `public/rapidcam-logo.svg` exactly — these were
  * sampled back out of the previous card so the rebuild is a continuation of it
  * rather than a fresh guess.
  */
@@ -74,7 +74,7 @@ const C = {
 const SANS = "'RcamOg'";
 
 /**
- * The logo's icon, lifted from `rcam-logo.svg` and drawn at 2x. Kept as literal
+ * The logo's icon, lifted from `rapidcam-logo.svg` and drawn at 2x. Kept as literal
  * markup rather than an <img> of the SVG file so the card renders identically
  * headless, with no file:// loading to go wrong at screenshot time.
  */
@@ -107,7 +107,7 @@ const ICON = `
 const COPY = {
   subtitle: "Browser-Based CAD/CAM for CNC, Laser and Rotary 4th Axis",
   tertiary: "2D parametric sketch · constraints · toolpaths · G-code — no install, no account",
-  domain: "rcamhub.com",
+  domain: "rapidcam.app",
 };
 
 function html(): string {
@@ -157,7 +157,7 @@ function html(): string {
       <div class="grid"></div>
       <div class="frame"></div>
       <div class="icon">${ICON}</div>
-      <div class="word">r<span>cam</span></div>
+      <div class="word">Rapid<span>CAM</span></div>
       <div class="subtitle">${COPY.subtitle}</div>
       <div class="tertiary">${COPY.tertiary}</div>
       <div class="domain">${COPY.domain}</div>
@@ -182,6 +182,6 @@ export async function buildOgCard(outPath: string): Promise<void> {
   }
 }
 
-const out = join(repoRoot, "public", "rcam-og.png");
+const out = join(repoRoot, "public", "rapidcam-og.png");
 await buildOgCard(out);
 console.log(`wrote ${out} (${OG_WIDTH}x${OG_HEIGHT})`);

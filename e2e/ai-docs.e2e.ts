@@ -30,7 +30,7 @@ test("app still boots with the middleware active (module requests pass through)"
 test("bare document fetches are served with the right content", async ({ request }) => {
   const llms = await request.get("/llms.txt");
   expect(llms.ok()).toBe(true);
-  expect(await llms.text()).toContain("rcam");
+  expect(await llms.text()).toContain("RapidCAM");
 
   const full = await request.get("/llms-full.txt");
   expect(full.ok()).toBe(true);

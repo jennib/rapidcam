@@ -6,7 +6,7 @@
  * rectangles always cut correctly. What had no path was the *editing* need —
  * merging them into a single outline you can then offset, dimension or fillet
  * (#245). LightBurn, Vectric and AutoCAD all have this; Fusion's sketch
- * environment, whose architecture rcam otherwise shares, does not.
+ * environment, whose architecture RapidCAM otherwise shares, does not.
  *
  * **Non-destructive.** The inputs stay in the document and are converted to
  * CONSTRUCTION geometry. That is not a half-measure, it is the whole reason this

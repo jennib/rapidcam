@@ -115,7 +115,7 @@ export async function consumeSharedDesign(): Promise<{ file: RcamFile; name: str
     return { file, name: file.name || "Shared design" };
   } catch (e) {
     console.error("Failed to decode shared design link:", e);
-    showError("This rcam share link is invalid or corrupted.");
+    showError("This RapidCAM share link is invalid or corrupted.");
     return null;
   }
 }

@@ -1,5 +1,5 @@
 /**
- * A small dialog that gives people an easy way to share rcam with a friend.
+ * A small dialog that gives people an easy way to share RapidCAM with a friend.
  * Puts the link front-and-centre with a one-click copy button, plus social
  * share links (Twitter/X, Facebook, Reddit, email) that open in a new tab.
  */
@@ -7,10 +7,10 @@
 import { copyToClipboard } from "./clipboard";
 import { registerModal } from "./modal";
 
-const SHARE_URL = "https://rcamhub.com";
-const SHARE_TITLE = "rcam — Browser-Based CAD/CAM for Desktop CNC";
+const SHARE_URL = "https://rapidcam.app";
+const SHARE_TITLE = "RapidCAM — Browser-Based CAD/CAM for Desktop CNC";
 const SHARE_TEXT =
-  "I'm using rcam to design parts and generate G-code — it runs right in the browser. No install, no account:";
+  "I'm using RapidCAM to design parts and generate G-code — it runs right in the browser. No install, no account:";
 
 /** Open a share URL in a popup window (for social platforms that support it). */
 function sharePopup(url: string): void {
@@ -89,7 +89,7 @@ export function showShareDialog(): void {
 
   const title = document.createElement("h2");
   title.style.cssText = "margin:0 0 8px 0;font-size:18px;text-align:center;";
-  title.textContent = "Share rcam";
+  title.textContent = "Share RapidCAM";
 
   const desc = document.createElement("p");
   desc.style.cssText = "text-align:center;font-size:13px;color:var(--text-dim);margin:0 0 16px 0;";

@@ -1,5 +1,5 @@
 /**
- * Structured content dataset for the rcam in-app Help & Documentation Viewer.
+ * Structured content dataset for the RapidCAM in-app Help & Documentation Viewer.
  * Contains comprehensive guides for CAD drafting, geometric constraints, CAM strategies,
  * tool library, laser engraving, feeds & speeds, post-processors, 3D simulation, and CNC control.
  */
@@ -59,7 +59,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Getting Started & Interface Overview",
     category: "Getting Started",
     summary:
-      "Welcome to rcam — a modern parametric 2D CAD/CAM environment designed for CNC routers, mills, laser cutters, and engravers.",
+      "Welcome to RapidCAM — a modern parametric 2D CAD/CAM environment designed for CNC routers, mills, laser cutters, and engravers.",
     keywords: [
       "getting started",
       "welcome",
@@ -73,8 +73,8 @@ export const HELP_TOPICS: HelpTopic[] = [
     ],
     sections: [
       {
-        heading: "Welcome to rcam",
-        body: "rcam brings parametric sketch modeling, 2D vector CAD, geometric constraint solving, and multi-operation CAM toolpath generation directly into a responsive, high-performance interface. From rough concept to finished G-code, your entire workflow stays synchronized in real time.",
+        heading: "Welcome to RapidCAM",
+        body: "RapidCAM brings parametric sketch modeling, 2D vector CAD, geometric constraint solving, and multi-operation CAM toolpath generation directly into a responsive, high-performance interface. From rough concept to finished G-code, your entire workflow stays synchronized in real time.",
         callout: {
           type: "tip",
           title: "Core Workflow at a Glance",
@@ -86,7 +86,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         body: "Seamlessly navigate the 2D design workspace using intuitive mouse gestures and keyboard shortcuts:",
         tips: [
           "Pan Canvas: Hold (Space + Left Click Drag), or click and drag with the (Middle Mouse Button).",
-          "Zoom: Roll the (Mouse Scroll Wheel), or pinch on multi-touch trackpads. rcam zooms directly toward your cursor position.",
+          "Zoom: Roll the (Mouse Scroll Wheel), or pinch on multi-touch trackpads. RapidCAM zooms directly toward your cursor position.",
           "Select Objects: Left-click on any line, arc, or shape. Hold (Shift) while clicking or dragging a marquee box to multi-select.",
           "Deselect / Cancel Action: Press (Escape) or click on empty canvas space.",
           "Fit View: View menu → Fit View, or right-click the canvas → Fit View, to auto-center and frame all geometry. (There is no single-key shortcut — F is the Fillet tool.)",
@@ -94,7 +94,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Workspace Layout & Panels",
-        body: "The rcam interface is organized into dedicated functional zones to maximize drafting and machining efficiency:",
+        body: "The RapidCAM interface is organized into dedicated functional zones to maximize drafting and machining efficiency:",
         tips: [
           "Top Menu Bar: Access project management (File), editing operations (Edit), viewport toggles (View), vector generator wizards (Insert), and documentation (Help).",
           "Tool Palette (Left Rail): Quick access to CAD drawing primitives (Line, Rect, Circle, Arc, Polyline, Bezier, Polygon, Slot, Text, Dimension, Measure, Fillet, Trim, Extend, Offset, Mirror, Rotate, Scale).",
@@ -153,7 +153,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Where Fonts Come From",
-        body: "Text is cut from the glyph outlines of a real font, so every character becomes closed contours the toolpaths can follow. Roboto Regular and Bold ship with the app. Beyond those, load a .ttf, .otf or .woff from your computer, or use \"Add a font from the web…\" to search Google's families and download one. Either way the font is saved inside the .rcam project, so the design still cuts on a machine with no internet — unless the font's own license forbids embedding, which rcam will tell you at the time.",
+        body: "Text is cut from the glyph outlines of a real font, so every character becomes closed contours the toolpaths can follow. Roboto Regular and Bold ship with the app. Beyond those, load a .ttf, .otf or .woff from your computer, or use \"Add a font from the web…\" to search Google's families and download one. Either way the font is saved inside the .rcam project, so the design still cuts on a machine with no internet — unless the font's own license forbids embedding, which RapidCAM will tell you at the time.",
         callout: {
           type: "best-practice",
           title: "Text for CNC Machining",
@@ -238,7 +238,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         callout: {
           type: "note",
           title: "Closed Contours for Pockets & Profiles",
-          text: "When creating a Pocket or Profile Outside toolpath, ensure your vector contour is fully closed (endpoints connected). rcam's Join command (Ctrl+J) automatically detects endpoint tolerances and welds open chains.",
+          text: "When creating a Pocket or Profile Outside toolpath, ensure your vector contour is fully closed (endpoints connected). RapidCAM's Join command (Ctrl+J) automatically detects endpoint tolerances and welds open chains.",
         },
       },
       {
@@ -296,7 +296,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Complete Constraints Roster & Canvas Badges",
-        body: "rcam supports 18 distinct geometric constraint types. Select the relevant entities, then click the button on the CONSTRAINTS toolbar above the canvas — hover any button for its name and what it needs selected. Constraints have no keyboard shortcuts, because every letter is already bound to a drawing tool. The Badge column below is the mark drawn beside the geometry on the canvas once the constraint exists; the toolbar buttons are drawn icons, not these characters:",
+        body: "RapidCAM supports 18 distinct geometric constraint types. Select the relevant entities, then click the button on the CONSTRAINTS toolbar above the canvas — hover any button for its name and what it needs selected. Constraints have no keyboard shortcuts, because every letter is already bound to a drawing tool. The Badge column below is the mark drawn beside the geometry on the canvas once the constraint exists; the toolbar buttons are drawn icons, not these characters:",
         table: {
           headers: ["Constraint", "Badge", "Description & Entity Requirements"],
           rows: [
@@ -424,7 +424,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     sections: [
       {
         heading: "Toolpath Operations Overview",
-        body: "rcam provides dedicated machining strategies for CNC routers, mills, and engraving machines:",
+        body: "RapidCAM provides dedicated machining strategies for CNC routers, mills, and engraving machines:",
         tips: [
           "2D Profile / Contour: Cut along, outside, or inside closed/open vector contours. Ideal for cutting parts out of stock sheets.",
           "Pocketing: Clear enclosed cavities to a specified depth using raster or offset spiral clearing paths.",
@@ -445,7 +445,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Profile Cutting & Holding Tabs",
-        body: "When cutting completely through a sheet of stock material, parts will break loose and vibrate or jam the spinning cutter during the final pass. rcam leaves holding tabs to keep parts anchored to the stock frame until machining completes.",
+        body: "When cutting completely through a sheet of stock material, parts will break loose and vibrate or jam the spinning cutter during the final pass. RapidCAM leaves holding tabs to keep parts anchored to the stock frame until machining completes.",
         tips: [
           "Tab Width MUST exceed the cutter diameter. Width is the span the tool rides over, and it machines half its own diameter off each end — so a 10mm tab cut with a 6mm end mill leaves 4mm standing, and a 6mm tab leaves nothing at all. The dialog shows what your width actually leaves, and pre-flight refuses a tab the tool would erase.",
           "Tab Height: measured up from the STOCK BOTTOM, not the cut floor, so a through-cut's tabs stay in real material instead of sinking into the spoilboard.",
@@ -463,7 +463,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         callout: {
           type: "best-practice",
           title: "Automatic Corner Overcut (Dogbone Relief)",
-          text: "Enable 'Dogbone Overcut' in your Profile operation settings. rcam automatically calculates corner trajectories and extends the toolpath just enough into internal sharp corners so square parts slide together perfectly without manual filing!",
+          text: "Enable 'Dogbone Overcut' in your Profile operation settings. RapidCAM automatically calculates corner trajectories and extends the toolpath just enough into internal sharp corners so square parts slide together perfectly without manual filing!",
         },
       },
       {
@@ -472,7 +472,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         callout: {
           type: "warning",
           title: "Surfacing the spoilboard is its own job",
-          text: "It cuts your wasteboard, with the machine empty. Take the workpiece off, check no clamp stands in the way, and zero X, Y and Z on the spoilboard itself — not on stock. rcam posts a setup banner into the program and refuses to pass pre-flight if a spoilboard pass shares a program with cutting toolpaths: one Z zero cannot be right for both.",
+          text: "It cuts your wasteboard, with the machine empty. Take the workpiece off, check no clamp stands in the way, and zero X, Y and Z on the spoilboard itself — not on stock. RapidCAM posts a setup banner into the program and refuses to pass pre-flight if a spoilboard pass shares a program with cutting toolpaths: one Z zero cannot be right for both.",
         },
       },
       {
@@ -563,7 +563,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         callout: {
           type: "warning",
           title: "A model with no relief in it",
-          text: "If the mesh is flat, or is a solid whose silhouette would simply become a rectangular plinth, rcam says so at import rather than letting you cut a block with a picture-frame edge. Carving the underside (Z down) or picking a different up axis is usually what was meant.",
+          text: "If the mesh is flat, or is a solid whose silhouette would simply become a rectangular plinth, RapidCAM says so at import rather than letting you cut a block with a picture-frame edge. Carving the underside (Z down) or picking a different up axis is usually what was meant.",
         },
       },
       {
@@ -577,7 +577,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Set the surface you want, not the stepover",
-        body: "Between two neighbouring passes of a round cutter, a small ridge of uncut material is left standing. That ridge is the cusp (or scallop), and it — not the stepover number — is what you actually feel when you run a hand over the finished carving. rcam sizes the finishing pass from the cusp you ask for, so the number you set is the surface you get. A wider cutter leaves a bigger cusp at the same spacing, which is why the spacing cannot simply be a fixed fraction of the tool.",
+        body: "Between two neighbouring passes of a round cutter, a small ridge of uncut material is left standing. That ridge is the cusp (or scallop), and it — not the stepover number — is what you actually feel when you run a hand over the finished carving. RapidCAM sizes the finishing pass from the cusp you ask for, so the number you set is the surface you get. A wider cutter leaves a bigger cusp at the same spacing, which is why the spacing cannot simply be a fixed fraction of the tool.",
         callout: {
           type: "tip",
           title: "Which cutter finishes a relief",
@@ -604,7 +604,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         callout: {
           type: "note",
           title: "Mid-grey is not half depth",
-          text: "Tone here comes from how much of the surface the groove covers, so the relationship between brightness and groove width is set by area, not by a gamma curve. Mid-grey is roughly 79% coverage, not 50% — rcam handles this for you, and it is why halftone output looks correct rather than washed out.",
+          text: "Tone here comes from how much of the surface the groove covers, so the relationship between brightness and groove width is set by area, not by a gamma curve. Mid-grey is roughly 79% coverage, not 50% — RapidCAM handles this for you, and it is why halftone output looks correct rather than washed out.",
         },
       },
     ],
@@ -789,7 +789,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     sections: [
       {
         heading: "Supported Post-Processor Dialects",
-        body: "rcam translates toolpaths into native machine code formatted for your specific CNC controller:",
+        body: "RapidCAM translates toolpaths into native machine code formatted for your specific CNC controller:",
         tips: [
           "GRBL 1.1 / Candle / OpenBuilds / UGS: Standard modal G-code with M3/M4 laser support and G2/G3 arcs.",
           "LinuxCNC / PathPilot: Full industrial CNC syntax with tool change routines (M6), coordinate offsets (G54-G59), and canned cycles.",
@@ -801,7 +801,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Arc Fitting (G2 / G3 Optimization)",
-        body: "Instead of exporting thousands of tiny fragmented straight line segments (G1) that can cause controller stuttering, rcam includes an intelligent Arc Fitting filter. It reconstructs smooth circular arcs (G2 clockwise / G3 counter-clockwise), reducing file size by up to 85% and producing glass-smooth cut contours.",
+        body: "Instead of exporting thousands of tiny fragmented straight line segments (G1) that can cause controller stuttering, RapidCAM includes an intelligent Arc Fitting filter. It reconstructs smooth circular arcs (G2 clockwise / G3 counter-clockwise), reducing file size by up to 85% and producing glass-smooth cut contours.",
       },
       {
         heading: "Embedded thumbnails in exported G-code",
@@ -885,7 +885,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     sections: [
       {
         heading: "Real-Time 3D WebGL Stock Simulation",
-        body: "Never risk raw stock or expensive carbide tooling on unverified toolpaths. rcam's built-in 3D WebGL simulator renders the workpiece with dynamic volumetric stock removal:",
+        body: "Never risk raw stock or expensive carbide tooling on unverified toolpaths. RapidCAM's built-in 3D WebGL simulator renders the workpiece with dynamic volumetric stock removal:",
         tips: [
           "Color-Coded Path Visualizer: Rapid moves (G0) in Red, Linear feed cuts (G1) in Cyan, and Circular arcs (G2/G3) in Yellow.",
           "Depth & Stepdown Verification: Rotate, pan, and zoom around the 3D stock model to inspect each individual Z pass layer.",
@@ -973,7 +973,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         heading: "Merging is the part that needs help",
         body: "Git merges by line, and a design is not lines — it is a set of shapes that happen to be written down in an order. Two people each adding a shape both append to the end of the entities list, so both write to the same lines and git reports a conflict every time, on edits that have nothing to do with each other.",
         tips: [
-          "rcam ships a merge driver that works on shapes instead of lines. Once installed, git uses it automatically.",
+          "RapidCAM ships a merge driver that works on shapes instead of lines. Once installed, git uses it automatically.",
           "It disagrees only when both sides changed the SAME thing — the same corner of the same rectangle, say.",
           "Two people moving different corners of one rectangle is not a conflict.",
           "One side deleting a shape the other edited IS a conflict, and the edited shape is kept: deleting it again is one click, redrawing it is not.",
@@ -981,13 +981,13 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Installing the merge driver",
-        body: "Download one file, then run three commands in the folder holding your designs. It needs Node and nothing else — no copy of rcam's source.",
+        body: "Download one file, then run three commands in the folder holding your designs. It needs Node and nothing else — no copy of RapidCAM's source.",
         codeSnippet: {
           title: "One-time setup, in your designs repository",
           code: [
             "curl -O https://rcamhub.com/rcam-merge.mjs",
             "",
-            'git config merge.rcam.name "rcam .rcam merge"',
+            'git config merge.rcam.name "RapidCAM .rcam merge"',
             'git config merge.rcam.driver "node /full/path/to/rcam-merge.mjs %O %A %B"',
             'echo "*.rcam merge=rcam" >> .gitattributes',
           ].join("\n"),
@@ -1009,7 +1009,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         callout: {
           type: "tip",
           title: "The full guide",
-          text: "rcamhub.com/docs/version-control.md covers the measured behaviour of each case, and the fuller merge available if you have rcam's source checked out.",
+          text: "rcamhub.com/docs/version-control.md covers the measured behaviour of each case, and the fuller merge available if you have RapidCAM's source checked out.",
         },
       },
     ],

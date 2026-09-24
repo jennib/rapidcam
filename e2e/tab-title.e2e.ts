@@ -25,13 +25,13 @@ test("the tab names the open file, and marks it when there are unsaved changes",
   await newProject(page);
 
   // A fresh project is clean: named, no marker.
-  await expect(page).toHaveTitle(/^Untitled — rcam$/);
+  await expect(page).toHaveTitle(/^Untitled — RapidCAM$/);
 
   // Any edit dirties it.
   await page.evaluate(() => {
     (window as unknown as { __app: { doc: { emitChange(): void } } }).__app.doc.emitChange();
   });
-  await expect(page).toHaveTitle(/^● Untitled — rcam$/);
+  await expect(page).toHaveTitle(/^● Untitled — RapidCAM$/);
 
   // The marker LEADS, so it survives a truncated tab.
   const title = await page.title();

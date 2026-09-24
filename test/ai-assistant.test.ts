@@ -416,7 +416,7 @@ describe("buildErrorReport", () => {
   it("restates the output contract and lists errors before warnings", () => {
     const r = checkRcamText("{not json");
     const report = buildErrorReport(r, "test file");
-    expect(report).toContain("rcam import report — test file");
+    expect(report).toContain("RapidCAM import report — test file");
     expect(report).toContain("## Errors");
     expect(report).toContain("single JSON code block");
     expect(report).toContain("rcam-format-v3.md");

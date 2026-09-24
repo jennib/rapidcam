@@ -54,12 +54,12 @@ describe("formatThumbnailBlocks", () => {
 
 describe("insertThumbnailBlock", () => {
   it("inserts before the G21 setup line", () => {
-    const out = insertThumbnailBlock("; rcam\nG21 ; metric\nG90\n", "THUMB");
-    expect(out).toBe("; rcam\nTHUMB\nG21 ; metric\nG90\n");
+    const out = insertThumbnailBlock("; RapidCAM\nG21 ; metric\nG90\n", "THUMB");
+    expect(out).toBe("; RapidCAM\nTHUMB\nG21 ; metric\nG90\n");
   });
 
   it("falls back to the top when there is no G21", () => {
-    expect(insertThumbnailBlock("; rcam\nG90\n", "THUMB")).toBe("THUMB\n; rcam\nG90\n");
+    expect(insertThumbnailBlock("; RapidCAM\nG90\n", "THUMB")).toBe("THUMB\n; RapidCAM\nG90\n");
   });
 
   it("is a no-op for an empty block", () => {

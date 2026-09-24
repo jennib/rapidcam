@@ -17,7 +17,7 @@ import { Viewport } from "../src/view/viewport";
  *
  * Points win because this is a parametric constraint sketcher: AutoCAD grips and
  * Fusion/SolidWorks/Onshape sketch mode all drag the point and make scaling an
- * explicit command, which rcam already has as ScaleTool.
+ * explicit command, which RapidCAM already has as ScaleTool.
  */
 
 function ctxFor(doc: CADDocument, hist = { n: 0 }) {
