@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import mainConfig, { MAC_MIN_SYSTEM_VERSION } from "../electron-builder.config.mjs";
+import storeConfig, { STORE_IDENTITY } from "../electron-builder.store.config.mjs";
 import legacyConfig, {
   LEGACY_ELECTRON_VERSION,
   LEGACY_MAC_MIN_SYSTEM_VERSION,
@@ -153,6 +154,31 @@ describe("desktop packaging: platforms and files", () => {
     }
     expect(mainConfig.nsis?.installerSidebar).toBe("build/installerSidebar.bmp");
     expect(mainConfig.nsis?.installerHeader).toBe("build/installerHeader.bmp");
+  });
+
+  it("the Store package carries RapidCAM's identity, name and tiles — never the placeholders", () => {
+    // Partner Center refuses an upload whose identity differs from Product
+    // identity by one character, and a displayName that is not a reserved name
+    // EXACTLY ("Rapidcam" had to be swapped for "RapidCAM"). Missing tiles are
+    // not an error at all: electron-builder packs its "SampleAppx" art and the
+    // Store shows that as the icon.
+    expect(STORE_IDENTITY.identityName).toBe("JennB.Rapidcam");
+    expect(STORE_IDENTITY.publisher).toMatch(
+      /^CN=[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/,
+    );
+    expect(storeConfig.appx?.displayName).toBe("RapidCAM");
+    expect(storeConfig.appx?.identityName).toBe(STORE_IDENTITY.identityName);
+    expect(storeConfig.fileAssociations).toEqual(mainConfig.fileAssociations);
+    for (const [file, w, h] of [
+      ["StoreLogo.png", 50, 50],
+      ["Square44x44Logo.png", 44, 44],
+      ["Square150x150Logo.png", 150, 150],
+      ["Wide310x150Logo.png", 310, 150],
+    ] as const) {
+      const png = readFileSync(join(repoRoot, "build/appx", file));
+      expect(png.readUInt32BE(16), `${file} width`).toBe(w);
+      expect(png.readUInt32BE(20), `${file} height`).toBe(h);
+    }
   });
 
   it("build/icon.png is a real 1024x1024 PNG (every platform's icon is derived from it)", () => {
