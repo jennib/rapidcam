@@ -497,13 +497,17 @@ button.cbtn.solve {
    26px against a specified 40px. Wrapping keeps every tool visible at full size
    and spends horizontal space instead, which the window has.
 
-   `width` is deliberately absent: a wrapping column container is sized by its
-   columns, so the palette widens by exactly one column when it needs one. This
-   also retires the three `@media (max-height: …)` grid overrides that used to
+   `width` is absent here: a wrapping column container is sized by its columns
+   — in CHROMIUM. Firefox keeps it one column wide and spills the next column
+   under the canvas, so ToolPalette (ui/toolPalette.ts, fitPaletteWidth) sets
+   the width from its children at runtime; `position: relative` makes the
+   palette its buttons' offsetParent for that measurement. The sizing e2e runs
+   in Firefox too, for this. This also retires the three `@media (max-height: …)` grid overrides that used to
    re-lay-out the palette at 850/700/580px — wrapping is continuous, so there is
    no breakpoint to fall off. */
 #toolpalette {
   flex: 0 0 auto;
+  position: relative;
   background: var(--panel);
   border-right: 1px solid var(--border);
   display: flex;
@@ -3015,7 +3019,13 @@ button.cbtn.solve {
      buttons and a lot of nothing. Measured after: 9 of 21. */
   width: 1040px;
   max-width: 90%;
-  margin: auto; /* centres in the backdrop when it fits; scrolls when not */
+  margin: auto; /* centres in the backdrop */
+  /* Never taller than the window (the backdrop's 24px padding, top and
+     bottom). Before, a populated screen ran past the bottom and the backdrop
+     scrolled — the card's top slid off-screen — ON TOP of a scrolling Recent box
+     and a scrolling gallery: three scroll regions. Now the gallery below is the
+     only one; it takes whatever height is left. */
+  max-height: calc(100 * var(--vh) - 48px);
   box-shadow:
     0 20px 50px rgba(0, 0, 0, 0.6),
     0 0 0 1px rgba(74, 163, 255, 0.05);
@@ -3409,7 +3419,10 @@ button.btn.btn-primary:hover:not(:disabled) {
   display: grid;
   /* Examples get the room, not Quick Start. It was 1.2fr 1fr the other way
      round, which gave the widest column to two buttons. */
-  grid-template-columns: minmax(220px, 0.7fr) 2.4fr;
+  grid-template-columns: minmax(240px, 0.8fr) 2.4fr;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
   gap: 24px;
   animation: welcomeRise 0.35s ease-out both;
   animation-delay: 0.12s;
@@ -3419,6 +3432,17 @@ button.btn.btn-primary:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-height: 0;
+}
+
+/* Start + Recent. Normally shorter than the gallery; scrolls only in the
+   extreme (restore draft + five recents on the smallest window allowed). */
+.welcome-section--start {
+  gap: 8px;
+  overflow-y: auto;
+}
+.welcome-section--start .welcome-section-title:not(:first-child) {
+  margin-top: 10px;
 }
 
 .welcome-section-title {
@@ -3504,14 +3528,14 @@ button.btn.btn-primary:hover:not(:disabled) {
 .welcome-cards {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 6px;
 }
 
 .welcome-card {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
+  gap: 10px;
+  padding: 8px 10px;
   background: var(--panel-2);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -3522,13 +3546,10 @@ button.btn.btn-primary:hover:not(:disabled) {
 .welcome-card:hover {
   border-color: var(--accent);
   background: rgba(74, 163, 255, 0.08);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(74, 163, 255, 0.15);
 }
 
 .welcome-card:active {
-  transform: translateY(0) scale(0.98);
-  box-shadow: 0 2px 6px rgba(74, 163, 255, 0.12);
+  transform: scale(0.98);
 }
 
 .welcome-card:focus-visible,
@@ -3572,54 +3593,29 @@ button.btn.btn-primary:hover:not(:disabled) {
   color: var(--text-dim);
 }
 
-.welcome-card-thumb {
-  width: 48px;
-  height: 36px;
-  margin-left: auto;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg);
-  border-radius: 5px;
-  color: #7f8a9c;
-  overflow: hidden;
-  transition: color 0.15s ease;
-}
-
-.welcome-card:hover .welcome-card-thumb {
-  color: var(--accent);
-}
-
-.welcome-card-thumb svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
+/* A plain list, like VS Code's and Office's Recent: rows, not cards, and no
+   scroll box — there are at most five (fileio MAX_RECENTS). */
 .welcome-recents {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-height: 250px;
-  overflow-y: auto;
+  gap: 2px;
 }
 
 .welcome-recent-item {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
+  padding: 6px 8px;
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .welcome-recent-item:hover {
-  border-color: var(--accent);
-  background: rgba(74, 163, 255, 0.04);
+  border-color: var(--border);
+  background: var(--panel-2);
 }
 
 .welcome-recent-item:active {
@@ -3627,8 +3623,8 @@ button.btn.btn-primary:hover:not(:disabled) {
 }
 
 .welcome-recent-thumb {
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -3663,13 +3659,6 @@ button.btn.btn-primary:hover:not(:disabled) {
   flex: 1 1 auto;
 }
 
-.welcome-recent-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 4px;
-}
-
 .welcome-recent-name {
   font-weight: 600;
   color: var(--text);
@@ -3681,18 +3670,12 @@ button.btn.btn-primary:hover:not(:disabled) {
   min-width: 0;
 }
 
-.welcome-recent-time {
-  font-size: 10px;
-  color: var(--text-dim);
-  font-family: var(--mono);
-}
-
 .welcome-recent-meta {
   font-size: 11px;
   color: var(--text-dim);
-  font-family: var(--mono);
-  display: flex;
-  justify-content: space-between;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .welcome-example-grid {
@@ -3703,13 +3686,12 @@ button.btn.btn-primary:hover:not(:disabled) {
   grid-auto-rows: min-content;
   align-items: start;
   gap: 8px;
-  /* The tallest block on the card — cap it against the viewport so the card
-     itself fits on short laptops instead of pushing past the screen. Measured
-     at three window sizes with the wider card: 1500x950 shows 9 examples,
-     1280x800 shows 5, and 1040x660 (just above the mobile cutoff) shows 4,
-     none of them overflowing the backdrop or clipping a card. */
-  max-height: min(600px, calc(58 * var(--vh)));
+  /* Whatever height the card has left (see .welcome-container's max-height),
+     and the only thing on the card that scrolls. */
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  padding-right: 2px;
 }
 
 .welcome-example-card {
@@ -3746,19 +3728,19 @@ button.btn.btn-primary:hover:not(:disabled) {
   position: relative;
 }
 
+/* In the meta line under the name — not over the thumbnail, where it covered
+   the top-left of every drawing. */
 .welcome-example-kind-badge {
-  position: absolute;
-  top: 5px;
-  left: 5px;
+  display: inline-block;
+  margin-right: 6px;
+  font-family: var(--font, inherit);
   font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.02em;
   padding: 1px 5px;
   border-radius: 3px;
   line-height: 1.3;
-  pointer-events: none;
-  z-index: 1;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  vertical-align: 1px;
 }
 
 .welcome-badge--cnc-flat {
@@ -3812,7 +3794,12 @@ button.btn.btn-primary:hover:not(:disabled) {
   font-size: 10px;
   color: var(--text-dim);
   font-family: var(--mono);
-  margin-top: 2px;
+  margin-top: 4px;
+  /* One line: badge, size, toolpath count. Wrapped, "1" and "toolpath" split
+     across two lines on the narrow cards. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .welcome-example-desc {
@@ -3826,15 +3813,8 @@ button.btn.btn-primary:hover:not(:disabled) {
   overflow: hidden;
 }
 
-.welcome-example-card--featured {
-  grid-column: 1 / -1;
-}
-
-.welcome-example-card--featured .welcome-example-thumb {
-  height: 88px;
-  position: relative;
-}
-
+/* Featured is a badge, not a full-width banner: the banner spent a whole row
+   of the gallery on one example. It still sorts first. */
 .welcome-example-badge {
   position: absolute;
   top: 5px;
@@ -3912,18 +3892,7 @@ button.btn.btn-primary:hover:not(:disabled) {
   }
 }
 
-.welcome-card-resume {
-  border-color: rgba(74, 163, 255, 0.3);
-  background: rgba(74, 163, 255, 0.03);
-}
-.welcome-card-resume:hover {
-  border-color: var(--accent);
-  background: rgba(74, 163, 255, 0.12);
-}
-.welcome-card-icon-resume {
-  background: var(--accent) !important;
-  color: #fff !important;
-}
+
 .welcome-card-icon-resume svg {
   fill: currentColor;
 }

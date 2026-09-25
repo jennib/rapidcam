@@ -158,9 +158,9 @@ test("an image survives a save, a reload, and reopening from Recents", async ({ 
   await waitForApp(page);
 
   // ---- session B: reopen it from Recents, the way a user actually would ------
-  // The welcome screen offers it as "Resume Last Project" — click that rather
-  // than calling fileOpenRecent(), so this exercises the real entry point.
-  await page.getByText("Resume Last Project").click();
+  // The welcome screen lists it first under Recent — click that rather than
+  // calling fileOpenRecent(), so this exercises the real entry point.
+  await page.locator(".welcome-recent-item").first().click();
   await expect(page.locator(".welcome-backdrop")).toHaveCount(0);
   await page.waitForTimeout(500); // let the load + solve + fit settle
 

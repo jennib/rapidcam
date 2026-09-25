@@ -11,6 +11,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **A tidier start screen once you have projects.** Your recent projects are
+  now a plain list directly under New and Open, instead of a small scrolling
+  box, and the separate "Resume Last Project" card is gone (it was the first
+  recent project again). The screen always fits the window: before, it could
+  run past the bottom, with three things scrolling at once. Now only the
+  examples scroll. Dates read the same way down the list ("3 days ago",
+  "Sep 16"), and the CNC/Laser label on each example sits under its name
+  instead of on top of the drawing. Returning users get a short "Welcome back"
+  in place of the introduction.
+
+### Fixed
+
+- **Tool strip in Firefox.** When the window was too short for one column of
+  tools, the second column was hidden under the canvas in Firefox, so tools
+  such as fillet, trim and mirror couldn't be reached.
+
 ---
 
 ## [2.0.1] — 2026-09-25
