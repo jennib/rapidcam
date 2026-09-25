@@ -84,8 +84,12 @@ Driven for real on Windows 11 (x64), 2026-09-24:
 **Not verified or not done yet:**
 - **macOS and Linux builds:** never run. The Mac Edit menu in particular
   (see `installMenu` in `main.ts`) needs checking on real hardware.
-- **Code signing:** unsigned. Windows shows a SmartScreen warning. macOS needs
-  an Apple Developer ID and notarisation, or Gatekeeper blocks the app.
+- **Code signing:** Windows installers are unsigned (SmartScreen warns on
+  downloads; the Microsoft Store version is signed by Microsoft). Mac builds are
+  **ad-hoc** signed: Gatekeeper still asks, and **Open Anyway** in System
+  Settings ▸ Privacy & Security gets past it. No warning needs an Apple
+  Developer ID ($99/yr) plus notarisation — then turn hardened runtime back on.
+  Not yet opened on a real Mac.
 - **Auto-update:** none. When it is added, the main and legacy Mac builds need
   separate update channels.
 - **Release workflow:** written but never run yet; the first tagged release is its first test.
