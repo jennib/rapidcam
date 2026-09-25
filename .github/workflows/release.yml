@@ -8,21 +8,24 @@ name: Release
 # of 20 PRs has already run the account out of Actions minutes once (see the
 # comment on the e2e job in ci.yml).
 #
-# What one release costs, roughly, in BILLED minutes — this repo is private,
-# so each OS is multiplied (Linux 1x, Windows 2x, macOS 10x):
+# What one release costs in BILLED minutes — this repo is private, so each OS
+# is multiplied (Linux 1x, Windows 2x, macOS 10x). Measured on v2.0.0's run,
+# 2026-09-25, each job rounded up to the minute:
 #
-#   Linux    ~6 min x 1   =  ~6
-#   Windows  ~8 min x 2   = ~16
-#   macOS   ~15 min x 10  = ~150   (two builds: main + the macOS 12 legacy one)
+#   prepare  1 min x 1   =  1
+#   Linux    4 min x 1   =  4
+#   Windows  5 min x 2   = 10
+#   macOS    3 min x 10  = 30   (both builds: main + the macOS 12 legacy one)
 #
-# ~170 billed minutes per release, almost all of it macOS. Estimates, not yet
-# measured — replace them with a real run's numbers, as ci.yml does.
+# ~45 billed minutes per release. (Estimated at ~170 before the first run; the
+# macOS job was a fifth of the guess.)
 #
 # By hand (no tag) the installers are kept as workflow artifacts instead of a
 # release, for trying a build without publishing anything.
 #
-# UNSIGNED until certificates exist. Windows shows "unknown publisher"; macOS
-# Gatekeeper blocks the app. See electron/README.md, "Not verified or not done".
+# No certificates yet. Windows shows "unknown publisher". macOS builds are
+# AD-HOC signed (see mac.identity in the configs): Gatekeeper asks, and Open
+# Anyway works — unsigned, Apple Silicon calls the app "damaged". See electron/README.md, "Not verified or not done".
 
 on:
   push:

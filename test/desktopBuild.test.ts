@@ -75,6 +75,17 @@ describe("desktop packaging: macOS floors", () => {
     expect(legacyConfig.artifactName).toContain("macos12");
   });
 
+  it("every Mac build is ad-hoc signed, with hardened runtime OFF", () => {
+    // Unsigned (the first v2.0.0 build: "skipped macOS application code
+    // signing"), Apple Silicon reports the app as damaged. Ad-hoc WITH hardened
+    // runtime fails to launch — electron-builder's own docs say so. Both halves
+    // or neither; flip hardenedRuntime back on only with a real Developer ID.
+    for (const cfg of [mainConfig, legacyConfig]) {
+      expect(cfg.mac?.identity).toBe("-");
+      expect(cfg.mac?.hardenedRuntime).toBe(false);
+    }
+  });
+
   it("every Mac build is universal — Intel and Apple Silicon in one download", () => {
     for (const cfg of [mainConfig, legacyConfig]) {
       const targets = cfg.mac?.target as { arch: string[] }[];

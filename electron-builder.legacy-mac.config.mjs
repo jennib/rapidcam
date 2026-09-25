@@ -35,6 +35,15 @@ export default {
     ],
     category: "public.app-category.graphics-design",
     minimumSystemVersion: LEGACY_MAC_MIN_SYSTEM_VERSION,
-    hardenedRuntime: true,
+    // Ad-hoc signed ("-"), because there is no Apple Developer ID yet. Unsigned,
+    // an Apple Silicon Mac reports the download as "damaged and can't be
+    // opened", with no way past it short of Terminal; ad-hoc signed, it is the
+    // ordinary "Apple could not verify…" with Open Anyway in Privacy & Security.
+    // Hardened runtime OFF with it: electron-builder documents that hardened
+    // runtime + ad-hoc rejects Electron's pre-signed frameworks and the app
+    // fails to launch. Hardened runtime only matters for notarisation, which
+    // needs the Developer ID anyway — turn it back on together with that.
+    identity: "-",
+    hardenedRuntime: false,
   },
 };
