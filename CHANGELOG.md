@@ -1,8 +1,9 @@
 # Changelog
 
-All notable changes to rcam (formerly RapidCAM) are documented here. Entries
-predating the rename name the product as it was called when they shipped, and
-are left that way deliberately — a changelog is a record of what was released.
+All notable changes to RapidCAM are documented here. The product was called
+**rcam** from 2026-09-08 to 2026-09-24 (releases 1.10.0 – 1.12.0); entries name
+it as it was called when they shipped, and are left that way deliberately — a
+changelog is a record of what was released.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
@@ -10,7 +11,57 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [2.0.0] — 2026-09-25
+
+A major version for three reasons at once: the name, the address, and a desktop
+app. Nothing about the `.rcam` format changes — files from 1.x open unchanged.
+
+### Highlights
+
+- **RapidCAM again, at [rapidcam.app](https://rapidcam.app).** The app is
+  RapidCAM everywhere you see it, and lives at `rapidcam.app`. Old addresses
+  (`app.rcamhub.com`, `www.rapidcam.app`) redirect there, and share links copied
+  from them still open their design. The `.rcam` format, its schema URL, and
+  rcamhub are unchanged. **Settings, the tool library and autosave do not move
+  with it** — browsers keep each address's storage separately — so bring work
+  across as `.rcam` files. The command-line tool is now `rapidcam`
+  (`rapidcam validate`, `rapidcam post`, …) and the MCP server is `rapidcam`.
+- **A desktop app** for Windows (x64 and Arm, one installer each), macOS 13+
+  (Intel and Apple Silicon in one download, plus a separate build for macOS 12)
+  and Linux (AppImage and .deb). It is the same app; what it adds is
+  double-click to open a `.rcam` file — Save then writes back to that file — and
+  a port picker for connecting to a machine over USB. Installers are not yet
+  code-signed, so Windows shows an "unknown publisher" warning.
+- **rcamhub, from inside the app.** Open a published design with a `#hub=` link,
+  save the open design to your rcamhub account (File ▸ Save to rcamhub…), and
+  remix someone's design with its lineage recorded. Signing in happens in a
+  small rcamhub window that asks you to **Connect RapidCAM**; the app then holds
+  its own sign-in, which you can disconnect any time under Connected apps on
+  your rcamhub account page.
+- **Direct machine connection over USB** (Web Serial): a machine controller
+  window with a position readout, jogging, Z-probing with a touch plate, and
+  streaming a program to the machine.
+
 ### Added
+
+- **Five new parametric generators:** Valet Tray, Living Hinge, Sliding-Lid Box,
+  Cabinet Shelf / Dado, and Spoilboard / Fixture Grid — each inserts the parts
+  and a matching set of toolpaths.
+- **Fusion 360 tool library import** (`.tools`, `.json`) from the Tool Library,
+  and a search filter over the library.
+- **Smart alignment hints** while moving, scaling and dragging endpoints: guides
+  appear when geometry lines up with other geometry, and snap to it.
+- **Shorter rapid moves between cuts.** Holes, closed shapes and open laser paths
+  are ordered to cut down travel between them, for mill and laser programs.
+- **Move to Layer** from the canvas's right-click menu, the Design Tree and the
+  Layers panel.
+- **The welcome screen's examples say what they are for** — a machine (CNC /
+  laser) and stock (flat / rotary) badge on each, and filters for both.
+- **An interface size setting,** and a Toolpaths panel where only the next useful
+  action is highlighted and actions that cannot run yet say why.
+
 
 - **Experimental Ruida DSP (.rd) export for CO₂/fiber lasers.** RapidCAM can now
   export toolpaths directly to the proprietary Ruida RDC6442/6445 binary format

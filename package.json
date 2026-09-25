@@ -1,7 +1,8 @@
 {
   "name": "rapidcam",
-  "version": "1.12.0",
-  "description": "Web-based parametric 2D vector editor — foundation for a CNC CAM program",
+  "version": "2.0.0",
+  "description": "RapidCAM — parametric CAD/CAM for desktop CNC: sketch, constrain, generate toolpaths and G-code.",
+  "homepage": "https://rapidcam.app",
   "license": "UNLICENSED",
   "private": true,
   "type": "module",
