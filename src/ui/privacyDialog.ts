@@ -90,7 +90,20 @@ export function showPrivacyDialog(): void {
     close();
   });
 
-  panel.append(closeBtn, title, intro, analyticsRow, replayRow, save);
+  // The full policy, for everything this dialog does not cover (what leaves the
+  // device only when asked, who else handles it). Also the URL the Microsoft
+  // Store listing links to — keep public/privacy.html and this in step.
+  const policy = document.createElement("a");
+  policy.href = "https://rapidcam.app/privacy";
+  policy.target = "_blank";
+  policy.rel = "noopener";
+  policy.textContent = "Read the full privacy policy";
+  policy.className = "about-desc";
+  policy.style.display = "block";
+  policy.style.textAlign = "left";
+  policy.style.margin = "4px 0 12px";
+
+  panel.append(closeBtn, title, intro, policy, analyticsRow, replayRow, save);
   backdrop.appendChild(panel);
   backdrop.addEventListener("click", (e) => {
     if (e.target === backdrop) close();

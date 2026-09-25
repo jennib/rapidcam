@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy — RapidCAM</title>
+    <meta
+      name="description"
+      content="What RapidCAM collects, what stays on your device, and what leaves it only when you ask."
+    />
+    <link rel="canonical" href="https://rapidcam.app/privacy" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        --bg: #fbfcfb;
+        --fg: #16211d;
+        --muted: #52625c;
+        --rule: #dfe7e3;
+        --link: #0f6e56;
+        --code: #eef3f1;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f1a17;
+          --fg: #e1f5ee;
+          --muted: #9bb3aa;
+          --rule: #22332d;
+          --link: #5dcaa5;
+          --code: #17251f;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      main {
+        max-width: 660px;
+        margin: 0 auto;
+        padding: 32px 16px 56px;
+      }
+      header a {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--fg);
+        text-decoration: none;
+        font-weight: 700;
+        font-size: 18px;
+      }
+      header img {
+        width: 32px;
+        height: 32px;
+      }
+      h1 {
+        font-size: 32px;
+        line-height: 1.2;
+        margin: 28px 0 4px;
+      }
+      h2 {
+        font-size: 21px;
+        margin: 32px 0 8px;
+        padding-top: 16px;
+        border-top: 1px solid var(--rule);
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      a {
+        color: var(--link);
+      }
+      code {
+        background: var(--code);
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 0.92em;
+      }
+      li {
+        margin: 6px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="/"><img src="/icon.svg" alt="" />RapidCAM</a>
+      </header>
+
+      <h1>Privacy</h1>
+      <p class="muted">Last updated 25 September 2026.</p>
+
+      <p>
+        RapidCAM is parametric CAD/CAM for desktop CNC. It runs in your browser at
+        <a href="https://rapidcam.app">rapidcam.app</a> and as a desktop app for Windows, macOS and
+        Linux (including from the Microsoft Store). This page covers both, and says what RapidCAM
+        collects, what stays on your device, and what leaves it only when you ask. There is no
+        advertising, nothing is sold, and nothing follows you to other sites.
+      </p>
+
+      <h2 id="short">The short version</h2>
+      <ul>
+        <li>Your designs stay on your device unless you choose to send them somewhere.</li>
+        <li>
+          Usage analytics and crash reports are <strong>off until you say yes</strong>, and never
+          collected at all if your browser sends Do Not Track.
+        </li>
+        <li>
+          Session replay, which records your screen including your drawing, is a separate,
+          stricter opt-in that is off by default.
+        </li>
+        <li>
+          You can change both at any time under <strong>Help ▸ Privacy &amp; Analytics</strong>.
+        </li>
+      </ul>
+
+      <h2 id="on-your-device">What stays on your device</h2>
+      <p>
+        Everything you make and set up is stored in your browser's storage (or, in the desktop app,
+        the app's own storage on your computer): the open drawing and its autosave, recent files,
+        settings, your machine profile, your tool library, and your privacy choices. RapidCAM does
+        not have a server that receives your designs. Clearing the site's data in your browser
+        removes them. The desktop app keeps them in its own data folder, which uninstalling the
+        Microsoft Store version removes; the downloadable version leaves it in place so a
+        reinstall keeps your work, and you can delete it yourself (on Windows,
+        <code>%APPDATA%\RapidCAM</code>).
+      </p>
+      <p>
+        The browser version and the desktop app keep separate storage, and so does each web
+        address: the app moved from <code>app.rcamhub.com</code> to <code>rapidcam.app</code> in
+        September 2026, and anything stored under the old address stayed there.
+      </p>
+
+      <h2 id="analytics">Analytics and crash reports — only if you allow them</h2>
+      <p>
+        On first use RapidCAM asks whether it may send anonymous usage analytics and crash
+        reports. Until you answer yes, nothing is sent, and the analytics code is not even
+        downloaded. If your browser sends Do Not Track, you are never asked and nothing is ever
+        sent.
+      </p>
+      <p>If you allow it, RapidCAM sends:</p>
+      <ul>
+        <li>
+          which parts of the app you use — coarse events such as "tool activated" or "file
+          opened", and page views;
+        </li>
+        <li>
+          the error message and stack trace when something goes wrong, which can include the name
+          of a file you had open;
+        </li>
+        <li>
+          the technical details every web request carries: browser and operating system, screen
+          size, and your IP address, from which an approximate location is derived.
+        </li>
+      </ul>
+      <p>
+        It does <strong>not</strong> send your geometry. A design opened from a share link is
+        removed from the page address before analytics starts, so it cannot be recorded with a
+        page view. Analytics is anonymous: RapidCAM does not attach your name or email to it. To
+        recognise a returning visit, the analytics service stores an anonymous identifier in your
+        browser once you have allowed it.
+      </p>
+      <p>
+        <strong>Session replay</strong> is a second, separate choice, off unless you tick it. It
+        records what is on screen, including the pixels of your drawing, so that a problem can be
+        watched as it happened. Leave it off to keep your geometry private.
+      </p>
+      <p>
+        Analytics, crash reports and replays are processed by <strong>PostHog</strong>, in the
+        United States. Change your choices at any time under
+        <strong>Help ▸ Privacy &amp; Analytics</strong>; turning them off stops anything further
+        being sent.
+      </p>
+
+      <h2 id="when-you-ask">What leaves your device only when you ask</h2>
+      <ul>
+        <li>
+          <strong>Share links.</strong> "Copy Share Link" puts the whole design inside the link
+          itself, after the <code>#</code>. That part of an address is not sent to any server when
+          the link is opened, so RapidCAM never receives it — but anyone you give the link to has
+          the design.
+        </li>
+        <li>
+          <strong>rcamhub.</strong> "Save to rcamhub" sends the design and the details you type
+          (title, summary, category, licence and tags) to <a href="https://rcamhub.com">rcamhub.com</a>, where it is
+          handled under
+          <a href="https://rcamhub.com/privacy">rcamhub's privacy policy</a>. To do that, you
+          connect RapidCAM to your rcamhub account once; RapidCAM then keeps its own sign-in token
+          on your device, and it never sees your password. Disconnect it any time under
+          <strong>Connected apps</strong> on your rcamhub account page. Opening a design from
+          rcamhub fetches that design from rcamhub.com.
+        </li>
+        <li>
+          <strong>Your machine.</strong> Connecting to a machine over USB talks directly to that
+          machine. Sending a program to gSender or ncSender sends it to the address you enter,
+          usually on your own network. None of it goes to RapidCAM.
+        </li>
+        <li>
+          <strong>GEditor.</strong> Choosing GEditor when sending a program opens the G-code editor
+          at <code>editor.rapidcam.app</code> in a new window and hands it the program inside your
+          browser.
+        </li>
+        <li>
+          <strong>Web fonts.</strong> Browsing fonts in "Add a font from the web" loads previews
+          from Google Fonts, and adding one downloads the font file from jsDelivr, or from the
+          address you type. The font is then kept inside your design, so opening it later needs no
+          download.
+        </li>
+        <li>
+          <strong>Links out.</strong> The share buttons open X, Facebook, Reddit or your email
+          program, and the About and Share dialogs show a "Buy me a coffee" button whose image is
+          loaded from Buy Me a Coffee. Those sites handle what you do there under their own
+          policies.
+        </li>
+      </ul>
+
+      <h2 id="who-else">Who else handles it</h2>
+      <ul>
+        <li>
+          <strong>Vercel</strong> hosts rapidcam.app, and like any web host sees each request's IP
+          address and browser details.
+        </li>
+        <li>
+          <strong>PostHog</strong> — analytics, crash reports and replays, only if you allow them.
+        </li>
+        <li>
+          <strong>Supabase</strong> — the sign-in service behind "Connect RapidCAM to rcamhub", only
+          if you connect.
+        </li>
+        <li>
+          <strong>Microsoft</strong> — if you install from the Microsoft Store, the Store handles
+          the download and your Microsoft account under Microsoft's own terms.
+        </li>
+      </ul>
+      <p>Nobody else receives your data, and none of it is sold.</p>
+
+      <h2 id="children">Children</h2>
+      <p>RapidCAM is not directed at children under 13 and does not knowingly collect their data.</p>
+
+      <h2 id="choices">Your choices and contact</h2>
+      <p>
+        You can turn analytics and replay off at any time, clear everything stored on your device
+        through your browser's site settings, and disconnect RapidCAM from rcamhub. If you want
+        analytics data about you deleted, or have any question about this page, email
+        <a href="mailto:tutti.studios@gmail.com">tutti.studios@gmail.com</a>.
+      </p>
+      <p>
+        If you are in the UK or EU: the lawful basis for analytics, crash reports and replay is your
+        consent, which you can withdraw at any time. Everything else RapidCAM does with your data
+        is done on your own device, at your request.
+      </p>
+
+      <h2 id="changes">Changes</h2>
+      <p>
+        If this changes, the date at the top changes with it.
+      </p>
+    </main>
+  </body>
+</html>
