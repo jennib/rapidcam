@@ -14,18 +14,27 @@ function unitOf(displayUnit: string | undefined): Unit {
   return displayUnit === "in" ? "in" : "mm";
 }
 
-function formatRelativeTime(timestamp: number): string {
-  const diff = Date.now() - timestamp;
-  const secs = Math.floor(diff / 1000);
+/**
+ * One style of date down the whole Recent list. It used to switch from "3d ago"
+ * to "9/16/2026" at a week, so neighbouring rows read as two different formats.
+ */
+export function formatRelativeTime(timestamp: number, now = Date.now()): string {
+  const secs = Math.floor((now - timestamp) / 1000);
   if (secs < 60) return "Just now";
   const mins = Math.floor(secs / 60);
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60) return `${mins} min ago`;
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return `${hours} h ago`;
   const days = Math.floor(hours / 24);
   if (days === 1) return "Yesterday";
-  if (days < 7) return `${days}d ago`;
-  return new Date(timestamp).toLocaleDateString();
+  if (days < 7) return `${days} days ago`;
+  const date = new Date(timestamp);
+  const sameYear = date.getFullYear() === new Date(now).getFullYear();
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(sameYear ? {} : { year: "numeric" }),
+  });
 }
 
 /**
@@ -119,24 +128,31 @@ export function showWelcomeScreen(
 
   const welcome = document.createElement("div");
   welcome.className = "welcome-intro";
-  welcome.innerHTML = `
+  // The introduction is for someone meeting the app. A returning user — anyone
+  // with a recent project — gets the title alone, and the room goes to their work.
+  welcome.innerHTML =
+    recents.length > 0
+      ? `<p class="welcome-intro-heading">Welcome back</p>`
+      : `
     <p class="welcome-intro-heading">Welcome to RapidCAM</p>
     <p class="welcome-intro-body">RapidCAM is a parametric 2D CAD/CAM editor built for CNC and laser.
-    Draw with fully constrained geometry and variables to keep your design exact as you iterate. 
-    When you're ready, generate G-code for profiles, pockets, V-carving, 3D relief carving, 
+    Draw with fully constrained geometry and variables to keep your design exact as you iterate.
+    When you're ready, generate G-code for profiles, pockets, V-carving, 3D relief carving,
     rotary 4th-axis, and laser engraving directly from your drawing.</p>
   `;
 
   const content = document.createElement("div");
   content.className = "welcome-content";
 
-  // Left column (Actions)
+  // Left column: Start actions, then Recent — the convention of VS Code's
+  // welcome page, Vectric's start screen and Office's Home. Your own work sits
+  // directly under New/Open; the gallery on the right is for trying things.
   const leftCol = document.createElement("div");
-  leftCol.className = "welcome-section";
+  leftCol.className = "welcome-section welcome-section--start";
 
   const leftTitle = document.createElement("div");
   leftTitle.className = "welcome-section-title";
-  leftTitle.textContent = "Quick Start";
+  leftTitle.textContent = "Start";
   leftCol.appendChild(leftTitle);
 
   const cards = document.createElement("div");
@@ -166,40 +182,8 @@ export function showWelcomeScreen(
     cards.appendChild(restoreCard);
   }
 
-  // Resume Last Project Card (if recents exist)
-  if (recents.length > 0) {
-    const lastProject = recents[0];
-    const resumeCard = document.createElement("div");
-    resumeCard.className = "welcome-card welcome-card-resume";
-    resumeCard.innerHTML = `
-      <div class="welcome-card-icon welcome-card-icon-resume">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="5 3 19 12 5 21 5 3"></polygon>
-        </svg>
-      </div>
-      <div class="welcome-card-details">
-        <div class="welcome-card-title">Resume Last Project</div>
-        <div class="welcome-card-desc">Open "${lastProject.name}"</div>
-      </div>
-    `;
-    resumeCard.addEventListener("click", () => {
-      closeSplash();
-      onOpenRecent(lastProject);
-    });
-
-    // Geometry preview on the right of the card, mirroring the example gallery —
-    // makes "resume" concrete rather than a bare filename.
-    const resumeSvg = renderThumbnailSvg(lastProject.data);
-    if (resumeSvg) {
-      const thumb = document.createElement("div");
-      thumb.className = "welcome-card-thumb";
-      thumb.innerHTML = resumeSvg;
-      resumeCard.appendChild(thumb);
-    }
-
-    makeFocusable(resumeCard);
-    cards.appendChild(resumeCard);
-  }
+  // No "Resume Last Project" card: it was the first Recent row again, as a
+  // bigger card. The Recent list below starts with that project.
 
   // New Project Card
   const newCard = document.createElement("div");
@@ -247,16 +231,17 @@ export function showWelcomeScreen(
   cards.appendChild(openCard);
   leftCol.appendChild(cards);
 
-  // Right column (Recent files + Examples)
+  // Right column: the example gallery, the one part of the card that scrolls.
   const rightCol = document.createElement("div");
-  rightCol.className = "welcome-section";
+  rightCol.className = "welcome-section welcome-section--examples";
 
-  // Recent Projects — only shown when there are some.
+  // Recent — only shown when there are some. At most five (fileio's
+  // MAX_RECENTS), so it never needs a scroll box of its own.
   if (recents.length > 0) {
-    const rightTitle = document.createElement("div");
-    rightTitle.className = "welcome-section-title";
-    rightTitle.textContent = "Recent Projects";
-    rightCol.appendChild(rightTitle);
+    const recentTitle = document.createElement("div");
+    recentTitle.className = "welcome-section-title";
+    recentTitle.textContent = "Recent";
+    leftCol.appendChild(recentTitle);
 
     const recentsContainer = document.createElement("div");
     recentsContainer.className = "welcome-recents";
@@ -284,44 +269,41 @@ export function showWelcomeScreen(
       const body = document.createElement("div");
       body.className = "welcome-recent-body";
 
-      const header = document.createElement("div");
-      header.className = "welcome-recent-header";
-
       const nameSpan = document.createElement("span");
       nameSpan.className = "welcome-recent-name";
       nameSpan.textContent = r.name;
       nameSpan.title = r.name;
 
-      const timeSpan = document.createElement("span");
-      timeSpan.className = "welcome-recent-time";
-      timeSpan.textContent = formatRelativeTime(r.savedAt);
-
-      header.appendChild(nameSpan);
-      header.appendChild(timeSpan);
-
+      // Size and date on one quiet line under the name.
       const meta = document.createElement("div");
       meta.className = "welcome-recent-meta";
-      meta.textContent = formatCanvasSize(
+      const size = formatCanvasSize(
         r.data.canvas.width,
         r.data.canvas.height,
         unitOf(r.data.displayUnit),
       );
+      const time = document.createElement("span");
+      time.className = "welcome-recent-time";
+      time.textContent = formatRelativeTime(r.savedAt);
+      meta.append(`${size} · `, time);
 
-      body.appendChild(header);
+      body.appendChild(nameSpan);
       body.appendChild(meta);
 
       item.appendChild(thumb);
       item.appendChild(body);
 
       item.addEventListener("click", () => {
-        backdrop.remove();
+        // closeSplash, not backdrop.remove(): a bare remove left the modal
+        // stack registration and `closeCurrent` behind after File → Start Screen.
+        closeSplash();
         onOpenRecent(r);
       });
 
       makeFocusable(item);
       recentsContainer.appendChild(item);
     }
-    rightCol.appendChild(recentsContainer);
+    leftCol.appendChild(recentsContainer);
   }
 
   // Examples — always offered, so a first-time user has a one-click way into a
@@ -455,12 +437,6 @@ export function showWelcomeScreen(
       const svg = renderThumbnailSvg(ex.file);
       if (svg) thumb.innerHTML = svg;
 
-      // Machine & stock kind badge
-      const kindBadge = document.createElement("span");
-      kindBadge.className = `welcome-example-kind-badge ${ex.kind.badgeClass}`;
-      kindBadge.textContent = ex.kind.label;
-      thumb.appendChild(kindBadge);
-
       if (ex.featured) {
         const badge = document.createElement("span");
         badge.className = "welcome-example-badge";
@@ -485,21 +461,28 @@ export function showWelcomeScreen(
         info.appendChild(desc);
       }
 
+      // Machine & stock kind, under the name rather than printed over the
+      // drawing — on the thumbnail it covered the top-left of every part.
       const meta = document.createElement("div");
       meta.className = "welcome-example-meta";
+      const kindBadge = document.createElement("span");
+      kindBadge.className = `welcome-example-kind-badge ${ex.kind.badgeClass}`;
+      kindBadge.textContent = ex.kind.label;
       const size = formatCanvasSize(
         ex.file.canvas.width,
         ex.file.canvas.height,
         unitOf(ex.file.displayUnit),
       );
       const opCount = ex.file.operations?.length ?? 0;
-      meta.textContent =
-        opCount > 0 ? `${size} · ${opCount} toolpath${opCount !== 1 ? "s" : ""}` : size;
+      meta.append(
+        kindBadge,
+        opCount > 0 ? `${size} · ${opCount} toolpath${opCount !== 1 ? "s" : ""}` : size,
+      );
       info.appendChild(meta);
       card.appendChild(info);
 
       card.addEventListener("click", () => {
-        backdrop.remove();
+        closeSplash(); // see the Recent rows: never a bare backdrop.remove()
         onOpenExample(ex);
       });
 
