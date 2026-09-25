@@ -497,13 +497,17 @@ button.cbtn.solve {
    26px against a specified 40px. Wrapping keeps every tool visible at full size
    and spends horizontal space instead, which the window has.
 
-   `width` is deliberately absent: a wrapping column container is sized by its
-   columns, so the palette widens by exactly one column when it needs one. This
-   also retires the three `@media (max-height: …)` grid overrides that used to
+   `width` is absent here: a wrapping column container is sized by its columns
+   — in CHROMIUM. Firefox keeps it one column wide and spills the next column
+   under the canvas, so ToolPalette (ui/toolPalette.ts, fitPaletteWidth) sets
+   the width from its children at runtime; `position: relative` makes the
+   palette its buttons' offsetParent for that measurement. The sizing e2e runs
+   in Firefox too, for this. This also retires the three `@media (max-height: …)` grid overrides that used to
    re-lay-out the palette at 850/700/580px — wrapping is continuous, so there is
    no breakpoint to fall off. */
 #toolpalette {
   flex: 0 0 auto;
+  position: relative;
   background: var(--panel);
   border-right: 1px solid var(--border);
   display: flex;

@@ -51,6 +51,18 @@ export class ToolPalette {
 
     manager.onActiveChange(() => this.refresh());
     this.refresh();
+
+    // The palette is a wrapping flex COLUMN and relies on growing one column
+    // wider when the window is too short for one (style.css, #toolpalette).
+    // Chromium sizes such a container by its columns; FIREFOX DOES NOT — it
+    // stays one column wide and lays the extra column out past its right edge,
+    // under the canvas, where those tools can't be seen or clicked (measured:
+    // 53px wide with 2 columns, fillet…scale outside it at a 1000px window).
+    // So the palette sizes itself to its children. Wrapping depends only on its
+    // HEIGHT, so setting the width can't change what is measured: no loop.
+    const fitWidth = (): void => fitPaletteWidth(host);
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(fitWidth).observe(host);
+    fitWidth();
   }
 
   private refresh(): void {
@@ -58,4 +70,29 @@ export class ToolPalette {
       btn.classList.toggle("active", this.manager.active.id === id);
     }
   }
+}
+
+/**
+ * Set `host`'s width to reach just past its rightmost child. Offsets, not
+ * getBoundingClientRect: the palette carries `zoom: var(--ui-scale)`, and offset
+ * values are in the same (unzoomed) units as `style.width`. Needs the host to be
+ * the children's offsetParent — `#toolpalette` is `position: relative` for this.
+ */
+function fitPaletteWidth(host: HTMLElement): void {
+  let right = 0;
+  for (const child of host.children) {
+    const el = child as HTMLElement;
+    right = Math.max(right, el.offsetLeft + el.offsetWidth);
+  }
+  if (right === 0) return; // not laid out: hidden, or no layout engine (tests)
+  const cs = getComputedStyle(host);
+  // border-box: offsetLeft is measured from the padding edge, so add the left
+  // border, then the right padding and border.
+  const width =
+    parseFloat(cs.borderLeftWidth) +
+    right +
+    parseFloat(cs.paddingRight) +
+    parseFloat(cs.borderRightWidth);
+  const next = `${Math.ceil(width)}px`;
+  if (host.style.width !== next) host.style.width = next;
 }
