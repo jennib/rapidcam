@@ -40,15 +40,16 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    // ONE spec, not the suite. Firefox, unlike Chromium, does not widen a
-    // wrapping flex column for its extra columns: the tool palette's second
-    // column sat under the canvas there, invisible to a Chromium-only run whose
-    // "no column overflows the palette" check passed. A whole second browser
-    // would double the e2e minutes; this is the layout that differs.
+    // The LAYOUT specs only, not the suite. Firefox, unlike Chromium, does not
+    // widen a wrapping flex column for its extra columns: the tool palette's
+    // second column sat under the canvas there, invisible to a Chromium-only run
+    // whose "no column overflows the palette" check passed. The user works in
+    // Firefox. A whole second browser would double the e2e minutes; these are
+    // the specs that measure layout, which is where the engines differ.
     {
       name: "firefox",
       use: { ...devices["Desktop Firefox"] },
-      testMatch: /tool-palette-sizing\.e2e\.ts$/,
+      testMatch: /(tool-palette-sizing|welcome-gallery)\.e2e\.ts$/,
     },
   ],
   // TEARDOWN ONLY. Never globalSetup — see e2e/freePort.ts.
