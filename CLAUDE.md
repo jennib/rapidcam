@@ -88,6 +88,11 @@ production backwards. **Roll back with Vercel's Instant Rollback**, not git.
 - Desktop releases build from tags and the format mirror publishes from `main`.
   Neither goes through `production`.
 
+**Accounts, sign-ins, IDs and what expires** (GitHub, Vercel, Supabase,
+PostHog, Microsoft Partner Center/Entra): [ops/ACCOUNTS.md](ops/ACCOUNTS.md).
+IDs only, never secret values, and never under `docs/` (served publicly);
+`test/opsAccounts.test.ts` holds both lines.
+
 ## Verification commands
 
 - `npm run validate` — doctor + biome lint + `tsc --noEmit` + vitest + build.
