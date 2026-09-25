@@ -34,6 +34,9 @@ export const STORE_IDENTITY = {
  */
 export const STORE_ID = "9PN773VNMLLD";
 
+/** TargetDeviceFamily MinVersion for EVERY architecture — see `appx` below. */
+export const STORE_MIN_WINDOWS = "10.0.16299.0";
+
 const missing = Object.entries(STORE_IDENTITY)
   .filter(([, v]) => !v)
   .map(([k]) => k);
@@ -61,5 +64,12 @@ export default {
     backgroundColor: "#0F6E56",
     languages: ["en-US"],
     showNameOnTiles: false,
+    // ONE floor for both architectures, so release.yml can bundle them. Left
+    // to its defaults electron-builder writes 10.0.14316.0 into the x64
+    // manifest and 10.0.16299.0 into arm64's (Arm Windows begins at 1709),
+    // and makeappx refuses to bundle manifests whose Dependencies differ.
+    // 16299 is the arm64 floor; x64 moves from 1607 to 1709, both long EOL.
+    minVersion: STORE_MIN_WINDOWS,
+    maxVersionTested: STORE_MIN_WINDOWS,
   },
 };

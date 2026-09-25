@@ -59,6 +59,10 @@ jobs:
           mkdir out
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir out
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+          # The Microsoft Store bundle is for uploading to Partner Center, not
+          # for downloading: it is unsigned (the Store signs it), so Windows
+          # would refuse to install it from a public download link.
+          rm -f out/*.appxbundle
           ls -la out
           test -n "$(ls out)" || { echo "::error::$TAG has no files to mirror"; exit 1; }
 

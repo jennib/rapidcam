@@ -90,9 +90,16 @@ Driven for real on Windows 11 (x64), 2026-09-24:
   Settings ▸ Privacy & Security gets past it. No warning needs an Apple
   Developer ID ($99/yr) plus notarisation — then turn hardened runtime back on.
   Not yet opened on a real Mac.
+- **Microsoft Store submission is manual.** `release.yml` builds one
+  `RapidCAM-<version>-store.appxbundle` (x64 + arm64) and attaches it to the
+  private draft release; the mirror leaves it out of public downloads. You
+  upload it in Partner Center by hand. Submitting from CI (`msstore` CLI) needs
+  an Entra app with a Partner Center role, and this Individual developer account
+  has nowhere to grant one. Bundling verified locally on the 2.0.0 packages
+  (makeappx: both architectures in, identity `JennB.Rapidcam`); never yet run in CI.
 - **Auto-update:** none. When it is added, the main and legacy Mac builds need
   separate update channels.
-- **Release workflow:** written but never run yet; the first tagged release is its first test.
+- **Release workflow:** ran for v2.0.0 (2026-09-25). The Store-bundle steps were added after it and have not run in CI yet.
 - **Storage:** autosave, recents and settings live under the desktop origin,
   separate from the website's. Nothing migrates between the two; users bring
   work across as `.rcam` files.
