@@ -23,7 +23,7 @@ export const base = {
   // acceptable because nothing had been released under the old id.
   appId: "app.rapidcam.desktop",
   productName: "RapidCAM",
-  copyright: "Copyright © RapidCAM",
+  copyright: "Copyright © 2026 Tutti Studios",
   directories: { output: "release", buildResources: "build" },
   // The web build is self-contained (Vite bundles every dependency), so the
   // package needs only it and the shell — not node_modules.

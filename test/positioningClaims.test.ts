@@ -123,6 +123,22 @@ describe("positioning claims", () => {
     expect(license).toMatch(/All rights reserved/i);
     expect(license).not.toMatch(/GNU AFFERO|Affero General Public/i);
   });
+
+  it("names the same copyright holder everywhere it is stated", () => {
+    // Tutti Studios since 2026-09-25 (also the Store listing's "Developed by").
+    // Before that these disagreed three ways — LICENSE and README said "rcamhub"
+    // (left by the first rename's find-and-replace), the About box said
+    // "RapidCAM", the installer said "RapidCAM" — and nothing noticed.
+    const HOLDER = "Tutti Studios";
+    for (const [path, pattern] of [
+      ["LICENSE", /Copyright \(c\) \d{4} ([^.]+)\./],
+      ["README.md", /Copyright \(c\) \d{4} ([^,]+), all rights reserved/],
+      ["src/ui/aboutDialog.ts", /© \d{4} ([^`]+)`/],
+      ["electron-builder.config.mjs", /copyright: "Copyright © \d{4} ([^"]+)"/],
+    ] as const) {
+      expect(read(path).match(pattern)?.[1], path).toBe(HOLDER);
+    }
+  });
 });
 
 /**

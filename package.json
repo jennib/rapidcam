@@ -40,6 +40,7 @@
     "desktop": "npm run build && npm run desktop:build && electron .",
     "desktop:dist": "npm run build && npm run desktop:build && electron-builder --config electron-builder.config.mjs",
     "desktop:dist:mac-legacy": "npm run build && npm run desktop:build && electron-builder --config electron-builder.legacy-mac.config.mjs --mac",
+    "desktop:dist:store": "npm run build && npm run desktop:build && electron-builder --config electron-builder.store.config.mjs --win",
     "desktop:icon": "tsx scripts/build-desktop-icon.ts"
   },
   "devDependencies": {

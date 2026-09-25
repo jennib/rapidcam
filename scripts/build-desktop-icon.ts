@@ -34,6 +34,20 @@ const ART_SIZE = 824;
 export const SIDEBAR = { width: 164, height: 314 } as const;
 export const HEADER = { width: 150, height: 57 } as const;
 
+/**
+ * The Microsoft Store package's tile images, by the names electron-builder's
+ * AppX target looks for in `build/appx/`. `art` is how much of the shorter side
+ * the mark fills — Windows pads tiles itself, so a full-bleed mark looks cramped.
+ */
+export const STORE_TILES = [
+  { file: "StoreLogo.png", width: 50, height: 50, art: 0.9 },
+  { file: "Square44x44Logo.png", width: 44, height: 44, art: 0.9 },
+  { file: "SmallTile.png", width: 71, height: 71, art: 0.7 },
+  { file: "Square150x150Logo.png", width: 150, height: 150, art: 0.66 },
+  { file: "LargeTile.png", width: 310, height: 310, art: 0.66 },
+  { file: "Wide310x150Logo.png", width: 310, height: 150, art: 0.66 },
+] as const;
+
 /** The brand palette — the same values as the OG card and `rapidcam-logo.svg`. */
 const C = {
   ground: "#0b241d",
@@ -170,6 +184,26 @@ async function main(): Promise<void> {
       clip: { x: 0, y: 0, width: ICON_SIZE, height: ICON_SIZE },
     });
     console.log("wrote build/icon.png");
+
+    // Microsoft Store tiles (build/appx/). Without these electron-builder packs
+    // its own "SampleAppx" placeholders, and the Store shows those as the app's
+    // icon. Transparent, so the tile colour set in the Store config
+    // (`appx.backgroundColor`) shows around the mark, as Windows expects.
+    for (const t of STORE_TILES) {
+      const box = Math.round(Math.min(t.width, t.height) * t.art);
+      await page.setViewportSize({ width: t.width, height: t.height });
+      await page.setContent(
+        `<!doctype html><html><body style="margin:0;background:transparent;width:${t.width}px;height:${t.height}px;display:flex;align-items:center;justify-content:center">${svg
+          .replace(/width="\d+"/, `width="${box}"`)
+          .replace(/height="\d+"/, `height="${box}"`)}</body></html>`,
+      );
+      await page.screenshot({
+        path: join(repoRoot, "build", "appx", t.file),
+        omitBackground: true,
+        clip: { x: 0, y: 0, width: t.width, height: t.height },
+      });
+      console.log(`wrote build/appx/${t.file} (${t.width}×${t.height})`);
+    }
 
     await page.setContent("<!doctype html><html><body></body></html>");
     // tsx compiles with esbuild's keepNames, which wraps named functions in a
