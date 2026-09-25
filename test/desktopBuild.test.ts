@@ -136,6 +136,25 @@ describe("desktop packaging: platforms and files", () => {
     expect(wf).toContain("electron-builder --config electron-builder.legacy-mac.config.mjs --mac");
   });
 
+  it("the installer's own artwork is real 24-bit BMPs at the sizes NSIS draws them", () => {
+    // NSIS reads only BMP; a PNG renamed .bmp, or a wrong size, shows as the
+    // stock panel or a stretched smear — and only when someone runs the
+    // installer. Sizes are NSIS's: 164x314 panel, 150x57 header.
+    for (const [file, w, h] of [
+      ["installerSidebar.bmp", 164, 314],
+      ["installerHeader.bmp", 150, 57],
+    ] as const) {
+      const bmp = readFileSync(join(repoRoot, "build", file));
+      expect(bmp.subarray(0, 2).toString("ascii"), file).toBe("BM");
+      expect(bmp.readInt32LE(18), `${file} width`).toBe(w);
+      expect(bmp.readInt32LE(22), `${file} height`).toBe(h);
+      expect(bmp.readUInt16LE(28), `${file} bits per pixel`).toBe(24);
+      expect(bmp.length, `${file} size`).toBe(54 + Math.ceil((w * 3) / 4) * 4 * h);
+    }
+    expect(mainConfig.nsis?.installerSidebar).toBe("build/installerSidebar.bmp");
+    expect(mainConfig.nsis?.installerHeader).toBe("build/installerHeader.bmp");
+  });
+
   it("build/icon.png is a real 1024x1024 PNG (every platform's icon is derived from it)", () => {
     const png = readFileSync(join(repoRoot, "build/icon.png"));
     expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

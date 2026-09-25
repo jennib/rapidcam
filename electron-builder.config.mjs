@@ -62,6 +62,11 @@ export default {
     target: [{ target: "nsis", arch: ["x64", "arm64"] }],
   },
   nsis: {
+    // RapidCAM's own panel and header in place of NSIS's stock blue ones.
+    // Rendered by `npm run desktop:icon`; BMP because that is all NSIS reads.
+    installerSidebar: "build/installerSidebar.bmp",
+    uninstallerSidebar: "build/installerSidebar.bmp",
+    installerHeader: "build/installerHeader.bmp",
     // One installer per architecture (~107 MB each). Left on, electron-builder
     // ALSO emits a combined x64+arm64 installer that is twice the size.
     buildUniversalInstaller: false,
