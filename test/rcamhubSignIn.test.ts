@@ -57,10 +57,22 @@ function stubServers(identity: { username: string; displayName: string | null } 
   );
 }
 
-/** Wait (on the real clock) until the popup has been pointed at the authorize URL. */
+/**
+ * Wait (on the real clock) until the popup has been pointed at the authorize URL.
+ *
+ * Bounded by TIME, not by a count of turns. The URL is set after the PKCE
+ * challenge, and `crypto.subtle.digest` resolves on a worker thread — under a
+ * loaded CI runner 500 setImmediate turns ran out first (main, 239c839), and
+ * `new URL("")` threw "Invalid URL", a message that points nowhere near the
+ * cause. Now a slow digest is waited for, and a digest that never lands says so.
+ */
 async function authorizeState(popup: FakePopup): Promise<string> {
-  for (let i = 0; i < 500 && !popup.location.href; i++) {
+  const deadline = Date.now() + 10_000; // well under the 30s testTimeout
+  while (!popup.location.href && Date.now() < deadline) {
     await new Promise((r) => setImmediate(r));
+  }
+  if (!popup.location.href) {
+    throw new Error("the sign-in popup was never pointed at the authorize URL (10s)");
   }
   return new URL(popup.location.href).searchParams.get("state") ?? "";
 }
