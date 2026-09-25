@@ -1,0 +1,77 @@
+name: Mirror release
+
+# Copies a PUBLISHED release — its notes and every installer — to the public
+# jennib/rapidcam-releases repository, where anyone can download it.
+#
+# Why a second repository: this one is private, and files attached to a
+# private repository's releases cannot be downloaded without access to it. A
+# link on rcamhub.com pointing here would be a 404 for everyone else. The
+# public repository holds releases only, no source.
+#
+# The flow: release.yml builds the installers into a DRAFT here → you check it
+# and press Publish → this runs and mirrors it → rcamhub.com/download reads the
+# latest public release from GitHub, so its buttons update by themselves.
+#
+# Needs the RELEASES_TOKEN secret: a fine-grained personal access token with
+# Contents: Read and write on jennib/rapidcam-releases ONLY. The built-in
+# GITHUB_TOKEN cannot write to another repository.
+#
+# Cheap: one Linux job, a few minutes (downloads and re-uploads ~1.5 GB).
+# Run by hand (Actions → Mirror release → Run workflow) to re-mirror a tag.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to mirror, e.g. v2.0.0"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  PUBLIC_REPO: jennib/rapidcam-releases
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Token is configured
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$RELEASES_TOKEN" ]; then
+            echo "::error::RELEASES_TOKEN is not set. Add a fine-grained token with Contents: Read and write on $PUBLIC_REPO as a repository secret."
+            exit 1
+          fi
+
+      - name: Download the release from this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir out
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+          ls -la out
+          test -n "$(ls out)" || { echo "::error::$TAG has no files to mirror"; exit 1; }
+
+      - name: Publish it in the public repository
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if gh release view "$TAG" --repo "$PUBLIC_REPO" >/dev/null 2>&1; then
+            # Re-mirroring: replace the files, keep the release.
+            gh release upload "$TAG" out/* --repo "$PUBLIC_REPO" --clobber
+            gh release edit "$TAG" --repo "$PUBLIC_REPO" --notes-file notes.md --latest
+          else
+            gh release create "$TAG" out/* --repo "$PUBLIC_REPO" --target main \
+              --title "RapidCAM ${TAG#v}" --notes-file notes.md --latest
+          fi
+          echo "Mirrored $TAG → https://github.com/$PUBLIC_REPO/releases/tag/$TAG"

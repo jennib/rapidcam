@@ -192,6 +192,20 @@ describe("desktop packaging: platforms and files", () => {
     }
   });
 
+  it("releases are built as DRAFTS, and only a PUBLISHED one is mirrored to the public repo", () => {
+    // The private repo's release files cannot be downloaded by the public, so
+    // rcamhub.com/download reads jennib/rapidcam-releases. The human check is
+    // pressing Publish on the draft: if release.yml stopped drafting, or the
+    // mirror ran on anything but a publish, untested builds would go public.
+    const release = readFileSync(join(repoRoot, ".github/workflows/release.yml"), "utf8");
+    expect(release).toMatch(/gh release create "\$GITHUB_REF_NAME" --draft/);
+    const mirror = readFileSync(join(repoRoot, ".github/workflows/mirror-release.yml"), "utf8");
+    const on = mirror.slice(mirror.indexOf("\non:"), mirror.indexOf("\npermissions:"));
+    expect(on).toMatch(/release:\s+types: \[published\]/);
+    expect(on).not.toMatch(/push|pull_request|schedule|created|prereleased/);
+    expect(mirror).toContain("PUBLIC_REPO: jennib/rapidcam-releases");
+  });
+
   it("build/icon.png is a real 1024x1024 PNG (every platform's icon is derived from it)", () => {
     const png = readFileSync(join(repoRoot, "build/icon.png"));
     expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
