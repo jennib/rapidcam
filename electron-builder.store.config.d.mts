@@ -7,5 +7,6 @@ export const STORE_IDENTITY: {
   publisherDisplayName: string | null;
 };
 export const STORE_ID: string;
+export const STORE_MIN_WINDOWS: string;
 declare const config: Configuration;
 export default config;

@@ -18,7 +18,8 @@ name: Release
 #   macOS    3 min x 10  = 30   (both builds: main + the macOS 12 legacy one)
 #
 # ~45 billed minutes per release. (Estimated at ~170 before the first run; the
-# macOS job was a fifth of the guess.)
+# macOS job was a fifth of the guess.) The Store bundle adds a second Windows
+# packaging pass — not yet measured; expect a few more Windows minutes (x2).
 #
 # By hand (no tag) the installers are kept as workflow artifacts instead of a
 # release, for trying a build without publishing anything.
@@ -112,6 +113,32 @@ jobs:
         if: matrix.name == 'macos'
         run: npx electron-builder --config electron-builder.legacy-mac.config.mjs --mac --publish never
 
+      # The Microsoft Store upload, built here so a release needs nothing built
+      # on a PC. It is still UPLOADED by hand in Partner Center: submitting from
+      # CI needs an Entra app with a Partner Center role, and an Individual
+      # developer account offers nowhere to grant one.
+      - name: Package for the Microsoft Store
+        if: matrix.name == 'windows'
+        run: npx electron-builder --config electron-builder.store.config.mjs --win --publish never
+
+      # One .appxbundle carrying x64 AND arm64, so Partner Center takes a single
+      # file and serves each PC its own architecture. makeappx refuses unless
+      # both manifests declare the same Dependencies — hence STORE_MIN_WINDOWS
+      # in the Store config. Unsigned on purpose: the Store signs what it ships.
+      - name: Bundle the Store packages
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          $ver = node -p "require('./package.json').version"
+          $mk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" |
+            Sort-Object FullName | Select-Object -Last 1
+          if (-not $mk) { throw "makeappx.exe not found in the Windows SDK" }
+          New-Item -ItemType Directory store-packages | Out-Null
+          Move-Item release/*-store-*.appx store-packages/
+          if ((Get-ChildItem store-packages).Count -ne 2) { throw "expected the x64 and arm64 Store packages" }
+          & $mk.FullName bundle /d store-packages /p "release/RapidCAM-$ver-store.appxbundle" /bv "$ver.0" /o
+          if ($LASTEXITCODE -ne 0) { throw "makeappx bundle failed" }
+
       - name: Attach to the draft release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -121,6 +148,10 @@ jobs:
           shopt -s nullglob
           files=(release/*.exe release/*.dmg release/*.zip release/*.AppImage release/*.deb)
           if [ ${#files[@]} -eq 0 ]; then echo "::error::No installers in release/"; exit 1; fi
+          # The Store bundle rides on the PRIVATE draft for you to download and
+          # upload. mirror-release.yml leaves it out of the public downloads —
+          # unsigned, Windows will not install it outside the Store.
+          files+=(release/*.appxbundle)
           gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
 
       - name: Keep as workflow artifacts (manual runs)
@@ -134,5 +165,6 @@ jobs:
             release/*.zip
             release/*.AppImage
             release/*.deb
+            release/*.appxbundle
           retention-days: 7
           if-no-files-found: error

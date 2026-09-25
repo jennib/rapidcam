@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import mainConfig, { MAC_MIN_SYSTEM_VERSION } from "../electron-builder.config.mjs";
-import storeConfig, { STORE_IDENTITY } from "../electron-builder.store.config.mjs";
+import storeConfig, { STORE_IDENTITY, STORE_MIN_WINDOWS } from "../electron-builder.store.config.mjs";
 import legacyConfig, {
   LEGACY_ELECTRON_VERSION,
   LEGACY_MAC_MIN_SYSTEM_VERSION,
@@ -204,6 +204,28 @@ describe("desktop packaging: platforms and files", () => {
     expect(on).toMatch(/release:\s+types: \[published\]/);
     expect(on).not.toMatch(/push|pull_request|schedule|created|prereleased/);
     expect(mirror).toContain("PUBLIC_REPO: jennib/rapidcam-releases");
+  });
+
+  it("the release builds ONE Store bundle for x64 + arm64 — kept on the private draft, never mirrored", () => {
+    // makeappx refuses to bundle manifests whose Dependencies differ, and
+    // electron-builder's defaults differ by architecture (x64 10.0.14316,
+    // arm64 10.0.16299). Measured: bundling the 2.0.0 packages failed on
+    // exactly that. One explicit floor makes them match.
+    expect(STORE_MIN_WINDOWS).toMatch(/^10\.0\.\d+\.0$/);
+    expect(Number(STORE_MIN_WINDOWS.split(".")[2])).toBeGreaterThanOrEqual(16299); // Arm Windows' first build
+    expect(storeConfig.appx?.minVersion).toBe(STORE_MIN_WINDOWS);
+    expect(storeConfig.appx?.maxVersionTested).toBe(STORE_MIN_WINDOWS);
+    const release = readFileSync(join(repoRoot, ".github/workflows/release.yml"), "utf8");
+    expect(release).toContain("electron-builder --config electron-builder.store.config.mjs --win");
+    expect(release).toMatch(/makeappx\.exe/);
+    expect(release).toMatch(/files\+=\(release\/\*\.appxbundle\)/);
+    // Unsigned, it cannot be installed from a download link — the mirror to
+    // the PUBLIC releases repo must drop it before uploading anything.
+    const mirror = readFileSync(join(repoRoot, ".github/workflows/mirror-release.yml"), "utf8");
+    const drop = mirror.indexOf("rm -f out/*.appxbundle");
+    expect(drop).toBeGreaterThan(-1);
+    expect(drop).toBeLessThan(mirror.indexOf('gh release upload "$TAG" out/*'));
+    expect(drop).toBeLessThan(mirror.indexOf('gh release create "$TAG" out/*'));
   });
 
   it("build/icon.png is a real 1024x1024 PNG (every platform's icon is derived from it)", () => {
