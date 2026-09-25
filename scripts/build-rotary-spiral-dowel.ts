@@ -107,7 +107,7 @@ export const example: Example = {
 
     const name = named(
       doc,
-      new TextEntity("RCAM", "roboto-regular", 8, { x: 0, y: 0 }, 0, "ent-name"),
+      new TextEntity("RAPIDCAM", "roboto-regular", 8, { x: 0, y: 0 }, 0, "ent-name"),
       "Name",
     );
     name.layerId = NAME;
