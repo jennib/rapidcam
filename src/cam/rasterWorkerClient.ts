@@ -27,10 +27,25 @@ interface RasterResponse {
 
 let worker: Worker | null = null;
 let nextSeq = 0;
+/** Rejecters for requests still in flight, so a dead worker fails them all. */
+const pending = new Set<(err: Error) => void>();
 
 function getWorker(): Worker {
   if (!worker) {
-    worker = new Worker(new URL("./rasterWorker.ts", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./rasterWorker.ts", import.meta.url), { type: "module" });
+    // A worker that fails to load, or throws outside its own try/catch, posts
+    // no reply. Without this every caller's promise hung forever — the
+    // "Rendering preview…" label stuck and the synchronous fallback never ran.
+    const fail = (ev: Event): void => {
+      if (worker === w) worker = null; // the next request gets a fresh worker
+      w.terminate();
+      const msg = (ev as ErrorEvent).message || "worker failed"; // no ErrorEvent global in every host
+      const err = new Error(`Preview worker: ${msg}`);
+      for (const reject of [...pending]) reject(err);
+    };
+    w.addEventListener("error", fail);
+    w.addEventListener("messageerror", fail);
+    worker = w;
   }
   return worker;
 }
@@ -63,9 +78,17 @@ export function rasterizeStockInWorker(doc: CADDocument, ops: CAMOperation[]): P
   const w = getWorker();
 
   return new Promise<HeightMap>((resolve, reject) => {
+    const settle = (): void => {
+      w.removeEventListener("message", onMessage);
+      pending.delete(onFail);
+    };
+    const onFail = (err: Error): void => {
+      settle();
+      reject(err);
+    };
     const onMessage = (e: MessageEvent<RasterResponse>): void => {
       if (e.data.seq !== seq) return;
-      w.removeEventListener("message", onMessage);
+      settle();
       if (e.data.error) {
         reject(new Error(e.data.error));
         return;
@@ -73,6 +96,7 @@ export function rasterizeStockInWorker(doc: CADDocument, ops: CAMOperation[]): P
       resolve(toHeightMap(e.data));
     };
     w.addEventListener("message", onMessage);
+    pending.add(onFail);
     w.postMessage({ seq, file, opsJson });
   });
 }
@@ -104,9 +128,17 @@ export function rasterizeTimelineInWorker(
   const w = getWorker();
 
   return new Promise<RasterTimeline>((resolve, reject) => {
+    const settle = (): void => {
+      w.removeEventListener("message", onMessage);
+      pending.delete(onFail);
+    };
+    const onFail = (err: Error): void => {
+      settle();
+      reject(err);
+    };
     const onMessage = (e: MessageEvent<RasterResponse>): void => {
       if (e.data.seq !== seq) return;
-      w.removeEventListener("message", onMessage);
+      settle();
       if (e.data.error) {
         reject(new Error(e.data.error));
         return;
@@ -120,6 +152,7 @@ export function rasterizeTimelineInWorker(
       });
     };
     w.addEventListener("message", onMessage);
+    pending.add(onFail);
     w.postMessage({ seq, file, simOpsJson, baseOpsJson });
   });
 }

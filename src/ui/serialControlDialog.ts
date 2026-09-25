@@ -24,6 +24,7 @@ import {
 } from "../core/prefs";
 import { formatLength } from "../core/units";
 import { toast } from "./toast";
+import { showError } from "./errorNotice";
 import type { CADDocument } from "../model/document";
 
 export interface SerialControlOptions {
@@ -564,7 +565,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     pauseBtn.textContent = "Pause (!)";
 
     try {
-      await serialEngine.streamProgram(opts.gcode, {
+      const result = await serialEngine.streamProgram(opts.gcode, {
         hasToolChanger: getHasToolChanger(),
         onProgress: (p: StreamProgress) => {
           progFill.style.width = `${p.percent}%`;
@@ -587,7 +588,23 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
           tcDesc.textContent = `Insert Tool #${info.toolNumber}${diaLabel} then click Resume Cutting below.`;
         },
       });
-      toast("Job completed!");
+      // streamProgram reports a controller rejection in its result, not by
+      // throwing — this used to say "Job completed!" for a job that stopped
+      // on line 1 having cut nothing.
+      if (result.status === "completed") {
+        toast("Job completed!");
+      } else if (result.status === "error") {
+        const msg = `Job stopped at line ${result.currentLine + 1} of ${result.totalLines}: "${result.currentGcodeLine}" — ${result.error ?? "controller error"}`;
+        streamStatus.textContent = "ERROR";
+        const el = document.createElement("div");
+        el.style.color = "#ff5555";
+        el.textContent = `! ${msg}`;
+        logBox.appendChild(el);
+        logBox.scrollTop = logBox.scrollHeight;
+        showError(msg);
+      } else if (result.status === "aborted") {
+        toast("Job stopped.");
+      }
     } catch (e: any) {
       toast(`Stream error: ${e.message}`);
     } finally {

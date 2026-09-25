@@ -20,10 +20,25 @@ interface GcodeResponse {
 
 let worker: Worker | null = null;
 let nextSeq = 0;
+/** Rejecters for requests still in flight, so a dead worker fails them all. */
+const pending = new Set<(err: Error) => void>();
 
 function getWorker(): Worker {
   if (!worker) {
-    worker = new Worker(new URL("./gcodeWorker.ts", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./gcodeWorker.ts", import.meta.url), { type: "module" });
+    // A worker that fails to load, or throws outside its own try/catch, posts
+    // no reply; without this the caller's promise never settled. Same as
+    // rasterWorkerClient.
+    const fail = (ev: Event): void => {
+      if (worker === w) worker = null; // the next request gets a fresh worker
+      w.terminate();
+      const msg = (ev as ErrorEvent).message || "worker failed"; // no ErrorEvent global in every host
+      const err = new Error(`G-code worker: ${msg}`);
+      for (const reject of [...pending]) reject(err);
+    };
+    w.addEventListener("error", fail);
+    w.addEventListener("messageerror", fail);
+    worker = w;
   }
   return worker;
 }
@@ -52,9 +67,17 @@ function request(
   const w = getWorker();
 
   return new Promise<unknown>((resolve, reject) => {
+    const settle = (): void => {
+      w.removeEventListener("message", onMessage);
+      pending.delete(onFail);
+    };
+    const onFail = (err: Error): void => {
+      settle();
+      reject(err);
+    };
     const onMessage = (e: MessageEvent<GcodeResponse>): void => {
       if (e.data.seq !== seq) return;
-      w.removeEventListener("message", onMessage);
+      settle();
       if (e.data.error) {
         reject(new Error(e.data.error));
         return;
@@ -62,6 +85,7 @@ function request(
       resolve(e.data.result);
     };
     w.addEventListener("message", onMessage);
+    pending.add(onFail);
     w.postMessage({ seq, kind, file, opsJson, optsJson });
   });
 }
