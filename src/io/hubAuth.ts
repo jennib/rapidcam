@@ -55,8 +55,12 @@ const SUPABASE_URL: string =
  * The OAuth client id Supabase assigned to RapidCAM (Authentication → OAuth Apps
  * on the production project). Public — it is in every authorize URL — so it is
  * written here rather than kept in a deployment setting that could go missing.
- * Its registered redirect URIs: https://rapidcam.app/, https://app.rcamhub.com/
- * and http://localhost:5173/ (checked against production 2026-09-24).
+ * Its registered redirect URIs: https://rapidcam.app/, https://next.rapidcam.app/
+ * (staging — the `main` branch's deploy), https://app.rcamhub.com/ and
+ * http://localhost:5173/ (checked against production 2026-09-24; staging added
+ * 2026-09-25). A new origin also needs an entry in the HUB's CORS allow-list
+ * (rcamhub `lib/cors.ts`, TOKEN_APP_ORIGINS): without it sign-in succeeds and
+ * then reads "rcamhub did not recognise the account".
  */
 const CLIENT_ID: string =
   (import.meta.env?.VITE_RAPIDCAM_OAUTH_CLIENT_ID as string | undefined) ??

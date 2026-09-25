@@ -13,6 +13,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.0.1] — 2026-09-25
+
+Fixes for connecting to a machine, and the first release built for the
+Microsoft Store.
+
+### Fixed
+
+- **Connecting over USB no longer sticks on "Disconnected".** An Arduino GRBL
+  board resets when the port opens and missed the only status request, so the
+  window never saw it answer. The app now keeps asking until the controller
+  replies, and says "Port open — waiting for controller" meanwhile, which also
+  tells a wrong baud rate apart from a port that failed to open.
+- **A job the controller rejected is no longer reported as "Job completed!".**
+  When the controller answers a line with an `error:` or `ALARM:`, the machine
+  window now says which line stopped the job and what the controller said.
+  Stopping a job yourself says "Job stopped."
+- **The 3D preview and G-code export can no longer hang.** If the background
+  worker that renders the preview or generates the program failed, the app
+  used to wait forever ("Rendering preview…" never cleared). It now falls back
+  to doing the work directly.
+
+### Changed
+
+- **Microsoft Store version:** the Store package now needs Windows 10 version
+  1709 or later on every PC (it was 1607 for x64). Both are long out of
+  support. The installers downloaded from rcamhub.com are unaffected.
+
 ## [2.0.0] — 2026-09-25
 
 A major version for three reasons at once: the name, the address, and a desktop
