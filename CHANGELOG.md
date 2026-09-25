@@ -11,30 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Changed
-
-- **A tidier start screen once you have projects.** Your recent projects are
-  now a plain list directly under New and Open, instead of a small scrolling
-  box, and the separate "Resume Last Project" card is gone (it was the first
-  recent project again). The screen always fits the window: before, it could
-  run past the bottom, with three things scrolling at once. Now only the
-  examples scroll. Dates read the same way down the list ("3 days ago",
-  "Sep 16"), and the CNC/Laser label on each example sits under its name
-  instead of on top of the drawing. Returning users get a short "Welcome back"
-  in place of the introduction.
-
-### Fixed
-
-- **Tool strip in Firefox.** When the window was too short for one column of
-  tools, the second column was hidden under the canvas in Firefox, so tools
-  such as fillet, trim and mirror couldn't be reached.
-
 ---
 
 ## [2.0.1] — 2026-09-25
 
-Fixes for connecting to a machine, and the first release built for the
-Microsoft Store.
+Fixes for connecting to a machine, a tidier start screen, the tool strip in
+Firefox, and the first release built for the Microsoft Store.
 
 ### Fixed
 
@@ -51,12 +33,24 @@ Microsoft Store.
   worker that renders the preview or generates the program failed, the app
   used to wait forever ("Rendering preview…" never cleared). It now falls back
   to doing the work directly.
+- **Tool strip in Firefox.** When the window was too short for one column of
+  tools, the second column was hidden under the canvas in Firefox, so tools
+  such as fillet, trim and mirror couldn't be reached.
 
 ### Changed
 
 - **Microsoft Store version:** the Store package now needs Windows 10 version
   1709 or later on every PC (it was 1607 for x64). Both are long out of
   support. The installers downloaded from rcamhub.com are unaffected.
+- **A tidier start screen once you have projects.** Your recent projects are
+  now a plain list directly under New and Open, instead of a small scrolling
+  box, and the separate "Resume Last Project" card is gone (it was the first
+  recent project again). The screen always fits the window: before, it could
+  run past the bottom, with three things scrolling at once. Now only the
+  examples scroll. Dates read the same way down the list ("3 days ago",
+  "Sep 16"), and the CNC/Laser label on each example sits under its name
+  instead of on top of the drawing. Returning users get a short "Welcome back"
+  in place of the introduction.
 
 ## [2.0.0] — 2026-09-25
 
