@@ -93,7 +93,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: ms-playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+          key: ms-playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-firefox
 
       # Split from the browser download on purpose. `install --with-deps` shells
       # out to apt for Chromium's shared libraries, and that fetch is what hangs:
@@ -116,7 +116,7 @@ jobs:
         timeout-minutes: 8
         run: |
           for attempt in 1 2; do
-            if timeout 150 npx playwright install-deps chromium; then
+            if timeout 150 npx playwright install-deps chromium firefox; then
               echo "system deps ok (attempt $attempt)"
               exit 0
             fi
@@ -128,7 +128,9 @@ jobs:
       # Cached above; on a hit this is a no-op that just verifies the binary.
       - name: Install Playwright browser
         timeout-minutes: 5
-        run: npx playwright install chromium
+        # Firefox runs ONE spec (tool-palette-sizing): Firefox alone mis-sizes a
+        # wrapping flex column, and that spec is the guard. See playwright.config.ts.
+        run: npx playwright install chromium firefox
 
       - name: Run E2E tests
         run: npm run test:e2e
