@@ -1,0 +1,61 @@
+=== DESCRIPTION ===
+RapidCAM is parametric CAD/CAM for desktop CNC routers, mills and lasers. Draw a part that holds its own dimensions, watch it cut in 3D, and generate G-code for the machine on your bench, all in one app.
+
+Design the way CAD works. Sketch with lines, arcs, circles, curves and text, then lock the drawing down with geometric constraints and driving dimensions. Name your key sizes as variables and change one number to resize the whole part: the geometry re-solves and your toolpaths follow.
+
+Make toolpaths without guesswork. Profile, pocket, drill, V-carve, chamfer, engrave, facing, inlay and 3D relief toolpaths come with tabs, lead-ins and dogbone corners, and a pre-flight check warns about problems before you cut. The 3D preview simulates the stock as it is cut, so you see the finished part before any material is wasted.
+
+Built for the machines people actually own. Post G-code for GRBL, FluidNC and LinuxCNC, and for lasers running GRBL, LinuxCNC, Marlin or Smoothieware. Wrap designs around a rotary 4th axis, flip a part for two-sided machining, and connect to your machine over USB to jog, probe and stream programs.
+
+Bring your work in and take it anywhere. Import DXF, SVG, images and STL models; export DXF, SVG, STL and G-code. Designs are saved as readable .rcam files that work with version control. Share a design as a link, or save it to rcamhub for others to remix.
+
+Your designs stay on your computer. Nothing is uploaded unless you choose to share it, and analytics are off unless you turn them on.
+
+=== SHORT DESCRIPTION (optional) ===
+Parametric CAD/CAM for desktop CNC routers, mills and lasers: draw a part that holds its dimensions, preview the cut in 3D, and generate G-code for your machine.
+
+=== WHAT'S NEW IN THIS VERSION ===
+(leave blank: Microsoft says to leave it empty on a first submission)
+
+=== PRODUCT FEATURES (one per box) ===
+Parametric sketching with geometric constraints and driving dimensions
+Named variables and formulas: change one number and the whole design resizes
+Profile, pocket, drill, V-carve, chamfer, engrave, facing, inlay and 3D relief toolpaths
+Tabs, lead-ins and dogbone corners, with a pre-flight check before you cut
+3D simulation of the stock being cut, before the machine moves
+G-code for GRBL, FluidNC and LinuxCNC mills and routers
+Laser cutting and engraving for GRBL, LinuxCNC, Marlin and Smoothieware
+Rotary 4th-axis jobs: wrap a design around a cylinder
+Two-sided machining: flip a part with registration pins
+Direct USB machine connection: position readout, jogging, touch-plate probing and streaming
+Tool library, with Fusion 360 tool library import
+Parametric generators: boxes, trays, living hinges, shelves and spoilboard grids
+Import DXF, SVG, images, and STL models for relief carving
+Export DXF, SVG, STL and G-code
+Designs saved as readable .rcam files that work with version control
+Share a design as a link, or save it to your rcamhub account
+21 ready-to-cut example projects to learn from
+
+=== SCREENSHOT CAPTIONS (upload in this order) ===
+2-parametric-sketch.png: Constrain a sketch with dimensions and variables. Change one number and the part re-solves.
+3-toolpaths-3d.png: Pocket and profile toolpaths, with the finished part simulated in 3D.
+4-vcarve.png: V-carved lettering with a chamfered edge.
+5-relief.png: Carve a 3D relief from an image or STL model.
+6-laser.png: Laser engraving and cutting, previewed before you burn.
+7-rotary.png: Wrap a design around a cylinder on a rotary 4th axis.
+1-welcome.png: Start from a blank drawing or one of 21 ready-to-cut examples.
+
+=== STORE LOGOS ===
+1:1 App tile icon (300 x 300): store-logo-300.png
+(2:3 poster art and 1:1 box art are for games; skip them)
+
+=== WINDOWS AND XBOX IMAGE ===
+16:9 Super hero art: hero-16x9-3840.png (3840 x 2160; hero-16x9-1920.png is the 1920 x 1080 version)
+Xbox images (branded key art, titled hero art, promotional square): skip, RapidCAM is not on Xbox
+
+=== ADDITIONAL SYSTEM REQUIREMENTS (optional) ===
+Minimum hardware:
+A CNC router, mill or laser controller that runs GRBL, FluidNC, LinuxCNC, Marlin or Smoothieware (to cut parts)
+Graphics that support WebGL, for the 3D preview
+Recommended hardware:
+A USB cable to your machine, for direct connection

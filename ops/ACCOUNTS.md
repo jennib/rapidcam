@@ -105,6 +105,7 @@ Sign-in: **(fill in)**, e.g. which GitHub or email login.
 - Store ID `9PN773VNMLLD`: https://apps.microsoft.com/detail/9PN773VNMLLD
 - Package identity `JennB.Rapidcam`, publisher display name `Jenn B`, reserved name **RapidCAM** (case matters: "Rapidcam" was a separate reservation that had to be swapped out).
 - First submission, 2.0.0, sent 2026-09-25 and in certification at time of writing. Partner Center allows one submission in flight.
+- **The listing text** (description, features, screenshot captions, which image goes where) is in [`STORE_LISTING.txt`](STORE_LISTING.txt), ready to paste. The images themselves are in `release/store-listing/` on the PC that made them (gitignored, about 9 MB; they can be regenerated).
 - **How a Store update works:** tag a release → the draft release on `jennib/rapidcam` gets `RapidCAM-<version>-store.appxbundle` (x64 + arm64) → download it → Partner Center → RapidCAM → new submission → Packages → upload → submit. The mirror keeps the bundle out of public downloads.
 
 **Microsoft Entra tenant** (made 2026-09-25 for the attempt at CI publishing):

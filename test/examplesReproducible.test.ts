@@ -69,6 +69,7 @@ describe("examples are reproducible from their builders", () => {
     "build-font-catalogue.ts",
     "build-merge-driver.ts",
     "build-og-card.ts",
+    "build-logo-png.ts", // renders public/rapidcam-logo.png, guarded by logoPng.test.ts
   ];
 
   it("every builder in scripts/ is registered", () => {
