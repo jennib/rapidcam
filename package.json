@@ -30,6 +30,8 @@
     "validate:all": "npm run validate && npm run test:e2e",
     "//doctor": "Guards every measured run: repo-local processes are sampled twice and reported by CPU RATE, because total CPU cannot tell a spinning process from one that worked hard an hour ago. `-- --kill` terminates them. Skipped on CI.",
     "doctor": "tsx scripts/doctor.ts",
+    "//promote": "Ships staging to rapidcam.app: fast-forwards the `production` branch to origin/main once that commit's CI push run passed. `-- --dry-run` pushes nothing. See CLAUDE.md, 'Deploying'.",
+    "promote": "tsx scripts/promote.ts",
     "clean": "node clean.js",
     "fonts:catalogue": "tsx scripts/build-font-catalogue.ts",
     "//og:card": "Regenerates public/rapidcam-og.png, the link-preview card. NOT part of `build` — the output is a committed binary and rebuilding it every time would churn the diff. Re-run when the brand, tagline or domain changes.",

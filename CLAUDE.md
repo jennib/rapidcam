@@ -66,6 +66,28 @@ Two things to know before touching it:
 - **Kill what you launch.** A test launch leaves `electron.exe` (dev) or
   `RapidCAM.exe` (packaged) running, and `doctor` does not look for either.
 
+## Deploying: `main` is staging
+
+Merging to `main` does **not** ship to users. Vercel deploys:
+
+| branch | where | who sees it |
+|---|---|---|
+| `main` | next.rapidcam.app (staging, `noindex`) | you |
+| `production` | rapidcam.app | everyone |
+| any other branch | a Vercel preview URL | whoever has the link |
+
+To ship: drive staging, then `npm run promote` (`-- --dry-run` first if in
+doubt). It fast-forwards `production` to `origin/main`, and refuses unless that
+exact commit's CI *push* run passed. It never force-pushes and never moves
+production backwards. **Roll back with Vercel's Instant Rollback**, not git.
+
+- A hotfix straight to `production` must be merged back into `main` before the
+  next promote. The script refuses until it is.
+- Staging talks to the **production** hub (Supabase) with the real account.
+  Designs saved from staging are real.
+- Desktop releases build from tags and the format mirror publishes from `main`.
+  Neither goes through `production`.
+
 ## Verification commands
 
 - `npm run validate` — doctor + biome lint + `tsc --noEmit` + vitest + build.
