@@ -671,7 +671,12 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   const updateUIStatus = (s: MachineStatus) => {
     const isConn = s.state !== "Disconnected";
     statusDot.style.background = isConn ? "#00ff99" : "#888";
-    statusText.textContent = isConn ? "Connected" : "Disconnected";
+    // "Unknown" = port open, controller silent (rebooting, or wrong baud rate).
+    statusText.textContent = !isConn
+      ? "Disconnected"
+      : s.state === "Unknown"
+        ? "Port open — waiting for controller"
+        : "Connected";
     connectBtn.textContent = isConn ? "Disconnect" : "Connect";
     connectBtn.className = isConn ? "btn" : "cam-gen-btn";
     abortBtn.disabled = !isConn;

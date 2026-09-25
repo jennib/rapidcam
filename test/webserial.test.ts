@@ -142,3 +142,77 @@ describe("WebSerial Preferences & Persistence", () => {
     expect(typeof isWebSerialSupported()).toBe("boolean");
   });
 });
+
+/**
+ * A controller on a fake serial port. Opening the port resets an Arduino-based
+ * GRBL board (DTR), and it drops every byte until its bootloader hands over —
+ * so the `?` sent straight after `open()` goes nowhere.
+ */
+function bootingController(bootMs: number) {
+  const opened = { at: 0 };
+  let push: ((chunk: Uint8Array) => void) | null = null;
+  const readable = new ReadableStream<Uint8Array>({
+    start(c) {
+      push = (chunk) => c.enqueue(chunk);
+    },
+  });
+  const writes: string[] = [];
+  const writable = new WritableStream<Uint8Array>({
+    write(chunk) {
+      const text = new TextDecoder().decode(chunk);
+      writes.push(text);
+      if (Date.now() - opened.at < bootMs) return; // still booting: dropped
+      if (text.includes("?")) {
+        push?.(new TextEncoder().encode("<Idle|MPos:1.000,2.000,3.000|FS:0,0>\r\n"));
+      }
+    },
+  });
+  const port = {
+    readable,
+    writable,
+    open: async () => {
+      opened.at = Date.now();
+    },
+    close: async () => {},
+  };
+  return { port, writes };
+}
+
+describe("WebSerial connect", () => {
+  it("keeps asking for status until a controller that was booting answers", async () => {
+    const { WebSerialEngine } = await import("../src/io/webserial");
+    vi.stubGlobal("navigator", { serial: {} });
+    const engine = new WebSerialEngine();
+    const { port, writes } = bootingController(400);
+    try {
+      await engine.connect(115200, port);
+      const deadline = Date.now() + 2000;
+      while (engine.getStatus().state !== "Idle" && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      // Control: the fake did receive the first query and dropped it.
+      expect(writes[0]).toContain("?");
+      expect(engine.getStatus().state).toBe("Idle");
+      expect(engine.getStatus().mpos).toEqual({ x: 1, y: 2, z: 3 });
+    } finally {
+      await engine.disconnect();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("counts as connected as soon as the port is open, before any reply", async () => {
+    const { WebSerialEngine } = await import("../src/io/webserial");
+    vi.stubGlobal("navigator", { serial: {} });
+    const engine = new WebSerialEngine();
+    const { port } = bootingController(60_000); // never answers
+    try {
+      await engine.connect(115200, port);
+      expect(engine.isConnected()).toBe(true);
+      await engine.disconnect();
+      expect(engine.isConnected()).toBe(false);
+      expect(engine.getStatus().state).toBe("Disconnected");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
