@@ -231,8 +231,14 @@ export class WebSerialEngine {
   private toolChangeResolver: (() => void) | null = null;
   private pendingResponses: ((val: string) => void)[] = [];
 
+  /**
+   * True while the port is open — not "the controller has answered". Gating on
+   * a reply stopped the status poll from ever starting: the one `?` sent on
+   * open lands while an Arduino GRBL board is still rebooting from the DTR
+   * reset, so no reply came, so no further `?` was sent.
+   */
   public isConnected(): boolean {
-    return this.port !== null && this.lastStatus.state !== "Disconnected";
+    return this.port !== null;
   }
 
   public isStreamActive(): boolean {
@@ -307,6 +313,9 @@ export class WebSerialEngine {
         parity: "none",
         bufferSize: 8192,
       });
+
+      // Port is open; the controller has not spoken yet.
+      this.emitStatus({ ...this.lastStatus, state: "Unknown" });
 
       this.readAbortController = new AbortController();
       this.readLoopPromise = this.startReadLoop();
