@@ -26,7 +26,7 @@ labels: bug
 
 - Browser + version:
 - OS:
-- rcam version / commit:
+- RapidCAM version / commit:
 
 ## Project file
 

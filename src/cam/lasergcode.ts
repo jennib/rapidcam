@@ -21,11 +21,7 @@ import { fitArcs } from "./arcfit";
 import { expandOpPatternTargets } from "./patternExpand";
 import { insertTimeEstimateComment } from "./timeEstimate";
 import { n, toAsciiGcode, X, Y } from "./postprocessors/base";
-import {
-  type LaserGCodePost,
-  DEFAULT_LASER_POST,
-  getLaserPost,
-} from "./laserposts";
+import { type LaserGCodePost, DEFAULT_LASER_POST, getLaserPost } from "./laserposts";
 import { AIR_ON_DEFAULT, AIR_OFF_DEFAULT, isBinaryLaserPost } from "./laserposts/base";
 import {
   type LaserFillGeometry,
@@ -37,7 +33,6 @@ import {
 } from "./laser/laserGeometry";
 
 export { type LaserFillGeometry, laserFillGeometry, laserOpItems };
-
 
 export interface LaserGCodeOptions {
   /**
@@ -161,8 +156,6 @@ function traceArc(arc: ArcEntity, passes: number, cut: CutCtx, ox: number, oy: n
   }
   return lines;
 }
-
-
 
 /**
  * Trace area-fill scan segments `passes` times. With overscan, each lit run is
@@ -335,7 +328,6 @@ function laserOpBody(
 
 // --- flat preview ------------------------------------------------------------
 
-
 /** A cut path for the flat preview, in model/world coordinates. `intensity`
  *  (0..1) is set for raster-engrave runs so the preview can shade each dot by
  *  its beam power (darker image area ⇒ higher power ⇒ stronger mark); it is
@@ -418,7 +410,9 @@ export function generateLaserGCode(
   const { ox, oy } = resolveOrigin(doc); // Z origin is irrelevant for a laser
   const foot = stockFootprint(doc);
   const rawPost = getLaserPost(opts.postProcessor);
-  const post: LaserGCodePost = isBinaryLaserPost(rawPost) ? DEFAULT_LASER_POST : (rawPost as unknown as LaserGCodePost);
+  const post: LaserGCodePost = isBinaryLaserPost(rawPost)
+    ? DEFAULT_LASER_POST
+    : (rawPost as unknown as LaserGCodePost);
   const maxPower = opts.laserMaxPower;
 
   const xLabel = { left: "Left", center: "Center", right: "Right" }[doc.origin.x];
@@ -431,7 +425,7 @@ export function generateLaserGCode(
   if (md.notes?.trim()) metaLines.push(`; Notes: ${md.notes.trim().replace(/\r?\n/g, " ")}`);
 
   const lines: string[] = [
-    "; rcam generated G-code - https://rcamhub.com",
+    "; RapidCAM generated G-code - https://rapidcam.app",
     ...metaLines,
     `; Laser post-processor: ${post.name}`,
     `; ${ops.length} toolpath${ops.length !== 1 ? "s" : ""}`,

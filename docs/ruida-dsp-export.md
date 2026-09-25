@@ -1,6 +1,6 @@
 # Exporting to Ruida DSP Controllers (.rd) [EXPERIMENTAL]
 
-rcam includes experimental support for exporting toolpaths directly to the **Ruida DSP** binary format (`.rd`), the native machine language of Ruida RDC6442, RDC6445, and compatible CO₂ / fiber laser controllers.
+RapidCAM includes experimental support for exporting toolpaths directly to the **Ruida DSP** binary format (`.rd`), the native machine language of Ruida RDC6442, RDC6445, and compatible CO₂ / fiber laser controllers.
 
 Unlike conventional laser cutters driven by GRBL, Smoothieware, Marlin, or LinuxCNC, Ruida controllers **do not use G-code**. They execute a proprietary, bit-scrambled binary bytecode stream.
 

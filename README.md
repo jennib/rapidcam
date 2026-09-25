@@ -2,13 +2,13 @@
 
 
 
-# rcam
+# RapidCAM
 
-**CAD/CAM for desktop CNC — right in your browser.**
+**Parametric CAD/CAM for desktop CNC.**
 
 Sketch a part, lock it down with real parametric constraints, generate toolpaths, and export GRBL or LinuxCNC G-code. No install, no account, no upload — your designs and G-code never leave your browser.
 
-### 👉 [Try it now at rcamhub.com](https://rcamhub.com) — nothing to install
+### 👉 [Try it now at rapidcam.app](https://rapidcam.app) — nothing to install
 
 https://github.com/user-attachments/assets/c4c5327a-c474-4d0b-95a6-56a732f8f3a5
 
@@ -16,7 +16,7 @@ https://github.com/user-attachments/assets/c4c5327a-c474-4d0b-95a6-56a732f8f3a5
 |---|---|---|
 | ![Sketch editor](docs/screenshots/editor.png) | ![Constraints](docs/screenshots/constraints.png) | ![CAM](docs/screenshots/cam.png) |
 
-**Why rcam?**
+**Why RapidCAM?**
 
 - **Runs anywhere** — it's a web app. Open it on any machine, no setup.
 - **Truly parametric** — a Levenberg-Marquardt constraint solver with driving dimensions and variables. Type a variable formula straight into a property field (a circle's radius, a line's length, an image's size/angle…), reference variables from other variables, and constrain engrave images to the geometry around them — so edits stay consistent (not just a drawing program).
@@ -52,7 +52,7 @@ https://github.com/user-attachments/assets/c4c5327a-c474-4d0b-95a6-56a732f8f3a5
 
 ### Parametric constraint solver
 
-rcam uses a **Levenberg-Marquardt** solver with Tikhonov regularisation. Non-pinned degrees of freedom are always anchored so that editing a driving dimension produces a minimal-movement solution (no unexpected rotations).
+RapidCAM uses a **Levenberg-Marquardt** solver with Tikhonov regularisation. Non-pinned degrees of freedom are always anchored so that editing a driving dimension produces a minimal-movement solution (no unexpected rotations).
 
 **Available constraints** (applied from the constraint bar or automatically by tools):
 
@@ -308,7 +308,7 @@ src/
 
 ```bash
 git clone https://github.com/jennib/rcam.git
-cd rcam
+cd RapidCAM
 npm install
 npm run dev        # starts Vite dev server at http://localhost:5173
 ```
@@ -354,7 +354,7 @@ lines and conflict every time, on edits that do not overlap at all).
 ```sh
 curl -O https://rcamhub.com/rcam-merge.mjs
 
-git config merge.rcam.name "rcam .rcam merge"
+git config merge.rcam.name "RapidCAM .rcam merge"
 git config merge.rcam.driver "node /full/path/to/rcam-merge.mjs %O %A %B"
 echo "*.rcam merge=rcam" >> .gitattributes
 ```
@@ -371,7 +371,7 @@ of each case, and the fuller merge available with the repo checked out.
 ## AI integration
 
 The `.rcam` format is designed so LLMs can author real, machinable designs,
-and rcam meets them at every level — full details, tool references, and
+and RapidCAM meets them at every level — full details, tool references, and
 authoring tips in **[docs/ai-integration.md](docs/ai-integration.md)**:
 
 - **In the app** — **File ▸ AI Assistant** copies a self-contained prompt
@@ -395,7 +395,7 @@ authoring tips in **[docs/ai-integration.md](docs/ai-integration.md)**:
   into the user's browser via a share link, and `decode`, which turns a
   copied share link back into `.rcam` JSON so an agent can read and modify
   the user's current design.
-- **MCP server** — `claude mcp add rcam -- npx tsx mcp/server.ts` gives
+- **MCP server** — `claude mcp add rapidcam -- npx tsx mcp/server.ts` gives
   MCP clients (Claude Code, Claude Desktop, …) the full author → validate →
   post → *look at a render* → *open in the user's browser* loop as tools.
 
@@ -403,7 +403,7 @@ authoring tips in **[docs/ai-integration.md](docs/ai-integration.md)**:
 
 ## Privacy & analytics
 
-rcam can collect anonymous usage analytics (via PostHog) to help guide development, but **only with your explicit consent**:
+RapidCAM can collect anonymous usage analytics (via PostHog) to help guide development, but **only with your explicit consent**:
 
 - On first visit you'll see a small banner; nothing is sent unless you choose **Allow analytics**.
 - Browsers with **Do Not Track** enabled are never tracked and never shown the banner.
@@ -423,9 +423,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and code con
 
 ## License
 
-rcam is **proprietary software**. Copyright (c) 2026 rcamhub, all rights reserved.
+RapidCAM is **proprietary software**. Copyright (c) 2026 rcamhub, all rights reserved.
 
-Access to this source code does not grant a licence to use, copy, modify, redistribute, or host it. Use of the hosted app at [rcamhub.com](https://rcamhub.com) is governed by that service's terms.
+Access to this source code does not grant a licence to use, copy, modify, redistribute, or host it. Use of the hosted app at [rapidcam.app](https://rapidcam.app) is governed by that service's terms.
 
 Licensing enquiries are welcome — contact the author.
 

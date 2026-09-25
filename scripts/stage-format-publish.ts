@@ -33,7 +33,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MERGE_DRIVER_HEADER = `// SPDX-License-Identifier: MIT
 //
 // rcam-merge.mjs — the dependency-free .rcam three-way git merge driver.
-// Bundled from the rcam source by scripts/build-merge-driver.ts. MIT licensed;
+// Bundled from the RapidCAM source by scripts/build-merge-driver.ts. MIT licensed;
 // see LICENSE-MIT.
 //
 `;

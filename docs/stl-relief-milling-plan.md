@@ -107,7 +107,7 @@ Easel Pro ships **two** operations for a 3D model: a roughing pass with a flat e
 and a detail pass with a ball-nose. That is the whole feature. Their tapered ball-nose
 support is "enter it as *other bit* and type a diameter" — they don't model the taper.
 
-rcam already has both of those passes, plus rest machining, which Easel users have
+RapidCAM already has both of those passes, plus rest machining, which Easel users have
 been asking for on the forum for years ("missing bits between roughing and finishing",
 "adding an extra pass between roughing and detail", "finishing pass plunges too deep").
 That gap is a stepdown-sized wall of material handed to a small ball-nose in one go.
@@ -708,7 +708,7 @@ Neither was visible to a suite that builds op literals by hand.
    measurement, which is not the same sentence. What to look for on a tall model: terracing
    on a shallow slope, and whether the extra moves cost noticeable cycle time. Nothing else
    in this document is waiting on it.
-4. **Can an STL coexist with 2D shapes in one project?** For rcam this should be the
+4. **Can an STL coexist with 2D shapes in one project?** For RapidCAM this should be the
    natural behaviour (it's just an image entity), but it's worth confirming what Easel
    does — their support pages 403 automated fetches, so this needs a manual look.
 

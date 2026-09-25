@@ -98,7 +98,7 @@ test("an older file is refused by name, not merged on a guess", () => {
   const old = write("o3.rcam", { ...design(), version: 2 });
   expect(run(base, old, base)).toBe(1);
   expect(out.join("\n")).toContain("version 2");
-  expect(out.join("\n")).toContain("re-save it in rcam");
+  expect(out.join("\n")).toContain("re-save it in RapidCAM");
 });
 
 test("a missing or unparseable file is reported, not thrown", () => {

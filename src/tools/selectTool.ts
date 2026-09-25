@@ -228,7 +228,7 @@ export class SelectTool implements Tool {
     //    Points win because this is a parametric constraint sketcher, not an
     //    Illustrator-style bounding-box editor. Every CAD in that tradition —
     //    AutoCAD grips, Fusion / SolidWorks / Onshape sketch mode — drags the
-    //    point directly and makes scaling an explicit command; rcam already
+    //    point directly and makes scaling an explicit command; RapidCAM already
     //    has ScaleTool and RotateTool for that. (Illustrator and LightBurn keep
     //    both, but separate them with a node-edit MODE rather than by silently
     //    ranking one over the other, which is the thing that was wrong here.)
@@ -711,12 +711,7 @@ export class SelectTool implements Tool {
 
           if (this.originalBounds) {
             const targets = extractAlignmentTargets(ctx.doc, this.dragExclude);
-            const alignRes = findAlignmentGuidesForMove(
-              this.originalBounds,
-              d,
-              targets,
-              ctx.view,
-            );
+            const alignRes = findAlignmentGuidesForMove(this.originalBounds, d, targets, ctx.view);
             d = alignRes.delta;
             this.alignmentGuides = alignRes.guides;
           }
@@ -790,15 +785,7 @@ export class SelectTool implements Tool {
       let candidateWorld = e.worldRaw;
       if (!e.ctrlKey) {
         const targets = extractAlignmentTargets(ctx.doc, this.dragExclude);
-        const alignRes = findAlignmentGuidesForScale(
-          id,
-          e.worldRaw,
-          ob,
-          cx,
-          cy,
-          targets,
-          ctx.view,
-        );
+        const alignRes = findAlignmentGuidesForScale(id, e.worldRaw, ob, cx, cy, targets, ctx.view);
         candidateWorld = alignRes.snappedWorld;
         this.alignmentGuides = alignRes.guides;
       }

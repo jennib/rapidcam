@@ -1,6 +1,6 @@
 /**
  * Tier 1, and the example promoted to the welcome screen's Featured slot — so
- * this is the first rcam document most people ever open, and the reference the
+ * this is the first RapidCAM document most people ever open, and the reference the
  * other builders follow.
  *
  * **The tag grows with the name.** That is the demo, and it is why the width is

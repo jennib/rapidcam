@@ -355,9 +355,7 @@ describe("rcam v3 schema", () => {
   it("rejects a feature with too many params, or an over-long param key", () => {
     const withParams = (params: Record<string, number>) => {
       const doc = minimalDoc();
-      doc.features = [
-        { id: "f1", generatorId: "box", groupId: "g1", params },
-      ];
+      doc.features = [{ id: "f1", generatorId: "box", groupId: "g1", params }];
       return doc;
     };
 

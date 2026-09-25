@@ -45,7 +45,10 @@ describe("desktop packaging: macOS floors", () => {
   it("the main build declares the floor its Electron actually needs", () => {
     const electronMajor = major(pkg.devDependencies.electron);
     const floor = ELECTRON_MAC_FLOOR[electronMajor];
-    expect(floor, `add Electron ${electronMajor}'s macOS floor to ELECTRON_MAC_FLOOR`).toBeDefined();
+    expect(
+      floor,
+      `add Electron ${electronMajor}'s macOS floor to ELECTRON_MAC_FLOOR`,
+    ).toBeDefined();
     expect(asNumber(MAC_MIN_SYSTEM_VERSION)).toBeGreaterThanOrEqual(asNumber(floor));
     expect(mainConfig.mac?.minimumSystemVersion).toBe(MAC_MIN_SYSTEM_VERSION);
   });
@@ -96,7 +99,7 @@ describe("desktop packaging: platforms and files", () => {
     expect(mainConfig.nsis?.buildUniversalInstaller).toBe(false);
   });
 
-  it("registers .rcam, so a double-click opens rcam", () => {
+  it("registers .rcam, so a double-click opens RapidCAM", () => {
     const assoc = mainConfig.fileAssociations as { ext: string }[];
     expect(assoc.map((a) => a.ext)).toContain("rcam");
     expect(legacyConfig.fileAssociations).toEqual(mainConfig.fileAssociations);
@@ -156,7 +159,11 @@ function fakeBridge(initial = "") {
       files.set(p, t);
     },
   };
-  return { bridge, writes, deliver: (f: { path: string; name: string; text: string }) => listener?.(f) };
+  return {
+    bridge,
+    writes,
+    deliver: (f: { path: string; name: string; text: string }) => listener?.(f),
+  };
 }
 
 describe("desktop bridge: a file the OS opened", () => {

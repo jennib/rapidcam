@@ -1,5 +1,5 @@
 /**
- * rcam MCP server — gives AI agents (Claude Code, Claude Desktop, any MCP
+ * RapidCAM MCP server — gives AI agents (Claude Code, Claude Desktop, any MCP
  * client) the full author → check → look loop over .rcam files:
  *
  *   get_format_guide   the complete authoring guide (docs/rcam-format-v3.md)
@@ -12,7 +12,7 @@
  *   open_in_app        open a validated design in the user's browser (share link)
  *
  * Run it with `npm run mcp`, or hook it into Claude Code with:
- *   claude mcp add rcam -- npx tsx mcp/server.ts
+ *   claude mcp add rapidcam -- npx tsx mcp/server.ts
  * (from this repo's directory — the server needs the repo's node_modules.)
  *
  * stdio discipline: stdout is the MCP protocol channel; anything the shared
@@ -28,7 +28,7 @@ import { postRcamText, repoRoot, validateRcamText } from "../cli/core";
 import type { RenderHost } from "../cli/render";
 import { buildErrorReport } from "../src/io/aiCheck";
 
-const server = new McpServer({ name: "rcam", version: "1.0.0" });
+const server = new McpServer({ name: "rapidcam", version: "1.0.0" });
 
 const contentArg = {
   content: z.string().describe("The complete .rcam file as a JSON string (format version 3)"),
@@ -81,7 +81,7 @@ server.registerTool(
   "validate_rcam",
   {
     description:
-      "Check a .rcam file the way rcam does on import: JSON, schema, loader, dangling references, constraint-solver convergence, and work-area bounds. Returns a fix-it report; run it after every authoring step.",
+      "Check a .rcam file the way RapidCAM does on import: JSON, schema, loader, dangling references, constraint-solver convergence, and work-area bounds. Returns a fix-it report; run it after every authoring step.",
     inputSchema: contentArg,
   },
   async ({ content }) => {
@@ -126,7 +126,7 @@ server.registerTool(
   "render_preview",
   {
     description:
-      "Render a .rcam design to a PNG image exactly as rcam draws it (geometry, dimensions, stock outline). Look at it to catch geometry that validates but is wrong. First call boots a headless browser (~10 s); later calls are fast.",
+      "Render a .rcam design to a PNG image exactly as RapidCAM draws it (geometry, dimensions, stock outline). Look at it to catch geometry that validates but is wrong. First call boots a headless browser (~10 s); later calls are fast.",
     inputSchema: contentArg,
   },
   async ({ content }) => {
@@ -153,7 +153,7 @@ server.registerTool(
   "read_share_link",
   {
     description:
-      "Read a rcam design from a share link. To modify the user's current design, ask them to use File ▸ Copy Share Link and paste the link to you; then author changes, validate_rcam, and hand back with open_in_app. Returns the design's complete .rcam JSON.",
+      "Read a RapidCAM design from a share link. To modify the user's current design, ask them to use File ▸ Copy Share Link and paste the link to you; then author changes, validate_rcam, and hand back with open_in_app. Returns the design's complete .rcam JSON.",
     inputSchema: {
       url: z.string().describe("The share link (…#d=…) the user copied, or its d=… payload"),
     },
@@ -172,14 +172,14 @@ server.registerTool(
   "open_in_app",
   {
     description:
-      "Open a finished .rcam design in the user's default browser — rcam loads it from a share-link URL (the design travels in the URL fragment and never touches a server). Validates first and refuses to open a design with errors. Use this as the final hand-off after validate_rcam and render_preview pass.",
+      "Open a finished .rcam design in the user's default browser — RapidCAM loads it from a share-link URL (the design travels in the URL fragment and never touches a server). Validates first and refuses to open a design with errors. Use this as the final hand-off after validate_rcam and render_preview pass.",
     inputSchema: {
       ...contentArg,
       base: z
         .string()
         .optional()
         .describe(
-          'App base URL. Default "https://app.rcamhub.com/"; use "http://localhost:5173/" against a local dev server.',
+          'App base URL. Default "https://rapidcam.app/"; use "http://localhost:5173/" against a local dev server.',
         ),
     },
   },

@@ -19,21 +19,21 @@ export function showAboutDialog(): void {
   closeBtn.addEventListener("click", () => close());
 
   const logo = document.createElement("img");
-  logo.src = "/rcam-logo.svg";
-  logo.alt = "rcam";
+  logo.src = "/rapidcam-logo.svg";
+  logo.alt = "RapidCAM";
   logo.className = "welcome-logo";
 
   const desc = document.createElement("p");
   desc.className = "about-desc";
   desc.textContent =
-    "rcam is a parametric 2D CAD/CAM editor built for CNC work. " +
+    "RapidCAM is a parametric 2D CAD/CAM editor built for CNC work. " +
     "Draw with fully constrained geometry — dimensions, parallel, perpendicular, and coincident " +
     "constraints keep your design exact as you iterate. When you're ready, generate G-code profiles, " +
     "pockets, and engrave paths directly from your drawing.";
 
   const version = document.createElement("p");
   version.className = "about-version";
-  version.textContent = `Version ${__APP_VERSION__}  ·  © 2026 rcam`;
+  version.textContent = `Version ${__APP_VERSION__}  ·  © 2026 RapidCAM`;
 
   const bmc = document.createElement("a");
   bmc.href = "https://www.buymeacoffee.com/jennibm";

@@ -10,7 +10,7 @@ import { importSvg } from "../src/io/svgImport";
  * It used to be dropped: the parser consumed the seven parameters, logged a
  * warning and jumped to the endpoint, so the segment became a straight line —
  * or nothing at all, since `flushPoly` had no points for it. Every rounded
- * corner in every imported SVG was silently squared off, and once rcam
+ * corner in every imported SVG was silently squared off, and once RapidCAM
  * started EXPORTING rounded rectangles as arcs it could no longer read back
  * what it had written.
  *

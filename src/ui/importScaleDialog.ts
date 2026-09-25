@@ -215,7 +215,7 @@ export function chooseDxfUnits(opts: DxfUnitsPromptOptions): Promise<DxfUnitChoi
   return chooseImportScale({
     displayUnit: opts.displayUnit,
     title: "What units is this DXF in?",
-    intro: `“${opts.fileName}” doesn't record its units, so rcam can't tell how big it is.`,
+    intro: `“${opts.fileName}” doesn't record its units, so RapidCAM can't tell how big it is.`,
     bounds: opts.bounds,
     options: opts.recommended === "in" ? [inch, mm] : [mm, inch],
   }).then((choice) => (choice ? (choice.id as DxfUnitChoice) : null));

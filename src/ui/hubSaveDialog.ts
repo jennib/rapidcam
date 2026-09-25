@@ -122,7 +122,7 @@ function showSignedOut(
   const p = document.createElement("p");
   p.className = "feedback-label";
   p.textContent =
-    "Saving to rcamhub needs an account. Designing and cutting does not — you can keep using rcam without one.";
+    "Saving to rcamhub needs an account. Designing and cutting does not — you can keep using RapidCAM without one.";
 
   const signIn = document.createElement("button");
   signIn.className = "feedback-btn-send";
@@ -175,7 +175,7 @@ function showSignedOut(
             ? "Not connected — you chose Not now on rcamhub."
             : result.reason === "error"
               ? result.message
-              : "That took long enough that rcam stopped waiting. Try again when you are ready.";
+              : "That took long enough that RapidCAM stopped waiting. Try again when you are ready.";
     })();
   });
 

@@ -5,7 +5,7 @@
  * Every bundled laser file shipped with a single layer called "Default", which
  * is backwards for this audience specifically: LightBurn, where most of these
  * users come from, is built around a layer per operation — cut on one colour,
- * engrave on another — and the layer carries the power and speed. rcam supports
+ * engrave on another — and the layer carries the power and speed. RapidCAM supports
  * exactly that (`LayerDef.laser`, resolved by `resolveOpLaser`), and no example
  * demonstrated it.
  *

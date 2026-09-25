@@ -118,7 +118,7 @@ describe("the readers agree about the same program written three ways", () => {
 });
 
 describe("comments are never read as motion", () => {
-  // `(...)` is the other standard comment syntax. rcam writes `;`, so this
+  // `(...)` is the other standard comment syntax. RapidCAM writes `;`, so this
   // only arrives via a custom block or a hand-edited file.
   // The comment must contain a full motion word, not just coordinates: klein's
   // lexer needs a `G`+digits to form a move at all, so prose like "rapid to X120"

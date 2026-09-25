@@ -17,7 +17,7 @@
  * those two rules are exactly what the hub cannot let a client decide. That is
  * why saving is a POST and not a direct insert.
  *
- * See rcamhub's README, "The rcam app, at app.rcamhub.com".
+ * See rcamhub's README, "The RapidCAM app, at rapidcam.app".
  */
 
 import { normalizeRcam, type RcamFile } from "./fileio";

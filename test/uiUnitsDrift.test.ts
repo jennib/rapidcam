@@ -55,7 +55,7 @@ const ALLOWED: Record<string, string> = {
   "src/ui/postSettingsDialog.ts":
     "GRBL's steps/mm is literally steps per millimetre — a controller setting, not a length.",
   "src/ui/camBar/camExportService.ts":
-    "The export preview describes the POSTED PROGRAM, and rcam posts everything in mm (it emits G21). " +
+    "The export preview describes the POSTED PROGRAM, and RapidCAM posts everything in mm (it emits G21). " +
     "Every pre-flight finding sharing that screen is in mm too, so converting the stock label alone " +
     "would make it the one line on the screen measured differently from the job it describes.",
 };

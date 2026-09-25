@@ -199,6 +199,6 @@ driving the app, not by reading the solver.
 4. A round-trip test per format you touched.
 5. `npm run validate`, then `npm run test:e2e`.
 6. **Drive it.** The ellipse's tessellation silently missed its own tolerance and
-   a DXF file rcam had just written re-imported as a 64-gon; the first was caught
+   a DXF file RapidCAM had just written re-imported as a 64-gon; the first was caught
    by asserting an area, the second by a round-trip test. Neither was visible
    from reading the code.

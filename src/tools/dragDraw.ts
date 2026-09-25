@@ -2,7 +2,7 @@
  * Press-drag-release as an alternative to click-then-click, for the two-point
  * drawing tools.
  *
- * rcam's tools have always been click-then-click. That is the CAD
+ * RapidCAM's tools have always been click-then-click. That is the CAD
  * convention (Fusion, Onshape, AutoCAD), but the graphics and laser tools people
  * arrive from — Illustrator, Figma, and LightBurn above all — are drag-first, so
  * a drag produced nothing and left the tool waiting on a second point. Two of us

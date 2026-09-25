@@ -1,5 +1,5 @@
 /**
- * rcam desktop — the Electron main process.
+ * RapidCAM desktop — the Electron main process.
  *
  * The desktop app is the web app, unchanged: this file serves the same `dist/`
  * the website serves and adds only what a browser tab cannot do — a window, a
@@ -64,10 +64,12 @@ const APP_ORIGIN = `${SCHEME}://${HOST}`;
 
 /**
  * Origins a page may open as a real child window, because the app talks to them
- * through `window.opener` / a polled popup (G-code editor hand-off, hub sign-in).
- * Every other link opens in the user's browser.
+ * through `window.opener` (the G-code editor hand-off). Every other link opens
+ * in the user's browser — rcamhub.com included: it was here for the old cookie
+ * sign-in popup, and kept "Open it on rcamhub" opening inside a bare app window.
+ * The OAuth sign-in popup is allowed by its window NAME (SIGN_IN_WINDOW) instead.
  */
-const POPUP_ORIGINS = new Set(["https://editor.rapidcam.app", "https://rcamhub.com"]);
+const POPUP_ORIGINS = new Set(["https://editor.rapidcam.app"]);
 
 /**
  * Whether `url` is one of our own pages. Compared by protocol and host, NOT by
@@ -244,7 +246,7 @@ function installSerialChooser(): void {
 // ─── Menu ─────────────────────────────────────────────────────────────────────
 
 /**
- * rcam draws its own menu bar (File / Edit / Insert / …) inside the page, so
+ * RapidCAM draws its own menu bar (File / Edit / Insert / …) inside the page, so
  * Electron's default one — a second File / Edit / View / Window above it — is
  * removed on Windows and Linux. It also carried Reload and Force Reload, which
  * would throw away an unsaved drawing on a stray Ctrl+R.
@@ -358,7 +360,7 @@ function createWindow(): void {
     minWidth: 1024,
     minHeight: 600,
     show: false,
-    title: "rcam",
+    title: "RapidCAM",
     webPreferences: {
       preload: join(here, "preload.cjs"),
       contextIsolation: true,

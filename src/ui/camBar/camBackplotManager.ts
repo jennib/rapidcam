@@ -32,7 +32,7 @@
  * that it is now always paid. If it ever needs to go, the levers are a coarser
  * filter (`BACKPLOT_MIN_STEP_SQ`, at the price of moving the drawn path by up
  * to its own line width) or per-toolpath visibility, which is what Vectric
- * gives you and rcam does not have yet.
+ * gives you and RapidCAM does not have yet.
  */
 
 import type { GCodeOptions } from "../../cam/gcode";

@@ -65,7 +65,7 @@ export class HelpMenu {
       showHelpDialog();
     });
     this.sep();
-    this.item("Share rcam…", () => {
+    this.item("Share RapidCAM…", () => {
       this.close();
       showShareDialog();
     });
@@ -77,7 +77,7 @@ export class HelpMenu {
       this.close();
       showPrivacyDialog();
     });
-    this.item("About rcam…", () => {
+    this.item("About RapidCAM…", () => {
       this.close();
       showAboutDialog();
     });

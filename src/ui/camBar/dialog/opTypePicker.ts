@@ -17,7 +17,7 @@
  * Firefox implements neither customizable select nor option backgrounds, so
  * there is no markup that puts a picture in a native menu in both. The first
  * version of this shipped as a Chrome-only progressive enhancement and was
- * reverted, because the person who maintains rcam browses in Firefox and would
+ * reverted, because the person who maintains RapidCAM browses in Firefox and would
  * never have seen it.
  *
  * ## What replaces it, and what does NOT change

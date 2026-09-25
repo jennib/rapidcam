@@ -27,7 +27,7 @@ export default {
   ...base,
   electronVersion: LEGACY_ELECTRON_VERSION,
   // biome-ignore lint/suspicious/noTemplateCurlyInString: electron-builder expands ${…} macros itself; a JS template would expand them first, to nothing.
-  artifactName: "rcam-${version}-mac-legacy-macos12-${arch}.${ext}",
+  artifactName: "RapidCAM-${version}-mac-legacy-macos12-${arch}.${ext}",
   mac: {
     target: [
       { target: "dmg", arch: ["universal"] },

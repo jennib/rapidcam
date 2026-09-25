@@ -213,7 +213,7 @@ describe("Help Content & Dialog", () => {
     expect(isModalOpen()).toBe(true);
 
     const dialogHeader = document.querySelector(".tp-dialog-header h3");
-    expect(dialogHeader?.textContent).toContain("rcam Documentation");
+    expect(dialogHeader?.textContent).toContain("RapidCAM Documentation");
 
     closeAllModals();
     expect(isModalOpen()).toBe(false);

@@ -287,10 +287,10 @@ select.unit:focus {
   flex: 0 0 auto;
   color: #5dcaa5;
 }
-/* "rcam" is the app you are in and "hub" is where the link goes, which is the
-   split rcamhub's own header draws. Kept as one word — no space, no gap — for
-   the reason its layout.tsx records: a gap between the two halves reads as two
-   words. */
+/* "rcamhub" drawn the way rcamhub's own header draws it: "rcam" (the format)
+   and "hub" in two weights. Kept as one word — no space, no gap — for the
+   reason its layout.tsx records: a gap between the two halves reads as two
+   words. (The app itself is RapidCAM; the pill names where the link goes.) */
 /* The logo's inner ring and crosshair. See ui/topBar.ts for why the hub's own
    `#0284C7` does not survive the move onto this darker, greyer surface. */
 .hub-link-mark .hub-mark-inner {
@@ -309,7 +309,6 @@ select.unit:focus {
   color: var(--text-dim);
   margin-left: -1px;
 }
-
 
 button.btn {
   background: var(--panel-2);

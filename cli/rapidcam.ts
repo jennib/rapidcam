@@ -1,5 +1,5 @@
 /**
- * rcam headless CLI — lets scripts and AI agents drive the author →
+ * RapidCAM headless CLI — lets scripts and AI agents drive the author →
  * validate → post → look loop without a human in the browser.
  *
  *   npm run cli -- validate <file.rcam>
@@ -16,15 +16,15 @@ import { basename, dirname, join, resolve } from "node:path";
 import { buildErrorReport } from "../src/io/aiCheck";
 import { mergeRcamText, postRcamText, validateRcamText } from "./core";
 
-const USAGE = `rcam CLI
+const USAGE = `RapidCAM CLI
 
 Usage:
-  rcam validate <file.rcam>            schema + load + constraint-solve checks
-  rcam post <file.rcam> [-o <dir>]     generate G-code (.nc) + Apollo pre-flight lint
-  rcam render <file.rcam> [-o <png>]   render the design to a PNG (headless Chromium)
-  rcam open <file.rcam> [--url <base>] validate, then open the design in the browser
-                                           (share-link URL; default base https://app.rcamhub.com/)
-  rcam merge <base> <ours> <theirs> [-o <out>]
+  rapidcam validate <file.rcam>            schema + load + constraint-solve checks
+  rapidcam post <file.rcam> [-o <dir>]     generate G-code (.nc) + Apollo pre-flight lint
+  rapidcam render <file.rcam> [-o <png>]   render the design to a PNG (headless Chromium)
+  rapidcam open <file.rcam> [--url <base>] validate, then open the design in the browser
+                                           (share-link URL; default base https://rapidcam.app/)
+  rapidcam merge <base> <ours> <theirs> [-o <out>]
                                            three-way merge two edited designs, keyed by id
                                            rather than by line. Writes over <ours> unless -o
                                            is given, and exits non-zero on a conflict — the
@@ -34,7 +34,7 @@ Usage:
                                              git config merge.rcam.driver "node /abs/path/rcam-merge.mjs %O %A %B"
                                              echo "*.rcam merge=rcam" >> .gitattributes
                                            Guide: https://rcamhub.com/docs/version-control.md
-  rcam decode "<share-url>" [-o <out.rcam>]
+  rapidcam decode "<share-url>" [-o <out.rcam>]
                                            turn a share link (File > Copy Share Link) back into
                                            .rcam JSON — quote the URL so the shell keeps the #…
                                            fragment; prints to stdout unless -o is given

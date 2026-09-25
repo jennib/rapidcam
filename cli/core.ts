@@ -1,5 +1,5 @@
 /**
- * Headless core for the rcam CLI and MCP server: validate and post .rcam
+ * Headless core for the RapidCAM CLI and MCP server: validate and post .rcam
  * files in Node, reusing the exact browser pipeline (parse → load → solve →
  * generate → Apollo lint). Nothing here touches the DOM.
  */

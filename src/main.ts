@@ -44,10 +44,10 @@ function showMobileWarning(): boolean {
   overlay.className = "mobile-warning";
   overlay.innerHTML = `
     <div class="mobile-warning-card">
-      <img src="/rcam-logo.svg" alt="rcam" class="mobile-warning-logo" />
-      <h1 class="mobile-warning-title">rcam</h1>
+      <img src="/rapidcam-logo.svg" alt="RapidCAM" class="mobile-warning-logo" />
+      <h1 class="mobile-warning-title">RapidCAM</h1>
       <p class="mobile-warning-body">
-        rcam is a precision CAD/CAM tool designed for desktop use.
+        RapidCAM is a precision CAD/CAM tool designed for desktop use.
         It requires a keyboard, mouse, and a screen at least 1024&nbsp;px wide
         to use effectively.
       </p>
@@ -151,7 +151,7 @@ function bootApp(): void {
 // first window's storage. See io/hubAuth.ts.
 const isOAuthCallback = consumeOAuthCallback();
 
-// FIRST, ahead of every other statement here: move the rcam rename's legacy
+// FIRST, ahead of every other statement here: move the RapidCAM rename's legacy
 // localStorage keys to their new addresses. Nothing in this module's imports
 // reads storage at import time, so this is genuinely the earliest read.
 //

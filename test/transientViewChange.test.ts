@@ -15,9 +15,9 @@ import { CamHighlighter } from "../src/ui/camBar/camHighlighter";
  * listens to in order to mark the project dirty. So, measured in the running
  * app on the "Mounting Plate + CAM" example:
  *
- *   CLEAN       "Mounting Plate + CAM — rcam"    highlight = null
- *   (click row) "● Mounting Plate + CAM — rcam"  highlight = #f59e42
- *   (click row) "● Mounting Plate + CAM — rcam"  highlight = null
+ *   CLEAN       "Mounting Plate + CAM — RapidCAM"    highlight = null
+ *   (click row) "● Mounting Plate + CAM — RapidCAM"  highlight = #f59e42
+ *   (click row) "● Mounting Plate + CAM — RapidCAM"  highlight = null
  *
  * The third line is the damage: the highlight is off again, the document is
  * byte-identical to the one that was loaded, and the marker still claims

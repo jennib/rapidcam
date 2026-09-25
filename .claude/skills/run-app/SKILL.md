@@ -1,9 +1,9 @@
 ---
 name: run-app
-description: Launch rcam and drive it as a user would — dev server plus headless Chrome over the DevTools Protocol, with no npm installs. Use when asked to run, start, screenshot or click-verify the app, or to confirm a change works in the real editor rather than only in tests.
+description: Launch RapidCAM and drive it as a user would — dev server plus headless Chrome over the DevTools Protocol, with no npm installs. Use when asked to run, start, screenshot or click-verify the app, or to confirm a change works in the real editor rather than only in tests.
 ---
 
-# Driving rcam by hand
+# Driving RapidCAM by hand
 
 The unit and e2e suites already prove a great deal. What they cannot give you is
 the thing a person sees: the shape actually drawn, the number actually in the
