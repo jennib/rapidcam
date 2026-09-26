@@ -193,7 +193,10 @@ ipcMain.handle("rcam:read-file", async (e, path: unknown) => {
 // renderer's "newer version available" notice stays quiet there.
 ipcMain.handle("rcam:app-info", (e) => {
   if (!fromApp(e)) throw new Error("rcam: bridge refused — not the app window");
-  return { store: Boolean(process.windowsStore) };
+  return {
+    store: Boolean(process.windowsStore),
+    systemLocale: typeof app.getSystemLocale === "function" ? app.getSystemLocale() : app.getLocale(),
+  };
 });
 
 // ─── Web Serial ────────────────────────────────────────────────────────────────

@@ -6,6 +6,7 @@ import { showPrivacyDialog } from "./privacyDialog";
 import { showShareDialog } from "./shareDialog";
 
 import { placeUnder } from "./overlayPlacement";
+import { t } from "../i18n";
 // Both are served by the app itself (see the docs/schema routes in vite.config.ts),
 // not from a source repository — the source is not public.
 const FORMAT_DOC_URL = "https://rcamhub.com/docs/rcam-format-v3.md";
@@ -23,7 +24,7 @@ export class HelpMenu {
   constructor(host: HTMLElement) {
     this.btn = document.createElement("button");
     this.btn.className = "btn";
-    this.btn.textContent = "Help";
+    this.btn.textContent = t("menu.help");
     this.btn.addEventListener("click", () => this.toggle());
     host.appendChild(this.btn);
 
@@ -59,37 +60,41 @@ export class HelpMenu {
     this.btn.classList.remove("active");
   }
 
+  relabel(): void {
+    this.btn.textContent = t("menu.help");
+  }
+
   private buildItems(): void {
     this.dropdown.innerHTML = "";
-    this.kbdItem("User Documentation & Guide…", "F1", () => {
+    this.kbdItem(t("menu.documentation"), "F1", () => {
       this.close();
       showHelpDialog();
     });
     this.sep();
-    this.item("Share RapidCAM…", () => {
+    this.item(t("menu.share"), () => {
       this.close();
       showShareDialog();
     });
-    this.item("Send Feedback…", () => {
+    this.item(t("menu.feedback"), () => {
       this.close();
       showFeedbackDialog();
     });
-    this.item("Privacy & Analytics…", () => {
+    this.item(t("menu.privacy"), () => {
       this.close();
       showPrivacyDialog();
     });
-    this.item("About RapidCAM…", () => {
+    this.item(t("menu.about"), () => {
       this.close();
       showAboutDialog();
     });
     if (shouldOfferDesktopApp()) {
-      this.externalItem("Download the Desktop App", desktopDownloadUrl());
+      this.externalItem(t("menu.downloadDesktop"), desktopDownloadUrl());
     }
 
     this.sep();
     this.sectionLabel("File Format");
-    this.externalItem(".rcam File Format Guide", FORMAT_DOC_URL);
-    this.externalItem(".rcam JSON Schema", SCHEMA_URL);
+    this.externalItem(t("menu.fileFormatGuide"), FORMAT_DOC_URL);
+    this.externalItem(t("menu.jsonSchema"), SCHEMA_URL);
   }
 
   private item(text: string, onClick: () => void): void {

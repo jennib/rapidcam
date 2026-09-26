@@ -1,4 +1,5 @@
 import { placeUnder } from "./overlayPlacement";
+import { t } from "../i18n";
 /**
  * The Edit menu — a rendering of the command table, not a second copy of it.
  *
@@ -32,7 +33,7 @@ export class EditMenu {
   ) {
     this.btn = document.createElement("button");
     this.btn.className = "btn";
-    this.btn.textContent = "Edit";
+    this.btn.textContent = t("menu.edit");
     this.btn.addEventListener("click", () => this.toggle());
     host.appendChild(this.btn);
 
@@ -66,6 +67,10 @@ export class EditMenu {
     this.dropdown.style.display = "none";
     this.isOpen = false;
     this.btn.classList.remove("active");
+  }
+
+  relabel(): void {
+    this.btn.textContent = t("menu.edit");
   }
 
   private buildItems(): void {

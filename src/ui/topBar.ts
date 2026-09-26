@@ -6,7 +6,9 @@ import { EditMenu } from "./editMenu";
 import { InsertMenu, type InsertMenuCallbacks } from "./insertMenu";
 import { ViewMenu, type ViewMenuCallbacks } from "./viewMenu";
 import { HelpMenu } from "./helpMenu";
+import { LanguageMenu } from "./languageMenu";
 import { hubOrigin } from "../io/rcamhub";
+import { onLocaleChange, t } from "../i18n";
 
 export interface TopBarCallbacks {
   onUndo: () => void;
@@ -24,9 +26,17 @@ export interface TopBarCallbacks {
 }
 
 export class TopBar {
+  private fileMenu!: FileMenu;
+  private editMenu!: EditMenu;
+  private insertMenu!: InsertMenu;
+  private viewMenu!: ViewMenu;
+  private settingsBtn!: HTMLButtonElement;
+  private helpMenu!: HelpMenu;
   private undoBtn!: HTMLButtonElement;
   private redoBtn!: HTMLButtonElement;
   private nameEl!: HTMLElement;
+  private hubLink!: HTMLAnchorElement;
+  private fullscreenBtn!: HTMLButtonElement;
 
   constructor(
     private host: HTMLElement,
@@ -43,19 +53,19 @@ export class TopBar {
     brand.innerHTML = '<img src="/rapidcam-logo.svg" height="32" alt="RapidCAM">';
     this.host.appendChild(brand);
 
-    new FileMenu(this.host, this.cb.file);
-    new EditMenu(this.host, this.cb.edit);
-    new InsertMenu(this.host, this.cb.insert);
-    new ViewMenu(this.host, this.cb.view);
+    this.fileMenu = new FileMenu(this.host, this.cb.file);
+    this.editMenu = new EditMenu(this.host, this.cb.edit);
+    this.insertMenu = new InsertMenu(this.host, this.cb.insert);
+    this.viewMenu = new ViewMenu(this.host, this.cb.view);
 
     // Machine configuration (post-processor, tool changer, coolant capability,
     // custom program G-code) — the single home, kept out of the per-project
     // settings panel. Sits before Help, which stays last by convention.
-    const settingsBtn = button("Settings", () => this.cb.onSettings());
-    settingsBtn.title = "Machine settings: controller, coolant, custom program G-code";
-    this.host.appendChild(settingsBtn);
+    this.settingsBtn = button(t("common.settings"), () => this.cb.onSettings());
+    this.settingsBtn.title = t("menu.settingsTitle");
+    this.host.appendChild(this.settingsBtn);
 
-    new HelpMenu(this.host);
+    this.helpMenu = new HelpMenu(this.host);
 
     const sep = el("div", "topbar-sep");
     this.host.appendChild(sep);
@@ -63,12 +73,14 @@ export class TopBar {
     // Undo/redo sit to the right of the Help menu.
     this.undoBtn = button("", () => this.cb.onUndo());
     this.undoBtn.innerHTML = ICONS.undo;
-    this.undoBtn.title = "Undo (Ctrl+Z)";
-    this.undoBtn.setAttribute("aria-label", "Undo");
+    this.undoBtn.title = `${t("common.undo")} (Ctrl+Z)`;
+    this.undoBtn.setAttribute("aria-label", t("common.undo"));
+
     this.redoBtn = button("", () => this.cb.onRedo());
     this.redoBtn.innerHTML = ICONS.redo;
-    this.redoBtn.title = "Redo (Ctrl+Y / Ctrl+Shift+Z)";
-    this.redoBtn.setAttribute("aria-label", "Redo");
+    this.redoBtn.title = `${t("common.redo")} (Ctrl+Y / Ctrl+Shift+Z)`;
+    this.redoBtn.setAttribute("aria-label", t("common.redo"));
+
     this.host.appendChild(this.undoBtn);
     this.host.appendChild(this.redoBtn);
 
@@ -79,34 +91,19 @@ export class TopBar {
     const spacer = el("div", "topbar-spacer");
     this.host.appendChild(spacer);
 
-    // A way to the hub, mirroring the "Open the app →" link rcamhub carries in
-    // the other direction. An anchor rather than a button so middle-click and
-    // ctrl-click do what people expect of a link, and a new tab so nobody loses
-    // an unsaved drawing by following it.
-    //
-    // `.hub-link`, not `.btn`: the stylesheet's button rules are all written
-    // `button.btn`, so this anchor matched NONE of them and shipped with the
-    // browser's default link paint — blue and underlined — in a toolbar where
-    // nothing else is either.
-    //
-    // It wears rcamhub's own mark and wordmark rather than a label, because it
-    // is the one control here that leaves the app for somewhere with a brand
-    // of its own. Same reasoning as the site's "Open the app →": you should be
-    // able to see where a door goes before you open it.
-    const hubLink = document.createElement("a");
-    hubLink.className = "hub-link";
-    hubLink.href = hubOrigin();
-    hubLink.target = "_blank";
-    hubLink.rel = "noopener";
-    hubLink.innerHTML = `${HUB_MARK}<span class="hub-link-word">rcam<span class="hub-link-hub">hub</span></span><span class="hub-link-arrow" aria-hidden="true">↗</span>`;
-    hubLink.title = "Browse and publish designs on rcamhub.com";
-    // The arrow is decoration and the mark is aria-hidden, so the name would be
-    // the bare wordmark; say the new tab out loud instead of leaving a screen
-    // reader to discover it.
-    hubLink.setAttribute("aria-label", "rcamhub — opens in a new tab");
-    this.host.appendChild(hubLink);
+    this.hubLink = document.createElement("a");
+    this.hubLink.className = "hub-link";
+    this.hubLink.href = hubOrigin();
+    this.hubLink.target = "_blank";
+    this.hubLink.rel = "noopener";
+    this.hubLink.innerHTML = `${HUB_MARK}<span class="hub-link-word">rcam<span class="hub-link-hub">hub</span></span><span class="hub-link-arrow" aria-hidden="true">↗</span>`;
+    this.hubLink.title = t("topbar.rcamhubTooltip");
+    this.hubLink.setAttribute("aria-label", "rcamhub — opens in a new tab");
+    this.host.appendChild(this.hubLink);
 
-    const fullscreenBtn = button("", () => {
+    new LanguageMenu(this.host);
+
+    this.fullscreenBtn = button("", () => {
       if (!document.fullscreenElement) {
         document.documentElement.requestFullscreen().catch(() => {});
       } else {
@@ -115,19 +112,40 @@ export class TopBar {
         }
       }
     });
-    fullscreenBtn.innerHTML = ICONS.fullscreen;
-    fullscreenBtn.title = "Toggle Fullscreen";
-    fullscreenBtn.setAttribute("aria-label", "Toggle Fullscreen");
+    this.fullscreenBtn.innerHTML = ICONS.fullscreen;
+    this.fullscreenBtn.title = t("common.fullscreen");
+    this.fullscreenBtn.setAttribute("aria-label", t("common.fullscreen"));
 
     const updateFullscreenState = () => {
       const isFull = !!document.fullscreenElement;
-      fullscreenBtn.innerHTML = isFull ? ICONS.exitFullscreen : ICONS.fullscreen;
-      fullscreenBtn.title = isFull ? "Exit Fullscreen" : "Toggle Fullscreen";
-      fullscreenBtn.setAttribute("aria-label", isFull ? "Exit Fullscreen" : "Toggle Fullscreen");
+      this.fullscreenBtn.innerHTML = isFull ? ICONS.exitFullscreen : ICONS.fullscreen;
+      this.fullscreenBtn.title = isFull ? t("common.exitFullscreen") : t("common.fullscreen");
+      this.fullscreenBtn.setAttribute("aria-label", this.fullscreenBtn.title);
     };
 
     document.addEventListener("fullscreenchange", updateFullscreenState);
-    this.host.appendChild(fullscreenBtn);
+    this.host.appendChild(this.fullscreenBtn);
+
+    onLocaleChange(() => this.relabel());
+  }
+
+  private relabel(): void {
+    this.fileMenu.relabel();
+    this.editMenu.relabel();
+    this.insertMenu.relabel();
+    this.viewMenu.relabel();
+    this.settingsBtn.textContent = t("common.settings");
+    this.settingsBtn.title = t("menu.settingsTitle");
+    this.helpMenu.relabel();
+    this.undoBtn.title = `${t("common.undo")} (Ctrl+Z)`;
+    this.undoBtn.setAttribute("aria-label", t("common.undo"));
+    this.redoBtn.title = `${t("common.redo")} (Ctrl+Y / Ctrl+Shift+Z)`;
+    this.redoBtn.setAttribute("aria-label", t("common.redo"));
+    this.hubLink.title = t("topbar.rcamhubTooltip");
+    const isFull = !!document.fullscreenElement;
+    this.fullscreenBtn.title = isFull ? t("common.exitFullscreen") : t("common.fullscreen");
+    this.fullscreenBtn.setAttribute("aria-label", this.fullscreenBtn.title);
+    this.renderName();
   }
 
   /**

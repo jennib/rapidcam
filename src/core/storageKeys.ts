@@ -148,4 +148,9 @@ export const StorageKeys = {
    * "Later" to, so that version never nags again (a newer one still does).
    */
   updateCheck: "rcam:update-check",
+  /**
+   * User interface language preference ("auto" | "en" | "fr" | "zh-CN").
+   * Defaults to "auto" (detected from browser / OS system locale).
+   */
+  locale: "rcam:locale",
 } as const;

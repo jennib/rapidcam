@@ -1,4 +1,5 @@
 import { placeUnder } from "./overlayPlacement";
+import { t } from "../i18n";
 /**
  * Insert menu: one entry per registered parametric generator (see
  * generators/index.ts), each opening that generator's parameter dialog to add
@@ -24,7 +25,7 @@ export class InsertMenu {
   ) {
     this.btn = document.createElement("button");
     this.btn.className = "btn";
-    this.btn.textContent = "Insert";
+    this.btn.textContent = t("menu.insert");
     this.btn.addEventListener("click", () => this.toggle());
     host.appendChild(this.btn);
 
@@ -58,6 +59,10 @@ export class InsertMenu {
     this.dropdown.style.display = "none";
     this.isOpen = false;
     this.btn.classList.remove("active");
+  }
+
+  relabel(): void {
+    this.btn.textContent = t("menu.insert");
   }
 
   private buildItems(): void {

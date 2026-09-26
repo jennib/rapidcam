@@ -6,6 +6,7 @@ import type { ExampleEntry } from "../io/examples";
 import { getExamples } from "../io/examples";
 
 import { placeUnder } from "./overlayPlacement";
+import { t } from "../i18n";
 export interface FileMenuCallbacks {
   onNew: () => void;
   onStartScreen: () => void;
@@ -39,7 +40,7 @@ export class FileMenu {
   ) {
     this.btn = document.createElement("button");
     this.btn.className = "btn";
-    this.btn.textContent = "File";
+    this.btn.textContent = t("menu.file");
     this.btn.addEventListener("click", () => this.toggle());
     host.appendChild(this.btn);
 
@@ -75,9 +76,13 @@ export class FileMenu {
     this.btn.classList.remove("active");
   }
 
+  relabel(): void {
+    this.btn.textContent = t("menu.file");
+  }
+
   private buildItems(): void {
     this.dropdown.innerHTML = "";
-    this.item("New Project", chordCaption("file-new"), () => {
+    this.item(t("menu.newProject"), chordCaption("file-new"), () => {
       this.close();
       this.cb.onNew();
     });
@@ -86,7 +91,7 @@ export class FileMenu {
       this.cb.onStartScreen();
     });
     this.sep();
-    this.item("Open…", chordCaption("file-open"), () => {
+    this.item(t("menu.open"), chordCaption("file-open"), () => {
       this.close();
       this.cb.onOpen();
     });
@@ -98,11 +103,11 @@ export class FileMenu {
     });
     // No ellipsis: after the first save this writes straight through to the open
     // file, and a row ending in `…` promises a dialog it will not show.
-    this.item("Save", chordCaption("file-save"), () => {
+    this.item(t("menu.save"), chordCaption("file-save"), () => {
       this.close();
       this.cb.onSave();
     });
-    this.item("Save As…", chordCaption("file-save-as"), () => {
+    this.item(t("menu.saveAs"), chordCaption("file-save-as"), () => {
       this.close();
       this.cb.onSaveAs();
     });
@@ -114,7 +119,7 @@ export class FileMenu {
       this.close();
       this.cb.onShareLink();
     });
-    this.item("Save to rcamhub…", "", () => {
+    this.item(t("menu.saveToHub"), "", () => {
       this.close();
       this.cb.onSaveToHub();
     });
@@ -124,31 +129,31 @@ export class FileMenu {
       this.cb.onAiAssistant();
     });
     this.sep();
-    this.item("Import SVG", "", () => {
+    this.item(t("menu.importSvg"), "", () => {
       this.close();
       this.cb.onImportSvg();
     });
-    this.item("Import DXF", "", () => {
+    this.item(t("menu.importDxf"), "", () => {
       this.close();
       this.cb.onImportDxf();
     });
-    this.item("Import Image…", "", () => {
+    this.item(t("menu.importImage"), "", () => {
       this.close();
       this.cb.onImportImage();
     });
-    this.item("Import 3D Model (STL)…", "", () => {
+    this.item(t("menu.importStl"), "", () => {
       this.close();
       this.cb.onImportStl();
     });
-    this.item("Export SVG", "", () => {
+    this.item(t("menu.exportSvg"), "", () => {
       this.close();
       this.cb.onExportSvg();
     });
-    this.item("Export DXF", "", () => {
+    this.item(t("menu.exportDxf"), "", () => {
       this.close();
       this.cb.onExportDxf();
     });
-    this.item("Export 3D Mesh (STL)…", "", () => {
+    this.item(t("menu.exportStl"), "", () => {
       this.close();
       this.cb.onExportStl();
     });

@@ -24,8 +24,9 @@ contextBridge.exposeInMainWorld("rcamDesktop", {
   readFile: (path: string): Promise<string> => ipcRenderer.invoke("rcam:read-file", path),
   writeFile: (path: string, text: string): Promise<void> =>
     ipcRenderer.invoke("rcam:write-file", path, text),
-  /** Read-only facts about this install (e.g. the Store build), for the update notice. */
-  appInfo: (): Promise<{ store: boolean }> => ipcRenderer.invoke("rcam:app-info"),
+  /** Read-only facts about this install (e.g. the Store build, host OS locale). */
+  appInfo: (): Promise<{ store: boolean; systemLocale?: string }> =>
+    ipcRenderer.invoke("rcam:app-info"),
   /** The rcamhub sign-in's redirect query, caught by main. Returns an unsubscribe. */
   onOAuthCallback(cb: (search: string) => void): () => void {
     const listener = (_e: IpcRendererEvent, search: string) => cb(String(search));

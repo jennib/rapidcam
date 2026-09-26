@@ -66,6 +66,8 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // Desktop update notice (io/updateCheck.ts): last check + dismissed version.
   // New with the notice; nothing checked for updates before it.
   "updateCheck",
+  // Language / locale preference (i18n): "auto" | "en" | "fr" | "zh-CN".
+  "locale",
 ]);
 
 describe("the migration table covers the registry", () => {

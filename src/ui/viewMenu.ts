@@ -1,5 +1,6 @@
 import { getUiScale, setUiScale, UI_SCALES } from "../core/uiScale";
 import { placeUnder } from "./overlayPlacement";
+import { t } from "../i18n";
 
 /**
  * The ONE name for the preview toggle. The menu row used to be relabelled
@@ -45,7 +46,7 @@ export class ViewMenu {
   ) {
     this.btn = document.createElement("button");
     this.btn.className = "btn";
-    this.btn.textContent = "View";
+    this.btn.textContent = t("menu.view");
     this.btn.addEventListener("click", () => this.toggle());
     host.appendChild(this.btn);
 
@@ -79,6 +80,10 @@ export class ViewMenu {
     this.dropdown.style.display = "none";
     this.isOpen = false;
     this.btn.classList.remove("active");
+  }
+
+  relabel(): void {
+    this.btn.textContent = t("menu.view");
   }
 
   private buildItems(): void {
