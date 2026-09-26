@@ -1,3 +1,4 @@
+import { desktopAppLink, shouldOfferDesktopApp } from "../io/desktopDownload";
 import { registerModal } from "./modal";
 
 export function showAboutDialog(): void {
@@ -46,6 +47,16 @@ export function showAboutDialog(): void {
   container.appendChild(logo);
   container.appendChild(desc);
   container.appendChild(version);
+  if (shouldOfferDesktopApp()) {
+    const desktop = document.createElement("p");
+    desktop.className = "about-desktop";
+    desktop.append(
+      "Also available as a ",
+      desktopAppLink("desktop app"),
+      " for Windows, macOS and Linux.",
+    );
+    container.appendChild(desktop);
+  }
   container.appendChild(bmc);
   backdrop.appendChild(container);
 

@@ -8,6 +8,7 @@ import {
 import { testGsenderConnection } from "../io/gsender";
 import { testNcsenderConnection } from "../io/ncsender";
 import { isWebSerialSupported } from "../io/webserial";
+import { webSerialUnsupportedMessage } from "../io/desktopDownload";
 import { GEDITOR_URL } from "../io/geditor";
 import { toast } from "./toast";
 import { registerModal } from "./modal";
@@ -56,7 +57,7 @@ export function showSenderDialog(onSend: (app: SendTarget) => void): void {
     name: "Direct USB / Web Serial",
     blurb: isWebSerialSupported()
       ? "Connect directly to your GRBL / FluidNC controller via USB to jog, zero, probe, and stream."
-      : "Web Serial is not supported in this browser (use Chrome or Edge for direct USB).",
+      : webSerialUnsupportedMessage(),
     sendLabel: "Open Controller",
     onSend: () => {
       finalApp = "WebSerial";
@@ -142,8 +143,9 @@ export function showSenderDialog(onSend: (app: SendTarget) => void): void {
 
 interface SenderCardOpts {
   name: string;
-  /** One line under the title, for a destination that needs explaining. */
-  blurb?: string;
+  /** One line under the title, for a destination that needs explaining. A node
+   *  when it carries a link (the Web Serial fallback). */
+  blurb?: string | Node;
   /** Address field + Test button. Omit for a destination with no address (GEditor). */
   url?: {
     initial: string;
@@ -168,7 +170,7 @@ function createSenderCard({ name, blurb, url, sendLabel, onSend }: SenderCardOpt
 
   if (blurb) {
     const sub = document.createElement("div");
-    sub.textContent = blurb;
+    sub.append(blurb);
     sub.style.cssText = "font-size:12px;opacity:0.75;";
     card.append(sub);
   }

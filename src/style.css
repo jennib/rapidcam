@@ -3409,6 +3409,24 @@ button.btn.btn-primary:hover:not(:disabled) {
   margin: 0;
   max-width: 340px;
 }
+/* "Also available as a desktop app" (aboutDialog.ts) — offered on the web only. */
+.about-desktop {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: 0;
+}
+
+/* The desktop-app link, wherever it appears (io/desktopDownload.ts): inside the
+   amber Web Serial notice it must still read as a link, not as more warning text. */
+.desktop-app-link {
+  color: var(--accent);
+  text-decoration: underline;
+  font-weight: 600;
+}
+.desktop-app-link:hover {
+  color: var(--text);
+}
+
 .about-version {
   font-size: 11px;
   color: var(--text-dim);
