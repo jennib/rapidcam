@@ -108,6 +108,7 @@
 .ui-tooltip,
 .app-busy,
 .error-notice,
+.update-notice,
 .toast,
 .floating-view-btn {
   zoom: var(--ui-scale);
@@ -2796,6 +2797,44 @@ button.cbtn.solve {
  * is: these carry failure detail, sometimes a whole list, and a message that
  * fades is a message unread.
  */
+/* "RapidCAM x.y.z is available" (ui/updateNotice.ts): news, not a failure, so it
+   sits bottom-RIGHT, clear of .error-notice at bottom-centre, and quieter. */
+.update-notice {
+  position: fixed;
+  right: 16px;
+  /* Clear of the status bar (Grid snap / Object snap sit bottom-right). */
+  bottom: 40px;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+}
+.update-notice-get {
+  color: #fff;
+  background: var(--accent);
+  padding: 4px 12px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 600;
+}
+.update-notice-later {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font: inherit;
+}
+.update-notice-later:hover {
+  color: var(--text);
+}
+
 .error-notice {
   position: fixed;
   bottom: 16px;
@@ -3409,6 +3448,24 @@ button.btn.btn-primary:hover:not(:disabled) {
   margin: 0;
   max-width: 340px;
 }
+/* "Also available as a desktop app" (aboutDialog.ts) — offered on the web only. */
+.about-desktop {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: 0;
+}
+
+/* The desktop-app link, wherever it appears (io/desktopDownload.ts): inside the
+   amber Web Serial notice it must still read as a link, not as more warning text. */
+.desktop-app-link {
+  color: var(--accent);
+  text-decoration: underline;
+  font-weight: 600;
+}
+.desktop-app-link:hover {
+  color: var(--text);
+}
+
 .about-version {
   font-size: 11px;
   color: var(--text-dim);

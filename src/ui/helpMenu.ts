@@ -1,3 +1,4 @@
+import { desktopDownloadUrl, shouldOfferDesktopApp } from "../io/desktopDownload";
 import { showAboutDialog } from "./aboutDialog";
 import { showFeedbackDialog } from "./feedbackDialog";
 import { showHelpDialog } from "./helpDialog";
@@ -81,6 +82,9 @@ export class HelpMenu {
       this.close();
       showAboutDialog();
     });
+    if (shouldOfferDesktopApp()) {
+      this.externalItem("Download the Desktop App", desktopDownloadUrl());
+    }
 
     this.sep();
     this.sectionLabel("File Format");
