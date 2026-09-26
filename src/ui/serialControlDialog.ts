@@ -25,6 +25,7 @@ import {
 import { formatLength } from "../core/units";
 import { toast } from "./toast";
 import { showError } from "./errorNotice";
+import { webSerialUnsupportedMessage } from "../io/desktopDownload";
 import type { CADDocument } from "../model/document";
 
 export interface SerialControlOptions {
@@ -153,8 +154,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     const notice = document.createElement("div");
     notice.style.cssText =
       "padding:10px;background:rgba(255,180,0,0.1);border:1px solid rgba(255,180,0,0.3);border-radius:6px;font-size:12px;color:#ffc107;";
-    notice.textContent =
-      "Web Serial is not supported in this browser. Please use Chrome, Edge, or a WebSerial-enabled browser.";
+    notice.append(webSerialUnsupportedMessage());
     body.appendChild(notice);
     connectBtn.disabled = true;
   }

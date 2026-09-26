@@ -11,6 +11,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **A way to the desktop app from the web.** Help ▸ Download the Desktop App,
+  and a line in About. When a browser can't connect to a machine over USB (no
+  Web Serial, e.g. Safari), the message now also offers the desktop app, which
+  connects from any computer. None of this appears inside the desktop app itself.
+
 ### Changed
 
 - **A tidier start screen once you have projects.** Your recent projects are
