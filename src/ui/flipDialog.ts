@@ -13,6 +13,7 @@ import { defaultPins, defaultFlipSettings, stockBox } from "../cam/flip";
 import type { FlipPreview } from "../view/overlay";
 import type { Vec2 } from "../core/vec2";
 import { registerModal } from "./modal";
+import { onLocaleChange, t } from "../i18n";
 
 export interface FlipDialogParams {
   doc: CADDocument;
@@ -24,14 +25,14 @@ export interface FlipDialogParams {
   onDone: () => void;
 }
 
-function row(label: string, control: HTMLElement): HTMLElement {
+function row(label: string, control: HTMLElement): { el: HTMLElement; labelEl: HTMLElement } {
   const r = document.createElement("label");
   r.style.cssText =
     "display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;font-size:13px;color:var(--text);";
   const l = document.createElement("span");
   l.textContent = label;
   r.append(l, control);
-  return r;
+  return { el: r, labelEl: l };
 }
 
 function numberInput(value: number): HTMLInputElement {
@@ -84,7 +85,7 @@ export function openFlipDialog(params: FlipDialogParams): void {
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
   const h = document.createElement("h3");
-  h.textContent = "Two-sided machining (Flip)";
+  h.textContent = t("flip.title");
   hdr.appendChild(h);
   dialog.appendChild(hdr);
 
@@ -99,15 +100,15 @@ export function openFlipDialog(params: FlipDialogParams): void {
 
   const axisSel = select<"h" | "v">(
     [
-      ["h", "Left ↔ right (mirror horizontally)"],
-      ["v", "Near ↔ far (mirror vertically)"],
+      ["h", t("flip.dirHorizontal")],
+      ["v", t("flip.dirVertical")],
     ],
     base.axis,
   );
   const regSel = select<"pins" | "none">(
     [
-      ["pins", "Dowel pins"],
-      ["none", "None (fence / corner)"],
+      ["pins", t("flip.regPins")],
+      ["none", t("flip.regNone")],
     ],
     base.registration,
   );
@@ -116,24 +117,25 @@ export function openFlipDialog(params: FlipDialogParams): void {
   const insetIn = numberInput(inset);
 
   const pinRows = document.createElement("div");
-  const diaRow = row("Pin diameter (mm)", diaIn);
-  const depthRow = row("Pin depth into spoilboard (mm)", depthIn);
-  const insetRow = row("Pin inset from edge (mm)", insetIn);
-  pinRows.append(diaRow, depthRow, insetRow);
+  const diaRow = row(t("flip.pinDiameter", { unit: doc.displayUnit }), diaIn);
+  const depthRow = row(t("flip.pinDepth", { unit: doc.displayUnit }), depthIn);
+  const insetRow = row(t("flip.pinInset", { unit: doc.displayUnit }), insetIn);
+  pinRows.append(diaRow.el, depthRow.el, insetRow.el);
+
+  const enableRow = row(t("flip.enable"), enableChk);
+  const axisRow = row(t("flip.direction"), axisSel);
+  const regRow = row(t("flip.registration"), regSel);
 
   body.append(
-    row("Enable two-sided", enableChk),
-    row("Flip direction", axisSel),
-    row("Registration", regSel),
+    enableRow.el,
+    axisRow.el,
+    regRow.el,
     pinRows,
   );
 
   const note = document.createElement("div");
   note.style.cssText = "margin-top:10px;font-size:12px;color:var(--text-dim);line-height:1.5;";
-  note.innerHTML =
-    "Assign each toolpath a <b>Top</b> or <b>Bottom</b> face in its own dialog. " +
-    "“Generate G-code” then produces a <b>side A</b> program (top ops + pin holes) and a " +
-    "mirrored <b>side B</b> program. Stock thickness must be accurate.";
+  note.innerHTML = t("flip.note");
   body.appendChild(note);
 
   const warn = document.createElement("div");
@@ -145,10 +147,10 @@ export function openFlipDialog(params: FlipDialogParams): void {
   ftr.className = "tp-dialog-footer";
   const cancelBtn = document.createElement("button");
   cancelBtn.className = "btn";
-  cancelBtn.textContent = "Cancel";
+  cancelBtn.textContent = t("common.cancel");
   const saveBtn = document.createElement("button");
   saveBtn.className = "btn tp-apply-btn";
-  saveBtn.textContent = "Save";
+  saveBtn.textContent = t("common.save");
   ftr.append(cancelBtn, saveBtn);
   dialog.appendChild(ftr);
 
@@ -181,9 +183,9 @@ export function openFlipDialog(params: FlipDialogParams): void {
     enabled = enableChk.checked;
     const showPins = enabled && regSel.value === "pins";
     pinRows.style.display = enabled ? "" : "none";
-    diaRow.style.display = showPins ? "" : "none";
-    depthRow.style.display = showPins ? "" : "none";
-    insetRow.style.display = showPins ? "" : "none";
+    diaRow.el.style.display = showPins ? "" : "none";
+    depthRow.el.style.display = showPins ? "" : "none";
+    insetRow.el.style.display = showPins ? "" : "none";
     axisSel.disabled = !enabled;
     regSel.disabled = !enabled;
     if (!enabled) {
@@ -193,8 +195,27 @@ export function openFlipDialog(params: FlipDialogParams): void {
     }
     const w = working();
     onPreview({ axis: axisLine(w.axis), pins: w.pins });
-    warn.textContent = w.registration === "pins" && w.pins.length === 0 ? "No pins placed." : "";
+    warn.textContent = w.registration === "pins" && w.pins.length === 0 ? t("flip.noPins") : "";
   };
+
+  const relabel = () => {
+    h.textContent = t("flip.title");
+    enableRow.labelEl.textContent = t("flip.enable");
+    axisRow.labelEl.textContent = t("flip.direction");
+    if (axisSel.options[0]) axisSel.options[0].textContent = t("flip.dirHorizontal");
+    if (axisSel.options[1]) axisSel.options[1].textContent = t("flip.dirVertical");
+    regRow.labelEl.textContent = t("flip.registration");
+    if (regSel.options[0]) regSel.options[0].textContent = t("flip.regPins");
+    if (regSel.options[1]) regSel.options[1].textContent = t("flip.regNone");
+    diaRow.labelEl.textContent = t("flip.pinDiameter", { unit: doc.displayUnit });
+    depthRow.labelEl.textContent = t("flip.pinDepth", { unit: doc.displayUnit });
+    insetRow.labelEl.textContent = t("flip.pinInset", { unit: doc.displayUnit });
+    note.innerHTML = t("flip.note");
+    cancelBtn.textContent = t("common.cancel");
+    saveBtn.textContent = t("common.save");
+    update();
+  };
+  const unsubLocale = onLocaleChange(() => relabel());
 
   for (const el of [axisSel, regSel, diaIn, depthIn, insetIn]) el.addEventListener("input", update);
   enableChk.addEventListener("change", update);
@@ -203,6 +224,7 @@ export function openFlipDialog(params: FlipDialogParams): void {
   const finish = (): void => {
     if (settled) return;
     settled = true;
+    unsubLocale();
     onPreview(null);
     dispose();
     backdrop.remove();

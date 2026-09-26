@@ -16,7 +16,11 @@ import { LanguageMenu } from "../src/ui/languageMenu";
 import { ToolManager, type Tool, type ToolContext } from "../src/tools/tool";
 import { ToolPalette } from "../src/ui/toolPalette";
 import { DesignTreePanel } from "../src/ui/designTree";
-import { CADDocument } from "../src/model/document";
+import { CADDocument, getMachineKindLabel } from "../src/model/document";
+import { getToolTypeLabel } from "../src/cam/types";
+import { openFlipDialog } from "../src/ui/flipDialog";
+import { openToolLibraryDialog } from "../src/ui/toolLibraryDialog";
+import { ViewMenu } from "../src/ui/viewMenu";
 import { mountCamBar } from "./support/camBar";
 import { FileMenu } from "../src/ui/fileMenu";
 import { command, labelFor } from "../src/shell/commands";
@@ -547,5 +551,151 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     expect(fbModal.querySelector(".feedback-title")?.textContent).toBe("发送反馈");
     expect(fbModal.textContent).toContain("反馈类型");
     (fbModal.querySelector(".about-close") as HTMLButtonElement).click();
+  });
+
+  it("translates machine kind labels across locales", () => {
+    setLocaleSetting("en");
+    expect(getMachineKindLabel("mill")).toBe("CNC Mill / Router");
+    expect(getMachineKindLabel("mill-rotary")).toBe("CNC Mill — Rotary / 4th axis");
+    expect(getMachineKindLabel("laser")).toBe("Laser");
+    expect(getMachineKindLabel("laser-rotary")).toBe("Laser — Rotary (cylinder)");
+
+    setLocaleSetting("fr");
+    expect(getMachineKindLabel("mill")).toBe("Fraiseuse CNC");
+    expect(getMachineKindLabel("mill-rotary")).toBe("Fraiseuse CNC — Axe rotatif / 4e axe");
+    expect(getMachineKindLabel("laser")).toBe("Laser");
+    expect(getMachineKindLabel("laser-rotary")).toBe("Laser — Rotatif (cylindre)");
+
+    setLocaleSetting("zh-CN");
+    expect(getMachineKindLabel("mill")).toBe("CNC 雕刻机 / 铣床");
+    expect(getMachineKindLabel("mill-rotary")).toBe("CNC 铣床 — 旋转 / 第四轴");
+    expect(getMachineKindLabel("laser")).toBe("激光机");
+    expect(getMachineKindLabel("laser-rotary")).toBe("激光 — 旋转轴（圆柱体）");
+  });
+
+  it("translates tool type labels across locales", () => {
+    setLocaleSetting("en");
+    expect(getToolTypeLabel("end-mill")).toBe("End Mill");
+    expect(getToolTypeLabel("ball-nose")).toBe("Ball Nose");
+    expect(getToolTypeLabel("v-bit")).toBe("V-Bit");
+    expect(getToolTypeLabel("drill")).toBe("Drill");
+    expect(getToolTypeLabel("tapered-ball-nose")).toBe("Tapered Ball Nose");
+
+    setLocaleSetting("fr");
+    expect(getToolTypeLabel("end-mill")).toBe("Fraise droite");
+    expect(getToolTypeLabel("ball-nose")).toBe("Fraise hémisphérique");
+    expect(getToolTypeLabel("v-bit")).toBe("Fraise en V");
+    expect(getToolTypeLabel("drill")).toBe("Foret");
+    expect(getToolTypeLabel("tapered-ball-nose")).toBe("Fraise conique à bout hémisphérique");
+
+    setLocaleSetting("zh-CN");
+    expect(getToolTypeLabel("end-mill")).toBe("平底铣刀");
+    expect(getToolTypeLabel("ball-nose")).toBe("球头铣刀");
+    expect(getToolTypeLabel("v-bit")).toBe("V 型雕刻刀");
+    expect(getToolTypeLabel("drill")).toBe("钻头");
+    expect(getToolTypeLabel("tapered-ball-nose")).toBe("锥度球头刀");
+  });
+
+  it("translates ViewMenu UI scale options across locales", () => {
+    setLocaleSetting("zh-CN");
+    const host = document.createElement("div");
+    const vm = new ViewMenu(host, {
+      onFit: () => {},
+      onZoomSelection: () => {},
+      hasSelection: () => true,
+      onToggle3D: () => {},
+      is3DVisible: () => false,
+      onToggleDimensions: () => {},
+      areDimensionsVisible: () => false,
+      onToggleToolpaths: () => {},
+      areToolpathsVisible: () => false,
+      onToggleSwath: () => {},
+      isSwathVisible: () => false,
+      onToggleRotaryWrap: () => {},
+      isRotaryWrapVisible: () => false,
+      isRotaryDoc: () => false,
+    });
+
+    const btn = host.querySelector("button") as HTMLButtonElement;
+    btn.click();
+    const dropdown = document.querySelector(".fmenu-dropdown") as HTMLElement;
+    expect(dropdown.textContent).toContain("界面大小");
+    expect(dropdown.textContent).toContain("正常");
+    expect(dropdown.textContent).toContain("大");
+    expect(dropdown.textContent).toContain("更大");
+
+    setLocaleSetting("en");
+    vm.relabel();
+    expect(dropdown.textContent).toContain("Interface Size");
+    expect(dropdown.textContent).toContain("Normal");
+    expect(dropdown.textContent).toContain("Large");
+    expect(dropdown.textContent).toContain("Larger");
+
+    vm.close();
+  });
+
+  it("translates flipDialog across locales reactively", () => {
+    setLocaleSetting("en");
+    const doc = new CADDocument({ width: 200, height: 200 }, "mm");
+    openFlipDialog({
+      doc,
+      onPreview: () => {},
+      onDone: () => {},
+    });
+
+    const backdrop = document.querySelector(".tp-backdrop") as HTMLElement;
+    expect(backdrop).not.toBeNull();
+    const h3 = backdrop.querySelector("h3") as HTMLElement;
+    expect(h3.textContent).toBe("Two-sided machining (Flip)");
+    expect(backdrop.textContent).toContain("Enable two-sided");
+    expect(backdrop.textContent).toContain("Flip direction");
+    expect(backdrop.textContent).toContain("Left ↔ right (mirror horizontally)");
+
+    // Reactive update on locale change
+    setLocaleSetting("zh-CN");
+    expect(h3.textContent).toBe("双面加工（翻转）");
+    expect(backdrop.textContent).toContain("启用双面加工");
+    expect(backdrop.textContent).toContain("翻转方向");
+    expect(backdrop.textContent).toContain("左 ↔ 右（水平镜像）");
+    expect(backdrop.textContent).toContain("定位销");
+    expect(backdrop.textContent).toContain("无（靠山 / 边角）");
+
+    // Close dialog
+    const cancelBtn = backdrop.querySelectorAll(".tp-dialog-footer button")[0] as HTMLButtonElement;
+    cancelBtn.click();
+    expect(document.querySelector(".tp-backdrop")).toBeNull();
+  });
+
+  it("translates toolLibraryDialog across locales reactively", () => {
+    setLocaleSetting("zh-CN");
+    openToolLibraryDialog("mm");
+
+    const backdrop = document.getElementById("tlib-backdrop") as HTMLElement;
+    expect(backdrop).not.toBeNull();
+    const h3 = backdrop.querySelector(".tp-dialog-header h3") as HTMLElement;
+    expect(h3.textContent).toBe("刀具库管理器");
+
+    const searchInput = backdrop.querySelector(".tlib-search-input") as HTMLInputElement;
+    expect(searchInput.placeholder).toBe("过滤刀具...");
+
+    const newBtn = backdrop.querySelector(".cam-add-btn") as HTMLButtonElement;
+    expect(newBtn.textContent).toBe("+ 新建刀具");
+
+    // Reactive update to French
+    setLocaleSetting("fr");
+    expect(h3.textContent).toBe("Gestionnaire de bibliothèque d'outils");
+    expect(searchInput.placeholder).toBe("Filtrer les outils...");
+    expect(newBtn.textContent).toBe("+ Nouvel outil");
+
+    // Reactive update to English
+    setLocaleSetting("en");
+    expect(h3.textContent).toBe("Tool Library Manager");
+    expect(searchInput.placeholder).toBe("Filter tools...");
+    expect(newBtn.textContent).toBe("+ New Tool");
+
+    // Close dialog
+    const closeBtn = backdrop.querySelector(".tp-dialog-close") as HTMLButtonElement;
+    closeBtn.click();
+    expect(document.getElementById("tlib-backdrop")).toBeNull();
   });
 });

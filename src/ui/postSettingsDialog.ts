@@ -23,6 +23,7 @@ import {
   isLaser,
   isRotary,
   MACHINE_KINDS,
+  getMachineKindLabel,
   type MachineKind,
   type RotarySettings,
 } from "../model/document";
@@ -85,10 +86,10 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   // G-code generator runs and which toolpath fields the CAM dialog shows.
   const kindSelect = document.createElement("select");
   kindSelect.className = "unit post-settings-select";
-  for (const [v, l] of MACHINE_KINDS) {
+  for (const [v] of MACHINE_KINDS) {
     const o = document.createElement("option");
     o.value = v;
-    o.textContent = l;
+    o.textContent = getMachineKindLabel(v);
     kindSelect.appendChild(o);
   }
   kindSelect.value = doc.machineKind;

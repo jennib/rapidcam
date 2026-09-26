@@ -2,6 +2,7 @@
 
 import type { Unit } from "../core/units";
 import { dist, mid, type Vec2 } from "../core/vec2";
+import { t } from "../i18n";
 
 // --- origin types ------------------------------------------------------------
 
@@ -52,6 +53,22 @@ export const MACHINE_KINDS: readonly (readonly [MachineKind, string])[] = [
   ["laser", "Laser"],
   ["laser-rotary", "Laser — Rotary (cylinder)"],
 ] as const;
+
+export function getMachineKindLabel(kind: MachineKind): string {
+  const map: Record<MachineKind, string> = {
+    mill: "machineKinds.mill",
+    "mill-rotary": "machineKinds.millRotary",
+    laser: "machineKinds.laser",
+    "laser-rotary": "machineKinds.laserRotary",
+  };
+  const key = map[kind];
+  if (key) {
+    const res = t(key);
+    if (res && res !== key) return res;
+  }
+  const match = MACHINE_KINDS.find(([k]) => k === kind);
+  return match ? match[1] : kind;
+}
 
 export interface OriginDef {
   x: OriginX;

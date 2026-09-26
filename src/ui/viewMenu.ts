@@ -84,6 +84,7 @@ export class ViewMenu {
 
   relabel(): void {
     this.btn.textContent = t("menu.view");
+    if (this.isOpen) this.buildItems();
   }
 
   private buildItems(): void {
@@ -142,7 +143,9 @@ export class ViewMenu {
     this.heading(t("menu.interfaceSize"));
     const current = getUiScale();
     for (const opt of UI_SCALES) {
-      this.item(`${opt.id === current ? "✓ " : "   "}${opt.label}`, opt.percent, () => {
+      const trans = t(`uiScale.${opt.id}`);
+      const label = trans && trans !== `uiScale.${opt.id}` ? trans : opt.label;
+      this.item(`${opt.id === current ? "✓ " : "   "}${label}`, opt.percent, () => {
         this.close();
         setUiScale(opt.id);
         // Rebuild so the tick lands on the new row. The menu is closed by now,

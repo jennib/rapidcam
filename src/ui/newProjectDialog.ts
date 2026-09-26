@@ -3,6 +3,7 @@ import {
   isLaser,
   isRotary,
   MACHINE_KINDS,
+  getMachineKindLabel,
   type MachineKind,
   type OriginDef,
   type OriginX,
@@ -322,7 +323,7 @@ export function openNewProjectDialog(
 
   // -- machine --
   const macSec = sec("Machine");
-  const mkSel = sel(MACHINE_KINDS);
+  const mkSel = sel(MACHINE_KINDS.map(([k]) => [k, getMachineKindLabel(k)]));
   mkSel.value = initial.machineKind ?? lastMachineKind ?? defaults.machineKind ?? "mill";
   macSec.appendChild(row("Machine type", mkSel));
   // Machine TYPE stays: head x stock is a property of the design (laser ops do

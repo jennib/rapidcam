@@ -5,13 +5,14 @@ import {
   removeTool,
   saveLibrary,
 } from "../cam/toolLibrary";
-import { TOOL_TYPE_LABELS, type ToolDef, type ToolType } from "../cam/types";
+import { TOOL_TYPE_LABELS, getToolTypeLabel, type ToolDef, type ToolType } from "../cam/types";
 import { StorageKeys } from "../core/storageKeys";
 import { formatFeed, formatLength, formatNativeLength, toMM, type Unit } from "../core/units";
 import { parseFusionTools } from "../io/fusionToolsImport";
 import { confirmDialog, registerModal } from "./modal";
 import { buildToolDiagram } from "./toolDiagram";
 import { openToolImportDialog } from "./toolImportDialog";
+import { onLocaleChange, t } from "../i18n";
 
 export function openToolLibraryDialog(unit: Unit): void {
   document.getElementById("tlib-backdrop")?.remove();
@@ -126,7 +127,7 @@ export function openToolLibraryDialog(unit: Unit): void {
   hdr.style.cursor = "move";
   hdr.style.userSelect = "none";
   const titleEl = document.createElement("h3");
-  titleEl.textContent = "Tool Library Manager";
+  titleEl.textContent = t("toolLibrary.title");
   titleEl.style.userSelect = "none";
   hdr.appendChild(titleEl);
   const closeBtn = document.createElement("button");
@@ -169,7 +170,7 @@ export function openToolLibraryDialog(unit: Unit): void {
   // Resize from the bottom-right corner.
   const resizeHandle = document.createElement("div");
   resizeHandle.className = "tlib-resize-handle";
-  resizeHandle.title = "Resize";
+  resizeHandle.title = t("common.resize");
   resizeHandle.style.cssText =
     "position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;" +
     "z-index:2;border-right:2px solid var(--text-dim);border-bottom:2px solid var(--text-dim);" +
@@ -270,7 +271,7 @@ export function openToolLibraryDialog(unit: Unit): void {
 
   const searchInp = document.createElement("input");
   searchInp.type = "text";
-  searchInp.placeholder = "Filter tools...";
+  searchInp.placeholder = t("toolLibrary.filterPlaceholder");
   searchInp.className = "tp-input tlib-search-input";
   searchInp.style.width = "100%";
   searchInp.style.boxSizing = "border-box";
@@ -326,7 +327,7 @@ export function openToolLibraryDialog(unit: Unit): void {
   const addBtn = document.createElement("button");
   addBtn.className = "cam-add-btn";
   addBtn.style.flex = "1 1 auto";
-  addBtn.textContent = "+ New Tool";
+  addBtn.textContent = t("toolLibrary.newTool");
   addBtn.addEventListener("click", addNewTool);
   sidebarFooter.appendChild(addBtn);
 
@@ -334,8 +335,8 @@ export function openToolLibraryDialog(unit: Unit): void {
   importBtn.className = "btn";
   importBtn.style.padding = "6px 10px";
   importBtn.style.fontSize = "12px";
-  importBtn.title = "Import Fusion 360 Tool Library (.tools, .json)";
-  importBtn.textContent = "Import...";
+  importBtn.title = t("toolLibrary.importTip");
+  importBtn.textContent = t("toolLibrary.import");
 
   const fileInput = document.createElement("input");
   fileInput.type = "file";
@@ -404,7 +405,7 @@ export function openToolLibraryDialog(unit: Unit): void {
       empty.style.fontSize = "12px";
       empty.style.fontStyle = "italic";
       empty.style.textAlign = "center";
-      empty.textContent = "Library is empty";
+      empty.textContent = t("toolLibrary.emptyLibrary");
       listEl.appendChild(empty);
       return;
     }
@@ -412,7 +413,10 @@ export function openToolLibraryDialog(unit: Unit): void {
     const filteredTools = filterText
       ? tools.filter((t) => {
           const nameMatch = t.name.toLowerCase().includes(filterText);
-          const typeMatch = t.toolType.toLowerCase().includes(filterText);
+          const typeMatch =
+            t.toolType.toLowerCase().includes(filterText) ||
+            getToolTypeLabel(t.toolType).toLowerCase().includes(filterText) ||
+            TOOL_TYPE_LABELS[t.toolType].toLowerCase().includes(filterText);
           const numMatch = t.number !== undefined && String(t.number) === filterText;
           const diamMatch = formatLength(t.diameter, tu(t)).toLowerCase().includes(filterText);
           return nameMatch || typeMatch || numMatch || diamMatch;
@@ -426,13 +430,13 @@ export function openToolLibraryDialog(unit: Unit): void {
       empty.style.fontSize = "12px";
       empty.style.fontStyle = "italic";
       empty.style.textAlign = "center";
-      empty.textContent = "No matching tools";
+      empty.textContent = t("toolLibrary.noMatch");
       listEl.appendChild(empty);
       return;
     }
 
     const dupes = new Set(duplicateToolNumbers(tools));
-    for (const t of filteredTools) {
+    for (const tDef of filteredTools) {
       const item = document.createElement("div");
       item.className = "tlib-list-item";
       item.style.padding = "8px 12px";
@@ -443,7 +447,7 @@ export function openToolLibraryDialog(unit: Unit): void {
       item.style.flexDirection = "column";
       item.style.gap = "2px";
 
-      if (t.id === selectedId) {
+      if (tDef.id === selectedId) {
         item.style.background = "var(--accent-dim)";
         item.style.color = "#fff";
       } else {
@@ -455,8 +459,8 @@ export function openToolLibraryDialog(unit: Unit): void {
         });
         item.addEventListener("click", () => {
           saveCurrentEdit();
-          selectedId = t.id;
-          currentEdit = JSON.parse(JSON.stringify(t));
+          selectedId = tDef.id;
+          currentEdit = JSON.parse(JSON.stringify(tDef));
           render();
         });
       }
@@ -469,34 +473,34 @@ export function openToolLibraryDialog(unit: Unit): void {
       const numSpan = document.createElement("span");
       numSpan.dataset.testid = "tlib-list-number";
       numSpan.style.cssText = "flex:0 0 auto;font-weight:600;font-variant-numeric:tabular-nums;";
-      const shared = typeof t.number === "number" && dupes.has(t.number);
-      if (typeof t.number === "number") {
-        numSpan.textContent = `T${t.number}`;
-        if (shared && t.id !== selectedId) numSpan.style.color = "var(--warn)";
+      const shared = typeof tDef.number === "number" && dupes.has(tDef.number);
+      if (typeof tDef.number === "number") {
+        numSpan.textContent = `T${tDef.number}`;
+        if (shared && tDef.id !== selectedId) numSpan.style.color = "var(--warn)";
       } else {
         numSpan.textContent = "T–";
         numSpan.style.opacity = "0.5";
       }
       numSpan.title = shared
-        ? `Tool number ${t.number} is used by more than one tool`
-        : typeof t.number === "number"
-          ? `Loads as tool number ${t.number}`
-          : "No tool number set";
+        ? t("toolLibrary.tipDuplicate", { num: tDef.number ?? "" })
+        : typeof tDef.number === "number"
+          ? t("toolLibrary.tipLoadsAs", { num: tDef.number })
+          : t("toolLibrary.tipNoNumber");
       nameRow.appendChild(numSpan);
 
       const nameSpan = document.createElement("span");
       nameSpan.style.fontWeight = "600";
       nameSpan.style.flex = "1";
-      nameSpan.textContent = t.name;
+      nameSpan.textContent = tDef.name;
       nameRow.appendChild(nameSpan);
 
       if (shared) {
         const warn = document.createElement("span");
         warn.dataset.testid = "tlib-list-dupe";
-        warn.textContent = "duplicate";
+        warn.textContent = t("toolLibrary.duplicateBadge");
         warn.style.cssText = "flex:0 0 auto;";
-        if (t.id !== selectedId) warn.style.color = "var(--warn)";
-        warn.title = `Tool number ${t.number} is used by more than one tool`;
+        if (tDef.id !== selectedId) warn.style.color = "var(--warn)";
+        warn.title = t("toolLibrary.tipDuplicate", { num: tDef.number ?? "" });
         nameRow.appendChild(warn);
       }
       item.appendChild(nameRow);
@@ -504,7 +508,7 @@ export function openToolLibraryDialog(unit: Unit): void {
       const descSpan = document.createElement("div");
       descSpan.style.fontSize = "11px";
       descSpan.style.opacity = "0.8";
-      descSpan.textContent = `⌀${formatNativeLength(t.diameter, tu(t))} ${TOOL_TYPE_LABELS[t.toolType]}`;
+      descSpan.textContent = `⌀${formatNativeLength(tDef.diameter, tu(tDef))} ${getToolTypeLabel(tDef.toolType)}`;
       item.appendChild(descSpan);
 
       listEl.appendChild(item);
@@ -517,13 +521,13 @@ export function openToolLibraryDialog(unit: Unit): void {
       const empty = document.createElement("div");
       empty.style.color = "var(--text-dim)";
       empty.style.fontStyle = "italic";
-      empty.textContent = "Select a tool to edit.";
+      empty.textContent = t("toolLibrary.selectTool");
       editorWrap.appendChild(empty);
       return;
     }
 
-    const t = currentEdit;
-    const tuVal = tu(t);
+    const tDef = currentEdit;
+    const tuVal = tu(tDef);
 
     // Header actions
     const headerRow = document.createElement("div");
@@ -533,17 +537,17 @@ export function openToolLibraryDialog(unit: Unit): void {
 
     const delBtn = document.createElement("button");
     delBtn.className = "btn";
-    delBtn.textContent = "Delete Tool";
+    delBtn.textContent = t("toolLibrary.deleteTool");
     delBtn.style.color = "var(--danger)";
     delBtn.addEventListener("click", async () => {
       const ok = await confirmDialog({
-        title: "Delete tool?",
-        message: `Delete "${t.name}" from the tool library?`,
-        confirmLabel: "Delete",
+        title: t("toolLibrary.deleteConfirmTitle"),
+        message: t("toolLibrary.deleteConfirmMessage", { name: tDef.name }),
+        confirmLabel: t("common.delete"),
         danger: true,
       });
       if (ok) {
-        removeTool(t.id);
+        removeTool(tDef.id);
         tools = loadLibrary();
         selectedId = tools.length > 0 ? tools[0].id : null;
         currentEdit = selectedId ? JSON.parse(JSON.stringify(tools[0])) : null;
@@ -567,12 +571,12 @@ export function openToolLibraryDialog(unit: Unit): void {
     const nameInp = document.createElement("input");
     nameInp.type = "text";
     nameInp.className = "dim";
-    nameInp.value = t.name;
+    nameInp.value = tDef.name;
     nameInp.addEventListener("input", () => {
-      t.name = nameInp.value;
+      tDef.name = nameInp.value;
       renderList();
     });
-    editorWrap.appendChild(makeField("Name", nameInp));
+    editorWrap.appendChild(makeField(t("toolLibrary.name"), nameInp));
 
     // Tool number. Its own input rather than `numField` below, because that one
     // cannot express "no number": it writes only on a finite parse, so clearing
@@ -583,42 +587,37 @@ export function openToolLibraryDialog(unit: Unit): void {
     numInp.min = "1";
     numInp.step = "1";
     numInp.dataset.testid = "tlib-number";
-    numInp.placeholder = "unassigned";
-    numInp.value = typeof t.number === "number" ? String(t.number) : "";
-    numInp.title =
-      "The T-word posted for this tool. Indexes the controller's tool table " +
-      "(length/diameter offsets), and on an ATC machine the pocket too. " +
-      "Loading this tool into an operation seeds that operation's Tool #, " +
-      "which you can still override there.";
+    numInp.placeholder = t("toolLibrary.unassigned");
+    numInp.value = typeof tDef.number === "number" ? String(tDef.number) : "";
+    numInp.title = t("toolLibrary.toolNumberTip");
     const commitNumber = () => {
       const raw = numInp.value.trim();
       const v = raw === "" ? undefined : Math.round(parseFloat(raw));
-      t.number = v !== undefined && Number.isFinite(v) && v >= 1 ? v : undefined;
+      tDef.number = v !== undefined && Number.isFinite(v) && v >= 1 ? v : undefined;
       // Write through before re-rendering: the sidebar reads `tools`, not the
       // edit copy, so a badge or a duplicate flag would otherwise lag a click.
       saveCurrentEdit();
       render();
     };
     numInp.addEventListener("change", commitNumber);
-    editorWrap.appendChild(makeField("Tool # (T)", numInp));
+    editorWrap.appendChild(makeField(t("toolLibrary.toolNumber"), numInp));
 
     // Sharing a number is the one library mistake that reaches the machine: the
     // post emits a tool change only where the number CHANGES, so the program
     // runs one cutter's pass with the other one fitted, and nothing stops it.
     // Say which tools, not just that something is wrong.
-    if (typeof t.number === "number") {
-      const clashing = tools.filter((o) => o.id !== t.id && o.number === t.number);
+    if (typeof tDef.number === "number") {
+      const clashing = tools.filter((o) => o.id !== tDef.id && o.number === tDef.number);
       if (clashing.length > 0) {
         const warn = document.createElement("div");
         warn.dataset.testid = "tlib-number-warning";
         // The shared in-dialog warning block (see style.css) — amber, not the
         // linter's red: nothing is cut yet, so here it is still a rename.
         warn.className = "tlib-number-warning";
-        warn.textContent =
-          `Tool number ${t.number} is also used by ` +
-          `${clashing.map((o) => `"${o.name}"`).join(", ")}. ` +
-          `A program only pauses for a tool change where the number changes, so two ` +
-          `cutters sharing one can run straight into each other. Give each its own number.`;
+        warn.textContent = t("toolLibrary.toolNumberClash", {
+          num: tDef.number,
+          names: clashing.map((o) => `"${o.name}"`).join(", "),
+        });
         editorWrap.appendChild(warn);
       }
     }
@@ -626,18 +625,18 @@ export function openToolLibraryDialog(unit: Unit): void {
     // Type
     const typeSel = document.createElement("select");
     typeSel.className = "unit";
-    for (const [v, l] of Object.entries(TOOL_TYPE_LABELS) as [ToolType, string][]) {
+    for (const [v] of Object.entries(TOOL_TYPE_LABELS) as [ToolType, string][]) {
       const o = document.createElement("option");
       o.value = v;
-      o.textContent = l;
+      o.textContent = getToolTypeLabel(v);
       typeSel.appendChild(o);
     }
-    typeSel.value = t.toolType;
+    typeSel.value = tDef.toolType;
     typeSel.addEventListener("change", () => {
-      t.toolType = typeSel.value as ToolType;
+      tDef.toolType = typeSel.value as ToolType;
       render();
     });
-    editorWrap.appendChild(makeField("Tool Type", typeSel));
+    editorWrap.appendChild(makeField(t("toolLibrary.toolType"), typeSel));
 
     // Native unit: how this tool is entered/displayed. Switching converts the
     // shown numbers (the stored mm values never change — a 6.35mm bit is a 0.25" bit).
@@ -646,16 +645,16 @@ export function openToolLibraryDialog(unit: Unit): void {
     for (const u of ["mm", "in"] as Unit[]) {
       const o = document.createElement("option");
       o.value = u;
-      o.textContent = u === "in" ? "Imperial (in)" : "Metric (mm)";
+      o.textContent = u === "in" ? t("toolLibrary.unitImperial") : t("toolLibrary.unitMetric");
       unitSel.appendChild(o);
     }
     unitSel.value = tuVal;
     unitSel.addEventListener("change", () => {
-      t.unit = unitSel.value as Unit;
+      tDef.unit = unitSel.value as Unit;
       saveCurrentEdit();
       render();
     });
-    editorWrap.appendChild(makeField("Units", unitSel));
+    editorWrap.appendChild(makeField(t("toolLibrary.units"), unitSel));
 
     // Labelled diagram of the current tool. Rebuilt on type change (full
     // re-render) and redrawn live as the geometry fields are typed.
@@ -665,10 +664,10 @@ export function openToolLibraryDialog(unit: Unit): void {
       "background:var(--panel-2);border:1px solid var(--border);border-radius:6px;" +
       "padding:6px 8px 4px;display:flex;flex-direction:column;align-items:center";
     const caption = document.createElement("div");
-    caption.textContent = "Angle to scale · diameters labelled, not to scale";
+    caption.textContent = t("toolLibrary.diagramCaption");
     caption.style.cssText = "font-size:10px;color:var(--text-dim);margin-top:2px;text-align:center";
     const redrawDiagram = () => {
-      diagramBox.replaceChildren(buildToolDiagram(t), caption);
+      diagramBox.replaceChildren(buildToolDiagram(tDef), caption);
     };
     editorWrap.appendChild(diagramBox);
 
@@ -713,10 +712,10 @@ export function openToolLibraryDialog(unit: Unit): void {
 
     editorWrap.appendChild(
       numField(
-        `Diameter (${tuVal})`,
-        () => t.diameter,
+        t("toolLibrary.diameter", { unit: tuVal }),
+        () => tDef.diameter,
         (v) => {
-          t.diameter = v;
+          tDef.diameter = v;
           renderList();
         },
         true,
@@ -724,36 +723,36 @@ export function openToolLibraryDialog(unit: Unit): void {
       ),
     );
 
-    if (t.toolType === "v-bit" || t.toolType === "tapered-ball-nose") {
+    if (tDef.toolType === "v-bit" || tDef.toolType === "tapered-ball-nose") {
       editorWrap.appendChild(
         numField(
-          "V Angle (°)",
-          () => t.vAngle,
+          t("toolLibrary.vAngle"),
+          () => tDef.vAngle,
           (v) => {
-            t.vAngle = v;
+            tDef.vAngle = v;
           },
           true,
         ),
       );
       editorWrap.appendChild(
         numField(
-          `Tip Diam (${tuVal})`,
-          () => t.tipDiameter,
+          t("toolLibrary.tipDiameter", { unit: tuVal }),
+          () => tDef.tipDiameter,
           (v) => {
-            t.tipDiameter = v;
+            tDef.tipDiameter = v;
           },
           true,
           "len",
         ),
       );
     }
-    if (t.toolType === "drill") {
+    if (tDef.toolType === "drill") {
       editorWrap.appendChild(
         numField(
-          "Tip Angle (°)",
-          () => t.tipAngle,
+          t("toolLibrary.tipAngle"),
+          () => tDef.tipAngle,
           (v) => {
-            t.tipAngle = v;
+            tDef.tipAngle = v;
           },
           true,
         ),
@@ -764,30 +763,19 @@ export function openToolLibraryDialog(unit: Unit): void {
 
     editorWrap.appendChild(
       numField(
-        "Spindle (rpm)",
-        () => t.spindleSpeed,
+        t("toolLibrary.spindleSpeed"),
+        () => tDef.spindleSpeed,
         (v) => {
-          t.spindleSpeed = Math.round(v);
+          tDef.spindleSpeed = Math.round(v);
         },
       ),
     );
     editorWrap.appendChild(
       numField(
-        `Feed (${tuVal}/min)`,
-        () => t.feedrate,
+        t("toolLibrary.feedrate", { unit: tuVal }),
+        () => tDef.feedrate,
         (v) => {
-          t.feedrate = v;
-        },
-        false,
-        "feed",
-      ),
-    );
-    editorWrap.appendChild(
-      numField(
-        `Plunge (${tuVal}/min)`,
-        () => t.plungeRate,
-        (v) => {
-          t.plungeRate = v;
+          tDef.feedrate = v;
         },
         false,
         "feed",
@@ -795,10 +783,21 @@ export function openToolLibraryDialog(unit: Unit): void {
     );
     editorWrap.appendChild(
       numField(
-        `Safe Z (${tuVal})`,
-        () => t.safeZ,
+        t("toolLibrary.plungeRate", { unit: tuVal }),
+        () => tDef.plungeRate,
         (v) => {
-          t.safeZ = v;
+          tDef.plungeRate = v;
+        },
+        false,
+        "feed",
+      ),
+    );
+    editorWrap.appendChild(
+      numField(
+        t("toolLibrary.safeZ", { unit: tuVal }),
+        () => tDef.safeZ,
+        (v) => {
+          tDef.safeZ = v;
         },
         false,
         "len",
@@ -811,8 +810,20 @@ export function openToolLibraryDialog(unit: Unit): void {
     renderEditor();
   };
 
+  const relabel = () => {
+    titleEl.textContent = t("toolLibrary.title");
+    resizeHandle.title = t("common.resize");
+    searchInp.placeholder = t("toolLibrary.filterPlaceholder");
+    addBtn.textContent = t("toolLibrary.newTool");
+    importBtn.title = t("toolLibrary.importTip");
+    importBtn.textContent = t("toolLibrary.import");
+    render();
+  };
+  const unsubLocale = onLocaleChange(() => relabel());
+
   const close = () => {
     saveCurrentEdit();
+    unsubLocale();
     unregister();
     window.removeEventListener("resize", onWinResize);
     backdrop.remove();

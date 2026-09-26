@@ -3,7 +3,13 @@
  */
 import type { CADDocument } from "../../../../model/document";
 import { promptDialog } from "../../../modal";
-import { type ToolDef, type ToolType, TOOL_TYPE_LABELS, DEFAULTS } from "../../../../cam/types";
+import {
+  type ToolDef,
+  type ToolType,
+  TOOL_TYPE_LABELS,
+  getToolTypeLabel,
+  DEFAULTS,
+} from "../../../../cam/types";
 import { loadLibrary, addTool } from "../../../../cam/toolLibrary";
 import { toast } from "../../../toast";
 import type { ToolState, OpDialogEvents } from "../opDialogState";
@@ -249,10 +255,10 @@ export function buildToolSection(
   const toolTypeSelect = document.createElement("select");
   toolTypeSelect.className = "unit";
   toolTypeSelect.dataset.testid = toolTypeTestId;
-  for (const [v, l] of Object.entries(TOOL_TYPE_LABELS) as [ToolType, string][]) {
+  for (const [v] of Object.entries(TOOL_TYPE_LABELS) as [ToolType, string][]) {
     const o = document.createElement("option");
     o.value = v;
-    o.textContent = l;
+    o.textContent = getToolTypeLabel(v);
     toolTypeSelect.appendChild(o);
   }
   toolTypeSelect.value = state.toolType;
