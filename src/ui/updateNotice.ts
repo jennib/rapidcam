@@ -7,10 +7,9 @@
  * sits bottom-right out of the way of error notices (bottom-centre), and has
  * the two answers people give an update: get it, or not now.
  */
-import { desktopDownloadUrl } from "../io/desktopDownload";
-import { dismissUpdate } from "../io/updateCheck";
+import { type DesktopUpdate, dismissUpdate } from "../io/updateCheck";
 
-export function showUpdateNotice(version: string): void {
+export function showUpdateNotice(update: DesktopUpdate): void {
   document.querySelector(".update-notice")?.remove();
 
   const box = document.createElement("div");
@@ -19,11 +18,21 @@ export function showUpdateNotice(version: string): void {
 
   const text = document.createElement("div");
   text.className = "update-notice-text";
-  text.textContent = `RapidCAM ${version} is available.`;
+  const title = document.createElement("div");
+  title.textContent = `RapidCAM ${update.version} is available.`;
+  text.appendChild(title);
+  // An optional line set on the hub (DESKTOP_UPDATE_MESSAGE), e.g. why this
+  // update matters. Text only — never markup from a server.
+  if (update.message) {
+    const note = document.createElement("div");
+    note.className = "update-notice-message";
+    note.textContent = update.message;
+    text.appendChild(note);
+  }
 
   const get = document.createElement("a");
   get.className = "update-notice-get";
-  get.href = desktopDownloadUrl();
+  get.href = update.url;
   get.target = "_blank";
   get.rel = "noopener noreferrer";
   get.textContent = "Download";
@@ -36,7 +45,7 @@ export function showUpdateNotice(version: string): void {
   later.className = "update-notice-later";
   later.textContent = "Later";
   later.addEventListener("click", () => {
-    dismissUpdate(version);
+    dismissUpdate(update.version);
     box.remove();
   });
 
