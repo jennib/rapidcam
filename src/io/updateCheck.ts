@@ -3,10 +3,16 @@
  *
  * The desktop app bundles its own copy of the web app, so a fix that ships to
  * rapidcam.app reaches a desktop user only when they install a new version —
- * and nothing used to tell them one existed. This checks the public releases
- * repo (the same source rcamhub.com/download reads) and, when the latest
- * release is newer than this build, shows a quiet notice linking to the
- * download page.
+ * and nothing used to tell them one existed. This asks rcamhub.com's
+ * `/api/desktop/latest` and, when the latest release is newer than this build,
+ * shows a quiet notice linking to the download page.
+ *
+ * WHY THE HUB FIRST: this URL is baked into every installed copy for good. The
+ * hub is an address we own, so where releases live, the download link, a
+ * message, or switching the notice off are server-side changes (rcamhub
+ * `lib/desktop-latest.ts`) — asking GitHub directly would have frozen all of
+ * that into the installers. GitHub is kept only as a FALLBACK, for when the hub
+ * is unreachable; if that address ever breaks, nothing depends on it alone.
  *
  * Deliberately NOT a real auto-updater (electron-updater): on macOS that needs
  * an Apple-signed app and ours is ad-hoc signed, so it would work on Windows
@@ -18,21 +24,59 @@
  */
 import { StorageKeys } from "../core/storageKeys";
 import { desktopBridge } from "./desktopBridge";
+import { desktopDownloadUrl } from "./desktopDownload";
+import { hubOrigin } from "./rcamhub";
 
-/** The public releases repo's latest release (no drafts, no pre-releases). */
+/** The hub's update endpoint — `{ version, url, message }`, additive only. */
+export function hubLatestUrl(current: string, platform: string): string {
+  const q = new URLSearchParams({ v: current, platform });
+  return `${hubOrigin()}/api/desktop/latest?${q}`;
+}
+
+/** Fallback only: the public releases repo's latest release (no drafts, no pre-releases). */
 export const LATEST_RELEASE_API =
   "https://api.github.com/repos/jennib/rapidcam-releases/releases/latest";
 
-/** Check at most this often. Unauthenticated GitHub API allows 60 requests/hour per IP. */
+/** Check at most this often. */
 export const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export interface UpdateCheckState {
-  /** When GitHub was last asked (ms since epoch). */
+  /** When the check last ran (ms since epoch). */
   checkedAt?: number;
-  /** The latest version GitHub reported then, without a leading "v". */
+  /** The latest version reported then, without a leading "v". */
   latest?: string;
+  /** Where "Download" goes, as the hub said (already checked by {@link safeDownloadUrl}). */
+  url?: string;
+  /** An optional line the hub asked to show with the notice. */
+  message?: string;
   /** A version the user dismissed with "Later". */
   dismissed?: string;
+}
+
+/** What the notice shows. */
+export interface DesktopUpdate {
+  version: string;
+  url: string;
+  message: string | null;
+}
+
+/**
+ * The hub may name where "Download" goes — but only somewhere we'd send people
+ * anyway: https on rcamhub.com, rapidcam.app or github.com. Anything else (a
+ * typo, a compromised server) falls back to the download page.
+ */
+export function safeDownloadUrl(raw: unknown): string {
+  if (typeof raw !== "string") return desktopDownloadUrl();
+  try {
+    const u = new URL(raw);
+    const host = u.hostname;
+    const ours = ["rcamhub.com", "rapidcam.app", "github.com"].some(
+      (d) => host === d || host.endsWith(`.${d}`),
+    );
+    return u.protocol === "https:" && ours ? u.href : desktopDownloadUrl();
+  } catch {
+    return desktopDownloadUrl();
+  }
 }
 
 /**
@@ -86,16 +130,47 @@ export function versionToAnnounce(
   return latest.replace(/^v/, "");
 }
 
+/** One answer from a source: the latest version, and optionally a link and a line. */
+interface Answer {
+  latest: string | null;
+  url?: string;
+  message?: string;
+}
+
+/** The hub: `{ version, url, message }`. `version: null` means "say nothing". */
+async function askHub(fetchFn: typeof fetch, current: string, platform: string): Promise<Answer> {
+  const res = await fetchFn(hubLatestUrl(current, platform));
+  if (!res.ok) throw new Error(`hub ${res.status}`);
+  const body = (await res.json()) as { version?: unknown; url?: unknown; message?: unknown };
+  if (body.version !== null && typeof body.version !== "string") throw new Error("hub: bad reply");
+  return {
+    latest: typeof body.version === "string" ? body.version.replace(/^v/, "") : null,
+    url: safeDownloadUrl(body.url),
+    message: typeof body.message === "string" && body.message.trim() ? body.message.trim() : undefined,
+  };
+}
+
+/** Fallback: GitHub's latest release. */
+async function askGitHub(fetchFn: typeof fetch): Promise<Answer> {
+  const res = await fetchFn(LATEST_RELEASE_API, {
+    headers: { Accept: "application/vnd.github+json" },
+  });
+  if (!res.ok) throw new Error(`github ${res.status}`);
+  const body = (await res.json()) as { tag_name?: unknown };
+  if (typeof body.tag_name !== "string") throw new Error("github: bad reply");
+  return { latest: body.tag_name.replace(/^v/, "") };
+}
+
 /**
- * Ask GitHub for the latest release at most once a day, and return the version
- * to announce (or null). Every failure — offline, rate-limited, a malformed
- * reply — is silent: an update check must never be why the app misbehaves.
+ * Check at most once a day — the hub first, GitHub if the hub can't answer —
+ * and return what to announce (or null). Every failure is silent: an update
+ * check must never be why the app misbehaves.
  */
 export async function findDesktopUpdate(
   current: string,
   now = Date.now(),
   fetchFn: typeof fetch = fetch,
-): Promise<string | null> {
+): Promise<DesktopUpdate | null> {
   const bridge = desktopBridge();
   if (!bridge) return null; // the web always serves the latest
   try {
@@ -105,23 +180,36 @@ export async function findDesktopUpdate(
     // which ships with this preload.
   }
 
-  const state = readUpdateState();
-  let latest = state.latest;
+  let state = readUpdateState();
   if (!state.checkedAt || now - state.checkedAt >= CHECK_INTERVAL_MS) {
+    let answer: Answer | null = null;
     try {
-      const res = await fetchFn(LATEST_RELEASE_API, {
-        headers: { Accept: "application/vnd.github+json" },
-      });
-      if (res.ok) {
-        const body = (await res.json()) as { tag_name?: unknown };
-        if (typeof body.tag_name === "string") latest = body.tag_name.replace(/^v/, "");
-      }
+      answer = await askHub(fetchFn, current, bridge.platform);
     } catch {
-      // Offline, or GitHub unreachable: try again tomorrow.
+      try {
+        answer = await askGitHub(fetchFn);
+      } catch {
+        // Offline, or both unreachable: keep what we knew, try again tomorrow.
+      }
     }
-    writeUpdateState({ ...state, checkedAt: now, latest });
+    state = answer
+      ? {
+          ...state,
+          checkedAt: now,
+          latest: answer.latest ?? undefined,
+          url: answer.url,
+          message: answer.message,
+        }
+      : { ...state, checkedAt: now };
+    writeUpdateState(state);
   }
-  return versionToAnnounce(current, latest, state.dismissed);
+  const version = versionToAnnounce(current, state.latest, state.dismissed);
+  if (!version) return null;
+  return {
+    version,
+    url: safeDownloadUrl(state.url ?? desktopDownloadUrl()),
+    message: state.message ?? null,
+  };
 }
 
 /** The user said "Later" to `version`: don't mention it again. */

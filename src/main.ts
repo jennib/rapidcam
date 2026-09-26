@@ -147,8 +147,8 @@ function bootApp(): void {
           import("./io/updateCheck"),
           import("./ui/updateNotice"),
         ]);
-        const version = await findDesktopUpdate(__APP_VERSION__);
-        if (version) showUpdateNotice(version);
+        const update = await findDesktopUpdate(__APP_VERSION__);
+        if (update) showUpdateNotice(update);
       })().catch(() => {});
     }, 5000);
   }
