@@ -36,6 +36,7 @@
 import { selectionBounds } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
 import { findFeatureForEntities, GENERATORS } from "../generators/index";
+import { t } from "../i18n";
 import {
   captureBlockTree,
   enterBlockEdit,
@@ -1059,8 +1060,20 @@ export function resolveLayout(
 
 /** A command's label, resolved against the document and the surface asking. */
 export function labelFor(cmd: EditCommand, ctx: CommandContext, surface?: CommandSurface): string {
-  if (surface === "edit-menu" && cmd.menuLabel) return cmd.menuLabel;
-  return typeof cmd.label === "function" ? cmd.label(ctx) : cmd.label;
+  const base =
+    surface === "edit-menu" && cmd.menuLabel
+      ? cmd.menuLabel
+      : typeof cmd.label === "function"
+        ? cmd.label(ctx)
+        : cmd.label;
+
+  const key =
+    surface === "context-menu" && cmd.id === "delete"
+      ? "commands.delete-context"
+      : `commands.${cmd.id}`;
+  const translated = t(key);
+  if (translated && translated !== key) return translated;
+  return base;
 }
 
 /**

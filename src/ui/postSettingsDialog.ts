@@ -32,6 +32,7 @@ import { isBinaryLaserPost } from "../cam/laserposts/base";
 import { defaultRotarySettings, circumference, ARC_TOL_DEFAULT } from "../cam/klein";
 import { registerModal } from "./modal";
 import { createGcodeBlockEditor, type BlockContext } from "./gcodeBlockEditor";
+import { t } from "../i18n";
 
 const MILL_POST_OPTIONS: [string, string][] = [
   ["linuxcnc", "LinuxCNC"],
@@ -78,7 +79,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
 
   const title = document.createElement("h2");
   title.className = "post-settings-title";
-  title.textContent = "Machine Settings";
+  title.textContent = t("machineSettings.title");
 
   // Machine type — mill (spindle + Z) vs laser (fixed-Z beam). Drives which
   // G-code generator runs and which toolpath fields the CAM dialog shows.
@@ -91,50 +92,49 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     kindSelect.appendChild(o);
   }
   kindSelect.value = doc.machineKind;
-  const kindField = labeledRow("Machine type", kindSelect);
+  const kindField = labeledRow(t("machineSettings.machineType"), kindSelect);
 
   // Controller (post-processor + tool changer). The post-processor dropdown
   // swaps between mill posts (LinuxCNC/GRBL) and laser controllers
   // (cam/laserposts) by machine type.
   const ppSelect = document.createElement("select");
   ppSelect.className = "unit post-settings-select";
-  const ppField = labeledRow("Post-processor", ppSelect);
+  const ppField = labeledRow(t("machineSettings.postProcessor"), ppSelect);
 
   const ruidaBanner = document.createElement("div");
   ruidaBanner.style.cssText =
     "margin:8px 0 12px;padding:8px 10px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);" +
     "background:rgba(245,158,11,0.08);color:#fbbf24;font-size:12px;line-height:1.4;";
   ruidaBanner.innerHTML =
-    "<strong>Experimental Post-Processor:</strong> Ruida DSP (.rd) produces binary controller bytecode. " +
-    "Verify bed dimensions, homing corner, and frame on your machine keypad before cutting.";
+    `<strong>${t("machineSettings.ruidaBannerStrong")}</strong> ${t("machineSettings.ruidaBannerText")}`;
 
   const homingSelect = smallSelect(
     [
-      ["top-right", "Top-Right (Standard CO2)"],
-      ["top-left", "Top-Left"],
-      ["bottom-left", "Bottom-Left"],
+      ["top-right", t("machineSettings.homingTopRight")],
+      ["top-left", t("machineSettings.homingTopLeft")],
+      ["bottom-left", t("machineSettings.homingBottomLeft")],
     ],
     getRuidaHomingCorner(),
   );
-  const homingRow = labeledRow("Controller homing corner", homingSelect);
+  const homingRow = labeledRow(t("machineSettings.homingCorner"), homingSelect);
 
   const tcCheck = document.createElement("input");
   tcCheck.type = "checkbox";
   tcCheck.checked = getHasToolChanger();
-  const tcRow = checkRow("Automatic tool changer (emit T/M6)", tcCheck);
+  const tcRow = checkRow(t("machineSettings.autoToolChanger"), tcCheck);
 
   const coolantCheck = document.createElement("input");
   coolantCheck.type = "checkbox";
   coolantCheck.checked = getMachineHasCoolant();
   const coolantRow = checkRow(
-    "Machine has coolant (show coolant options & emit M7/M8/M9)",
+    t("machineSettings.hasCoolant"),
     coolantCheck,
   );
 
   const thumbCheck = document.createElement("input");
   thumbCheck.type = "checkbox";
   thumbCheck.checked = getEmbedGcodeThumbnails();
-  const thumbRow = checkRow("Embed a part preview (thumbnail) in exported G-code", thumbCheck);
+  const thumbRow = checkRow(t("machineSettings.embedThumbnail"), thumbCheck);
 
   // Travel envelope. BLANK MEANS UNSET and must stay usable — requiring a bed
   // size before you can draw is the setup friction this app avoids. When set it
@@ -160,12 +160,11 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   }
   bedXInput.placeholder = "unset";
   bedYInput.placeholder = "unset";
-  const bedRowX = labeledRow(`Bed travel X (${du})`, bedXInput);
-  const bedRowY = labeledRow(`Bed travel Y (${du})`, bedYInput);
+  const bedRowX = labeledRow(t("machineSettings.bedTravelX", { unit: du }), bedXInput);
+  const bedRowY = labeledRow(t("machineSettings.bedTravelY", { unit: du }), bedYInput);
   const bedNote = document.createElement("p");
   bedNote.className = "post-settings-note";
-  bedNote.textContent =
-    "Optional. Leave blank if you'd rather not say — it only adds a pre-flight warning when a job needs more travel than your machine has.";
+  bedNote.textContent = t("machineSettings.bedNote");
 
   // Rotary — the per-job cylinder for a rotary machine (mill or laser). Shown
   // only when such a machine type is selected; the params live on doc.rotary, the
@@ -173,15 +172,15 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   const rbase: RotarySettings = doc.rotary ?? defaultRotarySettings(doc);
   const wrapSelect = smallSelect(
     [
-      ["y", "Y wraps · X = length"],
-      ["x", "X wraps · Y = length"],
+      ["y", t("machineSettings.wrapY")],
+      ["x", t("machineSettings.wrapX")],
     ],
     rbase.wrapAxis,
   );
   const rWordSelect = smallSelect(
     [
-      ["A", "A (rotates about X)"],
-      ["B", "B (rotates about Y)"],
+      ["A", t("machineSettings.rotaryWordA")],
+      ["B", t("machineSettings.rotaryWordB")],
     ],
     getRotaryAxisWord(),
   );
@@ -193,8 +192,8 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   );
   const zeroSelect = smallSelect(
     [
-      ["surface", "Stock surface (top)"],
-      ["center", "Rotary centre (axis)"],
+      ["surface", t("machineSettings.stockSurface")],
+      ["center", t("machineSettings.rotaryCentre")],
     ],
     rbase.zero ?? "surface",
   );
@@ -205,20 +204,20 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   rotaryNote.className = "post-settings-note";
   // Rows a BEAM rotary has no use for: it emits no Z (so no zero reference) and
   // no rotary word, and it never flattens arcs because it never wraps them.
-  const zeroRow = labeledRow("Zero reference (Z0)", zeroSelect);
-  const rWordRow = labeledRow("Rotary axis word", rWordSelect);
+  const zeroRow = labeledRow(t("machineSettings.zeroReference"), zeroSelect);
+  const rWordRow = labeledRow(t("machineSettings.rotaryAxisWord"), rWordSelect);
   // Deliberately NOT converted, unlike the bed and the cylinder above. Arc
   // tolerance is a chord-error constant for G-code arc fitting, clamped to a
   // 0.001mm floor — and 0.001mm renders as "0.000" at the 3 decimals inches get,
   // so a converted field would show zero and parse back as zero, destroying the
   // setting on a round-trip. It is a machine calibration number, quoted in mm by
   // convention even on inch machines.
-  const tolRow = labeledRow("Arc tolerance (mm)", tolInput);
+  const tolRow = labeledRow(t("machineSettings.arcTolerance"), tolInput);
   const rotarySection = document.createElement("div");
   rotarySection.append(
-    labeledRow("Wrap axis", wrapSelect),
+    labeledRow(t("machineSettings.wrapAxis"), wrapSelect),
     rWordRow,
-    labeledRow(`Cylinder diameter (${du})`, diaInput),
+    labeledRow(t("machineSettings.cylinderDiameter", { unit: du }), diaInput),
     zeroRow,
     tolRow,
     rotaryInfo,
@@ -323,9 +322,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
 
   const note = document.createElement("p");
   note.className = "post-settings-note";
-  note.textContent =
-    "Custom G-code injected into every program — start: after the G21/G90/G17 " +
-    "setup; end: after the spindle stop, before M30.";
+  note.textContent = t("machineSettings.customGcodeNote");
 
   // The block editors resolve their catalogue and explanations against the
   // controller and machine type selected ABOVE, both of which can change while
@@ -337,17 +334,17 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     coolantEnabled: coolantCheck.checked,
   });
   const startArea = createGcodeBlockEditor({
-    label: "Program start G-code",
+    label: t("machineSettings.startGcode"),
     slot: "start",
     value: current.start,
-    placeholder: "e.g. G54 ; work offset",
+    placeholder: t("machineSettings.startGcodePlaceholder"),
     ctx: blockContext(),
   });
   const endArea = createGcodeBlockEditor({
-    label: "Program end G-code",
+    label: t("machineSettings.endGcode"),
     slot: "end",
     value: current.end,
-    placeholder: "e.g. G0 X0 Y0 ; park",
+    placeholder: t("machineSettings.endGcodePlaceholder"),
     ctx: blockContext(),
   });
   const refreshBlocks = (): void => {
@@ -382,11 +379,11 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   buttons.className = "post-settings-buttons";
   const cancel = document.createElement("button");
   cancel.className = "btn";
-  cancel.textContent = "Cancel";
+  cancel.textContent = t("common.cancel");
   cancel.addEventListener("click", () => close());
   const save = document.createElement("button");
   save.className = "btn btn-primary";
-  save.textContent = "Save";
+  save.textContent = t("common.save");
   save.addEventListener("click", () => {
     // Controller fields live on the document — push history only if they change.
     const kind = kindSelect.value as MachineKind;

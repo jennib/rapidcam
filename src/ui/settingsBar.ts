@@ -4,6 +4,7 @@ import { deriveSheet } from "../model/document";
 import { pinVariableUnits } from "../model/variables";
 import { getBed } from "../core/prefs";
 import { defaultRotarySettings } from "../cam/klein";
+import { onLocaleChange, t } from "../i18n";
 
 export class SettingsBar {
   private widthInput!: HTMLInputElement;
@@ -40,6 +41,30 @@ export class SettingsBar {
   private isCollapsed = true;
   private panelWidth = 200;
 
+  private titleEl!: HTMLElement;
+  private toggleBtn!: HTMLButtonElement;
+  private stockGroup!: HTMLElement;
+  private originGroup!: HTMLElement;
+  private endGroup!: HTMLElement;
+  private jobGroup!: HTMLElement;
+  private unitsField!: HTMLElement;
+  private stockFillsField!: HTMLElement;
+  private stockThicknessField!: HTMLElement;
+  private originXField!: HTMLElement;
+  private originYField!: HTMLElement;
+  private originZField!: HTMLElement;
+  private endReturnField!: HTMLElement;
+  private endXField!: HTMLElement;
+  private endYField!: HTMLElement;
+  private parkChangeField!: HTMLElement;
+  private parkXField!: HTMLElement;
+  private parkYField!: HTMLElement;
+  private jobField!: HTMLElement;
+  private revisionField!: HTMLElement;
+  private notesField!: HTMLElement;
+  private counterField!: HTMLElement;
+  private counterBtn!: HTMLButtonElement;
+
   constructor(
     private host: HTMLElement,
     private doc: CADDocument,
@@ -62,6 +87,8 @@ export class SettingsBar {
   ) {
     this.build();
     this.host.classList.add("collapsed");
+    this.relabel();
+    onLocaleChange(() => this.relabel());
     this.doc.onChange(() => this.refresh());
     this.refresh();
   }
@@ -74,16 +101,16 @@ export class SettingsBar {
 
     const header = document.createElement("div");
     header.className = "settings-header";
-    const title = document.createElement("div");
-    title.className = "settings-title";
-    title.textContent = "Project Settings";
-    header.appendChild(title);
-    const toggleBtn = document.createElement("button");
-    toggleBtn.className = "settings-toggle";
-    toggleBtn.textContent = "›";
-    toggleBtn.title = "Collapse/Expand";
-    toggleBtn.addEventListener("click", () => this.toggleCollapse());
-    header.appendChild(toggleBtn);
+    this.titleEl = document.createElement("div");
+    this.titleEl.className = "settings-title";
+    this.titleEl.textContent = t("projectSettings.title");
+    header.appendChild(this.titleEl);
+    this.toggleBtn = document.createElement("button");
+    this.toggleBtn.className = "settings-toggle";
+    this.toggleBtn.textContent = "›";
+    this.toggleBtn.title = t("common.collapseExpand");
+    this.toggleBtn.addEventListener("click", () => this.toggleCollapse());
+    header.appendChild(this.toggleBtn);
     this.host.appendChild(header);
 
     this.content = document.createElement("div");
@@ -113,7 +140,8 @@ export class SettingsBar {
     this.stockFillsCheck = document.createElement("input");
     this.stockFillsCheck.type = "checkbox";
     this.stockFillsCheck.className = "settings-checkbox";
-    this.stockRectGroup.appendChild(this.field("Fills sheet", this.stockFillsCheck));
+    this.stockFillsField = this.field("Fills sheet", this.stockFillsCheck);
+    this.stockRectGroup.appendChild(this.stockFillsField);
     this.stockWInput = this.dimInput();
     this.stockHInput = this.dimInput();
     this.stockXInput = this.dimInput();
@@ -128,50 +156,57 @@ export class SettingsBar {
     this.content.appendChild(this.stockRectGroup);
 
     // Material
-    const stockGroup = this.group("Material");
+    this.stockGroup = this.group("Material");
     this.stockInput = this.dimInput();
-    stockGroup.appendChild(this.field("Stock thickness", this.stockInput));
-    this.content.appendChild(stockGroup);
+    this.stockThicknessField = this.field("Stock thickness", this.stockInput);
+    this.stockGroup.appendChild(this.stockThicknessField);
+    this.content.appendChild(this.stockGroup);
 
     // Origin (WCS)
-    const originGroup = this.group("Origin (WCS)");
+    this.originGroup = this.group("Origin (WCS)");
 
     this.originXSelect = this.makeSelect([
       ["left", "Left"],
       ["center", "Center"],
       ["right", "Right"],
     ]);
-    originGroup.appendChild(this.field("X", this.originXSelect));
+    this.originXField = this.field("X", this.originXSelect);
+    this.originGroup.appendChild(this.originXField);
 
     this.originYSelect = this.makeSelect([
       ["front", "Front"],
       ["center", "Center"],
       ["back", "Back"],
     ]);
-    originGroup.appendChild(this.field("Y", this.originYSelect));
+    this.originYField = this.field("Y", this.originYSelect);
+    this.originGroup.appendChild(this.originYField);
 
     this.originZSelect = this.makeSelect([
       ["top", "Top of stock"],
       ["bed", "Bed"],
     ]);
-    originGroup.appendChild(this.field("Z", this.originZSelect));
+    this.originZField = this.field("Z", this.originZSelect);
+    this.originGroup.appendChild(this.originZField);
 
-    this.content.appendChild(originGroup);
+    this.content.appendChild(this.originGroup);
 
     // (Machine config — post-processor, tool changer — lives in the top-bar
     // Settings dialog, not this per-project panel.)
 
     // Program end — optional park position at program end (before M30).
-    const endGroup = this.group("End Position");
+    this.endGroup = this.group("End Position");
     this.endReturnCheck = document.createElement("input");
     this.endReturnCheck.type = "checkbox";
     this.endReturnCheck.className = "settings-checkbox";
-    endGroup.appendChild(this.field("Return to position", this.endReturnCheck));
+    this.endReturnField = this.field("Return to position", this.endReturnCheck);
+    this.endGroup.appendChild(this.endReturnField);
     this.endXInput = this.dimInput();
     this.endYInput = this.dimInput();
-    endGroup.appendChild(this.field("End X", this.endXInput));
-    endGroup.appendChild(this.field("End Y", this.endYInput));
-    this.content.appendChild(endGroup);
+    this.endXField = this.field("End X", this.endXInput);
+    this.endYField = this.field("End Y", this.endYInput);
+    this.endGroup.appendChild(this.endXField);
+    this.endGroup.appendChild(this.endYField);
+    this.content.appendChild(this.endGroup);
 
     // Tool-change park — where the tool rapids for a manual tool change (mill
     // only; hidden for lasers, which have no tool changes).
@@ -179,24 +214,30 @@ export class SettingsBar {
     this.parkCheck = document.createElement("input");
     this.parkCheck.type = "checkbox";
     this.parkCheck.className = "settings-checkbox";
-    this.parkGroup.appendChild(this.field("Park for change", this.parkCheck));
+    this.parkChangeField = this.field("Park for change", this.parkCheck);
+    this.parkGroup.appendChild(this.parkChangeField);
     this.parkXInput = this.dimInput();
     this.parkYInput = this.dimInput();
-    this.parkGroup.appendChild(this.field("Park X", this.parkXInput));
-    this.parkGroup.appendChild(this.field("Park Y", this.parkYInput));
+    this.parkXField = this.field("Park X", this.parkXInput);
+    this.parkYField = this.field("Park Y", this.parkYInput);
+    this.parkGroup.appendChild(this.parkXField);
+    this.parkGroup.appendChild(this.parkYField);
     this.content.appendChild(this.parkGroup);
 
     // Job metadata (informational; written to the G-code header)
-    const jobGroup = this.group("Job");
+    this.jobGroup = this.group("Job");
     this.jobInput = this.textInput("part / job name");
-    jobGroup.appendChild(this.field("Job", this.jobInput));
+    this.jobField = this.field("Job", this.jobInput);
+    this.jobGroup.appendChild(this.jobField);
     this.revisionInput = this.textInput("e.g. A");
-    jobGroup.appendChild(this.field("Revision", this.revisionInput));
+    this.revisionField = this.field("Revision", this.revisionInput);
+    this.jobGroup.appendChild(this.revisionField);
     this.notesInput = document.createElement("textarea");
     this.notesInput.className = "dim";
     this.notesInput.rows = 2;
     this.notesInput.placeholder = "notes (optional)";
-    jobGroup.appendChild(this.field("Notes", this.notesInput));
+    this.notesField = this.field("Notes", this.notesInput);
+    this.jobGroup.appendChild(this.notesField);
     // Serial counter — exposed to formulas as `counter`/`serial`/`seq`. The +1
     // button bumps it; the number field lets you set it directly.
     const counterRow = document.createElement("div");
@@ -208,14 +249,15 @@ export class SettingsBar {
     this.counterInput.step = "1";
     this.counterInput.style.width = "64px";
     counterRow.appendChild(this.counterInput);
-    const counterBtn = document.createElement("button");
-    counterBtn.className = "btn";
-    counterBtn.textContent = "+1";
-    counterBtn.title =
+    this.counterBtn = document.createElement("button");
+    this.counterBtn.className = "btn";
+    this.counterBtn.textContent = "+1";
+    this.counterBtn.title =
       "Increment the serial counter (available in formulas as `counter` / `serial` / `seq`)";
-    counterRow.appendChild(counterBtn);
-    jobGroup.appendChild(this.field("Counter", counterRow));
-    this.content.appendChild(jobGroup);
+    counterRow.appendChild(this.counterBtn);
+    this.counterField = this.field("Counter", counterRow);
+    this.jobGroup.appendChild(this.counterField);
+    this.content.appendChild(this.jobGroup);
 
     // Units
     this.unitSelect = document.createElement("select");
@@ -226,7 +268,8 @@ export class SettingsBar {
       opt.textContent = u;
       this.unitSelect.appendChild(opt);
     }
-    this.content.appendChild(this.field("Units", this.unitSelect));
+    this.unitsField = this.field("Units", this.unitSelect);
+    this.content.appendChild(this.unitsField);
 
     // Events
     this.widthInput.addEventListener("change", () => this.commitSize());
@@ -332,7 +375,7 @@ export class SettingsBar {
       this.doc.emitChange();
     };
     this.counterInput.addEventListener("change", commitCounter);
-    counterBtn.addEventListener("click", () => {
+    this.counterBtn.addEventListener("click", () => {
       this.pushHistory();
       this.doc.counter += 1;
       this.onStockChanged();
@@ -553,26 +596,104 @@ export class SettingsBar {
     this.doc.emitChange();
   }
 
+  relabel(): void {
+    if (this.titleEl) this.titleEl.textContent = t("projectSettings.title");
+    if (this.toggleBtn) this.toggleBtn.title = t("common.collapseExpand");
+
+    this.setGroupTitle(this.stockRectGroup, t("projectSettings.stock"));
+    this.setGroupTitle(this.stockGroup, t("projectSettings.material"));
+    this.setGroupTitle(this.originGroup, t("projectSettings.origin"));
+    this.setGroupTitle(this.endGroup, t("projectSettings.endPosition"));
+    this.setGroupTitle(this.parkGroup, t("projectSettings.toolChange"));
+    this.setGroupTitle(this.jobGroup, t("projectSettings.job"));
+
+    this.setFieldLabel(this.stockFillsField, t("projectSettings.fillsSheet"));
+    if (this.stockRectFields && this.stockRectFields.length >= 4) {
+      this.setFieldLabel(this.stockRectFields[0], t("projectSettings.width"));
+      this.setFieldLabel(this.stockRectFields[1], t("projectSettings.height"));
+      this.setFieldLabel(this.stockRectFields[2], t("projectSettings.offsetX"));
+      this.setFieldLabel(this.stockRectFields[3], t("projectSettings.offsetY"));
+    }
+
+    this.setFieldLabel(this.stockThicknessField, t("projectSettings.stockThickness"));
+    this.setFieldLabel(this.originXField, t("projectSettings.x"));
+    this.setFieldLabel(this.originYField, t("projectSettings.y"));
+    this.setFieldLabel(this.originZField, t("projectSettings.z"));
+
+    this.setFieldLabel(this.endReturnField, t("projectSettings.returnToPosition"));
+    this.setFieldLabel(this.endXField, t("projectSettings.endX"));
+    this.setFieldLabel(this.endYField, t("projectSettings.endY"));
+
+    this.setFieldLabel(this.parkChangeField, t("projectSettings.parkForChange"));
+    this.setFieldLabel(this.parkXField, t("projectSettings.parkX"));
+    this.setFieldLabel(this.parkYField, t("projectSettings.parkY"));
+
+    this.setFieldLabel(this.jobField, t("projectSettings.jobName"));
+    this.setFieldLabel(this.revisionField, t("projectSettings.revision"));
+    this.setFieldLabel(this.notesField, t("projectSettings.notes"));
+    this.setFieldLabel(this.counterField, t("projectSettings.counter"));
+    this.setFieldLabel(this.unitsField, t("projectSettings.units"));
+
+    if (this.jobInput) this.jobInput.placeholder = t("projectSettings.jobPlaceholder");
+    if (this.revisionInput) this.revisionInput.placeholder = t("projectSettings.revisionPlaceholder");
+    if (this.notesInput) this.notesInput.placeholder = t("projectSettings.notesPlaceholder");
+    if (this.counterBtn) this.counterBtn.title = t("projectSettings.counterTip");
+
+    if (this.originXSelect) {
+      const originXLabels: Record<string, string> = {
+        left: t("projectSettings.originLeft"),
+        center: t("projectSettings.originCenter"),
+        right: t("projectSettings.originRight"),
+      };
+      for (const opt of Array.from(this.originXSelect.options)) {
+        if (originXLabels[opt.value]) opt.textContent = originXLabels[opt.value];
+      }
+    }
+
+    if (this.originYSelect) {
+      const originYLabels: Record<string, string> = {
+        front: t("projectSettings.originFront"),
+        center: t("projectSettings.originCenter"),
+        back: t("projectSettings.originBack"),
+      };
+      for (const opt of Array.from(this.originYSelect.options)) {
+        if (originYLabels[opt.value]) opt.textContent = originYLabels[opt.value];
+      }
+    }
+
+    if (this.originZSelect) {
+      const originZLabels: Record<string, string> = {
+        top: t("projectSettings.originTop"),
+        bed: t("projectSettings.originBed"),
+      };
+      for (const opt of Array.from(this.originZSelect.options)) {
+        if (originZLabels[opt.value]) opt.textContent = originZLabels[opt.value];
+      }
+    }
+
+    this.refresh();
+  }
+
   private refresh(): void {
     const u = this.doc.displayUnit;
     const rot = this.rotarySettings();
     if (rot) {
       // Present the cylinder: one field is the Diameter (= wrapped dimension / π),
       // the other the Length (the linear axis).
-      this.setGroupTitle(this.canvasGroup, "Cylinder");
+      this.setGroupTitle(this.canvasGroup, t("projectSettings.cylinder"));
       const wrapX = rot.wrapAxis === "x";
       const diaInput = wrapX ? this.widthInput : this.heightInput;
       const lenInput = wrapX ? this.heightInput : this.widthInput;
-      this.setFieldLabel(wrapX ? this.widthField : this.heightField, "Diameter");
-      this.setFieldLabel(wrapX ? this.heightField : this.widthField, "Length");
+      this.setFieldLabel(wrapX ? this.widthField : this.heightField, t("projectSettings.diameter"));
+      this.setFieldLabel(wrapX ? this.heightField : this.widthField, t("projectSettings.length"));
       const dia = (wrapX ? this.doc.canvas.width : this.doc.canvas.height) / Math.PI;
       const len = wrapX ? this.doc.canvas.height : this.doc.canvas.width;
       if (document.activeElement !== diaInput) diaInput.value = formatLength(dia, u);
       if (document.activeElement !== lenInput) lenInput.value = formatLength(len, u);
     } else {
-      this.setGroupTitle(this.canvasGroup, "Sheet");
-      this.setFieldLabel(this.widthField, "Width");
-      this.setFieldLabel(this.heightField, "Height");
+      this.setGroupTitle(this.canvasGroup, t("projectSettings.sheet"));
+      this.setFieldLabel(this.widthField, t("projectSettings.width"));
+      this.setFieldLabel(this.heightField, t("projectSettings.height"));
       if (document.activeElement !== this.widthInput)
         this.widthInput.value = formatLength(this.doc.canvas.width, u);
       if (document.activeElement !== this.heightInput)

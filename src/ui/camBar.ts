@@ -27,6 +27,7 @@ import { buildOpItem, buildReliefGroupItem } from "./camBar/opItemBuilder";
 import { findReliefPair } from "../cam/reliefOps";
 import { opFace } from "../cam/flip";
 import { formatLength } from "../core/units";
+import { onLocaleChange, t } from "../i18n";
 
 export class CamBar {
   private content!: HTMLElement;
@@ -46,6 +47,9 @@ export class CamBar {
   private addBtn: HTMLButtonElement | null = null;
   private genBtn: HTMLButtonElement | null = null;
   private sendBtn: HTMLButtonElement | null = null;
+  private titleEl: HTMLElement | null = null;
+  private toggleBtn: HTMLButtonElement | null = null;
+  private flipLabel: HTMLElement | null = null;
 
   private exportService: CamExportService;
   private estimateManager: OpEstimateManager;
@@ -79,6 +83,10 @@ export class CamBar {
     this.build();
     // Re-render the ops list whenever the document is replaced (file open, undo/redo).
     doc.onChange(() => this.renderOps());
+    onLocaleChange(() => {
+      this.relabel();
+      this.renderOps();
+    });
   }
 
   private get workflowContext(): CamWorkflowContext {
@@ -94,14 +102,16 @@ export class CamBar {
     header.className = "cam-header";
     const title = document.createElement("div");
     title.className = "cam-title";
-    title.textContent = "Toolpaths";
+    title.textContent = t("cam.title");
     header.appendChild(title);
+    this.titleEl = title;
     const toggle = document.createElement("button");
     toggle.className = "cam-toggle";
     toggle.textContent = "›";
-    toggle.title = "Collapse/Expand";
+    toggle.title = t("common.collapseExpand");
     toggle.addEventListener("click", () => this.toggleCollapse());
     header.appendChild(toggle);
+    this.toggleBtn = toggle;
     this.host.appendChild(header);
 
     this.content = document.createElement("div");
@@ -118,7 +128,7 @@ export class CamBar {
     const addBtn = document.createElement("button");
     addBtn.className = "cam-add-btn";
     addBtn.style.flex = "1";
-    addBtn.textContent = "+ Add Toolpath";
+    addBtn.textContent = t("cam.addToolpath");
     addBtn.addEventListener("click", () => this.openDialog(null));
     btnRow.appendChild(addBtn);
     this.addBtn = addBtn;
@@ -126,7 +136,7 @@ export class CamBar {
     const libBtn = document.createElement("button");
     libBtn.className = "cam-add-btn";
     libBtn.style.flex = "1";
-    libBtn.textContent = "Manage Tools";
+    libBtn.textContent = t("cam.manageTools");
     libBtn.addEventListener("click", () => openToolLibraryDialog(this.doc.displayUnit));
     btnRow.appendChild(libBtn);
     this.libBtn = libBtn;
@@ -134,8 +144,8 @@ export class CamBar {
     const testBtn = document.createElement("button");
     testBtn.className = "cam-add-btn";
     testBtn.style.flex = "1";
-    testBtn.textContent = "Material Test";
-    testBtn.title = "Generate a power×speed test grid to dial in laser settings";
+    testBtn.textContent = t("cam.materialTest");
+    testBtn.title = t("cam.materialTestTip");
     testBtn.addEventListener("click", () => runMaterialTestWorkflow(this.workflowContext));
     btnRow.appendChild(testBtn);
     this.testBtn = testBtn;
@@ -146,8 +156,8 @@ export class CamBar {
     const presetBtn = document.createElement("button");
     presetBtn.className = "cam-add-btn cam-presets-btn";
     presetBtn.style.flex = "1";
-    presetBtn.textContent = "Presets";
-    presetBtn.title = "Manage saved laser material presets (power / speed / passes)";
+    presetBtn.textContent = t("cam.presets");
+    presetBtn.title = t("cam.presetsTip");
     presetBtn.addEventListener("click", () => openLaserPresetsDialog(this.doc.displayUnit));
     btnRow.appendChild(presetBtn);
     this.presetBtn = presetBtn;
@@ -160,9 +170,8 @@ export class CamBar {
     const fromLayersBtn = document.createElement("button");
     fromLayersBtn.className = "cam-add-btn cam-from-layers-btn";
     fromLayersBtn.style.cssText = "width:100%;margin-top:6px;";
-    fromLayersBtn.textContent = "Toolpaths from Layers";
-    fromLayersBtn.title =
-      "Create one toolpath per layer, using the job type and beam settings set on each layer";
+    fromLayersBtn.textContent = t("cam.toolpathsFromLayers");
+    fromLayersBtn.title = t("cam.toolpathsFromLayersTip");
     fromLayersBtn.addEventListener(
       "click",
       () => void toolpathsFromLayersWorkflow(this.workflowContext),
@@ -179,7 +188,7 @@ export class CamBar {
 
     const genBtn = document.createElement("button");
     genBtn.className = "cam-gen-btn";
-    genBtn.textContent = "Generate G-code";
+    genBtn.textContent = t("cam.generateGcode");
     genBtn.addEventListener("click", () => void this.exportService.generate());
     this.content.appendChild(genBtn);
     this.genBtn = genBtn;
@@ -187,9 +196,8 @@ export class CamBar {
     const sendBtn = document.createElement("button");
     sendBtn.className = "cam-add-btn";
     sendBtn.style.cssText = "width:100%;margin-top:6px;";
-    sendBtn.textContent = "Send G-code";
-    sendBtn.title =
-      "Load these toolpaths into a running sender application, or open them in GEditor";
+    sendBtn.textContent = t("cam.sendGcode");
+    sendBtn.title = t("cam.sendGcodeTip");
     sendBtn.addEventListener("click", () => void this.exportService.sendToMachine());
     this.content.appendChild(sendBtn);
     this.sendBtn = sendBtn;
@@ -211,8 +219,8 @@ export class CamBar {
       const stitchBtn = document.createElement("button");
       stitchBtn.className = "cam-add-btn";
       stitchBtn.style.cssText = "width:100%;margin-top:6px;";
-      stitchBtn.textContent = "Export as tiles…";
-      stitchBtn.title = "Split a design larger than the machine bed into one G-code file per tile";
+      stitchBtn.textContent = t("cam.exportTiles");
+      stitchBtn.title = t("cam.exportTilesTip");
       stitchBtn.addEventListener("click", () => {
         openStitchWorkflow(
           this.doc,
@@ -251,7 +259,8 @@ export class CamBar {
 
     const label = document.createElement("span");
     label.className = "cam-setting-label";
-    label.textContent = "Two-sided";
+    label.textContent = t("cam.twoSided");
+    this.flipLabel = label;
 
     const value = document.createElement("span");
     value.className = "cam-setting-value";
@@ -275,9 +284,9 @@ export class CamBar {
     const flip = this.doc.flip;
     this.flipRow.classList.toggle("cam-setting-on", !!flip);
     if (!flip) {
-      this.flipValueEl.textContent = "Off";
-      this.flipBtn.textContent = "Set up…";
-      this.flipRow.title = "Cut both faces of the stock, flipping it between two programs";
+      this.flipValueEl.textContent = t("cam.twoSidedOff");
+      this.flipBtn.textContent = t("cam.twoSidedSetup");
+      this.flipRow.title = t("cam.twoSidedTipOff");
       return;
     }
     const bottom = this.doc.operations.filter((op) => opFace(op) === "bottom").length;
@@ -287,7 +296,7 @@ export class CamBar {
         ? `⌀${formatLength(flip.pinDiameter, this.doc.displayUnit)} pins`
         : "no pins";
     this.flipValueEl.textContent = `On · ${reg}`;
-    this.flipBtn.textContent = "Edit…";
+    this.flipBtn.textContent = t("cam.twoSidedEdit");
     // The count is the thing that catches a half-finished setup: two-sided is
     // on, and nothing is assigned to the second side.
     this.flipRow.title =
@@ -328,9 +337,60 @@ export class CamBar {
    * are desktop controls; the empty state below says the same thing in prose
    * for anyone who never hovers.
    */
+  relabel(): void {
+    if (this.titleEl) this.titleEl.textContent = t("cam.title");
+    if (this.toggleBtn) this.toggleBtn.title = t("common.collapseExpand");
+    if (this.addBtn) this.addBtn.textContent = t("cam.addToolpath");
+    if (this.libBtn) this.libBtn.textContent = t("cam.manageTools");
+    if (this.testBtn) {
+      this.testBtn.textContent = t("cam.materialTest");
+      this.testBtn.title = t("cam.materialTestTip");
+    }
+    if (this.presetBtn) {
+      this.presetBtn.textContent = t("cam.presets");
+      this.presetBtn.title = t("cam.presetsTip");
+    }
+    if (this.fromLayersBtn) {
+      this.fromLayersBtn.textContent = t("cam.toolpathsFromLayers");
+      this.fromLayersBtn.title = t("cam.toolpathsFromLayersTip");
+    }
+    if (this.genBtn) {
+      this.genBtn.textContent = t("cam.generateGcode");
+      this.genBtn.dataset.tipOwn = "";
+    }
+    if (this.sendBtn) {
+      this.sendBtn.textContent = t("cam.sendGcode");
+      this.sendBtn.dataset.tipOwn = t("cam.sendGcodeTip");
+    }
+    if (this.stitchBtn) {
+      this.stitchBtn.textContent = t("cam.exportTiles");
+      this.stitchBtn.dataset.tipOwn = t("cam.exportTilesTip");
+    }
+    if (this.flipLabel) this.flipLabel.textContent = t("cam.twoSided");
+    this.updateActionState();
+    this.refreshFlipRow();
+  }
+
+  /**
+   * The downstream buttons (Generate G-code, Send G-code, Export as tiles) need
+   * an operation to work on — without one they used to crash with "cannot read
+   * properties of undefined (reading 'kind')" or generate empty files with "no
+   * operations yet".
+   *
+   * Clicking it did answer, correctly, with "Add at least one toolpath
+   * first." — as a toast at the bottom-centre of the canvas, roughly 800px from
+   * the button pressed. The panel was asking to be told what it already knew.
+   *
+   * So: the downstream actions are disabled until there is something to act on
+   * and say why on themselves, and the single accent fill moves to whichever
+   * action is actually next — "+ Add Toolpath" while the list is empty,
+   * "Generate G-code" once it is not. `title` carries the reason because these
+   * are desktop controls; the empty state below says the same thing in prose
+   * for anyone who never hovers.
+   */
   private updateActionState(): void {
     const hasOps = this.doc.operations.length > 0;
-    const why = "Add at least one toolpath first";
+    const why = t("cam.addOpFirst");
 
     // Two-sided is NOT in this list. `openFlipWorkflow` has no op-count
     // precondition — only a machine-kind one — and the order of work runs the
@@ -400,7 +460,7 @@ export class CamBar {
       // is always present, so an empty state used to show TWO identical buttons.
       empty.innerHTML = `
         <div class="empty-icon">⬚</div>
-        <div>No toolpaths yet — select a shape, then “+ Add Toolpath”.</div>
+        <div>${t("cam.emptyState")}</div>
       `;
       this.opsList.appendChild(empty);
       return;

@@ -1,11 +1,14 @@
 /** Left-hand tool palette. Builds a button per tool and reflects the active one. */
 
-import type { ToolManager } from "../tools/tool";
+import type { Tool, ToolManager } from "../tools/tool";
 import { shortcutForTool, TOOL_GROUP_ENDS } from "../tools/shortcuts";
 import { ICONS } from "../tools/icons";
+import { onLocaleChange, t } from "../i18n";
 
 export class ToolPalette {
   private buttons = new Map<string, HTMLButtonElement>();
+  private treeBtn: HTMLButtonElement | null = null;
+  private tools: Tool[];
 
   constructor(
     host: HTMLElement,
@@ -17,24 +20,19 @@ export class ToolPalette {
       const treeBtn = document.createElement("button");
       treeBtn.id = "design-tree-toggle";
       treeBtn.className = "tool-btn tree-toggle-btn";
-      treeBtn.dataset.tip = "Design Tree (^B)";
-      treeBtn.setAttribute("aria-label", "Toggle the design tree");
       treeBtn.innerHTML = ICONS.tree;
       treeBtn.addEventListener("click", () => onToggleTree());
       host.appendChild(treeBtn);
+      this.treeBtn = treeBtn;
     }
 
-    const tools = manager.list();
-    tools.forEach((tool) => {
+    this.tools = manager.list();
+    this.tools.forEach((tool) => {
       const btn = document.createElement("button");
       btn.className = "tool-btn";
       // Stable hook for per-tool styling. Matching on the tooltip text instead
       // would break the moment a label or its shortcut changed.
       btn.dataset.tool = tool.id;
-      const key = shortcutForTool(tool.id);
-      const tip = key ? `${tool.label} (${key})` : tool.label;
-      btn.dataset.tip = tip;
-      btn.setAttribute("aria-label", tip);
       btn.innerHTML = tool.icon;
       btn.addEventListener("click", () => manager.activate(tool.id));
       host.appendChild(btn);
@@ -48,6 +46,9 @@ export class ToolPalette {
         host.appendChild(sep);
       }
     });
+
+    this.relabel();
+    onLocaleChange(() => this.relabel());
 
     manager.onActiveChange(() => this.refresh());
     this.refresh();
@@ -63,6 +64,24 @@ export class ToolPalette {
     const fitWidth = (): void => fitPaletteWidth(host);
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(fitWidth).observe(host);
     fitWidth();
+  }
+
+  relabel(): void {
+    if (this.treeBtn) {
+      this.treeBtn.dataset.tip = `${t("tools.designTree")} (^B)`;
+      this.treeBtn.setAttribute("aria-label", t("tools.designTreeAria"));
+    }
+    for (const [id, btn] of this.buttons) {
+      const tool = this.tools.find((t) => t.id === id);
+      const defaultLabel = tool ? tool.label : id;
+      const keyPath = `tools.${id}`;
+      const translated = t(keyPath as any);
+      const toolLabel = translated && translated !== keyPath ? translated : defaultLabel;
+      const key = shortcutForTool(id);
+      const tip = key ? `${toolLabel} (${key})` : toolLabel;
+      btn.dataset.tip = tip;
+      btn.setAttribute("aria-label", tip);
+    }
   }
 
   private refresh(): void {

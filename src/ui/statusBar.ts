@@ -6,6 +6,7 @@ import { type CADDocument, resolveOrigin } from "../model/document";
 import { editBlockStatus } from "../model/blockLibrary";
 import type { SnapEngine } from "../input/snapping";
 import type { SolveResult } from "../solver/solver";
+import { onLocaleChange, t } from "../i18n";
 
 /** How a solve state should read in the status bar. `null` = show nothing (an
  *  unconstrained sketch has no meaningful "definedness" to report yet). */
@@ -255,6 +256,7 @@ export class StatusBar {
       this.refreshEditBlock();
     });
     this.refreshEditBlock();
+    onLocaleChange(() => this.relabel());
   }
 
   private lastWorld: Vec2 | null = null;
@@ -298,22 +300,22 @@ export class StatusBar {
     this.host.appendChild(spacer);
 
     this.gridToggle = this.toggle(
-      "Grid snap",
+      t("statusBar.gridSnap"),
       () => {
         this.snap.gridEnabled = !this.snap.gridEnabled;
         this.refreshToggles();
         this.onToggle();
       },
-      "Drawing clicks and moved geometry land on the grid",
+      t("statusBar.gridSnapTip"),
     );
     this.osnapToggle = this.toggle(
-      "Object snap",
+      t("statusBar.objectSnap"),
       () => {
         this.snap.objectSnapEnabled = !this.snap.objectSnapEnabled;
         this.refreshToggles();
         this.onToggle();
       },
-      "Endpoints, midpoints and centres attract the cursor and moved geometry — hold Ctrl to skip snapping, while drawing or dragging",
+      t("statusBar.objectSnapTip"),
     );
     this.host.appendChild(this.gridToggle);
     this.host.appendChild(this.osnapToggle);
@@ -353,10 +355,23 @@ export class StatusBar {
     }, 2500);
   }
 
+  private relabel(): void {
+    if (this.gridToggle) {
+      this.gridToggle.textContent = t("statusBar.gridSnap");
+      this.gridToggle.title = t("statusBar.gridSnapTip");
+    }
+    if (this.osnapToggle) {
+      this.osnapToggle.textContent = t("statusBar.objectSnap");
+      this.osnapToggle.title = t("statusBar.objectSnapTip");
+    }
+    if (this.zoomEl) {
+      this.zoomEl.title = t("statusBar.zoomActualSizeTip");
+    }
+  }
+
   setZoom(scale: number): void {
     this.zoomEl.innerHTML = `Zoom <b>${zoomPercent(scale)}%</b>`;
-    this.zoomEl.title =
-      "100% is actual size — the part measures on screen what it measures in the material";
+    this.zoomEl.title = t("statusBar.zoomActualSizeTip");
   }
 
   setPatternStatus(staleCount: number, blockedCount = 0): void {

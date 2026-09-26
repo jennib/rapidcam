@@ -3,10 +3,14 @@ import { makeVariable, isValidName, isDuplicateName, varMap } from "../model/var
 import { parseLength } from "../core/units";
 import { evalExpr } from "../core/expr";
 import { confirmDialog } from "./modal";
+import { onLocaleChange, t } from "../i18n";
 
 export class VariablesBar {
   private content!: HTMLElement;
   private listEl!: HTMLElement;
+  private titleEl!: HTMLElement;
+  private toggleBtn!: HTMLButtonElement;
+  private addBtn!: HTMLButtonElement;
   private isCollapsed = false;
 
   constructor(
@@ -16,6 +20,8 @@ export class VariablesBar {
     private pushHistory: () => void,
   ) {
     this.build();
+    this.relabel();
+    onLocaleChange(() => this.relabel());
     this.doc.onChange(() => this.render());
     this.render();
   }
@@ -26,17 +32,17 @@ export class VariablesBar {
     const header = document.createElement("div");
     header.className = "vars-header";
 
-    const title = document.createElement("div");
-    title.className = "vars-title";
-    title.textContent = "Variables";
-    header.appendChild(title);
+    this.titleEl = document.createElement("div");
+    this.titleEl.className = "vars-title";
+    this.titleEl.textContent = t("variables.title");
+    header.appendChild(this.titleEl);
 
-    const toggleBtn = document.createElement("button");
-    toggleBtn.className = "vars-toggle";
-    toggleBtn.textContent = "›";
-    toggleBtn.title = "Collapse/Expand";
-    toggleBtn.addEventListener("click", () => this.toggleCollapse());
-    header.appendChild(toggleBtn);
+    this.toggleBtn = document.createElement("button");
+    this.toggleBtn.className = "vars-toggle";
+    this.toggleBtn.textContent = "›";
+    this.toggleBtn.title = t("common.collapseExpand");
+    this.toggleBtn.addEventListener("click", () => this.toggleCollapse());
+    header.appendChild(this.toggleBtn);
 
     this.host.appendChild(header);
 
@@ -47,14 +53,21 @@ export class VariablesBar {
     this.listEl.style.cssText = "display:flex;flex-direction:column;gap:4px;margin-bottom:8px;";
     this.content.appendChild(this.listEl);
 
-    const addBtn = document.createElement("button");
-    addBtn.className = "btn";
-    addBtn.textContent = "+ Add variable";
-    addBtn.style.width = "100%";
-    addBtn.onclick = () => this.addVariable();
-    this.content.appendChild(addBtn);
+    this.addBtn = document.createElement("button");
+    this.addBtn.className = "btn";
+    this.addBtn.textContent = t("variables.addVariable");
+    this.addBtn.style.width = "100%";
+    this.addBtn.onclick = () => this.addVariable();
+    this.content.appendChild(this.addBtn);
 
     this.host.appendChild(this.content);
+  }
+
+  relabel(): void {
+    if (this.titleEl) this.titleEl.textContent = t("variables.title");
+    if (this.toggleBtn) this.toggleBtn.title = t("common.collapseExpand");
+    if (this.addBtn) this.addBtn.textContent = t("variables.addVariable");
+    this.render();
   }
 
   private toggleCollapse(): void {
@@ -90,7 +103,7 @@ export class VariablesBar {
       nameInput.dataset.vid = v.id;
       nameInput.dataset.field = "name";
       nameInput.style.cssText = "width:72px;flex:0 0 72px;font-family:var(--mono);";
-      nameInput.title = "Variable name";
+      nameInput.title = t("variables.nameTip");
 
       let selectNameOnMouseUp = false;
       nameInput.addEventListener("focus", () => {
@@ -115,7 +128,7 @@ export class VariablesBar {
       valInput.dataset.vid = v.id;
       valInput.dataset.field = "val";
       valInput.style.cssText = "flex:1;min-width:0;font-family:var(--mono);";
-      valInput.title = "Value (number, unit like 50mm, or a formula of other variables)";
+      valInput.title = t("variables.valTip");
 
       let selectValOnMouseUp = false;
       valInput.addEventListener("focus", () => {
@@ -135,7 +148,7 @@ export class VariablesBar {
         evalExpr(v.expr, varMap(this.doc.variables, builtinContext(this.doc))) === null
       ) {
         valInput.style.borderColor = "var(--danger, #e05555)";
-        valInput.title = "Formula error — unknown variable or invalid expression";
+        valInput.title = t("variables.formulaError");
       }
 
       // Error label
@@ -211,17 +224,17 @@ export class VariablesBar {
       delBtn.textContent = "×";
       delBtn.dataset.vid = v.id;
       delBtn.dataset.field = "del";
-      delBtn.title = "Delete variable";
+      delBtn.title = t("variables.deleteTip");
       delBtn.style.cssText = "padding:0 6px;flex:0 0 auto;";
       delBtn.onclick = async () => {
         const usages = this.doc.variableUsages(v.name);
         if (usages.length > 0) {
           const listStr = usages.map((u) => `• ${u}`).join("\n");
           const ok = await confirmDialog({
-            title: `Delete Variable '${v.name}'`,
-            message: `'${v.name}' is currently in use by:\n\n${listStr}\n\nDeleting this variable may cause formula errors in dependent items. Are you sure you want to delete it?`,
-            confirmLabel: "Delete Variable",
-            cancelLabel: "Keep Variable",
+            title: t("variables.deleteConfirmTitle", { name: v.name }),
+            message: t("variables.deleteConfirmMsg", { name: v.name, usages: listStr }),
+            confirmLabel: t("variables.deleteConfirmBtn"),
+            cancelLabel: t("variables.keepVariableBtn"),
             danger: true,
           });
           if (!ok) return;

@@ -9,6 +9,7 @@ import { consumeOAuthCallback } from "./io/hubAuth";
 import { closeWelcomeScreen } from "./ui/welcomeScreen";
 import { syncColorsFromTheme } from "./view/colors";
 import { initTooltips } from "./ui/tooltip";
+import { onLocaleChange, t } from "./i18n";
 
 declare global {
   interface Window {
@@ -33,6 +34,25 @@ function wireRightPanelTabs(): void {
       });
     });
   });
+
+  const relabel = () => {
+    tabs.forEach((tab) => {
+      if (tab.dataset.tab === "draw") tab.textContent = t("tabs.design");
+      else if (tab.dataset.tab === "cam") tab.textContent = t("tabs.toolpaths");
+    });
+    const f3d = document.getElementById("floating-3d-btn");
+    if (f3d) {
+      f3d.title = t("view.toggle3d");
+      f3d.setAttribute("aria-label", t("view.toggle3d"));
+    }
+    const f3dClose = document.getElementById("floating-3d-close-btn");
+    if (f3dClose) {
+      f3dClose.title = t("view.close3d");
+      f3dClose.setAttribute("aria-label", t("view.close3d"));
+    }
+  };
+  relabel();
+  onLocaleChange(relabel);
 }
 
 function showMobileWarning(): boolean {

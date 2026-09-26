@@ -5,6 +5,7 @@
  */
 
 import { CONSTRAINT_ICONS } from "./constraintIcons";
+import { onLocaleChange, t } from "../i18n";
 import { dist } from "../core/vec2";
 import {
   CONSTRAINT_LABELS,
@@ -229,6 +230,7 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
 export class ConstraintBar {
   private typeButtons: { spec: ButtonSpec; el: HTMLButtonElement }[] = [];
   private msgEl!: HTMLElement;
+  private labelEl!: HTMLElement;
 
   constructor(
     private host: HTMLElement,
@@ -238,6 +240,8 @@ export class ConstraintBar {
     private undo: () => void,
   ) {
     this.build();
+    this.relabel();
+    onLocaleChange(() => this.relabel());
     this.doc.onChange(() => this.refresh());
     this.refresh();
   }
@@ -247,6 +251,7 @@ export class ConstraintBar {
     label.className = "cb-label";
     label.textContent = "Constraints";
     this.host.appendChild(label);
+    this.labelEl = label;
 
     for (const b of BUTTONS) {
       if (b === "sep") {
@@ -276,6 +281,24 @@ export class ConstraintBar {
       this.msgEl = document.createElement("span");
       this.msgEl.className = "cb-msg";
       this.host.appendChild(this.msgEl);
+    }
+  }
+
+  relabel(): void {
+    if (this.labelEl) {
+      this.labelEl.textContent = t("constraints.title");
+    }
+    for (const { spec, el } of this.typeButtons) {
+      const nameKey = `constraints.${spec.type}`;
+      const nameTrans = t(nameKey);
+      const name = nameTrans !== nameKey ? nameTrans : CONSTRAINT_LABELS[spec.type];
+
+      const hintKey = `constraints.${spec.type}Tip`;
+      const hintTrans = t(hintKey);
+      const hint = hintTrans !== hintKey ? hintTrans : spec.hint;
+
+      el.title = `${name} — ${hint}`;
+      el.setAttribute("aria-label", name);
     }
   }
 

@@ -13,6 +13,21 @@ import { en } from "../src/i18n/locales/en";
 import { fr } from "../src/i18n/locales/fr";
 import { zh } from "../src/i18n/locales/zh";
 import { LanguageMenu } from "../src/ui/languageMenu";
+import { ToolManager, type Tool, type ToolContext } from "../src/tools/tool";
+import { ToolPalette } from "../src/ui/toolPalette";
+import { DesignTreePanel } from "../src/ui/designTree";
+import { CADDocument } from "../src/model/document";
+import { mountCamBar } from "./support/camBar";
+import { FileMenu } from "../src/ui/fileMenu";
+import { command, labelFor } from "../src/shell/commands";
+import { ConstraintBar } from "../src/ui/constraintBar";
+import { AlignBar } from "../src/ui/alignBar";
+import { SettingsBar } from "../src/ui/settingsBar";
+import { PropertiesBar } from "../src/ui/propertiesBar";
+import { VariablesBar } from "../src/ui/variablesBar";
+import { LayersBar } from "../src/ui/layersBar";
+import { showMachineSettingsDialog } from "../src/ui/postSettingsDialog";
+import { showFeedbackDialog } from "../src/ui/feedbackDialog";
 
 describe("i18n language detection and normalization", () => {
   it("normalizes locale tags accurately", () => {
@@ -240,5 +255,297 @@ describe("LanguageMenu UI component", () => {
 
     expect(getLocaleSetting()).toBe("fr");
     expect(btn.textContent).toContain("FR");
+  });
+});
+
+describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setLocaleSetting("en");
+    document.body.innerHTML = "";
+  });
+
+  it("updates tool palette tooltips reactively across all locales", () => {
+    const host = document.createElement("aside");
+    document.body.appendChild(host);
+
+    const tools: Tool[] = [
+      { id: "select", label: "Select", icon: "" },
+      { id: "line", label: "Line", icon: "" },
+      { id: "rect", label: "Rectangle", icon: "" },
+    ];
+    const dummyCtx = { requestRender() {} } as unknown as ToolContext;
+    const manager = new ToolManager(dummyCtx, tools, "select");
+    new ToolPalette(host, manager, () => {});
+
+    const treeBtn = host.querySelector("#design-tree-toggle") as HTMLElement;
+    const lineBtn = host.querySelector('button[data-tool="line"]') as HTMLElement;
+    const rectBtn = host.querySelector('button[data-tool="rect"]') as HTMLElement;
+
+    // English defaults
+    expect(treeBtn.dataset.tip).toBe("Design Tree (^B)");
+    expect(lineBtn.dataset.tip).toBe("Line (L)");
+    expect(rectBtn.dataset.tip).toBe("Rectangle (R)");
+
+    // Switch to French
+    setLocaleSetting("fr");
+    expect(treeBtn.dataset.tip).toBe("Arborescence (^B)");
+    expect(lineBtn.dataset.tip).toBe("Ligne (L)");
+    expect(rectBtn.dataset.tip).toBe("Rectangle (R)");
+
+    // Switch to Chinese
+    setLocaleSetting("zh-CN");
+    expect(treeBtn.dataset.tip).toBe("设计树 (^B)");
+    expect(lineBtn.dataset.tip).toBe("直线 (L)");
+    expect(rectBtn.dataset.tip).toBe("矩形 (R)");
+  });
+
+  it("updates Design Tree strip header and sections reactively", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+
+    const doc = new CADDocument({ width: 200, height: 200 });
+    new DesignTreePanel({
+      container: host,
+      doc,
+      onHoverEntity: () => {},
+      onHoverDimension: () => {},
+      onHoverConstraint: () => {},
+      pushHistory: () => {},
+      onDeleteSelection: () => {},
+    });
+
+    const titleEl = host.querySelector(".design-tree-title") as HTMLElement;
+    const closeBtn = host.querySelector(".tree-close-btn") as HTMLElement;
+
+    expect(titleEl.textContent).toBe("Design Tree");
+    expect(closeBtn.title).toBe("Close the Design Tree (Ctrl+B)");
+
+    setLocaleSetting("fr");
+    expect(titleEl.textContent).toBe("Arborescence de conception");
+    expect(closeBtn.title).toBe("Fermer l'arborescence (Ctrl+B)");
+
+    setLocaleSetting("zh-CN");
+    expect(titleEl.textContent).toBe("设计树");
+    expect(closeBtn.title).toBe("关闭设计树 (Ctrl+B)");
+  });
+
+  it("updates Toolpaths (CAM) strip buttons, empty state, and tooltips reactively", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+
+    const doc = new CADDocument({ width: 200, height: 200 });
+    mountCamBar(host, doc);
+
+    const titleEl = host.querySelector(".cam-title") as HTMLElement;
+    const addBtn = host.querySelector(".cam-add-btn") as HTMLElement;
+    const genBtn = host.querySelector(".cam-gen-btn") as HTMLButtonElement;
+
+    // English
+    expect(titleEl.textContent).toBe("Toolpaths");
+    expect(addBtn.textContent).toBe("+ Add Toolpath");
+    expect(genBtn.textContent).toBe("Generate G-code");
+    expect(genBtn.title).toBe("Add at least one toolpath first");
+    expect(host.querySelector(".cam-ops-empty")?.textContent).toContain("No toolpaths yet");
+
+    // French
+    setLocaleSetting("fr");
+    expect(titleEl.textContent).toBe("Trajectoires");
+    expect(addBtn.textContent).toBe("+ Ajouter trajectoire");
+    expect(genBtn.textContent).toBe("Générer G-code");
+    expect(genBtn.title).toBe("Ajouter d'abord au moins une trajectoire");
+    expect(host.querySelector(".cam-ops-empty")?.textContent).toContain("Aucune trajectoire");
+
+    // Chinese
+    setLocaleSetting("zh-CN");
+    expect(titleEl.textContent).toBe("刀路");
+    expect(addBtn.textContent).toBe("+ 添加刀路");
+    expect(genBtn.textContent).toBe("生成 G 代码");
+    expect(genBtn.title).toBe("请先添加至少一条刀路");
+    expect(host.querySelector(".cam-ops-empty")?.textContent).toContain("暂无刀路");
+  });
+
+  it("translates menus across all locales", () => {
+    // Test File menu
+    const fileHost = document.createElement("div");
+    document.body.appendChild(fileHost);
+    const fileMenu = new FileMenu(fileHost, {
+      onNew: () => {},
+      onStartScreen: () => {},
+      onOpen: () => {},
+      onCompare: () => {},
+      onSave: () => {},
+      onSaveAs: () => {},
+      onCopyFile: () => {},
+      onShareLink: () => {},
+      onSaveToHub: () => {},
+      onOpenRecent: () => {},
+      onOpenExample: () => {},
+      onAiAssistant: () => {},
+      onImportSvg: () => {},
+      onImportDxf: () => {},
+      onImportImage: () => {},
+      onImportStl: () => {},
+      onExportSvg: () => {},
+      onExportDxf: () => {},
+      onExportStl: () => {},
+    });
+
+    const fileBtn = fileHost.querySelector("button.btn") as HTMLButtonElement;
+    fileBtn.click();
+    const fileDropdown = document.body.querySelector(".fmenu-dropdown") as HTMLElement;
+    expect(fileDropdown.textContent).toContain("New Project");
+    expect(fileDropdown.textContent).toContain("Start Screen");
+    fileMenu.close();
+
+    setLocaleSetting("fr");
+    fileBtn.click();
+    expect(fileDropdown.textContent).toContain("Nouveau projet");
+    expect(fileDropdown.textContent).toContain("Écran d'accueil");
+    fileMenu.close();
+
+    setLocaleSetting("zh-CN");
+    fileBtn.click();
+    expect(fileDropdown.textContent).toContain("新建项目");
+    expect(fileDropdown.textContent).toContain("开始屏幕");
+    fileMenu.close();
+
+    // Test Edit command label translations
+    const copyCmd = command("copy");
+    const dummyCtx = {} as any;
+    expect(labelFor(copyCmd, dummyCtx, "edit-menu")).toBe("复制");
+    setLocaleSetting("fr");
+    expect(labelFor(copyCmd, dummyCtx, "edit-menu")).toBe("Copier");
+    setLocaleSetting("en");
+    expect(labelFor(copyCmd, dummyCtx, "edit-menu")).toBe("Copy");
+  });
+
+  it("translates ConstraintBar and AlignBar tooltips and headers across locales", () => {
+    setLocaleSetting("en");
+    const doc = new CADDocument({ width: 200, height: 200 }, "mm");
+    const cbHost = document.createElement("div");
+    const abHost = document.createElement("div");
+    new ConstraintBar(cbHost, doc, () => null, () => {}, () => {});
+    new AlignBar(abHost, doc, () => {});
+
+    const cbLabel = cbHost.querySelector(".cb-label") as HTMLElement;
+    const firstCbBtn = cbHost.querySelector("button.cbtn") as HTMLButtonElement;
+    const abLabel = abHost.querySelector(".cb-label") as HTMLElement;
+    const firstAbBtn = abHost.querySelector("button.cbtn") as HTMLButtonElement;
+
+    expect(cbLabel.textContent).toBe("Constraints");
+    expect(firstCbBtn.title).toContain("Coincident — Select 2 points");
+    expect(abLabel.textContent).toBe("Align");
+    expect(firstAbBtn.title).toBe("Center horizontally in the selected shape");
+
+    // French
+    setLocaleSetting("fr");
+    expect(cbLabel.textContent).toBe("Contraintes");
+    expect(firstCbBtn.title).toContain("Coïncident — Sélectionnez 2 points");
+    expect(abLabel.textContent).toBe("Aligner");
+    expect(firstAbBtn.title).toBe("Centrer horizontalement dans la forme sélectionnée");
+
+    // Chinese
+    setLocaleSetting("zh-CN");
+    expect(cbLabel.textContent).toBe("约束");
+    expect(firstCbBtn.title).toContain("重合 — 选择2个点");
+    expect(abLabel.textContent).toBe("对齐");
+    expect(firstAbBtn.title).toBe("在所选图形中水平居中");
+  });
+
+  it("translates SettingsBar, PropertiesBar, VariablesBar, and LayersBar across locales", () => {
+    setLocaleSetting("en");
+    const doc = new CADDocument({ width: 200, height: 200 }, "mm");
+
+    const sbHost = document.createElement("div");
+    const pbHost = document.createElement("div");
+    const vbHost = document.createElement("div");
+    const lbHost = document.createElement("div");
+
+    new SettingsBar(sbHost, doc, () => {}, () => {});
+    new PropertiesBar(pbHost, doc, () => {}, () => {}, () => {}, () => true);
+    new VariablesBar(vbHost, doc, () => {}, () => {});
+    new LayersBar(lbHost, doc, () => {});
+
+    // English checks
+    expect(sbHost.querySelector(".settings-title")?.textContent).toBe("Project Settings");
+    expect(pbHost.querySelector(".props-title")?.textContent).toBe("Properties");
+    expect(pbHost.querySelector(".props-empty")?.textContent).toContain("Select an object to edit its properties.");
+    expect(vbHost.querySelector(".vars-title")?.textContent).toBe("Variables");
+    expect(vbHost.querySelector("button.btn")?.textContent).toBe("+ Add variable");
+    expect(lbHost.querySelector(".layers-title")?.textContent).toBe("Layers");
+    expect(lbHost.querySelector("button.btn")?.textContent).toBe("+ New Layer");
+
+    // French checks
+    setLocaleSetting("fr");
+    expect(sbHost.querySelector(".settings-title")?.textContent).toBe("Paramètres du projet");
+    expect(pbHost.querySelector(".props-title")?.textContent).toBe("Propriétés");
+    expect(pbHost.querySelector(".props-empty")?.textContent).toContain("Sélectionnez un objet pour modifier ses propriétés.");
+    expect(vbHost.querySelector(".vars-title")?.textContent).toBe("Variables");
+    expect(vbHost.querySelector("button.btn")?.textContent).toBe("+ Ajouter une variable");
+    expect(lbHost.querySelector(".layers-title")?.textContent).toBe("Calques");
+    expect(lbHost.querySelector("button.btn")?.textContent).toBe("+ Nouveau calque");
+
+    // Chinese checks
+    setLocaleSetting("zh-CN");
+    expect(sbHost.querySelector(".settings-title")?.textContent).toBe("项目设置");
+    expect(pbHost.querySelector(".props-title")?.textContent).toBe("属性");
+    expect(pbHost.querySelector(".props-empty")?.textContent).toContain("请选择一个对象以编辑其属性。");
+    expect(vbHost.querySelector(".vars-title")?.textContent).toBe("变量");
+    expect(vbHost.querySelector("button.btn")?.textContent).toBe("+ 添加变量");
+    expect(lbHost.querySelector(".layers-title")?.textContent).toBe("图层");
+    expect(lbHost.querySelector("button.btn")?.textContent).toBe("+ 新建图层");
+  });
+
+  it("translates Machine Settings and Send Feedback dialogs across locales", () => {
+    setLocaleSetting("en");
+    const doc = new CADDocument({ width: 200, height: 200 }, "mm");
+
+    // Machine settings in EN
+    showMachineSettingsDialog({ doc, pushHistory: () => {} });
+    let modal = document.querySelector(".post-settings-dialog") as HTMLElement;
+    expect(modal.querySelector(".post-settings-title")?.textContent).toBe("Machine Settings");
+    expect(modal.textContent).toContain("Machine type");
+    (modal.querySelector(".about-close") as HTMLButtonElement).click();
+
+    // Machine settings in FR
+    setLocaleSetting("fr");
+    showMachineSettingsDialog({ doc, pushHistory: () => {} });
+    modal = document.querySelector(".post-settings-dialog") as HTMLElement;
+    expect(modal.querySelector(".post-settings-title")?.textContent).toBe("Paramètres machine");
+    expect(modal.textContent).toContain("Type de machine");
+    (modal.querySelector(".about-close") as HTMLButtonElement).click();
+
+    // Machine settings in ZH
+    setLocaleSetting("zh-CN");
+    showMachineSettingsDialog({ doc, pushHistory: () => {} });
+    modal = document.querySelector(".post-settings-dialog") as HTMLElement;
+    expect(modal.querySelector(".post-settings-title")?.textContent).toBe("机床设置");
+    expect(modal.textContent).toContain("机床类型");
+    (modal.querySelector(".about-close") as HTMLButtonElement).click();
+
+    // Feedback dialog in EN
+    setLocaleSetting("en");
+    showFeedbackDialog();
+    let fbModal = document.querySelector(".feedback-dialog") as HTMLElement;
+    expect(fbModal.querySelector(".feedback-title")?.textContent).toBe("Send Feedback");
+    expect(fbModal.textContent).toContain("Category");
+    (fbModal.querySelector(".about-close") as HTMLButtonElement).click();
+
+    // Feedback dialog in FR
+    setLocaleSetting("fr");
+    showFeedbackDialog();
+    fbModal = document.querySelector(".feedback-dialog") as HTMLElement;
+    expect(fbModal.querySelector(".feedback-title")?.textContent).toBe("Envoyer des commentaires");
+    expect(fbModal.textContent).toContain("Catégorie");
+    (fbModal.querySelector(".about-close") as HTMLButtonElement).click();
+
+    // Feedback dialog in ZH
+    setLocaleSetting("zh-CN");
+    showFeedbackDialog();
+    fbModal = document.querySelector(".feedback-dialog") as HTMLElement;
+    expect(fbModal.querySelector(".feedback-title")?.textContent).toBe("发送反馈");
+    expect(fbModal.textContent).toContain("反馈类型");
+    (fbModal.querySelector(".about-close") as HTMLButtonElement).click();
   });
 });

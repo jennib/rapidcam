@@ -92,7 +92,7 @@ export class HelpMenu {
     }
 
     this.sep();
-    this.sectionLabel("File Format");
+    this.sectionLabel(t("menu.fileFormat"));
     this.externalItem(t("menu.fileFormatGuide"), FORMAT_DOC_URL);
     this.externalItem(t("menu.jsonSchema"), SCHEMA_URL);
   }

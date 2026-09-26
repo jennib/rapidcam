@@ -10,10 +10,14 @@ import { ContextMenu } from "./contextMenu";
 import { toast } from "./toast";
 import { blockSubtreeEntityIds } from "../model/blockTree";
 import { getTreeDragPayload, setTreeDragPayload } from "./designTree";
+import { onLocaleChange, t } from "../i18n";
 
 export class LayersBar {
   private content!: HTMLElement;
   private listEl!: HTMLElement;
+  private titleEl!: HTMLElement;
+  private toggleBtn!: HTMLButtonElement;
+  private addBtn!: HTMLButtonElement;
   private isCollapsed = false;
   private readonly menu = new ContextMenu();
 
@@ -23,6 +27,8 @@ export class LayersBar {
     private pushHistory: () => void,
   ) {
     this.build();
+    this.relabel();
+    onLocaleChange(() => this.relabel());
     this.doc.onChange(() => this.render());
     this.render();
   }
@@ -33,17 +39,17 @@ export class LayersBar {
     const header = document.createElement("div");
     header.className = "layers-header";
 
-    const title = document.createElement("div");
-    title.className = "layers-title";
-    title.textContent = "Layers";
-    header.appendChild(title);
+    this.titleEl = document.createElement("div");
+    this.titleEl.className = "layers-title";
+    this.titleEl.textContent = t("layers.title");
+    header.appendChild(this.titleEl);
 
-    const toggleBtn = document.createElement("button");
-    toggleBtn.className = "layers-toggle";
-    toggleBtn.textContent = "›";
-    toggleBtn.title = "Collapse/Expand";
-    toggleBtn.addEventListener("click", () => this.toggleCollapse());
-    header.appendChild(toggleBtn);
+    this.toggleBtn = document.createElement("button");
+    this.toggleBtn.className = "layers-toggle";
+    this.toggleBtn.textContent = "›";
+    this.toggleBtn.title = t("common.collapseExpand");
+    this.toggleBtn.addEventListener("click", () => this.toggleCollapse());
+    header.appendChild(this.toggleBtn);
 
     this.host.appendChild(header);
 
@@ -57,11 +63,11 @@ export class LayersBar {
     this.listEl.style.marginBottom = "8px";
     this.content.appendChild(this.listEl);
 
-    const addBtn = document.createElement("button");
-    addBtn.className = "btn";
-    addBtn.textContent = "+ New Layer";
-    addBtn.style.width = "100%";
-    addBtn.onclick = () => {
+    this.addBtn = document.createElement("button");
+    this.addBtn.className = "btn";
+    this.addBtn.textContent = t("layers.newLayer");
+    this.addBtn.style.width = "100%";
+    this.addBtn.onclick = () => {
       this.pushHistory();
       const newLayer: LayerDef = {
         id: uniqueId("layer"),
@@ -74,9 +80,16 @@ export class LayersBar {
       this.doc.activeLayerId = newLayer.id;
       this.doc.emitChange();
     };
-    this.content.appendChild(addBtn);
+    this.content.appendChild(this.addBtn);
 
     this.host.appendChild(this.content);
+  }
+
+  relabel(): void {
+    if (this.titleEl) this.titleEl.textContent = t("layers.title");
+    if (this.toggleBtn) this.toggleBtn.title = t("common.collapseExpand");
+    if (this.addBtn) this.addBtn.textContent = t("layers.newLayer");
+    this.render();
   }
 
   private toggleCollapse(): void {
@@ -123,7 +136,7 @@ export class LayersBar {
       colorInp.type = "color";
       colorInp.className = "layer-color";
       colorInp.value = layer.color;
-      colorInp.title = `Layer colour — ${layer.color}`;
+      colorInp.title = t("layers.colorTip", { color: layer.color });
       colorInp.onchange = () => {
         this.pushHistory();
         layer.color = colorInp.value;
@@ -147,7 +160,7 @@ export class LayersBar {
       const visBtn = document.createElement("button");
       visBtn.className = layer.visible ? "icon-btn" : "icon-btn off";
       visBtn.innerHTML = layer.visible ? STATE_ICONS.eye : STATE_ICONS.eyeOff;
-      visBtn.title = layer.visible ? "Hide this layer" : "Show this layer";
+      visBtn.title = layer.visible ? t("layers.hideLayer") : t("layers.showLayer");
       visBtn.onclick = () => {
         this.pushHistory();
         layer.visible = !layer.visible;
@@ -160,7 +173,7 @@ export class LayersBar {
       const lockBtn = document.createElement("button");
       lockBtn.className = layer.locked ? "icon-btn on" : "icon-btn";
       lockBtn.innerHTML = layer.locked ? STATE_ICONS.lock : STATE_ICONS.unlock;
-      lockBtn.title = layer.locked ? "Unlock this layer" : "Lock this layer";
+      lockBtn.title = layer.locked ? t("layers.unlockLayer") : t("layers.lockLayer");
       lockBtn.onclick = () => {
         this.pushHistory();
         layer.locked = !layer.locked;
@@ -175,9 +188,7 @@ export class LayersBar {
       fixBtn.className = "icon-btn";
       fixBtn.innerHTML = STATE_ICONS.clamp;
       fixBtn.style.opacity = layer.fixture ? "1" : "0.35";
-      fixBtn.title = layer.fixture
-        ? "Workholding layer (clamps / keep-outs) — click to make it a normal layer"
-        : "Mark as a workholding (fixture) layer";
+      fixBtn.title = layer.fixture ? t("layers.fixtureTipOn") : t("layers.fixtureTipOff");
       fixBtn.onclick = () => {
         this.pushHistory();
         layer.fixture = !layer.fixture;
@@ -202,9 +213,7 @@ export class LayersBar {
         htInp.placeholder = "unset";
         htInp.className = "dim";
         htInp.style.width = "42px";
-        htInp.title =
-          `Default clamp height above the stock top (${unit}) — rapids must clear this. ` +
-          `Blank = unknown, which blocks every pass. A clamp can override it in the properties panel.`;
+        htInp.title = t("layers.clampHeightTip", { unit });
         htInp.onchange = () => {
           this.pushHistory();
           const v = parseLength(htInp.value, unit);
@@ -221,9 +230,7 @@ export class LayersBar {
         beamBtn.className = "icon-btn layer-beam-toggle";
         beamBtn.innerHTML = STATE_ICONS.bolt;
         beamBtn.style.opacity = layer.laser ? "1" : "0.35";
-        beamBtn.title = layer.laser
-          ? "This layer sets its own power and speed — click to let each toolpath keep its own"
-          : "Give this layer its own power and speed, shared by every toolpath that cuts it";
+        beamBtn.title = layer.laser ? t("layers.beamTipOn") : t("layers.beamTipOff");
         beamBtn.onclick = () => {
           this.pushHistory();
           layer.laser = layer.laser
@@ -246,7 +253,7 @@ export class LayersBar {
       const delBtn = document.createElement("button");
       delBtn.className = "icon-btn danger";
       delBtn.innerHTML = STATE_ICONS.bin;
-      delBtn.title = "Delete Layer";
+      delBtn.title = t("layers.deleteLayer");
       delBtn.disabled = this.doc.layers.length <= 1;
       delBtn.style.opacity = delBtn.disabled ? "0.3" : "1";
       delBtn.onclick = () => void this.deleteLayer(layer);

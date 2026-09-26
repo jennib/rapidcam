@@ -8,6 +8,7 @@
 import type { CADDocument } from "../model/document";
 import type { CenterAxis } from "../tools/centerCommand";
 import { canCenter } from "../tools/centerCommand";
+import { onLocaleChange, t } from "../i18n";
 
 /**
  * Stroke icons for the three centring actions, matching ui/constraintIcons.ts.
@@ -77,6 +78,7 @@ const BUTTONS: AlignButton[] = [
 
 export class AlignBar {
   private buttons: HTMLButtonElement[] = [];
+  private labelEl!: HTMLElement;
 
   constructor(
     private host: HTMLElement,
@@ -84,6 +86,8 @@ export class AlignBar {
     private onCenter: (axis: CenterAxis) => void,
   ) {
     this.build();
+    this.relabel();
+    onLocaleChange(() => this.relabel());
     this.doc.onChange(() => this.refresh());
     this.refresh();
   }
@@ -93,6 +97,7 @@ export class AlignBar {
     label.className = "cb-label";
     label.textContent = "Align";
     this.host.appendChild(label);
+    this.labelEl = label;
 
     for (const b of BUTTONS) {
       const btn = document.createElement("button");
@@ -103,6 +108,25 @@ export class AlignBar {
       btn.addEventListener("click", () => this.onCenter(b.axis));
       this.host.appendChild(btn);
       this.buttons.push(btn);
+    }
+  }
+
+  relabel(): void {
+    if (this.labelEl) {
+      this.labelEl.textContent = t("align.title");
+    }
+    const specs = [
+      { axis: "h" as const, title: t("align.centerHTip"), aria: t("align.centerH") },
+      { axis: "v" as const, title: t("align.centerVTip"), aria: t("align.centerV") },
+      { axis: "both" as const, title: t("align.centerBothTip"), aria: t("align.centerBoth") },
+    ];
+    for (let i = 0; i < this.buttons.length; i++) {
+      const btn = this.buttons[i];
+      const spec = specs[i];
+      if (btn && spec) {
+        btn.title = spec.title;
+        btn.setAttribute("aria-label", spec.aria);
+      }
     }
   }
 

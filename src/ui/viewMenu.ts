@@ -91,14 +91,14 @@ export class ViewMenu {
     // No key hint: "f" is the Fillet tool (see tools/shortcuts.ts), which wins,
     // so advertising F here promised a shortcut that never fired. helpContent.ts
     // has always said so correctly; this menu was the one telling the lie.
-    this.item("Fit View", "", () => {
+    this.item(t("menu.fitView"), "", () => {
       this.close();
       this.cb.onFit();
     });
     // Greyed, not hidden, when nothing is selected — the same rule the Edit
     // menu applies, so a command that exists does not vanish and reappear.
     this.item(
-      "Zoom to Selection",
+      t("menu.zoomSelection"),
       "Z",
       () => {
         this.close();
@@ -108,29 +108,29 @@ export class ViewMenu {
     );
     this.separator();
     const dimsOn = this.cb.areDimensionsVisible();
-    this.item(`${dimsOn ? "✓ " : "   "}Dimensions`, "", () => {
+    this.item(`${dimsOn ? "✓ " : "   "}${t("menu.dimensions")}`, "", () => {
       this.close();
       this.cb.onToggleDimensions();
     });
     const toolpathsOn = this.cb.areToolpathsVisible();
-    this.item(`${toolpathsOn ? "✓ " : "   "}Toolpaths`, "", () => {
+    this.item(`${toolpathsOn ? "✓ " : "   "}${t("menu.toolpaths")}`, "", () => {
       this.close();
       this.cb.onToggleToolpaths();
     });
     const swathOn = this.cb.isSwathVisible();
-    this.item(`${swathOn ? "✓ " : "   "}Tool Swath`, "", () => {
+    this.item(`${swathOn ? "✓ " : "   "}${t("menu.toolSwath")}`, "", () => {
       this.close();
       this.cb.onToggleSwath();
     });
     if (this.cb.isRotaryDoc()) {
       const wrapOn = this.cb.isRotaryWrapVisible();
-      this.item(`${wrapOn ? "✓ " : "   "}Rotary Wrap Hint`, "", () => {
+      this.item(`${wrapOn ? "✓ " : "   "}${t("menu.rotaryWrapHint")}`, "", () => {
         this.close();
         this.cb.onToggleRotaryWrap();
       });
     }
     const checked = this.cb.is3DVisible();
-    this.item((checked ? "✓ " : "   ") + PREVIEW_TOGGLE_LABEL, "", () => {
+    this.item((checked ? "✓ " : "   ") + (t("menu.preview3d") || PREVIEW_TOGGLE_LABEL), "", () => {
       this.close();
       this.cb.onToggle3D();
     });
@@ -139,7 +139,7 @@ export class ViewMenu {
     // surface because it is a property of the person at the machine, not of
     // the machine (Settings) or the design (Project Settings).
     this.separator();
-    this.heading("Interface Size");
+    this.heading(t("menu.interfaceSize"));
     const current = getUiScale();
     for (const opt of UI_SCALES) {
       this.item(`${opt.id === current ? "✓ " : "   "}${opt.label}`, opt.percent, () => {
@@ -153,7 +153,7 @@ export class ViewMenu {
     }
 
     this.separator();
-    this.item("Toggle Fullscreen", "F11", () => {
+    this.item(t("common.fullscreen"), "F11", () => {
       this.close();
       if (!document.fullscreenElement) {
         document.documentElement.requestFullscreen().catch(() => {});

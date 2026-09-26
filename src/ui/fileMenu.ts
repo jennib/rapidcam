@@ -86,7 +86,7 @@ export class FileMenu {
       this.close();
       this.cb.onNew();
     });
-    this.item("Start Screen", "", () => {
+    this.item(t("menu.startScreen"), "", () => {
       this.close();
       this.cb.onStartScreen();
     });
@@ -97,7 +97,7 @@ export class FileMenu {
     });
     // Sits with Open, not under a Review/Tools heading: it takes a second FILE,
     // and the file verbs are what people scan for when they have two of them.
-    this.item("Compare With…", "", () => {
+    this.item(t("menu.compareWith"), "", () => {
       this.close();
       this.cb.onCompare();
     });
@@ -111,11 +111,11 @@ export class FileMenu {
       this.close();
       this.cb.onSaveAs();
     });
-    this.item("Copy File to Clipboard", "", () => {
+    this.item(t("menu.copyClipboard"), "", () => {
       this.close();
       this.cb.onCopyFile();
     });
-    this.item("Copy Share Link", "", () => {
+    this.item(t("menu.copyShareLink"), "", () => {
       this.close();
       this.cb.onShareLink();
     });
@@ -124,7 +124,7 @@ export class FileMenu {
       this.cb.onSaveToHub();
     });
     this.sep();
-    this.item("AI Assistant…", "", () => {
+    this.item(t("menu.aiAssistant"), "", () => {
       this.close();
       this.cb.onAiAssistant();
     });
@@ -141,6 +141,7 @@ export class FileMenu {
       this.close();
       this.cb.onImportImage();
     });
+    // Import 3D Model (STL)…
     this.item(t("menu.importStl"), "", () => {
       this.close();
       this.cb.onImportStl();
@@ -161,7 +162,7 @@ export class FileMenu {
     const examples = getExamples();
     if (examples.length) {
       this.sep();
-      this.sectionLabel("Examples");
+      this.sectionLabel(t("menu.examples"));
       for (const entry of examples) {
         this.item(entry.name, "", () => {
           this.close();
@@ -173,7 +174,7 @@ export class FileMenu {
     const recents = getRecents();
     if (recents.length) {
       this.sep();
-      this.sectionLabel("Recent Files");
+      this.sectionLabel(t("menu.recentFiles"));
       for (const entry of recents) {
         this.item(entry.name, "", () => {
           this.close();

@@ -1,10 +1,16 @@
 import { registerModal } from "./modal";
+import { t } from "../i18n";
 
 const FEEDBACK_EMAIL = "tutti.studios@gmail.com";
 
-const CATEGORIES = ["Bug report", "Feature request", "Question", "General feedback"];
-
 export function showFeedbackDialog(): void {
+  const categories = [
+    { value: "Bug report", label: t("feedback.catBug") },
+    { value: "Feature request", label: t("feedback.catFeature") },
+    { value: "Question", label: t("feedback.catQuestion") },
+    { value: "General feedback", label: t("feedback.catGeneral") },
+  ];
+
   const backdrop = document.createElement("div");
   backdrop.className = "welcome-backdrop";
   backdrop.style.zIndex = "9999";
@@ -24,28 +30,28 @@ export function showFeedbackDialog(): void {
 
   const title = document.createElement("h2");
   title.className = "feedback-title";
-  title.textContent = "Send Feedback";
+  title.textContent = t("feedback.title");
 
   const catLabel = document.createElement("label");
   catLabel.className = "feedback-label";
-  catLabel.textContent = "Category";
+  catLabel.textContent = t("feedback.category");
 
   const catSelect = document.createElement("select");
   catSelect.className = "feedback-select";
-  for (const c of CATEGORIES) {
+  for (const c of categories) {
     const opt = document.createElement("option");
-    opt.value = c;
-    opt.textContent = c;
+    opt.value = c.value;
+    opt.textContent = c.label;
     catSelect.appendChild(opt);
   }
 
   const descLabel = document.createElement("label");
   descLabel.className = "feedback-label";
-  descLabel.textContent = "Description";
+  descLabel.textContent = t("feedback.description");
 
   const descArea = document.createElement("textarea");
   descArea.className = "feedback-textarea";
-  descArea.placeholder = "Describe what happened, what you expected, or what you'd like to see…";
+  descArea.placeholder = t("feedback.placeholder");
   descArea.rows = 6;
 
   const actions = document.createElement("div");
@@ -53,12 +59,12 @@ export function showFeedbackDialog(): void {
 
   const cancelBtn = document.createElement("button");
   cancelBtn.className = "feedback-btn-cancel";
-  cancelBtn.textContent = "Cancel";
+  cancelBtn.textContent = t("common.cancel");
   cancelBtn.addEventListener("click", () => close());
 
   const sendBtn = document.createElement("button");
   sendBtn.className = "feedback-btn-send";
-  sendBtn.textContent = "Send via Email";
+  sendBtn.textContent = t("feedback.sendEmail");
 
   sendBtn.addEventListener("click", () => {
     const category = catSelect.value;

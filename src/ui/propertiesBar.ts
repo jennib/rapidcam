@@ -55,6 +55,7 @@ import { lengthCodec } from "./propertiesBar/lengthCodec";
 import { TransformSections } from "./propertiesBar/sections/transform";
 import { toast } from "./toast";
 import { openWebFontDialog } from "./webFontDialog";
+import { onLocaleChange, t } from "../i18n";
 
 /**
  * Menu entries for the ƒx variable picker: a clickable row per variable (drives
@@ -67,11 +68,11 @@ export function varPickerEntries(
 ): ContextMenuEntry[] {
   if (variables.length === 0) {
     return [
-      { label: "No variables yet — add one in Variables below", enabled: false, onClick: () => {} },
+      { label: t("properties.noVariables"), enabled: false, onClick: () => {} },
     ];
   }
   const entries: ContextMenuEntry[] = [
-    { label: "Drive by variable:", enabled: false, onClick: () => {} },
+    { label: t("properties.driveByVariable"), enabled: false, onClick: () => {} },
   ];
   for (const v of variables) {
     entries.push({ label: `${v.name} = ${v.value}`, onClick: () => onPick(v.name) });
@@ -100,6 +101,8 @@ export class PropertiesBar {
 
   private content!: HTMLElement;
   private constructionBtn!: HTMLButtonElement;
+  private titleEl!: HTMLElement;
+  private toggleBtn!: HTMLButtonElement;
   private isCollapsed = false;
   /** Shared popup for the ƒx badge's "drive by a variable" picker. */
   private readonly fxMenu = new ContextMenu();
@@ -128,6 +131,8 @@ export class PropertiesBar {
       solve: () => this.solve(),
     });
     this.build();
+    this.relabel();
+    onLocaleChange(() => this.relabel());
     this.doc.onChange(() => this.refresh());
     this.refresh();
   }
@@ -138,17 +143,17 @@ export class PropertiesBar {
     const header = document.createElement("div");
     header.className = "props-header";
 
-    const title = document.createElement("div");
-    title.className = "props-title";
-    title.textContent = "Properties";
-    header.appendChild(title);
+    this.titleEl = document.createElement("div");
+    this.titleEl.className = "props-title";
+    this.titleEl.textContent = t("properties.title");
+    header.appendChild(this.titleEl);
 
-    const toggleBtn = document.createElement("button");
-    toggleBtn.className = "props-toggle";
-    toggleBtn.textContent = "›";
-    toggleBtn.title = "Collapse/Expand";
-    toggleBtn.addEventListener("click", () => this.toggleCollapse());
-    header.appendChild(toggleBtn);
+    this.toggleBtn = document.createElement("button");
+    this.toggleBtn.className = "props-toggle";
+    this.toggleBtn.textContent = "›";
+    this.toggleBtn.title = t("common.collapseExpand");
+    this.toggleBtn.addEventListener("click", () => this.toggleCollapse());
+    header.appendChild(this.toggleBtn);
 
     this.host.appendChild(header);
 
@@ -158,12 +163,22 @@ export class PropertiesBar {
     this.constructionBtn = document.createElement("button");
     this.constructionBtn.className = "btn props-construction-btn";
     this.constructionBtn.innerHTML =
-      '<input type="checkbox" class="cm-checkbox" style="pointer-events: none;"> Construction Mode';
-    this.constructionBtn.title =
-      "New shapes are drawn as construction geometry until this is off again (X)";
+      `<input type="checkbox" class="cm-checkbox" style="pointer-events: none;"> ${t("properties.constructionMode")}`;
+    this.constructionBtn.title = t("properties.constructionModeTip");
     this.constructionBtn.addEventListener("click", () => this.onConstructionToggle());
 
     this.host.appendChild(this.content);
+  }
+
+  relabel(): void {
+    if (this.titleEl) this.titleEl.textContent = t("properties.title");
+    if (this.toggleBtn) this.toggleBtn.title = t("common.collapseExpand");
+    if (this.constructionBtn) {
+      this.constructionBtn.innerHTML =
+        `<input type="checkbox" class="cm-checkbox" style="pointer-events: none;"> ${t("properties.constructionMode")}`;
+      this.constructionBtn.title = t("properties.constructionModeTip");
+    }
+    this.refresh();
   }
 
   private toggleCollapse(): void {
@@ -208,7 +223,7 @@ export class PropertiesBar {
       empty.className = "props-empty";
       empty.innerHTML = `
         <div class="empty-icon">⬚</div>
-        <div>Select an object to edit its properties.</div>
+        <div>${t("properties.empty")}</div>
       `;
       this.content.appendChild(empty);
       return;

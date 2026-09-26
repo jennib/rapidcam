@@ -17,6 +17,7 @@
 import { formatAngle, formatLengthWithUnit } from "../core/units";
 import { describeDimension } from "./dimensionLabels";
 import { blockSubtreeEntityIds, childGroupsOf } from "../model/blockTree";
+import { onLocaleChange, t } from "../i18n";
 import {
   captureBlockTree,
   enterBlockEdit,
@@ -113,6 +114,8 @@ export class DesignTreePanel {
 
   private readonly panelEl: HTMLElement;
   private readonly bodyEl: HTMLElement;
+  private titleEl: HTMLElement | null = null;
+  private closeBtn: HTMLButtonElement | null = null;
 
   private open = false;
   private dirty = true;
@@ -166,6 +169,10 @@ export class DesignTreePanel {
     opts.container.appendChild(this.panelEl);
 
     this.doc.onChange(() => this.refresh());
+    onLocaleChange(() => {
+      this.relabelHeader();
+      if (this.open) this.rebuild();
+    });
     this.setOpen(false);
   }
 
@@ -267,16 +274,23 @@ export class DesignTreePanel {
 
     const title = document.createElement("div");
     title.className = "design-tree-title";
-    title.textContent = "Design Tree";
+    title.textContent = t("designTree.title");
+    this.titleEl = title;
 
     const closeBtn = document.createElement("button");
     closeBtn.className = "tree-close-btn";
     closeBtn.textContent = "«";
-    closeBtn.title = "Close the Design Tree (Ctrl+B)";
+    closeBtn.title = t("designTree.closeTip");
     closeBtn.addEventListener("click", () => this.setOpen(false));
+    this.closeBtn = closeBtn;
 
     header.append(title, closeBtn);
     return header;
+  }
+
+  private relabelHeader(): void {
+    if (this.titleEl) this.titleEl.textContent = t("designTree.title");
+    if (this.closeBtn) this.closeBtn.title = t("designTree.closeTip");
   }
 
   private rebuild(): void {
@@ -299,7 +313,7 @@ export class DesignTreePanel {
         color: layer.color,
         visible: layer.visible,
         locked: layer.locked,
-        labelTitle: "Click to make this the active layer",
+        labelTitle: t("designTree.makeActiveLayer"),
         onLabelClick: () => {
           this.doc.activeLayerId = layer.id;
           this.doc.emitChange();
@@ -391,7 +405,7 @@ export class DesignTreePanel {
     if (dims.length > 0) {
       const folder = this.folderNode({
         id: "section:dimensions",
-        title: "Dimensions",
+        title: t("designTree.dimensions"),
         count: dims.length,
         badge: "⟷",
       });
@@ -402,7 +416,7 @@ export class DesignTreePanel {
     if (this.doc.constraints.length > 0) {
       const folder = this.folderNode({
         id: "section:constraints",
-        title: "Constraints",
+        title: t("designTree.constraints"),
         count: this.doc.constraints.length,
         badge: "⚯",
         // Whether the sketch is over-, under- or fully constrained belongs here
@@ -418,7 +432,7 @@ export class DesignTreePanel {
     if (drawable.length === 0 && dims.length === 0) {
       const empty = document.createElement("div");
       empty.className = "design-tree-empty";
-      empty.textContent = "Nothing drawn yet.";
+      empty.textContent = t("designTree.nothingDrawn");
       this.bodyEl.appendChild(empty);
     }
 
@@ -479,7 +493,7 @@ export class DesignTreePanel {
     const arrow = document.createElement("button");
     arrow.className = "tree-arrow";
     arrow.textContent = collapsed ? "▸" : "▾";
-    arrow.title = collapsed ? "Expand" : "Collapse";
+    arrow.title = collapsed ? t("common.expand") : t("common.collapse");
 
     const label = document.createElement("div");
     label.className = "tree-label-group";
@@ -538,7 +552,7 @@ export class DesignTreePanel {
       this.folded[opts.id] = next;
       childrenEl.style.display = next ? "none" : "";
       arrow.textContent = next ? "▸" : "▾";
-      arrow.title = next ? "Expand" : "Collapse";
+      arrow.title = next ? t("common.expand") : t("common.collapse");
     };
     arrow.addEventListener("click", fold);
     // A label with its own job (select the group, activate the layer) keeps it;
