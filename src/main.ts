@@ -4,7 +4,7 @@ import { App } from "./app";
 import { installLongTaskWatch, longTasks } from "./core/longTasks";
 import { migrateLegacyStorage } from "./core/storageMigration";
 import { applyUiScale, getUiScale } from "./core/uiScale";
-import { installDesktopFileOpen } from "./io/desktopBridge";
+import { desktopBridge, installDesktopFileOpen } from "./io/desktopBridge";
 import { consumeOAuthCallback } from "./io/hubAuth";
 import { closeWelcomeScreen } from "./ui/welcomeScreen";
 import { syncColorsFromTheme } from "./view/colors";
@@ -137,6 +137,21 @@ function bootApp(): void {
     if (await app.project.openFileText(text, name, handle)) closeWelcomeScreen();
   });
   showConsentBannerIfNeeded();
+  // Desktop direct downloads only: a quiet "RapidCAM x.y.z is available".
+  // Deferred so it never competes with startup, and loaded lazily so the web
+  // build doesn't carry it in the startup bundle. Silent on any failure.
+  if (desktopBridge()) {
+    setTimeout(() => {
+      void (async () => {
+        const [{ findDesktopUpdate }, { showUpdateNotice }] = await Promise.all([
+          import("./io/updateCheck"),
+          import("./ui/updateNotice"),
+        ]);
+        const version = await findDesktopUpdate(__APP_VERSION__);
+        if (version) showUpdateNotice(version);
+      })().catch(() => {});
+    }, 5000);
+  }
   // Dev-only inspection hook for automated UI verification (stripped from prod builds).
   if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) {
     window.__app = app;

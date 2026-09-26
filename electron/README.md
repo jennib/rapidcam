@@ -97,8 +97,14 @@ Driven for real on Windows 11 (x64), 2026-09-24:
   an Entra app with a Partner Center role, and this Individual developer account
   has nowhere to grant one. Bundling verified locally on the 2.0.0 packages
   (makeappx: both architectures in, identity `JennB.Rapidcam`); never yet run in CI.
-- **Auto-update:** none. When it is added, the main and legacy Mac builds need
-  separate update channels.
+- **Auto-update:** none — an update NOTICE instead (`src/io/updateCheck.ts`).
+  Direct downloads check `jennib/rapidcam-releases`' latest release once a day
+  and show "RapidCAM x.y.z is available — Download / Later", linking to
+  rcamhub.com/download (which serves the legacy macOS 12 build too, so no
+  separate channel is needed). Silent on the web, offline, and in the
+  Microsoft Store build (`process.windowsStore` via `rcam:app-info`), which
+  the Store updates. A real auto-updater (electron-updater) would need an
+  Apple Developer ID to work on macOS at all; revisit when signing exists.
 - **Release workflow:** ran for v2.0.0 (2026-09-25). The Store-bundle steps were added after it and have not run in CI yet.
 - **Storage:** autosave, recents and settings live under the desktop origin,
   separate from the website's. Nothing migrates between the two; users bring
