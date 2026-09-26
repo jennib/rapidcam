@@ -98,10 +98,13 @@ Driven for real on Windows 11 (x64), 2026-09-24:
   has nowhere to grant one. Bundling verified locally on the 2.0.0 packages
   (makeappx: both architectures in, identity `JennB.Rapidcam`); never yet run in CI.
 - **Auto-update:** none — an update NOTICE instead (`src/io/updateCheck.ts`).
-  Direct downloads check `jennib/rapidcam-releases`' latest release once a day
-  and show "RapidCAM x.y.z is available — Download / Later", linking to
-  rcamhub.com/download (which serves the legacy macOS 12 build too, so no
-  separate channel is needed). Silent on the web, offline, and in the
+  Direct downloads ask **rcamhub.com/api/desktop/latest** once a day (GitHub's
+  latest-release API only as a fallback) and show "RapidCAM x.y.z is available
+  — Download / Later", linking to rcamhub.com/download (which serves the legacy
+  macOS 12 build too, so no separate channel is needed). The hub address is the
+  point: it is baked into every installed copy, and it is ours — the hub's
+  `DESKTOP_UPDATE_MESSAGE` / `DESKTOP_UPDATE_OFF` change what every copy shows
+  without a desktop release. Silent on the web, offline, and in the
   Microsoft Store build (`process.windowsStore` via `rcam:app-info`), which
   the Store updates. A real auto-updater (electron-updater) would need an
   Apple Developer ID to work on macOS at all; revisit when signing exists.

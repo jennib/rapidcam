@@ -68,7 +68,7 @@ Sign-in: **(fill in)**, e.g. which GitHub or email login.
 
 **Environment variables:**
 - `rapidcam`: `VITE_POSTHOG_KEY` (production). Preview/staging has no key of its own yet; optional.
-- `rcamhub`: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (**secret**, full database access), `NEXT_PUBLIC_ENABLE_GOOGLE_AUTH` (production only), `NEXT_PUBLIC_AUTH_COOKIE_DOMAIN`, `GOOGLE_SITE_VERIFICATION`. What each does: rcamhub's README.
+- `rcamhub`: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (**secret**, full database access), `NEXT_PUBLIC_ENABLE_GOOGLE_AUTH` (production only), `NEXT_PUBLIC_AUTH_COOKIE_DOMAIN`, `GOOGLE_SITE_VERIFICATION`, and the desktop update notice's two switches: `DESKTOP_UPDATE_MESSAGE` (an optional line every installed desktop copy shows) and `DESKTOP_UPDATE_OFF=1` (silences the notice everywhere, e.g. while a bad release is pulled). What each does: rcamhub's README.
 
 ---
 
