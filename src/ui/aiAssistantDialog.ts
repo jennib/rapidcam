@@ -19,6 +19,7 @@ import type { CADDocument } from "../model/document";
 import { copyToClipboard } from "./clipboard";
 import { registerModal } from "./modal";
 import { toast } from "./toast";
+import { t } from "../i18n";
 
 /** The single URL an autonomous agent needs — /llms.txt links everything else. */
 const AGENT_DOCS_URL = "https://rcamhub.com/llms.txt";
@@ -106,12 +107,11 @@ export function showAiAssistantDialog(
 
   const title = document.createElement("h2");
   title.style.cssText = "margin:0 0 6px 0;font-size:18px;";
-  title.textContent = "AI Assistant";
+  title.textContent = t("ai.title");
 
   const intro = document.createElement("p");
   intro.style.cssText = "font-size:13px;color:var(--text-dim);margin:0 0 14px 0;";
-  intro.textContent =
-    "Have any AI chat (Claude, ChatGPT, …) design for this machine: copy a prompt out, paste its .rcam JSON back. RapidCAM checks the result and writes the fix-it report for you.";
+  intro.textContent = t("ai.intro");
 
   const sectionCss = "font-size:13px;font-weight:600;margin:14px 0 6px 0;";
   const hintCss = "font-size:12px;color:var(--text-dim);margin:0 0 8px 0;";
@@ -120,7 +120,7 @@ export function showAiAssistantDialog(
   const s1 = document.createElement("div");
   const s1Title = document.createElement("div");
   s1Title.style.cssText = sectionCss;
-  s1Title.textContent = "1 · Copy a prompt for the AI";
+  s1Title.textContent = t("ai.step1Title");
   s1.appendChild(s1Title);
 
   const hasWork = doc.entities.length > 1; // beyond the injected origin point
@@ -128,8 +128,8 @@ export function showAiAssistantDialog(
   modeRow.style.cssText = "display:flex;gap:14px;margin:0 0 8px 0;font-size:13px;";
   let mode: "new" | "modify" = hasWork ? "modify" : "new";
   for (const [value, label] of [
-    ["new", "New design"],
-    ["modify", "Modify current design"],
+    ["new", t("ai.modeNew")],
+    ["modify", t("ai.modeModify")],
   ] as const) {
     const lab = document.createElement("label");
     lab.style.cssText = "display:flex;align-items:center;gap:5px;cursor:pointer;";
@@ -149,8 +149,7 @@ export function showAiAssistantDialog(
   s1.appendChild(modeRow);
 
   const request = document.createElement("textarea");
-  request.placeholder =
-    "What should the AI make or change? (optional — you can also type it in the chat)";
+  request.placeholder = t("ai.requestPlaceholder");
   request.style.cssText =
     "width:100%;box-sizing:border-box;height:52px;resize:vertical;background:var(--panel);" +
     "border:1px solid var(--border);border-radius:6px;color:var(--text);" +
@@ -159,31 +158,30 @@ export function showAiAssistantDialog(
 
   const copyPromptBtn = document.createElement("button");
   copyPromptBtn.className = "btn";
-  copyPromptBtn.textContent = "Copy Prompt";
+  copyPromptBtn.textContent = t("ai.copyPromptBtn");
   copyPromptBtn.style.cssText = "margin-top:8px;padding:6px 16px;";
   copyPromptBtn.addEventListener("click", async () => {
     const { buildAiPrompt } = await import("../io/aiPrompt");
     copyToClipboard(buildAiPrompt(doc, currentFileName, mode, request.value));
-    flashCopied(copyPromptBtn, "Copied!");
+    flashCopied(copyPromptBtn, t("ai.copied"));
     track("ai_prompt_copied", { mode });
   });
   s1.appendChild(copyPromptBtn);
 
   const s1Hint = document.createElement("p");
   s1Hint.style.cssText = `${hintCss}margin-top:6px;`;
-  s1Hint.textContent =
-    "The prompt bundles your machine, stock, tool library, and the full .rcam format guide — paste it into any chat.";
+  s1Hint.textContent = t("ai.step1Hint");
   s1.appendChild(s1Hint);
 
   // --- Step 2: paste result ---
   const s2 = document.createElement("div");
   const s2Title = document.createElement("div");
   s2Title.style.cssText = sectionCss;
-  s2Title.textContent = "2 · Paste the AI's .rcam JSON back";
+  s2Title.textContent = t("ai.step2Title");
   s2.appendChild(s2Title);
 
   const paste = document.createElement("textarea");
-  paste.placeholder = 'Paste the AI\'s reply here (the {"version": 3, …} JSON, fences and all)';
+  paste.placeholder = t("ai.pastePlaceholder");
   paste.style.cssText = `${request.style.cssText}height:96px;font-family:monospace;font-size:12px;`;
   s2.appendChild(paste);
 
@@ -197,13 +195,13 @@ export function showAiAssistantDialog(
     "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;";
   const importBtn = document.createElement("button");
   importBtn.className = "btn";
-  importBtn.textContent = "Check & Import";
+  importBtn.textContent = t("ai.checkAndImport");
   importBtn.style.cssText = "padding:6px 16px;white-space:nowrap;";
   importRow.appendChild(importBtn);
 
   const copyReportBtn = document.createElement("button");
   copyReportBtn.className = "btn";
-  copyReportBtn.textContent = "Copy Error Report for AI";
+  copyReportBtn.textContent = t("ai.copyErrorReport");
   copyReportBtn.style.cssText = "padding:6px 16px;white-space:nowrap;display:none;";
   importRow.appendChild(copyReportBtn);
 
@@ -213,8 +211,8 @@ export function showAiAssistantDialog(
   // it only appears once there's something to clear.
   const clearBtn = document.createElement("button");
   clearBtn.className = "btn";
-  clearBtn.textContent = "Clear";
-  clearBtn.title = "Empty the paste box and dismiss its report";
+  clearBtn.textContent = t("ai.clear");
+  clearBtn.title = t("ai.clearTip");
   clearBtn.style.cssText = "padding:6px 16px;white-space:nowrap;margin-left:auto;display:none;";
   importRow.appendChild(clearBtn);
   const syncClearBtn = () => {
@@ -253,11 +251,11 @@ export function showAiAssistantDialog(
 
   importBtn.addEventListener("click", async () => {
     if (!paste.value.trim()) {
-      toast("Paste the AI's JSON first.");
+      toast(t("ai.pasteFirst"));
       return;
     }
     importBtn.disabled = true;
-    importBtn.textContent = "Checking…";
+    importBtn.textContent = t("ai.checking");
     try {
       const [{ checkRcamText, buildErrorReport, extractJson }, validator] = await Promise.all([
         import("../io/aiCheck"),
@@ -274,7 +272,7 @@ export function showAiAssistantDialog(
         if (!(await cb.onImport(result.file, name))) return;
         if (!warnings.length) {
           close();
-          toast(`Imported "${name}".`);
+          toast(t("ai.importedToast", { name }));
           return;
         }
         // Warnings used to be a 6-second toast carrying only warnings[0] —
@@ -307,13 +305,13 @@ export function showAiAssistantDialog(
       copyReportBtn.style.display = "";
     } finally {
       importBtn.disabled = false;
-      importBtn.textContent = "Check & Import";
+      importBtn.textContent = t("ai.checkAndImport");
     }
   });
 
   copyReportBtn.addEventListener("click", () => {
     copyToClipboard(lastReport);
-    flashCopied(copyReportBtn, "Copied — paste it to the AI");
+    flashCopied(copyReportBtn, t("ai.copiedReport"));
     track("ai_error_report_copied");
   });
 
@@ -321,19 +319,19 @@ export function showAiAssistantDialog(
   // fetch the web themselves — no copy/paste loop needed.
   const footer = document.createElement("p");
   footer.style.cssText = `${hintCss}margin:14px 0 0 0;padding-top:10px;border-top:1px solid var(--border);`;
-  footer.append("Using an AI agent instead? Point it at ");
+  footer.append(t("ai.agentFooter1"));
   const agentUrl = document.createElement("code");
   agentUrl.textContent = AGENT_DOCS_URL;
   agentUrl.style.cssText = "user-select:all;";
   footer.appendChild(agentUrl);
-  footer.append(" — it links the schema, format guide, examples, and integration guide. ");
+  footer.append(t("ai.agentFooter2"));
   const copyUrlBtn = document.createElement("button");
   copyUrlBtn.className = "btn";
-  copyUrlBtn.textContent = "Copy URL";
+  copyUrlBtn.textContent = t("ai.copyUrl");
   copyUrlBtn.style.cssText = "font-size:11px;padding:1px 8px;margin-left:2px;";
   copyUrlBtn.addEventListener("click", () => {
     copyToClipboard(AGENT_DOCS_URL);
-    flashCopied(copyUrlBtn, "Copied");
+    flashCopied(copyUrlBtn, t("ai.copied"));
     track("ai_agent_url_copied");
   });
   footer.appendChild(copyUrlBtn);

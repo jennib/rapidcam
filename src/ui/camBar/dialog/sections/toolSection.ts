@@ -16,6 +16,7 @@ import type { ToolState, OpDialogEvents } from "../opDialogState";
 import { dSection, dField, paramRow } from "../dialogDom";
 import { CAM_TERMS } from "../../../../cam/camTerms";
 import { type Unit, formatFeed, formatNativeLength } from "../../../../core/units";
+import { t } from "../../../../i18n";
 
 export function buildToolSection(
   doc: CADDocument,
@@ -32,7 +33,7 @@ export function buildToolSection(
    */
   toolTypeTestId = "tool-type-select",
 ): HTMLElement {
-  const toolSec = dSection(title);
+  const toolSec = dSection(title === "Tool" ? t("toolpath.toolTitle") : title);
   const toolSectionTitle = toolSec.querySelector(".tp-dialog-section-title") as HTMLElement;
   const toolArrow = document.createElement("span");
   toolArrow.style.cssText = "float:right;margin-left:6px;font-style:normal;";
@@ -127,7 +128,7 @@ export function buildToolSection(
   const loadLibBtn = document.createElement("button");
   loadLibBtn.className = "btn";
   loadLibBtn.style.flex = "1";
-  loadLibBtn.textContent = "Load from Library";
+  loadLibBtn.textContent = t("toolpath.loadFromLibrary");
   const saveLibBtn = document.createElement("button");
   saveLibBtn.className = "btn";
   saveLibBtn.style.flex = "1";
@@ -148,11 +149,11 @@ export function buildToolSection(
     if (tools.length === 0) {
       const mt = document.createElement("div");
       mt.style.cssText = "padding:8px;font-size:11px;color:var(--text-dim)";
-      mt.textContent = "Library is empty";
+      mt.textContent = t("toolpath.emptyLibrary");
       libPicker.appendChild(mt);
       return;
     }
-    for (const t of tools) {
+    for (const tool of tools) {
       const row = document.createElement("div");
       // A real handle rather than a shape. Tests used to find these rows by
       // "a div with exactly three children" — and the Tool section itself
@@ -172,24 +173,24 @@ export function buildToolSection(
       });
       const numSpan = document.createElement("span");
       numSpan.style.cssText = "flex:0 0 auto;min-width:22px;font-weight:600;color:var(--text-dim);";
-      numSpan.textContent = typeof t.number === "number" ? `T${t.number}` : "—";
+      numSpan.textContent = typeof tool.number === "number" ? `T${tool.number}` : "—";
       numSpan.title =
-        typeof t.number === "number"
-          ? `Loads as tool number ${t.number}`
+        typeof tool.number === "number"
+          ? `Loads as tool number ${tool.number}`
           : "No tool number set — the operation keeps its own";
       row.appendChild(numSpan);
       const nameSpan = document.createElement("span");
       nameSpan.style.flex = "1";
-      nameSpan.textContent = t.name;
+      nameSpan.textContent = tool.name;
       const detailSpan = document.createElement("span");
       detailSpan.style.color = "var(--text-dim)";
-      detailSpan.textContent = `⌀${formatNativeLength(t.diameter, t.unit ?? doc.displayUnit)}`;
+      detailSpan.textContent = `⌀${formatNativeLength(tool.diameter, tool.unit ?? doc.displayUnit)}`;
       row.appendChild(nameSpan);
       row.appendChild(detailSpan);
       row.addEventListener("click", () => {
-        applyToolDef(t);
+        applyToolDef(tool);
         libPicker.style.display = "none";
-        loadLibBtn.textContent = "Load from Library";
+        loadLibBtn.textContent = t("toolpath.loadFromLibrary");
       });
       libPicker.appendChild(row);
     }
@@ -201,10 +202,10 @@ export function buildToolSection(
     if (pickerOpen) {
       refreshPicker();
       libPicker.style.display = "block";
-      loadLibBtn.textContent = "▲ Close Library";
+      loadLibBtn.textContent = t("toolpath.closeLibrary");
     } else {
       libPicker.style.display = "none";
-      loadLibBtn.textContent = "Load from Library";
+      loadLibBtn.textContent = t("toolpath.loadFromLibrary");
     }
   });
 

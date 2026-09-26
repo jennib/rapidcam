@@ -30,13 +30,14 @@ import {
   feedU,
   beamLayer,
 } from "../dialogDom";
+import { t } from "../../../../i18n";
 
 export function buildLaserSection(
   doc: CADDocument,
   state: OpState,
   events: OpDialogEvents,
 ): { root: HTMLElement; update: () => void } {
-  const sec = dSection("Laser");
+  const sec = dSection(t("toolpath.laserTitle"));
 
   const feed = paramRow(
     doc,

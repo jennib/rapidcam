@@ -15,6 +15,7 @@
  */
 import type { PostHog } from "posthog-js";
 import { StorageKeys } from "./core/storageKeys";
+import { onLocaleChange, t } from "./i18n";
 
 const CONSENT_KEY = StorageKeys.analyticsConsent;
 const REPLAY_CONSENT_KEY = StorageKeys.analyticsReplayConsent;
@@ -312,7 +313,7 @@ function renderBanner(): void {
   const banner = document.createElement("div");
   banner.id = "analytics-consent-banner";
   banner.setAttribute("role", "dialog");
-  banner.setAttribute("aria-label", "Analytics consent");
+  banner.setAttribute("aria-label", t("analytics.ariaLabel"));
   banner.style.cssText = [
     "position:fixed",
     // Anchor to the BOTTOM. As a popover this element is in the top layer with
@@ -339,9 +340,7 @@ function renderBanner(): void {
 
   const text = document.createElement("span");
   text.style.flex = "1 1 240px";
-  text.textContent =
-    "RapidCAM can send anonymous usage analytics and crash reports to help " +
-    "improve the app. Nothing is collected unless you allow it.";
+  text.textContent = t("analytics.bannerText");
 
   // Separate, opt-in-only checkbox for session replay. This records the actual
   // on-screen drawing (canvas pixels), so it's clearly distinguished from the
@@ -360,15 +359,13 @@ function renderBanner(): void {
   replayCheck.type = "checkbox";
   replayCheck.style.marginTop = "2px";
   const replayText = document.createElement("span");
-  replayText.textContent =
-    "Also allow session replay, which records my on-screen drawing to help " +
-    "debug issues. (Optional — leave unchecked to keep your geometry private.)";
+  replayText.textContent = t("analytics.replayLabel");
   replayLabel.append(replayCheck, replayText);
 
   const accept = document.createElement("button");
-  accept.textContent = "Allow analytics";
+  accept.textContent = t("analytics.allow");
   const decline = document.createElement("button");
-  decline.textContent = "No thanks";
+  decline.textContent = t("analytics.decline");
 
   for (const b of [accept, decline]) {
     b.style.cssText = [
@@ -386,7 +383,19 @@ function renderBanner(): void {
   decline.style.background = "transparent";
   decline.style.color = "#ddd";
 
-  const close = () => banner.remove();
+  const relabel = () => {
+    banner.setAttribute("aria-label", t("analytics.ariaLabel"));
+    text.textContent = t("analytics.bannerText");
+    replayText.textContent = t("analytics.replayLabel");
+    accept.textContent = t("analytics.allow");
+    decline.textContent = t("analytics.decline");
+  };
+  const unhookLocale = onLocaleChange(relabel);
+
+  const close = () => {
+    unhookLocale();
+    banner.remove();
+  };
   accept.addEventListener("click", () => {
     grantConsent(replayCheck.checked);
     close();

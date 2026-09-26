@@ -7,6 +7,7 @@ import type { CADDocument } from "../../../../model/document";
 import { type OpState, OpDialogEvents } from "../opDialogState";
 import { buildToolSection } from "./toolSection";
 import { dSection, dField, paramRow } from "../dialogDom";
+import { t } from "../../../../i18n";
 
 export interface ReliefRoughSectionController {
   root: HTMLElement;
@@ -17,7 +18,7 @@ export function buildReliefRoughSection(
   doc: CADDocument,
   state: OpState,
 ): ReliefRoughSectionController {
-  const sec = dSection("Roughing");
+  const sec = dSection(t("toolpath.roughingTitle"));
   // Marks the whole stage so a lookup can say which half of the dialog it means.
   // Every row in here duplicates a label that also exists on the finishing side
   // (Tool Type, Diameter, Stepdown, Stepover), and the rows exist in the DOM even

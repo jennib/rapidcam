@@ -25,6 +25,7 @@ import { CAM_TERMS, STEEP_PASS_LABEL, VCARVE_FLAT_DEPTH_LABEL } from "../../../.
 import { reliefToolSupported } from "../../../../cam/reliefEncoding";
 import type { OpDialogEvents, OpState } from "../opDialogState";
 import { effectiveToolDiameter } from "../opDialogState";
+import { t } from "../../../../i18n";
 
 export interface CutSectionController {
   root: HTMLElement;
@@ -61,7 +62,7 @@ export function buildCutSection(
   const du = doc.displayUnit;
   const isLaser = doc.isLaser;
   // cut section
-  const cutSec = dSection("Cut");
+  const cutSec = dSection(t("toolpath.cutTitle"));
 
   const depthRow = paramRow(
     doc,

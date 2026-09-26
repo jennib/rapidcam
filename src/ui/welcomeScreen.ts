@@ -4,6 +4,9 @@ import { renderThumbnailSvg } from "./entityThumbnail";
 import { getDraftMeta } from "../io/draftStore";
 import { registerModal } from "./modal";
 import { formatCanvasSize, type Unit } from "../core/units";
+import { onLocaleChange, t } from "../i18n";
+import { LanguageMenu } from "./languageMenu";
+import type { MachineKind } from "../model/document";
 
 /**
  * A persisted `displayUnit` is typed `string` (see fileio's RcamFile), so narrow
@@ -20,14 +23,14 @@ function unitOf(displayUnit: string | undefined): Unit {
  */
 export function formatRelativeTime(timestamp: number, now = Date.now()): string {
   const secs = Math.floor((now - timestamp) / 1000);
-  if (secs < 60) return "Just now";
+  if (secs < 60) return t("welcome.timeJustNow");
   const mins = Math.floor(secs / 60);
-  if (mins < 60) return `${mins} min ago`;
+  if (mins < 60) return t("welcome.timeMinAgo", { n: mins });
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} h ago`;
+  if (hours < 24) return t("welcome.timeHourAgo", { n: hours });
   const days = Math.floor(hours / 24);
-  if (days === 1) return "Yesterday";
-  if (days < 7) return `${days} days ago`;
+  if (days === 1) return t("welcome.timeYesterday");
+  if (days < 7) return t("welcome.timeDaysAgo", { n: days });
   const date = new Date(timestamp);
   const sameYear = date.getFullYear() === new Date(now).getFullYear();
   return date.toLocaleDateString(undefined, {
@@ -35,6 +38,21 @@ export function formatRelativeTime(timestamp: number, now = Date.now()): string 
     day: "numeric",
     ...(sameYear ? {} : { year: "numeric" }),
   });
+}
+
+function getExampleKindBadgeText(kind: MachineKind, defaultLabel: string): string {
+  switch (kind) {
+    case "mill":
+      return t("welcome.badgeFlatCnc");
+    case "mill-rotary":
+      return t("welcome.badgeRotaryCnc");
+    case "laser":
+      return t("welcome.badgeFlatLaser");
+    case "laser-rotary":
+      return t("welcome.badgeRotaryLaser");
+    default:
+      return defaultLabel;
+  }
 }
 
 /**
@@ -105,7 +123,10 @@ export function showWelcomeScreen(
   // <dialog> cancel can fire, so dismissal MUST go through it), and the
   // registration is disposed however the splash goes away.
   let unregister: () => void = () => {};
+  let unsubLocale: () => void = () => {};
   const closeSplash = (): void => {
+    unsubLocale();
+    langMenu.dispose();
     unregister();
     backdrop.remove();
     if (closeCurrent === closeSplash) closeCurrent = null;
@@ -115,9 +136,7 @@ export function showWelcomeScreen(
   const container = document.createElement("div");
   container.className = "welcome-container";
 
-  // Header row: logo beside the intro copy. Stacking them (and parking the
-  // intro below the columns) made the card ~150px taller than a 768px laptop
-  // viewport can show.
+  // Header row: logo beside the intro copy, plus language menu on top-right.
   const header = document.createElement("div");
   header.className = "welcome-header";
 
@@ -128,18 +147,21 @@ export function showWelcomeScreen(
 
   const welcome = document.createElement("div");
   welcome.className = "welcome-intro";
-  // The introduction is for someone meeting the app. A returning user — anyone
-  // with a recent project — gets the title alone, and the room goes to their work.
-  welcome.innerHTML =
-    recents.length > 0
-      ? `<p class="welcome-intro-heading">Welcome back</p>`
-      : `
-    <p class="welcome-intro-heading">Welcome to RapidCAM</p>
-    <p class="welcome-intro-body">RapidCAM is a parametric 2D CAD/CAM editor built for CNC and laser.
-    Draw with fully constrained geometry and variables to keep your design exact as you iterate.
-    When you're ready, generate G-code for profiles, pockets, V-carving, 3D relief carving,
-    rotary 4th-axis, and laser engraving directly from your drawing.</p>
-  `;
+  welcome.style.flex = "1 1 auto";
+  const welcomeHeading = document.createElement("p");
+  welcomeHeading.className = "welcome-intro-heading";
+  const welcomeBody = document.createElement("p");
+  welcomeBody.className = "welcome-intro-body";
+  welcome.append(welcomeHeading);
+  if (recents.length === 0) welcome.append(welcomeBody);
+
+  const langWrap = document.createElement("div");
+  langWrap.className = "welcome-lang-wrap";
+  langWrap.style.flex = "0 0 auto";
+  langWrap.style.marginLeft = "auto";
+  const langMenu = new LanguageMenu(langWrap, backdrop);
+
+  header.append(logo, welcome, langWrap);
 
   const content = document.createElement("div");
   content.className = "welcome-content";
@@ -152,15 +174,17 @@ export function showWelcomeScreen(
 
   const leftTitle = document.createElement("div");
   leftTitle.className = "welcome-section-title";
-  leftTitle.textContent = "Start";
   leftCol.appendChild(leftTitle);
 
   const cards = document.createElement("div");
   cards.className = "welcome-cards";
 
   // Restore Draft Card (if it exists)
+  let restoreCard: HTMLElement | null = null;
+  let restoreTitle: HTMLElement | null = null;
+  let restoreDesc: HTMLElement | null = null;
   if (draft) {
-    const restoreCard = document.createElement("div");
+    restoreCard = document.createElement("div");
     restoreCard.className = "welcome-card welcome-card-restore";
     restoreCard.innerHTML = `
       <div class="welcome-card-icon welcome-card-icon-restore">
@@ -170,10 +194,12 @@ export function showWelcomeScreen(
         </svg>
       </div>
       <div class="welcome-card-details">
-        <div class="welcome-card-title">Restore Unsaved Draft</div>
-        <div class="welcome-card-desc">Recover "${draft.name}" (${formatRelativeTime(draft.savedAt)})</div>
+        <div class="welcome-card-title"></div>
+        <div class="welcome-card-desc"></div>
       </div>
     `;
+    restoreTitle = restoreCard.querySelector(".welcome-card-title") as HTMLElement;
+    restoreDesc = restoreCard.querySelector(".welcome-card-desc") as HTMLElement;
     restoreCard.addEventListener("click", () => {
       closeSplash();
       onRestoreDraft();
@@ -181,9 +207,6 @@ export function showWelcomeScreen(
     makeFocusable(restoreCard);
     cards.appendChild(restoreCard);
   }
-
-  // No "Resume Last Project" card: it was the first Recent row again, as a
-  // bigger card. The Recent list below starts with that project.
 
   // New Project Card
   const newCard = document.createElement("div");
@@ -197,10 +220,12 @@ export function showWelcomeScreen(
       </svg>
     </div>
     <div class="welcome-card-details">
-      <div class="welcome-card-title">New Project</div>
-      <div class="welcome-card-desc">Start a new drawing from scratch</div>
+      <div class="welcome-card-title"></div>
+      <div class="welcome-card-desc"></div>
     </div>
   `;
+  const newTitle = newCard.querySelector(".welcome-card-title") as HTMLElement;
+  const newDesc = newCard.querySelector(".welcome-card-desc") as HTMLElement;
   newCard.addEventListener("click", () => {
     closeSplash();
     onNew();
@@ -216,10 +241,12 @@ export function showWelcomeScreen(
       </svg>
     </div>
     <div class="welcome-card-details">
-      <div class="welcome-card-title">Open File</div>
-      <div class="welcome-card-desc">Load an existing RapidCAM project</div>
+      <div class="welcome-card-title"></div>
+      <div class="welcome-card-desc"></div>
     </div>
   `;
+  const openTitle = openCard.querySelector(".welcome-card-title") as HTMLElement;
+  const openDesc = openCard.querySelector(".welcome-card-desc") as HTMLElement;
   openCard.addEventListener("click", () => {
     closeSplash();
     onOpen();
@@ -237,10 +264,11 @@ export function showWelcomeScreen(
 
   // Recent — only shown when there are some. At most five (fileio's
   // MAX_RECENTS), so it never needs a scroll box of its own.
+  let recentTitle: HTMLElement | null = null;
+  const recentTimeEls: { el: HTMLElement; timestamp: number }[] = [];
   if (recents.length > 0) {
-    const recentTitle = document.createElement("div");
+    recentTitle = document.createElement("div");
     recentTitle.className = "welcome-section-title";
-    recentTitle.textContent = "Recent";
     leftCol.appendChild(recentTitle);
 
     const recentsContainer = document.createElement("div");
@@ -249,8 +277,6 @@ export function showWelcomeScreen(
       const item = document.createElement("div");
       item.className = "welcome-recent-item";
 
-      // Geometry thumbnail — recents carry the full document, so no extra
-      // async load is needed to draw it.
       const thumb = document.createElement("div");
       thumb.className = "welcome-recent-thumb";
       const thumbSvg = renderThumbnailSvg(r.data);
@@ -274,7 +300,6 @@ export function showWelcomeScreen(
       nameSpan.textContent = r.name;
       nameSpan.title = r.name;
 
-      // Size and date on one quiet line under the name.
       const meta = document.createElement("div");
       meta.className = "welcome-recent-meta";
       const size = formatCanvasSize(
@@ -284,7 +309,7 @@ export function showWelcomeScreen(
       );
       const time = document.createElement("span");
       time.className = "welcome-recent-time";
-      time.textContent = formatRelativeTime(r.savedAt);
+      recentTimeEls.push({ el: time, timestamp: r.savedAt });
       meta.append(`${size} · `, time);
 
       body.appendChild(nameSpan);
@@ -294,8 +319,6 @@ export function showWelcomeScreen(
       item.appendChild(body);
 
       item.addEventListener("click", () => {
-        // closeSplash, not backdrop.remove(): a bare remove left the modal
-        // stack registration and `closeCurrent` behind after File → Start Screen.
         closeSplash();
         onOpenRecent(r);
       });
@@ -308,13 +331,17 @@ export function showWelcomeScreen(
 
   // Examples — always offered, so a first-time user has a one-click way into a
   // real project instead of a blank canvas.
+  let exTitle: HTMLElement | null = null;
+  let emptyNotice: HTMLElement | null = null;
+  const filterGroupRelabels: (() => void)[] = [];
+  const exampleCardRelabels: (() => void)[] = [];
+
   if (examples.length > 0) {
     const exHeader = document.createElement("div");
     exHeader.className = "welcome-section-header";
 
-    const exTitle = document.createElement("div");
+    exTitle = document.createElement("div");
     exTitle.className = "welcome-section-title";
-    exTitle.textContent = "Examples";
     exHeader.appendChild(exTitle);
 
     const filterContainer = document.createElement("div");
@@ -344,22 +371,23 @@ export function showWelcomeScreen(
     };
 
     const createFilterGroup = <T extends string>(
-      label: string,
+      getLabel: () => string,
       filterType: string,
-      defs: { key: T; label: string }[],
+      getAriaLabel: () => string,
+      defs: { key: T; getBtnLabel: () => string }[],
       onSelect: (val: T) => void,
     ) => {
       const group = document.createElement("div");
       group.className = "welcome-filter-group";
       group.setAttribute("role", "group");
-      group.setAttribute("aria-label", `Filter by ${filterType}`);
+      group.setAttribute("aria-label", getAriaLabel());
 
       const span = document.createElement("span");
       span.className = "welcome-filter-label";
-      span.textContent = label;
+      span.textContent = getLabel();
       group.appendChild(span);
 
-      const buttons: HTMLButtonElement[] = [];
+      const buttons: { btn: HTMLButtonElement; getBtnLabel: () => string; key: T }[] = [];
       for (const def of defs) {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -367,26 +395,36 @@ export function showWelcomeScreen(
         if (def.key === "all") btn.classList.add("welcome-filter-btn--active");
         btn.dataset.filterType = filterType;
         btn.dataset.value = def.key;
-        btn.textContent = def.label;
+        btn.textContent = def.getBtnLabel();
         btn.addEventListener("click", () => {
           for (const b of buttons) {
-            b.classList.toggle("welcome-filter-btn--active", b.dataset.value === def.key);
+            b.btn.classList.toggle("welcome-filter-btn--active", b.key === def.key);
           }
           onSelect(def.key);
         });
-        buttons.push(btn);
+        buttons.push({ btn, getBtnLabel: def.getBtnLabel, key: def.key });
         group.appendChild(btn);
       }
+
+      filterGroupRelabels.push(() => {
+        group.setAttribute("aria-label", getAriaLabel());
+        span.textContent = getLabel();
+        for (const b of buttons) {
+          b.btn.textContent = b.getBtnLabel();
+        }
+      });
+
       return group;
     };
 
     const processGroup = createFilterGroup(
-      "Process:",
+      () => t("welcome.process"),
       "process",
+      () => t("welcome.filterByProcess"),
       [
-        { key: "all", label: "All" },
-        { key: "cnc", label: "CNC" },
-        { key: "laser", label: "Laser" },
+        { key: "all", getBtnLabel: () => t("welcome.filterAll") },
+        { key: "cnc", getBtnLabel: () => t("welcome.filterCnc") },
+        { key: "laser", getBtnLabel: () => t("welcome.filterLaser") },
       ],
       (val) => {
         selectedProcess = val;
@@ -395,12 +433,13 @@ export function showWelcomeScreen(
     );
 
     const stockGroup = createFilterGroup(
-      "Stock:",
+      () => t("welcome.stock"),
       "stock",
+      () => t("welcome.filterByStock"),
       [
-        { key: "all", label: "All" },
-        { key: "flat", label: "Flat" },
-        { key: "rotary", label: "Rotary" },
+        { key: "all", getBtnLabel: () => t("welcome.filterAll") },
+        { key: "flat", getBtnLabel: () => t("welcome.filterFlat") },
+        { key: "rotary", getBtnLabel: () => t("welcome.filterRotary") },
       ],
       (val) => {
         selectedStock = val;
@@ -416,11 +455,10 @@ export function showWelcomeScreen(
     const exContainer = document.createElement("div");
     exContainer.className = "welcome-example-grid";
 
-    const emptyNotice = document.createElement("div");
+    emptyNotice = document.createElement("div");
     emptyNotice.className = "welcome-recents-empty";
     emptyNotice.style.display = "none";
     emptyNotice.style.gridColumn = "1 / -1";
-    emptyNotice.textContent = "No examples match the selected filters.";
     exContainer.appendChild(emptyNotice);
 
     for (const ex of examples) {
@@ -431,16 +469,15 @@ export function showWelcomeScreen(
       card.dataset.stock = ex.kind.stock;
       card.dataset.machineKind = ex.kind.machineKind;
 
-      // Geometry preview — drops a first-time user straight into "I could make that".
       const thumb = document.createElement("div");
       thumb.className = "welcome-example-thumb";
       const svg = renderThumbnailSvg(ex.file);
       if (svg) thumb.innerHTML = svg;
 
+      let badge: HTMLSpanElement | null = null;
       if (ex.featured) {
-        const badge = document.createElement("span");
+        badge = document.createElement("span");
         badge.className = "welcome-example-badge";
-        badge.textContent = "Featured";
         thumb.appendChild(badge);
       }
       card.appendChild(thumb);
@@ -461,28 +498,33 @@ export function showWelcomeScreen(
         info.appendChild(desc);
       }
 
-      // Machine & stock kind, under the name rather than printed over the
-      // drawing — on the thumbnail it covered the top-left of every part.
       const meta = document.createElement("div");
       meta.className = "welcome-example-meta";
       const kindBadge = document.createElement("span");
       kindBadge.className = `welcome-example-kind-badge ${ex.kind.badgeClass}`;
-      kindBadge.textContent = ex.kind.label;
       const size = formatCanvasSize(
         ex.file.canvas.width,
         ex.file.canvas.height,
         unitOf(ex.file.displayUnit),
       );
       const opCount = ex.file.operations?.length ?? 0;
-      meta.append(
-        kindBadge,
-        opCount > 0 ? `${size} · ${opCount} toolpath${opCount !== 1 ? "s" : ""}` : size,
-      );
+      const metaText = document.createTextNode("");
+      meta.append(kindBadge, metaText);
       info.appendChild(meta);
       card.appendChild(info);
 
+      exampleCardRelabels.push(() => {
+        if (badge) badge.textContent = t("welcome.featured");
+        kindBadge.textContent = getExampleKindBadgeText(ex.kind.machineKind, ex.kind.label);
+        const opStr =
+          opCount > 0
+            ? `${size} · ${opCount > 1 ? t("welcome.toolpathCountPlural", { count: opCount }) : t("welcome.toolpathCount", { count: opCount })}`
+            : size;
+        metaText.nodeValue = opStr;
+      });
+
       card.addEventListener("click", () => {
-        closeSplash(); // see the Recent rows: never a bare backdrop.remove()
+        closeSplash();
         onOpenExample(ex);
       });
 
@@ -493,11 +535,10 @@ export function showWelcomeScreen(
     rightCol.appendChild(exContainer);
   }
 
-  // Nothing to show at all (no recents, no bundled examples) — keep a hint.
+  let emptyState: HTMLElement | null = null;
   if (recents.length === 0 && examples.length === 0) {
-    const emptyState = document.createElement("div");
+    emptyState = document.createElement("div");
     emptyState.className = "welcome-recents-empty";
-    emptyState.textContent = "No recent files. Start by creating a new project!";
     rightCol.appendChild(emptyState);
   }
 
@@ -507,39 +548,69 @@ export function showWelcomeScreen(
   const footer = document.createElement("div");
   footer.className = "welcome-footer";
 
-  // Deliberately visible (not display:none): screenshot-driven agents can only
-  // discover what a human can see. Kept dim so humans skim past it.
   const aiHint = document.createElement("a");
   aiHint.className = "welcome-ai-hint";
   aiHint.href = "/llms.txt";
   aiHint.target = "_blank";
   aiHint.rel = "noopener noreferrer";
-  aiHint.textContent = "AI agents: docs at rcamhub.com/llms.txt";
   footer.appendChild(aiHint);
 
   header.appendChild(logo);
   header.appendChild(welcome);
+  header.appendChild(langWrap);
   container.appendChild(header);
   container.appendChild(content);
   container.appendChild(footer);
   backdrop.appendChild(container);
 
+  const relabel = () => {
+    if (recents.length > 0) {
+      welcomeHeading.textContent = t("welcome.welcomeBack");
+    } else {
+      welcomeHeading.textContent = t("welcome.welcomeTitle");
+      welcomeBody.textContent = t("welcome.welcomeDesc");
+    }
+
+    leftTitle.textContent = t("welcome.start");
+    if (restoreCard && restoreTitle && restoreDesc && draft) {
+      restoreTitle.textContent = t("welcome.restoreDraft");
+      restoreDesc.textContent = t("welcome.restoreDraftDesc", {
+        name: draft.name,
+        time: formatRelativeTime(draft.savedAt),
+      });
+    }
+    newTitle.textContent = t("welcome.newProject");
+    newDesc.textContent = t("welcome.newProjectDesc");
+    openTitle.textContent = t("welcome.openFile");
+    openDesc.textContent = t("welcome.openFileDesc");
+
+    if (recentTitle) recentTitle.textContent = t("welcome.recent");
+    for (const rt of recentTimeEls) {
+      rt.el.textContent = formatRelativeTime(rt.timestamp);
+    }
+
+    if (exTitle) exTitle.textContent = t("welcome.examples");
+    for (const r of filterGroupRelabels) r();
+    if (emptyNotice) emptyNotice.textContent = t("welcome.noExamplesMatch");
+    for (const r of exampleCardRelabels) r();
+    if (emptyState) emptyState.textContent = t("welcome.noRecents");
+
+    aiHint.textContent = t("welcome.aiDocsHint");
+  };
+
+  relabel();
+  unsubLocale = onLocaleChange(() => relabel());
+
   if (opts.dismissable) {
-    // Reopened mid-session (File → Start Screen): every card on the splash
-    // replaces the current document, so the user needs a way to back out and
-    // keep working — Escape (via the modal stack) or a click on the dimmed
-    // area outside the card.
     unregister = registerModal(backdrop, closeSplash);
     backdrop.addEventListener("cancel", (e) => {
-      e.preventDefault(); // the stack owns Escape; keep one close path
+      e.preventDefault();
       closeSplash();
     });
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) closeSplash();
     });
   } else {
-    // At launch there is nothing behind the splash — strict modal: no Escape,
-    // no click-outside. The user must choose an option to proceed.
     backdrop.addEventListener("cancel", (e) => e.preventDefault());
   }
 

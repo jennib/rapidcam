@@ -114,17 +114,16 @@ export function scaleForZoomPercent(pct: number): number {
 export function detachedDimensionLabel(count: number): { text: string; tooltip: string } {
   if (count <= 0) return { text: "", tooltip: "" };
   const n = count === 1 ? "1 dimension" : `${count} dimensions`;
-  // Phrased without a pronoun for the measured shape, so one sentence reads
-  // correctly at any count. `patternStatusLabel` below says "the panel it
-  // fills" and goes plural-blind at two; not a reason to repeat it.
+  const plural1 = count === 1 ? "this dimension is" : "these dimensions are";
+  const plural2 = count === 1 ? "it draws" : "they draw";
+  const plural3 = count === 1 ? "holds" : "hold";
   return {
-    // No "Warning ·" prefix here, unlike the panels: the status bar is a single
-    // crowded row and this label is capped at 28 characters (see
-    // test/detachedDimensions.test.ts, where the cap exists because the first
-    // version wrapped to two lines and squashed the readouts either side).
-    // "detached" already names the fault, and the item carries the warn colour.
-    text: `${n} detached`,
-    tooltip: `The measured shape was replaced, so ${count === 1 ? "this dimension is" : "these dimensions are"} no longer attached to anything — ${count === 1 ? "it draws" : "they draw"} nothing and ${count === 1 ? "holds" : "hold"} nothing. Undo the change, or delete and re-apply the dimension.`,
+    text: t("statusBar.detachedDimensions", { count: n }),
+    tooltip: t("statusBar.detachedDimensionsTip", {
+      plural1,
+      plural2,
+      plural3,
+    }),
   };
 }
 
@@ -154,35 +153,30 @@ export function solveStatusLabel(
   const underDefined = hasUnderDefined ?? res.dof > 0;
   if (!res.converged) {
     return {
-      html: "Over-constrained / conflicting",
-      short: "Conflicting",
+      html: t("statusBar.solveOverConstrained"),
+      short: t("statusBar.solveOverConstrainedShort"),
       color: "var(--danger)",
-      tooltip:
-        "Conflicting or redundant constraints — the sketch can't satisfy them all at once. Remove a constraint or dimension to resolve it.",
+      tooltip: t("statusBar.solveOverConstrainedTip"),
     };
   }
   if (!underDefined) {
     return {
-      html: "Fully constrained ✓",
+      html: t("statusBar.solveFullyConstrained"),
       short: "✓",
       color: "#3fb950",
-      tooltip:
-        "Nothing is loose — the geometry can't move unless you change a dimension, a variable, or a feature parameter.",
+      tooltip: t("statusBar.solveFullyConstrainedTip"),
     };
   }
   const n = res.dof;
   return {
-    html: `Under-constrained · <b>${n}</b> free`,
-    short: `${n} free`,
+    html: t("statusBar.solveUnderConstrained", { n: String(n), dof: String(n) }),
+    short: t("statusBar.solveUnderConstrainedShort", { n: String(n), dof: String(n) }),
     color: "var(--accent)",
-    // Names the COLOUR, because the canvas is already saying all of this and
-    // nothing connects the two: a newcomer sees blue geometry and a number, and
-    // has no way to learn they are the same fact. And says what a click does,
-    // since an actionable readout that looks like plain text gets no clicks.
-    tooltip:
-      `${n} degree${n === 1 ? "" : "s"} of freedom (DOF) are still unconstrained — this sketch can move, ` +
-      "and editing one value may shift other geometry. The loose geometry is the blue geometry. " +
-      "Click here to select it, then add dimensions or constraints to pin it down (0 = fully constrained).",
+    tooltip: t("statusBar.solveUnderConstrainedTip", {
+      n: String(n),
+      dof: String(n),
+      s: n === 1 ? "" : "s",
+    }),
     actionable: true,
   };
 }
@@ -237,6 +231,9 @@ export class StatusBar {
   private osnapToggle!: HTMLElement;
   /** Whether the solve readout currently has geometry to select (see setSolveStatus). */
   private actionable = false;
+  private lastSolveResult: SolveResult | null = null;
+  private lastHasUnderDefined?: boolean;
+  private lastDetachedCount = 0;
 
   constructor(
     private host: HTMLElement,
@@ -367,6 +364,12 @@ export class StatusBar {
     if (this.zoomEl) {
       this.zoomEl.title = t("statusBar.zoomActualSizeTip");
     }
+    if (this.lastSolveResult) {
+      this.setSolveStatus(this.lastSolveResult, this.lastHasUnderDefined);
+    }
+    if (this.lastDetachedCount > 0) {
+      this.setDetachedDimensions(this.lastDetachedCount);
+    }
   }
 
   setZoom(scale: number): void {
@@ -379,12 +382,15 @@ export class StatusBar {
   }
 
   setDetachedDimensions(count: number): void {
+    this.lastDetachedCount = count;
     const { text, tooltip } = detachedDimensionLabel(count);
     this.detachedEl.textContent = text;
     this.detachedEl.title = tooltip;
   }
 
   setSolveStatus(res: SolveResult | null, hasUnderDefined?: boolean): void {
+    this.lastSolveResult = res;
+    this.lastHasUnderDefined = hasUnderDefined;
     const label = solveStatusLabel(res, hasUnderDefined);
     if (!label) {
       this.solveEl.textContent = "";

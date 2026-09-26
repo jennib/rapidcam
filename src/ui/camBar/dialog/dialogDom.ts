@@ -10,6 +10,7 @@ import { ContextMenu } from "../../contextMenu";
 import { varPickerEntries } from "../../propertiesBar";
 import { opLayerId } from "../../../cam/types";
 import { uiScaleFactor } from "../../overlayPlacement";
+import { t } from "../../../i18n";
 
 export function dSection(title: string): HTMLElement {
   const sec = document.createElement("div");
@@ -518,7 +519,7 @@ export function buildDialogShell(
   });
 
   const dtitle = document.createElement("h3");
-  dtitle.textContent = isNew ? "Add Toolpath" : "Edit Toolpath";
+  dtitle.textContent = isNew ? t("toolpath.addTitle") : t("toolpath.editTitle");
   dtitle.style.userSelect = "none";
   dheader.appendChild(dtitle);
   const closeBtn = document.createElement("button");

@@ -26,6 +26,7 @@ import { findContiguousChain, isValidFor, OP_SHAPE_OF_COMBO } from "../../../cam
 import { describeEntity } from "../../../designTree";
 import { dField, dSection, lenU } from "../dialogDom";
 import { effectiveToolDiameter, type OpDialogEvents, type OpState } from "../opDialogState";
+import { t } from "../../../../i18n";
 
 export interface GeometrySectionController {
   root: HTMLElement;
@@ -49,7 +50,7 @@ export function buildGeometrySection(
   let unsubPickMode: (() => void) | null = null;
 
   // geometry section
-  const geoSec = dSection("Geometry");
+  const geoSec = dSection(t("toolpath.geometryTitle"));
 
   const modeSelect = document.createElement("select");
   modeSelect.className = "d-input tp-boundary-mode";
@@ -59,8 +60,8 @@ export function buildGeometrySection(
   // The conventional term stays in parentheses so the concept is still
   // searchable — see the house rule on CAM vocabulary.
   modeSelect.innerHTML = `
-    <option value="regions">Click inside an area (flood fill)</option>
-    <option value="entities">Pick the outlines yourself</option>
+    <option value="regions">${t("toolpath.floodFillRegions")}</option>
+    <option value="entities">${t("toolpath.pickOutlines")}</option>
   `;
   modeSelect.value = state.pocketBoundaryMode;
   modeSelect.addEventListener("change", () => {
@@ -82,7 +83,7 @@ export function buildGeometrySection(
     renderEntities();
   });
 
-  const modeRow = dField("What to cut", modeSelect);
+  const modeRow = dField(t("toolpath.whatToCut"), modeSelect);
   modeRow.style.display =
     state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay" ? "" : "none";
   geoSec.appendChild(modeRow);
@@ -94,13 +95,13 @@ export function buildGeometrySection(
   const pickBtn = document.createElement("button");
   pickBtn.className = "btn";
   pickBtn.title = "Click entities on the canvas to add them to this toolpath";
-  pickBtn.textContent = "Pick";
+  pickBtn.textContent = t("toolpath.pick");
 
   const fromSelBtn = document.createElement("button");
   fromSelBtn.className = "btn";
   fromSelBtn.style.flex = "1";
   fromSelBtn.title = "Add whatever is currently selected on the canvas";
-  fromSelBtn.textContent = "+ From Selection";
+  fromSelBtn.textContent = t("toolpath.fromSelection");
   fromSelBtn.addEventListener("click", () => {
     if (
       (state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay") &&
@@ -160,7 +161,7 @@ export function buildGeometrySection(
 
   const clearBtn = document.createElement("button");
   clearBtn.className = "btn";
-  clearBtn.textContent = "Clear";
+  clearBtn.textContent = t("toolpath.clear");
   clearBtn.addEventListener("click", () => {
     state.regionSeeds.length = 0;
     for (const id of state.entityIds) {

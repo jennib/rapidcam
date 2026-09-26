@@ -41,6 +41,7 @@ import { confirmDialog, promptDialog } from "../ui/modal";
 import { openNewProjectDialog } from "../ui/newProjectDialog";
 import { openSTLImportDialog } from "../ui/stlImportDialog";
 import { toast } from "../ui/toast";
+import { t } from "../i18n";
 import { clearDraft as dropDraft, getDraftMeta, loadDraftData, saveDraft } from "./draftStore";
 import { exportDxf } from "./dxfExport";
 import { importDxf } from "./dxfImport";
@@ -245,7 +246,7 @@ export class ProjectManager {
   }
 
   async fileOpen(): Promise<void> {
-    if (!(await this.confirmDiscard("open a file"))) return;
+    if (!(await this.confirmDiscard(t("dialog.discardActionOpenFile")))) return;
     const result = await openFile();
     if (!result) return;
     track("project_opened");
@@ -272,7 +273,7 @@ export class ProjectManager {
       showError(`Could not open "${name}" — not a valid .rcam file.`);
       return false;
     }
-    if (!(await this.confirmDiscard(`open "${name}"`))) return false;
+    if (!(await this.confirmDiscard(t("dialog.discardActionOpenNamed", { name })))) return false;
     pushRecent({ name, savedAt: Date.now(), data: file });
     track("project_opened", { source: "os" });
     this.loadDocument(file, name, handle);
@@ -336,9 +337,9 @@ export class ProjectManager {
     const hasWork = this.doc.entities.some((e) => e.id !== ORIGIN_ENTITY_ID);
     if (!hasWork) return true;
     return confirmDialog({
-      title: "Discard current drawing?",
-      message: `This will discard the current drawing to ${actionLabel}.\nSave first if you want to keep it.`,
-      confirmLabel: "Discard",
+      title: t("dialog.discardTitle"),
+      message: t("dialog.discardMessage", { action: actionLabel }),
+      confirmLabel: t("dialog.discardConfirm"),
       danger: true,
     });
   }
@@ -467,7 +468,8 @@ export class ProjectManager {
   }
 
   async fileOpenRecent(entry: RecentEntry): Promise<void> {
-    if (!(await this.confirmDiscard(`open "${entry.name}"`))) return;
+    if (!(await this.confirmDiscard(t("dialog.discardActionOpenNamed", { name: entry.name }))))
+      return;
     track("project_opened_recent");
     // `entry.data` is the localStorage copy, stripped of embedded fonts and
     // images to fit the quota — opening THAT is what silently dropped an
@@ -487,9 +489,9 @@ export class ProjectManager {
     const hasWork = this.doc.entities.some((e) => e.id !== ORIGIN_ENTITY_ID);
     if (hasWork) {
       const proceed = await confirmDialog({
-        title: "Replace current drawing?",
-        message: `This will replace the current drawing with "${name}".\nYou can undo the import afterwards (Ctrl+Z).`,
-        confirmLabel: "Replace",
+        title: t("dialog.replaceTitle"),
+        message: t("dialog.replaceMessage", { name }),
+        confirmLabel: t("dialog.replaceConfirm"),
       });
       if (!proceed) return false;
     }
@@ -514,7 +516,10 @@ export class ProjectManager {
   }
 
   async loadExample(entry: ExampleEntry): Promise<void> {
-    if (!(await this.confirmDiscard(`open example "${entry.name}"`))) return;
+    if (
+      !(await this.confirmDiscard(t("dialog.discardActionOpenExample", { name: entry.name })))
+    )
+      return;
     track("example_opened", { name: entry.name });
     // No file handle: a later Save prompts for a new file, leaving the bundled example intact.
     this.loadDocument(entry.file, entry.name);
@@ -1072,13 +1077,12 @@ export class ProjectManager {
     if (diagnostics.length) {
       this.cb.onDiagnostics(diagnostics);
       const repair = await confirmDialog({
-        title: "Repair imported drawing?",
-        message:
-          `Babel found ${summarizeDiagnostics(diagnostics).join(", ")} in this DXF, ` +
-          `highlighted on the canvas.\n\n` +
-          `Repairing welds the gaps and removes duplicate / empty entities so CAM can chain the contours.`,
-        confirmLabel: "Repair",
-        cancelLabel: "Keep as-is",
+        title: t("dialog.repairDxfTitle"),
+        message: t("dialog.repairDxfMessage", {
+          issues: summarizeDiagnostics(diagnostics).join(", "),
+        }),
+        confirmLabel: t("dialog.repairDxfConfirm"),
+        cancelLabel: t("dialog.repairDxfCancel"),
       });
       this.cb.onDiagnostics(null);
       if (repair) {

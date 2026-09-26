@@ -77,7 +77,8 @@ import {
   pinsForSelected,
   selectionSnapPositions,
 } from "./tools/selectTool";
-import { createTools, TOOL_HINTS, TOOL_SHORTCUTS } from "./tools/shortcuts";
+import { createTools, getToolHint, TOOL_SHORTCUTS } from "./tools/shortcuts";
+import { onLocaleChange, t } from "./i18n";
 import { zoomToSelectionBounds } from "./core/transform";
 import {
   ToolManager,
@@ -353,7 +354,7 @@ export class App {
         closeTypeToDraw: () => this.closeTypeToDraw(),
         currentDof: () => this.currentDof(),
         notify: (msg) => this.statusBar.flash(msg),
-        setHint: (text) => this.statusBar.setHint(text ?? TOOL_HINTS[this.tools.active.id] ?? ""),
+        setHint: (text) => this.statusBar.setHint(text ?? getToolHint(this.tools.active.id)),
       },
       // Every tool, in palette order, from the one table that also holds
       // their shortcuts, hints, groups and help entries. This used to be a
@@ -366,7 +367,7 @@ export class App {
 
     this.tools.onActiveChange(() => {
       this.updateCursor();
-      this.statusBar.setHint(TOOL_HINTS[this.tools.active.id] ?? "");
+      this.statusBar.setHint(getToolHint(this.tools.active.id));
       track("tool_activated", { tool: this.tools.active.id });
     });
     this.updateCursor();
@@ -516,7 +517,10 @@ export class App {
       this.requestRender,
       () => this.selectUnderDefined(),
     );
-    this.statusBar.setHint(TOOL_HINTS[this.tools.active.id] ?? "");
+    this.statusBar.setHint(getToolHint(this.tools.active.id));
+    onLocaleChange(() => {
+      this.statusBar.setHint(getToolHint(this.tools.active.id));
+    });
     // After the status bar, design tree and renderer exist: the sinks read them
     // through `this`, and nothing above solves synchronously — every runSolve()
     // reference passed to a bar or dialog above is a closure invoked later.
@@ -2141,7 +2145,7 @@ export class App {
     this.compareBar?.hide();
     this.compareList?.hide();
     for (const el of this.compareHides) el.hidden = false;
-    this.statusBar.setHint(TOOL_HINTS[this.tools.active.id] ?? "");
+    this.statusBar.setHint(getToolHint(this.tools.active.id));
     this.requestRender();
   }
 
@@ -2216,15 +2220,20 @@ export class App {
       const selectedEntities = this.doc.selected;
       const pointEntityIds = this.doc.selectedPoints.map((p) => p.entityId);
       const allTargetIds = [...new Set([...selectedEntities.map((e) => e.id), ...pointEntityIds])];
+      const count = allTargetIds.length;
 
       const ops = getAssociatedOperations(this.doc.operations, allTargetIds);
       if (ops.length > 0) {
         const names = [...new Set(ops.map((o) => o.name))];
-        const count = allTargetIds.length;
         const ok = await confirmDialog({
-          title: "Delete object with toolpath?",
-          message: `The selected object${count > 1 ? "s are" : " is"} associated with toolpath${names.length > 1 ? "s" : ""}:\n\n${names.map((n) => `• ${n}`).join("\n")}\n\nAre you sure you want to delete ${count > 1 ? "them" : "it"}?`,
-          confirmLabel: "Delete",
+          title: t("dialog.deleteWithToolpathTitle"),
+          message: t("dialog.deleteWithToolpathMessage", {
+            plural: count > 1 ? "s are" : " is",
+            opPlural: names.length > 1 ? "s" : "",
+            ops: names.map((n) => `• ${n}`).join("\n"),
+            them: count > 1 ? "them" : "it",
+          }),
+          confirmLabel: t("dialog.deleteWithToolpathConfirm"),
           danger: true,
         });
         if (!ok) return;

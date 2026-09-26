@@ -19,6 +19,8 @@
  * A single capture-phase Escape listener closes the topmost modal.
  */
 
+import { t } from "../i18n";
+
 interface ModalEntry {
   el: HTMLElement;
   close: () => void;
@@ -173,10 +175,10 @@ export function confirmDialog(opts: ConfirmOptions): Promise<boolean> {
     ftr.className = "tp-dialog-footer";
     const cancelBtn = document.createElement("button");
     cancelBtn.className = "btn";
-    cancelBtn.textContent = opts.cancelLabel ?? "Cancel";
+    cancelBtn.textContent = opts.cancelLabel ?? t("common.cancel");
     const okBtn = document.createElement("button");
     okBtn.className = opts.danger ? "btn tp-danger-btn" : "btn tp-apply-btn";
-    okBtn.textContent = opts.confirmLabel ?? "OK";
+    okBtn.textContent = opts.confirmLabel ?? t("common.ok");
     ftr.appendChild(cancelBtn);
     ftr.appendChild(okBtn);
     dialog.appendChild(ftr);
@@ -227,6 +229,7 @@ export interface PromptOptions {
   initial?: string;
   /** Confirm-button label. Default "OK". */
   confirmLabel?: string;
+  cancelLabel?: string;
   placeholder?: string;
 }
 
@@ -299,7 +302,7 @@ export function choiceDialog<T extends string>(opts: ChoiceOptions<T>): Promise<
     ftr.className = "tp-dialog-footer";
     const cancelBtn = document.createElement("button");
     cancelBtn.className = "btn";
-    cancelBtn.textContent = opts.cancelLabel ?? "Cancel";
+    cancelBtn.textContent = opts.cancelLabel ?? t("common.cancel");
     cancelBtn.addEventListener("click", () => finish(null));
     ftr.appendChild(cancelBtn);
 
@@ -375,10 +378,10 @@ export function promptDialog(opts: PromptOptions): Promise<string | null> {
     ftr.className = "tp-dialog-footer";
     const cancelBtn = document.createElement("button");
     cancelBtn.className = "btn";
-    cancelBtn.textContent = "Cancel";
+    cancelBtn.textContent = opts.cancelLabel ?? t("common.cancel");
     const okBtn = document.createElement("button");
     okBtn.className = "btn tp-apply-btn";
-    okBtn.textContent = opts.confirmLabel ?? "OK";
+    okBtn.textContent = opts.confirmLabel ?? t("common.ok");
     ftr.appendChild(cancelBtn);
     ftr.appendChild(okBtn);
     dialog.appendChild(ftr);

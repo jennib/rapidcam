@@ -27,6 +27,7 @@ import { toast } from "./toast";
 import { showError } from "./errorNotice";
 import { webSerialUnsupportedMessage } from "../io/desktopDownload";
 import type { CADDocument } from "../model/document";
+import { t } from "../i18n";
 
 export interface SerialControlOptions {
   doc?: CADDocument;
@@ -67,7 +68,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   hdr.style.alignItems = "center";
 
   const title = document.createElement("h3");
-  title.textContent = "Machine Controller (USB Serial)";
+  title.textContent = t("serial.title");
   title.style.margin = "0";
 
   const hdrRight = document.createElement("div");
@@ -76,8 +77,8 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   const hdrEstopBtn = document.createElement("button");
   hdrEstopBtn.style.cssText =
     "background:#d90429;color:#fff;border:1px solid #ef233c;border-radius:4px;font-size:12px;font-weight:800;padding:4px 10px;cursor:pointer;display:flex;align-items:center;gap:4px;box-shadow:0 2px 6px rgba(217,4,41,0.3);";
-  hdrEstopBtn.textContent = "STOP";
-  hdrEstopBtn.title = "Immediate Emergency Stop / Abort";
+  hdrEstopBtn.textContent = t("serial.estop");
+  hdrEstopBtn.title = t("serial.estopTip");
   hdrEstopBtn.addEventListener("click", async () => {
     await serialEngine.emergencyStop();
     toast("Machine Stopped (E-Stop)");
@@ -119,7 +120,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   const statusDot = document.createElement("span");
   statusDot.style.cssText = "width:8px;height:8px;border-radius:50%;background:#888;";
   const statusText = document.createElement("span");
-  statusText.textContent = "Disconnected";
+  statusText.textContent = t("serial.statusDisconnected");
   statusBadge.append(statusDot, statusText);
 
   const connControls = document.createElement("div");
@@ -143,7 +144,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   connectBtn.className = "cam-gen-btn";
   connectBtn.style.padding = "4px 14px";
   connectBtn.style.margin = "0";
-  connectBtn.textContent = "Connect";
+  connectBtn.textContent = t("serial.btnConnect");
 
   connControls.append(baudSelect, connectBtn);
   connCard.append(statusBadge, connControls);
@@ -179,8 +180,8 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   unlockBtn.className = "btn";
   unlockBtn.style.padding = "2px 8px";
   unlockBtn.style.fontSize = "11px";
-  unlockBtn.textContent = "Unlock ($X)";
-  unlockBtn.title = "Clear alarm state";
+  unlockBtn.textContent = t("serial.btnUnlock");
+  unlockBtn.title = t("serial.unlockTip");
   unlockBtn.addEventListener("click", async () => {
     try {
       await serialEngine.unlock();
@@ -194,8 +195,8 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   homeBtn.className = "btn";
   homeBtn.style.padding = "2px 8px";
   homeBtn.style.fontSize = "11px";
-  homeBtn.textContent = "Home ($H)";
-  homeBtn.title = "Run machine homing cycle";
+  homeBtn.textContent = t("serial.btnHome");
+  homeBtn.title = t("serial.homeTip");
   homeBtn.addEventListener("click", async () => {
     try {
       toast("Homing machine…");
@@ -232,7 +233,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     const zeroBtn = document.createElement("button");
     zeroBtn.className = "btn";
     zeroBtn.style.cssText = "font-size:10px;padding:2px 6px;width:100%;margin-top:2px;";
-    zeroBtn.textContent = `Zero ${axis}`;
+    zeroBtn.textContent = t("serial.btnZeroAxis", { axis });
     zeroBtn.addEventListener("click", async () => {
       try {
         await serialEngine.zeroAxis(axis);
@@ -259,7 +260,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   const zeroAllBtn = document.createElement("button");
   zeroAllBtn.className = "btn";
   zeroAllBtn.style.cssText = "flex:1;font-size:11px;padding:4px 8px;";
-  zeroAllBtn.textContent = "Zero All (X0 Y0 Z0)";
+  zeroAllBtn.textContent = t("serial.btnZeroAll");
   zeroAllBtn.addEventListener("click", async () => {
     try {
       await serialEngine.zeroAll();
@@ -272,7 +273,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   const goOriginBtn = document.createElement("button");
   goOriginBtn.className = "btn";
   goOriginBtn.style.cssText = "flex:1;font-size:11px;padding:4px 8px;";
-  goOriginBtn.textContent = "Go to X0 Y0";
+  goOriginBtn.textContent = t("serial.btnGoOrigin");
   goOriginBtn.addEventListener("click", async () => {
     try {
       await serialEngine.goToWorkOrigin();
@@ -295,7 +296,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   jogHdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
   const jogTitle = document.createElement("div");
   jogTitle.style.cssText = "font-size:12px;font-weight:bold;color:#bbb;";
-  jogTitle.textContent = "Jog Machine";
+  jogTitle.textContent = t("serial.jogTitle");
 
   // Step selector
   const stepRow = document.createElement("div");
@@ -361,7 +362,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     createJogBtn("Y+", () => jogAction("Y", 1)),
     emptyCell(),
     createJogBtn("X-", () => jogAction("X", -1)),
-    createJogBtn("STOP", () => void serialEngine.cancelJog(), true),
+    createJogBtn(t("serial.btnJogStop"), () => void serialEngine.cancelJog(), true),
     createJogBtn("X+", () => jogAction("X", 1)),
     emptyCell(),
     createJogBtn("Y-", () => jogAction("Y", -1)),
@@ -384,12 +385,12 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
 
   const probeTitle = document.createElement("div");
   probeTitle.style.cssText = "font-size:11px;font-weight:bold;color:#888;";
-  probeTitle.textContent = "Touch Plate Z-Probe";
+  probeTitle.textContent = t("serial.probeTitle");
 
   const probeInputRow = document.createElement("div");
   probeInputRow.style.cssText = "display:flex;align-items:center;gap:6px;font-size:11px;";
   const probeThickLab = document.createElement("span");
-  probeThickLab.textContent = `Plate (${displayUnit}):`;
+  probeThickLab.textContent = t("serial.probeThickness", { unit: displayUnit });
 
   const probeThickInput = document.createElement("input");
   probeThickInput.type = "number";
@@ -412,7 +413,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   const probeBtn = document.createElement("button");
   probeBtn.className = "btn btn-primary";
   probeBtn.style.cssText = "font-size:11px;padding:4px 8px;margin-top:2px;";
-  probeBtn.textContent = "Start Probe Z";
+  probeBtn.textContent = t("serial.btnProbeZ");
   probeBtn.addEventListener("click", async () => {
     const thickMm = isInch
       ? parseFloat(probeThickInput.value) * 25.4
@@ -423,12 +424,12 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     }
 
     probeBtn.disabled = true;
-    probeBtn.textContent = "Probing…";
+    probeBtn.textContent = t("serial.probing");
     toast("Probing Z… ensure probe clip is attached!");
 
     const res = await serialEngine.probeZ(thickMm, 25, getSerialProbeFeed());
     probeBtn.disabled = false;
-    probeBtn.textContent = "Start Probe Z";
+    probeBtn.textContent = t("serial.btnProbeZ");
 
     if (res.ok) {
       toast(`Z zeroed to plate surface (${formatLength(thickMm, displayUnit)}${displayUnit})`);
@@ -450,7 +451,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
 
   const tcHdr = document.createElement("div");
   tcHdr.style.cssText = "font-size:13px;font-weight:bold;color:#ffb703;";
-  tcHdr.textContent = "Tool Change Required";
+  tcHdr.textContent = t("serial.tcTitle");
 
   const tcDesc = document.createElement("div");
   tcDesc.style.cssText = "font-size:12px;";
@@ -459,7 +460,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   const tcResumeBtn = document.createElement("button");
   tcResumeBtn.className = "cam-gen-btn";
   tcResumeBtn.style.cssText = "padding:6px 16px;margin-top:4px;";
-  tcResumeBtn.textContent = "Resume Cutting";
+  tcResumeBtn.textContent = t("serial.tcResume");
   tcResumeBtn.addEventListener("click", () => {
     serialEngine.resumeToolChange();
     toolChangeCard.style.display = "none";
@@ -478,11 +479,13 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   streamHdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
   const streamTitle = document.createElement("div");
   streamTitle.style.cssText = "font-size:12px;font-weight:bold;color:#bbb;";
-  streamTitle.textContent = opts.filename ? `Program: ${opts.filename}` : "G-Code Program Streamer";
+  streamTitle.textContent = opts.filename
+    ? t("serial.streamTitleWithFile", { name: opts.filename })
+    : t("serial.streamTitle");
 
   const streamStatus = document.createElement("div");
   streamStatus.style.cssText = "font-size:11px;color:#888;";
-  streamStatus.textContent = "Ready";
+  streamStatus.textContent = t("serial.ready");
 
   streamHdr.append(streamTitle, streamStatus);
   streamCard.appendChild(streamHdr);
@@ -501,9 +504,9 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   const progMeta = document.createElement("div");
   progMeta.style.cssText = "display:flex;justify-content:space-between;font-size:11px;color:#888;";
   const progLines = document.createElement("span");
-  progLines.textContent = "Lines: 0 / 0 (0%)";
+  progLines.textContent = t("serial.progLines", { line: "0", total: "0", pct: "0" });
   const progTime = document.createElement("span");
-  progTime.textContent = "Elapsed: 00:00";
+  progTime.textContent = t("serial.progElapsed", { time: "00:00" });
   progMeta.append(progLines, progTime);
   streamCard.appendChild(progMeta);
 
@@ -518,13 +521,13 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   startBtn.className = "cam-gen-btn";
   startBtn.style.cssText =
     "flex:2;height:38px;padding:6px 14px;margin:0;font-size:13px;font-weight:bold;";
-  startBtn.textContent = "▶ Start Cutting";
+  startBtn.textContent = t("serial.btnStreamStart");
   if (!opts.gcode) startBtn.disabled = true;
 
   const pauseBtn = document.createElement("button");
   pauseBtn.className = "btn";
   pauseBtn.style.cssText = "flex:1;height:38px;padding:6px 12px;font-size:13px;font-weight:bold;";
-  pauseBtn.textContent = "Pause (!)";
+  pauseBtn.textContent = t("serial.btnStreamPause");
   pauseBtn.disabled = true;
 
   runRow.append(startBtn, pauseBtn);
@@ -533,8 +536,8 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   const abortBtn = document.createElement("button");
   abortBtn.style.cssText =
     "width:100%;height:48px;background:#d90429;color:#ffffff;border:2px solid #ef233c;border-radius:6px;font-size:15px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 12px rgba(217,4,41,0.35);transition:background 0.15s,transform 0.1s;";
-  abortBtn.textContent = "EMERGENCY STOP / ABORT";
-  abortBtn.title = "Immediately halt machine motion and abort current job";
+  abortBtn.textContent = t("serial.emergencyStopAbort");
+  abortBtn.title = t("serial.abortTip");
   abortBtn.disabled = true;
 
   abortBtn.addEventListener("mouseenter", () => {
@@ -562,17 +565,23 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     pauseBtn.disabled = false;
     abortBtn.disabled = false;
     isPausedState = false;
-    pauseBtn.textContent = "Pause (!)";
+    pauseBtn.textContent = t("serial.btnStreamPause");
 
     try {
       const result = await serialEngine.streamProgram(opts.gcode, {
         hasToolChanger: getHasToolChanger(),
         onProgress: (p: StreamProgress) => {
           progFill.style.width = `${p.percent}%`;
-          progLines.textContent = `Line ${p.currentLine} / ${p.totalLines} (${p.percent}%)`;
+          progLines.textContent = t("serial.progLines", {
+            line: String(p.currentLine),
+            total: String(p.totalLines),
+            pct: String(p.percent),
+          });
           const elMin = Math.floor(p.elapsedSeconds / 60);
           const elSec = Math.floor(p.elapsedSeconds % 60);
-          progTime.textContent = `Elapsed: ${String(elMin).padStart(2, "0")}:${String(elSec).padStart(2, "0")}`;
+          progTime.textContent = t("serial.progElapsed", {
+            time: `${String(elMin).padStart(2, "0")}:${String(elSec).padStart(2, "0")}`,
+          });
           streamStatus.textContent = p.status.toUpperCase();
 
           if (p.status === "tool_change") {
@@ -618,12 +627,12 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     if (!isPausedState) {
       await serialEngine.feedHold();
       isPausedState = true;
-      pauseBtn.textContent = "Resume (~)";
+      pauseBtn.textContent = t("serial.btnStreamResume");
       toast("Feed hold applied.");
     } else {
       await serialEngine.cycleStart();
       isPausedState = false;
-      pauseBtn.textContent = "Pause (!)";
+      pauseBtn.textContent = t("serial.btnStreamPause");
       toast("Resumed.");
     }
   });
@@ -642,7 +651,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     "padding:8px 12px;background:var(--bg-card,#1d1e24);border:1px solid var(--border,#2c2e38);border-radius:6px;font-size:12px;";
   const logSummary = document.createElement("summary");
   logSummary.style.cssText = "cursor:pointer;font-weight:bold;color:#888;";
-  logSummary.textContent = "Console / Terminal";
+  logSummary.textContent = t("serial.consoleTitle");
   logCard.appendChild(logSummary);
 
   const logBox = document.createElement("div");
@@ -654,13 +663,13 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   cmdRow.style.cssText = "display:flex;gap:6px;margin-top:6px;";
   const cmdInput = document.createElement("input");
   cmdInput.type = "text";
-  cmdInput.placeholder = "Send G-code command (e.g. G0 X10)";
+  cmdInput.placeholder = t("serial.cmdPlaceholder");
   cmdInput.className = "unit";
   cmdInput.style.flex = "1";
 
   const cmdSend = document.createElement("button");
   cmdSend.className = "btn";
-  cmdSend.textContent = "Send";
+  cmdSend.textContent = t("serial.btnSend");
 
   const sendManualCmd = async () => {
     const val = cmdInput.value.trim();
@@ -690,11 +699,11 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     statusDot.style.background = isConn ? "#00ff99" : "#888";
     // "Unknown" = port open, controller silent (rebooting, or wrong baud rate).
     statusText.textContent = !isConn
-      ? "Disconnected"
+      ? t("serial.statusDisconnected")
       : s.state === "Unknown"
-        ? "Port open — waiting for controller"
-        : "Connected";
-    connectBtn.textContent = isConn ? "Disconnect" : "Connect";
+        ? t("serial.statusWaiting")
+        : t("serial.statusConnectedSimple");
+    connectBtn.textContent = isConn ? t("serial.btnDisconnect") : t("serial.btnConnect");
     connectBtn.className = isConn ? "btn" : "cam-gen-btn";
     abortBtn.disabled = !isConn;
     abortBtn.style.opacity = isConn ? "1" : "0.5";
@@ -750,7 +759,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     } else {
       try {
         connectBtn.disabled = true;
-        connectBtn.textContent = "Connecting…";
+        connectBtn.textContent = t("serial.statusConnecting");
         const ok = await serialEngine.connect(getSerialBaudRate());
         if (ok) {
           toast("Connected to machine over USB serial!");

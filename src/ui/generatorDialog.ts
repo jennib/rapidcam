@@ -33,6 +33,7 @@ import { measure } from "../core/longTasks";
 import { formatLength, formatLengthWithUnit, parseLength, type Unit } from "../core/units";
 import { registerModal } from "./modal";
 import { toast } from "./toast";
+import { t } from "../i18n";
 
 interface BackdropEl extends HTMLElement {
   close: () => void;
@@ -211,7 +212,10 @@ export function openGeneratorDialog(opts: GeneratorDialogOptions): void {
     opts.onPreview?.(null);
   });
   if (opts.onPreview) backdrop.classList.add("tp-backdrop--peek");
-  const dialog = makeDialog(backdrop, editing ? `Edit ${gen.name}` : gen.name);
+  const dialog = makeDialog(
+    backdrop,
+    editing ? t("generator.editTitle", { name: gen.name }) : gen.name,
+  );
   const body = dialog.querySelector(".tp-dialog-body") as HTMLElement;
 
   const inputs = new Map<string, ParamInput>();
@@ -260,13 +264,12 @@ export function openGeneratorDialog(opts: GeneratorDialogOptions): void {
     row.className = "tp-field";
     const label = document.createElement("label");
     label.style.cssText = "display:flex;align-items:center;gap:6px;cursor:pointer";
-    label.title =
-      "Add the generator's suggested CAM operations (profile cuts, pockets) along with the geometry";
+    label.title = t("generator.createToolpathsTip");
     opsCheck = document.createElement("input");
     opsCheck.type = "checkbox";
     opsCheck.checked = true;
     label.appendChild(opsCheck);
-    label.appendChild(document.createTextNode("Create toolpaths"));
+    label.appendChild(document.createTextNode(t("generator.createToolpaths")));
     row.appendChild(label);
     body.appendChild(row);
   }
@@ -326,7 +329,11 @@ export function openGeneratorDialog(opts: GeneratorDialogOptions): void {
   // on opts.onPreview inside reprobe().
   reprobe();
 
-  const { cancelBtn, applyBtn } = addFooter(dialog, backdrop, editing ? "Update" : "Insert", () => {
+  const { cancelBtn, applyBtn } = addFooter(
+    dialog,
+    backdrop,
+    editing ? t("generator.update") : t("generator.insert"),
+    () => {
     const vm = varMap(doc.variables, builtinContext(doc));
     const params: Record<string, number> = {};
     const paramExprs: Record<string, string> = {};
@@ -356,7 +363,7 @@ export function openGeneratorDialog(opts: GeneratorDialogOptions): void {
       );
       for (const op of doc.operations) {
         if (hadGeometry.has(op.id) && op.entityIds.length === 0 && !(op.regions?.length ?? 0)) {
-          toast(`"${op.name}" lost its geometry — reassign or delete it.`);
+          toast(t("generator.lostGeometry", { name: op.name }));
         }
       }
     } else {
@@ -519,7 +526,7 @@ function addFooter(
 
   const cancelBtn = document.createElement("button");
   cancelBtn.className = "btn";
-  cancelBtn.textContent = "Cancel";
+  cancelBtn.textContent = t("common.cancel");
   cancelBtn.addEventListener("click", () => backdrop.close());
 
   const applyBtn = document.createElement("button");

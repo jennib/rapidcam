@@ -49,6 +49,7 @@
  */
 
 import type { Tool } from "./tool";
+import { t } from "../i18n";
 
 import { SelectTool } from "./selectTool";
 import { LineTool } from "./lineTool";
@@ -361,6 +362,18 @@ export const TOOL_SHORTCUTS: Record<string, string> = Object.fromEntries(
 export const TOOL_HINTS: Record<string, string> = Object.fromEntries(
   Object.entries(TOOLS).map(([id, t]) => [id, t.hint]),
 );
+
+/** Status-bar hint per tool id (localized when available). */
+export function getToolHint(id: string): string {
+  try {
+    const key = `toolHints.${id}` as any;
+    const localized = t(key);
+    if (localized && localized !== key) return localized;
+  } catch {
+    // fallback
+  }
+  return TOOLS[id]?.hint ?? "";
+}
 
 /** Tool ids that offer Type to Draw. */
 export const TYPE_TO_DRAW_TOOLS: readonly string[] = Object.entries(TOOLS)

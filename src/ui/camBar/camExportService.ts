@@ -54,6 +54,7 @@ import { choiceDialog, confirmDialog } from "../modal";
 import { type SendTarget, showSenderDialog } from "../senderDialog";
 import { maybeShowSharePrompt } from "../sharePrompt";
 import { toast } from "../toast";
+import { t } from "../../i18n";
 
 export interface CamExportContext {
   doc: CADDocument;
@@ -129,15 +130,21 @@ export class CamExportService {
     // measured ~54ms per MB, and a relief posts tens of them.
     const est = ctxOpts?.est ?? estimateGCodeTime(gcode);
     const message = [
-      `Estimated run time ~${formatDuration(est.seconds)} (cut ${formatDuration(est.cutSeconds)}, rapid ${formatDuration(est.rapidSeconds)})`,
+      t("preflight.estRunTime", {
+        total: formatDuration(est.seconds),
+        cut: formatDuration(est.cutSeconds),
+        rapid: formatDuration(est.rapidSeconds),
+      }),
       "",
-      `${findings.length} pre-flight issue${findings.length > 1 ? "s" : ""} found:`,
+      findings.length === 1
+        ? t("preflight.issuesFound", { count: findings.length })
+        : t("preflight.issuesFoundPlural", { count: findings.length }),
       "",
       ...findings.flatMap((f) => [
-        `${f.severity === "error" ? "Error" : "Warning"} · ${f.message}`,
+        `${f.severity === "error" ? t("preflight.error") : t("preflight.warning")} · ${f.message}`,
         "",
       ]),
-      "Export anyway?",
+      t("preflight.exportAnywayQuestion"),
     ].join("\n");
     // Findings that name geometry (machinability) highlight it on the canvas
     // while the dialog is up.
@@ -148,10 +155,10 @@ export class CamExportService {
     }
     try {
       return await confirmDialog({
-        title: "Pre-flight check",
+        title: t("preflight.title"),
         message,
-        confirmLabel: "Export anyway",
-        cancelLabel: "Review first",
+        confirmLabel: t("preflight.exportAnyway"),
+        cancelLabel: t("preflight.reviewFirst"),
         danger: errors > 0,
         peek: highlightIds.length > 0,
       });
@@ -183,15 +190,10 @@ export class CamExportService {
 
     if (post.isExperimental) {
       const agreed = await confirmDialog({
-        title: `Experimental Post-Processor: ${post.name}`,
-        message:
-          `${post.name} is an EXPERIMENTAL feature.\n\n` +
-          "• Ruida uses binary controller bytecode rather than human-readable G-code.\n" +
-          "• Always verify framing on your machine's physical control panel with laser emission disabled before cutting.\n" +
-          "• Ensure your controller homing corner is correctly configured in Machine Settings.\n\n" +
-          "Do you agree to proceed at your own risk?",
-        confirmLabel: "I understand, proceed",
-        cancelLabel: "Cancel",
+        title: t("preflight.experimentalTitle", { name: post.name }),
+        message: t("preflight.experimentalMessage", { name: post.name }),
+        confirmLabel: t("preflight.experimentalAgree"),
+        cancelLabel: t("common.cancel"),
         danger: true,
       });
       if (!agreed) return;

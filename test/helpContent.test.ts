@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { collectClosedLoops, pointInPolygon } from "../src/cam/loops";
+import { en } from "../src/i18n/locales/en";
 import { interiorPoint, refAtPoint, regionAtPoint, resolveRegion } from "../src/cam/regions";
 import { BUNDLED, loadFromFile } from "../src/core/fontManager";
 import type { Vec2 } from "../src/core/vec2";
@@ -282,9 +283,17 @@ describe("Help content stays true to the app", () => {
       ),
       "utf8",
     );
+    // The option labels are translated now (i18n), so the dialog source holds a
+    // key, not the words. Follow the words to their key in the ENGLISH
+    // dictionary — the help is English — and require that key to be what an
+    // <option> renders. Same claim as before, one hop further.
+    const words = (claim as RegExpMatchArray)[1];
+    const keys = Object.entries(en.toolpath as Record<string, unknown>)
+      .filter(([, v]) => v === words)
+      .map(([k]) => k);
     expect(
-      src.includes(`>${(claim as RegExpMatchArray)[1]}<`),
-      `help tells the user to pick "${(claim as RegExpMatchArray)[1]}", which is not an option in the dialog`,
+      keys.some((k) => new RegExp(`<option[^>]*>\\$\\{t\\("toolpath\\.${k}"\\)\\}<`).test(src)),
+      `help tells the user to pick "${words}", which is not an option in the dialog`,
     ).toBe(true);
   });
 

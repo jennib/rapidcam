@@ -22,8 +22,11 @@ export class LanguageMenu {
   private btn: HTMLButtonElement;
   private dropdown: HTMLElement;
   private isOpen = false;
+  private unsubLocale: () => void;
+  private onDocClick: (e: MouseEvent) => void;
+  private onDocKeydown: (e: KeyboardEvent) => void;
 
-  constructor(host: HTMLElement) {
+  constructor(host: HTMLElement, dropdownParent?: HTMLElement) {
     this.btn = document.createElement("button");
     this.btn.className = "btn language-menu-btn";
     this.btn.addEventListener("click", () => this.toggle());
@@ -32,17 +35,29 @@ export class LanguageMenu {
     this.dropdown = document.createElement("div");
     this.dropdown.className = "fmenu-dropdown language-dropdown";
     this.dropdown.addEventListener("click", (e) => e.stopPropagation());
-    document.body.appendChild(this.dropdown);
+    (dropdownParent ?? document.body).appendChild(this.dropdown);
 
-    document.addEventListener("click", (e) => {
+    this.onDocClick = (e: MouseEvent) => {
       if (!this.btn.contains(e.target as Node)) this.close();
-    });
-    document.addEventListener("keydown", (e) => {
+    };
+    this.onDocKeydown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && this.isOpen) this.close();
-    });
+    };
 
-    onLocaleChange(() => this.renderBtn());
+    document.addEventListener("click", this.onDocClick);
+    document.addEventListener("keydown", this.onDocKeydown);
+
+    this.unsubLocale = onLocaleChange(() => this.renderBtn());
     this.renderBtn();
+  }
+
+  dispose(): void {
+    this.close();
+    this.unsubLocale();
+    document.removeEventListener("click", this.onDocClick);
+    document.removeEventListener("keydown", this.onDocKeydown);
+    this.dropdown.remove();
+    this.btn.remove();
   }
 
   private renderBtn(): void {

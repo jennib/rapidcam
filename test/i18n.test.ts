@@ -21,6 +21,8 @@ import { getToolTypeLabel } from "../src/cam/types";
 import { openFlipDialog } from "../src/ui/flipDialog";
 import { openToolLibraryDialog } from "../src/ui/toolLibraryDialog";
 import { ViewMenu } from "../src/ui/viewMenu";
+import { showWelcomeScreen, closeWelcomeScreen, formatRelativeTime } from "../src/ui/welcomeScreen";
+import { openNewProjectDialog } from "../src/ui/newProjectDialog";
 import { mountCamBar } from "./support/camBar";
 import { FileMenu } from "../src/ui/fileMenu";
 import { command, labelFor } from "../src/shell/commands";
@@ -32,6 +34,21 @@ import { VariablesBar } from "../src/ui/variablesBar";
 import { LayersBar } from "../src/ui/layersBar";
 import { showMachineSettingsDialog } from "../src/ui/postSettingsDialog";
 import { showFeedbackDialog } from "../src/ui/feedbackDialog";
+import { showConsentBannerIfNeeded } from "../src/analytics";
+import { showPrivacyDialog } from "../src/ui/privacyDialog";
+import { getToolHint } from "../src/tools/shortcuts";
+import { solveStatusLabel, detachedDimensionLabel } from "../src/ui/statusBar";
+import type { SolveResult } from "../src/solver/solver";
+
+const mockSolve = (o: Partial<SolveResult>): SolveResult => ({
+  hasConstraints: true,
+  converged: true,
+  residualNorm: 0,
+  dof: 0,
+  variables: 8,
+  equations: 8,
+  ...o,
+});
 
 describe("i18n language detection and normalization", () => {
   it("normalizes locale tags accurately", () => {
@@ -697,5 +714,244 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     const closeBtn = backdrop.querySelector(".tp-dialog-close") as HTMLButtonElement;
     closeBtn.click();
     expect(document.getElementById("tlib-backdrop")).toBeNull();
+  });
+
+  it("translates formatRelativeTime across locales", () => {
+    const now = 1000000000000;
+    setLocaleSetting("en");
+    expect(formatRelativeTime(now - 30 * 1000, now)).toBe("Just now");
+    expect(formatRelativeTime(now - 5 * 60 * 1000, now)).toBe("5 min ago");
+    expect(formatRelativeTime(now - 3 * 3600 * 1000, now)).toBe("3 h ago");
+    expect(formatRelativeTime(now - 24 * 3600 * 1000, now)).toBe("Yesterday");
+    expect(formatRelativeTime(now - 3 * 24 * 3600 * 1000, now)).toBe("3 days ago");
+
+    setLocaleSetting("fr");
+    expect(formatRelativeTime(now - 30 * 1000, now)).toBe("À l'instant");
+    expect(formatRelativeTime(now - 5 * 60 * 1000, now)).toBe("Il y a 5 min");
+    expect(formatRelativeTime(now - 3 * 3600 * 1000, now)).toBe("Il y a 3 h");
+    expect(formatRelativeTime(now - 24 * 3600 * 1000, now)).toBe("Hier");
+    expect(formatRelativeTime(now - 3 * 24 * 3600 * 1000, now)).toBe("Il y a 3 jours");
+
+    setLocaleSetting("zh-CN");
+    expect(formatRelativeTime(now - 30 * 1000, now)).toBe("刚刚");
+    expect(formatRelativeTime(now - 5 * 60 * 1000, now)).toBe("5 分钟前");
+    expect(formatRelativeTime(now - 3 * 3600 * 1000, now)).toBe("3 小时前");
+    expect(formatRelativeTime(now - 24 * 3600 * 1000, now)).toBe("昨天");
+    expect(formatRelativeTime(now - 3 * 24 * 3600 * 1000, now)).toBe("3 天前");
+  });
+
+  it("translates Start Screen (welcome screen) reactively with embedded language menu", () => {
+    setLocaleSetting("en");
+    showWelcomeScreen(
+      () => {},
+      () => {},
+      () => {},
+      () => {},
+      () => {},
+      { dismissable: true },
+    );
+
+    const backdrop = document.querySelector(".welcome-backdrop") as HTMLElement;
+    expect(backdrop).not.toBeNull();
+
+    // Verify language switcher button is mounted in header
+    const langBtn = backdrop.querySelector(".welcome-lang-wrap .language-menu-btn");
+    expect(langBtn).not.toBeNull();
+
+    // Verify English text
+    expect(backdrop.textContent).toContain("Start");
+    expect(backdrop.textContent).toContain("New Project");
+    expect(backdrop.textContent).toContain("Open File");
+    expect(backdrop.textContent).toContain("Examples");
+    expect(backdrop.textContent).toContain("Process:");
+    expect(backdrop.textContent).toContain("Stock:");
+
+    // Change to French reactively
+    setLocaleSetting("fr");
+    expect(backdrop.textContent).toContain("Démarrer");
+    expect(backdrop.textContent).toContain("Nouveau projet");
+    expect(backdrop.textContent).toContain("Ouvrir un fichier");
+    expect(backdrop.textContent).toContain("Exemples");
+    expect(backdrop.textContent).toContain("Procédé :");
+    expect(backdrop.textContent).toContain("Brut :");
+
+    // Change to Chinese reactively
+    setLocaleSetting("zh-CN");
+    expect(backdrop.textContent).toContain("开始");
+    expect(backdrop.textContent).toContain("新建项目");
+    expect(backdrop.textContent).toContain("打开文件");
+    expect(backdrop.textContent).toContain("示例");
+    expect(backdrop.textContent).toContain("加工工艺：");
+    expect(backdrop.textContent).toContain("毛坯类型：");
+
+    closeWelcomeScreen();
+    expect(document.querySelector(".welcome-backdrop")).toBeNull();
+  });
+
+  it("translates New Project dialog reactively across locales", () => {
+    setLocaleSetting("en");
+    openNewProjectDialog({}, () => {}, { hasWork: true });
+
+    const backdrop = document.getElementById("npd-backdrop") as HTMLElement;
+    expect(backdrop).not.toBeNull();
+    const titleEl = backdrop.querySelector("h3") as HTMLElement;
+    expect(titleEl.textContent).toBe("New Project");
+    expect(backdrop.textContent).toContain("Warning · Creating a new project discards the current drawing.");
+    expect(backdrop.textContent).toContain("Project name");
+    expect(backdrop.textContent).toContain("Stock");
+    expect(backdrop.textContent).toContain("Machine type");
+    expect(backdrop.textContent).toContain("Create Project");
+
+    // Change to French reactively
+    setLocaleSetting("fr");
+    expect(titleEl.textContent).toBe("Nouveau projet");
+    expect(backdrop.textContent).toContain("Avertissement · La création d'un nouveau projet efface le dessin actuel.");
+    expect(backdrop.textContent).toContain("Nom du projet");
+    expect(backdrop.textContent).toContain("Brut");
+    expect(backdrop.textContent).toContain("Type de machine");
+    expect(backdrop.textContent).toContain("Créer le projet");
+
+    // Change to Chinese reactively
+    setLocaleSetting("zh-CN");
+    expect(titleEl.textContent).toBe("新建项目");
+    expect(backdrop.textContent).toContain("警告 · 创建新项目将放弃当前的绘图。");
+    expect(backdrop.textContent).toContain("项目名称");
+    expect(backdrop.textContent).toContain("毛坯");
+    expect(backdrop.textContent).toContain("机床类型");
+    expect(backdrop.textContent).toContain("创建项目");
+
+    // Close dialog
+    const cancelBtn = backdrop.querySelectorAll(".tp-dialog-footer button")[0] as HTMLButtonElement;
+    cancelBtn.click();
+    expect(document.getElementById("npd-backdrop")).toBeNull();
+  });
+
+  it("translates analytics consent banner reactively across locales", () => {
+    localStorage.removeItem(StorageKeys.analyticsConsent);
+    // Remove any existing banner
+    document.getElementById("analytics-consent-banner")?.remove();
+
+    showConsentBannerIfNeeded();
+
+    const banner = document.getElementById("analytics-consent-banner") as HTMLElement;
+    expect(banner).not.toBeNull();
+
+    // Default to en
+    setLocaleSetting("en");
+    expect(banner.getAttribute("aria-label")).toBe("Analytics consent");
+    expect(banner.textContent).toContain("RapidCAM can send anonymous usage analytics");
+    expect(banner.textContent).toContain("Allow analytics");
+    expect(banner.textContent).toContain("No thanks");
+
+    // Change to French reactively
+    setLocaleSetting("fr");
+    expect(banner.getAttribute("aria-label")).toBe("Consentement analytique");
+    expect(banner.textContent).toContain("RapidCAM peut envoyer des données d'utilisation anonymes");
+    expect(banner.textContent).toContain("Autoriser l'analytique");
+    expect(banner.textContent).toContain("Non merci");
+
+    // Change to Chinese reactively
+    setLocaleSetting("zh-CN");
+    expect(banner.getAttribute("aria-label")).toBe("分析数据许可");
+    expect(banner.textContent).toContain("RapidCAM 可以发送匿名使用情况统计和崩溃报告");
+    expect(banner.textContent).toContain("允许分析");
+    expect(banner.textContent).toContain("不用了");
+
+    banner.remove();
+  });
+
+  it("translates Privacy & Analytics dialog reactively across locales", () => {
+    setLocaleSetting("en");
+    showPrivacyDialog();
+
+    const backdrop = document.querySelector(".welcome-backdrop") as HTMLElement;
+    expect(backdrop).not.toBeNull();
+    const title = backdrop.querySelector("h2") as HTMLElement;
+    expect(title.textContent).toBe("Privacy & Analytics");
+    expect(backdrop.textContent).toContain("Anonymous usage analytics and crash reports");
+    expect(backdrop.textContent).toContain("Session replay");
+    expect(backdrop.textContent).toContain("Save");
+
+    // Switch to French reactively
+    setLocaleSetting("fr");
+    expect(title.textContent).toBe("Confidentialité et analytique");
+    expect(backdrop.textContent).toContain("Analytique d'utilisation anonyme et rapports de plantage");
+    expect(backdrop.textContent).toContain("Relecture de session");
+    expect(backdrop.textContent).toContain("Enregistrer");
+
+    // Switch to Chinese reactively
+    setLocaleSetting("zh-CN");
+    expect(title.textContent).toBe("隐私与分析");
+    expect(backdrop.textContent).toContain("匿名使用情况统计与崩溃报告");
+    expect(backdrop.textContent).toContain("会话回放");
+    expect(backdrop.textContent).toContain("保存");
+
+    // Close
+    const closeBtn = backdrop.querySelector(".about-close") as HTMLButtonElement;
+    closeBtn.click();
+    expect(document.querySelector(".welcome-backdrop")).toBeNull();
+  });
+
+  it("translates tool hints reactively across locales", () => {
+    setLocaleSetting("en");
+    expect(getToolHint("select")).toContain("Drag = move");
+    expect(getToolHint("line")).toContain("Click start then end");
+
+    setLocaleSetting("fr");
+    expect(getToolHint("select")).toContain("Glisser = déplacer");
+    expect(getToolHint("line")).toContain("Cliquer le début");
+
+    setLocaleSetting("zh-CN");
+    expect(getToolHint("select")).toContain("拖拽 = 移动");
+    expect(getToolHint("line")).toContain("点击起点后点击终点");
+  });
+
+  it("translates status bar solve status and detached dimensions reactively", () => {
+    setLocaleSetting("en");
+    const overEn = solveStatusLabel(mockSolve({ converged: false, variables: 2, dof: 0 }))!;
+    expect(overEn.html).toContain("Over-constrained");
+    const underEn = solveStatusLabel(mockSolve({ converged: true, variables: 2, dof: 3 }))!;
+    expect(underEn.html).toContain("Under-constrained · <b>3</b> free");
+    expect(detachedDimensionLabel(1).text).toContain("1 dimension detached");
+
+    setLocaleSetting("fr");
+    const overFr = solveStatusLabel(mockSolve({ converged: false, variables: 2, dof: 0 }))!;
+    expect(overFr.html).toContain("Surcontraint");
+    const underFr = solveStatusLabel(mockSolve({ converged: true, variables: 2, dof: 3 }))!;
+    expect(underFr.html).toContain("Sous-contraint · <b>3</b> libre(s)");
+    expect(detachedDimensionLabel(1).text).toContain("1 dimension détachée(s)");
+
+    setLocaleSetting("zh-CN");
+    const overZh = solveStatusLabel(mockSolve({ converged: false, variables: 2, dof: 0 }))!;
+    expect(overZh.html).toContain("过约束");
+    const underZh = solveStatusLabel(mockSolve({ converged: true, variables: 2, dof: 3 }))!;
+    expect(underZh.html).toContain("欠约束 · <b>3</b> 个自由度");
+    expect(detachedDimensionLabel(1).text).toContain("1 dimension 个孤立尺寸");
+  });
+
+  it("translates preflight, machine controller, hub, generator, and toolpath dialog keys across locales", () => {
+    setLocaleSetting("en");
+    expect(t("preflight.title")).toBe("Pre-flight check");
+    expect(t("serial.estop")).toBe("STOP");
+    expect(t("hub.btnSave")).toBe("Save to rcamhub");
+    expect(t("generator.insert")).toBe("Insert");
+    expect(t("toolpath.addTitle")).toBe("Add Toolpath");
+    expect(t("dialog.discardTitle")).toContain("Discard current drawing?");
+
+    setLocaleSetting("fr");
+    expect(t("preflight.title")).toBe("Vérification pré-vol");
+    expect(t("serial.estop")).toBe("ARRÊT");
+    expect(t("hub.btnSave")).toBe("Enregistrer sur rcamhub");
+    expect(t("generator.insert")).toBe("Insérer");
+    expect(t("toolpath.addTitle")).toBe("Ajouter une trajectoire");
+    expect(t("dialog.discardTitle")).toContain("Abandonner le dessin actuel ?");
+
+    setLocaleSetting("zh-CN");
+    expect(t("preflight.title")).toBe("导出前检查");
+    expect(t("serial.estop")).toBe("急停");
+    expect(t("hub.btnSave")).toBe("保存至 rcamhub");
+    expect(t("generator.insert")).toBe("插入");
+    expect(t("toolpath.addTitle")).toBe("添加刀具路径");
+    expect(t("dialog.discardTitle")).toContain("放弃当前的绘图？");
   });
 });

@@ -5,12 +5,13 @@ import type { CADDocument } from "../../../../model/document";
 import type { LeadType } from "../../../../cam/types";
 import type { OpState } from "../opDialogState";
 import { attachDisclosure, dSection, dField, markAdvanced, paramRow } from "../dialogDom";
+import { t } from "../../../../i18n";
 
 export function buildLeadSection(
   doc: CADDocument,
   state: OpState,
 ): { root: HTMLElement; update: () => void } {
-  const leadSec = dSection("Lead-in / Lead-out");
+  const leadSec = dSection(t("toolpath.leadTitle"));
   const leadTypes: [LeadType, string][] = [
     ["none", "None"],
     ["linear", "Linear"],

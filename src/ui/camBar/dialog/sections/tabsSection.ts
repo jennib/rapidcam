@@ -7,13 +7,14 @@ import { effectiveToolDiameter } from "../opDialogState";
 import { dSection, dField, lenU, paramRow } from "../dialogDom";
 import { CAM_TERMS } from "../../../../cam/camTerms";
 import { DEFAULT_STANDING_TAB, standingTabWidth, tabWidthFor } from "../../../../cam/tabs";
+import { t } from "../../../../i18n";
 
 export function buildTabsSection(
   doc: CADDocument,
   state: OpState,
   events: OpDialogEvents,
 ): { root: HTMLElement; update: () => void } {
-  const tabsSec = dSection("Tabs / Bridges");
+  const tabsSec = dSection(t("toolpath.tabsTitle"));
 
   const tabEnabledWrap = document.createElement("div");
   tabEnabledWrap.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:6px;";

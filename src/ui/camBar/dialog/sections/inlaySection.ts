@@ -8,6 +8,7 @@ import { minimumMaleBoard, radialClearance } from "../../../../cam/inlay";
 import type { CADDocument } from "../../../../model/document";
 import { dSection, lenU, paramRow } from "../dialogDom";
 import type { OpDialogEvents, OpState } from "../opDialogState";
+import { t } from "../../../../i18n";
 
 export interface InlaySectionController {
   root: HTMLElement;
@@ -20,7 +21,7 @@ export function buildInlaySection(
   events: OpDialogEvents,
 ): InlaySectionController {
   const du = doc.displayUnit;
-  const sec = dSection("Inlay fit");
+  const sec = dSection(t("toolpath.inlayTitle"));
 
   // The radial clearance is what the glue gap actually IS between the parts — a
   // Vectric user thinks in this number, so it reads out beside the gap.
