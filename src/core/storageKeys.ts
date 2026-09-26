@@ -141,4 +141,11 @@ export const StorageKeys = {
    * refresh token rotates, so this is rewritten on every refresh.
    */
   hubAuth: "rcam:hub-auth",
+  /**
+   * Desktop app only: `{ checkedAt, latest, dismissed }` for the "a newer
+   * version is available" notice — see io/updateCheck.ts. `checkedAt` throttles
+   * the GitHub request to once a day; `dismissed` is the version the user said
+   * "Later" to, so that version never nags again (a newer one still does).
+   */
+  updateCheck: "rcam:update-check",
 } as const;

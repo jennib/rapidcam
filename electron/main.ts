@@ -187,6 +187,15 @@ ipcMain.handle("rcam:read-file", async (e, path: unknown) => {
   return readFile(path, "utf8");
 });
 
+// Read-only, so it answers only the app window like the rest, but carries
+// nothing a page could misuse. `process.windowsStore` is Electron's own flag
+// for an MSIX/AppX install: that build is updated by the Store, so the
+// renderer's "newer version available" notice stays quiet there.
+ipcMain.handle("rcam:app-info", (e) => {
+  if (!fromApp(e)) throw new Error("rcam: bridge refused — not the app window");
+  return { store: Boolean(process.windowsStore) };
+});
+
 // ─── Web Serial ────────────────────────────────────────────────────────────────
 
 /**

@@ -17,6 +17,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and a line in About. When a browser can't connect to a machine over USB (no
   Web Serial, e.g. Safari), the message now also offers the desktop app, which
   connects from any computer. None of this appears inside the desktop app itself.
+- **The desktop app tells you when there's a newer version.** Installed from
+  rcamhub.com, it checks once a day and shows a small "RapidCAM x.y.z is
+  available" note with a Download link; "Later" hides it until the next version.
+  The Microsoft Store version updates through the Store instead.
 
 ### Changed
 

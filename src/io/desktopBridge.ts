@@ -23,6 +23,12 @@ export interface DesktopBridge {
    * (see electron/main.ts). Receives the query string; returns an unsubscribe.
    */
   onOAuthCallback?(cb: (search: string) => void): () => void;
+  /**
+   * Facts about this install that only the main process knows. `store`: this is
+   * the Microsoft Store (MSIX) build, which the Store updates itself, so the
+   * update notice stays quiet. Optional: shells before 2.0.1 don't have it.
+   */
+  appInfo?(): Promise<{ store: boolean }>;
 }
 
 declare global {
