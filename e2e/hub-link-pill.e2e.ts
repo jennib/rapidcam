@@ -99,7 +99,7 @@ test("its label clears AA against the darkest band of the metal", async ({ page 
   const ratios = await page.locator(".hub-link").evaluate((a) => {
     const chan = (v: number) => {
       const x = v / 255;
-      return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
     };
     const lum = (c: number[]) => 0.2126 * chan(c[0]) + 0.7152 * chan(c[1]) + 0.0722 * chan(c[2]);
     const px = (s: string) => (s.match(/[0-9.]+/g) ?? []).map(Number);
