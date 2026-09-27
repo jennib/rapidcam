@@ -11,6 +11,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Perforated laser cuts.** A `perforate` setting on a laser cut toolpath
+  leaves short beam-off gaps along the line instead of severing it
+  continuously — a dashed tear line for a coupon-style sheet, or a few wide
+  gaps that hold a freed piece in place until you snap it out. It's the beam
+  analogue of a mill's tabs (the same count/spacing placement), but a beam has
+  no Z to lift over a bridge and no radius to eat into the gap, so the gap you
+  ask for is the gap — and the bridge — you get.
+
 ---
 
 ## [2.1.0] — 2026-09-27
