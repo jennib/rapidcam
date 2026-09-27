@@ -1184,3 +1184,17 @@ describe("edit command labels", () => {
     setLocaleSetting("en");
   });
 });
+
+describe("tool names and hints", () => {
+  it("the English dictionary matches the tool table", async () => {
+    const { TOOL_HINTS, TOOLS } = await import("../src/tools/shortcuts");
+    const tools = en.tools as Record<string, string>;
+    const hints = en.toolHints as Record<string, string>;
+    const ids = Object.keys(TOOL_HINTS);
+    expect(ids.length, "control: tools found").toBeGreaterThan(10);
+    for (const id of ids) {
+      expect(hints[id], `toolHints.${id}`).toBe(TOOL_HINTS[id]);
+      expect(tools[id], `tools.${id}`).toBe(TOOLS[id].label);
+    }
+  });
+});
