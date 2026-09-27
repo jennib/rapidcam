@@ -1198,3 +1198,14 @@ describe("tool names and hints", () => {
     }
   });
 });
+
+describe("layer-job skip reasons", () => {
+  it("every skip code and every job kind has its own sentence in each language", () => {
+    const codes = ["workholding", "hidden", "allHidden", "empty"];
+    const kinds = ["cut", "score", "engrave", "fill"];
+    for (const dict of [en, fr, zh] as Record<string, Record<string, unknown>>[]) {
+      for (const c of codes) expect(dict.layerJob[c], c).toBeTruthy();
+      for (const k of kinds) expect(dict.layerJob[`wrongKind_${k}`], k).toBeTruthy();
+    }
+  });
+});

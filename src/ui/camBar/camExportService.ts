@@ -14,6 +14,10 @@ import {
   generateInlayProgramsInWorker,
   generateRotaryProgramInWorker,
 } from "../../cam/gcodeWorkerClient";
+import { laserToolpathPreview } from "../../cam/laser/laserGeometry";
+import { lintLaserJob } from "../../cam/laser/laserLinter";
+import { getLaserPost } from "../../cam/laserposts";
+import { isBinaryLaserPost, type LaserPost } from "../../cam/laserposts/base";
 import { buildLintContext, lintGCode } from "../../cam/lint";
 import { estimateGCodeTime, formatDuration, type TimeEstimate } from "../../cam/timeEstimate";
 import type { CAMOperation } from "../../cam/types";
@@ -33,28 +37,24 @@ import {
   getRuidaHomingCorner,
   getRuidaMagicByte,
 } from "../../core/prefs";
-import { getLaserPost } from "../../cam/laserposts";
-import { isBinaryLaserPost, type LaserPost } from "../../cam/laserposts/base";
-import { laserToolpathPreview } from "../../cam/laser/laserGeometry";
-import { lintLaserJob } from "../../cam/laser/laserLinter";
 import { formatLength } from "../../core/units";
+import { t, tPlural } from "../../i18n";
+import { serializeDoc } from "../../io/fileio";
+import { renderGcodeThumbnails } from "../../io/gcodeThumbnailRender";
 import { openInGeditor } from "../../io/geditor";
 import { sendToGsender } from "../../io/gsender";
 import { sendToNcsender } from "../../io/ncsender";
 import { zipStore } from "../../io/zip";
-import { serializeDoc } from "../../io/fileio";
-import { renderGcodeThumbnails } from "../../io/gcodeThumbnailRender";
 import type { CADDocument } from "../../model/document";
 import { stockFootprint } from "../../model/document";
 import { TextEntity } from "../../model/entities";
 import { busyOff, busyOn, nextPaint } from "../busy";
 import { openExportPreview } from "../exportPreviewDialog";
-import { showSerialControlDialog } from "../serialControlDialog";
 import { choiceDialog, confirmDialog } from "../modal";
 import { type SendTarget, showSenderDialog } from "../senderDialog";
+import { showSerialControlDialog } from "../serialControlDialog";
 import { maybeShowSharePrompt } from "../sharePrompt";
 import { toast } from "../toast";
-import { t, tPlural } from "../../i18n";
 
 export interface CamExportContext {
   doc: CADDocument;
@@ -97,7 +97,7 @@ export class CamExportService {
    * runs. Falls back to synchronous generation if the worker cannot be used.
    */
   private async generateProgram(ops: CAMOperation[]): Promise<string> {
-    busyOn("Generating toolpaths…");
+    busyOn(t("export.generating"));
     await nextPaint();
     try {
       return await generateGCodeInWorker(this.doc, ops, this.gcodeOpts());
@@ -219,7 +219,7 @@ export class CamExportService {
     });
     if (!proceed) return;
 
-    busyOn("Encoding Ruida bytecode…");
+    busyOn(t("export.encodingRuida"));
     await nextPaint();
     let bytes: Uint8Array;
     try {
@@ -238,15 +238,15 @@ export class CamExportService {
       bytes: bytes.length,
     });
     const file = this.download(bytes, name, post.mimeType);
-    const what = opts.what ?? `${ops.length} toolpath${ops.length > 1 ? "s" : ""}`;
-    toast(`Exported ${what} (${bytes.length} bytes) → ${file}`);
+    const what = opts.what ?? tPlural("export.nToolpaths", ops.length);
+    toast(t("export.exportedBytes", { what, bytes: bytes.length, file }));
     maybeShowSharePrompt();
   }
 
   /** Export all toolpaths. */
   public async generate(): Promise<void> {
     if (this.doc.operations.length === 0) {
-      toast("Add at least one toolpath first.");
+      toast(t("export.addToolpathFirst"));
       return;
     }
     if (this.doc.isLaser && isBinaryLaserPost(this.getLaserPost())) {
@@ -268,7 +268,7 @@ export class CamExportService {
     // Rotary jobs wrap the flat program around a cylinder (single program).
     let gcode: string;
     if (isRotary) {
-      const wrapped = await this.rotaryProgram("Export anyway");
+      const wrapped = await this.rotaryProgram(t("export.exportAnyway"));
       if (wrapped === null) return;
       gcode = wrapped;
     } else {
@@ -308,7 +308,7 @@ export class CamExportService {
   public async exportSelected(selectedOpIds: ReadonlySet<string>): Promise<void> {
     const ops = selectedOpsInOrder(this.doc.operations, selectedOpIds);
     await this.exportOps(ops, `selected-${ops.length}`, {
-      what: `${ops.length} selected toolpath${ops.length > 1 ? "s" : ""}`,
+      what: tPlural("export.nSelected", ops.length),
     });
   }
 
@@ -340,8 +340,8 @@ export class CamExportService {
     if (!(await this.preflight(gcode))) return;
     track("gcode_generated", { operation_count: ops.length, subset: true });
     const file = this.download(await this.thumbnailed(gcode), this.exportName(baseName));
-    const what = opts.what ?? `${ops.length} toolpath${ops.length > 1 ? "s" : ""}`;
-    toast(`Exported ${what}${this.depthSummary(ops)} → ${file}`);
+    const what = opts.what ?? tPlural("export.nToolpaths", ops.length);
+    toast(t("export.exported", { what: `${what}${this.depthSummary(ops)}`, file }));
     maybeShowSharePrompt();
   }
 
@@ -367,7 +367,7 @@ export class CamExportService {
       await this.thumbnailed(code),
       this.exportName(`op${index + 1}-${op.name}`),
     );
-    toast(`Exported "${op.name}" → ${file}`);
+    toast(t("export.exported", { what: `"${op.name}"`, file }));
   }
 
   /**
@@ -377,10 +377,10 @@ export class CamExportService {
     const { program, warnings } = await generateRotaryProgramInWorker(this.doc, this.gcodeOpts());
     if (warnings.length > 0) {
       const proceed = await confirmDialog({
-        title: "Rotary wrap setup",
-        message: `${warnings.map((w: string) => `Warning · ${w}`).join("\n\n")}\n\n${continueLabel}?`,
+        title: t("export.rotaryTitle"),
+        message: `${this.warningLines(warnings)}\n\n${t("export.question", { label: continueLabel })}`,
         confirmLabel: continueLabel,
-        cancelLabel: "Review first",
+        cancelLabel: t("export.reviewFirst"),
       });
       if (!proceed) return null;
     }
@@ -398,10 +398,10 @@ export class CamExportService {
     );
     if (warnings.length > 0) {
       const proceed = await confirmDialog({
-        title: "Two-sided setup",
-        message: `${warnings.map((w: string) => `Warning · ${w}`).join("\n\n")}\n\nExport anyway?`,
-        confirmLabel: "Export anyway",
-        cancelLabel: "Review first",
+        title: t("export.flipTitle"),
+        message: `${this.warningLines(warnings)}\n\n${t("export.question", { label: t("export.exportAnyway") })}`,
+        confirmLabel: t("export.exportAnyway"),
+        cancelLabel: t("export.reviewFirst"),
       });
       if (!proceed) return;
     }
@@ -434,7 +434,7 @@ export class CamExportService {
     a.download = zipName;
     a.click();
     URL.revokeObjectURL(url);
-    toast(`Exported side A + side B → ${zipName}`);
+    toast(t("export.exportedFlip", { file: zipName }));
     maybeShowSharePrompt();
   }
 
@@ -463,7 +463,7 @@ export class CamExportService {
       formatExportName({ project, scope: `${scope}-male`, stamp }),
       b,
       zipName,
-      `Exported inlay pocket + plug → ${zipName}`,
+      t("export.exportedInlay", { file: zipName }),
     );
   }
 
@@ -494,11 +494,11 @@ export class CamExportService {
   /** Hand the whole program to a running sender app. */
   public async sendToMachine(): Promise<void> {
     if (this.doc.operations.length === 0) {
-      toast("Add at least one toolpath first.");
+      toast(t("export.addToolpathFirst"));
       return;
     }
     if (this.doc.isLaser && isBinaryLaserPost(this.getLaserPost())) {
-      toast("Send to Machine is for G-code streaming. Use Export to download the .rd file for Ruida DSP.");
+      toast(t("export.ruidaNoSend"));
       return;
     }
     showSenderDialog((selectedApp) => {
@@ -532,7 +532,12 @@ export class CamExportService {
   /**
    * "open" / "send" — GEditor and WebSerial are interfaces you open, not servers you POST to.
    */
-  private sendVerb(app: SendTarget): string {
+  /** Pre-flight warnings from the program builder, one per paragraph. */
+  private warningLines(warnings: string[]): string {
+    return warnings.map((w) => t("export.warningLine", { w })).join("\n\n");
+  }
+
+  private sendVerb(app: SendTarget): "open" | "send" {
     return app === "GEditor" || app === "WebSerial" ? "open" : "send";
   }
 
@@ -551,7 +556,7 @@ export class CamExportService {
     }
     let gcode: string;
     if (isRotary) {
-      const wrapped = await this.rotaryProgram("Send anyway");
+      const wrapped = await this.rotaryProgram(t("export.sendAnyway"));
       if (wrapped === null) return;
       gcode = wrapped;
     } else {
@@ -561,9 +566,9 @@ export class CamExportService {
     if (!(await this.preflight(gcode))) return;
 
     if (app === "WebSerial") {
-      toast("Opening Machine Controller…");
+      toast(t("export.openingController"));
     } else {
-      toast(app === "GEditor" ? "Opening GEditor…" : `Sending to ${app}…`);
+      toast(app === "GEditor" ? t("export.openingGeditor") : t("export.sendingTo", { app }));
     }
     // One name for both the send and any fallback download below.
     const jobName = this.exportName(isRotary ? "all-rotary" : "all");
@@ -584,13 +589,13 @@ export class CamExportService {
       if (app === "GEditor") {
         // No share prompt here: focus has just moved to the editor tab, so a
         // prompt in the tab behind it would only be found by accident.
-        toast("Opened in GEditor — review it there, then send it to your machine.");
+        toast(t("export.openedGeditor"));
         return;
       }
       toast(
         res.port
-          ? `Loaded into ${app} on ${res.port} — press Play there to run.`
-          : `Loaded into ${app} — connect your machine and press Play there.`,
+          ? t("export.loadedOnPort", { app, port: res.port })
+          : t("export.loadedConnect", { app }),
       );
       maybeShowSharePrompt();
       return;
@@ -598,14 +603,15 @@ export class CamExportService {
 
     // Couldn't send — surface why, and offer the file so they're not stuck.
     const download = await confirmDialog({
-      title: app === "GEditor" ? "Couldn't open GEditor" : `Couldn't send to ${app}`,
-      message: `${res.error}\n\nDownload the G-code file instead?`,
-      confirmLabel: "Download file",
-      cancelLabel: "Close",
+      title:
+        app === "GEditor" ? t("export.couldntOpenGeditor") : t("export.couldntSendTo", { app }),
+      message: `${res.error}\n\n${t("export.downloadInstead")}`,
+      confirmLabel: t("export.downloadFile"),
+      cancelLabel: t("common.close"),
     });
     if (download) {
       const file = this.download(gcode, jobName);
-      toast(`Exported → ${file}`);
+      toast(t("export.exportedFile", { file }));
     }
   }
 
@@ -617,10 +623,10 @@ export class CamExportService {
     );
     if (warnings.length > 0) {
       const proceed = await confirmDialog({
-        title: "Two-sided setup",
-        message: `${warnings.map((w: string) => `Warning · ${w}`).join("\n\n")}\n\nContinue anyway?`,
-        confirmLabel: "Continue anyway",
-        cancelLabel: "Review first",
+        title: t("export.flipTitle"),
+        message: `${this.warningLines(warnings)}\n\n${t("export.question", { label: t("export.continueAnyway") })}`,
+        confirmLabel: t("export.continueAnyway"),
+        cancelLabel: t("export.reviewFirst"),
       });
       if (!proceed) return;
     }
@@ -636,17 +642,17 @@ export class CamExportService {
     const nameA = formatExportName({ project, scope: "sideA", stamp });
     const nameB = formatExportName({ project, scope: "sideB", stamp });
 
-    toast(app === "GEditor" ? "Opening side A in GEditor…" : `Sending side A to ${app}…`);
+    toast(app === "GEditor" ? t("export.openingSideA") : t("export.sendingSideA", { app }));
 
     const resA = await this.sendProgram(app, nameA, a);
 
     track("gcode_sent_machine", { app, ok: resA.ok, hint: resA.hint, flip: "A" });
     if (!resA.ok) {
       const dl = await confirmDialog({
-        title: `Couldn't ${this.sendVerb(app)} side A`,
-        message: `${resA.error}\n\nDownload the side A + side B files instead?`,
-        confirmLabel: "Download files",
-        cancelLabel: "Close",
+        title: t(`export.couldnt_${this.sendVerb(app)}_sideA`),
+        message: `${resA.error}\n\n${t("export.downloadFlipInstead")}`,
+        confirmLabel: t("export.downloadFiles"),
+        cancelLabel: t("common.close"),
       });
       if (dl) await this.generateFlip();
       return;
@@ -657,55 +663,46 @@ export class CamExportService {
     const goB = await confirmDialog(
       app === "GEditor"
         ? {
-            title: "Side A open in GEditor",
-            message:
-              "Side A is open in GEditor.\n\n" +
-              "Open side B too? It replaces side A in the same editor tab.",
-            confirmLabel: "Open side B",
-            cancelLabel: "Not now",
+            title: t("export.sideAOpenTitle"),
+            message: t("export.sideAOpenMessage"),
+            confirmLabel: t("export.openSideB"),
+            cancelLabel: t("export.notNow"),
           }
         : {
-            title: "Side A loaded",
-            message:
-              `Side A is loaded in ${app} — press Play there to run it.\n\n` +
-              "When it finishes: flip the stock onto the registration pins and re-zero Z on the new top face. " +
-              "Then send side B.",
-            confirmLabel: "Send side B",
-            cancelLabel: "Later",
+            title: t("export.sideALoadedTitle"),
+            message: t("export.sideALoadedMessage", { app }),
+            confirmLabel: t("export.sendSideB"),
+            cancelLabel: t("export.later"),
           },
     );
     if (!goB) {
-      toast(
-        app === "GEditor"
-          ? "Side B not opened — Send G-code again when you want it."
-          : `Side B not sent — reopen and Send to ${app} when ready.`,
-      );
+      toast(app === "GEditor" ? t("export.sideBNotOpened") : t("export.sideBNotSent", { app }));
       return;
     }
     if (!(await this.preflight(b))) return;
-    toast(app === "GEditor" ? "Opening side B in GEditor…" : `Sending side B to ${app}…`);
+    toast(app === "GEditor" ? t("export.openingSideB") : t("export.sendingSideB", { app }));
 
     const resB = await this.sendProgram(app, nameB, b);
 
     track("gcode_sent_machine", { app, ok: resB.ok, hint: resB.hint, flip: "B" });
     if (resB.ok) {
       if (app === "GEditor") {
-        toast("Side B open in GEditor.");
+        toast(t("export.sideBOpen"));
         return;
       }
-      toast(`Side B loaded — press Play in ${app} to run it.`);
+      toast(t("export.sideBLoaded", { app }));
       maybeShowSharePrompt();
       return;
     }
     const dl = await confirmDialog({
-      title: `Couldn't ${this.sendVerb(app)} side B`,
-      message: `${resB.error}\n\nDownload the side B file instead?`,
-      confirmLabel: "Download file",
-      cancelLabel: "Close",
+      title: t(`export.couldnt_${this.sendVerb(app)}_sideB`),
+      message: `${resB.error}\n\n${t("export.downloadSideBInstead")}`,
+      confirmLabel: t("export.downloadFile"),
+      cancelLabel: t("common.close"),
     });
     if (dl) {
       const f = this.download(b, nameB);
-      toast(`Exported → ${f}`);
+      toast(t("export.exportedFile", { file: f }));
     }
   }
 
@@ -715,15 +712,12 @@ export class CamExportService {
     // board A had to push that program to a live machine again just to reach the
     // plug — so ask which board they are actually about to run.
     const which = await choiceDialog<"both" | "female" | "male">({
-      title: "Which board?",
-      message:
-        "An inlay is two boards: the pocket (board A) and the plug (board B).\n" +
-        "\n" +
-        "They are cut in separate setups, so pick the one on your machine now.",
+      title: t("export.whichBoard"),
+      message: t("export.whichBoardMessage"),
       choices: [
-        { value: "both", label: "Both, in order", primary: true },
-        { value: "female", label: "Pocket only" },
-        { value: "male", label: "Plug only" },
+        { value: "both", label: t("export.bothInOrder"), primary: true },
+        { value: "female", label: t("export.pocketOnly") },
+        { value: "male", label: t("export.plugOnly") },
       ],
     });
     if (which === null) return;
@@ -746,99 +740,83 @@ export class CamExportService {
     // Straight to the plug: board A is already cut, and the stock on the machine
     // is board B.
     if (which === "male") {
-      toast(app === "GEditor" ? "Opening the plug in GEditor…" : `Sending the plug to ${app}…`);
+      toast(app === "GEditor" ? t("export.openingPlug") : t("export.sendingPlug", { app }));
       const only = await this.sendProgram(app, nameB, b);
       track("gcode_sent_machine", { app, ok: only.ok, hint: only.hint, inlay: "male" });
       if (!only.ok) {
         await confirmDialog({
-          title: `Couldn't ${this.sendVerb(app)} the plug`,
+          title: t(`export.couldnt_${this.sendVerb(app)}_plug`),
           message: only.error ?? "",
-          confirmLabel: "Close",
-          cancelLabel: "Close",
+          confirmLabel: t("common.close"),
+          cancelLabel: t("common.close"),
         });
         return;
       }
-      toast(
-        app === "GEditor"
-          ? "Plug open in GEditor."
-          : `Plug loaded — press Play in ${app} to run it.`,
-      );
+      toast(app === "GEditor" ? t("export.plugOpen") : t("export.plugLoaded", { app }));
       maybeShowSharePrompt();
       return;
     }
 
-    toast(app === "GEditor" ? "Opening the pocket in GEditor…" : `Sending the pocket to ${app}…`);
+    toast(app === "GEditor" ? t("export.openingPocket") : t("export.sendingPocket", { app }));
     const resA = await this.sendProgram(app, nameA, a);
     track("gcode_sent_machine", { app, ok: resA.ok, hint: resA.hint, inlay: "female" });
     if (!resA.ok) {
       const dl = await confirmDialog({
-        title: `Couldn't ${this.sendVerb(app)} the pocket`,
-        message: `${resA.error}\n\nDownload the pocket + plug files instead?`,
-        confirmLabel: "Download files",
-        cancelLabel: "Close",
+        title: t(`export.couldnt_${this.sendVerb(app)}_pocket`),
+        message: `${resA.error}\n\n${t("export.downloadInlayInstead")}`,
+        confirmLabel: t("export.downloadFiles"),
+        cancelLabel: t("common.close"),
       });
       if (dl) await this.generateInlay();
       return;
     }
 
     if (which === "female") {
-      toast(
-        app === "GEditor"
-          ? "Pocket open in GEditor. Send G-code again for the plug when board B is on."
-          : `Pocket loaded — press Play in ${app}. Send G-code again for the plug when board B is on.`,
-      );
+      toast(app === "GEditor" ? t("export.pocketOpenOnly") : t("export.pocketLoadedOnly", { app }));
       return;
     }
 
     const goB = await confirmDialog(
       app === "GEditor"
         ? {
-            title: "Pocket open in GEditor",
-            message:
-              "The pocket (board A) is open in GEditor.\n\n" +
-              "Open the plug (board B) too? It replaces the pocket in the same editor tab.",
-            confirmLabel: "Open plug",
-            cancelLabel: "Not now",
+            title: t("export.pocketOpenTitle"),
+            message: t("export.pocketOpenMessage"),
+            confirmLabel: t("export.openPlug"),
+            cancelLabel: t("export.notNow"),
           }
         : {
-            title: "Pocket sent",
-            message:
-              `The pocket (board A) is loaded in ${app} — press Play there to run it.\n\n` +
-              "When it finishes: mount board B, re-zero Z on the new top face, then send the plug.",
-            confirmLabel: "Send plug",
-            cancelLabel: "Later",
+            title: t("export.pocketSentTitle"),
+            message: t("export.pocketSentMessage", { app }),
+            confirmLabel: t("export.sendPlug"),
+            cancelLabel: t("export.later"),
           },
     );
     if (!goB) {
-      toast(
-        app === "GEditor"
-          ? "Plug not opened — Send G-code again when you want it."
-          : `Plug not sent — reopen and Send to ${app} when ready.`,
-      );
+      toast(app === "GEditor" ? t("export.plugNotOpened") : t("export.plugNotSent", { app }));
       return;
     }
     if (!(await this.preflight(b))) return;
-    toast(app === "GEditor" ? "Opening the plug in GEditor…" : `Sending the plug to ${app}…`);
+    toast(app === "GEditor" ? t("export.openingPlug") : t("export.sendingPlug", { app }));
     const resB = await this.sendProgram(app, nameB, b);
     track("gcode_sent_machine", { app, ok: resB.ok, hint: resB.hint, inlay: "male" });
     if (resB.ok) {
       if (app === "GEditor") {
-        toast("Plug open in GEditor.");
+        toast(t("export.plugOpen"));
         return;
       }
-      toast(`Plug loaded — press Play in ${app} to run it.`);
+      toast(t("export.plugLoaded", { app }));
       maybeShowSharePrompt();
       return;
     }
     const dl = await confirmDialog({
-      title: `Couldn't ${this.sendVerb(app)} the plug`,
-      message: `${resB.error}\n\nDownload the plug file instead?`,
-      confirmLabel: "Download file",
-      cancelLabel: "Close",
+      title: t(`export.couldnt_${this.sendVerb(app)}_plug`),
+      message: `${resB.error}\n\n${t("export.downloadPlugInstead")}`,
+      confirmLabel: t("export.downloadFile"),
+      cancelLabel: t("common.close"),
     });
     if (dl) {
       const f = this.download(b, nameB);
-      toast(`Exported → ${f}`);
+      toast(t("export.exportedFile", { file: f }));
     }
   }
 
@@ -853,13 +831,11 @@ export class CamExportService {
   public async confirmMissingFonts(): Promise<boolean> {
     const missing = this.missingFontText();
     if (missing.length === 0) return true;
-    const list = missing.map((t) => `  • "${t.text}"`).join("\n");
+    const list = missing.map((m) => `  • "${m.text}"`).join("\n");
     return confirmDialog({
-      title: "Missing fonts",
-      message:
-        `${missing.length} text item${missing.length > 1 ? "s" : ""} use a font that isn't ` +
-        `available and will be OMITTED from the G-code:\n\n${list}\n\nContinue anyway?`,
-      confirmLabel: "Continue anyway",
+      title: t("export.missingFontsTitle"),
+      message: tPlural("export.missingFontsMessage", missing.length, { list }),
+      confirmLabel: t("export.continueAnyway"),
     });
   }
 
@@ -915,6 +891,9 @@ export class CamExportService {
       min === max
         ? `${formatLength(max, du)}${du}`
         : `${formatLength(min, du)}–${formatLength(max, du)}${du}`;
-    return ` · depth ${depth} into ${formatLength(this.doc.stockThickness, du)}${du} stock`;
+    return t("export.depthSummary", {
+      depth,
+      stock: `${formatLength(this.doc.stockThickness, du)}${du}`,
+    });
   }
 }

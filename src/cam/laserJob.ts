@@ -26,16 +26,16 @@ import {
   ArcEntity,
   BezierEntity,
   CircleEntity,
+  type Entity,
   LineEntity,
   PolylineEntity,
   RasterImageEntity,
   RectEntity,
   TextEntity,
-  type Entity,
 } from "../model/entities";
-import { type CAMOperation, DEFAULTS, type LaserJobKind } from "./types";
 import { uniqueId } from "../model/ids";
 import { collectClosedLoops, pointInPolygon } from "./loops";
+import { type CAMOperation, DEFAULTS, type LaserJobKind } from "./types";
 
 /** Human label for a job kind, shared by the layers panel and this builder. */
 export const JOB_KIND_LABELS: Record<LaserJobKind, string> = {
@@ -49,7 +49,18 @@ export interface LayerJob {
   /** One operation per layer that had a kind and usable geometry, in layer order. */
   operations: CAMOperation[];
   /** Layers deliberately passed over, with the reason — surfaced to the user. */
-  skipped: { layer: string; why: string }[];
+  skipped: LayerSkip[];
+}
+
+/**
+ * Why a layer was passed over. `why` is the English sentence (the CLI and MCP
+ * print it); `code` is what a localized UI keys its own wording on.
+ */
+export interface LayerSkip {
+  layer: string;
+  why: string;
+  code: "workholding" | "hidden" | "allHidden" | "wrongKind" | "empty";
+  kind?: LaserJobKind;
 }
 
 /**
@@ -108,20 +119,24 @@ function usableFor(kind: LaserJobKind, e: Entity): boolean {
  */
 export function buildJobFromLayers(doc: CADDocument): LayerJob {
   const operations: CAMOperation[] = [];
-  const skipped: { layer: string; why: string }[] = [];
+  const skipped: LayerSkip[] = [];
 
   for (const layer of doc.layers) {
     const recipe = layer.laser;
     if (!recipe?.kind) continue; // not part of the job; nothing to report
     if (layer.fixture) {
-      skipped.push({ layer: layer.name, why: "workholding layers are not cut" });
+      skipped.push({
+        layer: layer.name,
+        why: "workholding layers are not cut",
+        code: "workholding",
+      });
       continue;
     }
     // Hidden means not cut. A user who hides a layer to get it out of the way
     // and then builds the job does not expect the machine to burn it anyway,
     // and finding out costs a piece of material. Unhide it to include it.
     if (layer.visible === false) {
-      skipped.push({ layer: layer.name, why: "the layer is hidden" });
+      skipped.push({ layer: layer.name, why: "the layer is hidden", code: "hidden" });
       continue;
     }
     const targets = doc.entities.filter(
@@ -148,6 +163,8 @@ export function buildJobFromLayers(doc: CADDocument): LayerJob {
           : onLayer.length > 0
             ? `nothing on it can be ${JOB_KIND_LABELS[recipe.kind].toLowerCase()} (an image can only be engraved)`
             : "no geometry on it",
+        code: allHidden ? "allHidden" : onLayer.length > 0 ? "wrongKind" : "empty",
+        kind: recipe.kind,
       });
       continue;
     }

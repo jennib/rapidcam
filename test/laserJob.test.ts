@@ -8,12 +8,12 @@
  * builder produces, and `laserLayerRecipe.test.ts` asserts what stays live.
  */
 
-import { test, expect } from "vitest";
-import { buildJobFromLayers } from "../src/cam/laserJob";
+import { expect, test } from "vitest";
 import { generateLaserGCode } from "../src/cam/lasergcode";
-import { CADDocument } from "../src/model/document";
-import { LineEntity, RectEntity, CircleEntity, RasterImageEntity } from "../src/model/entities";
+import { buildJobFromLayers } from "../src/cam/laserJob";
 import type { LaserRecipe } from "../src/cam/types";
+import { CADDocument } from "../src/model/document";
+import { CircleEntity, LineEntity, RasterImageEntity, RectEntity } from "../src/model/entities";
 
 function laserDoc(): CADDocument {
   const doc = new CADDocument({ width: 300, height: 200 });
@@ -81,7 +81,9 @@ test("workholding is never cut, however it is configured", () => {
 
   const { operations, skipped } = buildJobFromLayers(doc);
   expect(operations).toEqual([]);
-  expect(skipped).toEqual([{ layer: "Default", why: "workholding layers are not cut" }]);
+  expect(skipped).toEqual([
+    { layer: "Default", why: "workholding layers are not cut", code: "workholding" },
+  ]);
 });
 
 test("an empty layer is reported, not silently dropped", () => {
@@ -91,7 +93,7 @@ test("an empty layer is reported, not silently dropped", () => {
   // No geometry at all.
   const { operations, skipped } = buildJobFromLayers(doc);
   expect(operations).toEqual([]);
-  expect(skipped).toEqual([{ layer: "Cut", why: "no geometry on it" }]);
+  expect(skipped).toEqual([{ layer: "Cut", why: "no geometry on it", code: "empty", kind: "cut" }]);
 });
 
 test("a hidden layer is not cut", () => {
@@ -104,7 +106,7 @@ test("a hidden layer is not cut", () => {
   doc.layers[0].visible = false;
   const { operations, skipped } = buildJobFromLayers(doc);
   expect(operations).toEqual([]);
-  expect(skipped).toEqual([{ layer: "Cut", why: "the layer is hidden" }]);
+  expect(skipped).toEqual([{ layer: "Cut", why: "the layer is hidden", code: "hidden" }]);
 });
 
 test("construction geometry is not cut", () => {

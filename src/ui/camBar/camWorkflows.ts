@@ -2,19 +2,21 @@
  * CAM High-Level Workflows.
  * Encapsulates modal dialog workflows that generate or mutate CAM operations and geometry.
  */
-import type { CADDocument } from "../../model/document";
-import type { StitchPreview, FlipPreview } from "../../view/overlay";
-import type { CAMOperation } from "../../cam/types";
+
+import { timeStamp } from "../../cam/exportName";
+import { type GCodeOptions, generateGCode } from "../../cam/gcode";
+import { buildJobFromLayers, type LayerSkip } from "../../cam/laserJob";
 import { generateMaterialTest } from "../../cam/materialTest";
-import { buildJobFromLayers } from "../../cam/laserJob";
+import type { CAMOperation } from "../../cam/types";
+import { t, tPlural } from "../../i18n";
+import type { CADDocument } from "../../model/document";
+import { uniqueId } from "../../model/ids";
+import type { FlipPreview, StitchPreview } from "../../view/overlay";
 import { openFlipDialog } from "../flipDialog";
-import { openStitchDialog } from "../stitchDialog";
 import { openMaterialTestDialog } from "../materialTestDialog";
 import { confirmDialog } from "../modal";
+import { openStitchDialog } from "../stitchDialog";
 import { toast } from "../toast";
-import { uniqueId } from "../../model/ids";
-import { timeStamp } from "../../cam/exportName";
-import { generateGCode, type GCodeOptions } from "../../cam/gcode";
 
 export interface CamWorkflowContext {
   doc: CADDocument;
@@ -28,24 +30,25 @@ export async function toolpathsFromLayersWorkflow(ctx: CamWorkflowContext): Prom
 
   if (operations.length === 0) {
     const why = skipped.length
-      ? skipped.map((s: { layer: string; why: string }) => `“${s.layer}” — ${s.why}`).join("; ")
-      : "no layer has a job type yet";
+      ? skipped
+          .map((s) => t("layerJob.skipItem", { layer: s.layer, why: skipReason(s) }))
+          .join("; ")
+      : t("layerJob.noJobType");
     // Names the control in words rather than by drawing its glyph inline: the
     // button is a drawn bolt now, and a sentence that reproduces an emoji only
     // points at the right button for as long as the button IS that emoji.
-    toast(`Nothing to build: ${why}. Set one with the beam button in the Layers panel.`, 4200);
+    toast(t("layerJob.nothingToBuild", { why }), 4200);
     return;
   }
 
   if (doc.operations.length > 0) {
     const ok = await confirmDialog({
-      title: "Rebuild toolpaths from layers?",
-      message:
-        `This replaces the ${doc.operations.length} existing toolpath` +
-        `${doc.operations.length > 1 ? "s" : ""} with ${operations.length} built from ` +
-        `your layers (${operations.map((o: CAMOperation) => o.name).join(", ")}).\n\n` +
-        "Any settings you changed on the existing toolpaths will be lost. Undo restores them.",
-      confirmLabel: "Rebuild",
+      title: t("layerJob.rebuildTitle"),
+      message: tPlural("layerJob.rebuildMessage", doc.operations.length, {
+        built: operations.length,
+        names: operations.map((o: CAMOperation) => o.name).join(", "),
+      }),
+      confirmLabel: t("layerJob.rebuild"),
       danger: true,
     });
     if (!ok) return;
@@ -57,12 +60,20 @@ export async function toolpathsFromLayersWorkflow(ctx: CamWorkflowContext): Prom
   renderOps();
 
   const note = skipped.length
-    ? ` (skipped ${skipped.map((s: { layer: string; why: string }) => `“${s.layer}”: ${s.why}`).join("; ")})`
+    ? t("layerJob.skippedNote", {
+        list: skipped
+          .map((s) => t("layerJob.skipItem", { layer: s.layer, why: skipReason(s) }))
+          .join("; "),
+      })
     : "";
-  toast(
-    `Built ${operations.length} toolpath${operations.length > 1 ? "s" : ""} from layers${note}.`,
-    skipped.length ? 4200 : 2600,
-  );
+  toast(tPlural("layerJob.built", operations.length, { note }), skipped.length ? 4200 : 2600);
+}
+
+/** A skipped layer's reason in the reader's language. */
+function skipReason(s: LayerSkip): string {
+  return s.code === "wrongKind"
+    ? t(`layerJob.wrongKind_${s.kind ?? "cut"}`)
+    : t(`layerJob.${s.code}`);
 }
 
 export function runMaterialTestWorkflow(ctx: CamWorkflowContext): void {
@@ -96,7 +107,7 @@ export function openFlipWorkflow(
 ): void {
   const { doc, pushHistory, renderOps } = ctx;
   if (doc.machineKind !== "mill") {
-    toast("Two-sided machining is for flat (non-rotary) milling jobs.");
+    toast(t("layerJob.flipMillOnly"));
     return;
   }
   openFlipDialog({
@@ -114,11 +125,11 @@ export function openStitchWorkflow(
   onStitchPreview?: (p: StitchPreview | null) => void,
 ): void {
   if (doc.operations.length === 0) {
-    toast("No toolpaths to tile — add some first.");
+    toast(t("layerJob.nothingToTile"));
     return;
   }
   if (doc.machineKind !== "mill") {
-    toast("Stitch tiling is for flat (non-rotary) milling jobs.");
+    toast(t("layerJob.stitchMillOnly"));
     return;
   }
   const gcode = generateGCode(doc.operations, doc, gcodeOpts);
