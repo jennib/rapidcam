@@ -26,10 +26,9 @@ export interface DesktopBridge {
   /**
    * Facts about this install that only the main process knows. `store`: this is
    * the Microsoft Store (MSIX) build, which the Store updates itself, so the
-   * update notice stays quiet. `systemLocale`: host operating system locale.
-   * Optional: shells before 2.0.1 don't have it.
+   * update notice stays quiet. Optional: shells before 2.0.1 don't have it.
    */
-  appInfo?(): Promise<{ store: boolean; systemLocale?: string }>;
+  appInfo?(): Promise<{ store: boolean }>;
 }
 
 declare global {

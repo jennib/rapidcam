@@ -34,7 +34,7 @@ export function normalizeLocale(tag: string | null | undefined): SupportedLocale
 /**
  * Detects the user's preferred language from the environment.
  * Evaluates candidates in priority order:
- * 1. Optional desktop bridge systemLocale override
+ * 1. `overrideLocale`, when a caller passes one (the tests do)
  * 2. `navigator.languages` array
  * 3. `navigator.language`
  * Defaults to "en" if no match is found.

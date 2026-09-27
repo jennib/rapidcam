@@ -25,17 +25,6 @@ const DICTIONARIES: Record<SupportedLocale, TranslationDictionary> = {
   "zh-CN": zh,
 };
 
-let cachedDesktopSystemLocale: string | null = null;
-
-/**
- * Informs the i18n system of the host OS locale discovered via the desktop bridge.
- */
-export function setDesktopSystemLocale(locale: string | null | undefined): void {
-  if (locale) {
-    cachedDesktopSystemLocale = locale;
-  }
-}
-
 /**
  * Returns the raw user preference: "auto" | "en" | "fr" | "zh-CN".
  * Defaults to "auto".
@@ -57,7 +46,10 @@ export function getLocaleSetting(): LocaleSetting {
 export function getResolvedLocale(): SupportedLocale {
   const setting = getLocaleSetting();
   if (setting !== "auto") return setting;
-  return detectSystemLocale(cachedDesktopSystemLocale);
+  // The desktop app needs nothing extra: Electron reports the Windows display
+  // language as navigator.language (checked 2026-09-27 with --lang fr-FR,
+  // zh-CN, en-US, zh-TW on the built app).
+  return detectSystemLocale();
 }
 
 export type LocaleChangeListener = (locale: SupportedLocale) => void;
