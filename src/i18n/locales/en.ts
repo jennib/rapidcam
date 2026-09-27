@@ -929,6 +929,27 @@ export const en = {
     "copyUrl": "Copy URL"
   },
   "serial": {
+    "estopped": "Machine Stopped (E-Stop)",
+    "baud": "{b} baud",
+    "workOriginSet": "Work origin set to (0, 0, 0)",
+    "movedToXY": "Moved to X0 Y0",
+    "invalidPlate": "Invalid touch plate thickness",
+    "probingZ": "Probing Z… ensure probe clip is attached!",
+    "zZeroed": "Z zeroed to plate surface ({thickness})",
+    "probeError": "Probe error: {error}",
+    "resumingJob": "Resuming job…",
+    "connectFirst": "Please connect to machine first.",
+    "jobCompleted": "Job completed!",
+    "jobStoppedAt": "Job stopped at line {line} of {total}: \"{gcode}\" — {error}",
+    "controllerError": "controller error",
+    "jobStopped": "Job stopped.",
+    "streamError": "Stream error: {error}",
+    "feedHold": "Feed hold applied.",
+    "resumed": "Resumed.",
+    "stoppedAborted": "Machine stopped & job aborted.",
+    "disconnectedMsg": "Disconnected from machine.",
+    "connectedUsb": "Connected to machine over USB serial!",
+    "connectFailed": "Connection failed: {error}",
     "title": "Machine Controller (USB Serial)",
     "estop": "STOP",
     "estopTip": "Immediate Emergency Stop / Abort",
@@ -1837,6 +1858,69 @@ export const en = {
     "centredH": "Centred horizontally",
     "centredV": "Centred vertically",
     "centred": "Centred"
+  },
+  "project": {
+    "notRcam": "Could not open \"{name}\" — not a valid .rcam file.",
+    "andMore": "…and {n} more",
+    "openedWithIssues": {
+      "one": "\"{name}\" opened with {count} issue",
+      "other": "\"{name}\" opened with {count} issues"
+    },
+    "copyFixReport": "Copy AI fix-it report",
+    "reportCopied": "Report copied — paste it to the AI (or person) that made the file.",
+    "saveFailed": "Could not save “{name}”: {error}. Try File → Save As.",
+    "saveAs": "Save As",
+    "fileName": "File name",
+    "fileCopied": "Project file copied to clipboard",
+    "linkTooLong": "This design is too large to share as a link.\n\nUse File ▸ Save to share the .rcam file instead.",
+    "linkCopied": "Design link copied — anyone with it can open this design.",
+    "malformed": "Could not open \"{name}\" — the file is malformed.",
+    "missingFontItem": "  • \"{text}\"  (font: {font})",
+    "missingFonts": {
+      "one": "{count} text item references a font that isn't available:\n\n{list}\n\nThis text will show as a placeholder and will be omitted from G-code until the font is re-added.",
+      "other": "{count} text items reference a font that isn't available:\n\n{list}\n\nThis text will show as a placeholder and will be omitted from G-code until the font is re-added."
+    },
+    "unreadGeometry": "geometry ({list})",
+    "unreadHoles": {
+      "one": "{count} shape with missing coordinates",
+      "other": "{count} shapes with missing coordinates"
+    },
+    "unreadNaN": {
+      "one": "{count} shape with non-numeric geometry",
+      "other": "{count} shapes with non-numeric geometry"
+    },
+    "unreadConstraints": "constraints ({list})",
+    "unreadDimensions": "dimensions ({list})",
+    "and": " and ",
+    "unreadable": "This file has {kinds} this version can't read. They are not drawn and will be lost on the next save.",
+    "maybeNewer": " It may have been made by a newer RapidCAM.",
+    "missingImages": {
+      "one": "{count} image could not be loaded — shown as a dashed outline, and it will engrave nothing. Re-import the picture before saving, or the file will keep the placeholder.",
+      "other": "{count} images could not be loaded — shown as a dashed outline, and they will engrave nothing. Re-import the picture before saving, or the file will keep the placeholder."
+    },
+    "autosaveFailed": "Autosave can no longer write to “{name}” — your work is still being kept in the browser. Use File → Save to restore it.",
+    "badImage": "Could not read that image file.",
+    "badStl": "Could not read that STL file.",
+    "stlEmpty": "“{name}” contains no triangles. It may not be an STL, or it may be truncated.",
+    "stlDropped": {
+      "one": "{count} triangle in “{name}” had invalid coordinates and was skipped.",
+      "other": "{count} triangles in “{name}” had invalid coordinates and were skipped."
+    },
+    "stlPlaced": "“{name}” placed at {w}×{h}mm, {z}mm tall. Add a Relief toolpath with it selected and the carve depth is filled in for you — rough it with an end mill first, then finish with a ball-nose (or an end mill, with the steep contours on, for square walls).",
+    "stlOutlineWithOp": {
+      "one": " Its cutout outline is on the canvas, with a through Profile (outside) toolpath and hold-down tabs ready to cut the part free.",
+      "other": " Its {count} cutout outlines are on the canvas, with a through Profile (outside) toolpath and hold-down tabs ready to cut the part free."
+    },
+    "stlOutlineOnly": {
+      "one": " Its cutout outline is on the canvas too — Profile (outside) with tabs cuts the part free.",
+      "other": " Its {count} cutout outlines are on the canvas too — Profile (outside) with tabs cuts the part free."
+    },
+    "dxfFailed": "Could not import DXF: {error}",
+    "dxfEmpty": "No supported geometry found in the DXF file.",
+    "svgEmpty": "No supported geometry found in the SVG file.",
+    "svgSizeTitle": "How big is this SVG?",
+    "svgSizeIntro": "“{name}” has no width or height, so RapidCAM can't tell how big it is.",
+    "exported": "Exported {file}"
   }
 } as const;
 

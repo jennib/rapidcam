@@ -81,7 +81,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   hdrEstopBtn.title = t("serial.estopTip");
   hdrEstopBtn.addEventListener("click", async () => {
     await serialEngine.emergencyStop();
-    toast("Machine Stopped (E-Stop)");
+    toast(t("serial.estopped"));
   });
 
   const closeBtn = document.createElement("button");
@@ -132,7 +132,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   for (const b of BAUD_RATES) {
     const o = document.createElement("option");
     o.value = String(b);
-    o.textContent = `${b} baud`;
+    o.textContent = t("serial.baud", { b });
     if (b === getSerialBaudRate()) o.selected = true;
     baudSelect.appendChild(o);
   }
@@ -185,7 +185,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   unlockBtn.addEventListener("click", async () => {
     try {
       await serialEngine.unlock();
-      toast("Sent Unlock ($X)");
+      toast(t("serial.sentUnlock"));
     } catch (e: any) {
       toast(e.message);
     }
@@ -199,9 +199,9 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   homeBtn.title = t("serial.homeTip");
   homeBtn.addEventListener("click", async () => {
     try {
-      toast("Homing machine…");
+      toast(t("serial.homingMachine"));
       await serialEngine.home();
-      toast("Homing complete.");
+      toast(t("serial.homingComplete"));
     } catch (e: any) {
       toast(e.message);
     }
@@ -237,7 +237,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     zeroBtn.addEventListener("click", async () => {
       try {
         await serialEngine.zeroAxis(axis);
-        toast(`Set ${axis} to 0`);
+        toast(t("serial.setAxisZero", { axis }));
       } catch (e: any) {
         toast(e.message);
       }
@@ -264,7 +264,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   zeroAllBtn.addEventListener("click", async () => {
     try {
       await serialEngine.zeroAll();
-      toast("Work origin set to (0, 0, 0)");
+      toast(t("serial.workOriginSet"));
     } catch (e: any) {
       toast(e.message);
     }
@@ -277,7 +277,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   goOriginBtn.addEventListener("click", async () => {
     try {
       await serialEngine.goToWorkOrigin();
-      toast("Moved to X0 Y0");
+      toast(t("serial.movedToXY"));
     } catch (e: any) {
       toast(e.message);
     }
@@ -419,22 +419,22 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
       ? parseFloat(probeThickInput.value) * 25.4
       : parseFloat(probeThickInput.value);
     if (Number.isNaN(thickMm) || thickMm <= 0) {
-      toast("Invalid touch plate thickness");
+      toast(t("serial.invalidPlate"));
       return;
     }
 
     probeBtn.disabled = true;
-    probeBtn.textContent = t("serial.probing");
-    toast("Probing Z… ensure probe clip is attached!");
+    probeBtn.textContent = t("serial.probingZ");
+    toast(t("serial.probingZ"));
 
     const res = await serialEngine.probeZ(thickMm, 25, getSerialProbeFeed());
     probeBtn.disabled = false;
     probeBtn.textContent = t("serial.btnProbeZ");
 
     if (res.ok) {
-      toast(`Z zeroed to plate surface (${formatLength(thickMm, displayUnit)}${displayUnit})`);
+      toast(t("serial.zZeroed", { thickness: `${formatLength(thickMm, displayUnit)}${displayUnit}` }));
     } else {
-      toast(`Probe error: ${res.error}`);
+      toast(t("serial.probeError", { error: res.error ?? "" }));
     }
   });
 
@@ -455,7 +455,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
 
   const tcDesc = document.createElement("div");
   tcDesc.style.cssText = "font-size:12px;";
-  tcDesc.textContent = "Please insert new tool and re-zero Z before resuming.";
+  tcDesc.textContent = t("serial.insertToolNotice");
 
   const tcResumeBtn = document.createElement("button");
   tcResumeBtn.className = "cam-gen-btn";
@@ -464,7 +464,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   tcResumeBtn.addEventListener("click", () => {
     serialEngine.resumeToolChange();
     toolChangeCard.style.display = "none";
-    toast("Resuming job…");
+    toast(t("serial.resumingJob"));
   });
 
   toolChangeCard.append(tcHdr, tcDesc, tcResumeBtn);
@@ -557,7 +557,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   startBtn.addEventListener("click", async () => {
     if (!opts.gcode) return;
     if (!serialEngine.isConnected()) {
-      toast("Please connect to machine first.");
+      toast(t("serial.connectFirst"));
       return;
     }
 
@@ -586,7 +586,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
 
           if (p.status === "tool_change") {
             toolChangeCard.style.display = "flex";
-            tcDesc.textContent = `Insert Tool #${p.activeTool} then click Resume Cutting below.`;
+            tcDesc.textContent = t("serial.insertToolResume", { tool: p.activeTool ?? "" });
           }
         },
         onToolChange: (info: ToolChangeInfo) => {
@@ -594,16 +594,21 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
           const diaLabel = info.diameter
             ? ` (⌀${formatLength(info.diameter, displayUnit)}${displayUnit})`
             : "";
-          tcDesc.textContent = `Insert Tool #${info.toolNumber}${diaLabel} then click Resume Cutting below.`;
+          tcDesc.textContent = t("serial.insertToolResume", { tool: `${info.toolNumber}${diaLabel}` });
         },
       });
       // streamProgram reports a controller rejection in its result, not by
       // throwing — this used to say "Job completed!" for a job that stopped
       // on line 1 having cut nothing.
       if (result.status === "completed") {
-        toast("Job completed!");
+        toast(t("serial.jobCompleted"));
       } else if (result.status === "error") {
-        const msg = `Job stopped at line ${result.currentLine + 1} of ${result.totalLines}: "${result.currentGcodeLine}" — ${result.error ?? "controller error"}`;
+        const msg = t("serial.jobStoppedAt", {
+          line: result.currentLine + 1,
+          total: result.totalLines,
+          gcode: result.currentGcodeLine,
+          error: result.error ?? t("serial.controllerError"),
+        });
         streamStatus.textContent = "ERROR";
         const el = document.createElement("div");
         el.style.color = "#ff5555";
@@ -612,10 +617,10 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
         logBox.scrollTop = logBox.scrollHeight;
         showError(msg);
       } else if (result.status === "aborted") {
-        toast("Job stopped.");
+        toast(t("serial.jobStopped"));
       }
     } catch (e: any) {
-      toast(`Stream error: ${e.message}`);
+      toast(t("serial.streamError", { error: e.message }));
     } finally {
       startBtn.disabled = false;
       pauseBtn.disabled = true;
@@ -628,12 +633,12 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
       await serialEngine.feedHold();
       isPausedState = true;
       pauseBtn.textContent = t("serial.btnStreamResume");
-      toast("Feed hold applied.");
+      toast(t("serial.feedHold"));
     } else {
       await serialEngine.cycleStart();
       isPausedState = false;
       pauseBtn.textContent = t("serial.btnStreamPause");
-      toast("Resumed.");
+      toast(t("serial.resumed"));
     }
   });
 
@@ -642,7 +647,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     startBtn.disabled = false;
     pauseBtn.disabled = true;
     abortBtn.disabled = !serialEngine.isConnected();
-    toast("Machine stopped & job aborted.");
+    toast(t("serial.stoppedAborted"));
   });
 
   // 6. Console / Terminal Accordion
@@ -755,17 +760,17 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   connectBtn.addEventListener("click", async () => {
     if (serialEngine.isConnected()) {
       await serialEngine.disconnect();
-      toast("Disconnected from machine.");
+      toast(t("serial.disconnectedMsg"));
     } else {
       try {
         connectBtn.disabled = true;
         connectBtn.textContent = t("serial.statusConnecting");
         const ok = await serialEngine.connect(getSerialBaudRate());
         if (ok) {
-          toast("Connected to machine over USB serial!");
+          toast(t("serial.connectedUsb"));
         }
       } catch (err: any) {
-        toast(`Connection failed: ${err.message}`);
+        toast(t("serial.connectFailed", { error: err.message }));
       } finally {
         connectBtn.disabled = false;
         updateUIStatus(serialEngine.getStatus());

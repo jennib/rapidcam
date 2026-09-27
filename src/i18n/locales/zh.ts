@@ -921,6 +921,27 @@ export const zh: TranslationDictionary = {
     "copyUrl": "复制 URL"
   },
   "serial": {
+    "estopped": "机器已停止（急停）",
+    "baud": "{b} 波特",
+    "workOriginSet": "工件原点已设为 (0, 0, 0)",
+    "movedToXY": "已移动到 X0 Y0",
+    "invalidPlate": "对刀块厚度无效",
+    "probingZ": "正在探测 Z… 请确认探针夹已夹好！",
+    "zZeroed": "Z 已归零到对刀块表面（{thickness}）",
+    "probeError": "探测错误：{error}",
+    "resumingJob": "正在恢复作业…",
+    "connectFirst": "请先连接机器。",
+    "jobCompleted": "作业完成！",
+    "jobStoppedAt": "作业在第 {line} 行（共 {total} 行）停止：“{gcode}” — {error}",
+    "controllerError": "控制器错误",
+    "jobStopped": "作业已停止。",
+    "streamError": "传输错误：{error}",
+    "feedHold": "已进给保持。",
+    "resumed": "已恢复。",
+    "stoppedAborted": "机器已停止，作业已中止。",
+    "disconnectedMsg": "已断开与机器的连接。",
+    "connectedUsb": "已通过 USB 串口连接到机器！",
+    "connectFailed": "连接失败：{error}",
     "title": "机床控制器 (USB 串口)",
     "estop": "急停",
     "estopTip": "紧急停止 / 中止",
@@ -1813,5 +1834,60 @@ export const zh: TranslationDictionary = {
     "centredH": "已水平居中",
     "centredV": "已垂直居中",
     "centred": "已居中"
+  },
+  "project": {
+    "notRcam": "无法打开“{name}” — 不是有效的 .rcam 文件。",
+    "andMore": "…还有 {n} 项",
+    "openedWithIssues": {
+      "other": "“{name}”已打开，存在 {count} 个问题"
+    },
+    "copyFixReport": "复制 AI 修复报告",
+    "reportCopied": "报告已复制 — 请粘贴给生成该文件的 AI（或人）。",
+    "saveFailed": "无法保存“{name}”：{error}。请尝试 文件 → 另存为。",
+    "saveAs": "另存为",
+    "fileName": "文件名",
+    "fileCopied": "项目文件已复制到剪贴板",
+    "linkTooLong": "此设计太大，无法以链接分享。\n\n请使用 文件 ▸ 保存 来分享 .rcam 文件。",
+    "linkCopied": "设计链接已复制 — 任何拥有该链接的人都能打开此设计。",
+    "malformed": "无法打开“{name}” — 文件格式有误。",
+    "missingFontItem": "  • “{text}”（字体：{font}）",
+    "missingFonts": {
+      "other": "{count} 个文字项引用了不可用的字体：\n\n{list}\n\n这些文字将显示为占位符，并且在重新添加字体之前不会输出到 G 代码。"
+    },
+    "unreadGeometry": "几何（{list}）",
+    "unreadHoles": {
+      "other": "{count} 个缺少坐标的形状"
+    },
+    "unreadNaN": {
+      "other": "{count} 个几何数据非数值的形状"
+    },
+    "unreadConstraints": "约束（{list}）",
+    "unreadDimensions": "尺寸标注（{list}）",
+    "and": "和",
+    "unreadable": "此文件包含当前版本无法读取的{kinds}。它们不会被绘制，并将在下次保存时丢失。",
+    "maybeNewer": "它可能由更新版本的 RapidCAM 创建。",
+    "missingImages": {
+      "other": "{count} 张图像无法加载 — 以虚线轮廓显示，不会雕刻任何内容。请在保存前重新导入图片，否则文件将保留占位符。"
+    },
+    "autosaveFailed": "自动保存已无法写入“{name}” — 您的工作仍保存在浏览器中。请使用 文件 → 保存 来恢复。",
+    "badImage": "无法读取该图像文件。",
+    "badStl": "无法读取该 STL 文件。",
+    "stlEmpty": "“{name}”不包含任何三角形。它可能不是 STL 文件，或文件已截断。",
+    "stlDropped": {
+      "other": "“{name}”中有 {count} 个三角形坐标无效，已跳过。"
+    },
+    "stlPlaced": "“{name}”已放置，尺寸 {w}×{h}mm，高 {z}mm。选中它后添加一个浮雕刀路，雕刻深度会自动填好 — 先用平底铣刀粗加工，再用球头刀精加工（或用平底铣刀并开启陡峭区域等高轮廓加工，以得到直壁）。",
+    "stlOutlineWithOp": {
+      "other": "其 {count} 条切割外形已放到画布上，并配有切透的轮廓（外侧）刀路和固定搭桥，可将零件切下。"
+    },
+    "stlOutlineOnly": {
+      "other": "其 {count} 条切割外形也已放到画布上 — 用带搭桥的轮廓（外侧）刀路即可将零件切下。"
+    },
+    "dxfFailed": "无法导入 DXF：{error}",
+    "dxfEmpty": "DXF 文件中没有可支持的几何图形。",
+    "svgEmpty": "SVG 文件中没有可支持的几何图形。",
+    "svgSizeTitle": "此 SVG 有多大？",
+    "svgSizeIntro": "“{name}”没有宽度或高度，RapidCAM 无法判断它的大小。",
+    "exported": "已导出 {file}"
   }
 };

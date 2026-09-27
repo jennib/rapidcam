@@ -935,6 +935,27 @@ export const fr: TranslationDictionary = {
     "copyUrl": "Copier l'URL"
   },
   "serial": {
+    "estopped": "Machine arrêtée (arrêt d'urgence)",
+    "baud": "{b} bauds",
+    "workOriginSet": "Origine de travail définie à (0, 0, 0)",
+    "movedToXY": "Déplacé en X0 Y0",
+    "invalidPlate": "Épaisseur de plaque de palpage invalide",
+    "probingZ": "Palpage Z… vérifiez que la pince de palpage est branchée !",
+    "zZeroed": "Z mis à zéro sur la surface de la plaque ({thickness})",
+    "probeError": "Erreur de palpage : {error}",
+    "resumingJob": "Reprise du travail…",
+    "connectFirst": "Connectez-vous d'abord à la machine.",
+    "jobCompleted": "Travail terminé !",
+    "jobStoppedAt": "Travail arrêté à la ligne {line} sur {total} : « {gcode} » — {error}",
+    "controllerError": "erreur du contrôleur",
+    "jobStopped": "Travail arrêté.",
+    "streamError": "Erreur d'envoi : {error}",
+    "feedHold": "Pause d'avance appliquée.",
+    "resumed": "Reprise.",
+    "stoppedAborted": "Machine arrêtée et travail annulé.",
+    "disconnectedMsg": "Déconnecté de la machine.",
+    "connectedUsb": "Connecté à la machine via le port série USB !",
+    "connectFailed": "Échec de la connexion : {error}",
     "title": "Contrôleur machine (USB Série)",
     "estop": "ARRÊT",
     "estopTip": "Arrêt d'urgence immédiat / Abandon",
@@ -1843,5 +1864,68 @@ export const fr: TranslationDictionary = {
     "centredH": "Centré horizontalement",
     "centredV": "Centré verticalement",
     "centred": "Centré"
+  },
+  "project": {
+    "notRcam": "Impossible d'ouvrir « {name} » — ce n'est pas un fichier .rcam valide.",
+    "andMore": "…et {n} de plus",
+    "openedWithIssues": {
+      "one": "« {name} » ouvert avec {count} problème",
+      "other": "« {name} » ouvert avec {count} problèmes"
+    },
+    "copyFixReport": "Copier le rapport de correction pour l'IA",
+    "reportCopied": "Rapport copié — collez-le à l'IA (ou à la personne) qui a créé le fichier.",
+    "saveFailed": "Impossible d'enregistrer « {name} » : {error}. Essayez Fichier → Enregistrer sous.",
+    "saveAs": "Enregistrer sous",
+    "fileName": "Nom du fichier",
+    "fileCopied": "Fichier de projet copié dans le presse-papiers",
+    "linkTooLong": "Ce dessin est trop volumineux pour être partagé par lien.\n\nUtilisez Fichier ▸ Enregistrer pour partager plutôt le fichier .rcam.",
+    "linkCopied": "Lien du dessin copié — toute personne qui l'a peut ouvrir ce dessin.",
+    "malformed": "Impossible d'ouvrir « {name} » — le fichier est mal formé.",
+    "missingFontItem": "  • « {text} »  (police : {font})",
+    "missingFonts": {
+      "one": "{count} texte utilise une police indisponible :\n\n{list}\n\nCe texte s'affichera comme un espace réservé et sera omis du G-code tant que la police n'aura pas été rajoutée.",
+      "other": "{count} textes utilisent une police indisponible :\n\n{list}\n\nCes textes s'afficheront comme des espaces réservés et seront omis du G-code tant que la police n'aura pas été rajoutée."
+    },
+    "unreadGeometry": "de la géométrie ({list})",
+    "unreadHoles": {
+      "one": "{count} forme sans coordonnées",
+      "other": "{count} formes sans coordonnées"
+    },
+    "unreadNaN": {
+      "one": "{count} forme à géométrie non numérique",
+      "other": "{count} formes à géométrie non numérique"
+    },
+    "unreadConstraints": "des contraintes ({list})",
+    "unreadDimensions": "des cotes ({list})",
+    "and": " et ",
+    "unreadable": "Ce fichier contient {kinds} que cette version ne sait pas lire. Ces éléments ne sont pas dessinés et seront perdus au prochain enregistrement.",
+    "maybeNewer": " Il a peut-être été créé par une version plus récente de RapidCAM.",
+    "missingImages": {
+      "one": "{count} image n'a pas pu être chargée — affichée en contour pointillé, elle ne gravera rien. Réimportez l'image avant d'enregistrer, sinon le fichier gardera l'espace réservé.",
+      "other": "{count} images n'ont pas pu être chargées — affichées en contour pointillé, elles ne graveront rien. Réimportez les images avant d'enregistrer, sinon le fichier gardera les espaces réservés."
+    },
+    "autosaveFailed": "L'enregistrement automatique ne peut plus écrire dans « {name} » — votre travail est toujours conservé dans le navigateur. Utilisez Fichier → Enregistrer pour le rétablir.",
+    "badImage": "Impossible de lire ce fichier image.",
+    "badStl": "Impossible de lire ce fichier STL.",
+    "stlEmpty": "« {name} » ne contient aucun triangle. Ce n'est peut-être pas un STL, ou il est tronqué.",
+    "stlDropped": {
+      "one": "{count} triangle de « {name} » avait des coordonnées invalides et a été ignoré.",
+      "other": "{count} triangles de « {name} » avaient des coordonnées invalides et ont été ignorés."
+    },
+    "stlPlaced": "« {name} » placé à {w}×{h} mm, {z} mm de haut. Ajoutez une trajectoire Bas-relief en le sélectionnant et la profondeur est remplie pour vous — ébauchez d'abord avec une fraise plate, puis finissez avec une fraise hémisphérique (ou une fraise plate avec les contours raides activés, pour des parois droites).",
+    "stlOutlineWithOp": {
+      "one": " Son contour de découpe est sur le canevas, avec une trajectoire Contour (extérieur) traversante et des attaches prêtes à libérer la pièce.",
+      "other": " Ses {count} contours de découpe sont sur le canevas, avec une trajectoire Contour (extérieur) traversante et des attaches prêtes à libérer la pièce."
+    },
+    "stlOutlineOnly": {
+      "one": " Son contour de découpe est aussi sur le canevas — un Contour (extérieur) avec attaches libère la pièce.",
+      "other": " Ses {count} contours de découpe sont aussi sur le canevas — un Contour (extérieur) avec attaches libère la pièce."
+    },
+    "dxfFailed": "Impossible d'importer le DXF : {error}",
+    "dxfEmpty": "Aucune géométrie prise en charge dans le fichier DXF.",
+    "svgEmpty": "Aucune géométrie prise en charge dans le fichier SVG.",
+    "svgSizeTitle": "Quelle est la taille de ce SVG ?",
+    "svgSizeIntro": "« {name} » n'a ni largeur ni hauteur, RapidCAM ne peut donc pas savoir sa taille.",
+    "exported": "{file} exporté"
   }
 };
