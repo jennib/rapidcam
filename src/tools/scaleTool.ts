@@ -1,20 +1,21 @@
-import { type Vec2, dist } from "../core/vec2";
+import {
+  type AlignmentGuide,
+  extractAlignmentTargets,
+  findAlignmentGuidesForScale,
+} from "../core/alignmentGuides";
 import {
   applyScale,
+  getRectanglePolygon,
   scaleBlock,
   selectionBounds,
   singleBlockOf,
-  getRectanglePolygon,
 } from "../core/transform";
-import {
-  extractAlignmentTargets,
-  findAlignmentGuidesForScale,
-  type AlignmentGuide,
-} from "../core/alignmentGuides";
+import { dist, type Vec2 } from "../core/vec2";
+import { t } from "../i18n";
 import type { DocSnapshot } from "../model/document";
-import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import type { TransformBox, TransformHandle } from "../view/overlay";
 import { ICONS } from "./icons";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 export class ScaleTool implements Tool {
   readonly id = "scale";
@@ -213,9 +214,9 @@ export class ScaleTool implements Tool {
       }
       ctx.setHint(
         this.alignmentGuides.length > 0
-          ? "Aligned · hold Ctrl to disable snapping"
+          ? t("toolMsgs.aligned")
           : e.ctrlKey
-            ? "Snapping disabled"
+            ? t("toolMsgs.snappingOff")
             : null,
       );
 

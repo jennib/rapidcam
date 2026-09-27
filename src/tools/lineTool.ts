@@ -15,8 +15,21 @@
  * path and not the other.
  */
 
-import { type Vec2, distSq } from "../core/vec2";
+import {
+  type AlignmentGuide,
+  extractAlignmentTargets,
+  resolvePointAlignment,
+} from "../core/alignmentGuides";
 import { parseAngle, parseLength } from "../core/units";
+import { distSq, type Vec2 } from "../core/vec2";
+import { t } from "../i18n";
+import { orthoConstraintFor, orthoSnap } from "../input/snapping";
+import {
+  type Constraint,
+  lineRefEntityId,
+  makeConstraint,
+  SEGMENT_SEP,
+} from "../model/constraints";
 import {
   ArcEntity,
   CircleEntity,
@@ -24,21 +37,9 @@ import {
   LineEntity,
   type SnapPoint,
 } from "../model/entities";
-import {
-  type Constraint,
-  lineRefEntityId,
-  makeConstraint,
-  SEGMENT_SEP,
-} from "../model/constraints";
-import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
-import { ICONS } from "./icons";
 import { isDragRelease } from "./dragDraw";
-import { orthoConstraintFor, orthoSnap } from "../input/snapping";
-import {
-  extractAlignmentTargets,
-  resolvePointAlignment,
-  type AlignmentGuide,
-} from "../core/alignmentGuides";
+import { ICONS } from "./icons";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 export class LineTool implements Tool {
   readonly id = "line";
@@ -59,16 +60,26 @@ export class LineTool implements Tool {
     if (e.button !== 0) return;
     if (!this.start) {
       const targets = extractAlignmentTargets(ctx.doc);
-      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const aligned = resolvePointAlignment(
+        e.worldRaw,
+        e.world,
+        e.snap,
+        targets,
+        ctx.view,
+        e.ctrlKey,
+      );
       this.start = aligned.pos;
       this.startSnap = e.snap;
       this.anchorScreen = e.screen;
       this.cursor = aligned.pos;
       this.alignmentGuides = [];
-      ctx.setHint("Click the end, or type a length and angle · Shift = ortho");
+      ctx.setHint(t("toolMsgs.lineEnd"));
       ctx.openTypeToDraw(
         aligned.pos,
-        [{ placeholder: `Length (${ctx.doc.displayUnit})` }, { placeholder: "Angle (°)" }],
+        [
+          { placeholder: t("toolMsgs.lengthUnit", { unit: ctx.doc.displayUnit }) },
+          { placeholder: t("toolMsgs.angleDeg") },
+        ],
         {
           onCommit: (raws) => this.commitByText(raws, ctx),
           onCancel: () => this.cancel(ctx),
@@ -82,24 +93,25 @@ export class LineTool implements Tool {
       ctx.closeTypeToDraw();
       const extra = this.start ? [this.start] : undefined;
       const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
-      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const aligned = resolvePointAlignment(
+        e.worldRaw,
+        e.world,
+        e.snap,
+        targets,
+        ctx.view,
+        e.ctrlKey,
+      );
       const pos = aligned.pos;
       // A typed endpoint is already exact: snapping it (ortho or object) would
       // move it off the length or angle that was asked for.
       const typed = this.typedLen !== null || this.typedAngle !== null;
       const shifted = !typed && e.shiftKey;
-      const world = typed
-        ? this.endPoint(pos)
-        : shifted
-          ? orthoSnap(this.start, pos)
-          : pos;
+      const world = typed ? this.endPoint(pos) : shifted ? orthoSnap(this.start, pos) : pos;
       const endSnap = typed ? null : shifted ? resolveShiftedSnap(e.snap, world) : e.snap;
       if (!this.commitLine(world, endSnap, ctx)) {
         // Snapping can pull the second point onto the first. Refusing silently
         // reads as "my drag did nothing" — say why (see ToolContext.notify).
-        ctx.notify(
-          typed ? "Zero-length line." : "Both ends snapped together — zoom in or toggle snap.",
-        );
+        ctx.notify(typed ? t("toolMsgs.lineZero") : t("toolMsgs.lineSnappedTogether"));
       }
       this.reset(ctx);
     }
@@ -114,7 +126,14 @@ export class LineTool implements Tool {
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
     const extra = this.start ? [this.start] : undefined;
     const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
-    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const aligned = resolvePointAlignment(
+      e.worldRaw,
+      e.world,
+      e.snap,
+      targets,
+      ctx.view,
+      e.ctrlKey,
+    );
     this.alignmentGuides = aligned.guides;
     const pos = aligned.pos;
     this.cursor = this.start && e.shiftKey ? orthoSnap(this.start, pos) : pos;

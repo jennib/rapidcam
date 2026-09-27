@@ -16,20 +16,20 @@
  * same convention as the line tool, and it matches how a drawing is dimensioned.
  */
 
-import { type Vec2, distSq, dist } from "../core/vec2";
-import { parseAngle, parseLength } from "../core/units";
-import { PolylineEntity, type SnapPoint } from "../model/entities";
-import { makeConstraint } from "../model/constraints";
-import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
-import { ICONS } from "./icons";
-import { orthoConstraintFor, orthoSnap } from "../input/snapping";
-
-import { autoJoin, resolveShiftedSnap } from "./lineTool";
 import {
+  type AlignmentGuide,
   extractAlignmentTargets,
   resolvePointAlignment,
-  type AlignmentGuide,
 } from "../core/alignmentGuides";
+import { parseAngle, parseLength } from "../core/units";
+import { dist, distSq, type Vec2 } from "../core/vec2";
+import { t } from "../i18n";
+import { orthoConstraintFor, orthoSnap } from "../input/snapping";
+import { makeConstraint } from "../model/constraints";
+import { PolylineEntity, type SnapPoint } from "../model/entities";
+import { ICONS } from "./icons";
+import { autoJoin, resolveShiftedSnap } from "./lineTool";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 export class PolylineTool implements Tool {
   readonly id = "polyline";
@@ -48,8 +48,19 @@ export class PolylineTool implements Tool {
     if (e.button !== 0) return;
     const prev = this.points[this.points.length - 1];
 
-    const targets = extractAlignmentTargets(ctx.doc, undefined, this.points.length > 0 ? this.points : undefined);
-    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const targets = extractAlignmentTargets(
+      ctx.doc,
+      undefined,
+      this.points.length > 0 ? this.points : undefined,
+    );
+    const aligned = resolvePointAlignment(
+      e.worldRaw,
+      e.world,
+      e.snap,
+      targets,
+      ctx.view,
+      e.ctrlKey,
+    );
     const pos = aligned.pos;
 
     const typed = prev != null && (this.typedLen !== null || this.typedAngle !== null);
@@ -74,8 +85,19 @@ export class PolylineTool implements Tool {
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
     const prev = this.points[this.points.length - 1];
-    const targets = extractAlignmentTargets(ctx.doc, undefined, this.points.length > 0 ? this.points : undefined);
-    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const targets = extractAlignmentTargets(
+      ctx.doc,
+      undefined,
+      this.points.length > 0 ? this.points : undefined,
+    );
+    const aligned = resolvePointAlignment(
+      e.worldRaw,
+      e.world,
+      e.snap,
+      targets,
+      ctx.view,
+      e.ctrlKey,
+    );
     this.alignmentGuides = aligned.guides;
     const pos = aligned.pos;
     this.cursor = prev && e.shiftKey ? orthoSnap(prev, pos) : pos;
@@ -152,10 +174,13 @@ export class PolylineTool implements Tool {
     ctx.closeTypeToDraw();
     this.typedLen = null;
     this.typedAngle = null;
-    ctx.setHint("Click the next vertex, or type a length and angle · Enter finishes");
+    ctx.setHint(t("toolMsgs.polylineNext"));
     ctx.openTypeToDraw(
       at,
-      [{ placeholder: `Length (${ctx.doc.displayUnit})` }, { placeholder: "Angle (°)" }],
+      [
+        { placeholder: t("toolMsgs.lengthUnit", { unit: ctx.doc.displayUnit }) },
+        { placeholder: t("toolMsgs.angleDeg") },
+      ],
       {
         onCommit: (raws) => this.commitByText(raws, ctx),
         onCancel: () => this.cancel(ctx),

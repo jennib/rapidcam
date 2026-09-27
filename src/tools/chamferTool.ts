@@ -10,31 +10,32 @@
  * two legs trimmed). See the fillet tool's header — the two are the same story.
  */
 
-import { type Vec2, dist } from "../core/vec2";
-import { LineEntity } from "../model/entities";
-import type { CADDocument } from "../model/document";
-import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
-import { parseLength, formatLengthWithUnit } from "../core/units";
 import type { Unit } from "../core/units";
+import { formatLengthWithUnit, parseLength } from "../core/units";
+import { dist, type Vec2 } from "../core/vec2";
+import { t } from "../i18n";
+import type { CADDocument } from "../model/document";
+import { LineEntity } from "../model/entities";
 import type { PreviewShape } from "../view/overlay";
-import { ICONS } from "./icons";
 import {
   CORNER_EPS,
-  DRAG_THRESHOLD_PX,
   type Corner,
   type CornerDirs,
-  cornerAngle,
   closeCorner,
+  cornerAngle,
   cornerLegsMeet,
   cornerValueFits,
+  DRAG_THRESHOLD_PX,
   dropCornerJoin,
   findCorner,
   getCornerDirs,
   joinCornerEnds,
-  setRectCorner,
   setPolyCorner,
+  setRectCorner,
   trimCornerLegs,
 } from "./corner";
+import { ICONS } from "./icons";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 interface ChamferGeo {
   T1: Vec2;
@@ -132,27 +133,23 @@ function check(corner: Corner, distance: number): { ok: boolean; why?: string } 
     // and no stored value to clear either (that fillet was surgery; the arc is
     // its own entity now).
     if (corner.kind !== "line") return { ok: true };
-    return cornerLegsMeet(corner)
-      ? { ok: false, why: "These lines already meet here — undo, or delete the arc." }
-      : { ok: true };
+    return cornerLegsMeet(corner) ? { ok: false, why: t("toolMsgs.linesMeet") } : { ok: true };
   }
   if (!cornerValueFits(corner, distance))
     // Accurate whether or not the neighbour is rounded: the test is
     // `this + neighbour <= edge`, and a square neighbour contributes zero.
     return {
       ok: false,
-      why: "That distance won't fit — each edge has to hold this corner and the one next to it.",
+      why: t("toolMsgs.chamferNoFit"),
     };
   const dirs = getCornerDirs(corner);
-  if (!dirs || !computeGeo(dirs, distance))
-    return { ok: false, why: "That distance is bigger than the lines it has to fit between." };
+  if (!dirs || !computeGeo(dirs, distance)) return { ok: false, why: t("toolMsgs.chamferTooBig") };
   return { ok: true };
 }
 
 /** Bevel the corner, saying so when it could not take the setback. */
 function commit(corner: Corner, distance: number, ctx: ToolContext): void {
-  if (!applyChamfer(corner, distance, ctx.doc))
-    ctx.notify("That distance is too big for this corner.");
+  if (!applyChamfer(corner, distance, ctx.doc)) ctx.notify(t("toolMsgs.chamferCorner"));
 }
 
 // ---------------------------------------------------------------------------
@@ -209,7 +206,7 @@ export class ChamferTool implements Tool {
       // A click rather than a drag — ask for the exact distance (Type to Draw).
       ctx.openTypeToDraw(
         corner.pos,
-        [{ placeholder: `Chamfer distance (${ctx.doc.displayUnit})` }],
+        [{ placeholder: t("toolMsgs.chamferDistance", { unit: ctx.doc.displayUnit }) }],
         {
           onCommit: (raws) => {
             const d = parseLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);

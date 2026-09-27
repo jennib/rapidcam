@@ -1,17 +1,18 @@
 /** Arc tool: click centre → click start → click end. Tab toggles CW/CCW. */
 
-import { type Vec2, dist } from "../core/vec2";
-import { ArcEntity, type SnapPoint } from "../model/entities";
-import { makeConstraint } from "../model/constraints";
-import { makeDimension } from "../model/dimensions";
-import { parseLength } from "../core/units";
-import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
-import { ICONS } from "./icons";
 import {
+  type AlignmentGuide,
   extractAlignmentTargets,
   resolvePointAlignment,
-  type AlignmentGuide,
 } from "../core/alignmentGuides";
+import { parseLength } from "../core/units";
+import { dist, type Vec2 } from "../core/vec2";
+import { t } from "../i18n";
+import { makeConstraint } from "../model/constraints";
+import { makeDimension } from "../model/dimensions";
+import { ArcEntity, type SnapPoint } from "../model/entities";
+import { ICONS } from "./icons";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 type Phase = "center" | "start" | "end";
 
@@ -35,7 +36,14 @@ export class ArcTool implements Tool {
 
     if (this.phase === "center") {
       const targets = extractAlignmentTargets(ctx.doc);
-      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const aligned = resolvePointAlignment(
+        e.worldRaw,
+        e.world,
+        e.snap,
+        targets,
+        ctx.view,
+        e.ctrlKey,
+      );
       this.center = aligned.pos;
       this.centerSnap = e.snap?.key ? e.snap : null;
       this.alignmentGuides = [];
@@ -43,7 +51,14 @@ export class ArcTool implements Tool {
     } else if (this.phase === "start") {
       const extra = this.center ? [this.center] : undefined;
       const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
-      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const aligned = resolvePointAlignment(
+        e.worldRaw,
+        e.world,
+        e.snap,
+        targets,
+        ctx.view,
+        e.ctrlKey,
+      );
       const pos = aligned.pos;
       const r = dist(this.center!, pos);
       if (r < 1e-6) return;
@@ -53,7 +68,7 @@ export class ArcTool implements Tool {
       this.alignmentGuides = [];
       this.phase = "end";
       const unit = ctx.doc.displayUnit;
-      ctx.openTypeToDraw(pos, [{ placeholder: `Arc length (${unit})` }], {
+      ctx.openTypeToDraw(pos, [{ placeholder: t("toolMsgs.arcLength", { unit }) }], {
         onCommit: (raws) => this.commitByLength(raws[0] ?? "", ctx),
         onCancel: () => this.cancel(ctx),
         // One field, so Tab is free for the tool: it flips the arc's direction.
@@ -75,8 +90,19 @@ export class ArcTool implements Tool {
     if (this.phase === "end" && this.center && this.radius > 0) {
       extra.push(ptOnCircle(this.center, this.radius, this.startAngle));
     }
-    const targets = extractAlignmentTargets(ctx.doc, undefined, extra.length > 0 ? extra : undefined);
-    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const targets = extractAlignmentTargets(
+      ctx.doc,
+      undefined,
+      extra.length > 0 ? extra : undefined,
+    );
+    const aligned = resolvePointAlignment(
+      e.worldRaw,
+      e.world,
+      e.snap,
+      targets,
+      ctx.view,
+      e.ctrlKey,
+    );
     this.alignmentGuides = aligned.guides;
     this.cursor = aligned.pos;
     ctx.requestRender();
@@ -109,7 +135,7 @@ export class ArcTool implements Tool {
     // "end" phase: show arc preview
     const endAngle = Math.atan2(this.cursor.y - center.y, this.cursor.x - center.x);
     const startPt = ptOnCircle(center, r, this.startAngle);
-    const hintText = this.clockwise ? "CW  (Tab: CCW)" : "CCW  (Tab: CW)";
+    const hintText = this.clockwise ? t("toolMsgs.arcCw") : t("toolMsgs.arcCcw");
     // For CW, swap angles: "arc" kind renders CCW from a to b, so CCW(end→start) = CW(start→end).
     const arcA = this.clockwise ? endAngle : this.startAngle;
     const arcB = this.clockwise ? this.startAngle : endAngle;

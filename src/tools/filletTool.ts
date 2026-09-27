@@ -13,34 +13,35 @@
  * corner value.
  */
 
-import { type Vec2, dist } from "../core/vec2";
-import { ArcEntity } from "../model/entities";
-import type { CADDocument } from "../model/document";
-import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
-import { parseLength, formatLengthWithUnit } from "../core/units";
-import type { Unit } from "../core/units";
-import type { PreviewShape } from "../view/overlay";
 import { TAU } from "../core/geom";
-import { ICONS } from "./icons";
+import type { Unit } from "../core/units";
+import { formatLengthWithUnit, parseLength } from "../core/units";
+import { dist, type Vec2 } from "../core/vec2";
+import { t, tPlural } from "../i18n";
+import type { CADDocument } from "../model/document";
+import { ArcEntity } from "../model/entities";
+import type { PreviewShape } from "../view/overlay";
 import {
   CORNER_EPS,
-  DRAG_THRESHOLD_PX,
   type Corner,
   type CornerDirs,
-  cornerAngle,
   closeCorner,
+  cornerAngle,
   cornerLegsMeet,
   cornerValueFits,
+  DRAG_THRESHOLD_PX,
   dropCornerJoin,
   findCorner,
   getCornerDirs,
   joinCornerEnds,
   refreshCorner,
+  setPolyCorner,
   setRectCorner,
   shapeCorners,
-  setPolyCorner,
   trimCornerLegs,
 } from "./corner";
+import { ICONS } from "./icons";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 interface FilletGeo {
   T1: Vec2;
@@ -210,28 +211,24 @@ function check(corner: Corner, radius: number): { ok: boolean; why?: string } {
     // and no stored value to clear either (that fillet was surgery; the arc is
     // its own entity now).
     if (corner.kind !== "line") return { ok: true };
-    return cornerLegsMeet(corner)
-      ? { ok: false, why: "These lines already meet here — undo, or delete the arc." }
-      : { ok: true };
+    return cornerLegsMeet(corner) ? { ok: false, why: t("toolMsgs.linesMeet") } : { ok: true };
   }
   if (!cornerValueFits(corner, radius))
     // Accurate whether or not the neighbour is rounded: the test is
     // `this + neighbour <= edge`, and a square neighbour contributes zero.
     return {
       ok: false,
-      why: "That radius won't fit — each edge has to hold this corner and the one next to it.",
+      why: t("toolMsgs.filletNoFit"),
     };
   const dirs = getCornerDirs(corner);
-  if (!dirs || !computeGeo(dirs, radius))
-    return { ok: false, why: "That radius is bigger than the lines it has to fit between." };
+  if (!dirs || !computeGeo(dirs, radius)) return { ok: false, why: t("toolMsgs.filletTooBig") };
   return { ok: true };
 }
 
 /** One corner or the whole shape, saying so when a corner could not take it. */
 function commit(corner: Corner, radius: number, all: boolean, ctx: ToolContext): void {
   if (!all) {
-    if (!applyFillet(corner, radius, ctx.doc))
-      ctx.notify("That radius is too big for this corner.");
+    if (!applyFillet(corner, radius, ctx.doc)) ctx.notify(t("toolMsgs.filletCorner"));
     return;
   }
   const skipped = applyFilletAll(corner, radius, ctx.doc);
@@ -239,11 +236,7 @@ function commit(corner: Corner, radius: number, all: boolean, ctx: ToolContext):
     // Say it: a shape that came back with three of four corners rounded, with
     // no message, reads as the tool half-working rather than as a radius that
     // does not fit the fourth.
-    ctx.notify(
-      skipped === 1
-        ? "1 corner was too tight for that radius and was left square."
-        : `${skipped} corners were too tight for that radius and were left square.`,
-    );
+    ctx.notify(tPlural("toolMsgs.filletSkipped", skipped));
   }
 }
 
@@ -303,22 +296,26 @@ export class FilletTool implements Tool {
 
     if (screenDelta < DRAG_THRESHOLD_PX) {
       // A click rather than a drag — ask for the exact radius (Type to Draw).
-      ctx.openTypeToDraw(corner.pos, [{ placeholder: `Fillet radius (${ctx.doc.displayUnit})` }], {
-        onCommit: (raws) => {
-          const r = parseLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);
-          if (r === null || r < 0) return false;
-          const v = check(corner, r);
-          if (!v.ok) {
-            if (v.why) ctx.notify(v.why);
-            return false;
-          }
-          ctx.pushHistory();
-          commit(corner, r, all, ctx);
-          ctx.solve();
-          ctx.doc.emitChange();
+      ctx.openTypeToDraw(
+        corner.pos,
+        [{ placeholder: t("toolMsgs.filletRadius", { unit: ctx.doc.displayUnit }) }],
+        {
+          onCommit: (raws) => {
+            const r = parseLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);
+            if (r === null || r < 0) return false;
+            const v = check(corner, r);
+            if (!v.ok) {
+              if (v.why) ctx.notify(v.why);
+              return false;
+            }
+            ctx.pushHistory();
+            commit(corner, r, all, ctx);
+            ctx.solve();
+            ctx.doc.emitChange();
+          },
+          onCancel: () => {},
         },
-        onCancel: () => {},
-      });
+      );
     } else {
       // drag commit. A drag that ended back at zero asked for nothing, so it
       // is filtered here rather than inside `check` — where a typed zero is a

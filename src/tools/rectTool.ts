@@ -27,20 +27,21 @@
  * `Alt` is this tool's own modifier (from centre); `Ctrl` suppresses snapping
  * app-wide and is resolved in `App.toolEvent`, not here.
  */
-const HINT_START = "Click two corners, or drag (Alt = from centre, Ctrl = no snap).";
-const HINT_SECOND = "Click the opposite corner, or drag (Alt = centred, Ctrl = no snap).";
+const HINT_START = (): string => t("toolMsgs.rectStart");
+const HINT_SECOND = (): string => t("toolMsgs.rectSecond");
 
-import type { Vec2 } from "../core/vec2";
-import { parseLength } from "../core/units";
-import { RectEntity } from "../model/entities";
-import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
-import { ICONS } from "./icons";
-import { isDragRelease } from "./dragDraw";
 import {
+  type AlignmentGuide,
   extractAlignmentTargets,
   resolvePointAlignment,
-  type AlignmentGuide,
 } from "../core/alignmentGuides";
+import { parseLength } from "../core/units";
+import type { Vec2 } from "../core/vec2";
+import { t } from "../i18n";
+import { RectEntity } from "../model/entities";
+import { isDragRelease } from "./dragDraw";
+import { ICONS } from "./icons";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 export class RectTool implements Tool {
   readonly id = "rect";
@@ -57,7 +58,7 @@ export class RectTool implements Tool {
   private alignmentGuides: AlignmentGuide[] = [];
 
   onActivate(ctx: ToolContext): void {
-    ctx.setHint(HINT_START);
+    ctx.setHint(HINT_START());
   }
 
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
@@ -65,11 +66,18 @@ export class RectTool implements Tool {
     this.isCenter = e.altKey;
     if (!this.start) {
       const targets = extractAlignmentTargets(ctx.doc);
-      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const aligned = resolvePointAlignment(
+        e.worldRaw,
+        e.world,
+        e.snap,
+        targets,
+        ctx.view,
+        e.ctrlKey,
+      );
       this.start = aligned.pos;
       this.anchorScreen = e.screen;
       this.alignmentGuides = [];
-      ctx.setHint(HINT_SECOND);
+      ctx.setHint(HINT_SECOND());
       ctx.openTypeToDraw(
         aligned.pos,
         [
@@ -92,7 +100,14 @@ export class RectTool implements Tool {
       ctx.closeTypeToDraw();
       const extra = this.start ? [this.start] : undefined;
       const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
-      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const aligned = resolvePointAlignment(
+        e.worldRaw,
+        e.world,
+        e.snap,
+        targets,
+        ctx.view,
+        e.ctrlKey,
+      );
       const { p0, p1 } = this.getRectExtents(aligned.pos);
       const w = Math.abs(p1.x - p0.x);
       const h = Math.abs(p1.y - p0.y);
@@ -103,14 +118,14 @@ export class RectTool implements Tool {
         // Snapping can pull the second corner onto the first row/column of the
         // grid, giving a zero-width or zero-height rectangle. Refusing silently
         // reads as "my drag did nothing" — say why (see ToolContext.notify).
-        ctx.notify("Corners snapped together — zoom in or toggle snap.");
+        ctx.notify(t("toolMsgs.rectZero"));
       }
       this.start = null;
       this.anchorScreen = null;
       this.typedW = null;
       this.typedH = null;
       this.alignmentGuides = [];
-      ctx.setHint(HINT_START);
+      ctx.setHint(HINT_START());
     }
   }
 
@@ -123,7 +138,14 @@ export class RectTool implements Tool {
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
     const extra = this.start ? [this.start] : undefined;
     const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
-    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const aligned = resolvePointAlignment(
+      e.worldRaw,
+      e.world,
+      e.snap,
+      targets,
+      ctx.view,
+      e.ctrlKey,
+    );
     this.alignmentGuides = aligned.guides;
     this.cursor = aligned.pos;
     this.isCenter = e.altKey;
@@ -194,7 +216,7 @@ export class RectTool implements Tool {
     this.typedW = null;
     this.typedH = null;
     this.alignmentGuides = [];
-    ctx.setHint(HINT_START);
+    ctx.setHint(HINT_START());
     ctx.requestRender();
   }
 
@@ -225,7 +247,7 @@ export class RectTool implements Tool {
     this.anchorScreen = null;
     this.typedW = null;
     this.typedH = null;
-    ctx.setHint(HINT_START);
+    ctx.setHint(HINT_START());
     return true;
   }
 

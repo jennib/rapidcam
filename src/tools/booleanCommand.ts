@@ -22,16 +22,17 @@
  * gentler-sounding option.
  */
 
+import { collectClosedLoops, type RegionLoop } from "../cam/loops";
 import {
   intersectPolygonSets,
   signedArea,
   subtractPolygonSets,
   unionPolygons,
 } from "../cam/offset";
-import { collectClosedLoops, type RegionLoop } from "../cam/loops";
+import type { Vec2 } from "../core/vec2";
+import { t } from "../i18n";
 import type { CADDocument } from "../model/document";
 import { type Entity, PolylineEntity } from "../model/entities";
-import type { Vec2 } from "../core/vec2";
 
 export type BooleanOp = "union" | "subtract" | "intersect";
 
@@ -87,10 +88,7 @@ export function booleanSelected(doc: CADDocument, op: BooleanOp): BooleanOutcome
     // points at the geometry; "only one" points at the selection.
     return {
       created: 0,
-      why:
-        loops.length === 0
-          ? `${BOOLEAN_LABELS[op]} works on closed shapes — select two or more.`
-          : `${BOOLEAN_LABELS[op]} needs two closed shapes; only one is selected.`,
+      why: loops.length === 0 ? t(`toolMsgs.boolNoClosed_${op}`) : t(`toolMsgs.boolOnlyOne_${op}`),
     };
   }
 
@@ -115,10 +113,7 @@ export function booleanSelected(doc: CADDocument, op: BooleanOp): BooleanOutcome
     // nothing would read as a broken command.
     return {
       created: 0,
-      why:
-        op === "intersect"
-          ? "Those shapes don't overlap, so there is nothing in common."
-          : "That leaves nothing — the shapes cancel out.",
+      why: op === "intersect" ? t("toolMsgs.noOverlap") : t("toolMsgs.cancelOut"),
     };
   }
 

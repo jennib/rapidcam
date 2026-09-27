@@ -25,46 +25,47 @@
  * flattened for intersection purposes when they act as cutters.
  */
 
-import { type Vec2, dist } from "../core/vec2";
 import {
-  LineEntity,
-  CircleEntity,
-  ArcEntity,
-  PolylineEntity,
-  RectEntity,
-  BezierEntity,
-  EllipseEntity,
-  PolyBezierEntity,
-  TextEntity,
-  PointEntity,
-  type Entity,
-  type EntityId,
-} from "../model/entities";
-import type { CADDocument } from "../model/document";
-import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
-import {
-  segSegIntersect,
-  segCircleIntersect,
+  angleInArc,
   circleCircleIntersect,
   closestPointOnSegment,
-  distToSegment,
-  distToCircle,
   distToArc,
-  angleInArc,
-  flattenBezier,
+  distToCircle,
+  distToSegment,
   evalBezier,
+  flattenBezier,
+  segCircleIntersect,
+  segSegIntersect,
   splitBezier,
   TAU,
 } from "../core/geom";
-import type { PreviewShape } from "../view/overlay";
-import { ICONS } from "./icons";
+import { dist, type Vec2 } from "../core/vec2";
+import { t, tPlural } from "../i18n";
+import type { CADDocument } from "../model/document";
 import {
+  ArcEntity,
+  BezierEntity,
+  CircleEntity,
+  EllipseEntity,
+  type Entity,
+  type EntityId,
+  LineEntity,
+  PointEntity,
+  PolyBezierEntity,
+  PolylineEntity,
+  RectEntity,
+  TextEntity,
+} from "../model/entities";
+import {
+  type BezierNode,
   closestOnChain,
   freshNodeId,
   insertNodeAt,
   parseNodeKey,
-  type BezierNode,
 } from "../model/polyBezier";
+import type { PreviewShape } from "../view/overlay";
+import { ICONS } from "./icons";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 const HIT_PX = 12;
 const EPS = 1e-9;
@@ -1010,11 +1011,7 @@ function erasePreview(ent: Entity): PreviewShape | null {
 function reportDroppedRefs(before: number, ctx: ToolContext): void {
   const lost = before - (ctx.doc.constraints.length + ctx.doc.dimensions.length);
   if (lost <= 0) return;
-  ctx.notify(
-    lost === 1
-      ? "Trim removed 1 constraint or dimension — the shape it referenced no longer exists."
-      : `Trim removed ${lost} constraints and dimensions — the shape they referenced no longer exists.`,
-  );
+  ctx.notify(tPlural("toolMsgs.trimLost", lost));
 }
 
 export class TrimTool implements Tool {
@@ -1196,8 +1193,8 @@ export class TrimTool implements Tool {
     else if (h.kind === "bezier") applyBezierTrim(h.ent, h.clickT, h.ixs, ctx.doc);
     else if (h.kind === "chain") applyChainTrim(h.ent, h.clickU, h.us, ctx.doc);
     else applyArcTrim(h.ent, h.clickOff, h.ixs, ctx.doc);
-    if (faceted) ctx.notify("Trimmed — the curve is now a polyline.");
-    else if (unfitted) ctx.notify("Trimmed — the curve no longer fits its points.");
+    if (faceted) ctx.notify(t("toolMsgs.trimmedPolyline"));
+    else if (unfitted) ctx.notify(t("toolMsgs.trimmedUnfitted"));
     reportDroppedRefs(before, ctx);
     ctx.solve();
     ctx.doc.emitChange();

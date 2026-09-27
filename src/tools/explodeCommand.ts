@@ -29,6 +29,11 @@
  * (textToContours), so what you get is exactly what would have been machined.
  */
 
+import { textToContours } from "../cam/textOutlines";
+import { dist } from "../core/vec2";
+import { t } from "../i18n";
+import { type Constraint, makeConstraint, type PointRef } from "../model/constraints";
+import type { CADDocument } from "../model/document";
 import {
   ArcEntity,
   BezierEntity,
@@ -40,11 +45,7 @@ import {
   type RectEntity,
   TextEntity,
 } from "../model/entities";
-import { textToContours } from "../cam/textOutlines";
-import { type Constraint, type PointRef, makeConstraint } from "../model/constraints";
-import type { CADDocument } from "../model/document";
 import { nodeKey } from "../model/polyBezier";
-import { dist } from "../core/vec2";
 
 /**
  * Four edge lines of `rect` plus the constraint set that makes them a rigid,
@@ -286,11 +287,11 @@ export function explodeSelected(doc: CADDocument): ExplodeOutcome {
     // Refusing in silence is the bug this shares with fillet, chamfer and
     // extend: the command runs, the drawing does not change, and nothing says
     // why. AutoCAD answers the same way ("1 was not able to be exploded").
-    if (fontMissing) return { exploded: 0, why: "Load the font before exploding this text." };
-    if (selected.length === 0) return { exploded: 0, why: "Select something to explode." };
+    if (fontMissing) return { exploded: 0, why: t("toolMsgs.explodeFont") };
+    if (selected.length === 0) return { exploded: 0, why: t("toolMsgs.explodeSelect") };
     return {
       exploded: 0,
-      why: "Nothing here can be exploded — lines, circles and arcs are already single objects.",
+      why: t("toolMsgs.explodeNothing"),
     };
   }
   // Order is load-bearing, and getting it wrong makes `repoint` silently inert.

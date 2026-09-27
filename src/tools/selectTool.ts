@@ -354,7 +354,7 @@ export class SelectTool implements Tool {
       this.dragDimId = hitLabelDim.id;
       this.dragStartWorld = e.worldRaw;
       this.mode = "maybeDragDimLabel";
-      ctx.setHint("Drag to move the label · drag the dimension line to move the dimension");
+      ctx.setHint(t("toolMsgs.dimLabelDrag"));
       return;
     }
 
@@ -380,7 +380,7 @@ export class SelectTool implements Tool {
       this.dragDimId = hitDim.id;
       this.dragStartWorld = e.worldRaw;
       this.mode = "maybeDragDimLine";
-      ctx.setHint("Drag to move the dimension · drag the label to move it alone");
+      ctx.setHint(t("toolMsgs.dimLineDrag"));
       return;
     }
 
@@ -487,7 +487,7 @@ export class SelectTool implements Tool {
       dist(e.screen, this.downScreen) > DRAG_THRESHOLD_PX
     ) {
       if (ctx.currentDof() <= 0) {
-        ctx.notify("Fully constrained — edit a dimension or remove a constraint to move this");
+        ctx.notify(t("appMsgs.cantMoveFullyConstrained"));
         this.mode = "idle";
         return;
       }
@@ -499,7 +499,7 @@ export class SelectTool implements Tool {
       dist(e.screen, this.downScreen) > DRAG_THRESHOLD_PX
     ) {
       if (ctx.currentDof() <= 0) {
-        ctx.notify("Fully constrained — edit a dimension or remove a constraint to move this");
+        ctx.notify(t("appMsgs.cantMoveFullyConstrained"));
         this.mode = "idle";
         return;
       }
@@ -659,11 +659,11 @@ export class SelectTool implements Tool {
         this.dropSnap = e.snap;
         ctx.setHint(
           this.dropSnap
-            ? `Snapped to ${this.dropSnap.kind} · hold Ctrl to disable snapping`
+            ? t("toolMsgs.snappedTo", { kind: t(`snapKinds.${this.dropSnap.kind}`) })
             : this.alignmentGuides.length > 0
-              ? "Aligned · hold Ctrl to disable snapping"
+              ? t("toolMsgs.aligned")
               : e.ctrlKey
-                ? "Snapping disabled"
+                ? t("toolMsgs.snappingOff")
                 : null,
         );
         const pins: PinMap = new Map([[pointRefKey(this.dragPoint), targetPos]]);
@@ -721,11 +721,11 @@ export class SelectTool implements Tool {
         // of the drag, the hint line says how to break free.
         ctx.setHint(
           this.dragSnapTarget
-            ? `Snapped to ${this.dragSnapTarget.kind} · hold Ctrl to disable snapping`
+            ? t("toolMsgs.snappedTo", { kind: t(`snapKinds.${this.dragSnapTarget.kind}`) })
             : this.alignmentGuides.length > 0
-              ? "Aligned · hold Ctrl to disable snapping"
+              ? t("toolMsgs.aligned")
               : e.ctrlKey
-                ? "Snapping disabled"
+                ? t("toolMsgs.snappingOff")
                 : null,
         );
         if (d.x !== 0 || d.y !== 0) {
@@ -792,9 +792,9 @@ export class SelectTool implements Tool {
       }
       ctx.setHint(
         this.alignmentGuides.length > 0
-          ? "Aligned · hold Ctrl to disable snapping"
+          ? t("toolMsgs.aligned")
           : e.ctrlKey
-            ? "Snapping disabled"
+            ? t("toolMsgs.snappingOff")
             : null,
       );
 
@@ -839,7 +839,7 @@ export class SelectTool implements Tool {
         // at one notice per drag: it is the same fact every pointer move.
         const { uniformOnly } = applyScale(unfixedSelected, cx, cy, sx, sy);
         if (uniformOnly > 0 && !this.scaleWarned) {
-          ctx.notify("Circles, arcs and text scale uniformly — stretch not applied to them");
+          ctx.notify(t("toolMsgs.scaleUniform"));
           this.scaleWarned = true;
         }
       }
@@ -884,7 +884,7 @@ export class SelectTool implements Tool {
       if (ctx.doc.editingBlock !== null) {
         ctx.pushHistory();
         exitBlockEdit(ctx.doc);
-        ctx.notify(editBlockStatus(ctx.doc) ?? "Finished editing the block");
+        ctx.notify(editBlockStatus(ctx.doc) ?? t("appMsgs.finishedBlock"));
         ctx.solve();
       }
       return;
@@ -1047,7 +1047,7 @@ export class SelectTool implements Tool {
     if (HINTED_MODES.has(this.mode)) ctx.setHint(null);
 
     if (this.mode === "dragEntity" && this.dragResisted) {
-      ctx.notify("Constraints resisted the move — double-click selects connected geometry");
+      ctx.notify(t("appMsgs.constraintsResisted"));
     }
 
     this.mode = "idle";
@@ -1180,12 +1180,16 @@ export class SelectTool implements Tool {
     const rankIncrease = rankWith - rankWithout;
     if (rankIncrease === 0) return; // already held there; nothing to add
     if (rankIncrease > variables - rankWithout) {
-      ctx.notify("Points touch but aren't joined — that would over-constrain the sketch.");
+      ctx.notify(t("toolMsgs.pointsTouch"));
       return;
     }
 
     for (const c of constraints) ctx.doc.addConstraint(c);
-    ctx.notify(constraints.length === 1 ? "Joined" : `Joined (${constraints.length} constraints)`);
+    ctx.notify(
+      constraints.length === 1
+        ? t("toolMsgs.joined")
+        : t("toolMsgs.joinedN", { n: constraints.length }),
+    );
     ctx.solve();
   }
 

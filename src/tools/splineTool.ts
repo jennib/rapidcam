@@ -33,20 +33,21 @@
  * without moving anything.
  */
 
-import { type Vec2, dist, distSq } from "../core/vec2";
-import { parseLength } from "../core/units";
-import { PolyBezierEntity, type SnapPoint } from "../model/entities";
-import { bezierNode, nodeKey, type BezierNode } from "../model/polyBezier";
-import { fitHandles } from "../model/splineFit";
-import type { PreviewShape } from "../view/overlay";
-import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
-import { ICONS } from "./icons";
-import { autoJoin } from "./lineTool";
 import {
+  type AlignmentGuide,
   extractAlignmentTargets,
   resolvePointAlignment,
-  type AlignmentGuide,
 } from "../core/alignmentGuides";
+import { parseLength } from "../core/units";
+import { dist, distSq, type Vec2 } from "../core/vec2";
+import { t } from "../i18n";
+import { PolyBezierEntity, type SnapPoint } from "../model/entities";
+import { type BezierNode, bezierNode, nodeKey } from "../model/polyBezier";
+import { fitHandles } from "../model/splineFit";
+import type { PreviewShape } from "../view/overlay";
+import { ICONS } from "./icons";
+import { autoJoin } from "./lineTool";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 /** Middle of what is on screen — the Point tool's anchor, same idiom. */
 function centreOfView(ctx: ToolContext): Vec2 {
@@ -70,8 +71,19 @@ export class SplineTool implements Tool {
 
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
-    const targets = extractAlignmentTargets(ctx.doc, undefined, this.points.length > 0 ? this.points : undefined);
-    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const targets = extractAlignmentTargets(
+      ctx.doc,
+      undefined,
+      this.points.length > 0 ? this.points : undefined,
+    );
+    const aligned = resolvePointAlignment(
+      e.worldRaw,
+      e.world,
+      e.snap,
+      targets,
+      ctx.view,
+      e.ctrlKey,
+    );
     const pos = aligned.pos;
 
     const typed = this.typedX !== null || this.typedY !== null;
@@ -92,8 +104,19 @@ export class SplineTool implements Tool {
   }
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
-    const targets = extractAlignmentTargets(ctx.doc, undefined, this.points.length > 0 ? this.points : undefined);
-    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const targets = extractAlignmentTargets(
+      ctx.doc,
+      undefined,
+      this.points.length > 0 ? this.points : undefined,
+    );
+    const aligned = resolvePointAlignment(
+      e.worldRaw,
+      e.world,
+      e.snap,
+      targets,
+      ctx.view,
+      e.ctrlKey,
+    );
     this.alignmentGuides = aligned.guides;
     this.cursor = aligned.pos;
     ctx.requestRender();
@@ -190,11 +213,7 @@ export class SplineTool implements Tool {
     this.typedX = null;
     this.typedY = null;
     const at = this.points[this.points.length - 1] ?? centreOfView(ctx);
-    ctx.setHint(
-      this.points.length === 0
-        ? "Click the points the curve must pass through, or type an exact X/Y"
-        : "Click the next point · Enter finishes · click the first point to close",
-    );
+    ctx.setHint(this.points.length === 0 ? t("toolMsgs.splineFirst") : t("toolMsgs.splineNext"));
     ctx.openTypeToDraw(
       at,
       [

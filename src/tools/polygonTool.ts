@@ -3,18 +3,19 @@
  * [ / ] keys change the number of sides (min 3, max 64).
  */
 
-import { type Vec2, dist, sub, angle as vecAngle } from "../core/vec2";
-import { PolylineEntity } from "../model/entities";
-import { regularPolygonPoints } from "../core/geom";
-import { parseLength } from "../core/units";
-import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
-import { ICONS } from "./icons";
-import { isDragRelease } from "./dragDraw";
 import {
+  type AlignmentGuide,
   extractAlignmentTargets,
   resolvePointAlignment,
-  type AlignmentGuide,
 } from "../core/alignmentGuides";
+import { regularPolygonPoints } from "../core/geom";
+import { parseLength } from "../core/units";
+import { dist, sub, type Vec2, angle as vecAngle } from "../core/vec2";
+import { t } from "../i18n";
+import { PolylineEntity } from "../model/entities";
+import { isDragRelease } from "./dragDraw";
+import { ICONS } from "./icons";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 type Phase = "center" | "radius";
 
@@ -37,7 +38,14 @@ export class PolygonTool implements Tool {
 
     if (this.phase === "center") {
       const targets = extractAlignmentTargets(ctx.doc);
-      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const aligned = resolvePointAlignment(
+        e.worldRaw,
+        e.world,
+        e.snap,
+        targets,
+        ctx.view,
+        e.ctrlKey,
+      );
       this.center = aligned.pos;
       this.anchorScreen = e.screen;
       this.alignmentGuides = [];
@@ -45,7 +53,7 @@ export class PolygonTool implements Tool {
       ctx.openTypeToDraw(
         aligned.pos,
         [
-          { placeholder: "Sides", initial: this.sides.toString() },
+          { placeholder: t("toolMsgs.sides"), initial: this.sides.toString() },
           { placeholder: `Ø (${ctx.doc.displayUnit})` },
         ],
         {
@@ -64,13 +72,20 @@ export class PolygonTool implements Tool {
       ctx.closeTypeToDraw();
       const extra = this.center ? [this.center] : undefined;
       const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
-      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const aligned = resolvePointAlignment(
+        e.worldRaw,
+        e.world,
+        e.snap,
+        targets,
+        ctx.view,
+        e.ctrlKey,
+      );
       const pos = aligned.pos;
       const r = dist(this.center!, pos);
       if (r < 1e-6) {
         // Snapping can pull the second point onto the first. Refusing silently
         // reads as "my drag did nothing" — say why (see ToolContext.notify).
-        ctx.notify("Radius snapped to zero — zoom in or toggle snap.");
+        ctx.notify(t("toolMsgs.radiusZero"));
         return;
       }
       this.commit(r, vecAngle(sub(pos, this.center!)), ctx);
@@ -86,7 +101,14 @@ export class PolygonTool implements Tool {
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
     const extra = this.center ? [this.center] : undefined;
     const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
-    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const aligned = resolvePointAlignment(
+      e.worldRaw,
+      e.world,
+      e.snap,
+      targets,
+      ctx.view,
+      e.ctrlKey,
+    );
     this.alignmentGuides = aligned.guides;
     this.cursor = aligned.pos;
     ctx.requestRender();

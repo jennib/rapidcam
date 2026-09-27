@@ -21,6 +21,8 @@
  * endpoints, which is the only way to flip a direction that IS the endpoint
  * order.
  */
+
+import { t } from "../i18n";
 import type { CADDocument } from "../model/document";
 import {
   ArcEntity,
@@ -76,7 +78,7 @@ function reverseEntity(e: Entity): void {
 export function reverseSelected(doc: CADDocument): ReverseOutcome {
   const targets = doc.selected.filter(isReversibleEntity);
   if (targets.length === 0) {
-    return { reversed: 0, why: "Select a line, arc, curve or polyline to reverse." };
+    return { reversed: 0, why: t("toolMsgs.reverseSelect") };
   }
   for (const e of targets) reverseEntity(e);
   return { reversed: targets.length, why: null };
