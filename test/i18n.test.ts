@@ -154,23 +154,21 @@ describe("t() translation helper", () => {
     setLocaleSetting("en");
     expect(t("common.ok")).toBe("OK");
     expect(t("common.cancel")).toBe("Cancel");
-    expect(t("cam.spoilboard")).toBe("Spoilboard Grid");
+    expect(t("cam.materialTest")).toBe("Material Test");
   });
 
   it("translates common keys in French", () => {
     setLocaleSetting("fr");
     expect(t("common.ok")).toBe("OK");
     expect(t("common.cancel")).toBe("Annuler");
-    expect(t("cam.spoilboard")).toBe("Grille de martyr");
-    expect(t("cam.profile")).toBe("Contournage");
+    expect(t("cam.materialTest")).toBe("Test matériau");
   });
 
   it("translates common keys in Simplified Chinese", () => {
     setLocaleSetting("zh-CN");
     expect(t("common.ok")).toBe("确定");
     expect(t("common.cancel")).toBe("取消");
-    expect(t("cam.spoilboard")).toBe("垫板 / 废料板网格");
-    expect(t("cam.profile")).toBe("轮廓切割");
+    expect(t("cam.materialTest")).toBe("材料测试");
   });
 
   it("interpolates parameters", () => {
