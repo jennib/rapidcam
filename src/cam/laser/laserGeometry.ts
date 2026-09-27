@@ -34,6 +34,7 @@ import type { CAMOperation } from "../types";
 import { DEFAULTS } from "../types";
 import { offsetPolygon, signedArea } from "../offset";
 import { chainOpenCurvesIntoLoops } from "../loops";
+import { perforateRuns } from "./laserPerforate";
 import { rasterRows, rasterRowsWithIslands } from "../pocket";
 import { groupContoursIntoRegions } from "../vcarve";
 import { orderOpenChains } from "../traverseOptimize";
@@ -192,6 +193,33 @@ export function kerfPaths(verts: Vec2[], op: CAMOperation, kerfCompensated: bool
 }
 
 /**
+ * Push one closed ring, splitting it into perforated beam-ON runs (open
+ * polylines, so the generator/preview naturally travel beam-off through each
+ * gap) when the op asks for perforation, or as a single closed loop otherwise.
+ */
+function pushClosedRing(items: LaserItem[], ring: Vec2[], op: CAMOperation): void {
+  if (op.type !== "profile" || !op.perforate?.enabled) {
+    items.push({ kind: "poly", pts: ring, closed: true });
+    return;
+  }
+  const runs = perforateRuns(ring, op.perforate);
+  if (runs === null) {
+    items.push({ kind: "poly", pts: ring, closed: true }); // gapWidth <= 0, no-op
+    return;
+  }
+  if (runs.length === 0) {
+    items.push({
+      kind: "note",
+      text:
+        `a perforated profile vanished — ${op.perforate.count} gap(s) of ${op.perforate.gapWidth}mm ` +
+        `consume the whole cut — skipped`,
+    });
+    return;
+  }
+  for (const run of runs) items.push({ kind: "poly", pts: run, closed: false });
+}
+
+/**
  * Push the kerf-compensated ring(s) of a closed profile contour.
  */
 export function pushClosedProfile(
@@ -208,7 +236,7 @@ export function pushClosedProfile(
     });
     return;
   }
-  for (const p of paths) items.push({ kind: "poly", pts: p, closed: true });
+  for (const p of paths) pushClosedRing(items, p, op);
 }
 
 export interface LaserOpItemOptions {
@@ -308,8 +336,16 @@ export function laserOpItems(
     }
     if (ent instanceof CircleEntity) {
       const r = profile ? profileCircleRadius(ent.radius, op, kerfCompensated) : ent.radius;
-      if (r > 0) items.push({ kind: "circle", cx: ent.center.x, cy: ent.center.y, r });
-      else
+      if (r > 0) {
+        // A perforated circle needs its gaps, so it can't stay the cheap "circle"
+        // primitive (one G2 sweep) — sample it to a ring first, same as any other
+        // perforated profile.
+        if (profile && op.perforate?.enabled) {
+          pushClosedRing(items, circlePolyline(ent.center.x, ent.center.y, r), op);
+        } else {
+          items.push({ kind: "circle", cx: ent.center.x, cy: ent.center.y, r });
+        }
+      } else
         items.push({
           kind: "note",
           text: `circle (${ent.id}) vanished under inside kerf ${op.kerfWidth}mm (radius ≤ 0) — skipped`,

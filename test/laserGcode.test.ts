@@ -347,3 +347,88 @@ test("fill without overscan emits no beam-off S0 modulation", () => {
   expect(g).toMatch(/^G1 /m); // guard: the fill really produced scan runs
   expect(g).not.toMatch(/ S0$/m);
 });
+
+// 15) Perforated cuts ----------------------------------------------------------
+test("perforated profile splits into one beam-off travel per gap", () => {
+  const doc = laserDoc();
+  doc.entities.push(new RectEntity({ x: 0, y: 0 }, { x: 20, y: 20 }, "R1")); // perimeter 80
+  const op = baseOp({
+    type: "profile",
+    side: "outside",
+    entityIds: ["R1"],
+    perforate: { enabled: true, count: 2, gapWidth: 5 },
+  });
+
+  const g = generateLaserGCode([op], doc);
+  // 2 gaps → 2 separately-approached cutting runs, each starting with its own
+  // travel — a plain (non-perforated) profile emits exactly one.
+  const travels = g.split("\n").filter((l) => l.startsWith("G0 X"));
+  expect(travels.length).toBe(2);
+});
+
+test("a plain (non-perforated) profile emits a single unbroken lap", () => {
+  const doc = laserDoc();
+  doc.entities.push(new RectEntity({ x: 0, y: 0 }, { x: 20, y: 20 }, "R1"));
+  const op = baseOp({ type: "profile", side: "outside", entityIds: ["R1"] });
+
+  const g = generateLaserGCode([op], doc);
+  const travels = g.split("\n").filter((l) => l.startsWith("G0 X"));
+  expect(travels.length).toBe(1);
+});
+
+test("perforated circle traces as sampled runs, not one continuous arc", () => {
+  const doc = laserDoc();
+  doc.entities.push(new CircleEntity({ x: 50, y: 50 }, 10, "C1"));
+  const op = baseOp({
+    type: "profile",
+    side: "outside",
+    entityIds: ["C1"],
+    perforate: { enabled: true, count: 3, gapWidth: 2 },
+  });
+
+  const g = generateLaserGCode([op], doc);
+  expect(g).not.toMatch(/^G2 /m); // no full-circle sweep
+  const travels = g.split("\n").filter((l) => l.startsWith("G0 X"));
+  expect(travels.length).toBe(3); // one approach per gap
+});
+
+test("gaps that consume the whole perimeter emit a note, not a phantom cut", () => {
+  const doc = laserDoc();
+  doc.entities.push(new RectEntity({ x: 0, y: 0 }, { x: 20, y: 20 }, "R1")); // perimeter 80
+  const op = baseOp({
+    type: "profile",
+    side: "outside",
+    entityIds: ["R1"],
+    perforate: { enabled: true, count: 1, gapWidth: 100 },
+  });
+
+  const g = generateLaserGCode([op], doc);
+  expect(g).toContain("perforated profile vanished");
+  expect(g).not.toMatch(/^G[0-3] X/m);
+});
+
+test("perforate settings round-trip through serialize/apply", () => {
+  const doc = laserDoc();
+  doc.entities.push(new RectEntity({ x: 0, y: 0 }, { x: 20, y: 20 }, "R1"));
+  doc.operations.push(
+    baseOp({
+      type: "profile",
+      side: "outside",
+      entityIds: ["R1"],
+      perforate: { enabled: true, strategy: "spacing", count: 4, spacing: 20, gapWidth: 3 },
+    }),
+  );
+
+  const file = JSON.parse(JSON.stringify(serializeDoc(doc, "Perforated cut")));
+  const loaded = new CADDocument({ width: 200, height: 100 });
+  applyFile(loaded, file);
+
+  const cut = loaded.operations.find((o) => o.type === "profile")!;
+  expect(cut.perforate).toEqual({
+    enabled: true,
+    strategy: "spacing",
+    count: 4,
+    spacing: 20,
+    gapWidth: 3,
+  });
+});

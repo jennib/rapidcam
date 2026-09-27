@@ -117,6 +117,27 @@ export interface TabDef {
 }
 
 /**
+ * Laser profile (cut) only: leave short beam-off gaps along the cut instead of
+ * severing it continuously — dashed/perforated lines for a tear-away sheet, or
+ * small uncut bridges holding a freed piece in place until it's snapped out.
+ *
+ * The same idea as {@link TabDef} — evenly-spaced or per-spacing regions around
+ * a closed path — but a beam has no Z to lift over a bridge the way a mill tool
+ * does, so the region is simply never cut. That also means it needs none of
+ * `TabDef.width`'s cutter-radius correction: a beam has no radius to sweep into
+ * the gap, so the `gapWidth` asked for is the gap (and the bridge) actually
+ * left, unlike a mill tab's `width` (see {@link ../cam/tabs.standingTabWidth}).
+ */
+export interface PerforateDef {
+  enabled: boolean;
+  /** Same meaning as {@link TabDef.strategy}. */
+  strategy?: "count" | "spacing";
+  count: number; // gaps distributed evenly around the path ("count" strategy)
+  spacing?: number; // mm between gaps along the perimeter ("spacing" strategy)
+  gapWidth: number; // mm — arc-length of each beam-off gap
+}
+
+/**
  * A parametric reference to one enclosed region (pocket face), resolved against
  * live geometry at toolpath time so it survives constraint-driven reflow.
  *
@@ -405,6 +426,12 @@ export interface CAMOperation {
    * line (no compensation). Engrave ignores it (always centreline).
    */
   kerfWidth?: number;
+  /**
+   * Laser profile (cut) only: perforate the cut with short beam-off gaps
+   * instead of severing it continuously. See {@link PerforateDef}. Absent/
+   * disabled = an ordinary continuous cut.
+   */
+  perforate?: PerforateDef;
   /**
    * Laser engrave only: fill the interior of closed shapes with parallel scan
    * lines (area/solid engraving) in addition to outlining them, instead of
