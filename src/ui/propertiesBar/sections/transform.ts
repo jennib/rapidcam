@@ -32,10 +32,11 @@ import {
   applyScale,
   selectionBounds,
 } from "../../../core/transform";
+import { t } from "../../../i18n";
 import { type CADDocument, type GroupDef, resolveOrigin } from "../../../model/document";
 import type { Bounds, Entity } from "../../../model/entities";
-import { type LengthCodec, lengthCodec } from "../lengthCodec";
 import { STATE_ICONS } from "../../stateIcons";
+import { type LengthCodec, lengthCodec } from "../lengthCodec";
 
 /** What the Transform sections need from the panel around them. */
 export interface TransformHost {
@@ -90,7 +91,7 @@ export class TransformSections {
     const toggle = document.createElement("div");
     toggle.className = "props-transform-toggle";
     const label = document.createElement("span");
-    label.textContent = "TRANSFORM";
+    label.textContent = t("properties.transform");
     const chevron = document.createElement("span");
     chevron.className = "props-transform-chevron";
     chevron.textContent = this.collapsed ? "›" : "⌄";
@@ -123,7 +124,7 @@ export class TransformSections {
   // --- bounding box ----------------------------------------------------------
 
   private position(parent: HTMLElement, x: number, y: number, w: number, h: number): void {
-    const sec = this.host.createSection("BOUNDING BOX");
+    const sec = this.host.createSection(t("properties.boundingBox"));
 
     const rowSize = document.createElement("div");
     rowSize.className = "props-row";
@@ -183,7 +184,7 @@ export class TransformSections {
   // --- scale -----------------------------------------------------------------
 
   private scale(parent: HTMLElement, w: number, h: number, minX: number, minY: number): void {
-    const sec = this.host.createSection("SCALE");
+    const sec = this.host.createSection(t("properties.scale"));
     const row = document.createElement("div");
     row.className = "props-row";
 
@@ -193,7 +194,7 @@ export class TransformSections {
     const btnLock = document.createElement("button");
     btnLock.className = this.scaleLocked ? "btn active" : "btn";
     btnLock.innerHTML = this.scaleLocked ? STATE_ICONS.lock : STATE_ICONS.unlock;
-    btnLock.title = "Toggle aspect ratio lock";
+    btnLock.title = t("properties.aspectRatioLock");
     const lblH = document.createElement("span");
     lblH.textContent = "H";
     const fH = this.lengthField(h, { percentOf: h });
@@ -225,7 +226,7 @@ export class TransformSections {
 
     const btnApply = document.createElement("button");
     btnApply.className = "btn";
-    btnApply.textContent = "Apply Scale";
+    btnApply.textContent = t("properties.applyScale");
     btnApply.addEventListener("click", () => {
       const newW = fW.readMM();
       const newH = fH.readMM();
@@ -242,7 +243,7 @@ export class TransformSections {
   // --- rotate ----------------------------------------------------------------
 
   private rotate(parent: HTMLElement, cx: number, cy: number): void {
-    const sec = this.host.createSection("ROTATE");
+    const sec = this.host.createSection(t("properties.rotate"));
     const row = document.createElement("div");
     row.className = "props-row";
 
@@ -274,7 +275,7 @@ export class TransformSections {
 
     const btnApply = document.createElement("button");
     btnApply.className = "btn";
-    btnApply.textContent = "Apply Rotation";
+    btnApply.textContent = t("properties.applyRotation");
     btnApply.addEventListener("click", () => {
       const angle = (parseFloat(inA.value) * Math.PI) / 180;
       if (Number.isNaN(angle) || angle === 0) return;
@@ -299,7 +300,7 @@ export class TransformSections {
   // --- flip ------------------------------------------------------------------
 
   private flip(parent: HTMLElement, cx: number, cy: number): void {
-    const sec = this.host.createSection("FLIP");
+    const sec = this.host.createSection(t("properties.flip"));
     const row = document.createElement("div");
     row.className = "props-row";
 
@@ -309,7 +310,7 @@ export class TransformSections {
     const btnH = document.createElement("button");
     btnH.className = "btn";
     btnH.style.flex = "1";
-    btnH.textContent = "Flip H";
+    btnH.textContent = t("properties.flipH");
     btnH.addEventListener("click", () => {
       this.host.pushHistory();
       applyFlipH(this.host.doc.selected, cx);
@@ -320,7 +321,7 @@ export class TransformSections {
     const btnV = document.createElement("button");
     btnV.className = "btn";
     btnV.style.flex = "1";
-    btnV.textContent = "Flip V";
+    btnV.textContent = t("properties.flipV");
     btnV.addEventListener("click", () => {
       this.host.pushHistory();
       applyFlipV(this.host.doc.selected, cy);
@@ -336,7 +337,7 @@ export class TransformSections {
   // --- align -----------------------------------------------------------------
 
   private align(parent: HTMLElement): void {
-    const sec = this.host.createSection("ALIGN");
+    const sec = this.host.createSection(t("properties.align"));
     const row = document.createElement("div");
     row.className = "props-row props-align-row";
 
@@ -364,7 +365,7 @@ export class TransformSections {
       const b = document.createElement("button");
       b.className = "btn";
       b.textContent = text;
-      b.title = `Align ${m}`;
+      b.title = t(`properties.alignTip_${m}`);
       b.addEventListener("click", () => align(m));
       return b;
     };
@@ -394,8 +395,8 @@ export class TransformSections {
         centerInBtn.className = "btn";
         centerInBtn.style.marginTop = "4px";
         centerInBtn.style.width = "100%";
-        centerInBtn.textContent = "⊙ Center inner in outer";
-        centerInBtn.title = "Move the smaller group so it is centred within the larger group";
+        centerInBtn.textContent = t("properties.centerInOuter");
+        centerInBtn.title = t("properties.centerInOuterTip");
         centerInBtn.addEventListener("click", () => {
           const area0 = (b0.max.x - b0.min.x) * (b0.max.y - b0.min.y);
           const area1 = (b1.max.x - b1.min.x) * (b1.max.y - b1.min.y);
@@ -438,12 +439,12 @@ export class TransformSections {
    * rediscover this.
    */
   private fitToCanvas(parent: HTMLElement): void {
-    const sec = this.host.createSection("FIT TO CANVAS");
+    const sec = this.host.createSection(t("properties.fitToCanvas"));
     const row = document.createElement("div");
     row.className = "props-row";
 
     const lblM = document.createElement("span");
-    lblM.textContent = "Margin";
+    lblM.textContent = t("properties.margin");
     // Shown in the document's unit. The label used to be a hardcoded "mm" next
     // to a raw parseFloat, so an inch document asked for a margin in
     // millimetres in the middle of a panel quoting inches everywhere else.
@@ -458,7 +459,7 @@ export class TransformSections {
     const btnFit = document.createElement("button");
     btnFit.className = "btn";
     btnFit.style.flex = "1";
-    btnFit.textContent = "Fit & Center";
+    btnFit.textContent = t("properties.fitAndCenter");
     btnFit.addEventListener("click", () => {
       const margin = fM.readMM() ?? fitMarginMM(this.host.doc.displayUnit);
       const bounds = selectionBounds(this.host.doc.selected);
@@ -490,7 +491,7 @@ export class TransformSections {
     const btnCenter = document.createElement("button");
     btnCenter.className = "btn";
     btnCenter.style.flex = "1";
-    btnCenter.textContent = "Center";
+    btnCenter.textContent = t("properties.center");
     btnCenter.addEventListener("click", () => {
       const bounds = selectionBounds(this.host.doc.selected);
       if (!bounds) return;

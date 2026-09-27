@@ -14,8 +14,10 @@
  * makes that a compile error instead, which is the whole reason to have one
  * table rather than two.
  */
-import { DEGREE_DIMENSION_TYPES, type Dimension, type DimensionType } from "../model/dimensions";
+
 import { formatAngle, formatLengthWithUnit } from "../core/units";
+import { t } from "../i18n";
+import { DEGREE_DIMENSION_TYPES, type Dimension, type DimensionType } from "../model/dimensions";
 
 export const DIM_LABELS: Record<DimensionType, string> = {
   distance: "Distance",
@@ -42,8 +44,19 @@ export const DIM_LABELS: Record<DimensionType, string> = {
  * converts radians to degrees, and these two are stored in degrees already, so
  * routing them through it would report 45° as 2578°.
  */
+/**
+ * A dimension type's name in the reader's language. `DIM_LABELS` stays the
+ * English table (and the type-level guarantee every type has a name); the
+ * i18n test pins `dimensionTypes` in the English dictionary to it.
+ */
+export function dimLabel(type: DimensionType): string {
+  const key = `dimensionTypes.${type}`;
+  const s = t(key);
+  return s === key ? (DIM_LABELS[type] ?? type) : s;
+}
+
 export function describeDimension(dim: Dimension, unit: "mm" | "in" = "mm"): string {
-  const label = DIM_LABELS[dim.type] ?? dim.type;
+  const label = dimLabel(dim.type);
   if (DEGREE_DIMENSION_TYPES.includes(dim.type)) return `${label} ${dim.value.toFixed(2)}°`;
   const value =
     dim.type === "angle" ? formatAngle(dim.value) : formatLengthWithUnit(dim.value, unit);

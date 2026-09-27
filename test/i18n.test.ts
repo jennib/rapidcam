@@ -92,10 +92,7 @@ describe("i18n dictionaries parity", () => {
     ) {
       for (const [key, enVal] of Object.entries(enObj)) {
         const fullKey = prefix ? `${prefix}.${key}` : key;
-        expect(
-          targetObj,
-          `French dictionary missing key: ${fullKey}`,
-        ).toHaveProperty(key);
+        expect(targetObj, `French dictionary missing key: ${fullKey}`).toHaveProperty(key);
 
         const targetVal = targetObj[key];
         if (typeof enVal === "object" && enVal !== null) {
@@ -112,10 +109,7 @@ describe("i18n dictionaries parity", () => {
       }
     }
 
-    verifyKeys(
-      en as unknown as Record<string, unknown>,
-      fr as unknown as Record<string, unknown>,
-    );
+    verifyKeys(en as unknown as Record<string, unknown>, fr as unknown as Record<string, unknown>);
   });
 
   it("ensures Chinese dictionary contains all English keys with non-empty strings", () => {
@@ -130,10 +124,7 @@ describe("i18n dictionaries parity", () => {
         if (key === "one" && "other" in enObj) {
           if (!(key in targetObj)) continue;
         }
-        expect(
-          targetObj,
-          `Chinese dictionary missing key: ${fullKey}`,
-        ).toHaveProperty(key);
+        expect(targetObj, `Chinese dictionary missing key: ${fullKey}`).toHaveProperty(key);
 
         const targetVal = targetObj[key];
         if (typeof enVal === "object" && enVal !== null) {
@@ -150,10 +141,7 @@ describe("i18n dictionaries parity", () => {
       }
     }
 
-    verifyKeys(
-      en as unknown as Record<string, unknown>,
-      zh as unknown as Record<string, unknown>,
-    );
+    verifyKeys(en as unknown as Record<string, unknown>, zh as unknown as Record<string, unknown>);
   });
 });
 
@@ -457,7 +445,13 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     const doc = new CADDocument({ width: 200, height: 200 }, "mm");
     const cbHost = document.createElement("div");
     const abHost = document.createElement("div");
-    new ConstraintBar(cbHost, doc, () => null, () => {}, () => {});
+    new ConstraintBar(
+      cbHost,
+      doc,
+      () => null,
+      () => {},
+      () => {},
+    );
     new AlignBar(abHost, doc, () => {});
 
     const cbLabel = cbHost.querySelector(".cb-label") as HTMLElement;
@@ -494,15 +488,34 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     const vbHost = document.createElement("div");
     const lbHost = document.createElement("div");
 
-    new SettingsBar(sbHost, doc, () => {}, () => {});
-    new PropertiesBar(pbHost, doc, () => {}, () => {}, () => {}, () => true);
-    new VariablesBar(vbHost, doc, () => {}, () => {});
+    new SettingsBar(
+      sbHost,
+      doc,
+      () => {},
+      () => {},
+    );
+    new PropertiesBar(
+      pbHost,
+      doc,
+      () => {},
+      () => {},
+      () => {},
+      () => true,
+    );
+    new VariablesBar(
+      vbHost,
+      doc,
+      () => {},
+      () => {},
+    );
     new LayersBar(lbHost, doc, () => {});
 
     // English checks
     expect(sbHost.querySelector(".settings-title")?.textContent).toBe("Project Settings");
     expect(pbHost.querySelector(".props-title")?.textContent).toBe("Properties");
-    expect(pbHost.querySelector(".props-empty")?.textContent).toContain("Select an object to edit its properties.");
+    expect(pbHost.querySelector(".props-empty")?.textContent).toContain(
+      "Select an object to edit its properties.",
+    );
     expect(vbHost.querySelector(".vars-title")?.textContent).toBe("Variables");
     expect(vbHost.querySelector("button.btn")?.textContent).toBe("+ Add variable");
     expect(lbHost.querySelector(".layers-title")?.textContent).toBe("Layers");
@@ -512,7 +525,9 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     setLocaleSetting("fr");
     expect(sbHost.querySelector(".settings-title")?.textContent).toBe("Paramètres du projet");
     expect(pbHost.querySelector(".props-title")?.textContent).toBe("Propriétés");
-    expect(pbHost.querySelector(".props-empty")?.textContent).toContain("Sélectionnez un objet pour modifier ses propriétés.");
+    expect(pbHost.querySelector(".props-empty")?.textContent).toContain(
+      "Sélectionnez un objet pour modifier ses propriétés.",
+    );
     expect(vbHost.querySelector(".vars-title")?.textContent).toBe("Variables");
     expect(vbHost.querySelector("button.btn")?.textContent).toBe("+ Ajouter une variable");
     expect(lbHost.querySelector(".layers-title")?.textContent).toBe("Calques");
@@ -522,7 +537,9 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     setLocaleSetting("zh-CN");
     expect(sbHost.querySelector(".settings-title")?.textContent).toBe("项目设置");
     expect(pbHost.querySelector(".props-title")?.textContent).toBe("属性");
-    expect(pbHost.querySelector(".props-empty")?.textContent).toContain("请选择一个对象以编辑其属性。");
+    expect(pbHost.querySelector(".props-empty")?.textContent).toContain(
+      "请选择一个对象以编辑其属性。",
+    );
     expect(vbHost.querySelector(".vars-title")?.textContent).toBe("变量");
     expect(vbHost.querySelector("button.btn")?.textContent).toBe("+ 添加变量");
     expect(lbHost.querySelector(".layers-title")?.textContent).toBe("图层");
@@ -807,7 +824,9 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     expect(backdrop).not.toBeNull();
     const titleEl = backdrop.querySelector("h3") as HTMLElement;
     expect(titleEl.textContent).toBe("New Project");
-    expect(backdrop.textContent).toContain("Warning · Creating a new project discards the current drawing.");
+    expect(backdrop.textContent).toContain(
+      "Warning · Creating a new project discards the current drawing.",
+    );
     expect(backdrop.textContent).toContain("Project name");
     expect(backdrop.textContent).toContain("Stock");
     expect(backdrop.textContent).toContain("Machine type");
@@ -816,7 +835,9 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     // Change to French reactively
     setLocaleSetting("fr");
     expect(titleEl.textContent).toBe("Nouveau projet");
-    expect(backdrop.textContent).toContain("Avertissement · La création d'un nouveau projet efface le dessin actuel.");
+    expect(backdrop.textContent).toContain(
+      "Avertissement · La création d'un nouveau projet efface le dessin actuel.",
+    );
     expect(backdrop.textContent).toContain("Nom du projet");
     expect(backdrop.textContent).toContain("Brut");
     expect(backdrop.textContent).toContain("Type de machine");
@@ -857,7 +878,9 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     // Change to French reactively
     setLocaleSetting("fr");
     expect(banner.getAttribute("aria-label")).toBe("Consentement analytique");
-    expect(banner.textContent).toContain("RapidCAM peut envoyer des données d'utilisation anonymes");
+    expect(banner.textContent).toContain(
+      "RapidCAM peut envoyer des données d'utilisation anonymes",
+    );
     expect(banner.textContent).toContain("Autoriser l'analytique");
     expect(banner.textContent).toContain("Non merci");
 
@@ -886,7 +909,9 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     // Switch to French reactively
     setLocaleSetting("fr");
     expect(title.textContent).toBe("Confidentialité et analytique");
-    expect(backdrop.textContent).toContain("Analytique d'utilisation anonyme et rapports de plantage");
+    expect(backdrop.textContent).toContain(
+      "Analytique d'utilisation anonyme et rapports de plantage",
+    );
     expect(backdrop.textContent).toContain("Relecture de session");
     expect(backdrop.textContent).toContain("Enregistrer");
 
@@ -998,7 +1023,11 @@ describe("tPlural — whole sentences per plural form, by the language's own rul
         walk(v, `${path}.${k}`, out);
       }
     };
-    for (const [name, dict] of [["en", en], ["fr", fr], ["zh", zh]] as const) {
+    for (const [name, dict] of [
+      ["en", en],
+      ["fr", fr],
+      ["zh", zh],
+    ] as const) {
       const bad: string[] = [];
       walk(dict, name, bad);
       expect(bad, `${name}: use {count} in "one" forms`).toEqual([]);
@@ -1009,7 +1038,10 @@ describe("tPlural — whole sentences per plural form, by the language's own rul
     for (const loc of ["en", "fr", "zh-CN"] as const) {
       setLocaleSetting(loc);
       for (const n of [1, 12, 123]) {
-        expect(tPlural("statusBar.detachedDimensions", n).length, `${loc} ${n}`).toBeLessThanOrEqual(28);
+        expect(
+          tPlural("statusBar.detachedDimensions", n).length,
+          `${loc} ${n}`,
+        ).toBeLessThanOrEqual(28);
       }
     }
   });
@@ -1094,6 +1126,33 @@ describe("the CAM glossary", () => {
     setLocaleSetting("fr");
     expect(termTip(CAM_TERMS.vcarveFlatDepth)).toBe(fr.camTerms.vcarveFlatDepth);
     expect(termTip("not a term")).toBe("not a term");
+    setLocaleSetting("en");
+  });
+});
+
+describe("model name tables and their dictionary copies", () => {
+  it("English constraint, dimension and corner names match the model tables", async () => {
+    const { CONSTRAINT_LABELS } = await import("../src/model/constraints");
+    const { CORNER_TYPE_LABELS } = await import("../src/model/entities");
+    const { DIM_LABELS, dimLabel } = await import("../src/ui/dimensionLabels");
+    const { constraintLabel, cornerTypeLabel } = await import("../src/ui/modelLabels");
+    setLocaleSetting("en");
+    for (const [k, v] of Object.entries(CONSTRAINT_LABELS)) {
+      expect(constraintLabel(k as keyof typeof CONSTRAINT_LABELS), k).toBe(v);
+    }
+    expect(en.dimensionTypes).toEqual(DIM_LABELS);
+    for (const k of Object.keys(DIM_LABELS))
+      expect(dimLabel(k as keyof typeof DIM_LABELS)).toBe(DIM_LABELS[k as keyof typeof DIM_LABELS]);
+    for (const [k, v] of Object.entries(CORNER_TYPE_LABELS)) {
+      expect(cornerTypeLabel(k as keyof typeof CORNER_TYPE_LABELS), k).toBe(v);
+    }
+    // And every one of them is translated, not falling back.
+    setLocaleSetting("fr");
+    for (const k of Object.keys(CONSTRAINT_LABELS)) {
+      expect(fr.constraints[k as keyof typeof fr.constraints], `fr constraints.${k}`).toBeTruthy();
+    }
+    expect(dimLabel("diameter")).toBe("Diamètre");
+    expect(cornerTypeLabel("round")).toBe("Arrondi");
     setLocaleSetting("en");
   });
 });
