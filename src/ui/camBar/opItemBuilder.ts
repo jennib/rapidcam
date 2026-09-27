@@ -279,6 +279,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
         : op.type === "profile" && (beam.kerfWidth ?? 0) > 0
           ? ` · ${t("opItem.kerf", { kerf: lenU(beam.kerfWidth ?? 0) })}`
           : "") +
+      (op.type === "profile" && op.perforate?.enabled ? ` · ${t("opItem.perforated")}` : "") +
       // `beam:` rather than a ⚡ glyph. This line is assembled as textContent
       // alongside `⌀` and `·`, which are typographic marks that render from
       // the UI font; the bolt was the one emoji in it, and it named the layer

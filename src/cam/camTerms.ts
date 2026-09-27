@@ -51,6 +51,11 @@ export const CAM_TERMS = {
     "Small bridges left uncut so the part stays attached to the blank until you snap it free. " +
     "Tab width is the span the cutter rides over, and it takes its own diameter out of that — " +
     "so the tab must be wider than the tool, or nothing is left.",
+  perforate:
+    "Short beam-off gaps along the cut instead of one continuous line — a dashed tear line, " +
+    "or a few wide gaps to hold a freed piece in place until you snap it out. Unlike a mill " +
+    "tab, the gap you set is the gap (and the bridge) you get — a beam has no radius to eat " +
+    "into it.",
   vAngle:
     "The included angle of a V-shaped cutter — it sets how wide a V-carve groove opens for a given depth.",
   vcarveFlatDepth:

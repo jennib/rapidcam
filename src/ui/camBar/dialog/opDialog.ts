@@ -31,6 +31,7 @@ import { buildGeometrySection } from "./sections/geometrySection";
 import { buildInlaySection } from "./sections/inlaySection";
 import { buildLaserSection } from "./sections/laserSection";
 import { buildLeadSection } from "./sections/leadSection";
+import { buildPerforateSection } from "./sections/perforateSection";
 import { buildReliefRoughSection } from "./sections/reliefRoughSection";
 import { buildTabsSection } from "./sections/tabsSection";
 import { buildToolSection } from "./sections/toolSection";
@@ -170,6 +171,11 @@ Pairs with ${info.pairsWith}`
   if (!isLaser) laser.root.style.display = "none";
   const tabs = buildTabsSection(doc, state, events);
   if (isLaser) tabs.root.style.display = "none";
+  // Perforate is the laser mirror of tabs — a beam has no Z to lift over a
+  // bridge, so it gets gaps instead of a height, and each machine kind sees
+  // only the section that means something on it.
+  const perforate = buildPerforateSection(doc, state, events);
+  if (!isLaser) perforate.root.style.display = "none";
   const lead = buildLeadSection(doc, state);
   if (isLaser) lead.root.style.display = "none";
   const geom = buildGeometrySection(doc, state, events);
@@ -189,6 +195,7 @@ Pairs with ${info.pairsWith}`
   body.appendChild(rough.root);
   body.appendChild(laser.root);
   body.appendChild(tabs.root);
+  body.appendChild(perforate.root);
   body.appendChild(lead.root);
 
   const { renderEntities, startPickMode, stopPickMode, getPickActive } = geom;
@@ -259,7 +266,10 @@ Pairs with ${info.pairsWith}`
     cut.update();
     inlay.update();
     rough.update();
-    if (isLaser) laser.update();
+    if (isLaser) {
+      laser.update();
+      perforate.update();
+    }
     if (!isLaser) {
       tabs.update();
       lead.update();
@@ -460,6 +470,16 @@ Pairs with ${info.pairsWith}`
       laserPasses: isLaser ? state.laserPasses : undefined,
       laserOverride: isLaser && state.laserOverride ? true : undefined,
       kerfWidth: isLaser && isProfile ? state.kerfWidth : undefined,
+      perforate:
+        isLaser && isProfile && state.perforateEnabled
+          ? {
+              enabled: true,
+              strategy: state.perforateStrategy !== "count" ? state.perforateStrategy : undefined,
+              count: state.perforateCount,
+              spacing: state.perforateStrategy === "spacing" ? state.perforateSpacing : undefined,
+              gapWidth: state.perforateGapWidth,
+            }
+          : undefined,
       laserFill: isLaser && type === "engrave" && !raster && state.laserFill ? true : undefined,
       laserFillSpacing:
         isLaser && type === "engrave" && !raster && state.laserFill

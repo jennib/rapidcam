@@ -261,12 +261,12 @@ function flat(key: keyof CAMOperation, clamp: (v: number) => number): OpParamSpe
 }
 
 /**
- * Spec for a field inside `tabs`/`leadIn`/`leadOut`. An expression targeting one
- * is inert while its parent is absent, and starts applying once the parent
- * exists — it never brings the parent into being.
+ * Spec for a field inside `tabs`/`leadIn`/`leadOut`/`perforate`. An expression
+ * targeting one is inert while its parent is absent, and starts applying once
+ * the parent exists — it never brings the parent into being.
  */
 function inside(
-  parent: "tabs" | "leadIn" | "leadOut",
+  parent: "tabs" | "leadIn" | "leadOut" | "perforate",
   key: string,
   clamp: (v: number) => number,
 ): OpParamSpec {
@@ -382,6 +382,12 @@ const OP_PARAMS: Record<string, OpParamSpec> = {
   "leadIn.length": inside("leadIn", "length", atLeast(0.1)),
   leadOutLen: inside("leadOut", "length", atLeast(0.1)),
   "leadOut.length": inside("leadOut", "length", atLeast(0.1)),
+  perforateCount: inside("perforate", "count", intAtLeast(1)),
+  "perforate.count": inside("perforate", "count", intAtLeast(1)),
+  perforateSpacing: inside("perforate", "spacing", atLeast(1)),
+  "perforate.spacing": inside("perforate", "spacing", atLeast(1)),
+  perforateGapWidth: inside("perforate", "gapWidth", atLeast(0.1)),
+  "perforate.gapWidth": inside("perforate", "gapWidth", atLeast(0.1)),
 };
 
 /**

@@ -123,6 +123,12 @@ export interface OpState {
   tabSpacing: number;
   tabWidth: number;
   tabHeight: number;
+  // laser perforate (machineKind === "laser", profile only)
+  perforateEnabled: boolean;
+  perforateStrategy: "count" | "spacing";
+  perforateCount: number;
+  perforateSpacing: number;
+  perforateGapWidth: number;
   stepover: number;
   cornerStyle: CornerStyle;
   cutDirection: "climb" | "conventional";
@@ -324,6 +330,14 @@ export function createInitialOpState(
     // cannot disagree.
     tabWidth: finish?.tabs?.width ?? tabWidthFor(finish?.diameter ?? seed.diameter),
     tabHeight: finish?.tabs?.height ?? 2,
+    perforateEnabled: finish?.perforate?.enabled ?? false,
+    perforateStrategy: (finish?.perforate?.strategy ?? "count") as "count" | "spacing",
+    perforateCount: finish?.perforate?.count ?? 8,
+    perforateSpacing: finish?.perforate?.spacing ?? 15,
+    // Unlike a mill tab's width, a beam has no radius to correct for — the gap
+    // asked for is the gap (and the bridge) actually left. 1mm is a plain
+    // tear-line starting point, not a value derived from anything.
+    perforateGapWidth: finish?.perforate?.gapWidth ?? 1,
     stepover: finish?.stepover ?? seed.stepover,
     cornerStyle: (finish?.cornerStyle ?? "none") as CornerStyle,
     // New profiles default to climb (best on rigid CNC); an existing profile
