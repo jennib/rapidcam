@@ -1171,7 +1171,12 @@ export function buildCutSection(
       return;
     }
     cutSec.style.display = "";
-    depthRow.el.style.display = state.combo === "inlay" ? "none" : "";
+    // Chamfer's depth isn't an independent input — it's derived from the bevel
+    // width and the V-bit's angle (chamferDepth(), read out in the hint below
+    // the Width field). gcode.ts and stockRasterizer.ts both overwrite whatever
+    // is in op.depth before using it, so an editable Depth box here would be a
+    // control that visibly does nothing.
+    depthRow.el.style.display = state.combo === "inlay" || state.combo === "chamfer" ? "none" : "";
     const isVCarveDepth = state.combo === "vcarve";
     if (depthLabel)
       depthLabel.textContent = isVCarveDepth
