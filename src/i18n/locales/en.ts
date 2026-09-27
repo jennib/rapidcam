@@ -281,12 +281,21 @@ export const en = {
     "spoilboard": "Spoilboard Grid"
   },
   "commands": {
+    "delete-menu": "Delete Selected",
+    "node-delete-plural": "Delete Points",
+    "node-delete-menu": "Delete Curve Point",
+    "make-normal": "Make Normal",
+    "make-construction": "Make Construction",
+    "finish-block": "Finish Block",
+    "center-h": "Center Horizontally",
+    "center-v": "Center Vertically",
+    "center-both": "Center in Shape",
     "copy": "Copy",
     "cut": "Cut",
     "paste": "Paste",
     "duplicate": "Duplicate",
     "select-all": "Select All",
-    "delete": "Delete Selected",
+    "delete": "Delete",
     "delete-context": "Delete",
     "join": "Join",
     "explode": "Explode",
@@ -1790,6 +1799,44 @@ export const en = {
       "one": "{label} ({count} point)",
       "other": "{label} ({count} points)"
     }
+  },
+  "commandMsgs": {
+    "unavailable": "{label} isn't available right now",
+    "aFeature": "a feature",
+    "belongsToFeature": "That geometry belongs to {name} — ungroup it first to make a block from it",
+    "alreadyInBlock": "Selection is already part of another block",
+    "selectToCopy": "Select something to copy",
+    "selectToCut": "Select something to cut",
+    "selectToDuplicate": "Select something to duplicate",
+    "nothingToPaste": "Nothing to paste — copy or cut something first",
+    "selectToDelete": "Select something to delete",
+    "selectToJoin": "Select two or more lines, arcs or curves to join.",
+    "selectToExplode": "Select something to explode.",
+    "selectToReverse": "Select a line, arc, curve or polyline to reverse.",
+    "reversed": {
+      "one": "Reversed {count} object",
+      "other": "Reversed {count} objects"
+    },
+    "selectTwoForBlock": "Select at least two objects to make a block",
+    "selectBlockToEdit": "Select a block to edit",
+    "selectBlockMember": "Select a block member to remove from its block",
+    "selectBlockToExplode": "Select a block to explode",
+    "selectBlockToSave": "Select a block to save to the library",
+    "libraryEmpty": "The block library is empty — save a block first",
+    "noPatternsStale": "No patterns need regenerating",
+    "selectFeatureToEdit": "Select a generated feature to edit.",
+    "selectImageToTrace": "Select an image or heightfield to trace its outline",
+    "selectToZoom": "Select something to zoom to.",
+    "selectToBoolean-union": "Select two or more closed shapes to union.",
+    "selectToBoolean-subtract": "Select two or more closed shapes to subtract.",
+    "selectToBoolean-intersect": "Select two or more closed shapes to intersect.",
+    "selectToCentre": "Select an object and the shape to centre it in",
+    "alreadyCentred": "Already centred on that axis",
+    "alreadyPositioned": "Already positioned — remove a constraint to re-centre",
+    "centreConflicts": "Couldn't centre — it conflicts with an existing constraint",
+    "centredH": "Centred horizontally",
+    "centredV": "Centred vertically",
+    "centred": "Centred"
   }
 } as const;
 

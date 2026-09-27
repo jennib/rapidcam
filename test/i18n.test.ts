@@ -1156,3 +1156,31 @@ describe("model name tables and their dictionary copies", () => {
     setLocaleSetting("en");
   });
 });
+
+describe("edit command labels", () => {
+  it("the English dictionary says exactly what each command declares", async () => {
+    const { EDIT_COMMANDS } = await import("../src/shell/commands");
+    const dict = en.commands as Record<string, string>;
+    for (const c of EDIT_COMMANDS) {
+      if (typeof c.label === "string") expect(dict[c.id], c.id).toBe(c.label);
+      if (c.menuLabel) expect(dict[`${c.id}-menu`], `${c.id}-menu`).toBe(c.menuLabel);
+    }
+  });
+
+  it("a label that depends on state is not overridden by the id's fixed text", async () => {
+    const { command } = await import("../src/shell/commands");
+    // The label reads only `doc.editingBlock` (a getter on the real document).
+    const doc: { editingBlock: string | null } = { editingBlock: "g1" };
+    const ctx = { doc } as never;
+    for (const [loc, want] of [
+      ["en", "Finish Block"],
+      ["fr", fr.commands["finish-block"]],
+    ] as const) {
+      setLocaleSetting(loc);
+      expect(labelFor(command("edit-block"), ctx)).toBe(want);
+    }
+    doc.editingBlock = null;
+    expect(labelFor(command("edit-block"), ctx)).toBe(fr.commands["edit-block"]);
+    setLocaleSetting("en");
+  });
+});
