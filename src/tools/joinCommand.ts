@@ -10,25 +10,26 @@
  * hatch, which is what it was.
  */
 
-import { type Vec2, dist, clone, sub } from "../core/vec2";
+import { TAU } from "../core/geom";
+import { clone, dist, sub, type Vec2 } from "../core/vec2";
+import { t } from "../i18n";
+import type { PointRef } from "../model/constraints";
+import type { CADDocument } from "../model/document";
 import {
+  type ArcEntity,
+  BezierEntity,
   type Entity,
   type EntityId,
   type LineEntity,
-  type ArcEntity,
-  BezierEntity,
   PolyBezierEntity,
   PolylineEntity,
 } from "../model/entities";
-import type { CADDocument } from "../model/document";
-import type { PointRef } from "../model/constraints";
-import { TAU } from "../core/geom";
 import {
+  type BezierNode,
   bezierNode,
   freshNodeId,
   nodeKey,
   reverseNodes,
-  type BezierNode,
 } from "../model/polyBezier";
 
 const JOIN_TOL = 0.01; // mm — endpoint-matching tolerance
@@ -446,10 +447,10 @@ function joinSelectedCubic(doc: CADDocument, selected: Entity[]): JoinOutcome {
     return {
       joined: 0,
       why: hasArc
-        ? "An arc or circle is not a cubic curve — join those without a curve selected."
+        ? t("toolMsgs.joinArc")
         : selected.length < 2
-          ? "Select two or more curves or lines to join."
-          : "Only curves, lines and polylines can be joined.",
+          ? t("toolMsgs.joinSelectCurves")
+          : t("toolMsgs.joinOnlyCurves"),
     };
   }
 
@@ -472,7 +473,7 @@ function joinSelectedCubic(doc: CADDocument, selected: Entity[]): JoinOutcome {
   }
 
   if (joinedIds.size === 0) {
-    return { joined: 0, why: `Those ends don't meet — join needs them within ${JOIN_TOL}mm.` };
+    return { joined: 0, why: t("toolMsgs.joinTooFar", { tol: JOIN_TOL }) };
   }
 
   // Add, repoint, then remove — the order is load-bearing; see moveAnchors.
@@ -493,10 +494,7 @@ export function joinSelected(doc: CADDocument): JoinOutcome {
     // circle or a text has no ends to chain, so no gap-closing will ever help.
     return {
       joined: 0,
-      why:
-        selected.length < 2
-          ? "Select two or more lines, arcs or curves to join."
-          : "Only lines, arcs and polylines can be joined.",
+      why: selected.length < 2 ? t("toolMsgs.joinSelectLines") : t("toolMsgs.joinOnlyLines"),
     };
   }
 
@@ -525,7 +523,7 @@ export function joinSelected(doc: CADDocument): JoinOutcome {
     // And this one is the geometry: the right kind of things, not touching.
     // Naming the gap is the whole value — it points at the fix (move an end,
     // or extend it) instead of leaving the user re-clicking the command.
-    return { joined: 0, why: `Those ends don't meet — join needs them within ${JOIN_TOL}mm.` };
+    return { joined: 0, why: t("toolMsgs.joinTooFar", { tol: JOIN_TOL }) };
   }
 
   // Add, repoint, then remove — the order is load-bearing; see repointOntoChain.

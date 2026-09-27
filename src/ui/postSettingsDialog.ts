@@ -1,39 +1,39 @@
+import { ARC_TOL_DEFAULT, circumference, defaultRotarySettings } from "../cam/klein";
+import { getLaserPost, laserPostOptions } from "../cam/laserposts";
+import { isBinaryLaserPost } from "../cam/laserposts/base";
 import {
-  getCustomGcode,
-  setCustomGcode,
-  getMachineHasCoolant,
-  setMachineHasCoolant,
-  getPostFor,
-  setPostFor,
-  getHasToolChanger,
-  setHasToolChanger,
-  getRotaryAxisWord,
-  setRotaryAxisWord,
   getArcTolerance,
-  setArcTolerance,
   getBed,
-  setBed,
+  getCustomGcode,
   getEmbedGcodeThumbnails,
-  setEmbedGcodeThumbnails,
+  getHasToolChanger,
+  getMachineHasCoolant,
+  getPostFor,
+  getRotaryAxisWord,
   getRuidaHomingCorner,
+  setArcTolerance,
+  setBed,
+  setCustomGcode,
+  setEmbedGcodeThumbnails,
+  setHasToolChanger,
+  setMachineHasCoolant,
+  setPostFor,
+  setRotaryAxisWord,
   setRuidaHomingCorner,
 } from "../core/prefs";
+import { formatLength, parseLength } from "../core/units";
+import { t } from "../i18n";
 import {
   type CADDocument,
   isLaser,
   isRotary,
   MACHINE_KINDS,
-  getMachineKindLabel,
   type MachineKind,
   type RotarySettings,
 } from "../model/document";
-import { formatLength, parseLength } from "../core/units";
-import { laserPostOptions, getLaserPost } from "../cam/laserposts";
-import { isBinaryLaserPost } from "../cam/laserposts/base";
-import { defaultRotarySettings, circumference, ARC_TOL_DEFAULT } from "../cam/klein";
+import { type BlockContext, createGcodeBlockEditor } from "./gcodeBlockEditor";
 import { registerModal } from "./modal";
-import { createGcodeBlockEditor, type BlockContext } from "./gcodeBlockEditor";
-import { t } from "../i18n";
+import { getMachineKindLabel } from "./modelLabels";
 
 const MILL_POST_OPTIONS: [string, string][] = [
   ["linuxcnc", "LinuxCNC"],
@@ -106,8 +106,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   ruidaBanner.style.cssText =
     "margin:8px 0 12px;padding:8px 10px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);" +
     "background:rgba(245,158,11,0.08);color:#fbbf24;font-size:12px;line-height:1.4;";
-  ruidaBanner.innerHTML =
-    `<strong>${t("machineSettings.ruidaBannerStrong")}</strong> ${t("machineSettings.ruidaBannerText")}`;
+  ruidaBanner.innerHTML = `<strong>${t("machineSettings.ruidaBannerStrong")}</strong> ${t("machineSettings.ruidaBannerText")}`;
 
   const homingSelect = smallSelect(
     [
@@ -127,10 +126,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   const coolantCheck = document.createElement("input");
   coolantCheck.type = "checkbox";
   coolantCheck.checked = getMachineHasCoolant();
-  const coolantRow = checkRow(
-    t("machineSettings.hasCoolant"),
-    coolantCheck,
-  );
+  const coolantRow = checkRow(t("machineSettings.hasCoolant"), coolantCheck);
 
   const thumbCheck = document.createElement("input");
   thumbCheck.type = "checkbox";
@@ -159,8 +155,8 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     bedXInput.value = "";
     bedYInput.value = "";
   }
-  bedXInput.placeholder = "unset";
-  bedYInput.placeholder = "unset";
+  bedXInput.placeholder = t("common.unset");
+  bedYInput.placeholder = t("common.unset");
   const bedRowX = labeledRow(t("machineSettings.bedTravelX", { unit: du }), bedXInput);
   const bedRowY = labeledRow(t("machineSettings.bedTravelY", { unit: du }), bedYInput);
   const bedNote = document.createElement("p");

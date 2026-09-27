@@ -110,7 +110,9 @@ export const spoilboard: Generator = {
         }
       }
     } else {
-      s.note("Margin is too large for the grid dimensions — hole array omitted.");
+      s.note("Margin is too large for the grid dimensions — hole array omitted.", {
+        key: "spoilboardMarginTooLarge",
+      });
     }
 
     // Optional T-track slots running vertically

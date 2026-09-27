@@ -7,6 +7,8 @@
  * sits bottom-right out of the way of error notices (bottom-centre), and has
  * the two answers people give an update: get it, or not now.
  */
+
+import { t } from "../i18n";
 import { type DesktopUpdate, dismissUpdate } from "../io/updateCheck";
 
 export function showUpdateNotice(update: DesktopUpdate): void {
@@ -19,7 +21,7 @@ export function showUpdateNotice(update: DesktopUpdate): void {
   const text = document.createElement("div");
   text.className = "update-notice-text";
   const title = document.createElement("div");
-  title.textContent = `RapidCAM ${update.version} is available.`;
+  title.textContent = t("update.available", { version: update.version });
   text.appendChild(title);
   // An optional line set on the hub (DESKTOP_UPDATE_MESSAGE), e.g. why this
   // update matters. Text only — never markup from a server.
@@ -35,7 +37,7 @@ export function showUpdateNotice(update: DesktopUpdate): void {
   get.href = update.url;
   get.target = "_blank";
   get.rel = "noopener noreferrer";
-  get.textContent = "Download";
+  get.textContent = t("update.download");
   // Leaving the notice up after the click would read as "that didn't work";
   // the version isn't marked dismissed, so it returns if they don't install.
   get.addEventListener("click", () => box.remove());
@@ -43,7 +45,7 @@ export function showUpdateNotice(update: DesktopUpdate): void {
   const later = document.createElement("button");
   later.type = "button";
   later.className = "update-notice-later";
-  later.textContent = "Later";
+  later.textContent = t("export.later");
   later.addEventListener("click", () => {
     dismissUpdate(update.version);
     box.remove();

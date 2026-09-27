@@ -30,7 +30,10 @@ export const gear: Generator = {
     // Below ~17 teeth (for a 20° pressure angle) the involute flank at the base
     // circle undercuts into the root, weakening the tooth root and roughening
     // the profile — a heads-up, not a hard limit (min stays 6, matching before).
-    if (teeth < 17) s.note("Below ~17 teeth, involute flanks are undercut — mesh may be rough.");
+    if (teeth < 17)
+      s.note("Below ~17 teeth, involute flanks are undercut — mesh may be rough.", {
+        key: "gearUndercut",
+      });
 
     const alpha = (paDeg * Math.PI) / 180;
     const rp = (module * teeth) / 2; // pitch radius
@@ -90,6 +93,7 @@ export const gear: Generator = {
     if (rootGap < 1) {
       s.note(
         `Tooth spaces are only ~${rootGap.toFixed(2)} mm — consider a larger module or v-carving.`,
+        { key: "gearTightSpaces", params: { gap: rootGap.toFixed(2) } },
       );
     }
     // Through profile cut. NO corner relief: dog-boning the concave involute

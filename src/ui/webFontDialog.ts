@@ -12,16 +12,17 @@
  */
 
 import {
-  loadCatalogue,
-  searchFamilies,
-  variantUrl,
-  variantName,
-  previewCssUrl,
   addFontFromUrl,
-  normalizeFontUrl,
   type CatalogueFamily,
   type FontCatalogue,
+  loadCatalogue,
+  normalizeFontUrl,
+  previewCssUrl,
+  searchFamilies,
+  variantName,
+  variantUrl,
 } from "../core/webFonts";
+import { t, tPlural } from "../i18n";
 import { registerModal } from "./modal";
 import { toast } from "./toast";
 
@@ -59,7 +60,7 @@ export function openWebFontDialog(onAdded: (fontId: string) => void): void {
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
   const h3 = document.createElement("h3");
-  h3.textContent = "Add a font from the web";
+  h3.textContent = t("webFont.title");
   const closeBtn = document.createElement("button");
   closeBtn.className = "tp-dialog-close";
   closeBtn.textContent = "✕";
@@ -73,7 +74,7 @@ export function openWebFontDialog(onAdded: (fontId: string) => void): void {
   const search = document.createElement("input");
   search.type = "text";
   search.className = "dim";
-  search.placeholder = "Search Google Fonts…";
+  search.placeholder = t("webFont.search");
   search.style.width = "100%";
   body.appendChild(search);
 
@@ -84,8 +85,7 @@ export function openWebFontDialog(onAdded: (fontId: string) => void): void {
 
   const note = document.createElement("div");
   note.style.cssText = "font-size:11px;opacity:0.7;";
-  note.textContent =
-    "Previews are rendered by Google Fonts. The font you pick is downloaded and saved inside your project, so it still cuts offline.";
+  note.textContent = t("webFont.note");
   body.appendChild(note);
 
   // --- any font by URL ----------------------------------------------------
@@ -93,7 +93,7 @@ export function openWebFontDialog(onAdded: (fontId: string) => void): void {
   urlRow.style.cssText =
     "display:flex;gap:8px;align-items:center;border-top:1px solid var(--border);padding-top:10px;";
   const urlLbl = document.createElement("label");
-  urlLbl.textContent = "Or a URL";
+  urlLbl.textContent = t("webFont.orUrl");
   urlLbl.style.cssText = "font-size:12px;white-space:nowrap;";
   const urlInp = document.createElement("input");
   urlInp.type = "text";
@@ -102,7 +102,7 @@ export function openWebFontDialog(onAdded: (fontId: string) => void): void {
   urlInp.style.flex = "1";
   const urlBtn = document.createElement("button");
   urlBtn.className = "btn";
-  urlBtn.textContent = "Add";
+  urlBtn.textContent = t("webFont.add");
   urlRow.append(urlLbl, urlInp, urlBtn);
   body.appendChild(urlRow);
 
@@ -148,12 +148,9 @@ export function openWebFontDialog(onAdded: (fontId: string) => void): void {
       if (!res.embeddable) {
         // Same rule as a font loaded off disk: we must not redistribute it, so
         // say plainly that the design won't carry it.
-        toast(
-          `"${res.name}" added — but its license forbids embedding, so it won't be saved into the project file.`,
-          5000,
-        );
+        toast(t("webFont.noEmbedding", { name: res.name }), 5000);
       } else {
-        toast(`Added "${res.name}".`);
+        toast(t("webFont.added", { name: res.name }));
       }
       onAdded(res.id);
       close();
@@ -194,8 +191,8 @@ export function openWebFontDialog(onAdded: (fontId: string) => void): void {
     addPreviewFonts(batch.map((f) => f.n));
     tail.textContent =
       shown >= matches.length
-        ? `${matches.length} ${matches.length === 1 ? "family" : "families"}`
-        : `${shown} of ${matches.length} — scroll for more`;
+        ? tPlural("webFont.families", matches.length)
+        : t("webFont.scrollMore", { shown, total: matches.length });
     list.appendChild(tail);
   };
 
@@ -210,7 +207,7 @@ export function openWebFontDialog(onAdded: (fontId: string) => void): void {
     // and one pass over 2,022 entries costs nothing.
     matches = searchFamilies(catalogue, search.value, Number.POSITIVE_INFINITY);
     if (matches.length === 0) {
-      message("No families match that search.");
+      message(t("webFont.noMatch"));
       return;
     }
     appendBatch();
@@ -243,7 +240,7 @@ export function openWebFontDialog(onAdded: (fontId: string) => void): void {
   urlBtn.addEventListener("click", () => {
     const url = normalizeFontUrl(urlInp.value);
     if (!url) {
-      toast("That doesn't look like a font address — it should start with http:// or https://.");
+      toast(t("webFont.badUrl"));
       return;
     }
     const name = decodeURIComponent(url.split("/").pop() ?? "Web font").replace(/\.[^.]+$/, "");
@@ -253,7 +250,7 @@ export function openWebFontDialog(onAdded: (fontId: string) => void): void {
     if (e.key === "Enter") urlBtn.click();
   });
 
-  message("Loading the font list…");
+  message(t("webFont.loading"));
   loadCatalogue()
     .then((cat) => {
       catalogue = cat;
@@ -263,9 +260,7 @@ export function openWebFontDialog(onAdded: (fontId: string) => void): void {
       // The catalogue ships with the app, so this is a genuinely offline session
       // (or a stale service worker). The URL box below still works if they have
       // a direct link, so say that rather than just failing.
-      message(
-        "Couldn't load the font list — check your connection. A direct font URL still works.",
-      );
+      message(t("webFont.loadFailed"));
     });
 
   unregister = registerModal(backdrop, close);

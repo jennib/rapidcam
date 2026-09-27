@@ -10,6 +10,7 @@
  */
 
 import { StorageKeys } from "../core/storageKeys";
+import { t } from "../i18n";
 import { copyToClipboard } from "./clipboard";
 
 /** How many exports to wait between showing the prompt. */
@@ -80,7 +81,7 @@ export function maybeShowSharePrompt(): void {
 
   const text = document.createElement("span");
   text.style.cssText = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
-  text.textContent = "Enjoying RapidCAM? Share it:";
+  text.textContent = t("share.promptText");
 
   const link = document.createElement("span");
   link.style.cssText =
@@ -89,10 +90,10 @@ export function maybeShowSharePrompt(): void {
   link.textContent = "rapidcam.app";
 
   const copyBtn = document.createElement("button");
-  copyBtn.textContent = "Copy link";
+  copyBtn.textContent = t("share.copyLink");
   const dismissBtn = document.createElement("button");
   dismissBtn.textContent = "✕";
-  dismissBtn.title = "Dismiss";
+  dismissBtn.title = t("share.dismiss");
 
   for (const b of [copyBtn, dismissBtn]) {
     b.style.cssText = [
@@ -114,11 +115,11 @@ export function maybeShowSharePrompt(): void {
 
   copyBtn.addEventListener("click", () => {
     copyToClipboard(shareUrl);
-    copyBtn.textContent = "Copied!";
+    copyBtn.textContent = t("share.copied");
     copyBtn.style.background = "var(--success)";
     copyBtn.style.borderColor = "var(--success)";
     setTimeout(() => {
-      copyBtn.textContent = "Copy link";
+      copyBtn.textContent = t("share.copyLink");
       copyBtn.style.background = accent;
       copyBtn.style.borderColor = accent;
     }, 2000);

@@ -11,7 +11,22 @@ export function normalizeLocale(tag: string | null | undefined): SupportedLocale
   if (!tag) return null;
   const clean = tag.trim().toLowerCase();
   if (clean.startsWith("fr")) return "fr";
-  if (clean.startsWith("zh")) return "zh-CN";
+  if (
+    clean.startsWith("zh-tw") ||
+    clean.startsWith("zh-hk") ||
+    clean.startsWith("zh-mo") ||
+    clean.startsWith("zh-hant")
+  ) {
+    return null;
+  }
+  if (
+    clean === "zh" ||
+    clean.startsWith("zh-cn") ||
+    clean.startsWith("zh-sg") ||
+    clean.startsWith("zh-hans")
+  ) {
+    return "zh-CN";
+  }
   if (clean.startsWith("en")) return "en";
   return null;
 }

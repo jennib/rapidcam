@@ -59,6 +59,7 @@ export function getExampleKind(file: RcamFile): ExampleKindInfo {
 }
 
 export interface ExampleEntry {
+  filename?: string;
   name: string;
   file: RcamFile;
   kind: ExampleKindInfo;
@@ -159,6 +160,7 @@ export function getExamples(): ExampleEntry[] {
       const fallback = base.replace(/\.rcam$/i, "");
       items.push({
         entry: {
+          filename: base,
           name: file.name || fallback,
           file,
           kind: getExampleKind(file),

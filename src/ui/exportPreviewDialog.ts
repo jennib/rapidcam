@@ -13,6 +13,7 @@ import { parseGcodePath, type ToolpathSegment, type ToolpathBounds } from "../ca
 import { estimateGCodeTime, formatDuration } from "../cam/timeEstimate";
 import type { LintFinding } from "../cam/lint";
 import { setEstimateLabel } from "./camBar/opEstimateManager";
+import { t, tPlural } from "../i18n";
 
 export interface ExportPreviewOptions {
   /** The full posted program (optional if pre-computed segments are provided). */
@@ -67,12 +68,12 @@ function drawToolpathSegments(
   };
 
   if (segments.length > 20_000) {
-    note("Backplot omitted for a large program");
+    note(t("exportPreview.backplotOmitted"));
     return;
   }
 
   if (!bounds) {
-    note("No toolpath motion");
+    note(t("exportPreview.noMotion"));
     return;
   }
 
@@ -130,7 +131,7 @@ function drawBackplot(canvas: HTMLCanvasElement, gcode: string, cssW: number, cs
   };
 
   if (gcode.length > 2_500_000) {
-    note("Backplot omitted for a large program");
+    note(t("exportPreview.backplotOmitted"));
     return;
   }
 
@@ -169,10 +170,10 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     const hdr = document.createElement("div");
     hdr.className = "tp-dialog-header";
     const h = document.createElement("h3");
-    h.textContent = "Export preview";
+    h.textContent = t("exportPreview.title");
     if (opts.isExperimental) {
       const badge = document.createElement("span");
-      badge.textContent = "EXPERIMENTAL";
+      badge.textContent = t("common.experimental");
       badge.style.cssText =
         "display:inline-block;margin-left:8px;padding:2px 6px;font-size:11px;font-weight:700;letter-spacing:0.04em;border-radius:4px;background:#f59e0b;color:#111;vertical-align:middle;";
       h.appendChild(badge);
@@ -189,9 +190,7 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
       expNotice.style.cssText =
         "margin-bottom:12px;padding:8px 10px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);" +
         "background:rgba(245,158,11,0.08);color:#fbbf24;font-size:12px;line-height:1.4;";
-      expNotice.innerHTML =
-        "<strong>Experimental Post-Processor:</strong> This export produces binary controller bytecode. " +
-        "Always dry-run framing on your machine's physical control panel with laser power off before cutting.";
+      expNotice.innerHTML = t("exportPreview.experimentalNotice");
       body.appendChild(expNotice);
     }
 
@@ -208,26 +207,29 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     const legend = document.createElement("div");
     legend.style.cssText = "display:flex;gap:14px;opacity:0.85;";
     legend.innerHTML =
-      `<span style="color:${CUT_COLOR};">━ cut</span>` +
-      `<span style="color:${RAPID_COLOR};">┄ rapid</span>`;
+      `<span style="color:${CUT_COLOR};">${t("exportPreview.cutLegend")}</span>` +
+      `<span style="color:${RAPID_COLOR};">${t("exportPreview.rapidLegend")}</span>`;
     const runTime = document.createElement("div");
     // inline-flex + an explicit svg size: an unsized inline <svg> renders at
     // the 300×150 default. Same note as `.webgl-play-btn svg` in style.css.
     runTime.style.cssText =
       "font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:5px;";
     setEstimateLabel(runTime, `~${formatDuration(est.seconds)}`);
-    runTime.title = `Cut ${formatDuration(est.cutSeconds)} · rapid ${formatDuration(
-      est.rapidSeconds,
-    )} — constant-feed ballpark (no accel/dwell).`;
+    runTime.title = t("exportPreview.estimateTip", {
+      cut: formatDuration(est.cutSeconds),
+      rapid: formatDuration(est.rapidSeconds),
+    });
     meta.append(legend, runTime);
     body.appendChild(meta);
 
     // Summary line.
     const summary = document.createElement("div");
     summary.style.cssText = "margin-top:8px;font-size:12px;opacity:0.8;line-height:1.6;";
-    summary.textContent =
-      `${opts.opCount} toolpath${opts.opCount !== 1 ? "s" : ""} · stock ${opts.stockLabel} · ` +
-      `cut ${formatDuration(est.cutSeconds)}, rapid ${formatDuration(est.rapidSeconds)}`;
+    summary.textContent = tPlural("exportPreview.summary", opts.opCount, {
+      stock: opts.stockLabel,
+      cut: formatDuration(est.cutSeconds),
+      rapid: formatDuration(est.rapidSeconds),
+    });
     body.appendChild(summary);
     const fileRow = document.createElement("div");
     fileRow.style.cssText = "margin-top:2px;font-size:12px;opacity:0.6;";
@@ -243,12 +245,15 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
       const cap = document.createElement("div");
       cap.style.cssText =
         "font-size:11px;text-transform:uppercase;letter-spacing:0.04em;opacity:0.6;";
-      cap.textContent = `Pre-flight — ${errors} error${errors !== 1 ? "s" : ""}, ${warnings} warning${warnings !== 1 ? "s" : ""}`;
+      cap.textContent = t("exportPreview.preflightCap", {
+        errors: tPlural("exportPreview.preflightErrors", errors),
+        warnings: tPlural("exportPreview.preflightWarnings", warnings),
+      });
       box.appendChild(cap);
       for (const f of opts.findings) {
         const row = document.createElement("div");
         row.style.cssText = `font-size:12px;line-height:1.4;color:${f.severity === "error" ? "#ff6b6b" : "var(--warn)"};`;
-        row.textContent = `${f.severity === "error" ? "Error" : "Warning"} · ${f.message}`;
+        row.textContent = `${f.severity === "error" ? t("preflight.error") : t("preflight.warning")} · ${f.message}`;
         box.appendChild(row);
       }
       body.appendChild(box);
@@ -259,10 +264,10 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     ftr.className = "tp-dialog-footer";
     const cancelBtn = document.createElement("button");
     cancelBtn.className = "btn";
-    cancelBtn.textContent = "Cancel";
+    cancelBtn.textContent = t("common.cancel");
     const okBtn = document.createElement("button");
     okBtn.className = errors > 0 ? "btn tp-danger-btn" : "btn tp-apply-btn";
-    okBtn.textContent = errors > 0 ? "Export anyway" : "Export";
+    okBtn.textContent = errors > 0 ? t("preflight.exportAnyway") : t("common.export");
     ftr.append(cancelBtn, okBtn);
     dialog.appendChild(ftr);
 

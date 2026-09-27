@@ -41,20 +41,21 @@
  * so those two stay menu-only.
  */
 
-import { type Vec2, dist, distSq } from "../core/vec2";
-import { parseAngle, parseLength } from "../core/units";
-import { PolyBezierEntity, type SnapPoint } from "../model/entities";
-import { bezierNode, cornerNode, nodeKey, smoothNode, type BezierNode } from "../model/polyBezier";
-import type { PreviewShape } from "../view/overlay";
-import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
-import { ICONS } from "./icons";
-import { autoJoin } from "./lineTool";
-import { snapAngleSteps } from "../input/snapping";
 import {
+  type AlignmentGuide,
   extractAlignmentTargets,
   resolvePointAlignment,
-  type AlignmentGuide,
 } from "../core/alignmentGuides";
+import { parseAngle, parseLength } from "../core/units";
+import { dist, distSq, type Vec2 } from "../core/vec2";
+import { t } from "../i18n";
+import { snapAngleSteps } from "../input/snapping";
+import { PolyBezierEntity, type SnapPoint } from "../model/entities";
+import { type BezierNode, bezierNode, cornerNode, nodeKey, smoothNode } from "../model/polyBezier";
+import type { PreviewShape } from "../view/overlay";
+import { ICONS } from "./icons";
+import { autoJoin } from "./lineTool";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 /**
  * How far the pointer must travel before a press counts as a handle pull, in
@@ -87,8 +88,19 @@ export class PenTool implements Tool {
     if (e.button !== 0) return;
     const prev = this.nodes[this.nodes.length - 1];
     const extra = this.nodes.map((n) => n.pos);
-    const targets = extractAlignmentTargets(ctx.doc, undefined, extra.length > 0 ? extra : undefined);
-    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const targets = extractAlignmentTargets(
+      ctx.doc,
+      undefined,
+      extra.length > 0 ? extra : undefined,
+    );
+    const aligned = resolvePointAlignment(
+      e.worldRaw,
+      e.world,
+      e.snap,
+      targets,
+      ctx.view,
+      e.ctrlKey,
+    );
     const pos = aligned.pos;
 
     const typed = prev != null && (this.typedLen !== null || this.typedAngle !== null);
@@ -157,8 +169,19 @@ export class PenTool implements Tool {
       return;
     }
     const extra = this.nodes.map((n) => n.pos);
-    const targets = extractAlignmentTargets(ctx.doc, undefined, extra.length > 0 ? extra : undefined);
-    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const targets = extractAlignmentTargets(
+      ctx.doc,
+      undefined,
+      extra.length > 0 ? extra : undefined,
+    );
+    const aligned = resolvePointAlignment(
+      e.worldRaw,
+      e.world,
+      e.snap,
+      targets,
+      ctx.view,
+      e.ctrlKey,
+    );
     this.alignmentGuides = aligned.guides;
     this.cursor = aligned.pos;
     ctx.requestRender();
@@ -264,10 +287,13 @@ export class PenTool implements Tool {
     ctx.closeTypeToDraw();
     this.typedLen = null;
     this.typedAngle = null;
-    ctx.setHint("Click or drag the next node · Enter finishes · type a length and angle");
+    ctx.setHint(t("toolMsgs.penNext"));
     ctx.openTypeToDraw(
       at,
-      [{ placeholder: `Length (${ctx.doc.displayUnit})` }, { placeholder: "Angle (°)" }],
+      [
+        { placeholder: t("toolMsgs.lengthUnit", { unit: ctx.doc.displayUnit }) },
+        { placeholder: t("toolMsgs.angleDeg") },
+      ],
       {
         onCommit: (raws) => this.commitByText(raws, ctx),
         onCancel: () => this.cancel(ctx),

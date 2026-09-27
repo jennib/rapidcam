@@ -98,7 +98,7 @@ export class TopBar {
     this.hubLink.rel = "noopener";
     this.hubLink.innerHTML = `${HUB_MARK}<span class="hub-link-word">rcam<span class="hub-link-hub">hub</span></span><span class="hub-link-arrow" aria-hidden="true">↗</span>`;
     this.hubLink.title = t("topbar.rcamhubTooltip");
-    this.hubLink.setAttribute("aria-label", "rcamhub — opens in a new tab");
+    this.hubLink.setAttribute("aria-label", t("topbar.rcamhubAria"));
     this.host.appendChild(this.hubLink);
 
     new LanguageMenu(this.host);
@@ -161,7 +161,7 @@ export class TopBar {
 
   /** Reflect the project name and its dirty marker in the chrome readout. */
   private renderName(): void {
-    const name = this.cb.getProjectName() || "Untitled";
+    const name = this.cb.getProjectName() || t("topbar.untitled");
     this.nameEl.textContent = this.cb.isDirty() ? `● ${name}` : name;
     this.nameEl.title = name;
   }

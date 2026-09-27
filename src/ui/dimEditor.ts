@@ -13,6 +13,7 @@
 import { type Unit, parseLength, parseAngle, formatLength, formatAngle } from "../core/units";
 import type { Dimension } from "../model/dimensions";
 import { evalExpr, validateExpr, type VarMap } from "../core/expr";
+import { t } from "../i18n";
 
 /** Return true to close the editor; false to flash red and keep it open. */
 export type CommitFn = (value: number, expr?: string) => boolean;
@@ -215,7 +216,7 @@ export class DimEditor {
     close.className = "dim-error-close";
     close.type = "button";
     close.textContent = "×";
-    close.setAttribute("aria-label", "Dismiss");
+    close.setAttribute("aria-label", t("common.dismiss"));
     close.tabIndex = -1; // never steal focus from the value being corrected
     close.addEventListener("mousedown", (e) => e.preventDefault()); // don't blur-commit
     close.addEventListener("click", () => this.clearError());

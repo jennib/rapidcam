@@ -36,7 +36,7 @@
 import { selectionBounds } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
 import { findFeatureForEntities, GENERATORS } from "../generators/index";
-import { t } from "../i18n";
+import { t, tPlural } from "../i18n";
 import {
   captureBlockTree,
   enterBlockEdit,
@@ -49,21 +49,14 @@ import { type CADDocument, type GroupDef, ORIGIN_ENTITY_ID } from "../model/docu
 import { RasterImageEntity, toggleConstruction } from "../model/entities";
 import { uniqueId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
+import { type BooleanOp, booleanSelected } from "../tools/booleanCommand";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
 import { explodeSelected } from "../tools/explodeCommand";
-import { isReversibleEntity, reverseSelected } from "../tools/reverseCommand";
-import {
-  curveUnderPointer,
-  deleteSelectedNodes,
-  insertNodeUnderPointer,
-  selectedNodes,
-  setSelectedNodesSmooth,
-  setSelectedNodesSymmetric,
-} from "./nodeCommands";
-import { BOOLEAN_LABELS, type BooleanOp, booleanSelected } from "../tools/booleanCommand";
 import { joinSelected } from "../tools/joinCommand";
+import { isReversibleEntity, reverseSelected } from "../tools/reverseCommand";
 import { openBlockLibraryDialog } from "../ui/blockLibraryDialog";
 import { openGeneratorDialog } from "../ui/generatorDialog";
+import { generatorName } from "../ui/generatorLabels";
 import { openImageTraceDialog } from "../ui/imageTraceDialog";
 import { promptDialog } from "../ui/modal";
 import {
@@ -74,6 +67,14 @@ import {
 import { toast } from "../ui/toast";
 import type { PreviewShape } from "../view/overlay";
 import type { Clipboard } from "./clipboard";
+import {
+  curveUnderPointer,
+  deleteSelectedNodes,
+  insertNodeUnderPointer,
+  selectedNodes,
+  setSelectedNodesSmooth,
+  setSelectedNodesSymmetric,
+} from "./nodeCommands";
 
 /**
  * A key binding, as data rather than as a caption.
@@ -336,10 +337,11 @@ const makeBlockRefusal = (ctx: CommandContext): string => {
     blocked.map((e) => e.id),
   );
   if (feat) {
-    const name = GENERATORS[feat.generatorId]?.name ?? "a feature";
-    return `That geometry belongs to ${name} — ungroup it first to make a block from it`;
+    const gen = GENERATORS[feat.generatorId];
+    const name = gen ? generatorName(gen) : t("commandMsgs.aFeature");
+    return t("commandMsgs.belongsToFeature", { name });
   }
-  return "Selection is already part of another block";
+  return t("commandMsgs.alreadyInBlock");
 };
 
 /** The rigid block a Make Block would nest inside — the block being edited. */
@@ -367,7 +369,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     bindings: [{ key: "c", ctrl: true }],
     visible: hasSelection,
     enabled: hasSelection,
-    why: () => "Select something to copy",
+    why: () => t("commandMsgs.selectToCopy"),
     run: (ctx) => {
       ctx.clipboard.copy();
     },
@@ -378,7 +380,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     bindings: [{ key: "x", ctrl: true }],
     visible: hasSelection,
     enabled: hasSelection,
-    why: () => "Select something to cut",
+    why: () => t("commandMsgs.selectToCut"),
     run: (ctx) => {
       ctx.clipboard.cut();
     },
@@ -389,7 +391,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     bindings: [{ key: "d", ctrl: true }],
     visible: hasSelection,
     enabled: hasSelection,
-    why: () => "Select something to duplicate",
+    why: () => t("commandMsgs.selectToDuplicate"),
     run: (ctx) => {
       ctx.clipboard.duplicate();
     },
@@ -402,7 +404,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     // above, its availability is about the clipboard, not the selection, and a
     // user who just copied needs to see that Paste is there.
     enabled: (ctx) => !ctx.clipboard.isEmpty,
-    why: () => "Nothing to paste — copy or cut something first",
+    why: () => t("commandMsgs.nothingToPaste"),
     run: (ctx) => {
       ctx.clipboard.paste(ctx.pointerWorld);
     },
@@ -440,7 +442,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
       ctx.doc.selectedPoints.length > 0 ||
       ctx.doc.selectedConstraintId !== null ||
       ctx.doc.selectedDimensionId !== null,
-    why: () => "Select something to delete",
+    why: () => t("commandMsgs.selectToDelete"),
     run: (ctx) => ctx.deleteSelection(),
   },
   {
@@ -453,7 +455,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     enabled: (ctx) => ctx.doc.selected.length >= 2,
     // The wording joinSelected itself uses for this case, so reaching the
     // refusal by keyboard and by command reads the same.
-    why: () => "Select two or more lines, arcs or curves to join.",
+    why: () => t("commandMsgs.selectToJoin"),
     run: (ctx) => attempt(ctx, () => joinSelected(ctx.doc).why),
   },
   ...booleanCommands(),
@@ -468,7 +470,10 @@ export const EDIT_COMMANDS: EditCommand[] = [
   },
   {
     id: "node-delete",
-    label: (ctx) => (selectedNodes(ctx.doc).length > 1 ? "Delete Points" : "Delete Point"),
+    label: (ctx) =>
+      selectedNodes(ctx.doc).length > 1
+        ? t("commands.node-delete-plural")
+        : t("commands.node-delete"),
     menuLabel: "Delete Curve Point",
     visible: (ctx) => selectedNodes(ctx.doc).length > 0,
     run: (ctx) => nodeEdit(ctx, () => deleteSelectedNodes(ctx.doc)),
@@ -504,7 +509,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     bindings: [{ key: "j", ctrl: true, shift: true }],
     visible: hasSelection,
     enabled: hasSelection,
-    why: () => "Select something to explode.", // explodeSelected's own wording
+    why: () => t("commandMsgs.selectToExplode"), // explodeSelected's own wording
     run: (ctx) => attempt(ctx, () => explodeSelected(ctx.doc).why),
   },
   {
@@ -514,12 +519,12 @@ export const EDIT_COMMANDS: EditCommand[] = [
     // direction-flip reached beside Join/Explode in the menus needs no key.
     visible: hasReversibleSelection,
     enabled: hasReversibleSelection,
-    why: () => "Select a line, arc, curve or polyline to reverse.",
+    why: () => t("commandMsgs.selectToReverse"),
     run: (ctx) =>
       nodeEdit(ctx, () => {
         const out = reverseSelected(ctx.doc);
         if (out.reversed > 0) {
-          ctx.flash(`Reversed ${out.reversed} ${out.reversed === 1 ? "object" : "objects"}`);
+          ctx.flash(tPlural("commandMsgs.reversed", out.reversed));
         }
         return out.why;
       }),
@@ -533,7 +538,9 @@ export const EDIT_COMMANDS: EditCommand[] = [
      * a selection), so the label names that one.
      */
     label: (ctx) =>
-      ctx.doc.selected.every((e) => e.isConstruction) ? "Make Normal" : "Make Construction",
+      ctx.doc.selected.every((e) => e.isConstruction)
+        ? t("commands.make-normal")
+        : t("commands.make-construction"),
     bindings: [{ key: "x" }],
     visible: hasSelection,
     run: (ctx) => {
@@ -554,9 +561,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     visible: hasSelection,
     enabled: (ctx) => ctx.doc.selected.length >= 2 && !selectionInClosedBlock(ctx),
     why: (ctx) =>
-      ctx.doc.selected.length < 2
-        ? "Select at least two objects to make a block"
-        : makeBlockRefusal(ctx),
+      ctx.doc.selected.length < 2 ? t("commandMsgs.selectTwoForBlock") : makeBlockRefusal(ctx),
     run: (ctx) => {
       // Guarded here, not only by `enabled`, so a direct run can never build a
       // degenerate one-entity block or one that overlaps another.
@@ -590,11 +595,11 @@ export const EDIT_COMMANDS: EditCommand[] = [
   },
   {
     id: "edit-block",
-    label: (ctx) => (ctx.doc.editingBlock ? "Finish Block" : "Edit Block"),
+    label: (ctx) => (ctx.doc.editingBlock ? t("commands.finish-block") : t("commands.edit-block")),
     bindings: [{ key: "e", ctrl: true }],
     visible: (ctx) => hasBlockSelection(ctx) || ctx.doc.editingBlock !== null,
     enabled: (ctx) => hasBlockSelection(ctx) || ctx.doc.editingBlock !== null,
-    why: () => "Select a block to edit",
+    why: () => t("commandMsgs.selectBlockToEdit"),
     run: (ctx) => {
       // With a rigid block selected while already inside one, ENTER it: that is
       // the nested case, and "Finish" would be the wrong reading of the gesture.
@@ -615,7 +620,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     label: "Remove from Block",
     visible: hasBlockSelection,
     enabled: hasBlockSelection,
-    why: () => "Select a block member to remove from its block",
+    why: () => t("commandMsgs.selectBlockMember"),
     run: (ctx) => {
       const selectedIds = new Set(ctx.doc.selected.map((e) => e.id));
       const touched = ctx.doc.groups.filter(
@@ -654,7 +659,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     bindings: [{ key: "g", ctrl: true, shift: true }],
     visible: hasBlockSelection,
     enabled: hasBlockSelection,
-    why: () => "Select a block to explode",
+    why: () => t("commandMsgs.selectBlockToExplode"),
     run: (ctx) => {
       // ONE LEVEL, as AutoCAD EXPLODE does: the block record goes, its direct
       // entities become loose geometry, and its nested child blocks are revealed
@@ -683,7 +688,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     label: "Save Block to Library",
     visible: hasBlockSelection,
     enabled: hasBlockSelection,
-    why: () => "Select a block to save to the library",
+    why: () => t("commandMsgs.selectBlockToSave"),
     run: async (ctx) => {
       const selectedIds = new Set(ctx.doc.selected.map((e) => e.id));
       const blk = ctx.doc.groups.find(
@@ -694,18 +699,18 @@ export const EDIT_COMMANDS: EditCommand[] = [
       // definitions, so inserting it elsewhere brings the nesting with it.
       const captured = captureBlockTree(ctx.doc, blk);
       if (captured.entities.length === 0 && captured.children.length === 0) {
-        ctx.flash("That block has no members to save");
+        ctx.flash(t("designTree.blockEmpty"));
         return;
       }
       const name = await promptDialog({
-        title: "Save Block to Library",
-        label: "Block name",
+        title: t("designTree.saveBlockToLibrary"),
+        label: t("designTree.blockName"),
         initial: blk.name || undefined,
-        placeholder: "e.g. Mounting bracket",
+        placeholder: t("designTree.blockNamePlaceholder"),
       });
       if (name === null) return; // cancelled
       saveBlock(name, captured.entities, captured);
-      ctx.flash(`Saved "${name.trim() || "Block"}" to the library`);
+      ctx.flash(t("designTree.blockSaved", { name: name.trim() || t("designTree.block") }));
     },
   },
   {
@@ -713,7 +718,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     label: "Insert Block…",
     visible: () => listBlocks().length > 0,
     enabled: () => listBlocks().length > 0,
-    why: () => "The block library is empty — save a block first",
+    why: () => t("commandMsgs.libraryEmpty"),
     run: (ctx) => {
       const origin = ctx.pointerWorld ?? {
         x: ctx.doc.canvas.width / 2,
@@ -766,7 +771,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     // "Regenerate Patterns" on a document with no stale patterns is noise.
     visible: (ctx) => ctx.staleCount() > 0,
     enabled: (ctx) => ctx.staleCount() > 0,
-    why: () => "No patterns need regenerating",
+    why: () => t("commandMsgs.noPatternsStale"),
     run: (ctx) => ctx.regenerateStalePatterns(),
   },
   {
@@ -778,7 +783,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
         ctx.doc.selected.map((e) => e.id),
       );
       if (!feat) {
-        toast("Select a generated feature to edit.");
+        toast(t("commandMsgs.selectFeatureToEdit"));
         return;
       }
       openGeneratorDialog({
@@ -796,7 +801,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     label: "Trace Outline…",
     visible: (ctx) => ctx.doc.selected?.some((e) => e instanceof RasterImageEntity) ?? false,
     enabled: (ctx) => ctx.doc.selected?.some((e) => e instanceof RasterImageEntity) ?? false,
-    why: () => "Select an image or heightfield to trace its outline",
+    why: () => t("commandMsgs.selectImageToTrace"),
     run: (ctx) => {
       const img = ctx.doc.selected?.find(
         (e): e is RasterImageEntity => e instanceof RasterImageEntity,
@@ -830,7 +835,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     // message AND the active tool's hint on one row, and Select's hint is the
     // longest in the app. The first draft ran to 52 characters and wrapped the
     // bar to two lines — the same trap the offset refusals hit.
-    why: () => "Select something to zoom to.",
+    why: () => t("commandMsgs.selectToZoom"),
     run: (ctx) => ctx.fitSelection(),
   },
 ];
@@ -861,7 +866,7 @@ function booleanCommands(): EditCommand[] {
     label: captions[op],
     visible: hasSelection,
     enabled: (ctx: CommandContext) => ctx.doc.selected.length >= 2,
-    why: () => `Select two or more closed shapes to ${BOOLEAN_LABELS[op].toLowerCase()}.`,
+    why: () => t(`commandMsgs.selectToBoolean-${op}`),
     run: (ctx: CommandContext) => attempt(ctx, () => booleanSelected(ctx.doc, op).why),
   }));
 }
@@ -875,9 +880,9 @@ function booleanCommands(): EditCommand[] {
  */
 function centerCommands(): EditCommand[] {
   const axes: [CenterAxis, string, string][] = [
-    ["h", "Center Horizontally", "Centred horizontally"],
-    ["v", "Center Vertically", "Centred vertically"],
-    ["both", "Center in Shape", "Centred"],
+    ["h", "Center Horizontally", "centredH"],
+    ["v", "Center Vertically", "centredV"],
+    ["both", "Center in Shape", "centred"],
   ];
   return axes.map(([axis, label, done]): EditCommand => {
     const available = (ctx: CommandContext): boolean => hasSelection(ctx) && canCenter(ctx.doc);
@@ -886,7 +891,7 @@ function centerCommands(): EditCommand[] {
       label,
       visible: available,
       enabled: available,
-      why: () => "Select an object and the shape to centre it in",
+      why: () => t("commandMsgs.selectToCentre"),
       run: (ctx) => {
         const plan = planCenter(ctx.doc, axis);
         if (!plan.ok) {
@@ -900,11 +905,11 @@ function centerCommands(): EditCommand[] {
           plan.constraints,
         );
         if (rankWith - rankWithout === 0) {
-          ctx.flash("Already centred on that axis");
+          ctx.flash(t("commandMsgs.alreadyCentred"));
           return;
         }
         if (rankWith - rankWithout > variables - rankWithout) {
-          ctx.flash("Already positioned — remove a constraint to re-centre");
+          ctx.flash(t("commandMsgs.alreadyPositioned"));
           return;
         }
         ctx.pushHistory();
@@ -912,10 +917,10 @@ function centerCommands(): EditCommand[] {
         ctx.solve();
         if (ctx.lastSolveConverged() === false) {
           ctx.undo();
-          ctx.flash("Couldn't centre — it conflicts with an existing constraint");
+          ctx.flash(t("commandMsgs.centreConflicts"));
           return;
         }
-        ctx.flash(done);
+        ctx.flash(t(`commandMsgs.${done}`));
       },
     };
   });
@@ -1060,20 +1065,19 @@ export function resolveLayout(
 
 /** A command's label, resolved against the document and the surface asking. */
 export function labelFor(cmd: EditCommand, ctx: CommandContext, surface?: CommandSurface): string {
-  const base =
-    surface === "edit-menu" && cmd.menuLabel
-      ? cmd.menuLabel
-      : typeof cmd.label === "function"
-        ? cmd.label(ctx)
-        : cmd.label;
+  if (surface === "edit-menu" && cmd.menuLabel)
+    return tOr(`commands.${cmd.id}-menu`, cmd.menuLabel);
+  // A function label depends on the selection ("Finish Block" while editing
+  // one); it translates itself. Looking it up by id here used to override it
+  // with the fixed id's text, so the menu said "Edit Block" mid-edit.
+  if (typeof cmd.label === "function") return cmd.label(ctx);
+  return tOr(`commands.${cmd.id}`, cmd.label);
+}
 
-  const key =
-    surface === "context-menu" && cmd.id === "delete"
-      ? "commands.delete-context"
-      : `commands.${cmd.id}`;
-  const translated = t(key);
-  if (translated && translated !== key) return translated;
-  return base;
+/** The dictionary text for `key`, or `fallback` when there is none. */
+function tOr(key: string, fallback: string): string {
+  const s = t(key);
+  return s && s !== key ? s : fallback;
 }
 
 /**
@@ -1097,7 +1101,7 @@ export function labelFor(cmd: EditCommand, ctx: CommandContext, surface?: Comman
  */
 export function runCommand(cmd: EditCommand, ctx: CommandContext): void {
   if (cmd.enabled && !cmd.enabled(ctx)) {
-    ctx.flash(cmd.why?.(ctx) ?? `${labelFor(cmd, ctx)} isn't available right now`);
+    ctx.flash(cmd.why?.(ctx) ?? t("commandMsgs.unavailable", { label: labelFor(cmd, ctx) }));
     return;
   }
   cmd.run(ctx);

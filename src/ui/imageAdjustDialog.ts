@@ -1,4 +1,5 @@
-import { type DecodedImage, type ToneAdjust, adjustGrey } from "../core/imageManager";
+import { adjustGrey, type DecodedImage, type ToneAdjust } from "../core/imageManager";
+import { t } from "../i18n";
 import { registerModal } from "./modal";
 
 /**
@@ -35,7 +36,7 @@ export function openImageAdjustDialog(
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
   const titleEl = document.createElement("h3");
-  titleEl.textContent = "Adjust Image for Engraving";
+  titleEl.textContent = t("imageAdjust.title");
   hdr.appendChild(titleEl);
   dialog.appendChild(hdr);
 
@@ -45,9 +46,7 @@ export function openImageAdjustDialog(
 
   const note = document.createElement("p");
   note.className = "post-settings-note";
-  note.textContent =
-    "Dark = deeper/stronger burn, white = untouched. Tune brightness and contrast " +
-    "so the subject reads clearly — the preview is what the machine reproduces.";
+  note.textContent = t("imageAdjust.note");
   body.appendChild(note);
 
   // Preview canvas (drawn at image resolution, sized down by CSS).
@@ -108,14 +107,14 @@ export function openImageAdjustDialog(
   };
 
   const bSlider = slider(
-    "Brightness",
+    t("imageAdjust.brightness"),
     () => adj.brightness,
     (v) => {
       adj.brightness = v;
     },
   );
   const cSlider = slider(
-    "Contrast",
+    t("imageAdjust.contrast"),
     () => adj.contrast,
     (v) => {
       adj.contrast = v;
@@ -126,7 +125,7 @@ export function openImageAdjustDialog(
   ftr.className = "tp-dialog-footer";
   const reset = document.createElement("button");
   reset.className = "btn";
-  reset.textContent = "Reset";
+  reset.textContent = t("imageAdjust.reset");
   reset.style.marginRight = "auto";
   reset.addEventListener("click", () => {
     adj.brightness = 0;
@@ -139,11 +138,11 @@ export function openImageAdjustDialog(
   });
   const cancel = document.createElement("button");
   cancel.className = "btn";
-  cancel.textContent = "Cancel";
+  cancel.textContent = t("common.cancel");
   cancel.addEventListener("click", () => close());
   const place = document.createElement("button");
   place.className = "btn tp-apply-btn";
-  place.textContent = "Place";
+  place.textContent = t("textEdit.place");
   place.addEventListener("click", () => {
     close();
     onConfirm(adj);

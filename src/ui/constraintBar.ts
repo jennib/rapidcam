@@ -4,11 +4,9 @@
  * a solve. Buttons enable/disable based on whether the selection fits the type.
  */
 
-import { CONSTRAINT_ICONS } from "./constraintIcons";
-import { onLocaleChange, t } from "../i18n";
 import { dist } from "../core/vec2";
+import { onLocaleChange, t } from "../i18n";
 import {
-  CONSTRAINT_LABELS,
   type Constraint,
   type ConstraintType,
   type Geo,
@@ -16,13 +14,15 @@ import {
   makeConstraint,
   measureAngleBetweenLines,
   resolveLineGeom,
-  segmentRef,
   seedConstraintPoints,
+  segmentRef,
   tangentContactOutsideArcSweep,
 } from "../model/constraints";
 import { type CADDocument, STOCK_ENTITY_ID } from "../model/document";
 import { type CircleEntity, type Entity, type LineEntity, PolylineEntity } from "../model/entities";
 import { constraintJacobianRankChange, type SolveResult } from "../solver/solver";
+import { CONSTRAINT_ICONS } from "./constraintIcons";
+import { constraintLabel } from "./modelLabels";
 
 interface ButtonSpec {
   type: ConstraintType;
@@ -112,36 +112,36 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
           }),
         ]);
       }
-      return err("Select 2 points, or 1 circle + 1 line");
+      return err(t("constraintHints.errCoincident"));
 
     case "horizontal":
     case "vertical":
       if (lineRefs.length === 1) return ok([makeConstraint(type, { entities: [lineRefs[0]] })]);
       if (pts.length === 2) return ok([makeConstraint(type, { points: [pts[0], pts[1]] })]);
-      return err("Select 1 line/segment or 2 points");
+      return err(t("constraintHints.errLineOrPoints"));
 
     case "parallel":
     case "perpendicular":
       return lineRefs.length === 2
         ? ok([makeConstraint(type, { entities: lineRefs })])
-        : err("Select 2 lines/segments");
+        : err(t("constraintHints.errTwoLines"));
 
     case "equal":
       if (lineRefs.length === 2) return ok([makeConstraint("equal", { entities: lineRefs })]);
       if (circular.length === 2) return ok([makeConstraint("equal", { entities: ids(circular) })]);
-      return err("Select 2 lines/segments or 2 circles/arcs");
+      return err(t("constraintHints.errEqual"));
 
     case "concentric":
       return circular.length === 2
         ? ok([makeConstraint("concentric", { entities: ids(circular) })])
-        : err("Select 2 circles/arcs");
+        : err(t("constraintHints.errTwoCircles"));
 
     case "tangent": {
       if (lineRefs.length === 1 && circular.length === 1)
         return ok([makeConstraint("tangent", { entities: [lineRefs[0], circular[0].id] })]);
       if (circular.length === 2)
         return ok([makeConstraint("tangent", { entities: ids(circular) })]);
-      return err("Select 1 line/segment and 1 circle/arc, or 2 arcs/circles");
+      return err(t("constraintHints.errTangent"));
     }
 
     case "pointOnLine": {
@@ -151,13 +151,13 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
           : lineRefs;
       return pts.length === 1 && targetLines.length === 1
         ? ok([makeConstraint("pointOnLine", { points: [pts[0]], entities: [targetLines[0]] })])
-        : err("Select 1 point and 1 line/segment");
+        : err(t("constraintHints.errPointOnLine"));
     }
 
     case "pointOnArc":
       return pts.length === 1 && arcs.length === 1
         ? ok([makeConstraint("pointOnArc", { points: [pts[0]], entities: [arcs[0].id] })])
-        : err("Select 1 point and 1 arc");
+        : err(t("constraintHints.errPointOnArc"));
 
     case "midpoint": {
       const targetLines =
@@ -170,37 +170,37 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
       // the other two (e.g. circle centre + two opposite rectangle corners).
       if (pts.length === 3 && ents.length === 0)
         return ok([makeConstraint("midpoint", { points: [pts[0], pts[1], pts[2]] })]);
-      return err("Select 1 point and 1 line, or 3 points (first selected = midpoint)");
+      return err(t("constraintHints.errMidpoint"));
     }
 
     case "symmetric":
       return pts.length === 2 && lineRefs.length === 1
         ? ok([makeConstraint("symmetric", { points: [pts[0], pts[1]], entities: [lineRefs[0]] })])
-        : err("Select 2 points and 1 line/segment (symmetry axis)");
+        : err(t("constraintHints.errSymmetric"));
 
     case "collinear":
       return lineRefs.length === 2
         ? ok([makeConstraint("collinear", { entities: lineRefs })])
-        : err("Select 2 lines/segments");
+        : err(t("constraintHints.errTwoLines"));
 
     case "pointOnCircle":
       return pts.length === 1 && circles.length === 1
         ? ok([makeConstraint("pointOnCircle", { points: [pts[0]], entities: [circles[0].id] })])
-        : err("Select 1 point and 1 circle");
+        : err(t("constraintHints.errPointOnCircle"));
 
     case "angle": {
-      if (lineRefs.length !== 2) return err("Select 2 lines/segments");
+      if (lineRefs.length !== 2) return err(t("constraintHints.errTwoLines"));
       const byId = new Map(doc.entities.map((e) => [e.id, e]));
       const geo: Geo = (id) => byId.get(id);
       const g1 = resolveLineGeom(geo, lineRefs[0]);
       const g2 = resolveLineGeom(geo, lineRefs[1]);
-      if (!g1 || !g2) return err("Select 2 lines/segments");
+      if (!g1 || !g2) return err(t("constraintHints.errTwoLines"));
       const angle = measureAngleBetweenLines(g1, g2);
       return ok([makeConstraint("angle", { entities: lineRefs, params: [angle] })]);
     }
 
     case "fixedPoint": {
-      if (pts.length < 1) return err("Select 1+ points");
+      if (pts.length < 1) return err(t("constraintHints.errPoints"));
       const constraints: Constraint[] = [];
       for (const pt of pts) {
         const ent = doc.entities.find((e) => e.id === pt.entityId);
@@ -212,18 +212,18 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
           /* skip invalid point refs */
         }
       }
-      return constraints.length > 0 ? ok(constraints) : err("Select 1+ points");
+      return constraints.length > 0 ? ok(constraints) : err(t("constraintHints.errPoints"));
     }
 
     case "fixed":
       return ents.length >= 1
         ? ok(ents.map((e) => makeConstraint("fixed", { entities: [e.id] })))
-        : err("Select 1+ entities");
+        : err(t("constraintHints.errEntities"));
 
     case "center":
       // Not creatable from the Constraints bar — it's emitted by the Center /
       // Align command (which knows the mover and reference). Kept for exhaustiveness.
-      return err("Use the Center command (right-click or Align tools)");
+      return err(t("constraintHints.errCenter"));
   }
 }
 
@@ -263,8 +263,8 @@ export class ConstraintBar {
       const btn = document.createElement("button");
       btn.className = "cbtn";
       btn.innerHTML = CONSTRAINT_ICONS[b.type];
-      btn.title = `${CONSTRAINT_LABELS[b.type]} — ${b.hint}`;
-      btn.setAttribute("aria-label", CONSTRAINT_LABELS[b.type]);
+      btn.title = `${constraintLabel(b.type)} — ${b.hint}`;
+      btn.setAttribute("aria-label", constraintLabel(b.type));
       btn.addEventListener("click", () => this.apply(b));
       this.host.appendChild(btn);
       this.typeButtons.push({ spec: b, el: btn });
@@ -289,9 +289,7 @@ export class ConstraintBar {
       this.labelEl.textContent = t("constraints.title");
     }
     for (const { spec, el } of this.typeButtons) {
-      const nameKey = `constraints.${spec.type}`;
-      const nameTrans = t(nameKey);
-      const name = nameTrans !== nameKey ? nameTrans : CONSTRAINT_LABELS[spec.type];
+      const name = constraintLabel(spec.type);
 
       const hintKey = `constraints.${spec.type}Tip`;
       const hintTrans = t(hintKey);
@@ -324,12 +322,12 @@ export class ConstraintBar {
     const effectiveDof = variables - rankWithout;
 
     if (rankIncrease === 0) {
-      this.message("Constraint already implied by existing constraints", "error");
+      this.message(t("constraintHints.alreadyImplied"), "error");
       return;
     }
     if (rankIncrease > effectiveDof) {
       this.message(
-        `Would over-constrain (${effectiveDof} DOF free, constraint adds ${rankIncrease})`,
+        t("constraintHints.wouldOverConstrain", { dof: effectiveDof, rank: rankIncrease }),
         "error",
       );
       return;
@@ -342,7 +340,7 @@ export class ConstraintBar {
 
     if (solveRes && !solveRes.converged) {
       this.undo();
-      this.message("Constraint conflicts or over-constrains the sketch", "error");
+      this.message(t("constraintHints.conflicts"), "error");
       return;
     }
 
@@ -353,11 +351,14 @@ export class ConstraintBar {
       return (id) => m.get(id);
     })();
     if (res.constraints.some((c) => tangentContactOutsideArcSweep(c, geo))) {
-      this.message("Added tangent — contact point lies outside the arc's sweep", "warn");
+      this.message(t("constraintHints.tangentOutsideSweep"), "warn");
       return;
     }
 
-    this.message(`Added ${CONSTRAINT_LABELS[spec.type].toLowerCase()}`, "ok");
+    this.message(
+      t("constraintHints.added", { type: constraintLabel(spec.type).toLowerCase() }),
+      "ok",
+    );
   }
 
   private refresh(): void {

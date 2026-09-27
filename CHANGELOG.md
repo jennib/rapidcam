@@ -13,6 +13,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **RapidCAM in French and Simplified Chinese.** The interface — menus, panels,
+  the toolpath dialog, tool hints, messages and dialogs — is available in French
+  (`fr`) and Simplified Chinese (`zh-CN`). It follows your browser or system
+  language automatically, and the language menu in the top bar changes it at any
+  time. Still in English for now: the User Guide (help), the pre-flight check's
+  findings, and the comments written into the G-code itself. Saved files are
+  unchanged — a design made in French opens the same in English.
 - **A way to the desktop app from the web.** Help ▸ Download the Desktop App,
   and a line in About. When a browser can't connect to a machine over USB (no
   Web Serial, e.g. Safari), the message now also offers the desktop app, which

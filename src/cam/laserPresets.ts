@@ -40,9 +40,6 @@ const STORAGE_KEY = StorageKeys.laserPresets;
  * name is "Material preset", per the field label and the manage dialog).
  * One string, so the two cannot drift again.
  */
-export const SAVE_PRESET_TITLE =
-  "Save this toolpath's power, speed and passes as a material preset";
-
 export type LaserPresetKind = "cut" | "engrave" | "score";
 
 /**

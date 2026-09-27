@@ -452,7 +452,23 @@ export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
   reconcileLoadedFeatures(doc);
 }
 
-export async function openFile(): Promise<{
+/**
+ * What `openFile` says. fileio is loaded by the G-code workers and the CLI, so
+ * it imports no dictionaries; a UI caller passes its reader's words.
+ */
+export interface OpenFileText {
+  pickerDescription: string;
+  notRcam: string;
+  unreadable: string;
+}
+
+export const OPEN_FILE_TEXT_EN: OpenFileText = {
+  pickerDescription: "RapidCAM Project (.rcam)",
+  notRcam: "Could not open file — not a valid .rcam file.",
+  unreadable: "Could not read the file.",
+};
+
+export async function openFile(words: OpenFileText = OPEN_FILE_TEXT_EN): Promise<{
   name: string;
   file: RcamFile;
   handle?: FileSystemFileHandle;
@@ -462,7 +478,7 @@ export async function openFile(): Promise<{
       const [handle] = await (window as any).showOpenFilePicker({
         types: [
           {
-            description: "RapidCAM Project (.rcam)",
+            description: words.pickerDescription,
             accept: {
               "application/json": [".rcam"],
             },
@@ -514,12 +530,12 @@ export async function openFile(): Promise<{
           pushRecent({ name, savedAt: Date.now(), data: file });
           settle({ name, file });
         } catch {
-          showError("Could not open file — not a valid .rcam file.");
+          showError(words.notRcam);
           settle(null);
         }
       };
       reader.onerror = () => {
-        showError("Could not read the file.");
+        showError(words.unreadable);
         settle(null);
       };
       reader.readAsText(f);

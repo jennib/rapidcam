@@ -8,7 +8,6 @@ import { RasterImageEntity } from "../../../../model/entities";
 import {
   type DitherMode,
   DITHER_MODES,
-  DITHER_LABELS,
   ditherRampRGBA,
 } from "../../../../cam/dither";
 import {
@@ -18,7 +17,6 @@ import {
   presetsFor,
   addPreset,
   newPresetId,
-  SAVE_PRESET_TITLE,
 } from "../../../../cam/laserPresets";
 import type { OpState, OpDialogEvents } from "../opDialogState";
 import {
@@ -30,19 +28,21 @@ import {
   feedU,
   beamLayer,
 } from "../dialogDom";
+import { t } from "../../../../i18n";
+import { ditherLabel, presetKindLabel } from "../../../laserLabels";
 
 export function buildLaserSection(
   doc: CADDocument,
   state: OpState,
   events: OpDialogEvents,
 ): { root: HTMLElement; update: () => void } {
-  const sec = dSection("Laser");
+  const sec = dSection(t("toolpath.laserTitle"));
 
   const feed = paramRow(
     doc,
     state,
     "feedrate",
-    `Feed (${doc.displayUnit}/min)`,
+    t("toolpath.feedrate", { unit: doc.displayUnit }),
     () => state.feedrate,
     (v) => {
       state.feedrate = v;
@@ -53,7 +53,7 @@ export function buildLaserSection(
     doc,
     state,
     "laserPower",
-    "Power (%)",
+    t("toolpath.power"),
     () => state.laserPower,
     (v) => {
       state.laserPower = v;
@@ -64,7 +64,7 @@ export function buildLaserSection(
     doc,
     state,
     "laserPasses",
-    "Passes",
+    t("toolpath.passes"),
     () => state.laserPasses,
     (v) => {
       state.laserPasses = v;
@@ -75,7 +75,7 @@ export function buildLaserSection(
     doc,
     state,
     "kerfWidth",
-    `Kerf width (${doc.displayUnit})`,
+    t("toolpath.kerf", { unit: doc.displayUnit }),
     () => state.kerfWidth,
     (v) => {
       state.kerfWidth = v;
@@ -123,16 +123,15 @@ export function buildLaserSection(
       f.badge.style.opacity = layer ? "0.25" : "";
     }
     if (layer) {
-      layerNote.textContent = `Power, speed and passes come from the "${layer.name}" layer.`;
-      layerNote.title =
-        "Edit them in the Layers panel to change every toolpath cutting this layer.";
-      layerBtn.textContent = "Use custom settings";
-      layerBtn.title = `Give this toolpath its own power and speed, independent of the "${layer.name}" layer`;
+      layerNote.textContent = t("laser.layerNote", { layer: layer.name });
+      layerNote.title = t("laser.layerNoteTip");
+      layerBtn.textContent = t("toolpath.useCustomSettings");
+      layerBtn.title = t("laser.forkTip", { layer: layer.name });
     } else if (forkedFrom) {
-      layerNote.textContent = `Custom settings — not following the "${forkedFrom.name}" layer.`;
+      layerNote.textContent = t("laser.forkedNote", { layer: forkedFrom.name });
       layerNote.title = "";
-      layerBtn.textContent = "Follow the layer";
-      layerBtn.title = `Take power, speed and passes from the "${forkedFrom.name}" layer again`;
+      layerBtn.textContent = t("toolpath.followLayer");
+      layerBtn.title = t("laser.followTip", { layer: forkedFrom.name });
     }
   };
 
@@ -166,12 +165,12 @@ export function buildLaserSection(
   fillChk.type = "checkbox";
   fillChk.className = "settings-checkbox";
   fillChk.checked = state.laserFill;
-  const fillRow = dField("Fill area (engrave solid)", fillChk);
+  const fillRow = dField(t("toolpath.fillArea"), fillChk);
   const fillSpacing = paramRow(
     doc,
     state,
     "laserFillSpacing",
-    `Fill spacing (${doc.displayUnit})`,
+    t("toolpath.fillSpacing", { unit: doc.displayUnit }),
     () => state.laserFillSpacing,
     (v) => {
       state.laserFillSpacing = v;
@@ -182,7 +181,7 @@ export function buildLaserSection(
     doc,
     state,
     "laserOverscan",
-    `Overscan (${doc.displayUnit}, 0=off)`,
+    t("toolpath.overscan", { unit: doc.displayUnit }),
     () => state.laserOverscan,
     (v) => {
       state.laserOverscan = v;
@@ -198,7 +197,7 @@ export function buildLaserSection(
     doc,
     state,
     "rasterLineInterval",
-    `Line interval (${doc.displayUnit})`,
+    t("toolpath.rasterLinePitch", { unit: doc.displayUnit }),
     () => state.rasterLineInterval,
     (v) => {
       state.rasterLineInterval = v;
@@ -209,7 +208,7 @@ export function buildLaserSection(
     doc,
     state,
     "rasterDotPitch",
-    `Dot pitch (${doc.displayUnit}, 0=square)`,
+    t("toolpath.rasterDotPitch", { unit: doc.displayUnit }),
     () => state.rasterDotPitch,
     (v) => {
       state.rasterDotPitch = v;
@@ -220,7 +219,7 @@ export function buildLaserSection(
     doc,
     state,
     "rasterMinPower",
-    "Min power (%)",
+    t("toolpath.minPower"),
     () => state.rasterMinPower,
     (v) => {
       state.rasterMinPower = v;
@@ -235,16 +234,12 @@ export function buildLaserSection(
   for (const mode of ["none", ...DITHER_MODES] as DitherMode[]) {
     const o = document.createElement("option");
     o.value = mode;
-    o.textContent = DITHER_LABELS[mode];
+    o.textContent = ditherLabel(mode);
     rDitherSel.appendChild(o);
   }
   rDitherSel.value = state.rasterDither;
-  rDitherSel.title =
-    "Dithering renders tone as a pattern of full-power dots (density = darkness) " +
-    "rather than modulating power per dot. Floyd–Steinberg is the classic; Jarvis " +
-    "is smoother; Atkinson is higher-contrast (good on wood); Ordered is a fast " +
-    "Bayer pattern. Off = greyscale power modulation.";
-  const rDitherRow = dField("Dithering", rDitherSel);
+  rDitherSel.title = t("laser.ditherTip");
+  const rDitherRow = dField(t("toolpath.dithering"), rDitherSel);
 
   // Live pattern swatch — the difference between dither methods is the dot TEXTURE,
   // which is invisible in the main preview (a ~0.1mm dot is sub-pixel and every
@@ -257,10 +252,10 @@ export function buildLaserSection(
   rDitherSwatch.width = SW;
   rDitherSwatch.height = SH;
   rDitherSwatch.style.cssText = `width:${SW}px;height:${SH}px;image-rendering:pixelated;border-radius:4px;display:block;`;
-  rDitherSwatch.title = "Magnified pattern preview (1 pixel = 1 laser dot) — dark→light ramp";
+  rDitherSwatch.title = t("laser.swatchTip");
   const rDitherSwatchCap = document.createElement("span");
   rDitherSwatchCap.style.cssText = "opacity:0.6;font-size:11px;";
-  rDitherSwatchCap.textContent = "Pattern (magnified: 1 px = 1 dot)";
+  rDitherSwatchCap.textContent = t("laser.swatchCaption");
   const rDitherSwatchRow = document.createElement("div");
   rDitherSwatchRow.className = "props-row";
   rDitherSwatchRow.style.cssText = "flex-direction:column;align-items:flex-start;gap:2px;";
@@ -281,7 +276,7 @@ export function buildLaserSection(
   invChk.addEventListener("change", () => {
     state.rasterInvert = invChk.checked;
   });
-  const rInvRow = dField("Invert (engrave light areas)", invChk);
+  const rInvRow = dField(t("toolpath.ditherInvert"), invChk);
   sec.appendChild(rLine.el);
   sec.appendChild(rDot.el);
   sec.appendChild(markAdvanced(rMin.el));
@@ -297,7 +292,7 @@ export function buildLaserSection(
   airChk.addEventListener("change", () => {
     state.airAssist = airChk.checked;
   });
-  sec.appendChild(markAdvanced(dField("Air assist (M8/M9)", airChk)));
+  sec.appendChild(markAdvanced(dField(t("toolpath.airAssist"), airChk)));
 
   // --- material presets ----------------------------------------------------
   // Recipes are per-machine and per-material, so the picker only offers ones
@@ -326,19 +321,19 @@ export function buildLaserSection(
   const presetRow = document.createElement("div");
   presetRow.className = "tp-field tp-preset-row";
   const presetLabel = document.createElement("label");
-  presetLabel.textContent = "Material preset";
+  presetLabel.textContent = t("toolpath.preset");
   const presetBtns = document.createElement("div");
   presetBtns.style.cssText = "display:flex;gap:6px;flex:1;";
 
   const loadPresetBtn = document.createElement("button");
   loadPresetBtn.type = "button";
   loadPresetBtn.className = "btn tp-preset-load";
-  loadPresetBtn.textContent = "Load preset";
+  loadPresetBtn.textContent = t("toolpath.loadPreset");
   const savePresetBtn = document.createElement("button");
   savePresetBtn.type = "button";
   savePresetBtn.className = "btn tp-preset-save";
-  savePresetBtn.textContent = "Save as preset…";
-  savePresetBtn.title = SAVE_PRESET_TITLE;
+  savePresetBtn.textContent = t("toolpath.savePreset");
+  savePresetBtn.title = t("opItem.savePresetTip");
   presetBtns.append(loadPresetBtn, savePresetBtn);
   presetRow.append(presetLabel, presetBtns);
 
@@ -356,9 +351,7 @@ export function buildLaserSection(
       mt.className = "tp-preset-empty";
       mt.style.cssText = "padding:8px;font-size:11px;color:var(--text-dim);line-height:1.5;";
       // No starter numbers on purpose — see cam/laserPresets.ts.
-      mt.textContent =
-        `No ${presetKind()} presets saved yet. Dial in power and speed (the ` +
-        `Material Test button generates a grid), then "Save as preset…".`;
+      mt.textContent = t("laser.noPresets", { kind: presetKindLabel(presetKind()) });
       presetPicker.appendChild(mt);
       return;
     }
@@ -398,13 +391,14 @@ export function buildLaserSection(
   });
 
   savePresetBtn.addEventListener("click", async () => {
-    const suggested = state.name?.trim() || `${presetKind()} preset`;
+    const suggested =
+      state.name?.trim() || t("laser.presetDefaultName", { kind: presetKindLabel(presetKind()) });
     const name = (
       await promptDialog({
-        title: "Save Material Preset",
-        label: "Preset name",
+        title: t("toolpath.savePresetTitle"),
+        label: t("toolpath.presetNameLabel"),
         initial: suggested,
-        confirmLabel: "Save",
+        confirmLabel: t("common.save"),
       })
     )?.trim();
     if (!name) return;

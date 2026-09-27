@@ -47,7 +47,9 @@ export const livingHinge: Generator = {
     const activeH = height - 2 * border;
 
     if (activeW <= cutPitch || activeH <= slitLength) {
-      s.note("Border margin is too large for the hinge dimensions — hinge cuts omitted.");
+      s.note("Border margin is too large for the hinge dimensions — hinge cuts omitted.", {
+        key: "hingeMarginTooLarge",
+      });
       return [outer];
     }
 

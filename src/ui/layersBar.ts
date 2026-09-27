@@ -1,16 +1,16 @@
+import { loadPresets } from "../cam/laserPresets";
+import { DEFAULTS, getAssociatedOperations, type LaserJobKind } from "../cam/types";
+import { formatLength, fromMM, parseLength, toMM } from "../core/units";
+import { onLocaleChange, t, tPlural } from "../i18n";
+import { blockSubtreeEntityIds } from "../model/blockTree";
 import type { CADDocument, LayerDef } from "../model/document";
 import { uniqueId } from "../model/ids";
-import { confirmDialog } from "./modal";
-import { DEFAULTS, getAssociatedOperations, type LaserJobKind } from "../cam/types";
-import { JOB_KIND_LABELS } from "../cam/laserJob";
-import { loadPresets } from "../cam/laserPresets";
-import { formatLength, fromMM, parseLength, toMM } from "../core/units";
-import { STATE_ICONS } from "./stateIcons";
 import { ContextMenu } from "./contextMenu";
-import { toast } from "./toast";
-import { blockSubtreeEntityIds } from "../model/blockTree";
 import { getTreeDragPayload, setTreeDragPayload } from "./designTree";
-import { onLocaleChange, t } from "../i18n";
+import { jobKindLabels, presetKindLabel } from "./laserLabels";
+import { confirmDialog } from "./modal";
+import { STATE_ICONS } from "./stateIcons";
+import { toast } from "./toast";
 
 export class LayersBar {
   private content!: HTMLElement;
@@ -71,7 +71,7 @@ export class LayersBar {
       this.pushHistory();
       const newLayer: LayerDef = {
         id: uniqueId("layer"),
-        name: `Layer ${this.doc.layers.length + 1}`,
+        name: t("layers.newLayerName", { n: this.doc.layers.length + 1 }),
         color: "#10b981", // default new layer color (emerald)
         visible: true,
         locked: false,
@@ -151,7 +151,7 @@ export class LayersBar {
       nameInp.title = layer.name;
       nameInp.onchange = () => {
         this.pushHistory();
-        layer.name = nameInp.value || "Layer";
+        layer.name = nameInp.value || t("layers.defaultName");
         this.doc.emitChange();
       };
       row.appendChild(nameInp);
@@ -210,7 +210,7 @@ export class LayersBar {
         const htInp = document.createElement("input");
         htInp.type = "text";
         htInp.value = layer.fixtureHeight ? formatLength(layer.fixtureHeight, unit) : "";
-        htInp.placeholder = "unset";
+        htInp.placeholder = t("common.unset");
         htInp.className = "dim";
         htInp.style.width = "42px";
         htInp.title = t("layers.clampHeightTip", { unit });
@@ -283,7 +283,7 @@ export class LayersBar {
             const targets =
               ent.selected && this.doc.selected.length > 1 ? this.doc.selected : [ent];
             this.doc.moveEntitiesToLayer(targets, layer.id);
-            toast(`Moved to ${layer.name}`);
+            toast(t("designTree.movedTo", { layer: layer.name }));
           }
         } else if (payload.type === "group") {
           const g = this.doc.groups.find((x) => x.id === payload.id);
@@ -291,7 +291,7 @@ export class LayersBar {
             const memberIds = blockSubtreeEntityIds(this.doc, g);
             this.pushHistory();
             this.doc.moveEntitiesToLayer(memberIds, layer.id);
-            toast(`Moved to ${layer.name}`);
+            toast(t("designTree.movedTo", { layer: layer.name }));
           }
         }
         setTreeDragPayload(null);
@@ -315,16 +315,16 @@ export class LayersBar {
 
     this.menu.show(ev.clientX, ev.clientY, [
       {
-        label: "Move Selection Here",
+        label: t("layers.moveSelectionHere"),
         enabled: canMoveSelection,
         onClick: () => {
           this.pushHistory();
           this.doc.moveEntitiesToLayer(selectedEnts, layer.id);
-          toast(`Moved selection to ${layer.name}`);
+          toast(t("layers.movedSelection", { layer: layer.name }));
         },
       },
       {
-        label: "Select All on Layer",
+        label: t("layers.selectAllOnLayer"),
         enabled: entsOnLayer.length > 0,
         onClick: () => {
           this.doc.clearSelection();
@@ -333,7 +333,7 @@ export class LayersBar {
         },
       },
       {
-        label: "Set as Active Layer",
+        label: t("layers.setActive"),
         enabled: this.doc.activeLayerId !== layer.id,
         onClick: () => {
           this.doc.activeLayerId = layer.id;
@@ -342,7 +342,7 @@ export class LayersBar {
       },
       "sep",
       {
-        label: "Delete Layer",
+        label: t("layers.deleteLayer"),
         enabled: this.doc.layers.length > 1,
         onClick: () => void this.deleteLayer(layer),
       },
@@ -363,12 +363,12 @@ export class LayersBar {
       );
       const opsNote =
         ops.length > 0
-          ? `\n\nWarning: ${entsOnLayer.length > 1 ? "Objects on this layer are" : "An object on this layer is"} associated with toolpath${ops.length > 1 ? "s" : ""}:\n${[...new Set(ops.map((o) => o.name))].map((n) => `• ${n}`).join("\n")}`
+          ? `\n\n${tPlural("layers.deleteOpsWarning", entsOnLayer.length)}\n${[...new Set(ops.map((o) => o.name))].map((n) => `• ${n}`).join("\n")}`
           : "";
       const ok = await confirmDialog({
-        title: "Delete layer?",
-        message: `Layer "${layer.name}" contains ${entsOnLayer.length} object${entsOnLayer.length > 1 ? "s" : ""}.\nDeleting the layer deletes them too.${opsNote}`,
-        confirmLabel: "Delete",
+        title: t("layers.deleteTitle"),
+        message: `${tPlural("layers.deleteMessage", entsOnLayer.length, { name: layer.name })}${opsNote}`,
+        confirmLabel: t("common.delete"),
         danger: true,
       });
       if (!ok) return;
@@ -437,14 +437,12 @@ export class LayersBar {
     // toolpaths are BUILT, not applied live (see cam/laserJob.ts).
     const kindSel = document.createElement("select");
     kindSel.className = "dim layer-beam-kind";
-    kindSel.title =
-      "What the geometry on this layer is for. Used by “Toolpaths from Layers”; " +
-      "changing it does not retype toolpaths that already exist.";
+    kindSel.title = t("laser.jobTip");
     const none = document.createElement("option");
     none.value = "";
-    none.textContent = "Tuning only (no job)";
+    none.textContent = t("laser.tuningOnly");
     kindSel.appendChild(none);
-    for (const [k, label] of Object.entries(JOB_KIND_LABELS)) {
+    for (const [k, label] of Object.entries(jobKindLabels())) {
       const o = document.createElement("option");
       o.value = k;
       o.textContent = label;
@@ -466,13 +464,11 @@ export class LayersBar {
     if (recipe.kind === "cut") {
       const sideSel = document.createElement("select");
       sideSel.className = "dim layer-beam-side";
-      sideSel.title =
-        "Which side of the line the kerf is taken from. Auto cuts outlines outside " +
-        "and enclosed holes inside, so both finish at the size you drew.";
+      sideSel.title = t("laser.kerfTip");
       for (const [v, label] of [
-        ["", "Kerf: auto"],
-        ["outside", "Kerf: outside"],
-        ["inside", "Kerf: inside"],
+        ["", t("laser.kerfAuto")],
+        ["outside", t("laser.kerfOutside")],
+        ["inside", t("laser.kerfInside")],
       ] as const) {
         const o = document.createElement("option");
         o.value = v;
@@ -489,14 +485,14 @@ export class LayersBar {
     }
 
     line().append(
-      num(String(recipe.laserPower), "38px", "Beam power, % of machine maximum", (v) => {
+      num(String(recipe.laserPower), "38px", t("laser.powerTip"), (v) => {
         recipe.laserPower = Math.min(100, v);
       }),
       unitTag("%"),
       num(
         String(round3(fromMM(recipe.feedrate, unit))),
         "58px",
-        `Cutting speed, ${unit}/min`,
+        t("laser.speedTip", { unit }),
         (v) => {
           // Floor at 1, exactly as the toolpath dialog's feed field does. Zero
           // is not a slow cut: it emits `F0`, which a controller rejects or
@@ -511,15 +507,10 @@ export class LayersBar {
 
     const second = line();
     second.append(
-      num(
-        String(recipe.laserPasses),
-        "38px",
-        "How many times the beam re-traces each path",
-        (v) => {
-          recipe.laserPasses = Math.max(1, Math.round(v));
-        },
-      ),
-      unitTag(recipe.laserPasses === 1 ? "pass" : "passes"),
+      num(String(recipe.laserPasses), "38px", t("laser.passesTip"), (v) => {
+        recipe.laserPasses = Math.max(1, Math.round(v));
+      }),
+      unitTag(tPlural("laser.passUnit", recipe.laserPasses)),
     );
 
     // Fill from a saved recipe. Every kind is offered, labelled — a layer isn't
@@ -529,15 +520,15 @@ export class LayersBar {
     if (presets.length > 0) {
       const sel = document.createElement("select");
       sel.className = "dim layer-beam-preset";
-      sel.title = "Fill power, speed and passes from a saved material preset";
+      sel.title = t("laser.presetTip");
       const placeholder = document.createElement("option");
       placeholder.value = "";
-      placeholder.textContent = "Preset…";
+      placeholder.textContent = t("laser.presetPlaceholder");
       sel.appendChild(placeholder);
       for (const p of presets) {
         const o = document.createElement("option");
         o.value = p.id;
-        o.textContent = `${p.name} (${p.kind})`;
+        o.textContent = t("laser.presetOption", { name: p.name, kind: presetKindLabel(p.kind) });
         sel.appendChild(o);
       }
       sel.onchange = () => {

@@ -10,35 +10,36 @@
  * document variables (e.g. "pitch", "pitch * 2").
  */
 
-import { builtinContext, type CADDocument, resolveOrigin } from "../model/document";
-import { selectionBounds } from "../core/transform";
-import type { Vec2 } from "../core/vec2";
-import type { Entity, EntityId } from "../model/entities";
-import type {
-  PatternDef,
-  LinearPatternDef,
-  CircularPatternDef,
-  HexPatternDef,
-  LinearPatternParams,
-  CircularPatternParams,
-  HexPatternParams,
-} from "../model/patterns";
-import {
-  createLinearPattern,
-  regenerateLinearPattern,
-  createCircularPattern,
-  regenerateCircularPattern,
-  createHexPattern,
-  regenerateHexPattern,
-  previewPatternCopies,
-  closedOutline,
-} from "../model/patternEngine";
-import { rectInsidePolygon } from "../core/polygon";
-import type { PreviewShape } from "../view/overlay";
-import { entityPreviews } from "../view/entityPreview";
-import { varMap } from "../model/variables";
 import { evalExpr } from "../core/expr";
+import { rectInsidePolygon } from "../core/polygon";
+import { selectionBounds } from "../core/transform";
 import { formatLength, parseLength } from "../core/units";
+import type { Vec2 } from "../core/vec2";
+import { t } from "../i18n";
+import { builtinContext, type CADDocument, resolveOrigin } from "../model/document";
+import type { Entity, EntityId } from "../model/entities";
+import {
+  closedOutline,
+  createCircularPattern,
+  createHexPattern,
+  createLinearPattern,
+  previewPatternCopies,
+  regenerateCircularPattern,
+  regenerateHexPattern,
+  regenerateLinearPattern,
+} from "../model/patternEngine";
+import type {
+  CircularPatternDef,
+  CircularPatternParams,
+  HexPatternDef,
+  HexPatternParams,
+  LinearPatternDef,
+  LinearPatternParams,
+  PatternDef,
+} from "../model/patterns";
+import { varMap } from "../model/variables";
+import { entityPreviews } from "../view/entityPreview";
+import type { PreviewShape } from "../view/overlay";
 import { registerModal } from "./modal";
 import { toast } from "./toast";
 
@@ -67,7 +68,7 @@ export function openLinearPatternDialog(
     buildLinearDialog(doc, pushHistory, existing, onPreview);
   } else {
     if (doc.selected.length === 0) {
-      toast("Select entities to pattern first.");
+      toast(t("patterns.selectFirst"));
       return;
     }
     buildLinearDialog(doc, pushHistory, null, onPreview);
@@ -84,7 +85,7 @@ export function openCircularPatternDialog(
     buildCircularDialog(doc, pushHistory, existing, onPreview);
   } else {
     if (doc.selected.length === 0) {
-      toast("Select entities to pattern first.");
+      toast(t("patterns.selectFirst"));
       return;
     }
     buildCircularDialog(doc, pushHistory, null, onPreview);
@@ -113,37 +114,40 @@ function buildLinearDialog(
     doc.regionPickHandler = null;
   });
   if (onPreview) backdrop.classList.add("tp-backdrop--peek");
-  const dialog = makeDialog(backdrop, editing ? "Edit Linear Pattern" : "Linear Pattern");
+  const dialog = makeDialog(
+    backdrop,
+    editing ? t("patterns.editLinearTitle") : t("patterns.linearTitle"),
+  );
   const body = dialog.querySelector(".tp-dialog-body") as HTMLElement;
 
   const cxInp = addTextField(
     body,
-    "Count X",
+    t("patterns.countX"),
     p?.countXExpr ?? String(p?.countX ?? 3),
-    "(count or variable)",
+    t("patterns.countPlaceholder"),
   );
   const sxInp = addTextField(
     body,
-    "Gap X",
+    t("patterns.gapX"),
     p?.spacingXExpr ?? String(p?.spacingX ?? 0),
-    "(mm or variable)",
+    t("patterns.mmPlaceholder"),
   );
   const cyInp = addTextField(
     body,
-    "Count Y",
+    t("patterns.countY"),
     p?.countYExpr ?? String(p?.countY ?? 1),
-    "(count or variable)",
+    t("patterns.countPlaceholder"),
   );
   const syInp = addTextField(
     body,
-    "Gap Y",
+    t("patterns.gapY"),
     p?.spacingYExpr ?? String(p?.spacingY ?? 0),
-    "(mm or variable)",
+    t("patterns.mmPlaceholder"),
   );
 
-  const modeInp = addSelect(body, "Spacing is", [
-    ["step", "Centre to centre"],
-    ["gap", "Gap between copies"],
+  const modeInp = addSelect(body, t("patterns.spacingIs"), [
+    ["step", t("patterns.centreToCentre")],
+    ["gap", t("patterns.gapBetween")],
   ]);
   // A NEW pattern starts as a seamless tiling: the distance you care about when
   // filling a panel is the space BETWEEN copies, and zero of it is the case that
@@ -157,8 +161,8 @@ function buildLinearDialog(
     const gap = modeInp.value === "gap";
     const lx = sxInp.parentElement?.querySelector("label");
     const ly = syInp.parentElement?.querySelector("label");
-    if (lx) lx.textContent = gap ? "Gap X" : "Spacing X";
-    if (ly) ly.textContent = gap ? "Gap Y" : "Spacing Y";
+    if (lx) lx.textContent = gap ? t("patterns.gapX") : t("patterns.spacingX");
+    if (ly) ly.textContent = gap ? t("patterns.gapY") : t("patterns.spacingY");
   };
   relabelSpacing();
   modeInp.addEventListener("change", relabelSpacing);
@@ -166,14 +170,14 @@ function buildLinearDialog(
   // The arithmetic nobody should have to do by hand: butt the copies up against
   // each other. In centre-to-centre that is the motif's own width and height;
   // in gap terms it is simply zero.
-  const seamless = addButton(body, "Match item size", () => {
+  const seamless = addButton(body, t("patterns.matchItemSize"), () => {
     if (modeInp.value === "gap") {
       sxInp.value = "0";
       syInp.value = "0";
     } else {
       const b = selectionBounds(sourceEntities());
       if (!b) {
-        toast("Nothing to measure — select the shape you want to repeat.");
+        toast(t("patterns.nothingToMeasure"));
         return;
       }
       sxInp.value = trimNumber(b.max.x - b.min.x);
@@ -181,7 +185,7 @@ function buildLinearDialog(
     }
     refresh();
   });
-  seamless.title = "Set the spacing so copies sit edge to edge, with no gap and no overlap";
+  seamless.title = t("patterns.seamlessTip");
 
   // Size the grid on the canvas instead of typing counts: sweep out the area you
   // want filled and the counts follow, at whatever spacing is set.
@@ -191,22 +195,22 @@ function buildLinearDialog(
   // regionPickHandler / regionHoverHandler seam that the toolpath dialog already
   // uses — so a canvas press while a modal is open needs no new plumbing in the
   // app's pointer path, which is the part that would be easy to break.
-  const sizeBtn = addButton(body, "Size on canvas", () => {
+  const sizeBtn = addButton(body, t("patterns.sizeOnCanvas"), () => {
     if (sizing) {
       stopSizing();
       return;
     }
     const b = selectionBounds(sourceEntities());
     if (!b) {
-      toast("Nothing to measure — select the shape you want to repeat.");
+      toast(t("patterns.nothingToMeasure"));
       return;
     }
     startSizing(b);
   });
-  sizeBtn.title = "Sweep out the area to fill; the counts follow";
+  sizeBtn.title = t("patterns.sweepAreaTip");
 
-  const mirXInp = addCheckbox(body, "Mirror alternate columns", p?.mirrorCols === true);
-  const mirYInp = addCheckbox(body, "Mirror alternate rows", p?.mirrorRows === true);
+  const mirXInp = addCheckbox(body, t("patterns.mirrorCols"), p?.mirrorCols === true);
+  const mirYInp = addCheckbox(body, t("patterns.mirrorRows"), p?.mirrorRows === true);
   const bnd = boundaryControls(body, doc, existing);
 
   const infoEl = addInfo(body, "");
@@ -223,8 +227,8 @@ function buildLinearDialog(
     const cy = resolveCount(cyInp.value, doc, 1);
     infoEl.textContent =
       cx === null || cy === null
-        ? "Invalid count — enter a whole number or a variable."
-        : `${cx * cy} total instances (${cx} × ${cy} grid)`;
+        ? t("patterns.invalidCount")
+        : t("patterns.gridInfo", { n: cx * cy, cx, cy });
     if (!onPreview) return;
     const sx = resolveSpacing(sxInp.value, doc);
     const sy = resolveSpacing(syInp.value, doc);
@@ -263,12 +267,12 @@ function buildLinearDialog(
     sizing = false;
     doc.regionHoverHandler = null;
     doc.regionPickHandler = null;
-    sizeBtn.textContent = "Size on canvas";
+    sizeBtn.textContent = t("patterns.sizeOnCanvas");
     sizeBtn.classList.remove("tp-apply-btn");
   }
   function startSizing(b: { min: Vec2; max: Vec2 }): void {
     sizing = true;
-    sizeBtn.textContent = "Sweeping — click to set";
+    sizeBtn.textContent = t("patterns.sweepingClickToSet");
     sizeBtn.classList.add("tp-apply-btn");
     const w = b.max.x - b.min.x;
     const h = b.max.y - b.min.y;
@@ -296,17 +300,17 @@ function buildLinearDialog(
   modeInp.addEventListener("change", refresh);
   refresh();
 
-  addFooter(dialog, backdrop, editing ? "Re-apply" : "Create", () => {
+  addFooter(dialog, backdrop, editing ? t("patterns.reapply") : t("patterns.create"), () => {
     const countX = resolveCount(cxInp.value, doc, 1);
     const countY = resolveCount(cyInp.value, doc, 1);
     const spacingX = resolveSpacing(sxInp.value, doc);
     const spacingY = resolveSpacing(syInp.value, doc);
     if (countX === null || countY === null) {
-      toast("Invalid count — enter a whole number or a variable name.");
+      toast(t("patterns.invalidCountName"));
       return false;
     }
     if (spacingX === null || spacingY === null) {
-      toast("Invalid spacing — enter a number or a variable name.");
+      toast(t("patterns.invalidSpacing"));
       return false;
     }
     // A step of zero puts every copy exactly on the original. The drawing looks
@@ -323,11 +327,7 @@ function buildLinearDialog(
     const stepX = gapMode ? (b ? b.max.x - b.min.x : 0) + spacingX : spacingX;
     const stepY = gapMode ? (b ? b.max.y - b.min.y : 0) + spacingY : spacingY;
     if ((countX > 1 && stepX <= 0) || (countY > 1 && stepY <= 0)) {
-      toast(
-        gapMode
-          ? "That gap is negative enough to stack the copies on the original — they would be cut more than once."
-          : "Spacing of 0 would stack the copies on the original — they would be cut more than once.",
-      );
+      toast(gapMode ? t("patterns.negativeGap") : t("patterns.zeroSpacing"));
       return false;
     }
     if (countX === 1 && countY === 1) {
@@ -335,7 +335,7 @@ function buildLinearDialog(
       // correctly, removing its copies. Returning here blocked that and said
       // nothing, so winding a pattern back to one looked like a dead button.
       if (!editing) {
-        toast("A pattern needs more than one copy — raise a count.");
+        toast(t("patterns.needMoreThanOne"));
         return false;
       }
     }
@@ -400,14 +400,17 @@ function buildCircularDialog(
 
   const backdrop = makeBackdrop(() => onPreview?.(null));
   if (onPreview) backdrop.classList.add("tp-backdrop--peek");
-  const dialog = makeDialog(backdrop, editing ? "Edit Circular Pattern" : "Circular Pattern");
+  const dialog = makeDialog(
+    backdrop,
+    editing ? t("patterns.editCircularTitle") : t("patterns.circularTitle"),
+  );
   const body = dialog.querySelector(".tp-dialog-body") as HTMLElement;
 
   const cntInp = addTextField(
     body,
-    "Count",
+    t("patterns.count"),
     p?.countExpr ?? String(p?.count ?? 6),
-    "(count or variable)",
+    t("patterns.countPlaceholder"),
   );
   // Labelled and read in the document's unit, like every other length field —
   // and in WCS, like every other POSITION the app shows. `Pattern.cx/cy` stay
@@ -416,13 +419,13 @@ function buildCircularDialog(
   const { ox: pox, oy: poy } = resolveOrigin(doc);
   const cxInp2 = addTextField(
     body,
-    `Centre X (${cu})`,
+    t("patterns.centreX", { unit: cu }),
     formatLength((p?.cx ?? defCx) - pox, cu),
     "",
   );
   const cyInp2 = addTextField(
     body,
-    `Centre Y (${cu})`,
+    t("patterns.centreY", { unit: cu }),
     formatLength((p?.cy ?? defCy) - poy, cu),
     "",
   );
@@ -433,7 +436,7 @@ function buildCircularDialog(
   };
   const angInp = addTextField(
     body,
-    "Total angle (°)",
+    t("patterns.totalAngle"),
     String(Math.round(((p?.totalAngle ?? Math.PI * 2) / Math.PI) * 180)),
     "",
   );
@@ -447,8 +450,10 @@ function buildCircularDialog(
     const full = Math.abs(deg - 360) < 0.1;
     infoEl.textContent =
       n === null
-        ? "Invalid count — enter a whole number or a variable."
-        : `${n} instances${full ? ", full circle" : `, ${deg}° arc`}`;
+        ? t("patterns.invalidCount")
+        : full
+          ? t("patterns.circularInfoFull", { n })
+          : t("patterns.circularInfoArc", { n, deg });
     if (!onPreview) return;
     const ccx = readCentre(cxInp2.value, pox);
     const ccy = readCentre(cyInp2.value, poy);
@@ -469,17 +474,17 @@ function buildCircularDialog(
   for (const inp of [cntInp, cxInp2, cyInp2, angInp]) inp.addEventListener("input", refresh);
   refresh();
 
-  addFooter(dialog, backdrop, editing ? "Re-apply" : "Create", () => {
+  addFooter(dialog, backdrop, editing ? t("patterns.reapply") : t("patterns.create"), () => {
     const count = resolveCount(cntInp.value, doc, 2);
     const cx = readCentre(cxInp2.value, pox) ?? Number.NaN;
     const cy = readCentre(cyInp2.value, poy) ?? Number.NaN;
     const totalAngle = (parseFloat(angInp.value) || 360) * (Math.PI / 180);
     if (count === null) {
-      toast("Invalid count — enter a whole number or a variable name.");
+      toast(t("patterns.invalidCountName"));
       return false;
     }
     if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(totalAngle)) {
-      toast("Invalid values.");
+      toast(t("patterns.invalidValues"));
       return false;
     }
 
@@ -518,7 +523,7 @@ export function openHexPatternDialog(
     buildHexDialog(doc, pushHistory, existing, onPreview);
   } else {
     if (doc.selected.length === 0) {
-      toast("Select entities to pattern first.");
+      toast(t("patterns.selectFirst"));
       return;
     }
     buildHexDialog(doc, pushHistory, null, onPreview);
@@ -539,32 +544,35 @@ function buildHexDialog(
 
   const backdrop = makeBackdrop(() => onPreview?.(null));
   if (onPreview) backdrop.classList.add("tp-backdrop--peek");
-  const dialog = makeDialog(backdrop, editing ? "Edit Hexagonal Pattern" : "Hexagonal Pattern");
+  const dialog = makeDialog(
+    backdrop,
+    editing ? t("patterns.editHexTitle") : t("patterns.hexTitle"),
+  );
   const body = dialog.querySelector(".tp-dialog-body") as HTMLElement;
 
   const colsInp = addTextField(
     body,
-    "Columns",
+    t("patterns.columns"),
     p?.colsExpr ?? String(p?.cols ?? 5),
-    "(count or variable)",
+    t("patterns.countPlaceholder"),
   );
   const rowsInp = addTextField(
     body,
-    "Rows",
+    t("patterns.rows"),
     p?.rowsExpr ?? String(p?.rows ?? 5),
-    "(count or variable)",
+    t("patterns.countPlaceholder"),
   );
   // One pitch, not two: the across-stagger spacing is spacing*sqrt(3)/2, and
   // exposing it separately would let you type a lattice that is not hexagonal.
   const spInp = addTextField(
     body,
-    "Spacing",
+    t("patterns.spacing"),
     p?.spacingExpr ?? String(p?.spacing ?? 20),
-    "(mm or variable)",
+    t("patterns.mmPlaceholder"),
   );
-  const orientInp = addSelect(body, "Stagger", [
-    ["row", "Rows"],
-    ["column", "Columns"],
+  const orientInp = addSelect(body, t("patterns.stagger"), [
+    ["row", t("patterns.rows")],
+    ["column", t("patterns.columns")],
   ]);
   orientInp.value = p?.orientation ?? "row";
   const bnd = boundaryControls(body, doc, existing);
@@ -577,8 +585,8 @@ function buildHexDialog(
     const spacing = resolveSpacing(spInp.value, doc);
     infoEl.textContent =
       cols === null || rows === null
-        ? "Invalid count — enter a whole number or a variable."
-        : `${cols * rows} total instances (${cols} × ${rows}, 60° staggered)`;
+        ? t("patterns.invalidCount")
+        : t("patterns.hexInfo", { n: cols * rows, cols, rows });
     if (!onPreview) return;
     if (cols === null || rows === null || spacing === null) {
       onPreview(null);
@@ -609,28 +617,26 @@ function buildHexDialog(
   orientInp.addEventListener("change", refresh);
   refresh();
 
-  addFooter(dialog, backdrop, editing ? "Re-apply" : "Create", () => {
+  addFooter(dialog, backdrop, editing ? t("patterns.reapply") : t("patterns.create"), () => {
     const cols = resolveCount(colsInp.value, doc, 1);
     const rows = resolveCount(rowsInp.value, doc, 1);
     const spacing = resolveSpacing(spInp.value, doc);
     if (cols === null || rows === null) {
-      toast("Invalid count — enter a whole number or a variable name.");
+      toast(t("patterns.invalidCountName"));
       return false;
     }
     if (spacing === null) {
-      toast("Invalid spacing — enter a number or a variable name.");
+      toast(t("patterns.invalidSpacing"));
       return false;
     }
     // Same refusal as the linear dialog: zero pitch stacks every copy on the
     // original, invisible on screen and cut once per copy on the machine.
     if (cols * rows > 1 && spacing === 0) {
-      toast(
-        "Spacing of 0 would stack the copies on the original — they would be cut more than once.",
-      );
+      toast(t("patterns.zeroSpacing"));
       return false;
     }
     if (cols === 1 && rows === 1 && !editing) {
-      toast("A pattern needs more than one copy — raise a count.");
+      toast(t("patterns.needMoreThanOne"));
       return false;
     }
 
@@ -814,8 +820,9 @@ function boundaryControls(
     return { inputs: [], sourceIds: () => ids, boundaryId: () => undefined };
   }
 
-  const label = candidate.type === "rectangle" ? "rectangle" : "shape";
-  const inp = addCheckbox(body, `Fill the enclosing ${label} only`, stored !== null);
+  const label =
+    candidate.type === "rectangle" ? t("patterns.fillRectOnly") : t("patterns.fillShapeOnly");
+  const inp = addCheckbox(body, label, stored !== null);
   const selected = doc.selected.map((e) => e.id);
   return {
     inputs: [inp],
@@ -932,7 +939,7 @@ function addFooter(
 
   const cancelBtn = document.createElement("button");
   cancelBtn.className = "btn";
-  cancelBtn.textContent = "Cancel";
+  cancelBtn.textContent = t("common.cancel");
   cancelBtn.addEventListener("click", () => backdrop.close());
 
   const applyBtn = document.createElement("button");

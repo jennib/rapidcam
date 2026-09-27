@@ -1,15 +1,15 @@
 import { captureError } from "../analytics";
+import { ICONS } from "../tools/icons";
 import { type HeightMap, LASER_BURN_DEPTH_MM, type RasterEvent } from "./stockRasterizer";
 import {
   gcodeToWorld,
   positionAt,
-  toolpathLength,
   type StockFrame,
   type ToolFrame,
   type ToolSample,
+  toolpathLength,
 } from "./toolpathAnimation";
 import { TOOL_TYPE_LABELS, type ToolType } from "./types";
-import { ICONS } from "../tools/icons";
 
 // ---------------------------------------------------------------------------
 // GLSL sources
@@ -619,17 +619,44 @@ const RESTORE_GRACE_MS = 4000;
  * "geometry selection"; with toolpaths present, point at the likely cause.
  * Pure, so the wording is unit-testable without a GL context.
  */
+/**
+ * Every word the preview draws, so a host can supply them in its reader's
+ * language. cam/ is headless and imports no dictionaries; English is the default.
+ */
+export interface PreviewText {
+  noMaterial: string;
+  addToolpathLaser: string;
+  addToolpathMill: string;
+  resetView: string;
+  noWebgl2: string;
+  contextRestoring: string;
+  contextLost: string;
+  laser: string;
+  toolType: (type: ToolType) => string;
+}
+
+export const PREVIEW_TEXT_EN: PreviewText = {
+  noMaterial:
+    "These toolpaths remove no material — check their cut depth and the geometry they target.",
+  addToolpathLaser: "Add a toolpath in the CAM tab to see it lasered here.",
+  addToolpathMill: "Add a toolpath in the CAM tab to see it carved here.",
+  resetView: "Reset View",
+  noWebgl2: "WebGL 2 not supported in this browser.",
+  contextRestoring: "3D preview lost the graphics context — restoring…",
+  contextLost:
+    "3D preview lost the graphics context and could not get it back. Reload the page to restore it.",
+  laser: "Laser",
+  toolType: (type) => TOOL_TYPE_LABELS[type] ?? "End Mill",
+};
+
 export function previewStatusMessage(
   hasCuts: boolean,
   hasToolpaths: boolean,
   isLaser = false,
+  text: PreviewText = PREVIEW_TEXT_EN,
 ): string | null {
   if (hasCuts) return null;
-  return hasToolpaths
-    ? "These toolpaths remove no material — check their cut depth and the geometry they target."
-    : isLaser
-      ? "Add a toolpath in the CAM tab to see it lasered here."
-      : "Add a toolpath in the CAM tab to see it carved here.";
+  return hasToolpaths ? text.noMaterial : isLaser ? text.addToolpathLaser : text.addToolpathMill;
 }
 
 // Tool marker: a small solid cone drawn at the animated tool position. Kept
@@ -787,17 +814,21 @@ export function markerProfile(tool: MarkerTool | undefined, laserMode: boolean):
  * Human description of the cutter the reveal is currently driving, for the corner
  * label — e.g. "⌀6mm End Mill", "⌀12mm V-Bit 60°". A laser reads "Laser".
  */
-export function toolDescription(tool: MarkerTool | undefined, laserMode: boolean): string {
-  if (laserMode) return "Laser";
+export function toolDescription(
+  tool: MarkerTool | undefined,
+  laserMode: boolean,
+  text: PreviewText = PREVIEW_TEXT_EN,
+): string {
+  if (laserMode) return text.laser;
   if (!tool) return "";
   const dia = Number((tool.diameter ?? 0).toFixed(2));
   const tt = (tool.toolType ?? "end-mill") as ToolType;
   const type =
     tt === "v-bit"
-      ? `V-Bit ${tool.vAngle ?? 60}°`
+      ? `${text.toolType("v-bit")} ${tool.vAngle ?? 60}°`
       : tt === "drill"
-        ? `Drill ${tool.tipAngle ?? 118}°`
-        : (TOOL_TYPE_LABELS[tt] ?? "End Mill");
+        ? `${text.toolType("drill")} ${tool.tipAngle ?? 118}°`
+        : text.toolType(tt);
   return `⌀${dia}mm ${type}`;
 }
 
@@ -906,14 +937,17 @@ export class WebGLPreview {
   private panY = 0;
   private panZ = 0;
 
-  constructor(private host: HTMLElement) {
+  constructor(
+    private host: HTMLElement,
+    private text: () => PreviewText = () => PREVIEW_TEXT_EN,
+  ) {
     this.canvas = document.createElement("canvas");
     this.canvas.style.cssText = "display:block;width:100%;height:100%;";
 
     this.resetBtn = document.createElement("button");
     this.resetBtn.className = "webgl-reset-btn";
     this.resetBtn.innerHTML = ICONS.resetView;
-    this.resetBtn.appendChild(document.createTextNode("Reset View"));
+    this.resetBtn.appendChild(document.createTextNode(this.text().resetView));
     this.resetBtn.addEventListener("click", () => this.resetView(), {
       signal: this.abortController.signal,
     });
@@ -956,7 +990,7 @@ export class WebGLPreview {
     // stepped silhouette where cut walls meet the floor.
     const gl = this.canvas.getContext("webgl2", { antialias: true, depth: true });
     if (!gl) {
-      this.showError("WebGL 2 not supported in this browser.");
+      this.showError(this.text().noWebgl2);
       return;
     }
     this.gl = gl;
@@ -1022,7 +1056,7 @@ export class WebGLPreview {
     e.preventDefault();
     this.contextLost = true;
     this.pause();
-    this.statusEl.textContent = "3D preview lost the graphics context — restoring…";
+    this.statusEl.textContent = this.text().contextRestoring;
     this.statusEl.style.display = "block";
     // Cancelling the event asks for a restore; it does not promise one, and a
     // driver that has run out of room may never give it back. Say "restoring" only
@@ -1035,8 +1069,7 @@ export class WebGLPreview {
     this.lostTimer = setTimeout(() => {
       this.lostTimer = null;
       if (!this.contextLost || this.disposed) return;
-      this.statusEl.textContent =
-        "3D preview lost the graphics context and could not get it back. Reload the page to restore it.";
+      this.statusEl.textContent = this.text().contextLost;
     }, RESTORE_GRACE_MS);
     // Reported, not thrown: this is the only signal that says whether a white
     // preview on a given device is a context loss or something else. `captureError`
@@ -1249,7 +1282,7 @@ export class WebGLPreview {
     }
     // A laser burn is shallow (< the mill threshold), so any surface removal counts.
     const hasCuts = minH < hm.stockT - (hm.laser ? 0.05 : 0.5);
-    const msg = previewStatusMessage(hasCuts, hasToolpaths, !!hm.laser);
+    const msg = previewStatusMessage(hasCuts, hasToolpaths, !!hm.laser, this.text());
     this.statusEl.textContent = msg ?? "";
     this.statusEl.style.display = msg ? "block" : "none";
 
@@ -1494,7 +1527,7 @@ export class WebGLPreview {
   /** Show the corner label naming the cutter, or hide it when there is none. */
   private setToolLabel(tool: MarkerTool | undefined): void {
     if (!this.toolLabelEl) return;
-    const text = toolDescription(tool, this.laserMode);
+    const text = toolDescription(tool, this.laserMode, this.text());
     if (!text) {
       this.toolLabelEl.style.display = "none";
       return;

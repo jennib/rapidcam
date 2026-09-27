@@ -18,6 +18,7 @@
  * midpoint of the container's two diagonal corners, which live-tracks its centre.
  */
 
+import { t } from "../i18n";
 import { type Constraint, makeConstraint, type PointRef, samePointRef } from "../model/constraints";
 import type { CADDocument } from "../model/document";
 import type { Entity } from "../model/entities";
@@ -26,7 +27,7 @@ export type CenterAxis = "h" | "v" | "both";
 
 export type CenterPlan = { ok: true; constraints: Constraint[] } | { ok: false; reason: string };
 
-const NEED_SELECTION = "Select the item(s) to centre plus the shape to centre them in";
+const NEED_SELECTION = (): string => t("toolMsgs.centreNeedSel");
 
 /** The key of an entity's centre point (rect/text/image → "center", circle/arc →
  *  "c"), or null when it has none (lines, polylines). Uses pickablePoints, whose
@@ -146,11 +147,11 @@ export function canCenter(doc: CADDocument): boolean {
 /** Plan the constraints to centre the selected mover(s) inside the reference.
  *  Pure — the caller applies with history/solve/rollback. */
 export function planCenter(doc: CADDocument, axis: CenterAxis): CenterPlan {
-  if (doc.selected.length < 2) return { ok: false, reason: NEED_SELECTION };
+  if (doc.selected.length < 2) return { ok: false, reason: NEED_SELECTION() };
   const { movers, refEnts } = partition(doc);
-  if (movers.length === 0) return { ok: false, reason: NEED_SELECTION };
+  if (movers.length === 0) return { ok: false, reason: NEED_SELECTION() };
   const refPoints = referencePoints(refEnts);
-  if (!refPoints) return { ok: false, reason: NEED_SELECTION };
+  if (!refPoints) return { ok: false, reason: NEED_SELECTION() };
 
   // axis param: 0 = X-only (centre horizontally), 1 = Y-only (centre vertically),
   // absent = both axes.

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { desktopAppLink, shouldOfferDesktopApp } from "../io/desktopDownload";
 import { registerModal } from "./modal";
 
@@ -26,22 +27,21 @@ export function showAboutDialog(): void {
 
   const desc = document.createElement("p");
   desc.className = "about-desc";
-  desc.textContent =
-    "RapidCAM is a parametric 2D CAD/CAM editor built for CNC work. " +
-    "Draw with fully constrained geometry — dimensions, parallel, perpendicular, and coincident " +
-    "constraints keep your design exact as you iterate. When you're ready, generate G-code profiles, " +
-    "pockets, and engrave paths directly from your drawing.";
+  desc.textContent = t("about.desc");
 
   const version = document.createElement("p");
   version.className = "about-version";
-  version.textContent = `Version ${__APP_VERSION__}  ·  © 2026 Tutti Studios`;
+  // The copyright line is not translated: the holder is pinned here by
+  // test/positioningClaims.test.ts, like LICENSE, README and the installer.
+  version.textContent = `${t("about.version", { version: __APP_VERSION__ })}  ·  © 2026 Tutti Studios`;
 
   const bmc = document.createElement("a");
   bmc.href = "https://www.buymeacoffee.com/jennibm";
   bmc.target = "_blank";
   bmc.rel = "noopener noreferrer";
   bmc.className = "bmc-button";
-  bmc.innerHTML = `<img src="https://cdn.buymeacoffee.com/buttons/bmc-new-btn-logo.svg" alt="☕"> Buy me a coffee`;
+  bmc.innerHTML = `<img src="https://cdn.buymeacoffee.com/buttons/bmc-new-btn-logo.svg" alt="☕"> `;
+  bmc.append(t("about.coffee"));
 
   container.appendChild(closeBtn);
   container.appendChild(logo);
@@ -51,9 +51,9 @@ export function showAboutDialog(): void {
     const desktop = document.createElement("p");
     desktop.className = "about-desktop";
     desktop.append(
-      "Also available as a ",
-      desktopAppLink("desktop app"),
-      " for Windows, macOS and Linux.",
+      t("about.desktopBefore"),
+      desktopAppLink(t("about.desktopLink")),
+      t("about.desktopAfter"),
     );
     container.appendChild(desktop);
   }

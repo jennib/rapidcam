@@ -10,9 +10,11 @@ import {
 import { checkOpMachinability, regionReach } from "../../../../cam/machinability";
 import { interiorPoint, regionAtPoint } from "../../../../cam/regions";
 import { textToContours } from "../../../../cam/textOutlines";
+import { type CAMOperation, DEFAULTS } from "../../../../cam/types";
 import { groupContoursIntoRegions } from "../../../../cam/vcarve";
 import { formatLength } from "../../../../core/units";
 import type { Vec2 } from "../../../../core/vec2";
+import { t, tPlural } from "../../../../i18n";
 import type { CADDocument, GroupDef } from "../../../../model/document";
 import {
   ArcEntity,
@@ -21,7 +23,6 @@ import {
   LineEntity,
   TextEntity,
 } from "../../../../model/entities";
-import { type CAMOperation, DEFAULTS } from "../../../../cam/types";
 import { findContiguousChain, isValidFor, OP_SHAPE_OF_COMBO } from "../../../camBarHelpers";
 import { describeEntity } from "../../../designTree";
 import { dField, dSection, lenU } from "../dialogDom";
@@ -49,7 +50,7 @@ export function buildGeometrySection(
   let unsubPickMode: (() => void) | null = null;
 
   // geometry section
-  const geoSec = dSection("Geometry");
+  const geoSec = dSection(t("toolpath.geometryTitle"));
 
   const modeSelect = document.createElement("select");
   modeSelect.className = "d-input tp-boundary-mode";
@@ -59,8 +60,8 @@ export function buildGeometrySection(
   // The conventional term stays in parentheses so the concept is still
   // searchable — see the house rule on CAM vocabulary.
   modeSelect.innerHTML = `
-    <option value="regions">Click inside an area (flood fill)</option>
-    <option value="entities">Pick the outlines yourself</option>
+    <option value="regions">${t("toolpath.floodFillRegions")}</option>
+    <option value="entities">${t("toolpath.pickOutlines")}</option>
   `;
   modeSelect.value = state.pocketBoundaryMode;
   modeSelect.addEventListener("change", () => {
@@ -82,7 +83,7 @@ export function buildGeometrySection(
     renderEntities();
   });
 
-  const modeRow = dField("What to cut", modeSelect);
+  const modeRow = dField(t("toolpath.whatToCut"), modeSelect);
   modeRow.style.display =
     state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay" ? "" : "none";
   geoSec.appendChild(modeRow);
@@ -93,14 +94,14 @@ export function buildGeometrySection(
 
   const pickBtn = document.createElement("button");
   pickBtn.className = "btn";
-  pickBtn.title = "Click entities on the canvas to add them to this toolpath";
-  pickBtn.textContent = "Pick";
+  pickBtn.title = t("geometry.pickTip");
+  pickBtn.textContent = t("toolpath.pick");
 
   const fromSelBtn = document.createElement("button");
   fromSelBtn.className = "btn";
   fromSelBtn.style.flex = "1";
-  fromSelBtn.title = "Add whatever is currently selected on the canvas";
-  fromSelBtn.textContent = "+ From Selection";
+  fromSelBtn.title = t("geometry.fromSelTip");
+  fromSelBtn.textContent = t("toolpath.fromSelection");
   fromSelBtn.addEventListener("click", () => {
     if (
       (state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay") &&
@@ -160,7 +161,7 @@ export function buildGeometrySection(
 
   const clearBtn = document.createElement("button");
   clearBtn.className = "btn";
-  clearBtn.textContent = "Clear";
+  clearBtn.textContent = t("toolpath.clear");
   clearBtn.addEventListener("click", () => {
     state.regionSeeds.length = 0;
     for (const id of state.entityIds) {
@@ -181,7 +182,7 @@ export function buildGeometrySection(
   pickHint.style.cssText =
     "display:none;font-size:11px;color:var(--accent);margin-bottom:6px;padding:4px 6px;" +
     "background:var(--panel-2);border-radius:4px;border:1px solid var(--accent-dim);";
-  pickHint.textContent = "Click entities on the canvas to add them";
+  pickHint.textContent = t("geometry.pickHint");
   geoSec.appendChild(pickHint);
 
   const stopPickMode = () => {
@@ -210,7 +211,7 @@ export function buildGeometrySection(
       // Flood-fill region pick: hover previews the enclosed face under the
       // cursor (any face of the planar arrangement, including those formed
       // by overlapping shapes); click toggles it.
-      pickHint.textContent = "Click an enclosed area to add it; click again to remove";
+      pickHint.textContent = t("geometry.pickAreaHint");
       doc.regionPickHandler = (world) => {
         const loops = collectClosedLoops(doc.entities);
         // If the click lands inside an already-picked region, remove that seed.
@@ -236,7 +237,7 @@ export function buildGeometrySection(
       return;
     }
 
-    pickHint.textContent = "Click entities on the canvas to add them";
+    pickHint.textContent = t("geometry.pickHint");
     for (const e of doc.entities) {
       if (!e.isConstruction && isValidFor(e, state.combo) && e.selected) state.entityIds.add(e.id);
     }
@@ -291,7 +292,7 @@ export function buildGeometrySection(
     const probe: CAMOperation = {
       ...DEFAULTS,
       id: "__reachProbe__",
-      name: state.name || "This toolpath",
+      name: state.name || t("geometry.thisToolpath"),
       type: shape.type,
       side: shape.side,
       entityIds: [...state.entityIds],
@@ -309,7 +310,9 @@ export function buildGeometrySection(
     }
     // The finding opens with the op name in quotes, which is redundant beside
     // the name field two rows up — strip it and let the sentence start.
-    reachWarn.textContent = `Warning · ${findings[0].message.replace(/^"[^"]*":\s*/, "")}`;
+    reachWarn.textContent = t("geometry.warning", {
+      message: findings[0].message.replace(/^"[^"]*":\s*/, ""),
+    });
     reachWarn.style.display = "";
   };
 
@@ -342,9 +345,7 @@ export function buildGeometrySection(
     if (items.length === 0) {
       const mt = document.createElement("div");
       mt.className = "tp-entity-empty";
-      mt.textContent = pickModeActive
-        ? "No areas picked yet — click inside an enclosed area on the canvas"
-        : "No areas picked yet — press Pick, then click inside an enclosed area";
+      mt.textContent = pickModeActive ? t("geometry.noAreasPicking") : t("geometry.noAreasIdle");
       entityList.appendChild(mt);
       return;
     }
@@ -371,9 +372,9 @@ export function buildGeometrySection(
         const size = `${formatLength(maxX - minX, u)} × ${formatLength(maxY - minY, u)}`;
         const isl =
           it.region.holes.length > 0
-            ? ` — ${it.region.holes.length} island${it.region.holes.length === 1 ? "" : "s"}`
+            ? ` — ${tPlural("geometry.areaIslands", it.region.holes.length)}`
             : "";
-        desc.textContent = `Area ${idx + 1} — ${size}${isl}`;
+        desc.textContent = `${t("geometry.area", { n: idx + 1, size })}${isl}`;
         // An area the loaded bit cannot enter posts no motion at all, and the
         // 3-D preview honestly shows nothing — which reads as a broken preview
         // rather than a tool that does not fit. Say it beside the area, while
@@ -384,16 +385,14 @@ export function buildGeometrySection(
           warn.className = "tp-area-warn";
           warn.textContent =
             reach === "dead"
-              ? `Warning · too small for the ⌀${lenU(dia, doc)} bit — cuts nothing`
-              : `Warning · only just fits the ⌀${lenU(dia, doc)} bit — no room to clear`;
+              ? t("geometry.areaTooSmall", { d: lenU(dia, doc) })
+              : t("geometry.areaTight", { d: lenU(dia, doc) });
           warn.title =
-            reach === "dead"
-              ? "The bit is wider than this area, so there is nowhere for its centre to travel. The toolpath comes out empty and nothing appears in the 3-D preview. Pick a smaller bit, or a larger area."
-              : "The bit fits, but with almost no clearance to move — the cut will be a single scraping pass. Use a drill for a hole this size, or a smaller bit.";
+            reach === "dead" ? t("geometry.areaTooSmallTip") : t("geometry.areaTightTip");
           desc.appendChild(warn);
         }
       } else {
-        desc.textContent = `Area ${idx + 1} — no longer enclosed`;
+        desc.textContent = t("geometry.areaNotEnclosed", { n: idx + 1 });
         desc.style.opacity = "0.45";
       }
 
@@ -411,7 +410,7 @@ export function buildGeometrySection(
       rmBtn.className = "btn";
       rmBtn.style.cssText = "padding:2px 8px;font-size:10px;";
       rmBtn.textContent = "✕";
-      rmBtn.title = "Remove this area";
+      rmBtn.title = t("geometry.removeArea");
       rmBtn.addEventListener("click", () => {
         state.regionSeeds.splice(idx, 1);
         doc.regionPickHoverFill = null;
@@ -463,7 +462,7 @@ export function buildGeometrySection(
     if (ents.length === 0) {
       const mt = document.createElement("div");
       mt.className = "tp-entity-empty";
-      mt.textContent = "No geometry in document";
+      mt.textContent = t("geometry.noGeometry");
       entityList.appendChild(mt);
       return;
     }
@@ -488,7 +487,7 @@ export function buildGeometrySection(
       desc.style.flex = "1";
       // A picked entity the document no longer has is not a crash, it is a
       // stale reference — say so rather than rendering a blank row.
-      desc.textContent = ent ? describeEntity(ent, doc.displayUnit) : "Shape no longer in drawing";
+      desc.textContent = ent ? describeEntity(ent, doc.displayUnit) : t("geometry.shapeGone");
       if (!ent) desc.style.opacity = "0.45";
       if (kind === "island") {
         // A real space before the badge. The badge is spaced by CSS, so this is
@@ -498,8 +497,8 @@ export function buildGeometrySection(
         desc.appendChild(document.createTextNode(" "));
         const tag = document.createElement("span");
         tag.className = "tp-island-tag";
-        tag.textContent = "island";
-        tag.title = "Left standing — the toolpath clears around this shape.";
+        tag.textContent = t("geometry.island");
+        tag.title = t("geometry.islandTip");
         desc.appendChild(tag);
       }
 
@@ -518,7 +517,7 @@ export function buildGeometrySection(
       rm.className = "btn";
       rm.style.cssText = "padding:2px 8px;font-size:10px;";
       rm.textContent = "✕";
-      rm.title = "Remove this shape from the toolpath";
+      rm.title = t("geometry.removeShape");
       rm.addEventListener("click", () => {
         set.delete(id);
         if (ent) ent.selected = false;
@@ -535,15 +534,13 @@ export function buildGeometrySection(
     const summary = document.createElement("div");
     summary.className = "tp-picked-summary";
     summary.dataset.testid = "geometry-summary";
-    const shapes = `${picked.length} shape${picked.length === 1 ? "" : "s"}`;
+    const shapes = tPlural("geometry.shapes", picked.length);
     summary.textContent =
-      islands.length > 0
-        ? `${shapes}, ${islands.length} island${islands.length === 1 ? "" : "s"}`
-        : shapes;
+      islands.length > 0 ? `${shapes}, ${tPlural("geometry.islands", islands.length)}` : shapes;
     if (picked.length === 0) {
       summary.textContent = pickModeActive
-        ? "Nothing picked yet — click a shape on the canvas"
-        : "Nothing picked yet — press Pick, then click a shape on the canvas";
+        ? t("geometry.nothingPickedPicking")
+        : t("geometry.nothingPickedIdle");
       summary.classList.add("tp-entity-empty");
     }
     entityList.appendChild(summary);
@@ -599,7 +596,9 @@ export function buildGeometrySection(
       desc.textContent = describeEntity(e, doc.displayUnit);
       if (inOther) {
         desc.style.opacity = "0.45";
-        desc.title = section === "boundary" ? "Assigned to Islands" : "Assigned to Boundary";
+        desc.title = t(
+          section === "boundary" ? "geometry.assignedIslands" : "geometry.assignedBoundary",
+        );
       }
 
       lbl.appendChild(cb);
@@ -614,8 +613,8 @@ export function buildGeometrySection(
         const chainBtn = document.createElement("button");
         chainBtn.className = "btn";
         chainBtn.style.cssText = "padding:2px 6px;font-size:10px;";
-        chainBtn.textContent = "Chain";
-        chainBtn.title = "Select connected chain";
+        chainBtn.textContent = t("geometry.chain");
+        chainBtn.title = t("geometry.chainTip");
         chainBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
           const chainIds = findContiguousChain(e.id, doc, state.combo);
@@ -667,10 +666,12 @@ export function buildGeometrySection(
       });
 
       const desc = document.createElement("span");
-      desc.textContent = `Closed path — ${chain.length} segments`;
+      desc.textContent = tPlural("geometry.closedPath", chain.length);
       if (disabled) {
         desc.style.opacity = "0.45";
-        desc.title = section === "boundary" ? "Assigned to Islands" : "Assigned to Boundary";
+        desc.title = t(
+          section === "boundary" ? "geometry.assignedIslands" : "geometry.assignedBoundary",
+        );
       }
 
       lbl.appendChild(cb);
@@ -713,7 +714,7 @@ export function buildGeometrySection(
           const lToggle = document.createElement("button");
           lToggle.className = "btn";
           lToggle.style.cssText = "padding:2px 6px;font-size:10px;";
-          lToggle.textContent = "Toggle";
+          lToggle.textContent = t("geometry.toggle");
           lToggle.addEventListener("click", () => {
             const valid = layerEnts.filter(
               (e) => isValidFor(e, state.combo) && !otherSet.has(e.id),
@@ -768,7 +769,7 @@ export function buildGeometrySection(
           const nameInput = document.createElement("input");
           nameInput.type = "text";
           nameInput.value = group.name;
-          nameInput.placeholder = `Group — ${gEnts.length} ${gEnts.length === 1 ? "entity" : "entities"}`;
+          nameInput.placeholder = tPlural("geometry.groupPlaceholder", gEnts.length);
           nameInput.style.cssText =
             "background:transparent;border:none;border-bottom:1px solid var(--border);" +
             "color:var(--text);font:inherit;font-style:italic;width:160px;padding:0 2px;outline:none;";
@@ -828,8 +829,8 @@ export function buildGeometrySection(
       // `list.hidden` reported true, which is a confusing thing to debug.
       list.style.display = showAllGeometry ? "" : "none";
       allToggle.textContent = showAllGeometry
-        ? "Hide the full list ▴"
-        : `Show all ${ents.length} shape${ents.length === 1 ? "" : "s"} in the drawing ▾`;
+        ? t("geometry.hideFullList")
+        : tPlural("geometry.showAllShapes", ents.length);
     };
     // Nothing to disclose when every shape in the drawing is already in the
     // toolpath — the chips above can remove them, so the list would only repeat

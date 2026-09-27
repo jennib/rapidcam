@@ -10,6 +10,8 @@ import { ContextMenu } from "../../contextMenu";
 import { varPickerEntries } from "../../propertiesBar";
 import { opLayerId } from "../../../cam/types";
 import { uiScaleFactor } from "../../overlayPlacement";
+import { t, tPlural } from "../../../i18n";
+import { CAM_TERMS } from "../../../cam/camTerms";
 
 export function dSection(title: string): HTMLElement {
   const sec = document.createElement("div");
@@ -28,8 +30,21 @@ export function dField(label: string, control: HTMLElement, help?: string): HTML
   l.textContent = label;
   g.appendChild(l);
   g.appendChild(control);
-  if (help) g.title = help;
+  if (help) g.title = termTip(help);
   return g;
+}
+
+/**
+ * A glossary tooltip in the reader's language. Callers pass the English
+ * `CAM_TERMS.<key>` (the drift guard in test/camTerms.test.ts reads those
+ * references), and the matching `camTerms.<key>` translation is shown; any
+ * other text passes through unchanged.
+ */
+export function termTip(help: string): string {
+  const termKey = Object.keys(CAM_TERMS).find(
+    (k) => CAM_TERMS[k as keyof typeof CAM_TERMS] === help,
+  );
+  return termKey ? t(`camTerms.${termKey}`) : help;
 }
 
 /**
@@ -128,10 +143,10 @@ export function attachDisclosure(section: HTMLElement, key: string): DisclosureH
   const refresh = () => {
     const n = liveAdvanced().length;
     link.style.display = n === 0 ? "none" : "";
-    link.textContent = open ? "Show fewer ▴" : `Show ${n} more ▾`;
+    link.textContent = open ? t("toolpath.showFewer") : tPlural("toolpath.showMore", n, { n });
     link.title = open
-      ? "Hide the settings most jobs leave alone"
-      : "Show the settings most jobs leave alone";
+      ? t("toolpath.hideAdvancedTip")
+      : t("toolpath.showAdvancedTip");
   };
 
   const apply = () => {
@@ -268,13 +283,13 @@ export function paramRow(
       badge.style.color = broken ? "var(--danger,#e05555)" : "var(--accent,#5b9)";
       badge.style.opacity = "0.95";
       badge.title = broken
-        ? `Broken formula (unknown variable?): ${expr} — click to unbind`
-        : `Driven by formula: ${expr} (click to unbind)`;
+        ? t("toolpath.brokenFormula", { expr })
+        : t("toolpath.formulaBound", { expr });
     } else {
       badge.textContent = "ƒx";
       badge.style.color = "var(--text-dim,#8b909c)";
       badge.style.opacity = "0.45";
-      badge.title = "Click to drive this with a variable or formula (e.g. stock, width/2)";
+      badge.title = t("toolpath.formulaTip");
     }
   };
 
@@ -518,7 +533,7 @@ export function buildDialogShell(
   });
 
   const dtitle = document.createElement("h3");
-  dtitle.textContent = isNew ? "Add Toolpath" : "Edit Toolpath";
+  dtitle.textContent = isNew ? t("toolpath.addTitle") : t("toolpath.editTitle");
   dtitle.style.userSelect = "none";
   dheader.appendChild(dtitle);
   const closeBtn = document.createElement("button");

@@ -20,11 +20,12 @@ import { getMachineHasCoolant } from "../../../../core/prefs";
 import { formatFeed, formatLength, toMM } from "../../../../core/units";
 import type { CADDocument } from "../../../../model/document";
 import { type Entity, RasterImageEntity } from "../../../../model/entities";
-import { attachDisclosure, dField, dSection, lenU, markAdvanced, paramRow } from "../dialogDom";
-import { CAM_TERMS, STEEP_PASS_LABEL, VCARVE_FLAT_DEPTH_LABEL } from "../../../../cam/camTerms";
+import { attachDisclosure, dField, dSection, lenU, markAdvanced, paramRow, termTip } from "../dialogDom";
+import { CAM_TERMS } from "../../../../cam/camTerms";
 import { reliefToolSupported } from "../../../../cam/reliefEncoding";
 import type { OpDialogEvents, OpState } from "../opDialogState";
 import { effectiveToolDiameter } from "../opDialogState";
+import { t, tPlural } from "../../../../i18n";
 
 export interface CutSectionController {
   root: HTMLElement;
@@ -61,13 +62,13 @@ export function buildCutSection(
   const du = doc.displayUnit;
   const isLaser = doc.isLaser;
   // cut section
-  const cutSec = dSection("Cut");
+  const cutSec = dSection(t("toolpath.cutTitle"));
 
   const depthRow = paramRow(
     doc,
     state,
     "depth",
-    `Depth (${du})`,
+    t("toolpath.depth", { unit: du }),
     () => state.depth,
     (v) => {
       state.depth = v;
@@ -90,7 +91,7 @@ export function buildCutSection(
     doc,
     state,
     "startDepth",
-    `Start depth (${du})`,
+    t("toolpath.startDepth", { unit: du }),
     () => state.startDepth,
     (v) => {
       state.startDepth = v;
@@ -144,7 +145,7 @@ export function buildCutSection(
 
   const floorBtn = document.createElement("button");
   floorBtn.className = "cbtn";
-  floorBtn.textContent = "↓ pocket floor";
+  floorBtn.textContent = t("toolpath.pocketFloor");
   floorBtn.addEventListener("click", () => {
     const floor = floorUnderThisOp();
     if (!floor || floor.floorDepth >= 0) return;
@@ -182,20 +183,20 @@ export function buildCutSection(
       startHint.style.display = "none";
       return;
     }
-    const by = floor.cutBy ? `"${floor.cutBy.name}"` : "an earlier toolpath";
+    const by = floor.cutBy ? `"${floor.cutBy.name}"` : t("toolpath.earlierToolpath");
     floorBtn.style.display = "";
-    floorBtn.title = `Start this cut on the floor ${by} left, at ${lenU(floor.floorDepth, doc)}`;
+    floorBtn.title = t("toolpath.pocketFloorTip", { by, depth: lenU(floor.floorDepth, doc) });
     startHint.style.display = "";
     startHint.textContent =
       Math.abs(state.startDepth - floor.floorDepth) < 1e-6
-        ? `✓ starts on the floor ${by} left`
-        : `${by} has already cleared this area to ${lenU(floor.floorDepth, doc)}`;
+        ? t("toolpath.startsOnFloor", { by })
+        : t("toolpath.alreadyCleared", { by, depth: lenU(floor.floorDepth, doc) });
   };
 
   const throughBtn = document.createElement("button");
   throughBtn.className = "cbtn";
-  throughBtn.textContent = "⊥ stock";
-  throughBtn.title = `Set to stock thickness (${lenU(doc.stockThickness, doc)})`;
+  throughBtn.textContent = t("toolpath.stockTop");
+  throughBtn.title = t("toolpath.stockTopTip", { depth: lenU(doc.stockThickness, doc) });
   throughBtn.addEventListener("click", () => {
     depthRow.setValue("-stock");
   });
@@ -225,7 +226,7 @@ export function buildCutSection(
     }
     const halfAngle = (state.vAngle / 2) * (Math.PI / 180);
     const width = 2 * Math.abs(state.depth) * Math.tan(halfAngle);
-    vbitHint.textContent = `→ effective cut width: ${lenU(width, doc)}`;
+    vbitHint.textContent = t("toolpath.effectiveWidth", { width: lenU(width, doc) });
     vbitHint.style.display = "block";
   };
 
@@ -233,7 +234,7 @@ export function buildCutSection(
     doc,
     state,
     "stepdown",
-    `Stepdown (${du})`,
+    t("toolpath.stepdown", { unit: du }),
     () => state.stepdown,
     (v) => {
       state.stepdown = v;
@@ -252,7 +253,7 @@ export function buildCutSection(
     doc,
     state,
     "peckDepth",
-    `Peck depth (${du}, 0=off)`,
+    t("toolpath.peckDepth", { unit: du }),
     () => state.peckDepth,
     (v) => {
       state.peckDepth = v;
@@ -266,7 +267,7 @@ export function buildCutSection(
     doc,
     state,
     "stepover",
-    "Stepover (0–1)",
+    t("toolpath.stepover", { unit: du }),
     () => state.stepover,
     (v) => {
       state.stepover = v;
@@ -281,7 +282,7 @@ export function buildCutSection(
     doc,
     state,
     "vStep",
-    `V-carve pitch (${du})`,
+    t("toolpath.vStep", { unit: du }),
     () => state.vStep,
     (v) => {
       state.vStep = v;
@@ -298,15 +299,14 @@ export function buildCutSection(
     doc,
     state,
     "vHopClearance",
-    `V-carve hop clearance (${du}, 0 = safe Z)`,
+    t("toolpath.vHop", { unit: du }),
     () => state.vHopClearance,
     (v) => {
       state.vHopClearance = v;
     },
     "len",
     {
-      title:
-        "0 = retract to safe Z between contours (safe). A positive height hops at that clearance instead — faster, but only safe if nothing (e.g. a hold-down clamp) stands above the stock within the carve.",
+      title: t("toolpath.vHopTip"),
     },
   );
   cutSec.appendChild(vHopRow.el);
@@ -326,16 +326,15 @@ export function buildCutSection(
     if (state.halftone && state.toolType !== "v-bit") events.emitSetToolType("v-bit");
     updateReliefVisibility();
   });
-  const halftoneRow = dField("V-carve halftone (photo as V-grooves)", halftoneChk);
-  halftoneRow.title =
-    "Reproduce the image as parallel V-grooves whose WIDTH carries the tone (the PhotoVCarve look), rather than as a carved 2.5-D surface. Row spacing is derived from the bit angle and the cut depth so the darkest grooves just meet.";
+  const halftoneRow = dField(t("toolpath.halftone"), halftoneChk);
+  halftoneRow.title = t("toolpath.halftoneTip");
   cutSec.appendChild(halftoneRow);
 
   const halftoneLandRow = paramRow(
     doc,
     state,
     "halftoneLand",
-    `Groove land (${du}, 0 = touching)`,
+    t("toolpath.grooveLand", { unit: du }),
     () => state.halftoneLand,
     (v) => {
       state.halftoneLand = v;
@@ -343,8 +342,7 @@ export function buildCutSection(
     },
     "len",
     {
-      title:
-        "Surface left standing between grooves in the BLACKEST area. 0 = the darkest tone is solid. A positive land trades peak blackness for a visible line texture and a shorter cut.",
+      title: t("toolpath.grooveLandTip"),
     },
   );
   cutSec.appendChild(halftoneLandRow.el);
@@ -384,14 +382,18 @@ export function buildCutSection(
     const depth = Math.abs(state.depth);
     const plan = halftonePlan(bit, depth, state.halftoneLand);
     const parts = [
-      `${lenU(plan.grooveWidth, doc)} grooves at ${lenU(plan.rowPitch, doc)} rows`,
-      `darkest ${Math.round(plan.maxCoverage * 100)}% coverage`,
+      t("toolpath.halftoneGrooves", { width: lenU(plan.grooveWidth, doc), pitch: lenU(plan.rowPitch, doc) }),
+      t("toolpath.halftoneDarkest", { pct: Math.round(plan.maxCoverage * 100) }),
     ];
     if (plan.minCoverage > 0)
-      parts.push(`lightest ${Math.round(plan.minCoverage * 100)}% (flat tip — no highlights)`);
+      parts.push(t("toolpath.halftoneLightest", { pct: Math.round(plan.minCoverage * 100) }));
     if (plan.capped)
-      parts.push(`Warning · bit runs out of flute at ${lenU(plan.usableDepth, doc)}`);
-    halftoneInfoSpan.textContent = `${bit.vAngle}° bit ${lenU(depth, doc)} deep → ${parts.join(" · ")}`;
+      parts.push(t("toolpath.halftoneFluteWarn", { depth: lenU(plan.usableDepth, doc) }));
+    halftoneInfoSpan.textContent = t("toolpath.halftoneInfo", {
+      angle: bit.vAngle,
+      depth: lenU(depth, doc),
+      parts: parts.join(" · "),
+    });
   };
 
   // Relief engrave (a mill Engrave op targeting an image) — carve the image as
@@ -401,7 +403,7 @@ export function buildCutSection(
     doc,
     state,
     "rasterLineInterval",
-    `Relief stepover (${du})`,
+    t("toolpath.reliefStepover", { unit: du }),
     () => state.rasterLineInterval,
     (v) => {
       state.rasterLineInterval = v;
@@ -409,7 +411,7 @@ export function buildCutSection(
     },
     "len",
     {
-      title: "Spacing between scan rows (the stepover). Finer = smoother but much longer to cut.",
+      title: t("toolpath.reliefStepoverTip"),
       onChange: () => {
         syncCusp();
         updateReliefEstimate();
@@ -427,10 +429,7 @@ export function buildCutSection(
   const cuspInp = document.createElement("input");
   cuspInp.type = "text";
   cuspInp.className = "dim";
-  cuspInp.title =
-    "The ridge left standing between adjacent passes. Type a target here and the " +
-    "stepover above follows the bit — a cusp is a surface finish, so it means the " +
-    "same thing on a ⌀1 as on a ⌀6.";
+  cuspInp.title = t("toolpath.cuspTip");
   // Same flex wrapper every `paramRow` uses, plus an invisible ƒx badge holding
   // its slot — so this input lines up with the ones above and below it. The
   // badge is only a spacer: a cusp is not a stored field, so there is nothing
@@ -443,7 +442,7 @@ export function buildCutSection(
   cuspSpacer.style.cssText = "visibility:hidden;padding:0 4px;flex:0 0 auto;";
   cuspSpacer.setAttribute("aria-hidden", "true");
   cuspWrap.append(cuspInp, cuspSpacer);
-  const cuspRow = dField(`Cusp height (${du})`, cuspWrap);
+  const cuspRow = dField(t("toolpath.cuspHeight", { unit: du }), cuspWrap);
   cutSec.appendChild(cuspRow);
 
   // Beside the control, not in a tooltip: the percentage of cutter diameter, so
@@ -470,7 +469,7 @@ export function buildCutSection(
   function syncCusp(): void {
     const bit = reliefBit();
     const r = cuspReadout(bit, state.rasterLineInterval);
-    const pct = `${(r.fraction * 100).toFixed(0)}% of ⌀${lenU(bit.diameter, doc)}`;
+    const pct = t("toolpath.cuspPct", { pct: (r.fraction * 100).toFixed(0), d: lenU(bit.diameter, doc) });
     // A flat tool has no flank, so the cusp between passes is genuinely zero —
     // and printing "0.000" beside a 3D-finish stepover band reads as a perfect
     // surface, which is the opposite of the truth. What it leaves on a curve is
@@ -478,11 +477,8 @@ export function buildCutSection(
     // reachable since the steep pass began admitting an end mill.
     if (state.toolType === "end-mill") {
       cuspInp.value = "";
-      cuspInp.placeholder = "n/a for a flat bit";
-      cuspNoteSpan.textContent =
-        `${pct} — a flat bit leaves no cusp between passes, but it cannot follow a curve ` +
-        `either: it flats off anything rounder than its own face. It is here for the steep ` +
-        `contours, which it cuts square.`;
+      cuspInp.placeholder = t("toolpath.cuspFlatPlaceholder");
+      cuspNoteSpan.textContent = t("toolpath.cuspFlatNote", { pct });
       return;
     }
     if (!r.overlapping) {
@@ -490,15 +486,21 @@ export function buildCutSection(
       // between them is uncut stock at full height, and printing a number for it
       // would be inventing one.
       cuspInp.value = "";
-      cuspInp.placeholder = "passes don't overlap";
-      cuspNoteSpan.textContent = `Warning · ${pct} — wider than the bit, so full-height ridges are left uncut. ${lenU(r.suggested, doc)} is the usual finish stepover.`;
+      cuspInp.placeholder = t("toolpath.cuspNoOverlapPlaceholder");
+      cuspNoteSpan.textContent = t("toolpath.cuspNoOverlap", { pct, suggested: lenU(r.suggested, doc) });
       return;
     }
     cuspInp.placeholder = "";
     cuspInp.value = cuspView(r.cusp);
     cuspNoteSpan.textContent = r.inBand
-      ? `${pct} — within the 8–12% usual for a 3D finish pass.`
-      : `${pct} — the usual 3D finish range is ${FINISH_STEPOVER_BAND[0] * 100}–${FINISH_STEPOVER_BAND[1] * 100}% of ⌀ (${lenU(bit.diameter * FINISH_STEPOVER_BAND[0], doc)}–${lenU(bit.diameter * FINISH_STEPOVER_BAND[1], doc)}).`;
+      ? t("toolpath.cuspInBand", { pct })
+      : t("toolpath.cuspOutBand", {
+          pct,
+          lo: FINISH_STEPOVER_BAND[0] * 100,
+          hi: FINISH_STEPOVER_BAND[1] * 100,
+          a: lenU(bit.diameter * FINISH_STEPOVER_BAND[0], doc),
+          b: lenU(bit.diameter * FINISH_STEPOVER_BAND[1], doc),
+        });
   }
 
   const commitCusp = (): void => {
@@ -539,27 +541,22 @@ export function buildCutSection(
     // emitter skips, and the user sees an empty preview with no explanation.
     updateReliefVisibility();
   });
-  const steepRow = dField(STEEP_PASS_LABEL, steepChk);
-  steepRow.title =
-    "A raster stepping across a near-vertical wall leaves ridges spaced by how far " +
-    "the wall climbs in one stepover, so the cusp above is not what you get there. " +
-    "With this on, anything steeper than 45° is cut by constant-Z contours spaced to " +
-    "the same cusp instead, and left out of the raster. Adds cutting time on models " +
-    "with walls; does nothing at all on a shallow one.";
+  const steepRow = dField(t("toolpath.steepPass"), steepChk);
+  steepRow.title = t("toolpath.steepTip");
   cutSec.appendChild(steepRow);
 
   const reliefDotRow = paramRow(
     doc,
     state,
     "rasterDotPitch",
-    `Relief dot pitch (${du}, 0 = square)`,
+    t("toolpath.reliefDotPitch", { unit: du }),
     () => state.rasterDotPitch,
     (v) => {
       state.rasterDotPitch = v;
     },
     "len",
     {
-      title: "Horizontal dot pitch. 0 = square dots (use the stepover).",
+      title: t("toolpath.reliefDotPitchTip"),
     },
   );
   cutSec.appendChild(reliefDotRow.el);
@@ -571,7 +568,7 @@ export function buildCutSection(
   reliefInvChk.addEventListener("change", () => {
     state.rasterInvert = reliefInvChk.checked;
   });
-  const reliefInvRow = dField("Invert (carve the light areas)", reliefInvChk);
+  const reliefInvRow = dField(t("toolpath.reliefInvert"), reliefInvChk);
   cutSec.appendChild(reliefInvRow);
 
   const reliefGammaInp = document.createElement("input");
@@ -586,16 +583,14 @@ export function buildCutSection(
   // matches photo tone through the linear-light mapping, so gamma is only a trim
   // — and a groove in pale stock is not black, which shows up as flat DARKS, not
   // flat mid-tones.
-  const RELIEF_GAMMA_TIP =
-    "Tone curve: depth ∝ darkness^gamma. 1 = linear. >1 lifts mid-tones (flatter background), <1 deepens them. Photos usually need ~1.5–2.5.";
-  const HALFTONE_GAMMA_TIP =
-    "Tone curve on groove width. Halftone maps tone through linear light, so 1 is the matched setting and this is a trim. Above 1 lightens and opens up the shadows — useful because a groove in pale stock is not black, so the darkest tones compress into each other. Below 1 deepens the mid-tones.";
+  const RELIEF_GAMMA_TIP = t("toolpath.reliefGammaTip");
+  const HALFTONE_GAMMA_TIP = t("toolpath.halftoneGammaTip");
   reliefGammaInp.title = RELIEF_GAMMA_TIP;
   reliefGammaInp.addEventListener("change", () => {
     const v = parseFloat(reliefGammaInp.value);
     if (Number.isFinite(v) && v > 0) state.reliefGamma = v;
   });
-  const reliefGammaRow = dField("Tone curve (gamma, 1 = linear)", reliefGammaInp);
+  const reliefGammaRow = dField(t("toolpath.reliefGamma"), reliefGammaInp);
   cutSec.appendChild(reliefGammaRow);
 
   // Background threshold: a photo's "white" is rarely pure white, so a dot AT OR
@@ -611,15 +606,14 @@ export function buildCutSection(
     doc,
     state,
     "reliefWhiteThreshold",
-    "Background threshold (0–1)",
+    t("toolpath.reliefFloor"),
     () => state.reliefWhiteThreshold,
     (v) => {
       state.reliefWhiteThreshold = v;
     },
     undefined,
     {
-      title:
-        "Background threshold (0..1). A dot at or above this greyscale is background and is left at the surface rather than cut. Lower it when the photo's backdrop is grey rather than white. Ignored on an STL heightfield.",
+      title: t("toolpath.reliefFloorTip"),
     },
   );
   // Held, not appended anonymously: `updateReliefVisibility` can only hide a row
@@ -631,15 +625,14 @@ export function buildCutSection(
   // the Vectric "machining boundary" — kills the air-cut around the subject.
   const boundaryLabel = document.createElement("div");
   boundaryLabel.className = "props-row";
-  boundaryLabel.textContent = "Carve boundary (optional)";
+  boundaryLabel.textContent = t("toolpath.carveBoundary");
   boundaryLabel.style.cssText = "opacity:0.7;font-size:11px;margin-top:4px;";
   cutSec.appendChild(boundaryLabel);
   const boundaryBox = document.createElement("div");
   boundaryBox.className = "props-row";
   boundaryBox.style.cssText = "flex-wrap:wrap;gap:2px 12px;";
   const boundaryLoops = collectClosedLoops(doc.entities);
-  boundaryBox.title =
-    "Restrict the relief to inside the checked loop(s). Leave all unchecked to carve the whole image. Reflows with the geometry, so a resized loop follows the model.";
+  boundaryBox.title = t("toolpath.carveBoundaryTip");
   const describeLoop = (loop: { ids: string[] }): string => {
     const ents = loop.ids
       .map((id) => doc.entities.find((e) => e.id === id))
@@ -647,23 +640,23 @@ export function buildCutSection(
     if (ents.length === 1) {
       switch (ents[0].type) {
         case "circle":
-          return "Circle";
+          return t("toolpath.loopCircle");
         case "rectangle":
-          return "Rectangle";
+          return t("toolpath.loopRectangle");
         case "polyline":
-          return "Closed polyline";
+          return t("toolpath.loopPolyline");
         case "text":
-          return "Text outline";
+          return t("toolpath.loopText");
       }
     }
-    return `Outline (${loop.ids.length} curves)`;
+    return tPlural("toolpath.loopOutline", loop.ids.length);
   };
   boundaryLoops.forEach((loop) => {
     const chk = document.createElement("input");
     chk.type = "checkbox";
     chk.className = "settings-checkbox";
     chk.checked = loop.ids.every((id) => state.reliefBoundaryIds.has(id));
-    chk.title = `Entity id(s): ${loop.ids.join(", ")}`;
+    chk.title = t("toolpath.entityIds", { ids: loop.ids.join(", ") });
     chk.addEventListener("change", () => {
       for (const id of loop.ids) {
         if (chk.checked) state.reliefBoundaryIds.add(id);
@@ -679,7 +672,7 @@ export function buildCutSection(
   });
   if (boundaryLoops.length === 0) {
     const none = document.createElement("span");
-    none.textContent = "draw a closed shape first";
+    none.textContent = t("toolpath.drawClosedShapeFirst");
     none.style.cssText = "opacity:0.5;font-size:11px;";
     boundaryBox.appendChild(none);
   }
@@ -692,15 +685,14 @@ export function buildCutSection(
     doc,
     state,
     "reliefBoundaryOffset",
-    `Boundary offset (${doc.displayUnit}, 0 = none)`,
+    t("toolpath.boundaryExpand", { unit: doc.displayUnit }),
     () => state.reliefBoundaryOffset,
     (v) => {
       state.reliefBoundaryOffset = v;
     },
     "len",
     {
-      title:
-        "Expand the carve boundary outward by this much so the tool's flank reaches the drawn edge. Positive = carve past the loop, negative = inset. 0 = none.",
+      title: t("toolpath.boundaryOffsetTip"),
     },
   );
   const reliefBoundOffRow = reliefBoundOffRowH.el;
@@ -749,7 +741,12 @@ export function buildCutSection(
     // The Feed field a few rows above this is unit-aware; this estimate quoted
     // the same number raw, so an inch project read "1000 mm/min" beside a field
     // saying "39.4". `state.feedrate` is internal mm/min like every stored rate.
-    reliefEstSpan.textContent = `≈ ${time} to cut @ ${formatFeed(state.feedrate, du)} ${du}/min · ${Math.round(rows)} rows × ${passes} pass${passes > 1 ? "es" : ""}`;
+    reliefEstSpan.textContent = tPlural("toolpath.reliefEstimate", passes, {
+      time,
+      feed: formatFeed(state.feedrate, du),
+      unit: du,
+      rows: Math.round(rows),
+    });
   };
 
   const strategySelect = document.createElement("select");
@@ -757,9 +754,9 @@ export function buildCutSection(
   // "offset" was labelled "Adaptive" and is not: its load follows the shape of
   // the wall. The real one is now a separate choice.
   for (const [v, l] of [
-    ["offset", "Offset (contour-parallel)"],
-    ["adaptive", "Adaptive (light cuts, longer path)"],
-    ["raster", "Raster (zig-zag)"],
+    ["offset", t("toolpath.strategyOffset")],
+    ["adaptive", t("toolpath.strategyAdaptive")],
+    ["raster", t("toolpath.strategyRaster")],
   ] as const) {
     const o = document.createElement("option");
     o.value = v;
@@ -770,15 +767,15 @@ export function buildCutSection(
   strategySelect.addEventListener("change", () => {
     state.pocketStrategy = strategySelect.value as "offset" | "adaptive" | "raster";
   });
-  const strategyRow = dField("Clearing", strategySelect);
+  const strategyRow = dField(t("toolpath.clearing"), strategySelect);
   cutSec.appendChild(strategyRow);
 
   // --- facing ---------------------------------------------------------------
   const faceTargetSelect = document.createElement("select");
   faceTargetSelect.className = "unit";
   for (const [v, l] of [
-    ["stock", "The blank (top of the stock)"],
-    ["bed", "The spoilboard — machine must be empty"],
+    ["stock", t("toolpath.faceTargetBlank")],
+    ["bed", t("toolpath.faceTargetSpoilboard")],
   ] as const) {
     const o = document.createElement("option");
     o.value = v;
@@ -791,7 +788,7 @@ export function buildCutSection(
     // Re-run visibility: the spoilboard warning appears and disappears with it.
     update();
   });
-  const faceTargetRow = dField("Skim", faceTargetSelect);
+  const faceTargetRow = dField(t("toolpath.skim"), faceTargetSelect);
   cutSec.appendChild(faceTargetRow);
 
   // The spoilboard case is a different job, not a different setting: no
@@ -801,17 +798,14 @@ export function buildCutSection(
   faceWarn.style.cssText =
     "font-size:11px;line-height:1.4;padding:6px 8px;border-radius:4px;" +
     "background:rgba(220,160,60,0.14);border:1px solid rgba(220,160,60,0.5);";
-  faceWarn.textContent =
-    "Surfacing the spoilboard cuts your wasteboard. Take the workpiece off the machine, " +
-    "check no clamp stands in the way, and zero X/Y/Z on the spoilboard itself — not on stock. " +
-    "Post it as its own program.";
+  faceWarn.textContent = t("toolpath.spoilboardWarn");
   cutSec.appendChild(faceWarn);
 
   const faceDirSelect = document.createElement("select");
   faceDirSelect.className = "unit";
   for (const [v, l] of [
-    ["x", "Along X"],
-    ["y", "Along Y"],
+    ["x", t("toolpath.faceDirX")],
+    ["y", t("toolpath.faceDirY")],
   ] as const) {
     const o = document.createElement("option");
     o.value = v;
@@ -822,23 +816,21 @@ export function buildCutSection(
   faceDirSelect.addEventListener("change", () => {
     state.faceDirection = faceDirSelect.value as "x" | "y";
   });
-  const faceDirRow = dField("Rows", faceDirSelect);
+  const faceDirRow = dField(t("toolpath.faceRows"), faceDirSelect);
   cutSec.appendChild(faceDirRow);
 
   const faceOverhangRow = paramRow(
     doc,
     state,
     "faceOverhang",
-    `Extra overhang (${du})`,
+    t("toolpath.faceOverhang", { unit: du }),
     () => state.faceOverhang,
     (v) => {
       state.faceOverhang = v;
     },
     "len",
   );
-  faceOverhangRow.el.title =
-    "The cutter already overhangs the edge by its own radius. Add to that when the " +
-    "blank's true size is uncertain, or it sits slightly out of square.";
+  faceOverhangRow.el.title = t("toolpath.faceOverhangTip");
   cutSec.appendChild(markAdvanced(faceOverhangRow.el));
 
   // Rest machining — clear only what a bigger tool left standing. 0 = off, so
@@ -847,18 +839,14 @@ export function buildCutSection(
     doc,
     state,
     "restToolDiameter",
-    `Rest: prev tool ⌀ (${du})`,
+    t("toolpath.restRoughing", { unit: du }),
     () => state.restToolDiameter,
     (v) => {
       state.restToolDiameter = v;
     },
     "len",
   );
-  restRow.el.title =
-    "Set to the diameter of the tool that already roughed this, and this operation " +
-    "cuts only what that tool could not reach — the corners of a pocket, or the " +
-    "narrow valleys of a relief a big cutter cannot drop into. Leave at 0 to clear " +
-    "the whole area.";
+  restRow.el.title = t("toolpath.restTip");
   cutSec.appendChild(markAdvanced(restRow.el));
 
   // Finishing pass — profile + pocket only. Leaves an allowance during
@@ -867,14 +855,14 @@ export function buildCutSection(
   finishChk.type = "checkbox";
   finishChk.className = "settings-checkbox";
   finishChk.checked = state.finishPass;
-  const finishRow = dField("Finishing pass", finishChk, CAM_TERMS.finishPass);
+  const finishRow = dField(t("toolpath.finishingPass"), finishChk, CAM_TERMS.finishPass);
   cutSec.appendChild(markAdvanced(finishRow));
 
   const finishAllowRow = paramRow(
     doc,
     state,
     "finishAllowance",
-    `Finish allowance (${du})`,
+    t("toolpath.finishAllowance", { unit: du }),
     () => state.finishAllowance,
     (v) => {
       state.finishAllowance = v;
@@ -895,9 +883,9 @@ export function buildCutSection(
   const cornerSelect = document.createElement("select");
   cornerSelect.className = "unit";
   for (const [v, l] of [
-    ["none", "None (leave fillet)"],
-    ["dogbone", "Dog-bone"],
-    ["tbone", "T-bone"],
+    ["none", t("toolpath.cornerNone")],
+    ["dogbone", t("toolpath.cornerDogbone")],
+    ["tbone", t("toolpath.cornerTbone")],
   ] as const) {
     const o = document.createElement("option");
     o.value = v;
@@ -908,7 +896,7 @@ export function buildCutSection(
   cornerSelect.addEventListener("change", () => {
     state.cornerStyle = cornerSelect.value as "none" | "dogbone" | "tbone";
   });
-  const cornerRow = dField("Corner overcut", cornerSelect, CAM_TERMS.cornerOvercut);
+  const cornerRow = dField(t("toolpath.cornerOvercut"), cornerSelect, CAM_TERMS.cornerOvercut);
   cutSec.appendChild(markAdvanced(cornerRow));
 
   // Cut direction — profile contours (mill). Climb vs conventional relative to
@@ -916,8 +904,8 @@ export function buildCutSection(
   const dirSelect = document.createElement("select");
   dirSelect.className = "unit";
   for (const [v, l] of [
-    ["climb", "Climb"],
-    ["conventional", "Conventional"],
+    ["climb", t("toolpath.cutClimb")],
+    ["conventional", t("toolpath.cutConventional")],
   ] as const) {
     const o = document.createElement("option");
     o.value = v;
@@ -928,7 +916,7 @@ export function buildCutSection(
   dirSelect.addEventListener("change", () => {
     state.cutDirection = dirSelect.value as "climb" | "conventional";
   });
-  const dirRow = dField("Cut direction", dirSelect, CAM_TERMS.cutDirection);
+  const dirRow = dField(t("toolpath.cutDirection"), dirSelect, CAM_TERMS.cutDirection);
   cutSec.appendChild(markAdvanced(dirRow));
 
   // Plunge ramp angle — pocket and relief-rough ramp into the cut instead of
@@ -938,7 +926,7 @@ export function buildCutSection(
     doc,
     state,
     "rampAngle",
-    "Plunge ramp angle (°)",
+    t("toolpath.plungeRamp"),
     () => state.rampAngle ?? 0,
     (v) => {
       state.rampAngle = v > 0 ? Math.max(0.5, Math.min(45, v)) : undefined;
@@ -956,13 +944,17 @@ export function buildCutSection(
   const updateChamHint = () => {
     const half = Math.tan(((state.vAngle ?? 60) / 2) * (Math.PI / 180));
     const depth = half > 1e-6 ? state.chamferWidth / half : 0;
-    chamHint.textContent = `→ depth ${formatLength(depth, du)} ${du} · face ${(90 - (state.vAngle ?? 60) / 2).toFixed(0)}° from top`;
+    chamHint.textContent = t("toolpath.chamferHint", {
+      depth: formatLength(depth, du),
+      unit: du,
+      angle: (90 - (state.vAngle ?? 60) / 2).toFixed(0),
+    });
   };
   const chamWidthRow = paramRow(
     doc,
     state,
     "chamferWidth",
-    `Chamfer width (${du})`,
+    t("toolpath.chamferWidth", { unit: du }),
     () => state.chamferWidth,
     (v) => {
       state.chamferWidth = v;
@@ -979,9 +971,9 @@ export function buildCutSection(
   const chamSideSelect = document.createElement("select");
   chamSideSelect.className = "unit";
   for (const [v, l] of [
-    ["on", "On edge (centred)"],
-    ["outside", "Outside"],
-    ["inside", "Inside"],
+    ["on", t("toolpath.bevelCenter")],
+    ["outside", t("toolpath.bevelOutside")],
+    ["inside", t("toolpath.bevelInside")],
   ] as const) {
     const o = document.createElement("option");
     o.value = v;
@@ -992,7 +984,7 @@ export function buildCutSection(
   chamSideSelect.addEventListener("change", () => {
     state.chamferSide = chamSideSelect.value as ChamferSide;
   });
-  const chamSideRow = dField("Bevel side", chamSideSelect);
+  const chamSideRow = dField(t("toolpath.bevelSide"), chamSideSelect);
   cutSec.appendChild(markAdvanced(chamSideRow));
 
   const sharpenChk = document.createElement("input");
@@ -1002,7 +994,7 @@ export function buildCutSection(
   sharpenChk.addEventListener("change", () => {
     state.sharpenCorners = sharpenChk.checked;
   });
-  const sharpenRow = dField("Sharpen corners", sharpenChk);
+  const sharpenRow = dField(t("toolpath.sharpenCorners"), sharpenChk);
   cutSec.appendChild(markAdvanced(sharpenRow));
   updateChamHint();
 
@@ -1030,9 +1022,9 @@ export function buildCutSection(
     const coolantSelect = document.createElement("select");
     coolantSelect.className = "unit";
     for (const [v, l] of [
-      ["off", "Off"],
-      ["mist", "Mist (M7)"],
-      ["flood", "Flood (M8)"],
+      ["off", t("toolpath.coolantNone")],
+      ["mist", t("toolpath.coolantMist")],
+      ["flood", t("toolpath.coolantFlood")],
     ] as const) {
       const o = document.createElement("option");
       o.value = v;
@@ -1043,7 +1035,7 @@ export function buildCutSection(
     coolantSelect.addEventListener("change", () => {
       state.coolant = coolantSelect.value as CoolantMode;
     });
-    cutSec.appendChild(markAdvanced(dField("Coolant", coolantSelect)));
+    cutSec.appendChild(markAdvanced(dField(t("toolpath.coolant"), coolantSelect)));
   }
 
   if (isLaser) cutSec.style.display = "none";
@@ -1130,12 +1122,12 @@ export function buildCutSection(
     const isVCarveDepth = state.combo === "vcarve";
     if (depthLabel)
       depthLabel.textContent = isVCarveDepth
-        ? `${VCARVE_FLAT_DEPTH_LABEL} (${du}, 0 = carve to the point)`
-        : `Depth (${du})`;
+        ? t("toolpath.vcarveFlatDepth", { unit: du })
+        : t("toolpath.depth", { unit: du });
     // Set on the row rather than through paramRow's `help`, which is applied
     // once at construction; cleared on the way out so the v-carve tooltip
     // cannot linger on a profile.
-    depthRow.el.title = isVCarveDepth ? CAM_TERMS.vcarveFlatDepth : "";
+    depthRow.el.title = isVCarveDepth ? termTip(CAM_TERMS.vcarveFlatDepth) : "";
     // Gated on the SAME list the emitter and the lint read, so a row can never
     // offer a number the toolpath will ignore. A relief is the one case the type
     // alone cannot answer: it writes an `engrave` op, which does honour a start

@@ -15,18 +15,19 @@
  * stays on the mouse; the dimensioned part goes on the keyboard.
  */
 
-import type { Vec2 } from "../core/vec2";
-import { parseAngle, parseLength } from "../core/units";
-import { BezierEntity, type SnapPoint } from "../model/entities";
-import { makeConstraint } from "../model/constraints";
-import type { PreviewShape } from "../view/overlay";
-import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
-import { ICONS } from "./icons";
 import {
+  type AlignmentGuide,
   extractAlignmentTargets,
   resolvePointAlignment,
-  type AlignmentGuide,
 } from "../core/alignmentGuides";
+import { parseAngle, parseLength } from "../core/units";
+import type { Vec2 } from "../core/vec2";
+import { t } from "../i18n";
+import { makeConstraint } from "../model/constraints";
+import { BezierEntity, type SnapPoint } from "../model/entities";
+import type { PreviewShape } from "../view/overlay";
+import { ICONS } from "./icons";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 type Phase = "p0" | "p3" | "p1" | "p2";
 
@@ -69,8 +70,19 @@ export class BezierTool implements Tool {
     if (this.phase !== "p0") extra.push(this.p0);
     if (this.phase === "p1" || this.phase === "p2") extra.push(this.p3);
     if (this.phase === "p2") extra.push(this.p1);
-    const targets = extractAlignmentTargets(ctx.doc, undefined, extra.length > 0 ? extra : undefined);
-    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const targets = extractAlignmentTargets(
+      ctx.doc,
+      undefined,
+      extra.length > 0 ? extra : undefined,
+    );
+    const aligned = resolvePointAlignment(
+      e.worldRaw,
+      e.world,
+      e.snap,
+      targets,
+      ctx.view,
+      e.ctrlKey,
+    );
     const p = aligned.pos;
 
     switch (this.phase) {
@@ -80,10 +92,13 @@ export class BezierTool implements Tool {
         this.cursor = p;
         this.alignmentGuides = [];
         this.phase = "p3";
-        ctx.setHint("Click the end point, or type the chord's length and angle");
+        ctx.setHint(t("toolMsgs.bezierEnd"));
         ctx.openTypeToDraw(
           p,
-          [{ placeholder: `Length (${ctx.doc.displayUnit})` }, { placeholder: "Angle (°)" }],
+          [
+            { placeholder: t("toolMsgs.lengthUnit", { unit: ctx.doc.displayUnit }) },
+            { placeholder: t("toolMsgs.angleDeg") },
+          ],
           {
             onCommit: (raws) => this.commitChordByText(raws, ctx),
             onCancel: () => this.cancel(ctx),
@@ -159,7 +174,7 @@ export class BezierTool implements Tool {
     this.typedLen = null;
     this.typedAngle = null;
     // Handles are mouse-only by design — see the file header.
-    ctx.setHint("Click the two curve handles");
+    ctx.setHint(t("toolMsgs.bezierHandles"));
   }
 
   private readTyped(raws: string[], ctx: ToolContext): void {
@@ -193,8 +208,19 @@ export class BezierTool implements Tool {
     if (this.phase !== "p0") extra.push(this.p0);
     if (this.phase === "p1" || this.phase === "p2") extra.push(this.p3);
     if (this.phase === "p2") extra.push(this.p1);
-    const targets = extractAlignmentTargets(ctx.doc, undefined, extra.length > 0 ? extra : undefined);
-    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const targets = extractAlignmentTargets(
+      ctx.doc,
+      undefined,
+      extra.length > 0 ? extra : undefined,
+    );
+    const aligned = resolvePointAlignment(
+      e.worldRaw,
+      e.world,
+      e.snap,
+      targets,
+      ctx.view,
+      e.ctrlKey,
+    );
     this.alignmentGuides = aligned.guides;
     this.cursor = aligned.pos;
     ctx.requestRender();

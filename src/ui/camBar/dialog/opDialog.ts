@@ -20,6 +20,7 @@ import {
 } from "../../camBarHelpers";
 import { registerModal } from "../../modal";
 import { toast } from "../../toast";
+import { t } from "../../../i18n";
 import { opTypeDiagram } from "../opTypeDiagram";
 import { buildOpTypePicker } from "./opTypePicker";
 import { blurbFor, labelFor, OP_TYPE_BY_COMBO, opTypesFor } from "../opTypeInfo";
@@ -84,7 +85,7 @@ export function openOpDialog(options: OpDialogOptions): void {
   nameInput.addEventListener("input", () => {
     state.name = nameInput.value;
   });
-  body.appendChild(dField("Name", nameInput));
+  body.appendChild(dField(t("toolpath.name"), nameInput));
 
   // Type
   //
@@ -115,7 +116,7 @@ Pairs with ${info.pairsWith}`
     }),
   });
   const typeSelect = typePicker.select;
-  body.appendChild(dField("Type", typePicker.root));
+  body.appendChild(dField(t("toolpath.type"), typePicker.root));
 
   // A caption for the type, because the type is the one field in this dialog you
   // cannot sanity-check by reading it back: every other row is a number you can
@@ -232,15 +233,15 @@ Pairs with ${info.pairsWith}`
     followChk.addEventListener("change", () => {
       state.followPattern = followChk.checked;
     });
-    body.appendChild(dField("Follow pattern (cut all copies)", followChk));
+    body.appendChild(dField(t("toolpath.followPattern"), followChk));
   }
 
   // Face (Two-sided)
   if (doc.flip && !isLaser) {
     const faceSel = document.createElement("select");
     for (const [v, label] of [
-      ["top", "Top (side A — as drawn)"],
-      ["bottom", "Bottom (side B — mirrored)"],
+      ["top", t("toolpath.faceTop")],
+      ["bottom", t("toolpath.faceBottom")],
     ] as const) {
       const o = document.createElement("option");
       o.value = v;
@@ -251,7 +252,7 @@ Pairs with ${info.pairsWith}`
     faceSel.addEventListener("change", () => {
       state.face = faceSel.value as "top" | "bottom";
     });
-    body.appendChild(dField("Face (two-sided)", faceSel));
+    body.appendChild(dField(t("toolpath.faceTwoSided"), faceSel));
   }
 
   const updateAllSections = () => {
@@ -303,12 +304,12 @@ Pairs with ${info.pairsWith}`
 
   const cancelBtn = document.createElement("button");
   cancelBtn.className = "btn";
-  cancelBtn.textContent = "Cancel";
+  cancelBtn.textContent = t("common.cancel");
   cancelBtn.addEventListener("click", () => closeDialog());
 
   const applyBtn = document.createElement("button");
   applyBtn.className = "btn tp-apply-btn";
-  applyBtn.textContent = "Apply";
+  applyBtn.textContent = t("toolpath.apply");
   applyBtn.addEventListener("click", () => {
     let ids = [...state.entityIds];
 

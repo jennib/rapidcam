@@ -55,9 +55,13 @@ export const panel: Generator = {
         s.key("panel");
         inner = s.rect({ x: panelInset, y: panelInset }, { w: iw, h: ih });
         s.layer(); // back to the default layer
-        s.note("Inner panel is a pocket; the outer edge is a through profile cut.");
+        s.note("Inner panel is a pocket; the outer edge is a through profile cut.", {
+          key: "panelPocket",
+        });
       } else {
-        s.note("Panel inset is too large for the panel size — inner panel omitted.");
+        s.note("Panel inset is too large for the panel size — inner panel omitted.", {
+          key: "panelInsetTooLarge",
+        });
       }
     }
 

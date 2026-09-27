@@ -1,5 +1,5 @@
 import { evalExpr } from "../core/expr";
-import { DIM_LABELS } from "./dimensionLabels";
+import type { TextAlign } from "../core/fontManager";
 import { listFonts } from "../core/fontManager";
 import { regularPolygonPoints } from "../core/geom";
 import { getImageEntry } from "../core/imageManager";
@@ -14,9 +14,10 @@ import {
   variantUrl,
 } from "../core/webFonts";
 import { GENERATORS } from "../generators/index";
+import { onLocaleChange, t, tPlural } from "../i18n";
 import { findBinding } from "../model/bindings";
 import { enterBlockEdit, finishBlockEdit } from "../model/blockLibrary";
-import { CONSTRAINT_LABELS, type Constraint, type PointRef } from "../model/constraints";
+import type { Constraint, PointRef } from "../model/constraints";
 import { type Dimension, type DimensionType, makeDimension } from "../model/dimensions";
 import {
   builtinContext,
@@ -28,34 +29,34 @@ import {
   type ArcEntity,
   type BezierEntity,
   type CircleEntity,
-  type EllipseEntity,
-  type PolyBezierEntity,
-  CORNER_TYPE_LABELS,
   CORNER_TYPES,
   type CornerType,
+  type EllipseEntity,
   type Entity,
   type EntityId,
   type LineEntity,
   type PointEntity,
+  type PolyBezierEntity,
   PolylineEntity,
   type RasterImageEntity,
   type RectEntity,
   TextEntity,
   toggleConstruction,
 } from "../model/entities";
-import type { TextAlign } from "../core/fontManager";
-import { cornerNode, smoothNode } from "../model/polyBezier";
 import { uniqueId } from "../model/ids";
+import { cornerNode, smoothNode } from "../model/polyBezier";
 import { type Variable, varMap, wcsCoordOffset } from "../model/variables";
 import type { PreviewShape } from "../view/overlay";
 import { ContextMenu, type ContextMenuEntry } from "./contextMenu";
+import { dimLabel } from "./dimensionLabels";
 import { openGeneratorDialog } from "./generatorDialog";
+import { generatorName } from "./generatorLabels";
 import { openImageTraceDialog } from "./imageTraceDialog";
+import { constraintLabel, cornerTypeLabel } from "./modelLabels";
 import { lengthCodec } from "./propertiesBar/lengthCodec";
 import { TransformSections } from "./propertiesBar/sections/transform";
 import { toast } from "./toast";
 import { openWebFontDialog } from "./webFontDialog";
-import { onLocaleChange, t } from "../i18n";
 
 /**
  * Menu entries for the ƒx variable picker: a clickable row per variable (drives
@@ -67,9 +68,7 @@ export function varPickerEntries(
   onPick: (name: string) => void,
 ): ContextMenuEntry[] {
   if (variables.length === 0) {
-    return [
-      { label: t("properties.noVariables"), enabled: false, onClick: () => {} },
-    ];
+    return [{ label: t("properties.noVariables"), enabled: false, onClick: () => {} }];
   }
   const entries: ContextMenuEntry[] = [
     { label: t("properties.driveByVariable"), enabled: false, onClick: () => {} },
@@ -162,8 +161,7 @@ export class PropertiesBar {
 
     this.constructionBtn = document.createElement("button");
     this.constructionBtn.className = "btn props-construction-btn";
-    this.constructionBtn.innerHTML =
-      `<input type="checkbox" class="cm-checkbox" style="pointer-events: none;"> ${t("properties.constructionMode")}`;
+    this.constructionBtn.innerHTML = `<input type="checkbox" class="cm-checkbox" style="pointer-events: none;"> ${t("properties.constructionMode")}`;
     this.constructionBtn.title = t("properties.constructionModeTip");
     this.constructionBtn.addEventListener("click", () => this.onConstructionToggle());
 
@@ -174,8 +172,7 @@ export class PropertiesBar {
     if (this.titleEl) this.titleEl.textContent = t("properties.title");
     if (this.toggleBtn) this.toggleBtn.title = t("common.collapseExpand");
     if (this.constructionBtn) {
-      this.constructionBtn.innerHTML =
-        `<input type="checkbox" class="cm-checkbox" style="pointer-events: none;"> ${t("properties.constructionMode")}`;
+      this.constructionBtn.innerHTML = `<input type="checkbox" class="cm-checkbox" style="pointer-events: none;"> ${t("properties.constructionMode")}`;
       this.constructionBtn.title = t("properties.constructionModeTip");
     }
     this.refresh();
@@ -353,7 +350,7 @@ export class PropertiesBar {
    * endpoints do; its DOF key is `p`.
    */
   private buildPointProperties(entity: PointEntity): void {
-    const sec = this.createSection("POINT");
+    const sec = this.createSection(t("properties.point"));
     this.originCoordRow(sec, "X", "x", entity.id, "p", entity.pos.x, (v) => {
       entity.pos = { x: v, y: entity.pos.y };
     });
@@ -365,7 +362,7 @@ export class PropertiesBar {
   }
 
   private buildImageProperties(entity: RasterImageEntity): void {
-    const sec = this.createSection("IMAGE");
+    const sec = this.createSection(t("properties.image"));
 
     // Source pixels + effective DPI at the current physical width — the engrave
     // resolution is bounded by this, so it tells the user how fine they can go.
@@ -376,7 +373,7 @@ export class PropertiesBar {
     span.style.cssText = "opacity:0.65;font-size:11px;";
     span.textContent = e
       ? `${e.width}×${e.height}px · ~${Math.round(e.width / (entity.widthMM / 25.4))} dpi`
-      : "Warning · image pixels not loaded";
+      : t("properties.imageNotLoaded");
     info.appendChild(span);
     sec.appendChild(info);
 
@@ -388,8 +385,8 @@ export class PropertiesBar {
     traceBtn.className = "btn";
     traceBtn.style.cssText =
       "width:100%; display:flex; align-items:center; justify-content:center; gap:6px; font-weight:500; font-size:12px; padding:5px 8px;";
-    traceBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M9 9h6v6H9z"/></svg> Trace Outline / Silhouette…`;
-    traceBtn.title = "Extract vector contour/silhouette outline for 2.5D profile cutout";
+    traceBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M9 9h6v6H9z"/></svg> ${t("properties.traceOutline")}`;
+    traceBtn.title = t("properties.traceOutlineTip");
     traceBtn.addEventListener("click", () => {
       openImageTraceDialog({ entity, doc: this.doc, pushHistory: this.pushHistory });
     });
@@ -423,7 +420,7 @@ export class PropertiesBar {
     };
     this.bindingRow(
       sec,
-      "Width",
+      t("properties.width"),
       entity.id,
       "w",
       entity.widthMM,
@@ -438,7 +435,7 @@ export class PropertiesBar {
     );
     this.bindingRow(
       sec,
-      "Height",
+      t("properties.height"),
       entity.id,
       "h",
       entity.heightMM,
@@ -455,11 +452,8 @@ export class PropertiesBar {
     const lockRow = document.createElement("div");
     lockRow.className = "props-row";
     const lockLbl = document.createElement("span");
-    lockLbl.textContent = "Lock aspect";
-    lockLbl.title =
-      "Keep the image's proportions. Applies to both edits and constraints: " +
-      "typing one of width/height writes a proportional value to the other, and a " +
-      "constraint-driven resize scales uniformly.";
+    lockLbl.textContent = t("properties.lockAspect");
+    lockLbl.title = t("properties.lockAspectTip");
     const lockCb = document.createElement("input");
     lockCb.type = "checkbox";
     lockCb.checked = entity.aspectLocked;
@@ -480,21 +474,13 @@ export class PropertiesBar {
     const fitRow = document.createElement("div");
     fitRow.className = "props-row";
     const fitLbl = document.createElement("span");
-    fitLbl.textContent = "Constraints may";
-    fitLbl.title =
-      "What a constraint or dimension is allowed to change about this image.\n" +
-      "Neither: the image is rigid — constraints move it.\n" +
-      "Resize: e.g. dimension a known distance on a scan to calibrate it " +
-      "(uniformly, unless Lock aspect is off).\n" +
-      "Rotate: e.g. make an edge horizontal to level a tilted scan.\n" +
-      "Grant only what you need — spare freedom lets the solver satisfy a " +
-      "constraint the wrong way (tilting to meet a size, or shrinking to meet an " +
-      "angle).";
+    fitLbl.textContent = t("properties.constraintsMay");
+    fitLbl.title = t("properties.constraintsMayTip");
     const fitControls = document.createElement("span");
     fitControls.style.cssText = "display:flex;gap:10px;align-items:center;";
     const freedom: [string, "constraintResize" | "constraintRotate"][] = [
-      ["resize", "constraintResize"],
-      ["rotate", "constraintRotate"],
+      [t("properties.freedomResize"), "constraintResize"],
+      [t("properties.freedomRotate"), "constraintRotate"],
     ];
     for (const [label, prop] of freedom) {
       const wrap = document.createElement("label");
@@ -525,7 +511,7 @@ export class PropertiesBar {
     // lets the formula read in degrees while the "angle" DOF stays radians.
     this.bindingRow(
       sec,
-      "Angle",
+      t("properties.angle"),
       entity.id,
       "angle",
       entity.angle,
@@ -543,13 +529,13 @@ export class PropertiesBar {
   // Dimension / constraint properties
 
   private buildDimensionSection(dim: Dimension): void {
-    const sec = this.createSection(`DIMENSION · ${DIM_LABELS[dim.type]}`);
+    const sec = this.createSection(t("properties.dimensionOf", { type: dimLabel(dim.type) }));
     const isAngle = dim.type === "angle";
 
     const row = document.createElement("div");
     row.className = "props-row";
     const lbl = document.createElement("span");
-    lbl.textContent = "Value";
+    lbl.textContent = t("properties.value");
     const inp = document.createElement("input");
     inp.type = "text";
     inp.style.flex = "1";
@@ -616,9 +602,8 @@ export class PropertiesBar {
     const drivingBtn = document.createElement("button");
     drivingBtn.className = dim.driving ? "btn active" : "btn";
     drivingBtn.style.flex = "1";
-    drivingBtn.textContent = dim.driving ? "Driving" : "Reference";
-    drivingBtn.title =
-      "Driving dimensions force the geometry; reference dimensions only measure it";
+    drivingBtn.textContent = dim.driving ? t("properties.driving") : t("properties.reference");
+    drivingBtn.title = t("properties.drivingTip");
     drivingBtn.addEventListener("click", () => {
       this.applyEdit(() => {
         dim.driving = !dim.driving;
@@ -627,7 +612,7 @@ export class PropertiesBar {
 
     const delBtn = document.createElement("button");
     delBtn.className = "btn";
-    delBtn.textContent = "Delete";
+    delBtn.textContent = t("common.delete");
     delBtn.addEventListener("click", () => {
       this.pushHistory();
       this.doc.removeDimension(dim.id);
@@ -639,8 +624,8 @@ export class PropertiesBar {
     if (dim.textOffset) {
       const resetPosBtn = document.createElement("button");
       resetPosBtn.className = "btn";
-      resetPosBtn.textContent = "Reset Text";
-      resetPosBtn.title = "Reset label position back to default";
+      resetPosBtn.textContent = t("properties.resetText");
+      resetPosBtn.title = t("properties.resetTextTip");
       resetPosBtn.addEventListener("click", () => {
         this.pushHistory();
         delete dim.textOffset;
@@ -654,17 +639,17 @@ export class PropertiesBar {
   }
 
   private buildConstraintSection(con: Constraint): void {
-    const sec = this.createSection("CONSTRAINT");
+    const sec = this.createSection(t("properties.constraint"));
 
     const typeRow = document.createElement("div");
     typeRow.className = "props-row";
     const lbl = document.createElement("span");
-    lbl.textContent = "Type";
+    lbl.textContent = t("properties.type");
     const val = document.createElement("input");
     val.type = "text";
     val.disabled = true;
     val.style.flex = "1";
-    val.value = CONSTRAINT_LABELS[con.type] ?? con.type;
+    val.value = constraintLabel(con.type);
     typeRow.append(lbl, val);
     sec.appendChild(typeRow);
 
@@ -672,7 +657,7 @@ export class PropertiesBar {
     if (con.type === "angle" && con.params && con.params.length > 0) {
       this.numRow(
         sec,
-        "Angle",
+        t("properties.angle"),
         (con.params[0] * 180) / Math.PI,
         "°",
         (v) => {
@@ -687,7 +672,7 @@ export class PropertiesBar {
     const delBtn = document.createElement("button");
     delBtn.className = "btn";
     delBtn.style.cssText = "width:100%;margin-top:4px;";
-    delBtn.textContent = "Delete";
+    delBtn.textContent = t("common.delete");
     delBtn.addEventListener("click", () => {
       this.pushHistory();
       this.doc.removeConstraint(con.id);
@@ -724,15 +709,15 @@ export class PropertiesBar {
     const row = document.createElement("div");
     row.className = "props-row";
     const lbl = document.createElement("span");
-    lbl.textContent = "Construction";
-    lbl.title = "Reference geometry — excluded from toolpaths and export.";
+    lbl.textContent = t("properties.construction");
+    lbl.title = t("properties.constructionTip");
     const cb = document.createElement("input");
     cb.type = "checkbox";
     const marked = entities.filter((e) => e.isConstruction).length;
     cb.checked = marked === entities.length;
     cb.indeterminate = marked > 0 && marked < entities.length;
     if (cb.indeterminate) {
-      cb.title = `${marked} of ${entities.length} selected are construction — this marks all of them.`;
+      cb.title = t("properties.constructionMixedTip", { marked, total: entities.length });
     }
     // The browser has already flipped `cb.checked` by the time this fires, and
     // for a mixed selection that lands on "checked" — which is what we want, but
@@ -852,10 +837,10 @@ export class PropertiesBar {
         : "var(--text-dim,#8b909c)";
     badge.style.cssText = `cursor:pointer;font-style:italic;padding:0 4px;color:${color};opacity:${active ? 0.95 : 0.5};`;
     badge.title = broken
-      ? `Broken formula (unknown variable?): ${opts.boundExpr ?? ""} — click to unbind`
+      ? t("properties.brokenFormula", { expr: opts.boundExpr ?? "" })
       : bound
-        ? `Driven by formula: ${opts.boundExpr} (click to unbind)`
-        : "Click to drive this with a variable or formula (e.g. width/2)";
+        ? t("properties.drivenByFormula", { expr: opts.boundExpr ?? "" })
+        : t("properties.driveHint");
     badge.addEventListener("click", (e) => {
       if (active) opts.onUnbind();
       else this.openVarPicker(e, input);
@@ -920,7 +905,7 @@ export class PropertiesBar {
     inp.style.flex = "1";
     if (placeholder && !binding) inp.placeholder = placeholder;
     inp.value = binding ? binding.expr : placeholder ? "" : fmtLit(currentValue);
-    inp.title = "Enter a number, or a formula over variables (e.g. width/2) to drive it";
+    inp.title = t("properties.formulaInputTip");
     this.attachVarAutocomplete(inp, row);
     // A binding whose formula no longer evaluates (e.g. a referenced variable was
     // deleted) is flagged red — the value silently held its last number otherwise.
@@ -1067,7 +1052,7 @@ export class PropertiesBar {
     inp.type = "text";
     inp.style.flex = "1";
     inp.value = dim?.expr ?? fmtLit(currentValue);
-    inp.title = "Enter a number, or a formula over variables (e.g. width/2) to drive it";
+    inp.title = t("properties.formulaInputTip");
     this.attachVarAutocomplete(inp, row);
     const broken =
       !!dim?.expr &&
@@ -1226,13 +1211,13 @@ export class PropertiesBar {
   }
 
   private buildTextProperties(entity: TextEntity): void {
-    const sec = this.createSection("TEXT");
+    const sec = this.createSection(t("properties.text"));
 
     // Text content
     const textRow = document.createElement("div");
     textRow.className = "props-row";
     const textLbl = document.createElement("span");
-    textLbl.textContent = "Text";
+    textLbl.textContent = t("properties.textLabel");
     // A TEXTAREA, not an <input>. HTML's value-sanitisation strips newlines
     // from an input, so opening this panel on a multi-line text and touching
     // any field would have silently flattened it to one line — losing the
@@ -1257,17 +1242,17 @@ export class PropertiesBar {
     const alignRow = document.createElement("div");
     alignRow.className = "props-row";
     const alignLbl = document.createElement("span");
-    alignLbl.textContent = "Align";
+    alignLbl.textContent = t("properties.alignLabel");
     const alignSel = document.createElement("select");
     alignSel.style.flex = "1";
-    for (const [v, t] of [
-      ["left", "Left"],
-      ["center", "Centre"],
-      ["right", "Right"],
+    for (const [v, label] of [
+      ["left", t("properties.alignLeft")],
+      ["center", t("properties.alignCentre")],
+      ["right", t("properties.alignRight")],
     ] as const) {
       const o = document.createElement("option");
       o.value = v;
-      o.textContent = t;
+      o.textContent = label;
       o.selected = entity.align === v;
       alignSel.appendChild(o);
     }
@@ -1282,7 +1267,7 @@ export class PropertiesBar {
     // Line spacing, bindable like every other scalar on this panel.
     this.bindingRow(
       sec,
-      "Line spacing (x)",
+      t("properties.lineSpacing"),
       entity.id,
       "lineSpacing",
       entity.lineSpacing,
@@ -1296,7 +1281,7 @@ export class PropertiesBar {
     const fontRow = document.createElement("div");
     fontRow.className = "props-row";
     const fontLbl = document.createElement("span");
-    fontLbl.textContent = "Font";
+    fontLbl.textContent = t("properties.fontLabel");
     const fontSel = document.createElement("select");
     fontSel.className = "dim";
     fontSel.style.flex = "1";
@@ -1306,7 +1291,7 @@ export class PropertiesBar {
     if (!known.some((f) => f.id === entity.fontId)) {
       const opt = document.createElement("option");
       opt.value = entity.fontId;
-      opt.textContent = `missing: ${entity.fontId}`;
+      opt.textContent = t("properties.missingFont", { font: entity.fontId });
       opt.selected = true;
       fontSel.appendChild(opt);
     }
@@ -1322,7 +1307,7 @@ export class PropertiesBar {
     const ADD_WEB = "\u0000add-web-font";
     const addOpt = document.createElement("option");
     addOpt.value = ADD_WEB;
-    addOpt.textContent = "Add a font from the web…";
+    addOpt.textContent = t("properties.addWebFont");
     fontSel.appendChild(addOpt);
 
     fontSel.addEventListener("change", () => {
@@ -1350,12 +1335,12 @@ export class PropertiesBar {
     // take a formula, show the ƒx badge and suggest variable names. They were
     // hand-rolled parseFloat inputs, which is why a label could not be sized
     // from a variable while an image could.
-    this.bindingRow(sec, "Size", entity.id, "size", entity.sizeMM, "mm", (v) =>
+    this.bindingRow(sec, t("properties.size"), entity.id, "size", entity.sizeMM, "mm", (v) =>
       entity.setScalar("size", v),
     );
     this.bindingRow(
       sec,
-      "Angle",
+      t("properties.angle"),
       entity.id,
       "angle",
       entity.angle,
@@ -1425,7 +1410,7 @@ export class PropertiesBar {
     const row = document.createElement("div");
     row.className = "props-row";
     const lbl = document.createElement("span");
-    lbl.textContent = "Style";
+    lbl.textContent = t("properties.styleLabel");
     const sel = document.createElement("select");
     sel.className = "dim";
     sel.style.flex = "1";
@@ -1436,7 +1421,7 @@ export class PropertiesBar {
       if (v.s === hit.variant.s) opt.selected = true;
       sel.appendChild(opt);
     }
-    sel.title = `Weights of ${hit.family.n}. Picking one downloads it and embeds it in the project.`;
+    sel.title = t("properties.fontStyleTip", { family: hit.family.n });
 
     sel.addEventListener("change", () => {
       const variant = hit.family.v.find((v) => v.s === sel.value);
@@ -1492,7 +1477,7 @@ export class PropertiesBar {
    * Angle is set.
    */
   private buildMultiTextProperties(texts: TextEntity[]): void {
-    const sec = this.createSection(`TEXT · ${texts.length} items`);
+    const sec = this.createSection(tPlural("properties.textItems", texts.length));
     const du = this.doc.displayUnit;
 
     /** The value they all share, or null when they differ. */
@@ -1505,7 +1490,7 @@ export class PropertiesBar {
     const fontRow = document.createElement("div");
     fontRow.className = "props-row";
     const fontLbl = document.createElement("span");
-    fontLbl.textContent = "Font";
+    fontLbl.textContent = t("properties.fontLabel");
     const fontSel = document.createElement("select");
     fontSel.className = "dim";
     fontSel.style.flex = "1";
@@ -1515,7 +1500,7 @@ export class PropertiesBar {
     if (commonFont === null) {
       const opt = document.createElement("option");
       opt.value = MIXED;
-      opt.textContent = "Mixed";
+      opt.textContent = t("properties.mixed");
       opt.disabled = true;
       opt.selected = true;
       fontSel.appendChild(opt);
@@ -1524,7 +1509,7 @@ export class PropertiesBar {
     if (commonFont !== null && !known.some((f) => f.id === commonFont)) {
       const opt = document.createElement("option");
       opt.value = commonFont;
-      opt.textContent = `missing: ${commonFont}`;
+      opt.textContent = t("properties.missingFont", { font: commonFont });
       opt.selected = true;
       fontSel.appendChild(opt);
     }
@@ -1538,7 +1523,7 @@ export class PropertiesBar {
     const ADD_WEB = " add-web-font";
     const addOpt = document.createElement("option");
     addOpt.value = ADD_WEB;
-    addOpt.textContent = "Add a font from the web…";
+    addOpt.textContent = t("properties.addWebFont");
     fontSel.appendChild(addOpt);
 
     fontSel.addEventListener("change", () => {
@@ -1576,8 +1561,8 @@ export class PropertiesBar {
       inp.type = "text";
       inp.style.flex = "1";
       inp.value = shown ?? "";
-      inp.placeholder = shown === null ? "Mixed" : "";
-      inp.title = "Applies to every selected text. Select one to drive it from a variable.";
+      inp.placeholder = shown === null ? t("properties.mixed") : "";
+      inp.title = t("properties.multiTextTip");
       inp.addEventListener("change", () => {
         const raw = inp.value.trim();
         // Belt and braces, not load-bearing: both parsers below already reject
@@ -1602,7 +1587,7 @@ export class PropertiesBar {
 
     const commonSize = common((t) => t.sizeMM);
     literalRow(
-      `Height (${du})`,
+      t("properties.heightUnit", { unit: du }),
       commonSize === null ? null : formatLength(commonSize, du, 3),
       (raw) => {
         const mm = parseLength(raw, du);
@@ -1613,7 +1598,7 @@ export class PropertiesBar {
 
     const commonAngle = common((t) => t.angle);
     literalRow(
-      "Angle (°)",
+      t("properties.angleDeg"),
       commonAngle === null ? null : ((commonAngle * 180) / Math.PI).toFixed(1),
       (raw) => {
         const deg = Number.parseFloat(raw);
@@ -1626,8 +1611,8 @@ export class PropertiesBar {
   }
 
   private buildCircleProperties(entity: CircleEntity): void {
-    const sec = this.createSection("CIRCLE");
-    this.bindingRow(sec, "Radius", entity.id, "r", entity.radius, "mm", (v) => {
+    const sec = this.createSection(t("properties.circle"));
+    this.bindingRow(sec, t("properties.radius"), entity.id, "r", entity.radius, "mm", (v) => {
       if (v > 0) entity.radius = v;
     });
     this.originCoordRow(sec, "Cx", "x", entity.id, "c", entity.center.x, (v) => {
@@ -1652,12 +1637,12 @@ export class PropertiesBar {
    * TYPE being whole-shape while its radius is per corner.
    */
   private buildPolyBezierProperties(entity: PolyBezierEntity): void {
-    const sec = this.createSection("CURVE");
+    const sec = this.createSection(t("properties.curve"));
 
     const info = document.createElement("div");
     info.className = "props-row";
     const infoLbl = document.createElement("span");
-    infoLbl.textContent = "Segments";
+    infoLbl.textContent = t("properties.segmentsLabel");
     const infoVal = document.createElement("span");
     infoVal.textContent = String(entity.segmentCount());
     info.append(infoLbl, infoVal);
@@ -1666,7 +1651,7 @@ export class PropertiesBar {
     const closedRow = document.createElement("div");
     closedRow.className = "props-row";
     const closedLbl = document.createElement("span");
-    closedLbl.textContent = "Closed";
+    closedLbl.textContent = t("properties.closedLabel");
     const closedBox = document.createElement("input");
     closedBox.type = "checkbox";
     closedBox.checked = entity.closed;
@@ -1687,12 +1672,11 @@ export class PropertiesBar {
       const fitRow = document.createElement("div");
       fitRow.className = "props-row";
       const fitLbl = document.createElement("span");
-      fitLbl.textContent = "Through points";
+      fitLbl.textContent = t("properties.throughPointsLabel");
       const fitBox = document.createElement("input");
       fitBox.type = "checkbox";
       fitBox.checked = true;
-      fitBox.title =
-        "The curve is computed to pass through its points. Untick to keep the shape and edit it by hand instead.";
+      fitBox.title = t("properties.throughPointsTip");
       fitBox.addEventListener("change", () => {
         this.applyEdit(() => {
           // Freeze: the handles it last computed become the author's. Reading
@@ -1712,7 +1696,7 @@ export class PropertiesBar {
     const smoothRow = document.createElement("div");
     smoothRow.className = "props-row";
     const smoothLbl = document.createElement("span");
-    smoothLbl.textContent = "Smooth joints";
+    smoothLbl.textContent = t("properties.smoothJointsLabel");
     const smoothBox = document.createElement("input");
     smoothBox.type = "checkbox";
     // Indeterminate when the curve has some of each, which is a real state and
@@ -1751,11 +1735,11 @@ export class PropertiesBar {
    * .rcam field, AutoCAD's ELLIPSE and SVG's <ellipse> all mean.
    */
   private buildEllipseProperties(entity: EllipseEntity): void {
-    const sec = this.createSection("ELLIPSE");
-    this.bindingRow(sec, "Rx (semi-axis)", entity.id, "rx", entity.rx, "mm", (v) => {
+    const sec = this.createSection(t("properties.ellipse"));
+    this.bindingRow(sec, t("properties.rx"), entity.id, "rx", entity.rx, "mm", (v) => {
       if (v > 0) entity.rx = v;
     });
-    this.bindingRow(sec, "Ry (semi-axis)", entity.id, "ry", entity.ry, "mm", (v) => {
+    this.bindingRow(sec, t("properties.ry"), entity.id, "ry", entity.ry, "mm", (v) => {
       if (v > 0) entity.ry = v;
     });
     this.originCoordRow(sec, "Cx", "x", entity.id, "c", entity.center.x, (v) => {
@@ -1766,7 +1750,7 @@ export class PropertiesBar {
     });
     this.bindingRow(
       sec,
-      "Angle",
+      t("properties.angle"),
       entity.id,
       "angle",
       entity.angle,
@@ -1781,18 +1765,18 @@ export class PropertiesBar {
   }
 
   private buildArcProperties(entity: ArcEntity): void {
-    const sec = this.createSection("ARC");
+    const sec = this.createSection(t("properties.arc"));
     const TAU = Math.PI * 2;
     const span = (((entity.endAngle - entity.startAngle) % TAU) + TAU) % TAU;
     const toDeg = (r: number) => (r * 180) / Math.PI;
 
     const DEG = Math.PI / 180;
-    this.bindingRow(sec, "Radius", entity.id, "r", entity.radius, "mm", (v) => {
+    this.bindingRow(sec, t("properties.radius"), entity.id, "r", entity.radius, "mm", (v) => {
       if (v > 0) entity.radius = v;
     });
     this.bindingRow(
       sec,
-      "Start",
+      t("properties.arcStart"),
       entity.id,
       "sa",
       // The STORED value: bindingRow divides by `scale` to display it. Passing
@@ -1807,7 +1791,7 @@ export class PropertiesBar {
     );
     this.bindingRow(
       sec,
-      "End",
+      t("properties.arcEnd"),
       entity.id,
       "ea",
       entity.endAngle,
@@ -1826,7 +1810,7 @@ export class PropertiesBar {
     // what lets Start move instead when something else pins the end.
     this.hiddenDimRow(
       sec,
-      "Sweep",
+      t("properties.sweep"),
       "arc-sweep",
       [],
       toDeg(span),
@@ -1861,12 +1845,12 @@ export class PropertiesBar {
    * the curve does not pass through, which the names should say.
    */
   private buildBezierProperties(entity: BezierEntity): void {
-    const sec = this.createSection("BEZIER");
+    const sec = this.createSection(t("properties.bezier"));
     const pts: [string, string, "p0" | "p1" | "p2" | "p3"][] = [
-      ["Start", "p0", "p0"],
-      ["Handle 1", "p1", "p1"],
-      ["Handle 2", "p2", "p2"],
-      ["End", "p3", "p3"],
+      [t("properties.pointStart"), "p0", "p0"],
+      [t("properties.handle1"), "p1", "p1"],
+      [t("properties.handle2"), "p2", "p2"],
+      [t("properties.pointEnd"), "p3", "p3"],
     ];
     for (const [label, , key] of pts) {
       this.originCoordRow(sec, `${label} X`, "x", entity.id, key, entity[key].x, (v) => {
@@ -1881,13 +1865,13 @@ export class PropertiesBar {
   }
 
   private buildLineProperties(entity: LineEntity): void {
-    const sec = this.createSection("LINE");
+    const sec = this.createSection(t("properties.line"));
 
     // Length — a formula parks in a hidden distance dimension (a→b); a literal
     // resizes along the current direction, anchoring endpoint A.
     this.hiddenDimRow(
       sec,
-      "Length",
+      t("properties.length"),
       "distance",
       [
         { entityId: entity.id, key: "a" },
@@ -1910,7 +1894,7 @@ export class PropertiesBar {
     // constraints, rather than something this field picks.
     this.hiddenDimRow(
       sec,
-      "Angle",
+      t("properties.angle"),
       "angle-x",
       [],
       (Math.atan2(entity.b.y - entity.a.y, entity.b.x - entity.a.x) * 180) / Math.PI,
@@ -1943,7 +1927,7 @@ export class PropertiesBar {
   }
 
   private buildRectProperties(entity: RectEntity): void {
-    const sec = this.createSection("RECTANGLE");
+    const sec = this.createSection(t("properties.rectangle"));
     // W/H formulas park in hidden horizontal/vertical dims between the corners;
     // a literal resizes anchored at the min (bottom-left) corner.
     const corners: PointRef[] = [
@@ -1992,10 +1976,8 @@ export class PropertiesBar {
     const row = document.createElement("div");
     row.className = "props-row";
     const lbl = document.createElement("span");
-    lbl.textContent = "Corner";
-    lbl.title =
-      "How the corners are cut. Round: a fillet tangent to both edges. " +
-      "Inverted: a concave cove bitten out of the corner. Chamfer: a straight bevel.";
+    lbl.textContent = t("properties.cornerLabel");
+    lbl.title = t("properties.cornerTip");
     const sel = document.createElement("select");
     sel.className = "dim";
     sel.style.flex = "1";
@@ -2008,13 +1990,13 @@ export class PropertiesBar {
     if (current === null) {
       const opt = document.createElement("option");
       opt.value = MIXED_CORNER_TYPE;
-      opt.textContent = "Mixed";
+      opt.textContent = t("properties.mixed");
       sel.appendChild(opt);
     }
     for (const t of CORNER_TYPES) {
       const opt = document.createElement("option");
       opt.value = t;
-      opt.textContent = CORNER_TYPE_LABELS[t];
+      opt.textContent = cornerTypeLabel(t);
       sel.appendChild(opt);
     }
     // Selected AFTER the options are in the select, not by setting `selected`
@@ -2035,9 +2017,7 @@ export class PropertiesBar {
     // Only a polyline needs saying: at a 90° corner a radius and a setback are
     // the same figure, so on a rectangle the note would be noise.
     if (poly) {
-      lbl.title +=
-        " On a polyline the number is the fillet radius for Round and Inverted, " +
-        "but the bevel's setback along each edge for Chamfer — they only coincide at 90°.";
+      lbl.title += t("properties.cornerPolylineNote");
     }
 
     const values = poly
@@ -2058,7 +2038,7 @@ export class PropertiesBar {
     // distance is the same either way, but "Radius" on a bevel reads wrong.
     this.bindingRow(
       sec,
-      current === "chamfer" ? "Chamfer" : "Radius",
+      current === "chamfer" ? t("properties.chamfer") : t("properties.radius"),
       entity.id,
       "cr",
       uniform ? (shown[0] ?? 0) : 0,
@@ -2094,10 +2074,10 @@ export class PropertiesBar {
     }
 
     if (asPolygon) {
-      const sec = this.createSection("POLYGON");
+      const sec = this.createSection(t("properties.polygon"));
       this.numRow(
         sec,
-        "Sides",
+        t("properties.sides"),
         asPolygon.sides,
         null,
         (v) => {
@@ -2115,19 +2095,19 @@ export class PropertiesBar {
       this.content.appendChild(sec);
     }
 
-    const sec = this.createSection("POLYLINE");
+    const sec = this.createSection(t("properties.polyline"));
     const row = document.createElement("div");
     row.className = "props-row";
     const vLbl = document.createElement("span");
-    vLbl.textContent = "Vertices";
+    vLbl.textContent = t("properties.verticesLabel");
     const vVal = document.createElement("input");
     vVal.type = "text";
     vVal.value = entity.points.length.toString();
     vVal.disabled = true;
     const closedBtn = document.createElement("button");
     closedBtn.className = entity.closed ? "btn active" : "btn";
-    closedBtn.textContent = entity.closed ? "Closed" : "Open";
-    closedBtn.title = "Toggle open/closed polyline";
+    closedBtn.textContent = entity.closed ? t("properties.closedLabel") : t("properties.open");
+    closedBtn.title = t("properties.closedTip");
     closedBtn.addEventListener("click", () => {
       this.pushHistory();
       entity.closed = !entity.closed;
@@ -2241,20 +2221,24 @@ export class PropertiesBar {
     // group is just how the feature's entities are tracked on the doc.
     const feat = this.doc.features.find((f) => f.groupId === group.id);
     const title = feat
-      ? `Feature · ${GENERATORS[feat.generatorId]?.name ?? feat.generatorId}`
+      ? t("properties.featureTitle", {
+          name: GENERATORS[feat.generatorId]
+            ? generatorName(GENERATORS[feat.generatorId])
+            : feat.generatorId,
+        })
       : group.rigid
-        ? `Block · ${group.entityIds.length} entities`
-        : `Group · ${group.entityIds.length} entities`;
+        ? tPlural("properties.blockTitle", group.entityIds.length)
+        : tPlural("properties.groupTitle", group.entityIds.length);
     const sec = this.createSection(title);
 
     const nameRow = document.createElement("div");
     nameRow.className = "props-row";
     const nameLbl = document.createElement("span");
-    nameLbl.textContent = "Name";
+    nameLbl.textContent = t("properties.nameLabel");
     const nameIn = document.createElement("input");
     nameIn.type = "text";
     nameIn.value = group.name;
-    nameIn.placeholder = "Unnamed group";
+    nameIn.placeholder = t("properties.unnamedGroup");
     nameIn.style.flex = "1";
     nameIn.addEventListener("change", () => {
       const name = nameIn.value.trim();
@@ -2275,8 +2259,8 @@ export class PropertiesBar {
       if (gen) {
         const editBtn = document.createElement("button");
         editBtn.className = "btn";
-        editBtn.textContent = "Edit…";
-        editBtn.title = "Edit this feature's parameters";
+        editBtn.textContent = t("properties.editFeature");
+        editBtn.title = t("properties.editFeatureTip");
         editBtn.addEventListener("click", () => {
           openGeneratorDialog({
             solve: () => this.solve(),
@@ -2294,8 +2278,8 @@ export class PropertiesBar {
     if (!fullySelected) {
       const selectBtn = document.createElement("button");
       selectBtn.className = "btn";
-      selectBtn.textContent = "Select All";
-      selectBtn.title = "Select all entities in this group";
+      selectBtn.textContent = t("properties.selectGroupAll");
+      selectBtn.title = t("properties.selectGroupAllTip");
       selectBtn.addEventListener("click", () => {
         for (const e of this.doc.entities) e.selected = group.entityIds.includes(e.id);
         this.doc.emitChange();
@@ -2311,8 +2295,8 @@ export class PropertiesBar {
       // Block read as a plain ungroup (the button flipped Explode Block ↔ Ungroup).
       const finishBtn = document.createElement("button");
       finishBtn.className = "btn";
-      finishBtn.textContent = "Finish Block";
-      finishBtn.title = "Re-freeze the block after editing its members";
+      finishBtn.textContent = t("properties.finishBlock");
+      finishBtn.title = t("properties.finishBlockTip");
       finishBtn.addEventListener("click", () => {
         this.pushHistory();
         finishBlockEdit(this.doc, group.id);
@@ -2322,8 +2306,8 @@ export class PropertiesBar {
       if (group.rigid) {
         const editBtn = document.createElement("button");
         editBtn.className = "btn";
-        editBtn.textContent = "Edit Block";
-        editBtn.title = "Temporarily unfreeze the block to edit its members";
+        editBtn.textContent = t("properties.editBlock");
+        editBtn.title = t("properties.editBlockTip");
         editBtn.addEventListener("click", () => {
           this.pushHistory();
           enterBlockEdit(this.doc, group.id);
@@ -2333,12 +2317,12 @@ export class PropertiesBar {
 
       const ungroupBtn = document.createElement("button");
       ungroupBtn.className = "btn";
-      ungroupBtn.textContent = group.rigid ? "Explode Block" : "Ungroup";
+      ungroupBtn.textContent = group.rigid ? t("properties.explodeBlock") : t("properties.ungroup");
       ungroupBtn.title = feat
-        ? "Ungroup and forget the feature (geometry becomes plain)"
+        ? t("properties.ungroupFeatureTip")
         : group.rigid
-          ? "Explode the block back to plain geometry"
-          : "Ungroup";
+          ? t("properties.explodeBlockTip")
+          : t("properties.ungroup");
       ungroupBtn.addEventListener("click", () => {
         this.pushHistory();
         this.doc.groups = this.doc.groups.filter((g) => g.id !== group.id);
@@ -2356,10 +2340,10 @@ export class PropertiesBar {
   }
 
   private buildCreateGroupSection(): HTMLElement {
-    const sec = this.createSection(`Selection · ${this.doc.selected.length} entities`);
+    const sec = this.createSection(tPlural("properties.selectionTitle", this.doc.selected.length));
     const btn = document.createElement("button");
     btn.className = "btn";
-    btn.textContent = "Make Block";
+    btn.textContent = t("properties.makeBlock");
     btn.addEventListener("click", () => {
       const bounds = selectionBounds(this.doc.selected);
       if (!bounds) return;
@@ -2402,13 +2386,13 @@ export class PropertiesBar {
       this.constructionRow(summary, selected);
       return;
     }
-    const sec = this.createSection("Selection");
+    const sec = this.createSection(t("properties.selection"));
     this.constructionRow(sec, selected);
     this.content.appendChild(sec);
   }
 
   private buildLayerSection(selected: Entity[]): void {
-    const sec = this.createSection("Layer");
+    const sec = this.createSection(t("properties.layer"));
 
     let commonLayer = selected[0].layerId;
     for (const e of selected) {
@@ -2425,7 +2409,7 @@ export class PropertiesBar {
     if (commonLayer === "mixed") {
       const opt = document.createElement("option");
       opt.value = "mixed";
-      opt.textContent = "Mixed Layers";
+      opt.textContent = t("properties.mixedLayers");
       opt.disabled = true;
       opt.selected = true;
       sel.appendChild(opt);

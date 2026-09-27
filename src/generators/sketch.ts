@@ -18,6 +18,8 @@
  * generators/index.ts.
  */
 
+import { formatLengthWithUnit, type Unit } from "../core/units";
+import type { Vec2 } from "../core/vec2";
 import {
   ArcEntity,
   BezierEntity,
@@ -30,8 +32,6 @@ import {
   TextEntity,
 } from "../model/entities";
 import { makeVariable, type Variable } from "../model/variables";
-import { formatLengthWithUnit, type Unit } from "../core/units";
-import type { Vec2 } from "../core/vec2";
 
 export type Pt = { x: number; y: number };
 
@@ -43,6 +43,15 @@ const rad = (deg: number): number => (deg * Math.PI) / 180;
  * the value actually used for this run (an override if the host supplied one,
  * else `def`).
  */
+/** One advisory note: its English, and optionally a message id plus values. */
+export interface NoteMessage {
+  text: string;
+  key?: string;
+  params?: Record<string, string | number>;
+  /** Drives the plural form when the message has one. */
+  count?: number;
+}
+
 export interface ParamSpec {
   name: string;
   value: number;
@@ -254,6 +263,12 @@ export class Sketch {
    * live-updating notes. Not persisted with the feature.
    */
   readonly notes: string[] = [];
+  /**
+   * The same notes with a message id and its values, so a localized host can
+   * say them in its own words ({@link notes} stays the English, for the CLI and
+   * MCP server). Parallel to `notes`, one entry per call.
+   */
+  readonly noteMessages: NoteMessage[] = [];
   /** CAM operations the generator recommends for its output (see {@link OpSuggestion}). */
   readonly opSuggestions: OpSuggestion[] = [];
   /** Stable key per entity, parallel to {@link entities} (undefined = unkeyed; see {@link key}). */
@@ -382,8 +397,9 @@ export class Sketch {
    * Surface an advisory message for the current parameter values (e.g. "below
    * ~17 teeth the involute flanks are undercut"). See {@link notes}.
    */
-  note(text: string): void {
+  note(text: string, message?: Omit<NoteMessage, "text">): void {
     this.notes.push(text);
+    this.noteMessages.push({ text, ...message });
   }
 
   /** Declare a document variable (e.g. exposing a driving dimension by name). */

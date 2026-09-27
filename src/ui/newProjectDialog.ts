@@ -1,9 +1,10 @@
-import { type Unit, parseLength, formatLength } from "../core/units";
+import { StorageKeys } from "../core/storageKeys";
+import { formatLength, parseLength, type Unit } from "../core/units";
+import { onLocaleChange, t } from "../i18n";
 import {
   isLaser,
   isRotary,
   MACHINE_KINDS,
-  getMachineKindLabel,
   type MachineKind,
   type OriginDef,
   type OriginX,
@@ -11,8 +12,8 @@ import {
   type OriginZ,
   type RotarySettings,
 } from "../model/document";
-import { StorageKeys } from "../core/storageKeys";
 import { registerModal } from "./modal";
+import { getMachineKindLabel } from "./modelLabels";
 
 export interface NewProjectConfig {
   name: string;
@@ -156,7 +157,7 @@ export function openNewProjectDialog(
   // ---- working state (dimensions always kept in mm internally) ----
   let unit: Unit = initial.displayUnit ?? defaults.displayUnit ?? "mm";
   const vals = {
-    name: initial.name ?? "Untitled",
+    name: initial.name ?? t("topbar.untitled"),
     width: initial.width ?? defaults.width ?? STOCK_DEFAULTS_MM[unit].width,
     height: initial.height ?? defaults.height ?? STOCK_DEFAULTS_MM[unit].height,
     thick: initial.stockThickness ?? defaults.stockThickness ?? STOCK_DEFAULTS_MM[unit].thick,
@@ -183,7 +184,9 @@ export function openNewProjectDialog(
   backdrop.id = "npd-backdrop";
   backdrop.className = "tp-backdrop";
   let unregister: () => void = () => {};
+  let unsubLocale: () => void = () => {};
   const close = () => {
+    unsubLocale();
     unregister();
     backdrop.remove();
   };
@@ -197,7 +200,7 @@ export function openNewProjectDialog(
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
   const titleEl = document.createElement("h3");
-  titleEl.textContent = "New Project";
+  titleEl.textContent = t("newProject.title");
   hdr.appendChild(titleEl);
   dialog.appendChild(hdr);
 
@@ -209,18 +212,19 @@ export function openNewProjectDialog(
   // Warn (in-dialog, not a pre-emptive native confirm) that creating a project
   // discards the current drawing — so Cancel genuinely loses nothing and the
   // discard happens only on Create Project.
+  let warn: HTMLElement | null = null;
   if (opts.hasWork) {
-    const warn = document.createElement("div");
+    warn = document.createElement("div");
     warn.className = "npd-discard-warning";
-    warn.textContent =
-      "Warning · Creating a new project discards the current drawing. Save first if you want to keep it.";
+    warn.textContent = t("newProject.discardWarning");
     body.appendChild(warn);
   }
 
   // -- project name --
   const nameInput = inp("text", vals.name);
   nameInput.className = "dim tp-name-input";
-  body.appendChild(row("Project name", nameInput));
+  const nameRow = row(t("newProject.projectName"), nameInput);
+  body.appendChild(nameRow);
 
   // -- units --
   const unitSel = sel([
@@ -228,47 +232,51 @@ export function openNewProjectDialog(
     ["in", "in"],
   ]);
   unitSel.value = unit;
-  body.appendChild(row("Units", unitSel));
+  const unitRow = row(t("newProject.units"), unitSel);
+  body.appendChild(unitRow);
 
   // -- stock -- (a rotary job's stock is a cylinder: Length × Diameter, with the
   // wall/depth as the radial cut allowance; see applyMachineKind for the relabel)
-  const stockSec = sec("Stock");
+  const stockSec = sec(t("newProject.stock"));
   const wInp = dimInp(formatLength(vals.width, unit));
   const hInp = dimInp(formatLength(vals.height, unit));
   const dInp = dimInp(formatLength(vals.diameter, unit));
   const tInp = dimInp(formatLength(vals.thick, unit));
-  const wRow = row("Width", wInp);
-  const hRow = row("Height", hInp);
-  const dRow = row("Diameter", dInp);
-  const tRow = row("Thickness", tInp);
+  const wRow = row(t("newProject.width"), wInp);
+  const hRow = row(t("newProject.height"), hInp);
+  const dRow = row(t("newProject.diameter"), dInp);
+  const tRow = row(t("newProject.thickness"), tInp);
   stockSec.append(wRow, hRow, dRow, tRow);
   body.appendChild(stockSec);
   const setRowLabel = (rowEl: HTMLElement, text: string): void => {
     const l = rowEl.querySelector("label");
     if (l) l.textContent = text;
   };
+  const setSecTitle = (secEl: HTMLElement, text: string): void => {
+    const h = secEl.querySelector(".tp-dialog-section-title");
+    if (h) h.textContent = text;
+  };
 
   // -- origin --
-  const originSec = sec("Origin (WCS - Work Coordinate System)");
+  const originSec = sec(t("newProject.originWcs"));
   const originTitleEl = originSec.firstElementChild as HTMLElement;
   if (originTitleEl) {
-    originTitleEl.title =
-      "The Work Coordinate System (WCS) origin is the physical 0,0,0 starting point on your CNC machine.";
+    originTitleEl.title = t("newProject.originWcsTip");
     originTitleEl.style.cursor = "help";
   }
   const oxSel = sel([
-    ["left", "Left"],
-    ["center", "Center"],
-    ["right", "Right"],
+    ["left", t("newProject.originXLeft")],
+    ["center", t("newProject.originXCenter")],
+    ["right", t("newProject.originXRight")],
   ]);
   const oySel = sel([
-    ["front", "Front"],
-    ["center", "Center"],
-    ["back", "Back"],
+    ["front", t("newProject.originYFront")],
+    ["center", t("newProject.originYCenter")],
+    ["back", t("newProject.originYBack")],
   ]);
   const ozSel = sel([
-    ["top", "Top of stock"],
-    ["bed", "Bed"],
+    ["top", t("newProject.originZTop")],
+    ["bed", t("newProject.originZBed")],
   ]);
   oxSel.value = initial.origin?.x ?? defaults.origin?.x ?? "left";
   oySel.value = initial.origin?.y ?? defaults.origin?.y ?? "front";
@@ -291,11 +299,11 @@ export function openNewProjectDialog(
   // gSender's "Visualize non-center zeros" toggle); "center" = rotary axis (native,
   // no toggle — every Z lifted by the radius). See RotarySettings.zero / cam/klein.ts.
   const zeroSel = sel([
-    ["surface", "Stock surface (top)"],
-    ["center", "Rotary centre (axis)"],
+    ["surface", t("newProject.rotaryZ0Surface")],
+    ["center", t("newProject.rotaryZ0Center")],
   ]);
   zeroSel.value = initial.rotary?.zero ?? defaults.rotary?.zero ?? "surface";
-  const zeroRow = row("Rotary Z0", zeroSel);
+  const zeroRow = row(t("newProject.rotaryZ0"), zeroSel);
   originLeft.appendChild(zeroRow);
 
   const originRight = document.createElement("div");
@@ -322,10 +330,11 @@ export function openNewProjectDialog(
   body.appendChild(originSec);
 
   // -- machine --
-  const macSec = sec("Machine");
+  const macSec = sec(t("newProject.machine"));
   const mkSel = sel(MACHINE_KINDS.map(([k]) => [k, getMachineKindLabel(k)]));
   mkSel.value = initial.machineKind ?? lastMachineKind ?? defaults.machineKind ?? "mill";
-  macSec.appendChild(row("Machine type", mkSel));
+  const macRow = row(t("newProject.machineType"), mkSel);
+  macSec.appendChild(macRow);
   // Machine TYPE stays: head x stock is a property of the design (laser ops do
   // not map onto mill ops, and a rotary canvas is an unrolled cylinder). The
   // controller, tool changer and coolant are the router's and live in the
@@ -333,8 +342,7 @@ export function openNewProjectDialog(
   // See SETTINGS_MODEL.md.
   const macNote = document.createElement("p");
   macNote.className = "npd-note";
-  macNote.textContent =
-    "Controller, tool changer and coolant are set once in Machine Settings — they belong to your machine, not to this drawing.";
+  macNote.textContent = t("newProject.machineNote");
   macSec.appendChild(macNote);
   body.appendChild(macSec);
 
@@ -353,8 +361,8 @@ export function openNewProjectDialog(
     // A rotary job's stock is a cylinder: Length (along the axis) × Diameter, with
     // the wall/depth as the radial cut allowance. The circumference (π·diameter)
     // becomes the wrapped canvas dimension at creation.
-    setRowLabel(wRow, rotary ? "Length (mm)" : "Width");
-    setRowLabel(tRow, rotary ? "Wall / cut depth" : "Thickness");
+    setRowLabel(wRow, rotary ? t("newProject.lengthWithUnit", { unit }) : t("newProject.width"));
+    setRowLabel(tRow, rotary ? t("newProject.wallCutDepth") : t("newProject.thickness"));
     hRow.style.display = rotary ? "none" : "";
     dRow.style.display = rotary ? "" : "none";
   };
@@ -375,20 +383,65 @@ export function openNewProjectDialog(
   saveDefaultChk.type = "checkbox";
   saveDefaultChk.className = "settings-checkbox";
   saveDefaultWrap.appendChild(saveDefaultChk);
-  saveDefaultWrap.appendChild(document.createTextNode("Save as default"));
+  const saveDefaultText = document.createTextNode(t("newProject.saveAsDefault"));
+  saveDefaultWrap.appendChild(saveDefaultText);
 
   const cancelBtn = document.createElement("button");
   cancelBtn.className = "btn";
-  cancelBtn.textContent = "Cancel";
+  cancelBtn.textContent = t("common.cancel") || "Cancel";
   cancelBtn.addEventListener("click", () => close());
 
   const createBtn = document.createElement("button");
   createBtn.className = "btn tp-apply-btn";
-  createBtn.textContent = "Create Project";
+  createBtn.textContent = t("newProject.createProject");
+
+  const relabel = () => {
+    titleEl.textContent = t("newProject.title");
+    if (warn) warn.textContent = t("newProject.discardWarning");
+    setRowLabel(nameRow, t("newProject.projectName"));
+    setRowLabel(unitRow, t("newProject.units"));
+    setSecTitle(stockSec, t("newProject.stock"));
+    setRowLabel(hRow, t("newProject.height"));
+    setRowLabel(dRow, t("newProject.diameter"));
+    applyMachineKind();
+
+    setSecTitle(originSec, t("newProject.originWcs"));
+    if (originTitleEl) originTitleEl.title = t("newProject.originWcsTip");
+    if (oxSel.options[0]) oxSel.options[0].textContent = t("newProject.originXLeft");
+    if (oxSel.options[1]) oxSel.options[1].textContent = t("newProject.originXCenter");
+    if (oxSel.options[2]) oxSel.options[2].textContent = t("newProject.originXRight");
+
+    if (oySel.options[0]) oySel.options[0].textContent = t("newProject.originYFront");
+    if (oySel.options[1]) oySel.options[1].textContent = t("newProject.originYCenter");
+    if (oySel.options[2]) oySel.options[2].textContent = t("newProject.originYBack");
+
+    if (ozSel.options[0]) ozSel.options[0].textContent = t("newProject.originZTop");
+    if (ozSel.options[1]) ozSel.options[1].textContent = t("newProject.originZBed");
+
+    setRowLabel(zeroRow, t("newProject.rotaryZ0"));
+    if (zeroSel.options[0]) zeroSel.options[0].textContent = t("newProject.rotaryZ0Surface");
+    if (zeroSel.options[1]) zeroSel.options[1].textContent = t("newProject.rotaryZ0Center");
+
+    setSecTitle(macSec, t("newProject.machine"));
+    setRowLabel(macRow, t("newProject.machineType"));
+    for (let i = 0; i < mkSel.options.length; i++) {
+      const opt = mkSel.options[i];
+      opt.textContent = getMachineKindLabel(opt.value as MachineKind);
+    }
+    macNote.textContent = t("newProject.machineNote");
+
+    saveDefaultText.nodeValue = t("newProject.saveAsDefault");
+    cancelBtn.textContent = t("common.cancel") || "Cancel";
+    createBtn.textContent = t("newProject.createProject");
+  };
+
+  relabel();
+  unsubLocale = onLocaleChange(() => relabel());
+
   createBtn.addEventListener("click", () => {
     const rotary = isRotary(mkSel.value as MachineKind);
-    const t = parseLength(tInp.value, unit);
-    if (!t || t <= 0) {
+    const thick = parseLength(tInp.value, unit);
+    if (!thick || thick <= 0) {
       highlight(tInp);
       return;
     }
@@ -431,10 +484,10 @@ export function openNewProjectDialog(
     }
 
     const cfg: NewProjectConfig = {
-      name: nameInput.value.trim() || "Untitled",
+      name: nameInput.value.trim() || t("topbar.untitled"),
       width,
       height,
-      stockThickness: t,
+      stockThickness: thick,
       displayUnit: unit,
       origin: {
         x: oxSel.value as OriginX,

@@ -1,16 +1,17 @@
 /** Slot tool: click first centre → click second centre → drag or type width. */
 
-import { type Vec2, dist, sub, add, scale, normalize, dot, perp } from "../core/vec2";
-import { ArcEntity, LineEntity, type SnapPoint } from "../model/entities";
-import { makeConstraint } from "../model/constraints";
-import { parseLength } from "../core/units";
-import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
-import { ICONS } from "./icons";
 import {
+  type AlignmentGuide,
   extractAlignmentTargets,
   resolvePointAlignment,
-  type AlignmentGuide,
 } from "../core/alignmentGuides";
+import { parseLength } from "../core/units";
+import { add, dist, dot, normalize, perp, scale, sub, type Vec2 } from "../core/vec2";
+import { t } from "../i18n";
+import { makeConstraint } from "../model/constraints";
+import { ArcEntity, LineEntity, type SnapPoint } from "../model/entities";
+import { ICONS } from "./icons";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 type Phase = "first" | "second" | "radius";
 
@@ -32,7 +33,14 @@ export class SlotTool implements Tool {
 
     if (this.phase === "first") {
       const targets = extractAlignmentTargets(ctx.doc);
-      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const aligned = resolvePointAlignment(
+        e.worldRaw,
+        e.world,
+        e.snap,
+        targets,
+        ctx.view,
+        e.ctrlKey,
+      );
       this.c1 = aligned.pos;
       this.c1Snap = e.snap?.key ? e.snap : null;
       this.alignmentGuides = [];
@@ -40,17 +48,28 @@ export class SlotTool implements Tool {
     } else if (this.phase === "second") {
       const extra = this.c1 ? [this.c1] : undefined;
       const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
-      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const aligned = resolvePointAlignment(
+        e.worldRaw,
+        e.world,
+        e.snap,
+        targets,
+        ctx.view,
+        e.ctrlKey,
+      );
       const pos = aligned.pos;
       if (dist(this.c1!, pos) < 1e-6) return;
       this.c2 = pos;
       this.c2Snap = e.snap?.key ? e.snap : null;
       this.alignmentGuides = [];
       this.phase = "radius";
-      ctx.openTypeToDraw(pos, [{ placeholder: `Slot width (${ctx.doc.displayUnit})` }], {
-        onCommit: (raws) => this.commitByWidth(raws[0] ?? "", ctx),
-        onCancel: () => this.cancel(ctx),
-      });
+      ctx.openTypeToDraw(
+        pos,
+        [{ placeholder: t("toolMsgs.slotWidth", { unit: ctx.doc.displayUnit }) }],
+        {
+          onCommit: (raws) => this.commitByWidth(raws[0] ?? "", ctx),
+          onCancel: () => this.cancel(ctx),
+        },
+      );
     } else {
       ctx.closeTypeToDraw();
       const r = this.cursorRadius();
@@ -63,8 +82,19 @@ export class SlotTool implements Tool {
     const extra: Vec2[] = [];
     if (this.c1) extra.push(this.c1);
     if (this.c2) extra.push(this.c2);
-    const targets = extractAlignmentTargets(ctx.doc, undefined, extra.length > 0 ? extra : undefined);
-    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const targets = extractAlignmentTargets(
+      ctx.doc,
+      undefined,
+      extra.length > 0 ? extra : undefined,
+    );
+    const aligned = resolvePointAlignment(
+      e.worldRaw,
+      e.world,
+      e.snap,
+      targets,
+      ctx.view,
+      e.ctrlKey,
+    );
     this.alignmentGuides = aligned.guides;
     this.cursor = aligned.pos;
     ctx.requestRender();

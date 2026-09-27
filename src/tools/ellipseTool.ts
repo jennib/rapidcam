@@ -20,18 +20,19 @@
  * so what is on screen is what lands.
  */
 
+import {
+  type AlignmentGuide,
+  extractAlignmentTargets,
+  resolvePointAlignment,
+} from "../core/alignmentGuides";
 import { parseLength } from "../core/units";
 import type { Vec2 } from "../core/vec2";
+import { t } from "../i18n";
 import { EllipseEntity, type SnapPoint } from "../model/entities";
 import { isDragRelease } from "./dragDraw";
 import { ICONS } from "./icons";
 import { autoJoin } from "./lineTool";
 import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
-import {
-  extractAlignmentTargets,
-  resolvePointAlignment,
-  type AlignmentGuide,
-} from "../core/alignmentGuides";
 
 /** Below this, in mm, an axis has not been dragged out at all. */
 const MIN_AXIS_MM = 1e-6;
@@ -55,7 +56,14 @@ export class EllipseTool implements Tool {
     if (e.button !== 0) return;
     if (!this.center) {
       const targets = extractAlignmentTargets(ctx.doc);
-      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const aligned = resolvePointAlignment(
+        e.worldRaw,
+        e.world,
+        e.snap,
+        targets,
+        ctx.view,
+        e.ctrlKey,
+      );
       this.center = aligned.pos;
       // The WHOLE snap, not just an exact-point one — the same reasoning as
       // circleTool: a centre most often lands on a point along a line or on a
@@ -65,27 +73,38 @@ export class EllipseTool implements Tool {
       this.anchorScreen = e.screen;
       this.cursor = aligned.pos;
       this.alignmentGuides = [];
-      ctx.setHint("Drag out both axes, or type two diameters");
+      ctx.setHint(t("toolMsgs.ellipseAxes"));
       const u = ctx.doc.displayUnit;
-      ctx.openTypeToDraw(aligned.pos, [{ placeholder: `Ø x (${u})` }, { placeholder: `Ø y (${u})` }], {
-        onCommit: (raws) => this.commitByText(raws, ctx),
-        onCancel: () => this.cancel(ctx),
-        onChange: (raws) => {
-          this.typedDx = this.readDia(raws[0], ctx);
-          this.typedDy = this.readDia(raws[1], ctx);
-          ctx.requestRender();
+      ctx.openTypeToDraw(
+        aligned.pos,
+        [{ placeholder: `Ø x (${u})` }, { placeholder: `Ø y (${u})` }],
+        {
+          onCommit: (raws) => this.commitByText(raws, ctx),
+          onCancel: () => this.cancel(ctx),
+          onChange: (raws) => {
+            this.typedDx = this.readDia(raws[0], ctx);
+            this.typedDy = this.readDia(raws[1], ctx);
+            ctx.requestRender();
+          },
         },
-      });
+      );
     } else {
       ctx.closeTypeToDraw();
       const extra = this.center ? [this.center] : undefined;
       const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
-      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const aligned = resolvePointAlignment(
+        e.worldRaw,
+        e.world,
+        e.snap,
+        targets,
+        ctx.view,
+        e.ctrlKey,
+      );
       const { rx, ry } = this.axesFor(aligned.pos);
       if (!this.commitEllipse(rx, ry, ctx)) {
         // Snapping can pull the second point back onto the centre. Saying so
         // beats a gesture that reads as having done nothing.
-        ctx.notify("Both axes snapped to zero — zoom in or toggle snap.");
+        ctx.notify(t("toolMsgs.ellipseZero"));
       }
       this.reset(ctx);
     }
@@ -100,7 +119,14 @@ export class EllipseTool implements Tool {
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
     const extra = this.center ? [this.center] : undefined;
     const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
-    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const aligned = resolvePointAlignment(
+      e.worldRaw,
+      e.world,
+      e.snap,
+      targets,
+      ctx.view,
+      e.ctrlKey,
+    );
     this.alignmentGuides = aligned.guides;
     this.cursor = aligned.pos;
     if (this.center) ctx.requestRender();

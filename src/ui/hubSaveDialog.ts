@@ -7,6 +7,7 @@ import {
   type HubVocabularies,
 } from "../io/rcamhub";
 import type { RcamFile } from "../io/fileio";
+import { t } from "../i18n";
 
 /**
  * Save the open design to a rcamhub account.
@@ -45,11 +46,11 @@ export function showHubSaveDialog(opts: {
 
   const title = document.createElement("h2");
   title.className = "feedback-title";
-  title.textContent = "Save to rcamhub";
+  title.textContent = t("hub.title");
 
   const status = document.createElement("p");
   status.className = "feedback-label";
-  status.textContent = "Checking your rcamhub account…";
+  status.textContent = t("hub.checking");
 
   card.appendChild(closeBtn);
   card.appendChild(title);
@@ -68,7 +69,7 @@ export function showHubSaveDialog(opts: {
     const [identity, vocab] = await Promise.all([hubIdentity(), hubVocabularies(opts.remixOf)]);
 
     if (!vocab) {
-      status.textContent = "Could not reach rcamhub to load its categories. Try again shortly.";
+      status.textContent = t("hub.unreachable");
       return;
     }
 
@@ -77,9 +78,10 @@ export function showHubSaveDialog(opts: {
     // page says the same thing: only the author can grant this, and no amount of
     // form-filling here changes that.
     if (vocab.remixOf && !vocab.remixOf.remixable) {
-      status.textContent =
-        `“${vocab.remixOf.title}” is published under ${vocab.remixOf.license}, which does not ` +
-        `permit derivatives. Only its author can give permission to publish work based on it.`;
+      status.textContent = t("hub.notRemixable", {
+        title: vocab.remixOf.title,
+        license: vocab.remixOf.license,
+      });
       return;
     }
 
@@ -121,12 +123,11 @@ function showSignedOut(
 
   const p = document.createElement("p");
   p.className = "feedback-label";
-  p.textContent =
-    "Saving to rcamhub needs an account. Designing and cutting does not — you can keep using RapidCAM without one.";
+  p.textContent = t("hub.signedOutDesc");
 
   const signIn = document.createElement("button");
   signIn.className = "feedback-btn-send";
-  signIn.textContent = "Sign in to rcamhub";
+  signIn.textContent = t("hub.signIn");
   signIn.style.display = "inline-block";
   signIn.style.marginTop = "10px";
 
@@ -136,9 +137,9 @@ function showSignedOut(
 
   signIn.addEventListener("click", () => {
     signIn.disabled = true;
-    signIn.textContent = "Waiting for sign-in…";
+    signIn.textContent = t("hub.waitingSignIn");
     note.style.display = "";
-    note.textContent = "A rcamhub window has opened. This dialog continues once you are signed in.";
+    note.textContent = t("hub.windowOpened");
 
     // Not awaited before window.open: see signInToHub().
     void (async () => {
@@ -157,25 +158,24 @@ function showSignedOut(
       }
 
       signIn.disabled = false;
-      signIn.textContent = "Sign in to rcamhub";
+      signIn.textContent = t("hub.signIn");
 
       if (result.reason === "blocked") {
         // No fallback link on purpose: signing in on the hub's own tab would
         // sign them in THERE and give this app no token. The popup is the only
         // route, so say how to let it through.
-        note.textContent =
-          "Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.";
+        note.textContent = t("hub.popupsBlocked");
         return;
       }
 
       note.textContent =
         result.reason === "cancelled"
-          ? "That window closed before you were signed in."
+          ? t("hub.signInCancelled")
           : result.reason === "denied"
-            ? "Not connected — you chose Not now on rcamhub."
+            ? t("hub.signInDenied")
             : result.reason === "error"
               ? result.message
-              : "That took long enough that RapidCAM stopped waiting. Try again when you are ready.";
+              : t("hub.signInTimeout");
     })();
   });
 
@@ -199,7 +199,7 @@ function buildForm(
 
   const whoLine = document.createElement("p");
   whoLine.className = "feedback-label";
-  whoLine.textContent = `Signed in as ${who}.`;
+  whoLine.textContent = t("hub.signedInAs", { who });
 
   // What this was built from. Shown only when the hub confirmed the parent —
   // `opts.remixOf` says where the document came from, `vocab.remixOf` says the
@@ -207,9 +207,10 @@ function buildForm(
   const remixLine = document.createElement("p");
   remixLine.className = "feedback-label";
   if (vocab.remixOf) {
-    remixLine.textContent =
-      `Saving as a remix of “${vocab.remixOf.title}” (${vocab.remixOf.license}). ` +
-      `The licences below are the ones a remix of it may carry.`;
+    remixLine.textContent = t("hub.remixNote", {
+      title: vocab.remixOf.title,
+      license: vocab.remixOf.license,
+    });
   } else {
     remixLine.style.display = "none";
   }
@@ -224,7 +225,7 @@ function buildForm(
   summaryInput.className = "feedback-select";
   summaryInput.type = "text";
   summaryInput.maxLength = 300;
-  summaryInput.placeholder = "One line, shown on the gallery card";
+  summaryInput.placeholder = t("hub.fieldSummaryPlaceholder");
 
   const catSelect = document.createElement("select");
   catSelect.className = "feedback-select";
@@ -250,7 +251,7 @@ function buildForm(
   const tagsInput = document.createElement("input");
   tagsInput.className = "feedback-select";
   tagsInput.type = "text";
-  tagsInput.placeholder = "comma separated, up to 12";
+  tagsInput.placeholder = t("hub.tagsPlaceholder");
 
   const publishRow = document.createElement("label");
   publishRow.className = "feedback-label";
@@ -261,7 +262,7 @@ function buildForm(
   publishBox.type = "checkbox";
   publishRow.appendChild(publishBox);
   publishRow.appendChild(
-    document.createTextNode("Publish it now — otherwise it is saved as a draft only you can see"),
+    document.createTextNode(t("hub.publishCheckbox")),
   );
 
   const problem = document.createElement("p");
@@ -272,24 +273,24 @@ function buildForm(
   actions.className = "feedback-actions";
   const cancelBtn = document.createElement("button");
   cancelBtn.className = "feedback-btn-cancel";
-  cancelBtn.textContent = "Cancel";
+  cancelBtn.textContent = t("common.cancel");
   cancelBtn.addEventListener("click", () => close());
   const saveBtn = document.createElement("button");
   saveBtn.className = "feedback-btn-send";
-  saveBtn.textContent = "Save to rcamhub";
+  saveBtn.textContent = t("hub.btnSave");
 
   saveBtn.addEventListener("click", () => {
     const titleValue = titleInput.value.trim();
     if (!titleValue) {
       problem.style.display = "";
-      problem.textContent = "Give the design a title.";
+      problem.textContent = t("hub.titleRequired");
       titleInput.focus();
       return;
     }
 
     saveBtn.disabled = true;
     cancelBtn.disabled = true;
-    saveBtn.textContent = "Saving…";
+    saveBtn.textContent = t("hub.saving");
     problem.style.display = "none";
 
     void (async () => {
@@ -315,20 +316,20 @@ function buildForm(
         card.replaceChildren();
         const done = document.createElement("h2");
         done.className = "feedback-title";
-        done.textContent = publishBox.checked ? "Published" : "Saved as a draft";
+        done.textContent = publishBox.checked ? t("hub.published") : t("hub.savedDraft");
         const link = document.createElement("a");
         link.href = result.url;
         link.target = "_blank";
         link.rel = "noopener";
         link.className = "feedback-btn-send";
-        link.textContent = "Open it on rcamhub";
+        link.textContent = t("hub.openOnHub");
         link.style.display = "inline-block";
         link.style.marginTop = "12px";
         const closeRow = document.createElement("div");
         closeRow.className = "feedback-actions";
         const ok = document.createElement("button");
         ok.className = "feedback-btn-cancel";
-        ok.textContent = "Close";
+        ok.textContent = t("common.close");
         ok.addEventListener("click", () => close());
         closeRow.appendChild(ok);
         card.append(done, link, closeRow);
@@ -337,11 +338,11 @@ function buildForm(
 
       saveBtn.disabled = false;
       cancelBtn.disabled = false;
-      saveBtn.textContent = "Save to rcamhub";
+      saveBtn.textContent = t("hub.btnSave");
       problem.style.display = "";
       problem.textContent =
         "signedOut" in result && result.signedOut
-          ? "Your rcamhub session has expired. Sign in again and retry."
+          ? t("hub.sessionExpired")
           : [result.error, ...(result.details ?? [])].join(" ");
     })();
   });
@@ -352,15 +353,15 @@ function buildForm(
   card.append(
     whoLine,
     remixLine,
-    label("Title"),
+    label(t("hub.fieldTitle")),
     titleInput,
-    label("Summary (optional)"),
+    label(t("hub.fieldSummary")),
     summaryInput,
-    label("Category"),
+    label(t("hub.fieldCategory")),
     catSelect,
-    label("Licence"),
+    label(t("hub.fieldLicense")),
     licSelect,
-    label("Tags (optional)"),
+    label(t("hub.fieldTags")),
     tagsInput,
     publishRow,
     problem,

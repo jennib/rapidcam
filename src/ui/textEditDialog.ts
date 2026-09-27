@@ -5,13 +5,14 @@
 
 import {
   DEFAULT_LINE_SPACING,
-  type TextAlign,
   defaultFontId,
   initBundledFonts,
   listFonts,
   loadFromFile,
+  type TextAlign,
 } from "../core/fontManager";
 import { formatLength, parseLength, type Unit } from "../core/units";
+import { t } from "../i18n";
 import { showError } from "./errorNotice";
 import { registerModal } from "./modal";
 import { openWebFontDialog } from "./webFontDialog";
@@ -98,14 +99,14 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
   const textRow = document.createElement("div");
   textRow.className = "tp-field";
   const textLbl = document.createElement("label");
-  textLbl.textContent = "Text";
+  textLbl.textContent = t("textEdit.title");
   const textInp = document.createElement("textarea");
   textInp.className = "dim";
   textInp.value = initial.text ?? "";
   textInp.rows = 3;
   textInp.style.width = "200px";
   textInp.style.resize = "vertical";
-  textInp.placeholder = "Enter text…";
+  textInp.placeholder = t("textEdit.placeholder");
   textRow.appendChild(textLbl);
   textRow.appendChild(textInp);
   body.appendChild(textRow);
@@ -115,18 +116,18 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
   const alignRow = document.createElement("div");
   alignRow.className = "tp-field";
   const alignLbl = document.createElement("label");
-  alignLbl.textContent = "Align";
+  alignLbl.textContent = t("textEdit.align");
   const alignSel = document.createElement("select");
   alignSel.className = "dim tp-align";
   alignSel.style.width = "180px";
-  for (const [v, t] of [
-    ["left", "Left"],
-    ["center", "Centre"],
-    ["right", "Right"],
+  for (const [v, label] of [
+    ["left", t("textEdit.alignLeft")],
+    ["center", t("textEdit.alignCenter")],
+    ["right", t("textEdit.alignRight")],
   ] as const) {
     const o = document.createElement("option");
     o.value = v;
-    o.textContent = t;
+    o.textContent = label;
     o.selected = (initial.align ?? "left") === v;
     alignSel.appendChild(o);
   }
@@ -138,7 +139,7 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
   const fontRow = document.createElement("div");
   fontRow.className = "tp-field";
   const fontLbl = document.createElement("label");
-  fontLbl.textContent = "Font";
+  fontLbl.textContent = t("textEdit.font");
   fontRow.appendChild(fontLbl);
   const fontSel = document.createElement("select");
   // A named hook, not "the first select in the dialog": adding the Align row
@@ -155,7 +156,7 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
     if (fonts.length === 0) {
       const opt = document.createElement("option");
       opt.value = "";
-      opt.textContent = "— Load a font below —";
+      opt.textContent = t("textEdit.loadFontBelow");
       fontSel.appendChild(opt);
       return;
     }
@@ -183,7 +184,7 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
   loadRow.appendChild(document.createElement("label")); // spacer
   const loadBtn = document.createElement("button");
   loadBtn.className = "btn";
-  loadBtn.textContent = "Load font (.ttf / .otf / .woff)…";
+  loadBtn.textContent = t("textEdit.loadFontBtn");
   loadBtn.style.fontSize = "11px";
   loadBtn.addEventListener("click", () => {
     const inp = document.createElement("input");
@@ -198,15 +199,10 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
         fontSel.value = id;
         emitChange();
         if (!embeddable) {
-          showError(
-            `"${name}" loaded — but its license does not permit embedding. ` +
-              `Text using it will NOT be saved into the .rcam file, so it may render ` +
-              `as a placeholder (and be omitted from G-code) on machines that don't ` +
-              `have the font installed.`,
-          );
+          showError(t("textEdit.noEmbedding", { name }));
         }
       } catch (e) {
-        showError(`Could not load font: ${(e as Error).message}`);
+        showError(t("textEdit.loadFailed", { error: (e as Error).message }));
       }
     };
     inp.click();
@@ -221,7 +217,7 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
   webRow.appendChild(document.createElement("label")); // spacer
   const webBtn = document.createElement("button");
   webBtn.className = "btn";
-  webBtn.textContent = "Add a font from the web…";
+  webBtn.textContent = t("textEdit.loadWebFontBtn");
   webBtn.style.fontSize = "11px";
   webBtn.addEventListener("click", () => {
     openWebFontDialog((fontId) => {
@@ -242,7 +238,7 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
   // Deliberately a TEXT input, not a number one: `type="number"` rejects '1/2"'
   // and every other form parseLength understands. The stepper arrows are the
   // price, and they are worth less than the units being right.
-  const sizeInp = addField(body, `Height (${displayUnit})`, (inp) => {
+  const sizeInp = addField(body, t("textEdit.height", { unit: displayUnit }), (inp) => {
     inp.type = "text";
     inp.className = "dim";
     inp.value = formatLength(initial.sizeMM ?? 10, displayUnit);
@@ -250,7 +246,7 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
   });
 
   // Angle
-  const angleInp = addField(body, "Angle (°)", (inp) => {
+  const angleInp = addField(body, t("textEdit.angle"), (inp) => {
     inp.type = "number";
     inp.className = "dim";
     inp.value = (((initial.angle ?? 0) * 180) / Math.PI).toFixed(1);
@@ -260,7 +256,7 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
 
   // Line spacing, as a multiple of the height above — not a length, so it does
   // not carry a unit and does not change when the document's units do.
-  const spacingInp = addField(body, "Line spacing (×)", (inp) => {
+  const spacingInp = addField(body, t("textEdit.lineSpacing"), (inp) => {
     inp.type = "number";
     inp.className = "dim";
     inp.value = String(initial.lineSpacing ?? DEFAULT_LINE_SPACING);
@@ -317,7 +313,7 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
 
   const cancelBtn = document.createElement("button");
   cancelBtn.className = "btn";
-  cancelBtn.textContent = "Cancel";
+  cancelBtn.textContent = t("common.cancel");
   cancelBtn.addEventListener("click", () => cancel());
 
   const apply = (): void => {
@@ -327,7 +323,7 @@ export function openTextDialog(opts: TextDialogOptions): () => void {
       return;
     }
     if (!fontSel.value) {
-      showError("Please select or load a font first.");
+      showError(t("textEdit.fontFirst"));
       return;
     }
     // parseLength returns mm whatever the field was typed in. A value it can't

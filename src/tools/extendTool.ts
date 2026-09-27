@@ -4,14 +4,15 @@
  * Trim. Hover shows a preview of the resulting entity. Key: E.
  */
 
+import { distToArc, distToSegment } from "../core/geom";
 import type { Vec2 } from "../core/vec2";
-import { type Entity, LineEntity, ArcEntity, TextEntity, PointEntity } from "../model/entities";
+import { t } from "../i18n";
 import type { CADDocument } from "../model/document";
-import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
-import { distToSegment, distToArc } from "../core/geom";
-import { lineExtension, arcExtension } from "./extend";
+import { ArcEntity, type Entity, LineEntity, PointEntity, TextEntity } from "../model/entities";
 import type { PreviewShape } from "../view/overlay";
+import { arcExtension, lineExtension } from "./extend";
 import { ICONS } from "./icons";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 const HIT_PX = 12;
 
@@ -96,7 +97,7 @@ export class ExtendTool implements Tool {
     if (e.button !== 0) return;
     const h = this.hit(e.worldRaw, ctx.doc, ctx.view.scale);
     if (h === "no-boundary") {
-      ctx.notify("Nothing in that direction to extend to.");
+      ctx.notify(t("toolMsgs.extendNothing"));
       return;
     }
     if (!h) return;

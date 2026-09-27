@@ -37,15 +37,15 @@ import {
 } from "../model/document";
 import {
   ArcEntity,
-  baseAnchorKey,
-  isEdgeAnchorKey,
   BezierEntity,
+  baseAnchorKey,
   bezierPointAt,
   CircleEntity,
   curveAnchorKey,
+  type Entity,
   edgeAnchorKey,
   edgeEndsForKey,
-  type Entity,
+  isEdgeAnchorKey,
   type LineEntity,
   PolylineEntity,
   type RasterImageEntity,
@@ -72,6 +72,7 @@ export function measuresSingleTextBox(dim: Dimension, geo: Geo): boolean {
   return geo(a.entityId) instanceof TextEntity;
 }
 
+import { t } from "../i18n";
 import type { PreviewShape } from "../view/overlay";
 import { ICONS } from "./icons";
 import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
@@ -93,12 +94,12 @@ const POINT_PICK_PX = 8;
 export function dimensionHint(phase: Phase): string | null {
   switch (phase) {
     case "second":
-      return "Click anywhere on the second object, or open space for the first one's own size";
+      return t("toolMsgs.dimSecond");
     case "placeLinear":
-      return "Click to place the dimension — Tab for a line's angle from horizontal";
+      return t("toolMsgs.dimPlaceLinear");
     case "placeCircle":
     case "placeAngle":
-      return "Move to position, then click in open space to place the dimension";
+      return t("toolMsgs.dimPlaceOther");
     default:
       return null; // "first" → the tool's default hint
   }
@@ -635,13 +636,13 @@ export class DimensionTool implements Tool {
     const dup = findDrivingDuplicate(dim, ctx.doc.dimensions);
     if (dup) {
       dim.driving = false;
-      ctx.notify("Already dimensioned — added for reference only");
+      ctx.notify(t("toolMsgs.dimAlready"));
     } else if (refsAnchorBlockBbox(ctx.doc, dim.points)) {
       // A bbox point (not `origin`) can't drive a block: θ is free, so the
       // solver would satisfy the dimension by rotating the block. Only `origin`
       // (the rotation pivot) can drive the block's position without rotating it.
       dim.driving = false;
-      ctx.notify("Block dimensions drive from the block's origin — bbox points measure only");
+      ctx.notify(t("toolMsgs.dimBlockBbox"));
     } else if (ctx.currentDof() < 1) {
       // Sketch is fully or already over-constrained — add as reference only.
       dim.driving = false;
@@ -724,13 +725,13 @@ export class DimensionTool implements Tool {
     // reference dimension so editing its value doesn't silently revert.
     if (measuresSingleTextBox(dim, geo)) {
       dim.driving = false;
-      ctx.notify("Reference dimension — text size is set by its font/size, not driven");
+      ctx.notify(t("toolMsgs.dimTextRef"));
     } else if (measuresStockOnly(dim)) {
       // Both anchors are fixed stock points — nothing here is ever a solver
       // variable, so a driving residual would just be permanently-satisfied
       // dead weight (and would wrongly count against the sketch's free DOF).
       dim.driving = false;
-      ctx.notify("Reference dimension — the stock doesn't move, so this can't drive anything");
+      ctx.notify(t("toolMsgs.dimStockRef"));
     }
     this.phase = "first";
     this.p1 = null;

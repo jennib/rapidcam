@@ -1,8 +1,10 @@
 import { nextFreeToolNumber } from "../cam/toolLibrary";
 import type { ToolDef, ToolType } from "../cam/types";
 import { formatLength, type Unit } from "../core/units";
+import { t, tPlural } from "../i18n";
 import { createToolDefFromImport, type FusionImportItem } from "../io/fusionToolsImport";
 import { registerModal } from "./modal";
+import { getToolTypeLabel } from "./modelLabels";
 
 export interface ToolImportDialogOptions {
   filename: string;
@@ -11,14 +13,6 @@ export interface ToolImportDialogOptions {
   unit: Unit;
   onImport: (importedTools: ToolDef[]) => void;
 }
-
-const TYPE_NAMES: Record<ToolType, string> = {
-  "end-mill": "End Mill",
-  "ball-nose": "Ball Nose",
-  "v-bit": "V-Bit",
-  "tapered-ball-nose": "Tapered Ball Nose",
-  drill: "Drill",
-};
 
 export function openToolImportDialog(opts: ToolImportDialogOptions): void {
   const { filename, items, currentLibrary, onImport } = opts;
@@ -53,7 +47,7 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
   const titleEl = document.createElement("h3");
-  titleEl.textContent = `Import Tools from ${filename}`;
+  titleEl.textContent = t("toolImport.title", { filename });
   hdr.appendChild(titleEl);
 
   const closeBtn = document.createElement("button");
@@ -95,7 +89,7 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
 
   const searchInput = document.createElement("input");
   searchInput.type = "text";
-  searchInput.placeholder = "Search part number, name, diameter, or description...";
+  searchInput.placeholder = t("toolImport.searchPlaceholder");
   searchInput.className = "tp-input tlib-import-search";
   searchInput.style.cssText =
     "flex:1 1 auto; padding:6px 10px; font-size:12px; background:var(--panel); border:1px solid var(--border); border-radius:4px; color:var(--text);";
@@ -108,15 +102,15 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
   chipsRow.style.cssText = "display:flex; gap:6px; flex-wrap:wrap; align-items:center;";
 
   const allFilterOptions: Array<{ key: "all" | ToolType; label: string }> = [
-    { key: "all", label: `All (${typeCounts.all || 0})` },
-    { key: "end-mill", label: `End Mills (${typeCounts["end-mill"] || 0})` },
-    { key: "v-bit", label: `V-Bits (${typeCounts["v-bit"] || 0})` },
-    { key: "ball-nose", label: `Ball Nose (${typeCounts["ball-nose"] || 0})` },
+    { key: "all", label: t("toolImport.chipAll", { n: typeCounts.all || 0 }) },
+    { key: "end-mill", label: t("toolImport.chipEndMill", { n: typeCounts["end-mill"] || 0 }) },
+    { key: "v-bit", label: t("toolImport.chipVBit", { n: typeCounts["v-bit"] || 0 }) },
+    { key: "ball-nose", label: t("toolImport.chipBallNose", { n: typeCounts["ball-nose"] || 0 }) },
     {
       key: "tapered-ball-nose",
-      label: `Tapered (${typeCounts["tapered-ball-nose"] || 0})`,
+      label: t("toolImport.chipTapered", { n: typeCounts["tapered-ball-nose"] || 0 }),
     },
-    { key: "drill", label: `Drills (${typeCounts.drill || 0})` },
+    { key: "drill", label: t("toolImport.chipDrill", { n: typeCounts.drill || 0 }) },
   ];
   const typesToFilter = allFilterOptions.filter(
     (t) => t.key === "all" || (typeCounts[t.key] ?? 0) > 0,
@@ -164,7 +158,7 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
   selectAllBtn.type = "button";
   selectAllBtn.className = "btn";
   selectAllBtn.style.cssText = "padding:2px 8px; font-size:11px;";
-  selectAllBtn.textContent = "Select Filtered";
+  selectAllBtn.textContent = t("toolImport.selectFiltered");
   selectAllBtn.addEventListener("click", () => {
     const visible = getVisibleIndices();
     for (const idx of visible) selectedIndices.add(idx);
@@ -176,7 +170,7 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
   deselectAllBtn.type = "button";
   deselectAllBtn.className = "btn";
   deselectAllBtn.style.cssText = "padding:2px 8px; font-size:11px;";
-  deselectAllBtn.textContent = "Deselect All";
+  deselectAllBtn.textContent = t("toolImport.deselectAll");
   deselectAllBtn.addEventListener("click", () => {
     selectedIndices.clear();
     renderList();
@@ -206,7 +200,7 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
   autoNumLabel.appendChild(autoNumCheck);
   const nextStart = nextFreeToolNumber(currentLibrary);
   const autoNumSpan = document.createElement("span");
-  autoNumSpan.textContent = `Auto-assign sequential tool numbers (starting at T${nextStart})`;
+  autoNumSpan.textContent = t("toolImport.autoAssignNumbers", { start: nextStart });
   autoNumLabel.appendChild(autoNumSpan);
   optionsRow.appendChild(autoNumLabel);
 
@@ -245,15 +239,18 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
   const renderList = () => {
     listContainer.innerHTML = "";
     const visible = getVisibleIndices();
-    countBadge.textContent = `${selectedIndices.size} of ${items.length} tools selected`;
-    importBtn.textContent = `Import ${selectedIndices.size} Selected Tool${selectedIndices.size === 1 ? "" : "s"}`;
+    countBadge.textContent = t("toolImport.toolsSelected", {
+      selected: selectedIndices.size,
+      total: items.length,
+    });
+    importBtn.textContent = tPlural("toolImport.importSelected", selectedIndices.size);
     importBtn.disabled = selectedIndices.size === 0;
 
     if (visible.length === 0) {
       const empty = document.createElement("div");
       empty.style.cssText =
         "padding:24px; text-align:center; color:var(--text-dim); font-size:12px; font-style:italic;";
-      empty.textContent = "No matching tools found";
+      empty.textContent = t("toolImport.noMatches");
       listContainer.appendChild(empty);
       return;
     }
@@ -285,22 +282,22 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
 
     const thName = document.createElement("th");
     thName.style.cssText = "padding:6px 8px;";
-    thName.textContent = "Description / Part #";
+    thName.textContent = t("toolImport.colDescription");
     htr.appendChild(thName);
 
     const thType = document.createElement("th");
     thType.style.cssText = "padding:6px 8px; width:110px;";
-    thType.textContent = "Type";
+    thType.textContent = t("toolImport.colType");
     htr.appendChild(thType);
 
     const thDiam = document.createElement("th");
     thDiam.style.cssText = "padding:6px 8px; width:90px;";
-    thDiam.textContent = "Diameter";
+    thDiam.textContent = t("toolImport.colDiameter");
     htr.appendChild(thDiam);
 
     const thDetails = document.createElement("th");
     thDetails.style.cssText = "padding:6px 8px; width:130px;";
-    thDetails.textContent = "Details";
+    thDetails.textContent = t("toolImport.colDetails");
     htr.appendChild(thDetails);
 
     thead.appendChild(htr);
@@ -348,7 +345,7 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
       badge.className = `tlib-type-badge tlib-badge-${it.toolType}`;
       badge.style.cssText =
         "display:inline-block; padding:2px 6px; font-size:10px; border-radius:3px; background:var(--bg-subtle); border:1px solid var(--border);";
-      badge.textContent = TYPE_NAMES[it.toolType] || it.toolType;
+      badge.textContent = getToolTypeLabel(it.toolType);
       tdType.appendChild(badge);
       tr.appendChild(tdType);
 
@@ -366,10 +363,10 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
         detailsList.push(`${it.vAngle}°`);
       }
       if (it.tipDiameter !== undefined && it.tipDiameter > 0) {
-        detailsList.push(`Tip: ${formatLength(it.tipDiameter, it.unit)}`);
+        detailsList.push(t("toolImport.tip", { d: formatLength(it.tipDiameter, it.unit) }));
       }
       if (it.tipAngle !== undefined && it.tipAngle > 0) {
-        detailsList.push(`${it.tipAngle}° tip`);
+        detailsList.push(t("toolImport.tipAngle", { angle: it.tipAngle }));
       }
       if (it.flutes) {
         detailsList.push(`${it.flutes}F`);
@@ -396,13 +393,13 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
 
   const cancelBtn = document.createElement("button");
   cancelBtn.className = "btn";
-  cancelBtn.textContent = "Cancel";
+  cancelBtn.textContent = t("common.cancel");
   cancelBtn.addEventListener("click", close);
   ftr.appendChild(cancelBtn);
 
   const importBtn = document.createElement("button");
   importBtn.className = "btn tp-apply-btn";
-  importBtn.textContent = `Import ${selectedIndices.size} Selected Tools`;
+  importBtn.textContent = tPlural("toolImport.importSelected", selectedIndices.size);
   importBtn.addEventListener("click", () => {
     if (selectedIndices.size === 0) return;
 

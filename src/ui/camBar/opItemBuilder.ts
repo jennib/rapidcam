@@ -3,6 +3,7 @@
  */
 
 import { opFace } from "../../cam/flip";
+import { addPreset, newPresetId, presetKindForOpType } from "../../cam/laserPresets";
 import { opPatternTargetCount } from "../../cam/patternExpand";
 import { shareReliefImage } from "../../cam/reliefOps";
 import { formatDuration } from "../../cam/timeEstimate";
@@ -13,17 +14,13 @@ import {
   resolveOpLaser,
   startDepthOf,
 } from "../../cam/types";
-import {
-  addPreset,
-  newPresetId,
-  presetKindForOpType,
-  SAVE_PRESET_TITLE,
-} from "../../cam/laserPresets";
 import { formatFeed, formatLength } from "../../core/units";
+import { t, tPlural } from "../../i18n";
+import type { CADDocument } from "../../model/document";
 import { promptDialog } from "../modal";
+import { getToolTypeLabel } from "../modelLabels";
 import { STATE_ICONS } from "../stateIcons";
 import { toast } from "../toast";
-import type { CADDocument } from "../../model/document";
 import { getBeamLayer } from "./dialog/dialogDom";
 import { opColor as paletteColor } from "./opColors";
 import { type OpEstimateManager, setEstimateLabel } from "./opEstimateManager";
@@ -111,20 +108,20 @@ export function reliefRoughGougeWarning(op: CAMOperation, doc: CADDocument): str
   // in" for a 5mm floor — a warning about gouging the part that misstated the
   // depth by 25.4x, which is worse than no unit at all.
   const u = doc.displayUnit;
-  return `Roughing clears to ${formatLength(roughFloor, u)} ${u} but the finish op only reaches ${formatLength(finishDepth, u)} ${u} — it will gouge below the final surface. Lower this op's depth or raise its finish allowance.`;
+  return t("opItem.gougeTip", {
+    rough: formatLength(roughFloor, u),
+    finish: formatLength(finishDepth, u),
+    unit: u,
+  });
 }
 
 /** Human name for a tool type — one place, so the list and the group card agree. */
 export function toolLabelOf(op: CAMOperation): string {
+  // Translated through the one tool-type table (cam/types getToolTypeLabel), so
+  // the list, the group card and the tool library name a cutter the same way.
   return op.toolType === "v-bit"
-    ? `V-Bit(${op.vAngle ?? 60}°)`
-    : op.toolType === "drill"
-      ? "Drill"
-      : op.toolType === "ball-nose"
-        ? "Ball Nose"
-        : op.toolType === "tapered-ball-nose"
-          ? "Tapered Ball Nose"
-          : "End Mill";
+    ? `${getToolTypeLabel("v-bit")}(${op.vAngle ?? 60}°)`
+    : getToolTypeLabel(op.toolType ?? "end-mill");
 }
 
 export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext): HTMLElement {
@@ -156,9 +153,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   // "bring forward", not "show": every toolpath's cutter path is already on the
   // drawing. Promising to show one would be a promise the click does not keep.
   const isHighlighted = highlightedOpId === op.id;
-  item.title = isHighlighted
-    ? "This toolpath's cutter path is brought forward on the drawing — click again to let it back into the set"
-    : "Click to bring this toolpath's cutter path forward on the drawing";
+  item.title = isHighlighted ? t("opItem.highlighted") : t("opItem.highlightTip");
 
   item.addEventListener("dragstart", (e) => {
     dragState.srcIndex = index;
@@ -218,7 +213,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   const sel = document.createElement("input");
   sel.type = "checkbox";
   sel.className = "tp-select";
-  sel.title = "Select for combined export";
+  sel.title = t("opItem.selectForExport");
   sel.checked = selectedOpIds.has(op.id);
   sel.addEventListener("click", (e) => e.stopPropagation());
   sel.addEventListener("change", () => {
@@ -229,7 +224,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   const handle = document.createElement("span");
   handle.className = "tp-drag-handle";
   handle.textContent = "⠿";
-  handle.title = "Drag to reorder";
+  handle.title = t("opItem.dragToReorder");
   topRow.appendChild(handle);
 
   const swatch = document.createElement("span");
@@ -247,7 +242,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     const face = document.createElement("span");
     face.className = "tp-badge";
     face.textContent = "▽ B";
-    face.title = "Bottom face — cut after the flip, mirrored";
+    face.title = t("opItem.bottomFace");
     face.style.cssText = "background:var(--warn);color:#1a1a1a;";
     topRow.appendChild(face);
   }
@@ -280,30 +275,29 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   params.textContent = doc.isLaser
     ? `${beam.laserPower ?? DEFAULTS.laserPower}% · ${beam.laserPasses ?? DEFAULTS.laserPasses}× · ${feedU(beam.feedrate)}` +
       (op.laserFill
-        ? " · fill"
+        ? ` · ${t("opItem.fill")}`
         : op.type === "profile" && (beam.kerfWidth ?? 0) > 0
-          ? ` · kerf ${lenU(beam.kerfWidth ?? 0)}`
+          ? ` · ${t("opItem.kerf", { kerf: lenU(beam.kerfWidth ?? 0) })}`
           : "") +
       // `beam:` rather than a ⚡ glyph. This line is assembled as textContent
       // alongside `⌀` and `·`, which are typographic marks that render from
       // the UI font; the bolt was the one emoji in it, and it named the layer
       // recipe by a picture nobody can guess from.
-      (beamLayer ? ` · beam: ${beamLayer.name}` : "")
+      (beamLayer ? ` · ${t("opItem.beamLayer", { layer: beamLayer.name })}` : "")
     : `T${op.toolNumber} ⌀${lenU(op.diameter)} ${toolLabel}  ${lenU(op.depth)}` +
       // A cut starting below the surface reads as a RANGE, so the list has to
       // show both ends. Without this the row says "6mm" whether the op removes
       // six millimetres or the three between −3 and −6.
-      (startDepthOf(op) < 0 ? ` (from ${lenU(startDepthOf(op))})` : "");
-  if (beamLayer)
-    item.title = `Power, speed and passes come from the "${beamLayer.name}" layer. Edit them there to change every toolpath on it, or open this toolpath to give it its own.`;
+      (startDepthOf(op) < 0 ? ` ${t("opItem.fromDepth", { depth: lenU(startDepthOf(op)) })}` : "");
+  if (beamLayer) item.title = t("opItem.beamLayerTip", { layer: beamLayer.name });
 
   // A laser only cuts/scores/engraves: a milling-only op (pocket/drill/vcarve/
   // chamfer) left in a laser document won't produce a toolpath — flag it here
   // rather than letting it surface only as a "; NOTE:" buried in the G-code.
   if (doc.isLaser && op.type !== "profile" && op.type !== "engrave" && op.type !== "score") {
-    params.textContent = "Warning · no laser equivalent — use Cut, Score, or Engrave";
+    params.textContent = t("opItem.noLaserEquivalent");
     params.style.color = "var(--warn)";
-    item.title = `"${op.name}" is a ${op.type} operation: it has no laser toolpath and is skipped during G-code export.`;
+    item.title = t("opItem.noLaserEquivalentTip", { name: op.name, type: op.type });
   }
   info.appendChild(params);
 
@@ -317,7 +311,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     est.style.opacity = "0.7";
     const cached = estimateManager.getCached(op);
     setEstimateLabel(est, cached !== undefined ? `~${formatDuration(cached)}` : "…");
-    est.title = "Estimated run time (constant-feed ballpark; excludes accel/dwell).";
+    est.title = t("opItem.estimateTip");
     info.appendChild(est);
     estimateManager.registerElement(op.id, est);
   }
@@ -328,7 +322,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     const warn = document.createElement("div");
     warn.className = "tp-op-params";
     warn.style.color = "var(--warn)";
-    warn.textContent = "Warning · roughing goes below the finish surface";
+    warn.textContent = t("opItem.gougeWarning");
     warn.title = gouge;
     info.appendChild(warn);
   }
@@ -339,8 +333,8 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     const follows = document.createElement("div");
     follows.className = "tp-op-params";
     follows.style.opacity = "0.8";
-    follows.textContent = `↳ follows pattern · cuts ${patternN}`;
-    follows.title = "This toolpath covers the whole pattern and tracks its count as it changes.";
+    follows.textContent = t("opItem.followsPattern", { n: patternN });
+    follows.title = t("opItem.followsPatternTip");
     info.appendChild(follows);
   }
 
@@ -354,9 +348,8 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     const warn = document.createElement("div");
     warn.className = "tp-op-params";
     warn.style.color = "var(--warn)";
-    warn.textContent = "Warning · no geometry — cuts nothing";
-    warn.title =
-      "This toolpath isn't bound to any shape, so it produces no motion and is skipped on export. Select the shape(s) it should cut, then delete and re-add this toolpath (or use Edit).";
+    warn.textContent = t("opItem.noGeometry");
+    warn.title = t("opItem.noGeometryTip");
     info.appendChild(warn);
     item.classList.add("tp-op-empty");
   } else if (patternN <= 0 || op.followPattern === false) {
@@ -369,14 +362,11 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     // Facing binds to no shape: say what it skims instead of "cuts 0 shape".
     bind.textContent =
       op.type === "face"
-        ? `skims the ${op.faceTarget === "bed" ? "spoilboard" : "blank"}`
+        ? t(op.faceTarget === "bed" ? "opItem.skimsSpoilboard" : "opItem.skimsBlank")
         : nRegions
-          ? `cuts ${n} region${n > 1 ? "s" : ""}`
-          : `cuts ${n} shape${n > 1 ? "s" : ""}`;
-    bind.title =
-      op.type === "face"
-        ? "Facing takes its extent from the job, not from geometry."
-        : "Click the card to highlight the shapes this toolpath cuts.";
+          ? tPlural("opItem.cutsRegions", n)
+          : tPlural("opItem.cutsShapes", n);
+    bind.title = op.type === "face" ? t("opItem.faceTip") : t("opItem.bindTip");
     info.appendChild(bind);
   }
   botRow.appendChild(info);
@@ -384,13 +374,13 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   // Actions
   const dlBtn = document.createElement("button");
   dlBtn.className = "tp-icon-btn";
-  dlBtn.title = "Export this toolpath";
+  dlBtn.title = t("opItem.exportThis");
   dlBtn.innerHTML = ICON_DOWNLOAD;
   dlBtn.addEventListener("click", () => onExportOp(op, index));
 
   const editBtn = document.createElement("button");
   editBtn.className = "tp-icon-btn";
-  editBtn.title = "Edit";
+  editBtn.title = t("common.edit");
   editBtn.innerHTML =
     `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">` +
     `<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>` +
@@ -400,7 +390,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
 
   const delBtn = document.createElement("button");
   delBtn.className = "tp-icon-btn tp-icon-del";
-  delBtn.title = "Delete";
+  delBtn.title = t("common.delete");
   delBtn.innerHTML =
     `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">` +
     `<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/>` +
@@ -425,7 +415,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
    */
   const presetBtn = document.createElement("button");
   presetBtn.className = "tp-icon-btn";
-  presetBtn.title = SAVE_PRESET_TITLE;
+  presetBtn.title = t("opItem.savePresetTip");
   presetBtn.innerHTML =
     `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">` +
     `<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>` +
@@ -433,9 +423,10 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   presetBtn.addEventListener("click", async () => {
     const name = (
       await promptDialog({
-        title: "Save Material Preset",
-        label: "Preset name",
-        initial: op.name?.trim() || `${presetKindForOpType(op.type)} preset`,
+        title: t("opItem.savePresetTitle"),
+        label: t("opItem.presetName"),
+        initial:
+          op.name?.trim() || t("opItem.presetDefaultName", { kind: presetKindForOpType(op.type) }),
       })
     )?.trim();
     if (!name) return;
@@ -449,7 +440,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
       kerfWidth: beam.kerfWidth,
       airAssist: beam.airAssist,
     });
-    toast(`Saved preset "${name}"`);
+    toast(t("opItem.presetSaved", { name }));
   });
 
   // Actions live at the right of the summary row.
@@ -466,7 +457,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   eyeBtn.className = "tp-icon-btn";
   const hidden = doc.hiddenBackplotOpIds.has(op.id);
   eyeBtn.innerHTML = hidden ? STATE_ICONS.eyeOff : STATE_ICONS.eye;
-  eyeBtn.title = hidden ? "Show this toolpath's cutter path" : "Hide this toolpath's cutter path";
+  eyeBtn.title = hidden ? t("opItem.showPath") : t("opItem.hidePath");
   eyeBtn.addEventListener("click", () => onToggleOpVisibility(op.id));
   actions.appendChild(eyeBtn);
   actions.appendChild(dlBtn);
@@ -589,7 +580,7 @@ export function buildReliefGroupItem(
   const sel = document.createElement("input");
   sel.type = "checkbox";
   sel.className = "tp-select";
-  sel.title = "Select for combined export (both passes)";
+  sel.title = t("opItem.selectForExportBoth");
   sel.checked = selectedOpIds.has(rough.id) && selectedOpIds.has(finish.id);
   sel.addEventListener("click", (e) => e.stopPropagation());
   sel.addEventListener("change", () => {
@@ -601,7 +592,7 @@ export function buildReliefGroupItem(
   const handle = document.createElement("span");
   handle.className = "tp-drag-handle";
   handle.textContent = "⠿";
-  handle.title = "Drag to reorder";
+  handle.title = t("opItem.dragToReorder");
   header.appendChild(handle);
   const swatch = document.createElement("span");
   swatch.className = "tp-color-swatch";
@@ -621,25 +612,25 @@ export function buildReliefGroupItem(
     doc.hiddenBackplotOpIds.has(rough.id) && doc.hiddenBackplotOpIds.has(finish.id);
   actions.appendChild(
     iconButton(
-      groupHidden ? "Show both passes' cutter paths" : "Hide both passes' cutter paths",
+      groupHidden ? t("opItem.showBothPaths") : t("opItem.hideBothPaths"),
       groupHidden ? STATE_ICONS.eyeOff : STATE_ICONS.eye,
       () => onToggleOpsVisibility([rough.id, finish.id]),
     ),
   );
   actions.appendChild(
-    iconButton("Export this relief job (both passes)", ICON_DOWNLOAD, () =>
+    iconButton(t("opItem.exportRelief"), ICON_DOWNLOAD, () =>
       onExportOps([rough, finish], `op${index + 1}-${finish.name}`),
     ),
   );
-  actions.appendChild(iconButton("Edit", ICON_EDIT, () => onEditOp(finish)));
+  actions.appendChild(iconButton(t("common.edit"), ICON_EDIT, () => onEditOp(finish)));
   actions.appendChild(
-    iconButton("Delete both passes", ICON_DELETE, () => onDeleteOps([rough, finish])),
+    iconButton(t("opItem.deleteBoth"), ICON_DELETE, () => onDeleteOps([rough, finish])),
   );
   header.appendChild(actions);
   item.appendChild(header);
 
-  item.appendChild(passRow("Roughing", rough));
-  item.appendChild(passRow("Finishing", finish));
+  item.appendChild(passRow("roughing", rough));
+  item.appendChild(passRow("finishing", finish));
 
   return item;
 
@@ -657,7 +648,7 @@ export function buildReliefGroupItem(
    * just an omission: deleting the finish leaves a roughing operation, which is
    * a legitimate job on its own and which the list already knows how to draw.
    */
-  function passRow(stage: string, op: CAMOperation): HTMLElement {
+  function passRow(stage: "roughing" | "finishing", op: CAMOperation): HTMLElement {
     const row = document.createElement("div");
     row.className = "tp-op-group-child";
     // Each pass in its OWN colour — they are two operations with two cutter
@@ -671,9 +662,7 @@ export function buildReliefGroupItem(
     // front".
     const rowHighlighted = highlightedOpId === op.id;
     row.classList.toggle("tp-op-active", rowHighlighted);
-    row.title = rowHighlighted
-      ? "This pass's cutter path is brought forward on the drawing — click again to let it back into the set"
-      : "Click to bring this pass's cutter path forward on the drawing";
+    row.title = rowHighlighted ? t("opItem.passHighlighted") : t("opItem.passHighlightTip");
     row.addEventListener("click", (e) => {
       if ((e.target as HTMLElement).closest(".tp-icon-btn")) return;
       onHighlightOp(highlightedOpId === op.id ? null : op.id);
@@ -683,13 +672,13 @@ export function buildReliefGroupItem(
     top.className = "tp-op-group-child-top";
     const stageEl = document.createElement("span");
     stageEl.className = "tp-op-group-stage";
-    stageEl.textContent = stage;
+    stageEl.textContent = t(`opItem.${stage}`);
     top.appendChild(stageEl);
     const est = document.createElement("span");
     est.className = "tp-op-group-est";
     const cached = estimateManager.getCached(op);
     setEstimateLabel(est, cached !== undefined ? `~${formatDuration(cached)}` : "…");
-    est.title = "Estimated run time (constant-feed ballpark; excludes accel/dwell).";
+    est.title = t("opItem.estimateTip");
     estimateManager.registerElement(op.id, est);
     top.appendChild(est);
     const rowActions = document.createElement("div");
@@ -697,14 +686,18 @@ export function buildReliefGroupItem(
     const passHidden = doc.hiddenBackplotOpIds.has(op.id);
     rowActions.appendChild(
       iconButton(
-        passHidden ? "Show this pass's cutter path" : "Hide this pass's cutter path",
+        passHidden ? t("opItem.showPassPath") : t("opItem.hidePassPath"),
         passHidden ? STATE_ICONS.eyeOff : STATE_ICONS.eye,
         () => onToggleOpVisibility(op.id),
       ),
     );
-    rowActions.appendChild(iconButton("Edit", ICON_EDIT, () => onEditOp(op)));
+    rowActions.appendChild(iconButton(t("common.edit"), ICON_EDIT, () => onEditOp(op)));
     rowActions.appendChild(
-      iconButton(`Delete ${stage.toLowerCase()} pass`, ICON_DELETE, () => onDeleteOp(op)),
+      iconButton(
+        t(stage === "roughing" ? "opItem.deleteRoughingPass" : "opItem.deleteFinishingPass"),
+        ICON_DELETE,
+        () => onDeleteOp(op),
+      ),
     );
     top.appendChild(rowActions);
     row.appendChild(top);

@@ -1,4 +1,5 @@
 import { getConsent, getReplayConsent, isDoNotTrack, setConsentChoices } from "../analytics";
+import { onLocaleChange, t } from "../i18n";
 import { registerModal } from "./modal";
 
 /**
@@ -13,7 +14,9 @@ export function showPrivacyDialog(): void {
   backdrop.className = "welcome-backdrop";
   backdrop.style.zIndex = "9999";
   let unregister: () => void = () => {};
+  let unhookLocale: () => void = () => {};
   const close = () => {
+    unhookLocale();
     unregister();
     backdrop.remove();
   };
@@ -29,7 +32,7 @@ export function showPrivacyDialog(): void {
   closeBtn.addEventListener("click", () => close());
 
   const title = document.createElement("h2");
-  title.textContent = "Privacy & Analytics";
+  title.textContent = t("privacy.title");
   title.style.margin = "0 0 8px";
 
   const dnt = isDoNotTrack();
@@ -37,32 +40,26 @@ export function showPrivacyDialog(): void {
   const intro = document.createElement("p");
   intro.className = "about-desc";
   intro.style.textAlign = "left";
-  intro.textContent = dnt
-    ? "Your browser has Do Not Track enabled, so RapidCAM collects nothing and " +
-      "never will — these settings are disabled."
-    : "All processing is local. Choose what, if anything, RapidCAM may send to " +
-      "help improve the app. You can change this at any time.";
+  intro.textContent = dnt ? t("privacy.dntIntro") : t("privacy.normalIntro");
 
   // --- Usage analytics row ---
   const analyticsCheck = document.createElement("input");
   analyticsCheck.type = "checkbox";
   analyticsCheck.checked = getConsent() === "granted";
-  const analyticsRow = labelledRow(
+  const { row: analyticsRow, h: analyticsH, d: analyticsD } = labelledRow(
     analyticsCheck,
-    "Anonymous usage analytics and crash reports",
-    'Coarse interaction events (e.g. "tool activated"), and the error message ' +
-      "and stack trace when something goes wrong. No geometry.",
+    t("privacy.analyticsHeading"),
+    t("privacy.analyticsDetail"),
   );
 
   // --- Session replay row (stricter, depends on analytics) ---
   const replayCheck = document.createElement("input");
   replayCheck.type = "checkbox";
   replayCheck.checked = getReplayConsent() === "granted";
-  const replayRow = labelledRow(
+  const { row: replayRow, h: replayH, d: replayD } = labelledRow(
     replayCheck,
-    "Session replay",
-    "Records the pixels of your on-screen drawing so replays show the geometry. " +
-      "Leave off to keep your geometry private.",
+    t("privacy.replayHeading"),
+    t("privacy.replayDetail"),
   );
 
   // Replay only makes sense with analytics on; keep it visually gated.
@@ -82,7 +79,7 @@ export function showPrivacyDialog(): void {
 
   const save = document.createElement("button");
   save.className = "btn";
-  save.textContent = "Save";
+  save.textContent = t("common.save");
   save.style.marginTop = "8px";
   save.disabled = dnt;
   save.addEventListener("click", () => {
@@ -97,11 +94,23 @@ export function showPrivacyDialog(): void {
   policy.href = "https://rapidcam.app/privacy";
   policy.target = "_blank";
   policy.rel = "noopener";
-  policy.textContent = "Read the full privacy policy";
+  policy.textContent = t("privacy.readPolicy");
   policy.className = "about-desc";
   policy.style.display = "block";
   policy.style.textAlign = "left";
   policy.style.margin = "4px 0 12px";
+
+  const relabel = () => {
+    title.textContent = t("privacy.title");
+    intro.textContent = dnt ? t("privacy.dntIntro") : t("privacy.normalIntro");
+    analyticsH.textContent = t("privacy.analyticsHeading");
+    analyticsD.textContent = t("privacy.analyticsDetail");
+    replayH.textContent = t("privacy.replayHeading");
+    replayD.textContent = t("privacy.replayDetail");
+    save.textContent = t("common.save");
+    policy.textContent = t("privacy.readPolicy");
+  };
+  unhookLocale = onLocaleChange(relabel);
 
   panel.append(closeBtn, title, intro, policy, analyticsRow, replayRow, save);
   backdrop.appendChild(panel);
@@ -112,7 +121,11 @@ export function showPrivacyDialog(): void {
   document.body.appendChild(backdrop);
 }
 
-function labelledRow(control: HTMLInputElement, heading: string, detail: string): HTMLElement {
+function labelledRow(
+  control: HTMLInputElement,
+  heading: string,
+  detail: string,
+): { row: HTMLElement; h: HTMLElement; d: HTMLElement } {
   const row = document.createElement("label");
   row.style.cssText = [
     "display:flex",
@@ -135,5 +148,5 @@ function labelledRow(control: HTMLInputElement, heading: string, detail: string)
   d.style.fontSize = "12px";
   text.append(h, d);
   row.append(control, text);
-  return row;
+  return { row, h, d };
 }

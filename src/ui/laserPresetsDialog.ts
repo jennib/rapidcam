@@ -8,9 +8,10 @@
  * exists to avoid.
  */
 
-import { loadPresets, removePreset, savePresets, type LaserPresetKind } from "../cam/laserPresets";
-import { confirmDialog, registerModal } from "./modal";
+import { type LaserPresetKind, loadPresets, removePreset, savePresets } from "../cam/laserPresets";
 import { formatFeed, formatLength, toMM, type Unit } from "../core/units";
+import { t } from "../i18n";
+import { confirmDialog, registerModal } from "./modal";
 
 const KIND_LABELS: Record<LaserPresetKind, string> = {
   cut: "Cut",
@@ -40,7 +41,7 @@ export function openLaserPresetsDialog(unit: Unit): void {
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
   const titleEl = document.createElement("h3");
-  titleEl.textContent = "Laser Material Presets";
+  titleEl.textContent = t("laserPresets.title");
   hdr.appendChild(titleEl);
   const closeBtn = document.createElement("button");
   closeBtn.className = "tp-dialog-close";
@@ -104,10 +105,7 @@ export function openLaserPresetsDialog(unit: Unit): void {
         "padding:18px 4px;font-size:12px;color:var(--text-dim);line-height:1.6;";
       // Deliberately points at measurement rather than offering starter numbers:
       // power/speed are specific to this machine, tube age, lens and material.
-      empty.textContent =
-        "No presets yet. Laser power and speed depend on your machine and material, " +
-        "so there are no useful defaults to ship. Run a Material Test, find the cell " +
-        "that cut or engraved cleanly, then use “Save as preset…” in the toolpath dialog.";
+      empty.textContent = t("laserPresets.empty");
       list.appendChild(empty);
       return;
     }
@@ -142,16 +140,16 @@ export function openLaserPresetsDialog(unit: Unit): void {
       kindBadge.style.cssText =
         "font-size:10px;text-transform:uppercase;letter-spacing:0.04em;padding:2px 6px;" +
         "border-radius:3px;background:var(--panel-2);color:var(--text-dim);";
-      kindBadge.textContent = KIND_LABELS[p.kind];
+      kindBadge.textContent = t(`laserPresets.kind_${p.kind}`);
 
       const delBtn = document.createElement("button");
       delBtn.className = "btn lpre-delete";
-      delBtn.textContent = "Delete";
+      delBtn.textContent = t("common.delete");
       delBtn.addEventListener("click", async () => {
         const ok = await confirmDialog({
-          title: "Delete preset",
-          message: `Delete “${p.name}”? This cannot be undone.`,
-          confirmLabel: "Delete",
+          title: t("laserPresets.deleteTitle"),
+          message: t("laserPresets.deleteMessage", { name: p.name }),
+          confirmLabel: t("common.delete"),
           danger: true,
         });
         if (!ok) return;
@@ -167,14 +165,14 @@ export function openLaserPresetsDialog(unit: Unit): void {
       nums.className = "lpre-nums";
       nums.style.cssText = "display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;";
       nums.append(
-        numberField("Power (%)", p.laserPower, String, (v) => {
+        numberField(t("laserPresets.power"), p.laserPower, String, (v) => {
           p.laserPower = Math.min(100, Math.max(0, v));
         }),
-        numberField("Passes", p.laserPasses, String, (v) => {
+        numberField(t("laserPresets.passes"), p.laserPasses, String, (v) => {
           p.laserPasses = Math.max(1, Math.round(v));
         }),
         numberField(
-          `Feed (${unit}/min)`,
+          t("laserPresets.feed", { unit }),
           p.feedrate,
           (v) => formatFeed(v, unit),
           (v) => {
@@ -189,7 +187,7 @@ export function openLaserPresetsDialog(unit: Unit): void {
       if (p.kind === "cut") {
         nums.appendChild(
           numberField(
-            `Kerf (${unit})`,
+            t("laserPresets.kerf", { unit }),
             p.kerfWidth ?? 0,
             (v) => formatLength(v, unit),
             (v) => {
@@ -214,7 +212,7 @@ export function openLaserPresetsDialog(unit: Unit): void {
         "display:flex;align-items:center;gap:5px;font-size:11px;padding-bottom:4px;";
       const airCap = document.createElement("span");
       airCap.style.opacity = "0.65";
-      airCap.textContent = "Air assist";
+      airCap.textContent = t("laserPresets.airAssist");
       airWrap.append(airChk, airCap);
       nums.appendChild(airWrap);
 
@@ -227,7 +225,7 @@ export function openLaserPresetsDialog(unit: Unit): void {
   footer.className = "tp-dialog-footer";
   const doneBtn = document.createElement("button");
   doneBtn.className = "btn tp-apply-btn";
-  doneBtn.textContent = "Done";
+  doneBtn.textContent = t("laserPresets.done");
   doneBtn.addEventListener("click", () => close());
   footer.appendChild(doneBtn);
   dialog.appendChild(footer);

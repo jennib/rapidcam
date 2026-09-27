@@ -27,7 +27,7 @@ import { buildOpItem, buildReliefGroupItem } from "./camBar/opItemBuilder";
 import { findReliefPair } from "../cam/reliefOps";
 import { opFace } from "../cam/flip";
 import { formatLength } from "../core/units";
-import { onLocaleChange, t } from "../i18n";
+import { onLocaleChange, t, tPlural } from "../i18n";
 
 export class CamBar {
   private content!: HTMLElement;
@@ -290,21 +290,21 @@ export class CamBar {
       return;
     }
     const bottom = this.doc.operations.filter((op) => opFace(op) === "bottom").length;
-    const axis = flip.axis === "h" ? "flip left–right" : "flip near–far";
+    const axis = flip.axis === "h" ? t("cam.flipAxisH") : t("cam.flipAxisV");
     const reg =
       flip.registration === "pins"
-        ? `⌀${formatLength(flip.pinDiameter, this.doc.displayUnit)} pins`
-        : "no pins";
-    this.flipValueEl.textContent = `On · ${reg}`;
+        ? t("cam.flipPins", { d: formatLength(flip.pinDiameter, this.doc.displayUnit) })
+        : t("cam.flipNoPins");
+    this.flipValueEl.textContent = t("cam.flipOn", { reg });
     this.flipBtn.textContent = t("cam.twoSidedEdit");
     // The count is the thing that catches a half-finished setup: two-sided is
     // on, and nothing is assigned to the second side.
     this.flipRow.title =
-      `Two-sided machining is on: ${axis}, ${reg}. ` +
+      t("cam.flipTipOn", { axis, reg }) +
       (bottom === 0
-        ? "No toolpath is assigned to the bottom face yet, so only one program will be produced."
+        ? t("cam.flipNoBottom")
         : // The verb agrees too: "1 toolpath cuts", "2 toolpaths cut".
-          `${bottom} toolpath${bottom === 1 ? " cuts" : "s cut"} the bottom face.`);
+          tPlural("cam.flipBottomCount", bottom));
   }
 
   private updateModeButtons(): void {

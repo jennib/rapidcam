@@ -70,7 +70,9 @@ export const clamp: Generator = {
       // No blank to grip. Emitting a clamp at the origin would be a fixture in
       // the wrong place, which is worse than none: it would silently fail the
       // pre-flight against geometry that means nothing.
-      s.note("This document has no stock to clamp against — set a stock size in Settings first.");
+      s.note("This document has no stock to clamp against — set a stock size in Settings first.", {
+        key: "clampNoStock",
+      });
       return [];
     }
 
@@ -79,7 +81,10 @@ export const clamp: Generator = {
     // dialog stays usable while the number is being typed.
     const onStock = Math.min(overhang, reach);
     if (overhang > reach) {
-      s.note(`Overhang can't exceed reach (${s.len(reach)}) — using ${s.len(onStock)}.`);
+      s.note(`Overhang can't exceed reach (${s.len(reach)}) — using ${s.len(onStock)}.`, {
+        key: "clampOverhangCapped",
+        params: { reach: s.len(reach), used: s.len(onStock) },
+      });
     }
 
     // Left/right run along Y and reach across X; front/back are the transpose.
@@ -101,9 +106,14 @@ export const clamp: Generator = {
     const alongLo = edgeMin + edgeLen / 2 + along - width / 2;
 
     if (width > edgeLen) {
-      s.note(`Clamp is wider than the ${s.len(edgeLen, 0)} edge it sits on.`);
+      s.note(`Clamp is wider than the ${s.len(edgeLen, 0)} edge it sits on.`, {
+        key: "clampWider",
+        params: { edge: s.len(edgeLen, 0) },
+      });
     } else if (alongLo < edgeMin || alongLo + width > edgeMin + edgeLen) {
-      s.note("Clamp hangs off the end of that edge — it grips less material than its width.");
+      s.note("Clamp hangs off the end of that edge — it grips less material than its width.", {
+        key: "clampOffEnd",
+      });
     }
 
     // Across the edge: `onStock` inboard of the face, the balance outboard on the
@@ -128,6 +138,7 @@ export const clamp: Generator = {
     // point — the "Create toolpaths" checkbox does not even appear.
     s.note(
       `Pre-flight will flag any move that crosses this clamp below ${height}mm above the stock top.`,
+      { key: "clampPreflight", params: { height } },
     );
     return [body];
   },

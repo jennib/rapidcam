@@ -253,8 +253,14 @@ export const box: Generator = {
     const t = s.param("thickness", 6, { unit: "len", min: 0.5, label: "Material thickness" });
     const f = s.param("fingerWidth", 12, { unit: "len", min: 2, label: "Finger width" });
     const clearance = s.param("clearance", 0, { unit: "len", min: 0, label: "Joint clearance" });
-    s.note("Grooves are pockets ≈ thickness/2 deep; the bottom panel drops into them.");
-    if (clearance > 0) s.note(`Clearance adds ~${s.len(clearance)} of gap per mating face.`);
+    s.note("Grooves are pockets ≈ thickness/2 deep; the bottom panel drops into them.", {
+      key: "boxGrooves",
+    });
+    if (clearance > 0)
+      s.note(`Clearance adds ~${s.len(clearance)} of gap per mating face.`, {
+        key: "clearanceGap",
+        params: { gap: s.len(clearance) },
+      });
 
     // Vertical corner joints run the FULL height (no inset — the bottom is held
     // by a groove, not a bottom-edge joint, so nothing conflicts at the corners).

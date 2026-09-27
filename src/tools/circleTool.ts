@@ -13,18 +13,19 @@
  * single-value editor has no live preview.
  */
 
-import { type Vec2, dist } from "../core/vec2";
-import { parseLength } from "../core/units";
-import { CircleEntity, type SnapPoint } from "../model/entities";
-import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
-import { ICONS } from "./icons";
-import { isDragRelease } from "./dragDraw";
-import { autoJoin } from "./lineTool";
 import {
+  type AlignmentGuide,
   extractAlignmentTargets,
   resolvePointAlignment,
-  type AlignmentGuide,
 } from "../core/alignmentGuides";
+import { parseLength } from "../core/units";
+import { dist, type Vec2 } from "../core/vec2";
+import { t } from "../i18n";
+import { CircleEntity, type SnapPoint } from "../model/entities";
+import { isDragRelease } from "./dragDraw";
+import { ICONS } from "./icons";
+import { autoJoin } from "./lineTool";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 export class CircleTool implements Tool {
   readonly id = "circle";
@@ -44,7 +45,14 @@ export class CircleTool implements Tool {
     if (e.button !== 0) return;
     if (!this.center) {
       const targets = extractAlignmentTargets(ctx.doc);
-      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const aligned = resolvePointAlignment(
+        e.worldRaw,
+        e.world,
+        e.snap,
+        targets,
+        ctx.view,
+        e.ctrlKey,
+      );
       this.center = aligned.pos;
       // Keep the WHOLE snap, not just an exact-point one. Filtering to
       // `snap.key` threw away the two cases a centre most often lands on — a
@@ -55,7 +63,7 @@ export class CircleTool implements Tool {
       this.anchorScreen = e.screen;
       this.cursor = aligned.pos;
       this.alignmentGuides = [];
-      ctx.setHint("Click a point on the circle, or type a diameter");
+      ctx.setHint(t("toolMsgs.circlePoint"));
       ctx.openTypeToDraw(aligned.pos, [{ placeholder: `Ø (${ctx.doc.displayUnit})` }], {
         onCommit: (raws) => this.commitByText(raws, ctx),
         onCancel: () => this.cancel(ctx),
@@ -68,11 +76,18 @@ export class CircleTool implements Tool {
       ctx.closeTypeToDraw();
       const extra = this.center ? [this.center] : undefined;
       const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
-      const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+      const aligned = resolvePointAlignment(
+        e.worldRaw,
+        e.world,
+        e.snap,
+        targets,
+        ctx.view,
+        e.ctrlKey,
+      );
       if (!this.commitCircle(this.radiusFor(aligned.pos), ctx)) {
         // Snapping can pull the second point onto the first. Refusing silently
         // reads as "my drag did nothing" — say why (see ToolContext.notify).
-        ctx.notify("Radius snapped to zero — zoom in or toggle snap.");
+        ctx.notify(t("toolMsgs.radiusZero"));
       }
       this.reset(ctx);
     }
@@ -87,7 +102,14 @@ export class CircleTool implements Tool {
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
     const extra = this.center ? [this.center] : undefined;
     const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
-    const aligned = resolvePointAlignment(e.worldRaw, e.world, e.snap, targets, ctx.view, e.ctrlKey);
+    const aligned = resolvePointAlignment(
+      e.worldRaw,
+      e.world,
+      e.snap,
+      targets,
+      ctx.view,
+      e.ctrlKey,
+    );
     this.alignmentGuides = aligned.guides;
     this.cursor = aligned.pos;
     ctx.requestRender();

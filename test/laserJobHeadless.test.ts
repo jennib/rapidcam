@@ -102,5 +102,5 @@ test("a hidden layer stays out of the job after a round trip", () => {
 
   const { operations, skipped } = buildJobFromLayers(reopened);
   expect(operations.map((o) => o.name)).toEqual(["Cut"]);
-  expect(skipped).toEqual([{ layer: "Score", why: "the layer is hidden" }]);
+  expect(skipped).toEqual([{ layer: "Score", why: "the layer is hidden", code: "hidden" }]);
 });

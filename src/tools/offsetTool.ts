@@ -4,26 +4,26 @@
  * and rectangles.  Key: O.
  */
 
-import { type Vec2, dist } from "../core/vec2";
+import { closedChainFrom, type RegionLoop } from "../cam/loops";
+import { offsetPolygon } from "../cam/offset";
+import { distToSegment } from "../core/geom";
+import { formatLengthWithUnit, parseLength } from "../core/units";
+import { dist, type Vec2 } from "../core/vec2";
 import {
+  ArcEntity,
+  CircleEntity,
+  type EllipseEntity,
   type Entity,
   type EntityId,
   type EntityType,
   LineEntity,
-  CircleEntity,
-  type EllipseEntity,
   type PolyBezierEntity,
-  ArcEntity,
   PolylineEntity,
   RectEntity,
 } from "../model/entities";
-import { distToSegment } from "../core/geom";
-import { offsetPolygon } from "../cam/offset";
-import { closedChainFrom, type RegionLoop } from "../cam/loops";
 import type { PreviewShape } from "../view/overlay";
-import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import { ICONS } from "./icons";
-import { formatLengthWithUnit, parseLength } from "../core/units";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 // ---------------------------------------------------------------------------
 // Geometry helpers
@@ -358,13 +358,13 @@ function buildPreviews(entity: Entity, d: number): PreviewShape[] {
 
 import {
   type CADDocument,
-  STOCK_ENTITY_ID,
   STOCK_EDGES,
+  STOCK_ENTITY_ID,
   stockEdgeSegments,
   stockRefEntity,
 } from "../model/document";
-import { uniqueId } from "../model/ids";
 import { edgeEndsOf } from "../model/entities";
+import { uniqueId } from "../model/ids";
 
 function distToInfiniteLine(p: Vec2, a: Vec2, b: Vec2): number {
   const dx = b.x - a.x;
@@ -374,6 +374,7 @@ function distToInfiniteLine(p: Vec2, a: Vec2, b: Vec2): number {
   return Math.abs(-dy * (p.x - a.x) + dx * (p.y - a.y)) / len;
 }
 
+import { t } from "../i18n";
 import { lineRefEntityId, SEGMENT_SEP } from "../model/constraints";
 
 /**
@@ -544,6 +545,7 @@ function inheritOffsetConstraints(parent: Entity, child: Entity, ctx: ToolContex
  * the bezier line ran to 95 characters and wrapped the whole bar to two lines,
  * which is the trap `tools/shortcuts.ts` already warns about for hints.
  */
+// Dictionary keys, looked up when shown so a language switch takes effect.
 const OFFSET_REFUSAL: Record<EntityType, string | null> = {
   line: null,
   circle: null,
@@ -552,15 +554,16 @@ const OFFSET_REFUSAL: Record<EntityType, string | null> = {
   arc: null,
   polyline: null,
   rectangle: null,
-  bezier: "Offset doesn't work on bezier curves.",
-  text: "Explode text to curves first, then offset.",
-  point: "A point can't be offset.",
-  image: "An image can't be offset.",
+  bezier: "toolMsgs.offsetBezier",
+  text: "toolMsgs.offsetText",
+  point: "toolMsgs.offsetPoint",
+  image: "toolMsgs.offsetImage",
 };
 
 /** Whether Offset can act on this entity at all; the reason when it cannot. */
 export function offsetRefusal(entity: Entity): string | null {
-  return OFFSET_REFUSAL[entity.type];
+  const key = OFFSET_REFUSAL[entity.type];
+  return key ? t(key) : null;
 }
 
 export function commitOffset(entity: Entity, d: number, ctx: ToolContext): void {
@@ -668,7 +671,7 @@ export function commitOffset(entity: Entity, d: number, ctx: ToolContext): void 
       // Unreachable through the tool — `onPointerDown` refuses these at the
       // pick. Kept so this function is safe for any caller and so the switch
       // cannot go back to falling through in silence, which is the whole bug.
-      ctx.notify(OFFSET_REFUSAL[entity.type] ?? "That object can't be offset.");
+      ctx.notify(offsetRefusal(entity) ?? t("toolMsgs.offsetOther"));
       return;
   }
 
@@ -856,20 +859,23 @@ export class OffsetTool implements Tool {
         this.phase = "placing";
         this.typedD = null;
         this.cursor = e.worldRaw;
-        ctx.openTypeToDraw(e.world, [{ placeholder: `Distance (${ctx.doc.displayUnit})` }], {
-          onCommit: (raws) => this.commitTyped(raws, ctx),
-          onCancel: () => this.cancel(ctx),
-          onChange: (raws) => {
-            this.typedD = readDistance(raws, ctx);
-            this.refresh(ctx);
+        ctx.openTypeToDraw(
+          e.world,
+          [{ placeholder: t("toolMsgs.distanceUnit", { unit: ctx.doc.displayUnit }) }],
+          {
+            onCommit: (raws) => this.commitTyped(raws, ctx),
+            onCancel: () => this.cancel(ctx),
+            onChange: (raws) => {
+              this.typedD = readDistance(raws, ctx);
+              this.refresh(ctx);
+            },
           },
-        });
+        );
         // Only when there IS one: the table hint already advertises Shift, and
         // this replaces it mid-gesture to confirm a chain was actually found
         // and how much it takes in. A pick with no chain leaves the table hint
         // standing rather than promising something this pick cannot do.
-        if (this.chain)
-          ctx.setHint(`Click the side · Shift = the whole chain (${this.chain.ids.length} pieces)`);
+        if (this.chain) ctx.setHint(t("toolMsgs.offsetSide", { n: this.chain.ids.length }));
       }
     } else {
       ctx.closeTypeToDraw();

@@ -2,7 +2,6 @@ import { track } from "../analytics";
 import { coverageSmoothingTolMM, traceImageOutline } from "../cam/imageTrace";
 import { hasSilhouette } from "../cam/stlHeightfield";
 import { isFontResolvable } from "../core/fontManager";
-import { buildOp } from "../generators/suggestOps";
 import {
   adjustGrey,
   decodeImageFile,
@@ -13,6 +12,8 @@ import {
 import { getBed } from "../core/prefs";
 import { selectionBounds } from "../core/transform";
 import { MM_PER_INCH } from "../core/units";
+import { buildOp } from "../generators/suggestOps";
+import { t, tPlural } from "../i18n";
 import { unreadableConstraintTypes } from "../model/constraints";
 import { unreadableDimensionTypes } from "../model/dimensions";
 import {
@@ -30,6 +31,7 @@ import { History } from "../model/history";
 import { uniqueId } from "../model/ids";
 import { copyToClipboard } from "../ui/clipboard";
 import { showError } from "../ui/errorNotice";
+import { localizedOpenFileText } from "../ui/fileText";
 import { openImageAdjustDialog } from "../ui/imageAdjustDialog";
 import {
   chooseDxfUnits,
@@ -79,7 +81,7 @@ export interface ProjectManagerCallbacks {
 
 export class ProjectManager {
   history = new History<DocSnapshot>();
-  currentFileName = "Untitled";
+  currentFileName = t("topbar.untitled");
   currentFileHandle: FileSystemFileHandle | null = null;
   private isDocumentLoading = false;
   isDirty = false;
@@ -186,7 +188,7 @@ export class ProjectManager {
         // for a different part. Fresh, like Fusion's "Untitled" and AutoCAD's
         // "Drawing1"; the field is editable, so keeping the old name is one
         // keystroke rather than the default.
-        name: "Untitled",
+        name: t("topbar.untitled"),
       },
       (cfg) => {
         this.isDocumentLoading = true;
@@ -245,8 +247,8 @@ export class ProjectManager {
   }
 
   async fileOpen(): Promise<void> {
-    if (!(await this.confirmDiscard("open a file"))) return;
-    const result = await openFile();
+    if (!(await this.confirmDiscard(t("dialog.discardActionOpenFile")))) return;
+    const result = await openFile(localizedOpenFileText());
     if (!result) return;
     track("project_opened");
     this.loadDocument(result.file, result.name, result.handle ?? null);
@@ -269,10 +271,10 @@ export class ProjectManager {
     try {
       file = parseRcam(text);
     } catch {
-      showError(`Could not open "${name}" — not a valid .rcam file.`);
+      showError(t("project.notRcam", { name }));
       return false;
     }
-    if (!(await this.confirmDiscard(`open "${name}"`))) return false;
+    if (!(await this.confirmDiscard(t("dialog.discardActionOpenNamed", { name })))) return false;
     pushRecent({ name, savedAt: Date.now(), data: file });
     track("project_opened", { source: "os" });
     this.loadDocument(file, name, handle);
@@ -311,17 +313,17 @@ export class ProjectManager {
       const shown = result.issues.slice(0, 8);
       const lines = shown.map((i) => `[${i.check}] ${i.message}`);
       if (result.issues.length > shown.length)
-        lines.push(`…and ${result.issues.length - shown.length} more`);
+        lines.push(t("project.andMore", { n: result.issues.length - shown.length }));
       const n = result.issues.length;
       const copy = await confirmDialog({
-        title: `"${name}" opened with ${n} issue${n === 1 ? "" : "s"}`,
+        title: tPlural("project.openedWithIssues", n, { name }),
         message: lines.join("\n"),
-        confirmLabel: "Copy AI fix-it report",
-        cancelLabel: "Close",
+        confirmLabel: t("project.copyFixReport"),
+        cancelLabel: t("common.close"),
       });
       if (copy) {
         copyToClipboard(buildErrorReport(result, name));
-        toast("Report copied — paste it to the AI (or person) that made the file.");
+        toast(t("project.reportCopied"));
       }
     } catch {
       // Best-effort review; never let it interfere with opening.
@@ -336,9 +338,9 @@ export class ProjectManager {
     const hasWork = this.doc.entities.some((e) => e.id !== ORIGIN_ENTITY_ID);
     if (!hasWork) return true;
     return confirmDialog({
-      title: "Discard current drawing?",
-      message: `This will discard the current drawing to ${actionLabel}.\nSave first if you want to keep it.`,
-      confirmLabel: "Discard",
+      title: t("dialog.discardTitle"),
+      message: t("dialog.discardMessage", { action: actionLabel }),
+      confirmLabel: t("dialog.discardConfirm"),
       danger: true,
     });
   }
@@ -390,7 +392,7 @@ export class ProjectManager {
           : `${this.currentFileName}.rcam`,
         types: [
           {
-            description: "RapidCAM Project (.rcam)",
+            description: t("project.pickerDescription"),
             accept: { "application/json": [".rcam"] },
           },
         ],
@@ -408,8 +410,7 @@ export class ProjectManager {
       // a save that did not happen must never look like one that did.
       console.error("Save failed:", e);
       showError(
-        `Could not save “${this.currentFileName}”: ${(e as Error).message}. ` +
-          "Try File → Save As.",
+        t("project.saveFailed", { name: this.currentFileName, error: (e as Error).message }),
       );
     }
   }
@@ -421,13 +422,13 @@ export class ProjectManager {
    */
   private async saveByDownload(): Promise<void> {
     const name = await promptDialog({
-      title: "Save As",
-      label: "File name",
+      title: t("project.saveAs"),
+      label: t("project.fileName"),
       initial: this.currentFileName,
-      confirmLabel: "Save",
+      confirmLabel: t("common.save"),
     });
     if (name === null) return;
-    this.currentFileName = name || "Untitled";
+    this.currentFileName = name || t("topbar.untitled");
     this.currentFileHandle = null;
     saveFile(this.doc, this.currentFileName);
     dropDraft();
@@ -448,26 +449,24 @@ export class ProjectManager {
     const file = serializeDoc(this.doc, this.currentFileName);
     const text = JSON.stringify(file, null, 2);
     copyToClipboard(text);
-    toast("Project file copied to clipboard");
+    toast(t("project.fileCopied"));
   }
 
   /** Copy a self-contained link to the current design to the clipboard. */
   async copyShareLink(): Promise<void> {
     const { url, tooLong } = await buildDesignLink(this.doc, this.currentFileName);
     if (tooLong) {
-      showError(
-        "This design is too large to share as a link.\n\n" +
-          "Use File ▸ Save to share the .rcam file instead.",
-      );
+      showError(t("project.linkTooLong"));
       return;
     }
     copyToClipboard(url);
     track("design_link_created", { length: url.length });
-    toast("Design link copied — anyone with it can open this design.");
+    toast(t("project.linkCopied"));
   }
 
   async fileOpenRecent(entry: RecentEntry): Promise<void> {
-    if (!(await this.confirmDiscard(`open "${entry.name}"`))) return;
+    if (!(await this.confirmDiscard(t("dialog.discardActionOpenNamed", { name: entry.name }))))
+      return;
     track("project_opened_recent");
     // `entry.data` is the localStorage copy, stripped of embedded fonts and
     // images to fit the quota — opening THAT is what silently dropped an
@@ -487,9 +486,9 @@ export class ProjectManager {
     const hasWork = this.doc.entities.some((e) => e.id !== ORIGIN_ENTITY_ID);
     if (hasWork) {
       const proceed = await confirmDialog({
-        title: "Replace current drawing?",
-        message: `This will replace the current drawing with "${name}".\nYou can undo the import afterwards (Ctrl+Z).`,
-        confirmLabel: "Replace",
+        title: t("dialog.replaceTitle"),
+        message: t("dialog.replaceMessage", { name }),
+        confirmLabel: t("dialog.replaceConfirm"),
       });
       if (!proceed) return false;
     }
@@ -514,7 +513,8 @@ export class ProjectManager {
   }
 
   async loadExample(entry: ExampleEntry): Promise<void> {
-    if (!(await this.confirmDiscard(`open example "${entry.name}"`))) return;
+    if (!(await this.confirmDiscard(t("dialog.discardActionOpenExample", { name: entry.name }))))
+      return;
     track("example_opened", { name: entry.name });
     // No file handle: a later Save prompts for a new file, leaving the bundled example intact.
     this.loadDocument(entry.file, entry.name);
@@ -544,7 +544,7 @@ export class ProjectManager {
       // forever — that disables markDirty and autosave. Report it, reset the
       // latch, and bail; the same pattern already protects restoreDraft.
       console.error(`Could not open "${name}":`, e);
-      showError(`Could not open "${name}" — the file is malformed.`);
+      showError(t("project.malformed", { name }));
       this.isDocumentLoading = false;
       return;
     }
@@ -571,12 +571,10 @@ export class ProjectManager {
       (e): e is TextEntity => e instanceof TextEntity && !isFontResolvable(e.fontId),
     );
     if (missing.length === 0) return;
-    const list = missing.map((t) => `  • "${t.text}"  (font: ${t.fontId})`).join("\n");
-    showError(
-      `${missing.length} text item${missing.length > 1 ? "s" : ""} reference a font that ` +
-        `isn't available:\n\n${list}\n\nThis text will show as a placeholder and will be ` +
-        `omitted from G-code until the font is re-added.`,
-    );
+    const list = missing
+      .map((m) => t("project.missingFontItem", { text: m.text, font: m.fontId }))
+      .join("\n");
+    showError(tPlural("project.missingFonts", missing.length, { list }));
   }
 
   /**
@@ -613,11 +611,11 @@ export class ProjectManager {
     // cut without that feature. Counted rather than named, on the same rule as
     // `holes`: what is wrong is not a word you could show.
     const nan = entitiesWithNaNGeometry((file.entities ?? []) as unknown[]);
-    if (ents.length) kinds.push(`geometry (${ents.join(", ")})`);
-    if (holes) kinds.push(`${holes} shape${holes === 1 ? "" : "s"} with missing coordinates`);
-    if (nan) kinds.push(`${nan} shape${nan === 1 ? "" : "s"} with non-numeric geometry`);
-    if (cons.length) kinds.push(`constraints (${cons.join(", ")})`);
-    if (dims.length) kinds.push(`dimensions (${dims.join(", ")})`);
+    if (ents.length) kinds.push(t("project.unreadGeometry", { list: ents.join(", ") }));
+    if (holes) kinds.push(tPlural("project.unreadHoles", holes));
+    if (nan) kinds.push(tPlural("project.unreadNaN", nan));
+    if (cons.length) kinds.push(t("project.unreadConstraints", { list: cons.join(", ") }));
+    if (dims.length) kinds.push(t("project.unreadDimensions", { list: dims.join(", ") }));
     if (kinds.length === 0) return;
     // One sentence about the whole document, so a toast rather than the font
     // report's showError — and 10s, because the next save bakes the loss in.
@@ -626,9 +624,8 @@ export class ProjectManager {
     // for a version that will open it.
     const newerLikely = ents.length > 0 || cons.length > 0 || dims.length > 0;
     toast(
-      `This file has ${kinds.join(" and ")} this version can't read. ` +
-        "They are not drawn and will be lost on the next save." +
-        (newerLikely ? " It may have been made by a newer RapidCAM." : ""),
+      t("project.unreadable", { kinds: kinds.join(t("project.and")) }) +
+        (newerLikely ? t("project.maybeNewer") : ""),
       10000,
     );
   }
@@ -654,12 +651,7 @@ export class ProjectManager {
         e instanceof RasterImageEntity && !isImageResolvable(e.imageId),
     );
     if (missing.length === 0) return;
-    toast(
-      `${missing.length} image${missing.length > 1 ? "s" : ""} could not be loaded — ` +
-        `shown as a dashed outline, and ${missing.length > 1 ? "they" : "it"} will engrave ` +
-        `nothing. Re-import the picture before saving, or the file will keep the placeholder.`,
-      10000,
-    );
+    toast(tPlural("project.missingImages", missing.length), 10000);
   }
 
   /**
@@ -803,11 +795,7 @@ export class ProjectManager {
         // captures the work, so this is a warning, not a data-loss event.
         if (!this.autosaveToFileFailed) {
           this.autosaveToFileFailed = true;
-          toast(
-            `Autosave can no longer write to “${this.currentFileName}” — ` +
-              "your work is still being kept in the browser. Use File → Save to restore it.",
-            10000,
-          );
+          toast(t("project.autosaveFailed", { name: this.currentFileName }), 10000);
         }
       }
     }
@@ -838,7 +826,7 @@ export class ProjectManager {
     try {
       decoded = await decodeImageFile(file);
     } catch {
-      showError("Could not read that image file.");
+      showError(t("project.badImage"));
       return;
     }
 
@@ -900,21 +888,15 @@ export class ProjectManager {
     try {
       mesh = parseSTL(await file.arrayBuffer());
     } catch {
-      showError("Could not read that STL file.");
+      showError(t("project.badStl"));
       return;
     }
     if (mesh.count === 0) {
-      showError(
-        `“${file.name}” contains no triangles. It may not be an STL, or it may be truncated.`,
-      );
+      showError(t("project.stlEmpty", { name: file.name }));
       return;
     }
     if (mesh.dropped > 0)
-      toast(
-        `${mesh.dropped} triangle${mesh.dropped > 1 ? "s" : ""} in “${file.name}” had invalid ` +
-          `coordinates and were skipped.`,
-        6000,
-      );
+      toast(tPlural("project.stlDropped", mesh.dropped, { name: file.name }), 6000);
 
     const name = mesh.name || file.name.replace(/\.[^.]+$/, "");
     openSTLImportDialog(mesh, name, this.doc.displayUnit, (hf, modelName, createOutline) => {
@@ -976,18 +958,17 @@ export class ProjectManager {
 
       this.doc.emitChange();
       const outlineExtra = cutout
-        ? ` Its ${outlineCount === 1 ? "cutout outline is" : `${outlineCount} cutout outlines are`} ` +
-          `on the canvas, with a through Profile (outside) toolpath and hold-down tabs ready ` +
-          `to cut the part free.`
+        ? tPlural("project.stlOutlineWithOp", outlineCount)
         : outlineCount > 0
-          ? ` Its ${outlineCount === 1 ? "cutout outline is" : `${outlineCount} cutout outlines are`} ` +
-            `on the canvas too — Profile (outside) with tabs cuts the part free.`
+          ? tPlural("project.stlOutlineOnly", outlineCount)
           : "";
       toast(
-        `“${modelName}” placed at ${hf.widthMM.toFixed(1)}×${hf.heightMM.toFixed(1)}mm, ` +
-          `${zRangeMM.toFixed(2)}mm tall. Add a Relief toolpath with it selected and the ` +
-          `carve depth is filled in for you — rough it with an end mill first, then finish ` +
-          `with a ball-nose (or an end mill, with the steep contours on, for square walls).${outlineExtra}`,
+        t("project.stlPlaced", {
+          name: modelName,
+          w: hf.widthMM.toFixed(1),
+          h: hf.heightMM.toFixed(1),
+          z: zRangeMM.toFixed(2),
+        }) + outlineExtra,
         9000,
       );
     });
@@ -1017,7 +998,7 @@ export class ProjectManager {
       const offset = { x: this.doc.stockRect?.x ?? 0, y: this.doc.stockRect?.y ?? 0 };
       result = importDxf(text, { offset });
     } catch (e) {
-      showError(`Could not import DXF: ${(e as Error).message}`);
+      showError(t("project.dxfFailed", { error: (e as Error).message }));
       return;
     }
 
@@ -1043,10 +1024,7 @@ export class ProjectManager {
     const warnings = result.warnings;
     const raw = result.entities;
     if (raw.length === 0) {
-      showError(
-        "No supported geometry found in the DXF file." +
-          (warnings.length ? `\n\n${warnings.join("\n")}` : ""),
-      );
+      showError(t("project.dxfEmpty") + (warnings.length ? `\n\n${warnings.join("\n")}` : ""));
       return;
     }
 
@@ -1072,13 +1050,12 @@ export class ProjectManager {
     if (diagnostics.length) {
       this.cb.onDiagnostics(diagnostics);
       const repair = await confirmDialog({
-        title: "Repair imported drawing?",
-        message:
-          `Babel found ${summarizeDiagnostics(diagnostics).join(", ")} in this DXF, ` +
-          `highlighted on the canvas.\n\n` +
-          `Repairing welds the gaps and removes duplicate / empty entities so CAM can chain the contours.`,
-        confirmLabel: "Repair",
-        cancelLabel: "Keep as-is",
+        title: t("dialog.repairDxfTitle"),
+        message: t("dialog.repairDxfMessage", {
+          issues: summarizeDiagnostics(diagnostics).join(", "),
+        }),
+        confirmLabel: t("dialog.repairDxfConfirm"),
+        cancelLabel: t("dialog.repairDxfCancel"),
       });
       this.cb.onDiagnostics(null);
       if (repair) {
@@ -1144,7 +1121,7 @@ export class ProjectManager {
     let result = importSvg(text);
     let entities = result.entities;
     if (entities.length === 0) {
-      showError("No supported geometry found in the SVG file.");
+      showError(t("project.svgEmpty"));
       return;
     }
 
@@ -1157,8 +1134,8 @@ export class ProjectManager {
       if (bounds) {
         const choice = await chooseImportScale({
           displayUnit: this.doc.displayUnit,
-          title: "How big is this SVG?",
-          intro: `“${file.name}” has no width or height, so RapidCAM can't tell how big it is.`,
+          title: t("project.svgSizeTitle"),
+          intro: t("project.svgSizeIntro", { name: file.name }),
           bounds,
           options: recommendSvgScale(bounds, this.doc.canvas),
         });
@@ -1207,7 +1184,8 @@ export class ProjectManager {
     // Reports its losses like dxfExport does. Without this the export was
     // silent about dropping points and images — see SvgExportResult.
     toast(
-      `Exported ${this.currentFileName}.svg${warnings.length ? ` · ${warnings[0]}` : ""}`,
+      t("project.exported", { file: `${this.currentFileName}.svg` }) +
+        (warnings.length ? ` · ${warnings[0]}` : ""),
       5000,
     );
   }
@@ -1223,7 +1201,8 @@ export class ProjectManager {
     a.click();
     URL.revokeObjectURL(url);
     toast(
-      `Exported ${this.currentFileName}.dxf${warnings.length ? ` · ${warnings[0]}` : ""}`,
+      t("project.exported", { file: `${this.currentFileName}.dxf` }) +
+        (warnings.length ? ` · ${warnings[0]}` : ""),
       5000,
     );
   }

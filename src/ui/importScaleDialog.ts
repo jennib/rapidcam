@@ -20,6 +20,7 @@
  */
 
 import { fromMM, MM_PER_INCH, type Unit } from "../core/units";
+import { t } from "../i18n";
 import type { Bounds } from "../model/entities";
 import { registerModal } from "./modal";
 
@@ -99,10 +100,10 @@ export function recommendSvgScale(
   bounds: Bounds,
   workArea: { width: number; height: number },
 ): ScaleOption[] {
-  const mm: ScaleOption = { id: "mm", label: "Millimetres (1 unit = 1 mm)", mmPerUnit: 1 };
+  const mm: ScaleOption = { id: "mm", label: t("importScale.mmOneToOne"), mmPerUnit: 1 };
   const px: ScaleOption = {
     id: "px",
-    label: "Pixels (96 dpi, the CSS reading)",
+    label: t("importScale.pixels"),
     mmPerUnit: MM_PER_PX,
   };
   const w = bounds.max.x - bounds.min.x;
@@ -141,7 +142,7 @@ export function chooseImportScale(opts: ImportScalePromptOptions): Promise<Scale
     body.className = "tp-dialog-body";
     const intro = document.createElement("div");
     intro.style.cssText = "font-size:13px;color:var(--text);line-height:1.5";
-    intro.textContent = `${opts.intro} The drawing measures ${fmt(w)} × ${fmt(h)} drawing units.`;
+    intro.textContent = `${opts.intro} ${t("importScale.measures", { w: fmt(w), h: fmt(h) })}`;
     body.appendChild(intro);
 
     let settled = false;
@@ -169,7 +170,7 @@ export function chooseImportScale(opts: ImportScalePromptOptions): Promise<Scale
       title.textContent = opt.label;
       if (i === 0) {
         const tag = document.createElement("span");
-        tag.textContent = "Recommended";
+        tag.textContent = t("importScale.recommended");
         tag.style.cssText = "float:right;font-weight:400;font-size:11px;opacity:0.7";
         title.appendChild(tag);
       }
@@ -177,7 +178,11 @@ export function chooseImportScale(opts: ImportScalePromptOptions): Promise<Scale
       const size = document.createElement("div");
       size.style.cssText = "font-size:12px;opacity:0.75";
       const du = opts.displayUnit ?? "mm";
-      size.textContent = `Imports at ${fmtIn(w * scale, du)} × ${fmtIn(h * scale, du)} ${du}`;
+      size.textContent = t("importScale.importsAt", {
+        w: fmtIn(w * scale, du),
+        h: fmtIn(h * scale, du),
+        unit: du,
+      });
 
       btn.append(title, size);
       btn.addEventListener("click", () => finish(opt));
@@ -190,7 +195,7 @@ export function chooseImportScale(opts: ImportScalePromptOptions): Promise<Scale
     ftr.className = "tp-dialog-footer";
     const cancelBtn = document.createElement("button");
     cancelBtn.className = "btn";
-    cancelBtn.textContent = "Cancel import";
+    cancelBtn.textContent = t("importScale.cancelImport");
     cancelBtn.addEventListener("click", () => finish(null));
     ftr.appendChild(cancelBtn);
     dialog.appendChild(ftr);
@@ -210,12 +215,12 @@ export function chooseImportScale(opts: ImportScalePromptOptions): Promise<Scale
  * the caller and its tests still speak in "mm" / "in".
  */
 export function chooseDxfUnits(opts: DxfUnitsPromptOptions): Promise<DxfUnitChoice | null> {
-  const mm: ScaleOption = { id: "mm", label: "Millimetres", mmPerUnit: 1 };
-  const inch: ScaleOption = { id: "in", label: "Inches", mmPerUnit: MM_PER_INCH };
+  const mm: ScaleOption = { id: "mm", label: t("importScale.millimetres"), mmPerUnit: 1 };
+  const inch: ScaleOption = { id: "in", label: t("importScale.inches"), mmPerUnit: MM_PER_INCH };
   return chooseImportScale({
     displayUnit: opts.displayUnit,
-    title: "What units is this DXF in?",
-    intro: `“${opts.fileName}” doesn't record its units, so RapidCAM can't tell how big it is.`,
+    title: t("importScale.dxfTitle"),
+    intro: t("importScale.dxfIntro", { name: opts.fileName }),
     bounds: opts.bounds,
     options: opts.recommended === "in" ? [inch, mm] : [mm, inch],
   }).then((choice) => (choice ? (choice.id as DxfUnitChoice) : null));

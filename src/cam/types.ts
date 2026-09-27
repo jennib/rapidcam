@@ -1,8 +1,7 @@
-import type { Vec2 } from "../core/vec2";
 import type { Unit } from "../core/units";
+import type { Vec2 } from "../core/vec2";
 import type { EntityId } from "../model/entities";
 import type { DitherMode } from "./dither";
-import { t } from "../i18n";
 
 export type CAMOpType =
   | "profile"
@@ -760,22 +759,6 @@ export const TOOL_TYPE_LABELS: Record<ToolType, string> = {
   drill: "Drill",
   "tapered-ball-nose": "Tapered Ball Nose",
 };
-
-export function getToolTypeLabel(type: ToolType): string {
-  const map: Record<ToolType, string> = {
-    "end-mill": "toolTypes.endMill",
-    "ball-nose": "toolTypes.ballNose",
-    "v-bit": "toolTypes.vBit",
-    drill: "toolTypes.drill",
-    "tapered-ball-nose": "toolTypes.taperedBallNose",
-  };
-  const key = map[type];
-  if (key) {
-    const res = t(key);
-    if (res && res !== key) return res;
-  }
-  return TOOL_TYPE_LABELS[type] ?? type;
-}
 
 /**
  * Resolve an operation's effective tool. If `op.toolId` references a tool in

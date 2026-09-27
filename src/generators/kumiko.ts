@@ -327,12 +327,17 @@ export const kumiko: Generator = {
     // measured at 13.2 mm for a nominal 10 on a 200x160 panel at 40 mm pitch.
     const inset = frame - bar / 2;
     if (inset < 0) {
-      s.note(`Frame width should be at least half the bar width (${s.len(bar / 2)}).`);
+      s.note(`Frame width should be at least half the bar width (${s.len(bar / 2)}).`, {
+        key: "kumikoFrameMin",
+        params: { min: s.len(bar / 2) },
+      });
     }
     const pad = Math.max(0, inset);
     const rect: Rect = { x0: pad, y0: pad, x1: width - pad, y1: height - pad };
     if (rect.x1 - rect.x0 <= bar || rect.y1 - rect.y0 <= bar) {
-      s.note("Frame leaves no room for the lattice — reduce the frame width.");
+      s.note("Frame leaves no room for the lattice — reduce the frame width.", {
+        key: "kumikoFrameNoRoom",
+      });
       return out;
     }
 
@@ -415,6 +420,14 @@ export const kumiko: Generator = {
           `widen the pitch past ` +
           `${s.len(Math.ceil((bar / 2 + MIN_TOOL / (2 * TOOL_FIT)) / pattern.faceInradius))} ` +
           "or thin the bars.",
+        {
+          key: "kumikoBarCloses",
+          params: {
+            bar: s.len(bar),
+            pitch: s.len(pitch),
+            min: s.len(Math.ceil((bar / 2 + MIN_TOOL / (2 * TOOL_FIT)) / pattern.faceInradius)),
+          },
+        },
       );
       return out;
     }
@@ -422,6 +435,10 @@ export const kumiko: Generator = {
       s.note(
         `A ${s.len(pitch)} pitch needs about ${project(pitch)} openings here, past the ` +
           `${MAX_CELLS} this document can hold — widen the pitch or shrink the panel.`,
+        {
+          key: "kumikoTooMany",
+          params: { pitch: s.len(pitch), n: project(pitch), max: MAX_CELLS },
+        },
       );
       return out;
     }
@@ -454,6 +471,10 @@ export const kumiko: Generator = {
           s.note(
             `A ${s.len(pitch)} pitch leaves no whole opening in the ${s.len(region.h)} of ` +
               `lattice this panel has, so it is drawn at ${s.len(p)}.`,
+            {
+              key: "kumikoNoWholeOpening",
+              params: { pitch: s.len(pitch), h: s.len(region.h), used: s.len(p) },
+            },
           );
           run = retry;
           break;
@@ -467,6 +488,14 @@ export const kumiko: Generator = {
           `widen the pitch past ` +
           `${s.len(Math.ceil((bar / 2 + MIN_TOOL / (2 * TOOL_FIT)) / pattern.faceInradius))} ` +
           "or thin the bars.",
+        {
+          key: "kumikoBarCloses",
+          params: {
+            bar: s.len(bar),
+            pitch: s.len(run.pitch),
+            min: s.len(Math.ceil((bar / 2 + MIN_TOOL / (2 * TOOL_FIT)) / pattern.faceInradius)),
+          },
+        },
       );
       return out;
     }
@@ -476,6 +505,7 @@ export const kumiko: Generator = {
       s.note(
         `The frame leaves only ${s.len(region.w)} x ${s.len(region.h)} for the lattice — ` +
           "reduce the frame or bar width, or enlarge the panel.",
+        { key: "kumikoFrameLeaves", params: { w: s.len(region.w), h: s.len(region.h) } },
       );
       return out;
     }
@@ -491,12 +521,22 @@ export const kumiko: Generator = {
       s.note(
         `${scraps} part-opening${scraps === 1 ? "" : "s"} at the border ${scraps === 1 ? "was" : "were"} ` +
           `too narrow for a ⌀${s.len(tool)} cutter and ${scraps === 1 ? "is" : "are"} left solid.`,
+        { key: "kumikoScraps", count: scraps, params: { tool: s.len(tool) } },
       );
     }
     s.note(
       `${cells.length} openings; the tightest is ${s.len(2 * minR)} across. ` +
         `Cut them with a ⌀${s.len(tool)} bit or smaller — ${s.len(cutLength, 0)} of ` +
         "profile at full depth.",
+      {
+        key: "kumikoOpenings",
+        params: {
+          n: cells.length,
+          tightest: s.len(2 * minR),
+          tool: s.len(tool),
+          length: s.len(cutLength, 0),
+        },
+      },
     );
     // The cell cap is a document limit and says nothing about machinability, so
     // the case it misses gets its own note: a fine lattice stays well under
@@ -507,6 +547,7 @@ export const kumiko: Generator = {
       s.note(
         `A ⌀${s.len(tool)} bit over ${s.len(cutLength, 0)} of hardwood breaks easily. ` +
           "Widen the pitch or thin the bars to open the cells up for a bigger cutter.",
+        { key: "kumikoSmallBit", params: { tool: s.len(tool), length: s.len(cutLength, 0) } },
       );
     }
     // Bars converging on a lattice vertex overlap for (bar/2)/sin(θ/2), so the
@@ -519,6 +560,7 @@ export const kumiko: Generator = {
       s.note(
         `Bars meet in ${s.len(hub, 0)} solid hubs at this bar width — ` +
           "thin the bars to open the pattern up.",
+        { key: "kumikoHubs", params: { hub: s.len(hub, 0) } },
       );
     }
 

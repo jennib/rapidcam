@@ -32,7 +32,11 @@ export const boxJoint: Generator = {
 
     const w = width / fingers;
     const c = Math.min(clearance, (w / 2) * 0.9);
-    if (c > 0) s.note(`Clearance adds ~${s.len(c)} of gap per mating face.`);
+    if (c > 0)
+      s.note(`Clearance adds ~${s.len(c)} of gap per mating face.`, {
+        key: "clearanceGap",
+        params: { gap: s.len(c) },
+      });
     // The mate for this panel is another copy of it, flipped over, which reads
     // the comb backwards. An odd count makes that comb a palindrome — reversed
     // it is itself rather than its complement — so a tab meets a tab at each
@@ -45,6 +49,7 @@ export const boxJoint: Generator = {
     if (fingers % 2 === 1) {
       s.note(
         `${fingers} fingers is an odd count, so this panel will not mesh with a flipped copy of itself — a tab meets a tab at each end. Use an even count for a self-mating pair.`,
+        { key: "oddFingers", params: { n: fingers } },
       );
     }
     const top = height;

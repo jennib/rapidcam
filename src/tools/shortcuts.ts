@@ -48,32 +48,32 @@
  * own `create` builds.
  */
 
-import type { Tool } from "./tool";
-
-import { SelectTool } from "./selectTool";
-import { LineTool } from "./lineTool";
-import { RectTool } from "./rectTool";
-import { CircleTool } from "./circleTool";
-import { EllipseTool } from "./ellipseTool";
+import { t } from "../i18n";
 import { ArcTool } from "./arcTool";
-import { SlotTool } from "./slotTool";
-import { PolylineTool } from "./polylineTool";
-import { PolygonTool } from "./polygonTool";
 import { BezierTool } from "./bezierTool";
-import { PenTool } from "./penTool";
-import { SplineTool } from "./splineTool";
-import { PointTool } from "./pointTool";
-import { TextTool } from "./textTool";
-import { DimensionTool } from "./dimensionTool";
-import { MeasureTool } from "./measureTool";
-import { OffsetTool } from "./offsetTool";
-import { FilletTool } from "./filletTool";
 import { ChamferTool } from "./chamferTool";
-import { TrimTool } from "./trimTool";
+import { CircleTool } from "./circleTool";
+import { DimensionTool } from "./dimensionTool";
+import { EllipseTool } from "./ellipseTool";
 import { ExtendTool } from "./extendTool";
+import { FilletTool } from "./filletTool";
+import { LineTool } from "./lineTool";
+import { MeasureTool } from "./measureTool";
 import { MirrorTool } from "./mirrorTool";
+import { OffsetTool } from "./offsetTool";
+import { PenTool } from "./penTool";
+import { PointTool } from "./pointTool";
+import { PolygonTool } from "./polygonTool";
+import { PolylineTool } from "./polylineTool";
+import { RectTool } from "./rectTool";
 import { RotateTool } from "./rotateTool";
 import { ScaleTool } from "./scaleTool";
+import { SelectTool } from "./selectTool";
+import { SlotTool } from "./slotTool";
+import { SplineTool } from "./splineTool";
+import { TextTool } from "./textTool";
+import type { Tool } from "./tool";
+import { TrimTool } from "./trimTool";
 
 /**
  * Which band of the palette a tool sits in. These were three comments in
@@ -361,6 +361,18 @@ export const TOOL_SHORTCUTS: Record<string, string> = Object.fromEntries(
 export const TOOL_HINTS: Record<string, string> = Object.fromEntries(
   Object.entries(TOOLS).map(([id, t]) => [id, t.hint]),
 );
+
+/** Status-bar hint per tool id (localized when available). */
+export function getToolHint(id: string): string {
+  try {
+    const key = `toolHints.${id}` as any;
+    const localized = t(key);
+    if (localized && localized !== key) return localized;
+  } catch {
+    // fallback
+  }
+  return TOOLS[id]?.hint ?? "";
+}
 
 /** Tool ids that offer Type to Draw. */
 export const TYPE_TO_DRAW_TOOLS: readonly string[] = Object.entries(TOOLS)

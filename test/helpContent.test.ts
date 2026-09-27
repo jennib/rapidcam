@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { collectClosedLoops, pointInPolygon } from "../src/cam/loops";
+import { en } from "../src/i18n/locales/en";
 import { interiorPoint, refAtPoint, regionAtPoint, resolveRegion } from "../src/cam/regions";
 import { BUNDLED, loadFromFile } from "../src/core/fontManager";
 import type { Vec2 } from "../src/core/vec2";
@@ -159,6 +160,7 @@ describe("Help Content & Dialog", () => {
       "src/ui/camBar/dialog/sections/cutSection.ts",
       "src/ui/camBar/dialog/sections/reliefRoughSection.ts",
       "src/cam/camTerms.ts",
+      "src/i18n/locales/en.ts",
     ]
       .map((f) => readFileSync(join(root, f), "utf8"))
       .join("\n");
@@ -282,9 +284,17 @@ describe("Help content stays true to the app", () => {
       ),
       "utf8",
     );
+    // The option labels are translated now (i18n), so the dialog source holds a
+    // key, not the words. Follow the words to their key in the ENGLISH
+    // dictionary — the help is English — and require that key to be what an
+    // <option> renders. Same claim as before, one hop further.
+    const words = (claim as RegExpMatchArray)[1];
+    const keys = Object.entries(en.toolpath as Record<string, unknown>)
+      .filter(([, v]) => v === words)
+      .map(([k]) => k);
     expect(
-      src.includes(`>${(claim as RegExpMatchArray)[1]}<`),
-      `help tells the user to pick "${(claim as RegExpMatchArray)[1]}", which is not an option in the dialog`,
+      keys.some((k) => new RegExp(`<option[^>]*>\\$\\{t\\("toolpath\\.${k}"\\)\\}<`).test(src)),
+      `help tells the user to pick "${words}", which is not an option in the dialog`,
     ).toBe(true);
   });
 
@@ -335,9 +345,14 @@ describe("Help content stays true to the app", () => {
       ),
       "utf8",
     );
+    // The link text is translated now: dialogDom renders the `toolpath.showMore`
+    // plural key, so require that it does, and that its ENGLISH text (the help
+    // is English) still says "Show {n} more".
     expect(dom, 'the help names a "Show N more" link the dialog no longer builds').toMatch(
-      /`Show \$\{n\} more/,
+      /tPlural\("toolpath\.showMore"/,
     );
+    const showMore = (en.toolpath as Record<string, unknown>).showMore as Record<string, string>;
+    expect(showMore.other, "the English link no longer says Show N more").toMatch(/^Show \{n\} more/);
   });
 
   /**
