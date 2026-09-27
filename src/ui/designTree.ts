@@ -15,8 +15,6 @@
  */
 
 import { formatAngle, formatLengthWithUnit } from "../core/units";
-import { describeDimension } from "./dimensionLabels";
-import { blockSubtreeEntityIds, childGroupsOf } from "../model/blockTree";
 import { onLocaleChange, t, tPlural } from "../i18n";
 import {
   captureBlockTree,
@@ -25,6 +23,9 @@ import {
   renameBlockDefinition,
   saveBlock,
 } from "../model/blockLibrary";
+import { blockSubtreeEntityIds, childGroupsOf } from "../model/blockTree";
+import { describeDimension } from "./dimensionLabels";
+import { constraintLabel } from "./modelLabels";
 
 export interface TreeDragPayload {
   type: "entity" | "group";
@@ -38,22 +39,18 @@ export function setTreeDragPayload(p: TreeDragPayload | null): void {
 export function getTreeDragPayload(): TreeDragPayload | null {
   return activeTreeDrag;
 }
-import {
-  CONSTRAINT_LABELS,
-  type Constraint,
-  lineRefEntityId,
-  SEGMENT_SEP,
-} from "../model/constraints";
+
+import { type Constraint, lineRefEntityId, SEGMENT_SEP } from "../model/constraints";
 import type { Dimension } from "../model/dimensions";
 import { type CADDocument, ORIGIN_ENTITY_ID, STOCK_ENTITY_ID } from "../model/document";
 import {
   type ArcEntity,
   type CircleEntity,
   type EllipseEntity,
-  type PolyBezierEntity,
   type Entity,
   type LineEntity,
   type PointEntity,
+  type PolyBezierEntity,
   PolylineEntity,
   type RasterImageEntity,
   type RectEntity,
@@ -355,7 +352,7 @@ export class DesignTreePanel {
             const targets =
               ent.selected && this.doc.selected.length > 1 ? this.doc.selected : [ent];
             this.doc.moveEntitiesToLayer(targets, layer.id);
-            toast(`Moved to ${layer.name}`);
+            toast(t("designTree.movedTo", { layer: layer.name }));
           }
         } else if (payload.type === "group") {
           const g = this.doc.groups.find((x) => x.id === payload.id);
@@ -363,7 +360,7 @@ export class DesignTreePanel {
             const memberIds = blockSubtreeEntityIds(this.doc, g);
             this.pushHistory();
             this.doc.moveEntitiesToLayer(memberIds, layer.id);
-            toast(`Moved to ${layer.name}`);
+            toast(t("designTree.movedTo", { layer: layer.name }));
           }
         }
         setTreeDragPayload(null);
@@ -581,7 +578,7 @@ export class DesignTreePanel {
 
     const folder = this.folderNode({
       id: `group:${groupId}`,
-      title: name || (rigid ? "Block" : "Group"),
+      title: name || (rigid ? t("designTree.block") : t("designTree.group")),
       count: ents.length,
       // A rigid block is locked geometry, so it takes the same padlock the
       // lock toggle uses two rows down rather than a second, emoji rendering
@@ -589,9 +586,7 @@ export class DesignTreePanel {
       ...(rigid ? { badgeIcon: STATE_ICONS.lock } : { badge: "▣" }),
       visible: anyVisible,
       locked: allLocked,
-      labelTitle: rigid
-        ? "Click to select the whole block · double-click to rename"
-        : "Click to select the whole feature · double-click to rename",
+      labelTitle: rigid ? t("designTree.selectBlockTip") : t("designTree.selectFeatureTip"),
       editKey: `group:${groupId}`,
       onLabelClick: () => {
         this.doc.clearSelection();
@@ -655,7 +650,7 @@ export class DesignTreePanel {
 
     const label = document.createElement("div");
     label.className = "tree-label-group";
-    label.title = "Click to select · double-click to rename";
+    label.title = t("designTree.selectRenameTip");
 
     const icon = document.createElement("span");
     icon.className = "tree-icon";
@@ -664,16 +659,13 @@ export class DesignTreePanel {
     const dofStatus = this.entityStatusMap?.get(ent.id);
     if (dofStatus === "under-defined") {
       icon.style.color = "var(--accent, #1665c0)";
-      icon.title = "Under-constrained (loose)";
-      icon.setAttribute("title", "Under-constrained (loose)");
+      icon.title = t("designTree.underConstrained");
     } else if (dofStatus === "defined") {
       icon.style.color = "#3fb950";
-      icon.title = "Fully constrained";
-      icon.setAttribute("title", "Fully constrained");
+      icon.title = t("designTree.fullyConstrained");
     } else if (dofStatus === "conflict") {
       icon.style.color = "var(--danger, #f85149)";
-      icon.title = "Over-constrained / conflicting";
-      icon.setAttribute("title", "Over-constrained / conflicting");
+      icon.title = t("designTree.overConstrained");
     }
 
     const text = document.createElement("span");
@@ -687,7 +679,7 @@ export class DesignTreePanel {
       const badge = document.createElement("span");
       badge.className = "tree-construction-badge";
       badge.textContent = "✎";
-      badge.title = "Construction geometry";
+      badge.title = t("designTree.constructionGeometry");
       label.appendChild(badge);
     }
 
@@ -737,7 +729,7 @@ export class DesignTreePanel {
           ent.selected = true;
           this.onHoverEntity(null);
         },
-        ent.locked ? "Locked — unlock it to delete" : undefined,
+        ent.locked ? t("designTree.lockedNoDelete") : undefined,
       ),
     );
 
@@ -758,14 +750,14 @@ export class DesignTreePanel {
       this.doc.layers.length > 1 && def
         ? [
             {
-              label: "Move to Layer",
+              label: t("designTree.moveToLayer"),
               children: this.doc.layers.map((l) => ({
                 label: l.name,
                 colorDot: l.color,
                 onClick: () => {
                   this.pushHistory();
                   this.doc.moveEntitiesToLayer(memberIds, l.id);
-                  toast(`Moved to ${l.name}`);
+                  toast(t("designTree.movedTo", { layer: l.name }));
                 },
               })),
             },
@@ -776,20 +768,25 @@ export class DesignTreePanel {
       ...(def?.rigid || editing
         ? [
             {
-              label: editing ? "Finish Block" : "Edit Block",
+              label: editing ? t("properties.finishBlock") : t("properties.editBlock"),
               onClick: () => this.toggleEditBlock(groupId),
             },
           ]
         : []),
       ...moveToLayerEntry,
       ...(def?.rigid && !editing
-        ? [{ label: "Save Block to Library", onClick: () => void this.saveBlockToLibrary(groupId) }]
+        ? [
+            {
+              label: t("designTree.saveBlockToLibrary"),
+              onClick: () => void this.saveBlockToLibrary(groupId),
+            },
+          ]
         : []),
       ...(def?.definitionId && !editing
-        ? [{ label: "Rename Block", onClick: () => void this.renameBlock(groupId) }]
+        ? [{ label: t("designTree.renameBlock"), onClick: () => void this.renameBlock(groupId) }]
         : []),
       {
-        label: def?.rigid ? "Explode Block" : "Ungroup",
+        label: def?.rigid ? t("properties.explodeBlock") : t("properties.ungroup"),
         onClick: () => this.explodeGroup(groupId),
       },
     ]);
@@ -802,18 +799,18 @@ export class DesignTreePanel {
     const captured = captureBlockTree(this.doc, def);
     const members = captured.entities;
     if (members.length === 0 && captured.children.length === 0) {
-      toast("That block has no members to save");
+      toast(t("designTree.blockEmpty"));
       return;
     }
     const name = await promptDialog({
-      title: "Save Block to Library",
-      label: "Block name",
+      title: t("designTree.saveBlockToLibrary"),
+      label: t("designTree.blockName"),
       initial: def.name || undefined,
-      placeholder: "e.g. Mounting bracket",
+      placeholder: t("designTree.blockNamePlaceholder"),
     });
     if (name === null) return;
     saveBlock(name, members, captured);
-    toast(`Saved "${name.trim() || "Block"}" to the library`);
+    toast(t("designTree.blockSaved", { name: name.trim() || t("designTree.block") }));
   }
 
   /** Rename a linked block's shared definition and every instance group. */
@@ -821,15 +818,15 @@ export class DesignTreePanel {
     const def = this.doc.groups.find((g) => g.id === groupId);
     if (!def?.definitionId) return;
     const name = await promptDialog({
-      title: "Rename Block",
-      label: "Block name",
+      title: t("designTree.renameBlock"),
+      label: t("designTree.blockName"),
       initial: def.name || undefined,
-      confirmLabel: "Rename",
+      confirmLabel: t("designTree.rename"),
     });
     if (name === null) return;
     this.pushHistory();
     renameBlockDefinition(this.doc, def.definitionId, name);
-    toast(`Renamed block to "${name.trim() || "Block"}"`);
+    toast(t("designTree.blockRenamed", { name: name.trim() || t("designTree.block") }));
   }
 
   /** Unfreeze a block for editing, or finish (re-freeze / re-project its definition). */
@@ -861,7 +858,7 @@ export class DesignTreePanel {
       this.doc.layers.length > 1
         ? [
             {
-              label: "Move to Layer",
+              label: t("designTree.moveToLayer"),
               children: this.doc.layers.map((l) => ({
                 label: l.name,
                 colorDot: l.color,
@@ -869,7 +866,7 @@ export class DesignTreePanel {
                 onClick: () => {
                   this.pushHistory();
                   this.doc.moveEntitiesToLayer(targets, l.id);
-                  toast(`Moved to ${l.name}`);
+                  toast(t("designTree.movedTo", { layer: l.name }));
                 },
               })),
             },
@@ -877,17 +874,25 @@ export class DesignTreePanel {
         : [];
 
     this.menu.show(ev.clientX, ev.clientY, [
-      { label: "Make Block", enabled: canMakeBlock, onClick: () => this.onGroup?.() },
+      { label: t("properties.makeBlock"), enabled: canMakeBlock, onClick: () => this.onGroup?.() },
       ...moveToLayerEntry,
       ...(group
         ? group.rigid
           ? [
-              { label: "Remove from Block", onClick: () => this.removeFromBlock(ent.id) },
-              { label: "Explode Block", onClick: () => this.explodeGroup(group.id) },
+              {
+                label: t("designTree.removeFromBlock"),
+                onClick: () => this.removeFromBlock(ent.id),
+              },
+              { label: t("properties.explodeBlock"), onClick: () => this.explodeGroup(group.id) },
             ]
           : editing
-            ? [{ label: "Finish Block", onClick: () => this.toggleEditBlock(group.id) }]
-            : [{ label: "Ungroup", onClick: () => this.explodeGroup(group.id) }]
+            ? [
+                {
+                  label: t("properties.finishBlock"),
+                  onClick: () => this.toggleEditBlock(group.id),
+                },
+              ]
+            : [{ label: t("properties.ungroup"), onClick: () => this.explodeGroup(group.id) }]
         : []),
     ]);
   }
@@ -932,7 +937,9 @@ export class DesignTreePanel {
     // dimensions was the one place they were not their own colour.
     icon.className = "tree-icon tree-dim-glyph";
     icon.textContent = dim.driving ? "⟷" : "⟨⟩";
-    icon.title = dim.driving ? "Driving dimension" : "Reference dimension";
+    icon.title = dim.driving
+      ? t("designTree.drivingDimension")
+      : t("designTree.referenceDimension");
 
     const text = document.createElement("span");
     text.className = "tree-label";
@@ -944,7 +951,7 @@ export class DesignTreePanel {
       const fx = document.createElement("span");
       fx.className = "tree-construction-badge";
       fx.textContent = "ƒx";
-      fx.title = `Driven by a formula: ${dim.expr}`;
+      fx.title = t("designTree.drivenByFormula", { expr: dim.expr });
       label.appendChild(fx);
     }
 
@@ -978,7 +985,7 @@ export class DesignTreePanel {
     row.className = "tree-row tree-item";
     row.classList.toggle("selected", this.doc.selectedConstraintId === con.id);
 
-    const name = CONSTRAINT_LABELS[con.type] ?? con.type;
+    const name = constraintLabel(con.type);
     const subject = constraintSubject(con, this.labels, (id) => this.byId.get(id));
     row.title = subject ? `${name} — ${subject}` : name;
 
@@ -1039,7 +1046,11 @@ export class DesignTreePanel {
    * and a one-click bin on a container is too easy to hit for how much it
    * removes; select the group and press Delete if that is really the intent.
    */
-  private deleteEl(what: string, select: () => void, blockedBy?: string): HTMLElement {
+  private deleteEl(
+    what: "object" | "dimension" | "constraint",
+    select: () => void,
+    blockedBy?: string,
+  ): HTMLElement {
     const el = document.createElement("div");
     el.className = "tree-actions";
     const btn = document.createElement("button");
@@ -1052,7 +1063,7 @@ export class DesignTreePanel {
       btn.disabled = true;
       btn.title = blockedBy;
     } else {
-      btn.title = `Delete this ${what}`;
+      btn.title = t(DELETE_TIP[what]);
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
         select();
@@ -1077,7 +1088,7 @@ export class DesignTreePanel {
       btn.className = "tree-action-btn";
       btn.classList.toggle("off", opts.visible === false);
       btn.innerHTML = opts.visible === false ? STATE_ICONS.eyeOff : STATE_ICONS.eye;
-      btn.title = opts.visible === false ? "Show" : "Hide";
+      btn.title = opts.visible === false ? t("designTree.show") : t("designTree.hide");
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
         opts.onToggleVisible?.();
@@ -1090,7 +1101,7 @@ export class DesignTreePanel {
       btn.className = "tree-action-btn";
       btn.classList.toggle("on", opts.locked === true);
       btn.innerHTML = opts.locked ? STATE_ICONS.lock : STATE_ICONS.unlock;
-      btn.title = opts.locked ? "Unlock" : "Lock (stays selectable, but won't move)";
+      btn.title = opts.locked ? t("designTree.unlockTip") : t("designTree.lockTip");
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
         opts.onToggleLock?.();
@@ -1155,16 +1166,22 @@ export class DesignTreePanel {
 
 /** Short type names for the constraint subjects — "Line 2", not "Line 40.00 mm". */
 const SHORT_TYPE: Record<string, string> = {
-  line: "Line",
-  circle: "Circle",
-  arc: "Arc",
-  rectangle: "Rect",
-  polyline: "Polyline",
-  bezier: "Curve",
-  text: "Text",
-  image: "Image",
-  point: "Point",
+  line: "shortLine",
+  circle: "shortCircle",
+  arc: "shortArc",
+  rectangle: "shortRect",
+  polyline: "shortPolyline",
+  bezier: "shortCurve",
+  text: "shortText",
+  image: "shortImage",
+  point: "shortPoint",
 };
+
+const DELETE_TIP = {
+  object: "designTree.deleteObject",
+  dimension: "designTree.deleteDimension",
+  constraint: "designTree.deleteConstraint",
+} as const;
 
 /**
  * Entity id → a short, *distinguishable* label: the user's custom name when
@@ -1180,18 +1197,19 @@ export function shortLabels(doc: CADDocument): Map<string, string> {
   const counts: Record<string, number> = {};
   for (const e of doc.entities) {
     if (e.id === ORIGIN_ENTITY_ID) continue;
-    const type = SHORT_TYPE[e.type] ?? e.type;
+    const type = SHORT_TYPE[e.type] ? t(`designTree.${SHORT_TYPE[e.type]}`) : e.type;
     counts[type] = (counts[type] ?? 0) + 1;
     out.set(e.id, e.name || `${type} ${counts[type]}`);
   }
   // Both are real constraint targets but neither is in `entities`: the origin is
   // the document's own datum and the stock rectangle is derived geometry.
-  out.set(ORIGIN_ENTITY_ID, "Origin");
-  out.set(STOCK_ENTITY_ID, "Stock");
+  out.set(ORIGIN_ENTITY_ID, t("designTree.origin"));
+  out.set(STOCK_ENTITY_ID, t("designTree.stock"));
   return out;
 }
 
 /** Friendly names for the point-DOF keys entities expose (see entities.ts). */
+// Values are keys of the `pointNames` dictionary section.
 const POINT_NAMES: Record<string, string> = {
   a: "start",
   b: "end",
@@ -1200,17 +1218,17 @@ const POINT_NAMES: Record<string, string> = {
   center: "centre",
   start: "start",
   end: "end",
-  bl: "bottom-left",
-  br: "bottom-right",
-  tr: "top-right",
-  tl: "top-left",
-  mid_b: "bottom edge",
-  mid_r: "right edge",
-  mid_t: "top edge",
-  mid_l: "left edge",
+  bl: "bottomLeft",
+  br: "bottomRight",
+  tr: "topRight",
+  tl: "topLeft",
+  mid_b: "bottomEdge",
+  mid_r: "rightEdge",
+  mid_t: "topEdge",
+  mid_l: "leftEdge",
   p0: "start",
-  p1: "handle 1",
-  p2: "handle 2",
+  p1: "handle1",
+  p2: "handle2",
   p3: "end",
 };
 
@@ -1226,9 +1244,9 @@ const POINT_NAMES: Record<string, string> = {
 export function pointName(e: Entity | undefined, key: string): string | null {
   if (e instanceof PolylineEntity && key.startsWith("v")) {
     const i = e.vertexIds.indexOf(key.slice(1));
-    return i >= 0 ? `vertex ${i + 1}` : null;
+    return i >= 0 ? t("pointNames.vertex", { n: i + 1 }) : null;
   }
-  return POINT_NAMES[key] ?? null;
+  return POINT_NAMES[key] ? t(`pointNames.${POINT_NAMES[key]}`) : null;
 }
 
 /** The polyline edge a segment reference points at, as `edge 2`, else null. */
@@ -1236,7 +1254,7 @@ function segmentName(e: Entity | undefined, ref: string): string | null {
   const sep = ref.indexOf(SEGMENT_SEP);
   if (sep < 0 || !(e instanceof PolylineEntity)) return null;
   const i = e.vertexIds.indexOf(ref.slice(sep + 1));
-  return i >= 0 ? `edge ${i + 1}` : null;
+  return i >= 0 ? t("pointNames.edge", { n: i + 1 }) : null;
 }
 
 /**
@@ -1279,7 +1297,7 @@ export function constraintSubject(
     .map(([label, details]) => {
       if (details.length === 0) return label;
       if (details.length === 1) return `${label} ${details[0]}`;
-      return `${label} (${details.length} points)`;
+      return tPlural("pointNames.points", details.length, { label });
     })
     .join(" · ");
 }
@@ -1338,7 +1356,9 @@ export function describeEntity(e: Entity, unit: "mm" | "in" = "mm"): string {
     }
     case "text": {
       const te = e as TextEntity;
-      return t("describe.text", { text: te.text.length > 18 ? `${te.text.slice(0, 18)}…` : te.text });
+      return t("describe.text", {
+        text: te.text.length > 18 ? `${te.text.slice(0, 18)}…` : te.text,
+      });
     }
     case "image": {
       const im = e as RasterImageEntity;

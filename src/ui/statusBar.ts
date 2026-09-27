@@ -375,7 +375,7 @@ export class StatusBar {
   }
 
   setZoom(scale: number): void {
-    this.zoomEl.innerHTML = `Zoom <b>${zoomPercent(scale)}%</b>`;
+    this.zoomEl.innerHTML = `${t("statusBar.zoom")} <b>${zoomPercent(scale)}%</b>`;
     this.zoomEl.title = t("statusBar.zoomActualSizeTip");
   }
 
