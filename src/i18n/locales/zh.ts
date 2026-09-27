@@ -2548,5 +2548,100 @@ export const zh: TranslationDictionary = {
     "intersection": "交点",
     "pointOnLine": "线上点",
     "nearest": "最近点"
+  },
+  "lintFindings": {
+    "_toolpathNoun": { "other": "刀路" },
+    "_toolpathWillCut": { "other": "将切削" },
+    "rapid-through-stock": {
+      "other": "{count} 次快速移动在毛坯顶面以下发生侧向位移（首次出现在第 {line} 行，Z{z}）。刀具将以快速移动速度铲入材料 — 缺少提刀至安全高度的动作。"
+    },
+    "out-of-bounds": {
+      "other": "{count} 次移动超出毛坯范围（{xMin}…{xMax} × {yMin}…{yMax} mm；首次出现在第 {line} 行，X{x} Y{y}）。请检查刀路是否适配该材料。"
+    },
+    "over-deep": "切削深度超出毛坯底面 {below}mm（进入垫板）— 首次出现在第 {line} 行。若为牺牲板上的通切则无妨；否则请减小深度。",
+    "fast-plunge": {
+      "other": "{count} 次下刀速度为 F{f} — 达到或超过切削进给速度（首次出现在第 {line} 行）。以此速度直线下刀会加重刀尖负荷；请降低下刀速度或改用斜坡/螺旋式下刀。"
+    },
+    "tool-number-collision": {
+      "other": "{count} 个刀具编号被多把不同刀具使用（{clashes}）。程序仅在刀具编号改变时才会暂停，因此将直接从一把刀具切换到下一把而不会停止换刀。请为每把刀具分配唯一的编号。"
+    },
+    "missing-tool-change": "此作业需要手动换刀（第 {line} 行）但没有有效的暂停指令 — 机床不会为换刀停止。请取消 M0 的注释，或确保发送软件会在该处暂停。",
+    "fixture-collision-both": "刀路穿过了工件的夹持部位：{cuts} 次切削移动和 {rapids} 次快速移动经过某个夹具/压板顶面以下（首次出现在第 {line} 行）。切削移动无法抬刀避开 — 它必须在此处切削。请将夹具移出刀路范围，或在另一次装夹中加工该区域。",
+    "fixture-collision-cuts": "刀路穿过了工件的夹持部位：{cuts} 次切削移动经过某个夹具/压板顶面以下（首次出现在第 {line} 行）。切削移动无法抬刀避开 — 它必须在此处切削。请将夹具移出刀路范围，或在另一次装夹中加工该区域。",
+    "fixture-collision-rapids-unknown": "刀路穿过了工件的夹持部位：{rapids} 次快速移动经过某个夹具/压板顶面以下（首次出现在第 {line} 行）。其中一个夹具未设置高度，因此无法得知需要抬高多少才能避开。请在夹具图层上设置高度。",
+    "fixture-collision-rapids-known": "刀路穿过了工件的夹持部位：{rapids} 次快速移动经过某个夹具/压板顶面以下（首次出现在第 {line} 行）。避开它们需要 Z ≥ {needZ}mm。请将安全高度至少提高到该值，或将夹具移出行程路径。该数值仅针对刀具刀尖 — 未考虑刀柄，较粗的夹头或高于刀具伸出长度的夹具仍可能发生碰撞。",
+    "exceeds-machine-travel": "此作业需要 {spans}。无论对刀点在何处，此机床都无法完成该行程。请缩小零件尺寸、拆分作业（拼接输出），或在机床设置中更正工作台尺寸。",
+    "empty-toolpath": {
+      "other": "{count} 条刀路（{names}）没有关联任何几何图形，将不会切削任何内容 — 其绑定的图形可能已被删除。请重新指定几何图形或删除该刀路。"
+    },
+    "spoilboard-mixed-program": {
+      "other": "垫板铣平面走刀（“{name}”）与同一程序中的另外 {count} 条刀路混在一起。铣平面走刀以机床空载、垫板为基准对刀；其余走刀以工件为基准对刀。同一个 Z 零点不可能同时适用于两者 — 请将铣平面走刀单独生成程序。"
+    },
+    "rest-tool-mismatch": {
+      "other": "{count} 条二次精加工（rest）刀路（{names}）指定了一把此作业中没有任何刀路使用的粗加工刀具。如果粗加工换过刀具，此刀路清理的将是一把已不再切削的刀具留下的转角余量 — 请检查直径设置。"
+    },
+    "inlay-through-stock": "镶嵌 {name}：插件板（B 板）被清至型腔深度 + 锯切余量 = {through}mm，超出了此文件设定的 {stock}mm 毛坯厚度 — B 板会被切穿。两块板是独立的实物，文件只能描述其中一块，请使用更厚的 B 板，或减小锯切余量。",
+    "relief-through-stock": "{name}：浮雕深度为 {depth}mm，但毛坯厚度只有 {stock}mm — 最深处会切穿毛坯并进入垫板。请使用更厚的毛坯，或减小雕刻深度以缩小模型比例。",
+    "tab-width-under-tool": "“{name}”：已启用搭桥，但用 ⌀{diameter}mm 刀具切削 {tabWidth}mm 宽的搭桥会使其完全消失 — 刀具会在搭桥两端各切除半个直径的宽度，因此搭桥宽度必须大于刀具直径。最后一刀完成后将没有任何东西固定住零件。此 {standingTab}mm 的搭桥请至少设为 {minTabWidth}mm。",
+    "tabs-on-shallow-cut": "“{name}”：已启用搭桥，但此次切削只切入了 {stock}mm 毛坯中的 {depth}mm，零件从未被切透分离，搭桥也就无物可固定。请将深度设为至少 {stock}mm 以切透，或者如果此走刀本就只需浅切，请关闭搭桥。",
+    "relief-pass-mismatch": "同一图像上的多个浮雕走刀所描述的表面并不一致：{problems}。每次走刀都是从图像本身及其各自的深度推导表面，因此不一致意味着留下的加工余量并非下一把刀具所预期的样子 — 它会遇到一堵高低不平、甚至全深度的材料墙。二次精加工（rest）走刀受影响更大：它通过比较两者来推算前一把刀具留下了什么，不一致只会让它得到错误的结果。请将共用同一图像的每条刀路设置保持一致。",
+    "relief-stepover-gap": {
+      "other": "{count} 条浮雕刀路（{names}）的扫描行距大于刀具直径，导致相邻走刀永远无法相接 — 雕刻结果会在走刀之间留下全高度的未切削材料脊。请根据目标残留高度设置行距，或设为刀具直径的 {fraction}%。"
+    },
+    "relief-engagement": "{problems} — 该刀具只能按其自身半径的深度切削。请减小精加工的下刀深度，或增加一道使用更小粗加工刀具的二次精加工（rest）走刀，以清除粗加工无法到达的材料。",
+    "hidden-geometry": {
+      "other": "{count} 个隐藏对象被指定给了{toolpathWord} {names}，但并未被切削 — 隐藏的几何图形不会出现在程序中。请在设计树中将其显示以便切削，或将其从刀路中移除以消除此提示。"
+    },
+    "machined-fixture": {
+      "other": "{names} {toolpathWillCut} {count} 个夹持用图形 — 刀具将被送入夹具内部。请将其从刀路中移除，或将其移出夹具图层（如果它确实是此作业的一部分）。"
+    },
+    "start-depth-unsupported-laser": "“{name}” 设置了 {depth} 的起始深度，但激光没有 Z 轴 — 该设置会被忽略，切割将从表面开始。请清空该字段，或更改刀路类型。",
+    "start-depth-unsupported-relief": "“{name}” 设置了 {depth} 的起始深度，但 3D 浮雕将深度理解为高度范围而非底面 — 该设置会被忽略，雕刻将从表面开始。请清空该字段，或更改刀路类型。",
+    "start-depth-unsupported-optype": "“{name}” 设置了 {depth} 的起始深度，但 {opType} 类型的刀路不使用该设置 — 该设置会被忽略，切削将从表面开始。请清空该字段，或更改刀路类型。",
+    "start-depth-past-depth": "“{name}” 从 {start} 开始切削，到 {depth} 结束，两者之间没有可切削的材料。起始深度必须比终止深度更浅；两者都是从毛坯顶面向下测量的。",
+    "start-depth-solid-below": "“{name}” 从 {start} 深度开始切削，但其下方在 {floor} 以上仍是实心材料 — 刀具会以下刀速度直接扎入未清除的材料中这么深。请先添加清除该区域的操作，或改为从表面开始切削。",
+    "start-depth-solid-surface": "“{name}” 从 {start} 深度开始切削，但其下方从表面起就仍是实心材料 — 刀具会以下刀速度直接扎入未清除的材料中这么深。请先添加清除该区域的操作，或改为从表面开始切削。",
+    "air-cut-whole-named": "“{name}” 不会切削任何材料：它从 {start} 运行到 {depth}，但{by}已经将此区域清除到 {floor}。整个操作过程中刀具都在空切。请将其起始深度设为 {floor} 以切入该底面。",
+    "air-cut-whole-unnamed": "“{name}” 不会切削任何材料：它从 {start} 运行到 {depth}，但之前的某个操作已经将此区域清除到 {floor}。整个操作过程中刀具都在空切。请将其起始深度设为 {floor} 以切入该底面。",
+    "air-cut-partial-named": "“{name}” 从 {start} 开始，但{by}已经将此区域清除到 {floor} — 前 {wasted} 都是空切。请将其起始深度设为 {floor}。",
+    "air-cut-partial-unnamed": "“{name}” 从 {start} 开始，但之前的某个操作已经将此区域清除到 {floor} — 前 {wasted} 都是空切。请将其起始深度设为 {floor}。",
+    "profile-collision": "{problems}。外部轮廓切削是在零件旁边下刀，因此会在所画线条之外多切除整整一个刀具直径的材料 — 相邻的几何图形会被切掉，而程序照常生成、预览也显示正常。请按上方给出的间隙调整几何图形间距、将零件分开在不同装夹中切削，或改用更小的刀具进行轮廓切削。",
+    "pocket-needs-flat-tool": {
+      "other": "{count} 条区域清除刀路（{names}）使用了非平底刀具。行距是按上方的整个刀具直径设置的，但 V 型刀或球头刀只有在最宽处才达到该直径 — 较浅的走刀行距将无法重叠，导致底面出现凸脊。请改用平底立铣刀，或将直径设置为该深度下刀具实际的切削宽度。"
+    },
+    "cut-free-before-finish-tabbed": "“{later}” 在 “{freeing}” 已将此零件切出轮廓之后运行，因此它加工的是一个仅靠搭桥固定的零件 — 该零件可能发生挠曲、颤动，或使搭桥断裂。切割外轮廓应是最后一步 — 请将此操作移到处理内部特征的操作之后。",
+    "cut-free-before-finish-free": "“{later}” 在 “{freeing}” 已将此零件完全切离之后运行，因此它加工的是一个已无任何固定的零件：该零件可能旋转、翘起，或掉入台面缝隙。切割外轮廓应是最后一步 — 请将此操作移到处理内部特征的操作之后。",
+    "corner-tighter-than-tool-inverted": {
+      "other": "“{name}”：{count} 个图形存在 R{smallest} mm 的内凹转角，⌀{diameter} mm 的刀具无法切出该转角 — 实际会留下 R{toolR} mm 的圆角，零件形状将不正确。请使用 ⌀{maxTool} mm 或更小的刀具，或将转角改大。"
+    },
+    "corner-tighter-than-tool-round": {
+      "other": "“{name}”：{count} 个图形存在 R{smallest} mm 的转角，⌀{diameter} mm 的刀具无法切出该转角 — 实际会留下 R{toolR} mm 的圆角，零件形状将不正确。请使用 ⌀{maxTool} mm 或更小的刀具，或将转角改大。"
+    },
+    "unreachable-features-dead": "“{name}”：其几何图形没有任何部分能被 ⌀{diameter} mm 的刀具触及 — 该刀路将为空。",
+    "unreachable-features-hairline": {
+      "other": "“{name}”：{count} 处特征区域属于“极限贴合” — 刀具理论上能放入，但间隙过小，无法进行清根移动。请改用钻头、更小的刀具，或放大该特征。"
+    },
+    "unreachable-features-narrow": {
+      "other": "“{name}”：{count} 处特征区域（约 {area} mm² 总面积）比 ⌀{diameter} mm 的刀具能达到的宽度更窄，将无法被切削{extra} — 请改用更小的刀具或放大特征。"
+    },
+    "unreachable-features-fallback": "“{name}”：此刀路存在可达性问题{extra} — 请改用更小的刀具或放大特征。",
+    "laser-zero-feed": "刀路 “{name}” 的进给速度为零或负值（{feedrate} mm/min）。",
+    "laser-zero-power": "刀路 “{name}” 的激光功率被设置为 0%。",
+    "laser-empty-op": "刀路 “{name}” 不包含任何可加工的几何图形。",
+    "laser-bed-overtravel": "刀路 “{name}” 超出了已配置的机床工作台范围（{width}×{height} mm）。",
+    "_items": {
+      "relief-pass-mismatch-rough-rough-depth": "“{a}” 粗加工到 {ad}mm，但“{b}” 对同一图像粗加工到 {bd}mm",
+      "relief-pass-mismatch-rough-rough-invert": "“{a}” 与“{b}” 的反相设置不一致，导致一个雕刻图像本身，另一个雕刻其负片",
+      "relief-pass-mismatch-rough-finish-depth": "“{rough}” 粗加工到 {rd}mm，但“{finish}” 精加工到 {fd}mm",
+      "relief-pass-mismatch-rough-finish-invert": "“{rough}” 与“{finish}” 的反相设置不一致，导致一个雕刻图像本身，另一个雕刻其负片",
+      "relief-engagement-item": "“{name}” 使用 ⌀{diameter}mm 的{toolType}时轴向切入深度达 {bite}mm",
+      "profile-collision-item": "“{name}”（⌀{diameter}mm，{side}）扫过 {names}，该轮廓需要 {reach}mm 间隙，但只有 {gap}mm",
+      "unreachable-dead-count": {
+        "other": "{count} 处边界完全无法到达"
+      },
+      "unreachable-hairline-count": {
+        "other": "{count} 处极限贴合"
+      }
+    }
   }
 };

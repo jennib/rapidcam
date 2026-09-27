@@ -2603,6 +2603,118 @@ export const en = {
     "intersection": "intersection",
     "pointOnLine": "point on line",
     "nearest": "nearest"
+  },
+  "lintFindings": {
+    "_toolpathNoun": { "one": "toolpath", "other": "toolpaths" },
+    "_toolpathWillCut": { "one": "will cut", "other": "will cut" },
+    "rapid-through-stock": {
+      "one": "{count} rapid move travels sideways below the stock top (first at line {line}, Z{z}). The tool would plough through material at rapid speed — a retract to safe Z is missing.",
+      "other": "{count} rapid moves travel sideways below the stock top (first at line {line}, Z{z}). The tool would plough through material at rapid speed — a retract to safe Z is missing."
+    },
+    "out-of-bounds": {
+      "one": "{count} move travels outside the stock ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}, X{x} Y{y}). Check the toolpath fits the material.",
+      "other": "{count} moves travel outside the stock ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}, X{x} Y{y}). Check the toolpath fits the material."
+    },
+    "over-deep": "Cuts reach {below}mm below the stock bottom (into the spoilboard) — first at line {line}. Fine for a through-cut on a sacrificial board; otherwise reduce the depth.",
+    "fast-plunge": {
+      "one": "{count} plunge descends at F{f} — at or above the cutting feed (first at line {line}). Plunging straight down this fast loads the tool tip; lower the plunge rate or add a ramp/helix entry.",
+      "other": "{count} plunges descend at F{f} — at or above the cutting feed (first at line {line}). Plunging straight down this fast loads the tool tip; lower the plunge rate or add a ramp/helix entry."
+    },
+    "tool-number-collision": {
+      "one": "{count} tool number is used by more than one cutter ({clashes}). The program only pauses where the tool NUMBER changes, so it will run straight from one cutter into the next without stopping for the swap. Give each cutter its own number.",
+      "other": "{count} tool numbers are used by more than one cutter ({clashes}). The program only pauses where the tool NUMBER changes, so it will run straight from one cutter into the next without stopping for the swap. Give each cutter its own number."
+    },
+    "missing-tool-change": "The job needs a manual tool change (line {line}) but has no active pause — the machine won't stop for the swap. Uncomment the M0, or your sender must pause on it.",
+    "fixture-collision-both": "The toolpath crosses the workholding: {cuts} cutting moves and {rapids} rapids pass over a fixture/clamp below its top (first at line {line}). A cutting move cannot be lifted clear — it has to cut there. Move the clamp off the toolpath, or cut that region in a second setup.",
+    "fixture-collision-cuts": "The toolpath crosses the workholding: {cuts} cutting moves pass over a fixture/clamp below its top (first at line {line}). A cutting move cannot be lifted clear — it has to cut there. Move the clamp off the toolpath, or cut that region in a second setup.",
+    "fixture-collision-rapids-unknown": "The toolpath crosses the workholding: {rapids} rapids pass over a fixture/clamp below its top (first at line {line}). One of these clamps has no height set, so there is no way to know what would clear it. Set a height on the fixture layer.",
+    "fixture-collision-rapids-known": "The toolpath crosses the workholding: {rapids} rapids pass over a fixture/clamp below its top (first at line {line}). Clearing them needs Z ≥ {needZ}mm. Raise safe Z to at least that, or move the clamp off the travel path. That figure is for the tool TIP — the holder is not modelled, so a wide collet, or a clamp taller than the tool's stickout, can still touch.",
+    "exceeds-machine-travel": "This job needs {spans}. It cannot run on this machine wherever you zero it. Shrink the part, split the job (Tile), or correct the bed size in Machine Settings.",
+    "empty-toolpath": {
+      "one": "{count} toolpath ({names}) has no geometry and will cut nothing — the shape it was bound to may have been deleted. Reassign geometry or remove the toolpath.",
+      "other": "{count} toolpaths ({names}) have no geometry and will cut nothing — the shape it was bound to may have been deleted. Reassign geometry or remove the toolpath."
+    },
+    "spoilboard-mixed-program": {
+      "one": "A spoilboard surfacing pass (\"{name}\") is in the same program as {count} other toolpath. Surfacing is zeroed on the spoilboard with the machine empty; the rest are zeroed on the workpiece. One Z zero cannot be right for both — post the surfacing pass on its own.",
+      "other": "A spoilboard surfacing pass (\"{name}\") is in the same program as {count} other toolpaths. Surfacing is zeroed on the spoilboard with the machine empty; the rest are zeroed on the workpiece. One Z zero cannot be right for both — post the surfacing pass on its own."
+    },
+    "rest-tool-mismatch": {
+      "one": "{count} rest-machining toolpath ({names}) names a roughing tool that no toolpath in this job uses. If the roughing pass changed tool, this one is clearing the corners of a cutter that isn't cutting — check the diameter.",
+      "other": "{count} rest-machining toolpaths ({names}) name a roughing tool that no toolpath in this job uses. If the roughing pass changed tool, this one is clearing the corners of a cutter that isn't cutting — check the diameter."
+    },
+    "inlay-through-stock": "Inlay {name}: the PLUG board (board B) is cleared to pocket depth + saw allowance = {through}mm, which exceeds this file's {stock}mm stock — board B is cut through. The two boards are separate pieces and the file only describes one, so use a thicker board B, or reduce the saw allowance.",
+    "relief-through-stock": "{name}: the relief is {depth}mm deep but the stock is only {stock}mm — the deepest parts cut through the blank and into the spoilboard. Use thicker stock, or reduce the carve depth to scale the model down.",
+    "tab-width-under-tool": "\"{name}\": tabs are on, but a {tabWidth}mm tab cut with a ⌀{diameter}mm tool leaves nothing standing — the cutter takes half its diameter off each end, so the tab has to be WIDER than the tool. Nothing will hold the part on the last pass. Use at least {minTabWidth}mm for a {standingTab}mm tab.",
+    "tabs-on-shallow-cut": "\"{name}\": tabs are on, but the cut only reaches {depth}mm into {stock}mm stock, so the part is never cut free and the tabs hold nothing. Set the depth to at least {stock}mm to cut through, or turn the tabs off if this pass is meant to be shallow.",
+    "relief-pass-mismatch": "Relief passes on the same image do not describe the same surface: {problems}. Each pass derives its field from the image and its OWN depth, so a mismatch means the allowance left behind is not the one the next tool expects — it meets an uneven, possibly full-depth wall of material instead. A rest pass is worse off still: it works out what the earlier tool left by comparing the two, so a mismatch simply gives it the wrong answer. Match the settings on every toolpath sharing the image.",
+    "relief-stepover-gap": {
+      "one": "{count} relief toolpath ({names}) spaces the scan rows wider than the cutter, so adjacent passes never touch — the carve comes out as ridges of uncut stock at full height between them. Set the stepover from a target cusp height, or to {fraction}% of the bit diameter.",
+      "other": "{count} relief toolpaths ({names}) space the scan rows wider than the cutter, so adjacent passes never touch — the carve comes out as ridges of uncut stock at full height between them. Set the stepover from a target cusp height, or to {fraction}% of the bit diameter."
+    },
+    "relief-engagement": "{problems} — the bit can only cut its own radius deep. Reduce the finish stepdown, or add a rest pass with a smaller roughing tool to clear the stock the roughing pass could not reach.",
+    "hidden-geometry": {
+      "one": "{count} hidden object is assigned to {toolpathWord} {names} and was NOT cut — hidden geometry is left out of the program. Show it in the Design Tree to cut it, or remove it from the toolpath to silence this.",
+      "other": "{count} hidden objects are assigned to {toolpathWord} {names} and were NOT cut — hidden geometry is left out of the program. Show them in the Design Tree to cut them, or remove them from the toolpath to silence this."
+    },
+    "machined-fixture": {
+      "one": "{names} {toolpathWillCut} {count} workholding shape — the tool is being sent into a clamp. Remove it from the toolpath, or move it off the workholding layer if it is really part of the job.",
+      "other": "{names} {toolpathWillCut} {count} workholding shapes — the tool is being sent into a clamp. Remove them from the toolpath, or move them off the workholding layer if they are really part of the job."
+    },
+    "start-depth-unsupported-laser": "\"{name}\" has a start depth of {depth}, but a laser has no Z axis — it is ignored and the cut begins at the surface. Clear the field, or change the toolpath type.",
+    "start-depth-unsupported-relief": "\"{name}\" has a start depth of {depth}, but a 3-D relief reads its depth as a height range, not a floor — it is ignored and the cut begins at the surface. Clear the field, or change the toolpath type.",
+    "start-depth-unsupported-optype": "\"{name}\" has a start depth of {depth}, but a {opType} toolpath does not use one — it is ignored and the cut begins at the surface. Clear the field, or change the toolpath type.",
+    "start-depth-past-depth": "\"{name}\" starts at {start} and ends at {depth}, so there is nothing between them to cut. The start depth must be shallower than the depth; both are measured down from the top of the stock.",
+    "start-depth-solid-below": "\"{name}\" starts {start} down, but the stock under it is still solid below {floor} — the tool plunges that far into uncut material at its plunge rate. Add the operation that clears it first, or start the cut at the surface.",
+    "start-depth-solid-surface": "\"{name}\" starts {start} down, but the stock under it is still solid from the surface — the tool plunges that far into uncut material at its plunge rate. Add the operation that clears it first, or start the cut at the surface.",
+    "air-cut-whole-named": "\"{name}\" cuts nothing: it runs from {start} to {depth}, but {by} has already cleared this area to {floor}. The tool passes through empty air for the whole operation. Set its start depth to {floor} to cut into that floor.",
+    "air-cut-whole-unnamed": "\"{name}\" cuts nothing: it runs from {start} to {depth}, but an earlier operation has already cleared this area to {floor}. The tool passes through empty air for the whole operation. Set its start depth to {floor} to cut into that floor.",
+    "air-cut-partial-named": "\"{name}\" starts at {start}, but {by} has already cleared this area to {floor} — its first {wasted} cuts air. Set its start depth to {floor}.",
+    "air-cut-partial-unnamed": "\"{name}\" starts at {start}, but an earlier operation has already cleared this area to {floor} — its first {wasted} cuts air. Set its start depth to {floor}.",
+    "profile-collision": "{problems}. An outside profile cuts BESIDE the part, so it removes material a full tool diameter past the line you drew — the neighbouring geometry is machined away while the program posts clean and the preview looks right. Space the geometry to the clearance named above, cut the parts in separate setups, or profile with a smaller tool.",
+    "pocket-needs-flat-tool": {
+      "one": "{count} area-clearing toolpath ({names}) is loaded with a tool that is not flat-bottomed. The rows are spaced for the full diameter above, but a V-bit or ball-nose is only that wide at its widest point — shallower passes will not overlap, leaving ridges on the floor. Use an end mill, or set the diameter to the width the bit actually cuts at this depth.",
+      "other": "{count} area-clearing toolpaths ({names}) are loaded with a tool that is not flat-bottomed. The rows are spaced for the full diameter above, but a V-bit or ball-nose is only that wide at its widest point — shallower passes will not overlap, leaving ridges on the floor. Use an end mill, or set the diameter to the width the bit actually cuts at this depth."
+    },
+    "cut-free-before-finish-tabbed": "\"{later}\" runs after \"{freeing}\" has cut this part out, so it machines a part held only by its tabs — it can flex, chatter, or snap a tab loose. Cutting the outline is the last step — move it after the operations that work inside it.",
+    "cut-free-before-finish-free": "\"{later}\" runs after \"{freeing}\" has already cut this part free, so it machines a part nothing is holding: it can spin, lift, or drop through the bed. Cutting the outline is the last step — move it after the operations that work inside it.",
+    "corner-tighter-than-tool-inverted": {
+      "one": "\"{name}\": a shape has an inverted corner of R{smallest} mm, which a ⌀{diameter} mm tool cannot cut — it will leave R{toolR} mm there and the part will be the wrong shape. Use a tool of ⌀{maxTool} mm or smaller, or open the corner out.",
+      "other": "\"{name}\": {count} shapes have inverted corners of R{smallest} mm, which a ⌀{diameter} mm tool cannot cut — it will leave R{toolR} mm there and the part will be the wrong shape. Use a tool of ⌀{maxTool} mm or smaller, or open the corner out."
+    },
+    "corner-tighter-than-tool-round": {
+      "one": "\"{name}\": a shape has a corner of R{smallest} mm, which a ⌀{diameter} mm tool cannot cut — it will leave R{toolR} mm there and the part will be the wrong shape. Use a tool of ⌀{maxTool} mm or smaller, or open the corner out.",
+      "other": "\"{name}\": {count} shapes have corners of R{smallest} mm, which a ⌀{diameter} mm tool cannot cut — it will leave R{toolR} mm there and the part will be the wrong shape. Use a tool of ⌀{maxTool} mm or smaller, or open the corner out."
+    },
+    "unreachable-features-dead": "\"{name}\": no part of its geometry is reachable by the ⌀{diameter} mm tool — the toolpath will be empty.",
+    "unreachable-features-hairline": {
+      "one": "\"{name}\": {count} feature region is a 'hairline' fit — the tool technically fits, but the clearance is too tight for clearing motion. Use a drill, a smaller tool, or enlarge the feature.",
+      "other": "\"{name}\": {count} feature regions are 'hairline' fits — the tool technically fits, but the clearance is too tight for clearing motion. Use a drill, a smaller tool, or enlarge the feature."
+    },
+    "unreachable-features-narrow": {
+      "one": "\"{name}\": {count} feature region (≈{area} mm² total) is narrower than the ⌀{diameter} mm tool can reach and will be left uncut{extra} — use a smaller tool or widen the features.",
+      "other": "\"{name}\": {count} feature regions (≈{area} mm² total) are narrower than the ⌀{diameter} mm tool can reach and will be left uncut{extra} — use a smaller tool or widen the features."
+    },
+    "unreachable-features-fallback": "\"{name}\": toolpath has reachability issues{extra} — use a smaller tool or widen the features.",
+    "laser-zero-feed": "Toolpath \"{name}\" has zero or negative feedrate ({feedrate} mm/min).",
+    "laser-zero-power": "Toolpath \"{name}\" has 0% laser power set.",
+    "laser-empty-op": "Toolpath \"{name}\" contains no machinable geometry.",
+    "laser-bed-overtravel": "Toolpath \"{name}\" extends beyond the configured machine bed ({width}×{height} mm).",
+    "_items": {
+      "relief-pass-mismatch-rough-rough-depth": "\"{a}\" roughs to {ad}mm but \"{b}\" roughs the same image to {bd}mm",
+      "relief-pass-mismatch-rough-rough-invert": "\"{a}\" and \"{b}\" disagree about Invert, so they rough the image and its negative",
+      "relief-pass-mismatch-rough-finish-depth": "\"{rough}\" roughs to {rd}mm but \"{finish}\" finishes at {fd}mm",
+      "relief-pass-mismatch-rough-finish-invert": "\"{rough}\" and \"{finish}\" disagree about Invert, so they carve the image and its negative",
+      "relief-engagement-item": "\"{name}\" takes up to {bite}mm of axial engagement with a ⌀{diameter}mm {toolType}",
+      "profile-collision-item": "\"{name}\" (⌀{diameter}mm, {side}) sweeps through {names}, which needs {reach}mm of clearance from that outline and has {gap}mm",
+      "unreachable-dead-count": {
+        "one": "{count} boundary entirely unreachable",
+        "other": "{count} boundaries entirely unreachable"
+      },
+      "unreachable-hairline-count": {
+        "one": "{count} hairline fit",
+        "other": "{count} hairline fits"
+      }
+    }
   }
 } as const;
 

@@ -14,6 +14,7 @@ import { estimateGCodeTime, formatDuration } from "../cam/timeEstimate";
 import type { LintFinding } from "../cam/lint";
 import { setEstimateLabel } from "./camBar/opEstimateManager";
 import { t, tPlural } from "../i18n";
+import { lintMessage } from "./lintMessages";
 
 export interface ExportPreviewOptions {
   /** The full posted program (optional if pre-computed segments are provided). */
@@ -253,7 +254,7 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
       for (const f of opts.findings) {
         const row = document.createElement("div");
         row.style.cssText = `font-size:12px;line-height:1.4;color:${f.severity === "error" ? "#ff6b6b" : "var(--warn)"};`;
-        row.textContent = `${f.severity === "error" ? t("preflight.error") : t("preflight.warning")} · ${f.message}`;
+        row.textContent = `${f.severity === "error" ? t("preflight.error") : t("preflight.warning")} · ${lintMessage(f)}`;
         box.appendChild(row);
       }
       body.appendChild(box);

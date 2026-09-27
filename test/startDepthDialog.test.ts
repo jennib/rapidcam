@@ -11,7 +11,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import type { CAMOperation } from "../src/cam/types";
 import { CADDocument } from "../src/model/document";
-import { RectEntity } from "../src/model/entities";
+import { LineEntity, RectEntity } from "../src/model/entities";
 import { mountCamBar } from "./support/camBar";
 
 function openDialog(doc: CADDocument): HTMLElement {
@@ -180,5 +180,33 @@ describe("the pocket floor affordance", () => {
     const dialog = openDialog(doc);
     apply(dialog);
     expect(doc.operations.at(-1)!.startDepth).toBeUndefined();
+  });
+
+  test("does not falsely confirm a floor when the footprint straddles the pocket edge", () => {
+    // A found in the wild: a coaster's engrave artwork mostly sat on a pocket
+    // floor but a couple of shapes reached past the pocket's rim onto stock
+    // the pocket never touched. The rasterized "untouched stock" reading for
+    // that sliver isn't always an exact 0 — it round-trips through a
+    // Float32Array, so it can land a hair below zero (a real .rcam of this
+    // shape measured −7.6e-7mm) — and a stockThickness that doesn't convert
+    // cleanly (0.75in, as here) is what produces that residual.
+    const doc = new CADDocument({ width: 100, height: 100 });
+    doc.stockThickness = 19.05;
+    const floor = doc.add(new RectEntity({ x: 10, y: 10 }, { x: 50, y: 90 }));
+    // Straddles the pocket's right edge (x=50): half this line's swept path
+    // sits on the −3 floor, half on stock the pocket never reached.
+    const inner = doc.add(new LineEntity({ x: 40, y: 50 }, { x: 60, y: 50 }));
+    for (const e of doc.entities) e.selected = e.id === inner.id;
+    doc.operations.push(op({ id: "p", name: "Pocket 1", entityIds: [floor.id], depth: -3 }));
+
+    const dialog = openDialog(doc);
+    selectType(dialog, "engrave");
+    const btn = floorBtn(dialog);
+    // Half on the −3 floor and half on stock the pocket never reached means
+    // there is no single depth this op can safely start at. The affordance
+    // must stay silent rather than round the near-zero reading down to a
+    // no-op 0 and claim, via the hint, that it succeeded.
+    expect(btn && shown(btn)).toBeFalsy();
+    expect(hintText(dialog)).toBe("");
   });
 });

@@ -58,6 +58,7 @@ export function lintLaserJob(
         code: "laser-zero-feed",
         severity: "error",
         message: `Toolpath "${op.name}" has zero or negative feedrate (${op.feedrate} mm/min).`,
+        params: { name: op.name, feedrate: op.feedrate },
         opId: op.id,
       });
     }
@@ -68,6 +69,7 @@ export function lintLaserJob(
         code: "laser-zero-power",
         severity: "warning",
         message: `Toolpath "${op.name}" has 0% laser power set.`,
+        params: { name: op.name },
         opId: op.id,
       });
     }
@@ -79,6 +81,7 @@ export function lintLaserJob(
         code: "laser-empty-op",
         severity: "warning",
         message: `Toolpath "${op.name}" contains no machinable geometry.`,
+        params: { name: op.name },
         opId: op.id,
       });
     }
@@ -104,6 +107,7 @@ export function lintLaserJob(
           code: "laser-bed-overtravel",
           severity: "error",
           message: `Toolpath "${op.name}" extends beyond the configured machine bed (${bed.width}×${bed.height} mm).`,
+          params: { name: op.name, width: bed.width, height: bed.height },
           opId: op.id,
         });
       }

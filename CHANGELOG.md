@@ -11,6 +11,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [2.1.0] — 2026-09-27
+
+RapidCAM in French and Simplified Chinese; fixes for connecting to a machine; a
+tidier start screen; the tool strip in Firefox; a way to the desktop app from
+the web; an update notice in the desktop app; and the first release built for
+the Microsoft Store. (2.0.1 was never released; its changes are here.)
+
 ### Added
 
 - **Perforated laser cuts.** A `perforate` setting on a laser cut toolpath
