@@ -2,6 +2,8 @@ import { test, expect } from "vitest";
 import {
   resolveTabCount,
   computeTabRegions,
+  splitPathForTabs,
+  pathLengths,
   standingTabWidth,
   tabWidthFor,
   DEFAULT_STANDING_TAB,
@@ -83,6 +85,43 @@ test("a profile with spacing tabs emits tab segments through the G-code", () => 
   // 400mm / 50mm ≈ 8 tabs were placed.
   expect(g).toMatch(/G1 Z-1\b/);
   expect((g.match(/G1 Z-1\b/g) || []).length).toBeGreaterThanOrEqual(8);
+});
+
+test("splitPathForTabs: overlapping regions read as one tab, not alternating false cuts", () => {
+  // 16 tabs of 20.32mm on a 50.8mm-radius circle — a real user file. Spacing
+  // between tab centres (~19.95mm) is narrower than the tab width, so every
+  // neighbouring pair overlaps by ~0.37mm. A region boundary there is just a
+  // knee the path needs, not a reliable in/out toggle: trusting it used to carve
+  // 16 microscopic ~0.3mm full-depth notches into what should read as one
+  // continuous tab, which looked like "no tabs" on the part.
+  const n = 720;
+  const r = 50.8;
+  const verts = Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    return { x: r * Math.cos(a), y: r * Math.sin(a) };
+  });
+  const cum = pathLengths(verts);
+  const total = cum[cum.length - 1];
+  const regions = computeTabRegions(total, 16, 20.32);
+  const segs = splitPathForTabs(verts, cum, regions);
+  expect(segs.some((s) => !s.isTab)).toBe(false);
+});
+
+test("splitPathForTabs: a real gap between non-overlapping regions still cuts clean", () => {
+  const n = 360;
+  const r = 50;
+  const verts = Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    return { x: r * Math.cos(a), y: r * Math.sin(a) };
+  });
+  const cum = pathLengths(verts);
+  const total = cum[cum.length - 1]; // ~314.16
+  const regions = computeTabRegions(total, 4, 10); // narrow tabs, plenty of room between them
+  const segs = splitPathForTabs(verts, cum, regions);
+  const cutLen = segs
+    .filter((s) => !s.isTab)
+    .reduce((a, s) => a + Math.hypot(s.p1.x - s.p0.x, s.p1.y - s.p0.y), 0);
+  expect(cutLen).toBeGreaterThan(total - 4 * 10 - 5); // ~total minus the 4 tabs, well clear of zero
 });
 
 test("standingTabWidth: the cutter takes its whole diameter out of the span", () => {

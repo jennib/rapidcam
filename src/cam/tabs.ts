@@ -87,22 +87,26 @@ export function splitPathForTabs(
     if (edgeLen < 1e-9) continue;
 
     // Collect all region boundary crossings within this edge (exclusive endpoints).
-    const boundaries: { s: number; entering: boolean }[] = [];
+    // A wide or closely-spaced set of tabs can OVERLAP (tabWidth * count doesn't
+    // fit the perimeter), so a boundary here is just "a knee the path needs" —
+    // not a reliable in/out toggle. One region ending while a second already
+    // covers the same span must not read as leaving the tab.
+    const boundaries: number[] = [];
     for (const r of regions) {
-      if (r.sStart > s0 && r.sStart < s1) boundaries.push({ s: r.sStart, entering: true });
-      if (r.sEnd > s0 && r.sEnd < s1) boundaries.push({ s: r.sEnd, entering: false });
+      if (r.sStart > s0 && r.sStart < s1) boundaries.push(r.sStart);
+      if (r.sEnd > s0 && r.sEnd < s1) boundaries.push(r.sEnd);
     }
-    boundaries.sort((a, b) => a.s - b.s);
+    boundaries.sort((a, b) => a - b);
 
     let curr = p0;
     let inTab = isInTab(s0 + 1e-9, regions);
 
-    for (const b of boundaries) {
-      const t = (b.s - s0) / edgeLen;
+    for (const s of boundaries) {
+      const t = (s - s0) / edgeLen;
       const splitPt: Vec2 = { x: p0.x + t * (p1.x - p0.x), y: p0.y + t * (p1.y - p0.y) };
       segments.push({ p0: curr, p1: splitPt, isTab: inTab });
       curr = splitPt;
-      inTab = b.entering;
+      inTab = isInTab(s + 1e-9, regions);
     }
 
     segments.push({ p0: curr, p1, isTab: inTab });
