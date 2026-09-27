@@ -26,6 +26,10 @@ export const STEEP_PASS_LABEL = "Contour the steep areas";
 export const VCARVE_FLAT_DEPTH_LABEL = "Flat depth";
 
 export const CAM_TERMS = {
+  depth:
+    "How deep this cut finishes, measured straight down from the top of the stock — the same " +
+    "datum Start depth uses, not relative to it. With Start depth left at 0 this is the whole " +
+    "cut; set Start depth and the tool removes only the material between the two.",
   diameter:
     "The cutter's width. Larger tools clear material faster but cannot reach into tight corners.",
   stepdown:
