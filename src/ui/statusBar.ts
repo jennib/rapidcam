@@ -6,7 +6,7 @@ import { type CADDocument, resolveOrigin } from "../model/document";
 import { editBlockStatus } from "../model/blockLibrary";
 import type { SnapEngine } from "../input/snapping";
 import type { SolveResult } from "../solver/solver";
-import { onLocaleChange, t } from "../i18n";
+import { onLocaleChange, t, tPlural } from "../i18n";
 
 /** How a solve state should read in the status bar. `null` = show nothing (an
  *  unconstrained sketch has no meaningful "definedness" to report yet). */
@@ -113,17 +113,17 @@ export function scaleForZoomPercent(pct: number): number {
  */
 export function detachedDimensionLabel(count: number): { text: string; tooltip: string } {
   if (count <= 0) return { text: "", tooltip: "" };
-  const n = count === 1 ? "1 dimension" : `${count} dimensions`;
-  const plural1 = count === 1 ? "this dimension is" : "these dimensions are";
-  const plural2 = count === 1 ? "it draws" : "they draw";
-  const plural3 = count === 1 ? "holds" : "hold";
+  // Phrased without a pronoun for the measured shape, so one sentence reads
+  // correctly at any count. `patternStatusLabel` below says "the panel it
+  // fills" and goes plural-blind at two; not a reason to repeat it.
   return {
-    text: t("statusBar.detachedDimensions", { count: n }),
-    tooltip: t("statusBar.detachedDimensionsTip", {
-      plural1,
-      plural2,
-      plural3,
-    }),
+    // No "Warning ·" prefix here, unlike the panels: the status bar is a single
+    // crowded row and this label is capped at 28 characters (see
+    // test/detachedDimensions.test.ts, where the cap exists because the first
+    // version wrapped to two lines and squashed the readouts either side).
+    // "detached" already names the fault, and the item carries the warn colour.
+    text: tPlural("statusBar.detachedDimensions", count),
+    tooltip: tPlural("statusBar.detachedDimensionsTip", count),
   };
 }
 
@@ -131,12 +131,11 @@ export function patternStatusLabel(staleCount: number, blockedCount = 0): string
   const parts: string[] = [];
   const fixable = Math.max(0, staleCount - blockedCount);
   if (fixable > 0) {
-    parts.push(`⟳ ${fixable === 1 ? "1 pattern" : `${fixable} patterns`} stale — Ctrl+Shift+P`);
+    parts.push(tPlural("statusBar.patternStale", fixable));
   }
   if (blockedCount > 0) {
-    const n = blockedCount === 1 ? "1 pattern" : `${blockedCount} patterns`;
     // Same reason as detachedDimensionLabel above: status-bar row, no prefix.
-    parts.push(`${n} can't regenerate — the panel it fills was deleted`);
+    parts.push(tPlural("statusBar.patternBlocked", blockedCount));
   }
   return parts.join(" · ");
 }
@@ -172,10 +171,13 @@ export function solveStatusLabel(
     html: t("statusBar.solveUnderConstrained", { n: String(n), dof: String(n) }),
     short: t("statusBar.solveUnderConstrainedShort", { n: String(n), dof: String(n) }),
     color: "var(--accent)",
-    tooltip: t("statusBar.solveUnderConstrainedTip", {
+    // Names the COLOUR, because the canvas is already saying all of this and
+    // nothing connects the two: a newcomer sees blue geometry and a number, and
+    // has no way to learn they are the same fact. And says what a click does,
+    // since an actionable readout that looks like plain text gets no clicks.
+    tooltip: tPlural("statusBar.solveUnderConstrainedTip", n, {
       n: String(n),
       dof: String(n),
-      s: n === 1 ? "" : "s",
     }),
     actionable: true,
   };

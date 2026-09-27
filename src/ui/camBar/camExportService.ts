@@ -54,7 +54,7 @@ import { choiceDialog, confirmDialog } from "../modal";
 import { type SendTarget, showSenderDialog } from "../senderDialog";
 import { maybeShowSharePrompt } from "../sharePrompt";
 import { toast } from "../toast";
-import { t } from "../../i18n";
+import { t, tPlural } from "../../i18n";
 
 export interface CamExportContext {
   doc: CADDocument;
@@ -136,9 +136,7 @@ export class CamExportService {
         rapid: formatDuration(est.rapidSeconds),
       }),
       "",
-      findings.length === 1
-        ? t("preflight.issuesFound", { count: findings.length })
-        : t("preflight.issuesFoundPlural", { count: findings.length }),
+      tPlural("preflight.issuesFound", findings.length),
       "",
       ...findings.flatMap((f) => [
         `${f.severity === "error" ? t("preflight.error") : t("preflight.warning")} · ${f.message}`,

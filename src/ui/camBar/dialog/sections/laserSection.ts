@@ -43,7 +43,7 @@ export function buildLaserSection(
     doc,
     state,
     "feedrate",
-    `Feed (${doc.displayUnit}/min)`,
+    t("toolpath.feedrate", { unit: doc.displayUnit }),
     () => state.feedrate,
     (v) => {
       state.feedrate = v;
@@ -54,7 +54,7 @@ export function buildLaserSection(
     doc,
     state,
     "laserPower",
-    "Power (%)",
+    t("toolpath.power"),
     () => state.laserPower,
     (v) => {
       state.laserPower = v;
@@ -65,7 +65,7 @@ export function buildLaserSection(
     doc,
     state,
     "laserPasses",
-    "Passes",
+    t("toolpath.passes"),
     () => state.laserPasses,
     (v) => {
       state.laserPasses = v;
@@ -76,7 +76,7 @@ export function buildLaserSection(
     doc,
     state,
     "kerfWidth",
-    `Kerf width (${doc.displayUnit})`,
+    t("toolpath.kerf", { unit: doc.displayUnit }),
     () => state.kerfWidth,
     (v) => {
       state.kerfWidth = v;
@@ -127,12 +127,12 @@ export function buildLaserSection(
       layerNote.textContent = `Power, speed and passes come from the "${layer.name}" layer.`;
       layerNote.title =
         "Edit them in the Layers panel to change every toolpath cutting this layer.";
-      layerBtn.textContent = "Use custom settings";
+      layerBtn.textContent = t("toolpath.useCustomSettings");
       layerBtn.title = `Give this toolpath its own power and speed, independent of the "${layer.name}" layer`;
     } else if (forkedFrom) {
       layerNote.textContent = `Custom settings — not following the "${forkedFrom.name}" layer.`;
       layerNote.title = "";
-      layerBtn.textContent = "Follow the layer";
+      layerBtn.textContent = t("toolpath.followLayer");
       layerBtn.title = `Take power, speed and passes from the "${forkedFrom.name}" layer again`;
     }
   };
@@ -167,12 +167,12 @@ export function buildLaserSection(
   fillChk.type = "checkbox";
   fillChk.className = "settings-checkbox";
   fillChk.checked = state.laserFill;
-  const fillRow = dField("Fill area (engrave solid)", fillChk);
+  const fillRow = dField(t("toolpath.fillArea"), fillChk);
   const fillSpacing = paramRow(
     doc,
     state,
     "laserFillSpacing",
-    `Fill spacing (${doc.displayUnit})`,
+    t("toolpath.fillSpacing", { unit: doc.displayUnit }),
     () => state.laserFillSpacing,
     (v) => {
       state.laserFillSpacing = v;
@@ -183,7 +183,7 @@ export function buildLaserSection(
     doc,
     state,
     "laserOverscan",
-    `Overscan (${doc.displayUnit}, 0=off)`,
+    t("toolpath.overscan", { unit: doc.displayUnit }),
     () => state.laserOverscan,
     (v) => {
       state.laserOverscan = v;
@@ -199,7 +199,7 @@ export function buildLaserSection(
     doc,
     state,
     "rasterLineInterval",
-    `Line interval (${doc.displayUnit})`,
+    t("toolpath.rasterLinePitch", { unit: doc.displayUnit }),
     () => state.rasterLineInterval,
     (v) => {
       state.rasterLineInterval = v;
@@ -210,7 +210,7 @@ export function buildLaserSection(
     doc,
     state,
     "rasterDotPitch",
-    `Dot pitch (${doc.displayUnit}, 0=square)`,
+    t("toolpath.rasterDotPitch", { unit: doc.displayUnit }),
     () => state.rasterDotPitch,
     (v) => {
       state.rasterDotPitch = v;
@@ -221,7 +221,7 @@ export function buildLaserSection(
     doc,
     state,
     "rasterMinPower",
-    "Min power (%)",
+    t("toolpath.minPower"),
     () => state.rasterMinPower,
     (v) => {
       state.rasterMinPower = v;
@@ -245,7 +245,7 @@ export function buildLaserSection(
     "rather than modulating power per dot. Floyd–Steinberg is the classic; Jarvis " +
     "is smoother; Atkinson is higher-contrast (good on wood); Ordered is a fast " +
     "Bayer pattern. Off = greyscale power modulation.";
-  const rDitherRow = dField("Dithering", rDitherSel);
+  const rDitherRow = dField(t("toolpath.dithering"), rDitherSel);
 
   // Live pattern swatch — the difference between dither methods is the dot TEXTURE,
   // which is invisible in the main preview (a ~0.1mm dot is sub-pixel and every
@@ -282,7 +282,7 @@ export function buildLaserSection(
   invChk.addEventListener("change", () => {
     state.rasterInvert = invChk.checked;
   });
-  const rInvRow = dField("Invert (engrave light areas)", invChk);
+  const rInvRow = dField(t("toolpath.ditherInvert"), invChk);
   sec.appendChild(rLine.el);
   sec.appendChild(rDot.el);
   sec.appendChild(markAdvanced(rMin.el));
@@ -298,7 +298,7 @@ export function buildLaserSection(
   airChk.addEventListener("change", () => {
     state.airAssist = airChk.checked;
   });
-  sec.appendChild(markAdvanced(dField("Air assist (M8/M9)", airChk)));
+  sec.appendChild(markAdvanced(dField(t("toolpath.airAssist"), airChk)));
 
   // --- material presets ----------------------------------------------------
   // Recipes are per-machine and per-material, so the picker only offers ones
@@ -327,18 +327,18 @@ export function buildLaserSection(
   const presetRow = document.createElement("div");
   presetRow.className = "tp-field tp-preset-row";
   const presetLabel = document.createElement("label");
-  presetLabel.textContent = "Material preset";
+  presetLabel.textContent = t("toolpath.preset");
   const presetBtns = document.createElement("div");
   presetBtns.style.cssText = "display:flex;gap:6px;flex:1;";
 
   const loadPresetBtn = document.createElement("button");
   loadPresetBtn.type = "button";
   loadPresetBtn.className = "btn tp-preset-load";
-  loadPresetBtn.textContent = "Load preset";
+  loadPresetBtn.textContent = t("toolpath.loadPreset");
   const savePresetBtn = document.createElement("button");
   savePresetBtn.type = "button";
   savePresetBtn.className = "btn tp-preset-save";
-  savePresetBtn.textContent = "Save as preset…";
+  savePresetBtn.textContent = t("toolpath.savePreset");
   savePresetBtn.title = SAVE_PRESET_TITLE;
   presetBtns.append(loadPresetBtn, savePresetBtn);
   presetRow.append(presetLabel, presetBtns);

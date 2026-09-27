@@ -56,6 +56,7 @@
  */
 
 import type { OpCombo } from "../camBarHelpers";
+import { t } from "../../i18n";
 
 export type MachineKindFor = "mill" | "laser";
 
@@ -235,10 +236,24 @@ export function opTypesFor(kind: MachineKindFor): readonly OpTypeInfo[] {
 
 /** The heading to show for `info` on this machine kind. */
 export function labelFor(info: OpTypeInfo, kind: MachineKindFor): string {
-  return kind === "laser" && info.laserLabel ? info.laserLabel : info.label;
+  if (kind === "laser" && info.laserLabel) {
+    const key = `opType.${info.combo}.laserLabel`;
+    const tr = t(key);
+    return tr !== key ? tr : info.laserLabel;
+  }
+  const key = `opType.${info.combo}.label`;
+  const tr = t(key);
+  return tr !== key ? tr : info.label;
 }
 
 /** The caption to show for `info` on this machine kind. */
 export function blurbFor(info: OpTypeInfo, kind: MachineKindFor): string {
-  return kind === "laser" && info.laserBlurb ? info.laserBlurb : info.blurb;
+  if (kind === "laser" && info.laserBlurb) {
+    const key = `opType.${info.combo}.laserBlurb`;
+    const tr = t(key);
+    return tr !== key ? tr : info.laserBlurb;
+  }
+  const key = `opType.${info.combo}.blurb`;
+  const tr = t(key);
+  return tr !== key ? tr : info.blurb;
 }

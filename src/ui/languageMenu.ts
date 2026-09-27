@@ -79,6 +79,7 @@ export class LanguageMenu {
 
   private openMenu(): void {
     this.buildItems();
+    this.dropdown.style.display = "block";
     placeUnder(this.dropdown, this.btn);
 
     // Keep dropdown fully visible if it nears the right edge of viewport
@@ -88,7 +89,6 @@ export class LanguageMenu {
       this.dropdown.style.left = `${toOverlaySpace(rect.left - shift)}px`;
     }
 
-    this.dropdown.style.display = "block";
     this.isOpen = true;
     this.btn.classList.add("active");
   }

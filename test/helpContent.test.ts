@@ -160,6 +160,7 @@ describe("Help Content & Dialog", () => {
       "src/ui/camBar/dialog/sections/cutSection.ts",
       "src/ui/camBar/dialog/sections/reliefRoughSection.ts",
       "src/cam/camTerms.ts",
+      "src/i18n/locales/en.ts",
     ]
       .map((f) => readFileSync(join(root, f), "utf8"))
       .join("\n");
@@ -344,9 +345,14 @@ describe("Help content stays true to the app", () => {
       ),
       "utf8",
     );
+    // The link text is translated now: dialogDom renders the `toolpath.showMore`
+    // plural key, so require that it does, and that its ENGLISH text (the help
+    // is English) still says "Show {n} more".
     expect(dom, 'the help names a "Show N more" link the dialog no longer builds').toMatch(
-      /`Show \$\{n\} more/,
+      /tPlural\("toolpath\.showMore"/,
     );
+    const showMore = (en.toolpath as Record<string, unknown>).showMore as Record<string, string>;
+    expect(showMore.other, "the English link no longer says Show N more").toMatch(/^Show \{n\} more/);
   });
 
   /**

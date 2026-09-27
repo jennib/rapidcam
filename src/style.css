@@ -3937,9 +3937,12 @@ button.btn.btn-primary:hover:not(:disabled) {
   font-weight: 600;
   color: var(--text);
   font-size: 12px;
-  white-space: nowrap;
+  /* Up to two lines, then an ellipsis: translated names run longer (French
+     "Panneau d'assemblage à tenons et mortaises" was cut to one line). */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .welcome-example-meta {
@@ -3947,11 +3950,10 @@ button.btn.btn-primary:hover:not(:disabled) {
   color: var(--text-dim);
   font-family: var(--mono);
   margin-top: 4px;
-  /* One line: badge, size, toolpath count. Wrapped, "1" and "toolpath" split
-     across two lines on the narrow cards. */
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.4;
+  /* Wraps rather than truncating: at a 1366px window the badge, size and
+     toolpath count did not fit one line, and an ellipsis hid the count. */
+  white-space: normal;
 }
 
 .welcome-example-desc {

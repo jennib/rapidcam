@@ -98,6 +98,26 @@ export function setLocaleSetting(setting: LocaleSetting): void {
   }
 }
 
+function lookupKey(dict: unknown, parts: string[]): unknown {
+  let val: unknown = dict;
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (val && typeof val === "object") {
+      if (part in val) {
+        val = (val as Record<string, unknown>)[part];
+      } else if (i + 1 < parts.length && `${part}.${parts[i + 1]}` in val) {
+        val = (val as Record<string, unknown>)[`${part}.${parts[i + 1]}`];
+        i++;
+      } else {
+        return undefined;
+      }
+    } else {
+      return undefined;
+    }
+  }
+  return val;
+}
+
 /**
  * Lookup helper: reads a dot-delimited key (e.g. "common.ok", "menu.file")
  * from the dictionary with fallback to English and parameter replacement.
@@ -107,27 +127,11 @@ export function t(key: string, params?: TranslationParams): string {
   const dict = DICTIONARIES[locale] ?? DICTIONARIES.en;
 
   const parts = key.split(".");
-  let val: unknown = dict;
-  for (const part of parts) {
-    if (val && typeof val === "object" && part in val) {
-      val = (val as Record<string, unknown>)[part];
-    } else {
-      val = undefined;
-      break;
-    }
-  }
+  let val = lookupKey(dict, parts);
 
   // Fallback to English if not found in active locale
   if (typeof val !== "string" && locale !== "en") {
-    let fallbackVal: unknown = DICTIONARIES.en;
-    for (const part of parts) {
-      if (fallbackVal && typeof fallbackVal === "object" && part in fallbackVal) {
-        fallbackVal = (fallbackVal as Record<string, unknown>)[part];
-      } else {
-        fallbackVal = undefined;
-        break;
-      }
-    }
+    const fallbackVal = lookupKey(DICTIONARIES.en, parts);
     if (typeof fallbackVal === "string") {
       val = fallbackVal;
     }
@@ -146,6 +150,49 @@ export function t(key: string, params?: TranslationParams): string {
     text = text.replaceAll(`{${k}}`, String(v));
   }
   return text;
+}
+
+const pluralRulesCache = new Map<SupportedLocale, Intl.PluralRules>();
+
+/**
+ * Returns a cached Intl.PluralRules instance for the specified locale.
+ */
+export function getPluralRule(locale: SupportedLocale): Intl.PluralRules {
+  let rule = pluralRulesCache.get(locale);
+  if (!rule) {
+    rule = new Intl.PluralRules(locale);
+    pluralRulesCache.set(locale, rule);
+  }
+  return rule;
+}
+
+/**
+ * Plural translation helper using Intl.PluralRules.
+ * Evaluates the count according to the active locale's plural rules.
+ * Expects the dictionary key to point to an object with plural forms (e.g. `{ one, other }`).
+ * Automatically falls back to `.other` if the specific form (e.g. `one`) is not defined in the locale (such as zh-CN).
+ */
+export function tPlural(
+  key: string,
+  count: number,
+  params?: TranslationParams,
+): string {
+  const locale = getResolvedLocale();
+  const rule = getPluralRule(locale);
+  const form = rule.select(count);
+
+  const dict = DICTIONARIES[locale] ?? DICTIONARIES.en;
+  const parts = key.split(".");
+  const node = lookupKey(dict, parts);
+
+  let chosenForm = form;
+  if (node && typeof node === "object") {
+    if (!(form in node) && "other" in node) {
+      chosenForm = "other";
+    }
+  }
+
+  return t(`${key}.${chosenForm}`, { count, ...params });
 }
 
 export function getLocaleInfo(locale: SupportedLocale): LocaleInfo {

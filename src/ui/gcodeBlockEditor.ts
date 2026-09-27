@@ -23,6 +23,7 @@
  */
 
 import { blocksFor, checkBlock, DIALECT_LABEL, dialectOf, type Slot } from "../cam/gcodeGlossary";
+import { t } from "../i18n";
 
 /** What the block is being judged against — all live values from the dialog. */
 export interface BlockContext {
@@ -64,7 +65,7 @@ export function createGcodeBlockEditor(opts: {
   const addBtn = document.createElement("button");
   addBtn.type = "button";
   addBtn.className = "btn gbe-add";
-  addBtn.textContent = "+ Add block…";
+  addBtn.textContent = t("gcodeEditor.addBlock");
   head.append(lab, addBtn);
 
   // --- picker (collapsed until asked for) ---
@@ -107,7 +108,7 @@ export function createGcodeBlockEditor(opts: {
     if (available.length === 0) {
       const empty = document.createElement("div");
       empty.className = "gbe-empty";
-      empty.textContent = `No standard blocks apply to ${DIALECT_LABEL[dialectOf(ctx.postId)]} here.`;
+      empty.textContent = t("gcodeEditor.noStandardBlocks", { dialect: DIALECT_LABEL[dialectOf(ctx.postId)] });
       picker.append(empty);
       return;
     }
@@ -117,10 +118,12 @@ export function createGcodeBlockEditor(opts: {
       row.className = "gbe-option";
       const title = document.createElement("div");
       title.className = "gbe-option-label";
-      title.textContent = option.label;
+      const optLabelKey = `gcodeGlossary.${option.id}.label`;
+      title.textContent = t(optLabelKey) !== optLabelKey ? t(optLabelKey) : option.label;
       const blurb = document.createElement("div");
       blurb.className = "gbe-option-blurb";
-      blurb.textContent = option.blurb;
+      const optBlurbKey = `gcodeGlossary.${option.id}.blurb`;
+      blurb.textContent = t(optBlurbKey) !== optBlurbKey ? t(optBlurbKey) : option.blurb;
       const code = document.createElement("code");
       code.className = "gbe-option-code";
       code.textContent = lines.join("\n");
@@ -128,7 +131,9 @@ export function createGcodeBlockEditor(opts: {
       if (option.caution) {
         const caution = document.createElement("div");
         caution.className = "gbe-option-caution";
-        caution.textContent = `Caution · ${option.caution}`;
+        const optCautionKey = `gcodeGlossary.${option.id}.caution`;
+        const cautionText = t(optCautionKey) !== optCautionKey ? t(optCautionKey) : option.caution;
+        caution.textContent = `${t("preflight.warning")} · ${cautionText}`;
         row.append(caution);
       }
       row.addEventListener("click", () => insert(lines));
@@ -184,10 +189,10 @@ export function createGcodeBlockEditor(opts: {
       const row = document.createElement("button");
       row.type = "button";
       row.className = `gbe-finding ${f.severity === "error" ? "gbe-bad" : "gbe-caution"}`;
-      row.textContent = `${f.severity === "error" ? "Error" : "Warning"} · ${f.message}`;
+      row.textContent = `${f.severity === "error" ? t("preflight.error") : t("preflight.warning")} · ${f.message}`;
       if (f.line !== undefined) {
         row.classList.add("gbe-finding--linked");
-        row.title = `Go to line ${f.line}`;
+        row.title = t("gcodeEditor.goToLine", { line: f.line });
         row.addEventListener("click", () => revealLine(f.line as number));
       }
       findingsEl.append(row);

@@ -233,7 +233,7 @@ Pairs with ${info.pairsWith}`
     followChk.addEventListener("change", () => {
       state.followPattern = followChk.checked;
     });
-    body.appendChild(dField("Follow pattern (cut all copies)", followChk));
+    body.appendChild(dField(t("toolpath.followPattern"), followChk));
   }
 
   // Face (Two-sided)
@@ -252,7 +252,7 @@ Pairs with ${info.pairsWith}`
     faceSel.addEventListener("change", () => {
       state.face = faceSel.value as "top" | "bottom";
     });
-    body.appendChild(dField("Face (two-sided)", faceSel));
+    body.appendChild(dField(t("toolpath.faceTwoSided"), faceSel));
   }
 
   const updateAllSections = () => {

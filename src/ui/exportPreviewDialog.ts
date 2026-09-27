@@ -13,7 +13,7 @@ import { parseGcodePath, type ToolpathSegment, type ToolpathBounds } from "../ca
 import { estimateGCodeTime, formatDuration } from "../cam/timeEstimate";
 import type { LintFinding } from "../cam/lint";
 import { setEstimateLabel } from "./camBar/opEstimateManager";
-import { t } from "../i18n";
+import { t, tPlural } from "../i18n";
 
 export interface ExportPreviewOptions {
   /** The full posted program (optional if pre-computed segments are provided). */
@@ -225,9 +225,7 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     // Summary line.
     const summary = document.createElement("div");
     summary.style.cssText = "margin-top:8px;font-size:12px;opacity:0.8;line-height:1.6;";
-    summary.textContent = t("exportPreview.summary", {
-      count: opts.opCount,
-      plural: opts.opCount !== 1 ? "s" : "",
+    summary.textContent = tPlural("exportPreview.summary", opts.opCount, {
       stock: opts.stockLabel,
       cut: formatDuration(est.cutSeconds),
       rapid: formatDuration(est.rapidSeconds),
@@ -248,10 +246,8 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
       cap.style.cssText =
         "font-size:11px;text-transform:uppercase;letter-spacing:0.04em;opacity:0.6;";
       cap.textContent = t("exportPreview.preflightCap", {
-        errors,
-        errPlural: errors !== 1 ? "s" : "",
-        warnings,
-        warnPlural: warnings !== 1 ? "s" : "",
+        errors: tPlural("exportPreview.preflightErrors", errors),
+        warnings: tPlural("exportPreview.preflightWarnings", warnings),
       });
       box.appendChild(cap);
       for (const f of opts.findings) {

@@ -78,7 +78,7 @@ import {
   selectionSnapPositions,
 } from "./tools/selectTool";
 import { createTools, getToolHint, TOOL_SHORTCUTS } from "./tools/shortcuts";
-import { onLocaleChange, t } from "./i18n";
+import { onLocaleChange, t, tPlural } from "./i18n";
 import { zoomToSelectionBounds } from "./core/transform";
 import {
   ToolManager,
@@ -2227,11 +2227,8 @@ export class App {
         const names = [...new Set(ops.map((o) => o.name))];
         const ok = await confirmDialog({
           title: t("dialog.deleteWithToolpathTitle"),
-          message: t("dialog.deleteWithToolpathMessage", {
-            plural: count > 1 ? "s are" : " is",
-            opPlural: names.length > 1 ? "s" : "",
+          message: tPlural("dialog.deleteWithToolpathMessage", count, {
             ops: names.map((n) => `• ${n}`).join("\n"),
-            them: count > 1 ? "them" : "it",
           }),
           confirmLabel: t("dialog.deleteWithToolpathConfirm"),
           danger: true,

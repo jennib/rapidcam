@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **RapidCAM in French and Simplified Chinese.** RapidCAM is now fully localized
+  in French (`fr`) and Simplified Chinese (`zh-CN`). The interface language
+  automatically follows your browser or system language preference, and can be
+  changed at any time from the language menu in the top bar.
 - **A way to the desktop app from the web.** Help ▸ Download the Desktop App,
   and a line in About. When a browser can't connect to a machine over USB (no
   Web Serial, e.g. Safari), the message now also offers the desktop app, which

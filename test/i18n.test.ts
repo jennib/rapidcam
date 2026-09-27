@@ -8,6 +8,7 @@ import {
   onLocaleChange,
   setLocaleSetting,
   t,
+  tPlural,
 } from "../src/i18n";
 import { en } from "../src/i18n/locales/en";
 import { fr } from "../src/i18n/locales/fr";
@@ -57,7 +58,13 @@ describe("i18n language detection and normalization", () => {
     expect(normalizeLocale("fr")).toBe("fr");
     expect(normalizeLocale("zh-CN")).toBe("zh-CN");
     expect(normalizeLocale("zh-Hans")).toBe("zh-CN");
+    expect(normalizeLocale("zh-SG")).toBe("zh-CN");
     expect(normalizeLocale("zh")).toBe("zh-CN");
+    expect(normalizeLocale("zh-TW")).toBeNull();
+    expect(normalizeLocale("zh-HK")).toBeNull();
+    expect(normalizeLocale("zh-MO")).toBeNull();
+    expect(normalizeLocale("zh-Hant")).toBeNull();
+    expect(normalizeLocale("zh-Hant-TW")).toBeNull();
     expect(normalizeLocale("en-US")).toBe("en");
     expect(normalizeLocale("en-GB")).toBe("en");
     expect(normalizeLocale("en")).toBe("en");
@@ -119,6 +126,10 @@ describe("i18n dictionaries parity", () => {
     ) {
       for (const [key, enVal] of Object.entries(enObj)) {
         const fullKey = prefix ? `${prefix}.${key}` : key;
+        // zh-CN only requires "other" for plural nodes; "one" is optional
+        if (key === "one" && "other" in enObj) {
+          if (!(key in targetObj)) continue;
+        }
         expect(
           targetObj,
           `Chinese dictionary missing key: ${fullKey}`,
@@ -919,14 +930,14 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     expect(overFr.html).toContain("Surcontraint");
     const underFr = solveStatusLabel(mockSolve({ converged: true, variables: 2, dof: 3 }))!;
     expect(underFr.html).toContain("Sous-contraint · <b>3</b> libre(s)");
-    expect(detachedDimensionLabel(1).text).toContain("1 dimension détachée(s)");
+    expect(detachedDimensionLabel(1).text).toContain("1 cote détachée");
 
     setLocaleSetting("zh-CN");
     const overZh = solveStatusLabel(mockSolve({ converged: false, variables: 2, dof: 0 }))!;
     expect(overZh.html).toContain("过约束");
     const underZh = solveStatusLabel(mockSolve({ converged: true, variables: 2, dof: 3 }))!;
     expect(underZh.html).toContain("欠约束 · <b>3</b> 个自由度");
-    expect(detachedDimensionLabel(1).text).toContain("1 dimension 个孤立尺寸");
+    expect(detachedDimensionLabel(1).text).toContain("1 个孤立标注");
   });
 
   it("translates preflight, machine controller, hub, generator, and toolpath dialog keys across locales", () => {
@@ -951,7 +962,104 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     expect(t("serial.estop")).toBe("急停");
     expect(t("hub.btnSave")).toBe("保存至 rcamhub");
     expect(t("generator.insert")).toBe("插入");
-    expect(t("toolpath.addTitle")).toBe("添加刀具路径");
+    expect(t("toolpath.addTitle")).toBe("添加刀路");
     expect(t("dialog.discardTitle")).toContain("放弃当前的绘图？");
+  });
+});
+
+describe("tPlural — whole sentences per plural form, by the language's own rules", () => {
+  it("English: 1 is singular, 0 and 2 are plural", () => {
+    setLocaleSetting("en");
+    expect(tPlural("statusBar.detachedDimensions", 1)).toBe("1 dimension detached");
+    expect(tPlural("statusBar.detachedDimensions", 2)).toBe("2 dimensions detached");
+    expect(tPlural("statusBar.detachedDimensions", 0)).toBe("0 dimensions detached");
+  });
+
+  it("French: 0 and 1 are BOTH singular — so a singular form must say {count}, never a literal 1", () => {
+    setLocaleSetting("fr");
+    expect(tPlural("statusBar.detachedDimensions", 1)).toBe("1 cote détachée");
+    expect(tPlural("statusBar.detachedDimensions", 0)).toBe("0 cote détachée");
+    expect(tPlural("statusBar.detachedDimensions", 3)).toBe("3 cotes détachées");
+    // No English fragment spliced into French (the bug this helper replaced).
+    expect(tPlural("statusBar.detachedDimensions", 2)).not.toMatch(/dimension|\(s\)/);
+  });
+
+  it("Chinese: one form, whatever the count", () => {
+    setLocaleSetting("zh-CN");
+    expect(tPlural("statusBar.detachedDimensions", 1)).toBe("1 个孤立标注");
+    expect(tPlural("statusBar.detachedDimensions", 5)).toBe("5 个孤立标注");
+  });
+
+  it("no singular form anywhere hard-codes the number 1", () => {
+    const walk = (o: unknown, path: string, out: string[]) => {
+      if (!o || typeof o !== "object") return;
+      for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
+        if (k === "one" && typeof v === "string" && /(^|\s|⟳ )1\s/.test(v)) out.push(`${path}.one`);
+        walk(v, `${path}.${k}`, out);
+      }
+    };
+    for (const [name, dict] of [["en", en], ["fr", fr], ["zh", zh]] as const) {
+      const bad: string[] = [];
+      walk(dict, name, bad);
+      expect(bad, `${name}: use {count} in "one" forms`).toEqual([]);
+    }
+  });
+
+  it("the detached-dimension label fits the status bar's 28 characters in every language", () => {
+    for (const loc of ["en", "fr", "zh-CN"] as const) {
+      setLocaleSetting(loc);
+      for (const n of [1, 12, 123]) {
+        expect(tPlural("statusBar.detachedDimensions", n).length, `${loc} ${n}`).toBeLessThanOrEqual(28);
+      }
+    }
+  });
+});
+
+describe("one term per concept (the glossary at the top of fr.ts / zh.ts)", () => {
+  const values = (o: unknown): string[] =>
+    !o || typeof o !== "object"
+      ? typeof o === "string"
+        ? [o]
+        : []
+      : Object.values(o as Record<string, unknown>).flatMap(values);
+  it("Chinese says 刀路 for toolpath — never 刀具路径, 刀路轨迹, 刀轨 or 添加工序", () => {
+    const bad = values(zh).filter((v) => /刀具路径|刀路轨迹|刀轨|添加工序/.test(v));
+    expect(bad).toEqual([]);
+  });
+  it("French says trajectoire for toolpath — never « parcours d'outil »", () => {
+    expect(values(fr).filter((v) => /parcours d.outil/i.test(v))).toEqual([]);
+  });
+  it("Stepover is a fraction (0–1), never a length, in every language", () => {
+    for (const d of [en, fr, zh]) {
+      const v = (d.toolpath as unknown as Record<string, string>).stepover;
+      expect(v).toContain("0–1");
+      expect(v).not.toContain("{unit}");
+    }
+  });
+});
+
+describe("every tPlural key in the source resolves to real text", () => {
+  it("no call renders its raw key (welcome.toolpathCount.other was shown on screen)", async () => {
+    const { readdirSync, readFileSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const walk = (d: string): string[] =>
+      readdirSync(d).flatMap((f) => {
+        const p = join(d, f);
+        return statSync(p).isDirectory() ? walk(p) : p.endsWith(".ts") ? [p] : [];
+      });
+    const keys = new Set<string>();
+    for (const f of walk("src")) {
+      for (const m of readFileSync(f, "utf8").matchAll(/tPlural\(\s*"([\w.]+)"/g)) keys.add(m[1]);
+    }
+    expect(keys.size, "control: found tPlural calls").toBeGreaterThan(5);
+    for (const loc of ["en", "fr", "zh-CN"] as const) {
+      setLocaleSetting(loc);
+      for (const k of keys) {
+        for (const n of [0, 1, 2, 5]) {
+          const out = tPlural(k, n);
+          expect(out, `${loc} ${k}(${n})`).not.toContain(k);
+        }
+      }
+    }
   });
 });

@@ -4,7 +4,7 @@ import { renderThumbnailSvg } from "./entityThumbnail";
 import { getDraftMeta } from "../io/draftStore";
 import { registerModal } from "./modal";
 import { formatCanvasSize, type Unit } from "../core/units";
-import { onLocaleChange, t } from "../i18n";
+import { onLocaleChange, t, tPlural } from "../i18n";
 import { LanguageMenu } from "./languageMenu";
 import type { MachineKind } from "../model/document";
 
@@ -469,6 +469,7 @@ export function showWelcomeScreen(
       card.dataset.stock = ex.kind.stock;
       card.dataset.machineKind = ex.kind.machineKind;
 
+      // Geometry preview — drops a first-time user straight into "I could make that".
       const thumb = document.createElement("div");
       thumb.className = "welcome-example-thumb";
       const svg = renderThumbnailSvg(ex.file);
@@ -491,13 +492,16 @@ export function showWelcomeScreen(
       nameSpan.title = ex.name;
       info.appendChild(nameSpan);
 
+      let desc: HTMLDivElement | null = null;
       if (ex.description) {
-        const desc = document.createElement("div");
+        desc = document.createElement("div");
         desc.className = "welcome-example-desc";
         desc.textContent = ex.description;
         info.appendChild(desc);
       }
 
+      // Machine & stock kind, under the name rather than printed over the
+      // drawing — on the thumbnail it covered the top-left of every part.
       const meta = document.createElement("div");
       meta.className = "welcome-example-meta";
       const kindBadge = document.createElement("span");
@@ -514,17 +518,35 @@ export function showWelcomeScreen(
       card.appendChild(info);
 
       exampleCardRelabels.push(() => {
+        const fn = ex.filename;
+        const translatedName = fn ? t(`examples.${fn}.name`) : "";
+        const displayName =
+          translatedName && translatedName !== `examples.${fn}.name`
+            ? translatedName
+            : ex.name;
+        nameSpan.textContent = displayName;
+        nameSpan.title = displayName;
+
+        if (desc) {
+          const translatedDesc = fn ? t(`examples.${fn}.description`) : "";
+          const displayDesc =
+            translatedDesc && translatedDesc !== `examples.${fn}.description`
+              ? translatedDesc
+              : (ex.description ?? "");
+          desc.textContent = displayDesc;
+        }
+
         if (badge) badge.textContent = t("welcome.featured");
         kindBadge.textContent = getExampleKindBadgeText(ex.kind.machineKind, ex.kind.label);
         const opStr =
           opCount > 0
-            ? `${size} · ${opCount > 1 ? t("welcome.toolpathCountPlural", { count: opCount }) : t("welcome.toolpathCount", { count: opCount })}`
+            ? `${size} · ${tPlural("welcome.toolpathCount", opCount)}`
             : size;
         metaText.nodeValue = opStr;
       });
 
       card.addEventListener("click", () => {
-        closeSplash();
+        closeSplash(); // see the Recent rows: never a bare backdrop.remove()
         onOpenExample(ex);
       });
 
@@ -535,6 +557,7 @@ export function showWelcomeScreen(
     rightCol.appendChild(exContainer);
   }
 
+  // Nothing to show at all (no recents, no bundled examples) — keep a hint.
   let emptyState: HTMLElement | null = null;
   if (recents.length === 0 && examples.length === 0) {
     emptyState = document.createElement("div");
@@ -548,6 +571,8 @@ export function showWelcomeScreen(
   const footer = document.createElement("div");
   footer.className = "welcome-footer";
 
+  // Deliberately visible (not display:none): screenshot-driven agents can only
+  // discover what a human can see. Kept dim so humans skim past it.
   const aiHint = document.createElement("a");
   aiHint.className = "welcome-ai-hint";
   aiHint.href = "/llms.txt";
@@ -602,15 +627,21 @@ export function showWelcomeScreen(
   unsubLocale = onLocaleChange(() => relabel());
 
   if (opts.dismissable) {
+    // Reopened mid-session (File → Start Screen): every card on the splash
+    // replaces the current document, so the user needs a way to back out and
+    // keep working — Escape (via the modal stack) or a click on the dimmed
+    // area outside the card.
     unregister = registerModal(backdrop, closeSplash);
     backdrop.addEventListener("cancel", (e) => {
-      e.preventDefault();
+      e.preventDefault(); // the stack owns Escape; keep one close path
       closeSplash();
     });
     backdrop.addEventListener("click", (e) => {
       if (e.target === backdrop) closeSplash();
     });
   } else {
+    // At launch there is nothing behind the splash — strict modal: no Escape,
+    // no click-outside. The user must choose an option to proceed.
     backdrop.addEventListener("cancel", (e) => e.preventDefault());
   }
 
