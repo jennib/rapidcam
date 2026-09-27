@@ -2455,7 +2455,7 @@ export const en = {
   },
   "about": {
     "desc": "RapidCAM is a parametric 2D CAD/CAM editor built for CNC work. Draw with fully constrained geometry — dimensions, parallel, perpendicular, and coincident constraints keep your design exact as you iterate. When you're ready, generate G-code profiles, pockets, and engrave paths directly from your drawing.",
-    "version": "Version {version}  ·  © 2026 Tutti Studios",
+    "version": "Version {version}",
     "coffee": "Buy me a coffee",
     "desktopBefore": "Also available as a ",
     "desktopLink": "desktop app",

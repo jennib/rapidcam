@@ -2402,7 +2402,7 @@ export const zh: TranslationDictionary = {
   },
   "about": {
     "desc": "RapidCAM 是为 CNC 加工打造的参数化 2D CAD/CAM 编辑器。使用完全约束的几何绘图 — 尺寸以及平行、垂直、重合约束让设计在反复修改中保持精确。准备好后，直接从图纸生成轮廓、型腔和雕刻的 G 代码。",
-    "version": "版本 {version}  ·  © 2026 Tutti Studios",
+    "version": "版本 {version}",
     "coffee": "请我喝杯咖啡",
     "desktopBefore": "也提供",
     "desktopLink": "桌面应用",

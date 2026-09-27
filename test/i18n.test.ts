@@ -1335,7 +1335,9 @@ describe("shortcut overlay and open-file text", () => {
       expect(d[`edit${i}`], `edit${i}`).toBe(action);
       if (d[`editKey${i}`] !== undefined) expect(d[`editKey${i}`], `editKey${i}`).toBe(keys);
     });
-    CONSTRAINT_KEYS_HELP.forEach(([, action], i) => expect(d[`con${i}`], `con${i}`).toBe(action));
+    CONSTRAINT_KEYS_HELP.forEach(([, action], i) => {
+      expect(d[`con${i}`], `con${i}`).toBe(action);
+    });
   });
 
   it("openFile's English defaults match the dictionary", async () => {

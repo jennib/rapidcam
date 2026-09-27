@@ -31,7 +31,9 @@ export function showAboutDialog(): void {
 
   const version = document.createElement("p");
   version.className = "about-version";
-  version.textContent = t("about.version", { version: __APP_VERSION__ });
+  // The copyright line is not translated: the holder is pinned here by
+  // test/positioningClaims.test.ts, like LICENSE, README and the installer.
+  version.textContent = `${t("about.version", { version: __APP_VERSION__ })}  ·  © 2026 Tutti Studios`;
 
   const bmc = document.createElement("a");
   bmc.href = "https://www.buymeacoffee.com/jennibm";

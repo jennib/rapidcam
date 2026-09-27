@@ -2461,7 +2461,7 @@ export const fr: TranslationDictionary = {
   },
   "about": {
     "desc": "RapidCAM est un éditeur CAO/FAO 2D paramétrique conçu pour la CNC. Dessinez avec une géométrie entièrement contrainte — cotes et contraintes de parallélisme, de perpendicularité et de coïncidence gardent votre dessin exact au fil des itérations. Quand vous êtes prêt, générez les contours, poches et gravures en G-code directement depuis votre dessin.",
-    "version": "Version {version}  ·  © 2026 Tutti Studios",
+    "version": "Version {version}",
     "coffee": "Offrez-moi un café",
     "desktopBefore": "Également disponible en ",
     "desktopLink": "application de bureau",
