@@ -30,7 +30,7 @@ export const STORE_IDENTITY = {
  * display name is "RapidCAM" (a first reservation as "Rapidcam" had to be
  * swapped out — Partner Center treats case-only differences as one name, and
  * the package's displayName must match a reservation exactly). Reserved
- * 2026-09-25: the first submission must follow within three months.
+ * 2026-09-25, and the first submission (2.0.0) sent the same day.
  */
 export const STORE_ID = "9PN773VNMLLD";
 

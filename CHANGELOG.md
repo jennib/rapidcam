@@ -11,15 +11,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [2.1.0] — 2026-09-27
+
+RapidCAM in French and Simplified Chinese; fixes for connecting to a machine; a
+tidier start screen; the tool strip in Firefox; a way to the desktop app from
+the web; an update notice in the desktop app; and the first release built for
+the Microsoft Store. (2.0.1 was never released; its changes are here.)
+
 ### Added
 
 - **RapidCAM in French and Simplified Chinese.** The interface — menus, panels,
   the toolpath dialog, tool hints, messages and dialogs — is available in French
   (`fr`) and Simplified Chinese (`zh-CN`). It follows your browser or system
-  language automatically, and the language menu in the top bar changes it at any
-  time. Still in English for now: the User Guide (help), the pre-flight check's
-  findings, and the comments written into the G-code itself. Saved files are
-  unchanged — a design made in French opens the same in English.
+  language automatically, and the language menu in the top bar (or on the start
+  screen) changes it at any time. Still in English for now: the User Guide
+  (help), the pre-flight check's findings, and the comments written into the
+  G-code itself. Saved files are unchanged — a design made in French opens the
+  same in English.
 - **A way to the desktop app from the web.** Help ▸ Download the Desktop App,
   and a line in About. When a browser can't connect to a machine over USB (no
   Web Serial, e.g. Safari), the message now also offers the desktop app, which
@@ -29,8 +39,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   available" note with a Download link; "Later" hides it until the next version.
   The Microsoft Store version updates through the Store instead.
 
+### Fixed
+
+- **Connecting over USB no longer sticks on "Disconnected".** An Arduino GRBL
+  board resets when the port opens and missed the only status request, so the
+  window never saw it answer. The app now keeps asking until the controller
+  replies, and says "Port open — waiting for controller" meanwhile, which also
+  tells a wrong baud rate apart from a port that failed to open.
+- **A job the controller rejected is no longer reported as "Job completed!".**
+  When the controller answers a line with an `error:` or `ALARM:`, the machine
+  window now says which line stopped the job and what the controller said.
+  Stopping a job yourself says "Job stopped."
+- **The 3D preview and G-code export can no longer hang.** If the background
+  worker that renders the preview or generates the program failed, the app
+  used to wait forever ("Rendering preview…" never cleared). It now falls back
+  to doing the work directly.
+- **Tool strip in Firefox.** When the window was too short for one column of
+  tools, the second column was hidden under the canvas in Firefox, so tools
+  such as fillet, trim and mirror couldn't be reached.
+
 ### Changed
 
+- **Microsoft Store version:** the Store package now needs Windows 10 version
+  1709 or later on every PC (it was 1607 for x64). Both are long out of
+  support. The installers downloaded from rcamhub.com are unaffected.
 - **A tidier start screen once you have projects.** Your recent projects are
   now a plain list directly under New and Open, instead of a small scrolling
   box, and the separate "Resume Last Project" card is gone (it was the first
@@ -40,12 +72,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   "Sep 16"), and the CNC/Laser label on each example sits under its name
   instead of on top of the drawing. Returning users get a short "Welcome back"
   in place of the introduction.
-
-### Fixed
-
-- **Tool strip in Firefox.** When the window was too short for one column of
-  tools, the second column was hidden under the canvas in Firefox, so tools
-  such as fillet, trim and mirror couldn't be reached.
 
 ---
 

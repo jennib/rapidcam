@@ -4,7 +4,7 @@ import type { CAMOperation } from "../src/cam/types";
 import { registerEmbeddedImage } from "../src/core/imageManager";
 import { CADDocument } from "../src/model/document";
 import { RasterImageEntity } from "../src/model/entities";
-import { CamBar } from "../src/ui/camBar";
+import type { CamBar } from "../src/ui/camBar";
 import { CamExportService } from "../src/ui/camBar/camExportService";
 import { mountCamBar } from "./support/camBar";
 
