@@ -584,6 +584,19 @@ export const zh: TranslationDictionary = {
     "keepVariableBtn": "保留变量"
   },
   "layers": {
+    "newLayerName": "图层 {n}",
+    "defaultName": "图层",
+    "moveSelectionHere": "将所选移到此处",
+    "movedSelection": "已将所选移至 {layer}",
+    "selectAllOnLayer": "选择图层上的全部",
+    "setActive": "设为当前图层",
+    "deleteTitle": "删除图层？",
+    "deleteMessage": {
+      "other": "图层“{name}”包含 {count} 个对象。\n删除图层也会删除它们。"
+    },
+    "deleteOpsWarning": {
+      "other": "警告：此图层上的对象关联了以下刀路："
+    },
     "title": "图层",
     "newLayer": "+ 新建图层",
     "colorTip": "图层颜色 — {color}",
@@ -1522,6 +1535,11 @@ export const zh: TranslationDictionary = {
     "sweepAreaTip": "在画布上拖拽出待填充区域，数量将自动计算"
   },
   "compare": {
+    "changes": "更改",
+    "since": "自 {name} 以来",
+    "noDifferences": "没有差异。两个文件描述的是同一个设计。",
+    "notOnCanvasHeader": "不在画布上",
+    "noGeometry": "此更改没有可显示的几何",
     "unchangedAria": "未更改 — 显示或隐藏",
     "countAria": "{label}，{n} — 显示或隐藏",
     "toggleTip_added": "显示或隐藏新增的几何",
@@ -2375,5 +2393,109 @@ export const zh: TranslationDictionary = {
     "spoilboardMarginTooLarge": "边距对网格尺寸来说太大 — 已省略孔阵列。",
     "trayWallTooLarge": "外围壁厚对托盘尺寸来说太大 — 已省略格位。",
     "trayDivider": "隔板厚度对 {n} 个格位来说太宽。"
+  },
+  "preview3d": {
+    "sideATip": "顶面（按绘制加工，含定位销孔）",
+    "sideBTip": "底面（翻转并镜像）",
+    "sideA": "A 面",
+    "sideB": "B 面",
+    "simulate": "模拟",
+    "simulateTip": "沿生成的刀路动画演示刀具",
+    "stopTip": "退出模拟并显示成品零件",
+    "inlayBoardA": "A 板 — 母模。公模（B 板）在第二块板上加工，不在预览中显示。",
+    "silentOps": {
+      "other": "{count} 个刀路没有切除任何材料"
+    },
+    "nothingToCut": "{name} — 没有可切削的内容，因此不显示。",
+    "scopeTip": "显示到所选刀路为止的毛坯",
+    "allToolpaths": "全部刀路",
+    "resume": "继续",
+    "pause": "暂停",
+    "animMillOnly": "刀路动画目前仅支持平面铣削作业。",
+    "building": "正在构建模拟…",
+    "buildFailed": "无法构建刀路。",
+    "nothingToAnimate": "没有可演示的刀路 — 请先添加刀路。",
+    "rendering": "正在渲染预览…"
+  },
+  "appMsgs": {
+    "noLooseGeometry": "没有可选的散件几何 — 可能位于隐藏或锁定的图层上",
+    "selectedLoose": {
+      "other": "已选择 {count} 个散件图元"
+    },
+    "dimConflicts": "此尺寸与相同点上的“{type}”约束直接冲突",
+    "dimFullyConstrained": "草图已完全约束 — 请先删除一个尺寸或约束",
+    "dimUnreachable": "求解器无法达到该数值 — 在几何上可能不可行",
+    "compareFailed": "无法与 {name} 比较 — {error}",
+    "compareHint": "比较 — 绿色为新增，红色为删除，琥珀色为更改。选择一项更改即可跳转查看。",
+    "cantMoveFullyConstrained": "已完全约束 — 请修改尺寸或删除约束后再移动",
+    "constraintsResisted": "约束阻止了移动 — 双击可选择相连的几何",
+    "finishedBlock": "已完成块编辑"
+  },
+  "share": {
+    "title": "分享 RapidCAM",
+    "desc": "帮忙宣传 — 每次分享都很重要！",
+    "copy": "复制",
+    "copied": "已复制！",
+    "via": "分享到",
+    "coffee": "☕ 或请我喝杯咖啡支持开发",
+    "promptText": "喜欢 RapidCAM 吗？分享一下：",
+    "copyLink": "复制链接",
+    "dismiss": "关闭"
+  },
+  "laserPresets": {
+    "title": "激光材料预设",
+    "kind_cut": "切割",
+    "kind_engrave": "雕刻",
+    "kind_score": "划线",
+    "empty": "尚无预设。激光功率和速度取决于您的机器和材料，因此无法提供有用的默认值。请运行“材料测试”，找到切割或雕刻效果干净的格子，然后在刀路对话框中使用“另存为预设…”。",
+    "deleteTitle": "删除预设",
+    "deleteMessage": "删除“{name}”？此操作无法撤销。",
+    "power": "功率 (%)",
+    "passes": "遍数",
+    "feed": "进给 ({unit}/min)",
+    "kerf": "切缝 ({unit})",
+    "airAssist": "气辅",
+    "done": "完成"
+  },
+  "imageAdjust": {
+    "title": "调整图像以便雕刻",
+    "note": "越暗 = 雕刻越深/越重，白色 = 不加工。调整亮度和对比度使主体清晰 — 预览即机器将再现的效果。",
+    "brightness": "亮度",
+    "contrast": "对比度",
+    "reset": "重置"
+  },
+  "materialTest": {
+    "title": "激光材料测试",
+    "note": "方格矩阵：行为功率变化，列为速度变化。在您的材料上运行后，读取效果最好的格子所在的行/列。",
+    "modeEngrave": "雕刻（填充方块）",
+    "modeCut": "切割（方块轮廓）",
+    "testType": "测试类型",
+    "powerSweep": "功率扫描 (%) — 行",
+    "minPower": "最小功率",
+    "maxPower": "最大功率",
+    "steps": "级数",
+    "speedSweep": "速度扫描 (mm/min) — 列",
+    "minSpeed": "最小速度",
+    "maxSpeed": "最大速度",
+    "grid": "网格",
+    "cellSize": "格子尺寸 (mm)",
+    "gap": "间隙 (mm)",
+    "fillSpacing": "填充间距 (mm)",
+    "passesPerCell": "每格遍数",
+    "axisLabels": "雕刻坐标标签",
+    "generate": "生成"
+  },
+  "sender": {
+    "title": "发送 G 代码",
+    "webSerialName": "USB 直连 / Web Serial",
+    "webSerialBlurb": "通过 USB 直接连接 GRBL / FluidNC 控制器，进行点动、对零、探测和传输。",
+    "openController": "打开控制器",
+    "connectedTo": "已连接到 {app}！",
+    "connectionFailed": "连接失败。",
+    "geditorBlurb": "先在浏览器中阅读、编辑并 3D 模拟程序（{site}）。",
+    "open": "打开",
+    "remember": "记住我的选择（可在机器设置中更改）",
+    "test": "测试",
+    "send": "发送"
   }
 };

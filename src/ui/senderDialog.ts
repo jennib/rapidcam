@@ -1,17 +1,18 @@
 import {
   getGsenderUrl,
-  setGsenderUrl,
   getNcsenderUrl,
+  setGsenderUrl,
   setNcsenderUrl,
   setSenderApp,
 } from "../core/prefs";
+import { t } from "../i18n";
+import { webSerialUnsupportedMessage } from "../io/desktopDownload";
+import { GEDITOR_URL } from "../io/geditor";
 import { testGsenderConnection } from "../io/gsender";
 import { testNcsenderConnection } from "../io/ncsender";
 import { isWebSerialSupported } from "../io/webserial";
-import { webSerialUnsupportedMessage } from "../io/desktopDownload";
-import { GEDITOR_URL } from "../io/geditor";
-import { toast } from "./toast";
 import { registerModal } from "./modal";
+import { toast } from "./toast";
 
 /**
  * Where a finished program can go:
@@ -33,7 +34,7 @@ export function showSenderDialog(onSend: (app: SendTarget) => void): void {
   hdr.className = "tp-dialog-header";
 
   const title = document.createElement("h3");
-  title.textContent = "Send G-code";
+  title.textContent = t("sender.title");
 
   const body = document.createElement("div");
   body.className = "tp-dialog-body";
@@ -54,11 +55,9 @@ export function showSenderDialog(onSend: (app: SendTarget) => void): void {
 
   // Web Serial direct machine card
   const sCard = createSenderCard({
-    name: "Direct USB / Web Serial",
-    blurb: isWebSerialSupported()
-      ? "Connect directly to your GRBL / FluidNC controller via USB to jog, zero, probe, and stream."
-      : webSerialUnsupportedMessage(),
-    sendLabel: "Open Controller",
+    name: t("sender.webSerialName"),
+    blurb: isWebSerialSupported() ? t("sender.webSerialBlurb") : webSerialUnsupportedMessage(),
+    sendLabel: t("sender.openController"),
     onSend: () => {
       finalApp = "WebSerial";
       onSend("WebSerial");
@@ -74,7 +73,7 @@ export function showSenderDialog(onSend: (app: SendTarget) => void): void {
       placeholder: "http://localhost:8000",
       onTest: async (url) => {
         const res = await testGsenderConnection(url);
-        return res.ok ? "Connected to gSender!" : "Connection failed.";
+        return res.ok ? t("sender.connectedTo", { app: "gSender" }) : t("sender.connectionFailed");
       },
     },
     onSend: (url) => {
@@ -93,7 +92,7 @@ export function showSenderDialog(onSend: (app: SendTarget) => void): void {
       placeholder: "http://localhost:8090",
       onTest: async (url) => {
         const res = await testNcsenderConnection(url);
-        return res.ok ? "Connected to ncSender!" : "Connection failed.";
+        return res.ok ? t("sender.connectedTo", { app: "ncSender" }) : t("sender.connectionFailed");
       },
     },
     onSend: (url) => {
@@ -107,8 +106,8 @@ export function showSenderDialog(onSend: (app: SendTarget) => void): void {
   // GEditor card
   const eCard = createSenderCard({
     name: "GEditor",
-    blurb: `Read, edit and 3D-simulate the program in your browser first (${GEDITOR_URL.replace(/^https?:\/\/|\/$/g, "")}).`,
-    sendLabel: "Open",
+    blurb: t("sender.geditorBlurb", { site: GEDITOR_URL.replace(/^https?:\/\/|\/$/g, "") }),
+    sendLabel: t("sender.open"),
     onSend: () => {
       finalApp = "GEditor";
       onSend("GEditor");
@@ -122,10 +121,7 @@ export function showSenderDialog(onSend: (app: SendTarget) => void): void {
   remRow.style.cssText = "display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;";
   const remCb = document.createElement("input");
   remCb.type = "checkbox";
-  remRow.append(
-    remCb,
-    document.createTextNode("Remember my choice (can be changed in Machine Settings)"),
-  );
+  remRow.append(remCb, document.createTextNode(t("sender.remember")));
   body.append(remRow);
 
   const closeBtn = document.createElement("button");
@@ -189,13 +185,13 @@ function createSenderCard({ name, blurb, url, sendLabel, onSend }: SenderCardOpt
 
     const testBtn = document.createElement("button");
     testBtn.className = "btn";
-    testBtn.textContent = "Test";
+    testBtn.textContent = t("sender.test");
     testBtn.addEventListener("click", async () => {
       testBtn.disabled = true;
       testBtn.textContent = "...";
       const res = await url.onTest(input!.value);
       toast(res);
-      testBtn.textContent = "Test";
+      testBtn.textContent = t("sender.test");
       testBtn.disabled = false;
     });
 
@@ -208,7 +204,7 @@ function createSenderCard({ name, blurb, url, sendLabel, onSend }: SenderCardOpt
   sendBtn.className = "cam-gen-btn";
   sendBtn.style.padding = "4px 12px";
   sendBtn.style.margin = "0"; // override default margin
-  sendBtn.textContent = sendLabel ?? "Send";
+  sendBtn.textContent = sendLabel ?? t("sender.send");
   sendBtn.addEventListener("click", () => onSend(input?.value ?? ""));
 
   row.append(sendBtn);

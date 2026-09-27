@@ -20,29 +20,32 @@ import { track } from "./analytics";
 import { buildSideA, buildSideB, opFace } from "./cam/flip";
 import { defaultRotarySettings } from "./cam/klein";
 import { laserPreviewPaths } from "./cam/lasergcode";
-import { rasterizeStockInWorker, rasterizeTimelineInWorker } from "./cam/rasterWorkerClient";
 import { checkOpMachinability } from "./cam/machinability";
+import { rasterizeStockInWorker, rasterizeTimelineInWorker } from "./cam/rasterWorkerClient";
 import {
   type HeightMap,
   materializeEvents,
-  rasterizeStock,
   type RasterEvent,
   type RasterEventSpec,
   type RasterReplayContext,
+  rasterizeStock,
 } from "./cam/stockRasterizer";
+import { stockFrame } from "./cam/toolpathAnimation";
 import { type CAMOperation, getAssociatedOperations, OP_EXPECTED_TO_CUT } from "./cam/types";
 import { WebGLPreview } from "./cam/webglPreview";
-import { stockFrame } from "./cam/toolpathAnimation";
 import { initBundledFonts } from "./core/fontManager";
 import { measure } from "./core/longTasks";
 import { getPostFor } from "./core/prefs";
-import { singleBlockOf, translateBlock } from "./core/transform";
+import { singleBlockOf, translateBlock, zoomToSelectionBounds } from "./core/transform";
 import { dist, type Vec2 } from "./core/vec2";
 import { findFeatureForEntities, GENERATORS, noteFeatureTranslation } from "./generators/index";
+import { onLocaleChange, t, tPlural } from "./i18n";
 import { SnapEngine, type SnapResult } from "./input/snapping";
-import { ProjectManager } from "./io/projectManager";
+import { openFile } from "./io/fileio";
 import { consumeHubLink, hubOriginRef, rememberHubOrigin } from "./io/hubLink";
+import { ProjectManager } from "./io/projectManager";
 import { consumeSharedDesign } from "./io/shareLink";
+import { editBlockStatus, exitBlockEdit } from "./model/blockLibrary";
 import type { Geo } from "./model/constraints";
 import {
   type Dimension,
@@ -66,6 +69,7 @@ import {
   runCommand,
   SEP,
 } from "./shell/commands";
+import { buildCompare, type CompareSession, refreshCompare } from "./shell/compareSession";
 import { SolveCoordinator, type SolveSinks } from "./shell/solveCoordinator";
 import type { EntityStatusMap, PinMap } from "./solver/solver";
 import type { CenterAxis } from "./tools/centerCommand";
@@ -78,8 +82,6 @@ import {
   selectionSnapPositions,
 } from "./tools/selectTool";
 import { createTools, getToolHint, TOOL_SHORTCUTS } from "./tools/shortcuts";
-import { onLocaleChange, t, tPlural } from "./i18n";
-import { zoomToSelectionBounds } from "./core/transform";
 import {
   ToolManager,
   type ToolPointerEvent,
@@ -89,28 +91,28 @@ import {
 import { AlignBar } from "./ui/alignBar";
 import { busyOff, busyOn } from "./ui/busy";
 import { CamBar } from "./ui/camBar";
-import { ConstraintBar } from "./ui/constraintBar";
 import { CompareBar, type DiffToggleKey } from "./ui/compareBar";
 import { CompareList } from "./ui/compareList";
-import { buildCompare, refreshCompare, type CompareSession } from "./shell/compareSession";
+import { ConstraintBar } from "./ui/constraintBar";
 import { ContextMenu, type ContextMenuEntry } from "./ui/contextMenu";
 import { DesignTreePanel, describeEntity } from "./ui/designTree";
 import { DimEditor } from "./ui/dimEditor";
+import { showError } from "./ui/errorNotice";
 import { openGeneratorDialog } from "./ui/generatorDialog";
-import { openStlExportDialog } from "./ui/stlExportDialog";
 import { showHelpDialog } from "./ui/helpDialog";
 import { LayersBar } from "./ui/layersBar";
 import { closeAllModals, confirmDialog, isModalOpen } from "./ui/modal";
+import { constraintLabel } from "./ui/modelLabels";
 import { showMachineSettingsDialog } from "./ui/postSettingsDialog";
 import { PropertiesBar } from "./ui/propertiesBar";
 import { SELECT_OTHER_DELAY_MS, showSelectOther } from "./ui/selectOther";
 import { SettingsBar } from "./ui/settingsBar";
 import { showShortcutOverlay } from "./ui/shortcutOverlay";
 import { StatusBar, solveStatusLabel } from "./ui/statusBar";
-import { editBlockStatus, exitBlockEdit } from "./model/blockLibrary";
+import { openStlExportDialog } from "./ui/stlExportDialog";
+import { toast } from "./ui/toast";
 import { ToolPalette } from "./ui/toolPalette";
 import { TopBar } from "./ui/topBar";
-import { toast } from "./ui/toast";
 import { VariablesBar } from "./ui/variablesBar";
 import { showWelcomeScreen } from "./ui/welcomeScreen";
 import type {
@@ -120,8 +122,6 @@ import type {
   PreviewShape,
   StitchPreview,
 } from "./view/overlay";
-import { openFile } from "./io/fileio";
-import { showError } from "./ui/errorNotice";
 import { Renderer } from "./view/renderer";
 import { Viewport } from "./view/viewport";
 
@@ -707,10 +707,7 @@ export class App {
       const b = document.createElement("button");
       b.textContent = label;
       b.dataset.side = side;
-      b.title =
-        side === "A"
-          ? "Top face (cut as drawn, with pin holes)"
-          : "Bottom face (flipped and mirrored)";
+      b.title = side === "A" ? t("preview3d.sideATip") : t("preview3d.sideBTip");
       b.addEventListener("click", () => {
         this.preview3DSide = side;
         this.updateSideToggle();
@@ -718,7 +715,7 @@ export class App {
       });
       return b;
     };
-    wrap.append(mk("Side A", "A"), mk("Side B", "B"));
+    wrap.append(mk(t("preview3d.sideA"), "A"), mk(t("preview3d.sideB"), "B"));
     webglHost.appendChild(wrap);
     this.sideToggle = wrap;
   }
@@ -739,8 +736,8 @@ export class App {
     if (this.playButton) return;
     const b = document.createElement("button");
     b.className = "webgl-play-btn";
-    this.setPlayLabel(b, ICONS.play, "Simulate");
-    b.title = "Animate the tool along the posted toolpath";
+    this.setPlayLabel(b, ICONS.play, t("preview3d.simulate"));
+    b.title = t("preview3d.simulateTip");
     b.addEventListener("click", () => this.toggleSimulation(b));
     webglHost.appendChild(b);
     this.playButton = b;
@@ -748,7 +745,7 @@ export class App {
     const stop = document.createElement("button");
     stop.className = "webgl-stop-btn";
     stop.textContent = "✕";
-    stop.title = "Exit the simulation and show the finished part";
+    stop.title = t("preview3d.stopTip");
     stop.style.display = "none";
     stop.addEventListener("click", () => this.stopSimulation());
     webglHost.appendChild(stop);
@@ -824,8 +821,7 @@ export class App {
       el.style.display = "none";
       return;
     }
-    el.textContent =
-      "Board A — the pocket. The plug (board B) is cut from a second board and is not previewed.";
+    el.textContent = t("preview3d.inlayBoardA");
     el.style.display = "";
   }
 
@@ -843,10 +839,7 @@ export class App {
     el.innerHTML = "";
     const head = document.createElement("div");
     head.style.fontWeight = "600";
-    head.textContent =
-      named.length === 1
-        ? "1 toolpath removes no material"
-        : `${named.length} toolpaths remove no material`;
+    head.textContent = tPlural("preview3d.silentOps", named.length);
     el.appendChild(head);
     for (const op of named) {
       const line = document.createElement("div");
@@ -854,7 +847,7 @@ export class App {
       const why = checkOpMachinability(this.doc, op)[0];
       line.textContent = why
         ? `${op.name} — ${why.message.replace(/^"[^"]*":\s*/, "")}`
-        : `${op.name} — nothing to cut, so nothing is drawn.`;
+        : t("preview3d.nothingToCut", { name: op.name });
       el.appendChild(line);
     }
     el.style.display = "";
@@ -865,7 +858,7 @@ export class App {
     if (this.focusSelect) return;
     const sel = document.createElement("select");
     sel.className = "webgl-focus-select";
-    sel.title = "Show the stock up to a chosen toolpath";
+    sel.title = t("preview3d.scopeTip");
     sel.addEventListener("change", () => {
       this.previewFocusOpId = sel.value || null;
       this.resetSimulation();
@@ -890,7 +883,7 @@ export class App {
     sel.innerHTML = "";
     const all = document.createElement("option");
     all.value = "";
-    all.textContent = "All toolpaths";
+    all.textContent = t("preview3d.allToolpaths");
     sel.appendChild(all);
     for (let i = 0; i < ops.length; i++) {
       const opt = document.createElement("option");
@@ -915,19 +908,19 @@ export class App {
     if (this.simState === "playing") {
       this.webglPreview.pause();
       this.simState = "paused";
-      this.setPlayLabel(btn, ICONS.play, "Resume");
+      this.setPlayLabel(btn, ICONS.play, t("preview3d.resume"));
       return;
     }
     if (this.simState === "paused") {
       this.webglPreview.play();
       this.simState = "playing";
-      this.setPlayLabel(btn, ICONS.pause, "Pause");
+      this.setPlayLabel(btn, ICONS.pause, t("preview3d.pause"));
       return;
     }
     if (this.simState === "building") return; // a build is already in flight
     const { ops, doc } = this.previewInput();
     if (doc.isRotary) {
-      toast("Toolpath animation is for flat mill jobs so far.");
+      toast(t("preview3d.animMillOnly"));
       return;
     }
 
@@ -945,7 +938,7 @@ export class App {
     // can't be used (the same cost the static preview already accepts).
     const seq = ++this.simSeq;
     this.simState = "building";
-    busyOn("Building simulation…");
+    busyOn(t("preview3d.building"));
     let hm: ReturnType<typeof rasterizeStock>;
     let events: RasterEvent[];
     let base: Float32Array | undefined;
@@ -978,7 +971,7 @@ export class App {
       events = materializeEvents(specs, ctx);
     } catch {
       this.simState = "idle";
-      toast("Couldn't build the toolpath.");
+      toast(t("preview3d.buildFailed"));
       return;
     } finally {
       busyOff();
@@ -987,7 +980,7 @@ export class App {
 
     if (events.length < 2) {
       this.simState = "idle";
-      toast("No toolpath to animate — add a toolpath first.");
+      toast(t("preview3d.nothingToAnimate"));
       return;
     }
 
@@ -1016,7 +1009,7 @@ export class App {
     );
     this.webglPreview.play();
     this.simState = "playing";
-    this.setPlayLabel(btn, ICONS.pause, "Pause");
+    this.setPlayLabel(btn, ICONS.pause, t("preview3d.pause"));
     if (this.stopButton) this.stopButton.style.display = "block";
   }
 
@@ -1032,7 +1025,7 @@ export class App {
     if (!this.webglPreview) return;
     this.webglPreview.pause();
     this.simState = "idle";
-    if (this.playButton) this.setPlayLabel(this.playButton, ICONS.play, "Simulate");
+    if (this.playButton) this.setPlayLabel(this.playButton, ICONS.play, t("preview3d.simulate"));
     if (this.stopButton) this.stopButton.style.display = "none";
   }
 
@@ -1127,7 +1120,7 @@ export class App {
         })()
       : null;
 
-    busyOn("Rendering preview…");
+    busyOn(t("preview3d.rendering"));
     try {
       const hm = await rasterizeStockInWorker(doc, ops);
       if (gen !== this.previewGen || !this.preview3DVisible) return;
@@ -1237,9 +1230,7 @@ export class App {
     // geometry may all be on a hidden or locked layer, and a silent no-op there
     // reads as a broken control.
     this.statusBar.flash(
-      n === 0
-        ? "No loose geometry you can select — it may be on a hidden or locked layer"
-        : `Selected ${n} loose ${n === 1 ? "entity" : "entities"}`,
+      n === 0 ? t("appMsgs.noLooseGeometry") : tPlural("appMsgs.selectedLoose", n),
       n === 0 ? "warn" : "info",
     );
   }
@@ -1825,13 +1816,10 @@ export class App {
       // it is attached to allows).
       const conflict = findConflictingConstraint(dim, this.doc.constraints);
       if (conflict) {
-        const typeStr = conflict.type.charAt(0).toUpperCase() + conflict.type.slice(1);
-        this.dimCommitFailure = `This dimension directly conflicts with a ${typeStr} constraint on the same points`;
+        this.dimCommitFailure = t("appMsgs.dimConflicts", { type: constraintLabel(conflict.type) });
       } else {
         this.dimCommitFailure =
-          this.currentDof() <= 0
-            ? "The sketch is already fully constrained — remove a dimension or constraint first"
-            : "The solver couldn't reach that value — it may not be geometrically possible";
+          this.currentDof() <= 0 ? t("appMsgs.dimFullyConstrained") : t("appMsgs.dimUnreachable");
       }
       // Full rollback to the captured snapshot: the solver already moved geometry,
       // so reverting just the three dim fields and re-solving isn't guaranteed to
@@ -2094,15 +2082,13 @@ export class App {
     try {
       this.compare = buildCompare(this.doc, picked.file, picked.name, this.project.currentFileName);
     } catch (e) {
-      showError(`Could not compare with ${picked.name} — ${(e as Error).message}`);
+      showError(t("appMsgs.compareFailed", { name: picked.name, error: (e as Error).message }));
       return;
     }
     this.renderer.diff = this.compare.view;
     for (const el of this.compareHides) el.hidden = true;
     this.paintCompare();
-    this.statusBar.setHint(
-      "Compare — green added, red removed, amber changed. Pick a change to go and look at it.",
-    );
+    this.statusBar.setHint(t("appMsgs.compareHint"));
     this.requestRender();
   }
 
@@ -2251,9 +2237,7 @@ export class App {
   private nudgeSelected(dx: number, dy: number, firstPress: boolean): void {
     if (this.doc.selected.length === 0) return;
     if (this.currentDof() <= 0) {
-      this.statusBar.flash(
-        "Fully constrained — edit a dimension or remove a constraint to move this",
-      );
+      this.statusBar.flash(t("appMsgs.cantMoveFullyConstrained"));
       return;
     }
     if (firstPress) this.project.pushHistory();
@@ -2283,9 +2267,7 @@ export class App {
       before.length > 0 &&
       meanDeviation(before, { x: dx, y: dy }, selectionSnapPositions(this.doc)) > 0.4 * req
     ) {
-      this.statusBar.flash(
-        "Constraints resisted the move — double-click selects connected geometry",
-      );
+      this.statusBar.flash(t("appMsgs.constraintsResisted"));
     }
     this.doc.emitChange();
   }
@@ -2328,7 +2310,8 @@ export class App {
     // enablement is a question about what is selected now, not a moment ago.
     // The world point rides along so Paste lands under the cursor.
     const ctx = this.commandContext(world);
-    const entries: ContextMenuEntry[] = resolveLayout(CONTEXT_MENU_LAYOUT, ctx).map((entry) =>
+    const layout = resolveLayout(CONTEXT_MENU_LAYOUT, ctx);
+    const entries: ContextMenuEntry[] = layout.map((entry) =>
       entry === SEP
         ? "sep"
         : {
@@ -2342,7 +2325,7 @@ export class App {
     if (this.doc.selected.length > 0 && this.doc.layers.length > 1) {
       const selectedEnts = this.doc.selected;
       const moveToLayerItem: ContextMenuEntry = {
-        label: "Move to Layer",
+        label: t("designTree.moveToLayer"),
         children: this.doc.layers.map((l) => ({
           label: l.name,
           colorDot: l.color,
@@ -2350,18 +2333,18 @@ export class App {
           onClick: () => {
             this.project.pushHistory();
             this.doc.moveEntitiesToLayer(selectedEnts, l.id);
-            toast(`Moved to ${l.name}`);
+            toast(t("designTree.movedTo", { layer: l.name }));
           },
         })),
       };
 
       // Place after block commands if present, or before the view navigation commands
-      const insertIdx = entries.findIndex(
+      // By command id, not by label: the labels are translated, and matching
+      // English text put the row in the wrong place in every other language.
+      const insertIdx = layout.findIndex(
         (e) =>
-          typeof e === "object" &&
-          (e.label === "Explode Block" ||
-            e.label === "Make Block" ||
-            e.label === "Remove from Block"),
+          e !== SEP &&
+          (e.id === "explode-block" || e.id === "make-block" || e.id === "remove-from-block"),
       );
       if (insertIdx !== -1) {
         entries.splice(insertIdx + 1, 0, moveToLayerItem);
@@ -2450,7 +2433,7 @@ export class App {
       if (this.tools.active.id === "select" && this.doc.editingBlock !== null) {
         this.project.pushHistory();
         exitBlockEdit(this.doc);
-        this.statusBar.flash(editBlockStatus(this.doc) ?? "Finished editing the block", "info");
+        this.statusBar.flash(editBlockStatus(this.doc) ?? t("appMsgs.finishedBlock"), "info");
         this.runSolve();
         return;
       }

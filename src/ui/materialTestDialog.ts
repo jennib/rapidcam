@@ -1,4 +1,5 @@
-import { type MaterialTestParams, MATERIAL_TEST_DEFAULTS } from "../cam/materialTest";
+import { MATERIAL_TEST_DEFAULTS, type MaterialTestParams } from "../cam/materialTest";
+import { t } from "../i18n";
 import { registerModal } from "./modal";
 
 type TestConfig = Omit<MaterialTestParams, "origin">;
@@ -31,7 +32,7 @@ export function openMaterialTestDialog(onConfirm: (cfg: TestConfig) => void): vo
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
   const titleEl = document.createElement("h3");
-  titleEl.textContent = "Laser Material Test";
+  titleEl.textContent = t("materialTest.title");
   hdr.appendChild(titleEl);
   dialog.appendChild(hdr);
 
@@ -41,9 +42,7 @@ export function openMaterialTestDialog(onConfirm: (cfg: TestConfig) => void): vo
 
   const note = document.createElement("p");
   note.className = "post-settings-note";
-  note.textContent =
-    "A grid of squares sweeping power (rows) against speed (columns). " +
-    "Run it on your material, then read the best cell's row/column.";
+  note.textContent = t("materialTest.note");
   body.appendChild(note);
 
   const num = (label: string, get: () => number, set: (v: number) => void): HTMLElement => {
@@ -65,8 +64,8 @@ export function openMaterialTestDialog(onConfirm: (cfg: TestConfig) => void): vo
   const modeSel = document.createElement("select");
   modeSel.className = "unit";
   for (const [v, l] of [
-    ["engrave", "Engrave (fill squares)"],
-    ["cut", "Cut (square outlines)"],
+    ["engrave", t("materialTest.modeEngrave")],
+    ["cut", t("materialTest.modeCut")],
   ] as const) {
     const o = document.createElement("option");
     o.value = v;
@@ -74,78 +73,78 @@ export function openMaterialTestDialog(onConfirm: (cfg: TestConfig) => void): vo
     modeSel.appendChild(o);
   }
   modeSel.value = d.mode;
-  body.appendChild(row("Test type", modeSel));
+  body.appendChild(row(t("materialTest.testType"), modeSel));
 
-  body.appendChild(sec("Power sweep (%) — rows"));
+  body.appendChild(sec(t("materialTest.powerSweep")));
   num(
-    "Min power",
+    t("materialTest.minPower"),
     () => d.powerMin,
     (v) => {
       d.powerMin = clamp(v, 0, 100);
     },
   );
   num(
-    "Max power",
+    t("materialTest.maxPower"),
     () => d.powerMax,
     (v) => {
       d.powerMax = clamp(v, 0, 100);
     },
   );
   num(
-    "Steps",
+    t("materialTest.steps"),
     () => d.powerSteps,
     (v) => {
       d.powerSteps = Math.max(1, Math.round(v));
     },
   );
 
-  body.appendChild(sec("Speed sweep (mm/min) — columns"));
+  body.appendChild(sec(t("materialTest.speedSweep")));
   num(
-    "Min speed",
+    t("materialTest.minSpeed"),
     () => d.speedMin,
     (v) => {
       d.speedMin = Math.max(1, v);
     },
   );
   num(
-    "Max speed",
+    t("materialTest.maxSpeed"),
     () => d.speedMax,
     (v) => {
       d.speedMax = Math.max(1, v);
     },
   );
   num(
-    "Steps",
+    t("materialTest.steps"),
     () => d.speedSteps,
     (v) => {
       d.speedSteps = Math.max(1, Math.round(v));
     },
   );
 
-  body.appendChild(sec("Grid"));
+  body.appendChild(sec(t("materialTest.grid")));
   num(
-    "Cell size (mm)",
+    t("materialTest.cellSize"),
     () => d.cellSize,
     (v) => {
       d.cellSize = Math.max(1, v);
     },
   );
   num(
-    "Gap (mm)",
+    t("materialTest.gap"),
     () => d.gap,
     (v) => {
       d.gap = Math.max(0, v);
     },
   );
   const fillSpacingRow = num(
-    "Fill spacing (mm)",
+    t("materialTest.fillSpacing"),
     () => d.fillSpacing,
     (v) => {
       d.fillSpacing = Math.max(0.01, v);
     },
   );
   const passesRow = num(
-    "Passes per cell",
+    t("materialTest.passesPerCell"),
     () => d.cutPasses,
     (v) => {
       d.cutPasses = Math.max(1, Math.round(v));
@@ -171,17 +170,17 @@ export function openMaterialTestDialog(onConfirm: (cfg: TestConfig) => void): vo
   labelsChk.addEventListener("change", () => {
     d.labels = labelsChk.checked;
   });
-  body.appendChild(row("Engrave axis labels", labelsChk));
+  body.appendChild(row(t("materialTest.axisLabels"), labelsChk));
 
   const ftr = document.createElement("div");
   ftr.className = "tp-dialog-footer";
   const cancel = document.createElement("button");
   cancel.className = "btn";
-  cancel.textContent = "Cancel";
+  cancel.textContent = t("common.cancel");
   cancel.addEventListener("click", () => close());
   const create = document.createElement("button");
   create.className = "btn tp-apply-btn";
-  create.textContent = "Generate";
+  create.textContent = t("materialTest.generate");
   create.addEventListener("click", () => {
     if (d.powerMax < d.powerMin) [d.powerMin, d.powerMax] = [d.powerMax, d.powerMin];
     if (d.speedMax < d.speedMin) [d.speedMin, d.speedMax] = [d.speedMax, d.speedMin];

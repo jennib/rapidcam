@@ -592,6 +592,21 @@ export const fr: TranslationDictionary = {
     "keepVariableBtn": "Conserver la variable"
   },
   "layers": {
+    "newLayerName": "Calque {n}",
+    "defaultName": "Calque",
+    "moveSelectionHere": "Déplacer la sélection ici",
+    "movedSelection": "Sélection déplacée vers {layer}",
+    "selectAllOnLayer": "Tout sélectionner sur le calque",
+    "setActive": "Définir comme calque actif",
+    "deleteTitle": "Supprimer le calque ?",
+    "deleteMessage": {
+      "one": "Le calque « {name} » contient {count} objet.\nSupprimer le calque le supprime aussi.",
+      "other": "Le calque « {name} » contient {count} objets.\nSupprimer le calque les supprime aussi."
+    },
+    "deleteOpsWarning": {
+      "one": "Attention : un objet de ce calque est associé à des trajectoires :",
+      "other": "Attention : des objets de ce calque sont associés à des trajectoires :"
+    },
     "title": "Calques",
     "newLayer": "+ Nouveau calque",
     "colorTip": "Couleur du calque — {color}",
@@ -1540,6 +1555,11 @@ export const fr: TranslationDictionary = {
     "sweepAreaTip": "Définissez la zone à remplir ; les nombres d'éléments s'adaptent"
   },
   "compare": {
+    "changes": "Modifications",
+    "since": "depuis {name}",
+    "noDifferences": "Aucune différence. Les deux fichiers décrivent le même dessin.",
+    "notOnCanvasHeader": "Hors du canevas",
+    "noGeometry": "Cette modification n'a pas de géométrie à afficher",
     "unchangedAria": "Inchangé — afficher ou masquer",
     "countAria": "{label}, {n} — afficher ou masquer",
     "toggleTip_added": "Afficher ou masquer la géométrie ajoutée",
@@ -2427,5 +2447,111 @@ export const fr: TranslationDictionary = {
     "spoilboardMarginTooLarge": "La marge est trop grande pour les dimensions de la grille — réseau de trous omis.",
     "trayWallTooLarge": "La paroi extérieure est trop épaisse pour la taille du plateau — poches omises.",
     "trayDivider": "La séparation est trop épaisse pour {n} poches."
+  },
+  "preview3d": {
+    "sideATip": "Face du dessus (usinée telle que dessinée, avec trous de goupille)",
+    "sideBTip": "Face du dessous (retournée et en miroir)",
+    "sideA": "Face A",
+    "sideB": "Face B",
+    "simulate": "Simuler",
+    "simulateTip": "Animer l'outil le long de la trajectoire générée",
+    "stopTip": "Quitter la simulation et afficher la pièce finie",
+    "inlayBoardA": "Planche A — la poche. Le bouchon (planche B) est usiné dans une seconde planche et n'est pas prévisualisé.",
+    "silentOps": {
+      "one": "{count} trajectoire n'enlève aucune matière",
+      "other": "{count} trajectoires n'enlèvent aucune matière"
+    },
+    "nothingToCut": "{name} — rien à usiner, donc rien n'est dessiné.",
+    "scopeTip": "Afficher le brut jusqu'à une trajectoire choisie",
+    "allToolpaths": "Toutes les trajectoires",
+    "resume": "Reprendre",
+    "pause": "Pause",
+    "animMillOnly": "L'animation des trajectoires n'est disponible que pour le fraisage à plat pour l'instant.",
+    "building": "Construction de la simulation…",
+    "buildFailed": "Impossible de construire la trajectoire.",
+    "nothingToAnimate": "Aucune trajectoire à animer — ajoutez-en d'abord une.",
+    "rendering": "Rendu de l'aperçu…"
+  },
+  "appMsgs": {
+    "noLooseGeometry": "Aucune géométrie libre sélectionnable — elle est peut-être sur un calque masqué ou verrouillé",
+    "selectedLoose": {
+      "one": "{count} entité libre sélectionnée",
+      "other": "{count} entités libres sélectionnées"
+    },
+    "dimConflicts": "Cette cote est en conflit direct avec une contrainte {type} sur les mêmes points",
+    "dimFullyConstrained": "L'esquisse est déjà entièrement contrainte — supprimez d'abord une cote ou une contrainte",
+    "dimUnreachable": "Le solveur n'a pas pu atteindre cette valeur — elle n'est peut-être pas géométriquement possible",
+    "compareFailed": "Impossible de comparer avec {name} — {error}",
+    "compareHint": "Comparaison — vert ajouté, rouge supprimé, orange modifié. Choisissez une modification pour aller la voir.",
+    "cantMoveFullyConstrained": "Entièrement contraint — modifiez une cote ou supprimez une contrainte pour le déplacer",
+    "constraintsResisted": "Les contraintes ont bloqué le déplacement — un double-clic sélectionne la géométrie connectée",
+    "finishedBlock": "Modification du bloc terminée"
+  },
+  "share": {
+    "title": "Partager RapidCAM",
+    "desc": "Aidez à faire connaître RapidCAM — chaque partage compte !",
+    "copy": "Copier",
+    "copied": "Copié !",
+    "via": "Partager via",
+    "coffee": "☕ Ou offrez-moi un café pour soutenir le développement",
+    "promptText": "RapidCAM vous plaît ? Partagez-le :",
+    "copyLink": "Copier le lien",
+    "dismiss": "Fermer"
+  },
+  "laserPresets": {
+    "title": "Préréglages matériau laser",
+    "kind_cut": "Découpe",
+    "kind_engrave": "Gravure",
+    "kind_score": "Marquage",
+    "empty": "Aucun préréglage pour l'instant. La puissance et la vitesse du laser dépendent de votre machine et du matériau : il n'existe pas de valeurs par défaut utiles. Lancez un Test matériau, repérez la case qui a coupé ou gravé proprement, puis utilisez « Enregistrer comme préréglage… » dans la fenêtre de trajectoire.",
+    "deleteTitle": "Supprimer le préréglage",
+    "deleteMessage": "Supprimer « {name} » ? Cette action est irréversible.",
+    "power": "Puissance (%)",
+    "passes": "Passes",
+    "feed": "Avance ({unit}/min)",
+    "kerf": "Saignée ({unit})",
+    "airAssist": "Assistance d'air",
+    "done": "Terminé"
+  },
+  "imageAdjust": {
+    "title": "Ajuster l'image pour la gravure",
+    "note": "Sombre = gravure plus profonde/plus forte, blanc = intact. Réglez la luminosité et le contraste pour que le sujet soit bien lisible — l'aperçu est ce que la machine reproduit.",
+    "brightness": "Luminosité",
+    "contrast": "Contraste",
+    "reset": "Réinitialiser"
+  },
+  "materialTest": {
+    "title": "Test matériau laser",
+    "note": "Une grille de carrés faisant varier la puissance (rangées) et la vitesse (colonnes). Lancez-la sur votre matériau, puis lisez la rangée/colonne de la meilleure case.",
+    "modeEngrave": "Gravure (carrés remplis)",
+    "modeCut": "Découpe (contours des carrés)",
+    "testType": "Type de test",
+    "powerSweep": "Balayage de puissance (%) — rangées",
+    "minPower": "Puissance min.",
+    "maxPower": "Puissance max.",
+    "steps": "Paliers",
+    "speedSweep": "Balayage de vitesse (mm/min) — colonnes",
+    "minSpeed": "Vitesse min.",
+    "maxSpeed": "Vitesse max.",
+    "grid": "Grille",
+    "cellSize": "Taille des cases (mm)",
+    "gap": "Écart (mm)",
+    "fillSpacing": "Pas de remplissage (mm)",
+    "passesPerCell": "Passes par case",
+    "axisLabels": "Graver les légendes des axes",
+    "generate": "Générer"
+  },
+  "sender": {
+    "title": "Envoyer le G-code",
+    "webSerialName": "USB direct / Web Serial",
+    "webSerialBlurb": "Connectez-vous directement à votre contrôleur GRBL / FluidNC en USB pour déplacer, faire les zéros, palper et diffuser.",
+    "openController": "Ouvrir le contrôleur",
+    "connectedTo": "Connecté à {app} !",
+    "connectionFailed": "Échec de la connexion.",
+    "geditorBlurb": "Lisez, modifiez et simulez en 3D le programme dans votre navigateur d'abord ({site}).",
+    "open": "Ouvrir",
+    "remember": "Mémoriser mon choix (modifiable dans les réglages machine)",
+    "test": "Tester",
+    "send": "Envoyer"
   }
 };

@@ -586,6 +586,21 @@ export const en = {
     "keepVariableBtn": "Keep Variable"
   },
   "layers": {
+    "newLayerName": "Layer {n}",
+    "defaultName": "Layer",
+    "moveSelectionHere": "Move Selection Here",
+    "movedSelection": "Moved selection to {layer}",
+    "selectAllOnLayer": "Select All on Layer",
+    "setActive": "Set as Active Layer",
+    "deleteTitle": "Delete layer?",
+    "deleteMessage": {
+      "one": "Layer \"{name}\" contains {count} object.\nDeleting the layer deletes them too.",
+      "other": "Layer \"{name}\" contains {count} objects.\nDeleting the layer deletes them too."
+    },
+    "deleteOpsWarning": {
+      "one": "Warning: An object on this layer is associated with toolpaths:",
+      "other": "Warning: Objects on this layer are associated with toolpaths:"
+    },
     "title": "Layers",
     "newLayer": "+ New Layer",
     "colorTip": "Layer colour — {color}",
@@ -1534,6 +1549,11 @@ export const en = {
     "sweepAreaTip": "Sweep out the area to fill; the counts follow"
   },
   "compare": {
+    "changes": "Changes",
+    "since": "since {name}",
+    "noDifferences": "No differences. The two files describe the same design.",
+    "notOnCanvasHeader": "Not on the canvas",
+    "noGeometry": "This change has no geometry to show",
     "unchangedAria": "Unchanged — show or hide",
     "countAria": "{label}, {n} — show or hide",
     "toggleTip_added": "Show or hide added geometry",
@@ -2421,6 +2441,112 @@ export const en = {
     "spoilboardMarginTooLarge": "Margin is too large for the grid dimensions — hole array omitted.",
     "trayWallTooLarge": "Perimeter wall thickness is too large for the tray size — pockets omitted.",
     "trayDivider": "Divider thickness is too wide for {n} pockets."
+  },
+  "preview3d": {
+    "sideATip": "Top face (cut as drawn, with pin holes)",
+    "sideBTip": "Bottom face (flipped and mirrored)",
+    "sideA": "Side A",
+    "sideB": "Side B",
+    "simulate": "Simulate",
+    "simulateTip": "Animate the tool along the posted toolpath",
+    "stopTip": "Exit the simulation and show the finished part",
+    "inlayBoardA": "Board A — the pocket. The plug (board B) is cut from a second board and is not previewed.",
+    "silentOps": {
+      "one": "{count} toolpath removes no material",
+      "other": "{count} toolpaths remove no material"
+    },
+    "nothingToCut": "{name} — nothing to cut, so nothing is drawn.",
+    "scopeTip": "Show the stock up to a chosen toolpath",
+    "allToolpaths": "All toolpaths",
+    "resume": "Resume",
+    "pause": "Pause",
+    "animMillOnly": "Toolpath animation is for flat mill jobs so far.",
+    "building": "Building simulation…",
+    "buildFailed": "Couldn't build the toolpath.",
+    "nothingToAnimate": "No toolpath to animate — add a toolpath first.",
+    "rendering": "Rendering preview…"
+  },
+  "appMsgs": {
+    "noLooseGeometry": "No loose geometry you can select — it may be on a hidden or locked layer",
+    "selectedLoose": {
+      "one": "Selected {count} loose entity",
+      "other": "Selected {count} loose entities"
+    },
+    "dimConflicts": "This dimension directly conflicts with a {type} constraint on the same points",
+    "dimFullyConstrained": "The sketch is already fully constrained — remove a dimension or constraint first",
+    "dimUnreachable": "The solver couldn't reach that value — it may not be geometrically possible",
+    "compareFailed": "Could not compare with {name} — {error}",
+    "compareHint": "Compare — green added, red removed, amber changed. Pick a change to go and look at it.",
+    "cantMoveFullyConstrained": "Fully constrained — edit a dimension or remove a constraint to move this",
+    "constraintsResisted": "Constraints resisted the move — double-click selects connected geometry",
+    "finishedBlock": "Finished editing the block"
+  },
+  "share": {
+    "title": "Share RapidCAM",
+    "desc": "Help spread the word — every share makes a difference!",
+    "copy": "Copy",
+    "copied": "Copied!",
+    "via": "Share via",
+    "coffee": "☕ Or buy me a coffee to support development",
+    "promptText": "Enjoying RapidCAM? Share it:",
+    "copyLink": "Copy link",
+    "dismiss": "Dismiss"
+  },
+  "laserPresets": {
+    "title": "Laser Material Presets",
+    "kind_cut": "Cut",
+    "kind_engrave": "Engrave",
+    "kind_score": "Score",
+    "empty": "No presets yet. Laser power and speed depend on your machine and material, so there are no useful defaults to ship. Run a Material Test, find the cell that cut or engraved cleanly, then use “Save as preset…” in the toolpath dialog.",
+    "deleteTitle": "Delete preset",
+    "deleteMessage": "Delete “{name}”? This cannot be undone.",
+    "power": "Power (%)",
+    "passes": "Passes",
+    "feed": "Feed ({unit}/min)",
+    "kerf": "Kerf ({unit})",
+    "airAssist": "Air assist",
+    "done": "Done"
+  },
+  "imageAdjust": {
+    "title": "Adjust Image for Engraving",
+    "note": "Dark = deeper/stronger burn, white = untouched. Tune brightness and contrast so the subject reads clearly — the preview is what the machine reproduces.",
+    "brightness": "Brightness",
+    "contrast": "Contrast",
+    "reset": "Reset"
+  },
+  "materialTest": {
+    "title": "Laser Material Test",
+    "note": "A grid of squares sweeping power (rows) against speed (columns). Run it on your material, then read the best cell's row/column.",
+    "modeEngrave": "Engrave (fill squares)",
+    "modeCut": "Cut (square outlines)",
+    "testType": "Test type",
+    "powerSweep": "Power sweep (%) — rows",
+    "minPower": "Min power",
+    "maxPower": "Max power",
+    "steps": "Steps",
+    "speedSweep": "Speed sweep (mm/min) — columns",
+    "minSpeed": "Min speed",
+    "maxSpeed": "Max speed",
+    "grid": "Grid",
+    "cellSize": "Cell size (mm)",
+    "gap": "Gap (mm)",
+    "fillSpacing": "Fill spacing (mm)",
+    "passesPerCell": "Passes per cell",
+    "axisLabels": "Engrave axis labels",
+    "generate": "Generate"
+  },
+  "sender": {
+    "title": "Send G-code",
+    "webSerialName": "Direct USB / Web Serial",
+    "webSerialBlurb": "Connect directly to your GRBL / FluidNC controller via USB to jog, zero, probe, and stream.",
+    "openController": "Open Controller",
+    "connectedTo": "Connected to {app}!",
+    "connectionFailed": "Connection failed.",
+    "geditorBlurb": "Read, edit and 3D-simulate the program in your browser first ({site}).",
+    "open": "Open",
+    "remember": "Remember my choice (can be changed in Machine Settings)",
+    "test": "Test",
+    "send": "Send"
   }
 } as const;
 

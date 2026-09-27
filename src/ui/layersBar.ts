@@ -1,16 +1,16 @@
+import { loadPresets } from "../cam/laserPresets";
+import { DEFAULTS, getAssociatedOperations, type LaserJobKind } from "../cam/types";
+import { formatLength, fromMM, parseLength, toMM } from "../core/units";
+import { onLocaleChange, t, tPlural } from "../i18n";
+import { blockSubtreeEntityIds } from "../model/blockTree";
 import type { CADDocument, LayerDef } from "../model/document";
 import { uniqueId } from "../model/ids";
-import { confirmDialog } from "./modal";
-import { DEFAULTS, getAssociatedOperations, type LaserJobKind } from "../cam/types";
-import { loadPresets } from "../cam/laserPresets";
-import { formatLength, fromMM, parseLength, toMM } from "../core/units";
-import { STATE_ICONS } from "./stateIcons";
 import { ContextMenu } from "./contextMenu";
-import { toast } from "./toast";
-import { blockSubtreeEntityIds } from "../model/blockTree";
 import { getTreeDragPayload, setTreeDragPayload } from "./designTree";
-import { onLocaleChange, t, tPlural } from "../i18n";
 import { jobKindLabels, presetKindLabel } from "./laserLabels";
+import { confirmDialog } from "./modal";
+import { STATE_ICONS } from "./stateIcons";
+import { toast } from "./toast";
 
 export class LayersBar {
   private content!: HTMLElement;
@@ -71,7 +71,7 @@ export class LayersBar {
       this.pushHistory();
       const newLayer: LayerDef = {
         id: uniqueId("layer"),
-        name: `Layer ${this.doc.layers.length + 1}`,
+        name: t("layers.newLayerName", { n: this.doc.layers.length + 1 }),
         color: "#10b981", // default new layer color (emerald)
         visible: true,
         locked: false,
@@ -151,7 +151,7 @@ export class LayersBar {
       nameInp.title = layer.name;
       nameInp.onchange = () => {
         this.pushHistory();
-        layer.name = nameInp.value || "Layer";
+        layer.name = nameInp.value || t("layers.defaultName");
         this.doc.emitChange();
       };
       row.appendChild(nameInp);
@@ -283,7 +283,7 @@ export class LayersBar {
             const targets =
               ent.selected && this.doc.selected.length > 1 ? this.doc.selected : [ent];
             this.doc.moveEntitiesToLayer(targets, layer.id);
-            toast(`Moved to ${layer.name}`);
+            toast(t("designTree.movedTo", { layer: layer.name }));
           }
         } else if (payload.type === "group") {
           const g = this.doc.groups.find((x) => x.id === payload.id);
@@ -291,7 +291,7 @@ export class LayersBar {
             const memberIds = blockSubtreeEntityIds(this.doc, g);
             this.pushHistory();
             this.doc.moveEntitiesToLayer(memberIds, layer.id);
-            toast(`Moved to ${layer.name}`);
+            toast(t("designTree.movedTo", { layer: layer.name }));
           }
         }
         setTreeDragPayload(null);
@@ -315,16 +315,16 @@ export class LayersBar {
 
     this.menu.show(ev.clientX, ev.clientY, [
       {
-        label: "Move Selection Here",
+        label: t("layers.moveSelectionHere"),
         enabled: canMoveSelection,
         onClick: () => {
           this.pushHistory();
           this.doc.moveEntitiesToLayer(selectedEnts, layer.id);
-          toast(`Moved selection to ${layer.name}`);
+          toast(t("layers.movedSelection", { layer: layer.name }));
         },
       },
       {
-        label: "Select All on Layer",
+        label: t("layers.selectAllOnLayer"),
         enabled: entsOnLayer.length > 0,
         onClick: () => {
           this.doc.clearSelection();
@@ -333,7 +333,7 @@ export class LayersBar {
         },
       },
       {
-        label: "Set as Active Layer",
+        label: t("layers.setActive"),
         enabled: this.doc.activeLayerId !== layer.id,
         onClick: () => {
           this.doc.activeLayerId = layer.id;
@@ -342,7 +342,7 @@ export class LayersBar {
       },
       "sep",
       {
-        label: "Delete Layer",
+        label: t("layers.deleteLayer"),
         enabled: this.doc.layers.length > 1,
         onClick: () => void this.deleteLayer(layer),
       },
@@ -363,12 +363,12 @@ export class LayersBar {
       );
       const opsNote =
         ops.length > 0
-          ? `\n\nWarning: ${entsOnLayer.length > 1 ? "Objects on this layer are" : "An object on this layer is"} associated with toolpath${ops.length > 1 ? "s" : ""}:\n${[...new Set(ops.map((o) => o.name))].map((n) => `• ${n}`).join("\n")}`
+          ? `\n\n${tPlural("layers.deleteOpsWarning", entsOnLayer.length)}\n${[...new Set(ops.map((o) => o.name))].map((n) => `• ${n}`).join("\n")}`
           : "";
       const ok = await confirmDialog({
-        title: "Delete layer?",
-        message: `Layer "${layer.name}" contains ${entsOnLayer.length} object${entsOnLayer.length > 1 ? "s" : ""}.\nDeleting the layer deletes them too.${opsNote}`,
-        confirmLabel: "Delete",
+        title: t("layers.deleteTitle"),
+        message: `${tPlural("layers.deleteMessage", entsOnLayer.length, { name: layer.name })}${opsNote}`,
+        confirmLabel: t("common.delete"),
         danger: true,
       });
       if (!ok) return;
@@ -507,14 +507,9 @@ export class LayersBar {
 
     const second = line();
     second.append(
-      num(
-        String(recipe.laserPasses),
-        "38px",
-        t("laser.passesTip"),
-        (v) => {
-          recipe.laserPasses = Math.max(1, Math.round(v));
-        },
-      ),
+      num(String(recipe.laserPasses), "38px", t("laser.passesTip"), (v) => {
+        recipe.laserPasses = Math.max(1, Math.round(v));
+      }),
       unitTag(tPlural("laser.passUnit", recipe.laserPasses)),
     );
 

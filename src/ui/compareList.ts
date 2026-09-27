@@ -10,6 +10,7 @@
  * more readable than the forty circles they describe.
  */
 
+import { t } from "../i18n";
 import type { ChangeRow } from "../shell/compareChanges";
 import { COLORS } from "../view/colors";
 
@@ -48,14 +49,14 @@ export class CompareList {
     const head = document.createElement("div");
     head.className = "cmpl-head";
     head.innerHTML =
-      `<span class="cmpl-title">Changes</span>` +
-      `<span class="cmpl-sub">since ${escapeHtml(otherName)}</span>`;
+      `<span class="cmpl-title">${escapeHtml(t("compare.changes"))}</span>` +
+      `<span class="cmpl-sub">${escapeHtml(t("compare.since", { name: otherName }))}</span>`;
     this.host.append(head);
 
     if (rows.length === 0) {
       const empty = document.createElement("p");
       empty.className = "cmpl-empty";
-      empty.textContent = "No differences. The two files describe the same design.";
+      empty.textContent = t("compare.noDifferences");
       this.host.append(empty);
       return;
     }
@@ -74,7 +75,7 @@ export class CompareList {
         inOffCanvas = true;
         const sep = document.createElement("div");
         sep.className = "cmpl-section";
-        sep.textContent = "Not on the canvas";
+        sep.textContent = t("compare.notOnCanvasHeader");
         list.append(sep);
       }
       const el = document.createElement("button");
@@ -94,7 +95,7 @@ export class CompareList {
       // so beats a button that silently does nothing.
       if (r.bounds === null) {
         el.disabled = true;
-        el.title = "This change has no geometry to show";
+        el.title = t("compare.noGeometry");
       } else {
         el.addEventListener("click", () => this.cb.onPick(i));
       }

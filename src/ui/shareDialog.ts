@@ -4,6 +4,7 @@
  * share links (Twitter/X, Facebook, Reddit, email) that open in a new tab.
  */
 
+import { t } from "../i18n";
 import { copyToClipboard } from "./clipboard";
 import { registerModal } from "./modal";
 
@@ -89,11 +90,11 @@ export function showShareDialog(): void {
 
   const title = document.createElement("h2");
   title.style.cssText = "margin:0 0 8px 0;font-size:18px;text-align:center;";
-  title.textContent = "Share RapidCAM";
+  title.textContent = t("share.title");
 
   const desc = document.createElement("p");
   desc.style.cssText = "text-align:center;font-size:13px;color:var(--text-dim);margin:0 0 16px 0;";
-  desc.textContent = "Help spread the word — every share makes a difference!";
+  desc.textContent = t("share.desc");
 
   // Link + copy row
   const linkRow = document.createElement("div");
@@ -112,15 +113,15 @@ export function showShareDialog(): void {
 
   const copyBtn = document.createElement("button");
   copyBtn.className = "btn";
-  copyBtn.textContent = "Copy";
+  copyBtn.textContent = t("share.copy");
   copyBtn.style.cssText = "white-space:nowrap;padding:6px 14px;";
   copyBtn.addEventListener("click", () => {
     copyToClipboard(SHARE_URL);
-    copyBtn.textContent = "Copied!";
+    copyBtn.textContent = t("share.copied");
     copyBtn.style.background = "var(--success)";
     copyBtn.style.color = "#fff";
     setTimeout(() => {
-      copyBtn.textContent = "Copy";
+      copyBtn.textContent = t("share.copy");
       copyBtn.style.background = "";
       copyBtn.style.color = "";
     }, 2000);
@@ -134,7 +135,7 @@ export function showShareDialog(): void {
   socialLabel.style.cssText =
     "text-align:center;font-size:11px;color:var(--text-dim);" +
     "text-transform:uppercase;letter-spacing:0.5px;margin:0 0 10px 0;";
-  socialLabel.textContent = "Share via";
+  socialLabel.textContent = t("share.via");
 
   const socialRow = document.createElement("div");
   socialRow.style.cssText = "display:flex;gap:8px;justify-content:center;flex-wrap:wrap;";
@@ -159,7 +160,7 @@ export function showShareDialog(): void {
   bmc.style.cssText =
     "display:block;text-align:center;margin-top:16px;font-size:13px;" +
     "color:var(--accent);text-decoration:none;";
-  bmc.textContent = "☕ Or buy me a coffee to support development";
+  bmc.textContent = t("share.coffee");
 
   container.appendChild(closeBtn);
   container.appendChild(title);
