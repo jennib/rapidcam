@@ -6,24 +6,25 @@
  * G-code file per tile (as a zip or separate downloads).
  */
 
+import { parseProgram, unsupportedMotions } from "../cam/gcodeMotion";
+import { formatThumbnailBlocks, insertThumbnailBlock } from "../cam/gcodeThumbnail";
+import type { RegistrationMode } from "../cam/registration";
+import { stitchGCode } from "../cam/stitch";
+import { programCutBounds } from "../cam/tileClip";
+import { planTiles } from "../cam/tiling";
+import { getEmbedGcodeThumbnails } from "../core/prefs";
+import { StorageKeys } from "../core/storageKeys";
+import type { Vec2 } from "../core/vec2";
+import { t, tPlural } from "../i18n";
+import { serializeDoc } from "../io/fileio";
+import { renderGcodeThumbnails } from "../io/gcodeThumbnailRender";
+import { zipStore } from "../io/zip";
 import type { CADDocument } from "../model/document";
 import { resolveOrigin } from "../model/document";
 import type { Bounds } from "../model/entities";
-import type { Vec2 } from "../core/vec2";
-import { getEmbedGcodeThumbnails } from "../core/prefs";
-import { planTiles } from "../cam/tiling";
-import { stitchGCode } from "../cam/stitch";
-import { formatThumbnailBlocks, insertThumbnailBlock } from "../cam/gcodeThumbnail";
-import type { RegistrationMode } from "../cam/registration";
-import { parseProgram, unsupportedMotions } from "../cam/gcodeMotion";
-import { programCutBounds } from "../cam/tileClip";
-import { zipStore } from "../io/zip";
-import { serializeDoc } from "../io/fileio";
-import { renderGcodeThumbnails } from "../io/gcodeThumbnailRender";
-import type { StitchPreview } from "../view/overlay";
-import { StorageKeys } from "../core/storageKeys";
-import { registerModal } from "./modal";
 import { toast } from "../ui/toast";
+import type { StitchPreview } from "../view/overlay";
+import { registerModal } from "./modal";
 
 const STORE_KEY = StorageKeys.stitchSettings;
 
@@ -112,7 +113,7 @@ export function openStitchDialog(params: StitchDialogParams): void {
 
   const cutBounds = programCutBounds(parseProgram(gcode));
   if (!cutBounds) {
-    toast("No toolpaths to tile — generate some cuts first.");
+    toast(t("stitch.noToolpaths"));
     return;
   }
   const unsupported = unsupportedMotions(gcode);
@@ -135,7 +136,7 @@ export function openStitchDialog(params: StitchDialogParams): void {
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
   const h = document.createElement("h3");
-  h.textContent = "Tile for a small machine (Stitch)";
+  h.textContent = t("stitch.title");
   hdr.appendChild(h);
   dialog.appendChild(hdr);
 
@@ -147,26 +148,26 @@ export function openStitchDialog(params: StitchDialogParams): void {
   const hIn = numberInput(s.tileH);
   const regSel = select<RegistrationMode>(
     [
-      ["none", "None (align yourself)"],
-      ["holes", "Dowel holes"],
-      ["crosshairs", "Crosshairs"],
-      ["both", "Holes + crosshairs"],
+      ["none", t("stitch.regNone")],
+      ["holes", t("stitch.regHoles")],
+      ["crosshairs", t("stitch.regCrosshairs")],
+      ["both", t("stitch.regBoth")],
     ],
     s.registration,
   );
   const outSel = select<"zip" | "files">(
     [
-      ["zip", "One .zip"],
-      ["files", "Separate files"],
+      ["zip", t("stitch.outZip")],
+      ["files", t("stitch.outFiles")],
     ],
     s.output,
   );
 
   body.append(
-    row("Machine bed width (mm)", wIn),
-    row("Machine bed height (mm)", hIn),
-    row("Registration", regSel),
-    row("Output", outSel),
+    row(t("stitch.bedWidth"), wIn),
+    row(t("stitch.bedHeight"), hIn),
+    row(t("stitch.registration"), regSel),
+    row(t("stitch.output"), outSel),
   );
 
   const summary = document.createElement("div");
@@ -176,7 +177,7 @@ export function openStitchDialog(params: StitchDialogParams): void {
   if (unsupported.length) {
     const warn = document.createElement("div");
     warn.style.cssText = "margin-top:8px;font-size:12px;color:var(--warn);line-height:1.4;";
-    warn.textContent = `This job uses ${unsupported.join(", ")}, which Stitch can't tile. Re-post with the GRBL processor (or avoid bezier engraving) first.`;
+    warn.textContent = t("stitch.unsupported", { list: unsupported.join(", ") });
     body.appendChild(warn);
   }
 
@@ -184,10 +185,10 @@ export function openStitchDialog(params: StitchDialogParams): void {
   ftr.className = "tp-dialog-footer";
   const cancelBtn = document.createElement("button");
   cancelBtn.className = "btn";
-  cancelBtn.textContent = "Cancel";
+  cancelBtn.textContent = t("common.cancel");
   const exportBtn = document.createElement("button");
   exportBtn.className = "btn tp-apply-btn";
-  exportBtn.textContent = "Export tiles";
+  exportBtn.textContent = t("stitch.exportTiles");
   ftr.append(cancelBtn, exportBtn);
   dialog.appendChild(ftr);
 
@@ -201,7 +202,7 @@ export function openStitchDialog(params: StitchDialogParams): void {
   const update = () => {
     const v = read();
     if (!(v.tileW > 0) || !(v.tileH > 0)) {
-      summary.textContent = "Enter a bed size.";
+      summary.textContent = t("stitch.enterBed");
       onPreview(null);
       exportBtn.disabled = true;
       return;
@@ -213,8 +214,8 @@ export function openStitchDialog(params: StitchDialogParams): void {
     });
     summary.textContent =
       plan.tiles.length === 1
-        ? "Fits the bed — no tiling needed."
-        : `${plan.tiles.length} tiles — ${plan.cols} × ${plan.rows} grid.`;
+        ? t("stitch.fits")
+        : t("stitch.tilesGrid", { n: plan.tiles.length, cols: plan.cols, rows: plan.rows });
     exportBtn.disabled = unsupported.length > 0;
   };
 
@@ -244,7 +245,7 @@ export function openStitchDialog(params: StitchDialogParams): void {
       registration: v.registration,
     });
     if (res.tiles.length === 0) {
-      toast(res.warnings[0] ?? "Nothing to tile.");
+      toast(res.warnings[0] ?? t("stitch.nothingToTile"));
       return;
     }
     const block = await thumbnailBlock(doc);
@@ -259,10 +260,8 @@ export function openStitchDialog(params: StitchDialogParams): void {
       for (const t of tiles)
         downloadBlob(new Blob([t.gcode], { type: "text/plain" }), `${t.name}.nc`);
     }
-    const tileWarn = tiles.some((t) => t.warnings.length)
-      ? " (some paths vary in Z — check seam entries)"
-      : "";
-    toast(`Exported ${tiles.length} tile${tiles.length > 1 ? "s" : ""}${tileWarn}.`);
+    const tileWarn = tiles.some((t) => t.warnings.length) ? t("stitch.zWarn") : "";
+    toast(tPlural("stitch.exported", tiles.length, { warn: tileWarn }));
     finish();
   });
 

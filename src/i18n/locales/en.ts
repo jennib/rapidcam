@@ -1604,6 +1604,23 @@ export const en = {
     "toggleGeometry": "Show or hide {label} geometry"
   },
   "toolImport": {
+    "chipAll": "All ({n})",
+    "chipEndMill": "End Mills ({n})",
+    "chipVBit": "V-Bits ({n})",
+    "chipBallNose": "Ball Nose ({n})",
+    "chipTapered": "Tapered ({n})",
+    "chipDrill": "Drills ({n})",
+    "importSelected": {
+      "one": "Import {count} Selected Tool",
+      "other": "Import {count} Selected Tools"
+    },
+    "noMatches": "No matching tools found",
+    "colDescription": "Description / Part #",
+    "colType": "Type",
+    "colDiameter": "Diameter",
+    "colDetails": "Details",
+    "tip": "Tip: {d}",
+    "tipAngle": "{angle}° tip",
     "title": "Import Tools from {filename}",
     "searchPlaceholder": "Search part number, name, diameter, or description...",
     "all": "All",
@@ -1636,6 +1653,33 @@ export const en = {
     "lineSpacing": "Line spacing (×)"
   },
   "imageTrace": {
+    "wholeFrame": "This outline is the image's own rectangle — the threshold selected every pixel.",
+    "notLoaded": "Image pixels are not loaded.",
+    "noteModel": "Extracts a smooth closed 2D vector outline along the perimeter of the 3D relief model, ready for a 2.5D Profile Cutout.",
+    "noteImage": "Converts the image boundaries or luminance threshold into 2D vector polylines for profile cutting or engraving.",
+    "mode": "Mode",
+    "modeOuter": "Outer Silhouette Only (Cutout)",
+    "modeAll": "All Contours (Perimeter + Holes)",
+    "smoothing": "Smoothing",
+    "ignoreSpecks": "Ignore specks under",
+    "invertDark": "Invert (Dark Subject)",
+    "alsoCutOut": "Also cut it out (Profile, outside, tabbed)",
+    "options": "Options",
+    "warning": "Warning · {warn}",
+    "loops": {
+      "one": "✓ {count} closed loop · ",
+      "other": "✓ {count} closed loops · "
+    },
+    "vertices": "{n} vertices",
+    "nothingToPlace": "No contours found to place.",
+    "placedWithCutout": {
+      "one": "Placed {count} closed vector outline and a through Profile (outside) cutout with hold-down tabs.",
+      "other": "Placed {count} closed vector outlines and a through Profile (outside) cutout with hold-down tabs."
+    },
+    "placed": {
+      "one": "Placed {count} closed vector outline. Ready for Profile (outside) cutout!",
+      "other": "Placed {count} closed vector outlines. Ready for Profile (outside) cutout!"
+    },
     "titleImage": "Trace Image Outline",
     "titleModel": "Trace Model Silhouette / Outline",
     "autoBtn": "Auto",
@@ -2106,6 +2150,98 @@ export const en = {
       "one": "{count} text item uses a font that isn't available and will be OMITTED from the G-code:\n\n{list}\n\nContinue anyway?",
       "other": "{count} text items use a font that isn't available and will be OMITTED from the G-code:\n\n{list}\n\nContinue anyway?"
     }
+  },
+  "importScale": {
+    "mmOneToOne": "Millimetres (1 unit = 1 mm)",
+    "pixels": "Pixels (96 dpi, the CSS reading)",
+    "measures": "The drawing measures {w} × {h} drawing units.",
+    "recommended": "Recommended",
+    "importsAt": "Imports at {w} × {h} {unit}",
+    "cancelImport": "Cancel import",
+    "millimetres": "Millimetres",
+    "inches": "Inches",
+    "dxfTitle": "What units is this DXF in?",
+    "dxfIntro": "“{name}” doesn't record its units, so RapidCAM can't tell how big it is."
+  },
+  "stlImport": {
+    "title": "Import 3D Model as Relief",
+    "note": "The model becomes a height map: white is the top surface, black the base. Carve it with a relief toolpath — rough it out with an end mill first, then finish with a ball-nose. Only the surface facing the tool is cut, so overhangs and undercuts come out as vertical walls.",
+    "units": "Units",
+    "upAxis": "Up axis",
+    "upZ": "Z up (standard)",
+    "upY": "Y up (from some exporters)",
+    "downZ": "Z down (carve the underside)",
+    "upX": "X up",
+    "downY": "Y down",
+    "downX": "X down",
+    "resolution": "Detail resolution",
+    "quality_standard": "Standard (0.10 mm / 1000 px)",
+    "quality_high": "High Detail (0.05 mm / 2048 px)",
+    "quality_ultra": "Ultra (0.025 mm / 4096 px)",
+    "plinthWarning": "Full 3-D shape, not a relief: {pct}% of this carving will be solid plinth a cutter can't reach under, up to {depth} deep where it is worst (red in the preview). If the model has a flatter side, try another up axis.",
+    "traceOutline": "Trace the perimeter and add a tabbed Profile cutout",
+    "noPerimeter": "This model fills its whole footprint — there is no perimeter to trace.",
+    "deep": "{depth} deep",
+    "hintDepth": "Carve depth at true scale is {depth}, over {w}×{h} samples ({per} per sample). ",
+    "hintUnits": "Units could not be told from the model — at the other setting it would be {width} wide. ",
+    "hintFlat": "This model is flat: there is no relief to carve. ",
+    "hintRed": "Red marks what the carve fills in solid — air under an overhang a 3-axis cutter cannot reach, up to {depth} deep. ",
+    "cutoutOutline": "Cutout outline"
+  },
+  "webFont": {
+    "title": "Add a font from the web",
+    "search": "Search Google Fonts…",
+    "note": "Previews are rendered by Google Fonts. The font you pick is downloaded and saved inside your project, so it still cuts offline.",
+    "orUrl": "Or a URL",
+    "add": "Add",
+    "noEmbedding": "\"{name}\" added — but its license forbids embedding, so it won't be saved into the project file.",
+    "added": "Added \"{name}\".",
+    "families": {
+      "one": "{count} family",
+      "other": "{count} families"
+    },
+    "scrollMore": "{shown} of {total} — scroll for more",
+    "noMatch": "No families match that search.",
+    "badUrl": "That doesn't look like a font address — it should start with http:// or https://.",
+    "loading": "Loading the font list…",
+    "loadFailed": "Couldn't load the font list — check your connection. A direct font URL still works."
+  },
+  "stitch": {
+    "noToolpaths": "No toolpaths to tile — generate some cuts first.",
+    "title": "Tile for a small machine (Stitch)",
+    "regNone": "None (align yourself)",
+    "regHoles": "Dowel holes",
+    "regCrosshairs": "Crosshairs",
+    "regBoth": "Holes + crosshairs",
+    "outZip": "One .zip",
+    "outFiles": "Separate files",
+    "bedWidth": "Machine bed width (mm)",
+    "bedHeight": "Machine bed height (mm)",
+    "registration": "Registration",
+    "output": "Output",
+    "unsupported": "This job uses {list}, which Stitch can't tile. Re-post with the GRBL processor (or avoid bezier engraving) first.",
+    "exportTiles": "Export tiles",
+    "enterBed": "Enter a bed size.",
+    "fits": "Fits the bed — no tiling needed.",
+    "tilesGrid": "{n} tiles — {cols} × {rows} grid.",
+    "nothingToTile": "Nothing to tile.",
+    "zWarn": " (some paths vary in Z — check seam entries)",
+    "exported": {
+      "one": "Exported {count} tile{warn}.",
+      "other": "Exported {count} tiles{warn}."
+    }
+  },
+  "stlExport": {
+    "title": "Export 3D Mesh (STL)",
+    "note": "Export a watertight 3D solid model of the simulated workpiece for 3D printer slicers (Bambu Studio, PrusaSlicer, OrcaSlicer, Cura) or 3D CAD import.",
+    "scope": "Export Scope:",
+    "partOnly": "Part only (isolate for 3D printing)",
+    "partOnlyDesc": "Discards the outer scrap frame and severs holding tabs so the finished part detaches cleanly.",
+    "full": "Full workpiece (as simulated)",
+    "fullDesc": "Keeps the entire rectangular blank including cut grooves, holding tabs, and outer waste frame.",
+    "cutTabs": "Cut off holding tabs (sever part from frame)",
+    "cutTabsDesc": "Disables tab bridges during export so profile cuts go all the way through.",
+    "export": "Export STL"
   }
 } as const;
 

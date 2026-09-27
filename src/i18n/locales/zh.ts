@@ -1591,6 +1591,22 @@ export const zh: TranslationDictionary = {
     "toggleGeometry": "显示或隐藏{label}图元"
   },
   "toolImport": {
+    "chipAll": "全部 ({n})",
+    "chipEndMill": "平底铣刀 ({n})",
+    "chipVBit": "V 型刀 ({n})",
+    "chipBallNose": "球头刀 ({n})",
+    "chipTapered": "锥度刀 ({n})",
+    "chipDrill": "钻头 ({n})",
+    "importSelected": {
+      "other": "导入 {count} 个选中的刀具"
+    },
+    "noMatches": "未找到匹配的刀具",
+    "colDescription": "描述 / 零件号",
+    "colType": "类型",
+    "colDiameter": "直径",
+    "colDetails": "详情",
+    "tip": "刀尖：{d}",
+    "tipAngle": "刀尖 {angle}°",
     "title": "从 {filename} 导入刀具",
     "searchPlaceholder": "搜索料号、名称、直径或说明描述...",
     "all": "全部",
@@ -1623,6 +1639,30 @@ export const zh: TranslationDictionary = {
     "lineSpacing": "行间距倍数 (×)"
   },
   "imageTrace": {
+    "wholeFrame": "该轮廓就是图像自身的矩形 — 阈值选中了所有像素。",
+    "notLoaded": "图像像素尚未加载。",
+    "noteModel": "沿 3D 浮雕模型的外围提取平滑闭合的 2D 矢量轮廓，可直接用于 2.5D 外形切割。",
+    "noteImage": "将图像边界或亮度阈值转换为 2D 矢量多段线，用于外形切割或雕刻。",
+    "mode": "模式",
+    "modeOuter": "仅外轮廓（切割）",
+    "modeAll": "所有轮廓（外围 + 孔）",
+    "smoothing": "平滑",
+    "ignoreSpecks": "忽略小于此值的斑点",
+    "invertDark": "反转（深色主体）",
+    "alsoCutOut": "同时切下（外侧轮廓，带搭桥）",
+    "options": "选项",
+    "warning": "警告 · {warn}",
+    "loops": {
+      "other": "✓ {count} 个闭合轮廓 · "
+    },
+    "vertices": "{n} 个顶点",
+    "nothingToPlace": "没有可放置的轮廓。",
+    "placedWithCutout": {
+      "other": "已放置 {count} 个闭合矢量轮廓，并添加了带固定搭桥的切透轮廓（外侧）刀路。"
+    },
+    "placed": {
+      "other": "已放置 {count} 个闭合矢量轮廓，可用于轮廓（外侧）切割！"
+    },
     "titleImage": "提取图像轮廓线条",
     "titleModel": "提取 3D 模型轮廓边界",
     "autoBtn": "自动计算",
@@ -2067,5 +2107,95 @@ export const zh: TranslationDictionary = {
     "missingFontsMessage": {
       "other": "{count} 个文字项使用了不可用的字体，将从 G 代码中省略：\n\n{list}\n\n仍然继续吗？"
     }
+  },
+  "importScale": {
+    "mmOneToOne": "毫米（1 单位 = 1 mm）",
+    "pixels": "像素（96 dpi，CSS 标准）",
+    "measures": "该图形尺寸为 {w} × {h} 个图形单位。",
+    "recommended": "推荐",
+    "importsAt": "导入尺寸 {w} × {h} {unit}",
+    "cancelImport": "取消导入",
+    "millimetres": "毫米",
+    "inches": "英寸",
+    "dxfTitle": "此 DXF 使用什么单位？",
+    "dxfIntro": "“{name}”没有记录单位，RapidCAM 无法判断它的大小。"
+  },
+  "stlImport": {
+    "title": "将 3D 模型导入为浮雕",
+    "note": "模型会变成高度图：白色为顶面，黑色为底面。用浮雕刀路加工 — 先用平底铣刀粗加工，再用球头刀精加工。只有朝向刀具的表面会被切削，因此悬垂和倒扣部分会变成竖直的壁面。",
+    "units": "单位",
+    "upAxis": "向上轴",
+    "upZ": "Z 向上（标准）",
+    "upY": "Y 向上（部分导出工具）",
+    "downZ": "Z 向下（加工底面）",
+    "upX": "X 向上",
+    "downY": "Y 向下",
+    "downX": "X 向下",
+    "resolution": "细节分辨率",
+    "quality_standard": "标准（0.10 mm / 1000 px）",
+    "quality_high": "高细节（0.05 mm / 2048 px）",
+    "quality_ultra": "超高（0.025 mm / 4096 px）",
+    "plinthWarning": "这是完整的 3D 形状而非浮雕：此雕刻的 {pct}% 将是刀具无法伸入其下方的实心底座，最深处达 {depth}（预览中以红色显示）。如果模型有更平的一面，请尝试其他向上轴。",
+    "traceOutline": "描摹外围并添加带搭桥的轮廓切割",
+    "noPerimeter": "此模型填满了整个占地范围 — 没有可描摹的外围。",
+    "deep": "深 {depth}",
+    "hintDepth": "实际比例下的雕刻深度为 {depth}，共 {w}×{h} 个采样点（每点 {per}）。",
+    "hintUnits": "无法从模型判断单位 — 若用另一设置，其宽度将为 {width}。",
+    "hintFlat": "此模型是平的：没有可雕刻的浮雕。",
+    "hintRed": "红色表示雕刻中会被填实的部分 — 即 3 轴刀具无法触及的悬垂下方空隙，最深 {depth}。",
+    "cutoutOutline": "切割外形"
+  },
+  "webFont": {
+    "title": "从网络添加字体",
+    "search": "搜索 Google Fonts…",
+    "note": "预览由 Google Fonts 渲染。您选择的字体会被下载并保存在项目内，因此离线也能加工。",
+    "orUrl": "或输入网址",
+    "add": "添加",
+    "noEmbedding": "已添加“{name}” — 但其许可证禁止嵌入，因此不会保存到项目文件中。",
+    "added": "已添加“{name}”。",
+    "families": {
+      "other": "{count} 个字体族"
+    },
+    "scrollMore": "{shown} / {total} — 滚动查看更多",
+    "noMatch": "没有匹配该搜索的字体族。",
+    "badUrl": "这看起来不像字体地址 — 应以 http:// 或 https:// 开头。",
+    "loading": "正在加载字体列表…",
+    "loadFailed": "无法加载字体列表 — 请检查网络连接。直接输入字体网址仍然可用。"
+  },
+  "stitch": {
+    "noToolpaths": "没有可分块的刀路 — 请先生成切削。",
+    "title": "为小型机器分块（拼接）",
+    "regNone": "无（自行对齐）",
+    "regHoles": "定位销孔",
+    "regCrosshairs": "十字准线",
+    "regBoth": "销孔 + 十字准线",
+    "outZip": "一个 .zip",
+    "outFiles": "单独文件",
+    "bedWidth": "机床台面宽度 (mm)",
+    "bedHeight": "机床台面长度 (mm)",
+    "registration": "定位方式",
+    "output": "输出",
+    "unsupported": "此作业使用了 {list}，拼接无法分块。请先用 GRBL 后处理重新生成（或避免贝塞尔雕刻）。",
+    "exportTiles": "导出分块",
+    "enterBed": "请输入台面尺寸。",
+    "fits": "台面放得下 — 无需分块。",
+    "tilesGrid": "{n} 块 — {cols} × {rows} 网格。",
+    "nothingToTile": "没有可分块的内容。",
+    "zWarn": "（部分路径 Z 值变化 — 请检查接缝处的进刀）",
+    "exported": {
+      "other": "已导出 {count} 块{warn}。"
+    }
+  },
+  "stlExport": {
+    "title": "导出 3D 网格（STL）",
+    "note": "将模拟工件导出为封闭的 3D 实体模型，可用于 3D 打印切片软件（Bambu Studio、PrusaSlicer、OrcaSlicer、Cura）或导入 3D CAD。",
+    "scope": "导出范围：",
+    "partOnly": "仅零件（用于 3D 打印）",
+    "partOnlyDesc": "去掉外围废料框并切断固定搭桥，使成品零件干净分离。",
+    "full": "完整工件（按模拟）",
+    "fullDesc": "保留整个矩形毛坯，包括切槽、固定搭桥和外围废料框。",
+    "cutTabs": "切断固定搭桥（将零件与框架分离）",
+    "cutTabsDesc": "导出时禁用搭桥，使轮廓切割完全切透。",
+    "export": "导出 STL"
   }
 };

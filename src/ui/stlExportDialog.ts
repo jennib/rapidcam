@@ -7,10 +7,11 @@
  */
 
 import type { CAMOperation } from "../cam/types";
-import type { CADDocument } from "../model/document";
 import { formatLength } from "../core/units";
-import { registerModal } from "./modal";
+import { t } from "../i18n";
 import type { StlExportOptions } from "../io/stlExport";
+import type { CADDocument } from "../model/document";
+import { registerModal } from "./modal";
 
 export interface StlExportDialogOptions {
   doc: CADDocument;
@@ -249,7 +250,7 @@ export function openStlExportDialog(opts: StlExportDialogOptions): void {
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
   const titleEl = document.createElement("h3");
-  titleEl.textContent = "Export 3D Mesh (STL)";
+  titleEl.textContent = t("stlExport.title");
   hdr.appendChild(titleEl);
   dialog.appendChild(hdr);
 
@@ -260,9 +261,7 @@ export function openStlExportDialog(opts: StlExportDialogOptions): void {
 
   const note = document.createElement("p");
   note.className = "post-settings-note";
-  note.textContent =
-    "Export a watertight 3D solid model of the simulated workpiece for 3D printer slicers " +
-    "(Bambu Studio, PrusaSlicer, OrcaSlicer, Cura) or 3D CAD import.";
+  note.textContent = t("stlExport.note");
   body.appendChild(note);
 
   // Scope selection title
@@ -270,7 +269,7 @@ export function openStlExportDialog(opts: StlExportDialogOptions): void {
   scopeSection.style.marginTop = "14px";
 
   const scopeLabel = document.createElement("div");
-  scopeLabel.textContent = "Export Scope:";
+  scopeLabel.textContent = t("stlExport.scope");
   scopeLabel.style.fontWeight = "600";
   scopeLabel.style.fontSize = "13px";
   scopeLabel.style.marginBottom = "8px";
@@ -379,15 +378,15 @@ export function openStlExportDialog(opts: StlExportDialogOptions): void {
 
   const cardPartOnly = createOptionCard(
     "part_only",
-    "Part only (isolate for 3D printing)",
-    "Discards the outer scrap frame and severs holding tabs so the finished part detaches cleanly.",
+    t("stlExport.partOnly"),
+    t("stlExport.partOnlyDesc"),
     createPartOnlySvg(),
   );
 
   const cardFullStock = createOptionCard(
     "full_stock",
-    "Full workpiece (as simulated)",
-    "Keeps the entire rectangular blank including cut grooves, holding tabs, and outer waste frame.",
+    t("stlExport.full"),
+    t("stlExport.fullDesc"),
     createFullWorkpieceSvg(),
   );
 
@@ -421,14 +420,13 @@ export function openStlExportDialog(opts: StlExportDialogOptions): void {
 
   const tabsLabel = document.createElement("label");
   tabsLabel.htmlFor = "stl-cutoff-tabs";
-  tabsLabel.textContent = "Cut off holding tabs (sever part from frame)";
+  tabsLabel.textContent = t("stlExport.cutTabs");
   tabsLabel.style.cursor = "pointer";
   tabsLabel.style.fontSize = "12px";
   tabsLabel.style.fontWeight = "500";
 
   const tabsSubLabel = document.createElement("span");
-  tabsSubLabel.textContent =
-    "Disables tab bridges during export so profile cuts go all the way through.";
+  tabsSubLabel.textContent = t("stlExport.cutTabsDesc");
   tabsSubLabel.style.fontSize = "11px";
   tabsSubLabel.style.color = "var(--text-dim)";
 
@@ -472,12 +470,12 @@ export function openStlExportDialog(opts: StlExportDialogOptions): void {
 
   const cancelBtn = document.createElement("button");
   cancelBtn.className = "btn";
-  cancelBtn.textContent = "Cancel";
+  cancelBtn.textContent = t("common.cancel");
   cancelBtn.addEventListener("click", close);
 
   const exportBtn = document.createElement("button");
   exportBtn.className = "btn tp-apply-btn";
-  exportBtn.textContent = "Export STL";
+  exportBtn.textContent = t("stlExport.export");
   exportBtn.addEventListener("click", () => {
     close();
     onExport({

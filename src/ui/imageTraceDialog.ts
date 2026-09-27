@@ -19,7 +19,6 @@
  * measures it and says so, because the preview alone does not give it away.
  */
 
-import { formatLength, formatLengthWithUnit } from "../core/units";
 import {
   defaultSmoothingTolMM,
   suggestThreshold,
@@ -28,7 +27,9 @@ import {
 } from "../cam/imageTrace";
 import type { CAMOperation } from "../cam/types";
 import { getImageEntry } from "../core/imageManager";
+import { formatLength, formatLengthWithUnit } from "../core/units";
 import { buildOp } from "../generators/suggestOps";
+import { t, tPlural } from "../i18n";
 import type { CADDocument } from "../model/document";
 import { PolylineEntity, type RasterImageEntity } from "../model/entities";
 import { registerModal } from "./modal";
@@ -55,14 +56,14 @@ function coverageWarn(loops: TracedLoop[], widthMM: number, heightMM: number): s
   if (outer.length !== 1) return null;
   const frame = widthMM * heightMM;
   if (!(frame > 0) || outer[0].areaMM2 < frame * 0.99) return null;
-  return "This outline is the image's own rectangle — the threshold selected every pixel.";
+  return t("imageTrace.wholeFrame");
 }
 
 export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   const { entity, doc, pushHistory, onTraced } = opts;
   const imgEntry = getImageEntry(entity.imageId);
   if (!imgEntry) {
-    toast("Image pixels are not loaded.", 4000);
+    toast(t("imageTrace.notLoaded"), 4000);
     return;
   }
 
@@ -108,7 +109,7 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
   const titleEl = document.createElement("h3");
-  titleEl.textContent = isHeightfield ? "Trace Model Silhouette / Outline" : "Trace Image Outline";
+  titleEl.textContent = isHeightfield ? t("imageTrace.titleModel") : t("imageTrace.titleImage");
   hdr.appendChild(titleEl);
   dialog.appendChild(hdr);
 
@@ -119,9 +120,7 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
 
   const note = document.createElement("p");
   note.className = "post-settings-note";
-  note.textContent = isHeightfield
-    ? "Extracts a smooth closed 2D vector outline along the perimeter of the 3D relief model, ready for a 2.5D Profile Cutout."
-    : "Converts the image boundaries or luminance threshold into 2D vector polylines for profile cutting or engraving.";
+  note.textContent = isHeightfield ? t("imageTrace.noteModel") : t("imageTrace.noteImage");
   body.appendChild(note);
 
   // --- Preview Canvas ---
@@ -177,8 +176,8 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   autoBtn.className = "btn";
   autoBtn.style.padding = "2px 8px";
   autoBtn.style.fontSize = "11px";
-  autoBtn.textContent = "Auto";
-  autoBtn.title = "Calculate optimal threshold";
+  autoBtn.textContent = t("imageTrace.autoBtn");
+  autoBtn.title = t("imageTrace.autoBtnTip");
   autoBtn.addEventListener("click", () => {
     threshold = suggestThreshold(imgEntry.gray, isHeightfield);
     thInput.value = String(threshold);
@@ -192,19 +191,19 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
     scheduleTrace();
   });
   thWrap.append(thInput, thVal, autoBtn);
-  makeRow("Threshold", thWrap);
+  makeRow(t("imageTrace.threshold"), thWrap);
 
   // 2. Mode select
   const modeSel = document.createElement("select");
   modeSel.style.flex = "1";
-  modeSel.appendChild(new Option("Outer Silhouette Only (Cutout)", "outer"));
-  modeSel.appendChild(new Option("All Contours (Perimeter + Holes)", "all"));
+  modeSel.appendChild(new Option(t("imageTrace.modeOuter"), "outer"));
+  modeSel.appendChild(new Option(t("imageTrace.modeAll"), "all"));
   modeSel.value = mode;
   modeSel.addEventListener("change", () => {
     mode = modeSel.value as "outer" | "all";
     updateTrace();
   });
-  makeRow("Mode", modeSel);
+  makeRow(t("imageTrace.mode"), modeSel);
 
   // 3. Smoothing tolerance slider (0.02mm to 1.0mm)
   const smWrap = document.createElement("div");
@@ -231,7 +230,7 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
     scheduleTrace();
   });
   smWrap.append(smInput, smVal);
-  makeRow("Smoothing", smWrap);
+  makeRow(t("imageTrace.smoothing"), smWrap);
 
   // 3b. Noise filter, as the smallest feature to KEEP — a length, which is what a
   // user can measure on the part, rather than the mm² the filter works in.
@@ -258,7 +257,7 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
     scheduleTrace();
   });
   nsWrap.append(nsInput, nsVal);
-  makeRow("Ignore specks under", nsWrap);
+  makeRow(t("imageTrace.ignoreSpecks"), nsWrap);
 
   // 4. Invert checkbox
   const invRow = document.createElement("div");
@@ -273,7 +272,7 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
     invert = invCb.checked;
     updateTrace();
   });
-  invLabel.append(invCb, document.createTextNode("Invert (Dark Subject)"));
+  invLabel.append(invCb, document.createTextNode(t("imageTrace.invertDark")));
   invRow.appendChild(invLabel);
 
   // 5. The cutout toolpath.
@@ -294,7 +293,7 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   cutCb.addEventListener("change", () => {
     wantCutout = cutCb.checked;
   });
-  cutLabel.append(cutCb, document.createTextNode("Also cut it out (Profile, outside, tabbed)"));
+  cutLabel.append(cutCb, document.createTextNode(t("imageTrace.alsoCutOut")));
   invRow.appendChild(cutLabel);
 
   /**
@@ -312,12 +311,12 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
     cutCb.disabled = !ok;
     cutCb.checked = ok && wantCutout;
     cutLabel.style.opacity = ok ? "1" : "0.5";
-    cutLabel.title = ok ? "" : "A cutout needs the outer silhouette on its own.";
+    cutLabel.title = ok ? "" : t("imageTrace.cutoutTip");
   };
   modeSel.addEventListener("change", syncCutout);
   syncCutout();
 
-  makeRow("Options", invRow);
+  makeRow(t("imageTrace.options"), invRow);
 
   // --- Render & Trace Engine ---
   /**
@@ -361,10 +360,10 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
     const totalVertices = currentLoops.reduce((sum, l) => sum + l.points.length, 0);
     const warn = coverageWarn(currentLoops, entity.widthMM, entity.heightMM);
     if (currentLoops.length === 0) {
-      statsEl.textContent = "Warning · No contours found at this threshold.";
+      statsEl.textContent = t("imageTrace.noContoursWarn");
       statsEl.style.color = "var(--warn, #e6a23c)";
     } else if (warn) {
-      statsEl.textContent = `Warning · ${warn}`;
+      statsEl.textContent = t("imageTrace.warning", { warn });
       statsEl.style.color = "var(--warn, #e6a23c)";
     } else {
       let extent = "";
@@ -383,8 +382,9 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
         break;
       }
       statsEl.textContent =
-        `✓ ${currentLoops.length} closed loop${currentLoops.length > 1 ? "s" : ""} · ` +
-        `${totalVertices} vertices${extent}`;
+        tPlural("imageTrace.loops", currentLoops.length) +
+        t("imageTrace.vertices", { n: totalVertices }) +
+        extent;
       statsEl.style.color = "var(--accent, #4fa3ff)";
     }
 
@@ -458,15 +458,15 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
 
   const cancel = document.createElement("button");
   cancel.className = "btn";
-  cancel.textContent = "Cancel";
+  cancel.textContent = t("common.cancel");
   cancel.addEventListener("click", () => close());
 
   const place = document.createElement("button");
   place.className = "btn tp-apply-btn";
-  place.textContent = "Trace & Place";
+  place.textContent = t("imageTrace.tracePlace");
   place.addEventListener("click", () => {
     if (currentLoops.length === 0) {
-      toast("No contours found to place.", 3000);
+      toast(t("imageTrace.nothingToPlace"), 3000);
       return;
     }
 
@@ -500,11 +500,10 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
     close();
     onTraced?.(createdPolylines);
 
-    const outlines = `${createdPolylines.length} closed vector outline${createdPolylines.length > 1 ? "s" : ""}`;
     toast(
       cutout
-        ? `Placed ${outlines} and a through Profile (outside) cutout with hold-down tabs.`
-        : `Placed ${outlines}. Ready for Profile (outside) cutout!`,
+        ? tPlural("imageTrace.placedWithCutout", createdPolylines.length)
+        : tPlural("imageTrace.placed", createdPolylines.length),
       6000,
     );
   });

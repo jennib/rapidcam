@@ -1610,6 +1610,23 @@ export const fr: TranslationDictionary = {
     "toggleGeometry": "Afficher ou masquer la géométrie {label}"
   },
   "toolImport": {
+    "chipAll": "Tous ({n})",
+    "chipEndMill": "Fraises plates ({n})",
+    "chipVBit": "Fraises en V ({n})",
+    "chipBallNose": "Hémisphériques ({n})",
+    "chipTapered": "Coniques ({n})",
+    "chipDrill": "Forets ({n})",
+    "importSelected": {
+      "one": "Importer {count} outil sélectionné",
+      "other": "Importer {count} outils sélectionnés"
+    },
+    "noMatches": "Aucun outil correspondant",
+    "colDescription": "Description / Réf.",
+    "colType": "Type",
+    "colDiameter": "Diamètre",
+    "colDetails": "Détails",
+    "tip": "Pointe : {d}",
+    "tipAngle": "pointe {angle}°",
     "title": "Importer des outils depuis {filename}",
     "searchPlaceholder": "Rechercher une référence, un nom, un diamètre ou une description...",
     "all": "Tous",
@@ -1642,6 +1659,33 @@ export const fr: TranslationDictionary = {
     "lineSpacing": "Interligne (×)"
   },
   "imageTrace": {
+    "wholeFrame": "Ce contour est le rectangle de l'image elle-même — le seuil a sélectionné tous les pixels.",
+    "notLoaded": "Les pixels de l'image ne sont pas chargés.",
+    "noteModel": "Extrait un contour vectoriel 2D fermé et lisse le long du périmètre du modèle en relief, prêt pour une découpe de profil 2,5D.",
+    "noteImage": "Convertit les bords de l'image ou un seuil de luminance en polylignes vectorielles 2D pour la découpe de profil ou la gravure.",
+    "mode": "Mode",
+    "modeOuter": "Silhouette extérieure seulement (découpe)",
+    "modeAll": "Tous les contours (périmètre + trous)",
+    "smoothing": "Lissage",
+    "ignoreSpecks": "Ignorer les taches de moins de",
+    "invertDark": "Inverser (sujet sombre)",
+    "alsoCutOut": "La découper aussi (contour extérieur, avec attaches)",
+    "options": "Options",
+    "warning": "Attention · {warn}",
+    "loops": {
+      "one": "✓ {count} boucle fermée · ",
+      "other": "✓ {count} boucles fermées · "
+    },
+    "vertices": "{n} sommets",
+    "nothingToPlace": "Aucun contour à placer.",
+    "placedWithCutout": {
+      "one": "{count} contour vectoriel fermé placé, avec une découpe Contour (extérieur) traversante et des attaches.",
+      "other": "{count} contours vectoriels fermés placés, avec une découpe Contour (extérieur) traversante et des attaches."
+    },
+    "placed": {
+      "one": "{count} contour vectoriel fermé placé. Prêt pour une découpe Contour (extérieur) !",
+      "other": "{count} contours vectoriels fermés placés. Prêts pour une découpe Contour (extérieur) !"
+    },
     "titleImage": "Vectoriser le contour de l'image",
     "titleModel": "Vectoriser la silhouette du modèle 3D",
     "autoBtn": "Auto",
@@ -2112,5 +2156,97 @@ export const fr: TranslationDictionary = {
       "one": "{count} texte utilise une police indisponible et sera OMIS du G-code :\n\n{list}\n\nContinuer quand même ?",
       "other": "{count} textes utilisent une police indisponible et seront OMIS du G-code :\n\n{list}\n\nContinuer quand même ?"
     }
+  },
+  "importScale": {
+    "mmOneToOne": "Millimètres (1 unité = 1 mm)",
+    "pixels": "Pixels (96 dpi, la lecture CSS)",
+    "measures": "Le dessin mesure {w} × {h} unités de dessin.",
+    "recommended": "Recommandé",
+    "importsAt": "Importé à {w} × {h} {unit}",
+    "cancelImport": "Annuler l'import",
+    "millimetres": "Millimètres",
+    "inches": "Pouces",
+    "dxfTitle": "Dans quelle unité est ce DXF ?",
+    "dxfIntro": "« {name} » n'indique pas son unité, RapidCAM ne peut donc pas savoir sa taille."
+  },
+  "stlImport": {
+    "title": "Importer un modèle 3D en relief",
+    "note": "Le modèle devient une carte de hauteur : le blanc est la surface du dessus, le noir la base. Usinez-le avec une trajectoire de relief — ébauchez d'abord avec une fraise plate, puis finissez avec une fraise hémisphérique. Seule la surface face à l'outil est usinée : les surplombs et contre-dépouilles deviennent des parois verticales.",
+    "units": "Unités",
+    "upAxis": "Axe vertical",
+    "upZ": "Z vers le haut (standard)",
+    "upY": "Y vers le haut (certains exports)",
+    "downZ": "Z vers le bas (usiner le dessous)",
+    "upX": "X vers le haut",
+    "downY": "Y vers le bas",
+    "downX": "X vers le bas",
+    "resolution": "Résolution de détail",
+    "quality_standard": "Standard (0,10 mm / 1000 px)",
+    "quality_high": "Haute précision (0,05 mm / 2048 px)",
+    "quality_ultra": "Ultra (0,025 mm / 4096 px)",
+    "plinthWarning": "Forme 3D complète, pas un relief : {pct} % de cette sculpture sera un socle plein sous lequel la fraise ne passe pas, jusqu'à {depth} de profondeur au pire endroit (en rouge dans l'aperçu). Si le modèle a une face plus plate, essayez un autre axe vertical.",
+    "traceOutline": "Tracer le périmètre et ajouter une découpe de contour avec attaches",
+    "noPerimeter": "Ce modèle remplit toute son emprise — il n'y a pas de périmètre à tracer.",
+    "deep": "{depth} de profondeur",
+    "hintDepth": "La profondeur réelle est de {depth}, sur {w}×{h} échantillons ({per} par échantillon). ",
+    "hintUnits": "L'unité n'a pas pu être déduite du modèle — avec l'autre réglage, il ferait {width} de large. ",
+    "hintFlat": "Ce modèle est plat : il n'y a pas de relief à usiner. ",
+    "hintRed": "Le rouge marque ce que l'usinage remplit en plein — l'air sous un surplomb qu'une fraise 3 axes ne peut atteindre, jusqu'à {depth} de profondeur. ",
+    "cutoutOutline": "Contour de découpe"
+  },
+  "webFont": {
+    "title": "Ajouter une police depuis le web",
+    "search": "Rechercher dans Google Fonts…",
+    "note": "Les aperçus sont affichés par Google Fonts. La police choisie est téléchargée et enregistrée dans votre projet, elle reste donc utilisable hors ligne.",
+    "orUrl": "Ou une URL",
+    "add": "Ajouter",
+    "noEmbedding": "« {name} » ajoutée — mais sa licence interdit l'intégration, elle ne sera donc pas enregistrée dans le fichier de projet.",
+    "added": "« {name} » ajoutée.",
+    "families": {
+      "one": "{count} famille",
+      "other": "{count} familles"
+    },
+    "scrollMore": "{shown} sur {total} — faites défiler pour en voir plus",
+    "noMatch": "Aucune famille ne correspond à cette recherche.",
+    "badUrl": "Cela ne ressemble pas à une adresse de police — elle doit commencer par http:// ou https://.",
+    "loading": "Chargement de la liste des polices…",
+    "loadFailed": "Impossible de charger la liste des polices — vérifiez votre connexion. Une URL de police directe fonctionne toujours."
+  },
+  "stitch": {
+    "noToolpaths": "Aucune trajectoire à découper en tuiles — générez d'abord des usinages.",
+    "title": "Découper en tuiles pour une petite machine (Stitch)",
+    "regNone": "Aucun (alignez vous-même)",
+    "regHoles": "Trous de goupille",
+    "regCrosshairs": "Réticules",
+    "regBoth": "Trous + réticules",
+    "outZip": "Un seul .zip",
+    "outFiles": "Fichiers séparés",
+    "bedWidth": "Largeur du plateau (mm)",
+    "bedHeight": "Profondeur du plateau (mm)",
+    "registration": "Repérage",
+    "output": "Sortie",
+    "unsupported": "Ce travail utilise {list}, que Stitch ne peut pas découper. Regénérez d'abord avec le post-processeur GRBL (ou évitez la gravure de Bézier).",
+    "exportTiles": "Exporter les tuiles",
+    "enterBed": "Saisissez la taille du plateau.",
+    "fits": "Tient sur le plateau — pas besoin de tuiles.",
+    "tilesGrid": "{n} tuiles — grille {cols} × {rows}.",
+    "nothingToTile": "Rien à découper en tuiles.",
+    "zWarn": " (certains tracés varient en Z — vérifiez les entrées aux jonctions)",
+    "exported": {
+      "one": "{count} tuile exportée{warn}.",
+      "other": "{count} tuiles exportées{warn}."
+    }
+  },
+  "stlExport": {
+    "title": "Exporter un maillage 3D (STL)",
+    "note": "Exporter un modèle solide 3D étanche de la pièce simulée pour les trancheurs d'impression 3D (Bambu Studio, PrusaSlicer, OrcaSlicer, Cura) ou l'import en CAO 3D.",
+    "scope": "Étendue de l'export :",
+    "partOnly": "Pièce seule (isolée pour l'impression 3D)",
+    "partOnlyDesc": "Supprime le cadre de chute extérieur et coupe les attaches pour que la pièce finie se détache proprement.",
+    "full": "Pièce complète (telle que simulée)",
+    "fullDesc": "Conserve tout le brut rectangulaire, y compris les rainures, les attaches et le cadre de chute extérieur.",
+    "cutTabs": "Couper les attaches (séparer la pièce du cadre)",
+    "cutTabsDesc": "Désactive les attaches pendant l'export pour que les découpes de contour traversent entièrement.",
+    "export": "Exporter en STL"
   }
 };

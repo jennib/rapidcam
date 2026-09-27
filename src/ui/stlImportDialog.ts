@@ -46,16 +46,17 @@
  * which is the most useful thing it does.
  */
 
-import { fromMM, type Unit } from "../core/units";
 import {
+  HEIGHTFIELD_QUALITY_PRESETS,
   type Heightfield,
   type HeightfieldQuality,
-  HEIGHTFIELD_QUALITY_PRESETS,
   hasSilhouette,
   PLINTH_WARN,
   stlHeightfield,
   type UpAxis,
 } from "../cam/stlHeightfield";
+import { fromMM, type Unit } from "../core/units";
+import { t } from "../i18n";
 import { type STLMesh, suggestUnitScale } from "../io/stlImport";
 import { registerModal } from "./modal";
 
@@ -68,13 +69,14 @@ export interface STLPlacement {
 }
 
 /** The orientations offered, in the order a user is likely to want them. */
+// Values are keys under `stlImport` in the dictionaries.
 const UP_AXES: [UpAxis, string][] = [
-  ["+Z", "Z up (standard)"],
-  ["+Y", "Y up (from some exporters)"],
-  ["-Z", "Z down (carve the underside)"],
-  ["+X", "X up"],
-  ["-Y", "Y down"],
-  ["-X", "X down"],
+  ["+Z", "upZ"],
+  ["+Y", "upY"],
+  ["-Z", "downZ"],
+  ["+X", "upX"],
+  ["-Y", "downY"],
+  ["-X", "downX"],
 ];
 
 export function openSTLImportDialog(
@@ -124,7 +126,7 @@ export function openSTLImportDialog(
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
   const titleEl = document.createElement("h3");
-  titleEl.textContent = "Import 3D Model as Relief";
+  titleEl.textContent = t("stlImport.title");
   hdr.appendChild(titleEl);
   dialog.appendChild(hdr);
 
@@ -134,11 +136,7 @@ export function openSTLImportDialog(
 
   const note = document.createElement("p");
   note.className = "post-settings-note";
-  note.textContent =
-    "The model becomes a height map: white is the top surface, black the base. " +
-    "Carve it with a relief toolpath — rough it out with an end mill first, then " +
-    "finish with a ball-nose. Only the surface facing the tool is cut, so overhangs " +
-    "and undercuts come out as vertical walls.";
+  note.textContent = t("stlImport.note");
   body.appendChild(note);
 
   // Shown only when the model earns it — see PLINTH_WARN for the measurement.
@@ -181,24 +179,24 @@ export function openSTLImportDialog(
   };
 
   const unitSel = document.createElement("select");
-  for (const [v, t] of [
-    ["1", "Millimetres"],
-    ["25.4", "Inches"],
+  for (const [v, label] of [
+    ["1", t("importScale.millimetres")],
+    ["25.4", t("importScale.inches")],
   ])
-    unitSel.appendChild(new Option(t, v));
+    unitSel.appendChild(new Option(label, v));
   unitSel.value = String(scale);
-  const sizeOut = row("Units", unitSel);
+  const sizeOut = row(t("stlImport.units"), unitSel);
 
   const upSel = document.createElement("select");
-  for (const [v, t] of UP_AXES) upSel.appendChild(new Option(t, v));
-  const depthOut = row("Up axis", upSel);
+  for (const [v, key] of UP_AXES) upSel.appendChild(new Option(t(`stlImport.${key}`), v));
+  const depthOut = row(t("stlImport.upAxis"), upSel);
 
   const qualitySel = document.createElement("select");
   for (const [v, p] of Object.entries(HEIGHTFIELD_QUALITY_PRESETS)) {
-    qualitySel.appendChild(new Option(p.label, v));
+    qualitySel.appendChild(new Option(t(`stlImport.quality_${v}`) || p.label, v));
   }
   qualitySel.value = quality;
-  const resolutionOut = row("Detail resolution", qualitySel);
+  const resolutionOut = row(t("stlImport.resolution"), qualitySel);
 
   const hint = document.createElement("p");
   hint.className = "post-settings-note";
@@ -240,11 +238,10 @@ export function openSTLImportDialog(
     // Kept to three lines deliberately. At six it pushed the Up axis control —
     // the one this very text tells the user to reach for — below the fold of the
     // dialog's scrolling body on a 620px-tall window.
-    warning.textContent =
-      `Full 3-D shape, not a relief: ${Math.round(plinth * 100)}% of this carving ` +
-      `will be solid plinth a cutter can't reach under, up to ${len(hf.plinthWorstMM)} ` +
-      `deep where it is worst (red in the preview). If the model has a flatter ` +
-      `side, try another up axis.`;
+    warning.textContent = t("stlImport.plinthWarning", {
+      pct: Math.round(plinth * 100),
+      depth: len(hf.plinthWorstMM),
+    });
 
     // A cutout perimeter only exists where the model does NOT fill its own
     // bounding box. A closed solid, or a relief on a full-footprint backing slab,
@@ -261,29 +258,27 @@ export function openSTLImportDialog(
     // Says what it now DOES, not what it prepares for. The outline was only ever
     // traced so the part could be cut free, and the toast that followed it just
     // named the operation the user then had to go and add by hand.
-    outlineText.textContent = hasSil
-      ? "Trace the perimeter and add a tabbed Profile cutout"
-      : "This model fills its whole footprint — there is no perimeter to trace.";
+    outlineText.textContent = hasSil ? t("stlImport.traceOutline") : t("stlImport.noPerimeter");
 
     sizeOut.textContent = `${num(hf.widthMM)} × ${len(hf.heightMM)}`;
-    depthOut.textContent = `${len(zRange)} deep`;
+    depthOut.textContent = t("stlImport.deep", { depth: len(zRange) });
     resolutionOut.textContent = `${hf.width} × ${hf.height} px`;
     hint.textContent =
-      `Carve depth at true scale is ${len(zRange)}, over ${hf.width}×${hf.height} samples ` +
-      `(${len(hf.widthMM / hf.width)} per sample). ` +
+      t("stlImport.hintDepth", {
+        depth: len(zRange),
+        w: hf.width,
+        h: hf.height,
+        per: len(hf.widthMM / hf.width),
+      }) +
       (suggestion.confident
         ? ""
-        : `Units could not be told from the model — at the other setting it would be ` +
-          `${len(hf.widthMM * (scale === 1 ? 25.4 : 1 / 25.4))} wide. `) +
-      (hf.zMaxMM <= hf.zMinMM ? "This model is flat: there is no relief to carve. " : "") +
+        : t("stlImport.hintUnits", { width: len(hf.widthMM * (scale === 1 ? 25.4 : 1 / 25.4)) })) +
+      (hf.zMaxMM <= hf.zMinMM ? t("stlImport.hintFlat") : "") +
       // Below PLINTH_WARN there is no warning, and a shallow undercut lives
       // exactly there — a 1mm lip reads 8.7%. The red is already on the preview;
       // this is the sentence that says what it means, without inventing a second
       // threshold to decide when the user deserves to be told.
-      (hf.plinthWorstMM > 0
-        ? `Red marks what the carve fills in solid — air under an overhang a 3-axis ` +
-          `cutter cannot reach, up to ${len(hf.plinthWorstMM)} deep. `
-        : "");
+      (hf.plinthWorstMM > 0 ? t("stlImport.hintRed", { depth: len(hf.plinthWorstMM) }) : "");
   };
 
   unitSel.addEventListener("change", () => {
@@ -319,17 +314,17 @@ export function openSTLImportDialog(
   // `flex: 1 1 auto; min-width: 0`, so a wrapping readout squeezes the caption
   // into a narrow column and then prints across it. One string in one place
   // instead — the caption IS the explanation when there is one.
-  row("Cutout outline", outlineWrap);
+  row(t("stlImport.cutoutOutline"), outlineWrap);
 
   const ftr = document.createElement("div");
   ftr.className = "tp-dialog-footer";
   const cancel = document.createElement("button");
   cancel.className = "btn";
-  cancel.textContent = "Cancel";
+  cancel.textContent = t("common.cancel");
   cancel.addEventListener("click", () => close());
   const place = document.createElement("button");
   place.className = "btn tp-apply-btn";
-  place.textContent = "Place";
+  place.textContent = t("textEdit.place");
   place.addEventListener("click", () => {
     close();
     onPlace(hf, name, outlineCb.checked);
