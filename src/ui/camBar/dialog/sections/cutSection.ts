@@ -4,6 +4,7 @@
  */
 
 import { halftonePlan } from "../../../../cam/halftone";
+import { EPS } from "../../../../cam/lint";
 import { collectClosedLoops } from "../../../../cam/loops";
 import { cuspReadout, FINISH_STEPOVER_BAND, spacingForCusp } from "../../../../cam/scallop";
 import type { ToolShape } from "../../../../cam/toolProfile";
@@ -148,7 +149,7 @@ export function buildCutSection(
   floorBtn.textContent = t("toolpath.pocketFloor");
   floorBtn.addEventListener("click", () => {
     const floor = floorUnderThisOp();
-    if (!floor || floor.floorDepth >= 0) return;
+    if (!floor || floor.floorDepth > -EPS) return;
     // Writes the NUMBER, not a link. Nothing tracks that pocket afterwards, so
     // what the field says is what gets cut — change the pocket later and this
     // field is stale on purpose, which the pre-flight `air-cut` check reports.
@@ -178,7 +179,14 @@ export function buildCutSection(
       return;
     }
     const floor = floorUnderThisOp();
-    if (!floor || floor.floorDepth >= 0) {
+    // > -EPS, not >= 0: the rasterized height field's untouched-stock sentinel
+    // round-trips through a Float32Array, so a footprint with no real floor
+    // (straddling the edge of what an earlier op cleared, or nothing cleared
+    // it at all) does not always come back as an exact 0 — see cam/lint.ts's
+    // EPS. Without the tolerance, that residual slips past a bare `>= 0`, the
+    // button "succeeds" by rounding it to a no-op 0, and this hint then lies
+    // that the op starts on a floor that was never actually found.
+    if (!floor || floor.floorDepth > -EPS) {
       floorBtn.style.display = "none";
       startHint.style.display = "none";
       return;
