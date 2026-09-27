@@ -1836,6 +1836,20 @@ function rasProfileCircle(
   const toolR = op.diameter / 2;
   const cutR = op.side === "outside" ? r + toolR : r - toolR;
   if (cutR <= 0) return;
+  // A tab needs the tool to ride up over specific arc-length spans, which
+  // sweepCircle's single full-turn arc has no way to express — it never
+  // consulted op.tabs at all, so a tabbed circle previewed (and cut) as fully
+  // free every time. rasProfilePolygon already gets this right for every other
+  // shape; tessellate and reuse it rather than re-deriving tab bridging here.
+  if (op.tabs?.enabled) {
+    const steps = arcSteps(r, 2 * Math.PI);
+    const verts = Array.from({ length: steps }, (_, i) => {
+      const a = (i / steps) * 2 * Math.PI;
+      return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+    });
+    rasProfilePolygon(verts, op, data, gridW, gridH, stockT, sweep);
+    return;
+  }
   sweepCircle(op, data, gridW, gridH, stockT, cx, cy, cutR, sweep);
 }
 

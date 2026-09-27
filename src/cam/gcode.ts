@@ -1168,11 +1168,27 @@ function profileCircle(
   ox: number,
   oy: number,
   zOff: number,
+  stockThickness: number,
 ): string[] {
   const toolR = op.diameter / 2;
   const cutR = op.side === "outside" ? r + toolR : r - toolR;
   if (cutR <= 0)
     return [`; WARNING: tool ⌀${op.diameter}mm too large for inside circle r=${r}mm — skipped`];
+
+  // A tab has to ride up over one specific arc-length span per pass; the
+  // helical G2 entry below posts the whole turn as one arc and has never had a
+  // way to lift mid-turn, so a tabbed circle posted (and cut) fully free on
+  // every pass with tabs "on" in the op summary the whole time. profilePolygon
+  // already tab-bridges every other shape correctly — tessellate and reuse it
+  // rather than re-deriving tab bridging for a native arc.
+  if (op.tabs?.enabled) {
+    const nSegs = circleSegments(r);
+    const verts = Array.from({ length: nSegs }, (_, i) => {
+      const a = (i / nSegs) * 2 * Math.PI;
+      return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+    });
+    return profilePolygon(verts, op, ox, oy, zOff, stockThickness);
+  }
 
   // Roughing leaves `allowance` on the wall; the finishing lap cuts at the true
   // radius. (Spring pass when allowance is 0.)
@@ -2446,7 +2462,18 @@ function toolpathBody(
         );
     } else {
       if (ent instanceof CircleEntity)
-        lines.push(...profileCircle(ent.center.x, ent.center.y, ent.radius, op, ox, oy, zOff));
+        lines.push(
+          ...profileCircle(
+            ent.center.x,
+            ent.center.y,
+            ent.radius,
+            op,
+            ox,
+            oy,
+            zOff,
+            doc.stockThickness,
+          ),
+        );
       else if (ent instanceof RectEntity)
         lines.push(...profilePolygon(ent.outlinePoints(), op, ox, oy, zOff, doc.stockThickness));
       else if (ent instanceof PolylineEntity && ent.closed)

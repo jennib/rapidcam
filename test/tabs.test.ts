@@ -2,13 +2,16 @@ import { test, expect } from "vitest";
 import {
   resolveTabCount,
   computeTabRegions,
+  splitPathForTabs,
+  pathLengths,
   standingTabWidth,
   tabWidthFor,
   DEFAULT_STANDING_TAB,
 } from "../src/cam/tabs";
 import { generateGCode } from "../src/cam/gcode";
 import { CADDocument } from "../src/model/document";
-import { RectEntity } from "../src/model/entities";
+import { RectEntity, CircleEntity } from "../src/model/entities";
+import { rasterizeStock } from "../src/cam/stockRasterizer";
 import type { CAMOperation } from "../src/cam/types";
 
 test("resolveTabCount: fixed count vs one-per-spacing", () => {
@@ -83,6 +86,92 @@ test("a profile with spacing tabs emits tab segments through the G-code", () => 
   // 400mm / 50mm ≈ 8 tabs were placed.
   expect(g).toMatch(/G1 Z-1\b/);
   expect((g.match(/G1 Z-1\b/g) || []).length).toBeGreaterThanOrEqual(8);
+});
+
+test("splitPathForTabs: overlapping regions read as one tab, not alternating false cuts", () => {
+  // 16 tabs of 20.32mm on a 50.8mm-radius circle — a real user file. Spacing
+  // between tab centres (~19.95mm) is narrower than the tab width, so every
+  // neighbouring pair overlaps by ~0.37mm. A region boundary there is just a
+  // knee the path needs, not a reliable in/out toggle: trusting it used to carve
+  // 16 microscopic ~0.3mm full-depth notches into what should read as one
+  // continuous tab, which looked like "no tabs" on the part.
+  const n = 720;
+  const r = 50.8;
+  const verts = Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    return { x: r * Math.cos(a), y: r * Math.sin(a) };
+  });
+  const cum = pathLengths(verts);
+  const total = cum[cum.length - 1];
+  const regions = computeTabRegions(total, 16, 20.32);
+  const segs = splitPathForTabs(verts, cum, regions);
+  expect(segs.some((s) => !s.isTab)).toBe(false);
+});
+
+test("splitPathForTabs: a real gap between non-overlapping regions still cuts clean", () => {
+  const n = 360;
+  const r = 50;
+  const verts = Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    return { x: r * Math.cos(a), y: r * Math.sin(a) };
+  });
+  const cum = pathLengths(verts);
+  const total = cum[cum.length - 1]; // ~314.16
+  const regions = computeTabRegions(total, 4, 10); // narrow tabs, plenty of room between them
+  const segs = splitPathForTabs(verts, cum, regions);
+  const cutLen = segs
+    .filter((s) => !s.isTab)
+    .reduce((a, s) => a + Math.hypot(s.p1.x - s.p0.x, s.p1.y - s.p0.y), 0);
+  expect(cutLen).toBeGreaterThan(total - 4 * 10 - 5); // ~total minus the 4 tabs, well clear of zero
+});
+
+test("a profile on a directly-selected circle bridges tabs too, not just polygons", () => {
+  // A circle profiled on its own (not via chained lines/arcs) takes a native
+  // helical-bore fast path — a single G2 turn per pass — that never consulted
+  // op.tabs at all. Tabs stayed "on" in the op summary while the G-code cut a
+  // full uninterrupted circle on every pass: a real user's coaster came apart
+  // with no warning because the geometry, not the settings, was the problem.
+  const doc = new CADDocument({ width: 200, height: 200 });
+  doc.stockThickness = 19.05;
+  const circle = doc.add(new CircleEntity({ x: 100, y: 100 }, 50.8));
+  const op: CAMOperation = {
+    id: "p",
+    name: "coaster",
+    type: "profile",
+    side: "outside",
+    entityIds: [circle.id],
+    toolType: "end-mill",
+    toolNumber: 1,
+    diameter: 6.35,
+    feedrate: 1016,
+    plungeRate: 304.8,
+    spindleSpeed: 18000,
+    safeZ: 5.08,
+    depth: -19.05,
+    stepdown: 1.27,
+    stepover: 0.4,
+    tabs: { enabled: true, strategy: "spacing", count: 4, spacing: 25.4, width: 12.7, height: 2.54 },
+  };
+  const g = generateGCode([op], doc);
+  expect(g).toMatch(/G1 Z-16\.51 F/); // tabZOff = -19.05 + 2.54
+
+  const hm = rasterizeStock([op], doc);
+  const cell = hm.cellMM ?? 1;
+  const offX = hm.offX ?? 0;
+  const offY = hm.offY ?? 0;
+  const toolR = 6.35 / 2;
+  const ringR = 50.8 + toolR;
+  let standing = 0;
+  const steps = 1000;
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const gx = Math.round((100 + ringR * Math.cos(a) - offX) / cell);
+    const gy = Math.round((100 + ringR * Math.sin(a) - offY) / cell);
+    if (gx < 0 || gy < 0 || gx >= hm.gridW || gy >= hm.gridH) continue;
+    const h = hm.data[gy * hm.gridW + gx];
+    if (h > 1e-6 && h < hm.stockT - 1e-6) standing++;
+  }
+  expect(standing).toBeGreaterThan(0); // the preview must show at least one tab bridge
 });
 
 test("standingTabWidth: the cutter takes its whole diameter out of the span", () => {
