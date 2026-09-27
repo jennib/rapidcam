@@ -161,10 +161,11 @@ describe("Add-Toolpath dialog: per-type field visibility", () => {
     expect(depthRowOf(dialog).title).toBe(CAM_TERMS.vcarveFlatDepth);
 
     // Switching away puts it back, tooltip included: a stale v-carve explanation
-    // on a profile's depth would be its own lie.
+    // on a profile's depth would be its own lie — it reverts to the PLAIN depth
+    // glossary entry, not to no explanation at all.
     selectType(dialog, "profile-outside");
     expect(depthLabelText(dialog)).toMatch(/^Depth \(mm\)/);
-    expect(depthRowOf(dialog).title).toBe("");
+    expect(depthRowOf(dialog).title).toBe(CAM_TERMS.depth);
   });
 
   test('switching to Inlay reveals the "What to cut" (area vs outline) picker', () => {

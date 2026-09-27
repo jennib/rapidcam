@@ -48,6 +48,20 @@ export function buildGeometrySection(
   let pickModeActive = false;
   /** Whether the whole-document checkbox list is disclosed. Outlives a re-render. */
   let showAllGeometry = false;
+  /**
+   * Whether the PICKED-shapes list is disclosed. `null` until the user
+   * explicitly clicks the toggle, at which point their choice outlives a
+   * re-render exactly like {@link showAllGeometry}'s does — picking another
+   * shape must not fold this back up under the cursor that is using it.
+   * While `null`, {@link PICKED_LIST_COLLAPSE_THRESHOLD} decides it instead: a
+   * handful of picked shapes is still useful to see at a glance (that was the
+   * whole point of moving away from the old whole-document checkbox list),
+   * but a raster trace's 130 "Closed polyline (N points)" rows is not a list
+   * anyone reads — it is a wall the actual controls below it (Tool, Cut) used
+   * to be scrolled past to reach.
+   */
+  let showPickedList: boolean | null = null;
+  const PICKED_LIST_COLLAPSE_THRESHOLD = 6;
   let unsubPickMode: (() => void) | null = null;
 
   // geometry section
@@ -548,11 +562,37 @@ export function buildGeometrySection(
     }
     entityList.appendChild(summary);
 
-    for (const id of picked) entityList.appendChild(pickedRow(id, state.entityIds, "boundary"));
+    const pickedRows = document.createElement("div");
+    pickedRows.className = "tp-picked-rows";
+    for (const id of picked) pickedRows.appendChild(pickedRow(id, state.entityIds, "boundary"));
     // Islands had NO user interface at all: `renderSection` was only ever called
     // for "boundary", so an op loaded from a file with islands showed them
     // nowhere while Apply faithfully wrote them back. Shown here, and removable.
-    for (const id of islands) entityList.appendChild(pickedRow(id, state.islandIds, "island"));
+    for (const id of islands) pickedRows.appendChild(pickedRow(id, state.islandIds, "island"));
+
+    const totalPicked = picked.length + islands.length;
+    if (totalPicked > PICKED_LIST_COLLAPSE_THRESHOLD) {
+      if (showPickedList === null) showPickedList = false;
+      const pickedToggle = document.createElement("button");
+      pickedToggle.type = "button";
+      pickedToggle.className = "tp-disclosure";
+      pickedToggle.dataset.testid = "toggle-picked-list";
+      const applyPickedToggle = () => {
+        pickedRows.style.display = showPickedList ? "" : "none";
+        pickedToggle.textContent = showPickedList
+          ? t("geometry.hidePickedList")
+          : tPlural("geometry.showPickedList", totalPicked);
+      };
+      pickedToggle.addEventListener("click", () => {
+        showPickedList = !showPickedList;
+        applyPickedToggle();
+      });
+      entityList.appendChild(pickedToggle);
+      applyPickedToggle();
+    } else {
+      showPickedList = null; // back below the threshold — decide fresh next time it grows
+    }
+    entityList.appendChild(pickedRows);
 
     // Build entity → group reverse map
     const entityGroupMap = new Map<string, GroupDef>();

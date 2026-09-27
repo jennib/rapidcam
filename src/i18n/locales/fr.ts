@@ -959,6 +959,7 @@ export const fr: TranslationDictionary = {
     "inlayBoardNote": "La planche B (le bouchon) doit mesurer au moins {w} × {h} × {t} — plus que la planche A, car le champ autour du motif est évidé.",
     "startsOnFloor": "✓ commence sur le fond laissé par {by}",
     "alreadyCleared": "{by} a déjà dégagé cette zone jusqu'à {depth}",
+    "straddlesFloor": "Une partie de cette zone est encore en surface ; une autre a déjà été coupée jusqu'à {depth}. Aucune profondeur de départ unique ne convient aux deux — vérifiez si cette forme dépasse la poche.",
     "effectiveWidth": "→ largeur de coupe effective : {width}",
     "vcarveFlatDepth": "Profondeur du fond plat ({unit}, 0 = jusqu'à la pointe)",
     "vStep": "Pas de gravure en V ({unit})",
@@ -1048,6 +1049,8 @@ export const fr: TranslationDictionary = {
     "pocketFloorTip": "Commencer cet usinage sur le fond laissé par {by}, à {depth}",
     "stockTop": "⊥ brut",
     "stockTopTip": "Définir à l'épaisseur du brut ({depth})",
+    "pastStart": "↓ après le départ",
+    "pastStartTip": "Régler la profondeur à une passe sous la profondeur de départ ({depth})",
     "stepdown": "Profondeur de passe ({unit})",
     "peckDepth": "Profondeur de débourrage ({unit}, 0 = désactivé)",
     "stepover": "Pas latéral (0–1)",
@@ -1324,6 +1327,7 @@ export const fr: TranslationDictionary = {
     }
   },
   "camTerms": {
+    "depth": "Jusqu'où va cette coupe, mesurée directement depuis le dessus du brut — le même repère que Profondeur de départ, pas relatif à elle. Si Profondeur de départ reste à 0, c'est toute la coupe ; en la réglant, l'outil n'enlève que la matière entre les deux.",
     "diameter": "Largeur de coupe de l'outil. Les outils plus grands enlèvent la matière plus vite mais n'atteignent pas les angles serrés.",
     "stepdown": "Profondeur de passe à chaque cycle. Des passes plus faibles ménagent l'outil mais augmentent le nombre de passes.",
     "stepover": "Déplacement latéral entre chaque passe lors du dégagement d'une zone. Un pas plus faible chevauche davantage et laisse un fond plus lisse.",
@@ -1683,6 +1687,11 @@ export const fr: TranslationDictionary = {
     "showAllShapes": {
       "one": "Afficher la forme du dessin ({count}) ▾",
       "other": "Afficher les {count} formes du dessin ▾"
+    },
+    "hidePickedList": "Masquer les formes sélectionnées ▴",
+    "showPickedList": {
+      "one": "Afficher {count} forme sélectionnée ▾",
+      "other": "Afficher les {count} formes sélectionnées ▾"
     },
     "pickTip": "Cliquez sur des éléments du canevas pour les ajouter à cette trajectoire",
     "fromSelTip": "Ajouter ce qui est actuellement sélectionné sur le canevas",

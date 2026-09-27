@@ -58,6 +58,11 @@ const floorBtn = (dialog: HTMLElement): HTMLButtonElement | undefined =>
     b.textContent?.includes("pocket floor"),
   ) as HTMLButtonElement | undefined;
 
+const pastStartBtn = (dialog: HTMLElement): HTMLButtonElement | undefined =>
+  [...dialog.querySelectorAll("button.cbtn")].find((b) =>
+    b.textContent?.includes("past start"),
+  ) as HTMLButtonElement | undefined;
+
 /** The accent hint line the section appends right after the Start depth row. */
 const hintText = (dialog: HTMLElement): string => {
   const el = row(dialog, "Start depth").nextElementSibling as HTMLElement | null;
@@ -203,10 +208,45 @@ describe("the pocket floor affordance", () => {
     selectType(dialog, "engrave");
     const btn = floorBtn(dialog);
     // Half on the −3 floor and half on stock the pocket never reached means
-    // there is no single depth this op can safely start at. The affordance
-    // must stay silent rather than round the near-zero reading down to a
-    // no-op 0 and claim, via the hint, that it succeeded.
+    // there is no single depth this op can safely start at, so the button
+    // that would offer one number stays hidden — but going completely silent
+    // here just hides the diagnosis instead of the bug: the app has already
+    // worked out exactly what's wrong (some of the footprint IS cut, to a
+    // real depth) and used to say nothing about it. It reports that instead.
     expect(btn && shown(btn)).toBeFalsy();
-    expect(hintText(dialog)).toBe("");
+    expect(hintText(dialog)).toContain("-3");
+  });
+});
+
+describe("the 'past start' Depth button", () => {
+  // Depth and Start depth share one datum (the stock top) — Depth is NOT
+  // relative to Start depth — which is exactly the assumption that produces a
+  // toolpath that "removes no material" the first time someone sets Start
+  // depth without also pushing Depth further down to match. This button does
+  // that arithmetic instead of asking the user to do it by hand.
+  test("is hidden until Start depth is set to something other than the surface", () => {
+    const dialog = openDialog(pocketedDoc());
+    expect(pastStartBtn(dialog) && shown(pastStartBtn(dialog)!)).toBeFalsy();
+    floorBtn(dialog)!.click();
+    expect(shown(pastStartBtn(dialog)!)).toBe(true);
+  });
+
+  test("writes Depth as Start depth minus one Stepdown, as a plain number", () => {
+    const dialog = openDialog(pocketedDoc()); // Pocket 1 at -3, Stepdown default 1.5
+    floorBtn(dialog)!.click(); // Start depth -> -3
+    pastStartBtn(dialog)!.click();
+
+    const input = row(dialog, "Depth").querySelector("input") as HTMLInputElement;
+    expect(input.value).toBe("-4.50"); // -3 - 1.5, in the document's display unit
+  });
+
+  test("the computed depth reaches the saved operation, not just the field", () => {
+    const doc = pocketedDoc();
+    const dialog = openDialog(doc);
+    floorBtn(dialog)!.click();
+    pastStartBtn(dialog)!.click();
+    apply(dialog);
+    expect(doc.operations.at(-1)!.startDepth).toBeCloseTo(-3, 6);
+    expect(doc.operations.at(-1)!.depth).toBeCloseTo(-4.5, 6);
   });
 });

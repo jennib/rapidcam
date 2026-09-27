@@ -174,6 +174,14 @@ export function buildCutSection(
    * names the op that left it, and confirms rather than nags once they match.
    */
   const updateStartHint = (): void => {
+    // Useful whenever Start depth is set to anything, independent of whether a
+    // floor was detected under THIS op's footprint — it's about the
+    // relationship between Start depth and Depth (both share the stock-top
+    // datum; see CAM_TERMS.depth), not about what an earlier op left here.
+    pastStartBtn.style.display =
+      startRow.el.style.display !== "none" && Math.abs(state.startDepth) > EPS ? "" : "none";
+    pastStartBtn.title = t("toolpath.pastStartTip", { depth: lenU(state.startDepth, doc) });
+
     if (startRow.el.style.display === "none") {
       startHint.style.display = "none";
       return;
@@ -188,13 +196,25 @@ export function buildCutSection(
     // that the op starts on a floor that was never actually found.
     if (!floor || floor.floorDepth > -EPS) {
       floorBtn.style.display = "none";
-      startHint.style.display = "none";
+      // Not the same as "nothing here at all": `deepestDepth` still reports
+      // the deepest cell under the footprint even when the SHALLOWEST is
+      // untouched stock, so a footprint straddling a pocket's rim shows up
+      // here as floorDepth≈0 with deepestDepth well below it. That is a
+      // completely silent state otherwise — button gone, hint gone, no way
+      // for anyone to learn WHY short of reading this file — even though the
+      // app has already worked out exactly what's wrong. Say it instead.
+      startHint.style.display = floor && floor.deepestDepth < -EPS ? "" : "none";
+      startHint.style.color = "var(--warn)";
+      if (floor && floor.deepestDepth < -EPS) {
+        startHint.textContent = t("toolpath.straddlesFloor", { depth: lenU(floor.deepestDepth, doc) });
+      }
       return;
     }
     const by = floor.cutBy ? `"${floor.cutBy.name}"` : t("toolpath.earlierToolpath");
     floorBtn.style.display = "";
     floorBtn.title = t("toolpath.pocketFloorTip", { by, depth: lenU(floor.floorDepth, doc) });
     startHint.style.display = "";
+    startHint.style.color = "var(--accent)";
     startHint.textContent =
       Math.abs(state.startDepth - floor.floorDepth) < 1e-6
         ? t("toolpath.startsOnFloor", { by })
@@ -209,6 +229,31 @@ export function buildCutSection(
     depthRow.setValue("-stock");
   });
   depthRow.el.querySelector(".tp-fx-badge")?.after(throughBtn);
+
+  /**
+   * Writes a NUMBER, not a link — same reasoning as {@link floorBtn}: a live
+   * formula referencing this op's own Start depth would need a second field to
+   * be able to see the first (today's expressions only ever see named
+   * variables and `stock`, evaluated the same way for every field), and the
+   * one op-to-op link this dialog already has (the floor button) deliberately
+   * stops short of that for the same reason — a value that can go stale is
+   * supposed to go stale where `air-cut`/`start-depth-past-depth` can see it
+   * and say so, not keep silently re-deriving itself off another field that
+   * might itself be a formula.
+   *
+   * Defaults the "how far past start" amount to Stepdown — already the field
+   * that means "one reasonable slice of material" — rather than inventing a
+   * second number to type. The result lands in Depth as a plain value the
+   * user can then edit directly, exactly like every other field here.
+   */
+  const pastStartBtn = document.createElement("button");
+  pastStartBtn.className = "cbtn";
+  pastStartBtn.textContent = t("toolpath.pastStart");
+  pastStartBtn.addEventListener("click", () => {
+    const v = Math.round((state.startDepth - state.stepdown) * 1000) / 1000;
+    depthRow.setValue(v);
+  });
+  throughBtn.after(pastStartBtn);
   cutSec.appendChild(depthRow.el);
   /**
    * A v-carve reads this field as a FLOOR, which is the opposite of what it
@@ -1135,7 +1180,7 @@ export function buildCutSection(
     // Set on the row rather than through paramRow's `help`, which is applied
     // once at construction; cleared on the way out so the v-carve tooltip
     // cannot linger on a profile.
-    depthRow.el.title = isVCarveDepth ? termTip(CAM_TERMS.vcarveFlatDepth) : "";
+    depthRow.el.title = isVCarveDepth ? termTip(CAM_TERMS.vcarveFlatDepth) : termTip(CAM_TERMS.depth);
     // Gated on the SAME list the emitter and the lint read, so a row can never
     // offer a number the toolpath will ignore. A relief is the one case the type
     // alone cannot answer: it writes an `engrave` op, which does honour a start

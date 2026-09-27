@@ -942,6 +942,7 @@ export const zh: TranslationDictionary = {
     "inlayBoardNote": "B 板（公模）至少需要 {w} × {h} × {t} — 比 A 板大，因为图案周围的区域会被清除。",
     "startsOnFloor": "✓ 从 {by} 留下的底面开始",
     "alreadyCleared": "{by} 已将此区域清除至 {depth}",
+    "straddlesFloor": "此区域一部分仍在表面，另一部分已被切削至 {depth}。没有一个统一的起始深度能同时适用于两者 — 请检查此图形是否超出了型腔范围。",
     "effectiveWidth": "→ 有效切削宽度：{width}",
     "vcarveFlatDepth": "平底深度 ({unit}，0 = 雕到刀尖)",
     "vStep": "V 形雕刻步距 ({unit})",
@@ -1029,6 +1030,8 @@ export const zh: TranslationDictionary = {
     "pocketFloorTip": "从{by}留下的底面开始切削，深度 {depth}",
     "stockTop": "⊥ 毛坯底面",
     "stockTopTip": "设置为毛坯厚度（{depth}）",
+    "pastStart": "↓ 起始之后",
+    "pastStartTip": "将深度设为起始深度（{depth}）再加一次下刀深度",
     "stepdown": "每次下刀深度 ({unit})",
     "peckDepth": "啄钻深度 ({unit}，0 = 关闭)",
     "stepover": "行距 (0–1)",
@@ -1304,6 +1307,7 @@ export const zh: TranslationDictionary = {
     }
   },
   "camTerms": {
+    "depth": "此次切削的最终深度，从毛坯顶面直接向下测量 — 与起始深度使用同一基准，而不是相对于它。起始深度保持为 0 时，此值就是整个切削量；设置了起始深度后，刀具只切除两者之间的材料。",
     "diameter": "刀具切削刃宽度。直径较大的刀具清除材料更快，但无法伸入狭窄转角。",
     "stepdown": "每次走刀向下切削的深度。较小的下刀量对刀具负荷小，但需要更多走刀次数。",
     "stepover": "区域清除时每次走刀之间的侧向位移量。较小的行距重叠更多，底面更平整光滑。",
@@ -1649,6 +1653,10 @@ export const zh: TranslationDictionary = {
     "hideFullList": "隐藏完整列表 ▴",
     "showAllShapes": {
       "other": "显示图纸中全部 {count} 个形状 ▾"
+    },
+    "hidePickedList": "隐藏已选形状 ▴",
+    "showPickedList": {
+      "other": "显示已选的 {count} 个形状 ▾"
     },
     "pickTip": "在画布上点击图元，将其添加到此刀路",
     "fromSelTip": "添加画布上当前选中的内容",

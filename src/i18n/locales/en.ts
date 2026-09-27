@@ -953,6 +953,7 @@ export const en = {
     "inlayBoardNote": "Board B (the plug) needs at least {w} × {h} × {t} — larger than board A, because the field around the design is cleared away.",
     "startsOnFloor": "✓ starts on the floor {by} left",
     "alreadyCleared": "{by} has already cleared this area to {depth}",
+    "straddlesFloor": "Part of this area is still at the surface; part has already been cut to {depth}. There's no single start depth safe for both — check whether this shape reaches past the pocket.",
     "effectiveWidth": "→ effective cut width: {width}",
     "vcarveFlatDepth": "Flat depth ({unit}, 0 = carve to the point)",
     "vStep": "V-carve pitch ({unit})",
@@ -1042,6 +1043,8 @@ export const en = {
     "pocketFloorTip": "Start this cut on the floor {by} left, at {depth}",
     "stockTop": "⊥ stock",
     "stockTopTip": "Set to stock thickness ({depth})",
+    "pastStart": "↓ past start",
+    "pastStartTip": "Set Depth to one Stepdown past Start depth ({depth})",
     "stepdown": "Stepdown ({unit})",
     "peckDepth": "Peck depth ({unit}, 0=off)",
     "stepover": "Stepover (0–1)",
@@ -1318,6 +1321,7 @@ export const en = {
     }
   },
   "camTerms": {
+    "depth": "How deep this cut finishes, measured straight down from the top of the stock — the same datum Start depth uses, not relative to it. With Start depth left at 0 this is the whole cut; set Start depth and the tool removes only the material between the two.",
     "diameter": "The cutter's width. Larger tools clear material faster but cannot reach into tight corners.",
     "stepdown": "How deep the tool cuts in each pass. Smaller steps are gentler on the tool but take more passes.",
     "stepover": "How far the tool moves sideways between passes when clearing an area. A smaller step overlaps more and leaves a smoother floor.",
@@ -1677,6 +1681,11 @@ export const en = {
     "showAllShapes": {
       "one": "Show all {count} shape in the drawing ▾",
       "other": "Show all {count} shapes in the drawing ▾"
+    },
+    "hidePickedList": "Hide the picked shapes ▴",
+    "showPickedList": {
+      "one": "Show {count} picked shape ▾",
+      "other": "Show {count} picked shapes ▾"
     },
     "pickTip": "Click entities on the canvas to add them to this toolpath",
     "fromSelTip": "Add whatever is currently selected on the canvas",

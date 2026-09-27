@@ -100,3 +100,82 @@ describe("geometrySection scroll preservation", () => {
     dialogBody.remove();
   });
 });
+
+describe("geometrySection picked-list collapse", () => {
+  function buildWith(count: number) {
+    const doc = new CADDocument({ width: 300, height: 200 });
+    const ents = Array.from({ length: count }, (_, i) => doc.add(new CircleEntity({ x: i * 10, y: 0 }, 5)));
+    const state = createInitialOpState(null, doc, ents);
+    const events = new OpDialogEvents();
+    const dialogBody = document.createElement("div");
+    dialogBody.className = "tp-dialog-body";
+    document.body.appendChild(dialogBody);
+    const geoSection = buildGeometrySection(doc, state, events);
+    dialogBody.appendChild(geoSection.root);
+    geoSection.renderEntities();
+    return { doc, state, geoSection, dialogBody };
+  }
+
+  const toggleBtn = (geoSection: { root: HTMLElement }) =>
+    geoSection.root.querySelector<HTMLButtonElement>('[data-testid="toggle-picked-list"]');
+  const rowsList = (geoSection: { root: HTMLElement }) =>
+    geoSection.root.querySelector<HTMLElement>(".tp-picked-rows");
+  const shown = (el: HTMLElement | null) => !!el && el.style.display !== "none";
+
+  test("a short picked list has no toggle and shows every row", () => {
+    // At the threshold's own boundary, not comfortably under it — the off-by-
+    // one that matters is whether ">" or ">=" was meant, and only a test
+    // sitting exactly on the line would ever catch picking the wrong one.
+    const { geoSection } = buildWith(6);
+    expect(toggleBtn(geoSection)).toBeNull();
+    expect(rowsList(geoSection)?.querySelectorAll(".tp-picked-row").length).toBe(6);
+    expect(shown(rowsList(geoSection))).toBe(true);
+
+    geoSection.cleanup();
+  });
+
+  test("a long picked list starts collapsed, behind a toggle naming the count", () => {
+    const { geoSection } = buildWith(20);
+    const btn = toggleBtn(geoSection);
+    expect(btn).not.toBeNull();
+    expect(btn!.textContent).toContain("20");
+    expect(shown(rowsList(geoSection))).toBe(false);
+
+    btn!.click();
+    expect(shown(rowsList(geoSection))).toBe(true);
+    expect(btn!.textContent).toContain("Hide");
+
+    geoSection.cleanup();
+  });
+
+  test("an expanded long list stays expanded across a re-render", () => {
+    // Same reasoning as showAllGeometry's own persistence: removing a shape
+    // from a 20-item list re-renders this whole section, and folding the list
+    // shut under the cursor that is still using it would be its own bug.
+    const { geoSection } = buildWith(20);
+    toggleBtn(geoSection)!.click();
+    expect(shown(rowsList(geoSection))).toBe(true);
+
+    const rmBtn = rowsList(geoSection)!.querySelector<HTMLButtonElement>("button.btn");
+    rmBtn!.click();
+
+    expect(shown(rowsList(geoSection))).toBe(true);
+    expect(rowsList(geoSection)?.querySelectorAll(".tp-picked-row").length).toBe(19);
+
+    geoSection.cleanup();
+  });
+
+  test("removing shapes back down to a short list drops the toggle entirely", () => {
+    const { geoSection, state } = buildWith(7); // one over the threshold
+    expect(toggleBtn(geoSection)).not.toBeNull();
+
+    const rmBtn = rowsList(geoSection)!.querySelector<HTMLButtonElement>("button.btn");
+    rmBtn!.click(); // down to 6 — at the threshold, not over it
+
+    expect(toggleBtn(geoSection)).toBeNull();
+    expect(shown(rowsList(geoSection))).toBe(true);
+    expect(state.entityIds.size).toBe(6);
+
+    geoSection.cleanup();
+  });
+});
