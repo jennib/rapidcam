@@ -1270,3 +1270,47 @@ describe("generator text", () => {
     }
   });
 });
+
+describe("generator notes", () => {
+  it("every note key a generator uses exists in each language", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const used = new Set<string>();
+    for (const f of readdirSync("src/generators")) {
+      if (!f.endsWith(".ts")) continue;
+      for (const m of readFileSync(`src/generators/${f}`, "utf8").matchAll(/key: "(\w+)"/g)) used.add(m[1]);
+    }
+    expect(used.size, "control").toBeGreaterThan(15);
+    for (const dict of [en, fr, zh] as Record<string, Record<string, unknown>>[]) {
+      for (const k of used) expect(dict.generatorNotes[k], k).toBeTruthy();
+    }
+  });
+
+  it("the English template reproduces the generator's own sentence, and French replaces it", async () => {
+    const { GENERATORS, stockDatum } = await import("../src/generators/index");
+    const { Sketch } = await import("../src/generators/sketch");
+    const { noteText } = await import("../src/ui/generatorLabels");
+    const doc = new CADDocument({ width: 600, height: 400 }, "mm");
+    const cases: [string, Record<string, number>][] = [
+      ["spur-gear", { teeth: 10 }],
+      ["kumiko-asanoha", {}],
+      ["finger-box", { clearance: 0.2 }],
+      ["clamp", {}],
+      ["box-joint", { fingers: 5, clearance: 0.1 }],
+    ];
+    let seen = 0;
+    for (const [id, params] of cases) {
+      const s = new Sketch({ params, flatten: () => [], stock: stockDatum(doc), displayUnit: "mm" });
+      GENERATORS[id].build(s);
+      for (const n of s.noteMessages) {
+        expect(n.key, `${id}: "${n.text}" has no key`).toBeTruthy();
+        setLocaleSetting("en");
+        expect(noteText(n), `${id}.${n.key}`).toBe(n.text);
+        setLocaleSetting("fr");
+        expect(noteText(n), `${id}.${n.key} fr`).not.toBe(n.text);
+        seen++;
+      }
+    }
+    setLocaleSetting("en");
+    expect(seen, "control: notes produced").toBeGreaterThan(5);
+  });
+});

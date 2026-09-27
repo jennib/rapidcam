@@ -27,12 +27,12 @@ import {
   stockDatum,
 } from "../generators/index";
 import { sketchPreviews } from "../generators/preview";
-import { type ParamSpec, Sketch, type TextFlattener } from "../generators/sketch";
+import { type NoteMessage, type ParamSpec, Sketch, type TextFlattener } from "../generators/sketch";
 import { t } from "../i18n";
 import { builtinContext, type CADDocument, type FeatureInstance } from "../model/document";
 import { varMap } from "../model/variables";
 import type { PreviewShape } from "../view/overlay";
-import { choiceLabel, generatorName, paramLabel } from "./generatorLabels";
+import { choiceLabel, generatorName, noteText, paramLabel } from "./generatorLabels";
 import { registerModal } from "./modal";
 import { toast } from "./toast";
 
@@ -240,8 +240,8 @@ export function openGeneratorDialog(opts: GeneratorDialogOptions): void {
   notesEl.style.cssText =
     "opacity:.7;font-size:11px;margin-top:6px;max-width:260px;white-space:pre-line";
   body.appendChild(notesEl);
-  const renderNotes = (notes: string[]): void => {
-    notesEl.textContent = notes.map((n) => `ⓘ ${n}`).join("\n");
+  const renderNotes = (notes: readonly NoteMessage[]): void => {
+    notesEl.textContent = notes.map((n) => `ⓘ ${noteText(n)}`).join("\n");
     notesEl.style.display = notes.length ? "" : "none";
   };
 
@@ -306,7 +306,7 @@ export function openGeneratorDialog(opts: GeneratorDialogOptions): void {
     // Synchronous, and re-run on every debounced edit — so if a generator is
     // what freezes the tab while its options are being changed, this names it.
     measure(`generator:reprobe:${gen.id}`, () => gen.build(p));
-    renderNotes(p.notes);
+    renderNotes(p.noteMessages);
     renderWarnings(dialogWarnings(specs, params, doc));
     if (opts.onPreview) {
       const offset =

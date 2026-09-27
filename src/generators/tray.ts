@@ -9,9 +9,9 @@
  * Centred on the origin; the runner places it in the work area.
  */
 
+import type { RectEntity } from "../model/entities";
 import type { Generator } from "./index";
 import type { Handle, Pt } from "./sketch";
-import type { RectEntity } from "../model/entities";
 
 export const tray: Generator = {
   id: "valet-tray",
@@ -57,7 +57,9 @@ export const tray: Generator = {
     const pocketHandles: Handle[] = [];
 
     if (innerW <= 0 || innerH <= 0) {
-      s.note("Perimeter wall thickness is too large for the tray size — pockets omitted.");
+      s.note("Perimeter wall thickness is too large for the tray size — pockets omitted.", {
+        key: "trayWallTooLarge",
+      });
       return [outer];
     }
 
@@ -85,7 +87,10 @@ export const tray: Generator = {
         addPocket("pocket-0", { x: x0, y: y0 }, { w: w1, h: innerH });
         addPocket("pocket-1", { x: x0 + w1 + divider, y: y0 }, { w: w1, h: innerH });
       } else {
-        s.note("Divider thickness is too wide for 2 pockets.");
+        s.note("Divider thickness is too wide for 2 pockets.", {
+          key: "trayDivider",
+          params: { n: 2 },
+        });
       }
     } else if (layout === 3) {
       // 3-Pocket valet: left phone tray + 2 right compartments
@@ -102,7 +107,10 @@ export const tray: Generator = {
         );
         addPocket("pocket-2", { x: x0 + wLeft + divider, y: y0 }, { w: wRight, h: hRight });
       } else {
-        s.note("Divider thickness is too wide for 3 pockets.");
+        s.note("Divider thickness is too wide for 3 pockets.", {
+          key: "trayDivider",
+          params: { n: 3 },
+        });
       }
     } else if (layout === 4) {
       // 4-Pocket 2x2 grid
@@ -119,7 +127,10 @@ export const tray: Generator = {
         addPocket("pocket-2", { x: x0, y: y0 }, { w: wCell, h: hCell });
         addPocket("pocket-3", { x: x0 + wCell + divider, y: y0 }, { w: wCell, h: hCell });
       } else {
-        s.note("Divider thickness is too wide for 4 pockets.");
+        s.note("Divider thickness is too wide for 4 pockets.", {
+          key: "trayDivider",
+          params: { n: 4 },
+        });
       }
     }
 

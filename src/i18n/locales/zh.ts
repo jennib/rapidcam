@@ -2345,5 +2345,35 @@ export const zh: TranslationDictionary = {
         }
       }
     }
+  },
+  "generatorNotes": {
+    "boxGrooves": "槽是约为厚度一半深的型腔，底板嵌入其中。",
+    "clearanceGap": "间隙会在每个配合面上增加约 {gap} 的缝。",
+    "oddFingers": "{n} 个指接齿是奇数，此板无法与翻转后的自身副本咬合 — 两端都是齿对齿。要让两块相同的板咬合，请使用偶数。",
+    "clampNoStock": "此文档没有可压紧的毛坯 — 请先在设置中设定毛坯尺寸。",
+    "clampOverhangCapped": "压入长度不能超过伸出长度（{reach}）— 改用 {used}。",
+    "clampWider": "压板比其所在的 {edge} 边还宽。",
+    "clampOffEnd": "压板伸出了该边的端部 — 实际压住的材料少于其宽度。",
+    "clampPreflight": "预检会标出任何在毛坯顶面以上 {height}mm 以下穿过此压板的移动。",
+    "gearUndercut": "少于约 17 齿时渐开线齿面会根切 — 啮合可能不平顺。",
+    "gearTightSpaces": "齿槽仅约 {gap} mm — 可考虑更大的模数或 V 形雕刻。",
+    "kumikoFrameMin": "边框宽度应至少为格条宽度的一半（{min}）。",
+    "kumikoFrameNoRoom": "边框没有给格栅留出空间 — 请减小边框宽度。",
+    "kumikoBarCloses": "格条宽度 {bar} 在 {pitch} 格距下会把格栅完全封死 — 请把格距加大到 {min} 以上，或把格条做细。",
+    "kumikoTooMany": "{pitch} 的格距在这里约需 {n} 个开孔，超出本文档可容纳的 {max} 个 — 请加大格距或缩小面板。",
+    "kumikoNoWholeOpening": "{pitch} 的格距在此面板 {h} 的格栅范围内放不下一个完整开孔，因此按 {used} 绘制。",
+    "kumikoFrameLeaves": "边框只给格栅留下 {w} x {h} — 请减小边框或格条宽度，或放大面板。",
+    "kumikoScraps": {
+      "other": "边缘有 {count} 个不完整开孔对 ⌀{tool} 刀具来说太窄，保留为实心。"
+    },
+    "kumikoOpenings": "共 {n} 个开孔；最窄处为 {tightest}。请用 ⌀{tool} 或更小的刀具加工 — 全深轮廓长度 {length}。",
+    "kumikoSmallBit": "⌀{tool} 的刀具在 {length} 长的硬木上加工容易断。请加大格距或把格条做细，让格孔能用更大的刀具。",
+    "kumikoHubs": "在此格条宽度下，格条交汇处形成 {hub} 的实心节点 — 请把格条做细以打开图案。",
+    "hingeMarginTooLarge": "边距对铰链尺寸来说太大 — 已省略铰链切缝。",
+    "panelPocket": "内板是型腔；外边是切透的轮廓切割。",
+    "panelInsetTooLarge": "内板缩进对面板尺寸来说太大 — 已省略内板。",
+    "spoilboardMarginTooLarge": "边距对网格尺寸来说太大 — 已省略孔阵列。",
+    "trayWallTooLarge": "外围壁厚对托盘尺寸来说太大 — 已省略格位。",
+    "trayDivider": "隔板厚度对 {n} 个格位来说太宽。"
   }
 };

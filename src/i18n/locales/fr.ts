@@ -2396,5 +2396,36 @@ export const fr: TranslationDictionary = {
         }
       }
     }
+  },
+  "generatorNotes": {
+    "boxGrooves": "Les rainures sont des poches d'environ l'épaisseur/2 ; le fond s'y insère.",
+    "clearanceGap": "Le jeu ajoute ~{gap} d'écart par face d'assemblage.",
+    "oddFingers": "{n} doigts est un nombre impair : ce panneau ne s'emboîtera pas avec une copie retournée de lui-même — un doigt rencontre un doigt à chaque extrémité. Utilisez un nombre pair pour une paire identique.",
+    "clampNoStock": "Ce document n'a pas de brut à brider — définissez d'abord une taille de brut dans les réglages.",
+    "clampOverhangCapped": "Le débord ne peut pas dépasser la portée ({reach}) — {used} utilisé.",
+    "clampWider": "La bride est plus large que le bord de {edge} sur lequel elle repose.",
+    "clampOffEnd": "La bride dépasse du bout de ce bord — elle serre moins de matière que sa largeur.",
+    "clampPreflight": "Le pré-contrôle signalera tout mouvement qui traverse cette bride à moins de {height} mm au-dessus du brut.",
+    "gearUndercut": "Sous ~17 dents, les flancs en développante sont dégagés — l'engrènement peut être rude.",
+    "gearTightSpaces": "Les entredents ne font que ~{gap} mm — envisagez un module plus grand ou une gravure en V.",
+    "kumikoFrameMin": "La largeur du cadre doit être au moins la moitié de celle des barres ({min}).",
+    "kumikoFrameNoRoom": "Le cadre ne laisse pas de place au treillis — réduisez sa largeur.",
+    "kumikoBarCloses": "Une largeur de barre de {bar} ferme complètement le treillis avec un pas de {pitch} — élargissez le pas au-delà de {min} ou amincissez les barres.",
+    "kumikoTooMany": "Un pas de {pitch} demande ici environ {n} ouvertures, au-delà des {max} que ce document peut contenir — élargissez le pas ou réduisez le panneau.",
+    "kumikoNoWholeOpening": "Un pas de {pitch} ne laisse aucune ouverture entière dans les {h} de treillis de ce panneau ; il est donc dessiné à {used}.",
+    "kumikoFrameLeaves": "Le cadre ne laisse que {w} x {h} au treillis — réduisez la largeur du cadre ou des barres, ou agrandissez le panneau.",
+    "kumikoScraps": {
+      "one": "{count} ouverture partielle en bordure était trop étroite pour une fraise ⌀{tool} et reste pleine.",
+      "other": "{count} ouvertures partielles en bordure étaient trop étroites pour une fraise ⌀{tool} et restent pleines."
+    },
+    "kumikoOpenings": "{n} ouvertures ; la plus étroite mesure {tightest}. Usinez-les avec une fraise ⌀{tool} ou plus petite — {length} de contour à pleine profondeur.",
+    "kumikoSmallBit": "Une fraise ⌀{tool} sur {length} de bois dur casse facilement. Élargissez le pas ou amincissez les barres pour ouvrir les cases à une fraise plus grosse.",
+    "kumikoHubs": "Les barres se rejoignent en nœuds pleins de {hub} à cette largeur — amincissez les barres pour ouvrir le motif.",
+    "hingeMarginTooLarge": "La marge est trop grande pour les dimensions de la charnière — découpes de charnière omises.",
+    "panelPocket": "Le panneau intérieur est une poche ; le bord extérieur est une découpe de contour traversante.",
+    "panelInsetTooLarge": "Le retrait est trop grand pour la taille du panneau — panneau intérieur omis.",
+    "spoilboardMarginTooLarge": "La marge est trop grande pour les dimensions de la grille — réseau de trous omis.",
+    "trayWallTooLarge": "La paroi extérieure est trop épaisse pour la taille du plateau — poches omises.",
+    "trayDivider": "La séparation est trop épaisse pour {n} poches."
   }
 };

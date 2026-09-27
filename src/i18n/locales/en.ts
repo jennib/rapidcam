@@ -2390,6 +2390,37 @@ export const en = {
         }
       }
     }
+  },
+  "generatorNotes": {
+    "boxGrooves": "Grooves are pockets ≈ thickness/2 deep; the bottom panel drops into them.",
+    "clearanceGap": "Clearance adds ~{gap} of gap per mating face.",
+    "oddFingers": "{n} fingers is an odd count, so this panel will not mesh with a flipped copy of itself — a tab meets a tab at each end. Use an even count for a self-mating pair.",
+    "clampNoStock": "This document has no stock to clamp against — set a stock size in Settings first.",
+    "clampOverhangCapped": "Overhang can't exceed reach ({reach}) — using {used}.",
+    "clampWider": "Clamp is wider than the {edge} edge it sits on.",
+    "clampOffEnd": "Clamp hangs off the end of that edge — it grips less material than its width.",
+    "clampPreflight": "Pre-flight will flag any move that crosses this clamp below {height}mm above the stock top.",
+    "gearUndercut": "Below ~17 teeth, involute flanks are undercut — mesh may be rough.",
+    "gearTightSpaces": "Tooth spaces are only ~{gap} mm — consider a larger module or v-carving.",
+    "kumikoFrameMin": "Frame width should be at least half the bar width ({min}).",
+    "kumikoFrameNoRoom": "Frame leaves no room for the lattice — reduce the frame width.",
+    "kumikoBarCloses": "Bar width {bar} closes the lattice solid at a {pitch} pitch — widen the pitch past {min} or thin the bars.",
+    "kumikoTooMany": "A {pitch} pitch needs about {n} openings here, past the {max} this document can hold — widen the pitch or shrink the panel.",
+    "kumikoNoWholeOpening": "A {pitch} pitch leaves no whole opening in the {h} of lattice this panel has, so it is drawn at {used}.",
+    "kumikoFrameLeaves": "The frame leaves only {w} x {h} for the lattice — reduce the frame or bar width, or enlarge the panel.",
+    "kumikoScraps": {
+      "one": "{count} part-opening at the border was too narrow for a ⌀{tool} cutter and is left solid.",
+      "other": "{count} part-openings at the border were too narrow for a ⌀{tool} cutter and are left solid."
+    },
+    "kumikoOpenings": "{n} openings; the tightest is {tightest} across. Cut them with a ⌀{tool} bit or smaller — {length} of profile at full depth.",
+    "kumikoSmallBit": "A ⌀{tool} bit over {length} of hardwood breaks easily. Widen the pitch or thin the bars to open the cells up for a bigger cutter.",
+    "kumikoHubs": "Bars meet in {hub} solid hubs at this bar width — thin the bars to open the pattern up.",
+    "hingeMarginTooLarge": "Border margin is too large for the hinge dimensions — hinge cuts omitted.",
+    "panelPocket": "Inner panel is a pocket; the outer edge is a through profile cut.",
+    "panelInsetTooLarge": "Panel inset is too large for the panel size — inner panel omitted.",
+    "spoilboardMarginTooLarge": "Margin is too large for the grid dimensions — hole array omitted.",
+    "trayWallTooLarge": "Perimeter wall thickness is too large for the tray size — pockets omitted.",
+    "trayDivider": "Divider thickness is too wide for {n} pockets."
   }
 } as const;
 

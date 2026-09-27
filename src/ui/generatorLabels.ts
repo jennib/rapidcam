@@ -7,8 +7,8 @@
  */
 
 import type { Generator } from "../generators/index";
-import type { ParamSpec } from "../generators/sketch";
-import { t } from "../i18n";
+import type { NoteMessage, ParamSpec } from "../generators/sketch";
+import { t, tPlural } from "../i18n";
 
 function tOr(key: string, fallback: string): string {
   const s = t(key);
@@ -33,4 +33,12 @@ export function choiceLabel(
   c: { value: number; label: string },
 ): string {
   return tOr(`generators.${genId}.choices.${spec.name}.${c.value}`, c.label);
+}
+
+/** A generator's advisory note in the reader's language; its English otherwise. */
+export function noteText(n: NoteMessage): string {
+  if (!n.key) return n.text;
+  const key = `generatorNotes.${n.key}`;
+  const s = n.count !== undefined ? tPlural(key, n.count, n.params) : t(key, n.params);
+  return s.startsWith(key) ? n.text : s;
 }
