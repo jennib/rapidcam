@@ -1449,52 +1449,6 @@ export const zh: TranslationDictionary = {
     "noStandardBlocks": "当前没有适用于 {dialect} 的标准代码块。",
     "goToLine": "跳转至第 {line} 行"
   },
-  "generators": {
-    "box": {
-      "name": "拼装盒子面板",
-      "description": "激光切割指接榫拼接盒，可选配盖子与分隔板。"
-    },
-    "boxJoint": {
-      "name": "箱式榫头 (直榫)",
-      "description": "沿拼接边缘生成的联锁指状榫头。"
-    },
-    "clamp": {
-      "name": "工装压板",
-      "description": "带螺栓滑动槽和阶梯支撑脚的阶梯式压板。"
-    },
-    "gear": {
-      "name": "正齿轮",
-      "description": "渐开线直齿圆柱齿轮，支持自定义齿数与模数。"
-    },
-    "kumiko": {
-      "name": "组子细工格子",
-      "description": "传统几何榫卯木制隔栅格纹。"
-    },
-    "livingHinge": {
-      "name": "柔性活页铰链",
-      "description": "通过激光密集切缝使木板或亚克力板具备弯曲弹性。"
-    },
-    "panel": {
-      "name": "安装面板",
-      "description": "带有安装固定孔位与圆角边缘的矩形底板面板。"
-    },
-    "shelf": {
-      "name": "层板三角支架",
-      "description": "带有螺丝固定孔的三角形搁板支撑托架。"
-    },
-    "slidingBox": {
-      "name": "推拉盖收纳盒",
-      "description": "内侧带滑动导轨凹槽、可插入推拉盖板的机箱盒。"
-    },
-    "spoilboard": {
-      "name": "垫板开孔网格",
-      "description": "数控雕刻机牺牲垫板的 T型槽或螺纹埋件固定孔网格。"
-    },
-    "tray": {
-      "name": "收纳托盘",
-      "description": "带有圆角内凹型腔的折叠或挖槽收纳托盘。"
-    }
-  },
   "blocks": {
     "emptyHint": "库为空 — 请选择一个块，然后选择 编辑 ▸ 将块保存到库。",
     "emptyShort": "库为空。",
@@ -2197,5 +2151,199 @@ export const zh: TranslationDictionary = {
     "cutTabs": "切断固定搭桥（将零件与框架分离）",
     "cutTabsDesc": "导出时禁用搭桥，使轮廓切割完全切透。",
     "export": "导出 STL"
+  },
+  "generators": {
+    "panel": {
+      "name": "面板",
+      "description": "带可选内凹内板的矩形板 — 宽度和高度各只有一个值，可用公式驱动，这是四条独立线段做不到的。",
+      "params": {
+        "width": "宽度",
+        "height": "高度",
+        "panelInset": "内板缩进（0 = 无）",
+        "panelDepth": "内板深度"
+      }
+    },
+    "box-joint": {
+      "name": "箱式榫接板",
+      "description": "顶边带有交错指接齿的矩形板，两块可以直角咬合。",
+      "params": {
+        "width": "宽度",
+        "height": "高度",
+        "thickness": "材料厚度",
+        "fingers": "指接齿数",
+        "clearance": "接缝间隙"
+      }
+    },
+    "spur-gear": {
+      "name": "直齿轮",
+      "description": "渐开线直齿轮：根据模数和齿数生成齿形轮廓和中心孔。",
+      "params": {
+        "teeth": "齿数",
+        "module": "模数",
+        "pressureAngle": "压力角 (°)",
+        "bore": "中心孔 Ø"
+      }
+    },
+    "finger-box": {
+      "name": "指接箱",
+      "description": "平铺展开的无盖指接箱 — 四面侧板、底板以及底板嵌入的槽。",
+      "params": {
+        "length": "长度 (X)",
+        "width": "宽度 (Y)",
+        "height": "高度 (Z)",
+        "thickness": "材料厚度",
+        "fingerWidth": "指接齿宽度",
+        "clearance": "接缝间隙"
+      }
+    },
+    "clamp": {
+      "name": "压板",
+      "description": "靠在毛坯一边的压板，位于装夹图层上，刀路会自动避开它。",
+      "params": {
+        "edge": "毛坯边",
+        "along": "沿边偏移（0 = 居中）",
+        "width": "宽度（沿边）",
+        "reach": "伸出（跨边）",
+        "overhang": "压在毛坯上的长度",
+        "height": "高出毛坯顶面的高度"
+      },
+      "choices": {
+        "edge": {
+          "0": "左",
+          "1": "右",
+          "2": "前（下）",
+          "3": "后（上）"
+        }
+      }
+    },
+    "kumiko-asanoha": {
+      "name": "组子面板",
+      "description": "镂空的组子格栅：半搭接的格条网格，每格内填有传统图案。",
+      "params": {
+        "pattern": "图案",
+        "width": "宽度",
+        "height": "高度",
+        "pitch": "格距（地组）",
+        "bar": "格条宽度",
+        "frame": "边框宽度"
+      },
+      "choices": {
+        "pattern": {
+          "0": "麻叶",
+          "1": "三组手"
+        }
+      }
+    },
+    "valet-tray": {
+      "name": "收纳托盘",
+      "description": "多格收纳托盘，带圆角、壁厚和凹槽格位。",
+      "params": {
+        "length": "长度",
+        "width": "宽度",
+        "cornerR": "外角半径",
+        "wall": "外围壁厚",
+        "divider": "内部隔板",
+        "pocketR": "格位圆角半径",
+        "depth": "格位深度",
+        "layout": "格位布局"
+      },
+      "choices": {
+        "layout": {
+          "1": "1 格（单盘）",
+          "2": "2 格（沿长度分隔）",
+          "3": "3 格（手机 + 2 个随身物品）",
+          "4": "4 格（2×2 网格）"
+        }
+      }
+    },
+    "living-hinge": {
+      "name": "活页铰链",
+      "description": "激光切割的柔性格纹，使木材和亚克力能顺滑地弯过圆角。",
+      "params": {
+        "width": "总宽度",
+        "height": "铰链高度",
+        "cutPitch": "切缝列距",
+        "slitLength": "切缝段长度",
+        "gap": "竖向切缝间隙",
+        "border": "实心边距",
+        "pattern": "铰链样式"
+      },
+      "choices": {
+        "pattern": {
+          "1": "直线交错切缝",
+          "2": "正弦波纹"
+        }
+      }
+    },
+    "sliding-box": {
+      "name": "抽盖盒",
+      "description": "六块板组成的礼盒，指接转角、底部槽，以及带拇指拉口的抽拉盖。",
+      "params": {
+        "length": "内部长度",
+        "width": "内部宽度",
+        "height": "内部高度",
+        "thickness": "材料厚度",
+        "fingerW": "指接齿宽度",
+        "clearance": "接缝间隙",
+        "lidClearance": "盖子间隙",
+        "thumbPull": "拉口样式"
+      },
+      "choices": {
+        "thumbPull": {
+          "0": "无",
+          "1": "半月形缺口",
+          "2": "中心孔"
+        }
+      }
+    },
+    "cabinet-shelf": {
+      "name": "柜体层板 / 槽接",
+      "description": "参数化柜体侧板及配套层板，采用通槽或暗槽接合。",
+      "params": {
+        "height": "侧板高度",
+        "depth": "柜体深度",
+        "thickness": "材料厚度",
+        "shelfCount": "内部层板数",
+        "shelfWidth": "层板跨度",
+        "dadoDepth": "槽深",
+        "blindDado": "槽型",
+        "blindInset": "暗槽前端留量",
+        "topBottomRabbet": "顶/底板接合"
+      },
+      "choices": {
+        "blindDado": {
+          "0": "通槽（全深）",
+          "1": "暗槽（前端止位）"
+        },
+        "topBottomRabbet": {
+          "0": "无（对接）",
+          "1": "顶底板企口"
+        }
+      }
+    },
+    "spoilboard-grid": {
+      "name": "垫板 / 夹具网格",
+      "description": "机床垫板网格，带螺纹嵌件通孔、沉孔和 T 型槽。",
+      "params": {
+        "gridWidth": "台面宽度 (X)",
+        "gridHeight": "台面长度 (Y)",
+        "spacingX": "孔距 X",
+        "spacingY": "孔距 Y",
+        "margin": "边缘余量",
+        "holeDiameter": "通孔 Ø",
+        "counterboreDiameter": "沉孔 Ø（0 = 无）",
+        "counterboreDepth": "沉孔深度",
+        "stagger": "孔位排列",
+        "tSlotWidth": "T 型槽宽度（0 = 无）",
+        "tSlotSpacing": "T 型槽间距",
+        "tSlotDepth": "T 型槽深度"
+      },
+      "choices": {
+        "stagger": {
+          "0": "标准正交网格",
+          "1": "交错 / 等距网格"
+        }
+      }
+    }
   }
 };

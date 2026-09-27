@@ -1,5 +1,6 @@
-import { placeUnder } from "./overlayPlacement";
 import { t } from "../i18n";
+import { generatorDescription, generatorName } from "./generatorLabels";
+import { placeUnder } from "./overlayPlacement";
 /**
  * Insert menu: one entry per registered parametric generator (see
  * generators/index.ts), each opening that generator's parameter dialog to add
@@ -69,13 +70,13 @@ export class InsertMenu {
     this.dropdown.innerHTML = "";
     for (const g of this.cb.generators) {
       this.item(
-        `${g.name}…`,
+        `${generatorName(g)}…`,
         "",
         () => {
           this.close();
           this.cb.onInsertGenerator(g.id);
         },
-        g.description,
+        generatorDescription(g),
       );
     }
   }

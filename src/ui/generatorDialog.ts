@@ -16,7 +16,9 @@
  * feature auto-regenerates when a referenced variable changes.
  */
 
-import { builtinContext, type CADDocument, type FeatureInstance } from "../model/document";
+import { evalExpr } from "../core/expr";
+import { measure } from "../core/longTasks";
+import { formatLength, formatLengthWithUnit, parseLength, type Unit } from "../core/units";
 import {
   centreOffset,
   type Generator,
@@ -26,14 +28,13 @@ import {
 } from "../generators/index";
 import { sketchPreviews } from "../generators/preview";
 import { type ParamSpec, Sketch, type TextFlattener } from "../generators/sketch";
-import type { PreviewShape } from "../view/overlay";
+import { t } from "../i18n";
+import { builtinContext, type CADDocument, type FeatureInstance } from "../model/document";
 import { varMap } from "../model/variables";
-import { evalExpr } from "../core/expr";
-import { measure } from "../core/longTasks";
-import { formatLength, formatLengthWithUnit, parseLength, type Unit } from "../core/units";
+import type { PreviewShape } from "../view/overlay";
+import { choiceLabel, generatorName, paramLabel } from "./generatorLabels";
 import { registerModal } from "./modal";
 import { toast } from "./toast";
-import { t } from "../i18n";
 
 interface BackdropEl extends HTMLElement {
   close: () => void;
@@ -214,7 +215,7 @@ export function openGeneratorDialog(opts: GeneratorDialogOptions): void {
   if (opts.onPreview) backdrop.classList.add("tp-backdrop--peek");
   const dialog = makeDialog(
     backdrop,
-    editing ? t("generator.editTitle", { name: gen.name }) : gen.name,
+    editing ? t("generator.editTitle", { name: generatorName(gen) }) : generatorName(gen),
   );
   const body = dialog.querySelector(".tp-dialog-body") as HTMLElement;
 
@@ -230,7 +231,7 @@ export function openGeneratorDialog(opts: GeneratorDialogOptions): void {
     const mm = !editing && spec.name === "thickness" ? doc.stockThickness : spec.value;
     const text = seedText(spec, mm, expr, doc.displayUnit);
     seeds.set(spec.name, { text, mm, expr });
-    inputs.set(spec.name, addField(body, spec, text, doc.displayUnit));
+    inputs.set(spec.name, addField(body, spec, text, doc.displayUnit, gen.id));
   }
 
   // Advisory generator notes (e.g. the gear's undercut warning). Notes depend
@@ -334,55 +335,56 @@ export function openGeneratorDialog(opts: GeneratorDialogOptions): void {
     backdrop,
     editing ? t("generator.update") : t("generator.insert"),
     () => {
-    const vm = varMap(doc.variables, builtinContext(doc));
-    const params: Record<string, number> = {};
-    const paramExprs: Record<string, string> = {};
-    for (const spec of specs) {
-      const inp = inputs.get(spec.name)!;
-      const read = readParam(spec, inp.value.trim(), vm, doc.displayUnit, seeds.get(spec.name));
-      if (read === null) {
-        flashInvalid(inp);
-        inp.focus();
-        return false; // stays open, nothing committed
-      }
-      params[spec.name] = read.mm;
-      if (read.expr !== undefined) paramExprs[spec.name] = read.expr;
-    }
-
-    pushHistory();
-    if (editing) {
-      // A shrink (e.g. gear bore → 0) can strip an op's last entity via
-      // pruneReferences — say so instead of leaving a silent no-op toolpath.
-      const hadGeometry = new Set(
-        doc.operations
-          .filter((op) => op.entityIds.length > 0 || (op.regions?.length ?? 0) > 0)
-          .map((op) => op.id),
-      );
-      measure(`generator:update:${gen.id}`, () =>
-        regenerateFeature(doc, editing.id, params, { flatten: opts.flatten, paramExprs }),
-      );
-      for (const op of doc.operations) {
-        if (hadGeometry.has(op.id) && op.entityIds.length === 0 && !(op.regions?.length ?? 0)) {
-          toast(t("generator.lostGeometry", { name: op.name }));
+      const vm = varMap(doc.variables, builtinContext(doc));
+      const params: Record<string, number> = {};
+      const paramExprs: Record<string, string> = {};
+      for (const spec of specs) {
+        const inp = inputs.get(spec.name)!;
+        const read = readParam(spec, inp.value.trim(), vm, doc.displayUnit, seeds.get(spec.name));
+        if (read === null) {
+          flashInvalid(inp);
+          inp.focus();
+          return false; // stays open, nothing committed
         }
+        params[spec.name] = read.mm;
+        if (read.expr !== undefined) paramExprs[spec.name] = read.expr;
       }
-    } else {
-      measure(`generator:insert:${gen.id}`, () =>
-        runGenerator(doc, gen, params, {
-          flatten: opts.flatten,
-          paramExprs,
-          createOps: opsCheck?.checked ?? false,
-        }),
-      );
-      onInserted?.();
-    }
-    // AFTER both paths, before returning. The feature has changed the variable
-    // count, and everything that gates on `dof` — dragging most of all — reads
-    // the solver's last result. Leaving it stale makes a freshly inserted
-    // feature immovable and blames a constraint that isn't there.
-    opts.solve();
-    return true;
-  });
+
+      pushHistory();
+      if (editing) {
+        // A shrink (e.g. gear bore → 0) can strip an op's last entity via
+        // pruneReferences — say so instead of leaving a silent no-op toolpath.
+        const hadGeometry = new Set(
+          doc.operations
+            .filter((op) => op.entityIds.length > 0 || (op.regions?.length ?? 0) > 0)
+            .map((op) => op.id),
+        );
+        measure(`generator:update:${gen.id}`, () =>
+          regenerateFeature(doc, editing.id, params, { flatten: opts.flatten, paramExprs }),
+        );
+        for (const op of doc.operations) {
+          if (hadGeometry.has(op.id) && op.entityIds.length === 0 && !(op.regions?.length ?? 0)) {
+            toast(t("generator.lostGeometry", { name: op.name }));
+          }
+        }
+      } else {
+        measure(`generator:insert:${gen.id}`, () =>
+          runGenerator(doc, gen, params, {
+            flatten: opts.flatten,
+            paramExprs,
+            createOps: opsCheck?.checked ?? false,
+          }),
+        );
+        onInserted?.();
+      }
+      // AFTER both paths, before returning. The feature has changed the variable
+      // count, and everything that gates on `dof` — dragging most of all — reads
+      // the solver's last result. Leaving it stale makes a freshly inserted
+      // feature immovable and blames a constraint that isn't there.
+      opts.solve();
+      return true;
+    },
+  );
 
   // Enter submits from any field except when the Cancel button holds focus
   // (Escape is handled globally by the modal manager) — precedent:
@@ -467,14 +469,20 @@ function rangeHint(spec: ParamSpec, unit: Unit): string | null {
   return null;
 }
 
-function addField(body: HTMLElement, spec: ParamSpec, seed: string, unit: Unit): ParamInput {
+function addField(
+  body: HTMLElement,
+  spec: ParamSpec,
+  seed: string,
+  unit: Unit,
+  genId: string,
+): ParamInput {
   const g = document.createElement("div");
   g.className = "tp-field";
   const l = document.createElement("label");
   // The unit rides on the LABEL rather than being baked into the generator's
   // text, so one label reads correctly in both kinds of document — and a
   // generator can no longer hardcode a "(mm)" that an inch project contradicts.
-  const base = spec.label ?? spec.name;
+  const base = paramLabel(genId, spec);
   l.textContent = spec.unit === "len" ? `${base} (${unit})` : base;
   g.appendChild(l);
 
@@ -486,7 +494,7 @@ function addField(body: HTMLElement, spec: ParamSpec, seed: string, unit: Unit):
     for (const c of spec.choices) {
       const o = document.createElement("option");
       o.value = String(c.value);
-      o.textContent = c.label;
+      o.textContent = choiceLabel(genId, spec, c);
       sel.appendChild(o);
     }
     // A seed that isn't one of the choices (a hand-edited file, a renamed

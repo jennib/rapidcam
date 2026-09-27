@@ -1466,52 +1466,6 @@ export const fr: TranslationDictionary = {
     "noStandardBlocks": "Aucun bloc standard ne s'applique à {dialect} ici.",
     "goToLine": "Aller à la ligne {line}"
   },
-  "generators": {
-    "box": {
-      "name": "Panneaux de boîte",
-      "description": "Boîte à encoches découpée au laser avec couvercle et séparateurs optionnels."
-    },
-    "boxJoint": {
-      "name": "Assemblage à créneaux",
-      "description": "Doigts d'assemblage emboîtables le long d'une arête commune."
-    },
-    "clamp": {
-      "name": "Bride de serrage",
-      "description": "Brides de maintien crantées avec rainure de boulon et talon d'appui."
-    },
-    "gear": {
-      "name": "Engrenage droit",
-      "description": "Roue dentée à développante avec nombre de dents et module configurables."
-    },
-    "kumiko": {
-      "name": "Grille Kumiko",
-      "description": "Motif géométrique traditionnel de treillis en bois."
-    },
-    "livingHinge": {
-      "name": "Charnière flexible",
-      "description": "Motif de découpe laser rendant le bois et l'acrylique flexibles."
-    },
-    "panel": {
-      "name": "Panneau de montage",
-      "description": "Plaque rectangulaire avec perçages de fixation et coins usinés."
-    },
-    "shelf": {
-      "name": "Équerre d'étagère",
-      "description": "Console triangulaire de support d'étagère avec trous de vis."
-    },
-    "slidingBox": {
-      "name": "Boîte à couvercle coulissant",
-      "description": "Boîtier à parois rainurées accueillant un couvercle glissant."
-    },
-    "spoilboard": {
-      "name": "Grille de martyr",
-      "description": "Grille d'inserts filetés ou de rails en T pour plateau martyr CNC."
-    },
-    "tray": {
-      "name": "Vide-poche",
-      "description": "Plateau organiseur plié ou usiné à compartiments arrondis."
-    }
-  },
   "blocks": {
     "emptyHint": "La bibliothèque est vide — sélectionnez un bloc et choisissez Édition ▸ Enregistrer le bloc dans la bibliothèque.",
     "emptyShort": "La bibliothèque est vide.",
@@ -2248,5 +2202,199 @@ export const fr: TranslationDictionary = {
     "cutTabs": "Couper les attaches (séparer la pièce du cadre)",
     "cutTabsDesc": "Désactive les attaches pendant l'export pour que les découpes de contour traversent entièrement.",
     "export": "Exporter en STL"
+  },
+  "generators": {
+    "panel": {
+      "name": "Panneau",
+      "description": "Un panneau rectangulaire avec un panneau intérieur en creux facultatif — une largeur et une hauteur uniques que vous pouvez piloter par formule, ce que quatre lignes séparées ne permettent pas.",
+      "params": {
+        "width": "Largeur",
+        "height": "Hauteur",
+        "panelInset": "Retrait du panneau (0 = aucun)",
+        "panelDepth": "Profondeur du panneau"
+      }
+    },
+    "box-joint": {
+      "name": "Panneau à entures",
+      "description": "Un panneau rectangulaire avec des doigts d'assemblage le long de son bord supérieur, pour que deux panneaux s'emboîtent à angle droit.",
+      "params": {
+        "width": "Largeur",
+        "height": "Hauteur",
+        "thickness": "Épaisseur du matériau",
+        "fingers": "Doigts",
+        "clearance": "Jeu d'assemblage"
+      }
+    },
+    "spur-gear": {
+      "name": "Engrenage droit",
+      "description": "Un engrenage droit à développante : un contour denté et son alésage central, à partir d'un module et d'un nombre de dents.",
+      "params": {
+        "teeth": "Dents",
+        "module": "Module",
+        "pressureAngle": "Angle de pression (°)",
+        "bore": "Alésage Ø"
+      }
+    },
+    "finger-box": {
+      "name": "Boîte à entures",
+      "description": "Une boîte ouverte à entures, mise à plat — quatre parois, le fond et les rainures dans lesquelles il s'insère.",
+      "params": {
+        "length": "Longueur (X)",
+        "width": "Largeur (Y)",
+        "height": "Hauteur (Z)",
+        "thickness": "Épaisseur du matériau",
+        "fingerWidth": "Largeur des doigts",
+        "clearance": "Jeu d'assemblage"
+      }
+    },
+    "clamp": {
+      "name": "Bride",
+      "description": "Une bride de serrage placée contre un bord du brut, sur le calque de bridage pour que les trajectoires l'évitent.",
+      "params": {
+        "edge": "Bord du brut",
+        "along": "Décalage le long du bord (0 = centré)",
+        "width": "Largeur (le long du bord)",
+        "reach": "Portée (à travers le bord)",
+        "overhang": "Débord sur le brut",
+        "height": "Hauteur au-dessus du brut"
+      },
+      "choices": {
+        "edge": {
+          "0": "Gauche",
+          "1": "Droite",
+          "2": "Avant (bas)",
+          "3": "Arrière (haut)"
+        }
+      }
+    },
+    "kumiko-asanoha": {
+      "name": "Panneau kumiko",
+      "description": "Un treillis kumiko découpé : une grille de barres à mi-bois avec des motifs traditionnels dans chaque case.",
+      "params": {
+        "pattern": "Motif",
+        "width": "Largeur",
+        "height": "Hauteur",
+        "pitch": "Pas des cases (jigumi)",
+        "bar": "Largeur des barres",
+        "frame": "Largeur du cadre"
+      },
+      "choices": {
+        "pattern": {
+          "0": "Asanoha",
+          "1": "Mitsu-kude"
+        }
+      }
+    },
+    "valet-tray": {
+      "name": "Vide-poche",
+      "description": "Un vide-poche à plusieurs compartiments avec coins arrondis, épaisseur de paroi et cavités en poche.",
+      "params": {
+        "length": "Longueur",
+        "width": "Largeur",
+        "cornerR": "Rayon des coins extérieurs",
+        "wall": "Paroi extérieure",
+        "divider": "Séparation intérieure",
+        "pocketR": "Rayon des coins de poche",
+        "depth": "Profondeur de poche",
+        "layout": "Disposition des compartiments"
+      },
+      "choices": {
+        "layout": {
+          "1": "1 poche (plateau unique)",
+          "2": "2 poches (longueur partagée)",
+          "3": "3 poches (téléphone + 2 EDC)",
+          "4": "4 poches (grille 2×2)"
+        }
+      }
+    },
+    "living-hinge": {
+      "name": "Charnière flexible",
+      "description": "Un motif de découpe laser flexible qui permet au bois et à l'acrylique de se courber en douceur autour d'angles arrondis.",
+      "params": {
+        "width": "Largeur totale",
+        "height": "Hauteur de la charnière",
+        "cutPitch": "Pas des colonnes de coupe",
+        "slitLength": "Longueur des fentes",
+        "gap": "Écart vertical entre fentes",
+        "border": "Marge pleine",
+        "pattern": "Style de charnière"
+      },
+      "choices": {
+        "pattern": {
+          "1": "Fentes droites alternées",
+          "2": "Ondulations sinusoïdales"
+        }
+      }
+    },
+    "sliding-box": {
+      "name": "Boîte à couvercle coulissant",
+      "description": "Une boîte cadeau à 6 panneaux avec angles à entures, rainure de fond et couvercle coulissant avec prise pour le pouce.",
+      "params": {
+        "length": "Longueur intérieure",
+        "width": "Largeur intérieure",
+        "height": "Hauteur intérieure",
+        "thickness": "Épaisseur du matériau",
+        "fingerW": "Largeur des doigts",
+        "clearance": "Jeu d'assemblage",
+        "lidClearance": "Jeu du couvercle",
+        "thumbPull": "Style de prise"
+      },
+      "choices": {
+        "thumbPull": {
+          "0": "Aucune",
+          "1": "Encoche en demi-lune",
+          "2": "Trou central"
+        }
+      }
+    },
+    "cabinet-shelf": {
+      "name": "Étagère / rainure de meuble",
+      "description": "Côtés de meuble paramétriques et étagères assorties, avec rainures traversantes ou borgnes.",
+      "params": {
+        "height": "Hauteur des côtés",
+        "depth": "Profondeur du meuble",
+        "thickness": "Épaisseur du matériau",
+        "shelfCount": "Étagères intérieures",
+        "shelfWidth": "Portée des étagères",
+        "dadoDepth": "Profondeur de rainure",
+        "blindDado": "Type de rainure",
+        "blindInset": "Retrait avant (borgne)",
+        "topBottomRabbet": "Assemblage haut/bas"
+      },
+      "choices": {
+        "blindDado": {
+          "0": "Rainure traversante (toute la profondeur)",
+          "1": "Rainure borgne (arrêt en retrait à l'avant)"
+        },
+        "topBottomRabbet": {
+          "0": "Aucun (assemblage bout à bout)",
+          "1": "Feuillure des panneaux haut et bas"
+        }
+      }
+    },
+    "spoilboard-grid": {
+      "name": "Martyr / grille de bridage",
+      "description": "Une grille de martyr avec trous traversants pour inserts filetés, lamages et rainures en T.",
+      "params": {
+        "gridWidth": "Largeur de la table (X)",
+        "gridHeight": "Profondeur de la table (Y)",
+        "spacingX": "Espacement des trous X",
+        "spacingY": "Espacement des trous Y",
+        "margin": "Marge du bord",
+        "holeDiameter": "Trou traversant Ø",
+        "counterboreDiameter": "Lamage Ø (0 = aucun)",
+        "counterboreDepth": "Profondeur du lamage",
+        "stagger": "Disposition des trous",
+        "tSlotWidth": "Largeur de rainure en T (0 = aucune)",
+        "tSlotSpacing": "Espacement des rainures en T",
+        "tSlotDepth": "Profondeur des rainures en T"
+      },
+      "choices": {
+        "stagger": {
+          "0": "Grille orthogonale standard",
+          "1": "Grille décalée / isométrique"
+        }
+      }
+    }
   }
 };

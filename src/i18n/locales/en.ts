@@ -1460,52 +1460,6 @@ export const en = {
     "noStandardBlocks": "No standard blocks apply to {dialect} here.",
     "goToLine": "Go to line {line}"
   },
-  "generators": {
-    "box": {
-      "name": "Box Panels",
-      "description": "Laser cut finger-joint box panels with optional lid and dividers."
-    },
-    "boxJoint": {
-      "name": "Box Joint",
-      "description": "Interlocking fingers along one edge of a mating joint."
-    },
-    "clamp": {
-      "name": "Hold-Down Clamp",
-      "description": "Step-clamp hold-downs with bolt slot and heel step."
-    },
-    "gear": {
-      "name": "Spur Gear",
-      "description": "Involute spur gear with customizable tooth count and pitch."
-    },
-    "kumiko": {
-      "name": "Kumiko Grid",
-      "description": "Traditional geometric latticework wood joints."
-    },
-    "livingHinge": {
-      "name": "Living Hinge",
-      "description": "Laser kerf pattern to make wood and acrylic flexible."
-    },
-    "panel": {
-      "name": "Mounting Panel",
-      "description": "Rectangular panel with mounting hole patterns and corner treatments."
-    },
-    "shelf": {
-      "name": "Shelf Bracket",
-      "description": "Triangular shelf support bracket with screw holes."
-    },
-    "slidingBox": {
-      "name": "Sliding Lid Box",
-      "description": "Enclosure with grooved sides for a sliding wooden or acrylic lid."
-    },
-    "spoilboard": {
-      "name": "Spoilboard Grid",
-      "description": "T-track or threaded insert grid for CNC router spoilboards."
-    },
-    "tray": {
-      "name": "Valet Tray",
-      "description": "Folded or carved organizer tray with rounded compartments."
-    }
-  },
   "blocks": {
     "emptyHint": "The library is empty — select a block and choose Edit ▸ Save Block to Library.",
     "emptyShort": "The library is empty.",
@@ -2242,6 +2196,200 @@ export const en = {
     "cutTabs": "Cut off holding tabs (sever part from frame)",
     "cutTabsDesc": "Disables tab bridges during export so profile cuts go all the way through.",
     "export": "Export STL"
+  },
+  "generators": {
+    "panel": {
+      "name": "Panel",
+      "description": "A rectangular blank with an optional recessed inner panel — one Width and Height you can drive from a formula, which four separate lines cannot give you.",
+      "params": {
+        "width": "Width",
+        "height": "Height",
+        "panelInset": "Panel inset (0 = none)",
+        "panelDepth": "Panel depth"
+      }
+    },
+    "box-joint": {
+      "name": "Box Joint Panel",
+      "description": "A rectangular panel with interlocking fingers combed along its top edge, so two of them mesh at a right angle.",
+      "params": {
+        "width": "Width",
+        "height": "Height",
+        "thickness": "Material thickness",
+        "fingers": "Fingers",
+        "clearance": "Joint clearance"
+      }
+    },
+    "spur-gear": {
+      "name": "Spur Gear",
+      "description": "An involute spur gear: a toothed outline and its centre bore, from a module and a tooth count.",
+      "params": {
+        "teeth": "Teeth",
+        "module": "Module",
+        "pressureAngle": "Pressure angle (°)",
+        "bore": "Bore Ø"
+      }
+    },
+    "finger-box": {
+      "name": "Finger-Joint Box",
+      "description": "An open-top finger-jointed box, laid out flat — four walls, the bottom panel, and the grooves it drops into.",
+      "params": {
+        "length": "Length (X)",
+        "width": "Width (Y)",
+        "height": "Height (Z)",
+        "thickness": "Material thickness",
+        "fingerWidth": "Finger width",
+        "clearance": "Joint clearance"
+      }
+    },
+    "clamp": {
+      "name": "Clamp",
+      "description": "A hold-down clamp placed against an edge of the blank, on the workholding layer so toolpaths keep clear of it.",
+      "params": {
+        "edge": "Edge of blank",
+        "along": "Offset along edge (0 = centred)",
+        "width": "Width (along the edge)",
+        "reach": "Reach (across the edge)",
+        "overhang": "Overhang onto stock",
+        "height": "Height above stock top"
+      },
+      "choices": {
+        "edge": {
+          "0": "Left",
+          "1": "Right",
+          "2": "Front (bottom)",
+          "3": "Back (top)"
+        }
+      }
+    },
+    "kumiko-asanoha": {
+      "name": "Kumiko Panel",
+      "description": "A cut-out kumiko lattice: a grid of half-lapped bars with traditional infill leaves in every cell.",
+      "params": {
+        "pattern": "Pattern",
+        "width": "Width",
+        "height": "Height",
+        "pitch": "Cell pitch (jigumi)",
+        "bar": "Bar width",
+        "frame": "Frame width"
+      },
+      "choices": {
+        "pattern": {
+          "0": "Asanoha",
+          "1": "Mitsu-kude"
+        }
+      }
+    },
+    "valet-tray": {
+      "name": "Valet Tray",
+      "description": "A multi-compartment valet / EDC catchall tray with rounded corners, wall thickness, and pocket cavities.",
+      "params": {
+        "length": "Length",
+        "width": "Width",
+        "cornerR": "Outer corner radius",
+        "wall": "Perimeter wall",
+        "divider": "Internal divider",
+        "pocketR": "Pocket corner radius",
+        "depth": "Pocket depth",
+        "layout": "Compartment layout"
+      },
+      "choices": {
+        "layout": {
+          "1": "1 Pocket (Single dish)",
+          "2": "2 Pockets (Split length)",
+          "3": "3 Pockets (Phone + 2 EDC)",
+          "4": "4 Pockets (2×2 Grid)"
+        }
+      }
+    },
+    "living-hinge": {
+      "name": "Living Hinge",
+      "description": "A flexible laser-cut lattice pattern that lets wood and acrylic bend smoothly around curved corners.",
+      "params": {
+        "width": "Total width",
+        "height": "Hinge height",
+        "cutPitch": "Column cut pitch",
+        "slitLength": "Slit segment length",
+        "gap": "Vertical segment gap",
+        "border": "Solid margin",
+        "pattern": "Hinge style"
+      },
+      "choices": {
+        "pattern": {
+          "1": "Straight alternating slits",
+          "2": "Wavy sine flex"
+        }
+      }
+    },
+    "sliding-box": {
+      "name": "Sliding-Lid Box",
+      "description": "A 6-panel gift box with finger-jointed corners, bottom groove, and a sliding lid with thumb pull.",
+      "params": {
+        "length": "Internal length",
+        "width": "Internal width",
+        "height": "Internal height",
+        "thickness": "Material thickness",
+        "fingerW": "Finger comb width",
+        "clearance": "Joint clearance",
+        "lidClearance": "Lid clearance",
+        "thumbPull": "Thumb pull style"
+      },
+      "choices": {
+        "thumbPull": {
+          "0": "None",
+          "1": "Half-moon notch",
+          "2": "Center hole"
+        }
+      }
+    },
+    "cabinet-shelf": {
+      "name": "Cabinet Shelf / Dado",
+      "description": "Parametric cabinetry side panels and matching shelves with through or blind dado joints.",
+      "params": {
+        "height": "Side panel height",
+        "depth": "Cabinet depth",
+        "thickness": "Material thickness",
+        "shelfCount": "Interior shelves",
+        "shelfWidth": "Shelf width span",
+        "dadoDepth": "Dado pocket depth",
+        "blindDado": "Dado style",
+        "blindInset": "Blind front inset",
+        "topBottomRabbet": "Top/bottom joint"
+      },
+      "choices": {
+        "blindDado": {
+          "0": "Through dado (full depth)",
+          "1": "Blind dado (front inset stop)"
+        },
+        "topBottomRabbet": {
+          "0": "None (butt joints)",
+          "1": "Rabbet top & bottom panels"
+        }
+      }
+    },
+    "spoilboard-grid": {
+      "name": "Spoilboard / Fixture Grid",
+      "description": "A machine wasteboard grid with threaded insert through-holes, counterbores, and T-track channels.",
+      "params": {
+        "gridWidth": "Table width (X)",
+        "gridHeight": "Table height (Y)",
+        "spacingX": "Hole spacing X",
+        "spacingY": "Hole spacing Y",
+        "margin": "Border margin",
+        "holeDiameter": "Through hole Ø",
+        "counterboreDiameter": "Counterbore Ø (0 = none)",
+        "counterboreDepth": "Counterbore depth",
+        "stagger": "Hole arrangement",
+        "tSlotWidth": "T-track slot width (0 = none)",
+        "tSlotSpacing": "T-track spacing",
+        "tSlotDepth": "T-track depth"
+      },
+      "choices": {
+        "stagger": {
+          "0": "Standard orthogonal grid",
+          "1": "Staggered / Isometric grid"
+        }
+      }
+    }
   }
 } as const;
 

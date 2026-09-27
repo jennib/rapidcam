@@ -49,21 +49,14 @@ import { type CADDocument, type GroupDef, ORIGIN_ENTITY_ID } from "../model/docu
 import { RasterImageEntity, toggleConstruction } from "../model/entities";
 import { uniqueId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
+import { type BooleanOp, booleanSelected } from "../tools/booleanCommand";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
 import { explodeSelected } from "../tools/explodeCommand";
-import { isReversibleEntity, reverseSelected } from "../tools/reverseCommand";
-import {
-  curveUnderPointer,
-  deleteSelectedNodes,
-  insertNodeUnderPointer,
-  selectedNodes,
-  setSelectedNodesSmooth,
-  setSelectedNodesSymmetric,
-} from "./nodeCommands";
-import { type BooleanOp, booleanSelected } from "../tools/booleanCommand";
 import { joinSelected } from "../tools/joinCommand";
+import { isReversibleEntity, reverseSelected } from "../tools/reverseCommand";
 import { openBlockLibraryDialog } from "../ui/blockLibraryDialog";
 import { openGeneratorDialog } from "../ui/generatorDialog";
+import { generatorName } from "../ui/generatorLabels";
 import { openImageTraceDialog } from "../ui/imageTraceDialog";
 import { promptDialog } from "../ui/modal";
 import {
@@ -74,6 +67,14 @@ import {
 import { toast } from "../ui/toast";
 import type { PreviewShape } from "../view/overlay";
 import type { Clipboard } from "./clipboard";
+import {
+  curveUnderPointer,
+  deleteSelectedNodes,
+  insertNodeUnderPointer,
+  selectedNodes,
+  setSelectedNodesSmooth,
+  setSelectedNodesSymmetric,
+} from "./nodeCommands";
 
 /**
  * A key binding, as data rather than as a caption.
@@ -336,7 +337,8 @@ const makeBlockRefusal = (ctx: CommandContext): string => {
     blocked.map((e) => e.id),
   );
   if (feat) {
-    const name = GENERATORS[feat.generatorId]?.name ?? t("commandMsgs.aFeature");
+    const gen = GENERATORS[feat.generatorId];
+    const name = gen ? generatorName(gen) : t("commandMsgs.aFeature");
     return t("commandMsgs.belongsToFeature", { name });
   }
   return t("commandMsgs.alreadyInBlock");
@@ -469,7 +471,9 @@ export const EDIT_COMMANDS: EditCommand[] = [
   {
     id: "node-delete",
     label: (ctx) =>
-      selectedNodes(ctx.doc).length > 1 ? t("commands.node-delete-plural") : t("commands.node-delete"),
+      selectedNodes(ctx.doc).length > 1
+        ? t("commands.node-delete-plural")
+        : t("commands.node-delete"),
     menuLabel: "Delete Curve Point",
     visible: (ctx) => selectedNodes(ctx.doc).length > 0,
     run: (ctx) => nodeEdit(ctx, () => deleteSelectedNodes(ctx.doc)),
@@ -557,9 +561,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     visible: hasSelection,
     enabled: (ctx) => ctx.doc.selected.length >= 2 && !selectionInClosedBlock(ctx),
     why: (ctx) =>
-      ctx.doc.selected.length < 2
-        ? t("commandMsgs.selectTwoForBlock")
-        : makeBlockRefusal(ctx),
+      ctx.doc.selected.length < 2 ? t("commandMsgs.selectTwoForBlock") : makeBlockRefusal(ctx),
     run: (ctx) => {
       // Guarded here, not only by `enabled`, so a direct run can never build a
       // degenerate one-entity block or one that overlaps another.
@@ -1063,7 +1065,8 @@ export function resolveLayout(
 
 /** A command's label, resolved against the document and the surface asking. */
 export function labelFor(cmd: EditCommand, ctx: CommandContext, surface?: CommandSurface): string {
-  if (surface === "edit-menu" && cmd.menuLabel) return tOr(`commands.${cmd.id}-menu`, cmd.menuLabel);
+  if (surface === "edit-menu" && cmd.menuLabel)
+    return tOr(`commands.${cmd.id}-menu`, cmd.menuLabel);
   // A function label depends on the selection ("Finish Block" while editing
   // one); it translates itself. Looking it up by id here used to override it
   // with the fixed id's text, so the menu said "Edit Block" mid-edit.

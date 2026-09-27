@@ -50,6 +50,7 @@ import type { PreviewShape } from "../view/overlay";
 import { ContextMenu, type ContextMenuEntry } from "./contextMenu";
 import { dimLabel } from "./dimensionLabels";
 import { openGeneratorDialog } from "./generatorDialog";
+import { generatorName } from "./generatorLabels";
 import { openImageTraceDialog } from "./imageTraceDialog";
 import { constraintLabel, cornerTypeLabel } from "./modelLabels";
 import { lengthCodec } from "./propertiesBar/lengthCodec";
@@ -2221,7 +2222,9 @@ export class PropertiesBar {
     const feat = this.doc.features.find((f) => f.groupId === group.id);
     const title = feat
       ? t("properties.featureTitle", {
-          name: GENERATORS[feat.generatorId]?.name ?? feat.generatorId,
+          name: GENERATORS[feat.generatorId]
+            ? generatorName(GENERATORS[feat.generatorId])
+            : feat.generatorId,
         })
       : group.rigid
         ? tPlural("properties.blockTitle", group.entityIds.length)
