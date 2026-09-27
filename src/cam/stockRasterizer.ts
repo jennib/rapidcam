@@ -1947,12 +1947,20 @@ function rasPocketCircle(
     rasPocketPolygon(verts, islands, op, data, gridW, gridH, stockT, sweep);
     return;
   }
-  const cutR = r - toolR;
-  if (cutR <= 0) return;
-  const nSegs = circleSegments(cutR);
+  if (r - toolR <= 0) return;
+  // Hand rasPocketPolygon the DRAWN boundary (radius r), same as every other
+  // caller (RectEntity/PolylineEntity corners, region outers) — it does its own
+  // -toolR inset below. Building this circle pre-inset at `r - toolR` (as this
+  // branch used to) fed an already-inset boundary into a function that insets
+  // again, landing the previewed cut a tool radius short of the true one on
+  // every side — a circle whose DIAMETER reads a full tool diameter smaller
+  // than what the program actually cuts. Found on a circle sized to be tangent
+  // to its own square stock: the preview visibly missed the edges the tool
+  // really reaches.
+  const nSegs = circleSegments(r);
   const verts: Vec2[] = Array.from({ length: nSegs }, (_, i) => {
     const a = (i / nSegs) * 2 * Math.PI;
-    return { x: cx + cutR * Math.cos(a), y: cy + cutR * Math.sin(a) };
+    return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
   });
   rasPocketPolygon(verts, [], op, data, gridW, gridH, stockT, sweep);
 }

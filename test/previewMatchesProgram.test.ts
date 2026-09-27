@@ -17,15 +17,15 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
-import { loadFromFile } from "../src/core/fontManager";
-import { collectClosedLoops, pointInPolygon } from "../src/cam/loops";
-import { refAtPoint, resolveRegion, interiorPoint } from "../src/cam/regions";
 import { generateGCode } from "../src/cam/gcode";
+import { collectClosedLoops, pointInPolygon } from "../src/cam/loops";
+import { interiorPoint, refAtPoint, resolveRegion } from "../src/cam/regions";
 import { rasterizeStock } from "../src/cam/stockRasterizer";
-import { CADDocument } from "../src/model/document";
-import { PolylineEntity, TextEntity } from "../src/model/entities";
 import type { CAMOperation, RegionRef } from "../src/cam/types";
+import { loadFromFile } from "../src/core/fontManager";
 import type { Vec2 } from "../src/core/vec2";
+import { CADDocument } from "../src/model/document";
+import { CircleEntity, PolylineEntity, TextEntity } from "../src/model/entities";
 
 let fontId: string;
 
@@ -170,5 +170,61 @@ describe("3-D preview agrees with the program", () => {
     const at = (x: number, y: number) =>
       hm.data[Math.round(y / cm) * hm.gridW + Math.round(x / cm)];
     expect(at(70, 70)).toBeCloseTo(hm.stockT, 3); // island centre: uncut
+  });
+
+  it("a round pocket with no islands reaches the same radius as the program cuts", () => {
+    // A circle inscribed in its own document — its true boundary is tangent to
+    // all four canvas edges — so any shortfall from that radius is visible on
+    // every side, not just tucked into a corner the way it would be against a
+    // larger square stock.
+    const doc = new CADDocument({ width: 127, height: 127 });
+    const r = 63.5;
+    const circle = doc.add(new CircleEntity({ x: r, y: r }, r));
+    const diameter = 6.35;
+
+    const op: CAMOperation = {
+      id: "op1",
+      name: "Pocket 1",
+      type: "pocket",
+      side: "outside",
+      entityIds: [circle.id],
+      toolType: "end-mill",
+      toolNumber: 1,
+      diameter,
+      feedrate: 1000,
+      plungeRate: 300,
+      spindleSpeed: 18000,
+      safeZ: 5,
+      depth: -3,
+      stepdown: 1.5,
+      stepover: 0.4,
+    };
+
+    // The G-code's outermost clearing arc runs its centre at cutR = r - toolR,
+    // so the tool's own edge reaches the drawn radius r exactly — see
+    // pocketCircle in cam/gcode.ts.
+    const code = generateGCode([op], doc);
+    const arcRadii = [...code.matchAll(/G2 X[\d.]+ Y[\d.]+ I(-?[\d.]+) J0/g)].map((m) =>
+      Math.abs(Number(m[1])),
+    );
+    expect(Math.max(...arcRadii)).toBeCloseTo(r - diameter / 2, 3);
+
+    const hm = rasterizeStock([op], doc);
+    const cell = hm.cellMM ?? 1;
+    const gy = Math.round(r / cell);
+    let firstCut = -1;
+    let lastCut = -1;
+    for (let gx = 0; gx < hm.gridW; gx++) {
+      if (hm.data[gy * hm.gridW + gx] < hm.stockT - 1e-6) {
+        if (firstCut === -1) firstCut = gx;
+        lastCut = gx;
+      }
+    }
+    const xOf = (gx: number) => gx * cell;
+    // The preview must reach within one cell of the true tangent points (0 and
+    // 2r) — not stop a further tool radius short, which is what double-insetting
+    // the boundary (once explicitly, once inside rasPocketPolygon) used to do.
+    expect(xOf(firstCut)).toBeLessThanOrEqual(cell);
+    expect(xOf(lastCut)).toBeGreaterThanOrEqual(2 * r - cell);
   });
 });
