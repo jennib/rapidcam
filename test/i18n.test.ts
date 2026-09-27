@@ -1063,3 +1063,21 @@ describe("every tPlural key in the source resolves to real text", () => {
     }
   });
 });
+
+describe("English labels that other surfaces quote by name", () => {
+  it("match the constants the G-code notes and help cite", async () => {
+    const { STEEP_PASS_LABEL, VCARVE_FLAT_DEPTH_LABEL } = await import("../src/cam/camTerms");
+    const { DITHER_LABELS } = await import("../src/cam/dither");
+    const { JOB_KIND_LABELS } = await import("../src/cam/laserJob");
+    const { ditherLabel, jobKindLabels } = await import("../src/ui/laserLabels");
+    // A relief G-code note tells the user to tick this box by its label.
+    expect(en.toolpath.steepPass).toBe(STEEP_PASS_LABEL);
+    expect(en.toolpath.vcarveFlatDepth.startsWith(`${VCARVE_FLAT_DEPTH_LABEL} (`)).toBe(true);
+    setLocaleSetting("en");
+    for (const m of Object.keys(DITHER_LABELS) as (keyof typeof DITHER_LABELS)[]) {
+      expect(ditherLabel(m)).toBe(DITHER_LABELS[m]);
+    }
+    // laserJob's skip reasons name the kind in English; the menu must agree.
+    expect(jobKindLabels()).toEqual(JOB_KIND_LABELS);
+  });
+});

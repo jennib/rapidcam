@@ -8,7 +8,6 @@ import { RasterImageEntity } from "../../../../model/entities";
 import {
   type DitherMode,
   DITHER_MODES,
-  DITHER_LABELS,
   ditherRampRGBA,
 } from "../../../../cam/dither";
 import {
@@ -30,6 +29,7 @@ import {
   beamLayer,
 } from "../dialogDom";
 import { t } from "../../../../i18n";
+import { ditherLabel, presetKindLabel } from "../../../laserLabels";
 
 export function buildLaserSection(
   doc: CADDocument,
@@ -123,16 +123,15 @@ export function buildLaserSection(
       f.badge.style.opacity = layer ? "0.25" : "";
     }
     if (layer) {
-      layerNote.textContent = `Power, speed and passes come from the "${layer.name}" layer.`;
-      layerNote.title =
-        "Edit them in the Layers panel to change every toolpath cutting this layer.";
+      layerNote.textContent = t("laser.layerNote", { layer: layer.name });
+      layerNote.title = t("laser.layerNoteTip");
       layerBtn.textContent = t("toolpath.useCustomSettings");
-      layerBtn.title = `Give this toolpath its own power and speed, independent of the "${layer.name}" layer`;
+      layerBtn.title = t("laser.forkTip", { layer: layer.name });
     } else if (forkedFrom) {
-      layerNote.textContent = `Custom settings — not following the "${forkedFrom.name}" layer.`;
+      layerNote.textContent = t("laser.forkedNote", { layer: forkedFrom.name });
       layerNote.title = "";
       layerBtn.textContent = t("toolpath.followLayer");
-      layerBtn.title = `Take power, speed and passes from the "${forkedFrom.name}" layer again`;
+      layerBtn.title = t("laser.followTip", { layer: forkedFrom.name });
     }
   };
 
@@ -235,15 +234,11 @@ export function buildLaserSection(
   for (const mode of ["none", ...DITHER_MODES] as DitherMode[]) {
     const o = document.createElement("option");
     o.value = mode;
-    o.textContent = DITHER_LABELS[mode];
+    o.textContent = ditherLabel(mode);
     rDitherSel.appendChild(o);
   }
   rDitherSel.value = state.rasterDither;
-  rDitherSel.title =
-    "Dithering renders tone as a pattern of full-power dots (density = darkness) " +
-    "rather than modulating power per dot. Floyd–Steinberg is the classic; Jarvis " +
-    "is smoother; Atkinson is higher-contrast (good on wood); Ordered is a fast " +
-    "Bayer pattern. Off = greyscale power modulation.";
+  rDitherSel.title = t("laser.ditherTip");
   const rDitherRow = dField(t("toolpath.dithering"), rDitherSel);
 
   // Live pattern swatch — the difference between dither methods is the dot TEXTURE,
@@ -257,10 +252,10 @@ export function buildLaserSection(
   rDitherSwatch.width = SW;
   rDitherSwatch.height = SH;
   rDitherSwatch.style.cssText = `width:${SW}px;height:${SH}px;image-rendering:pixelated;border-radius:4px;display:block;`;
-  rDitherSwatch.title = "Magnified pattern preview (1 pixel = 1 laser dot) — dark→light ramp";
+  rDitherSwatch.title = t("laser.swatchTip");
   const rDitherSwatchCap = document.createElement("span");
   rDitherSwatchCap.style.cssText = "opacity:0.6;font-size:11px;";
-  rDitherSwatchCap.textContent = "Pattern (magnified: 1 px = 1 dot)";
+  rDitherSwatchCap.textContent = t("laser.swatchCaption");
   const rDitherSwatchRow = document.createElement("div");
   rDitherSwatchRow.className = "props-row";
   rDitherSwatchRow.style.cssText = "flex-direction:column;align-items:flex-start;gap:2px;";
@@ -356,9 +351,7 @@ export function buildLaserSection(
       mt.className = "tp-preset-empty";
       mt.style.cssText = "padding:8px;font-size:11px;color:var(--text-dim);line-height:1.5;";
       // No starter numbers on purpose — see cam/laserPresets.ts.
-      mt.textContent =
-        `No ${presetKind()} presets saved yet. Dial in power and speed (the ` +
-        `Material Test button generates a grid), then "Save as preset…".`;
+      mt.textContent = t("laser.noPresets", { kind: presetKindLabel(presetKind()) });
       presetPicker.appendChild(mt);
       return;
     }
@@ -398,13 +391,14 @@ export function buildLaserSection(
   });
 
   savePresetBtn.addEventListener("click", async () => {
-    const suggested = state.name?.trim() || `${presetKind()} preset`;
+    const suggested =
+      state.name?.trim() || t("laser.presetDefaultName", { kind: presetKindLabel(presetKind()) });
     const name = (
       await promptDialog({
-        title: "Save Material Preset",
-        label: "Preset name",
+        title: t("toolpath.savePresetTitle"),
+        label: t("toolpath.presetNameLabel"),
         initial: suggested,
-        confirmLabel: "Save",
+        confirmLabel: t("common.save"),
       })
     )?.trim();
     if (!name) return;

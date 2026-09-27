@@ -240,8 +240,8 @@ Pairs with ${info.pairsWith}`
   if (doc.flip && !isLaser) {
     const faceSel = document.createElement("select");
     for (const [v, label] of [
-      ["top", "Top (side A — as drawn)"],
-      ["bottom", "Bottom (side B — mirrored)"],
+      ["top", t("toolpath.faceTop")],
+      ["bottom", t("toolpath.faceBottom")],
     ] as const) {
       const o = document.createElement("option");
       o.value = v;

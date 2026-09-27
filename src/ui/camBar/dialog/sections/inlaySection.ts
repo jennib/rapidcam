@@ -37,7 +37,11 @@ export function buildInlaySection(
 
   const updateClearance = (): void => {
     const r = radialClearance(state.glueGap, state.vAngle);
-    clearance.textContent = `${state.glueGap}${du} gap on a ${state.vAngle}° bit = ${lenU(r, doc)} of glue space per side`;
+    clearance.textContent = t("toolpath.inlayClearance", {
+      gap: `${state.glueGap}${du}`,
+      angle: state.vAngle,
+      space: lenU(r, doc),
+    });
 
     const min = minimumMaleBoard(state.entityIds, doc, {
       pocketDepth: state.pocketDepth,
@@ -45,7 +49,11 @@ export function buildInlaySection(
       inlayMargin: state.inlayMargin,
     });
     boardNote.textContent = min
-      ? `Board B (the plug) needs at least ${lenU(min.widthMM, doc)} × ${lenU(min.heightMM, doc)} × ${lenU(min.thicknessMM, doc)} — larger than board A, because the field around the design is cleared away.`
+      ? t("toolpath.inlayBoardNote", {
+          w: lenU(min.widthMM, doc),
+          h: lenU(min.heightMM, doc),
+          t: lenU(min.thicknessMM, doc),
+        })
       : "";
     boardNote.style.display = min ? "" : "none";
   };
@@ -54,7 +62,7 @@ export function buildInlaySection(
     doc,
     state,
     "pocketDepth",
-    `Pocket depth (${du})`,
+    t("toolpath.pocketDepth", { unit: du }),
     () => state.pocketDepth,
     (v) => {
       state.pocketDepth = v;
@@ -66,7 +74,7 @@ export function buildInlaySection(
     doc,
     state,
     "glueGap",
-    `Glue gap (${du})`,
+    t("toolpath.glueGap", { unit: du }),
     () => state.glueGap,
     (v) => {
       state.glueGap = v;
@@ -80,7 +88,7 @@ export function buildInlaySection(
     doc,
     state,
     "sawAllowance",
-    `Saw allowance (${du})`,
+    t("toolpath.sawAllowance", { unit: du }),
     () => state.sawAllowance,
     (v) => {
       state.sawAllowance = v;
@@ -92,7 +100,7 @@ export function buildInlaySection(
     doc,
     state,
     "inlayMargin",
-    `Boundary margin (${du})`,
+    t("toolpath.inlayMargin", { unit: du }),
     () => state.inlayMargin,
     (v) => {
       state.inlayMargin = v;

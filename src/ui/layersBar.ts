@@ -2,7 +2,6 @@ import type { CADDocument, LayerDef } from "../model/document";
 import { uniqueId } from "../model/ids";
 import { confirmDialog } from "./modal";
 import { DEFAULTS, getAssociatedOperations, type LaserJobKind } from "../cam/types";
-import { JOB_KIND_LABELS } from "../cam/laserJob";
 import { loadPresets } from "../cam/laserPresets";
 import { formatLength, fromMM, parseLength, toMM } from "../core/units";
 import { STATE_ICONS } from "./stateIcons";
@@ -10,7 +9,8 @@ import { ContextMenu } from "./contextMenu";
 import { toast } from "./toast";
 import { blockSubtreeEntityIds } from "../model/blockTree";
 import { getTreeDragPayload, setTreeDragPayload } from "./designTree";
-import { onLocaleChange, t } from "../i18n";
+import { onLocaleChange, t, tPlural } from "../i18n";
+import { jobKindLabels, presetKindLabel } from "./laserLabels";
 
 export class LayersBar {
   private content!: HTMLElement;
@@ -437,14 +437,12 @@ export class LayersBar {
     // toolpaths are BUILT, not applied live (see cam/laserJob.ts).
     const kindSel = document.createElement("select");
     kindSel.className = "dim layer-beam-kind";
-    kindSel.title =
-      "What the geometry on this layer is for. Used by “Toolpaths from Layers”; " +
-      "changing it does not retype toolpaths that already exist.";
+    kindSel.title = t("laser.jobTip");
     const none = document.createElement("option");
     none.value = "";
-    none.textContent = "Tuning only (no job)";
+    none.textContent = t("laser.tuningOnly");
     kindSel.appendChild(none);
-    for (const [k, label] of Object.entries(JOB_KIND_LABELS)) {
+    for (const [k, label] of Object.entries(jobKindLabels())) {
       const o = document.createElement("option");
       o.value = k;
       o.textContent = label;
@@ -466,13 +464,11 @@ export class LayersBar {
     if (recipe.kind === "cut") {
       const sideSel = document.createElement("select");
       sideSel.className = "dim layer-beam-side";
-      sideSel.title =
-        "Which side of the line the kerf is taken from. Auto cuts outlines outside " +
-        "and enclosed holes inside, so both finish at the size you drew.";
+      sideSel.title = t("laser.kerfTip");
       for (const [v, label] of [
-        ["", "Kerf: auto"],
-        ["outside", "Kerf: outside"],
-        ["inside", "Kerf: inside"],
+        ["", t("laser.kerfAuto")],
+        ["outside", t("laser.kerfOutside")],
+        ["inside", t("laser.kerfInside")],
       ] as const) {
         const o = document.createElement("option");
         o.value = v;
@@ -489,14 +485,14 @@ export class LayersBar {
     }
 
     line().append(
-      num(String(recipe.laserPower), "38px", "Beam power, % of machine maximum", (v) => {
+      num(String(recipe.laserPower), "38px", t("laser.powerTip"), (v) => {
         recipe.laserPower = Math.min(100, v);
       }),
       unitTag("%"),
       num(
         String(round3(fromMM(recipe.feedrate, unit))),
         "58px",
-        `Cutting speed, ${unit}/min`,
+        t("laser.speedTip", { unit }),
         (v) => {
           // Floor at 1, exactly as the toolpath dialog's feed field does. Zero
           // is not a slow cut: it emits `F0`, which a controller rejects or
@@ -514,12 +510,12 @@ export class LayersBar {
       num(
         String(recipe.laserPasses),
         "38px",
-        "How many times the beam re-traces each path",
+        t("laser.passesTip"),
         (v) => {
           recipe.laserPasses = Math.max(1, Math.round(v));
         },
       ),
-      unitTag(recipe.laserPasses === 1 ? "pass" : "passes"),
+      unitTag(tPlural("laser.passUnit", recipe.laserPasses)),
     );
 
     // Fill from a saved recipe. Every kind is offered, labelled — a layer isn't
@@ -529,15 +525,15 @@ export class LayersBar {
     if (presets.length > 0) {
       const sel = document.createElement("select");
       sel.className = "dim layer-beam-preset";
-      sel.title = "Fill power, speed and passes from a saved material preset";
+      sel.title = t("laser.presetTip");
       const placeholder = document.createElement("option");
       placeholder.value = "";
-      placeholder.textContent = "Preset…";
+      placeholder.textContent = t("laser.presetPlaceholder");
       sel.appendChild(placeholder);
       for (const p of presets) {
         const o = document.createElement("option");
         o.value = p.id;
-        o.textContent = `${p.name} (${p.kind})`;
+        o.textContent = t("laser.presetOption", { name: p.name, kind: presetKindLabel(p.kind) });
         sel.appendChild(o);
       }
       sel.onchange = () => {
