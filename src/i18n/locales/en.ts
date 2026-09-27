@@ -2443,6 +2443,14 @@ export const en = {
     "trayDivider": "Divider thickness is too wide for {n} pockets."
   },
   "preview3d": {
+    "noMaterial": "These toolpaths remove no material — check their cut depth and the geometry they target.",
+    "addToolpathLaser": "Add a toolpath in the CAM tab to see it lasered here.",
+    "addToolpathMill": "Add a toolpath in the CAM tab to see it carved here.",
+    "resetView": "Reset View",
+    "noWebgl2": "WebGL 2 not supported in this browser.",
+    "contextRestoring": "3D preview lost the graphics context — restoring…",
+    "contextLost": "3D preview lost the graphics context and could not get it back. Reload the page to restore it.",
+    "laser": "Laser",
     "sideATip": "Top face (cut as drawn, with pin holes)",
     "sideBTip": "Bottom face (flipped and mirrored)",
     "sideA": "Side A",

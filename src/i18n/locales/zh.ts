@@ -2395,6 +2395,14 @@ export const zh: TranslationDictionary = {
     "trayDivider": "隔板厚度对 {n} 个格位来说太宽。"
   },
   "preview3d": {
+    "noMaterial": "这些刀路没有切除任何材料 — 请检查切削深度和所选几何。",
+    "addToolpathLaser": "在 CAM 标签页中添加刀路，即可在此看到激光加工效果。",
+    "addToolpathMill": "在 CAM 标签页中添加刀路，即可在此看到雕刻效果。",
+    "resetView": "重置视图",
+    "noWebgl2": "此浏览器不支持 WebGL 2。",
+    "contextRestoring": "3D 预览丢失了图形上下文 — 正在恢复…",
+    "contextLost": "3D 预览丢失了图形上下文且无法恢复。请重新加载页面。",
+    "laser": "激光",
     "sideATip": "顶面（按绘制加工，含定位销孔）",
     "sideBTip": "底面（翻转并镜像）",
     "sideA": "A 面",

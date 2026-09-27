@@ -104,6 +104,7 @@ import { LayersBar } from "./ui/layersBar";
 import { closeAllModals, confirmDialog, isModalOpen } from "./ui/modal";
 import { constraintLabel } from "./ui/modelLabels";
 import { showMachineSettingsDialog } from "./ui/postSettingsDialog";
+import { localizedPreviewText } from "./ui/previewText";
 import { PropertiesBar } from "./ui/propertiesBar";
 import { SELECT_OTHER_DELAY_MS, showSelectOther } from "./ui/selectOther";
 import { SettingsBar } from "./ui/settingsBar";
@@ -677,7 +678,7 @@ export class App {
       canvasHost.style.width = `${Math.round(totalW * 0.55)}px`;
 
       if (!this.webglPreview) {
-        this.webglPreview = new WebGLPreview(webglHost);
+        this.webglPreview = new WebGLPreview(webglHost, localizedPreviewText);
         this.webglPreview.onRevealEnd = () => this.resetSimulation();
       }
       this.ensureSideToggle(webglHost);

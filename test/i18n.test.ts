@@ -1314,3 +1314,17 @@ describe("generator notes", () => {
     expect(seen, "control: notes produced").toBeGreaterThan(5);
   });
 });
+
+describe("3D preview text", () => {
+  it("the English dictionary matches the preview's own defaults", async () => {
+    const { PREVIEW_TEXT_EN } = await import("../src/cam/webglPreview");
+    const { localizedPreviewText } = await import("../src/ui/previewText");
+    setLocaleSetting("en");
+    const { toolType: a, ...ours } = localizedPreviewText();
+    const { toolType: b, ...theirs } = PREVIEW_TEXT_EN;
+    expect(ours).toEqual(theirs);
+    for (const tt of ["end-mill", "ball-nose", "v-bit", "drill", "tapered-ball-nose"] as const) {
+      expect(a(tt), tt).toBe(b(tt));
+    }
+  });
+});

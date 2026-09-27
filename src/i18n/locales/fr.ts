@@ -2449,6 +2449,14 @@ export const fr: TranslationDictionary = {
     "trayDivider": "La séparation est trop épaisse pour {n} poches."
   },
   "preview3d": {
+    "noMaterial": "Ces trajectoires n'enlèvent aucune matière — vérifiez leur profondeur de coupe et la géométrie visée.",
+    "addToolpathLaser": "Ajoutez une trajectoire dans l'onglet FAO pour la voir gravée ici au laser.",
+    "addToolpathMill": "Ajoutez une trajectoire dans l'onglet FAO pour la voir usinée ici.",
+    "resetView": "Réinitialiser la vue",
+    "noWebgl2": "WebGL 2 n'est pas pris en charge par ce navigateur.",
+    "contextRestoring": "L'aperçu 3D a perdu le contexte graphique — restauration…",
+    "contextLost": "L'aperçu 3D a perdu le contexte graphique et n'a pas pu le récupérer. Rechargez la page pour le rétablir.",
+    "laser": "Laser",
     "sideATip": "Face du dessus (usinée telle que dessinée, avec trous de goupille)",
     "sideBTip": "Face du dessous (retournée et en miroir)",
     "sideA": "Face A",
