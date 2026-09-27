@@ -5,14 +5,15 @@ import {
   removeTool,
   saveLibrary,
 } from "../cam/toolLibrary";
-import { TOOL_TYPE_LABELS, getToolTypeLabel, type ToolDef, type ToolType } from "../cam/types";
+import { TOOL_TYPE_LABELS, type ToolDef, type ToolType } from "../cam/types";
 import { StorageKeys } from "../core/storageKeys";
 import { formatFeed, formatLength, formatNativeLength, toMM, type Unit } from "../core/units";
+import { onLocaleChange, t } from "../i18n";
 import { parseFusionTools } from "../io/fusionToolsImport";
 import { confirmDialog, registerModal } from "./modal";
+import { getToolTypeLabel } from "./modelLabels";
 import { buildToolDiagram } from "./toolDiagram";
 import { openToolImportDialog } from "./toolImportDialog";
-import { onLocaleChange, t } from "../i18n";
 
 export function openToolLibraryDialog(unit: Unit): void {
   document.getElementById("tlib-backdrop")?.remove();

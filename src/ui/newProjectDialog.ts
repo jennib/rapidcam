@@ -1,9 +1,10 @@
-import { type Unit, parseLength, formatLength } from "../core/units";
+import { StorageKeys } from "../core/storageKeys";
+import { formatLength, parseLength, type Unit } from "../core/units";
+import { onLocaleChange, t } from "../i18n";
 import {
   isLaser,
   isRotary,
   MACHINE_KINDS,
-  getMachineKindLabel,
   type MachineKind,
   type OriginDef,
   type OriginX,
@@ -11,9 +12,8 @@ import {
   type OriginZ,
   type RotarySettings,
 } from "../model/document";
-import { StorageKeys } from "../core/storageKeys";
 import { registerModal } from "./modal";
-import { onLocaleChange, t } from "../i18n";
+import { getMachineKindLabel } from "./modelLabels";
 
 export interface NewProjectConfig {
   name: string;

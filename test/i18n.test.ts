@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
+import { showConsentBannerIfNeeded } from "../src/analytics";
 import { StorageKeys } from "../src/core/storageKeys";
 import {
   detectSystemLocale,
@@ -13,33 +14,32 @@ import {
 import { en } from "../src/i18n/locales/en";
 import { fr } from "../src/i18n/locales/fr";
 import { zh } from "../src/i18n/locales/zh";
-import { LanguageMenu } from "../src/ui/languageMenu";
-import { ToolManager, type Tool, type ToolContext } from "../src/tools/tool";
-import { ToolPalette } from "../src/ui/toolPalette";
-import { DesignTreePanel } from "../src/ui/designTree";
-import { CADDocument, getMachineKindLabel } from "../src/model/document";
-import { getToolTypeLabel } from "../src/cam/types";
-import { openFlipDialog } from "../src/ui/flipDialog";
-import { openToolLibraryDialog } from "../src/ui/toolLibraryDialog";
-import { ViewMenu } from "../src/ui/viewMenu";
-import { showWelcomeScreen, closeWelcomeScreen, formatRelativeTime } from "../src/ui/welcomeScreen";
-import { openNewProjectDialog } from "../src/ui/newProjectDialog";
-import { mountCamBar } from "./support/camBar";
-import { FileMenu } from "../src/ui/fileMenu";
+import { CADDocument } from "../src/model/document";
 import { command, labelFor } from "../src/shell/commands";
-import { ConstraintBar } from "../src/ui/constraintBar";
-import { AlignBar } from "../src/ui/alignBar";
-import { SettingsBar } from "../src/ui/settingsBar";
-import { PropertiesBar } from "../src/ui/propertiesBar";
-import { VariablesBar } from "../src/ui/variablesBar";
-import { LayersBar } from "../src/ui/layersBar";
-import { showMachineSettingsDialog } from "../src/ui/postSettingsDialog";
-import { showFeedbackDialog } from "../src/ui/feedbackDialog";
-import { showConsentBannerIfNeeded } from "../src/analytics";
-import { showPrivacyDialog } from "../src/ui/privacyDialog";
-import { getToolHint } from "../src/tools/shortcuts";
-import { solveStatusLabel, detachedDimensionLabel } from "../src/ui/statusBar";
 import type { SolveResult } from "../src/solver/solver";
+import { getToolHint } from "../src/tools/shortcuts";
+import { type Tool, type ToolContext, ToolManager } from "../src/tools/tool";
+import { AlignBar } from "../src/ui/alignBar";
+import { ConstraintBar } from "../src/ui/constraintBar";
+import { DesignTreePanel } from "../src/ui/designTree";
+import { showFeedbackDialog } from "../src/ui/feedbackDialog";
+import { FileMenu } from "../src/ui/fileMenu";
+import { openFlipDialog } from "../src/ui/flipDialog";
+import { LanguageMenu } from "../src/ui/languageMenu";
+import { LayersBar } from "../src/ui/layersBar";
+import { getMachineKindLabel, getToolTypeLabel } from "../src/ui/modelLabels";
+import { openNewProjectDialog } from "../src/ui/newProjectDialog";
+import { showMachineSettingsDialog } from "../src/ui/postSettingsDialog";
+import { showPrivacyDialog } from "../src/ui/privacyDialog";
+import { PropertiesBar } from "../src/ui/propertiesBar";
+import { SettingsBar } from "../src/ui/settingsBar";
+import { detachedDimensionLabel, solveStatusLabel } from "../src/ui/statusBar";
+import { openToolLibraryDialog } from "../src/ui/toolLibraryDialog";
+import { ToolPalette } from "../src/ui/toolPalette";
+import { VariablesBar } from "../src/ui/variablesBar";
+import { ViewMenu } from "../src/ui/viewMenu";
+import { closeWelcomeScreen, formatRelativeTime, showWelcomeScreen } from "../src/ui/welcomeScreen";
+import { mountCamBar } from "./support/camBar";
 
 const mockSolve = (o: Partial<SolveResult>): SolveResult => ({
   hasConstraints: true,
@@ -1207,5 +1207,21 @@ describe("layer-job skip reasons", () => {
       for (const c of codes) expect(dict.layerJob[c], c).toBeTruthy();
       for (const k of kinds) expect(dict.layerJob[`wrongKind_${k}`], k).toBeTruthy();
     }
+  });
+});
+
+describe("headless code stays English", () => {
+  it("nothing the CLI, MCP server or G-code worker loads imports the dictionaries", async () => {
+    const { readdirSync, readFileSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const walk = (d: string): string[] =>
+      readdirSync(d).flatMap((f) => {
+        const p = join(d, f);
+        return statSync(p).isDirectory() ? walk(p) : p.endsWith(".ts") ? [p] : [];
+      });
+    const files = ["src/cam", "src/core", "src/model", "src/generators", "cli", "mcp"].flatMap(walk);
+    expect(files.length, "control: files scanned").toBeGreaterThan(50);
+    const offenders = files.filter((f) => /from\s+["'][./]*\/?i18n["']/.test(readFileSync(f, "utf8")));
+    expect(offenders).toEqual([]);
   });
 });

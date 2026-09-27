@@ -3,6 +3,7 @@
  */
 
 import { opFace } from "../../cam/flip";
+import { addPreset, newPresetId, presetKindForOpType } from "../../cam/laserPresets";
 import { opPatternTargetCount } from "../../cam/patternExpand";
 import { shareReliefImage } from "../../cam/reliefOps";
 import { formatDuration } from "../../cam/timeEstimate";
@@ -10,21 +11,16 @@ import {
   type CAMOperation,
   type CAMOpType,
   DEFAULTS,
-  getToolTypeLabel,
   resolveOpLaser,
   startDepthOf,
 } from "../../cam/types";
-import {
-  addPreset,
-  newPresetId,
-  presetKindForOpType,
-} from "../../cam/laserPresets";
 import { formatFeed, formatLength } from "../../core/units";
 import { t, tPlural } from "../../i18n";
+import type { CADDocument } from "../../model/document";
 import { promptDialog } from "../modal";
+import { getToolTypeLabel } from "../modelLabels";
 import { STATE_ICONS } from "../stateIcons";
 import { toast } from "../toast";
-import type { CADDocument } from "../../model/document";
 import { getBeamLayer } from "./dialog/dialogDom";
 import { opColor as paletteColor } from "./opColors";
 import { type OpEstimateManager, setEstimateLabel } from "./opEstimateManager";
@@ -112,7 +108,11 @@ export function reliefRoughGougeWarning(op: CAMOperation, doc: CADDocument): str
   // in" for a 5mm floor — a warning about gouging the part that misstated the
   // depth by 25.4x, which is worse than no unit at all.
   const u = doc.displayUnit;
-  return t("opItem.gougeTip", { rough: formatLength(roughFloor, u), finish: formatLength(finishDepth, u), unit: u });
+  return t("opItem.gougeTip", {
+    rough: formatLength(roughFloor, u),
+    finish: formatLength(finishDepth, u),
+    unit: u,
+  });
 }
 
 /** Human name for a tool type — one place, so the list and the group card agree. */
@@ -153,9 +153,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   // "bring forward", not "show": every toolpath's cutter path is already on the
   // drawing. Promising to show one would be a promise the click does not keep.
   const isHighlighted = highlightedOpId === op.id;
-  item.title = isHighlighted
-    ? t("opItem.highlighted")
-    : t("opItem.highlightTip");
+  item.title = isHighlighted ? t("opItem.highlighted") : t("opItem.highlightTip");
 
   item.addEventListener("dragstart", (e) => {
     dragState.srcIndex = index;
@@ -291,8 +289,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
       // show both ends. Without this the row says "6mm" whether the op removes
       // six millimetres or the three between −3 and −6.
       (startDepthOf(op) < 0 ? ` ${t("opItem.fromDepth", { depth: lenU(startDepthOf(op)) })}` : "");
-  if (beamLayer)
-    item.title = t("opItem.beamLayerTip", { layer: beamLayer.name });
+  if (beamLayer) item.title = t("opItem.beamLayerTip", { layer: beamLayer.name });
 
   // A laser only cuts/scores/engraves: a milling-only op (pocket/drill/vcarve/
   // chamfer) left in a laser document won't produce a toolpath — flag it here
@@ -369,10 +366,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
         : nRegions
           ? tPlural("opItem.cutsRegions", n)
           : tPlural("opItem.cutsShapes", n);
-    bind.title =
-      op.type === "face"
-        ? t("opItem.faceTip")
-        : t("opItem.bindTip");
+    bind.title = op.type === "face" ? t("opItem.faceTip") : t("opItem.bindTip");
     info.appendChild(bind);
   }
   botRow.appendChild(info);
@@ -431,7 +425,8 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
       await promptDialog({
         title: t("opItem.savePresetTitle"),
         label: t("opItem.presetName"),
-        initial: op.name?.trim() || t("opItem.presetDefaultName", { kind: presetKindForOpType(op.type) }),
+        initial:
+          op.name?.trim() || t("opItem.presetDefaultName", { kind: presetKindForOpType(op.type) }),
       })
     )?.trim();
     if (!name) return;
@@ -667,9 +662,7 @@ export function buildReliefGroupItem(
     // front".
     const rowHighlighted = highlightedOpId === op.id;
     row.classList.toggle("tp-op-active", rowHighlighted);
-    row.title = rowHighlighted
-      ? t("opItem.passHighlighted")
-      : t("opItem.passHighlightTip");
+    row.title = rowHighlighted ? t("opItem.passHighlighted") : t("opItem.passHighlightTip");
     row.addEventListener("click", (e) => {
       if ((e.target as HTMLElement).closest(".tp-icon-btn")) return;
       onHighlightOp(highlightedOpId === op.id ? null : op.id);
@@ -700,7 +693,11 @@ export function buildReliefGroupItem(
     );
     rowActions.appendChild(iconButton(t("common.edit"), ICON_EDIT, () => onEditOp(op)));
     rowActions.appendChild(
-      iconButton(t(stage === "roughing" ? "opItem.deleteRoughingPass" : "opItem.deleteFinishingPass"), ICON_DELETE, () => onDeleteOp(op)),
+      iconButton(
+        t(stage === "roughing" ? "opItem.deleteRoughingPass" : "opItem.deleteFinishingPass"),
+        ICON_DELETE,
+        () => onDeleteOp(op),
+      ),
     );
     top.appendChild(rowActions);
     row.appendChild(top);

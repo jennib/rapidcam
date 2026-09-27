@@ -1,22 +1,18 @@
 /**
  * Tool section: library load/save, tool type, diameter, feeds/speeds, conditional V-bit/drill fields.
  */
+
+import { CAM_TERMS } from "../../../../cam/camTerms";
+import { addTool, loadLibrary } from "../../../../cam/toolLibrary";
+import { DEFAULTS, TOOL_TYPE_LABELS, type ToolDef, type ToolType } from "../../../../cam/types";
+import { formatFeed, formatNativeLength, type Unit } from "../../../../core/units";
+import { t } from "../../../../i18n";
 import type { CADDocument } from "../../../../model/document";
 import { promptDialog } from "../../../modal";
-import {
-  type ToolDef,
-  type ToolType,
-  TOOL_TYPE_LABELS,
-  getToolTypeLabel,
-  DEFAULTS,
-} from "../../../../cam/types";
-import { loadLibrary, addTool } from "../../../../cam/toolLibrary";
+import { getToolTypeLabel } from "../../../modelLabels";
 import { toast } from "../../../toast";
-import type { ToolState, OpDialogEvents } from "../opDialogState";
-import { dSection, dField, paramRow } from "../dialogDom";
-import { CAM_TERMS } from "../../../../cam/camTerms";
-import { type Unit, formatFeed, formatNativeLength } from "../../../../core/units";
-import { t } from "../../../../i18n";
+import { dField, dSection, paramRow } from "../dialogDom";
+import type { OpDialogEvents, ToolState } from "../opDialogState";
 
 export function buildToolSection(
   doc: CADDocument,
@@ -58,8 +54,7 @@ export function buildToolSection(
   const updateUnitIndicator = () => {
     const u = toolUnit();
     unitBadge.textContent = u;
-    unitBadge.title =
-      u === "in" ? t("toolpath.toolUnitIn") : t("toolpath.toolUnitMm");
+    unitBadge.title = u === "in" ? t("toolpath.toolUnitIn") : t("toolpath.toolUnitMm");
     for (const fn of refreshLabelFns) fn();
   };
 
@@ -243,10 +238,7 @@ export function buildToolSection(
     // an error, so say it here while it is still a rename.
     const clashing = loadLibrary().filter((t) => t.id !== def.id && t.number === def.number);
     if (clashing.length > 0) {
-      toast(
-        t("toolpath.toolNumberClash", { n: def.number ?? "", other: clashing[0].name }),
-        4200,
-      );
+      toast(t("toolpath.toolNumberClash", { n: def.number ?? "", other: clashing[0].name }), 4200);
     }
     if (pickerOpen) refreshPicker();
   });

@@ -2,7 +2,6 @@
 
 import type { Unit } from "../core/units";
 import { dist, mid, type Vec2 } from "../core/vec2";
-import { t } from "../i18n";
 
 // --- origin types ------------------------------------------------------------
 
@@ -53,22 +52,6 @@ export const MACHINE_KINDS: readonly (readonly [MachineKind, string])[] = [
   ["laser", "Laser"],
   ["laser-rotary", "Laser — Rotary (cylinder)"],
 ] as const;
-
-export function getMachineKindLabel(kind: MachineKind): string {
-  const map: Record<MachineKind, string> = {
-    mill: "machineKinds.mill",
-    "mill-rotary": "machineKinds.millRotary",
-    laser: "machineKinds.laser",
-    "laser-rotary": "machineKinds.laserRotary",
-  };
-  const key = map[kind];
-  if (key) {
-    const res = t(key);
-    if (res && res !== key) return res;
-  }
-  const match = MACHINE_KINDS.find(([k]) => k === kind);
-  return match ? match[1] : kind;
-}
 
 export interface OriginDef {
   x: OriginX;
@@ -329,23 +312,23 @@ export function builtinContext(doc: CADDocument): StockContext {
   };
 }
 
-import type { CAMOperation, LaserRecipe, ToolDef } from "../cam/types";
 import type { ToolpathSegment } from "../cam/gcodePath";
+import type { CAMOperation, LaserRecipe, ToolDef } from "../cam/types";
 import { DEFAULT_LINE_SPACING, type TextAlign } from "../core/fontManager";
 import {
   ArcEntity,
   BezierEntity,
   type Bounds,
   CircleEntity,
-  EllipseEntity,
-  PolyBezierEntity,
   CORNER_TYPES,
   type CornerType,
+  EllipseEntity,
   Entity,
   type EntityId,
   type EntityType,
   LineEntity,
   PointEntity,
+  PolyBezierEntity,
   type PolygonParams,
   PolylineEntity,
   RasterImageEntity,
@@ -355,6 +338,7 @@ import {
 } from "./entities";
 
 import { ORIGIN_ENTITY_ID } from "./ids";
+
 export { ORIGIN_ENTITY_ID };
 
 /**
