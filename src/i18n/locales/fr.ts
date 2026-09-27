@@ -1429,7 +1429,7 @@ export const fr: TranslationDictionary = {
     "home": {
       "label": "Prendre les origines machine (POM)",
       "blurb": "Exécute le cycle de prise d'origine pour repérer la machine avant l'usinage. Nécessite des fins de course.",
-      "caution": "La prise d'origine déplace les axes à grande vitesse — vérifiez que l'outil ne percute aucun obstacle."
+      "caution": "La prise d'origine déplace la machine jusqu'à ses limites à grande vitesse — vérifiez que l'outil peut s'y rendre sans heurter la pièce ni une bride. Sur GRBL, c'est une commande de l'expéditeur plutôt que du G-code, et les expéditeurs ne la transmettent pas tous depuis un fichier."
     },
     "safe-z": {
       "label": "Dégager Z en hauteur de sécurité d'abord",

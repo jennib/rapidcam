@@ -1423,7 +1423,7 @@ export const en = {
     "home": {
       "label": "Home the machine first",
       "blurb": "Runs the homing cycle so the machine knows where it is before cutting. Requires homing switches.",
-      "caution": "Homing moves the machine to its limits at speed — make sure the tool can travel there without hitting the work or a clamp."
+      "caution": "Homing moves the machine to its limits at speed — make sure the tool can travel there without hitting the work or a clamp. On GRBL this is a sender command rather than G-code, and senders differ on whether they forward it from inside a file."
     },
     "safe-z": {
       "label": "Retract Z to a safe height first",

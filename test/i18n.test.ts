@@ -1225,3 +1225,18 @@ describe("headless code stays English", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("G-code block picker", () => {
+  it("the English dictionary says what the block catalogue says", async () => {
+    const { BLOCK_CATALOGUE } = await import("../src/cam/gcodeGlossary");
+    const dict = en.gcodeGlossary as Record<string, Record<string, string>>;
+    expect(BLOCK_CATALOGUE.length, "control").toBeGreaterThan(3);
+    for (const o of BLOCK_CATALOGUE) {
+      const d = dict[o.id];
+      expect(d, o.id).toBeTruthy();
+      expect(d.label, `${o.id}.label`).toBe(o.label);
+      expect(d.blurb, `${o.id}.blurb`).toBe(o.blurb);
+      if (o.caution) expect(d.caution, `${o.id}.caution`).toBe(o.caution);
+    }
+  });
+});
