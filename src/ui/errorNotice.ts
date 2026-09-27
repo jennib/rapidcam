@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /**
  * A non-blocking, persistent error notice — the replacement for native `alert()`.
  *
