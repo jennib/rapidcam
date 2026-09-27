@@ -50,7 +50,7 @@ export function showError(message: string): void {
   const close = document.createElement("button");
   close.type = "button";
   close.className = "error-notice-close";
-  close.setAttribute("aria-label", "Dismiss");
+  close.setAttribute("aria-label", t("common.dismiss"));
   close.textContent = "✕";
   close.addEventListener("click", dismissError);
   box.appendChild(close);
