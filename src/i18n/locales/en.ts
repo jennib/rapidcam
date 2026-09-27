@@ -237,6 +237,17 @@ export const en = {
     "close3d": "Close 3D Preview"
   },
   "cam": {
+    "flipAxisH": "flip left–right",
+    "flipAxisV": "flip near–far",
+    "flipPins": "⌀{d} pins",
+    "flipNoPins": "no pins",
+    "flipOn": "On · {reg}",
+    "flipTipOn": "Two-sided machining is on: {axis}, {reg}. ",
+    "flipNoBottom": "No toolpath is assigned to the bottom face yet, so only one program will be produced.",
+    "flipBottomCount": {
+      "one": "{count} toolpath cuts the bottom face.",
+      "other": "{count} toolpaths cut the bottom face."
+    },
     "title": "Toolpaths",
     "collapseTip": "Collapse/Expand",
     "addToolpath": "+ Add Toolpath",

@@ -239,6 +239,16 @@ export const zh: TranslationDictionary = {
     "close3d": "关闭 3D 预览"
   },
   "cam": {
+    "flipAxisH": "左右翻转",
+    "flipAxisV": "前后翻转",
+    "flipPins": "⌀{d} 定位销",
+    "flipNoPins": "无定位销",
+    "flipOn": "已开启 · {reg}",
+    "flipTipOn": "双面加工已开启：{axis}，{reg}。",
+    "flipNoBottom": "尚未有刀路分配到底面，因此只会生成一个程序。",
+    "flipBottomCount": {
+      "other": "{count} 个刀路加工底面。"
+    },
     "title": "刀路",
     "collapseTip": "折叠/展开",
     "addToolpath": "+ 添加刀路",

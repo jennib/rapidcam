@@ -243,6 +243,17 @@ export const fr: TranslationDictionary = {
     "close3d": "Fermer l'aperçu 3D"
   },
   "cam": {
+    "flipAxisH": "retournement gauche–droite",
+    "flipAxisV": "retournement avant–arrière",
+    "flipPins": "goupilles ⌀{d}",
+    "flipNoPins": "sans goupilles",
+    "flipOn": "Activé · {reg}",
+    "flipTipOn": "L'usinage double face est activé : {axis}, {reg}. ",
+    "flipNoBottom": "Aucune trajectoire n'est encore affectée à la face du dessous : un seul programme sera produit.",
+    "flipBottomCount": {
+      "one": "{count} trajectoire usine la face du dessous.",
+      "other": "{count} trajectoires usinent la face du dessous."
+    },
     "title": "Trajectoires",
     "collapseTip": "Réduire/Développer",
     "addToolpath": "+ Ajouter trajectoire",
