@@ -2599,5 +2599,117 @@ export const fr: TranslationDictionary = {
     "intersection": "intersection",
     "pointOnLine": "point sur la ligne",
     "nearest": "point le plus proche"
+  },
+  "lintFindings": {
+    "_toolpathNoun": { "one": "trajectoire", "other": "trajectoires" },
+    "_toolpathWillCut": { "one": "va couper", "other": "vont couper" },
+    "rapid-through-stock": {
+      "one": "{count} déplacement rapide traverse latéralement sous le dessus du brut (à la ligne {line}, Z{z}). L'outil labourerait la matière en vitesse rapide — un retrait à la hauteur de sécurité est manquant.",
+      "other": "{count} déplacements rapides traversent latéralement sous le dessus du brut (à la ligne {line}, Z{z}). L'outil labourerait la matière en vitesse rapide — un retrait à la hauteur de sécurité est manquant."
+    },
+    "out-of-bounds": {
+      "one": "{count} déplacement sort du brut ({xMin}…{xMax} × {yMin}…{yMax} mm ; à la ligne {line}, X{x} Y{y}). Vérifiez que la trajectoire tient dans la matière.",
+      "other": "{count} déplacements sortent du brut ({xMin}…{xMax} × {yMin}…{yMax} mm ; à la ligne {line}, X{x} Y{y}). Vérifiez que la trajectoire tient dans la matière."
+    },
+    "over-deep": "Les coupes atteignent {below}mm sous le dessous du brut (dans le martyr) — à la ligne {line}. Normal pour une coupe traversante sur une planche sacrificielle ; sinon réduisez la profondeur.",
+    "fast-plunge": {
+      "one": "{count} plongée descend à F{f} — à la vitesse de coupe ou au-delà (à la ligne {line}). Une descente aussi rapide en ligne droite charge la pointe de l'outil ; réduisez la vitesse de plongée ou ajoutez une entrée en rampe/hélice.",
+      "other": "{count} plongées descendent à F{f} — à la vitesse de coupe ou au-delà (à la ligne {line}). Une descente aussi rapide en ligne droite charge la pointe de l'outil ; réduisez la vitesse de plongée ou ajoutez une entrée en rampe/hélice."
+    },
+    "tool-number-collision": {
+      "one": "{count} numéro d'outil est utilisé par plusieurs fraises différentes ({clashes}). Le programme ne marque une pause que lorsque le NUMÉRO d'outil change, donc il passera directement d'une fraise à l'autre sans s'arrêter pour l'échange. Donnez à chaque fraise son propre numéro.",
+      "other": "{count} numéros d'outil sont utilisés par plusieurs fraises différentes ({clashes}). Le programme ne marque une pause que lorsque le NUMÉRO d'outil change, donc il passera directement d'une fraise à l'autre sans s'arrêter pour l'échange. Donnez à chaque fraise son propre numéro."
+    },
+    "missing-tool-change": "Le travail nécessite un changement d'outil manuel (ligne {line}) mais aucune pause active n'est présente — la machine ne s'arrêtera pas pour l'échange. Décommentez le M0, ou votre logiciel d'envoi doit marquer une pause dessus.",
+    "fixture-collision-both": "La trajectoire traverse le maintien de la pièce : {cuts} déplacements de coupe et {rapids} rapides passent sous le sommet d'un montage/serre-joint (à la ligne {line}). Un déplacement de coupe ne peut pas être relevé — il doit couper à cet endroit. Déplacez le serre-joint hors de la trajectoire, ou coupez cette zone dans une autre mise en position.",
+    "fixture-collision-cuts": "La trajectoire traverse le maintien de la pièce : {cuts} déplacements de coupe passent sous le sommet d'un montage/serre-joint (à la ligne {line}). Un déplacement de coupe ne peut pas être relevé — il doit couper à cet endroit. Déplacez le serre-joint hors de la trajectoire, ou coupez cette zone dans une autre mise en position.",
+    "fixture-collision-rapids-unknown": "La trajectoire traverse le maintien de la pièce : {rapids} rapides passent sous le sommet d'un montage/serre-joint (à la ligne {line}). Un de ces serre-joints n'a pas de hauteur définie, donc impossible de savoir ce qui le dégagerait. Définissez une hauteur sur le calque de maintien.",
+    "fixture-collision-rapids-known": "La trajectoire traverse le maintien de la pièce : {rapids} rapides passent sous le sommet d'un montage/serre-joint (à la ligne {line}). Les dégager nécessite Z ≥ {needZ}mm. Relevez la hauteur de sécurité au moins à cette valeur, ou déplacez le serre-joint hors du trajet. Ce chiffre concerne la POINTE de l'outil — le porte-outil n'est pas modélisé, donc une pince large, ou un serre-joint plus haut que le dégagement de l'outil, peut quand même toucher.",
+    "exceeds-machine-travel": "Ce travail nécessite {spans}. Il ne peut pas s'exécuter sur cette machine quel que soit le point zéro choisi. Réduisez la pièce, découpez le travail (Tuiles), ou corrigez la taille du plateau dans les paramètres machine.",
+    "empty-toolpath": {
+      "one": "{count} trajectoire ({names}) n'a aucune géométrie et ne coupera rien — la forme à laquelle elle était liée a peut-être été supprimée. Réattribuez une géométrie ou supprimez la trajectoire.",
+      "other": "{count} trajectoires ({names}) n'ont aucune géométrie et ne couperont rien — la forme à laquelle elles étaient liées a peut-être été supprimée. Réattribuez une géométrie ou supprimez la trajectoire."
+    },
+    "spoilboard-mixed-program": {
+      "one": "Une passe de surfaçage du martyr (« {name} ») se trouve dans le même programme que {count} autre trajectoire. Le surfaçage a son zéro sur le martyr, machine vide ; les autres trajectoires ont leur zéro sur la pièce. Un seul zéro Z ne peut pas convenir aux deux — générez la passe de surfaçage séparément.",
+      "other": "Une passe de surfaçage du martyr (« {name} ») se trouve dans le même programme que {count} autres trajectoires. Le surfaçage a son zéro sur le martyr, machine vide ; les autres trajectoires ont leur zéro sur la pièce. Un seul zéro Z ne peut pas convenir aux deux — générez la passe de surfaçage séparément."
+    },
+    "rest-tool-mismatch": {
+      "one": "{count} trajectoire de reprise ({names}) désigne un outil d'ébauche qu'aucune trajectoire de ce travail n'utilise. Si l'ébauche a changé d'outil, cette passe dégage les angles laissés par une fraise qui ne coupe plus — vérifiez le diamètre.",
+      "other": "{count} trajectoires de reprise ({names}) désignent un outil d'ébauche qu'aucune trajectoire de ce travail n'utilise. Si l'ébauche a changé d'outil, ces passes dégagent les angles laissés par une fraise qui ne coupe plus — vérifiez le diamètre."
+    },
+    "inlay-through-stock": "Marqueterie {name} : la planche PLOT (planche B) est dégagée à la profondeur de poche + surépaisseur de sciage = {through}mm, ce qui dépasse le brut de {stock}mm de ce fichier — la planche B est traversée. Les deux planches sont des pièces distinctes et le fichier n'en décrit qu'une, donc utilisez une planche B plus épaisse, ou réduisez la surépaisseur de sciage.",
+    "relief-through-stock": "{name} : le relief fait {depth}mm de profondeur mais le brut ne fait que {stock}mm — les parties les plus profondes traversent la pièce et atteignent le martyr. Utilisez un brut plus épais, ou réduisez la profondeur de gravure pour réduire le modèle.",
+    "tab-width-under-tool": "« {name} » : les attaches sont activées, mais une attache de {tabWidth}mm coupée avec un outil ⌀{diameter}mm ne laisse rien debout — la fraise retire la moitié de son diamètre à chaque extrémité, donc l'attache doit être PLUS LARGE que l'outil. Rien ne maintiendra la pièce à la dernière passe. Utilisez au moins {minTabWidth}mm pour une attache de {standingTab}mm.",
+    "tabs-on-shallow-cut": "« {name} » : les attaches sont activées, mais la coupe n'atteint que {depth}mm dans un brut de {stock}mm, donc la pièce n'est jamais détachée et les attaches ne retiennent rien. Réglez la profondeur à au moins {stock}mm pour traverser, ou désactivez les attaches si cette passe est censée être peu profonde.",
+    "relief-pass-mismatch": "Les passes de relief sur la même image ne décrivent pas la même surface : {problems}. Chaque passe dérive son champ de l'image et de sa PROPRE profondeur, donc un décalage signifie que la surépaisseur laissée n'est pas celle attendue par l'outil suivant — il rencontre une paroi de matière inégale, potentiellement pleine profondeur. Une passe de reprise est encore plus affectée : elle déduit ce que l'outil précédent a laissé en comparant les deux, donc un décalage lui donne simplement la mauvaise réponse. Faites correspondre les réglages de chaque trajectoire partageant l'image.",
+    "relief-stepover-gap": {
+      "one": "{count} trajectoire de relief ({names}) espace les lignes de balayage plus large que la fraise, donc les passes voisines ne se touchent jamais — le relief présente des crêtes de matière non coupée à pleine hauteur entre elles. Réglez le pas latéral à partir d'une hauteur de crête cible, ou à {fraction}% du diamètre de la fraise.",
+      "other": "{count} trajectoires de relief ({names}) espacent les lignes de balayage plus large que la fraise, donc les passes voisines ne se touchent jamais — le relief présente des crêtes de matière non coupée à pleine hauteur entre elles. Réglez le pas latéral à partir d'une hauteur de crête cible, ou à {fraction}% du diamètre de la fraise."
+    },
+    "relief-engagement": "{problems} — la fraise ne peut couper que sa propre profondeur en rayon. Réduisez la profondeur de passe de finition, ou ajoutez une passe de reprise avec un outil d'ébauche plus petit pour dégager la matière que l'ébauche n'a pas pu atteindre.",
+    "hidden-geometry": {
+      "one": "{count} objet masqué est assigné à la {toolpathWord} {names} et n'a PAS été coupé — la géométrie masquée est exclue du programme. Affichez-le dans l'arborescence de conception pour le couper, ou retirez-le de la trajectoire pour faire disparaître cet avertissement.",
+      "other": "{count} objets masqués sont assignés aux {toolpathWord} {names} et n'ont PAS été coupés — la géométrie masquée est exclue du programme. Affichez-les dans l'arborescence de conception pour les couper, ou retirez-les de la trajectoire pour faire disparaître cet avertissement."
+    },
+    "machined-fixture": {
+      "one": "{names} {toolpathWillCut} {count} forme de maintien — l'outil est envoyé dans un serre-joint. Retirez-la de la trajectoire, ou déplacez-la hors du calque de maintien si elle fait vraiment partie du travail.",
+      "other": "{names} {toolpathWillCut} {count} formes de maintien — l'outil est envoyé dans un serre-joint. Retirez-les de la trajectoire, ou déplacez-les hors du calque de maintien si elles font vraiment partie du travail."
+    },
+    "start-depth-unsupported-laser": "« {name} » a une profondeur de départ de {depth}, mais un laser n'a pas d'axe Z — elle est ignorée et la coupe commence en surface. Videz le champ, ou changez le type de trajectoire.",
+    "start-depth-unsupported-relief": "« {name} » a une profondeur de départ de {depth}, mais un relief 3D lit sa profondeur comme une plage de hauteur, pas comme un plancher — elle est ignorée et la coupe commence en surface. Videz le champ, ou changez le type de trajectoire.",
+    "start-depth-unsupported-optype": "« {name} » a une profondeur de départ de {depth}, mais une trajectoire de type {opType} ne l'utilise pas — elle est ignorée et la coupe commence en surface. Videz le champ, ou changez le type de trajectoire.",
+    "start-depth-past-depth": "« {name} » commence à {start} et se termine à {depth}, donc il n'y a rien à couper entre les deux. La profondeur de départ doit être moins profonde que la profondeur finale ; les deux sont mesurées depuis le dessus du brut.",
+    "start-depth-solid-below": "« {name} » commence à {start} de profondeur, mais le brut en dessous est encore plein en dessous de {floor} — l'outil plonge cette distance dans une matière non dégagée à sa vitesse de plongée. Ajoutez l'opération qui la dégage d'abord, ou commencez la coupe en surface.",
+    "start-depth-solid-surface": "« {name} » commence à {start} de profondeur, mais le brut en dessous est encore plein depuis la surface — l'outil plonge cette distance dans une matière non dégagée à sa vitesse de plongée. Ajoutez l'opération qui la dégage d'abord, ou commencez la coupe en surface.",
+    "air-cut-whole-named": "« {name} » ne coupe rien : elle va de {start} à {depth}, mais {by} a déjà dégagé cette zone jusqu'à {floor}. L'outil traverse de l'air vide pendant toute l'opération. Réglez sa profondeur de départ à {floor} pour entrer dans ce plancher.",
+    "air-cut-whole-unnamed": "« {name} » ne coupe rien : elle va de {start} à {depth}, mais une opération précédente a déjà dégagé cette zone jusqu'à {floor}. L'outil traverse de l'air vide pendant toute l'opération. Réglez sa profondeur de départ à {floor} pour entrer dans ce plancher.",
+    "air-cut-partial-named": "« {name} » commence à {start}, mais {by} a déjà dégagé cette zone jusqu'à {floor} — ses premiers {wasted} coupent de l'air. Réglez sa profondeur de départ à {floor}.",
+    "air-cut-partial-unnamed": "« {name} » commence à {start}, mais une opération précédente a déjà dégagé cette zone jusqu'à {floor} — ses premiers {wasted} coupent de l'air. Réglez sa profondeur de départ à {floor}.",
+    "profile-collision": "{problems}. Un contournage extérieur coupe À CÔTÉ de la pièce, donc il enlève de la matière sur tout un diamètre d'outil au-delà de la ligne dessinée — la géométrie voisine est usinée alors que le programme se génère proprement et que l'aperçu semble correct. Espacez la géométrie selon le dégagement indiqué ci-dessus, coupez les pièces dans des mises en position séparées, ou contournez avec un outil plus petit.",
+    "pocket-needs-flat-tool": {
+      "one": "{count} trajectoire de dégagement de zone ({names}) est chargée avec un outil qui n'a pas un fond plat. Les lignes sont espacées pour le diamètre plein ci-dessus, mais une fraise en V ou hémisphérique n'a cette largeur qu'à son point le plus large — les passes moins profondes ne se chevaucheront pas, laissant des crêtes sur le fond. Utilisez une fraise droite, ou réglez le diamètre à la largeur réellement coupée à cette profondeur.",
+      "other": "{count} trajectoires de dégagement de zone ({names}) sont chargées avec un outil qui n'a pas un fond plat. Les lignes sont espacées pour le diamètre plein ci-dessus, mais une fraise en V ou hémisphérique n'a cette largeur qu'à son point le plus large — les passes moins profondes ne se chevaucheront pas, laissant des crêtes sur le fond. Utilisez une fraise droite, ou réglez le diamètre à la largeur réellement coupée à cette profondeur."
+    },
+    "cut-free-before-finish-tabbed": "« {later} » s'exécute après que « {freeing} » a détouré cette pièce, donc elle usine une pièce maintenue seulement par ses attaches — elle peut fléchir, vibrer, ou casser une attache. Détourer le contour est la dernière étape — déplacez cette opération après celles qui travaillent à l'intérieur.",
+    "cut-free-before-finish-free": "« {later} » s'exécute après que « {freeing} » a déjà détouré cette pièce, donc elle usine une pièce que rien ne retient : elle peut tourner, se soulever, ou tomber à travers la table. Détourer le contour est la dernière étape — déplacez cette opération après celles qui travaillent à l'intérieur.",
+    "corner-tighter-than-tool-inverted": {
+      "one": "« {name} » : une forme a un angle rentrant de R{smallest} mm, qu'un outil ⌀{diameter} mm ne peut pas couper — il laissera R{toolR} mm à cet endroit et la pièce aura la mauvaise forme. Utilisez un outil de ⌀{maxTool} mm ou moins, ou ouvrez l'angle.",
+      "other": "« {name} » : {count} formes ont des angles rentrants de R{smallest} mm, qu'un outil ⌀{diameter} mm ne peut pas couper — il laissera R{toolR} mm à cet endroit et la pièce aura la mauvaise forme. Utilisez un outil de ⌀{maxTool} mm ou moins, ou ouvrez l'angle."
+    },
+    "corner-tighter-than-tool-round": {
+      "one": "« {name} » : une forme a un angle de R{smallest} mm, qu'un outil ⌀{diameter} mm ne peut pas couper — il laissera R{toolR} mm à cet endroit et la pièce aura la mauvaise forme. Utilisez un outil de ⌀{maxTool} mm ou moins, ou ouvrez l'angle.",
+      "other": "« {name} » : {count} formes ont des angles de R{smallest} mm, qu'un outil ⌀{diameter} mm ne peut pas couper — il laissera R{toolR} mm à cet endroit et la pièce aura la mauvaise forme. Utilisez un outil de ⌀{maxTool} mm ou moins, ou ouvrez l'angle."
+    },
+    "unreachable-features-dead": "« {name} » : aucune partie de sa géométrie n'est atteignable par l'outil ⌀{diameter} mm — la trajectoire sera vide.",
+    "unreachable-features-hairline": {
+      "one": "« {name} » : {count} zone est un ajustement « au fil du rasoir » — l'outil rentre techniquement, mais le jeu est trop serré pour un mouvement de dégagement. Utilisez un foret, un outil plus petit, ou élargissez la zone.",
+      "other": "« {name} » : {count} zones sont des ajustements « au fil du rasoir » — l'outil rentre techniquement, mais le jeu est trop serré pour un mouvement de dégagement. Utilisez un foret, un outil plus petit, ou élargissez les zones."
+    },
+    "unreachable-features-narrow": {
+      "one": "« {name} » : {count} zone (≈{area} mm² au total) est plus étroite que l'outil ⌀{diameter} mm ne peut atteindre et restera non coupée{extra} — utilisez un outil plus petit ou élargissez les zones.",
+      "other": "« {name} » : {count} zones (≈{area} mm² au total) sont plus étroites que l'outil ⌀{diameter} mm ne peut atteindre et resteront non coupées{extra} — utilisez un outil plus petit ou élargissez les zones."
+    },
+    "unreachable-features-fallback": "« {name} » : la trajectoire a des problèmes d'atteignabilité{extra} — utilisez un outil plus petit ou élargissez les zones.",
+    "laser-zero-feed": "La trajectoire « {name} » a une vitesse d'avance nulle ou négative ({feedrate} mm/min).",
+    "laser-zero-power": "La trajectoire « {name} » a une puissance laser de 0 % réglée.",
+    "laser-empty-op": "La trajectoire « {name} » ne contient aucune géométrie usinable.",
+    "laser-bed-overtravel": "La trajectoire « {name} » dépasse le plateau machine configuré ({width}×{height} mm).",
+    "_items": {
+      "relief-pass-mismatch-rough-rough-depth": "« {a} » ébauche à {ad}mm mais « {b} » ébauche la même image à {bd}mm",
+      "relief-pass-mismatch-rough-rough-invert": "« {a} » et « {b} » ne s'accordent pas sur Inverser, donc l'une ébauche l'image et l'autre son négatif",
+      "relief-pass-mismatch-rough-finish-depth": "« {rough} » ébauche à {rd}mm mais « {finish} » finit à {fd}mm",
+      "relief-pass-mismatch-rough-finish-invert": "« {rough} » et « {finish} » ne s'accordent pas sur Inverser, donc l'une grave l'image et l'autre son négatif",
+      "relief-engagement-item": "« {name} » engage jusqu'à {bite}mm en profondeur axiale avec un {toolType} ⌀{diameter}mm",
+      "profile-collision-item": "« {name} » (⌀{diameter}mm, {side}) balaie à travers {names}, ce qui nécessite {reach}mm de dégagement depuis ce contour et n'en a que {gap}mm",
+      "unreachable-dead-count": {
+        "one": "{count} limite totalement inatteignable",
+        "other": "{count} limites totalement inatteignables"
+      },
+      "unreachable-hairline-count": {
+        "one": "{count} ajustement au fil du rasoir",
+        "other": "{count} ajustements au fil du rasoir"
+      }
+    }
   }
 };

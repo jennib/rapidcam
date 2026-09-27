@@ -50,6 +50,7 @@ import { stockFootprint } from "../../model/document";
 import { TextEntity } from "../../model/entities";
 import { busyOff, busyOn, nextPaint } from "../busy";
 import { openExportPreview } from "../exportPreviewDialog";
+import { lintMessage } from "../lintMessages";
 import { choiceDialog, confirmDialog } from "../modal";
 import { type SendTarget, showSenderDialog } from "../senderDialog";
 import { showSerialControlDialog } from "../serialControlDialog";
@@ -139,7 +140,7 @@ export class CamExportService {
       tPlural("preflight.issuesFound", findings.length),
       "",
       ...findings.flatMap((f) => [
-        `${f.severity === "error" ? t("preflight.error") : t("preflight.warning")} · ${f.message}`,
+        `${f.severity === "error" ? t("preflight.error") : t("preflight.warning")} · ${lintMessage(f)}`,
         "",
       ]),
       t("preflight.exportAnywayQuestion"),

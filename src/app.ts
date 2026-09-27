@@ -102,6 +102,7 @@ import { localizedOpenFileText } from "./ui/fileText";
 import { openGeneratorDialog } from "./ui/generatorDialog";
 import { showHelpDialog } from "./ui/helpDialog";
 import { LayersBar } from "./ui/layersBar";
+import { lintMessage } from "./ui/lintMessages";
 import { closeAllModals, confirmDialog, isModalOpen } from "./ui/modal";
 import { constraintLabel } from "./ui/modelLabels";
 import { showMachineSettingsDialog } from "./ui/postSettingsDialog";
@@ -848,7 +849,7 @@ export class App {
       line.style.marginTop = "3px";
       const why = checkOpMachinability(this.doc, op)[0];
       line.textContent = why
-        ? `${op.name} — ${why.message.replace(/^"[^"]*":\s*/, "")}`
+        ? `${op.name} — ${lintMessage(why).replace(/^"[^"]*":\s*/, "")}`
         : t("preview3d.nothingToCut", { name: op.name });
       el.appendChild(line);
     }

@@ -54,8 +54,45 @@ export interface LintFinding {
   /** Stable machine-readable slug (for analytics / tests). */
   code: string;
   severity: LintSeverity;
-  /** Complete, human-readable sentence — shown as-is in the pre-flight dialog. */
+  /**
+   * Complete, human-readable sentence — shown as-is in the pre-flight dialog,
+   * and always what the CLI, MCP server and G-code worker print: this module is
+   * headless (`test/i18n.test.ts`'s "headless code stays English" pins it), so
+   * it cannot look up a translation itself. `src/ui/lintMessages.ts` is where a
+   * GUI surface re-renders this finding in the reader's language, from `params`
+   * (and `i18nKey`) below — falling back to this string when it can't.
+   */
   message: string;
+  /**
+   * Values to fill the localized template named by `i18nKey` (or `code`, when
+   * `i18nKey` is absent). A `count` entry also selects the template's plural
+   * form. Absent entirely on findings the localizer doesn't cover yet — it then
+   * falls back to `message` silently, the same as a missing dictionary key.
+   */
+  params?: Record<string, string | number>;
+  /**
+   * Overrides `code` as the localization lookup key, for a code whose English
+   * is not one sentence but several — built from an if/else in the check, not a
+   * count — so each shape needs its own template. Absent means "use `code`".
+   */
+  i18nKey?: string;
+  /**
+   * A finding whose English aggregates a variable-length list of independent
+   * sub-problems (e.g. relief-pass-mismatch's per-pair mismatches) rather than
+   * a fixed sentence — so no single template could name them. Each item is
+   * localized on its own, from `lintFindings._items.<key>`, and the results
+   * are joined with "; " into the main template's `{problems}` placeholder.
+   * `message` still carries the whole pre-joined English for the headless path.
+   */
+  items?: { key: string; params?: Record<string, string | number>; count?: number }[];
+  /**
+   * Same idea as {@link items}, for a finding whose English wraps the list in
+   * an optional parenthetical — `… uncut (2 boundaries entirely unreachable)`
+   * — rather than folding it into the sentence itself. Localized, comma-joined
+   * and wrapped as " (…)" (or "" when empty) into the main template's `{extra}`
+   * placeholder.
+   */
+  extraItems?: { key: string; params?: Record<string, string | number>; count?: number }[];
   /** 1-based source line of the first offending move, when applicable. */
   line?: number;
   /** Geometry involved in the finding, for canvas highlight while the
@@ -95,8 +132,15 @@ export interface LintContext {
   doc?: CADDocument;
 }
 
-/** 10µm — comfortably above the generator's 3-decimal rounding, well below any real hazard. */
-const EPS = 0.01;
+/**
+ * 10µm — comfortably above the generator's 3-decimal rounding, well below any
+ * real hazard. Exported: {@link ../ui/camBar/dialog/sections/cutSection}'s
+ * "pocket floor" affordance runs the same "is there really a floor here" test
+ * this file's `checkAirCut` does, and needs the same tolerance for the same
+ * reason — the rasterized height field's untouched-stock sentinel round-trips
+ * through a `Float32Array`, so it does not always subtract back to an exact 0.
+ */
+export const EPS = 0.01;
 
 /** How far past the stock bottom a cut may reach before it's worth a warning. A
  *  deliberate through-cut kisses the spoilboard by a fraction of a mm; only a
@@ -301,6 +345,7 @@ function checkRapidThroughStock(moves: Move[], ctx: LintContext): LintFinding | 
       `${count} rapid move${count > 1 ? "s" : ""} travel sideways below the stock top ` +
       `(first at line ${first.line}, Z${r(Math.min(first.pz, first.z))}). The tool would ` +
       `plough through material at rapid speed — a retract to safe Z is missing.`,
+    params: { count, line: first.line, z: r(Math.min(first.pz, first.z)) },
   };
 }
 
@@ -336,6 +381,16 @@ function checkOutOfBounds(moves: Move[], ctx: LintContext): LintFinding | null {
       `${count} move${count > 1 ? "s" : ""} travel outside the stock ` +
       `(${r(xMin)}…${r(xMax)} × ${r(yMin)}…${r(yMax)} mm; first at line ${first.line}, ` +
       `X${r(first.x)} Y${r(first.y)}). Check the toolpath fits the material.`,
+    params: {
+      count,
+      xMin: r(xMin),
+      xMax: r(xMax),
+      yMin: r(yMin),
+      yMax: r(yMax),
+      line: first.line,
+      x: r(first.x),
+      y: r(first.y),
+    },
   };
 }
 
@@ -361,6 +416,7 @@ function checkOverDeep(moves: Move[], ctx: LintContext): LintFinding | null {
       `Cuts reach ${r(below)}mm below the stock bottom (into the spoilboard) — ` +
       `first at line ${first.line}. Fine for a through-cut on a sacrificial board; ` +
       `otherwise reduce the depth.`,
+    params: { below: r(below), line: first.line },
   };
 }
 
@@ -396,6 +452,7 @@ function checkFastPlunge(moves: Move[]): LintFinding | null {
       `${count} plunge${count > 1 ? "s" : ""} descend at F${r(first.f)} — at or above the ` +
       `cutting feed (first at line ${first.line}). Plunging straight down this fast loads ` +
       `the tool tip; lower the plunge rate or add a ramp/helix entry.`,
+    params: { count, f: r(first.f), line: first.line },
   };
 }
 
@@ -495,8 +552,10 @@ function checkToolNumberCollision(doc: CADDocument): LintFinding | null {
     if (ops.length < 2) continue;
     const distinct = distinctCutters(ops, doc);
     if (distinct.length < 2) continue;
+    // Joined with "/", not "and": the connector would otherwise be the one
+    // English word baked into an i18n param — see src/ui/lintMessages.ts.
     const describe = (o: CAMOperation) => `"${o.name}" (⌀${o.diameter}mm ${o.toolType})`;
-    clashes.push(`T${num}: ${distinct.map(describe).join(" and ")}`);
+    clashes.push(`T${num}: ${distinct.map(describe).join(" / ")}`);
     for (const o of ops) for (const id of o.entityIds) ids.add(id);
   }
   if (clashes.length === 0) return null;
@@ -509,6 +568,7 @@ function checkToolNumberCollision(doc: CADDocument): LintFinding | null {
       `cutter (${clashes.join("; ")}). The program only pauses where the tool NUMBER changes, so ` +
       `it will run straight from one cutter into the next without stopping for the swap. ` +
       `Give each cutter its own number.`,
+    params: { count: clashes.length, clashes: clashes.join("; ") },
     entityIds: [...ids],
   };
 }
@@ -531,6 +591,7 @@ function checkMissingToolChange(gcode: string): LintFinding | null {
     message:
       `The job needs a manual tool change (line ${manualMarker}) but has no active pause — ` +
       `the machine won't stop for the swap. Uncomment the M0, or your sender must pause on it.`,
+    params: { line: manualMarker },
   };
 }
 
@@ -652,13 +713,29 @@ function checkFixtures(moves: Move[], ctx: LintContext): LintFinding | null {
         : `Clearing them needs Z ≥ ${r(needZ)}mm. Raise safe Z to at least that, or move the clamp off the travel path. ` +
           `That figure is for the tool TIP — the holder is not modelled, so a wide collet, or a clamp taller than the tool's stickout, can still touch.`;
 
+  // The English above reads as one sentence, but it is built from two
+  // independent branches (what travelled, and what to do about it) that don't
+  // share a single count — so the localizer needs to know which combination
+  // fired rather than re-deriving it from params. Cuts and mixed share their
+  // advice (a cutting move can't be lifted clear either way).
+  const i18nKey =
+    cuts > 0
+      ? rapids > 0
+        ? "fixture-collision-both"
+        : "fixture-collision-cuts"
+      : unknownHeight
+        ? "fixture-collision-rapids-unknown"
+        : "fixture-collision-rapids-known";
+
   return {
     code: "fixture-collision",
+    i18nKey,
     severity: "error",
     line: first,
     message:
       `The toolpath crosses the workholding: ${what} pass over a fixture/clamp below its top ` +
       `(first at line ${first}). ${advice}`,
+    params: { cuts, rapids, line: first ?? 0, needZ: r(needZ) },
   };
 }
 
@@ -707,6 +784,9 @@ function checkBedTravel(moves: Move[], ctx: LintContext): LintFinding | null {
     message:
       `This job needs ${parts.join(" and ")}. It cannot run on this machine wherever you zero it. ` +
       `Shrink the part, split the job (Tile), or correct the bed size in Machine Settings.`,
+    // "; " not " and ": kept language-neutral so the join needs no translation
+    // of its own — see the matching note on tool-number-collision above.
+    params: { spans: parts.join("; ") },
   };
 }
 
@@ -737,6 +817,7 @@ function checkEmptyOps(doc: CADDocument): LintFinding | null {
       `${empty.length} toolpath${empty.length > 1 ? "s" : ""} (${names}) ` +
       `${empty.length > 1 ? "have" : "has"} no geometry and will cut nothing — the shape ` +
       `it was bound to may have been deleted. Reassign geometry or remove the toolpath.`,
+    params: { count: empty.length, names },
   };
 }
 
@@ -762,6 +843,7 @@ function checkSpoilboardMixed(doc: CADDocument): LintFinding | null {
       `${others} other toolpath${others > 1 ? "s" : ""}. Surfacing is zeroed on the spoilboard ` +
       `with the machine empty; the rest are zeroed on the workpiece. One Z zero cannot be right ` +
       `for both — post the surfacing pass on its own.`,
+    params: { name: bedFacing[0].name, count: others },
   };
 }
 
@@ -793,6 +875,7 @@ function checkRestToolMismatch(doc: CADDocument): LintFinding | null {
       `name${stale.length > 1 ? "" : "s"} a roughing tool that no toolpath in this job uses. ` +
       `If the roughing pass changed tool, this one is clearing the corners of a cutter that ` +
       `isn't cutting — check the diameter.`,
+    params: { count: stale.length, names },
     entityIds: stale.flatMap((o) => o.entityIds),
   };
 }
@@ -858,6 +941,7 @@ function checkInlayFit(doc: CADDocument): LintFinding[] {
         doc.stockThickness +
         "mm stock — board B is cut through. The two boards are separate pieces and the file " +
         "only describes one, so use a thicker board B, or reduce the saw allowance.",
+      params: { name: op.name, through: r(through), stock: r(doc.stockThickness) },
     });
   }
   return findings;
@@ -897,6 +981,7 @@ function checkReliefThroughStock(doc: CADDocument): LintFinding[] {
         doc.stockThickness +
         "mm — the deepest parts cut through the blank and into the spoilboard. " +
         "Use thicker stock, or reduce the carve depth to scale the model down.",
+      params: { name: op.name, depth: r(depth), stock: r(doc.stockThickness) },
       entityIds: op.entityIds,
     });
   }
@@ -934,6 +1019,13 @@ function checkTabWidth(doc: CADDocument): LintFinding[] {
         `tool leaves nothing standing — the cutter takes half its diameter off each end, so ` +
         `the tab has to be WIDER than the tool. Nothing will hold the part on the last pass. ` +
         `Use at least ${tabWidthFor(diameter)}mm for a ${DEFAULT_STANDING_TAB}mm tab.`,
+      params: {
+        name: op.name,
+        tabWidth: op.tabs.width,
+        diameter,
+        minTabWidth: tabWidthFor(diameter),
+        standingTab: DEFAULT_STANDING_TAB,
+      },
       entityIds: op.entityIds,
     });
   }
@@ -978,6 +1070,7 @@ function checkTabsOnShallowCut(doc: CADDocument): LintFinding[] {
         `${stock.thickness}mm stock, so the part is never cut free and the tabs hold nothing. ` +
         `Set the depth to at least ${stock.thickness}mm to cut through, or turn the tabs off ` +
         `if this pass is meant to be shallow.`,
+      params: { name: op.name, depth: r(Math.abs(op.depth)), stock: r(stock.thickness) },
       entityIds: op.entityIds,
     });
   }
@@ -988,6 +1081,9 @@ function checkReliefPassMismatch(doc: CADDocument): LintFinding | null {
   const roughs = doc.operations.filter((o) => o.type === "relief-rough");
   const finishes = doc.operations.filter((o) => o.type === "engrave");
   const problems: string[] = [];
+  // Kept in lockstep with `problems` (same push order) so each English clause
+  // has a matching localizable template + params — see LintFinding.items.
+  const items: NonNullable<LintFinding["items"]> = [];
   const ids = new Set<string>();
 
   // Rough against rough, each unordered pair once.
@@ -998,16 +1094,23 @@ function checkReliefPassMismatch(doc: CADDocument): LintFinding | null {
       const shared = sharedReliefImageIds(a, b, doc);
       if (shared.length === 0) continue;
       const before = problems.length;
-      if (Math.abs(Math.abs(a.depth) - Math.abs(b.depth)) > EPS)
+      if (Math.abs(Math.abs(a.depth) - Math.abs(b.depth)) > EPS) {
         problems.push(
           `"${a.name}" roughs to ${Math.abs(a.depth)}mm but "${b.name}" roughs the same ` +
             `image to ${Math.abs(b.depth)}mm`,
         );
-      if ((a.rasterInvert ?? false) !== (b.rasterInvert ?? false))
+        items.push({
+          key: "relief-pass-mismatch-rough-rough-depth",
+          params: { a: a.name, b: b.name, ad: r(Math.abs(a.depth)), bd: r(Math.abs(b.depth)) },
+        });
+      }
+      if ((a.rasterInvert ?? false) !== (b.rasterInvert ?? false)) {
         problems.push(
           `"${a.name}" and "${b.name}" disagree about Invert, so they rough the image ` +
             `and its negative`,
         );
+        items.push({ key: "relief-pass-mismatch-rough-rough-invert", params: { a: a.name, b: b.name } });
+      }
       if (problems.length > before) for (const id of shared) ids.add(id);
     }
 
@@ -1021,13 +1124,23 @@ function checkReliefPassMismatch(doc: CADDocument): LintFinding | null {
       const before = problems.length;
       const rd = Math.abs(rough.depth);
       const fd = Math.abs(finish.depth);
-      if (Math.abs(rd - fd) > EPS)
+      if (Math.abs(rd - fd) > EPS) {
         problems.push(`"${rough.name}" roughs to ${rd}mm but "${finish.name}" finishes at ${fd}mm`);
-      if ((rough.rasterInvert ?? false) !== (finish.rasterInvert ?? false))
+        items.push({
+          key: "relief-pass-mismatch-rough-finish-depth",
+          params: { rough: rough.name, finish: finish.name, rd: r(rd), fd: r(fd) },
+        });
+      }
+      if ((rough.rasterInvert ?? false) !== (finish.rasterInvert ?? false)) {
         problems.push(
           `"${rough.name}" and "${finish.name}" disagree about Invert, so they carve ` +
             `the image and its negative`,
         );
+        items.push({
+          key: "relief-pass-mismatch-rough-finish-invert",
+          params: { rough: rough.name, finish: finish.name },
+        });
+      }
       // `> before`, not `> 0`: once any pair had a problem, `> 0` attributed the
       // finding to every subsequent well-matched pair's geometry too, so the
       // pre-flight dialog highlighted entities that were not at fault.
@@ -1046,6 +1159,7 @@ function checkReliefPassMismatch(doc: CADDocument): LintFinding | null {
       `possibly full-depth wall of material instead. A rest pass is worse off still: it works ` +
       `out what the earlier tool left by comparing the two, so a mismatch simply gives it the ` +
       `wrong answer. Match the settings on every toolpath sharing the image.`,
+    items,
     entityIds: [...ids],
   };
 }
@@ -1083,6 +1197,7 @@ function checkReliefStepoverGap(doc: CADDocument): LintFinding | null {
       `passes never touch — the carve comes out as ridges of uncut stock at full height ` +
       `between them. Set the stepover from a target cusp height, or to ` +
       `${FINISH_STEPOVER_FRACTION * 100}% of the bit diameter.`,
+    params: { count: bad.length, names, fraction: FINISH_STEPOVER_FRACTION * 100 },
     entityIds: bad.flatMap((o) => o.entityIds),
   };
 }
@@ -1099,6 +1214,7 @@ function checkReliefStepoverGap(doc: CADDocument): LintFinding | null {
  */
 function checkReliefEngagement(doc: CADDocument): LintFinding | null {
   const problems: string[] = [];
+  const items: NonNullable<LintFinding["items"]> = [];
   const ids = new Set<string>();
   for (const op of doc.operations) {
     // The threshold is a ball-nose's cutting depth (its radius). A V-bit cuts by
@@ -1117,6 +1233,10 @@ function checkReliefEngagement(doc: CADDocument): LintFinding | null {
     problems.push(
       `"${op.name}" takes up to ${bite.toFixed(1)}mm of axial engagement with a ⌀${op.diameter}mm ${op.toolType}`,
     );
+    items.push({
+      key: "relief-engagement-item",
+      params: { name: op.name, bite: bite.toFixed(1), diameter: op.diameter, toolType: op.toolType },
+    });
     for (const id of op.entityIds) ids.add(id);
   }
   if (problems.length === 0) return null;
@@ -1127,6 +1247,7 @@ function checkReliefEngagement(doc: CADDocument): LintFinding | null {
       `${problems.join("; ")} — the bit can only cut its own radius deep. ` +
       `Reduce the finish stepdown, or add a rest pass with a smaller roughing tool to clear ` +
       `the stock the roughing pass could not reach.`,
+    items,
     entityIds: [...ids],
   };
 }
@@ -1161,6 +1282,10 @@ function checkHiddenGeometry(doc: CADDocument): LintFinding | null {
       `NOT cut — hidden geometry is left out of the program. Show ${ids.length > 1 ? "them" : "it"} ` +
       `in the Design Tree to cut ${ids.length > 1 ? "them" : "it"}, or remove ` +
       `${ids.length > 1 ? "them" : "it"} from the toolpath to silence this.`,
+    // Two independent plurals (objects, toolpaths) in one sentence — `count`
+    // drives the template's own form (objects/pronouns); `toolpathCount` is
+    // resolved to its own word by lintMessages.ts before the template fills in.
+    params: { count: ids.length, toolpathCount: affected.size, names },
     entityIds: ids,
   };
 }
@@ -1211,6 +1336,8 @@ function checkMachinedFixture(doc: CADDocument): LintFinding | null {
       `workholding shape${ids.length > 1 ? "s" : ""} — the tool is being sent into a clamp. ` +
       `Remove ${ids.length > 1 ? "them" : "it"} from the toolpath, or move ${ids.length > 1 ? "them" : "it"} ` +
       `off the workholding layer if ${ids.length > 1 ? "they are" : "it is"} really part of the job.`,
+    // Same two-plural shape as hidden-geometry above.
+    params: { count: ids.length, toolpathCount: affected.size, names },
     entityIds: ids,
   };
 }
@@ -1253,6 +1380,12 @@ function checkStartDepth(doc: CADDocument, floors: Map<string, OpFloor>): LintFi
     if (laser || relief || !OP_HONOURS_START_DEPTH[op.type]) {
       out.push({
         code: "start-depth-unsupported",
+        // Three distinct reasons, not one count — same shape as fixture-collision.
+        i18nKey: laser
+          ? "start-depth-unsupported-laser"
+          : relief
+            ? "start-depth-unsupported-relief"
+            : "start-depth-unsupported-optype",
         severity: "error",
         message:
           `"${op.name}" has a start depth of ${mm(set)}, but ${
@@ -1263,6 +1396,7 @@ function checkStartDepth(doc: CADDocument, floors: Map<string, OpFloor>): LintFi
                 : `a ${op.type} toolpath does not use one`
           } — it is ignored and the cut begins at the surface. Clear the field, or ` +
           "change the toolpath type.",
+        params: { name: op.name, depth: mm(set), opType: op.type },
         entityIds: op.entityIds,
       });
       continue;
@@ -1276,6 +1410,7 @@ function checkStartDepth(doc: CADDocument, floors: Map<string, OpFloor>): LintFi
           `"${op.name}" starts at ${mm(set)} and ends at ${mm(op.depth)}, so there is ` +
           "nothing between them to cut. The start depth must be shallower than the depth; " +
           "both are measured down from the top of the stock.",
+        params: { name: op.name, start: mm(set), depth: mm(op.depth) },
         entityIds: op.entityIds,
       });
       continue;
@@ -1289,12 +1424,15 @@ function checkStartDepth(doc: CADDocument, floors: Map<string, OpFloor>): LintFi
     if (floor && set < floor.floorDepth - EPS) {
       out.push({
         code: "start-depth-solid",
+        // Two shapes: a named floor depth, or "from the surface" (floor ~0).
+        i18nKey: floor.floorDepth < -EPS ? "start-depth-solid-below" : "start-depth-solid-surface",
         severity: "warning",
         message:
           `"${op.name}" starts ${mm(set)} down, but the stock under it is still solid ` +
           `${floor.floorDepth < -EPS ? `below ${mm(floor.floorDepth)}` : "from the surface"}` +
           ` — the tool plunges that far into uncut material at its plunge rate. Add the ` +
           "operation that clears it first, or start the cut at the surface.",
+        params: { name: op.name, start: mm(set), floor: mm(floor.floorDepth) },
         entityIds: op.entityIds,
       });
     }
@@ -1327,8 +1465,22 @@ function checkAirCut(doc: CADDocument, floors: Map<string, OpFloor>): LintFindin
     const wasted = floor.floorDepth - start; // negative: the air it cuts through
     const by = floor.cutBy ? `"${floor.cutBy.name}"` : "an earlier operation";
     const whole = op.depth >= floor.floorDepth - EPS;
+    // Four shapes: whole-operation vs. partial, crossed with a named earlier op
+    // vs. "an earlier operation" (unnamed) — the second is itself an English
+    // phrase, not just a name, so it needs its own template rather than a param.
+    // Written as literal strings, not a template interpolation: a source scan
+    // (test/lintI18n.test.ts) can enumerate a ternary's branches but not the
+    // cross product a `${a}-${b}` would assemble at runtime.
+    const i18nKey = whole
+      ? floor.cutBy
+        ? "air-cut-whole-named"
+        : "air-cut-whole-unnamed"
+      : floor.cutBy
+        ? "air-cut-partial-named"
+        : "air-cut-partial-unnamed";
     out.push({
       code: "air-cut",
+      i18nKey,
       severity: "warning",
       message: whole
         ? `"${op.name}" cuts nothing: it runs from ${mm(start)} to ${mm(op.depth)}, but ` +
@@ -1338,6 +1490,14 @@ function checkAirCut(doc: CADDocument, floors: Map<string, OpFloor>): LintFindin
         : `"${op.name}" starts at ${mm(start)}, but ${by} has already cleared this area ` +
           `to ${mm(floor.floorDepth)} — its first ${mm(wasted)} cuts air. Set its start ` +
           `depth to ${mm(floor.floorDepth)}.`,
+      params: {
+        name: op.name,
+        start: mm(start),
+        depth: mm(op.depth),
+        by: floor.cutBy ? `"${floor.cutBy.name}"` : "",
+        floor: mm(floor.floorDepth),
+        wasted: mm(wasted),
+      },
       entityIds: op.entityIds,
     });
   }
@@ -1510,6 +1670,7 @@ function checkCutFreeBeforeFinish(doc: CADDocument): LintFinding[] {
         }
         const finding: LintFinding = {
           code: "cut-free-before-finish",
+          i18nKey: tabbed ? "cut-free-before-finish-tabbed" : "cut-free-before-finish-free",
           severity: tabbed ? "warning" : "error",
           message: tabbed
             ? `"${later.name}" runs after "${freeing.name}" has cut this part out, so it machines ` +
@@ -1518,6 +1679,7 @@ function checkCutFreeBeforeFinish(doc: CADDocument): LintFinding[] {
             : `"${later.name}" runs after "${freeing.name}" has already cut this part free, so it ` +
               "machines a part nothing is holding: it can spin, lift, or drop through the bed. " +
               "Cutting the outline is the last step — move it after the operations that work inside it.",
+          params: { later: later.name, freeing: freeing.name },
           entityIds: hit,
           opId: later.id,
         };
@@ -1549,6 +1711,8 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
   const liveIds = new Set(machinable.map((e) => e.id));
 
   const problems: string[] = [];
+  // Kept in lockstep with `problems` — see the dedup note below.
+  const items: NonNullable<LintFinding["items"]> = [];
   const ids = new Set<string>();
 
   for (const op of doc.operations) {
@@ -1597,6 +1761,17 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
           `"${op.name}" (⌀${r(eff.diameter)}mm, ${op.side}) sweeps through ${names.join(", ")}, ` +
             `which needs ${r(reach)}mm of clearance from that outline and has ${r(gap)}mm`,
         );
+        items.push({
+          key: "profile-collision-item",
+          params: {
+            name: op.name,
+            diameter: r(eff.diameter),
+            side: op.side,
+            names: names.join(", "),
+            reach: r(reach),
+            gap: r(gap),
+          },
+        });
         for (const id of set.ids) ids.add(id);
         for (const id of v.ids) ids.add(id);
       }
@@ -1610,7 +1785,16 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
   // same "sweeps through rectangle ... has 0mm" twice, with nothing to tell the
   // reader which bore either referred to. Identical text carries no second
   // fact; different clearances still list separately, because those do.
-  const distinct = [...new Set(problems)];
+  // `items` is deduped by the SAME rule, at the same indices, so a localized
+  // reading drops exactly the sentences the English one drops — never a
+  // different set, which independent dedup logic could not guarantee.
+  const firstIndexOf = new Map<string, number>();
+  problems.forEach((p, i) => {
+    if (!firstIndexOf.has(p)) firstIndexOf.set(p, i);
+  });
+  const distinctIndices = [...firstIndexOf.values()];
+  const distinct = distinctIndices.map((i) => problems[i]);
+  const distinctItems = distinctIndices.map((i) => items[i]);
 
   return [
     {
@@ -1622,6 +1806,7 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
         `is machined away while the program posts clean and the preview looks right. ` +
         `Space the geometry to the clearance named above, cut the parts in separate ` +
         `setups, or profile with a smaller tool.`,
+      items: distinctItems,
       entityIds: [...ids],
     },
   ];
@@ -1677,6 +1862,7 @@ function checkAreaClearingTool(doc: CADDocument): LintFinding | null {
       `that wide at its widest point — shallower passes will not overlap, leaving ` +
       `ridges on the floor. Use an end mill, or set the diameter to the width the ` +
       `bit actually cuts at this depth.`,
+    params: { count: bad.length, names },
     entityIds: bad.flatMap((o) => o.entityIds),
     opId: bad.length === 1 ? bad[0].id : undefined,
   };

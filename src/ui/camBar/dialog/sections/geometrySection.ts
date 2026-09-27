@@ -25,6 +25,7 @@ import {
 } from "../../../../model/entities";
 import { findContiguousChain, isValidFor, OP_SHAPE_OF_COMBO } from "../../../camBarHelpers";
 import { describeEntity } from "../../../designTree";
+import { lintMessage } from "../../../lintMessages";
 import { dField, dSection, lenU } from "../dialogDom";
 import { effectiveToolDiameter, type OpDialogEvents, type OpState } from "../opDialogState";
 
@@ -309,9 +310,11 @@ export function buildGeometrySection(
       return;
     }
     // The finding opens with the op name in quotes, which is redundant beside
-    // the name field two rows up — strip it and let the sentence start.
+    // the name field two rows up — strip it and let the sentence start. Every
+    // lintFindings template keeps that same `"{name}": ` opening (in every
+    // language) so this regex strips it regardless of locale.
     reachWarn.textContent = t("geometry.warning", {
-      message: findings[0].message.replace(/^"[^"]*":\s*/, ""),
+      message: lintMessage(findings[0]).replace(/^"[^"]*":\s*/, ""),
     });
     reachWarn.style.display = "";
   };

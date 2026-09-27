@@ -216,12 +216,23 @@ function checkDeclaredCornerRadii(doc: CADDocument): LintFinding[] {
     const subject = tooTight.length === 1 ? "a shape has an" : `${tooTight.length} shapes have`;
     findings.push({
       code: "corner-tighter-than-tool",
+      // "inverted corner" vs "corner" is which SIDE is cut, not a count — its
+      // own axis from tooTight.length, which still drives the one/other form.
+      i18nKey: tight === "inverted" ? "corner-tighter-than-tool-inverted" : "corner-tighter-than-tool-round",
       severity: "warning",
       message:
         `"${op.name}": ${subject} ` +
         `${noun}${tooTight.length === 1 ? "" : "s"} of R${+smallest.toFixed(3)} mm, which a ⌀${eff.diameter} mm ` +
         `tool cannot cut — it will leave R${+toolR.toFixed(3)} mm there and the part will be the wrong shape. ` +
         `Use a tool of ⌀${+(smallest * 2).toFixed(3)} mm or smaller, or open the corner out.`,
+      params: {
+        count: tooTight.length,
+        name: op.name,
+        smallest: +smallest.toFixed(3),
+        diameter: eff.diameter,
+        toolR: +toolR.toFixed(3),
+        maxTool: +(smallest * 2).toFixed(3),
+      },
       entityIds: tooTight.map((t) => t.id),
     });
   }
@@ -377,10 +388,12 @@ export function checkOpMachinability(doc: CADDocument, op: CAMOperation): LintFi
     return [
       {
         code: "unreachable-features",
+        i18nKey: "unreachable-features-dead",
         severity: "warning",
         message:
           `"${op.name}": no part of its geometry is reachable by the ` +
           `⌀${dia} mm tool — the toolpath will be empty.`,
+        params: { name: op.name, diameter: dia },
         ...at,
       },
     ];
@@ -389,34 +402,55 @@ export function checkOpMachinability(doc: CADDocument, op: CAMOperation): LintFi
     return [
       {
         code: "unreachable-features",
+        i18nKey: "unreachable-features-hairline",
         severity: "warning",
         message:
           `"${op.name}": ${hairlineBoundaries} feature region${hairlineBoundaries === 1 ? " is a" : "s are"} ` +
           `'hairline' fit${hairlineBoundaries === 1 ? "" : "s"} — the tool technically fits, but the clearance ` +
           `is too tight for clearing motion. Use a drill, a smaller tool, or enlarge the feature.`,
+        params: { count: hairlineBoundaries, name: op.name },
         ...at,
       },
     ];
   }
   if (pieceCount > 0 || deadBoundaries > 0 || hairlineBoundaries > 0) {
     const extra = [];
-    if (deadBoundaries > 0)
+    // Localized in step with `extra`: each pushed clause gets a matching
+    // itemized template (`extraItems`, resolved by lintMessages.ts) instead of
+    // this English parenthetical being passed through as one opaque value.
+    const extraItems: NonNullable<LintFinding["extraItems"]> = [];
+    if (deadBoundaries > 0) {
       extra.push(
         `${deadBoundaries} boundar${deadBoundaries === 1 ? "y" : "ies"} entirely unreachable`,
       );
-    if (hairlineBoundaries > 0)
+      extraItems.push({
+        key: "unreachable-dead-count",
+        count: deadBoundaries,
+        params: { count: deadBoundaries },
+      });
+    }
+    if (hairlineBoundaries > 0) {
       extra.push(`${hairlineBoundaries} hairline fit${hairlineBoundaries === 1 ? "" : "s"}`);
+      extraItems.push({
+        key: "unreachable-hairline-count",
+        count: hairlineBoundaries,
+        params: { count: hairlineBoundaries },
+      });
+    }
     const extraStr = extra.length > 0 ? ` (${extra.join(", ")})` : "";
 
     if (pieceCount > 0) {
       return [
         {
           code: "unreachable-features",
+          i18nKey: "unreachable-features-narrow",
           severity: "warning",
           message:
             `"${op.name}": ${pieceCount} feature region${pieceCount === 1 ? "" : "s"} ` +
             `(≈${pieceArea.toFixed(1)} mm² total) are narrower than the ⌀${dia} mm tool ` +
             `can reach and will be left uncut${extraStr} — use a smaller tool or widen the features.`,
+          params: { count: pieceCount, name: op.name, area: pieceArea.toFixed(1), diameter: dia },
+          extraItems,
           ...at,
         },
       ];
@@ -425,8 +459,11 @@ export function checkOpMachinability(doc: CADDocument, op: CAMOperation): LintFi
     return [
       {
         code: "unreachable-features",
+        i18nKey: "unreachable-features-fallback",
         severity: "warning",
         message: `"${op.name}": toolpath has reachability issues${extraStr} — use a smaller tool or widen the features.`,
+        params: { name: op.name },
+        extraItems,
         ...at,
       },
     ];
