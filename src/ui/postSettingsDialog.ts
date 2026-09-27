@@ -155,8 +155,8 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     bedXInput.value = "";
     bedYInput.value = "";
   }
-  bedXInput.placeholder = "unset";
-  bedYInput.placeholder = "unset";
+  bedXInput.placeholder = t("common.unset");
+  bedYInput.placeholder = t("common.unset");
   const bedRowX = labeledRow(t("machineSettings.bedTravelX", { unit: du }), bedXInput);
   const bedRowY = labeledRow(t("machineSettings.bedTravelY", { unit: du }), bedYInput);
   const bedNote = document.createElement("p");

@@ -210,7 +210,7 @@ export class LayersBar {
         const htInp = document.createElement("input");
         htInp.type = "text";
         htInp.value = layer.fixtureHeight ? formatLength(layer.fixtureHeight, unit) : "";
-        htInp.placeholder = "unset";
+        htInp.placeholder = t("common.unset");
         htInp.className = "dim";
         htInp.style.width = "42px";
         htInp.title = t("layers.clampHeightTip", { unit });

@@ -5,6 +5,7 @@
 
 export const en = {
   "common": {
+    "unset": "unset",
     "ok": "OK",
     "cancel": "Cancel",
     "save": "Save",
@@ -190,6 +191,7 @@ export const en = {
     "jsonSchema": ".rcam JSON Schema"
   },
   "topbar": {
+    "rcamhubAria": "rcamhub — opens in a new tab",
     "untitled": "Untitled",
     "rcamhubTooltip": "Browse and publish designs on rcamhub.com",
     "language": "Language",
@@ -1287,87 +1289,87 @@ export const en = {
     "scale": "Select objects first, then drag to scale them"
   },
   "examples": {
-    "block-hole-pattern.rcam": {
+    "block-hole-pattern": {
       "name": "Block Hole Pattern",
       "description": "One block definition placed four times — edit it once, all four follow."
     },
-    "bolt-circle.rcam": {
+    "bolt-circle": {
       "name": "Bolt Circle Flange",
       "description": "A 6-hole bolt flange driven by variables and a circular pattern."
     },
-    "box-joint-tab-slot.rcam": {
+    "box-joint-tab-slot": {
       "name": "Box-Joint Tab & Slot Panel",
       "description": "A box-joint panel with interlocking tabs and slots."
     },
-    "bracket.rcam": {
+    "bracket": {
       "name": "L-Bracket",
       "description": "An L-profile driven to Fully constrained with H/V constraints."
     },
-    "clamped-toolplate.rcam": {
+    "clamped-toolplate": {
       "name": "Clamped Toolplate",
       "description": "A plate held by generated clamps, with a deep pocket cleared adaptively."
     },
-    "enclosure-lid.rcam": {
+    "enclosure-lid": {
       "name": "Enclosure Lid",
       "description": "A pocketed lid: the pocket is named by its boundary loops and survives reflow."
     },
-    "flip-spacer-block.rcam": {
+    "flip-spacer-block": {
       "name": "Flip Spacer Block",
       "description": "Machined on both faces: two setups, two programs, located by dowel pins."
     },
-    "fold-tray.rcam": {
+    "fold-tray": {
       "name": "Fold-Up Tray",
       "description": "A laser tray net: scored fold lines, then a cut-through outline."
     },
-    "inlay-coaster.rcam": {
+    "inlay-coaster": {
       "name": "Inlay Coaster",
       "description": "A V-carve inlay: one toolpath posts the pocket and its matching plug."
     },
-    "keychain-tag.rcam": {
+    "keychain-tag": {
       "name": "Keychain Tag",
       "description": "The smallest complete part: a tag body, a keyring hole, and editable text."
     },
-    "laser-coaster.rcam": {
+    "laser-coaster": {
       "name": "Laser Coaster",
       "description": "A laser drink coaster with engraves and a kerf-compensated cut."
     },
-    "mounting-plate-cam.rcam": {
+    "mounting-plate-cam": {
       "name": "Mounting Plate + CAM",
       "description": "The mounting plate with ready-to-run drill and profile toolpaths."
     },
-    "mounting-plate.rcam": {
+    "mounting-plate": {
       "name": "Mounting Plate",
       "description": "A fully-constrained 120 × 80 mm plate with four Ø8 corner holes."
     },
-    "nested-sheet.rcam": {
+    "nested-sheet": {
       "name": "Nested Sheet",
       "description": "Six parts nested on one sheet: holes first, tabbed outlines last."
     },
-    "parametric-box.rcam": {
+    "parametric-box": {
       "name": "Parametric Box Panels",
       "description": "Three flat-pack panels resized together by four variables and a binding."
     },
-    "rcam-logo.rcam": {
+    "rcam-logo": {
       "name": "RapidCAM Logo",
       "description": "The RapidCAM mark as a sketch: beziers, construction geometry, constraints."
     },
-    "relief-medallion.rcam": {
+    "relief-medallion": {
       "name": "Relief Medallion",
       "description": "A 3-D relief carved from a height map, roughed then finished."
     },
-    "rotary-spiral-dowel.rcam": {
+    "rotary-spiral-dowel": {
       "name": "Rotary Spiral Dowel",
       "description": "A Ø30 × 150 mm dowel on a rotary 4th axis with helical flutes."
     },
-    "surfaced-sign-blank.rcam": {
+    "surfaced-sign-blank": {
       "name": "Surfaced Sign Blank",
       "description": "A rough board skimmed flat, then a sign blank cut from it."
     },
-    "tumbler-wrap.rcam": {
+    "tumbler-wrap": {
       "name": "Tumbler Wrap",
       "description": "A Ø80 × 120 mm tumbler on a rotary laser, fill-engraved around."
     },
-    "vcarve-sign.rcam": {
+    "vcarve-sign": {
       "name": "V-Carve Sign",
       "description": "A carved wooden sign with V-carve lettering and a chamfered edge."
     }

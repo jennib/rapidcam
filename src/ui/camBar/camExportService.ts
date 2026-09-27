@@ -841,7 +841,8 @@ export class CamExportService {
 
   public projectName(): string {
     const n = this.ctx.getProjectName?.()?.trim();
-    return n && n !== "Untitled" ? n : "untitled";
+    // The default name is localized ("Sans titre"), and older sessions carry the English one.
+    return n && n !== "Untitled" && n !== t("topbar.untitled") ? n : "untitled";
   }
 
   public exportName(scope: string, ext = "nc"): string {

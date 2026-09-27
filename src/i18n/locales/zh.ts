@@ -12,6 +12,7 @@ import type { TranslationDictionary } from "./en";
 
 export const zh: TranslationDictionary = {
   "common": {
+    "unset": "未设置",
     "ok": "确定",
     "cancel": "取消",
     "save": "保存",
@@ -197,6 +198,7 @@ export const zh: TranslationDictionary = {
     "jsonSchema": ".rcam JSON 模式规范"
   },
   "topbar": {
+    "rcamhubAria": "rcamhub — 在新标签页中打开",
     "untitled": "未命名设计",
     "rcamhubTooltip": "在 rcamhub.com 上浏览与发布设计",
     "language": "语言",
@@ -1273,87 +1275,87 @@ export const zh: TranslationDictionary = {
     "scale": "先选择对象，然后拖拽进行缩放"
   },
   "examples": {
-    "block-hole-pattern.rcam": {
+    "block-hole-pattern": {
       "name": "块打孔阵列",
       "description": "一个块定义放置四次 — 只需编辑一次，全部四处同步更新。"
     },
-    "bolt-circle.rcam": {
+    "bolt-circle": {
       "name": "节圆螺栓法兰",
       "description": "由变量和圆周阵列驱动的 6 孔螺栓法兰。"
     },
-    "box-joint-tab-slot.rcam": {
+    "box-joint-tab-slot": {
       "name": "箱式榫槽拼接板",
       "description": "带有联锁榫头与榫槽的箱式接合板。"
     },
-    "bracket.rcam": {
+    "bracket": {
       "name": "L 型角码",
       "description": "使用水平/垂直约束实现完全约束的 L 型轮廓。"
     },
-    "clamped-toolplate.rcam": {
+    "clamped-toolplate": {
       "name": "压板固定工装底板",
       "description": "由自动生成的压板固定、带有自适应粗加工深槽的板材。"
     },
-    "enclosure-lid.rcam": {
+    "enclosure-lid": {
       "name": "外壳顶盖",
       "description": "带型腔的机箱盖：挖槽由闭合边界指定，拓扑调整后依然有效。"
     },
-    "flip-spacer-block.rcam": {
+    "flip-spacer-block": {
       "name": "双面翻转隔块",
       "description": "双面加工零件：两套工序设置、两个加工程序，通过定位销精确定位。"
     },
-    "fold-tray.rcam": {
+    "fold-tray": {
       "name": "折叠托盘",
       "description": "激光切割折叠托盘展开图：先划线压痕，再切割通孔外轮廓。"
     },
-    "inlay-coaster.rcam": {
+    "inlay-coaster": {
       "name": "嵌花杯垫",
       "description": "V型雕刻嵌花：一条刀路同时生成母模凹槽与匹配的公模嵌件。"
     },
-    "keychain-tag.rcam": {
+    "keychain-tag": {
       "name": "钥匙扣标牌",
       "description": "最小的完整零件：标牌本体、钥匙孔与可编辑文本。"
     },
-    "laser-coaster.rcam": {
+    "laser-coaster": {
       "name": "激光雕刻杯垫",
       "description": "带有表面雕刻与切缝补偿轮廓切割的激光杯垫。"
     },
-    "mounting-plate-cam.rcam": {
+    "mounting-plate-cam": {
       "name": "安装底板与刀路",
       "description": "带有可直接运行的钻孔和轮廓刀路的安装板。"
     },
-    "mounting-plate.rcam": {
+    "mounting-plate": {
       "name": "安装底板",
       "description": "完全约束的 120 × 80 mm 板材，四角带有 4 个 Ø8 安装孔。"
     },
-    "nested-sheet.rcam": {
+    "nested-sheet": {
       "name": "排样排版板材",
       "description": "单张板材嵌套 6 个零件：先打孔，最后进行带工艺搭桥的轮廓切割。"
     },
-    "parametric-box.rcam": {
+    "parametric-box": {
       "name": "参数化拼装盒面板",
       "description": "通过 4 个变量和参数绑定实现联动缩放的 3 块拼装板材。"
     },
-    "rcam-logo.rcam": {
+    "rcam-logo": {
       "name": "RapidCAM 标志",
       "description": "草图绘制的 RapidCAM 标志：贝塞尔曲线、辅助参考几何与几何约束。"
     },
-    "relief-medallion.rcam": {
+    "relief-medallion": {
       "name": "浮雕纪念章",
       "description": "根据高度图雕刻的 3D 浮雕，包含粗加工与精加工。"
     },
-    "rotary-spiral-dowel.rcam": {
+    "rotary-spiral-dowel": {
       "name": "旋转轴螺旋圆棒",
       "description": "在第 4 旋转轴上加工的 Ø30 × 150 mm 圆棒，带有螺旋凹槽。"
     },
-    "surfaced-sign-blank.rcam": {
+    "surfaced-sign-blank": {
       "name": "平整面铣招牌坯料",
       "description": "先对毛坯板进行表面平整面铣，然后切割出标牌底板。"
     },
-    "tumbler-wrap.rcam": {
+    "tumbler-wrap": {
       "name": "旋转轴保温杯环雕",
       "description": "在旋转激光轴上环向填充雕刻的 Ø80 × 120 mm 保温杯。"
     },
-    "vcarve-sign.rcam": {
+    "vcarve-sign": {
       "name": "V型雕刻木牌",
       "description": "带有 V型雕刻文字与倒角边缘的木制雕刻标牌。"
     }

@@ -81,7 +81,7 @@ export interface ProjectManagerCallbacks {
 
 export class ProjectManager {
   history = new History<DocSnapshot>();
-  currentFileName = "Untitled";
+  currentFileName = t("topbar.untitled");
   currentFileHandle: FileSystemFileHandle | null = null;
   private isDocumentLoading = false;
   isDirty = false;
@@ -188,7 +188,7 @@ export class ProjectManager {
         // for a different part. Fresh, like Fusion's "Untitled" and AutoCAD's
         // "Drawing1"; the field is editable, so keeping the old name is one
         // keystroke rather than the default.
-        name: "Untitled",
+        name: t("topbar.untitled"),
       },
       (cfg) => {
         this.isDocumentLoading = true;
@@ -428,7 +428,7 @@ export class ProjectManager {
       confirmLabel: t("common.save"),
     });
     if (name === null) return;
-    this.currentFileName = name || "Untitled";
+    this.currentFileName = name || t("topbar.untitled");
     this.currentFileHandle = null;
     saveFile(this.doc, this.currentFileName);
     dropDraft();

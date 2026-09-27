@@ -157,7 +157,7 @@ export function openNewProjectDialog(
   // ---- working state (dimensions always kept in mm internally) ----
   let unit: Unit = initial.displayUnit ?? defaults.displayUnit ?? "mm";
   const vals = {
-    name: initial.name ?? "Untitled",
+    name: initial.name ?? t("topbar.untitled"),
     width: initial.width ?? defaults.width ?? STOCK_DEFAULTS_MM[unit].width,
     height: initial.height ?? defaults.height ?? STOCK_DEFAULTS_MM[unit].height,
     thick: initial.stockThickness ?? defaults.stockThickness ?? STOCK_DEFAULTS_MM[unit].thick,
@@ -440,8 +440,8 @@ export function openNewProjectDialog(
 
   createBtn.addEventListener("click", () => {
     const rotary = isRotary(mkSel.value as MachineKind);
-    const t = parseLength(tInp.value, unit);
-    if (!t || t <= 0) {
+    const thick = parseLength(tInp.value, unit);
+    if (!thick || thick <= 0) {
       highlight(tInp);
       return;
     }
@@ -484,10 +484,10 @@ export function openNewProjectDialog(
     }
 
     const cfg: NewProjectConfig = {
-      name: nameInput.value.trim() || "Untitled",
+      name: nameInput.value.trim() || t("topbar.untitled"),
       width,
       height,
-      stockThickness: t,
+      stockThickness: thick,
       displayUnit: unit,
       origin: {
         x: oxSel.value as OriginX,

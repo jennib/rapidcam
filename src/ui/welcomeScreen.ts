@@ -518,7 +518,8 @@ export function showWelcomeScreen(
       card.appendChild(info);
 
       exampleCardRelabels.push(() => {
-        const fn = ex.filename;
+        // Keyed by the file's stem: t() splits keys on ".", so "x.rcam" never resolved.
+        const fn = ex.filename?.replace(/\.rcam$/i, "");
         const translatedName = fn ? t(`examples.${fn}.name`) : "";
         const displayName =
           translatedName && translatedName !== `examples.${fn}.name`

@@ -1347,3 +1347,23 @@ describe("shortcut overlay and open-file text", () => {
     expect(localizedOpenFileText()).toEqual(OPEN_FILE_TEXT_EN);
   });
 });
+
+describe("example names and descriptions", () => {
+  it("are keyed by file stem, match the examples, and resolve in French", async () => {
+    const { getExamples } = await import("../src/io/examples");
+    const dict = en.examples as Record<string, { name: string; description?: string }>;
+    const exs = getExamples();
+    expect(exs.length, "control").toBeGreaterThan(10);
+    for (const ex of exs) {
+      const stem = (ex.filename ?? "").replace(/\.rcam$/i, "");
+      expect(dict[stem]?.name, `${stem}.name`).toBe(ex.name);
+      if (ex.description) expect(dict[stem]?.description, `${stem}.description`).toBe(ex.description);
+    }
+    // The lookup the welcome card makes. A key containing ".rcam" never
+    // resolved, because t() splits keys on "." — every card stayed English.
+    setLocaleSetting("fr");
+    expect(t("examples.bolt-circle.name")).toBe(fr.examples["bolt-circle"].name);
+    expect(t("examples.bolt-circle.name")).not.toBe(en.examples["bolt-circle"].name);
+    setLocaleSetting("en");
+  });
+});

@@ -11,6 +11,7 @@ import type { TranslationDictionary } from "./en";
 
 export const fr: TranslationDictionary = {
   "common": {
+    "unset": "non défini",
     "ok": "OK",
     "cancel": "Annuler",
     "save": "Enregistrer",
@@ -196,6 +197,7 @@ export const fr: TranslationDictionary = {
     "jsonSchema": "Schéma JSON .rcam"
   },
   "topbar": {
+    "rcamhubAria": "rcamhub — s'ouvre dans un nouvel onglet",
     "untitled": "Sans titre",
     "rcamhubTooltip": "Parcourir et publier des créations sur rcamhub.com",
     "language": "Langue",
@@ -1293,87 +1295,87 @@ export const fr: TranslationDictionary = {
     "scale": "Sélectionner d'abord les objets, puis glisser pour changer leur échelle"
   },
   "examples": {
-    "block-hole-pattern.rcam": {
+    "block-hole-pattern": {
       "name": "Motif de perçage par bloc",
       "description": "Une définition de bloc insérée quatre fois — modifiez-la une fois, les quatre suivent."
     },
-    "bolt-circle.rcam": {
+    "bolt-circle": {
       "name": "Bride à cercle de perçage",
       "description": "Une bride à 6 trous pilotée par des variables et une répétition circulaire."
     },
-    "box-joint-tab-slot.rcam": {
+    "box-joint-tab-slot": {
       "name": "Panneau d'assemblage à tenons et mortaises",
       "description": "Un panneau à assemblage droit avec tenons et mortaises emboîtables."
     },
-    "bracket.rcam": {
+    "bracket": {
       "name": "Équerre en L",
       "description": "Un profilé en L entièrement contraint avec des contraintes H/V."
     },
-    "clamped-toolplate.rcam": {
+    "clamped-toolplate": {
       "name": "Plaque d'outillage bridée",
       "description": "Une plaque maintenue par des brides générées, avec une poche profonde évidée de façon adaptative."
     },
-    "enclosure-lid.rcam": {
+    "enclosure-lid": {
       "name": "Couvercle de boîtier",
       "description": "Un couvercle évidé : la poche est définie par ses contours et survit aux modifications."
     },
-    "flip-spacer-block.rcam": {
+    "flip-spacer-block": {
       "name": "Cale d'espacement réversible",
       "description": "Usinée sur les deux faces : deux montages, deux programmes, repérée par des goupilles."
     },
-    "fold-tray.rcam": {
+    "fold-tray": {
       "name": "Plateau pliable",
       "description": "Patron de plateau laser : lignes de pliage rainurées, puis découpe du contour traversant."
     },
-    "inlay-coaster.rcam": {
+    "inlay-coaster": {
       "name": "Sous-verre avec marqueterie",
       "description": "Une marqueterie en V : une seule trajectoire génère la poche et la pièce mâle correspondante."
     },
-    "keychain-tag.rcam": {
+    "keychain-tag": {
       "name": "Porte-clés",
       "description": "La pièce complète la plus simple : un corps d'étiquette, un trou d'anneau et du texte modifiable."
     },
-    "laser-coaster.rcam": {
+    "laser-coaster": {
       "name": "Sous-verre laser",
       "description": "Un sous-verre laser avec gravures et découpe compensée de la saignée."
     },
-    "mounting-plate-cam.rcam": {
+    "mounting-plate-cam": {
       "name": "Plaque de montage + CFAO",
       "description": "La plaque de montage avec trajectoires de perçage et de contournage prêtes à l'usinage."
     },
-    "mounting-plate.rcam": {
+    "mounting-plate": {
       "name": "Plaque de montage",
       "description": "Une plaque entièrement contrainte de 120 × 80 mm avec quatre trous de coin de Ø8."
     },
-    "nested-sheet.rcam": {
+    "nested-sheet": {
       "name": "Tôle imbriquée",
       "description": "Six pièces imbriquées sur une même tôle : perçages d'abord, contours avec attaches à la fin."
     },
-    "parametric-box.rcam": {
+    "parametric-box": {
       "name": "Panneaux de boîte paramétrique",
       "description": "Trois panneaux en kit redimensionnés ensemble par quatre variables et une liaison."
     },
-    "rcam-logo.rcam": {
+    "rcam-logo": {
       "name": "Logo RapidCAM",
       "description": "L'emblème RapidCAM en esquisse : courbes de Bézier, géométrie de construction, contraintes."
     },
-    "relief-medallion.rcam": {
+    "relief-medallion": {
       "name": "Médaillon en bas-relief",
       "description": "Un bas-relief 3D usiné à partir d'une carte de hauteur, ébauché puis fini."
     },
-    "rotary-spiral-dowel.rcam": {
+    "rotary-spiral-dowel": {
       "name": "Tourillon hélicoïdal rotatif",
       "description": "Un tourillon de Ø30 × 150 mm usiné sur un 4e axe rotatif avec rainures hélicoïdales."
     },
-    "surfaced-sign-blank.rcam": {
+    "surfaced-sign-blank": {
       "name": "Ébauche de panneau surfacée",
       "description": "Une planche brute surfacée à plat, suivie de la découpe de l'ébauche de panneau."
     },
-    "tumbler-wrap.rcam": {
+    "tumbler-wrap": {
       "name": "Marquage cylindrique sur gobelet",
       "description": "Un gobelet de Ø80 × 120 mm sur laser rotatif avec gravure de remplissage périphérique."
     },
-    "vcarve-sign.rcam": {
+    "vcarve-sign": {
       "name": "Panneau en gravure en V",
       "description": "Un panneau en bois sculpté avec lettrage en gravure en V et bord chanfreiné."
     }
