@@ -59,17 +59,17 @@ export function buildToolSection(
     const u = toolUnit();
     unitBadge.textContent = u;
     unitBadge.title =
-      u === "in" ? "Tool specified in inches (imperial)" : "Tool specified in millimetres (metric)";
+      u === "in" ? t("toolpath.toolUnitIn") : t("toolpath.toolUnitMm");
     for (const fn of refreshLabelFns) fn();
   };
 
-  const withUnitLabel = (row: { el: HTMLElement }, base: string, kind: "len" | "feed"): void => {
+  // `key` is a dictionary label with a {unit} placeholder ("Feed ({unit}/min)"),
+  // so the per-minute suffix belongs to the translation, not to this code.
+  const withUnitLabel = (row: { el: HTMLElement }, key: string): void => {
     const label = row.el.querySelector("label");
     if (!label) return;
     const apply = () => {
-      const u = toolUnit();
-      const suffix = kind === "feed" ? `${u}/min` : u;
-      label.textContent = `${base} (${suffix})`;
+      label.textContent = t(key, { unit: toolUnit() });
     };
     apply();
     refreshLabelFns.push(apply);
@@ -93,7 +93,7 @@ export function buildToolSection(
     const u = toolUnit();
     // `formatNativeLength` already carries its unit; `formatFeed` does not, which
     // is why only the feed appends one here.
-    const parts = [TOOL_TYPE_LABELS[state.toolType], `⌀${formatNativeLength(state.diameter, u)}`];
+    const parts = [getToolTypeLabel(state.toolType), `⌀${formatNativeLength(state.diameter, u)}`];
     if (state.toolType === "v-bit" || state.toolType === "tapered-ball-nose") {
       parts.push(`${state.vAngle}°`);
     }
@@ -113,7 +113,7 @@ export function buildToolSection(
     // way to change any of them is to expand first.
     if (!toolExpanded) {
       toolSummary.textContent = describeTool();
-      toolSummary.title = "Click the section title to change the tool";
+      toolSummary.title = t("toolpath.toolSummaryTip");
     }
   };
   toolSectionTitle.addEventListener("click", () => {
@@ -132,7 +132,7 @@ export function buildToolSection(
   const saveLibBtn = document.createElement("button");
   saveLibBtn.className = "btn";
   saveLibBtn.style.flex = "1";
-  saveLibBtn.textContent = "Save to Library";
+  saveLibBtn.textContent = t("toolpath.saveToLibrary");
   libRow.appendChild(loadLibBtn);
   libRow.appendChild(saveLibBtn);
   toolContent.appendChild(libRow);
@@ -176,8 +176,8 @@ export function buildToolSection(
       numSpan.textContent = typeof tool.number === "number" ? `T${tool.number}` : "—";
       numSpan.title =
         typeof tool.number === "number"
-          ? `Loads as tool number ${tool.number}`
-          : "No tool number set — the operation keeps its own";
+          ? t("toolpath.loadsAsToolNumber", { n: tool.number })
+          : t("toolpath.noToolNumber");
       row.appendChild(numSpan);
       const nameSpan = document.createElement("span");
       nameSpan.style.flex = "1";
@@ -211,13 +211,13 @@ export function buildToolSection(
 
   saveLibBtn.addEventListener("click", async () => {
     const name = await promptDialog({
-      title: "Save Tool to Library",
-      label: "Tool name",
+      title: t("toolpath.saveToolTitle"),
+      label: t("toolpath.saveToolNameLabel"),
       initial:
         state.toolType === "v-bit"
-          ? `${state.vAngle}° V-Bit ⌀${formatNativeLength(state.diameter, state.toolUnit ?? doc.displayUnit)}`
-          : `⌀${formatNativeLength(state.diameter, state.toolUnit ?? doc.displayUnit)} ${TOOL_TYPE_LABELS[state.toolType]}`,
-      confirmLabel: "Save",
+          ? `${state.vAngle}° ${getToolTypeLabel("v-bit")} ⌀${formatNativeLength(state.diameter, state.toolUnit ?? doc.displayUnit)}`
+          : `⌀${formatNativeLength(state.diameter, state.toolUnit ?? doc.displayUnit)} ${getToolTypeLabel(state.toolType)}`,
+      confirmLabel: t("common.save"),
     });
     if (!name) return;
     const def: ToolDef = {
@@ -244,8 +244,7 @@ export function buildToolSection(
     const clashing = loadLibrary().filter((t) => t.id !== def.id && t.number === def.number);
     if (clashing.length > 0) {
       toast(
-        `Saved as T${def.number}, which "${clashing[0].name}" already uses. ` +
-          `Renumber one in the Tool Library.`,
+        t("toolpath.toolNumberClash", { n: def.number ?? "", other: clashing[0].name }),
         4200,
       );
     }
@@ -263,7 +262,7 @@ export function buildToolSection(
     toolTypeSelect.appendChild(o);
   }
   toolTypeSelect.value = state.toolType;
-  toolContent.appendChild(dField("Tool Type", toolTypeSelect));
+  toolContent.appendChild(dField(t("toolpath.toolType"), toolTypeSelect));
 
   // Manual edits to any tool-defining field fork the op off its library tool.
   const fork = () => {
@@ -279,7 +278,7 @@ export function buildToolSection(
     doc,
     state,
     "toolNumber",
-    "Tool # (T)",
+    t("toolpath.toolNumber"),
     () => state.toolNumber,
     (v) => {
       state.toolNumber = v;
@@ -289,7 +288,7 @@ export function buildToolSection(
     doc,
     state,
     "diameter",
-    "Diameter",
+    t("toolpath.diameter", { unit: toolUnit() }),
     () => state.diameter,
     (v) => {
       state.diameter = v;
@@ -303,12 +302,12 @@ export function buildToolSection(
       unit: () => toolUnit(),
     },
   );
-  withUnitLabel(diamRow, "Diameter", "len");
+  withUnitLabel(diamRow, "toolpath.diameter");
   const vAngleRow = paramRow(
     doc,
     state,
     "vAngle",
-    "V Angle (°)",
+    t("toolpath.vAngle"),
     () => state.vAngle,
     (v) => {
       state.vAngle = v;
@@ -321,7 +320,7 @@ export function buildToolSection(
     doc,
     state,
     "tipAngle",
-    "Tip Angle (°)",
+    t("toolpath.tipAngle"),
     () => state.tipAngle,
     (v) => {
       state.tipAngle = v;
@@ -334,7 +333,7 @@ export function buildToolSection(
     doc,
     state,
     "tipDiameter",
-    "Ball Tip ⌀",
+    t("toolpath.tipDiameter", { unit: toolUnit() }),
     () => state.tipDiameter,
     (v) => {
       state.tipDiameter = v;
@@ -348,12 +347,12 @@ export function buildToolSection(
     "len",
     { onFork: fork, onChange: () => events.emitCutGeometryChanged(), unit: () => toolUnit() },
   );
-  withUnitLabel(tipRow, "Ball Tip ⌀", "len");
+  withUnitLabel(tipRow, "toolpath.tipDiameter");
   const spindleRow = paramRow(
     doc,
     state,
     "spindleSpeed",
-    "Spindle (rpm)",
+    t("toolpath.spindleSpeed"),
     () => state.spindleSpeed,
     (v) => {
       state.spindleSpeed = v;
@@ -365,7 +364,7 @@ export function buildToolSection(
     doc,
     state,
     "feedrate",
-    "Feed",
+    t("toolpath.feedrate", { unit: toolUnit() }),
     () => state.feedrate,
     (v) => {
       state.feedrate = v;
@@ -373,12 +372,12 @@ export function buildToolSection(
     "feed",
     { onFork: fork, help: CAM_TERMS.feedRate, unit: () => toolUnit() },
   );
-  withUnitLabel(feedRow, "Feed", "feed");
+  withUnitLabel(feedRow, "toolpath.feedrate");
   const plungeRow = paramRow(
     doc,
     state,
     "plungeRate",
-    "Plunge",
+    t("toolpath.plungerate", { unit: toolUnit() }),
     () => state.plungeRate,
     (v) => {
       state.plungeRate = v;
@@ -386,12 +385,12 @@ export function buildToolSection(
     "feed",
     { onFork: fork, help: CAM_TERMS.plungeRate, unit: () => toolUnit() },
   );
-  withUnitLabel(plungeRow, "Plunge", "feed");
+  withUnitLabel(plungeRow, "toolpath.plungerate");
   const safeZRow = paramRow(
     doc,
     state,
     "safeZ",
-    "Safe Z",
+    t("toolpath.safeZ", { unit: toolUnit() }),
     () => state.safeZ,
     (v) => {
       state.safeZ = v;
@@ -399,7 +398,7 @@ export function buildToolSection(
     "len",
     { onFork: fork, unit: () => toolUnit() },
   );
-  withUnitLabel(safeZRow, "Safe Z", "len");
+  withUnitLabel(safeZRow, "toolpath.safeZ");
 
   toolContent.appendChild(toolNumRow.el);
   toolContent.appendChild(diamRow.el);

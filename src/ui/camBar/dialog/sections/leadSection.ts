@@ -13,9 +13,9 @@ export function buildLeadSection(
 ): { root: HTMLElement; update: () => void } {
   const leadSec = dSection(t("toolpath.leadTitle"));
   const leadTypes: [LeadType, string][] = [
-    ["none", "None"],
-    ["linear", "Linear"],
-    ["arc", "Arc (90°)"],
+    ["none", t("toolpath.leadNone")],
+    ["linear", t("toolpath.leadLinear")],
+    ["arc", t("toolpath.leadArc")],
   ];
 
   const makeLeadSelect = (get: () => string, set: (v: LeadType) => void) => {
@@ -46,12 +46,12 @@ export function buildLeadSection(
   // header stays visible with its own "Show 2 more" link rather than the
   // section vanishing — someone looking for a lead-in can still find where it
   // lives.
-  leadSec.appendChild(markAdvanced(dField("Lead-in", liSel)));
+  leadSec.appendChild(markAdvanced(dField(t("toolpath.leadIn"), liSel)));
   const liLenRow = paramRow(
     doc,
     state,
     "leadInLen",
-    `Lead-in length (${doc.displayUnit})`,
+    t("toolpath.leadInLength", { unit: doc.displayUnit }),
     () => state.leadInLen,
     (v) => {
       state.leadInLen = v;
@@ -66,12 +66,12 @@ export function buildLeadSection(
       state.leadOutType = v;
     },
   );
-  leadSec.appendChild(markAdvanced(dField("Lead-out", loSel)));
+  leadSec.appendChild(markAdvanced(dField(t("toolpath.leadOut"), loSel)));
   const loLenRow = paramRow(
     doc,
     state,
     "leadOutLen",
-    `Lead-out length (${doc.displayUnit})`,
+    t("toolpath.leadOutLength", { unit: doc.displayUnit }),
     () => state.leadOutLen,
     (v) => {
       state.leadOutLen = v;

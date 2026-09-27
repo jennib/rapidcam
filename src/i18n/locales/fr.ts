@@ -872,6 +872,17 @@ export const fr: TranslationDictionary = {
     "programAborted": "Programme abandonné."
   },
   "toolpath": {
+    "leadInLength": "Longueur d'entrée ({unit})",
+    "leadOutLength": "Longueur de sortie ({unit})",
+    "auto": "auto",
+    "tabLeaves": "→ laisse une attache de {tab} (la fraise ⌀{d} enlève le reste)",
+    "tabGone": "Erreur · aucune attache ne reste — la fraise ⌀{d} l'enlève entièrement. Mettez au moins {min} pour une attache de {standing}.",
+    "toolUnitIn": "Outil défini en pouces (impérial)",
+    "toolUnitMm": "Outil défini en millimètres (métrique)",
+    "toolSummaryTip": "Cliquez sur le titre de la section pour changer d'outil",
+    "loadsAsToolNumber": "Chargé comme outil n° {n}",
+    "noToolNumber": "Aucun numéro d'outil — l'opération garde le sien",
+    "toolNumberClash": "Enregistré comme T{n}, déjà utilisé par « {other} ». Renumérotez l'un des deux dans la bibliothèque d'outils.",
     "earlierToolpath": "une trajectoire précédente",
     "addTitle": "Ajouter une trajectoire",
     "editTitle": "Modifier la trajectoire",
@@ -957,9 +968,9 @@ export const fr: TranslationDictionary = {
     "tabsByCount": "Par nombre",
     "tabsBySpacing": "Par espacement",
     "tabCount": "Nombre d'attaches",
-    "tabSpacing": "Espacement ({unit})",
-    "tabWidth": "Largeur ({unit})",
-    "tabHeight": "Hauteur ({unit})",
+    "tabSpacing": "Espacement des attaches ({unit})",
+    "tabWidth": "Largeur d'attache ({unit})",
+    "tabHeight": "Hauteur d'attache ({unit})",
     "pocketDepth": "Profondeur de poche ({unit})",
     "glueGap": "Jeu de collage ({unit})",
     "sawAllowance": "Tolérance de sciage ({unit})",
@@ -969,12 +980,12 @@ export const fr: TranslationDictionary = {
     "leadLength": "Longueur ({unit})",
     "leadNone": "Aucune",
     "leadArc": "Circulaire (90°)",
-    "leadLinear": "Rectiligne (linéaire)",
+    "leadLinear": "Linéaire",
     "roughingPass": "Passe d'ébauche",
     "roughingTool": "Outil d'ébauche",
     "roughingStepdown": "Profondeur de passe ({unit})",
     "roughingStepover": "Pas latéral (0–1)",
-    "roughingAllowance": "Surépaisseur ({unit})",
+    "roughingAllowance": "Laisser pour la finition ({unit})",
     "rampAngle": "Angle de rampe (°)",
     "toolType": "Type d'outil",
     "toolNumber": "Outil n° (T)",
@@ -1383,25 +1394,6 @@ export const fr: TranslationDictionary = {
     "noContoursWarn": "Avertissement · Aucun contour détecté à ce seuil.",
     "tracePlace": "Vectoriser & Insérer"
   },
-  "opItem": {
-    "dragToReorder": "Glisser pour réorganiser",
-    "bottomFace": "▽ B",
-    "bottomFaceTip": "Face inférieure — usinée après retournement, en miroir",
-    "selectExport": "Sélectionner pour export combiné",
-    "selectExportBoth": "Sélectionner pour export combiné (les deux passes)",
-    "estimatedBallpark": "Temps d'usinage estimé (vitesse constante indicative ; hors accél/décél).",
-    "warnNoGeometry": "Avertissement · aucune géométrie — aucun usinage",
-    "warnNoLaser": "Avertissement · aucun équivalent laser — utilisez Découpe, Rainurage ou Gravure",
-    "warnRoughGouge": "Avertissement · l'ébauche dépasse la surface de finition",
-    "exportToolpath": "Exporter cette trajectoire",
-    "showCutterPath": "Afficher le parcours de cette trajectoire",
-    "hideCutterPath": "Masquer le parcours de cette trajectoire",
-    "followsPattern": "↳ suit la répétition · usine {count}",
-    "followsPatternTip": "Cette trajectoire couvre toute la répétition et adapte son nombre d'éléments.",
-    "laserFromLayerTip": "La puissance, vitesse et nombre de passes proviennent du calque \"{name}\". Modifiez-les sur le calque ou ouvrez la trajectoire pour les personnaliser.",
-    "noLaserEquivTip": "\"{name}\" est une opération de type {type} : elle n'a pas d'équivalent laser et sera ignorée lors de l'export G-code.",
-    "savedPresetToast": "Préréglage \"{name}\" enregistré"
-  },
   "constraintHints": {
     "coincident": "Sélectionnez 2 points, ou 1 cercle + 1 ligne",
     "horizontal": "Sélectionnez 1 ligne ou 2 points",
@@ -1425,5 +1417,131 @@ export const fr: TranslationDictionary = {
     "conflicts": "La contrainte entre en conflit ou surcontraint l'esquisse",
     "tangentOutsideSweep": "Tangence ajoutée — le point de contact est en dehors de l'arc",
     "added": "{type} ajouté(e)"
+  },
+  "opItem": {
+    "highlighted": "Le trajet de coupe de cette trajectoire est mis en avant sur le dessin — cliquez à nouveau pour le remettre avec les autres",
+    "highlightTip": "Cliquez pour mettre en avant le trajet de coupe de cette trajectoire sur le dessin",
+    "selectForExport": "Sélectionner pour l'export groupé",
+    "selectForExportBoth": "Sélectionner pour l'export groupé (les deux passes)",
+    "dragToReorder": "Glisser pour réordonner",
+    "bottomFace": "Face inférieure — usinée après retournement, en miroir",
+    "fill": "remplissage",
+    "kerf": "saignée {kerf}",
+    "beamLayer": "faisceau : {layer}",
+    "fromDepth": "(depuis {depth})",
+    "beamLayerTip": "La puissance, la vitesse et les passes viennent du calque « {layer} ». Modifiez-les là pour changer toutes ses trajectoires, ou ouvrez cette trajectoire pour lui donner ses propres réglages.",
+    "noLaserEquivalent": "Attention · aucun équivalent laser — utilisez Découpe, Marquage ou Gravure",
+    "noLaserEquivalentTip": "« {name} » est une opération de type {type} : elle n'a pas de trajectoire laser et est ignorée à l'export G-code.",
+    "estimateTip": "Durée d'usinage estimée (ordre de grandeur à avance constante ; hors accélérations et temporisations).",
+    "gougeWarning": "Attention · l'ébauche descend sous la surface de finition",
+    "gougeTip": "L'ébauche descend à {rough} {unit} mais la finition n'atteint que {finish} {unit} — elle creusera sous la surface finale. Réduisez la profondeur de cette opération ou augmentez sa surépaisseur de finition.",
+    "followsPattern": "↳ suit le motif · usine {n}",
+    "followsPatternTip": "Cette trajectoire couvre tout le motif et suit son nombre d'éléments quand il change.",
+    "noGeometry": "Attention · aucune géométrie — n'usine rien",
+    "noGeometryTip": "Cette trajectoire n'est liée à aucune forme : elle ne produit aucun mouvement et est ignorée à l'export. Sélectionnez la ou les formes à usiner, puis supprimez et rajoutez cette trajectoire (ou utilisez Modifier).",
+    "skimsBlank": "surface le brut",
+    "skimsSpoilboard": "surface le martyr",
+    "cutsRegions": {
+      "one": "usine {count} zone",
+      "other": "usine {count} zones"
+    },
+    "cutsShapes": {
+      "one": "usine {count} forme",
+      "other": "usine {count} formes"
+    },
+    "faceTip": "Le surfaçage prend son étendue du travail, pas de la géométrie.",
+    "bindTip": "Cliquez sur la carte pour mettre en évidence les formes usinées par cette trajectoire.",
+    "exportThis": "Exporter cette trajectoire",
+    "savePresetTip": "Enregistrer la puissance, la vitesse et les passes de cette trajectoire comme préréglage matière",
+    "savePresetTitle": "Enregistrer un préréglage matière",
+    "presetName": "Nom du préréglage",
+    "presetDefaultName": "Préréglage {kind}",
+    "presetSaved": "Préréglage « {name} » enregistré",
+    "showPath": "Afficher le trajet de coupe de cette trajectoire",
+    "hidePath": "Masquer le trajet de coupe de cette trajectoire",
+    "showBothPaths": "Afficher les trajets de coupe des deux passes",
+    "hideBothPaths": "Masquer les trajets de coupe des deux passes",
+    "exportRelief": "Exporter ce travail de relief (les deux passes)",
+    "deleteBoth": "Supprimer les deux passes",
+    "roughing": "Ébauche",
+    "finishing": "Finition",
+    "passHighlighted": "Le trajet de coupe de cette passe est mis en avant sur le dessin — cliquez à nouveau pour le remettre avec les autres",
+    "passHighlightTip": "Cliquez pour mettre en avant le trajet de coupe de cette passe sur le dessin",
+    "showPassPath": "Afficher le trajet de coupe de cette passe",
+    "hidePassPath": "Masquer le trajet de coupe de cette passe",
+    "deleteRoughingPass": "Supprimer la passe d'ébauche",
+    "deleteFinishingPass": "Supprimer la passe de finition"
+  },
+  "describe": {
+    "line": "Ligne {len}",
+    "circle": "Cercle ⌀{d}",
+    "arc": "Arc R{r}",
+    "curveClosed": {
+      "one": "Courbe fermée ({count} segment)",
+      "other": "Courbe fermée ({count} segments)"
+    },
+    "curveOpen": {
+      "one": "Courbe ouverte ({count} segment)",
+      "other": "Courbe ouverte ({count} segments)"
+    },
+    "ellipse": "Ellipse {w} × {h}",
+    "rectangle": "Rectangle {w} × {h}",
+    "polygon": "Polygone ({count} côtés)",
+    "polylineClosed": {
+      "one": "Polyligne fermée ({count} point)",
+      "other": "Polyligne fermée ({count} points)"
+    },
+    "polylineOpen": {
+      "one": "Polyligne ouverte ({count} point)",
+      "other": "Polyligne ouverte ({count} points)"
+    },
+    "bezier": "Courbe de Bézier",
+    "point": "Point ({x}, {y})",
+    "text": "Texte « {text} »",
+    "image": "Image {w} × {h}"
+  },
+  "geometry": {
+    "pickTip": "Cliquez sur des éléments du canevas pour les ajouter à cette trajectoire",
+    "fromSelTip": "Ajouter ce qui est actuellement sélectionné sur le canevas",
+    "pickHint": "Cliquez sur des éléments du canevas pour les ajouter",
+    "pickAreaHint": "Cliquez dans une zone fermée pour l'ajouter ; cliquez à nouveau pour la retirer",
+    "noAreasPicking": "Aucune zone choisie — cliquez à l'intérieur d'une zone fermée sur le canevas",
+    "noAreasIdle": "Aucune zone choisie — appuyez sur Choisir, puis cliquez à l'intérieur d'une zone fermée",
+    "area": "Zone {n} — {size}",
+    "areaIslands": {
+      "one": "{count} îlot",
+      "other": "{count} îlots"
+    },
+    "areaTooSmall": "Attention · trop petite pour la fraise ⌀{d} — n'usine rien",
+    "areaTight": "Attention · la fraise ⌀{d} y entre à peine — pas de place pour évider",
+    "areaTooSmallTip": "La fraise est plus large que cette zone : son centre n'a nulle part où passer. La trajectoire est vide et rien n'apparaît dans l'aperçu 3D. Choisissez une fraise plus petite, ou une zone plus grande.",
+    "areaTightTip": "La fraise entre, mais sans presque aucun jeu — l'usinage se réduira à un seul passage qui racle. Utilisez un foret pour un trou de cette taille, ou une fraise plus petite.",
+    "areaNotEnclosed": "Zone {n} — n'est plus fermée",
+    "removeArea": "Retirer cette zone",
+    "noGeometry": "Aucune géométrie dans le document",
+    "shapeGone": "La forme n'est plus dans le dessin",
+    "island": "îlot",
+    "islandTip": "Laissée en place — la trajectoire évide autour de cette forme.",
+    "removeShape": "Retirer cette forme de la trajectoire",
+    "shapes": {
+      "one": "{count} forme",
+      "other": "{count} formes"
+    },
+    "islands": {
+      "one": "{count} îlot",
+      "other": "{count} îlots"
+    },
+    "nothingPickedPicking": "Rien de choisi — cliquez sur une forme du canevas",
+    "nothingPickedIdle": "Rien de choisi — appuyez sur Choisir, puis cliquez sur une forme du canevas",
+    "assignedIslands": "Affectée aux îlots",
+    "assignedBoundary": "Affectée au contour",
+    "chain": "Chaîne",
+    "chainTip": "Sélectionner la chaîne connectée",
+    "closedPath": {
+      "one": "Chemin fermé — {count} segment",
+      "other": "Chemin fermé — {count} segments"
+    },
+    "warning": "Attention · {message}",
+    "thisToolpath": "Cette trajectoire"
   }
 };

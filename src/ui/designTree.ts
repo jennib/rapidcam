@@ -17,7 +17,7 @@
 import { formatAngle, formatLengthWithUnit } from "../core/units";
 import { describeDimension } from "./dimensionLabels";
 import { blockSubtreeEntityIds, childGroupsOf } from "../model/blockTree";
-import { onLocaleChange, t } from "../i18n";
+import { onLocaleChange, t, tPlural } from "../i18n";
 import {
   captureBlockTree,
   enterBlockEdit,
@@ -1298,51 +1298,51 @@ export function describeEntity(e: Entity, unit: "mm" | "in" = "mm"): string {
   switch (e.type) {
     case "line": {
       const l = e as LineEntity;
-      return `Line ${len(Math.hypot(l.b.x - l.a.x, l.b.y - l.a.y))}`;
+      return t("describe.line", { len: len(Math.hypot(l.b.x - l.a.x, l.b.y - l.a.y)) });
     }
     case "circle":
-      return `Circle ⌀${len((e as CircleEntity).radius * 2)}`;
+      return t("describe.circle", { d: len((e as CircleEntity).radius * 2) });
     case "arc":
-      return `Arc R${len((e as ArcEntity).radius)}`;
+      return t("describe.arc", { r: len((e as ArcEntity).radius) });
     case "polybezier": {
       const pb = e as PolyBezierEntity;
       const segs = pb.segmentCount();
       // Segments, not nodes: it is what the shape has, and it stays right for a
       // closed chain, which has one more segment than it has nodes.
-      return `${pb.closed ? "Closed" : "Open"} curve (${segs} segment${segs === 1 ? "" : "s"})`;
+      return tPlural(pb.closed ? "describe.curveClosed" : "describe.curveOpen", segs);
     }
     case "ellipse": {
       // Diameters, matching the Circle row above and the properties panel: a
       // machinist reads a hole across, not from the middle.
       const el = e as EllipseEntity;
-      return `Ellipse ${len(el.rx * 2)} × ${len(el.ry * 2)}`;
+      return t("describe.ellipse", { w: len(el.rx * 2), h: len(el.ry * 2) });
     }
     case "rectangle": {
       const r = e as RectEntity;
-      return `Rectangle ${len(r.width)} × ${len(r.height)}`;
+      return t("describe.rectangle", { w: len(r.width), h: len(r.height) });
     }
     case "polyline": {
       const p = e as PolylineEntity;
       return p.polygon
-        ? `Polygon (${p.polygon.sides} sides)`
-        : `${p.closed ? "Closed" : "Open"} polyline (${p.points.length} points)`;
+        ? t("describe.polygon", { count: p.polygon.sides })
+        : tPlural(p.closed ? "describe.polylineClosed" : "describe.polylineOpen", p.points.length);
     }
     case "bezier":
-      return "Bezier curve";
+      return t("describe.bezier");
     case "point": {
       // Every other row names a SIZE; a point has none, so its position is the
       // only fact there is to give. Without this it fell through to the old
       // `return e.type` and read as a bare lowercase "point" in the tree.
       const pt = e as PointEntity;
-      return `Point (${len(pt.pos.x)}, ${len(pt.pos.y)})`;
+      return t("describe.point", { x: len(pt.pos.x), y: len(pt.pos.y) });
     }
     case "text": {
-      const t = e as TextEntity;
-      return `Text "${t.text.length > 18 ? `${t.text.slice(0, 18)}…` : t.text}"`;
+      const te = e as TextEntity;
+      return t("describe.text", { text: te.text.length > 18 ? `${te.text.slice(0, 18)}…` : te.text });
     }
     case "image": {
       const im = e as RasterImageEntity;
-      return `Image ${len(im.widthMM)} × ${len(im.heightMM)}`;
+      return t("describe.image", { w: len(im.widthMM), h: len(im.heightMM) });
     }
     default:
       // Replaces a `return e.type` fallback that rendered a raw lowercase type

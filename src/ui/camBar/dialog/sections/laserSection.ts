@@ -18,7 +18,6 @@ import {
   presetsFor,
   addPreset,
   newPresetId,
-  SAVE_PRESET_TITLE,
 } from "../../../../cam/laserPresets";
 import type { OpState, OpDialogEvents } from "../opDialogState";
 import {
@@ -339,7 +338,7 @@ export function buildLaserSection(
   savePresetBtn.type = "button";
   savePresetBtn.className = "btn tp-preset-save";
   savePresetBtn.textContent = t("toolpath.savePreset");
-  savePresetBtn.title = SAVE_PRESET_TITLE;
+  savePresetBtn.title = t("opItem.savePresetTip");
   presetBtns.append(loadPresetBtn, savePresetBtn);
   presetRow.append(presetLabel, presetBtns);
 

@@ -862,6 +862,17 @@ export const zh: TranslationDictionary = {
     "programAborted": "加工已中止。"
   },
   "toolpath": {
+    "leadInLength": "切入长度 ({unit})",
+    "leadOutLength": "切出长度 ({unit})",
+    "auto": "自动",
+    "tabLeaves": "→留下 {tab} 的桥接（⌀{d} 刀具切除其余部分）",
+    "tabGone": "错误 · 桥接被完全切除 — ⌀{d} 刀具会把它全部切掉。要留下 {standing} 的桥接，宽度至少设为 {min}。",
+    "toolUnitIn": "刀具以英寸定义（英制）",
+    "toolUnitMm": "刀具以毫米定义（公制）",
+    "toolSummaryTip": "点击分区标题以更换刀具",
+    "loadsAsToolNumber": "作为刀号 {n} 载入",
+    "noToolNumber": "未设置刀号 — 工序保留自己的刀号",
+    "toolNumberClash": "已保存为 T{n}，但“{other}”也在使用该刀号。请在刀具库中为其中一把重新编号。",
     "earlierToolpath": "此前的刀路",
     "addTitle": "添加刀路",
     "editTitle": "编辑刀路",
@@ -947,9 +958,9 @@ export const zh: TranslationDictionary = {
     "tabsByCount": "按固定数量",
     "tabsBySpacing": "按固定间距",
     "tabCount": "搭桥数量",
-    "tabSpacing": "搭桥中心距 ({unit})",
-    "tabWidth": "搭桥宽度 ({unit})",
-    "tabHeight": "搭桥高度 ({unit})",
+    "tabSpacing": "桥接间距 ({unit})",
+    "tabWidth": "桥接宽度 ({unit})",
+    "tabHeight": "桥接高度 ({unit})",
     "pocketDepth": "母模挖槽深度 ({unit})",
     "glueGap": "胶水缝隙净空 ({unit})",
     "sawAllowance": "公模切断锯切余量 ({unit})",
@@ -959,12 +970,12 @@ export const zh: TranslationDictionary = {
     "leadLength": "引线长度 ({unit})",
     "leadNone": "无",
     "leadArc": "圆弧引入 (90°)",
-    "leadLinear": "直线引入",
+    "leadLinear": "直线",
     "roughingPass": "粗加工走刀",
     "roughingTool": "粗加工刀具",
     "roughingStepdown": "粗加工下刀深度 ({unit})",
     "roughingStepover": "粗加工行距比例 (0–1)",
-    "roughingAllowance": "粗加工预留精加工余量 ({unit})",
+    "roughingAllowance": "留给精加工 ({unit})",
     "rampAngle": "进刀斜坡角度 (°)",
     "toolType": "刀具类型",
     "toolNumber": "刀具编号 (T)",
@@ -1372,25 +1383,6 @@ export const zh: TranslationDictionary = {
     "noContoursWarn": "警告 · 在当前阈值下未找到任何轮廓。",
     "tracePlace": "描摹并放置"
   },
-  "opItem": {
-    "dragToReorder": "拖拽以调整加工次序",
-    "bottomFace": "▽ 背面",
-    "bottomFaceTip": "背面工序 — 翻转后加工，按镜像定位",
-    "selectExport": "选中以合并导出程序",
-    "selectExportBoth": "选中以合并导出程序 (包含两道走刀)",
-    "estimatedBallpark": "估算加工耗时 (基于恒定进给的大致估算；不含加减速与停顿)",
-    "warnNoGeometry": "警告 · 未关联任何几何图形 — 无切削内容",
-    "warnNoLaser": "警告 · 无激光对应工序 — 请改用切割、划线或雕刻",
-    "warnRoughGouge": "警告 · 粗加工深度已低于精加工表面 (过切)",
-    "exportToolpath": "导出此条刀路",
-    "showCutterPath": "在画布上显示此刀路的走刀路迹",
-    "hideCutterPath": "在画布上隐藏此刀路的走刀路迹",
-    "followsPattern": "↳ 跟随阵列 · 加工 {count} 处",
-    "followsPatternTip": "该刀路覆盖整个阵列，并自动跟随阵列数量的变化同步更新。",
-    "laserFromLayerTip": "功率、速度与遍数继承自“{name}”图层。可在图层面板中调整，也可打开该刀路单独设置。",
-    "noLaserEquivTip": "“{name}”为 {type} 工序：激光加工不支持此类工序，导出 G代码时将被跳过。",
-    "savedPresetToast": "已保存预设“{name}”"
-  },
   "constraintHints": {
     "coincident": "选择 2 个点，或 1 个圆 + 1 条线",
     "horizontal": "选择 1 条线或 2 个点",
@@ -1414,5 +1406,121 @@ export const zh: TranslationDictionary = {
     "conflicts": "约束冲突或导致草图过约束",
     "tangentOutsideSweep": "已添加相切 — 切点位于当前圆弧有效包角之外",
     "added": "已添加{type}"
+  },
+  "opItem": {
+    "highlighted": "此刀路的走刀路径已在图纸上前置显示 — 再次点击可放回其余刀路之中",
+    "highlightTip": "点击可在图纸上前置显示此刀路的走刀路径",
+    "selectForExport": "选中以合并导出",
+    "selectForExportBoth": "选中以合并导出（两道工序）",
+    "dragToReorder": "拖动以调整顺序",
+    "bottomFace": "底面 — 翻面后加工，镜像",
+    "fill": "填充",
+    "kerf": "切缝 {kerf}",
+    "beamLayer": "激光参数：{layer}",
+    "fromDepth": "（自 {depth}）",
+    "beamLayerTip": "功率、速度和遍数来自“{layer}”图层。在图层中修改会同时改变其上所有刀路；也可打开此刀路为其单独设置。",
+    "noLaserEquivalent": "警告 · 无激光对应工序 — 请使用切割、刻痕或雕刻",
+    "noLaserEquivalentTip": "“{name}”是{type}工序：没有激光刀路，导出 G 代码时会被跳过。",
+    "estimateTip": "预计运行时间（按恒定进给粗略估算，不含加减速与暂停）。",
+    "gougeWarning": "警告 · 粗加工低于精加工表面",
+    "gougeTip": "粗加工深度达 {rough} {unit}，而精加工仅到 {finish} {unit} — 会过切最终表面。请减小此工序的深度或增大精加工余量。",
+    "followsPattern": "↳ 跟随阵列 · 加工 {n} 处",
+    "followsPatternTip": "此刀路覆盖整个阵列，并随阵列数量变化自动更新。",
+    "noGeometry": "警告 · 无几何 — 不会加工任何内容",
+    "noGeometryTip": "此刀路未绑定任何图形，因此不产生运动，导出时会被跳过。请选中要加工的图形，然后删除并重新添加此刀路（或使用编辑）。",
+    "skimsBlank": "铣平坯料",
+    "skimsSpoilboard": "铣平牺牲板",
+    "cutsRegions": {
+      "other": "加工 {count} 个区域"
+    },
+    "cutsShapes": {
+      "other": "加工 {count} 个图形"
+    },
+    "faceTip": "铣平面的范围取自作业设置，而不是几何图形。",
+    "bindTip": "点击卡片可高亮此刀路加工的图形。",
+    "exportThis": "导出此刀路",
+    "savePresetTip": "将此刀路的功率、速度和遍数保存为材料预设",
+    "savePresetTitle": "保存材料预设",
+    "presetName": "预设名称",
+    "presetDefaultName": "{kind} 预设",
+    "presetSaved": "已保存预设“{name}”",
+    "showPath": "显示此刀路的走刀路径",
+    "hidePath": "隐藏此刀路的走刀路径",
+    "showBothPaths": "显示两道工序的走刀路径",
+    "hideBothPaths": "隐藏两道工序的走刀路径",
+    "exportRelief": "导出此浮雕作业（两道工序）",
+    "deleteBoth": "删除两道工序",
+    "roughing": "粗加工",
+    "finishing": "精加工",
+    "passHighlighted": "此工序的走刀路径已在图纸上前置显示 — 再次点击可放回其余刀路之中",
+    "passHighlightTip": "点击可在图纸上前置显示此工序的走刀路径",
+    "showPassPath": "显示此工序的走刀路径",
+    "hidePassPath": "隐藏此工序的走刀路径",
+    "deleteRoughingPass": "删除粗加工工序",
+    "deleteFinishingPass": "删除精加工工序"
+  },
+  "describe": {
+    "line": "直线 {len}",
+    "circle": "圆 ⌀{d}",
+    "arc": "圆弧 R{r}",
+    "curveClosed": {
+      "other": "闭合曲线（{count} 段）"
+    },
+    "curveOpen": {
+      "other": "开放曲线（{count} 段）"
+    },
+    "ellipse": "椭圆 {w} × {h}",
+    "rectangle": "矩形 {w} × {h}",
+    "polygon": "多边形（{count} 条边）",
+    "polylineClosed": {
+      "other": "闭合多段线（{count} 个点）"
+    },
+    "polylineOpen": {
+      "other": "开放多段线（{count} 个点）"
+    },
+    "bezier": "贝塞尔曲线",
+    "point": "点 ({x}, {y})",
+    "text": "文字“{text}”",
+    "image": "图像 {w} × {h}"
+  },
+  "geometry": {
+    "pickTip": "在画布上点击图元，将其添加到此刀路",
+    "fromSelTip": "添加画布上当前选中的内容",
+    "pickHint": "在画布上点击图元以添加",
+    "pickAreaHint": "点击封闭区域将其添加；再次点击可移除",
+    "noAreasPicking": "尚未选取区域 — 在画布上点击封闭区域内部",
+    "noAreasIdle": "尚未选取区域 — 按“选取”，然后点击封闭区域内部",
+    "area": "区域 {n} — {size}",
+    "areaIslands": {
+      "other": "{count} 个岛"
+    },
+    "areaTooSmall": "警告 · 对 ⌀{d} 刀具来说太小 — 不会加工",
+    "areaTight": "警告 · ⌀{d} 刀具勉强容纳 — 没有清除空间",
+    "areaTooSmallTip": "刀具比此区域还宽，刀具中心无处可走。刀路将为空，3D 预览中也不会显示任何内容。请选用更小的刀具或更大的区域。",
+    "areaTightTip": "刀具能放入，但几乎没有移动余量 — 只会刮削一刀。这种尺寸的孔请用钻头，或换更小的刀具。",
+    "areaNotEnclosed": "区域 {n} — 已不再封闭",
+    "removeArea": "移除此区域",
+    "noGeometry": "文档中没有几何图形",
+    "shapeGone": "图形已不在图纸中",
+    "island": "岛",
+    "islandTip": "保留不加工 — 刀路会绕开此图形清除材料。",
+    "removeShape": "从此刀路中移除该图形",
+    "shapes": {
+      "other": "{count} 个图形"
+    },
+    "islands": {
+      "other": "{count} 个岛"
+    },
+    "nothingPickedPicking": "尚未选取 — 在画布上点击一个图形",
+    "nothingPickedIdle": "尚未选取 — 按“选取”，然后在画布上点击一个图形",
+    "assignedIslands": "已归入岛",
+    "assignedBoundary": "已归入边界",
+    "chain": "链",
+    "chainTip": "选择相连的链",
+    "closedPath": {
+      "other": "闭合路径 — {count} 段"
+    },
+    "warning": "警告 · {message}",
+    "thisToolpath": "此刀路"
   }
 };

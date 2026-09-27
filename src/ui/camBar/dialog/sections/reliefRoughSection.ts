@@ -34,21 +34,21 @@ export function buildReliefRoughSection(
     state.includeRough = cb.checked;
     update();
   });
-  sec.appendChild(dField("Roughing pass", cb));
+  sec.appendChild(dField(t("toolpath.roughingPass"), cb));
 
   const body = document.createElement("div");
   sec.appendChild(body);
 
   if (rr) {
     body.appendChild(
-      buildToolSection(doc, rr, roughEvents, "Roughing Tool", "rough-tool-type-select"),
+      buildToolSection(doc, rr, roughEvents, t("toolpath.roughingTool"), "rough-tool-type-select"),
     );
     body.appendChild(
       paramRow(
         doc,
         rr,
         "stepdown",
-        `Stepdown (${doc.displayUnit})`,
+        t("toolpath.roughingStepdown", { unit: doc.displayUnit }),
         () => rr.stepdown,
         (v) => (rr.stepdown = v),
         "len",
@@ -59,7 +59,7 @@ export function buildReliefRoughSection(
         doc,
         rr,
         "stepover",
-        "Stepover (0–1)",
+        t("toolpath.roughingStepover"),
         () => rr.stepover,
         (v) => (rr.stepover = v),
       ).el,
@@ -69,7 +69,7 @@ export function buildReliefRoughSection(
         doc,
         rr,
         "finishAllowance",
-        `Leave for finish (${doc.displayUnit})`,
+        t("toolpath.roughingAllowance", { unit: doc.displayUnit }),
         () => rr.finishAllowance,
         (v) => (rr.finishAllowance = v),
         "len",
@@ -79,11 +79,11 @@ export function buildReliefRoughSection(
       doc,
       rr,
       "rampAngle",
-      "Ramp angle (°)",
+      t("toolpath.rampAngle"),
       () => rr.rampAngle ?? 0,
       (v) => (rr.rampAngle = v),
     );
-    ramp.inp.placeholder = "auto";
+    ramp.inp.placeholder = t("toolpath.auto");
     body.appendChild(ramp.el);
   }
 

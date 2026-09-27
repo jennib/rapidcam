@@ -22,7 +22,7 @@ export function buildTabsSection(
   tabEnabledCb.type = "checkbox";
   tabEnabledCb.checked = state.tabsEnabled;
   const tabEnabledLbl = document.createElement("label");
-  tabEnabledLbl.textContent = "Enable tabs";
+  tabEnabledLbl.textContent = t("toolpath.enableTabs");
   tabEnabledLbl.style.cssText = "font-size:12px;cursor:pointer;";
   tabEnabledLbl.addEventListener("click", () => {
     tabEnabledCb.click();
@@ -59,21 +59,23 @@ export function buildTabsSection(
     if (standing > 0) {
       tabWidthHint.style.color = "var(--accent)";
       tabWidthHint.textContent =
-        `→ leaves a ${lenU(standing, doc)} tab ` +
-        `(the ⌀${lenU(dia, doc)} tool cuts the rest away)`;
+        t("toolpath.tabLeaves", { tab: lenU(standing, doc), d: lenU(dia, doc) });
     } else {
       tabWidthHint.style.color = "var(--danger,#e05555)";
       tabWidthHint.textContent =
-        `Error · no tab remains — the ⌀${lenU(dia, doc)} tool cuts it clean away. ` +
-        `Use at least ${lenU(tabWidthFor(dia), doc)} for a ${lenU(DEFAULT_STANDING_TAB, doc)} tab.`;
+        t("toolpath.tabGone", {
+          d: lenU(dia, doc),
+          min: lenU(tabWidthFor(dia), doc),
+          standing: lenU(DEFAULT_STANDING_TAB, doc),
+        });
     }
   };
 
   const tabStrategySel = document.createElement("select");
   tabStrategySel.className = "unit";
   for (const [v, l] of [
-    ["count", "By count"],
-    ["spacing", "By spacing"],
+    ["count", t("toolpath.tabsByCount")],
+    ["spacing", t("toolpath.tabsBySpacing")],
   ] as const) {
     const o = document.createElement("option");
     o.value = v;
@@ -81,13 +83,13 @@ export function buildTabsSection(
     tabStrategySel.appendChild(o);
   }
   tabStrategySel.value = state.tabStrategy;
-  const tabStrategyRow = dField("Tabs by", tabStrategySel, CAM_TERMS.tabs);
+  const tabStrategyRow = dField(t("toolpath.tabsBy"), tabStrategySel, CAM_TERMS.tabs);
 
   const tabCountRow = paramRow(
     doc,
     state,
     "tabCount",
-    "Tab count",
+    t("toolpath.tabCount"),
     () => state.tabCount,
     (v) => {
       state.tabCount = v;
@@ -98,7 +100,7 @@ export function buildTabsSection(
     doc,
     state,
     "tabSpacing",
-    `Tab spacing (${doc.displayUnit})`,
+    t("toolpath.tabSpacing", { unit: doc.displayUnit }),
     () => state.tabSpacing,
     (v) => {
       state.tabSpacing = v;
@@ -109,7 +111,7 @@ export function buildTabsSection(
     doc,
     state,
     "tabWidth",
-    `Tab width (${doc.displayUnit})`,
+    t("toolpath.tabWidth", { unit: doc.displayUnit }),
     () => state.tabWidth,
     (v) => {
       state.tabWidth = v;
@@ -121,7 +123,7 @@ export function buildTabsSection(
     doc,
     state,
     "tabHeight",
-    `Tab height (${doc.displayUnit})`,
+    t("toolpath.tabHeight", { unit: doc.displayUnit }),
     () => state.tabHeight,
     (v) => {
       state.tabHeight = v;

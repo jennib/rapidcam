@@ -866,6 +866,17 @@ export const en = {
     "programAborted": "Program aborted."
   },
   "toolpath": {
+    "leadInLength": "Lead-in length ({unit})",
+    "leadOutLength": "Lead-out length ({unit})",
+    "auto": "auto",
+    "tabLeaves": "→ leaves a {tab} tab (the ⌀{d} tool cuts the rest away)",
+    "tabGone": "Error · no tab remains — the ⌀{d} tool cuts it clean away. Use at least {min} for a {standing} tab.",
+    "toolUnitIn": "Tool specified in inches (imperial)",
+    "toolUnitMm": "Tool specified in millimetres (metric)",
+    "toolSummaryTip": "Click the section title to change the tool",
+    "loadsAsToolNumber": "Loads as tool number {n}",
+    "noToolNumber": "No tool number set — the operation keeps its own",
+    "toolNumberClash": "Saved as T{n}, which \"{other}\" already uses. Renumber one in the Tool Library.",
     "earlierToolpath": "an earlier toolpath",
     "addTitle": "Add Toolpath",
     "editTitle": "Edit Toolpath",
@@ -951,9 +962,9 @@ export const en = {
     "tabsByCount": "By count",
     "tabsBySpacing": "By spacing",
     "tabCount": "Tab count",
-    "tabSpacing": "Spacing ({unit})",
-    "tabWidth": "Width ({unit})",
-    "tabHeight": "Height ({unit})",
+    "tabSpacing": "Tab spacing ({unit})",
+    "tabWidth": "Tab width ({unit})",
+    "tabHeight": "Tab height ({unit})",
     "pocketDepth": "Pocket depth ({unit})",
     "glueGap": "Glue gap ({unit})",
     "sawAllowance": "Saw allowance ({unit})",
@@ -963,12 +974,12 @@ export const en = {
     "leadLength": "Length ({unit})",
     "leadNone": "None",
     "leadArc": "Arc (90°)",
-    "leadLinear": "Straight (linear)",
+    "leadLinear": "Linear",
     "roughingPass": "Roughing pass",
     "roughingTool": "Roughing Tool",
     "roughingStepdown": "Stepdown ({unit})",
     "roughingStepover": "Stepover (0–1)",
-    "roughingAllowance": "Allowance ({unit})",
+    "roughingAllowance": "Leave for finish ({unit})",
     "rampAngle": "Ramp angle (°)",
     "toolType": "Tool Type",
     "toolNumber": "Tool # (T)",
@@ -1377,25 +1388,6 @@ export const en = {
     "noContoursWarn": "Warning · No contours found at this threshold.",
     "tracePlace": "Trace & Place"
   },
-  "opItem": {
-    "dragToReorder": "Drag to reorder",
-    "bottomFace": "▽ B",
-    "bottomFaceTip": "Bottom face — cut after the flip, mirrored",
-    "selectExport": "Select for combined export",
-    "selectExportBoth": "Select for combined export (both passes)",
-    "estimatedBallpark": "Estimated run time (constant-feed ballpark; excludes accel/dwell).",
-    "warnNoGeometry": "Warning · no geometry — cuts nothing",
-    "warnNoLaser": "Warning · no laser equivalent — use Cut, Score, or Engrave",
-    "warnRoughGouge": "Warning · roughing goes below the finish surface",
-    "exportToolpath": "Export this toolpath",
-    "showCutterPath": "Show this toolpath's cutter path",
-    "hideCutterPath": "Hide this toolpath's cutter path",
-    "followsPattern": "↳ follows pattern · cuts {count}",
-    "followsPatternTip": "This toolpath covers the whole pattern and tracks its count as it changes.",
-    "laserFromLayerTip": "Power, speed and passes come from the \"{name}\" layer. Edit them there to change every toolpath on it, or open this toolpath to give it its own.",
-    "noLaserEquivTip": "\"{name}\" is a {type} operation: it has no laser toolpath and is skipped during G-code export.",
-    "savedPresetToast": "Saved preset \"{name}\""
-  },
   "constraintHints": {
     "coincident": "Select 2 points, or 1 circle + 1 line",
     "horizontal": "Select 1 line or 2 points",
@@ -1419,6 +1411,132 @@ export const en = {
     "conflicts": "Constraint conflicts or over-constrains the sketch",
     "tangentOutsideSweep": "Added tangent — contact point lies outside the arc's sweep",
     "added": "Added {type}"
+  },
+  "opItem": {
+    "highlighted": "This toolpath's cutter path is brought forward on the drawing — click again to let it back into the set",
+    "highlightTip": "Click to bring this toolpath's cutter path forward on the drawing",
+    "selectForExport": "Select for combined export",
+    "selectForExportBoth": "Select for combined export (both passes)",
+    "dragToReorder": "Drag to reorder",
+    "bottomFace": "Bottom face — cut after the flip, mirrored",
+    "fill": "fill",
+    "kerf": "kerf {kerf}",
+    "beamLayer": "beam: {layer}",
+    "fromDepth": "(from {depth})",
+    "beamLayerTip": "Power, speed and passes come from the \"{layer}\" layer. Edit them there to change every toolpath on it, or open this toolpath to give it its own.",
+    "noLaserEquivalent": "Warning · no laser equivalent — use Cut, Score, or Engrave",
+    "noLaserEquivalentTip": "\"{name}\" is a {type} operation: it has no laser toolpath and is skipped during G-code export.",
+    "estimateTip": "Estimated run time (constant-feed ballpark; excludes accel/dwell).",
+    "gougeWarning": "Warning · roughing goes below the finish surface",
+    "gougeTip": "Roughing clears to {rough} {unit} but the finish op only reaches {finish} {unit} — it will gouge below the final surface. Lower this op's depth or raise its finish allowance.",
+    "followsPattern": "↳ follows pattern · cuts {n}",
+    "followsPatternTip": "This toolpath covers the whole pattern and tracks its count as it changes.",
+    "noGeometry": "Warning · no geometry — cuts nothing",
+    "noGeometryTip": "This toolpath isn't bound to any shape, so it produces no motion and is skipped on export. Select the shape(s) it should cut, then delete and re-add this toolpath (or use Edit).",
+    "skimsBlank": "skims the blank",
+    "skimsSpoilboard": "skims the spoilboard",
+    "cutsRegions": {
+      "one": "cuts {count} region",
+      "other": "cuts {count} regions"
+    },
+    "cutsShapes": {
+      "one": "cuts {count} shape",
+      "other": "cuts {count} shapes"
+    },
+    "faceTip": "Facing takes its extent from the job, not from geometry.",
+    "bindTip": "Click the card to highlight the shapes this toolpath cuts.",
+    "exportThis": "Export this toolpath",
+    "savePresetTip": "Save this toolpath's power, speed and passes as a material preset",
+    "savePresetTitle": "Save Material Preset",
+    "presetName": "Preset name",
+    "presetDefaultName": "{kind} preset",
+    "presetSaved": "Saved preset \"{name}\"",
+    "showPath": "Show this toolpath's cutter path",
+    "hidePath": "Hide this toolpath's cutter path",
+    "showBothPaths": "Show both passes' cutter paths",
+    "hideBothPaths": "Hide both passes' cutter paths",
+    "exportRelief": "Export this relief job (both passes)",
+    "deleteBoth": "Delete both passes",
+    "roughing": "Roughing",
+    "finishing": "Finishing",
+    "passHighlighted": "This pass's cutter path is brought forward on the drawing — click again to let it back into the set",
+    "passHighlightTip": "Click to bring this pass's cutter path forward on the drawing",
+    "showPassPath": "Show this pass's cutter path",
+    "hidePassPath": "Hide this pass's cutter path",
+    "deleteRoughingPass": "Delete roughing pass",
+    "deleteFinishingPass": "Delete finishing pass"
+  },
+  "describe": {
+    "line": "Line {len}",
+    "circle": "Circle ⌀{d}",
+    "arc": "Arc R{r}",
+    "curveClosed": {
+      "one": "Closed curve ({count} segment)",
+      "other": "Closed curve ({count} segments)"
+    },
+    "curveOpen": {
+      "one": "Open curve ({count} segment)",
+      "other": "Open curve ({count} segments)"
+    },
+    "ellipse": "Ellipse {w} × {h}",
+    "rectangle": "Rectangle {w} × {h}",
+    "polygon": "Polygon ({count} sides)",
+    "polylineClosed": {
+      "one": "Closed polyline ({count} point)",
+      "other": "Closed polyline ({count} points)"
+    },
+    "polylineOpen": {
+      "one": "Open polyline ({count} point)",
+      "other": "Open polyline ({count} points)"
+    },
+    "bezier": "Bezier curve",
+    "point": "Point ({x}, {y})",
+    "text": "Text \"{text}\"",
+    "image": "Image {w} × {h}"
+  },
+  "geometry": {
+    "pickTip": "Click entities on the canvas to add them to this toolpath",
+    "fromSelTip": "Add whatever is currently selected on the canvas",
+    "pickHint": "Click entities on the canvas to add them",
+    "pickAreaHint": "Click an enclosed area to add it; click again to remove",
+    "noAreasPicking": "No areas picked yet — click inside an enclosed area on the canvas",
+    "noAreasIdle": "No areas picked yet — press Pick, then click inside an enclosed area",
+    "area": "Area {n} — {size}",
+    "areaIslands": {
+      "one": "{count} island",
+      "other": "{count} islands"
+    },
+    "areaTooSmall": "Warning · too small for the ⌀{d} bit — cuts nothing",
+    "areaTight": "Warning · only just fits the ⌀{d} bit — no room to clear",
+    "areaTooSmallTip": "The bit is wider than this area, so there is nowhere for its centre to travel. The toolpath comes out empty and nothing appears in the 3-D preview. Pick a smaller bit, or a larger area.",
+    "areaTightTip": "The bit fits, but with almost no clearance to move — the cut will be a single scraping pass. Use a drill for a hole this size, or a smaller bit.",
+    "areaNotEnclosed": "Area {n} — no longer enclosed",
+    "removeArea": "Remove this area",
+    "noGeometry": "No geometry in document",
+    "shapeGone": "Shape no longer in drawing",
+    "island": "island",
+    "islandTip": "Left standing — the toolpath clears around this shape.",
+    "removeShape": "Remove this shape from the toolpath",
+    "shapes": {
+      "one": "{count} shape",
+      "other": "{count} shapes"
+    },
+    "islands": {
+      "one": "{count} island",
+      "other": "{count} islands"
+    },
+    "nothingPickedPicking": "Nothing picked yet — click a shape on the canvas",
+    "nothingPickedIdle": "Nothing picked yet — press Pick, then click a shape on the canvas",
+    "assignedIslands": "Assigned to Islands",
+    "assignedBoundary": "Assigned to Boundary",
+    "chain": "Chain",
+    "chainTip": "Select connected chain",
+    "closedPath": {
+      "one": "Closed path — {count} segment",
+      "other": "Closed path — {count} segments"
+    },
+    "warning": "Warning · {message}",
+    "thisToolpath": "This toolpath"
   }
 } as const;
 
