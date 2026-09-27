@@ -692,6 +692,11 @@ export class App {
       this.schedulePreviewUpdate();
       document.getElementById("floating-3d-btn")?.classList.add("hidden");
     } else {
+      // Otherwise closing mid-simulation strands simState off "idle": the next
+      // debounced update3DPreview (line ~1108) treats that as an active
+      // simulation forever and keeps skipping the rebuild, even for toolpaths
+      // added long after the panel was closed.
+      this.resetSimulation();
       webglHost.classList.add("hidden");
       divider.classList.add("hidden");
       canvasHost.style.flex = "";
