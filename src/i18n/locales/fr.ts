@@ -1794,6 +1794,16 @@ export const fr: TranslationDictionary = {
     "image": "Image {w} × {h}"
   },
   "geometry": {
+    "toggle": "Basculer",
+    "groupPlaceholder": {
+      "one": "Groupe — {count} entité",
+      "other": "Groupe — {count} entités"
+    },
+    "hideFullList": "Masquer la liste complète ▴",
+    "showAllShapes": {
+      "one": "Afficher la forme du dessin ({count}) ▾",
+      "other": "Afficher les {count} formes du dessin ▾"
+    },
     "pickTip": "Cliquez sur des éléments du canevas pour les ajouter à cette trajectoire",
     "fromSelTip": "Ajouter ce qui est actuellement sélectionné sur le canevas",
     "pickHint": "Cliquez sur des éléments du canevas pour les ajouter",
@@ -1949,6 +1959,9 @@ export const fr: TranslationDictionary = {
     "centred": "Centré"
   },
   "project": {
+    "pickerDescription": "Projet RapidCAM (.rcam)",
+    "openNotRcam": "Impossible d'ouvrir le fichier — ce n'est pas un fichier .rcam valide.",
+    "openUnreadable": "Impossible de lire le fichier.",
     "notRcam": "Impossible d'ouvrir « {name} » — ce n'est pas un fichier .rcam valide.",
     "andMore": "…et {n} de plus",
     "openedWithIssues": {
@@ -2561,5 +2574,53 @@ export const fr: TranslationDictionary = {
     "remember": "Mémoriser mon choix (modifiable dans les réglages machine)",
     "test": "Tester",
     "send": "Envoyer"
+  },
+  "update": {
+    "available": "RapidCAM {version} est disponible.",
+    "download": "Télécharger"
+  },
+  "about": {
+    "desc": "RapidCAM est un éditeur CAO/FAO 2D paramétrique conçu pour la CNC. Dessinez avec une géométrie entièrement contrainte — cotes et contraintes de parallélisme, de perpendicularité et de coïncidence gardent votre dessin exact au fil des itérations. Quand vous êtes prêt, générez les contours, poches et gravures en G-code directement depuis votre dessin.",
+    "version": "Version {version}  ·  © 2026 Tutti Studios",
+    "coffee": "Offrez-moi un café",
+    "desktopBefore": "Également disponible en ",
+    "desktopLink": "application de bureau",
+    "desktopAfter": " pour Windows, macOS et Linux."
+  },
+  "shortcuts": {
+    "title": "Raccourcis clavier",
+    "tools": "Outils",
+    "editing": "Édition",
+    "constraints": "Contraintes (avec une sélection)",
+    "fullGuide": "Guide complet (F1)",
+    "edit0": "Copier / couper / coller",
+    "edit1": "Dupliquer",
+    "edit2": "Tout sélectionner",
+    "edit3": "Décaler la sélection (plus / moins)",
+    "edit4": "Supprimer la sélection",
+    "edit5": "Annuler",
+    "edit6": "Rétablir (l'un ou l'autre)",
+    "edit7": "Créer un bloc",
+    "edit8": "Modifier le bloc",
+    "edit9": "Décomposer le bloc",
+    "edit10": "Joindre / décomposer",
+    "edit11": "Régénérer les répétitions périmées",
+    "edit12": "Basculer la géométrie de construction",
+    "edit13": "Zoomer sur la sélection",
+    "edit14": "Afficher / masquer l'arborescence",
+    "edit15": "Désactiver l'accrochage pour ce déplacement",
+    "edit16": "Sélection par cadre, même en partant d'un objet",
+    "edit17": "Panoramique",
+    "edit18": "Annuler l'outil · vider la sélection",
+    "editKey3": "Flèches (+Maj / +Alt)",
+    "editKey4": "Suppr",
+    "editKey15": "Ctrl pendant le glissement",
+    "editKey16": "Maj + glisser",
+    "editKey17": "Espace + glisser / glisser avec le bouton du milieu",
+    "editKey18": "Échap",
+    "con0": "Horizontale / verticale",
+    "con1": "Coïncidence",
+    "con2": "Parallèle / perpendiculaire",
+    "con3": "Égalité"
   }
 };

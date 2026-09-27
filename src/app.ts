@@ -98,6 +98,7 @@ import { ContextMenu, type ContextMenuEntry } from "./ui/contextMenu";
 import { DesignTreePanel, describeEntity } from "./ui/designTree";
 import { DimEditor } from "./ui/dimEditor";
 import { showError } from "./ui/errorNotice";
+import { localizedOpenFileText } from "./ui/fileText";
 import { openGeneratorDialog } from "./ui/generatorDialog";
 import { showHelpDialog } from "./ui/helpDialog";
 import { LayersBar } from "./ui/layersBar";
@@ -2078,7 +2079,7 @@ export class App {
    * obvious second thing to do and an Exit-first dance would be busywork.
    */
   private async fileCompare(): Promise<void> {
-    const picked = await openFile();
+    const picked = await openFile(localizedOpenFileText());
     if (!picked) return; // cancelled — leave any existing compare alone
     try {
       this.compare = buildCompare(this.doc, picked.file, picked.name, this.project.currentFileName);

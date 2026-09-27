@@ -1328,3 +1328,22 @@ describe("3D preview text", () => {
     }
   });
 });
+
+describe("shortcut overlay and open-file text", () => {
+  it("the English dictionary says what the overlay's own tables say", async () => {
+    const { EDITING_KEYS, CONSTRAINT_KEYS_HELP } = await import("../src/ui/shortcutOverlay");
+    const d = en.shortcuts as Record<string, string>;
+    EDITING_KEYS.forEach(([keys, action], i) => {
+      expect(d[`edit${i}`], `edit${i}`).toBe(action);
+      if (d[`editKey${i}`] !== undefined) expect(d[`editKey${i}`], `editKey${i}`).toBe(keys);
+    });
+    CONSTRAINT_KEYS_HELP.forEach(([, action], i) => expect(d[`con${i}`], `con${i}`).toBe(action));
+  });
+
+  it("openFile's English defaults match the dictionary", async () => {
+    const { OPEN_FILE_TEXT_EN } = await import("../src/io/fileio");
+    const { localizedOpenFileText } = await import("../src/ui/fileText");
+    setLocaleSetting("en");
+    expect(localizedOpenFileText()).toEqual(OPEN_FILE_TEXT_EN);
+  });
+});

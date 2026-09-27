@@ -1788,6 +1788,16 @@ export const en = {
     "image": "Image {w} × {h}"
   },
   "geometry": {
+    "toggle": "Toggle",
+    "groupPlaceholder": {
+      "one": "Group — {count} entity",
+      "other": "Group — {count} entities"
+    },
+    "hideFullList": "Hide the full list ▴",
+    "showAllShapes": {
+      "one": "Show all {count} shape in the drawing ▾",
+      "other": "Show all {count} shapes in the drawing ▾"
+    },
     "pickTip": "Click entities on the canvas to add them to this toolpath",
     "fromSelTip": "Add whatever is currently selected on the canvas",
     "pickHint": "Click entities on the canvas to add them",
@@ -1943,6 +1953,9 @@ export const en = {
     "centred": "Centred"
   },
   "project": {
+    "pickerDescription": "RapidCAM Project (.rcam)",
+    "openNotRcam": "Could not open file — not a valid .rcam file.",
+    "openUnreadable": "Could not read the file.",
     "notRcam": "Could not open \"{name}\" — not a valid .rcam file.",
     "andMore": "…and {n} more",
     "openedWithIssues": {
@@ -2555,6 +2568,54 @@ export const en = {
     "remember": "Remember my choice (can be changed in Machine Settings)",
     "test": "Test",
     "send": "Send"
+  },
+  "update": {
+    "available": "RapidCAM {version} is available.",
+    "download": "Download"
+  },
+  "about": {
+    "desc": "RapidCAM is a parametric 2D CAD/CAM editor built for CNC work. Draw with fully constrained geometry — dimensions, parallel, perpendicular, and coincident constraints keep your design exact as you iterate. When you're ready, generate G-code profiles, pockets, and engrave paths directly from your drawing.",
+    "version": "Version {version}  ·  © 2026 Tutti Studios",
+    "coffee": "Buy me a coffee",
+    "desktopBefore": "Also available as a ",
+    "desktopLink": "desktop app",
+    "desktopAfter": " for Windows, macOS and Linux."
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "tools": "Tools",
+    "editing": "Editing",
+    "constraints": "Constraints (with a selection)",
+    "fullGuide": "Full User Guide (F1)",
+    "edit0": "Copy / cut / paste",
+    "edit1": "Duplicate",
+    "edit2": "Select all",
+    "edit3": "Nudge selection (larger / finer)",
+    "edit4": "Delete selection",
+    "edit5": "Undo",
+    "edit6": "Redo (either chord)",
+    "edit7": "Make block",
+    "edit8": "Edit block",
+    "edit9": "Explode block",
+    "edit10": "Join / explode",
+    "edit11": "Regenerate stale patterns",
+    "edit12": "Toggle construction geometry",
+    "edit13": "Zoom to selection",
+    "edit14": "Show / hide the design tree",
+    "edit15": "Disable snapping for that move",
+    "edit16": "Marquee select, even starting over objects",
+    "edit17": "Pan",
+    "edit18": "Cancel tool · clear selection",
+    "editKey3": "Arrows (+Shift / +Alt)",
+    "editKey4": "Delete",
+    "editKey15": "Ctrl while dragging",
+    "editKey16": "Shift + drag",
+    "editKey17": "Space + drag / middle drag",
+    "editKey18": "Escape",
+    "con0": "Horizontal / vertical",
+    "con1": "Coincident",
+    "con2": "Parallel / perpendicular",
+    "con3": "Equal"
   }
 } as const;
 

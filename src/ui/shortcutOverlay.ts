@@ -12,11 +12,12 @@
  * `shell/commands.ts` is missing from this list.
  */
 
+import { t } from "../i18n";
 import { TOOLS } from "../tools/shortcuts";
 import { showHelpDialog } from "./helpDialog";
 import { registerModal } from "./modal";
 
-const EDITING_KEYS: [string, string][] = [
+export const EDITING_KEYS: [string, string][] = [
   ["Ctrl+C / Ctrl+X / Ctrl+V", "Copy / cut / paste"],
   ["Ctrl+D", "Duplicate"],
   ["Ctrl+A", "Select all"],
@@ -38,7 +39,7 @@ const EDITING_KEYS: [string, string][] = [
   ["Escape", "Cancel tool · clear selection"],
 ];
 
-const CONSTRAINT_KEYS_HELP: [string, string][] = [
+export const CONSTRAINT_KEYS_HELP: [string, string][] = [
   ["H / V", "Horizontal / vertical"],
   ["C", "Coincident"],
   ["P / K", "Parallel / perpendicular"],
@@ -64,7 +65,7 @@ export function showShortcutOverlay(): void {
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
   const h = document.createElement("h3");
-  h.textContent = "Keyboard shortcuts";
+  h.textContent = t("shortcuts.title");
   hdr.appendChild(h);
   dialog.appendChild(hdr);
 
@@ -75,15 +76,15 @@ export function showShortcutOverlay(): void {
 
   // The tool's real label, not a capitalized id — that gave "Rect" for the
   // Rectangle tool and "Bezier" where the palette says something else.
-  const toolRows: [string, string][] = Object.values(TOOLS)
-    .filter((t) => t.key)
-    .map((t) => [(t.key as string).toUpperCase(), t.label]);
+  const toolRows: [string, string][] = Object.entries(TOOLS)
+    .filter(([, tool]) => tool.key)
+    .map(([id, tool]) => [(tool.key as string).toUpperCase(), toolName(id, tool.label)]);
 
-  body.appendChild(column("Tools", toolRows));
+  body.appendChild(column(t("shortcuts.tools"), toolRows));
   const right = document.createElement("div");
   right.style.cssText = "flex:1;display:flex;flex-direction:column;gap:16px;";
-  right.appendChild(section("Editing", EDITING_KEYS));
-  right.appendChild(section("Constraints (with a selection)", CONSTRAINT_KEYS_HELP));
+  right.appendChild(section(t("shortcuts.editing"), localizeRows("edit", EDITING_KEYS)));
+  right.appendChild(section(t("shortcuts.constraints"), localizeRows("con", CONSTRAINT_KEYS_HELP)));
   body.appendChild(right);
 
   const ftr = document.createElement("div");
@@ -94,7 +95,7 @@ export function showShortcutOverlay(): void {
 
   const docsBtn = document.createElement("button");
   docsBtn.className = "btn";
-  docsBtn.textContent = "Full User Guide (F1)";
+  docsBtn.textContent = t("shortcuts.fullGuide");
   docsBtn.addEventListener("click", () => {
     close();
     showHelpDialog("shortcuts-reference");
@@ -103,7 +104,7 @@ export function showShortcutOverlay(): void {
 
   const okBtn = document.createElement("button");
   okBtn.className = "btn tp-apply-btn";
-  okBtn.textContent = "Close";
+  okBtn.textContent = t("common.close");
   ftr.appendChild(okBtn);
   dialog.appendChild(ftr);
 
@@ -144,4 +145,30 @@ export function showShortcutOverlay(): void {
     }
     return wrap;
   }
+}
+
+/** A tool's name in the reader's language (the palette's own table). */
+function toolName(id: string, fallback: string): string {
+  const key = `tools.${id}`;
+  const s = t(key);
+  return s !== key ? s : fallback;
+}
+
+/**
+ * Both columns in the reader's language, row by row. Only key captions with
+ * words in them ("Arrows", "Escape") have a translation; a chord keeps its
+ * printed key names.
+ */
+function localizeRows(
+  prefix: string,
+  rows: readonly (readonly [string, string])[],
+): [string, string][] {
+  const tr = (key: string, fallback: string): string => {
+    const s = t(key);
+    return s !== key ? s : fallback;
+  };
+  return rows.map(([keys, action], i) => [
+    tr(`shortcuts.${prefix}Key${i}`, keys),
+    tr(`shortcuts.${prefix}${i}`, action),
+  ]);
 }

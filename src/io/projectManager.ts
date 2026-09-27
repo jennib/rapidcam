@@ -2,7 +2,6 @@ import { track } from "../analytics";
 import { coverageSmoothingTolMM, traceImageOutline } from "../cam/imageTrace";
 import { hasSilhouette } from "../cam/stlHeightfield";
 import { isFontResolvable } from "../core/fontManager";
-import { buildOp } from "../generators/suggestOps";
 import {
   adjustGrey,
   decodeImageFile,
@@ -13,6 +12,8 @@ import {
 import { getBed } from "../core/prefs";
 import { selectionBounds } from "../core/transform";
 import { MM_PER_INCH } from "../core/units";
+import { buildOp } from "../generators/suggestOps";
+import { t, tPlural } from "../i18n";
 import { unreadableConstraintTypes } from "../model/constraints";
 import { unreadableDimensionTypes } from "../model/dimensions";
 import {
@@ -30,6 +31,7 @@ import { History } from "../model/history";
 import { uniqueId } from "../model/ids";
 import { copyToClipboard } from "../ui/clipboard";
 import { showError } from "../ui/errorNotice";
+import { localizedOpenFileText } from "../ui/fileText";
 import { openImageAdjustDialog } from "../ui/imageAdjustDialog";
 import {
   chooseDxfUnits,
@@ -41,7 +43,6 @@ import { confirmDialog, promptDialog } from "../ui/modal";
 import { openNewProjectDialog } from "../ui/newProjectDialog";
 import { openSTLImportDialog } from "../ui/stlImportDialog";
 import { toast } from "../ui/toast";
-import { t, tPlural } from "../i18n";
 import { clearDraft as dropDraft, getDraftMeta, loadDraftData, saveDraft } from "./draftStore";
 import { exportDxf } from "./dxfExport";
 import { importDxf } from "./dxfImport";
@@ -247,7 +248,7 @@ export class ProjectManager {
 
   async fileOpen(): Promise<void> {
     if (!(await this.confirmDiscard(t("dialog.discardActionOpenFile")))) return;
-    const result = await openFile();
+    const result = await openFile(localizedOpenFileText());
     if (!result) return;
     track("project_opened");
     this.loadDocument(result.file, result.name, result.handle ?? null);
@@ -391,7 +392,7 @@ export class ProjectManager {
           : `${this.currentFileName}.rcam`,
         types: [
           {
-            description: "RapidCAM Project (.rcam)",
+            description: t("project.pickerDescription"),
             accept: { "application/json": [".rcam"] },
           },
         ],
@@ -408,7 +409,9 @@ export class ProjectManager {
       // told nothing and their handle was quietly abandoned. Say so and stop;
       // a save that did not happen must never look like one that did.
       console.error("Save failed:", e);
-      showError(t("project.saveFailed", { name: this.currentFileName, error: (e as Error).message }));
+      showError(
+        t("project.saveFailed", { name: this.currentFileName, error: (e as Error).message }),
+      );
     }
   }
 
@@ -510,9 +513,7 @@ export class ProjectManager {
   }
 
   async loadExample(entry: ExampleEntry): Promise<void> {
-    if (
-      !(await this.confirmDiscard(t("dialog.discardActionOpenExample", { name: entry.name })))
-    )
+    if (!(await this.confirmDiscard(t("dialog.discardActionOpenExample", { name: entry.name }))))
       return;
     track("example_opened", { name: entry.name });
     // No file handle: a later Save prompts for a new file, leaving the bundled example intact.
@@ -1023,10 +1024,7 @@ export class ProjectManager {
     const warnings = result.warnings;
     const raw = result.entities;
     if (raw.length === 0) {
-      showError(
-        t("project.dxfEmpty") +
-          (warnings.length ? `\n\n${warnings.join("\n")}` : ""),
-      );
+      showError(t("project.dxfEmpty") + (warnings.length ? `\n\n${warnings.join("\n")}` : ""));
       return;
     }
 
@@ -1186,7 +1184,8 @@ export class ProjectManager {
     // Reports its losses like dxfExport does. Without this the export was
     // silent about dropping points and images — see SvgExportResult.
     toast(
-      t("project.exported", { file: `${this.currentFileName}.svg` }) + (warnings.length ? ` · ${warnings[0]}` : ""),
+      t("project.exported", { file: `${this.currentFileName}.svg` }) +
+        (warnings.length ? ` · ${warnings[0]}` : ""),
       5000,
     );
   }
@@ -1202,7 +1201,8 @@ export class ProjectManager {
     a.click();
     URL.revokeObjectURL(url);
     toast(
-      t("project.exported", { file: `${this.currentFileName}.dxf` }) + (warnings.length ? ` · ${warnings[0]}` : ""),
+      t("project.exported", { file: `${this.currentFileName}.dxf` }) +
+        (warnings.length ? ` · ${warnings[0]}` : ""),
       5000,
     );
   }

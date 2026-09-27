@@ -1763,6 +1763,14 @@ export const zh: TranslationDictionary = {
     "image": "图像 {w} × {h}"
   },
   "geometry": {
+    "toggle": "切换",
+    "groupPlaceholder": {
+      "other": "组 — {count} 个图元"
+    },
+    "hideFullList": "隐藏完整列表 ▴",
+    "showAllShapes": {
+      "other": "显示图纸中全部 {count} 个形状 ▾"
+    },
     "pickTip": "在画布上点击图元，将其添加到此刀路",
     "fromSelTip": "添加画布上当前选中的内容",
     "pickHint": "在画布上点击图元以添加",
@@ -1911,6 +1919,9 @@ export const zh: TranslationDictionary = {
     "centred": "已居中"
   },
   "project": {
+    "pickerDescription": "RapidCAM 项目 (.rcam)",
+    "openNotRcam": "无法打开文件 — 不是有效的 .rcam 文件。",
+    "openUnreadable": "无法读取文件。",
     "notRcam": "无法打开“{name}” — 不是有效的 .rcam 文件。",
     "andMore": "…还有 {n} 项",
     "openedWithIssues": {
@@ -2505,5 +2516,53 @@ export const zh: TranslationDictionary = {
     "remember": "记住我的选择（可在机器设置中更改）",
     "test": "测试",
     "send": "发送"
+  },
+  "update": {
+    "available": "RapidCAM {version} 已发布。",
+    "download": "下载"
+  },
+  "about": {
+    "desc": "RapidCAM 是为 CNC 加工打造的参数化 2D CAD/CAM 编辑器。使用完全约束的几何绘图 — 尺寸以及平行、垂直、重合约束让设计在反复修改中保持精确。准备好后，直接从图纸生成轮廓、型腔和雕刻的 G 代码。",
+    "version": "版本 {version}  ·  © 2026 Tutti Studios",
+    "coffee": "请我喝杯咖啡",
+    "desktopBefore": "也提供",
+    "desktopLink": "桌面应用",
+    "desktopAfter": "，支持 Windows、macOS 和 Linux。"
+  },
+  "shortcuts": {
+    "title": "键盘快捷键",
+    "tools": "工具",
+    "editing": "编辑",
+    "constraints": "约束（需先选择）",
+    "fullGuide": "完整用户指南 (F1)",
+    "edit0": "复制 / 剪切 / 粘贴",
+    "edit1": "创建副本",
+    "edit2": "全选",
+    "edit3": "微移所选（大步 / 小步）",
+    "edit4": "删除所选",
+    "edit5": "撤销",
+    "edit6": "重做（任一组合键）",
+    "edit7": "创建块",
+    "edit8": "编辑块",
+    "edit9": "炸开块",
+    "edit10": "合并 / 打散",
+    "edit11": "重新生成过时的阵列",
+    "edit12": "切换构造几何",
+    "edit13": "缩放至所选",
+    "edit14": "显示 / 隐藏设计树",
+    "edit15": "本次移动禁用捕捉",
+    "edit16": "框选（即使从对象上开始）",
+    "edit17": "平移",
+    "edit18": "取消工具 · 清除选择",
+    "editKey3": "方向键（+Shift / +Alt）",
+    "editKey4": "Delete",
+    "editKey15": "拖动时按住 Ctrl",
+    "editKey16": "Shift + 拖动",
+    "editKey17": "空格 + 拖动 / 中键拖动",
+    "editKey18": "Esc",
+    "con0": "水平 / 竖直",
+    "con1": "重合",
+    "con2": "平行 / 垂直",
+    "con3": "相等"
   }
 };

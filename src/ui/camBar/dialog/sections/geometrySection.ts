@@ -10,9 +10,11 @@ import {
 import { checkOpMachinability, regionReach } from "../../../../cam/machinability";
 import { interiorPoint, regionAtPoint } from "../../../../cam/regions";
 import { textToContours } from "../../../../cam/textOutlines";
+import { type CAMOperation, DEFAULTS } from "../../../../cam/types";
 import { groupContoursIntoRegions } from "../../../../cam/vcarve";
 import { formatLength } from "../../../../core/units";
 import type { Vec2 } from "../../../../core/vec2";
+import { t, tPlural } from "../../../../i18n";
 import type { CADDocument, GroupDef } from "../../../../model/document";
 import {
   ArcEntity,
@@ -21,12 +23,10 @@ import {
   LineEntity,
   TextEntity,
 } from "../../../../model/entities";
-import { type CAMOperation, DEFAULTS } from "../../../../cam/types";
 import { findContiguousChain, isValidFor, OP_SHAPE_OF_COMBO } from "../../../camBarHelpers";
 import { describeEntity } from "../../../designTree";
 import { dField, dSection, lenU } from "../dialogDom";
 import { effectiveToolDiameter, type OpDialogEvents, type OpState } from "../opDialogState";
-import { t, tPlural } from "../../../../i18n";
 
 export interface GeometrySectionController {
   root: HTMLElement;
@@ -345,9 +345,7 @@ export function buildGeometrySection(
     if (items.length === 0) {
       const mt = document.createElement("div");
       mt.className = "tp-entity-empty";
-      mt.textContent = pickModeActive
-        ? t("geometry.noAreasPicking")
-        : t("geometry.noAreasIdle");
+      mt.textContent = pickModeActive ? t("geometry.noAreasPicking") : t("geometry.noAreasIdle");
       entityList.appendChild(mt);
       return;
     }
@@ -390,9 +388,7 @@ export function buildGeometrySection(
               ? t("geometry.areaTooSmall", { d: lenU(dia, doc) })
               : t("geometry.areaTight", { d: lenU(dia, doc) });
           warn.title =
-            reach === "dead"
-              ? t("geometry.areaTooSmallTip")
-              : t("geometry.areaTightTip");
+            reach === "dead" ? t("geometry.areaTooSmallTip") : t("geometry.areaTightTip");
           desc.appendChild(warn);
         }
       } else {
@@ -600,7 +596,9 @@ export function buildGeometrySection(
       desc.textContent = describeEntity(e, doc.displayUnit);
       if (inOther) {
         desc.style.opacity = "0.45";
-        desc.title = t(section === "boundary" ? "geometry.assignedIslands" : "geometry.assignedBoundary");
+        desc.title = t(
+          section === "boundary" ? "geometry.assignedIslands" : "geometry.assignedBoundary",
+        );
       }
 
       lbl.appendChild(cb);
@@ -671,7 +669,9 @@ export function buildGeometrySection(
       desc.textContent = tPlural("geometry.closedPath", chain.length);
       if (disabled) {
         desc.style.opacity = "0.45";
-        desc.title = t(section === "boundary" ? "geometry.assignedIslands" : "geometry.assignedBoundary");
+        desc.title = t(
+          section === "boundary" ? "geometry.assignedIslands" : "geometry.assignedBoundary",
+        );
       }
 
       lbl.appendChild(cb);
@@ -714,7 +714,7 @@ export function buildGeometrySection(
           const lToggle = document.createElement("button");
           lToggle.className = "btn";
           lToggle.style.cssText = "padding:2px 6px;font-size:10px;";
-          lToggle.textContent = "Toggle";
+          lToggle.textContent = t("geometry.toggle");
           lToggle.addEventListener("click", () => {
             const valid = layerEnts.filter(
               (e) => isValidFor(e, state.combo) && !otherSet.has(e.id),
@@ -769,7 +769,7 @@ export function buildGeometrySection(
           const nameInput = document.createElement("input");
           nameInput.type = "text";
           nameInput.value = group.name;
-          nameInput.placeholder = `Group — ${gEnts.length} ${gEnts.length === 1 ? "entity" : "entities"}`;
+          nameInput.placeholder = tPlural("geometry.groupPlaceholder", gEnts.length);
           nameInput.style.cssText =
             "background:transparent;border:none;border-bottom:1px solid var(--border);" +
             "color:var(--text);font:inherit;font-style:italic;width:160px;padding:0 2px;outline:none;";
@@ -829,8 +829,8 @@ export function buildGeometrySection(
       // `list.hidden` reported true, which is a confusing thing to debug.
       list.style.display = showAllGeometry ? "" : "none";
       allToggle.textContent = showAllGeometry
-        ? "Hide the full list ▴"
-        : `Show all ${ents.length} shape${ents.length === 1 ? "" : "s"} in the drawing ▾`;
+        ? t("geometry.hideFullList")
+        : tPlural("geometry.showAllShapes", ents.length);
     };
     // Nothing to disclose when every shape in the drawing is already in the
     // toolpath — the chips above can remove them, so the list would only repeat
