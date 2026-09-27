@@ -30,14 +30,21 @@ export function dField(label: string, control: HTMLElement, help?: string): HTML
   l.textContent = label;
   g.appendChild(l);
   g.appendChild(control);
-  if (help) {
-    const termKey = Object.keys(CAM_TERMS).find(
-      (k) => CAM_TERMS[k as keyof typeof CAM_TERMS] === help,
-    );
-    const translated = termKey ? t(`camTerms.${termKey}`) : help;
-    g.title = translated && translated !== `camTerms.${termKey}` ? translated : help;
-  }
+  if (help) g.title = termTip(help);
   return g;
+}
+
+/**
+ * A glossary tooltip in the reader's language. Callers pass the English
+ * `CAM_TERMS.<key>` (the drift guard in test/camTerms.test.ts reads those
+ * references), and the matching `camTerms.<key>` translation is shown; any
+ * other text passes through unchanged.
+ */
+export function termTip(help: string): string {
+  const termKey = Object.keys(CAM_TERMS).find(
+    (k) => CAM_TERMS[k as keyof typeof CAM_TERMS] === help,
+  );
+  return termKey ? t(`camTerms.${termKey}`) : help;
 }
 
 /**

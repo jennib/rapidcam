@@ -20,7 +20,7 @@ import { getMachineHasCoolant } from "../../../../core/prefs";
 import { formatFeed, formatLength, toMM } from "../../../../core/units";
 import type { CADDocument } from "../../../../model/document";
 import { type Entity, RasterImageEntity } from "../../../../model/entities";
-import { attachDisclosure, dField, dSection, lenU, markAdvanced, paramRow } from "../dialogDom";
+import { attachDisclosure, dField, dSection, lenU, markAdvanced, paramRow, termTip } from "../dialogDom";
 import { CAM_TERMS } from "../../../../cam/camTerms";
 import { reliefToolSupported } from "../../../../cam/reliefEncoding";
 import type { OpDialogEvents, OpState } from "../opDialogState";
@@ -1127,7 +1127,7 @@ export function buildCutSection(
     // Set on the row rather than through paramRow's `help`, which is applied
     // once at construction; cleared on the way out so the v-carve tooltip
     // cannot linger on a profile.
-    depthRow.el.title = isVCarveDepth ? CAM_TERMS.vcarveFlatDepth : "";
+    depthRow.el.title = isVCarveDepth ? termTip(CAM_TERMS.vcarveFlatDepth) : "";
     // Gated on the SAME list the emitter and the lint read, so a row can never
     // offer a number the toolpath will ignore. A relief is the one case the type
     // alone cannot answer: it writes an `engrave` op, which does honour a start

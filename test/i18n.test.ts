@@ -1081,3 +1081,19 @@ describe("English labels that other surfaces quote by name", () => {
     expect(jobKindLabels()).toEqual(JOB_KIND_LABELS);
   });
 });
+
+describe("the CAM glossary", () => {
+  it("English dictionary text is the CAM_TERMS text (tooltips find their key by it)", async () => {
+    const { CAM_TERMS } = await import("../src/cam/camTerms");
+    expect(en.camTerms).toEqual(CAM_TERMS);
+  });
+
+  it("a glossary tooltip follows the language", async () => {
+    const { CAM_TERMS } = await import("../src/cam/camTerms");
+    const { termTip } = await import("../src/ui/camBar/dialog/dialogDom");
+    setLocaleSetting("fr");
+    expect(termTip(CAM_TERMS.vcarveFlatDepth)).toBe(fr.camTerms.vcarveFlatDepth);
+    expect(termTip("not a term")).toBe("not a term");
+    setLocaleSetting("en");
+  });
+});
