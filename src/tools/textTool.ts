@@ -1,21 +1,22 @@
-import type { Vec2 } from "../core/vec2";
-import { TextEntity } from "../model/entities";
-import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
-import type { PreviewShape } from "../view/overlay";
-import { ICONS } from "./icons";
-import { openTextDialog, type TextParams } from "../ui/textEditDialog";
-import {
-  DEFAULT_LINE_SPACING,
-  type TextAlign,
-  defaultFontId,
-  getTextInkBox,
-} from "../core/fontManager";
 import { textToContours } from "../cam/textOutlines";
 import {
+  type AlignmentGuide,
   extractAlignmentTargets,
   resolvePointAlignment,
-  type AlignmentGuide,
 } from "../core/alignmentGuides";
+import {
+  DEFAULT_LINE_SPACING,
+  defaultFontId,
+  getTextInkBox,
+  type TextAlign,
+} from "../core/fontManager";
+import type { Vec2 } from "../core/vec2";
+import { t } from "../i18n";
+import { TextEntity } from "../model/entities";
+import { openTextDialog, type TextParams } from "../ui/textEditDialog";
+import type { PreviewShape } from "../view/overlay";
+import { ICONS } from "./icons";
+import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 /**
  * Text tool — place first, then type (the Fusion / SolidWorks / LightBurn flow).
@@ -110,8 +111,8 @@ export class TextTool implements Tool {
         align: this.pendingAlign,
         lineSpacing: this.pendingSpacing,
       },
-      applyLabel: "Place",
-      title: "Place Text",
+      applyLabel: t("textEdit.place"),
+      title: t("textEdit.placeTitle"),
       displayUnit: ctx.doc.displayUnit,
       // Non-blocking side-docked panel so the glyph preview stays visible while
       // typing, and canvas clicks can move the anchor (see onPointerDown).

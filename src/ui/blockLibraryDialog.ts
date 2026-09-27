@@ -7,6 +7,7 @@
  */
 
 import type { Vec2 } from "../core/vec2";
+import { t, tPlural } from "../i18n";
 import {
   deleteBlock,
   insertBlockAsGroup,
@@ -42,7 +43,7 @@ export function openBlockLibraryDialog(
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
   const h = document.createElement("h3");
-  h.textContent = "Insert Block";
+  h.textContent = t("blocks.insertTitle");
   hdr.appendChild(h);
   dialog.appendChild(hdr);
 
@@ -54,7 +55,7 @@ export function openBlockLibraryDialog(
   const scaleRow = document.createElement("div");
   scaleRow.style.cssText = "display:flex;align-items:center;gap:8px;";
   const scaleLabel = document.createElement("label");
-  scaleLabel.textContent = "Scale";
+  scaleLabel.textContent = t("blocks.scale");
   scaleLabel.style.cssText = "font-size:13px;color:var(--text);";
   const scaleInput = document.createElement("input");
   scaleInput.type = "number";
@@ -75,7 +76,7 @@ export function openBlockLibraryDialog(
   const linkedInput = document.createElement("input");
   linkedInput.type = "checkbox";
   const linkedText = document.createElement("span");
-  linkedText.textContent = "Linked instance (shares a definition)";
+  linkedText.textContent = t("blocks.linkedInstance");
   linkedRow.append(linkedInput, linkedText);
   body.appendChild(linkedRow);
 
@@ -86,8 +87,7 @@ export function openBlockLibraryDialog(
   if (blocks.length === 0) {
     const empty = document.createElement("div");
     empty.style.cssText = "padding:10px;font-size:12px;color:var(--text-dim);";
-    empty.textContent =
-      "The library is empty — select a block and choose Edit ▸ Save Block to Library.";
+    empty.textContent = t("blocks.emptyHint");
     list.appendChild(empty);
   } else {
     for (const def of blocks) {
@@ -99,11 +99,11 @@ export function openBlockLibraryDialog(
       name.style.cssText =
         "flex:1;font-size:13px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
       name.textContent = def.name;
-      name.title = `${def.name} · ${def.entities.length} member${def.entities.length === 1 ? "" : "s"}`;
+      name.title = tPlural("blocks.members", def.entities.length, { name: def.name });
 
       const insertBtn = document.createElement("button");
       insertBtn.className = "btn tp-apply-btn";
-      insertBtn.textContent = "Insert";
+      insertBtn.textContent = t("blocks.insert");
       insertBtn.addEventListener("click", () => {
         const scale = Number.parseFloat(scaleInput.value);
         opts.begin();
@@ -117,7 +117,7 @@ export function openBlockLibraryDialog(
         backdrop.remove();
         if (inserted.length === 0) {
           // The only way this happens: the block would contain itself.
-          toast(`"${def.name}" cannot be inserted here — it would contain itself`);
+          toast(t("blocks.containsItself", { name: def.name }));
           return;
         }
         onInserted();
@@ -125,36 +125,36 @@ export function openBlockLibraryDialog(
 
       const renBtn = document.createElement("button");
       renBtn.className = "btn";
-      renBtn.textContent = "Rename";
-      renBtn.title = "Rename this block in the library";
+      renBtn.textContent = t("blocks.rename");
+      renBtn.title = t("blocks.renameTip");
       renBtn.addEventListener("click", async () => {
         const next = await promptDialog({
-          title: "Rename Block",
-          label: "Block name",
+          title: t("blocks.renamePromptTitle"),
+          label: t("blocks.renamePromptLabel"),
           initial: def.name,
-          confirmLabel: "Rename",
+          confirmLabel: t("blocks.rename"),
         });
         if (next === null) return;
         renameBlock(def.id, next);
-        def.name = next.trim() || "Block";
+        def.name = next.trim() || t("designTree.block");
         name.textContent = def.name;
-        name.title = `${def.name} · ${def.entities.length} member${def.entities.length === 1 ? "" : "s"}`;
-        toast(`Renamed to "${def.name}"`);
+        name.title = tPlural("blocks.members", def.entities.length, { name: def.name });
+        toast(t("blocks.renamed", { name: def.name }));
       });
 
       const delBtn = document.createElement("button");
       delBtn.className = "btn";
-      delBtn.textContent = "Delete";
-      delBtn.title = "Remove this block from the library";
+      delBtn.textContent = t("blocks.delete");
+      delBtn.title = t("blocks.deleteTip");
       delBtn.addEventListener("click", () => {
         deleteBlock(def.id);
         row.remove();
         if (list.children.length === 0) {
           const empty = document.createElement("div");
-          empty.textContent = "The library is empty.";
+          empty.textContent = t("blocks.emptyShort");
           list.appendChild(empty);
         }
-        toast(`Deleted "${def.name}" from the library`);
+        toast(t("blocks.deleted", { name: def.name }));
       });
 
       row.append(name, insertBtn, renBtn, delBtn);
@@ -168,7 +168,7 @@ export function openBlockLibraryDialog(
   ftr.className = "tp-dialog-footer";
   const closeBtn = document.createElement("button");
   closeBtn.className = "btn";
-  closeBtn.textContent = "Close";
+  closeBtn.textContent = t("common.close");
   closeBtn.addEventListener("click", () => backdrop.remove());
   ftr.appendChild(closeBtn);
   dialog.appendChild(ftr);

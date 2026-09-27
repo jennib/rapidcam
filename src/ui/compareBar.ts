@@ -8,6 +8,7 @@
  * silently invalidates the comparison you are reading.
  */
 
+import { t, tPlural } from "../i18n";
 import type { RcamDiff } from "../io/rcamDiff";
 import { COLORS } from "../view/colors";
 
@@ -20,11 +21,11 @@ export interface CompareBarCallbacks {
   onExit(): void;
 }
 
-const TOGGLES: { key: DiffToggleKey; label: string; color: keyof typeof COLORS }[] = [
-  { key: "added", label: "Added", color: "diffAdded" },
-  { key: "removed", label: "Removed", color: "diffRemoved" },
-  { key: "changed", label: "Changed", color: "diffChanged" },
-  { key: "unchanged", label: "Unchanged", color: "diffUnchanged" },
+const TOGGLES: { key: DiffToggleKey; color: keyof typeof COLORS }[] = [
+  { key: "added", color: "diffAdded" },
+  { key: "removed", color: "diffRemoved" },
+  { key: "changed", color: "diffChanged" },
+  { key: "unchanged", color: "diffUnchanged" },
 ];
 
 export class CompareBar {
@@ -69,41 +70,42 @@ export class CompareBar {
 
     const label = document.createElement("span");
     label.className = "cb-label";
-    label.textContent = "Compare";
+    label.textContent = t("compare.title");
     this.host.append(label);
 
     const against = document.createElement("span");
     against.className = "cmp-against";
-    against.textContent = `vs ${otherName}`;
-    against.title = `Comparing the open design against ${otherName}`;
+    against.textContent = t("compare.vs", { name: otherName });
+    against.title = t("compare.comparingAgainst", { name: otherName });
     this.host.append(against);
 
-    for (const t of TOGGLES) {
+    for (const tg of TOGGLES) {
+      const label = t(`compare.${tg.key}`);
       // "Unchanged" carries no number: it is a visibility control, and a count
       // of the geometry that did NOT change is not what anyone opened compare
       // to find out.
-      const n = t.key === "unchanged" ? null : diff.counts[t.key];
+      const n = tg.key === "unchanged" ? null : diff.counts[tg.key];
       // Rendered from the CURRENT visibility, not hardcoded on: the bar is
       // rebuilt whenever an edit re-runs the compare, and a class the user had
       // hidden must not quietly come back.
-      const on = shown[t.key];
+      const on = shown[tg.key];
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `cbtn cmp-toggle${on ? " on" : ""}`;
       btn.setAttribute("aria-pressed", String(on));
       btn.setAttribute(
         "aria-label",
-        n === null ? "Unchanged — show or hide" : `${t.label}, ${n} — show or hide`,
+        n === null ? t("compare.unchangedAria") : t("compare.countAria", { label, n }),
       );
-      btn.title = `Show or hide ${t.label.toLowerCase()} geometry`;
+      btn.title = t(`compare.toggleTip_${tg.key}`);
       btn.innerHTML =
-        `<span class="cmp-dot" style="background:${COLORS[t.color]}"></span>` +
-        `<span class="cmp-name">${t.label}</span>` +
+        `<span class="cmp-dot" style="background:${COLORS[tg.color]}"></span>` +
+        `<span class="cmp-name">${label}</span>` +
         (n === null ? "" : `<span class="cmp-n">${n}</span>`);
       btn.addEventListener("click", () => {
         const next = btn.classList.toggle("on");
         btn.setAttribute("aria-pressed", String(next));
-        this.cb.onToggle(t.key, next);
+        this.cb.onToggle(tg.key, next);
       });
       this.host.append(btn);
     }
@@ -118,8 +120,8 @@ export class CompareBar {
       prev.type = "button";
       prev.className = "cbtn cmp-step";
       prev.textContent = "◀";
-      prev.title = "Previous change";
-      prev.setAttribute("aria-label", "Previous change");
+      prev.title = t("compare.prevChange");
+      prev.setAttribute("aria-label", t("compare.prevChange"));
       prev.addEventListener("click", () => this.cb.onStep(-1));
       this.position = document.createElement("span");
       this.position.className = "cmp-pos";
@@ -127,8 +129,8 @@ export class CompareBar {
       next.type = "button";
       next.className = "cbtn cmp-step";
       next.textContent = "▶";
-      next.title = "Next change";
-      next.setAttribute("aria-label", "Next change");
+      next.title = t("compare.nextChange");
+      next.setAttribute("aria-label", t("compare.nextChange"));
       next.addEventListener("click", () => this.cb.onStep(1));
       nav.append(prev, this.position, next);
       this.host.append(nav);
@@ -143,15 +145,15 @@ export class CompareBar {
       const other = document.createElement("span");
       other.className = "cmp-other";
       const kinds = [...new Set(diff.other.map((o) => o.collection))].join(", ");
-      other.textContent = `${diff.other.length} change${diff.other.length === 1 ? "" : "s"} outside the drawing`;
-      other.title = `Not shown on the canvas — ${kinds}`;
+      other.textContent = tPlural("compare.outsideDrawing", diff.other.length);
+      other.title = t("compare.notOnCanvas", { kinds });
       this.host.append(other);
     }
 
     const exit = document.createElement("button");
     exit.type = "button";
     exit.className = "cbtn cmp-exit";
-    exit.textContent = "Exit Compare";
+    exit.textContent = t("compare.exit");
     exit.addEventListener("click", () => this.cb.onExit());
     this.host.append(exit);
   }

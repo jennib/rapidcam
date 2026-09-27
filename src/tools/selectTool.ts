@@ -1,3 +1,10 @@
+import {
+  type AlignmentGuide,
+  extractAlignmentTargets,
+  findAlignmentGuidesForMove,
+  findAlignmentGuidesForPoint,
+  findAlignmentGuidesForScale,
+} from "../core/alignmentGuides";
 import { distToSegment } from "../core/geom";
 import {
   applyRotate,
@@ -11,8 +18,10 @@ import {
   singleBlockOf,
   translateBlock,
 } from "../core/transform";
-import { editBlockStatus, enterBlockEdit, exitBlockEdit } from "../model/blockLibrary";
 import { clone, dist, sub, type Vec2 } from "../core/vec2";
+import { noteFeatureTranslation } from "../generators/index";
+import { t } from "../i18n";
+import { editBlockStatus, enterBlockEdit, exitBlockEdit } from "../model/blockLibrary";
 import type { Geo } from "../model/constraints";
 import {
   type Constraint,
@@ -20,8 +29,8 @@ import {
   constraintAnchors,
   type PointRef,
   pointRefKey,
-  seedConstraintPoints,
   type SegmentRef,
+  seedConstraintPoints,
 } from "../model/constraints";
 import {
   type Dimension,
@@ -46,21 +55,13 @@ import {
   type SnapPoint,
   TextEntity,
 } from "../model/entities";
-import { noteFeatureTranslation } from "../generators/index";
 import { constraintJacobianRankChange, type PinMap } from "../solver/solver";
 import { buildConstraintsFor } from "../ui/constraintBar";
 import { openTextDialog } from "../ui/textEditDialog";
-import {
-  extractAlignmentTargets,
-  findAlignmentGuidesForMove,
-  findAlignmentGuidesForScale,
-  findAlignmentGuidesForPoint,
-  type AlignmentGuide,
-} from "../core/alignmentGuides";
 import type { TransformBox, TransformHandle } from "../view/overlay";
 import type { Viewport } from "../view/viewport";
-import { constraintsForSnap } from "./lineTool";
 import { ICONS } from "./icons";
+import { constraintsForSnap } from "./lineTool";
 import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 const CONSTRAINT_KEYS: Record<string, ConstraintType> = {
@@ -914,8 +915,8 @@ export class SelectTool implements Tool {
           align: hitEnt.align,
           lineSpacing: hitEnt.lineSpacing,
         },
-        applyLabel: "Apply",
-        title: "Edit Text",
+        applyLabel: t("textEdit.apply"),
+        title: t("textEdit.editTitle"),
         displayUnit: ctx.doc.displayUnit,
         // Editing keeps the conventional dismiss: clicking away from an edit
         // abandons it, and nothing here tells the user to click the canvas.
