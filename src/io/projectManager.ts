@@ -444,10 +444,14 @@ export class ProjectManager {
     track("project_saved");
   }
 
+  /** The current design as a plain .rcam JSON object. */
+  serializeCurrentFile(): RcamFile {
+    return serializeDoc(this.doc, this.currentFileName);
+  }
+
   /** Copy the serialized .rcam project JSON to the clipboard. */
   copyFileToClipboard(): void {
-    const file = serializeDoc(this.doc, this.currentFileName);
-    const text = JSON.stringify(file, null, 2);
+    const text = JSON.stringify(this.serializeCurrentFile(), null, 2);
     copyToClipboard(text);
     toast(t("project.fileCopied"));
   }
@@ -510,6 +514,38 @@ export class ProjectManager {
     this.warnMissingImages();
     this.warnUnreadableContent(file);
     return true;
+  }
+
+  /**
+   * Validate-then-import a .rcam JSON string from an external agent (the
+   * desktop MCP live server's `apply_edit` tool) — the same check pipeline
+   * and confirm-and-replace dialog as the AI Assistant paste-import, so a
+   * bad or risky document is reported back instead of applied.
+   */
+  async importFromAgent(
+    text: string,
+  ): Promise<{ ok: true; name: string; warnings: number } | { ok: false; report: string }> {
+    const [
+      { checkRcamText, buildErrorReport, extractJson },
+      { loadSchemaValidator },
+      { closeWelcomeScreen },
+    ] = await Promise.all([
+      import("./aiCheck"),
+      import("../ui/aiAssistantDialog"),
+      import("../ui/welcomeScreen"),
+    ]);
+    const validator = await loadSchemaValidator();
+    const result = checkRcamText(extractJson(text), validator ?? undefined);
+    if (!result.ok || !result.file) return { ok: false, report: buildErrorReport(result) };
+    const name = result.file.name || "agent edit";
+    if (!(await this.importChecked(result.file, name))) {
+      return { ok: false, report: "The user declined to replace the current design." };
+    }
+    // An agent's first action against a freshly-launched window can land
+    // before any click has dismissed the start screen — a human's never
+    // would have, which is why importChecked itself doesn't do this.
+    closeWelcomeScreen();
+    return { ok: true, name, warnings: result.issues.filter((i) => i.severity === "warning").length };
   }
 
   async loadExample(entry: ExampleEntry): Promise<void> {
