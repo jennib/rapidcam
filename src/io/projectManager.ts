@@ -3,6 +3,7 @@ import { coverageSmoothingTolMM, traceImageOutline } from "../cam/imageTrace";
 import type { PostResult } from "../cam/postPrograms";
 import { hasSilhouette } from "../cam/stlHeightfield";
 import { isFontResolvable } from "../core/fontManager";
+import type { Vec2 } from "../core/vec2";
 import type { ParamSpec } from "../generators/sketch";
 import {
   adjustGrey,
@@ -24,11 +25,13 @@ import {
   deriveSheet,
   entitiesWithNaNGeometry,
   entitiesWithNullFields,
+  entityFromSnapshot,
+  type EntitySnapshot,
   isRotary,
   ORIGIN_ENTITY_ID,
   unreadableEntityTypes,
 } from "../model/document";
-import { PolylineEntity, RasterImageEntity, TextEntity } from "../model/entities";
+import { type Bounds, type Entity, PolylineEntity, RasterImageEntity, TextEntity } from "../model/entities";
 import { History } from "../model/history";
 import { uniqueId } from "../model/ids";
 import { copyToClipboard } from "../ui/clipboard";
@@ -121,6 +124,27 @@ export type LiveFeatureRegenResult =
       entityCount: number;
       unknownParams?: string[];
     }
+  | { ok: false; error: string };
+
+/**
+ * One entity to create — {@link ProjectManager.createEntity}, the desktop MCP
+ * live server's `create_entity` tool. Narrowed to the five drawable
+ * primitives, no point/ellipse/polybezier/text/image and none of a
+ * polyline's corner-radius/pattern extras. `closed` is required (not
+ * optional) so this type-checks directly against `EntitySnapshot`'s polyline
+ * member, which requires it — the MCP-side zod schema defaults it to
+ * `false` for a caller who omits it.
+ */
+export type LiveEntitySpec =
+  | { type: "line"; a: Vec2; b: Vec2 }
+  | { type: "circle"; center: Vec2; radius: number }
+  | { type: "rectangle"; p0: Vec2; p1: Vec2 }
+  | { type: "arc"; center: Vec2; radius: number; startAngle: number; endAngle: number }
+  | { type: "polyline"; points: Vec2[]; closed: boolean };
+
+/** {@link ProjectManager.createEntity}'s result. */
+export type LiveCreateEntityResult =
+  | { ok: true; entityId: string; type: LiveEntitySpec["type"]; bounds: Bounds }
   | { ok: false; error: string };
 
 export class ProjectManager {
@@ -743,6 +767,26 @@ export class ProjectManager {
       entityCount: group?.entityIds.length ?? 0,
       ...(unknownParams.length ? { unknownParams } : {}),
     };
+  }
+
+  /**
+   * Draw one freehand entity — the desktop MCP live server's `create_entity`
+   * tool. Purely additive (`doc.addSelected`, never `applyFile`'s whole-doc
+   * replace), so it commits straight to the undo stack with no confirm
+   * dialog, same reasoning as {@link runGenerator}. No object-snap
+   * auto-constraints are added (those are cursor-snap-derived; there is no
+   * live cursor here).
+   */
+  async createEntity(spec: LiveEntitySpec): Promise<LiveCreateEntityResult> {
+    const { closeWelcomeScreen } = await import("../ui/welcomeScreen");
+    const snap = { id: uniqueId("ent"), selected: false, isConstruction: false, ...spec } as EntitySnapshot;
+    this.pushHistory();
+    const entity: Entity | undefined = entityFromSnapshot(snap);
+    if (!entity) return { ok: false, error: `entity type "${spec.type}" could not be built` };
+    this.doc.addSelected(entity);
+    this.cb.onSolve();
+    closeWelcomeScreen();
+    return { ok: true, entityId: entity.id, type: spec.type, bounds: entity.bounds() };
   }
 
   async loadExample(entry: ExampleEntry): Promise<void> {

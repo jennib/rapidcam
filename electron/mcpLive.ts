@@ -135,6 +135,54 @@ type LiveFeatureRegenResult =
   | { ok: false; error: string };
 
 /**
+ * Structural mirror of `ProjectManager.createEntity`'s result type
+ * (`LiveCreateEntityResult` in `src/io/projectManager.ts`), for the same
+ * `rootDir` reason as `LivePostResult` above. Keep `entitySpecSchema` below
+ * hand-in-sync with `LiveEntitySpec` there too — no static check ties them
+ * together.
+ */
+type LiveVec2 = { x: number; y: number };
+type LiveCreateEntityResult =
+  | {
+      ok: true;
+      entityId: string;
+      type: "line" | "circle" | "rectangle" | "arc" | "polyline";
+      bounds: { min: LiveVec2; max: LiveVec2 };
+    }
+  | { ok: false; error: string };
+
+const vec2Schema = z.object({ x: z.number(), y: z.number() });
+const entitySpecSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("line"),
+    a: vec2Schema.describe("Start point (mm)."),
+    b: vec2Schema.describe("End point (mm)."),
+  }),
+  z.object({
+    type: z.literal("circle"),
+    center: vec2Schema,
+    radius: z.number().positive().describe("mm; must be > 0."),
+  }),
+  z.object({
+    type: z.literal("rectangle"),
+    p0: vec2Schema.describe("One corner (mm)."),
+    p1: vec2Schema.describe("Opposite corner (mm) — order doesn't matter, auto-normalized."),
+  }),
+  z.object({
+    type: z.literal("arc"),
+    center: vec2Schema,
+    radius: z.number().positive().describe("mm; must be > 0."),
+    startAngle: z.number().describe("Radians, CCW from +X."),
+    endAngle: z.number().describe("Radians, CCW from +X."),
+  }),
+  z.object({
+    type: z.literal("polyline"),
+    points: z.array(vec2Schema).min(2).describe("Vertices in order; at least 2."),
+    closed: z.boolean().default(false).describe("Connect the last point back to the first."),
+  }),
+]);
+
+/**
  * Builds one MCP server with its tools registered. Called fresh per HTTP
  * request (see `startLiveMcpServer`) — the transport runs in STATELESS mode,
  * so nothing here may be shared across requests. That match matters: the
@@ -194,8 +242,16 @@ function buildServer(getWindow: () => BrowserWindow | null): McpServer {
       } catch (e) {
         return text((e as Error).message);
       }
+      // The app's own redraw is debounced through a single requestAnimationFrame
+      // (App.requestRender) — a screenshot fired right after several rapid
+      // mutating tool calls (e.g. a handful of create_entity in a row) can
+      // otherwise race ahead of it and capture a stale, partially-drawn frame.
+      // Two rAF waits: one for the pending draw to actually run, one as
+      // margin for capturePage's own compositor-frame lag behind it.
       const rect = await evalInApp<{ x: number; y: number; width: number; height: number } | null>(
-        `(() => {
+        `(async () => {
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
           const el = document.getElementById("scene");
           if (!el) return null;
           const r = el.getBoundingClientRect();
@@ -344,6 +400,29 @@ function buildServer(getWindow: () => BrowserWindow | null): McpServer {
         );
       } catch (e) {
         return text(`regenerate_feature failed: ${(e as Error).message}`);
+      }
+    },
+  );
+
+  server.registerTool(
+    "create_entity",
+    {
+      description:
+        "Draw one new 2D entity (line/circle/rectangle/arc/polyline) into the design open in the RapidCAM desktop window right now — visible live as it happens. Purely additive, lands on the active layer, selected on creation. No object-snap auto-constraints (no live cursor to snap to). Ctrl+Z undoes it, no confirm dialog.",
+      inputSchema: { entity: entitySpecSchema },
+    },
+    async ({ entity }) => {
+      try {
+        const result = await evalInApp<LiveCreateEntityResult>(
+          `app.project.createEntity(${JSON.stringify(entity)})`,
+        );
+        if (!result.ok) return text(result.error);
+        const { min, max } = result.bounds;
+        return text(
+          `Created ${result.type} entity ${result.entityId} — bounds (${min.x.toFixed(2)}, ${min.y.toFixed(2)}) to (${max.x.toFixed(2)}, ${max.y.toFixed(2)}) mm.`,
+        );
+      } catch (e) {
+        return text(`create_entity failed: ${(e as Error).message}`);
       }
     },
   );
