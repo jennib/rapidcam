@@ -83,16 +83,29 @@ screenshot the real canvas, propose a replacement — instead of the headless
 - Tools: `get_open_document` (read-only), `screenshot_canvas` (read-only),
   `apply_edit` (routes through `ProjectManager.importFromAgent`, which runs
   the same check pipeline and confirm-and-replace dialog as the AI Assistant
-  paste-import — Ctrl+Z undoes it). Deliberately no tool that sends a program
-  to a machine.
+  paste-import — Ctrl+Z undoes it), `post_gcode` (routes through
+  `ProjectManager.postCurrentFile`, the same routing/lint/machine-prefs as the
+  Export button, over the open document rather than text you pass in).
+  Deliberately no tool that sends a program to a machine, and no tool that
+  drives the UI command-by-command — this is "read/see/replace the whole
+  document," not a general input-automation surface.
 - Listens on `127.0.0.1:47823` (override with `RAPIDCAM_MCP_PORT`), no auth —
   fine for a single-user dev machine, not something to carry forward if this
   is ever built out past dev-only.
 - To use from Claude Desktop: `npm run desktop:dev` in one terminal, then add
   `mcp/desktop-bridge.ts` to `claude_desktop_config.json` (see that file's
-  header comment for the exact JSON).
+  header comment for the exact JSON) — as its own command, not through `npx`
+  (resolves `tsx` from Claude Desktop's own cwd, not this repo's
+  `node_modules`, and silently falls back to auto-installing a fresh one).
 
-**Not yet verified — driven end to end.** New 2026-09-28.
+**Verified 2026-09-28**, called directly against the live HTTP endpoint
+(bypassing any MCP client): tool listing, `get_open_document`,
+`screenshot_canvas`, and `apply_edit`'s accept and decline paths all correct,
+including visually. **Not yet verified through Claude Desktop itself** — the
+connector registers and shows connected (Settings → Connectors), but every
+call is currently blocked by Anthropic's own safety classifier never
+returning a verdict for this new local server. Platform-side, outside this
+repo; retry later or report it to Anthropic if it doesn't clear.
 
 ## Verified vs not
 
