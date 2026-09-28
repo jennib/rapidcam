@@ -27,6 +27,7 @@ import { z } from "zod";
 import { postRcamText, repoRoot, validateRcamText } from "../cli/core";
 import type { RenderHost } from "../cli/render";
 import { buildErrorReport } from "../src/io/aiCheck";
+import { formatPostResult } from "./formatPostResult";
 
 const server = new McpServer({ name: "rapidcam", version: "1.0.0" });
 
@@ -107,15 +108,7 @@ server.registerTool(
     } catch (e) {
       return text(`post failed: ${(e as Error).message}`);
     }
-    const parts: string[] = [];
-    for (const w of post.warnings) parts.push(`Warning · ${w}`);
-    for (const p of post.programs) {
-      parts.push(`## ${p.name} (${p.gcode.split("\n").length} lines)`);
-      for (const f of p.lint) parts.push(`${f.severity === "error" ? "Error" : "Warning"} [${f.code}] ${f.message}`);
-      if (p.lint.length === 0) parts.push("pre-flight lint: clean");
-      parts.push("```gcode\n" + p.gcode + "\n```");
-    }
-    return text(parts.join("\n\n"));
+    return text(formatPostResult(post));
   },
 );
 

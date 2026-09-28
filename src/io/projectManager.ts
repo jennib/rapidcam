@@ -1,5 +1,6 @@
 import { track } from "../analytics";
 import { coverageSmoothingTolMM, traceImageOutline } from "../cam/imageTrace";
+import type { PostResult } from "../cam/postPrograms";
 import { hasSilhouette } from "../cam/stlHeightfield";
 import { isFontResolvable } from "../core/fontManager";
 import {
@@ -447,6 +448,20 @@ export class ProjectManager {
   /** The current design as a plain .rcam JSON object. */
   serializeCurrentFile(): RcamFile {
     return serializeDoc(this.doc, this.currentFileName);
+  }
+
+  /**
+   * Generate the machine program(s) for the document as it stands right now —
+   * the same routing (rotary/flip/inlay/flat) and Apollo pre-flight lint the
+   * Export button uses, with the same machine-config prefs (bed, post
+   * processor, custom start/end). Throws when there are no CAM operations.
+   */
+  async postCurrentFile(): Promise<PostResult> {
+    const [{ postPrograms }, { gcodeOptionsFromPrefs }] = await Promise.all([
+      import("../cam/postPrograms"),
+      import("../ui/camBar/camExportService"),
+    ]);
+    return postPrograms(this.doc, this.currentFileName, gcodeOptionsFromPrefs(this.doc));
   }
 
   /** Copy the serialized .rcam project JSON to the clipboard. */

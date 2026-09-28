@@ -58,6 +58,33 @@ interface AgentImportResult {
 }
 
 /**
+ * Shape of `ProjectManager.postCurrentFile`'s result — structurally, not by
+ * importing `PostResult` from `src/cam/postPrograms.ts`. `desktop:build` runs
+ * a real ahead-of-time `tsc` compile of this directory (`electron/tsconfig.json`,
+ * `rootDir: "."`), unlike `mcp/server.ts`'s tsx-run scripts, so pulling in a
+ * `src/` module here fails on `rootDir` before it even gets to running. Kept
+ * in sync by hand with `mcp/formatPostResult.ts`'s formatting of the same
+ * `PostResult` shape — the two can't share code, but they're both tiny.
+ */
+interface LivePostResult {
+  programs: { name: string; gcode: string; lint: { severity: string; code: string; message: string }[] }[];
+  warnings: string[];
+}
+
+function formatPost(post: LivePostResult): string {
+  const parts: string[] = [];
+  for (const w of post.warnings) parts.push(`Warning · ${w}`);
+  for (const p of post.programs) {
+    parts.push(`## ${p.name} (${p.gcode.split("\n").length} lines)`);
+    for (const f of p.lint)
+      parts.push(`${f.severity === "error" ? "Error" : "Warning"} [${f.code}] ${f.message}`);
+    if (p.lint.length === 0) parts.push("pre-flight lint: clean");
+    parts.push(`\`\`\`gcode\n${p.gcode}\n\`\`\``);
+  }
+  return parts.join("\n\n");
+}
+
+/**
  * Builds one MCP server with its tools registered. Called fresh per HTTP
  * request (see `startLiveMcpServer`) — the transport runs in STATELESS mode,
  * so nothing here may be shared across requests. That match matters: the
@@ -153,6 +180,22 @@ function buildServer(getWindow: () => BrowserWindow | null): McpServer {
         return text(`Applied to the open window as "${result.name}".${warn}`);
       } catch (e) {
         return text(`apply_edit failed: ${(e as Error).message}`);
+      }
+    },
+  );
+
+  server.registerTool(
+    "post_gcode",
+    {
+      description:
+        "Generate the machine program(s) for the design open in the RapidCAM desktop window right now — same routing (rotary/flip/inlay/flat) and Apollo pre-flight lint as the app's own Export button, using the app's current machine-config prefs (bed, post processor, custom start/end). Fails if the open document has no CAM operations.",
+    },
+    async () => {
+      try {
+        const post = await evalInApp<LivePostResult>("app.project.postCurrentFile()");
+        return text(formatPost(post));
+      } catch (e) {
+        return text(`post_gcode failed: ${(e as Error).message}`);
       }
     },
   );
