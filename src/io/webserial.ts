@@ -362,24 +362,19 @@ export class WebSerialEngine {
       this.port = existingPort ?? (await serial.requestPort());
       if (!this.port) return false;
 
-      await this.port.open({
-        baudRate,
-        dataBits: 8,
-        stopBits: 1,
-        parity: "none",
-        bufferSize: 8192,
-      });
+      await this.port.open({ baudRate });
 
       // Port is open; the controller has not spoken yet.
       this.emitStatus({ ...this.lastStatus, state: "Unknown" });
 
+      this.readAbortRequested = false;
       this.readAbortController = new AbortController();
       this.readLoopPromise = this.startReadLoop();
 
       // Start periodic status query ('?')
       this.startPolling();
 
-      // Send a newline and status query to wake up controller
+      // Send newline and status query to wake up controller
       await this.writeRaw("\r\n?\r\n");
 
       return true;
@@ -393,6 +388,7 @@ export class WebSerialEngine {
    * Disconnect and release locks cleanly.
    */
   public async disconnect(): Promise<void> {
+    this.readAbortRequested = true;
     this.stopPolling();
     this.isStreaming = false;
     this.isPaused = false;
@@ -411,16 +407,6 @@ export class WebSerialEngine {
       }
     } catch {
       /* ignore reader release errors */
-    }
-
-    try {
-      if (this.writer) {
-        await this.writer.close();
-        this.writer.releaseLock();
-        this.writer = null;
-      }
-    } catch {
-      /* ignore writer release errors */
     }
 
     if (this.readLoopPromise) {
@@ -473,55 +459,87 @@ export class WebSerialEngine {
     }
   }
 
+  private readAbortRequested = false;
+
   /**
-   * Continuous background read loop with UTF-8 decoding and line buffering.
+   * Continuous background read loop with UTF-8 decoding and line buffering,
+   * structured with MDN Web Serial auto-reacquire pattern.
    */
   private async startReadLoop(): Promise<void> {
-    const textDecoder = new TextDecoderStream();
-    const readableClosed = this.port.readable.pipeTo(textDecoder.writable);
-    this.reader = textDecoder.readable.getReader();
-
+    const decoder = new TextDecoder();
     let buffer = "";
 
-    try {
-      while (true) {
-        const { value, done } = await this.reader.read();
-        if (done) break;
-        if (!value) continue;
+    this.emitLog("Read loop started", "in");
 
-        buffer += value;
+    while (this.port?.readable && !this.readAbortRequested) {
+      try {
+        this.reader = this.port.readable.getReader();
+      } catch {
+        break;
+      }
+
+      try {
         while (true) {
-          const lineEndIdx = buffer.search(/[\r\n]/);
-          if (lineEndIdx === -1) break;
-          const line = buffer.slice(0, lineEndIdx).trim();
-          // Advance past any trailing \r or \n
-          let advance = lineEndIdx + 1;
-          while (
-            advance < buffer.length &&
-            (buffer[advance] === "\r" || buffer[advance] === "\n")
-          ) {
-            advance++;
+          const { value, done } = await this.reader.read();
+          if (done) {
+            break;
           }
-          buffer = buffer.slice(advance);
+          if (!value || value.length === 0) continue;
 
-          if (line.length > 0) {
-            this.handleIncomingLine(line);
+          buffer += decoder.decode(value, { stream: true });
+
+          // 1. Extract any inline realtime status reports <...> anywhere in the buffer
+          while (true) {
+            const start = buffer.indexOf("<");
+            if (start === -1) break;
+            const end = buffer.indexOf(">", start);
+            if (end === -1) break;
+            const statusRaw = buffer.slice(start, end + 1);
+            buffer = buffer.slice(0, start) + buffer.slice(end + 1);
+            const parsed = parseGrblStatus(statusRaw, this.lastStatus);
+            if (parsed) {
+              this.emitStatus(parsed);
+            }
+          }
+
+          // 2. Process complete lines separated by CR / LF
+          while (true) {
+            const lineEndIdx = buffer.search(/[\r\n]/);
+            if (lineEndIdx === -1) break;
+            const line = buffer.slice(0, lineEndIdx).trim();
+            // Advance past any trailing \r or \n
+            let advance = lineEndIdx + 1;
+            while (
+              advance < buffer.length &&
+              (buffer[advance] === "\r" || buffer[advance] === "\n")
+            ) {
+              advance++;
+            }
+            buffer = buffer.slice(advance);
+
+            if (line.length > 0) {
+              this.handleIncomingLine(line);
+            }
           }
         }
+      } catch (err: any) {
+        if (err.name !== "AbortError") {
+          console.warn("[WebSerial] Read loop error:", err);
+        }
+      } finally {
+        try {
+          this.reader.releaseLock();
+        } catch {}
+        this.reader = null;
       }
-    } catch (err: any) {
-      if (err.name !== "AbortError") {
-        console.warn("[WebSerial] Read loop error:", err);
-      }
-    } finally {
-      try {
-        await readableClosed.catch(() => {});
-      } catch {}
+
+      if (this.readAbortRequested) break;
+      await new Promise((r) => setTimeout(r, 50));
     }
   }
 
   private handleIncomingLine(line: string): void {
-    // 1. Status reports <...>
+    // 1. Status reports <...> (if any arrived cleanly on their own line)
     if (line.startsWith("<") && line.endsWith(">")) {
       const parsed = parseGrblStatus(line, this.lastStatus);
       if (parsed) {
@@ -539,17 +557,32 @@ export class WebSerialEngine {
     }
   }
 
+  private writeMutex: Promise<void> = Promise.resolve();
+
   /** Send raw string or realtime single-byte characters directly to machine. */
   public async writeRaw(data: string): Promise<void> {
     if (!this.port?.writable) return;
     const encoder = new TextEncoder();
     const bytes = encoder.encode(data);
-    const writer = this.port.writable.getWriter();
-    try {
-      await writer.write(bytes);
-    } finally {
-      writer.releaseLock();
-    }
+
+    this.writeMutex = this.writeMutex
+      .then(async () => {
+        if (!this.port?.writable) return;
+        try {
+          const writer = this.port.writable.getWriter();
+          try {
+            await writer.write(bytes);
+          } finally {
+            writer.releaseLock();
+          }
+        } catch (err: any) {
+          this.emitLog(`Write err: ${err.message}`, "in");
+          console.warn("[WebSerial] write error:", err);
+        }
+      })
+      .catch(() => {});
+
+    return this.writeMutex;
   }
 
   /** Send a command line and wait for 'ok' / 'error' response. */
@@ -641,10 +674,9 @@ export class WebSerialEngine {
   }
 
   /** Jog an axis relative distance at feed rate. */
-  public async jog(axis: "X" | "Y" | "Z" | "A", distance: number, feedRate: number): Promise<void> {
+  public async jog(axis: "X" | "Y" | "Z" | "A", distance: number, feedRate: number): Promise<string> {
     const cmd = formatJogCommand(axis, distance, feedRate);
-    this.emitLog(cmd, "out");
-    await this.writeRaw(`${cmd}\n`);
+    return this.sendCommand(cmd);
   }
 
   /** Rapid to Work Origin (lifts to safe Z first, then moves X0 Y0). */

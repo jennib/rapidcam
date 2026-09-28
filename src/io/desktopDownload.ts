@@ -36,7 +36,7 @@ export function shouldOfferDesktopApp(): boolean {
 export function webSerialUnsupportedMessage(): DocumentFragment {
   const f = document.createDocumentFragment();
   f.append(
-    "Direct USB needs Web Serial, which this browser doesn't have. Use a current Chrome, Edge or Firefox",
+    "Direct USB needs Web Serial, which works in Chrome, Edge, or Chromium-based browsers",
   );
   if (shouldOfferDesktopApp()) {
     f.append(", or the ", desktopAppLink(), ", which connects over USB whichever browser you use.");

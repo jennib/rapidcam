@@ -150,8 +150,19 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   connCard.append(statusBadge, connControls);
   body.appendChild(connCard);
 
-  // Check browser support
-  if (!isWebSerialSupported()) {
+  // Check browser support & Firefox advisory
+  const isFirefox = typeof navigator !== "undefined" && /firefox/i.test(navigator.userAgent);
+  if (isFirefox) {
+    const notice = document.createElement("div");
+    notice.style.cssText =
+      "padding:10px;background:rgba(255,180,0,0.1);border:1px solid rgba(255,180,0,0.3);border-radius:6px;font-size:12px;color:#ffc107;";
+    notice.append(
+      "Firefox Web Serial support is experimental and may have trouble communicating with CNC controllers on Windows. For reliable USB machine control, use Chrome, Edge, or the ",
+      desktopAppLink(),
+      ".",
+    );
+    body.appendChild(notice);
+  } else if (!isWebSerialSupported()) {
     const notice = document.createElement("div");
     notice.style.cssText =
       "padding:10px;background:rgba(255,180,0,0.1);border:1px solid rgba(255,180,0,0.3);border-radius:6px;font-size:12px;color:#ffc107;";
