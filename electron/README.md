@@ -108,6 +108,13 @@ screenshot the real canvas, propose a replacement — instead of the headless
   >= 2` are enforced at the schema level; everything else (negative radius,
   zero-area rectangle, zero-length line) is left exactly as tolerant as the
   entity classes already are.
+- Tools, history: `undo` / `redo` (routes through the new
+  `ProjectManager.liveUndoRedo`, a thin wrapper over the same `undoRedo`
+  method Ctrl+Z and the app's own undo button already call). One shared
+  history stack — reverts/reapplies whatever the single most recent change
+  actually was, agent- or human-made, not scoped to "only what the agent
+  did." Reports back cleanly ("Nothing to undo") rather than erroring when
+  the stack is exhausted.
 - Deliberately no tool that sends a program to a machine, and no tool that
   drives the UI click-by-click otherwise (select/drag/fillet/chamfer/trim/
   offset/etc., or adding constraints) — phase 1 of 4 toward fuller UI control
@@ -123,19 +130,21 @@ screenshot the real canvas, propose a replacement — instead of the headless
   `node_modules`, and silently falls back to auto-installing a fresh one).
 
 **Verified 2026-09-28**, called directly against the live HTTP endpoint
-(bypassing any MCP client): all nine tools, including visually
+(bypassing any MCP client): all eleven tools, including visually
 (`screenshot_canvas` after each mutating call) — `apply_edit`'s accept and
 decline paths, `post_gcode`'s empty-doc failure and real-G-code success
 paths, `run_generator` (default params, a clamped out-of-range param, an
 unrecognized param name reported via `unknownParams`), `regenerate_feature`
 updating the same feature in place rather than duplicating it,
 `create_entity` for all five shapes plus its two schema-level guards
-(`radius: 0`, a 1-point polyline), unknown `generatorId`/`featureId`/entity
-errors all erroring cleanly, and Ctrl+Z / the undo button confirmed reverting
-both a `run_generator` and a `create_entity` call. **Also verified through
-Claude Desktop itself** the same day — the earlier safety-classifier block on
-this new local server cleared on its own; a plain Claude Desktop chat
-correctly reached for `run_generator`/`screenshot_canvas`/etc. unprompted.
+(`radius: 0`, a 1-point polyline), `undo`/`redo` correctly tracking the
+shared history stack (including reporting "nothing to undo/redo" cleanly
+once exhausted), and unknown `generatorId`/`featureId`/entity errors all
+erroring cleanly. **Also verified end to end through a real Claude Desktop
+chat** — the earlier safety-classifier block on this new local server
+cleared on its own; a plain chat correctly reached for
+`run_generator`/`screenshot_canvas`/etc. unprompted, driving the live app
+correctly.
 
 One bug caught by this round of testing and fixed: `screenshot_canvas` could
 race ahead of the app's own `requestAnimationFrame`-debounced redraw after
