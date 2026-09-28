@@ -9,6 +9,8 @@ code.
 |---|---|
 | `main.ts` | Main process: serves `dist/` at `app://rapidcam/`, file association, port picker, menu, window lockdown |
 | `preload.cts` | The whole bridge the page can see (`window.rcamDesktop`) — keep it small |
+| `mcpLive.ts` | Experimental: an MCP server an AI client can drive the live window through — see below |
+| `../mcp/desktop-bridge.ts` | Stdio<->HTTP proxy for `mcpLive.ts` — what Claude Desktop's config actually spawns |
 | `../src/io/desktopBridge.ts` | The page's side: turns an OS-opened path into a handle `ProjectManager` can Save to |
 | `../electron-builder.config.mjs` | Main build: Windows + Linux (x64, arm64), macOS 13+ universal |
 | `../electron-builder.legacy-mac.config.mjs` | Legacy build: macOS 12 Monterey, pinned to Electron 43 |
@@ -65,6 +67,32 @@ then refuses to open. Look the floor up in Electron's release notes and add the 
 
 **The legacy Mac build** stops getting Chromium security fixes when Electron 43
 leaves Electron's support window. Decide then whether to keep shipping it.
+
+## Experimental: live MCP server
+
+`mcpLive.ts` lets an MCP client (Claude Desktop, via `mcp/desktop-bridge.ts`)
+act on the design actually open in the running desktop window — read it,
+screenshot the real canvas, propose a replacement — instead of the headless
+`.rcam` round-trip `mcp/server.ts` already gives an agent
+(`validate_rcam` → `post_gcode` → `render_preview` → `open_in_app`).
+
+- Starts only when `!app.isPackaged` (never in a shipped installer), and only
+  does anything useful in a dev-mode build: `npm run desktop:dev`, not the
+  normal `npm run desktop`. `window.__app` is stripped from production
+  bundles, and every tool goes through it.
+- Tools: `get_open_document` (read-only), `screenshot_canvas` (read-only),
+  `apply_edit` (routes through `ProjectManager.importFromAgent`, which runs
+  the same check pipeline and confirm-and-replace dialog as the AI Assistant
+  paste-import — Ctrl+Z undoes it). Deliberately no tool that sends a program
+  to a machine.
+- Listens on `127.0.0.1:47823` (override with `RAPIDCAM_MCP_PORT`), no auth —
+  fine for a single-user dev machine, not something to carry forward if this
+  is ever built out past dev-only.
+- To use from Claude Desktop: `npm run desktop:dev` in one terminal, then add
+  `mcp/desktop-bridge.ts` to `claude_desktop_config.json` (see that file's
+  header comment for the exact JSON).
+
+**Not yet verified — driven end to end.** New 2026-09-28.
 
 ## Verified vs not
 

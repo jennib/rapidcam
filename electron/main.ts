@@ -38,6 +38,7 @@ import {
   shell,
   type WebContents,
 } from "electron";
+import { startLiveMcpServer } from "./mcpLive.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The web build. `dist-electron/` sits beside `dist/` in the repo and in the package. */
@@ -436,6 +437,14 @@ if (!app.requestSingleInstanceLock()) {
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
+
+    // Experimental: an MCP server an AI client can drive this live window
+    // through (electron/mcpLive.ts). `!isPackaged` means this can only ever
+    // run from `electron .` in a checkout, never a shipped installer.
+    if (!app.isPackaged) {
+      const stopLiveMcp = startLiveMcpServer(() => mainWindow);
+      app.on("before-quit", () => void stopLiveMcp());
+    }
   });
 
   app.on("window-all-closed", () => {
