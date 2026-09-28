@@ -147,6 +147,12 @@ export type LiveCreateEntityResult =
   | { ok: true; entityId: string; type: LiveEntitySpec["type"]; bounds: Bounds }
   | { ok: false; error: string };
 
+/** {@link ProjectManager.liveUndoRedo}'s result. */
+export interface LiveUndoRedoResult {
+  ok: boolean;
+  entityCount: number;
+}
+
 export class ProjectManager {
   history = new History<DocSnapshot>();
   currentFileName = t("topbar.untitled");
@@ -235,6 +241,21 @@ export class ProjectManager {
     this.cb.onCloseEditors();
     this.doc.restore(snap);
     this.cb.onSolve();
+  }
+
+  /**
+   * {@link undoRedo}, reporting back whether there was anything to undo/redo
+   * — the desktop MCP live server's `undo`/`redo` tools. Every mutating live
+   * tool (`create_entity`, `run_generator`, ...) pushes onto this same
+   * `history` stack via {@link pushHistory}, so this reverts/reapplies
+   * whatever the single most recent change was, agent- or human-made —
+   * exactly Ctrl+Z's own behavior, not scoped to "only what the agent did."
+   */
+  liveUndoRedo(dir: "undo" | "redo"): LiveUndoRedoResult {
+    const available = dir === "undo" ? this.history.canUndo : this.history.canRedo;
+    if (!available) return { ok: false, entityCount: this.doc.entities.length };
+    this.undoRedo(dir);
+    return { ok: true, entityCount: this.doc.entities.length };
   }
 
   // --- file operations ---

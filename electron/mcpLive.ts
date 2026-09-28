@@ -134,6 +134,12 @@ type LiveFeatureRegenResult =
   | { ok: true; featureId: string; params: Record<string, number>; entityCount: number; unknownParams?: string[] }
   | { ok: false; error: string };
 
+/** Structural mirror of `LiveUndoRedoResult` (`src/io/projectManager.ts`). */
+interface LiveUndoRedoResult {
+  ok: boolean;
+  entityCount: number;
+}
+
 /**
  * Structural mirror of `ProjectManager.createEntity`'s result type
  * (`LiveCreateEntityResult` in `src/io/projectManager.ts`), for the same
@@ -426,6 +432,28 @@ function buildServer(getWindow: () => BrowserWindow | null): McpServer {
       }
     },
   );
+
+  for (const dir of ["undo", "redo"] as const) {
+    server.registerTool(
+      dir,
+      {
+        description:
+          `${dir === "undo" ? "Undo" : "Redo"} the single most recent change to the design open in the RapidCAM desktop window — exactly what Ctrl+Z${dir === "redo" ? "/Ctrl+Y" : ""} does. Reverts whatever the last change actually was, whether made by an agent tool call (create_entity, run_generator, apply_edit, ...) or the human clicking around — it's one shared undo stack, not agent-only. Reports back whether there was anything to ${dir}.`,
+      },
+      async () => {
+        try {
+          const result = await evalInApp<LiveUndoRedoResult>(`app.project.liveUndoRedo("${dir}")`);
+          return text(
+            result.ok
+              ? `${dir === "undo" ? "Undid" : "Redid"} the last change — ${result.entityCount} entities now on the document.`
+              : `Nothing to ${dir}.`,
+          );
+        } catch (e) {
+          return text(`${dir} failed: ${(e as Error).message}`);
+        }
+      },
+    );
+  }
 
   return server;
 }
