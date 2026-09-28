@@ -85,6 +85,56 @@ function formatPost(post: LivePostResult): string {
 }
 
 /**
+ * Structural mirrors of `ProjectManager`'s generator/feature methods' result
+ * types (`src/io/projectManager.ts`), for the same `rootDir` reason as
+ * {@link LivePostResult} above.
+ */
+interface LiveParamSpec {
+  name: string;
+  value: number;
+  def: number;
+  min?: number;
+  max?: number;
+  label?: string;
+  int?: boolean;
+  step?: number;
+  unit?: "len";
+  choices?: { value: number; label: string }[];
+}
+
+interface LiveGeneratorSummary {
+  id: string;
+  name: string;
+  description: string;
+  placement: "centre" | "stock";
+  params: LiveParamSpec[];
+}
+
+interface LiveFeatureSummary {
+  id: string;
+  generatorId: string;
+  generatorName: string | null;
+  params: Record<string, number>;
+  entityCount: number;
+}
+
+type LiveGeneratorRunResult =
+  | {
+      ok: true;
+      featureId: string;
+      generatorId: string;
+      entityCount: number;
+      operationCount: number;
+      params: Record<string, number>;
+      unknownParams?: string[];
+    }
+  | { ok: false; error: string };
+
+type LiveFeatureRegenResult =
+  | { ok: true; featureId: string; params: Record<string, number>; entityCount: number; unknownParams?: string[] }
+  | { ok: false; error: string };
+
+/**
  * Builds one MCP server with its tools registered. Called fresh per HTTP
  * request (see `startLiveMcpServer`) — the transport runs in STATELESS mode,
  * so nothing here may be shared across requests. That match matters: the
@@ -196,6 +246,104 @@ function buildServer(getWindow: () => BrowserWindow | null): McpServer {
         return text(formatPost(post));
       } catch (e) {
         return text(`post_gcode failed: ${(e as Error).message}`);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_generators",
+    {
+      description:
+        "List RapidCAM's built-in parametric generators (box, gear, tray, box-joint panel, etc.) with their parameter schemas (name, default, min/max, unit, choices). Read this before run_generator to know valid generatorId/param names. Read-only.",
+    },
+    async () => {
+      try {
+        const gens = await evalInApp<LiveGeneratorSummary[]>("app.project.listGenerators()");
+        return text(JSON.stringify(gens, null, 2));
+      } catch (e) {
+        return text(`list_generators failed: ${(e as Error).message}`);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_features",
+    {
+      description:
+        "List the generator-built features on the design open right now (id, generator, current params) — what regenerate_feature can target. Read-only.",
+    },
+    async () => {
+      try {
+        const features = await evalInApp<LiveFeatureSummary[]>("app.project.listFeatures()");
+        if (features.length === 0) return text("No generator-built features on the open document.");
+        return text(JSON.stringify(features, null, 2));
+      } catch (e) {
+        return text(`list_features failed: ${(e as Error).message}`);
+      }
+    },
+  );
+
+  server.registerTool(
+    "run_generator",
+    {
+      description:
+        "Insert a new parametric feature into the design open in the RapidCAM desktop window right now — visible live in the window as it happens. Purely additive (nothing pre-existing is touched), Ctrl+Z undoes it, no confirm dialog. Out-of-range params clamp rather than error; a param name the generator doesn't declare is silently ignored and reported back as unknownParams. Call list_generators first for valid generatorId/param names.",
+      inputSchema: {
+        generatorId: z.string().describe('Generator id from list_generators, e.g. "box".'),
+        params: z
+          .record(z.string(), z.number())
+          .describe("Parameter overrides by name (see list_generators for names/ranges); {} uses every default."),
+        createOps: z
+          .boolean()
+          .default(false)
+          .describe("Also create the generator's suggested CAM operations. Defaults to false."),
+      },
+    },
+    async ({ generatorId, params, createOps }) => {
+      try {
+        const result = await evalInApp<LiveGeneratorRunResult>(
+          `app.project.runGenerator(${JSON.stringify(generatorId)}, ${JSON.stringify(params)}, ${JSON.stringify(createOps)})`,
+        );
+        if (!result.ok) return text(result.error);
+        const unknown = result.unknownParams?.length
+          ? ` (ignored unrecognized param name(s): ${result.unknownParams.join(", ")})`
+          : "";
+        return text(
+          `Inserted feature ${result.featureId} (${result.generatorId}): ${result.entityCount} entities` +
+            `${result.operationCount ? `, ${result.operationCount} CAM op(s)` : ""}.${unknown}\nparams: ${JSON.stringify(result.params)}`,
+        );
+      } catch (e) {
+        return text(`run_generator failed: ${(e as Error).message}`);
+      }
+    },
+  );
+
+  server.registerTool(
+    "regenerate_feature",
+    {
+      description:
+        "Re-run an existing generator-built feature with new parameter values, in place — visible live in the window as it happens. Same blast radius as the app's own Edit-feature dialog (one feature's geometry, not the whole document): Ctrl+Z undoes it, no confirm dialog. Call list_features first for a valid featureId.",
+      inputSchema: {
+        featureId: z.string().describe("Feature id from list_features."),
+        params: z
+          .record(z.string(), z.number())
+          .describe("Parameter overrides by name — only the ones to change; the rest keep their current values."),
+      },
+    },
+    async ({ featureId, params }) => {
+      try {
+        const result = await evalInApp<LiveFeatureRegenResult>(
+          `app.project.regenerateFeature(${JSON.stringify(featureId)}, ${JSON.stringify(params)})`,
+        );
+        if (!result.ok) return text(result.error);
+        const unknown = result.unknownParams?.length
+          ? ` (ignored unrecognized param name(s): ${result.unknownParams.join(", ")})`
+          : "";
+        return text(
+          `Regenerated feature ${result.featureId}: ${result.entityCount} entities.${unknown}\nparams: ${JSON.stringify(result.params)}`,
+        );
+      } catch (e) {
+        return text(`regenerate_feature failed: ${(e as Error).message}`);
       }
     },
   );
