@@ -4,6 +4,9 @@ import {
   formatJogCommand,
   formatZeroCommand,
   isWebSerialSupported,
+  stripGcodeLine,
+  isCommandResponse,
+  isControllerError,
 } from "../src/io/webserial";
 import {
   getSerialBaudRate,
@@ -100,6 +103,40 @@ describe("WebSerial Command Formatters", () => {
     expect(formatZeroCommand("X")).toBe("G10 L20 P1 X0");
     expect(formatZeroCommand("Y")).toBe("G10 L20 P1 Y0");
     expect(formatZeroCommand("Z")).toBe("G10 L20 P1 Z0");
+  });
+
+  it("strips comments before transmitting G-code lines", () => {
+    expect(stripGcodeLine("G21 ; metric")).toBe("G21");
+    expect(stripGcodeLine("G90 ; absolute")).toBe("G90");
+    expect(stripGcodeLine("G17 ; XY plane")).toBe("G17");
+    expect(stripGcodeLine("G0 X10 (fast clearance) Y20 ; end")).toBe("G0 X10  Y20");
+    expect(stripGcodeLine("; pure semicolon comment")).toBe("");
+    expect(stripGcodeLine("(pure parens comment)")).toBe("");
+    expect(stripGcodeLine("  G1 X5 F300  ")).toBe("G1 X5 F300");
+    expect(stripGcodeLine("; *** Manual tool change to T2 ⌀6.00mm")).toBe(
+      "; *** Manual tool change to T2 ⌀6.00mm",
+    );
+  });
+
+  it("recognizes command responses and controller errors case-insensitively", () => {
+    expect(isCommandResponse("ok")).toBe(true);
+    expect(isCommandResponse("ok ")).toBe(true);
+    expect(isCommandResponse("ok:1")).toBe(true);
+    expect(isCommandResponse("error:20")).toBe(true);
+    expect(isCommandResponse("Error: 20")).toBe(true);
+    expect(isCommandResponse("error 2")).toBe(true);
+    expect(isCommandResponse("ALARM:1")).toBe(true);
+    expect(isCommandResponse("Alarm: 2")).toBe(true);
+    expect(isCommandResponse("[MSG:ERR: soft limit]")).toBe(true);
+    expect(isCommandResponse("echo:Unknown command: G21")).toBe(true);
+    expect(isCommandResponse("<Idle|MPos:0,0,0>")).toBe(false);
+
+    expect(isControllerError("ok")).toBe(false);
+    expect(isControllerError("error:20")).toBe(true);
+    expect(isControllerError("Error: 20")).toBe(true);
+    expect(isControllerError("ALARM:2")).toBe(true);
+    expect(isControllerError("Alarm: 1")).toBe(true);
+    expect(isControllerError("[MSG:ERR: Reset to continue]")).toBe(true);
   });
 });
 
@@ -214,5 +251,44 @@ describe("WebSerial connect", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("WebSerial streamProgram", () => {
+  it("strips inline comments before sending commands over serial", async () => {
+    const { WebSerialEngine } = await import("../src/io/webserial");
+    const engine = new WebSerialEngine();
+    const sentCommands: string[] = [];
+    vi.spyOn(engine, "sendCommand").mockImplementation(async (cmd: string) => {
+      sentCommands.push(cmd);
+      return "ok";
+    });
+
+    const gcode = [
+      "; RapidCAM Header",
+      "G21 ; metric",
+      "G90 ; absolute",
+      "G17 ; XY plane",
+      "G0 X10 (feed) Y20",
+      "; trailing comment",
+    ].join("\n");
+
+    const progress = await engine.streamProgram(gcode);
+    expect(progress.status).toBe("completed");
+    expect(progress.totalLines).toBe(4);
+    expect(sentCommands).toEqual(["G21", "G90", "G17", "G0 X10  Y20"]);
+  });
+
+  it("handles case-insensitive controller error without timing out", async () => {
+    const { WebSerialEngine } = await import("../src/io/webserial");
+    const engine = new WebSerialEngine();
+    vi.spyOn(engine, "sendCommand").mockResolvedValue("Error: 20");
+
+    const gcode = "G21 ; metric\nG90\n";
+    const progress = await engine.streamProgram(gcode);
+    expect(progress.status).toBe("error");
+    expect(progress.currentLine).toBe(0);
+    expect(progress.currentGcodeLine).toBe("G21 ; metric");
+    expect(progress.error).toBe("Controller Error: 20");
   });
 });

@@ -198,6 +198,62 @@ export function formatZeroCommand(axis?: "X" | "Y" | "Z" | "A"): string {
 }
 
 /**
+ * Strips G-code comments from a line:
+ * - Comments in parentheses: (comment)
+ * - Semicolon comments: ; comment to end of line
+ * Preserves internal manual tool change markers: "; *** Manual tool change"
+ */
+export function stripGcodeLine(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("; *** Manual tool change")) {
+    return trimmed;
+  }
+  // Strip comments in parentheses: (comment)
+  let s = trimmed.replace(/\([^)]*\)/g, "");
+  // Strip comments after semicolon: ; comment
+  const semiIdx = s.indexOf(";");
+  if (semiIdx !== -1) {
+    s = s.slice(0, semiIdx);
+  }
+  return s.trim();
+}
+
+/**
+ * Checks if an incoming serial line represents a command completion or error response
+ * from GRBL, FluidNC, Marlin, or compatible controllers.
+ */
+export function isCommandResponse(line: string): boolean {
+  const trimmed = line.trim();
+  const lower = trimmed.toLowerCase();
+  return (
+    lower === "ok" ||
+    lower.startsWith("ok ") ||
+    lower.startsWith("ok:") ||
+    lower.startsWith("error:") ||
+    lower.startsWith("error ") ||
+    lower.startsWith("alarm:") ||
+    lower.startsWith("alarm ") ||
+    lower.startsWith("[msg:err") ||
+    lower.startsWith("echo:unknown command")
+  );
+}
+
+/**
+ * Checks if a controller response indicates an error or alarm condition.
+ */
+export function isControllerError(res: string): boolean {
+  const lower = res.trim().toLowerCase();
+  return (
+    lower.startsWith("error:") ||
+    lower.startsWith("error ") ||
+    lower.startsWith("alarm:") ||
+    lower.startsWith("alarm ") ||
+    lower.startsWith("[msg:err") ||
+    lower.startsWith("echo:unknown command")
+  );
+}
+
+/**
  * Controller class managing Web Serial communications, status polling,
  * jogging, origin setup, probing, and program streaming.
  */
@@ -477,7 +533,7 @@ export class WebSerialEngine {
     this.emitLog(line, "in");
 
     // 2. Response resolution for command promises
-    if (line === "ok" || line.startsWith("error:") || line.startsWith("ALARM:")) {
+    if (isCommandResponse(line)) {
       const resolver = this.pendingResponses.shift();
       if (resolver) resolver(line);
     }
@@ -617,7 +673,7 @@ export class WebSerialEngine {
         `G91 G38.2 Z-${Math.abs(maxTravel)} F${feedRate}`,
         15000,
       );
-      if (probeRes.startsWith("error") || probeRes.startsWith("ALARM")) {
+      if (isControllerError(probeRes)) {
         return { ok: false, error: `Probe failed: ${probeRes}` };
       }
 
@@ -653,17 +709,15 @@ export class WebSerialEngine {
     this.streamAbortRequested = false;
 
     const rawLines = gcode.split(/\r?\n/);
-    const validLines: { line: string; originalIndex: number }[] = [];
+    const validLines: { line: string; originalIndex: number; rawLine: string }[] = [];
 
     for (let i = 0; i < rawLines.length; i++) {
-      const line = rawLines[i].trim();
-      if (!line) continue;
-      // Strip comments but preserve pure tool change markers
-      const isToolMarker = line.startsWith("; *** Manual tool change");
-      if (line.startsWith(";") && !isToolMarker) continue;
-      if (line.startsWith("(") && line.endsWith(")")) continue;
+      const raw = rawLines[i].trim();
+      if (!raw) continue;
+      const stripped = stripGcodeLine(raw);
+      if (!stripped) continue;
 
-      validLines.push({ line, originalIndex: i });
+      validLines.push({ line: stripped, originalIndex: i, rawLine: raw });
     }
 
     const totalLines = validLines.length;
@@ -704,7 +758,7 @@ export class WebSerialEngine {
 
       // Handle pause / hold
       while (this.isPaused && !this.streamAbortRequested) {
-        reportProgress(lineIndex, "paused", validLines[lineIndex]?.line ?? "");
+        reportProgress(lineIndex, "paused", validLines[lineIndex]?.rawLine ?? validLines[lineIndex]?.line ?? "");
         await new Promise((r) => setTimeout(r, 150));
       }
 
@@ -713,16 +767,16 @@ export class WebSerialEngine {
         return reportProgress(lineIndex, "aborted", "Job stopped by operator.");
       }
 
-      const { line, originalIndex } = validLines[lineIndex];
+      const { line, originalIndex, rawLine } = validLines[lineIndex];
 
       // Detect tool number changes (e.g. T2 M6 or ; *** Manual tool change to T2 ...)
-      const toolMatch = line.match(/T(\d+)/i);
+      const toolMatch = rawLine.match(/T(\d+)/i) ?? line.match(/T(\d+)/i);
       if (toolMatch) {
         activeTool = parseInt(toolMatch[1], 10);
       }
 
       // Manual Tool Change Detection
-      const isManualToolComment = line.startsWith("; *** Manual tool change");
+      const isManualToolComment = rawLine.startsWith("; *** Manual tool change");
       const isM6 = /\bM0?6\b/i.test(line);
 
       if (!opts.hasToolChanger && (isManualToolComment || isM6)) {
@@ -730,7 +784,7 @@ export class WebSerialEngine {
         const prevPos = { ...this.lastStatus.wpos };
 
         // Parse tool info from comment or G-code line
-        const diaMatch = line.match(/⌀([\d.]+)mm/i);
+        const diaMatch = rawLine.match(/⌀([\d.]+)mm/i);
         const diameter = diaMatch ? parseFloat(diaMatch[1]) : undefined;
 
         opts.onToolChange?.({
@@ -740,7 +794,7 @@ export class WebSerialEngine {
           previousPos: prevPos,
         });
 
-        reportProgress(lineIndex, "tool_change", line);
+        reportProgress(lineIndex, "tool_change", rawLine);
 
         // Wait until operator swaps tool, re-zeros/probes Z, and clicks Resume
         await new Promise<void>((resolve) => {
@@ -756,17 +810,17 @@ export class WebSerialEngine {
       }
 
       // Send G-code command line and await response
-      reportProgress(lineIndex, "streaming", line);
+      reportProgress(lineIndex, "streaming", rawLine);
 
       try {
         const res = await this.sendCommand(line);
-        if (res.startsWith("error:") || res.startsWith("ALARM:")) {
+        if (isControllerError(res)) {
           this.isStreaming = false;
-          return reportProgress(lineIndex, "error", line, `Controller ${res}`);
+          return reportProgress(lineIndex, "error", rawLine, `Controller ${res}`);
         }
       } catch (err: any) {
         this.isStreaming = false;
-        return reportProgress(lineIndex, "error", line, err.message);
+        return reportProgress(lineIndex, "error", rawLine, err.message);
       }
 
       lineIndex++;
