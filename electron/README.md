@@ -80,15 +80,29 @@ screenshot the real canvas, propose a replacement — instead of the headless
   does anything useful in a dev-mode build: `npm run desktop:dev`, not the
   normal `npm run desktop`. `window.__app` is stripped from production
   bundles, and every tool goes through it.
-- Tools: `get_open_document` (read-only), `screenshot_canvas` (read-only),
-  `apply_edit` (routes through `ProjectManager.importFromAgent`, which runs
-  the same check pipeline and confirm-and-replace dialog as the AI Assistant
-  paste-import — Ctrl+Z undoes it), `post_gcode` (routes through
-  `ProjectManager.postCurrentFile`, the same routing/lint/machine-prefs as the
-  Export button, over the open document rather than text you pass in).
-  Deliberately no tool that sends a program to a machine, and no tool that
-  drives the UI command-by-command — this is "read/see/replace the whole
-  document," not a general input-automation surface.
+- Tools, whole-document group: `get_open_document` (read-only),
+  `screenshot_canvas` (read-only), `apply_edit` (routes through
+  `ProjectManager.importFromAgent`, which runs the same check pipeline and
+  confirm-and-replace dialog as the AI Assistant paste-import — Ctrl+Z undoes
+  it), `post_gcode` (routes through `ProjectManager.postCurrentFile`, the same
+  routing/lint/machine-prefs as the Export button, over the open document
+  rather than text you pass in).
+- Tools, incremental group: `list_generators` / `list_features` (read-only —
+  every built-in parametric generator's id/params, and every generator-built
+  feature already on the document), `run_generator` / `regenerate_feature`
+  (insert a new feature, or edit an existing one in place, via
+  `src/generators/index.ts`'s `runGenerator`/`regenerateFeature` — the same
+  functions the Insert/Edit dialog itself calls). Both are additive/localized
+  enough that they commit straight to the undo stack with no confirm dialog —
+  same blast radius as the dialog's own "Update" button, which has none
+  either. Changes land and re-solve immediately, visible live in the window as
+  they happen; out-of-range params clamp (`Sketch.param`'s own behavior,
+  unchanged), an unrecognized param name is ignored and reported back rather
+  than failing the call.
+- Deliberately no tool that sends a program to a machine, and no tool that
+  drives the UI click-by-click (select/drag/freehand-draw/fillet/etc.) — the
+  incremental group covers building and adjusting *parametric* features, not
+  general input automation. A bigger, separate decision if ever wanted.
 - Listens on `127.0.0.1:47823` (override with `RAPIDCAM_MCP_PORT`), no auth —
   fine for a single-user dev machine, not something to carry forward if this
   is ever built out past dev-only.
@@ -99,13 +113,19 @@ screenshot the real canvas, propose a replacement — instead of the headless
   `node_modules`, and silently falls back to auto-installing a fresh one).
 
 **Verified 2026-09-28**, called directly against the live HTTP endpoint
-(bypassing any MCP client): tool listing, `get_open_document`,
-`screenshot_canvas`, and `apply_edit`'s accept and decline paths all correct,
-including visually. **Not yet verified through Claude Desktop itself** — the
-connector registers and shows connected (Settings → Connectors), but every
-call is currently blocked by Anthropic's own safety classifier never
-returning a verdict for this new local server. Platform-side, outside this
-repo; retry later or report it to Anthropic if it doesn't clear.
+(bypassing any MCP client): all eight tools, including visually
+(`screenshot_canvas` after each mutating call) — `apply_edit`'s accept and
+decline paths, `post_gcode`'s empty-doc failure and real-G-code success
+paths, `run_generator` (default params, a clamped out-of-range param, an
+unrecognized param name reported via `unknownParams`), `regenerate_feature`
+updating the same feature in place rather than duplicating it, unknown
+`generatorId`/`featureId` erroring cleanly, and Ctrl+Z / the undo button both
+confirmed reverting a `run_generator` call. **Not yet verified through Claude
+Desktop itself** — the connector registers and shows connected
+(Settings → Connectors), but every call was, as of that date, blocked by
+Anthropic's own safety classifier never returning a verdict for this new
+local server. Platform-side, outside this repo; retry later or report it to
+Anthropic if it doesn't clear.
 
 ## Verified vs not
 

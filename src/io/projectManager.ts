@@ -3,6 +3,7 @@ import { coverageSmoothingTolMM, traceImageOutline } from "../cam/imageTrace";
 import type { PostResult } from "../cam/postPrograms";
 import { hasSilhouette } from "../cam/stlHeightfield";
 import { isFontResolvable } from "../core/fontManager";
+import type { ParamSpec } from "../generators/sketch";
 import {
   adjustGrey,
   decodeImageFile,
@@ -79,6 +80,48 @@ export interface ProjectManagerCallbacks {
   /** Highlight located DXF-import problems on the canvas (null clears them). */
   onDiagnostics: (diags: DxfDiagnostic[] | null) => void;
 }
+
+/** One built-in generator's schema — {@link ProjectManager.listGenerators}. */
+export interface LiveGeneratorSummary {
+  id: string;
+  name: string;
+  description: string;
+  placement: "centre" | "stock";
+  params: ParamSpec[];
+}
+
+/** One generator-built feature already on the document — {@link ProjectManager.listFeatures}. */
+export interface LiveFeatureSummary {
+  id: string;
+  generatorId: string;
+  generatorName: string | null;
+  params: Record<string, number>;
+  entityCount: number;
+}
+
+/** {@link ProjectManager.runGenerator}'s result. */
+export type LiveGeneratorRunResult =
+  | {
+      ok: true;
+      featureId: string;
+      generatorId: string;
+      entityCount: number;
+      operationCount: number;
+      params: Record<string, number>;
+      unknownParams?: string[];
+    }
+  | { ok: false; error: string };
+
+/** {@link ProjectManager.regenerateFeature}'s result. */
+export type LiveFeatureRegenResult =
+  | {
+      ok: true;
+      featureId: string;
+      params: Record<string, number>;
+      entityCount: number;
+      unknownParams?: string[];
+    }
+  | { ok: false; error: string };
 
 export class ProjectManager {
   history = new History<DocSnapshot>();
@@ -561,6 +604,145 @@ export class ProjectManager {
     // would have, which is why importChecked itself doesn't do this.
     closeWelcomeScreen();
     return { ok: true, name, warnings: result.issues.filter((i) => i.severity === "warning").length };
+  }
+
+  /**
+   * Every built-in generator's id/name/description and parameter schema
+   * (a throwaway probe run — same technique `generatorDialog.ts` uses to
+   * build its form). Read-only; for the desktop MCP live server's
+   * `list_generators` tool.
+   */
+  async listGenerators(): Promise<LiveGeneratorSummary[]> {
+    const [{ GENERATORS, stockDatum }, { Sketch }] = await Promise.all([
+      import("../generators/index"),
+      import("../generators/sketch"),
+    ]);
+    return Object.values(GENERATORS).map((gen) => {
+      const probe = new Sketch({ stock: stockDatum(this.doc), displayUnit: this.doc.displayUnit });
+      gen.build(probe);
+      return {
+        id: gen.id,
+        name: gen.name,
+        description: gen.description,
+        placement: gen.placement ?? "centre",
+        params: probe.params,
+      };
+    });
+  }
+
+  /**
+   * Every generator-built feature currently on the document — what
+   * `regenerateFeature` (the desktop MCP live server's `regenerate_feature`
+   * tool) can target. Read-only.
+   */
+  async listFeatures(): Promise<LiveFeatureSummary[]> {
+    const { GENERATORS } = await import("../generators/index");
+    return this.doc.features.map((f) => {
+      const group = this.doc.groups.find((g) => g.id === f.groupId);
+      return {
+        id: f.id,
+        generatorId: f.generatorId,
+        generatorName: GENERATORS[f.generatorId]?.name ?? null,
+        params: { ...f.params },
+        entityCount: group?.entityIds.length ?? 0,
+      };
+    });
+  }
+
+  /**
+   * Insert a new generator-built feature — the desktop MCP live server's
+   * `run_generator` tool. Purely additive (a new entity group + feature;
+   * nothing pre-existing is touched), so unlike {@link importFromAgent} this
+   * commits straight to the undo stack with no confirm dialog — matching the
+   * blast radius, not the ceremony, of {@link importChecked}'s whole-document
+   * replace. Out-of-range params clamp (`Sketch.param`'s own behavior,
+   * unchanged here); a param name the generator never declared is silently
+   * unused, surfaced via `unknownParams` rather than failing the call.
+   */
+  async runGenerator(
+    generatorId: string,
+    params: Record<string, number>,
+    createOps = false,
+  ): Promise<LiveGeneratorRunResult> {
+    const [{ GENERATORS, runGenerator: buildAndCommit }, { closeWelcomeScreen }] = await Promise.all([
+      import("../generators/index"),
+      import("../ui/welcomeScreen"),
+    ]);
+    const gen = GENERATORS[generatorId];
+    if (!gen) {
+      return { ok: false, error: `unknown generatorId "${generatorId}" — call list_generators for valid ids` };
+    }
+    this.pushHistory();
+    let result: Awaited<ReturnType<typeof buildAndCommit>>;
+    try {
+      result = buildAndCommit(this.doc, gen, params, { createOps });
+    } catch (e) {
+      return { ok: false, error: `generator "${generatorId}" failed to build: ${(e as Error).message}` };
+    }
+    this.cb.onSolve();
+    // Same reasoning as importFromAgent: an agent's first call against a
+    // freshly-launched window can land before any click dismissed the start
+    // screen.
+    closeWelcomeScreen();
+    const unknownParams = Object.keys(params).filter(
+      (k) => !result.sketch.params.some((p) => p.name === k),
+    );
+    return {
+      ok: true,
+      featureId: result.feature.id,
+      generatorId: gen.id,
+      entityCount: result.group.entityIds.length,
+      operationCount: result.operations.length,
+      params: result.feature.params,
+      ...(unknownParams.length ? { unknownParams } : {}),
+    };
+  }
+
+  /**
+   * Re-run an existing feature with merged param overrides, in place — the
+   * desktop MCP live server's `regenerate_feature` tool. Same no-confirm-
+   * dialog reasoning as {@link runGenerator}: this is exactly what the
+   * interactive Insert/Edit dialog's own "Update" button already does with
+   * no confirmation step.
+   */
+  async regenerateFeature(
+    featureId: string,
+    params: Record<string, number>,
+  ): Promise<LiveFeatureRegenResult> {
+    const feature = this.doc.features.find((f) => f.id === featureId);
+    if (!feature) {
+      return { ok: false, error: `unknown featureId "${featureId}" — call list_features for valid ids` };
+    }
+    const [{ regenerateFeature: regen }, { closeWelcomeScreen }] = await Promise.all([
+      import("../generators/index"),
+      import("../ui/welcomeScreen"),
+    ]);
+    this.pushHistory();
+    let result: ReturnType<typeof regen>;
+    try {
+      result = regen(this.doc, featureId, params);
+    } catch (e) {
+      return { ok: false, error: `feature "${featureId}" failed to regenerate: ${(e as Error).message}` };
+    }
+    if (!result) {
+      return {
+        ok: false,
+        error: `feature "${featureId}" could not be regenerated (its generator or group is missing)`,
+      };
+    }
+    this.cb.onSolve();
+    closeWelcomeScreen();
+    const group = this.doc.groups.find((g) => g.id === result!.feature.groupId);
+    const unknownParams = Object.keys(params).filter(
+      (k) => !result!.sketch.params.some((p) => p.name === k),
+    );
+    return {
+      ok: true,
+      featureId: result.feature.id,
+      params: result.feature.params,
+      entityCount: group?.entityIds.length ?? 0,
+      ...(unknownParams.length ? { unknownParams } : {}),
+    };
   }
 
   async loadExample(entry: ExampleEntry): Promise<void> {
