@@ -261,7 +261,6 @@ export class WebSerialEngine {
   // Use any to represent browser SerialPort / ReadableStream without requiring @types/w3c-web-serial
   private port: any = null;
   private reader: any = null;
-  private writer: any = null;
   private readAbortController: AbortController | null = null;
   private readLoopPromise: Promise<void> | null = null;
 
@@ -371,11 +370,14 @@ export class WebSerialEngine {
       this.readAbortController = new AbortController();
       this.readLoopPromise = this.startReadLoop();
 
-      // Start periodic status query ('?')
+      // Give controller 1 second to finish MCU boot sequence after DTR reset
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+
+      // Start periodic status query ('?') at 1000ms interval
       this.startPolling();
 
-      // Send newline and status query to wake up controller
-      await this.writeRaw("\r\n?\r\n");
+      // Send soft-reset and query status to initialize handshake
+      await this.writeRaw("\x18?\n");
 
       return true;
     } catch (err: any) {
@@ -449,7 +451,7 @@ export class WebSerialEngine {
       if (this.isConnected()) {
         void this.writeRaw("?");
       }
-    }, 250);
+    }, 1000);
   }
 
   private stopPolling(): void {
@@ -586,7 +588,7 @@ export class WebSerialEngine {
   }
 
   /** Send a command line and wait for 'ok' / 'error' response. */
-  public async sendCommand(cmd: string, timeoutMs = 5000): Promise<string> {
+  public async sendCommand(cmd: string, timeoutMs = 30000): Promise<string> {
     const trimmed = cmd.trim();
     if (!trimmed) return "ok";
 

@@ -48,7 +48,7 @@ describe("on the web", () => {
   test("the no-Web-Serial message offers the desktop app as the way to connect", () => {
     const box = document.createElement("div");
     box.append(webSerialUnsupportedMessage());
-    expect(box.textContent).toMatch(/Chrome, Edge or Firefox/);
+    expect(box.textContent).toMatch(/Chrome, Edge, or Chromium-based browsers/);
     expect(box.querySelector("a")?.href).toBe(DOWNLOAD);
   });
 });
@@ -72,7 +72,7 @@ describe("inside the desktop app", () => {
     asDesktop(true);
     const box = document.createElement("div");
     box.append(webSerialUnsupportedMessage());
-    expect(box.textContent).toMatch(/Chrome, Edge or Firefox\.$/);
+    expect(box.textContent).toMatch(/Chrome, Edge, or Chromium-based browsers\.$/);
     expect(box.querySelector("a")).toBeNull();
   });
 });

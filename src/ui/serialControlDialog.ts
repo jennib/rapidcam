@@ -25,7 +25,7 @@ import {
 import { formatLength } from "../core/units";
 import { toast } from "./toast";
 import { showError } from "./errorNotice";
-import { webSerialUnsupportedMessage } from "../io/desktopDownload";
+import { desktopAppLink, webSerialUnsupportedMessage } from "../io/desktopDownload";
 import type { CADDocument } from "../model/document";
 import { t } from "../i18n";
 

@@ -13,6 +13,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.1.1] — 2026-09-29
+
+### Added
+
+- **Live MCP server for the desktop app.** An experimental live MCP server
+  (`mcpLive.ts` / `npm run desktop:dev`) allows AI assistants to inspect open
+  documents, screenshot the canvas, create geometry, undo/redo, and post
+  G-code directly against the active desktop window.
+
+### Fixed
+
+- **Web Serial streaming & synchronization.** Enhanced handshake timing and status
+  polling interval, increased command timeouts, stripped inline comments before
+  streaming, and handled case-insensitive controller errors.
+- **Chamfer depth setting hidden.** The Depth field in the toolpath dialog is
+  hidden for chamfer ops since depth is determined by bevel width and tool angle.
+- **3D preview simulation state on close.** Closing the 3D panel mid-simulation now
+  properly resets simulation state so subsequent rebuilds are not skipped.
+- **Tabs on overlapping regions and circles.** Corrected tab region membership for
+  overlapping tabs (avoiding false cut notches) and enabled tab bridging on
+  circular profile toolpaths.
+- **Round pocket 3D preview sizing.** Fixed round pocket preview double-insetting
+  boundary by tool radius.
+
+---
+
 ## [2.1.0] — 2026-09-27
 
 RapidCAM in French and Simplified Chinese; fixes for connecting to a machine; a
@@ -29,18 +55,6 @@ the Microsoft Store. (2.0.1 was never released; its changes are here.)
   analogue of a mill's tabs (the same count/spacing placement), but a beam has
   no Z to lift over a bridge and no radius to eat into the gap, so the gap you
   ask for is the gap — and the bridge — you get.
-
----
-
-## [2.1.0] — 2026-09-27
-
-RapidCAM in French and Simplified Chinese; fixes for connecting to a machine; a
-tidier start screen; the tool strip in Firefox; a way to the desktop app from
-the web; an update notice in the desktop app; and the first release built for
-the Microsoft Store. (2.0.1 was never released; its changes are here.)
-
-### Added
-
 - **RapidCAM in French and Simplified Chinese.** The interface — menus, panels,
   the toolpath dialog, tool hints, messages and dialogs — is available in French
   (`fr`) and Simplified Chinese (`zh-CN`). It follows your browser or system
