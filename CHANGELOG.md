@@ -13,6 +13,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.1.2] — 2026-09-29
+
+### Fixed
+
+- **Desktop startup crash in packaged app.** Lazily dynamic-import `mcpLive.js`
+  only in development (`!app.isPackaged`) so the packaged installer does not
+  attempt to load unpackaged `@modelcontextprotocol/sdk` and `zod` dependencies
+  at launch.
+
+---
+
 ## [2.1.1] — 2026-09-29
 
 ### Added

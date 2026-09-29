@@ -38,7 +38,6 @@ import {
   shell,
   type WebContents,
 } from "electron";
-import { startLiveMcpServer } from "./mcpLive.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The web build. `dist-electron/` sits beside `dist/` in the repo and in the package. */
@@ -426,7 +425,7 @@ if (!app.requestSingleInstanceLock()) {
     void sendOpenFile(path);
   });
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     installMenu();
     serveWebRoot();
     installSerialChooser();
@@ -442,6 +441,7 @@ if (!app.requestSingleInstanceLock()) {
     // through (electron/mcpLive.ts). `!isPackaged` means this can only ever
     // run from `electron .` in a checkout, never a shipped installer.
     if (!app.isPackaged) {
+      const { startLiveMcpServer } = await import("./mcpLive.js");
       const stopLiveMcp = startLiveMcpServer(() => mainWindow);
       app.on("before-quit", () => void stopLiveMcp());
     }

@@ -133,6 +133,17 @@ describe("desktop packaging: platforms and files", () => {
     expect(main).toMatch(/const HOST = "rapidcam";/);
   });
 
+  it("the shell entry point does not statically import unpackaged dev-only dependencies", () => {
+    // electron-builder config explicitly excludes `node_modules` from the package.
+    // Therefore, any static ESM imports in `electron/main.ts` must resolve only to built-in
+    // Node.js modules (`node:*`) or `electron`. Dev-only modules (such as `mcpLive.ts`,
+    // which depends on `@modelcontextprotocol/sdk` and `zod`) MUST be dynamically imported
+    // only when `!app.isPackaged`, or the packaged installer will crash at launch with ERR_MODULE_NOT_FOUND.
+    const main = readFileSync(join(repoRoot, "electron/main.ts"), "utf8");
+    expect(main).not.toMatch(/^import\s+.*from\s+["']\.\/mcpLive/m);
+    expect(main).toMatch(/import\(\s*["']\.\/mcpLive\.js["']\s*\)/);
+  });
+
   it("the release workflow runs ONLY on a version tag or by hand — never on PRs or pushes", () => {
     // ~170 billed minutes a run, mostly macOS at 10x. On pull_request, or on
     // push to a branch, it would spend that on every change; a night of 20 PRs
