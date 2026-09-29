@@ -261,6 +261,7 @@ function buildServer(getWindow: () => BrowserWindow | null): McpServer {
           const el = document.getElementById("scene");
           if (!el) return null;
           const r = el.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) return null;
           return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) };
         })()`,
       ).catch(() => null);

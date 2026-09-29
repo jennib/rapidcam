@@ -909,6 +909,7 @@ export const fr: TranslationDictionary = {
     "disconnectedMsg": "Déconnecté de la machine.",
     "connectedUsb": "Connecté à la machine via le port série USB !",
     "connectFailed": "Échec de la connexion : {error}",
+    "firefoxNotice": "La prise en charge de Web Serial par Firefox est expérimentale et peut rencontrer des difficultés pour communiquer avec les contrôleurs CNC sous Windows. Pour un contrôle fiable de la machine par USB, utilisez Chrome, Edge ou l'",
     "title": "Contrôleur machine (USB Série)",
     "estop": "ARRÊT",
     "estopTip": "Arrêt d'urgence immédiat / Abandon",

@@ -82,10 +82,12 @@ describe("WebSerial GRBL Parser", () => {
     expect(status!.wpos).toEqual({ x: 10, y: 20, z: -5, a: 180 });
   });
 
-  it("returns null for non-status lines", () => {
+  it("returns null for non-status lines and unknown states", () => {
     expect(parseGrblStatus("ok")).toBeNull();
     expect(parseGrblStatus("Grbl 1.1h ['$' for help]")).toBeNull();
     expect(parseGrblStatus("error:20")).toBeNull();
+    expect(parseGrblStatus("<NotAState|MPos:0,0,0>")).toBeNull();
+    expect(parseGrblStatus("<arbitrary bracket text>")).toBeNull();
     expect(parseGrblStatus("")).toBeNull();
   });
 });
@@ -291,4 +293,48 @@ describe("WebSerial streamProgram", () => {
     expect(progress.currentGcodeLine).toBe("G21 ; metric");
     expect(progress.error).toBe("Controller Error: 20");
   });
+
+  it("does not treat general comments containing 'T' followed by digits as tool numbers", async () => {
+    const { WebSerialEngine } = await import("../src/io/webserial");
+    const engine = new WebSerialEngine();
+    vi.spyOn(engine, "sendCommand").mockResolvedValue("ok");
+
+    const gcode = [
+      "; Milling part T10 bracket",
+      "G21 (T5 Torx cut)",
+      "G90 ; standard positioning",
+    ].join("\n");
+
+    const progress = await engine.streamProgram(gcode);
+    expect(progress.status).toBe("completed");
+    // Initial activeTool defaults to 1 and should NOT have been changed to 10 or 5
+    expect(progress.activeTool).toBe(1);
+  });
+
+  it("detects manual tool change comments and G-code tool numbers accurately", async () => {
+    const { WebSerialEngine } = await import("../src/io/webserial");
+    const engine = new WebSerialEngine();
+    vi.spyOn(engine, "sendCommand").mockResolvedValue("ok");
+
+    const toolChanges: number[] = [];
+    const gcode = [
+      "; *** Manual tool change to T3 (⌀3.175mm) ***",
+      "G0 X0 Y0",
+      "T4 M6",
+      "G1 X10 F500",
+    ].join("\n");
+
+    const progress = await engine.streamProgram(gcode, {
+      hasToolChanger: true,
+      onProgress: (p) => {
+        if (p.activeTool && !toolChanges.includes(p.activeTool)) {
+          toolChanges.push(p.activeTool);
+        }
+      },
+    });
+
+    expect(progress.status).toBe("completed");
+    expect(toolChanges).toEqual([3, 4]);
+  });
 });
+

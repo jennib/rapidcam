@@ -903,6 +903,7 @@ export const en = {
     "disconnectedMsg": "Disconnected from machine.",
     "connectedUsb": "Connected to machine over USB serial!",
     "connectFailed": "Connection failed: {error}",
+    "firefoxNotice": "Firefox Web Serial support is experimental and may have trouble communicating with CNC controllers on Windows. For reliable USB machine control, use Chrome, Edge, or the ",
     "title": "Machine Controller (USB Serial)",
     "estop": "STOP",
     "estopTip": "Immediate Emergency Stop / Abort",

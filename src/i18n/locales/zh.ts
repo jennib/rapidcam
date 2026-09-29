@@ -892,6 +892,7 @@ export const zh: TranslationDictionary = {
     "disconnectedMsg": "已断开与机器的连接。",
     "connectedUsb": "已通过 USB 串口连接到机器！",
     "connectFailed": "连接失败：{error}",
+    "firefoxNotice": "Firefox 对 Web Serial 的支持处于实验阶段，在 Windows 上与 CNC 控制器通信时可能会遇到问题。为获得可靠的 USB 机床控制，请使用 Chrome、Edge 或 ",
     "title": "机床控制器 (USB 串口)",
     "estop": "急停",
     "estopTip": "紧急停止 / 中止",

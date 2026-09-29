@@ -96,6 +96,19 @@ export function parseGrblStatus(raw: string, prevStatus?: MachineStatus): Machin
   const state = (stateRaw.charAt(0).toUpperCase() +
     stateRaw.slice(1).toLowerCase()) as MachineState;
 
+  const VALID_GRBL_STATES = new Set<string>([
+    "Idle",
+    "Run",
+    "Hold",
+    "Jog",
+    "Alarm",
+    "Door",
+    "Check",
+    "Home",
+    "Sleep",
+  ]);
+  if (!VALID_GRBL_STATES.has(state)) return null;
+
   const wpos: MachineCoordinates = prevStatus ? { ...prevStatus.wpos } : { x: 0, y: 0, z: 0 };
   const mpos: MachineCoordinates = prevStatus ? { ...prevStatus.mpos } : { x: 0, y: 0, z: 0 };
   let feedRate = prevStatus?.feedRate ?? 0;
@@ -491,16 +504,20 @@ export class WebSerialEngine {
           buffer += decoder.decode(value, { stream: true });
 
           // 1. Extract any inline realtime status reports <...> anywhere in the buffer
-          while (true) {
-            const start = buffer.indexOf("<");
+          let searchFrom = 0;
+          while (searchFrom < buffer.length) {
+            const start = buffer.indexOf("<", searchFrom);
             if (start === -1) break;
             const end = buffer.indexOf(">", start);
             if (end === -1) break;
             const statusRaw = buffer.slice(start, end + 1);
-            buffer = buffer.slice(0, start) + buffer.slice(end + 1);
             const parsed = parseGrblStatus(statusRaw, this.lastStatus);
             if (parsed) {
+              buffer = buffer.slice(0, start) + buffer.slice(end + 1);
               this.emitStatus(parsed);
+              searchFrom = start;
+            } else {
+              searchFrom = start + 1;
             }
           }
 
@@ -804,13 +821,15 @@ export class WebSerialEngine {
       const { line, originalIndex, rawLine } = validLines[lineIndex];
 
       // Detect tool number changes (e.g. T2 M6 or ; *** Manual tool change to T2 ...)
-      const toolMatch = rawLine.match(/T(\d+)/i) ?? line.match(/T(\d+)/i);
+      const manualToolCommentMatch = rawLine.match(/^;\s*\*\*\*\s*Manual tool change to T(\d+)/i);
+      const gcodeToolMatch = line.match(/\bT(\d+)\b/i);
+      const toolMatch = manualToolCommentMatch ?? gcodeToolMatch;
       if (toolMatch) {
         activeTool = parseInt(toolMatch[1], 10);
       }
 
       // Manual Tool Change Detection
-      const isManualToolComment = rawLine.startsWith("; *** Manual tool change");
+      const isManualToolComment = Boolean(manualToolCommentMatch);
       const isM6 = /\bM0?6\b/i.test(line);
 
       if (!opts.hasToolChanger && (isManualToolComment || isM6)) {
