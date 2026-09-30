@@ -13,6 +13,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.2.0] — 2026-09-30
+
+### Added
+
+- **Multi-select in design tree.** Support Shift-click range selection and Ctrl/Cmd-click multi-selection across tree nodes.
+
+### Fixed
+
+- **Synchronize project title when saving to rcamhub.** Ensure the serialized `.rcam` payload embeds the chosen design title as `name`, and update the active project title for unsaved projects upon successful cloud save.
+
+---
+
 ## [2.1.2] — 2026-09-29
 
 ### Fixed

@@ -172,12 +172,16 @@ export type SaveToHubResult =
  */
 export async function saveToHub(input: SaveToHubInput): Promise<SaveToHubResult> {
   let res: Response;
+  const payloadFile: RcamFile = {
+    ...input.file,
+    name: input.title.trim() || input.file.name,
+  };
   try {
     res = await hubRequest(`${HUB_ORIGIN}/api/designs`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        rcam: input.file,
+        rcam: payloadFile,
         title: input.title,
         summary: input.summary ?? "",
         category: input.category,

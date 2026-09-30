@@ -21,12 +21,16 @@ import { t } from "../i18n";
  * is not obviously a decision to publish something publicly under a licence, and
  * the difference deserves a deliberate click rather than a default.
  */
-export function showHubSaveDialog(opts: {
+export interface HubSaveDialogOptions {
   file: RcamFile;
   suggestedTitle: string;
   /** `username/slug` this document was opened from, when it came from the hub. */
   remixOf?: string | null;
-}): void {
+  /** Called when saving to rcamhub succeeds, with the chosen title. */
+  onSaved?: (title: string) => void;
+}
+
+export function showHubSaveDialog(opts: HubSaveDialogOptions): void {
   const backdrop = document.createElement("div");
   backdrop.className = "welcome-backdrop";
   backdrop.style.zIndex = "9999";
@@ -116,7 +120,7 @@ export function showHubSaveDialog(opts: {
 function showSignedOut(
   card: HTMLElement,
   close: () => void,
-  opts: { file: RcamFile; suggestedTitle: string; remixOf?: string | null },
+  opts: HubSaveDialogOptions,
   vocab: HubVocabularies,
 ): void {
   const block = document.createElement("div");
@@ -186,7 +190,7 @@ function showSignedOut(
 function buildForm(
   card: HTMLElement,
   close: () => void,
-  opts: { file: RcamFile; suggestedTitle: string; remixOf?: string | null },
+  opts: HubSaveDialogOptions,
   who: string,
   vocab: HubVocabularies,
 ): void {
@@ -311,6 +315,7 @@ function buildForm(
       });
 
       if (result.ok) {
+        opts.onSaved?.(titleValue);
         // Replace the form with the link rather than closing: the URL is the
         // useful part, and closing a dialog the moment it succeeds hides it.
         card.replaceChildren();

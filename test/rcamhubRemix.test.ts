@@ -133,6 +133,19 @@ describe("saveToHub", () => {
     const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
     expect(body).toHaveProperty("remixOf", null);
   });
+
+  test("embeds the chosen title into the rcam payload name", async () => {
+    fetchMock.mockResolvedValue(
+      respond(201, { url: "https://rcamhub.com/designs/me/x", username: "me", slug: "x" }),
+    );
+
+    const unnamedFile = { ...file, name: "" };
+    await saveToHub({ file: unnamedFile, title: "My Special Part", category: "other", license: "CC-BY-4.0" });
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(body.title).toBe("My Special Part");
+    expect(body.rcam.name).toBe("My Special Part");
+  });
 });
 
 describe("the remembered hub origin", () => {

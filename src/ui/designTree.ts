@@ -596,7 +596,7 @@ export class DesignTreePanel {
           let anchorIdx = -1;
           if (this.anchorEntityId) {
             const anchorEnt = this.doc.entities.find((e) => e.id === this.anchorEntityId);
-            if (anchorEnt && anchorEnt.selected) {
+            if (anchorEnt?.selected) {
               anchorIdx = ordered.findIndex((e) => e.id === this.anchorEntityId);
             }
           }
@@ -1271,7 +1271,7 @@ export class DesignTreePanel {
       let anchorIdx = -1;
       if (this.anchorEntityId) {
         const anchorEnt = this.doc.entities.find((e) => e.id === this.anchorEntityId);
-        if (anchorEnt && anchorEnt.selected) {
+        if (anchorEnt?.selected) {
           anchorIdx = ordered.findIndex((e) => e.id === this.anchorEntityId);
         }
       }

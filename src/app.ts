@@ -420,12 +420,21 @@ export class App {
             // project is tracking, which is what serializeDoc writes as the
             // design's name.
             const file = serializeDoc(this.doc, this.project.currentFileName);
+            const untitledName = t("topbar.untitled");
+            const isUntitled =
+              !this.project.currentFileName || this.project.currentFileName === untitledName;
             showHubSaveDialog({
               file,
-              suggestedTitle: file.name || this.project.currentFileName || "",
+              suggestedTitle: isUntitled ? "" : file.name || this.project.currentFileName || "",
               // Set only while the open document came from the hub, so a save
               // offers to record what it was built from.
               remixOf: hubOriginRef(),
+              onSaved: (title) => {
+                if (title && isUntitled) {
+                  this.project.currentFileName = title;
+                  this.topBar?.refresh();
+                }
+              },
             });
           })();
         },
