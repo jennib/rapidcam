@@ -137,6 +137,8 @@ export class DesignTreePanel {
   private solveStatus: SolveStatusLabel | null = null;
   /** Per-entity DOF status map, pushed in by the app. See {@link setEntityStatus}. */
   private entityStatusMap: Map<string, "defined" | "under-defined" | "conflict"> | null = null;
+  /** Anchor entity id for shift-click range selection in the tree. */
+  private anchorEntityId: string | null = null;
 
   constructor(opts: DesignTreeOptions) {
     this.doc = opts.doc;
@@ -588,10 +590,52 @@ export class DesignTreePanel {
       locked: allLocked,
       labelTitle: rigid ? t("designTree.selectBlockTip") : t("designTree.selectFeatureTip"),
       editKey: `group:${groupId}`,
-      onLabelClick: () => {
-        this.doc.clearSelection();
-        for (const e of ents) e.selected = true;
-        this.doc.emitChange();
+      onLabelClick: (ev) => {
+        if (ev.shiftKey) {
+          const ordered = this.getTreeOrderedEntities();
+          let anchorIdx = -1;
+          if (this.anchorEntityId) {
+            const anchorEnt = this.doc.entities.find((e) => e.id === this.anchorEntityId);
+            if (anchorEnt && anchorEnt.selected) {
+              anchorIdx = ordered.findIndex((e) => e.id === this.anchorEntityId);
+            }
+          }
+          if (anchorIdx < 0) {
+            anchorIdx = ordered.findIndex((e) => e.selected);
+          }
+          const firstEnt = ents[0];
+          const lastEnt = ents[ents.length - 1];
+          const targetEnt =
+            anchorIdx >= 0 && firstEnt && ordered.findIndex((e) => e.id === firstEnt.id) < anchorIdx
+              ? firstEnt
+              : lastEnt;
+          const targetIdx = targetEnt ? ordered.findIndex((e) => e.id === targetEnt.id) : -1;
+          if (targetIdx >= 0) {
+            if (anchorIdx < 0) anchorIdx = targetIdx;
+            this.anchorEntityId = ordered[anchorIdx].id;
+            const start = Math.min(anchorIdx, targetIdx);
+            const end = Math.max(anchorIdx, targetIdx);
+            if (!ev.ctrlKey && !ev.metaKey) {
+              this.doc.clearSelection();
+            }
+            for (let i = start; i <= end; i++) {
+              ordered[i].selected = true;
+            }
+            this.doc.emitChange();
+            return;
+          }
+        }
+        if (ev.ctrlKey || ev.metaKey) {
+          const allSelected = ents.length > 0 && ents.every((e) => e.selected);
+          for (const e of ents) e.selected = !allSelected;
+          if (ents.length > 0) this.anchorEntityId = ents[ents.length - 1].id;
+          this.doc.emitChange();
+        } else {
+          this.doc.clearSelection();
+          for (const e of ents) e.selected = true;
+          if (ents.length > 0) this.anchorEntityId = ents[ents.length - 1].id;
+          this.doc.emitChange();
+        }
       },
       onToggleVisible: () => {
         this.pushHistory();
@@ -698,9 +742,7 @@ export class DesignTreePanel {
     );
 
     label.addEventListener("click", (ev) => {
-      if (!ev.shiftKey && !ev.ctrlKey && !ev.metaKey) this.doc.clearSelection();
-      ent.selected = !ent.selected;
-      this.doc.emitChange();
+      this.selectEntityRange(ent, ev);
     });
 
     row.append(
@@ -965,7 +1007,10 @@ export class DesignTreePanel {
 
     row.addEventListener("mouseenter", () => this.onHoverDimension(dim.id));
     row.addEventListener("mouseleave", () => this.onHoverDimension(null));
-    row.addEventListener("click", () => this.doc.selectDimension(dim.id));
+    row.addEventListener("click", () => {
+      this.anchorEntityId = null;
+      this.doc.selectDimension(dim.id);
+    });
     return row;
   }
 
@@ -1027,6 +1072,7 @@ export class DesignTreePanel {
 
     row.appendChild(
       this.deleteEl("constraint", () => {
+        this.anchorEntityId = null;
         this.doc.selectConstraint(con.id);
         this.onHoverConstraint(null); // the row is about to vanish under the pointer
       }),
@@ -1034,7 +1080,10 @@ export class DesignTreePanel {
 
     row.addEventListener("mouseenter", () => this.onHoverConstraint(con.id));
     row.addEventListener("mouseleave", () => this.onHoverConstraint(null));
-    row.addEventListener("click", () => this.doc.selectConstraint(con.id));
+    row.addEventListener("click", () => {
+      this.anchorEntityId = null;
+      this.doc.selectConstraint(con.id);
+    });
     return row;
   }
 
@@ -1161,6 +1210,99 @@ export class DesignTreePanel {
       start();
     });
     if (this.editing === editKey) queueMicrotask(start);
+  }
+
+  /**
+   * Return the list of entities in exact tree display order (layer by layer,
+   * groups and child groups recursively, then loose geometry).
+   */
+  private getTreeOrderedEntities(): Entity[] {
+    const drawable = this.doc.entities.filter((e) => e.id !== ORIGIN_ENTITY_ID);
+    const result: Entity[] = [];
+
+    for (const layer of this.doc.layers) {
+      const layerEnts = drawable.filter((e) => e.layerId === layer.id);
+      const grouped = new Map<string, Entity[]>();
+      const loose: Entity[] = [];
+      for (const ent of layerEnts) {
+        const g = this.doc.groupOf(ent.id);
+        if (!g) {
+          loose.push(ent);
+          continue;
+        }
+        const bucket = grouped.get(g.id);
+        if (bucket) bucket.push(ent);
+        else grouped.set(g.id, [ent]);
+      }
+
+      const collectGroup = (groupId: string): void => {
+        const ents = grouped.get(groupId);
+        if (ents) result.push(...ents);
+        for (const child of childGroupsOf(this.doc, groupId)) {
+          if (grouped.has(child.id)) {
+            collectGroup(child.id);
+          }
+        }
+      };
+
+      for (const [groupId] of grouped) {
+        const def = this.doc.groups.find((g) => g.id === groupId);
+        if (!def) continue;
+        if (def.parentGroupId !== undefined && grouped.has(def.parentGroupId)) continue;
+        collectGroup(def.id);
+      }
+      for (const ent of loose) {
+        result.push(ent);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Select a range of entities (Shift-click), toggle single entity (Ctrl/Cmd-click),
+   * or select single entity (plain click).
+   */
+  private selectEntityRange(ent: Entity, ev: MouseEvent): void {
+    const ordered = this.getTreeOrderedEntities();
+    const targetIdx = ordered.findIndex((e) => e.id === ent.id);
+    if (targetIdx < 0) return;
+
+    if (ev.shiftKey) {
+      let anchorIdx = -1;
+      if (this.anchorEntityId) {
+        const anchorEnt = this.doc.entities.find((e) => e.id === this.anchorEntityId);
+        if (anchorEnt && anchorEnt.selected) {
+          anchorIdx = ordered.findIndex((e) => e.id === this.anchorEntityId);
+        }
+      }
+      if (anchorIdx < 0) {
+        anchorIdx = ordered.findIndex((e) => e.selected);
+      }
+      if (anchorIdx < 0) {
+        anchorIdx = targetIdx;
+      }
+      this.anchorEntityId = ordered[anchorIdx].id;
+
+      const start = Math.min(anchorIdx, targetIdx);
+      const end = Math.max(anchorIdx, targetIdx);
+
+      if (!ev.ctrlKey && !ev.metaKey) {
+        this.doc.clearSelection();
+      }
+      for (let i = start; i <= end; i++) {
+        ordered[i].selected = true;
+      }
+      this.doc.emitChange();
+    } else if (ev.ctrlKey || ev.metaKey) {
+      ent.selected = !ent.selected;
+      this.anchorEntityId = ent.id;
+      this.doc.emitChange();
+    } else {
+      this.doc.clearSelection();
+      ent.selected = true;
+      this.anchorEntityId = ent.id;
+      this.doc.emitChange();
+    }
   }
 }
 

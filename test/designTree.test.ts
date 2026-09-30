@@ -1104,3 +1104,136 @@ describe("descriptions", () => {
     );
   });
 });
+
+describe("multi-selection in the tree", () => {
+  function click(
+    rowEl: HTMLElement,
+    opts?: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean },
+  ): void {
+    const target = rowEl.querySelector<HTMLElement>(".tree-label-group") ?? rowEl;
+    target.dispatchEvent(
+      new MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        shiftKey: opts?.shiftKey ?? false,
+        ctrlKey: opts?.ctrlKey ?? false,
+        metaKey: opts?.metaKey ?? false,
+      }),
+    );
+  }
+
+  test("plain click selects an entity and clears previous selection", () => {
+    const r1 = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 10, y: 10 }));
+    const h = mount(doc);
+
+    click(row(h, "Line 40.00 mm"));
+    expect(line.selected).toBe(true);
+    expect(circle.selected).toBe(false);
+    expect(r1.selected).toBe(false);
+
+    click(row(h, "Circle ⌀20.00 mm"));
+    expect(line.selected).toBe(false);
+    expect(circle.selected).toBe(true);
+    expect(r1.selected).toBe(false);
+  });
+
+  test("ctrl-click toggles individual entities without affecting others", () => {
+    const r1 = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 10, y: 10 }));
+    const h = mount(doc);
+
+    click(row(h, "Line 40.00 mm"));
+    expect(line.selected).toBe(true);
+
+    // Ctrl-click r1 adds it to selection
+    click(row(h, "Rectangle 10.00 mm × 10.00 mm"), { ctrlKey: true });
+    expect(line.selected).toBe(true);
+    expect(circle.selected).toBe(false);
+    expect(r1.selected).toBe(true);
+
+    // Ctrl-click line deselects it
+    click(row(h, "Line 40.00 mm"), { ctrlKey: true });
+    expect(line.selected).toBe(false);
+    expect(circle.selected).toBe(false);
+    expect(r1.selected).toBe(true);
+  });
+
+  test("shift-click selects a range of entities from the anchor", () => {
+    const r1 = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 10, y: 10 }));
+    const r2 = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 50, y: 50 }));
+    const h = mount(doc);
+
+    // Order in tree: line, circle, r1, r2
+    click(row(h, "Line 40.00 mm")); // anchor = line
+    expect(doc.selected.map((e) => e.id)).toEqual([line.id]);
+
+    // Shift-click r1 -> selects line, circle, r1
+    click(row(h, "Rectangle 10.00 mm × 10.00 mm"), { shiftKey: true });
+    expect(line.selected).toBe(true);
+    expect(circle.selected).toBe(true);
+    expect(r1.selected).toBe(true);
+    expect(r2.selected).toBe(false);
+
+    // Shift-clicking r2 extends the range from the same anchor (line)
+    click(row(h, "Rectangle 30.00 mm × 30.00 mm"), { shiftKey: true });
+    expect(line.selected).toBe(true);
+    expect(circle.selected).toBe(true);
+    expect(r1.selected).toBe(true);
+    expect(r2.selected).toBe(true);
+
+    // Shift-clicking circle contracts the range from anchor (line)
+    click(row(h, "Circle ⌀20.00 mm"), { shiftKey: true });
+    expect(line.selected).toBe(true);
+    expect(circle.selected).toBe(true);
+    expect(r1.selected).toBe(false);
+    expect(r2.selected).toBe(false);
+  });
+
+  test("shift-click backwards selects up from the anchor", () => {
+    const r1 = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 10, y: 10 }));
+    const h = mount(doc);
+
+    click(row(h, "Rectangle 10.00 mm × 10.00 mm")); // anchor = r1
+    click(row(h, "Line 40.00 mm"), { shiftKey: true }); // range r1..line
+
+    expect(line.selected).toBe(true);
+    expect(circle.selected).toBe(true);
+    expect(r1.selected).toBe(true);
+  });
+
+  test("ctrl+shift-click adds range without clearing prior selection", () => {
+    const r1 = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 10, y: 10 }));
+    const r2 = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 50, y: 50 }));
+    const h = mount(doc);
+
+    // Select line
+    click(row(h, "Line 40.00 mm"));
+    // Ctrl-click r1 to set anchor to r1 while keeping line
+    click(row(h, "Rectangle 10.00 mm × 10.00 mm"), { ctrlKey: true });
+    expect(line.selected).toBe(true);
+    expect(r1.selected).toBe(true);
+
+    // Ctrl+Shift-click r2 -> adds range [r1..r2] to selection
+    click(row(h, "Rectangle 30.00 mm × 30.00 mm"), { ctrlKey: true, shiftKey: true });
+    expect(line.selected).toBe(true);
+    expect(circle.selected).toBe(false);
+    expect(r1.selected).toBe(true);
+    expect(r2.selected).toBe(true);
+  });
+
+  test("shift-click respects tree order across groups and loose entities", async () => {
+    const r1 = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 10, y: 10 }));
+    doc.groups.push({ id: "grp-1", name: "MyGroup", entityIds: [circle.id] });
+    const h = mount(doc);
+    await flush();
+
+    // In tree order: group (circle), line, r1
+    // Click circle in group
+    click(row(h, "Circle ⌀20.00 mm"));
+    // Shift-click r1
+    click(row(h, "Rectangle 10.00 mm × 10.00 mm"), { shiftKey: true });
+
+    expect(circle.selected).toBe(true);
+    expect(line.selected).toBe(true);
+    expect(r1.selected).toBe(true);
+  });
+});
