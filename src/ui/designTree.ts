@@ -472,7 +472,7 @@ export class DesignTreePanel {
     visible?: boolean;
     locked?: boolean;
     labelTitle?: string;
-    onLabelClick?: () => void;
+    onLabelClick?: (ev: MouseEvent) => void;
     onToggleVisible?: () => void;
     onToggleLock?: () => void;
     onRename?: (name: string) => void;
