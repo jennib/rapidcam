@@ -71,7 +71,7 @@
     "ajv": "^8.20.0",
     "clipper2-ts": "^2.0.1-17",
     "opentype.js": "^2.0.0",
-    "posthog-js": "^1.422.5",
+    "posthog-js": "^1.434.15",
     "zod": "^4.5.4"
   },
   "overrides": {
