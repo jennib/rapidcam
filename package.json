@@ -67,7 +67,7 @@
     "vitest": "^4.1.11"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@modelcontextprotocol/sdk": "^1.30.1",
     "ajv": "^8.20.0",
     "clipper2-ts": "^2.0.1-17",
     "opentype.js": "^2.0.0",
