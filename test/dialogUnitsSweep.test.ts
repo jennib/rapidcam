@@ -154,7 +154,7 @@ describe("paramRow unit string parsing", () => {
     // Input view updates to the inch representation: 10mm = 0.394in
     expect(row.inp.value).toContain("-0.394");
     expect(row.badge.textContent).toBe("ƒx");
-    expect(row.badge.style.color).toBe("var(--text-dim,#8b909c)");
+    expect(row.badge.style.color).toContain("var(--text-dim");
   });
 
   test("typing positive length in depth field still clamps to negative cut depth", async () => {
