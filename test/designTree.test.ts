@@ -1409,4 +1409,163 @@ describe("multi-selection in the tree", () => {
     click(row(h, "Circle ⌀20.00 mm"), { shiftKey: true });
     expectSelected(line, circle);
   });
+
+  // ---- Hidden entities ----------------------------------------------------
+  //
+  // A range means "everything between these two that I can see". A hidden entity is not
+  // drawn, so selecting it silently would let Delete or a transform act on geometry the
+  // operator cannot see — the state the visibility toggles clear the selection to avoid.
+
+  test("a shift range leaves out hidden entities between its ends", async () => {
+    const { a, b, c } = groups();
+    const h = mount(doc);
+    await flush();
+    const a10 = "Rectangle 10.00 mm × 10.00 mm";
+    const c30 = "Rectangle 30.00 mm × 30.00 mm";
+
+    click(row(h, a10));
+    click(row(h, c30), { shiftKey: true });
+    expectSelected(a, b, c); // the control: with b drawn the range takes it
+
+    b.visible = false;
+    doc.emitChange();
+    await flush();
+    click(row(h, a10));
+    click(row(h, c30), { shiftKey: true });
+    expectSelected(a, c); // b is not drawn, so the range does not reach it
+  });
+
+  test("a hidden row you click yourself is still selected, as either end of the range", async () => {
+    const { a, b, c } = groups();
+    b.visible = false;
+    c.visible = false;
+    const h = mount(doc);
+    await flush();
+
+    // The target end: a is drawn, b is hidden but clicked, c (beyond it) is not part of the range.
+    click(row(h, "Rectangle 10.00 mm × 10.00 mm"));
+    click(row(h, "Rectangle 20.00 mm × 20.00 mm"), { shiftKey: true });
+    expectSelected(a, b);
+
+    // The anchor end: b, hidden, was chosen by a plain click; c is hidden and in the way.
+    click(row(h, "Rectangle 20.00 mm × 20.00 mm"));
+    click(row(h, "Line 40.00 mm"), { shiftKey: true });
+    expectSelected(b, line);
+  });
+
+  test("entities on a hidden layer are left out of a range too", async () => {
+    groups();
+    // Tree order: layer 1's rows, then the second layer's d, e, f. The second layer is hidden;
+    // none of d, e, f is hidden ITSELF — it is the layer that is not drawn.
+    doc.layers.push({ id: "L1", name: "Second", color: "#0f0", visible: false, locked: false });
+    const d = doc.add(new LineEntity({ x: 1, y: 1 }, { x: 51, y: 1 })); // 50 mm
+    const e = doc.add(new LineEntity({ x: 1, y: 2 }, { x: 61, y: 2 })); // 60 mm
+    const f = doc.add(new LineEntity({ x: 1, y: 3 }, { x: 71, y: 3 })); // 70 mm
+    for (const ent of [d, e, f]) ent.layerId = "L1";
+    const h = mount(doc);
+    await flush();
+
+    click(row(h, "Line 40.00 mm")); // `line`: the first layer's second-to-last row
+    click(row(h, "Line 70.00 mm"), { shiftKey: true }); // `f`, on the hidden layer
+
+    // The range runs line, circle, d, e, f. d and e are not drawn, so they stay out; f is the
+    // row that was clicked, so it is in.
+    expectSelected(line, circle, f);
+    expect(d.selected).toBe(false);
+    expect(e.selected).toBe(false);
+  });
+
+  test("ctrl+shift skips hidden entities too, and keeps what was already selected", async () => {
+    const { a, b, c } = groups();
+    b.visible = false;
+    const h = mount(doc);
+    await flush();
+
+    click(row(h, "Circle ⌀20.00 mm"));
+    click(row(h, "Rectangle 10.00 mm × 10.00 mm"), { ctrlKey: true }); // + a, the anchor
+    click(row(h, "Rectangle 30.00 mm × 30.00 mm"), { ctrlKey: true, shiftKey: true });
+
+    expectSelected(circle, a, c);
+    expect(b.selected).toBe(false);
+  });
+
+  // ---- The order the range reads -------------------------------------------
+
+  test("the recorded row order is replaced on every redraw, not appended to", async () => {
+    // A white-box check, because the fault has no visible symptom in what is selected:
+    // appending would still pick the right rows (positions come from the latest copy). But the
+    // list — and the cost of every click, which maps over it — would grow with each redraw for
+    // as long as the panel stays open.
+    groups();
+    const h = mount(doc);
+    for (let i = 0; i < 5; i++) {
+      doc.emitChange();
+      await flush();
+    }
+
+    const recorded = (h.panel as unknown as { rowOrder: unknown[] }).rowOrder;
+
+    expect(recorded.length).toBe(h.host.querySelectorAll(".tree-row.tree-item").length);
+  });
+
+  test("a click acts on the CURRENT entity even if an undo replaced it since the last redraw", async () => {
+    const h = mount(doc);
+    await flush();
+    const oldLine = line;
+
+    doc.restore(doc.snapshot()); // what an undo does: new entity objects, same ids
+    const currentLine = doc.entities.find((e) => e.id === oldLine.id);
+    expect(currentLine).not.toBe(oldLine); // the control: the object really was replaced
+
+    // No flush: the DOM still holds the row built from the OLD object.
+    click(row(h, "Line 40.00 mm"));
+
+    expect(currentLine?.selected).toBe(true);
+    expect(doc.selected.map((e) => e.id)).toEqual([oldLine.id]);
+
+    // A range reads the same stale rows: the entities it marks must be the current ones too.
+    const oldCircle = circle;
+    click(row(h, "Circle ⌀20.00 mm"), { shiftKey: true });
+    expect(new Set(doc.selected.map((e) => e.id))).toEqual(new Set([oldLine.id, oldCircle.id]));
+  });
+
+  test("a range selects exactly the rows between its ends, as drawn — for every pair of rows", async () => {
+    // Two layers, a nested block, loose geometry: the order the tree DRAWS is what a range must
+    // follow. This reads the drawn rows themselves rather than any internal list, so it holds
+    // however the renderer comes by its order.
+    groups();
+    const x = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 40, y: 40 })); // 40 x 40
+    doc.groups.push({ id: "grp-child", name: "Child", entityIds: [x.id], parentGroupId: "grp-m" });
+    doc.layers.push({ id: "L1", name: "Second", color: "#0f0", visible: true, locked: false });
+    const d = doc.add(new LineEntity({ x: 1, y: 1 }, { x: 51, y: 1 })); // 50 mm
+    const e = doc.add(new LineEntity({ x: 1, y: 2 }, { x: 61, y: 2 })); // 60 mm
+    const f = doc.add(new CircleEntity({ x: 5, y: 5 }, 8)); // ⌀16
+    for (const ent of [d, e, f]) ent.layerId = "L1";
+    doc.groups.push({ id: "grp-beta", name: "Beta", entityIds: [f.id] });
+    const h = mount(doc);
+    await flush();
+
+    const drawn = (): string[] =>
+      [...h.host.querySelectorAll(".tree-row.tree-item")].map(
+        (r) => r.querySelector(".tree-label")?.textContent ?? "",
+      );
+    const labels = drawn();
+    expect(labels.length).toBe(11);
+    expect(new Set(labels).size, `labels must be unique to tell rows apart: ${labels}`).toBe(
+      labels.length,
+    );
+
+    for (let i = 0; i < labels.length; i++) {
+      for (let j = 0; j < labels.length; j++) {
+        click(row(h, labels[i]));
+        click(row(h, labels[j]), { shiftKey: true });
+        await flush();
+        const selectedRows = [...h.host.querySelectorAll(".tree-row.tree-item.selected")].map(
+          (r) => r.querySelector(".tree-label")?.textContent ?? "",
+        );
+        const expected = labels.slice(Math.min(i, j), Math.max(i, j) + 1);
+        expect(selectedRows, `${labels[i]} → ${labels[j]}`).toEqual(expected);
+      }
+    }
+  });
 });
