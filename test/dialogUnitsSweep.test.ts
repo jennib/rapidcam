@@ -154,7 +154,9 @@ describe("paramRow unit string parsing", () => {
     // Input view updates to the inch representation: 10mm = 0.394in
     expect(row.inp.value).toContain("-0.394");
     expect(row.badge.textContent).toBe("ƒx");
-    expect(row.badge.style.color).toContain("var(--text-dim");
+    // The variable AND its fallback colour. happy-dom hands `var(--text-dim,#8b909c)` back with
+    // a space after the comma, and an exact string broke on that once; a pattern holds on both.
+    expect(row.badge.style.color).toMatch(/^var\(--text-dim,\s*#8b909c\)$/);
   });
 
   test("typing positive length in depth field still clamps to negative cut depth", async () => {

@@ -292,7 +292,12 @@ describe("WebSerial streamProgram", () => {
     expect(sentCommands).toEqual(["G21", "G90", "G17", "G0 X10  Y20"]);
   });
 
-  it("handles case-insensitive controller error without timing out", async () => {
+  // `sendCommand` is mocked to answer at once, so this checks how a reply is READ, not how long
+  // it takes: "Error: 20" (capitalised, as some controllers send it) must end the stream as a
+  // controller error naming its code. That an error ends a real stream promptly, over the wire,
+  // is test/webserialEngine.test.ts's "an Error: reply in any case ends a stream with that
+  // error, at once".
+  it("reads an `Error:` reply in any letter case as a controller error, naming its code", async () => {
     const { WebSerialEngine } = await import("../src/io/webserial");
     const engine = new WebSerialEngine();
     vi.spyOn(engine, "sendCommand").mockResolvedValue("Error: 20");
