@@ -30,8 +30,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   with the moves it had already queued (about 16 in a stock GRBL), spindle running,
   under a message saying the job had stopped. The app now sends a feed hold, so the
   machine stops where it is and keeps its position. The dialog says so, and keeps
-  Start off while the machine is moving or held, so a held machine cannot be
-  restarted by accident.
+  Start off while the machine is moving, homing, held, or waiting at a door or a
+  tool change, so a held machine cannot be restarted by accident.
 - **A slow move no longer causes a false timeout.** A controller holds back its
   reply while it has a lot of moves queued, which can take longer than any fixed
   wait. The app now keeps waiting while the controller reports that it is busy, and
