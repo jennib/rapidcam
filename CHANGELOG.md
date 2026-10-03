@@ -11,6 +11,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The page now says which language it is in.** After switching to French or Chinese, the
+  page still declared itself English to the browser, so screen readers, spellcheck and
+  hyphenation treated the text as English. It now follows the language menu, and your
+  system language when the setting is Auto.
+
 ---
 
 ## [2.2.0] — 2026-10-03

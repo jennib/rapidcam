@@ -52,6 +52,19 @@ export function getResolvedLocale(): SupportedLocale {
   return detectSystemLocale();
 }
 
+/**
+ * Keep `<html lang>` in step with the language the interface is actually in.
+ *
+ * index.html declares "en" and nothing else ever updated it, so a session switched to French or
+ * Chinese still told the browser, screen readers and spellcheck that the page was English. The
+ * headless CLI and MCP import this module with no `document`, hence the guard.
+ */
+function syncDocumentLang(): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.lang = getResolvedLocale();
+}
+syncDocumentLang(); // the first paint after boot already carries the right language
+
 export type LocaleChangeListener = (locale: SupportedLocale) => void;
 const localeListeners = new Set<LocaleChangeListener>();
 
@@ -81,6 +94,7 @@ export function setLocaleSetting(setting: LocaleSetting): void {
   }
 
   const resolved = getResolvedLocale();
+  syncDocumentLang(); // before the listeners run, so a re-render that reads it sees the new language
   for (const listener of localeListeners) {
     try {
       listener(resolved);
