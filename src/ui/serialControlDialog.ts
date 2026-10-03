@@ -8,6 +8,7 @@
 
 import { registerModal } from "./modal";
 import {
+  CommandCancelledError,
   serialEngine,
   type MachineStatus,
   type StreamProgress,
@@ -34,6 +35,17 @@ export interface SerialControlOptions {
   gcode?: string;
   filename?: string;
   onClose?: () => void;
+}
+
+/**
+ * Report a command nobody is awaiting (a jog, a jog cancel, pause/resume). A
+ * command the operator's own STOP or disconnect cancelled says nothing — they
+ * know. Without this a jog that times out is an unhandled rejection: invisible
+ * to the operator, noise in the console.
+ */
+function reportCommandError(e: unknown): void {
+  if (e instanceof CommandCancelledError) return;
+  toast(e instanceof Error ? e.message : String(e));
 }
 
 const BAUD_RATES = [115200, 250000, 57600, 38400, 19200, 9600];
@@ -360,7 +372,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
 
   const jogAction = (axis: "X" | "Y" | "Z", dir: 1 | -1) => {
     const distMm = isInch ? currentJogStep * 25.4 * dir : currentJogStep * dir;
-    void serialEngine.jog(axis, distMm, jogFeed);
+    serialEngine.jog(axis, distMm, jogFeed).catch(reportCommandError);
   };
 
   const emptyCell = () => {
@@ -373,7 +385,11 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     createJogBtn("Y+", () => jogAction("Y", 1)),
     emptyCell(),
     createJogBtn("X-", () => jogAction("X", -1)),
-    createJogBtn(t("serial.btnJogStop"), () => void serialEngine.cancelJog(), true),
+    createJogBtn(
+      t("serial.btnJogStop"),
+      () => serialEngine.cancelJog().catch(reportCommandError),
+      true,
+    ),
     createJogBtn("X+", () => jogAction("X", 1)),
     emptyCell(),
     createJogBtn("Y-", () => jogAction("Y", -1)),
@@ -640,16 +656,21 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   });
 
   pauseBtn.addEventListener("click", async () => {
-    if (!isPausedState) {
-      await serialEngine.feedHold();
-      isPausedState = true;
-      pauseBtn.textContent = t("serial.btnStreamResume");
-      toast(t("serial.feedHold"));
-    } else {
-      await serialEngine.cycleStart();
-      isPausedState = false;
-      pauseBtn.textContent = t("serial.btnStreamPause");
-      toast(t("serial.resumed"));
+    try {
+      if (!isPausedState) {
+        await serialEngine.feedHold();
+        isPausedState = true;
+        pauseBtn.textContent = t("serial.btnStreamResume");
+        toast(t("serial.feedHold"));
+      } else {
+        await serialEngine.cycleStart();
+        isPausedState = false;
+        pauseBtn.textContent = t("serial.btnStreamPause");
+        toast(t("serial.resumed"));
+      }
+    } catch (e) {
+      // The hold or resume byte never left (port gone): the button keeps saying what is true.
+      reportCommandError(e);
     }
   });
 
