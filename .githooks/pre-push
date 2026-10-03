@@ -1,0 +1,4 @@
+#!/bin/sh
+# Lint and type-check before a push. The reasoning, and the way around it, are in scripts/pre-push.mjs.
+# Git hands this hook the refs being pushed on stdin; exec keeps them flowing to the script.
+exec node scripts/pre-push.mjs "$@"

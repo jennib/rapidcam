@@ -17,6 +17,7 @@
     "build:merge-driver": "tsx scripts/build-merge-driver.ts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc -p electron/tsconfig.json --noEmit",
+    "prepare": "node scripts/install-hooks.mjs",
     "lint": "biome lint src test scripts cli mcp e2e electron",
     "format": "biome format --write src test scripts cli mcp e2e electron",
     "test": "vitest run",
