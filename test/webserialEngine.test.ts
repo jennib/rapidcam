@@ -27,6 +27,7 @@ import {
   CommandCancelledError,
   type StreamProgress,
   WebSerialEngine,
+  type WebSerialEngineOptions,
 } from "../src/io/webserial";
 
 class FakePort {
@@ -90,6 +91,21 @@ class FakePort {
     this.broken = null;
     this.writable = this.working;
   }
+
+  /** The stream ends cleanly: what a reader sees when the port closes under it. */
+  endRead(): void {
+    this.source.close();
+  }
+
+  /**
+   * The cable is pulled. A fatal error ends the stream AND the port stops offering a
+   * `readable` (Web Serial replaces it only after non-fatal errors), which is what lets a
+   * read loop tell "device gone" from "a glitch worth re-reading".
+   */
+  unplug(): void {
+    this.readable = null;
+    this.source.error(new Error("The device has been lost."));
+  }
 }
 
 type Outcome<T> =
@@ -122,13 +138,48 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 
 const engines: WebSerialEngine[] = [];
 
-async function connected(): Promise<{ engine: WebSerialEngine; port: FakePort }> {
+async function connected(
+  opts: WebSerialEngineOptions = {},
+): Promise<{ engine: WebSerialEngine; port: FakePort }> {
   const port = new FakePort();
   // bootWaitMs: the real engine waits a second after opening for an Arduino-class
   // board to finish rebooting from the DTR reset; a test has no board to wait for.
-  const engine = new WebSerialEngine({ bootWaitMs: 0 });
+  const engine = new WebSerialEngine({ bootWaitMs: 0, ...opts });
   engines.push(engine);
   await engine.connect(115200, port);
+  return { engine, port };
+}
+
+/**
+ * What was written from the first occurrence of `marker` onward. The connect handshake
+ * already sends a soft reset (`\x18?\n`), so asserting that a reset is on `port.wire` at all
+ * proves nothing about STOP: look only at the bytes sent after the job started.
+ */
+const wireFrom = (port: FakePort, marker: string): string => {
+  const at = port.wire.indexOf(marker);
+  if (at < 0) throw new Error(`"${marker}" was never written`);
+  return port.wire.slice(at);
+};
+
+/** A status report from the controller, e.g. `report(port, "Run")`. */
+const report = (port: FakePort, state: string): void =>
+  port.push(`<${state}|MPos:0.000,0.000,0.000|FS:0,0>\r\n`);
+
+/**
+ * `connected()` for tests that drive the clock. `setTimeout` is faked BEFORE connecting so the
+ * status poll (a setTimeout chain) is on the fake clock too. Use `vi.advanceTimersByTimeAsync`
+ * to move it; `settle()` and `sleep()` use the faked timers and would never fire.
+ */
+async function connectedOnFakeClock(
+  opts: WebSerialEngineOptions = {},
+): Promise<{ engine: WebSerialEngine; port: FakePort }> {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const port = new FakePort();
+  const engine = new WebSerialEngine({ bootWaitMs: 0, ...opts });
+  engines.push(engine);
+  const connecting = engine.connect(115200, port);
+  await vi.advanceTimersByTimeAsync(0); // the zero-length boot wait
+  await connecting;
   return { engine, port };
 }
 
@@ -250,8 +301,11 @@ describe("STOP while a line's ok is outstanding", () => {
     expect(out.state).toBe("resolved");
     expect((out as { value: StreamProgress }).value.status).toBe("aborted");
     expect(engine.isStreamActive()).toBe(false);
-    expect(port.wire).toContain("\x18"); // the soft reset really was sent
+    expect(wireFrom(port, "G1 X2")).toContain("\x18"); // the soft reset really was sent
     expect(port.wire).not.toContain("G1 X3"); // and nothing more was streamed
+    // The operator's stop is not an error: the soft reset IS the stop, and no separate
+    // feed hold (the one a failed job gets) goes out ahead of it.
+    expect(port.written).not.toContain("!");
   });
 
   it("emergencyStop does the same, and sends the stop bytes", async () => {
@@ -385,23 +439,6 @@ describe("a dead or closed link", () => {
     expect(out.state).toBe("resolved");
   });
 
-  it("polling a dead port raises no unhandled rejection", async () => {
-    // Only the interval is faked, so the poll can be fired on demand without
-    // waiting a real second for it.
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    const { port } = await connected();
-    const unhandled = vi.fn();
-    process.on("unhandledRejection", unhandled);
-    try {
-      port.breakWrites(new Error("device gone"));
-      vi.advanceTimersByTime(1000); // one status poll
-      await sleep(50);
-      expect(unhandled).not.toHaveBeenCalled();
-    } finally {
-      process.off("unhandledRejection", unhandled);
-    }
-  });
-
   it("connect gives the port back if the handshake write fails", async () => {
     const port = new FakePort();
     port.onWrite = () => {};
@@ -418,5 +455,229 @@ describe("a dead or closed link", () => {
     expect(out.state).toBe("rejected");
     expect(engine.isConnected()).toBe(false);
     expect(port.closed).toBe(true);
+  });
+});
+
+describe("when a job stops on an error", () => {
+  // When the app stops sending, the controller keeps whatever it had already queued (about
+  // 16 moves in stock GRBL), and `error:N` rejects only the bad line. Left alone, the machine
+  // finishes those moves with the spindle on, under a message that says the job stopped. So
+  // the engine feed-holds it: the machine stops where it is, and — unlike a reset — keeps its
+  // position, so the operator decides what happens next.
+
+  it("a controller error holds the machine where it is, and says so", async () => {
+    const { engine, port } = await connected();
+    port.onWrite = (chunk) => {
+      if (chunk.startsWith("G21")) port.push("error:20\r\n");
+    };
+
+    const out = await settle(engine.streamProgram("G21\nG90\n"));
+
+    const progress = (out as { value: StreamProgress }).value;
+    expect(progress.status).toBe("error");
+    expect(progress.held).toBe(true);
+    expect(port.written).toContain("!"); // the hold, on its own
+    // A reset would lose the position a hold keeps. (The connect handshake sent one long
+    // before the job; what matters is that none follows the error.)
+    expect(wireFrom(port, "G21")).not.toContain("\x18");
+  });
+
+  it("does not claim a hold it could not send", async () => {
+    const { engine, port } = await connected();
+    port.onWrite = (chunk) => {
+      if (!chunk.startsWith("G21")) return;
+      port.breakWrites(new Error("device gone")); // the link dies as the error comes back
+      port.push("error:20\r\n");
+    };
+
+    const out = await settle(engine.streamProgram("G21\nG90\n"));
+
+    const progress = (out as { value: StreamProgress }).value;
+    expect(progress.status).toBe("error");
+    expect(progress.held).toBe(false);
+  });
+
+  it("a line an idle controller never answers times out, and holds too", async () => {
+    const { engine, port } = await connected({ commandTimeoutMs: 60 });
+    port.onWrite = (chunk) => {
+      if (chunk.startsWith("G21")) report(port, "Idle"); // idle, yet no ok: the reply is lost
+    };
+
+    const out = await settle(engine.streamProgram("G21\nG90\n"));
+
+    const progress = (out as { value: StreamProgress }).value;
+    expect(progress.status).toBe("error");
+    expect(progress.error).toMatch(/timed out/);
+    expect(progress.held).toBe(true);
+    expect(port.written).toContain("!");
+  });
+
+  it("a reset from outside the stream ends it as an error, with nothing left to hold", async () => {
+    const { engine, port } = await connected();
+    ackingExcept(port, /^G1 X2/);
+    const job = engine.streamProgram("G1 X1\nG1 X2\nG1 X3\n");
+    await vi.waitFor(() => expect(port.wire).toContain("G1 X2"));
+
+    await engine.reset(); // not abortStream: the stream is never told it was stopped
+    const out = await settle(job);
+
+    const progress = (out as { value: StreamProgress }).value;
+    expect(progress.status).toBe("error");
+    expect(progress.error).toMatch(/controller reset/);
+    expect(progress.held).toBe(false);
+    expect(wireFrom(port, "G1 X2")).toContain("\x18"); // the reset itself went out after the job began
+    expect(port.written).not.toContain("!");
+  });
+});
+
+describe("a slow reply is not a lost one", () => {
+  // GRBL withholds an `ok` while its planner is full, until the oldest block finishes, so a
+  // healthy job can wait longer than any fixed timeout on one slow move. A controller that
+  // reports Run is working. One that says Idle yet owes a reply has lost it.
+  const BUSY = ["Run", "Jog", "Home", "Hold", "Door", "Tool"];
+
+  it.each(BUSY)("keeps waiting while the controller reports %s", async (state) => {
+    const { engine, port } = await connected({ commandTimeoutMs: 80 });
+    port.onWrite = () => {}; // the ok is withheld
+    const reporting = setInterval(() => report(port, state), 25);
+    try {
+      const command = engine.sendCommand("G1 X1");
+
+      const early = await settle(command, 400); // five times the timeout
+      expect(early).toEqual({ state: "pending" });
+
+      port.push("ok\r\n"); // the late reply
+      expect(await settle(command, 500)).toEqual({ state: "resolved", value: "ok" });
+    } finally {
+      clearInterval(reporting);
+    }
+  });
+
+  it("gives up on a controller that is idle yet still owes a reply (the control)", async () => {
+    const { engine, port } = await connected({ commandTimeoutMs: 80 });
+    port.onWrite = () => {};
+    const reporting = setInterval(() => report(port, "Idle"), 25);
+    try {
+      const out = await settle(engine.sendCommand("G1 X1"), 400);
+
+      expect(out.state).toBe("rejected");
+      expect((out as { error: Error }).error.message).toMatch(/timed out/);
+    } finally {
+      clearInterval(reporting);
+    }
+  });
+
+  it("gives up when the reports stop, whatever the last one said", async () => {
+    const { engine, port } = await connected({ commandTimeoutMs: 80 });
+    port.onWrite = (chunk) => {
+      if (chunk.startsWith("G1 X1")) report(port, "Run"); // one report, then silence
+    };
+
+    const out = await settle(engine.sendCommand("G1 X1"), 500);
+
+    expect(out.state).toBe("rejected");
+    expect((out as { error: Error }).error.message).toMatch(/timed out/);
+  });
+});
+
+describe("the cable pulled", () => {
+  it("the stream ending marks the port disconnected", async () => {
+    const { engine, port } = await connected();
+    const dropped = vi.fn();
+    engine.onDisconnect(dropped);
+
+    port.endRead();
+
+    await vi.waitFor(() => expect(engine.isConnected()).toBe(false));
+    expect(dropped).toHaveBeenCalledTimes(1);
+    expect(engine.getStatus().state).toBe("Disconnected");
+  });
+
+  it("a fatal read error does too — what unplugging a real port looks like", async () => {
+    const { engine, port } = await connected();
+
+    port.unplug();
+
+    await vi.waitFor(() => expect(engine.isConnected()).toBe(false));
+    expect(engine.getStatus().state).toBe("Disconnected");
+  });
+
+  it("a job running when the device goes ends at once, with the reason", async () => {
+    const { engine, port } = await connected();
+    ackingExcept(port, /^G1 X2/);
+    const job = engine.streamProgram("G1 X1\nG1 X2\nG1 X3\n");
+    await vi.waitFor(() => expect(port.wire).toContain("G1 X2"));
+
+    port.unplug();
+    const out = await settle(job);
+
+    const progress = (out as { value: StreamProgress }).value;
+    expect(progress.status).toBe("error");
+    expect(progress.error).toMatch(/USB device disconnected/);
+    expect(progress.held).toBe(false); // there is nothing to send a hold to
+  });
+
+  it("the browser's disconnect event ends the connection — for this port only", async () => {
+    const handlers: ((ev: { target: unknown }) => void)[] = [];
+    const serial = {
+      addEventListener: vi.fn((type: string, handler: (ev: { target: unknown }) => void) => {
+        if (type === "disconnect") handlers.push(handler);
+      }),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal("navigator", { serial });
+    const { engine, port } = await connected();
+    expect(handlers).toHaveLength(1);
+
+    handlers[0]({ target: new FakePort() }); // some other device was unplugged
+    await sleep(60);
+    expect(engine.isConnected()).toBe(true);
+
+    handlers[0]({ target: port }); // this one
+    await vi.waitFor(() => expect(engine.isConnected()).toBe(false));
+    expect(serial.removeEventListener).toHaveBeenCalledWith("disconnect", handlers[0]);
+  });
+});
+
+describe("status polling", () => {
+  const polls = (port: FakePort): number => port.written.filter((c) => c === "?").length;
+
+  it("polls once a second while the machine is idle", async () => {
+    const { port } = await connectedOnFakeClock();
+
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(polls(port)).toBe(3);
+  });
+
+  it("polls four times a second while the machine is moving, and relaxes when it stops", async () => {
+    const { port } = await connectedOnFakeClock();
+    report(port, "Run");
+    await vi.advanceTimersByTimeAsync(1000); // the first, slow tick: it sees Run
+    const before = polls(port);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(polls(port) - before).toBe(4); // 250 ms apart
+
+    report(port, "Idle");
+    await vi.advanceTimersByTimeAsync(250); // one more quick tick, which sees Idle
+    const settled = polls(port);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(polls(port) - settled).toBe(2); // back to once a second
+  });
+
+  it("polling a dead port raises no unhandled rejection", async () => {
+    const { port } = await connectedOnFakeClock();
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      port.breakWrites(new Error("device gone"));
+      await vi.advanceTimersByTimeAsync(1000); // one status poll
+      vi.useRealTimers();
+      await sleep(50); // let any unhandled rejection surface
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
   });
 });

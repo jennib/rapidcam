@@ -24,6 +24,8 @@ export type MachineState =
   | "Check"
   | "Home"
   | "Sleep"
+  /** grblHAL's state while a tool change is pending. */
+  | "Tool"
   | "Disconnected"
   | "Unknown";
 
@@ -52,6 +54,12 @@ export interface StreamProgress {
   currentGcodeLine: string;
   activeTool?: number;
   error?: string;
+  /**
+   * On `status: "error"`: true when the engine told the machine to feed-hold so it stops
+   * where it is, rather than finishing the moves it had already queued. False when it
+   * could not (the link is gone), so a message never claims a hold that did not happen.
+   */
+  held?: boolean;
 }
 
 export interface ToolChangeInfo {
@@ -82,6 +90,37 @@ export function isWebSerialSupported(): boolean {
   return typeof navigator !== "undefined" && "serial" in navigator;
 }
 
+/**
+ * The states a controller reports in `<State|...>`. A report naming anything else is not a
+ * status report (partial text, a log line with brackets), so it is left for the line handler.
+ */
+const VALID_GRBL_STATES = new Set<string>([
+  "Idle",
+  "Run",
+  "Hold",
+  "Jog",
+  "Alarm",
+  "Door",
+  "Check",
+  "Home",
+  "Sleep",
+  "Tool",
+]);
+
+/**
+ * States in which the controller is working, or waiting on the operator, so a command's `ok`
+ * can legitimately be late: GRBL withholds it while its planner is full, until the oldest
+ * queued block finishes. A late reply in these states is expected; a missing one is not.
+ */
+const BUSY_STATES: ReadonlySet<string> = new Set(["Run", "Jog", "Home", "Hold", "Door", "Tool"]);
+
+/** States in which the position on screen is changing, so it is worth polling faster. */
+const MOVING_STATES: ReadonlySet<string> = new Set(["Run", "Jog", "Home"]);
+
+/** Status poll period: quick while the machine moves (the DRO is being watched), slow otherwise. */
+const POLL_MOVING_MS = 250;
+const POLL_IDLE_MS = 1000;
+
 /** Parse GRBL / FluidNC status reports: e.g. `<Idle|MPos:0.000,0.000,0.000|WPos:0.000,0.000,0.000|FS:500,1000|Pn:P>` */
 export function parseGrblStatus(raw: string, prevStatus?: MachineStatus): MachineStatus | null {
   const trimmed = raw.trim();
@@ -96,17 +135,6 @@ export function parseGrblStatus(raw: string, prevStatus?: MachineStatus): Machin
   const state = (stateRaw.charAt(0).toUpperCase() +
     stateRaw.slice(1).toLowerCase()) as MachineState;
 
-  const VALID_GRBL_STATES = new Set<string>([
-    "Idle",
-    "Run",
-    "Hold",
-    "Jog",
-    "Alarm",
-    "Door",
-    "Check",
-    "Home",
-    "Sleep",
-  ]);
   if (!VALID_GRBL_STATES.has(state)) return null;
 
   const wpos: MachineCoordinates = prevStatus ? { ...prevStatus.wpos } : { x: 0, y: 0, z: 0 };
@@ -288,6 +316,12 @@ export interface WebSerialEngineOptions {
    * and bytes sent while it boots are lost. Default 1000.
    */
   bootWaitMs?: number;
+  /**
+   * How long a command may go unanswered before it is abandoned. Default 30 000. The clock
+   * only runs out while the controller is NOT reporting itself busy (see `BUSY_STATES`): a
+   * reply that is merely late from a machine that says it is cutting is not a lost one.
+   */
+  commandTimeoutMs?: number;
 }
 
 /** One command waiting for its `ok` / `error`. See {@link WebSerialEngine.pendingResponses}. */
@@ -338,9 +372,16 @@ export class WebSerialEngine {
    */
   private pendingResponses: PendingCommand[] = [];
   private readonly bootWaitMs: number;
+  private readonly commandTimeoutMs: number;
+  /** When the last status report arrived (synthetic Connected/Disconnected ones included). */
+  private lastStatusAt = 0;
+  /** `navigator.serial`, and the listener that notices the cable being pulled. */
+  private serialApi: any = null;
+  private serialDisconnectHandler: ((ev: Event) => void) | null = null;
 
   constructor(opts: WebSerialEngineOptions = {}) {
     this.bootWaitMs = opts.bootWaitMs ?? 1000;
+    this.commandTimeoutMs = opts.commandTimeoutMs ?? 30000;
   }
 
   /**
@@ -382,6 +423,7 @@ export class WebSerialEngine {
 
   private emitStatus(s: MachineStatus): void {
     this.lastStatus = s;
+    this.lastStatusAt = Date.now();
     for (const cb of this.statusListeners) {
       try {
         cb(s);
@@ -422,6 +464,9 @@ export class WebSerialEngine {
       await this.port.open({ baudRate });
       opened = true;
 
+      // The browser announces a pulled cable; a read loop that merely goes quiet does not.
+      this.watchForUnplug(serial);
+
       // Port is open; the controller has not spoken yet.
       this.emitStatus({ ...this.lastStatus, state: "Unknown" });
 
@@ -451,17 +496,19 @@ export class WebSerialEngine {
   }
 
   /**
-   * Disconnect and release locks cleanly.
+   * Disconnect and release locks cleanly. `reason` names why in the error given to any
+   * command that was still waiting ("Command cancelled (USB device disconnected): …").
    */
-  public async disconnect(): Promise<void> {
+  public async disconnect(reason = "port closed"): Promise<void> {
     this.readAbortRequested = true;
+    this.stopWatchingForUnplug();
     this.stopPolling();
     this.isStreaming = false;
     this.isPaused = false;
     this.isToolChangePaused = false;
     // Nothing will answer a command now, and a waiter left in the queue would take
     // the first reply of the next connection.
-    this.flushPending("port closed");
+    this.flushPending(reason);
 
     if (this.readAbortController) {
       this.readAbortController.abort();
@@ -512,21 +559,56 @@ export class WebSerialEngine {
     }
   }
 
+  /**
+   * Poll status (`?`) — quickly while the machine is moving, so the position readout keeps up
+   * with a jog or a cut, and once a second otherwise, so an idle link isn't kept busy. The
+   * period is chosen from the last status each time round, so it follows the machine.
+   */
   private startPolling(): void {
     this.stopPolling();
-    this.pollTimer = setInterval(() => {
+    const tick = () => {
       if (this.isConnected()) {
         // A failed status poll isn't worth reporting: the next command says so if the link is gone.
         this.writeRaw("?").catch(() => {});
       }
-    }, 1000);
+      this.pollTimer = setTimeout(tick, this.pollDelayMs());
+    };
+    this.pollTimer = setTimeout(tick, POLL_IDLE_MS);
+  }
+
+  private pollDelayMs(): number {
+    return MOVING_STATES.has(this.lastStatus.state) ? POLL_MOVING_MS : POLL_IDLE_MS;
   }
 
   private stopPolling(): void {
     if (this.pollTimer) {
-      clearInterval(this.pollTimer);
+      clearTimeout(this.pollTimer);
       this.pollTimer = null;
     }
+  }
+
+  /**
+   * Notice the cable being pulled. The browser fires `disconnect` on `navigator.serial` with
+   * the port as its target; nothing else tells us, because a dead port's reader just ends.
+   * Without this the dialog keeps saying Connected, the position readout frozen.
+   */
+  private watchForUnplug(serial: any): void {
+    if (typeof serial?.addEventListener !== "function") return;
+    const port = this.port;
+    const handler = (ev: Event) => {
+      if (ev.target === port) void this.disconnect("USB device disconnected");
+    };
+    serial.addEventListener("disconnect", handler);
+    this.serialApi = serial;
+    this.serialDisconnectHandler = handler;
+  }
+
+  private stopWatchingForUnplug(): void {
+    if (this.serialApi && this.serialDisconnectHandler) {
+      this.serialApi.removeEventListener?.("disconnect", this.serialDisconnectHandler);
+    }
+    this.serialApi = null;
+    this.serialDisconnectHandler = null;
   }
 
   private readAbortRequested = false;
@@ -541,6 +623,7 @@ export class WebSerialEngine {
 
     this.emitLog("Read loop started", "in");
 
+    let streamEnded = false;
     while (this.port?.readable && !this.readAbortRequested) {
       try {
         this.reader = this.port.readable.getReader();
@@ -552,6 +635,8 @@ export class WebSerialEngine {
         while (true) {
           const { value, done } = await this.reader.read();
           if (done) {
+            // The readable closes only when the port does: the device is gone, or we closed it.
+            streamEnded = true;
             break;
           }
           if (!value || value.length === 0) continue;
@@ -607,9 +692,14 @@ export class WebSerialEngine {
         this.reader = null;
       }
 
-      if (this.readAbortRequested) break;
+      if (this.readAbortRequested || streamEnded) break;
       await new Promise((r) => setTimeout(r, 50));
     }
+
+    // The loop only ends by itself when the stream does: the device was unplugged. Say so,
+    // rather than leave the dialog "Connected" over a dead port. (disconnect() sets
+    // readAbortRequested before anything else, so a deliberate disconnect never lands here.)
+    if (!this.readAbortRequested) void this.disconnect("USB device disconnected");
   }
 
   private handleIncomingLine(line: string): void {
@@ -665,8 +755,17 @@ export class WebSerialEngine {
     return write;
   }
 
-  /** Send a command line and wait for 'ok' / 'error' response. */
-  public async sendCommand(cmd: string, timeoutMs = 30000): Promise<string> {
+  /**
+   * Send a command line and wait for its 'ok' / 'error'.
+   *
+   * The timeout is not simply "this long since the line was sent". GRBL withholds an `ok`
+   * while its planner is full, until the oldest queued block finishes, so a healthy job can
+   * wait longer than any fixed number on one slow move. When the clock runs out the engine
+   * asks whether the controller has reported itself busy (Run, Jog, Home, Hold, Door, Tool)
+   * since this attempt began: if so the reply is merely late and the clock is re-armed. It
+   * gives up only on silence, or on a controller that is idle yet still owes a reply.
+   */
+  public async sendCommand(cmd: string, timeoutMs = this.commandTimeoutMs): Promise<string> {
     const trimmed = cmd.trim();
     if (!trimmed) return "ok";
 
@@ -687,10 +786,18 @@ export class WebSerialEngine {
         },
       };
 
-      timer = setTimeout(() => {
-        this.removePending(waiting);
-        reject(new Error(`Command timed out: "${trimmed}"`));
-      }, timeoutMs);
+      const arm = () => {
+        const armedAt = Date.now();
+        timer = setTimeout(() => {
+          if (this.reportsBusySince(armedAt)) {
+            arm();
+            return;
+          }
+          this.removePending(waiting);
+          reject(new Error(`Command timed out: "${trimmed}"`));
+        }, timeoutMs);
+      };
+      arm();
 
       this.pendingResponses.push(waiting);
       this.writeRaw(`${trimmed}\n`).catch((err) => {
@@ -698,6 +805,11 @@ export class WebSerialEngine {
         waiting.reject(err);
       });
     });
+  }
+
+  /** True when a status report since `since` says the controller is working or waiting on the operator. */
+  private reportsBusySince(since: number): boolean {
+    return this.lastStatusAt >= since && BUSY_STATES.has(this.lastStatus.state);
   }
 
   private removePending(waiting: PendingCommand): void {
@@ -879,6 +991,7 @@ export class WebSerialEngine {
       status: StreamProgress["status"],
       currentGcodeLine: string,
       error?: string,
+      held?: boolean,
     ): StreamProgress => {
       const elapsed = (Date.now() - startTime) / 1000;
       const pct =
@@ -894,6 +1007,7 @@ export class WebSerialEngine {
         currentGcodeLine,
         activeTool,
         error,
+        ...(held === undefined ? {} : { held }),
       };
       opts.onProgress?.(progress);
       return progress;
@@ -968,7 +1082,8 @@ export class WebSerialEngine {
         const res = await this.sendCommand(line);
         if (isControllerError(res)) {
           this.isStreaming = false;
-          return reportProgress(lineIndex, "error", rawLine, `Controller ${res}`);
+          const held = await this.holdAfterError();
+          return reportProgress(lineIndex, "error", rawLine, `Controller ${res}`, held);
         }
       } catch (err: any) {
         this.isStreaming = false;
@@ -976,7 +1091,11 @@ export class WebSerialEngine {
         if (this.streamAbortRequested) {
           return reportProgress(lineIndex, "aborted", "Job stopped by operator.");
         }
-        return reportProgress(lineIndex, "error", rawLine, err.message);
+        // A cancelled line means the controller was reset or the port closed under the stream:
+        // nothing is left running to hold. Any other failure (a timeout, a write that failed)
+        // leaves the controller with whatever it had already queued.
+        const held = err instanceof CommandCancelledError ? false : await this.holdAfterError();
+        return reportProgress(lineIndex, "error", rawLine, err.message, held);
       }
 
       lineIndex++;
@@ -984,6 +1103,23 @@ export class WebSerialEngine {
 
     this.isStreaming = false;
     return reportProgress(totalLines, "completed", "Job completed successfully.");
+  }
+
+  /**
+   * The stream is over but the controller is not. It still has a planner's worth of moves
+   * queued (about 16 blocks in stock GRBL), and an `error:N` rejects only the bad line, so
+   * the queued moves would keep cutting, spindle on, while the app says "Job stopped".
+   * A feed hold stops the machine where it is and, unlike a reset, keeps its position, so
+   * the operator decides what happens next. Returns whether the hold was sent; if the link
+   * is gone there is nothing to send it to.
+   */
+  private async holdAfterError(): Promise<boolean> {
+    try {
+      await this.writeRaw("!");
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /** Resume from a manual tool change pause after tool swap and Z touch-off. */
