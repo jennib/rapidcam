@@ -441,6 +441,10 @@ export const fr: TranslationDictionary = {
       "one": "Sélection · {count} entité",
       "other": "Sélection · {count} entités"
     },
+    "mixedSelection": {
+      "one": "La sélection comprend {count} groupe et d'autres formes. Sélectionnez uniquement le groupe pour le dissocier.",
+      "other": "La sélection touche {count} groupes. Sélectionnez un seul groupe pour le dissocier."
+    },
     "editFeature": "Modifier…",
     "editFeatureTip": "Modifier les paramètres de cette fonction",
     "selectGroupAllTip": "Sélectionner toutes les entités de ce groupe",

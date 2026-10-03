@@ -236,18 +236,26 @@ export class PropertiesBar {
 
     // Group / Create Group
     const selectedIds = new Set(selected.map((e) => e.id));
-    let involvedGroup: GroupDef | null = null;
+    const groupsInvolved = new Map<string, GroupDef>();
+    let looseSelected = false;
     for (const e of selected) {
       const g = this.doc.groupOf(e.id);
-      if (g) {
-        involvedGroup = g;
-        break;
-      }
+      if (g) groupsInvolved.set(g.id, g);
+      else looseSelected = true;
     }
     let summarySection: HTMLElement | null = null;
-    if (involvedGroup) {
-      const fullySelected = involvedGroup.entityIds.every((id) => selectedIds.has(id));
-      this.buildGroupSection(involvedGroup, fullySelected);
+    if (groupsInvolved.size === 1 && !looseSelected) {
+      // The whole selection lies inside ONE group (all of it, or some of it): that group's
+      // name, Select All and Ungroup describe and act on exactly what is selected.
+      const [group] = groupsInvolved.values();
+      const fullySelected = group.entityIds.every((id) => selectedIds.has(id));
+      this.buildGroupSection(group, fullySelected);
+    } else if (groupsInvolved.size > 0) {
+      // The selection reaches across groups, or takes a group's member along with loose shapes.
+      // No single group describes it, and this used to show whichever group came first — its name,
+      // its entity count, and an Ungroup that dissolved THAT group while the title implied the
+      // selection. Say what the selection is instead, and offer neither button.
+      summarySection = this.buildMixedSelectionSection(groupsInvolved.size);
     } else if (selected.length >= 2) {
       summarySection = this.buildCreateGroupSection();
     }
@@ -2337,6 +2345,24 @@ export class PropertiesBar {
 
     sec.appendChild(btnRow);
     this.content.appendChild(sec);
+  }
+
+  /**
+   * What to show when the selection spans more than one group, or one group plus loose shapes:
+   * the plain "Selection · N entities" summary and a line saying which groups are involved.
+   * Returned so the multi-selection Construction row joins it, as it does the Make Block summary.
+   */
+  private buildMixedSelectionSection(groupCount: number): HTMLElement {
+    const sec = this.createSection(tPlural("properties.selectionTitle", this.doc.selected.length));
+    const row = document.createElement("div");
+    row.className = "props-row";
+    const note = document.createElement("span");
+    note.style.cssText = "color:var(--text-dim,#8b909c);font-size:11px;line-height:1.4;";
+    note.textContent = tPlural("properties.mixedSelection", groupCount);
+    row.appendChild(note);
+    sec.appendChild(row);
+    this.content.appendChild(sec);
+    return sec;
   }
 
   private buildCreateGroupSection(): HTMLElement {

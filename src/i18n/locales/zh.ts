@@ -432,6 +432,9 @@ export const zh: TranslationDictionary = {
     "selectionTitle": {
       "other": "选择 · {count} 个图元"
     },
+    "mixedSelection": {
+      "other": "所选内容涉及 {count} 个组。仅选中一个组即可取消组合。"
+    },
     "editFeature": "编辑…",
     "editFeatureTip": "编辑此特征的参数",
     "selectGroupAllTip": "选择此组中的所有图元",

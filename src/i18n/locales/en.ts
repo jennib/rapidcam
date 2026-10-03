@@ -435,6 +435,10 @@ export const en = {
       "one": "Selection · {count} entity",
       "other": "Selection · {count} entities"
     },
+    "mixedSelection": {
+      "one": "The selection includes {count} group and other shapes. Select just the group to ungroup it.",
+      "other": "The selection reaches into {count} groups. Select just one group to ungroup it."
+    },
     "editFeature": "Edit…",
     "editFeatureTip": "Edit this feature's parameters",
     "selectGroupAllTip": "Select all entities in this group",
