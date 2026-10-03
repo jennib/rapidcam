@@ -88,6 +88,16 @@ production backwards. **Roll back with Vercel's Instant Rollback**, not git.
 - Desktop releases build from tags and the format mirror publishes from `main`.
   Neither goes through `production`.
 
+**Everything reaches `main` through a pull request.** CI runs e2e on pull requests
+only ([ci.yml](.github/workflows/ci.yml)), so a direct push to `main` is the one way to
+land a change no browser test has seen: nine did, in four days, and one turned
+`Type check & build` red over a type error. A `pre-push` hook
+([.githooks/pre-push](.githooks/pre-push), wired by `npm install`) is the net under that
+rule. It runs lint and both type checks, seconds, and nothing else: not
+`npm run validate`, never e2e, because a gate people wait minutes for is a gate they
+bypass. Don't push with `--no-verify`. `test/prePushHook.test.ts` holds what the hook
+checks and when it stays out of the way.
+
 **Accounts, sign-ins, IDs and what expires** (GitHub, Vercel, Supabase,
 PostHog, Microsoft Partner Center/Entra): [ops/ACCOUNTS.md](ops/ACCOUNTS.md).
 IDs only, never secret values, and never under `docs/` (served publicly);
