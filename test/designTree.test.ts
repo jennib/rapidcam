@@ -1453,6 +1453,32 @@ describe("multi-selection in the tree", () => {
     expectSelected(b, line);
   });
 
+  // A collapsed folder is ONE row to the operator, and that row stands for everything in it: a
+  // range that spans it takes its members, exactly as clicking the folder itself does. Issue #381
+  // asked whether it should. File managers and Fusion's browser treat a collapsed folder as a single
+  // item the same way, and here a folder row IS its members. This pins the answer, so changing it
+  // is a choice and not an accident.
+  test("a shift range across a COLLAPSED folder takes the folder's members: its row stands for them", async () => {
+    const { p, q, a, b, c } = groups();
+    const h = mount(doc);
+    await flush();
+    row(h, "Members").querySelector<HTMLElement>(".tree-arrow")?.click();
+    await flush();
+    const hiddenByCollapse = (el: HTMLElement | null): boolean => {
+      for (let e = el; e; e = e.parentElement) if (e.style.display === "none") return true;
+      return false;
+    };
+    expect(
+      hiddenByCollapse(row(h, "Rectangle 10.00 mm × 10.00 mm")),
+      "control: Members really is collapsed, so its member rows are not shown",
+    ).toBe(true);
+
+    click(row(h, "Rectangle 5.00 mm × 5.00 mm")); // p, above the folder
+    click(row(h, "Line 40.00 mm"), { shiftKey: true }); // the loose line, below it
+
+    expectSelected(p, q, a, b, c, line);
+  });
+
   test("entities on a hidden layer are left out of a range too", async () => {
     groups();
     // Tree order: layer 1's rows, then the second layer's d, e, f. The second layer is hidden;
