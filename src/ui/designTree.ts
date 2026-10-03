@@ -137,8 +137,11 @@ export class DesignTreePanel {
   private solveStatus: SolveStatusLabel | null = null;
   /** Per-entity DOF status map, pushed in by the app. See {@link setEntityStatus}. */
   private entityStatusMap: Map<string, "defined" | "under-defined" | "conflict"> | null = null;
-  /** Anchor entity id for shift-click range selection in the tree. */
-  private anchorEntityId: string | null = null;
+  /**
+   * What the last tree click anchored on, for shift-click range selection: the
+   * one entity of a row, or a group's own members for a group label. Empty = none.
+   */
+  private anchorIds: string[] = [];
 
   constructor(opts: DesignTreeOptions) {
     this.doc = opts.doc;
@@ -590,53 +593,7 @@ export class DesignTreePanel {
       locked: allLocked,
       labelTitle: rigid ? t("designTree.selectBlockTip") : t("designTree.selectFeatureTip"),
       editKey: `group:${groupId}`,
-      onLabelClick: (ev) => {
-        if (ev.shiftKey) {
-          const ordered = this.getTreeOrderedEntities();
-          let anchorIdx = -1;
-          if (this.anchorEntityId) {
-            const anchorEnt = this.doc.entities.find((e) => e.id === this.anchorEntityId);
-            if (anchorEnt?.selected) {
-              anchorIdx = ordered.findIndex((e) => e.id === this.anchorEntityId);
-            }
-          }
-          if (anchorIdx < 0) {
-            anchorIdx = ordered.findIndex((e) => e.selected);
-          }
-          const firstEnt = ents[0];
-          const lastEnt = ents[ents.length - 1];
-          const targetEnt =
-            anchorIdx >= 0 && firstEnt && ordered.findIndex((e) => e.id === firstEnt.id) < anchorIdx
-              ? firstEnt
-              : lastEnt;
-          const targetIdx = targetEnt ? ordered.findIndex((e) => e.id === targetEnt.id) : -1;
-          if (targetIdx >= 0) {
-            if (anchorIdx < 0) anchorIdx = targetIdx;
-            this.anchorEntityId = ordered[anchorIdx].id;
-            const start = Math.min(anchorIdx, targetIdx);
-            const end = Math.max(anchorIdx, targetIdx);
-            if (!ev.ctrlKey && !ev.metaKey) {
-              this.doc.clearSelection();
-            }
-            for (let i = start; i <= end; i++) {
-              ordered[i].selected = true;
-            }
-            this.doc.emitChange();
-            return;
-          }
-        }
-        if (ev.ctrlKey || ev.metaKey) {
-          const allSelected = ents.length > 0 && ents.every((e) => e.selected);
-          for (const e of ents) e.selected = !allSelected;
-          if (ents.length > 0) this.anchorEntityId = ents[ents.length - 1].id;
-          this.doc.emitChange();
-        } else {
-          this.doc.clearSelection();
-          for (const e of ents) e.selected = true;
-          if (ents.length > 0) this.anchorEntityId = ents[ents.length - 1].id;
-          this.doc.emitChange();
-        }
-      },
+      onLabelClick: (ev) => this.selectBlock(ents, ev),
       onToggleVisible: () => {
         this.pushHistory();
         for (const e of ents) e.visible = !anyVisible;
@@ -742,7 +699,7 @@ export class DesignTreePanel {
     );
 
     label.addEventListener("click", (ev) => {
-      this.selectEntityRange(ent, ev);
+      this.selectBlock([ent], ev);
     });
 
     row.append(
@@ -1008,7 +965,7 @@ export class DesignTreePanel {
     row.addEventListener("mouseenter", () => this.onHoverDimension(dim.id));
     row.addEventListener("mouseleave", () => this.onHoverDimension(null));
     row.addEventListener("click", () => {
-      this.anchorEntityId = null;
+      this.anchorIds = [];
       this.doc.selectDimension(dim.id);
     });
     return row;
@@ -1072,7 +1029,7 @@ export class DesignTreePanel {
 
     row.appendChild(
       this.deleteEl("constraint", () => {
-        this.anchorEntityId = null;
+        this.anchorIds = [];
         this.doc.selectConstraint(con.id);
         this.onHoverConstraint(null); // the row is about to vanish under the pointer
       }),
@@ -1081,7 +1038,7 @@ export class DesignTreePanel {
     row.addEventListener("mouseenter", () => this.onHoverConstraint(con.id));
     row.addEventListener("mouseleave", () => this.onHoverConstraint(null));
     row.addEventListener("click", () => {
-      this.anchorEntityId = null;
+      this.anchorIds = [];
       this.doc.selectConstraint(con.id);
     });
     return row;
@@ -1259,50 +1216,66 @@ export class DesignTreePanel {
   }
 
   /**
-   * Select a range of entities (Shift-click), toggle single entity (Ctrl/Cmd-click),
-   * or select single entity (plain click).
+   * The ONE place a tree click becomes a selection. `block` is what the click
+   * names: the single entity of a row, or a group's own members for its label.
+   *
+   * - Plain click: select the block alone.
+   * - Ctrl/Cmd-click: toggle the whole block, leave everything else.
+   * - Shift-click: select the contiguous run, in tree order, from the anchor to
+   *   the block — the block lands inside it WHOLE wherever the anchor sits (above,
+   *   below, or among the block's own members). Ctrl+Shift adds the run to the
+   *   selection instead of replacing it.
+   *
+   * The anchor is a block too, so extending from a group label never shrinks the
+   * group to its last member. Entity rows and group labels used to carry separate
+   * copies of this logic; the group copy was wrong whenever there was no anchor,
+   * or the anchor was one of the group's own members.
    */
-  private selectEntityRange(ent: Entity, ev: MouseEvent): void {
+  private selectBlock(block: Entity[], ev: MouseEvent): void {
     const ordered = this.getTreeOrderedEntities();
-    const targetIdx = ordered.findIndex((e) => e.id === ent.id);
-    if (targetIdx < 0) return;
+    const position = new Map(ordered.map((e, i) => [e.id, i] as const));
+    /** First and last tree position of `ents`, or null when none is in the tree. */
+    const span = (ents: readonly Entity[]): [number, number] | null => {
+      let lo = Number.POSITIVE_INFINITY;
+      let hi = Number.NEGATIVE_INFINITY;
+      for (const e of ents) {
+        const i = position.get(e.id);
+        if (i === undefined) continue;
+        lo = Math.min(lo, i);
+        hi = Math.max(hi, i);
+      }
+      return lo <= hi ? [lo, hi] : null;
+    };
+
+    const target = span(block);
+    if (!target) return;
 
     if (ev.shiftKey) {
-      let anchorIdx = -1;
-      if (this.anchorEntityId) {
-        const anchorEnt = this.doc.entities.find((e) => e.id === this.anchorEntityId);
-        if (anchorEnt?.selected) {
-          anchorIdx = ordered.findIndex((e) => e.id === this.anchorEntityId);
-        }
+      // An anchor only counts while something it names is still selected: the
+      // canvas, undo and Ctrl-click all change the selection under the tree.
+      const named = new Set(this.anchorIds);
+      let anchor = this.doc.entities.filter((e) => named.has(e.id) && e.selected);
+      if (anchor.length === 0) {
+        const firstSelected = ordered.find((e) => e.selected);
+        anchor = firstSelected ? [firstSelected] : block;
       }
-      if (anchorIdx < 0) {
-        anchorIdx = ordered.findIndex((e) => e.selected);
-      }
-      if (anchorIdx < 0) {
-        anchorIdx = targetIdx;
-      }
-      this.anchorEntityId = ordered[anchorIdx].id;
+      this.anchorIds = anchor.map((e) => e.id);
 
-      const start = Math.min(anchorIdx, targetIdx);
-      const end = Math.max(anchorIdx, targetIdx);
-
-      if (!ev.ctrlKey && !ev.metaKey) {
-        this.doc.clearSelection();
-      }
-      for (let i = start; i <= end; i++) {
-        ordered[i].selected = true;
-      }
-      this.doc.emitChange();
+      const from = span(anchor) ?? target;
+      const start = Math.min(from[0], target[0]);
+      const end = Math.max(from[1], target[1]);
+      if (!ev.ctrlKey && !ev.metaKey) this.doc.clearSelection();
+      for (let i = start; i <= end; i++) ordered[i].selected = true;
     } else if (ev.ctrlKey || ev.metaKey) {
-      ent.selected = !ent.selected;
-      this.anchorEntityId = ent.id;
-      this.doc.emitChange();
+      const allSelected = block.every((e) => e.selected);
+      for (const e of block) e.selected = !allSelected;
+      this.anchorIds = block.map((e) => e.id);
     } else {
       this.doc.clearSelection();
-      ent.selected = true;
-      this.anchorEntityId = ent.id;
-      this.doc.emitChange();
+      for (const e of block) e.selected = true;
+      this.anchorIds = block.map((e) => e.id);
     }
+    this.doc.emitChange();
   }
 }
 

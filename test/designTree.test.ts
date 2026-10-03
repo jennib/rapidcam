@@ -1236,4 +1236,177 @@ describe("multi-selection in the tree", () => {
     expect(line.selected).toBe(true);
     expect(r1.selected).toBe(true);
   });
+
+  // ---- Group labels --------------------------------------------------------
+  //
+  // A group row's label is a second click path, and it names a BLOCK of entities
+  // rather than one. It used to carry its own copy of the range logic, untested,
+  // and the copy was wrong in the cases below. Tree order here: group Alpha
+  // [p, q], group Members [a, b, c], then the loose line and circle.
+  function groups() {
+    const p = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 5, y: 5 }));
+    const q = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 6, y: 6 }));
+    const a = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 10, y: 10 }));
+    const b = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 20, y: 20 }));
+    const c = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 30, y: 30 }));
+    doc.groups.push({ id: "grp-a", name: "Alpha", entityIds: [p.id, q.id] });
+    doc.groups.push({ id: "grp-m", name: "Members", entityIds: [a.id, b.id, c.id] });
+    return { p, q, a, b, c };
+  }
+
+  /** Exactly these entities are selected — no more, no fewer. */
+  function expectSelected(...ents: { id: string }[]): void {
+    expect(new Set(doc.selected.map((e) => e.id))).toEqual(new Set(ents.map((e) => e.id)));
+  }
+
+  test("shift-click on a group label with nothing selected selects the whole group", async () => {
+    const { a, b, c } = groups();
+    const h = mount(doc);
+    await flush();
+
+    click(row(h, "Members"), { shiftKey: true });
+
+    expectSelected(a, b, c); // it used to select only the group's last member
+  });
+
+  test("shift-click on a group label extends down from an anchor above it", async () => {
+    const { q, a, b, c } = groups();
+    const h = mount(doc);
+    await flush();
+
+    click(row(h, "Rectangle 6.00 mm × 6.00 mm")); // q, the last of Alpha: the anchor
+    click(row(h, "Members"), { shiftKey: true });
+
+    expectSelected(q, a, b, c); // p sits above the anchor, line and circle below the group
+  });
+
+  test("shift-click on a group label extends up from an anchor below it", async () => {
+    const { a, b, c } = groups();
+    const h = mount(doc);
+    await flush();
+
+    click(row(h, "Line 40.00 mm")); // below Members: the anchor
+    click(row(h, "Members"), { shiftKey: true });
+
+    expectSelected(a, b, c, line);
+  });
+
+  test("shift-click on a group label whose own member is the anchor selects the whole group", async () => {
+    const { a, b, c } = groups();
+    const h = mount(doc);
+    await flush();
+
+    click(row(h, "Rectangle 20.00 mm × 20.00 mm")); // b, the middle member: the anchor
+    click(row(h, "Members"), { shiftKey: true });
+
+    expectSelected(a, b, c); // it used to stop at the anchor: a and b only
+  });
+
+  test("a group selected by its label stays whole when a shift-click extends from it", async () => {
+    const { a, b, c } = groups();
+    const h = mount(doc);
+    await flush();
+
+    click(row(h, "Members")); // plain click: a, b and c
+    click(row(h, "Circle ⌀20.00 mm"), { shiftKey: true });
+
+    expectSelected(a, b, c, line, circle); // it used to shrink to c, line, circle
+  });
+
+  test("a group selected by its label stays whole when a shift-click extends UP from it", async () => {
+    // The mirror of the test above. Falling back to "the first selected entity" as the
+    // anchor would keep only the group's first member and drop b and c.
+    const { q, a, b, c } = groups();
+    const h = mount(doc);
+    await flush();
+
+    click(row(h, "Members")); // plain click: a, b and c
+    click(row(h, "Rectangle 6.00 mm × 6.00 mm"), { shiftKey: true }); // q, just above the group
+
+    expectSelected(q, a, b, c);
+  });
+
+  test("ctrl-click on a group label toggles the whole group and leaves the rest alone", async () => {
+    const { a, b, c } = groups();
+    const h = mount(doc);
+    await flush();
+
+    click(row(h, "Line 40.00 mm"));
+    click(row(h, "Members"), { ctrlKey: true });
+    expectSelected(line, a, b, c);
+
+    click(row(h, "Members"), { ctrlKey: true });
+    expectSelected(line);
+  });
+
+  test("ctrl-click on a partly selected group selects the rest of it, not the reverse", async () => {
+    const { a, b, c } = groups();
+    const h = mount(doc);
+    await flush();
+
+    click(row(h, "Rectangle 10.00 mm × 10.00 mm")); // a alone
+    click(row(h, "Members"), { ctrlKey: true });
+
+    expectSelected(a, b, c); // toggling each member would have turned a OFF
+  });
+
+  test("cmd-click (macOS) works like ctrl-click on rows and group labels", async () => {
+    const { a, b, c } = groups();
+    const h = mount(doc);
+    await flush();
+
+    click(row(h, "Line 40.00 mm"));
+    click(row(h, "Members"), { metaKey: true });
+    expectSelected(line, a, b, c);
+
+    click(row(h, "Circle ⌀20.00 mm"), { metaKey: true });
+    expectSelected(line, a, b, c, circle);
+
+    click(row(h, "Members"), { metaKey: true });
+    expectSelected(line, circle);
+  });
+
+  test("cmd+shift-click on a group label adds the range like ctrl+shift", async () => {
+    const { p, q, a, b, c } = groups();
+    const h = mount(doc);
+    await flush();
+
+    click(row(h, "Circle ⌀20.00 mm"));
+    click(row(h, "Rectangle 5.00 mm × 5.00 mm"), { metaKey: true });
+    click(row(h, "Members"), { metaKey: true, shiftKey: true });
+
+    expectSelected(circle, p, q, a, b, c);
+  });
+
+  test("ctrl+shift-click on a group label adds the range and keeps selections outside it", async () => {
+    const { p, q, a, b, c } = groups();
+    const h = mount(doc);
+    await flush();
+
+    click(row(h, "Circle ⌀20.00 mm")); // the last row: outside the range below
+    click(row(h, "Rectangle 5.00 mm × 5.00 mm"), { ctrlKey: true }); // + p, now the anchor
+    click(row(h, "Members"), { ctrlKey: true, shiftKey: true }); // adds p..c
+
+    expectSelected(circle, p, q, a, b, c);
+  });
+
+  test("a stale anchor falls back to the first selected entity", async () => {
+    const { a, b, c } = groups();
+    const h = mount(doc);
+    await flush();
+
+    click(row(h, "Circle ⌀20.00 mm")); // anchor: circle
+    doc.clearSelection(); // the canvas changed the selection under the tree...
+    line.selected = true; // ...so the anchor is no longer selected
+    doc.emitChange();
+    await flush();
+
+    click(row(h, "Members"), { shiftKey: true });
+    expectSelected(a, b, c, line);
+
+    // The fallback entity (line) is the anchor from here on, so a second shift-click
+    // ranges from it — not from whatever happens to be first in the tree.
+    click(row(h, "Circle ⌀20.00 mm"), { shiftKey: true });
+    expectSelected(line, circle);
+  });
 });
