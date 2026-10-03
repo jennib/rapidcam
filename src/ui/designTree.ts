@@ -142,6 +142,12 @@ export class DesignTreePanel {
    * one entity of a row, or a group's own members for a group label. Empty = none.
    */
   private anchorIds: string[] = [];
+  /**
+   * The entities in the order the tree last DREW their rows. Recorded by {@link rebuild} as
+   * it renders, so range selection reads the order the operator is looking at — one source,
+   * with no second derivation of the layout to keep in step with it.
+   */
+  private rowOrder: Entity[] = [];
 
   constructor(opts: DesignTreeOptions) {
     this.doc = opts.doc;
@@ -298,6 +304,7 @@ export class DesignTreePanel {
   private rebuild(): void {
     this.dirty = false;
     this.bodyEl.innerHTML = "";
+    this.rowOrder = [];
 
     const drawable = this.doc.entities.filter((e) => e.id !== ORIGIN_ENTITY_ID);
     this.labels = shortLabels(this.doc);
@@ -637,6 +644,7 @@ export class DesignTreePanel {
   }
 
   private entityNode(ent: Entity): HTMLElement {
+    this.rowOrder.push(ent);
     const row = document.createElement("div");
     row.className = "tree-row tree-item";
     row.classList.toggle("selected", ent.selected);
@@ -1169,54 +1177,13 @@ export class DesignTreePanel {
     if (this.editing === editKey) queueMicrotask(start);
   }
 
-  /**
-   * Return the list of entities in exact tree display order (layer by layer,
-   * groups and child groups recursively, then loose geometry).
-   */
-  private getTreeOrderedEntities(): Entity[] {
-    const drawable = this.doc.entities.filter((e) => e.id !== ORIGIN_ENTITY_ID);
-    const result: Entity[] = [];
-
-    for (const layer of this.doc.layers) {
-      const layerEnts = drawable.filter((e) => e.layerId === layer.id);
-      const grouped = new Map<string, Entity[]>();
-      const loose: Entity[] = [];
-      for (const ent of layerEnts) {
-        const g = this.doc.groupOf(ent.id);
-        if (!g) {
-          loose.push(ent);
-          continue;
-        }
-        const bucket = grouped.get(g.id);
-        if (bucket) bucket.push(ent);
-        else grouped.set(g.id, [ent]);
-      }
-
-      const collectGroup = (groupId: string): void => {
-        const ents = grouped.get(groupId);
-        if (ents) result.push(...ents);
-        for (const child of childGroupsOf(this.doc, groupId)) {
-          if (grouped.has(child.id)) {
-            collectGroup(child.id);
-          }
-        }
-      };
-
-      for (const [groupId] of grouped) {
-        const def = this.doc.groups.find((g) => g.id === groupId);
-        if (!def) continue;
-        if (def.parentGroupId !== undefined && grouped.has(def.parentGroupId)) continue;
-        collectGroup(def.id);
-      }
-      for (const ent of loose) {
-        result.push(ent);
-      }
-    }
-    return result;
+  /** Is this entity drawn on the canvas? The rule picking uses: its layer AND the entity are visible. */
+  private isDrawn(e: Entity): boolean {
+    return this.doc.layerFor(e).visible && e.visible;
   }
 
   /**
-   * The ONE place a tree click becomes a selection. `block` is what the click
+   * The ONE place a tree click becomes a selection. `clicked` is what the click
    * names: the single entity of a row, or a group's own members for its label.
    *
    * - Plain click: select the block alone.
@@ -1224,15 +1191,27 @@ export class DesignTreePanel {
    * - Shift-click: select the contiguous run, in tree order, from the anchor to
    *   the block — the block lands inside it WHOLE wherever the anchor sits (above,
    *   below, or among the block's own members). Ctrl+Shift adds the run to the
-   *   selection instead of replacing it.
+   *   selection instead of replacing it. Hidden entities between the two ends stay
+   *   out of the run (see below).
    *
    * The anchor is a block too, so extending from a group label never shrinks the
    * group to its last member. Entity rows and group labels used to carry separate
    * copies of this logic; the group copy was wrong whenever there was no anchor,
    * or the anchor was one of the group's own members.
+   *
+   * "Tree order" is {@link rowOrder}: the order the rows were actually drawn in, recorded
+   * by the renderer, not re-derived here. A second derivation had to be kept in step with the
+   * renderer by hand, and nothing would have said when it wasn't.
    */
-  private selectBlock(block: Entity[], ev: MouseEvent): void {
-    const ordered = this.getTreeOrderedEntities();
+  private selectBlock(clicked: Entity[], ev: MouseEvent): void {
+    // The rows were drawn from the document as it stood at the last rebuild, and the document
+    // may have moved on (an undo replaces its entity objects). Select the CURRENT objects,
+    // found by id, so a click can never mark an entity that is no longer in the document.
+    const live = new Map(this.doc.entities.map((e) => [e.id, e] as const));
+    const current = (ents: readonly Entity[]): Entity[] =>
+      ents.map((e) => live.get(e.id)).filter((e): e is Entity => e !== undefined);
+    const ordered = current(this.rowOrder);
+    const block = current(clicked);
     const position = new Map(ordered.map((e, i) => [e.id, i] as const));
     /** First and last tree position of `ents`, or null when none is in the tree. */
     const span = (ents: readonly Entity[]): [number, number] | null => {
@@ -1265,7 +1244,15 @@ export class DesignTreePanel {
       const start = Math.min(from[0], target[0]);
       const end = Math.max(from[1], target[1]);
       if (!ev.ctrlKey && !ev.metaKey) this.doc.clearSelection();
-      for (let i = start; i <= end; i++) ordered[i].selected = true;
+      // A range means "everything between these two that I can see". A hidden entity is not
+      // drawn, so selecting it silently would let Delete or a transform act on geometry the
+      // operator cannot see — the state the visibility toggles clear the selection to avoid.
+      // The two ends are the operator's own choice and stay, hidden or not.
+      const ends = new Set([...block, ...anchor].map((e) => e.id));
+      for (let i = start; i <= end; i++) {
+        const e = ordered[i];
+        if (ends.has(e.id) || this.isDrawn(e)) e.selected = true;
+      }
     } else if (ev.ctrlKey || ev.metaKey) {
       const allSelected = block.every((e) => e.selected);
       for (const e of block) e.selected = !allSelected;

@@ -168,8 +168,9 @@ export default defineConfig({
      * CPU-hungry. Left uncapped on this machine the suite fails 4-5 tests per
      * run on TIMEOUTS ALONE, reproducibly and in different files each time
      * (adaptive clearing, relief lint, STL relief, a properties-bar refresh),
-     * while `--no-file-parallelism` passes all 3101. Measured on an idle
+     * while `--no-file-parallelism` passes the whole suite. Measured on an idle
      * machine, twice, before setting this: the failures are load, not logic.
+     * (No test count here on purpose: it drifts, and CLAUDE.md keeps them out.)
      *
      * Raising `testTimeout` was the previous answer to the same symptom and it
      * only moved the threshold — the note above explains why a 5s budget was

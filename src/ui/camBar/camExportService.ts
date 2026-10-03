@@ -24,16 +24,11 @@ import type { CAMOperation } from "../../cam/types";
 import { selectedOpsInOrder } from "../../cam/types";
 import { isFontResolvable } from "../../core/fontManager";
 import {
-  getArcTolerance,
   getBed,
-  getCustomGcode,
   getEmbedGcodeThumbnails,
   getGsenderUrl,
-  getHasToolChanger,
-  getMachineHasCoolant,
   getNcsenderUrl,
   getPostFor,
-  getRotaryAxisWord,
   getRuidaHomingCorner,
   getRuidaMagicByte,
 } from "../../core/prefs";
@@ -56,6 +51,7 @@ import { type SendTarget, showSenderDialog } from "../senderDialog";
 import { showSerialControlDialog } from "../serialControlDialog";
 import { maybeShowSharePrompt } from "../sharePrompt";
 import { toast } from "../toast";
+import { gcodeOptionsFromPrefs } from "./gcodeOptions";
 
 export interface CamExportContext {
   doc: CADDocument;
@@ -68,26 +64,9 @@ export interface CamExportContext {
   onOpGenerated?: (opId: string, seconds: number) => void;
 }
 
-/**
- * The machine's contribution to a generated program. Everything here is
- * machine configuration read from the local profile, never from the document.
- * Standalone (not just a method) so `ProjectManager.postCurrentFile` — the
- * desktop MCP live server's `post_gcode` tool — can assemble the same options
- * the Export button does without instantiating a whole {@link CamExportService}.
- */
-export function gcodeOptionsFromPrefs(doc: CADDocument): GCodeOptions {
-  const g = getCustomGcode();
-  return {
-    customStart: g.start,
-    customEnd: g.end,
-    coolantSupported: getMachineHasCoolant(),
-    postProcessor: getPostFor(doc.isLaser ? "laser" : "mill"),
-    hasToolChanger: getHasToolChanger(),
-    rotaryAxisWord: getRotaryAxisWord(),
-    arcTolerance: getArcTolerance(),
-    bed: getBed(),
-  };
-}
+// The machine's options live in ./gcodeOptions (see there for why); re-exported so existing
+// importers of this module keep working.
+export { gcodeOptionsFromPrefs } from "./gcodeOptions";
 
 export class CamExportService {
   constructor(private ctx: CamExportContext) {}

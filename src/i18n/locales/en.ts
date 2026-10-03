@@ -435,6 +435,10 @@ export const en = {
       "one": "Selection · {count} entity",
       "other": "Selection · {count} entities"
     },
+    "mixedSelection": {
+      "one": "The selection includes {count} group and other shapes. Select just the group to ungroup it.",
+      "other": "The selection reaches into {count} groups. Select just one group to ungroup it."
+    },
     "editFeature": "Edit…",
     "editFeatureTip": "Edit this feature's parameters",
     "selectGroupAllTip": "Select all entities in this group",
@@ -894,6 +898,7 @@ export const en = {
     "connectFirst": "Please connect to machine first.",
     "jobCompleted": "Job completed!",
     "jobStoppedAt": "Job stopped at line {line} of {total}: \"{gcode}\" — {error}",
+    "jobHeld": "The machine was held where it is — press STOP to stop it.",
     "controllerError": "controller error",
     "jobStopped": "Job stopped.",
     "streamError": "Stream error: {error}",
@@ -904,6 +909,12 @@ export const en = {
     "connectedUsb": "Connected to machine over USB serial!",
     "connectFailed": "Connection failed: {error}",
     "firefoxNotice": "Firefox Web Serial support is experimental and may have trouble communicating with CNC controllers on Windows. For reliable USB machine control, use Chrome, Edge, or the ",
+    "firefoxNoticeEnd": ".",
+    "desktopAppLink": "RapidCAM desktop app",
+    "unsupportedLead": "Direct USB needs Web Serial, which works in Chrome, Edge, or Chromium-based browsers",
+    "unsupportedOrDesktop": ", or the ",
+    "unsupportedDesktopTail": ", which connects over USB whichever browser you use.",
+    "unsupportedEnd": ".",
     "title": "Machine Controller (USB Serial)",
     "estop": "STOP",
     "estopTip": "Immediate Emergency Stop / Abort",

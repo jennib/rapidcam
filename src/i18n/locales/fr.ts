@@ -441,6 +441,10 @@ export const fr: TranslationDictionary = {
       "one": "Sélection · {count} entité",
       "other": "Sélection · {count} entités"
     },
+    "mixedSelection": {
+      "one": "La sélection comprend {count} groupe et d'autres formes. Sélectionnez uniquement le groupe pour le dissocier.",
+      "other": "La sélection touche {count} groupes. Sélectionnez un seul groupe pour le dissocier."
+    },
     "editFeature": "Modifier…",
     "editFeatureTip": "Modifier les paramètres de cette fonction",
     "selectGroupAllTip": "Sélectionner toutes les entités de ce groupe",
@@ -900,6 +904,7 @@ export const fr: TranslationDictionary = {
     "connectFirst": "Connectez-vous d'abord à la machine.",
     "jobCompleted": "Travail terminé !",
     "jobStoppedAt": "Travail arrêté à la ligne {line} sur {total} : « {gcode} » — {error}",
+    "jobHeld": "La machine a été immobilisée là où elle est — appuyez sur ARRÊT pour l'arrêter.",
     "controllerError": "erreur du contrôleur",
     "jobStopped": "Travail arrêté.",
     "streamError": "Erreur d'envoi : {error}",
@@ -910,6 +915,12 @@ export const fr: TranslationDictionary = {
     "connectedUsb": "Connecté à la machine via le port série USB !",
     "connectFailed": "Échec de la connexion : {error}",
     "firefoxNotice": "La prise en charge de Web Serial par Firefox est expérimentale et peut rencontrer des difficultés pour communiquer avec les contrôleurs CNC sous Windows. Pour un contrôle fiable de la machine par USB, utilisez Chrome, Edge ou l'",
+    "firefoxNoticeEnd": ".",
+    "desktopAppLink": "application de bureau RapidCAM",
+    "unsupportedLead": "L'USB direct nécessite Web Serial, disponible dans Chrome, Edge et les navigateurs basés sur Chromium",
+    "unsupportedOrDesktop": ", ou l'",
+    "unsupportedDesktopTail": ", qui se connecte en USB quel que soit votre navigateur.",
+    "unsupportedEnd": ".",
     "title": "Contrôleur machine (USB Série)",
     "estop": "ARRÊT",
     "estopTip": "Arrêt d'urgence immédiat / Abandon",

@@ -1,9 +1,12 @@
 /**
  * Render a {@link PostResult} as the markdown text an MCP tool hands back —
  * warnings, then each program's Apollo lint findings and fenced G-code.
- * Shared by `mcp/server.ts` (`post_gcode`, over text you pass in) and
- * `electron/mcpLive.ts` (`post_gcode`, over the desktop app's open document)
- * so the two answers can never drift apart.
+ * Used by `mcp/server.ts` (`post_gcode`, over text you pass in).
+ *
+ * `electron/mcpLive.ts` (`post_gcode`, over the desktop app's open document) keeps its OWN
+ * copy, `formatPost`: `electron/tsconfig.json`'s `rootDir` forbids importing from here. So
+ * the two are not shared — they are pinned equal by `test/mcpLive.test.ts`, which formats the
+ * same `PostResult` with both. Change one and that test fails until the other follows.
  */
 import type { PostResult } from "../src/cam/postPrograms";
 

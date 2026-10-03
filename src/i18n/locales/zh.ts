@@ -432,6 +432,9 @@ export const zh: TranslationDictionary = {
     "selectionTitle": {
       "other": "选择 · {count} 个图元"
     },
+    "mixedSelection": {
+      "other": "所选内容涉及 {count} 个组。仅选中一个组即可取消组合。"
+    },
     "editFeature": "编辑…",
     "editFeatureTip": "编辑此特征的参数",
     "selectGroupAllTip": "选择此组中的所有图元",
@@ -883,6 +886,7 @@ export const zh: TranslationDictionary = {
     "connectFirst": "请先连接机器。",
     "jobCompleted": "作业完成！",
     "jobStoppedAt": "作业在第 {line} 行（共 {total} 行）停止：“{gcode}” — {error}",
+    "jobHeld": "机床已在当前位置暂停 — 按“急停”使其停止。",
     "controllerError": "控制器错误",
     "jobStopped": "作业已停止。",
     "streamError": "传输错误：{error}",
@@ -893,6 +897,12 @@ export const zh: TranslationDictionary = {
     "connectedUsb": "已通过 USB 串口连接到机器！",
     "connectFailed": "连接失败：{error}",
     "firefoxNotice": "Firefox 对 Web Serial 的支持处于实验阶段，在 Windows 上与 CNC 控制器通信时可能会遇到问题。为获得可靠的 USB 机床控制，请使用 Chrome、Edge 或 ",
+    "firefoxNoticeEnd": "。",
+    "desktopAppLink": "RapidCAM 桌面应用",
+    "unsupportedLead": "直接 USB 连接需要 Web Serial，它可用于 Chrome、Edge 或基于 Chromium 的浏览器",
+    "unsupportedOrDesktop": "，或使用 ",
+    "unsupportedDesktopTail": "，无论您使用哪种浏览器，它都能通过 USB 连接。",
+    "unsupportedEnd": "。",
     "title": "机床控制器 (USB 串口)",
     "estop": "急停",
     "estopTip": "紧急停止 / 中止",

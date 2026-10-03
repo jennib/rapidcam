@@ -48,6 +48,9 @@ function reportCommandError(e: unknown): void {
   toast(e instanceof Error ? e.message : String(e));
 }
 
+/** Machine states in which starting a job is a mistake: it is moving, held, or waiting on someone. */
+const MACHINE_BUSY: ReadonlySet<string> = new Set(["Run", "Jog", "Hold", "Door", "Home", "Tool"]);
+
 const BAUD_RATES = [115200, 250000, 57600, 38400, 19200, 9600];
 const JOG_STEPS_MM = [0.1, 1, 10, 50, 100];
 const JOG_STEPS_IN = [0.001, 0.01, 0.1, 1];
@@ -162,25 +165,25 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   connCard.append(statusBadge, connControls);
   body.appendChild(connCard);
 
-  // Check browser support & Firefox advisory
+  // Check browser support first, then the Firefox advisory. Support has to come first: a
+  // Firefox WITHOUT `navigator.serial` can't connect at all, and showing it "experimental,
+  // may have trouble" over an enabled Connect button that then throws is the wrong message.
   const isFirefox = typeof navigator !== "undefined" && /firefox/i.test(navigator.userAgent);
-  if (isFirefox) {
+  const noticeStyle =
+    "padding:10px;background:rgba(255,180,0,0.1);border:1px solid rgba(255,180,0,0.3);border-radius:6px;font-size:12px;color:#ffc107;";
+  if (!isWebSerialSupported()) {
     const notice = document.createElement("div");
-    notice.style.cssText =
-      "padding:10px;background:rgba(255,180,0,0.1);border:1px solid rgba(255,180,0,0.3);border-radius:6px;font-size:12px;color:#ffc107;";
-    notice.append(
-      t("serial.firefoxNotice"),
-      desktopAppLink(),
-      ".",
-    );
-    body.appendChild(notice);
-  } else if (!isWebSerialSupported()) {
-    const notice = document.createElement("div");
-    notice.style.cssText =
-      "padding:10px;background:rgba(255,180,0,0.1);border:1px solid rgba(255,180,0,0.3);border-radius:6px;font-size:12px;color:#ffc107;";
+    notice.dataset.notice = "browser-support";
+    notice.style.cssText = noticeStyle;
     notice.append(webSerialUnsupportedMessage());
     body.appendChild(notice);
     connectBtn.disabled = true;
+  } else if (isFirefox) {
+    const notice = document.createElement("div");
+    notice.dataset.notice = "browser-support";
+    notice.style.cssText = noticeStyle;
+    notice.append(t("serial.firefoxNotice"), desktopAppLink(), t("serial.firefoxNoticeEnd"));
+    body.appendChild(notice);
   }
 
   // 2. Machine State & Live DRO Card
@@ -581,6 +584,16 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   // Streaming Event Handlers
   let isPausedState = false;
 
+  // Start is off while a job is running AND while the machine says it is busy: moving, held,
+  // waiting at a door or a tool change. Starting then would queue lines behind motion nobody
+  // asked for, or into a hold — which is exactly where a job that stopped on an error leaves
+  // the machine until the operator presses STOP. Disconnected stays enabled, so the click
+  // can still say "connect first".
+  let jobActive = false;
+  const syncStartButton = (state: string) => {
+    startBtn.disabled = jobActive || (serialEngine.isConnected() && MACHINE_BUSY.has(state));
+  };
+
   startBtn.addEventListener("click", async () => {
     if (!opts.gcode) return;
     if (!serialEngine.isConnected()) {
@@ -588,6 +601,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
       return;
     }
 
+    jobActive = true;
     startBtn.disabled = true;
     pauseBtn.disabled = false;
     abortBtn.disabled = false;
@@ -630,12 +644,16 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
       if (result.status === "completed") {
         toast(t("serial.jobCompleted"));
       } else if (result.status === "error") {
-        const msg = t("serial.jobStoppedAt", {
+        const stopped = t("serial.jobStoppedAt", {
           line: result.currentLine + 1,
           total: result.totalLines,
           gcode: result.currentGcodeLine,
           error: result.error ?? t("serial.controllerError"),
         });
+        // The engine feed-holds the machine when a job stops on an error, so it stops where it
+        // is instead of finishing its queued moves. Say so, and say what to do — but only when
+        // the hold really went out.
+        const msg = result.held ? `${stopped} ${t("serial.jobHeld")}` : stopped;
         streamStatus.textContent = "ERROR";
         const el = document.createElement("div");
         el.style.color = "#ff5555";
@@ -649,7 +667,8 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     } catch (e: any) {
       toast(t("serial.streamError", { error: e.message }));
     } finally {
-      startBtn.disabled = false;
+      jobActive = false;
+      syncStartButton(serialEngine.getStatus().state);
       pauseBtn.disabled = true;
       abortBtn.disabled = true;
     }
@@ -676,7 +695,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
 
   abortBtn.addEventListener("click", async () => {
     await serialEngine.emergencyStop();
-    startBtn.disabled = false;
+    syncStartButton(serialEngine.getStatus().state);
     pauseBtn.disabled = true;
     abortBtn.disabled = !serialEngine.isConnected();
     toast(t("serial.stoppedAborted"));
@@ -708,16 +727,27 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
   cmdSend.className = "btn";
   cmdSend.textContent = t("serial.btnSend");
 
+  // One console line. Built with textContent: the text is what the operator typed and what the
+  // controller (or an error message quoting the command) answered, so a "<" in it is a
+  // character to show, not markup to parse.
+  const echo = (text: string, color?: string) => {
+    const row = document.createElement("div");
+    if (color) row.style.color = color;
+    row.textContent = text;
+    logBox.appendChild(row);
+    if (logBox.children.length > 50) logBox.firstChild?.remove();
+    logBox.scrollTop = logBox.scrollHeight;
+  };
+
   const sendManualCmd = async () => {
     const val = cmdInput.value.trim();
     if (!val) return;
     cmdInput.value = "";
     try {
       const res = await serialEngine.sendCommand(val);
-      logBox.innerHTML += `<div>&gt; ${val} &rarr; ${res}</div>`;
-      logBox.scrollTop = logBox.scrollHeight;
+      echo(`> ${val} → ${res}`);
     } catch (e: any) {
-      logBox.innerHTML += `<div style="color:#ff5555">&gt; ${val} &rarr; ${e.message}</div>`;
+      echo(`> ${val} → ${e.message}`, "#ff5555");
     }
   };
 
@@ -756,7 +786,7 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
     } else if (s.state === "Run" || s.state === "Jog") {
       statePill.style.background = "rgba(0,180,255,0.2)";
       statePill.style.color = "#00d2ff";
-    } else if (s.state === "Hold") {
+    } else if (s.state === "Hold" || s.state === "Tool") {
       statePill.style.background = "rgba(255,180,0,0.2)";
       statePill.style.color = "#ffb703";
     } else if (s.state === "Alarm") {
@@ -766,6 +796,8 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
       statePill.style.background = "#333";
       statePill.style.color = "#bbb";
     }
+
+    syncStartButton(s.state);
 
     const fmt = (v: number) => (isInch ? (v / 25.4).toFixed(3) : v.toFixed(3));
     xBlock.val.textContent = fmt(s.wpos.x);

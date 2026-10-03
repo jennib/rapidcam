@@ -82,6 +82,17 @@ describe("WebSerial GRBL Parser", () => {
     expect(status!.wpos).toEqual({ x: 10, y: 20, z: -5, a: 180 });
   });
 
+  it("reads every state a GRBL-family controller reports, including grblHAL's Tool", () => {
+    // `Tool` is grblHAL's state while a tool change is pending. It was missing from the list of
+    // accepted states, so the report was dropped and the display froze on its last state.
+    for (const name of ["Idle", "Run", "Hold", "Jog", "Alarm", "Door", "Check", "Home", "Sleep", "Tool"]) {
+      const status = parseGrblStatus(`<${name}|MPos:1.000,2.000,3.000|FS:0,0>`);
+      expect(status?.state, name).toBe(name);
+    }
+    // A sub-state after the colon (Hold:0, Door:1) still names the state.
+    expect(parseGrblStatus("<Hold:0|MPos:0,0,0|FS:0,0>")?.state).toBe("Hold");
+  });
+
   it("returns null for non-status lines and unknown states", () => {
     expect(parseGrblStatus("ok")).toBeNull();
     expect(parseGrblStatus("Grbl 1.1h ['$' for help]")).toBeNull();
@@ -281,7 +292,12 @@ describe("WebSerial streamProgram", () => {
     expect(sentCommands).toEqual(["G21", "G90", "G17", "G0 X10  Y20"]);
   });
 
-  it("handles case-insensitive controller error without timing out", async () => {
+  // `sendCommand` is mocked to answer at once, so this checks how a reply is READ, not how long
+  // it takes: "Error: 20" (capitalised, as some controllers send it) must end the stream as a
+  // controller error naming its code. That an error ends a real stream promptly, over the wire,
+  // is test/webserialEngine.test.ts's "an Error: reply in any case ends a stream with that
+  // error, at once".
+  it("reads an `Error:` reply in any letter case as a controller error, naming its code", async () => {
     const { WebSerialEngine } = await import("../src/io/webserial");
     const engine = new WebSerialEngine();
     vi.spyOn(engine, "sendCommand").mockResolvedValue("Error: 20");

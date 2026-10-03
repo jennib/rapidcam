@@ -25,6 +25,47 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   only the group's last member. It now selects the whole group, and keeps the whole
   group when the range starts or ends inside it, including when you extend a
   selection up or down from a group you just clicked.
+- **A job that stops on an error now holds the machine.** When a job stopped on an
+  error or a timeout, the app stopped sending lines but the controller carried on
+  with the moves it had already queued (about 16 in a stock GRBL), spindle running,
+  under a message saying the job had stopped. The app now sends a feed hold, so the
+  machine stops where it is and keeps its position. The dialog says so, and keeps
+  Start off while the machine is moving, homing, held, or waiting at a door or a
+  tool change, so a held machine cannot be restarted by accident.
+- **A slow move no longer causes a false timeout.** A controller holds back its
+  reply while it has a lot of moves queued, which can take longer than any fixed
+  wait. The app now keeps waiting while the controller reports that it is busy, and
+  gives up when the controller goes quiet, or reports itself idle with a reply still
+  owed.
+- **Unplugging the USB cable is noticed.** The dialog flips to Disconnected, and a
+  running job ends at once with "USB device disconnected" instead of waiting to time
+  out.
+- **The position readout keeps up with the machine.** Status is requested four times
+  a second while the machine moves and once a second when it is idle (2.1.2 asked
+  once a second all the time). A controller that reports a `Tool` state
+  (grblHAL, during a tool change) now has it shown instead of dropped.
+- **The controller console shows what was typed, not what it parses to.** A `<` in a
+  command or in the controller's reply was read as the start of HTML.
+- **Browser notices in the Serial dialog are translated, and say the right thing.**
+  The Firefox notice and the "no Web Serial" message, including their links, are in
+  French and Chinese (the French link read "ou l'RapidCAM desktop app."). A browser
+  with no Web Serial now gets the "unsupported" message and a disabled Connect
+  button, not an "experimental" notice above a button that fails.
+- **A Shift range in the design tree leaves out hidden objects.** It used to select
+  everything between the two ends, hidden objects included, and Delete or a
+  transform would then act on geometry you cannot see. It now selects what you can
+  see between the two ends; the two ends themselves stay selected, hidden or not.
+  The range also follows exactly the order the tree shows.
+- **Selecting parts of several groups no longer shows one group's panel.** A
+  selection that took one member of a group and all of another, or a group's member
+  together with loose shapes, showed the panel for just the first group, with
+  Ungroup and Select All acting on that group alone. The Properties panel now says
+  "Selection · N entities" and that it reaches into N groups (English, French and
+  Chinese); Ungroup and Select All return when the selection lies inside one group.
+- **Desktop app, development builds and installer.** The live MCP server that
+  `npm run desktop:dev` starts no longer crashes the app when its port is taken,
+  answers only requests addressed to localhost, and no longer clears redo when a
+  tool call fails. The installer no longer carries the server's file.
 
 ---
 
@@ -48,10 +89,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   only in development (`!app.isPackaged`) so the packaged installer does not
   attempt to load unpackaged `@modelcontextprotocol/sdk` and `zod` dependencies
   at launch.
+- **Serial control: tool changes and status reports.** A "T" followed by digits inside
+  a comment or another word (such as `G21 (T5 Torx cut)`) is no longer taken for a
+  tool change: only a real tool word, or the manual tool-change comment RapidCAM
+  writes itself, counts. A "<" in an ordinary reply is no longer mistaken for the
+  start of a status report, and a status report naming a machine state the app does
+  not know is ignored instead of shown. The Firefox notice is translated (French and
+  Chinese).
 
 ---
 
 ## [2.1.1] — 2026-09-29
+
+*Never published: the packaged desktop app could not start (see 2.1.2). What it
+changed first reached users in 2.1.2.*
 
 ### Added
 
@@ -62,9 +113,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- **Web Serial streaming & synchronization.** Enhanced handshake timing and status
-  polling interval, increased command timeouts, stripped inline comments before
-  streaming, and handled case-insensitive controller errors.
+- **Web Serial streaming & synchronization.** After the port opens the app now waits
+  one second for the controller to finish booting, then sends a soft reset together
+  with its first status request (it used to send a newline). Status is requested once
+  a second instead of four times a second, and a command waits up to 30 seconds for
+  its reply instead of 5. Status reports are picked out of the incoming data instead
+  of waiting for a line end, commands are written one at a time, a jog now reports
+  the controller's reply, inline comments are stripped before streaming, and a
+  controller error is recognised in any letter case. The port is opened with the
+  browser's defaults: the data bits, stop bits and parity are the same (8, 1, none)
+  but the serial buffer is the browser's 255 bytes, where the app had asked for 8 KB.
+- **Firefox notice and wording in the Serial dialog.** Firefox users now see a notice
+  that Web Serial there is experimental and may have trouble talking to CNC
+  controllers on Windows. The message for a browser with no Web Serial now says it
+  works in "Chrome, Edge, or Chromium-based browsers"; it used to name Firefox.
 - **Chamfer depth setting hidden.** The Depth field in the toolpath dialog is
   hidden for chamfer ops since depth is determined by bevel width and tool angle.
 - **3D preview simulation state on close.** Closing the 3D panel mid-simulation now
