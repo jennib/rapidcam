@@ -267,6 +267,37 @@ export function isControllerError(res: string): boolean {
 }
 
 /**
+ * A command that was still waiting for its reply when the controller was reset,
+ * the job was stopped or the port closed — so no reply is coming.
+ *
+ * Its own type because code that answers a failed command by sending MORE
+ * (`probeZ`'s retract) must not do so for this one: the operator has just
+ * stopped the machine, and nothing should be sent after that unasked.
+ */
+export class CommandCancelledError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CommandCancelledError";
+  }
+}
+
+export interface WebSerialEngineOptions {
+  /**
+   * How long `connect()` waits after opening the port before it talks to the
+   * controller. Opening a port toggles DTR, which reboots an Arduino-class board,
+   * and bytes sent while it boots are lost. Default 1000.
+   */
+  bootWaitMs?: number;
+}
+
+/** One command waiting for its `ok` / `error`. See {@link WebSerialEngine.pendingResponses}. */
+interface PendingCommand {
+  command: string;
+  resolve: (reply: string) => void;
+  reject: (err: Error) => void;
+}
+
+/**
  * Controller class managing Web Serial communications, status polling,
  * jogging, origin setup, probing, and program streaming.
  */
@@ -297,7 +328,20 @@ export class WebSerialEngine {
   private isToolChangePaused = false;
   private streamAbortRequested = false;
   private toolChangeResolver: (() => void) | null = null;
-  private pendingResponses: ((val: string) => void)[] = [];
+  /**
+   * Commands waiting for a reply, oldest first. GRBL has no request ids, so a
+   * reply is paired with a command purely by POSITION here: a waiter left behind
+   * (a soft reset drops the controller's input; the port closes) does not just
+   * hang, it takes the reply meant for the NEXT command and every reply after
+   * that lands one waiter early. {@link flushPending} removes waiters that will
+   * never be answered.
+   */
+  private pendingResponses: PendingCommand[] = [];
+  private readonly bootWaitMs: number;
+
+  constructor(opts: WebSerialEngineOptions = {}) {
+    this.bootWaitMs = opts.bootWaitMs ?? 1000;
+  }
 
   /**
    * True while the port is open — not "the controller has answered". Gating on
@@ -369,12 +413,14 @@ export class WebSerialEngine {
       await this.disconnect();
     }
 
+    let opened = false;
     try {
       const serial = (navigator as any).serial;
       this.port = existingPort ?? (await serial.requestPort());
       if (!this.port) return false;
 
       await this.port.open({ baudRate });
+      opened = true;
 
       // Port is open; the controller has not spoken yet.
       this.emitStatus({ ...this.lastStatus, state: "Unknown" });
@@ -384,7 +430,7 @@ export class WebSerialEngine {
       this.readLoopPromise = this.startReadLoop();
 
       // Give controller 1 second to finish MCU boot sequence after DTR reset
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await new Promise((resolve) => setTimeout(resolve, this.bootWaitMs));
 
       // Start periodic status query ('?') at 1000ms interval
       this.startPolling();
@@ -394,6 +440,11 @@ export class WebSerialEngine {
 
       return true;
     } catch (err: any) {
+      // Once open, the port holds a reader, a poll timer and a lock on the device;
+      // dropping our reference to it would leave all three running against a port
+      // nothing can reach again (the handshake write can fail now that writeRaw
+      // reports failures instead of swallowing them).
+      if (opened) await this.disconnect().catch(() => {});
       this.port = null;
       throw err;
     }
@@ -408,6 +459,9 @@ export class WebSerialEngine {
     this.isStreaming = false;
     this.isPaused = false;
     this.isToolChangePaused = false;
+    // Nothing will answer a command now, and a waiter left in the queue would take
+    // the first reply of the next connection.
+    this.flushPending("port closed");
 
     if (this.readAbortController) {
       this.readAbortController.abort();
@@ -462,7 +516,8 @@ export class WebSerialEngine {
     this.stopPolling();
     this.pollTimer = setInterval(() => {
       if (this.isConnected()) {
-        void this.writeRaw("?");
+        // A failed status poll isn't worth reporting: the next command says so if the link is gone.
+        this.writeRaw("?").catch(() => {});
       }
     }, 1000);
   }
@@ -571,37 +626,43 @@ export class WebSerialEngine {
 
     // 2. Response resolution for command promises
     if (isCommandResponse(line)) {
-      const resolver = this.pendingResponses.shift();
-      if (resolver) resolver(line);
+      const waiting = this.pendingResponses.shift();
+      if (waiting) waiting.resolve(line);
     }
   }
 
   private writeMutex: Promise<void> = Promise.resolve();
 
-  /** Send raw string or realtime single-byte characters directly to machine. */
+  /**
+   * Send raw string or realtime single-byte characters directly to machine.
+   *
+   * Writes are serialised — a second `getWriter()` while one is held throws — and
+   * the returned promise reports THIS write: it rejects when the port is gone or
+   * the write fails, so `sendCommand` stops waiting for a line that never left.
+   * The queue itself survives a failed write; one error must not poison every
+   * later one. Callers that don't await this must `.catch` it.
+   */
   public async writeRaw(data: string): Promise<void> {
-    if (!this.port?.writable) return;
-    const encoder = new TextEncoder();
-    const bytes = encoder.encode(data);
+    const bytes = new TextEncoder().encode(data);
 
-    this.writeMutex = this.writeMutex
-      .then(async () => {
-        if (!this.port?.writable) return;
+    const write = this.writeMutex.then(async () => {
+      if (!this.port?.writable) throw new Error("Serial port is not open");
+      try {
+        const writer = this.port.writable.getWriter();
         try {
-          const writer = this.port.writable.getWriter();
-          try {
-            await writer.write(bytes);
-          } finally {
-            writer.releaseLock();
-          }
-        } catch (err: any) {
-          this.emitLog(`Write err: ${err.message}`, "in");
-          console.warn("[WebSerial] write error:", err);
+          await writer.write(bytes);
+        } finally {
+          writer.releaseLock();
         }
-      })
-      .catch(() => {});
+      } catch (err: any) {
+        this.emitLog(`Write err: ${err.message}`, "in");
+        console.warn("[WebSerial] write error:", err);
+        throw err;
+      }
+    });
+    this.writeMutex = write.catch(() => {});
 
-    return this.writeMutex;
+    return write;
   }
 
   /** Send a command line and wait for 'ok' / 'error' response. */
@@ -612,33 +673,62 @@ export class WebSerialEngine {
     this.emitLog(trimmed, "out");
 
     return new Promise((resolve, reject) => {
-      let timer: any;
+      let timer: ReturnType<typeof setTimeout> | undefined;
 
-      const handler = (res: string) => {
-        clearTimeout(timer);
-        resolve(res);
+      const waiting: PendingCommand = {
+        command: trimmed,
+        resolve: (reply) => {
+          clearTimeout(timer);
+          resolve(reply);
+        },
+        reject: (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
       };
 
       timer = setTimeout(() => {
-        const idx = this.pendingResponses.indexOf(handler);
-        if (idx !== -1) this.pendingResponses.splice(idx, 1);
+        this.removePending(waiting);
         reject(new Error(`Command timed out: "${trimmed}"`));
       }, timeoutMs);
 
-      this.pendingResponses.push(handler);
+      this.pendingResponses.push(waiting);
       this.writeRaw(`${trimmed}\n`).catch((err) => {
-        clearTimeout(timer);
-        const idx = this.pendingResponses.indexOf(handler);
-        if (idx !== -1) this.pendingResponses.splice(idx, 1);
-        reject(err);
+        this.removePending(waiting);
+        waiting.reject(err);
       });
     });
+  }
+
+  private removePending(waiting: PendingCommand): void {
+    const idx = this.pendingResponses.indexOf(waiting);
+    if (idx !== -1) this.pendingResponses.splice(idx, 1);
+  }
+
+  /**
+   * Fail every command still waiting for a reply with a {@link CommandCancelledError}.
+   *
+   * Called wherever the controller is known to have dropped its input — a soft
+   * reset, a closed port. Those commands will never be answered, and a waiter left
+   * in the queue takes the reply meant for the next command.
+   */
+  private flushPending(reason: string): void {
+    for (const waiting of this.pendingResponses.splice(0)) {
+      waiting.reject(
+        new CommandCancelledError(`Command cancelled (${reason}): "${waiting.command}"`),
+      );
+    }
   }
 
   // --- Real-Time Single-Byte Action Commands ---
 
   /** Soft reset (Ctrl+X / 0x18) — aborts motions and resets alarms/queue. */
   public async reset(): Promise<void> {
+    // The controller discards its input on a reset, so a line it had received but
+    // not yet answered never will be. Cancel those waiters now, before the reset
+    // byte is even written, rather than leave them to time out 30 s later — or to
+    // take the reply meant for whatever is sent next.
+    this.flushPending("controller reset");
     await this.writeRaw("\x18");
   }
 
@@ -656,13 +746,18 @@ export class WebSerialEngine {
 
   /** Emergency Stop / Abort: immediately feed-holds, cancels active jogs, resets controller (0x18), and halts stream. */
   public async emergencyStop(): Promise<void> {
-    this.abortStream();
+    // abortStream() flags the stream, cancels the waiting commands and sends 0x18.
+    // Its write can fail if the port is gone, and nothing else is awaiting it.
+    const aborting = this.abortStream().catch((e) => {
+      console.warn("[WebSerial] Error aborting the stream during emergency stop:", e);
+    });
     this.isPaused = false;
     try {
       await this.writeRaw("!\x85\x18");
     } catch (e) {
       console.warn("[WebSerial] Error during emergency stop:", e);
     }
+    await aborting;
   }
 
   /** Jog cancel (0x85) — immediately halts active jogging. */
@@ -736,6 +831,10 @@ export class WebSerialEngine {
 
       return { ok: true };
     } catch (e: any) {
+      // The operator reset, stopped or disconnected. Send nothing more — least of
+      // all a move: this catch used to run seconds after a STOP; cancelling the
+      // waiting command now makes it run the instant the operator pressed it.
+      if (e instanceof CommandCancelledError) return { ok: false, error: e.message };
       // Retract attempt if error occurred
       try {
         await this.sendCommand(`G91 G0 Z${Math.abs(retract)} G90`);
@@ -873,6 +972,10 @@ export class WebSerialEngine {
         }
       } catch (err: any) {
         this.isStreaming = false;
+        // STOP cancels the line it interrupted: that is the abort, not a failure.
+        if (this.streamAbortRequested) {
+          return reportProgress(lineIndex, "aborted", "Job stopped by operator.");
+        }
         return reportProgress(lineIndex, "error", rawLine, err.message);
       }
 
@@ -890,7 +993,11 @@ export class WebSerialEngine {
     }
   }
 
-  /** Abort the running program stream and reset controller. */
+  /**
+   * Abort the running program stream and reset controller. The reset also cancels
+   * the line the stream is waiting on, which is what lets `streamProgram` return
+   * `aborted` at once instead of sitting out that line's timeout.
+   */
   public async abortStream(): Promise<void> {
     this.streamAbortRequested = true;
     this.isPaused = false;
