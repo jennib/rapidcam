@@ -19,58 +19,18 @@
  * Needs `npm run desktop:dev` running (dev-mode build, live MCP server on
  * 127.0.0.1) — a plain `npm run desktop` build has nothing listening. A pure
  * passthrough deliberately: it never lists a fixed tool set, so a tool added
- * to mcpLive.ts needs no change here.
+ * to mcpLive.ts needs no change here. The one thing it adds is a placeholder
+ * tool that says the app isn't running while that is true; the server itself
+ * is in `desktopBridgeServer.ts`, which a test can drive without this file's
+ * stdin handling.
  */
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { createDesktopBridge } from "./desktopBridgeServer";
 
 const LIVE_MCP_PORT = Number(process.env.RAPIDCAM_MCP_PORT) || 47823;
 const LIVE_URL = new URL(`http://127.0.0.1:${LIVE_MCP_PORT}/`);
 
-const NOT_RUNNING =
-  `RapidCAM's desktop app isn't reachable at ${LIVE_URL} — launch it with ` +
-  `\`npm run desktop:dev\` (not \`npm run desktop\`; the live MCP server only starts in a dev-mode build).`;
-
-/** A fresh client per call: the live server is stateful per-connection, but
- *  calls here are infrequent (interactive use), so there's nothing to gain
- *  from holding a connection open across them, and it sidesteps ever having
- *  to detect and recover a stale one. */
-async function withUpstream<T>(fn: (client: Client) => Promise<T>): Promise<T> {
-  const client = new Client({ name: "rapidcam-desktop-bridge", version: "1.0.0" });
-  await client.connect(new StreamableHTTPClientTransport(LIVE_URL));
-  try {
-    return await fn(client);
-  } finally {
-    await client.close();
-  }
-}
-
-const server = new Server(
-  { name: "rapidcam-desktop", version: "1.0.0" },
-  { capabilities: { tools: {} } },
-);
-
-server.setRequestHandler(ListToolsRequestSchema, async (req) => {
-  try {
-    return await withUpstream((client) => client.listTools(req.params));
-  } catch {
-    return { tools: [] };
-  }
-});
-
-server.setRequestHandler(CallToolRequestSchema, async (req) => {
-  try {
-    return await withUpstream((client) => client.callTool(req.params));
-  } catch (e) {
-    return {
-      content: [{ type: "text", text: `${NOT_RUNNING}\n\n(${(e as Error).message})` }],
-      isError: true,
-    };
-  }
-});
+const server = createDesktopBridge(LIVE_URL);
 
 async function main(): Promise<void> {
   const transport = new StdioServerTransport();

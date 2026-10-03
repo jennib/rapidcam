@@ -10,7 +10,7 @@ code.
 | `main.ts` | Main process: serves `dist/` at `app://rapidcam/`, file association, port picker, menu, window lockdown |
 | `preload.cts` | The whole bridge the page can see (`window.rcamDesktop`) — keep it small |
 | `mcpLive.ts` | Experimental: an MCP server an AI client can drive the live window through — see below |
-| `../mcp/desktop-bridge.ts` | Stdio<->HTTP proxy for `mcpLive.ts` — what Claude Desktop's config actually spawns |
+| `../mcp/desktop-bridge.ts` | Stdio<->HTTP proxy for `mcpLive.ts` — what Claude Desktop's config actually spawns (its logic is `../mcp/desktopBridgeServer.ts`) |
 | `../src/io/desktopBridge.ts` | The page's side: turns an OS-opened path into a handle `ProjectManager` can Save to |
 | `../electron-builder.config.mjs` | Main build: Windows + Linux (x64, arm64), macOS 13+ universal |
 | `../electron-builder.legacy-mac.config.mjs` | Legacy build: macOS 12 Monterey, pinned to Electron 43 |
@@ -122,14 +122,29 @@ screenshot the real canvas, propose a replacement — instead of the headless
   its own follow-up.
 - Listens on `127.0.0.1:47823` (override with `RAPIDCAM_MCP_PORT`), no auth —
   fine for a single-user dev machine, not something to carry forward if this
-  is ever built out past dev-only.
+  is ever built out past dev-only. A request is answered only when its `Host`
+  is `localhost`, `127.0.0.1` or `[::1]` (and its `Origin`, if a browser sent
+  one, is too): a web page open on the same machine can reach 127.0.0.1 through
+  DNS rebinding, and the MCP SDK offers that check only as Express middleware.
+  If the port is taken, the server logs that and stays off for the run instead
+  of crashing the app.
 - To use from Claude Desktop: `npm run desktop:dev` in one terminal, then add
   `mcp/desktop-bridge.ts` to `claude_desktop_config.json` (see that file's
   header comment for the exact JSON) — as its own command, not through `npx`
   (resolves `tsx` from Claude Desktop's own cwd, not this repo's
   `node_modules`, and silently falls back to auto-installing a fresh one).
+  While the app is not running the bridge lists one placeholder tool,
+  `rapidcam_not_running`, whose description says to launch `desktop:dev`;
+  calling it once the app is up announces the real tools.
 
-**Verified 2026-09-28**, called directly against the live HTTP endpoint
+**Tests.** `test/mcpLive.test.ts` runs the real HTTP server and an SDK client
+against a fake window (the page script is evaluated, not mocked): the tool list,
+that arguments reach the page as data, each tool's reply, the Host/Origin guard
+and the listen-error path. `test/mcpDesktopBridge.test.ts` covers the bridge.
+Neither drives a real page or a real MCP client, which is what the manual run
+below was for.
+
+**Verified 2026-09-28** by hand, called directly against the live HTTP endpoint
 (bypassing any MCP client): all eleven tools, including visually
 (`screenshot_canvas` after each mutating call) — `apply_edit`'s accept and
 decline paths, `post_gcode`'s empty-doc failure and real-G-code success
@@ -141,8 +156,7 @@ updating the same feature in place rather than duplicating it,
 shared history stack (including reporting "nothing to undo/redo" cleanly
 once exhausted), and unknown `generatorId`/`featureId`/entity errors all
 erroring cleanly. **Also verified end to end through a real Claude Desktop
-chat** — the earlier safety-classifier block on this new local server
-cleared on its own; a plain chat correctly reached for
+chat**: a plain chat correctly reached for
 `run_generator`/`screenshot_canvas`/etc. unprompted, driving the live app
 correctly.
 

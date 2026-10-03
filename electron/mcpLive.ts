@@ -17,15 +17,52 @@
  *
  * Bound to 127.0.0.1 with no auth of its own — acceptable for a single-user
  * dev machine, NOT something to carry forward if this ever stops being
- * dev-only.
+ * dev-only. What stands in for auth is {@link isLoopbackRequest}: a web page
+ * open in a browser on this machine can reach 127.0.0.1 too (DNS rebinding
+ * points the page's own hostname at it), so a request is answered only when it
+ * is addressed to a loopback name.
+ *
+ * The pieces `test/mcpLive.test.ts` drives are exported for it; nothing else
+ * should import this file (`main.ts` loads it with a dynamic `import()` so a
+ * packaged build never evaluates it).
  */
-import { createServer as createHttpServer, type IncomingMessage } from "node:http";
+import {
+  createServer as createHttpServer,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  type Server,
+} from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { BrowserWindow } from "electron";
 import { z } from "zod";
 
 export const LIVE_MCP_PORT = Number(process.env.RAPIDCAM_MCP_PORT) || 47823;
+
+/**
+ * The names a request to this server may be addressed to. Matched against the raw header
+ * rather than parsed with `new URL`, which strips a `user@` prefix and would let
+ * `evil.example@127.0.0.1` through as `127.0.0.1`.
+ */
+const LOOPBACK_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/i;
+const LOOPBACK_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/i;
+
+/**
+ * True when the request was addressed to a loopback name, and, if a browser sent an
+ * `Origin`, that names a loopback page too.
+ *
+ * DNS rebinding: a page at `evil.example` re-points that name at 127.0.0.1 and then calls
+ * this server as "same origin". The browser still sends `Host: evil.example`, which is what
+ * is checked. The MCP SDK ships this check only as Express middleware, and this is a bare
+ * `node:http` server. Non-browser clients (the stdio bridge, an SDK client) send no
+ * `Origin` at all, which passes.
+ */
+export function isLoopbackRequest(headers: IncomingHttpHeaders): boolean {
+  const host = headers.host;
+  if (typeof host !== "string" || !LOOPBACK_HOST.test(host)) return false;
+  const origin = headers.origin;
+  return origin === undefined || (typeof origin === "string" && LOOPBACK_ORIGIN.test(origin));
+}
 
 function text(s: string): { content: [{ type: "text"; text: string }] } {
   return { content: [{ type: "text", text: s }] };
@@ -50,7 +87,12 @@ function readJsonBody(req: IncomingMessage): Promise<unknown> {
   });
 }
 
-interface AgentImportResult {
+/**
+ * What `ProjectManager.importFromAgent` hands back, deliberately looser than its real
+ * `{ ok: true; name; warnings } | { ok: false; report }` — the real one must be ASSIGNABLE to
+ * this, which `test/mcpLive.test.ts` checks with `expectTypeOf`.
+ */
+export interface AgentImportResult {
   ok: boolean;
   name?: string;
   warnings?: number;
@@ -62,16 +104,22 @@ interface AgentImportResult {
  * importing `PostResult` from `src/cam/postPrograms.ts`. `desktop:build` runs
  * a real ahead-of-time `tsc` compile of this directory (`electron/tsconfig.json`,
  * `rootDir: "."`), unlike `mcp/server.ts`'s tsx-run scripts, so pulling in a
- * `src/` module here fails on `rootDir` before it even gets to running. Kept
- * in sync by hand with `mcp/formatPostResult.ts`'s formatting of the same
- * `PostResult` shape — the two can't share code, but they're both tiny.
+ * `src/` module here fails on `rootDir` before it even gets to running.
+ *
+ * Looser than `PostResult` on purpose (`lint` is just severity/code/message): the real type
+ * must be assignable to this one.
  */
-interface LivePostResult {
+export interface LivePostResult {
   programs: { name: string; gcode: string; lint: { severity: string; code: string; message: string }[] }[];
   warnings: string[];
 }
 
-function formatPost(post: LivePostResult): string {
+/**
+ * A second copy of `mcp/formatPostResult.ts`'s formatter, for the `rootDir` reason above — not
+ * a shared one. Nothing in the compiler ties the two together, so
+ * `test/mcpLive.test.ts` formats the same `PostResult` with both and fails if the text differs.
+ */
+export function formatPost(post: LivePostResult): string {
   const parts: string[] = [];
   for (const w of post.warnings) parts.push(`Warning · ${w}`);
   for (const p of post.programs) {
@@ -87,9 +135,10 @@ function formatPost(post: LivePostResult): string {
 /**
  * Structural mirrors of `ProjectManager`'s generator/feature methods' result
  * types (`src/io/projectManager.ts`), for the same `rootDir` reason as
- * {@link LivePostResult} above.
+ * {@link LivePostResult} above. `test/mcpLive.test.ts` pins each one to the real type with
+ * `expectTypeOf`, so `tsc` (part of `npm run validate`) fails when either side changes.
  */
-interface LiveParamSpec {
+export interface LiveParamSpec {
   name: string;
   value: number;
   def: number;
@@ -102,7 +151,7 @@ interface LiveParamSpec {
   choices?: { value: number; label: string }[];
 }
 
-interface LiveGeneratorSummary {
+export interface LiveGeneratorSummary {
   id: string;
   name: string;
   description: string;
@@ -110,7 +159,7 @@ interface LiveGeneratorSummary {
   params: LiveParamSpec[];
 }
 
-interface LiveFeatureSummary {
+export interface LiveFeatureSummary {
   id: string;
   generatorId: string;
   generatorName: string | null;
@@ -118,7 +167,7 @@ interface LiveFeatureSummary {
   entityCount: number;
 }
 
-type LiveGeneratorRunResult =
+export type LiveGeneratorRunResult =
   | {
       ok: true;
       featureId: string;
@@ -130,12 +179,12 @@ type LiveGeneratorRunResult =
     }
   | { ok: false; error: string };
 
-type LiveFeatureRegenResult =
+export type LiveFeatureRegenResult =
   | { ok: true; featureId: string; params: Record<string, number>; entityCount: number; unknownParams?: string[] }
   | { ok: false; error: string };
 
 /** Structural mirror of `LiveUndoRedoResult` (`src/io/projectManager.ts`). */
-interface LiveUndoRedoResult {
+export interface LiveUndoRedoResult {
   ok: boolean;
   entityCount: number;
 }
@@ -143,12 +192,11 @@ interface LiveUndoRedoResult {
 /**
  * Structural mirror of `ProjectManager.createEntity`'s result type
  * (`LiveCreateEntityResult` in `src/io/projectManager.ts`), for the same
- * `rootDir` reason as `LivePostResult` above. Keep `entitySpecSchema` below
- * hand-in-sync with `LiveEntitySpec` there too — no static check ties them
- * together.
+ * `rootDir` reason as `LivePostResult` above. `entitySpecSchema` below is the zod twin of
+ * `LiveEntitySpec` there; `test/mcpLive.test.ts` pins its output type to it.
  */
-type LiveVec2 = { x: number; y: number };
-type LiveCreateEntityResult =
+export type LiveVec2 = { x: number; y: number };
+export type LiveCreateEntityResult =
   | {
       ok: true;
       entityId: string;
@@ -158,7 +206,7 @@ type LiveCreateEntityResult =
   | { ok: false; error: string };
 
 const vec2Schema = z.object({ x: z.number(), y: z.number() });
-const entitySpecSchema = z.discriminatedUnion("type", [
+export const entitySpecSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("line"),
     a: vec2Schema.describe("Start point (mm)."),
@@ -459,9 +507,23 @@ function buildServer(getWindow: () => BrowserWindow | null): McpServer {
   return server;
 }
 
-/** Starts the live MCP server; returns a function that shuts it down. */
-export function startLiveMcpServer(getWindow: () => BrowserWindow | null): () => Promise<void> {
-  const httpServer = createHttpServer((req, res) => {
+/**
+ * The HTTP server, not yet listening — split from {@link startLiveMcpServer} so a test can
+ * bind it to an ephemeral port instead of competing for 47823.
+ */
+export function createLiveMcpHttpServer(getWindow: () => BrowserWindow | null): Server {
+  return createHttpServer((req, res) => {
+    // Before any MCP machinery is built: a refused request must not reach a tool.
+    if (!isLoopbackRequest(req.headers)) {
+      console.warn(
+        `[rcam-mcp-live] refused a request addressed to Host ${JSON.stringify(String(req.headers.host ?? "(none)").slice(0, 100))}` +
+          (req.headers.origin ? ` from Origin ${JSON.stringify(String(req.headers.origin).slice(0, 100))}` : ""),
+      );
+      res
+        .writeHead(403, { "Content-Type": "text/plain" })
+        .end("Forbidden: this server only answers requests addressed to localhost.");
+      return;
+    }
     void (async () => {
       // A fresh server + stateless transport per request — see the comment
       // on `buildServer` for why sharing one across requests breaks.
@@ -481,9 +543,33 @@ export function startLiveMcpServer(getWindow: () => BrowserWindow | null): () =>
       }
     })();
   });
-  httpServer.listen(LIVE_MCP_PORT, "127.0.0.1", () => {
+}
+
+/**
+ * Starts the live MCP server; returns a function that shuts it down.
+ *
+ * It is optional tooling, so failing to start must not take the app with it. An `error` event
+ * with no listener is an uncaught exception in Electron's main process — a crash dialog on
+ * `npm run desktop:dev` when the port is already taken by a second dev instance, a stale
+ * process or another app — so it is logged here and the window carries on without it.
+ */
+export function startLiveMcpServer(
+  getWindow: () => BrowserWindow | null,
+  port: number = LIVE_MCP_PORT,
+): () => Promise<void> {
+  const httpServer = createLiveMcpHttpServer(getWindow);
+  let listening = false;
+  httpServer.on("error", (e: NodeJS.ErrnoException) => {
+    console.error(
+      !listening && e.code === "EADDRINUSE"
+        ? `[rcam-mcp-live] port ${port} is already in use (another desktop:dev running?), so the live MCP server is OFF for this run. Set RAPIDCAM_MCP_PORT to use another port.`
+        : `[rcam-mcp-live] ${listening ? "server error" : "could not start"}: ${e.message}`,
+    );
+  });
+  httpServer.listen(port, "127.0.0.1", () => {
+    listening = true;
     console.log(
-      `[rcam-mcp-live] listening on http://127.0.0.1:${LIVE_MCP_PORT}/ — register mcp/desktop-bridge.ts as an MCP server in Claude Desktop to reach it`,
+      `[rcam-mcp-live] listening on http://127.0.0.1:${port}/ — register mcp/desktop-bridge.ts as an MCP server in Claude Desktop to reach it`,
     );
   });
 
