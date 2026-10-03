@@ -11,6 +11,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **STOP in the machine controller now ends the job at once.** The machine always
+  stopped, but the app kept treating the job as running for up to 30 seconds and
+  then reported a "timed out" error. Worse, the commands sent next (Unlock, a jog)
+  could be answered with the wrong reply, so the last one looked as if it had
+  failed. A job stopped from the controller now ends immediately and the replies
+  that follow stay with the right commands. A command cut short by STOP (such as a
+  touch-plate probe) sends nothing afterwards, and a jog that fails is reported
+  instead of being dropped silently.
+- **Shift-click on a group in the design tree.** With nothing selected it selected
+  only the group's last member. It now selects the whole group, and keeps the whole
+  group when the range starts or ends inside it, including when you extend a
+  selection up or down from a group you just clicked.
+
 ---
 
 ## [2.2.0] — 2026-09-30
