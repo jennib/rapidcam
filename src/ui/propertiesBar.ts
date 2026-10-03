@@ -2354,13 +2354,13 @@ export class PropertiesBar {
    */
   private buildMixedSelectionSection(groupCount: number): HTMLElement {
     const sec = this.createSection(tPlural("properties.selectionTitle", this.doc.selected.length));
-    const row = document.createElement("div");
-    row.className = "props-row";
-    const note = document.createElement("span");
+    // A block `div`, not a `span` in a `.props-row`: `.props-row span` is `flex-shrink: 0` (so
+    // labels are never squeezed), which kept this sentence on ONE line and ran it off the
+    // panel's edge. happy-dom has no layout, so only a real browser showed it.
+    const note = document.createElement("div");
     note.style.cssText = "color:var(--text-dim,#8b909c);font-size:11px;line-height:1.4;";
     note.textContent = tPlural("properties.mixedSelection", groupCount);
-    row.appendChild(note);
-    sec.appendChild(row);
+    sec.appendChild(note);
     this.content.appendChild(sec);
     return sec;
   }
