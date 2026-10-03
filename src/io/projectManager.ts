@@ -34,6 +34,7 @@ import {
 import { type Bounds, type Entity, PolylineEntity, RasterImageEntity, TextEntity } from "../model/entities";
 import { History } from "../model/history";
 import { uniqueId } from "../model/ids";
+import { gcodeOptionsFromPrefs } from "../ui/camBar/gcodeOptions";
 import { copyToClipboard } from "../ui/clipboard";
 import { showError } from "../ui/errorNotice";
 import { localizedOpenFileText } from "../ui/fileText";
@@ -48,6 +49,7 @@ import { confirmDialog, promptDialog } from "../ui/modal";
 import { openNewProjectDialog } from "../ui/newProjectDialog";
 import { openSTLImportDialog } from "../ui/stlImportDialog";
 import { toast } from "../ui/toast";
+import { closeWelcomeScreen } from "../ui/welcomeScreen";
 import { clearDraft as dropDraft, getDraftMeta, loadDraftData, saveDraft } from "./draftStore";
 import { exportDxf } from "./dxfExport";
 import { importDxf } from "./dxfImport";
@@ -231,6 +233,15 @@ export class ProjectManager {
   pushHistory = (snap?: DocSnapshot): void => {
     this.history.push(snap ?? this.doc.snapshot());
   };
+
+  /**
+   * A live-tool edit failed part-way. If it still changed the document, that change must be
+   * undoable; if it changed nothing, leave history alone — a push clears the redo stack, so
+   * recording an edit that did not happen would throw away what the user could redo.
+   */
+  private keepUndoIfChanged(before: DocSnapshot): void {
+    if (JSON.stringify(this.doc.snapshot()) !== JSON.stringify(before)) this.pushHistory(before);
+  }
 
   undoRedo(dir: "undo" | "redo"): void {
     const snap =
@@ -545,10 +556,7 @@ export class ProjectManager {
    * processor, custom start/end). Throws when there are no CAM operations.
    */
   async postCurrentFile(): Promise<PostResult> {
-    const [{ postPrograms }, { gcodeOptionsFromPrefs }] = await Promise.all([
-      import("../cam/postPrograms"),
-      import("../ui/camBar/camExportService"),
-    ]);
+    const { postPrograms } = await import("../cam/postPrograms");
     return postPrograms(this.doc, this.currentFileName, gcodeOptionsFromPrefs(this.doc));
   }
 
@@ -628,15 +636,8 @@ export class ProjectManager {
   async importFromAgent(
     text: string,
   ): Promise<{ ok: true; name: string; warnings: number } | { ok: false; report: string }> {
-    const [
-      { checkRcamText, buildErrorReport, extractJson },
-      { loadSchemaValidator },
-      { closeWelcomeScreen },
-    ] = await Promise.all([
-      import("./aiCheck"),
-      import("../ui/aiAssistantDialog"),
-      import("../ui/welcomeScreen"),
-    ]);
+    const [{ checkRcamText, buildErrorReport, extractJson }, { loadSchemaValidator }] =
+      await Promise.all([import("./aiCheck"), import("../ui/aiAssistantDialog")]);
     const validator = await loadSchemaValidator();
     const result = checkRcamText(extractJson(text), validator ?? undefined);
     if (!result.ok || !result.file) return { ok: false, report: buildErrorReport(result) };
@@ -709,21 +710,23 @@ export class ProjectManager {
     params: Record<string, number>,
     createOps = false,
   ): Promise<LiveGeneratorRunResult> {
-    const [{ GENERATORS, runGenerator: buildAndCommit }, { closeWelcomeScreen }] = await Promise.all([
-      import("../generators/index"),
-      import("../ui/welcomeScreen"),
-    ]);
+    const { GENERATORS, runGenerator: buildAndCommit } = await import("../generators/index");
     const gen = GENERATORS[generatorId];
     if (!gen) {
       return { ok: false, error: `unknown generatorId "${generatorId}" — call list_generators for valid ids` };
     }
-    this.pushHistory();
+    // The undo entry is captured BEFORE the edit but committed only once the edit has worked:
+    // pushing it first made a failed call leave a no-op undo step and, because a push clears the
+    // redo stack, throw away whatever the user had to redo.
+    const before = this.doc.snapshot();
     let result: Awaited<ReturnType<typeof buildAndCommit>>;
     try {
       result = buildAndCommit(this.doc, gen, params, { createOps });
     } catch (e) {
+      this.keepUndoIfChanged(before);
       return { ok: false, error: `generator "${generatorId}" failed to build: ${(e as Error).message}` };
     }
+    this.pushHistory(before);
     this.cb.onSolve();
     // Same reasoning as importFromAgent: an agent's first call against a
     // freshly-launched window can land before any click dismissed the start
@@ -758,23 +761,23 @@ export class ProjectManager {
     if (!feature) {
       return { ok: false, error: `unknown featureId "${featureId}" — call list_features for valid ids` };
     }
-    const [{ regenerateFeature: regen }, { closeWelcomeScreen }] = await Promise.all([
-      import("../generators/index"),
-      import("../ui/welcomeScreen"),
-    ]);
-    this.pushHistory();
+    const { regenerateFeature: regen } = await import("../generators/index");
+    const before = this.doc.snapshot(); // committed only on success: see runGenerator
     let result: ReturnType<typeof regen>;
     try {
       result = regen(this.doc, featureId, params);
     } catch (e) {
+      this.keepUndoIfChanged(before);
       return { ok: false, error: `feature "${featureId}" failed to regenerate: ${(e as Error).message}` };
     }
     if (!result) {
+      this.keepUndoIfChanged(before);
       return {
         ok: false,
         error: `feature "${featureId}" could not be regenerated (its generator or group is missing)`,
       };
     }
+    this.pushHistory(before);
     this.cb.onSolve();
     closeWelcomeScreen();
     const group = this.doc.groups.find((g) => g.id === result!.feature.groupId);
@@ -799,12 +802,13 @@ export class ProjectManager {
    * live cursor here).
    */
   async createEntity(spec: LiveEntitySpec): Promise<LiveCreateEntityResult> {
-    const { closeWelcomeScreen } = await import("../ui/welcomeScreen");
     const snap = { id: uniqueId("ent"), selected: false, isConstruction: false, ...spec } as EntitySnapshot;
-    this.pushHistory();
     const entity: Entity | undefined = entityFromSnapshot(snap);
     if (!entity) return { ok: false, error: `entity type "${spec.type}" could not be built` };
+    // Nothing has changed yet, so a failure above leaves history (and its redo stack) alone.
+    const before = this.doc.snapshot();
     this.doc.addSelected(entity);
+    this.pushHistory(before);
     this.cb.onSolve();
     closeWelcomeScreen();
     return { ok: true, entityId: entity.id, type: spec.type, bounds: entity.bounds() };
