@@ -140,7 +140,10 @@ describe("WebSerial Command Formatters", () => {
     expect(isCommandResponse("error 2")).toBe(true);
     expect(isCommandResponse("ALARM:1")).toBe(true);
     expect(isCommandResponse("Alarm: 2")).toBe(true);
-    expect(isCommandResponse("[MSG:ERR: soft limit]")).toBe(true);
+    // FluidNC prints `[MSG:ERR: ...]` BESIDE the `error:N` that is the reply, and unprompted, so it
+    // must not answer a command: see isCommandResponse and the "explanation, not a reply" tests in
+    // webserialEngine.test.ts. It is still recognised as an error LINE below.
+    expect(isCommandResponse("[MSG:ERR: soft limit]")).toBe(false);
     expect(isCommandResponse("echo:Unknown command: G21")).toBe(true);
     expect(isCommandResponse("<Idle|MPos:0,0,0>")).toBe(false);
 

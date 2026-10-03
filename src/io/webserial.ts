@@ -262,6 +262,16 @@ export function stripGcodeLine(raw: string): string {
 /**
  * Checks if an incoming serial line represents a command completion or error response
  * from GRBL, FluidNC, Marlin, or compatible controllers.
+ *
+ * `[MSG:ERR: ...]` is deliberately NOT a reply. FluidNC prints it as an EXPLANATION beside the
+ * `error:N` that is the actual reply (its own issue tracker shows `error:2` then
+ * `[MSG:ERR: Bad GCode number format]`, and `error:177` then `[MSG:ERR: Flow Control Not
+ * Executing Macro]`, so both orders occur), and it prints them unprompted too (configuration
+ * warnings, storage and network problems). Counted as a reply, one pops the waiter of whatever
+ * command happens to be pending, and from then on every reply lands one waiter early and the
+ * stream runs a line ahead of the controller. Left out, a controller that answered a failure
+ * with ONLY a message would hit the command timeout, which is loud where the desync is silent.
+ * The line is still logged.
  */
 export function isCommandResponse(line: string): boolean {
   const trimmed = line.trim();
@@ -274,7 +284,6 @@ export function isCommandResponse(line: string): boolean {
     lower.startsWith("error ") ||
     lower.startsWith("alarm:") ||
     lower.startsWith("alarm ") ||
-    lower.startsWith("[msg:err") ||
     lower.startsWith("echo:unknown command")
   );
 }

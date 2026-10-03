@@ -681,3 +681,67 @@ describe("status polling", () => {
     }
   });
 });
+
+describe("a [MSG:ERR line is an explanation, not a reply", () => {
+  // FluidNC prints `[MSG:ERR: ...]` beside the `error:N` that is the actual reply (its issue
+  // tracker shows `error:2` then `[MSG:ERR: Bad GCode number format]`, and the reverse order), and
+  // prints them unprompted: configuration warnings, storage and network problems. Counted as a
+  // reply, one pops the waiter of whichever command is pending, and from then on the stream runs a
+  // line ahead of the controller and every error lands on the wrong line.
+
+  it("an unprompted [MSG:ERR line does not answer the command that is waiting", async () => {
+    const { engine, port } = await connected();
+    const first = engine.sendCommand("G21");
+    await vi.waitFor(() => expect(port.wire).toContain("G21"));
+
+    port.push("[MSG:ERR: Ignored key durection]\r\n"); // a configuration warning: nobody's reply
+
+    // The old code resolved the command right here, with the warning as its "reply".
+    expect(await settle(first, 150)).toEqual({ state: "pending" });
+    port.push("ok\r\n");
+    expect(await settle(first)).toEqual({ state: "resolved", value: "ok" });
+  });
+
+  it("a stream is not pushed a line ahead of the controller by one", async () => {
+    const { engine, port } = await connected();
+    port.onWrite = (chunk) => {
+      if (!chunk.startsWith("G21")) return; // G90 and G0 X1 are never answered: the controller is busy
+      port.push("[MSG:ERR: Ignored key durection]\r\n"); // a warning in the middle of G21...
+      setTimeout(() => port.push("ok\r\n"), 40); // ...and G21's own reply, a moment later
+    };
+
+    const job = engine.streamProgram("G21\nG90\nG0 X1\n");
+    await vi.waitFor(() => expect(port.wire).toContain("G90")); // sent once G21 was really answered
+    await sleep(200); // every chance for the engine to run ahead
+
+    // G90 has had no reply, so the engine must still be waiting on it. With the warning counted as
+    // a reply, G21's real ok answered G90 early and G0 X1 had already gone out.
+    expect(port.wire).not.toContain("G0 X1");
+
+    await engine.abortStream();
+    await settle(job);
+  });
+
+  // Both orders occur in FluidNC's own logs. Only the message-first one tells old code from new (the
+  // old code took the message as the reply); the error-first one is the control that the ordinary
+  // case, and the logging, are unchanged.
+  it.each([
+    ["error first", "error:2\r\n[MSG:ERR: Bad GCode number format]\r\n"],
+    ["message first", "[MSG:ERR: Bad GCode number format]\r\nerror:2\r\n"],
+  ])("the explanation beside an error:N is logged, and the error:N alone answers the line (%s)", async (_order, reply) => {
+    const { engine, port } = await connected();
+    const logged: string[] = [];
+    engine.onLog((line) => logged.push(line));
+    port.onWrite = (chunk) => {
+      if (chunk.startsWith("G21")) port.push(reply);
+    };
+
+    const out = await settle(engine.streamProgram("G21\nG90\n"));
+
+    const progress = (out as { value: StreamProgress }).value;
+    expect(progress.status).toBe("error");
+    expect(progress.error).toBe("Controller error:2"); // the error:N, not the explanation
+    expect(port.wire).not.toContain("G90"); // it stopped on the first line, as for any error
+    expect(logged).toContain("[MSG:ERR: Bad GCode number format]"); // still shown to the operator
+  });
+});

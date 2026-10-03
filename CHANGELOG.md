@@ -17,6 +17,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   page still declared itself English to the browser, so screen readers, spellcheck and
   hyphenation treated the text as English. It now follows the language menu, and your
   system language when the setting is Auto.
+- **FluidNC error messages no longer knock a job out of step.** FluidNC prints
+  `[MSG:ERR: ...]` next to a real error and, at times, on its own (a configuration
+  warning, for example). The app counted that line as the controller's answer to the line
+  it had just sent, so after one such message every later answer was matched with the wrong
+  line, and the job ran a line ahead of the machine. Only `ok`, `error:` and `ALARM:`
+  answer a line now; the message still appears in the console.
 
 ---
 
