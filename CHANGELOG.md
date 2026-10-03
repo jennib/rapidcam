@@ -11,8 +11,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [2.2.0] — 2026-10-03
+
+### Added
+
+- **Multi-select in design tree.** Support Shift-click range selection and Ctrl/Cmd-click
+  multi-selection across tree nodes. A range follows the order the tree shows and leaves
+  out hidden objects (the two ends you click stay selected, hidden or not), so it does not
+  quietly pick up geometry you cannot see. Shift-click on a group's label selects the whole
+  group, and keeps the whole group when the range starts or ends inside it.
+
 ### Fixed
 
+- **Synchronize project title when saving to rcamhub.** Ensure the serialized `.rcam` payload embeds the chosen design title as `name`, and update the active project title for unsaved projects upon successful cloud save.
 - **STOP in the machine controller now ends the job at once.** The machine always
   stopped, but the app kept treating the job as running for up to 30 seconds and
   then reported a "timed out" error. Worse, the commands sent next (Unlock, a jog)
@@ -21,10 +34,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   that follow stay with the right commands. A command cut short by STOP (such as a
   touch-plate probe) sends nothing afterwards, and a jog that fails is reported
   instead of being dropped silently.
-- **Shift-click on a group in the design tree.** With nothing selected it selected
-  only the group's last member. It now selects the whole group, and keeps the whole
-  group when the range starts or ends inside it, including when you extend a
-  selection up or down from a group you just clicked.
 - **A job that stops on an error now holds the machine.** When a job stopped on an
   error or a timeout, the app stopped sending lines but the controller carried on
   with the moves it had already queued (about 16 in a stock GRBL), spindle running,
@@ -51,11 +60,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   French and Chinese (the French link read "ou l'RapidCAM desktop app."). A browser
   with no Web Serial now gets the "unsupported" message and a disabled Connect
   button, not an "experimental" notice above a button that fails.
-- **A Shift range in the design tree leaves out hidden objects.** It used to select
-  everything between the two ends, hidden objects included, and Delete or a
-  transform would then act on geometry you cannot see. It now selects what you can
-  see between the two ends; the two ends themselves stay selected, hidden or not.
-  The range also follows exactly the order the tree shows.
 - **Selecting parts of several groups no longer shows one group's panel.** A
   selection that took one member of a group and all of another, or a group's member
   together with loose shapes, showed the panel for just the first group, with
@@ -66,18 +70,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `npm run desktop:dev` starts no longer crashes the app when its port is taken,
   answers only requests addressed to localhost, and no longer clears redo when a
   tool call fails. The installer no longer carries the server's file.
-
----
-
-## [2.2.0] — 2026-09-30
-
-### Added
-
-- **Multi-select in design tree.** Support Shift-click range selection and Ctrl/Cmd-click multi-selection across tree nodes.
-
-### Fixed
-
-- **Synchronize project title when saving to rcamhub.** Ensure the serialized `.rcam` payload embeds the chosen design title as `name`, and update the active project title for unsaved projects upon successful cloud save.
 
 ---
 
