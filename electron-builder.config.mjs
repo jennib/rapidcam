@@ -27,7 +27,21 @@ export const base = {
   directories: { output: "release", buildResources: "build" },
   // The web build is self-contained (Vite bundles every dependency), so the
   // package needs only it and the shell — not node_modules.
-  files: ["dist/**", "!dist/**/*.map", "dist-electron/**", "package.json", "!node_modules/**"],
+  //
+  // `mcpLive.js` is the dev-only live MCP server: an unauthenticated 127.0.0.1 listener that
+  // `main.ts` loads only when `!app.isPackaged`, and which needs packages from node_modules
+  // that are not shipped. Leaving it out means a future change that loosens that condition
+  // fails on a missing file, instead of quietly starting a server in a shipped build.
+  // `test/desktopShellImports.test.ts` holds the rest of the line: nothing the shell loads
+  // statically may need a package, or a file left out here.
+  files: [
+    "dist/**",
+    "!dist/**/*.map",
+    "dist-electron/**",
+    "!dist-electron/mcpLive.js",
+    "package.json",
+    "!node_modules/**",
+  ],
   // Nothing from node_modules is packaged, so nothing native needs rebuilding.
   npmRebuild: false,
   asar: true,

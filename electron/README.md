@@ -36,8 +36,14 @@ and Linux machines and attaches them to a **draft** release:
 1. Bump `version` in `package.json` and commit it on `main` (the workflow
    refuses a tag that disagrees, since the file names come from that version).
 2. `git tag v1.13.0 && git push origin v1.13.0`.
-3. When the run finishes, open the draft under **Releases**, check the files,
-   and press **Publish**.
+3. When the run finishes, launch a packaged build once: the Windows installer
+   from the draft, or `npm run desktop:dist` and `release/win-unpacked/RapidCAM.exe`.
+   `npm run desktop` and the unit tests run with `node_modules` present, so
+   neither can see a packaged app that needs something the installer does not
+   ship. 2.1.1 would have died at launch that way and was caught only because it
+   was still a draft. `test/desktopShellImports.test.ts` catches the cause for the
+   shell's own imports; a launch is the only check of the whole package.
+4. Open the draft under **Releases**, check the files, and press **Publish**.
 
 It runs **only** on a tag or by hand (Actions → Release → Run workflow, which
 keeps the installers as run artifacts instead of making a release). Never on a
@@ -79,7 +85,10 @@ screenshot the real canvas, propose a replacement — instead of the headless
 - Starts only when `!app.isPackaged` (never in a shipped installer), and only
   does anything useful in a dev-mode build: `npm run desktop:dev`, not the
   normal `npm run desktop`. `window.__app` is stripped from production
-  bundles, and every tool goes through it.
+  bundles, and every tool goes through it. `dist-electron/mcpLive.js` is also
+  left out of the installer (`files` in `electron-builder.config.mjs`), so
+  loosening that condition would fail on a missing file instead of quietly
+  starting an unauthenticated server.
 - Tools, whole-document group: `get_open_document` (read-only),
   `screenshot_canvas` (read-only), `apply_edit` (routes through
   `ProjectManager.importFromAgent`, which runs the same check pipeline and
@@ -182,6 +191,16 @@ Driven for real on Windows 11 (x64), 2026-09-24:
   and `/api/me` answers with it. Signed out, it makes no hub request at all.
   The origin is `app://rapidcam`, which the hub's CORS allow-list names exactly
   — it was `app://rcam` for one build, and the hub refused it.
+
+Driven for real on Windows 11 (x64), 2026-10-03, an unpacked build of the tree
+that left `mcpLive.js` out of the package (Electron 44.4.5 from the local cache,
+not the 44.5.1 in `package.json`, to avoid a download):
+- `app.asar` holds `dist-electron/main.js` and `preload.cjs` and no `mcpLive.js`
+  and no `node_modules`; the same packaging with the exclusion removed does hold
+  `mcpLive.js`, so the exclusion is what removes it
+- launched with its own user-data folder, it loaded `app://rapidcam/index.html`
+  with the editor canvas and `window.rcamDesktop`, had no `window.__app`, and
+  nothing listened on 47823
 
 **Not verified or not done yet:**
 - **macOS and Linux builds:** never run. The Mac Edit menu in particular
