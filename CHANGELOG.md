@@ -36,6 +36,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   inlay's plug, to rotary jobs or to lasers. The check is still tip-only, so a wide collet
   or a clamp taller than the tool's stickout can still touch.
 
+### Changed
+
+- **A 3-D relief's time on its toolpath card now says it is a rough figure.** The time
+  shown is the length of the scan divided by the feed rate, worked out without looking at
+  the image. It leaves out the plunge and lift every time the scan breaks, so a relief with
+  steep walls can take about twice as long as the card says (the medallion example shows
+  about 42 minutes and its program takes about 84), and one with large blank areas can take
+  far less. The tooltip on those cards now says so, and the export preview still shows the
+  exact time. These cards also do not use the machine speeds from Machine Settings.
+
 ### Fixed
 
 - **Over several clamps, the error now quotes the tallest.** When one move crossed more

@@ -122,15 +122,22 @@ export class OpEstimateManager {
   }
 
   /**
-   * Which tooltip a card's time should carry: the one that says it uses the
-   * machine's speeds, or the one that says it assumes full speed throughout. The
-   * number and its caveat have to come from the same place, or the card quotes a
-   * model it isn't using.
+   * Which tooltip a card's time should carry. The number and its caveat have to come
+   * from the same place, or the card quotes a model it isn't using:
+   *
+   *  - a mill RELIEF: raster length ÷ feed, never reading the image, so it can be off
+   *    by a factor of two either way (test/reliefEstimateVsProgram.test.ts measures
+   *    how) and it knows nothing of the machine's speeds. It says so, and this wins
+   *    over the machine-speed wording: such a card must not claim it uses speeds it
+   *    never read. Asked of the analytic estimator itself, not restated here, so a
+   *    relief that stops being analytic stops being captioned as one.
+   *  - anything else with the machine's speeds saved: it uses them.
+   *  - otherwise: it assumes full speed throughout.
    */
-  public estimateTipKey(op: CAMOperation): "opItem.estimateTip" | "opItem.estimateTipMotion" {
-    // A relief's time is analytic raster length ÷ feed and does not know about the
-    // machine's speeds (see estimateOpSeconds), so its card must not claim it does.
-    if (reliefEstimateSeconds(op, this.doc) !== null) return "opItem.estimateTip";
+  public estimateTipKey(
+    op: CAMOperation,
+  ): "opItem.estimateTip" | "opItem.estimateTipMotion" | "opItem.estimateTipRelief" {
+    if (reliefEstimateSeconds(op, this.doc) !== null) return "opItem.estimateTipRelief";
     return this.getGcodeOpts().motion ? "opItem.estimateTipMotion" : "opItem.estimateTip";
   }
 
