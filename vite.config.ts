@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 // vitest's defineConfig is vite's plus the `test` block below; vite itself reads
 // the result unchanged and ignores that key.
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import pkg from "./package.json" with { type: "json" };
 import { assembleLlmsFull } from "./scripts/llmsFull.ts";
 
@@ -181,6 +181,33 @@ export default defineConfig({
      * 4 keeps the wall-clock near the uncapped run; fully serial costs ~6min.
      */
     maxWorkers: 4,
+    /**
+     * Keep vitest out of `.claude/`. The Claude desktop app creates its
+     * worktrees INSIDE the repo, at `.claude/worktrees/<name>/`, and each one
+     * holds a full checkout — its own `test/`. Vitest's default `exclude` only
+     * skips `node_modules` and `.git`, so it descended into them: measured
+     * 2026-10-04, 477 test files became 954 and a ~196s run became ~343s.
+     *
+     * Slower is the lesser harm. A test copy in a worktree reads the REPO
+     * ROOT's files through cwd-relative paths while importing its OWN modules,
+     * so it fails for a reason that has nothing to do with the change under
+     * test: `test/lintI18n.test.ts` read `src/cam/lint.ts` from the main tree,
+     * found a lint key that exists only there, then looked it up in the
+     * worktree's locale dictionaries, which lack it. The main tree's own copy of
+     * that test passed.
+     *
+     * Root-relative, naming the one directory the app uses. Checked from INSIDE
+     * a worktree too (where `.claude` is an ancestor of the root, which is where
+     * an exclude like this could plausibly swallow everything): that tree's own
+     * test files are all still found, and a copy nested under its `.claude/` is
+     * not. An any-depth `**` + `/.claude/**` behaved the same there, so nothing
+     * rides on the choice; this one is simply the narrower.
+     *
+     * biome, tsc and playwright already skip it (biome via .gitignore's
+     * `.claude/*`, tsc and playwright through explicit include / testDir);
+     * test/vitestExcludesWorktrees.test.ts holds this line.
+     */
+    exclude: [...configDefaults.exclude, ".claude/**"],
     /**
      * Two ways of making this suite faster have been measured here. Neither is
      * in force; both are written down so the next person does not re-run the
