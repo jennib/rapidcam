@@ -12,6 +12,16 @@
 
 import { lexWords } from "./gcodeWords";
 
+/**
+ * 10µm — comfortably above the generator's 3-decimal rounding, well below any
+ * real hazard. Exported: {@link ../ui/camBar/dialog/sections/cutSection}'s
+ * "pocket floor" affordance runs the same "is there really a floor here" test
+ * `lint.ts`'s `checkAirCut` does, and needs the same tolerance for the same
+ * reason — the rasterized height field's untouched-stock sentinel round-trips
+ * through a `Float32Array`, so it does not always subtract back to an exact 0.
+ */
+export const EPS = 0.01;
+
 export interface Move {
   line: number; // 1-based source line
   motion: 0 | 1 | 2 | 3; // G0 rapid / G1 feed / G2 CW arc / G3 CCW arc

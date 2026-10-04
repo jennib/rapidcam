@@ -66,7 +66,7 @@ export function postPrograms(
     programs.push({
       name: `${baseName}-rotary.nc`,
       gcode: program,
-      lint: lintGCode(program, buildLintContext(doc, { bed: opts.bed })),
+      lint: lintGCode(program, buildLintContext(doc, { bed: opts.bed, clampCeiling: opts.clampCeiling })),
     });
   } else if (hasBottom) {
     const flip = doc.flip!;
@@ -79,6 +79,7 @@ export function postPrograms(
         sideA,
         buildLintContext(doc, {
           bed: opts.bed,
+          clampCeiling: opts.clampCeiling,
           ...(hasPins ? { extraDepthBelowBottom: flip.pinDepth } : {}),
         }),
       ),
@@ -87,7 +88,7 @@ export function postPrograms(
       programs.push({
         name: `${baseName}-sideB.nc`,
         gcode: sideB,
-        lint: lintGCode(sideB, buildLintContext(doc, { bed: opts.bed })),
+        lint: lintGCode(sideB, buildLintContext(doc, { bed: opts.bed, clampCeiling: opts.clampCeiling })),
       });
     }
   } else if (hasInlay) {
@@ -95,19 +96,19 @@ export function postPrograms(
     programs.push({
       name: `${baseName}-female.nc`,
       gcode: female,
-      lint: lintGCode(female, buildLintContext(doc, { bed: opts.bed })),
+      lint: lintGCode(female, buildLintContext(doc, { bed: opts.bed, clampCeiling: opts.clampCeiling })),
     });
     programs.push({
       name: `${baseName}-male.nc`,
       gcode: male,
-      lint: lintGCode(male, buildLintContext(doc, { bed: opts.bed })),
+      lint: lintGCode(male, buildLintContext(doc, { bed: opts.bed, clampCeiling: opts.clampCeiling })),
     });
   } else {
     const gcode = generateGCode(doc.operations, doc, opts);
     programs.push({
       name: `${baseName}.nc`,
       gcode,
-      lint: lintGCode(gcode, buildLintContext(doc, { bed: opts.bed })),
+      lint: lintGCode(gcode, buildLintContext(doc, { bed: opts.bed, clampCeiling: opts.clampCeiling })),
     });
   }
 

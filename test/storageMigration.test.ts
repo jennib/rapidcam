@@ -71,6 +71,9 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // Machine speeds for the run-time estimate (core/prefs.ts getMotion). New
   // with the estimate learning how the machine moves; nothing stored them before.
   "machineMotion",
+  // Highest safe retract for the clamp-clearance lift (core/prefs.ts getClampCeiling).
+  // New with that feature; nothing stored it before.
+  "machineClampCeiling",
 ]);
 
 describe("the migration table covers the registry", () => {

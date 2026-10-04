@@ -16,6 +16,9 @@ import {
 import { addCornerReliefs } from "./dogbone";
 import { grooveOverlapRatio, grooveWidth, OVERLAP_WARN_RATIO, reliefSpacing } from "./halftone";
 import { machinableEntityMap } from "./machinable";
+import { type ClampLift, inflateFixtures, planClampLift } from "./fixtureLift";
+import { emittedFixtures } from "./fixtures";
+import { parseMoves } from "./moveStream";
 import { leadInGeo, offsetPolygon, signedArea, startAtLongestEdgeMid } from "./offset";
 import { levelDepthEps, makeRasterXf, rasterField, xfPoint } from "./rasterEngrave";
 import { STEEP_PASS_LABEL } from "./camTerms";
@@ -2542,6 +2545,20 @@ export interface GCodeOptions {
    * different machine, so the laser generator never reads it.
    */
   motion?: MachineMotion | null;
+  /**
+   * The highest retract (mm above the stock top) the owner allows a toolpath to be
+   * raised to so its rapids clear a clamp, or null/absent when they have not said —
+   * which is the default and means OFF: a rapid that crosses a clamp stays exactly
+   * as generated, and the pre-flight linter reports it as an error.
+   *
+   * It is a CEILING, not a target. A toolpath is raised only as far as the clamp
+   * requires (its top plus a small margin) and only if that fits under this number;
+   * we do not know the machine's Z travel or the tool's length, so we never guess.
+   * No cutting move is rewritten, and clamps of unknown height, rotary and mirrored
+   * programs are left alone. (A toolpath that plunges at feed rate from its retract,
+   * like a drill, starts that plunge higher and so takes longer.) See cam/fixtureLift.ts.
+   */
+  clampCeiling?: number | null;
 }
 
 /**
@@ -2627,6 +2644,79 @@ function customLines(block: string | undefined): string[] {
   return block.replace(/\s+$/, "").split(/\r?\n/);
 }
 
+/**
+ * A program as built, before the finishing touches (the run-time estimate line and
+ * the ASCII pass) — kept as lines so the clamp-clearance lift can read it, decide
+ * whether any toolpath's retract needs raising, and build it again.
+ */
+interface EmittedProgram {
+  lines: string[];
+  /** Index into `lines` of the first line each toolpath contributed. */
+  opStart: number[];
+  /** The toolpaths as generated: tool resolved, patterns expanded, retract overrides applied. */
+  ops: CAMOperation[];
+  ox: number;
+  oy: number;
+  zOffset: number;
+}
+
+/** The finishing touches every program gets, whether or not it was built twice. */
+function finishProgram(lines: string[], opts: GCodeOptions): string {
+  insertTimeEstimateComment(lines, { motion: opts.motion });
+  return toAsciiGcode(lines.join("\n"));
+}
+
+/**
+ * 1-based line number each of `indexes` (into `lines`) starts on once joined with "\n".
+ * Exported for its test: an entry that itself holds a newline spans several lines.
+ */
+export function lineNumbersAt(lines: string[], indexes: number[]): number[] {
+  const out: number[] = [];
+  let line = 1;
+  let at = 0;
+  for (const target of indexes) {
+    for (; at < target && at < lines.length; at++) {
+      line += 1;
+      for (let k = lines[at].indexOf("\n"); k >= 0; k = lines[at].indexOf("\n", k + 1)) line += 1;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+/**
+ * Which toolpaths need a higher retract to clear the clamps, or null when nothing
+ * is asked for or applicable. Every reason it declines is a place a lift could
+ * invent motion we cannot vouch for:
+ *
+ *  - no ceiling: the owner has not said how high their machine can go;
+ *  - rotary: there is no flat work plane for a clamp to stand on;
+ *  - an inlay's mirrored plug: it is cut mirrored, but the clamps are not drawn that way;
+ *  - no clamps of finite height: nothing known to lift over.
+ *
+ * (Side B of a flip is declined by the caller, which is the one that knows it is
+ * generating the mirrored side — see generateFlipPrograms.)
+ */
+function planClampLiftFor(p: EmittedProgram, doc: CADDocument, opts: GCodeOptions): ClampLift | null {
+  const ceiling = opts.clampCeiling;
+  if (!(ceiling != null && ceiling > 0)) return null;
+  if (doc.isRotary || opts.inlaySide === "male") return null;
+  const fixtures = emittedFixtures(doc, p.ox, p.oy);
+  if (!fixtures.some((f) => Number.isFinite(f.height))) return null;
+
+  // The cutter's width: the widest tool in the program, so a pass beside a clamp
+  // that the biggest bit would strike is lifted too.
+  const radius = Math.max(0, ...p.ops.map((o) => o.diameter / 2));
+  return planClampLift({
+    moves: parseMoves(p.lines.join("\n"), p.zOffset),
+    fixtures: inflateFixtures(fixtures, radius),
+    zTop: p.zOffset,
+    opStartLines: lineNumbersAt(p.lines, p.opStart),
+    opSafeZ: p.ops.map((o) => o.safeZ),
+    ceiling,
+  });
+}
+
 export function generateGCode(
   rawOps: CAMOperation[],
   doc: CADDocument,
@@ -2645,10 +2735,45 @@ export function generateGCode(
 
   if (rawOps.length === 0) return "; No toolpaths\nM30\n";
 
+  const first = emitProgram(rawOps, doc, opts, new Map(), []);
+
+  // Clamp clearance (opt-in, see GCodeOptions.clampCeiling). Built a second time
+  // only when a toolpath's retract really does fly through a clamp and raising it
+  // stays inside the owner's limit; every other program is the first build, byte
+  // for byte. The pre-flight linter still checks the result independently.
+  const lift = planClampLiftFor(first, doc, opts);
+  if (!lift || lift.raised.size === 0) return finishProgram(first.lines, opts);
+
+  const override = new Map<string, number>();
+  const notes: string[] = [];
+  for (const [i, z] of lift.raised) {
+    const op = first.ops[i];
+    override.set(op.id, z);
+    notes.push(
+      `; NOTE: retract raised from ${n(op.safeZ)}mm to ${n(z)}mm above the stock for "${op.name}" ` +
+        `to clear a clamp (your highest safe retract: ${n(opts.clampCeiling ?? 0)}mm)`,
+    );
+  }
+  return finishProgram(emitProgram(rawOps, doc, opts, override, notes).lines, opts);
+}
+
+function emitProgram(
+  rawOps: CAMOperation[],
+  doc: CADDocument,
+  opts: GCodeOptions,
+  /** Toolpath id → a retract height to generate it with instead of its own. */
+  safeZOverride: Map<string, number>,
+  /** Header notes that say a retract was changed. */
+  liftNotes: string[],
+): EmittedProgram {
   // Expand pattern targets (so a toolpath follows its pattern's count), then
   // resolve each op's tool reference up front so every downstream read of
   // op.diameter/feedrate/etc. sees the embedded tool's values when toolId is set.
-  const ops = rawOps.map((op) => resolveOpTool(expandOpPatternTargets(op, doc), doc.tools));
+  const ops = rawOps.map((op) => {
+    const resolved = resolveOpTool(expandOpPatternTargets(op, doc), doc.tools);
+    const z = safeZOverride.get(op.id);
+    return z === undefined ? resolved : { ...resolved, safeZ: z };
+  });
 
   const { ox, oy, zOffset } = resolveOrigin(doc);
   const foot = stockFootprint(doc);
@@ -2702,6 +2827,7 @@ export function generateGCode(
     // float precision straight into the header (e.g. "188.49555921538757").
     `; Stock: ${n(foot.width)} × ${n(foot.height)} × ${n(doc.stockThickness)}mm`,
     `; Tools: ${toolSummary}`,
+    ...liftNotes,
     "G21 ; metric",
     "G90 ; absolute",
     "G17 ; XY plane",
@@ -2725,8 +2851,12 @@ export function generateGCode(
   let currentTool: number | null = null;
   let currentSpeed: number | null = null;
 
+  const opStart: number[] = [];
   for (let i = 0; i < ops.length; i++) {
     const op = ops[i];
+    // Everything from here — the tool change, the park, the spindle, the toolpath
+    // itself — is this toolpath's, and is travelled at ITS retract height.
+    opStart.push(lines.length);
     const toolChanged = op.toolNumber !== currentTool;
     const speedChanged = op.spindleSpeed !== currentSpeed;
     const isFirst = currentTool === null;
@@ -2842,6 +2972,5 @@ export function generateGCode(
   }
 
   lines.push("M30 ; end program");
-  insertTimeEstimateComment(lines, { motion: opts.motion });
-  return toAsciiGcode(lines.join("\n"));
+  return { lines, opStart, ops, ox, oy, zOffset };
 }

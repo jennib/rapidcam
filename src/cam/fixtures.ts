@@ -71,6 +71,23 @@ export function fixturePolygons(doc: CADDocument): Fixture[] {
   return out;
 }
 
+/**
+ * The fixture footprints in EMITTED coordinates — the frame the posted G-code's
+ * moves are written in (the work origin subtracted), which is the only frame a
+ * move can be compared against. Empty for a laser: a beam has no Z to collide.
+ *
+ * One definition, used by the pre-flight linter and by the clamp-clearance lift, so
+ * the check that finds a collision and the code that tries to avoid it can never be
+ * looking at different clamps.
+ */
+export function emittedFixtures(doc: CADDocument, ox: number, oy: number): Fixture[] {
+  if (doc.isLaser) return [];
+  return fixturePolygons(doc).map((f) => ({
+    poly: f.poly.map((p) => ({ x: p.x - ox, y: p.y - oy })),
+    height: f.height,
+  }));
+}
+
 /** Ray-cast point-in-polygon (footprint edges, work/emitted mm). */
 function pointInPoly(x: number, y: number, poly: { x: number; y: number }[]): boolean {
   let inside = false;

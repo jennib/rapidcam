@@ -4,6 +4,7 @@ import { isBinaryLaserPost } from "../cam/laserposts/base";
 import {
   getArcTolerance,
   getBed,
+  getClampCeiling,
   getCustomGcode,
   getEmbedGcodeThumbnails,
   getHasToolChanger,
@@ -14,6 +15,7 @@ import {
   getRuidaHomingCorner,
   setArcTolerance,
   setBed,
+  setClampCeiling,
   setCustomGcode,
   setEmbedGcodeThumbnails,
   setHasToolChanger,
@@ -193,6 +195,26 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   speedNote.textContent = t("machineSettings.speedNote");
   const speedRows = [rapidXYRow, rapidZRow, accelRow, speedNote];
 
+  // The highest retract the owner allows over a clamp. BLANK MEANS OFF, and off is
+  // the default: RapidCAM then never changes a retract, and a rapid across a clamp is
+  // only reported. A ceiling and not a target — it depends on the machine's Z travel
+  // and the tool's length, which only the owner knows, so nothing here is guessed.
+  // It is a length the owner measures, so it follows the document's unit like the
+  // bed does (stored in mm either way). Hidden for a laser, which has no Z.
+  const ceiling0 = getClampCeiling();
+  const ceilingInput = smallNumber(
+    ceiling0 !== null ? Number(formatLength(ceiling0, du)) : 0,
+    du === "in" ? "0.1" : "1",
+  );
+  if (ceiling0 === null) ceilingInput.value = "";
+  ceilingInput.placeholder = t("common.unset");
+  const ceilingRow = labeledRow(t("machineSettings.clampCeiling", { unit: du }), ceilingInput);
+  ceilingRow.title = t("machineSettings.clampCeilingTip");
+  const ceilingNote = document.createElement("p");
+  ceilingNote.className = "post-settings-note";
+  ceilingNote.textContent = t("machineSettings.clampCeilingNote");
+  const clampRows = [ceilingRow, ceilingNote];
+
   // Rotary — the per-job cylinder for a rotary machine (mill or laser). Shown
   // only when such a machine type is selected; the params live on doc.rotary, the
   // mode is the machine type itself (see cam/klein.ts).
@@ -332,7 +354,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     fillPosts(laser ? laserPostOptions() : MILL_POST_OPTIONS, laser ? laserPost : millPost);
     tcRow.style.display = laser ? "none" : "";
     coolantRow.style.display = laser ? "none" : "";
-    for (const row of speedRows) row.style.display = laser ? "none" : "";
+    for (const row of [...speedRows, ...clampRows]) row.style.display = laser ? "none" : "";
     // The head decides posts / tool-changer / coolant; the stock decides whether
     // the cylinder params show. A BEAM rotary hides the three mill-only rotary
     // rows: it emits no Z (no zero reference) and substitutes the wrapped axis
@@ -465,6 +487,10 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
       rapidZ: speed(rapidZInput),
       accel: speed(accelInput),
     });
+    // Blank (or junk) is off, never a zero. The hidden laser-mode row still holds its
+    // value, so saving from laser mode leaves the mill's ceiling as it was.
+    const ceilingMm = parseLength(ceilingInput.value, du) ?? 0;
+    setClampCeiling(ceilingMm > 0 ? ceilingMm : null);
     setMachineHasCoolant(coolantCheck.checked);
     setEmbedGcodeThumbnails(thumbCheck.checked);
     setCustomGcode({ start: startArea.value, end: endArea.value });
@@ -489,6 +515,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     bedRowY,
     bedNote,
     ...speedRows,
+    ...clampRows,
     rotarySection,
     note,
     startArea.field,
