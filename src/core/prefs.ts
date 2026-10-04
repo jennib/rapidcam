@@ -31,6 +31,7 @@ const ROTARY_AXIS_WORD_KEY = StorageKeys.rotaryAxisWord;
 const ARC_TOLERANCE_KEY = StorageKeys.rotaryArcTolerance;
 const BED_KEY = StorageKeys.machineBed;
 const MOTION_KEY = StorageKeys.machineMotion;
+const CLAMP_CEILING_KEY = StorageKeys.machineClampCeiling;
 const THUMBNAILS_KEY = StorageKeys.gcodeEmbedThumbnails;
 const SERIAL_BAUD_KEY = StorageKeys.serialBaudRate;
 const SERIAL_PROBE_THICKNESS_KEY = StorageKeys.serialProbeThickness;
@@ -484,6 +485,41 @@ export function getMotion(): MachineMotion | null {
     /* storage disabled, or a corrupt value — treat as unset */
   }
   return null;
+}
+
+/** The largest clamp ceiling accepted, mm — a stray digit or the wrong unit, not a real machine. */
+const CLAMP_CEILING_MAX = 2000;
+
+/**
+ * The highest retract (mm above the stock top) the owner allows a toolpath to be
+ * raised to so its rapids clear a clamp, or **null when unset — the default, which
+ * means the lift is off** and a rapid across a clamp is only ever reported.
+ *
+ * Never guessed: it depends on the machine's Z travel and the tool's length, which
+ * only the owner knows, and raising a retract is motion the program would not
+ * otherwise contain. Machine-wide, not per design, and not applied to a laser.
+ */
+export function getClampCeiling(): number | null {
+  try {
+    const raw = localStorage.getItem(CLAMP_CEILING_KEY);
+    if (!raw) return null;
+    const v = Number(raw);
+    if (Number.isFinite(v) && v > 0 && v <= CLAMP_CEILING_MAX) return v;
+  } catch {
+    /* storage disabled, or a corrupt value — treat as unset */
+  }
+  return null;
+}
+
+/** Store the ceiling; null (or anything not a usable height) clears it. */
+export function setClampCeiling(mm: number | null): void {
+  try {
+    if (mm != null && Number.isFinite(mm) && mm > 0 && mm <= CLAMP_CEILING_MAX) {
+      localStorage.setItem(CLAMP_CEILING_KEY, String(mm));
+    } else localStorage.removeItem(CLAMP_CEILING_KEY);
+  } catch {
+    /* private mode / storage disabled — preference simply doesn't persist */
+  }
 }
 
 /** Store the machine's speeds; null (or nothing usable in it) clears them. */

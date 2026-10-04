@@ -25,6 +25,7 @@ import { selectedOpsInOrder } from "../../cam/types";
 import { isFontResolvable } from "../../core/fontManager";
 import {
   getBed,
+  getClampCeiling,
   getEmbedGcodeThumbnails,
   getGsenderUrl,
   getNcsenderUrl,
@@ -109,7 +110,7 @@ export class CamExportService {
     gcode: string,
     ctxOpts?: { extraDepthBelowBottom?: number; est?: TimeEstimate },
   ): Promise<boolean> {
-    const findings = lintGCode(gcode, buildLintContext(this.doc, { ...ctxOpts, bed: getBed() }));
+    const findings = lintGCode(gcode, buildLintContext(this.doc, { ...ctxOpts, bed: getBed(), clampCeiling: getClampCeiling() }));
     if (findings.length === 0) return true;
     const errors = findings.filter((f) => f.severity === "error").length;
     const warnings = findings.length - errors;
@@ -284,7 +285,10 @@ export class CamExportService {
       filename: name,
       opCount: this.doc.operations.length,
       stockLabel,
-      findings: lintGCode(gcode, buildLintContext(this.doc, { bed: getBed() })),
+      findings: lintGCode(
+        gcode,
+        buildLintContext(this.doc, { bed: getBed(), clampCeiling: getClampCeiling() }),
+      ),
       estimateOpts: estimateOptsFromPrefs(this.doc),
     });
     if (!proceed) return;

@@ -70,3 +70,66 @@ export function fixturePolygons(doc: CADDocument): Fixture[] {
   }
   return out;
 }
+
+/**
+ * The fixture footprints in EMITTED coordinates — the frame the posted G-code's
+ * moves are written in (the work origin subtracted), which is the only frame a
+ * move can be compared against. Empty for a laser: a beam has no Z to collide.
+ *
+ * One definition, used by the pre-flight linter and by the clamp-clearance lift, so
+ * the check that finds a collision and the code that tries to avoid it can never be
+ * looking at different clamps.
+ */
+export function emittedFixtures(doc: CADDocument, ox: number, oy: number): Fixture[] {
+  if (doc.isLaser) return [];
+  return fixturePolygons(doc).map((f) => ({
+    poly: f.poly.map((p) => ({ x: p.x - ox, y: p.y - oy })),
+    height: f.height,
+  }));
+}
+
+/** Ray-cast point-in-polygon (footprint edges, work/emitted mm). */
+function pointInPoly(x: number, y: number, poly: { x: number; y: number }[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].x,
+      yi = poly[i].y,
+      xj = poly[j].x,
+      yj = poly[j].y;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Whether segments AB and CD properly intersect (shared parametric solve). */
+function segCross(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  cx: number,
+  cy: number,
+  dx: number,
+  dy: number,
+): boolean {
+  const den = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
+  if (Math.abs(den) < 1e-12) return false;
+  const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / den;
+  const u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / den;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+}
+
+/** Whether the segment A→B touches a polygon (endpoint inside, or crosses an edge). */
+export function segHitsPoly(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  poly: { x: number; y: number }[],
+): boolean {
+  if (pointInPoly(ax, ay, poly) || pointInPoly(bx, by, poly)) return true;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    if (segCross(ax, ay, bx, by, poly[j].x, poly[j].y, poly[i].x, poly[i].y)) return true;
+  }
+  return false;
+}

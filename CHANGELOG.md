@@ -23,8 +23,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   still an estimate, and an optimistic one: a real controller cannot look ahead as far as
   the app does, so a real run can take longer.
 
+- **Let RapidCAM lift the tool over your clamps.** Machine Settings has a new optional field,
+  "Highest safe retract above stock". Left blank, nothing changes: a travel move across a
+  clamp is only reported as an error, as before. Give it a height your machine can safely
+  reach and a toolpath whose travel would hit a clamp is raised just high enough to clear
+  it (the clamp's top plus 2 mm), never above your limit, and the G-code says so in a
+  `; NOTE:` line. The only thing that changes is that height, so a toolpath that plunges
+  from it at plunge speed (a drill does) starts the plunge higher and takes a little
+  longer; the time estimate counts it. A cut that runs into a clamp, a clamp with no
+  height set, and a clamp taller than your limit are still errors, and the error now
+  says which. It is not applied to the mirrored side of a two-sided job, to an
+  inlay's plug, to rotary jobs or to lasers. The check is still tip-only, so a wide collet
+  or a clamp taller than the tool's stickout can still touch.
+
 ### Fixed
 
+- **Over several clamps, the error now quotes the tallest.** When one move crossed more
+  than one clamp, the "needs Z ≥" figure came from whichever the check met first, so a
+  5 mm clamp listed ahead of a 15 mm one told you 5.
 - **The page now says which language it is in.** After switching to French or Chinese, the
   page still declared itself English to the browser, so screen readers, spellcheck and
   hyphenation treated the text as English. It now follows the language menu, and your

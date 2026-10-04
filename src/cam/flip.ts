@@ -410,8 +410,15 @@ export function generateFlipPrograms(doc: CADDocument, opts: GCodeOptions = {}):
   const a = toAsciiGcode(
     `${sideBanner("A", doc, flip)}\n${generateGCode(sideA.ops, sideA.doc, opts)}`,
   );
+  // Side B is the MIRRORED document, and nothing says where the clamps stand once the
+  // part has been turned over — they are bolted to the table, the geometry is not.
+  // Mirroring their footprints with it would be a guess, so the clamp-clearance lift
+  // (which would raise a retract over a footprint) is not offered for this side. The
+  // pre-flight linter still reports a collision here as an error, as it always has.
   const b = sideB
-    ? toAsciiGcode(`${sideBanner("B", doc, flip)}\n${generateGCode(sideB.ops, sideB.doc, opts)}`)
+    ? toAsciiGcode(
+        `${sideBanner("B", doc, flip)}\n${generateGCode(sideB.ops, sideB.doc, { ...opts, clampCeiling: null })}`,
+      )
     : "";
 
   return { sideA: a, sideB: b, hasBottom: sideB !== null, hasPins, warnings };

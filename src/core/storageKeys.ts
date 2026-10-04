@@ -87,6 +87,11 @@ export const StorageKeys = {
    *  stay usable: it simply means the run-time estimate stays a constant-feed
    *  ballpark. Never guessed on the user's behalf. */
   machineMotion: "rcam:machine:motion",
+  /** The highest retract (mm above the stock top) the owner allows the generator to
+   *  raise a toolpath to so its rapids clear a clamp. Absent is the DEFAULT and means
+   *  the lift is OFF — a rapid across a clamp is then only reported, never changed.
+   *  A ceiling, never a target: we do not know their Z travel or tool length. */
+  machineClampCeiling: "rcam:machine:clamp-ceiling",
   /** Custom G-code program-start snippet. */
   gcodeCustomStart: "rcam:gcode:custom-start",
   /** Custom G-code program-end snippet. */

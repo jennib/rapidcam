@@ -33,8 +33,9 @@ import {
   seversOutline,
   startDepthOf,
 } from "./types";
-import { fixturePolygons, type Fixture } from "./fixtures";
-import { lexWords } from "./gcodeWords";
+import { fixtureHits, LIFT_MARGIN } from "./fixtureLift";
+import { emittedFixtures, type Fixture } from "./fixtures";
+import { EPS, type Move, parseMoves } from "./moveStream";
 import { isHalftone } from "./halftone";
 import { inlayFitForOp } from "./inlay";
 import { FINISH_STEPOVER_FRACTION, cuspReadout } from "./scallop";
@@ -121,6 +122,13 @@ export interface LintContext {
    * — absent is the default and simply skips the fit check.
    */
   bed?: { width: number; height: number } | null;
+  /**
+   * The highest retract (mm above the stock top) the owner allows the generator to
+   * raise a toolpath to over a clamp, or absent when they have not set one. Only
+   * read to make the fixture finding say WHY the lift did not clear it — the lift
+   * itself happens in the generator.
+   */
+  clampCeiling?: number | null;
   machineKind: "mill" | "laser";
   /**
    * Source document, for document-level checks that reason about geometry and
@@ -132,186 +140,15 @@ export interface LintContext {
   doc?: CADDocument;
 }
 
-/**
- * 10µm — comfortably above the generator's 3-decimal rounding, well below any
- * real hazard. Exported: {@link ../ui/camBar/dialog/sections/cutSection}'s
- * "pocket floor" affordance runs the same "is there really a floor here" test
- * this file's `checkAirCut` does, and needs the same tolerance for the same
- * reason — the rasterized height field's untouched-stock sentinel round-trips
- * through a `Float32Array`, so it does not always subtract back to an exact 0.
- */
-export const EPS = 0.01;
+// The tolerance lives in moveStream.ts (the clamp-clearance lift needs the very
+// same one) and is re-exported here, where {@link ../ui/camBar/dialog/sections/cutSection}
+// and others have always imported it from.
+export { EPS };
 
 /** How far past the stock bottom a cut may reach before it's worth a warning. A
  *  deliberate through-cut kisses the spoilboard by a fraction of a mm; only a
  *  gross overshoot (wrong depth / units) clears this. */
 const OVERCUT_TOLERANCE = 1.0;
-
-interface Move {
-  line: number; // 1-based source line
-  motion: 0 | 1 | 2 | 3; // G0 rapid / G1 feed / G2 CW arc / G3 CCW arc
-  px: number;
-  py: number;
-  pz: number; // absolute position before this move
-  x: number;
-  y: number;
-  z: number; // absolute position after
-  hasX: boolean;
-  hasY: boolean;
-  hasZ: boolean;
-  f: number; // active (modal) feed rate for this move
-  /** G93 (inverse-time) active for this move — see {@link checkFastPlunge}: F is
-   *  1/minutes-for-the-whole-move under G93, not mm/min, so it is NOT comparable
-   *  across moves of different lengths the way a G94 feed rate is. */
-  invTime: boolean;
-  /**
-   * G53 was on this line, so its coordinates are raw MACHINE position rather than
-   * work position. Nothing in the program records where the work origin sits on
-   * the table (the same limit {@link checkBedTravel} documents), so these
-   * coordinates cannot be compared against the stock envelope, the stock top, or
-   * the fixtures — all of which are expressed in work/emitted coordinates. Every
-   * work-frame check therefore skips these moves.
-   *
-   * Unlike G93/G94 this is NOT modal: G53 applies to its own line only, so the
-   * flag is per-line and never carried forward.
-   */
-  machineFrame: boolean;
-}
-
-/**
- * Parse a program into absolute moves, tracking modal motion / feed / position
- * across ALL lines — including move lines that carry a trailing comment. The
- * starting Z is assumed to be the stock top (we can't know the true machine
- * position; the surface is the neutral assumption that neither invents a gouge
- * nor hides a genuine missing first retract).
- */
-function parseMoves(gcode: string, zTop: number): Move[] {
-  const moves: Move[] = [];
-  let x = 0,
-    y = 0,
-    z = zTop,
-    f = 0;
-  let motion: 0 | 1 | 2 | 3 | null = null;
-  // G94 (feed-per-minute) is the controller's power-up default; G93 (inverse-time,
-  // rotary combined moves — see cam/klein.ts) is modal once emitted and stays
-  // active across every line until an explicit G94, same as motion/feed.
-  let invTime = false;
-  let lineNo = 0;
-
-  for (const raw of gcode.split(/\r?\n/)) {
-    lineNo++;
-    // Scan words rather than whitespace-separated tokens. Splitting on spaces
-    // read `G0X10Y20` — legal on GRBL, and typed by hand into the custom program
-    // start/end blocks — as ONE token whose coordinates were then dropped
-    // entirely, so that move was invisible to every check below. See cam/gcodeWords.
-    const words = lexWords(raw);
-    if (words.length === 0) continue;
-
-    let hasX = false,
-      hasY = false,
-      hasZ = false,
-      sawCoord = false;
-    // Per-line, never carried forward: G53 is non-modal.
-    let machineFrame = false;
-    // Work-frame position before this line, so a G53 line can be recorded without
-    // its machine coordinates leaking into the position later lines are judged
-    // against. See the restore below.
-    const wasX = x,
-      wasY = y,
-      wasZ = z;
-    let nextMotion: 0 | 1 | 2 | 3 | null = motion;
-
-    for (const { letter, value: val } of words) {
-      if (letter === "G") {
-        const g = Math.round(val);
-        if (g === 0 || g === 1 || g === 2 || g === 3) nextMotion = g;
-        else if (g === 53) machineFrame = true;
-        else if (g === 93) invTime = true;
-        else if (g === 94) invTime = false;
-        // Other non-motion G-words (G17/G20/G21/G90/…) leave modal state untouched.
-        continue;
-      }
-      switch (letter) {
-        case "X":
-          x = val;
-          hasX = true;
-          sawCoord = true;
-          break;
-        case "Y":
-          y = val;
-          hasY = true;
-          sawCoord = true;
-          break;
-        case "Z":
-          z = val;
-          hasZ = true;
-          sawCoord = true;
-          break;
-        case "F":
-          f = val;
-          break;
-      }
-    }
-
-    motion = nextMotion;
-    // A move is emitted only when this line carried coordinates under an active
-    // motion mode (a bare `F1000` or a `G90` line moves nothing). The "before"
-    // position (px/py/pz) is threaded in afterwards from the prior move.
-    if (sawCoord && motion !== null) {
-      moves.push({
-        line: lineNo,
-        motion,
-        px: 0,
-        py: 0,
-        pz: 0,
-        x,
-        y,
-        z,
-        hasX,
-        hasY,
-        hasZ,
-        f,
-        invTime,
-        machineFrame,
-      });
-    }
-
-    // Where the tool sits in WORK coordinates after a G53 move is unknowable —
-    // nothing in the program records the offset between the two frames. Carrying
-    // the machine numbers forward is worse than admitting that: a `G53 G0 Z-5`
-    // retract left the NEXT move with a "before" Z of −5, so an innocent `G0 Z5`
-    // read as engaged in material at whatever XY was current, and on a stock that
-    // does not straddle the origin that produced a confident out-of-bounds error
-    // — on the machine-coordinate retract this app's own Machine Settings
-    // recommends. Leaving the work-frame position untouched is the honest
-    // approximation: the tool has moved, but not to anywhere we can name.
-    if (machineFrame) {
-      x = wasX;
-      y = wasY;
-      z = wasZ;
-    }
-  }
-
-  // Thread each move's "before" position from the previous move's "after"
-  // (simpler and less error-prone than tracking it inline through the modal words).
-  let prevX = 0,
-    prevY = 0,
-    prevZ = zTop;
-  for (const m of moves) {
-    m.px = prevX;
-    m.py = prevY;
-    m.pz = prevZ;
-    // A machine-frame move stores coordinates in the OTHER frame, so propagating
-    // them as the next move's "before" position is what actually produced the
-    // false out-of-bounds error — the parse loop's restore alone cannot fix it,
-    // because this pass reads the stored move, not the running position.
-    if (m.machineFrame) continue;
-    prevX = m.x;
-    prevY = m.y;
-    prevZ = m.z;
-  }
-  return moves;
-}
 
 /** Round for display without trailing-zero noise. */
 function r(v: number): string {
@@ -595,52 +432,6 @@ function checkMissingToolChange(gcode: string): LintFinding | null {
   };
 }
 
-/** Ray-cast point-in-polygon (footprint edges, work/emitted mm). */
-function pointInPoly(x: number, y: number, poly: { x: number; y: number }[]): boolean {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const xi = poly[i].x,
-      yi = poly[i].y,
-      xj = poly[j].x,
-      yj = poly[j].y;
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
-/** Whether segments AB and CD properly intersect (shared parametric solve). */
-function segCross(
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
-  cx: number,
-  cy: number,
-  dx: number,
-  dy: number,
-): boolean {
-  const den = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
-  if (Math.abs(den) < 1e-12) return false;
-  const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / den;
-  const u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / den;
-  return t >= 0 && t <= 1 && u >= 0 && u <= 1;
-}
-
-/** Whether the segment A→B touches a polygon (endpoint inside, or crosses an edge). */
-function segHitsPoly(
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
-  poly: { x: number; y: number }[],
-): boolean {
-  if (pointInPoly(ax, ay, poly) || pointInPoly(bx, by, poly)) return true;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    if (segCross(ax, ay, bx, by, poly[j].x, poly[j].y, poly[i].x, poly[i].y)) return true;
-  }
-  return false;
-}
-
 /**
  * ERROR: the toolpath crosses a fixture/clamp footprint at a height that would hit
  * it. A clamp's top is `zTop + height` above the stock; a move whose lowest Z sits
@@ -673,27 +464,36 @@ function checkFixtures(moves: Move[], ctx: LintContext): LintFinding | null {
   // the expensive way.
   let needZ = Number.NEGATIVE_INFINITY;
   let unknownHeight = false;
-  for (const m of moves) {
-    if (m.machineFrame) continue; // fixture polygons are in work/emitted coordinates
-    const lowZ = Math.min(m.pz, m.z);
-    for (const f of fixtures) {
-      const clearAt = ctx.zTop + f.height;
-      if (lowZ >= clearAt - EPS) continue; // clears the clamp top
-      if (segHitsPoly(m.px, m.py, m.x, m.y, f.poly)) {
-        // A G0 is travel and could be lifted over the clamp; a cutting move
-        // cannot be, because lifting it would simply not cut the part. The two
-        // have completely different remedies, so they are counted separately.
-        if (m.motion === 0) rapids++;
-        else cuts++;
-        if (first === undefined) first = m.line;
-        if (Number.isFinite(f.height)) needZ = Math.max(needZ, clearAt);
-        else unknownHeight = true;
-        break;
-      }
-    }
+  // The hit-finder is shared with the clamp-clearance lift (cam/fixtureLift.ts), so
+  // the check that reports a collision and the code that tries to avoid one cannot
+  // disagree about what a collision is. It takes the TALLEST clamp a move crosses;
+  // this loop used to stop at the first one it found, so a move over a 5mm clamp and
+  // then a 15mm one reported only the 5.
+  for (const h of fixtureHits(moves, fixtures, ctx.zTop)) {
+    // A G0 is travel and could be lifted over the clamp; a cutting move
+    // cannot be, because lifting it would simply not cut the part. The two
+    // have completely different remedies, so they are counted separately.
+    if (h.motion === 0) rapids++;
+    else cuts++;
+    if (first === undefined) first = h.line;
+    if (Number.isFinite(h.height)) needZ = Math.max(needZ, ctx.zTop + h.height);
+    if (h.unknown) unknownHeight = true;
   }
   const count = rapids + cuts;
   if (count === 0) return null;
+
+  // How high the retract would have to be above the stock top for the lift to clear
+  // what was struck, and whether the owner's own limit forbids it. Only meaningful
+  // for travel over clamps of known height.
+  const needRetract = Number.isFinite(needZ) ? needZ - ctx.zTop + LIFT_MARGIN : Number.NaN;
+  const ceiling = ctx.clampCeiling;
+  const overCeiling =
+    cuts === 0 &&
+    !unknownHeight &&
+    ceiling != null &&
+    ceiling > 0 &&
+    Number.isFinite(needRetract) &&
+    needRetract > ceiling + EPS;
 
   const what =
     cuts > 0 && rapids > 0
@@ -710,8 +510,13 @@ function checkFixtures(moves: Move[], ctx: LintContext): LintFinding | null {
       ? "A cutting move cannot be lifted clear — it has to cut there. Move the clamp off the toolpath, or cut that region in a second setup."
       : unknownHeight
         ? "One of these clamps has no height set, so there is no way to know what would clear it. Set a height on the fixture layer."
-        : `Clearing them needs Z ≥ ${r(needZ)}mm. Raise safe Z to at least that, or move the clamp off the travel path. ` +
-          `That figure is for the tool TIP — the holder is not modelled, so a wide collet, or a clamp taller than the tool's stickout, can still touch.`;
+        : overCeiling
+          ? `Clearing them needs a retract of ${r(needRetract)}mm above the stock, but your highest safe retract is ${r(ceiling!)}mm (Machine Settings). ` +
+            `Raise that if the machine can lift higher, or move the clamp off the travel path. ` +
+            `That figure is for the tool TIP — the holder is not modelled, so a wide collet, or a clamp taller than the tool's stickout, can still touch.`
+          : `Clearing them needs Z ≥ ${r(needZ)}mm. Raise safe Z to at least that, move the clamp off the travel path, ` +
+            `or give RapidCAM a highest safe retract in Machine Settings and it will raise the travel for you. ` +
+            `That figure is for the tool TIP — the holder is not modelled, so a wide collet, or a clamp taller than the tool's stickout, can still touch.`;
 
   // The English above reads as one sentence, but it is built from two
   // independent branches (what travelled, and what to do about it) that don't
@@ -725,7 +530,9 @@ function checkFixtures(moves: Move[], ctx: LintContext): LintFinding | null {
         : "fixture-collision-cuts"
       : unknownHeight
         ? "fixture-collision-rapids-unknown"
-        : "fixture-collision-rapids-known";
+        : overCeiling
+          ? "fixture-collision-rapids-over-ceiling"
+          : "fixture-collision-rapids-known";
 
   return {
     code: "fixture-collision",
@@ -735,7 +542,14 @@ function checkFixtures(moves: Move[], ctx: LintContext): LintFinding | null {
     message:
       `The toolpath crosses the workholding: ${what} pass over a fixture/clamp below its top ` +
       `(first at line ${first}). ${advice}`,
-    params: { cuts, rapids, line: first ?? 0, needZ: r(needZ) },
+    params: {
+      cuts,
+      rapids,
+      line: first ?? 0,
+      needZ: r(needZ),
+      // Only filled when the owner's limit is what stops the lift.
+      ...(overCeiling ? { needRetract: r(needRetract), limit: r(ceiling!) } : {}),
+    },
   };
 }
 
@@ -1981,6 +1795,8 @@ export function buildLintContext(
     extraDepthBelowBottom?: number;
     /** Machine travel envelope; omit/null to skip the fit check. */
     bed?: { width: number; height: number } | null;
+    /** Highest retract the owner allows over a clamp; omit/null when unset. */
+    clampCeiling?: number | null;
   } = {},
 ): LintContext {
   const { ox, oy, zOffset } = resolveOrigin(doc);
@@ -1997,12 +1813,7 @@ export function buildLintContext(
   const sx = doc.stockRect?.x ?? 0;
   const sy = doc.stockRect?.y ?? 0;
   // Fixture footprints shifted into emitted (post-origin) coords to match the moves.
-  const fixtures: Fixture[] = doc.isLaser
-    ? []
-    : fixturePolygons(doc).map((f) => ({
-        poly: f.poly.map((p) => ({ x: p.x - ox, y: p.y - oy })),
-        height: f.height,
-      }));
+  const fixtures: Fixture[] = emittedFixtures(doc, ox, oy);
   /**
    * A spoilboard surfacing program isn't measured against the stock. It cuts the
    * bed, with the workpiece off the machine and zero on the board's own corner,
@@ -2041,6 +1852,7 @@ export function buildLintContext(
     // way the number would be meaningless, so skip the check rather than warn
     // about travel the machine never makes.
     bed: doc.isRotary ? null : (opts.bed ?? null),
+    clampCeiling: opts.clampCeiling ?? null,
     machineKind: doc.isLaser ? "laser" : "mill",
     doc,
   };

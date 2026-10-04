@@ -3,6 +3,7 @@ import type { TimeEstimateOptions } from "../../cam/timeEstimate";
 import {
   getArcTolerance,
   getBed,
+  getClampCeiling,
   getCustomGcode,
   getHasToolChanger,
   getMachineHasCoolant,
@@ -49,5 +50,7 @@ export function gcodeOptionsFromPrefs(doc: CADDocument): GCodeOptions {
     arcTolerance: getArcTolerance(),
     bed: getBed(),
     motion: estimateOptsFromPrefs(doc).motion,
+    // A laser has no Z, so there is nothing to lift over.
+    clampCeiling: doc.isLaser ? null : getClampCeiling(),
   };
 }
