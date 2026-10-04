@@ -29,6 +29,7 @@
 
 import type { GCodeOptions } from "../../cam/gcode";
 import { estimateOpsInWorker, type OpEstimateResult } from "../../cam/gcodeWorkerClient";
+import { reliefEstimateSeconds } from "../../cam/reliefEstimate";
 import { formatDuration } from "../../cam/timeEstimate";
 import type { CAMOperation } from "../../cam/types";
 import type { CADDocument } from "../../model/document";
@@ -110,9 +111,27 @@ export class OpEstimateManager {
    * of which cost a wrong number on a card — lives with the function itself in
    * `opProgramKey.ts`, because the 2-D backplot now keys off the same thing and
    * a second copy of that reasoning would be a second thing to keep true.
+   *
+   * One input is NOT the program's, and still belongs here: the machine's speeds.
+   * The same program takes a different time once the owner tells us how fast the
+   * machine moves, so a key that left them out would keep painting the old time on
+   * every card after Machine Settings changed — present, plausible, and wrong.
    */
   public opTimeKey(op: CAMOperation): string {
-    return opProgramKey(this.doc, op);
+    return `${opProgramKey(this.doc, op)}|${JSON.stringify(this.getGcodeOpts().motion ?? null)}`;
+  }
+
+  /**
+   * Which tooltip a card's time should carry: the one that says it uses the
+   * machine's speeds, or the one that says it assumes full speed throughout. The
+   * number and its caveat have to come from the same place, or the card quotes a
+   * model it isn't using.
+   */
+  public estimateTipKey(op: CAMOperation): "opItem.estimateTip" | "opItem.estimateTipMotion" {
+    // A relief's time is analytic raster length ÷ feed and does not know about the
+    // machine's speeds (see estimateOpSeconds), so its card must not claim it does.
+    if (reliefEstimateSeconds(op, this.doc) !== null) return "opItem.estimateTip";
+    return this.getGcodeOpts().motion ? "opItem.estimateTipMotion" : "opItem.estimateTip";
   }
 
   /**

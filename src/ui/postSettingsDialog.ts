@@ -8,6 +8,7 @@ import {
   getEmbedGcodeThumbnails,
   getHasToolChanger,
   getMachineHasCoolant,
+  getMotion,
   getPostFor,
   getRotaryAxisWord,
   getRuidaHomingCorner,
@@ -17,6 +18,7 @@ import {
   setEmbedGcodeThumbnails,
   setHasToolChanger,
   setMachineHasCoolant,
+  setMotion,
   setPostFor,
   setRotaryAxisWord,
   setRuidaHomingCorner,
@@ -163,6 +165,34 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   bedNote.className = "post-settings-note";
   bedNote.textContent = t("machineSettings.bedNote");
 
+  // How the machine moves — read only by the run-time estimate. BLANK MEANS NOT
+  // TOLD, and that stays fully usable: the estimate then assumes full speed
+  // throughout. Deliberately NOT converted to the document's unit, unlike the bed
+  // above: these are controller settings (GRBL $110/$112/$120) that the owner reads
+  // off the controller in mm and mm/min whatever the drawing uses, and the
+  // labels say so. A mill's numbers would be wrong for a laser, so the rows hide
+  // for one (see applyKindVisibility) rather than apply to both.
+  const motion0 = getMotion();
+  const speedInput = (value: number | undefined, step: string): HTMLInputElement => {
+    const i = smallNumber(value ?? 0, step);
+    if (value === undefined) i.value = "";
+    i.placeholder = t("common.unset");
+    return i;
+  };
+  const rapidXYInput = speedInput(motion0?.rapidXY, "100");
+  const rapidZInput = speedInput(motion0?.rapidZ, "100");
+  const accelInput = speedInput(motion0?.accel, "10");
+  const rapidXYRow = labeledRow(t("machineSettings.rapidXY"), rapidXYInput);
+  const rapidZRow = labeledRow(t("machineSettings.rapidZ"), rapidZInput);
+  const accelRow = labeledRow(t("machineSettings.acceleration"), accelInput);
+  rapidXYRow.title = t("machineSettings.rapidXYTip");
+  rapidZRow.title = t("machineSettings.rapidZTip");
+  accelRow.title = t("machineSettings.accelerationTip");
+  const speedNote = document.createElement("p");
+  speedNote.className = "post-settings-note";
+  speedNote.textContent = t("machineSettings.speedNote");
+  const speedRows = [rapidXYRow, rapidZRow, accelRow, speedNote];
+
   // Rotary — the per-job cylinder for a rotary machine (mill or laser). Shown
   // only when such a machine type is selected; the params live on doc.rotary, the
   // mode is the machine type itself (see cam/klein.ts).
@@ -302,6 +332,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     fillPosts(laser ? laserPostOptions() : MILL_POST_OPTIONS, laser ? laserPost : millPost);
     tcRow.style.display = laser ? "none" : "";
     coolantRow.style.display = laser ? "none" : "";
+    for (const row of speedRows) row.style.display = laser ? "none" : "";
     // The head decides posts / tool-changer / coolant; the stock decides whether
     // the cylinder params show. A BEAM rotary hides the three mill-only rotary
     // rows: it emits no Z (no zero reference) and substitutes the wrapped axis
@@ -421,6 +452,19 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     const bw = parseLength(bedXInput.value, du) ?? 0;
     const bh = parseLength(bedYInput.value, du) ?? 0;
     setBed(bw > 0 && bh > 0 ? { width: bw, height: bh } : null);
+    // Same rule as the bed: a blank or junk field is "not told", never a zero. Each
+    // is kept or dropped on its own, and setMotion clears the profile when none
+    // is left. The hidden laser-mode rows still hold their values, so saving from
+    // laser mode leaves the mill's speeds as they were.
+    const speed = (el: HTMLInputElement): number | undefined => {
+      const n = Number(el.value);
+      return el.value.trim() !== "" && Number.isFinite(n) && n > 0 ? n : undefined;
+    };
+    setMotion({
+      rapidXY: speed(rapidXYInput),
+      rapidZ: speed(rapidZInput),
+      accel: speed(accelInput),
+    });
     setMachineHasCoolant(coolantCheck.checked);
     setEmbedGcodeThumbnails(thumbCheck.checked);
     setCustomGcode({ start: startArea.value, end: endArea.value });
@@ -444,6 +488,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     bedRowX,
     bedRowY,
     bedNote,
+    ...speedRows,
     rotarySection,
     note,
     startArea.field,

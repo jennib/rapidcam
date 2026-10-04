@@ -51,7 +51,7 @@ import { type SendTarget, showSenderDialog } from "../senderDialog";
 import { showSerialControlDialog } from "../serialControlDialog";
 import { maybeShowSharePrompt } from "../sharePrompt";
 import { toast } from "../toast";
-import { gcodeOptionsFromPrefs } from "./gcodeOptions";
+import { estimateOptsFromPrefs, gcodeOptionsFromPrefs } from "./gcodeOptions";
 
 export interface CamExportContext {
   doc: CADDocument;
@@ -119,7 +119,7 @@ export class CamExportService {
     // tells the operator what it will cost to run.
     // Reuse the caller's estimate when it already parsed this exact program —
     // measured ~54ms per MB, and a relief posts tens of them.
-    const est = ctxOpts?.est ?? estimateGCodeTime(gcode);
+    const est = ctxOpts?.est ?? estimateGCodeTime(gcode, estimateOptsFromPrefs(this.doc));
     const message = [
       t("preflight.estRunTime", {
         total: formatDuration(est.seconds),
@@ -285,6 +285,7 @@ export class CamExportService {
       opCount: this.doc.operations.length,
       stockLabel,
       findings: lintGCode(gcode, buildLintContext(this.doc, { bed: getBed() })),
+      estimateOpts: estimateOptsFromPrefs(this.doc),
     });
     if (!proceed) return;
     track("gcode_generated", {
@@ -349,7 +350,7 @@ export class CamExportService {
       return;
     }
     const code = await this.generateProgram([op]);
-    const est = estimateGCodeTime(code);
+    const est = estimateGCodeTime(code, estimateOptsFromPrefs(this.doc));
     this.ctx.onOpGenerated?.(op.id, est.seconds);
     if (!(await this.preflight(code, { est }))) return;
     // Prefix with the toolpath's 1-based list position so two same-named ops

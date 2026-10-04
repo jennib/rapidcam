@@ -80,7 +80,7 @@ import {
   resolveTabCount,
   splitPathForTabs,
 } from "./tabs";
-import { estimateGCodeTime, insertTimeEstimateComment } from "./timeEstimate";
+import { estimateGCodeTime, insertTimeEstimateComment, type MachineMotion } from "./timeEstimate";
 import { orderDrillPoints, orderEntitiesByProximity } from "./traverseOptimize";
 import {
   type CarveRegion,
@@ -2534,6 +2534,14 @@ export interface GCodeOptions {
    * is part of producing a program, so it rides the same machine channel.
    */
   bed?: { width: number; height: number } | null;
+  /**
+   * How the machine moves (rapid speeds, acceleration), or null/absent when the
+   * owner hasn't said. Like `bed`, it generates nothing: it only reaches the
+   * run-time estimate that is printed into the header and shown on each toolpath,
+   * which are part of producing a program. Mill only — a laser is usually a
+   * different machine, so the laser generator never reads it.
+   */
+  motion?: MachineMotion | null;
 }
 
 /**
@@ -2565,15 +2573,18 @@ export function estimateOpSeconds(
   doc: CADDocument,
   opts: GCodeOptions = {},
 ): number {
+  const est = { motion: opts.motion };
   if (op.type === "inlay") {
     const { female, male } = generateInlayPrograms([op], doc, opts);
-    return estimateGCodeTime(female).seconds + estimateGCodeTime(male).seconds;
+    return estimateGCodeTime(female, est).seconds + estimateGCodeTime(male, est).seconds;
   }
   // A relief's time is analytic (raster distance ÷ feed); generating its whole
-  // program just to measure it blocks the main thread for tens of seconds.
+  // program just to measure it blocks the main thread for tens of seconds. It does
+  // not yet know about the machine's acceleration, so its card is the constant-feed
+  // ballpark whatever Machine Settings says.
   const relief = reliefEstimateSeconds(op, doc);
   if (relief !== null) return relief;
-  return estimateGCodeTime(generateGCode([op], doc, opts)).seconds;
+  return estimateGCodeTime(generateGCode([op], doc, opts), est).seconds;
 }
 
 /**
@@ -2831,6 +2842,6 @@ export function generateGCode(
   }
 
   lines.push("M30 ; end program");
-  insertTimeEstimateComment(lines);
+  insertTimeEstimateComment(lines, { motion: opts.motion });
   return toAsciiGcode(lines.join("\n"));
 }

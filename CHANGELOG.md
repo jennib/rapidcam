@@ -11,6 +11,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Tell the app how fast your machine moves, for a closer run-time estimate.** Machine
+  Settings has three new optional fields for a mill: rapid speed X/Y, rapid speed Z, and
+  acceleration (in GRBL, `$110`–`$112` and `$120`). With them, the time on each toolpath,
+  on the export screen and in the G-code header counts what slowing for corners and
+  turning round really costs, which matters most on small, detailed work. Left blank,
+  nothing changes: the estimate still assumes the machine always moves at full speed, and
+  its tooltip now says so. Relief toolpaths and laser jobs keep that plain estimate. It is
+  still an estimate, and an optimistic one: a real controller cannot look ahead as far as
+  the app does, so a real run can take longer.
+
 ### Fixed
 
 - **The page now says which language it is in.** After switching to French or Chinese, the

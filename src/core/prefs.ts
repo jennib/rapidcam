@@ -15,6 +15,7 @@
  * controller stored. Two fields, not a profile library.
  */
 
+import type { MachineMotion } from "../cam/timeEstimate";
 import { StorageKeys } from "./storageKeys";
 
 const START_KEY = StorageKeys.gcodeCustomStart;
@@ -29,6 +30,7 @@ const TOOL_CHANGER_KEY = StorageKeys.hasToolChanger;
 const ROTARY_AXIS_WORD_KEY = StorageKeys.rotaryAxisWord;
 const ARC_TOLERANCE_KEY = StorageKeys.rotaryArcTolerance;
 const BED_KEY = StorageKeys.machineBed;
+const MOTION_KEY = StorageKeys.machineMotion;
 const THUMBNAILS_KEY = StorageKeys.gcodeEmbedThumbnails;
 const SERIAL_BAUD_KEY = StorageKeys.serialBaudRate;
 const SERIAL_PROBE_THICKNESS_KEY = StorageKeys.serialProbeThickness;
@@ -435,6 +437,61 @@ export function setBed(bed: MachineBed | null): void {
     if (bed && bed.width > 0 && bed.height > 0) {
       localStorage.setItem(BED_KEY, `${bed.width}x${bed.height}`);
     } else localStorage.removeItem(BED_KEY);
+  } catch {
+    /* private mode / storage disabled — preference simply doesn't persist */
+  }
+}
+
+/**
+ * The largest value any motion field may hold. Not a statement about real
+ * machines — it only has to catch a stray digit or the wrong unit (an
+ * acceleration typed in mm/min²) before it turns every estimate into nonsense.
+ */
+const MOTION_MAX = 100_000;
+
+/**
+ * Keep only the motion fields that are real numbers in range. A field that
+ * fails is dropped rather than repaired, so "not told" never turns into a
+ * made-up value; null when nothing usable is left.
+ */
+function cleanMotion(raw: unknown): MachineMotion | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  const out: MachineMotion = {};
+  for (const k of ["rapidXY", "rapidZ", "accel"] as const) {
+    const v = r[k];
+    if (typeof v === "number" && Number.isFinite(v) && v > 0 && v <= MOTION_MAX) out[k] = v;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/**
+ * How this computer's (mill) machine moves, or **null when unset — the default,
+ * which stays fully usable.** Unset just means the run-time estimate stays a
+ * constant-feed ballpark. Like the bed, never guess on the user's behalf: these
+ * are controller settings only the owner can read off their machine.
+ *
+ * Machine-wide, not per design (a `.rcam` is a drawing, not a job ticket), and
+ * not read for laser programs — a laser is usually a different machine with
+ * different speeds, so the profile would be wrong for one of them.
+ */
+export function getMotion(): MachineMotion | null {
+  try {
+    const raw = localStorage.getItem(MOTION_KEY);
+    if (!raw) return null;
+    return cleanMotion(JSON.parse(raw));
+  } catch {
+    /* storage disabled, or a corrupt value — treat as unset */
+  }
+  return null;
+}
+
+/** Store the machine's speeds; null (or nothing usable in it) clears them. */
+export function setMotion(motion: MachineMotion | null): void {
+  try {
+    const clean = cleanMotion(motion);
+    if (clean) localStorage.setItem(MOTION_KEY, JSON.stringify(clean));
+    else localStorage.removeItem(MOTION_KEY);
   } catch {
     /* private mode / storage disabled — preference simply doesn't persist */
   }

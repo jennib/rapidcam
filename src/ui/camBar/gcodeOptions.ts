@@ -1,14 +1,30 @@
 import type { GCodeOptions } from "../../cam/gcode";
+import type { TimeEstimateOptions } from "../../cam/timeEstimate";
 import {
   getArcTolerance,
   getBed,
   getCustomGcode,
   getHasToolChanger,
   getMachineHasCoolant,
+  getMotion,
   getPostFor,
   getRotaryAxisWord,
 } from "../../core/prefs";
 import type { CADDocument } from "../../model/document";
+
+/**
+ * What the run-time estimate should know about the machine. The single place the
+ * rule "a laser program is not timed with the mill's speeds" lives, so that the
+ * header comment, the op cards and the export screen cannot disagree about it.
+ *
+ * Every UI caller of `estimateGCodeTime` goes through this — a call that passes
+ * nothing silently times the job as a constant-feed ballpark whatever Machine
+ * Settings says, and nothing reddens when it does. `test/estimateCallers.test.ts`
+ * walks the callers to keep it that way.
+ */
+export function estimateOptsFromPrefs(doc: CADDocument): TimeEstimateOptions {
+  return { motion: doc.isLaser ? null : getMotion() };
+}
 
 /**
  * The machine's contribution to a generated program. Everything here is
@@ -32,5 +48,6 @@ export function gcodeOptionsFromPrefs(doc: CADDocument): GCodeOptions {
     rotaryAxisWord: getRotaryAxisWord(),
     arcTolerance: getArcTolerance(),
     bed: getBed(),
+    motion: estimateOptsFromPrefs(doc).motion,
   };
 }

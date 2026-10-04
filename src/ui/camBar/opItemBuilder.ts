@@ -312,7 +312,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     est.style.opacity = "0.7";
     const cached = estimateManager.getCached(op);
     setEstimateLabel(est, cached !== undefined ? `~${formatDuration(cached)}` : "…");
-    est.title = t("opItem.estimateTip");
+    est.title = t(estimateManager.estimateTipKey(op));
     info.appendChild(est);
     estimateManager.registerElement(op.id, est);
   }
@@ -679,7 +679,7 @@ export function buildReliefGroupItem(
     est.className = "tp-op-group-est";
     const cached = estimateManager.getCached(op);
     setEstimateLabel(est, cached !== undefined ? `~${formatDuration(cached)}` : "…");
-    est.title = t("opItem.estimateTip");
+    est.title = t(estimateManager.estimateTipKey(op));
     estimateManager.registerElement(op.id, est);
     top.appendChild(est);
     const rowActions = document.createElement("div");
