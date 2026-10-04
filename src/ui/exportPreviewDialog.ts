@@ -10,7 +10,7 @@
 
 import { registerModal } from "./modal";
 import { parseGcodePath, type ToolpathSegment, type ToolpathBounds } from "../cam/gcodePath";
-import { estimateGCodeTime, formatDuration } from "../cam/timeEstimate";
+import { estimateGCodeTime, formatDuration, type TimeEstimateOptions } from "../cam/timeEstimate";
 import type { LintFinding } from "../cam/lint";
 import { setEstimateLabel } from "./camBar/opEstimateManager";
 import { t, tPlural } from "../i18n";
@@ -35,6 +35,12 @@ export interface ExportPreviewOptions {
   estimatedSeconds?: number;
   estimatedCutSeconds?: number;
   estimatedRapidSeconds?: number;
+  /**
+   * What the run-time estimate knows about the machine (see
+   * `estimateOptsFromPrefs`). Only read when the dialog times `gcode` itself; a
+   * caller that passes pre-computed seconds already applied its own.
+   */
+  estimateOpts?: TimeEstimateOptions;
   /** Flag to indicate experimental post-processor (e.g. Ruida). */
   isExperimental?: boolean;
 }
@@ -156,7 +162,7 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
             cutSeconds: opts.estimatedCutSeconds ?? opts.estimatedSeconds,
             rapidSeconds: opts.estimatedRapidSeconds ?? 0,
           }
-        : estimateGCodeTime(opts.gcode ?? "");
+        : estimateGCodeTime(opts.gcode ?? "", opts.estimateOpts);
 
     const backdrop = document.createElement("div");
     backdrop.className = "tp-backdrop";
@@ -216,7 +222,12 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     runTime.style.cssText =
       "font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:5px;";
     setEstimateLabel(runTime, `~${formatDuration(est.seconds)}`);
-    runTime.title = t("exportPreview.estimateTip", {
+    // Say which kind of number this is: with the machine's speeds it is planned
+    // like a controller would; without them it assumes full speed throughout.
+    // Pre-computed seconds (a laser / binary post) bring no motion, so they get
+    // the plain wording too.
+    const planned = opts.estimatedSeconds === undefined && !!opts.estimateOpts?.motion;
+    runTime.title = t(planned ? "exportPreview.estimateTipMotion" : "exportPreview.estimateTip", {
       cut: formatDuration(est.cutSeconds),
       rapid: formatDuration(est.rapidSeconds),
     });

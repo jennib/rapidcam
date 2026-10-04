@@ -82,6 +82,11 @@ export const StorageKeys = {
    *  Absent is the DEFAULT and must stay usable: requiring a bed size before you
    *  can draw is the setup friction this app exists to avoid. */
   machineBed: "rcam:machine:bed",
+  /** How the (mill) machine moves, as JSON `{ rapidXY?, rapidZ?, accel? }` — rapid
+   *  speeds in mm/min and acceleration in mm/s². Absent is the DEFAULT and must
+   *  stay usable: it simply means the run-time estimate stays a constant-feed
+   *  ballpark. Never guessed on the user's behalf. */
+  machineMotion: "rcam:machine:motion",
   /** Custom G-code program-start snippet. */
   gcodeCustomStart: "rcam:gcode:custom-start",
   /** Custom G-code program-end snippet. */

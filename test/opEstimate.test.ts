@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { expect, test, vi } from "vitest";
-import { estimateOpSeconds } from "../src/cam/gcode";
+import { type GCodeOptions, estimateOpSeconds } from "../src/cam/gcode";
 import type { OpEstimateResult } from "../src/cam/gcodeWorkerClient";
 import { formatDuration } from "../src/cam/timeEstimate";
 import type { CAMOperation } from "../src/cam/types";
 import { CADDocument } from "../src/model/document";
-import { RectEntity } from "../src/model/entities";
+import { registerEmbeddedImage } from "../src/core/imageManager";
+import { RasterImageEntity, RectEntity } from "../src/model/entities";
 import { OpEstimateManager } from "../src/ui/camBar/opEstimateManager";
 import { mountCamBar } from "./support/camBar";
 
@@ -308,4 +309,90 @@ test("a failed op keeps its placeholder instead of claiming ~0 s", async () => {
   expect(el.textContent).toBe("…");
   expect(mgr.getCached(doc.operations[0])).toBeUndefined();
   vi.useRealTimers();
+});
+
+// --- the machine's speeds ----------------------------------------------------
+
+test("changing the machine's speeds invalidates the estimate", () => {
+  // The program has not changed — only how fast the machine is said to run it.
+  // A key that left that out would keep painting the old time on every card after
+  // Machine Settings was saved: present, plausible, and wrong.
+  const doc = millDoc();
+  let motion: GCodeOptions["motion"] = null;
+  const mgr = new OpEstimateManager(doc, () => ({ motion }));
+  const op = doc.operations[0];
+
+  mgr.setCachedById("op0", 42);
+  expect(mgr.getCached(op)).toBe(42);
+
+  motion = { accel: 200 };
+  expect(mgr.getCached(op), "an acceleration appeared").toBeUndefined();
+
+  mgr.setCachedById("op0", 99);
+  expect(mgr.getCached(op)).toBe(99);
+
+  motion = { accel: 400 };
+  expect(mgr.getCached(op), "a different acceleration is a different answer").toBeUndefined();
+
+  // Going back finds the time that was measured under those speeds — not a miss,
+  // and not the 42 from before they were set.
+  motion = { accel: 200 };
+  expect(mgr.getCached(op)).toBe(99);
+  motion = null;
+  expect(mgr.getCached(op)).toBe(42);
+});
+
+test("the card's tooltip names the model its number came from", () => {
+  const doc = millDoc();
+  let motion: GCodeOptions["motion"] = null;
+  const mgr = new OpEstimateManager(doc, () => ({ motion }));
+  const op = doc.operations[0];
+  expect(mgr.estimateTipKey(op)).toBe("opItem.estimateTip");
+  motion = { rapidZ: 1500 };
+  expect(mgr.estimateTipKey(op)).toBe("opItem.estimateTipMotion");
+});
+
+test("a relief card never claims the machine's speeds — its time is analytic and ignores them", () => {
+  // A relief's time is raster length ÷ feed (reliefEstimateSeconds), which does not
+  // know about acceleration. Saying it "uses the speeds in Machine Settings" would
+  // quote a model the number did not come from.
+  registerEmbeddedImage({
+    id: "img-tip",
+    name: "img-tip",
+    width: 4,
+    height: 4,
+    data: btoa(String.fromCharCode(...new Array(16).fill(0))),
+  });
+  const doc = new CADDocument({ width: 60, height: 60 });
+  doc.stockThickness = 10;
+  const img = doc.add(new RasterImageEntity("img-tip", { x: 10, y: 10 }, 20, 20, 0));
+  const relief: CAMOperation = {
+    id: "rel",
+    name: "relief",
+    type: "engrave",
+    entityIds: [img.id],
+    side: "outside",
+    toolType: "ball-nose",
+    toolNumber: 1,
+    diameter: 2,
+    feedrate: 1500,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+    depth: -3,
+    stepdown: 3,
+    stepover: 0.4,
+    rasterLineInterval: 0.5,
+    rasterDotPitch: 0.5,
+  };
+  doc.operations.push(relief);
+  const mgr = new OpEstimateManager(doc, () => ({ motion: { accel: 200 } }));
+  expect(mgr.estimateTipKey(relief)).toBe("opItem.estimateTip");
+  // Positive control: the same speeds DO reach an ordinary toolpath.
+  const mill = millDoc();
+  expect(
+    new OpEstimateManager(mill, () => ({ motion: { accel: 200 } })).estimateTipKey(
+      mill.operations[0],
+    ),
+  ).toBe("opItem.estimateTipMotion");
 });

@@ -68,6 +68,9 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   "updateCheck",
   // Language / locale preference (i18n): "auto" | "en" | "fr" | "zh-CN".
   "locale",
+  // Machine speeds for the run-time estimate (core/prefs.ts getMotion). New
+  // with the estimate learning how the machine moves; nothing stored them before.
+  "machineMotion",
 ]);
 
 describe("the migration table covers the registry", () => {
