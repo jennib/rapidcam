@@ -1,16 +1,44 @@
 /**
- * Ballpark cut time for a relief op WITHOUT generating its G-code.
+ * Nominal cut time for a relief op WITHOUT generating its G-code: raster length
+ * ÷ feed, from the image's size and the op's settings. It never reads a pixel.
  *
- * The per-op run-time estimate (`estimateOpSeconds`) generates the full program
- * and parses it, which for a relief is pathologically slow: a large photo at a
- * fine stepover posts hundreds of thousands of G1 lines, blocking the main
- * thread for tens of seconds on the op-list card. A relief's time is dominated
- * by one analytic quantity — raster distance ÷ feed — so this is the dialog's
- * own relief estimate, moved here so the op list and the dialog agree.
+ * That is the whole trade, and it is not a small one. The per-op run-time
+ * estimate (`estimateOpSeconds`) would otherwise generate the full program and
+ * parse it, and for a relief that is the expensive thing (measured 2026-10-04,
+ * Node on the dev machine: 62k cells → 130k lines in 0.34 s + 0.14 s to parse;
+ * 250k cells → 504k lines in 1.3 s + 0.55 s, roughly linear in cells; and the
+ * card's estimate would also have to ship the image pixels to the worker). So
+ * this stays pixel-free — and the number is only right where the relief happens
+ * to cut full depth over the whole image, in one unbroken raster:
+ *
+ *  - A smooth relief that does (a solid or a ramp, finish): within ~3% of the
+ *    program, and a little short.
+ *  - A relief with blank or shallow areas: LONGER than the program, up to ~3× —
+ *    those areas are counted as cut (a dome 1.8×, a disk on a white background 3×).
+ *  - A relief with steep walls: SHORTER, ~2× on relief-medallion. The steep pass
+ *    leaves each steep cell to a contour, which splits the raster there; every
+ *    piece plunges from safeZ at plunge rate and retracts, and none of that is
+ *    in raster length ÷ feed. The medallion's finish is 1300 pieces, 1.9% of its
+ *    cells steep, two thirds of its program's time in plunges and rapids. The
+ *    same op with the steep pass off is 7 pieces and 2438 s against this
+ *    function's 2500 s.
+ *  - relief-rough: 0.8× on a solid, 3× on a disk on white, 7× on a dome. It
+ *    charges every depth plane the whole image, where the program cuts a plane
+ *    only where the surface is that deep; and it leaves out the ramp at plunge
+ *    rate and the lift on every row of every plane. The medallion's 2% agreement
+ *    is those two errors cancelling.
+ *
+ * `test/reliefEstimateVsProgram.test.ts` drives each of those numbers against the
+ * real program; read it before "fixing" this formula, because no formula over
+ * (image size, op settings) can know which of them applies. An accurate card
+ * needs the image — see that test's header for what that would cost.
+ *
+ * The op card says all this in its tooltip (`opItem.estimateTipRelief`); the
+ * export preview and a single-op export both time the real posted program, so
+ * they are exact.
  *
  * Returns null when the op is not a mill relief (caller falls back to the full
- * program, which stays accurate for every other op type and for the export
- * preview, whose estimate still parses the real posted program).
+ * program, which stays accurate for every other op type).
  */
 import type { CADDocument } from "../model/document";
 import { RasterImageEntity } from "../model/entities";

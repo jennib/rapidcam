@@ -352,10 +352,11 @@ test("the card's tooltip names the model its number came from", () => {
   expect(mgr.estimateTipKey(op)).toBe("opItem.estimateTipMotion");
 });
 
-test("a relief card never claims the machine's speeds — its time is analytic and ignores them", () => {
+test("a relief card never claims the machine's speeds — it says what it IS instead", () => {
   // A relief's time is raster length ÷ feed (reliefEstimateSeconds), which does not
   // know about acceleration. Saying it "uses the speeds in Machine Settings" would
-  // quote a model the number did not come from.
+  // quote a model the number did not come from, and saying it is the generic full-speed
+  // estimate would hide that it never read the image. It gets its own tooltip.
   registerEmbeddedImage({
     id: "img-tip",
     name: "img-tip",
@@ -387,7 +388,11 @@ test("a relief card never claims the machine's speeds — its time is analytic a
   };
   doc.operations.push(relief);
   const mgr = new OpEstimateManager(doc, () => ({ motion: { accel: 200 } }));
-  expect(mgr.estimateTipKey(relief)).toBe("opItem.estimateTip");
+  expect(mgr.estimateTipKey(relief)).toBe("opItem.estimateTipRelief");
+  // ...and with no speeds saved it is still the relief wording, not the generic one.
+  expect(new OpEstimateManager(doc, () => ({})).estimateTipKey(relief)).toBe(
+    "opItem.estimateTipRelief",
+  );
   // Positive control: the same speeds DO reach an ordinary toolpath.
   const mill = millDoc();
   expect(
