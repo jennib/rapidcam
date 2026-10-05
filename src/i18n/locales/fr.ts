@@ -1466,6 +1466,7 @@ export const fr: TranslationDictionary = {
     "negativeGap": "Cet écart est si négatif que les copies s'empilent sur l'original — elles seraient usinées plusieurs fois.",
     "zeroSpacing": "Un espacement de 0 empilerait les copies sur l'original — elles seraient usinées plusieurs fois.",
     "needMoreThanOne": "Une répétition demande plus d'une copie — augmentez un nombre.",
+    "circleOnCentre": "Ce centre est celui du cercle lui-même : toutes les copies se superposeraient à lui et le trou serait usiné plusieurs fois. Placez le centre au milieu de l'anneau voulu.",
     "count": "Nombre",
     "centreX": "Centre X ({unit})",
     "centreY": "Centre Y ({unit})",

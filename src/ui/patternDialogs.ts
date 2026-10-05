@@ -17,7 +17,7 @@ import { formatLength, parseLength } from "../core/units";
 import type { Vec2 } from "../core/vec2";
 import { t } from "../i18n";
 import { builtinContext, type CADDocument, resolveOrigin } from "../model/document";
-import type { Entity, EntityId } from "../model/entities";
+import { CircleEntity, type Entity, type EntityId } from "../model/entities";
 import {
   closedOutline,
   createCircularPattern,
@@ -485,6 +485,21 @@ function buildCircularDialog(
     }
     if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(totalAngle)) {
       toast(t("patterns.invalidValues"));
+      return false;
+    }
+
+    // Turning a circle about ITS OWN centre leaves it where it is, so every copy lands on the
+    // original. The drawing looks unchanged (six circles at 70,90 read as one) while a Drill
+    // toolpath plunges the same hole six times. And this is what the dialog OPENS with for a
+    // single circle, because its default centre is the centroid of the selection. Refused rather
+    // than warned, for the reason the linear dialog refuses a step of 0: the damage is invisible
+    // until the machine is running. 0.05 mm is a hair either side of the two decimals the field
+    // shows; copies that close are the same hole to a cutter.
+    const stacked = refEnts.some(
+      (e) => e instanceof CircleEntity && Math.hypot(e.center.x - cx, e.center.y - cy) < 0.05,
+    );
+    if (stacked && count > 1) {
+      toast(t("patterns.circleOnCentre"));
       return false;
     }
 

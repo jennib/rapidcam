@@ -1460,6 +1460,7 @@ export const en = {
     "negativeGap": "That gap is negative enough to stack the copies on the original — they would be cut more than once.",
     "zeroSpacing": "Spacing of 0 would stack the copies on the original — they would be cut more than once.",
     "needMoreThanOne": "A pattern needs more than one copy — raise a count.",
+    "circleOnCentre": "That centre is the circle's own centre, so every copy lands on top of it and the hole would be cut more than once. Put the centre where the ring should be centred.",
     "count": "Count",
     "centreX": "Centre X ({unit})",
     "centreY": "Centre Y ({unit})",

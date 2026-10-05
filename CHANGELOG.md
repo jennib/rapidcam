@@ -26,6 +26,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A circular pattern can no longer stack every copy on the original circle.** The
+  Circular Pattern dialog opens with its centre set to the middle of whatever is selected,
+  which for a single circle is the circle's own centre. Pressing Create with that made six
+  circles in exactly the same place, with no message: it looks like one hole, and a Drill
+  toolpath on it plunges the same hole six times. The dialog now refuses, keeps itself open
+  and says the centre is the circle's own centre; type the centre of the ring instead. The
+  Linear Pattern dialog already refused its equivalent, a step of 0. A rectangle patterned
+  about its own middle is still allowed: that makes six different outlines, not six
+  stacked ones.
 - **"Save to rcamhub" on an address that cannot sign in now says so.** Signing in to rcamhub
   only works from addresses registered with the hub (rapidcam.app, the desktop app, and the
   staging and local-development addresses). From any other, such as the address of a Vercel

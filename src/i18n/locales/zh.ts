@@ -1444,6 +1444,7 @@ export const zh: TranslationDictionary = {
     "negativeGap": "该间隙负值过大，会使副本叠在原件上 — 它们会被重复切削。",
     "zeroSpacing": "间距为 0 会使副本叠在原件上 — 它们会被重复切削。",
     "needMoreThanOne": "阵列需要不止一个副本 — 请增大数量。",
+    "circleOnCentre": "该中心就是圆本身的圆心，所有副本都会叠在它上面，导致同一个孔被加工多次。请将中心设在圆环应有的中心位置。",
     "count": "数量",
     "centreX": "中心 X ({unit})",
     "centreY": "中心 Y ({unit})",
