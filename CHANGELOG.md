@@ -79,6 +79,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Choosing V-Carve now shows the V-bit on the Tool line straight away.** The toolpath
+  dialog switches the cutter to a 60° V-bit when you pick V-Carve (the type's description
+  says "Needs a V-bit"), but the collapsed Tool line kept reading "End Mill · ⌀6.00 mm"
+  until you opened and closed the section. The toolpath you got was always the V-bit; the
+  line next to it said otherwise. It now updates when the type changes, and back again
+  when you pick a type that doesn't need one.
 - **An imported SVG now lands in the middle of your stock.** It used to arrive in the
   bottom-left corner of the sheet, which is not the corner of the material: the stock sits
   inset from it, so the drawing lay beside the blank and a toolpath on it cut nothing,

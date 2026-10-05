@@ -99,17 +99,26 @@ export function buildToolSection(
   };
 
   let toolExpanded = false;
+  /**
+   * Write the one-line readout. Only while collapsed: expanded, the summary is
+   * hidden and the rows are the readout.
+   */
+  const refreshToolSummary = () => {
+    if (toolExpanded) return;
+    toolSummary.textContent = describeTool();
+    toolSummary.title = t("toolpath.toolSummaryTip");
+  };
   const applyToolCollapse = () => {
     toolContent.style.display = toolExpanded ? "" : "none";
     toolSummary.style.display = toolExpanded ? "none" : "";
     toolArrow.textContent = toolExpanded ? "▲" : "▼";
     // Rebuilt on the way back to collapsed rather than on every keystroke: the
-    // library picker and all seven fields live inside `toolContent`, so the only
-    // way to change any of them is to expand first.
-    if (!toolExpanded) {
-      toolSummary.textContent = describeTool();
-      toolSummary.title = t("toolpath.toolSummaryTip");
-    }
+    // library picker and all seven fields live inside `toolContent`, so a person
+    // can only change them by expanding first. A person is not the only thing
+    // that changes the tool: choosing the operation TYPE can (V-Carve imposes a
+    // V-bit), and that happens with the section collapsed. The change handler
+    // below refreshes it for that case.
+    refreshToolSummary();
   };
   toolSectionTitle.addEventListener("click", () => {
     toolExpanded = !toolExpanded;
@@ -481,6 +490,10 @@ export function buildToolSection(
       tipRow.setValue(state.tipDiameter);
     }
     updateToolTypeVisibility();
+    // The collapsed summary quotes the tool type; without this it kept saying
+    // "End Mill" after V-Carve imposed a V-bit, until the section was opened and
+    // closed. The saved toolpath was always right; the readout beside it was not.
+    refreshToolSummary();
     events.emitCutGeometryChanged();
     events.emitToolTypeChanged(state.toolType);
   });
