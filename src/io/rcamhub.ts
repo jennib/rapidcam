@@ -280,6 +280,9 @@ export type SignInResult =
   /** The browser refused the popup. Only allowing pop-ups fixes it — a plain
    *  link to the hub would sign them in THERE and give this app no token. */
   | { ok: false; reason: "blocked" }
+  /** This address is not registered with the OAuth client, so no window was opened:
+   *  Supabase would have answered it with a bare `invalid redirect_uri` page. */
+  | { ok: false; reason: "unregistered-origin" }
   /** They closed the window without signing in. */
   | { ok: false; reason: "cancelled" }
   /** Nothing happened for long enough that waiting stopped being useful. */

@@ -13,6 +13,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **"Save to rcamhub" on an address that cannot sign in now says so.** Signing in to rcamhub
+  only works from addresses registered with the hub (rapidcam.app, the desktop app, and the
+  staging and local-development addresses). From any other, such as the address of a Vercel
+  deployment or preview, the sign-in window opened on a bare
+  `{"code":400,"msg":"invalid redirect_uri"}` page that nobody could act on. The Save to
+  rcamhub dialog now says, before opening anything, that sign-in is not set up for that
+  address, and to save the design as a file there, open it at rapidcam.app and save from
+  there; the Sign in button is disabled. A disabled dialog button of this kind (the Sign in
+  button, also while it waits) now also looks disabled; it used to stay bright blue.
 - **The origin pickers in New Project can be read.** The three dropdowns that say where
   your machine's zero is (X, Y and Z) shared their row with a diagram and a label column
   made for "Project name", which left each about 66 px wide: the Z picker read "Top a"

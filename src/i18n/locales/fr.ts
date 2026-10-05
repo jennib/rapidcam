@@ -876,7 +876,8 @@ export const fr: TranslationDictionary = {
     "popupsBlocked": "Votre navigateur a bloqué la fenêtre de connexion. Autorisez les pop-ups pour ce site, puis réessayez.",
     "signInCancelled": "La fenêtre s'est fermée avant que vous ne soyez connecté.",
     "signInDenied": "Non connecté — vous avez choisi Pas maintenant sur rcamhub.",
-    "signInTimeout": "Le délai d'attente est dépassé. Réessayez quand vous serez prêt."
+    "signInTimeout": "Le délai d'attente est dépassé. Réessayez quand vous serez prêt.",
+    "signInUnavailableHere": "La connexion à rcamhub n'est pas configurée pour cette adresse ({host}). Elle fonctionne sur rapidcam.app et dans l'application de bureau. Pour enregistrer ce dessin sur rcamhub, enregistrez-le dans un fichier ici, ouvrez-le sur rapidcam.app, puis enregistrez-le depuis là."
   },
   "ai": {
     "title": "Assistant IA",

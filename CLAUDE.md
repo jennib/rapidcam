@@ -85,6 +85,11 @@ production backwards. **Roll back with Vercel's Instant Rollback**, not git.
   next promote. The script refuses until it is.
 - Staging talks to the **production** hub (Supabase) with the real account.
   Designs saved from staging are real.
+- **A preview or deployment URL (`*.vercel.app`) cannot save to rcamhub.** Sign-in
+  only works from the origins registered on the hub's OAuth client
+  (`SIGN_IN_ORIGINS` in [src/io/hubAuth.ts](src/io/hubAuth.ts)); anywhere else
+  Supabase answers `invalid redirect_uri`. The Save dialog says so. Test saving
+  at `next.rapidcam.app`, not at a preview.
 - Desktop releases build from tags and the format mirror publishes from `main`.
   Neither goes through `production`.
 

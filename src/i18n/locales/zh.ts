@@ -858,7 +858,8 @@ export const zh: TranslationDictionary = {
     "popupsBlocked": "您的浏览器拦截了登录弹窗。请允许本站弹窗后重试。",
     "signInCancelled": "登录窗口已在完成登录前关闭。",
     "signInDenied": "未连接 — 您在 rcamhub 上选择了“暂不”。",
-    "signInTimeout": "等待登录超时，请准备好后重试。"
+    "signInTimeout": "等待登录超时，请准备好后重试。",
+    "signInUnavailableHere": "此地址（{host}）尚未配置 rcamhub 登录。请在 rapidcam.app 或桌面应用中登录。若要把这个设计保存到 rcamhub，请先在此处将其保存为文件，然后在 rapidcam.app 中打开，并从那里保存。"
   },
   "ai": {
     "title": "AI 助手",

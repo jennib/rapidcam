@@ -55,16 +55,47 @@ const SUPABASE_URL: string =
  * The OAuth client id Supabase assigned to RapidCAM (Authentication → OAuth Apps
  * on the production project). Public — it is in every authorize URL — so it is
  * written here rather than kept in a deployment setting that could go missing.
- * Its registered redirect URIs: https://rapidcam.app/, https://next.rapidcam.app/
- * (staging — the `main` branch's deploy), https://app.rcamhub.com/ and
- * http://localhost:5173/ (checked against production 2026-09-24; staging added
- * 2026-09-25). A new origin also needs an entry in the HUB's CORS allow-list
- * (rcamhub `lib/cors.ts`, TOKEN_APP_ORIGINS): without it sign-in succeeds and
- * then reads "rcamhub did not recognise the account".
+ * Its registered redirect URIs are {@link SIGN_IN_ORIGINS} (checked against
+ * production 2026-10-05: each answers /authorize with a 302). A new origin also
+ * needs an entry in the HUB's CORS allow-list (rcamhub `lib/cors.ts`,
+ * TOKEN_APP_ORIGINS): without it sign-in succeeds and then reads "rcamhub did
+ * not recognise the account".
  */
 const CLIENT_ID: string =
   (import.meta.env?.VITE_RAPIDCAM_OAUTH_CLIENT_ID as string | undefined) ??
   "8b3a2419-a5ae-468c-b7e0-28b4b4461902";
+
+/**
+ * The origins whose `<origin>/` is registered as a redirect URI on that client
+ * (Supabase dashboard → Authentication → OAuth Apps). A COPY of that setting, so
+ * adding an origin there means adding it here too; a probe settles which is right
+ * (`GET <supabase>/auth/v1/oauth/authorize?...&redirect_uri=<origin>/`: 302 =
+ * registered, 400 `invalid redirect_uri` = not).
+ *
+ * `next.rapidcam.app` is staging, the `main` branch's deploy. Every other Vercel
+ * address (a deployment's own URL, a branch preview) is NOT registered and cannot
+ * be: Supabase matches the URI exactly, and a wildcard would hand sign-in codes
+ * to any app on that host.
+ */
+export const SIGN_IN_ORIGINS: readonly string[] = [
+  "https://rapidcam.app",
+  "https://next.rapidcam.app",
+  "https://app.rcamhub.com",
+  "http://localhost:5173",
+];
+
+/**
+ * Can sign-in to rcamhub work from here? The desktop app always can (it asks for
+ * rapidcam.app's own redirect URI, see {@link redirectUri}); a browser can only
+ * from a registered origin.
+ *
+ * Anywhere else Supabase answers /authorize with a bare `invalid redirect_uri`
+ * JSON page IN THE POPUP. That page is another origin, so the app cannot read it,
+ * and the person cannot act on it. Asked before the window is opened instead.
+ */
+export function hubSignInAvailableHere(origin: string = location.origin): boolean {
+  return Boolean(desktopBridge()) || SIGN_IN_ORIGINS.includes(origin);
+}
 
 /**
  * Where the desktop app says the code should go. Never actually loaded: the
@@ -275,7 +306,10 @@ export function consumeOAuthCallback(): boolean {
 
 export type OAuthSignInResult =
   | { ok: true }
-  | { ok: false; reason: "blocked" | "cancelled" | "timeout" | "denied" }
+  | {
+      ok: false;
+      reason: "blocked" | "cancelled" | "timeout" | "denied" | "unregistered-origin";
+    }
   | { ok: false; reason: "error"; message: string };
 
 const SIGN_IN_TIMEOUT_MS = 5 * 60_000;
@@ -317,6 +351,8 @@ function waitForCallback(popup: Window): Promise<string | null> {
  * pointed at the authorize URL once the PKCE challenge (async) is ready.
  */
 export async function signInWithOAuth(): Promise<OAuthSignInResult> {
+  // Before the popup, and still synchronous: nothing here spends the click.
+  if (!hubSignInAvailableHere()) return { ok: false, reason: "unregistered-origin" };
   const popup = window.open("about:blank", "rapidcam-signin", "popup=yes,width=520,height=720");
   if (!popup) return { ok: false, reason: "blocked" };
 
