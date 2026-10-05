@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { StorageKeys } from "../src/core/storageKeys";
 import { APP_URL, expect, test } from "./appFixture";
 
 /**
@@ -76,7 +77,7 @@ test("the X, Y and Z origin pickers show their longest option in full", async ({
 /** The Machine type picker has the longest options in the dialog, and French the longest of those. */
 for (const locale of ["en", "fr"]) {
   test(`the Machine type picker shows its longest option in full (${locale})`, async ({ page }) => {
-    await page.addInitScript((loc) => localStorage.setItem("rcam:locale", loc), locale);
+    await page.addInitScript(([key, loc]) => localStorage.setItem(key, loc), [StorageKeys.locale, locale]);
     await page.setViewportSize({ width: 1400, height: 860 });
     await openNewProject(page);
     const kind = page.locator("#npd-backdrop select").filter({ has: page.locator('option[value="mill-rotary"]') });
