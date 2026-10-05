@@ -129,6 +129,12 @@ export interface LintContext {
    * itself happens in the generator.
    */
   clampCeiling?: number | null;
+  /**
+   * The program's tool-change setting is the app's default, not something the owner
+   * chose (they have never saved Machine Settings). Read only by
+   * {@link checkAssumedToolChanger}; absent means "don't say anything".
+   */
+  toolChangerAssumed?: boolean;
   machineKind: "mill" | "laser";
   /**
    * Source document, for document-level checks that reason about geometry and
@@ -408,6 +414,39 @@ function checkToolNumberCollision(doc: CADDocument): LintFinding | null {
     params: { count: clashes.length, clashes: clashes.join("; ") },
     entityIds: [...ids],
   };
+}
+
+/**
+ * WARNING: the program changes tool automatically (an active M6), and the owner has
+ * never said whether the machine can.
+ *
+ * "Automatic tool changer" is on until told otherwise, which is right for the few
+ * machines that have one and wrong for most hobby routers. On a plain GRBL controller
+ * M6 is not a command at all: the job stops on that line with "error:20", and a
+ * newcomer has nothing to connect that to a setting. The default is deliberately NOT
+ * flipped, because the opposite mistake (no tool change posted for a machine that has
+ * a changer) is the dangerous one; this just says so, once, until Machine Settings has
+ * been saved. An M6 inside a comment is not a tool change.
+ */
+function checkAssumedToolChanger(gcode: string, ctx: LintContext): LintFinding | null {
+  if (!ctx.toolChangerAssumed) return null;
+  const lines = gcode.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const code = lines[i].split(";")[0];
+    if (!/\bM0?6\b/.test(code)) continue;
+    return {
+      code: "tool-changer-assumed",
+      severity: "warning",
+      line: i + 1,
+      message:
+        `The program asks the machine to change tool by itself (line ${i + 1}), and Machine Settings has never been told whether yours can. ` +
+        `Most hobby routers have no tool changer, and a GRBL controller stops on that line with "error:20". ` +
+        `If yours has none, untick "Automatic tool changer (emit T/M6)" in Machine Settings and export again; ` +
+        `if it has one, tick it once and this note goes away.`,
+      params: { line: i + 1 },
+    };
+  }
+  return null;
 }
 
 function checkMissingToolChange(gcode: string): LintFinding | null {
@@ -1774,6 +1813,7 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
     findings.push(checkFixtures(moves, ctx));
     findings.push(checkBedTravel(moves, ctx));
     findings.push(checkMissingToolChange(gcode));
+    findings.push(checkAssumedToolChanger(gcode, ctx));
   }
 
   const order: Record<LintSeverity, number> = { error: 0, warning: 1 };
@@ -1797,6 +1837,8 @@ export function buildLintContext(
     bed?: { width: number; height: number } | null;
     /** Highest retract the owner allows over a clamp; omit/null when unset. */
     clampCeiling?: number | null;
+    /** The tool-change setting is a default, not the owner's answer. See {@link LintContext}. */
+    toolChangerAssumed?: boolean;
   } = {},
 ): LintContext {
   const { ox, oy, zOffset } = resolveOrigin(doc);
@@ -1853,6 +1895,7 @@ export function buildLintContext(
     // about travel the machine never makes.
     bed: doc.isRotary ? null : (opts.bed ?? null),
     clampCeiling: opts.clampCeiling ?? null,
+    toolChangerAssumed: opts.toolChangerAssumed ?? false,
     machineKind: doc.isLaser ? "laser" : "mill",
     doc,
   };

@@ -56,6 +56,12 @@ export function postPrograms(
   }
 
   const programs: PostedProgram[] = [];
+  // One set of lint options for every program, so a context cannot miss one.
+  const lintOpts = {
+    bed: opts.bed,
+    clampCeiling: opts.clampCeiling,
+    toolChangerAssumed: opts.toolChangerAssumed,
+  };
   const isRotary = doc.isRotary;
   const hasBottom = !!doc.flip && doc.operations.some((op) => (op.face ?? "top") === "bottom");
   const hasInlay = doc.operations.some((op) => op.type === "inlay");
@@ -66,7 +72,7 @@ export function postPrograms(
     programs.push({
       name: `${baseName}-rotary.nc`,
       gcode: program,
-      lint: lintGCode(program, buildLintContext(doc, { bed: opts.bed, clampCeiling: opts.clampCeiling })),
+      lint: lintGCode(program, buildLintContext(doc, lintOpts)),
     });
   } else if (hasBottom) {
     const flip = doc.flip!;
@@ -78,8 +84,7 @@ export function postPrograms(
       lint: lintGCode(
         sideA,
         buildLintContext(doc, {
-          bed: opts.bed,
-          clampCeiling: opts.clampCeiling,
+          ...lintOpts,
           ...(hasPins ? { extraDepthBelowBottom: flip.pinDepth } : {}),
         }),
       ),
@@ -88,7 +93,7 @@ export function postPrograms(
       programs.push({
         name: `${baseName}-sideB.nc`,
         gcode: sideB,
-        lint: lintGCode(sideB, buildLintContext(doc, { bed: opts.bed, clampCeiling: opts.clampCeiling })),
+        lint: lintGCode(sideB, buildLintContext(doc, lintOpts)),
       });
     }
   } else if (hasInlay) {
@@ -96,19 +101,19 @@ export function postPrograms(
     programs.push({
       name: `${baseName}-female.nc`,
       gcode: female,
-      lint: lintGCode(female, buildLintContext(doc, { bed: opts.bed, clampCeiling: opts.clampCeiling })),
+      lint: lintGCode(female, buildLintContext(doc, lintOpts)),
     });
     programs.push({
       name: `${baseName}-male.nc`,
       gcode: male,
-      lint: lintGCode(male, buildLintContext(doc, { bed: opts.bed, clampCeiling: opts.clampCeiling })),
+      lint: lintGCode(male, buildLintContext(doc, lintOpts)),
     });
   } else {
     const gcode = generateGCode(doc.operations, doc, opts);
     programs.push({
       name: `${baseName}.nc`,
       gcode,
-      lint: lintGCode(gcode, buildLintContext(doc, { bed: opts.bed, clampCeiling: opts.clampCeiling })),
+      lint: lintGCode(gcode, buildLintContext(doc, lintOpts)),
     });
   }
 

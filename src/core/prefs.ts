@@ -127,6 +127,21 @@ export function getHasToolChanger(): boolean {
   }
 }
 
+/**
+ * True until Machine Settings has been saved once, when {@link getHasToolChanger}'s
+ * "yes" is a default and not an answer. The distinction matters because the two
+ * mistakes are not the same size: a program posted WITHOUT a tool change for a machine
+ * that has one cuts with the wrong tool, while one posted WITH it for a machine that
+ * has none stops on that line. So the default stays "yes", and export says so.
+ */
+export function isToolChangerAssumed(): boolean {
+  try {
+    return localStorage.getItem(TOOL_CHANGER_KEY) === null;
+  } catch {
+    return true;
+  }
+}
+
 export function setHasToolChanger(v: boolean): void {
   try {
     localStorage.setItem(TOOL_CHANGER_KEY, v ? "1" : "0");

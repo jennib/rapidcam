@@ -34,6 +34,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   browse designs on rcamhub.com, in English, French and Chinese. "Continue anyway" is
   still there for a tablet with a keyboard.
 
+- **The export screen now says when your program asks for a tool change you may not have.**
+  "Automatic tool changer" is on until you say otherwise, so a first program starts with
+  `T1 M6`. A machine with a changer needs that; a plain GRBL controller does not
+  understand it and stops on that line with "error:20", which on its own gives no hint
+  that a setting is the cause. Until Machine Settings has been saved once, the pre-flight
+  check now adds a warning naming the line and the checkbox. Saving the dialog (ticked or
+  unticked) is the answer and the note goes away. The default itself is unchanged: leaving
+  out a tool change on a machine that has a changer would cut with the wrong tool, which
+  is worse than a program that stops.
+
 - **Tell the app how fast your machine moves, for a closer run-time estimate.** Machine
   Settings has three new optional fields for a mill: rapid speed X/Y, rapid speed Z, and
   acceleration (in GRBL, `$110`–`$112` and `$120`). With them, the time on each toolpath,
