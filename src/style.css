@@ -4174,6 +4174,13 @@ button.btn.btn-primary:hover:not(:disabled) {
 .feedback-btn-send:hover {
   opacity: 0.88;
 }
+/* A disabled one has to look disabled: it was bright blue and unclickable, which reads as broken
+   (the rcamhub sign-in button, disabled where sign-in cannot work and while it waits). */
+.feedback-btn-send:disabled,
+.feedback-btn-send:disabled:hover {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 
 /* ---- Empty-drawing hint ----
    Text over the canvas that never takes the pointer, so a click on it is a click

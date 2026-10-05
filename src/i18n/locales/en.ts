@@ -870,7 +870,8 @@ export const en = {
     "popupsBlocked": "Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.",
     "signInCancelled": "That window closed before you were signed in.",
     "signInDenied": "Not connected — you chose Not now on rcamhub.",
-    "signInTimeout": "That took long enough that RapidCAM stopped waiting. Try again when you are ready."
+    "signInTimeout": "That took long enough that RapidCAM stopped waiting. Try again when you are ready.",
+    "signInUnavailableHere": "Signing in to rcamhub is not set up for this address ({host}). It works at rapidcam.app and in the desktop app. To save this design to rcamhub, save it as a file here, open it at rapidcam.app, and save from there."
   },
   "ai": {
     "title": "AI Assistant",

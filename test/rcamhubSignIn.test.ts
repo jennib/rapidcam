@@ -84,7 +84,13 @@ function relay(search: string) {
   ch.close();
 }
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  // Sign-in is only offered on an origin registered with the OAuth client (hubAuth.ts).
+  (window as unknown as { happyDOM: { setURL(u: string): void } }).happyDOM.setURL(
+    "https://rapidcam.app/",
+  );
+});
 
 afterEach(() => {
   vi.useRealTimers();

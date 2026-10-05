@@ -7,6 +7,7 @@ import {
   type HubVocabularies,
 } from "../io/rcamhub";
 import type { RcamFile } from "../io/fileio";
+import { hubSignInAvailableHere } from "../io/hubAuth";
 import { t } from "../i18n";
 
 /**
@@ -139,6 +140,16 @@ function showSignedOut(
   note.className = "feedback-label";
   note.style.display = "none";
 
+  // Say so now, not after a window opens on a bare error page: on an address that is not
+  // registered with the hub's OAuth client (a *.vercel.app deployment, a preview) the
+  // sign-in popup can only end in Supabase's "invalid redirect_uri".
+  const unavailable = !hubSignInAvailableHere();
+  if (unavailable) {
+    signIn.disabled = true;
+    note.style.display = "";
+    note.textContent = t("hub.signInUnavailableHere", { host: location.host });
+  }
+
   signIn.addEventListener("click", () => {
     signIn.disabled = true;
     signIn.textContent = t("hub.waitingSignIn");
@@ -161,8 +172,16 @@ function showSignedOut(
         return;
       }
 
-      signIn.disabled = false;
       signIn.textContent = t("hub.signIn");
+
+      // Not reachable through the disabled button; here so a result that arrives by any other
+      // route still ends on the same plain sentence.
+      if (result.reason === "unregistered-origin") {
+        signIn.disabled = true;
+        note.textContent = t("hub.signInUnavailableHere", { host: location.host });
+        return;
+      }
+      signIn.disabled = false;
 
       if (result.reason === "blocked") {
         // No fallback link on purpose: signing in on the hub's own tab would

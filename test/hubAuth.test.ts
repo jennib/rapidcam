@@ -14,11 +14,18 @@ import { StorageKeys } from "../src/core/storageKeys";
 type HubAuth = typeof import("../src/io/hubAuth");
 let auth: HubAuth;
 
+/** Where the page "is": sign-in is only offered on an origin registered with the OAuth client. */
+const setPageUrl = (url: string) =>
+  (window as unknown as { happyDOM: { setURL(u: string): void } }).happyDOM.setURL(url);
+
 beforeEach(async () => {
   vi.resetModules();
   vi.stubEnv("VITE_RAPIDCAM_OAUTH_CLIENT_ID", "client-123");
   vi.stubEnv("VITE_SUPABASE_URL", "https://sb.example");
   localStorage.clear();
+  // happy-dom's default page is localhost, which the cookie tests below rely on. Tests that
+  // exercise sign-in choose their own origin.
+  setPageUrl("http://localhost:3000/");
   auth = await import("../src/io/hubAuth");
 });
 
@@ -86,7 +93,70 @@ describe("the popup's side: consumeOAuthCallback", () => {
   });
 });
 
+/**
+ * Supabase accepts a redirect URI only if it is registered on the OAuth client, and answers
+ * anything else, at /authorize, with a bare `{"code":400,"msg":"invalid redirect_uri"}` page in
+ * the popup. The app cannot read that page (it is another origin) and the person cannot act on
+ * it, so the app has to know which addresses can sign in and say so BEFORE opening the window.
+ * Found when someone tried "Save to rcamhub" on a *.vercel.app deployment URL.
+ */
+describe("where sign-in can work", () => {
+  const registered = [
+    "https://rapidcam.app",
+    "https://next.rapidcam.app",
+    "https://app.rcamhub.com",
+    "http://localhost:5173",
+  ];
+  const unregistered = [
+    "https://rapidcam-abc123-jennibs-projects.vercel.app",
+    "https://rapidcam-git-main-jennibs-projects.vercel.app",
+    "http://localhost:5174", // Vite's next port when 5173 is taken
+    "http://127.0.0.1:5173", // the same server by number: a different origin to Supabase
+    "http://rapidcam.app", // same host, wrong scheme
+    "https://rapidcam.app.example.com",
+  ];
+
+  it.each(registered)("%s can sign in, and its redirect URI is the origin plus a slash", (origin) => {
+    setPageUrl(`${origin}/`);
+    expect(auth.hubSignInAvailableHere()).toBe(true);
+    expect(auth.redirectUri()).toBe(`${origin}/`);
+  });
+
+  it.each(unregistered)("%s cannot: Supabase would answer 400 invalid redirect_uri", (origin) => {
+    setPageUrl(`${origin}/`);
+    expect(auth.hubSignInAvailableHere()).toBe(false);
+  });
+
+  it("the desktop app always can: it asks for rapidcam.app's own redirect URI", () => {
+    setPageUrl("app://rapidcam/");
+    window.rcamDesktop = {
+      platform: "win32",
+      onOpenFile: () => {},
+      readFile: async () => "",
+      writeFile: async () => {},
+    };
+    try {
+      expect(auth.hubSignInAvailableHere()).toBe(true);
+      expect(auth.redirectUri()).toBe("https://rapidcam.app/");
+    } finally {
+      delete window.rcamDesktop;
+    }
+  });
+
+  it("signInWithOAuth on an unregistered origin opens no window at all", async () => {
+    setPageUrl("https://rapidcam-abc123-jennibs-projects.vercel.app/");
+    const open = vi.spyOn(window, "open");
+    await expect(auth.signInWithOAuth()).resolves.toEqual({
+      ok: false,
+      reason: "unregistered-origin",
+    });
+    expect(open).not.toHaveBeenCalled();
+  });
+});
+
 describe("signInWithOAuth", () => {
+  beforeEach(() => setPageUrl("https://rapidcam.app/"));
+
   function fakePopup() {
     const popup = {
       closed: false,
