@@ -64,6 +64,7 @@ import type { ExampleEntry } from "./examples";
 import type { RcamFile, RecentEntry } from "./fileio";
 import { applyFile, openFile, parseRcam, pushRecent, saveFile, serializeDoc } from "./fileio";
 import { forgetHubOrigin } from "./hubLink";
+import { centerOn } from "./placement";
 import { loadRecentPayload } from "./recentsStore";
 import { buildDesignLink } from "./shareLink";
 import { exportSTL, type StlExportOptions } from "./stlExport";
@@ -1440,6 +1441,11 @@ export class ProjectManager {
         entities = result.entities;
       }
     }
+
+    // Onto the material, not the corner of the sheet beside it (see io/placement.ts).
+    // A rotary job has no separate blank: its canvas is the surface.
+    const { stockRect, canvas } = this.doc;
+    centerOn(entities, stockRect ?? { x: 0, y: 0, width: canvas.width, height: canvas.height });
 
     this.pushHistory();
     for (const e of entities) {

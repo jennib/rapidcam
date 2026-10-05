@@ -74,6 +74,84 @@ test("an SVG dropped on the editor is imported, and the editor stays", async ({ 
   await expect(page.locator(".file-drop-overlay")).toHaveCount(0);
 });
 
+test("an SVG lands in the middle of the stock, not in the corner of the sheet beside it", async ({
+  page,
+}) => {
+  // Found by doing exactly this as a newcomer: the plate arrived entirely outside the
+  // blank, and a toolpath on it would have cut nothing.
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await newProject(page);
+
+  await dropFile(page, {
+    name: "plate.svg",
+    type: "image/svg+xml",
+    text: `<svg xmlns="http://www.w3.org/2000/svg" width="80mm" height="50mm" viewBox="0 0 80 50">
+      <rect x="0" y="0" width="80" height="50"/>
+      <circle cx="15" cy="25" r="5"/>
+    </svg>`,
+  });
+  await expect.poll(() => drawn(page), { timeout: 5000 }).toBe(2);
+
+  const { min, max, stock } = await page.evaluate(() => {
+    const doc = (window as any).__app.doc;
+    const b = doc.entities.filter((e: any) => e.id !== "__origin__").map((e: any) => e.bounds());
+    return {
+      min: {
+        x: Math.min(...b.map((x: any) => x.min.x)),
+        y: Math.min(...b.map((x: any) => x.min.y)),
+      },
+      max: {
+        x: Math.max(...b.map((x: any) => x.max.x)),
+        y: Math.max(...b.map((x: any) => x.max.y)),
+      },
+      stock: doc.stockRect as { x: number; y: number; width: number; height: number },
+    };
+  });
+  // Centred on the stock, with room all round for an outside profile (a 6 mm cutter
+  // runs a diameter past the line), and the stock is NOT at the sheet corner, which is
+  // why an import used to miss it entirely.
+  expect((min.x + max.x) / 2).toBeCloseTo(stock.x + stock.width / 2, 3);
+  expect((min.y + max.y) / 2).toBeCloseTo(stock.y + stock.height / 2, 3);
+  expect(min.x - stock.x).toBeGreaterThanOrEqual(6);
+  expect(min.y - stock.y).toBeGreaterThanOrEqual(6);
+  expect(stock.x + stock.width - max.x).toBeGreaterThanOrEqual(6);
+  expect(stock.y + stock.height - max.y).toBeGreaterThanOrEqual(6);
+  expect(stock.x).toBeGreaterThan(0);
+});
+
+test("it centres on the STOCK, even when the stock is not centred on the sheet", async ({
+  page,
+}) => {
+  // In a new project the stock is centred on the sheet, so centring on either gives the
+  // same answer. A design opened from a file need not be set up that way, and the
+  // blank is what the cutter works on.
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await newProject(page);
+  await page.evaluate(() => {
+    const doc = (window as any).__app.doc;
+    doc.stockRect = { x: 20, y: 30, width: 120, height: 90 };
+    doc.emitChange();
+  });
+
+  await dropFile(page, {
+    name: "plate.svg",
+    type: "image/svg+xml",
+    text: `<svg xmlns="http://www.w3.org/2000/svg" width="80mm" height="50mm" viewBox="0 0 80 50">
+      <rect x="0" y="0" width="80" height="50"/>
+    </svg>`,
+  });
+  await expect.poll(() => drawn(page), { timeout: 5000 }).toBe(1);
+
+  const c = await page.evaluate(() => {
+    const doc = (window as any).__app.doc;
+    const b = doc.entities.find((e: any) => e.id !== "__origin__").bounds();
+    return { x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 };
+  });
+  // The middle of the stock is (80, 75); the middle of the sheet is elsewhere.
+  expect(c.x).toBeCloseTo(80, 3);
+  expect(c.y).toBeCloseTo(75, 3);
+});
+
 test("the overlay shows while a file is held over the window", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await newProject(page);

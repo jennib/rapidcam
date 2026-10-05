@@ -69,6 +69,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **An imported SVG now lands in the middle of your stock.** It used to arrive in the
+  bottom-left corner of the sheet, which is not the corner of the material: the stock sits
+  inset from it, so the drawing lay beside the blank and a toolpath on it cut nothing,
+  with no hint why. It is now centred on the stock (on the whole surface for a rotary
+  job), with room round it for an outside profile. The import still arrives selected and
+  grouped, so it moves as one. DXF import is unchanged: it still puts the drawing's
+  origin at the stock's corner.
 - **Over several clamps, the error now quotes the tallest.** When one move crossed more
   than one clamp, the "needs Z ≥" figure came from whichever the check met first, so a
   5 mm clamp listed ahead of a 15 mm one told you 5.
