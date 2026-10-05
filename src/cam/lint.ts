@@ -44,7 +44,7 @@ import { reliefImageIds, sharedReliefImageIds } from "./reliefOps";
 import { reliefFinishRemaining } from "./rest";
 import { DEFAULT_STANDING_TAB, standingTabWidth, tabWidthFor } from "./tabs";
 import { checkMachinability, nominalSets } from "./machinability";
-import { collectClosedLoops } from "./loops";
+import { collectClosedLoops, pointInPolygon } from "./loops";
 import { intersectPolygonSets, offsetPolygons, signedArea, subtractPolygonSets } from "./offset";
 import type { Vec2 } from "../core/vec2";
 import { type OpFloor, opStockFloors } from "./stockRasterizer";
@@ -1721,6 +1721,59 @@ function checkAreaClearingTool(doc: CADDocument): LintFinding | null {
   };
 }
 
+/**
+ * A pocket whose picked outlines include one that lies INSIDE another.
+ *
+ * Pick a rectangle and a circle inside it under "Pick the outlines yourself" and the program clears
+ * the circle too: it is a second outline to pocket, not an island. Measured on the exported G-code
+ * by sweeping the tool over the floor, 100% of the circle's area was cut, the same as with the
+ * rectangle alone; pre-flight said nothing. That is the opposite of what every CAD package does
+ * with a nested shape, and of what the help promised ("Island Detection: automatically detects and
+ * preserves internal features").
+ *
+ * The pocket leaves a boss standing only when the inner shape is in `islandIds`, or the area was
+ * chosen by flood fill (`regions`, where anything enclosed is an island automatically, so those
+ * are skipped here). Making nesting imply an island would change what a saved file cuts, a silent
+ * migration, so this reports the mismatch instead. WARNING, not error: clearing a nested shape is
+ * sometimes meant (two pockets, one inside the other), and the dialog's own answer is one setting.
+ *
+ * Nesting means EVERY vertex of the inner loop is inside the outer one: a circle that crosses the
+ * edge overlaps, which the pocket handles as one merged region, and is not reported.
+ */
+function checkPocketNestedOutlines(doc: CADDocument): LintFinding[] {
+  const findings: LintFinding[] = [];
+  const loops = collectClosedLoops(doc.entities);
+  for (const op of doc.operations) {
+    if (op.type !== "pocket" || op.regions?.length) continue;
+    const picked = new Set(op.entityIds);
+    const islands = new Set(op.islandIds ?? []);
+    const outlines = loops.filter(
+      (L) => L.ids.length > 0 && L.ids.every((id) => picked.has(id) && !islands.has(id)),
+    );
+    const nested = outlines.filter((inner) =>
+      outlines.some(
+        (outer) => outer !== inner && inner.verts.every((v) => pointInPolygon(v, outer.verts)),
+      ),
+    );
+    if (nested.length === 0) continue;
+    const many = nested.length > 1;
+    findings.push({
+      code: "pocket-nested-outline",
+      severity: "warning",
+      message:
+        `"${op.name}": ${nested.length} picked outline${many ? "s lie" : " lies"} inside ` +
+        `${many ? "other picked outlines" : "another picked outline"}, so ` +
+        `${many ? "they are" : "it is"} cleared too instead of being left standing as ` +
+        `${many ? "islands" : "an island"}. To leave ${many ? "them" : "it"} standing, set ` +
+        `"What to cut" to "Click inside an area (flood fill)" and click between the shapes.`,
+      params: { name: op.name, count: nested.length },
+      entityIds: nested.flatMap((L) => L.ids),
+      opId: op.id,
+    });
+  }
+  return findings;
+}
+
 export function lintDocument(ctx: LintContext): LintFinding[] {
   const doc = ctx.doc;
   if (!doc) return [];
@@ -1775,6 +1828,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   findings.push(checkAreaClearingTool(doc));
   findings.push(...checkTabWidth(doc));
   findings.push(...checkTabsOnShallowCut(doc));
+  findings.push(...checkPocketNestedOutlines(doc));
   findings.push(checkReliefPassMismatch(doc));
   findings.push(...checkInlayFit(doc));
   findings.push(...checkReliefThroughStock(doc));
