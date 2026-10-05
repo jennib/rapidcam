@@ -155,6 +155,30 @@ export interface LiveUndoRedoResult {
   entityCount: number;
 }
 
+/**
+ * Ask the browser for one file of the given `accept` types. Resolves null when the
+ * picker is dismissed.
+ */
+function pickFile(accept: string): Promise<File | null> {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = accept;
+  return new Promise<File | null>((resolve) => {
+    let settled = false;
+    const settle = (v: File | null) => {
+      if (!settled) {
+        settled = true;
+        resolve(v);
+      }
+    };
+    // `cancel` = picker dismissed with no file; avoids the focus+timeout race
+    // that could drop a real selection (see openFile in fileio.ts).
+    input.addEventListener("cancel", () => settle(null));
+    input.addEventListener("change", () => settle(input.files?.[0] ?? null));
+    input.click();
+  });
+}
+
 export class ProjectManager {
   history = new History<DocSnapshot>();
   currentFileName = t("topbar.untitled");
@@ -366,6 +390,25 @@ export class ProjectManager {
     fileName: string,
     handle: FileSystemFileHandle,
   ): Promise<boolean> {
+    return this.openRcamText(text, fileName, handle, "os");
+  }
+
+  /**
+   * Open a `.rcam` that was dropped on the window. Same path as File → Open and
+   * the OS hand-off (discard prompt, recents, post-open review), with no file
+   * handle: a browser gives a drop no way to write back, so the first Save asks
+   * where to put it, exactly as for an example.
+   */
+  async openDropped(file: File): Promise<boolean> {
+    return this.openRcamText(await file.text(), file.name, null, "drop");
+  }
+
+  private async openRcamText(
+    text: string,
+    fileName: string,
+    handle: FileSystemFileHandle | null,
+    source: "os" | "drop",
+  ): Promise<boolean> {
     const name = fileName.replace(/\.rcam$/i, "");
     let file: RcamFile;
     try {
@@ -376,9 +419,11 @@ export class ProjectManager {
     }
     if (!(await this.confirmDiscard(t("dialog.discardActionOpenNamed", { name })))) return false;
     pushRecent({ name, savedAt: Date.now(), data: file });
-    track("project_opened", { source: "os" });
+    track("project_opened", { source });
     this.loadDocument(file, name, handle);
-    this.openedFromOs = true;
+    // Only the OS hand-off can arrive before startup shows the splash; a drop
+    // needs the page to be up already.
+    if (source === "os") this.openedFromOs = true;
     void this.reviewOpenedFile(file, name);
     return true;
   }
@@ -1106,22 +1151,15 @@ export class ProjectManager {
     await saveDraft(this.currentFileName, data);
   }
 
-  async imageImport(): Promise<void> {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "image/png,image/jpeg,image/webp,image/bmp,image/gif";
-    const file = await new Promise<File | null>((resolve) => {
-      let settled = false;
-      const settle = (v: File | null) => {
-        if (!settled) {
-          settled = true;
-          resolve(v);
-        }
-      };
-      input.addEventListener("cancel", () => settle(null));
-      input.addEventListener("change", () => settle(input.files?.[0] ?? null));
-      input.click();
-    });
+  /**
+   * The four importers below take the file as an optional argument: the menu
+   * calls them bare and gets the picker, a file dropped on the window calls them
+   * with the file in hand. Same code after that line, so a drop can never import
+   * differently from the menu.
+   */
+  async imageImport(dropped?: File): Promise<void> {
+    const file =
+      dropped ?? (await pickFile("image/png,image/jpeg,image/webp,image/bmp,image/gif"));
     if (!file) return;
 
     let decoded: Awaited<ReturnType<typeof decodeImageFile>>;
@@ -1168,22 +1206,8 @@ export class ProjectManager {
    * all work on an imported model with no knowledge that one exists — and the
    * .rcam file stays a design file rather than a mesh container.
    */
-  async stlImport(): Promise<void> {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".stl,model/stl";
-    const file = await new Promise<File | null>((resolve) => {
-      let settled = false;
-      const settle = (v: File | null) => {
-        if (!settled) {
-          settled = true;
-          resolve(v);
-        }
-      };
-      input.addEventListener("cancel", () => settle(null));
-      input.addEventListener("change", () => settle(input.files?.[0] ?? null));
-      input.click();
-    });
+  async stlImport(dropped?: File): Promise<void> {
+    const file = dropped ?? (await pickFile(".stl,model/stl"));
     if (!file) return;
 
     let mesh: ReturnType<typeof parseSTL>;
@@ -1276,22 +1300,8 @@ export class ProjectManager {
     });
   }
 
-  async dxfImport(): Promise<void> {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".dxf";
-    const file = await new Promise<File | null>((resolve) => {
-      let settled = false;
-      const settle = (v: File | null) => {
-        if (!settled) {
-          settled = true;
-          resolve(v);
-        }
-      };
-      input.addEventListener("cancel", () => settle(null));
-      input.addEventListener("change", () => settle(input.files?.[0] ?? null));
-      input.click();
-    });
+  async dxfImport(dropped?: File): Promise<void> {
+    const file = dropped ?? (await pickFile(".dxf"));
     if (!file) return;
 
     const text = await file.text();
@@ -1399,24 +1409,8 @@ export class ProjectManager {
     }
   }
 
-  async svgImport(): Promise<void> {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".svg,image/svg+xml";
-    const file = await new Promise<File | null>((resolve) => {
-      let settled = false;
-      const settle = (v: File | null) => {
-        if (!settled) {
-          settled = true;
-          resolve(v);
-        }
-      };
-      // `cancel` = picker dismissed with no file; avoids the focus+timeout race
-      // that could drop a real selection (see openFile in fileio.ts).
-      input.addEventListener("cancel", () => settle(null));
-      input.addEventListener("change", () => settle(input.files?.[0] ?? null));
-      input.click();
-    });
+  async svgImport(dropped?: File): Promise<void> {
+    const file = dropped ?? (await pickFile(".svg,image/svg+xml"));
     if (!file) return;
 
     const text = await file.text();

@@ -4156,6 +4156,92 @@ button.btn.btn-primary:hover:not(:disabled) {
   opacity: 0.88;
 }
 
+/* ---- Empty-drawing hint ----
+   Text over the canvas that never takes the pointer, so a click on it is a click
+   on the canvas underneath. `hidden` is the display rule (set from
+   startHint.ts); the attribute selector keeps it winning over `display:` below. */
+.start-hint {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  max-width: min(440px, calc(100% - 48px));
+  padding: 16px 22px;
+  text-align: center;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.6;
+  pointer-events: none;
+  user-select: none;
+}
+.start-hint[hidden] {
+  display: none;
+}
+.start-hint-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.start-hint-keys {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 8px;
+  color: var(--text);
+}
+.start-hint-key kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 6px;
+  margin-right: 2px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: 600 12px var(--font);
+  color: var(--text);
+}
+
+/* ---- Drop-a-file overlay ----
+   Never takes the pointer: the drop is caught on the document, and an overlay that
+   intercepted events would swallow the dragleave that removes it. Above the start
+   screen (z 2000) so the target shows there too; it is never raised over a dialog
+   (z 1000), because a dialog being open means the drop is refused. */
+.file-drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  outline: 3px dashed var(--accent);
+  outline-offset: -12px;
+}
+.file-drop-card {
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 18px 28px;
+  text-align: center;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+  font-family: var(--font);
+}
+.file-drop-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+}
+.file-drop-hint {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
 /* ---- Mobile / small-screen warning overlay ---- */
 .mobile-warning {
   position: fixed;
@@ -4193,8 +4279,36 @@ button.btn.btn-primary:hover:not(:disabled) {
   line-height: 1.6;
   margin: 0;
 }
+.mobile-warning-lead {
+  font-size: 16px;
+  color: var(--text);
+  line-height: 1.4;
+  margin: 0;
+}
+/* 44px is the touch-target floor; this card is read on a phone, so the buttons
+   are sized for a thumb rather than a mouse. */
+.mobile-warning-primary {
+  margin-top: 4px;
+  min-height: 44px;
+  padding: 0 24px;
+  background: var(--accent);
+  border: 0;
+  border-radius: 8px;
+  color: #06121f;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mobile-warning-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  font-size: 14px;
+}
 .mobile-warning-continue {
   margin-top: 8px;
+  min-height: 44px;
   padding: 8px 20px;
   background: transparent;
   border: 1px solid var(--border);

@@ -75,7 +75,7 @@ async function withOp(page: Page, op: unknown, extra: Record<string, unknown> = 
     },
     [op, extra] as [unknown, Record<string, unknown>],
   );
-  await page.locator("text=Toolpaths").first().click();
+  await page.locator('.rtab[data-tab="cam"]').click();
   await page.waitForTimeout(250);
 }
 
@@ -158,7 +158,7 @@ test("a mill document has no capture button — there is no beam to record", asy
     },
     { ...CELL_OP, laserOverride: false },
   );
-  await page.locator("text=Toolpaths").first().click();
+  await page.locator('.rtab[data-tab="cam"]').click();
   await page.waitForTimeout(250);
 
   // The positive control this test is worthless without: the card has to be on
