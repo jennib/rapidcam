@@ -19,7 +19,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity, RectEntity } from "../src/model/entities";
 import { createLinearPattern } from "../src/model/patternEngine";
-import { openLinearPatternDialog } from "../src/ui/patternDialogs";
+import { openCircularPatternDialog, openLinearPatternDialog } from "../src/ui/patternDialogs";
 
 function docWithSelectedCircle() {
   const doc = new CADDocument({ width: 300, height: 300 });
@@ -246,5 +246,92 @@ describe("the boundary control", () => {
     // 150, 190 and 230. The panel reaches x=200: the 190 copy (185..195) fits,
     // the 230 one does not. Five asked for, four generated — culling bit.
     expect(pat.instanceIds).toHaveLength(4);
+  });
+});
+
+/**
+ * The circular pattern dialog, and the one setting that stacks every copy.
+ *
+ * Found by drawing a bolt circle for the "drill a ring of holes" guide. The dialog's default centre
+ * is the centroid of the selection, which for a single circle IS the circle's own centre. Pressing
+ * Create with it made six circles at exactly 70,90 (measured in the app), with no warning: the
+ * drawing looks like one hole, and a Drill toolpath on it plunges the same hole six times. The
+ * linear dialog has refused its equivalent (a step of 0) since the refusals above.
+ */
+describe("the circular pattern dialog", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  /** Count, Centre X, Centre Y, Total angle, in dialog order. */
+  const set = (v: { count?: string; cx?: string; cy?: string }) => {
+    const f = fields();
+    if (v.count !== undefined) f[0].value = v.count;
+    if (v.cx !== undefined) f[1].value = v.cx;
+    if (v.cy !== undefined) f[2].value = v.cy;
+  };
+
+  it("makes a ring when the centre is somewhere else (the control)", () => {
+    const { doc } = docWithSelectedCircle(); // circle at 30,30
+    openCircularPatternDialog(doc, () => {});
+    // Origin-agnostic: the fields are in WCS, so move the default centre 30 mm along X.
+    const cx = String(Number(fields()[1].value) + 30);
+    set({ count: "6", cx });
+    applyBtn()?.click();
+
+    expect(circles(doc)).toHaveLength(6);
+    expect(dialogOpen()).toBe(false);
+  });
+
+  it("refuses the DEFAULT centre of a lone circle: every copy would land on it", () => {
+    const { doc } = docWithSelectedCircle();
+    openCircularPatternDialog(doc, () => {});
+    applyBtn()?.click(); // nothing typed: the dialog's own defaults
+
+    expect(circles(doc)).toHaveLength(1); // nothing made
+    expect(toastText()).toMatch(/own centre/i);
+    expect(toastText()).toMatch(/more than once/i);
+    expect(dialogOpen()).toBe(true); // open, so the centre can be corrected
+  });
+
+  it("refuses a circle on the centre even when other shapes are selected with it", () => {
+    const { doc, c } = docWithSelectedCircle();
+    const other = doc.add(new CircleEntity({ x: 80, y: 30 }, 5));
+    other.selected = true;
+    openCircularPatternDialog(doc, () => {});
+    // The centroid of the two is 55,30, so type the first circle's own centre instead.
+    set({ cx: String(Number(fields()[1].value) + (c.center.x - 55)) });
+    applyBtn()?.click();
+
+    expect(circles(doc)).toHaveLength(2);
+    expect(toastText()).toMatch(/own centre/i);
+  });
+
+  it("still refuses when the centre is a hair off, as typed numbers often are", () => {
+    // The dialog shows two decimals; a circle at 30.004 displays as 30.00, so the default centre
+    // is not EXACTLY the circle's. Copies 0.004 mm apart are the same hole to the cutter.
+    const { doc, c } = docWithSelectedCircle();
+    c.center = { x: 30.004, y: 30 };
+    openCircularPatternDialog(doc, () => {});
+    applyBtn()?.click();
+
+    expect(circles(doc)).toHaveLength(1);
+    expect(toastText()).toMatch(/own centre/i);
+  });
+
+  it("does NOT refuse a rectangle patterned about its own centre", () => {
+    // The control that keeps the rule from being over-broad: turning a rectangle about its middle
+    // makes six DIFFERENT outlines (a star of overlapping rectangles), not six stacked ones.
+    const doc = new CADDocument({ width: 300, height: 300 });
+    const r = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 60, y: 40 }));
+    r.selected = true;
+    openCircularPatternDialog(doc, () => {});
+    applyBtn()?.click();
+
+    // Six instances: the rotated ones are outlines rather than RectEntitys, so count the pattern.
+    expect(doc.patterns).toHaveLength(1);
+    expect(doc.patterns[0].instanceIds.flat().length + 1).toBeGreaterThanOrEqual(6);
+    expect(toastText()).not.toMatch(/own centre/i);
+    expect(dialogOpen()).toBe(false);
   });
 });
