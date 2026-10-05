@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [2.3.0] — 2026-10-05
+
 ### Added
 
 - **Drop a file on RapidCAM to open or import it.** Drag a `.rcam` design, an SVG, a DXF, an
