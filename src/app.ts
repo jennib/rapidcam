@@ -111,6 +111,7 @@ import { PropertiesBar } from "./ui/propertiesBar";
 import { SELECT_OTHER_DELAY_MS, showSelectOther } from "./ui/selectOther";
 import { SettingsBar } from "./ui/settingsBar";
 import { showShortcutOverlay } from "./ui/shortcutOverlay";
+import { StartHint } from "./ui/startHint";
 import { StatusBar, solveStatusLabel } from "./ui/statusBar";
 import { openStlExportDialog } from "./ui/stlExportDialog";
 import { toast } from "./ui/toast";
@@ -587,6 +588,8 @@ export class App {
       () => this.onVariablesChanged(),
       this.project.pushHistory,
     );
+
+    new StartHint(dom.canvasHost, this.doc);
 
     this.doc.onChange(this.requestRender);
     this.doc.onChange(() => this.schedulePreviewUpdate());

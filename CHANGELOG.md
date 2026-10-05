@@ -13,6 +13,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Drop a file on RapidCAM to open or import it.** Drag a `.rcam` design, an SVG, a DXF, an
+  STL or a picture onto the window and it opens or imports exactly as the matching File
+  menu item does (including the units question for a DXF or an SVG that doesn't say what
+  size it is). A design dropped on the start screen opens and closes the start screen. A
+  file RapidCAM can't read is turned away with a message; before, some browsers would
+  have replaced the editor with the file. Dropping while a dialog is open is refused, and
+  with several files only the first one RapidCAM understands is used.
+
+- **A new drawing now says what to do first.** On an empty drawing, a quiet note over the
+  canvas names the three steps: draw a shape (with the shortcut keys for rectangle, circle
+  and line), or bring a file in, then open the Toolpaths tab, add a toolpath and generate
+  the G-code. It disappears as soon as there is a shape or a toolpath, and never takes a
+  click.
+
+- **A phone now gets a page it can use.** Opening RapidCAM on a phone used to show a
+  dead-end "open this on a desktop" card, in English whatever the language. It now says
+  what RapidCAM is, has a "Send me the link" button (the phone's own share sheet, so the
+  link can go to your own mail or messages; a design link keeps its design) and a link to
+  browse designs on rcamhub.com, in English, French and Chinese. "Continue anyway" is
+  still there for a tablet with a keyboard.
+
 - **Tell the app how fast your machine moves, for a closer run-time estimate.** Machine
   Settings has three new optional fields for a mill: rapid speed X/Y, rapid speed Z, and
   acceleration (in GRBL, `$110`–`$112` and `$120`). With them, the time on each toolpath,
@@ -48,6 +69,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **An imported SVG now lands in the middle of your stock.** It used to arrive in the
+  bottom-left corner of the sheet, which is not the corner of the material: the stock sits
+  inset from it, so the drawing lay beside the blank and a toolpath on it cut nothing,
+  with no hint why. It is now centred on the stock (on the whole surface for a rotary
+  job), with room round it for an outside profile. The import still arrives selected and
+  grouped, so it moves as one. DXF import is unchanged: it still puts the drawing's
+  origin at the stock's corner.
 - **Over several clamps, the error now quotes the tallest.** When one move crossed more
   than one clamp, the "needs Z ≥" figure came from whichever the check met first, so a
   5 mm clamp listed ahead of a 15 mm one told you 5.
