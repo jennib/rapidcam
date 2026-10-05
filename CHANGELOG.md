@@ -79,6 +79,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **The Parametric Box example now keeps cutting all the way through when you change the
+  material thickness.** Changing the thickness resized the end panel as advertised, but
+  the cut depth was a typed number, so 12 mm ply was cut 9.5 mm deep: pre-flight caught it
+  (the tabs never free the part), yet the one edit the example exists to show needed a
+  second manual fix. The depth is now `-(stock + 0.5)`, the way the box-joint example
+  already does it, and a test changes the thickness from 3 to 18 mm and checks the panel,
+  the depth and the posted program each time. A copy of the example you already saved
+  keeps its typed depth.
 - **An imported SVG now lands in the middle of your stock.** It used to arrive in the
   bottom-left corner of the sheet, which is not the corner of the material: the stock sits
   inset from it, so the drawing lay beside the blank and a toolpath on it cut nothing,
