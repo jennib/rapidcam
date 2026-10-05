@@ -11,6 +11,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The origin pickers in New Project can be read.** The three dropdowns that say where
+  your machine's zero is (X, Y and Z) shared their row with a diagram and a label column
+  made for "Project name", which left each about 66 px wide: the Z picker read "Top a"
+  instead of "Top of stock", so a beginner could not see their own choice without opening
+  the list. The rotary Z0 picker ("Rotary centre (axis)") and the Machine type picker
+  ("CNC Mill — Rotary / 4th axis") were cut off the same way. The axis rows now use a
+  narrow label, and those two put their label above a full-width picker. A browser test
+  measures each picker against its longest option, in English and French.
+
 ---
 
 ## [2.3.0] — 2026-10-05

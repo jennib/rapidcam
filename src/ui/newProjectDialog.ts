@@ -289,6 +289,9 @@ export function openNewProjectDialog(
 
   const originLeft = document.createElement("div");
   originLeft.style.flex = "1 1 auto";
+  // Shares its row with the diagram, so the 110px label column made for "Project name" would
+  // leave each picker about 66px, too narrow to read "Top of stock". See .npd-origin-fields.
+  originLeft.className = "npd-origin-fields";
 
   originLeft.appendChild(row("X", oxSel));
   originLeft.appendChild(row("Y", oySel));
@@ -304,6 +307,8 @@ export function openNewProjectDialog(
   ]);
   zeroSel.value = initial.rotary?.zero ?? defaults.rotary?.zero ?? "surface";
   const zeroRow = row(t("newProject.rotaryZ0"), zeroSel);
+  // Its label is a word, not an axis letter, and its options are long: label above, picker full width.
+  zeroRow.classList.add("npd-stacked");
   originLeft.appendChild(zeroRow);
 
   const originRight = document.createElement("div");
@@ -334,6 +339,8 @@ export function openNewProjectDialog(
   const mkSel = sel(MACHINE_KINDS.map(([k]) => [k, getMachineKindLabel(k)]));
   mkSel.value = initial.machineKind ?? lastMachineKind ?? defaults.machineKind ?? "mill";
   const macRow = row(t("newProject.machineType"), mkSel);
+  // "CNC Mill — Rotary / 4th axis" does not fit beside a 110px label; stack it like the Z0 picker.
+  macRow.classList.add("npd-stacked");
   macSec.appendChild(macRow);
   // Machine TYPE stays: head x stock is a property of the design (laser ops do
   // not map onto mill ops, and a rotary canvas is an unrolled cylinder). The

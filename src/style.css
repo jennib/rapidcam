@@ -2706,6 +2706,25 @@ button.cbtn.solve {
   width: 0;
 }
 
+/* New Project's origin pickers sit beside a diagram, with room for about 200px. An axis letter
+   needs 24px of label, not the 110px of "Project name". */
+.npd-origin-fields > .tp-field > label {
+  width: 24px;
+}
+/* A row whose picker has long options (rotary Z0, Machine type) puts its label above it. */
+.npd-dialog .tp-field.npd-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.npd-dialog .tp-field.npd-stacked > label {
+  width: auto;
+}
+.npd-dialog .tp-field.npd-stacked > .unit {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
 .tp-name-input {
   width: 100%;
   flex: 1 1 auto;
