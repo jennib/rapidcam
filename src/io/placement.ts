@@ -12,6 +12,12 @@
  * outside profile needs (the cutter runs a tool diameter past the line, so a part
  * flush with the edge of the stock sends it off the stock). It is also easy to
  * undo, since the import arrives selected and grouped and moves as one.
+ *
+ * A picture is the same problem with one more number. It used to be sized at 60% of
+ * the SHEET, which was the whole work area until the stock became a smaller blank
+ * inside a bigger sheet (room for clamps). On a 120 mm laser blank that placed a
+ * 132 mm picture, and the first export ended in "85,546 moves travel outside the
+ * stock". So pictures are sized from the stock too (see {@link fitPicture}).
  */
 
 import { selectionBounds } from "../core/transform";
@@ -22,6 +28,40 @@ export interface Rect {
   y: number;
   width: number;
   height: number;
+}
+
+/**
+ * The rectangle an import belongs on: the stock, or the whole canvas when there is no
+ * separate blank (a rotary job's canvas IS the unrolled surface).
+ */
+export function placementTarget(doc: {
+  stockRect: Rect | null;
+  canvas: { width: number; height: number };
+}): Rect {
+  return doc.stockRect ?? { x: 0, y: 0, width: doc.canvas.width, height: doc.canvas.height };
+}
+
+/**
+ * Where a picture of `pxWidth` x `pxHeight` lands on `target`: aspect kept, the longer
+ * side `fraction` of the SMALLER side of the target, centred. Whatever the shape of
+ * either, it fits: the longer side is at most `fraction` of the smaller target side, so
+ * the shorter side is too. The person can then set an exact size in the properties panel.
+ */
+export function fitPicture(
+  pxWidth: number,
+  pxHeight: number,
+  target: Rect,
+  fraction = 0.8,
+): Rect {
+  const longest = Math.min(target.width, target.height) * fraction;
+  const width = pxWidth >= pxHeight ? longest : (longest * pxWidth) / pxHeight;
+  const height = pxHeight >= pxWidth ? longest : (longest * pxHeight) / pxWidth;
+  return {
+    x: target.x + target.width / 2 - width / 2,
+    y: target.y + target.height / 2 - height / 2,
+    width,
+    height,
+  };
 }
 
 /**

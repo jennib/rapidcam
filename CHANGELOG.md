@@ -79,6 +79,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A picture you drop or import now fits your material.** It was sized from the sheet
+  around the stock instead of the stock itself, so on a 120 mm laser blank a picture arrived
+  132 mm square, bigger than the material, and the first export ended in a red "85,546 moves
+  travel outside the stock". A picture is now 80% of the blank's shorter side, centred on the
+  blank (the whole surface for a rotary job), keeping its shape; you can still set an exact
+  size in the properties panel. An imported 3-D model keeps its true size and is now centred
+  on the blank too.
 - **The Parametric Box example now keeps cutting all the way through when you change the
   material thickness.** Changing the thickness resized the end panel as advertised, but
   the cut depth was a typed number, so 12 mm ply was cut 9.5 mm deep: pre-flight caught it

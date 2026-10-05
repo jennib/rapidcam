@@ -64,7 +64,7 @@ import type { ExampleEntry } from "./examples";
 import type { RcamFile, RecentEntry } from "./fileio";
 import { applyFile, openFile, parseRcam, pushRecent, saveFile, serializeDoc } from "./fileio";
 import { forgetHubOrigin } from "./hubLink";
-import { centerOn } from "./placement";
+import { centerOn, fitPicture, placementTarget } from "./placement";
 import { loadRecentPayload } from "./recentsStore";
 import { buildDesignLink } from "./shareLink";
 import { exportSTL, type StlExportOptions } from "./stlExport";
@@ -1178,21 +1178,12 @@ export class ProjectManager {
       const gray = adjustGrey(decoded.gray, adj);
       const id = registerGrey(decoded.name, decoded.width, decoded.height, gray);
 
-      // Size to fit within ~60% of the smaller work-area dimension, keeping aspect,
-      // and centre it on the canvas. The user can then resize/reposition or set an
-      // exact size in the properties panel.
-      const maxDim = Math.min(this.doc.canvas.width, this.doc.canvas.height) * 0.6;
-      const widthMM =
-        decoded.width >= decoded.height ? maxDim : (maxDim * decoded.width) / decoded.height;
-      const heightMM =
-        decoded.height >= decoded.width ? maxDim : (maxDim * decoded.height) / decoded.width;
-      const pos = {
-        x: this.doc.canvas.width / 2 - widthMM / 2,
-        y: this.doc.canvas.height / 2 - heightMM / 2,
-      };
+      // On the MATERIAL, not the sheet around it: see io/placement.ts. The user can then
+      // resize/reposition or set an exact size in the properties panel.
+      const fit = fitPicture(decoded.width, decoded.height, placementTarget(this.doc));
 
       this.pushHistory();
-      const ent = new RasterImageEntity(id, pos, widthMM, heightMM);
+      const ent = new RasterImageEntity(id, { x: fit.x, y: fit.y }, fit.width, fit.height);
       this.doc.addSelected(ent);
       this.doc.emitChange();
     });
@@ -1232,9 +1223,11 @@ export class ProjectManager {
       // see registerHeightfield. Placed at the model's TRUE SIZE, because a
       // model has one, unlike a photograph.
       const id = registerHeightfield(modelName, hf.width, hf.height, hf.gray, { zRangeMM });
+      // True size (a model has one), centred on the material rather than the sheet.
+      const target = placementTarget(this.doc);
       const pos = {
-        x: this.doc.canvas.width / 2 - hf.widthMM / 2,
-        y: this.doc.canvas.height / 2 - hf.heightMM / 2,
+        x: target.x + target.width / 2 - hf.widthMM / 2,
+        y: target.y + target.height / 2 - hf.heightMM / 2,
       };
       this.pushHistory();
       this.doc.addSelected(new RasterImageEntity(id, pos, hf.widthMM, hf.heightMM));
@@ -1444,8 +1437,7 @@ export class ProjectManager {
 
     // Onto the material, not the corner of the sheet beside it (see io/placement.ts).
     // A rotary job has no separate blank: its canvas is the surface.
-    const { stockRect, canvas } = this.doc;
-    centerOn(entities, stockRect ?? { x: 0, y: 0, width: canvas.width, height: canvas.height });
+    centerOn(entities, placementTarget(this.doc));
 
     this.pushHistory();
     for (const e of entities) {
