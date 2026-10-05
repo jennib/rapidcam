@@ -1882,6 +1882,30 @@ export const fr: TranslationDictionary = {
     "centredV": "Centré verticalement",
     "centred": "Centré"
   },
+  "startHint": {
+    "title": "Commencez par une forme",
+    "rect": "Rectangle",
+    "circle": "Cercle",
+    "line": "Ligne",
+    "drop": "ou déposez un fichier ici : .rcam, SVG, DXF, STL ou une image",
+    "next": "Ensuite : onglet {tab} → {add} → {generate}"
+  },
+  "mobileGate": {
+    "lead": "CAO/FAO paramétrique pour fraiseuses CNC et lasers de bureau.",
+    "body": "Le dessin et les trajectoires demandent un clavier, une souris et un écran d'au moins 1024 px de large. Ouvrez RapidCAM sur votre ordinateur, ou parcourez ce que d'autres ont réalisé.",
+    "send": "M'envoyer le lien",
+    "copied": "Lien copié — collez-le sur votre ordinateur",
+    "shareText": "Ouvrez ceci sur votre ordinateur pour utiliser RapidCAM.",
+    "browse": "Parcourir les projets sur rcamhub.com",
+    "continue": "Continuer quand même"
+  },
+  "fileDrop": {
+    "title": "Déposez pour ouvrir ou importer",
+    "hint": "Projets RapidCAM (.rcam), SVG, DXF, STL et images",
+    "unsupported": "RapidCAM ne peut pas ouvrir « {name} ». Déposez un projet .rcam, ou un SVG, DXF, STL ou une image.",
+    "closeDialog": "Fermez d'abord la boîte de dialogue ouverte, puis redéposez le fichier.",
+    "oneAtATime": "Seul « {name} » est utilisé. Déposez les fichiers un par un."
+  },
   "project": {
     "pickerDescription": "Projet RapidCAM (.rcam)",
     "openNotRcam": "Impossible d'ouvrir le fichier — ce n'est pas un fichier .rcam valide.",

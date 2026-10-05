@@ -1839,6 +1839,30 @@ export const zh: TranslationDictionary = {
     "centredV": "已垂直居中",
     "centred": "已居中"
   },
+  "startHint": {
+    "title": "从一个图形开始",
+    "rect": "矩形",
+    "circle": "圆",
+    "line": "直线",
+    "drop": "或把文件拖到这里：.rcam、SVG、DXF、STL 或图片",
+    "next": "然后：{tab}标签页 → {add} → {generate}"
+  },
+  "mobileGate": {
+    "lead": "面向桌面数控机床和激光机的参数化 CAD/CAM。",
+    "body": "绘图和刀路需要键盘、鼠标以及至少 1024 像素宽的屏幕。请在电脑上打开 RapidCAM，或先看看大家做了什么。",
+    "send": "把链接发给我",
+    "copied": "链接已复制 — 请粘贴到电脑上打开",
+    "shareText": "请在电脑上打开此链接使用 RapidCAM。",
+    "browse": "在 rcamhub.com 浏览设计",
+    "continue": "仍然继续"
+  },
+  "fileDrop": {
+    "title": "松开以打开或导入",
+    "hint": "RapidCAM 项目 (.rcam)、SVG、DXF、STL 和图片",
+    "unsupported": "RapidCAM 无法打开“{name}”。请拖入 .rcam 项目，或 SVG、DXF、STL、图片。",
+    "closeDialog": "请先关闭当前打开的对话框，然后重新拖入文件。",
+    "oneAtATime": "仅使用“{name}”。请一次拖入一个文件。"
+  },
   "project": {
     "pickerDescription": "RapidCAM 项目 (.rcam)",
     "openNotRcam": "无法打开文件 — 不是有效的 .rcam 文件。",

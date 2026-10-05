@@ -1876,6 +1876,30 @@ export const en = {
     "centredV": "Centred vertically",
     "centred": "Centred"
   },
+  "startHint": {
+    "title": "Start with a shape",
+    "rect": "Rectangle",
+    "circle": "Circle",
+    "line": "Line",
+    "drop": "or drop a file here: .rcam, SVG, DXF, STL or a picture",
+    "next": "Then: {tab} tab → {add} → {generate}"
+  },
+  "mobileGate": {
+    "lead": "Parametric CAD/CAM for desktop CNC machines and lasers.",
+    "body": "Drawing and toolpaths need a keyboard, a mouse and a screen at least 1024 px wide. Open RapidCAM on your computer, or have a look at what people have made.",
+    "send": "Send me the link",
+    "copied": "Link copied — paste it on your computer",
+    "shareText": "Open this on your computer to use RapidCAM.",
+    "browse": "Browse designs on rcamhub.com",
+    "continue": "Continue anyway"
+  },
+  "fileDrop": {
+    "title": "Drop to open or import",
+    "hint": "RapidCAM designs (.rcam), SVG, DXF, STL and pictures",
+    "unsupported": "RapidCAM can't open “{name}”. Drop a .rcam design, or an SVG, DXF, STL or picture.",
+    "closeDialog": "Close the open dialog first, then drop the file again.",
+    "oneAtATime": "Using “{name}” only. Drop files one at a time."
+  },
   "project": {
     "pickerDescription": "RapidCAM Project (.rcam)",
     "openNotRcam": "Could not open file — not a valid .rcam file.",

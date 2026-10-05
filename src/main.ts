@@ -4,12 +4,14 @@ import { App } from "./app";
 import { installLongTaskWatch, longTasks } from "./core/longTasks";
 import { migrateLegacyStorage } from "./core/storageMigration";
 import { applyUiScale, getUiScale } from "./core/uiScale";
+import { onLocaleChange, t } from "./i18n";
 import { desktopBridge, installDesktopFileOpen } from "./io/desktopBridge";
 import { consumeOAuthCallback } from "./io/hubAuth";
+import { installFileDrop } from "./ui/fileDrop";
+import { currentScreenFacts, needsDesktopGate, showMobileGate } from "./ui/mobileGate";
+import { initTooltips } from "./ui/tooltip";
 import { closeWelcomeScreen } from "./ui/welcomeScreen";
 import { syncColorsFromTheme } from "./view/colors";
-import { initTooltips } from "./ui/tooltip";
-import { onLocaleChange, t } from "./i18n";
 
 declare global {
   interface Window {
@@ -56,32 +58,8 @@ function wireRightPanelTabs(): void {
 }
 
 function showMobileWarning(): boolean {
-  const isSmallScreen = window.innerWidth < 1024 || window.innerHeight < 600;
-  const isTouch = navigator.maxTouchPoints > 1 && !window.matchMedia("(pointer: fine)").matches;
-  if (!isSmallScreen && !isTouch) return false;
-
-  const overlay = document.createElement("div");
-  overlay.className = "mobile-warning";
-  overlay.innerHTML = `
-    <div class="mobile-warning-card">
-      <img src="/rapidcam-logo.svg" alt="RapidCAM" class="mobile-warning-logo" />
-      <h1 class="mobile-warning-title">RapidCAM</h1>
-      <p class="mobile-warning-body">
-        RapidCAM is a precision CAD/CAM tool designed for desktop use.
-        It requires a keyboard, mouse, and a screen at least 1024&nbsp;px wide
-        to use effectively.
-      </p>
-      <p class="mobile-warning-body">
-        Please open it on a desktop or laptop computer.
-      </p>
-      <button class="mobile-warning-continue">Continue anyway</button>
-    </div>
-  `;
-  document.body.appendChild(overlay);
-  overlay.querySelector(".mobile-warning-continue")!.addEventListener("click", () => {
-    overlay.remove();
-    bootApp();
-  });
+  if (!needsDesktopGate(currentScreenFacts())) return false;
+  showMobileGate(bootApp);
   return true;
 }
 
@@ -155,6 +133,22 @@ function bootApp(): void {
   // Desktop app only: files opened from the OS (double-click, "Open with").
   installDesktopFileOpen(async (text, name, handle) => {
     if (await app.project.openFileText(text, name, handle)) closeWelcomeScreen();
+  });
+  // A file dropped on the window runs the same importer as the menu item for it.
+  installFileDrop({
+    onFile: async (kind, file) => {
+      // The start screen is for choosing what to open; a dropped file is the
+      // answer, so take it down first (a no-op when it isn't showing).
+      if (kind === "rcam") {
+        if (await app.project.openDropped(file)) closeWelcomeScreen();
+        return;
+      }
+      closeWelcomeScreen();
+      if (kind === "svg") await app.project.svgImport(file);
+      else if (kind === "dxf") await app.project.dxfImport(file);
+      else if (kind === "stl") await app.project.stlImport(file);
+      else await app.project.imageImport(file);
+    },
   });
   showConsentBannerIfNeeded();
   // Desktop direct downloads only: a quiet "RapidCAM x.y.z is available".
