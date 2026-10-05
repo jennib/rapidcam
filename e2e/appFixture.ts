@@ -25,8 +25,8 @@
  */
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { buildOpenUrl } from "../cli/open";
-import { ORIGIN_ENTITY_ID } from "../src/model/document";
 import { StorageKeys } from "../src/core/storageKeys";
+import { ORIGIN_ENTITY_ID } from "../src/model/document";
 
 export { expect };
 
@@ -40,6 +40,12 @@ export const test = base.extend({
       (key) => localStorage.setItem(key, "denied"),
       StorageKeys.analyticsConsent,
     );
+    // Machine Settings answered, as a person who has set the app up would have. Unset,
+    // the export screen adds a note that the program's tool change is only an
+    // assumption (see e2e/tool-changer-note.e2e.ts, which removes this on purpose);
+    // every other spec is about something else and should not see it. "1" is the
+    // value the default already behaves as, so no program changes.
+    await page.addInitScript((key) => localStorage.setItem(key, "1"), StorageKeys.hasToolChanger);
     await use(page);
   },
 });

@@ -2559,6 +2559,12 @@ export interface GCodeOptions {
    * like a drill, starts that plunge higher and so takes longer.) See cam/fixtureLift.ts.
    */
   clampCeiling?: number | null;
+  /**
+   * The owner never said whether the machine has a tool changer, so `hasToolChanger`
+   * is the default rather than their answer. Not read by the generator: it is carried
+   * so the pre-flight check can say a program's tool change is an assumption.
+   */
+  toolChangerAssumed?: boolean;
 }
 
 /**

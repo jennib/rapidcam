@@ -30,6 +30,7 @@ import {
   getGsenderUrl,
   getNcsenderUrl,
   getPostFor,
+  isToolChangerAssumed,
   getRuidaHomingCorner,
   getRuidaMagicByte,
 } from "../../core/prefs";
@@ -110,7 +111,12 @@ export class CamExportService {
     gcode: string,
     ctxOpts?: { extraDepthBelowBottom?: number; est?: TimeEstimate },
   ): Promise<boolean> {
-    const findings = lintGCode(gcode, buildLintContext(this.doc, { ...ctxOpts, bed: getBed(), clampCeiling: getClampCeiling() }));
+    const findings = lintGCode(gcode, buildLintContext(this.doc, {
+        ...ctxOpts,
+        bed: getBed(),
+        clampCeiling: getClampCeiling(),
+        toolChangerAssumed: isToolChangerAssumed(),
+      }));
     if (findings.length === 0) return true;
     const errors = findings.filter((f) => f.severity === "error").length;
     const warnings = findings.length - errors;
@@ -287,7 +293,11 @@ export class CamExportService {
       stockLabel,
       findings: lintGCode(
         gcode,
-        buildLintContext(this.doc, { bed: getBed(), clampCeiling: getClampCeiling() }),
+        buildLintContext(this.doc, {
+          bed: getBed(),
+          clampCeiling: getClampCeiling(),
+          toolChangerAssumed: isToolChangerAssumed(),
+        }),
       ),
       estimateOpts: estimateOptsFromPrefs(this.doc),
     });
