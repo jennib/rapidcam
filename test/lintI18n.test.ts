@@ -24,11 +24,11 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildLintContext, lintGCode, type LintContext } from "../src/cam/lint";
+import { buildLintContext, lintDocumentFast, lintGCode, type LintContext } from "../src/cam/lint";
 import { generateGCode } from "../src/cam/gcode";
 import type { CAMOperation } from "../src/cam/types";
 import { CADDocument } from "../src/model/document";
-import { RasterImageEntity, RectEntity } from "../src/model/entities";
+import { CircleEntity, RasterImageEntity, RectEntity } from "../src/model/entities";
 import { setLocaleSetting, t, tPlural } from "../src/i18n";
 import { en } from "../src/i18n/locales/en";
 import { fr } from "../src/i18n/locales/fr";
@@ -448,6 +448,59 @@ describe("lintMessage(): real findings, round-tripped through the dictionary", (
       const text = lintMessage(finding);
       if (loc !== "en") expect(text, loc).not.toBe(finding.message);
       expect(text, loc).toContain("1"); // one hidden object
+    }
+    setLocaleSetting("en");
+  });
+
+  it("pocket-nested-outline: the name and the count survive, and the plural form follows the count", () => {
+    const build = (inner: number) => {
+      const doc = new CADDocument({ width: 200, height: 150 });
+      doc.stockThickness = 12;
+      const rect = doc.add(new RectEntity({ x: 10, y: 10 }, { x: 90, y: 60 }));
+      const ids = [rect.id];
+      for (let i = 0; i < inner; i++) ids.push(doc.add(new CircleEntity({ x: 30 + i * 20, y: 35 }, 4)).id);
+      doc.operations = [
+        {
+          id: "p1",
+          name: "Tray pocket",
+          type: "pocket",
+          entityIds: ids,
+          side: "inside",
+          toolType: "end-mill",
+          toolNumber: 1,
+          diameter: 6,
+          feedrate: 1000,
+          plungeRate: 300,
+          spindleSpeed: 18000,
+          safeZ: 5,
+          depth: -6,
+          stepdown: 1.5,
+          stepover: 0.4,
+        },
+      ];
+      return lintDocumentFast(buildLintContext(doc)).find((f) => f.code === "pocket-nested-outline");
+    };
+    const one = build(1);
+    const two = build(2);
+    expect(one && two).toBeTruthy();
+    if (!one || !two) return;
+
+    setLocaleSetting("en");
+    // English round-trips to exactly what the checker wrote, in both plural forms.
+    expect(lintMessage(one)).toBe(one.message);
+    expect(lintMessage(two)).toBe(two.message);
+    expect(lintMessage(one)).toContain("lies inside another picked outline");
+    expect(lintMessage(two)).toContain("2 picked outlines lie inside");
+
+    for (const loc of ["fr", "zh-CN"] as const) {
+      setLocaleSetting(loc);
+      const a = lintMessage(one);
+      const b = lintMessage(two);
+      expect(a, loc).not.toBe(one.message);
+      expect(a, loc).toContain("Tray pocket");
+      expect(b, loc).toContain("Tray pocket");
+      expect(b, loc).toContain("2");
+      expect(a, `${loc}: singular and plural are different sentences`).not.toBe(b);
     }
     setLocaleSetting("en");
   });

@@ -11,6 +11,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **The export check now warns when a pocket clears a shape you meant to leave standing.**
+  Pick a rectangle and a circle inside it under "Pick the outlines yourself" and the
+  program cuts the circle away too: it is a second outline to pocket, not an island, and
+  nothing said so (measured by sweeping the tool over an exported program's floor: the
+  circle's whole area was cut). The check now reports a picked outline that lies inside
+  another, and says how to leave it standing: set "What to cut" to "Click inside an area
+  (flood fill)" and click between the shapes, where anything enclosed is an island
+  automatically. It is a warning, because clearing both is sometimes meant; a shape marked
+  as an island, or a flood-fill area, never triggers it. The pocket help used to say
+  islands were detected automatically; it now says where they are.
+
 ### Fixed
 
 - **"Save to rcamhub" on an address that cannot sign in now says so.** Signing in to rcamhub
