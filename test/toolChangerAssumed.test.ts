@@ -101,7 +101,7 @@ describe("the rule", () => {
       ["zh", zh],
     ] as const) {
       const label = d.machineSettings.autoToolChanger;
-      const msg = (d.lintFindings as Record<string, string>)[CODE];
+      const msg = (d.lintFindings as unknown as Record<string, string>)[CODE];
       expect(msg, `${loc} has the message`).toBeTruthy();
       expect(msg, `${loc} quotes the real label`).toContain(label);
       expect(msg, `${loc} keeps the line number`).toContain("{line}");
