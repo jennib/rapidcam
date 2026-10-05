@@ -17,7 +17,15 @@
  *  - **`stock`** is a built-in, not a variable anyone declared. The end panel is
  *    `boxD - 2 * stock` because it sits BETWEEN the sides, so its width follows
  *    the material thickness with nothing to keep in sync by hand. Change the
- *    stock in Settings and the panel resizes.
+ *    stock in Settings and the panel resizes, and so does the cut: the profile's
+ *    depth is `-(stock + 0.5)` (see the operation below).
+ *
+ * The depth was a typed -9.5 until a guide was written by changing the thickness
+ * from 9 to 12 in the real app: the end panel resized to 96 mm as advertised and
+ * the toolpath kept cutting 9.5 mm into 12 mm ply. Pre-flight caught it ("tabs are
+ * on, but the cut only reaches 9.5mm into 12mm stock"), but an example whose one
+ * advertised edit needs a second manual fix is a bad demonstration of "change one
+ * number and the part follows".
  *
  * Not finger-jointed, deliberately. Fingers cannot be parametric in a static
  * file — the count changes the vertex count, and no dimension does that; the
@@ -78,7 +86,7 @@ export const example: Example = {
       notes:
         "Edit boxW, boxD or boxH in the Variables panel and all three panels resize together. " +
         "cornerR drives every corner through a binding (no dimension on the canvas). " +
-        "The end panel is boxD - 2 * stock, so changing the material thickness in Settings resizes it too.",
+        "The end panel is boxD - 2 * stock and the cut depth is -(stock + 0.5), so changing the material thickness in Settings resizes the panel and keeps the cut going all the way through.",
     };
 
     doc.layers = [
@@ -219,7 +227,11 @@ export const example: Example = {
       spindleSpeed: 18000,
       safeZ: 5,
       // Through the ply and a shade into the spoilboard so the panels come free.
+      // The number is what the expression gives at the stock above; `paramExprs`
+      // re-derives it whenever the material changes (the same binding
+      // box-joint-tab-slot uses), so the cut cannot stop short of the new thickness.
       depth: -(STOCK + 0.5),
+      paramExprs: { depth: "-(stock + 0.5)" },
       stepdown: 4.5,
       stepover: 0.4,
       tabs: { enabled: true, count: 4, width: 10, height: 3 },

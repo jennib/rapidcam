@@ -79,6 +79,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **The Parametric Box example now keeps cutting all the way through when you change the
+  material thickness.** Changing the thickness resized the end panel as advertised, but
+  the cut depth was a typed number, so 12 mm ply was cut 9.5 mm deep: pre-flight caught it
+  (the tabs never free the part), yet the one edit the example exists to show needed a
+  second manual fix. The depth is now `-(stock + 0.5)`, the way the box-joint example
+  already does it, and a test changes the thickness from 3 to 18 mm and checks the panel,
+  the depth and the posted program each time. A copy of the example you already saved
+  keeps its typed depth.
+
 - **Choosing V-Carve now shows the V-bit on the Tool line straight away.** The toolpath
   dialog switches the cutter to a 60° V-bit when you pick V-Carve (the type's description
   says "Needs a V-bit"), but the collapsed Tool line kept reading "End Mill · ⌀6.00 mm"
