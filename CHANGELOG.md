@@ -54,6 +54,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   3 mm clear of the part and 3 mm from the blank's edge. A copy you already saved keeps
   its pins; the new check above will tell you.
 
+- **The Two-sided setup dialog's pin fields no longer run together.** With Dowel pins
+  selected, "Pin diameter", "Pin depth into spoilboard" and "Pin inset from edge" ran on as
+  one line of text with each box on the line below, so it was hard to tell which box
+  belonged to which label. The dialog showed those three rows with a style that deleted
+  their own layout; they are laid out like the rows above them now. Nothing about the
+  pins' values or the program changed.
+
 - **A circular pattern can no longer stack every copy on the original circle.** The
   Circular Pattern dialog opens with its centre set to the middle of whatever is selected,
   which for a single circle is the circle's own centre. Pressing Create with that made six
