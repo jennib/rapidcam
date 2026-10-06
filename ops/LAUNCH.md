@@ -36,8 +36,9 @@ that is not on this list.
 - The `.rcam` file is plain JSON with a published schema.
 - Warns before it makes a part you did not draw: a tool change your machine may not have
   (a plain GRBL controller stops on it), a pocket that clears a boss you meant to leave,
-  a drill hole that will not be the size you drew.
-- Eight step-by-step guides, each worked through in the app (see the next section).
+  a drill hole that will not be the size you drew, a two-sided job whose registration pins
+  would be bored into the part.
+- Nine step-by-step guides, each worked through in the app (see the next section).
   **Only once hub PR #8 is merged.**
 
 **Do not write:** "free", "open source", a price, "replaces Fusion/Easel/Vectric", or a
@@ -49,7 +50,7 @@ real machine; see the calibration files).
 Someone asking "how do I set my zero" will read a guide and may never open the home page, so
 the guide is the better link. **They exist on rcamhub.com/learn only after hub PR #8 is merged
 (the hub has no staging); check each URL loads before posting it.** Each was done step by step
-in the real app, and doing it found a bug in seven of the eight, all fixed.
+in the real app, and doing it found a bug in eight of the nine, all fixed.
 
 | guide | link | good for |
 |---|---|---|
@@ -60,6 +61,7 @@ in the real app, and doing it found a bug in seven of the eight, all fixed.
 | Drill a ring of holes | rcamhub.com/learn/drill-a-ring | bolt circles and hole patterns |
 | V-carve a sign | rcamhub.com/learn/v-carve-sign | the most shareable result |
 | A box that resizes with one number | rcamhub.com/learn/parametric-box | showing what "parametric" buys |
+| Cut both sides of a part with a flip | rcamhub.com/learn/cut-both-faces | two-sided parts (a recess underneath, a lid and a base): people who have been flipping by eye |
 | Engrave a photo with a laser | rcamhub.com/learn/laser-photo | laser groups |
 
 Match the guide to the room: set-your-zero or hold-with-tabs on the Sienci and Onefinity
