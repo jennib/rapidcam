@@ -2737,6 +2737,10 @@ export const en = {
       "one": "{count} area-clearing toolpath ({names}) is loaded with a tool that is not flat-bottomed. The rows are spaced for the full diameter above, but a V-bit or ball-nose is only that wide at its widest point — shallower passes will not overlap, leaving ridges on the floor. Use an end mill, or set the diameter to the width the bit actually cuts at this depth.",
       "other": "{count} area-clearing toolpaths ({names}) are loaded with a tool that is not flat-bottomed. The rows are spaced for the full diameter above, but a V-bit or ball-nose is only that wide at its widest point — shallower passes will not overlap, leaving ridges on the floor. Use an end mill, or set the diameter to the width the bit actually cuts at this depth."
     },
+    "drill-size-mismatch": {
+      "one": "\"{name}\": {count} picked circle is {sizes}, but this toolpath drills with a ⌀{tool}mm tool, so it makes a ⌀{tool}mm hole, not the size drawn. Use a {sizes} tool, or cut the hole to size with Profile (inside).",
+      "other": "\"{name}\": {count} picked circles ({sizes}) are not the ⌀{tool}mm of this toolpath's tool, and a drill makes a hole as wide as the tool, not as wide as the circle. Use matching tools, or cut those holes to size with Profile (inside)."
+    },
     "pocket-nested-outline": {
       "one": "\"{name}\": {count} picked outline lies inside another picked outline, so it is cleared too instead of being left standing as an island. To leave it standing, set \"What to cut\" to \"Click inside an area (flood fill)\" and click between the shapes.",
       "other": "\"{name}\": {count} picked outlines lie inside other picked outlines, so they are cleared too instead of being left standing as islands. To leave them standing, set \"What to cut\" to \"Click inside an area (flood fill)\" and click between the shapes."

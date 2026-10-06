@@ -13,6 +13,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **The export check now warns when a Drill hole will not be the size you drew.** Drill
+  plunges once at the centre of each circle, so the hole is as wide as the tool, not the
+  circle: a 10 mm circle drilled with the default 6 mm tool exported a single plunge and a
+  6 mm hole, with nothing said. The check now names the toolpath, the circle sizes and the
+  tool, and says how to get the size you drew (a tool that matches, or Profile (inside)).
+  A circle smaller than the tool is reported too, since the hole comes out bigger than
+  drawn. It is a warning: drilling a smaller pilot hole and cutting it to size afterwards
+  is ordinary, so a circle that another toolpath in the job also uses is left alone, and
+  0.1 mm either way is allowed. None of the shipped examples triggers it.
 - **The export check now warns when a pocket clears a shape you meant to leave standing.**
   Pick a rectangle and a circle inside it under "Pick the outlines yourself" and the
   program cuts the circle away too: it is a second outline to pocket, not an island, and
