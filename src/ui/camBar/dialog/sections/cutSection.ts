@@ -17,7 +17,7 @@ import {
   OP_HONOURS_START_DEPTH,
 } from "../../../../cam/types";
 import { type OpCombo, OP_SHAPE_OF_COMBO, refsFromSeeds } from "../../../camBarHelpers";
-import { getMachineHasCoolant } from "../../../../core/prefs";
+import { getBed, getMachineHasCoolant } from "../../../../core/prefs";
 import { formatFeed, formatLength, toMM } from "../../../../core/units";
 import type { CADDocument } from "../../../../model/document";
 import { type Entity, RasterImageEntity } from "../../../../model/entities";
@@ -854,6 +854,16 @@ export function buildCutSection(
   faceWarn.textContent = t("toolpath.spoilboardWarn");
   cutSec.appendChild(faceWarn);
 
+  // The bed size is an optional Machine Settings field, so nothing else tells someone choosing the
+  // spoilboard that it is the one thing this needs: without it the program has no motion at all.
+  const faceNoBed = document.createElement("div");
+  faceNoBed.dataset.testid = "spoilboard-no-bed";
+  faceNoBed.style.cssText =
+    "font-size:11px;line-height:1.4;padding:6px 8px;border-radius:4px;" +
+    "background:rgba(220,70,70,0.14);border:1px solid rgba(220,70,70,0.55);";
+  faceNoBed.textContent = t("toolpath.spoilboardNoBed");
+  cutSec.appendChild(faceNoBed);
+
   const faceDirSelect = document.createElement("select");
   faceDirSelect.className = "unit";
   for (const [v, l] of [
@@ -1210,6 +1220,7 @@ export function buildCutSection(
     // Only when the spoilboard is the target — on the blank it would be noise,
     // and a warning shown for everything is read as decoration.
     faceWarn.style.display = facing && state.faceTarget === "bed" ? "" : "none";
+    faceNoBed.style.display = facing && state.faceTarget === "bed" && !getBed() ? "" : "none";
     // Rest machining is a clearing idea, so it belongs to the two ops that clear
     // — it was showing on a profile, where it would have been read as a promise
     // and done nothing. The emitter honours it for exactly these two.

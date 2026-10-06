@@ -17,7 +17,7 @@ import { generateGCode } from "../src/cam/gcode";
 import { lintGCode, buildLintContext } from "../src/cam/lint";
 import { rasterizeStock } from "../src/cam/stockRasterizer";
 import { CADDocument } from "../src/model/document";
-import { RectEntity } from "../src/model/entities";
+import { CircleEntity, RectEntity } from "../src/model/entities";
 import type { CAMOperation } from "../src/cam/types";
 
 const STOCK = { x: 30, y: 25, width: 120, height: 80 };
@@ -303,5 +303,37 @@ describe("surfacing the spoilboard", () => {
     let removed = 0;
     for (const h of hm.data) removed += hm.stockT - h;
     expect(removed).toBe(0);
+  });
+});
+
+describe("the program's own label for a facing pass", () => {
+  // The header comment came from a nested ternary whose last branch was "Drill", so every
+  // operation type it did not name was labelled a drill. Facing was added after it was written:
+  // the exported program for a spoilboard skim read `; --- Drill "Facing 1" ...`, which is the
+  // first thing a newcomer sees when they open the .nc to check it.
+  const bed = { width: 600, height: 400 };
+  const header = (g: string) => g.split("\n").find((l) => l.startsWith("; --- ") && l.includes('"'));
+
+  test("says Facing, for the blank and for the spoilboard", () => {
+    for (const faceTarget of ["stock", "bed"] as const) {
+      const doc = facedDoc({ faceTarget, name: "Skim" });
+      const g = generateGCode(doc.operations, doc, { bed });
+      expect(header(g), faceTarget).toMatch(/^; --- Facing "Skim"/);
+      expect(header(g), faceTarget).not.toMatch(/Drill/);
+    }
+  });
+
+  test("control: a drill is still called a drill", () => {
+    const doc = facedDoc();
+    doc.operations = [
+      {
+        ...faceOp({ name: "Holes" }),
+        type: "drill",
+        entityIds: [doc.add(new CircleEntity({ x: 60, y: 50 }, 3)).id],
+        diameter: 6,
+        depth: -5,
+      } as CAMOperation,
+    ];
+    expect(header(generateGCode(doc.operations, doc))).toMatch(/^; --- Drill "Holes"/);
   });
 });

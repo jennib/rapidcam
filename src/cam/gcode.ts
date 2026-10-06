@@ -32,6 +32,7 @@ import { textToContours } from "./textOutlines";
 import { toolContactField } from "./toolProfile";
 import {
   type CAMOperation,
+  type CAMOpType,
   type CoolantMode,
   chamferDepth,
   chamferSharpSequence,
@@ -745,6 +746,36 @@ function pocketWallFinish(
 }
 
 /**
+ * The name each operation type carries in its program header comment.
+ *
+ * A TOTAL table, not a chain ending in a default: the chain this replaced ended in "Drill", so
+ * every type it had not been taught was labelled a drill — facing was, and the exported program
+ * for a spoilboard skim read `Drill "Facing 1"`. `satisfies` makes a new CAMOpType fail to
+ * compile here instead of quietly borrowing someone else's name.
+ */
+const OP_HEADER_LABEL = {
+  profile: "Profile",
+  pocket: "Pocket",
+  engrave: "Engrave",
+  vcarve: "V-Carve",
+  inlay: "Inlay",
+  chamfer: "Chamfer",
+  "relief-rough": "Relief Roughing",
+  drill: "Drill",
+  face: "Facing",
+  score: "Score / Fold",
+} satisfies Record<CAMOpType, string>;
+
+/**
+ * What a spoilboard surfacing pass emits when it cannot run: with no bed size there is no
+ * rectangle to surface. It is a constant so that lint (`spoilboard-no-bed`) recognises the
+ * emitter's own admission rather than a copy of its wording — the export otherwise looks like a
+ * clean program with no motion in it. Plain hyphens, not dashes: `toAsciiGcode` rewrites a dash on the
+ * way out, so one here would no longer match what the lint searches for.
+ */
+export const SPOILBOARD_NO_BED_NOTE = `; NOTE: spoilboard surfacing needs the machine's bed size - set it in Machine Settings - skipped`;
+
+/**
  * Skim a surface level: the top of the blank, or the spoilboard.
  *
  * The rows run off the edge on every side (see facing.ts), so the tool is
@@ -781,9 +812,7 @@ function faceSurface(
       ? { x: 0, y: 0, width: machineBed.width, height: machineBed.height }
       : null;
   if (op.faceTarget === "bed" && !bed) {
-    return [
-      `; NOTE: spoilboard surfacing needs the machine's bed size — set it in Machine Settings — skipped`,
-    ];
+    return [SPOILBOARD_NO_BED_NOTE];
   }
   const target: Rect = bed ?? stockBox(doc);
   // Surfacing the bed is zeroed on the BED's front-left corner, not on the
@@ -2908,22 +2937,7 @@ function emitProgram(
       currentCoolant = opCoolant;
     }
 
-    const typeLabel =
-      op.type === "profile"
-        ? `Profile (${op.side})`
-        : op.type === "pocket"
-          ? "Pocket"
-          : op.type === "engrave"
-            ? "Engrave"
-            : op.type === "vcarve"
-              ? "V-Carve"
-              : op.type === "inlay"
-                ? "Inlay"
-                : op.type === "chamfer"
-                  ? "Chamfer"
-                  : op.type === "relief-rough"
-                    ? "Relief Roughing"
-                    : "Drill";
+    const typeLabel = op.type === "profile" ? `Profile (${op.side})` : OP_HEADER_LABEL[op.type];
     const toolLabel =
       op.toolType === "v-bit"
         ? `V-Bit(${op.vAngle ?? 60}°)`

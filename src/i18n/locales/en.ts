@@ -578,7 +578,7 @@ export const en = {
     "embedThumbnail": "Embed a part preview (thumbnail) in exported G-code",
     "bedTravelX": "Bed travel X ({unit})",
     "bedTravelY": "Bed travel Y ({unit})",
-    "bedNote": "Optional. Leave blank if you'd rather not say — it only adds a pre-flight warning when a job needs more travel than your machine has.",
+    "bedNote": "Optional. Leave blank if you'd rather not say — it only adds a pre-flight warning when a job needs more travel than your machine has. Surfacing the spoilboard needs it.",
     "rapidXY": "Rapid speed X/Y (mm/min)",
     "rapidXYTip": "How fast the machine moves in X and Y when it is not cutting. In GRBL this is $110/$111.",
     "rapidZ": "Rapid speed Z (mm/min)",
@@ -1022,6 +1022,7 @@ export const en = {
       "one": "≈ {time} to cut @ {feed} {unit}/min · {rows} rows × {count} pass",
       "other": "≈ {time} to cut @ {feed} {unit}/min · {rows} rows × {count} passes"
     },
+    "spoilboardNoBed": "Your machine's bed size is not set, so this would export no motion at all. Enter Bed travel X and Y in Machine Settings first.",
     "spoilboardWarn": "Surfacing the spoilboard cuts your wasteboard. Take the workpiece off the machine, check no clamp stands in the way, and zero X/Y/Z on the spoilboard itself — not on stock. Post it as its own program.",
     "faceOverhangTip": "The cutter already overhangs the edge by its own radius. Add to that when the blank's true size is uncertain, or it sits slightly out of square.",
     "restTip": "Set to the diameter of the tool that already roughed this, and this operation cuts only what that tool could not reach — the corners of a pocket, or the narrow valleys of a relief a big cutter cannot drop into. Leave at 0 to clear the whole area.",
@@ -2700,6 +2701,7 @@ export const en = {
       "one": "A spoilboard surfacing pass (\"{name}\") is in the same program as {count} other toolpath. Surfacing is zeroed on the spoilboard with the machine empty; the rest are zeroed on the workpiece. One Z zero cannot be right for both — post the surfacing pass on its own.",
       "other": "A spoilboard surfacing pass (\"{name}\") is in the same program as {count} other toolpaths. Surfacing is zeroed on the spoilboard with the machine empty; the rest are zeroed on the workpiece. One Z zero cannot be right for both — post the surfacing pass on its own."
     },
+    "spoilboard-no-bed": "\"{name}\" surfaces the spoilboard, but your machine's bed size is not set, so the program has no motion at all. Enter Bed travel X and Y (how far your machine moves) in Machine Settings, then export again.",
     "rest-tool-mismatch": {
       "one": "{count} rest-machining toolpath ({names}) names a roughing tool that no toolpath in this job uses. If the roughing pass changed tool, this one is clearing the corners of a cutter that isn't cutting — check the diameter.",
       "other": "{count} rest-machining toolpaths ({names}) name a roughing tool that no toolpath in this job uses. If the roughing pass changed tool, this one is clearing the corners of a cutter that isn't cutting — check the diameter."

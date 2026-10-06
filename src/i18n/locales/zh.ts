@@ -572,7 +572,7 @@ export const zh: TranslationDictionary = {
     "embedThumbnail": "在导出的 G 代码中嵌入零件预览缩略图",
     "bedTravelX": "X 行程 ({unit})",
     "bedTravelY": "Y 行程 ({unit})",
-    "bedNote": "可选。如不确定可留空 — 仅在加工超出机床行程时提供预检警告。",
+    "bedNote": "可选。如不确定可留空 — 仅在加工超出机床行程时提供预检警告。铣平垫板需要此项。",
     "rapidXY": "X/Y 快速移动速度 (mm/min)",
     "rapidXYTip": "机床不切削时在 X、Y 方向的移动速度。在 GRBL 中对应 $110/$111。",
     "rapidZ": "Z 快速移动速度 (mm/min)",
@@ -1008,6 +1008,7 @@ export const zh: TranslationDictionary = {
     "reliefEstimate": {
       "other": "≈ 加工 {time}，进给 {feed} {unit}/min · {rows} 行 × {count} 遍"
     },
+    "spoilboardNoBed": "尚未设置机床的行程尺寸，这条刀路导出后不会有任何运动。请先在“机床设置”中填写 X 行程和 Y 行程。",
     "spoilboardWarn": "铣平台面会切削您的垫板。请先从机床上取下工件，确认没有压板挡路，并在垫板本身（而不是毛坯）上设定 X/Y/Z 零点。请将其作为独立程序输出。",
     "faceOverhangTip": "刀具本身已按其半径伸出边缘。若毛坯实际尺寸不确定或略有歪斜，可在此基础上增加。",
     "restTip": "设为已完成粗加工的刀具直径，此工序将只切削该刀具够不到的部分 — 型腔的角落，或大刀具下不去的浮雕窄谷。保持 0 则清除整个区域。",
@@ -2637,6 +2638,7 @@ export const zh: TranslationDictionary = {
     "spoilboard-mixed-program": {
       "other": "垫板铣平面走刀（“{name}”）与同一程序中的另外 {count} 条刀路混在一起。铣平面走刀以机床空载、垫板为基准对刀；其余走刀以工件为基准对刀。同一个 Z 零点不可能同时适用于两者 — 请将铣平面走刀单独生成程序。"
     },
+    "spoilboard-no-bed": "“{name}”要铣平垫板，但尚未设置机床的行程尺寸，所以程序里没有任何运动。请在“机床设置”中填写 X 行程和 Y 行程（机床能移动多远），然后重新导出。",
     "rest-tool-mismatch": {
       "other": "{count} 条二次精加工（rest）刀路（{names}）指定了一把此作业中没有任何刀路使用的粗加工刀具。如果粗加工换过刀具，此刀路清理的将是一把已不再切削的刀具留下的转角余量 — 请检查直径设置。"
     },
