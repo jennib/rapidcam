@@ -11,6 +11,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Two-sided jobs now warn when a registration pin would be bored into the part.** A pin
+  hole goes through the whole stock, so one that falls inside the part is a hole in the
+  finished part. The default pins sit 15 mm in from the blank's edges, which is inside any
+  part with less than about 18 mm of blank round it, and nothing said so. The check
+  compares each pin, including the hole's own radius, with the outline of every Profile
+  (outside) toolpath, on either face, and says to move the pins into the waste (Pin inset
+  from edge) or use a bigger blank. With no outside profile there is no outline to compare
+  against, so it says nothing.
+
+### Fixed
+
+- **The Flip Spacer Block example no longer bores its registration pins into its own
+  part.** It leaves 12 mm of blank round the part but used the default 15 mm pin inset, so
+  both ⌀6 pin holes were inside the part, tangent to its edge. The pins now sit 6 mm in,
+  3 mm clear of the part and 3 mm from the blank's edge. A copy you already saved keeps
+  its pins; the new check above will tell you.
+
 ---
 
 ## [2.4.0] — 2026-10-05
