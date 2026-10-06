@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import mainConfig, { MAC_MIN_SYSTEM_VERSION } from "../electron-builder.config.mjs";
 import storeConfig, { STORE_IDENTITY, STORE_MIN_WINDOWS } from "../electron-builder.store.config.mjs";
+import { SUPPORTED_LOCALES, type SupportedLocale } from "../src/i18n/types";
 import legacyConfig, {
   LEGACY_ELECTRON_VERSION,
   LEGACY_MAC_MIN_SYSTEM_VERSION,
@@ -245,6 +246,15 @@ describe("desktop packaging: platforms and files", () => {
     expect(png.readUInt32BE(16)).toBe(1024);
     expect(png.readUInt32BE(20)).toBe(1024);
   });
+});
+
+it("the Store package declares every language the app is translated into", () => {
+  // Found while adding French and Chinese to the Store listing: the manifest said en-US only, so the
+  // Store showed the app as English-only although it is fully translated. Keyed by the app's own
+  // locale ids, so a locale added to the app that is not mapped here fails to compile.
+  const BCP47: Record<SupportedLocale, string> = { en: "en-US", fr: "fr-FR", "zh-CN": "zh-CN" };
+  const wanted = SUPPORTED_LOCALES.map((l) => BCP47[l.id]).sort();
+  expect([...(storeConfig.appx?.languages ?? [])].sort()).toEqual(wanted);
 });
 
 function fakeBridge(initial = "") {

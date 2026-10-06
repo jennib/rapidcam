@@ -62,7 +62,11 @@ export default {
     // The icon's own green, so the tile reads as one shape rather than a mark
     // floating on Windows' default grey.
     backgroundColor: "#0F6E56",
-    languages: ["en-US"],
+    // Every language the app is translated into (src/i18n/types.ts SUPPORTED_LOCALES; a test keeps
+    // the two in step). This was ["en-US"], so the Store showed the app as English-only. Partner
+    // Center wants a Store listing for each language declared here: ops/STORE_LISTING.fr.txt and
+    // .zh-CN.txt hold them.
+    languages: ["en-US", "fr-FR", "zh-CN"],
     showNameOnTiles: false,
     // ONE floor for both architectures, so release.yml can bundle them. Left
     // to its defaults electron-builder writes 10.0.14316.0 into the x64
