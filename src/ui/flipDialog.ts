@@ -183,9 +183,11 @@ export function openFlipDialog(params: FlipDialogParams): void {
     enabled = enableChk.checked;
     const showPins = enabled && regSel.value === "pins";
     pinRows.style.display = enabled ? "" : "none";
-    diaRow.el.style.display = showPins ? "" : "none";
-    depthRow.el.style.display = showPins ? "" : "none";
-    insetRow.el.style.display = showPins ? "" : "none";
+    // "flex", not "": these rows get `display:flex` inline from row(), and setting "" would DELETE
+    // it, leaving a plain inline <label> (the three pin fields ran together as text).
+    diaRow.el.style.display = showPins ? "flex" : "none";
+    depthRow.el.style.display = showPins ? "flex" : "none";
+    insetRow.el.style.display = showPins ? "flex" : "none";
     axisSel.disabled = !enabled;
     regSel.disabled = !enabled;
     if (!enabled) {
