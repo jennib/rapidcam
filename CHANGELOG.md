@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [2.4.0] — 2026-10-05
+
 ### Added
 
 - **The export check now warns when a Drill hole will not be the size you drew.** Drill
