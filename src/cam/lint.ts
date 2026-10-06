@@ -23,7 +23,7 @@
 
 import type { CADDocument } from "../model/document";
 import { resolveOrigin, stockFootprint, isLaser } from "../model/document";
-import { type Bounds, type Entity, RasterImageEntity } from "../model/entities";
+import { type Bounds, CircleEntity, type Entity, RasterImageEntity } from "../model/entities";
 import {
   type CAMOperation,
   cutterKey,
@@ -1774,6 +1774,62 @@ function checkPocketNestedOutlines(doc: CADDocument): LintFinding[] {
   return findings;
 }
 
+/**
+ * A Drill toolpath whose circles are not the tool's size.
+ *
+ * Drill plunges once at the CENTRE of each circle, so the hole is as wide as the TOOL, whatever the
+ * circle's size. Found drilling a 10 mm circle with the default 6 mm tool: one plunge at the centre
+ * (G0 X70 Y90, G1 Z-12), a 6 mm hole, and pre-flight said nothing. The circle looks exactly like the
+ * hole it is about to be, which is why nothing in the drawing hints at it. A circle SMALLER than the
+ * tool gives a hole bigger than drawn, which is the same fault the other way round.
+ *
+ * WARNING, not error: drilling a smaller pilot hole at each circle and cutting it to size afterwards
+ * is ordinary, and so is using circles as drilling marks. So a circle that another toolpath in the job
+ * also names is left alone (the pilot-then-bore case), and 0.1 mm either way is allowed for drawn
+ * numbers that are not exact. The library tool's diameter is used when the operation has one: the
+ * number stored on the operation can be stale.
+ */
+function checkDrillSizeMismatch(doc: CADDocument): LintFinding[] {
+  const TOL = 0.1; // mm, on the diameter
+  const findings: LintFinding[] = [];
+  for (const op of doc.operations) {
+    if (op.type !== "drill") continue;
+    const tool = resolveOpTool(op, doc.tools).diameter;
+    const off: number[] = [];
+    const ids: string[] = [];
+    for (const id of op.entityIds) {
+      const e = doc.entities.find((x) => x.id === id);
+      if (!(e instanceof CircleEntity) || e.isConstruction) continue;
+      const dia = Math.round(e.radius * 2 * 100) / 100;
+      if (Math.abs(dia - tool) <= TOL) continue;
+      if (doc.operations.some((o) => o !== op && o.entityIds.includes(id))) continue;
+      off.push(dia);
+      ids.push(id);
+    }
+    if (off.length === 0) continue;
+    const sizes = [...new Set(off)]
+      .sort((a, b) => a - b)
+      .map((d) => `⌀${d}mm`)
+      .join(", ");
+    const many = off.length > 1;
+    findings.push({
+      code: "drill-size-mismatch",
+      severity: "warning",
+      message: many
+        ? `"${op.name}": ${off.length} picked circles (${sizes}) are not the ⌀${tool}mm of this ` +
+          `toolpath's tool, and a drill makes a hole as wide as the tool, not as wide as the circle. ` +
+          `Use matching tools, or cut those holes to size with Profile (inside).`
+        : `"${op.name}": 1 picked circle is ${sizes}, but this toolpath drills with a ⌀${tool}mm ` +
+          `tool, so it makes a ⌀${tool}mm hole, not the size drawn. Use a ${sizes} tool, or cut ` +
+          `the hole to size with Profile (inside).`,
+      params: { name: op.name, count: off.length, tool, sizes },
+      entityIds: ids,
+      opId: op.id,
+    });
+  }
+  return findings;
+}
+
 export function lintDocument(ctx: LintContext): LintFinding[] {
   const doc = ctx.doc;
   if (!doc) return [];
@@ -1829,6 +1885,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   findings.push(...checkTabWidth(doc));
   findings.push(...checkTabsOnShallowCut(doc));
   findings.push(...checkPocketNestedOutlines(doc));
+  findings.push(...checkDrillSizeMismatch(doc));
   findings.push(checkReliefPassMismatch(doc));
   findings.push(...checkInlayFit(doc));
   findings.push(...checkReliefThroughStock(doc));

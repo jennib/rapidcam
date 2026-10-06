@@ -504,6 +504,59 @@ describe("lintMessage(): real findings, round-tripped through the dictionary", (
     }
     setLocaleSetting("en");
   });
+
+  it("drill-size-mismatch: the name, tool and sizes survive, and the plural form follows the count", () => {
+    const build = (diameters: number[]) => {
+      const doc = new CADDocument({ width: 200, height: 150 });
+      doc.stockThickness = 12;
+      const ids = diameters.map((d, i) => doc.add(new CircleEntity({ x: 30 + i * 30, y: 60 }, d / 2)).id);
+      doc.operations = [
+        {
+          id: "d1",
+          name: "Ring drill",
+          type: "drill",
+          entityIds: ids,
+          side: "inside",
+          toolType: "end-mill",
+          toolNumber: 1,
+          diameter: 6,
+          feedrate: 1000,
+          plungeRate: 300,
+          spindleSpeed: 18000,
+          safeZ: 5,
+          depth: -12,
+          stepdown: 1.5,
+          stepover: 0.4,
+        },
+      ];
+      return lintDocumentFast(buildLintContext(doc)).find((f) => f.code === "drill-size-mismatch");
+    };
+    const one = build([10]);
+    const two = build([8, 10]);
+    expect(one && two).toBeTruthy();
+    if (!one || !two) return;
+
+    setLocaleSetting("en");
+    expect(lintMessage(one)).toBe(one.message);
+    expect(lintMessage(two)).toBe(two.message);
+    expect(lintMessage(one)).toContain("1 picked circle is ⌀10mm");
+    expect(lintMessage(two)).toContain("2 picked circles (⌀8mm, ⌀10mm)");
+
+    for (const loc of ["fr", "zh-CN"] as const) {
+      setLocaleSetting(loc);
+      const a = lintMessage(one);
+      const b = lintMessage(two);
+      expect(a, loc).not.toBe(one.message);
+      for (const text of [a, b]) {
+        expect(text, loc).toContain("Ring drill");
+        expect(text, loc).toContain("⌀6mm");
+      }
+      expect(a, loc).toContain("⌀10mm");
+      expect(b, loc).toContain("⌀8mm, ⌀10mm");
+      expect(a, `${loc}: singular and plural are different sentences`).not.toBe(b);
+    }
+    setLocaleSetting("en");
+  });
 });
 
 describe("tPlural direct on a multi-count lintFindings key (sanity check on the mechanism)", () => {
