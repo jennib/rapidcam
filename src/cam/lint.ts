@@ -34,6 +34,7 @@ import {
   startDepthOf,
 } from "./types";
 import { fixtureHits, LIFT_MARGIN } from "./fixtureLift";
+import { SPOILBOARD_NO_BED_NOTE } from "./gcode";
 import { emittedFixtures, type Fixture } from "./fixtures";
 import { EPS, type Move, parseMoves } from "./moveStream";
 import { isHalftone } from "./halftone";
@@ -697,6 +698,33 @@ function checkSpoilboardMixed(doc: CADDocument): LintFinding | null {
       `with the machine empty; the rest are zeroed on the workpiece. One Z zero cannot be right ` +
       `for both — post the surfacing pass on its own.`,
     params: { name: bedFacing[0].name, count: others },
+  };
+}
+
+/**
+ * ERROR: a spoilboard surfacing pass the program could not emit, because no bed size is set.
+ *
+ * The bed size is an optional Machine Settings field whose own note says leaving it blank is
+ * fine, so a newcomer who picks "The spoilboard" under Skim has no way to know it is the one
+ * thing missing. The export preview then read "No toolpath motion, ~0 s" with only an unrelated
+ * tool-changer warning beside it, and the program was a single comment.
+ *
+ * It reads the PROGRAM, as the tool-change checks do, rather than the context's bed: the AI check
+ * lints a document with no machine at all and must not report a missing bed it was never asked about.
+ */
+function checkSpoilboardNoBed(gcode: string, doc: CADDocument | undefined): LintFinding | null {
+  if (!gcode.includes(SPOILBOARD_NO_BED_NOTE)) return null;
+  const name =
+    doc?.operations.find((op) => op.type === "face" && op.faceTarget === "bed")?.name ??
+    "Spoilboard surfacing";
+  return {
+    code: "spoilboard-no-bed",
+    severity: "error",
+    message:
+      `"${name}" surfaces the spoilboard, but your machine's bed size is not set, so the program ` +
+      `has no motion at all. Enter Bed travel X and Y (how far your machine moves) in Machine ` +
+      `Settings, then export again.`,
+    params: { name },
   };
 }
 
@@ -1924,6 +1952,7 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
     findings.push(checkFixtures(moves, ctx));
     findings.push(checkBedTravel(moves, ctx));
     findings.push(checkMissingToolChange(gcode));
+    findings.push(checkSpoilboardNoBed(gcode, ctx.doc));
     findings.push(checkAssumedToolChanger(gcode, ctx));
   }
 

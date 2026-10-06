@@ -11,6 +11,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Surfacing the spoilboard with no bed size set now says so, instead of exporting an
+  empty program.** Choosing "The spoilboard" under Skim needs your machine's bed size
+  (Machine Settings, Bed travel X and Y), but that field is optional and its note said
+  blank was fine. Without it the export preview read "No toolpath motion, ~0 s", its only
+  warning was about the tool changer, and the program was a single comment. The Facing
+  dialog now shows a red note when the spoilboard is chosen and no bed size is set, the
+  pre-flight check reports an error naming the toolpath and the two fields, and the bed
+  size note in Machine Settings says the spoilboard needs it. Facing the blank is
+  unaffected: it never needed a bed.
+
+### Fixed
+
+- **A facing pass was labelled "Drill" in the exported program.** The header comment came
+  from a chain of tests that ended in "Drill", so any toolpath type it had not been taught
+  was called a drill, and facing was added after it was written: a spoilboard skim read
+  `; --- Drill "Facing 1" ...`. It now says "Facing". The labels are a table that has to
+  name every toolpath type, so a type added later cannot borrow another's name.
+
 ---
 
 ## [2.4.0] — 2026-10-05

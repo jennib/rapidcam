@@ -584,7 +584,7 @@ export const fr: TranslationDictionary = {
     "embedThumbnail": "Intégrer un aperçu de la pièce (miniature) dans le G-code exporté",
     "bedTravelX": "Course X du plateau ({unit})",
     "bedTravelY": "Course Y du plateau ({unit})",
-    "bedNote": "Facultatif. Laissez vide si non spécifié — ajoute uniquement un avertissement avant usinage si la course est insuffisante.",
+    "bedNote": "Facultatif. Laissez vide si non spécifié — ajoute uniquement un avertissement avant usinage si la course est insuffisante. Le surfaçage de la table sacrificielle en a besoin.",
     "rapidXY": "Vitesse rapide X/Y (mm/min)",
     "rapidXYTip": "Vitesse de déplacement en X et Y quand la machine ne coupe pas. Dans GRBL, c'est $110/$111.",
     "rapidZ": "Vitesse rapide Z (mm/min)",
@@ -1028,6 +1028,7 @@ export const fr: TranslationDictionary = {
       "one": "≈ {time} d'usinage à {feed} {unit}/min · {rows} rangées × {count} passe",
       "other": "≈ {time} d'usinage à {feed} {unit}/min · {rows} rangées × {count} passes"
     },
+    "spoilboardNoBed": "La taille du plateau de votre machine n'est pas renseignée : cette trajectoire n'exporterait aucun mouvement. Saisissez d'abord la Course X et Y du plateau dans les Paramètres machine.",
     "spoilboardWarn": "Surfacer la martyre usine votre planche martyre. Retirez la pièce de la machine, vérifiez qu'aucune bride ne gêne, et faites le zéro X/Y/Z sur la martyre elle-même — pas sur le brut. Générez-la comme un programme à part.",
     "faceOverhangTip": "La fraise dépasse déjà le bord de son propre rayon. Ajoutez à cela quand la taille réelle du brut est incertaine, ou qu'il n'est pas tout à fait d'équerre.",
     "restTip": "Indiquez le diamètre de l'outil qui a déjà ébauché, et cette opération n'usine que ce qu'il n'a pas pu atteindre — les coins d'une poche, ou les vallées étroites d'un relief où une grosse fraise ne descend pas. Laissez 0 pour dégager toute la zone.",
@@ -2706,6 +2707,7 @@ export const fr: TranslationDictionary = {
       "one": "Une passe de surfaçage du martyr (« {name} ») se trouve dans le même programme que {count} autre trajectoire. Le surfaçage a son zéro sur le martyr, machine vide ; les autres trajectoires ont leur zéro sur la pièce. Un seul zéro Z ne peut pas convenir aux deux — générez la passe de surfaçage séparément.",
       "other": "Une passe de surfaçage du martyr (« {name} ») se trouve dans le même programme que {count} autres trajectoires. Le surfaçage a son zéro sur le martyr, machine vide ; les autres trajectoires ont leur zéro sur la pièce. Un seul zéro Z ne peut pas convenir aux deux — générez la passe de surfaçage séparément."
     },
+    "spoilboard-no-bed": "« {name} » surface la table sacrificielle, mais la taille du plateau de votre machine n'est pas renseignée : le programme ne contient donc aucun mouvement. Saisissez la Course X et Y du plateau (la distance que parcourt votre machine) dans les Paramètres machine, puis exportez de nouveau.",
     "rest-tool-mismatch": {
       "one": "{count} trajectoire de reprise ({names}) désigne un outil d'ébauche qu'aucune trajectoire de ce travail n'utilise. Si l'ébauche a changé d'outil, cette passe dégage les angles laissés par une fraise qui ne coupe plus — vérifiez le diamètre.",
       "other": "{count} trajectoires de reprise ({names}) désignent un outil d'ébauche qu'aucune trajectoire de ce travail n'utilise. Si l'ébauche a changé d'outil, ces passes dégagent les angles laissés par une fraise qui ne coupe plus — vérifiez le diamètre."
