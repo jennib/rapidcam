@@ -11,6 +11,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The Microsoft Store package now declares French and Simplified Chinese, like the app
+  itself.** The app has been translated into both for a while, but the Store build said
+  English (United States) only, so the Store showed RapidCAM as English-only. The Store
+  listing text for both languages is in `ops/STORE_LISTING.fr.txt` and
+  `ops/STORE_LISTING.zh-CN.txt`, and a test keeps the declared languages in step with the
+  app's own, so a language added to the app cannot be left out of the package.
+
 ### Added
 
 - **Surfacing the spoilboard with no bed size set now says so, instead of exporting an

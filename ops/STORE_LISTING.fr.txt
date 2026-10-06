@@ -1,0 +1,56 @@
+Microsoft Store listing, French (fr-FR). Same fields as ops/STORE_LISTING.txt; the wording follows the app's own French terms
+(trajectoire, contour, poche, surfaçage, Paramètres machine). No price and no claim about cost or licence: see CLAUDE.md.
+
+=== DESCRIPTION ===
+RapidCAM est une application de CAO/FAO paramétrique pour fraiseuses CNC, défonceuses et lasers de bureau. Dessinez une pièce qui garde ses propres cotes, regardez-la être usinée en 3D, puis générez le G-code de la machine posée sur votre établi, le tout dans une seule application.
+
+Concevez comme en CAO. Esquissez avec des lignes, des arcs, des cercles, des courbes et du texte, puis verrouillez le dessin avec des contraintes géométriques et des cotes pilotantes. Donnez un nom à vos dimensions clés sous forme de variables et changez un seul nombre pour redimensionner toute la pièce : la géométrie se recalcule et vos trajectoires suivent.
+
+Créez des trajectoires sans tâtonner. Les trajectoires de contour, de poche, de perçage, de gravure en V, de chanfrein, de gravure, de surfaçage, de marqueterie et de bas-relief 3D comprennent des ponts de maintien, des entrées et des coins « dogbone », et une vérification avant usinage signale les problèmes avant la coupe. L'aperçu 3D simule la matière au fil de l'usinage : vous voyez la pièce terminée avant de gaspiller le moindre matériau.
+
+Pensé pour les machines que les gens possèdent vraiment. Générez du G-code pour GRBL, FluidNC et LinuxCNC, ainsi que pour les lasers sous GRBL, LinuxCNC, Marlin ou Smoothieware. Enroulez un dessin autour d'un 4e axe rotatif, retournez une pièce pour l'usiner sur ses deux faces, et connectez-vous à votre machine en USB pour la déplacer, palper et envoyer des programmes.
+
+Importez votre travail et emportez-le partout. Importez des fichiers DXF, SVG, des images et des modèles STL ; exportez en DXF, SVG, STL et G-code. Les dessins sont enregistrés sous forme de fichiers .rcam lisibles, compatibles avec la gestion de versions. Partagez un dessin par lien, ou enregistrez-le sur rcamhub pour que d'autres puissent le remixer.
+
+Vos dessins restent sur votre ordinateur. Rien n'est envoyé sans que vous choisissiez de le partager, et les statistiques d'utilisation restent désactivées tant que vous ne les activez pas.
+
+=== SHORT DESCRIPTION (optional) ===
+CAO/FAO paramétrique pour fraiseuses CNC, défonceuses et lasers de bureau : dessinez une pièce qui garde ses cotes, prévisualisez la coupe en 3D et générez le G-code de votre machine.
+
+=== WHAT'S NEW IN THIS VERSION ===
+(laisser vide, comme pour la version anglaise)
+
+=== PRODUCT FEATURES (one per box) ===
+Esquisse paramétrique avec contraintes géométriques et cotes pilotantes
+Variables nommées et formules : changez un nombre et tout le dessin se redimensionne
+Trajectoires de contour, de poche, de perçage, de gravure en V, de chanfrein, de gravure, de surfaçage, de marqueterie et de bas-relief 3D
+Ponts de maintien, entrées et coins « dogbone », avec une vérification avant usinage
+Simulation 3D de la matière usinée, avant que la machine ne bouge
+G-code pour fraiseuses et défonceuses GRBL, FluidNC et LinuxCNC
+Découpe et gravure laser pour GRBL, LinuxCNC, Marlin et Smoothieware
+Travaux en 4e axe rotatif : enroulez un dessin autour d'un cylindre
+Usinage double face : retournez une pièce avec des pions de repérage
+Connexion USB directe à la machine : affichage de la position, déplacement, palpage sur touche de mesure et envoi du programme
+Bibliothèque d'outils, avec import de bibliothèques d'outils Fusion 360
+Générateurs paramétriques : boîtes, plateaux, charnières souples, étagères et grilles de table sacrificielle
+Import de DXF, SVG, d'images et de modèles STL pour le bas-relief
+Export en DXF, SVG, STL et G-code
+Dessins enregistrés sous forme de fichiers .rcam lisibles, compatibles avec la gestion de versions
+Partage d'un dessin par lien, ou enregistrement sur votre compte rcamhub
+21 projets d'exemple prêts à usiner pour apprendre
+
+=== SCREENSHOT CAPTIONS (upload in this order) ===
+2-parametric-sketch.png: Contraignez une esquisse avec des cotes et des variables. Changez un nombre et la pièce se recalcule.
+3-toolpaths-3d.png: Trajectoires de poche et de contour, avec la pièce terminée simulée en 3D.
+4-vcarve.png: Lettrage gravé en V avec un bord chanfreiné.
+5-relief.png: Gravez un bas-relief 3D à partir d'une image ou d'un modèle STL.
+6-laser.png: Gravure et découpe laser, prévisualisées avant de brûler.
+7-rotary.png: Enroulez un dessin autour d'un cylindre sur un 4e axe rotatif.
+1-welcome.png: Partez d'un dessin vierge ou de l'un des 21 exemples prêts à usiner.
+
+=== ADDITIONAL SYSTEM REQUIREMENTS (optional) ===
+Matériel minimum :
+Un contrôleur de fraiseuse, de défonceuse ou de laser CNC sous GRBL, FluidNC, LinuxCNC, Marlin ou Smoothieware (pour usiner des pièces)
+Une carte graphique compatible WebGL, pour l'aperçu 3D
+Matériel recommandé :
+Un câble USB vers votre machine, pour la connexion directe

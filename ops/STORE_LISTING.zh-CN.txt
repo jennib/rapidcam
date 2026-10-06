@@ -1,0 +1,56 @@
+Microsoft Store listing, Simplified Chinese (zh-CN). Same fields as ops/STORE_LISTING.txt; the wording follows the app's own
+Chinese terms (刀路, 轮廓, 挖槽, 面铣, 机床设置). No price and no claim about cost or licence: see CLAUDE.md.
+
+=== DESCRIPTION ===
+RapidCAM 是面向桌面 CNC 雕刻机、铣床和激光机的参数化 CAD/CAM 软件。绘制一个能自行保持尺寸的零件，在 3D 中观看加工过程，并为您工作台上的那台机器生成 G 代码，全部在一个应用里完成。
+
+像 CAD 一样设计。用直线、圆弧、圆、曲线和文字绘制草图，再用几何约束和驱动尺寸把图形锁定。把关键尺寸命名为变量，只改一个数字就能缩放整个零件：几何自动重新求解，刀路随之更新。
+
+不靠猜测生成刀路。轮廓、挖槽、钻孔、V型雕刻、倒角、雕刻、面铣、V型雕刻嵌花和 3D 浮雕刀路都带有工艺搭桥、切入引线和狗骨角，加工前的预检会提前提示问题。3D 预览会模拟毛坯被切削的过程，在浪费任何材料之前就能看到成品。
+
+为人们真正拥有的机器而做。可输出适用于 GRBL、FluidNC 和 LinuxCNC 的 G 代码，也支持运行 GRBL、LinuxCNC、Marlin 或 Smoothieware 的激光机。可把图案绕到旋转轴（第 4 轴）上，翻面进行双面加工，并通过 USB 连接机器来点动、探测和发送程序。
+
+带进来，也带走。可导入 DXF、SVG、图片和 STL 模型；可导出 DXF、SVG、STL 和 G 代码。设计保存为可读的 .rcam 文件，可配合版本控制使用。可通过链接分享设计，也可保存到 rcamhub 供他人改编。
+
+您的设计保存在您自己的电脑上。除非您选择分享，否则不会上传任何内容；分析功能默认关闭，需要您手动开启。
+
+=== SHORT DESCRIPTION (optional) ===
+面向桌面 CNC 雕刻机、铣床和激光机的参数化 CAD/CAM：绘制能保持尺寸的零件，在 3D 中预览加工过程，并为您的机器生成 G 代码。
+
+=== WHAT'S NEW IN THIS VERSION ===
+（留空，与英文版一致）
+
+=== PRODUCT FEATURES (one per box) ===
+参数化草图，带几何约束和驱动尺寸
+命名变量和公式：改一个数字，整个设计随之缩放
+轮廓、挖槽、钻孔、V型雕刻、倒角、雕刻、面铣、V型雕刻嵌花和 3D 浮雕刀路
+工艺搭桥、切入引线和狗骨角，并在加工前进行预检
+在机器动作之前，用 3D 模拟毛坯被切削的过程
+适用于 GRBL、FluidNC 和 LinuxCNC 铣床与雕刻机的 G 代码
+适用于 GRBL、LinuxCNC、Marlin 和 Smoothieware 的激光切割与雕刻
+旋转轴（第 4 轴）加工：把图案绕到圆柱上
+双面加工：用定位销翻面加工零件
+USB 直连机器：位置显示、点动、对刀块探测和程序发送
+刀具库，支持导入 Fusion 360 刀具库
+参数化生成器：盒子、托盘、活动铰链、搁板和垫板网格
+导入 DXF、SVG、图片和 STL 模型，用于浮雕加工
+导出 DXF、SVG、STL 和 G 代码
+设计保存为可读的 .rcam 文件，可配合版本控制使用
+通过链接分享设计，或保存到您的 rcamhub 账户
+21 个可直接加工的示例项目，便于学习
+
+=== SCREENSHOT CAPTIONS (upload in this order) ===
+2-parametric-sketch.png: 用尺寸和变量约束草图。改一个数字，零件自动重新求解。
+3-toolpaths-3d.png: 挖槽与轮廓刀路，并在 3D 中模拟成品。
+4-vcarve.png: 带倒角边缘的 V型雕刻文字。
+5-relief.png: 用图片或 STL 模型雕刻 3D 浮雕。
+6-laser.png: 激光雕刻与切割，在烧制之前先预览。
+7-rotary.png: 在旋转轴（第 4 轴）上把图案绕到圆柱上。
+1-welcome.png: 从空白图纸开始，或从 21 个可直接加工的示例中选一个。
+
+=== ADDITIONAL SYSTEM REQUIREMENTS (optional) ===
+最低硬件：
+运行 GRBL、FluidNC、LinuxCNC、Marlin 或 Smoothieware 的 CNC 雕刻机、铣床或激光机控制器（用于加工零件）
+支持 WebGL 的显卡，用于 3D 预览
+推荐硬件：
+连接机器的 USB 数据线，用于直接连接
