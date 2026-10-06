@@ -27,6 +27,7 @@ import { CircleEntity, TextEntity } from "../model/entities";
 import { applyFlipH, applyFlipV } from "../core/transform";
 import { generateGCode, type GCodeOptions } from "./gcode";
 import { toAsciiGcode } from "./postprocessors/base";
+import { collectClosedLoops, pointInPolygon } from "./loops";
 import { DEFAULTS, resolveOpTool, type CAMOperation } from "./types";
 import { uniqueId } from "../model/ids";
 
@@ -264,6 +265,47 @@ function sideBanner(side: "A" | "B", doc: CADDocument, flip: FlipSettings): stri
  * un-mirrorable text on the bottom, and a top-side through-cut that could free
  * the part before the flip. Returns human sentences; an empty array = all clear.
  */
+/** Distance from a point to the nearest edge of a closed polygon. */
+function distToPolygon(p: { x: number; y: number }, verts: { x: number; y: number }[]): number {
+  let best = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < verts.length; i++) {
+    const a = verts[i];
+    const b = verts[(i + 1) % verts.length];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+    best = Math.min(best, Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy)));
+  }
+  return best;
+}
+
+/**
+ * The name of the first Profile (outside) toolpath whose outline a pin hole falls inside, or whose
+ * edge it breaks into (the hole's own radius counts). "The part" is whatever an outside profile cuts
+ * around, from either face: with none there is no outline to compare against, so nothing is claimed.
+ * The pins are symmetric about the flip axis and the bottom face's geometry is mirrored, so the
+ * drawn coordinates are the right ones to compare on both sides.
+ */
+function pinInPart(
+  doc: CADDocument,
+  pins: { x: number; y: number }[],
+  radius: number,
+): string | null {
+  const loops = collectClosedLoops(doc.entities);
+  for (const op of doc.operations) {
+    if (op.type !== "profile" || op.side !== "outside") continue;
+    const picked = new Set(op.entityIds);
+    for (const loop of loops) {
+      if (loop.ids.length === 0 || !loop.ids.every((id) => picked.has(id))) continue;
+      for (const p of pins) {
+        if (pointInPolygon(p, loop.verts) || distToPolygon(p, loop.verts) < radius) return op.name;
+      }
+    }
+  }
+  return null;
+}
+
 export function validateFlip(doc: CADDocument): string[] {
   const flip = doc.flip;
   if (!flip) return [];
@@ -300,6 +342,16 @@ export function validateFlip(doc: CADDocument): string[] {
           out.push("A registration pin lies outside the stock — move it within the material.");
           break;
         }
+      }
+
+      // A pin hole is bored through the WHOLE stock, so one that falls inside the part is a hole in
+      // the finished part. The defaults put the pins 15 mm in from the blank's edges, which is inside
+      // any part with less than about 18 mm of blank around it, and nothing else notices.
+      const partName = pinInPart(doc, flip.pins, flip.pinDiameter / 2);
+      if (partName) {
+        out.push(
+          `A registration pin lies inside the part cut by "${partName}": pin holes are bored through the whole stock, so it would be a hole in the finished part. Move the pins into the waste (Pin inset from edge), or use a bigger blank.`,
+        );
       }
 
       // The pins are bored with the last top-side tool (whatever is in the

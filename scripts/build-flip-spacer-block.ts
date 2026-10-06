@@ -18,7 +18,8 @@
  * drops dowels in, flips the blank onto them, and the second setup is located.
  * The pin set has to be **invariant under the mirror** or the holes do not line
  * up on the dowels after the flip — two on the flip-axis centreline satisfies
- * that trivially, which is what `defaultPins` places and what this file uses.
+ * that trivially, which is what `defaultPins` places and what this file uses (with an
+ * inset chosen to keep the holes in the waste: see where `doc.flip` is set).
  * `validateFlip` refuses an asymmetric set, and the pins here come from the
  * app's own helper rather than from coordinates I typed, so they cannot drift
  * out of symmetry when the blank is resized.
@@ -33,11 +34,11 @@
  * free at the very end, from the second setup, because a part released in setup
  * one cannot be flipped and relocated.
  */
-import { defaultFlipSettings } from "../src/cam/flip";
+import { defaultFlipSettings, defaultPins } from "../src/cam/flip";
 import type { CAMOperation } from "../src/cam/types";
 import { makeConstraint } from "../src/model/constraints";
 import { makeDimension } from "../src/model/dimensions";
-import { CADDocument } from "../src/model/document";
+import { CADDocument, stockBox } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
 import { type Example, LAYER_COLOR, layer, named, runIfMain, withId } from "./exampleKit";
 
@@ -179,7 +180,12 @@ export const example: Example = {
     // BY CONSTRUCTION. `validateFlip` rejects an asymmetric set, and a pair of
     // coordinates typed by hand is exactly the thing that stops being symmetric
     // the moment somebody resizes the blank.
-    doc.flip = defaultFlipSettings(doc);
+    //
+    // The INSET is not the default. A pin hole is bored through the whole stock, so it has to
+    // be in the waste, and there is only 12 mm of blank round this part: the default inset
+    // of 15 put both holes INSIDE the part, tangent to its edge, and `validateFlip` now says
+    // so. 6 mm puts each hole (6 mm across) 3 mm from the blank's edge and 3 mm clear of the part.
+    doc.flip = { ...defaultFlipSettings(doc), pins: defaultPins(stockBox(doc), "h", 6) };
 
     doc.tools.push({
       id: "tool-em-6",
