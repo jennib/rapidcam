@@ -14,7 +14,8 @@ magnitude is the point: **almost nobody has seen this.** Features are not what i
 missing. Of those ~40, about half opened a blank project and two reached G-code.
 
 So the plan is the order a stranger meets things: a clear first minute (shipped in
-the "first five minutes" change), then a reason to share, then a few honest posts.
+the "first five minutes" change), then somewhere useful to land (the guides below), then
+a reason to share, then a few honest posts.
 
 ## What is true and safe to say
 
@@ -33,10 +34,37 @@ that is not on this list.
   a path through a clamp.
 - G-code for GRBL, FluidNC, Marlin, Smoothieware, LinuxCNC.
 - The `.rcam` file is plain JSON with a published schema.
+- Warns before it makes a part you did not draw: a tool change your machine may not have
+  (a plain GRBL controller stops on it), a pocket that clears a boss you meant to leave,
+  a drill hole that will not be the size you drew.
+- Eight step-by-step guides, each worked through in the app (see the next section).
+  **Only once hub PR #8 is merged.**
 
 **Do not write:** "free", "open source", a price, "replaces Fusion/Easel/Vectric", or a
 claim about how accurate the run-time estimate is (it has never been measured against a
 real machine; see the calibration files).
+
+## The guides: link one, not the home page
+
+Someone asking "how do I set my zero" will read a guide and may never open the home page, so
+the guide is the better link. **They exist on rcamhub.com/learn only after hub PR #8 is merged
+(the hub has no staging); check each URL loads before posting it.** Each was done step by step
+in the real app, and doing it found a bug in seven of the eight, all fixed.
+
+| guide | link | good for |
+|---|---|---|
+| Set your zero | rcamhub.com/learn/set-your-zero | anyone new to a router: the step beginners most often get wrong |
+| From an SVG to G-code | rcamhub.com/learn/svg-to-gcode | the shortest path from a drawing to a program |
+| Hold the part down with tabs | rcamhub.com/learn/hold-with-tabs | cutting a part out of a sheet |
+| Cut a pocket from a DXF | rcamhub.com/learn/pocket-from-dxf | people arriving from Fusion or another CAD, with a DXF |
+| Drill a ring of holes | rcamhub.com/learn/drill-a-ring | bolt circles and hole patterns |
+| V-carve a sign | rcamhub.com/learn/v-carve-sign | the most shareable result |
+| A box that resizes with one number | rcamhub.com/learn/parametric-box | showing what "parametric" buys |
+| Engrave a photo with a laser | rcamhub.com/learn/laser-photo | laser groups |
+
+Match the guide to the room: set-your-zero or hold-with-tabs on the Sienci and Onefinity
+groups (their members are mostly new to this), pocket-from-dxf where people talk about
+Fusion, laser-photo in laser groups, v-carve-sign for Facebook (it photographs well).
 
 ## The one thing worth making first: a 45-second screen recording
 
@@ -64,7 +92,8 @@ nobody forgives finding out later.
 >
 > Disclosure: I'm the developer. It runs in the browser, nothing to install and no
 > account to try it. You draw with dimensions and constraints, so changing one number
-> re-solves the part (change 6 mm ply to 12 and the joints follow). It posts G-code for
+> re-solves the part (change the ply from 6 mm to 12 and the panels resize and the cut
+> depth follows). It posts G-code for
 > GRBL/FluidNC/Marlin/LinuxCNC and checks the program before it leaves: rapids below
 > the stock, plunges at cutting feed, paths through clamps.
 >
