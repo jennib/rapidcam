@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [2.4.0] — 2026-10-05
+
 ### Added
 
 - **Two-sided jobs now warn when a registration pin would be bored into the part.** A pin
@@ -21,20 +25,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (outside) toolpath, on either face, and says to move the pins into the waste (Pin inset
   from edge) or use a bigger blank. With no outside profile there is no outline to compare
   against, so it says nothing.
-
-### Fixed
-
-- **The Flip Spacer Block example no longer bores its registration pins into its own
-  part.** It leaves 12 mm of blank round the part but used the default 15 mm pin inset, so
-  both ⌀6 pin holes were inside the part, tangent to its edge. The pins now sit 6 mm in,
-  3 mm clear of the part and 3 mm from the blank's edge. A copy you already saved keeps
-  its pins; the new check above will tell you.
-
----
-
-## [2.4.0] — 2026-10-05
-
-### Added
 
 - **The export check now warns when a Drill hole will not be the size you drew.** Drill
   plunges once at the centre of each circle, so the hole is as wide as the tool, not the
@@ -57,6 +47,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   islands were detected automatically; it now says where they are.
 
 ### Fixed
+
+- **The Flip Spacer Block example no longer bores its registration pins into its own
+  part.** It leaves 12 mm of blank round the part but used the default 15 mm pin inset, so
+  both ⌀6 pin holes were inside the part, tangent to its edge. The pins now sit 6 mm in,
+  3 mm clear of the part and 3 mm from the blank's edge. A copy you already saved keeps
+  its pins; the new check above will tell you.
 
 - **A circular pattern can no longer stack every copy on the original circle.** The
   Circular Pattern dialog opens with its centre set to the middle of whatever is selected,
