@@ -11,6 +11,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The Microsoft Store package now declares Simplified Chinese as `zh-Hans-CN`.** 2.4.1
+  declared the legacy tag `zh-CN`, which Partner Center treats as a separate language,
+  "Chinese (China)", and asked for a second Chinese listing beside "Chinese (Simplified)
+  (China)". With `zh-Hans-CN` the one Simplified Chinese listing covers it.
+
 ---
 
 ## [2.4.1] — 2026-10-06
