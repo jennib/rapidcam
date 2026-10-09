@@ -31,6 +31,7 @@ import { CADDocument } from "../src/model/document";
 import { CircleEntity, RasterImageEntity, RectEntity } from "../src/model/entities";
 import { setLocaleSetting, t, tPlural } from "../src/i18n";
 import { en } from "../src/i18n/locales/en";
+import { es } from "../src/i18n/locales/es";
 import { fr } from "../src/i18n/locales/fr";
 import { zh } from "../src/i18n/locales/zh";
 import { lintMessage } from "../src/ui/lintMessages";
@@ -151,6 +152,7 @@ describe("lintFindings coverage: every key resolves in every language", () => {
 
   for (const dict of [
     ["en", en],
+    ["es", es],
     ["fr", fr],
     ["zh", zh],
   ] as const) {
@@ -182,6 +184,7 @@ describe("lintFindings coverage: every key resolves in every language", () => {
   it("the two cross-cutting plural helpers exist in every language", () => {
     for (const [name, d] of [
       ["en", en],
+      ["es", es],
       ["fr", fr],
       ["zh", zh],
     ] as const) {
@@ -248,7 +251,7 @@ describe("lintMessage(): real findings, round-tripped through the dictionary", (
     if (!finding) return;
     expect(finding.items?.length).toBe(1);
 
-    for (const loc of ["en", "fr", "zh-CN"] as const) {
+    for (const loc of ["en", "es", "fr", "zh-CN"] as const) {
       setLocaleSetting(loc);
       const text = lintMessage(finding);
       expect(text, loc).toContain("8"); // rough depth
@@ -257,6 +260,8 @@ describe("lintMessage(): real findings, round-tripped through the dictionary", (
       // a raw dictionary key, in every language.
       expect(text, loc).not.toContain("_items");
     }
+    setLocaleSetting("es");
+    expect(lintMessage(finding)).not.toBe(finding.message);
     setLocaleSetting("fr");
     expect(lintMessage(finding)).not.toBe(finding.message);
     setLocaleSetting("en");
@@ -270,6 +275,12 @@ describe("lintMessage(): real findings, round-tripped through the dictionary", (
     expect(finding).toBeTruthy();
     if (!finding) return;
     expect(finding.items?.length).toBe(2);
+
+    setLocaleSetting("es");
+    const es_ = lintMessage(finding);
+    expect(es_).toContain("12");
+    expect(es_).toContain("Invertir");
+    expect(es_).toContain("; "); // both items joined, not one overwriting the other
 
     setLocaleSetting("fr");
     const fr_ = lintMessage(finding);
@@ -315,16 +326,18 @@ describe("lintMessage(): real findings, round-tripped through the dictionary", (
     if (!finding) return;
     expect(finding.items?.length).toBeGreaterThan(0);
 
-    for (const loc of ["en", "fr", "zh-CN"] as const) {
+    for (const loc of ["en", "es", "fr", "zh-CN"] as const) {
       setLocaleSetting(loc);
       expect(lintMessage(finding), loc).not.toContain("_items");
     }
+    setLocaleSetting("es");
+    expect(lintMessage(finding)).not.toBe(finding.message);
     setLocaleSetting("zh-CN");
     expect(lintMessage(finding)).not.toBe(finding.message);
     setLocaleSetting("en");
   });
 
-  it("rapid-through-stock: EN keeps the numbers, FR/ZH actually translate", () => {
+  it("rapid-through-stock: EN keeps the numbers, ES/FR/ZH actually translate", () => {
     const g = ["G0 Z5", "G1 Z-3 F300", "G0 X10 Y10", "G0 Z5"].join("\n");
     const finding = lintGCode(g, CTX).find((f) => f.code === "rapid-through-stock");
     expect(finding).toBeTruthy();
@@ -334,6 +347,11 @@ describe("lintMessage(): real findings, round-tripped through the dictionary", (
     const enText = lintMessage(finding);
     expect(enText).toContain("1"); // count
     expect(enText).not.toBe(finding.code);
+
+    setLocaleSetting("es");
+    const esText = lintMessage(finding);
+    expect(esText).not.toBe(enText);
+    expect(esText).toContain("material");
 
     setLocaleSetting("fr");
     const frText = lintMessage(finding);
@@ -354,7 +372,7 @@ describe("lintMessage(): real findings, round-tripped through the dictionary", (
     expect(finding).toBeTruthy();
     if (!finding) return;
 
-    for (const loc of ["en", "fr", "zh-CN"] as const) {
+    for (const loc of ["en", "es", "fr", "zh-CN"] as const) {
       setLocaleSetting(loc);
       expect(lintMessage(finding), loc).toContain("120");
     }
@@ -403,6 +421,8 @@ describe("lintMessage(): real findings, round-tripped through the dictionary", (
     expect(enText).toContain("T1");
     expect(enText).toContain("end-mill");
 
+    setLocaleSetting("es");
+    expect(lintMessage(finding)).not.toBe(enText);
     setLocaleSetting("fr");
     expect(lintMessage(finding)).not.toBe(enText);
     setLocaleSetting("zh-CN");
@@ -443,7 +463,7 @@ describe("lintMessage(): real findings, round-tripped through the dictionary", (
     // English can legitimately round-trip to the exact same sentence
     // `finding.message` already has — that's a GOOD sign, not a gap — so only
     // French and Chinese are asserted to actually differ from it.
-    for (const loc of ["en", "fr", "zh-CN"] as const) {
+    for (const loc of ["en", "es", "fr", "zh-CN"] as const) {
       setLocaleSetting(loc);
       const text = lintMessage(finding);
       if (loc !== "en") expect(text, loc).not.toBe(finding.message);
@@ -492,7 +512,7 @@ describe("lintMessage(): real findings, round-tripped through the dictionary", (
     expect(lintMessage(one)).toContain("lies inside another picked outline");
     expect(lintMessage(two)).toContain("2 picked outlines lie inside");
 
-    for (const loc of ["fr", "zh-CN"] as const) {
+    for (const loc of ["es", "fr", "zh-CN"] as const) {
       setLocaleSetting(loc);
       const a = lintMessage(one);
       const b = lintMessage(two);
@@ -542,7 +562,7 @@ describe("lintMessage(): real findings, round-tripped through the dictionary", (
     expect(lintMessage(one)).toContain("1 picked circle is ⌀10mm");
     expect(lintMessage(two)).toContain("2 picked circles (⌀8mm, ⌀10mm)");
 
-    for (const loc of ["fr", "zh-CN"] as const) {
+    for (const loc of ["es", "fr", "zh-CN"] as const) {
       setLocaleSetting(loc);
       const a = lintMessage(one);
       const b = lintMessage(two);
@@ -566,6 +586,12 @@ describe("tPlural direct on a multi-count lintFindings key (sanity check on the 
     expect(tPlural("lintFindings._toolpathNoun", 2)).toBe("toolpaths");
     expect(tPlural("lintFindings._toolpathWillCut", 1)).toBe("will cut");
 
+    setLocaleSetting("es");
+    expect(tPlural("lintFindings._toolpathNoun", 1)).toBe("trayectoria");
+    expect(tPlural("lintFindings._toolpathNoun", 2)).toBe("trayectorias");
+    expect(tPlural("lintFindings._toolpathWillCut", 1)).toBe("cortará");
+    expect(tPlural("lintFindings._toolpathWillCut", 2)).toBe("cortarán");
+
     setLocaleSetting("fr");
     expect(tPlural("lintFindings._toolpathNoun", 1)).toBe("trajectoire");
     expect(tPlural("lintFindings._toolpathNoun", 2)).toBe("trajectoires");
@@ -580,6 +606,8 @@ describe("tPlural direct on a multi-count lintFindings key (sanity check on the 
   });
 
   it("t() alone (no count) still resolves a plain lintFindings string", () => {
+    setLocaleSetting("es");
+    expect(t("lintFindings.missing-tool-change", { line: 42 })).toContain("42");
     setLocaleSetting("fr");
     expect(t("lintFindings.missing-tool-change", { line: 42 })).toContain("42");
     setLocaleSetting("en");

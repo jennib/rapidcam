@@ -19,6 +19,7 @@ import type { CAMOperation } from "../src/cam/types";
 import { getHasToolChanger, isToolChangerAssumed, setHasToolChanger } from "../src/core/prefs";
 import { StorageKeys } from "../src/core/storageKeys";
 import { en } from "../src/i18n/locales/en";
+import { es } from "../src/i18n/locales/es";
 import { fr } from "../src/i18n/locales/fr";
 import { zh } from "../src/i18n/locales/zh";
 import { applyFile, type RcamFile } from "../src/io/fileio";
@@ -97,6 +98,7 @@ describe("the rule", () => {
     // A note that points at a label that does not exist is worse than none.
     for (const [loc, d] of [
       ["en", en],
+      ["es", es],
       ["fr", fr],
       ["zh", zh],
     ] as const) {

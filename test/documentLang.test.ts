@@ -24,6 +24,7 @@ afterEach(() => {
 
 describe("at load", () => {
   it.each([
+    ["es", "es"],
     ["fr", "fr"],
     ["zh-CN", "zh-CN"],
   ])("a saved %s is on the page from the start", async (saved, expected) => {
@@ -35,11 +36,11 @@ describe("at load", () => {
   });
 
   it("with nothing saved it follows the system language", async () => {
-    vi.stubGlobal("navigator", { language: "fr-FR", languages: ["fr-FR"] });
+    vi.stubGlobal("navigator", { language: "es-ES", languages: ["es-ES"] });
 
     await import("../src/i18n");
 
-    expect(htmlLang()).toBe("fr");
+    expect(htmlLang()).toBe("es");
   });
 
   it("importing it with no document at all (the headless CLI and MCP) does not throw", async () => {
@@ -51,6 +52,7 @@ describe("at load", () => {
 
 describe("when the setting changes", () => {
   it.each([
+    ["es", "es"],
     ["fr", "fr"],
     ["zh-CN", "zh-CN"],
     ["en", "en"],
@@ -59,7 +61,7 @@ describe("when the setting changes", () => {
     // Start somewhere else, so a no-op could not pass for a change.
     document.documentElement.lang = "xx";
 
-    setLocaleSetting(choice as "fr" | "zh-CN" | "en");
+    setLocaleSetting(choice as "es" | "fr" | "zh-CN" | "en");
 
     expect(htmlLang()).toBe(expected);
   });

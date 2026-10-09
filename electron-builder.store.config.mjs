@@ -68,7 +68,7 @@ export default {
     // .zh-CN.txt hold them.
     // zh-Hans-CN, not the legacy zh-CN: Partner Center read zh-CN as "Chinese (China)", a language
     // of its own that wanted a second listing, beside the "Chinese (Simplified) (China)" one.
-    languages: ["en-US", "fr-FR", "zh-Hans-CN"],
+    languages: ["en-US", "es-ES", "fr-FR", "zh-Hans-CN"],
     showNameOnTiles: false,
     // ONE floor for both architectures, so release.yml can bundle them. Left
     // to its defaults electron-builder writes 10.0.14316.0 into the x64

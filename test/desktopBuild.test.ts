@@ -253,7 +253,12 @@ it("the Store package declares every language the app is translated into", () =>
   // Store showed the app as English-only although it is fully translated. Keyed by the app's own
   // locale ids, so a locale added to the app that is not mapped here fails to compile.
   // The app says zh-CN; Partner Center calls Simplified Chinese (China) zh-Hans-CN and treats zh-CN as another language.
-  const BCP47: Record<SupportedLocale, string> = { en: "en-US", fr: "fr-FR", "zh-CN": "zh-Hans-CN" };
+  const BCP47: Record<SupportedLocale, string> = {
+    en: "en-US",
+    es: "es-ES",
+    fr: "fr-FR",
+    "zh-CN": "zh-Hans-CN",
+  };
   const wanted = SUPPORTED_LOCALES.map((l) => BCP47[l.id]).sort();
   expect([...(storeConfig.appx?.languages ?? [])].sort()).toEqual(wanted);
 });

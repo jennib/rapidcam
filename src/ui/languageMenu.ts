@@ -2,7 +2,7 @@
  * Language menu button and dropdown for the top bar.
  *
  * Displays active flag/locale and allows switching between Auto (System),
- * English, French, and Chinese.
+ * English, Spanish, French, and Chinese.
  */
 
 import {

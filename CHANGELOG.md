@@ -11,6 +11,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **RapidCAM is now available in Spanish (Español).** The whole interface, the help,
+  the lint findings and the examples are translated, in the informal "tú" register and
+  with Spain's CNC vocabulary (fresa, paso lateral, en concordancia / en oposición,
+  cota, mártir). It is chosen from the language menu, or picked automatically from a
+  Spanish-language browser (`es`, `es-ES`, `es-MX`, …). The Microsoft Store package
+  now declares `es-ES`, so the next Store submission needs a Spanish listing.
+
 ### Changed
 
 - **The Microsoft Store package now declares Simplified Chinese as `zh-Hans-CN`.** 2.4.1

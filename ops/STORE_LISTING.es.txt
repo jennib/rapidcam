@@ -1,0 +1,56 @@
+Microsoft Store listing, Spanish (es-ES). Same fields as ops/STORE_LISTING.txt; the wording follows the app's own Spanish terms
+(trayectoria, perfil, vaciado, planeado, Ajustes de máquina). No price and no claim about cost or licence: see CLAUDE.md.
+
+=== DESCRIPTION ===
+RapidCAM es una aplicación de CAD/CAM paramétrico para fresadoras CNC, routers y láseres de sobremesa. Dibuja una pieza que mantiene sus propias cotas, mira cómo se mecaniza en 3D y genera el código G de la máquina que tienes en tu banco de trabajo, todo en una sola aplicación.
+
+Diseña como en CAD. Dibuja con líneas, arcos, círculos, curvas y texto, y fija después el dibujo con restricciones geométricas y cotas conductoras. Da nombre a tus medidas clave como variables y cambia un solo número para redimensionar toda la pieza: la geometría se recalcula y tus trayectorias la siguen.
+
+Crea trayectorias sin tanteos. Las trayectorias de perfil, vaciado, taladrado, grabado en V, chaflán, grabado, planeado, incrustación y relieve 3D incluyen puentes de sujeción, entradas y esquinas dogbone, y una comprobación previa avisa de los problemas antes de cortar. La vista previa 3D simula el material a medida que se corta, así que ves la pieza terminada antes de desperdiciar nada.
+
+Pensada para las máquinas que la gente tiene de verdad. Genera código G para GRBL, FluidNC y LinuxCNC, y para láseres con GRBL, LinuxCNC, Marlin o Smoothieware. Envuelve un diseño alrededor de un 4.º eje rotativo, voltea una pieza para mecanizarla por las dos caras y conéctate a tu máquina por USB para moverla, palpar y enviar programas.
+
+Trae tu trabajo y llévalo a cualquier parte. Importa DXF, SVG, imágenes y modelos STL; exporta DXF, SVG, STL y código G. Los diseños se guardan como archivos .rcam legibles que funcionan con el control de versiones. Comparte un diseño con un enlace o guárdalo en rcamhub para que otros lo remezclen.
+
+Tus diseños se quedan en tu ordenador. No se sube nada a menos que elijas compartirlo, y las estadísticas de uso están desactivadas salvo que las actives.
+
+=== SHORT DESCRIPTION (optional) ===
+CAD/CAM paramétrico para fresadoras CNC, routers y láseres de sobremesa: dibuja una pieza que mantiene sus cotas, previsualiza el corte en 3D y genera el código G de tu máquina.
+
+=== WHAT'S NEW IN THIS VERSION ===
+(dejar en blanco, como en la versión en inglés)
+
+=== PRODUCT FEATURES (one per box) ===
+Dibujo paramétrico con restricciones geométricas y cotas conductoras
+Variables con nombre y fórmulas: cambia un número y todo el diseño se redimensiona
+Trayectorias de perfil, vaciado, taladrado, grabado en V, chaflán, grabado, planeado, incrustación y relieve 3D
+Puentes de sujeción, entradas y esquinas dogbone, con una comprobación previa antes de cortar
+Simulación 3D del material mientras se corta, antes de que la máquina se mueva
+Código G para fresadoras y routers GRBL, FluidNC y LinuxCNC
+Corte y grabado láser para GRBL, LinuxCNC, Marlin y Smoothieware
+Trabajos con 4.º eje rotativo: envuelve un diseño alrededor de un cilindro
+Mecanizado a dos caras: voltea una pieza con espigas de posicionamiento
+Conexión USB directa con la máquina: lectura de posición, desplazamiento manual, palpado con placa de contacto y envío del programa
+Biblioteca de herramientas, con importación de bibliotecas de herramientas de Fusion 360
+Generadores paramétricos: cajas, bandejas, bisagras flexibles, estanterías y rejillas para el mártir
+Importación de DXF, SVG, imágenes y modelos STL para tallar relieves
+Exportación a DXF, SVG, STL y código G
+Diseños guardados como archivos .rcam legibles que funcionan con el control de versiones
+Comparte un diseño con un enlace o guárdalo en tu cuenta de rcamhub
+21 proyectos de ejemplo listos para cortar con los que aprender
+
+=== SCREENSHOT CAPTIONS (upload in this order) ===
+2-parametric-sketch.png: Restringe un boceto con cotas y variables. Cambia un número y la pieza se recalcula.
+3-toolpaths-3d.png: Trayectorias de vaciado y de perfil, con la pieza terminada simulada en 3D.
+4-vcarve.png: Rotulación grabada en V con un borde achaflanado.
+5-relief.png: Talla un relieve 3D a partir de una imagen o un modelo STL.
+6-laser.png: Grabado y corte láser, con vista previa antes de quemar.
+7-rotary.png: Envuelve un diseño alrededor de un cilindro en un 4.º eje rotativo.
+1-welcome.png: Empieza con un dibujo en blanco o con uno de los 21 ejemplos listos para cortar.
+
+=== ADDITIONAL SYSTEM REQUIREMENTS (optional) ===
+Hardware mínimo:
+Un controlador de fresadora, router o láser CNC que use GRBL, FluidNC, LinuxCNC, Marlin o Smoothieware (para mecanizar piezas)
+Gráficos compatibles con WebGL, para la vista previa 3D
+Hardware recomendado:
+Un cable USB a tu máquina, para la conexión directa

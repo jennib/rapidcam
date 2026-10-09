@@ -12,6 +12,7 @@ import {
   tPlural,
 } from "../src/i18n";
 import { en } from "../src/i18n/locales/en";
+import { es } from "../src/i18n/locales/es";
 import { fr } from "../src/i18n/locales/fr";
 import { zh } from "../src/i18n/locales/zh";
 import { CADDocument } from "../src/model/document";
@@ -53,6 +54,9 @@ const mockSolve = (o: Partial<SolveResult>): SolveResult => ({
 
 describe("i18n language detection and normalization", () => {
   it("normalizes locale tags accurately", () => {
+    expect(normalizeLocale("es-ES")).toBe("es");
+    expect(normalizeLocale("es-MX")).toBe("es");
+    expect(normalizeLocale("es")).toBe("es");
     expect(normalizeLocale("fr-FR")).toBe("fr");
     expect(normalizeLocale("fr-CA")).toBe("fr");
     expect(normalizeLocale("fr")).toBe("fr");
@@ -74,6 +78,7 @@ describe("i18n language detection and normalization", () => {
   });
 
   it("prioritizes desktop bridge override over navigator", () => {
+    expect(detectSystemLocale("es-ES")).toBe("es");
     expect(detectSystemLocale("fr-FR")).toBe("fr");
     expect(detectSystemLocale("zh-CN")).toBe("zh-CN");
   });
@@ -84,6 +89,34 @@ describe("i18n language detection and normalization", () => {
 });
 
 describe("i18n dictionaries parity", () => {
+  it("ensures Spanish dictionary contains all English keys with non-empty strings", () => {
+    function verifyKeys(
+      enObj: Record<string, unknown>,
+      targetObj: Record<string, unknown>,
+      prefix = "",
+    ) {
+      for (const [key, enVal] of Object.entries(enObj)) {
+        const fullKey = prefix ? `${prefix}.${key}` : key;
+        expect(targetObj, `Spanish dictionary missing key: ${fullKey}`).toHaveProperty(key);
+
+        const targetVal = targetObj[key];
+        if (typeof enVal === "object" && enVal !== null) {
+          expect(typeof targetVal).toBe("object");
+          verifyKeys(
+            enVal as Record<string, unknown>,
+            targetVal as Record<string, unknown>,
+            fullKey,
+          );
+        } else {
+          expect(typeof targetVal).toBe("string");
+          expect((targetVal as string).length).toBeGreaterThan(0);
+        }
+      }
+    }
+
+    verifyKeys(en as unknown as Record<string, unknown>, es as unknown as Record<string, unknown>);
+  });
+
   it("ensures French dictionary contains all English keys with non-empty strings", () => {
     function verifyKeys(
       enObj: Record<string, unknown>,
@@ -157,6 +190,13 @@ describe("t() translation helper", () => {
     expect(t("cam.materialTest")).toBe("Material Test");
   });
 
+  it("translates common keys in Spanish", () => {
+    setLocaleSetting("es");
+    expect(t("common.ok")).toBe("Aceptar");
+    expect(t("common.cancel")).toBe("Cancelar");
+    expect(t("cam.materialTest")).toBe("Test de material");
+  });
+
   it("translates common keys in French", () => {
     setLocaleSetting("fr");
     expect(t("common.ok")).toBe("OK");
@@ -193,6 +233,10 @@ describe("locale preference settings", () => {
   });
 
   it("persists explicit setting", () => {
+    setLocaleSetting("es");
+    expect(localStorage.getItem(StorageKeys.locale)).toBe("es");
+    expect(getLocaleSetting()).toBe("es");
+
     setLocaleSetting("fr");
     expect(localStorage.getItem(StorageKeys.locale)).toBe("fr");
     expect(getLocaleSetting()).toBe("fr");
@@ -206,12 +250,13 @@ describe("locale preference settings", () => {
     const fired: string[] = [];
     const unsubscribe = onLocaleChange((loc) => fired.push(loc));
 
+    setLocaleSetting("es");
     setLocaleSetting("fr");
     setLocaleSetting("zh-CN");
     unsubscribe();
     setLocaleSetting("en");
 
-    expect(fired).toEqual(["fr", "zh-CN"]);
+    expect(fired).toEqual(["es", "fr", "zh-CN"]);
   });
 });
 
@@ -249,8 +294,8 @@ describe("LanguageMenu UI component", () => {
     expect(dropdown.style.display).toBe("block");
 
     const items = dropdown.querySelectorAll(".lang-menu-item");
-    // Auto + 3 supported locales = 4 options
-    expect(items.length).toBe(4);
+    // Auto + 4 supported locales = 5 options
+    expect(items.length).toBe(5);
 
     menu.close();
     expect(dropdown.style.display).toBe("none");
@@ -265,14 +310,14 @@ describe("LanguageMenu UI component", () => {
     const btn = host.querySelector("button.language-menu-btn") as HTMLButtonElement;
     expect(btn.textContent).toContain("EN");
 
-    // Open and pick French (index 2: 0=Auto, 1=en, 2=fr, 3=zh-CN)
+    // Open and pick Spanish (index 2: 0=Auto, 1=en, 2=es, 3=fr, 4=zh-CN)
     btn.click();
     const dropdown = document.body.querySelector(".language-dropdown") as HTMLElement;
     const items = dropdown.querySelectorAll(".lang-menu-item");
     (items[2] as HTMLElement).click();
 
-    expect(getLocaleSetting()).toBe("fr");
-    expect(btn.textContent).toContain("FR");
+    expect(getLocaleSetting()).toBe("es");
+    expect(btn.textContent).toContain("ES");
   });
 });
 
@@ -998,6 +1043,13 @@ describe("tPlural — whole sentences per plural form, by the language's own rul
     expect(tPlural("statusBar.detachedDimensions", 0)).toBe("0 dimensions detached");
   });
 
+  it("Spanish: 1 is singular, 0 and 2 are plural", () => {
+    setLocaleSetting("es");
+    expect(tPlural("statusBar.detachedDimensions", 1)).toBe("1 cota desvinculada");
+    expect(tPlural("statusBar.detachedDimensions", 2)).toBe("2 cotas desvinculadas");
+    expect(tPlural("statusBar.detachedDimensions", 0)).toBe("0 cotas desvinculadas");
+  });
+
   it("French: 0 and 1 are BOTH singular — so a singular form must say {count}, never a literal 1", () => {
     setLocaleSetting("fr");
     expect(tPlural("statusBar.detachedDimensions", 1)).toBe("1 cote détachée");
@@ -1023,6 +1075,7 @@ describe("tPlural — whole sentences per plural form, by the language's own rul
     };
     for (const [name, dict] of [
       ["en", en],
+      ["es", es],
       ["fr", fr],
       ["zh", zh],
     ] as const) {
@@ -1033,7 +1086,7 @@ describe("tPlural — whole sentences per plural form, by the language's own rul
   });
 
   it("the detached-dimension label fits the status bar's 28 characters in every language", () => {
-    for (const loc of ["en", "fr", "zh-CN"] as const) {
+    for (const loc of ["en", "es", "fr", "zh-CN"] as const) {
       setLocaleSetting(loc);
       for (const n of [1, 12, 123]) {
         expect(
@@ -1049,8 +1102,8 @@ describe("one term per concept (the glossary at the top of fr.ts / zh.ts)", () =
   const values = (o: unknown): string[] =>
     !o || typeof o !== "object"
       ? typeof o === "string"
-        ? [o]
-        : []
+      ? [o]
+      : []
       : Object.values(o as Record<string, unknown>).flatMap(values);
   it("Chinese says 刀路 for toolpath — never 刀具路径, 刀路轨迹, 刀轨 or 添加工序", () => {
     const bad = values(zh).filter((v) => /刀具路径|刀路轨迹|刀轨|添加工序/.test(v));
@@ -1059,8 +1112,11 @@ describe("one term per concept (the glossary at the top of fr.ts / zh.ts)", () =
   it("French says trajectoire for toolpath — never « parcours d'outil »", () => {
     expect(values(fr).filter((v) => /parcours d.outil/i.test(v))).toEqual([]);
   });
+  it("Spanish says trayectoria for toolpath — never « ruta de herramienta »", () => {
+    expect(values(es).filter((v) => /ruta de herramienta/i.test(v))).toEqual([]);
+  });
   it("Stepover is a fraction (0–1), never a length, in every language", () => {
-    for (const d of [en, fr, zh]) {
+    for (const d of [en, es, fr, zh]) {
       const v = (d.toolpath as unknown as Record<string, string>).stepover;
       expect(v).toContain("0–1");
       expect(v).not.toContain("{unit}");
@@ -1082,7 +1138,7 @@ describe("every tPlural key in the source resolves to real text", () => {
       for (const m of readFileSync(f, "utf8").matchAll(/tPlural\(\s*"([\w.]+)"/g)) keys.add(m[1]);
     }
     expect(keys.size, "control: found tPlural calls").toBeGreaterThan(5);
-    for (const loc of ["en", "fr", "zh-CN"] as const) {
+    for (const loc of ["en", "es", "fr", "zh-CN"] as const) {
       setLocaleSetting(loc);
       for (const k of keys) {
         for (const n of [0, 1, 2, 5]) {
@@ -1201,7 +1257,7 @@ describe("layer-job skip reasons", () => {
   it("every skip code and every job kind has its own sentence in each language", () => {
     const codes = ["workholding", "hidden", "allHidden", "empty"];
     const kinds = ["cut", "score", "engrave", "fill"];
-    for (const dict of [en, fr, zh] as Record<string, Record<string, unknown>>[]) {
+    for (const dict of [en, es, fr, zh] as Record<string, Record<string, unknown>>[]) {
       for (const c of codes) expect(dict.layerJob[c], c).toBeTruthy();
       for (const k of kinds) expect(dict.layerJob[`wrongKind_${k}`], k).toBeTruthy();
     }
@@ -1278,12 +1334,12 @@ describe("generator notes", () => {
       for (const m of readFileSync(`src/generators/${f}`, "utf8").matchAll(/key: "(\w+)"/g)) used.add(m[1]);
     }
     expect(used.size, "control").toBeGreaterThan(15);
-    for (const dict of [en, fr, zh] as Record<string, Record<string, unknown>>[]) {
+    for (const dict of [en, es, fr, zh] as Record<string, Record<string, unknown>>[]) {
       for (const k of used) expect(dict.generatorNotes[k], k).toBeTruthy();
     }
   });
 
-  it("the English template reproduces the generator's own sentence, and French replaces it", async () => {
+  it("the English template reproduces the generator's own sentence, and Spanish/French/Chinese replace it", async () => {
     const { GENERATORS, stockDatum } = await import("../src/generators/index");
     const { Sketch } = await import("../src/generators/sketch");
     const { noteText } = await import("../src/ui/generatorLabels");
@@ -1303,8 +1359,12 @@ describe("generator notes", () => {
         expect(n.key, `${id}: "${n.text}" has no key`).toBeTruthy();
         setLocaleSetting("en");
         expect(noteText(n), `${id}.${n.key}`).toBe(n.text);
+        setLocaleSetting("es");
+        expect(noteText(n), `${id}.${n.key} es`).not.toBe(n.text);
         setLocaleSetting("fr");
         expect(noteText(n), `${id}.${n.key} fr`).not.toBe(n.text);
+        setLocaleSetting("zh-CN");
+        expect(noteText(n), `${id}.${n.key} zh`).not.toBe(n.text);
         seen++;
       }
     }
@@ -1349,7 +1409,7 @@ describe("shortcut overlay and open-file text", () => {
 });
 
 describe("example names and descriptions", () => {
-  it("are keyed by file stem, match the examples, and resolve in French", async () => {
+  it("are keyed by file stem, match the examples, and resolve in Spanish, French, and Chinese", async () => {
     const { getExamples } = await import("../src/io/examples");
     const dict = en.examples as Record<string, { name: string; description?: string }>;
     const exs = getExamples();
@@ -1361,8 +1421,14 @@ describe("example names and descriptions", () => {
     }
     // The lookup the welcome card makes. A key containing ".rcam" never
     // resolved, because t() splits keys on "." — every card stayed English.
+    setLocaleSetting("es");
+    expect(t("examples.bolt-circle.name")).toBe(es.examples["bolt-circle"].name);
+    expect(t("examples.bolt-circle.name")).not.toBe(en.examples["bolt-circle"].name);
     setLocaleSetting("fr");
     expect(t("examples.bolt-circle.name")).toBe(fr.examples["bolt-circle"].name);
+    expect(t("examples.bolt-circle.name")).not.toBe(en.examples["bolt-circle"].name);
+    setLocaleSetting("zh-CN");
+    expect(t("examples.bolt-circle.name")).toBe(zh.examples["bolt-circle"].name);
     expect(t("examples.bolt-circle.name")).not.toBe(en.examples["bolt-circle"].name);
     setLocaleSetting("en");
   });

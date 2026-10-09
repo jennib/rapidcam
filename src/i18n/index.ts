@@ -6,6 +6,7 @@
 import { StorageKeys } from "../core/storageKeys";
 import { detectSystemLocale } from "./detect";
 import { en, type TranslationDictionary } from "./locales/en";
+import { es } from "./locales/es";
 import { fr } from "./locales/fr";
 import { zh } from "./locales/zh";
 import {
@@ -21,18 +22,19 @@ export { detectSystemLocale, normalizeLocale } from "./detect";
 
 const DICTIONARIES: Record<SupportedLocale, TranslationDictionary> = {
   en,
+  es,
   fr,
   "zh-CN": zh,
 };
 
 /**
- * Returns the raw user preference: "auto" | "en" | "fr" | "zh-CN".
+ * Returns the raw user preference: "auto" | "en" | "es" | "fr" | "zh-CN".
  * Defaults to "auto".
  */
 export function getLocaleSetting(): LocaleSetting {
   try {
     const raw = localStorage.getItem(StorageKeys.locale);
-    if (raw === "en" || raw === "fr" || raw === "zh-CN") return raw;
+    if (raw === "en" || raw === "es" || raw === "fr" || raw === "zh-CN") return raw;
   } catch {
     /* localStorage disabled or unavailable */
   }
