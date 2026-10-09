@@ -11,6 +11,7 @@ export function normalizeLocale(tag: string | null | undefined): SupportedLocale
   if (!tag) return null;
   const clean = tag.trim().toLowerCase();
   if (clean.startsWith("fr")) return "fr";
+  if (clean.startsWith("es")) return "es";
   if (
     clean.startsWith("zh-tw") ||
     clean.startsWith("zh-hk") ||

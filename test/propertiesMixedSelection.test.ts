@@ -144,6 +144,10 @@ describe("a selection that is not inside one group", () => {
     expect(text(mount(doc))).toContain("La sélection touche 2 groupes.");
 
     document.body.innerHTML = "";
+    setLocaleSetting("es");
+    expect(text(mount(doc))).toContain("La selección incluye 2 grupos.");
+
+    document.body.innerHTML = "";
     setLocaleSetting("zh-CN");
     expect(text(mount(doc))).toContain("所选内容涉及 2 个组");
   });

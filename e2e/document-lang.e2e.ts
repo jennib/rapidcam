@@ -14,6 +14,7 @@ const htmlLang = (page: import("@playwright/test").Page) => page.locator("html")
 for (const [saved, expected] of [
   ["en", "en"],
   ["fr", "fr"],
+  ["es", "es"],
   ["zh-CN", "zh-CN"],
 ] as const) {
   test(`a saved ${saved} loads with <html lang="${expected}">`, async ({ page }) => {
@@ -35,6 +36,7 @@ test("switching the language in the real menu changes <html lang> at once", asyn
 
   for (const [nativeName, expected] of [
     ["Français", "fr"],
+    ["Español", "es"],
     ["简体中文", "zh-CN"],
     ["English", "en"],
   ] as const) {

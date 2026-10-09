@@ -48,6 +48,23 @@ export const FLAG_ICONS = {
     <rect width="18" height="12" rx="2" stroke="rgba(255,255,255,0.15)" stroke-width="0.8" fill="none" />
   </svg>`,
 
+  /** 🇪🇸 Spanish Flag (Red, Gold, Red) */
+  es: `<svg class="flag-icon flag-pill" width="18" height="12" viewBox="0 0 18 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <clipPath id="rcam-flag-clip-es">
+      <rect width="18" height="12" rx="2" fill="white" />
+    </clipPath>
+    <g clip-path="url(#rcam-flag-clip-es)">
+      <rect x="0" y="0" width="18" height="3" fill="#AA151B" />
+      <rect x="0" y="3" width="18" height="6" fill="#F1BF00" />
+      <rect x="0" y="9" width="18" height="3" fill="#AA151B" />
+      <!-- Stylized Spanish coat of arms shield -->
+      <rect x="3.5" y="4.5" width="2.5" height="3" rx="0.5" fill="#AA151B" stroke="#800C11" stroke-width="0.3" />
+      <rect x="4.2" y="5.2" width="1.1" height="1.6" fill="#F1BF00" />
+      <circle cx="4.75" cy="4.2" r="0.4" fill="#C69200" />
+    </g>
+    <rect width="18" height="12" rx="2" stroke="rgba(255,255,255,0.15)" stroke-width="0.8" fill="none" />
+  </svg>`,
+
   /** 🇨🇳 Chinese Five-Star Red Flag */
   "zh-CN": `<svg class="flag-icon flag-pill" width="18" height="12" viewBox="0 0 18 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <clipPath id="rcam-flag-clip-cn">

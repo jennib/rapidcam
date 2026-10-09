@@ -110,7 +110,7 @@ describe("spoilboard surfacing with no bed size", () => {
     try {
       setLocaleSetting("en");
       expect(lintMessage(f)).toBe(f.message);
-      for (const loc of ["fr", "zh-CN"] as const) {
+      for (const loc of ["fr", "es", "zh-CN"] as const) {
         setLocaleSetting(loc);
         const text = lintMessage(f);
         expect(text, loc).not.toBe(f.message);

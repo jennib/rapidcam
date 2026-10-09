@@ -34,6 +34,7 @@ function design(): string {
 const LANGUAGES: [locale: string, sentence: RegExp][] = [
   ["en", /reaches into 2 groups/],
   ["fr", /touche 2 groupes/],
+  ["es", /incluye 2 grupos/],
   ["zh-CN", /涉及 2 个组/],
 ];
 

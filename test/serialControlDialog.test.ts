@@ -290,6 +290,16 @@ describe("browser support", () => {
     expect(text).not.toContain("desktop app");
   });
 
+  it("the link is in the operator's language: Spanish reads 'o la aplicación de escritorio RapidCAM.'", () => {
+    setLocaleSetting("es");
+    vi.stubGlobal("navigator", { serial: {}, userAgent: "Mozilla/5.0 Firefox/153.0" });
+    open();
+
+    const text = notice()?.textContent ?? "";
+    expect(text).toMatch(/o la aplicación de escritorio RapidCAM\.$/);
+    expect(text).not.toContain("desktop app");
+  });
+
   it("Chinese ends with the link label and a full-width stop", () => {
     setLocaleSetting("zh-CN");
     vi.stubGlobal("navigator", { serial: {}, userAgent: "Mozilla/5.0 Firefox/153.0" });
@@ -302,6 +312,7 @@ describe("browser support", () => {
 
   it.each([
     ["fr", /Chromium.*application de bureau RapidCAM.*navigateur\.$/s],
+    ["es", /Chromium.*aplicación de escritorio RapidCAM.*navegador que uses\.$/s],
     ["zh-CN", /Chromium.*RapidCAM 桌面应用.*连接。$/s],
   ] as const)("the unsupported message is localized in %s too", (locale, expected) => {
     setLocaleSetting(locale);
