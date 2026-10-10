@@ -95,6 +95,7 @@ export const ORDER = [
   "rcam-logo.rcam", // Bonus — the RapidCAM mark, where examples/README.md puts it
   "mounting-plate-cam.rcam", // Tier 3 — full CAM pipeline
   "enclosure-lid.rcam",
+  "round-bar-center-finder.rcam",
   "clamped-toolplate.rcam",
   "nested-sheet.rcam",
   "flip-spacer-block.rcam",
@@ -104,6 +105,7 @@ export const ORDER = [
   "relief-medallion.rcam",
   "surfaced-sign-blank.rcam",
   "laser-coaster.rcam", // Tier 4 — other machine kinds
+  "round-bar-center-finder-laser.rcam",
   "fold-tray.rcam",
   "rotary-spiral-dowel.rcam",
   "tumbler-wrap.rcam",
@@ -142,6 +144,10 @@ const DESCRIPTIONS: Record<string, string> = {
   "inlay-coaster.rcam": "A V-carve inlay: one toolpath posts the pocket and its matching plug.",
   "relief-medallion.rcam": "A 3-D relief carved from a height map, roughed then finished.",
   "laser-coaster.rcam": "A laser drink coaster with engraves and a kerf-compensated cut.",
+  "round-bar-center-finder.rcam":
+    "A corner plate with lips and a bisector slot that finds a round bar's center.",
+  "round-bar-center-finder-laser.rcam":
+    "The same center finder cut on a laser: slot first, then both outlines.",
   "surfaced-sign-blank.rcam": "A rough board skimmed flat, then a sign blank cut from it.",
   "fold-tray.rcam": "A laser tray net: scored fold lines, then a cut-through outline.",
   "rotary-spiral-dowel.rcam": "A Ø30 × 150 mm dowel on a rotary 4th axis with helical flutes.",

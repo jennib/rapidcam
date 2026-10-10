@@ -17,7 +17,9 @@
  *   while the card still read "~1 min" — the op JSON never moved.
  * - **The geometry.** The op holds `entityIds`, not points. Scaling the
  *   rectangle a profile follows changes the cut length and nothing else, so
- *   the entities' own snapshots go in the key too.
+ *   the entities' own snapshots go in the key too — for everything the op
+ *   works on, which is its `entityIds`, its `islandIds` and the loops its
+ *   `regions` name (`test/opProgramKeyTargets.test.ts`).
  *
  * Cost is dominated by the geometry fingerprint — 1.67ms at the densest legal
  * kumiko panel (1236 targets), microseconds on an ordinary document. Memoize
@@ -26,7 +28,7 @@
 
 import { type CADDocument, entityToSnapshot } from "../../model/document";
 import { expandOpPatternTargets } from "../../cam/patternExpand";
-import { type CAMOperation, resolveOpTool } from "../../cam/types";
+import { type CAMOperation, opTargetEntityIds, resolveOpTool } from "../../cam/types";
 
 /**
  * Snapshots of the entities this op actually cuts — through the SAME pattern
@@ -36,7 +38,10 @@ import { type CAMOperation, resolveOpTool } from "../../cam/types";
  * the holes, same key, same stale answer.
  */
 function geometryKey(doc: CADDocument, op: CAMOperation): string {
-  const wanted = new Set(expandOpPatternTargets(op, doc).entityIds);
+  // `opTargetEntityIds`, not `.entityIds`: a pocket named by region has an empty
+  // `entityIds` and an op clearing round a boss names it in `islandIds`, and moving
+  // either left the key — and the backplot built from it — where it was.
+  const wanted = new Set(opTargetEntityIds(expandOpPatternTargets(op, doc)));
   const parts: string[] = [];
   for (const e of doc.entities) {
     if (wanted.has(e.id)) parts.push(JSON.stringify(entityToSnapshot(e)));

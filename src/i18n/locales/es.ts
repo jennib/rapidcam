@@ -1302,6 +1302,14 @@ export const es: TranslationDictionary = {
       "name": "Espiga espiral rotativa",
       "description": "Espiga de Ø30 × 150 mm en 4.º eje rotativo con estrías helicoidales."
     },
+    "round-bar-center-finder": {
+      "name": "Buscacentros para barra redonda",
+      "description": "Placa en esquina con listones y ranura en la bisectriz que encuentra el centro de una barra redonda."
+    },
+    "round-bar-center-finder-laser": {
+      "name": "Buscacentros para barra redonda (láser)",
+      "description": "El mismo buscacentros cortado con láser: primero la ranura y después los dos contornos."
+    },
     "surfaced-sign-blank": {
       "name": "Pieza en bruto planeada para letrero",
       "description": "Tabla rústica planeada en la superficie y recortada para letrero."
