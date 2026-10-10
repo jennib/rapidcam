@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [2.5.0] — 2026-10-09
+
 ### Added
 
 - **RapidCAM is now available in Spanish (Español).** The whole interface, the help,
@@ -26,6 +30,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   declared the legacy tag `zh-CN`, which Partner Center treats as a separate language,
   "Chinese (China)", and asked for a second Chinese listing beside "Chinese (Simplified)
   (China)". With `zh-Hans-CN` the one Simplified Chinese listing covers it.
+
+### Security
+
+- **Updated `proxy-addr` to 2.0.8** (a critical alert for IP spoofing through an
+  IPv4-mapped IPv6 trust subnet). It is a transitive dependency of the MCP server's HTTP
+  machinery, which RapidCAM does not use (the MCP server runs over stdio) and the desktop
+  app does not ship, so nothing was exposed; the lockfile is clean anyway.
 
 ---
 
