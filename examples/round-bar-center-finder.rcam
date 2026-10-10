@@ -15,7 +15,7 @@
   "metadata": {
     "job": "Round bar center finder",
     "revision": "B",
-    "notes": "Glue the fence under the plate, flush along the plate's two straight edges, so the lips hang down. Set the plate on the end of the bar and push the corner against it: the lips' inside faces touch the bar, so its center is on the slot's line. Scribe along the slot, move the tool round the bar, scribe again; the lines cross at the center. barMax and barMin set the largest and smallest bar (50 and 10mm); the plate, the slot and the fence follow. Keep barMax at 20 or more: below about 16 the tail's length goes negative, which the app ignores, so the plate stops following the variable. The slot is cleared first and the outlines last, because an outline is what frees a part. No tabs: hold the sheet down with double-sided tape. Feeds are starting points for 3mm aluminium on a rigid hobby mill; tune them for your own machine."
+    "notes": "Glue the fence under the plate, flush along the plate's two straight edges, so the lips hang down; pin the parts together through the four ⌀1.5 alignment holes (wire or brads) while the glue sets, then pull the pins. Set the plate on the end of the bar and push the corner against it: the lips' inside faces touch the bar, so its center is on the slot's line. Scribe along the slot, move the tool round the bar, scribe again; the lines cross at the center. barMax and barMin set the largest and smallest bar (50 and 10mm); the plate, the slot and the fence follow. Keep barMax at 20 or more: below about 16 the tail's length goes negative, which the app ignores, so the plate stops following the variable. Keep lipW at 3 or more so the pin holes stay inside the lip; the hole diameter is a plain dimension, so change it together with the drill. The holes are drilled first, the slot cleared next and the outlines last, because an outline is what frees a part. No tabs: hold the sheet down with double-sided tape. Feeds are starting points for 3mm aluminium on a rigid hobby mill; tune them for your own machine."
   },
   "groups": [],
   "layers": [
@@ -181,6 +181,54 @@
       "isConstruction": true,
       "layerId": "layer-bisector",
       "name": "Fence axis"
+    },
+    {
+      "type": "circle",
+      "center": {
+        "x": 44.748737341529164,
+        "y": 141.92031021678298
+      },
+      "radius": 0.75,
+      "id": "ent-cf-pin-plate-top",
+      "isConstruction": false,
+      "layerId": "layer-part",
+      "name": "Pin hole, plate, top"
+    },
+    {
+      "type": "circle",
+      "center": {
+        "x": 44.748737341529164,
+        "y": 98.07968978321702
+      },
+      "radius": 0.75,
+      "id": "ent-cf-pin-plate-bottom",
+      "isConstruction": false,
+      "layerId": "layer-part",
+      "name": "Pin hole, plate, bottom"
+    },
+    {
+      "type": "circle",
+      "center": {
+        "x": 44.748737341529164,
+        "y": 71.93755415948607
+      },
+      "radius": 0.75,
+      "id": "ent-cf-pin-fence-top",
+      "isConstruction": false,
+      "layerId": "layer-part",
+      "name": "Pin hole, fence, top"
+    },
+    {
+      "type": "circle",
+      "center": {
+        "x": 44.748737341529164,
+        "y": 28.096933725920124
+      },
+      "radius": 0.75,
+      "id": "ent-cf-pin-fence-bottom",
+      "isConstruction": false,
+      "layerId": "layer-part",
+      "name": "Pin hole, fence, bottom"
     }
   ],
   "constraints": [
@@ -367,6 +415,58 @@
       ],
       "entities": [
         "ent-cf-fence-axis"
+      ]
+    },
+    {
+      "id": "con-pin-plate-mirror",
+      "type": "symmetric",
+      "points": [
+        {
+          "entityId": "ent-cf-pin-plate-bottom",
+          "key": "c"
+        },
+        {
+          "entityId": "ent-cf-pin-plate-top",
+          "key": "c"
+        }
+      ],
+      "entities": [
+        "ent-cf-bisector"
+      ]
+    },
+    {
+      "id": "con-pin-plate-equal",
+      "type": "equal",
+      "points": [],
+      "entities": [
+        "ent-cf-pin-plate-bottom",
+        "ent-cf-pin-plate-top"
+      ]
+    },
+    {
+      "id": "con-pin-fence-mirror",
+      "type": "symmetric",
+      "points": [
+        {
+          "entityId": "ent-cf-pin-fence-bottom",
+          "key": "c"
+        },
+        {
+          "entityId": "ent-cf-pin-fence-top",
+          "key": "c"
+        }
+      ],
+      "entities": [
+        "ent-cf-fence-axis"
+      ]
+    },
+    {
+      "id": "con-pin-fence-equal",
+      "type": "equal",
+      "points": [],
+      "entities": [
+        "ent-cf-pin-fence-bottom",
+        "ent-cf-pin-fence-top"
       ]
     }
   ],
@@ -596,7 +696,7 @@
       "entities": [],
       "value": 28.991378028648448,
       "driving": true,
-      "offset": -34,
+      "offset": -46,
       "expr": "run"
     },
     {
@@ -693,6 +793,104 @@
       "driving": true,
       "offset": 14,
       "expr": "run - lipDiag"
+    },
+    {
+      "id": "dim-pin-plate-x",
+      "type": "horizontal",
+      "points": [
+        {
+          "entityId": "ent-cf-plate",
+          "key": "v0"
+        },
+        {
+          "entityId": "ent-cf-pin-plate-bottom",
+          "key": "c"
+        }
+      ],
+      "entities": [],
+      "value": 24.74873734152916,
+      "driving": true,
+      "offset": -19,
+      "expr": "pinX"
+    },
+    {
+      "id": "dim-pin-plate-y",
+      "type": "vertical",
+      "points": [
+        {
+          "entityId": "ent-cf-pin-plate-bottom",
+          "key": "c"
+        },
+        {
+          "entityId": "ent-cf-plate",
+          "key": "v0"
+        }
+      ],
+      "entities": [],
+      "value": 21.920310216782973,
+      "driving": true,
+      "offset": -34,
+      "expr": "pinY"
+    },
+    {
+      "id": "dim-pin-plate-dia",
+      "type": "diameter",
+      "points": [],
+      "entities": [
+        "ent-cf-pin-plate-bottom"
+      ],
+      "value": 1.5,
+      "driving": true,
+      "offset": -0.785
+    },
+    {
+      "id": "dim-pin-fence-x",
+      "type": "horizontal",
+      "points": [
+        {
+          "entityId": "ent-cf-fence",
+          "key": "v0"
+        },
+        {
+          "entityId": "ent-cf-pin-fence-bottom",
+          "key": "c"
+        }
+      ],
+      "entities": [],
+      "value": 24.74873734152916,
+      "driving": true,
+      "offset": -19,
+      "expr": "pinX"
+    },
+    {
+      "id": "dim-pin-fence-y",
+      "type": "vertical",
+      "points": [
+        {
+          "entityId": "ent-cf-pin-fence-bottom",
+          "key": "c"
+        },
+        {
+          "entityId": "ent-cf-fence",
+          "key": "v0"
+        }
+      ],
+      "entities": [],
+      "value": 21.920310216782973,
+      "driving": true,
+      "offset": -34,
+      "expr": "pinY"
+    },
+    {
+      "id": "dim-pin-fence-dia",
+      "type": "diameter",
+      "points": [],
+      "entities": [
+        "ent-cf-pin-fence-bottom"
+      ],
+      "value": 1.5,
+      "driving": true,
+      "offset": -0.785
     }
   ],
   "variables": [
@@ -743,6 +941,12 @@
       "name": "gap",
       "expr": "12",
       "value": 12
+    },
+    {
+      "id": "var-pinAt",
+      "name": "pinAt",
+      "expr": "8",
+      "value": 8
     },
     {
       "id": "var-seat",
@@ -797,6 +1001,18 @@
       "name": "tailLen",
       "expr": "slotEnd + wall - (2 * run - tailW / 2)",
       "value": 0
+    },
+    {
+      "id": "var-pinX",
+      "name": "pinX",
+      "expr": "(fenceLen - pinAt + lipW / 2) / 2 ^ 0.5",
+      "value": 0
+    },
+    {
+      "id": "var-pinY",
+      "name": "pinY",
+      "expr": "(fenceLen - pinAt - lipW / 2) / 2 ^ 0.5",
+      "value": 0
     }
   ],
   "bindings": [
@@ -809,6 +1025,33 @@
   ],
   "patterns": [],
   "operations": [
+    {
+      "id": "op-drill-pins",
+      "name": "Drill alignment holes",
+      "type": "drill",
+      "side": "outside",
+      "entityIds": [
+        "ent-cf-pin-plate-top",
+        "ent-cf-pin-plate-bottom",
+        "ent-cf-pin-fence-top",
+        "ent-cf-pin-fence-bottom"
+      ],
+      "toolId": "tool-drill-1p5",
+      "toolType": "drill",
+      "toolNumber": 1,
+      "diameter": 1.5,
+      "tipAngle": 118,
+      "feedrate": 60,
+      "plungeRate": 60,
+      "spindleSpeed": 10000,
+      "safeZ": 5,
+      "depth": -4,
+      "paramExprs": {
+        "depth": "-(stock + 1)"
+      },
+      "stepdown": 1,
+      "stepover": 0.4
+    },
     {
       "id": "op-slot",
       "name": "Clear scribe slot",
@@ -826,7 +1069,7 @@
       ],
       "toolId": "tool-em-1p5",
       "toolType": "end-mill",
-      "toolNumber": 1,
+      "toolNumber": 2,
       "diameter": 1.5,
       "feedrate": 300,
       "plungeRate": 80,
@@ -845,7 +1088,7 @@
       "side": "outside",
       "toolId": "tool-em-3",
       "toolType": "end-mill",
-      "toolNumber": 2,
+      "toolNumber": 3,
       "diameter": 3,
       "feedrate": 600,
       "plungeRate": 150,
@@ -868,7 +1111,7 @@
       "side": "outside",
       "toolId": "tool-em-3",
       "toolType": "end-mill",
-      "toolNumber": 2,
+      "toolNumber": 3,
       "diameter": 3,
       "feedrate": 600,
       "plungeRate": 150,
@@ -888,6 +1131,17 @@
     }
   ],
   "tools": [
+    {
+      "id": "tool-drill-1p5",
+      "name": "1.5mm Drill",
+      "toolType": "drill",
+      "diameter": 1.5,
+      "tipAngle": 118,
+      "feedrate": 60,
+      "plungeRate": 60,
+      "spindleSpeed": 10000,
+      "safeZ": 5
+    },
     {
       "id": "tool-em-1p5",
       "name": "1.5mm End Mill",

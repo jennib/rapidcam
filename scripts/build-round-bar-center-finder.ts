@@ -14,6 +14,11 @@
  * sheet cannot do that, and a mill could only by machining the underside, which is a
  * different example.)
  *
+ * Four pin holes register the two parts for gluing: one in each lip of the fence and
+ * the matching spot in the plate, each placed from its own part's corner by the same two
+ * numbers. A 4mm lip glued by eye slips, and a slipped fence puts the contact faces off
+ * the slot's line; pinned through the holes (wire, brads) it cannot.
+ *
  * One builder, two files, because a document has one `machineKind` — a mill job and a
  * laser job cannot share a file (hybrid setups are not built). The sketch is written
  * once and each file adds what its machine needs, as `build-mounting-plate.ts` does, so
@@ -42,7 +47,7 @@ import type { CAMOperation } from "../src/cam/types";
 import { makeConstraint, segmentRef } from "../src/model/constraints";
 import { makeDimension } from "../src/model/dimensions";
 import { CADDocument } from "../src/model/document";
-import { LineEntity, PolylineEntity, RectEntity } from "../src/model/entities";
+import { CircleEntity, LineEntity, PolylineEntity, RectEntity } from "../src/model/entities";
 import { makeVariable } from "../src/model/variables";
 import { type Example, LAYER_COLOR, layer, named, runIfMain, withId } from "./exampleKit";
 
@@ -58,6 +63,8 @@ const SLOT_W = 2;
 const WALL = 4; // plate left each side of the slot, and past its end
 const REACH = 2; // how far the slot starts before the smallest bar's center
 const GAP = 12; // between the plate and the fence on the sheet
+const PIN_AT = 8; // a pin hole's center, back from the lip's far end
+const PIN_DIA = 1.5; // wire or brad; a literal dimension, change it with the drill
 
 // What the formulas in `plateSketch` evaluate to. Written out, not typed, because a
 // dimension's `value` has to equal its `expr` at load or the first solve moves the
@@ -73,6 +80,10 @@ const SLOT_START = SEAT + BAR_MIN / 2 ** 0.5 - REACH;
 const SLOT_END = SEAT + (BAR_MAX / 2) * (2 ** 0.5 + 1);
 const SLOT_LEN = SLOT_END - SLOT_START;
 const TAIL_LEN = SLOT_END + WALL - (2 * RUN - TAIL_R);
+// A pin hole sits on the lip's center line, `pinAt` back from its end: along the lip that
+// is (fenceLen - pinAt), across it half the lip's width inward, then rotated 45°.
+const PIN_X = (FENCE_LEN - PIN_AT + LIP_W / 2) / 2 ** 0.5;
+const PIN_Y = (FENCE_LEN - PIN_AT - LIP_W / 2) / 2 ** 0.5;
 
 const PART = "layer-part";
 const BISECTOR = "layer-bisector";
@@ -106,10 +117,12 @@ interface Sketch {
   plateId: string;
   fenceId: string;
   slotId: string;
+  /** The four registration holes: plate top and bottom, then fence top and bottom. */
+  pinIds: string[];
 }
 
 /**
- * The plate, the fence and the slot, fully constrained.
+ * The plate, the fence, the slot and the pin holes, fully constrained.
  *
  * Returns the ids each machine's operations hang on, so those files name geometry
  * rather than repeating it.
@@ -127,6 +140,7 @@ function plateSketch(doc: CADDocument, partLayer: string): Sketch {
     ["wall", String(WALL)],
     ["reach", String(REACH)],
     ["gap", String(GAP)],
+    ["pinAt", String(PIN_AT)],
     // Derived. A variable may name others; they resolve in dependency order.
     // The inside corner of the lips, measured along the bisector from the plate's corner.
     ["seat", "lipW * 2 ^ 0.5"],
@@ -142,6 +156,9 @@ function plateSketch(doc: CADDocument, partLayer: string): Sketch {
     ["slotEnd", "seat + barMax / 2 * (2 ^ 0.5 + 1)"],
     ["slotLen", "slotEnd - slotStart"],
     ["tailLen", "slotEnd + wall - (2 * run - tailW / 2)"],
+    // A pin hole's offset from its part's corner, in x and in y.
+    ["pinX", "(fenceLen - pinAt + lipW / 2) / 2 ^ 0.5"],
+    ["pinY", "(fenceLen - pinAt - lipW / 2) / 2 ^ 0.5"],
   ] as const) {
     doc.variables.push(withId(makeVariable(name, expr, "mm"), `var-${name}`));
   }
@@ -188,6 +205,18 @@ function plateSketch(doc: CADDocument, partLayer: string): Sketch {
   );
   fenceAxis.layerId = BISECTOR;
   fenceAxis.isConstruction = true;
+
+  // One hole per lip, mirrored about the part's axis. The bottom one is the dimensioned
+  // one, so its labels land in the empty lower-left of each part.
+  const pinHole = (id: string, label: string, cx: number, cy: number) => {
+    const hole = named(doc, new CircleEntity({ x: cx, y: cy }, PIN_DIA / 2, id), label);
+    hole.layerId = partLayer;
+    return hole;
+  };
+  const plateTop = pinHole("ent-cf-pin-plate-top", "Pin hole, plate, top", X0 + PIN_X, Y0 + PIN_Y);
+  const plateBot = pinHole("ent-cf-pin-plate-bottom", "Pin hole, plate, bottom", X0 + PIN_X, Y0 - PIN_Y);
+  const fenceTop = pinHole("ent-cf-pin-fence-top", "Pin hole, fence, top", X0 + PIN_X, FENCE_Y0 + PIN_Y);
+  const fenceBot = pinHole("ent-cf-pin-fence-bottom", "Pin hole, fence, bottom", X0 + PIN_X, FENCE_Y0 - PIN_Y);
 
   const p = (i: number) => ({ entityId: plate.id, key: `v${i}` });
   const q = (i: number) => ({ entityId: fence.id, key: `v${i}` });
@@ -268,7 +297,7 @@ function plateSketch(doc: CADDocument, partLayer: string): Sketch {
     { entityId: fenceAxis.id, key: "b" },
     RUN,
     "run",
-    -34,
+    -46,
   );
   dim("dim-fence-outer-x", "horizontal", q(0), q(1), RUN, "run", 19);
   dim("dim-fence-outer-y", "vertical", q(0), q(1), RUN, "run", -30);
@@ -285,7 +314,35 @@ function plateSketch(doc: CADDocument, partLayer: string): Sketch {
   add("con-mirror-lip-end", makeConstraint("symmetric", { points: [q(2), q(4)], entities: [fenceAxis.id] }));
   add("con-mirror-lip-outer", makeConstraint("symmetric", { points: [q(1), q(5)], entities: [fenceAxis.id] }));
 
-  return { plateId: plate.id, fenceId: fence.id, slotId: slot.id };
+  // --- the pin holes: where the two parts register ---------------------------------
+  // Each part places its bottom hole from its own corner by the same `pinX`, `pinY`, and
+  // mirrors it for the top, so the pairs coincide when the fence is glued flush.
+  const centre = (e: CircleEntity) => ({ entityId: e.id, key: "c" });
+  for (const [part, bottom, top, corner, axis, dx, dy] of [
+    ["plate", plateBot, plateTop, p(0), bisector, -19, -34],
+    ["fence", fenceBot, fenceTop, q(0), fenceAxis, -19, -34],
+  ] as const) {
+    dim(`dim-pin-${part}-x`, "horizontal", corner, centre(bottom), PIN_X, "pinX", dx);
+    dim(`dim-pin-${part}-y`, "vertical", centre(bottom), corner, PIN_Y, "pinY", dy);
+    doc.addDimension(
+      withId(
+        makeDimension("diameter", { entities: [bottom.id], value: PIN_DIA, offset: -0.785 }),
+        `dim-pin-${part}-dia`,
+      ),
+    );
+    add(
+      `con-pin-${part}-mirror`,
+      makeConstraint("symmetric", { points: [centre(bottom), centre(top)], entities: [axis.id] }),
+    );
+    add(`con-pin-${part}-equal`, makeConstraint("equal", { entities: [bottom.id, top.id] }));
+  }
+
+  return {
+    plateId: plate.id,
+    fenceId: fence.id,
+    slotId: slot.id,
+    pinIds: [plateTop.id, plateBot.id, fenceTop.id, fenceBot.id],
+  };
 }
 
 function baseDoc(): CADDocument {
@@ -296,7 +353,7 @@ function baseDoc(): CADDocument {
 const THROUGH = -(STOCK + 0.5);
 
 const NOTES_USE =
-  "Glue the fence under the plate, flush along the plate's two straight edges, so the lips hang down. " +
+  "Glue the fence under the plate, flush along the plate's two straight edges, so the lips hang down; pin the parts together through the four ⌀1.5 alignment holes (wire or brads) while the glue sets, then pull the pins. " +
   "Set the plate on the end of the bar and push the corner against it: the lips' inside faces touch the bar, so its center is on the slot's line. " +
   "Scribe along the slot, move the tool round the bar, scribe again; the lines cross at the center. ";
 
@@ -311,7 +368,8 @@ export const millExample: Example = {
       notes:
         NOTES_USE +
         "barMax and barMin set the largest and smallest bar (50 and 10mm); the plate, the slot and the fence follow. Keep barMax at 20 or more: below about 16 the tail's length goes negative, which the app ignores, so the plate stops following the variable. " +
-        "The slot is cleared first and the outlines last, because an outline is what frees a part. " +
+        "Keep lipW at 3 or more so the pin holes stay inside the lip; the hole diameter is a plain dimension, so change it together with the drill. " +
+        "The holes are drilled first, the slot cleared next and the outlines last, because an outline is what frees a part. " +
         "No tabs: hold the sheet down with double-sided tape. " +
         "Feeds are starting points for 3mm aluminium on a rigid hobby mill; tune them for your own machine.",
     };
@@ -321,9 +379,20 @@ export const millExample: Example = {
     ];
     doc.activeLayerId = PART;
 
-    const { plateId, fenceId, slotId } = plateSketch(doc, PART);
+    const { plateId, fenceId, slotId, pinIds } = plateSketch(doc, PART);
 
     doc.tools.push(
+      {
+        id: "tool-drill-1p5",
+        name: "1.5mm Drill",
+        toolType: "drill",
+        diameter: 1.5,
+        tipAngle: 118,
+        feedrate: 60,
+        plungeRate: 60,
+        spindleSpeed: 10000,
+        safeZ: 5,
+      },
       {
         id: "tool-em-1p5",
         name: "1.5mm End Mill",
@@ -351,7 +420,7 @@ export const millExample: Example = {
       side: "outside",
       toolId: "tool-em-3",
       toolType: "end-mill",
-      toolNumber: 2,
+      toolNumber: 3,
       diameter: 3,
       feedrate: 600,
       plungeRate: 150,
@@ -365,6 +434,28 @@ export const millExample: Example = {
 
     const ops: CAMOperation[] = [
       {
+        id: "op-drill-pins",
+        name: "Drill alignment holes",
+        type: "drill",
+        side: "outside",
+        entityIds: pinIds,
+        toolId: "tool-drill-1p5",
+        toolType: "drill",
+        toolNumber: 1,
+        diameter: 1.5,
+        tipAngle: 118,
+        feedrate: 60,
+        plungeRate: 60,
+        spindleSpeed: 10000,
+        safeZ: 5,
+        // A millimetre into the spoilboard: the drill's cone is still cutting at the
+        // bottom of the sheet, and the full diameter has to get all the way through.
+        depth: -(STOCK + 1),
+        paramExprs: { depth: "-(stock + 1)" },
+        stepdown: 1,
+        stepover: 0.4,
+      },
+      {
         id: "op-slot",
         name: "Clear scribe slot",
         type: "pocket",
@@ -375,7 +466,7 @@ export const millExample: Example = {
         regions: [{ containingLoops: [[slotId]] }],
         toolId: "tool-em-1p5",
         toolType: "end-mill",
-        toolNumber: 1,
+        toolNumber: 2,
         diameter: 1.5,
         feedrate: 300,
         plungeRate: 80,
@@ -410,7 +501,7 @@ export const laserExample: Example = {
         NOTES_USE +
         "The mill file's two parts, cut on a laser: same variables, same sketch. " +
         "The Cut layer carries the beam recipe, so re-tuning it re-tunes every operation. " +
-        "The slot is cut first and the outlines last: once an outline is severed the part is loose on the bed. " +
+        "The holes and the slot are cut first and the outlines last: once an outline is severed the part is loose on the bed. " +
         "Power and speed are starting points for 3mm cast acrylic on a CO2 laser; test on offcuts. " +
         "The beam has width, so the layer compensates by its kerf: the path runs half a kerf outside each outline and half a kerf inside the slot, which puts the lips' faces and the slot on the drawn lines.",
     };
@@ -429,7 +520,7 @@ export const laserExample: Example = {
     ];
     doc.activeLayerId = CUT;
 
-    const { plateId, fenceId, slotId } = plateSketch(doc, CUT);
+    const { plateId, fenceId, slotId, pinIds } = plateSketch(doc, CUT);
 
     // Inline numbers mirror the layer's recipe: the layer wins at toolpath time,
     // these are the last resolved values and the fallback.
@@ -452,6 +543,7 @@ export const laserExample: Example = {
     } as const;
 
     const ops: CAMOperation[] = [
+      { ...cut, id: "op-cut-pins", name: "Cut alignment holes", side: "inside", entityIds: pinIds },
       { ...cut, id: "op-cut-slot", name: "Cut scribe slot", side: "inside", entityIds: [slotId] },
       { ...cut, id: "op-cut-plate", name: "Cut plate", side: "outside", entityIds: [plateId] },
       { ...cut, id: "op-cut-fence", name: "Cut fence", side: "outside", entityIds: [fenceId] },

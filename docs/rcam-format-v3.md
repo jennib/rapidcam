@@ -1391,7 +1391,7 @@ had gone stale by eleven files before that check existed.
 - `mounting-plate-cam.rcam` — drill + tabbed profile `operations`.
 - `enclosure-lid.rcam` — pocket with parametric region `containingLoops` and an island.
 - `round-bar-center-finder.rcam` — variables that derive other variables (`slotStart`, `slotEnd`,
-  `run` from `barMax` and `barMin`), dimensions whose `expr` names them, and a pocket named by a
+  `run` from `barMax` and `barMin`), dimensions whose `expr` names them, a `drill` over four registration holes, and a pocket named by a
   `regions` entry rather than by `entityIds`. 45° steps are paired horizontal and vertical
   dimensions; there is no trig in the expression language, so an angle cannot be a variable.
 - `clamped-toolplate.rcam` — a positioned `stockRect` (the blank inside a larger work

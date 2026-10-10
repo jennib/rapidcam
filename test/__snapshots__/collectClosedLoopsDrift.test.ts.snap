@@ -162,6 +162,10 @@ exports[`collectClosedLoops is stable across every shipped example > rotary-spir
 exports[`collectClosedLoops is stable across every shipped example > round-bar-center-finder.rcam 1`] = `
 [
   "ent-cf-fence",
+  "ent-cf-pin-fence-bottom",
+  "ent-cf-pin-fence-top",
+  "ent-cf-pin-plate-bottom",
+  "ent-cf-pin-plate-top",
   "ent-cf-plate",
   "ent-cf-slot",
 ]
@@ -170,6 +174,10 @@ exports[`collectClosedLoops is stable across every shipped example > round-bar-c
 exports[`collectClosedLoops is stable across every shipped example > round-bar-center-finder-laser.rcam 1`] = `
 [
   "ent-cf-fence",
+  "ent-cf-pin-fence-bottom",
+  "ent-cf-pin-fence-top",
+  "ent-cf-pin-plate-bottom",
+  "ent-cf-pin-plate-top",
   "ent-cf-plate",
   "ent-cf-slot",
 ]

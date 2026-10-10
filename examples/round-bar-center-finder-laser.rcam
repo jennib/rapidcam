@@ -16,7 +16,7 @@
   "metadata": {
     "job": "Round bar center finder",
     "revision": "B",
-    "notes": "Glue the fence under the plate, flush along the plate's two straight edges, so the lips hang down. Set the plate on the end of the bar and push the corner against it: the lips' inside faces touch the bar, so its center is on the slot's line. Scribe along the slot, move the tool round the bar, scribe again; the lines cross at the center. The mill file's two parts, cut on a laser: same variables, same sketch. The Cut layer carries the beam recipe, so re-tuning it re-tunes every operation. The slot is cut first and the outlines last: once an outline is severed the part is loose on the bed. Power and speed are starting points for 3mm cast acrylic on a CO2 laser; test on offcuts. The beam has width, so the layer compensates by its kerf: the path runs half a kerf outside each outline and half a kerf inside the slot, which puts the lips' faces and the slot on the drawn lines."
+    "notes": "Glue the fence under the plate, flush along the plate's two straight edges, so the lips hang down; pin the parts together through the four ⌀1.5 alignment holes (wire or brads) while the glue sets, then pull the pins. Set the plate on the end of the bar and push the corner against it: the lips' inside faces touch the bar, so its center is on the slot's line. Scribe along the slot, move the tool round the bar, scribe again; the lines cross at the center. The mill file's two parts, cut on a laser: same variables, same sketch. The Cut layer carries the beam recipe, so re-tuning it re-tunes every operation. The holes and the slot are cut first and the outlines last: once an outline is severed the part is loose on the bed. Power and speed are starting points for 3mm cast acrylic on a CO2 laser; test on offcuts. The beam has width, so the layer compensates by its kerf: the path runs half a kerf outside each outline and half a kerf inside the slot, which puts the lips' faces and the slot on the drawn lines."
   },
   "groups": [],
   "layers": [
@@ -190,6 +190,54 @@
       "isConstruction": true,
       "layerId": "layer-bisector",
       "name": "Fence axis"
+    },
+    {
+      "type": "circle",
+      "center": {
+        "x": 44.748737341529164,
+        "y": 141.92031021678298
+      },
+      "radius": 0.75,
+      "id": "ent-cf-pin-plate-top",
+      "isConstruction": false,
+      "layerId": "layer-cut",
+      "name": "Pin hole, plate, top"
+    },
+    {
+      "type": "circle",
+      "center": {
+        "x": 44.748737341529164,
+        "y": 98.07968978321702
+      },
+      "radius": 0.75,
+      "id": "ent-cf-pin-plate-bottom",
+      "isConstruction": false,
+      "layerId": "layer-cut",
+      "name": "Pin hole, plate, bottom"
+    },
+    {
+      "type": "circle",
+      "center": {
+        "x": 44.748737341529164,
+        "y": 71.93755415948607
+      },
+      "radius": 0.75,
+      "id": "ent-cf-pin-fence-top",
+      "isConstruction": false,
+      "layerId": "layer-cut",
+      "name": "Pin hole, fence, top"
+    },
+    {
+      "type": "circle",
+      "center": {
+        "x": 44.748737341529164,
+        "y": 28.096933725920124
+      },
+      "radius": 0.75,
+      "id": "ent-cf-pin-fence-bottom",
+      "isConstruction": false,
+      "layerId": "layer-cut",
+      "name": "Pin hole, fence, bottom"
     }
   ],
   "constraints": [
@@ -376,6 +424,58 @@
       ],
       "entities": [
         "ent-cf-fence-axis"
+      ]
+    },
+    {
+      "id": "con-pin-plate-mirror",
+      "type": "symmetric",
+      "points": [
+        {
+          "entityId": "ent-cf-pin-plate-bottom",
+          "key": "c"
+        },
+        {
+          "entityId": "ent-cf-pin-plate-top",
+          "key": "c"
+        }
+      ],
+      "entities": [
+        "ent-cf-bisector"
+      ]
+    },
+    {
+      "id": "con-pin-plate-equal",
+      "type": "equal",
+      "points": [],
+      "entities": [
+        "ent-cf-pin-plate-bottom",
+        "ent-cf-pin-plate-top"
+      ]
+    },
+    {
+      "id": "con-pin-fence-mirror",
+      "type": "symmetric",
+      "points": [
+        {
+          "entityId": "ent-cf-pin-fence-bottom",
+          "key": "c"
+        },
+        {
+          "entityId": "ent-cf-pin-fence-top",
+          "key": "c"
+        }
+      ],
+      "entities": [
+        "ent-cf-fence-axis"
+      ]
+    },
+    {
+      "id": "con-pin-fence-equal",
+      "type": "equal",
+      "points": [],
+      "entities": [
+        "ent-cf-pin-fence-bottom",
+        "ent-cf-pin-fence-top"
       ]
     }
   ],
@@ -605,7 +705,7 @@
       "entities": [],
       "value": 28.991378028648448,
       "driving": true,
-      "offset": -34,
+      "offset": -46,
       "expr": "run"
     },
     {
@@ -702,6 +802,104 @@
       "driving": true,
       "offset": 14,
       "expr": "run - lipDiag"
+    },
+    {
+      "id": "dim-pin-plate-x",
+      "type": "horizontal",
+      "points": [
+        {
+          "entityId": "ent-cf-plate",
+          "key": "v0"
+        },
+        {
+          "entityId": "ent-cf-pin-plate-bottom",
+          "key": "c"
+        }
+      ],
+      "entities": [],
+      "value": 24.74873734152916,
+      "driving": true,
+      "offset": -19,
+      "expr": "pinX"
+    },
+    {
+      "id": "dim-pin-plate-y",
+      "type": "vertical",
+      "points": [
+        {
+          "entityId": "ent-cf-pin-plate-bottom",
+          "key": "c"
+        },
+        {
+          "entityId": "ent-cf-plate",
+          "key": "v0"
+        }
+      ],
+      "entities": [],
+      "value": 21.920310216782973,
+      "driving": true,
+      "offset": -34,
+      "expr": "pinY"
+    },
+    {
+      "id": "dim-pin-plate-dia",
+      "type": "diameter",
+      "points": [],
+      "entities": [
+        "ent-cf-pin-plate-bottom"
+      ],
+      "value": 1.5,
+      "driving": true,
+      "offset": -0.785
+    },
+    {
+      "id": "dim-pin-fence-x",
+      "type": "horizontal",
+      "points": [
+        {
+          "entityId": "ent-cf-fence",
+          "key": "v0"
+        },
+        {
+          "entityId": "ent-cf-pin-fence-bottom",
+          "key": "c"
+        }
+      ],
+      "entities": [],
+      "value": 24.74873734152916,
+      "driving": true,
+      "offset": -19,
+      "expr": "pinX"
+    },
+    {
+      "id": "dim-pin-fence-y",
+      "type": "vertical",
+      "points": [
+        {
+          "entityId": "ent-cf-pin-fence-bottom",
+          "key": "c"
+        },
+        {
+          "entityId": "ent-cf-fence",
+          "key": "v0"
+        }
+      ],
+      "entities": [],
+      "value": 21.920310216782973,
+      "driving": true,
+      "offset": -34,
+      "expr": "pinY"
+    },
+    {
+      "id": "dim-pin-fence-dia",
+      "type": "diameter",
+      "points": [],
+      "entities": [
+        "ent-cf-pin-fence-bottom"
+      ],
+      "value": 1.5,
+      "driving": true,
+      "offset": -0.785
     }
   ],
   "variables": [
@@ -752,6 +950,12 @@
       "name": "gap",
       "expr": "12",
       "value": 12
+    },
+    {
+      "id": "var-pinAt",
+      "name": "pinAt",
+      "expr": "8",
+      "value": 8
     },
     {
       "id": "var-seat",
@@ -806,6 +1010,18 @@
       "name": "tailLen",
       "expr": "slotEnd + wall - (2 * run - tailW / 2)",
       "value": 0
+    },
+    {
+      "id": "var-pinX",
+      "name": "pinX",
+      "expr": "(fenceLen - pinAt + lipW / 2) / 2 ^ 0.5",
+      "value": 0
+    },
+    {
+      "id": "var-pinY",
+      "name": "pinY",
+      "expr": "(fenceLen - pinAt - lipW / 2) / 2 ^ 0.5",
+      "value": 0
     }
   ],
   "bindings": [
@@ -818,6 +1034,32 @@
   ],
   "patterns": [],
   "operations": [
+    {
+      "type": "profile",
+      "toolType": "end-mill",
+      "toolNumber": 1,
+      "diameter": 0.2,
+      "plungeRate": 300,
+      "spindleSpeed": 0,
+      "safeZ": 5,
+      "depth": -3,
+      "stepdown": 3,
+      "stepover": 0.4,
+      "feedrate": 600,
+      "laserPower": 70,
+      "laserPasses": 1,
+      "kerfWidth": 0.2,
+      "airAssist": true,
+      "id": "op-cut-pins",
+      "name": "Cut alignment holes",
+      "side": "inside",
+      "entityIds": [
+        "ent-cf-pin-plate-top",
+        "ent-cf-pin-plate-bottom",
+        "ent-cf-pin-fence-top",
+        "ent-cf-pin-fence-bottom"
+      ]
+    },
     {
       "type": "profile",
       "toolType": "end-mill",
