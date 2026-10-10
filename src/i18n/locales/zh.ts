@@ -1273,6 +1273,14 @@ export const zh: TranslationDictionary = {
       "name": "旋转轴螺旋圆棒",
       "description": "在第 4 旋转轴上加工的 Ø30 × 150 mm 圆棒，带有螺旋凹槽。"
     },
+    "round-bar-center-finder": {
+      "name": "圆棒找中心器",
+      "description": "带挡边和对分线槽的直角板，用来找出圆棒的中心。"
+    },
+    "round-bar-center-finder-laser": {
+      "name": "圆棒找中心器（激光）",
+      "description": "同一件找中心器的激光切割版：先切槽，再切两个外轮廓。"
+    },
     "surfaced-sign-blank": {
       "name": "平整面铣招牌坯料",
       "description": "先对毛坯板进行表面平整面铣，然后切割出标牌底板。"

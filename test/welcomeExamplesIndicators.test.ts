@@ -111,7 +111,7 @@ describe("Welcome Screen Example Indicators & Classification", () => {
     laserBtn.click();
     expect(laserBtn.classList.contains("welcome-filter-btn--active")).toBe(true);
     const laserCards = getVisibleCards();
-    expect(laserCards.length).toBe(3); // Laser Coaster, Fold-Up Tray, Tumbler Wrap
+    expect(laserCards.length).toBe(4); // Laser Coaster, Round Bar Center Finder (Laser), Fold-Up Tray, Tumbler Wrap
     for (const c of laserCards) {
       expect(c.dataset.process).toBe("laser");
     }
@@ -136,7 +136,7 @@ describe("Welcome Screen Example Indicators & Classification", () => {
     flatBtn.click();
     expect(flatBtn.classList.contains("welcome-filter-btn--active")).toBe(true);
     const flatCncCards = getVisibleCards();
-    expect(flatCncCards.length).toBe(cards.length - 4); // 21 - 3 laser - 1 rotary CNC = 17
+    expect(flatCncCards.length).toBe(cards.length - 5); // 23 - 4 laser - 1 rotary CNC = 18
     for (const c of flatCncCards) {
       expect(c.dataset.process).toBe("cnc");
       expect(c.dataset.stock).toBe("flat");

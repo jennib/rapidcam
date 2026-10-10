@@ -27,6 +27,10 @@ import {
 import { example as parametricBox } from "./build-parametric-box";
 import { example as rcamLogo } from "./build-rcam-logo";
 import { example as reliefMedallion } from "./build-relief-medallion";
+import {
+  laserExample as roundBarCenterFinderLaser,
+  millExample as roundBarCenterFinder,
+} from "./build-round-bar-center-finder";
 import { example as rotarySpiralDowel } from "./build-rotary-spiral-dowel";
 import { example as surfacedSignBlank } from "./build-surfaced-sign-blank";
 import { example as tumblerWrap } from "./build-tumbler-wrap";
@@ -50,6 +54,8 @@ export const EXAMPLES: Example[] = [
   parametricBox,
   rcamLogo,
   reliefMedallion,
+  roundBarCenterFinder,
+  roundBarCenterFinderLaser,
   rotarySpiralDowel,
   surfacedSignBlank,
   tumblerWrap,

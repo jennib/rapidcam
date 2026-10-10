@@ -1294,6 +1294,14 @@ export const fr: TranslationDictionary = {
       "name": "Tourillon hélicoïdal rotatif",
       "description": "Un tourillon de Ø30 × 150 mm usiné sur un 4e axe rotatif avec rainures hélicoïdales."
     },
+    "round-bar-center-finder": {
+      "name": "Chercheur de centre pour barre ronde",
+      "description": "Une plaque d'angle avec bordures et rainure sur la bissectrice qui trouve le centre d'une barre ronde."
+    },
+    "round-bar-center-finder-laser": {
+      "name": "Chercheur de centre pour barre ronde (laser)",
+      "description": "Le même chercheur de centre découpé au laser : la rainure d'abord, puis les deux contours."
+    },
     "surfaced-sign-blank": {
       "name": "Ébauche de panneau surfacée",
       "description": "Une planche brute surfacée à plat, suivie de la découpe de l'ébauche de panneau."

@@ -1288,6 +1288,14 @@ export const en = {
       "name": "Rotary Spiral Dowel",
       "description": "A Ø30 × 150 mm dowel on a rotary 4th axis with helical flutes."
     },
+    "round-bar-center-finder": {
+      "name": "Round Bar Center Finder",
+      "description": "A corner plate with lips and a bisector slot that finds a round bar's center."
+    },
+    "round-bar-center-finder-laser": {
+      "name": "Round Bar Center Finder (Laser)",
+      "description": "The same center finder cut on a laser: slot first, then both outlines."
+    },
     "surfaced-sign-blank": {
       "name": "Surfaced Sign Blank",
       "description": "A rough board skimmed flat, then a sign blank cut from it."
