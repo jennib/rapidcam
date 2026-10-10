@@ -46,7 +46,12 @@ export interface SolveResult {
   hasConstraints: boolean;
   converged: boolean;
   residualNorm: number;
-  /** Remaining degrees of freedom (variables − equations), floored at 0. */
+  /**
+   * Remaining degrees of freedom, floored at 0: variables minus the rank of the
+   * constraint Jacobian, so a redundant equation does not count as removing one.
+   * A drag solve (one with `pins`) reports variables − equations instead and is
+   * never published as the sketch's figure — see `SolveCoordinator.run`.
+   */
   dof: number;
   variables: number;
   equations: number;
@@ -651,11 +656,27 @@ function solvePass(doc: CADDocument, pins?: PinMap): SolveResult {
 
   const equations = constraintVec().length;
   const n = vars.length;
-  const dof = Math.max(0, n - equations);
+
+  // The Jacobian rank of the constraints, summed over subsystems, when this is a
+  // committed solve. Left null for a drag (see the loop below), and for a sketch
+  // with nothing to solve, where "variables − equations" is already exact.
+  let rankTotal: number | null = null;
 
   const finish = (): SolveResult => {
     const cv = constraintVec();
     const crn = norm(cv);
+    // Degrees of freedom are variables minus the number of INDEPENDENT equations,
+    // not minus the number of equations. They differ whenever two constraints say
+    // the same thing, and a Reuleaux triangle says it three times: each arc
+    // centred on a corner and ending on the other two forces the sides equal, and
+    // the third arc's statement is implied by the first two. Counting equations,
+    // that sketch read "2 free" with three free (x, y, size), then "1 free" with
+    // two, and the dimension tool refused to add a size to a shape that still
+    // needed one — all while the geometry colours (which already use rank) were
+    // right. A drag keeps the cheap count: it is never committed, and the caller
+    // publishes the last committed figure instead.
+    const dof =
+      rankTotal === null ? Math.max(0, n - equations) : Math.max(0, n - rankTotal);
     return {
       hasConstraints,
       converged: worstResidual(cv) < CONVERGED_TOL,
@@ -707,6 +728,7 @@ function solvePass(doc: CADDocument, pins?: PinMap): SolveResult {
   for (let j = 0; j < anchorVars.length; j++) push(cAnchors, find(anchorVarIdx[j]), j);
 
   // --- Levenberg-Marquardt, once per subsystem -------------------------------
+  if (!pins) rankTotal = 0;
   for (const [root, idx] of comps) {
     const cv = idx.map((i) => vars[i]);
     const cn = cv.length;
@@ -845,6 +867,21 @@ function solvePass(doc: CADDocument, pins?: PinMap): SolveResult {
     }
     setCX(x);
     reprojectBlocks();
+
+    // Rank of THIS subsystem's constraints at the settled geometry — constraint
+    // rows only, since the pin and anchor rows the loop above carries would add
+    // rank to every variable and hide exactly the redundancy being counted.
+    // Per subsystem for the same reason the status pass is: the Jacobian is
+    // block-diagonal across them, so the ranks add, and each dense elimination
+    // stays as small as the component it belongs to.
+    if (rankTotal !== null) {
+      const evalC = (xs: number[]): number[] => {
+        setCX(xs);
+        reprojectBlocks();
+        return compConstraintVec();
+      };
+      rankTotal += constraintRank(evalC, x);
+    }
   }
 
   normalizeImageAngles(doc);
@@ -895,6 +932,53 @@ function jacobian(evalR: (x: number[]) => number[], x: number[], fx: number[]): 
   }
   evalR(x); // restore entity state to base x
   return J;
+}
+
+/**
+ * The rank of the constraint Jacobian at `x`: how many of the equations say
+ * something the others do not.
+ *
+ * Not `matrixRank(jacobian(...))`, and the reason is measured. The forward-
+ * difference Jacobian the solver iterates on carries ~1e-7 of noise in entries
+ * that are 1 to 100, and `matrixRank` calls a pivot real above 1e-9 — so a
+ * redundant equation left a noise pivot of 7e-8 that counted as independent in
+ * one configuration and not in another, depending on pivot order. The Reuleaux
+ * triangle, whose third arc is implied by the other two, read three free in one
+ * state and two in the next with nothing changed but a dimension.
+ *
+ * So the matrix is built the way that makes the gap wide: central differences
+ * (error is second order, not first), each row scaled to unit size (so "small"
+ * means small against that equation, not against the largest number in the
+ * sketch), and a pivot has to reach 1e-6 of it. On the Reuleaux sketch that
+ * matrix puts the redundant pivot at ~1e-9 and the smallest genuine one at
+ * 1.4e-2 — seven orders apart, with the threshold in the middle. That is one
+ * sketch, not a bound: `test/dofCountsRank.test.ts` holds it over 27 states of
+ * it, and a sketch of a different shape is a new measurement. Costs twice the
+ * evaluations of one ordinary Jacobian, once per subsystem, on a committed solve
+ * only.
+ */
+function constraintRank(evalR: (x: number[]) => number[], x: number[]): number {
+  const n = x.length;
+  const f0 = evalR(x);
+  const m = f0.length;
+  if (m === 0 || n === 0) return 0;
+  const J: number[][] = Array.from({ length: m }, () => new Array<number>(n).fill(0));
+  for (let j = 0; j < n; j++) {
+    const h = 1e-5 * (1 + Math.abs(x[j]));
+    const xp = x.slice();
+    xp[j] += h;
+    const fp = evalR(xp);
+    xp[j] = x[j] - h;
+    const fm = evalR(xp);
+    for (let k = 0; k < m; k++) J[k][j] = (fp[k] - fm[k]) / (2 * h);
+  }
+  evalR(x); // restore entity state to base x
+  for (const row of J) {
+    let big = 0;
+    for (const v of row) big = Math.max(big, Math.abs(v));
+    if (big > 0) for (let c = 0; c < n; c++) row[c] /= big;
+  }
+  return matrixRank(J, 1e-6);
 }
 
 // --- variable adapters ------------------------------------------------------

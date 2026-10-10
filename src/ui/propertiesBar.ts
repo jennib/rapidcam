@@ -17,11 +17,12 @@ import { GENERATORS } from "../generators/index";
 import { onLocaleChange, t, tPlural } from "../i18n";
 import { findBinding } from "../model/bindings";
 import { enterBlockEdit, finishBlockEdit } from "../model/blockLibrary";
-import type { Constraint, PointRef } from "../model/constraints";
+import { type Constraint, makeConstraint, type PointRef } from "../model/constraints";
 import { type Dimension, type DimensionType, makeDimension } from "../model/dimensions";
 import {
   builtinContext,
   type CADDocument,
+  type DocSnapshot,
   type GroupDef,
   ORIGIN_ENTITY_ID,
 } from "../model/document";
@@ -46,6 +47,7 @@ import {
 import { uniqueId } from "../model/ids";
 import { cornerNode, smoothNode } from "../model/polyBezier";
 import { type Variable, varMap, wcsCoordOffset } from "../model/variables";
+import { type SolveResult, solveConverged } from "../solver/solver";
 import type { PreviewShape } from "../view/overlay";
 import { ContextMenu, type ContextMenuEntry } from "./contextMenu";
 import { dimLabel } from "./dimensionLabels";
@@ -93,6 +95,11 @@ function assertEveryEntityHasAPanel(_t: never): void {
 /** The dropdown value standing for "these corners differ" — never a real type. */
 const MIXED_CORNER_TYPE = "";
 
+/** Whether a host’s solve callback handed back a verdict rather than nothing. */
+function isSolveResult(v: unknown): v is SolveResult {
+  return typeof v === "object" && v !== null && "converged" in v;
+}
+
 export class PropertiesBar {
   /** Font catalogue for the Style row — one fetch for the whole app, not per render. */
   private static catalogue: FontCatalogue | null = null;
@@ -116,8 +123,14 @@ export class PropertiesBar {
   constructor(
     private host: HTMLElement,
     private doc: CADDocument,
-    private pushHistory: () => void,
-    private solve: () => void,
+    /** Takes an explicit snapshot when the pre-edit state is no longer the live one. */
+    private pushHistory: (snap?: DocSnapshot) => void,
+    /**
+     * Solves the document. The host may hand back the verdict (the app does), which
+     * is how a position edit tells a refusal from a result; one that returns
+     * nothing is taken to have succeeded.
+     */
+    private solve: () => unknown,
     private onConstructionToggle: () => void,
     private commitDimValue: (dim: Dimension, v: number, expr?: string) => boolean,
     /** Ghost-preview sink for the feature Edit… dialog (App's generatorPreviewSink). */
@@ -1021,7 +1034,17 @@ export class PropertiesBar {
      * displayed unit to the stored one, so an angle can read in degrees while
      * `Dimension.value` stays radians.
      */
-    opts: { entities?: EntityId[]; scale?: number; offset?: number } = {},
+    opts: {
+      entities?: EntityId[];
+      scale?: number;
+      offset?: number;
+      /**
+       * The point this row positions. A typed literal is then applied by
+       * {@link applyHeldPointEdit}: the point goes where it was told and the rest
+       * of the sketch follows, instead of the solver splitting the difference.
+       */
+      holdPoint?: PointRef;
+    } = {},
   ): void {
     const byEntities = opts.entities;
     const scale = opts.scale ?? 1;
@@ -1114,7 +1137,7 @@ export class PropertiesBar {
           reset();
           return;
         }
-        this.applyEdit(() => {
+        const commitLiteral = () => {
           if (existing?.hidden) {
             // our hidden dim → drop it and resize freely
             this.doc.dimensions = this.doc.dimensions.filter((x) => x !== existing);
@@ -1127,7 +1150,18 @@ export class PropertiesBar {
             // undriven → resize the geometry directly
             applyLiteral(v);
           }
-        });
+        };
+        // A visible dimension already says where the point goes, and its own
+        // solve moves the geometry; only a bare coordinate needs the point held.
+        const hold = existing && !existing.hidden ? undefined : opts.holdPoint;
+        if (hold) {
+          if (!this.applyHeldPointEdit(hold, commitLiteral)) {
+            reset();
+            this.flashInput(inp);
+          }
+        } else {
+          this.applyEdit(commitLiteral);
+        }
         return;
       }
       if (evalExpr(raw, varMap(this.doc.variables, builtinContext(this.doc))) === null) {
@@ -1205,8 +1239,59 @@ export class PropertiesBar {
       // the axis glyph is drawn at. It used to show the raw world coordinate, so
       // a hole dead on the origin marker read "Cx 110.00" beside a status bar
       // saying "X 0.00". See wcsCoordAxis for why the stored value stays world.
-      { offset: wcsCoordOffset(axis, builtinContext(this.doc)) },
+      {
+        offset: wcsCoordOffset(axis, builtinContext(this.doc)),
+        holdPoint: { entityId, key: pointKey },
+      },
     );
+  }
+
+  /**
+   * Set where one point is and make everything attached to it follow.
+   *
+   * A plain "mutate, then solve" is not enough for a position, and it fails
+   * quietly. The solver anchors every variable where it was when the solve
+   * starts — the edited point included, now at its NEW spot — so a point joined
+   * to a rigid sketch is dragged back toward the rest of it, and the answer is
+   * the compromise: typing Ax = 50 into a Reuleaux triangle moved it 7% of the
+   * way. Nothing said so; the field just showed a number the geometry did not
+   * have.
+   *
+   * So the typed spot is pinned with a real, hard `fixedPoint` for the length of
+   * the solve. Everything else gives way around it (a floating sketch simply
+   * translates), and a position the constraints cannot allow — the point is
+   * locked, or the sketch would tear — fails the solve outright, which is
+   * reported and rolled back like a dimension that cannot be reached rather than
+   * left as a half-applied move. The pin is removed again before the edit is
+   * committed, so the document keeps exactly the constraints it had.
+   *
+   * Returns false when the position was refused and the document is unchanged.
+   */
+  private applyHeldPointEdit(ref: PointRef, mutate: () => void): boolean {
+    const before = this.doc.snapshot();
+    mutate();
+    let at: { x: number; y: number } | null = null;
+    try {
+      at = this.doc.entities.find((e) => e.id === ref.entityId)?.getPoint(ref.key) ?? null;
+    } catch {
+      // A stale key reads nothing; there is no point to hold, so edit it plainly.
+    }
+    const hold = at ? makeConstraint("fixedPoint", { points: [ref], params: [at.x, at.y] }) : null;
+    if (hold) this.doc.constraints.push(hold);
+    const res = this.solve();
+    if (hold) this.doc.constraints = this.doc.constraints.filter((c) => c !== hold);
+
+    if (isSolveResult(res) && !solveConverged(res)) {
+      this.doc.restore(before);
+      this.solve();
+      this.doc.emitChange();
+      toast(t("properties.positionConflicts"));
+      return false;
+    }
+    this.pushHistory(before);
+    this.solve(); // settles status without the pin; the geometry already satisfies the sketch
+    this.doc.emitChange();
+    return true;
   }
 
   /** A two-field "Lx [x] Ly [y]" coordinate row committing both values together. */

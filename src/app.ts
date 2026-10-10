@@ -518,7 +518,10 @@ export class App {
       dom.propertiesbar,
       this.doc,
       this.project.pushHistory,
-      () => this.runSolve(),
+      () => {
+        this.runSolve();
+        return this.solver.result;
+      },
       () => runCommand(command("toggle-construction"), this.commandContext()),
       (dim, v, expr) => this.commitDimValue(dim, v, expr),
       this.generatorPreviewSink,

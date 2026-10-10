@@ -403,6 +403,7 @@ export const zh: TranslationDictionary = {
     "drivenByFormula": "由公式驱动：{expr}（点击解除绑定）",
     "driveHint": "点击以用变量或公式驱动此值（例如 width/2）",
     "formulaInputTip": "输入数字，或输入基于变量的公式（例如 width/2）来驱动它",
+    "positionConflicts": "该位置与约束此点的约束条件冲突，因此未作任何更改",
     "textLabel": "文字",
     "alignLeft": "左对齐",
     "alignCentre": "居中",
