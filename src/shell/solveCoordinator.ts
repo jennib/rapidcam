@@ -135,7 +135,7 @@ export class SolveCoordinator {
   /** Remaining degrees of freedom; `Infinity` until the first solve lands. */
   get dof(): number {
     if (!this.lastResult) return Infinity;
-    return this.lastResult.variables - this.lastResult.equations;
+    return this.lastResult.dof;
   }
 
   /** How many patterns are currently stale. */
@@ -189,7 +189,11 @@ export class SolveCoordinator {
     // assigns over itself — so a drag costs nothing here.
     this.sinks.publishEntityStatus(this.lastStatus);
     const anyUnderDefined = [...this.lastStatus.values()].some((s) => s === "under-defined");
-    this.sinks.publishSolveStatus(res, anyUnderDefined);
+    // A drag solve counts equations, not rank, to stay cheap — so the figure on
+    // screen mid-drag would jump whenever a sketch has a redundant constraint.
+    // Show the last committed count; nothing about the freedoms changes mid-drag.
+    const shown = pins && this.lastResult ? { ...res, dof: this.lastResult.dof } : res;
+    this.sinks.publishSolveStatus(shown, anyUnderDefined);
     this.sinks.requestRender();
   }
 

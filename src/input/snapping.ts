@@ -166,6 +166,13 @@ export interface SnapResult {
   snap: SnapPoint | null;
 }
 
+/**
+ * How close two snap points must draw, in screen pixels, to count as one spot.
+ * Half a pixel: closer than that they are one marker to the eye, and the solver's
+ * own residue (~1e-4 mm) is far below it at any zoom a person works at.
+ */
+const COLOCATED_PX = 0.5;
+
 export class SnapEngine {
   gridEnabled = true;
   objectSnapEnabled = true;
@@ -184,19 +191,56 @@ export class SnapEngine {
     if (this.objectSnapEnabled) {
       let best: SnapPoint | null = null;
       let bestPx = this.pixelTolerance;
+      let bestKeyed: SnapPoint | null = null;
+      let bestKeyedPx = this.pixelTolerance;
       for (const sp of doc.snapPoints(exclude)) {
         const d = dist(view.worldToScreen(sp.pos), screen);
         if (d <= bestPx) {
           bestPx = d;
           best = sp;
         }
+        if (sp.key && d <= bestKeyedPx) {
+          bestKeyedPx = d;
+          bestKeyed = sp;
+        }
+      }
+      // Two snap points can sit on one spot — an arc's start is also its
+      // quadrant when it begins on an axis; a corner is another arc's quadrant —
+      // and the loop above lets whichever comes LAST win a tie. Quadrants,
+      // midpoints and the like carry no `key`, so when one won, the cursor
+      // showed a snap, the tool read "nothing to constrain to", and the point
+      // landed on the corner attached to nothing: it looks joined and drifts
+      // apart the moment anything moves. Where a point that CAN be constrained
+      // is under the one that won, take it — at that spot they are the same
+      // place to the eye, and only one of them can hold anything.
+      if (
+        best &&
+        !best.key &&
+        bestKeyed &&
+        dist(view.worldToScreen(best.pos), view.worldToScreen(bestKeyed.pos)) < COLOCATED_PX
+      ) {
+        best = bestKeyed;
       }
       // Intersection snaps rank just below exact points: a real vertex on/near
-      // the crossing keeps priority (strict <), but otherwise the crossing wins.
+      // the crossing keeps priority, but otherwise the crossing wins.
+      //
+      // "Keeps priority" used to be a strict `<` on distance, which is a tie-break
+      // and not a rule: a crossing is solved numerically and a vertex is stored, so
+      // where an arc runs through a corner the two differ by solver residue and the
+      // crossing lands a hair NEARER the cursor. It won, an arc tool read "an
+      // intersection, nothing to attach to", and the third arc of a Reuleaux
+      // triangle was centred on its corner and joined to nothing. Now a crossing
+      // that sits on a point that can be constrained defers to it.
       const tolWorld = view.toWorldLen(this.pixelTolerance);
       for (const h of intersectionsNear(this.snappableEntities(doc, exclude), rawWorld, tolWorld)) {
         const d = dist(view.worldToScreen(h.pos), screen);
         if (d < bestPx) {
+          if (
+            best?.key &&
+            dist(view.worldToScreen(h.pos), view.worldToScreen(best.pos)) < COLOCATED_PX
+          ) {
+            continue;
+          }
           bestPx = d;
           // `crossIds` is what lets a tool CONSTRAIN to the crossing rather than
           // merely land on it — see autoJoin in tools/lineTool.ts.

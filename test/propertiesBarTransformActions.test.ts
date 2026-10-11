@@ -31,8 +31,12 @@ function mount(doc: CADDocument): { host: HTMLElement; calls: string[] } {
   new PropertiesBar(
     host,
     doc,
-    () => calls.push("pushHistory"),
-    () => calls.push("solve"),
+    () => {
+      calls.push("pushHistory");
+    },
+    () => {
+      calls.push("solve");
+    },
     () => {},
     () => true,
   );

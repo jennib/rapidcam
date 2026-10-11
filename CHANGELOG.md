@@ -11,6 +11,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Snapping to a corner that is also another arc's quadrant no longer leaves the point
+  unattached.** Where two snap points shared one spot, the one drawn last won — and the
+  quadrant and midpoint snaps carry no constraint. The cursor showed a snap, the point landed
+  on the corner, and nothing held it there. The point that can be constrained now wins when
+  it is under the one that would have been picked.
+- **"Under-constrained · N free" no longer counts a repeated constraint as removing a
+  freedom.** The figure was variables minus equations, so a sketch that says one thing twice
+  (a Reuleaux triangle's third arc is implied by the other two) read one too few — and the
+  dimension tool could refuse to size a shape that still needed it. It now counts independent
+  constraints, which is what the blue/white colouring already did.
+- **Typing a point's coordinate (Ax, Cy, …) in the Properties panel now moves the point
+  where you typed it**, carrying whatever is attached with it. It used to move a connected
+  sketch only a few percent of the way and leave the field showing the number you typed. A
+  position the sketch cannot take is refused and rolled back, with a message, rather than
+  half-applied.
+
 ---
 
 ## [2.5.0] — 2026-10-09
