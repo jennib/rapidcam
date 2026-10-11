@@ -711,6 +711,8 @@ export const es: TranslationDictionary = {
     "newProjectDesc": "Iniciar un nuevo dibujo desde cero",
     "openFile": "Abrir archivo",
     "openFileDesc": "Cargar un proyecto existente de RapidCAM",
+    "browseHub": "Explorar rcamhub",
+    "browseHubDesc": "Abre y remezcla diseños compartidos por otros creadores",
     "recent": "Recientes",
     "examples": "Ejemplos",
     "process": "Proceso:",

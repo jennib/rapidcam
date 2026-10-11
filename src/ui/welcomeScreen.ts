@@ -2,6 +2,7 @@ import { getRecents, type RecentEntry } from "../io/fileio";
 import { getExamples, type ExampleEntry } from "../io/examples";
 import { renderThumbnailSvg } from "./entityThumbnail";
 import { getDraftMeta } from "../io/draftStore";
+import { hubOrigin } from "../io/rcamhub";
 import { registerModal } from "./modal";
 import { formatCanvasSize, type Unit } from "../core/units";
 import { onLocaleChange, t, tPlural } from "../i18n";
@@ -252,10 +253,37 @@ export function showWelcomeScreen(
     onOpen();
   });
 
+  // Browse the hub — a real link rather than a click-handled div, so it opens in
+  // a new tab (the desktop shell hands it to the system browser), can be
+  // middle-clicked or copied, and is keyboard-reachable without makeFocusable.
+  // The splash stays up: nothing here replaces the document.
+  const hubCard = document.createElement("a");
+  hubCard.className = "welcome-card welcome-card-link";
+  hubCard.href = `${hubOrigin()}/gallery`;
+  hubCard.target = "_blank";
+  hubCard.rel = "noopener";
+  hubCard.innerHTML = `
+    <div class="welcome-card-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"></path>
+      </svg>
+    </div>
+    <div class="welcome-card-details">
+      <div class="welcome-card-title"></div>
+      <div class="welcome-card-desc"></div>
+    </div>
+    <span class="welcome-card-external" aria-hidden="true">↗</span>
+  `;
+  const hubTitle = hubCard.querySelector(".welcome-card-title") as HTMLElement;
+  const hubDesc = hubCard.querySelector(".welcome-card-desc") as HTMLElement;
+
   makeFocusable(newCard);
   cards.appendChild(newCard);
   makeFocusable(openCard);
   cards.appendChild(openCard);
+  cards.appendChild(hubCard);
   leftCol.appendChild(cards);
 
   // Right column: the example gallery, the one part of the card that scrolls.
@@ -609,6 +637,8 @@ export function showWelcomeScreen(
     newDesc.textContent = t("welcome.newProjectDesc");
     openTitle.textContent = t("welcome.openFile");
     openDesc.textContent = t("welcome.openFileDesc");
+    hubTitle.textContent = t("welcome.browseHub");
+    hubDesc.textContent = t("welcome.browseHubDesc");
 
     if (recentTitle) recentTitle.textContent = t("welcome.recent");
     for (const rt of recentTimeEls) {
