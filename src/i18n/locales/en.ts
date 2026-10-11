@@ -697,8 +697,6 @@ export const en = {
     "newProjectDesc": "Start a new drawing from scratch",
     "openFile": "Open File",
     "openFileDesc": "Load an existing RapidCAM project",
-    "browseHub": "Browse rcamhub",
-    "browseHubDesc": "Open and remix designs shared by other makers",
     "recent": "Recent",
     "examples": "Examples",
     "process": "Process:",

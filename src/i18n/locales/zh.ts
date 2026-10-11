@@ -691,8 +691,6 @@ export const zh: TranslationDictionary = {
     "newProjectDesc": "从头开始创建新绘图",
     "openFile": "打开文件",
     "openFileDesc": "加载现有的 RapidCAM 项目",
-    "browseHub": "浏览 rcamhub",
-    "browseHubDesc": "打开并混编其他创作者分享的设计",
     "recent": "最近打开",
     "examples": "示例",
     "process": "加工工艺：",

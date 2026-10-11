@@ -292,7 +292,7 @@ select.unit:focus {
    and "hub" in two weights. Kept as one word — no space, no gap — for the
    reason its layout.tsx records: a gap between the two halves reads as two
    words. (The app itself is RapidCAM; the pill names where the link goes.) */
-/* The logo's inner ring and crosshair. See ui/topBar.ts for why the hub's own
+/* The logo's inner ring and crosshair. See ui/hubPill.ts for why the hub's own
    `#0284C7` does not survive the move onto this darker, greyer surface. */
 .hub-link-mark .hub-mark-inner {
   stroke: var(--accent);
@@ -3214,6 +3214,15 @@ button.cbtn.solve {
   animation-delay: 0.05s;
 }
 
+/* The hub pill and the language menu, pushed to the header's right edge. */
+.welcome-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
 .welcome-logo {
   height: 40px;
   width: auto;
@@ -3751,22 +3760,6 @@ button.btn.btn-primary:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-/* The hub card is an <a>, not a div: undo the link's own colour and underline. */
-a.welcome-card-link {
-  color: inherit;
-  text-decoration: none;
-}
-
-.welcome-card-external {
-  margin-left: auto;
-  flex-shrink: 0;
-  font-size: 13px;
-  color: var(--text-dim);
-}
-a.welcome-card-link:hover .welcome-card-external {
-  color: var(--accent);
 }
 
 .welcome-card-title {
