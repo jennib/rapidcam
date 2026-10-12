@@ -897,6 +897,7 @@ export const fr: TranslationDictionary = {
     "btnSaveVersion": "Enregistrer la version {next}",
     "saveAsNew": "Enregistrer plutôt comme nouveau dessin",
     "updatedTitle": "Enregistré en version {n}",
+    "updatedNoVersion": "Enregistré, mais pas comme nouvelle version",
     "updateConflict": "Une version plus récente a été enregistrée après l'ouverture de celle-ci, probablement depuis un autre appareil : rien n'a été écrasé. Vos modifications sont toujours ouvertes ici — enregistrez-les comme nouveau dessin.",
     "updateGone": "Ce dessin n'est plus sur votre compte rcamhub : il n'y a donc rien à mettre à jour. Vous pouvez l'enregistrer comme nouveau dessin.",
     "sessionExpired": "Votre session rcamhub a expiré. Reconnectez-vous et réessayez.",
