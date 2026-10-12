@@ -4,7 +4,9 @@ import {
   hubVocabularies,
   saveToHub,
   signInToHub,
+  updateMyDesign,
   type HubVocabularies,
+  type OwnedHubDesign,
 } from "../io/rcamhub";
 import type { RcamFile } from "../io/fileio";
 import { hubSignInAvailableHere } from "../io/hubAuth";
@@ -27,8 +29,16 @@ export interface HubSaveDialogOptions {
   suggestedTitle: string;
   /** `username/slug` this document was opened from, when it came from the hub. */
   remixOf?: string | null;
-  /** Called when saving to rcamhub succeeds, with the chosen title. */
-  onSaved?: (title: string) => void;
+  /**
+   * The hub design of yours the open document is, when it is one. Saving then
+   * offers to write a NEW VERSION of it instead of making a duplicate; "save as
+   * a new design" stays one click away.
+   */
+  owned?: OwnedHubDesign | null;
+  /** Called when a NEW design was created, with where it landed. */
+  onSaved?: (info: { title: string; username: string; slug: string; published: boolean }) => void;
+  /** Called when a new version of `owned` was saved, with it as it now stands. */
+  onUpdated?: (design: OwnedHubDesign) => void;
 }
 
 export function showHubSaveDialog(opts: HubSaveDialogOptions): void {
@@ -71,7 +81,13 @@ export function showHubSaveDialog(opts: HubSaveDialogOptions): void {
   void (async () => {
     // Both at once: neither depends on the other, and the dialog is useless
     // until both have answered.
-    const [identity, vocab] = await Promise.all([hubIdentity(), hubVocabularies(opts.remixOf)]);
+    // Updating a design of yours is not a remix of it: asking about the parent
+    // would also end the dialog on "does not permit derivatives" for your own
+    // work. The create form it can fall back to is for your own work too.
+    const [identity, vocab] = await Promise.all([
+      hubIdentity(),
+      hubVocabularies(opts.owned ? null : opts.remixOf),
+    ]);
 
     if (!vocab) {
       status.textContent = t("hub.unreachable");
@@ -97,13 +113,15 @@ export function showHubSaveDialog(opts: HubSaveDialogOptions): void {
     }
 
     status.remove();
-    buildForm(
-      card,
-      close,
-      opts,
-      identity.displayName ?? identity.username ?? "your account",
-      vocab,
-    );
+    const who = identity.displayName ?? identity.username ?? "your account";
+    // Only for the account that owns it: signed in as someone else, saving over
+    // another person's design is exactly what the hub would refuse, so the form
+    // for a new one is the right thing to show.
+    if (opts.owned && identity.username && identity.username === opts.owned.username) {
+      buildUpdateForm(card, close, opts, who, vocab, opts.owned);
+      return;
+    }
+    buildForm(card, close, opts, who, vocab);
   })();
 }
 
@@ -204,6 +222,205 @@ function showSignedOut(
 
   block.append(p, signIn, note);
   card.appendChild(block);
+}
+
+/**
+ * Replace the form with the link rather than closing: the URL is the useful
+ * part, and closing a dialog the moment it succeeds hides it.
+ */
+function showDone(card: HTMLElement, close: () => void, heading: string, url: string): void {
+  card.replaceChildren();
+  const done = document.createElement("h2");
+  done.className = "feedback-title";
+  done.textContent = heading;
+  const link = document.createElement("a");
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener";
+  link.className = "feedback-btn-send";
+  link.textContent = t("hub.openOnHub");
+  link.style.display = "inline-block";
+  link.style.marginTop = "12px";
+  const closeRow = document.createElement("div");
+  closeRow.className = "feedback-actions";
+  const ok = document.createElement("button");
+  ok.className = "feedback-btn-cancel";
+  ok.textContent = t("common.close");
+  ok.addEventListener("click", () => close());
+  closeRow.appendChild(ok);
+  card.append(done, link, closeRow);
+}
+
+const STATUS_CHOICES = ["draft", "unlisted", "published"] as const;
+
+function statusWord(status: string): string {
+  if (status === "published") return t("hub.wordPublished");
+  if (status === "unlisted") return t("hub.wordUnlisted");
+  return t("hub.wordDraft");
+}
+
+function statusLabel(status: (typeof STATUS_CHOICES)[number]): string {
+  if (status === "published") return t("hub.statusPublished");
+  if (status === "unlisted") return t("hub.statusUnlisted");
+  return t("hub.statusDraft");
+}
+
+/**
+ * Saving over a design of yours as its next version.
+ *
+ * Deliberately small: the file goes up, and the only things asked are the ones
+ * that belong to THIS save — who can see it, and a line for the history. Title,
+ * category, licence and tags are edited on rcamhub, and the hub keeps them as
+ * they are; the dialog says what it is about to do rather than letting a
+ * published design be replaced by a click on a button that reads "Save".
+ *
+ * Never silent about a conflict: when a newer version exists nothing is
+ * overwritten, the document stays open here, and the way out is to save it as a
+ * new design.
+ */
+function buildUpdateForm(
+  card: HTMLElement,
+  close: () => void,
+  opts: HubSaveDialogOptions,
+  who: string,
+  vocab: HubVocabularies,
+  owned: OwnedHubDesign,
+): void {
+  const wrap = document.createElement("div");
+  const next = owned.version + 1;
+
+  const line = (text: string) => {
+    const p = document.createElement("p");
+    p.className = "feedback-label";
+    p.textContent = text;
+    return p;
+  };
+  const label = (text: string) => {
+    const l = document.createElement("label");
+    l.className = "feedback-label";
+    l.textContent = text;
+    return l;
+  };
+
+  const whoLine = line(t("hub.signedInAs", { who }));
+  const note = line(
+    t("hub.updateNote", { title: owned.title, status: statusWord(owned.status), next }),
+  );
+
+  const statusSelect = document.createElement("select");
+  statusSelect.className = "feedback-select";
+  for (const s of STATUS_CHOICES) {
+    const o = document.createElement("option");
+    o.value = s;
+    o.textContent = statusLabel(s);
+    statusSelect.appendChild(o);
+  }
+  statusSelect.value = (STATUS_CHOICES as readonly string[]).includes(owned.status)
+    ? owned.status
+    : "draft";
+
+  // Said while "published" is the choice, not only when it started that way: the
+  // moment it is public is the moment a new version reaches everyone.
+  const publishedNote = line(t("hub.updatePublishedNote", { next }));
+  const syncPublishedNote = () => {
+    publishedNote.style.display = statusSelect.value === "published" ? "" : "none";
+  };
+  statusSelect.addEventListener("change", syncPublishedNote);
+  syncPublishedNote();
+
+  const changelog = document.createElement("input");
+  changelog.className = "feedback-select";
+  changelog.type = "text";
+  changelog.maxLength = 300;
+  changelog.placeholder = t("hub.changelogPlaceholder");
+
+  const problem = line("");
+  problem.style.display = "none";
+
+  const actions = document.createElement("div");
+  actions.className = "feedback-actions";
+  const cancelBtn = document.createElement("button");
+  cancelBtn.className = "feedback-btn-cancel";
+  cancelBtn.textContent = t("common.cancel");
+  cancelBtn.addEventListener("click", () => close());
+  const saveBtn = document.createElement("button");
+  saveBtn.className = "feedback-btn-send";
+  saveBtn.textContent = t("hub.btnSaveVersion", { next });
+  actions.append(cancelBtn, saveBtn);
+
+  const asNew = document.createElement("button");
+  asNew.className = "feedback-btn-cancel";
+  asNew.textContent = t("hub.saveAsNew");
+  asNew.style.marginTop = "10px";
+  asNew.addEventListener("click", () => {
+    wrap.remove();
+    // The create form, for a design of your own: no lineage to record.
+    buildForm(card, close, { ...opts, owned: null, remixOf: null }, who, vocab);
+  });
+
+  saveBtn.addEventListener("click", () => {
+    saveBtn.disabled = true;
+    cancelBtn.disabled = true;
+    asNew.disabled = true;
+    saveBtn.textContent = t("hub.saving");
+    problem.style.display = "none";
+
+    void (async () => {
+      const result = await updateMyDesign({
+        slug: owned.slug,
+        file: opts.file,
+        baseVersion: owned.version,
+        status: statusSelect.value,
+        changelog: changelog.value,
+      });
+
+      if (result.ok) {
+        const saved: OwnedHubDesign = {
+          ...owned,
+          status: statusSelect.value,
+          version: result.version ?? next,
+        };
+        opts.onUpdated?.(saved);
+        showDone(card, close, t("hub.updatedTitle", { n: saved.version }), result.url);
+        return;
+      }
+
+      cancelBtn.disabled = false;
+      asNew.disabled = false;
+      saveBtn.textContent = t("hub.btnSaveVersion", { next });
+      problem.style.display = "";
+      // After a conflict or a vanished design, saving again would only fail the
+      // same way, so the button stays off and "save as a new design" is the way on.
+      if (result.kind === "conflict") {
+        saveBtn.disabled = true;
+        problem.textContent = t("hub.updateConflict");
+      } else if (result.kind === "gone") {
+        saveBtn.disabled = true;
+        problem.textContent = t("hub.updateGone");
+      } else if (result.kind === "signed-out") {
+        saveBtn.disabled = false;
+        problem.textContent = t("hub.sessionExpired");
+      } else {
+        saveBtn.disabled = false;
+        problem.textContent = [result.error, ...(result.details ?? [])].join(" ");
+      }
+    })();
+  });
+
+  wrap.append(
+    whoLine,
+    note,
+    label(t("hub.fieldVisibility")),
+    statusSelect,
+    publishedNote,
+    label(t("hub.fieldChangelog")),
+    changelog,
+    problem,
+    actions,
+    asNew,
+  );
+  card.appendChild(wrap);
+  changelog.focus();
 }
 
 function buildForm(
@@ -334,29 +551,18 @@ function buildForm(
       });
 
       if (result.ok) {
-        opts.onSaved?.(titleValue);
-        // Replace the form with the link rather than closing: the URL is the
-        // useful part, and closing a dialog the moment it succeeds hides it.
-        card.replaceChildren();
-        const done = document.createElement("h2");
-        done.className = "feedback-title";
-        done.textContent = publishBox.checked ? t("hub.published") : t("hub.savedDraft");
-        const link = document.createElement("a");
-        link.href = result.url;
-        link.target = "_blank";
-        link.rel = "noopener";
-        link.className = "feedback-btn-send";
-        link.textContent = t("hub.openOnHub");
-        link.style.display = "inline-block";
-        link.style.marginTop = "12px";
-        const closeRow = document.createElement("div");
-        closeRow.className = "feedback-actions";
-        const ok = document.createElement("button");
-        ok.className = "feedback-btn-cancel";
-        ok.textContent = t("common.close");
-        ok.addEventListener("click", () => close());
-        closeRow.appendChild(ok);
-        card.append(done, link, closeRow);
+        opts.onSaved?.({
+          title: titleValue,
+          username: result.username,
+          slug: result.slug,
+          published: publishBox.checked,
+        });
+        showDone(
+          card,
+          close,
+          publishBox.checked ? t("hub.published") : t("hub.savedDraft"),
+          result.url,
+        );
         return;
       }
 

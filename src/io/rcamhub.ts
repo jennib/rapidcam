@@ -223,6 +223,217 @@ export async function saveToHub(input: SaveToHubInput): Promise<SaveToHubResult>
   };
 }
 
+/**
+ * One of YOUR designs on the hub, as far as the app needs to know it to save the
+ * open document back over it as a new version.
+ *
+ * `version` is the newest version this app has seen, and is sent back as
+ * `baseVersion` so the hub can refuse a save that would replace a version saved
+ * from somewhere else since.
+ */
+export interface OwnedHubDesign {
+  username: string;
+  slug: string;
+  title: string;
+  /** draft | unlisted | published, as the hub reports it. */
+  status: string;
+  version: number;
+}
+
+export interface MyDesignSummary {
+  slug: string;
+  title: string;
+  status: string;
+  updatedAt: string;
+  /** Hub-rendered SVG, or null. Show it as an image, never as markup. */
+  thumbnailSvg: string | null;
+}
+
+export type MyDesignsResult =
+  | { ok: true; username: string | null; designs: MyDesignSummary[] }
+  /** Not signed in. Expected, not an error. */
+  | { ok: false; reason: "signed-out" }
+  /** The hub is older than this app and has no such endpoint (it answers 405/404).
+   *  Callers hide the feature rather than show a failure. */
+  | { ok: false; reason: "unavailable" }
+  | { ok: false; reason: "error" };
+
+/**
+ * The signed-in author's own designs, newest first.
+ *
+ * Asks for `limit` rows, not "all": each carries an SVG thumbnail, and the
+ * start screen shows five.
+ */
+export async function listMyDesigns(limit = 5): Promise<MyDesignsResult> {
+  let res: Response;
+  try {
+    res = await hubRequest(`${HUB_ORIGIN}/api/designs?limit=${Math.max(1, Math.floor(limit))}`);
+  } catch {
+    return { ok: false, reason: "error" };
+  }
+  if (res.status === 401) return { ok: false, reason: "signed-out" };
+  // The route used to be POST-only; an older hub answers a GET with 405.
+  if (res.status === 405 || res.status === 404) return { ok: false, reason: "unavailable" };
+  if (!res.ok) return { ok: false, reason: "error" };
+
+  try {
+    const body = (await res.json()) as { username?: unknown; designs?: unknown };
+    if (!Array.isArray(body.designs)) return { ok: false, reason: "error" };
+    const designs: MyDesignSummary[] = [];
+    for (const d of body.designs) {
+      if (typeof d !== "object" || d === null) continue;
+      const r = d as Record<string, unknown>;
+      // A row without a slug or title cannot be opened or shown; skip it rather
+      // than render a blank line that does nothing when clicked.
+      if (typeof r.slug !== "string" || typeof r.title !== "string") continue;
+      designs.push({
+        slug: r.slug,
+        title: r.title,
+        status: typeof r.status === "string" ? r.status : "draft",
+        updatedAt: typeof r.updatedAt === "string" ? r.updatedAt : "",
+        thumbnailSvg: typeof r.thumbnailSvg === "string" ? r.thumbnailSvg : null,
+      });
+    }
+    return {
+      ok: true,
+      username: typeof body.username === "string" ? body.username : null,
+      designs,
+    };
+  } catch {
+    return { ok: false, reason: "error" };
+  }
+}
+
+export type OpenMyDesignResult =
+  | { ok: true; file: RcamFile; design: OwnedHubDesign }
+  | { ok: false; reason: "signed-out" | "not-found" | "error"; message: string };
+
+/**
+ * Open one of your own designs, drafts included.
+ *
+ * Not {@link openFromHub}: that is the public download, which refuses a draft
+ * and counts every fetch as a download. This is the signed-in read, which does
+ * neither, and returns the version to save back against.
+ */
+export async function openMyDesign(slug: string): Promise<OpenMyDesignResult> {
+  let res: Response;
+  try {
+    res = await hubRequest(`${HUB_ORIGIN}/api/designs/${encodeURIComponent(slug)}`);
+  } catch {
+    return { ok: false, reason: "error", message: "Could not reach rcamhub.com. Check your connection." };
+  }
+  if (res.status === 401) {
+    return { ok: false, reason: "signed-out", message: "Sign in to rcamhub to open your designs." };
+  }
+  if (res.status === 404) {
+    return {
+      ok: false,
+      reason: "not-found",
+      message: "That design is no longer on your rcamhub account.",
+    };
+  }
+  if (!res.ok) {
+    return { ok: false, reason: "error", message: `rcamhub returned ${res.status} opening that design.` };
+  }
+
+  try {
+    const body = (await res.json()) as Record<string, unknown>;
+    if (typeof body.slug !== "string" || typeof body.rcam !== "object" || body.rcam === null) {
+      return { ok: false, reason: "error", message: "rcamhub sent something that is not a design." };
+    }
+    return {
+      ok: true,
+      // The same upgrades as opening a local file or a public design, so all three
+      // arrive in one shape.
+      file: normalizeRcam(body.rcam),
+      design: {
+        username: typeof body.username === "string" ? body.username : "",
+        slug: body.slug,
+        title: typeof body.title === "string" ? body.title : body.slug,
+        status: typeof body.status === "string" ? body.status : "draft",
+        version: typeof body.version === "number" && body.version >= 1 ? body.version : 1,
+      },
+    };
+  } catch {
+    return { ok: false, reason: "error", message: "rcamhub sent something that is not a design." };
+  }
+}
+
+export interface UpdateMyDesignInput {
+  slug: string;
+  file: RcamFile;
+  /** The version this document was opened or last saved as. */
+  baseVersion: number;
+  status?: string;
+  changelog?: string;
+}
+
+export type UpdateMyDesignResult =
+  | { ok: true; version: number | null; url: string }
+  | { ok: false; kind: "signed-out" }
+  /** A newer version exists: it was saved after this one was opened. */
+  | { ok: false; kind: "conflict"; latestVersion: number | null; error: string }
+  /** The design is gone or no longer yours. */
+  | { ok: false; kind: "gone" }
+  | { ok: false; kind: "error"; error: string; details?: string[] };
+
+/**
+ * Save the open document as a new version of one of your own designs.
+ *
+ * The hub keeps the title, category, licence and tags as they are — those are
+ * edited on rcamhub — and takes only the file, the status and a note.
+ */
+export async function updateMyDesign(input: UpdateMyDesignInput): Promise<UpdateMyDesignResult> {
+  let res: Response;
+  try {
+    res = await hubRequest(`${HUB_ORIGIN}/api/designs/${encodeURIComponent(input.slug)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        rcam: input.file,
+        baseVersion: input.baseVersion,
+        ...(input.status ? { status: input.status } : {}),
+        ...(input.changelog?.trim() ? { changelog: input.changelog.trim() } : {}),
+      }),
+    });
+  } catch {
+    return { ok: false, kind: "error", error: "Could not reach rcamhub.com. Check your connection." };
+  }
+
+  if (res.status === 401) return { ok: false, kind: "signed-out" };
+  if (res.status === 404) return { ok: false, kind: "gone" };
+
+  let body: Record<string, unknown> = {};
+  try {
+    body = (await res.json()) as Record<string, unknown>;
+  } catch {
+    /* A non-JSON body is handled by the status checks below. */
+  }
+
+  if (res.status === 409) {
+    return {
+      ok: false,
+      kind: "conflict",
+      latestVersion: typeof body.latestVersion === "number" ? body.latestVersion : null,
+      error: typeof body.error === "string" ? body.error : "A newer version exists.",
+    };
+  }
+  if (!res.ok) {
+    return {
+      ok: false,
+      kind: "error",
+      error: typeof body.error === "string" ? body.error : `rcamhub returned ${res.status}.`,
+      details: Array.isArray(body.details) ? (body.details as string[]) : undefined,
+    };
+  }
+
+  return {
+    ok: true,
+    version: typeof body.version === "number" ? body.version : null,
+    url: String(body.url ?? ""),
+  };
+}
+
 export interface HubVocabularies {
   categories: { slug: string; label: string }[];
   licenses: { id: string; label: string; commercial: boolean }[];

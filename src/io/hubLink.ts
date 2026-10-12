@@ -12,7 +12,15 @@
  */
 
 import { showError } from "../ui/errorNotice";
-import { openFromHub, parseHubRef, type HubRef } from "./rcamhub";
+import {
+  hubIdentity,
+  openFromHub,
+  openMyDesign,
+  parseHubRef,
+  type HubRef,
+  type OwnedHubDesign,
+} from "./rcamhub";
+import { loadTokens } from "./hubAuth";
 import type { RcamFile } from "./fileio";
 
 const HASH_KEY = "hub";
@@ -39,18 +47,63 @@ export function hubOriginRef(): string | null {
 }
 
 /**
+ * The open document IS one of the signed-in author's own hub designs, so Save to
+ * rcamhub can write a new version of it instead of making a duplicate.
+ *
+ * Module state, not persisted, and cleared by the same {@link forgetHubOrigin}
+ * as the remix origin — deliberately NOT remembered across a reload or kept with
+ * the autosave draft. The failure to avoid is a stale link: a reload that forgets
+ * it makes the next Save a duplicate (harmless, and visible), while a link that
+ * outlives its document makes the next Save write over the wrong design.
+ */
+let owned: OwnedHubDesign | null = null;
+
+/** Record that the open document is this design of yours, at this version. */
+export function rememberOwnedDesign(design: OwnedHubDesign): void {
+  owned = design;
+}
+
+/** The hub design of yours the open document is, or null. */
+export function ownedHubDesign(): OwnedHubDesign | null {
+  return owned;
+}
+
+/**
  * Forget it. Called when any other document is opened or created, because from
  * that moment the thing in front of the person is not the hub's design and a
- * remix attribution would be a lie.
+ * remix attribution would be a lie — and a Save to rcamhub must not write over a
+ * design the open document has nothing to do with.
  */
 export function forgetHubOrigin(): void {
   openedFrom = null;
+  owned = null;
+}
+
+/**
+ * Your own design, if `ref` names one and you are signed in as its author.
+ *
+ * Only attempted with a token (signed in through the app): a visitor who never
+ * signed in pays no extra request for a public link. Anything short of a clean
+ * open returns null and the caller falls back to the public route, which is the
+ * right answer for someone else's design and a published copy of your own.
+ */
+async function openOwnDesign(
+  ref: HubRef,
+): Promise<{ file: RcamFile; owned: OwnedHubDesign } | null> {
+  if (!loadTokens()) return null;
+  const me = await hubIdentity();
+  if (!me?.username || me.username !== ref.username) return null;
+  const opened = await openMyDesign(ref.slug);
+  if (!opened.ok) return null;
+  return { file: opened.file, owned: { ...opened.design, username: ref.username } };
 }
 
 export async function consumeHubLink(): Promise<{
   file: RcamFile;
   name: string;
   ref: HubRef;
+  /** Set when the design is yours: Save can then write a new version of it. */
+  owned?: OwnedHubDesign;
 } | null> {
   const raw = location.hash.replace(/^#/, "");
   const value = new URLSearchParams(raw).get(HASH_KEY);
@@ -68,6 +121,15 @@ export async function consumeHubLink(): Promise<{
   }
 
   try {
+    const mine = await openOwnDesign(ref);
+    if (mine) {
+      return {
+        file: mine.file,
+        name: mine.file.name || mine.owned.title,
+        ref,
+        owned: mine.owned,
+      };
+    }
     const file = await openFromHub(ref);
     return { file, name: file.name || `${ref.username}/${ref.slug}`, ref };
   } catch (e) {

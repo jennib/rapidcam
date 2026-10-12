@@ -11,6 +11,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Save to rcamhub can now save a new version of a design you already have there, instead of
+  making a copy.** Open one of your designs from its rcamhub page with *Open in RapidCAM* — drafts
+  included, which the public link could never open — edit it, and Save to rcamhub offers the next
+  version, with who can see it and a line for the version history. If a newer version was saved
+  from another device since you opened it, nothing is overwritten: the dialog says so and offers
+  to save yours as a new design. A design you create from RapidCAM is linked the same way, so the
+  next Save updates it rather than making a "-2". Title, category, licence and tags are still
+  edited on rcamhub.
+
 ### Fixed
 
 - **Snapping to a corner that is also another arc's quadrant no longer leaves the point
