@@ -275,7 +275,7 @@ describe("LanguageMenu UI component", () => {
     const menu = new LanguageMenu(host);
     const btn = host.querySelector("button.language-menu-btn");
     expect(btn).not.toBeNull();
-    expect(btn?.textContent).toContain("EN");
+    expect(btn?.textContent).toContain("English");
     expect(btn?.innerHTML).toContain("svg");
 
     menu.close();
@@ -309,7 +309,7 @@ describe("LanguageMenu UI component", () => {
 
     new LanguageMenu(host);
     const btn = host.querySelector("button.language-menu-btn") as HTMLButtonElement;
-    expect(btn.textContent).toContain("EN");
+    expect(btn.textContent).toContain("English");
 
     // Open and pick Spanish (index 2: 0=Auto, 1=en, 2=es, 3=fr, 4=zh-CN)
     btn.click();
@@ -318,7 +318,7 @@ describe("LanguageMenu UI component", () => {
     (items[2] as HTMLElement).click();
 
     expect(getLocaleSetting()).toBe("es");
-    expect(btn.textContent).toContain("ES");
+    expect(btn.textContent).toContain("Español");
   });
 
   describe("under Auto", () => {
@@ -342,9 +342,9 @@ describe("LanguageMenu UI component", () => {
       return d.innerHTML;
     };
 
-    it("shows the detected language's code, not the word Auto", () => {
+    it("shows the detected language's name, not the word Auto", () => {
       const btn = mountAuto(["fr-FR"]);
-      expect(btn.querySelector(".lang-code")?.textContent).toBe("FR");
+      expect(btn.querySelector(".lang-name")?.textContent).toBe("Français");
       expect(btn.textContent).not.toContain("Auto");
     });
 
@@ -356,13 +356,13 @@ describe("LanguageMenu UI component", () => {
 
     it("shows English when the system language is not one we ship", () => {
       const btn = mountAuto(["de-DE"]);
-      expect(btn.querySelector(".lang-code")?.textContent).toBe("EN");
+      expect(btn.querySelector(".lang-name")?.textContent).toBe("English");
     });
 
     it("an explicit choice still shows its own flag, not the globe", () => {
       const btn = mountAuto(["fr-FR"]);
       setLocaleSetting("zh-CN");
-      expect(btn.querySelector(".lang-code")?.textContent).toBe("中文");
+      expect(btn.querySelector(".lang-name")?.textContent).toBe("简体中文");
       expect(btn.querySelector(".lang-flag-wrap")?.innerHTML).toBe(rendered(FLAG_ICONS["zh-CN"]));
       expect(btn.title).not.toContain("Auto");
     });
