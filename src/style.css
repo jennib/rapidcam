@@ -3938,6 +3938,17 @@ button.btn.btn-primary:hover:not(:disabled) {
   opacity: 0.6;
   cursor: default;
 }
+/* The one row whose WORDS are the content. A design's title can end in an
+   ellipsis (it is a name, and the tooltip has it all); "Sign in to see your
+   designs" and what it does cannot — cut off at "Connectez-vous pour voir v…" it
+   says nothing. There is only one such row, so letting it wrap costs the column
+   no height it does not have (the area is held at five rows'). */
+.welcome-hub-signin .welcome-recent-name,
+.welcome-hub-signin .welcome-recent-meta {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
 .welcome-recent-item.is-opening {
   opacity: 0.6;
   cursor: progress;

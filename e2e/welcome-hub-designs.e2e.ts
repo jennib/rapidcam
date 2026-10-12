@@ -258,3 +258,53 @@ test("nobody who is not signed in is offered anything new where signing in canno
   await expect(page.locator(".welcome-hub-panel")).toHaveCount(0);
   await expect(page.locator("#topbar .hub-link-user")).toBeHidden();
 });
+
+/**
+ * The sign-in row is two sentences in a 240px column, in every language. Its title
+ * and description used to be one line each, cut off with an ellipsis ("Connectez-vous
+ * pour voir v…"), which hides the one thing the row exists to say. Only a browser
+ * can tell: the unit tests have no layout.
+ *
+ * Reached here as someone who HAS a token the hub no longer accepts (a 401 on the
+ * list), because that is the signed-out state that shows on this server — a
+ * returning visitor with no token is offered the tab only on a registered address,
+ * and this one is 127.0.0.1.
+ */
+for (const [code, name] of [
+  ["en", "English"],
+  ["fr", "French"],
+  ["es", "Spanish"],
+] as const) {
+  test(`the sign-in row's words are not cut off, in ${name}, at the smallest window`, async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 620 });
+    await stubHub(page, { puts: [] });
+    await page.route(`${HUB}/api/designs?*`, (route) =>
+      route.request().method() === "OPTIONS"
+        ? route.fulfill({ status: 204, headers: cors })
+        : route.fulfill({ status: 401, headers: cors, contentType: "application/json", body: "{}" }),
+    );
+    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [StorageKeys.locale, code]);
+    await seed(page, { tokens: true, recents: 5 });
+    await page.goto(APP_URL);
+    await waitForApp(page);
+
+    await page.locator(".welcome-tab").last().click();
+    const row = page.locator(".welcome-hub-signin");
+    await expect(row).toBeVisible();
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+
+    const clipped = await row.evaluate((r) =>
+      [...r.querySelectorAll<HTMLElement>(".welcome-recent-name, .welcome-recent-meta")].map((el) => ({
+        text: el.textContent,
+        cut: el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1,
+      })),
+    );
+    expect(clipped.length).toBe(2);
+    for (const c of clipped) expect(c.cut, `cut off: "${c.text}"`).toBe(false);
+
+    // And wrapping it must not make anything else scroll.
+    const m = await measure(page);
+    expect(m.bottom).toBeLessThanOrEqual(m.h + 1);
+    expect(m.scrollers).toEqual(["welcome-example-grid"]);
+  });
+}
