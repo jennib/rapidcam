@@ -27,6 +27,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   gets it ready to save a new version back. Signed out, the tab is a single "Sign in to see your
   designs" row, offered only where signing in can work; a first-time visitor sees nothing new.
   The rcamhub link at the top also shows who you are signed in as.
+- **A design opened from rcamhub stays linked across a page reload.** Reload and choose
+  *Restore Unsaved Draft*, and Save to rcamhub still offers the next version of that design
+  rather than a copy. The link is kept inside the draft itself, so it can only ever come back
+  with the document it belongs to; a draft restored from another tab no longer inherits the
+  link of whatever this tab had open (it used to keep it).
 
 ### Fixed
 

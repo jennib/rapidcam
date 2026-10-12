@@ -453,10 +453,12 @@ export class App {
                   status: published ? "published" : "draft",
                   version: 1,
                 });
+                this.project.hubLinkChanged();
               },
               onUpdated: (design) => {
                 track("hub_design_updated", { version: design.version });
                 rememberOwnedDesign(design);
+                this.project.hubLinkChanged();
               },
             });
           })();
