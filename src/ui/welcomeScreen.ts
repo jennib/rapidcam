@@ -2,6 +2,7 @@ import { getRecents, type RecentEntry } from "../io/fileio";
 import { getExamples, type ExampleEntry } from "../io/examples";
 import { renderThumbnailSvg } from "./entityThumbnail";
 import { getDraftMeta } from "../io/draftStore";
+import { createHubPill, relabelHubPill } from "./hubPill";
 import { registerModal } from "./modal";
 import { formatCanvasSize, type Unit } from "../core/units";
 import { onLocaleChange, t, tPlural } from "../i18n";
@@ -158,10 +159,18 @@ export function showWelcomeScreen(
   const langWrap = document.createElement("div");
   langWrap.className = "welcome-lang-wrap";
   langWrap.style.flex = "0 0 auto";
-  langWrap.style.marginLeft = "auto";
   const langMenu = new LanguageMenu(langWrap, backdrop);
 
-  header.append(logo, welcome, langWrap);
+  // The way out to rcamhub: the editor's own pill, in the same place the top bar
+  // puts it (just left of the language menu). Up here, not a card under Start —
+  // that column is already the tallest thing on a populated screen at the
+  // smallest window, and a third card made it scroll (welcome-gallery e2e).
+  const hubPill = createHubPill();
+  const actions = document.createElement("div");
+  actions.className = "welcome-header-actions";
+  actions.append(hubPill, langWrap);
+
+  header.append(logo, welcome, actions);
 
   const content = document.createElement("div");
   content.className = "welcome-content";
@@ -581,9 +590,6 @@ export function showWelcomeScreen(
   aiHint.rel = "noopener noreferrer";
   footer.appendChild(aiHint);
 
-  header.appendChild(logo);
-  header.appendChild(welcome);
-  header.appendChild(langWrap);
   container.appendChild(header);
   container.appendChild(content);
   container.appendChild(footer);
@@ -609,6 +615,7 @@ export function showWelcomeScreen(
     newDesc.textContent = t("welcome.newProjectDesc");
     openTitle.textContent = t("welcome.openFile");
     openDesc.textContent = t("welcome.openFileDesc");
+    relabelHubPill(hubPill);
 
     if (recentTitle) recentTitle.textContent = t("welcome.recent");
     for (const rt of recentTimeEls) {
