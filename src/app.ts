@@ -42,7 +42,13 @@ import { findFeatureForEntities, GENERATORS, noteFeatureTranslation } from "./ge
 import { onLocaleChange, t, tPlural } from "./i18n";
 import { SnapEngine, type SnapResult } from "./input/snapping";
 import { openFile } from "./io/fileio";
-import { consumeHubLink, hubOriginRef, rememberHubOrigin } from "./io/hubLink";
+import {
+  consumeHubLink,
+  hubOriginRef,
+  ownedHubDesign,
+  rememberHubOrigin,
+  rememberOwnedDesign,
+} from "./io/hubLink";
 import { ProjectManager } from "./io/projectManager";
 import { consumeSharedDesign } from "./io/shareLink";
 import { editBlockStatus, exitBlockEdit } from "./model/blockLibrary";
@@ -430,11 +436,27 @@ export class App {
               // Set only while the open document came from the hub, so a save
               // offers to record what it was built from.
               remixOf: hubOriginRef(),
-              onSaved: (title) => {
+              // Set only while the open document IS one of your hub designs, so a
+              // save offers to write a new version of it rather than a duplicate.
+              owned: ownedHubDesign(),
+              onSaved: ({ title, username, slug, published }) => {
                 if (title && isUntitled) {
                   this.project.currentFileName = title;
                   this.topBar?.refresh();
                 }
+                // What was just created is now the design this document is, so the
+                // next Save updates it instead of making a "-2".
+                rememberOwnedDesign({
+                  username,
+                  slug,
+                  title,
+                  status: published ? "published" : "draft",
+                  version: 1,
+                });
+              },
+              onUpdated: (design) => {
+                track("hub_design_updated", { version: design.version });
+                rememberOwnedDesign(design);
               },
             });
           })();
@@ -635,11 +657,13 @@ export class App {
     // share link is self-contained and cannot fail on the network.
     const fromHub = await consumeHubLink();
     if (fromHub) {
-      track("hub_design_opened");
+      track("hub_design_opened", { own: Boolean(fromHub.owned) });
       this.project.loadDocument(fromHub.file, fromHub.name);
       // After the load, which clears it: this is the one document that IS the
-      // hub's, and saving it back may offer to record that.
+      // hub's, and saving it back may offer to record that — or, when it is
+      // yours, to write a new version of it.
       rememberHubOrigin(fromHub.ref);
+      if (fromHub.owned) rememberOwnedDesign(fromHub.owned);
       return;
     }
 
