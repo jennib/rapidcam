@@ -180,6 +180,22 @@ describe("signed in", () => {
     expect(row.querySelector(".welcome-recent-thumb svg"), "server markup must not be injected").toBeNull();
   });
 
+  test("a thumbnail with no namespace is given one — a bare SVG image is otherwise broken", async () => {
+    const bare = '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="2"/></svg>';
+    const declared = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="2"/></svg>';
+    state.list = vi.fn(async () =>
+      listOf(design(1, { thumbnailSvg: bare }), design(2, { thumbnailSvg: declared })),
+    );
+    open();
+    await vi.waitFor(() => expect(document.querySelectorAll(".welcome-hub-panel img")).toHaveLength(2));
+    const [a, b] = [...document.querySelectorAll<HTMLImageElement>(".welcome-hub-panel img")].map((i) =>
+      decodeURIComponent(i.src.split(",")[1]),
+    );
+    expect(a).toContain('xmlns="http://www.w3.org/2000/svg"');
+    // And one that already declares it is left alone, not declared twice.
+    expect(b.match(/xmlns=/g)).toHaveLength(1);
+  });
+
   test("a design with no thumbnail still gets a placeholder", async () => {
     state.list = vi.fn(async () => listOf(design(1, { thumbnailSvg: null })));
     open();
@@ -192,6 +208,8 @@ describe("signed in", () => {
     await vi.waitFor(() => expect(q(".welcome-hub-all")).not.toBeNull());
     const a = q<HTMLAnchorElement>(".welcome-hub-all")!;
     expect(a.getAttribute("href")).toMatch(/\/u\/jenni$/);
+    expect(a.textContent).toBe("See all ↗"); // short: the heading row is narrow
+    expect(a.title).toContain("rcamhub");
     expect(a.target).toBe("_blank");
     expect(a.rel).toContain("noopener");
   });

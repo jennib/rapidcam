@@ -23,7 +23,9 @@ const EXAMPLE = JSON.parse(
   readFileSync(fileURLToPath(new URL("../examples/bolt-circle.rcam", import.meta.url)), "utf8"),
 );
 
-const THUMB = '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor"><circle cx="5" cy="5" r="3"/></svg>';
+// As the hub's renderer writes it: with the namespace, and in currentColor.
+const THUMB =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" fill="none" stroke="currentColor"><circle cx="5" cy="5" r="3"/></svg>';
 const designs = Array.from({ length: 5 }, (_, i) => ({
   slug: `design-${i + 1}`,
   title: `Hub Design ${i + 1}`,
@@ -119,7 +121,11 @@ async function measure(page: Page) {
       .map((el) => el.className.split(" ")[0]);
     const start = document.querySelector(".welcome-section--start") as HTMLElement;
     const stack = document.querySelector(".welcome-tab-stack")?.getBoundingClientRect();
+    const link = document.querySelector<HTMLElement>(".welcome-hub-all");
     return {
+      // The heading row: a link that wraps makes it two lines tall.
+      headerHeight: document.querySelector(".welcome-tabs")!.getBoundingClientRect().height,
+      linkHeight: link && link.offsetParent !== null ? link.getBoundingClientRect().height : null,
       top: card.top,
       bottom: card.bottom,
       h: innerHeight,
@@ -150,12 +156,26 @@ test("the rcamhub tab shares Recent's slot: nothing grows, on either tab, at the
 
   await page.getByRole("tab", { name: "rcamhub" }).click();
   await expect(page.locator(".welcome-hub-panel .welcome-recent-item")).toHaveCount(5);
+  // The thumbnails must actually DECODE: a broken <img> is still an <img>, and this
+  // layout spec cannot tell the difference by size alone (a screenshot is how a
+  // missing namespace was found).
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLImageElement>(".welcome-hub-panel .welcome-recent-thumb img")].map(
+          (i) => i.complete && i.naturalWidth > 0,
+        ),
+      ),
+    )
+    .toEqual([true, true, true, true, true]);
   const hub = await measure(page);
   expect(hub.bottom).toBeLessThanOrEqual(hub.h + 1);
   expect(hub.scrollers).toEqual(["welcome-example-grid"]);
   expect(hub.rowsCut, "a hub row is cut off").toBe(0);
 
   // Switching tabs must not move anything beside it.
+  expect(hub.headerHeight, "the heading row grew (a wrapped link?)").toBeCloseTo(recent.headerHeight, 0);
+  expect(hub.linkHeight, "'See all' wrapped onto a second line").toBeLessThan(20);
   expect(hub.startHeight).toBeCloseTo(recent.startHeight, 0);
   expect(hub.gridTop).toBeCloseTo(recent.gridTop, 0);
   expect(hub.stackHeight).toBeGreaterThan(0);

@@ -3956,6 +3956,8 @@ button.btn.btn-primary:hover:not(:disabled) {
 }
 .welcome-hub-all-slot {
   margin-left: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
   text-transform: none;
   letter-spacing: 0;
   font-weight: 500;

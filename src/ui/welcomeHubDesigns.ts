@@ -31,8 +31,18 @@ export function hubTabWanted(hasRecents: boolean): boolean {
  * script inside an <img> never runs.
  */
 const THUMB_INK = "#8a96a8";
+const SVG_NS = "http://www.w3.org/2000/svg";
+/**
+ * The hub's renderer writes the namespace, but a standalone SVG image is NOT
+ * rendered without one (it shows as a broken image), whereas inline SVG in a page
+ * needs none — so a thumbnail that was only ever inlined could lack it unnoticed.
+ */
+const withNamespace = (svg: string): string =>
+  /<svg[^>]*\sxmlns=/.test(svg) ? svg : svg.replace("<svg", `<svg xmlns="${SVG_NS}"`);
 const thumbUrl = (svg: string): string =>
-  `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replaceAll("currentColor", THUMB_INK))}`;
+  `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+    withNamespace(svg).replaceAll("currentColor", THUMB_INK),
+  )}`;
 
 type State =
   | { kind: "idle" }
@@ -215,7 +225,11 @@ function createPanel(deps: PanelDeps): Panel {
       all.href = `${hubOrigin()}/u/${encodeURIComponent(username)}`;
       all.target = "_blank";
       all.rel = "noopener";
+      // Short: the heading row is a 240px column that also holds both tabs, and
+      // "See all on rcamhub ↗" wrapped onto a second line there. The full sentence
+      // is the tooltip.
       all.textContent = `${t("welcome.hubSeeAll")} ↗`;
+      all.title = t("welcome.hubSeeAllTitle");
       deps.setHeaderLink(all);
     }
   }
