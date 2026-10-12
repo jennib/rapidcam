@@ -170,13 +170,28 @@ export function loadTokens(): HubTokens | null {
   }
 }
 
+/**
+ * Fired on `window` when the app becomes signed in to rcamhub or signed out of it.
+ *
+ * Not on a token REFRESH (the tokens rotate about hourly and nothing about who is
+ * signed in has changed), which is why saveTokens compares before it writes. What
+ * listens: the hub pill, which shows who you are, and the start screen's rcamhub
+ * tab. Both would otherwise keep showing the state from when they were drawn.
+ */
+export const HUB_AUTH_CHANGED = "rcam:hub-auth-changed";
+
 function saveTokens(t: HubTokens | null): void {
+  let wasSignedIn = false;
   try {
+    wasSignedIn = localStorage.getItem(StorageKeys.hubAuth) !== null;
     if (t) localStorage.setItem(StorageKeys.hubAuth, JSON.stringify(t));
     else localStorage.removeItem(StorageKeys.hubAuth);
   } catch {
     // Storage refused (private mode, quota): the session lasts as long as the
     // page, which is still a working sign-in.
+  }
+  if (wasSignedIn !== Boolean(t) && typeof window !== "undefined") {
+    window.dispatchEvent(new Event(HUB_AUTH_CHANGED));
   }
 }
 

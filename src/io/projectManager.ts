@@ -63,7 +63,8 @@ import {
 import type { ExampleEntry } from "./examples";
 import type { RcamFile, RecentEntry } from "./fileio";
 import { applyFile, openFile, parseRcam, pushRecent, saveFile, serializeDoc } from "./fileio";
-import { forgetHubOrigin } from "./hubLink";
+import { forgetHubOrigin, rememberHubOrigin, rememberOwnedDesign } from "./hubLink";
+import { openMyDesign, type MyDesignSummary } from "./rcamhub";
 import { centerOn, fitPicture, placementTarget } from "./placement";
 import { loadRecentPayload } from "./recentsStore";
 import { buildDesignLink } from "./shareLink";
@@ -866,6 +867,34 @@ export class ProjectManager {
     track("example_opened", { name: entry.name });
     // No file handle: a later Save prompts for a new file, leaving the bundled example intact.
     this.loadDocument(entry.file, entry.name);
+  }
+
+  /**
+   * Open one of the signed-in user's rcamhub designs from the start screen.
+   *
+   * Fetched BEFORE asking to discard anything: a design that cannot be opened
+   * (gone, offline, signed out) should not cost a confirmation, and nothing is
+   * replaced until it is in hand. Resolves true once it has opened — the start
+   * screen stays up until then, because at launch nothing is behind it.
+   *
+   * The document is linked to the design (and remembered as where it came from),
+   * exactly as opening it from its hub page does, so Save to rcamhub offers the
+   * next version rather than a copy.
+   */
+  async openHubDesign(design: MyDesignSummary): Promise<boolean> {
+    const opened = await openMyDesign(design.slug);
+    if (!opened.ok) {
+      showError(opened.message);
+      return false;
+    }
+    if (!(await this.confirmDiscard(t("dialog.discardActionOpenHubDesign", { name: design.title }))))
+      return false;
+    track("hub_designs_opened");
+    this.loadDocument(opened.file, opened.file.name || opened.design.title);
+    // After the load, which clears both (see forgetHubOrigin).
+    rememberHubOrigin({ username: opened.design.username, slug: opened.design.slug });
+    rememberOwnedDesign(opened.design);
+    return true;
   }
 
   /** Shared load path for open-file, open-recent, and draft-restore. */

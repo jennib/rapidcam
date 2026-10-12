@@ -10,6 +10,7 @@ import {
 } from "../io/rcamhub";
 import type { RcamFile } from "../io/fileio";
 import { hubSignInAvailableHere } from "../io/hubAuth";
+import { signInFailureMessage } from "./hubSignInMessages";
 import { t } from "../i18n";
 
 /**
@@ -200,23 +201,7 @@ function showSignedOut(
         return;
       }
       signIn.disabled = false;
-
-      if (result.reason === "blocked") {
-        // No fallback link on purpose: signing in on the hub's own tab would
-        // sign them in THERE and give this app no token. The popup is the only
-        // route, so say how to let it through.
-        note.textContent = t("hub.popupsBlocked");
-        return;
-      }
-
-      note.textContent =
-        result.reason === "cancelled"
-          ? t("hub.signInCancelled")
-          : result.reason === "denied"
-            ? t("hub.signInDenied")
-            : result.reason === "error"
-              ? result.message
-              : t("hub.signInTimeout");
+      note.textContent = signInFailureMessage(result);
     })();
   });
 

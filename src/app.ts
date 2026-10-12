@@ -689,7 +689,10 @@ export class App {
       (entry) => this.project.fileOpenRecent(entry),
       () => this.project.restoreDraft(),
       (entry) => this.project.loadExample(entry),
-      { dismissable },
+      {
+        dismissable,
+        onOpenHubDesign: (design) => this.project.openHubDesign(design),
+      },
     );
   }
 

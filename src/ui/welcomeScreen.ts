@@ -7,6 +7,9 @@ import { registerModal } from "./modal";
 import { formatCanvasSize, type Unit } from "../core/units";
 import { onLocaleChange, t, tPlural } from "../i18n";
 import { LanguageMenu } from "./languageMenu";
+import { makeFocusable } from "./focusableCard";
+import { hubTabWanted, mountRecentAndHub, type RecentAndHub } from "./welcomeHubDesigns";
+import type { MyDesignSummary } from "../io/rcamhub";
 import type { MachineKind } from "../model/document";
 
 /**
@@ -56,23 +59,6 @@ function getExampleKindBadgeText(kind: MachineKind, defaultLabel: string): strin
   }
 }
 
-/**
- * Make a click-only card reachable from the keyboard: role=button plus
- * Enter/Space activation, so a keyboard user can start or open a project from
- * the welcome screen. The cards stay <div>s because a <button> cannot hold the
- * block-level icon/details markup.
- */
-function makeFocusable(card: HTMLElement): void {
-  card.setAttribute("role", "button");
-  card.tabIndex = 0;
-  card.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      card.click();
-    }
-  });
-}
-
 /** Closes the splash on screen, if any — set while one is showing. */
 let closeCurrent: (() => void) | null = null;
 
@@ -92,7 +78,15 @@ export function showWelcomeScreen(
   onOpenRecent: (entry: RecentEntry) => void,
   onRestoreDraft: () => void,
   onOpenExample: (entry: ExampleEntry) => void,
-  opts: { dismissable?: boolean } = {},
+  opts: {
+    dismissable?: boolean;
+    /**
+     * Open one of the signed-in user's rcamhub designs; resolves true once it has.
+     * Without it the start screen has no rcamhub tab at all (every caller that
+     * predates it, and every test that does not care).
+     */
+    onOpenHubDesign?: (design: MyDesignSummary) => Promise<boolean>;
+  } = {},
 ): void {
   // Dedup: never stack two splashes (e.g. re-opened from the File menu).
   document.querySelector(".welcome-backdrop")?.remove();
@@ -125,8 +119,10 @@ export function showWelcomeScreen(
   // registration is disposed however the splash goes away.
   let unregister: () => void = () => {};
   let unsubLocale: () => void = () => {};
+  let hubTabs: RecentAndHub | null = null;
   const closeSplash = (): void => {
     unsubLocale();
+    hubTabs?.dispose();
     langMenu.dispose();
     unregister();
     backdrop.remove();
@@ -273,12 +269,20 @@ export function showWelcomeScreen(
 
   // Recent — only shown when there are some. At most five (fileio's
   // MAX_RECENTS), so it never needs a scroll box of its own.
+  //
+  // With the rcamhub tab (see ui/welcomeHubDesigns.ts) the heading becomes the tab
+  // strip and both lists share this slot, so it is mounted below, once the Recent
+  // list exists.
   let recentTitle: HTMLElement | null = null;
   const recentTimeEls: { el: HTMLElement; timestamp: number }[] = [];
+  const withHubTab = Boolean(opts.onOpenHubDesign) && hubTabWanted(recents.length > 0);
+  let recentsList: HTMLElement | null = null;
   if (recents.length > 0) {
-    recentTitle = document.createElement("div");
-    recentTitle.className = "welcome-section-title";
-    leftCol.appendChild(recentTitle);
+    if (!withHubTab) {
+      recentTitle = document.createElement("div");
+      recentTitle.className = "welcome-section-title";
+      leftCol.appendChild(recentTitle);
+    }
 
     const recentsContainer = document.createElement("div");
     recentsContainer.className = "welcome-recents";
@@ -335,7 +339,23 @@ export function showWelcomeScreen(
       makeFocusable(item);
       recentsContainer.appendChild(item);
     }
-    leftCol.appendChild(recentsContainer);
+    if (!withHubTab) leftCol.appendChild(recentsContainer);
+    recentsList = recentsContainer;
+  }
+  if (withHubTab) {
+    hubTabs = mountRecentAndHub({
+      leftCol,
+      recentsEl: recentsList,
+      // The start screen stays up until the design has actually opened: at launch
+      // nothing is behind it, so closing first and failing would strand an empty
+      // editor.
+      open: async (design) => {
+        const opened = await opts.onOpenHubDesign?.(design);
+        if (opened) closeSplash();
+        return Boolean(opened);
+      },
+      formatTime: formatRelativeTime,
+    });
   }
 
   // Examples — always offered, so a first-time user has a one-click way into a
@@ -618,6 +638,7 @@ export function showWelcomeScreen(
     relabelHubPill(hubPill);
 
     if (recentTitle) recentTitle.textContent = t("welcome.recent");
+    hubTabs?.relabel();
     for (const rt of recentTimeEls) {
       rt.el.textContent = formatRelativeTime(rt.timestamp);
     }
@@ -655,4 +676,7 @@ export function showWelcomeScreen(
 
   document.body.appendChild(backdrop);
   backdrop.showModal();
+  // Now there is layout to measure: hold the Recent | rcamhub area at the Recent
+  // list's height so switching tabs never moves the examples beside it.
+  hubTabs?.lockHeight();
 }

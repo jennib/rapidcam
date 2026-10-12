@@ -304,6 +304,20 @@ select.unit:focus {
   color: var(--text-dim);
   font-weight: 500;
 }
+/* Who you are signed in as. Shown only once signed in (the `hidden` attribute
+   hides it, so this rule sets no `display`), and capped so a long handle cannot
+   push the pill off the top bar. */
+.hub-link-user {
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-dim);
+  font-weight: 500;
+}
+.hub-link-user::before {
+  content: "·";
+  margin-right: 5px;
+}
 .hub-link-arrow {
   font-size: 10px;
   line-height: 1;
@@ -3856,6 +3870,122 @@ button.btn.btn-primary:hover:not(:disabled) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* ---- Recent | rcamhub: one slot, two lists (ui/welcomeHubDesigns.ts) ----
+   The tab strip is the section heading, so it keeps the heading's height: the
+   Start column is already as tall as a populated start screen can be at the
+   smallest window, and a taller heading would be the pixel that makes it scroll. */
+.welcome-tabs {
+  display: flex;
+  gap: 16px;
+  padding-bottom: 0;
+}
+.welcome-tab {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: var(--text-dim);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 0 0 6px;
+  margin-bottom: -1px;
+  cursor: pointer;
+}
+.welcome-tab:hover {
+  color: var(--text);
+}
+.welcome-tab--active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.welcome-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* The two lists must behave the same under a tight window. Recent's rows give up
+   a pixel or two each to fit (it is a flex item of the Start column), so the area
+   they share is a flex column too, all the way down, or the rcamhub list would be
+   the one that does not shrink and the column would be taller on its tab. */
+.welcome-tab-stack,
+.welcome-hub-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.welcome-tab-stack > * {
+  min-height: 0;
+}
+
+/* `hidden` loses to a class that sets `display`, so say it. */
+.welcome-recents[hidden],
+.welcome-hub-panel[hidden],
+.welcome-hub-note[hidden],
+.welcome-tab-stack[hidden] {
+  display: none;
+}
+
+.welcome-hub-note {
+  margin: 6px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+.welcome-hub-signin.is-disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.welcome-recent-item.is-opening {
+  opacity: 0.6;
+  cursor: progress;
+}
+.welcome-recent-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+/* The heading row: "RECENT | RCAMHUB" on the left, "See all on rcamhub ↗" on the right. */
+.welcome-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+.welcome-hub-all-slot {
+  margin-left: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+.welcome-hub-all-slot[hidden] {
+  display: none;
+}
+.welcome-hub-all {
+  font-size: 11px;
+  color: var(--accent);
+  text-decoration: none;
+}
+.welcome-hub-all:hover {
+  text-decoration: underline;
+}
+.welcome-hub-retry {
+  margin: 0 8px;
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.welcome-hub-retry:hover {
+  border-color: var(--accent);
 }
 
 .welcome-example-grid {
