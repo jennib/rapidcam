@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { showConsentBannerIfNeeded } from "../src/analytics";
 import { StorageKeys } from "../src/core/storageKeys";
 import {
@@ -26,6 +26,7 @@ import { DesignTreePanel } from "../src/ui/designTree";
 import { showFeedbackDialog } from "../src/ui/feedbackDialog";
 import { FileMenu } from "../src/ui/fileMenu";
 import { openFlipDialog } from "../src/ui/flipDialog";
+import { FLAG_ICONS } from "../src/ui/flagIcons";
 import { LanguageMenu } from "../src/ui/languageMenu";
 import { LayersBar } from "../src/ui/layersBar";
 import { getMachineKindLabel, getToolTypeLabel } from "../src/ui/modelLabels";
@@ -274,7 +275,7 @@ describe("LanguageMenu UI component", () => {
     const menu = new LanguageMenu(host);
     const btn = host.querySelector("button.language-menu-btn");
     expect(btn).not.toBeNull();
-    expect(btn?.textContent).toContain("EN");
+    expect(btn?.textContent).toContain("English");
     expect(btn?.innerHTML).toContain("svg");
 
     menu.close();
@@ -308,7 +309,7 @@ describe("LanguageMenu UI component", () => {
 
     new LanguageMenu(host);
     const btn = host.querySelector("button.language-menu-btn") as HTMLButtonElement;
-    expect(btn.textContent).toContain("EN");
+    expect(btn.textContent).toContain("English");
 
     // Open and pick Spanish (index 2: 0=Auto, 1=en, 2=es, 3=fr, 4=zh-CN)
     btn.click();
@@ -317,7 +318,54 @@ describe("LanguageMenu UI component", () => {
     (items[2] as HTMLElement).click();
 
     expect(getLocaleSetting()).toBe("es");
-    expect(btn.textContent).toContain("ES");
+    expect(btn.textContent).toContain("Español");
+  });
+
+  describe("under Auto", () => {
+    function mountAuto(systemLanguages: string[]) {
+      vi.spyOn(navigator, "languages", "get").mockReturnValue(systemLanguages);
+      setLocaleSetting("auto");
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      new LanguageMenu(host);
+      return host.querySelector("button.language-menu-btn") as HTMLButtonElement;
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    /** An icon as the DOM re-serialises it, so a source string and a rendered one compare. */
+    const rendered = (svg: string): string => {
+      const d = document.createElement("div");
+      d.innerHTML = svg;
+      return d.innerHTML;
+    };
+
+    it("shows the detected language's name, not the word Auto", () => {
+      const btn = mountAuto(["fr-FR"]);
+      expect(btn.querySelector(".lang-name")?.textContent).toBe("Français");
+      expect(btn.textContent).not.toContain("Auto");
+    });
+
+    it("keeps the globe in place of a flag, and the tooltip says it is following the system", () => {
+      const btn = mountAuto(["es-MX"]);
+      expect(btn.querySelector(".lang-flag-wrap")?.innerHTML).toBe(rendered(FLAG_ICONS.globe));
+      expect(btn.title).toContain("Español"); // "… (Auto: Español)" — what it detected
+    });
+
+    it("shows English when the system language is not one we ship", () => {
+      const btn = mountAuto(["de-DE"]);
+      expect(btn.querySelector(".lang-name")?.textContent).toBe("English");
+    });
+
+    it("an explicit choice still shows its own flag, not the globe", () => {
+      const btn = mountAuto(["fr-FR"]);
+      setLocaleSetting("zh-CN");
+      expect(btn.querySelector(".lang-name")?.textContent).toBe("简体中文");
+      expect(btn.querySelector(".lang-flag-wrap")?.innerHTML).toBe(rendered(FLAG_ICONS["zh-CN"]));
+      expect(btn.title).not.toContain("Auto");
+    });
   });
 });
 

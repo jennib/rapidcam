@@ -1,8 +1,9 @@
 /**
  * Language menu button and dropdown for the top bar.
  *
- * Displays active flag/locale and allows switching between Auto (System),
- * English, Spanish, French, and Chinese.
+ * Displays the active language's name (the detected one under Auto, with a globe
+ * in place of a flag) and allows switching between Auto (System), English,
+ * Spanish, French, and Chinese.
  */
 
 import {
@@ -65,11 +66,17 @@ export class LanguageMenu {
     const resolved = getResolvedLocale();
     const info = getLocaleInfo(resolved);
 
+    // The name is always the language the UI is in, in its own words — for Auto,
+    // the one it detected — not the word "Auto", which said nothing about what
+    // you'd get. The globe (instead of a flag) is what says it is following the
+    // system, and the tooltip spells it out.
     const flagSvg = setting === "auto" ? FLAG_ICONS.globe : FLAG_ICONS[resolved];
-    const prefix = setting === "auto" ? "Auto" : info.shortLabel;
 
-    this.btn.innerHTML = `<span class="lang-flag-wrap">${flagSvg}</span><span class="lang-code">${prefix}</span><span class="lang-caret" aria-hidden="true">▾</span>`;
-    this.btn.title = t("topbar.languageTooltip");
+    this.btn.innerHTML = `<span class="lang-flag-wrap">${flagSvg}</span><span class="lang-name">${info.nativeName}</span><span class="lang-caret" aria-hidden="true">▾</span>`;
+    this.btn.title =
+      setting === "auto"
+        ? `${t("topbar.languageTooltip")}\n${t("topbar.autoLanguage", { detected: info.nativeName })}`
+        : t("topbar.languageTooltip");
     this.btn.setAttribute("aria-label", t("topbar.language"));
   }
 

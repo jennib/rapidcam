@@ -207,7 +207,6 @@ export function getLocaleInfo(locale: SupportedLocale): LocaleInfo {
   return (
     SUPPORTED_LOCALES.find((l) => l.id === locale) ?? {
       id: "en",
-      shortLabel: "EN",
       name: "English",
       nativeName: "English",
     }
