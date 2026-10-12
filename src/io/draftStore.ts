@@ -29,6 +29,7 @@
 import { StorageKeys } from "../core/storageKeys";
 import { trySetItem, stripEmbeddedFonts, type RcamFile } from "./fileio";
 import { openDb, idbPut, idbGet, idbDelete, STORE_DRAFTS as STORE } from "./idb";
+import { hubOrigin, readOwnedDesign, type OwnedHubDesign } from "./rcamhub";
 
 /** Single-draft store: one row, always under this key. */
 const DRAFT_KEY = "current";
@@ -42,9 +43,30 @@ export interface DraftMeta {
   savedAt: number;
 }
 
+/**
+ * Which rcamhub design of the user's the draft's document IS, stamped with the hub
+ * it was written against. Kept in the record WITH the document, in the same write,
+ * so the two can never disagree about which design this is.
+ */
+type StoredHubLink = OwnedHubDesign & { hub: string };
+
 /** The full persisted draft: metadata plus the structured `.rcam` document. */
 interface DraftRecord extends DraftMeta {
   data: RcamFile;
+  hubLink?: StoredHubLink | null;
+}
+
+/**
+ * A stored link, or null. Null for anything short of a whole link, and for one
+ * written against a DIFFERENT hub: the same browser origin can run a build pointed
+ * at a local hub on one day and the real one on another, and a link to a design on
+ * the first names nothing on the second. A draft from before links existed has no
+ * field at all, which reads as null too.
+ */
+function readStoredLink(raw: unknown): OwnedHubDesign | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  if ((raw as { hub?: unknown }).hub !== hubOrigin()) return null;
+  return readOwnedDesign(raw);
 }
 
 function writePointer(meta: DraftMeta): void {
@@ -86,12 +108,23 @@ export function getDraftMeta(): DraftMeta | null {
  * ~5 MB quota — a lossy-but-non-fatal degradation, exactly the pre-existing
  * behaviour.
  */
-export async function saveDraft(name: string, data: RcamFile): Promise<void> {
+export async function saveDraft(
+  name: string,
+  data: RcamFile,
+  /**
+   * The rcamhub design this document is, or null. REQUIRED, not optional: every
+   * write says, and a write that says nothing means "none". An optional parameter
+   * would let one caller forget it and quietly leave the previous write's link
+   * standing over a document it has nothing to do with.
+   */
+  hubLink: OwnedHubDesign | null,
+): Promise<void> {
   const meta: DraftMeta = { name, savedAt: Date.now() };
+  const stored: StoredHubLink | null = hubLink ? { ...hubLink, hub: hubOrigin() } : null;
   const db = await openDb();
   if (db) {
     try {
-      await idbPut(db, STORE, DRAFT_KEY, { ...meta, data } satisfies DraftRecord);
+      await idbPut(db, STORE, DRAFT_KEY, { ...meta, data, hubLink: stored } satisfies DraftRecord);
       writePointer(meta);
       return;
     } catch {
@@ -102,20 +135,29 @@ export async function saveDraft(name: string, data: RcamFile): Promise<void> {
   }
   // No IndexedDB: stash a font/image-stripped draft in the pointer (old
   // behaviour). May still fail for a large geometry-only draft, and non-fatal.
-  trySetItem(POINTER_KEY, JSON.stringify({ ...meta, data: stripEmbeddedFonts(data) }));
+  trySetItem(
+    POINTER_KEY,
+    JSON.stringify({ ...meta, data: stripEmbeddedFonts(data), hubLink: stored }),
+  );
+}
+
+export interface LoadedDraft {
+  data: RcamFile;
+  /** The rcamhub design the document was linked to when the draft was written, or null. */
+  hubLink: OwnedHubDesign | null;
 }
 
 /**
- * The full draft document, or null when there's nothing to restore. Reads
- * IndexedDB first, then falls back to a legacy inline-`data` pointer so a draft
- * left open across the upgrade isn't lost.
+ * The full draft — document and the link that was written with it — or null when
+ * there's nothing to restore. Reads IndexedDB first, then falls back to a legacy
+ * inline-`data` pointer so a draft left open across the upgrade isn't lost.
  */
-export async function loadDraftData(): Promise<RcamFile | null> {
+export async function loadDraft(): Promise<LoadedDraft | null> {
   const db = await openDb();
   if (db) {
     try {
       const rec = await idbGet<DraftRecord>(db, STORE, DRAFT_KEY);
-      if (rec?.data) return rec.data;
+      if (rec?.data) return { data: rec.data, hubLink: readStoredLink(rec.hubLink) };
     } catch {
       /* fall through to the legacy pointer */
     } finally {
@@ -126,12 +168,19 @@ export async function loadDraftData(): Promise<RcamFile | null> {
     const raw = localStorage.getItem(POINTER_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed?.data && typeof parsed.data === "object") return parsed.data as RcamFile;
+      if (parsed?.data && typeof parsed.data === "object") {
+        return { data: parsed.data as RcamFile, hubLink: readStoredLink(parsed.hubLink) };
+      }
     }
   } catch {
     /* no legacy payload */
   }
   return null;
+}
+
+/** Just the document, for callers that have no use for the link. */
+export async function loadDraftData(): Promise<RcamFile | null> {
+  return (await loadDraft())?.data ?? null;
 }
 
 /**

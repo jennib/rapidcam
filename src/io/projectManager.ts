@@ -50,7 +50,7 @@ import { openNewProjectDialog } from "../ui/newProjectDialog";
 import { openSTLImportDialog } from "../ui/stlImportDialog";
 import { toast } from "../ui/toast";
 import { closeWelcomeScreen } from "../ui/welcomeScreen";
-import { clearDraft as dropDraft, getDraftMeta, loadDraftData, saveDraft } from "./draftStore";
+import { clearDraft as dropDraft, getDraftMeta, loadDraft, saveDraft } from "./draftStore";
 import { exportDxf } from "./dxfExport";
 import { importDxf } from "./dxfImport";
 import {
@@ -63,7 +63,7 @@ import {
 import type { ExampleEntry } from "./examples";
 import type { RcamFile, RecentEntry } from "./fileio";
 import { applyFile, openFile, parseRcam, pushRecent, saveFile, serializeDoc } from "./fileio";
-import { forgetHubOrigin, rememberHubOrigin, rememberOwnedDesign } from "./hubLink";
+import { forgetHubOrigin, ownedHubDesign, rememberHubOrigin, rememberOwnedDesign } from "./hubLink";
 import { openMyDesign, type MyDesignSummary } from "./rcamhub";
 import { centerOn, fitPicture, placementTarget } from "./placement";
 import { loadRecentPayload } from "./recentsStore";
@@ -1161,7 +1161,7 @@ export class ProjectManager {
         // typing, is worse than falling back to the draft. The renewal happens
         // on the next real Save, which HAS the user gesture it needs.
         const data = await this.writeToHandle(this.currentFileHandle, false);
-        await saveDraft(this.currentFileName, data);
+        await saveDraft(this.currentFileName, data, ownedHubDesign());
         this.autosaveToFileFailed = false;
         return;
       } catch (e) {
@@ -1178,7 +1178,21 @@ export class ProjectManager {
     }
 
     const data = serializeDoc(this.doc, this.currentFileName);
-    await saveDraft(this.currentFileName, data);
+    await saveDraft(this.currentFileName, data, ownedHubDesign());
+  }
+
+  /**
+   * The document's link to its rcamhub design changed while the document did not (a
+   * Save to rcamhub just created or updated it). A draft that is already on disk
+   * carries the OLD link — none, or the previous version — so it is rewritten now
+   * rather than at the next edit, which may never come before a reload.
+   *
+   * Only when there IS a draft or unsaved work: a clean document with no draft has
+   * nothing that needs restoring, and writing one would make "Restore Unsaved Draft"
+   * appear for something that is saved.
+   */
+  hubLinkChanged(): void {
+    if (this.isDirty || getDraftMeta()) this.scheduleAutosave();
   }
 
   /**
@@ -1549,10 +1563,18 @@ export class ProjectManager {
   }
 
   async restoreDraft(): Promise<void> {
-    const data = await loadDraftData();
-    if (!data) return;
+    const draft = await loadDraft();
+    if (!draft) return;
+    const { data } = draft;
     try {
       this.isDocumentLoading = true;
+      // This path does not go through loadDocument(), which is where every other
+      // load forgets the hub link — so it forgets here. It matters: the draft may
+      // have been written by ANOTHER tab, and the link in memory belongs to
+      // whatever this tab had open. Kept, it would offer to save that other
+      // document over this tab's design. The draft's own link (below) is the only
+      // one that can be right for what is being restored.
+      forgetHubOrigin();
       this.history = new History<DocSnapshot>();
       this.cb.onCloseEditors();
       applyFile(this.doc, data);
@@ -1565,6 +1587,12 @@ export class ProjectManager {
       this.warnMissingFonts();
       this.warnMissingImages();
       this.warnUnreadableContent(data);
+      // Re-link it, as opening it from rcamhub does (both, so Save offers the next
+      // version of this design). After the load, which cleared them.
+      if (draft.hubLink) {
+        rememberHubOrigin({ username: draft.hubLink.username, slug: draft.hubLink.slug });
+        rememberOwnedDesign(draft.hubLink);
+      }
     } catch (e) {
       console.error("Failed to restore draft:", e);
       this.isDocumentLoading = false;

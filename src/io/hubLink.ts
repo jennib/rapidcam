@@ -50,11 +50,17 @@ export function hubOriginRef(): string | null {
  * The open document IS one of the signed-in author's own hub designs, so Save to
  * rcamhub can write a new version of it instead of making a duplicate.
  *
- * Module state, not persisted, and cleared by the same {@link forgetHubOrigin}
- * as the remix origin — deliberately NOT remembered across a reload or kept with
- * the autosave draft. The failure to avoid is a stale link: a reload that forgets
- * it makes the next Save a duplicate (harmless, and visible), while a link that
- * outlives its document makes the next Save write over the wrong design.
+ * Module state, cleared by the same {@link forgetHubOrigin} as the remix origin.
+ * The failure to avoid is a STALE link: a link that outlives its document, or is
+ * paired with a different one, makes the next Save write over the wrong design.
+ *
+ * It does survive a reload, but only the one way that cannot pair it with the wrong
+ * document: it is written INTO the autosave draft's record, in the same write as
+ * the document (io/draftStore.ts), and restored from that record by restoreDraft()
+ * — never from a free-standing key a different tab, build or account could have
+ * left behind. What is read back is strictly checked and stamped with the hub it
+ * was written against; anything less is no link, and no link means the next Save
+ * is a new design (a visible duplicate) instead of an overwrite.
  */
 let owned: OwnedHubDesign | null = null;
 

@@ -240,6 +240,36 @@ export interface OwnedHubDesign {
   version: number;
 }
 
+const OWNED_STATUSES = ["draft", "unlisted", "published"];
+
+/**
+ * An {@link OwnedHubDesign} from something that was STORED — read back, so not
+ * trusted: only a whole, well-formed link comes out, and anything else is null.
+ *
+ * "Null" is the safe answer everywhere it is used: with no link the next Save is a
+ * new design (a visible, harmless duplicate), where a wrong link could write over a
+ * design the open document has nothing to do with. So it is strict. The username
+ * and slug must be exactly what the hub allows (the same check as a `#hub=` link,
+ * and unchanged by it — a stored `Jenni` is not the `jenni` it would normalise to),
+ * the version a whole number from 1; the title and status, which only describe, are
+ * given safe values rather than failing the lot.
+ */
+export function readOwnedDesign(raw: unknown): OwnedHubDesign | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.username !== "string" || typeof r.slug !== "string") return null;
+  const ref = parseHubRef(`${r.username}/${r.slug}`);
+  if (!ref || ref.username !== r.username || ref.slug !== r.slug) return null;
+  if (typeof r.version !== "number" || !Number.isInteger(r.version) || r.version < 1) return null;
+  return {
+    username: ref.username,
+    slug: ref.slug,
+    title: typeof r.title === "string" && r.title.trim() ? r.title.slice(0, 200) : ref.slug,
+    status: typeof r.status === "string" && OWNED_STATUSES.includes(r.status) ? r.status : "draft",
+    version: r.version,
+  };
+}
+
 export interface MyDesignSummary {
   slug: string;
   title: string;

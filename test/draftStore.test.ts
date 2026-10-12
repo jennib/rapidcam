@@ -58,7 +58,7 @@ describe("draftStore (localStorage fallback)", () => {
   test("saveDraft writes a metadata pointer that getDraftMeta reads back", async () => {
     const { saveDraft, getDraftMeta } = await import("../src/io/draftStore");
     const before = Date.now();
-    await saveDraft("widget", sampleFile());
+    await saveDraft("widget", sampleFile(), null);
     const meta = getDraftMeta();
     expect(meta?.name).toBe("widget");
     expect(meta?.savedAt).toBeGreaterThanOrEqual(before);
@@ -66,7 +66,7 @@ describe("draftStore (localStorage fallback)", () => {
 
   test("the fallback write strips embedded fonts and images to fit the quota", async () => {
     const { saveDraft } = await import("../src/io/draftStore");
-    await saveDraft("widget", sampleFile());
+    await saveDraft("widget", sampleFile(), null);
     const raw = localStorage.getItem(POINTER_KEY);
     expect(raw).toBeTruthy();
     const stored = JSON.parse(raw as string);
@@ -78,7 +78,7 @@ describe("draftStore (localStorage fallback)", () => {
 
   test("loadDraftData round-trips the stored document", async () => {
     const { saveDraft, loadDraftData } = await import("../src/io/draftStore");
-    await saveDraft("widget", sampleFile());
+    await saveDraft("widget", sampleFile(), null);
     const data = await loadDraftData();
     expect(data?.name).toBe("widget");
     expect(data?.canvas.width).toBe(100);
@@ -97,7 +97,7 @@ describe("draftStore (localStorage fallback)", () => {
 
   test("clearDraft removes the draft", async () => {
     const { saveDraft, clearDraft, getDraftMeta } = await import("../src/io/draftStore");
-    await saveDraft("widget", sampleFile());
+    await saveDraft("widget", sampleFile(), null);
     clearDraft();
     expect(getDraftMeta()).toBeNull();
     expect(localStorage.getItem(POINTER_KEY)).toBeNull();
@@ -125,7 +125,7 @@ describe("draftStore (IndexedDB happy path)", () => {
 
   test("an image-bearing draft restores with its pixels intact", async () => {
     const { saveDraft, loadDraftData } = await import("../src/io/draftStore");
-    await saveDraft("widget", sampleFile());
+    await saveDraft("widget", sampleFile(), null);
 
     const data = await loadDraftData();
     // The whole point of the IndexedDB upgrade. On the localStorage fallback
@@ -143,14 +143,14 @@ describe("draftStore (IndexedDB happy path)", () => {
     const pixels = "x".repeat(6 * 1024 * 1024);
     const file = { ...sampleFile(), images: [{ id: "big", data: pixels }] } as RcamFile;
 
-    await saveDraft("huge", file);
+    await saveDraft("huge", file, null);
     const data = await loadDraftData();
     expect((data?.images as { data: string }[])?.[0].data).toHaveLength(pixels.length);
   });
 
   test("the payload goes to IndexedDB, and only a small pointer to localStorage", async () => {
     const { saveDraft, getDraftMeta } = await import("../src/io/draftStore");
-    await saveDraft("widget", sampleFile());
+    await saveDraft("widget", sampleFile(), null);
 
     // The welcome screen reads this synchronously at first paint, so it must
     // still be written on the IndexedDB path.
@@ -162,7 +162,7 @@ describe("draftStore (IndexedDB happy path)", () => {
 
   test("IndexedDB wins over a stale legacy pointer", async () => {
     const { saveDraft, loadDraftData } = await import("../src/io/draftStore");
-    await saveDraft("current", { ...sampleFile(), name: "from-idb" } as RcamFile);
+    await saveDraft("current", { ...sampleFile(), name: "from-idb" } as RcamFile, null);
     // A pre-upgrade draft left behind in localStorage must not shadow it.
     localStorage.setItem(
       POINTER_KEY,
@@ -177,7 +177,7 @@ describe("draftStore (IndexedDB happy path)", () => {
 
   test("clearDraft drops the IndexedDB payload, not just the pointer", async () => {
     const { saveDraft, clearDraft, loadDraftData } = await import("../src/io/draftStore");
-    await saveDraft("widget", sampleFile());
+    await saveDraft("widget", sampleFile(), null);
     clearDraft();
 
     // The pointer clears synchronously; the IndexedDB delete is best-effort in
