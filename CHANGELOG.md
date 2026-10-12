@@ -21,6 +21,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   to save yours as a new design. A design you create from RapidCAM is linked the same way, so the
   next Save updates it rather than making a "-2". Title, category, licence and tags are still
   edited on rcamhub.
+- **The start screen can list your rcamhub designs.** Once you have been here before, or are
+  signed in, the Recent list gains an *rcamhub* tab beside it: your five newest designs, drafts
+  included, with their status and when they last changed, and a link to the rest. Opening one
+  gets it ready to save a new version back. Signed out, the tab is a single "Sign in to see your
+  designs" row, offered only where signing in can work; a first-time visitor sees nothing new.
+  The rcamhub link at the top also shows who you are signed in as.
 
 ### Fixed
 

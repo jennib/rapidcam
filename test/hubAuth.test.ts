@@ -287,6 +287,54 @@ describe("refresh and hubFetch", () => {
   });
 });
 
+describe("announcing a sign-in or sign-out", () => {
+  /**
+   * The hub pill and the start screen's rcamhub tab redraw on this. It must fire
+   * when who-is-signed-in CHANGES and not when the tokens merely rotate (about
+   * hourly, invisibly): a redraw per refresh would re-ask the hub who you are and
+   * re-fetch your designs for nothing.
+   */
+  let heard: number;
+  let stop = () => {};
+  const listen = () => {
+    heard = 0;
+    const onChange = () => heard++;
+    window.addEventListener(auth.HUB_AUTH_CHANGED, onChange);
+    stop = () => window.removeEventListener(auth.HUB_AUTH_CHANGED, onChange);
+  };
+  afterEach(() => stop());
+
+  it("a refresh that keeps you signed in is silent", async () => {
+    listen();
+    tokens({ expiresAt: 0 });
+    vi.stubGlobal("fetch", vi.fn(async () => tokenResponse("A2", "R2")));
+    await auth.accessToken();
+    expect(auth.loadTokens()?.refreshToken).toBe("R2");
+    expect(heard).toBe(0);
+  });
+
+  it("a REFUSED refresh signs you out, and says so once", async () => {
+    listen();
+    tokens({ expiresAt: 0 });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 })),
+    );
+    await auth.accessToken();
+    expect(auth.loadTokens()).toBeNull();
+    expect(heard).toBe(1);
+  });
+
+  it("signing out says so; signing out when you were not signed in does not", () => {
+    listen();
+    tokens();
+    auth.signOutOfHub();
+    expect(heard).toBe(1);
+    auth.signOutOfHub();
+    expect(heard).toBe(1);
+  });
+});
+
 describe("io/rcamhub.ts uses the token when it has one", () => {
   it("hubIdentity: bearer and no cookies with a token; the cookie without one (control)", async () => {
     const hub = await import("../src/io/rcamhub");

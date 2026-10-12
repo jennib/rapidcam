@@ -4,7 +4,8 @@
  * the editor's top bar and the start screen's header — so the two cannot drift
  * (the pill's paint is `.hub-link` in style.css).
  */
-import { hubOrigin } from "../io/rcamhub";
+import { HUB_AUTH_CHANGED, loadTokens } from "../io/hubAuth";
+import { hubIdentity, hubOrigin } from "../io/rcamhub";
 import { t } from "../i18n";
 
 /**
@@ -47,13 +48,74 @@ export function createHubPill(): HTMLAnchorElement {
   a.href = hubOrigin();
   a.target = "_blank";
   a.rel = "noopener";
-  a.innerHTML = `${HUB_MARK}<span class="hub-link-word">rcam<span class="hub-link-hub">hub</span></span><span class="hub-link-arrow" aria-hidden="true">↗</span>`;
+  a.innerHTML = `${HUB_MARK}<span class="hub-link-word">rcam<span class="hub-link-hub">hub</span></span><span class="hub-link-user" hidden></span><span class="hub-link-arrow" aria-hidden="true">↗</span>`;
   relabelHubPill(a);
+  followSignIn(a);
   return a;
 }
 
 /** Re-read the pill's tooltip and accessible name in the current language. */
 export function relabelHubPill(a: HTMLAnchorElement): void {
-  a.title = t("topbar.rcamhubTooltip");
-  a.setAttribute("aria-label", t("topbar.rcamhubAria"));
+  const who = a.dataset.user;
+  const tip = t("topbar.rcamhubTooltip");
+  // Who you are signed in as, said where it is hovered and read out — the pill is
+  // otherwise the same link whether or not you have an account.
+  a.title = who ? `${tip}
+${t("hub.signedInAs", { who })}` : tip;
+  const aria = t("topbar.rcamhubAria");
+  a.setAttribute("aria-label", who ? `${aria} — ${t("hub.signedInAs", { who })}` : aria);
+}
+
+function showUser(a: HTMLAnchorElement, name: string | null): void {
+  const el = a.querySelector<HTMLElement>(".hub-link-user");
+  if (name) a.dataset.user = name;
+  else delete a.dataset.user;
+  if (el) {
+    el.textContent = name ?? "";
+    el.hidden = !name;
+  }
+  relabelHubPill(a);
+}
+
+/**
+ * Show the signed-in username on the pill, and keep it right as that changes.
+ *
+ * Signed out costs nothing: no token, no request. Signed in asks the hub who that
+ * is once (the hub is the authority — a stored token says nothing about the
+ * account), and again only when signing in or out happens. The answer is applied
+ * only if the pill still wants it, so a slow reply cannot paint a name after a
+ * sign-out.
+ *
+ * ONE listener serves every pill, and only the pills that are on the page are
+ * refreshed. A listener per pill would outlive the welcome screen's (removed when
+ * it closes) and keep asking the hub on behalf of an element nobody can see.
+ */
+const followed = new Set<HTMLAnchorElement>();
+const wasOnPage = new WeakSet<HTMLAnchorElement>();
+let listening = false;
+
+async function refreshPill(a: HTMLAnchorElement): Promise<void> {
+  if (!loadTokens()) return showUser(a, null);
+  const me = await hubIdentity();
+  if (loadTokens()) showUser(a, me?.username ?? null);
+}
+
+function refreshAll(): void {
+  for (const a of [...followed]) {
+    if (a.isConnected) {
+      wasOnPage.add(a);
+      void refreshPill(a);
+    } else if (wasOnPage.has(a)) {
+      followed.delete(a); // it was on the page and has left it
+    }
+  }
+}
+
+function followSignIn(a: HTMLAnchorElement): void {
+  followed.add(a);
+  if (!listening) {
+    listening = true;
+    window.addEventListener(HUB_AUTH_CHANGED, refreshAll);
+  }
+  void refreshPill(a);
 }
