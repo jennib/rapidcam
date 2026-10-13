@@ -26,6 +26,7 @@ import {
 import { findContiguousChain, isValidFor, OP_SHAPE_OF_COMBO } from "../../../camBarHelpers";
 import { describeEntity } from "../../../designTree";
 import { lintMessage } from "../../../lintMessages";
+import { toast } from "../../../toast";
 import { dField, dSection, lenU } from "../dialogDom";
 import { effectiveToolDiameter, type OpDialogEvents, type OpState } from "../opDialogState";
 
@@ -117,6 +118,14 @@ export function buildGeometrySection(
   fromSelBtn.style.flex = "1";
   fromSelBtn.title = t("geometry.fromSelTip");
   fromSelBtn.textContent = t("toolpath.fromSelection");
+  // A click that adds nothing must say why. It used to return silently, and a
+  // button that gives no sign it heard you reads as broken: two visitors
+  // rage-clicked it eleven times between them.
+  const explainNothingAdded = (selected: number, candidates: number) => {
+    if (selected === 0) toast(t("toolpath.fromSelectionNone"));
+    else if (candidates === 0) toast(t("toolpath.fromSelectionNoFit"));
+    else toast(t("toolpath.fromSelectionAlready"));
+  };
   fromSelBtn.addEventListener("click", () => {
     if (
       (state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay") &&
@@ -126,6 +135,8 @@ export function buildGeometrySection(
       const selectedEnts = doc.entities.filter((e) => e.selected);
       const selLoops = collectClosedLoops(selectedEnts.filter((e) => !(e instanceof TextEntity)));
       let added = 0;
+      /** Closed shapes and text bodies in the selection, whether or not already seeded. */
+      let candidates = 0;
 
       const addSeed = (p: Vec2, region: ReturnType<typeof regionAtPoint>) => {
         if (!region) return false;
@@ -144,6 +155,7 @@ export function buildGeometrySection(
       for (const loop of selLoops) {
         const p = interiorPoint(loop.verts);
         if (!p) continue;
+        candidates++;
         if (addSeed(p, regionAtPoint(p, docLoops))) added++;
       }
 
@@ -154,24 +166,33 @@ export function buildGeometrySection(
         );
         for (const r of regions) {
           const p = interiorPoint(r.outer, r.holes);
-          if (p && addSeed(p, regionAtPoint(p, docLoops))) added++;
+          if (!p) continue;
+          candidates++;
+          if (addSeed(p, regionAtPoint(p, docLoops))) added++;
         }
       }
 
       if (added > 0) renderEntities();
+      else explainNothingAdded(selectedEnts.length, candidates);
       return;
     }
+    let selected = 0;
+    let candidates = 0;
     let added = 0;
     for (const e of doc.entities) {
-      if (e.selected && !e.isConstruction && isValidFor(e, state.combo)) {
-        state.entityIds.add(e.id);
-        added++;
-      }
+      if (!e.selected) continue;
+      selected++;
+      if (e.isConstruction || !isValidFor(e, state.combo)) continue;
+      candidates++;
+      // Re-adding a shape is harmless, but it is not "adding": only a shape
+      // that was not already in the toolpath counts as something the click did.
+      if (!state.entityIds.has(e.id)) added++;
+      state.entityIds.add(e.id);
     }
     if (added > 0) {
       if (pickModeActive) stopPickMode();
       renderEntities();
-    }
+    } else explainNothingAdded(selected, candidates);
   });
 
   const clearBtn = document.createElement("button");

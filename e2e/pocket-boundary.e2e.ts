@@ -69,6 +69,15 @@ test("Pocket boundary mode respects explicit entities over region flood-fill", a
   // the test. It is here to prove the button exists and does no harm.
   await dialog.locator(".tp-boundary-mode").selectOption("entities");
   await dialog.locator("button", { hasText: "+ From Selection" }).click();
+  // The dialog already holds the selection, so this click adds nothing — and
+  // says so, rather than leaving the button looking dead. That toast is not an
+  // Apply refusal: clear it so the check below reads only what Apply raises.
+  await expect(page.locator('[role="status"]')).toHaveText([
+    "Everything selected is already in this toolpath.",
+  ]);
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll(".toast")) el.remove();
+  });
 
   await dialog.locator("button.tp-apply-btn").click();
   // Read the refusal before asserting the dialog closed: a rejected Apply
