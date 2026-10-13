@@ -13,7 +13,7 @@
  * Consent is stored in localStorage so the choice persists across sessions and
  * can be revoked. Call `showConsentBannerIfNeeded()` once at startup.
  */
-import type { PostHog } from "posthog-js";
+import type { CaptureResult, PostHog } from "posthog-js";
 import { StorageKeys } from "./core/storageKeys";
 import { onLocaleChange, t } from "./i18n";
 
@@ -65,6 +65,30 @@ export function getReplayConsent(): Consent | null {
 }
 
 /**
+ * Messages the browser raises that are not errors. The ResizeObserver one fires
+ * when a ResizeObserver callback changes layout in the same frame (the canvas,
+ * the tool palette and the 3D preview all observe their size), and the spec says
+ * it is safe to ignore. PostHog's own exception autocapture reports it as
+ * unhandled, which made it the top "exception" in production. Matched from the
+ * START of the message so a real error that mentions ResizeObserver is kept.
+ */
+const BENIGN_BROWSER_MESSAGE =
+  /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)/;
+
+/**
+ * `before_send` for PostHog: drops exceptions that are browser noise. It sees
+ * every event, including the ones PostHog's autocapture makes and `captureError`
+ * does not.
+ */
+export function dropBenignBrowserNoise(event: CaptureResult | null): CaptureResult | null {
+  if (event?.event !== "$exception") return event;
+  const list = event.properties?.$exception_list;
+  const first = Array.isArray(list) ? list[0] : undefined;
+  const message = typeof first?.value === "string" ? first.value : "";
+  return BENIGN_BROWSER_MESSAGE.test(message) ? null : event;
+}
+
+/**
  * Initialise PostHog. Only ever runs once, and only with consent + no DNT.
  * The library is dynamically imported here so it's code-split out of the main
  * bundle — decline/DNT users never download it.
@@ -93,6 +117,7 @@ export async function initAnalytics(): Promise<void> {
     capture_pageview: true,
     capture_pageleave: true,
     respect_dnt: true,
+    before_send: dropBenignBrowserNoise,
     disable_session_recording: !replay,
     session_recording: {
       // The drawing lives in a <canvas>, which rrweb does NOT capture from the

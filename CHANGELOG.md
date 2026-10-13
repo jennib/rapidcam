@@ -50,6 +50,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   sketch only a few percent of the way and leave the field showing the number you typed. A
   position the sketch cannot take is refused and rolled back, with a message, rather than
   half-applied.
+- **"+ From Selection" in the toolpath dialog now says why when it adds nothing.** With nothing
+  selected, with only shapes that kind of toolpath cannot use (an open line for a pocket), or with
+  everything already added, the button did nothing and gave no sign it had heard you; two
+  visitors clicked it eleven times between them. It now says which of the three it was.
+- **The usage-error log no longer fills with a harmless browser notice** ("ResizeObserver loop
+  completed with undelivered notifications"), which was its most frequent entry and hid the real
+  ones. Only the notice itself is dropped; a different error that mentions it is still reported.
 
 ---
 
