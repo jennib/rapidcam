@@ -114,12 +114,18 @@ describe("update mode", () => {
     expect(card().querySelector("a")?.getAttribute("href")).toBe("https://rcamhub.com/designs/jenni/bracket");
   });
 
-  test("a success that omits the version still advances it by one", async () => {
+  test("a success the hub did not record as a new version keeps the version it had — it never invents the next", async () => {
+    // The file was saved, but the history row was not (the hub retries, then gives up).
     m.update.mockResolvedValue({ ok: true, version: null, url: "u" });
     const { onUpdated } = await open();
     button("Save version 4")!.click();
     await vi.waitFor(() => expect(onUpdated).toHaveBeenCalled());
-    expect(onUpdated.mock.calls[0][0].version).toBe(4);
+    // 3, not 4: version 4 does not exist, and the hub refuses a save based on a
+    // version it has not reached, so a guessed 4 would fail the NEXT save.
+    expect(onUpdated.mock.calls[0][0].version).toBe(3);
+    // And it does not say "Saved as version 4".
+    await vi.waitFor(() => expect(card().textContent).toContain("not recorded as a new version"));
+    expect(card().textContent).not.toContain("Saved as version");
   });
 });
 

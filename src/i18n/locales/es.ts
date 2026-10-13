@@ -905,6 +905,7 @@ export const es: TranslationDictionary = {
     "btnSaveVersion": "Guardar versión {next}",
     "saveAsNew": "Guardar como diseño nuevo",
     "updatedTitle": "Guardado como versión {n}",
+    "updatedNoVersion": "Guardado, pero no registrado como versión nueva",
     "updateConflict": "Se guardó una versión más reciente después de abrir esta, probablemente desde otro dispositivo, así que no se sobrescribió nada. Tus cambios siguen abiertos aquí: guárdalos como diseño nuevo.",
     "updateGone": "Ese diseño ya no está en tu cuenta de rcamhub, así que no hay nada que actualizar. Puedes guardarlo como diseño nuevo.",
     "sessionExpired": "Tu sesión de rcamhub ha expirado. Inicia sesión de nuevo y reintenta.",

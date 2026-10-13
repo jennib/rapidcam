@@ -360,13 +360,25 @@ function buildUpdateForm(
       });
 
       if (result.ok) {
+        // `version` is null when the file WAS saved but the hub could not record it
+        // as a new version (it retries first). Then the newest version that exists is
+        // still the one this was based on — not "the next": guessing that would claim
+        // a version the hub does not have, and the hub now refuses a save based on a
+        // version it has not reached, so the following Save would fail for no reason.
         const saved: OwnedHubDesign = {
           ...owned,
           status: statusSelect.value,
-          version: result.version ?? next,
+          version: result.version ?? owned.version,
         };
         opts.onUpdated?.(saved);
-        showDone(card, close, t("hub.updatedTitle", { n: saved.version }), result.url);
+        showDone(
+          card,
+          close,
+          result.version === null
+            ? t("hub.updatedNoVersion")
+            : t("hub.updatedTitle", { n: result.version }),
+          result.url,
+        );
         return;
       }
 

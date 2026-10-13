@@ -879,6 +879,7 @@ export const zh: TranslationDictionary = {
     "btnSaveVersion": "保存为第 {next} 版",
     "saveAsNew": "改为另存为新设计",
     "updatedTitle": "已保存为第 {n} 版",
+    "updatedNoVersion": "已保存，但未记录为新版本",
     "updateConflict": "在您打开此版本之后，已有更新的版本被保存（可能来自另一台设备），因此没有覆盖任何内容。您的修改仍在此处打开：请将其另存为新设计。",
     "updateGone": "该设计已不在您的 rcamhub 账户中，没有可更新的内容。您可以将其另存为新设计。",
     "sessionExpired": "您的 rcamhub 会话已过期，请重新登录后重试。",

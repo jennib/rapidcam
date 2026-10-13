@@ -891,6 +891,7 @@ export const en = {
     "btnSaveVersion": "Save version {next}",
     "saveAsNew": "Save as a new design instead",
     "updatedTitle": "Saved as version {n}",
+    "updatedNoVersion": "Saved, but not recorded as a new version",
     "updateConflict": "A newer version was saved after you opened this one, probably from another device, so nothing was overwritten. Your changes are still open here: save them as a new design.",
     "updateGone": "That design is no longer on your rcamhub account, so there is nothing to update. You can save this as a new design instead.",
     "sessionExpired": "Your rcamhub session has expired. Sign in again and retry.",
