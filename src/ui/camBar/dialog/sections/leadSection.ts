@@ -2,6 +2,7 @@
  * Lead-in / Lead-out section (profile ops only).
  */
 import type { CADDocument } from "../../../../model/document";
+import { CAM_TERMS } from "../../../../cam/camTerms";
 import type { LeadType } from "../../../../cam/types";
 import type { OpState } from "../opDialogState";
 import { attachDisclosure, dSection, dField, markAdvanced, paramRow } from "../dialogDom";
@@ -46,7 +47,7 @@ export function buildLeadSection(
   // header stays visible with its own "Show 2 more" link rather than the
   // section vanishing — someone looking for a lead-in can still find where it
   // lives.
-  leadSec.appendChild(markAdvanced(dField(t("toolpath.leadIn"), liSel)));
+  leadSec.appendChild(markAdvanced(dField(t("toolpath.leadIn"), liSel, CAM_TERMS.leadIn)));
   const liLenRow = paramRow(
     doc,
     state,
@@ -66,7 +67,7 @@ export function buildLeadSection(
       state.leadOutType = v;
     },
   );
-  leadSec.appendChild(markAdvanced(dField(t("toolpath.leadOut"), loSel)));
+  leadSec.appendChild(markAdvanced(dField(t("toolpath.leadOut"), loSel, CAM_TERMS.leadOut)));
   const loLenRow = paramRow(
     doc,
     state,

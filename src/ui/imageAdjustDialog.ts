@@ -8,11 +8,17 @@ import { registerModal } from "./modal";
  * adjustment (which the caller bakes into the stored buffer). Cancelling aborts
  * the import. The preview is the very thing the machine will burn/carve, so what
  * you see is what you cut.
+ *
+ * The words follow the machine: a laser burns, a router cuts. The note used to say "stronger
+ * burn" to everyone, so someone importing a picture to carve in wood was told about a laser.
+ * `laser` defaults to true, the wording every caller had before there was a choice.
  */
 export function openImageAdjustDialog(
   img: DecodedImage,
   onConfirm: (adj: ToneAdjust) => void,
+  opts: { laser?: boolean } = {},
 ): void {
+  const laser = opts.laser ?? true;
   document.getElementById("iad-backdrop")?.remove();
   const adj: ToneAdjust = { brightness: 0, contrast: 0 };
 
@@ -36,7 +42,7 @@ export function openImageAdjustDialog(
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
   const titleEl = document.createElement("h3");
-  titleEl.textContent = t("imageAdjust.title");
+  titleEl.textContent = t(laser ? "imageAdjust.title" : "imageAdjust.titleMill");
   hdr.appendChild(titleEl);
   dialog.appendChild(hdr);
 
@@ -46,7 +52,7 @@ export function openImageAdjustDialog(
 
   const note = document.createElement("p");
   note.className = "post-settings-note";
-  note.textContent = t("imageAdjust.note");
+  note.textContent = t(laser ? "imageAdjust.note" : "imageAdjust.noteMill");
   body.appendChild(note);
 
   // Preview canvas (drawn at image resolution, sized down by CSS).

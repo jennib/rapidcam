@@ -3,6 +3,7 @@
  * allowance left for the finish pass. Its tool gets a SEPARATE event bus, so the
  * finish's "force a V-bit / ball-nose" coercion never reaches the roughing tool.
  */
+import { CAM_TERMS } from "../../../../cam/camTerms";
 import type { CADDocument } from "../../../../model/document";
 import { type OpState, OpDialogEvents } from "../opDialogState";
 import { buildToolSection } from "./toolSection";
@@ -34,7 +35,7 @@ export function buildReliefRoughSection(
     state.includeRough = cb.checked;
     update();
   });
-  sec.appendChild(dField(t("toolpath.roughingPass"), cb));
+  sec.appendChild(dField(t("toolpath.roughingPass"), cb, CAM_TERMS.roughingPass));
 
   const body = document.createElement("div");
   sec.appendChild(body);
@@ -52,6 +53,7 @@ export function buildReliefRoughSection(
         () => rr.stepdown,
         (v) => (rr.stepdown = v),
         "len",
+        { help: CAM_TERMS.stepdown },
       ).el,
     );
     body.appendChild(
@@ -62,6 +64,8 @@ export function buildReliefRoughSection(
         t("toolpath.roughingStepover"),
         () => rr.stepover,
         (v) => (rr.stepover = v),
+        undefined,
+        { help: CAM_TERMS.stepoverFraction },
       ).el,
     );
     body.appendChild(
@@ -73,6 +77,7 @@ export function buildReliefRoughSection(
         () => rr.finishAllowance,
         (v) => (rr.finishAllowance = v),
         "len",
+        { help: CAM_TERMS.finishAllowance },
       ).el,
     );
     const ramp = paramRow(
@@ -82,6 +87,8 @@ export function buildReliefRoughSection(
       t("toolpath.rampAngle"),
       () => rr.rampAngle ?? 0,
       (v) => (rr.rampAngle = v),
+      undefined,
+      { help: CAM_TERMS.rampAngle },
     );
     ramp.inp.placeholder = t("toolpath.auto");
     body.appendChild(ramp.el);

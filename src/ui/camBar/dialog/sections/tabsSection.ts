@@ -95,6 +95,7 @@ export function buildTabsSection(
       state.tabCount = v;
     },
     undefined,
+    { help: CAM_TERMS.tabCount },
   );
   const tabSpacingRow = paramRow(
     doc,
@@ -106,6 +107,7 @@ export function buildTabsSection(
       state.tabSpacing = v;
     },
     "len",
+    { help: CAM_TERMS.tabSpacing },
   );
   const tabWidthRow = paramRow(
     doc,
@@ -129,6 +131,7 @@ export function buildTabsSection(
       state.tabHeight = v;
     },
     "len",
+    { help: CAM_TERMS.tabHeight },
   );
   tabsSec.appendChild(tabStrategyRow);
   tabsSec.appendChild(tabCountRow.el);

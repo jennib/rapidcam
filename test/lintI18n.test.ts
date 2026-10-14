@@ -577,6 +577,106 @@ describe("lintMessage(): real findings, round-tripped through the dictionary", (
     }
     setLocaleSetting("en");
   });
+
+  it("profile-outside-hole: the name and what the holes sit in survive, and the plural follows the count", () => {
+    const build = (holes: number) => {
+      const doc = new CADDocument({ width: 400, height: 400 });
+      doc.stockThickness = 12;
+      const plate = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 120, y: 100 }));
+      const ids = [plate.id];
+      for (let i = 0; i < holes; i++) ids.push(doc.add(new CircleEntity({ x: 50 + i * 40, y: 60 }, 5)).id);
+      doc.operations = [
+        {
+          id: "h1",
+          name: "Plate cut",
+          type: "profile",
+          entityIds: ids,
+          side: "outside",
+          toolType: "end-mill",
+          toolNumber: 1,
+          diameter: 6,
+          feedrate: 1000,
+          plungeRate: 300,
+          spindleSpeed: 18000,
+          safeZ: 5,
+          depth: -3,
+          stepdown: 1.5,
+          stepover: 0.4,
+        },
+      ];
+      return lintDocumentFast(buildLintContext(doc)).find((x) => x.code === "profile-outside-hole");
+    };
+    const one = build(1);
+    const two = build(2);
+    expect(one && two).toBeTruthy();
+    if (!one || !two) return;
+
+    setLocaleSetting("en");
+    expect(lintMessage(one)).toBe(one.message);
+    expect(lintMessage(two)).toBe(two.message);
+    expect(lintMessage(one)).toContain("1 picked shape sits inside rectangle");
+    expect(lintMessage(two)).toContain("2 picked shapes sit inside rectangle");
+
+    for (const loc of ["es", "fr", "zh-CN"] as const) {
+      setLocaleSetting(loc);
+      const a = lintMessage(one);
+      const b = lintMessage(two);
+      expect(a, loc).not.toBe(one.message);
+      for (const text of [a, b]) {
+        expect(text, loc).toContain("Plate cut");
+        expect(text, loc).toContain("rectangle");
+      }
+      expect(a, `${loc}: singular and plural are different sentences`).not.toBe(b);
+      // The way out names the control as this language's dialog labels it.
+      const profileInside = { es: "Perfil (interior)", fr: "Contour (intérieur)", "zh-CN": "轮廓 (内侧)" }[loc];
+      expect(a, loc).toContain(profileInside);
+    }
+    setLocaleSetting("en");
+  });
+
+  it("rotary-wrap-overlap: the toolpath name and every number survive the round trip", () => {
+    const doc = new CADDocument({ width: 200, height: Math.PI * 50 });
+    doc.machineKind = "mill-rotary";
+    doc.stockThickness = 10;
+    doc.rotary = { axisWord: "A", diameter: 50, wrapAxis: "y" };
+    const rect = doc.add(new RectEntity({ x: 20, y: 10 }, { x: 120, y: 190 }));
+    doc.operations = [
+      {
+        id: "r1",
+        name: "Label round the bar",
+        type: "profile",
+        entityIds: [rect.id],
+        side: "outside",
+        toolType: "end-mill",
+        toolNumber: 1,
+        diameter: 6,
+        feedrate: 1000,
+        plungeRate: 300,
+        spindleSpeed: 18000,
+        safeZ: 5,
+        depth: -3,
+        stepdown: 1.5,
+        stepover: 0.4,
+      },
+    ];
+    const f = lintDocumentFast(buildLintContext(doc)).find((x) => x.code === "rotary-wrap-overlap");
+    expect(f).toBeTruthy();
+    if (!f) return;
+
+    setLocaleSetting("en");
+    expect(lintMessage(f)).toBe(f.message);
+
+    for (const loc of ["es", "fr", "zh-CN"] as const) {
+      setLocaleSetting(loc);
+      const text = lintMessage(f);
+      expect(text, loc).not.toBe(f.message);
+      for (const piece of ["Label round the bar", "180", "157.08", "50"]) {
+        expect(text, `${loc}: ${piece}`).toContain(piece);
+      }
+      expect(text, `${loc}: the degrees`).toContain(String(f.params?.deg));
+    }
+    setLocaleSetting("en");
+  });
 });
 
 describe("tPlural direct on a multi-count lintFindings key (sanity check on the mechanism)", () => {

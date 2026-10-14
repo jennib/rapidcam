@@ -32,6 +32,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   rather than a copy. The link is kept inside the draft itself, so it can only ever come back
   with the document it belongs to; a draft restored from another tab no longer inherits the
   link of whatever this tab had open (it used to keep it).
+- **The export check now warns when a rotary shape runs more than once round the cylinder.** A
+  100 x 180 mm rectangle on a 50 mm bar (157 mm round) exported A0 to A442 with nothing said, and
+  the cutter lapped over its own start. A flat job that runs off the stock is an error; the wrapped
+  direction had no such check, because it leaves the program as degrees. It is a warning, and only
+  for shapes that close on themselves, text and pictures: a spiral cut on purpose, like the shipped
+  rotary dowel's helix, stays quiet, and so does a shape exactly one turn round.
+- **Fields in the toolpath dialog now explain themselves where they were silent.** Hover for a
+  plain-language line on Lead-in and Lead-out, tool type, tool number, spindle speed, safe Z, the
+  tab count, spacing and height, chamfer width, bevel side and sharpen corners, V-carve pitch,
+  relief's invert and roughing pass, facing's skim and rows, and the laser's feed, power, passes,
+  kerf, air assist, overscan, line interval, dot pitch, minimum power and invert. Machine Settings
+  now says what the post-processor is and what the tool-changer box does when it is left unticked.
+  In English, French, Spanish and Chinese.
 
 ### Fixed
 
@@ -57,6 +70,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The usage-error log no longer fills with a harmless browser notice** ("ResizeObserver loop
   completed with undelivered notifications"), which was its most frequent entry and hid the real
   ones. Only the notice itself is dropped; a different error that mentions it is still reported.
+- **The analytics question no longer covers a dialog's buttons.** It is a pop-up that paints
+  above anything that is not itself on top, so at 1366 x 768, a common laptop size, it sat on New
+  Project's Cancel and Create Project, and a first-time visitor could not press the button they
+  had just opened the dialog for. It now steps aside while any dialog is open and is back, ready
+  to answer, when the last one closes.
+- **A hole picked for an outside profile is now called a hole.** Import a plate with holes and
+  press Add Toolpath: everything is selected and the default is Profile (outside), and the export
+  check said "sweeps through rectangle ... space the geometry, cut the parts in separate setups, or
+  profile with a smaller tool", none of which is the fix. It now says the shapes sit inside the
+  plate, that an outside profile leaves each as a loose plug, and that they want Profile (inside)
+  in a toolpath of their own, and the dialog says it beside the shape list, before Apply. Still an
+  error, as before; two parts that really are too close together are reported as they were.
+- **The picture dialog talks about carving when the project is a router.** Dropping a picture on a
+  flat-mill project opened "Adjust Image for Engraving" and said "stronger burn", which are a
+  laser's words. A router now reads "Adjust Image for Carving" and "Dark = deeper cut"; a laser is
+  unchanged.
 
 ---
 

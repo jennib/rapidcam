@@ -575,6 +575,8 @@ export const en = {
     "homingTopLeft": "Top-Left",
     "homingBottomLeft": "Bottom-Left",
     "autoToolChanger": "Automatic tool changer (emit T/M6)",
+    "postProcessorTip": "The dialect of G-code your machine's controller understands. Most hobby routers and diode lasers run GRBL, so choose the one your controller or sender software expects. The wrong one can mean errors, or lines the machine ignores.",
+    "autoToolChangerTip": "Tick this only if your machine swaps cutters by itself. Most hobby routers do not: a GRBL controller stops with an error on the tool-change command. Left unticked, the program marks each swap with a comment instead.",
     "hasCoolant": "Machine has coolant (show coolant options & emit M7/M8/M9)",
     "embedThumbnail": "Embed a part preview (thumbnail) in exported G-code",
     "bedTravelX": "Bed travel X ({unit})",
@@ -1409,6 +1411,34 @@ export const en = {
     "tabs": "Small bridges left uncut so the part stays attached to the blank until you snap it free. Tab width is the span the cutter rides over, and it takes its own diameter out of that — so the tab must be wider than the tool, or nothing is left.",
     "perforate": "Short beam-off gaps along the cut instead of one continuous line — a dashed tear line, or a few wide gaps to hold a freed piece in place until you snap it out. Unlike a mill tab, the gap you set is the gap (and the bridge) you get — a beam has no radius to eat into it.",
     "vAngle": "The included angle of a V-shaped cutter — it sets how wide a V-carve groove opens for a given depth.",
+    "leadIn": "Ease onto the outline along a short line or arc instead of plunging straight onto it, so the entry does not leave a nick in the finished edge. None starts the cut right on the line.",
+    "leadOut": "Ease off the outline along a short line or arc after the last cut, instead of stopping on it, so the exit does not leave a mark where the tool lifts.",
+    "toolType": "The shape of the cutter. A flat end mill cuts outlines and pockets; a ball-nose has a rounded tip for smooth 3-D surfaces; a V-bit cuts a groove that widens with depth.",
+    "toolNumber": "The tool's number in the program (T1, T2…). Toolpaths with different numbers make the program change tool between them, so two different cutters must never share a number.",
+    "spindleSpeed": "How fast the cutter spins, in revolutions per minute. Too slow chatters and too fast burns; the tool library's value is a starting point.",
+    "safeZ": "The height the tool lifts to when it travels between cuts, measured above the top of the stock. Keep it above clamps and anything else that stands up from the work.",
+    "tabCount": "How many tabs, spread evenly around the outline.",
+    "tabSpacing": "Roughly how far apart the tabs are along the outline; a longer outline gets more tabs.",
+    "tabHeight": "How much material each tab leaves standing above the cut floor. Taller tabs hold the part better and take more effort to cut through when you free it.",
+    "chamferWidth": "How wide the bevel is across the edge, measured on the surface. How deep the V-bit goes follows from its angle — see the line below.",
+    "bevelSide": "Which side of the line gets the bevel: inside the shape, outside it, or centred on the edge itself.",
+    "sharpenCorners": "Raise the V-bit tip into each sharp outside corner so the bevel meets in a crisp point instead of a rounded one.",
+    "vcarvePitch": "How far each pass steps inward from the last as the V-bit clears a wide area. Smaller gives a smoother floor and takes more passes.",
+    "reliefInvert": "Normally the darkest part of the picture is cut deepest. Tick this to cut the lightest part deepest instead — for a light subject on a dark background, say.",
+    "roughingPass": "A first pass with a bigger tool that clears most of the material quickly and leaves a little for the finishing tool. Untick it to carve with the finishing tool alone.",
+    "stepoverFraction": "How far the tool moves sideways between passes, as a fraction of its width: 0.4 steps over 40% of the cutter diameter each time.",
+    "skim": "What to flatten: the top of your blank, or the machine's spoilboard (the sacrificial board under the work). They are different jobs with different zero points, so each is its own program.",
+    "faceRows": "Which way the back-and-forth passes run across the surface, along X or along Y. Running along the longer side makes fewer turns.",
+    "laserFeed": "How fast the beam travels while it burns. Slower puts more heat into the material, so it burns or cuts deeper.",
+    "laserPower": "How strong the beam is, as a percentage of the laser's maximum. More power burns deeper or darker; find the setting on a scrap of your material.",
+    "laserPasses": "How many times the beam repeats the same path. Several lighter passes can cut thick material more cleanly than one slow one.",
+    "kerf": "The width of material the beam burns away. The path is moved over by half of it so the finished part is the size you drew. Find it by cutting a test square and measuring.",
+    "airAssist": "Blows a jet of air along the cut to clear smoke and keep flames down. Switch it on if your laser has an air pump wired to the M8 command.",
+    "overscan": "Run-up past each end of a fill line, with the beam off, so the head is already at full speed when the beam fires. It stops over-dark edges. 0 turns it off.",
+    "lineInterval": "Distance between the scan lines of a picture. Smaller means finer detail and a longer job.",
+    "dotPitch": "Distance between dots along each scan line. 0 makes the dots square, the same as the line interval.",
+    "minPower": "Power for the lightest dot in a picture; Power is for the blackest. Raise it if the faintest tones are too faint to mark your material.",
+    "ditherInvert": "Burn the light areas of the picture instead of the dark ones.",
     "vcarveFlatDepth": "The FLOOR of a V-carve, not its cut depth. The bit follows the shape's own width — deeper where it is wide, rising to a point where it narrows — until it reaches this depth; everything wider than that bottoms out on a flat floor, cleared by the V-bit itself on rings at the V-carve pitch. 0 means no floor at all: every stroke runs to its natural point. Set a floor when the shapes are far enough apart that the point would otherwise run deeper than you want, or through the stock."
   },
   "gcodeGlossary": {
@@ -2523,7 +2553,9 @@ export const en = {
     "note": "Dark = deeper/stronger burn, white = untouched. Tune brightness and contrast so the subject reads clearly — the preview is what the machine reproduces.",
     "brightness": "Brightness",
     "contrast": "Contrast",
-    "reset": "Reset"
+    "reset": "Reset",
+    "titleMill": "Adjust Image for Carving",
+    "noteMill": "Dark = deeper cut, white = left at the surface. Tune brightness and contrast so the subject reads clearly — the preview is what the machine reproduces."
   },
   "materialTest": {
     "title": "Laser Material Test",
@@ -2782,6 +2814,11 @@ export const en = {
       "one": "\"{name}\": {count} picked circle is {sizes}, but this toolpath drills with a ⌀{tool}mm tool, so it makes a ⌀{tool}mm hole, not the size drawn. Use a {sizes} tool, or cut the hole to size with Profile (inside).",
       "other": "\"{name}\": {count} picked circles ({sizes}) are not the ⌀{tool}mm of this toolpath's tool, and a drill makes a hole as wide as the tool, not as wide as the circle. Use matching tools, or cut those holes to size with Profile (inside)."
     },
+    "profile-outside-hole": {
+      "one": "\"{name}\": {count} picked shape sits inside {names}. An outside profile cuts around it and leaves it as a loose plug, and the cutter machines away part of the {names} next to it. To cut it as a hole, use Profile (inside) in a toolpath of its own, apart from the outline.",
+      "other": "\"{name}\": {count} picked shapes sit inside {names}. An outside profile cuts around each of them and leaves them as loose plugs, and the cutter machines away part of the {names} next to them. To cut them as holes, use Profile (inside) in a toolpath of their own, apart from the outline."
+    },
+    "rotary-wrap-overlap": "\"{name}\": this shape runs {span} mm around the cylinder, but one full turn is only {circ} mm (⌀{dia} mm). The shape goes {deg}° round and laps over its own start, so the same strip is cut twice. Make the shape {circ} mm or less around the cylinder, or use a larger diameter. (A deliberate spiral is fine — ignore this.)",
     "pocket-nested-outline": {
       "one": "\"{name}\": {count} picked outline lies inside another picked outline, so it is cleared too instead of being left standing as an island. To leave it standing, set \"What to cut\" to \"Click inside an area (flood fill)\" and click between the shapes.",
       "other": "\"{name}\": {count} picked outlines lie inside other picked outlines, so they are cleared too instead of being left standing as islands. To leave them standing, set \"What to cut\" to \"Click inside an area (flood fill)\" and click between the shapes."

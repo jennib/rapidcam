@@ -3148,6 +3148,15 @@ button.cbtn.solve {
   flex: 1 1 auto;
 }
 
+/* The analytics banner is a top-layer popover, so it paints above every dialog that is
+   not also top-layer: it sat on New Project's Cancel and Create Project at 1366x768 (the
+   commonest laptop screen) and a first-time user could not press the button they had just
+   opened the dialog for. Hidden while any dialog is up, shown again when it closes. The
+   selector list is modal.ts's BACKDROP_SELECTOR, held equal by test/consentBannerClear.test.ts. */
+body:has(.tp-backdrop, .welcome-backdrop) #analytics-consent-banner {
+  visibility: hidden;
+}
+
 /* ---------- Welcome Screen ---------- */
 .welcome-backdrop {
   position: fixed;

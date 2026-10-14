@@ -62,6 +62,60 @@ export const CAM_TERMS = {
     "into it.",
   vAngle:
     "The included angle of a V-shaped cutter — it sets how wide a V-carve groove opens for a given depth.",
+  leadIn:
+    "Ease onto the outline along a short line or arc instead of plunging straight onto it, so the entry does not leave a nick in the finished edge. None starts the cut right on the line.",
+  leadOut:
+    "Ease off the outline along a short line or arc after the last cut, instead of stopping on it, so the exit does not leave a mark where the tool lifts.",
+  toolType:
+    "The shape of the cutter. A flat end mill cuts outlines and pockets; a ball-nose has a rounded tip for smooth 3-D surfaces; a V-bit cuts a groove that widens with depth.",
+  toolNumber:
+    "The tool's number in the program (T1, T2…). Toolpaths with different numbers make the program change tool between them, so two different cutters must never share a number.",
+  spindleSpeed:
+    "How fast the cutter spins, in revolutions per minute. Too slow chatters and too fast burns; the tool library's value is a starting point.",
+  safeZ:
+    "The height the tool lifts to when it travels between cuts, measured above the top of the stock. Keep it above clamps and anything else that stands up from the work.",
+  tabCount: "How many tabs, spread evenly around the outline.",
+  tabSpacing:
+    "Roughly how far apart the tabs are along the outline; a longer outline gets more tabs.",
+  tabHeight:
+    "How much material each tab leaves standing above the cut floor. Taller tabs hold the part better and take more effort to cut through when you free it.",
+  chamferWidth:
+    "How wide the bevel is across the edge, measured on the surface. How deep the V-bit goes follows from its angle — see the line below.",
+  bevelSide:
+    "Which side of the line gets the bevel: inside the shape, outside it, or centred on the edge itself.",
+  sharpenCorners:
+    "Raise the V-bit tip into each sharp outside corner so the bevel meets in a crisp point instead of a rounded one.",
+  vcarvePitch:
+    "How far each pass steps inward from the last as the V-bit clears a wide area. Smaller gives a smoother floor and takes more passes.",
+  reliefInvert:
+    "Normally the darkest part of the picture is cut deepest. Tick this to cut the lightest part deepest instead — for a light subject on a dark background, say.",
+  roughingPass:
+    "A first pass with a bigger tool that clears most of the material quickly and leaves a little for the finishing tool. Untick it to carve with the finishing tool alone.",
+  stepoverFraction:
+    "How far the tool moves sideways between passes, as a fraction of its width: 0.4 steps over 40% of the cutter diameter each time.",
+  skim:
+    "What to flatten: the top of your blank, or the machine's spoilboard (the sacrificial board under the work). They are different jobs with different zero points, so each is its own program.",
+  faceRows:
+    "Which way the back-and-forth passes run across the surface, along X or along Y. Running along the longer side makes fewer turns.",
+  laserFeed:
+    "How fast the beam travels while it burns. Slower puts more heat into the material, so it burns or cuts deeper.",
+  laserPower:
+    "How strong the beam is, as a percentage of the laser's maximum. More power burns deeper or darker; find the setting on a scrap of your material.",
+  laserPasses:
+    "How many times the beam repeats the same path. Several lighter passes can cut thick material more cleanly than one slow one.",
+  kerf:
+    "The width of material the beam burns away. The path is moved over by half of it so the finished part is the size you drew. Find it by cutting a test square and measuring.",
+  airAssist:
+    "Blows a jet of air along the cut to clear smoke and keep flames down. Switch it on if your laser has an air pump wired to the M8 command.",
+  overscan:
+    "Run-up past each end of a fill line, with the beam off, so the head is already at full speed when the beam fires. It stops over-dark edges. 0 turns it off.",
+  lineInterval:
+    "Distance between the scan lines of a picture. Smaller means finer detail and a longer job.",
+  dotPitch:
+    "Distance between dots along each scan line. 0 makes the dots square, the same as the line interval.",
+  minPower:
+    "Power for the lightest dot in a picture; Power is for the blackest. Raise it if the faintest tones are too faint to mark your material.",
+  ditherInvert: "Burn the light areas of the picture instead of the dark ones.",
   vcarveFlatDepth:
     "The FLOOR of a V-carve, not its cut depth. The bit follows the shape's own width — deeper where it is wide, rising to a point where it narrows — until it reaches this depth; everything wider than that bottoms out on a flat floor, cleared by the V-bit itself on rings at the V-carve pitch. 0 means no floor at all: every stroke runs to its natural point. Set a floor when the shapes are far enough apart that the point would otherwise run deeper than you want, or through the stock.",
 } as const;

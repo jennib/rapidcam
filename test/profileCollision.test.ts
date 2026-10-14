@@ -171,24 +171,26 @@ test("a bore inside a part does not collide with the part it is bored into", () 
 });
 
 test("one op naming several shapes does not say the same sentence twice", () => {
-  // Two bores in one outside-profile op, both the same size and both the same
-  // distance from the plate they sit in: the finding listed "sweeps through
-  // rectangle ... has 0mm" word for word twice, with nothing to say which bore
-  // either half referred to. Found by driving the app, not by a unit test.
+  // Two parts in one outside-profile op, both the same distance from the same neighbour between
+  // them: the finding listed "sweeps through rectangle ... has 4mm" word for word twice, with
+  // nothing to say which part either half referred to. Found by driving the app, not by a unit
+  // test. (It was first found with two BORES in a plate, but a bore picked for an outside profile is
+  // a hole cut the wrong way round and now has its own finding, profile-outside-hole; the
+  // sentence-level dedupe belongs to genuine neighbours, which is what this builds.)
   const doc = new CADDocument({ width: 400, height: 400 });
   doc.stockThickness = 12;
-  const plate = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 120, y: 100 }));
-  const a = doc.add(new CircleEntity({ x: 50, y: 60 }, 5));
-  const b = doc.add(new CircleEntity({ x: 90, y: 60 }, 5));
+  const a = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 50, y: 50 }));
+  const between = doc.add(new RectEntity({ x: 54, y: 20 }, { x: 84, y: 50 }));
+  const b = doc.add(new RectEntity({ x: 88, y: 20 }, { x: 118, y: 50 }));
   doc.operations.push(profileOp([a.id, b.id], 6));
 
   const found = collisions(doc);
   expect(found).toHaveLength(1);
   const sentences = found[0].message.split(". An outside profile")[0].split("; ");
   expect(sentences).toHaveLength(1);
-  // Both bores are still highlighted, so deduplicating the TEXT has not
+  // Both parts and the neighbour are still highlighted, so deduplicating the TEXT has not
   // narrowed what the canvas points at.
-  expect(found[0].entityIds).toEqual(expect.arrayContaining([a.id, b.id, plate.id]));
+  expect(found[0].entityIds).toEqual(expect.arrayContaining([a.id, b.id, between.id]));
 });
 
 test("but genuinely different clearances are still listed separately", () => {
@@ -196,13 +198,15 @@ test("but genuinely different clearances are still listed separately", () => {
   // victim at a different distance would vanish from the report.
   const doc = new CADDocument({ width: 400, height: 400 });
   doc.stockThickness = 12;
-  doc.add(new RectEntity({ x: 20, y: 20 }, { x: 120, y: 100 }));
-  const a = doc.add(new CircleEntity({ x: 50, y: 60 }, 5));
-  const far = doc.add(new RectEntity({ x: 56, y: 150 }, { x: 100, y: 190 }));
-  doc.operations.push(profileOp([a.id], 6), profileOp([far.id], 6));
+  const a = doc.add(new RectEntity({ x: 100, y: 20 }, { x: 130, y: 50 }));
+  doc.add(new RectEntity({ x: 134, y: 20 }, { x: 164, y: 50 })); // 4mm to the right
+  doc.add(new RectEntity({ x: 70, y: 20 }, { x: 98, y: 50 })); // 2mm to the left
+  doc.operations.push(profileOp([a.id], 6));
   const found = collisions(doc);
-  expect(found.length).toBeGreaterThan(0);
-  expect(found.some((f) => f.message.includes("circle") || f.message.includes("rectangle"))).toBe(
-    true,
-  );
+  expect(found).toHaveLength(1);
+  const sentences = found[0].message.split(". An outside profile")[0].split("; ");
+  expect(sentences).toHaveLength(2);
+  expect(found[0].message).toContain("has 4mm");
+  expect(found[0].message).toContain("has 2mm");
 });
+

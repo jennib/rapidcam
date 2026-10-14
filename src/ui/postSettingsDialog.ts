@@ -105,6 +105,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   const ppSelect = document.createElement("select");
   ppSelect.className = "unit post-settings-select";
   const ppField = labeledRow(t("machineSettings.postProcessor"), ppSelect);
+  ppField.title = t("machineSettings.postProcessorTip");
 
   const ruidaBanner = document.createElement("div");
   ruidaBanner.style.cssText =
@@ -126,6 +127,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   tcCheck.type = "checkbox";
   tcCheck.checked = getHasToolChanger();
   const tcRow = checkRow(t("machineSettings.autoToolChanger"), tcCheck);
+  tcRow.title = t("machineSettings.autoToolChangerTip");
 
   const coolantCheck = document.createElement("input");
   coolantCheck.type = "checkbox";
