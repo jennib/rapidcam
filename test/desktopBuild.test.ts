@@ -173,7 +173,7 @@ describe("desktop packaging: platforms and files", () => {
     expect(start, "the build step moved or was renamed").toBeGreaterThan(-1);
     const step = wf.slice(start, wf.indexOf("- name: Package", start));
     expect(step).toContain("npm run build");
-    expect(step).toContain("VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}");
+    expect(step).toMatch(/VITE_POSTHOG_KEY: \$\{\{ secrets\.VITE_POSTHOG_KEY \}\}/);
   });
 
   it("the installer's own artwork is real 24-bit BMPs at the sizes NSIS draws them", () => {
