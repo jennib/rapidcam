@@ -41,6 +41,20 @@ function withToolpathWord(
   };
 }
 
+/**
+ * The toolpath a move-stream finding names (`params.opName`), as a phrase that
+ * slots into the sentence: `, in toolpath "Outline"` in English, its own
+ * punctuation and quotes elsewhere. Empty when the move is in no named toolpath,
+ * so the template's `{opPhrase}` always has a value.
+ */
+function withOpPhrase(
+  params: Record<string, string | number> | undefined,
+): Record<string, string | number> | undefined {
+  if (!params) return params;
+  const name = typeof params.opName === "string" ? params.opName : "";
+  return { ...params, opPhrase: name ? t("lintFindings._inToolpath", { name }) : "" };
+}
+
 type Item = NonNullable<LintFinding["items"]>[number];
 
 /** One item's own template, under the shared `_items` namespace. */
@@ -69,7 +83,7 @@ function resolveExtraItems(items: LintFinding["extraItems"]): string {
 /** A pre-flight finding's message in the reader's language; its English otherwise. */
 export function lintMessage(f: LintFinding): string {
   const key = `lintFindings.${f.i18nKey ?? f.code}`;
-  let params = withToolpathWord(f.params);
+  let params = withOpPhrase(withToolpathWord(f.params));
   const problems = resolveItems(f.items);
   if (problems !== undefined) params = { ...params, problems };
   if (f.extraItems) params = { ...params, extra: resolveExtraItems(f.extraItems) };

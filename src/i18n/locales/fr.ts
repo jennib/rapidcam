@@ -841,6 +841,7 @@ export const fr: TranslationDictionary = {
       "other": "{count} trajectoires · brut {stock} · coupe {cut}, rapide {rapid}"
     },
     "preflightCap": "Pré-vol — {errors}, {warnings}",
+    "showShapesTip": "Affiche sur le canevas les formes citées par cet avertissement",
     "backplotOmitted": "Tracé omis pour les très grands programmes",
     "noMotion": "Aucun déplacement d'outil",
     "preflightErrors": {
@@ -2745,13 +2746,14 @@ export const fr: TranslationDictionary = {
   "lintFindings": {
     "_toolpathNoun": { "one": "trajectoire", "other": "trajectoires" },
     "_toolpathWillCut": { "one": "va couper", "other": "vont couper" },
+    "_inToolpath": ", dans la trajectoire « {name} »",
     "rapid-through-stock": {
-      "one": "{count} déplacement rapide traverse latéralement sous le dessus du brut (à la ligne {line}, Z{z}). L'outil labourerait la matière en vitesse rapide — un retrait à la hauteur de sécurité est manquant.",
-      "other": "{count} déplacements rapides traversent latéralement sous le dessus du brut (à la ligne {line}, Z{z}). L'outil labourerait la matière en vitesse rapide — un retrait à la hauteur de sécurité est manquant."
+      "one": "{count} déplacement rapide traverse latéralement sous le dessus du brut (à la ligne {line}{opPhrase}, Z{z}). L'outil labourerait la matière en vitesse rapide — un retrait à la hauteur de sécurité est manquant.",
+      "other": "{count} déplacements rapides traversent latéralement sous le dessus du brut (à la ligne {line}{opPhrase}, Z{z}). L'outil labourerait la matière en vitesse rapide — un retrait à la hauteur de sécurité est manquant."
     },
     "out-of-bounds": {
-      "one": "{count} déplacement sort du brut ({xMin}…{xMax} × {yMin}…{yMax} mm ; à la ligne {line}, X{x} Y{y}). Vérifiez que la trajectoire tient dans la matière.",
-      "other": "{count} déplacements sortent du brut ({xMin}…{xMax} × {yMin}…{yMax} mm ; à la ligne {line}, X{x} Y{y}). Vérifiez que la trajectoire tient dans la matière."
+      "one": "{count} déplacement sort du brut ({xMin}…{xMax} × {yMin}…{yMax} mm ; à la ligne {line}{opPhrase}, X{x} Y{y}). Déplacez la trajectoire dans le brut, ou agrandissez le brut dans Paramètres.",
+      "other": "{count} déplacements sortent du brut ({xMin}…{xMax} × {yMin}…{yMax} mm ; à la ligne {line}{opPhrase}, X{x} Y{y}). Déplacez la trajectoire dans le brut, ou agrandissez le brut dans Paramètres."
     },
     "over-deep": "Les coupes atteignent {below}mm sous le dessous du brut (dans le martyr) — à la ligne {line}. Normal pour une coupe traversante sur une planche sacrificielle ; sinon réduisez la profondeur.",
     "fast-plunge": {

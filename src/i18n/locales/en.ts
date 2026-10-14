@@ -835,6 +835,7 @@ export const en = {
       "other": "{count} toolpaths · stock {stock} · cut {cut}, rapid {rapid}"
     },
     "preflightCap": "Pre-flight — {errors}, {warnings}",
+    "showShapesTip": "Show the shapes this finding names on the canvas",
     "backplotOmitted": "Backplot omitted for a large program",
     "noMotion": "No toolpath motion",
     "preflightErrors": {
@@ -2739,13 +2740,14 @@ export const en = {
   "lintFindings": {
     "_toolpathNoun": { "one": "toolpath", "other": "toolpaths" },
     "_toolpathWillCut": { "one": "will cut", "other": "will cut" },
+    "_inToolpath": ", in toolpath \"{name}\"",
     "rapid-through-stock": {
-      "one": "{count} rapid move travels sideways below the stock top (first at line {line}, Z{z}). The tool would plough through material at rapid speed — a retract to safe Z is missing.",
-      "other": "{count} rapid moves travel sideways below the stock top (first at line {line}, Z{z}). The tool would plough through material at rapid speed — a retract to safe Z is missing."
+      "one": "{count} rapid move travels sideways below the stock top (first at line {line}{opPhrase}, Z{z}). The tool would plough through material at rapid speed — a retract to safe Z is missing.",
+      "other": "{count} rapid moves travel sideways below the stock top (first at line {line}{opPhrase}, Z{z}). The tool would plough through material at rapid speed — a retract to safe Z is missing."
     },
     "out-of-bounds": {
-      "one": "{count} move travels outside the stock ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}, X{x} Y{y}). Check the toolpath fits the material.",
-      "other": "{count} moves travel outside the stock ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}, X{x} Y{y}). Check the toolpath fits the material."
+      "one": "{count} move travels outside the stock ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}{opPhrase}, X{x} Y{y}). Move the toolpath inside the stock, or make the stock larger in Settings.",
+      "other": "{count} moves travel outside the stock ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}{opPhrase}, X{x} Y{y}). Move the toolpath inside the stock, or make the stock larger in Settings."
     },
     "over-deep": "Cuts reach {below}mm below the stock bottom (into the spoilboard) — first at line {line}. Fine for a through-cut on a sacrificial board; otherwise reduce the depth.",
     "fast-plunge": {

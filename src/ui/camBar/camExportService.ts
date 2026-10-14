@@ -286,20 +286,26 @@ export class CamExportService {
     const stockLabel = this.doc.isLaser
       ? `${fw} × ${fh}mm`
       : `${fw} × ${fh} × ${formatLength(this.doc.stockThickness, "mm")}mm`;
+    const findings = lintGCode(
+      gcode,
+      buildLintContext(this.doc, {
+        bed: getBed(),
+        clampCeiling: getClampCeiling(),
+        toolChangerAssumed: isToolChangerAssumed(),
+      }),
+    );
     const proceed = await openExportPreview({
       gcode,
       filename: name,
       opCount: this.doc.operations.length,
       stockLabel,
-      findings: lintGCode(
-        gcode,
-        buildLintContext(this.doc, {
-          bed: getBed(),
-          clampCeiling: getClampCeiling(),
-          toolChangerAssumed: isToolChangerAssumed(),
-        }),
-      ),
+      findings,
       estimateOpts: estimateOptsFromPrefs(this.doc),
+      // Same canvas highlight the per-op path gives its findings (see preflight).
+      highlight: (ids) => {
+        this.doc.toolpathHighlightIds = ids ? new Set(ids) : null;
+        this.doc.emitViewChange();
+      },
     });
     if (!proceed) return;
     track("gcode_generated", {

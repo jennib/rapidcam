@@ -43,6 +43,13 @@ export interface ExportPreviewOptions {
   estimateOpts?: TimeEstimateOptions;
   /** Flag to indicate experimental post-processor (e.g. Ruida). */
   isExperimental?: boolean;
+  /**
+   * Lights the shapes a finding names on the canvas. Called with those ids as the
+   * dialog opens (the canvas stays visible beside it), with one finding's ids when
+   * its row is clicked, and with null when the dialog closes. Absent: no canvas
+   * highlight, and finding rows are plain text, as headless callers expect.
+   */
+  highlight?: (ids: ReadonlySet<string> | null) => void;
 }
 
 const CUT_COLOR = "#5aa0ff";
@@ -164,8 +171,13 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
           }
         : estimateGCodeTime(opts.gcode ?? "", opts.estimateOpts);
 
+    // Shapes the findings name, lit while the dialog is open. Peek mode (no dimming,
+    // pointer events pass through the backdrop) only when there is something to light.
+    const named = new Set(opts.findings.flatMap((f) => f.entityIds ?? []));
+    const lights = !!opts.highlight && named.size > 0;
+
     const backdrop = document.createElement("div");
-    backdrop.className = "tp-backdrop";
+    backdrop.className = lights ? "tp-backdrop tp-backdrop--peek" : "tp-backdrop";
 
     const dialog = document.createElement("div");
     dialog.className = "tp-dialog";
@@ -263,9 +275,20 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
       });
       box.appendChild(cap);
       for (const f of opts.findings) {
-        const row = document.createElement("div");
-        row.style.cssText = `font-size:12px;line-height:1.4;color:${f.severity === "error" ? "#ff6b6b" : "var(--warn)"};`;
+        // A finding that names shapes is a button: clicking it lights just those
+        // shapes, and it works from the keyboard. Other findings stay plain text.
+        const linked = !!opts.highlight && !!f.entityIds?.length;
+        const row = document.createElement(linked ? "button" : "div");
+        row.className = linked ? "export-finding export-finding--linked" : "export-finding";
+        row.style.cssText =
+          `font-size:12px;line-height:1.4;color:${f.severity === "error" ? "#ff6b6b" : "var(--warn)"};` +
+          (linked ? "background:none;border:0;padding:0;margin:0;text-align:left;cursor:pointer;font:inherit;" : "");
         row.textContent = `${f.severity === "error" ? t("preflight.error") : t("preflight.warning")} · ${lintMessage(f)}`;
+        if (linked) {
+          (row as HTMLButtonElement).type = "button";
+          row.title = t("exportPreview.showShapesTip");
+          row.addEventListener("click", () => opts.highlight?.(new Set(f.entityIds)));
+        }
         box.appendChild(row);
       }
       body.appendChild(box);
@@ -289,6 +312,7 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
       settled = true;
       dispose();
       backdrop.remove();
+      if (lights) opts.highlight?.(null);
       resolve(result);
     };
     const dispose = registerModal(backdrop, () => finish(false));
@@ -300,6 +324,7 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     okBtn.addEventListener("click", () => finish(true));
 
     document.body.appendChild(backdrop);
+    if (lights) opts.highlight?.(named);
     // Draw after layout so the canvas has its final CSS width.
     requestAnimationFrame(() => {
       const cssW = canvas.clientWidth || 490;
