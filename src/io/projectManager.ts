@@ -27,6 +27,7 @@ import {
   entitiesWithNullFields,
   entityFromSnapshot,
   type EntitySnapshot,
+  isLaser,
   isRotary,
   ORIGIN_ENTITY_ID,
   unreadableEntityTypes,
@@ -1217,19 +1218,23 @@ export class ProjectManager {
     // Offer an import-time tone adjustment (baked into the stored buffer, so it
     // feeds laser power / mill relief depth identically). "Place" bakes and drops
     // the entity; cancelling aborts the import.
-    openImageAdjustDialog(decoded, (adj) => {
-      const gray = adjustGrey(decoded.gray, adj);
-      const id = registerGrey(decoded.name, decoded.width, decoded.height, gray);
+    openImageAdjustDialog(
+      decoded,
+      (adj) => {
+        const gray = adjustGrey(decoded.gray, adj);
+        const id = registerGrey(decoded.name, decoded.width, decoded.height, gray);
 
-      // On the MATERIAL, not the sheet around it: see io/placement.ts. The user can then
-      // resize/reposition or set an exact size in the properties panel.
-      const fit = fitPicture(decoded.width, decoded.height, placementTarget(this.doc));
+        // On the MATERIAL, not the sheet around it: see io/placement.ts. The user can then
+        // resize/reposition or set an exact size in the properties panel.
+        const fit = fitPicture(decoded.width, decoded.height, placementTarget(this.doc));
 
-      this.pushHistory();
-      const ent = new RasterImageEntity(id, { x: fit.x, y: fit.y }, fit.width, fit.height);
-      this.doc.addSelected(ent);
-      this.doc.emitChange();
-    });
+        this.pushHistory();
+        const ent = new RasterImageEntity(id, { x: fit.x, y: fit.y }, fit.width, fit.height);
+        this.doc.addSelected(ent);
+        this.doc.emitChange();
+      },
+      { laser: isLaser(this.doc.machineKind) },
+    );
   }
 
   /**

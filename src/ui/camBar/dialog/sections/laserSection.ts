@@ -2,6 +2,7 @@
  * Laser section: power, feed, passes, kerf, layer recipe link/fork, vector fill,
  * raster engraving parameters, live dither swatch, and material presets.
  */
+import { CAM_TERMS } from "../../../../cam/camTerms";
 import type { CADDocument } from "../../../../model/document";
 import { promptDialog } from "../../../modal";
 import { RasterImageEntity } from "../../../../model/entities";
@@ -48,6 +49,7 @@ export function buildLaserSection(
       state.feedrate = v;
     },
     "feed",
+    { help: CAM_TERMS.laserFeed },
   );
   const power = paramRow(
     doc,
@@ -59,6 +61,7 @@ export function buildLaserSection(
       state.laserPower = v;
     },
     undefined,
+    { help: CAM_TERMS.laserPower },
   );
   const passes = paramRow(
     doc,
@@ -70,6 +73,7 @@ export function buildLaserSection(
       state.laserPasses = v;
     },
     undefined,
+    { help: CAM_TERMS.laserPasses },
   );
   const kerf = paramRow(
     doc,
@@ -81,6 +85,7 @@ export function buildLaserSection(
       state.kerfWidth = v;
     },
     "len",
+    { help: CAM_TERMS.kerf },
   );
 
   // --- layer recipe banner -------------------------------------------------
@@ -187,6 +192,7 @@ export function buildLaserSection(
       state.laserOverscan = v;
     },
     "len",
+    { help: CAM_TERMS.overscan },
   );
   sec.appendChild(fillRow);
   sec.appendChild(fillSpacing.el);
@@ -203,6 +209,7 @@ export function buildLaserSection(
       state.rasterLineInterval = v;
     },
     "len",
+    { help: CAM_TERMS.lineInterval },
   );
   const rDot = paramRow(
     doc,
@@ -214,6 +221,7 @@ export function buildLaserSection(
       state.rasterDotPitch = v;
     },
     "len",
+    { help: CAM_TERMS.dotPitch },
   );
   const rMin = paramRow(
     doc,
@@ -225,6 +233,7 @@ export function buildLaserSection(
       state.rasterMinPower = v;
     },
     undefined,
+    { help: CAM_TERMS.minPower },
   );
 
   // Dithering — reproduce tone as a 1-bit dot pattern instead of per-dot power
@@ -276,7 +285,7 @@ export function buildLaserSection(
   invChk.addEventListener("change", () => {
     state.rasterInvert = invChk.checked;
   });
-  const rInvRow = dField(t("toolpath.ditherInvert"), invChk);
+  const rInvRow = dField(t("toolpath.ditherInvert"), invChk, CAM_TERMS.ditherInvert);
   sec.appendChild(rLine.el);
   sec.appendChild(rDot.el);
   sec.appendChild(markAdvanced(rMin.el));
@@ -292,7 +301,7 @@ export function buildLaserSection(
   airChk.addEventListener("change", () => {
     state.airAssist = airChk.checked;
   });
-  sec.appendChild(markAdvanced(dField(t("toolpath.airAssist"), airChk)));
+  sec.appendChild(markAdvanced(dField(t("toolpath.airAssist"), airChk, CAM_TERMS.airAssist)));
 
   // --- material presets ----------------------------------------------------
   // Recipes are per-machine and per-material, so the picker only offers ones

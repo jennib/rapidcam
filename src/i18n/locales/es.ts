@@ -589,6 +589,8 @@ export const es: TranslationDictionary = {
     "homingTopLeft": "Superior izquierda",
     "homingBottomLeft": "Inferior izquierda",
     "autoToolChanger": "Cambiador automático de herramientas (emitir T/M6)",
+    "postProcessorTip": "El dialecto de G-code que entiende el controlador de tu máquina. La mayoría de fresadoras de aficionado y láseres de diodo usan GRBL; elige el que espere tu controlador o tu programa emisor. Uno equivocado puede dar errores o líneas que la máquina ignora.",
+    "autoToolChangerTip": "Márcalo solo si tu máquina cambia de herramienta por sí sola. La mayoría de fresadoras de aficionado no lo hace: un controlador GRBL se detiene con un error en el comando de cambio de herramienta. Sin marcar, el programa señala cada cambio con un comentario.",
     "hasCoolant": "La máquina dispone de refrigerante (mostrar opciones y emitir M7/M8/M9)",
     "embedThumbnail": "Incrustar miniatura de la pieza en el código G exportado",
     "bedTravelX": "Recorrido en X de la mesa ({unit})",
@@ -1423,6 +1425,34 @@ export const es: TranslationDictionary = {
     "tabs": "Pequeños puentes que se dejan sin cortar para que la pieza siga unida al material en bruto hasta que la sueltes a mano. El ancho del puente es el tramo sobre el que pasa la fresa, y de él se descuenta el diámetro de la propia fresa: por eso el puente debe ser más ancho que la herramienta, o no queda nada.",
     "perforate": "Pequeñas interrupciones del haz a lo largo del corte, en lugar de una línea continua: una línea de rotura discontinua, o unos pocos huecos anchos que mantienen en su sitio una pieza liberada hasta que la sueltas. A diferencia de un puente de fresadora, el hueco que fijas es el hueco (y el puente) que obtienes: un haz no tiene radio que lo reduzca.",
     "vAngle": "Ángulo de apertura de una fresa en V — define el ancho de ranura correspondiente a cada profundidad.",
+    "leadIn": "Entra en el contorno por una línea corta o un arco, en vez de hundir la fresa directamente sobre él, para que la entrada no deje una marca en el borde acabado. «Ninguna» empieza el corte justo sobre la línea.",
+    "leadOut": "Sale del contorno por una línea corta o un arco después del último corte, en vez de detenerse sobre él, para que la salida no deje una marca donde la fresa se levanta.",
+    "toolType": "La forma de la herramienta. Una fresa plana corta contornos y vaciados; la de punta esférica tiene la punta redondeada para superficies 3D suaves; la fresa en V graba una ranura que se ensancha con la profundidad.",
+    "toolNumber": "El número de la herramienta en el programa (T1, T2…). Las trayectorias con números distintos hacen que el programa cambie de herramienta entre ellas, así que dos fresas diferentes nunca deben compartir número.",
+    "spindleSpeed": "La velocidad a la que gira la fresa, en revoluciones por minuto. Demasiado lenta vibra y demasiado rápida quema; el valor de la biblioteca de herramientas es un punto de partida.",
+    "safeZ": "La altura a la que sube la herramienta al desplazarse entre cortes, medida sobre la cara superior del material. Mantenla por encima de las abrazaderas y de cualquier cosa que sobresalga de la pieza.",
+    "tabCount": "Cuántos puentes, repartidos uniformemente por el contorno.",
+    "tabSpacing": "Aproximadamente la distancia entre puentes a lo largo del contorno; un contorno más largo recibe más puentes.",
+    "tabHeight": "Cuánto material deja cada puente en pie sobre el fondo del corte. Los puentes más altos sujetan mejor la pieza y cuesta más cortarlos al liberarla.",
+    "chamferWidth": "El ancho del bisel a través del borde, medido sobre la superficie. La profundidad a la que baja la fresa en V sale de su ángulo — mira la línea de abajo.",
+    "bevelSide": "En qué lado de la línea va el bisel: dentro de la forma, fuera de ella o centrado sobre el propio borde.",
+    "sharpenCorners": "Sube la punta de la fresa en V hasta cada esquina exterior aguda para que el bisel termine en una punta nítida en vez de redondeada.",
+    "vcarvePitch": "Cuánto avanza hacia dentro cada pasada respecto a la anterior cuando la fresa en V vacía una zona ancha. Más pequeño deja un fondo más liso y requiere más pasadas.",
+    "reliefInvert": "Normalmente la parte más oscura de la imagen se corta más profunda. Márcalo para que se corte más profunda la parte más clara — por ejemplo, para un motivo claro sobre fondo oscuro.",
+    "roughingPass": "Una primera pasada con una herramienta más grande que retira rápido la mayor parte del material y deja un poco para la herramienta de acabado. Desmárcala para tallar solo con la herramienta de acabado.",
+    "stepoverFraction": "Cuánto se desplaza lateralmente la herramienta entre pasadas, como fracción de su ancho: 0,4 avanza el 40 % del diámetro de la fresa cada vez.",
+    "skim": "Qué aplanar: la cara superior de tu pieza en bruto o el mártir de la máquina (la tabla de sacrificio bajo la pieza). Son trabajos distintos con ceros distintos, así que cada uno es un programa aparte.",
+    "faceRows": "En qué dirección van las pasadas de ida y vuelta sobre la superficie: a lo largo de X o de Y. Recorrerlas por el lado más largo da menos giros.",
+    "laserFeed": "A qué velocidad se desplaza el haz mientras quema. Más lento aporta más calor al material, así que quema o corta más hondo.",
+    "laserPower": "La intensidad del haz, como porcentaje del máximo del láser. Más potencia quema más hondo u oscuro; busca el valor en un retal de tu material.",
+    "laserPasses": "Cuántas veces repite el haz el mismo recorrido. Varias pasadas suaves pueden cortar material grueso con más limpieza que una sola lenta.",
+    "kerf": "El ancho de material que quema el haz. El recorrido se desplaza la mitad de ese valor para que la pieza acabada tenga el tamaño que dibujaste. Se averigua cortando un cuadrado de prueba y midiéndolo.",
+    "airAssist": "Sopla un chorro de aire a lo largo del corte para despejar el humo y reducir las llamas. Actívalo si tu láser tiene una bomba de aire conectada al comando M8.",
+    "overscan": "Recorrido de arranque más allá de cada extremo de una línea de relleno, con el haz apagado, para que el cabezal ya vaya a toda velocidad cuando el haz dispare. Evita los bordes demasiado oscuros. 0 lo desactiva.",
+    "lineInterval": "Distancia entre las líneas de barrido de una imagen. Más pequeña significa más detalle y un trabajo más largo.",
+    "dotPitch": "Distancia entre puntos a lo largo de cada línea de barrido. 0 hace los puntos cuadrados, igual que el intervalo de línea.",
+    "minPower": "Potencia del punto más claro de una imagen; la Potencia es la del más negro. Súbela si los tonos más tenues son demasiado débiles para marcar tu material.",
+    "ditherInvert": "Quema las zonas claras de la imagen en vez de las oscuras.",
     "vcarveFlatDepth": "El FONDO de un grabado en V, no su profundidad de corte. La fresa sigue el ancho de la propia forma (más profunda donde es ancha, subiendo hasta una punta donde se estrecha) hasta alcanzar esta profundidad; todo lo más ancho termina en un fondo plano, vaciado por la propia fresa en V en anillos al paso del grabado en V. 0 significa sin fondo: cada trazo llega a su punta natural. Fija un fondo cuando las formas estén tan separadas que la punta llegaría más profundo de lo que quieres, o atravesaría el material."
   },
   "gcodeGlossary": {
@@ -2537,7 +2567,9 @@ export const es: TranslationDictionary = {
     "note": "Oscuro = quemado más profundo/intenso, blanco = intacto. Ajusta brillo y contraste para que el motivo se distinga nítidamente: la vista previa es lo que reproduce la máquina.",
     "brightness": "Brillo",
     "contrast": "Contraste",
-    "reset": "Restablecer"
+    "reset": "Restablecer",
+    "titleMill": "Ajustar imagen para tallado",
+    "noteMill": "Oscuro = corte más profundo, blanco = se deja en la superficie. Ajusta brillo y contraste para que el motivo se distinga nítidamente: la vista previa es lo que reproduce la máquina."
   },
   "materialTest": {
     "title": "Test de material láser",
@@ -2796,6 +2828,11 @@ export const es: TranslationDictionary = {
       "one": "\"{name}\": {count} círculo seleccionado mide {sizes}, pero esta trayectoria taladra con una broca de ⌀{tool}mm, por lo que creará un orificio de ⌀{tool}mm. Usa una broca de {sizes} o corta a medida con Perfil (interior).",
       "other": "\"{name}\": {count} círculos seleccionados ({sizes}) no coinciden con el ⌀{tool}mm de la broca de esta trayectoria. Usa brocas coincidentes o corta a medida con Perfil (interior)."
     },
+    "profile-outside-hole": {
+      "one": "\"{name}\": {count} forma elegida está dentro de {names}. Un perfil exterior corta alrededor de ella y la deja como un tapón suelto, y la fresa mecaniza parte de {names} junto a ella. Para cortarla como agujero, usa Perfil (interior) en una trayectoria propia, aparte del contorno.",
+      "other": "\"{name}\": {count} formas elegidas están dentro de {names}. Un perfil exterior corta alrededor de cada una y las deja como tapones sueltos, y la fresa mecaniza parte de {names} junto a ellas. Para cortarlas como agujeros, usa Perfil (interior) en una trayectoria propia, aparte del contorno."
+    },
+    "rotary-wrap-overlap": "\"{name}\": esta forma mide {span} mm alrededor del cilindro, pero una vuelta completa son solo {circ} mm (⌀{dia} mm). La forma da {deg}° y se solapa con su propio inicio, así que la misma franja se mecaniza dos veces. Reduce la forma a {circ} mm o menos alrededor del cilindro, o usa un diámetro mayor. (Una espiral hecha a propósito es válida — ignora este aviso.)",
     "pocket-nested-outline": {
       "one": "\"{name}\": {count} contorno seleccionado está dentro de otro contorno seleccionado, por lo que se vaciará en lugar de quedar como isla. Para conservarlo como isla, selecciona \"Clic dentro de un área (relleno por inundación)\".",
       "other": "\"{name}\": {count} contornos seleccionados están dentro de otros contornos seleccionados, por lo que se vaciarán en lugar de quedar como islas. Para conservarlos como islas, selecciona \"Clic dentro de un área (relleno por inundación)\"."

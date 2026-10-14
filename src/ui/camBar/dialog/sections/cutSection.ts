@@ -341,6 +341,7 @@ export function buildCutSection(
       state.vStep = v;
     },
     "len",
+    { help: CAM_TERMS.vcarvePitch },
   );
   cutSec.appendChild(vStepRow.el);
 
@@ -621,7 +622,7 @@ export function buildCutSection(
   reliefInvChk.addEventListener("change", () => {
     state.rasterInvert = reliefInvChk.checked;
   });
-  const reliefInvRow = dField(t("toolpath.reliefInvert"), reliefInvChk);
+  const reliefInvRow = dField(t("toolpath.reliefInvert"), reliefInvChk, CAM_TERMS.reliefInvert);
   cutSec.appendChild(reliefInvRow);
 
   const reliefGammaInp = document.createElement("input");
@@ -841,7 +842,7 @@ export function buildCutSection(
     // Re-run visibility: the spoilboard warning appears and disappears with it.
     update();
   });
-  const faceTargetRow = dField(t("toolpath.skim"), faceTargetSelect);
+  const faceTargetRow = dField(t("toolpath.skim"), faceTargetSelect, CAM_TERMS.skim);
   cutSec.appendChild(faceTargetRow);
 
   // The spoilboard case is a different job, not a different setting: no
@@ -879,7 +880,7 @@ export function buildCutSection(
   faceDirSelect.addEventListener("change", () => {
     state.faceDirection = faceDirSelect.value as "x" | "y";
   });
-  const faceDirRow = dField(t("toolpath.faceRows"), faceDirSelect);
+  const faceDirRow = dField(t("toolpath.faceRows"), faceDirSelect, CAM_TERMS.faceRows);
   cutSec.appendChild(faceDirRow);
 
   const faceOverhangRow = paramRow(
@@ -1026,6 +1027,7 @@ export function buildCutSection(
     "len",
     {
       onChange: () => updateChamHint(),
+      help: CAM_TERMS.chamferWidth,
     },
   );
   cutSec.appendChild(chamWidthRow.el);
@@ -1047,7 +1049,7 @@ export function buildCutSection(
   chamSideSelect.addEventListener("change", () => {
     state.chamferSide = chamSideSelect.value as ChamferSide;
   });
-  const chamSideRow = dField(t("toolpath.bevelSide"), chamSideSelect);
+  const chamSideRow = dField(t("toolpath.bevelSide"), chamSideSelect, CAM_TERMS.bevelSide);
   cutSec.appendChild(markAdvanced(chamSideRow));
 
   const sharpenChk = document.createElement("input");
@@ -1057,7 +1059,7 @@ export function buildCutSection(
   sharpenChk.addEventListener("change", () => {
     state.sharpenCorners = sharpenChk.checked;
   });
-  const sharpenRow = dField(t("toolpath.sharpenCorners"), sharpenChk);
+  const sharpenRow = dField(t("toolpath.sharpenCorners"), sharpenChk, CAM_TERMS.sharpenCorners);
   cutSec.appendChild(markAdvanced(sharpenRow));
   updateChamHint();
 

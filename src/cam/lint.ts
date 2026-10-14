@@ -35,6 +35,7 @@ import {
 } from "./types";
 import { fixtureHits, LIFT_MARGIN } from "./fixtureLift";
 import { SPOILBOARD_NO_BED_NOTE } from "./gcode";
+import { circumference, defaultRotarySettings, wrapAngleDeg } from "./klein";
 import { emittedFixtures, type Fixture } from "./fixtures";
 import { EPS, type Move, parseMoves } from "./moveStream";
 import { isHalftone } from "./halftone";
@@ -1586,6 +1587,32 @@ function boundsPolygon(b: Bounds): Vec2[] {
 }
 
 function checkProfileCollision(doc: CADDocument): LintFinding[] {
+  return profileCollisionFindings(doc, doc.operations);
+}
+
+/**
+ * The hole finding for ONE outside profile, or null: what the Add Toolpath dialog asks while the
+ * operation is still being built. The dialog's op is not in `doc.operations` (and a new one does not
+ * exist at all), so, like `checkOpMachinability`, this takes a probe built from the live dialog
+ * state. It is the same check export runs, so the sentence under the shape list and the one in the
+ * export dialog cannot disagree.
+ */
+export function profileHoleFinding(doc: CADDocument, op: CAMOperation): LintFinding | null {
+  return profileCollisionFindings(doc, [op]).find((f) => f.code === "profile-outside-hole") ?? null;
+}
+
+/**
+ * Profile collisions for `ops`, in two voices.
+ *
+ * A shape that sits INSIDE another and is picked for an OUTSIDE profile is a hole being cut the wrong
+ * way round: the cutter runs around it, leaves it as a loose plug, and machines away the plate beside
+ * it. It is also the very first thing a newcomer does. Import a plate with two holes, press Add
+ * Toolpath (everything is selected, and the default is Profile (outside)), and export: the generic
+ * collision error said "sweeps through rectangle ... space the geometry, cut the parts in separate
+ * setups, or profile with a smaller tool", and none of those is the fix. The fix is a toolpath of
+ * their own with Profile (inside). Same severity as before (an error); only the diagnosis changes.
+ */
+function profileCollisionFindings(doc: CADDocument, ops: readonly CAMOperation[]): LintFinding[] {
   const machinable = doc.entities.filter((e) => isMachinable(doc, e));
   const victims = collectClosedLoops(machinable);
   if (victims.length === 0) return [];
@@ -1595,8 +1622,13 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
   // Kept in lockstep with `problems` — see the dedup note below.
   const items: NonNullable<LintFinding["items"]> = [];
   const ids = new Set<string>();
+  /** Per operation: the shapes cut round the wrong side of a hole, and what they sit inside. */
+  const holes = new Map<
+    string,
+    { op: CAMOperation; sets: Set<string>; inside: Set<string>; ids: Set<string> }
+  >();
 
-  for (const op of doc.operations) {
+  for (const op of ops) {
     if (op.type !== "profile") continue;
     // No machinable target = no toolpath emitted at all, so nothing sweeps.
     // `checkHiddenGeometry` is what reports that, and reporting a collision for
@@ -1631,6 +1663,16 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
         const hit = intersectPolygonSets(swept, [v.verts]);
         const area = hit.reduce((a, p) => a + polyArea(p), 0);
         if (area <= SWEEP_TOUCH_AREA) continue;
+        if (op.side === "outside" && enclosedBy(set.paths, v.verts)) {
+          // A hole cut the wrong way round, not a neighbour too close: say that instead.
+          const h = holes.get(op.id) ?? { op, sets: new Set(), inside: new Set(), ids: new Set() };
+          h.sets.add(set.ids.join(","));
+          h.inside.add(v.ids.map((id) => doc.entities.find((e) => e.id === id)?.type ?? id).join(" + "));
+          for (const id of set.ids) h.ids.add(id);
+          for (const id of v.ids) h.ids.add(id);
+          holes.set(op.id, h);
+          continue;
+        }
         // The clearance the victim actually has: the smallest inflation of the
         // nominal outline that first touches it. Bisected rather than measured
         // point-to-point, so it is the same offset arithmetic the cut uses and
@@ -1658,7 +1700,28 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
       }
     }
   }
-  if (problems.length === 0) return [];
+  const holeFindings: LintFinding[] = [...holes.values()].map((h) => {
+    const names = [...h.inside].join(", ");
+    const count = h.sets.size;
+    return {
+      code: "profile-outside-hole",
+      severity: "error",
+      message:
+        count > 1
+          ? `"${h.op.name}": ${count} picked shapes sit inside ${names}. An outside profile cuts ` +
+            `around each of them and leaves them as loose plugs, and the cutter machines away part ` +
+            `of the ${names} next to them. To cut them as holes, use Profile (inside) in a ` +
+            `toolpath of their own, apart from the outline.`
+          : `"${h.op.name}": ${count} picked shape sits inside ${names}. An outside profile cuts ` +
+            `around it and leaves it as a loose plug, and the cutter machines away part of the ` +
+            `${names} next to it. To cut it as a hole, use Profile (inside) in a toolpath of its ` +
+            `own, apart from the outline.`,
+      params: { name: h.op.name, count, names },
+      entityIds: [...h.ids],
+      opId: h.op.id === "__reachProbe__" ? undefined : h.op.id,
+    };
+  });
+  if (problems.length === 0) return holeFindings;
 
   // One sentence per DISTINCT problem. An op naming several shapes reports once
   // per shape, and where they share a victim at the same clearance those
@@ -1690,6 +1753,7 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
       items: distinctItems,
       entityIds: [...ids],
     },
+    ...holeFindings,
   ];
 }
 
@@ -1858,6 +1922,74 @@ function checkDrillSizeMismatch(doc: CADDocument): LintFinding[] {
   return findings;
 }
 
+/**
+ * A rotary toolpath whose shape runs further around the cylinder than one full turn.
+ *
+ * On a flat job a shape that runs off the stock is an ERROR ("N moves travel outside the stock"). A
+ * rotary job had no such check in the direction that matters: the wrapped axis leaves the program as
+ * `A` degrees, which the move parser does not read, so `out-of-bounds` sees every move at one fixed
+ * position along it. Drawn 180 mm round a 157 mm circumference, a rectangle exported as A0 to A442
+ * with pre-flight silent, and the cutter laps over its own start. (The length direction was always
+ * caught, so only half of the stock box was guarded.) `validateRotary` looks at the canvas, which
+ * New Project makes exactly one circumference tall, so it cannot see the design.
+ *
+ * WARNING, not error, and only for shapes that CLOSE on themselves (and text and pictures): a
+ * spiral cut on purpose, such as the shipped rotary-spiral-dowel's helix, is an open path that runs
+ * several turns without ever touching its own start, and that must stay quiet. A shape exactly one
+ * circumference round (a label that goes all the way round) is allowed; so is one that crosses the
+ * seam without being longer than a turn, because angles are cumulative and it simply wraps.
+ */
+function checkRotaryWrapOverlap(doc: CADDocument): LintFinding[] {
+  if (!doc.isRotary) return [];
+  const settings = doc.rotary ?? defaultRotarySettings(doc);
+  if (!(settings.diameter > 0)) return []; // validateRotary already says so
+  const circ = circumference(settings);
+  const axis = settings.wrapAxis;
+  const loops = collectClosedLoops(doc.entities);
+  const findings: LintFinding[] = [];
+  for (const op of doc.operations) {
+    const picked = new Set(opTargetEntityIds(op));
+    let lo = Infinity;
+    let hi = -Infinity;
+    const take = (v: number) => {
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
+    };
+    for (const L of loops) {
+      if (L.ids.length === 0 || !L.ids.every((id) => picked.has(id))) continue;
+      for (const v of L.verts) take(axis === "y" ? v.y : v.x);
+    }
+    for (const e of doc.entities) {
+      if (!(e instanceof RasterImageEntity) || e.isConstruction || !picked.has(e.id)) continue;
+      const b = e.bounds();
+      take(axis === "y" ? b.min.y : b.min.x);
+      take(axis === "y" ? b.max.y : b.max.x);
+    }
+    const span = hi - lo;
+    if (!(span / circ > 1.0001)) continue;
+    findings.push({
+      code: "rotary-wrap-overlap",
+      severity: "warning",
+      message:
+        `"${op.name}": this shape runs ${r(span)} mm around the cylinder, but one full turn is only ` +
+        `${r(circ)} mm (⌀${r(settings.diameter)} mm). The shape goes ${r(wrapAngleDeg(span, settings))}° ` +
+        `round and laps over its own start, so the same strip is cut twice. Make the shape ` +
+        `${r(circ)} mm or less around the cylinder, or use a larger diameter. ` +
+        `(A deliberate spiral is fine — ignore this.)`,
+      params: {
+        name: op.name,
+        span: r(span),
+        circ: r(circ),
+        dia: r(settings.diameter),
+        deg: r(wrapAngleDeg(span, settings)),
+      },
+      entityIds: [...picked],
+      opId: op.id,
+    });
+  }
+  return findings;
+}
+
 export function lintDocument(ctx: LintContext): LintFinding[] {
   const doc = ctx.doc;
   if (!doc) return [];
@@ -1914,6 +2046,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   findings.push(...checkTabsOnShallowCut(doc));
   findings.push(...checkPocketNestedOutlines(doc));
   findings.push(...checkDrillSizeMismatch(doc));
+  findings.push(...checkRotaryWrapOverlap(doc));
   findings.push(checkReliefPassMismatch(doc));
   findings.push(...checkInlayFit(doc));
   findings.push(...checkReliefThroughStock(doc));

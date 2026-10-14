@@ -581,6 +581,8 @@ export const fr: TranslationDictionary = {
     "homingTopLeft": "Haut-Gauche",
     "homingBottomLeft": "Bas-Gauche",
     "autoToolChanger": "Changeur d'outils automatique (émet T/M6)",
+    "postProcessorTip": "Le dialecte de G-code que comprend le contrôleur de votre machine. La plupart des fraiseuses de loisir et des lasers à diode utilisent GRBL ; choisissez celui qu'attend votre contrôleur ou votre logiciel d'envoi. Un mauvais choix peut donner des erreurs, ou des lignes que la machine ignore.",
+    "autoToolChangerTip": "Ne cochez que si votre machine change d'outil toute seule. La plupart des fraiseuses de loisir ne le font pas : un contrôleur GRBL s'arrête en erreur sur la commande de changement d'outil. Décoché, le programme repère chaque changement par un commentaire.",
     "hasCoolant": "Machine avec arrosage (affiche les options d'arrosage et émet M7/M8/M9)",
     "embedThumbnail": "Intégrer un aperçu de la pièce (miniature) dans le G-code exporté",
     "bedTravelX": "Course X du plateau ({unit})",
@@ -1415,6 +1417,34 @@ export const fr: TranslationDictionary = {
     "tabs": "Petits ponts de matière maintenant la pièce fixée au brut. La largeur doit être supérieure au diamètre de l'outil, sinon l'attache disparaît.",
     "perforate": "De courts espaces faisceau éteint le long de la coupe au lieu d'une ligne continue — une ligne de déchirure, ou quelques larges espaces pour maintenir une pièce détachée en place. Contrairement à une attache de fraisage, l'espace demandé est l'espace obtenu — un faisceau n'a pas de rayon qui l'entame.",
     "vAngle": "Angle au sommet d'une fraise en V — détermine la largeur de la gravure pour une profondeur donnée.",
+    "leadIn": "Aborde le contour par une courte ligne ou un arc, au lieu de plonger directement dessus, pour que l'entrée ne laisse pas de marque sur le bord fini. « Aucune » commence la coupe pile sur la ligne.",
+    "leadOut": "Quitte le contour par une courte ligne ou un arc après la dernière coupe, au lieu de s'arrêter dessus, pour que la sortie ne laisse pas de marque à l'endroit où l'outil se relève.",
+    "toolType": "La forme de l'outil. Une fraise droite à bout plat découpe des contours et des poches ; une fraise à bout sphérique a une pointe arrondie pour des surfaces 3D lisses ; une fraise en V grave une rainure qui s'élargit avec la profondeur.",
+    "toolNumber": "Le numéro de l'outil dans le programme (T1, T2…). Des trajectoires de numéros différents font changer d'outil le programme entre elles : deux outils différents ne doivent donc jamais partager un numéro.",
+    "spindleSpeed": "La vitesse de rotation de l'outil, en tours par minute. Trop lente, il broute ; trop rapide, il brûle. La valeur de la bibliothèque d'outils est un point de départ.",
+    "safeZ": "La hauteur à laquelle l'outil remonte pour se déplacer entre deux coupes, mesurée au-dessus du dessus du brut. Gardez-la au-dessus des brides et de tout ce qui dépasse de la pièce.",
+    "tabCount": "Combien d'attaches, réparties uniformément autour du contour.",
+    "tabSpacing": "À peu près la distance entre les attaches le long du contour ; un contour plus long reçoit plus d'attaches.",
+    "tabHeight": "La quantité de matière que chaque attache laisse en place au-dessus du fond de coupe. Des attaches plus hautes tiennent mieux la pièce, mais sont plus longues à trancher quand vous la libérez.",
+    "chamferWidth": "La largeur du chanfrein en travers de l'arête, mesurée sur la surface. La profondeur de la fraise en V découle de son angle — voir la ligne en dessous.",
+    "bevelSide": "De quel côté de la ligne se fait le chanfrein : à l'intérieur de la forme, à l'extérieur, ou centré sur l'arête elle-même.",
+    "sharpenCorners": "Remonte la pointe de la fraise en V dans chaque angle saillant pour que le chanfrein se termine en pointe nette plutôt qu'arrondie.",
+    "vcarvePitch": "De combien chaque passe avance vers l'intérieur par rapport à la précédente quand la fraise en V dégage une zone large. Plus petit donne un fond plus lisse et demande plus de passes.",
+    "reliefInvert": "Normalement, la partie la plus sombre de l'image est taillée le plus profond. Cochez pour tailler au contraire la partie la plus claire le plus profond — par exemple pour un sujet clair sur fond sombre.",
+    "roughingPass": "Une première passe avec un outil plus gros qui enlève vite l'essentiel de la matière et en laisse un peu à l'outil de finition. Décochez pour sculpter avec l'outil de finition seul.",
+    "stepoverFraction": "De combien l'outil se déplace latéralement entre deux passes, en fraction de sa largeur : 0,4 avance de 40 % du diamètre de la fraise à chaque fois.",
+    "skim": "Ce qu'il faut aplanir : le dessus de votre brut, ou la table sacrificielle de la machine (la planche sous la pièce). Ce sont deux travaux différents, avec des zéros différents ; chacun a donc son propre programme.",
+    "faceRows": "Dans quel sens vont les passes en aller-retour sur la surface : selon X ou selon Y. Les faire selon le côté le plus long donne moins de demi-tours.",
+    "laserFeed": "La vitesse de déplacement du faisceau pendant qu'il brûle. Plus lent, il apporte plus de chaleur au matériau et brûle ou coupe plus profond.",
+    "laserPower": "L'intensité du faisceau, en pourcentage du maximum du laser. Plus de puissance brûle plus profond ou plus foncé ; cherchez le bon réglage sur une chute de votre matériau.",
+    "laserPasses": "Combien de fois le faisceau répète le même trajet. Plusieurs passes légères peuvent couper un matériau épais plus proprement qu'une seule passe lente.",
+    "kerf": "La largeur de matière que le faisceau brûle. Le trajet est décalé de la moitié de cette valeur pour que la pièce finie ait la taille que vous avez dessinée. Pour la trouver, découpez un carré d'essai et mesurez-le.",
+    "airAssist": "Souffle un jet d'air le long de la coupe pour chasser la fumée et limiter les flammes. Activez-le si votre laser a une pompe à air reliée à la commande M8.",
+    "overscan": "Course d'élan au-delà de chaque extrémité d'une ligne de remplissage, faisceau éteint, pour que la tête soit déjà à pleine vitesse quand le faisceau s'allume. Évite les bords trop sombres. 0 le désactive.",
+    "lineInterval": "Distance entre les lignes de balayage d'une image. Plus petite, elle donne plus de détail et un travail plus long.",
+    "dotPitch": "Distance entre les points le long de chaque ligne de balayage. 0 rend les points carrés, comme l'intervalle de ligne.",
+    "minPower": "Puissance du point le plus clair d'une image ; Puissance correspond au plus noir. Montez-la si les tons les plus faibles ne marquent pas assez votre matériau.",
+    "ditherInvert": "Brûle les zones claires de l'image au lieu des zones sombres.",
     "vcarveFlatDepth": "Plancher d'une gravure en V. L'outil s'enfonce selon la largeur de la forme jusqu'à atteindre cette profondeur maximale plane. 0 signifie aucune limite de fond."
   },
   "gcodeGlossary": {
@@ -2529,7 +2559,9 @@ export const fr: TranslationDictionary = {
     "note": "Sombre = gravure plus profonde/plus forte, blanc = intact. Réglez la luminosité et le contraste pour que le sujet soit bien lisible — l'aperçu est ce que la machine reproduit.",
     "brightness": "Luminosité",
     "contrast": "Contraste",
-    "reset": "Réinitialiser"
+    "reset": "Réinitialiser",
+    "titleMill": "Ajuster l'image pour la sculpture",
+    "noteMill": "Sombre = coupe plus profonde, blanc = laissé à la surface. Réglez la luminosité et le contraste pour que le sujet soit bien lisible — l'aperçu est ce que la machine reproduit."
   },
   "materialTest": {
     "title": "Test matériau laser",
@@ -2788,6 +2820,11 @@ export const fr: TranslationDictionary = {
       "one": "« {name} » : {count} cercle choisi est {sizes}, mais cette trajectoire perce avec un outil de ⌀{tool}mm : le trou fera donc ⌀{tool}mm, pas la taille dessinée. Utilisez un outil de {sizes}, ou usinez le trou à sa taille avec Contour (intérieur).",
       "other": "« {name} » : {count} cercles choisis ({sizes}) ne font pas le ⌀{tool}mm de l'outil de cette trajectoire, et un perçage donne un trou aussi large que l'outil, pas que le cercle. Utilisez des outils adaptés, ou usinez ces trous à leur taille avec Contour (intérieur)."
     },
+    "profile-outside-hole": {
+      "one": "« {name} » : {count} forme choisie se trouve à l'intérieur de {names}. Un contour extérieur passe autour d'elle et la laisse comme un bouchon libre, et la fraise usine une partie de {names} à côté. Pour la couper comme un trou, utilisez Contour (intérieur) dans une trajectoire à part, séparée du contour extérieur.",
+      "other": "« {name} » : {count} formes choisies se trouvent à l'intérieur de {names}. Un contour extérieur passe autour de chacune et les laisse comme des bouchons libres, et la fraise usine une partie de {names} à côté. Pour les couper comme des trous, utilisez Contour (intérieur) dans une trajectoire à part, séparée du contour extérieur."
+    },
+    "rotary-wrap-overlap": "« {name} » : cette forme fait {span} mm autour du cylindre, mais un tour complet ne fait que {circ} mm (⌀{dia} mm). La forme fait {deg}° et recouvre son propre début : la même bande est usinée deux fois. Ramenez la forme à {circ} mm ou moins autour du cylindre, ou prenez un diamètre plus grand. (Une spirale voulue est possible — ignorez alors cet avis.)",
     "pocket-nested-outline": {
       "one": "« {name} » : {count} contour choisi se trouve à l'intérieur d'un autre contour choisi ; il est donc usiné lui aussi au lieu d'être laissé en îlot. Pour le laisser en place, réglez « Quoi usiner » sur « Cliquer à l'intérieur d'une zone (remplissage) » et cliquez entre les formes.",
       "other": "« {name} » : {count} contours choisis se trouvent à l'intérieur d'autres contours choisis ; ils sont donc usinés eux aussi au lieu d'être laissés en îlots. Pour les laisser en place, réglez « Quoi usiner » sur « Cliquer à l'intérieur d'une zone (remplissage) » et cliquez entre les formes."

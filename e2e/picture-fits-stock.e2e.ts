@@ -100,3 +100,58 @@ test("a picture dropped on a 20 mm laser blank lands on it, and the export is no
   await expect(dialog).not.toContainText(/outside the stock/i);
   await expect(dialog.locator(".tp-dialog-footer button", { hasText: /^Export$/ })).toBeVisible();
 });
+
+/**
+ * The tone-adjust dialog speaks of what the machine DOES. Dropping a picture on a flat-mill project
+ * used to open "Adjust Image for Engraving" and say "stronger burn", words for a laser, to someone
+ * with a router. This drives the real drop on both machines, so it also covers the one line in
+ * projectManager that passes the machine kind (a unit test of the dialog alone cannot).
+ */
+async function dropPictureAndReadDialog(
+  page: Page,
+  machine: "mill" | "laser",
+): Promise<{ title: string; note: string }> {
+  await page.goto(APP_URL);
+  await page
+    .locator(".welcome-card")
+    .filter({ hasText: /New Project/i })
+    .click();
+  await page.locator("#npd-backdrop select").last().selectOption(machine);
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+  await waitForApp(page);
+  await expect(page.locator(".welcome-backdrop")).toHaveCount(0);
+  await page.evaluate(async () => {
+    const c = document.createElement("canvas");
+    c.width = 8;
+    c.height = 8;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#777";
+    g.fillRect(0, 0, 8, 8);
+    const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b as Blob), "image/png"));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], "grey.png", { type: "image/png" }));
+    for (const t of ["dragenter", "dragover", "drop"])
+      document.body.dispatchEvent(
+        new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt }),
+      );
+  });
+  const dialog = page.locator("#iad-backdrop");
+  await expect(dialog).toBeVisible();
+  return {
+    title: (await dialog.locator("h3").textContent()) ?? "",
+    note: (await dialog.locator("p").first().textContent()) ?? "",
+  };
+}
+
+test("the picture dialog talks about carving on a router and burning on a laser", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const mill = await dropPictureAndReadDialog(page, "mill");
+  expect(mill.title).toBe("Adjust Image for Carving");
+  expect(mill.note).not.toMatch(/burn/i);
+
+  const laser = await dropPictureAndReadDialog(page, "laser");
+  expect(laser.title).toBe("Adjust Image for Engraving");
+  expect(laser.note).toMatch(/burn/i);
+});

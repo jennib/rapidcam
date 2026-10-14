@@ -7,6 +7,7 @@ import {
   groupLinesIntoClosedChains,
   pointInPolygon,
 } from "../../../../cam/loops";
+import { profileHoleFinding } from "../../../../cam/lint";
 import { checkOpMachinability, regionReach } from "../../../../cam/machinability";
 import { interiorPoint, regionAtPoint } from "../../../../cam/regions";
 import { textToContours } from "../../../../cam/textOutlines";
@@ -339,7 +340,11 @@ export function buildGeometrySection(
       toolId: state.toolId,
       depth: state.depth,
     };
-    const findings = checkOpMachinability(doc, probe);
+    // A hole picked for an outside profile (the default, with everything imported selected) is the
+    // commonest first mistake, and it is said here, beside the list, before Apply: the same finding
+    // export would raise as an error, so the two cannot disagree.
+    const hole = shape.type === "profile" && shape.side === "outside" ? profileHoleFinding(doc, probe) : null;
+    const findings = hole ? [hole] : checkOpMachinability(doc, probe);
     if (findings.length === 0) {
       reachWarn.style.display = "none";
       return;

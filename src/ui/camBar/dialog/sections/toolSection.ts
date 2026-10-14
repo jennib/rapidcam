@@ -263,7 +263,7 @@ export function buildToolSection(
     toolTypeSelect.appendChild(o);
   }
   toolTypeSelect.value = state.toolType;
-  toolContent.appendChild(dField(t("toolpath.toolType"), toolTypeSelect));
+  toolContent.appendChild(dField(t("toolpath.toolType"), toolTypeSelect, CAM_TERMS.toolType));
 
   // Manual edits to any tool-defining field fork the op off its library tool.
   const fork = () => {
@@ -284,6 +284,8 @@ export function buildToolSection(
     (v) => {
       state.toolNumber = v;
     },
+    undefined,
+    { help: CAM_TERMS.toolNumber },
   );
   const diamRow = paramRow(
     doc,
@@ -359,7 +361,7 @@ export function buildToolSection(
       state.spindleSpeed = v;
     },
     undefined,
-    { onFork: fork },
+    { onFork: fork, help: CAM_TERMS.spindleSpeed },
   );
   const feedRow = paramRow(
     doc,
@@ -397,7 +399,7 @@ export function buildToolSection(
       state.safeZ = v;
     },
     "len",
-    { onFork: fork, unit: () => toolUnit() },
+    { onFork: fork, help: CAM_TERMS.safeZ, unit: () => toolUnit() },
   );
   withUnitLabel(safeZRow, "toolpath.safeZ");
 

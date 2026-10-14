@@ -96,7 +96,12 @@ test("a user who declined analytics before the rename is not asked again", async
 /**
  * Positive control for the test above. "The banner is absent" passes just as
  * happily if the banner were deleted, renamed, or broken — so prove that this
- * same page, with no consent recorded at all, really does show it.
+ * same page, with no consent recorded at all, really does create it.
+ *
+ * It asserts the SAME KIND of thing the test above does (a count), not visibility: the banner
+ * steps aside while a dialog is open, and the start screen is one, so on this page it exists but
+ * is hidden until the dialog closes. That it then shows and can be answered is
+ * consent-clickthrough.e2e.ts's job.
  */
 test("the control: with no consent recorded, the banner does appear", async ({ page }) => {
   await page.goto(APP_URL);
@@ -106,7 +111,7 @@ test("the control: with no consent recorded, the banner does appear", async ({ p
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
-  await expect(page.locator("#analytics-consent-banner")).toBeVisible();
+  await expect(page.locator("#analytics-consent-banner")).toHaveCount(1);
 });
 
 /**
