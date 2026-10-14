@@ -100,6 +100,11 @@ jobs:
         run: npm ci
 
       - name: Build the web app and the desktop shell
+        env:
+          # The same project key the website is built with (Vercel's env). Inlined at
+          # build time; unset, it is empty and the desktop app sends nothing — which
+          # is how every installer to date shipped. Analytics stays opt-in either way.
+          VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
         run: |
           npm run build
           npm run desktop:build

@@ -57,6 +57,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The usage-error log no longer fills with a harmless browser notice** ("ResizeObserver loop
   completed with undelivered notifications"), which was its most frequent entry and hid the real
   ones. Only the notice itself is dropped; a different error that mentions it is still reported.
+- **In the desktop app, "Allow analytics" now does what it says.** The installers were built
+  without the analytics project key, so the consent banner asked permission to send usage data and
+  then sent nothing, whatever you answered. The next desktop release is built with the key.
+  Nothing changes if you decline or have Do Not Track set, and nothing is sent until you allow it.
 
 ---
 
