@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+---
+
+## [2.6.0] — 2026-10-14
+
 ### Added
 
 - **Save to rcamhub can now save a new version of a design you already have there, instead of
@@ -45,6 +49,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   kerf, air assist, overscan, line interval, dot pitch, minimum power and invert. Machine Settings
   now says what the post-processor is and what the tool-changer box does when it is left unticked.
   In English, French, Spanish and Chinese.
+- **Two new examples: a round-bar center finder, for a mill and for a laser.** A plate with a 90°
+  corner, an L-shaped fence whose lips hug the bar, and a slot along the corner's bisector, all sized
+  from two variables (`barMax` and `barMin`), so changing the bar sizes resizes the whole thing; four
+  small pin holes register the fence to the plate so its contact faces stay on the slot's line. Both
+  are in the start screen's example list. One document has one machine type, so the mill and the
+  laser versions are two files.
+- **The start screen has the rcamhub link.** The same rcamhub button the editor's top bar has now
+  sits in the start screen's header, beside the language menu, and opens the hub's home page.
+
+### Changed
+
+- **The language button shows the language's own name.** It said "Auto", or a two-letter code; it now
+  reads "English", "Español" and so on, the same way whether you picked the language or left it on
+  Auto. The globe in place of a flag still marks Auto, and its tooltip says which language that is.
 
 ### Fixed
 
@@ -86,6 +104,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   flat-mill project opened "Adjust Image for Engraving" and said "stronger burn", which are a
   laser's words. A router now reads "Adjust Image for Carving" and "Dark = deeper cut"; a laser is
   unchanged.
+- **In the desktop app, "Allow analytics" now does what it says.** The installers were built
+  without the analytics project key, so the consent banner asked permission to send usage data and
+  then sent nothing, whatever you answered. Installers from this release on are built with the key.
+  Nothing changes if you decline or have Do Not Track set, and nothing is sent until you allow it.
+- **The 2-D preview and the run-time estimate no longer go stale when a flood-fill pocket's outline
+  moves.** A pocket named by picking an area (every flood-fill pocket), or one with islands, was left
+  out of the key that tells the preview and the estimate when to redraw, so after the outline moved
+  they showed the old shape while the program itself was right.
 
 ---
 

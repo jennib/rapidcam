@@ -160,6 +160,22 @@ describe("desktop packaging: platforms and files", () => {
     expect(wf).toContain("electron-builder --config electron-builder.legacy-mac.config.mjs --mac");
   });
 
+  it("the web build inside the installers is given the analytics key, or the desktop app can never report", () => {
+    // Vite inlines VITE_* at build time and initAnalytics() returns when the key is
+    // empty. The key lived only in Vercel's env, so every installer shipped without
+    // it: the consent banner asked permission for analytics, and the Microsoft Store
+    // app appeared in nothing we could read (2026-10-13: 0 desktop hosts in 90 days
+    // of PostHog events, against 8 Store installs). An unset secret is an empty
+    // string, which is the old behaviour, so this is safe to merge before the secret
+    // exists.
+    const wf = readFileSync(join(repoRoot, ".github/workflows/release.yml"), "utf8");
+    const start = wf.indexOf("- name: Build the web app and the desktop shell");
+    expect(start, "the build step moved or was renamed").toBeGreaterThan(-1);
+    const step = wf.slice(start, wf.indexOf("- name: Package", start));
+    expect(step).toContain("npm run build");
+    expect(step).toMatch(/VITE_POSTHOG_KEY: \$\{\{ secrets\.VITE_POSTHOG_KEY \}\}/);
+  });
+
   it("the installer's own artwork is real 24-bit BMPs at the sizes NSIS draws them", () => {
     // NSIS reads only BMP; a PNG renamed .bmp, or a wrong size, shows as the
     // stock panel or a stretched smear — and only when someone runs the
