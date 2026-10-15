@@ -49,7 +49,7 @@ test("rotary wrap hint: painted for a rotary doc, and togglable from the View me
   expect(await wrapPixelCount(page)).toBe(0);
 
   // Switch the machine to the rotary: the ruler, guides and seams appear.
-  await page.locator("#topbar").getByRole("button", { name: "Settings" }).click();
+  await page.locator("#topbar").getByRole("button", { name: "Machine" }).click();
   const settings = page.locator(".post-settings-dialog");
   await expect(settings).toBeVisible();
   await settings

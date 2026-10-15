@@ -60,7 +60,7 @@ test("live: a fresh profile is told the tool change is an assumption; saving Mac
 
   // 2. Answer it through the real dialog. The box is ticked on arrival (the default);
   //    saving without touching it IS an answer.
-  await page.locator("#topbar").getByRole("button", { name: "Settings" }).click();
+  await page.locator("#topbar").getByRole("button", { name: "Machine" }).click();
   const dlg = page.locator(".post-settings-dialog");
   await expect(dlg).toBeVisible();
   await expect(

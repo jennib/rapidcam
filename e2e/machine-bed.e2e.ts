@@ -42,7 +42,7 @@ test("live: bed set in the dialog refuses a job that needs more travel", async (
   await openDoc(page, bigPart());
 
   // Blank by default, then set a deliberately tiny bed through the real dialog.
-  await page.locator("#topbar").getByRole("button", { name: "Settings" }).click();
+  await page.locator("#topbar").getByRole("button", { name: "Machine" }).click();
   const dlg = page.locator(".post-settings-dialog");
   await expect(dlg).toBeVisible();
   const bedX = dlg.locator(".post-settings-field", { hasText: "Bed travel X" }).locator("input");

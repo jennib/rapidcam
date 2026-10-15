@@ -23,6 +23,7 @@ import {
   openStitchWorkflow,
 } from "./camBar/camWorkflows";
 import { openOpDialog } from "./camBar/dialog/opDialog";
+import type { DialogBox } from "./camBar/dialog/dialogDom";
 import { buildOpItem, buildReliefGroupItem } from "./camBar/opItemBuilder";
 import { findReliefPair } from "../cam/reliefOps";
 import { opFace } from "../cam/flip";
@@ -64,6 +65,7 @@ export class CamBar {
     private onStitchPreview?: (p: StitchPreview | null) => void,
     private onFlipPreview?: (p: FlipPreview | null) => void,
     private getProjectName?: () => string,
+    private drawingBox?: () => DialogBox | null,
   ) {
     this.exportService = new CamExportService({
       doc: this.doc,
@@ -372,7 +374,7 @@ export class CamBar {
   }
 
   /**
-   * The downstream buttons (Generate G-code, Send G-code, Export as tiles) need
+   * The downstream buttons (Generate G-code, Send to machine, Export as tiles) need
    * an operation to work on — without one they used to crash with "cannot read
    * properties of undefined (reading 'kind')" or generate empty files with "no
    * operations yet".
@@ -578,6 +580,7 @@ export class CamBar {
       doc: this.doc,
       existing,
       pushHistory: this.pushHistory,
+      drawingBox: this.drawingBox,
       renderOps: () => this.renderOps(),
       highlightOp: (op) => {
         this.highlighter.highlightOp(op?.id ?? null);

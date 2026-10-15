@@ -385,6 +385,53 @@ export function paramRow(
   return { el, inp, badge, setValue, updateBadge, syncView };
 }
 
+/** A rectangle in window pixels: the visual pixels `getBoundingClientRect` reports. */
+export interface DialogBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Area two boxes share; zero when they only touch or do not meet. */
+export function overlapArea(a: DialogBox, b: DialogBox): number {
+  const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+  const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+/**
+ * The left edge a dialog should take so it covers as little of the drawing as
+ * it can, while the user picks shapes from that drawing.
+ *
+ * Keeps `current` when that already clears the drawing. Otherwise it tries each
+ * of `sides` (the edges a dialog docks to) and takes the one covering least. Ties
+ * keep the earlier candidate, so a drawing far from the dialog moves nothing. A
+ * drawing wider than the free space on both sides stays partly covered whichever
+ * side wins: moving cannot clear that case, only getting out of the way can.
+ */
+export function clearDialogLeft(
+  current: number,
+  dialog: { width: number; top: number; bottom: number },
+  drawing: DialogBox | null,
+  sides: readonly number[],
+): number {
+  if (!drawing) return current;
+  const coverAt = (left: number) =>
+    overlapArea({ left, right: left + dialog.width, top: dialog.top, bottom: dialog.bottom }, drawing);
+  let best = current;
+  let bestCover = coverAt(current);
+  for (const left of sides) {
+    if (bestCover === 0) break;
+    const cover = coverAt(left);
+    if (cover < bestCover) {
+      best = left;
+      bestCover = cover;
+    }
+  }
+  return best;
+}
+
 /** Backdrop + draggable dialog frame (header, close, body). */
 /**
  * Schema version for the remembered dialog position. Bump when a change makes
@@ -397,6 +444,7 @@ const POS_VERSION = 1;
 export function buildDialogShell(
   isNew: boolean,
   onClose: () => void,
+  drawing?: () => DialogBox | null,
 ): { backdrop: HTMLElement; dialog: HTMLElement; body: HTMLElement } {
   const backdrop = document.createElement("div");
   backdrop.id = "tp-dialog-backdrop";
@@ -443,6 +491,7 @@ export function buildDialogShell(
   };
 
   let positioned = false;
+  let start = { left: 0, top: MARGIN };
   const storedPos = localStorage.getItem(StorageKeys.toolpathDialogPosition);
   if (storedPos) {
     try {
@@ -456,23 +505,43 @@ export function buildDialogShell(
       // localStorage entry is why the new default never appears. The next drag
       // saves at the current version and is honoured from then on.
       if (v === POS_VERSION && !Number.isNaN(lVal) && !Number.isNaN(tVal)) {
-        applyPos(lVal, tVal);
+        start = { left: lVal, top: tVal };
         positioned = true;
       }
     } catch {
       // Ignore malformed localStorage data
     }
   }
+  // The default docks to the right panel. Its edge is measured in window pixels,
+  // so it is divided into dialog space like everything else here.
+  const z = uiScaleFactor();
+  const rp = document.getElementById("right-panel")?.getBoundingClientRect();
+  const rightDefault = (rp ? rp.left : window.innerWidth) / z - DIALOG_W - 16;
   if (!positioned) {
-    const rp = document.getElementById("right-panel")?.getBoundingClientRect();
-    const rightEdge = rp ? rp.left : window.innerWidth;
     // Top of the WINDOW, not top of the right panel. Aligning with the panel put
     // the dialog below the constraint and align toolbars and cost it their
     // height for nothing: those bars are empty at this x, so the dialog sat low
     // and short while the space above it went unused. This dialog is the tallest
     // in the app and the one that actually needs the room.
-    applyPos(rightEdge - DIALOG_W - 16, MARGIN);
+    start = { left: rightDefault, top: MARGIN };
   }
+  // The user picks shapes from the drawing with this open, so keep it off them.
+  const box = drawing?.() ?? null;
+  const drawingDialog = box && {
+    left: box.left / z,
+    right: box.right / z,
+    top: box.top / z,
+    bottom: box.bottom / z,
+  };
+  applyPos(
+    clearDialogLeft(
+      start.left,
+      { width: DIALOG_W, top: start.top, bottom: window.innerHeight / z - MARGIN },
+      drawingDialog,
+      [rightDefault, MARGIN],
+    ),
+    start.top,
+  );
 
   // Re-clamp on window resize so the dialog can't strand off-screen when the
   // viewport shrinks. Self-removes on the first resize after any close path

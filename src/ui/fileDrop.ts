@@ -41,6 +41,25 @@ export function classifyDrop(name: string, mime: string): DropKind | null {
   return null;
 }
 
+/**
+ * What the start screen's Import takes: every drop kind except `.rcam`, which has
+ * Open File. `classifyDrop` must agree with this list; test/importAccept.test.ts
+ * holds the two equal.
+ */
+export const IMPORT_EXTENSIONS = [
+  ".svg",
+  ".dxf",
+  ".stl",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".webp",
+  ".bmp",
+  ".gif",
+];
+/** The same list as a file picker's `accept` attribute. */
+export const IMPORT_ACCEPT = IMPORT_EXTENSIONS.join(",");
+
 export interface FileDropHandlers {
   /** Run the importer for `kind`. Errors surface through the importer's own dialogs. */
   onFile(kind: DropKind, file: File): Promise<unknown> | undefined;

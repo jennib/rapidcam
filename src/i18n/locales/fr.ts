@@ -18,7 +18,6 @@ export const fr: TranslationDictionary = {
     "delete": "Supprimer",
     "close": "Fermer",
     "export": "Exporter",
-    "settings": "Paramètres",
     "edit": "Modifier",
     "dismiss": "Ignorer",
     "undo": "Annuler",
@@ -162,6 +161,7 @@ export const fr: TranslationDictionary = {
   "topbar": {
     "rcamhubAria": "rcamhub — s'ouvre dans un nouvel onglet",
     "untitled": "Sans titre",
+    "machine": "Machine",
     "rcamhubTooltip": "Parcourir et publier des créations sur rcamhub.com",
     "language": "Langue",
     "languageTooltip": "Choisir la langue / Select language",
@@ -228,8 +228,8 @@ export const fr: TranslationDictionary = {
     "toolpathsFromLayers": "Trajectoires depuis calques",
     "toolpathsFromLayersTip": "Créer une trajectoire par calque selon les paramètres définis",
     "generateGcode": "Générer G-code",
-    "sendGcode": "Envoyer G-code",
-    "sendGcodeTip": "Charger ces trajectoires dans l'expéditeur ou ouvrir dans GEditor",
+    "sendGcode": "Envoyer à la machine",
+    "sendGcodeTip": "Envoyer le programme à votre machine par USB (Chrome ou Edge), ou l'ouvrir dans gSender, ncSender ou GEditor",
     "exportTiles": "Exporter en tuiles…",
     "exportTilesTip": "Découper un motif plus grand que le plateau en un fichier G-code par tuile",
     "addOpFirst": "Ajouter d'abord au moins une trajectoire",
@@ -706,6 +706,8 @@ export const fr: TranslationDictionary = {
     "newProject": "Nouveau projet",
     "newProjectDesc": "Commencer un nouveau dessin à partir de zéro",
     "openFile": "Ouvrir un fichier",
+    "importFile": "Importer un fichier",
+    "importFileDesc": "SVG, DXF, STL ou une image",
     "openFileDesc": "Charger un projet RapidCAM existant",
     "recent": "Récents",
     "examples": "Exemples",
@@ -2458,7 +2460,7 @@ export const fr: TranslationDictionary = {
     "boxGrooves": "Les rainures sont des poches d'environ l'épaisseur/2 ; le fond s'y insère.",
     "clearanceGap": "Le jeu ajoute ~{gap} d'écart par face d'assemblage.",
     "oddFingers": "{n} doigts est un nombre impair : ce panneau ne s'emboîtera pas avec une copie retournée de lui-même — un doigt rencontre un doigt à chaque extrémité. Utilisez un nombre pair pour une paire identique.",
-    "clampNoStock": "Ce document n'a pas de brut à brider — définissez d'abord une taille de brut dans les réglages.",
+    "clampNoStock": "Ce document n'a pas de brut à brider — définissez d'abord une taille de brut dans les paramètres du projet.",
     "clampOverhangCapped": "Le débord ne peut pas dépasser la portée ({reach}) — {used} utilisé.",
     "clampWider": "La bride est plus large que le bord de {edge} sur lequel elle repose.",
     "clampOffEnd": "La bride dépasse du bout de ce bord — elle serre moins de matière que sa largeur.",
@@ -2589,7 +2591,7 @@ export const fr: TranslationDictionary = {
     "generate": "Générer"
   },
   "sender": {
-    "title": "Envoyer le G-code",
+    "title": "Envoyer à la machine",
     "webSerialName": "USB direct / Web Serial",
     "webSerialBlurb": "Connectez-vous directement à votre contrôleur GRBL / FluidNC en USB pour déplacer, faire les zéros, palper et diffuser.",
     "openController": "Ouvrir le contrôleur",
@@ -2755,8 +2757,8 @@ export const fr: TranslationDictionary = {
       "other": "{count} déplacements rapides traversent latéralement sous le dessus du brut (à la ligne {line}{opPhrase}, Z{z}). L'outil labourerait la matière en vitesse rapide — un retrait à la hauteur de sécurité est manquant."
     },
     "out-of-bounds": {
-      "one": "{count} déplacement sort du brut ({xMin}…{xMax} × {yMin}…{yMax} mm ; à la ligne {line}{opPhrase}, X{x} Y{y}). Déplacez la trajectoire dans le brut, ou agrandissez le brut dans Paramètres.",
-      "other": "{count} déplacements sortent du brut ({xMin}…{xMax} × {yMin}…{yMax} mm ; à la ligne {line}{opPhrase}, X{x} Y{y}). Déplacez la trajectoire dans le brut, ou agrandissez le brut dans Paramètres."
+      "one": "{count} déplacement sort du brut ({xMin}…{xMax} × {yMin}…{yMax} mm ; à la ligne {line}{opPhrase}, X{x} Y{y}). Déplacez la trajectoire dans le brut, ou agrandissez le brut dans Paramètres du projet.",
+      "other": "{count} déplacements sortent du brut ({xMin}…{xMax} × {yMin}…{yMax} mm ; à la ligne {line}{opPhrase}, X{x} Y{y}). Déplacez la trajectoire dans le brut, ou agrandissez le brut dans Paramètres du projet."
     },
     "over-deep": "Les coupes atteignent {below}mm sous le dessous du brut (dans le martyr) — à la ligne {line}{opPhrase}. Normal pour une coupe traversante sur une planche sacrificielle ; sinon réduisez la profondeur.",
     "fast-plunge": {

@@ -65,7 +65,7 @@ test("live: speeds saved in Machine Settings reach the export screen's estimate"
   await expect(page.locator(".tp-backdrop")).toHaveCount(0);
 
   // 2. Tell it about a deliberately weak machine through the real dialog.
-  await page.locator("#topbar").getByRole("button", { name: "Settings" }).click();
+  await page.locator("#topbar").getByRole("button", { name: "Machine" }).click();
   const dlg = page.locator(".post-settings-dialog");
   await expect(dlg).toBeVisible();
   const field = (label: string) =>
@@ -95,7 +95,7 @@ test("live: speeds saved in Machine Settings reach the export screen's estimate"
   await page.locator(".tp-dialog-footer button", { hasText: "Cancel" }).click();
 
   // 4. Clearing the fields puts it back — blank is "not told", never a zero.
-  await page.locator("#topbar").getByRole("button", { name: "Settings" }).click();
+  await page.locator("#topbar").getByRole("button", { name: "Machine" }).click();
   await field("Rapid speed X/Y").fill("");
   await field("Rapid speed Z").fill("");
   await field("Acceleration").fill("");

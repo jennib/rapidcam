@@ -26,7 +26,6 @@ export const es: TranslationDictionary = {
     "delete": "Eliminar",
     "close": "Cerrar",
     "export": "Exportar",
-    "settings": "Ajustes",
     "edit": "Editar",
     "dismiss": "Descartar",
     "undo": "Deshacer",
@@ -170,6 +169,7 @@ export const es: TranslationDictionary = {
   "topbar": {
     "rcamhubAria": "rcamhub — se abre en una pestaña nueva",
     "untitled": "Sin título",
+    "machine": "Máquina",
     "rcamhubTooltip": "Explora y publica diseños en rcamhub.com",
     "language": "Idioma",
     "languageTooltip": "Seleccionar idioma / Select language / Choisir la langue",
@@ -236,8 +236,8 @@ export const es: TranslationDictionary = {
     "toolpathsFromLayers": "Trayectorias desde capas",
     "toolpathsFromLayersTip": "Crear una trayectoria por capa, usando el tipo de trabajo y ajustes de haz configurados en cada capa",
     "generateGcode": "Generar código G",
-    "sendGcode": "Enviar código G",
-    "sendGcodeTip": "Cargar estas trayectorias en un emisor en ejecución o abrirlas en GEditor",
+    "sendGcode": "Enviar a la máquina",
+    "sendGcodeTip": "Enviar el programa a su máquina por USB (Chrome o Edge), o abrirlo en gSender, ncSender o GEditor",
     "exportTiles": "Exportar por mosaicos…",
     "exportTilesTip": "Dividir un diseño más grande que la mesa en un archivo de código G por mosaico",
     "addOpFirst": "Añade al menos una trayectoria primero",
@@ -714,6 +714,8 @@ export const es: TranslationDictionary = {
     "newProject": "Nuevo proyecto",
     "newProjectDesc": "Iniciar un nuevo dibujo desde cero",
     "openFile": "Abrir archivo",
+    "importFile": "Importar un archivo",
+    "importFileDesc": "SVG, DXF, STL o una imagen",
     "openFileDesc": "Cargar un proyecto existente de RapidCAM",
     "recent": "Recientes",
     "examples": "Ejemplos",
@@ -2140,7 +2142,7 @@ export const es: TranslationDictionary = {
     "sideALoadedMessage": "La cara A está cargada en {app} — pulsa Iniciar allí para ejecutarla.\n\nAl terminar: voltea el material sobre las espigas de centrado, vuelve a poner a cero Z en la nueva cara superior y envía la cara B.",
     "sendSideB": "Enviar cara B",
     "later": "Más tarde",
-    "sideBNotOpened": "Cara B no abierta — pulsa Enviar código G cuando desees abrirla.",
+    "sideBNotOpened": "Cara B no abierta — pulsa Enviar a la máquina cuando desees abrirla.",
     "sideBNotSent": "Cara B no enviada — reabre y envía a {app} cuando estés listo.",
     "openingSideB": "Abriendo cara B en GEditor…",
     "sendingSideB": "Enviando cara B a {app}…",
@@ -2466,7 +2468,7 @@ export const es: TranslationDictionary = {
     "boxGrooves": "Las ranuras son vaciados de profundidad ≈ espesor/2; el panel inferior encaja en ellas.",
     "clearanceGap": "La holgura añade ~{gap} de separación por cara de contacto.",
     "oddFingers": "{n} espigas es un número impar, por lo que este panel no encajará con una copia volteada de sí mismo. Usa un número par para un par autoensamblable.",
-    "clampNoStock": "Este documento no tiene material bruto definido contra el que apoyar la brida — define las dimensiones del material en Ajustes primero.",
+    "clampNoStock": "Este documento no tiene material bruto definido contra el que apoyar la brida — define las dimensiones del material en Ajustes del proyecto primero.",
     "clampOverhangCapped": "El apoyo no puede superar el alcance ({reach}) — usando {used}.",
     "clampWider": "La brida es más ancha que el borde {edge} sobre el que se apoya.",
     "clampOffEnd": "La brida sobresale del extremo de ese borde — sujeta menos material que su anchura nominal.",
@@ -2597,7 +2599,7 @@ export const es: TranslationDictionary = {
     "generate": "Generar"
   },
   "sender": {
-    "title": "Enviar código G",
+    "title": "Enviar a la máquina",
     "webSerialName": "USB directo / Web Serial",
     "webSerialBlurb": "Conéctate directamente a tu controlador GRBL / FluidNC por USB para mover ejes, poner a cero, palpar y transmitir.",
     "openController": "Abrir controlador",
@@ -2763,8 +2765,8 @@ export const es: TranslationDictionary = {
       "other": "{count} movimientos rápidos se desplazan lateralmente por debajo de la superficie del material (primero en la línea {line}{opPhrase}, Z{z}). La herramienta penetraría en el material a velocidad rápida — falta una retracción a Z de seguridad."
     },
     "out-of-bounds": {
-      "one": "{count} movimiento se sale de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}{opPhrase}, X{x} Y{y}). Mueve la trayectoria dentro del material, o aumenta el material en Ajustes.",
-      "other": "{count} movimientos se salen de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}{opPhrase}, X{x} Y{y}). Mueve la trayectoria dentro del material, o aumenta el material en Ajustes."
+      "one": "{count} movimiento se sale de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}{opPhrase}, X{x} Y{y}). Mueve la trayectoria dentro del material, o aumenta el material en Ajustes del proyecto.",
+      "other": "{count} movimientos se salen de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}{opPhrase}, X{x} Y{y}). Mueve la trayectoria dentro del material, o aumenta el material en Ajustes del proyecto."
     },
     "over-deep": "Los cortes profundizan {below}mm por debajo de la base del material (en el mártir) — primero en la línea {line}{opPhrase}. Adecuado para cortes pasantes en mesa de sacrificio; de lo contrario reduce la profundidad.",
     "fast-plunge": {

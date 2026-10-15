@@ -72,7 +72,7 @@ test("laser rotary: cylinder stock, beam-only settings, substituted-axis program
   // actually drove the program — covered by the `M4 S` assertion at the end.
 
   // Machine Settings: the cylinder rows show, the mill-only rotary rows don't.
-  await page.locator("#topbar").getByRole("button", { name: "Settings" }).click();
+  await page.locator("#topbar").getByRole("button", { name: "Machine" }).click();
   const settings = page.locator(".post-settings-dialog");
   await expect(settings).toBeVisible();
   rows = await visibleRows(settings, ".post-settings-field");
