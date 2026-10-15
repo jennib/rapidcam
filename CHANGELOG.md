@@ -21,9 +21,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   screen lights the shapes a finding names on the canvas while the dialog is open, the same way
   the per-toolpath export already did, and clicking a finding highlights just its shapes. Before,
   the same error looked different depending on which button you pressed.
-- **Pre-flight messages name the toolpath.** An out-of-bounds or rapid-through-stock finding now
-  says which toolpath it is in (`in toolpath "Outline"`), not only a G-code line number, and the
-  out-of-bounds fix now says where to make the stock larger: Settings.
+- **Pre-flight messages name the toolpath.** An out-of-bounds, rapid-through-stock, over-deep or
+  fast-plunge finding now says which toolpath it is in (`in toolpath "Outline"`), not only a G-code
+  line number, and the out-of-bounds fix now says where to make the stock larger: Settings.
+- **Laser pre-flight lights the shapes a finding names**, the same as the mill export does.
 - **The welcome screen and example cards say what things are in plain words.** The welcome
   paragraph, the About text and nine example cards no longer lean on CAM terms such as "fully
   constrained", "reflow" or "kerf-compensated"; each one now says what the example shows. Translations

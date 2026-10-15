@@ -2763,10 +2763,10 @@ export const es: TranslationDictionary = {
       "one": "{count} movimiento se sale de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}{opPhrase}, X{x} Y{y}). Mueve la trayectoria dentro del material, o aumenta el material en Ajustes.",
       "other": "{count} movimientos se salen de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}{opPhrase}, X{x} Y{y}). Mueve la trayectoria dentro del material, o aumenta el material en Ajustes."
     },
-    "over-deep": "Los cortes profundizan {below}mm por debajo de la base del material (en el mártir) — primero en la línea {line}. Adecuado para cortes pasantes en mesa de sacrificio; de lo contrario reduce la profundidad.",
+    "over-deep": "Los cortes profundizan {below}mm por debajo de la base del material (en el mártir) — primero en la línea {line}{opPhrase}. Adecuado para cortes pasantes en mesa de sacrificio; de lo contrario reduce la profundidad.",
     "fast-plunge": {
-      "one": "{count} penetración desciende a F{f} — igual o superior a la velocidad de avance de corte (primera en la línea {line}). Penetrar en vertical a esta velocidad sobrecarga la herramienta; reduce el avance de penetración o usa rampa.",
-      "other": "{count} penetraciones descienden a F{f} — igual o superior a la velocidad de avance de corte (primera en la línea {line}). Penetrar en vertical a esta velocidad sobrecarga la herramienta; reduce el avance de penetración o usa rampa."
+      "one": "{count} penetración desciende a F{f} — igual o superior a la velocidad de avance de corte (primera en la línea {line}{opPhrase}). Penetrar en vertical a esta velocidad sobrecarga la herramienta; reduce el avance de penetración o usa rampa.",
+      "other": "{count} penetraciones descienden a F{f} — igual o superior a la velocidad de avance de corte (primera en la línea {line}{opPhrase}). Penetrar en vertical a esta velocidad sobrecarga la herramienta; reduce el avance de penetración o usa rampa."
     },
     "tool-number-collision": {
       "one": "{count} número de herramienta está asignado a más de una fresa ({clashes}). El programa solo pausa cuando cambia el NÚMERO de herramienta, por lo que pasaría de una fresa a la siguiente sin detenerse para el cambio. Asigna a cada herramienta su propio número.",

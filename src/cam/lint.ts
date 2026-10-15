@@ -274,9 +274,13 @@ function checkOverDeep(moves: Move[], ctx: LintContext): LintFinding | null {
     line: first.line,
     message:
       `Cuts reach ${r(below)}mm below the stock bottom (into the spoilboard) — ` +
-      `first at line ${first.line}. Fine for a through-cut on a sacrificial board; ` +
-      `otherwise reduce the depth.`,
-    params: { below: r(below), line: first.line },
+      `first at line ${first.line}${inToolpath(first.op)}. Fine for a through-cut on a sacrificial ` +
+      `board; otherwise reduce the depth.`,
+    params: {
+      below: r(below),
+      line: first.line,
+      ...(first.op ? { opName: first.op } : {}),
+    },
   };
 }
 
@@ -310,9 +314,14 @@ function checkFastPlunge(moves: Move[]): LintFinding | null {
     line: first.line,
     message:
       `${count} plunge${count > 1 ? "s" : ""} descend at F${r(first.f)} — at or above the ` +
-      `cutting feed (first at line ${first.line}). Plunging straight down this fast loads ` +
-      `the tool tip; lower the plunge rate or add a ramp/helix entry.`,
-    params: { count, f: r(first.f), line: first.line },
+      `cutting feed (first at line ${first.line}${inToolpath(first.op)}). Plunging straight down ` +
+      `this fast loads the tool tip; lower the plunge rate or add a ramp/helix entry.`,
+    params: {
+      count,
+      f: r(first.f),
+      line: first.line,
+      ...(first.op ? { opName: first.op } : {}),
+    },
   };
 }
 

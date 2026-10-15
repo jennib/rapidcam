@@ -44,6 +44,32 @@ describe("move-stream findings name the toolpath", () => {
     expect(f.message).toContain(`in toolpath "Outline"`);
   });
 
+  it("over-deep says which toolpath cuts through the stock bottom", () => {
+    const g = [HEADER, "G0 X10 Y10", "G1 Z-3 F300", "G1 X20 Y10 Z-12 F300", "G0 Z5"].join("\n");
+    const f = finding(g, "over-deep");
+    expect(f.params?.opName).toBe("Outline");
+    expect(f.message).toContain(`in toolpath "Outline"`);
+  });
+
+  it("fast-plunge says which toolpath plunges too fast", () => {
+    const g = [HEADER, "G1 X10 Y10 F300", "G1 Z-3 F300", "G0 Z5"].join("\n");
+    const f = finding(g, "fast-plunge");
+    expect(f.params?.opName).toBe("Outline");
+    expect(f.message).toContain(`in toolpath "Outline"`);
+  });
+
+  it("the localized over-deep and fast-plunge sentences carry the toolpath name", () => {
+    const over = finding([HEADER, "G0 X10 Y10", "G1 Z-3 F300", "G1 X20 Y10 Z-12 F300"].join("\n"), "over-deep");
+    const plunge = finding([HEADER, "G1 X10 Y10 F300", "G1 Z-3 F300"].join("\n"), "fast-plunge");
+    setLocaleSetting("fr");
+    expect(lintMessage(over)).toContain("dans la trajectoire « Outline »");
+    expect(lintMessage(plunge)).toContain("dans la trajectoire « Outline »");
+    setLocaleSetting("es");
+    expect(lintMessage(plunge)).toContain(`en la trayectoria "Outline"`);
+    setLocaleSetting("zh-CN");
+    expect(lintMessage(over)).toContain("刀路“Outline”");
+  });
+
   it("control: with no header the message names no toolpath and keeps its shape", () => {
     const g = ["G0 X10 Y10", "G1 Z-3 F300", "G1 X120 Y10 F300", "G0 Z5"].join("\n");
     const f = finding(g, "out-of-bounds");

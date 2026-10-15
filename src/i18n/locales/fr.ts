@@ -2755,10 +2755,10 @@ export const fr: TranslationDictionary = {
       "one": "{count} déplacement sort du brut ({xMin}…{xMax} × {yMin}…{yMax} mm ; à la ligne {line}{opPhrase}, X{x} Y{y}). Déplacez la trajectoire dans le brut, ou agrandissez le brut dans Paramètres.",
       "other": "{count} déplacements sortent du brut ({xMin}…{xMax} × {yMin}…{yMax} mm ; à la ligne {line}{opPhrase}, X{x} Y{y}). Déplacez la trajectoire dans le brut, ou agrandissez le brut dans Paramètres."
     },
-    "over-deep": "Les coupes atteignent {below}mm sous le dessous du brut (dans le martyr) — à la ligne {line}. Normal pour une coupe traversante sur une planche sacrificielle ; sinon réduisez la profondeur.",
+    "over-deep": "Les coupes atteignent {below}mm sous le dessous du brut (dans le martyr) — à la ligne {line}{opPhrase}. Normal pour une coupe traversante sur une planche sacrificielle ; sinon réduisez la profondeur.",
     "fast-plunge": {
-      "one": "{count} plongée descend à F{f} — à la vitesse de coupe ou au-delà (à la ligne {line}). Une descente aussi rapide en ligne droite charge la pointe de l'outil ; réduisez la vitesse de plongée ou ajoutez une entrée en rampe/hélice.",
-      "other": "{count} plongées descendent à F{f} — à la vitesse de coupe ou au-delà (à la ligne {line}). Une descente aussi rapide en ligne droite charge la pointe de l'outil ; réduisez la vitesse de plongée ou ajoutez une entrée en rampe/hélice."
+      "one": "{count} plongée descend à F{f} — à la vitesse de coupe ou au-delà (à la ligne {line}{opPhrase}). Une descente aussi rapide en ligne droite charge la pointe de l'outil ; réduisez la vitesse de plongée ou ajoutez une entrée en rampe/hélice.",
+      "other": "{count} plongées descendent à F{f} — à la vitesse de coupe ou au-delà (à la ligne {line}{opPhrase}). Une descente aussi rapide en ligne droite charge la pointe de l'outil ; réduisez la vitesse de plongée ou ajoutez une entrée en rampe/hélice."
     },
     "tool-number-collision": {
       "one": "{count} numéro d'outil est utilisé par plusieurs fraises différentes ({clashes}). Le programme ne marque une pause que lorsque le NUMÉRO d'outil change, donc il passera directement d'une fraise à l'autre sans s'arrêter pour l'échange. Donnez à chaque fraise son propre numéro.",
