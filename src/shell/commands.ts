@@ -49,6 +49,7 @@ import { type CADDocument, type GroupDef, ORIGIN_ENTITY_ID } from "../model/docu
 import { RasterImageEntity, toggleConstruction } from "../model/entities";
 import { uniqueId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
+import { withMod } from "./platformKeys";
 import { type BooleanOp, booleanSelected } from "../tools/booleanCommand";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
 import { explodeSelected } from "../tools/explodeCommand";
@@ -232,10 +233,10 @@ export function captionShort(b: KeyBinding | undefined): string {
 export function captionLong(b: KeyBinding | undefined): string {
   if (!b) return "";
   const parts: string[] = [];
-  if (b.ctrl) parts.push("Ctrl");
+  if (b.ctrl) parts.push("Mod");
   if (b.shift) parts.push("Shift");
   parts.push(keyName(b.key, true));
-  return parts.join("+");
+  return withMod(parts.join("+"));
 }
 
 /**

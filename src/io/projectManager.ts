@@ -17,6 +17,7 @@ import { selectionBounds } from "../core/transform";
 import { MM_PER_INCH } from "../core/units";
 import { buildOp } from "../generators/suggestOps";
 import { t, tPlural } from "../i18n";
+import { withMod } from "../shell/platformKeys";
 import { unreadableConstraintTypes } from "../model/constraints";
 import { unreadableDimensionTypes } from "../model/dimensions";
 import {
@@ -650,7 +651,7 @@ export class ProjectManager {
     if (hasWork) {
       const proceed = await confirmDialog({
         title: t("dialog.replaceTitle"),
-        message: t("dialog.replaceMessage", { name }),
+        message: withMod(t("dialog.replaceMessage", { name })),
         confirmLabel: t("dialog.replaceConfirm"),
       });
       if (!proceed) return false;

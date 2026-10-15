@@ -98,7 +98,7 @@ export const fr: TranslationDictionary = {
     "origin": "Origine",
     "stock": "Brut",
     "title": "Arborescence de conception",
-    "closeTip": "Fermer l'arborescence (Ctrl+B)",
+    "closeTip": "Fermer l'arborescence (Mod+B)",
     "dimensions": "Cotations",
     "constraints": "Contraintes",
     "nothingDrawn": "Aucun élément dessiné pour l'instant.",
@@ -194,8 +194,8 @@ export const fr: TranslationDictionary = {
       "other": "La forme mesurée a été remplacée : ces cotes ne sont plus attachées à rien — elles ne s'affichent plus et ne retiennent rien. Annulez la modification, ou supprimez et réappliquez les cotes."
     },
     "patternStale": {
-      "one": "⟳ {count} motif obsolète — Ctrl+Shift+P",
-      "other": "⟳ {count} motifs obsolètes — Ctrl+Shift+P"
+      "one": "⟳ {count} motif obsolète — Mod+Shift+P",
+      "other": "⟳ {count} motifs obsolètes — Mod+Shift+P"
     },
     "patternBlocked": {
       "one": "{count} motif non recalculable — le panneau rempli a été supprimé",
@@ -697,7 +697,7 @@ export const fr: TranslationDictionary = {
   "welcome": {
     "welcomeBack": "Bon retour",
     "welcomeTitle": "Bienvenue sur RapidCAM",
-    "welcomeDesc": "RapidCAM est un éditeur de CAO/FAO paramétrique 2D conçu pour la CNC et le laser. Dessinez avec une géométrie entièrement contrainte et des variables pour garder votre conception exacte au fil de vos itérations. Lorsque vous êtes prêt, générez du G-code pour les profils, les poches, la gravure en V, la gravure en relief 3D, le 4e axe rotatif et la gravure laser directement depuis votre dessin.",
+    "welcomeDesc": "RapidCAM transforme un dessin en code G pour votre CNC ou votre laser. Dessinez la pièce avec des dimensions exactes, ajoutez des trajectoires pour les profils, poches, gravures en V, reliefs 3D et gravures, puis générez le programme. « Paramétrique » signifie que, lorsque vous changez un nombre, tout le dessin suit.",
     "start": "Démarrer",
     "restoreDraft": "Restaurer le brouillon non enregistré",
     "restoreDraftDesc": "Récupérer « {name} » ({time})",
@@ -800,7 +800,7 @@ export const fr: TranslationDictionary = {
     "discardActionOpenExample": "ouvrir l'exemple « {name} »",
     "discardActionOpenHubDesign": "ouvrir « {name} » depuis rcamhub",
     "replaceTitle": "Remplacer le dessin actuel ?",
-    "replaceMessage": "Le dessin actuel sera remplacé par « {name} ».\nVous pouvez annuler l'importation ensuite (Ctrl+Z).",
+    "replaceMessage": "Le dessin actuel sera remplacé par « {name} ».\nVous pouvez annuler l'importation ensuite (Mod+Z).",
     "replaceConfirm": "Remplacer",
     "repairDxfTitle": "Réparer le dessin importé ?",
     "repairDxfMessage": "Babel a trouvé {issues} dans ce DXF, surlignés sur le canevas.\n\nLa réparation soude les discontinuités et supprime les entités dupliquées/vides pour permettre au CAM de chaîner les contours.",
@@ -1270,15 +1270,15 @@ export const fr: TranslationDictionary = {
     },
     "bracket": {
       "name": "Équerre en L",
-      "description": "Un profilé en L entièrement contraint avec des contraintes H/V."
+      "description": "Une équerre en L. Ses deux côtés restent d'équerre l'un par rapport à l'autre quand vous changez les dimensions."
     },
     "clamped-toolplate": {
       "name": "Plaque d'outillage bridée",
-      "description": "Une plaque maintenue par des brides générées, avec une poche profonde évidée de façon adaptative."
+      "description": "Une plaque maintenue par des brides générées, avec une poche profonde évidée en passes légères."
     },
     "enclosure-lid": {
       "name": "Couvercle de boîtier",
-      "description": "Un couvercle évidé : la poche est définie par ses contours et survit aux modifications."
+      "description": "Un couvercle avec une poche. La poche suit son contour quand vous modifiez la forme."
     },
     "flip-spacer-block": {
       "name": "Cale d'espacement réversible",
@@ -1298,7 +1298,7 @@ export const fr: TranslationDictionary = {
     },
     "laser-coaster": {
       "name": "Sous-verre laser",
-      "description": "Un sous-verre laser avec gravures et découpe compensée de la saignée."
+      "description": "Un sous-verre laser : un motif gravé, puis une découpe dont la largeur tient compte du faisceau."
     },
     "mounting-plate-cam": {
       "name": "Plaque de montage + CFAO",
@@ -1306,7 +1306,7 @@ export const fr: TranslationDictionary = {
     },
     "mounting-plate": {
       "name": "Plaque de montage",
-      "description": "Une plaque entièrement contrainte de 120 × 80 mm avec quatre trous de coin de Ø8."
+      "description": "Une plaque de 120 × 80 mm avec quatre trous Ø8 dans les angles. Toutes les cotes sont verrouillées : elle reste exacte quand vous changez un nombre."
     },
     "nested-sheet": {
       "name": "Tôle imbriquée",
@@ -1314,15 +1314,15 @@ export const fr: TranslationDictionary = {
     },
     "parametric-box": {
       "name": "Panneaux de boîte paramétrique",
-      "description": "Trois panneaux en kit redimensionnés ensemble par quatre variables et une liaison."
+      "description": "Trois panneaux à plat qui se redimensionnent ensemble. Changez quatre nombres et les trois s'ajustent à nouveau."
     },
     "rcam-logo": {
       "name": "Logo RapidCAM",
-      "description": "L'emblème RapidCAM en esquisse : courbes de Bézier, géométrie de construction, contraintes."
+      "description": "Le logo RapidCAM dessiné comme une esquisse. Les lignes d'aide en tirets guident le dessin et ne sont jamais coupées."
     },
     "relief-medallion": {
       "name": "Médaillon en bas-relief",
-      "description": "Un bas-relief 3D usiné à partir d'une carte de hauteur, ébauché puis fini."
+      "description": "Un bas-relief 3D sculpté à partir d'une image en niveaux de gris. Les zones claires restent hautes, les zones sombres sont plus creusées."
     },
     "rotary-spiral-dowel": {
       "name": "Tourillon hélicoïdal rotatif",
@@ -1330,7 +1330,7 @@ export const fr: TranslationDictionary = {
     },
     "round-bar-center-finder": {
       "name": "Chercheur de centre pour barre ronde",
-      "description": "Une plaque d'angle avec bordures et rainure sur la bissectrice qui trouve le centre d'une barre ronde."
+      "description": "Une plaque d'angle avec rebords et une fente en diagonale qui aide à trouver le centre d'une barre ronde."
     },
     "round-bar-center-finder-laser": {
       "name": "Chercheur de centre pour barre ronde (laser)",
@@ -2603,7 +2603,7 @@ export const fr: TranslationDictionary = {
     "download": "Télécharger"
   },
   "about": {
-    "desc": "RapidCAM est un éditeur CAO/FAO 2D paramétrique conçu pour la CNC. Dessinez avec une géométrie entièrement contrainte — cotes et contraintes de parallélisme, de perpendicularité et de coïncidence gardent votre dessin exact au fil des itérations. Quand vous êtes prêt, générez les contours, poches et gravures en G-code directement depuis votre dessin.",
+    "desc": "RapidCAM transforme un dessin en code G pour votre CNC. Changez un nombre et tout le dessin suit. Quand vous êtes prêt, générez le code G des profils, poches et tracés de gravure directement depuis votre dessin.",
     "version": "Version {version}",
     "coffee": "Offrez-moi un café",
     "desktopBefore": "Également disponible en ",

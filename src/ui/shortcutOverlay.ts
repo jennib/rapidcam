@@ -13,26 +13,27 @@
  */
 
 import { t } from "../i18n";
+import { withMod } from "../shell/platformKeys";
 import { TOOLS } from "../tools/shortcuts";
 import { showHelpDialog } from "./helpDialog";
 import { registerModal } from "./modal";
 
 export const EDITING_KEYS: [string, string][] = [
-  ["Ctrl+C / Ctrl+X / Ctrl+V", "Copy / cut / paste"],
-  ["Ctrl+D", "Duplicate"],
-  ["Ctrl+A", "Select all"],
+  ["Mod+C / Mod+X / Mod+V", "Copy / cut / paste"],
+  ["Mod+D", "Duplicate"],
+  ["Mod+A", "Select all"],
   ["Arrows (+Shift / +Alt)", "Nudge selection (larger / finer)"],
   ["Delete", "Delete selection"],
-  ["Ctrl+Z", "Undo"],
-  ["Ctrl+Shift+Z / Ctrl+Y", "Redo (either chord)"],
-  ["Ctrl+G", "Make block"],
-  ["Ctrl+E", "Edit block"],
-  ["Ctrl+Shift+G", "Explode block"],
-  ["Ctrl+J / Ctrl+Shift+J", "Join / explode"],
-  ["Ctrl+Shift+P", "Regenerate stale patterns"],
+  ["Mod+Z", "Undo"],
+  ["Mod+Shift+Z / Mod+Y", "Redo (either chord)"],
+  ["Mod+G", "Make block"],
+  ["Mod+E", "Edit block"],
+  ["Mod+Shift+G", "Explode block"],
+  ["Mod+J / Mod+Shift+J", "Join / explode"],
+  ["Mod+Shift+P", "Regenerate stale patterns"],
   ["X", "Toggle construction geometry"],
   ["Z", "Zoom to selection"],
-  ["Ctrl+B", "Show / hide the design tree"],
+  ["Mod+B", "Show / hide the design tree"],
   ["Ctrl while dragging", "Disable snapping for that move"],
   ["Shift + drag", "Marquee select, even starting over objects"],
   ["Space + drag / middle drag", "Pan"],
@@ -168,7 +169,7 @@ function localizeRows(
     return s !== key ? s : fallback;
   };
   return rows.map(([keys, action], i) => [
-    tr(`shortcuts.${prefix}Key${i}`, keys),
+    withMod(tr(`shortcuts.${prefix}Key${i}`, keys)),
     tr(`shortcuts.${prefix}${i}`, action),
   ]);
 }
