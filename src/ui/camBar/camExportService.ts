@@ -214,6 +214,10 @@ export class CamExportService {
       estimatedCutSeconds: preview.cutSeconds,
       estimatedRapidSeconds: preview.rapidSeconds,
       isExperimental: post.isExperimental,
+      highlight: (ids) => {
+        this.doc.toolpathHighlightIds = ids ? new Set(ids) : null;
+        this.doc.emitViewChange();
+      },
     });
     if (!proceed) return;
 

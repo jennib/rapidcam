@@ -2690,9 +2690,9 @@ export const zh: TranslationDictionary = {
     "out-of-bounds": {
       "other": "{count} 次移动超出毛坯范围（{xMin}…{xMax} × {yMin}…{yMax} mm；首次出现在第 {line} 行{opPhrase}，X{x} Y{y}）。请将刀路移入毛坯范围内，或在“设置”中加大毛坯。"
     },
-    "over-deep": "切削深度超出毛坯底面 {below}mm（进入垫板）— 首次出现在第 {line} 行。若为牺牲板上的通切则无妨；否则请减小深度。",
+    "over-deep": "切削深度超出毛坯底面 {below}mm（进入垫板）— 首次出现在第 {line} 行{opPhrase}。若为牺牲板上的通切则无妨；否则请减小深度。",
     "fast-plunge": {
-      "other": "{count} 次下刀速度为 F{f} — 达到或超过切削进给速度（首次出现在第 {line} 行）。以此速度直线下刀会加重刀尖负荷；请降低下刀速度或改用斜坡/螺旋式下刀。"
+      "other": "{count} 次下刀速度为 F{f} — 达到或超过切削进给速度（首次出现在第 {line} 行{opPhrase}）。以此速度直线下刀会加重刀尖负荷；请降低下刀速度或改用斜坡/螺旋式下刀。"
     },
     "tool-number-collision": {
       "other": "{count} 个刀具编号被多把不同刀具使用（{clashes}）。程序仅在刀具编号改变时才会暂停，因此将直接从一把刀具切换到下一把而不会停止换刀。请为每把刀具分配唯一的编号。"

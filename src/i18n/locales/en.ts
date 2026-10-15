@@ -2749,10 +2749,10 @@ export const en = {
       "one": "{count} move travels outside the stock ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}{opPhrase}, X{x} Y{y}). Move the toolpath inside the stock, or make the stock larger in Settings.",
       "other": "{count} moves travel outside the stock ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}{opPhrase}, X{x} Y{y}). Move the toolpath inside the stock, or make the stock larger in Settings."
     },
-    "over-deep": "Cuts reach {below}mm below the stock bottom (into the spoilboard) — first at line {line}. Fine for a through-cut on a sacrificial board; otherwise reduce the depth.",
+    "over-deep": "Cuts reach {below}mm below the stock bottom (into the spoilboard) — first at line {line}{opPhrase}. Fine for a through-cut on a sacrificial board; otherwise reduce the depth.",
     "fast-plunge": {
-      "one": "{count} plunge descends at F{f} — at or above the cutting feed (first at line {line}). Plunging straight down this fast loads the tool tip; lower the plunge rate or add a ramp/helix entry.",
-      "other": "{count} plunges descend at F{f} — at or above the cutting feed (first at line {line}). Plunging straight down this fast loads the tool tip; lower the plunge rate or add a ramp/helix entry."
+      "one": "{count} plunge descends at F{f} — at or above the cutting feed (first at line {line}{opPhrase}). Plunging straight down this fast loads the tool tip; lower the plunge rate or add a ramp/helix entry.",
+      "other": "{count} plunges descend at F{f} — at or above the cutting feed (first at line {line}{opPhrase}). Plunging straight down this fast loads the tool tip; lower the plunge rate or add a ramp/helix entry."
     },
     "tool-number-collision": {
       "one": "{count} tool number is used by more than one cutter ({clashes}). The program only pauses where the tool NUMBER changes, so it will run straight from one cutter into the next without stopping for the swap. Give each cutter its own number.",
