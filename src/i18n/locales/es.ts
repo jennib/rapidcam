@@ -591,6 +591,8 @@ export const es: TranslationDictionary = {
     "autoToolChanger": "Cambiador automático de herramientas (emitir T/M6)",
     "postProcessorTip": "El dialecto de G-code que entiende el controlador de tu máquina. La mayoría de fresadoras de aficionado y láseres de diodo usan GRBL; elige el que espere tu controlador o tu programa emisor. Uno equivocado puede dar errores o líneas que la máquina ignora.",
     "autoToolChangerTip": "Márcalo solo si tu máquina cambia de herramienta por sí sola. La mayoría de fresadoras de aficionado no lo hace: un controlador GRBL se detiene con un error en el comando de cambio de herramienta. Sin marcar, el programa señala cada cambio con un comentario.",
+    "pauseManualTool": "Pausar en los cambios manuales de herramienta (emitir M0)",
+    "pauseManualToolTip": "Detiene el programa en cada cambio de herramienta para que cambies la fresa. Desactívalo solo si tu emisor no debe pausar ahí.",
     "hasCoolant": "La máquina dispone de refrigerante (mostrar opciones y emitir M7/M8/M9)",
     "embedThumbnail": "Incrustar miniatura de la pieza en el código G exportado",
     "bedTravelX": "Recorrido en X de la mesa ({unit})",

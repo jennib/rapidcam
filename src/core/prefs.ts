@@ -150,6 +150,28 @@ export function setHasToolChanger(v: boolean): void {
   }
 }
 
+/**
+ * Whether a manual tool change stops the program with an active M0. On by default:
+ * a hobby router has no changer, and a program that never stops for a cutter swap
+ * runs the next cutter in the old one's place. Off restores the commented-out M0.
+ */
+const PAUSE_MANUAL_KEY = StorageKeys.pauseManualToolChange;
+export function getPauseAtManualToolChange(): boolean {
+  try {
+    return localStorage.getItem(PAUSE_MANUAL_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function setPauseAtManualToolChange(v: boolean): void {
+  try {
+    localStorage.setItem(PAUSE_MANUAL_KEY, v ? "1" : "0");
+  } catch {
+    /* private mode / storage disabled — preference simply doesn't persist */
+  }
+}
+
 export function getRotaryAxisWord(): RotaryAxisWord {
   try {
     // Validate rather than cast — localStorage is external input.

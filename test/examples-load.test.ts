@@ -103,17 +103,14 @@ describe("bundled examples load and post", () => {
  * Keep this honest. A code belongs here only when the example could not be
  * authored to avoid it — not when nobody has got round to fixing it.
  */
-const ALLOWED_WARNINGS: Record<string, string> = {
-  // `cam/gcode.ts` writes the pause as `; M0 ; uncomment to pause for manual
-  // tool change` — commented, hardcoded, with no setting. So EVERY multi-tool
-  // job warns, and no example can author its way out of it; the only alternative
-  // would be to ship nothing but single-tool jobs. Whether the post should offer
-  // an active M0 is a real question, and a separate one.
-  "missing-tool-change": "the post always comments out its M0; no example can avoid it",
-};
+// Nothing is allow-listed. A multi-tool job now writes an active M0 at each change
+// (Machine Settings can turn that off), so the examples pause and the tool-change
+// advisory no longer fires on them. The control below checks the advisory with the
+// switch off, so the linter is still seen to run.
+const ALLOWED_WARNINGS: Record<string, string> = {};
 
 describe("bundled examples survive their own pre-flight", () => {
-  const findingsFor = (file: string) => {
+  const findingsFor = (file: string, opts: { pauseAtManualToolChange?: boolean } = {}) => {
     const parsed = parseRcam(readFileSync(join(examplesDir, file), "utf8"));
     const doc = new CADDocument({ width: 100, height: 100 });
     applyFile(doc, parsed);
@@ -121,7 +118,7 @@ describe("bundled examples survive their own pre-flight", () => {
     if (doc.operations.length === 0) return [];
     const program = doc.isRotary
       ? generateRotaryProgram(doc).program
-      : generateGCode(doc.operations, doc);
+      : generateGCode(doc.operations, doc, opts);
     return lintGCode(program, buildLintContext(doc));
   };
 
@@ -143,9 +140,11 @@ describe("bundled examples survive their own pre-flight", () => {
     // that silently returned nothing — a broken context, a post that stopped
     // emitting — would satisfy all of them perfectly. So something must still be
     // found: the multi-tool examples must still report their tool-change pause.
-    const seen = exampleFiles.flatMap((f) => findingsFor(f).map((x) => x.code));
-    expect(seen.length, "no example produced any finding at all").toBeGreaterThan(0);
-    expect(seen).toContain("missing-tool-change");
+    const withSwitchOff = exampleFiles.flatMap((f) =>
+      findingsFor(f, { pauseAtManualToolChange: false }).map((x) => x.code),
+    );
+    expect(withSwitchOff.length, "no example produced any finding at all").toBeGreaterThan(0);
+    expect(withSwitchOff).toContain("missing-tool-change");
   });
 
   it("every allow-listed code is still reachable", () => {

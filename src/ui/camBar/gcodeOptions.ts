@@ -9,6 +9,7 @@ import {
   isToolChangerAssumed,
   getMachineHasCoolant,
   getMotion,
+  getPauseAtManualToolChange,
   getPostFor,
   getRotaryAxisWord,
 } from "../../core/prefs";
@@ -48,6 +49,7 @@ export function gcodeOptionsFromPrefs(doc: CADDocument): GCodeOptions {
     postProcessor: getPostFor(doc.isLaser ? "laser" : "mill"),
     hasToolChanger: getHasToolChanger(),
     toolChangerAssumed: isToolChangerAssumed(),
+    pauseAtManualToolChange: getPauseAtManualToolChange(),
     rotaryAxisWord: getRotaryAxisWord(),
     arcTolerance: getArcTolerance(),
     bed: getBed(),

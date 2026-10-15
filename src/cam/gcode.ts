@@ -2594,6 +2594,11 @@ export interface GCodeOptions {
    * so the pre-flight check can say a program's tool change is an assumption.
    */
   toolChangerAssumed?: boolean;
+  /**
+   * Stop the program with an active M0 at a manual tool change. Undefined means on.
+   * Off writes the M0 commented out, for a sender or machine that must not pause there.
+   */
+  pauseAtManualToolChange?: boolean;
 }
 
 /**
@@ -2916,7 +2921,13 @@ function emitProgram(
           lines.push(`G0 X${n(tp.x)} Y${n(tp.y)} ; park for tool change`);
         }
         lines.push(`; *** Manual tool change to T${op.toolNumber} (⌀${op.diameter}mm) ***`);
-        lines.push("; M0 ; uncomment to pause for manual tool change");
+        // Active by default: the program stops for the swap. The built-in sender pauses
+        // at the marker above and does not send this M0 (io/webserial.ts).
+        lines.push(
+          opts.pauseAtManualToolChange === false
+            ? "; M0 ; uncomment to pause for manual tool change"
+            : "M0 ; pause for manual tool change",
+        );
       }
 
       lines.push(`M3 S${op.spindleSpeed} ; spindle on`);
