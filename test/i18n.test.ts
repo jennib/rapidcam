@@ -1021,15 +1021,15 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
 
   it("translates tool hints reactively across locales", () => {
     setLocaleSetting("en");
-    expect(getToolHint("select")).toContain("Drag = move");
+    expect(getToolHint("select")).toContain("Drag to move");
     expect(getToolHint("line")).toContain("Click start then end");
 
     setLocaleSetting("fr");
-    expect(getToolHint("select")).toContain("Glisser = déplacer");
+    expect(getToolHint("select")).toContain("Glisser pour déplacer");
     expect(getToolHint("line")).toContain("Cliquer le début");
 
     setLocaleSetting("zh-CN");
-    expect(getToolHint("select")).toContain("拖拽 = 移动");
+    expect(getToolHint("select")).toContain("拖拽移动");
     expect(getToolHint("line")).toContain("点击起点后点击终点");
   });
 

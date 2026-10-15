@@ -29,8 +29,8 @@ describe("needsDesktopGate", () => {
   };
   const cases: [string, Partial<ScreenFacts>, boolean][] = [
     ["a laptop is not gated", {}, false],
-    ["exactly 1024 x 600 is not gated", { innerWidth: 1024, innerHeight: 600 }, false],
-    ["1023 wide is gated", { innerWidth: 1023 }, true],
+    ["exactly 900 x 600 is not gated", { innerWidth: 900, innerHeight: 600 }, false],
+    ["899 wide is gated", { innerWidth: 899 }, true],
     ["599 tall is gated", { innerHeight: 599 }, true],
     [
       "a phone is gated",

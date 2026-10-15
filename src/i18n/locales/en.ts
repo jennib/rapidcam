@@ -1228,7 +1228,7 @@ export const en = {
     "faceTwoSided": "Face (two-sided)"
   },
   "toolHints": {
-    "select": "Drag = move · Shift+drag = marquee · Ctrl+click = pick points · double-click = enter block / chain select",
+    "select": "Drag to move · Shift+drag to select a box · ? lists all shortcuts",
     "line": "Click start then end, or drag · Shift = ortho · type for an exact length/angle",
     "rect": "Click two corners, or drag · Alt = from centre · type for an exact W×H",
     "circle": "Click the centre then a point on it, or drag out · type for an exact diameter",
@@ -1964,7 +1964,7 @@ export const en = {
   "mobileGate": {
     "lead": "Parametric CAD/CAM for desktop CNC machines and lasers.",
     "body": "Drawing and toolpaths need a keyboard, a mouse and a screen at least 1024 px wide. Open RapidCAM on your computer, or have a look at what people have made.",
-    "narrowBody": "This window is {width} px wide. RapidCAM needs at least 1024 px. Widen the window, or continue anyway.",
+    "narrowBody": "This window is {width} px wide. RapidCAM needs at least 900 px. Widen the window, or continue anyway.",
     "send": "Send me the link",
     "copied": "Link copied — paste it on your computer",
     "shareText": "Open this on your computer to use RapidCAM.",
@@ -2640,6 +2640,10 @@ export const en = {
     "editKey16": "Shift + drag",
     "editKey17": "Space + drag / middle drag",
     "editKey18": "Escape",
+    "edit19": "Pick individual points on a shape",
+    "edit20": "Select the connected chain of lines (or enter a block)",
+    "editKey19": "Ctrl + click",
+    "editKey20": "Double-click",
     "con0": "Horizontal / vertical",
     "con1": "Coincident",
     "con2": "Parallel / perpendicular",

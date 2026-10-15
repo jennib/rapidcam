@@ -1213,7 +1213,7 @@ export const zh: TranslationDictionary = {
     "faceTwoSided": "加工面 (双面工序)"
   },
   "toolHints": {
-    "select": "拖拽 = 移动 · Shift+拖拽 = 框选 · Ctrl+点击 = 拾取点 · 双击 = 进入图块 / 链式选择",
+    "select": "拖拽移动 · Shift+拖拽框选 · 按 ? 查看全部快捷键",
     "line": "点击起点后点击终点，或拖拽 · Shift = 正交 · 输入以精确指定长度/角度",
     "rect": "点击两角点，或拖拽 · Alt = 中心向外 · 输入以精确指定宽×高",
     "circle": "点击圆心后点击圆上一点，或拖拽 · 输入以精确指定直径",
@@ -1927,7 +1927,7 @@ export const zh: TranslationDictionary = {
   "mobileGate": {
     "lead": "面向桌面数控机床和激光机的参数化 CAD/CAM。",
     "body": "绘图和刀路需要键盘、鼠标以及至少 1024 像素宽的屏幕。请在电脑上打开 RapidCAM，或先看看大家做了什么。",
-    "narrowBody": "此窗口宽 {width} px。RapidCAM 需要至少 1024 px。请加宽窗口，或仍然继续。",
+    "narrowBody": "此窗口宽 {width} px。RapidCAM 需要至少 900 px。请加宽窗口，或仍然继续。",
     "send": "把链接发给我",
     "copied": "链接已复制 — 请粘贴到电脑上打开",
     "shareText": "请在电脑上打开此链接使用 RapidCAM。",
@@ -2585,6 +2585,10 @@ export const zh: TranslationDictionary = {
     "editKey16": "Shift + 拖动",
     "editKey17": "空格 + 拖动 / 中键拖动",
     "editKey18": "Esc",
+    "edit19": "拾取形状上的单个点",
+    "edit20": "选择相连的线段链（或进入图块）",
+    "editKey19": "Ctrl + 点击",
+    "editKey20": "双击",
     "con0": "水平 / 竖直",
     "con1": "重合",
     "con2": "平行 / 垂直",
