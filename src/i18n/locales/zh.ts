@@ -2402,7 +2402,7 @@ export const zh: TranslationDictionary = {
     "boxGrooves": "槽是约为厚度一半深的型腔，底板嵌入其中。",
     "clearanceGap": "间隙会在每个配合面上增加约 {gap} 的缝。",
     "oddFingers": "{n} 个指接齿是奇数，此板无法与翻转后的自身副本咬合 — 两端都是齿对齿。要让两块相同的板咬合，请使用偶数。",
-    "clampNoStock": "此文档没有可压紧的毛坯 — 请先在设置中设定毛坯尺寸。",
+    "clampNoStock": "此文档没有可压紧的毛坯 — 请先在项目设置中设定毛坯尺寸。",
     "clampOverhangCapped": "压入长度不能超过伸出长度（{reach}）— 改用 {used}。",
     "clampWider": "压板比其所在的 {edge} 边还宽。",
     "clampOffEnd": "压板伸出了该边的端部 — 实际压住的材料少于其宽度。",
@@ -2693,7 +2693,7 @@ export const zh: TranslationDictionary = {
       "other": "{count} 次快速移动在毛坯顶面以下发生侧向位移（首次出现在第 {line} 行{opPhrase}，Z{z}）。刀具将以快速移动速度铲入材料 — 缺少提刀至安全高度的动作。"
     },
     "out-of-bounds": {
-      "other": "{count} 次移动超出毛坯范围（{xMin}…{xMax} × {yMin}…{yMax} mm；首次出现在第 {line} 行{opPhrase}，X{x} Y{y}）。请将刀路移入毛坯范围内，或在“设置”中加大毛坯。"
+      "other": "{count} 次移动超出毛坯范围（{xMin}…{xMax} × {yMin}…{yMax} mm；首次出现在第 {line} 行{opPhrase}，X{x} Y{y}）。请将刀路移入毛坯范围内，或在“项目设置”中加大毛坯。"
     },
     "over-deep": "切削深度超出毛坯底面 {below}mm（进入垫板）— 首次出现在第 {line} 行{opPhrase}。若为牺牲板上的通切则无妨；否则请减小深度。",
     "fast-plunge": {

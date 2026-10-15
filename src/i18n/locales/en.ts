@@ -2454,7 +2454,7 @@ export const en = {
     "boxGrooves": "Grooves are pockets ≈ thickness/2 deep; the bottom panel drops into them.",
     "clearanceGap": "Clearance adds ~{gap} of gap per mating face.",
     "oddFingers": "{n} fingers is an odd count, so this panel will not mesh with a flipped copy of itself — a tab meets a tab at each end. Use an even count for a self-mating pair.",
-    "clampNoStock": "This document has no stock to clamp against — set a stock size in Settings first.",
+    "clampNoStock": "This document has no stock to clamp against — set a stock size in Project Settings first.",
     "clampOverhangCapped": "Overhang can't exceed reach ({reach}) — using {used}.",
     "clampWider": "Clamp is wider than the {edge} edge it sits on.",
     "clampOffEnd": "Clamp hangs off the end of that edge — it grips less material than its width.",
@@ -2751,8 +2751,8 @@ export const en = {
       "other": "{count} rapid moves travel sideways below the stock top (first at line {line}{opPhrase}, Z{z}). The tool would plough through material at rapid speed — a retract to safe Z is missing."
     },
     "out-of-bounds": {
-      "one": "{count} move travels outside the stock ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}{opPhrase}, X{x} Y{y}). Move the toolpath inside the stock, or make the stock larger in Settings.",
-      "other": "{count} moves travel outside the stock ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}{opPhrase}, X{x} Y{y}). Move the toolpath inside the stock, or make the stock larger in Settings."
+      "one": "{count} move travels outside the stock ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}{opPhrase}, X{x} Y{y}). Move the toolpath inside the stock, or make the stock larger in Project Settings.",
+      "other": "{count} moves travel outside the stock ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}{opPhrase}, X{x} Y{y}). Move the toolpath inside the stock, or make the stock larger in Project Settings."
     },
     "over-deep": "Cuts reach {below}mm below the stock bottom (into the spoilboard) — first at line {line}{opPhrase}. Fine for a through-cut on a sacrificial board; otherwise reduce the depth.",
     "fast-plunge": {

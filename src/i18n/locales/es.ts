@@ -2468,7 +2468,7 @@ export const es: TranslationDictionary = {
     "boxGrooves": "Las ranuras son vaciados de profundidad ≈ espesor/2; el panel inferior encaja en ellas.",
     "clearanceGap": "La holgura añade ~{gap} de separación por cara de contacto.",
     "oddFingers": "{n} espigas es un número impar, por lo que este panel no encajará con una copia volteada de sí mismo. Usa un número par para un par autoensamblable.",
-    "clampNoStock": "Este documento no tiene material bruto definido contra el que apoyar la brida — define las dimensiones del material en Ajustes primero.",
+    "clampNoStock": "Este documento no tiene material bruto definido contra el que apoyar la brida — define las dimensiones del material en Ajustes del proyecto primero.",
     "clampOverhangCapped": "El apoyo no puede superar el alcance ({reach}) — usando {used}.",
     "clampWider": "La brida es más ancha que el borde {edge} sobre el que se apoya.",
     "clampOffEnd": "La brida sobresale del extremo de ese borde — sujeta menos material que su anchura nominal.",
@@ -2765,8 +2765,8 @@ export const es: TranslationDictionary = {
       "other": "{count} movimientos rápidos se desplazan lateralmente por debajo de la superficie del material (primero en la línea {line}{opPhrase}, Z{z}). La herramienta penetraría en el material a velocidad rápida — falta una retracción a Z de seguridad."
     },
     "out-of-bounds": {
-      "one": "{count} movimiento se sale de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}{opPhrase}, X{x} Y{y}). Mueve la trayectoria dentro del material, o aumenta el material en Ajustes.",
-      "other": "{count} movimientos se salen de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}{opPhrase}, X{x} Y{y}). Mueve la trayectoria dentro del material, o aumenta el material en Ajustes."
+      "one": "{count} movimiento se sale de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}{opPhrase}, X{x} Y{y}). Mueve la trayectoria dentro del material, o aumenta el material en Ajustes del proyecto.",
+      "other": "{count} movimientos se salen de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}{opPhrase}, X{x} Y{y}). Mueve la trayectoria dentro del material, o aumenta el material en Ajustes del proyecto."
     },
     "over-deep": "Los cortes profundizan {below}mm por debajo de la base del material (en el mártir) — primero en la línea {line}{opPhrase}. Adecuado para cortes pasantes en mesa de sacrificio; de lo contrario reduce la profundidad.",
     "fast-plunge": {
