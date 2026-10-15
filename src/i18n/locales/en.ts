@@ -577,6 +577,8 @@ export const en = {
     "autoToolChanger": "Automatic tool changer (emit T/M6)",
     "postProcessorTip": "The dialect of G-code your machine's controller understands. Most hobby routers and diode lasers run GRBL, so choose the one your controller or sender software expects. The wrong one can mean errors, or lines the machine ignores.",
     "autoToolChangerTip": "Tick this only if your machine swaps cutters by itself. Most hobby routers do not: a GRBL controller stops with an error on the tool-change command. Left unticked, the program marks each swap with a comment instead.",
+    "pauseManualTool": "Pause at manual tool changes (emit M0)",
+    "pauseManualToolTip": "Stops the program at each tool change so you can swap the cutter. Turn this off only if your sender must not pause there.",
     "hasCoolant": "Machine has coolant (show coolant options & emit M7/M8/M9)",
     "embedThumbnail": "Embed a part preview (thumbnail) in exported G-code",
     "bedTravelX": "Bed travel X ({unit})",

@@ -73,6 +73,7 @@ export const StorageKeys = {
   /** Machine has an automatic tool changer (emit T/M6). Moved off the document
    *  in .rcam v3 — it is a router capability, not a property of a drawing. */
   hasToolChanger: "rcam:machine:has-tool-changer",
+  pauseManualToolChange: "rcam:machine:pause-manual-tool-change",
   /** Which axis word this machine's 4th axis answers to ("A" | "B"). */
   rotaryAxisWord: "rcam:machine:rotary-axis-word",
   /** Chord tolerance (mm) for flattening arcs into a rotary wrap — a controller

@@ -8,6 +8,7 @@ import {
   getCustomGcode,
   getEmbedGcodeThumbnails,
   getHasToolChanger,
+  getPauseAtManualToolChange,
   getMachineHasCoolant,
   getMotion,
   getPostFor,
@@ -19,6 +20,7 @@ import {
   setCustomGcode,
   setEmbedGcodeThumbnails,
   setHasToolChanger,
+  setPauseAtManualToolChange,
   setMachineHasCoolant,
   setMotion,
   setPostFor,
@@ -128,6 +130,12 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   tcCheck.checked = getHasToolChanger();
   const tcRow = checkRow(t("machineSettings.autoToolChanger"), tcCheck);
   tcRow.title = t("machineSettings.autoToolChangerTip");
+
+  const pauseCheck = document.createElement("input");
+  pauseCheck.type = "checkbox";
+  pauseCheck.checked = getPauseAtManualToolChange();
+  const pauseRow = checkRow(t("machineSettings.pauseManualTool"), pauseCheck);
+  pauseRow.title = t("machineSettings.pauseManualToolTip");
 
   const coolantCheck = document.createElement("input");
   coolantCheck.type = "checkbox";
@@ -470,6 +478,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     setPostFor(isLaser(kind) ? "laser" : "mill", ppSelect.value);
     setRuidaHomingCorner(homingSelect.value as "top-right" | "top-left" | "bottom-left");
     setHasToolChanger(tcCheck.checked);
+    setPauseAtManualToolChange(pauseCheck.checked);
     setRotaryAxisWord(rWordSelect.value as "A" | "B");
     setArcTolerance(Math.max(0.001, Number(tolInput.value) || ARC_TOL_DEFAULT));
     // Blank (or junk) clears it back to unset rather than storing a zero.
@@ -511,6 +520,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     ruidaBanner,
     homingRow,
     tcRow,
+    pauseRow,
     coolantRow,
     thumbRow,
     bedRowX,

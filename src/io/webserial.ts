@@ -1081,6 +1081,9 @@ export class WebSerialEngine {
 
         // Skip the comment line or M6 since it's already manually handled
         lineIndex++;
+        // The program writes an M0 right after the marker: the pause the operator has
+        // just resumed from. Sending it would stop the machine a second time.
+        if (lineIndex < totalLines && /^M0{1,2}\b/i.test(validLines[lineIndex].line)) lineIndex++;
         continue;
       }
 

@@ -583,6 +583,8 @@ export const fr: TranslationDictionary = {
     "autoToolChanger": "Changeur d'outils automatique (émet T/M6)",
     "postProcessorTip": "Le dialecte de G-code que comprend le contrôleur de votre machine. La plupart des fraiseuses de loisir et des lasers à diode utilisent GRBL ; choisissez celui qu'attend votre contrôleur ou votre logiciel d'envoi. Un mauvais choix peut donner des erreurs, ou des lignes que la machine ignore.",
     "autoToolChangerTip": "Ne cochez que si votre machine change d'outil toute seule. La plupart des fraiseuses de loisir ne le font pas : un contrôleur GRBL s'arrête en erreur sur la commande de changement d'outil. Décoché, le programme repère chaque changement par un commentaire.",
+    "pauseManualTool": "Mettre en pause aux changements d'outil manuels (émettre M0)",
+    "pauseManualToolTip": "Arrête le programme à chaque changement d'outil pour que vous puissiez changer la fraise. Désactivez-le seulement si votre logiciel d'envoi ne doit pas s'arrêter là.",
     "hasCoolant": "Machine avec arrosage (affiche les options d'arrosage et émet M7/M8/M9)",
     "embedThumbnail": "Intégrer un aperçu de la pièce (miniature) dans le G-code exporté",
     "bedTravelX": "Course X du plateau ({unit})",

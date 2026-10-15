@@ -20,7 +20,8 @@ const examples = readdirSync(examplesDir).filter((f) => f.endsWith(".rcam"));
  * pre-flight lint as warnings — the import check says what the export says.
  * These examples legitimately trip advisories the app itself shows at export:
  * the through-cut examples kiss 2 mm into the spoilboard, and the multi-tool
- * jobs rely on the sender pausing on the tool-change comment.
+ * jobs used to rely on the sender pausing on the tool-change comment; they now
+ * write an active M0 instead.
  *
  * box-joint used to be listed too, for an `out-of-bounds` ERROR — its panel sat
  * flush in the stock's corner, so an outside profile swung the cutter a radius
@@ -39,19 +40,9 @@ const knownLint: Record<string, [check: string, message: RegExp][]> = {
   // part without gouging the spoilboard. Nothing forced the extra millimetre.
   // An exception with no cause is recording a bug; the depths are -11 now.
   //
-  // `manual tool change` is the one advisory an example genuinely cannot fix:
-  // whether the machine has an automatic changer is a MACHINE setting, and no
-  // `.rcam` carries it, so every multi-tool job posts a commented `M0` and this
-  // warning. That is the linter being right. It is listed per file rather than
-  // waived by pattern so that a multi-tool example acquiring a SECOND advisory
-  // still fails here.
-  "block-hole-pattern.rcam": [["lint", /manual tool change/]],
-  "mounting-plate-cam.rcam": [["lint", /manual tool change/]],
-  "relief-medallion.rcam": [["lint", /manual tool change/]],
-  "rotary-spiral-dowel.rcam": [["lint", /manual tool change/]],
-  "round-bar-center-finder.rcam": [["lint", /manual tool change/]],
-  "surfaced-sign-blank.rcam": [["lint", /manual tool change/]],
-  "vcarve-sign.rcam": [["lint", /manual tool change/]],
+  // A multi-tool job now writes an active M0 at each change, so its pre-flight is
+  // clean and nothing here is waived. The warning the old comment-out M0 caused
+  // is covered by the switch-off control in examples-load.test.ts.
 };
 
 describe("headless core over the bundled examples", () => {

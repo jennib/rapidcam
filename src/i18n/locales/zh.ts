@@ -571,6 +571,8 @@ export const zh: TranslationDictionary = {
     "autoToolChanger": "自动换刀装置 (输出 T/M6)",
     "postProcessorTip": "你的机床控制器能理解的 G 代码“方言”。大多数入门级雕刻机和二极管激光器使用 GRBL；请选择你的控制器或发送软件所期望的那一种。选错可能导致报错，或让机器忽略某些行。",
     "autoToolChangerTip": "只有当你的机器能自动换刀时才勾选。大多数入门级雕刻机不能：GRBL 控制器会在换刀指令处报错停止。不勾选时，程序会在每次换刀处写一行注释作标记。",
+    "pauseManualTool": "在手动换刀处暂停（输出 M0）",
+    "pauseManualToolTip": "在每次换刀时停止程序，方便更换刀具。只有当发送软件不应在此暂停时才关闭。",
     "hasCoolant": "机床配备冷却液 (显示冷却选项并输出 M7/M8/M9)",
     "embedThumbnail": "在导出的 G 代码中嵌入零件预览缩略图",
     "bedTravelX": "X 行程 ({unit})",

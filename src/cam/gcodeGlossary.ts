@@ -563,6 +563,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     title: "Program pause",
     summary: "Stop and wait for the operator to press resume. Used for a manual tool change.",
     support: ALL,
+    emitted: true,
   },
   {
     code: "M2",
