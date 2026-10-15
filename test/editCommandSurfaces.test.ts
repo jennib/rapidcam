@@ -264,6 +264,8 @@ describe("shortcut overlay — as it stands", () => {
       ["Shift + drag", "Marquee select, even starting over objects"],
       ["Space + drag / middle drag", "Pan"],
       ["Escape", "Cancel tool · clear selection"],
+      ["Ctrl + click", "Pick individual points on a shape"],
+      ["Double-click", "Select the connected chain of lines (or enter a block)"],
     ]);
   });
 

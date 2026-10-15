@@ -27,7 +27,7 @@ export interface ScreenFacts {
 
 /** True when the editor should step aside: a small window, or touch with no mouse. */
 export function needsDesktopGate(s: ScreenFacts): boolean {
-  const small = s.innerWidth < 1024 || s.innerHeight < 600;
+  const small = s.innerWidth < 900 || s.innerHeight < 600;
   const touchOnly = s.maxTouchPoints > 1 && !s.finePointer;
   return small || touchOnly;
 }

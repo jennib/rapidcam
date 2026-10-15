@@ -1234,7 +1234,7 @@ export const fr: TranslationDictionary = {
     "faceTwoSided": "Face (double face)"
   },
   "toolHints": {
-    "select": "Glisser = déplacer · Maj+glisser = cadre · Ctrl+clic = sélectionner des points · double-clic = ouvrir bloc / sélectionner chaîne",
+    "select": "Glisser pour déplacer · Maj+glisser pour sélectionner un cadre · ? affiche tous les raccourcis",
     "line": "Cliquer le début puis la fin, ou glisser · Maj = ortho · taper pour une longueur/angle exact",
     "rect": "Cliquer deux coins, ou glisser · Alt = depuis le centre · taper pour une L×H exacte",
     "circle": "Cliquer le centre puis un point, ou étirer · taper pour un diamètre exact",
@@ -1970,7 +1970,7 @@ export const fr: TranslationDictionary = {
   "mobileGate": {
     "lead": "CAO/FAO paramétrique pour fraiseuses CNC et lasers de bureau.",
     "body": "Le dessin et les trajectoires demandent un clavier, une souris et un écran d'au moins 1024 px de large. Ouvrez RapidCAM sur votre ordinateur, ou parcourez ce que d'autres ont réalisé.",
-    "narrowBody": "Cette fenêtre fait {width} px de large. RapidCAM a besoin d'au moins 1024 px. Élargissez la fenêtre, ou continuez quand même.",
+    "narrowBody": "Cette fenêtre fait {width} px de large. RapidCAM a besoin d'au moins 900 px. Élargissez la fenêtre, ou continuez quand même.",
     "send": "M'envoyer le lien",
     "copied": "Lien copié — collez-le sur votre ordinateur",
     "shareText": "Ouvrez ceci sur votre ordinateur pour utiliser RapidCAM.",
@@ -2646,6 +2646,10 @@ export const fr: TranslationDictionary = {
     "editKey16": "Maj + glisser",
     "editKey17": "Espace + glisser / glisser avec le bouton du milieu",
     "editKey18": "Échap",
+    "edit19": "Choisir des points individuels sur une forme",
+    "edit20": "Sélectionner la chaîne de lignes connectées (ou ouvrir un bloc)",
+    "editKey19": "Ctrl + clic",
+    "editKey20": "Double-clic",
     "con0": "Horizontale / verticale",
     "con1": "Coïncidence",
     "con2": "Parallèle / perpendiculaire",

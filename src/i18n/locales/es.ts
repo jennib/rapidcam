@@ -1242,7 +1242,7 @@ export const es: TranslationDictionary = {
     "faceTwoSided": "Cara (dos caras)"
   },
   "toolHints": {
-    "select": "Arrastrar = mover · Shift+arrastrar = selección de marco · Ctrl+clic = seleccionar puntos · doble clic = entrar en bloque / encadenar",
+    "select": "Arrastrar para mover · Mayús+arrastrar para seleccionar un recuadro · ? muestra todos los atajos",
     "line": "Clic en inicio y fin, o arrastrar · Shift = ortogonal · escribe longitud o ángulo exacto",
     "rect": "Clic en dos esquinas, o arrastrar · Alt = desde el centro · escribe Ancho×Alto",
     "circle": "Clic en el centro y punto perimetral, o arrastrar · escribe diámetro exacto",
@@ -1978,7 +1978,7 @@ export const es: TranslationDictionary = {
   "mobileGate": {
     "lead": "CAD/CAM paramétrico para fresadoras CNC de escritorio y láser.",
     "body": "El dibujo y las trayectorias requieren teclado, ratón y una pantalla de al menos 1024 px de ancho. Abre RapidCAM en tu ordenador o consulta los proyectos de la comunidad.",
-    "narrowBody": "Esta ventana tiene {width} px de ancho. RapidCAM necesita al menos 1024 px. Amplía la ventana o continúa de todos modos.",
+    "narrowBody": "Esta ventana tiene {width} px de ancho. RapidCAM necesita al menos 900 px. Amplía la ventana o continúa de todos modos.",
     "send": "Enviarme el enlace",
     "copied": "Enlace copiado — pégalo en tu ordenador",
     "shareText": "Abre esto en tu ordenador para usar RapidCAM.",
@@ -2654,6 +2654,10 @@ export const es: TranslationDictionary = {
     "editKey16": "Shift + arrastrar",
     "editKey17": "Espacio + arrastrar / botón central",
     "editKey18": "Escape",
+    "edit19": "Elegir puntos individuales de una forma",
+    "edit20": "Seleccionar la cadena de líneas conectadas (o entrar en un bloque)",
+    "editKey19": "Ctrl + clic",
+    "editKey20": "Doble clic",
     "con0": "Horizontal / vertical",
     "con1": "Coincidente",
     "con2": "Paralelo / perpendicular",

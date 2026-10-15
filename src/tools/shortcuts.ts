@@ -126,7 +126,7 @@ export const TOOLS: Record<string, ToolReference> = {
     group: "select",
     key: "v",
     label: "Select",
-    hint: "Drag = move · Shift+drag = marquee · Ctrl+click = pick points · double-click = enter block / chain select",
+    hint: "Drag to move · Shift+drag to select a box · ? lists all shortcuts",
   },
   line: {
     create: () => new LineTool(),

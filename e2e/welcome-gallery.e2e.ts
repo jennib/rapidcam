@@ -64,8 +64,8 @@ test("a desktop window shows a screenful of examples, not one", async ({ page })
 });
 
 /**
- * The smallest window the app will open in — below 1024x600 it shows the mobile
- * warning instead of booting. Widening the welcome card must not push it off
+ * A narrow window the app will open in — below 900 px wide or 600 tall it shows
+ * the mobile warning instead of booting. Widening the welcome card must not push it off
  * the bottom of a laptop screen.
  */
 test("the card still fits the smallest window the app allows", async ({ page }) => {

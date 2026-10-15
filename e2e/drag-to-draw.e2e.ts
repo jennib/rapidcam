@@ -170,8 +170,8 @@ test("a drag that snaps to nothing says so instead of silently failing", async (
   // size guard — correctly — refuses it. Refusing SILENTLY is the same "my drag
   // did nothing" the drag support exists to fix, and ToolContext.notify is the
   // house rule for exactly this.
-  // The narrowest window the app supports (below ~1024x600 it shows the mobile
-  // warning instead of booting) — the status bar is tightest here, so this is
+  // A narrow window the app supports (below 900 px wide or 600 tall it shows the
+  // mobile warning instead of booting) — the status bar is tightest here, so this is
   // where a long message actually costs something.
   await page.setViewportSize({ width: 1024, height: 700 });
   await page.goto(APP_URL);
