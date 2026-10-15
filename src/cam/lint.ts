@@ -163,6 +163,14 @@ function r(v: number): string {
   return parseFloat(v.toFixed(2)).toString();
 }
 
+/**
+ * ", in toolpath "<name>"" when the move is known to belong to a named toolpath,
+ * "" otherwise. Localized by lintMessages' `opPhrase`, from the same `opName` param.
+ */
+function inToolpath(op: string | undefined): string {
+  return op ? `, in toolpath "${op}"` : "";
+}
+
 // --- individual checks -------------------------------------------------------
 
 /** ERROR: a rapid (G0) that travels in X or Y while the tool is below the stock
@@ -188,9 +196,14 @@ function checkRapidThroughStock(moves: Move[], ctx: LintContext): LintFinding | 
     line: first.line,
     message:
       `${count} rapid move${count > 1 ? "s" : ""} travel sideways below the stock top ` +
-      `(first at line ${first.line}, Z${r(Math.min(first.pz, first.z))}). The tool would ` +
-      `plough through material at rapid speed — a retract to safe Z is missing.`,
-    params: { count, line: first.line, z: r(Math.min(first.pz, first.z)) },
+      `(first at line ${first.line}${inToolpath(first.op)}, Z${r(Math.min(first.pz, first.z))}). ` +
+      `The tool would plough through material at rapid speed — a retract to safe Z is missing.`,
+    params: {
+      count,
+      line: first.line,
+      z: r(Math.min(first.pz, first.z)),
+      ...(first.op ? { opName: first.op } : {}),
+    },
   };
 }
 
@@ -224,8 +237,9 @@ function checkOutOfBounds(moves: Move[], ctx: LintContext): LintFinding | null {
     line: first.line,
     message:
       `${count} move${count > 1 ? "s" : ""} travel outside the stock ` +
-      `(${r(xMin)}…${r(xMax)} × ${r(yMin)}…${r(yMax)} mm; first at line ${first.line}, ` +
-      `X${r(first.x)} Y${r(first.y)}). Check the toolpath fits the material.`,
+      `(${r(xMin)}…${r(xMax)} × ${r(yMin)}…${r(yMax)} mm; first at line ${first.line}` +
+      `${inToolpath(first.op)}, X${r(first.x)} Y${r(first.y)}). ` +
+      `Move the toolpath inside the stock, or make the stock larger in Settings.`,
     params: {
       count,
       xMin: r(xMin),
@@ -235,6 +249,7 @@ function checkOutOfBounds(moves: Move[], ctx: LintContext): LintFinding | null {
       line: first.line,
       x: r(first.x),
       y: r(first.y),
+      ...(first.op ? { opName: first.op } : {}),
     },
   };
 }

@@ -825,6 +825,7 @@ export const zh: TranslationDictionary = {
       "other": "{count} 条刀路 · 坯料 {stock} · 切削 {cut}，空移 {rapid}"
     },
     "preflightCap": "预检 — {errors}，{warnings}",
+    "showShapesTip": "在画布上显示此提示所指的图形",
     "backplotOmitted": "大型程序已省略刀路回放显示",
     "noMotion": "无刀路运动",
     "preflightErrors": {
@@ -2682,11 +2683,12 @@ export const zh: TranslationDictionary = {
   "lintFindings": {
     "_toolpathNoun": { "other": "刀路" },
     "_toolpathWillCut": { "other": "将切削" },
+    "_inToolpath": "，位于刀路“{name}”",
     "rapid-through-stock": {
-      "other": "{count} 次快速移动在毛坯顶面以下发生侧向位移（首次出现在第 {line} 行，Z{z}）。刀具将以快速移动速度铲入材料 — 缺少提刀至安全高度的动作。"
+      "other": "{count} 次快速移动在毛坯顶面以下发生侧向位移（首次出现在第 {line} 行{opPhrase}，Z{z}）。刀具将以快速移动速度铲入材料 — 缺少提刀至安全高度的动作。"
     },
     "out-of-bounds": {
-      "other": "{count} 次移动超出毛坯范围（{xMin}…{xMax} × {yMin}…{yMax} mm；首次出现在第 {line} 行，X{x} Y{y}）。请检查刀路是否适配该材料。"
+      "other": "{count} 次移动超出毛坯范围（{xMin}…{xMax} × {yMin}…{yMax} mm；首次出现在第 {line} 行{opPhrase}，X{x} Y{y}）。请将刀路移入毛坯范围内，或在“设置”中加大毛坯。"
     },
     "over-deep": "切削深度超出毛坯底面 {below}mm（进入垫板）— 首次出现在第 {line} 行。若为牺牲板上的通切则无妨；否则请减小深度。",
     "fast-plunge": {

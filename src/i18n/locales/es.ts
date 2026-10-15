@@ -849,6 +849,7 @@ export const es: TranslationDictionary = {
       "other": "{count} trayectorias · material {stock} · corte {cut}, rápido {rapid}"
     },
     "preflightCap": "Comprobación previa — {errors}, {warnings}",
+    "showShapesTip": "Muestra en el lienzo las formas que menciona este aviso",
     "backplotOmitted": "Trazado omitido para programas muy grandes",
     "noMotion": "Sin movimiento de trayectoria",
     "preflightErrors": {
@@ -2753,13 +2754,14 @@ export const es: TranslationDictionary = {
   "lintFindings": {
     "_toolpathNoun": { "one": "trayectoria", "other": "trayectorias" },
     "_toolpathWillCut": { "one": "cortará", "other": "cortarán" },
+    "_inToolpath": ", en la trayectoria \"{name}\"",
     "rapid-through-stock": {
-      "one": "{count} movimiento rápido se desplaza lateralmente por debajo de la superficie del material (primero en la línea {line}, Z{z}). La herramienta penetraría en el material a velocidad rápida — falta una retracción a Z de seguridad.",
-      "other": "{count} movimientos rápidos se desplazan lateralmente por debajo de la superficie del material (primero en la línea {line}, Z{z}). La herramienta penetraría en el material a velocidad rápida — falta una retracción a Z de seguridad."
+      "one": "{count} movimiento rápido se desplaza lateralmente por debajo de la superficie del material (primero en la línea {line}{opPhrase}, Z{z}). La herramienta penetraría en el material a velocidad rápida — falta una retracción a Z de seguridad.",
+      "other": "{count} movimientos rápidos se desplazan lateralmente por debajo de la superficie del material (primero en la línea {line}{opPhrase}, Z{z}). La herramienta penetraría en el material a velocidad rápida — falta una retracción a Z de seguridad."
     },
     "out-of-bounds": {
-      "one": "{count} movimiento se sale de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}, X{x} Y{y}). Comprueba que la trayectoria cabe en el material.",
-      "other": "{count} movimientos se salen de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}, X{x} Y{y}). Comprueba que la trayectoria cabe en el material."
+      "one": "{count} movimiento se sale de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}{opPhrase}, X{x} Y{y}). Mueve la trayectoria dentro del material, o aumenta el material en Ajustes.",
+      "other": "{count} movimientos se salen de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}{opPhrase}, X{x} Y{y}). Mueve la trayectoria dentro del material, o aumenta el material en Ajustes."
     },
     "over-deep": "Los cortes profundizan {below}mm por debajo de la base del material (en el mártir) — primero en la línea {line}. Adecuado para cortes pasantes en mesa de sacrificio; de lo contrario reduce la profundidad.",
     "fast-plunge": {

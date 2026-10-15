@@ -40,6 +40,13 @@ export interface Move {
    *  across moves of different lengths the way a G94 feed rate is. */
   invTime: boolean;
   /**
+   * The name of the toolpath whose `; --- <type> "<name>"` header most recently
+   * came before this move, or undefined before the first toolpath (a custom start
+   * block, hand-written G-code) and after a non-toolpath block such as the custom
+   * end. Findings use it to say WHICH toolpath to fix, not only which line.
+   */
+  op?: string;
+  /**
    * G53 was on this line, so its coordinates are raw MACHINE position rather than
    * work position. Nothing in the program records where the work origin sits on
    * the table (the same limit {@link checkBedTravel} documents), so these
@@ -60,6 +67,13 @@ export interface Move {
  * position; the surface is the neutral assumption that neither invents a gouge
  * nor hides a genuine missing first retract).
  */
+/**
+ * The toolpath name in a block header: the text between the first pair of
+ * quotes, which the generator always follows with two spaces (before the tool
+ * on a mill, before the power on a laser). Tool and depth are not kept.
+ */
+const OP_HEADER = /"(.+?)"\s{2}/;
+
 export function parseMoves(gcode: string, zTop: number): Move[] {
   const moves: Move[] = [];
   let x = 0,
@@ -72,9 +86,17 @@ export function parseMoves(gcode: string, zTop: number): Move[] {
   // active across every line until an explicit G94, same as motion/feed.
   let invTime = false;
   let lineNo = 0;
+  let op: string | undefined;
 
   for (const raw of gcode.split(/\r?\n/)) {
     lineNo++;
+    // A block header, not a move. The generator writes one above each toolpath:
+    // `; --- <type> "<name>"  …` (cam/gcode.ts, cam/lasergcode.ts). Any other
+    // `; --- ` block (custom start/end) ends the previous toolpath's name.
+    if (/^\s*; --- /.test(raw)) {
+      op = OP_HEADER.exec(raw)?.[1];
+      continue;
+    }
     // Scan words rather than whitespace-separated tokens. Splitting on spaces
     // read `G0X10Y20` — legal on GRBL, and typed by hand into the custom program
     // start/end blocks — as ONE token whose coordinates were then dropped
@@ -148,6 +170,7 @@ export function parseMoves(gcode: string, zTop: number): Move[] {
         f,
         invTime,
         machineFrame,
+        op,
       });
     }
 
