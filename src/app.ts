@@ -97,6 +97,7 @@ import {
 import { AlignBar } from "./ui/alignBar";
 import { busyOff, busyOn } from "./ui/busy";
 import { CamBar } from "./ui/camBar";
+import type { DialogBox } from "./ui/camBar/dialog/dialogDom";
 import { CompareBar, type DiffToggleKey } from "./ui/compareBar";
 import { CompareList } from "./ui/compareList";
 import { ConstraintBar } from "./ui/constraintBar";
@@ -608,6 +609,7 @@ export class App {
         this.requestRender();
       },
       () => this.project.currentFileName,
+      () => this.drawingWindowBox(),
     );
     new VariablesBar(
       dom.variablesbar,
@@ -694,6 +696,7 @@ export class App {
       {
         dismissable,
         onOpenHubDesign: (design) => this.project.openHubDesign(design),
+        onImport: () => void this.project.importPicked(),
       },
     );
   }
@@ -1481,6 +1484,36 @@ export class App {
   private screenOf(ev: PointerEvent | WheelEvent | MouseEvent): Vec2 {
     const rect = this.canvas.getBoundingClientRect();
     return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+  }
+
+  /**
+   * The drawing's extent in window pixels, for a dialog that must stay off it.
+   * Null for an empty drawing. Uses the same screen mapping as {@link screenOf}.
+   */
+  private drawingWindowBox(): DialogBox | null {
+    const rect = this.canvas.getBoundingClientRect();
+    let box: DialogBox | null = null;
+    for (const e of this.doc.entities) {
+      if (e.id === ORIGIN_ENTITY_ID) continue;
+      const b = e.bounds();
+      const p = this.view.worldToScreen(b.min);
+      const q = this.view.worldToScreen(b.max);
+      const next = {
+        left: rect.left + Math.min(p.x, q.x),
+        right: rect.left + Math.max(p.x, q.x),
+        top: rect.top + Math.min(p.y, q.y),
+        bottom: rect.top + Math.max(p.y, q.y),
+      };
+      box = box
+        ? {
+            left: Math.min(box.left, next.left),
+            right: Math.max(box.right, next.right),
+            top: Math.min(box.top, next.top),
+            bottom: Math.max(box.bottom, next.bottom),
+          }
+        : next;
+    }
+    return box;
   }
 
   private toolEvent(ev: PointerEvent | MouseEvent, screen: Vec2): ToolPointerEvent {

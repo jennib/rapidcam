@@ -51,6 +51,7 @@ import { confirmDialog, promptDialog } from "../ui/modal";
 import { openNewProjectDialog } from "../ui/newProjectDialog";
 import { openSTLImportDialog } from "../ui/stlImportDialog";
 import { toast } from "../ui/toast";
+import { classifyDrop, type DropKind, IMPORT_ACCEPT } from "../ui/fileDrop";
 import { closeWelcomeScreen } from "../ui/welcomeScreen";
 import { clearDraft as dropDraft, getDraftMeta, loadDraft, saveDraft } from "./draftStore";
 import { exportDxf } from "./dxfExport";
@@ -1450,6 +1451,29 @@ export class ProjectManager {
       const shown = notes.slice(0, 2).join(" · ");
       toast(`DXF: ${shown}${notes.length > 2 ? ` · +${notes.length - 2} more` : ""}`, 6000);
     }
+  }
+
+  /**
+   * Import one dropped or picked file with the importer for its kind. The drop and
+   * the start screen's Import both come here, so each kind has one call site.
+   */
+  async importFile(kind: Exclude<DropKind, "rcam">, file: File): Promise<void> {
+    if (kind === "svg") await this.svgImport(file);
+    else if (kind === "dxf") await this.dxfImport(file);
+    else if (kind === "stl") await this.stlImport(file);
+    else await this.imageImport(file);
+  }
+
+  /** The start screen's Import: pick one drawing or picture and import it. */
+  async importPicked(): Promise<void> {
+    const file = await pickFile(IMPORT_ACCEPT);
+    if (!file) return;
+    const kind = classifyDrop(file.name, file.type);
+    if (kind === null || kind === "rcam") {
+      toast(t("fileDrop.unsupported", { name: file.name }), 7000);
+      return;
+    }
+    await this.importFile(kind, file);
   }
 
   async svgImport(dropped?: File): Promise<void> {

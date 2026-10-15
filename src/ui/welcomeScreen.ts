@@ -86,6 +86,8 @@ export function showWelcomeScreen(
      * predates it, and every test that does not care).
      */
     onOpenHubDesign?: (design: MyDesignSummary) => Promise<boolean>;
+    /** Import a drawing or picture: the row under Open File. Hidden without it. */
+    onImport?: () => void;
   } = {},
 ): void {
   // Dedup: never stack two splashes (e.g. re-opened from the File menu).
@@ -262,6 +264,23 @@ export function showWelcomeScreen(
   makeFocusable(openCard);
   cards.appendChild(openCard);
   leftCol.appendChild(cards);
+
+  // Import: a drawing or picture you already have. It sits on the Start heading's
+  // line (CSS), not in the column's flow, because the column must not grow: it
+  // scrolls on the smallest window. The formats are the tooltip.
+  if (opts.onImport) {
+    const onImport = opts.onImport;
+    const importBtn = document.createElement("button");
+    importBtn.type = "button";
+    importBtn.className = "welcome-import";
+    importBtn.textContent = t("welcome.importFile");
+    importBtn.title = t("welcome.importFileDesc");
+    importBtn.addEventListener("click", () => {
+      closeSplash();
+      onImport();
+    });
+    leftCol.appendChild(importBtn);
+  }
 
   // Right column: the example gallery, the one part of the card that scrolls.
   const rightCol = document.createElement("div");

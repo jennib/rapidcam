@@ -448,7 +448,7 @@ test("every menu-bar dropdown row is inside the window", async ({ page }) => {
   await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
   await page.locator("#npd-backdrop .tp-apply-btn").click();
 
-  for (const name of ["File", "Edit", "Insert", "View", "Settings", "Help"]) {
+  for (const name of ["File", "Edit", "Insert", "View", "Machine", "Help"]) {
     const button = page.getByRole("button", { name, exact: true });
     if ((await button.count()) === 0) continue;
     await button.click();

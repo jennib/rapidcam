@@ -145,10 +145,7 @@ function bootApp(): void {
         return;
       }
       closeWelcomeScreen();
-      if (kind === "svg") await app.project.svgImport(file);
-      else if (kind === "dxf") await app.project.dxfImport(file);
-      else if (kind === "stl") await app.project.stlImport(file);
-      else await app.project.imageImport(file);
+      await app.project.importFile(kind, file);
     },
   });
   showConsentBannerIfNeeded();

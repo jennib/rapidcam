@@ -51,7 +51,7 @@ test("Rotary Z0: New Project sets centre-zero; Machine Settings reflects and edi
   });
 
   // Machine Settings must show the same value, and be able to switch it back.
-  await page.locator("#topbar").getByRole("button", { name: "Settings" }).click();
+  await page.locator("#topbar").getByRole("button", { name: "Machine" }).click();
   const settings = page.locator(".post-settings-dialog");
   await expect(settings).toBeVisible();
   const zeroSelect = settings

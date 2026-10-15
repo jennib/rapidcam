@@ -80,7 +80,7 @@ test("the panel finds its buttons at all", () => {
   // panel stopped rendering these, the rest would still have something to
   // assert against and could pass while testing nothing.
   const host = mount(millDoc());
-  for (const label of ["+ Add Toolpath", "Generate G-code", "Send G-code"]) {
+  for (const label of ["+ Add Toolpath", "Generate G-code", "Send to machine"]) {
     expect(button(host, label).tagName).toBe("BUTTON");
   }
   expect(button(host, "+ Add Toolpath")).not.toBe(button(host, "Generate G-code"));
@@ -89,7 +89,7 @@ test("the panel finds its buttons at all", () => {
 test("an empty document disables what cannot run, and says why on the control", () => {
   const host = mount(millDoc());
 
-  for (const label of ["Generate G-code", "Send G-code"]) {
+  for (const label of ["Generate G-code", "Send to machine"]) {
     const btn = button(host, label);
     expect(btn.disabled, `${label} should be disabled with no toolpaths`).toBe(true);
     expect(btn.title, `${label} should carry the reason`).toMatch(/at least one toolpath/i);
@@ -109,7 +109,7 @@ test("adding a toolpath moves the single primary to Generate and restores the re
   doc.emitChange();
 
   const gen = button(host, "Generate G-code");
-  const send = button(host, "Send G-code");
+  const send = button(host, "Send to machine");
   expect(gen.disabled).toBe(false);
   expect(send.disabled).toBe(false);
 

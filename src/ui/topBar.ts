@@ -62,7 +62,7 @@ export class TopBar {
     // Machine configuration (post-processor, tool changer, coolant capability,
     // custom program G-code) — the single home, kept out of the per-project
     // settings panel. Sits before Help, which stays last by convention.
-    this.settingsBtn = button(t("common.settings"), () => this.cb.onSettings());
+    this.settingsBtn = button(t("topbar.machine"), () => this.cb.onSettings());
     this.settingsBtn.title = t("menu.settingsTitle");
     this.host.appendChild(this.settingsBtn);
 
@@ -128,7 +128,7 @@ export class TopBar {
     this.editMenu.relabel();
     this.insertMenu.relabel();
     this.viewMenu.relabel();
-    this.settingsBtn.textContent = t("common.settings");
+    this.settingsBtn.textContent = t("topbar.machine");
     this.settingsBtn.title = t("menu.settingsTitle");
     this.helpMenu.relabel();
     this.undoBtn.title = `${t("common.undo")} (${withMod("Mod+Z")})`;

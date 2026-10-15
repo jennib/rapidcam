@@ -24,7 +24,7 @@ import { t } from "../../../i18n";
 import { opTypeDiagram } from "../opTypeDiagram";
 import { buildOpTypePicker } from "./opTypePicker";
 import { blurbFor, labelFor, OP_TYPE_BY_COMBO, opTypesFor } from "../opTypeInfo";
-import { buildDialogShell, dField } from "./dialogDom";
+import { buildDialogShell, dField, type DialogBox } from "./dialogDom";
 import { createInitialOpState, OpDialogEvents, type OpState } from "./opDialogState";
 import { buildCutSection } from "./sections/cutSection";
 import { buildGeometrySection } from "./sections/geometrySection";
@@ -42,10 +42,12 @@ export interface OpDialogOptions {
   pushHistory?: () => void;
   renderOps?: () => void;
   highlightOp?: (op: CAMOperation | null) => void;
+  /** The drawing's extent in window pixels, so the dialog can stay off it. */
+  drawingBox?: () => DialogBox | null;
 }
 
 export function openOpDialog(options: OpDialogOptions): void {
-  const { doc, existing, pushHistory, renderOps, highlightOp } = options;
+  const { doc, existing, pushHistory, renderOps, highlightOp, drawingBox } = options;
   document.getElementById("tp-dialog-backdrop")?.remove();
   highlightOp?.(null);
 
@@ -75,7 +77,7 @@ export function openOpDialog(options: OpDialogOptions): void {
   };
 
   // --- backdrop + draggable dialog shell ---
-  const { backdrop, dialog, body } = buildDialogShell(isNew, closeDialog);
+  const { backdrop, dialog, body } = buildDialogShell(isNew, closeDialog, drawingBox);
   unregisterModal = registerModal(backdrop, closeDialog);
 
   // Name

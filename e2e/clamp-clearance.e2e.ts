@@ -72,7 +72,7 @@ test("live: a clamp ceiling saved in Machine Settings lifts the retract over the
   expect(before).toMatch(/highest safe retract in Machine Settings/);
 
   // 2. Give it a ceiling through the real dialog.
-  await page.locator("#topbar").getByRole("button", { name: "Settings" }).click();
+  await page.locator("#topbar").getByRole("button", { name: "Machine" }).click();
   const dlg = page.locator(".post-settings-dialog");
   await expect(dlg).toBeVisible();
   const ceiling = dlg
@@ -94,7 +94,7 @@ test("live: a clamp ceiling saved in Machine Settings lifts the retract over the
 
   // 4. A ceiling BELOW what the clamp needs: not lifted, and the error names both
   // numbers so the owner can see what stopped it. 10mm clamp + 2mm margin = 12mm.
-  await page.locator("#topbar").getByRole("button", { name: "Settings" }).click();
+  await page.locator("#topbar").getByRole("button", { name: "Machine" }).click();
   await ceiling.fill("10");
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(dlg).toHaveCount(0);
@@ -103,7 +103,7 @@ test("live: a clamp ceiling saved in Machine Settings lifts the retract over the
   expect(tooLow).toMatch(/highest safe retract is 10mm/);
 
   // 5. Clearing it puts it back to off — blank is "not told", never a zero.
-  await page.locator("#topbar").getByRole("button", { name: "Settings" }).click();
+  await page.locator("#topbar").getByRole("button", { name: "Machine" }).click();
   await ceiling.fill("");
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(dlg).toHaveCount(0);

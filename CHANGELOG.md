@@ -17,6 +17,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **The toolpath dialog stays off the shapes you pick.** It opens on whichever side of the window covers less of the drawing, so the shapes it asks you to click are no longer hidden under it. A drawing that fills the window is still partly covered on either side.
+- **The top bar's "Settings" is now "Machine".** It opens Machine Settings, which is what its tooltip has always said.
+- **"Send G-code" is now "Send to machine".** Its tooltip says where the program can go: over USB in Chrome or Edge, or into gSender, ncSender or GEditor.
+- **The start screen has an "Import a file" row** under Open File, for SVG, DXF, STL and pictures. It runs the same importer as dropping a file on the window.
 - **A manual tool change stops the program.** A job that needs a cutter swap now has an active M0 at each change, so the machine pauses for it. Machine Settings has a switch, "Pause at manual tool changes (emit M0)", on by default; turn it off to get the old commented-out M0. The built-in sender pauses once at each change, not twice.
 - **A narrow desktop window is told its width.** On a computer, a window under 1024 px wide used to get "open RapidCAM on your computer"; it now says how wide it is and to widen it, or continue anyway. Phones keep the original message.
 - **Generate G-code now shows you where a problem is.** The pre-flight list on the main export
