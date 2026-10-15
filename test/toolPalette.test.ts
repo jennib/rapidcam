@@ -70,3 +70,92 @@ describe("the tool palette renders in registration order", () => {
     expect(strip(host)[0]).toBe("Design Tree (^B)");
   });
 });
+
+describe("flyouts share one slot", () => {
+  let host: HTMLElement;
+  beforeEach(() => {
+    document.body.innerHTML = "";
+    host = document.createElement("aside");
+    document.body.appendChild(host);
+  });
+
+  /** Line, Polyline and Pen are one flyout (lines); Select stands alone. */
+  function build(): ToolManager {
+    const manager = new ToolManager(
+      ctx,
+      [stub("select", "Select"), stub("line", "Line"), stub("polyline", "Polyline"), stub("pen", "Pen")],
+      "select",
+    );
+    new ToolPalette(host, manager);
+    return manager;
+  }
+
+  const slotFor = (id: string) =>
+    host.querySelector<HTMLElement>(`button.tool-btn[data-tool="${id}"]`);
+
+  it("the three lines are one button, showing the default", () => {
+    build();
+    expect(strip(host)).toEqual(["Select (V)", "|", "Line (L)"]);
+  });
+
+  it("the corner mark opens the members; choosing one activates it and shows it on the slot", () => {
+    const manager = build();
+    slotFor("line")!
+      .querySelector<HTMLElement>(".flyout-mark")!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+
+    const offered = [...document.querySelectorAll<HTMLElement>(".tool-flyout .flyout-item")].map(
+      (b) => b.dataset.flyoutTool,
+    );
+    expect(offered).toEqual(["line", "polyline", "pen"]);
+
+    document.querySelector<HTMLElement>('.flyout-item[data-flyout-tool="pen"]')!.click();
+    expect(manager.active.id).toBe("pen");
+    expect(slotFor("pen")).not.toBeNull();
+    expect(document.querySelector(".tool-flyout")).toBeNull();
+  });
+
+  it("a shortcut to another member moves the slot to it and marks it active", () => {
+    const manager = build();
+    manager.activate("polyline");
+
+    expect(slotFor("polyline")!.classList.contains("active")).toBe(true);
+    expect(host.querySelectorAll("button.active")).toHaveLength(1);
+  });
+
+  it("Escape closes the flyout and leaves the tool alone", () => {
+    const manager = build();
+    manager.activate("line");
+    slotFor("line")!
+      .querySelector<HTMLElement>(".flyout-mark")!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(document.querySelector(".tool-flyout")).not.toBeNull();
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(document.querySelector(".tool-flyout")).toBeNull();
+    expect(manager.active.id).toBe("line");
+  });
+
+  it("a press elsewhere closes the flyout", () => {
+    build();
+    slotFor("line")!
+      .querySelector<HTMLElement>(".flyout-mark")!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(document.querySelector(".tool-flyout")).toBeNull();
+  });
+
+  it("the slot's tooltip is held back while its flyout is open, and returns on close", () => {
+    build();
+    const slot = slotFor("line")!;
+    const mark = slot.querySelector<HTMLElement>(".flyout-mark")!;
+    expect(slot.dataset.tip).toBe("Line (L)");
+
+    mark.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(slot.dataset.tip).toBeUndefined();
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(slot.dataset.tip).toBe("Line (L)");
+  });
+});

@@ -350,6 +350,23 @@ export const TOOL_GROUP_ENDS: ReadonlySet<string> = new Set(
     .map(([id]) => id),
 );
 
+/**
+ * Tools that share one palette slot. The slot shows the member used last (the
+ * first one until then); a small corner mark or a long press opens the rest.
+ * The first member is the default, and it is the one a test or a newcomer finds
+ * first. Each group sits inside one `group` of the table, so the dividers still
+ * fall between groups. test/flyoutGroups.test.ts holds both facts.
+ */
+export const FLYOUT_GROUPS: readonly (readonly string[])[] = [
+  ["line", "polyline", "bezier", "pen", "spline"],
+  ["rect", "slot", "polygon"],
+  ["circle", "ellipse", "arc"],
+  ["dimension", "measure"],
+  ["fillet", "chamfer"],
+  ["trim", "extend"],
+  ["mirror", "rotate", "scale"],
+];
+
 /** Single-key shortcuts as key → tool id, for the keyboard handler. */
 export const TOOL_SHORTCUTS: Record<string, string> = Object.fromEntries(
   Object.entries(TOOLS)

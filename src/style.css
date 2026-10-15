@@ -680,6 +680,77 @@ button.cbtn.solve {
   margin: 4px 0;
 }
 
+/* A flyout slot: the corner mark says the button opens more tools. Drawn with
+   borders so it takes the button's colour in every state, active included. */
+.flyout-mark {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 10px;
+  height: 10px;
+  /* A right triangle in the corner. It is also the click target that opens the
+     flyout, so it has a real box rather than a zero-size border trick. */
+  background: linear-gradient(to top left, currentColor 50%, transparent 50%);
+  opacity: 0.6;
+  border-radius: 0 0 5px 0;
+}
+.flyout-mark:hover {
+  opacity: 1;
+}
+
+/* The flyout itself: a small panel beside the slot, outside #toolpalette so it
+   never changes the palette's width. */
+.tool-flyout {
+  position: fixed;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.flyout-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  min-width: 170px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.flyout-item:hover,
+.flyout-item:focus-visible {
+  background: var(--panel-2);
+  outline: none;
+  border-color: var(--accent);
+}
+
+.flyout-item svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2px;
+  flex-shrink: 0;
+}
+
+.flyout-item .flyout-key {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-family: inherit;
+}
+
 /* Shared JS tooltip (see ui/tooltip.ts): delayed, edge-aware, keyboard-friendly. */
 .ui-tooltip {
   position: fixed;
