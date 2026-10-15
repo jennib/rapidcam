@@ -55,6 +55,10 @@ test("the palette renders every tool, in registration order, with its group divi
   await page.goto(APP_URL);
   await waitForApp(page);
 
+  // One button per slot. A flyout shows its default; the rest are one click (or
+  // a long press) away on its corner mark, so Ellipse, Arc, Polyline and the
+  // others are not in the strip until opened. Each group is still bounded by a
+  // divider, and a slot sits where its first member is registered.
   expect(await paletteStrip(page)).toEqual([
     "Design Tree (^B)",
     "Select (V)",
@@ -62,27 +66,14 @@ test("the palette renders every tool, in registration order, with its group divi
     "Line (L)",
     "Rectangle (R)",
     "Circle (C)",
-    "Ellipse (W)",
-    "Arc (A)",
-    "Slot (U)",
-    "Polyline (P)",
-    "Polygon (N)",
-    "Bezier (B)",
-    "Pen (H)",
-    "Spline (J)",
     "Point (G)",
     "Text",
     "|",
     "Dimension (D)",
-    "Measure (I)",
     "|",
     "Offset (O)",
     "Fillet (F)",
-    "Chamfer",
     "Trim (T)",
-    "Extend (E)",
     "Mirror (M)",
-    "Rotate (Q)",
-    "Scale (S)",
   ]);
 });

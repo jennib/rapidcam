@@ -153,8 +153,29 @@ async function chain(page: Page): Promise<ChainState | null> {
   });
 }
 
+/**
+ * Activate a tool from the palette. Pen sits in the Line flyout, so it is not on
+ * the strip until its group opens: open each flyout from its corner mark until
+ * one lists the tool, then choose it.
+ */
 async function pickTool(page: Page, label: string): Promise<void> {
-  await page.locator(`button.tool-btn[data-tip^="${label}"]`).click();
+  const direct = page.locator(`button.tool-btn[data-tip^="${label}"]`);
+  if ((await direct.count()) > 0) {
+    await direct.click();
+    return;
+  }
+  const marks = page.locator("#toolpalette .flyout-mark");
+  const n = await marks.count();
+  for (let i = 0; i < n; i++) {
+    await marks.nth(i).click();
+    const item = page.locator(".tool-flyout .flyout-item", { hasText: new RegExp(`^${label}`) });
+    if ((await item.count()) > 0) {
+      await item.first().click();
+      return;
+    }
+    await page.keyboard.press("Escape");
+  }
+  throw new Error(`no palette tool named "${label}"`);
 }
 
 test("a real drag on the canvas pulls a smooth node's handles out", async ({ page }) => {

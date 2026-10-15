@@ -81,7 +81,10 @@ for (const height of HEIGHTS) {
 test("the palette wraps into another column instead of shrinking or scrolling", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  // A short window is what makes the palette wrap, and with flyouts it takes a
+  // shorter window than it used to. 600 px is the shortest the app opens in
+  // without its mobile warning, so this is the lowest height the test can use.
+  await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto(APP_URL);
   await waitForApp(page);
 
@@ -106,7 +109,7 @@ test("the palette wraps into another column instead of shrinking or scrolling", 
   });
 
   expect(shape, "#toolpalette should exist").not.toBeNull();
-  expect(shape?.columns, "26 tools at 40px cannot fit one column here").toBeGreaterThan(1);
+  expect(shape?.columns, "the palette fits one column here, so it never wraps").toBeGreaterThan(1);
   expect(shape?.scrollHeight, "the palette should not scroll vertically").toBeLessThanOrEqual(
     shape?.clientHeight ?? 0,
   );
