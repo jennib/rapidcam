@@ -92,7 +92,7 @@ export const en = {
     "origin": "Origin",
     "stock": "Stock",
     "title": "Design Tree",
-    "closeTip": "Close the Design Tree (Ctrl+B)",
+    "closeTip": "Close the Design Tree (Mod+B)",
     "dimensions": "Dimensions",
     "constraints": "Constraints",
     "nothingDrawn": "Nothing drawn yet.",
@@ -188,8 +188,8 @@ export const en = {
       "other": "The measured shape was replaced, so these dimensions are no longer attached to anything — they draw nothing and hold nothing. Undo the change, or delete and re-apply the dimensions."
     },
     "patternStale": {
-      "one": "⟳ {count} pattern stale — Ctrl+Shift+P",
-      "other": "⟳ {count} patterns stale — Ctrl+Shift+P"
+      "one": "⟳ {count} pattern stale — Mod+Shift+P",
+      "other": "⟳ {count} patterns stale — Mod+Shift+P"
     },
     "patternBlocked": {
       "one": "{count} pattern can't regenerate — the panel it fills was deleted",
@@ -691,7 +691,7 @@ export const en = {
   "welcome": {
     "welcomeBack": "Welcome back",
     "welcomeTitle": "Welcome to RapidCAM",
-    "welcomeDesc": "RapidCAM is a parametric 2D CAD/CAM editor built for CNC and laser. Draw with fully constrained geometry and variables to keep your design exact as you iterate. When you're ready, generate G-code for profiles, pockets, V-carving, 3D relief carving, rotary 4th-axis, and laser engraving directly from your drawing.",
+    "welcomeDesc": "RapidCAM turns a drawing into G-code for your CNC or laser. Draw the part with exact sizes, add toolpaths for profiles, pockets, V-carving, 3D relief and engraving, then generate the program. Parametric means that when you change one number, the whole drawing follows.",
     "start": "Start",
     "restoreDraft": "Restore Unsaved Draft",
     "restoreDraftDesc": "Recover \"{name}\" ({time})",
@@ -794,7 +794,7 @@ export const en = {
     "discardActionOpenExample": "open example \"{name}\"",
     "discardActionOpenHubDesign": "open \"{name}\" from rcamhub",
     "replaceTitle": "Replace current drawing?",
-    "replaceMessage": "This will replace the current drawing with \"{name}\".\nYou can undo the import afterwards (Ctrl+Z).",
+    "replaceMessage": "This will replace the current drawing with \"{name}\".\nYou can undo the import afterwards (Mod+Z).",
     "replaceConfirm": "Replace",
     "repairDxfTitle": "Repair imported drawing?",
     "repairDxfMessage": "Babel found {issues} in this DXF, highlighted on the canvas.\n\nRepairing welds the gaps and removes duplicate / empty entities so CAM can chain the contours.",
@@ -1264,15 +1264,15 @@ export const en = {
     },
     "bracket": {
       "name": "L-Bracket",
-      "description": "An L-profile driven to Fully constrained with H/V constraints."
+      "description": "An L-shaped bracket. Its two sides stay square to each other as you change the sizes."
     },
     "clamped-toolplate": {
       "name": "Clamped Toolplate",
-      "description": "A plate held by generated clamps, with a deep pocket cleared adaptively."
+      "description": "A plate held down by generated clamps, with a deep pocket cut out in gentle passes."
     },
     "enclosure-lid": {
       "name": "Enclosure Lid",
-      "description": "A pocketed lid: the pocket is named by its boundary loops and survives reflow."
+      "description": "A lid with a pocket cut into it. The pocket follows its outline when you edit the shape."
     },
     "flip-spacer-block": {
       "name": "Flip Spacer Block",
@@ -1292,7 +1292,7 @@ export const en = {
     },
     "laser-coaster": {
       "name": "Laser Coaster",
-      "description": "A laser drink coaster with engraves and a kerf-compensated cut."
+      "description": "A laser drink coaster: an engraved design, then a cut-out sized to allow for the beam's width."
     },
     "mounting-plate-cam": {
       "name": "Mounting Plate + CAM",
@@ -1300,7 +1300,7 @@ export const en = {
     },
     "mounting-plate": {
       "name": "Mounting Plate",
-      "description": "A fully-constrained 120 × 80 mm plate with four Ø8 corner holes."
+      "description": "A 120 × 80 mm plate with four Ø8 holes in the corners. Every size is locked, so it stays exact when you change a number."
     },
     "nested-sheet": {
       "name": "Nested Sheet",
@@ -1308,15 +1308,15 @@ export const en = {
     },
     "parametric-box": {
       "name": "Parametric Box Panels",
-      "description": "Three flat-pack panels resized together by four variables and a binding."
+      "description": "Three flat-pack panels that resize together. Change four numbers and all three fit again."
     },
     "rcam-logo": {
       "name": "RapidCAM Logo",
-      "description": "The RapidCAM mark as a sketch: beziers, construction geometry, constraints."
+      "description": "The RapidCAM logo drawn as a sketch. The dashed helper lines guide the drawing and are never cut."
     },
     "relief-medallion": {
       "name": "Relief Medallion",
-      "description": "A 3-D relief carved from a height map, roughed then finished."
+      "description": "A 3-D relief carved from a greyscale picture. Light areas stay high and dark areas are cut deeper."
     },
     "rotary-spiral-dowel": {
       "name": "Rotary Spiral Dowel",
@@ -1324,7 +1324,7 @@ export const en = {
     },
     "round-bar-center-finder": {
       "name": "Round Bar Center Finder",
-      "description": "A corner plate with lips and a bisector slot that finds a round bar's center."
+      "description": "A corner plate with lips and a diagonal slot that helps find a round bar's centre."
     },
     "round-bar-center-finder-laser": {
       "name": "Round Bar Center Finder (Laser)",
@@ -2597,7 +2597,7 @@ export const en = {
     "download": "Download"
   },
   "about": {
-    "desc": "RapidCAM is a parametric 2D CAD/CAM editor built for CNC work. Draw with fully constrained geometry — dimensions, parallel, perpendicular, and coincident constraints keep your design exact as you iterate. When you're ready, generate G-code profiles, pockets, and engrave paths directly from your drawing.",
+    "desc": "RapidCAM turns a drawing into G-code for your CNC. Change one number and the whole drawing follows. When you're ready, generate G-code for profiles, pockets, and engrave paths directly from your drawing.",
     "version": "Version {version}",
     "coffee": "Buy me a coffee",
     "desktopBefore": "Also available as a ",

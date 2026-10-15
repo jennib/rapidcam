@@ -9,6 +9,7 @@ import { HelpMenu } from "./helpMenu";
 import { LanguageMenu } from "./languageMenu";
 import { createHubPill, relabelHubPill } from "./hubPill";
 import { onLocaleChange, t } from "../i18n";
+import { withMod } from "../shell/platformKeys";
 
 export interface TopBarCallbacks {
   onUndo: () => void;
@@ -73,12 +74,12 @@ export class TopBar {
     // Undo/redo sit to the right of the Help menu.
     this.undoBtn = button("", () => this.cb.onUndo());
     this.undoBtn.innerHTML = ICONS.undo;
-    this.undoBtn.title = `${t("common.undo")} (Ctrl+Z)`;
+    this.undoBtn.title = `${t("common.undo")} (${withMod("Mod+Z")})`;
     this.undoBtn.setAttribute("aria-label", t("common.undo"));
 
     this.redoBtn = button("", () => this.cb.onRedo());
     this.redoBtn.innerHTML = ICONS.redo;
-    this.redoBtn.title = `${t("common.redo")} (Ctrl+Y / Ctrl+Shift+Z)`;
+    this.redoBtn.title = `${t("common.redo")} (${withMod("Mod+Y / Mod+Shift+Z")})`;
     this.redoBtn.setAttribute("aria-label", t("common.redo"));
 
     this.host.appendChild(this.undoBtn);
@@ -130,9 +131,9 @@ export class TopBar {
     this.settingsBtn.textContent = t("common.settings");
     this.settingsBtn.title = t("menu.settingsTitle");
     this.helpMenu.relabel();
-    this.undoBtn.title = `${t("common.undo")} (Ctrl+Z)`;
+    this.undoBtn.title = `${t("common.undo")} (${withMod("Mod+Z")})`;
     this.undoBtn.setAttribute("aria-label", t("common.undo"));
-    this.redoBtn.title = `${t("common.redo")} (Ctrl+Y / Ctrl+Shift+Z)`;
+    this.redoBtn.title = `${t("common.redo")} (${withMod("Mod+Y / Mod+Shift+Z")})`;
     this.redoBtn.setAttribute("aria-label", t("common.redo"));
     relabelHubPill(this.hubLink);
     const isFull = !!document.fullscreenElement;

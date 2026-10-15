@@ -16,6 +16,7 @@
 
 import { formatAngle, formatLengthWithUnit } from "../core/units";
 import { onLocaleChange, t, tPlural } from "../i18n";
+import { withMod } from "../shell/platformKeys";
 import {
   captureBlockTree,
   enterBlockEdit,
@@ -288,7 +289,7 @@ export class DesignTreePanel {
     const closeBtn = document.createElement("button");
     closeBtn.className = "tree-close-btn";
     closeBtn.textContent = "«";
-    closeBtn.title = t("designTree.closeTip");
+    closeBtn.title = withMod(t("designTree.closeTip"));
     closeBtn.addEventListener("click", () => this.setOpen(false));
     this.closeBtn = closeBtn;
 
@@ -298,7 +299,7 @@ export class DesignTreePanel {
 
   private relabelHeader(): void {
     if (this.titleEl) this.titleEl.textContent = t("designTree.title");
-    if (this.closeBtn) this.closeBtn.title = t("designTree.closeTip");
+    if (this.closeBtn) this.closeBtn.title = withMod(t("designTree.closeTip"));
   }
 
   private rebuild(): void {

@@ -7,6 +7,7 @@ import { editBlockStatus } from "../model/blockLibrary";
 import type { SnapEngine } from "../input/snapping";
 import type { SolveResult } from "../solver/solver";
 import { onLocaleChange, t, tPlural } from "../i18n";
+import { withMod } from "../shell/platformKeys";
 
 /** How a solve state should read in the status bar. `null` = show nothing (an
  *  unconstrained sketch has no meaningful "definedness" to report yet). */
@@ -131,7 +132,7 @@ export function patternStatusLabel(staleCount: number, blockedCount = 0): string
   const parts: string[] = [];
   const fixable = Math.max(0, staleCount - blockedCount);
   if (fixable > 0) {
-    parts.push(tPlural("statusBar.patternStale", fixable));
+    parts.push(withMod(tPlural("statusBar.patternStale", fixable)));
   }
   if (blockedCount > 0) {
     // Same reason as detachedDimensionLabel above: status-bar row, no prefix.

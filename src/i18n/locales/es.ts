@@ -106,7 +106,7 @@ export const es: TranslationDictionary = {
     "origin": "Origen",
     "stock": "Material",
     "title": "Árbol de diseño",
-    "closeTip": "Cerrar el árbol de diseño (Ctrl+B)",
+    "closeTip": "Cerrar el árbol de diseño (Mod+B)",
     "dimensions": "Cotas",
     "constraints": "Restricciones",
     "nothingDrawn": "No hay nada dibujado todavía.",
@@ -202,8 +202,8 @@ export const es: TranslationDictionary = {
       "other": "Las formas medidas fueron reemplazadas, por lo que estas cotas ya no están vinculadas a nada: no dibujan nada ni sujetan nada. Deshaz el cambio o elimina y vuelve a aplicar las cotas."
     },
     "patternStale": {
-      "one": "⟳ {count} patrón desactualizado — Ctrl+Shift+P",
-      "other": "⟳ {count} patrones desactualizados — Ctrl+Shift+P"
+      "one": "⟳ {count} patrón desactualizado — Mod+Shift+P",
+      "other": "⟳ {count} patrones desactualizados — Mod+Shift+P"
     },
     "patternBlocked": {
       "one": "{count} patrón no se puede regenerar — el panel que rellenaba fue eliminado",
@@ -705,7 +705,7 @@ export const es: TranslationDictionary = {
   "welcome": {
     "welcomeBack": "Bienvenido de nuevo",
     "welcomeTitle": "Bienvenido a RapidCAM",
-    "welcomeDesc": "RapidCAM es un editor paramétrico 2D CAD/CAM creado para CNC y láser. Dibuja con geometría totalmente restringida y variables para mantener la precisión exacta de tu diseño. Genera código G para perfiles, vaciados, grabado en V, relieves 3D, 4.º eje rotativo y grabado láser directamente desde tu dibujo.",
+    "welcomeDesc": "RapidCAM convierte un dibujo en código G para tu CNC o láser. Dibuja la pieza con medidas exactas, añade trayectorias para perfiles, vaciados, grabado en V, relieve 3D y grabado, y luego genera el programa. Paramétrico significa que, al cambiar un número, todo el dibujo se ajusta.",
     "start": "Inicio",
     "restoreDraft": "Restaurar borrador no guardado",
     "restoreDraftDesc": "Recuperar \"{name}\" ({time})",
@@ -808,7 +808,7 @@ export const es: TranslationDictionary = {
     "discardActionOpenExample": "abrir el ejemplo \"{name}\"",
     "discardActionOpenHubDesign": "abrir \"{name}\" desde rcamhub",
     "replaceTitle": "¿Reemplazar el dibujo actual?",
-    "replaceMessage": "Esto reemplazará el dibujo actual con \"{name}\".\nPuedes deshacer la importación después (Ctrl+Z).",
+    "replaceMessage": "Esto reemplazará el dibujo actual con \"{name}\".\nPuedes deshacer la importación después (Mod+Z).",
     "replaceConfirm": "Reemplazar",
     "repairDxfTitle": "¿Reparar dibujo importado?",
     "repairDxfMessage": "Se encontraron {issues} en este DXF, resaltados en el lienzo.\n\nReparar une holguras y elimina entidades duplicadas o vacías para que CAM pueda encadenar los contornos.",
@@ -1278,15 +1278,15 @@ export const es: TranslationDictionary = {
     },
     "bracket": {
       "name": "Soporte en L",
-      "description": "Perfil en L totalmente restringido con restricciones horizontales y verticales."
+      "description": "Un soporte en forma de L. Sus dos lados siguen escuadrados entre sí al cambiar las medidas."
     },
     "clamped-toolplate": {
       "name": "Placa de fijación con bridas",
-      "description": "Placa sujeta por bridas generadas, con vaciado profundo adaptativo."
+      "description": "Una placa sujeta con bridas generadas, con un vaciado profundo hecho en pasadas suaves."
     },
     "enclosure-lid": {
       "name": "Tapa de caja",
-      "description": "Una tapa con vaciado: el vaciado se nombra por sus contornos perimetrales y se mantiene al recalcular la geometría."
+      "description": "Una tapa con un vaciado. El vaciado sigue a su contorno cuando editas la forma."
     },
     "flip-spacer-block": {
       "name": "Bloque espaciador a dos caras",
@@ -1306,7 +1306,7 @@ export const es: TranslationDictionary = {
     },
     "laser-coaster": {
       "name": "Posavasos láser",
-      "description": "Posavasos grabado a láser con compensación automática de sangría (kerf)."
+      "description": "Un posavasos láser: primero un diseño grabado, luego un recorte con la anchura del haz compensada."
     },
     "mounting-plate-cam": {
       "name": "Placa de montaje + CAM",
@@ -1314,7 +1314,7 @@ export const es: TranslationDictionary = {
     },
     "mounting-plate": {
       "name": "Placa de montaje",
-      "description": "Placa de 120 × 80 mm totalmente restringida con cuatro orificios Ø8 en las esquinas."
+      "description": "Una placa de 120 × 80 mm con cuatro agujeros Ø8 en las esquinas. Todas las medidas están fijadas, así que sigue exacta al cambiar un número."
     },
     "nested-sheet": {
       "name": "Plancha anidada",
@@ -1322,15 +1322,15 @@ export const es: TranslationDictionary = {
     },
     "parametric-box": {
       "name": "Paneles de caja paramétrica",
-      "description": "Tres paneles de ensamblaje plano redimensionados mediante cuatro variables vinculadas."
+      "description": "Tres paneles planos que se redimensionan juntos. Cambia cuatro números y los tres vuelven a encajar."
     },
     "rcam-logo": {
       "name": "Logotipo de RapidCAM",
-      "description": "El emblema de RapidCAM como boceto: curvas Bézier, geometría de construcción y restricciones."
+      "description": "El logotipo de RapidCAM dibujado como boceto. Las líneas auxiliares discontinuas guían el dibujo y nunca se cortan."
     },
     "relief-medallion": {
       "name": "Medallón en relieve",
-      "description": "Relieve 3D mecanizado a partir de un mapa de alturas, con desbaste y acabado."
+      "description": "Un relieve 3D tallado a partir de una imagen en escala de grises. Las zonas claras quedan altas y las oscuras se rebajan más."
     },
     "rotary-spiral-dowel": {
       "name": "Espiga espiral rotativa",
@@ -1338,7 +1338,7 @@ export const es: TranslationDictionary = {
     },
     "round-bar-center-finder": {
       "name": "Buscacentros para barra redonda",
-      "description": "Placa en esquina con listones y ranura en la bisectriz que encuentra el centro de una barra redonda."
+      "description": "Una placa de esquina con topes y una ranura diagonal que ayuda a encontrar el centro de una barra redonda."
     },
     "round-bar-center-finder-laser": {
       "name": "Buscacentros para barra redonda (láser)",
@@ -2611,7 +2611,7 @@ export const es: TranslationDictionary = {
     "download": "Descargar"
   },
   "about": {
-    "desc": "RapidCAM es un editor paramétrico 2D CAD/CAM creado para mecanizado CNC y corte láser. Dibuja con geometría totalmente restringida — cotas y restricciones paralelas, perpendiculares y coincidentes mantienen tu diseño exacto mientras iteras. Cuando estés listo, genera código G para perfiles, vaciados y grabados directamente desde tu dibujo.",
+    "desc": "RapidCAM convierte un dibujo en código G para tu CNC. Cambia un número y todo el dibujo se ajusta. Cuando estés listo, genera código G para perfiles, vaciados y trazos de grabado directamente desde tu dibujo.",
     "version": "Versión {version}",
     "coffee": "Invítame a un café",
     "desktopBefore": "También disponible como ",

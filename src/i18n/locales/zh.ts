@@ -99,7 +99,7 @@ export const zh: TranslationDictionary = {
     "origin": "原点",
     "stock": "毛坯",
     "title": "设计树",
-    "closeTip": "关闭设计树 (Ctrl+B)",
+    "closeTip": "关闭设计树 (Mod+B)",
     "dimensions": "尺寸标注",
     "constraints": "约束",
     "nothingDrawn": "暂无绘制内容。",
@@ -192,7 +192,7 @@ export const zh: TranslationDictionary = {
       "other": "被测量的图形已更改，导致这些标注失去关联对象——既不绘制也不起约束作用。请撤销更改，或删除后重新标注。"
     },
     "patternStale": {
-      "other": "⟳ {count} 个阵列待更新 — Ctrl+Shift+P"
+      "other": "⟳ {count} 个阵列待更新 — Mod+Shift+P"
     },
     "patternBlocked": {
       "other": "{count} 个阵列无法重新生成 — 所填充的面板已被删除"
@@ -685,7 +685,7 @@ export const zh: TranslationDictionary = {
   "welcome": {
     "welcomeBack": "欢迎回来",
     "welcomeTitle": "欢迎使用 RapidCAM",
-    "welcomeDesc": "RapidCAM 是一款专为 CNC 和激光加工设计的参数化 2D CAD/CAM 软件。使用完全约束的几何图形和变量进行精确绘图。设计完成后，可直接从绘图生成轮廓切割、型腔铣削、V型雕刻、3D浮雕加工、第四轴旋转加工以及激光雕刻的 G 代码。",
+    "welcomeDesc": "RapidCAM 把图纸转换为 CNC 或激光机的 G 代码。按实际尺寸绘制零件，为轮廓、型腔、V 型雕刻、3D 浮雕和雕刻添加刀路，然后生成程序。“参数化”意味着改动一个数字，整张图纸都会随之调整。",
     "start": "开始",
     "restoreDraft": "恢复未保存的草稿",
     "restoreDraftDesc": "恢复 “{name}” ({time})",
@@ -787,7 +787,7 @@ export const zh: TranslationDictionary = {
     "discardActionOpenExample": "打开示例“{name}”",
     "discardActionOpenHubDesign": "从 rcamhub 打开“{name}”",
     "replaceTitle": "替换当前绘图？",
-    "replaceMessage": "这将使用“{name}”替换当前的绘图。\n导入后可使用 Ctrl+Z 撤销。",
+    "replaceMessage": "这将使用“{name}”替换当前的绘图。\n导入后可使用 Mod+Z 撤销。",
     "replaceConfirm": "替换",
     "repairDxfTitle": "修复导入的图纸？",
     "repairDxfMessage": "Babel 在此 DXF 中发现了 {issues}（已在画布上标出）。\n\n执行修复将缝合间隙并移除重复/空实体，以便 CAM 顺利连接轮廓。",
@@ -1249,15 +1249,15 @@ export const zh: TranslationDictionary = {
     },
     "bracket": {
       "name": "L 型角码",
-      "description": "使用水平/垂直约束实现完全约束的 L 型轮廓。"
+      "description": "L 形支架。改变尺寸时，两条边始终保持互相垂直。"
     },
     "clamped-toolplate": {
       "name": "压板固定工装底板",
-      "description": "由自动生成的压板固定、带有自适应粗加工深槽的板材。"
+      "description": "用自动生成的压板固定的板材，带有分多次轻切完成的深槽。"
     },
     "enclosure-lid": {
       "name": "外壳顶盖",
-      "description": "带型腔的机箱盖：挖槽由闭合边界指定，拓扑调整后依然有效。"
+      "description": "带凹槽的机箱盖。修改外形时，凹槽会跟随其轮廓。"
     },
     "flip-spacer-block": {
       "name": "双面翻转隔块",
@@ -1277,7 +1277,7 @@ export const zh: TranslationDictionary = {
     },
     "laser-coaster": {
       "name": "激光雕刻杯垫",
-      "description": "带有表面雕刻与切缝补偿轮廓切割的激光杯垫。"
+      "description": "激光杯垫：先雕刻图案，再切出一道按光束宽度修正过的轮廓。"
     },
     "mounting-plate-cam": {
       "name": "安装底板与刀路",
@@ -1285,7 +1285,7 @@ export const zh: TranslationDictionary = {
     },
     "mounting-plate": {
       "name": "安装底板",
-      "description": "完全约束的 120 × 80 mm 板材，四角带有 4 个 Ø8 安装孔。"
+      "description": "120 × 80 mm 的板材，四角各有一个 Ø8 的孔。所有尺寸均已锁定，修改一个数值时依然精确。"
     },
     "nested-sheet": {
       "name": "排样排版板材",
@@ -1293,15 +1293,15 @@ export const zh: TranslationDictionary = {
     },
     "parametric-box": {
       "name": "参数化拼装盒面板",
-      "description": "通过 4 个变量和参数绑定实现联动缩放的 3 块拼装板材。"
+      "description": "三块平板件可一起缩放。改动四个数值，三块板会重新贴合。"
     },
     "rcam-logo": {
       "name": "RapidCAM 标志",
-      "description": "草图绘制的 RapidCAM 标志：贝塞尔曲线、辅助参考几何与几何约束。"
+      "description": "以草图绘制的 RapidCAM 标志。虚线辅助线只用来引导绘图，从不切割。"
     },
     "relief-medallion": {
       "name": "浮雕纪念章",
-      "description": "根据高度图雕刻的 3D 浮雕，包含粗加工与精加工。"
+      "description": "根据灰度图雕刻的 3D 浮雕。亮处保持高起，暗处雕刻更深。"
     },
     "rotary-spiral-dowel": {
       "name": "旋转轴螺旋圆棒",
@@ -1309,7 +1309,7 @@ export const zh: TranslationDictionary = {
     },
     "round-bar-center-finder": {
       "name": "圆棒找中心器",
-      "description": "带挡边和对分线槽的直角板，用来找出圆棒的中心。"
+      "description": "带挡边的直角板，并带有一条对角槽，用来帮助找到圆棒的中心。"
     },
     "round-bar-center-finder-laser": {
       "name": "圆棒找中心器（激光）",
@@ -2542,7 +2542,7 @@ export const zh: TranslationDictionary = {
     "download": "下载"
   },
   "about": {
-    "desc": "RapidCAM 是为 CNC 加工打造的参数化 2D CAD/CAM 编辑器。使用完全约束的几何绘图 — 尺寸以及平行、垂直、重合约束让设计在反复修改中保持精确。准备好后，直接从图纸生成轮廓、型腔和雕刻的 G 代码。",
+    "desc": "RapidCAM 把图纸转换为 CNC 的 G 代码。改动一个数字，整张图纸随之调整。准备好后，可直接从图纸生成轮廓、型腔和雕刻路径的 G 代码。",
     "version": "版本 {version}",
     "coffee": "请我喝杯咖啡",
     "desktopBefore": "也提供",

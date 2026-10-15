@@ -20,6 +20,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Pre-flight messages name the toolpath.** An out-of-bounds or rapid-through-stock finding now
   says which toolpath it is in (`in toolpath "Outline"`), not only a G-code line number, and the
   out-of-bounds fix now says where to make the stock larger: Settings.
+- **The welcome screen and example cards say what things are in plain words.** The welcome
+  paragraph, the About text and nine example cards no longer lean on CAM terms such as "fully
+  constrained", "reflow" or "kerf-compensated"; each one now says what the example shows. Translations
+  are updated to match.
+- **Shortcuts show ⌘ on a Mac.** Undo, redo, the shortcut reference, and the Design Tree tooltip now
+  read ⌘ instead of Ctrl on a Mac. Hints about holding Ctrl while you drag, such as "hold Ctrl to
+  skip snapping", keep Ctrl, because that is the key the tools read.
 
 ---
 
