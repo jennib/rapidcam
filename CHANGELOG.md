@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Restore Unsaved Draft could restore a blank document.** Opening a document dropped the saved draft, and the delete ran in the background. Under load it could land after the next autosave, which left the welcome screen offering a draft whose contents were gone. The next save now waits for that delete.
+
 ### Changed
 
 - **Generate G-code now shows you where a problem is.** The pre-flight list on the main export

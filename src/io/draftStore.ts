@@ -119,6 +119,7 @@ export async function saveDraft(
    */
   hubLink: OwnedHubDesign | null,
 ): Promise<void> {
+  await pendingDelete;
   const meta: DraftMeta = { name, savedAt: Date.now() };
   const stored: StoredHubLink | null = hubLink ? { ...hubLink, hub: hubOrigin() } : null;
   const db = await openDb();
@@ -184,9 +185,17 @@ export async function loadDraftData(): Promise<RcamFile | null> {
 }
 
 /**
+ * The IndexedDB delete that clearDraft started, until it has run. A save waits for
+ * it: a delete that lands AFTER a later save's write erases that save's record,
+ * while the pointer the save wrote still says a draft exists, and "Restore
+ * Unsaved Draft" then restores nothing (test/draftStoreClearRace.test.ts).
+ */
+let pendingDelete: Promise<void> = Promise.resolve();
+
+/**
  * Drop the draft — pointer and payload both. Synchronous return (the localStorage
  * pointer, which gates the welcome-screen card, clears immediately); the
- * IndexedDB delete runs best-effort in the background.
+ * IndexedDB delete runs in the background, and the next save waits for it.
  */
 export function clearDraft(): void {
   try {
@@ -194,8 +203,12 @@ export function clearDraft(): void {
   } catch {
     /* storage disabled — nothing to clear */
   }
-  void openDb().then((db) => {
+  pendingDelete = openDb().then(async (db) => {
     if (!db) return;
-    void idbDelete(db, STORE, DRAFT_KEY).finally(() => db.close());
+    try {
+      await idbDelete(db, STORE, DRAFT_KEY);
+    } finally {
+      db.close();
+    }
   });
 }
