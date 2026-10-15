@@ -58,8 +58,9 @@ function wireRightPanelTabs(): void {
 }
 
 function showMobileWarning(): boolean {
-  if (!needsDesktopGate(currentScreenFacts())) return false;
-  showMobileGate(bootApp);
+  const screen = currentScreenFacts();
+  if (!needsDesktopGate(screen)) return false;
+  showMobileGate(bootApp, screen);
   return true;
 }
 

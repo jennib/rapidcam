@@ -1974,6 +1974,7 @@ export const es: TranslationDictionary = {
   "mobileGate": {
     "lead": "CAD/CAM paramétrico para fresadoras CNC de escritorio y láser.",
     "body": "El dibujo y las trayectorias requieren teclado, ratón y una pantalla de al menos 1024 px de ancho. Abre RapidCAM en tu ordenador o consulta los proyectos de la comunidad.",
+    "narrowBody": "Esta ventana tiene {width} px de ancho. RapidCAM necesita al menos 1024 px. Amplía la ventana o continúa de todos modos.",
     "send": "Enviarme el enlace",
     "copied": "Enlace copiado — pégalo en tu ordenador",
     "shareText": "Abre esto en tu ordenador para usar RapidCAM.",

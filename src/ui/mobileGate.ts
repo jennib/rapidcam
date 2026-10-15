@@ -45,7 +45,7 @@ export function currentScreenFacts(): ScreenFacts {
  * Put the gate on screen. `onContinue` runs after the overlay is removed, when
  * the visitor insists on the editor.
  */
-export function showMobileGate(onContinue: () => void): HTMLElement {
+export function showMobileGate(onContinue: () => void, screen?: ScreenFacts): HTMLElement {
   const overlay = document.createElement("div");
   overlay.className = "mobile-warning";
   overlay.innerHTML = `
@@ -61,7 +61,12 @@ export function showMobileGate(onContinue: () => void): HTMLElement {
   `;
   const q = <T extends HTMLElement>(sel: string) => overlay.querySelector(sel) as T;
   q(".mobile-warning-lead").textContent = t("mobileGate.lead");
-  q(".mobile-warning-body").textContent = t("mobileGate.body");
+  // A mouse on a narrow window is a computer, so it gets its width and the fix,
+  // not "open it on your computer". A phone keeps the original copy.
+  const narrowDesktop = !!screen && screen.finePointer && screen.maxTouchPoints <= 1;
+  q(".mobile-warning-body").textContent = narrowDesktop
+    ? t("mobileGate.narrowBody", { width: screen.innerWidth })
+    : t("mobileGate.body");
   q(".mobile-warning-link").textContent = t("mobileGate.browse");
   q(".mobile-warning-continue").textContent = t("mobileGate.continue");
 

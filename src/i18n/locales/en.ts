@@ -1960,6 +1960,7 @@ export const en = {
   "mobileGate": {
     "lead": "Parametric CAD/CAM for desktop CNC machines and lasers.",
     "body": "Drawing and toolpaths need a keyboard, a mouse and a screen at least 1024 px wide. Open RapidCAM on your computer, or have a look at what people have made.",
+    "narrowBody": "This window is {width} px wide. RapidCAM needs at least 1024 px. Widen the window, or continue anyway.",
     "send": "Send me the link",
     "copied": "Link copied — paste it on your computer",
     "shareText": "Open this on your computer to use RapidCAM.",
