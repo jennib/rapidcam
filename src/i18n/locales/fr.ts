@@ -1966,6 +1966,7 @@ export const fr: TranslationDictionary = {
   "mobileGate": {
     "lead": "CAO/FAO paramétrique pour fraiseuses CNC et lasers de bureau.",
     "body": "Le dessin et les trajectoires demandent un clavier, une souris et un écran d'au moins 1024 px de large. Ouvrez RapidCAM sur votre ordinateur, ou parcourez ce que d'autres ont réalisé.",
+    "narrowBody": "Cette fenêtre fait {width} px de large. RapidCAM a besoin d'au moins 1024 px. Élargissez la fenêtre, ou continuez quand même.",
     "send": "M'envoyer le lien",
     "copied": "Lien copié — collez-le sur votre ordinateur",
     "shareText": "Ouvrez ceci sur votre ordinateur pour utiliser RapidCAM.",

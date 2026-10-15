@@ -137,4 +137,19 @@ describe("showMobileGate", () => {
     expect(document.querySelector(".mobile-warning")).toBeNull();
     expect(boot).toHaveBeenCalledTimes(1);
   });
+
+  // A mouse on a narrow window is a computer. Telling it to "open RapidCAM on your
+  // computer" is wrong; it should be told the width and how to fix it.
+  it("a narrow desktop window is told its width and to widen it, not sent to a phone", () => {
+    showMobileGate(() => {}, { innerWidth: 900, innerHeight: 800, maxTouchPoints: 0, finePointer: true });
+    const body = document.querySelector(".mobile-warning-body")?.textContent ?? "";
+    expect(body).toBe(t("mobileGate.narrowBody", { width: 900 }));
+    expect(body).toContain("900");
+    expect(body).not.toContain(t("mobileGate.body"));
+  });
+
+  it("a phone keeps the original copy", () => {
+    showMobileGate(() => {}, { innerWidth: 390, innerHeight: 844, maxTouchPoints: 5, finePointer: false });
+    expect(document.querySelector(".mobile-warning-body")?.textContent).toBe(t("mobileGate.body"));
+  });
 });

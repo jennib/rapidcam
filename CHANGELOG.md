@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **A narrow desktop window is told its width.** On a computer, a window under 1024 px wide used to get "open RapidCAM on your computer"; it now says how wide it is and to widen it, or continue anyway. Phones keep the original message.
 - **Generate G-code now shows you where a problem is.** The pre-flight list on the main export
   screen lights the shapes a finding names on the canvas while the dialog is open, the same way
   the per-toolpath export already did, and clicking a finding highlights just its shapes. Before,

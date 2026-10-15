@@ -1923,6 +1923,7 @@ export const zh: TranslationDictionary = {
   "mobileGate": {
     "lead": "面向桌面数控机床和激光机的参数化 CAD/CAM。",
     "body": "绘图和刀路需要键盘、鼠标以及至少 1024 像素宽的屏幕。请在电脑上打开 RapidCAM，或先看看大家做了什么。",
+    "narrowBody": "此窗口宽 {width} px。RapidCAM 需要至少 1024 px。请加宽窗口，或仍然继续。",
     "send": "把链接发给我",
     "copied": "链接已复制 — 请粘贴到电脑上打开",
     "shareText": "请在电脑上打开此链接使用 RapidCAM。",
