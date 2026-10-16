@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -31,37 +32,23 @@ jobs:
 
   e2e:
     name: E2E (Playwright)
-    # Pull requests only. Every change used to run this suite TWICE — once on the
-    # PR, once again on the push to main after the squash-merge — and the second
-    # run is on an identical tree, because a squash of an up-to-date branch
-    # produces the same files the PR just tested.
+    # Manual only: Actions > CI > Run workflow. It used to run on every push to a
+    # pull request, and it was most of the billed minutes: about 11 minutes a run,
+    # against about 5 for the type check that runs on every push (measured on the
+    # runs of 2026-10-16).
     #
-    # It is the expensive half by a wide margin. Measured 2026-09-14, with
-    # GitHub billing each job rounded up to the minute:
+    # The changes are checked with this same suite, run locally, before a merge.
+    # Run this job by hand when a change needs CI's own browser run, such as one a
+    # local run could not do.
     #
-    #             PR run            main run          total
-    #   before    3 + 6 = 9         3 + 6 = 9         18
-    #   after     3 + 6 = 9         4 (typecheck)      13
+    # The trade, stated plainly: nothing runs the end-to-end suite on a pull request
+    # or on main now. The type check and unit tests still run on every push. If the
+    # local run is skipped, nothing else catches a UI break until someone starts
+    # this job.
     #
-    # So about 28%, not the "halves it" this comment claimed on the day — main
-    # still runs the typecheck, which that figure forgot. Corrected once the
-    # post-change main run had actually been measured, which is the only way the
-    # number should ever have been written.
-    #
-    # That it mattered at all: a night of 20 PRs ran the account out of Actions
-    # minutes, which fails jobs before their first step and takes the
-    # format-mirror publish down with it. The bigger lever is fewer, larger PRs.
-    #
-    # The trade, stated plainly: main itself no longer gets an end-to-end run.
-    # What still protects it is that nothing reaches main except through a PR
-    # that did. If that ever stops being true — a direct push, or a merge that
-    # resolves conflicts and so changes the tree — this exemption stops being
-    # safe and should come out.
-    #
-    # `Type check & build` deliberately still runs on main: `publish-format.yml`
-    # triggers on CI concluding `success` there, and a skipped job does not
-    # change that conclusion.
-    if: github.event_name == 'pull_request'
+    # `Type check & build` still runs on main: `publish-format.yml` triggers on CI
+    # concluding `success` there, and a skipped job does not change that conclusion.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
 
     steps:

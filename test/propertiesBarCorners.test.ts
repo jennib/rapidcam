@@ -77,11 +77,25 @@ test("a radius typed into the field shapes all four corners", () => {
 test("the corner type is a dropdown of the three treatments", () => {
   const host = mount(doc);
   const sel = row(host, "Corner").querySelector("select") as HTMLSelectElement;
-  expect([...sel.options].map((o) => o.textContent)).toEqual(["Round", "Inverted", "Chamfer"]);
+  // A new rectangle has no radius, so its rounded corner is a sharp one.
+  expect([...sel.options].map((o) => o.textContent)).toEqual(["Sharp", "Inverted", "Chamfer"]);
   expect(sel.value).toBe("round");
 
   chooseType(host, "inverted");
   expect(rect.uniformCornerType()).toBe("inverted");
+});
+
+test("a rounded corner reads Sharp at radius zero, and Round once it has a radius", () => {
+  const host = mount(doc);
+  const first = () =>
+    (row(host, "Corner").querySelector("select") as HTMLSelectElement).options[0].textContent;
+  expect(first()).toBe("Sharp");
+
+  commit(host, "Radius", "6");
+  expect(first()).toBe("Round");
+
+  commit(host, "Radius", "0");
+  expect(first()).toBe("Sharp");
 });
 
 test("differing TREATMENTS read as mixed, and the dropdown offers no fourth type", () => {

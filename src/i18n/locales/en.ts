@@ -418,6 +418,7 @@ export const en = {
     "multiTextTip": "Applies to every selected text. Select one to drive it from a variable.",
     "throughPointsTip": "The curve is computed to pass through its points. Untick to keep the shape and edit it by hand instead.",
     "cornerRound": "Round",
+    "cornerSharp": "Sharp",
     "cornerInverted": "Inverted",
     "cornerChamfer": "Chamfer",
     "cornerTip": "How the corners are cut. Round: a fillet tangent to both edges. Inverted: a concave cove bitten out of the corner. Chamfer: a straight bevel.",
