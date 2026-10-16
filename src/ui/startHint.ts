@@ -58,9 +58,16 @@ export class StartHint {
     this.update();
   }
 
-  /** Show on a blank drawing, hide otherwise. Cheap: called on every document change. */
+  /**
+   * A blank drawing gets the whole prompt. A drawing with shapes and no toolpath
+   * gets only the next step, one line over the canvas, which goes once the first
+   * toolpath exists. Anything else gets nothing. Cheap: called on every change.
+   */
   update(): void {
-    this.el.hidden = !isBlankDrawing(this.doc);
+    const blank = isBlankDrawing(this.doc);
+    const nextOnly = !blank && this.doc.operations.length === 0;
+    this.el.hidden = !blank && !nextOnly;
+    this.el.classList.toggle("start-hint-next-only", nextOnly);
   }
 
   private build(): void {
@@ -80,7 +87,7 @@ export class StartHint {
 
     const drop = div("start-hint-line", t("startHint.drop"));
     const next = div(
-      "start-hint-line",
+      "start-hint-line start-hint-next",
       t("startHint.next", {
         tab: t("tabs.toolpaths"),
         add: t("cam.addToolpath"),

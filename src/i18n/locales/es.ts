@@ -187,7 +187,7 @@ export const es: TranslationDictionary = {
     "solveOverConstrainedTip": "Restricciones redundantes o en conflicto — el boceto no puede satisfacerlas todas a la vez. Elimina una restricción o cota para resolverlo.",
     "solveFullyConstrained": "Totalmente restringido ✓",
     "solveFullyConstrainedTip": "Nada está suelto — la geometría no se puede mover a menos que cambies una cota, variable o parámetro.",
-    "solveUnderConstrained": "Subrestringido · <b>{n}</b> libres",
+    "solveUnderConstrained": "Subrestringido · <b>{n}</b> libres para mover",
     "solveUnderConstrainedShort": "{n} libres",
     "solveUnderConstrainedTip": {
       "one": "{count} grado de libertad (GDL) sigue sin restringir — este boceto se puede mover, y editar un valor puede desplazar otra geometría. La geometría azul es la que está libre. Haz clic aquí para seleccionarla y añade cotas o restricciones (0 = totalmente restringido).",
@@ -2597,6 +2597,13 @@ export const es: TranslationDictionary = {
     "passesPerCell": "Pasadas por celda",
     "axisLabels": "Grabar etiquetas de ejes",
     "generate": "Generar"
+  },
+  "panels": {
+    "stockTitle": "Material bruto",
+    "stockSize": "{w} × {h} × {t} mm",
+    "stockRotary": "Bruto cilíndrico: defínelo en Ajustes del proyecto",
+    "stockChange": "Cambiar en Ajustes del proyecto",
+    "selectionNote": "{n} seleccionado(s) · «+ Añadir trayectoria» los cortará"
   },
   "sender": {
     "title": "Enviar a la máquina",

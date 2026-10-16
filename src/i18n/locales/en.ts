@@ -173,7 +173,7 @@ export const en = {
     "solveOverConstrainedTip": "Conflicting or redundant constraints — the sketch can't satisfy them all at once. Remove a constraint or dimension to resolve it.",
     "solveFullyConstrained": "Fully constrained ✓",
     "solveFullyConstrainedTip": "Nothing is loose — the geometry can't move unless you change a dimension, a variable, or a feature parameter.",
-    "solveUnderConstrained": "Under-constrained · <b>{n}</b> free",
+    "solveUnderConstrained": "Under-constrained · <b>{n}</b> free to move",
     "solveUnderConstrainedShort": "{n} free",
     "solveUnderConstrainedTip": {
       "one": "{count} degree of freedom (DOF) is still unconstrained — this sketch can move, and editing one value may shift other geometry. The loose geometry is the blue geometry. Click here to select it, then add dimensions or constraints to pin it down (0 = fully constrained).",
@@ -2583,6 +2583,13 @@ export const en = {
     "passesPerCell": "Passes per cell",
     "axisLabels": "Engrave axis labels",
     "generate": "Generate"
+  },
+  "panels": {
+    "stockTitle": "Stock",
+    "stockSize": "{w} × {h} × {t} mm",
+    "stockRotary": "Rotary stock: set it in Project Settings",
+    "stockChange": "Change in Project Settings",
+    "selectionNote": "{n} selected · + Add Toolpath cuts them"
   },
   "sender": {
     "title": "Send to machine",
