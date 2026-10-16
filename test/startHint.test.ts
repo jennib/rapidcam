@@ -11,10 +11,12 @@ import { isBlankDrawing, StartHint } from "../src/ui/startHint";
 /**
  * The prompt on an empty drawing.
  *
- * Two properties. It shows on a drawing with nothing in it and ONLY then: a hint
- * that stays after the first shape is wallpaper, and one that is missing on a
- * fresh project is the bug it exists to fix. And the keys it names are the
- * registry's, so it cannot advertise a shortcut that has moved.
+ * Two properties. The full prompt shows on a drawing with nothing in it. Once
+ * there are shapes but no toolpath, only the next step stays, as one line; it goes
+ * when the first toolpath exists. A full prompt that stays after the first shape
+ * is wallpaper, and one that is missing on a fresh project is the bug it exists to
+ * fix. And the keys it names are the registry's, so it cannot advertise a shortcut
+ * that has moved.
  */
 
 function host(): { el: HTMLElement; hint: () => HTMLElement } {
@@ -50,18 +52,32 @@ describe("StartHint", () => {
     h = host();
   });
 
-  it("shows on a blank drawing and hides when a shape arrives", () => {
+  it("shows the whole prompt on a blank drawing, and the next step alone once a shape arrives", () => {
     const doc = new CADDocument({ width: 200, height: 150 });
     new StartHint(h.el, doc);
     expect(h.hint().hidden).toBe(false);
+    expect(h.hint().classList.contains("start-hint-next-only")).toBe(false);
 
     const line = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 10, y: 0 }));
     doc.emitChange();
-    expect(h.hint().hidden).toBe(true);
+    // The next step stays while there are shapes and no toolpath: the one line
+    // that says what comes after drawing. It is not the full prompt any more.
+    expect(h.hint().hidden).toBe(false);
+    expect(h.hint().classList.contains("start-hint-next-only")).toBe(true);
 
     doc.remove(line);
     doc.emitChange();
+    expect(h.hint().classList.contains("start-hint-next-only")).toBe(false);
     expect(h.hint().hidden).toBe(false);
+  });
+
+  it("goes entirely once there is a toolpath to look at", () => {
+    const doc = new CADDocument({ width: 200, height: 150 });
+    new StartHint(h.el, doc);
+    doc.add(new LineEntity({ x: 0, y: 0 }, { x: 10, y: 0 }));
+    doc.operations.push({ id: "op1" } as unknown as CAMOperation);
+    doc.emitChange();
+    expect(h.hint().hidden).toBe(true);
   });
 
   it("names the three steps: draw, bring a file, then toolpath and G-code", () => {

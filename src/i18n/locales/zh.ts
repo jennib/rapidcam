@@ -180,7 +180,7 @@ export const zh: TranslationDictionary = {
     "solveOverConstrainedTip": "存在冲突或冗余的约束 — 草图无法同时满足所有约束。请删除某个约束或尺寸标注以解决。",
     "solveFullyConstrained": "完全约束 ✓",
     "solveFullyConstrainedTip": "没有任何自由度 — 除非修改尺寸、变量或特征参数，否则几何图形不可移动。",
-    "solveUnderConstrained": "欠约束 · <b>{n}</b> 个自由度",
+    "solveUnderConstrained": "欠约束 · <b>{n}</b> 个自由度（可移动）",
     "solveUnderConstrainedShort": "{n} 个自由度",
     "solveUnderConstrainedTip": {
       "other": "仍有 {count} 个自由度未被约束 — 当前草图仍可移动，修改某个值可能会导致其他几何图形位移。未固定的几何图元显示为蓝色。点击此处可选中它们，然后添加尺寸标注或约束将其固定（0 表示完全约束）。"
@@ -2528,6 +2528,13 @@ export const zh: TranslationDictionary = {
     "passesPerCell": "每格遍数",
     "axisLabels": "雕刻坐标标签",
     "generate": "生成"
+  },
+  "panels": {
+    "stockTitle": "毛坯",
+    "stockSize": "{w} × {h} × {t} mm",
+    "stockRotary": "圆柱毛坯：请在项目设置中设定",
+    "stockChange": "在项目设置中修改",
+    "selectionNote": "已选 {n} 个 · 「+ 添加刀路」将加工这些图形"
   },
   "sender": {
     "title": "发送到机床",

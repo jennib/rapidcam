@@ -110,6 +110,11 @@ export class SettingsBar {
     this.toggleBtn.textContent = "›";
     this.toggleBtn.title = t("common.collapseExpand");
     this.toggleBtn.addEventListener("click", () => this.toggleCollapse());
+    // The Design tab's stock link asks for Project Settings by name, so it does
+    // not need to know this bar's collapse state.
+    window.addEventListener("rcam:open-project-settings", () => {
+      if (this.isCollapsed) this.toggleCollapse();
+    });
     header.appendChild(this.toggleBtn);
     this.host.appendChild(header);
 

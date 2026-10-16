@@ -18,7 +18,7 @@ async function newProject(page: Page): Promise<void> {
   await expect(page.locator(".welcome-backdrop")).toHaveCount(0);
 }
 
-test("a fresh project says what to do first, and stops once there is a shape", async ({ page }) => {
+test("a fresh project says what to do first, and after a shape keeps only the next step", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await newProject(page);
 
@@ -37,15 +37,20 @@ test("a fresh project says what to do first, and stops once there is a shape", a
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 6 });
   await page.mouse.up();
 
-  await expect(hint).toBeHidden();
+  // The full prompt is gone, but the next step stays: shapes, no toolpath yet.
+  const next = page.locator(".start-hint.start-hint-next-only");
+  await expect(next).toBeVisible();
+  await expect(hint.locator(".start-hint-title")).toBeHidden();
+  await expect(hint.locator(".start-hint-next")).toContainText(/Toolpaths/);
+  expect(await hint.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
 });
 
-test("opening a design leaves no hint behind", async ({ page }) => {
+test("opening a design with toolpaths leaves no hint behind", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto(APP_URL);
   await waitForApp(page);
-  // Pick the first example from the start screen.
-  await page.locator(".welcome-example-card").first().click();
+  // An example that already has toolpaths: nothing left to prompt for.
+  await page.locator(".welcome-example-card", { hasText: "Mounting Plate + CAM" }).click();
   await expect(page.locator(".welcome-backdrop")).toHaveCount(0);
   await expect(page.locator(".start-hint")).toBeHidden();
 });

@@ -115,6 +115,7 @@ import { constraintLabel } from "./ui/modelLabels";
 import { showMachineSettingsDialog } from "./ui/postSettingsDialog";
 import { localizedPreviewText } from "./ui/previewText";
 import { PropertiesBar } from "./ui/propertiesBar";
+import { DesignStock } from "./ui/designStock";
 import { SELECT_OTHER_DELAY_MS, showSelectOther } from "./ui/selectOther";
 import { SettingsBar } from "./ui/settingsBar";
 import { showShortcutOverlay } from "./ui/shortcutOverlay";
@@ -539,6 +540,7 @@ export class App {
     new SettingsBar(dom.settingsbar, this.doc, this.project.pushHistory, () =>
       this.solver.onStockChanged(),
     );
+    new DesignStock(dom.propertiesbar, this.doc);
     new PropertiesBar(
       dom.propertiesbar,
       this.doc,

@@ -179,7 +179,7 @@ export const fr: TranslationDictionary = {
     "solveOverConstrainedTip": "Contraintes conflictuelles ou redondantes — l'esquisse ne peut pas toutes les satisfaire. Supprimez une contrainte ou une cote pour résoudre.",
     "solveFullyConstrained": "Totalement contraint ✓",
     "solveFullyConstrainedTip": "Rien n'est libre — la géométrie ne peut pas bouger sans modifier une cote, une variable ou un paramètre.",
-    "solveUnderConstrained": "Sous-contraint · <b>{n}</b> libre(s)",
+    "solveUnderConstrained": "Sous-contraint · <b>{n}</b> libre(s) à déplacer",
     "solveUnderConstrainedShort": "{n} libre(s)",
     "solveUnderConstrainedTip": {
       "one": "{count} degré de liberté (DDL) n'est pas encore contraint — cette esquisse peut bouger et la modification d'une valeur peut déplacer d'autres éléments. La géométrie libre est affichée en bleu. Cliquez ici pour la sélectionner, puis ajoutez des cotes ou des contraintes pour la fixer (0 = entièrement contraint).",
@@ -2589,6 +2589,13 @@ export const fr: TranslationDictionary = {
     "passesPerCell": "Passes par case",
     "axisLabels": "Graver les légendes des axes",
     "generate": "Générer"
+  },
+  "panels": {
+    "stockTitle": "Brut",
+    "stockSize": "{w} × {h} × {t} mm",
+    "stockRotary": "Brut cylindrique : à régler dans les paramètres du projet",
+    "stockChange": "Modifier dans les paramètres du projet",
+    "selectionNote": "{n} sélectionné(s) · « + Ajouter une trajectoire » les usinera"
   },
   "sender": {
     "title": "Envoyer à la machine",

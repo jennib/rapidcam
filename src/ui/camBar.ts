@@ -4,7 +4,7 @@
  * Coordinates the operations list, toolpath CRUD dialog, export workflows,
  * and machine integrations.
  */
-import type { CADDocument } from "../model/document";
+import { type CADDocument, ORIGIN_ENTITY_ID } from "../model/document";
 import type { StitchPreview, FlipPreview } from "../view/overlay";
 import type { CAMOperation } from "../cam/types";
 import { openToolLibraryDialog } from "./toolLibraryDialog";
@@ -46,6 +46,7 @@ export class CamBar {
   private flipValueEl: HTMLElement | null = null;
   /** The three whose enabled state depends on there being a toolpath to act on. */
   private addBtn: HTMLButtonElement | null = null;
+  private selectionNote!: HTMLElement;
   private genBtn: HTMLButtonElement | null = null;
   private sendBtn: HTMLButtonElement | null = null;
   private titleEl: HTMLElement | null = null;
@@ -123,6 +124,15 @@ export class CamBar {
     this.opsList = document.createElement("div");
     this.opsList.className = "cam-ops-list";
     this.content.appendChild(this.opsList);
+
+    // What "+ Add Toolpath" will cut, when shapes are picked. The dialog starts
+    // from that selection, so say so before the click rather than after it.
+    this.selectionNote = document.createElement("div");
+    this.selectionNote.className = "cam-selection-note";
+    this.selectionNote.hidden = true;
+    this.content.appendChild(this.selectionNote);
+    this.doc.onChange(() => this.updateSelectionNote());
+    this.updateSelectionNote();
 
     const btnRow = document.createElement("div");
     btnRow.style.cssText = "display:flex;gap:6px;";
@@ -575,6 +585,15 @@ export class CamBar {
   }
 
   // --- dialog ----------------------------------------------------------------
+  /** The note above "+ Add Toolpath": how many shapes the new toolpath will start from. */
+  private updateSelectionNote(): void {
+    const picked = this.doc.entities.filter(
+      (e) => e.selected && !e.isConstruction && e.id !== ORIGIN_ENTITY_ID,
+    ).length;
+    this.selectionNote.hidden = picked === 0;
+    this.selectionNote.textContent = t("panels.selectionNote", { n: picked });
+  }
+
   private openDialog(existing: CAMOperation | null): void {
     openOpDialog({
       doc: this.doc,
