@@ -107,4 +107,31 @@ describe("buildDialogShell and the drawing", () => {
     );
     expect(parseFloat(dialog.style.left)).toBe(300);
   });
+
+  describe("with the tool palette at the window's left edge", () => {
+    /** A palette 60 px wide down the left edge, as the editor lays it out. */
+    function addPalette(): void {
+      const p = document.createElement("div");
+      p.id = "toolpalette";
+      p.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, right: 60, bottom: 500, width: 60, height: 500, x: 0, y: 0 }) as DOMRect;
+      document.body.appendChild(p);
+    }
+
+    test("a dialog that leaves the default starts past the palette, not over it", () => {
+      addPalette();
+      const { dialog } = buildDialogShell(true, () => {}, () => box(600, 100, 900, 400));
+      expect(parseFloat(dialog.style.left)).toBe(72);
+    });
+
+    test("a stored position over the palette is moved past it", () => {
+      addPalette();
+      localStorage.setItem(
+        StorageKeys.toolpathDialogPosition,
+        JSON.stringify({ v: 1, left: "20px", top: "200px" }),
+      );
+      const { dialog } = buildDialogShell(true, () => {});
+      expect(parseFloat(dialog.style.left)).toBe(72);
+    });
+  });
 });
