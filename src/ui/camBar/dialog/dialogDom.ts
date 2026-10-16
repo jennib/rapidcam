@@ -517,6 +517,10 @@ export function buildDialogShell(
   const z = uiScaleFactor();
   const rp = document.getElementById("right-panel")?.getBoundingClientRect();
   const rightDefault = (rp ? rp.left : window.innerWidth) / z - DIALOG_W - 16;
+  // The left side starts past the tool palette, which sits at the window's left
+  // edge. A dialog over it hides every tool while it is open.
+  const palette = document.getElementById("toolpalette")?.getBoundingClientRect();
+  const leftDefault = (palette ? palette.right / z : 0) + MARGIN;
   if (!positioned) {
     // Top of the WINDOW, not top of the right panel. Aligning with the panel put
     // the dialog below the constraint and align toolbars and cost it their
@@ -533,15 +537,24 @@ export function buildDialogShell(
     top: box.top / z,
     bottom: box.bottom / z,
   };
-  applyPos(
-    clearDialogLeft(
-      start.left,
-      { width: DIALOG_W, top: start.top, bottom: window.innerHeight / z - MARGIN },
-      drawingDialog,
-      [rightDefault, MARGIN],
-    ),
-    start.top,
-  );
+  const dialogBox = { width: DIALOG_W, top: start.top, bottom: window.innerHeight / z - MARGIN };
+  let left = clearDialogLeft(start.left, dialogBox, drawingDialog, [rightDefault, leftDefault]);
+  // The palette wins over a stored position: a dialog that covers it leaves the
+  // tools unreachable, so it moves past the palette instead.
+  if (palette) {
+    const paletteDialog = {
+      left: palette.left / z,
+      right: palette.right / z,
+      top: palette.top / z,
+      bottom: palette.bottom / z,
+    };
+    const overPalette = overlapArea(
+      { left, right: left + DIALOG_W, top: dialogBox.top, bottom: dialogBox.bottom },
+      paletteDialog,
+    );
+    if (overPalette > 0) left = leftDefault;
+  }
+  applyPos(left, start.top);
 
   // Re-clamp on window resize so the dialog can't strand off-screen when the
   // viewport shrinks. Self-removes on the first resize after any close path
