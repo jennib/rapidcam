@@ -2086,10 +2086,14 @@ export class PropertiesBar {
       opt.textContent = t("properties.mixed");
       sel.appendChild(opt);
     }
-    for (const t of CORNER_TYPES) {
+    for (const kind of CORNER_TYPES) {
       const opt = document.createElement("option");
-      opt.value = t;
-      opt.textContent = cornerTypeLabel(t);
+      opt.value = kind;
+      // A rounded corner of radius zero is a sharp corner, and the radius field
+      // just below reads 0, so the row says so. The value stays "round": the
+      // radius is the only thing that changes the shape.
+      const sharp = !poly && kind === "round" && entity.cornerRadii.every((r) => r === 0);
+      opt.textContent = sharp ? t("properties.cornerSharp") : cornerTypeLabel(kind);
       sel.appendChild(opt);
     }
     // Selected AFTER the options are in the select, not by setting `selected`

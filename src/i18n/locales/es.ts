@@ -432,6 +432,7 @@ export const es: TranslationDictionary = {
     "multiTextTip": "Se aplica a cada texto seleccionado. Selecciona uno solo para vincularlo a una variable.",
     "throughPointsTip": "La curva pasa por sus puntos de control. Desmárcalo para editarla libremente a mano.",
     "cornerRound": "Redondeo",
+    "cornerSharp": "Esquina viva",
     "cornerInverted": "Invertido",
     "cornerChamfer": "Chaflán",
     "cornerTip": "Forma en que se cortan las esquinas. Redondeo: empalme tangente. Invertido: cavidad cóncava. Chaflán: bisel recto.",

@@ -424,6 +424,7 @@ export const fr: TranslationDictionary = {
     "multiTextTip": "S'applique à tous les textes sélectionnés. N'en sélectionnez qu'un pour le piloter par une variable.",
     "throughPointsTip": "La courbe est calculée pour passer par ses points. Décochez pour garder la forme et la modifier à la main.",
     "cornerRound": "Arrondi",
+    "cornerSharp": "Angle vif",
     "cornerInverted": "Inversé",
     "cornerChamfer": "Chanfrein",
     "cornerTip": "Comment les coins sont taillés. Arrondi : un congé tangent aux deux bords. Inversé : une gorge concave creusée dans le coin. Chanfrein : un biseau droit.",

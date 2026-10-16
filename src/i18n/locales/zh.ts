@@ -418,6 +418,7 @@ export const zh: TranslationDictionary = {
     "multiTextTip": "应用于所有选中的文字。只选中一个时才可用变量驱动。",
     "throughPointsTip": "曲线经计算穿过其各点。取消勾选可保留当前形状并改为手动编辑。",
     "cornerRound": "圆角",
+    "cornerSharp": "直角",
     "cornerInverted": "内凹圆角",
     "cornerChamfer": "倒角",
     "cornerTip": "拐角的处理方式。圆角：与两边相切的圆弧。内凹圆角：从拐角挖出的凹弧。倒角：一条直斜边。",
