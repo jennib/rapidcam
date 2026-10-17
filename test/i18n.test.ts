@@ -11,6 +11,7 @@ import {
   t,
   tPlural,
 } from "../src/i18n";
+import { de } from "../src/i18n/locales/de";
 import { en } from "../src/i18n/locales/en";
 import { es } from "../src/i18n/locales/es";
 import { fr } from "../src/i18n/locales/fr";
@@ -73,7 +74,10 @@ describe("i18n language detection and normalization", () => {
     expect(normalizeLocale("en-US")).toBe("en");
     expect(normalizeLocale("en-GB")).toBe("en");
     expect(normalizeLocale("en")).toBe("en");
-    expect(normalizeLocale("de-DE")).toBeNull();
+    expect(normalizeLocale("de-DE")).toBe("de");
+    expect(normalizeLocale("de-AT")).toBe("de");
+    expect(normalizeLocale("de-CH")).toBe("de");
+    expect(normalizeLocale("de")).toBe("de");
     expect(normalizeLocale("")).toBeNull();
     expect(normalizeLocale(null)).toBeNull();
   });
@@ -82,10 +86,11 @@ describe("i18n language detection and normalization", () => {
     expect(detectSystemLocale("es-ES")).toBe("es");
     expect(detectSystemLocale("fr-FR")).toBe("fr");
     expect(detectSystemLocale("zh-CN")).toBe("zh-CN");
+    expect(detectSystemLocale("de-DE")).toBe("de");
   });
 
   it("falls back to en when no supported languages match", () => {
-    expect(detectSystemLocale("de-DE")).toBe("en");
+    expect(detectSystemLocale("ja-JP")).toBe("en");
   });
 });
 
@@ -116,6 +121,34 @@ describe("i18n dictionaries parity", () => {
     }
 
     verifyKeys(en as unknown as Record<string, unknown>, es as unknown as Record<string, unknown>);
+  });
+
+  it("ensures German dictionary contains all English keys with non-empty strings", () => {
+    function verifyKeys(
+      enObj: Record<string, unknown>,
+      targetObj: Record<string, unknown>,
+      prefix = "",
+    ) {
+      for (const [key, enVal] of Object.entries(enObj)) {
+        const fullKey = prefix ? `${prefix}.${key}` : key;
+        expect(targetObj, `German dictionary missing key: ${fullKey}`).toHaveProperty(key);
+
+        const targetVal = targetObj[key];
+        if (typeof enVal === "object" && enVal !== null) {
+          expect(typeof targetVal).toBe("object");
+          verifyKeys(
+            enVal as Record<string, unknown>,
+            targetVal as Record<string, unknown>,
+            fullKey,
+          );
+        } else {
+          expect(typeof targetVal).toBe("string");
+          expect((targetVal as string).length).toBeGreaterThan(0);
+        }
+      }
+    }
+
+    verifyKeys(en as unknown as Record<string, unknown>, de as unknown as Record<string, unknown>);
   });
 
   it("ensures French dictionary contains all English keys with non-empty strings", () => {
@@ -189,6 +222,13 @@ describe("t() translation helper", () => {
     expect(t("common.ok")).toBe("OK");
     expect(t("common.cancel")).toBe("Cancel");
     expect(t("cam.materialTest")).toBe("Material Test");
+  });
+
+  it("translates common keys in German", () => {
+    setLocaleSetting("de");
+    expect(t("common.ok")).toBe("OK");
+    expect(t("common.cancel")).toBe("Abbrechen");
+    expect(t("cam.materialTest")).toBe("Materialtest");
   });
 
   it("translates common keys in Spanish", () => {
@@ -295,8 +335,8 @@ describe("LanguageMenu UI component", () => {
     expect(dropdown.style.display).toBe("block");
 
     const items = dropdown.querySelectorAll(".lang-menu-item");
-    // Auto + 4 supported locales = 5 options
-    expect(items.length).toBe(5);
+    // Auto + 5 supported locales = 6 options
+    expect(items.length).toBe(6);
 
     menu.close();
     expect(dropdown.style.display).toBe("none");
@@ -311,7 +351,7 @@ describe("LanguageMenu UI component", () => {
     const btn = host.querySelector("button.language-menu-btn") as HTMLButtonElement;
     expect(btn.textContent).toContain("English");
 
-    // Open and pick Spanish (index 2: 0=Auto, 1=en, 2=es, 3=fr, 4=zh-CN)
+    // Open and pick Spanish (index 2: 0=Auto, 1=en, 2=es, 3=fr, 4=de, 5=zh-CN)
     btn.click();
     const dropdown = document.body.querySelector(".language-dropdown") as HTMLElement;
     const items = dropdown.querySelectorAll(".lang-menu-item");
@@ -319,6 +359,23 @@ describe("LanguageMenu UI component", () => {
 
     expect(getLocaleSetting()).toBe("es");
     expect(btn.textContent).toContain("Español");
+  });
+
+  it("picking Deutsch switches the interface to German in place", () => {
+    setLocaleSetting("en");
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+
+    new LanguageMenu(host);
+    const btn = host.querySelector("button.language-menu-btn") as HTMLButtonElement;
+
+    btn.click();
+    const dropdown = document.body.querySelector(".language-dropdown") as HTMLElement;
+    const items = dropdown.querySelectorAll(".lang-menu-item");
+    (items[4] as HTMLElement).click();
+
+    expect(getLocaleSetting()).toBe("de");
+    expect(btn.textContent).toContain("Deutsch");
   });
 
   describe("under Auto", () => {
@@ -355,7 +412,7 @@ describe("LanguageMenu UI component", () => {
     });
 
     it("shows English when the system language is not one we ship", () => {
-      const btn = mountAuto(["de-DE"]);
+      const btn = mountAuto(["ja-JP"]);
       expect(btn.querySelector(".lang-name")?.textContent).toBe("English");
     });
 
@@ -859,6 +916,27 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     expect(formatRelativeTime(now - 3 * 24 * 3600 * 1000, now)).toBe("3 天前");
   });
 
+  it("the welcome screen import button follows a live language change", () => {
+    setLocaleSetting("en");
+    showWelcomeScreen(
+      () => {},
+      () => {},
+      () => {},
+      () => {},
+      () => {},
+      { dismissable: true, onImport: () => {} },
+    );
+    const importBtn = document.querySelector(".welcome-import") as HTMLButtonElement;
+    expect(importBtn.textContent).toBe("Import a file");
+
+    setLocaleSetting("de");
+    expect(importBtn.textContent).toBe("Datei importieren");
+    expect(importBtn.title).toBe("SVG, DXF, STL oder ein Bild");
+
+    setLocaleSetting("fr");
+    expect(importBtn.textContent).toBe("Importer un fichier");
+  });
+
   it("translates Start Screen (welcome screen) reactively with embedded language menu", () => {
     setLocaleSetting("en");
     showWelcomeScreen(
@@ -1125,6 +1203,7 @@ describe("tPlural — whole sentences per plural form, by the language's own rul
       ["en", en],
       ["es", es],
       ["fr", fr],
+      ["de", de],
       ["zh", zh],
     ] as const) {
       const bad: string[] = [];
@@ -1134,7 +1213,7 @@ describe("tPlural — whole sentences per plural form, by the language's own rul
   });
 
   it("the detached-dimension label fits the status bar's 28 characters in every language", () => {
-    for (const loc of ["en", "es", "fr", "zh-CN"] as const) {
+    for (const loc of ["en", "es", "fr", "de", "zh-CN"] as const) {
       setLocaleSetting(loc);
       for (const n of [1, 12, 123]) {
         expect(
@@ -1164,7 +1243,7 @@ describe("one term per concept (the glossary at the top of fr.ts / zh.ts)", () =
     expect(values(es).filter((v) => /ruta de herramienta/i.test(v))).toEqual([]);
   });
   it("Stepover is a fraction (0–1), never a length, in every language", () => {
-    for (const d of [en, es, fr, zh]) {
+    for (const d of [en, es, fr, de, zh]) {
       const v = (d.toolpath as unknown as Record<string, string>).stepover;
       expect(v).toContain("0–1");
       expect(v).not.toContain("{unit}");
@@ -1186,7 +1265,7 @@ describe("every tPlural key in the source resolves to real text", () => {
       for (const m of readFileSync(f, "utf8").matchAll(/tPlural\(\s*"([\w.]+)"/g)) keys.add(m[1]);
     }
     expect(keys.size, "control: found tPlural calls").toBeGreaterThan(5);
-    for (const loc of ["en", "es", "fr", "zh-CN"] as const) {
+    for (const loc of ["en", "es", "fr", "de", "zh-CN"] as const) {
       setLocaleSetting(loc);
       for (const k of keys) {
         for (const n of [0, 1, 2, 5]) {
@@ -1305,7 +1384,7 @@ describe("layer-job skip reasons", () => {
   it("every skip code and every job kind has its own sentence in each language", () => {
     const codes = ["workholding", "hidden", "allHidden", "empty"];
     const kinds = ["cut", "score", "engrave", "fill"];
-    for (const dict of [en, es, fr, zh] as Record<string, Record<string, unknown>>[]) {
+    for (const dict of [en, es, fr, de, zh] as Record<string, Record<string, unknown>>[]) {
       for (const c of codes) expect(dict.layerJob[c], c).toBeTruthy();
       for (const k of kinds) expect(dict.layerJob[`wrongKind_${k}`], k).toBeTruthy();
     }
@@ -1382,7 +1461,7 @@ describe("generator notes", () => {
       for (const m of readFileSync(`src/generators/${f}`, "utf8").matchAll(/key: "(\w+)"/g)) used.add(m[1]);
     }
     expect(used.size, "control").toBeGreaterThan(15);
-    for (const dict of [en, es, fr, zh] as Record<string, Record<string, unknown>>[]) {
+    for (const dict of [en, es, fr, de, zh] as Record<string, Record<string, unknown>>[]) {
       for (const k of used) expect(dict.generatorNotes[k], k).toBeTruthy();
     }
   });
@@ -1479,5 +1558,14 @@ describe("example names and descriptions", () => {
     expect(t("examples.bolt-circle.name")).toBe(zh.examples["bolt-circle"].name);
     expect(t("examples.bolt-circle.name")).not.toBe(en.examples["bolt-circle"].name);
     setLocaleSetting("en");
+  });
+});
+
+describe("German plural forms", () => {
+  it("German: 1 is singular, 0 and 2 are plural", () => {
+    setLocaleSetting("de");
+    expect(tPlural("statusBar.detachedDimensions", 1)).toBe("1 Bemaßung gelöst");
+    expect(tPlural("statusBar.detachedDimensions", 0)).toBe("0 Bemaßungen gelöst");
+    expect(tPlural("statusBar.detachedDimensions", 2)).toBe("2 Bemaßungen gelöst");
   });
 });

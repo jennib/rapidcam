@@ -48,6 +48,19 @@ export const FLAG_ICONS = {
     <rect width="18" height="12" rx="2" stroke="rgba(255,255,255,0.15)" stroke-width="0.8" fill="none" />
   </svg>`,
 
+  /** 🇩🇪 German Flag (Black, Red, Gold) */
+  de: `<svg class="flag-icon flag-pill" width="18" height="12" viewBox="0 0 18 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <clipPath id="rcam-flag-clip-de">
+      <rect width="18" height="12" rx="2" fill="white" />
+    </clipPath>
+    <g clip-path="url(#rcam-flag-clip-de)">
+      <rect x="0" y="0" width="18" height="4" fill="#000000" />
+      <rect x="0" y="4" width="18" height="4" fill="#DD0000" />
+      <rect x="0" y="8" width="18" height="4" fill="#FFCE00" />
+    </g>
+    <rect width="18" height="12" rx="2" stroke="rgba(255,255,255,0.15)" stroke-width="0.8" fill="none" />
+  </svg>`,
+
   /** 🇪🇸 Spanish Flag (Red, Gold, Red) */
   es: `<svg class="flag-icon flag-pill" width="18" height="12" viewBox="0 0 18 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <clipPath id="rcam-flag-clip-es">

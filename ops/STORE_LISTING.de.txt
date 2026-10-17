@@ -1,0 +1,55 @@
+Microsoft-Store-Eintrag, Deutsch (de-DE). Dieselben Felder wie ops/STORE_LISTING.txt; die Formulierungen folgen den deutschen Begriffen der App selbst (Werkzeugweg, Kontur, Tasche, Planfräsen, Maschineneinstellungen). Kein Preis und keine Aussage über Kosten oder Lizenz: siehe CLAUDE.md.
+
+=== DESCRIPTION ===
+RapidCAM ist parametrisches CAD/CAM für Desktop-CNC-Oberfräsen, Fräsmaschinen und Laser. Zeichnen Sie ein Teil, das seine eigenen Maße behält, sehen Sie in 3D zu, wie es gefräst wird, und erzeugen Sie den G-Code für die Maschine auf Ihrer Werkbank — alles in einer einzigen App.
+
+Konstruieren Sie so, wie CAD funktioniert. Skizzieren Sie mit Linien, Bögen, Kreisen, Kurven und Text und sperren Sie die Zeichnung dann mit geometrischen Zwangsbedingungen und steuernden Bemaßungen. Benennen Sie Ihre wichtigsten Maße als Variablen und ändern Sie eine einzige Zahl, um das ganze Teil neu zu dimensionieren: Die Geometrie wird neu berechnet, und Ihre Werkzeugwege folgen.
+
+Werkzeugwege ohne Rätselraten. Kontur-, Taschen-, Bohr-, V-Gravur-, Fasen-, Gravur-, Planfräs-, Intarsien- und 3D-Relief-Werkzeugwege kommen mit Stegen, Anfahrten und Dogbone-Ecken, und eine Vorabprüfung warnt vor Problemen, bevor Sie schneiden. Die 3D-Vorschau simuliert den Rohling beim Schneiden, sodass Sie das fertige Teil sehen, bevor Material verschwendet wird.
+
+Gebaut für die Maschinen, die Menschen tatsächlich besitzen. Erzeugen Sie G-Code für GRBL, FluidNC und LinuxCNC sowie für Laser unter GRBL, LinuxCNC, Marlin oder Smoothieware. Wickeln Sie Entwürfe um eine vierte Drehachse, wenden Sie ein Teil für die beidseitige Bearbeitung und verbinden Sie sich per USB mit Ihrer Maschine, um sie zu verfahren, zu antasten und Programme zu übertragen.
+
+Bringen Sie Ihre Arbeit mit und nehmen Sie sie überall hin. Importieren Sie DXF, SVG, Bilder und STL-Modelle; exportieren Sie DXF, SVG, STL und G-Code. Entwürfe werden als lesbare .rcam-Dateien gespeichert, die mit Versionsverwaltung funktionieren. Teilen Sie einen Entwurf als Link oder speichern Sie ihn in rcamhub, damit andere ihn weiterbearbeiten können.
+
+Ihre Entwürfe bleiben auf Ihrem Computer. Nichts wird hochgeladen, solange Sie es nicht selbst teilen, und die Nutzungsanalyse ist ausgeschaltet, bis Sie sie einschalten.
+
+=== SHORT DESCRIPTION (optional) ===
+Parametrisches CAD/CAM für Desktop-CNC-Oberfräsen, Fräsmaschinen und Laser: Zeichnen Sie ein Teil, das seine Maße behält, sehen Sie den Schnitt in 3D in der Vorschau und erzeugen Sie den G-Code für Ihre Maschine.
+
+=== WHAT'S NEW IN THIS VERSION ===
+(leer lassen, wie bei der englischen Version)
+
+=== PRODUCT FEATURES (one per box) ===
+Parametrisches Skizzieren mit geometrischen Zwangsbedingungen und steuernden Bemaßungen
+Benannte Variablen und Formeln: Ändern Sie eine Zahl, und der ganze Entwurf wird neu dimensioniert
+Kontur-, Taschen-, Bohr-, V-Gravur-, Fasen-, Gravur-, Planfräs-, Intarsien- und 3D-Relief-Werkzeugwege
+Stege, Anfahrten und Dogbone-Ecken, mit einer Vorabprüfung vor dem Schneiden
+3D-Simulation des geschnittenen Rohlings, bevor sich die Maschine bewegt
+G-Code für GRBL-, FluidNC- und LinuxCNC-Fräsen und -Oberfräsen
+Laserschneiden und -gravieren für GRBL, LinuxCNC, Marlin und Smoothieware
+Drehachsen-Aufträge mit vierter Achse: einen Entwurf um einen Zylinder wickeln
+Beidseitige Bearbeitung: Teil mit Passstiften wenden
+Direkte USB-Maschinenverbindung: Positionsanzeige, Verfahren, Antastung mit Tastplatte und Streaming
+Werkzeugbibliothek, mit Import aus der Fusion-360-Werkzeugbibliothek
+Parametrische Generatoren: Kästen, Ablagen, flexible Scharniere, Regale und Opferplatten-Raster
+DXF-, SVG-, Bild- und STL-Modelle importieren, für die Relief-Gravur
+DXF, SVG, STL und G-Code exportieren
+Entwürfe als lesbare .rcam-Dateien gespeichert, die mit Versionsverwaltung funktionieren
+Einen Entwurf als Link teilen oder in Ihrem rcamhub-Konto speichern
+21 sofort schneidbare Beispielprojekte zum Lernen
+
+=== SCREENSHOT CAPTIONS (upload in this order) ===
+2-parametric-sketch.png: Eine Skizze mit Bemaßungen und Variablen bestimmen. Ändern Sie eine Zahl, und das Teil wird neu berechnet.
+3-toolpaths-3d.png: Taschen- und Konturwerkzeugwege, mit dem fertigen Teil in 3D simuliert.
+4-vcarve.png: V-gravierte Schrift mit einer gefasten Kante.
+5-relief.png: Ein 3D-Relief aus einem Bild oder einem STL-Modell gravieren.
+6-laser.png: Laser-Gravur und -Schnitt, vor dem Brennen in der Vorschau geprüft.
+7-rotary.png: Einen Entwurf auf einer vierten Drehachse um einen Zylinder wickeln.
+1-welcome.png: Beginnen Sie mit einer leeren Zeichnung oder einem der 21 sofort schneidbaren Beispiele.
+
+=== ADDITIONAL SYSTEM REQUIREMENTS (optional) ===
+Mindestausstattung:
+Eine CNC-Fräse, Oberfräse oder ein Lasersteuergerät mit GRBL, FluidNC, LinuxCNC, Marlin oder Smoothieware (zum Schneiden von Teilen)
+Grafik mit WebGL-Unterstützung für die 3D-Vorschau
+Empfohlene Ausstattung:
+Ein USB-Kabel zu Ihrer Maschine für die direkte Verbindung
