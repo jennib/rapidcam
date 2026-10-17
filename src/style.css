@@ -2291,14 +2291,15 @@ button.cbtn.solve {
    press — including three that could not run at all yet. The accent fill is now
    a single signal, applied by .cam-btn-primary below and moved between controls
    by camBar.updateActionState(). */
-/* A disabled action loses its fill and gets a dashed outline, so it does not read
-   as a button that will do something. The label keeps its colour: dimming the text
-   itself fails the contrast rule that the action labels are held to. The tooltip
-   says why it is off. */
+/* A disabled action loses its fill, gets a dashed outline, and drops to the dimmer
+   text colour, so it reads as off without hovering. The dimmer colour still clears
+   the WCAG AA contrast the action labels are held to, on the panel behind them;
+   the e2e check measures that. The tooltip says why it is off. */
 .cam-add-btn:disabled,
 .cam-gen-btn:disabled {
   background: transparent;
   border-style: dashed;
+  color: var(--text-dim);
   cursor: not-allowed;
 }
 
