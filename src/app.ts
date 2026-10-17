@@ -620,7 +620,12 @@ export class App {
       this.project.pushHistory,
     );
 
-    new StartHint(dom.canvasHost, this.doc);
+    const startHint = new StartHint(
+      dom.canvasHost,
+      this.doc,
+      () => this.tools.active.id === "select",
+    );
+    this.tools.onActiveChange(() => startHint.update());
 
     this.doc.onChange(this.requestRender);
     this.doc.onChange(() => this.schedulePreviewUpdate());

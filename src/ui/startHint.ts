@@ -47,6 +47,8 @@ export class StartHint {
   constructor(
     host: HTMLElement,
     private readonly doc: Hintable,
+    /** True while the Select tool is the active one. Any other tool means the user has started. */
+    private readonly selecting: () => boolean = () => true,
   ) {
     this.el = document.createElement("div");
     this.el.className = "start-hint";
@@ -66,7 +68,10 @@ export class StartHint {
   update(): void {
     const blank = isBlankDrawing(this.doc);
     const nextOnly = !blank && this.doc.operations.length === 0;
-    this.el.hidden = !blank && !nextOnly;
+    // The full prompt is for someone who has not started. Picking a drawing tool is
+    // starting, and the prompt must not sit over the shape being drawn.
+    const full = blank && this.selecting();
+    this.el.hidden = !full && !nextOnly;
     this.el.classList.toggle("start-hint-next-only", nextOnly);
   }
 
