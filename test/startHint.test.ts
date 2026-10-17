@@ -71,6 +71,23 @@ describe("StartHint", () => {
     expect(h.hint().hidden).toBe(false);
   });
 
+  it("leaves the full prompt once a drawing tool is picked, so it never sits over the shape being drawn", () => {
+    const doc = new CADDocument({ width: 200, height: 150 });
+    let selecting = true;
+    const hint = new StartHint(h.el, doc, () => selecting);
+    expect(h.hint().hidden).toBe(false);
+
+    // Picking the Rectangle tool: the drawing is still blank, but the user has started.
+    selecting = false;
+    hint.update();
+    expect(h.hint().hidden).toBe(true);
+
+    // Back on Select with nothing drawn: the prompt comes back.
+    selecting = true;
+    hint.update();
+    expect(h.hint().hidden).toBe(false);
+  });
+
   it("goes entirely once there is a toolpath to look at", () => {
     const doc = new CADDocument({ width: 200, height: 150 });
     new StartHint(h.el, doc);
