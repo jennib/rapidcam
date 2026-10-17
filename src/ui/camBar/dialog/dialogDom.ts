@@ -441,6 +441,12 @@ export function clearDialogLeft(
  */
 const POS_VERSION = 1;
 
+/**
+ * Width of the toolpath dialog. style.css sets the same width on `.tp-toolpath-dialog`; keep
+ * the two in step. It is exported so the position tests measure the dialog at its real width.
+ */
+export const TOOLPATH_DIALOG_WIDTH = 440;
+
 export function buildDialogShell(
   isNew: boolean,
   onClose: () => void,
@@ -453,7 +459,7 @@ export function buildDialogShell(
   backdrop.style.background = "none";
 
   const dialog = document.createElement("div");
-  dialog.className = "tp-dialog";
+  dialog.className = "tp-dialog tp-toolpath-dialog";
   dialog.style.pointerEvents = "auto";
   dialog.addEventListener("click", (e) => e.stopPropagation());
   backdrop.appendChild(dialog);
@@ -461,7 +467,7 @@ export function buildDialogShell(
   // Position: restore the last dragged position; otherwise default to the right
   // side of the screen (just left of the right-hand panel). Once the user drags
   // it, that position is remembered (localStorage) and wins on the next open.
-  const DIALOG_W = 380; // matches .tp-dialog width in style.css
+  const DIALOG_W = TOOLPATH_DIALOG_WIDTH;
   /** Gap kept between the dialog and the window edges. */
   const MARGIN = 12;
   /** Below this the dialog is unusable, so it stops shrinking and overflows instead. */

@@ -1244,7 +1244,8 @@ describe("one term per concept (the glossary at the top of fr.ts / zh.ts)", () =
   });
   it("Stepover is a fraction (0–1), never a length, in every language", () => {
     for (const d of [en, es, fr, de, zh]) {
-      const v = (d.toolpath as unknown as Record<string, string>).stepover;
+      // German holds a word joiner after the dash so the label wraps before "(0–1)", not inside it.
+      const v = (d.toolpath as unknown as Record<string, string>).stepover.replace(/\u2060/g, "");
       expect(v).toContain("0–1");
       expect(v).not.toContain("{unit}");
     }

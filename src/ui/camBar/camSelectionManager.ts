@@ -1,3 +1,5 @@
+import { tPlural } from "../../i18n";
+
 /**
  * Toolpath Multi-Selection Manager.
  * Tracks transient selection of operations for combined/batch export workflows.
@@ -44,6 +46,6 @@ export class CamSelectionManager {
     if (!this.exportSelBtn) return;
     const n = this.selectedOpIds.size;
     this.exportSelBtn.style.display = n > 0 ? "" : "none";
-    this.exportSelBtn.textContent = `Export ${n} selected to one file`;
+    this.exportSelBtn.textContent = tPlural("cam.exportSelected", n);
   }
 }

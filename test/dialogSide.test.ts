@@ -6,6 +6,7 @@ import {
   clearDialogLeft,
   type DialogBox,
   overlapArea,
+  TOOLPATH_DIALOG_WIDTH,
 } from "../src/ui/camBar/dialog/dialogDom";
 
 /**
@@ -22,7 +23,7 @@ const box = (left: number, top: number, right: number, bottom: number): DialogBo
 });
 
 /** Dialog at its default size, running the full window height. */
-const DIALOG = { width: 380, top: 12, bottom: 756 };
+const DIALOG = { width: TOOLPATH_DIALOG_WIDTH, top: 12, bottom: 756 };
 /** The right-hand default (just left of the right panel) and the window's left margin. */
 const SIDES = [628, 12];
 
@@ -51,12 +52,12 @@ describe("clearDialogLeft", () => {
   });
 
   test("when neither side is clear, takes the one covering least", () => {
-    // Right edge covers 628..1000 of the drawing (372 wide); left covers 300..392 (92 wide).
+    // Right edge covers 628..1000 of the drawing (372 wide); left covers 300..452 (152 wide).
     expect(clearDialogLeft(628, DIALOG, box(300, 100, 1000, 400), SIDES)).toBe(12);
   });
 
   test("a tie keeps the current edge rather than moving for nothing", () => {
-    // A drawing across the whole window is covered 380 wide on either side.
+    // A drawing across the whole window is covered by the dialog's width on either side.
     expect(clearDialogLeft(628, DIALOG, box(0, 100, 1024, 400), SIDES)).toBe(628);
   });
 });
@@ -69,7 +70,7 @@ describe("buildDialogShell and the drawing", () => {
 
   test("without a drawing it opens where it always has", () => {
     const { dialog } = buildDialogShell(true, () => {});
-    expect(parseFloat(dialog.style.left)).toBe(window.innerWidth - 380 - 16);
+    expect(parseFloat(dialog.style.left)).toBe(window.innerWidth - TOOLPATH_DIALOG_WIDTH - 16);
   });
 
   test("opens off the drawing it is asked to pick from", () => {
@@ -99,11 +100,11 @@ describe("buildDialogShell and the drawing", () => {
       StorageKeys.toolpathDialogPosition,
       JSON.stringify({ v: 1, left: "300px", top: "200px" }),
     );
-    // The dialog spans x 300..680 here, so a drawing at 700..900 is clear of it.
+    // The dialog spans x 300..(300 + its width) here, so a drawing at 800..1000 is clear of it.
     const { dialog } = buildDialogShell(
       true,
       () => {},
-      () => box(700, 100, 900, 400),
+      () => box(800, 100, 1000, 400),
     );
     expect(parseFloat(dialog.style.left)).toBe(300);
   });
