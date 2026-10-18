@@ -28,7 +28,7 @@ import { findContiguousChain, isValidFor, OP_SHAPE_OF_COMBO } from "../../../cam
 import { describeEntity } from "../../../designTree";
 import { lintMessage } from "../../../lintMessages";
 import { toast } from "../../../toast";
-import { dField, dSection, lenU } from "../dialogDom";
+import { dSection, dStackedField, lenU } from "../dialogDom";
 import { effectiveToolDiameter, type OpDialogEvents, type OpState } from "../opDialogState";
 
 export interface GeometrySectionController {
@@ -102,7 +102,7 @@ export function buildGeometrySection(
     renderEntities();
   });
 
-  const modeRow = dField(t("toolpath.whatToCut"), modeSelect);
+  const modeRow = dStackedField(t("toolpath.whatToCut"), modeSelect);
   modeRow.style.display =
     state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay" ? "" : "none";
   geoSec.appendChild(modeRow);

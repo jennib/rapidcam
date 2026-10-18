@@ -200,3 +200,16 @@ test("the boundary select carries the dialog select class, so it is styled and s
   expect(mode.classList.contains("unit")).toBe(true);
   expect(mode.classList.contains("d-input")).toBe(false);
 });
+
+test("rows whose picker has long option names put the label above the picker", () => {
+  // Side by side the picker gets about 190px, and the longest German options ("In einen Bereich
+  // klicken (Flächenfüllung)", "Die Opferplatte — die Maschine muss leer sein") were cut off there.
+  // The layout is visual, so this only pins the class that the stylesheet hangs it on.
+  const { doc } = tagDoc();
+  const dialog = openDialog(doc);
+  setType(dialog, "pocket");
+  expect(row(dialog, "What to cut").classList.contains("tp-stacked")).toBe(true);
+  expect(row(dialog, "Clearing").classList.contains("tp-stacked")).toBe(true);
+  setType(dialog, "face");
+  expect(row(dialog, "Skim").classList.contains("tp-stacked")).toBe(true);
+});
