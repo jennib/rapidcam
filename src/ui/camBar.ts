@@ -21,6 +21,7 @@ import {
   runMaterialTestWorkflow,
   openFlipWorkflow,
   openStitchWorkflow,
+  suggestToolpathsWorkflow,
 } from "./camBar/camWorkflows";
 import { openOpDialog } from "./camBar/dialog/opDialog";
 import type { DialogBox } from "./camBar/dialog/dialogDom";
@@ -40,6 +41,7 @@ export class CamBar {
   private testBtn: HTMLButtonElement | null = null;
   private presetBtn: HTMLButtonElement | null = null;
   private fromLayersBtn: HTMLButtonElement | null = null;
+  private suggestBtn: HTMLButtonElement | null = null;
   private stitchBtn: HTMLButtonElement | null = null;
   private flipBtn: HTMLButtonElement | null = null;
   private flipRow: HTMLElement | null = null;
@@ -193,6 +195,16 @@ export class CamBar {
     );
     this.content.appendChild(fromLayersBtn);
     this.fromLayersBtn = fromLayersBtn;
+
+    // Mill only: a laser builds its job from its layers, the button above.
+    const suggestBtn = document.createElement("button");
+    suggestBtn.className = "cam-add-btn cam-suggest-btn";
+    suggestBtn.style.cssText = "width:100%;margin-top:6px;";
+    suggestBtn.textContent = t("cam.suggestToolpaths");
+    suggestBtn.title = t("cam.suggestToolpathsTip");
+    suggestBtn.addEventListener("click", () => suggestToolpathsWorkflow(this.workflowContext));
+    this.content.appendChild(suggestBtn);
+    this.suggestBtn = suggestBtn;
 
     // Double-sided machining: a job setting, above the export separator.
     if (this.onFlipPreview) this.buildFlipRow();
@@ -369,6 +381,10 @@ export class CamBar {
       this.fromLayersBtn.textContent = t("cam.toolpathsFromLayers");
       this.fromLayersBtn.title = t("cam.toolpathsFromLayersTip");
     }
+    if (this.suggestBtn) {
+      this.suggestBtn.textContent = t("cam.suggestToolpaths");
+      this.suggestBtn.title = t("cam.suggestToolpathsTip");
+    }
     if (this.genBtn) {
       this.genBtn.textContent = t("cam.generateGcode");
       this.genBtn.dataset.tipOwn = "";
@@ -455,6 +471,7 @@ export class CamBar {
     if (this.testBtn) this.testBtn.style.display = laser ? "" : "none";
     if (this.presetBtn) this.presetBtn.style.display = laser ? "" : "none";
     if (this.fromLayersBtn) this.fromLayersBtn.style.display = laser ? "" : "none";
+    if (this.suggestBtn) this.suggestBtn.style.display = laser ? "none" : "";
     // Tile/Two-sided are flat-mill-only — hidden for a rotary job.
     this.updateModeButtons();
     // Before the empty-list return below, not after: this is the state the

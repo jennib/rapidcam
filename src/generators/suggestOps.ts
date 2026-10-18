@@ -120,8 +120,9 @@ export function buildOp(doc: CADDocument, spec: OpSpec, entityIds: string[]): CA
   if (doc.isLaser) {
     // Beam machines: profiles cut with the laser fields set (materialTest
     // precedent — toolType is required but meaningless); pockets have no
-    // laser equivalent and are skipped, leaving the geometry for the user.
-    if (spec.kind === "pocket") return null;
+    // laser equivalent and are skipped, leaving the geometry for the user. Drills
+    // are skipped too: a hole on a beam is a profile, and the caller asks for one.
+    if (spec.kind === "pocket" || spec.kind === "drill") return null;
     return {
       ...baseOp(doc, spec, entityIds),
       type: spec.kind === "engrave" ? "engrave" : "profile",
@@ -130,6 +131,16 @@ export function buildOp(doc: CADDocument, spec: OpSpec, entityIds: string[]): CA
       laserPower: DEFAULTS.laserPower,
       laserPasses: DEFAULTS.laserPasses,
     };
+  }
+
+  if (spec.kind === "drill") {
+    // A hole is made by a drill bit whose diameter IS the hole, so the narrow
+    // end-mill derating below does not apply to it.
+    const drill = baseOp(doc, spec, entityIds);
+    drill.type = "drill";
+    drill.toolType = "drill";
+    drill.tipAngle = DEFAULTS.tipAngle;
+    return drill;
   }
 
   const op = baseOp(doc, spec, entityIds);
@@ -228,7 +239,7 @@ export function buildSuggestedOps(doc: CADDocument, sketch: Sketch): CAMOperatio
  * sequence, so a generator that cares about the order among its inner passes
  * still gets it.
  */
-function orderInsideOut(ops: CAMOperation[], doc: CADDocument): void {
+export function orderInsideOut(ops: CAMOperation[], doc: CADDocument): void {
   if (ops.length < 2) return;
   const stock = { thickness: doc.stockThickness, isLaser: doc.isLaser };
   const boundsOf = (op: CAMOperation): Bounds | null => {
