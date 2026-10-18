@@ -13,6 +13,8 @@
  * that file exactly as they do to one picked in the dialog.
  */
 
+import type { AiReply, AiRequest } from "../../electron/aiRequest";
+
 export interface DesktopBridge {
   platform: string;
   onOpenFile(cb: (file: { path: string; name: string; text: string }) => void): void;
@@ -29,6 +31,17 @@ export interface DesktopBridge {
    * update notice stays quiet. Optional: shells before 2.0.1 don't have it.
    */
   appInfo?(): Promise<{ store: boolean }>;
+  /**
+   * The AI planner (Suggest Toolpaths → Refine with AI). The key lives in the main
+   * process and is never returned. Absent in shells built before it: the page then
+   * does not offer the feature.
+   */
+  ai?: {
+    status(): Promise<{ available: boolean; configured: boolean }>;
+    saveKey(key: string): Promise<void>;
+    clearKey(): Promise<void>;
+    suggest(body: AiRequest): Promise<AiReply>;
+  };
 }
 
 declare global {

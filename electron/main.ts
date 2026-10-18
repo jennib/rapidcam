@@ -38,6 +38,17 @@ import {
   shell,
   type WebContents,
 } from "electron";
+import {
+  AI_TIMEOUT_MS,
+  ANTHROPIC_URL,
+  ANTHROPIC_VERSION,
+  type AiReply,
+  anthropicBody,
+  failureFor,
+  isAiRequest,
+  replyText,
+} from "./aiRequest.js";
+import { aiKeyStatus, clearAiKey, loadAiKey, saveAiKey } from "./aiKey.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The web build. `dist-electron/` sits beside `dist/` in the repo and in the package. */
@@ -194,6 +205,54 @@ ipcMain.handle("rcam:read-file", async (e, path: unknown) => {
 ipcMain.handle("rcam:app-info", (e) => {
   if (!fromApp(e)) throw new Error("rcam: bridge refused — not the app window");
   return { store: Boolean(process.windowsStore) };
+});
+
+// ─── AI planner (desktop only) ───────────────────────────────────────────────
+
+/**
+ * The user's own Anthropic key, for refining Suggest Toolpaths. The key is
+ * encrypted by the OS (electron/aiKey.ts) and is never returned to the page. The
+ * one AI call is `rcam:ai-suggest`, and it is made here, with the key.
+ */
+ipcMain.handle("rcam:ai-status", (e) => {
+  if (!fromApp(e)) throw new Error("rcam: bridge refused — not the app window");
+  return aiKeyStatus();
+});
+
+ipcMain.handle("rcam:ai-save-key", async (e, key: unknown) => {
+  if (!fromApp(e)) throw new Error("rcam: bridge refused — not the app window");
+  if (typeof key !== "string") throw new Error("rcam: key refused — not text");
+  await saveAiKey(key);
+});
+
+ipcMain.handle("rcam:ai-clear-key", async (e) => {
+  if (!fromApp(e)) throw new Error("rcam: bridge refused — not the app window");
+  await clearAiKey();
+});
+
+ipcMain.handle("rcam:ai-suggest", async (e, body: unknown): Promise<AiReply> => {
+  if (!fromApp(e)) throw new Error("rcam: bridge refused — not the app window");
+  if (!isAiRequest(body)) throw new Error("rcam: AI request refused — malformed or too large");
+  const key = await loadAiKey();
+  if (!key) return { ok: false, reason: "no-key" };
+  let res: Response;
+  try {
+    res = await net.fetch(ANTHROPIC_URL, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": ANTHROPIC_VERSION,
+      },
+      body: anthropicBody(body),
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+    });
+  } catch {
+    return { ok: false, reason: "network" };
+  }
+  if (!res.ok) return { ok: false, reason: failureFor(res.status) };
+  const text = replyText(await res.json().catch(() => null));
+  return text === null ? { ok: false, reason: "other" } : { ok: true, text };
 });
 
 // ─── Web Serial ────────────────────────────────────────────────────────────────

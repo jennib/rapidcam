@@ -7,6 +7,7 @@
  * The renderer-side type lives in `src/io/desktopBridge.ts`.
  */
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
+import type { AiReply, AiRequest } from "./aiRequest.js";
 
 interface OpenedFile {
   path: string;
@@ -27,6 +28,17 @@ contextBridge.exposeInMainWorld("rcamDesktop", {
   /** Read-only facts about this install (e.g. the Store build, host OS locale). */
   appInfo: (): Promise<{ store: boolean; systemLocale?: string }> =>
     ipcRenderer.invoke("rcam:app-info"),
+  /**
+   * The AI planner. The key stays in the main process: the page can learn whether
+   * one is saved, save or remove it, and ask for a suggestion, but never read it.
+   */
+  ai: {
+    status: (): Promise<{ available: boolean; configured: boolean }> =>
+      ipcRenderer.invoke("rcam:ai-status"),
+    saveKey: (key: string): Promise<void> => ipcRenderer.invoke("rcam:ai-save-key", key),
+    clearKey: (): Promise<void> => ipcRenderer.invoke("rcam:ai-clear-key"),
+    suggest: (body: AiRequest): Promise<AiReply> => ipcRenderer.invoke("rcam:ai-suggest", body),
+  },
   /** The rcamhub sign-in's redirect query, caught by main. Returns an unsubscribe. */
   onOAuthCallback(cb: (search: string) => void): () => void {
     const listener = (_e: IpcRendererEvent, search: string) => cb(String(search));

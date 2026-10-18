@@ -96,7 +96,7 @@ function areaOf(verts: Pt[]): number {
  * boundary as `"ent7#2"` for the second contour of a text entity, so the suffix
  * is stripped to get back to the entity.
  */
-function coveredIds(doc: CADDocument): Set<string> {
+export function coveredIds(doc: CADDocument): Set<string> {
   const ids = new Set<string>();
   for (const op of doc.operations) {
     for (const id of op.entityIds) ids.add(id);
