@@ -228,7 +228,8 @@ export const NO_STOCK: StockDatum = { x: 0, y: 0, width: 0, height: 0, thickness
 export interface OpSuggestion {
   /** Operation display name, e.g. "Box panels — Profile (outside)". */
   name: string;
-  kind: "profile-outside" | "profile-inside" | "pocket" | "engrave";
+  /** `drill` is a round hole, drilled at `toolDiameter` (its own diameter). */
+  kind: "profile-outside" | "profile-inside" | "pocket" | "engrave" | "drill";
   /** Handles of the entities the op should cut (their ids are read at commit). */
   targets: Handle[];
   /** Cut depth: mm below the surface (negative), or "through" = full stock thickness. */

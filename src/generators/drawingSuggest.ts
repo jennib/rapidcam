@@ -1,0 +1,232 @@
+/**
+ * Toolpath suggestions for a drawing the user drew themselves: the shapes that
+ * no operation cuts yet, proposed as the operations a shop would start from.
+ *
+ * Plain rules, no model, so the answer is the same every time and works
+ * offline:
+ *
+ *   - an outline with nothing around it is cut free (outside profile, through);
+ *   - a circle inside an outline is a hole, drilled at its own diameter, up to
+ *     {@link DRILL_MAX_MM} — bigger round holes are cut like any other hole;
+ *   - any other shape inside an outline is a hole too, cut as an inside profile
+ *     with the default cutter, provided that cutter can enter it.
+ *
+ * What the rules cannot place is listed as skipped with a reason, never dropped:
+ * text, images, open lines, shapes nested deeper than one level, holes too small
+ * for the cutter, and holes whose outline a toolpath already cuts (the order of
+ * those cuts is the user's to choose).
+ *
+ * Mill documents only. A laser's job is built from its layers (cam/laserJob.ts),
+ * and a second laser path would be a second answer to the same question.
+ *
+ * Nothing here touches the document. The result is a proposal; the caller adds
+ * whichever operations the user keeps.
+ */
+
+import { collectClosedLoops, type RegionLoop } from "../cam/loops";
+import { offsetPolygons } from "../cam/offset";
+import { interiorPoint } from "../cam/regions";
+import { type CAMOperation, DEFAULTS } from "../cam/types";
+import { pointInPolygon } from "../core/polygon";
+import type { CADDocument } from "../model/document";
+import {
+  CircleEntity,
+  type Entity,
+  PointEntity,
+  RasterImageEntity,
+  TextEntity,
+} from "../model/entities";
+import type { OpSuggestion } from "./sketch";
+import { assignToolNumbers, buildOp, orderInsideOut } from "./suggestOps";
+
+/**
+ * The largest round hole a plain drill is asked to make. A drill bit is a
+ * catalogue item at a few millimetres; past about a centimetre a round hole is
+ * cut as an inside profile, the way a shop would cut it.
+ *
+ * A judgement, not a measurement. Change it here and the tests pin the rule.
+ */
+export const DRILL_MAX_MM = 12;
+
+/** Why a shape was not proposed. Shown to the user beside the shape. */
+export type DrawingSkipReason =
+  | "open"
+  | "text"
+  | "image"
+  | "deep"
+  | "tooSmall"
+  | "parentCut"
+  | "partlyCut";
+
+export interface DrawingSkip {
+  /** Entity ids the skip covers (a loop may be several entities). */
+  entityIds: string[];
+  reason: DrawingSkipReason;
+  /** For "tooSmall": the cutter diameter, in mm, that the hole could not take. */
+  diameter?: number;
+}
+
+export interface DrawingSuggestions {
+  /** Proposed operations, inside-out ordered and with tool numbers assigned. */
+  ops: CAMOperation[];
+  skipped: DrawingSkip[];
+}
+
+type Pt = { x: number; y: number };
+
+/** One proposal before it is turned into an operation (names come later). */
+interface Proposal {
+  kind: OpSuggestion["kind"];
+  ids: string[];
+  toolDiameter: number;
+}
+
+/** Unsigned area of a ring, by the shoelace formula. */
+function areaOf(verts: Pt[]): number {
+  let a2 = 0;
+  for (let i = 0, j = verts.length - 1; i < verts.length; j = i++) {
+    a2 += verts[j].x * verts[i].y - verts[i].x * verts[j].y;
+  }
+  return Math.abs(a2 / 2);
+}
+
+/**
+ * Entity ids that an existing operation already cuts — its own entities, its
+ * islands, and the boundaries its parametric regions name. A region names a
+ * boundary as `"ent7#2"` for the second contour of a text entity, so the suffix
+ * is stripped to get back to the entity.
+ */
+function coveredIds(doc: CADDocument): Set<string> {
+  const ids = new Set<string>();
+  for (const op of doc.operations) {
+    for (const id of op.entityIds) ids.add(id);
+    for (const id of op.islandIds ?? []) ids.add(id);
+    for (const ref of op.regions ?? []) {
+      for (const loop of ref.containingLoops) {
+        for (const id of loop) ids.add(id.split("#")[0]);
+      }
+    }
+  }
+  return ids;
+}
+
+/** Shown in an operation name, so trailing zeros are dropped: 6.2, not 6.20. */
+function diameterLabel(d: number): string {
+  return String(Math.round(d * 100) / 100);
+}
+
+export function suggestDrawingOps(doc: CADDocument): DrawingSuggestions {
+  if (doc.isLaser) return { ops: [], skipped: [] };
+
+  const covered = coveredIds(doc);
+  const candidates = doc.entities.filter(
+    (e: Entity) => !e.isConstruction && !(e instanceof PointEntity) && !covered.has(e.id),
+  );
+  const candIds = new Set(candidates.map((e) => e.id));
+  const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
+
+  // Every candidate ends up in exactly one proposal or one skip. The sweep at the
+  // bottom is what makes that true, so a shape the rules miss shows up as "open"
+  // rather than vanishing.
+  const accounted = new Set<string>();
+  const skipped: DrawingSkip[] = [];
+  const skip = (entityIds: string[], reason: DrawingSkipReason, diameter?: number) => {
+    skipped.push(diameter === undefined ? { entityIds, reason } : { entityIds, reason, diameter });
+    for (const id of entityIds) accounted.add(id);
+  };
+  const proposals: Proposal[] = [];
+  const propose = (kind: OpSuggestion["kind"], ids: string[], toolDiameter: number) => {
+    proposals.push({ kind, ids, toolDiameter });
+    for (const id of ids) accounted.add(id);
+  };
+
+  // Text and images have no outline the rules can place. A text entity's contours
+  // are also in `loops` below, tagged `sub`, and are passed over there.
+  for (const e of candidates) {
+    if (e instanceof TextEntity) skip([e.id], "text");
+    else if (e instanceof RasterImageEntity) skip([e.id], "image");
+  }
+
+  const loops: RegionLoop[] = collectClosedLoops(doc.entities);
+  for (const L of loops) {
+    if (L.sub !== undefined) continue;
+
+    const mine = L.ids.filter((id) => candIds.has(id));
+    if (mine.length < L.ids.length) {
+      // Part of this outline is already cut. Its free part cannot be cut against
+      // the rest of it, so it is reported rather than proposed.
+      if (mine.length > 0) skip(mine, "partlyCut");
+      continue;
+    }
+
+    // Loops that contain this one. The interior point is taken so a shared edge
+    // cannot put a loop on the boundary of its neighbour.
+    const p = interiorPoint(L.verts);
+    const area = areaOf(L.verts);
+    const containers = p
+      ? loops.filter((M) => M !== L && areaOf(M.verts) > area && pointInPolygon(p, M.verts))
+      : [];
+
+    if (containers.length === 0) {
+      propose("profile-outside", L.ids, DEFAULTS.diameter);
+      continue;
+    }
+    if (containers.length >= 2) {
+      skip(L.ids, "deep");
+      continue;
+    }
+
+    // One loop around it: a hole in that outline.
+    const parent = containers[0];
+    if (parent.sub !== undefined) {
+      skip(L.ids, "text");
+      continue;
+    }
+    if (parent.ids.some((id) => !candIds.has(id))) {
+      skip(L.ids, "parentCut");
+      continue;
+    }
+
+    const entity = byId.get(L.ids[0]);
+    if (L.ids.length === 1 && entity instanceof CircleEntity) {
+      const d = 2 * entity.radius;
+      if (d <= DRILL_MAX_MM) {
+        propose("drill", L.ids, d);
+        continue;
+      }
+    }
+
+    // Any other hole, or a round one too big to drill, is cut as an inside profile.
+    // The cutter's centre runs inset from the hole's edge by its radius, so an
+    // empty result means the hole is too small to take the cutter at all.
+    if (offsetPolygons([L.verts], -DEFAULTS.diameter / 2).length === 0) {
+      skip(L.ids, "tooSmall", DEFAULTS.diameter);
+      continue;
+    }
+    propose("profile-inside", L.ids, DEFAULTS.diameter);
+  }
+
+  // Whatever no rule placed: open lines and arcs that never closed, and any shape
+  // type the rules do not know. Listed, never dropped.
+  const orphans = candidates.filter((e) => !accounted.has(e.id)).map((e) => e.id);
+  if (orphans.length > 0) skip(orphans, "open");
+
+  let outlines = 0;
+  let holes = 0;
+  const ops: CAMOperation[] = [];
+  for (const p of proposals) {
+    let name: string;
+    if (p.kind === "drill") name = `Hole ⌀${diameterLabel(p.toolDiameter)} — Drill`;
+    else if (p.kind === "profile-inside") name = `Hole ${++holes} — Profile (inside)`;
+    else name = `Outline ${++outlines} — Profile (outside)`;
+    const op = buildOp(
+      doc,
+      { name, kind: p.kind, depth: "through", toolDiameter: p.toolDiameter },
+      p.ids,
+    );
+    if (op) ops.push(op);
+  }
+  orderInsideOut(ops, doc);
+  assignToolNumbers(doc, ops);
+  return { ops, skipped };
+}
