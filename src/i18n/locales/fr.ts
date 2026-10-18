@@ -152,6 +152,7 @@ export const fr: TranslationDictionary = {
     "share": "Partager RapidCAM…",
     "feedback": "Envoyer un retour…",
     "privacy": "Confidentialité & Statistiques…",
+    "disclaimer": "Sécurité et avertissement…",
     "about": "À propos de RapidCAM…",
     "downloadDesktop": "Télécharger l'application de bureau",
     "fileFormat": "Format de fichier",
@@ -795,6 +796,23 @@ export const fr: TranslationDictionary = {
     "replayHeading": "Relecture de session",
     "replayDetail": "Enregistre les pixels de votre dessin à l'écran pour visualiser la géométrie lors des relectures. Laissez désactivé pour garder votre géométrie privée.",
     "readPolicy": "Lire l'intégralité de la politique de confidentialité"
+  },
+  "disclaimer": {
+    "gateTitle": "Lisez ceci avant de commencer",
+    "title": "Sécurité et avertissement",
+    "intro": "RapidCAM transforme des dessins en trajectoires et en G-code pour de vraies machines. Un réglage erroné, un bridage oublié ou un outil usé peuvent casser l'outil, abîmer la matière, provoquer un incendie ou blesser quelqu'un. Lisez cet avertissement avant d'utiliser RapidCAM.",
+    "checkHeading": "Vous vérifiez chaque programme avant son exécution",
+    "checkBody": "RapidCAM ne connaît ni votre machine, ni vos brides, ni la longueur de vos outils, ni votre brut, sauf si vous les lui indiquez, et l'aperçu n'est qu'une modélisation, pas une garantie. Comparez les trajectoires et le G-code à votre montage réel. Exécutez d'abord le programme dans le vide, au-dessus de la matière, et surveillez la première passe.",
+    "safetyHeading": "La sécurité de la machine vous incombe",
+    "safetyBody": "Gardez les protections en place, portez une protection pour les yeux, les oreilles et les voies respiratoires, et tenez vos mains à l'écart des pièces en mouvement. Ne laissez jamais une machine en marche sans surveillance. Les lasers peuvent provoquer des incendies et des lésions oculaires permanentes : utilisez des lunettes adaptées à la longueur d'onde de votre laser et ventilez les fumées.",
+    "noWarrantyHeading": "Aucune garantie",
+    "noWarrantyBody": "RapidCAM est fourni en l'état, sans garantie d'aucune sorte, expresse ou implicite, y compris toute garantie d'adéquation à un usage particulier. Il n'est ni conçu ni certifié pour les dispositifs médicaux, les aéronefs, les pièces de sécurité automobile, ni pour toute autre pièce dont la défaillance pourrait mettre des personnes en danger.",
+    "liabilityHeading": "Limitation de responsabilité",
+    "liabilityBody": "Dans la mesure maximale permise par la loi, Tutti Studios n'est pas responsable de toute perte, dommage ou blessure résultant de votre utilisation de RapidCAM ou des programmes qu'il produit, y compris les dommages causés aux machines, outils, matières et biens. Sa responsabilité totale est limitée au montant que vous avez payé pour RapidCAM.",
+    "exceptionsBody": "Rien dans cet avertissement ne limite une responsabilité que la loi ne permet pas de limiter, par exemple en cas de décès ou de dommage corporel causé par une négligence, de fraude, ou des droits des consommateurs qui vous sont reconnus là où vous vivez.",
+    "agreeLabel": "J'ai lu cet avertissement et je l'accepte",
+    "agreeButton": "Accepter et continuer",
+    "gateNote": "Si vous n'êtes pas d'accord, fermez RapidCAM. Vous devez accepter cet avertissement pour utiliser l'application."
   },
   "dialog": {
     "discardTitle": "Abandonner le dessin actuel ?",

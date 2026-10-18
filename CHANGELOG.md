@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **A safety notice and disclaimer.** On first launch RapidCAM asks you to read and agree to a short notice before anything else: check every program on your own machine before it runs, machine and laser safety, no warranty, and the limit of liability. It is also under **Help → Safety & Disclaimer**, and it comes back on the next launch if its wording changes.
+
 ### Fixed
 
 - **Restore Unsaved Draft could restore a blank document.** Opening a document dropped the saved draft, and the delete ran in the background. Under load it could land after the next autosave, which left the welcome screen offering a draft whose contents were gone. The next save now waits for that delete.

@@ -11,6 +11,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { repoRoot } from "./core";
+import { DISCLAIMER_VERSION } from "../src/core/disclaimer";
 import { StorageKeys } from "../src/core/storageKeys";
 
 export interface RenderHost {
@@ -46,6 +47,11 @@ export async function startRenderHost(
   await page.addInitScript(
     (key) => localStorage.setItem(key, "denied"),
     StorageKeys.analyticsConsent,
+  );
+  // Agree to the safety notice too, or its gate covers the canvas on a fresh profile.
+  await page.addInitScript(
+    ({ key, version }) => localStorage.setItem(key, version),
+    { key: StorageKeys.disclaimerAccepted, version: DISCLAIMER_VERSION },
   );
   await page.goto(url);
   await page.waitForFunction(() => window.__app !== undefined);

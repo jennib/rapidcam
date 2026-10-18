@@ -35,7 +35,7 @@ const stack: ModalEntry[] = [];
  * consent banner's hide rule in style.css repeats it (CSS cannot import), and a test holds the two
  * equal.
  */
-export const BACKDROP_SELECTOR = ".tp-backdrop, .welcome-backdrop";
+export const BACKDROP_SELECTOR = ".tp-backdrop, .welcome-backdrop, .disclaimer-backdrop";
 /** Editor dialogs Escape may dismiss (excludes the welcome/start overlay). */
 const ESCAPABLE_SELECTOR = ".tp-backdrop";
 

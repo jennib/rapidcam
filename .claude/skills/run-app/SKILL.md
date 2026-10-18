@@ -57,7 +57,17 @@ forever, and it looks exactly like a stuck app.
 
 ## 4. Get to a document
 
+A fresh profile opens on the safety notice first (`.disclaimer-backdrop`, see
+`ui/disclaimerDialog.ts`). Agree to it, then the welcome screen appears.
+
 ```js
+await cdp.waitFor(`document.querySelector(".disclaimer-check, .welcome-backdrop")`, "notice or welcome");
+await cdp.evaluate(`(() => {
+  const box = document.querySelector(".disclaimer-check");
+  if (!box) return;
+  box.click();
+  document.querySelector(".disclaimer-agree").click();
+})()`);
 await cdp.waitFor(`document.querySelector(".welcome-backdrop")`, "welcome");
 await cdp.evaluate(`[...document.querySelectorAll(".welcome-card")]
   .find(c => /New Project/i.test(c.textContent)).click()`);
