@@ -153,6 +153,7 @@ export const zh: TranslationDictionary = {
     "share": "分享 RapidCAM…",
     "feedback": "提供反馈…",
     "privacy": "隐私政策 & 数据统计…",
+    "disclaimer": "安全与免责声明…",
     "about": "关于 RapidCAM…",
     "downloadDesktop": "下载桌面客户端",
     "fileFormat": "文件格式",
@@ -785,6 +786,23 @@ export const zh: TranslationDictionary = {
     "replayHeading": "会话回放",
     "replayDetail": "记录屏幕绘图的像素，以便回放展示几何图形。保持关闭以保护几何形状隐私。",
     "readPolicy": "阅读完整隐私政策"
+  },
+  "disclaimer": {
+    "gateTitle": "开始使用前请阅读",
+    "title": "安全与免责声明",
+    "intro": "RapidCAM 将图形转换为真实机床使用的刀路和 G 代码。设置错误、漏装夹具或刀具磨损，都可能损坏刀具、毁坏材料、引起火灾或伤人。使用 RapidCAM 前请先阅读本声明。",
+    "checkHeading": "运行前请亲自检查每个程序",
+    "checkBody": "除非您告知，RapidCAM 并不了解您的机床、夹具、刀具长度或毛坯，而且预览只是模型，并非保证。请对照您的实际装夹检查刀路和 G 代码。请先让程序在材料上方空走一遍，并在第一刀时全程监视。",
+    "safetyHeading": "机床安全由您负责",
+    "safetyBody": "保持防护装置就位，佩戴眼睛、耳朵和呼吸防护用品，手远离运动部件。切勿在机床运行时无人看管。激光可能引发火灾并造成永久性眼伤：请使用与激光波长相符的防护眼镜，并保持通风以排出烟尘。",
+    "noWarrantyHeading": "不提供保证",
+    "noWarrantyBody": "RapidCAM 按“现状”提供，不附带任何明示或暗示的保证，包括特定用途适用性的保证。它未针对医疗器械、航空器、汽车安全部件或任何其故障可能危及人身安全的零部件进行设计或认证，也不得用于此类用途。",
+    "liabilityHeading": "责任限制",
+    "liabilityBody": "在法律允许的最大范围内，Tutti Studios 对您因使用 RapidCAM 或其生成的程序而产生的任何损失、损害或伤害不承担责任，包括对机床、刀具、材料和财产造成的损坏。其全部责任以您为 RapidCAM 实际支付的金额为限。",
+    "exceptionsBody": "本声明不限制法律不允许限制的任何责任，例如因过失导致的死亡或人身伤害、欺诈，或您所在地法律赋予您的消费者权利。",
+    "agreeLabel": "我已阅读本声明并同意",
+    "agreeButton": "同意并继续",
+    "gateNote": "如不同意，请关闭 RapidCAM。您必须同意本声明后才能使用。"
   },
   "dialog": {
     "discardTitle": "放弃当前的绘图？",

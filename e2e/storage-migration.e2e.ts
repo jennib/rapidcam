@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { StorageKeys } from "../src/core/storageKeys";
-import { APP_URL, waitForApp } from "./appFixture";
+import { APP_URL, acceptDisclaimer, waitForApp } from "./appFixture";
 
 /**
  * Drives the rcam rename's storage migration in a real browser.
@@ -31,6 +31,7 @@ const LEGACY = {
 } as const;
 
 test("a pre-rename machine profile survives the rename", async ({ page }) => {
+  await acceptDisclaimer(page);
   await page.goto(APP_URL);
   await waitForApp(page);
 
@@ -79,6 +80,7 @@ test("a pre-rename machine profile survives the rename", async ({ page }) => {
  * already said no gets asked again.
  */
 test("a user who declined analytics before the rename is not asked again", async ({ page }) => {
+  await acceptDisclaimer(page);
   await page.goto(APP_URL);
   await waitForApp(page);
 
@@ -104,6 +106,7 @@ test("a user who declined analytics before the rename is not asked again", async
  * consent-clickthrough.e2e.ts's job.
  */
 test("the control: with no consent recorded, the banner does appear", async ({ page }) => {
+  await acceptDisclaimer(page);
   await page.goto(APP_URL);
   await waitForApp(page);
 
@@ -129,6 +132,7 @@ test("the control: with no consent recorded, the banner does appear", async ({ p
  * report a working migration as broken.
  */
 test("a pre-rename autosave draft is still offered, and still opens", async ({ page }) => {
+  await acceptDisclaimer(page);
   await page.goto(APP_URL);
   await waitForApp(page);
 

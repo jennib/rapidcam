@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **A safety notice and disclaimer.** On first launch RapidCAM asks you to read and agree to a short notice before anything else: check every program on your own machine before it runs, machine and laser safety, no warranty, and the limit of liability. It is also under **Help → Safety & Disclaimer**, and it comes back on the next launch if its wording changes.
 - **RapidCAM is now available in German (Deutsch).** The whole interface is translated and the language menu offers Deutsch. A system or browser set to German (`de`, `de-DE`, `de-AT`, `de-CH`) starts the app in German. The Microsoft Store package declares `de-DE`, so the next Store submission needs a German listing.
 
 ### Fixed

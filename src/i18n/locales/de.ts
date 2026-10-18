@@ -158,6 +158,7 @@ export const de: TranslationDictionary = {
     "share": "RapidCAM teilen…",
     "feedback": "Feedback senden…",
     "privacy": "Datenschutz und Analyse…",
+    "disclaimer": "Sicherheit und Haftungsausschluss…",
     "about": "Über RapidCAM…",
     "downloadDesktop": "Desktop-App herunterladen",
     "fileFormat": "Dateiformat",
@@ -805,6 +806,23 @@ export const de: TranslationDictionary = {
     "replayHeading": "Sitzungswiedergabe",
     "replayDetail": "Zeichnet die Pixel Ihrer Bildschirmzeichnung auf, damit Wiedergaben die Geometrie zeigen. Lassen Sie es aus, um Ihre Geometrie privat zu halten.",
     "readPolicy": "Die vollständige Datenschutzerklärung lesen"
+  },
+  "disclaimer": {
+    "gateTitle": "Bitte lesen Sie dies, bevor Sie beginnen",
+    "title": "Sicherheit und Haftungsausschluss",
+    "intro": "RapidCAM erzeugt aus Zeichnungen Werkzeugwege und G-Code für echte Maschinen. Eine falsche Einstellung, eine fehlende Spannung oder ein verschlissenes Werkzeug kann das Werkzeug beschädigen, das Material ruinieren, einen Brand auslösen oder jemanden verletzen. Bitte lesen Sie diesen Hinweis, bevor Sie RapidCAM verwenden.",
+    "checkHeading": "Sie prüfen jedes Programm, bevor es läuft",
+    "checkBody": "RapidCAM kennt Ihre Maschine, Spannmittel, Werkzeuglängen oder den Rohling nicht, solange Sie ihm das nicht mitteilen, und die Vorschau ist ein Modell, keine Garantie. Prüfen Sie Werkzeugwege und G-Code anhand Ihres tatsächlichen Aufbaus. Lassen Sie das Programm zuerst über dem Material in der Luft laufen und beobachten Sie den ersten Schnitt.",
+    "safetyHeading": "Die Sicherheit an der Maschine liegt bei Ihnen",
+    "safetyBody": "Lassen Sie Schutzvorrichtungen angebracht, tragen Sie Augen-, Gehör- und Atemschutz und halten Sie die Hände von bewegten Teilen fern. Lassen Sie eine laufende Maschine nie unbeaufsichtigt. Laser können Brände und dauerhafte Augenschäden verursachen: Tragen Sie einen Augenschutz, der für die Wellenlänge Ihres Lasers geeignet ist, und sorgen Sie für ausreichende Belüftung.",
+    "noWarrantyHeading": "Keine Garantie",
+    "noWarrantyBody": "RapidCAM wird im vorliegenden Zustand („as is“) bereitgestellt, ohne jede ausdrückliche oder stillschweigende Garantie, einschließlich der Eignung für einen bestimmten Zweck. Die Software ist nicht für Medizinprodukte, Luftfahrzeuge, sicherheitsrelevante Fahrzeugteile oder andere Bauteile konstruiert oder zertifiziert, deren Versagen Menschen gefährden könnte.",
+    "liabilityHeading": "Haftungsbeschränkung",
+    "liabilityBody": "Soweit gesetzlich zulässig, haftet Tutti Studios nicht für Verluste, Schäden oder Verletzungen, die aus Ihrer Nutzung von RapidCAM oder der damit erzeugten Programme entstehen, einschließlich Schäden an Maschinen, Werkzeugen, Material und Sachen. Die Gesamthaftung ist auf den Betrag begrenzt, den Sie für RapidCAM bezahlt haben.",
+    "exceptionsBody": "Dieser Hinweis beschränkt keine Haftung, die gesetzlich nicht beschränkt werden darf, etwa die Haftung für Tod oder Personenschäden infolge fahrlässigen Handelns, für Betrug oder für Verbraucherrechte, die Ihnen an Ihrem Wohnort zustehen.",
+    "agreeLabel": "Ich habe diesen Hinweis gelesen und stimme ihm zu",
+    "agreeButton": "Zustimmen und fortfahren",
+    "gateNote": "Wenn Sie nicht zustimmen, schließen Sie RapidCAM. Sie müssen diesem Hinweis zustimmen, bevor Sie es verwenden können."
   },
   "dialog": {
     "discardTitle": "Aktuelle Zeichnung verwerfen?",

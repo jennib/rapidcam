@@ -66,6 +66,9 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // rcamhub OAuth tokens (io/hubAuth.ts). New with token sign-in; the cookie it
   // replaces was never in localStorage.
   "hubAuth",
+  // Safety notice and disclaimer acceptance (core/disclaimer.ts). New with the
+  // notice; nothing recorded an acceptance before it.
+  "disclaimerAccepted",
   // Desktop update notice (io/updateCheck.ts): last check + dismissed version.
   // New with the notice; nothing checked for updates before it.
   "updateCheck",
