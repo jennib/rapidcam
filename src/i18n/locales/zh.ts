@@ -228,6 +228,9 @@ export const zh: TranslationDictionary = {
     "sendGcodeTip": "通过 USB（Chrome 或 Edge）将程序发送到机床，或在 gSender、ncSender 或 GEditor 中打开",
     "exportTiles": "分块导出…",
     "exportTilesTip": "将大于工作台的设计按分块导出为独立的 G 代码文件",
+    "exportSelected": {
+      "other": "合并导出所选 {count} 个刀路到一个文件"
+    },
     "addOpFirst": "请先添加至少一条刀路",
     "emptyState": "暂无刀路 — 选择图形后点击“+ 添加刀路”。",
     "twoSided": "双面加工",

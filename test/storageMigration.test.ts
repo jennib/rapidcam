@@ -72,7 +72,7 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // Desktop update notice (io/updateCheck.ts): last check + dismissed version.
   // New with the notice; nothing checked for updates before it.
   "updateCheck",
-  // Language / locale preference (i18n): "auto" | "en" | "es" | "fr" | "zh-CN".
+  // Language / locale preference (i18n): "auto" | "en" | "es" | "fr" | "de" | "zh-CN".
   "locale",
   // Machine speeds for the run-time estimate (core/prefs.ts getMotion). New
   // with the estimate learning how the machine moves; nothing stored them before.

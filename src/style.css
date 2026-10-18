@@ -2625,10 +2625,12 @@ button.cbtn.solve {
   border-color: var(--accent);
   outline: none;
 }
+/* Wraps rather than truncating. A German type name ("Planfräsen (Oberfläche glatt
+   abziehen)") is wider than the trigger leaves room for, and cutting it off hid the
+   parenthesis that says what the operation does. Names that fit stay on one line. */
 .tp-type-trigger-label {
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  white-space: normal;
 }
 .tp-type-caret {
   margin-left: auto;
@@ -2850,9 +2852,32 @@ button.cbtn.solve {
 }
 
 .tp-field > .dim,
-.tp-field > .unit {
+.tp-field > .unit,
+.tp-field > .tp-boundary-mode {
   flex: 1 1 auto;
   width: 0;
+}
+
+/* The toolpath dialog is wider than the 380px the other .tp-dialog panels share. German option
+   names ("Keiner (Verrundung belassen)") need about 230px in a select that had 193px, and the
+   text was cut off. TOOLPATH_DIALOG_WIDTH in camBar/dialog/dialogDom.ts must match this width. */
+.tp-dialog.tp-toolpath-dialog {
+  width: 440px;
+}
+
+/* A row whose picker has long option names (dStackedField in dialogDom.ts): the label sits above
+   the picker and the picker takes the full row. The same layout as npd-stacked below. */
+.tp-field.tp-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.tp-field.tp-stacked > label {
+  width: auto;
+}
+.tp-field.tp-stacked > .unit {
+  flex: 0 0 auto;
+  width: 100%;
 }
 
 /* New Project's origin pickers sit beside a diagram, with room for about 200px. An axis letter

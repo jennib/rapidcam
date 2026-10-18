@@ -21,7 +21,16 @@ import { getBed, getMachineHasCoolant } from "../../../../core/prefs";
 import { formatFeed, formatLength, toMM } from "../../../../core/units";
 import type { CADDocument } from "../../../../model/document";
 import { type Entity, RasterImageEntity } from "../../../../model/entities";
-import { attachDisclosure, dField, dSection, lenU, markAdvanced, paramRow, termTip } from "../dialogDom";
+import {
+  attachDisclosure,
+  dField,
+  dSection,
+  dStackedField,
+  lenU,
+  markAdvanced,
+  paramRow,
+  termTip,
+} from "../dialogDom";
 import { CAM_TERMS } from "../../../../cam/camTerms";
 import { reliefToolSupported } from "../../../../cam/reliefEncoding";
 import type { OpDialogEvents, OpState } from "../opDialogState";
@@ -821,7 +830,7 @@ export function buildCutSection(
   strategySelect.addEventListener("change", () => {
     state.pocketStrategy = strategySelect.value as "offset" | "adaptive" | "raster";
   });
-  const strategyRow = dField(t("toolpath.clearing"), strategySelect);
+  const strategyRow = dStackedField(t("toolpath.clearing"), strategySelect);
   cutSec.appendChild(strategyRow);
 
   // --- facing ---------------------------------------------------------------
@@ -842,7 +851,7 @@ export function buildCutSection(
     // Re-run visibility: the spoilboard warning appears and disappears with it.
     update();
   });
-  const faceTargetRow = dField(t("toolpath.skim"), faceTargetSelect, CAM_TERMS.skim);
+  const faceTargetRow = dStackedField(t("toolpath.skim"), faceTargetSelect, CAM_TERMS.skim);
   cutSec.appendChild(faceTargetRow);
 
   // The spoilboard case is a different job, not a different setting: no

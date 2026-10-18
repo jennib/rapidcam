@@ -28,7 +28,7 @@ import { findContiguousChain, isValidFor, OP_SHAPE_OF_COMBO } from "../../../cam
 import { describeEntity } from "../../../designTree";
 import { lintMessage } from "../../../lintMessages";
 import { toast } from "../../../toast";
-import { dField, dSection, lenU } from "../dialogDom";
+import { dSection, dStackedField, lenU } from "../dialogDom";
 import { effectiveToolDiameter, type OpDialogEvents, type OpState } from "../opDialogState";
 
 export interface GeometrySectionController {
@@ -70,7 +70,9 @@ export function buildGeometrySection(
   const geoSec = dSection(t("toolpath.geometryTitle"));
 
   const modeSelect = document.createElement("select");
-  modeSelect.className = "d-input tp-boundary-mode";
+  // `unit` is the class every other dialog select carries, so this one gets the same
+  // dark styling and the same field sizing. `d-input` had no rule anywhere.
+  modeSelect.className = "unit tp-boundary-mode";
   // Plain words, not the implementation's. "Flood-fill Regions" and "Explicit
   // Entities" are both names for how the CODE finds the geometry; what the user
   // is choosing between is clicking inside a shape or clicking its outline.
@@ -100,7 +102,7 @@ export function buildGeometrySection(
     renderEntities();
   });
 
-  const modeRow = dField(t("toolpath.whatToCut"), modeSelect);
+  const modeRow = dStackedField(t("toolpath.whatToCut"), modeSelect);
   modeRow.style.display =
     state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay" ? "" : "none";
   geoSec.appendChild(modeRow);

@@ -227,6 +227,10 @@ export const en = {
     "sendGcodeTip": "Send the program to your machine over USB (Chrome or Edge), or open it in gSender, ncSender or GEditor",
     "exportTiles": "Export as tiles…",
     "exportTilesTip": "Split a design larger than the machine bed into one G-code file per tile",
+    "exportSelected": {
+      "one": "Export {count} selected to one file",
+      "other": "Export {count} selected to one file"
+    },
     "addOpFirst": "Add at least one toolpath first",
     "emptyState": "No toolpaths yet — select a shape, then “+ Add Toolpath”.",
     "twoSided": "Two-sided",

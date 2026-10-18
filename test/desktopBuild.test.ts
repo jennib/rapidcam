@@ -273,6 +273,7 @@ it("the Store package declares every language the app is translated into", () =>
     en: "en-US",
     es: "es-ES",
     fr: "fr-FR",
+    de: "de-DE",
     "zh-CN": "zh-Hans-CN",
   };
   const wanted = SUPPORTED_LOCALES.map((l) => BCP47[l.id]).sort();

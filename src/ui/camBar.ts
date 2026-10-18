@@ -88,6 +88,9 @@ export class CamBar {
     doc.onChange(() => this.renderOps());
     onLocaleChange(() => {
       this.relabel();
+      // The export-selection button is text the selection manager writes, so a
+      // live language switch has to ask it to write again.
+      this.selectionManager.updateButton();
       this.renderOps();
     });
   }
