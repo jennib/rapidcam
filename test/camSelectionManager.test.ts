@@ -28,6 +28,10 @@ const LABELS: Record<SupportedLocale, { one: string; other: string }> = {
     one: "合并导出所选 1 个刀路到一个文件",
     other: "合并导出所选 2 个刀路到一个文件",
   },
+  ja: {
+    one: "選択した 1 件を 1 つのファイルに書き出す",
+    other: "選択した 2 件を 1 つのファイルに書き出す",
+  },
 };
 
 /** The button text once `n` toolpaths are checked, in the given language. */
@@ -51,7 +55,7 @@ describe("export-selection button label", () => {
   }
 
   it("is not the English text in any language other than English", () => {
-    for (const locale of ["es", "fr", "de", "zh-CN"] as const) {
+    for (const locale of ["es", "fr", "de", "zh-CN", "ja"] as const) {
       expect(buttonTextFor(locale, 2), locale).not.toBe(LABELS.en.other);
     }
   });

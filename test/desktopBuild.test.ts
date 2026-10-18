@@ -275,6 +275,7 @@ it("the Store package declares every language the app is translated into", () =>
     fr: "fr-FR",
     de: "de-DE",
     "zh-CN": "zh-Hans-CN",
+    ja: "ja-JP",
   };
   const wanted = SUPPORTED_LOCALES.map((l) => BCP47[l.id]).sort();
   expect([...(storeConfig.appx?.languages ?? [])].sort()).toEqual(wanted);

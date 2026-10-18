@@ -9,6 +9,7 @@ import { de } from "./locales/de";
 import { en, type TranslationDictionary } from "./locales/en";
 import { es } from "./locales/es";
 import { fr } from "./locales/fr";
+import { ja } from "./locales/ja";
 import { zh } from "./locales/zh";
 import {
   type LocaleInfo,
@@ -27,16 +28,18 @@ const DICTIONARIES: Record<SupportedLocale, TranslationDictionary> = {
   fr,
   de,
   "zh-CN": zh,
+  ja,
 };
 
 /**
- * Returns the raw user preference: "auto" | "en" | "es" | "fr" | "de" | "zh-CN".
+ * Returns the raw user preference: "auto" | "en" | "es" | "fr" | "de" | "zh-CN" | "ja".
  * Defaults to "auto".
  */
 export function getLocaleSetting(): LocaleSetting {
   try {
     const raw = localStorage.getItem(StorageKeys.locale);
-    if (raw === "en" || raw === "es" || raw === "fr" || raw === "de" || raw === "zh-CN") return raw;
+    if (raw === "en" || raw === "es" || raw === "fr" || raw === "de" || raw === "zh-CN" || raw === "ja")
+      return raw;
   } catch {
     /* localStorage disabled or unavailable */
   }

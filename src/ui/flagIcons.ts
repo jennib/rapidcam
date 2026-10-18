@@ -78,6 +78,18 @@ export const FLAG_ICONS = {
     <rect width="18" height="12" rx="2" stroke="rgba(255,255,255,0.15)" stroke-width="0.8" fill="none" />
   </svg>`,
 
+  /** 🇯🇵 Japanese flag: red disc on white */
+  ja: `<svg class="flag-icon flag-pill" width="18" height="12" viewBox="0 0 18 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <clipPath id="rcam-flag-clip-jp">
+      <rect width="18" height="12" rx="2" fill="white" />
+    </clipPath>
+    <g clip-path="url(#rcam-flag-clip-jp)">
+      <rect width="18" height="12" fill="#FFFFFF" />
+      <circle cx="9" cy="6" r="3.6" fill="#BC002D" />
+    </g>
+    <rect width="18" height="12" rx="2" stroke="rgba(255,255,255,0.15)" stroke-width="0.8" fill="none" />
+  </svg>`,
+
   /** 🇨🇳 Chinese Five-Star Red Flag */
   "zh-CN": `<svg class="flag-icon flag-pill" width="18" height="12" viewBox="0 0 18 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <clipPath id="rcam-flag-clip-cn">

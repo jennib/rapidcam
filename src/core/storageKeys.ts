@@ -160,7 +160,7 @@ export const StorageKeys = {
    */
   updateCheck: "rcam:update-check",
   /**
-   * User interface language preference ("auto" | "en" | "es" | "fr" | "de" | "zh-CN").
+   * User interface language preference ("auto" | "en" | "es" | "fr" | "de" | "zh-CN" | "ja").
    * Defaults to "auto" (detected from browser / OS system locale).
    */
   locale: "rcam:locale",

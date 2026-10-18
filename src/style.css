@@ -4549,6 +4549,12 @@ button.btn.btn-primary:hover:not(:disabled) {
   pointer-events: none;
   user-select: none;
 }
+/* Japanese has no spaces between words, so a katakana word such as コード would break inside
+   itself. Scoped to Japanese: keep-all on Chinese would leave long lines with nowhere to break. */
+.start-hint:lang(ja) {
+  word-break: keep-all;
+}
+
 .start-hint[hidden] {
   display: none;
 }

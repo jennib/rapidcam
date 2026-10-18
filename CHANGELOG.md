@@ -13,7 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **RapidCAM is now available in German (Deutsch).** The whole interface is translated and the language menu offers Deutsch. A system or browser set to German (`de`, `de-DE`, `de-AT`, `de-CH`) starts the app in German. The Microsoft Store package declares `de-DE`, so the next Store submission needs a German listing.
+- **RapidCAM is now available in German (Deutsch).** The whole interface is translated and the language menu offers Deutsch. A system or browser set to German (`de`, `de-DE`, `de-AT`, `de-CH`) starts the app in German. The Microsoft Store package includes German.
+- **RapidCAM is now available in Japanese (日本語).** The whole interface is translated and the language menu offers 日本語. A system or browser set to Japanese (`ja`, `ja-JP`) starts the app in Japanese. The Microsoft Store package includes Japanese.
 
 ### Fixed
 
