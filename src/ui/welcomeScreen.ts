@@ -268,9 +268,11 @@ export function showWelcomeScreen(
   // Import: a drawing or picture you already have. It sits on the Start heading's
   // line (CSS), not in the column's flow, because the column must not grow: it
   // scrolls on the smallest window. The formats are the tooltip.
+  // Kept so a live language switch relabels it (relabel below), like every other label here.
+  let importBtn: HTMLButtonElement | undefined;
   if (opts.onImport) {
     const onImport = opts.onImport;
-    const importBtn = document.createElement("button");
+    importBtn = document.createElement("button");
     importBtn.type = "button";
     importBtn.className = "welcome-import";
     importBtn.textContent = t("welcome.importFile");
@@ -654,6 +656,10 @@ export function showWelcomeScreen(
     newDesc.textContent = t("welcome.newProjectDesc");
     openTitle.textContent = t("welcome.openFile");
     openDesc.textContent = t("welcome.openFileDesc");
+    if (importBtn) {
+      importBtn.textContent = t("welcome.importFile");
+      importBtn.title = t("welcome.importFileDesc");
+    }
     relabelHubPill(hubPill);
 
     if (recentTitle) recentTitle.textContent = t("welcome.recent");

@@ -240,6 +240,10 @@ export const es: TranslationDictionary = {
     "sendGcodeTip": "Enviar el programa a su máquina por USB (Chrome o Edge), o abrirlo en gSender, ncSender o GEditor",
     "exportTiles": "Exportar por mosaicos…",
     "exportTilesTip": "Dividir un diseño más grande que la mesa en un archivo de código G por mosaico",
+    "exportSelected": {
+      "one": "Exportar {count} trayectoria seleccionada en un solo archivo",
+      "other": "Exportar {count} trayectorias seleccionadas en un solo archivo"
+    },
     "addOpFirst": "Añade al menos una trayectoria primero",
     "emptyState": "Aún no hay trayectorias — selecciona una forma y haz clic en \"+ Añadir trayectoria\".",
     "twoSided": "Dos caras",

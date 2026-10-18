@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **RapidCAM is now available in German (Deutsch).** The whole interface is translated and the language menu offers Deutsch. A system or browser set to German (`de`, `de-DE`, `de-AT`, `de-CH`) starts the app in German. The Microsoft Store package declares `de-DE`, so the next Store submission needs a German listing.
+
 ### Fixed
 
 - **Restore Unsaved Draft could restore a blank document.** Opening a document dropped the saved draft, and the delete ran in the background. Under load it could land after the next autosave, which left the welcome screen offering a draft whose contents were gone. The next save now waits for that delete.

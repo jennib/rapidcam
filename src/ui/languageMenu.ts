@@ -3,7 +3,7 @@
  *
  * Displays the active language's name (the detected one under Auto, with a globe
  * in place of a flag) and allows switching between Auto (System), English,
- * Spanish, French, and Chinese.
+ * Spanish, French, German, and Chinese.
  */
 
 import {

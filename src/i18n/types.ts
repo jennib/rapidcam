@@ -2,7 +2,7 @@
  * Internationalization (i18n) types for RapidCAM.
  */
 
-export type SupportedLocale = "en" | "fr" | "zh-CN" | "es";
+export type SupportedLocale = "en" | "fr" | "zh-CN" | "es" | "de";
 
 export type LocaleSetting = "auto" | SupportedLocale;
 
@@ -18,6 +18,7 @@ export const SUPPORTED_LOCALES: readonly LocaleInfo[] = [
   { id: "en", name: "English", nativeName: "English" },
   { id: "es", name: "Spanish", nativeName: "Español" },
   { id: "fr", name: "French", nativeName: "Français" },
+  { id: "de", name: "German", nativeName: "Deutsch" },
   { id: "zh-CN", name: "Simplified Chinese", nativeName: "简体中文" },
 ] as const;
 

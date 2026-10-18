@@ -232,6 +232,10 @@ export const fr: TranslationDictionary = {
     "sendGcodeTip": "Envoyer le programme à votre machine par USB (Chrome ou Edge), ou l'ouvrir dans gSender, ncSender ou GEditor",
     "exportTiles": "Exporter en tuiles…",
     "exportTilesTip": "Découper un motif plus grand que le plateau en un fichier G-code par tuile",
+    "exportSelected": {
+      "one": "Exporter {count} trajectoire sélectionnée dans un seul fichier",
+      "other": "Exporter {count} trajectoires sélectionnées dans un seul fichier"
+    },
     "addOpFirst": "Ajouter d'abord au moins une trajectoire",
     "emptyState": "Aucune trajectoire — sélectionnez une forme, puis « + Ajouter trajectoire ».",
     "twoSided": "Double face",

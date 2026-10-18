@@ -35,6 +35,18 @@ export function dField(label: string, control: HTMLElement, help?: string): HTML
 }
 
 /**
+ * A field row whose picker has long option names. The label sits above the picker, so the
+ * picker gets the full dialog width. Side by side it gets about 190px, and the German
+ * "Die Opferplatte — die Maschine muss leer sein" needs about 320px, so it was cut off.
+ * The New Project dialog uses the same layout (`npd-stacked`).
+ */
+export function dStackedField(label: string, control: HTMLElement, help?: string): HTMLElement {
+  const g = dField(label, control, help);
+  g.classList.add("tp-stacked");
+  return g;
+}
+
+/**
  * A glossary tooltip in the reader's language. Callers pass the English
  * `CAM_TERMS.<key>` (the drift guard in test/camTerms.test.ts reads those
  * references), and the matching `camTerms.<key>` translation is shown; any
@@ -441,6 +453,12 @@ export function clearDialogLeft(
  */
 const POS_VERSION = 1;
 
+/**
+ * Width of the toolpath dialog. style.css sets the same width on `.tp-toolpath-dialog`; keep
+ * the two in step. It is exported so the position tests measure the dialog at its real width.
+ */
+export const TOOLPATH_DIALOG_WIDTH = 440;
+
 export function buildDialogShell(
   isNew: boolean,
   onClose: () => void,
@@ -453,7 +471,7 @@ export function buildDialogShell(
   backdrop.style.background = "none";
 
   const dialog = document.createElement("div");
-  dialog.className = "tp-dialog";
+  dialog.className = "tp-dialog tp-toolpath-dialog";
   dialog.style.pointerEvents = "auto";
   dialog.addEventListener("click", (e) => e.stopPropagation());
   backdrop.appendChild(dialog);
@@ -461,7 +479,7 @@ export function buildDialogShell(
   // Position: restore the last dragged position; otherwise default to the right
   // side of the screen (just left of the right-hand panel). Once the user drags
   // it, that position is remembered (localStorage) and wins on the next open.
-  const DIALOG_W = 380; // matches .tp-dialog width in style.css
+  const DIALOG_W = TOOLPATH_DIALOG_WIDTH;
   /** Gap kept between the dialog and the window edges. */
   const MARGIN = 12;
   /** Below this the dialog is unusable, so it stops shrinking and overflows instead. */
