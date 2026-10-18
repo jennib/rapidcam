@@ -2854,6 +2854,21 @@ button.cbtn.solve {
   width: 0;
 }
 
+/* A row whose picker has long option names (dStackedField in dialogDom.ts): the label sits above
+   the picker and the picker takes the full row. The same layout as npd-stacked below. */
+.tp-field.tp-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.tp-field.tp-stacked > label {
+  width: auto;
+}
+.tp-field.tp-stacked > .unit {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
 /* New Project's origin pickers sit beside a diagram, with room for about 200px. An axis letter
    needs 24px of label, not the 110px of "Project name". */
 .npd-origin-fields > .tp-field > label {

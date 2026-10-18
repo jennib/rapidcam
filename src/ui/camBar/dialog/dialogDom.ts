@@ -35,6 +35,18 @@ export function dField(label: string, control: HTMLElement, help?: string): HTML
 }
 
 /**
+ * A field row whose picker has long option names. The label sits above the picker, so the
+ * picker gets the full dialog width. Side by side it gets about 190px, and the German
+ * "Die Opferplatte — die Maschine muss leer sein" needs about 320px, so it was cut off.
+ * The New Project dialog uses the same layout (`npd-stacked`).
+ */
+export function dStackedField(label: string, control: HTMLElement, help?: string): HTMLElement {
+  const g = dField(label, control, help);
+  g.classList.add("tp-stacked");
+  return g;
+}
+
+/**
  * A glossary tooltip in the reader's language. Callers pass the English
  * `CAM_TERMS.<key>` (the drift guard in test/camTerms.test.ts reads those
  * references), and the matching `camTerms.<key>` translation is shown; any
