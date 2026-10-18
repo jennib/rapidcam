@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.7.0] — 2026-10-18
+
 ### Added
 
 - **A safety notice and disclaimer.** On first launch RapidCAM asks you to read and agree to a short notice before anything else: check every program on your own machine before it runs, machine and laser safety, no warranty, and the limit of liability. It is also under **Help → Safety & Disclaimer**, and it comes back on the next launch if its wording changes.
@@ -19,6 +21,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - **Restore Unsaved Draft could restore a blank document.** Opening a document dropped the saved draft, and the delete ran in the background. Under load it could land after the next autosave, which left the welcome screen offering a draft whose contents were gone. The next save now waits for that delete.
+- **The Add Toolpath dialog no longer covers the tool palette.** Its left-hand position started 12 px from the window edge, over every tool. It now opens clear of the palette, and a saved position over the palette moves aside.
+- **A rectangle's corner reads "Sharp" at radius zero.** The corner dropdown offered "Round" beside a radius of 0, which is a sharp corner. The option reads "Sharp" while the radius is zero. Saved files do not change.
+- **The full "Start with a shape" prompt leaves once you pick a drawing tool.** It sat over the shape being drawn. It comes back on Select when nothing is drawn.
 
 ### Changed
 
@@ -27,7 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **"Send G-code" is now "Send to machine".** Its tooltip says where the program can go: over USB in Chrome or Edge, or into gSender, ncSender or GEditor.
 - **The start screen has an "Import a file" row** under Open File, for SVG, DXF, STL and pictures. It runs the same importer as dropping a file on the window.
 - **A manual tool change stops the program.** A job that needs a cutter swap now has an active M0 at each change, so the machine pauses for it. Machine Settings has a switch, "Pause at manual tool changes (emit M0)", on by default; turn it off to get the old commented-out M0. The built-in sender pauses once at each change, not twice.
-- **A narrow desktop window is told its width.** On a computer, a window under 1024 px wide used to get "open RapidCAM on your computer"; it now says how wide it is and to widen it, or continue anyway. Phones keep the original message.
+- **A narrow desktop window is told its width.** On a computer, a window under 900 px wide (the editor's minimum width, which was 1024 px) used to get "open RapidCAM on your computer"; it now says how wide it is and to widen it, or continue anyway. Phones keep the original message.
 - **Generate G-code now shows you where a problem is.** The pre-flight list on the main export
   screen lights the shapes a finding names on the canvas while the dialog is open, the same way
   the per-toolpath export already did, and clicking a finding highlights just its shapes. Before,
@@ -43,7 +48,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Shortcuts show ⌘ on a Mac.** Undo, redo, the shortcut reference, and the Design Tree tooltip now
   read ⌘ instead of Ctrl on a Mac. Hints about holding Ctrl while you drag, such as "hold Ctrl to
   skip snapping", keep Ctrl, because that is the key the tools read.
-
+- **Related tools share one slot on the palette.** The line, rectangle and circle families, the corner and trim pairs, and the transforms each take a single button. A small corner mark, or pressing and holding for half a second, opens the rest, and the slot shows the tool you used last. The palette has eleven buttons instead of twenty-four. Keyboard shortcuts are unchanged.
+- **The next step stays on the canvas until the first toolpath exists.** One line over the canvas points at + Add Toolpath and Generate G-code. The full prompt still appears on a blank drawing. On the Toolpaths tab, a line above + Add Toolpath says how many shapes it will cut when shapes are selected.
+- **The stock shows on the Design tab.** A read-only line gives its size, with a link to Project Settings.
+- **Disabled Generate G-code and Send to machine look disabled.** They lose their fill, gain a dashed outline and dim their label, so they no longer look like buttons that did not respond. The label still meets the WCAG AA contrast rule.
+- **The status bar's Select hint is shorter.** It reads "Drag to move · Shift+drag to select a box · ? lists all shortcuts". Ctrl+click and double-click are listed in the ? shortcut overlay.
+- **"Under-constrained · N free" now reads "free to move".**
 ---
 
 ## [2.6.0] — 2026-10-14
