@@ -189,3 +189,14 @@ test("an inside profile swallowed by its own bit warns at dialog level", () => {
   setDiameter(dialog, 2);
   expect(reachWarn(dialog)?.style.display).toBe("none");
 });
+
+test("the boundary select carries the dialog select class, so it is styled and sized like the rest", () => {
+  const { doc } = tagDoc();
+  const dialog = openDialog(doc);
+  setType(dialog, "pocket");
+  const mode = dialog.querySelector(".tp-boundary-mode") as HTMLSelectElement;
+  // Styling and field sizing hang off the `unit` class. The old `d-input` class had no rule,
+  // so the select rendered as an unstyled light box.
+  expect(mode.classList.contains("unit")).toBe(true);
+  expect(mode.classList.contains("d-input")).toBe(false);
+});

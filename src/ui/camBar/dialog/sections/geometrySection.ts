@@ -70,7 +70,9 @@ export function buildGeometrySection(
   const geoSec = dSection(t("toolpath.geometryTitle"));
 
   const modeSelect = document.createElement("select");
-  modeSelect.className = "d-input tp-boundary-mode";
+  // `unit` is the class every other dialog select carries, so this one gets the same
+  // dark styling and the same field sizing. `d-input` had no rule anywhere.
+  modeSelect.className = "unit tp-boundary-mode";
   // Plain words, not the implementation's. "Flood-fill Regions" and "Explicit
   // Entities" are both names for how the CODE finds the geometry; what the user
   // is choosing between is clicking inside a shape or clicking its outline.
