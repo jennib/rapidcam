@@ -5,9 +5,14 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Folders to remove recursively
+// Folders to remove recursively. `dist-electron` and `release` are build output the
+// installer packs (electron-builder ships all of dist-electron/**): a stale file left
+// there from a removed module goes to users. `release` is electron-builder's own
+// output folder (electron-builder.config.mjs `directories.output`).
 const foldersToClean = [
   path.join(__dirname, "dist"),
+  path.join(__dirname, "dist-electron"),
+  path.join(__dirname, "release"),
   path.join(__dirname, ".vite"),
   path.join(__dirname, "node_modules"),
 ];
