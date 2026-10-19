@@ -201,9 +201,13 @@ export function signOutOfHub(): void {
 }
 
 /**
- * The token endpoint ANSWERED and said no — a bad, expired or revoked grant.
- * Distinct from a network failure (fetch rejects), which proves nothing about
- * the tokens: a machine in a workshop with no signal is not signed out.
+ * The token endpoint ANSWERED and refused the grant: a 400 or 401 (invalid_grant,
+ * expired, revoked). The only answer that signs the user out.
+ *
+ * Everything else is NOT a refusal, and proves nothing about the tokens: a network
+ * failure (fetch rejects), a 429 or a 5xx (the endpoint is having a bad minute), a
+ * reply without tokens. A machine in a workshop with no signal, or a rate limit hit
+ * while refreshing, is not signed out — those throw a plain Error and keep them.
  */
 export class TokenRefused extends Error {}
 
@@ -215,9 +219,12 @@ async function tokenRequest(body: Record<string, string>): Promise<HubTokens> {
     credentials: "omit",
   });
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const why = String(json.error_description ?? json.msg ?? json.error ?? res.status);
+  if (res.status === 400 || res.status === 401) {
+    throw new TokenRefused(`rcamhub sign-in failed: ${why}`);
+  }
   if (!res.ok || typeof json.access_token !== "string" || typeof json.refresh_token !== "string") {
-    const why = json.error_description ?? json.msg ?? json.error ?? res.status;
-    throw new TokenRefused(`rcamhub sign-in failed: ${String(why)}`);
+    throw new Error(`rcamhub sign-in failed: ${why}`);
   }
   const expiresIn = Number(json.expires_in) || 3600;
   return {
@@ -234,9 +241,10 @@ let refreshing: Promise<HubTokens | null> | null = null;
  * rotates, so two concurrent refreshes would have the second present a token
  * the first has just killed — and sign the user out for no reason.
  *
- * A REFUSED refresh (revoked on the hub, or expired) clears the tokens: the
- * user is signed out, which is the truth. A network failure keeps them — the
- * next attempt, once there is a connection, may well succeed.
+ * A REFUSED refresh (400 or 401: revoked on the hub, or expired) clears the
+ * tokens: the user is signed out, which is the truth. Anything else keeps them —
+ * a network failure, a 429, a 5xx — and the next attempt, once the connection or
+ * the endpoint is back, may well succeed.
  *
  * Two TABS can still refresh at once; Supabase's refresh-token reuse interval
  * (10 s by default) accepts the just-rotated token for that window, which is
