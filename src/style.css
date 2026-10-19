@@ -1895,6 +1895,15 @@ button.cbtn.solve {
   color: rgba(255, 255, 255, 0.7);
 }
 
+/* The row whose flyout is open stays lit while the pointer is in the flyout. */
+.fmenu-item--open {
+  background: var(--accent-dim);
+  color: #fff;
+}
+.fmenu-item--open .fmenu-arrow {
+  color: rgba(255, 255, 255, 0.7);
+}
+
 .fmenu-color-dot {
   display: inline-block;
   width: 8px;
