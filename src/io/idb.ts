@@ -156,32 +156,57 @@ export function idbPut(db: IDBDatabase, store: string, key: string, value: unkno
   });
 }
 
+/*
+ * Every transaction helper in this file settles on every path, so none can hang. A
+ * closed connection makes `transaction()` throw InvalidStateError, which the Promise
+ * executor turns into a rejection. An aborted transaction rejects through `onabort`,
+ * so a read whose request never reports an error cannot stay pending.
+ *
+ * What a closed database means is decided per helper. put, get and keys reject, so
+ * a caller can tell "not stored" from "stored and read back". delete is best-effort
+ * and resolves: there is nothing to remove through a connection that cannot run it.
+ */
+
 export function idbGet<T>(db: IDBDatabase, store: string, key: string): Promise<T | null> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(store, "readonly");
     const req = tx.objectStore(store).get(key);
     req.onsuccess = () => resolve((req.result as T | undefined) ?? null);
     req.onerror = () => reject(req.error);
+    tx.onabort = () => reject(tx.error);
   });
 }
 
-/** Best-effort delete: a failed delete is not worth surfacing to the user. */
+/**
+ * Best-effort delete: a failed delete is not worth surfacing to the user, so every
+ * outcome resolves, including the throw from `transaction()` on a closed connection.
+ * The row is left in place, and a later write or prune replaces or removes it.
+ */
 export function idbDelete(db: IDBDatabase, store: string, key: string): Promise<void> {
   return new Promise((resolve) => {
-    const tx = db.transaction(store, "readwrite");
-    tx.objectStore(store).delete(key);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => resolve();
-    tx.onabort = () => resolve();
+    try {
+      const tx = db.transaction(store, "readwrite");
+      tx.objectStore(store).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
   });
 }
 
-/** Every key in a store — used to prune payloads whose owner has aged out. */
+/**
+ * Every key in a store — used to prune payloads whose owner has aged out. Rejects
+ * on failure rather than returning []: an empty list reads as "nothing to prune", and
+ * a caller could not tell a failed listing from an empty store. Both callers catch.
+ */
 export function idbKeys(db: IDBDatabase, store: string): Promise<string[]> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const tx = db.transaction(store, "readonly");
     const req = tx.objectStore(store).getAllKeys();
     req.onsuccess = () => resolve((req.result as IDBValidKey[]).map(String));
-    req.onerror = () => resolve([]);
+    req.onerror = () => reject(req.error);
+    tx.onabort = () => reject(tx.error);
   });
 }

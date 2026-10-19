@@ -75,6 +75,25 @@ describe("recentsStore", () => {
     expect(await loadRecentPayload("drop")).toBeNull();
   });
 
+  test("pruning on a connection the browser has ended gives up quietly", async () => {
+    const { saveRecentPayload, pruneRecentPayloads } = await import("../src/io/recentsStore");
+    await saveRecentPayload("keep", sampleFile("keep"));
+    // The next open hands back a connection the browser has already closed, so
+    // listing the keys throws. Housekeeping must swallow that, not reject into the
+    // caller's Save.
+    const realOpen = indexedDB.open.bind(indexedDB);
+    const open = vi.spyOn(indexedDB, "open").mockImplementationOnce((name, version) => {
+      const req = realOpen(name, version);
+      req.addEventListener("success", () => req.result.close());
+      return req;
+    });
+    try {
+      await expect(pruneRecentPayloads([])).resolves.toBeUndefined();
+    } finally {
+      open.mockRestore();
+    }
+  });
+
   test("without IndexedDB every call degrades quietly instead of throwing", async () => {
     vi.stubGlobal("indexedDB", undefined);
     const { saveRecentPayload, loadRecentPayload, pruneRecentPayloads } = await import(

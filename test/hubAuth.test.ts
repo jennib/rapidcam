@@ -254,15 +254,38 @@ describe("refresh and hubFetch", () => {
     expect(auth.loadTokens()?.refreshToken).toBe("R1");
   });
 
-  it("a REFUSED refresh (revoked on the hub) does sign out (control)", async () => {
+  it.each([400, 401])("a REFUSED refresh (%s) does sign out (control)", async (status) => {
     tokens({ expiresAt: 0 });
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 })),
+      vi.fn(async () => new Response(JSON.stringify({ error: "invalid_grant" }), { status })),
     );
     expect(await auth.accessToken()).toBeNull();
     expect(auth.loadTokens()).toBeNull();
   });
+
+  // The endpoint being unwell says nothing about the grant. Signing out on a 429 or
+  // a 503 signs someone out for having refreshed during a busy minute.
+  it.each([429, 500, 503])(
+    "a %s from the token endpoint keeps the tokens, and the NEXT refresh can still succeed",
+    async (status) => {
+      tokens({ expiresAt: 0 });
+      const fetchSpy = vi
+        .fn()
+        .mockResolvedValueOnce(new Response(JSON.stringify({ error: "busy" }), { status }))
+        .mockResolvedValueOnce(tokenResponse("A2", "R2"));
+      vi.stubGlobal("fetch", fetchSpy);
+      expect(await auth.accessToken()).toBeNull();
+      expect(auth.loadTokens()?.refreshToken).toBe("R1");
+      expect(await auth.accessToken()).toBe("A2");
+      expect(auth.loadTokens()?.refreshToken).toBe("R2");
+      // The retry presents the SAME, still-live refresh token: nothing was rotated away.
+      const retryBody = new URLSearchParams(
+        String((fetchSpy.mock.calls[1] as unknown as [string, RequestInit])[1].body),
+      );
+      expect(retryBody.get("refresh_token")).toBe("R1");
+    },
+  );
 
   it("sends the bearer token without cookies, and retries ONCE after a 401", async () => {
     tokens();
@@ -323,6 +346,18 @@ describe("announcing a sign-in or sign-out", () => {
     await auth.accessToken();
     expect(auth.loadTokens()).toBeNull();
     expect(heard).toBe(1);
+  });
+
+  it("a 503 during a refresh neither signs you out nor redraws the hub pill", async () => {
+    listen();
+    tokens({ expiresAt: 0 });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 503 })),
+    );
+    await auth.accessToken();
+    expect(auth.loadTokens()?.refreshToken).toBe("R1");
+    expect(heard).toBe(0);
   });
 
   it("signing out says so; signing out when you were not signed in does not", () => {
