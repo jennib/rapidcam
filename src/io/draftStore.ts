@@ -203,12 +203,20 @@ export function clearDraft(): void {
   } catch {
     /* storage disabled — nothing to clear */
   }
-  pendingDelete = openDb().then(async (db) => {
-    if (!db) return;
-    try {
-      await idbDelete(db, STORE, DRAFT_KEY);
-    } finally {
-      db.close();
-    }
-  });
+  pendingDelete = openDb()
+    .then(async (db) => {
+      if (!db) return;
+      try {
+        await idbDelete(db, STORE, DRAFT_KEY);
+      } finally {
+        db.close();
+      }
+    })
+    // A closed database is not an error here. The pointer above is already gone, so
+    // no restore is offered, and the row left behind is overwritten by the next save.
+    // Nothing awaits this chain until that save, so a rejection would surface as an
+    // unhandled one; whatever fails, it has to end here.
+    .catch(() => {
+      /* see above */
+    });
 }
