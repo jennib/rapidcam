@@ -11,6 +11,7 @@ import { registerModal } from "./modal";
 
 /** The plain-language gloss beside each operation, so the kind is not guessed at. */
 function kindGloss(op: CAMOperation): string {
+  if (op.type === "vcarve") return t("cam.suggestGlossVCarve");
   if (op.type === "drill") return t("cam.suggestGlossDrill");
   if (op.side === "inside") return t("cam.suggestGlossInside");
   return t("cam.suggestGlossOutside");

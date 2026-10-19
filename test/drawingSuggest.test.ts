@@ -14,6 +14,7 @@ import { generateGCode } from "../src/cam/gcode";
 import {
   DRILL_MAX_MM,
   type DrawingSuggestions,
+  LETTERING_DEPTH_MM,
   suggestDrawingOps,
 } from "../src/generators/drawingSuggest";
 import { buildOp } from "../src/generators/suggestOps";
@@ -203,21 +204,41 @@ describe("what the rules do not place", () => {
     expect(s.skipped).toEqual([]);
   });
 
-  test("open lines and text are skipped with reasons, not dropped", () => {
+  test("open lines are skipped with a reason, not dropped", () => {
     const doc = new CADDocument({ width: 200, height: 200 });
     const line = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 20, y: 0 }));
-    const text = doc.add(new TextEntity("Ag", "bundled-sans", 10, { x: 50, y: 0 }));
 
     const s = suggestDrawingOps(doc);
 
     expect(s.ops).toEqual([]);
-    expect(s.skipped).toEqual(
-      expect.arrayContaining([
-        { entityIds: [line.id], reason: "open" },
-        { entityIds: [text.id], reason: "text" },
-      ]),
-    );
-    expect(s.skipped).toHaveLength(2);
+    expect(s.skipped).toEqual([{ entityIds: [line.id], reason: "open" }]);
+  });
+
+  test("lettering is V-carved as one operation per text shape", () => {
+    const doc = new CADDocument({ width: 200, height: 200 });
+    const text = doc.add(new TextEntity("Oo", "bundled-sans", 10, { x: 20, y: 20 }));
+
+    const s = suggestDrawingOps(doc);
+
+    expect(s.skipped).toEqual([]);
+    expect(s.ops).toHaveLength(1);
+    const [op] = s.ops;
+    expect(op.name).toBe("Lettering 1 — V-carve");
+    expect(op.type).toBe("vcarve");
+    expect(op.toolType).toBe("v-bit");
+    expect(op.vAngle).toBe(60);
+    expect(op.depth).toBe(LETTERING_DEPTH_MM);
+    expect(op.entityIds).toEqual([text.id]);
+  });
+
+  test("the lettering posts as a real cut, with nothing skipped", () => {
+    const doc = new CADDocument({ width: 200, height: 200 });
+    doc.add(new TextEntity("Ag", "bundled-sans", 10, { x: 20, y: 20 }));
+
+    const gcode = generateGCode(suggestDrawingOps(doc).ops, doc);
+
+    expect(gcode).not.toMatch(/skipped/i);
+    expect(gcode).toMatch(/G1/);
   });
 
   test("a laser document gets no suggestions: its job comes from its layers", () => {

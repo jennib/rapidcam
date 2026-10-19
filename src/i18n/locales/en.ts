@@ -235,6 +235,7 @@ export const en = {
     "suggestSkipTooSmall": "Too small for the {d} mm cutter. Add it by hand.",
     "suggestSkipParentCut": "Inside an outline a toolpath already cuts. Add it by hand so the cut order is yours.",
     "suggestSkipPartlyCut": "Shares an outline with a toolpath that already cuts it.",
+    "suggestGlossVCarve": "Carves the lettering with a V-bit, so the letters are filled",
     "manageTools": "Manage Tools",
     "materialTest": "Material Test",
     "materialTestTip": "Generate a power×speed test grid to dial in laser settings",

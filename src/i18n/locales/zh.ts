@@ -236,6 +236,7 @@ export const zh: TranslationDictionary = {
     "suggestSkipTooSmall": "小于 {d} mm 刀具，无法进入，请手动添加。",
     "suggestSkipParentCut": "位于已有刀路切割的轮廓内，请手动添加，以保留切割顺序。",
     "suggestSkipPartlyCut": "与已有刀路切割的轮廓共用边线。",
+    "suggestGlossVCarve": "用 V 形刀雕刻文字，字形填实",
     "manageTools": "刀具管理",
     "materialTest": "材料测试",
     "materialTestTip": "生成功率×速度测试矩阵以微调激光设置",

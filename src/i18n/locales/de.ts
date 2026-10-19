@@ -247,6 +247,7 @@ export const de: TranslationDictionary = {
     "suggestSkipTooSmall": "Zu klein für den {d}-mm-Fräser. Fügen Sie sie von Hand hinzu.",
     "suggestSkipParentCut": "Innerhalb einer Kontur, die bereits ein Fräsweg schneidet. Von Hand hinzufügen, damit die Schnittreihenfolge bei Ihnen bleibt.",
     "suggestSkipPartlyCut": "Teilt sich eine Kontur mit einem Fräsweg, der sie bereits schneidet.",
+    "suggestGlossVCarve": "Schnitzt die Schrift mit einem V-Fräser, Buchstaben gefüllt",
     "manageTools": "Werkzeuge verwalten",
     "materialTest": "Materialtest",
     "materialTestTip": "Ein Raster aus Leistung × Geschwindigkeit erzeugen, um die Lasereinstellungen zu finden",

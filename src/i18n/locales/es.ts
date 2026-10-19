@@ -249,6 +249,7 @@ export const es: TranslationDictionary = {
     "suggestSkipTooSmall": "Demasiado pequeño para la fresa de {d} mm. Añádelo a mano.",
     "suggestSkipParentCut": "Dentro de un contorno que ya corta una trayectoria. Añádela a mano para que el orden de corte sea tuyo.",
     "suggestSkipPartlyCut": "Comparte un contorno con una trayectoria que ya lo corta.",
+    "suggestGlossVCarve": "Graba las letras con una fresa en V, letras rellenas",
     "manageTools": "Gestionar herramientas",
     "materialTest": "Test de material",
     "materialTestTip": "Genera una matriz de prueba de potencia × velocidad para ajustar parámetros láser",

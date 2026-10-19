@@ -241,6 +241,7 @@ export const fr: TranslationDictionary = {
     "suggestSkipTooSmall": "Trop petit pour la fraise de {d} mm. Ajoutez-le à la main.",
     "suggestSkipParentCut": "À l'intérieur d'un contour déjà découpé par une trajectoire. Ajoutez-la à la main pour garder l'ordre de coupe.",
     "suggestSkipPartlyCut": "Partage un contour avec une trajectoire qui le découpe déjà.",
+    "suggestGlossVCarve": "Grave les lettres avec une fraise en V, lettres pleines",
     "manageTools": "Gérer les outils",
     "materialTest": "Test matériau",
     "materialTestTip": "Générer une grille test puissance×vitesse pour régler le laser",

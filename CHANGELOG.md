@@ -11,6 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.7.1] — 2026-10-18
+
+### Added
+
+- **Suggest Toolpaths (mill).** The CAM panel's new **Suggest Toolpaths** button proposes operations for drawn shapes that no toolpath cuts yet: an outside cut for each outline, a drilled hole for a round hole up to 12 mm, an inside cut for any other hole, and a V-carve for lettering. The lettering is cut with a 60° V-bit to 1 mm deep, so the letters come out filled. Nothing is added until you tick what to keep and press **Add selected**. Shapes it cannot place are listed with the reason. The button is hidden on laser documents, which take their jobs from their layers.
+
 ## [2.7.0] — 2026-10-18
 
 ### Added
