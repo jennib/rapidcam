@@ -11,10 +11,11 @@
  *   - any other shape inside an outline is a hole too, cut as an inside profile
  *     with the default cutter, provided that cutter can enter it.
  *
- * What the rules cannot place is listed as skipped with a reason, never dropped:
- * text, images, open lines, shapes nested deeper than one level, holes too small
- * for the cutter, and holes whose outline a toolpath already cuts (the order of
- * those cuts is the user's to choose).
+ * Lettering (a text shape) is V-carved, so letters come out filled and their
+ * counters stay open. What the rules cannot place is listed as skipped with a
+ * reason, never dropped: images, open lines, shapes nested deeper than one level,
+ * holes too small for the cutter, and holes whose outline a toolpath already cuts
+ * (the order of those cuts is the user's to choose).
  *
  * Mill documents only. A laser's job is built from its layers (cam/laserJob.ts),
  * and a second laser path would be a second answer to the same question.
@@ -96,7 +97,7 @@ function areaOf(verts: Pt[]): number {
  * boundary as `"ent7#2"` for the second contour of a text entity, so the suffix
  * is stripped to get back to the entity.
  */
-export function coveredIds(doc: CADDocument): Set<string> {
+function coveredIds(doc: CADDocument): Set<string> {
   const ids = new Set<string>();
   for (const op of doc.operations) {
     for (const id of op.entityIds) ids.add(id);
@@ -108,6 +109,32 @@ export function coveredIds(doc: CADDocument): Set<string> {
     }
   }
   return ids;
+}
+
+/**
+ * How deep lettering is V-carved. A V-bit's cut width grows with depth, so this
+ * sets how bold the letters read. A judgement, not measured on a machine.
+ */
+export const LETTERING_DEPTH_MM = -1;
+
+/**
+ * One V-carve over a text shape. A V-carve cuts a depth that follows each stroke's
+ * width, so letters come out filled and their counters (the hole in an "o") stay
+ * open. The G-code path groups the glyph contours into letters with counters, so
+ * the operation needs only the text's id.
+ */
+export function textVCarveOp(
+  doc: CADDocument,
+  name: string,
+  entityIds: string[],
+): CAMOperation | null {
+  const op = buildOp(doc, { name, kind: "engrave", depth: LETTERING_DEPTH_MM }, entityIds);
+  if (!op) return null;
+  op.type = "vcarve";
+  op.toolType = "v-bit";
+  op.vAngle = DEFAULTS.vAngle;
+  op.tipDiameter = DEFAULTS.tipDiameter;
+  return op;
 }
 
 /** Shown in an operation name, so trailing zeros are dropped: 6.2, not 6.20. */
@@ -140,11 +167,15 @@ export function suggestDrawingOps(doc: CADDocument): DrawingSuggestions {
     for (const id of ids) accounted.add(id);
   };
 
-  // Text and images have no outline the rules can place. A text entity's contours
-  // are also in `loops` below, tagged `sub`, and are passed over there.
+  // Lettering is V-carved as a whole text shape. Its contours are also in `loops`
+  // below, tagged `sub`, and are passed over there. Images have no outline the
+  // rules can place.
+  const lettering: string[] = [];
   for (const e of candidates) {
-    if (e instanceof TextEntity) skip([e.id], "text");
-    else if (e instanceof RasterImageEntity) skip([e.id], "image");
+    if (e instanceof TextEntity) {
+      lettering.push(e.id);
+      accounted.add(e.id);
+    } else if (e instanceof RasterImageEntity) skip([e.id], "image");
   }
 
   const loops: RegionLoop[] = collectClosedLoops(doc.entities);
@@ -211,9 +242,15 @@ export function suggestDrawingOps(doc: CADDocument): DrawingSuggestions {
   const orphans = candidates.filter((e) => !accounted.has(e.id)).map((e) => e.id);
   if (orphans.length > 0) skip(orphans, "open");
 
+  const ops: CAMOperation[] = [];
+  let letters = 0;
+  for (const id of lettering) {
+    const op = textVCarveOp(doc, `Lettering ${++letters} — V-carve`, [id]);
+    if (op) ops.push(op);
+  }
+
   let outlines = 0;
   let holes = 0;
-  const ops: CAMOperation[] = [];
   for (const p of proposals) {
     let name: string;
     if (p.kind === "drill") name = `Hole ⌀${diameterLabel(p.toolDiameter)} — Drill`;
