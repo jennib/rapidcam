@@ -119,7 +119,8 @@ export const en = {
     "copyClipboard": "Copy File to Clipboard",
     "copyShareLink": "Copy Share Link",
     "saveToHub": "Save to rcamhub…",
-    "aiAssistant": "AI Assistant…",
+    "import": "Import",
+    "export": "Export",
     "exportStl": "Export 3D Mesh (STL)…",
     "exportDxf": "Export DXF",
     "exportSvg": "Export SVG",
@@ -154,6 +155,7 @@ export const en = {
     "jsonSchema": ".rcam JSON Schema"
   },
   "topbar": {
+    "aiAssistant": "AI Assistant",
     "rcamhubAria": "rcamhub — opens in a new tab",
     "untitled": "Untitled",
     "machine": "Machine",

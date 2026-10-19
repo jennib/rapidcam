@@ -22,8 +22,7 @@ async function openAiDialog(page: Page) {
   const npd = page.locator("#npd-backdrop");
   await npd.getByRole("button", { name: "Create Project" }).click();
   await expect(npd).toHaveCount(0);
-  await page.locator("#topbar").getByText("File", { exact: true }).click();
-  await page.getByText("AI Assistant…").click();
+  await page.locator("#topbar").getByRole("button", { name: "AI Assistant", exact: true }).click();
   const dialog = page.locator("#ai-dialog-backdrop");
   await expect(dialog).toBeVisible();
   return dialog;

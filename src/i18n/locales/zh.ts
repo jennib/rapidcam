@@ -126,7 +126,8 @@ export const zh: TranslationDictionary = {
     "copyClipboard": "复制文件到剪贴板",
     "copyShareLink": "复制分享链接",
     "saveToHub": "保存至 rcamhub…",
-    "aiAssistant": "AI 助手…",
+    "import": "导入",
+    "export": "导出",
     "exportStl": "导出 3D 网格 (STL)…",
     "exportDxf": "导出 DXF",
     "exportSvg": "导出 SVG",
@@ -161,6 +162,7 @@ export const zh: TranslationDictionary = {
     "jsonSchema": ".rcam JSON 模式规范"
   },
   "topbar": {
+    "aiAssistant": "AI 助手",
     "rcamhubAria": "rcamhub — 在新标签页中打开",
     "untitled": "未命名设计",
     "machine": "机床",

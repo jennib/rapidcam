@@ -11,7 +11,14 @@
  * Found by driving the app and reading the screenshot. This is that drive, kept.
  */
 import type { Page } from "@playwright/test";
-import { APP_URL, expect, revealAllToolpathFields, test, waitForApp } from "./appFixture";
+import {
+  APP_URL,
+  expect,
+  hoverFileSubmenu,
+  revealAllToolpathFields,
+  test,
+  waitForApp,
+} from "./appFixture";
 import { binarySTL, overhangBlock } from "../test/stlFixtures";
 
 async function reliefDialog(page: Page) {
@@ -25,6 +32,7 @@ async function reliefDialog(page: Page) {
 
   const chooser = page.waitForEvent("filechooser");
   await page.locator("#topbar").getByText("File", { exact: true }).click();
+  await hoverFileSubmenu(page, "Import");
   await page.getByText("Import 3D Model (STL)…").click();
   await (await chooser).setFiles({
     name: "overhang.stl",

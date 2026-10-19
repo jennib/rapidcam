@@ -64,7 +64,6 @@ describe("Copy File to Clipboard feature", () => {
     onSaveToHub: () => {},
       onOpenRecent: () => {},
       onOpenExample: () => {},
-      onAiAssistant: () => {},
       onImportSvg: () => {},
       onImportDxf: () => {},
       onImportImage: () => {},

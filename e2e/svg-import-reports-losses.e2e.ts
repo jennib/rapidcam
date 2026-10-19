@@ -13,7 +13,7 @@
  */
 
 import type { Page } from "@playwright/test";
-import { APP_URL, expect, test, waitForApp } from "./appFixture";
+import { APP_URL, expect, hoverFileSubmenu, test, waitForApp } from "./appFixture";
 
 /**
  * Start on an EMPTY document.
@@ -55,6 +55,7 @@ async function importSvg(page: Page, svg: string): Promise<void> {
   // file arrives through the chooser rather than through a locator.
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "File", exact: true }).click();
+  await hoverFileSubmenu(page, "Import");
   await page.getByText("Import SVG", { exact: true }).click();
   await (await chooser).setFiles({
     name: "logo.svg",

@@ -1,7 +1,7 @@
 /**
  * Left-hand tool palette. One button per tool, except that the tools in a
- * FLYOUT_GROUPS group share one button: it shows the member used last, and a
- * small corner mark or a long press opens the rest.
+ * FLYOUT_GROUPS group share one button: it shows the member used last, and
+ * resting the mouse on it, a small corner mark, or a long press opens the rest.
  */
 
 import type { Tool, ToolManager } from "../tools/tool";
@@ -11,6 +11,14 @@ import { onLocaleChange, t } from "../i18n";
 
 /** How long a press must be held before the flyout opens instead of activating. */
 const LONG_PRESS_MS = 450;
+
+/** How long the mouse must rest on a flyout's button before the flyout opens. Short
+ *  enough to feel immediate, long enough that sweeping across the palette opens none. */
+const HOVER_OPEN_MS = 150;
+
+/** How long a hover-opened flyout waits after the pointer leaves it, so the pointer
+ *  can cross the gap between the button and the flyout. */
+const HOVER_CLOSE_MS = 120;
 
 /** The small corner mark that says a button opens a flyout. */
 const FLYOUT_MARK = `<span class="flyout-mark" aria-hidden="true"></span>`;
@@ -29,7 +37,9 @@ export class ToolPalette {
   private treeBtn: HTMLButtonElement | null = null;
   private tools: Tool[];
   private byId = new Map<string, Tool>();
-  private openFlyout: { slot: Slot; close: () => void } | null = null;
+  /** `byHover`: opened by resting the mouse, so it closes when the mouse leaves. */
+  private openFlyout: { slot: Slot; byHover: boolean; close: () => void } | null = null;
+  private hoverCloseTimer: number | undefined;
 
   constructor(
     host: HTMLElement,
@@ -120,11 +130,16 @@ export class ToolPalette {
     button.className = "tool-btn";
     const slot: Slot = { members, current: members[0], button };
     const flyout = members.length > 1;
+    // A flyout's button shows no tooltip of its own: the flyout already names each
+    // member with its key. data-tip stays, because the palette's tests and e2e
+    // specs find buttons by it.
+    if (flyout) button.dataset.noTip = "";
 
     // A long press opens the flyout instead of activating. The timer runs from
     // pointerdown; if it fired, the click that follows is swallowed.
     let pressTimer: number | undefined;
     let pressedLong = false;
+    let restTimer: number | undefined;
     if (flyout) {
       button.addEventListener("pointerdown", (e) => {
         if (e.button !== 0) return;
@@ -136,7 +151,21 @@ export class ToolPalette {
       });
       const cancelPress = () => window.clearTimeout(pressTimer);
       button.addEventListener("pointerup", cancelPress);
-      button.addEventListener("pointerleave", cancelPress);
+      button.addEventListener("pointerleave", () => {
+        cancelPress();
+        window.clearTimeout(restTimer);
+        this.scheduleHoverClose();
+      });
+      // Resting the mouse on the button opens the members after a short wait, so a
+      // pointer sweeping across the palette opens none. A touch screen has no hover
+      // and keeps the long press.
+      button.addEventListener("pointerenter", (e) => {
+        if (e.pointerType === "touch") return;
+        this.cancelHoverClose();
+        restTimer = window.setTimeout(() => {
+          if (this.openFlyout?.slot !== slot) this.showFlyout(slot, true);
+        }, HOVER_OPEN_MS);
+      });
     }
 
     button.addEventListener("click", (e) => {
@@ -180,11 +209,8 @@ export class ToolPalette {
   }
 
   /** Open a slot's members beside it. One flyout at a time. */
-  private showFlyout(slot: Slot): void {
+  private showFlyout(slot: Slot, byHover = false): void {
     this.closeFlyout();
-    // The slot's own tooltip would sit over the first item, and the flyout names
-    // every member already, so the tip is held back until the flyout closes.
-    delete slot.button.dataset.tip;
     const pop = document.createElement("div");
     pop.className = "tool-flyout";
     pop.setAttribute("role", "menu");
@@ -233,8 +259,13 @@ export class ToolPalette {
     };
     document.addEventListener("pointerdown", onPress, true);
     window.addEventListener("keydown", onKey, true);
+    // A pointer resting on the flyout keeps a hover-opened one open; when it leaves,
+    // the flyout closes soon after, unless the pointer is back on its button.
+    pop.addEventListener("pointerenter", () => this.cancelHoverClose());
+    pop.addEventListener("pointerleave", () => this.scheduleHoverClose());
     this.openFlyout = {
       slot,
+      byHover,
       close: () => {
         pop.remove();
         document.removeEventListener("pointerdown", onPress, true);
@@ -244,13 +275,28 @@ export class ToolPalette {
   }
 
   private closeFlyout(): void {
+    this.cancelHoverClose();
     const open = this.openFlyout;
     this.openFlyout = null;
     if (!open) return;
     open.close();
-    // Redraw the slot: this puts its tooltip back, and shows whichever member is
-    // current now, even if a shortcut changed it while the flyout was open.
+    // Redraw the slot, so it shows whichever member is current now, even if a
+    // shortcut changed it while the flyout was open.
     this.showSlot(open.slot);
+  }
+
+  /** The mouse has left a flyout's button or the flyout: close a hover-opened one soon. */
+  private scheduleHoverClose(): void {
+    this.cancelHoverClose();
+    if (!this.openFlyout?.byHover) return;
+    this.hoverCloseTimer = window.setTimeout(() => {
+      if (this.openFlyout?.byHover) this.closeFlyout();
+    }, HOVER_CLOSE_MS);
+  }
+
+  private cancelHoverClose(): void {
+    window.clearTimeout(this.hoverCloseTimer);
+    this.hoverCloseTimer = undefined;
   }
 }
 

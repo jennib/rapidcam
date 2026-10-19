@@ -8,11 +8,17 @@
  * later, with a short delay so it does not flicker as the pointer sweeps a
  * column of buttons. It appears to the right of the trigger (the palette sits
  * on the left), flips to the left near the right edge, and clamps vertically.
+ *
+ * A `[data-no-tip]` element is skipped: its owner has said a tooltip would only
+ * repeat what is already on screen (a flyout names its own members and keys).
  */
 
 import { toOverlaySpace } from "./overlayPlacement";
 
 const DELAY = 300;
+
+/** A tooltip trigger: marked with its text, and not opted out by its owner. */
+const TIP_SELECTOR = "[data-tip]:not([data-no-tip])";
 
 let tipEl: HTMLElement | null = null;
 let timer: number | null = null;
@@ -96,15 +102,15 @@ export function initTooltips(): void {
   getTip();
 
   document.addEventListener("mouseover", (e) => {
-    const t = (e.target as Element | null)?.closest?.("[data-tip]");
+    const t = (e.target as Element | null)?.closest?.(TIP_SELECTOR);
     if (t instanceof HTMLElement) schedule(t);
   });
   document.addEventListener("mouseout", (e) => {
-    const t = (e.target as Element | null)?.closest?.("[data-tip]");
+    const t = (e.target as Element | null)?.closest?.(TIP_SELECTOR);
     if (t instanceof HTMLElement && t === current) hide();
   });
   document.addEventListener("focusin", (e) => {
-    const t = (e.target as Element | null)?.closest?.("[data-tip]");
+    const t = (e.target as Element | null)?.closest?.(TIP_SELECTOR);
     if (t instanceof HTMLElement) schedule(t, true);
   });
   document.addEventListener("focusout", () => hide());

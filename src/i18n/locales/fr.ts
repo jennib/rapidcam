@@ -125,7 +125,8 @@ export const fr: TranslationDictionary = {
     "copyClipboard": "Copier le fichier dans le presse-papier",
     "copyShareLink": "Copier le lien de partage",
     "saveToHub": "Enregistrer sur rcamhub…",
-    "aiAssistant": "Assistant IA…",
+    "import": "Importer",
+    "export": "Exporter",
     "exportStl": "Exporter le maillage 3D (STL)…",
     "exportDxf": "Exporter en DXF",
     "exportSvg": "Exporter en SVG",
@@ -160,6 +161,7 @@ export const fr: TranslationDictionary = {
     "jsonSchema": "Schéma JSON .rcam"
   },
   "topbar": {
+    "aiAssistant": "Assistant IA",
     "rcamhubAria": "rcamhub — s'ouvre dans un nouvel onglet",
     "untitled": "Sans titre",
     "machine": "Machine",

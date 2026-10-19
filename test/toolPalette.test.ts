@@ -10,7 +10,7 @@
  * happy-dom has no layout engine, so this pins DOM order and nothing about
  * geometry; `e2e/tool-palette-order.e2e.ts` reads the real rendered strip.
  */
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { ToolManager, type Tool, type ToolContext } from "../src/tools/tool";
 import { ToolPalette } from "../src/ui/toolPalette";
 
@@ -146,16 +146,103 @@ describe("flyouts share one slot", () => {
     expect(document.querySelector(".tool-flyout")).toBeNull();
   });
 
-  it("the slot's tooltip is held back while its flyout is open, and returns on close", () => {
+  it("a flyout's button is marked as having no tooltip, and keeps its data-tip for the hooks", () => {
     build();
     const slot = slotFor("line")!;
     const mark = slot.querySelector<HTMLElement>(".flyout-mark")!;
+    expect(slot.dataset.noTip).toBe("");
     expect(slot.dataset.tip).toBe("Line (L)");
 
     mark.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    expect(slot.dataset.tip).toBeUndefined();
+    expect(slot.dataset.tip).toBe("Line (L)");
 
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    expect(slot.dataset.tip).toBe("Line (L)");
+    expect(slot.dataset.noTip).toBe("");
+  });
+
+  it("a standalone tool keeps its tooltip", () => {
+    build();
+    expect(slotFor("select")!.dataset.noTip).toBeUndefined();
+  });
+});
+
+describe("a flyout opens when the mouse rests on its button", () => {
+  let host: HTMLElement;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    document.body.innerHTML = "";
+    host = document.createElement("aside");
+    document.body.appendChild(host);
+    const manager = new ToolManager(
+      ctx,
+      [
+        stub("select", "Select"),
+        stub("line", "Line"),
+        stub("polyline", "Polyline"),
+        stub("pen", "Pen"),
+      ],
+      "select",
+    );
+    new ToolPalette(host, manager);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const slot = () => host.querySelector<HTMLElement>('button.tool-btn[data-tool="line"]')!;
+  const flyout = () => document.querySelector<HTMLElement>(".tool-flyout");
+  const offered = () =>
+    [...document.querySelectorAll<HTMLElement>(".tool-flyout .flyout-item")].map(
+      (b) => b.dataset.flyoutTool,
+    );
+  const enter = (el: Element) => el.dispatchEvent(new Event("pointerenter"));
+  const leave = (el: Element) => el.dispatchEvent(new Event("pointerleave"));
+
+  it("opens with every member after a short rest on the button", () => {
+    enter(slot());
+    expect(flyout()).toBeNull();
+    vi.advanceTimersByTime(200);
+    expect(offered()).toEqual(["line", "polyline", "pen"]);
+  });
+
+  it("opens none for a pointer that only passes over the button", () => {
+    enter(slot());
+    vi.advanceTimersByTime(50);
+    leave(slot());
+    vi.advanceTimersByTime(1000);
+    expect(flyout()).toBeNull();
+  });
+
+  it("stays open across the gap onto the flyout, and closes once the pointer is off both", () => {
+    enter(slot());
+    vi.advanceTimersByTime(200);
+    leave(slot());
+    vi.advanceTimersByTime(60); // still crossing the gap
+    expect(flyout()).not.toBeNull();
+
+    enter(flyout()!);
+    vi.advanceTimersByTime(1000);
+    expect(flyout()).not.toBeNull();
+
+    leave(flyout()!);
+    vi.advanceTimersByTime(200);
+    expect(flyout()).toBeNull();
+  });
+
+  it("a flyout opened by its corner mark stays open when the mouse leaves", () => {
+    slot()
+      .querySelector<HTMLElement>(".flyout-mark")!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    enter(slot());
+    vi.advanceTimersByTime(200);
+    leave(slot());
+    vi.advanceTimersByTime(1000);
+    expect(flyout()).not.toBeNull();
+  });
+
+  it("a touch has no hover, so touching the button does not open the flyout", () => {
+    const touch = new Event("pointerenter");
+    Object.defineProperty(touch, "pointerType", { value: "touch" });
+    slot().dispatchEvent(touch);
+    vi.advanceTimersByTime(1000);
+    expect(flyout()).toBeNull();
   });
 });

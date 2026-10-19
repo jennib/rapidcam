@@ -549,7 +549,6 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
       onSaveToHub: () => {},
       onOpenRecent: () => {},
       onOpenExample: () => {},
-      onAiAssistant: () => {},
       onImportSvg: () => {},
       onImportDxf: () => {},
       onImportImage: () => {},
