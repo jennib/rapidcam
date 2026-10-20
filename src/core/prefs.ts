@@ -142,6 +142,27 @@ export function isToolChangerAssumed(): boolean {
   }
 }
 
+/**
+ * Experimental: run the drawing check (src/cam/drawingCheck) on every mill export.
+ * Off by default, and per browser like the other machine preferences.
+ */
+const DRAWING_CHECK_KEY = StorageKeys.drawingCheck;
+export function getDrawingCheck(): boolean {
+  try {
+    return localStorage.getItem(DRAWING_CHECK_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setDrawingCheck(v: boolean): void {
+  try {
+    localStorage.setItem(DRAWING_CHECK_KEY, v ? "1" : "0");
+  } catch {
+    /* storage disabled: the preference simply does not persist */
+  }
+}
+
 export function setHasToolChanger(v: boolean): void {
   try {
     localStorage.setItem(TOOL_CHANGER_KEY, v ? "1" : "0");

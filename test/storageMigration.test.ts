@@ -52,6 +52,9 @@ function fakeLocalStorage(seed: Record<string, string> = {}): Storage {
 const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // Interface size (core/uiScale.ts). New surface, new key, no predecessor.
   "uiScale",
+  // Machine Settings > Experimental: check cuts against the drawing. New
+  // surface, new key, no predecessor; an absent key means off.
+  "drawingCheck",
   // Machine Settings: pause at manual tool changes (emit M0). New surface, new
   // key, no predecessor; an absent key means on.
   "pauseManualToolChange",

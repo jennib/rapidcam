@@ -19,6 +19,8 @@ import { lintLaserJob } from "../../cam/laser/laserLinter";
 import { getLaserPost } from "../../cam/laserposts";
 import { isBinaryLaserPost, type LaserPost } from "../../cam/laserposts/base";
 import { buildLintContext, lintGCode } from "../../cam/lint";
+import { checkProgram, summarize } from "../../cam/drawingCheck";
+import { type WhatIfResult, whatIfStock, whatIfThicknesses } from "../../cam/drawingCheckWhatIf";
 import { estimateGCodeTime, formatDuration, type TimeEstimate } from "../../cam/timeEstimate";
 import type { CAMOperation } from "../../cam/types";
 import { selectedOpsInOrder } from "../../cam/types";
@@ -33,6 +35,7 @@ import {
   isToolChangerAssumed,
   getRuidaHomingCorner,
   getRuidaMagicByte,
+  getDrawingCheck,
 } from "../../core/prefs";
 import { formatLength } from "../../core/units";
 import { t, tPlural } from "../../i18n";
@@ -46,7 +49,7 @@ import type { CADDocument } from "../../model/document";
 import { stockFootprint } from "../../model/document";
 import { TextEntity } from "../../model/entities";
 import { busyOff, busyOn, nextPaint } from "../busy";
-import { openExportPreview } from "../exportPreviewDialog";
+import { type DrawingCheckView, openExportPreview } from "../exportPreviewDialog";
 import { lintMessage } from "../lintMessages";
 import { choiceDialog, confirmDialog } from "../modal";
 import { type SendTarget, showSenderDialog } from "../senderDialog";
@@ -276,6 +279,8 @@ export class CamExportService {
     } else {
       gcode = await this.generateProgram(this.doc.operations);
     }
+    // The drawing check reads the program before the thumbnail is added to it.
+    const drawingCheck = this.drawingCheckFor(gcode, isRotary);
     gcode = await this.thumbnailed(gcode);
     // The export preview is the confirm-before-you-cut screen: a backplot, the
     // run-time estimate, the job summary, and the pre-flight findings in one place,
@@ -304,6 +309,7 @@ export class CamExportService {
       opCount: this.doc.operations.length,
       stockLabel,
       findings,
+      drawingCheck,
       estimateOpts: estimateOptsFromPrefs(this.doc),
       // Same canvas highlight the per-op path gives its findings (see preflight).
       highlight: (ids) => {
@@ -318,6 +324,31 @@ export class CamExportService {
     });
     this.download(gcode, name);
     maybeShowSharePrompt();
+  }
+
+  /**
+   * Experimental (Machine Settings): run the drawing check on the program this
+   * export is about to write. Laser and rotary jobs are not checked yet, and a
+   * program too large to check in the browser is not checked either; both say so
+   * in the preview rather than passing silently.
+   */
+  private drawingCheckFor(gcode: string, isRotary: boolean): DrawingCheckView | undefined {
+    if (!getDrawingCheck()) return undefined;
+    if (this.doc.isLaser || isRotary) return { notRunText: t("exportPreview.drawingCheckNotForJob") };
+    const maxChars = 4_000_000;
+    if (gcode.length > maxChars) return { notRunText: t("exportPreview.drawingCheckTooLarge") };
+    const summary = summarize(checkProgram(this.doc, gcode));
+    track("drawing_check", {
+      judged: summary.judged,
+      total: summary.total,
+      findings: summary.findings.length,
+      skipped: summary.skipped.length,
+    });
+    const whatIf = (): WhatIfResult[] =>
+      whatIfStock(this.doc, whatIfThicknesses(this.doc.stockThickness), (copy) =>
+        generateGCode(copy.operations, copy, this.gcodeOpts()),
+      );
+    return { summary, whatIf };
   }
 
   /** Export a chosen subset of toolpaths into a single file. */

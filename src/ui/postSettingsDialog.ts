@@ -14,6 +14,8 @@ import {
   getPostFor,
   getRotaryAxisWord,
   getRuidaHomingCorner,
+  getDrawingCheck,
+  setDrawingCheck,
   setArcTolerance,
   setBed,
   setClampCeiling,
@@ -283,6 +285,23 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     rotaryNote,
   );
 
+  // Experimental, and its own section so it is never read as a machine setting.
+  // It changes nothing about the program; it only adds a check at export.
+  const expHeading = document.createElement("h3");
+  expHeading.className = "post-settings-section-title";
+  expHeading.textContent = t("machineSettings.experimentalHeading");
+  const drawingCheckCheck = document.createElement("input");
+  drawingCheckCheck.type = "checkbox";
+  drawingCheckCheck.checked = getDrawingCheck();
+  const drawingCheckRow = checkRow(t("machineSettings.drawingCheck"), drawingCheckCheck);
+  drawingCheckRow.title = t("machineSettings.drawingCheckTip");
+  const drawingCheckNote = document.createElement("p");
+  drawingCheckNote.className = "post-settings-note";
+  drawingCheckNote.textContent = t("machineSettings.drawingCheckNote");
+  const experimentalSection = document.createElement("div");
+  experimentalSection.className = "post-settings-experimental";
+  experimentalSection.append(expHeading, drawingCheckRow, drawingCheckNote);
+
   const readRotary = (): RotarySettings => ({
     axisWord: rWordSelect.value as "A" | "B",
     diameter: Math.max(0.1, parseLength(diaInput.value, du) ?? rbase.diameter),
@@ -504,6 +523,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     setClampCeiling(ceilingMm > 0 ? ceilingMm : null);
     setMachineHasCoolant(coolantCheck.checked);
     setEmbedGcodeThumbnails(thumbCheck.checked);
+    setDrawingCheck(drawingCheckCheck.checked);
     setCustomGcode({ start: startArea.value, end: endArea.value });
     close();
     doc.emitChange();
@@ -529,6 +549,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     ...speedRows,
     ...clampRows,
     rotarySection,
+    experimentalSection,
     note,
     startArea.field,
     endArea.field,
