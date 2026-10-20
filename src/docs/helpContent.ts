@@ -468,11 +468,11 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Checking a cut against the drawing (experimental)",
-        body: "Turn this on in Machine Settings, under Experimental. After each mill export, RapidCAM reads the program back, simulates the cutter, and compares what it removes with the shapes you drew. The export preview lists what it finds under the pre-flight findings: material the drawing keeps that would be cut, material the drawing removes that would be left uncut, and a wrong tab count, depth or cutter. It assumes a perfect machine, with no deflection, backlash or runout, so a clean result is not a guarantee. Placement errors under about half a millimetre may not show.",
+        body: "Turn this on in Machine Settings, under Experimental. When you generate G-code for the whole job, RapidCAM reads the program back, simulates the cutter, and compares what it removes with the shapes you drew. The export preview lists what it finds under the pre-flight findings: material the drawing keeps that would be cut, material the drawing removes that would be left uncut, and a wrong tab count, depth or cutter. It assumes a perfect machine, with no deflection, backlash or runout, so a clean result is not a guarantee. Placement errors under about half a millimetre may not show.",
         tips: [
           "Click a finding to light its shapes on the canvas.",
           "What if the stock were thicker or thinner? checks copies at 20% thicker and 20% thinner. A depth typed as a number, rather than as a formula of the stock, is the usual reason a profile stops cutting through when the stock changes.",
-          "Not checked yet: laser, rotary, flip and inlay exports; V-bit, ball-nose and relief operations; and pockets cut from text.",
+          "Not checked yet: a single toolpath exported on its own, laser, rotary, flip and inlay jobs; V-bit, ball-nose and relief operations; and pockets cut from text.",
         ],
         callout: {
           type: "note",
