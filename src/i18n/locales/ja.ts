@@ -159,7 +159,8 @@ export const ja: TranslationDictionary = {
     "downloadDesktop": "デスクトップアプリをダウンロード",
     "fileFormat": "ファイル形式",
     "fileFormatGuide": ".rcam ファイル形式ガイド",
-    "jsonSchema": ".rcam JSON スキーマ"
+    "jsonSchema": ".rcam JSON スキーマ",
+    "disclaimer": "安全性と免責事項…"
   },
   "topbar": {
     "rcamhubAria": "rcamhub — 新しいタブで開きます",
@@ -238,7 +239,28 @@ export const ja: TranslationDictionary = {
     "twoSidedOff": "オフ",
     "twoSidedSetup": "設定…",
     "twoSidedEdit": "編集…",
-    "twoSidedTipOff": "素材の両面を、2 つのプログラムの間で裏返しながら加工します"
+    "twoSidedTipOff": "素材の両面を、2 つのプログラムの間で裏返しながら加工します",
+    "suggestToolpaths": "ツールパスを提案",
+    "suggestToolpathsTip": "まだ加工されていない形状に操作を提案します。確定するまで何も追加されません。",
+    "suggestNothing": "ここにあるすべての形状にはすでにツールパスがあるか、切削できる閉じた形状がありません。",
+    "suggestTitle": "提案されたツールパス",
+    "suggestIntro": "まだどのツールパスも加工していない形状への提案です。不要なものはチェックを外してください。",
+    "suggestNoneProposed": "この図面には提案できるツールパスがありませんでした。",
+    "suggestSkippedTitle": "提案しなかったもの",
+    "suggestGlossOutside": "部品を板から切り離します",
+    "suggestGlossInside": "部品に穴を開けて切り抜きます",
+    "suggestGlossDrill": "丸い穴をドリルで開けます",
+    "suggestAdd": "選択を追加",
+    "suggestCancel": "キャンセル",
+    "suggestAdded": "{n} 件をジョブに追加しました。",
+    "suggestSkipOpen": "閉じた形状ではないため切削できません。閉じるか、手で追加してください。",
+    "suggestSkipText": "文字は自動では切削しません。手で追加してください。",
+    "suggestSkipImage": "画像は自動では切削しません。",
+    "suggestSkipDeep": "一段より深くネストされています。手で追加してください。",
+    "suggestSkipTooSmall": "{d} mm のカッターには小さすぎます。手で追加してください。",
+    "suggestSkipParentCut": "すでにツールパスが切削している輪郭の内側にあります。切削順を自分で決められるよう、手で追加してください。",
+    "suggestSkipPartlyCut": "すでにツールパスが切削している輪郭と線を共有しています。",
+    "suggestGlossVCarve": "V 字ビットで文字を彫るため、文字は塗りつぶされた状態になります"
   },
   "commands": {
     "delete-menu": "選択を削除",
@@ -787,6 +809,23 @@ export const ja: TranslationDictionary = {
     "replayHeading": "画面の再生",
     "replayDetail": "画面上の図面のピクセルを記録し、再生で形状を見られるようにします。形状を非公開にするには、オフのままにしてください。",
     "readPolicy": "プライバシーポリシー全文を読む"
+  },
+  "disclaimer": {
+    "gateTitle": "始める前にお読みください",
+    "title": "安全性と免責事項",
+    "intro": "RapidCAM は図面を実際の機械用のツールパスと G コードに変換します。設定の誤り、クランプの締め忘れ、摩耗した工具は、工具を壊し、素材を台無しにし、火災を起こし、人にけがをさせるおそれがあります。RapidCAM を使う前に、この通知をお読みください。",
+    "checkHeading": "実行前に、すべてのプログラムを確認してください",
+    "checkBody": "RapidCAM は、お客様が伝えない限り、お使いの機械、クランプ、工具の長さ、素材を知りません。プレビューはモデルであり、保証ではありません。ツールパスと G コードを、実際の設定に照らして確認してください。まず素材の上の空中でプログラムを実行し、最初の切削を見守ってください。",
+    "safetyHeading": "機械の安全はお客様の責任です",
+    "safetyBody": "安全カバーを取り付けたままにし、目・耳・呼吸の保護具を着用し、手を可動部から離してください。機械を動かしたまま離れないでください。レーザーは火災を起こし、目に永久的な傷害を与えることがあります。お使いのレーザーの波長に対応した保護めがねを使い、煙は換気してください。",
+    "noWarrantyHeading": "保証なし",
+    "noWarrantyBody": "RapidCAM は「現状のまま」提供され、特定目的への適合性の保証を含め、明示または黙示を問わず、いかなる種類の保証もありません。医療機器、航空機、車両の安全部品、その他故障が人の安全を脅かしうる部品向けに設計・認証されたものではありません。",
+    "liabilityHeading": "責任の制限",
+    "liabilityBody": "法律で認められる最大限の範囲で、Tutti Studios は、RapidCAM の使用または RapidCAM が生成するプログラムの使用から生じた、機械、工具、素材、財産の損害を含むいかなる損失、損害、傷害についても責任を負いません。当社の責任の総額は、お客様が RapidCAM に支払った金額を上限とします。",
+    "exceptionsBody": "この通知の内容は、法律上制限できない責任（過失による死亡または人身傷害、詐欺、またはお住まいの地域でお客様が有する消費者の権利に関する責任など）を制限するものではありません。",
+    "agreeLabel": "この通知を読み、同意します",
+    "agreeButton": "同意して続ける",
+    "gateNote": "同意しない場合は、RapidCAM を閉じてください。この通知に同意しないと RapidCAM は使えません。"
   },
   "dialog": {
     "discardTitle": "現在の図面を破棄しますか？",
