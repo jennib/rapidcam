@@ -199,6 +199,21 @@ function drawingCheckWhy(why: ReasonKey): string {
 }
 
 /**
+ * The drawing check as plain lines, for a confirm dialog's message: the summary,
+ * each finding, and what could not be checked and why. Information (overshoot)
+ * is left out, as in the preview.
+ */
+export function drawingCheckMessageLines(s: DrawingCheckSummary): string[] {
+  const lines = [t("exportPreview.drawingCheckSummary", { judged: String(s.judged), total: String(s.total) })];
+  if (s.judged > 0 && s.findings.length === 0) lines.push(t("exportPreview.drawingCheckClean"));
+  for (const r of s.findings) lines.push(drawingCheckLine(r));
+  for (const k of s.skipped) {
+    lines.push(t("exportPreview.drawingCheckSkipped", { op: k.op, why: drawingCheckWhy(k.why) }));
+  }
+  return lines;
+}
+
+/**
  * One row of the drawing check block. A row that names shapes is a button that
  * lights them, the same as a linked pre-flight finding.
  */

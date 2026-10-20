@@ -19,7 +19,7 @@ import { lintLaserJob } from "../../cam/laser/laserLinter";
 import { getLaserPost } from "../../cam/laserposts";
 import { isBinaryLaserPost, type LaserPost } from "../../cam/laserposts/base";
 import { buildLintContext, lintGCode } from "../../cam/lint";
-import { checkProgram, summarize } from "../../cam/drawingCheck";
+import { checkProgram, type DrawingCheckSummary, summarize } from "../../cam/drawingCheck";
 import { type WhatIfResult, whatIfStock, whatIfThicknesses } from "../../cam/drawingCheckWhatIf";
 import { estimateGCodeTime, formatDuration, type TimeEstimate } from "../../cam/timeEstimate";
 import type { CAMOperation } from "../../cam/types";
@@ -49,7 +49,7 @@ import type { CADDocument } from "../../model/document";
 import { stockFootprint } from "../../model/document";
 import { TextEntity } from "../../model/entities";
 import { busyOff, busyOn, nextPaint } from "../busy";
-import { type DrawingCheckView, openExportPreview } from "../exportPreviewDialog";
+import { type DrawingCheckView, drawingCheckMessageLines, openExportPreview } from "../exportPreviewDialog";
 import { lintMessage } from "../lintMessages";
 import { choiceDialog, confirmDialog } from "../modal";
 import { type SendTarget, showSenderDialog } from "../senderDialog";
@@ -113,6 +113,7 @@ export class CamExportService {
   public async preflight(
     gcode: string,
     ctxOpts?: { extraDepthBelowBottom?: number; est?: TimeEstimate },
+    drawingOps?: CAMOperation[],
   ): Promise<boolean> {
     const findings = lintGCode(gcode, buildLintContext(this.doc, {
         ...ctxOpts,
@@ -120,31 +121,36 @@ export class CamExportService {
         clampCeiling: getClampCeiling(),
         toolChangerAssumed: isToolChangerAssumed(),
       }));
-    if (findings.length === 0) return true;
+    // The experimental drawing check, when it is on and the caller says which
+    // operations this program holds. It runs on the same program as the lint.
+    const drawing = drawingOps ? this.drawingCheckSummary(gcode, drawingOps) : null;
+    if (findings.length === 0 && (drawing?.findings.length ?? 0) === 0) return true;
     const errors = findings.filter((f) => f.severity === "error").length;
     const warnings = findings.length - errors;
-    track("gcode_lint", { errors, warnings });
+    if (findings.length > 0) track("gcode_lint", { errors, warnings });
     // Surface the job's estimated run time alongside the findings — the same
     // estimator the export preview and G-code header use — so a flagged job also
     // tells the operator what it will cost to run.
     // Reuse the caller's estimate when it already parsed this exact program —
     // measured ~54ms per MB, and a relief posts tens of them.
     const est = ctxOpts?.est ?? estimateGCodeTime(gcode, estimateOptsFromPrefs(this.doc));
-    const message = [
+    const lines: string[] = [
       t("preflight.estRunTime", {
         total: formatDuration(est.seconds),
         cut: formatDuration(est.cutSeconds),
         rapid: formatDuration(est.rapidSeconds),
       }),
       "",
-      tPlural("preflight.issuesFound", findings.length),
-      "",
-      ...findings.flatMap((f) => [
-        `${f.severity === "error" ? t("preflight.error") : t("preflight.warning")} · ${lintMessage(f)}`,
-        "",
-      ]),
-      t("preflight.exportAnywayQuestion"),
-    ].join("\n");
+    ];
+    if (findings.length > 0) {
+      lines.push(tPlural("preflight.issuesFound", findings.length), "");
+      for (const f of findings) {
+        lines.push(`${f.severity === "error" ? t("preflight.error") : t("preflight.warning")} · ${lintMessage(f)}`, "");
+      }
+    }
+    if (drawing) lines.push(t("exportPreview.drawingCheckCap"), ...drawingCheckMessageLines(drawing), "");
+    lines.push(t("preflight.exportAnywayQuestion"));
+    const message = lines.join("\n");
     // Findings that name geometry (machinability) highlight it on the canvas
     // while the dialog is up.
     const highlightIds = findings.flatMap((f) => f.entityIds ?? []);
@@ -167,6 +173,24 @@ export class CamExportService {
         this.doc.emitViewChange();
       }
     }
+  }
+
+  /**
+   * The experimental drawing check (Machine Settings) on one program, for the
+   * pre-flight dialog. Null when it is off, or the job is not one it checks.
+   */
+  private drawingCheckSummary(gcode: string, ops: CAMOperation[]): DrawingCheckSummary | null {
+    if (!getDrawingCheck() || this.doc.isLaser || this.doc.isRotary) return null;
+    if (gcode.length > 4_000_000) return null;
+    const summary = summarize(checkProgram(this.doc, gcode, ops));
+    track("drawing_check", {
+      judged: summary.judged,
+      total: summary.total,
+      findings: summary.findings.length,
+      skipped: summary.skipped.length,
+      source: "subset",
+    });
+    return summary;
   }
 
   private getLaserPost(): LaserPost {
@@ -384,7 +408,7 @@ export class CamExportService {
       return;
     }
     const gcode = await this.generateProgram(ops);
-    if (!(await this.preflight(gcode))) return;
+    if (!(await this.preflight(gcode, undefined, ops))) return;
     track("gcode_generated", { operation_count: ops.length, subset: true });
     const file = this.download(await this.thumbnailed(gcode), this.exportName(baseName));
     const what = opts.what ?? tPlural("export.nToolpaths", ops.length);
@@ -407,7 +431,7 @@ export class CamExportService {
     const code = await this.generateProgram([op]);
     const est = estimateGCodeTime(code, estimateOptsFromPrefs(this.doc));
     this.ctx.onOpGenerated?.(op.id, est.seconds);
-    if (!(await this.preflight(code, { est }))) return;
+    if (!(await this.preflight(code, { est }, [op]))) return;
     // Prefix with the toolpath's 1-based list position so two same-named ops
     // (e.g. several "Pocket"s) get distinct, order-matching filenames.
     const file = this.download(

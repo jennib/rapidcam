@@ -830,19 +830,19 @@ function skip(op: CAMOperation, reason: string, status: "skipped" | "absent" = "
  * Check every operation in the document against the program text. The caller
  * gets one report per op, in document order.
  */
-export function checkProgram(doc: CADDocument, program: string): OpReport[] {
+export function checkProgram(doc: CADDocument, program: string, ops: CAMOperation[] = doc.operations): OpReport[] {
   const { ox, oy } = resolveOrigin(doc);
   const blocks = splitBlocks(parseProgram(program));
   // The program writes its ASCII form: `°` becomes `deg` (toAsciiGcode).
   const key = (s: string): string => s.replace(/°/g, "deg");
-  const opNames = doc.operations.map((o) => key(o.name));
+  const opNames = ops.map((o) => key(o.name));
 
   // The kept area is the same for every operation in this check: build it once, here.
   const removedIds = new Set<string>();
   for (const o of doc.operations) for (const id of removalIds(o, doc)) removedIds.add(id);
   const keptPolys = doc.operations.some((o) => o.type === "profile") ? keptArea(doc, removedIds) : [];
 
-  return doc.operations.map((op): OpReport => {
+  return ops.map((op): OpReport => {
     const same = blocks.filter((b) => b.header.name !== null && key(b.header.name) === key(op.name));
     if (opNames.filter((n) => n === key(op.name)).length > 1) return skip(op, "op name is not unique");
     if (same.length === 0) return skip(op, "no header for this op in the program", "absent");
