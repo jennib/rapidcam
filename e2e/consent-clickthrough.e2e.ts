@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { acceptDisclaimer } from "./appFixture";
 
 /**
  * The analytics banner is a top-layer popover, so it paints above every dialog that is not itself
@@ -16,6 +17,8 @@ test("the analytics banner never sits on a dialog's buttons, and is answerable o
 }) => {
   // The laptop size where it went wrong, and the one most people have.
   await page.setViewportSize({ width: 1366, height: 768 });
+  // The safety notice is a different first-run screen; this spec is about the banner.
+  await acceptDisclaimer(page);
   await page.goto("/");
 
   await expect

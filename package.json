@@ -1,6 +1,6 @@
 {
   "name": "rapidcam",
-  "version": "2.6.0",
+  "version": "2.7.1",
   "description": "RapidCAM — parametric CAD/CAM for desktop CNC: sketch, constrain, generate toolpaths and G-code.",
   "homepage": "https://rapidcam.app",
   "license": "UNLICENSED",
@@ -42,8 +42,8 @@
     "//logo:png": "Regenerates public/rapidcam-logo.png from public/rapidcam-logo.svg (brand green, 2x, bundled Roboto). NOT part of `build` — a committed binary. Re-run whenever the SVG changes; test/logoPng.test.ts checks the pair.",
     "logo:png": "tsx scripts/build-logo-png.ts",
     "examples": "tsx scripts/build-examples.ts",
-    "//desktop": "The Electron desktop app. `desktop:build` compiles the shell (electron/ -> dist-electron/); `desktop` builds the web app and runs it in the shell; `desktop:dist` packages installers for THIS OS into release/; `desktop:dist:mac-legacy` is the macOS 12 Monterey build. See electron/README.md.",
-    "desktop:build": "tsc -p electron/tsconfig.json",
+    "//desktop": "The Electron desktop app. `desktop:build` empties dist-electron/ and compiles the shell into it (electron/ -> dist-electron/);`desktop` builds the web app and runs it in the shell; `desktop:dist` packages installers for THIS OS into release/; `desktop:dist:mac-legacy` is the macOS 12 Monterey build. See electron/README.md.",
+    "desktop:build": "node scripts/clear-dist-electron.mjs && tsc -p electron/tsconfig.json",
     "desktop": "npm run build && npm run desktop:build && electron .",
     "//desktop:dev": "Like `desktop`, but a dev-flagged build so `window.__app` survives into dist/ — required for electron/mcpLive.ts (the experimental live MCP server) to have anything to drive. `--mode development` alone is NOT enough: vite's `build` command hardcodes import.meta.env.DEV/PROD from NODE_ENV regardless of --mode, so cross-env sets that too (needed on Windows, where `NODE_ENV=development cmd` isn't valid shell syntax). Not for shipping: an unminified, dev-flagged build.",
     "desktop:dev": "cross-env NODE_ENV=development vite build --mode development && npm run desktop:build && electron .",

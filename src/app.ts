@@ -126,6 +126,7 @@ import { toast } from "./ui/toast";
 import { ToolPalette } from "./ui/toolPalette";
 import { TopBar } from "./ui/topBar";
 import { VariablesBar } from "./ui/variablesBar";
+import { showDisclaimerGate } from "./ui/disclaimerDialog";
 import { showWelcomeScreen } from "./ui/welcomeScreen";
 import type {
   DiagnosticMarker,
@@ -656,6 +657,10 @@ export class App {
   }
 
   private async openInitialContent(): Promise<void> {
+    // The safety notice comes before anything else: on the first launch, and again
+    // whenever its text changes. Nothing behind it is reachable until it is agreed to.
+    // Once agreed, this returns at once.
+    await showDisclaimerGate();
     const shared = await consumeSharedDesign();
     if (shared) {
       track("design_link_opened");

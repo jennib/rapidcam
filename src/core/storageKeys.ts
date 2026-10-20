@@ -164,4 +164,10 @@ export const StorageKeys = {
    * Defaults to "auto" (detected from browser / OS system locale).
    */
   locale: "rcam:locale",
+  /**
+   * The safety notice and disclaimer version this profile has agreed to. Holds the
+   * notice's VERSION string, not a flag, so a changed notice is shown again — see
+   * core/disclaimer.ts.
+   */
+  disclaimerAccepted: "rcam:disclaimer-accepted",
 } as const;

@@ -1,5 +1,6 @@
 import { desktopDownloadUrl, shouldOfferDesktopApp } from "../io/desktopDownload";
 import { showAboutDialog } from "./aboutDialog";
+import { showDisclaimerDialog } from "./disclaimerDialog";
 import { showFeedbackDialog } from "./feedbackDialog";
 import { showHelpDialog } from "./helpDialog";
 import { showPrivacyDialog } from "./privacyDialog";
@@ -82,6 +83,10 @@ export class HelpMenu {
     this.item(t("menu.privacy"), () => {
       this.close();
       showPrivacyDialog();
+    });
+    this.item(t("menu.disclaimer"), () => {
+      this.close();
+      showDisclaimerDialog();
     });
     this.item(t("menu.about"), () => {
       this.close();

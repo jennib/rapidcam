@@ -104,6 +104,7 @@
    `.tp-backdrop` covers every modal dialog in the app. */
 .tp-backdrop,
 .welcome-backdrop,
+.disclaimer-backdrop,
 .fmenu-dropdown,
 .ui-tooltip,
 .app-busy,
@@ -3312,8 +3313,104 @@ button.cbtn.solve {
    commonest laptop screen) and a first-time user could not press the button they had just
    opened the dialog for. Hidden while any dialog is up, shown again when it closes. The
    selector list is modal.ts's BACKDROP_SELECTOR, held equal by test/consentBannerClear.test.ts. */
-body:has(.tp-backdrop, .welcome-backdrop) #analytics-consent-banner {
+body:has(.tp-backdrop, .welcome-backdrop, .disclaimer-backdrop) #analytics-consent-banner {
   visibility: hidden;
+}
+
+/* ---------- Safety notice & disclaimer (ui/disclaimerDialog.ts) ----------
+   The first-launch gate and Help → Safety & Disclaimer share this shell. Above the
+   welcome screen (2000), so the gate is never painted under it. */
+.disclaimer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: rgba(15, 17, 23, 0.85);
+  backdrop-filter: blur(12px);
+  animation: welcomeFadeIn 0.25s ease-out;
+}
+
+.disclaimer-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 560px;
+  max-width: 100%;
+  /* The panel is capped and the notice scrolls inside it, so the Agree button stays
+     in view on a short laptop screen. */
+  max-height: calc(100vh - 48px);
+  padding: 24px 28px 20px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  text-align: left;
+}
+
+.disclaimer-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  padding-right: 28px;
+}
+
+.disclaimer-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.disclaimer-scroll .disclaimer-heading {
+  margin: 14px 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.disclaimer-scroll .disclaimer-text {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+
+.disclaimer-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.disclaimer-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.disclaimer-check-row input {
+  margin-top: 2px;
+}
+
+.disclaimer-agree {
+  align-self: flex-start;
+}
+
+.disclaimer-agree:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.disclaimer-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-dim);
 }
 
 /* ---------- Welcome Screen ---------- */

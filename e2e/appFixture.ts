@@ -25,6 +25,7 @@
  */
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { buildOpenUrl } from "../cli/open";
+import { DISCLAIMER_VERSION } from "../src/core/disclaimer";
 import { StorageKeys } from "../src/core/storageKeys";
 import { ORIGIN_ENTITY_ID } from "../src/model/document";
 
@@ -33,6 +34,19 @@ export { expect };
 /** Where the Playwright-managed Vite dev server listens (see playwright.config.ts). */
 export const APP_URL = "http://127.0.0.1:5173/";
 
+/**
+ * Agree to the current safety notice before the app boots, as a person who has used it
+ * before would have. Without this the first-launch gate (ui/disclaimerDialog.ts) covers
+ * every spec. Only a spec that tests the gate itself (e2e/disclaimer-gate.e2e.ts) should
+ * skip it.
+ */
+export async function acceptDisclaimer(page: Page): Promise<void> {
+  await page.addInitScript(
+    ({ key, version }) => localStorage.setItem(key, version),
+    { key: StorageKeys.disclaimerAccepted, version: DISCLAIMER_VERSION },
+  );
+}
+
 /** `test`, but the consent banner never renders. Use this for app-driving specs. */
 export const test = base.extend({
   page: async ({ page }, use) => {
@@ -40,6 +54,7 @@ export const test = base.extend({
       (key) => localStorage.setItem(key, "denied"),
       StorageKeys.analyticsConsent,
     );
+    await acceptDisclaimer(page);
     // Machine Settings answered, as a person who has set the app up would have. Unset,
     // the export screen adds a note that the program's tool change is only an
     // assumption (see e2e/tool-changer-note.e2e.ts, which removes this on purpose);

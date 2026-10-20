@@ -8,6 +8,7 @@ import { type GCodeOptions, generateGCode } from "../../cam/gcode";
 import { buildJobFromLayers, type LayerSkip } from "../../cam/laserJob";
 import { generateMaterialTest } from "../../cam/materialTest";
 import type { CAMOperation } from "../../cam/types";
+import { suggestDrawingOps } from "../../generators/drawingSuggest";
 import { t, tPlural } from "../../i18n";
 import type { CADDocument } from "../../model/document";
 import { uniqueId } from "../../model/ids";
@@ -16,6 +17,7 @@ import { openFlipDialog } from "../flipDialog";
 import { openMaterialTestDialog } from "../materialTestDialog";
 import { confirmDialog } from "../modal";
 import { openStitchDialog } from "../stitchDialog";
+import { openSuggestToolpathsDialog } from "../suggestToolpathsDialog";
 import { toast } from "../toast";
 
 export interface CamWorkflowContext {
@@ -74,6 +76,27 @@ function skipReason(s: LayerSkip): string {
   return s.code === "wrongKind"
     ? t(`layerJob.wrongKind_${s.kind ?? "cut"}`)
     : t(`layerJob.${s.code}`);
+}
+
+/**
+ * CAM ▸ Suggest Toolpaths: propose operations for the shapes that have none, show
+ * the shapes the rules could not place, and add only what the user keeps ticked.
+ * Mill only — the button is hidden on a laser, whose job comes from its layers.
+ */
+export function suggestToolpathsWorkflow(ctx: CamWorkflowContext): void {
+  const { doc, pushHistory, renderOps } = ctx;
+  const suggestions = suggestDrawingOps(doc);
+  if (suggestions.ops.length === 0 && suggestions.skipped.length === 0) {
+    toast(t("cam.suggestNothing"), 4200);
+    return;
+  }
+  openSuggestToolpathsDialog(doc, suggestions, (chosen) => {
+    pushHistory?.();
+    for (const op of chosen) doc.operations.push(op);
+    doc.emitChange();
+    renderOps();
+    toast(t("cam.suggestAdded", { n: String(chosen.length) }), 2600);
+  });
 }
 
 export function runMaterialTestWorkflow(ctx: CamWorkflowContext): void {

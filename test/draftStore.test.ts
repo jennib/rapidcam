@@ -187,3 +187,75 @@ describe("draftStore (IndexedDB happy path)", () => {
     });
   });
 });
+
+describe("draftStore (a closed IndexedDB connection)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubGlobal("localStorage", fakeLocalStorage());
+    vi.stubGlobal("indexedDB", new IDBFactory());
+  });
+
+  /**
+   * A closed connection can still be handed to a helper, and a transaction on it
+   * throws InvalidStateError. clearDraft() runs its delete in the background with
+   * nothing awaiting it, so that throw became an unhandled rejection on the start
+   * screen's example-open path (seen in the 2026-10-19 e2e batch). Every helper must
+   * settle here and never hang: put, get and keys reject for their callers to handle,
+   * and the best-effort delete resolves.
+   */
+  test("each idb helper settles on a closed database: put, get and keys reject, delete resolves", async () => {
+    const { openDb, idbPut, idbGet, idbDelete, idbKeys, STORE_DRAFTS } = await import(
+      "../src/io/idb"
+    );
+    const db = await openDb();
+    if (!db) throw new Error("fake-indexeddb did not open a database");
+    db.close();
+
+    await expect(idbPut(db, STORE_DRAFTS, "k", {})).rejects.toMatchObject({
+      name: "InvalidStateError",
+    });
+    await expect(idbGet(db, STORE_DRAFTS, "k")).rejects.toMatchObject({
+      name: "InvalidStateError",
+    });
+    await expect(idbKeys(db, STORE_DRAFTS)).rejects.toMatchObject({
+      name: "InvalidStateError",
+    });
+    // Best-effort by contract: a delete that cannot run is not worth surfacing.
+    await expect(idbDelete(db, STORE_DRAFTS, "k")).resolves.toBeUndefined();
+  });
+
+  test("clearDraft on a closed connection leaves no unhandled rejection, and the next save still lands", async () => {
+    const { saveDraft, clearDraft, loadDraftData } = await import("../src/io/draftStore");
+    await saveDraft("widget", sampleFile(), null);
+
+    // The next open hands back a connection the browser has already ended.
+    const realOpen = indexedDB.open.bind(indexedDB);
+    const open = vi.spyOn(indexedDB, "open").mockImplementationOnce((name, version) => {
+      const req = realOpen(name, version);
+      req.addEventListener("success", () => req.result.close());
+      return req;
+    });
+    const unhandled: unknown[] = [];
+    const record = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", record);
+    try {
+      clearDraft();
+      // The background delete runs a few turns after the open succeeds, and nothing
+      // awaits it here: the same situation the app is in when it clears a draft.
+      for (let i = 0; i < 10; i++) await new Promise((done) => setTimeout(done, 0));
+      // Checked before restoring: mockRestore clears the call history.
+      expect(open).toHaveBeenCalledTimes(1);
+    } finally {
+      process.off("unhandledRejection", record);
+      open.mockRestore();
+    }
+    expect(unhandled).toEqual([]);
+
+    // The pointer is already gone, so no restore is offered, and the next save
+    // overwrites the one draft row that the failed delete left behind.
+    await saveDraft("widget2", { ...sampleFile(), name: "widget2" }, null);
+    expect((await loadDraftData())?.name).toBe("widget2");
+  });
+});
