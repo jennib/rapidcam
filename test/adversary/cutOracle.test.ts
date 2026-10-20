@@ -25,7 +25,7 @@ function op(name: string, o: Partial<CAMOperation>): CAMOperation {
     plungeRate: 300,
     spindleSpeed: 18000,
     safeZ: 5,
-    depth: -3,
+    depth: -10, // through the 10 mm stock: a profile that stops short is an attached finding
     stepdown: 1.5,
     stepover: 0.4,
     ...o,
@@ -228,7 +228,7 @@ describe("cut oracle: a T-bone relief is the drawing's intent, not an overshoot"
     const doc = new CADDocument({ width: 200, height: 120 });
     doc.stockThickness = 10;
     const pl = doc.add(new PolylineEntity(NOTCH, true));
-    doc.operations = [op("outline", { entityIds: [pl.id], diameter: 3, depth: -6, stepdown: 2, cornerStyle })];
+    doc.operations = [op("outline", { entityIds: [pl.id], diameter: 3, depth: -10, stepdown: 2.5, cornerStyle })];
     return doc;
   }
 

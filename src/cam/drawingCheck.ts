@@ -114,6 +114,13 @@ export interface OpReport {
   programDepth?: number;
   /** The op's own depth (mm). */
   designDepth: number;
+  /**
+   * Profile only: how far the cut stops above the bottom of the stock, in mm. Above
+   * zero, the part stays attached: nothing frees it.
+   */
+  stopsShort?: number;
+  /** The stock thickness the check used, in mm. */
+  stockMm?: number;
   /** The op's shapes, so a report row can light them on the canvas. */
   entityIds: string[];
   tabs?: TabCheck;
@@ -130,7 +137,8 @@ export function isFinding(r: OpReport): boolean {
     r.missing >= MIN_CELLS ||
     toolMismatch(r) ||
     depthMismatch(r) ||
-    tabMismatch(r)
+    tabMismatch(r) ||
+    (r.stopsShort ?? 0) > 0.01
   );
 }
 
@@ -950,6 +958,8 @@ export function checkProgram(doc: CADDocument, program: string, ops: CAMOperatio
       designDepth: op.depth,
       entityIds: op.entityIds,
       tabs,
+      stopsShort: op.type === "profile" && op.depth + doc.stockThickness > 0.01 ? op.depth + doc.stockThickness : undefined,
+      stockMm: doc.stockThickness,
       outsideAt: outside ? boxOf(outsideMask, g, ox, oy) : undefined,
       overshootAt: overshoot ? boxOf(overshootMask, g, ox, oy) : undefined,
       missingAt: missing ? boxOf(missingMask, g, ox, oy) : undefined,
@@ -960,8 +970,8 @@ export function checkProgram(doc: CADDocument, program: string, ops: CAMOperatio
 // ------------------------------------------------------------------- summary
 
 /** One line the export preview shows for an operation. */
-/** `through`: a profile whose frozen depth stopped going through when the stock changed (what-if only). */
-export type CheckKind = "outside" | "missing" | "tabs" | "depth" | "tool" | "absent" | "through";
+/** `attached`: a profile whose cut stops short of the stock bottom, so the part stays attached. */
+export type CheckKind = "outside" | "missing" | "tabs" | "depth" | "tool" | "absent" | "attached";
 
 export interface CheckRow {
   op: string;
@@ -1045,6 +1055,15 @@ export function summarize(reports: OpReport[]): DrawingCheckSummary {
         kind: "tool",
         programValue: r.programTool,
         designValue: r.designTool,
+        entityIds: r.entityIds,
+      });
+    }
+    if ((r.stopsShort ?? 0) > 0.01) {
+      findings.push({
+        op: r.name,
+        kind: "attached",
+        programValue: r.stopsShort,
+        designValue: r.stockMm,
         entityIds: r.entityIds,
       });
     }

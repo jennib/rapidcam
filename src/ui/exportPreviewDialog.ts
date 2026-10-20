@@ -189,8 +189,8 @@ function drawingCheckLine(r: CheckRow): string {
       return t("exportPreview.drawingCheckTool", { op, program: mm(r.programValue), design: mm(r.designValue) });
     case "absent":
       return t("exportPreview.drawingCheckAbsent", { op });
-    case "through":
-      return t("exportPreview.drawingCheckThrough", { op, program: mm(r.programValue), design: mm(r.designValue) });
+    case "attached":
+      return t("exportPreview.drawingCheckAttached", { op, short: mm(r.programValue), stock: mm(r.designValue) });
   }
 }
 

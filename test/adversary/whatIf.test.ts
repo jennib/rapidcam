@@ -71,7 +71,7 @@ describe("what-if: the stock is changed on a copy", () => {
     const finds = thick.summary.findings.map((r) => r.kind);
     // The profile went through the 10 mm it was drawn on; at 12 mm the frozen
     // -10 mm depth leaves the part attached.
-    expect(finds).toContain("through");
+    expect(finds).toContain("attached");
   });
 
   it("a tabbed profile with a frozen depth is caught the same way", () => {
@@ -82,7 +82,7 @@ describe("what-if: the stock is changed on a copy", () => {
       op("tabbed", { entityIds: [r.id], depth: -10, stepdown: 2.5, tabs: { enabled: true, count: 4, width: 10, height: 2 } }),
     ];
     const [thick] = whatIfStock(doc, [12], gen);
-    expect(thick.summary.findings.map((f) => f.kind)).toContain("through");
+    expect(thick.summary.findings.map((f) => f.kind)).toContain("attached");
   });
 
   it("the default thicknesses are 20% thicker and 20% thinner, to a tenth of a mm", () => {

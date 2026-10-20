@@ -472,6 +472,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         tips: [
           "Click a finding to light its shapes on the canvas.",
           "What if the stock were thicker or thinner? checks copies at 20% thicker and 20% thinner. A depth typed as a number, rather than as a formula of the stock, is the usual reason a profile stops cutting through when the stock changes.",
+          "A profile whose cut stops short of the bottom of the stock is flagged as attached: the part stays held, however good the rest of the cut is.",
           "Not checked yet: a single toolpath exported on its own, laser, rotary, flip and inlay jobs; V-bit, ball-nose and relief operations; and pockets cut from text.",
         ],
         callout: {

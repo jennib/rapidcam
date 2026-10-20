@@ -892,7 +892,7 @@ export const de: TranslationDictionary = {
     "drawingCheckWhatIfNote": "Es werden nur Kopien geprüft. Ihre Zeichnung ändert sich nicht.",
     "drawingCheckWhatIfHead": "Wenn das Material {thickness} mm stark wäre:",
     "drawingCheckWhatIfClean": "Die Prüfung findet nichts Neues.",
-    "drawingCheckThrough": "{op}: die Tiefe bleibt bei {program} mm, das {design}-mm-Material wird nicht mehr durchtrennt",
+    "drawingCheckAttached": "{op}: endet {short} mm über dem Boden des {stock}-mm-Materials, das Teil bleibt also angebunden",
     "drawingCheckNotForJob": "Die Prüfung gegen die Zeichnung deckt Laser- und Drehaufträge noch nicht ab.",
     "drawingCheckTooLarge": "Die Prüfung wurde nicht durchgeführt: Dieses Programm ist zu groß, um es im Browser zu prüfen.",
     "drawingCheckCap": "Prüfung gegen die Zeichnung (experimentell)",

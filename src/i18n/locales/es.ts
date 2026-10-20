@@ -894,7 +894,7 @@ export const es: TranslationDictionary = {
     "drawingCheckWhatIfNote": "Solo se verifican copias. Su dibujo no cambia.",
     "drawingCheckWhatIfHead": "Si el material tuviera {thickness} mm:",
     "drawingCheckWhatIfClean": "La comprobación no encuentra nada nuevo.",
-    "drawingCheckThrough": "{op}: la profundidad se queda en {program} mm, ya no atraviesa los {design} mm de material",
+    "drawingCheckAttached": "{op}: se para a {short} mm por encima del fondo del material de {stock} mm, así que la pieza sigue sujeta",
     "drawingCheckNotForJob": "La comprobación con el dibujo todavía no cubre los trabajos láser ni rotativos.",
     "drawingCheckTooLarge": "La comprobación no se realizó: este programa es demasiado grande para verificarlo en el navegador.",
     "drawingCheckCap": "Comprobación con el dibujo (experimental)",

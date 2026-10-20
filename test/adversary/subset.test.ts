@@ -24,7 +24,7 @@ function profile(name: string, entityId: string): CAMOperation {
     plungeRate: 300,
     spindleSpeed: 18000,
     safeZ: 5,
-    depth: -3,
+    depth: -10,
     stepdown: 1.5,
     stepover: 0.4,
   };

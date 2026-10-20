@@ -7,12 +7,16 @@
  * is made the way the app makes one (save, then load), the stock is changed, the
  * operation expressions are re-resolved the way the solver does it, and the
  * copy's program is checked. The document the user has open is never touched.
+ *
+ * A profile that stops short of the stock bottom is an `attached` finding in the
+ * check itself, so the what-if needs no rule of its own: a frozen depth that stops
+ * going through a thicker stock shows up there.
  */
 import { generateGCode } from "./gcode";
 import { CADDocument, builtinContext } from "../model/document";
 import { evaluateAll } from "../model/variables";
 import { applyFile, serializeDoc } from "../io/fileio";
-import { type CheckRow, type DrawingCheckSummary, checkProgram, summarize } from "./drawingCheck";
+import { type DrawingCheckSummary, checkProgram, summarize } from "./drawingCheck";
 
 export interface WhatIfResult {
   /** The stock thickness the copy was checked at, in mm. */
@@ -39,35 +43,6 @@ export function whatIfThicknesses(current: number): number[] {
   return [round(current * 1.2), round(current * 0.8)].filter((v) => v > 0 && v !== current);
 }
 
-/**
- * A profile that goes through the stock it was drawn on, but whose depth is a
- * frozen number, stops going through a thicker stock: the part stays attached.
- * The check cannot see that, because the drawing says the same depth. Only the
- * what-if can, by comparing the two. Tabbed profiles count the same: their tabs
- * are measured from the stock bottom, so a floor short of it is still a web. A
- * depth written as a formula of the stock follows the stock and is left alone.
- */
-function frozenThroughRows(base: CADDocument, copy: CADDocument, thickness: number): CheckRow[] {
-  const rows: CheckRow[] = [];
-  for (const o of copy.operations) {
-    const b = base.operations.find((x) => x.id === o.id);
-    if (!b || o.type !== "profile") continue;
-    if (o.paramExprs?.depth) continue;
-    const throughAtBase = b.depth <= -base.stockThickness + 0.01;
-    const throughAtCopy = o.depth <= -thickness + 0.01;
-    if (throughAtBase && !throughAtCopy) {
-      rows.push({
-        op: o.name,
-        kind: "through",
-        programValue: o.depth,
-        designValue: thickness,
-        entityIds: o.entityIds,
-      });
-    }
-  }
-  return rows;
-}
-
 /** Check the document at each thickness, using `generate` to make each copy's program. */
 export function whatIfStock(
   doc: CADDocument,
@@ -76,9 +51,7 @@ export function whatIfStock(
 ): WhatIfResult[] {
   return thicknesses.map((thickness) => {
     const copy = documentWithStock(doc, thickness);
-    const summary = summarize(checkProgram(copy, generate(copy)));
-    summary.findings.push(...frozenThroughRows(doc, copy, thickness));
-    return { thickness, summary };
+    return { thickness, summary: summarize(checkProgram(copy, generate(copy))) };
   });
 }
 

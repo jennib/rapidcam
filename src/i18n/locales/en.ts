@@ -880,7 +880,7 @@ export const en = {
     "drawingCheckWhatIfNote": "Only copies are checked. Your drawing does not change.",
     "drawingCheckWhatIfHead": "If the stock were {thickness} mm:",
     "drawingCheckWhatIfClean": "The check finds nothing new.",
-    "drawingCheckThrough": "{op}: depth stays at {program} mm, so it no longer cuts through the {design} mm stock",
+    "drawingCheckAttached": "{op}: stops {short} mm above the bottom of the {stock} mm stock, so the part stays attached",
     "drawingCheckNotForJob": "The drawing check does not cover laser or rotary jobs yet.",
     "drawingCheckTooLarge": "The drawing check did not run: this program is too large to check in the browser.",
     "drawingCheckCap": "Check against the drawing (experimental)",

@@ -870,7 +870,7 @@ export const zh: TranslationDictionary = {
     "drawingCheckWhatIfNote": "只检查副本，您的图纸不会改变。",
     "drawingCheckWhatIfHead": "如果材料厚 {thickness} mm：",
     "drawingCheckWhatIfClean": "检查没有发现新问题。",
-    "drawingCheckThrough": "{op}：深度保持在 {program} mm，已无法切穿 {design} mm 的材料",
+    "drawingCheckAttached": "{op}：在 {stock} mm 材料底面以上 {short} mm 处停止，因此工件仍然连接着",
     "drawingCheckNotForJob": "图纸检查暂不支持激光和旋转作业。",
     "drawingCheckTooLarge": "未进行图纸检查：该程序过大，无法在浏览器中检查。",
     "drawingCheckCap": "对照图纸检查（实验性）",
