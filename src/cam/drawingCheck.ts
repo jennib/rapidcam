@@ -507,24 +507,29 @@ function fillMask(polys: Polys, g: Grid): Uint8Array {
 function simulate(moves: MoveItem[], g: Grid, toolR: number): Float32Array {
   const low = new Float32Array(g.w * g.h).fill(Infinity);
   const rc = toolR / CELL;
+  // The disc as rows: for each row offset, the half-width of the disc in cells. A
+  // cell is in the disc when di² + dj² ≤ rc² + 0.25, so the same cells as the old
+  // per-offset list, visited as contiguous runs, which is what makes this quick.
+  const rows: { dj: number; half: number }[] = [];
   const reach = Math.ceil(rc);
-  const offs: [number, number][] = [];
   for (let dj = -reach; dj <= reach; dj++) {
-    for (let di = -reach; di <= reach; di++) {
-      if (di * di + dj * dj <= rc * rc + 0.25) offs.push([di, dj]);
-    }
+    const r2 = rc * rc + 0.25 - dj * dj;
+    if (r2 >= 0) rows.push({ dj, half: Math.floor(Math.sqrt(r2)) });
   }
   for (const m of moves) {
     samplePoints(m, CELL / 2, (x, y, z) => {
       if (z > -CUT_BELOW_TOP) return;
       const ci = Math.round((x - g.x0) / CELL - 0.5);
       const cj = Math.round((y - g.y0) / CELL - 0.5);
-      for (const [di, dj] of offs) {
-        const i = ci + di;
-        const j = cj + dj;
-        if (i < 0 || j < 0 || i >= g.w || j >= g.h) continue;
-        const k = j * g.w + i;
-        if (z < low[k]) low[k] = z;
+      for (const row of rows) {
+        const j = cj + row.dj;
+        if (j < 0 || j >= g.h) continue;
+        const i0 = Math.max(0, ci - row.half);
+        const i1 = Math.min(g.w - 1, ci + row.half);
+        const base = j * g.w;
+        for (let i = i0; i <= i1; i++) {
+          if (z < low[base + i]) low[base + i] = z;
+        }
       }
     });
   }
@@ -643,13 +648,15 @@ function removalIds(op: CAMOperation, doc: CADDocument): string[] {
 
 /** Everything the drawing keeps: every closed shape not removed by any operation. */
 function keptArea(doc: CADDocument, removed: Set<string>): Polys {
-  let kept: Polys = [];
+  const rings: Polys = [];
   for (const e of doc.entities) {
     if (removed.has(e.id)) continue;
     const pts = loopOf(e);
-    if (pts) kept = uni(kept, [ccw(pts)]);
+    if (pts) rings.push(ccw(pts));
   }
-  return kept;
+  // One union over every ring: clipper does that in a single pass, where adding
+  // rings one at a time repeats the work for each shape already added.
+  return rings.length === 0 ? [] : unionD(rings, FillRule.NonZero).map(toP);
 }
 
 function pocketIntent(op: CAMOperation, doc: CADDocument, toolR: number): IntentResult {
@@ -724,7 +731,7 @@ function regionIntent(op: CAMOperation, doc: CADDocument, toolR: number): Intent
  * spur an overshoot into kept material, and it is not.
  */
 function reliefZones(ring: P[], reflex: boolean, reach: number): Polys {
-  let zones: Polys = [];
+  const discs: Polys = [];
   const n = ring.length;
   for (let i = 0; i < n; i++) {
     const p = ring[(i - 1 + n) % n];
@@ -732,9 +739,9 @@ function reliefZones(ring: P[], reflex: boolean, reach: number): Polys {
     const q = ring[(i + 1) % n];
     // Counter-clockwise ring: a right turn (negative cross) is a reflex corner.
     const cross = (v.x - p.x) * (q.y - v.y) - (v.y - p.y) * (q.x - v.x);
-    if ((cross < 0) === reflex) zones = uni(zones, [discPoly(v.x, v.y, reach)]);
+    if ((cross < 0) === reflex) discs.push(discPoly(v.x, v.y, reach));
   }
-  return zones;
+  return discs.length === 0 ? [] : unionD(discs, FillRule.NonZero).map(toP);
 }
 
 function profileIntent(op: CAMOperation, doc: CADDocument, toolR: number): IntentResult {
@@ -830,6 +837,11 @@ export function checkProgram(doc: CADDocument, program: string): OpReport[] {
   const key = (s: string): string => s.replace(/°/g, "deg");
   const opNames = doc.operations.map((o) => key(o.name));
 
+  // The kept area is the same for every operation in this check: build it once, here.
+  const removedIds = new Set<string>();
+  for (const o of doc.operations) for (const id of removalIds(o, doc)) removedIds.add(id);
+  const keptPolys = doc.operations.some((o) => o.type === "profile") ? keptArea(doc, removedIds) : [];
+
   return doc.operations.map((op): OpReport => {
     const same = blocks.filter((b) => b.header.name !== null && key(b.header.name) === key(op.name));
     if (opNames.filter((n) => n === key(op.name)).length > 1) return skip(op, "op name is not unique");
@@ -879,10 +891,7 @@ export function checkProgram(doc: CADDocument, program: string): OpReport[] {
     const floor = op.depth;
     const mustMask = fillMask(must, g);
     const mayMask = fillMask(may, g);
-    const removed = new Set<string>();
-    for (const o of doc.operations) for (const id of removalIds(o, doc)) removed.add(id);
-    const keptMask =
-      op.type === "profile" ? fillMask(toProgram(keptArea(doc, removed), ox, oy), g) : null;
+    const keptMask = op.type === "profile" ? fillMask(toProgram(keptPolys, ox, oy), g) : null;
     const overshootMask = new Uint8Array(n);
     let overshoot = 0;
     // A through cut goes past the stock's bottom into the spoilboard, and the

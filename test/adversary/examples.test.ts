@@ -55,5 +55,5 @@ describe("cut oracle on the shipped examples", () => {
     // new example changes the operation count on purpose, so update it then.
     expect(operations, "operations in examples/").toBe(40);
     expect(judged, "operations the oracle judged").toBeGreaterThanOrEqual(20);
-  });
+  }, 120_000); // real work: every example is generated and simulated, in a shared run
 });
