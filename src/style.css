@@ -3634,6 +3634,22 @@ body:has(.tp-backdrop, .welcome-backdrop, .disclaimer-backdrop) #analytics-conse
   color: var(--text-dim);
   line-height: 1.5;
 }
+/* Machine Settings' Experimental section: set apart from the machine settings above. */
+.post-settings-experimental {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border, #2a2c33);
+}
+.post-settings-section-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
 .post-settings-field {
   display: flex;
   flex-direction: column;

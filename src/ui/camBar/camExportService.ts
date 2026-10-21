@@ -5,7 +5,7 @@
 
 import { track } from "../../analytics";
 import { formatExportName, timeStamp } from "../../cam/exportName";
-import { opFace } from "../../cam/flip";
+import { buildSideB, opFace, partitionOps } from "../../cam/flip";
 import { type GCodeOptions, generateGCode } from "../../cam/gcode";
 import { formatThumbnailBlocks, insertThumbnailBlock } from "../../cam/gcodeThumbnail";
 import {
@@ -19,6 +19,8 @@ import { lintLaserJob } from "../../cam/laser/laserLinter";
 import { getLaserPost } from "../../cam/laserposts";
 import { isBinaryLaserPost, type LaserPost } from "../../cam/laserposts/base";
 import { buildLintContext, lintGCode } from "../../cam/lint";
+import { checkProgram, type DrawingCheckSummary, summarize } from "../../cam/drawingCheck";
+import { type WhatIfResult, whatIfStock, whatIfThicknesses } from "../../cam/drawingCheckWhatIf";
 import { estimateGCodeTime, formatDuration, type TimeEstimate } from "../../cam/timeEstimate";
 import type { CAMOperation } from "../../cam/types";
 import { selectedOpsInOrder } from "../../cam/types";
@@ -33,6 +35,7 @@ import {
   isToolChangerAssumed,
   getRuidaHomingCorner,
   getRuidaMagicByte,
+  getDrawingCheck,
 } from "../../core/prefs";
 import { formatLength } from "../../core/units";
 import { t, tPlural } from "../../i18n";
@@ -46,7 +49,7 @@ import type { CADDocument } from "../../model/document";
 import { stockFootprint } from "../../model/document";
 import { TextEntity } from "../../model/entities";
 import { busyOff, busyOn, nextPaint } from "../busy";
-import { openExportPreview } from "../exportPreviewDialog";
+import { type DrawingCheckView, drawingCheckMessageLines, openExportPreview } from "../exportPreviewDialog";
 import { lintMessage } from "../lintMessages";
 import { choiceDialog, confirmDialog } from "../modal";
 import { type SendTarget, showSenderDialog } from "../senderDialog";
@@ -110,6 +113,7 @@ export class CamExportService {
   public async preflight(
     gcode: string,
     ctxOpts?: { extraDepthBelowBottom?: number; est?: TimeEstimate },
+    drawing?: { doc: CADDocument; ops: CAMOperation[] },
   ): Promise<boolean> {
     const findings = lintGCode(gcode, buildLintContext(this.doc, {
         ...ctxOpts,
@@ -117,31 +121,36 @@ export class CamExportService {
         clampCeiling: getClampCeiling(),
         toolChangerAssumed: isToolChangerAssumed(),
       }));
-    if (findings.length === 0) return true;
+    // The experimental drawing check, when it is on and the caller says which
+    // operations this program holds. It runs on the same program as the lint.
+    const drawingSummary = drawing ? this.drawingCheckSummary(gcode, drawing) : null;
+    if (findings.length === 0 && (drawingSummary?.findings.length ?? 0) === 0) return true;
     const errors = findings.filter((f) => f.severity === "error").length;
     const warnings = findings.length - errors;
-    track("gcode_lint", { errors, warnings });
+    if (findings.length > 0) track("gcode_lint", { errors, warnings });
     // Surface the job's estimated run time alongside the findings — the same
     // estimator the export preview and G-code header use — so a flagged job also
     // tells the operator what it will cost to run.
     // Reuse the caller's estimate when it already parsed this exact program —
     // measured ~54ms per MB, and a relief posts tens of them.
     const est = ctxOpts?.est ?? estimateGCodeTime(gcode, estimateOptsFromPrefs(this.doc));
-    const message = [
+    const lines: string[] = [
       t("preflight.estRunTime", {
         total: formatDuration(est.seconds),
         cut: formatDuration(est.cutSeconds),
         rapid: formatDuration(est.rapidSeconds),
       }),
       "",
-      tPlural("preflight.issuesFound", findings.length),
-      "",
-      ...findings.flatMap((f) => [
-        `${f.severity === "error" ? t("preflight.error") : t("preflight.warning")} · ${lintMessage(f)}`,
-        "",
-      ]),
-      t("preflight.exportAnywayQuestion"),
-    ].join("\n");
+    ];
+    if (findings.length > 0) {
+      lines.push(tPlural("preflight.issuesFound", findings.length), "");
+      for (const f of findings) {
+        lines.push(`${f.severity === "error" ? t("preflight.error") : t("preflight.warning")} · ${lintMessage(f)}`, "");
+      }
+    }
+    if (drawingSummary) lines.push(t("exportPreview.drawingCheckCap"), ...drawingCheckMessageLines(drawingSummary), "");
+    lines.push(t("preflight.exportAnywayQuestion"));
+    const message = lines.join("\n");
     // Findings that name geometry (machinability) highlight it on the canvas
     // while the dialog is up.
     const highlightIds = findings.flatMap((f) => f.entityIds ?? []);
@@ -164,6 +173,43 @@ export class CamExportService {
         this.doc.emitViewChange();
       }
     }
+  }
+
+  /** Side A of a flip job posts the top operations, as drawn. Null when the check is off. */
+  private flipSideAScope(): { doc: CADDocument; ops: CAMOperation[] } | undefined {
+    if (!getDrawingCheck()) return undefined;
+    return { doc: this.doc, ops: partitionOps(this.doc.operations).top };
+  }
+
+  /**
+   * Side B posts the bottom operations on a mirrored copy of the document, so it is
+   * checked against that copy. Null when the check is off or there is no bottom side.
+   */
+  private flipSideBScope(): { doc: CADDocument; ops: CAMOperation[] } | undefined {
+    if (!getDrawingCheck()) return undefined;
+    const side = buildSideB(this.doc);
+    return side ? { doc: side.doc, ops: side.ops } : undefined;
+  }
+
+  /**
+   * The experimental drawing check (Machine Settings) on one program, for the
+   * pre-flight dialog. Null when it is off, or the job is not one it checks.
+   */
+  private drawingCheckSummary(
+    gcode: string,
+    scope: { doc: CADDocument; ops: CAMOperation[] },
+  ): DrawingCheckSummary | null {
+    if (!getDrawingCheck() || this.doc.isLaser || this.doc.isRotary) return null;
+    if (gcode.length > 4_000_000) return null;
+    const summary = summarize(checkProgram(scope.doc, gcode, scope.ops));
+    track("drawing_check", {
+      judged: summary.judged,
+      total: summary.total,
+      findings: summary.findings.length,
+      skipped: summary.skipped.length,
+      source: "subset",
+    });
+    return summary;
   }
 
   private getLaserPost(): LaserPost {
@@ -276,6 +322,8 @@ export class CamExportService {
     } else {
       gcode = await this.generateProgram(this.doc.operations);
     }
+    // The drawing check reads the program before the thumbnail is added to it.
+    const drawingCheck = this.drawingCheckFor(gcode, isRotary);
     gcode = await this.thumbnailed(gcode);
     // The export preview is the confirm-before-you-cut screen: a backplot, the
     // run-time estimate, the job summary, and the pre-flight findings in one place,
@@ -304,6 +352,7 @@ export class CamExportService {
       opCount: this.doc.operations.length,
       stockLabel,
       findings,
+      drawingCheck,
       estimateOpts: estimateOptsFromPrefs(this.doc),
       // Same canvas highlight the per-op path gives its findings (see preflight).
       highlight: (ids) => {
@@ -318,6 +367,31 @@ export class CamExportService {
     });
     this.download(gcode, name);
     maybeShowSharePrompt();
+  }
+
+  /**
+   * Experimental (Machine Settings): run the drawing check on the program this
+   * export is about to write. Laser and rotary jobs are not checked yet, and a
+   * program too large to check in the browser is not checked either; both say so
+   * in the preview rather than passing silently.
+   */
+  private drawingCheckFor(gcode: string, isRotary: boolean): DrawingCheckView | undefined {
+    if (!getDrawingCheck()) return undefined;
+    if (this.doc.isLaser || isRotary) return { notRunText: t("exportPreview.drawingCheckNotForJob") };
+    const maxChars = 4_000_000;
+    if (gcode.length > maxChars) return { notRunText: t("exportPreview.drawingCheckTooLarge") };
+    const summary = summarize(checkProgram(this.doc, gcode));
+    track("drawing_check", {
+      judged: summary.judged,
+      total: summary.total,
+      findings: summary.findings.length,
+      skipped: summary.skipped.length,
+    });
+    const whatIf = (): WhatIfResult[] =>
+      whatIfStock(this.doc, whatIfThicknesses(this.doc.stockThickness), (copy) =>
+        generateGCode(copy.operations, copy, this.gcodeOpts()),
+      );
+    return { summary, whatIf };
   }
 
   /** Export a chosen subset of toolpaths into a single file. */
@@ -353,7 +427,7 @@ export class CamExportService {
       return;
     }
     const gcode = await this.generateProgram(ops);
-    if (!(await this.preflight(gcode))) return;
+    if (!(await this.preflight(gcode, undefined, { doc: this.doc, ops }))) return;
     track("gcode_generated", { operation_count: ops.length, subset: true });
     const file = this.download(await this.thumbnailed(gcode), this.exportName(baseName));
     const what = opts.what ?? tPlural("export.nToolpaths", ops.length);
@@ -376,7 +450,7 @@ export class CamExportService {
     const code = await this.generateProgram([op]);
     const est = estimateGCodeTime(code, estimateOptsFromPrefs(this.doc));
     this.ctx.onOpGenerated?.(op.id, est.seconds);
-    if (!(await this.preflight(code, { est }))) return;
+    if (!(await this.preflight(code, { est }, { doc: this.doc, ops: [op] }))) return;
     // Prefix with the toolpath's 1-based list position so two same-named ops
     // (e.g. several "Pocket"s) get distinct, order-matching filenames.
     const file = this.download(
@@ -429,10 +503,11 @@ export class CamExportService {
       !(await this.preflight(
         gcodeA,
         hasPins ? { extraDepthBelowBottom: flip.pinDepth } : undefined,
+        this.flipSideAScope(),
       ))
     )
       return;
-    if (!(await this.preflight(gcodeB))) return;
+    if (!(await this.preflight(gcodeB, undefined, this.flipSideBScope()))) return;
     track("gcode_generated", { operation_count: this.doc.operations.length, flip: true });
     const project = this.projectName();
     const stamp = timeStamp();
@@ -650,7 +725,13 @@ export class CamExportService {
     const b = await this.thumbnailed(sideB);
     // Side A may bore the registration pins past the stock bottom by design —
     // allow that depth rather than failing pre-flight on it.
-    if (!(await this.preflight(a, hasPins ? { extraDepthBelowBottom: flip.pinDepth } : undefined)))
+    if (
+      !(await this.preflight(
+        a,
+        hasPins ? { extraDepthBelowBottom: flip.pinDepth } : undefined,
+        this.flipSideAScope(),
+      ))
+    )
       return;
 
     const project = this.projectName();
@@ -695,7 +776,7 @@ export class CamExportService {
       toast(app === "GEditor" ? t("export.sideBNotOpened") : t("export.sideBNotSent", { app }));
       return;
     }
-    if (!(await this.preflight(b))) return;
+    if (!(await this.preflight(b, undefined, this.flipSideBScope()))) return;
     toast(app === "GEditor" ? t("export.openingSideB") : t("export.sendingSideB", { app }));
 
     const resB = await this.sendProgram(app, nameB, b);

@@ -467,6 +467,21 @@ export const HELP_TOPICS: HelpTopic[] = [
         },
       },
       {
+        heading: "Checking a cut against the drawing (experimental)",
+        body: "Turn this on in Machine Settings, under Experimental. When you export G-code (the whole job, one toolpath, a selection, or a flip job), RapidCAM reads the program back, simulates the cutter, and compares what it removes with the shapes you drew. The export preview, or the pre-flight dialog for a single toolpath, lists what it finds:  material the drawing keeps that would be cut, material the drawing removes that would be left uncut, and a wrong tab count, depth or cutter. It assumes a perfect machine, with no deflection, backlash or runout, so a clean result is not a guarantee. Placement errors under about half a millimetre may not show.",
+        tips: [
+          "Click a finding to light its shapes on the canvas.",
+          "What if the stock were thicker or thinner? checks copies at 20% thicker and 20% thinner. A depth typed as a number, rather than as a formula of the stock, is the usual reason a profile stops cutting through when the stock changes.",
+          "A profile whose cut stops short of the bottom of the stock is flagged as attached: the part stays held, however good the rest of the cut is.",
+          "Each side of a flip job is checked against its own drawing: the bottom side against its mirrored copy. Not checked yet: laser, rotary and inlay jobs; V-bit, ball-nose and relief operations; and pockets cut from text.",
+        ],
+        callout: {
+          type: "note",
+          title: "Information, not a finding",
+          text: "A profile's cut runs a little past its outline at sharp outside corners, about 0.4 times the tool radius. It only removes waste, so the check reports it as information.",
+        },
+      },
+      {
         heading: "Facing & Surfacing",
         body: "A facing toolpath skims a surface flat, and is the one operation that needs no geometry selected — it takes its extent from the job. Choose whether it skims the blank or the spoilboard, and it runs the cutter a full tool radius past every edge, which is what cleans up a blank that is slightly over size or out of square.",
         callout: {

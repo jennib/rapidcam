@@ -74,6 +74,7 @@ export const StorageKeys = {
    *  in .rcam v3 — it is a router capability, not a property of a drawing. */
   hasToolChanger: "rcam:machine:has-tool-changer",
   pauseManualToolChange: "rcam:machine:pause-manual-tool-change",
+  drawingCheck: "rcam:experimental:drawing-check",
   /** Which axis word this machine's 4th axis answers to ("A" | "B"). */
   rotaryAxisWord: "rcam:machine:rotary-axis-word",
   /** Chord tolerance (mm) for flattening arcs into a rotary wrap — a controller
