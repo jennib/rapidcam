@@ -888,6 +888,7 @@ export const de: TranslationDictionary = {
     "experimentalAgree": "Ich verstehe, fortfahren"
   },
   "exportPreview": {
+    "drawingCheckNotAProblem": "Kein Problem",
     "drawingCheckWhatIfButton": "Was, wenn das Material dicker oder dünner wäre?",
     "drawingCheckWhatIfNote": "Es werden nur Kopien geprüft. Ihre Zeichnung ändert sich nicht.",
     "drawingCheckWhatIfHead": "Wenn das Material {thickness} mm stark wäre:",

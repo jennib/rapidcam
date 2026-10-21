@@ -876,6 +876,7 @@ export const en = {
     "experimentalAgree": "I understand, proceed"
   },
   "exportPreview": {
+    "drawingCheckNotAProblem": "Not a problem",
     "drawingCheckWhatIfButton": "What if the stock were thicker or thinner?",
     "drawingCheckWhatIfNote": "Only copies are checked. Your drawing does not change.",
     "drawingCheckWhatIfHead": "If the stock were {thickness} mm:",

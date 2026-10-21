@@ -866,6 +866,7 @@ export const zh: TranslationDictionary = {
     "experimentalAgree": "我已知晓，继续"
   },
   "exportPreview": {
+    "drawingCheckNotAProblem": "不是问题",
     "drawingCheckWhatIfButton": "如果材料更厚或更薄？",
     "drawingCheckWhatIfNote": "只检查副本，您的图纸不会改变。",
     "drawingCheckWhatIfHead": "如果材料厚 {thickness} mm：",

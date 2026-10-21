@@ -12,7 +12,8 @@ import { registerModal } from "./modal";
 import { parseGcodePath, type ToolpathSegment, type ToolpathBounds } from "../cam/gcodePath";
 import { estimateGCodeTime, formatDuration, type TimeEstimateOptions } from "../cam/timeEstimate";
 import type { LintFinding } from "../cam/lint";
-import type { CheckRow, DrawingCheckSummary, ReasonKey } from "../cam/drawingCheck";
+import type { CheckKind, CheckRow, DrawingCheckSummary, ReasonKey } from "../cam/drawingCheck";
+import { track } from "../analytics";
 import type { WhatIfResult } from "../cam/drawingCheckWhatIf";
 import { setEstimateLabel } from "./camBar/opEstimateManager";
 import { t, tPlural } from "../i18n";
@@ -282,6 +283,28 @@ function whatIfBlock(
 }
 
 /**
+ * A finding the user judges not to be one. Hiding it is only a click: nothing is
+ * stored, and the kind of finding is counted (never which shape), when analytics
+ * consent allows, so the false alarms can be measured.
+ */
+function withDismiss(row: HTMLElement, kind: CheckKind): HTMLElement {
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "display:flex;align-items:flex-start;gap:8px;";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn";
+  btn.style.cssText = "flex:none;font-size:11px;padding:2px 6px;";
+  btn.textContent = t("exportPreview.drawingCheckNotAProblem");
+  btn.addEventListener("click", () => {
+    wrap.remove();
+    track("drawing_check_dismissed", { kind });
+  });
+  row.style.flex = "1";
+  wrap.append(row, btn);
+  return wrap;
+}
+
+/**
  * The experimental drawing check: what the cut does against the drawing, what
  * could not be checked and why, and the profile overshoot kept as information.
  */
@@ -318,7 +341,8 @@ function appendDrawingCheck(
       box.appendChild(clean);
     }
     for (const r of s.findings) {
-      box.appendChild(drawingCheckRow(drawingCheckLine(r), r.entityIds, "#ff6b6b", highlight));
+      const row = drawingCheckRow(drawingCheckLine(r), r.entityIds, "#ff6b6b", highlight);
+      box.appendChild(withDismiss(row, r.kind));
     }
     for (const o of s.overshoot) {
       box.appendChild(
