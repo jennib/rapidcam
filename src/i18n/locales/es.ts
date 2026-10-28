@@ -1462,6 +1462,10 @@ export const es: TranslationDictionary = {
       "label": "Línea de tufting (seguir una línea)",
       "blurb": "Tuftea una fila de hilo a lo largo de cada línea: un contorno, un trazo, un borde."
     },
+    "drag-knife": {
+      "label": "Cuchilla de arrastre (vinilo, cartulina, cuero)",
+      "blurb": "Corta lámina fina con una cuchilla de arrastre giratoria sujeta en el husillo, que permanece apagado. El portacuchillas se desplaza para que la punta de la hoja, que va detrás, siga tus líneas, y gira en las esquinas agudas para que salgan nítidas."
+    },
     "profile-outside": {
       "label": "Perfil (exterior)",
       "laserLabel": "Corte (exterior)",
@@ -1519,6 +1523,10 @@ export const es: TranslationDictionary = {
     "tuftFillDirection": "Hacia dónde van las filas, en el diseño tal como está dibujado. Cada fila se cose como tu máquina permite: en una máquina cuyo Y solo sube, las filas verticales siempre van de abajo arriba.",
     "tuftOutline": "Tuftea el contorno de cada forma antes de rellenarla, para que el borde quede nítido y las filas tengan una línea donde terminar.",
     "tuftPause": "Para antes de esta trayectoria para que cambies el hilo. Desmárcalo cuando esta trayectoria use el mismo hilo que la anterior.",
+    "dragKnifeOffset": "La distancia a la que la punta de la hoja va por detrás del centro del portacuchillas: el desfase que indica el fabricante de tu cuchilla. El portacuchillas se adelanta esa distancia a la punta, para que la punta siga tu línea y las esquinas salgan nítidas.",
+    "dragKnifeAngle": "Las esquinas al menos así de agudas reciben un giro: la cuchilla sube a la profundidad de giro y el portacuchillas rodea la esquina para que la hoja se oriente antes de cortar el lado siguiente. Las curvas y los cambios suaves se cortan sin detenerse.",
+    "dragKnifeDepth": "Hasta qué profundidad corta la hoja, medida desde la superficie del material. En vinilo, solo atravesar la película y no el soporte; en cartulina o cuero, el grosor del material.",
+    "dragKnifeSwivelDepth": "A qué profundidad se mantiene la hoja mientras gira en una esquina. Menos que el corte, para que el giro no marque el material, pero todavía dentro, porque la hoja necesita el material para girar.",
     "depth": "Hasta dónde llega este corte, medido hacia abajo desde la superficie del material: el mismo origen que usa la profundidad inicial, no relativo a ella. Con la profundidad inicial en 0 es el corte completo; si fijas una profundidad inicial, la herramienta solo retira el material entre las dos.",
     "diameter": "Diámetro de corte de la herramienta. Herramientas mayores desalojan material más rápido pero no acceden a radios pequeños.",
     "stepdown": "Profundidad máxima que la herramienta corta en cada pasada en Z. Pasadas menores cuidan la fresa pero aumentan el tiempo.",
@@ -1822,6 +1830,7 @@ export const es: TranslationDictionary = {
     "tuftYarnChange": "cambio de hilo antes",
     "notForTufting": "No es una trayectoria de tufting: se omite en esta máquina",
     "tuftingOnly": "Trayectoria de tufting: necesita una máquina de tufting, se omite",
+    "dragKnife": "cuchilla de arrastre, desfase {offset}",
     "highlighted": "La trayectoria de esta operación está resaltada en primer plano — vuelve a hacer clic para restaurar",
     "highlightTip": "Clic para resaltar la trayectoria de esta operación en primer plano",
     "selectForExport": "Seleccionar para exportación combinada",
@@ -2878,6 +2887,13 @@ export const es: TranslationDictionary = {
     "intersection": "intersección",
     "pointOnLine": "punto en línea",
     "nearest": "más cercano"
+  },
+  "dragKnife": {
+    "title": "Cuchilla de arrastre",
+    "note": "El husillo permanece apagado. Coloca la cuchilla con la hoja apuntando a la derecha (+X).",
+    "offset": "Desfase de la hoja ({unit})",
+    "swivelDepth": "Profundidad de giro ({unit})",
+    "angle": "Girar en esquinas más agudas que (°)"
   },
   "tufting": {
     "toolpathTitle": "Tufting",

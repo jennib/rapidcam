@@ -1431,6 +1431,10 @@ export const zh: TranslationDictionary = {
       "label": "簇绒线（沿线）",
       "blurb": "沿每条线簇绒一行纱线 — 轮廓、笔画或边框。"
     },
+    "drag-knife": {
+      "label": "拖刀（乙烯基、卡纸、皮革）",
+      "blurb": "用夹在主轴上的旋转拖刀切割薄片材料，主轴保持停转。刀架会偏移，使拖在后面的刀尖沿着你的线条走；在尖角处刀片会旋转，使拐角保持锐利。"
+    },
     "profile-outside": {
       "label": "轮廓 (外侧)",
       "laserLabel": "切割 (外侧)",
@@ -1488,6 +1492,10 @@ export const zh: TranslationDictionary = {
     "tuftFillDirection": "按绘制时的图纸方向，各行的走向。每行都按机床允许的方式缝制：在 Y 只能向上运动的机床上，竖直行总是自下而上。",
     "tuftOutline": "在填充每个形状之前先簇绒其轮廓，使边缘清晰，并让各行有一条收尾的线。",
     "tuftPause": "在此刀路之前暂停，以便更换纱线。如果此刀路与上一条使用相同纱线，请取消勾选。",
+    "dragKnifeOffset": "刀尖落后于刀架中心的距离——即刀具厂商给出的刀尖偏移。刀架会比刀尖超前这一距离，使刀尖沿着你的线条走，拐角切得锐利。",
+    "dragKnifeAngle": "至少这么尖的拐角会进行旋转：刀具抬到旋转深度，刀架绕拐角走一段圆弧，让刀片在切下一条边之前转好方向。较缓的转折和曲线不停顿直接切过。",
+    "dragKnifeDepth": "刀片切入的深度，从材料顶面向下量。乙烯基只切穿膜层而不切穿底纸；卡纸或皮革则为材料厚度。",
+    "dragKnifeSwivelDepth": "刀片在拐角旋转时保持的深度。比切削深度浅，避免旋转时在材料上划痕——但仍在材料中，因为刀片需要材料才能转向。",
     "depth": "此次切削的最终深度，从毛坯顶面直接向下测量 — 与起始深度使用同一基准，而不是相对于它。起始深度保持为 0 时，此值就是整个切削量；设置了起始深度后，刀具只切除两者之间的材料。",
     "diameter": "刀具切削刃宽度。直径较大的刀具清除材料更快，但无法伸入狭窄转角。",
     "stepdown": "每次走刀向下切削的深度。较小的下刀量对刀具负荷小，但需要更多走刀次数。",
@@ -1785,6 +1793,7 @@ export const zh: TranslationDictionary = {
     "tuftYarnChange": "先换线",
     "notForTufting": "不是簇绒刀路：在此机床上跳过",
     "tuftingOnly": "簇绒刀路：需要簇绒机床，已跳过",
+    "dragKnife": "拖刀，偏移 {offset}",
     "highlighted": "此刀路的走刀路径已在图纸上前置显示 — 再次点击可放回其余刀路之中",
     "highlightTip": "点击可在图纸上前置显示此刀路的走刀路径",
     "selectForExport": "选中以合并导出",
@@ -2805,6 +2814,13 @@ export const zh: TranslationDictionary = {
     "intersection": "交点",
     "pointOnLine": "线上点",
     "nearest": "最近点"
+  },
+  "dragKnife": {
+    "title": "拖刀",
+    "note": "主轴保持停转。装刀时让刀片指向右方（+X）。",
+    "offset": "刀尖偏移（{unit}）",
+    "swivelDepth": "旋转深度（{unit}）",
+    "angle": "拐角比此值更尖时旋转（°）"
   },
   "tufting": {
     "toolpathTitle": "簇绒",

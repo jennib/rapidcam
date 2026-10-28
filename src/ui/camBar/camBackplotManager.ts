@@ -169,7 +169,13 @@ export class CamBackplotManager {
           color: opColor(this.doc, op.id),
           segments,
           // A tufting op has no cutter: the width it leaves is a row of yarn.
-          diameter: this.doc.isTufting ? tuftRowSpacing(op) : resolveOpTool(op, this.doc.tools).diameter,
+          // A knife leaves a slit with no width, and the path drawn is its
+          // holder's, not the blade's — so no swath at all.
+          diameter: this.doc.isTufting
+            ? tuftRowSpacing(op)
+            : op.type === "drag-knife"
+              ? 0
+              : resolveOpTool(op, this.doc.tools).diameter,
           ...(drill ? { drill: true } : {}),
           ...(variant === "male" ? { variant: "male" as const } : {}),
           ...(bottomFace ? { face: "bottom" as const } : {}),

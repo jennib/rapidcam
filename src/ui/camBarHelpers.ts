@@ -39,7 +39,8 @@ export type OpCombo =
   | "score"
   | "face"
   | "tuft-line"
-  | "tuft-fill";
+  | "tuft-fill"
+  | "drag-knife";
 
 /**
  * Matches names produced by autoName(), e.g. "Pocket 2", "Profile (outside) 1".
@@ -70,6 +71,7 @@ const COMBO_OF_TYPE: Record<Exclude<CAMOpType, "profile" | "relief-rough">, OpCo
   face: "face",
   "tuft-line": "tuft-line",
   "tuft-fill": "tuft-fill",
+  "drag-knife": "drag-knife",
 };
 
 /**
@@ -102,6 +104,7 @@ export const OP_SHAPE_OF_COMBO: Readonly<
   face: { type: "face", side: "inside" },
   "tuft-line": { type: "tuft-line", side: "outside" },
   "tuft-fill": { type: "tuft-fill", side: "outside" },
+  "drag-knife": { type: "drag-knife", side: "outside" },
 };
 
 export function comboOf(op: CAMOperation, doc?: CADDocument): OpCombo {
@@ -289,6 +292,10 @@ export function isValidFor(e: Entity, combo: OpCombo): boolean {
       // tuftGeometry.ts). A fill also takes open curves, for the same reason
       // a pocket does: they chain into a closed outline, and one that doesn't
       // is skipped with a note.
+      return isContourTarget(e) || e instanceof EllipseEntity || e instanceof PolyBezierEntity;
+    case "drag-knife":
+      // Every line the knife can follow — the same reader as Tuft Line
+      // (cam/linePaths.ts), open or closed. An image has no line to follow.
       return isContourTarget(e) || e instanceof EllipseEntity || e instanceof PolyBezierEntity;
   }
 }

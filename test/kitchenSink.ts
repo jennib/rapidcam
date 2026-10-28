@@ -309,6 +309,20 @@ export function kitchenSinkDoc(): CADDocument {
       tuftPause: false,
     },
     {
+      // drag-knife: the three knife fields, so the enum and each field meet the schema.
+      id: "op-drag-knife",
+      name: "Drag knife",
+      type: "drag-knife",
+      entityIds: [outer.id],
+      side: "outside",
+      toolType: "end-mill",
+      ...base,
+      depth: -0.2,
+      dragKnifeOffset: 0.5,
+      dragKnifeAngle: 15,
+      dragKnifeSwivelDepth: -0.05,
+    },
+    {
       // tuft-line: the other tufting type, so the op-type enum meets it.
       id: "op-tuft-line",
       name: "Tuft line",

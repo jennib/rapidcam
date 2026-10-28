@@ -649,6 +649,24 @@ export const PREVIEW_TEXT_EN: PreviewText = {
   toolType: (type) => TOOL_TYPE_LABELS[type] ?? "End Mill",
 };
 
+/**
+ * Did anything come off the block? Asked of the drawn field, for the amber "no
+ * material" hint.
+ *
+ * Any removal counts, down to float noise. A mill threshold of 0.5mm stood here
+ * with no reason recorded, and it told a drag knife's 0.2mm slit — or any
+ * engrave shallower than half a millimetre — that it removed nothing, over a
+ * picture showing the cut. (A laser burn is drawn a fixed shallow depth, so its
+ * threshold was never the problem.)
+ */
+export function previewHasCuts(hm: Pick<HeightMap, "data" | "stockT" | "laser">): boolean {
+  let minH = hm.stockT;
+  for (let i = 0; i < hm.data.length; i++) {
+    if (hm.data[i] < minH) minH = hm.data[i];
+  }
+  return minH < hm.stockT - (hm.laser ? 0.05 : 0.01);
+}
+
 export function previewStatusMessage(
   hasCuts: boolean,
   hasToolpaths: boolean,
@@ -1276,13 +1294,7 @@ export class WebGLPreview {
     // expected state (a geometry-only file — e.g. every bundled example), so it
     // reads as a friendly next step, not an error. Only when toolpaths exist but
     // remove nothing does it point at the likely cause.
-    let minH = hm.stockT;
-    for (let i = 0; i < hm.data.length; i++) {
-      if (hm.data[i] < minH) minH = hm.data[i];
-    }
-    // A laser burn is shallow (< the mill threshold), so any surface removal counts.
-    const hasCuts = minH < hm.stockT - (hm.laser ? 0.05 : 0.5);
-    const msg = previewStatusMessage(hasCuts, hasToolpaths, !!hm.laser, this.text());
+    const msg = previewStatusMessage(previewHasCuts(hm), hasToolpaths, !!hm.laser, this.text());
     this.statusEl.textContent = msg ?? "";
     this.statusEl.style.display = msg ? "block" : "none";
 

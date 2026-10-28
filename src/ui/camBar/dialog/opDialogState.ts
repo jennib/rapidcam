@@ -4,6 +4,7 @@
  */
 
 import type { DitherMode } from "../../../cam/dither";
+import { DRAG_KNIFE_SEED_DEPTH } from "../../../cam/dragKnife";
 import { findReliefPair } from "../../../cam/reliefOps";
 import { FINISH_STEPOVER_FRACTION } from "../../../cam/scallop";
 import { tabWidthFor } from "../../../cam/tabs";
@@ -14,7 +15,7 @@ import type {
   LeadType,
   ToolType,
 } from "../../../cam/types";
-import { opSeedDefaults } from "../../../cam/types";
+import { DEFAULTS, opSeedDefaults } from "../../../cam/types";
 import { heightfieldMeta } from "../../../core/imageManager";
 import type { Vec2 } from "../../../core/vec2";
 import type { Unit } from "../../../core/units";
@@ -178,6 +179,19 @@ export interface OpState {
   tuftOutline: boolean;
   /** Stop to change yarn before this toolpath. */
   tuftPause: boolean;
+  // drag knife
+  /** Blade offset behind the holder axis, mm. */
+  dragKnifeOffset: number;
+  /** Turns at least this sharp (degrees) get a swivel. */
+  dragKnifeAngle: number;
+  /** Depth the knife swivels at, mm (negative). */
+  dragKnifeSwivelDepth: number;
+  /**
+   * The knife's cut depth, mm (negative). Its own field, not `depth`: a knife
+   * cuts a fraction of a millimetre and a cutter several, so switching the type
+   * either way must not carry one over as the other.
+   */
+  dragKnifeDepth: number;
   paramExprs: Record<string, string>;
 }
 
@@ -296,7 +310,10 @@ export function createInitialOpState(
     plungeRate: finish?.plungeRate ?? seed.plungeRate,
     spindleSpeed: finish?.spindleSpeed ?? seed.spindleSpeed,
     safeZ: finish?.safeZ ?? seed.safeZ,
-    depth: finish?.depth ?? modelDepth(preSelectedEnts) ?? seed.depth,
+    depth:
+      (finish?.type === "drag-knife" ? undefined : finish?.depth) ??
+      modelDepth(preSelectedEnts) ??
+      seed.depth,
     startDepth: finish?.startDepth ?? seed.startDepth,
     stepdown: finish?.stepdown ?? seed.stepdown,
     peckDepth: finish?.peckDepth ?? seed.peckDepth,
@@ -433,6 +450,10 @@ export function createInitialOpState(
     tuftFillAngle: finish?.tuftFillAngle ?? seed.tuftFillAngle,
     tuftOutline: finish?.tuftOutline !== false,
     tuftPause: finish?.tuftPause !== false,
+    dragKnifeOffset: finish?.dragKnifeOffset ?? DEFAULTS.dragKnifeOffset,
+    dragKnifeAngle: finish?.dragKnifeAngle ?? DEFAULTS.dragKnifeAngle,
+    dragKnifeSwivelDepth: finish?.dragKnifeSwivelDepth ?? DEFAULTS.dragKnifeSwivelDepth,
+    dragKnifeDepth: finish?.type === "drag-knife" ? finish.depth : DRAG_KNIFE_SEED_DEPTH,
     paramExprs: finish?.paramExprs ? { ...finish.paramExprs } : {},
   };
 }

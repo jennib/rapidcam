@@ -1448,6 +1448,10 @@ export const en = {
       "label": "Tuft line (follow a line)",
       "blurb": "Tufts one row of yarn along each line — an outline, a stroke, a border."
     },
+    "drag-knife": {
+      "label": "Drag knife (vinyl, card, leather)",
+      "blurb": "Cuts thin sheet with a swivel drag knife held in the spindle, which stays off. The holder is offset so the blade's trailing tip follows your lines, and it swivels at sharp corners so they come out sharp."
+    },
     "profile-outside": {
       "label": "Profile (outside)",
       "laserLabel": "Cut (outside)",
@@ -1505,6 +1509,10 @@ export const en = {
     "tuftFillDirection": "Which way the rows run, in the design as drawn. Each row is stitched the way your machine allows: on a machine whose Y only climbs, upright rows always go bottom to top.",
     "tuftOutline": "Tuft around each shape before filling it, so the edge is crisp and the rows have a line to stop at.",
     "tuftPause": "Stop before this toolpath so you can change the yarn. Untick it when this toolpath uses the same yarn as the one before it.",
+    "dragKnifeOffset": "How far the blade's tip sits behind the centre of the knife holder — the blade offset your knife's maker quotes. The holder is moved ahead of the tip by this much, so the tip follows your line and corners come out sharp.",
+    "dragKnifeAngle": "Corners at least this sharp get a swivel: the knife lifts to the swivel depth and the holder circles the corner so the blade turns before it cuts the next side. Gentler bends and curves are cut without stopping.",
+    "dragKnifeDepth": "How deep the blade cuts, measured down from the top of the material. For vinyl, just through the film and not the backing; for card or leather, the material's thickness.",
+    "dragKnifeSwivelDepth": "How deep the blade stays while it turns at a corner. Shallower than the cut, so the turn does not score the material — but still in it, because the blade needs the material to turn.",
     "depth": "How deep this cut finishes, measured straight down from the top of the stock — the same datum Start depth uses, not relative to it. With Start depth left at 0 this is the whole cut; set Start depth and the tool removes only the material between the two.",
     "diameter": "The cutter's width. Larger tools clear material faster but cannot reach into tight corners.",
     "stepdown": "How deep the tool cuts in each pass. Smaller steps are gentler on the tool but take more passes.",
@@ -1808,6 +1816,7 @@ export const en = {
     "tuftYarnChange": "yarn change first",
     "notForTufting": "Not a tufting toolpath: skipped on this machine",
     "tuftingOnly": "Tufting toolpath: needs a tufting machine, skipped",
+    "dragKnife": "drag knife, offset {offset}",
     "highlighted": "This toolpath's cutter path is brought forward on the drawing — click again to let it back into the set",
     "highlightTip": "Click to bring this toolpath's cutter path forward on the drawing",
     "selectForExport": "Select for combined export",
@@ -2864,6 +2873,13 @@ export const en = {
     "intersection": "intersection",
     "pointOnLine": "point on line",
     "nearest": "nearest"
+  },
+  "dragKnife": {
+    "title": "Drag knife",
+    "note": "The spindle stays off. Load the knife with its blade pointing right (+X).",
+    "offset": "Blade offset ({unit})",
+    "swivelDepth": "Swivel depth ({unit})",
+    "angle": "Swivel at corners sharper than (°)"
   },
   "tufting": {
     "toolpathTitle": "Tufting",

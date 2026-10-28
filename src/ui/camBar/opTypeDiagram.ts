@@ -156,6 +156,16 @@ const DRAW: Record<OpCombo, (svg: SVGSVGElement) => void> = {
     cloth(svg);
     for (let x = 18; x <= W - 18; x += 12) tuft(svg, x);
   },
+  // A hairline slit through thin sheet only, the backing under it untouched —
+  // and the knife: the blade's tip trails the holder's axis (dashed) by its
+  // offset, which is the whole reason this toolpath exists.
+  "drag-knife": (svg) => {
+    svg.appendChild(node("rect", { x: 8, y: 30, width: W - 16, height: 22, rx: 1 }, HINT));
+    svg.appendChild(node("rect", { x: 8, y: 24, width: W - 16, height: 6, rx: 1 }, STOCK));
+    svg.appendChild(node("path", { d: "M64 24 L66 30 L68 24 z" }, CUT));
+    svg.appendChild(node("path", { d: "M60 4 V24" }, HINT));
+    svg.appendChild(node("path", { d: "M60 4 V16 L66 28 L60 22" }, TOOL));
+  },
 };
 
 /**

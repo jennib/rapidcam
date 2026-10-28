@@ -2162,6 +2162,10 @@ button.cbtn.solve {
   background: #9d174d;
   color: #fff;
 }
+.tp-badge-drag-knife {
+  background: #475569;
+  color: #fff;
+}
 
 .tp-op-info {
   flex: 1 1 auto;
