@@ -22,7 +22,7 @@
  */
 
 import type { CADDocument } from "../model/document";
-import { resolveOrigin, stockFootprint, isLaser } from "../model/document";
+import { headOf, resolveOrigin, stockFootprint, isLaser } from "../model/document";
 import { type Bounds, CircleEntity, type Entity, RasterImageEntity } from "../model/entities";
 import {
   type CAMOperation,
@@ -50,6 +50,8 @@ import { collectClosedLoops, pointInPolygon } from "./loops";
 import { intersectPolygonSets, offsetPolygons, signedArea, subtractPolygonSets } from "./offset";
 import type { Vec2 } from "../core/vec2";
 import { type OpFloor, opStockFloors } from "./stockRasterizer";
+import { lintTuftProgram } from "./tufting/tuftLint";
+import { sanitizeTuftMachine, type TuftMachine } from "./tufting/tuftMachine";
 
 export type LintSeverity = "error" | "warning";
 
@@ -137,7 +139,13 @@ export interface LintContext {
    * {@link checkAssumedToolChanger}; absent means "don't say anything".
    */
   toolChangerAssumed?: boolean;
-  machineKind: "mill" | "laser";
+  machineKind: "mill" | "laser" | "tufting";
+  /**
+   * Tufting only: the machine the program was posted for — its Z positions,
+   * gun angles and whether Y may go down. Absent on a tufting context means the
+   * defaults, the same machine the generator assumes when it is given none.
+   */
+  tufting?: TuftMachine;
   /**
    * Source document, for document-level checks that reason about geometry and
    * operations rather than the move stream (machinability). Optional so
@@ -697,6 +705,34 @@ function checkEmptyOps(doc: CADDocument): LintFinding | null {
       `${empty.length > 1 ? "have" : "has"} no geometry and will cut nothing — the shape ` +
       `it was bound to may have been deleted. Reassign geometry or remove the toolpath.`,
     params: { count: empty.length, names },
+  };
+}
+
+/**
+ * WARNING: toolpaths made for a different machine head than the document's.
+ *
+ * A tufting toolpath has nothing in common with a mill or laser one — no tool,
+ * no depth, a gun angle instead — so neither generator can post the other's;
+ * each skips them with a note. That only happens when the machine type was
+ * changed after the toolpaths were made, and the program then silently lacks
+ * them, which is what this says out loud.
+ */
+function checkWrongHeadOps(doc: CADDocument): LintFinding | null {
+  const tufting = doc.isTufting;
+  const wrong = doc.operations.filter(
+    (op) => (op.type === "tuft-line" || op.type === "tuft-fill") !== tufting,
+  );
+  if (wrong.length === 0) return null;
+  const names = wrong.map((o) => `"${o.name}"`).join(", ");
+  return {
+    code: tufting ? "non-tufting-toolpath" : "tufting-toolpath-on-other-machine",
+    severity: "warning",
+    message: tufting
+      ? `${wrong.length} toolpath${wrong.length > 1 ? "s" : ""} (${names}) ${wrong.length > 1 ? "were" : "was"} made for a mill or laser ` +
+        `and can't run on a tufting gun — skipped. Remove ${wrong.length > 1 ? "them" : "it"}, or add a Tuft Line or Tuft Fill instead.`
+      : `${wrong.length} tufting toolpath${wrong.length > 1 ? "s" : ""} (${names}) can't run on this machine — skipped. ` +
+        `Set the machine type to Tufting in Machine Settings to post ${wrong.length > 1 ? "them" : "it"}.`,
+    params: { count: wrong.length, names },
   };
 }
 
@@ -2017,6 +2053,8 @@ function checkRotaryWrapOverlap(doc: CADDocument): LintFinding[] {
 export function lintDocument(ctx: LintContext): LintFinding[] {
   const doc = ctx.doc;
   if (!doc) return [];
+  // A tufting gun removes no material, so there is no stock model to measure.
+  if (ctx.machineKind === "tufting") return lintDocumentFast(ctx);
   const findings: (LintFinding | null)[] = [...lintDocumentFast(ctx)];
   {
     // One measurement of the in-process stock, shared by both checks: it walks
@@ -2060,6 +2098,15 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   if (!doc) return [];
   const findings: (LintFinding | null)[] = [];
 
+  findings.push(checkWrongHeadOps(doc));
+  // Every other document check here reasons about tools, depths and material;
+  // a tufting job has none of those. The ones that don't still apply.
+  if (ctx.machineKind === "tufting") {
+    findings.push(checkEmptyOps(doc));
+    findings.push(checkHiddenGeometry(doc));
+    return findings.filter((f): f is LintFinding => f !== null);
+  }
+
   // Empty-toolpath is doc-level and machine-agnostic (an empty cut/engrave on a
   // laser cuts nothing too); the move stream can't see it since it emits none.
   findings.push(checkEmptyOps(doc));
@@ -2095,6 +2142,18 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
 }
 
 export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
+  const order: Record<LintSeverity, number> = { error: 0, warning: 1 };
+  // A tufting program is checked against the gun's own rules, never the mill's:
+  // its Z is needle in/out, not a depth into stock.
+  if (ctx.machineKind === "tufting") {
+    return [
+      ...lintTuftProgram(gcode, {
+        bounds: ctx.bounds,
+        machine: ctx.tufting ?? sanitizeTuftMachine(undefined),
+      }),
+      ...lintDocument(ctx),
+    ].sort((a, b) => order[a.severity] - order[b.severity]);
+  }
   const moves = parseMoves(gcode, ctx.zTop);
   const findings: (LintFinding | null)[] = [];
 
@@ -2113,7 +2172,6 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
     findings.push(checkAssumedToolChanger(gcode, ctx));
   }
 
-  const order: Record<LintSeverity, number> = { error: 0, warning: 1 };
   return findings
     .filter((f): f is LintFinding => f !== null)
     .sort((a, b) => order[a.severity] - order[b.severity]);
@@ -2136,6 +2194,8 @@ export function buildLintContext(
     clampCeiling?: number | null;
     /** The tool-change setting is a default, not the owner's answer. See {@link LintContext}. */
     toolChangerAssumed?: boolean;
+    /** Tufting only: the machine (Machine Settings). Absent = the defaults. */
+    tufting?: Partial<TuftMachine>;
   } = {},
 ): LintContext {
   const { ox, oy, zOffset } = resolveOrigin(doc);
@@ -2193,7 +2253,8 @@ export function buildLintContext(
     bed: doc.isRotary ? null : (opts.bed ?? null),
     clampCeiling: opts.clampCeiling ?? null,
     toolChangerAssumed: opts.toolChangerAssumed ?? false,
-    machineKind: doc.isLaser ? "laser" : "mill",
+    machineKind: headOf(doc.machineKind),
+    ...(doc.isTufting ? { tufting: sanitizeTuftMachine(opts.tufting) } : {}),
     doc,
   };
 }

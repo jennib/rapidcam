@@ -62,6 +62,8 @@ import { type ClearingMove, clearCentreRegion, contourParallelClear } from "./cl
 import { facePlan, type Rect } from "./facing";
 import { inlayMarginForOp, inlayParamsForOp, inlayRegions } from "./inlay";
 import { generateLaserGCode } from "./lasergcode";
+import { generateTuftGCode } from "./tuftgcode";
+import type { TuftMachine } from "./tufting/tuftMachine";
 import { chainLinesIntoPolygons, chainOpenCurvesIntoLoops, collectClosedLoops } from "./loops";
 import { expandOpPatternTargets } from "./patternExpand";
 import { rasterRows, rasterRowsWithIslands } from "./pocket";
@@ -764,6 +766,10 @@ const OP_HEADER_LABEL = {
   drill: "Drill",
   face: "Facing",
   score: "Score / Fold",
+  // Never emitted from here — a tufting document posts through tuftgcode.ts —
+  // but named, so a tufting op reaching this file reads as what it is.
+  "tuft-line": "Tuft Line",
+  "tuft-fill": "Tuft Fill",
 } satisfies Record<CAMOpType, string>;
 
 /**
@@ -2179,6 +2185,12 @@ function toolpathBody(
   const lines: string[] = [];
   const entityMap = machinableEntityMap(doc);
 
+  // A tufting toolpath has no tool and no depth; only a tufting document posts
+  // it (tuftgcode.ts). Here — a machine-type change after it was made — it is
+  // skipped and said so, never cut as whatever branch it would fall into.
+  if (op.type === "tuft-line" || op.type === "tuft-fill")
+    return ["; NOTE: tufting toolpath — set the machine type to Tufting to post it; skipped"];
+
   // A chamfer needs a V-bit (the bevel angle comes from the tool) and a width.
   if (op.type === "chamfer") {
     if (op.toolType !== "v-bit") return [`; NOTE: chamfer requires a V-bit tool — skipped`];
@@ -2599,6 +2611,12 @@ export interface GCodeOptions {
    * Off writes the M0 commented out, for a sender or machine that must not pause there.
    */
   pauseAtManualToolChange?: boolean;
+  /**
+   * Tufting only: the machine — Z positions, how the gun turns, how it is
+   * switched (Machine Settings). Machine configuration, never off the document.
+   * Unset = the tufting defaults (see cam/tufting/tuftMachine.ts).
+   */
+  tufting?: Partial<TuftMachine>;
 }
 
 /**
@@ -2770,6 +2788,15 @@ export function generateGCode(
       customEnd: opts.customEnd,
       laserMaxPower: opts.laserMaxPower,
       postProcessor: opts.postProcessor,
+    });
+  }
+  // A tufting gun has its own program shape (needle in/out, gun angle, yarn
+  // changes) and its own generator; nothing below applies to it.
+  if (doc.isTufting) {
+    return generateTuftGCode(rawOps, doc, {
+      machine: opts.tufting,
+      customStart: opts.customStart,
+      customEnd: opts.customEnd,
     });
   }
 

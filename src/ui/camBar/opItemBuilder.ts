@@ -50,6 +50,8 @@ const OP_BADGE: Record<CAMOpType, string> = {
   "relief-rough": "RUF",
   score: "SCR",
   face: "FCE",
+  "tuft-line": "TLN",
+  "tuft-fill": "TFL",
 };
 
 export interface OpItemCallbacks {
