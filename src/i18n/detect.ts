@@ -13,6 +13,7 @@ export function normalizeLocale(tag: string | null | undefined): SupportedLocale
   if (clean.startsWith("fr")) return "fr";
   if (clean.startsWith("es")) return "es";
   if (clean === "de" || clean.startsWith("de-")) return "de";
+  if (clean === "ja" || clean.startsWith("ja-")) return "ja";
   if (
     clean.startsWith("zh-tw") ||
     clean.startsWith("zh-hk") ||
