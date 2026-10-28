@@ -25,6 +25,8 @@ function fmt(mm: number): string {
 export function stockLine(doc: CADDocument): string | null {
   if (doc.stock.kind === "cylinder") return null;
   const { width, height } = stockFootprint(doc);
+  // A frame of cloth has no thickness the job depends on, so none is shown.
+  if (doc.isTufting) return t("panels.frameSize", { w: fmt(width), h: fmt(height) });
   return t("panels.stockSize", { w: fmt(width), h: fmt(height), t: fmt(doc.stockThickness) });
 }
 
@@ -47,7 +49,7 @@ export class DesignStock {
   private build(): void {
     const title = document.createElement("div");
     title.className = "design-stock-title";
-    title.textContent = t("panels.stockTitle");
+    title.textContent = t(this.doc.isTufting ? "panels.frameTitle" : "panels.stockTitle");
 
     const size = document.createElement("div");
     size.className = "design-stock-size";

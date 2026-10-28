@@ -74,6 +74,7 @@ export const StorageKeys = {
    *  in .rcam v3 — it is a router capability, not a property of a drawing. */
   hasToolChanger: "rcam:machine:has-tool-changer",
   pauseManualToolChange: "rcam:machine:pause-manual-tool-change",
+  drawingCheck: "rcam:experimental:drawing-check",
   /** Which axis word this machine's 4th axis answers to ("A" | "B"). */
   rotaryAxisWord: "rcam:machine:rotary-axis-word",
   /** Chord tolerance (mm) for flattening arcs into a rotary wrap — a controller
@@ -93,6 +94,10 @@ export const StorageKeys = {
    *  the lift is OFF — a rapid across a clamp is then only reported, never changed.
    *  A ceiling, never a target: we do not know their Z travel or tool length. */
   machineClampCeiling: "rcam:machine:clamp-ceiling",
+  /** The tufting machine, as JSON (cam/tufting/tuftMachine.ts `TuftMachine`):
+   *  needle Z positions, how the gun turns, how it is switched. Absent = the
+   *  defaults. Read through `sanitizeTuftMachine`, never raw. */
+  machineTufting: "rcam:machine:tufting",
   /** Custom G-code program-start snippet. */
   gcodeCustomStart: "rcam:gcode:custom-start",
   /** Custom G-code program-end snippet. */

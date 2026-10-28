@@ -54,6 +54,8 @@ function getExampleKindBadgeText(kind: MachineKind, defaultLabel: string): strin
       return t("welcome.badgeFlatLaser");
     case "laser-rotary":
       return t("welcome.badgeRotaryLaser");
+    case "tufting":
+      return t("welcome.badgeTufting");
     default:
       return defaultLabel;
   }
@@ -397,7 +399,7 @@ export function showWelcomeScreen(
     const filterContainer = document.createElement("div");
     filterContainer.className = "welcome-example-filters";
 
-    type ProcessFilter = "all" | "cnc" | "laser";
+    type ProcessFilter = "all" | "cnc" | "laser" | "tufting";
     type StockFilter = "all" | "flat" | "rotary";
 
     let selectedProcess: ProcessFilter = "all";
@@ -475,6 +477,11 @@ export function showWelcomeScreen(
         { key: "all", getBtnLabel: () => t("welcome.filterAll") },
         { key: "cnc", getBtnLabel: () => t("welcome.filterCnc") },
         { key: "laser", getBtnLabel: () => t("welcome.filterLaser") },
+        // Only when there is a tufting example to show: a filter that always
+        // empties the list is a button that lies about what is there.
+        ...(examples.some((ex) => ex.kind.process === "tufting")
+          ? [{ key: "tufting" as const, getBtnLabel: () => t("welcome.filterTufting") }]
+          : []),
       ],
       (val) => {
         selectedProcess = val;

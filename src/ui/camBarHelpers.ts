@@ -15,8 +15,10 @@ import {
   ArcEntity,
   BezierEntity,
   CircleEntity,
+  EllipseEntity,
   type Entity,
   LineEntity,
+  PolyBezierEntity,
   PolylineEntity,
   RasterImageEntity,
   RectEntity,
@@ -35,7 +37,9 @@ export type OpCombo =
   | "inlay"
   | "relief"
   | "score"
-  | "face";
+  | "face"
+  | "tuft-line"
+  | "tuft-fill";
 
 /**
  * Matches names produced by autoName(), e.g. "Pocket 2", "Profile (outside) 1".
@@ -64,6 +68,8 @@ const COMBO_OF_TYPE: Record<Exclude<CAMOpType, "profile" | "relief-rough">, OpCo
   inlay: "inlay",
   score: "score",
   face: "face",
+  "tuft-line": "tuft-line",
+  "tuft-fill": "tuft-fill",
 };
 
 /**
@@ -94,6 +100,8 @@ export const OP_SHAPE_OF_COMBO: Readonly<
   relief: { type: "engrave", side: "outside" },
   score: { type: "score", side: "outside" },
   face: { type: "face", side: "inside" },
+  "tuft-line": { type: "tuft-line", side: "outside" },
+  "tuft-fill": { type: "tuft-fill", side: "outside" },
 };
 
 export function comboOf(op: CAMOperation, doc?: CADDocument): OpCombo {
@@ -113,9 +121,25 @@ export function autoName(combo: OpCombo, doc: CADDocument): string {
   return `${OP_TYPE_BY_COMBO[combo].name} ${n}`;
 }
 
+/** The toolpath types a tufting machine has. */
+const TUFT_COMBOS: readonly OpCombo[] = ["tuft-line", "tuft-fill"];
+
+/** An open curve — a line the gun can follow but not a shape it can fill. */
+function isOpenCurve(e: Entity): boolean {
+  return (
+    e instanceof LineEntity ||
+    e instanceof ArcEntity ||
+    e instanceof BezierEntity ||
+    (e instanceof PolylineEntity && !e.closed) ||
+    (e instanceof PolyBezierEntity && !e.closed)
+  );
+}
+
 /**
  * The op-type a freshly opened toolpath dialog should start on:
  * - editing an existing op → its own type;
+ * - a new op in a tufting doc → a fill, unless everything picked is an open
+ *   line, which can only be followed;
  * - a new op in a laser doc → a beam-capable type (profile/engrave);
  * - a new op whose selection includes a raster image → **Engrave** (laser) or
  *   **3-D Relief** (mill), because an image can only be engraved. Any other default
@@ -129,6 +153,13 @@ export function defaultCombo(
   doc: CADDocument,
 ): OpCombo {
   let combo: OpCombo = existing ? comboOf(existing, doc) : "profile-outside";
+  // A tufting gun has its own two types and nothing else; a mill or laser op
+  // carried over from another machine kind opens as one of them.
+  if (doc.isTufting) {
+    if (TUFT_COMBOS.includes(combo)) return combo;
+    return preSelected.length > 0 && preSelected.every(isOpenCurve) ? "tuft-line" : "tuft-fill";
+  }
+  if (TUFT_COMBOS.includes(combo)) combo = isLaser ? "engrave" : "profile-outside";
   // Laser has no spindle/Z ops; keep only beam-capable types.
   if (
     isLaser &&
@@ -252,6 +283,13 @@ export function isValidFor(e: Entity, combo: OpCombo): boolean {
       // valid for it — and none is needed. Selecting geometry while a facing
       // op is open simply doesn't apply to it.
       return false;
+    case "tuft-line":
+    case "tuft-fill":
+      // Every vector shape the tufting geometry reads (cam/tufting/
+      // tuftGeometry.ts). A fill also takes open curves, for the same reason
+      // a pocket does: they chain into a closed outline, and one that doesn't
+      // is skipped with a note.
+      return isContourTarget(e) || e instanceof EllipseEntity || e instanceof PolyBezierEntity;
   }
 }
 

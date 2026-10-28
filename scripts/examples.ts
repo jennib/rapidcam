@@ -33,6 +33,7 @@ import {
 } from "./build-round-bar-center-finder";
 import { example as rotarySpiralDowel } from "./build-rotary-spiral-dowel";
 import { example as surfacedSignBlank } from "./build-surfaced-sign-blank";
+import { example as tufted } from "./build-tufted-door-mat";
 import { example as tumblerWrap } from "./build-tumbler-wrap";
 import { example as vcarveSign } from "./build-vcarve-sign";
 
@@ -58,6 +59,7 @@ export const EXAMPLES: Example[] = [
   roundBarCenterFinderLaser,
   rotarySpiralDowel,
   surfacedSignBlank,
+  tufted,
   tumblerWrap,
   vcarveSign,
 ];

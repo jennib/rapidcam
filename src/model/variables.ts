@@ -347,6 +347,11 @@ const OP_PARAMS: Record<string, OpParamSpec> = {
   laserPasses: flat("laserPasses", intAtLeast(1)),
   kerfWidth: flat("kerfWidth", atLeast(0)),
   laserFillSpacing: flat("laserFillSpacing", atLeast(0.01)),
+  // A row closer than half a millimetre is not a gauge any tufting gun has.
+  tuftRowSpacing: flat("tuftRowSpacing", atLeast(0.5)),
+  // Any angle is a direction (rows at 180° are rows at 0°); the schema bounds
+  // it no further, so neither does the clamp.
+  tuftFillAngle: flat("tuftFillAngle", (v) => v),
   // Mill relief. Both were plain inputs for a while and so bindable from
   // neither a formula nor a file, while `llms.txt` and the format guide both
   // promised "an expression per numeric op field". The ranges are the ones the

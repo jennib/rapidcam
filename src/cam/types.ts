@@ -13,7 +13,9 @@ export type CAMOpType =
   | "inlay"
   | "relief-rough"
   | "score"
-  | "face";
+  | "face"
+  | "tuft-line"
+  | "tuft-fill";
 
 /** Which side of the contour a chamfer's bevel sits on ("on" = centred on the edge). */
 export type ChamferSide = "on" | "outside" | "inside";
@@ -546,6 +548,32 @@ export interface CAMOperation {
    * layer when it has a recipe.
    */
   laserOverride?: boolean;
+  // --- tufting (machineKind === "tufting") ----------------------------------
+  //
+  // A tufting toolpath is one yarn. Its stitch speed is `feedrate`; how far the
+  // needle goes in, how the gun turns and how it is switched are the MACHINE's
+  // (Machine Settings → cam/tufting/tuftMachine.ts), not the design's.
+  /**
+   * Tuft fill only: distance between neighbouring rows of yarn, mm — the
+   * gauge. Also the width a row is drawn at in the preview. Default 4.
+   */
+  tuftRowSpacing?: number;
+  /**
+   * Tuft fill only: the direction the rows run, degrees in the design as drawn
+   * (90 = rows run up the frame, 0 = across). Default 90.
+   */
+  tuftFillAngle?: number;
+  /**
+   * Tuft fill only: tuft each shape's outline before filling it, for a crisp
+   * edge. Absent = true; stored only as `false`.
+   */
+  tuftOutline?: boolean;
+  /**
+   * Tufting only: stop the program before this toolpath so the operator can
+   * change yarn (M0). Never emitted before the first toolpath, whose yarn is
+   * loaded before the program starts. Absent = true; stored only as `false`.
+   */
+  tuftPause?: boolean;
   /**
    * Raw formula expressions (e.g. `"-stock"`, `"toolDia * 0.5"`) driving numeric
    * CAM fields parametrically. Evaluated against active document variables and stock.
@@ -638,6 +666,8 @@ export const DEFAULTS = {
   rasterLineInterval: 0.1,
   rasterMinPower: 0,
   halftoneLand: 0,
+  tuftRowSpacing: 4,
+  tuftFillAngle: 90,
 } as const;
 
 /**
@@ -734,6 +764,9 @@ export function opSeedDefaults(unit: Unit): OpSeedDefaults {
  * fires on every correct job trains people to ignore it, and then it is not
  * there for the pocket whose bit really cannot reach.
  *
+ * The two tufting types are `false` too: a tufting gun adds yarn and removes
+ * nothing, so "left the stock untouched" is every tufting job's correct result.
+ *
  * Total over `CAMOpType` on purpose — a new op type is a decision here, not a
  * silent inheritance of whatever the last branch happened to be.
  */
@@ -748,6 +781,8 @@ export const OP_EXPECTED_TO_CUT: Readonly<Record<CAMOpType, boolean>> = {
   "relief-rough": true,
   score: false,
   face: false,
+  "tuft-line": false,
+  "tuft-fill": false,
 };
 
 export const OP_HONOURS_START_DEPTH: Readonly<Record<CAMOpType, boolean>> = {
@@ -761,6 +796,9 @@ export const OP_HONOURS_START_DEPTH: Readonly<Record<CAMOpType, boolean>> = {
   face: true,
   inlay: false,
   "relief-rough": false,
+  // The needle goes to the machine's working Z, never a depth of the op's own.
+  "tuft-line": false,
+  "tuft-fill": false,
 };
 
 /**

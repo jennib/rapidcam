@@ -506,6 +506,11 @@ function rasterizeOp(
   offY: number,
   record: Recorder,
 ): void {
+  // A tufting gun pushes yarn through cloth and removes nothing. Left to the
+  // entity walk below, its lines would preview as grooves carved at the op's
+  // seeded mill depth — a picture of a cut no program makes.
+  if (op.type === "tuft-line" || op.type === "tuft-fill") return;
+
   if (op.type === "chamfer") {
     rasChamfer(op, entityMap, data, gridW, gridH, stockT, offX, offY, record);
     return;

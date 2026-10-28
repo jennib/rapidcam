@@ -189,6 +189,12 @@ exports[`collectClosedLoops is stable across every shipped example > surfaced-si
 ]
 `;
 
+exports[`collectClosedLoops is stable across every shipped example > tufted-door-mat.rcam 1`] = `
+[
+  "ent-mat",
+]
+`;
+
 exports[`collectClosedLoops is stable across every shipped example > tumbler-wrap.rcam 1`] = `[]`;
 
 exports[`collectClosedLoops is stable across every shipped example > vcarve-sign.rcam 1`] = `

@@ -12,9 +12,17 @@ import { registerModal } from "./modal";
 import { parseGcodePath, type ToolpathSegment, type ToolpathBounds } from "../cam/gcodePath";
 import { estimateGCodeTime, formatDuration, type TimeEstimateOptions } from "../cam/timeEstimate";
 import type { LintFinding } from "../cam/lint";
+import type { CheckKind, CheckRow, DrawingCheckSummary, ReasonKey } from "../cam/drawingCheck";
+import { track } from "../analytics";
+import type { WhatIfResult } from "../cam/drawingCheckWhatIf";
 import { setEstimateLabel } from "./camBar/opEstimateManager";
 import { t, tPlural } from "../i18n";
 import { lintMessage } from "./lintMessages";
+
+/** The drawing check's result, as the export preview shows it. */
+export type DrawingCheckView =
+  | { summary: DrawingCheckSummary; whatIf?: () => WhatIfResult[] }
+  | { notRunText: string };
 
 export interface ExportPreviewOptions {
   /** The full posted program (optional if pre-computed segments are provided). */
@@ -25,6 +33,10 @@ export interface ExportPreviewOptions {
   opCount: number;
   /** Human stock summary, e.g. "120 × 80 × 12mm". */
   stockLabel: string;
+  /** The summary line's template, when the default ("… · stock …") says the wrong thing. */
+  summaryKey?: string;
+  /** One more line under the summary, for something the picture alone would mislead about. */
+  note?: string;
   /** Pre-flight lint findings (may be empty). */
   findings: LintFinding[];
   /** Pre-computed toolpath segments for backplot (used for DSP/binary posts). */
@@ -50,6 +62,8 @@ export interface ExportPreviewOptions {
    * highlight, and finding rows are plain text, as headless callers expect.
    */
   highlight?: (ids: ReadonlySet<string> | null) => void;
+  /** Experimental drawing check (Machine Settings). Absent when the check is off. */
+  drawingCheck?: DrawingCheckView;
 }
 
 const CUT_COLOR = "#5aa0ff";
@@ -158,6 +172,207 @@ function drawBackplot(canvas: HTMLCanvasElement, gcode: string, cssW: number, cs
  * backdrop-click. If any finding is an error, the primary button reads "Export
  * anyway" and is styled as destructive.
  */
+/** Millimetres for display: two decimals, no trailing zeros. */
+const mm = (n: number | undefined): string => (n === undefined ? "?" : String(Number(n.toFixed(2))));
+
+function drawingCheckLine(r: CheckRow): string {
+  const op = r.op;
+  switch (r.kind) {
+    case "outside":
+      return t("exportPreview.drawingCheckOutside", { op, cells: String(r.cells ?? 0) });
+    case "missing":
+      return t("exportPreview.drawingCheckMissing", { op, cells: String(r.cells ?? 0) });
+    case "tabs":
+      return t("exportPreview.drawingCheckTabs", {
+        op,
+        found: String(r.found ?? 0),
+        expected: String(r.expected ?? 0),
+      });
+    case "depth":
+      return t("exportPreview.drawingCheckDepth", { op, program: mm(r.programValue), design: mm(r.designValue) });
+    case "tool":
+      return t("exportPreview.drawingCheckTool", { op, program: mm(r.programValue), design: mm(r.designValue) });
+    case "absent":
+      return t("exportPreview.drawingCheckAbsent", { op });
+    case "attached":
+      return t("exportPreview.drawingCheckAttached", { op, short: mm(r.programValue), stock: mm(r.designValue) });
+  }
+}
+
+function drawingCheckWhy(why: ReasonKey): string {
+  return t(why.key, why.params);
+}
+
+/**
+ * The drawing check as plain lines, for a confirm dialog's message: the summary,
+ * each finding, and what could not be checked and why. Information (overshoot)
+ * is left out, as in the preview.
+ */
+export function drawingCheckMessageLines(s: DrawingCheckSummary): string[] {
+  const lines = [t("exportPreview.drawingCheckSummary", { judged: String(s.judged), total: String(s.total) })];
+  if (s.judged > 0 && s.findings.length === 0) lines.push(t("exportPreview.drawingCheckClean"));
+  for (const r of s.findings) lines.push(drawingCheckLine(r));
+  for (const k of s.skipped) {
+    lines.push(t("exportPreview.drawingCheckSkipped", { op: k.op, why: drawingCheckWhy(k.why) }));
+  }
+  return lines;
+}
+
+/**
+ * One row of the drawing check block. A row that names shapes is a button that
+ * lights them, the same as a linked pre-flight finding.
+ */
+function drawingCheckRow(
+  text: string,
+  entityIds: string[],
+  color: string,
+  highlight: ExportPreviewOptions["highlight"],
+): HTMLElement {
+  const linked = !!highlight && entityIds.length > 0;
+  const row = document.createElement(linked ? "button" : "div");
+  row.className = linked ? "export-finding export-finding--linked" : "export-finding";
+  row.style.cssText =
+    `font-size:12px;line-height:1.4;color:${color};` +
+    (linked ? "background:none;border:0;padding:0;margin:0;text-align:left;cursor:pointer;font:inherit;" : "");
+  row.textContent = text;
+  if (linked) {
+    (row as HTMLButtonElement).type = "button";
+    row.title = t("exportPreview.showShapesTip");
+    row.addEventListener("click", () => highlight?.(new Set(entityIds)));
+  }
+  return row;
+}
+
+/**
+ * The what-if: the same check on copies of the document at a thicker and a
+ * thinner stock. It runs only when asked, and the document is never changed.
+ */
+function whatIfBlock(
+  run: () => WhatIfResult[],
+  highlight: ExportPreviewOptions["highlight"],
+): HTMLElement {
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "margin-top:6px;display:flex;flex-direction:column;gap:5px;";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn";
+  btn.style.cssText = "align-self:flex-start;font-size:12px;";
+  btn.textContent = t("exportPreview.drawingCheckWhatIfButton");
+  const out = document.createElement("div");
+  out.style.cssText = "display:flex;flex-direction:column;gap:5px;";
+  btn.addEventListener("click", () => {
+    out.replaceChildren();
+    const note = document.createElement("div");
+    note.style.cssText = "font-size:12px;line-height:1.4;opacity:0.7;";
+    note.textContent = t("exportPreview.drawingCheckWhatIfNote");
+    out.appendChild(note);
+    for (const r of run()) {
+      const head = document.createElement("div");
+      head.style.cssText = "font-size:12px;line-height:1.4;font-weight:600;margin-top:4px;";
+      head.textContent = t("exportPreview.drawingCheckWhatIfHead", { thickness: mm(r.thickness) });
+      out.appendChild(head);
+      if (r.summary.findings.length === 0) {
+        const clean = document.createElement("div");
+        clean.style.cssText = "font-size:12px;line-height:1.4;";
+        clean.textContent = t("exportPreview.drawingCheckWhatIfClean");
+        out.appendChild(clean);
+      }
+      for (const f of r.summary.findings) {
+        out.appendChild(drawingCheckRow(drawingCheckLine(f), f.entityIds, "#ff6b6b", highlight));
+      }
+    }
+  });
+  wrap.append(btn, out);
+  return wrap;
+}
+
+/**
+ * A finding the user judges not to be one. Hiding it is only a click: nothing is
+ * stored, and the kind of finding is counted (never which shape), when analytics
+ * consent allows, so the false alarms can be measured.
+ */
+function withDismiss(row: HTMLElement, kind: CheckKind): HTMLElement {
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "display:flex;align-items:flex-start;gap:8px;";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn";
+  btn.style.cssText = "flex:none;font-size:11px;padding:2px 6px;";
+  btn.textContent = t("exportPreview.drawingCheckNotAProblem");
+  btn.addEventListener("click", () => {
+    wrap.remove();
+    track("drawing_check_dismissed", { kind });
+  });
+  row.style.flex = "1";
+  wrap.append(row, btn);
+  return wrap;
+}
+
+/**
+ * The experimental drawing check: what the cut does against the drawing, what
+ * could not be checked and why, and the profile overshoot kept as information.
+ */
+function appendDrawingCheck(
+  body: HTMLElement,
+  view: DrawingCheckView,
+  highlight: ExportPreviewOptions["highlight"],
+): void {
+  const box = document.createElement("div");
+  box.className = "export-drawing-check";
+  box.style.cssText =
+    "margin-top:12px;padding:8px 10px;border-radius:6px;border:1px solid var(--border,#2a2c33);" +
+    "background:rgba(0,0,0,0.15);display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;";
+  const cap = document.createElement("div");
+  cap.style.cssText = "font-size:11px;text-transform:uppercase;letter-spacing:0.04em;opacity:0.6;";
+  cap.textContent = t("exportPreview.drawingCheckCap");
+  box.appendChild(cap);
+
+  if ("notRunText" in view) {
+    const note = document.createElement("div");
+    note.style.cssText = "font-size:12px;line-height:1.4;opacity:0.8;";
+    note.textContent = view.notRunText;
+    box.appendChild(note);
+  } else {
+    const s = view.summary;
+    const sum = document.createElement("div");
+    sum.style.cssText = "font-size:12px;line-height:1.4;opacity:0.8;";
+    sum.textContent = t("exportPreview.drawingCheckSummary", { judged: String(s.judged), total: String(s.total) });
+    box.appendChild(sum);
+    if (s.judged > 0 && s.findings.length === 0) {
+      const clean = document.createElement("div");
+      clean.style.cssText = "font-size:12px;line-height:1.4;";
+      clean.textContent = t("exportPreview.drawingCheckClean");
+      box.appendChild(clean);
+    }
+    for (const r of s.findings) {
+      const row = drawingCheckRow(drawingCheckLine(r), r.entityIds, "#ff6b6b", highlight);
+      box.appendChild(withDismiss(row, r.kind));
+    }
+    for (const o of s.overshoot) {
+      box.appendChild(
+        drawingCheckRow(
+          t("exportPreview.drawingCheckOvershoot", { op: o.op, cells: String(o.cells) }),
+          o.entityIds,
+          "var(--text-dim, #9aa0aa)",
+          highlight,
+        ),
+      );
+    }
+    if (view.whatIf) box.appendChild(whatIfBlock(view.whatIf, highlight));
+    for (const k of s.skipped) {
+      box.appendChild(
+        drawingCheckRow(
+          t("exportPreview.drawingCheckSkipped", { op: k.op, why: drawingCheckWhy(k.why) }),
+          [],
+          "var(--text-dim, #9aa0aa)",
+          highlight,
+        ),
+      );
+    }
+  }
+  body.appendChild(box);
+}
+
 export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> {
   return new Promise((resolve) => {
     const errors = opts.findings.filter((f) => f.severity === "error").length;
@@ -249,12 +464,19 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     // Summary line.
     const summary = document.createElement("div");
     summary.style.cssText = "margin-top:8px;font-size:12px;opacity:0.8;line-height:1.6;";
-    summary.textContent = tPlural("exportPreview.summary", opts.opCount, {
+    summary.textContent = tPlural(opts.summaryKey ?? "exportPreview.summary", opts.opCount, {
       stock: opts.stockLabel,
       cut: formatDuration(est.cutSeconds),
       rapid: formatDuration(est.rapidSeconds),
     });
     body.appendChild(summary);
+    if (opts.note) {
+      const note = document.createElement("div");
+      note.className = "export-preview-note";
+      note.style.cssText = "margin-top:2px;font-size:12px;opacity:0.8;";
+      note.textContent = opts.note;
+      body.appendChild(note);
+    }
     const fileRow = document.createElement("div");
     fileRow.style.cssText = "margin-top:2px;font-size:12px;opacity:0.6;";
     fileRow.textContent = `→ ${opts.filename}`;
@@ -293,6 +515,9 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
       }
       body.appendChild(box);
     }
+
+    // Drawing check (experimental): its own block, under the pre-flight findings.
+    if (opts.drawingCheck) appendDrawingCheck(body, opts.drawingCheck, opts.highlight);
 
     // Footer.
     const ftr = document.createElement("div");

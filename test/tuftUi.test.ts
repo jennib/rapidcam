@@ -1,0 +1,316 @@
+// @vitest-environment happy-dom
+/**
+ * The tufting machine type in the running UI: the toolpath dialog a tufting
+ * document opens, Machine Settings' gun section, and the canvas backplot.
+ *
+ * Each test asks what a user would see or what a click would write, because
+ * the defect this codebase leaks is "the app says something untrue" — a mill
+ * field shown on a tufting job, a setting saved that the generator can't use,
+ * a preview drawn on the wrong side of the frame — and a green typecheck sees
+ * none of them.
+ */
+
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { OpBackplotResult } from "../src/cam/gcodeWorkerClient";
+import { parseGcodePath } from "../src/cam/gcodePath";
+import type { CAMOperation } from "../src/cam/types";
+import { StorageKeys } from "../src/core/storageKeys";
+import { CADDocument } from "../src/model/document";
+import { LineEntity, RectEntity } from "../src/model/entities";
+import { CamBackplotManager } from "../src/ui/camBar/camBackplotManager";
+import { closeAllModals } from "../src/ui/modal";
+import { showMachineSettingsDialog } from "../src/ui/postSettingsDialog";
+import { mountCamBar } from "./support/camBar";
+
+/**
+ * Rows a mill toolpath shows on open that mean nothing to a tufting gun. (The
+ * spindle and plunge rows live in the tool section, which opens collapsed even
+ * on a mill — so the section's own summary stands in for them below.)
+ */
+const MILL_ROWS = ["Depth", "Stepdown"];
+
+function tuftDoc(): CADDocument {
+  const doc = new CADDocument({ width: 400, height: 300 }, "mm");
+  doc.machineKind = "tufting";
+  return doc;
+}
+
+function openAddDialog(doc: CADDocument): HTMLElement {
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  mountCamBar(host, doc);
+  const addBtn = [...host.querySelectorAll("button.cam-add-btn")].find((b) =>
+    b.textContent?.includes("Add Toolpath"),
+  ) as HTMLButtonElement | undefined;
+  if (!addBtn) throw new Error("no '+ Add Toolpath' button");
+  addBtn.click();
+  const dialog = document.querySelector(".tp-dialog") as HTMLElement | null;
+  if (!dialog) throw new Error("dialog did not open");
+  return dialog;
+}
+
+/** A field row by its label's start, and whether the user can see it. */
+function row(root: HTMLElement, label: string): HTMLElement | undefined {
+  return [...root.querySelectorAll(".tp-field")].find((f) =>
+    f.querySelector("label")?.textContent?.startsWith(label),
+  ) as HTMLElement | undefined;
+}
+const shown = (el: HTMLElement | undefined | null): boolean => {
+  for (let e = el; e; e = e.parentElement) if (e.style.display === "none") return false;
+  return !!el;
+};
+
+beforeEach(() => {
+  localStorage.clear();
+});
+afterEach(() => {
+  closeAllModals();
+  document.body.innerHTML = "";
+});
+
+describe("the toolpath dialog on a tufting job", () => {
+  it("offers only the two tufting types, fill first", () => {
+    const dialog = openAddDialog(tuftDoc());
+    const sel = dialog.querySelector<HTMLSelectElement>('[data-testid="op-type-select"]');
+    expect([...(sel?.options ?? [])].map((o) => o.value)).toEqual(["tuft-fill", "tuft-line"]);
+    expect(sel?.value).toBe("tuft-fill");
+  });
+
+  it("shows the tufting rows and none of a mill's", () => {
+    const dialog = openAddDialog(tuftDoc());
+    expect(shown(row(dialog, "Stitch speed"))).toBe(true);
+    expect(shown(row(dialog, "Row spacing"))).toBe(true);
+    expect(shown(row(dialog, "Rows run"))).toBe(true);
+    for (const mill of MILL_ROWS)
+      expect(shown(row(dialog, mill)), `${mill} on a tufting job`).toBe(false);
+    expect(shown(dialog.querySelector(".tp-tool-summary")), "the tool section").toBe(false);
+  });
+
+  it("control: those mill rows exist and show on a mill, so their absence above means something", () => {
+    const mill = new CADDocument({ width: 400, height: 300 }, "mm");
+    const r = mill.add(new RectEntity({ x: 50, y: 50 }, { x: 150, y: 120 }, "R1"));
+    r.selected = true;
+    const dialog = openAddDialog(mill);
+    for (const label of MILL_ROWS) expect(shown(row(dialog, label)), label).toBe(true);
+    expect(shown(dialog.querySelector(".tp-tool-summary")), "the tool section").toBe(true);
+    expect(shown(row(dialog, "Stitch speed"))).toBe(false);
+  });
+
+  it("shows no section but the geometry and its own — on open and after a type change", () => {
+    // The drive that found the inlay fit's "Pocket depth" and "Glue gap" on a
+    // tufting background: every other section decides its own visibility only
+    // when its update runs, so asking about named rows missed a whole section.
+    const titles = (dialog: HTMLElement): string[] =>
+      [...dialog.querySelectorAll<HTMLElement>(".tp-dialog-section-title")]
+        .filter((h) => shown(h))
+        .map((h) => (h.textContent ?? "").trim().toLowerCase());
+    const dialog = openAddDialog(tuftDoc());
+    expect(titles(dialog)).toEqual(["geometry", "tufting"]);
+    const sel = dialog.querySelector<HTMLSelectElement>('[data-testid="op-type-select"]');
+    if (!sel) throw new Error("no type select");
+    sel.value = "tuft-line";
+    sel.dispatchEvent(new Event("change"));
+    expect(titles(dialog)).toEqual(["geometry", "tufting"]);
+  });
+
+  it("a line hides the rows only a fill reads", () => {
+    const dialog = openAddDialog(tuftDoc());
+    const sel = dialog.querySelector<HTMLSelectElement>('[data-testid="op-type-select"]');
+    if (!sel) throw new Error("no type select");
+    sel.value = "tuft-line";
+    sel.dispatchEvent(new Event("change"));
+    expect(shown(row(dialog, "Stitch speed"))).toBe(true);
+    expect(shown(row(dialog, "Row spacing"))).toBe(false);
+    expect(shown(row(dialog, "Rows run"))).toBe(false);
+    expect(shown(row(dialog, "Stop to change yarn"))).toBe(true);
+  });
+
+  it("Apply writes a fill with only the fields that do something", () => {
+    const doc = tuftDoc();
+    const r = doc.add(new RectEntity({ x: 50, y: 50 }, { x: 150, y: 120 }, "R1"));
+    r.selected = true;
+    const dialog = openAddDialog(doc);
+    dialog.querySelector<HTMLButtonElement>(".tp-apply-btn")?.click();
+    expect(doc.operations).toHaveLength(1);
+    const op = doc.operations[0];
+    expect(op).toMatchObject({
+      type: "tuft-fill",
+      name: "Tuft Fill 1",
+      entityIds: ["R1"],
+      tuftRowSpacing: 4,
+      tuftFillAngle: 90,
+    });
+    // The two default-on switches are only ever written as false.
+    expect("tuftOutline" in op && op.tuftOutline !== undefined).toBe(false);
+    expect(op.tuftPause).toBeUndefined();
+  });
+
+  it("an open line picked on its own opens as a Tuft Line", () => {
+    const doc = tuftDoc();
+    const l = doc.add(new LineEntity({ x: 10, y: 10 }, { x: 90, y: 40 }, "L1"));
+    l.selected = true;
+    const dialog = openAddDialog(doc);
+    expect(dialog.querySelector<HTMLSelectElement>('[data-testid="op-type-select"]')?.value).toBe(
+      "tuft-line",
+    );
+  });
+});
+
+describe("toolpath cards on a tufting job", () => {
+  it("say a yarn change only where the program stops for one, and give the rows a unit", () => {
+    const doc = tuftDoc();
+    doc.add(new RectEntity({ x: 50, y: 50 }, { x: 150, y: 120 }, "R1"));
+    const op = (id: string, name: string): CAMOperation =>
+      ({
+        id,
+        name,
+        type: "tuft-fill",
+        entityIds: ["R1"],
+        side: "outside",
+        toolType: "end-mill",
+        toolNumber: 1,
+        diameter: 6,
+        feedrate: 1200,
+        plungeRate: 300,
+        spindleSpeed: 0,
+        safeZ: 5,
+        depth: -3,
+        stepdown: 1,
+        stepover: 0.4,
+        tuftRowSpacing: 4,
+      }) as CAMOperation;
+    doc.operations.push(op("a", "First"), op("b", "Second"));
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    mountCamBar(host, doc);
+    const params = [...host.querySelectorAll(".tp-op-item")].map(
+      (c) => c.querySelector(".tp-op-params")?.textContent ?? "",
+    );
+    expect(params).toHaveLength(2);
+    expect(params[0]).not.toMatch(/yarn change/);
+    expect(params[1]).toMatch(/yarn change/);
+    expect(params[0]).toMatch(/rows 4(\.00)? mm, vertical/);
+  });
+});
+
+describe("Machine Settings: the tufting gun", () => {
+  const open = (doc: CADDocument): HTMLElement => {
+    showMachineSettingsDialog({ doc, pushHistory: () => {} });
+    const dlg = document.querySelector(".post-settings-dialog") as HTMLElement | null;
+    if (!dlg) throw new Error("Machine Settings did not open");
+    return dlg;
+  };
+  const field = (dlg: HTMLElement, label: string): HTMLInputElement => {
+    const lab = [...dlg.querySelectorAll("label")].find((l) =>
+      l.textContent?.trim().startsWith(label),
+    );
+    const input = lab?.parentElement?.querySelector("input, select");
+    if (!input) throw new Error(`no field "${label}"`);
+    return input as HTMLInputElement;
+  };
+  const save = (dlg: HTMLElement): void => {
+    const btn = [...dlg.querySelectorAll("button")].find((b) => b.textContent === "Save");
+    if (!btn) throw new Error("no Save");
+    btn.click();
+  };
+
+  it("shows the gun's settings and hides the mill's for a tufting machine", () => {
+    const dlg = open(tuftDoc());
+    expect(shown(dlg.querySelector(".post-settings-tufting"))).toBe(true);
+    const pp = [...dlg.querySelectorAll("label")].find((l) => l.textContent === "Post-processor");
+    expect(shown(pp ?? null)).toBe(false);
+    const tc = [...dlg.querySelectorAll("span")].find((s) =>
+      s.textContent?.startsWith("Automatic tool changer"),
+    );
+    expect(shown(tc ?? null)).toBe(false);
+  });
+
+  it("is hidden for a mill, which shows its post-processor and tool changer instead", () => {
+    const dlg = open(new CADDocument({ width: 200, height: 150 }));
+    expect(shown(dlg.querySelector(".post-settings-tufting"))).toBe(false);
+    const pp = [...dlg.querySelectorAll("label")].find((l) => l.textContent === "Post-processor");
+    expect(shown(pp ?? null)).toBe(true);
+    const tc = [...dlg.querySelectorAll("span")].find((s) =>
+      s.textContent?.startsWith("Automatic tool changer"),
+    );
+    expect(shown(tc ?? null)).toBe(true);
+  });
+
+  it("saves what was typed, to the machine profile and not the drawing", () => {
+    const doc = tuftDoc();
+    const dlg = open(doc);
+    field(dlg, "Needle in at Z").value = "-3.5";
+    field(dlg, "Gun angles").value = "0, 90, 180";
+    save(dlg);
+    const stored = JSON.parse(localStorage.getItem(StorageKeys.machineTufting) ?? "{}");
+    expect(stored).toMatchObject({ workZ: -3.5, stops: [0, 90, 180], turn: "stops" });
+    expect(JSON.stringify(doc.snapshot())).not.toContain("workZ");
+  });
+
+  it("refuses to save a gun with no angles, or with the needle in and out at one Z", () => {
+    const dlg = open(tuftDoc());
+    field(dlg, "Gun angles").value = "none";
+    save(dlg);
+    expect(localStorage.getItem(StorageKeys.machineTufting)).toBeNull();
+    expect(document.querySelector(".post-settings-dialog")).not.toBeNull(); // still open
+    field(dlg, "Gun angles").value = "0, 180";
+    field(dlg, "Needle out at Z").value = field(dlg, "Needle in at Z").value;
+    save(dlg);
+    expect(localStorage.getItem(StorageKeys.machineTufting)).toBeNull();
+  });
+});
+
+describe("the canvas backplot of a tufting job", () => {
+  /** A program the generator might post for a stitch at machine X390 (design X10, mirrored). */
+  const PROGRAM = "G21\nG90\nG0 Z15\nG0 X390 Y10 A90\nG1 Z-2 F500\nG1 X390 Y60 F1000\nG0 Z15\n";
+
+  const backplot = (doc: CADDocument, mirror: boolean): Promise<{ x: number; y: number }[]> => {
+    const op = {
+      id: "t1",
+      name: "Line",
+      type: "tuft-line",
+      entityIds: ["L1"],
+      side: "outside",
+      toolType: "end-mill",
+      toolNumber: 1,
+      diameter: 6,
+      feedrate: 1000,
+      plungeRate: 300,
+      spindleSpeed: 0,
+      safeZ: 5,
+      depth: -3,
+      stepdown: 1,
+      stepover: 0.4,
+    } as CAMOperation;
+    doc.add(new LineEntity({ x: 10, y: 10 }, { x: 10, y: 60 }, "L1"));
+    doc.operations.push(op);
+    const fn = async (_d: CADDocument, ops: CAMOperation[]): Promise<OpBackplotResult[]> =>
+      ops.map((o) => ({ id: o.id, segments: parseGcodePath(PROGRAM).segments }));
+    new CamBackplotManager(doc, () => ({ tufting: { mirror } }), fn).refresh();
+    return new Promise((resolve) => {
+      const t = setInterval(() => {
+        const layer = doc.toolpathBackplots[0];
+        if (!layer) return;
+        clearInterval(t);
+        resolve(layer.segments.filter((s) => !s.rapid).flatMap((s) => s.pts));
+      }, 20);
+    });
+  };
+
+  it("maps a mirrored program back onto the drawing", async () => {
+    const pts = await backplot(tuftDoc(), true);
+    expect(pts.length).toBeGreaterThan(0);
+    for (const p of pts) expect(p.x).toBeCloseTo(10);
+  });
+
+  it("and leaves an unmirrored one where it is", async () => {
+    const pts = await backplot(tuftDoc(), false);
+    for (const p of pts) expect(p.x).toBeCloseTo(390);
+  });
+
+  it("draws a row as wide as the row spacing, not a cutter", async () => {
+    const doc = tuftDoc();
+    await backplot(doc, true);
+    expect(doc.toolpathBackplots[0].diameter).toBe(4);
+  });
+});

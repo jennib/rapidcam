@@ -273,7 +273,8 @@ describe("the invariant: every cuttable shape is proposed or skipped, exactly on
       const file = parseRcam(readFileSync(join(examplesDir, f), "utf8"));
       const doc = new CADDocument({ width: 100, height: 100 });
       applyFile(doc, file);
-      if (doc.isLaser) continue;
+      // The rules are mill rules: a laser or tufting document is proposed nothing.
+      if (doc.isLaser || doc.isTufting) continue;
       // Strip the example's own toolpaths: the question is what the rules propose
       // for the bare drawing, not whether they agree with a hand-made job.
       doc.operations = [];
