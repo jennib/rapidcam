@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { normalizeRcam, type RcamFile } from "./fileio";
 import { isLaser, isRotary, type MachineKind } from "../model/document";
 
-export type ExampleProcess = "cnc" | "laser";
+export type ExampleProcess = "cnc" | "laser" | "tufting";
 export type ExampleStock = "flat" | "rotary";
 
 export interface ExampleKindInfo {
@@ -44,6 +44,12 @@ const KIND_METADATA: Record<
     stock: "rotary",
     label: "Rotary Laser",
     badgeClass: "welcome-badge--laser-rotary",
+  },
+  tufting: {
+    process: "tufting",
+    stock: "flat",
+    label: "Tufting",
+    badgeClass: "welcome-badge--tufting",
   },
 };
 
@@ -110,6 +116,7 @@ export const ORDER = [
   "fold-tray.rcam",
   "rotary-spiral-dowel.rcam",
   "tumbler-wrap.rcam",
+  "tufted-door-mat.rcam",
 ];
 
 /** The example promoted to the welcome screen's full-width "Featured" slot. */

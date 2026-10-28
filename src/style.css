@@ -4397,6 +4397,12 @@ button.btn.btn-primary:hover:not(:disabled) {
   border: 1px solid rgba(168, 85, 247, 0.4);
 }
 
+.welcome-badge--tufting {
+  background: rgba(236, 72, 153, 0.18);
+  color: #f472b6;
+  border: 1px solid rgba(236, 72, 153, 0.38);
+}
+
 .welcome-example-card:hover .welcome-example-thumb {
   color: var(--accent);
 }

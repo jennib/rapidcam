@@ -58,7 +58,7 @@
 import type { OpCombo } from "../camBarHelpers";
 import { t } from "../../i18n";
 
-export type MachineKindFor = "mill" | "laser";
+export type MachineKindFor = "mill" | "laser" | "tufting";
 
 /**
  * Everything a row states about an op type. `combo` is NOT here: it is the
@@ -196,6 +196,22 @@ const TABLE = {
     label: "Score / Fold (low power)",
     blurb: "A low-power pass that scores a fold line into the material without cutting through.",
     machines: ["laser"],
+  },
+  // Fill first: a rug is mostly filled shapes, and a list is read top down.
+  "tuft-fill": {
+    name: "Tuft Fill",
+    label: "Tuft fill (solid area)",
+    // tuftgcode.ts planTuftOps: the outline first unless tuftOutline === false,
+    // then rows tuftRowSpacing apart, even-odd so counters stay empty.
+    blurb:
+      "Fills each closed shape with rows of yarn, after tufting its outline. Holes — the middle of an O — stay empty.",
+    machines: ["tufting"],
+  },
+  "tuft-line": {
+    name: "Tuft Line",
+    label: "Tuft line (follow a line)",
+    blurb: "Tufts one row of yarn along each line — an outline, a stroke, a border.",
+    machines: ["tufting"],
   },
 } satisfies Record<OpCombo, OpTypeBody>;
 

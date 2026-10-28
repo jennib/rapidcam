@@ -116,6 +116,16 @@ export const CAM_TERMS = {
   minPower:
     "Power for the lightest dot in a picture; Power is for the blackest. Raise it if the faintest tones are too faint to mark your material.",
   ditherInvert: "Burn the light areas of the picture instead of the dark ones.",
+  tuftStitchSpeed:
+    "How fast the gun travels while it tufts. Slower packs the stitches closer together; match it to how fast your gun stitches.",
+  tuftRowSpacing:
+    "The distance between neighbouring rows of yarn: the gauge. Closer rows make a denser pile and use more yarn.",
+  tuftFillDirection:
+    "Which way the rows run, in the design as drawn. Each row is stitched the way your machine allows: on a machine whose Y only climbs, upright rows always go bottom to top.",
+  tuftOutline:
+    "Tuft around each shape before filling it, so the edge is crisp and the rows have a line to stop at.",
+  tuftPause:
+    "Stop before this toolpath so you can change the yarn. Untick it when this toolpath uses the same yarn as the one before it.",
   vcarveFlatDepth:
     "The FLOOR of a V-carve, not its cut depth. The bit follows the shape's own width — deeper where it is wide, rising to a point where it narrows — until it reaches this depth; everything wider than that bottoms out on a flat floor, cleared by the V-bit itself on rings at the V-carve pitch. 0 means no floor at all: every stroke runs to its natural point. Set a floor when the shapes are far enough apart that the point would otherwise run deeper than you want, or through the stock.",
 } as const;

@@ -467,11 +467,14 @@ export class CamBar {
     // a laser and show "Material Test" instead. Re-evaluated here so it follows a
     // machine-type change.
     const laser = this.doc.isLaser;
-    if (this.libBtn) this.libBtn.style.display = laser ? "none" : "";
+    // A tufting gun has no cutters and no suggestion rules: its toolpaths are
+    // two types, picked in the toolpath dialog.
+    const tufting = this.doc.isTufting;
+    if (this.libBtn) this.libBtn.style.display = laser || tufting ? "none" : "";
     if (this.testBtn) this.testBtn.style.display = laser ? "" : "none";
     if (this.presetBtn) this.presetBtn.style.display = laser ? "" : "none";
     if (this.fromLayersBtn) this.fromLayersBtn.style.display = laser ? "" : "none";
-    if (this.suggestBtn) this.suggestBtn.style.display = laser ? "none" : "";
+    if (this.suggestBtn) this.suggestBtn.style.display = laser || tufting ? "none" : "";
     // Tile/Two-sided are flat-mill-only — hidden for a rotary job.
     this.updateModeButtons();
     // Before the empty-list return below, not after: this is the state the

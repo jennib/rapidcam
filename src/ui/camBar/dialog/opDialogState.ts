@@ -169,6 +169,15 @@ export interface OpState {
   reliefRough: RoughStageState | null;
   /** Whether the relief job writes a roughing pass. */
   includeRough: boolean;
+  // tufting (machineKind === "tufting")
+  /** Tuft fill: mm between rows of yarn. */
+  tuftRowSpacing: number;
+  /** Tuft fill: the rows' direction in the design, degrees (90 = up). */
+  tuftFillAngle: number;
+  /** Tuft fill: tuft the outline before the rows. */
+  tuftOutline: boolean;
+  /** Stop to change yarn before this toolpath. */
+  tuftPause: boolean;
   paramExprs: Record<string, string>;
 }
 
@@ -420,6 +429,10 @@ export function createInitialOpState(
     // A new relief defaults to including the roughing pass; editing one reflects
     // whether a roughing op actually exists.
     includeRough: isRelief && (existing === null ? true : rough !== null),
+    tuftRowSpacing: finish?.tuftRowSpacing ?? seed.tuftRowSpacing,
+    tuftFillAngle: finish?.tuftFillAngle ?? seed.tuftFillAngle,
+    tuftOutline: finish?.tuftOutline !== false,
+    tuftPause: finish?.tuftPause !== false,
     paramExprs: finish?.paramExprs ? { ...finish.paramExprs } : {},
   };
 }

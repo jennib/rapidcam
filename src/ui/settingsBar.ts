@@ -605,11 +605,11 @@ export class SettingsBar {
     if (this.titleEl) this.titleEl.textContent = t("projectSettings.title");
     if (this.toggleBtn) this.toggleBtn.title = t("common.collapseExpand");
 
-    this.setGroupTitle(this.stockRectGroup, t("projectSettings.stock"));
+    this.relabelForMachine();
     this.setGroupTitle(this.stockGroup, t("projectSettings.material"));
     this.setGroupTitle(this.originGroup, t("projectSettings.origin"));
     this.setGroupTitle(this.endGroup, t("projectSettings.endPosition"));
-    this.setGroupTitle(this.parkGroup, t("projectSettings.toolChange"));
+
     this.setGroupTitle(this.jobGroup, t("projectSettings.job"));
 
     this.setFieldLabel(this.stockFillsField, t("projectSettings.fillsSheet"));
@@ -655,17 +655,6 @@ export class SettingsBar {
       }
     }
 
-    if (this.originYSelect) {
-      const originYLabels: Record<string, string> = {
-        front: t("projectSettings.originFront"),
-        center: t("projectSettings.originCenter"),
-        back: t("projectSettings.originBack"),
-      };
-      for (const opt of Array.from(this.originYSelect.options)) {
-        if (originYLabels[opt.value]) opt.textContent = originYLabels[opt.value];
-      }
-    }
-
     if (this.originZSelect) {
       const originZLabels: Record<string, string> = {
         top: t("projectSettings.originTop"),
@@ -677,6 +666,35 @@ export class SettingsBar {
     }
 
     this.refresh();
+  }
+
+  /**
+   * The labels that depend on the machine type as well as the language: a
+   * tufting job's stock is the frame of cloth, its tool change is a yarn
+   * change, and its frame stands upright, so the Y origin is bottom/top rather
+   * than front/back. Called from both `relabel` and `refresh`, because either
+   * the language or the machine type can change under it.
+   */
+  private relabelForMachine(): void {
+    const tufting = this.doc.isTufting;
+    this.setGroupTitle(
+      this.stockRectGroup,
+      t(tufting ? "projectSettings.frame" : "projectSettings.stock"),
+    );
+    this.setGroupTitle(
+      this.parkGroup,
+      t(tufting ? "projectSettings.yarnChange" : "projectSettings.toolChange"),
+    );
+    if (this.originYSelect) {
+      const originYLabels: Record<string, string> = {
+        front: t(tufting ? "projectSettings.originBottom" : "projectSettings.originFront"),
+        center: t("projectSettings.originCenter"),
+        back: t(tufting ? "projectSettings.originTopEdge" : "projectSettings.originBack"),
+      };
+      for (const opt of Array.from(this.originYSelect.options)) {
+        if (originYLabels[opt.value]) opt.textContent = originYLabels[opt.value];
+      }
+    }
   }
 
   private refresh(): void {
@@ -747,8 +765,16 @@ export class SettingsBar {
       this.endXInput.value = formatLength(ep ? ep.x : 0, u);
     if (document.activeElement !== this.endYInput)
       this.endYInput.value = formatLength(ep ? ep.y : 0, u);
-    // Tool-change park — mill only.
+    // Tool-change park — mill only; on a tufting gun it is where the gun waits
+    // while the yarn is changed.
     this.parkGroup.style.display = this.doc.isLaser ? "none" : "";
+    // A tufting job's frame holds cloth: there is no thickness to cut through
+    // and no Z zero to choose (the gun's Z positions are the machine's). The
+    // vertical frame's Y runs bottom to top, so its origin reads that way.
+    const tufting = this.doc.isTufting;
+    this.stockGroup.style.display = tufting ? "none" : "";
+    this.originZField.style.display = tufting ? "none" : "";
+    this.relabelForMachine();
     const tp = this.doc.toolChangePosition;
     this.parkCheck.checked = !!tp;
     this.parkXInput.disabled = !tp;

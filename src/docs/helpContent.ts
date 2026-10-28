@@ -678,6 +678,84 @@ export const HELP_TOPICS: HelpTopic[] = [
   },
 
   // ==========================================
+  // 6b. TUFTING
+  // ==========================================
+  // Every claim here is read off cam/tuftgcode.ts, cam/tufting/* and the
+  // Machine Settings / toolpath dialog rows (tuftMachineSection.ts,
+  // sections/tuftSection.ts). Change one of those and this changes with it.
+  {
+    id: "tufting",
+    title: "Tufting Rugs with a CNC Tufting Gun",
+    category: "CAM & Toolpaths",
+    summary:
+      "Set up a tufting gun, fill shapes with rows of yarn or follow lines, and post G-code that keeps the gun facing the way it travels.",
+    keywords: [
+      "tufting",
+      "tuft",
+      "rug",
+      "yarn",
+      "carpet",
+      "tufting gun",
+      "pile",
+      "a axis",
+      "grblhal",
+      "mirror",
+    ],
+    sections: [
+      {
+        heading: "Set up the machine",
+        body: 'Choose "Tufting gun (rug)" as the machine type in New Project or Machine Settings. The drawing is the rug as it should look from the front; the frame of cloth is the stock. Machine Settings then shows a Tufting gun section:',
+        tips: [
+          "Needle in at Z and Needle out at Z: where Z presses the gun's foot against the cloth, and where it lifts the needle clear to travel and turn. Zero Z with the foot touching the cloth.",
+          'Gun turning (A axis): "To set angles, needle out" stitches each line with the gun at the nearest of the angles you list (0, 45, 90, 135, 180 to start with) and lifts the needle to turn. "Freely, while stitching" turns the gun along curves between a lowest and highest angle, and lifts at corners sharper than the lift angle.',
+          "Y only moves up while stitching: every line is stitched bottom to top, and the gun travels back down with the needle out.",
+          "Mirror left-right: a rug is tufted from its back, so the program is mirrored for the front to read the way you drew it. Untick it if your design is already mirrored.",
+          "Gun on and Gun off: the G-code that switches the gun (M3 S1000 and M5 to start with). Leave them blank to run the gun by hand. Wait after gun on gives it time to reach speed.",
+        ],
+        callout: {
+          type: "note",
+          title: "Which way is A0",
+          text: "A0 means the gun travels right (+X), A90 up and A180 left, as seen from the gun's side of the cloth. Zero your A axis that way. If it turns the wrong way, reverse the A direction on the controller ($3 on grblHAL).",
+        },
+      },
+      {
+        heading: "One toolpath per yarn",
+        body: "A tufting job has two toolpath types:",
+        tips: [
+          "Tuft fill: fills each closed shape with rows of yarn, Row spacing apart, after tufting its outline (untick Tuft the outline first to skip it). Rows run vertical, horizontal or diagonal; holes such as the middle of an O stay empty.",
+          "Tuft line: tufts one row of yarn along each line, open or closed. Lines that meet end to end are joined first, so the gun doesn't lift at every join.",
+          "Stop to change yarn first puts an M0 pause before the toolpath, never before the first one. Set a Yarn Change position in Project Settings and the gun moves there before each pause.",
+          "Stitch speed is how fast the gun travels while it tufts.",
+        ],
+      },
+      {
+        heading: "How the program is stitched",
+        body: "Each stretch of stitching is one run: travel with the needle out while the gun turns, needle in, gun on and a short wait, stitch, gun off, needle out. RapidCAM cuts every line into runs the gun can stitch facing the way it travels:",
+        tips: [
+          "When Y only goes up, a line drawn downhill is stitched from its lower end, and a circle becomes two halves, each stitched bottom to top.",
+          "A gun with set angles lifts to turn wherever a line needs a different angle. A freely turning gun turns as it stitches, using inverse-time (G93) moves so turning doesn't slow the stitch.",
+          "Upright fill rows are all stitched bottom to top. Rows across alternate direction, so the gun steps to the next row instead of travelling back.",
+          "A line in a direction the gun can't face at all is left out, and the program says so in a NOTE.",
+        ],
+      },
+      {
+        heading: "Checks and preview",
+        body: "Before you export, the pre-flight reads the finished program back and reports any rapid with the needle in the cloth, any stitch that moves down when Y may only go up, any turn with the needle in, any angle the gun can't reach, any stitch that doesn't run the way the gun is pointing, and any stitch outside the frame.",
+        tips: [
+          "The drawing shows every toolpath's stitch paths in its colour, over the design as you drew it. Select a toolpath to see its travel moves and arrows for the way each run is stitched; with View ▸ Tool Swath on, it is drawn as wide as a row of yarn.",
+          "The 3-D preview has nothing to carve for a tufting job, and says so.",
+          "The run-time estimate leaves out the time the gun takes to turn.",
+        ],
+        callout: {
+          type: "warning",
+          title: "Dry-run the first program",
+          text: "Tufting support is new and has not yet run on a real tufting machine. Run your first program with the gun switched off and no cloth in the frame, and watch that the gun turns and travels the way you expect.",
+        },
+      },
+    ],
+  },
+
+  // ==========================================
   // 7. TOOL LIBRARY & FEEDS/SPEEDS
   // ==========================================
   {

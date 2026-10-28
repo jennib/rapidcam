@@ -61,6 +61,7 @@ export function postPrograms(
     bed: opts.bed,
     clampCeiling: opts.clampCeiling,
     toolChangerAssumed: opts.toolChangerAssumed,
+    tufting: opts.tufting,
   };
   const isRotary = doc.isRotary;
   const hasBottom = !!doc.flip && doc.operations.some((op) => (op.face ?? "top") === "bottom");

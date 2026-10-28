@@ -357,6 +357,10 @@ export const fr: TranslationDictionary = {
     "centerBothTip": "Centrer dans la forme sélectionnée (sur les deux axes)"
   },
   "projectSettings": {
+    "frame": "Cadre",
+    "yarnChange": "Changement de fil",
+    "originBottom": "Bas",
+    "originTopEdge": "Haut",
     "title": "Paramètres du projet",
     "sheet": "Feuille",
     "cylinder": "Cylindre",
@@ -660,6 +664,7 @@ export const fr: TranslationDictionary = {
     "sendEmail": "Envoyer par e-mail"
   },
   "machineKinds": {
+    "tufting": "Pistolet de tufting (tapis)",
     "mill": "Fraiseuse CNC",
     "millRotary": "Fraiseuse CNC — Axe rotatif / 4e axe",
     "laser": "Laser",
@@ -728,6 +733,8 @@ export const fr: TranslationDictionary = {
     "safeZ": "Z de sécurité ({unit})"
   },
   "welcome": {
+    "badgeTufting": "Tufting",
+    "filterTufting": "Tufting",
     "welcomeBack": "Bon retour",
     "welcomeTitle": "Bienvenue sur RapidCAM",
     "welcomeDesc": "RapidCAM transforme un dessin en code G pour votre CNC ou votre laser. Dessinez la pièce avec des dimensions exactes, ajoutez des trajectoires pour les profils, poches, gravures en V, reliefs 3D et gravures, puis générez le programme. « Paramétrique » signifie que, lorsque vous changez un nombre, tout le dessin suit.",
@@ -779,6 +786,9 @@ export const fr: TranslationDictionary = {
     "aiDocsHint": "Agents IA : docs sur rcamhub.com/llms.txt"
   },
   "newProject": {
+    "frame": "Cadre (toile)",
+    "originYBottom": "Bas",
+    "originYTop": "Haut",
     "title": "Nouveau projet",
     "discardWarning": "Avertissement · La création d'un nouveau projet efface le dessin actuel. Enregistrez d'abord si vous souhaitez le conserver.",
     "projectName": "Nom du projet",
@@ -882,6 +892,11 @@ export const fr: TranslationDictionary = {
     "experimentalAgree": "J'ai compris, continuer"
   },
   "exportPreview": {
+    "summaryTufting": {
+      "one": "{count} trajectoire · cadre {stock} · piqûre {cut}, déplacement {rapid}",
+      "other": "{count} trajectoires · cadre {stock} · piqûre {cut}, déplacement {rapid}"
+    },
+    "tuftMirroredNote": "Affiché tel que la machine l'exécutera : en miroir, car le tapis est tufté par l'envers.",
     "drawingCheckNotAProblem": "Pas un problème",
     "drawingCheckWhatIfButton": "Et si la matière était plus épaisse ou plus fine ?",
     "drawingCheckWhatIfNote": "Seules des copies sont vérifiées. Votre dessin ne change pas.",
@@ -1333,6 +1348,10 @@ export const fr: TranslationDictionary = {
     "scale": "Sélectionner d'abord les objets, puis glisser pour changer leur échelle"
   },
   "examples": {
+    "tufted-door-mat": {
+      "name": "Paillasson tufté",
+      "description": "Un paillasson HELLO pour pistolet de tufting : lettres jaunes, fond bleu qui laisse les lettres libres, et un rang gris en bordure. Le programme est en miroir, car un tapis se tufte par l'envers."
+    },
     "block-hole-pattern": {
       "name": "Motif de perçage par bloc",
       "description": "Une définition de bloc insérée quatre fois — modifiez-la une fois, les quatre suivent."
@@ -1427,6 +1446,14 @@ export const fr: TranslationDictionary = {
     }
   },
   "opType": {
+    "tuft-fill": {
+      "label": "Remplissage tufting (surface pleine)",
+      "blurb": "Remplit chaque forme fermée de rangs de fil, après avoir tufté son contour. Les trous — le milieu d'un O — restent vides."
+    },
+    "tuft-line": {
+      "label": "Ligne tufting (suivre une ligne)",
+      "blurb": "Tufte un rang de fil le long de chaque ligne : un contour, un trait, une bordure."
+    },
     "profile-outside": {
       "label": "Contour (extérieur)",
       "laserLabel": "Découpe (extérieure)",
@@ -1479,6 +1506,11 @@ export const fr: TranslationDictionary = {
     }
   },
   "camTerms": {
+    "tuftStitchSpeed": "La vitesse à laquelle le pistolet avance en tuftant. Plus lent resserre les points ; réglez-la sur la cadence de votre pistolet.",
+    "tuftRowSpacing": "La distance entre deux rangs de fil voisins : la jauge. Des rangs plus serrés donnent un velours plus dense et consomment plus de fil.",
+    "tuftFillDirection": "Le sens des rangs, dans le dessin tel qu'il est tracé. Chaque rang est piqué comme la machine le permet : sur une machine dont le Y ne fait que monter, les rangs verticaux vont toujours de bas en haut.",
+    "tuftOutline": "Tufte le contour de chaque forme avant de la remplir, pour un bord net et une ligne où les rangs s'arrêtent.",
+    "tuftPause": "S'arrête avant cette trajectoire pour que vous changiez de fil. Décochez-la quand cette trajectoire utilise le même fil que la précédente.",
     "depth": "Jusqu'où va cette coupe, mesurée directement depuis le dessus du brut — le même repère que Profondeur de départ, pas relatif à elle. Si Profondeur de départ reste à 0, c'est toute la coupe ; en la réglant, l'outil n'enlève que la matière entre les deux.",
     "diameter": "Largeur de coupe de l'outil. Les outils plus grands enlèvent la matière plus vite mais n'atteignent pas les angles serrés.",
     "stepdown": "Profondeur de passe à chaque cycle. Des passes plus faibles ménagent l'outil mais augmentent le nombre de passes.",
@@ -1778,6 +1810,10 @@ export const fr: TranslationDictionary = {
     "added": "{type} ajouté(e)"
   },
   "opItem": {
+    "tuftRows": "rangs {spacing}, {dir}",
+    "tuftYarnChange": "changement de fil avant",
+    "notForTufting": "Pas une trajectoire de tufting : ignorée sur cette machine",
+    "tuftingOnly": "Trajectoire de tufting : demande une machine de tufting, ignorée",
     "highlighted": "Le trajet de coupe de cette trajectoire est mis en avant sur le dessin — cliquez à nouveau pour le remettre avec les autres",
     "highlightTip": "Cliquez pour mettre en avant le trajet de coupe de cette trajectoire sur le dessin",
     "selectForExport": "Sélectionner pour l'export groupé",
@@ -2561,6 +2597,7 @@ export const fr: TranslationDictionary = {
     "trayDivider": "La séparation est trop épaisse pour {n} poches."
   },
   "preview3d": {
+    "tuftingNote": "Un pistolet de tufting ajoute du fil et n'enlève rien : il n'y a pas de coupe à montrer ici. Les trajets de piqûre sont tracés sur le dessin.",
     "noMaterial": "Ces trajectoires n'enlèvent aucune matière — vérifiez leur profondeur de coupe et la géométrie visée.",
     "addToolpathLaser": "Ajoutez une trajectoire dans l'onglet FAO pour la voir gravée ici au laser.",
     "addToolpathMill": "Ajoutez une trajectoire dans l'onglet FAO pour la voir usinée ici.",
@@ -2664,6 +2701,8 @@ export const fr: TranslationDictionary = {
     "generate": "Générer"
   },
   "panels": {
+    "frameTitle": "Cadre",
+    "frameSize": "{w} × {h} mm",
     "stockTitle": "Brut",
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "Brut cylindrique : à régler dans les paramètres du projet",
@@ -2832,7 +2871,83 @@ export const fr: TranslationDictionary = {
     "pointOnLine": "point sur la ligne",
     "nearest": "point le plus proche"
   },
+  "tufting": {
+    "toolpathTitle": "Tufting",
+    "stitchSpeed": "Vitesse de piqûre ({unit}/min)",
+    "rowSpacing": "Écart entre rangs ({unit})",
+    "fillDirection": "Sens des rangs",
+    "dirVertical": "Verticaux",
+    "dirHorizontal": "Horizontaux",
+    "dirDiagonalRight": "Diagonale ↗",
+    "dirDiagonalLeft": "Diagonale ↖",
+    "outlineFirst": "Tufter d'abord le contour",
+    "pauseBefore": "S'arrêter avant pour changer de fil",
+    "machineHeading": "Pistolet de tufting",
+    "workZ": "Aiguille dedans à Z ({unit})",
+    "workZTip": "La position Z qui appuie le pied du pistolet contre la toile pour que l'aiguille la traverse. Mettez Z à zéro pied contre la toile ; vers la toile, c'est en général négatif.",
+    "clearZ": "Aiguille dehors à Z ({unit})",
+    "clearZTip": "La position Z qui sort l'aiguille de la toile, pour se déplacer entre les lignes et tourner le pistolet.",
+    "plungeFeed": "Vitesse d'entrée de l'aiguille (mm/min)",
+    "plungeFeedTip": "La vitesse à laquelle Z enfonce l'aiguille dans la toile.",
+    "turn": "Rotation du pistolet (axe A)",
+    "turnTip": "Comment l'axe A tourne le pistolet pour qu'il fasse face à sa direction d'avance.",
+    "turnStops": "À des angles fixes, aiguille sortie",
+    "turnFree": "Librement, pendant la piqûre",
+    "stops": "Angles du pistolet (degrés)",
+    "stopsTip": "Les positions A que peut prendre le pistolet, séparées par des virgules. Chaque ligne est piquée avec le pistolet à la plus proche ; l'aiguille sort pour tourner.",
+    "aMin": "Angle minimal du pistolet (degrés)",
+    "aMax": "Angle maximal du pistolet (degrés)",
+    "liftAngle": "Se relever aux angles de plus de (degrés)",
+    "liftAngleTip": "Le pistolet tourne en piquant dans les courbes et les coudes doux. À un angle plus vif, l'aiguille sort, le pistolet tourne, puis l'aiguille rentre.",
+    "angleNote": "A0 signifie que le pistolet avance vers la droite (+X), A90 vers le haut et A180 vers la gauche, vus du côté du pistolet. Faites le zéro de votre axe A ainsi ; s'il tourne à l'envers, inversez le sens de A sur le contrôleur ($3 sous grblHAL).",
+    "yUpOnly": "Y ne fait que monter pendant la piqûre",
+    "yUpOnlyTip": "Chaque ligne est piquée de bas en haut ; le pistolet redescend aiguille sortie.",
+    "mirror": "Miroir gauche-droite (tufté par l'envers)",
+    "mirrorTip": "Un tapis se tufte par l'envers : le programme est donc en miroir pour que l'endroit se lise comme vous l'avez dessiné. Décochez si votre motif est déjà en miroir.",
+    "gunOn": "Pistolet en marche (G-code)",
+    "gunOff": "Pistolet à l'arrêt (G-code)",
+    "gunOnTip": "Les commandes qui mettent votre pistolet en marche et à l'arrêt : par exemple M3 S1000 et M5 s'il est branché sur la sortie broche. Laissez vide si vous le commandez à la main.",
+    "gunByHand": "vide = à la main",
+    "gunDelay": "Attente après démarrage (s)",
+    "gunDelayTip": "Secondes pour que le pistolet atteigne sa vitesse avant de bouger."
+  },
   "lintFindings": {
+    "tuft-rapid-in-cloth": {
+      "one": "{count} déplacement rapide avec l'aiguille dans la toile (le premier à la ligne {line}). Le pistolet traînerait dans la toile à pleine vitesse : l'aiguille doit d'abord sortir.",
+      "other": "{count} déplacements rapides avec l'aiguille dans la toile (le premier à la ligne {line}). Le pistolet traînerait dans la toile à pleine vitesse : l'aiguille doit d'abord sortir."
+    },
+    "tuft-y-down": {
+      "one": "{count} point descend avec l'aiguille dans la toile (le premier à la ligne {line}), mais le Y de cette machine ne peut que monter pendant la piqûre.",
+      "other": "{count} points descendent avec l'aiguille dans la toile (le premier à la ligne {line}), mais le Y de cette machine ne peut que monter pendant la piqûre."
+    },
+    "tuft-turn-in-cloth-free": {
+      "one": "{count} déplacement tourne le pistolet avec l'aiguille dans la toile (le premier à la ligne {line}). Ce pistolet se relève pour tourner de plus de {lift} degrés.",
+      "other": "{count} déplacements tournent le pistolet avec l'aiguille dans la toile (le premier à la ligne {line}). Ce pistolet se relève pour tourner de plus de {lift} degrés."
+    },
+    "tuft-turn-in-cloth-stops": {
+      "one": "{count} déplacement tourne le pistolet avec l'aiguille dans la toile (le premier à la ligne {line}). Ce pistolet ne tourne qu'aiguille sortie.",
+      "other": "{count} déplacements tournent le pistolet avec l'aiguille dans la toile (le premier à la ligne {line}). Ce pistolet ne tourne qu'aiguille sortie."
+    },
+    "tuft-angle-unreachable": {
+      "one": "{count} déplacement tourne le pistolet vers un angle qu'il ne peut pas atteindre (le premier à la ligne {line} : A{a}). Vérifiez les angles du pistolet dans Paramètres machine.",
+      "other": "{count} déplacements tournent le pistolet vers un angle qu'il ne peut pas atteindre (le premier à la ligne {line} : A{a}). Vérifiez les angles du pistolet dans Paramètres machine."
+    },
+    "tuft-gun-misaligned": {
+      "one": "{count} point va dans une autre direction que celle du pistolet (le premier à la ligne {line}). Le pistolet doit faire face à sa direction d'avance.",
+      "other": "{count} points vont dans une autre direction que celle du pistolet (le premier à la ligne {line}). Le pistolet doit faire face à sa direction d'avance."
+    },
+    "tuft-outside-frame": {
+      "one": "{count} point tombe hors du cadre ({xMin}…{xMax} × {yMin}…{yMax} mm ; le premier à la ligne {line}). Déplacez le motif dans le cadre, ou agrandissez le cadre dans Paramètres du projet.",
+      "other": "{count} points tombent hors du cadre ({xMin}…{xMax} × {yMin}…{yMax} mm ; le premier à la ligne {line}). Déplacez le motif dans le cadre, ou agrandissez le cadre dans Paramètres du projet."
+    },
+    "non-tufting-toolpath": {
+      "one": "{count} trajectoire ({names}) a été faite pour une fraiseuse ou un laser et ne peut pas tourner sur un pistolet de tufting : ignorée. Supprimez-la, ou ajoutez à la place une Ligne tufting ou un Remplissage tufting.",
+      "other": "{count} trajectoires ({names}) ont été faites pour une fraiseuse ou un laser et ne peuvent pas tourner sur un pistolet de tufting : ignorées. Supprimez-les, ou ajoutez à la place une Ligne tufting ou un Remplissage tufting."
+    },
+    "tufting-toolpath-on-other-machine": {
+      "one": "{count} trajectoire de tufting ({names}) ne peut pas tourner sur cette machine : ignorée. Choisissez le type de machine Tufting dans Paramètres machine pour la générer.",
+      "other": "{count} trajectoires de tufting ({names}) ne peuvent pas tourner sur cette machine : ignorées. Choisissez le type de machine Tufting dans Paramètres machine pour les générer."
+    },
     "_toolpathNoun": { "one": "trajectoire", "other": "trajectoires" },
     "_toolpathWillCut": { "one": "va couper", "other": "vont couper" },
     "_inToolpath": ", dans la trajectoire « {name} »",

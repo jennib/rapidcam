@@ -14,6 +14,7 @@ import {
   getPostFor,
   getRotaryAxisWord,
   getRuidaHomingCorner,
+  getTuftMachine,
   getDrawingCheck,
   setDrawingCheck,
   setArcTolerance,
@@ -28,6 +29,7 @@ import {
   setPostFor,
   setRotaryAxisWord,
   setRuidaHomingCorner,
+  setTuftMachine,
 } from "../core/prefs";
 import { formatLength, parseLength } from "../core/units";
 import { t } from "../i18n";
@@ -35,6 +37,7 @@ import {
   type CADDocument,
   isLaser,
   isRotary,
+  isTufting,
   MACHINE_KINDS,
   type MachineKind,
   type RotarySettings,
@@ -42,6 +45,7 @@ import {
 import { type BlockContext, createGcodeBlockEditor } from "./gcodeBlockEditor";
 import { registerModal } from "./modal";
 import { getMachineKindLabel } from "./modelLabels";
+import { buildTuftMachineSection } from "./tuftMachineSection";
 
 const MILL_POST_OPTIONS: [string, string][] = [
   ["linuxcnc", "LinuxCNC"],
@@ -302,6 +306,9 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   experimentalSection.className = "post-settings-experimental";
   experimentalSection.append(expHeading, drawingCheckRow, drawingCheckNote);
 
+  // The tufting gun: its own settings, shown only for a tufting machine.
+  const tuftSec = buildTuftMachineSection(getTuftMachine(), du);
+
   const readRotary = (): RotarySettings => ({
     axisWord: rWordSelect.value as "A" | "B",
     diameter: Math.max(0.1, parseLength(diaInput.value, du) ?? rbase.diameter),
@@ -380,10 +387,21 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   const applyKindVisibility = () => {
     const kind = kindSelect.value as MachineKind;
     const laser = isLaser(kind);
+    // A tufting gun posts one kind of program and has no cutter, coolant,
+    // clamp lift or mill speeds; its own section carries what it does have.
+    // The bed fit check is the mill's and laser's — a tufting job is checked
+    // against its frame.
+    const tufting = isTufting(kind);
     fillPosts(laser ? laserPostOptions() : MILL_POST_OPTIONS, laser ? laserPost : millPost);
-    tcRow.style.display = laser ? "none" : "";
-    coolantRow.style.display = laser ? "none" : "";
-    for (const row of [...speedRows, ...clampRows]) row.style.display = laser ? "none" : "";
+    ppField.style.display = tufting ? "none" : "";
+    tuftSec.root.style.display = tufting ? "" : "none";
+    tcRow.style.display = laser || tufting ? "none" : "";
+    pauseRow.style.display = tufting ? "none" : "";
+    coolantRow.style.display = laser || tufting ? "none" : "";
+    for (const row of [bedRowX, bedRowY, bedNote]) row.style.display = tufting ? "none" : "";
+    experimentalSection.style.display = tufting ? "none" : "";
+    for (const row of [...speedRows, ...clampRows])
+      row.style.display = laser || tufting ? "none" : "";
     // The head decides posts / tool-changer / coolant; the stock decides whether
     // the cylinder params show. A BEAM rotary hides the three mill-only rotary
     // rows: it emits no Z (no zero reference) and substitutes the wrapped axis
@@ -466,6 +484,11 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   save.addEventListener("click", () => {
     // Controller fields live on the document — push history only if they change.
     const kind = kindSelect.value as MachineKind;
+    // A tufting machine can't be saved with a setting it can't use; the field
+    // at fault is marked. From any other machine type the hidden section is
+    // saved only if it is usable, so it is never lost and never half-written.
+    const tuft = tuftSec.read();
+    if (isTufting(kind) && !tuft) return;
     // The rotary cylinder params are the document's stock for a rotary machine;
     // clear them when the machine isn't rotary so a flat/laser file carries no
     // stale wrap settings.
@@ -524,6 +547,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     setMachineHasCoolant(coolantCheck.checked);
     setEmbedGcodeThumbnails(thumbCheck.checked);
     setDrawingCheck(drawingCheckCheck.checked);
+    if (tuft) setTuftMachine(tuft);
     setCustomGcode({ start: startArea.value, end: endArea.value });
     close();
     doc.emitChange();
@@ -537,6 +561,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     title,
     kindField,
     ppField,
+    tuftSec.root,
     ruidaBanner,
     homingRow,
     tcRow,

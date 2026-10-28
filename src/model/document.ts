@@ -28,8 +28,13 @@ export type OriginZ = "top" | "bed";
  * to A/B degrees (cam/klein.ts), and "laser-rotary" behaves like "laser"
  * everywhere *including* export — a laser rotary substitutes the wrapped axis on
  * its ordinary linear word instead of wrapping (see cam/klein.ts `rotaryOutput`).
+ *
+ * "tufting" is a third head on flat stock only: a tufting gun on a vertical
+ * frame of cloth, with Z as needle in/out and A turning the gun to face the way
+ * it travels (cam/tuftgcode.ts). It is neither a mill nor a laser, and every
+ * test of the head must say what it does for one — test with {@link isTufting}.
  */
-export type MachineKind = "mill" | "laser" | "mill-rotary" | "laser-rotary";
+export type MachineKind = "mill" | "laser" | "mill-rotary" | "laser-rotary" | "tufting";
 
 /** Every beam (fixed-Z, no-spindle) machine kind — flat or on the rotary. */
 export function isLaser(kind: MachineKind): boolean {
@@ -39,6 +44,19 @@ export function isLaser(kind: MachineKind): boolean {
 /** Every machine kind whose stock is a cylinder and whose canvas is its unrolled surface. */
 export function isRotary(kind: MachineKind): boolean {
   return kind === "mill-rotary" || kind === "laser-rotary";
+}
+
+/** The tufting-gun head. See {@link MachineKind}. */
+export function isTufting(kind: MachineKind): boolean {
+  return kind === "tufting";
+}
+
+/** The three heads, for the places that offer different things per head. */
+export type MachineHead = "mill" | "laser" | "tufting";
+
+/** Which head a machine kind drives, whatever its stock. */
+export function headOf(kind: MachineKind): MachineHead {
+  return isLaser(kind) ? "laser" : isTufting(kind) ? "tufting" : "mill";
 }
 
 /**
@@ -51,6 +69,7 @@ export const MACHINE_KINDS: readonly (readonly [MachineKind, string])[] = [
   ["mill-rotary", "CNC Mill — Rotary / 4th axis"],
   ["laser", "Laser"],
   ["laser-rotary", "Laser — Rotary (cylinder)"],
+  ["tufting", "Tufting gun (rug)"],
 ] as const;
 
 export interface OriginDef {
@@ -1759,6 +1778,10 @@ export class CADDocument {
    *  Prefer this over `machineKind === "mill-rotary"`; see {@link isRotary}. */
   get isRotary(): boolean {
     return isRotary(this.machineKind);
+  }
+  /** Whether this document outputs to a tufting gun; see {@link isTufting}. */
+  get isTufting(): boolean {
+    return isTufting(this.machineKind);
   }
   get stock(): Stock {
     if (isRotary(this.machineKind)) {

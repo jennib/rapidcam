@@ -127,6 +127,11 @@ describe("machine lists match what the app can actually do", () => {
     ]);
   });
 
+  test("a tufting gun lists fill first, then line", () => {
+    // Fill first: a rug is mostly filled shapes, and a list is read top down.
+    expect(opTypesFor("tufting").map((t) => t.combo)).toEqual(["tuft-fill", "tuft-line"]);
+  });
+
   test("score is laser-only and facing is mill-only", () => {
     expect(OP_TYPE_BY_COMBO.score.machines).toEqual(["laser"]);
     expect(OP_TYPE_BY_COMBO.face.machines).toEqual(["mill"]);
