@@ -1321,6 +1321,10 @@ export const zh: TranslationDictionary = {
     "scale": "先选择对象，然后拖拽进行缩放"
   },
   "examples": {
+    "tufted-door-mat": {
+      "name": "簇绒门垫",
+      "description": "一块用簇绒枪制作的 HELLO 门垫：黄色字母、留出字母位置的蓝色背景，以及一圈灰色边框。程序是镜像的，因为地毯是从背面簇绒的。"
+    },
     "block-hole-pattern": {
       "name": "块打孔阵列",
       "description": "一个块定义放置四次 — 只需编辑一次，全部四处同步更新。"

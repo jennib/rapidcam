@@ -116,6 +116,7 @@ export const ORDER = [
   "fold-tray.rcam",
   "rotary-spiral-dowel.rcam",
   "tumbler-wrap.rcam",
+  "tufted-door-mat.rcam",
 ];
 
 /** The example promoted to the welcome screen's full-width "Featured" slot. */

@@ -1351,6 +1351,10 @@ export const es: TranslationDictionary = {
     "scale": "Selecciona los objetos primero y luego arrastra para escalarlos"
   },
   "examples": {
+    "tufted-door-mat": {
+      "name": "Felpudo de tufting",
+      "description": "Un felpudo HELLO para una pistola de tufting: letras amarillas, un fondo azul con las letras en hueco y una fila gris de borde. El programa sale reflejado, porque una alfombra se tuftea por el revés."
+    },
     "block-hole-pattern": {
       "name": "Patrón de orificios en bloque",
       "description": "Una definición de bloque colocada cuatro veces: edítala una vez y se actualizarán las cuatro."

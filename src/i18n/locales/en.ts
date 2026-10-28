@@ -1337,6 +1337,10 @@ export const en = {
     "scale": "Select objects first, then drag to scale them"
   },
   "examples": {
+    "tufted-door-mat": {
+      "name": "Tufted Door Mat",
+      "description": "A HELLO door mat for a tufting gun: yellow lettering, a blue background with the letters left open, and a grey border row. The program is mirrored, because a rug is tufted from its back."
+    },
     "block-hole-pattern": {
       "name": "Block Hole Pattern",
       "description": "One block definition placed four times — edit it once, all four follow."

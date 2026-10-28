@@ -1343,6 +1343,10 @@ export const fr: TranslationDictionary = {
     "scale": "Sélectionner d'abord les objets, puis glisser pour changer leur échelle"
   },
   "examples": {
+    "tufted-door-mat": {
+      "name": "Paillasson tufté",
+      "description": "Un paillasson HELLO pour pistolet de tufting : lettres jaunes, fond bleu qui laisse les lettres libres, et un rang gris en bordure. Le programme est en miroir, car un tapis se tufte par l'envers."
+    },
     "block-hole-pattern": {
       "name": "Motif de perçage par bloc",
       "description": "Une définition de bloc insérée quatre fois — modifiez-la une fois, les quatre suivent."

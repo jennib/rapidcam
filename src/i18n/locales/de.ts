@@ -1350,6 +1350,10 @@ export const de: TranslationDictionary = {
     "scale": "Zuerst Objekte auswählen, dann ziehen, um sie zu skalieren"
   },
   "examples": {
+    "tufted-door-mat": {
+      "name": "Getuftete Fußmatte",
+      "description": "Eine HELLO-Fußmatte für eine Tufting-Pistole: gelbe Schrift, ein blauer Hintergrund, der die Buchstaben frei lässt, und eine graue Randreihe. Das Programm ist gespiegelt, weil ein Teppich von der Rückseite getuftet wird."
+    },
     "block-hole-pattern": {
       "name": "Lochmuster aus Block",
       "description": "Eine Blockdefinition, viermal platziert — einmal bearbeiten, alle vier folgen."

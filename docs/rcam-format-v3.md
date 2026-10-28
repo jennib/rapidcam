@@ -1459,6 +1459,9 @@ had gone stale by eleven files before that check existed.
 - `rotary-spiral-dowel.rcam` — `machineKind: "mill-rotary"` + the `rotary` cylinder block.
 - `tumbler-wrap.rcam` — `machineKind: "laser-rotary"`: the same `rotary` block with a beam
   head, so the wrapped axis is substituted rather than wrapped.
+- `tufted-door-mat.rcam` — `machineKind: "tufting"`: a `tuft-fill` per yarn and a `tuft-line`
+  border. The background fill names the mat *and* the lettering, so the even–odd fill leaves
+  the letters open, and it sets `tuftOutline: false` because the border tufts that edge.
 
 In both rotary files the canvas height is π × diameter **exactly**, because the
 canvas *is* the unrolled surface: a rounded constant leaves the wrap seam open.
