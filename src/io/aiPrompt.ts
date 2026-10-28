@@ -44,7 +44,11 @@ function describeTools(doc: CADDocument): string {
 function describeMachineContext(doc: CADDocument): string {
   const lines: string[] = [];
   lines.push(`- Machine kind: ${doc.machineKind}`);
-  lines.push(`- Post-processor: ${getPostFor(doc.isLaser ? "laser" : "mill")}`);
+  lines.push(
+    doc.isTufting
+      ? "- Post-processor: tufting gun (grblHAL G-code; Machine Settings decide Z, gun angles and gun on/off)"
+      : `- Post-processor: ${getPostFor(doc.isLaser ? "laser" : "mill")}`,
+  );
   lines.push(
     `- Work area (canvas): ${doc.canvas.width} × ${doc.canvas.height} mm — keep all geometry inside it`,
   );

@@ -12,6 +12,7 @@ import {
   getPauseAtManualToolChange,
   getPostFor,
   getRotaryAxisWord,
+  getTuftMachine,
 } from "../../core/prefs";
 import type { CADDocument } from "../../model/document";
 
@@ -26,7 +27,9 @@ import type { CADDocument } from "../../model/document";
  * walks the callers to keep it that way.
  */
 export function estimateOptsFromPrefs(doc: CADDocument): TimeEstimateOptions {
-  return { motion: doc.isLaser ? null : getMotion() };
+  // The motion settings describe the MILL; a laser or a tufting gun is usually
+  // a different machine, so it is timed as the constant-feed ballpark.
+  return { motion: doc.isLaser || doc.isTufting ? null : getMotion() };
 }
 
 /**
@@ -56,5 +59,8 @@ export function gcodeOptionsFromPrefs(doc: CADDocument): GCodeOptions {
     motion: estimateOptsFromPrefs(doc).motion,
     // A laser has no Z, so there is nothing to lift over.
     clampCeiling: doc.isLaser ? null : getClampCeiling(),
+    // Only a tufting program reads it; carried only there, so editing the gun's
+    // settings doesn't re-post every mill and laser backplot.
+    ...(doc.isTufting ? { tufting: getTuftMachine() } : {}),
   };
 }

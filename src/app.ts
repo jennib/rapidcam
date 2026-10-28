@@ -883,6 +883,13 @@ export class App {
   private updateBoardNote(): void {
     const el = this.boardNote;
     if (!el) return;
+    // The 3-D view shows material taken away; a tufting gun takes none, so the
+    // blank slab is all it can honestly draw — say where the stitches are.
+    if (this.doc.isTufting) {
+      el.textContent = t("preview3d.tuftingNote");
+      el.style.display = "";
+      return;
+    }
     const inlay = this.doc.operations.find((op) => op.type === "inlay");
     if (!inlay) {
       el.style.display = "none";
@@ -986,7 +993,7 @@ export class App {
     }
     if (this.simState === "building") return; // a build is already in flight
     const { ops, doc } = this.previewInput();
-    if (doc.isRotary) {
+    if (doc.isRotary || doc.isTufting) {
       toast(t("preview3d.animMillOnly"));
       return;
     }

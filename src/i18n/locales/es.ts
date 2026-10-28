@@ -365,6 +365,10 @@ export const es: TranslationDictionary = {
     "centerBothTip": "Centrar en la forma seleccionada (ambos ejes)"
   },
   "projectSettings": {
+    "frame": "Bastidor",
+    "yarnChange": "Cambio de hilo",
+    "originBottom": "Abajo",
+    "originTopEdge": "Arriba",
     "title": "Ajustes del proyecto",
     "sheet": "Plancha",
     "cylinder": "Cilindro",
@@ -668,6 +672,7 @@ export const es: TranslationDictionary = {
     "sendEmail": "Enviar por correo electrónico"
   },
   "machineKinds": {
+    "tufting": "Pistola de tufting (alfombra)",
     "mill": "Fresadora CNC / Router",
     "millRotary": "Fresadora CNC — Rotativo / 4.º eje",
     "laser": "Láser",
@@ -736,6 +741,8 @@ export const es: TranslationDictionary = {
     "safeZ": "Z de seguridad ({unit})"
   },
   "welcome": {
+    "badgeTufting": "Tufting",
+    "filterTufting": "Tufting",
     "welcomeBack": "Bienvenido de nuevo",
     "welcomeTitle": "Bienvenido a RapidCAM",
     "welcomeDesc": "RapidCAM convierte un dibujo en código G para tu CNC o láser. Dibuja la pieza con medidas exactas, añade trayectorias para perfiles, vaciados, grabado en V, relieve 3D y grabado, y luego genera el programa. Paramétrico significa que, al cambiar un número, todo el dibujo se ajusta.",
@@ -787,6 +794,9 @@ export const es: TranslationDictionary = {
     "aiDocsHint": "Agentes de IA: documentación en rcamhub.com/llms.txt"
   },
   "newProject": {
+    "frame": "Bastidor (tela)",
+    "originYBottom": "Abajo",
+    "originYTop": "Arriba",
     "title": "Nuevo proyecto",
     "discardWarning": "Advertencia · Crear un nuevo proyecto descartará el dibujo actual. Guarda primero si deseas conservarlo.",
     "projectName": "Nombre del proyecto",
@@ -1435,6 +1445,14 @@ export const es: TranslationDictionary = {
     }
   },
   "opType": {
+    "tuft-fill": {
+      "label": "Relleno de tufting (área sólida)",
+      "blurb": "Rellena cada forma cerrada con filas de hilo, después de tuftear su contorno. Los huecos —el centro de una O— quedan vacíos."
+    },
+    "tuft-line": {
+      "label": "Línea de tufting (seguir una línea)",
+      "blurb": "Tuftea una fila de hilo a lo largo de cada línea: un contorno, un trazo, un borde."
+    },
     "profile-outside": {
       "label": "Perfil (exterior)",
       "laserLabel": "Corte (exterior)",
@@ -1487,6 +1505,11 @@ export const es: TranslationDictionary = {
     }
   },
   "camTerms": {
+    "tuftStitchSpeed": "Lo rápido que avanza la pistola mientras tuftea. Más lento junta más las puntadas; ajústalo a la velocidad de puntada de tu pistola.",
+    "tuftRowSpacing": "La distancia entre filas de hilo vecinas: el calibre. Filas más juntas dan un pelo más denso y gastan más hilo.",
+    "tuftFillDirection": "Hacia dónde van las filas, en el diseño tal como está dibujado. Cada fila se cose como tu máquina permite: en una máquina cuyo Y solo sube, las filas verticales siempre van de abajo arriba.",
+    "tuftOutline": "Tuftea el contorno de cada forma antes de rellenarla, para que el borde quede nítido y las filas tengan una línea donde terminar.",
+    "tuftPause": "Para antes de esta trayectoria para que cambies el hilo. Desmárcalo cuando esta trayectoria use el mismo hilo que la anterior.",
     "depth": "Hasta dónde llega este corte, medido hacia abajo desde la superficie del material: el mismo origen que usa la profundidad inicial, no relativo a ella. Con la profundidad inicial en 0 es el corte completo; si fijas una profundidad inicial, la herramienta solo retira el material entre las dos.",
     "diameter": "Diámetro de corte de la herramienta. Herramientas mayores desalojan material más rápido pero no acceden a radios pequeños.",
     "stepdown": "Profundidad máxima que la herramienta corta en cada pasada en Z. Pasadas menores cuidan la fresa pero aumentan el tiempo.",
@@ -1786,6 +1809,10 @@ export const es: TranslationDictionary = {
     "added": "Añadido {type}"
   },
   "opItem": {
+    "tuftRows": "filas {spacing}, {dir}",
+    "tuftYarnChange": "cambio de hilo antes",
+    "notForTufting": "No es una trayectoria de tufting: se omite en esta máquina",
+    "tuftingOnly": "Trayectoria de tufting: necesita una máquina de tufting, se omite",
     "highlighted": "La trayectoria de esta operación está resaltada en primer plano — vuelve a hacer clic para restaurar",
     "highlightTip": "Clic para resaltar la trayectoria de esta operación en primer plano",
     "selectForExport": "Seleccionar para exportación combinada",
@@ -2569,6 +2596,7 @@ export const es: TranslationDictionary = {
     "trayDivider": "El espesor del separador es demasiado ancho para {n} cavidades."
   },
   "preview3d": {
+    "tuftingNote": "Una pistola de tufting añade hilo y no quita material, así que aquí no hay corte que mostrar. Los recorridos de puntada se dibujan sobre el dibujo.",
     "noMaterial": "Estas trayectorias no eliminan material — comprueba la profundidad de corte y la geometría asignada.",
     "addToolpathLaser": "Añade una trayectoria en la pestaña CAM para previsualizar el grabado o corte láser.",
     "addToolpathMill": "Añade una trayectoria en la pestaña CAM para previsualizar el mecanizado 3D.",
@@ -2840,7 +2868,83 @@ export const es: TranslationDictionary = {
     "pointOnLine": "punto en línea",
     "nearest": "más cercano"
   },
+  "tufting": {
+    "toolpathTitle": "Tufting",
+    "stitchSpeed": "Velocidad de puntada ({unit}/min)",
+    "rowSpacing": "Separación entre filas ({unit})",
+    "fillDirection": "Las filas van",
+    "dirVertical": "Verticales",
+    "dirHorizontal": "Horizontales",
+    "dirDiagonalRight": "Diagonal ↗",
+    "dirDiagonalLeft": "Diagonal ↖",
+    "outlineFirst": "Tuftear primero el contorno",
+    "pauseBefore": "Parar antes para cambiar el hilo",
+    "machineHeading": "Pistola de tufting",
+    "workZ": "Aguja dentro en Z ({unit})",
+    "workZTip": "La posición Z que apoya el pie de la pistola contra la tela para que la aguja la atraviese. Pon Z a cero con el pie tocando la tela; hacia la tela suele ser negativo.",
+    "clearZ": "Aguja fuera en Z ({unit})",
+    "clearZTip": "La posición Z que saca la aguja de la tela, para desplazarse entre líneas y girar la pistola.",
+    "plungeFeed": "Velocidad de entrada de la aguja (mm/min)",
+    "plungeFeedTip": "Lo rápido que Z mete la aguja en la tela.",
+    "turn": "Giro de la pistola (eje A)",
+    "turnTip": "Cómo gira el eje A la pistola para que mire hacia donde avanza.",
+    "turnStops": "A ángulos fijos, con la aguja fuera",
+    "turnFree": "Libremente, mientras cose",
+    "stops": "Ángulos de la pistola (grados)",
+    "stopsTip": "Las posiciones A a las que se puede poner la pistola, separadas por comas. Cada línea se cose con la pistola en la más cercana; la aguja sale para girar.",
+    "aMin": "Ángulo mínimo de la pistola (grados)",
+    "aMax": "Ángulo máximo de la pistola (grados)",
+    "liftAngle": "Levantar en esquinas de más de (grados)",
+    "liftAngleTip": "La pistola gira mientras cose curvas y codos suaves. En una esquina más cerrada la aguja sale, la pistola gira y la aguja vuelve a entrar.",
+    "angleNote": "A0 significa que la pistola avanza a la derecha (+X), A90 hacia arriba y A180 a la izquierda, vistos desde el lado de la pistola. Pon a cero tu eje A así; si gira al revés, invierte la dirección de A en el controlador ($3 en grblHAL).",
+    "yUpOnly": "Y solo sube mientras cose",
+    "yUpOnlyTip": "Cada línea se cose de abajo arriba; la pistola vuelve a bajar con la aguja fuera.",
+    "mirror": "Reflejar izquierda-derecha (se tuftea por detrás)",
+    "mirrorTip": "Una alfombra se tuftea por el revés, así que el programa se refleja para que el derecho se lea como lo dibujaste. Desmárcalo si tu diseño ya está reflejado.",
+    "gunOn": "Encender pistola (G-code)",
+    "gunOff": "Apagar pistola (G-code)",
+    "gunOnTip": "Los comandos que encienden y apagan tu pistola: por ejemplo M3 S1000 y M5 si va por la salida del husillo. Déjalos en blanco si la manejas a mano.",
+    "gunByHand": "en blanco = a mano",
+    "gunDelay": "Espera tras encender (s)",
+    "gunDelayTip": "Segundos para que la pistola coja velocidad antes de moverse."
+  },
   "lintFindings": {
+    "tuft-rapid-in-cloth": {
+      "one": "{count} movimiento rápido con la aguja dentro de la tela (el primero en la línea {line}). La pistola arrastraría la tela a toda velocidad: la aguja tiene que salir antes.",
+      "other": "{count} movimientos rápidos con la aguja dentro de la tela (el primero en la línea {line}). La pistola arrastraría la tela a toda velocidad: la aguja tiene que salir antes."
+    },
+    "tuft-y-down": {
+      "one": "{count} puntada baja con la aguja dentro (la primera en la línea {line}), pero el Y de esta máquina solo puede subir mientras cose.",
+      "other": "{count} puntadas bajan con la aguja dentro (la primera en la línea {line}), pero el Y de esta máquina solo puede subir mientras cose."
+    },
+    "tuft-turn-in-cloth-free": {
+      "one": "{count} movimiento gira la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola sale de la tela para girar más de {lift} grados.",
+      "other": "{count} movimientos giran la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola sale de la tela para girar más de {lift} grados."
+    },
+    "tuft-turn-in-cloth-stops": {
+      "one": "{count} movimiento gira la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola solo gira con la aguja fuera.",
+      "other": "{count} movimientos giran la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola solo gira con la aguja fuera."
+    },
+    "tuft-angle-unreachable": {
+      "one": "{count} movimiento gira la pistola a un ángulo que no alcanza (el primero en la línea {line}: A{a}). Revisa los ángulos de la pistola en Ajustes de máquina.",
+      "other": "{count} movimientos giran la pistola a un ángulo que no alcanza (el primero en la línea {line}: A{a}). Revisa los ángulos de la pistola en Ajustes de máquina."
+    },
+    "tuft-gun-misaligned": {
+      "one": "{count} puntada va en otra dirección de la que apunta la pistola (la primera en la línea {line}). La pistola tiene que mirar hacia donde avanza.",
+      "other": "{count} puntadas van en otra dirección de la que apunta la pistola (la primera en la línea {line}). La pistola tiene que mirar hacia donde avanza."
+    },
+    "tuft-outside-frame": {
+      "one": "{count} puntada cae fuera del bastidor ({xMin}…{xMax} × {yMin}…{yMax} mm; la primera en la línea {line}). Mueve el diseño dentro del bastidor o agranda el bastidor en Ajustes del proyecto.",
+      "other": "{count} puntadas caen fuera del bastidor ({xMin}…{xMax} × {yMin}…{yMax} mm; la primera en la línea {line}). Mueve el diseño dentro del bastidor o agranda el bastidor en Ajustes del proyecto."
+    },
+    "non-tufting-toolpath": {
+      "one": "{count} trayectoria ({names}) se hizo para una fresadora o un láser y no puede ejecutarse en una pistola de tufting: se omite. Quítala o añade una Línea de tufting o un Relleno de tufting en su lugar.",
+      "other": "{count} trayectorias ({names}) se hicieron para una fresadora o un láser y no pueden ejecutarse en una pistola de tufting: se omiten. Quítalas o añade una Línea de tufting o un Relleno de tufting en su lugar."
+    },
+    "tufting-toolpath-on-other-machine": {
+      "one": "{count} trayectoria de tufting ({names}) no puede ejecutarse en esta máquina: se omite. Pon el tipo de máquina en Tufting en Ajustes de máquina para generarla.",
+      "other": "{count} trayectorias de tufting ({names}) no pueden ejecutarse en esta máquina: se omiten. Pon el tipo de máquina en Tufting en Ajustes de máquina para generarlas."
+    },
     "_toolpathNoun": { "one": "trayectoria", "other": "trayectorias" },
     "_toolpathWillCut": { "one": "cortará", "other": "cortarán" },
     "_inToolpath": ", en la trayectoria \"{name}\"",

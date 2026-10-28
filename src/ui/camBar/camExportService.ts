@@ -28,6 +28,7 @@ import { isFontResolvable } from "../../core/fontManager";
 import {
   getBed,
   getClampCeiling,
+  getTuftMachine,
   getEmbedGcodeThumbnails,
   getGsenderUrl,
   getNcsenderUrl,
@@ -120,6 +121,7 @@ export class CamExportService {
         bed: getBed(),
         clampCeiling: getClampCeiling(),
         toolChangerAssumed: isToolChangerAssumed(),
+        tufting: getTuftMachine(),
       }));
     // The experimental drawing check, when it is on and the caller says which
     // operations this program holds. It runs on the same program as the lint.
@@ -199,7 +201,8 @@ export class CamExportService {
     gcode: string,
     scope: { doc: CADDocument; ops: CAMOperation[] },
   ): DrawingCheckSummary | null {
-    if (!getDrawingCheck() || this.doc.isLaser || this.doc.isRotary) return null;
+    if (!getDrawingCheck() || this.doc.isLaser || this.doc.isRotary || this.doc.isTufting)
+      return null;
     if (gcode.length > 4_000_000) return null;
     const summary = summarize(checkProgram(scope.doc, gcode, scope.ops));
     track("drawing_check", {
@@ -335,15 +338,19 @@ export class CamExportService {
     // float precision straight into the confirm-before-you-cut screen.
     const fw = formatLength(foot.width, "mm");
     const fh = formatLength(foot.height, "mm");
-    const stockLabel = this.doc.isLaser
-      ? `${fw} × ${fh}mm`
-      : `${fw} × ${fh} × ${formatLength(this.doc.stockThickness, "mm")}mm`;
+    // A sheet for a laser, a frame of cloth for a tufting gun: neither has a
+    // thickness the program depends on.
+    const stockLabel =
+      this.doc.isLaser || this.doc.isTufting
+        ? `${fw} × ${fh}mm`
+        : `${fw} × ${fh} × ${formatLength(this.doc.stockThickness, "mm")}mm`;
     const findings = lintGCode(
       gcode,
       buildLintContext(this.doc, {
         bed: getBed(),
         clampCeiling: getClampCeiling(),
         toolChangerAssumed: isToolChangerAssumed(),
+        tufting: getTuftMachine(),
       }),
     );
     const proceed = await openExportPreview({
@@ -377,7 +384,8 @@ export class CamExportService {
    */
   private drawingCheckFor(gcode: string, isRotary: boolean): DrawingCheckView | undefined {
     if (!getDrawingCheck()) return undefined;
-    if (this.doc.isLaser || isRotary) return { notRunText: t("exportPreview.drawingCheckNotForJob") };
+    if (this.doc.isLaser || isRotary || this.doc.isTufting)
+      return { notRunText: t("exportPreview.drawingCheckNotForJob") };
     const maxChars = 4_000_000;
     if (gcode.length > maxChars) return { notRunText: t("exportPreview.drawingCheckTooLarge") };
     const summary = summarize(checkProgram(this.doc, gcode));
@@ -979,7 +987,8 @@ export class CamExportService {
   }
 
   private depthSummary(ops: CAMOperation[]): string {
-    if (this.doc.isLaser) return "";
+    // Neither a beam nor a tufting gun cuts to a depth.
+    if (this.doc.isLaser || this.doc.isTufting) return "";
     const depths = ops.map((o) => Math.abs(o.depth)).filter((d) => d > 0);
     if (depths.length === 0) return "";
     const du = this.doc.displayUnit;

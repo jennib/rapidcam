@@ -363,6 +363,10 @@ export const de: TranslationDictionary = {
     "centerBothTip": "In der ausgewählten Form zentrieren (beide Achsen)"
   },
   "projectSettings": {
+    "frame": "Rahmen",
+    "yarnChange": "Garnwechsel",
+    "originBottom": "Unten",
+    "originTopEdge": "Oben",
     "title": "Projekteinstellungen",
     "sheet": "Platte",
     "cylinder": "Zylinder",
@@ -666,6 +670,7 @@ export const de: TranslationDictionary = {
     "sendEmail": "Per E-Mail senden"
   },
   "machineKinds": {
+    "tufting": "Tufting-Pistole (Teppich)",
     "mill": "CNC-Fräse / Router",
     "millRotary": "CNC-Fräse — Drehachse / 4. Achse",
     "laser": "Laser",
@@ -734,6 +739,8 @@ export const de: TranslationDictionary = {
     "safeZ": "Sichere Z ({unit})"
   },
   "welcome": {
+    "badgeTufting": "Tufting",
+    "filterTufting": "Tufting",
     "welcomeBack": "Willkommen zurück",
     "welcomeTitle": "Willkommen bei RapidCAM",
     "welcomeDesc": "RapidCAM verwandelt eine Zeichnung in G-Code für Ihre CNC-Maschine oder Ihren Laser. Zeichnen Sie das Teil mit exakten Maßen, fügen Sie Werkzeugwege für Konturen, Taschen, V-Gravur, 3D-Relief und Gravur hinzu und erzeugen Sie dann das Programm. Parametrisch heißt: Wenn Sie eine Zahl ändern, folgt die ganze Zeichnung.",
@@ -785,6 +792,9 @@ export const de: TranslationDictionary = {
     "aiDocsHint": "KI-Agenten: Dokumentation unter rcamhub.com/llms.txt"
   },
   "newProject": {
+    "frame": "Rahmen (Stoff)",
+    "originYBottom": "Unten",
+    "originYTop": "Oben",
     "title": "Neues Projekt",
     "discardWarning": "Warnung · Ein neues Projekt verwirft die aktuelle Zeichnung. Speichern Sie zuerst, wenn Sie sie behalten möchten.",
     "projectName": "Projektname",
@@ -1434,6 +1444,14 @@ export const de: TranslationDictionary = {
     }
   },
   "opType": {
+    "tuft-fill": {
+      "label": "Tufting-Füllung (Fläche)",
+      "blurb": "Füllt jede geschlossene Form mit Garnreihen, nachdem ihr Umriss getuftet ist. Löcher — die Mitte eines O — bleiben leer."
+    },
+    "tuft-line": {
+      "label": "Tufting-Linie (einer Linie folgen)",
+      "blurb": "Tuftet eine Garnreihe entlang jeder Linie — ein Umriss, ein Strich, eine Bordüre."
+    },
     "profile-outside": {
       "label": "Kontur (außen)",
       "laserLabel": "Schneiden (außen)",
@@ -1486,6 +1504,11 @@ export const de: TranslationDictionary = {
     }
   },
   "camTerms": {
+    "tuftStitchSpeed": "Wie schnell die Pistole beim Tuften fährt. Langsamer setzt die Stiche dichter; stimmen Sie sie auf die Stichzahl Ihrer Pistole ab.",
+    "tuftRowSpacing": "Der Abstand zwischen benachbarten Garnreihen: die Teilung. Engere Reihen ergeben einen dichteren Flor und brauchen mehr Garn.",
+    "tuftFillDirection": "In welche Richtung die Reihen laufen, im Entwurf wie gezeichnet. Jede Reihe wird so gestochen, wie Ihre Maschine es erlaubt: Fährt Y nur aufwärts, laufen senkrechte Reihen immer von unten nach oben.",
+    "tuftOutline": "Tuftet den Umriss jeder Form, bevor sie gefüllt wird, für eine saubere Kante und eine Linie, an der die Reihen enden.",
+    "tuftPause": "Hält vor diesem Werkzeugweg an, damit Sie das Garn wechseln können. Deaktivieren, wenn dieser Werkzeugweg dasselbe Garn nutzt wie der vorige.",
     "depth": "Wie tief dieser Schnitt endet, gemessen senkrecht von der Oberseite des Rohlings — dieselbe Bezugsebene wie bei der Starttiefe, nicht relativ dazu. Steht die Starttiefe auf 0, ist dies der ganze Schnitt; stellen Sie eine Starttiefe ein, und das Werkzeug entfernt nur das Material dazwischen.",
     "diameter": "Die Breite des Fräsers. Größere Werkzeuge räumen Material schneller ab, kommen aber nicht in enge Ecken.",
     "stepdown": "Wie tief das Werkzeug in jedem Durchgang schneidet. Kleinere Schritte schonen das Werkzeug, brauchen aber mehr Durchgänge.",
@@ -1785,6 +1808,10 @@ export const de: TranslationDictionary = {
     "added": "{type} hinzugefügt"
   },
   "opItem": {
+    "tuftRows": "Reihen {spacing}, {dir}",
+    "tuftYarnChange": "vorher Garnwechsel",
+    "notForTufting": "Kein Tufting-Werkzeugweg: auf dieser Maschine übersprungen",
+    "tuftingOnly": "Tufting-Werkzeugweg: braucht eine Tufting-Maschine, übersprungen",
     "highlighted": "Der Fräserweg dieses Werkzeugwegs wird auf der Zeichnung nach vorn geholt — erneut klicken, um ihn wieder in die Gruppe einzureihen",
     "highlightTip": "Klicken, um den Fräserweg dieses Werkzeugwegs auf der Zeichnung nach vorn zu holen",
     "selectForExport": "Für kombinierten Export auswählen",
@@ -2568,6 +2595,7 @@ export const de: TranslationDictionary = {
     "trayDivider": "Die Teilerstärke ist zu breit für {n} Taschen."
   },
   "preview3d": {
+    "tuftingNote": "Eine Tufting-Pistole fügt Garn hinzu und trägt nichts ab, darum gibt es hier keinen Schnitt zu zeigen. Die Stichwege sind auf der Zeichnung eingezeichnet.",
     "noMaterial": "Diese Werkzeugwege entfernen kein Material — prüfen Sie ihre Schnitttiefe und die Geometrie, auf die sie zielen.",
     "addToolpathLaser": "Fügen Sie im CAM-Reiter einen Werkzeugweg hinzu, um ihn hier gelasert zu sehen.",
     "addToolpathMill": "Fügen Sie im CAM-Reiter einen Werkzeugweg hinzu, um ihn hier gefräst zu sehen.",
@@ -2839,7 +2867,83 @@ export const de: TranslationDictionary = {
     "pointOnLine": "Punkt auf Linie",
     "nearest": "nächster Punkt"
   },
+  "tufting": {
+    "toolpathTitle": "Tufting",
+    "stitchSpeed": "Stichgeschwindigkeit ({unit}/min)",
+    "rowSpacing": "Reihenabstand ({unit})",
+    "fillDirection": "Reihen laufen",
+    "dirVertical": "Senkrecht",
+    "dirHorizontal": "Waagerecht",
+    "dirDiagonalRight": "Diagonal ↗",
+    "dirDiagonalLeft": "Diagonal ↖",
+    "outlineFirst": "Zuerst den Umriss tuften",
+    "pauseBefore": "Vorher zum Garnwechsel anhalten",
+    "machineHeading": "Tufting-Pistole",
+    "workZ": "Nadel drin bei Z ({unit})",
+    "workZTip": "Die Z-Position, die den Fuß der Pistole an den Stoff drückt, damit die Nadel durchsticht. Nullen Sie Z mit dem Fuß am Stoff; zum Stoff hin ist meist negativ.",
+    "clearZ": "Nadel draußen bei Z ({unit})",
+    "clearZTip": "Die Z-Position, die die Nadel aus dem Stoff zieht, um zwischen Linien zu fahren und die Pistole zu drehen.",
+    "plungeFeed": "Einstichgeschwindigkeit (mm/min)",
+    "plungeFeedTip": "Wie schnell Z die Nadel in den Stoff drückt.",
+    "turn": "Drehen der Pistole (A-Achse)",
+    "turnTip": "Wie die A-Achse die Pistole in ihre Fahrtrichtung dreht.",
+    "turnStops": "Auf feste Winkel, Nadel draußen",
+    "turnFree": "Frei, beim Sticken",
+    "stops": "Pistolenwinkel (Grad)",
+    "stopsTip": "Die A-Positionen, auf die sich die Pistole stellen lässt, durch Kommas getrennt. Jede Linie wird mit der Pistole auf dem nächstgelegenen gestochen; zum Drehen kommt die Nadel heraus.",
+    "aMin": "Kleinster Pistolenwinkel (Grad)",
+    "aMax": "Größter Pistolenwinkel (Grad)",
+    "liftAngle": "Anheben an Ecken schärfer als (Grad)",
+    "liftAngleTip": "Die Pistole dreht beim Sticken durch Kurven und sanfte Knicke mit. An einer schärferen Ecke kommt die Nadel heraus, die Pistole dreht, und die Nadel sticht wieder ein.",
+    "angleNote": "A0 heißt: Die Pistole fährt nach rechts (+X), A90 nach oben, A180 nach links, von der Seite der Pistole aus gesehen. Nullen Sie Ihre A-Achse so; dreht sie falsch herum, kehren Sie die A-Richtung an der Steuerung um ($3 bei grblHAL).",
+    "yUpOnly": "Y fährt beim Sticken nur aufwärts",
+    "yUpOnlyTip": "Jede Linie wird von unten nach oben gestochen; mit herausgezogener Nadel fährt die Pistole zurück nach unten.",
+    "mirror": "Links-rechts spiegeln (von der Rückseite getuftet)",
+    "mirrorTip": "Ein Teppich wird von der Rückseite getuftet, darum wird das Programm gespiegelt, damit die Vorderseite so aussieht, wie Sie sie gezeichnet haben. Deaktivieren, wenn Ihr Entwurf schon gespiegelt ist.",
+    "gunOn": "Pistole an (G-Code)",
+    "gunOff": "Pistole aus (G-Code)",
+    "gunOnTip": "Die Befehle, die Ihre Pistole schalten: etwa M3 S1000 und M5, wenn sie am Spindelausgang hängt. Leer lassen, wenn Sie sie von Hand schalten.",
+    "gunByHand": "leer = von Hand",
+    "gunDelay": "Warten nach dem Einschalten (s)",
+    "gunDelayTip": "Sekunden, bis die Pistole auf Drehzahl ist, bevor sie fährt."
+  },
   "lintFindings": {
+    "tuft-rapid-in-cloth": {
+      "one": "{count} Eilgang mit der Nadel im Stoff (erstmals in Zeile {line}). Die Pistole würde mit voller Geschwindigkeit durch den Stoff schleifen — die Nadel muss zuerst heraus.",
+      "other": "{count} Eilgänge mit der Nadel im Stoff (erstmals in Zeile {line}). Die Pistole würde mit voller Geschwindigkeit durch den Stoff schleifen — die Nadel muss zuerst heraus."
+    },
+    "tuft-y-down": {
+      "one": "{count} Stich fährt mit der Nadel im Stoff abwärts (erstmals in Zeile {line}), aber Y darf auf dieser Maschine beim Sticken nur aufwärts fahren.",
+      "other": "{count} Stiche fahren mit der Nadel im Stoff abwärts (erstmals in Zeile {line}), aber Y darf auf dieser Maschine beim Sticken nur aufwärts fahren."
+    },
+    "tuft-turn-in-cloth-free": {
+      "one": "{count} Bewegung dreht die Pistole mit der Nadel im Stoff (erstmals in Zeile {line}). Diese Pistole hebt ab, um mehr als {lift} Grad zu drehen.",
+      "other": "{count} Bewegungen drehen die Pistole mit der Nadel im Stoff (erstmals in Zeile {line}). Diese Pistole hebt ab, um mehr als {lift} Grad zu drehen."
+    },
+    "tuft-turn-in-cloth-stops": {
+      "one": "{count} Bewegung dreht die Pistole mit der Nadel im Stoff (erstmals in Zeile {line}). Diese Pistole dreht nur mit herausgezogener Nadel.",
+      "other": "{count} Bewegungen drehen die Pistole mit der Nadel im Stoff (erstmals in Zeile {line}). Diese Pistole dreht nur mit herausgezogener Nadel."
+    },
+    "tuft-angle-unreachable": {
+      "one": "{count} Bewegung dreht die Pistole auf einen Winkel, den sie nicht erreicht (erstmals in Zeile {line}: A{a}). Prüfen Sie die Pistolenwinkel in den Maschineneinstellungen.",
+      "other": "{count} Bewegungen drehen die Pistole auf einen Winkel, den sie nicht erreicht (erstmals in Zeile {line}: A{a}). Prüfen Sie die Pistolenwinkel in den Maschineneinstellungen."
+    },
+    "tuft-gun-misaligned": {
+      "one": "{count} Stich läuft in eine andere Richtung, als die Pistole zeigt (erstmals in Zeile {line}). Die Pistole muss in ihre Fahrtrichtung zeigen.",
+      "other": "{count} Stiche laufen in eine andere Richtung, als die Pistole zeigt (erstmals in Zeile {line}). Die Pistole muss in ihre Fahrtrichtung zeigen."
+    },
+    "tuft-outside-frame": {
+      "one": "{count} Stich liegt außerhalb des Rahmens ({xMin}…{xMax} × {yMin}…{yMax} mm; erstmals in Zeile {line}). Verschieben Sie den Entwurf in den Rahmen oder vergrößern Sie den Rahmen in den Projekteinstellungen.",
+      "other": "{count} Stiche liegen außerhalb des Rahmens ({xMin}…{xMax} × {yMin}…{yMax} mm; erstmals in Zeile {line}). Verschieben Sie den Entwurf in den Rahmen oder vergrößern Sie den Rahmen in den Projekteinstellungen."
+    },
+    "non-tufting-toolpath": {
+      "one": "{count} Werkzeugweg ({names}) wurde für eine Fräse oder einen Laser angelegt und kann nicht auf einer Tufting-Pistole laufen — übersprungen. Entfernen Sie ihn oder fügen Sie stattdessen eine Tufting-Linie oder Tufting-Füllung hinzu.",
+      "other": "{count} Werkzeugwege ({names}) wurden für eine Fräse oder einen Laser angelegt und können nicht auf einer Tufting-Pistole laufen — übersprungen. Entfernen Sie sie oder fügen Sie stattdessen eine Tufting-Linie oder Tufting-Füllung hinzu."
+    },
+    "tufting-toolpath-on-other-machine": {
+      "one": "{count} Tufting-Werkzeugweg ({names}) kann auf dieser Maschine nicht laufen — übersprungen. Stellen Sie in den Maschineneinstellungen den Maschinentyp Tufting ein, um ihn auszugeben.",
+      "other": "{count} Tufting-Werkzeugwege ({names}) können auf dieser Maschine nicht laufen — übersprungen. Stellen Sie in den Maschineneinstellungen den Maschinentyp Tufting ein, um sie auszugeben."
+    },
     "_toolpathNoun": { "one": "Werkzeugweg", "other": "Werkzeugwege" },
     "_toolpathWillCut": { "one": "schneidet", "other": "schneiden" },
     "_inToolpath": ", im Werkzeugweg „{name}“",

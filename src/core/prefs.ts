@@ -16,6 +16,7 @@
  */
 
 import type { MachineMotion } from "../cam/timeEstimate";
+import type { TuftMachine } from "../cam/tufting/tuftMachine";
 import { StorageKeys } from "./storageKeys";
 
 const START_KEY = StorageKeys.gcodeCustomStart;
@@ -575,6 +576,32 @@ export function setClampCeiling(mm: number | null): void {
     if (mm != null && Number.isFinite(mm) && mm > 0 && mm <= CLAMP_CEILING_MAX) {
       localStorage.setItem(CLAMP_CEILING_KEY, String(mm));
     } else localStorage.removeItem(CLAMP_CEILING_KEY);
+  } catch {
+    /* private mode / storage disabled — preference simply doesn't persist */
+  }
+}
+
+/**
+ * The tufting machine on this computer — Z positions, gun angles, gun on/off —
+ * as stored, or `{}` when it has never been set. NOT sanitized here: `core/`
+ * imports `cam/` for types only, so every reader runs it through
+ * `sanitizeTuftMachine` (the generator and the pre-flight already do), which
+ * also turns `{}` into the defaults.
+ */
+export function getTuftMachine(): Partial<TuftMachine> {
+  try {
+    const raw = localStorage.getItem(StorageKeys.machineTufting);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === "object") return parsed as Partial<TuftMachine>;
+  } catch {
+    /* storage disabled or unreadable — the defaults */
+  }
+  return {};
+}
+
+export function setTuftMachine(m: TuftMachine): void {
+  try {
+    localStorage.setItem(StorageKeys.machineTufting, JSON.stringify(m));
   } catch {
     /* private mode / storage disabled — preference simply doesn't persist */
   }

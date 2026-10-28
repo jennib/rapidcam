@@ -4,6 +4,7 @@ import { onLocaleChange, t } from "../i18n";
 import {
   isLaser,
   isRotary,
+  isTufting,
   MACHINE_KINDS,
   type MachineKind,
   type OriginDef,
@@ -356,9 +357,11 @@ export function openNewProjectDialog(
   const applyMachineKind = () => {
     const laser = isLaser(mkSel.value as MachineKind);
     const rotary = isRotary(mkSel.value as MachineKind);
+    const tufting = isTufting(mkSel.value as MachineKind);
     // A laser has no Z; a rotary cylinder is always surface-zeroed on its top
-    // (no bed) — in both cases the Z-origin choice is fixed, so lock the select.
-    const noZChoice = laser || rotary;
+    // (no bed); a tufting gun's Z positions are the machine's own — in each
+    // case the Z-origin choice is fixed, so lock the select.
+    const noZChoice = laser || rotary || tufting;
     ozSel.disabled = noZChoice;
     if (rotary) ozSel.value = "top";
     ozRow.style.opacity = noZChoice ? "0.45" : "";
@@ -372,6 +375,14 @@ export function openNewProjectDialog(
     setRowLabel(tRow, rotary ? t("newProject.wallCutDepth") : t("newProject.thickness"));
     hRow.style.display = rotary ? "none" : "";
     dRow.style.display = rotary ? "" : "none";
+    // Tufting: the "stock" is a frame of cloth on an upright frame — it has no
+    // thickness worth asking for, and its Y runs bottom to top.
+    tRow.style.display = tufting ? "none" : "";
+    setSecTitle(stockSec, tufting ? t("newProject.frame") : t("newProject.stock"));
+    if (oySel.options[0])
+      oySel.options[0].textContent = tufting ? t("newProject.originYBottom") : t("newProject.originYFront");
+    if (oySel.options[2])
+      oySel.options[2].textContent = tufting ? t("newProject.originYTop") : t("newProject.originYBack");
   };
   mkSel.addEventListener("change", applyMachineKind);
   applyMachineKind();
@@ -407,7 +418,6 @@ export function openNewProjectDialog(
     if (warn) warn.textContent = t("newProject.discardWarning");
     setRowLabel(nameRow, t("newProject.projectName"));
     setRowLabel(unitRow, t("newProject.units"));
-    setSecTitle(stockSec, t("newProject.stock"));
     setRowLabel(hRow, t("newProject.height"));
     setRowLabel(dRow, t("newProject.diameter"));
     applyMachineKind();
@@ -418,9 +428,8 @@ export function openNewProjectDialog(
     if (oxSel.options[1]) oxSel.options[1].textContent = t("newProject.originXCenter");
     if (oxSel.options[2]) oxSel.options[2].textContent = t("newProject.originXRight");
 
-    if (oySel.options[0]) oySel.options[0].textContent = t("newProject.originYFront");
+    // Front/back (or bottom/top for tufting) are set by applyMachineKind above.
     if (oySel.options[1]) oySel.options[1].textContent = t("newProject.originYCenter");
-    if (oySel.options[2]) oySel.options[2].textContent = t("newProject.originYBack");
 
     if (ozSel.options[0]) ozSel.options[0].textContent = t("newProject.originZTop");
     if (ozSel.options[1]) ozSel.options[1].textContent = t("newProject.originZBed");

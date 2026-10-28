@@ -161,14 +161,17 @@ export function lintTuftProgram(gcode: string, ctx: TuftLintContext): LintFindin
   if (turnIn)
     out.push({
       code: "tuft-turn-in-cloth",
+      // Two English shapes, one per kind of gun; the localized templates are
+      // keyed per shape.
+      i18nKey: m.turn === "free" ? "tuft-turn-in-cloth-free" : "tuft-turn-in-cloth-stops",
       severity: "error",
       line: turnIn.line,
       message:
-        `${turnIn.count} move${s(turnIn.count)} turn the gun with the needle in the cloth (first at line ${turnIn.line}). ` +
+        `${turnIn.count} move${s(turnIn.count)} turn${turnIn.count > 1 ? "" : "s"} the gun with the needle in the cloth (first at line ${turnIn.line}). ` +
         (m.turn === "free"
           ? `This gun lifts to turn more than ${r(m.liftAngle)} degrees.`
           : `This gun only turns with the needle out.`),
-      params: { count: turnIn.count, line: turnIn.line },
+      params: { count: turnIn.count, line: turnIn.line, lift: r(m.liftAngle) },
     });
   if (badAngle)
     out.push({
@@ -176,7 +179,7 @@ export function lintTuftProgram(gcode: string, ctx: TuftLintContext): LintFindin
       severity: "error",
       line: badAngle.line,
       message:
-        `${badAngle.count} move${s(badAngle.count)} turn the gun to an angle it can't reach ` +
+        `${badAngle.count} move${s(badAngle.count)} turn${badAngle.count > 1 ? "" : "s"} the gun to an angle it can't reach ` +
         `(first at line ${badAngle.line}: A${r(badAngleValue)}). Check the gun angles in Machine Settings.`,
       params: { count: badAngle.count, line: badAngle.line, a: r(badAngleValue) },
     });
@@ -197,9 +200,9 @@ export function lintTuftProgram(gcode: string, ctx: TuftLintContext): LintFindin
       severity: "error",
       line: outside.line,
       message:
-        `${outside.count} stitch${outside.count > 1 ? "es" : ""} land outside the frame ` +
+        `${outside.count} stitch${outside.count > 1 ? "es land" : " lands"} outside the frame ` +
         `(${r(b.xMin)}…${r(b.xMax)} × ${r(b.yMin)}…${r(b.yMax)} mm; first at line ${outside.line}). ` +
-        `Move the design inside the frame, or make the frame larger in Settings.`,
+        `Move the design inside the frame, or make the frame larger in Project Settings.`,
       params: {
         count: outside.count,
         line: outside.line,

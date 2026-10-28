@@ -7,6 +7,7 @@ import { addPreset, newPresetId, presetKindForOpType } from "../../cam/laserPres
 import { opPatternTargetCount } from "../../cam/patternExpand";
 import { shareReliefImage } from "../../cam/reliefOps";
 import { formatDuration } from "../../cam/timeEstimate";
+import { isTuftOp, tuftFillAngle, tuftRowSpacing } from "../../cam/tuftgcode";
 import {
   type CAMOperation,
   type CAMOpType,
@@ -22,6 +23,7 @@ import { getToolTypeLabel } from "../modelLabels";
 import { STATE_ICONS } from "../stateIcons";
 import { toast } from "../toast";
 import { getBeamLayer } from "./dialog/dialogDom";
+import { tuftFillDirLabel } from "./tuftLabels";
 import { opColor as paletteColor } from "./opColors";
 import { type OpEstimateManager, setEstimateLabel } from "./opEstimateManager";
 
@@ -274,7 +276,15 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   const feedU = (mmPerMin: number) =>
     `${formatFeed(mmPerMin, doc.displayUnit)} ${doc.displayUnit}/min`;
 
-  params.textContent = doc.isLaser
+  params.textContent = doc.isTufting
+    ? // A tufting op is a yarn: its stitch speed, and for a fill how far apart
+      // the rows are and which way they run.
+      feedU(op.feedrate) +
+      (op.type === "tuft-fill"
+        ? ` · ${t("opItem.tuftRows", { spacing: lenU(tuftRowSpacing(op)), dir: tuftFillDirLabel(tuftFillAngle(op)) })}`
+        : "") +
+      (op.tuftPause === false ? "" : ` · ${t("opItem.tuftYarnChange")}`)
+    : doc.isLaser
     ? `${beam.laserPower ?? DEFAULTS.laserPower}% · ${beam.laserPasses ?? DEFAULTS.laserPasses}× · ${feedU(beam.feedrate)}` +
       (op.laserFill
         ? ` · ${t("opItem.fill")}`
@@ -297,10 +307,17 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   // A laser only cuts/scores/engraves: a milling-only op (pocket/drill/vcarve/
   // chamfer) left in a laser document won't produce a toolpath — flag it here
   // rather than letting it surface only as a "; NOTE:" buried in the G-code.
-  if (doc.isLaser && op.type !== "profile" && op.type !== "engrave" && op.type !== "score") {
+  if (doc.isLaser && op.type !== "profile" && op.type !== "engrave" && op.type !== "score" && !isTuftOp(op)) {
     params.textContent = t("opItem.noLaserEquivalent");
     params.style.color = "var(--warn)";
     item.title = t("opItem.noLaserEquivalentTip", { name: op.name, type: op.type });
+  }
+  // A machine-type change leaves the other head's toolpaths behind; each
+  // generator skips them, so the card says so rather than a buried NOTE.
+  const wrongHead = doc.isTufting !== isTuftOp(op);
+  if (wrongHead) {
+    params.textContent = t(doc.isTufting ? "opItem.notForTufting" : "opItem.tuftingOnly");
+    params.style.color = "var(--warn)";
   }
   info.appendChild(params);
 
@@ -308,7 +325,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   const cuts = op.type === "face" || (op.regions?.length ?? 0) + (op.entityIds?.length ?? 0) > 0;
   const laserSkips =
     doc.isLaser && op.type !== "profile" && op.type !== "engrave" && op.type !== "score";
-  if (cuts && !laserSkips) {
+  if (cuts && !laserSkips && !wrongHead) {
     const est = document.createElement("div");
     est.className = "tp-op-params tp-op-time";
     est.style.opacity = "0.7";

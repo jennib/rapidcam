@@ -724,14 +724,24 @@ function checkWrongHeadOps(doc: CADDocument): LintFinding | null {
   );
   if (wrong.length === 0) return null;
   const names = wrong.map((o) => `"${o.name}"`).join(", ");
+  const many = wrong.length > 1;
+  // Two literal codes rather than one chosen by a ternary, so the localization
+  // scan (test/lintI18n.test.ts) can see both and hold each to a translation.
+  if (tufting)
+    return {
+      code: "non-tufting-toolpath",
+      severity: "warning",
+      message:
+        `${wrong.length} toolpath${many ? "s" : ""} (${names}) ${many ? "were" : "was"} made for a mill or laser ` +
+        `and can't run on a tufting gun — skipped. Remove ${many ? "them" : "it"}, or add a Tuft Line or Tuft Fill instead.`,
+      params: { count: wrong.length, names },
+    };
   return {
-    code: tufting ? "non-tufting-toolpath" : "tufting-toolpath-on-other-machine",
+    code: "tufting-toolpath-on-other-machine",
     severity: "warning",
-    message: tufting
-      ? `${wrong.length} toolpath${wrong.length > 1 ? "s" : ""} (${names}) ${wrong.length > 1 ? "were" : "was"} made for a mill or laser ` +
-        `and can't run on a tufting gun — skipped. Remove ${wrong.length > 1 ? "them" : "it"}, or add a Tuft Line or Tuft Fill instead.`
-      : `${wrong.length} tufting toolpath${wrong.length > 1 ? "s" : ""} (${names}) can't run on this machine — skipped. ` +
-        `Set the machine type to Tufting in Machine Settings to post ${wrong.length > 1 ? "them" : "it"}.`,
+    message:
+      `${wrong.length} tufting toolpath${many ? "s" : ""} (${names}) can't run on this machine — skipped. ` +
+      `Set the machine type to Tufting in Machine Settings to post ${many ? "them" : "it"}.`,
     params: { count: wrong.length, names },
   };
 }
