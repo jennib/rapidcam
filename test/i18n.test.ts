@@ -15,6 +15,7 @@ import { de } from "../src/i18n/locales/de";
 import { en } from "../src/i18n/locales/en";
 import { es } from "../src/i18n/locales/es";
 import { fr } from "../src/i18n/locales/fr";
+import { ja } from "../src/i18n/locales/ja";
 import { zh } from "../src/i18n/locales/zh";
 import { CADDocument } from "../src/model/document";
 import { command, labelFor } from "../src/shell/commands";
@@ -78,6 +79,8 @@ describe("i18n language detection and normalization", () => {
     expect(normalizeLocale("de-AT")).toBe("de");
     expect(normalizeLocale("de-CH")).toBe("de");
     expect(normalizeLocale("de")).toBe("de");
+    expect(normalizeLocale("ja-JP")).toBe("ja");
+    expect(normalizeLocale("ja")).toBe("ja");
     expect(normalizeLocale("")).toBeNull();
     expect(normalizeLocale(null)).toBeNull();
   });
@@ -90,7 +93,7 @@ describe("i18n language detection and normalization", () => {
   });
 
   it("falls back to en when no supported languages match", () => {
-    expect(detectSystemLocale("ja-JP")).toBe("en");
+    expect(detectSystemLocale("ko-KR")).toBe("en");
   });
 });
 
@@ -209,6 +212,38 @@ describe("i18n dictionaries parity", () => {
     }
 
     verifyKeys(en as unknown as Record<string, unknown>, zh as unknown as Record<string, unknown>);
+  });
+
+  it("ensures Japanese dictionary contains all English keys with non-empty strings", () => {
+    function verifyKeys(
+      enObj: Record<string, unknown>,
+      targetObj: Record<string, unknown>,
+      prefix = "",
+    ) {
+      for (const [key, enVal] of Object.entries(enObj)) {
+        const fullKey = prefix ? `${prefix}.${key}` : key;
+        // Japanese has one plural form, like zh-CN: "one" is optional where "other" exists.
+        if (key === "one" && "other" in enObj) {
+          if (!(key in targetObj)) continue;
+        }
+        expect(targetObj, `Japanese dictionary missing key: ${fullKey}`).toHaveProperty(key);
+
+        const targetVal = targetObj[key];
+        if (typeof enVal === "object" && enVal !== null) {
+          expect(typeof targetVal).toBe("object");
+          verifyKeys(
+            enVal as Record<string, unknown>,
+            targetVal as Record<string, unknown>,
+            fullKey,
+          );
+        } else {
+          expect(typeof targetVal).toBe("string");
+          expect((targetVal as string).length).toBeGreaterThan(0);
+        }
+      }
+    }
+
+    verifyKeys(en as unknown as Record<string, unknown>, ja as unknown as Record<string, unknown>);
   });
 });
 
@@ -335,8 +370,8 @@ describe("LanguageMenu UI component", () => {
     expect(dropdown.style.display).toBe("block");
 
     const items = dropdown.querySelectorAll(".lang-menu-item");
-    // Auto + 5 supported locales = 6 options
-    expect(items.length).toBe(6);
+    // Auto + 6 supported locales = 7 options
+    expect(items.length).toBe(7);
 
     menu.close();
     expect(dropdown.style.display).toBe("none");
@@ -412,7 +447,7 @@ describe("LanguageMenu UI component", () => {
     });
 
     it("shows English when the system language is not one we ship", () => {
-      const btn = mountAuto(["ja-JP"]);
+      const btn = mountAuto(["ko-KR"]);
       expect(btn.querySelector(".lang-name")?.textContent).toBe("English");
     });
 
