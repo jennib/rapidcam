@@ -115,6 +115,8 @@ describe("machine lists match what the app can actually do", () => {
       "relief",
       "drill",
       "face",
+      // Last: a knife is a different tool in the collet, not another way to mill.
+      "drag-knife",
     ]);
   });
 

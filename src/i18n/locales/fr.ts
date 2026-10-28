@@ -1454,6 +1454,10 @@ export const fr: TranslationDictionary = {
       "label": "Ligne tufting (suivre une ligne)",
       "blurb": "Tufte un rang de fil le long de chaque ligne : un contour, un trait, une bordure."
     },
+    "drag-knife": {
+      "label": "Couteau traînant (vinyle, carton, cuir)",
+      "blurb": "Découpe des feuilles minces avec un couteau traînant pivotant tenu dans la broche, qui reste à l'arrêt. Le porte-lame est décalé pour que la pointe de la lame, qui traîne derrière, suive vos lignes, et il pivote aux angles vifs pour qu'ils restent nets."
+    },
     "profile-outside": {
       "label": "Contour (extérieur)",
       "laserLabel": "Découpe (extérieure)",
@@ -1511,6 +1515,10 @@ export const fr: TranslationDictionary = {
     "tuftFillDirection": "Le sens des rangs, dans le dessin tel qu'il est tracé. Chaque rang est piqué comme la machine le permet : sur une machine dont le Y ne fait que monter, les rangs verticaux vont toujours de bas en haut.",
     "tuftOutline": "Tufte le contour de chaque forme avant de la remplir, pour un bord net et une ligne où les rangs s'arrêtent.",
     "tuftPause": "S'arrête avant cette trajectoire pour que vous changiez de fil. Décochez-la quand cette trajectoire utilise le même fil que la précédente.",
+    "dragKnifeOffset": "La distance dont la pointe de la lame se trouve derrière le centre du porte-lame : le décalage indiqué par le fabricant du couteau. Le porte-lame est avancé d'autant devant la pointe, pour que la pointe suive votre ligne et que les angles restent nets.",
+    "dragKnifeAngle": "Les angles au moins aussi vifs reçoivent un pivotement : le couteau remonte à la profondeur de pivotement et le porte-lame tourne autour de l'angle pour orienter la lame avant de couper le côté suivant. Les courbes et les changements doux sont coupés sans arrêt.",
+    "dragKnifeDepth": "La profondeur de coupe de la lame, mesurée depuis le dessus du matériau. Pour le vinyle, juste à travers le film, pas le support ; pour le carton ou le cuir, l'épaisseur du matériau.",
+    "dragKnifeSwivelDepth": "La profondeur à laquelle la lame reste pendant qu'elle pivote à un angle. Moins profonde que la coupe, pour que le pivotement ne marque pas le matériau — mais encore dedans, car la lame a besoin du matériau pour pivoter.",
     "depth": "Jusqu'où va cette coupe, mesurée directement depuis le dessus du brut — le même repère que Profondeur de départ, pas relatif à elle. Si Profondeur de départ reste à 0, c'est toute la coupe ; en la réglant, l'outil n'enlève que la matière entre les deux.",
     "diameter": "Largeur de coupe de l'outil. Les outils plus grands enlèvent la matière plus vite mais n'atteignent pas les angles serrés.",
     "stepdown": "Profondeur de passe à chaque cycle. Des passes plus faibles ménagent l'outil mais augmentent le nombre de passes.",
@@ -1814,6 +1822,7 @@ export const fr: TranslationDictionary = {
     "tuftYarnChange": "changement de fil avant",
     "notForTufting": "Pas une trajectoire de tufting : ignorée sur cette machine",
     "tuftingOnly": "Trajectoire de tufting : demande une machine de tufting, ignorée",
+    "dragKnife": "couteau traînant, décalage {offset}",
     "highlighted": "Le trajet de coupe de cette trajectoire est mis en avant sur le dessin — cliquez à nouveau pour le remettre avec les autres",
     "highlightTip": "Cliquez pour mettre en avant le trajet de coupe de cette trajectoire sur le dessin",
     "selectForExport": "Sélectionner pour l'export groupé",
@@ -2870,6 +2879,13 @@ export const fr: TranslationDictionary = {
     "intersection": "intersection",
     "pointOnLine": "point sur la ligne",
     "nearest": "point le plus proche"
+  },
+  "dragKnife": {
+    "title": "Couteau traînant",
+    "note": "La broche reste à l'arrêt. Montez le couteau avec la lame pointée vers la droite (+X).",
+    "offset": "Décalage de la lame ({unit})",
+    "swivelDepth": "Profondeur de pivotement ({unit})",
+    "angle": "Pivoter aux angles plus vifs que (°)"
   },
   "tufting": {
     "toolpathTitle": "Tufting",

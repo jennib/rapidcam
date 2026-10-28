@@ -15,7 +15,8 @@ export type CAMOpType =
   | "score"
   | "face"
   | "tuft-line"
-  | "tuft-fill";
+  | "tuft-fill"
+  | "drag-knife";
 
 /** Which side of the contour a chamfer's bevel sits on ("on" = centred on the edge). */
 export type ChamferSide = "on" | "outside" | "inside";
@@ -574,6 +575,29 @@ export interface CAMOperation {
    * loaded before the program starts. Absent = true; stored only as `false`.
    */
   tuftPause?: boolean;
+  // --- drag knife (mill) -----------------------------------------------------
+  //
+  // A swivel knife in the collet, spindle off, cutting at `depth` and fed at
+  // `feedrate` — see cam/dragKnife.ts for how the holder path is built.
+  /**
+   * Drag knife only: how far the blade tip trails the holder's axis, mm — the
+   * blade offset the knife's maker quotes. 0 = follow the line uncompensated.
+   * Default 0.25.
+   */
+  dragKnifeOffset?: number;
+  /**
+   * Drag knife only: the tolerance angle, degrees. A turn at least this sharp
+   * gets a swivel (the blade turned about the corner before the next cut);
+   * gentler ones are followed. Default 10.
+   */
+  dragKnifeAngle?: number;
+  /**
+   * Drag knife only: the depth the knife is raised to for a swivel, mm below
+   * the surface (negative, like `depth`) — still in the material so the blade
+   * can turn, but shallower than the cut so the turn does not score it. Never
+   * deeper than `depth`. Default −0.1.
+   */
+  dragKnifeSwivelDepth?: number;
   /**
    * Raw formula expressions (e.g. `"-stock"`, `"toolDia * 0.5"`) driving numeric
    * CAM fields parametrically. Evaluated against active document variables and stock.
@@ -668,6 +692,9 @@ export const DEFAULTS = {
   halftoneLand: 0,
   tuftRowSpacing: 4,
   tuftFillAngle: 90,
+  dragKnifeOffset: 0.25,
+  dragKnifeAngle: 10,
+  dragKnifeSwivelDepth: -0.1,
 } as const;
 
 /**
@@ -767,6 +794,10 @@ export function opSeedDefaults(unit: Unit): OpSeedDefaults {
  * The two tufting types are `false` too: a tufting gun adds yarn and removes
  * nothing, so "left the stock untouched" is every tufting job's correct result.
  *
+ * A drag knife is `true`: its slit has no width, but the preview cuts it one
+ * cell wide at the knife's depth, so a knife toolpath that shows nothing has
+ * found nothing to cut.
+ *
  * Total over `CAMOpType` on purpose — a new op type is a decision here, not a
  * silent inheritance of whatever the last branch happened to be.
  */
@@ -783,6 +814,7 @@ export const OP_EXPECTED_TO_CUT: Readonly<Record<CAMOpType, boolean>> = {
   face: false,
   "tuft-line": false,
   "tuft-fill": false,
+  "drag-knife": true,
 };
 
 export const OP_HONOURS_START_DEPTH: Readonly<Record<CAMOpType, boolean>> = {
@@ -799,6 +831,8 @@ export const OP_HONOURS_START_DEPTH: Readonly<Record<CAMOpType, boolean>> = {
   // The needle goes to the machine's working Z, never a depth of the op's own.
   "tuft-line": false,
   "tuft-fill": false,
+  // One pass at the knife's depth: a blade does not step down.
+  "drag-knife": false,
 };
 
 /**

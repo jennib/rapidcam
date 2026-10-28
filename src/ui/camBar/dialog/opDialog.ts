@@ -27,6 +27,7 @@ import { blurbFor, labelFor, OP_TYPE_BY_COMBO, opTypesFor } from "../opTypeInfo"
 import { buildDialogShell, dField, type DialogBox } from "./dialogDom";
 import { createInitialOpState, OpDialogEvents, type OpState } from "./opDialogState";
 import { buildCutSection } from "./sections/cutSection";
+import { buildDragKnifeSection } from "./sections/dragKnifeSection";
 import { buildGeometrySection } from "./sections/geometrySection";
 import { buildInlaySection } from "./sections/inlaySection";
 import { buildLaserSection } from "./sections/laserSection";
@@ -187,6 +188,10 @@ Pairs with ${info.pairsWith}`
   if (isLaser) lead.root.style.display = "none";
   const tuft = buildTuftSection(doc, state);
   if (!isTufting) tuft.root.style.display = "none";
+  // A drag knife swaps its own section in for Tool and Cut (see
+  // updateAllSections); it is a mill type, so a laser or tufting job never shows it.
+  const knife = buildDragKnifeSection(doc, state);
+  knife.root.style.display = "none";
   // Every other section decides its own visibility in `update()` from the op
   // type, which a tufting job never calls (see updateAllSections) — so a section
   // that happens to start visible stayed visible. The inlay fit did: a tufting
@@ -207,6 +212,8 @@ Pairs with ${info.pairsWith}`
   body.appendChild(geom.root);
   body.appendChild(toolSec);
   body.appendChild(cut.root);
+  // Where Tool and Cut stand — a knife shows it instead of them.
+  body.appendChild(knife.root);
   body.appendChild(inlay.root);
   body.appendChild(rough.root);
   body.appendChild(laser.root);
@@ -295,6 +302,13 @@ Pairs with ${info.pairsWith}`
     if (!isLaser) {
       tabs.update();
       lead.update();
+      // After cut.update(), which shows its section for every mill type: a knife
+      // has no tool or cut rows of a cutter's, only its own.
+      const isKnife = state.combo === "drag-knife";
+      toolSec.style.display = isKnife ? "none" : "";
+      if (isKnife) cut.root.style.display = "none";
+      knife.root.style.display = isKnife ? "" : "none";
+      if (isKnife) knife.update();
     }
     geom.updateModeVisibility();
   };
@@ -409,7 +423,8 @@ Pairs with ${info.pairsWith}`
       followPattern: state.followPattern ? undefined : false,
       // Double-sided: persist "bottom" only; "top" is the default, so omit it.
       face: doc.flip && state.face === "bottom" ? "bottom" : undefined,
-      toolId: state.toolId,
+      // A knife is not a library cutter: a tool link would overwrite its feeds.
+      toolId: type === "drag-knife" ? undefined : state.toolId,
       toolType: state.toolType,
       toolNumber: state.toolNumber,
       diameter: state.diameter,
@@ -423,7 +438,12 @@ Pairs with ${info.pairsWith}`
       plungeRate: state.plungeRate,
       spindleSpeed: state.spindleSpeed,
       safeZ: state.safeZ,
-      depth: type === "inlay" ? -Math.abs(state.pocketDepth) : state.depth,
+      depth:
+        type === "inlay"
+          ? -Math.abs(state.pocketDepth)
+          : type === "drag-knife"
+            ? -Math.abs(state.dragKnifeDepth)
+            : state.depth,
       // Omitted unless it is doing something, so a saved file gains the field
       // only where it changes the cut — and so an op type that ignores it (or a
       // laser job) cannot carry a number that looks like it works. `cam/lint.ts`
@@ -462,7 +482,7 @@ Pairs with ${info.pairsWith}`
       glueGap: type === "inlay" ? state.glueGap : undefined,
       sawAllowance: type === "inlay" ? state.sawAllowance : undefined,
       inlayMargin: type === "inlay" ? state.inlayMargin : undefined,
-      coolant: state.coolant !== "off" ? state.coolant : undefined,
+      coolant: state.coolant !== "off" && type !== "drag-knife" ? state.coolant : undefined,
       pocketStrategy: type === "pocket" ? state.pocketStrategy : undefined,
       faceTarget: type === "face" ? state.faceTarget : undefined,
       faceOverhang: type === "face" && state.faceOverhang > 0 ? state.faceOverhang : undefined,
@@ -567,6 +587,9 @@ Pairs with ${info.pairsWith}`
       tuftFillAngle: type === "tuft-fill" ? state.tuftFillAngle : undefined,
       tuftOutline: type === "tuft-fill" && !state.tuftOutline ? false : undefined,
       tuftPause: (type === "tuft-fill" || type === "tuft-line") && !state.tuftPause ? false : undefined,
+      dragKnifeOffset: type === "drag-knife" ? state.dragKnifeOffset : undefined,
+      dragKnifeAngle: type === "drag-knife" ? state.dragKnifeAngle : undefined,
+      dragKnifeSwivelDepth: type === "drag-knife" ? state.dragKnifeSwivelDepth : undefined,
       paramExprs: Object.keys(state.paramExprs).length > 0 ? { ...state.paramExprs } : undefined,
     };
 

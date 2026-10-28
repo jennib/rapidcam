@@ -126,6 +126,14 @@ export const CAM_TERMS = {
     "Tuft around each shape before filling it, so the edge is crisp and the rows have a line to stop at.",
   tuftPause:
     "Stop before this toolpath so you can change the yarn. Untick it when this toolpath uses the same yarn as the one before it.",
+  dragKnifeOffset:
+    "How far the blade's tip sits behind the centre of the knife holder — the blade offset your knife's maker quotes. The holder is moved ahead of the tip by this much, so the tip follows your line and corners come out sharp.",
+  dragKnifeAngle:
+    "Corners at least this sharp get a swivel: the knife lifts to the swivel depth and the holder circles the corner so the blade turns before it cuts the next side. Gentler bends and curves are cut without stopping.",
+  dragKnifeDepth:
+    "How deep the blade cuts, measured down from the top of the material. For vinyl, just through the film and not the backing; for card or leather, the material's thickness.",
+  dragKnifeSwivelDepth:
+    "How deep the blade stays while it turns at a corner. Shallower than the cut, so the turn does not score the material — but still in it, because the blade needs the material to turn.",
   vcarveFlatDepth:
     "The FLOOR of a V-carve, not its cut depth. The bit follows the shape's own width — deeper where it is wide, rising to a point where it narrows — until it reaches this depth; everything wider than that bottoms out on a flat floor, cleared by the V-bit itself on rings at the V-carve pitch. 0 means no floor at all: every stroke runs to its natural point. Set a floor when the shapes are far enough apart that the point would otherwise run deeper than you want, or through the stock.",
 } as const;

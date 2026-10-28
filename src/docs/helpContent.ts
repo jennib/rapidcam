@@ -431,6 +431,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "V-Carve (3D Engraving): Create crisp lettering and decorative carvings with variable-depth 3D toolpaths using V-groove bits (60°, 90°, 120°).",
           "V-Carve Inlay: One design carved into two boards — a pocket in board A and a mirrored plug in board B — which you saw off, flip, and glue into the pocket.",
           "Drill Operation: Plunge or peck-drill holes at the centers of selected circles or points.",
+          "Drag Knife: Cut vinyl, card, leather or gasket sheet with a swivel knife held in the spindle, which stays off.",
           "Laser Cut / Engrave: Power presets, kerf compensation, vector scoring, and raster image engraving.",
         ],
       },
@@ -488,6 +489,23 @@ export const HELP_TOPICS: HelpTopic[] = [
           type: "warning",
           title: "Surfacing the spoilboard is its own job",
           text: "It cuts your wasteboard, with the machine empty. Take the workpiece off, check no clamp stands in the way, and zero X, Y and Z on the spoilboard itself — not on stock. RapidCAM posts a setup banner into the program and refuses to pass pre-flight if a spoilboard pass shares a program with cutting toolpaths: one Z zero cannot be right for both.",
+        },
+      },
+      {
+        heading: "Drag Knife: vinyl, card and leather",
+        body: "A Drag Knife toolpath cuts thin sheet with a swivel knife (a Donek-style holder) clamped in the collet. The spindle is never switched on for it. Pick the lines to cut, open or closed, and set the blade offset from the knife's maker, the cut depth, and the feed. The blade's tip trails the centre of the holder by that offset, so RapidCAM moves the holder ahead of the tip: the tip follows your lines, and corners come out sharp instead of rounded.",
+        tips: [
+          "Swivel at corners sharper than: at a corner at least this sharp the knife lifts to the swivel depth and the holder circles the corner, so the blade turns to the new direction before it cuts. Gentler bends and curves are cut without stopping. 10° is a common starting point.",
+          "Swivel depth: shallower than the cut, so the turn does not score the material, but still in it — the blade needs the material to turn.",
+          "Load the knife with its blade pointing right (+X). The program assumes that, and from then on knows where the blade points after every cut.",
+          "Each cut starts with a short lead-in so the blade is lined up before your line begins. A closed shape starts at its sharpest corner and re-cuts the end of its own outline first, which also makes sure the shape comes away cleanly where it closes. An open line starts with a slit three blade offsets long before its first point.",
+          "Changing between the knife and a cutter is always a tool change, even under the same tool number, and the spindle starts again only for the cutter.",
+          "The path drawn on the canvas is the holder's: it runs a blade offset past each sharp corner and arcs round it. The 3-D preview shows the slit the tip cuts.",
+        ],
+        callout: {
+          type: "note",
+          title: "Not yet run on a real knife",
+          text: "The offset and swivel geometry are checked by simulating a trailing blade over the posted program, not on a machine. Cut a test square in scrap first, and check its corners.",
         },
       },
       {

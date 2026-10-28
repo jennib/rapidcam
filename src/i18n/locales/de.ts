@@ -1461,6 +1461,10 @@ export const de: TranslationDictionary = {
       "label": "Tufting-Linie (einer Linie folgen)",
       "blurb": "Tuftet eine Garnreihe entlang jeder Linie — ein Umriss, ein Strich, eine Bordüre."
     },
+    "drag-knife": {
+      "label": "Schleppmesser (Folie, Karton, Leder)",
+      "blurb": "Schneidet dünnes Material mit einem drehbaren Schleppmesser, das in der Spindel eingespannt ist; die Spindel bleibt aus. Der Halter wird versetzt geführt, damit die nachlaufende Klingenspitze Ihren Linien folgt, und dreht an spitzen Ecken, damit sie scharf werden."
+    },
     "profile-outside": {
       "label": "Kontur (außen)",
       "laserLabel": "Schneiden (außen)",
@@ -1518,6 +1522,10 @@ export const de: TranslationDictionary = {
     "tuftFillDirection": "In welche Richtung die Reihen laufen, im Entwurf wie gezeichnet. Jede Reihe wird so gestochen, wie Ihre Maschine es erlaubt: Fährt Y nur aufwärts, laufen senkrechte Reihen immer von unten nach oben.",
     "tuftOutline": "Tuftet den Umriss jeder Form, bevor sie gefüllt wird, für eine saubere Kante und eine Linie, an der die Reihen enden.",
     "tuftPause": "Hält vor diesem Werkzeugweg an, damit Sie das Garn wechseln können. Deaktivieren, wenn dieser Werkzeugweg dasselbe Garn nutzt wie der vorige.",
+    "dragKnifeOffset": "Wie weit die Klingenspitze hinter der Mitte des Messerhalters liegt — der Klingenversatz, den der Hersteller Ihres Messers angibt. Der Halter wird um diesen Betrag vor der Spitze geführt, damit die Spitze Ihrer Linie folgt und Ecken scharf werden.",
+    "dragKnifeAngle": "Ecken, die mindestens so spitz sind, bekommen eine Drehung: Das Messer hebt auf die Drehtiefe an, und der Halter umkreist die Ecke, damit sich die Klinge ausrichtet, bevor sie die nächste Seite schneidet. Sanftere Knicke und Kurven werden ohne Halt geschnitten.",
+    "dragKnifeDepth": "Wie tief die Klinge schneidet, gemessen von der Oberseite des Materials. Bei Folie nur durch die Folie, nicht durch das Trägerpapier; bei Karton oder Leder die Materialstärke.",
+    "dragKnifeSwivelDepth": "In welcher Tiefe die Klinge bleibt, während sie an einer Ecke dreht. Flacher als der Schnitt, damit die Drehung das Material nicht ritzt — aber noch darin, denn die Klinge braucht das Material, um sich zu drehen.",
     "depth": "Wie tief dieser Schnitt endet, gemessen senkrecht von der Oberseite des Rohlings — dieselbe Bezugsebene wie bei der Starttiefe, nicht relativ dazu. Steht die Starttiefe auf 0, ist dies der ganze Schnitt; stellen Sie eine Starttiefe ein, und das Werkzeug entfernt nur das Material dazwischen.",
     "diameter": "Die Breite des Fräsers. Größere Werkzeuge räumen Material schneller ab, kommen aber nicht in enge Ecken.",
     "stepdown": "Wie tief das Werkzeug in jedem Durchgang schneidet. Kleinere Schritte schonen das Werkzeug, brauchen aber mehr Durchgänge.",
@@ -1821,6 +1829,7 @@ export const de: TranslationDictionary = {
     "tuftYarnChange": "vorher Garnwechsel",
     "notForTufting": "Kein Tufting-Werkzeugweg: auf dieser Maschine übersprungen",
     "tuftingOnly": "Tufting-Werkzeugweg: braucht eine Tufting-Maschine, übersprungen",
+    "dragKnife": "Schleppmesser, Versatz {offset}",
     "highlighted": "Der Fräserweg dieses Werkzeugwegs wird auf der Zeichnung nach vorn geholt — erneut klicken, um ihn wieder in die Gruppe einzureihen",
     "highlightTip": "Klicken, um den Fräserweg dieses Werkzeugwegs auf der Zeichnung nach vorn zu holen",
     "selectForExport": "Für kombinierten Export auswählen",
@@ -2877,6 +2886,13 @@ export const de: TranslationDictionary = {
     "intersection": "Schnittpunkt",
     "pointOnLine": "Punkt auf Linie",
     "nearest": "nächster Punkt"
+  },
+  "dragKnife": {
+    "title": "Schleppmesser",
+    "note": "Die Spindel bleibt aus. Das Messer mit nach rechts (+X) zeigender Klinge einsetzen.",
+    "offset": "Klingenversatz ({unit})",
+    "swivelDepth": "Drehtiefe ({unit})",
+    "angle": "Drehen an Ecken spitzer als (°)"
   },
   "tufting": {
     "toolpathTitle": "Tufting",

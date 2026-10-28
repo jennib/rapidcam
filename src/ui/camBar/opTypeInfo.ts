@@ -191,6 +191,15 @@ const TABLE = {
       "Skims the top of the blank flat, or surfaces the spoilboard. Takes its own extent, so it needs no geometry selected.",
     machines: ["mill"],
   },
+  // cam/dragKnife.ts: holder offset forward by the blade offset, a swivel about
+  // every corner sharper than the tolerance angle, spindle never started.
+  "drag-knife": {
+    name: "Drag Knife",
+    label: "Drag knife (vinyl, card, leather)",
+    blurb:
+      "Cuts thin sheet with a swivel drag knife held in the spindle, which stays off. The holder is offset so the blade's trailing tip follows your lines, and it swivels at sharp corners so they come out sharp.",
+    machines: ["mill"],
+  },
   score: {
     name: "Score / Fold",
     label: "Score / Fold (low power)",
