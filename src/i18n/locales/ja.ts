@@ -353,6 +353,10 @@ export const ja: TranslationDictionary = {
     "centerBothTip": "選択した形状の中央に配置（両方向）"
   },
   "projectSettings": {
+    "frame": "フレーム",
+    "yarnChange": "糸の交換",
+    "originBottom": "下",
+    "originTopEdge": "上",
     "title": "プロジェクト設定",
     "sheet": "板",
     "cylinder": "円柱",
@@ -587,6 +591,10 @@ export const ja: TranslationDictionary = {
     "clampHeightTip": "素材の上面から見た既定のクランプ高さ ({unit}) — 早送りはこの高さを越えなければなりません。空欄は不明を表し、すべての工程を止めます。クランプごとにプロパティパネルで上書きできます。"
   },
   "machineSettings": {
+    "experimentalHeading": "試験運用",
+    "drawingCheck": "切削を図面と照合する",
+    "drawingCheckTip": "書き出すたびに切削をシミュレーションし、図面が残す材料をプログラムが削っていないか、図面が取り除く材料が削り残されていないかを報告します。",
+    "drawingCheckNote": "試験運用です。たわみ・バックラッシュ・振れのない理想的なマシンを想定しています。ポケット・輪郭・穴あけを照合し、タブは数を照合します。レーザー、V ビット、ボールエンドミル、レリーフのジョブは照合しません。",
     "title": "マシン設定",
     "machineType": "マシンの種類",
     "postProcessor": "ポストプロセッサー",
@@ -645,6 +653,7 @@ export const ja: TranslationDictionary = {
     "sendEmail": "メールで送信"
   },
   "machineKinds": {
+    "tufting": "タフティングガン（ラグ）",
     "mill": "CNC フライス盤 / ルーター",
     "millRotary": "CNC フライス盤 — 回転 / 第 4 軸",
     "laser": "レーザー",
@@ -713,6 +722,8 @@ export const ja: TranslationDictionary = {
     "safeZ": "安全 Z ({unit})"
   },
   "welcome": {
+    "badgeTufting": "タフティング",
+    "filterTufting": "タフティング",
     "welcomeBack": "おかえりなさい",
     "welcomeTitle": "RapidCAM へようこそ",
     "welcomeDesc": "RapidCAM は図面を CNC やレーザー用の G コードに変えます。正確な寸法で部品を描き、輪郭・ポケット・V 彫り・3D レリーフ・彫刻のツールパスを加え、それからプログラムを生成します。パラメトリックとは、1 つの数値を変えると図面全体が追従することです。",
@@ -763,6 +774,9 @@ export const ja: TranslationDictionary = {
     "aiDocsHint": "AI 向け: rcamhub.com/llms.txt"
   },
   "newProject": {
+    "frame": "フレーム（基布）",
+    "originYBottom": "下",
+    "originYTop": "上",
     "title": "新規プロジェクト",
     "discardWarning": "警告 · 新規プロジェクトを作ると、現在の図面は破棄されます。残したい場合は先に保存してください。",
     "projectName": "プロジェクト名",
@@ -864,6 +878,35 @@ export const ja: TranslationDictionary = {
     "experimentalAgree": "理解しました。続行します"
   },
   "exportPreview": {
+    "summaryTufting": {
+      "other": "ツールパス {count} 件 · フレーム {stock} · 刺し {cut}、移動 {rapid}"
+    },
+    "tuftMirroredNote": "マシンが実行するとおりに表示しています。ラグは裏側からタフティングするため、左右が反転しています。",
+    "drawingCheckNotAProblem": "問題ではありません",
+    "drawingCheckWhatIfButton": "素材がもっと厚い・薄い場合は？",
+    "drawingCheckWhatIfNote": "照合するのはコピーだけです。図面は変わりません。",
+    "drawingCheckWhatIfHead": "素材が {thickness} mm の場合：",
+    "drawingCheckWhatIfClean": "新たに見つかる問題はありません。",
+    "drawingCheckAttached": "{op}：{stock} mm の素材の底から {short} mm 手前で止まるため、部品がつながったまま残ります",
+    "drawingCheckNotForJob": "図面との照合は、レーザーとロータリーのジョブにはまだ対応していません。",
+    "drawingCheckTooLarge": "図面との照合は実行されませんでした：このプログラムはブラウザで照合するには大きすぎます。",
+    "drawingCheckCap": "図面との照合（試験運用）",
+    "drawingCheckSummary": "{total} 件の操作のうち {judged} 件を判定しました。",
+    "drawingCheckClean": "図面が残す部分は削られておらず、図面が取り除く部分の削り残しもありません。",
+    "drawingCheckOutside": "{op}：図面が残す材料を削ります（{cells} セル）",
+    "drawingCheckMissing": "{op}：図面が取り除く材料を削り残します（{cells} セル）",
+    "drawingCheckTabs": "{op}：タブ {expected} 個のうち {found} 個が残ります",
+    "drawingCheckDepth": "{op}：深さは {program} mm ですが、図面では {design} mm です",
+    "drawingCheckTool": "{op}：プログラムは {program} mm の工具で削りますが、操作では {design} mm です",
+    "drawingCheckAbsent": "{op}：プログラムに含まれていません",
+    "drawingCheckOvershoot": "{op}：鋭い角でカーフを {cells} セル越えて削ります（参考情報）",
+    "drawingCheckSkipped": "未照合：{op}（{why}）",
+    "drawingCheckNotRun": "図面との照合は実行されませんでした：{reason}",
+    "drawingCheckReasonLaser": "レーザーのジョブのため未照合",
+    "drawingCheckReasonCutter": "{tool} の工具のため未照合",
+    "drawingCheckReasonRegion": "塗りつぶしで指定したポケットのため未照合",
+    "drawingCheckReasonOpType": "{type} の操作のため未照合",
+    "drawingCheckReasonOther": "未照合：{reason}",
     "title": "書き出しのプレビュー",
     "experimentalNotice": "<strong>実験的なポストプロセッサー:</strong> この書き出しはバイナリのコントローラーコードを生成します。切削の前に、レーザー出力をオフにした状態で、マシンの操作パネルでフレームを必ず確認してください。",
     "cutLegend": "━ 切削",
@@ -1284,6 +1327,10 @@ export const ja: TranslationDictionary = {
     "scale": "先にオブジェクトを選択してから、ドラッグで拡大縮小"
   },
   "examples": {
+    "tufted-door-mat": {
+      "name": "タフティングのドアマット",
+      "description": "タフティングガン用の HELLO ドアマット：黄色の文字、文字の部分を空けた青い背景、灰色の縁取り 1 列。ラグは裏側からタフティングするため、プログラムは左右反転しています。"
+    },
     "block-hole-pattern": {
       "name": "ブロック穴パターン",
       "description": "1 つのブロック定義を 4 か所に配置 — 1 回編集すれば、4 つすべてが追従します。"
@@ -1378,6 +1425,14 @@ export const ja: TranslationDictionary = {
     }
   },
   "opType": {
+    "tuft-fill": {
+      "label": "タフト塗りつぶし（面）",
+      "blurb": "閉じた形状の輪郭をタフトしてから、内側を糸の列で埋めます。穴（O の中央など）は空いたままです。"
+    },
+    "tuft-line": {
+      "label": "タフトライン（線に沿う）",
+      "blurb": "各線に沿って糸を 1 列タフトします。輪郭、ストローク、縁取りに。"
+    },
     "profile-outside": {
       "label": "輪郭（外側）",
       "laserLabel": "切断（外側）",
@@ -1430,6 +1485,11 @@ export const ja: TranslationDictionary = {
     }
   },
   "camTerms": {
+    "tuftStitchSpeed": "タフティング中にガンが進む速さです。遅いほど目が詰まります。お使いのガンの刺す速さに合わせてください。",
+    "tuftRowSpacing": "隣り合う糸の列の間隔（ゲージ）です。間隔を詰めるほどパイルが密になり、糸を多く使います。",
+    "tuftFillDirection": "図面上で列が走る向きです。各列はマシンが許す向きで刺されます。Y が上にしか動かないマシンでは、縦の列は常に下から上へ刺します。",
+    "tuftOutline": "埋める前に各形状の輪郭をタフトします。縁がくっきりし、列の終わる線ができます。",
+    "tuftPause": "このツールパスの前に停止して、糸を交換できるようにします。前のツールパスと同じ糸を使うときはチェックを外してください。",
     "depth": "この切削が仕上がる深さで、素材の上面から真下に測ります。開始の深さと同じ基準で、そこからの相対ではありません。開始の深さが 0 のままなら、これが切削全体になります。開始の深さを設定すると、工具はその 2 つの間の材料だけを削ります。",
     "diameter": "刃の幅です。大きい工具は材料を速く除去できますが、狭い角には入れません。",
     "stepdown": "工具が 1 パスで切り込む深さです。小さいステップは工具にやさしい反面、パス数が増えます。",
@@ -1723,6 +1783,10 @@ export const ja: TranslationDictionary = {
     "added": "{type} を追加しました"
   },
   "opItem": {
+    "tuftRows": "列 {spacing}、{dir}",
+    "tuftYarnChange": "先に糸を交換",
+    "notForTufting": "タフティングのツールパスではありません：このマシンでは省略されます",
+    "tuftingOnly": "タフティングのツールパス：タフティングマシンが必要なため省略されます",
     "highlighted": "このツールパスの工具経路を図面の前面に出しています — もう一度クリックすると、選択の集合に戻します",
     "highlightTip": "クリックして、このツールパスの工具経路を図面の前面に出す",
     "selectForExport": "まとめて書き出すために選択",
@@ -2474,6 +2538,7 @@ export const ja: TranslationDictionary = {
     "trayDivider": "仕切りの厚さが、{n} 個のポケットには広すぎます。"
   },
   "preview3d": {
+    "tuftingNote": "タフティングガンは糸を加えるだけで材料を取り除かないため、ここに表示する切削はありません。刺す経路は図面上に描かれています。",
     "noMaterial": "これらのツールパスは材料を除去しません — 切削の深さと、対象の形状を確認してください。",
     "addToolpathLaser": "ここでレーザーの加工を見るには、CAM タブでツールパスを追加してください。",
     "addToolpathMill": "ここで彫り上がりを見るには、CAM タブでツールパスを追加してください。",
@@ -2575,6 +2640,8 @@ export const ja: TranslationDictionary = {
     "generate": "生成"
   },
   "panels": {
+    "frameTitle": "フレーム",
+    "frameSize": "{w} × {h} mm",
     "stockTitle": "素材",
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "回転の素材: プロジェクト設定で指定してください",
@@ -2741,7 +2808,74 @@ export const ja: TranslationDictionary = {
     "pointOnLine": "線上の点",
     "nearest": "最も近い点"
   },
+  "tufting": {
+    "toolpathTitle": "タフティング",
+    "stitchSpeed": "刺す速さ（{unit}/min）",
+    "rowSpacing": "列の間隔（{unit}）",
+    "fillDirection": "列の向き",
+    "dirVertical": "縦",
+    "dirHorizontal": "横",
+    "dirDiagonalRight": "斜め ↗",
+    "dirDiagonalLeft": "斜め ↖",
+    "outlineFirst": "先に輪郭をタフトする",
+    "pauseBefore": "先に止めて糸を交換する",
+    "machineHeading": "タフティングガン",
+    "workZ": "針を入れる Z（{unit}）",
+    "workZTip": "ガンの押さえを基布に当て、針が貫通する Z 位置です。押さえが基布に触れた状態で Z をゼロにします。基布へ向かう方向は通常マイナスです。",
+    "clearZ": "針を抜く Z（{unit}）",
+    "clearZTip": "針を基布から抜く Z 位置です。線と線の間の移動や、ガンを回すときに使います。",
+    "plungeFeed": "針を入れる速さ（mm/min）",
+    "plungeFeedTip": "Z が針を基布へ押し込む速さです。",
+    "turn": "ガンの回転（A 軸）",
+    "turnTip": "A 軸がガンを回して、進む方向へ向ける方法です。",
+    "turnStops": "決まった角度へ、針を抜いて",
+    "turnFree": "自由に、刺しながら",
+    "stops": "ガンの角度（度）",
+    "stopsTip": "ガンを合わせられる A の位置をカンマ区切りで入力します。各線は最も近い角度で刺し、回すときは針を抜きます。",
+    "aMin": "ガンの最小角度（度）",
+    "aMax": "ガンの最大角度（度）",
+    "liftAngle": "これより鋭い角では持ち上げる（度）",
+    "liftAngleTip": "曲線やゆるい曲がりでは、ガンは刺しながら回ります。それより鋭い角では針を抜き、ガンを回してから針を戻します。",
+    "angleNote": "A0 はガンが右（+X）へ、A90 は上へ、A180 は左へ進むことを表します（ガン側から見て）。A 軸はこの向きでゼロにしてください。逆に回る場合は、コントローラーで A の方向を反転します（grblHAL では $3）。",
+    "yUpOnly": "刺している間 Y は上にだけ動く",
+    "yUpOnlyTip": "各線を下から上へ刺し、針を抜いた状態でガンを下へ戻します。",
+    "mirror": "左右反転（裏側からタフティング）",
+    "mirrorTip": "ラグは裏側からタフティングするため、表が描いたとおりに見えるようプログラムを反転します。デザインがすでに反転している場合はチェックを外してください。",
+    "gunOn": "ガン オン（G コード）",
+    "gunOff": "ガン オフ（G コード）",
+    "gunOnTip": "ガンを入り切りするコマンドです。たとえばスピンドル出力につないでいる場合は M3 S1000 と M5。手で操作する場合は空欄にします。",
+    "gunByHand": "空欄 = 手動",
+    "gunDelay": "ガン オン後の待ち（秒）",
+    "gunDelayTip": "動き出す前に、ガンが回転数に達するまで待つ秒数です。"
+  },
   "lintFindings": {
+    "tuft-rapid-in-cloth": {
+      "other": "針が基布に入ったままの早送りが {count} 件あります（最初は {line} 行目）。ガンが全速で基布を引きずります — 先に針を抜く必要があります。"
+    },
+    "tuft-y-down": {
+      "other": "針が入ったまま下へ動くステッチが {count} 件あります（最初は {line} 行目）。このマシンの Y は、刺している間は上にしか動けません。"
+    },
+    "tuft-turn-in-cloth-free": {
+      "other": "針が基布に入ったままガンを回す移動が {count} 件あります（最初は {line} 行目）。このガンは {lift} 度を超えて回るときは持ち上げます。"
+    },
+    "tuft-turn-in-cloth-stops": {
+      "other": "針が基布に入ったままガンを回す移動が {count} 件あります（最初は {line} 行目）。このガンは針を抜いた状態でしか回りません。"
+    },
+    "tuft-angle-unreachable": {
+      "other": "ガンが届かない角度へ回す移動が {count} 件あります（最初は {line} 行目：A{a}）。マシン設定でガンの角度を確認してください。"
+    },
+    "tuft-gun-misaligned": {
+      "other": "ガンの向きと違う方向へ進むステッチが {count} 件あります（最初は {line} 行目）。ガンは進む方向を向いている必要があります。"
+    },
+    "tuft-outside-frame": {
+      "other": "フレームの外に落ちるステッチが {count} 件あります（{xMin}…{xMax} × {yMin}…{yMax} mm、最初は {line} 行目）。デザインをフレーム内に移すか、プロジェクト設定でフレームを大きくしてください。"
+    },
+    "non-tufting-toolpath": {
+      "other": "ツールパス {count} 件（{names}）はフライスまたはレーザー用に作られており、タフティングガンでは実行できません — 省略されます。削除するか、代わりにタフトラインまたはタフト塗りつぶしを追加してください。"
+    },
+    "tufting-toolpath-on-other-machine": {
+      "other": "タフティングのツールパス {count} 件（{names}）はこのマシンでは実行できません — 省略されます。出力するには、マシン設定でマシンの種類をタフティングにしてください。"
+    },
     "_toolpathNoun": {
       "other": "ツールパス"
     },
