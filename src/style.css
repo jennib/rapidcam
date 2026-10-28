@@ -2154,6 +2154,14 @@ button.cbtn.solve {
   background: #3f6212;
   color: #fff;
 }
+.tp-badge-tuft-fill {
+  background: #be185d;
+  color: #fff;
+}
+.tp-badge-tuft-line {
+  background: #9d174d;
+  color: #fff;
+}
 
 .tp-op-info {
   flex: 1 1 auto;

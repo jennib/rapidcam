@@ -10,6 +10,7 @@ import {
   CADDocument,
   isLaser,
   isRotary,
+  isTufting,
   MACHINE_KINDS,
   type MachineKind,
   type RotarySettings,
@@ -54,20 +55,23 @@ function laserRotaryDoc(): CADDocument {
 }
 
 test("the machine-kind predicates split head from stock", () => {
-  const heads: [MachineKind, boolean, boolean][] = [
-    // kind, isLaser, isRotary
-    ["mill", false, false],
-    ["laser", true, false],
-    ["mill-rotary", false, true],
-    ["laser-rotary", true, true],
+  const heads: [MachineKind, boolean, boolean, boolean][] = [
+    // kind, isLaser, isRotary, isTufting
+    ["mill", false, false, false],
+    ["laser", true, false, false],
+    ["mill-rotary", false, true, false],
+    ["laser-rotary", true, true, false],
+    // A third head on flat stock: neither a laser nor a mill.
+    ["tufting", false, false, true],
   ];
-  for (const [kind, laser, rotary] of heads) {
+  for (const [kind, laser, rotary, tufting] of heads) {
     expect(isLaser(kind), kind).toBe(laser);
     expect(isRotary(kind), kind).toBe(rotary);
+    expect(isTufting(kind), kind).toBe(tufting);
   }
   // Every kind is offered in the pickers — a new one can't be added and hidden.
   expect(MACHINE_KINDS.map(([k]) => k).sort()).toEqual(
-    ["laser", "laser-rotary", "mill", "mill-rotary"].sort(),
+    ["laser", "laser-rotary", "mill", "mill-rotary", "tufting"].sort(),
   );
 });
 

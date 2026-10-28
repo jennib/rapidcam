@@ -83,6 +83,9 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // Highest safe retract for the clamp-clearance lift (core/prefs.ts getClampCeiling).
   // New with that feature; nothing stored it before.
   "machineClampCeiling",
+  // The tufting gun's settings (core/prefs.ts getTuftMachine). New with the
+  // tufting machine type; nothing stored them before.
+  "machineTufting",
 ]);
 
 describe("the migration table covers the registry", () => {

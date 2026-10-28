@@ -53,7 +53,8 @@ describe("cut oracle on the shipped examples", () => {
 
     // Skips are not passes. This is the number to watch: it may only rise, and a
     // new example changes the operation count on purpose, so update it then.
-    expect(operations, "operations in examples/").toBe(40);
+    // 43: tufted-door-mat.rcam added three (the oracle skips them — it checks cuts).
+    expect(operations, "operations in examples/").toBe(43);
     expect(judged, "operations the oracle judged").toBeGreaterThanOrEqual(20);
   }, 120_000); // real work: every example is generated and simulated, in a shared run
 });
