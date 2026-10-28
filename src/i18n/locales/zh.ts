@@ -876,6 +876,10 @@ export const zh: TranslationDictionary = {
     "experimentalAgree": "我已知晓，继续"
   },
   "exportPreview": {
+    "summaryTufting": {
+      "other": "{count} 条刀路 · 绷框 {stock} · 缝制 {cut}，移动 {rapid}"
+    },
+    "tuftMirroredNote": "按机床实际运行的方式显示：已镜像，因为地毯是从背面簇绒的。",
     "drawingCheckNotAProblem": "不是问题",
     "drawingCheckWhatIfButton": "如果材料更厚或更薄？",
     "drawingCheckWhatIfNote": "只检查副本，您的图纸不会改变。",
@@ -2634,6 +2638,8 @@ export const zh: TranslationDictionary = {
     "generate": "生成"
   },
   "panels": {
+    "frameTitle": "绷框",
+    "frameSize": "{w} × {h} mm",
     "stockTitle": "毛坯",
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "圆柱毛坯：请在项目设置中设定",

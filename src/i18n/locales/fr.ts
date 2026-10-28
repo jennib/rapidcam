@@ -892,6 +892,11 @@ export const fr: TranslationDictionary = {
     "experimentalAgree": "J'ai compris, continuer"
   },
   "exportPreview": {
+    "summaryTufting": {
+      "one": "{count} trajectoire · cadre {stock} · piqûre {cut}, déplacement {rapid}",
+      "other": "{count} trajectoires · cadre {stock} · piqûre {cut}, déplacement {rapid}"
+    },
+    "tuftMirroredNote": "Affiché tel que la machine l'exécutera : en miroir, car le tapis est tufté par l'envers.",
     "drawingCheckNotAProblem": "Pas un problème",
     "drawingCheckWhatIfButton": "Et si la matière était plus épaisse ou plus fine ?",
     "drawingCheckWhatIfNote": "Seules des copies sont vérifiées. Votre dessin ne change pas.",
@@ -2696,6 +2701,8 @@ export const fr: TranslationDictionary = {
     "generate": "Générer"
   },
   "panels": {
+    "frameTitle": "Cadre",
+    "frameSize": "{w} × {h} mm",
     "stockTitle": "Brut",
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "Brut cylindrique : à régler dans les paramètres du projet",

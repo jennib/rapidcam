@@ -19,6 +19,7 @@ import { lintLaserJob } from "../../cam/laser/laserLinter";
 import { getLaserPost } from "../../cam/laserposts";
 import { isBinaryLaserPost, type LaserPost } from "../../cam/laserposts/base";
 import { buildLintContext, lintGCode } from "../../cam/lint";
+import { sanitizeTuftMachine } from "../../cam/tufting/tuftMachine";
 import { checkProgram, type DrawingCheckSummary, summarize } from "../../cam/drawingCheck";
 import { type WhatIfResult, whatIfStock, whatIfThicknesses } from "../../cam/drawingCheckWhatIf";
 import { estimateGCodeTime, formatDuration, type TimeEstimate } from "../../cam/timeEstimate";
@@ -353,11 +354,18 @@ export class CamExportService {
         tufting: getTuftMachine(),
       }),
     );
+    // A tufting program is drawn as the machine runs it, which for a rug tufted
+    // from its back is mirrored — lettering in the preview reads backwards, and
+    // without a word about it that looks like a bug.
+    const tufting = this.doc.isTufting;
+    const mirrored = tufting && sanitizeTuftMachine(getTuftMachine()).mirror;
     const proceed = await openExportPreview({
       gcode,
       filename: name,
       opCount: this.doc.operations.length,
       stockLabel,
+      ...(tufting ? { summaryKey: "exportPreview.summaryTufting" } : {}),
+      ...(mirrored ? { note: t("exportPreview.tuftMirroredNote") } : {}),
       findings,
       drawingCheck,
       estimateOpts: estimateOptsFromPrefs(this.doc),

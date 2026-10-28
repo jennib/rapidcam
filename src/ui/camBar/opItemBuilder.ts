@@ -281,9 +281,16 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
       // the rows are and which way they run.
       feedU(op.feedrate) +
       (op.type === "tuft-fill"
-        ? ` · ${t("opItem.tuftRows", { spacing: lenU(tuftRowSpacing(op)), dir: tuftFillDirLabel(tuftFillAngle(op)) })}`
+        ? ` · ${t("opItem.tuftRows", {
+            spacing: `${lenU(tuftRowSpacing(op))} ${doc.displayUnit}`,
+            dir: tuftFillDirLabel(tuftFillAngle(op)).toLocaleLowerCase(),
+          })}`
         : "") +
-      (op.tuftPause === false ? "" : ` · ${t("opItem.tuftYarnChange")}`)
+      // The program never stops before the FIRST toolpath — its yarn is loaded
+      // before the job starts — so the card doesn't claim one there.
+      (op.tuftPause !== false && doc.operations.findIndex(isTuftOp) !== doc.operations.indexOf(op)
+        ? ` · ${t("opItem.tuftYarnChange")}`
+        : "")
     : doc.isLaser
     ? `${beam.laserPower ?? DEFAULTS.laserPower}% · ${beam.laserPasses ?? DEFAULTS.laserPasses}× · ${feedU(beam.feedrate)}` +
       (op.laserFill

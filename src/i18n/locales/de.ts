@@ -898,6 +898,11 @@ export const de: TranslationDictionary = {
     "experimentalAgree": "Ich verstehe, fortfahren"
   },
   "exportPreview": {
+    "summaryTufting": {
+      "one": "{count} Werkzeugweg · Rahmen {stock} · Sticken {cut}, Verfahren {rapid}",
+      "other": "{count} Werkzeugwege · Rahmen {stock} · Sticken {cut}, Verfahren {rapid}"
+    },
+    "tuftMirroredNote": "So dargestellt, wie die Maschine es ausführt: gespiegelt, weil der Teppich von der Rückseite getuftet wird.",
     "drawingCheckNotAProblem": "Kein Problem",
     "drawingCheckWhatIfButton": "Was, wenn das Material dicker oder dünner wäre?",
     "drawingCheckWhatIfNote": "Es werden nur Kopien geprüft. Ihre Zeichnung ändert sich nicht.",
@@ -2703,6 +2708,8 @@ export const de: TranslationDictionary = {
     "generate": "Erzeugen"
   },
   "panels": {
+    "frameTitle": "Rahmen",
+    "frameSize": "{w} × {h} mm",
     "stockTitle": "Rohling",
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "Drehrohling: Legen Sie ihn in den Projekteinstellungen fest",

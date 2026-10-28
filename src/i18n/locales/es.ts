@@ -900,6 +900,11 @@ export const es: TranslationDictionary = {
     "experimentalAgree": "Entendido, continuar"
   },
   "exportPreview": {
+    "summaryTufting": {
+      "one": "{count} trayectoria · bastidor {stock} · cosido {cut}, desplazamiento {rapid}",
+      "other": "{count} trayectorias · bastidor {stock} · cosido {cut}, desplazamiento {rapid}"
+    },
+    "tuftMirroredNote": "Se muestra como lo ejecutará la máquina: reflejado, porque la alfombra se tuftea por el revés.",
     "drawingCheckNotAProblem": "No es un problema",
     "drawingCheckWhatIfButton": "¿Y si el material fuera más grueso o más fino?",
     "drawingCheckWhatIfNote": "Solo se verifican copias. Su dibujo no cambia.",
@@ -2704,6 +2709,8 @@ export const es: TranslationDictionary = {
     "generate": "Generar"
   },
   "panels": {
+    "frameTitle": "Bastidor",
+    "frameSize": "{w} × {h} mm",
     "stockTitle": "Material bruto",
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "Bruto cilíndrico: defínelo en Ajustes del proyecto",

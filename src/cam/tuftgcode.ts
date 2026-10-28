@@ -302,6 +302,8 @@ export function generateTuftGCode(
   const endLines = blockLines(opts.customEnd);
   if (endLines.length > 0) lines.push("; --- custom end ---", ...endLines);
   lines.push("M30 ; end program");
-  insertTimeEstimateComment(lines);
+  // The motion settings describe the mill; a tufting gun is timed at its feeds
+  // (see estimateOptsFromPrefs, which says the same for the op cards).
+  insertTimeEstimateComment(lines, { motion: null });
   return toAsciiGcode(lines.join("\n"));
 }

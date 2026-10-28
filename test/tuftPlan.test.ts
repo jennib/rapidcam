@@ -291,6 +291,20 @@ describe("filling a shape", () => {
     }
   });
 
+  it("centres the rows, so a shape that isn't a whole number of spacings wide is inset evenly", () => {
+    const wide = [
+      { x: 0, y: 0 },
+      { x: 50, y: 0 },
+      { x: 50, y: 10 },
+      { x: 0, y: 10 },
+    ];
+    const xs = fillRows([wide], 4, 90)
+      .map((r) => r[0][0].x)
+      .sort((a, b) => a - b);
+    expect(xs[0]).toBeCloseTo(50 - xs[xs.length - 1]);
+    for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeCloseTo(4);
+  });
+
   it("leaves a hole empty: rows through it come in two pieces", () => {
     const rows = fillRows([square, hole], 2, 90);
     const through = rows.find((r) => Math.abs(r[0][0].x - 5) < 1e-6);

@@ -306,8 +306,9 @@ export function orderRuns(runs: TuftRun[], from: Vec2, gun: Gun): TuftRun[] {
 /**
  * The rows that fill a shape: parallel lines `spacing` apart running at
  * `angleDeg`, clipped to the shape by the even–odd rule, so a ring inside a
- * ring is a hole. The first row sits half a spacing in from the edge, like the
- * mill's raster pocket, so the rows share the shape evenly.
+ * ring is a hole. The rows are centred across the shape, so the first and the
+ * last sit the same distance in from their edges (half a spacing, when the
+ * shape is a whole number of spacings wide).
  *
  * Returns rows in order across the shape; each row's pieces run along
  * `angleDeg` (lowest first), as `[start, end]`.
@@ -330,8 +331,16 @@ export function fillRows(rings: readonly Vec2[][], spacing: number, angleDeg: nu
       if (p.y > maxY) maxY = p.y;
     }
 
+  // Centred: the rows share the shape's width evenly, so the inset is the same
+  // on both sides. Starting half a spacing in from one edge put whatever was
+  // left over on the OTHER edge — a 50mm circle at 4mm rows had its last row a
+  // full 4mm from its edge on one side and 2mm on the other.
+  const extent = maxY - minY;
+  const count = Math.max(1, Math.round(extent / spacing));
+  const first = minY + (extent - (count - 1) * spacing) / 2;
   const rows: [Vec2, Vec2][][] = [];
-  for (let y = minY + spacing / 2; y < maxY; y += spacing) {
+  for (let k = 0; k < count; k++) {
+    const y = first + k * spacing;
     const xs: number[] = [];
     for (const r of rs) {
       for (let i = 0, j = r.length - 1; i < r.length; j = i++) {

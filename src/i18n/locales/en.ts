@@ -886,6 +886,11 @@ export const en = {
     "experimentalAgree": "I understand, proceed"
   },
   "exportPreview": {
+    "summaryTufting": {
+      "one": "{count} toolpath · frame {stock} · stitching {cut}, travel {rapid}",
+      "other": "{count} toolpaths · frame {stock} · stitching {cut}, travel {rapid}"
+    },
+    "tuftMirroredNote": "Shown as the machine will run it: mirrored, because the rug is tufted from its back.",
     "drawingCheckNotAProblem": "Not a problem",
     "drawingCheckWhatIfButton": "What if the stock were thicker or thinner?",
     "drawingCheckWhatIfNote": "Only copies are checked. Your drawing does not change.",
@@ -2690,6 +2695,8 @@ export const en = {
     "generate": "Generate"
   },
   "panels": {
+    "frameTitle": "Frame",
+    "frameSize": "{w} × {h} mm",
     "stockTitle": "Stock",
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "Rotary stock: set it in Project Settings",

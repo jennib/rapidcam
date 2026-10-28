@@ -96,6 +96,23 @@ describe("the toolpath dialog on a tufting job", () => {
     expect(shown(row(dialog, "Stitch speed"))).toBe(false);
   });
 
+  it("shows no section but the geometry and its own — on open and after a type change", () => {
+    // The drive that found the inlay fit's "Pocket depth" and "Glue gap" on a
+    // tufting background: every other section decides its own visibility only
+    // when its update runs, so asking about named rows missed a whole section.
+    const titles = (dialog: HTMLElement): string[] =>
+      [...dialog.querySelectorAll<HTMLElement>(".tp-dialog-section-title")]
+        .filter((h) => shown(h))
+        .map((h) => (h.textContent ?? "").trim().toLowerCase());
+    const dialog = openAddDialog(tuftDoc());
+    expect(titles(dialog)).toEqual(["geometry", "tufting"]);
+    const sel = dialog.querySelector<HTMLSelectElement>('[data-testid="op-type-select"]');
+    if (!sel) throw new Error("no type select");
+    sel.value = "tuft-line";
+    sel.dispatchEvent(new Event("change"));
+    expect(titles(dialog)).toEqual(["geometry", "tufting"]);
+  });
+
   it("a line hides the rows only a fill reads", () => {
     const dialog = openAddDialog(tuftDoc());
     const sel = dialog.querySelector<HTMLSelectElement>('[data-testid="op-type-select"]');
@@ -136,6 +153,43 @@ describe("the toolpath dialog on a tufting job", () => {
     expect(dialog.querySelector<HTMLSelectElement>('[data-testid="op-type-select"]')?.value).toBe(
       "tuft-line",
     );
+  });
+});
+
+describe("toolpath cards on a tufting job", () => {
+  it("say a yarn change only where the program stops for one, and give the rows a unit", () => {
+    const doc = tuftDoc();
+    doc.add(new RectEntity({ x: 50, y: 50 }, { x: 150, y: 120 }, "R1"));
+    const op = (id: string, name: string): CAMOperation =>
+      ({
+        id,
+        name,
+        type: "tuft-fill",
+        entityIds: ["R1"],
+        side: "outside",
+        toolType: "end-mill",
+        toolNumber: 1,
+        diameter: 6,
+        feedrate: 1200,
+        plungeRate: 300,
+        spindleSpeed: 0,
+        safeZ: 5,
+        depth: -3,
+        stepdown: 1,
+        stepover: 0.4,
+        tuftRowSpacing: 4,
+      }) as CAMOperation;
+    doc.operations.push(op("a", "First"), op("b", "Second"));
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    mountCamBar(host, doc);
+    const params = [...host.querySelectorAll(".tp-op-item")].map(
+      (c) => c.querySelector(".tp-op-params")?.textContent ?? "",
+    );
+    expect(params).toHaveLength(2);
+    expect(params[0]).not.toMatch(/yarn change/);
+    expect(params[1]).toMatch(/yarn change/);
+    expect(params[0]).toMatch(/rows 4(\.00)? mm, vertical/);
   });
 });
 

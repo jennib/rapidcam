@@ -33,6 +33,10 @@ export interface ExportPreviewOptions {
   opCount: number;
   /** Human stock summary, e.g. "120 × 80 × 12mm". */
   stockLabel: string;
+  /** The summary line's template, when the default ("… · stock …") says the wrong thing. */
+  summaryKey?: string;
+  /** One more line under the summary, for something the picture alone would mislead about. */
+  note?: string;
   /** Pre-flight lint findings (may be empty). */
   findings: LintFinding[];
   /** Pre-computed toolpath segments for backplot (used for DSP/binary posts). */
@@ -460,12 +464,19 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     // Summary line.
     const summary = document.createElement("div");
     summary.style.cssText = "margin-top:8px;font-size:12px;opacity:0.8;line-height:1.6;";
-    summary.textContent = tPlural("exportPreview.summary", opts.opCount, {
+    summary.textContent = tPlural(opts.summaryKey ?? "exportPreview.summary", opts.opCount, {
       stock: opts.stockLabel,
       cut: formatDuration(est.cutSeconds),
       rapid: formatDuration(est.rapidSeconds),
     });
     body.appendChild(summary);
+    if (opts.note) {
+      const note = document.createElement("div");
+      note.className = "export-preview-note";
+      note.style.cssText = "margin-top:2px;font-size:12px;opacity:0.8;";
+      note.textContent = opts.note;
+      body.appendChild(note);
+    }
     const fileRow = document.createElement("div");
     fileRow.style.cssText = "margin-top:2px;font-size:12px;opacity:0.6;";
     fileRow.textContent = `→ ${opts.filename}`;

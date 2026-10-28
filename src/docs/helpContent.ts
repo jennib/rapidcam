@@ -742,7 +742,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         heading: "Checks and preview",
         body: "Before you export, the pre-flight reads the finished program back and reports any rapid with the needle in the cloth, any stitch that moves down when Y may only go up, any turn with the needle in, any angle the gun can't reach, any stitch that doesn't run the way the gun is pointing, and any stitch outside the frame.",
         tips: [
-          "The drawing shows every toolpath's stitch paths in its colour, as wide as a row of yarn, over the design as you drew it.",
+          "The drawing shows every toolpath's stitch paths in its colour, over the design as you drew it. Select a toolpath to see its travel moves and arrows for the way each run is stitched; with View ▸ Tool Swath on, it is drawn as wide as a row of yarn.",
           "The 3-D preview has nothing to carve for a tufting job, and says so.",
           "The run-time estimate leaves out the time the gun takes to turn.",
         ],

@@ -187,6 +187,13 @@ Pairs with ${info.pairsWith}`
   if (isLaser) lead.root.style.display = "none";
   const tuft = buildTuftSection(doc, state);
   if (!isTufting) tuft.root.style.display = "none";
+  // Every other section decides its own visibility in `update()` from the op
+  // type, which a tufting job never calls (see updateAllSections) — so a section
+  // that happens to start visible stayed visible. The inlay fit did: a tufting
+  // background showed "Pocket depth" and "Glue gap". Hide them all outright.
+  if (isTufting)
+    for (const s of [cut.root, inlay.root, rough.root, laser.root, tabs.root, perforate.root, lead.root])
+      s.style.display = "none";
   const geom = buildGeometrySection(doc, state, events);
 
   // Geometry FIRST, above the tool and the numbers.
