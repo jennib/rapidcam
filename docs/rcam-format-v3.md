@@ -1294,7 +1294,7 @@ mill or laser). Each tufting operation is one yarn. Its stitch speed is
 | `tuftPause` | both | stop the program (`M0`) before this operation so the yarn can be changed; never before the first. Omitted = true; written only as `false` |
 
 A `tuft-line` follows every line it names — open or closed, text included; lines
-that meet end to end are stitched as one. A `tuft-fill` floods the closed
+that meet end to end are joined first, so the gun doesn't lift at every join. A `tuft-fill` floods the closed
 outlines it names, grouped even–odd so a counter (the hole in "O") stays empty,
 and skips open shapes with a note.
 
