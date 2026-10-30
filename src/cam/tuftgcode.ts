@@ -34,6 +34,7 @@ import {
   gunOf,
   sanitizeTuftMachine,
   type TuftMachine,
+  turnBetween,
 } from "./tufting/tuftMachine";
 import {
   clampRunToRisingY,
@@ -124,7 +125,7 @@ export function planTuftOps(
       for (const p of paths) {
         all.push(...pathRuns({ pts: p.pts.map(frame.toMachine), closed: p.closed }, gun, pn));
       }
-      runs = orderRuns(all, pos, gun, { chains: m.pivotInCloth });
+      runs = orderRuns(all, pos, gun, { chains: keepChains(m) });
     } else if (op.type === "tuft-fill") {
       const { regions, notes: skipped } = tuftFillRegions(op, doc);
       notes.push(...skipped);
@@ -150,7 +151,7 @@ export function planTuftOps(
             rings.flatMap((pts) => pathRuns({ pts, closed: true }, gun, pn)),
             pos,
             gun,
-            { chains: m.pivotInCloth },
+            { chains: keepChains(m) },
           );
           runs.push(...ring);
           if (ring.length > 0) pos = end(ring[ring.length - 1]);
@@ -179,6 +180,15 @@ export function planTuftOps(
   }
   return plans;
 }
+
+/**
+ * Order runs that meet end to end as whole chains? For a gun that turns in
+ * place, a chain is one plunge; for a stop gun, a curve is posted as arcs
+ * right across its chain (stopGunPieces) — split up, its ends come out
+ * straight. A free gun that lifts gains neither, and nearest-first travels
+ * less, so it keeps that.
+ */
+const keepChains = (m: TuftMachine): boolean => m.pivotInCloth || m.turn === "stops";
 
 /** Split a multi-line custom block into lines. */
 function blockLines(block: string | undefined): string[] {
@@ -247,7 +257,7 @@ const SAME_POINT = 5e-4;
  * chord spans — so the gun's reach is asked again of the arc's own tangents,
  * and on an up-only machine the arc must not crest inside itself.
  */
-function arcStitchable(m: TuftMachine, a: number, from: Vec2, mv: FitMove & { kind: "arc" }): boolean {
+function arcStitchable(m: TuftMachine, a: number, from: Vec2, mv: Arc): boolean {
   const tangent = (p: Vec2): Vec2 => {
     const rx = p.x - mv.cx;
     const ry = p.y - mv.cy;
@@ -257,10 +267,40 @@ function arcStitchable(m: TuftMachine, a: number, from: Vec2, mv: FitMove & { ki
   for (const p of [from, mv.to]) {
     const t = tangent(p);
     if (!gunAlignedWith(m, a, t.x, t.y, -ARC_MARGIN)) return false;
-    if (m.yUpOnly && t.y < -1e-9) return false;
   }
-  return true;
+  return !m.yUpOnly || arcDip(from, mv) <= ARC_Y_DIP;
 }
+
+/**
+ * How far an arc comes back down below the highest point it has reached
+ * before its end, mm. A curve stitched upward can still pass over the very
+ * top of a circle or start just short of its very bottom; the dip there is
+ * thousandths of a millimetre, and walking the arc measures it.
+ */
+function arcDip(from: Vec2, c: Arc): number {
+  const r = Math.hypot(from.x - c.cx, from.y - c.cy);
+  const t0 = Math.atan2(from.y - c.cy, from.x - c.cx);
+  let sweep = Math.atan2(c.to.y - c.cy, c.to.x - c.cx) - t0;
+  if (c.cw) while (sweep > 0) sweep -= 2 * Math.PI;
+  else while (sweep < 0) sweep += 2 * Math.PI;
+  const steps = Math.min(4096, Math.max(16, Math.ceil((Math.abs(sweep) * r) / 0.1)));
+  let top = from.y;
+  let dip = 0;
+  for (let k = 1; k <= steps; k++) {
+    const y = k === steps ? c.to.y : c.cy + r * Math.sin(t0 + (sweep * k) / steps);
+    if (y > top) top = y;
+    else dip = Math.max(dip, top - y);
+  }
+  return dip;
+}
+
+/**
+ * The most an arc may dip on a machine whose Y only climbs, mm: the 0.001mm
+ * a program is written to. Smaller than any coordinate can say, and inside
+ * what the pre-flight allows for rounding; anything more and the stretch is
+ * posted as the planner's straight, rising chords instead.
+ */
+const ARC_Y_DIP = 0.001;
 
 /**
  * How far inside the gun's reach an arc's end tangents must stay, degrees.
@@ -288,52 +328,213 @@ function arcLine(p: Vec2, q: Vec2, c: FitMove & { kind: "arc" }): string | null 
   const J = r3(c.cy - p.y);
   const cx = r3(p.x) + I;
   const cy = r3(p.y) + J;
+  // An arc that ends where it starts is a whole circle to the controller.
+  if (r3(p.x) === r3(q.x) && r3(p.y) === r3(q.y)) return null;
   const r0 = Math.hypot(r3(p.x) - cx, r3(p.y) - cy);
   const r1 = Math.hypot(r3(q.x) - cx, r3(q.y) - cy);
   if (Math.abs(r1 - r0) > ARC_END_ON_CIRCLE) return null;
   return `${c.cw ? "G2" : "G3"} X${n(q.x)} Y${n(q.y)} I${n(I)} J${n(J)}`;
 }
 
+/** A fitted arc: its centre, its sense, and the point it ends at. */
+type Arc = FitMove & { kind: "arc" };
+
 /**
- * The stitch moves for one stop-gun run: arcs where the points lie on one and
- * the gun can hold its angle round it, straight lines everywhere else.
+ * What a stop gun stitches between two turns: the moves, already written, and
+ * where they start and end. Pieces replace the planner's runs for posting —
+ * the same stitches, but with each turn moved off the polyline's corner and
+ * onto the curve itself (see {@link stopGunPieces}).
  */
-function stitchMoves(run: TuftRun, m: TuftMachine): string[] {
-  const a = run.a[0];
-  const pts = run.pts;
-  const out: string[] = [];
-  const lines = (from: number, to: number): void => {
-    for (let i = from + 1; i <= to; i++) out.push(`G1 X${n(pts[i].x)} Y${n(pts[i].y)}`);
+interface Piece {
+  start: Vec2;
+  end: Vec2;
+  a: number;
+  moves: string[];
+}
+
+/** Degrees → radians. */
+const RAD = Math.PI / 180;
+
+/**
+ * The points along an arc where a stop gun changes angle, or null when they
+ * aren't all on it in order. Each turn goes where the curve's own direction
+ * crosses halfway between the two angles — where the drawing says the turn
+ * is — rather than at whichever corner of the simplified polyline the planner
+ * happened to switch at. A turn there leaves every piece of the curve within
+ * half a gap of its gun angle, so the whole curve posts as arcs; turning at
+ * the polyline's corner leaves the true curve a degree or two past the angle
+ * at each end, and those ends had to be straight.
+ */
+function turnsOnArc(from: Vec2, c: Arc, turns: { from: number; to: number }[]): Vec2[] | null {
+  const ang = (p: Vec2): number => Math.atan2(p.y - c.cy, p.x - c.cx);
+  const r = Math.hypot(from.x - c.cx, from.y - c.cy);
+  const t0 = ang(from);
+  // How far along the arc an angle on the circle is, radians in travel order.
+  const along = (t: number): number => {
+    const d = c.cw ? t0 - t : t - t0;
+    return ((d % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
   };
-  /** The arc from pts[i] to pts[j], if the controller draws it and the gun can hold its angle round it. */
-  const arcFor = (i: number, j: number, c: FitMove & { kind: "arc" }): string | null =>
-    arcStitchable(m, a, pts[i], c) ? arcLine(pts[i], pts[j], c) : null;
+  const sweep = along(ang(c.to));
+  const out: Vec2[] = [];
+  let last = -1;
+  for (const tr of turns) {
+    // The direction halfway between the two angles, and the point of the
+    // circle whose tangent points that way: a quarter turn back from it.
+    const mid = (tr.from + turnBetween(tr.from, tr.to) / 2) * RAD;
+    const t = mid + (c.cw ? Math.PI / 2 : -Math.PI / 2);
+    let u = along(t);
+    // A turn that falls on the arc's own start or end — a line running into
+    // an arc already at the halfway direction — turns at that point: an arc
+    // split there would be a piece of no length, and G2/G3 back to its own
+    // start is a whole circle to the controller.
+    if (u * r < MIN_ARC_PIECE || (2 * Math.PI - u) * r < MIN_ARC_PIECE) u = 0;
+    else if (Math.abs(sweep - u) * r < MIN_ARC_PIECE) u = sweep;
+    if (u > sweep || (last >= 0 && (u - last) * r < MIN_ARC_PIECE)) return null;
+    last = u;
+    out.push(u === 0 ? from : u === sweep ? c.to : { x: c.cx + r * Math.cos(t), y: c.cy + r * Math.sin(t) });
+  }
+  return out;
+}
+
+/** The shortest arc a turn may leave either side of it, mm; nearer an end, it turns at the end. */
+const MIN_ARC_PIECE = 0.01;
+
+/**
+ * Post a run of stop-gun runs that meet end to end — the stretches the
+ * planner cut one curve into, a different gun angle each — as pieces.
+ *
+ * The chain's points are fitted as one path, so an arc may run across several
+ * of the planner's turns. Each such arc is split where its direction crosses
+ * halfway between the angles either side (see {@link turnsOnArc}), and every
+ * piece of it is asked again whether the gun can hold its angle round it and
+ * whether the controller will draw it. Where any answer is no, that stretch
+ * falls back to the planner's own points as straight moves, turning at its
+ * corners as before — so the fallback is always the program that was proven.
+ */
+function stopGunPieces(chain: TuftRun[], m: TuftMachine): Piece[] {
+  const P: Vec2[] = [chain[0].pts[0]];
+  const segA: number[] = [];
+  for (const r of chain)
+    for (let i = 1; i < r.pts.length; i++) {
+      P.push(r.pts[i]);
+      segA.push(r.a[0]);
+    }
+
+  const pieces: Piece[] = [];
+  /** Carry on at `a` from `p`: the same piece, or a new one after a turn. */
+  const at = (p: Vec2, a: number): Piece => {
+    const last = pieces[pieces.length - 1];
+    if (last && last.a === a) return last;
+    const next: Piece = { start: p, end: p, a, moves: [] };
+    pieces.push(next);
+    return next;
+  };
+  const line = (i: number): void => {
+    const pc = at(P[i - 1], segA[i - 1]);
+    pc.moves.push(`G1 X${n(P[i].x)} Y${n(P[i].y)}`);
+    pc.end = P[i];
+  };
+  /**
+   * The arc from P[i] to P[j] round `c`, split at the gun's turns, as
+   * [from, to, angle, line] pieces — or null if any piece can't be posted.
+   */
+  const split = (i: number, j: number, c: Arc): [Vec2, Vec2, number, string][] | null => {
+    const turns: { from: number; to: number }[] = [];
+    for (let s = i + 1; s < j; s++) if (segA[s] !== segA[s - 1]) turns.push({ from: segA[s - 1], to: segA[s] });
+    const turnAt = turnsOnArc(P[i], c, turns);
+    if (!turnAt) return null;
+    const stops = [P[i], ...turnAt, P[j]];
+    const angles = [segA[i], ...turns.map((t) => t.to)];
+    const out: [Vec2, Vec2, number, string][] = [];
+    for (let k = 0; k + 1 < stops.length; k++) {
+      // A turn moved onto the arc's start or end leaves nothing before or
+      // after it: no move, just the turn.
+      if (stops[k] === stops[k + 1]) continue;
+      const piece: Arc = { ...c, to: stops[k + 1] };
+      const posted = arcStitchable(m, angles[k], stops[k], piece) ? arcLine(stops[k], stops[k + 1], piece) : null;
+      if (!posted) return null;
+      out.push([stops[k], stops[k + 1], angles[k], posted]);
+    }
+    return out;
+  };
+  const post = (arcs: [Vec2, Vec2, number, string][]): void => {
+    for (const [from, to, a, move] of arcs) {
+      const pc = at(from, a);
+      pc.moves.push(move);
+      pc.end = to;
+    }
+  };
+
+  /**
+   * The points P[i]..P[j] as one arc, fitted afresh so that it passes exactly
+   * through both ends — the whole fit's circle only passes exactly through
+   * ITS ends, so an arc between two inner points on that circle would end off
+   * it — then split at the gun's turns. Null if they aren't one arc.
+   */
+  const refit = (i: number, j: number): [Vec2, Vec2, number, string][] | null => {
+    if (j - i < 3) return null;
+    const fit = fitArcs(P.slice(i, j + 1), { tolMM: ARC_TOLERANCE });
+    return fit.length === 1 && fit[0].kind === "arc" ? split(i, j, fit[0]) : null;
+  };
+
   let k = 0;
-  for (const mv of fitArcs(pts, { tolMM: ARC_TOLERANCE })) {
-    const to = pts.indexOf(mv.to, k + 1);
-    const whole = mv.kind === "arc" ? arcFor(k, to, mv) : null;
+  for (const mv of fitArcs(P, { tolMM: ARC_TOLERANCE })) {
+    const to = P.indexOf(mv.to, k + 1);
+    if (mv.kind !== "arc") {
+      line(to);
+      k = to;
+      continue;
+    }
+    const whole = split(k, to, mv);
     if (whole) {
-      out.push(whole);
-    } else if (mv.kind === "arc" && to - k >= 5) {
-      // The arc turns past the gun's reach only at its ends, where it bends
-      // further than the chord that was stitchable. Keep the end chords as
-      // lines and fit the points between them afresh: the whole arc's circle
-      // only passes exactly through ITS ends, so an arc between two inner
-      // points on that circle would end off it.
-      const fit = fitArcs(pts.slice(k + 1, to), { tolMM: ARC_TOLERANCE });
-      const inner = fit.length === 1 && fit[0].kind === "arc" ? arcFor(k + 1, to - 1, fit[0]) : null;
-      if (inner) {
-        lines(k, k + 1);
-        out.push(inner);
-        lines(to - 1, to);
-      } else {
-        lines(k, to);
-      }
+      post(whole);
+      k = to;
+      continue;
+    }
+    // The curve bends past the gun's reach — or dips — only at an end, where
+    // it turns further than the chord that was stitchable. Keep that end's
+    // chord straight, the failing end only if one will do, both if not.
+    const head = refit(k, to - 1);
+    const tail = head ? null : refit(k + 1, to);
+    const both = head || tail ? null : refit(k + 1, to - 1);
+    if (head) {
+      post(head);
+      line(to);
+    } else if (tail) {
+      line(k + 1);
+      post(tail);
+    } else if (both) {
+      line(k + 1);
+      post(both);
+      line(to);
     } else {
-      lines(k, to);
+      for (let i = k + 1; i <= to; i++) line(i);
     }
     k = to;
   }
+  return pieces;
+}
+
+/**
+ * A toolpath's runs as a stop gun posts them: each chain of runs that meet end
+ * to end becomes pieces (see {@link stopGunPieces}).
+ */
+function stopGunProgram(runs: TuftRun[], m: TuftMachine): Piece[] {
+  const out: Piece[] = [];
+  let chain: TuftRun[] = [];
+  const flush = (): void => {
+    if (chain.length > 0) out.push(...stopGunPieces(chain, m));
+    chain = [];
+  };
+  for (const r of runs) {
+    const prev = chain[chain.length - 1];
+    if (prev) {
+      const e = prev.pts[prev.pts.length - 1];
+      if (Math.hypot(r.pts[0].x - e.x, r.pts[0].y - e.y) > SAME_POINT) flush();
+    }
+    chain.push(r);
+  }
+  flush();
   return out;
 }
 
@@ -345,7 +546,19 @@ function liftOut(lines: string[], m: TuftMachine, st: GunState): void {
   st.inCloth = false;
 }
 
-function emitRun(lines: string[], planned: TuftRun, m: TuftMachine, feed: number, st: GunState): void {
+/**
+ * Post one run: reach its start (turning in place, or out, across and in),
+ * then stitch it. A stop gun's run arrives with its moves already written
+ * (`moves`, from {@link stopGunProgram}); a free gun's are written here.
+ */
+function emitRun(
+  lines: string[],
+  planned: TuftRun,
+  m: TuftMachine,
+  feed: number,
+  st: GunState,
+  moves: string[] = [],
+): void {
   const s = planned.pts[0];
   const here =
     m.pivotInCloth &&
@@ -376,11 +589,9 @@ function emitRun(lines: string[], planned: TuftRun, m: TuftMachine, feed: number
   }
 
   if (m.turn === "stops") {
-    const moves = stitchMoves(run, m);
     // F rides on the first stitch of every run: the plunge left the needle-in
     // speed modal, and after a turn in place it costs nothing to say it again.
-    if (moves.length > 0) moves[0] += ` F${n(feed)}`;
-    lines.push(...moves);
+    lines.push(...moves.map((mv, i) => (i === 0 ? `${mv} F${n(feed)}` : mv)));
   } else {
     // A free-turning gun turns while it stitches. Inverse time: each move is
     // given its own duration, so the turn neither slows the stitch nor depends
@@ -483,7 +694,13 @@ export function generateTuftGCode(
     // A toolpath ends with the needle out: the next one starts with a yarn
     // change, and a turn in place never reaches across that.
     const st: GunState = { inCloth: false, at: null, a: null };
-    for (const run of runs) emitRun(lines, run, m, Math.max(1, op.feedrate), st);
+    const feed = Math.max(1, op.feedrate);
+    if (m.turn === "stops") {
+      for (const pc of stopGunProgram(runs, m))
+        emitRun(lines, { pts: [pc.start, pc.end], a: [pc.a] }, m, feed, st, pc.moves);
+    } else {
+      for (const run of runs) emitRun(lines, run, m, feed, st);
+    }
     liftOut(lines, m, st);
     stitched = true;
     lines.push("");

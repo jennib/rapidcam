@@ -15,11 +15,11 @@ import { buildLintContext, lintGCode } from "../src/cam/lint";
 import { generateTuftGCode, planTuftOps } from "../src/cam/tuftgcode";
 import { estimateGCodeTime } from "../src/cam/timeEstimate";
 import { lintTuftProgram } from "../src/cam/tufting/tuftLint";
-import { sanitizeTuftMachine, type TuftMachine } from "../src/cam/tufting/tuftMachine";
+import { sanitizeTuftMachine, type TuftMachine, turnBetween } from "../src/cam/tufting/tuftMachine";
 import type { CAMOperation } from "../src/cam/types";
 import { applyFile, serializeDoc } from "../src/io/fileio";
 import { CADDocument, stockFootprint } from "../src/model/document";
-import { CircleEntity, EllipseEntity, LineEntity, PolylineEntity, RectEntity } from "../src/model/entities";
+import { ArcEntity, CircleEntity, EllipseEntity, LineEntity, PolylineEntity, RectEntity } from "../src/model/entities";
 
 function tuftDoc(): CADDocument {
   const doc = new CADDocument({ width: 400, height: 300 });
@@ -711,5 +711,130 @@ describe("a program passes its own pre-flight, at the edge of everything", () =>
     expect(codes("G21\nG1 Z-2 F500\nG1 X500 A0 F1200\n")).toContain("tuft-outside-frame");
     // An arc with no X or Y is no arc to GRBL (error 26), not a whole circle.
     expect(codes(`${head.replace("G1 Z-2", "G1 Z15")}G2 I20 A90\n`)).toContain("tuft-arc-unreadable");
+  });
+});
+
+/**
+ * A user asked whether circles are now actually circular. With each run fitted
+ * on its own, every change of gun angle left a straight chord at both ends of
+ * the runs either side — 8 to 14 straight moves per circle. The turns now sit
+ * on the curve, where its own direction is halfway between the two angles.
+ */
+describe("a circle's outline is arcs, turning where the curve says", () => {
+  /** Stitched length posted as arcs and as straight moves, and each turn in place with where it happened. */
+  function read(g: string) {
+    let x = 0;
+    let y = 0;
+    let z = 15;
+    let a = 0;
+    let arcLen = 0;
+    let lineLen = 0;
+    const turns: { x: number; y: number; from: number; to: number }[] = [];
+    for (const l of lines(g)) {
+      if (!/^G[0-3] /.test(l)) continue;
+      const w = (c: string): number | undefined => {
+        const m = l.match(new RegExp(`${c}(-?[0-9.]+)`));
+        return m ? Number(m[1]) : undefined;
+      };
+      const nx = w("X") ?? x;
+      const ny = w("Y") ?? y;
+      const nz = w("Z") ?? z;
+      const na = w("A") ?? a;
+      if (l.endsWith("; turn in place")) turns.push({ x, y, from: a, to: na });
+      const stitching = z < 0 && nz < 0;
+      if (stitching && /^G[23] /.test(l)) {
+        const cx = x + (w("I") ?? 0);
+        const cy = y + (w("J") ?? 0);
+        let sw = Math.atan2(ny - cy, nx - cx) - Math.atan2(y - cy, x - cx);
+        if (l.startsWith("G2")) while (sw > 0) sw -= 2 * Math.PI;
+        else while (sw < 0) sw += 2 * Math.PI;
+        arcLen += Math.abs(sw) * Math.hypot(x - cx, y - cy);
+      } else if (stitching && /^G1 /.test(l)) {
+        lineLen += Math.hypot(nx - x, ny - y);
+      }
+      x = nx;
+      y = ny;
+      z = nz;
+      a = na;
+    }
+    return { share: arcLen / (arcLen + lineLen), turns };
+  }
+
+  const circleLine = (r: number, m: Partial<TuftMachine> = {}): string => {
+    const doc = tuftDoc();
+    doc.add(new CircleEntity({ x: 200, y: 150 }, r, "C"));
+    return generateTuftGCode([tuftOp({ type: "tuft-line", entityIds: ["C"] })], doc, { machine: m });
+  };
+
+  it("posts nearly all of a circle as arcs, on every common gun", () => {
+    for (const m of [{}, { stops: [0, 90, 180] }, { stops: [0, 30, 60, 90, 120, 150, 180] }, { pivotInCloth: false }]) {
+      for (const [r, least] of [
+        [100, 0.99],
+        [50, 0.95],
+        [25, 0.95],
+      ] as const) {
+        const g = circleLine(r, m);
+        expect(lintClean(g, m), JSON.stringify({ m, r })).toEqual([]);
+        // Was 0.72–0.89 when each run was fitted on its own.
+        expect(read(g).share, JSON.stringify({ m, r })).toBeGreaterThanOrEqual(least);
+      }
+    }
+  });
+
+  it("never posts an arc back to its own start where a curve begins at the halfway direction", () => {
+    // An arc that starts with its direction at 22.5° — exactly halfway between
+    // the 0° and 45° stops — after a line the gun stitched at 0°. The turn
+    // falls on the arc's very first point; split there, it was a G3 from that
+    // point back to itself, which the controller stitches as a whole circle
+    // with the needle in. (A rounded rectangle turned 22.5° has this joint.)
+    const d = (deg: number): number => (deg * Math.PI) / 180;
+    let arcs = 0;
+    for (const sweepDeg of [40, 60, 90])
+      for (const lineDeg of [19, 20, 21, 22])
+        for (const len of [20, 30]) {
+          const doc = tuftDoc();
+          const c = { x: 200, y: 150 };
+          const start = { x: c.x + 20 * Math.cos(d(-67.5)), y: c.y + 20 * Math.sin(d(-67.5)) };
+          const from = { x: start.x - len * Math.cos(d(lineDeg)), y: start.y - len * Math.sin(d(lineDeg)) };
+          doc.add(new LineEntity(from, start, "L"));
+          doc.add(new ArcEntity(c, 20, d(-67.5), d(-67.5 + sweepDeg), "A"));
+          const g = generateTuftGCode([tuftOp({ type: "tuft-line", entityIds: ["L", "A"] })], doc, {
+            machine: { mirror: false },
+          });
+          const what = JSON.stringify({ sweepDeg, lineDeg, len });
+          expect(lintClean(g, { mirror: false }), what).toEqual([]);
+          let x = 0;
+          let y = 0;
+          for (const l of lines(g)) {
+            if (!/^G[0-3] /.test(l)) continue;
+            const nx = Number(l.match(/X(-?[0-9.]+)/)?.[1] ?? x);
+            const ny = Number(l.match(/Y(-?[0-9.]+)/)?.[1] ?? y);
+            if (/^G[23] /.test(l)) {
+              arcs++;
+              expect(Math.hypot(nx - x, ny - y), `${what} ${l}`).toBeGreaterThan(0.005);
+            }
+            x = nx;
+            y = ny;
+          }
+        }
+    // The curve is still posted as arcs, or the check above proved nothing.
+    expect(arcs).toBeGreaterThan(20);
+  });
+
+  it("turns where the circle's own direction is halfway between the two angles", () => {
+    const { turns } = read(circleLine(100));
+    expect(turns.length).toBeGreaterThanOrEqual(6);
+    for (const t of turns) {
+      // On the circle (mirrored about the frame's centre, it stays at X200)…
+      expect(Math.hypot(t.x - 200, t.y - 150), JSON.stringify(t)).toBeCloseTo(100, 2);
+      // …at the point whose tangent — the one the gun was travelling along —
+      // bisects the angle it turned from and the one it turned to.
+      const radial = Math.atan2(t.y - 150, t.x - 200) * (180 / Math.PI);
+      const tangent = [radial + 90, radial - 90].reduce((best, d) =>
+        Math.abs(turnBetween(t.from, d)) < Math.abs(turnBetween(t.from, best)) ? d : best,
+      );
+      const mid = t.from + turnBetween(t.from, t.to) / 2;
+      expect(Math.abs(turnBetween(mid, tangent)), JSON.stringify(t)).toBeLessThan(0.1);
+    }
   });
 });

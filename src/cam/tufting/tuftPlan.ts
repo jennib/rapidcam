@@ -332,8 +332,9 @@ function reverseChain(chain: TuftRun[], gun: Gun): TuftRun[] | null {
  * same way); travel with the needle out is cheap next to stitching.
  *
  * With `chains`, runs that join end to end are ordered as one piece (see
- * {@link chainRuns}) — for a gun that turns in place, where a chain costs one
- * plunge however many turns it holds.
+ * {@link chainRuns}): a gun that turns in place stitches a chain with one
+ * plunge however many turns it holds, and a stop gun's curve can be posted as
+ * arcs right across it.
  */
 export function orderRuns(runs: TuftRun[], from: Vec2, gun: Gun, opts: { chains?: boolean } = {}): TuftRun[] {
   const units = opts.chains ? chainRuns(runs) : runs.map((r) => [r]);
