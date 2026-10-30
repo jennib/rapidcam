@@ -725,7 +725,8 @@ export const HELP_TOPICS: HelpTopic[] = [
         body: 'Choose "Tufting gun (rug)" as the machine type in New Project or Machine Settings. The drawing is the rug as it should look from the front; the frame of cloth is the stock. Machine Settings then shows a Tufting gun section:',
         tips: [
           "Needle in at Z and Needle out at Z: where Z presses the gun's foot against the cloth, and where it lifts the needle clear to travel and turn. Zero Z with the foot touching the cloth.",
-          'Gun turning (A axis): "To set angles, needle out" stitches each line with the gun at the nearest of the angles you list (0, 45, 90, 135, 180 to start with) and lifts the needle to turn. "Freely, while stitching" turns the gun along curves between a lowest and highest angle, and lifts at corners sharper than the lift angle.',
+          'Gun turning (A axis): "To set angles" stitches each line with the gun at the nearest of the angles you list (0, 45, 90, 135, 180 to start with) and turns between them only when it stops. "Freely, while stitching" turns the gun along curves between a lowest and highest angle, and stops to turn at corners sharper than the angle you set.',
+          "Turn in place with the needle in: where one stitch ends exactly where the next starts, the gun turns there, up to half a turn, with the needle in and the gun still running, instead of lifting out, turning and going back in. A bigger turn is made with the needle out. On to start with; untick it if your gun has to come out of the cloth to turn.",
           "Y only moves up while stitching: every line is stitched bottom to top, and the gun travels back down with the needle out.",
           "Mirror left-right: a rug is tufted from its back, so the program is mirrored for the front to read the way you drew it. Untick it if your design is already mirrored.",
           "Gun on and Gun off: the G-code that switches the gun (M3 S1000 and M5 to start with). Leave them blank to run the gun by hand. Wait after gun on gives it time to reach speed.",
@@ -748,17 +749,18 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "How the program is stitched",
-        body: "Each stretch of stitching is one run: travel with the needle out while the gun turns, needle in, gun on and a short wait, stitch, gun off, needle out. RapidCAM cuts every line into runs the gun can stitch facing the way it travels:",
+        body: "Each stretch of stitching is one run: travel with the needle out while the gun turns, needle in, gun on and a short wait, stitch, gun off, needle out. When the next run starts exactly where one ends and Turn in place is on, the gun turns where it stands instead, and carries on. RapidCAM cuts every line into runs the gun can stitch facing the way it travels:",
         tips: [
           "When Y only goes up, a line drawn downhill is stitched from its lower end, and a circle becomes two halves, each stitched bottom to top.",
-          "A gun with set angles lifts to turn wherever a line needs a different angle. A freely turning gun turns as it stitches, using inverse-time (G93) moves so turning doesn't slow the stitch.",
-          "Upright fill rows are all stitched bottom to top. Rows across alternate direction, so the gun steps to the next row instead of travelling back.",
+          "A gun with set angles stops to turn wherever a line needs a different angle: in place with Turn in place on, otherwise with the needle out. A freely turning gun turns as it stitches, using inverse-time (G93) moves so turning doesn't slow the stitch.",
+          "Curves are posted as arcs (G2/G3) wherever a gun with set angles holds one angle round them. A freely turning gun's curves stay short straight moves, because it turns along them.",
+          "Upright fill rows are all stitched bottom to top, each a run of its own. Rows across alternate direction, and with Turn in place on, each row is joined to the next by a short stitch along the shape's edge, so most shapes fill without lifting; a hole, a dent in the edge or a very shallow edge still takes a lift. With Turn in place on, across is the quickest fill, and it is the one a new Tuft Fill starts with.",
           "A line in a direction the gun can't face at all is left out, and the program says so in a NOTE.",
         ],
       },
       {
         heading: "Checks and preview",
-        body: "Before you export, the pre-flight reads the finished program back and reports any rapid with the needle in the cloth, any stitch that moves down when Y may only go up, any turn with the needle in, any angle the gun can't reach, any stitch that doesn't run the way the gun is pointing, and any stitch outside the frame.",
+        body: "Before you export, the pre-flight reads the finished program back and reports any rapid with the needle in the cloth, any stitch that moves down when Y may only go up, any turn with the needle in that the gun can't make, any angle the gun can't reach, any stitch that doesn't run the way the gun is pointing, and any stitch outside the frame.",
         tips: [
           "The drawing shows every toolpath's stitch paths in its colour, over the design as you drew it. Select a toolpath to see its travel moves and arrows for the way each run is stitched; with View ▸ Tool Swath on, it is drawn as wide as a row of yarn.",
           "The 3-D preview has nothing to carve for a tufting job, and says so.",

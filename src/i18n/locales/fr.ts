@@ -1512,7 +1512,7 @@ export const fr: TranslationDictionary = {
   "camTerms": {
     "tuftStitchSpeed": "La vitesse à laquelle le pistolet avance en tuftant. Plus lent resserre les points ; réglez-la sur la cadence de votre pistolet.",
     "tuftRowSpacing": "La distance entre deux rangs de fil voisins : la jauge. Des rangs plus serrés donnent un velours plus dense et consomment plus de fil.",
-    "tuftFillDirection": "Le sens des rangs, dans le dessin tel qu'il est tracé. Chaque rang est piqué comme la machine le permet : sur une machine dont le Y ne fait que monter, les rangs verticaux vont toujours de bas en haut.",
+    "tuftFillDirection": "Le sens des rangs, dans le dessin tel qu'il est tracé. Chaque rang est piqué comme la machine le permet : sur une machine dont le Y ne fait que monter, les rangs verticaux vont toujours de bas en haut. Avec Tourner sur place activé (Réglages machine), les rangs horizontaux sont les plus rapides : le pistolet fait des allers-retours sans se relever.",
     "tuftOutline": "Tufte le contour de chaque forme avant de la remplir, pour un bord net et une ligne où les rangs s'arrêtent.",
     "tuftPause": "S'arrête avant cette trajectoire pour que vous changiez de fil. Décochez-la quand cette trajectoire utilise le même fil que la précédente.",
     "dragKnifeOffset": "La distance dont la pointe de la lame se trouve derrière le centre du porte-lame : le décalage indiqué par le fabricant du couteau. Le porte-lame est avancé d'autant devant la pointe, pour que la pointe suive votre ligne et que les angles restent nets.",
@@ -2907,14 +2907,16 @@ export const fr: TranslationDictionary = {
     "plungeFeedTip": "La vitesse à laquelle Z enfonce l'aiguille dans la toile.",
     "turn": "Rotation du pistolet (axe A)",
     "turnTip": "Comment l'axe A tourne le pistolet pour qu'il fasse face à sa direction d'avance.",
-    "turnStops": "À des angles fixes, aiguille sortie",
+    "turnStops": "À des angles fixes",
     "turnFree": "Librement, pendant la piqûre",
     "stops": "Angles du pistolet (degrés)",
-    "stopsTip": "Les positions A que peut prendre le pistolet, séparées par des virgules. Chaque ligne est piquée avec le pistolet à la plus proche ; l'aiguille sort pour tourner.",
+    "stopsTip": "Les positions A que peut prendre le pistolet, séparées par des virgules. Chaque ligne est piquée avec le pistolet à la plus proche ; il tourne de l'une à l'autre sur place ou aiguille sortie (voir Tourner sur place).",
     "aMin": "Angle minimal du pistolet (degrés)",
     "aMax": "Angle maximal du pistolet (degrés)",
-    "liftAngle": "Se relever aux angles de plus de (degrés)",
-    "liftAngleTip": "Le pistolet tourne en piquant dans les courbes et les coudes doux. À un angle plus vif, l'aiguille sort, le pistolet tourne, puis l'aiguille rentre.",
+    "liftAngle": "S'arrêter pour tourner aux angles de plus de (degrés)",
+    "liftAngleTip": "Le pistolet tourne en piquant dans les courbes et les coudes doux. À un angle plus vif, il s'arrête pour tourner : sur place si Tourner sur place est coché, sinon l'aiguille sort, le pistolet tourne, puis l'aiguille rentre.",
+    "pivotInCloth": "Tourner sur place, aiguille dans la toile",
+    "pivotInClothTip": "Là où un point finit et où le suivant commence au même endroit, le pistolet tourne sur place, jusqu'à un demi-tour, aiguille dans la toile et pistolet en marche, au lieu de sortir pour tourner. Les rangs horizontaux d'un remplissage sont alors reliés le long du bord, et l'essentiel d'une forme se remplit sans se relever. Décochez-le si votre pistolet doit sortir de la toile pour tourner.",
     "angleNote": "A0 signifie que le pistolet avance vers la droite (+X), A90 vers le haut et A180 vers la gauche, vus du côté du pistolet. Faites le zéro de votre axe A ainsi ; s'il tourne à l'envers, inversez le sens de A sur le contrôleur ($3 sous grblHAL).",
     "yUpOnly": "Y ne fait que monter pendant la piqûre",
     "yUpOnlyTip": "Chaque ligne est piquée de bas en haut ; le pistolet redescend aiguille sortie.",
@@ -2943,6 +2945,18 @@ export const fr: TranslationDictionary = {
     "tuft-turn-in-cloth-stops": {
       "one": "{count} déplacement tourne le pistolet avec l'aiguille dans la toile (le premier à la ligne {line}). Ce pistolet ne tourne qu'aiguille sortie.",
       "other": "{count} déplacements tournent le pistolet avec l'aiguille dans la toile (le premier à la ligne {line}). Ce pistolet ne tourne qu'aiguille sortie."
+    },
+    "tuft-turn-in-cloth-stops-pivot": {
+      "one": "{count} déplacement tourne le pistolet avec l'aiguille dans la toile (le premier à la ligne {line}). Ce pistolet ne tourne qu'à l'arrêt.",
+      "other": "{count} déplacements tournent le pistolet avec l'aiguille dans la toile (le premier à la ligne {line}). Ce pistolet ne tourne qu'à l'arrêt."
+    },
+    "tuft-turn-in-cloth-free-pivot": {
+      "one": "{count} déplacement tourne le pistolet avec l'aiguille dans la toile (le premier à la ligne {line}). Ce pistolet s'arrête pour tourner de plus de {lift} degrés.",
+      "other": "{count} déplacements tournent le pistolet avec l'aiguille dans la toile (le premier à la ligne {line}). Ce pistolet s'arrête pour tourner de plus de {lift} degrés."
+    },
+    "tuft-arc-unreadable": {
+      "one": "{count} déplacement en arc que le contrôleur ne peut pas tracer tel qu'il est écrit (le premier à la ligne {line}). Un arc doit finir sur son propre cercle, dans le plan XY (G17), avec I et J mesurés depuis son début.",
+      "other": "{count} déplacements en arc que le contrôleur ne peut pas tracer tels qu'ils sont écrits (le premier à la ligne {line}). Un arc doit finir sur son propre cercle, dans le plan XY (G17), avec I et J mesurés depuis son début."
     },
     "tuft-angle-unreachable": {
       "one": "{count} déplacement tourne le pistolet vers un angle qu'il ne peut pas atteindre (le premier à la ligne {line} : A{a}). Vérifiez les angles du pistolet dans Paramètres machine.",

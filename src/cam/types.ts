@@ -561,7 +561,8 @@ export interface CAMOperation {
   tuftRowSpacing?: number;
   /**
    * Tuft fill only: the direction the rows run, degrees in the design as drawn
-   * (90 = rows run up the frame, 0 = across). Default 90.
+   * (90 = rows run up the frame, 0 = across). Default 0: across is the one
+   * direction a gun whose Y only climbs can run back and forth without lifting.
    */
   tuftFillAngle?: number;
   /**
@@ -691,7 +692,7 @@ export const DEFAULTS = {
   rasterMinPower: 0,
   halftoneLand: 0,
   tuftRowSpacing: 4,
-  tuftFillAngle: 90,
+  tuftFillAngle: 0,
   dragKnifeOffset: 0.25,
   dragKnifeAngle: 10,
   dragKnifeSwivelDepth: -0.1,

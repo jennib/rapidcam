@@ -592,7 +592,15 @@ export function getTuftMachine(): Partial<TuftMachine> {
   try {
     const raw = localStorage.getItem(StorageKeys.machineTufting);
     const parsed: unknown = raw ? JSON.parse(raw) : null;
-    if (parsed && typeof parsed === "object") return parsed as Partial<TuftMachine>;
+    if (parsed && typeof parsed === "object") {
+      // Settings saved before "Turn in place" existed were saved for a gun the
+      // program lifted to turn — and the stop mode they chose was labelled
+      // "needle out". Keep it that way rather than start turning a needle in
+      // the cloth that may not be built for it; the box is there to tick.
+      // A fresh profile, with nothing stored, gets the default.
+      const stored = parsed as Partial<TuftMachine>;
+      return "pivotInCloth" in stored ? stored : { ...stored, pivotInCloth: false };
+    }
   } catch {
     /* storage disabled or unreadable — the defaults */
   }

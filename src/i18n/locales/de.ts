@@ -1519,7 +1519,7 @@ export const de: TranslationDictionary = {
   "camTerms": {
     "tuftStitchSpeed": "Wie schnell die Pistole beim Tuften fährt. Langsamer setzt die Stiche dichter; stimmen Sie sie auf die Stichzahl Ihrer Pistole ab.",
     "tuftRowSpacing": "Der Abstand zwischen benachbarten Garnreihen: die Teilung. Engere Reihen ergeben einen dichteren Flor und brauchen mehr Garn.",
-    "tuftFillDirection": "In welche Richtung die Reihen laufen, im Entwurf wie gezeichnet. Jede Reihe wird so gestochen, wie Ihre Maschine es erlaubt: Fährt Y nur aufwärts, laufen senkrechte Reihen immer von unten nach oben.",
+    "tuftFillDirection": "In welche Richtung die Reihen laufen, im Entwurf wie gezeichnet. Jede Reihe wird so gestochen, wie Ihre Maschine es erlaubt: Fährt Y nur aufwärts, laufen senkrechte Reihen immer von unten nach oben. Mit Auf der Stelle drehen (Maschineneinstellungen) sind waagerechte Reihen am schnellsten: Die Pistole fährt hin und her, ohne abzuheben.",
     "tuftOutline": "Tuftet den Umriss jeder Form, bevor sie gefüllt wird, für eine saubere Kante und eine Linie, an der die Reihen enden.",
     "tuftPause": "Hält vor diesem Werkzeugweg an, damit Sie das Garn wechseln können. Deaktivieren, wenn dieser Werkzeugweg dasselbe Garn nutzt wie der vorige.",
     "dragKnifeOffset": "Wie weit die Klingenspitze hinter der Mitte des Messerhalters liegt — der Klingenversatz, den der Hersteller Ihres Messers angibt. Der Halter wird um diesen Betrag vor der Spitze geführt, damit die Spitze Ihrer Linie folgt und Ecken scharf werden.",
@@ -2914,14 +2914,16 @@ export const de: TranslationDictionary = {
     "plungeFeedTip": "Wie schnell Z die Nadel in den Stoff drückt.",
     "turn": "Drehen der Pistole (A-Achse)",
     "turnTip": "Wie die A-Achse die Pistole in ihre Fahrtrichtung dreht.",
-    "turnStops": "Auf feste Winkel, Nadel draußen",
+    "turnStops": "Auf feste Winkel",
     "turnFree": "Frei, beim Sticken",
     "stops": "Pistolenwinkel (Grad)",
-    "stopsTip": "Die A-Positionen, auf die sich die Pistole stellen lässt, durch Kommas getrennt. Jede Linie wird mit der Pistole auf dem nächstgelegenen gestochen; zum Drehen kommt die Nadel heraus.",
+    "stopsTip": "Die A-Positionen, auf die sich die Pistole stellen lässt, durch Kommas getrennt. Jede Linie wird mit der Pistole auf dem nächstgelegenen gestochen; dazwischen dreht sie auf der Stelle oder mit herausgezogener Nadel (siehe Auf der Stelle drehen).",
     "aMin": "Kleinster Pistolenwinkel (Grad)",
     "aMax": "Größter Pistolenwinkel (Grad)",
-    "liftAngle": "Anheben an Ecken schärfer als (Grad)",
-    "liftAngleTip": "Die Pistole dreht beim Sticken durch Kurven und sanfte Knicke mit. An einer schärferen Ecke kommt die Nadel heraus, die Pistole dreht, und die Nadel sticht wieder ein.",
+    "liftAngle": "Zum Drehen anhalten an Ecken schärfer als (Grad)",
+    "liftAngleTip": "Die Pistole dreht beim Sticken durch Kurven und sanfte Knicke mit. An einer schärferen Ecke hält sie zum Drehen an: auf der Stelle, wenn Auf der Stelle drehen angehakt ist, sonst kommt die Nadel heraus, die Pistole dreht, und die Nadel sticht wieder ein.",
+    "pivotInCloth": "Auf der Stelle drehen, Nadel im Stoff",
+    "pivotInClothTip": "Wo ein Stich endet und der nächste am selben Punkt beginnt, dreht die Pistole dort, bis zu einer halben Umdrehung, mit der Nadel im Stoff und laufender Pistole, statt zum Drehen herauszufahren. Waagerechte Füllreihen werden dann am Rand entlang verbunden, sodass der Großteil einer Form ohne Abheben gefüllt wird. Haken entfernen, wenn Ihre Pistole zum Drehen aus dem Stoff muss.",
     "angleNote": "A0 heißt: Die Pistole fährt nach rechts (+X), A90 nach oben, A180 nach links, von der Seite der Pistole aus gesehen. Nullen Sie Ihre A-Achse so; dreht sie falsch herum, kehren Sie die A-Richtung an der Steuerung um ($3 bei grblHAL).",
     "yUpOnly": "Y fährt beim Sticken nur aufwärts",
     "yUpOnlyTip": "Jede Linie wird von unten nach oben gestochen; mit herausgezogener Nadel fährt die Pistole zurück nach unten.",
@@ -2950,6 +2952,18 @@ export const de: TranslationDictionary = {
     "tuft-turn-in-cloth-stops": {
       "one": "{count} Bewegung dreht die Pistole mit der Nadel im Stoff (erstmals in Zeile {line}). Diese Pistole dreht nur mit herausgezogener Nadel.",
       "other": "{count} Bewegungen drehen die Pistole mit der Nadel im Stoff (erstmals in Zeile {line}). Diese Pistole dreht nur mit herausgezogener Nadel."
+    },
+    "tuft-turn-in-cloth-stops-pivot": {
+      "one": "{count} Bewegung dreht die Pistole mit der Nadel im Stoff (erstmals in Zeile {line}). Diese Pistole dreht nur im Stillstand.",
+      "other": "{count} Bewegungen drehen die Pistole mit der Nadel im Stoff (erstmals in Zeile {line}). Diese Pistole dreht nur im Stillstand."
+    },
+    "tuft-turn-in-cloth-free-pivot": {
+      "one": "{count} Bewegung dreht die Pistole mit der Nadel im Stoff (erstmals in Zeile {line}). Diese Pistole hält an, um mehr als {lift} Grad zu drehen.",
+      "other": "{count} Bewegungen drehen die Pistole mit der Nadel im Stoff (erstmals in Zeile {line}). Diese Pistole hält an, um mehr als {lift} Grad zu drehen."
+    },
+    "tuft-arc-unreadable": {
+      "one": "{count} Bogenbewegung kann die Steuerung so nicht fahren (erstmals in Zeile {line}). Ein Bogen muss auf seinem eigenen Kreis enden, in der XY-Ebene (G17), mit I und J ab seinem Anfang gemessen.",
+      "other": "{count} Bogenbewegungen kann die Steuerung so nicht fahren (erstmals in Zeile {line}). Ein Bogen muss auf seinem eigenen Kreis enden, in der XY-Ebene (G17), mit I und J ab seinem Anfang gemessen."
     },
     "tuft-angle-unreachable": {
       "one": "{count} Bewegung dreht die Pistole auf einen Winkel, den sie nicht erreicht (erstmals in Zeile {line}: A{a}). Prüfen Sie die Pistolenwinkel in den Maschineneinstellungen.",

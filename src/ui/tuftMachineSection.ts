@@ -88,6 +88,7 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
   const aMax = input(String(m0.aMax));
   const lift = input(String(m0.liftAngle));
 
+  const pivot = check(t("tufting.pivotInCloth"), m0.pivotInCloth, t("tufting.pivotInClothTip"));
   const yUp = check(t("tufting.yUpOnly"), m0.yUpOnly, t("tufting.yUpOnlyTip"));
   const mirror = check(t("tufting.mirror"), m0.mirror, t("tufting.mirrorTip"));
   const gunOn = input(m0.gunOn, "170px");
@@ -115,6 +116,7 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
     stopsRow,
     ...freeRows,
     note,
+    pivot.row,
     yUp.row,
     mirror.row,
     row(t("tufting.gunOn"), gunOn, t("tufting.gunOnTip")),
@@ -174,6 +176,7 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
         aMin: lo ?? m0.aMin,
         aMax: hi ?? m0.aMax,
         liftAngle: la ?? m0.liftAngle,
+        pivotInCloth: pivot.box.checked,
         yUpOnly: yUp.box.checked,
         mirror: mirror.box.checked,
         gunOn: gunOn.value,

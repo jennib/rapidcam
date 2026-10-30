@@ -121,7 +121,7 @@ export const CAM_TERMS = {
   tuftRowSpacing:
     "The distance between neighbouring rows of yarn: the gauge. Closer rows make a denser pile and use more yarn.",
   tuftFillDirection:
-    "Which way the rows run, in the design as drawn. Each row is stitched the way your machine allows: on a machine whose Y only climbs, upright rows always go bottom to top.",
+    "Which way the rows run, in the design as drawn. Each row is stitched the way your machine allows: on a machine whose Y only climbs, upright rows always go bottom to top. With Turn in place on (Machine Settings), horizontal rows are the quickest: the gun runs back and forth without lifting.",
   tuftOutline:
     "Tuft around each shape before filling it, so the edge is crisp and the rows have a line to stop at.",
   tuftPause:

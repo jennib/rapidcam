@@ -13,7 +13,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { OpBackplotResult } from "../src/cam/gcodeWorkerClient";
 import { parseGcodePath } from "../src/cam/gcodePath";
+import { sanitizeTuftMachine } from "../src/cam/tufting/tuftMachine";
 import type { CAMOperation } from "../src/cam/types";
+import { getTuftMachine } from "../src/core/prefs";
 import { StorageKeys } from "../src/core/storageKeys";
 import { CADDocument } from "../src/model/document";
 import { LineEntity, RectEntity } from "../src/model/entities";
@@ -138,7 +140,8 @@ describe("the toolpath dialog on a tufting job", () => {
       name: "Tuft Fill 1",
       entityIds: ["R1"],
       tuftRowSpacing: 4,
-      tuftFillAngle: 90,
+      // Across: the default since rows across could be joined end to end.
+      tuftFillAngle: 0,
     });
     // The two default-on switches are only ever written as false.
     expect("tuftOutline" in op && op.tuftOutline !== undefined).toBe(false);
@@ -189,7 +192,7 @@ describe("toolpath cards on a tufting job", () => {
     expect(params).toHaveLength(2);
     expect(params[0]).not.toMatch(/yarn change/);
     expect(params[1]).toMatch(/yarn change/);
-    expect(params[0]).toMatch(/rows 4(\.00)? mm, vertical/);
+    expect(params[0]).toMatch(/rows 4(\.00)? mm, horizontal/);
   });
 });
 
@@ -245,6 +248,35 @@ describe("Machine Settings: the tufting gun", () => {
     const stored = JSON.parse(localStorage.getItem(StorageKeys.machineTufting) ?? "{}");
     expect(stored).toMatchObject({ workZ: -3.5, stops: [0, 90, 180], turn: "stops" });
     expect(JSON.stringify(doc.snapshot())).not.toContain("workZ");
+  });
+
+  it("offers turning in place, ticked to start with, and saves it unticked", () => {
+    const dlg = open(tuftDoc());
+    const box = [...dlg.querySelectorAll<HTMLLabelElement>("label.post-settings-check")]
+      .find((l) => l.textContent?.startsWith("Turn in place with the needle in"))
+      ?.querySelector<HTMLInputElement>("input[type=checkbox]");
+    if (!box) throw new Error("no Turn in place box");
+    expect(shown(box)).toBe(true);
+    expect(box.checked).toBe(true);
+    box.checked = false;
+    save(dlg);
+    const stored = JSON.parse(localStorage.getItem(StorageKeys.machineTufting) ?? "{}");
+    expect(stored).toMatchObject({ pivotInCloth: false });
+  });
+
+  it("leaves settings saved before Turn in place existed lifting to turn, until it is ticked", () => {
+    // Saved for a gun the program lifted to turn, under a stop mode labelled
+    // "needle out": the default must not start turning that needle in the cloth.
+    localStorage.setItem(StorageKeys.machineTufting, JSON.stringify({ workZ: -3, stops: [0, 90, 180] }));
+    expect(getTuftMachine().pivotInCloth).toBe(false);
+    const dlg = open(tuftDoc());
+    const box = [...dlg.querySelectorAll<HTMLLabelElement>("label.post-settings-check")]
+      .find((l) => l.textContent?.startsWith("Turn in place with the needle in"))
+      ?.querySelector<HTMLInputElement>("input[type=checkbox]");
+    expect(box?.checked).toBe(false);
+    // Nothing stored at all is a new machine, which gets the default.
+    localStorage.removeItem(StorageKeys.machineTufting);
+    expect(sanitizeTuftMachine(getTuftMachine()).pivotInCloth).toBe(true);
   });
 
   it("refuses to save a gun with no angles, or with the needle in and out at one Z", () => {

@@ -13,12 +13,13 @@ import { describe, expect, it } from "vitest";
 import { generateGCode } from "../src/cam/gcode";
 import { buildLintContext, lintGCode } from "../src/cam/lint";
 import { generateTuftGCode, planTuftOps } from "../src/cam/tuftgcode";
+import { estimateGCodeTime } from "../src/cam/timeEstimate";
 import { lintTuftProgram } from "../src/cam/tufting/tuftLint";
 import { sanitizeTuftMachine, type TuftMachine } from "../src/cam/tufting/tuftMachine";
 import type { CAMOperation } from "../src/cam/types";
 import { applyFile, serializeDoc } from "../src/io/fileio";
-import { CADDocument } from "../src/model/document";
-import { CircleEntity, LineEntity, PolylineEntity, RectEntity } from "../src/model/entities";
+import { CADDocument, stockFootprint } from "../src/model/document";
+import { CircleEntity, EllipseEntity, LineEntity, PolylineEntity, RectEntity } from "../src/model/entities";
 
 function tuftDoc(): CADDocument {
   const doc = new CADDocument({ width: 400, height: 300 });
@@ -197,7 +198,7 @@ describe("a tufting program", () => {
   it("a fill outlines its shape first unless told not to", () => {
     const doc = tuftDoc();
     doc.add(new RectEntity({ x: 0, y: 0 }, { x: 40, y: 20 }, "R"));
-    const op = tuftOp({ entityIds: ["R"], tuftRowSpacing: 5 });
+    const op = tuftOp({ entityIds: ["R"], tuftRowSpacing: 5, tuftFillAngle: 90 });
     const [withOutline] = planTuftOps([op], doc, { mirror: false });
     const [without] = planTuftOps([{ ...op, tuftOutline: false }], doc, { mirror: false });
     expect(withOutline.runs.length - without.runs.length).toBe(4); // four sides
@@ -256,7 +257,9 @@ describe("a tufting program", () => {
     expect(g).toContain("; NOTE: 1 shape skipped — a fill needs a closed outline".replace("—", "-"));
     const m: Partial<TuftMachine> = { turn: "free", aMin: 0, aMax: 60 };
     doc.add(new RectEntity({ x: 100, y: 100 }, { x: 150, y: 150 }, "R"));
-    const g2 = generateTuftGCode([tuftOp({ entityIds: ["R"], tuftOutline: false })], doc, { machine: m });
+    const g2 = generateTuftGCode([tuftOp({ entityIds: ["R"], tuftOutline: false, tuftFillAngle: 90 })], doc, {
+      machine: m,
+    });
     expect(g2).toMatch(/NOTE: rows running at 90deg can't be tufted/);
   });
 });
@@ -287,7 +290,7 @@ describe("tufting next to the other machine types", () => {
     doc.operations[0] = {
       ...doc.operations[0],
       tuftRowSpacing: 3.5,
-      tuftFillAngle: 0,
+      tuftFillAngle: 45,
       tuftOutline: false,
       tuftPause: false,
     };
@@ -297,9 +300,416 @@ describe("tufting next to the other machine types", () => {
     expect(back.operations[0]).toMatchObject({
       type: "tuft-fill",
       tuftRowSpacing: 3.5,
-      tuftFillAngle: 0,
+      tuftFillAngle: 45,
       tuftOutline: false,
       tuftPause: false,
     });
+  });
+});
+
+/**
+ * A tufting user's report, 2026-10-29: a filled circle took 4.5 minutes, came
+ * out of straight segments, and lifted the needle to turn at points where the
+ * next stitch started from the last one. These hold the three answers — turn
+ * in place, rows joined end to end, curves as arcs — and show the pre-flight
+ * can see each new way to get them wrong.
+ */
+describe("turning in place, and curves as arcs", () => {
+  const head = "G21\nG90\nG0 Z15\nG0 X10 Y10 A90\nG1 Z-2 F500\n";
+  const codes = (g: string, m: Partial<TuftMachine> = {}) => lintClean(g, m).map((f) => f.code);
+
+  it("controls: a turn on the spot is allowed only to a gun that turns in place", () => {
+    expect(codes(`${head}G0 A135\nG1 X0 Y20 F1000\n`, { pivotInCloth: true })).toEqual([]);
+    // Off, the same turn is a rapid with the needle in: the needle must come out.
+    expect(codes(`${head}G0 A135\n`, { pivotInCloth: false })).toEqual(["tuft-rapid-in-cloth"]);
+    // Standing still is the whole permission: a turn that also moves is not one.
+    expect(codes(`${head}G0 X12 Y20 A135\n`, { pivotInCloth: true })).toContain("tuft-rapid-in-cloth");
+    const f = lintClean(`${head}G1 X0 Y20 A135 F1000\n`, { pivotInCloth: true });
+    expect(f.map((x) => x.code)).toEqual(["tuft-turn-in-cloth"]);
+    expect(f[0].i18nKey).toBe("tuft-turn-in-cloth-stops-pivot");
+  });
+
+  it("controls: an arc is read as the curve it is, not as its chord", () => {
+    // Level end to end, so a reader of the chord sees nothing wrong — but the
+    // arc crests 1mm above its ends and comes back down.
+    const crest = "G21\nG90\nG0 Z15\nG0 X10 Y10 A0\nG1 Z-2 F500\nG2 X30 Y10 I10 J-50 F1000\n";
+    expect(codes(crest)).toEqual(["tuft-y-down"]);
+    expect(codes(crest, { yUpOnly: false })).toEqual([]);
+    // A quarter turn round from heading up to heading left, on a gun held at A90.
+    expect(codes(`${head}G3 X0 Y20 I-10 J0 F1000\n`)).toEqual(["tuft-gun-misaligned"]);
+    // The same arc's first eighth, which the 90° stop does reach.
+    const x = (10 * Math.cos(Math.PI / 8)).toFixed(3);
+    const y = (10 + 10 * Math.sin(Math.PI / 8)).toFixed(3);
+    expect(codes(`G21\nG90\nG0 Z15\nG0 X10 Y10 A90\nG1 Z-2 F500\nG3 X${x} Y${y} I-10 J0 F1000\n`)).toEqual([]);
+  });
+
+  /** The user's job: one filled circle, 100mm across, at the defaults. */
+  function filledCircle(): { doc: CADDocument; op: CAMOperation } {
+    const doc = tuftDoc();
+    doc.add(new CircleEntity({ x: 200, y: 150 }, 50, "C"));
+    return { doc, op: tuftOp({ entityIds: ["C"] }) };
+  }
+  const plunges = (g: string): number => lines(g).filter((l) => l.startsWith("G1 Z-2")).length;
+
+  it("a filled circle turns in place instead of lifting, and takes about half the time", () => {
+    const { doc, op } = filledCircle();
+    const pivoting = generateTuftGCode([op], doc);
+    const lifting = generateTuftGCode([op], doc, { machine: { pivotInCloth: false } });
+    expect(lintClean(pivoting)).toEqual([]);
+    expect(lintClean(lifting, { pivotInCloth: false })).toEqual([]);
+    // Outline: two halves, each a chain of turns. Fill: one pass, bottom to top.
+    expect(plunges(pivoting)).toBe(3);
+    expect(plunges(lifting)).toBeGreaterThan(20);
+    const turns = lines(pivoting).filter((l) => l.endsWith("; turn in place"));
+    expect(turns.length).toBeGreaterThan(20);
+    for (const t of turns) expect(t).toMatch(/^G0 A-?\d+(\.\d+)? ; turn in place$/);
+    expect(lifting).not.toContain("turn in place");
+    // Against what the user ran — rows up the frame, a lift for every turn —
+    // the same circle now posts in a little over half the time. What is left
+    // is mostly the stitching itself, at the toolpath's stitch speed.
+    const before = generateTuftGCode([{ ...op, tuftFillAngle: 90 }], doc, { machine: { pivotInCloth: false } });
+    const secs = (g: string): number => estimateGCodeTime(g).seconds;
+    expect(secs(pivoting)).toBeLessThan(0.6 * secs(before));
+    expect(secs(pivoting)).toBeLessThan(secs(lifting));
+  });
+
+  it("the outline is posted as arcs on the drawn circle; a freely turning gun keeps straight moves", () => {
+    const doc = tuftDoc();
+    doc.add(new CircleEntity({ x: 200, y: 150 }, 50, "C"));
+    const op = tuftOp({ type: "tuft-line", entityIds: ["C"] });
+    const g = generateTuftGCode([op], doc);
+    expect(lintClean(g)).toEqual([]);
+    // Mirrored about the 400mm frame's centre, the circle stays at X200.
+    let x = 0;
+    let y = 0;
+    let arcs = 0;
+    for (const l of lines(g)) {
+      const w = (c: string): number | undefined => {
+        const m = l.match(new RegExp(`${c}(-?[0-9.]+)`));
+        return m ? Number(m[1]) : undefined;
+      };
+      if (/^G[23] /.test(l)) {
+        arcs++;
+        const cx = x + (w("I") ?? 0);
+        const cy = y + (w("J") ?? 0);
+        expect(Math.hypot(cx - 200, cy - 150)).toBeLessThan(0.15);
+        expect(Math.hypot(x - cx, y - cy)).toBeCloseTo(50, 0);
+      }
+      if (/^G[0-3] /.test(l)) {
+        x = w("X") ?? x;
+        y = w("Y") ?? y;
+      }
+    }
+    expect(arcs).toBeGreaterThanOrEqual(8);
+    const free: Partial<TuftMachine> = { turn: "free", aMin: 0, aMax: 180, liftAngle: 30 };
+    const gFree = generateTuftGCode([op], doc, { machine: free });
+    expect(gFree).not.toMatch(/^G[23] /m);
+    expect(lintClean(gFree, free)).toEqual([]);
+  });
+
+  it("the needle is out before every yarn change: a turn in place never reaches across one", () => {
+    const { doc, ops } = busyDoc();
+    const body = lines(generateTuftGCode(ops, doc));
+    for (const [i, l] of body.entries()) {
+      if (!l.startsWith("M0")) continue;
+      const before = body.slice(0, i).filter((b) => /^G[0-3] /.test(b));
+      expect(before[before.length - 1]).toMatch(/^G0 (X\S+ Y\S+ ; yarn change position|Z15)$/);
+    }
+  });
+
+  it("keeps the rules with and without turning in place, on every gun", () => {
+    const variants: Partial<TuftMachine>[] = [
+      { pivotInCloth: false },
+      { pivotInCloth: false, turn: "free", aMin: -10, aMax: 190, liftAngle: 15 },
+      { pivotInCloth: true, turn: "free", aMin: -10, aMax: 190, liftAngle: 15 },
+      { stops: [0, 90, 180] },
+      { yUpOnly: false, stops: [0, 45, 90, 135, 180, 225, 270, 315] },
+    ];
+    for (const m of variants) {
+      for (const angle of [0, 90]) {
+        const { doc, ops } = busyDoc();
+        const tilted = ops.map((o) => (o.type === "tuft-fill" ? { ...o, tuftFillAngle: angle } : o));
+        expect(lintClean(generateTuftGCode(tilted, doc, { machine: m }), m), JSON.stringify({ m, angle })).toEqual(
+          [],
+        );
+      }
+    }
+  });
+});
+
+/**
+ * What an adversarial review of the change above found, each held by a test
+ * that failed before its fix. The first is the one that mattered: an arc
+ * between two inner points of a fit kept the fit's centre, so it ended off its
+ * circle — GRBL's error 33, a job stopped with the needle in — on ellipses and
+ * lettering, never on the circles the first tests used.
+ */
+describe("arcs the controller will draw, and a pre-flight that reads them", () => {
+  const head = "G21\nG90\nG0 Z15\nG0 X10 Y10 A90\nG1 Z-2 F500\n";
+  const codes = (g: string, m: Partial<TuftMachine> = {}) => lintClean(g, m).map((f) => f.code);
+
+  /** Every G2/G3 in a program, with its start, read by a parser of its own. */
+  function arcs(g: string): { line: string; r0: number; r1: number }[] {
+    const out: { line: string; r0: number; r1: number }[] = [];
+    let x = 0;
+    let y = 0;
+    for (const l of lines(g)) {
+      if (!/^G[0-3] /.test(l)) continue;
+      const w = (c: string): number | undefined => {
+        const m = l.match(new RegExp(`${c}(-?[0-9.]+)`));
+        return m ? Number(m[1]) : undefined;
+      };
+      const nx = w("X") ?? x;
+      const ny = w("Y") ?? y;
+      if (/^G[23] /.test(l)) {
+        const cx = x + (w("I") ?? 0);
+        const cy = y + (w("J") ?? 0);
+        out.push({ line: l, r0: Math.hypot(x - cx, y - cy), r1: Math.hypot(nx - cx, ny - cy) });
+      }
+      x = nx;
+      y = ny;
+    }
+    return out;
+  }
+
+  it("every posted arc ends on its own circle, on ellipses as well as circles", () => {
+    const machines: Partial<TuftMachine>[] = [
+      {},
+      { pivotInCloth: false },
+      { stops: [0, 90, 180] },
+      { yUpOnly: false, stops: [0, 45, 90, 135, 180, 225, 270, 315] },
+    ];
+    let posted = 0;
+    for (const m of machines)
+      for (const [rx, ry, deg] of [
+        [40, 25, 0],
+        [80, 50, 0],
+        [40, 15, 30],
+        [100, 40, 0],
+        [30, 90, 30],
+        [60, 20, 75],
+      ]) {
+        const doc = tuftDoc();
+        doc.add(new EllipseEntity({ x: 200, y: 150 }, rx, ry, (deg * Math.PI) / 180, "E"));
+        for (const type of ["tuft-line", "tuft-fill"] as const) {
+          const g = generateTuftGCode([tuftOp({ type, entityIds: ["E"] })], doc, { machine: m });
+          const what = JSON.stringify({ m, rx, ry, deg, type });
+          expect(lintClean(g, m), what).toEqual([]);
+          for (const a of arcs(g)) {
+            posted++;
+            expect(Math.abs(a.r1 - a.r0), `${what} ${a.line}`).toBeLessThanOrEqual(0.005);
+          }
+        }
+      }
+    // …and arcs were posted at all, or the check above proved nothing.
+    expect(posted).toBeGreaterThan(100);
+  });
+
+  it("controls: an arc that ends off its circle, or outside G17 with I/J from its start", () => {
+    // The shape the bug posted: an arc from one point round a centre that the
+    // end misses by 0.1mm.
+    expect(codes(`${head}G3 X0 Y20.1 I-10 J0 F1000\n`)).toContain("tuft-arc-unreadable");
+    expect(codes(`${head}G3 X7.071 Y17.071 I-10 J0 F1000\n`)).not.toContain("tuft-arc-unreadable");
+    expect(codes(`G18\n${head}G3 X7.071 Y17.071 I-10 J0 F1000\n`)).toContain("tuft-arc-unreadable");
+    expect(codes(`G90.1\n${head}G3 X7.071 Y17.071 I-10 J0 F1000\n`)).toContain("tuft-arc-unreadable");
+    expect(codes(`${head}G3 X7.071 Y17.071 F1000\n`)).toContain("tuft-arc-unreadable"); // no centre at all
+  });
+
+  it("controls: an arc written with R is walked like one written with I/J", () => {
+    // A semicircle over the top at A0: it climbs and comes back down.
+    const at0 = "G21\nG90\nG0 Z15\nG0 X100 Y100 A0\nG1 Z-2 F500\n";
+    const ij = codes(`${at0}G2 X110 Y100 I5 J0 F1000\n`);
+    expect(ij).toEqual(expect.arrayContaining(["tuft-y-down", "tuft-gun-misaligned"]));
+    expect(codes(`${at0}G2 X110 Y100 R5 F1000\n`)).toEqual(ij);
+    // A radius too small to reach both ends is a line the controller refuses.
+    expect(codes(`${at0}G2 X110 Y100 R4 F1000\n`)).toContain("tuft-arc-unreadable");
+  });
+
+  it("controls: a whole circle with an A word on it is a stitch, not a turn in place", () => {
+    const f = codes(`G21\nG90\nG0 Z15\nG0 X100 Y100 A90\nG1 Z-2 F500\nG2 X100 Y100 I5 A45 F1000\n`);
+    expect(f).toEqual(expect.arrayContaining(["tuft-y-down", "tuft-turn-in-cloth"]));
+  });
+
+  it("controls: a huge arc is a finding, not a hang or a crash", () => {
+    const t0 = performance.now();
+    expect(() => lintClean(`${head}G3 X10 Y10 I100000 J0 F1000\n`)).not.toThrow();
+    expect(performance.now() - t0).toBeLessThan(2000);
+  });
+
+  it("controls: a stitch in tiny moves is judged as the line they add up to", () => {
+    // 10mm straight across with the gun facing up, in 250 moves of 0.04mm —
+    // each too short to say which way it goes on its own.
+    const steps = Array.from({ length: 250 }, (_, k) => `G1 X${(10 + 0.04 * (k + 1)).toFixed(3)} Y10 F1000`);
+    expect(codes(`${head}${steps.join("\n")}\n`)).toContain("tuft-gun-misaligned");
+    // …and 2mm down in steps under the program's own rounding.
+    const down = Array.from({ length: 5000 }, (_, k) => `G1 X10 Y${(10 - 0.0004 * (k + 1)).toFixed(4)} F1000`);
+    expect(codes(`${head}${down.join("\n")}\n`)).toContain("tuft-y-down");
+  });
+
+  it("controls: a stitch off the frame is seen even before the program names a position", () => {
+    expect(codes("G21\nG1 Z-2 F500\nG1 X500 Y500 F1000\n")).toContain("tuft-outside-frame");
+    expect(codes("G21\nG1 Z-2 F500\nG0 X100 Y100 A90\n")).toContain("tuft-rapid-in-cloth");
+  });
+
+  it("re-asserts the XY plane after a custom start block, so a G18 there can't reinterpret the arcs", () => {
+    const doc = tuftDoc();
+    doc.add(new CircleEntity({ x: 200, y: 150 }, 30, "C"));
+    const g = generateTuftGCode([tuftOp({ type: "tuft-line", entityIds: ["C"] })], doc, { customStart: "G18" });
+    const body = lines(g);
+    expect(body.indexOf("G17 ; XY plane, for the arcs")).toBeGreaterThan(body.indexOf("G18"));
+    expect(arcs(g).length).toBeGreaterThan(0);
+    expect(lintClean(g)).toEqual([]);
+  });
+
+  it("never posts a turn in place that doesn't turn, nor one the long way round", () => {
+    const variants: Partial<TuftMachine>[] = [
+      {},
+      { turn: "free", aMin: -180, aMax: 180, liftAngle: 30, yUpOnly: false },
+      { turn: "free", aMin: 0, aMax: 360, liftAngle: 30, yUpOnly: false },
+    ];
+    for (const m of variants) {
+      const { doc, ops } = busyDoc();
+      doc.add(new RectEntity({ x: 100, y: 100 }, { x: 250, y: 180 }, "R2"));
+      // A filled circle: its links between rows can hold the row's own angle.
+      doc.add(new CircleEntity({ x: 320, y: 230 }, 50, "C3"));
+      const extra = [
+        tuftOp({ id: "r2", type: "tuft-line", entityIds: ["R2"] }),
+        tuftOp({ id: "c3", type: "tuft-fill", entityIds: ["C3"] }),
+      ];
+      const g = generateTuftGCode([...ops, ...extra], doc, { machine: m });
+      expect(lintClean(g, m), JSON.stringify(m)).toEqual([]);
+      let a: number | null = null;
+      for (const l of lines(g)) {
+        const w = l.match(/\bA(-?[0-9.]+)/);
+        if (!w || !/^G[0-3] /.test(l)) continue;
+        const next = Number(w[1]);
+        if (l.endsWith("; turn in place")) {
+          expect(a, l).not.toBeNull();
+          const turn = Math.abs(next - (a as number));
+          expect(turn, `${JSON.stringify(m)} ${l}`).toBeGreaterThan(1e-6);
+          expect(turn, `${JSON.stringify(m)} ${l}`).toBeLessThanOrEqual(180 + 1e-6);
+        }
+        a = next;
+      }
+    }
+  });
+
+  it("turns the short way round where a full-turn gun can face one way at two angles", () => {
+    // Drawn left then up, and stitched from its far end — nearer where the
+    // program starts — so it runs down, then right: A270, then A0, which on a
+    // 0..360 gun is also A360, a quarter turn away instead of three quarters.
+    // Reversed runs are faced afresh, without knowing what came before; the
+    // turn in place is where the nearer angle is chosen.
+    const doc = tuftDoc();
+    doc.add(
+      new PolylineEntity(
+        [
+          { x: 300, y: 100 },
+          { x: 100, y: 100 },
+          { x: 100, y: 200 },
+        ],
+        false,
+        "L",
+      ),
+    );
+    const m: Partial<TuftMachine> = { turn: "free", aMin: 0, aMax: 360, liftAngle: 30, yUpOnly: false, mirror: false };
+    const g = generateTuftGCode([tuftOp({ type: "tuft-line", entityIds: ["L"] })], doc, { machine: m });
+    expect(lintClean(g, m)).toEqual([]);
+    expect(lines(g).filter((l) => l.startsWith("G1 Z-2"))).toHaveLength(1);
+    expect(g).toContain("G0 X100 Y200 A270");
+    expect(g).toContain("G0 A360 ; turn in place");
+  });
+
+  it("keeps the rules on the default machine with rows up the frame too", () => {
+    // busyDoc's first fill took the default direction, which is now across;
+    // pin the other one so the default machine still meets an upright fill.
+    const { doc, ops } = busyDoc();
+    const up = ops.map((o) => (o.type === "tuft-fill" ? { ...o, tuftFillAngle: 90 } : o));
+    expect(lintClean(generateTuftGCode(up, doc))).toEqual([]);
+  });
+});
+
+/**
+ * The second review: the program and its pre-flight disagreed by a rounding.
+ * The planner keeps a stitch inside the gun's reach on unrounded points; the
+ * program is written to 0.001mm, and a stitch planned right at the edge read
+ * back a hair past it — the pre-flight reporting its own rounding as an error
+ * on a program the machine would run. And fill rows were linked through turns
+ * the gun then refused to make in place.
+ */
+describe("a program passes its own pre-flight, at the edge of everything", () => {
+  const big = (): CADDocument => {
+    const doc = new CADDocument({ width: 1000, height: 1000 });
+    doc.machineKind = "tufting";
+    doc.origin = { x: "left", y: "front", z: "top" };
+    return doc;
+  };
+  const clean = (doc: CADDocument, g: string, m: Partial<TuftMachine>) =>
+    lintTuftProgram(g, {
+      bounds: { xMin: 0, xMax: stockFootprint(doc).width, yMin: 0, yMax: stockFootprint(doc).height },
+      machine: sanitizeTuftMachine(m),
+    });
+
+  it("the reviewers' cases: stitches and arcs planned right at the edge of a stop's reach", () => {
+    const cases: [string, () => CADDocument, (d: CADDocument) => void, Partial<TuftMachine>][] = [
+      ["r150 circle, three stops", big, (d) => d.add(new CircleEntity({ x: 500, y: 500 }, 150, "S")), { stops: [0, 90, 180] }],
+      ["r225 circle, three stops", big, (d) => d.add(new CircleEntity({ x: 500, y: 500 }, 225, "S")), { stops: [0, 90, 180] }],
+      ["r5 circle, stops 30° apart", tuftDoc, (d) => d.add(new CircleEntity({ x: 200, y: 140 }, 5, "S")), { stops: [0, 30, 60, 90, 120, 150, 180] }],
+      ["tilted ellipse, three stops", tuftDoc, (d) => d.add(new EllipseEntity({ x: 200, y: 150 }, 100, 90, 0.5, "S")), { stops: [0, 90, 180] }],
+      ["ellipse, default gun", tuftDoc, (d) => d.add(new EllipseEntity({ x: 200, y: 150 }, 80, 60, 0, "S")), {}],
+      ["narrow tilted ellipse, default gun", tuftDoc, (d) => d.add(new EllipseEntity({ x: 200, y: 150 }, 10, 25, 0.26, "S")), {}],
+    ];
+    for (const [name, mk, draw, m] of cases) {
+      const doc = mk();
+      draw(doc);
+      for (const type of ["tuft-line", "tuft-fill"] as const) {
+        const g = generateTuftGCode([tuftOp({ type, entityIds: ["S"] })], doc, { machine: m });
+        expect(clean(doc, g, m), `${name}, ${type}`).toEqual([]);
+      }
+    }
+  });
+
+  it("links fill rows only where the gun can make both turns in place", () => {
+    const eight: Partial<TuftMachine> = { stops: [-135, -90, -45, 0, 45, 90, 135, 180], yUpOnly: false };
+    const free: Partial<TuftMachine> = { turn: "free", aMin: -180, aMax: 180, yUpOnly: false };
+    // The free gun's outline takes one lift of its own: going round a
+    // rectangle turns the gun a whole turn, and a -180..180 range can't.
+    for (const [m, angle, most] of [
+      [eight, 90, 2],
+      [free, 90, 3],
+    ] as const) {
+      const doc = big();
+      doc.add(new RectEntity({ x: 450, y: 450 }, { x: 550, y: 550 }, "S"));
+      const g = generateTuftGCode([tuftOp({ entityIds: ["S"], tuftFillAngle: angle })], doc, { machine: m });
+      expect(clean(doc, g, m)).toEqual([]);
+      const body = lines(g);
+      // Outline and fill each one pass: the planner picked the way round the
+      // serpentine whose turns fit, rather than link rows it then lifted from.
+      // Before the fix: 26 plunges, a link stitched and lifted out of at every row.
+      expect(body.filter((l) => l.startsWith("G1 Z-2")).length, JSON.stringify(m)).toBeLessThanOrEqual(most);
+    }
+  });
+
+  it("controls: what the rounding allowance must not let through", () => {
+    const head = "G21\nG90\nG0 Z15\nG0 X10 Y10 A90\nG1 Z-2 F1000\n";
+    const codes = (g: string, m: Partial<TuftMachine> = {}) => lintClean(g, m).map((f) => f.code);
+    // 1° past the 90° stop's reach (22.5 + 3 hysteresis) over 10mm: far more
+    // than any rounding.
+    const x = (10 - 10 * Math.tan((26.5 * Math.PI) / 180)).toFixed(3);
+    expect(codes(`${head}G1 X${x} Y20 F1000\n`)).toEqual(["tuft-gun-misaligned"]);
+    // A free gun wobbling its A on every 0.04mm step still has its direction
+    // judged: 8mm straight up with the gun facing +X.
+    const free: Partial<TuftMachine> = { turn: "free", aMin: -10, aMax: 190, liftAngle: 30, yUpOnly: false };
+    const wobble = Array.from(
+      { length: 200 },
+      (_, k) => `G1 X100 Y${(100 + 0.04 * (k + 1)).toFixed(3)} A${k % 2} F1000`,
+    );
+    expect(
+      codes(`G21\nG90\nG0 Z15\nG0 X100 Y100 A0\nG1 Z-2 F500\n${wobble.join("\n")}\n`, free),
+    ).toContain("tuft-gun-misaligned");
+    // X past the frame is outside whatever Y is, known or not.
+    expect(codes("G21\nG1 Z-2 F500\nG1 X500 A0 F1200\n")).toContain("tuft-outside-frame");
+    // An arc with no X or Y is no arc to GRBL (error 26), not a whole circle.
+    expect(codes(`${head.replace("G1 Z-2", "G1 Z15")}G2 I20 A90\n`)).toContain("tuft-arc-unreadable");
   });
 });
