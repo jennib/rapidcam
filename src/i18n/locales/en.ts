@@ -1506,7 +1506,7 @@ export const en = {
   "camTerms": {
     "tuftStitchSpeed": "How fast the gun travels while it tufts. Slower packs the stitches closer together; match it to how fast your gun stitches.",
     "tuftRowSpacing": "The distance between neighbouring rows of yarn: the gauge. Closer rows make a denser pile and use more yarn.",
-    "tuftFillDirection": "Which way the rows run, in the design as drawn. Each row is stitched the way your machine allows: on a machine whose Y only climbs, upright rows always go bottom to top.",
+    "tuftFillDirection": "Which way the rows run, in the design as drawn. Each row is stitched the way your machine allows: on a machine whose Y only climbs, upright rows always go bottom to top. With Turn in place on (Machine Settings), horizontal rows are the quickest: the gun runs back and forth without lifting.",
     "tuftOutline": "Tuft around each shape before filling it, so the edge is crisp and the rows have a line to stop at.",
     "tuftPause": "Stop before this toolpath so you can change the yarn. Untick it when this toolpath uses the same yarn as the one before it.",
     "dragKnifeOffset": "How far the blade's tip sits behind the centre of the knife holder — the blade offset your knife's maker quotes. The holder is moved ahead of the tip by this much, so the tip follows your line and corners come out sharp.",
@@ -2901,14 +2901,16 @@ export const en = {
     "plungeFeedTip": "How fast Z pushes the needle into the cloth.",
     "turn": "Gun turning (A axis)",
     "turnTip": "How the A axis turns the gun to face the way it travels.",
-    "turnStops": "To set angles, needle out",
+    "turnStops": "To set angles",
     "turnFree": "Freely, while stitching",
     "stops": "Gun angles (degrees)",
-    "stopsTip": "The A positions the gun can be set to, separated by commas. Each line is stitched with the gun at the nearest one; the needle comes out to turn.",
+    "stopsTip": "The A positions the gun can be set to, separated by commas. Each line is stitched with the gun at the nearest one; it turns between them in place or with the needle out (see Turn in place).",
     "aMin": "Lowest gun angle (degrees)",
     "aMax": "Highest gun angle (degrees)",
-    "liftAngle": "Lift at corners sharper than (degrees)",
-    "liftAngleTip": "The gun turns while it stitches through curves and gentle bends. At a sharper corner the needle comes out, the gun turns, and the needle goes back in.",
+    "liftAngle": "Stop to turn at corners sharper than (degrees)",
+    "liftAngleTip": "The gun turns while it stitches through curves and gentle bends. At a sharper corner it stops to turn: in place when Turn in place is ticked, otherwise the needle comes out, the gun turns, and the needle goes back in.",
+    "pivotInCloth": "Turn in place with the needle in",
+    "pivotInClothTip": "Where one stitch ends and the next starts at the same point, the gun turns there, up to half a turn, with the needle in and the gun running, instead of lifting out to turn. Horizontal fill rows are then joined along the edge, so most of a shape fills without lifting. Untick it if your gun has to come out of the cloth to turn.",
     "angleNote": "A0 means the gun travels right (+X), A90 up and A180 left, seen from the gun's side of the cloth. Zero your A axis that way; if it turns the wrong way, reverse A's direction on the controller ($3 on grblHAL).",
     "yUpOnly": "Y only moves up while stitching",
     "yUpOnlyTip": "Every line is stitched bottom to top; the gun travels back down with the needle out.",
@@ -2937,6 +2939,18 @@ export const en = {
     "tuft-turn-in-cloth-stops": {
       "one": "{count} move turns the gun with the needle in the cloth (first at line {line}). This gun only turns with the needle out.",
       "other": "{count} moves turn the gun with the needle in the cloth (first at line {line}). This gun only turns with the needle out."
+    },
+    "tuft-turn-in-cloth-stops-pivot": {
+      "one": "{count} move turns the gun with the needle in the cloth (first at line {line}). This gun only turns standing still.",
+      "other": "{count} moves turn the gun with the needle in the cloth (first at line {line}). This gun only turns standing still."
+    },
+    "tuft-turn-in-cloth-free-pivot": {
+      "one": "{count} move turns the gun with the needle in the cloth (first at line {line}). This gun stops to turn more than {lift} degrees.",
+      "other": "{count} moves turn the gun with the needle in the cloth (first at line {line}). This gun stops to turn more than {lift} degrees."
+    },
+    "tuft-arc-unreadable": {
+      "one": "{count} arc move the controller can't draw as written (first at line {line}). An arc has to end on its own circle, in the XY plane (G17), with I and J measured from its start.",
+      "other": "{count} arc moves the controller can't draw as written (first at line {line}). An arc has to end on its own circle, in the XY plane (G17), with I and J measured from its start."
     },
     "tuft-angle-unreachable": {
       "one": "{count} move turns the gun to an angle it can't reach (first at line {line}: A{a}). Check the gun angles in Machine Settings.",

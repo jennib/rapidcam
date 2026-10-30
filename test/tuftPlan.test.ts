@@ -365,3 +365,206 @@ it("leaves a real drop alone, so the pre-flight sees it rather than a flattened 
   };
   expect(clampRunToRisingY(run).pts[1].y).toBe(130);
 });
+
+/**
+ * A gun that turns in place stitches any two runs that meet end to end
+ * without lifting, so the planner both joins fill rows by a short stitch
+ * along the edge and keeps a line's runs together when it orders them. Each
+ * promise is asserted on the output — every stitched point inside the shape,
+ * every break counted — rather than on how the planner chose.
+ */
+describe("joining runs for a gun that turns in place", () => {
+  /** Where consecutive runs don't meet: one lift each. */
+  const breaks = (runs: TuftRun[]): number => {
+    let n = 0;
+    for (let k = 1; k < runs.length; k++) {
+      const p = runs[k - 1].pts[runs[k - 1].pts.length - 1];
+      const q = runs[k].pts[0];
+      if (Math.hypot(p.x - q.x, p.y - q.y) > 1e-6) n++;
+    }
+    return n;
+  };
+  /** Even-odd inside, or on an edge (row ends and links sit exactly on one). */
+  const insideOrOn = (rings: Vec2[][], p: Vec2): boolean => {
+    let inside = false;
+    for (const r of rings)
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const a = r[j];
+        const b = r[i];
+        const l = Math.hypot(b.x - a.x, b.y - a.y);
+        const t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (l * l);
+        const c = { x: a.x + (b.x - a.x) * Math.max(0, Math.min(1, t)), y: a.y + (b.y - a.y) * Math.max(0, Math.min(1, t)) };
+        if (Math.hypot(p.x - c.x, p.y - c.y) < 1e-6) return true;
+        if (a.y <= p.y !== b.y <= p.y && p.x < a.x + ((p.y - a.y) * (b.x - a.x)) / (b.y - a.y)) inside = !inside;
+      }
+    return inside;
+  };
+  const expectAllInside = (rings: Vec2[][], runs: TuftRun[]): void => {
+    for (const r of runs)
+      for (let i = 1; i < r.pts.length; i++)
+        for (const f of [0.1, 0.5, 0.9]) {
+          const p = {
+            x: r.pts[i - 1].x + (r.pts[i].x - r.pts[i - 1].x) * f,
+            y: r.pts[i - 1].y + (r.pts[i].y - r.pts[i - 1].y) * f,
+          };
+          expect(insideOrOn(rings, p), `stitch through (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`).toBe(true);
+        }
+  };
+
+  const disc = circle(100, 100, 50, 240);
+  // A U: two arms joined along the bottom. A row through both arms comes in
+  // two pieces, and the straight link between them would cross the notch.
+  const U = [
+    { x: 0, y: 0 },
+    { x: 60, y: 0 },
+    { x: 60, y: 60 },
+    { x: 40, y: 60 },
+    { x: 40, y: 20 },
+    { x: 20, y: 20 },
+    { x: 20, y: 60 },
+    { x: 0, y: 60 },
+  ];
+  const frame = [
+    { x: 0, y: 0 },
+    { x: 60, y: 0 },
+    { x: 60, y: 60 },
+    { x: 0, y: 60 },
+  ];
+  const window = [
+    { x: 20, y: 20 },
+    { x: 40, y: 20 },
+    { x: 40, y: 40 },
+    { x: 20, y: 40 },
+  ];
+
+  it("fills a round shape with rows across in one pass", () => {
+    const { runs } = fillShapeRuns([disc], 4, 0, stopGun, { x: 100, y: 200 }, { link: true });
+    expectRunsKeepRules(runs, machine());
+    expectAllInside([disc], runs);
+    expect(breaks(runs)).toBe(0);
+    // …from the bottom up: every link climbs, so the rows can't be taken downward.
+    expect(runs[0].pts[0].y).toBeLessThan(runs[runs.length - 1].pts[0].y);
+  });
+
+  it("fills a rug-sized circle in one pass too: the link limit grows with the shape", () => {
+    // 600mm across at 4mm rows: near the top the row ends step ~25mm apart.
+    const rug = circle(400, 400, 300, 720);
+    const { runs } = fillShapeRuns([rug], 4, 0, stopGun, { x: 400, y: 0 }, { link: true });
+    expectAllInside([rug], runs);
+    expect(breaks(runs)).toBe(0);
+  });
+
+  it("without it, every row is its own run", () => {
+    const { runs } = fillShapeRuns([disc], 4, 0, stopGun, { x: 100, y: 200 });
+    expect(breaks(runs)).toBe(runs.length - 1);
+  });
+
+  it("never links across a dent or a hole, and every stitch stays inside", () => {
+    for (const rings of [[U], [frame, window]]) {
+      const linked = fillShapeRuns(rings, 4, 0, stopGun, { x: 0, y: 0 }, { link: true }).runs;
+      const plain = fillShapeRuns(rings, 4, 0, stopGun, { x: 0, y: 0 }).runs;
+      expectRunsKeepRules(linked, machine());
+      expectAllInside(rings, linked);
+      // Fewer lifts than without links, but not none: the arms need their own.
+      expect(breaks(linked)).toBeGreaterThan(0);
+      expect(breaks(linked)).toBeLessThan(breaks(plain));
+    }
+  });
+
+  it("never links rows that climb: the link would have to come back down", () => {
+    const linked = fillShapeRuns([disc], 4, 90, stopGun, { x: 0, y: 0 }, { link: true }).runs;
+    const plain = fillShapeRuns([disc], 4, 90, stopGun, { x: 0, y: 0 }).runs;
+    expect(linked).toEqual(plain);
+  });
+
+  it("orders a line's runs as one chain, so a circle is two halves, not five hops", () => {
+    const runs = pathRuns({ pts: circle(50, 50, 20, 96, 37), closed: true }, stopGun, emptyNotes());
+    expect(runs.length).toBe(10);
+    // From the top: plain nearest-first jumps into the other half's middle.
+    const from = { x: 50, y: 75 };
+    const chained = orderRuns(runs, from, stopGun, { chains: true });
+    expect(chained).toHaveLength(10);
+    expectRunsKeepRules(chained, machine());
+    expect(breaks(chained)).toBe(1);
+    expect(breaks(orderRuns(runs, from, stopGun))).toBeGreaterThan(1);
+  });
+
+  it("fills a rectangle in one pass, linking along both sides", () => {
+    // Found by mutation: the links up the right-hand side lie exactly on the
+    // edge, which even-odd alone called outside, so every other row lifted.
+    const { runs } = fillShapeRuns([frame], 4, 0, stopGun, { x: 0, y: 0 }, { link: true });
+    expectRunsKeepRules(runs, machine());
+    expect(breaks(runs)).toBe(0);
+  });
+
+  /** The links in a fill: the runs that are not rows, i.e. not level. */
+  const links = (runs: TuftRun[]): TuftRun[] => runs.filter((r) => Math.abs(r.pts[1].y - r.pts[0].y) > 1e-6);
+
+  it("refuses a link that leaves the shape through a notch narrower than a long link", () => {
+    // 8mm wide, so the length limit (3 spacings, 12mm) doesn't refuse the
+    // link across it: only the inside test does.
+    const notched = [
+      { x: 0, y: 0 },
+      { x: 60, y: 0 },
+      { x: 60, y: 60 },
+      { x: 34, y: 60 },
+      { x: 34, y: 20 },
+      { x: 26, y: 20 },
+      { x: 26, y: 60 },
+      { x: 0, y: 60 },
+    ];
+    const { runs } = fillShapeRuns([notched], 4, 0, stopGun, { x: 0, y: 0 }, { link: true });
+    expectAllInside([notched], runs);
+    expect(breaks(runs)).toBeGreaterThan(0);
+  });
+
+  it("refuses a link that a thin spike of the edge crosses between the points it samples", () => {
+    // Take a link from the plain disc, then push a needle-thin spike in from
+    // the edge across it at 62% of the way along — between the 50% and 75%
+    // points the inside test samples, so only the crossing test sees it.
+    const plain = fillShapeRuns([disc], 4, 0, stopGun, { x: 100, y: 0 }, { link: true }).runs;
+    const target = links(plain).find((r) => r.pts[0].x > 100 && Math.abs(r.pts[0].y - 100) < 20);
+    expect(target).toBeDefined();
+    const [p, q] = (target as TuftRun).pts;
+    const hit = { x: p.x + (q.x - p.x) * 0.62, y: p.y + (q.y - p.y) * 0.62 };
+    const th = Math.atan2(hit.y - 100, hit.x - 100);
+    const inner = Math.hypot(hit.x - 100, hit.y - 100) - 0.5;
+    const d = 0.002;
+    const spiked = [
+      ...disc.filter((v) => Math.atan2(v.y - 100, v.x - 100) < th - d),
+      { x: 100 + 50 * Math.cos(th - d), y: 100 + 50 * Math.sin(th - d) },
+      { x: 100 + inner * Math.cos(th), y: 100 + inner * Math.sin(th) },
+      { x: 100 + 50 * Math.cos(th + d), y: 100 + 50 * Math.sin(th + d) },
+      ...disc.filter((v) => Math.atan2(v.y - 100, v.x - 100) > th + d),
+    ].sort((u, v) => Math.atan2(u.y - 100, u.x - 100) - Math.atan2(v.y - 100, v.x - 100));
+    const { runs } = fillShapeRuns([spiked], 4, 0, stopGun, { x: 100, y: 0 }, { link: true });
+    // The planner may route round it — linking that pair of rows on the other
+    // side is as good — but no stitch may cross the edge.
+    const o = (u: Vec2, v: Vec2, w: Vec2): number => (v.x - u.x) * (w.y - u.y) - (v.y - u.y) * (w.x - u.x);
+    const crossed: string[] = [];
+    for (const r of links(runs))
+      for (let i = 0, j = spiked.length - 1; i < spiked.length; j = i++) {
+        const [a, b] = [spiked[j], spiked[i]];
+        const [s, e] = r.pts;
+        if (o(s, e, a) * o(s, e, b) < -1e-12 && o(a, b, s) * o(a, b, e) < -1e-12)
+          crossed.push(`(${s.x.toFixed(1)},${s.y.toFixed(1)})→(${e.x.toFixed(1)},${e.y.toFixed(1)})`);
+      }
+    expect(crossed).toEqual([]);
+    // …and the spike really did sit across a link the plain disc stitched.
+    const o2 = (a: Vec2, b: Vec2): boolean => o(p, q, a) * o(p, q, b) < 0 && o(a, b, p) * o(a, b, q) < 0;
+    expect(spiked.some((v, i) => o2(spiked[(i + spiked.length - 1) % spiked.length], v))).toBe(true);
+  });
+
+  it("lifts rather than stitch a long link up a shallow edge", () => {
+    // A 4° slope: consecutive rows end ~57mm apart along it, past the 8-spacing
+    // (32mm) limit. At 10° (~23mm) the same wedge would link all the way up.
+    const wedge = [
+      { x: 0, y: 0 },
+      { x: 400, y: 0 },
+      { x: 400, y: 400 * Math.tan((4 * Math.PI) / 180) },
+    ];
+    const { runs } = fillShapeRuns([wedge], 4, 0, stopGun, { x: 0, y: 0 }, { link: true });
+    for (const l of links(runs)) expect(runLength(l)).toBeLessThanOrEqual(32 + 1e-9);
+    expect(breaks(runs)).toBeGreaterThan(0);
+  });
+});

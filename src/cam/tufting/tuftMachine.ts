@@ -8,8 +8,10 @@
  *   - Y runs up ↔ down, and while the needle is in the cloth it may only go UP.
  *   - Z moves the gun into the cloth to stitch and back out to travel.
  *   - A turns the gun so it points the way it travels. Some angles are blocked
- *     by the machine's own frame, so the gun turns only within a set range, and
- *     may only turn while it is out of the cloth.
+ *     by the machine's own frame, so the gun turns only within a set range.
+ *     It was first described as turning only out of the cloth; its owner then
+ *     reported it can turn on the spot with the needle in, from the last
+ *     point it sewed — hence `pivotInCloth`, a setting either way.
  *
  * Those two rules — "Y only goes up" and "A only reaches some angles" — are the
  * whole difficulty, and they are really one rule seen twice: a tufting gun can
@@ -57,6 +59,14 @@ export interface TuftMachine {
    * (degrees). The tangential-knife convention.
    */
   liftAngle: number;
+  /**
+   * Where one run ends and the next starts at the same point, turn the gun
+   * there with the needle still in the cloth and the gun still running,
+   * instead of lifting out, turning and going back in. Only a pure turn: XY
+   * stands still while A moves. Off = the needle comes out for every turn the
+   * gun can't make while stitching.
+   */
+  pivotInCloth: boolean;
   /** Y may only move up while the needle is in the cloth. */
   yUpOnly: boolean;
   /**
@@ -88,6 +98,9 @@ export const TUFT_MACHINE_DEFAULTS: Readonly<TuftMachine> = Object.freeze({
   aMin: 0,
   aMax: 180,
   liftAngle: 30,
+  // A tufting user's machine (AK Duo, grblHAL): "the needle doesn't need to
+  // retract to change angle if it starts from the last sewn point".
+  pivotInCloth: true,
   yUpOnly: true,
   mirror: true,
   gunOn: "M3 S1000",
@@ -159,6 +172,7 @@ export function sanitizeTuftMachine(raw: unknown): TuftMachine {
     aMin,
     aMax,
     liftAngle: Math.min(180, Math.max(1, num(r.liftAngle, d.liftAngle))),
+    pivotInCloth: typeof r.pivotInCloth === "boolean" ? r.pivotInCloth : d.pivotInCloth,
     yUpOnly: typeof r.yUpOnly === "boolean" ? r.yUpOnly : d.yUpOnly,
     mirror: typeof r.mirror === "boolean" ? r.mirror : d.mirror,
     gunOn: typeof r.gunOn === "string" ? r.gunOn : d.gunOn,
@@ -327,15 +341,21 @@ const FREE_ALIGN_TOLERANCE = 2;
  * asked of every stitch in a posted program: a stop gun within its stop's
  * reach (plus the hysteresis the planner is allowed), a free gun pointing
  * along the line.
+ *
+ * `slack` widens the reach by that many degrees, or narrows it when negative:
+ * the pre-flight allows for the 0.001mm a posted coordinate is rounded to,
+ * and the emitter keeps an arc that far inside before it trusts it to read
+ * back as aligned.
  */
-export function gunAlignedWith(m: TuftMachine, a: number, dx: number, dy: number): boolean {
+export function gunAlignedWith(m: TuftMachine, a: number, dx: number, dy: number, slack = 0): boolean {
   if (Math.hypot(dx, dy) < 1e-9) return true;
   const dir = Math.atan2(dy, dx) * DEG;
   const d = turnBetween(a, dir);
-  if (m.turn === "free") return Math.abs(d) <= FREE_ALIGN_TOLERANCE;
+  if (m.turn === "free") return Math.abs(d) <= FREE_ALIGN_TOLERANCE + slack;
   const r = stopReaches(m.stops).find((s) => s.a === a);
   if (!r) return false;
-  return d >= -r.below - STOP_HYSTERESIS - 1e-6 && d <= r.above + STOP_HYSTERESIS + 1e-6;
+  const e = 1e-6 + slack;
+  return d >= -r.below - STOP_HYSTERESIS - e && d <= r.above + STOP_HYSTERESIS + e;
 }
 
 /** Every A value the program may command, as [lowest, highest] — for the pre-flight range check. */

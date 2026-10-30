@@ -1520,7 +1520,7 @@ export const es: TranslationDictionary = {
   "camTerms": {
     "tuftStitchSpeed": "Lo rápido que avanza la pistola mientras tuftea. Más lento junta más las puntadas; ajústalo a la velocidad de puntada de tu pistola.",
     "tuftRowSpacing": "La distancia entre filas de hilo vecinas: el calibre. Filas más juntas dan un pelo más denso y gastan más hilo.",
-    "tuftFillDirection": "Hacia dónde van las filas, en el diseño tal como está dibujado. Cada fila se cose como tu máquina permite: en una máquina cuyo Y solo sube, las filas verticales siempre van de abajo arriba.",
+    "tuftFillDirection": "Hacia dónde van las filas, en el diseño tal como está dibujado. Cada fila se cose como tu máquina permite: en una máquina cuyo Y solo sube, las filas verticales siempre van de abajo arriba. Con Girar en el sitio activado (Ajustes de máquina), las filas horizontales son las más rápidas: la pistola va y viene sin levantarse.",
     "tuftOutline": "Tuftea el contorno de cada forma antes de rellenarla, para que el borde quede nítido y las filas tengan una línea donde terminar.",
     "tuftPause": "Para antes de esta trayectoria para que cambies el hilo. Desmárcalo cuando esta trayectoria use el mismo hilo que la anterior.",
     "dragKnifeOffset": "La distancia a la que la punta de la hoja va por detrás del centro del portacuchillas: el desfase que indica el fabricante de tu cuchilla. El portacuchillas se adelanta esa distancia a la punta, para que la punta siga tu línea y las esquinas salgan nítidas.",
@@ -2915,14 +2915,16 @@ export const es: TranslationDictionary = {
     "plungeFeedTip": "Lo rápido que Z mete la aguja en la tela.",
     "turn": "Giro de la pistola (eje A)",
     "turnTip": "Cómo gira el eje A la pistola para que mire hacia donde avanza.",
-    "turnStops": "A ángulos fijos, con la aguja fuera",
+    "turnStops": "A ángulos fijos",
     "turnFree": "Libremente, mientras cose",
     "stops": "Ángulos de la pistola (grados)",
-    "stopsTip": "Las posiciones A a las que se puede poner la pistola, separadas por comas. Cada línea se cose con la pistola en la más cercana; la aguja sale para girar.",
+    "stopsTip": "Las posiciones A a las que se puede poner la pistola, separadas por comas. Cada línea se cose con la pistola en la más cercana; gira entre ellas en el sitio o con la aguja fuera (ver Girar en el sitio).",
     "aMin": "Ángulo mínimo de la pistola (grados)",
     "aMax": "Ángulo máximo de la pistola (grados)",
-    "liftAngle": "Levantar en esquinas de más de (grados)",
-    "liftAngleTip": "La pistola gira mientras cose curvas y codos suaves. En una esquina más cerrada la aguja sale, la pistola gira y la aguja vuelve a entrar.",
+    "liftAngle": "Parar a girar en esquinas de más de (grados)",
+    "liftAngleTip": "La pistola gira mientras cose curvas y codos suaves. En una esquina más cerrada se para a girar: en el sitio si Girar en el sitio está marcado; si no, la aguja sale, la pistola gira y la aguja vuelve a entrar.",
+    "pivotInCloth": "Girar en el sitio con la aguja dentro",
+    "pivotInClothTip": "Donde una puntada termina y la siguiente empieza en el mismo punto, la pistola gira ahí, hasta media vuelta, con la aguja dentro y la pistola en marcha, en lugar de salir para girar. Las filas horizontales del relleno se unen entonces por el borde, así que casi toda la forma se rellena sin levantarse. Desmárcalo si tu pistola tiene que salir de la tela para girar.",
     "angleNote": "A0 significa que la pistola avanza a la derecha (+X), A90 hacia arriba y A180 a la izquierda, vistos desde el lado de la pistola. Pon a cero tu eje A así; si gira al revés, invierte la dirección de A en el controlador ($3 en grblHAL).",
     "yUpOnly": "Y solo sube mientras cose",
     "yUpOnlyTip": "Cada línea se cose de abajo arriba; la pistola vuelve a bajar con la aguja fuera.",
@@ -2951,6 +2953,18 @@ export const es: TranslationDictionary = {
     "tuft-turn-in-cloth-stops": {
       "one": "{count} movimiento gira la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola solo gira con la aguja fuera.",
       "other": "{count} movimientos giran la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola solo gira con la aguja fuera."
+    },
+    "tuft-turn-in-cloth-stops-pivot": {
+      "one": "{count} movimiento gira la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola solo gira estando parada.",
+      "other": "{count} movimientos giran la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola solo gira estando parada."
+    },
+    "tuft-turn-in-cloth-free-pivot": {
+      "one": "{count} movimiento gira la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola se para para girar más de {lift} grados.",
+      "other": "{count} movimientos giran la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola se para para girar más de {lift} grados."
+    },
+    "tuft-arc-unreadable": {
+      "one": "{count} movimiento en arco que el controlador no puede trazar tal como está escrito (el primero en la línea {line}). Un arco tiene que terminar en su propio círculo, en el plano XY (G17), con I y J medidos desde su inicio.",
+      "other": "{count} movimientos en arco que el controlador no puede trazar tal como están escritos (el primero en la línea {line}). Un arco tiene que terminar en su propio círculo, en el plano XY (G17), con I y J medidos desde su inicio."
     },
     "tuft-angle-unreachable": {
       "one": "{count} movimiento gira la pistola a un ángulo que no alcanza (el primero en la línea {line}: A{a}). Revisa los ángulos de la pistola en Ajustes de máquina.",

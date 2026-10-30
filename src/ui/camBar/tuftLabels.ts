@@ -12,8 +12,10 @@ import { t } from "../../i18n";
  * here is shown as its number.
  */
 export const TUFT_FILL_DIRECTIONS: readonly { angle: number; key: string }[] = [
-  { angle: 90, key: "tufting.dirVertical" },
+  // Horizontal first: it is the default, and the quickest — the only rows a
+  // gun whose Y only climbs can run back and forth without lifting.
   { angle: 0, key: "tufting.dirHorizontal" },
+  { angle: 90, key: "tufting.dirVertical" },
   { angle: 45, key: "tufting.dirDiagonalRight" },
   { angle: 135, key: "tufting.dirDiagonalLeft" },
 ];
