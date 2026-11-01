@@ -2935,7 +2935,9 @@ export const es: TranslationDictionary = {
     "gunOnTip": "Los comandos que encienden y apagan tu pistola: por ejemplo M3 S1000 y M5 si va por la salida del husillo. Déjalos en blanco si la manejas a mano.",
     "gunByHand": "en blanco = a mano",
     "gunDelay": "Espera tras encender (s)",
-    "gunDelayTip": "Segundos para que la pistola coja velocidad antes de moverse."
+    "gunDelayTip": "Segundos para que la pistola coja velocidad antes de moverse.",
+    "gunOffDelay": "Espera tras apagar (s)",
+    "gunOffDelayTip": "Segundos de pausa tras «Apagar pistola» antes de que suba la aguja, para una pistola que sigue en marcha un momento después de apagarla: por ejemplo, una que se detiene sola con la aguja y la tijera fuera de la tela. Una pausa no puede mover una pistola que ya se ha parado con una herramienta dentro de la tela. Solo se usa si «Apagar pistola» tiene un comando; con 0 sube enseguida."
   },
   "lintFindings": {
     "tuft-rapid-in-cloth": {

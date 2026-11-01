@@ -250,6 +250,23 @@ describe("Machine Settings: the tufting gun", () => {
     expect(JSON.stringify(doc.snapshot())).not.toContain("workZ");
   });
 
+  it("saves the wait after gun off", () => {
+    const dlg = open(tuftDoc());
+    expect(field(dlg, "Wait after gun off").value).toBe("0");
+    field(dlg, "Wait after gun off").value = "0.6";
+    save(dlg);
+    const stored = JSON.parse(localStorage.getItem(StorageKeys.machineTufting) ?? "{}");
+    expect(stored).toMatchObject({ gunOffDelay: 0.6 });
+  });
+
+  it("refuses to save a wait after gun off that isn't a number", () => {
+    const dlg = open(tuftDoc());
+    field(dlg, "Wait after gun off").value = "half a second";
+    save(dlg);
+    expect(localStorage.getItem(StorageKeys.machineTufting)).toBeNull();
+    expect(document.querySelector(".post-settings-dialog")).not.toBeNull(); // still open
+  });
+
   it("offers turning in place, ticked to start with, and saves it unticked", () => {
     const dlg = open(tuftDoc());
     const box = [...dlg.querySelectorAll<HTMLLabelElement>("label.post-settings-check")]
