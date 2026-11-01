@@ -2934,7 +2934,9 @@ export const de: TranslationDictionary = {
     "gunOnTip": "Die Befehle, die Ihre Pistole schalten: etwa M3 S1000 und M5, wenn sie am Spindelausgang hängt. Leer lassen, wenn Sie sie von Hand schalten.",
     "gunByHand": "leer = von Hand",
     "gunDelay": "Warten nach dem Einschalten (s)",
-    "gunDelayTip": "Sekunden, bis die Pistole auf Drehzahl ist, bevor sie fährt."
+    "gunDelayTip": "Sekunden, bis die Pistole auf Drehzahl ist, bevor sie fährt.",
+    "gunOffDelay": "Warten nach dem Ausschalten (s)",
+    "gunOffDelayTip": "Sekunden Pause nach „Pistole aus“, bevor die Nadel hochfährt — für eine Pistole, die nach dem Ausschalten noch kurz weiterläuft, etwa eine, die von selbst mit Nadel und Schere außerhalb des Stoffs anhält. Eine Pause kann eine Pistole, die schon mit einem Werkzeug im Stoff stehen geblieben ist, nicht bewegen. Nur wirksam, wenn „Pistole aus“ einen Befehl enthält; bei 0 fährt sie sofort hoch."
   },
   "lintFindings": {
     "tuft-rapid-in-cloth": {

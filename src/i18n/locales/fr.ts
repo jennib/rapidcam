@@ -2927,7 +2927,9 @@ export const fr: TranslationDictionary = {
     "gunOnTip": "Les commandes qui mettent votre pistolet en marche et à l'arrêt : par exemple M3 S1000 et M5 s'il est branché sur la sortie broche. Laissez vide si vous le commandez à la main.",
     "gunByHand": "vide = à la main",
     "gunDelay": "Attente après démarrage (s)",
-    "gunDelayTip": "Secondes pour que le pistolet atteigne sa vitesse avant de bouger."
+    "gunDelayTip": "Secondes pour que le pistolet atteigne sa vitesse avant de bouger.",
+    "gunOffDelay": "Attente après arrêt (s)",
+    "gunOffDelayTip": "Secondes de pause après « Pistolet à l'arrêt » avant que l'aiguille remonte, pour un pistolet qui continue un instant après avoir été coupé — par exemple un pistolet qui s'arrête de lui-même avec l'aiguille et le ciseau hors de la toile. Une pause ne peut pas déplacer un pistolet déjà arrêté avec un outil dans la toile. Utilisé seulement si « Pistolet à l'arrêt » contient une commande ; 0 remonte aussitôt."
   },
   "lintFindings": {
     "tuft-rapid-in-cloth": {

@@ -96,6 +96,7 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
   gunOn.placeholder = t("tufting.gunByHand");
   gunOff.placeholder = t("tufting.gunByHand");
   const delay = input(String(m0.gunDelay));
+  const offDelay = input(String(m0.gunOffDelay));
 
   const stopsRow = row(t("tufting.stops"), stops, t("tufting.stopsTip"));
   const freeRows = [
@@ -122,6 +123,7 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
     row(t("tufting.gunOn"), gunOn, t("tufting.gunOnTip")),
     row(t("tufting.gunOff"), gunOff, t("tufting.gunOnTip")),
     row(t("tufting.gunDelay"), delay, t("tufting.gunDelayTip")),
+    row(t("tufting.gunOffDelay"), offDelay, t("tufting.gunOffDelayTip")),
   );
 
   const applyTurn = (): void => {
@@ -157,6 +159,7 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
       const hi = num(aMax);
       const la = num(lift);
       const dl = num(delay);
+      const odl = num(offDelay);
       const free = turnSel.value === "free";
       const st = parseStops(stops.value);
       mark(stops, !free && st.length === 0);
@@ -164,7 +167,7 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
       // same Z would drag it between every run.
       const sameZ = w !== null && c !== null && Math.abs(w - c) < 0.01;
       mark(clearZ, c === null || sameZ);
-      if (w === null || c === null || sameZ || pf === null || dl === null) return null;
+      if (w === null || c === null || sameZ || pf === null || dl === null || odl === null) return null;
       if (free && lo !== null && hi !== null) mark(aMax, hi <= lo);
       if (free ? lo === null || hi === null || la === null || hi <= lo : st.length === 0) return null;
       return sanitizeTuftMachine({
@@ -182,6 +185,7 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
         gunOn: gunOn.value,
         gunOff: gunOff.value,
         gunDelay: dl,
+        gunOffDelay: odl,
       });
     },
   };

@@ -2862,7 +2862,9 @@ export const zh: TranslationDictionary = {
     "gunOnTip": "开关簇绒枪的命令：例如接在主轴输出上时用 M3 S1000 和 M5。如果手动开关，请留空。",
     "gunByHand": "留空 = 手动",
     "gunDelay": "开枪后等待（秒）",
-    "gunDelayTip": "簇绒枪在移动前达到转速所需的秒数。"
+    "gunDelayTip": "簇绒枪在移动前达到转速所需的秒数。",
+    "gunOffDelay": "关枪后等待（秒）",
+    "gunOffDelayTip": "“关枪”指令之后、针抬起之前暂停的秒数，适用于关闭后还会继续运转片刻的枪——例如会自行停在针和剪刀都离开底布位置的枪。如果枪已经停下而工具仍在底布中，暂停无法改变这一点。仅在“关枪”填有指令时使用；0 表示立即抬起。"
   },
   "lintFindings": {
     "tuft-rapid-in-cloth": {

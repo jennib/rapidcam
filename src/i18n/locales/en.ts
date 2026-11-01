@@ -2921,7 +2921,9 @@ export const en = {
     "gunOnTip": "The commands that switch your gun: M3 S1000 and M5 when it runs from the spindle output, for example. Leave both blank if you switch it by hand.",
     "gunByHand": "blank = by hand",
     "gunDelay": "Wait after gun on (s)",
-    "gunDelayTip": "Seconds for the gun to reach speed before it moves."
+    "gunDelayTip": "Seconds for the gun to reach speed before it moves.",
+    "gunOffDelay": "Wait after gun off (s)",
+    "gunOffDelayTip": "Seconds to pause after Gun off before the needle lifts, for a gun that runs on for a moment after it is switched off — one that stops itself with its needle and scissor clear of the cloth, for instance. A pause can't move a gun that has already stopped with a tool in the cloth. Only used when Gun off has a command; 0 lifts straight away."
   },
   "lintFindings": {
     "tuft-rapid-in-cloth": {

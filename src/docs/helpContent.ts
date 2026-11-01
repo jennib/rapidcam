@@ -729,7 +729,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Turn in place with the needle in: where one stitch ends exactly where the next starts, the gun turns there, up to half a turn, with the needle in and the gun still running, instead of lifting out, turning and going back in. A bigger turn is made with the needle out. On to start with; untick it if your gun has to come out of the cloth to turn.",
           "Y only moves up while stitching: every line is stitched bottom to top, and the gun travels back down with the needle out.",
           "Mirror left-right: a rug is tufted from its back, so the program is mirrored for the front to read the way you drew it. Untick it if your design is already mirrored.",
-          "Gun on and Gun off: the G-code that switches the gun (M3 S1000 and M5 to start with). Leave them blank to run the gun by hand. Wait after gun on gives it time to reach speed.",
+          "Gun on and Gun off: the G-code that switches the gun (M3 S1000 and M5 to start with). Leave them blank to run the gun by hand. Wait after gun on gives it time to reach speed; Wait after gun off pauses before the needle lifts, for a gun that runs on for a moment after it is switched off, such as one that stops itself with its needle and scissor clear of the cloth. A pause can't move a gun that has already stopped with a tool in the cloth.",
         ],
         callout: {
           type: "note",

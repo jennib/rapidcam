@@ -11,7 +11,7 @@
  *     G1 / G2 / G3 ...    stitch, curves as arcs where the gun can hold its angle
  *     G0 A..              turn in place, needle in, where the next run starts
  *     G1 / G2 / G3 ...    here (Machine Settings: "Turn in place")
- *     <gun off>
+ *     <gun off>, G4       stop the gun, let it run down (Wait after gun off)
  *     G0 Z<clear>         needle out
  *
  * Standard G-code for grblHAL (or any controller with an A axis): G0/G1,
@@ -538,10 +538,22 @@ function stopGunProgram(runs: TuftRun[], m: TuftMachine): Piece[] {
   return out;
 }
 
+/**
+ * Is there a wait after the gun stops? Only with a gun-off command to wait
+ * after, and only one that survives being written to 0.001s: `G4 P0` is no
+ * wait at all.
+ */
+const waitsAfterGunOff = (m: TuftMachine): boolean =>
+  blockLines(m.gunOff).length > 0 && n(m.gunOffDelay) !== "0";
+
 /** Take the needle out, if it is in. */
 function liftOut(lines: string[], m: TuftMachine, st: GunState): void {
   if (!st.inCloth) return;
-  lines.push(...blockLines(m.gunOff));
+  const gunOff = blockLines(m.gunOff);
+  lines.push(...gunOff);
+  // A gun that runs on for a moment after it is switched off — one that stops
+  // itself with its needle and blade clear — gets that moment before Z moves.
+  if (waitsAfterGunOff(m)) lines.push(`G4 P${n(m.gunOffDelay)}`);
   lines.push(`G0 Z${n(m.clearZ)}`);
   st.inCloth = false;
 }
@@ -584,7 +596,7 @@ function emitRun(
     lines.push(`G0 X${n(s.x)} Y${n(s.y)} A${n(a0)}`);
     lines.push(`G1 Z${n(m.workZ)} F${n(m.plungeFeed)}`);
     lines.push(...gunOn);
-    if (gunOn.length > 0 && m.gunDelay > 0) lines.push(`G4 P${n(m.gunDelay)}`);
+    if (gunOn.length > 0 && n(m.gunDelay) !== "0") lines.push(`G4 P${n(m.gunDelay)}`);
     st.inCloth = true;
   }
 
@@ -657,6 +669,7 @@ export function generateTuftGCode(
     ...(m.yUpOnly ? ["; Y only moves up while the needle is in the cloth"] : []),
     ...(m.mirror ? ["; Mirrored left-right: tufted from the back of the cloth"] : []),
     `; Needle in at Z${n(m.workZ)}, out at Z${n(m.clearZ)}`,
+    ...(waitsAfterGunOff(m) ? [`; Gun off, then wait ${n(m.gunOffDelay)}s before the needle lifts`] : []),
     `; ${rawOps.length} toolpath${rawOps.length !== 1 ? "s" : ""}`,
     `; WCS origin X: ${xLabel}  Y: ${yLabel}`,
     `; Frame: ${n(foot.width)} x ${n(foot.height)}mm`,

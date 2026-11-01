@@ -82,6 +82,13 @@ export interface TuftMachine {
   gunOff: string;
   /** Seconds to wait after starting the gun before it moves. */
   gunDelay: number;
+  /**
+   * Seconds to wait after stopping the gun before the needle lifts. A gun
+   * coasts to a stop; one with a needle and a scissor working in turn has to
+   * come to rest with both out of the cloth, or lifting Z drags the cloth with
+   * it. 0 = lift straight away.
+   */
+  gunOffDelay: number;
 }
 
 /**
@@ -106,6 +113,8 @@ export const TUFT_MACHINE_DEFAULTS: Readonly<TuftMachine> = Object.freeze({
   gunOn: "M3 S1000",
   gunOff: "M5",
   gunDelay: 0.5,
+  // Zero, so a program posted before this setting existed posts the same.
+  gunOffDelay: 0,
 });
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -178,6 +187,7 @@ export function sanitizeTuftMachine(raw: unknown): TuftMachine {
     gunOn: typeof r.gunOn === "string" ? r.gunOn : d.gunOn,
     gunOff: typeof r.gunOff === "string" ? r.gunOff : d.gunOff,
     gunDelay: Math.max(0, Math.min(30, num(r.gunDelay, d.gunDelay))),
+    gunOffDelay: Math.max(0, Math.min(30, num(r.gunOffDelay, d.gunOffDelay))),
   };
 }
 

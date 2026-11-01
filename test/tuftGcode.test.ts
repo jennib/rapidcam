@@ -838,3 +838,76 @@ describe("a circle's outline is arcs, turning where the curve says", () => {
     }
   });
 });
+
+/**
+ * A tufting user's gun has a needle and a scissor working in turn; stopped at
+ * the wrong moment, one of them is still through the cloth, and the very next
+ * line lifted Z — dragging the cloth with it. A wait after the gun stops lets
+ * it come to rest out of the cloth first.
+ */
+describe("waiting after the gun stops, before the needle lifts", () => {
+  it("waits between every gun off and the lift that follows it, on every gun", () => {
+    const guns: Partial<TuftMachine>[] = [
+      {},
+      { pivotInCloth: false },
+      { turn: "free", aMin: -10, aMax: 190, liftAngle: 15 },
+      { turn: "free", aMin: -10, aMax: 190, liftAngle: 15, pivotInCloth: false },
+      // A gun-off of more than one line: the wait comes after all of it.
+      { gunOff: "M5\nM9" },
+    ];
+    for (const gun of guns) {
+      const { doc, ops } = busyDoc();
+      const m: Partial<TuftMachine> = { ...gun, gunOffDelay: 0.8 };
+      const g = generateTuftGCode(ops, doc, { machine: m });
+      const what = JSON.stringify(gun);
+      expect(lintClean(g, m), what).toEqual([]);
+      expect(g, what).toContain("; Gun off, then wait 0.8s before the needle lifts");
+      const off = (gun.gunOff ?? "M5").split("\n");
+      const body = lines(g);
+      let lifts = 0;
+      for (const [i, l] of body.entries()) {
+        // Every lift out of the cloth — not the first "needle out" of the program.
+        if (l !== "G0 Z15") continue;
+        lifts++;
+        expect(body.slice(i - off.length - 1, i), `${what} before line ${i + 1}`).toEqual([...off, "G4 P0.8"]);
+      }
+      expect(lifts, what).toBeGreaterThan(5);
+      // Each wait is before a lift; none is anywhere else.
+      expect(body.filter((l) => l === "G4 P0.8").length, what).toBe(lifts);
+    }
+  });
+
+  it("posts no wait at all for a delay too short to write", () => {
+    const { doc, ops } = busyDoc();
+    const g = generateTuftGCode(ops, doc, { machine: { gunOffDelay: 0.0004, gunDelay: 0.0004 } });
+    expect(g).not.toMatch(/^G4/m);
+    expect(g).not.toContain("then wait");
+  });
+
+  it("is off to start with, so a program posts as it did before the setting existed", () => {
+    const { doc, ops } = busyDoc();
+    const body = lines(generateTuftGCode(ops, doc));
+    for (const [i, l] of body.entries()) if (l === "M5") expect(body[i + 1]).not.toMatch(/^G4/);
+    expect(sanitizeTuftMachine({}).gunOffDelay).toBe(0);
+  });
+
+  it("has nothing to wait for when the gun is switched by hand", () => {
+    const { doc, ops } = busyDoc();
+    const g = generateTuftGCode(ops, doc, { machine: { gunOn: "", gunOff: "", gunOffDelay: 2 } });
+    expect(g).not.toMatch(/^G4/m);
+  });
+
+  it("counts the wait in the run time, once per lift", () => {
+    const { doc, ops } = busyDoc();
+    const secs = (d: number): number =>
+      estimateGCodeTime(generateTuftGCode(ops, doc, { machine: { gunOffDelay: d } })).seconds;
+    const lifts = lines(generateTuftGCode(ops, doc)).filter((l) => l === "G0 Z15").length;
+    expect(secs(1) - secs(0)).toBeCloseTo(lifts, 1);
+  });
+
+  it("keeps a stored value within reason", () => {
+    expect(sanitizeTuftMachine({ gunOffDelay: -3 }).gunOffDelay).toBe(0);
+    expect(sanitizeTuftMachine({ gunOffDelay: 500 }).gunOffDelay).toBe(30);
+    expect(sanitizeTuftMachine({ gunOffDelay: "1" }).gunOffDelay).toBe(0);
+  });
+});
