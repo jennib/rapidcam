@@ -89,6 +89,13 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
   const lift = input(String(m0.liftAngle));
 
   const pivot = check(t("tufting.pivotInCloth"), m0.pivotInCloth, t("tufting.pivotInClothTip"));
+  const stopToTurn = check(t("tufting.stopGunToTurn"), m0.stopGunToTurn, t("tufting.stopGunToTurnTip"));
+  const applyPivot = (): void => {
+    stopToTurn.box.disabled = !pivot.box.checked;
+  };
+  pivot.box.addEventListener("change", applyPivot);
+  applyPivot();
+  const turnFeed = input(String(m0.turnFeed));
   const yUp = check(t("tufting.yUpOnly"), m0.yUpOnly, t("tufting.yUpOnlyTip"));
   const mirror = check(t("tufting.mirror"), m0.mirror, t("tufting.mirrorTip"));
   const gunOn = input(m0.gunOn, "170px");
@@ -118,6 +125,8 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
     ...freeRows,
     note,
     pivot.row,
+    stopToTurn.row,
+    row(t("tufting.turnFeed"), turnFeed, t("tufting.turnFeedTip")),
     yUp.row,
     mirror.row,
     row(t("tufting.gunOn"), gunOn, t("tufting.gunOnTip")),
@@ -160,6 +169,9 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
       const la = num(lift);
       const dl = num(delay);
       const odl = num(offDelay);
+      const tf = num(turnFeed);
+      if (tf !== null && tf < 0) mark(turnFeed, true);
+      if (tf === null || tf < 0) return null;
       const free = turnSel.value === "free";
       const st = parseStops(stops.value);
       mark(stops, !free && st.length === 0);
@@ -180,6 +192,8 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
         aMax: hi ?? m0.aMax,
         liftAngle: la ?? m0.liftAngle,
         pivotInCloth: pivot.box.checked,
+        stopGunToTurn: stopToTurn.box.checked,
+        turnFeed: tf,
         yUpOnly: yUp.box.checked,
         mirror: mirror.box.checked,
         gunOn: gunOn.value,

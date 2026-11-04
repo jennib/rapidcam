@@ -9,8 +9,10 @@
  *     G1 Z<work>          needle into the cloth
  *     <gun on>, G4        start the gun, let it reach speed
  *     G1 / G2 / G3 ...    stitch, curves as arcs where the gun can hold its angle
- *     G0 A..              turn in place, needle in, where the next run starts
- *     G1 / G2 / G3 ...    here (Machine Settings: "Turn in place")
+ *     <gun off>, G4       where the next run starts here (Machine Settings: "Turn
+ *     G0 A..              in place"): stop the gun, turn it with the needle in,
+ *     <gun on>, G4        start it again ("Stop the gun to turn")
+ *     G1 / G2 / G3 ...    and carry on stitching
  *     <gun off>, G4       stop the gun, let it run down (Wait after gun off)
  *     G0 Z<clear>         needle out
  *
@@ -206,6 +208,24 @@ export const TURN_SPAN = 2;
 
 /** Turns smaller than this ride along without a stretch of their own, degrees. */
 const SMALL_TURN = 0.5;
+
+/**
+ * A chord of a curve turns over its whole length; only a turn into a long
+ * straight is done over {@link TURN_SPAN}. Turning over the first stretch of
+ * every chord would stop and start A all the way round a curve, and A is an
+ * axis to the controller's planner: at 600mm/min, a move that turns A and one
+ * that doesn't meet at some 50° in its reckoning, and it slows for that at
+ * every chord, on a curve whose XY barely bends. The gun stutters, and it
+ * sounds like the line is being cut up.
+ *
+ * Which is which needs no guess at the drawing. The simplifier leaves a curve's
+ * chords no more than {@link SIMPLIFY_TOLERANCE} off it, and a chord L long
+ * that far off a circle of radius R turns the gun L/R where L² = 8·tol·R, so
+ * turn × length = 8·tol radians·mm whatever the radius. More than that (with
+ * room for a curve that tightens) is a real kink, with a long way to run: the
+ * gun would point off the line for most of it.
+ */
+const CURVE_TURN_LENGTH = ((8 * SIMPLIFY_TOLERANCE * 180) / Math.PI) * 1.25;
 
 /**
  * Arcs are fitted to the planner's points, which are the drawing simplified to
@@ -546,14 +566,37 @@ function stopGunProgram(runs: TuftRun[], m: TuftMachine): Piece[] {
 const waitsAfterGunOff = (m: TuftMachine): boolean =>
   blockLines(m.gunOff).length > 0 && n(m.gunOffDelay) !== "0";
 
+/** Stop the gun, and give it the moment it was given to run down. */
+function gunStop(lines: string[], m: TuftMachine): void {
+  lines.push(...blockLines(m.gunOff));
+  // A gun that runs on for a moment after it is switched off — one that stops
+  // itself with its needle and blade clear — gets that moment before Z or A moves.
+  if (waitsAfterGunOff(m)) lines.push(`G4 P${n(m.gunOffDelay)}`);
+}
+
+/** Start the gun, and let it reach speed. */
+function gunStart(lines: string[], m: TuftMachine): void {
+  const gunOn = blockLines(m.gunOn);
+  lines.push(...gunOn);
+  if (gunOn.length > 0 && n(m.gunDelay) !== "0") lines.push(`G4 P${n(m.gunDelay)}`);
+}
+
+/**
+ * Does a turn in place stop the gun? Only if it can be started again after: a
+ * Gun off with no Gun on would leave the rest of the run stitched with the gun
+ * stopped, and a gun run by hand has nothing to send.
+ */
+const stopsGunToTurn = (m: TuftMachine): boolean =>
+  m.stopGunToTurn && blockLines(m.gunOn).length > 0 && blockLines(m.gunOff).length > 0;
+
+/** A move of A alone: at the speed set for it, or the controller's rapid. */
+const turnMove = (a: number, m: TuftMachine): string =>
+  m.turnFeed > 0 ? `G1 A${n(a)} F${n(m.turnFeed)}` : `G0 A${n(a)}`;
+
 /** Take the needle out, if it is in. */
 function liftOut(lines: string[], m: TuftMachine, st: GunState): void {
   if (!st.inCloth) return;
-  const gunOff = blockLines(m.gunOff);
-  lines.push(...gunOff);
-  // A gun that runs on for a moment after it is switched off — one that stops
-  // itself with its needle and blade clear — gets that moment before Z moves.
-  if (waitsAfterGunOff(m)) lines.push(`G4 P${n(m.gunOffDelay)}`);
+  gunStop(lines, m);
   lines.push(`G0 Z${n(m.clearZ)}`);
   st.inCloth = false;
 }
@@ -585,18 +628,29 @@ function emitRun(
   const run = pivots ? near : planned;
   const a0 = run.a[0];
   if (pivots) {
-    // The last run ended right here: turn where the gun stands, needle in and
-    // gun running, instead of lifting out to turn and coming back in. A link
-    // between fill rows can sit at the angle the row before it held; then
-    // there is nothing to turn, and the stitching just carries on.
-    if (Math.abs(a0 - (st.a as number)) > 1e-9) lines.push(`G0 A${n(a0)} ; turn in place`);
+    // The last run ended right here: turn where the gun stands, needle in,
+    // instead of lifting out to turn and coming back in. A link between fill
+    // rows can sit at the angle the row before it held; then there is nothing
+    // to turn, the gun is left running, and the stitching just carries on.
+    if (Math.abs(a0 - (st.a as number)) > 1e-9) {
+      const stop = stopsGunToTurn(m);
+      if (stop) gunStop(lines, m);
+      lines.push(`${turnMove(a0, m)} ; turn in place`);
+      if (stop) gunStart(lines, m);
+    }
   } else {
+    const wasAt = st.a;
     liftOut(lines, m, st);
-    const gunOn = blockLines(m.gunOn);
-    lines.push(`G0 X${n(s.x)} Y${n(s.y)} A${n(a0)}`);
+    if (m.turnFeed > 0) {
+      // Across first, then the turn at its own speed: together in one rapid,
+      // the turn would take whatever speed the travel left it.
+      lines.push(`G0 X${n(s.x)} Y${n(s.y)}`);
+      if (wasAt === null || Math.abs(a0 - wasAt) > 1e-9) lines.push(turnMove(a0, m));
+    } else {
+      lines.push(`G0 X${n(s.x)} Y${n(s.y)} A${n(a0)}`);
+    }
     lines.push(`G1 Z${n(m.workZ)} F${n(m.plungeFeed)}`);
-    lines.push(...gunOn);
-    if (gunOn.length > 0 && n(m.gunDelay) !== "0") lines.push(`G4 P${n(m.gunDelay)}`);
+    gunStart(lines, m);
     st.inCloth = true;
   }
 
@@ -618,7 +672,8 @@ function emitRun(
       const move = (to: Vec2, len: number): void => {
         lines.push(`G1 X${n(to.x)} Y${n(to.y)} A${n(ai)} F${n(feed / Math.max(len, 1e-6))}`);
       };
-      if (Math.abs(ai - held) > SMALL_TURN && L > 2 * TURN_SPAN) {
+      const turn = Math.abs(ai - held);
+      if (turn > SMALL_TURN && L > 2 * TURN_SPAN && turn * L > CURVE_TURN_LENGTH) {
         const f = TURN_SPAN / L;
         move({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }, TURN_SPAN);
         move(b, L - TURN_SPAN);
@@ -670,6 +725,8 @@ export function generateTuftGCode(
     ...(m.mirror ? ["; Mirrored left-right: tufted from the back of the cloth"] : []),
     `; Needle in at Z${n(m.workZ)}, out at Z${n(m.clearZ)}`,
     ...(waitsAfterGunOff(m) ? [`; Gun off, then wait ${n(m.gunOffDelay)}s before the needle lifts`] : []),
+    ...(m.pivotInCloth && stopsGunToTurn(m) ? ["; Gun stops for each turn in place"] : []),
+    ...(m.turnFeed > 0 ? [`; Gun turns at ${n(m.turnFeed)}deg/min on its own`] : []),
     `; ${rawOps.length} toolpath${rawOps.length !== 1 ? "s" : ""}`,
     `; WCS origin X: ${xLabel}  Y: ${yLabel}`,
     `; Frame: ${n(foot.width)} x ${n(foot.height)}mm`,

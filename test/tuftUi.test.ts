@@ -296,6 +296,61 @@ describe("Machine Settings: the tufting gun", () => {
     expect(sanitizeTuftMachine(getTuftMachine()).pivotInCloth).toBe(true);
   });
 
+  const stopBox = (dlg: HTMLElement): HTMLInputElement => {
+    const box = [...dlg.querySelectorAll<HTMLLabelElement>("label.post-settings-check")]
+      .find((l) => l.textContent?.startsWith("Stop the gun to turn"))
+      ?.querySelector<HTMLInputElement>("input[type=checkbox]");
+    if (!box) throw new Error("no Stop the gun box");
+    return box;
+  };
+
+  it("offers stopping the gun to turn, ticked to start with, and saves it unticked", () => {
+    const dlg = open(tuftDoc());
+    const box = stopBox(dlg);
+    expect(shown(box)).toBe(true);
+    expect(box.checked).toBe(true);
+    box.checked = false;
+    save(dlg);
+    const stored = JSON.parse(localStorage.getItem(StorageKeys.machineTufting) ?? "{}");
+    expect(stored).toMatchObject({ stopGunToTurn: false });
+  });
+
+  it("leaves a machine saved before Stop the gun existed running through its turns", () => {
+    localStorage.setItem(StorageKeys.machineTufting, JSON.stringify({ workZ: -3, pivotInCloth: true }));
+    expect(getTuftMachine().stopGunToTurn).toBe(false);
+    expect(getTuftMachine().pivotInCloth).toBe(true);
+    expect(stopBox(open(tuftDoc())).checked).toBe(false);
+    localStorage.removeItem(StorageKeys.machineTufting);
+    expect(sanitizeTuftMachine(getTuftMachine()).stopGunToTurn).toBe(true);
+  });
+
+  it("greys out Stop the gun when the gun doesn't turn in place", () => {
+    const dlg = open(tuftDoc());
+    const pivot = [...dlg.querySelectorAll<HTMLLabelElement>("label.post-settings-check")]
+      .find((l) => l.textContent?.startsWith("Turn in place with the needle in"))
+      ?.querySelector<HTMLInputElement>("input[type=checkbox]");
+    if (!pivot) throw new Error("no Turn in place box");
+    expect(stopBox(dlg).disabled).toBe(false);
+    pivot.checked = false;
+    pivot.dispatchEvent(new Event("change"));
+    expect(stopBox(dlg).disabled).toBe(true);
+  });
+
+  it("saves the gun's turn speed, and refuses one it can't use", () => {
+    const dlg = open(tuftDoc());
+    expect(field(dlg, "Gun turn speed").value).toBe("0");
+    field(dlg, "Gun turn speed").value = "-5";
+    save(dlg);
+    expect(localStorage.getItem(StorageKeys.machineTufting)).toBeNull();
+    field(dlg, "Gun turn speed").value = "fast";
+    save(dlg);
+    expect(localStorage.getItem(StorageKeys.machineTufting)).toBeNull();
+    field(dlg, "Gun turn speed").value = "1800";
+    save(dlg);
+    const stored = JSON.parse(localStorage.getItem(StorageKeys.machineTufting) ?? "{}");
+    expect(stored).toMatchObject({ turnFeed: 1800 });
+  });
+
   it("refuses to save a gun with no angles, or with the needle in and out at one Z", () => {
     const dlg = open(tuftDoc());
     field(dlg, "Gun angles").value = "none";

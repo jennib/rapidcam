@@ -598,8 +598,16 @@ export function getTuftMachine(): Partial<TuftMachine> {
       // "needle out". Keep it that way rather than start turning a needle in
       // the cloth that may not be built for it; the box is there to tick.
       // A fresh profile, with nothing stored, gets the default.
+      //
+      // The same for "Stop the gun to turn": saved before it existed, the gun
+      // ran through every turn on a machine that is already sewing. Stopping it
+      // there with a tool in the cloth is its owner's call, not an upgrade's.
       const stored = parsed as Partial<TuftMachine>;
-      return "pivotInCloth" in stored ? stored : { ...stored, pivotInCloth: false };
+      return {
+        ...stored,
+        pivotInCloth: "pivotInCloth" in stored ? stored.pivotInCloth : false,
+        stopGunToTurn: "stopGunToTurn" in stored ? stored.stopGunToTurn : false,
+      };
     }
   } catch {
     /* storage disabled or unreadable — the defaults */
