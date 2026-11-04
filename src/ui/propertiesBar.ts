@@ -50,6 +50,7 @@ import { type Variable, varMap, wcsCoordOffset } from "../model/variables";
 import { type SolveResult, solveConverged } from "../solver/solver";
 import type { PreviewShape } from "../view/overlay";
 import { ContextMenu, type ContextMenuEntry } from "./contextMenu";
+import { type NewDimVariable, parseDimAssignment } from "./dimAssignment";
 import { dimLabel } from "./dimensionLabels";
 import { openGeneratorDialog } from "./generatorDialog";
 import { generatorName } from "./generatorLabels";
@@ -132,7 +133,12 @@ export class PropertiesBar {
      */
     private solve: () => unknown,
     private onConstructionToggle: () => void,
-    private commitDimValue: (dim: Dimension, v: number, expr?: string) => boolean,
+    private commitDimValue: (
+      dim: Dimension,
+      v: number,
+      expr?: string,
+      newVariable?: NewDimVariable,
+    ) => boolean,
     /** Ghost-preview sink for the feature Edit… dialog (App's generatorPreviewSink). */
     private onGeneratorPreview?: (shapes: PreviewShape[] | null) => void,
   ) {
@@ -572,8 +578,41 @@ export class PropertiesBar {
       !!dim.expr &&
       evalExpr(dim.expr, varMap(this.doc.variables, builtinContext(this.doc))) === null;
     if (broken) inp.style.borderColor = "var(--danger, #e05555)";
+    inp.dataset.dimValue = "";
+    // Why a `name=value` was refused. A flash alone cannot say the name is taken.
+    const errEl = document.createElement("div");
+    errEl.dataset.dimValueError = "";
+    errEl.setAttribute("role", "alert");
+    errEl.style.cssText = "color:var(--danger, #e05555);font-size:11px;margin-top:2px;";
+    inp.addEventListener("input", () => {
+      errEl.textContent = "";
+    });
     inp.addEventListener("change", () => {
       const raw = inp.value.trim();
+      const refuse = (reason: string) => {
+        errEl.textContent = reason;
+        this.flashInput(inp);
+      };
+      if (isAngle && raw.includes("=")) {
+        refuse(t("appMsgs.dimVarAngle"));
+        return;
+      }
+      const assignment = isAngle
+        ? null
+        : parseDimAssignment(
+            raw,
+            this.doc.displayUnit,
+            varMap(this.doc.variables, builtinContext(this.doc)),
+          );
+      if (assignment) {
+        if (!assignment.ok) {
+          refuse(assignment.error);
+          return;
+        }
+        const { name, expr, value } = assignment;
+        if (!this.commitDimValue(dim, value, name, { name, expr })) this.flashInput(inp);
+        return;
+      }
       let v: number | null = null;
       let expr: string | undefined;
       if (isAngle) {
@@ -616,6 +655,7 @@ export class PropertiesBar {
       );
     }
     sec.appendChild(row);
+    sec.appendChild(errEl);
 
     const btnRow = document.createElement("div");
     btnRow.style.cssText = "display:flex;gap:4px;margin-top:4px;";
