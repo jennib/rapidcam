@@ -8,15 +8,17 @@
  * Supports plain numbers ("25"), unit suffixes ("25mm"), and variable
  * expressions ("width * 2"). Expressions referencing variable names are
  * passed back to the caller as the optional `expr` argument on `onCommit`.
+ * "length=100" also asks the caller to create that variable; see dimAssignment.ts.
  */
 
 import { type Unit, parseLength, parseAngle, formatLength, formatAngle } from "../core/units";
 import type { Dimension } from "../model/dimensions";
 import { evalExpr, validateExpr, type VarMap } from "../core/expr";
 import { t } from "../i18n";
+import { type NewDimVariable, parseDimAssignment } from "./dimAssignment";
 
 /** Return true to close the editor; false to flash red and keep it open. */
-export type CommitFn = (value: number, expr?: string) => boolean;
+export type CommitFn = (value: number, expr?: string, newVariable?: NewDimVariable) => boolean;
 
 interface OpenOptions {
   dim: Dimension;
@@ -117,12 +119,31 @@ export class DimEditor {
       raw = raw.replace(/\b0+(?=[1-9])/g, "");
 
       if (dim.type === "angle") {
+        if (raw.includes("=")) {
+          reject(t("appMsgs.dimVarAngle"));
+          return;
+        }
         const v = parseAngle(raw);
         if (v === null || v <= 0) {
           reject(raw ? "Enter an angle greater than zero" : "Enter an angle");
           return;
         }
         if (!onCommit(v)) {
+          reject(solverRefused());
+          return;
+        }
+        this.close();
+        return;
+      }
+
+      const assignment = parseDimAssignment(raw, displayUnit, vars);
+      if (assignment) {
+        if (!assignment.ok) {
+          reject(assignment.error);
+          return;
+        }
+        const { name, expr, value } = assignment;
+        if (!onCommit(value, name, { name, expr })) {
           reject(solverRefused());
           return;
         }

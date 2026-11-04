@@ -367,7 +367,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Parametric Variables & Formulas",
-        body: 'Define named variables in the Variables panel (right sidebar, Draw tab) with "+ Add variable", then drive an entire model from a few master values. Refer to a variable by its bare name — there is no prefix or sigil. Names must be valid identifiers: letters, digits and underscores, not starting with a digit.',
+        body: 'Define named variables in the Variables panel (right sidebar, Draw tab) with "+ Add variable", or by typing name=value into a dimension: length=100 creates the variable length and binds the dimension to it. Then drive an entire model from a few master values. Refer to a variable by its bare name — there is no prefix or sigil. Names must be valid identifiers: letters, digits and underscores, not starting with a digit.',
         codeSnippet: {
           title: "Example Parametric Variables & Formulas",
           code: "plate_width = 240\nplate_height = 120\nmaterial_thickness = 12.7mm\nhole_dia = 1/4in\nhole_margin = material_thickness * 1.5\npocket_depth = material_thickness - 3",
