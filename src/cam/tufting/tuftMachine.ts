@@ -61,12 +61,24 @@ export interface TuftMachine {
   liftAngle: number;
   /**
    * Where one run ends and the next starts at the same point, turn the gun
-   * there with the needle still in the cloth and the gun still running,
-   * instead of lifting out, turning and going back in. Only a pure turn: XY
-   * stands still while A moves. Off = the needle comes out for every turn the
-   * gun can't make while stitching.
+   * there with the needle still in the cloth, instead of lifting out, turning
+   * and going back in. Only a pure turn: XY stands still while A moves. Off =
+   * the needle comes out for every turn the gun can't make while stitching.
    */
   pivotInCloth: boolean;
+  /**
+   * Stop the gun for a turn in place and start it again after. A gun left
+   * running punches the same spot for the whole turn. Needs both a Gun on and
+   * a Gun off command: with either blank there is no way to stop it and start
+   * it again, and the turn is posted without.
+   */
+  stopGunToTurn: boolean;
+  /**
+   * How fast the gun turns when it turns on its own, degrees a minute: in place,
+   * and at the start of a run with the needle out. 0 = as fast as the controller
+   * rapids A.
+   */
+  turnFeed: number;
   /** Y may only move up while the needle is in the cloth. */
   yUpOnly: boolean;
   /**
@@ -108,6 +120,12 @@ export const TUFT_MACHINE_DEFAULTS: Readonly<TuftMachine> = Object.freeze({
   // A tufting user's machine (AK Duo, grblHAL): "the needle doesn't need to
   // retract to change angle if it starts from the last sewn point".
   pivotInCloth: true,
+  // A tufting user's machine, on video: left running, the gun keeps sewing for
+  // the whole turn. Profiles saved before this existed stay as they were (see
+  // getTuftMachine).
+  stopGunToTurn: true,
+  // Zero, so a turn is the rapid it always was until someone asks otherwise.
+  turnFeed: 0,
   yUpOnly: true,
   mirror: true,
   gunOn: "M3 S1000",
@@ -182,6 +200,8 @@ export function sanitizeTuftMachine(raw: unknown): TuftMachine {
     aMax,
     liftAngle: Math.min(180, Math.max(1, num(r.liftAngle, d.liftAngle))),
     pivotInCloth: typeof r.pivotInCloth === "boolean" ? r.pivotInCloth : d.pivotInCloth,
+    stopGunToTurn: typeof r.stopGunToTurn === "boolean" ? r.stopGunToTurn : d.stopGunToTurn,
+    turnFeed: Math.max(0, num(r.turnFeed, d.turnFeed)),
     yUpOnly: typeof r.yUpOnly === "boolean" ? r.yUpOnly : d.yUpOnly,
     mirror: typeof r.mirror === "boolean" ? r.mirror : d.mirror,
     gunOn: typeof r.gunOn === "string" ? r.gunOn : d.gunOn,

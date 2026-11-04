@@ -369,7 +369,12 @@ describe("turning in place, and curves as arcs", () => {
     // is mostly the stitching itself, at the toolpath's stitch speed.
     const before = generateTuftGCode([{ ...op, tuftFillAngle: 90 }], doc, { machine: { pivotInCloth: false } });
     const secs = (g: string): number => estimateGCodeTime(g).seconds;
-    expect(secs(pivoting)).toBeLessThan(0.6 * secs(before));
+    const running = generateTuftGCode([op], doc, { machine: { stopGunToTurn: false } });
+    expect(secs(running)).toBeLessThan(0.6 * secs(before));
+    // Stopping the gun for each turn gives some of that back: two turns a row,
+    // each with the gun's spin-up. Still well ahead of lifting at every one.
+    expect(secs(pivoting)).toBeGreaterThan(secs(running));
+    expect(secs(pivoting)).toBeLessThan(0.7 * secs(before));
     expect(secs(pivoting)).toBeLessThan(secs(lifting));
   });
 
@@ -857,7 +862,8 @@ describe("waiting after the gun stops, before the needle lifts", () => {
     ];
     for (const gun of guns) {
       const { doc, ops } = busyDoc();
-      const m: Partial<TuftMachine> = { ...gun, gunOffDelay: 0.8 };
+      // Stopping for a turn in place waits too: see tuftTurnAndCurves.test.ts.
+      const m: Partial<TuftMachine> = { ...gun, gunOffDelay: 0.8, stopGunToTurn: false };
       const g = generateTuftGCode(ops, doc, { machine: m });
       const what = JSON.stringify(gun);
       expect(lintClean(g, m), what).toEqual([]);
@@ -900,7 +906,7 @@ describe("waiting after the gun stops, before the needle lifts", () => {
   it("counts the wait in the run time, once per lift", () => {
     const { doc, ops } = busyDoc();
     const secs = (d: number): number =>
-      estimateGCodeTime(generateTuftGCode(ops, doc, { machine: { gunOffDelay: d } })).seconds;
+      estimateGCodeTime(generateTuftGCode(ops, doc, { machine: { gunOffDelay: d, stopGunToTurn: false } })).seconds;
     const lifts = lines(generateTuftGCode(ops, doc)).filter((l) => l === "G0 Z15").length;
     expect(secs(1) - secs(0)).toBeCloseTo(lifts, 1);
   });
