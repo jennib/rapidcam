@@ -18,8 +18,12 @@
  */
 import { base } from "./electron-builder.config.mjs";
 
-/** The last Electron line whose macOS floor is 12 Monterey. */
-export const LEGACY_ELECTRON_VERSION = "43.7.5";
+/**
+ * The last Electron line whose macOS floor is 12 Monterey. Dependabot reads
+ * package.json, so it cannot see this string: when an Electron advisory lands on
+ * the main build, check its fixed versions for this line by hand.
+ */
+export const LEGACY_ELECTRON_VERSION = "43.8.7";
 export const LEGACY_MAC_MIN_SYSTEM_VERSION = "12.0";
 
 /** @type {import("electron-builder").Configuration} */
