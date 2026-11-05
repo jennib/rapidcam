@@ -83,6 +83,19 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
   }
   turnSel.value = m0.turn;
 
+  const aZeroSel = document.createElement("select");
+  aZeroSel.className = "unit post-settings-select";
+  for (const [v, key] of [
+    ["right", "tufting.aZeroRight"],
+    ["left", "tufting.aZeroLeft"],
+  ] as const) {
+    const o = document.createElement("option");
+    o.value = v;
+    o.textContent = t(key);
+    aZeroSel.appendChild(o);
+  }
+  aZeroSel.value = m0.aZeroLeft ? "left" : "right";
+
   const stops = input(formatStops(m0.stops), "170px");
   const aMin = input(String(m0.aMin));
   const aMax = input(String(m0.aMax));
@@ -113,7 +126,11 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
   ];
   const note = document.createElement("p");
   note.className = "post-settings-note";
-  note.textContent = t("tufting.angleNote");
+  const applyAZero = (): void => {
+    note.textContent = t(aZeroSel.value === "left" ? "tufting.angleNoteLeft" : "tufting.angleNote");
+  };
+  aZeroSel.addEventListener("change", applyAZero);
+  applyAZero();
 
   root.append(
     heading,
@@ -121,6 +138,7 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
     row(t("tufting.clearZ", { unit: du }), clearZ, t("tufting.clearZTip")),
     row(t("tufting.plungeFeed"), plunge, t("tufting.plungeFeedTip")),
     row(t("tufting.turn"), turnSel, t("tufting.turnTip")),
+    row(t("tufting.aZero"), aZeroSel, t("tufting.aZeroTip")),
     stopsRow,
     ...freeRows,
     note,
@@ -187,6 +205,7 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
         clearZ: c,
         plungeFeed: pf,
         turn: free ? "free" : "stops",
+        aZeroLeft: aZeroSel.value === "left",
         stops: st.length > 0 ? st : m0.stops,
         aMin: lo ?? m0.aMin,
         aMax: hi ?? m0.aMax,

@@ -336,6 +336,24 @@ describe("Machine Settings: the tufting gun", () => {
     expect(stopBox(dlg).disabled).toBe(true);
   });
 
+  it("offers which way A0 points, right to start with, says what that means, and saves it", () => {
+    const dlg = open(tuftDoc());
+    const sel = [...dlg.querySelectorAll<HTMLElement>(".post-settings-row")]
+      .find((r) => r.textContent?.startsWith("A0 points"))
+      ?.querySelector("select");
+    if (!sel) throw new Error("no A0 points control");
+    expect(shown(sel)).toBe(true);
+    expect(sel.value).toBe("right");
+    const note = dlg.querySelector(".post-settings-tufting .post-settings-note");
+    expect(note?.textContent).toContain("A0 means the gun travels right");
+    sel.value = "left";
+    sel.dispatchEvent(new Event("change"));
+    expect(note?.textContent).toContain("A0 means the gun travels left");
+    save(dlg);
+    const stored = JSON.parse(localStorage.getItem(StorageKeys.machineTufting) ?? "{}");
+    expect(stored).toMatchObject({ aZeroLeft: true });
+  });
+
   it("saves the gun's turn speed, and refuses one it can't use", () => {
     const dlg = open(tuftDoc());
     expect(field(dlg, "Gun turn speed").value).toBe("0");

@@ -736,7 +736,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         callout: {
           type: "note",
           title: "Which way is A0",
-          text: "A0 means the gun travels right (+X), A90 up and A180 left, as seen from the gun's side of the cloth. Zero your A axis that way. If it turns the wrong way, reverse the A direction on the controller ($3 on grblHAL).",
+          text: "A0 means the gun travels right (+X), A90 up and A180 left, as seen from the gun's side of the cloth. Zero your A axis that way. If it turns the wrong way, reverse the A direction on the controller ($3 on grblHAL). If your A limit switch is on the left, set A0 points to Left: A0 is then left, A90 up and A180 right, and A has to turn the other way, so reverse its direction ($3) and its homing direction ($23).",
         },
       },
       {

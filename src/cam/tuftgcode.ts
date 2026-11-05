@@ -31,9 +31,11 @@ import type { CAMOperation } from "./types";
 import { DEFAULTS } from "./types";
 import { tuftFillRegions, tuftFrame, tuftLinePaths } from "./tufting/tuftGeometry";
 import {
+  flipA,
   formatStops,
   gunAlignedWith,
   gunOf,
+  plannerFrame,
   sanitizeTuftMachine,
   type TuftMachine,
   turnBetween,
@@ -108,7 +110,7 @@ export function planTuftOps(
   doc: CADDocument,
   machine?: Partial<TuftMachine>,
 ): TuftOpPlan[] {
-  const m = sanitizeTuftMachine(machine);
+  const m = plannerFrame(sanitizeTuftMachine(machine));
   const gun = gunOf(m);
   const frame = tuftFrame(doc, m);
   let pos: Vec2 = { x: 0, y: 0 };
@@ -240,8 +242,10 @@ interface GunState {
   /** The needle is in the cloth (and the gun running) at `at`. */
   inCloth: boolean;
   at: Vec2 | null;
-  /** The A the gun was last sent to. */
+  /** The A the gun was last sent to, in the planner's frame. */
   a: number | null;
+  /** The planner's angle as this machine's A word, written. */
+  word: (a: number) => string;
 }
 
 /**
@@ -590,8 +594,8 @@ const stopsGunToTurn = (m: TuftMachine): boolean =>
   m.stopGunToTurn && blockLines(m.gunOn).length > 0 && blockLines(m.gunOff).length > 0;
 
 /** A move of A alone: at the speed set for it, or the controller's rapid. */
-const turnMove = (a: number, m: TuftMachine): string =>
-  m.turnFeed > 0 ? `G1 A${n(a)} F${n(m.turnFeed)}` : `G0 A${n(a)}`;
+const turnMove = (a: number, m: TuftMachine, st: GunState): string =>
+  m.turnFeed > 0 ? `G1 A${st.word(a)} F${n(m.turnFeed)}` : `G0 A${st.word(a)}`;
 
 /** Take the needle out, if it is in. */
 function liftOut(lines: string[], m: TuftMachine, st: GunState): void {
@@ -635,7 +639,7 @@ function emitRun(
     if (Math.abs(a0 - (st.a as number)) > 1e-9) {
       const stop = stopsGunToTurn(m);
       if (stop) gunStop(lines, m);
-      lines.push(`${turnMove(a0, m)} ; turn in place`);
+      lines.push(`${turnMove(a0, m, st)} ; turn in place`);
       if (stop) gunStart(lines, m);
     }
   } else {
@@ -645,9 +649,9 @@ function emitRun(
       // Across first, then the turn at its own speed: together in one rapid,
       // the turn would take whatever speed the travel left it.
       lines.push(`G0 X${n(s.x)} Y${n(s.y)}`);
-      if (wasAt === null || Math.abs(a0 - wasAt) > 1e-9) lines.push(turnMove(a0, m));
+      if (wasAt === null || Math.abs(a0 - wasAt) > 1e-9) lines.push(turnMove(a0, m, st));
     } else {
-      lines.push(`G0 X${n(s.x)} Y${n(s.y)} A${n(a0)}`);
+      lines.push(`G0 X${n(s.x)} Y${n(s.y)} A${st.word(a0)}`);
     }
     lines.push(`G1 Z${n(m.workZ)} F${n(m.plungeFeed)}`);
     gunStart(lines, m);
@@ -670,7 +674,7 @@ function emitRun(
       const ai = run.a[i];
       const L = Math.hypot(b.x - a.x, b.y - a.y);
       const move = (to: Vec2, len: number): void => {
-        lines.push(`G1 X${n(to.x)} Y${n(to.y)} A${n(ai)} F${n(feed / Math.max(len, 1e-6))}`);
+        lines.push(`G1 X${n(to.x)} Y${n(to.y)} A${st.word(ai)} F${n(feed / Math.max(len, 1e-6))}`);
       };
       const turn = Math.abs(ai - held);
       if (turn > SMALL_TURN && L > 2 * TURN_SPAN && turn * L > CURVE_TURN_LENGTH) {
@@ -706,8 +710,12 @@ export function generateTuftGCode(
   opts: TuftGCodeOptions = {},
 ): string {
   if (rawOps.length === 0) return "; No toolpaths\nM30\n";
-  const m = sanitizeTuftMachine(opts.machine);
-  const plans = planTuftOps(rawOps, doc, m);
+  // `machine` is what the settings say, for anything written as this machine's
+  // numbers; `m` is the planner's frame, for everything else.
+  const machine = sanitizeTuftMachine(opts.machine);
+  const m = plannerFrame(machine);
+  const word = (a: number): string => n(machine.aZeroLeft ? flipA(a) : a);
+  const plans = planTuftOps(rawOps, doc, machine);
   const foot = stockFootprint(doc);
 
   const xLabel = { left: "Left", center: "Center", right: "Right" }[doc.origin.x];
@@ -719,8 +727,10 @@ export function generateTuftGCode(
   if (md.notes?.trim()) lines.push(`; Notes: ${md.notes.trim().replace(/\r?\n/g, " ")}`);
   lines.push(
     "; Tufting machine: X across, Y up, Z needle in/out, A gun angle",
-    "; A0 = gun travels toward +X, A90 = up; + turns counter-clockwise seen from the gun side",
-    `; Gun ${describeTurning(m)}`,
+    machine.aZeroLeft
+      ? "; A0 = gun travels toward -X, A90 = up, A180 = toward +X; + turns clockwise seen from the gun side"
+      : "; A0 = gun travels toward +X, A90 = up; + turns counter-clockwise seen from the gun side",
+    `; Gun ${describeTurning(machine)}`,
     ...(m.yUpOnly ? ["; Y only moves up while the needle is in the cloth"] : []),
     ...(m.mirror ? ["; Mirrored left-right: tufted from the back of the cloth"] : []),
     `; Needle in at Z${n(m.workZ)}, out at Z${n(m.clearZ)}`,
@@ -763,7 +773,7 @@ export function generateTuftGCode(
     }
     // A toolpath ends with the needle out: the next one starts with a yarn
     // change, and a turn in place never reaches across that.
-    const st: GunState = { inCloth: false, at: null, a: null };
+    const st: GunState = { inCloth: false, at: null, a: null, word };
     const feed = Math.max(1, op.feedrate);
     if (m.turn === "stops") {
       for (const pc of stopGunProgram(runs, m))
