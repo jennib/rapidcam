@@ -42,11 +42,19 @@ export interface TuftMachine {
   /** How the gun turns. */
   turn: TuftTurnMode;
   /**
+   * The machine's A0 points left instead of right: A0 travels toward -X, A90 up,
+   * A180 toward +X, positive clockwise seen from the gun's side. For a machine
+   * whose A limit switch is on the left, so homing lands on A0 without a jog.
+   * Only the A words change (see {@link plannerFrame}); `stops`, `aMin` and
+   * `aMax` stay the numbers this machine's A reads.
+   */
+  aZeroLeft: boolean;
+  /**
    * `turn: "stops"` — the angles the gun can be set to, in degrees. A0 means
    * the gun travels toward +X (right), A90 up (+Y), A180 left; positive is
-   * counter-clockwise as seen from the gun's side of the cloth. A line is
-   * stitched with the gun at the nearest stop; the gun only turns while it is
-   * out of the cloth.
+   * counter-clockwise as seen from the gun's side of the cloth (`aZeroLeft`
+   * reverses that). A line is stitched with the gun at the nearest stop; the gun
+   * only turns while it is out of the cloth.
    */
   stops: number[];
   /** `turn: "free"` — lowest angle the gun can reach, degrees (same convention as `stops`). */
@@ -113,6 +121,7 @@ export const TUFT_MACHINE_DEFAULTS: Readonly<TuftMachine> = Object.freeze({
   clearZ: 15,
   plungeFeed: 500,
   turn: "stops",
+  aZeroLeft: false,
   stops: [0, 45, 90, 135, 180],
   aMin: 0,
   aMax: 180,
@@ -195,6 +204,7 @@ export function sanitizeTuftMachine(raw: unknown): TuftMachine {
     clearZ,
     plungeFeed: Math.max(1, num(r.plungeFeed, d.plungeFeed)),
     turn: r.turn === "free" ? "free" : "stops",
+    aZeroLeft: r.aZeroLeft === true,
     stops: stops.length > 0 ? stops : [...d.stops],
     aMin,
     aMax,
@@ -208,6 +218,29 @@ export function sanitizeTuftMachine(raw: unknown): TuftMachine {
     gunOff: typeof r.gunOff === "string" ? r.gunOff : d.gunOff,
     gunDelay: Math.max(0, Math.min(30, num(r.gunDelay, d.gunDelay))),
     gunOffDelay: Math.max(0, Math.min(30, num(r.gunOffDelay, d.gunOffDelay))),
+  };
+}
+
+/**
+ * An `aZeroLeft` machine's A word ↔ the planner's angle; each is the other's
+ * mirror, so this one function goes both ways.
+ */
+export const flipA = (a: number): number => 180 - a;
+
+/**
+ * The machine as the planner reckons it: A0 toward +X, whatever the machine's A
+ * reads. Everything between the settings and the program plans in this frame,
+ * and only the A words written and read back are translated. Reads as an ordinary
+ * machine, so asking twice changes nothing.
+ */
+export function plannerFrame(m: TuftMachine): TuftMachine {
+  if (!m.aZeroLeft) return m;
+  return {
+    ...m,
+    aZeroLeft: false,
+    stops: m.stops.map(flipA).sort((p, q) => p - q),
+    aMin: flipA(m.aMax),
+    aMax: flipA(m.aMin),
   };
 }
 

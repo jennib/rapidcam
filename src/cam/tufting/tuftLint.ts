@@ -20,7 +20,7 @@
 
 import { lexWords } from "../gcodeWords";
 import type { LintFinding } from "../lint";
-import { gunAlignedWith, type TuftMachine } from "./tuftMachine";
+import { flipA, gunAlignedWith, plannerFrame, type TuftMachine } from "./tuftMachine";
 
 export interface TuftLintContext {
   /** The frame (stock) in emitted coordinates. */
@@ -125,7 +125,10 @@ function arcPoints(x0: number, y0: number, x1: number, y1: number, c: Vec, cw: b
 }
 
 export function lintTuftProgram(gcode: string, ctx: TuftLintContext): LintFinding[] {
-  const m = ctx.machine;
+  // The rules are in the planner's frame, so an A word is read into it as it
+  // comes off the page, and reported back in the machine's own numbers.
+  const m = plannerFrame(ctx.machine);
+  const fromWord = (v: number): number => (ctx.machine.aZeroLeft ? flipA(v) : v);
   // "In the cloth" is the work side of halfway between the two Z positions, so
   // it holds whichever way the machine's Z is signed.
   const mid = (m.workZ + m.clearZ) / 2;
@@ -190,7 +193,7 @@ export function lintTuftProgram(gcode: string, ctx: TuftLintContext): LintFindin
       if (w.letter === "X") nx = w.value;
       else if (w.letter === "Y") ny = w.value;
       else if (w.letter === "Z") nz = w.value;
-      else if (w.letter === "A") na = w.value;
+      else if (w.letter === "A") na = fromWord(w.value);
       else if (w.letter === "I") ci = w.value;
       else if (w.letter === "J") cj = w.value;
       else if (w.letter === "R") cr = w.value;
@@ -207,7 +210,7 @@ export function lintTuftProgram(gcode: string, ctx: TuftLintContext): LintFindin
     const isArc = motion === 2 || motion === 3;
 
     if (na !== null && na !== a && !reachable(na)) {
-      if (!badAngle) badAngleValue = na;
+      if (!badAngle) badAngleValue = fromWord(na);
       badAngle = hit(badAngle, lineNo);
     }
 
