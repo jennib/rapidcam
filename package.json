@@ -60,7 +60,7 @@
     "cross-env": "^10.1.0",
     "electron": "44.9.3",
     "electron-builder": "26.15.3",
-    "fake-indexeddb": "^6.2.5",
+    "fake-indexeddb": "^6.2.7",
     "happy-dom": "^20.14.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
