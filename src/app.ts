@@ -409,6 +409,14 @@ export class App {
           doc: this.doc,
           pushHistory: this.project.pushHistory,
         }),
+      onAiAssistant: async () => {
+        // Lazy-loaded so the AI assistant (and its deps) code-split out of the
+        // initial bundle — it's a click-to-open, rarely-first feature.
+        const { showAiAssistantDialog } = await import("./ui/aiAssistantDialog");
+        showAiAssistantDialog(this.doc, this.project.currentFileName, {
+          onImport: (file, name) => this.project.importChecked(file, name),
+        });
+      },
       file: {
         onNew: () => this.project.fileNew(),
         onStartScreen: () => this.openStartScreen(true),
@@ -469,14 +477,6 @@ export class App {
         },
         onOpenRecent: (e) => this.project.fileOpenRecent(e),
         onOpenExample: (e) => this.project.loadExample(e),
-        onAiAssistant: async () => {
-          // Lazy-loaded so the AI assistant (and its deps) code-split out of the
-          // initial bundle — it's a click-to-open, rarely-first feature.
-          const { showAiAssistantDialog } = await import("./ui/aiAssistantDialog");
-          showAiAssistantDialog(this.doc, this.project.currentFileName, {
-            onImport: (file, name) => this.project.importChecked(file, name),
-          });
-        },
         onImportSvg: () => this.project.svgImport(),
         onImportDxf: () => this.project.dxfImport(),
         onExportDxf: () => this.project.dxfExport(),

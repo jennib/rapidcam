@@ -10,7 +10,7 @@
  * photograph of it.
  */
 import { binarySTL, hemisphere, overhangBlock, sphere, steppedBlock } from "../test/stlFixtures";
-import { APP_URL, expect, test, waitForApp } from "./appFixture";
+import { APP_URL, expect, hoverFileSubmenu, test, waitForApp } from "./appFixture";
 import type { Page } from "@playwright/test";
 
 async function freshProject(page: Page): Promise<void> {
@@ -28,6 +28,7 @@ async function freshProject(page: Page): Promise<void> {
 async function importSTL(page: Page, buffer: Buffer, name: string): Promise<void> {
   const chooser = page.waitForEvent("filechooser");
   await page.locator("#topbar").getByText("File", { exact: true }).click();
+  await hoverFileSubmenu(page, "Import");
   await page.getByText("Import 3D Model (STL)…").click();
   await (await chooser).setFiles({ name, mimeType: "model/stl", buffer });
 }

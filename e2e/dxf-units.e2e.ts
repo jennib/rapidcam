@@ -1,4 +1,4 @@
-import { expect, test, waitForApp } from "./appFixture";
+import { expect, hoverFileSubmenu, test, waitForApp } from "./appFixture";
 import { ORIGIN_ENTITY_ID } from "../src/model/document";
 import type { Page } from "@playwright/test";
 
@@ -88,6 +88,7 @@ async function bootBlankProject(page: Page): Promise<void> {
 /** Drive File → Import DXF and hand the picker the unitless fixture. */
 async function importUnitlessDxf(page: Page): Promise<void> {
   await page.locator("#topbar").getByText("File", { exact: true }).click();
+  await hoverFileSubmenu(page, "Import");
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
     page.getByText("Import DXF", { exact: true }).click(),

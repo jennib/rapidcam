@@ -5,7 +5,7 @@ import { getRecents } from "../io/fileio";
 import type { ExampleEntry } from "../io/examples";
 import { getExamples } from "../io/examples";
 
-import { placeUnder } from "./overlayPlacement";
+import { placeAt, placeUnder } from "./overlayPlacement";
 import { t } from "../i18n";
 export interface FileMenuCallbacks {
   onNew: () => void;
@@ -19,7 +19,6 @@ export interface FileMenuCallbacks {
   onSaveToHub: () => void;
   onOpenRecent: (entry: RecentEntry) => void;
   onOpenExample: (entry: ExampleEntry) => void;
-  onAiAssistant: () => void;
   onImportSvg: () => void;
   onImportDxf: () => void;
   onImportImage: () => void;
@@ -29,10 +28,18 @@ export interface FileMenuCallbacks {
   onExportStl: () => void;
 }
 
+/** One row of a flyout: its label, and what a click on it does. */
+interface FlyoutEntry {
+  label: string;
+  onClick: () => void;
+}
+
 export class FileMenu {
   private btn: HTMLButtonElement;
   private dropdown: HTMLElement;
   private isOpen = false;
+  /** The open submenu's flyout. Body-level, like the dropdown; at most one. */
+  private flyout: HTMLElement | null = null;
 
   constructor(
     host: HTMLElement,
@@ -71,6 +78,7 @@ export class FileMenu {
 
   close(): void {
     if (!this.isOpen) return;
+    this.closeFlyout();
     this.dropdown.style.display = "none";
     this.isOpen = false;
     this.btn.classList.remove("active");
@@ -81,6 +89,7 @@ export class FileMenu {
   }
 
   private buildItems(): void {
+    this.closeFlyout();
     this.dropdown.innerHTML = "";
     this.item(t("menu.newProject"), chordCaption("file-new"), () => {
       this.close();
@@ -124,51 +133,29 @@ export class FileMenu {
       this.cb.onSaveToHub();
     });
     this.sep();
-    this.item(t("menu.aiAssistant"), "", () => {
-      this.close();
-      this.cb.onAiAssistant();
-    });
-    this.sep();
-    this.item(t("menu.importSvg"), "", () => {
-      this.close();
-      this.cb.onImportSvg();
-    });
-    this.item(t("menu.importDxf"), "", () => {
-      this.close();
-      this.cb.onImportDxf();
-    });
-    this.item(t("menu.importImage"), "", () => {
-      this.close();
-      this.cb.onImportImage();
-    });
-    // Import 3D Model (STL)…
-    this.item(t("menu.importStl"), "", () => {
-      this.close();
-      this.cb.onImportStl();
-    });
-    this.item(t("menu.exportSvg"), "", () => {
-      this.close();
-      this.cb.onExportSvg();
-    });
-    this.item(t("menu.exportDxf"), "", () => {
-      this.close();
-      this.cb.onExportDxf();
-    });
-    this.item(t("menu.exportStl"), "", () => {
-      this.close();
-      this.cb.onExportStl();
-    });
+    this.submenuRow(t("menu.import"), [
+      { label: t("menu.importSvg"), onClick: () => this.cb.onImportSvg() },
+      { label: t("menu.importDxf"), onClick: () => this.cb.onImportDxf() },
+      { label: t("menu.importImage"), onClick: () => this.cb.onImportImage() },
+      // Import 3D Model (STL)…
+      { label: t("menu.importStl"), onClick: () => this.cb.onImportStl() },
+    ]);
+    this.submenuRow(t("menu.export"), [
+      { label: t("menu.exportSvg"), onClick: () => this.cb.onExportSvg() },
+      { label: t("menu.exportDxf"), onClick: () => this.cb.onExportDxf() },
+      { label: t("menu.exportStl"), onClick: () => this.cb.onExportStl() },
+    ]);
 
     const examples = getExamples();
     if (examples.length) {
       this.sep();
-      this.sectionLabel(t("menu.examples"));
-      for (const entry of examples) {
-        this.item(entry.name, "", () => {
-          this.close();
-          this.cb.onOpenExample(entry);
-        });
-      }
+      this.submenuRow(
+        t("menu.examples"),
+        examples.map((entry) => ({
+          label: entry.name,
+          onClick: () => this.cb.onOpenExample(entry),
+        })),
+      );
     }
 
     const recents = getRecents();
@@ -184,7 +171,58 @@ export class FileMenu {
     }
   }
 
-  private item(text: string, shortcut: string, onClick: () => void): void {
+  /**
+   * A row that opens a flyout of further rows beside the menu, rather than listing
+   * them inline. It opens on hover, as the submenus in the right-click menu do, and
+   * on click for touch screens. A flyout's click closes the whole menu first.
+   */
+  private submenuRow(label: string, entries: FlyoutEntry[]): void {
+    const row = this.item(label, "", () => this.openFlyout(row, entries));
+    const arrow = document.createElement("span");
+    arrow.className = "fmenu-arrow";
+    arrow.textContent = "›";
+    row.appendChild(arrow);
+    row.addEventListener("pointerenter", () => this.openFlyout(row, entries));
+  }
+
+  private openFlyout(row: HTMLElement, entries: FlyoutEntry[]): void {
+    if (this.flyout) return;
+    const flyout = document.createElement("div");
+    flyout.className = "fmenu-dropdown fmenu-flyout";
+    // A click inside the flyout is not a click outside the menu, as in the dropdown.
+    flyout.addEventListener("click", (e) => e.stopPropagation());
+    for (const entry of entries) {
+      flyout.appendChild(
+        this.menuRow(entry.label, "", () => {
+          this.close();
+          entry.onClick();
+        }),
+      );
+    }
+    document.body.appendChild(flyout);
+    this.flyout = flyout;
+    row.classList.add("fmenu-item--open");
+
+    // Measure from the origin, as the right-click submenus do: an unplaced fixed
+    // element is laid out where it would sit in the page, which skews its width.
+    flyout.style.left = "0px";
+    flyout.style.top = "0px";
+    flyout.style.display = "block";
+    const r = row.getBoundingClientRect();
+    const width = flyout.getBoundingClientRect().width;
+    // Beside the menu, flipped to its left when the window has no room on the right.
+    let x = r.right - 2;
+    if (x + width > window.innerWidth - 4) x = Math.max(4, r.left - width + 2);
+    placeAt(flyout, x, r.top - 4);
+  }
+
+  private closeFlyout(): void {
+    this.flyout?.remove();
+    this.flyout = null;
+    this.dropdown.querySelector(".fmenu-item--open")?.classList.remove("fmenu-item--open");
+  }
+
+  private menuRow(text: string, shortcut: string, onClick: () => void): HTMLElement {
     const div = document.createElement("div");
     div.className = "fmenu-item";
     const label = document.createElement("span");
@@ -197,7 +235,16 @@ export class FileMenu {
       div.appendChild(kbd);
     }
     div.addEventListener("click", onClick);
+    return div;
+  }
+
+  private item(text: string, shortcut: string, onClick: () => void): HTMLElement {
+    const div = this.menuRow(text, shortcut, onClick);
+    // Hovering any row of this menu shuts an open flyout. A submenu row reopens its
+    // own straight after (see submenuRow), so it is never left shut under the pointer.
+    div.addEventListener("pointerenter", () => this.closeFlyout());
     this.dropdown.appendChild(div);
+    return div;
   }
 
   private sep(): void {

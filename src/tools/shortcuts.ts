@@ -352,7 +352,8 @@ export const TOOL_GROUP_ENDS: ReadonlySet<string> = new Set(
 
 /**
  * Tools that share one palette slot. The slot shows the member used last (the
- * first one until then); a small corner mark or a long press opens the rest.
+ * first one until then); resting the mouse on it, a small corner mark, or a long
+ * press opens the rest.
  * The first member is the default, and it is the one a test or a newcomer finds
  * first. Each group sits inside one `group` of the table, so the dividers still
  * fall between groups. test/flyoutGroups.test.ts holds both facts.

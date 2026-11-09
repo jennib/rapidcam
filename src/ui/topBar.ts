@@ -19,6 +19,7 @@ export interface TopBarCallbacks {
   getProjectName: () => string;
   isDirty: () => boolean;
   onSettings: () => void;
+  onAiAssistant: () => void;
   file: FileMenuCallbacks;
   /** The Edit menu renders the shared command table against this. */
   edit: CommandContext;
@@ -32,6 +33,7 @@ export class TopBar {
   private insertMenu!: InsertMenu;
   private viewMenu!: ViewMenu;
   private settingsBtn!: HTMLButtonElement;
+  private aiBtn!: HTMLButtonElement;
   private helpMenu!: HelpMenu;
   private undoBtn!: HTMLButtonElement;
   private redoBtn!: HTMLButtonElement;
@@ -65,6 +67,12 @@ export class TopBar {
     this.settingsBtn = button(t("topbar.machine"), () => this.cb.onSettings());
     this.settingsBtn.title = t("menu.settingsTitle");
     this.host.appendChild(this.settingsBtn);
+
+    // A top-level button rather than a File item: it opens a copy/paste loop with
+    // an outside chat, not a file action, and it is the one thing a user reaches
+    // for after making a design.
+    this.aiBtn = button(t("topbar.aiAssistant"), () => this.cb.onAiAssistant());
+    this.host.appendChild(this.aiBtn);
 
     this.helpMenu = new HelpMenu(this.host);
 
@@ -130,6 +138,7 @@ export class TopBar {
     this.viewMenu.relabel();
     this.settingsBtn.textContent = t("topbar.machine");
     this.settingsBtn.title = t("menu.settingsTitle");
+    this.aiBtn.textContent = t("topbar.aiAssistant");
     this.helpMenu.relabel();
     this.undoBtn.title = `${t("common.undo")} (${withMod("Mod+Z")})`;
     this.undoBtn.setAttribute("aria-label", t("common.undo"));

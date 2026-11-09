@@ -374,7 +374,7 @@ The `.rcam` format is designed so LLMs can author real, machinable designs,
 and RapidCAM meets them at every level — full details, tool references, and
 authoring tips in **[docs/ai-integration.md](docs/ai-integration.md)**:
 
-- **In the app** — **File ▸ AI Assistant** copies a self-contained prompt
+- **In the app** — **AI Assistant** (top bar) copies a self-contained prompt
   (your machine, stock, tool library, and the full format guide) into any AI
   chat, then checks the pasted result end-to-end — schema, loader, references,
   constraint solve, work-area bounds, and a G-code dry-run that catches

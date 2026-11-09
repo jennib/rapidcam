@@ -81,6 +81,15 @@ export const test = base.extend({
  * reload path, where the navigation now resolves at `domcontentloaded` and this
  * poll is the only thing left waiting for the app.
  */
+/**
+ * Hover File ▸ Import or File ▸ Export so its flyout is open. The flyout's rows
+ * exist only while their row is hovered, so a spec that clicks one must hover the
+ * row first. Call with the File menu already open.
+ */
+export async function hoverFileSubmenu(page: Page, label: "Import" | "Export"): Promise<void> {
+  await page.locator(".fmenu-item:visible", { hasText: new RegExp(`^${label}`) }).hover();
+}
+
 export async function waitForApp(page: Page): Promise<void> {
   await expect
     .poll(

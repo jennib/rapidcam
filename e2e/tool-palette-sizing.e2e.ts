@@ -124,7 +124,10 @@ test("the palette wraps into another column instead of shrinking or scrolling", 
 test("a tool tooltip clears the palette rather than covering its other column", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  // 600 px, not 900: a flyout is one button, so the palette now has about half
+  // the buttons it had. In Chromium it lays out in one column at 900 px, and the
+  // control below fails there. 600 is the wrap test's height, where it has two.
+  await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto(APP_URL);
   await waitForApp(page);
 
@@ -138,11 +141,34 @@ test("a tool tooltip clears the palette rather than covering its other column", 
 
   // Anchoring the tip to the BUTTON put it at x=54 with the palette's right
   // edge at x=97, i.e. on top of the second column's buttons.
-  const rect = page
-    .locator("#toolpalette .tool-btn")
-    .filter({ has: page.locator("svg") })
-    .nth(2);
-  await rect.hover();
+  // Select is the first slot, so it is always in the palette's first column. A
+  // flyout's button is not a candidate: it shows no tooltip (test/toolTooltips).
+  const select = page.locator('#toolpalette .tool-btn[data-tool="select"]');
+
+  // Control. The placement check below can only fail if there is a second
+  // column for the tip to cover, and the hovered button sits left of it.
+  const geometry = await page.evaluate(() => {
+    const p = document.getElementById("toolpalette");
+    const btn = document.querySelector<HTMLElement>('#toolpalette .tool-btn[data-tool="select"]');
+    if (!p || !btn) return null;
+    const btns = [...p.querySelectorAll<HTMLElement>(".tool-btn")];
+    return {
+      columns: new Set(btns.map((b) => Math.round(b.getBoundingClientRect().left))).size,
+      buttonRight: btn.getBoundingClientRect().right,
+      paletteRight: p.getBoundingClientRect().right,
+    };
+  });
+  expect(geometry, "#toolpalette and the select button should exist").not.toBeNull();
+  expect(
+    geometry?.columns,
+    "the palette has one column here, so there is nothing to cover",
+  ).toBeGreaterThan(1);
+  expect(
+    geometry?.buttonRight,
+    "select is in the last column, so the tip could not land on another one",
+  ).toBeLessThan(geometry?.paletteRight ?? 0);
+
+  await select.hover();
 
   const tip = page.locator(".ui-tooltip");
   await expect(tip).toBeVisible();

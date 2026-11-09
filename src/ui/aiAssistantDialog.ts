@@ -1,5 +1,5 @@
 /**
- * File ▸ AI Assistant — the two halves of the copy/paste loop with an LLM chat:
+ * AI Assistant (top bar) — the two halves of the copy/paste loop with an LLM chat:
  *
  *   Step 1  copy a self-contained prompt (machine context + format guide) into
  *           any AI chat;
