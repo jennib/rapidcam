@@ -128,6 +128,8 @@ export const ja: TranslationDictionary = {
     "copyClipboard": "ファイルをクリップボードにコピー",
     "copyShareLink": "共有リンクをコピー",
     "saveToHub": "rcamhub に保存…",
+    "import": "読み込み",
+    "export": "書き出し",
     "exportStl": "3D メッシュを書き出し (STL)…",
     "exportDxf": "DXF を書き出し",
     "exportSvg": "SVG を書き出し",
