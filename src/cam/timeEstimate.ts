@@ -25,8 +25,10 @@
  *  - Arc centres are incremental I/J (GRBL default), the only form emitted.
  *  - G94 units/min feed by default; G93 inverse-time (rotary) is honoured — an
  *    inverse-time move takes 1/F minutes regardless of length.
- *  - Dwell (G4) is not counted because the posts never emit one. Tool-change and
- *    spindle spin-up pauses depend on the operator and are not counted.
+ *  - Dwell (G4 P, in seconds — the GRBL and LinuxCNC reading) is counted, as
+ *    working time: the tufting post waits for its gun to reach speed before
+ *    every run, and on a fill that is hundreds of waits. Tool-change pauses
+ *    depend on the operator and are not counted.
  */
 
 import { wordMap } from "./gcodeWords";
@@ -118,6 +120,7 @@ function scanMoves(
   wantTangents: boolean,
   onMove: (m: ScanMove) => void,
   onStop: () => void,
+  onDwell: (seconds: number) => void = () => {},
 ): void {
   let x = 0;
   let y = 0;
@@ -142,6 +145,14 @@ function scanMoves(
     // junction speed carries across one. M (spindle/coolant/tool change), T, and
     // an S word on its own all qualify.
     if (w.has("M") || w.has("T") || w.has("S")) onStop();
+
+    // A dwell finishes everything queued, then waits. Not modal, and not motion.
+    if (w.get("G") === 4) {
+      onStop();
+      const p = w.get("P");
+      if (p !== undefined && p > 0 && Number.isFinite(p)) onDwell(p);
+      continue;
+    }
 
     // Modal G-words: motion mode + feed mode. A line may restate G90/G17/etc. too.
     if (w.has("G")) {
@@ -245,6 +256,9 @@ export function estimateGCodeTime(gcode: string, opts: TimeEstimateOptions = {})
       }
     },
     () => {},
+    (seconds) => {
+      cutMin += seconds / 60;
+    },
   );
 
   const cutSeconds = cutMin * 60;
@@ -348,6 +362,9 @@ function estimateWithMotion(
     },
     () => {
       if (accel !== undefined) flush();
+    },
+    (seconds) => {
+      cut += seconds;
     },
   );
   if (accel !== undefined) flush();

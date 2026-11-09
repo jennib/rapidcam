@@ -81,12 +81,14 @@ describe("Welcome Screen Example Indicators & Classification", () => {
     expect(badgeTexts).toContain("Rotary CNC");
     expect(badgeTexts).toContain("Flat Laser");
     expect(badgeTexts).toContain("Rotary Laser");
+    expect(badgeTexts).toContain("Tufting");
 
     // Filter buttons in Process and Stock groups
     const processBtns = document.querySelectorAll<HTMLButtonElement>(
       'button[data-filter-type="process"]',
     );
-    expect(processBtns.length).toBe(3); // All, CNC, Laser
+    // All, CNC, Laser, Tufting — Tufting only because a tufting example ships.
+    expect(processBtns.length).toBe(4);
 
     const stockBtns = document.querySelectorAll<HTMLButtonElement>(
       'button[data-filter-type="stock"]',
@@ -96,6 +98,7 @@ describe("Welcome Screen Example Indicators & Classification", () => {
     const cncBtn = Array.from(processBtns).find((b) => b.dataset.value === "cnc")!;
     const laserBtn = Array.from(processBtns).find((b) => b.dataset.value === "laser")!;
     const allProcessBtn = Array.from(processBtns).find((b) => b.dataset.value === "all")!;
+    const tuftingBtn = Array.from(processBtns).find((b) => b.dataset.value === "tufting")!;
 
     const flatBtn = Array.from(stockBtns).find((b) => b.dataset.value === "flat")!;
     const rotaryBtn = Array.from(stockBtns).find((b) => b.dataset.value === "rotary")!;
@@ -136,13 +139,19 @@ describe("Welcome Screen Example Indicators & Classification", () => {
     flatBtn.click();
     expect(flatBtn.classList.contains("welcome-filter-btn--active")).toBe(true);
     const flatCncCards = getVisibleCards();
-    expect(flatCncCards.length).toBe(cards.length - 5); // 23 - 4 laser - 1 rotary CNC = 18
+    expect(flatCncCards.length).toBe(cards.length - 6); // less 4 laser, 1 rotary CNC, 1 tufting
     for (const c of flatCncCards) {
       expect(c.dataset.process).toBe("cnc");
       expect(c.dataset.stock).toBe("flat");
     }
 
-    // 6. Reset to All Process + All Stock -> all cards visible
+    // 6. Select Tufting (Stock: Flat) -> only the tufting example
+    tuftingBtn.click();
+    const tuftingCards = getVisibleCards();
+    expect(tuftingCards.length).toBe(1);
+    expect(tuftingCards[0].dataset.process).toBe("tufting");
+
+    // 7. Reset to All Process + All Stock -> all cards visible
     allProcessBtn.click();
     allStockBtn.click();
     expect(getVisibleCards().length).toBe(cards.length);

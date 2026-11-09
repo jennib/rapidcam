@@ -2163,6 +2163,18 @@ button.cbtn.solve {
   background: #3f6212;
   color: #fff;
 }
+.tp-badge-tuft-fill {
+  background: #be185d;
+  color: #fff;
+}
+.tp-badge-tuft-line {
+  background: #9d174d;
+  color: #fff;
+}
+.tp-badge-drag-knife {
+  background: #475569;
+  color: #fff;
+}
 
 .tp-op-info {
   flex: 1 1 auto;
@@ -3643,6 +3655,22 @@ body:has(.tp-backdrop, .welcome-backdrop, .disclaimer-backdrop) #analytics-conse
   color: var(--text-dim);
   line-height: 1.5;
 }
+/* Machine Settings' Experimental section: set apart from the machine settings above. */
+.post-settings-experimental {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border, #2a2c33);
+}
+.post-settings-section-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
 .post-settings-field {
   display: flex;
   flex-direction: column;
@@ -4390,6 +4418,12 @@ button.btn.btn-primary:hover:not(:disabled) {
   border: 1px solid rgba(168, 85, 247, 0.4);
 }
 
+.welcome-badge--tufting {
+  background: rgba(236, 72, 153, 0.18);
+  color: #f472b6;
+  border: 1px solid rgba(236, 72, 153, 0.38);
+}
+
 .welcome-example-card:hover .welcome-example-thumb {
   color: var(--accent);
 }
@@ -4655,6 +4689,12 @@ button.btn.btn-primary:hover:not(:disabled) {
   pointer-events: none;
   user-select: none;
 }
+/* Japanese has no spaces between words, so a katakana word such as コード would break inside
+   itself. Scoped to Japanese: keep-all on Chinese would leave long lines with nowhere to break. */
+.start-hint:lang(ja) {
+  word-break: keep-all;
+}
+
 .start-hint[hidden] {
   display: none;
 }

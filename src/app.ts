@@ -61,7 +61,7 @@ import {
 } from "./model/dimensions";
 import { builtinContext, CADDocument, docGeo, ORIGIN_ENTITY_ID } from "./model/document";
 import type { Bounds, Entity, EntityId } from "./model/entities";
-import { varMap } from "./model/variables";
+import { makeVariable, varMap } from "./model/variables";
 import { type AppCommandContext, type ChordHit, chordForEvent } from "./shell/appCommands";
 import { Clipboard } from "./shell/clipboard";
 import {
@@ -103,6 +103,7 @@ import { CompareList } from "./ui/compareList";
 import { ConstraintBar } from "./ui/constraintBar";
 import { ContextMenu, type ContextMenuEntry } from "./ui/contextMenu";
 import { DesignTreePanel, describeEntity } from "./ui/designTree";
+import type { NewDimVariable } from "./ui/dimAssignment";
 import { DimEditor } from "./ui/dimEditor";
 import { showError } from "./ui/errorNotice";
 import { localizedOpenFileText } from "./ui/fileText";
@@ -551,7 +552,7 @@ export class App {
         return this.solver.result;
       },
       () => runCommand(command("toggle-construction"), this.commandContext()),
-      (dim, v, expr) => this.commitDimValue(dim, v, expr),
+      (dim, v, expr, newVariable) => this.commitDimValue(dim, v, expr, newVariable),
       this.generatorPreviewSink,
     );
     this.statusBar = new StatusBar(
@@ -883,6 +884,13 @@ export class App {
   private updateBoardNote(): void {
     const el = this.boardNote;
     if (!el) return;
+    // The 3-D view shows material taken away; a tufting gun takes none, so the
+    // blank slab is all it can honestly draw — say where the stitches are.
+    if (this.doc.isTufting) {
+      el.textContent = t("preview3d.tuftingNote");
+      el.style.display = "";
+      return;
+    }
     const inlay = this.doc.operations.find((op) => op.type === "inlay");
     if (!inlay) {
       el.style.display = "none";
@@ -986,7 +994,7 @@ export class App {
     }
     if (this.simState === "building") return; // a build is already in flight
     const { ops, doc } = this.previewInput();
-    if (doc.isRotary) {
+    if (doc.isRotary || doc.isTufting) {
       toast(t("preview3d.animMillOnly"));
       return;
     }
@@ -1866,7 +1874,7 @@ export class App {
       screenPos: this.view.worldToScreen(layout.textPos),
       displayUnit: this.doc.displayUnit,
       vars: varMap(this.doc.variables, builtinContext(this.doc)),
-      onCommit: (v, expr) => this.commitDimValue(dim, v, expr),
+      onCommit: (v, expr, newVariable) => this.commitDimValue(dim, v, expr, newVariable),
       onError: (msg) => this.statusBar.flash(msg),
       commitFailureReason: () => this.dimCommitFailure,
     });
@@ -1875,7 +1883,12 @@ export class App {
   /** Why the last commitDimValue refused, for the editor to report. */
   private dimCommitFailure: string | null = null;
 
-  private commitDimValue(dimArg: Dimension, v: number, expr?: string): boolean {
+  private commitDimValue(
+    dimArg: Dimension,
+    v: number,
+    expr?: string,
+    newVariable?: NewDimVariable,
+  ): boolean {
     this.dimCommitFailure = null;
     // Re-resolve by id to the live instance: a prior rejected commit calls
     // doc.restore(), which rebuilds every Dimension as a new object. The editor
@@ -1897,6 +1910,17 @@ export class App {
     const hadValue = dim.value;
     const hadExpr = dim.expr;
     const wasDriving = dim.driving;
+
+    // Inside the snapshot, so the variable undoes and rolls back with the
+    // dimension. Pushed directly: addVariable would emit a change now and rebuild
+    // the panels around a variable no dimension uses yet. The new `expr` makes the
+    // emitChange at the bottom fire.
+    if (newVariable) {
+      this.doc.variables.push({
+        ...makeVariable(newVariable.name, newVariable.expr, this.doc.displayUnit),
+        value: v,
+      });
+    }
 
     dim.value = v;
     dim.expr = expr;

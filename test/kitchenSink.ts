@@ -292,6 +292,46 @@ export function kitchenSinkDoc(): CADDocument {
       tipDiameter: 1,
       ...base,
     },
+    {
+      // tuft-fill: tuftRowSpacing, tuftFillAngle, and the two default-on
+      // switches in the only form they are ever written — false. A mill
+      // document holds it as a skipped op, which is fine for a schema fixture.
+      id: "op-tuft-fill",
+      name: "Tuft fill",
+      type: "tuft-fill",
+      entityIds: [outer.id],
+      side: "outside",
+      toolType: "end-mill",
+      ...base,
+      tuftRowSpacing: 3.5,
+      tuftFillAngle: 0,
+      tuftOutline: false,
+      tuftPause: false,
+    },
+    {
+      // drag-knife: the three knife fields, so the enum and each field meet the schema.
+      id: "op-drag-knife",
+      name: "Drag knife",
+      type: "drag-knife",
+      entityIds: [outer.id],
+      side: "outside",
+      toolType: "end-mill",
+      ...base,
+      depth: -0.2,
+      dragKnifeOffset: 0.5,
+      dragKnifeAngle: 15,
+      dragKnifeSwivelDepth: -0.05,
+    },
+    {
+      // tuft-line: the other tufting type, so the op-type enum meets it.
+      id: "op-tuft-line",
+      name: "Tuft line",
+      type: "tuft-line",
+      entityIds: [outer.id],
+      side: "outside",
+      toolType: "end-mill",
+      ...base,
+    },
   ];
   doc.operations.push(...ops);
   // Cylindrical/rotary wrap setup — exercises the serialized `rotary` block.

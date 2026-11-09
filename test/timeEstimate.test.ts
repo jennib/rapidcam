@@ -21,6 +21,17 @@ describe("estimateGCodeTime", () => {
     expect(e.seconds).toBeCloseTo(6, 5);
   });
 
+  test("a dwell (G4 P, seconds) is working time, with or without the machine's motion", () => {
+    // The tufting post waits for its gun before every run; hundreds of them on
+    // a fill were missing from the estimate before this was counted.
+    const program = "G1 X100 Y0 F1000\nG4 P2.5\nG1 X0 Y0";
+    const flat = estimateGCodeTime(program);
+    expect(flat.cutSeconds).toBeCloseTo(6 + 2.5 + 6, 5);
+    expect(flat.seconds).toBeCloseTo(flat.cutSeconds + flat.rapidSeconds, 9);
+    const planned = estimateGCodeTime(program, { motion: { accel: 500 } });
+    expect(planned.cutSeconds - estimateGCodeTime("G1 X100 Y0 F1000\nG1 X0 Y0", { motion: { accel: 500 } }).cutSeconds).toBeCloseTo(2.5, 5);
+  });
+
   test("a rapid uses the rapid rate, not the feed", () => {
     const e = estimateGCodeTime("G0 X60 Y0"); // 60 mm at 3000 mm/min = 0.02 min
     expect(e.rapidSeconds).toBeCloseTo(1.2, 5);

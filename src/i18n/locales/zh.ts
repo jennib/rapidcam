@@ -220,6 +220,8 @@ export const zh: TranslationDictionary = {
     "addToolpath": "+ 添加刀路",
     "suggestToolpaths": "建议刀路",
     "suggestToolpathsTip": "为尚无刀路的图形提出操作建议。确认前不会添加任何内容。",
+    "imageToTufting": "图片转簇绒…",
+    "imageToTuftingTip": "把一张图片变成簇绒任务：每种颜色一种纱线，各有自己的图层和簇绒填充。",
     "suggestNothing": "此图中每个图形都已有刀路，或没有可切割的闭合图形。",
     "suggestTitle": "建议的刀路",
     "suggestIntro": "针对尚未被任何刀路切割的图形提出。取消勾选不需要的项目。",
@@ -353,6 +355,10 @@ export const zh: TranslationDictionary = {
     "centerBothTip": "在所选图形中居中（双向）"
   },
   "projectSettings": {
+    "frame": "绷框",
+    "yarnChange": "换线",
+    "originBottom": "下",
+    "originTopEdge": "上",
     "title": "项目设置",
     "sheet": "工作区",
     "cylinder": "圆柱体",
@@ -587,6 +593,10 @@ export const zh: TranslationDictionary = {
     "clampHeightTip": "毛坯顶面之上的夹具默认高度 ({unit}) — 快速空移必须避让该高度。"
   },
   "machineSettings": {
+    "experimentalHeading": "实验性",
+    "drawingCheck": "对照图纸检查切削",
+    "drawingCheckTip": "每次导出后模拟切削，报告程序会切掉而图纸要求保留的材料，或图纸要求去除却未切掉的材料。",
+    "drawingCheckNote": "实验性功能。假设机器完美：无变形、间隙或跳动。检查口袋、轮廓和钻孔，并核对连接片数量；激光、V 形刀、球头刀和浮雕作业不做检查。",
     "title": "机床设置",
     "machineType": "机床类型",
     "postProcessor": "后处理器",
@@ -645,6 +655,7 @@ export const zh: TranslationDictionary = {
     "sendEmail": "通过邮件发送"
   },
   "machineKinds": {
+    "tufting": "簇绒枪（地毯）",
     "mill": "CNC 雕刻机 / 铣床",
     "millRotary": "CNC 铣床 — 旋转 / 第四轴",
     "laser": "激光机",
@@ -713,6 +724,8 @@ export const zh: TranslationDictionary = {
     "safeZ": "安全高度 Z ({unit})"
   },
   "welcome": {
+    "badgeTufting": "簇绒",
+    "filterTufting": "簇绒",
     "welcomeBack": "欢迎回来",
     "welcomeTitle": "欢迎使用 RapidCAM",
     "welcomeDesc": "RapidCAM 把图纸转换为 CNC 或激光机的 G 代码。按实际尺寸绘制零件，为轮廓、型腔、V 型雕刻、3D 浮雕和雕刻添加刀路，然后生成程序。“参数化”意味着改动一个数字，整张图纸都会随之调整。",
@@ -763,6 +776,9 @@ export const zh: TranslationDictionary = {
     "aiDocsHint": "AI 代理：文档位于 rcamhub.com/llms.txt"
   },
   "newProject": {
+    "frame": "绷框（底布）",
+    "originYBottom": "下",
+    "originYTop": "上",
     "title": "新建项目",
     "discardWarning": "警告 · 创建新项目将放弃当前的绘图。如需保留，请先保存。",
     "projectName": "项目名称",
@@ -864,6 +880,35 @@ export const zh: TranslationDictionary = {
     "experimentalAgree": "我已知晓，继续"
   },
   "exportPreview": {
+    "summaryTufting": {
+      "other": "{count} 条刀路 · 绷框 {stock} · 缝制 {cut}，移动 {rapid}"
+    },
+    "tuftMirroredNote": "按机床实际运行的方式显示：已镜像，因为地毯是从背面簇绒的。",
+    "drawingCheckNotAProblem": "不是问题",
+    "drawingCheckWhatIfButton": "如果材料更厚或更薄？",
+    "drawingCheckWhatIfNote": "只检查副本，您的图纸不会改变。",
+    "drawingCheckWhatIfHead": "如果材料厚 {thickness} mm：",
+    "drawingCheckWhatIfClean": "检查没有发现新问题。",
+    "drawingCheckAttached": "{op}：在 {stock} mm 材料底面以上 {short} mm 处停止，因此工件仍然连接着",
+    "drawingCheckNotForJob": "图纸检查暂不支持激光和旋转作业。",
+    "drawingCheckTooLarge": "未进行图纸检查：该程序过大，无法在浏览器中检查。",
+    "drawingCheckCap": "对照图纸检查（实验性）",
+    "drawingCheckSummary": "已检查 {judged} / {total} 个操作。",
+    "drawingCheckClean": "图纸要保留的部分没有被切削，图纸要去除的部分也没有遗留。",
+    "drawingCheckOutside": "{op}：切削了图纸要保留的材料（{cells} 个单元）",
+    "drawingCheckMissing": "{op}：图纸要去除的材料未被切削（{cells} 个单元）",
+    "drawingCheckTabs": "{op}：{found} / {expected} 个连接片仍在",
+    "drawingCheckDepth": "{op}：深度为 {program} mm，图纸为 {design} mm",
+    "drawingCheckTool": "{op}：程序使用 {program} mm 刀具切削，操作设定为 {design} mm",
+    "drawingCheckAbsent": "{op}：程序中没有此操作",
+    "drawingCheckOvershoot": "{op}：在尖角处超出轮廓切削了 {cells} 个单元（仅供参考）",
+    "drawingCheckSkipped": "未检查：{op}（{why}）",
+    "drawingCheckNotRun": "未进行图纸检查：{reason}",
+    "drawingCheckReasonLaser": "激光作业，未检查",
+    "drawingCheckReasonCutter": "{tool} 刀具，未检查",
+    "drawingCheckReasonRegion": "填充区域口袋，未检查",
+    "drawingCheckReasonOpType": "{type} 操作，未检查",
+    "drawingCheckReasonOther": "未检查：{reason}",
     "title": "导出预览",
     "experimentalNotice": "<strong>实验性后处理器：</strong>此导出生成二进制控制器字节码。在切削前，请务必在机器物理面板上关闭激光进行空走定位核对。",
     "cutLegend": "━ 切削",
@@ -1284,6 +1329,10 @@ export const zh: TranslationDictionary = {
     "scale": "先选择对象，然后拖拽进行缩放"
   },
   "examples": {
+    "tufted-door-mat": {
+      "name": "簇绒门垫",
+      "description": "一块用簇绒枪制作的 HELLO 门垫：黄色字母、留出字母位置的蓝色背景，以及一圈灰色边框。程序是镜像的，因为地毯是从背面簇绒的。"
+    },
     "block-hole-pattern": {
       "name": "块打孔阵列",
       "description": "一个块定义放置四次 — 只需编辑一次，全部四处同步更新。"
@@ -1378,6 +1427,18 @@ export const zh: TranslationDictionary = {
     }
   },
   "opType": {
+    "tuft-fill": {
+      "label": "簇绒填充（实心区域）",
+      "blurb": "先簇绒每个封闭形状的轮廓，再用一行行纱线将其填满。孔洞 — 例如 O 的中间 — 保持留空。"
+    },
+    "tuft-line": {
+      "label": "簇绒线（沿线）",
+      "blurb": "沿每条线簇绒一行纱线 — 轮廓、笔画或边框。"
+    },
+    "drag-knife": {
+      "label": "拖刀（乙烯基、卡纸、皮革）",
+      "blurb": "用夹在主轴上的旋转拖刀切割薄片材料，主轴保持停转。刀架会偏移，使拖在后面的刀尖沿着你的线条走；在尖角处刀片会旋转，使拐角保持锐利。"
+    },
     "profile-outside": {
       "label": "轮廓 (外侧)",
       "laserLabel": "切割 (外侧)",
@@ -1430,6 +1491,15 @@ export const zh: TranslationDictionary = {
     }
   },
   "camTerms": {
+    "tuftStitchSpeed": "簇绒时枪的移动速度。越慢针迹越密；请按你的簇绒枪的出针速度来设置。",
+    "tuftRowSpacing": "相邻两行纱线之间的距离，即针距规格。行越密，绒头越密，用线也越多。",
+    "tuftFillDirection": "按绘制时的图纸方向，各行的走向。每行都按机床允许的方式缝制：在 Y 只能向上运动的机床上，竖直行总是自下而上。开启“原地转动”（机床设置）时，水平行最快：枪来回缝制，无需抬起。",
+    "tuftOutline": "在填充每个形状之前先簇绒其轮廓，使边缘清晰，并让各行有一条收尾的线。",
+    "tuftPause": "在此刀路之前暂停，以便更换纱线。如果此刀路与上一条使用相同纱线，请取消勾选。",
+    "dragKnifeOffset": "刀尖落后于刀架中心的距离——即刀具厂商给出的刀尖偏移。刀架会比刀尖超前这一距离，使刀尖沿着你的线条走，拐角切得锐利。",
+    "dragKnifeAngle": "至少这么尖的拐角会进行旋转：刀具抬到旋转深度，刀架绕拐角走一段圆弧，让刀片在切下一条边之前转好方向。较缓的转折和曲线不停顿直接切过。",
+    "dragKnifeDepth": "刀片切入的深度，从材料顶面向下量。乙烯基只切穿膜层而不切穿底纸；卡纸或皮革则为材料厚度。",
+    "dragKnifeSwivelDepth": "刀片在拐角旋转时保持的深度。比切削深度浅，避免旋转时在材料上划痕——但仍在材料中，因为刀片需要材料才能转向。",
     "depth": "此次切削的最终深度，从毛坯顶面直接向下测量 — 与起始深度使用同一基准，而不是相对于它。起始深度保持为 0 时，此值就是整个切削量；设置了起始深度后，刀具只切除两者之间的材料。",
     "diameter": "刀具切削刃宽度。直径较大的刀具清除材料更快，但无法伸入狭窄转角。",
     "stepdown": "每次走刀向下切削的深度。较小的下刀量对刀具负荷小，但需要更多走刀次数。",
@@ -1667,6 +1737,40 @@ export const zh: TranslationDictionary = {
     "angle": "旋转角度 (°)",
     "lineSpacing": "行间距倍数 (×)"
   },
+  "imageTuft": {
+    "title": "图片转簇绒",
+    "tooThin": "在此行距下太细，无法簇绒，大部分被舍弃：{names}。请加宽地毯或缩小行距。",
+    "note": "选择一张图片和要找出的颜色数量。每种颜色变成一种纱线：一个形状图层和一个簇绒填充。平面插画和标志效果最好；照片中的明暗会变成色带。",
+    "choose": "选择图片…",
+    "width": "地毯宽度（{unit}）",
+    "widthTip": "高度按图片的比例确定。地毯从框的左下角开始。",
+    "colours": "颜色数",
+    "coloursTip": "要在图片中找出的颜色数量。之后可以让两种颜色使用同一种纱线，或让某种颜色不簇绒。",
+    "rowSpacing": "行距（{unit}）",
+    "rowSpacingTip": "所有填充中纱线行之间的距离。比约两行更细的细节无法簇绒，因此图片按半行描摹。",
+    "smallestPatch": "最小色块（{unit}）",
+    "smallestPatchTip": "比这更窄的色块会并入周围的颜色，免得枪为一个小点停下。",
+    "yarns": "纱线",
+    "foundColour": "图片中找到的颜色",
+    "yarnColour": "纱线颜色（图层的颜色）",
+    "useOwn": "簇绒",
+    "useSkip": "不簇绒",
+    "useSame": "与 {n} 同一种纱线",
+    "seeThrough": "透明",
+    "yarnName": "纱线 {n}",
+    "keepPicture": "在形状下保留图片",
+    "keepPictureTip": "把图片以灰度放在单独的锁定图层上，便于与形状对照。",
+    "create": "创建刀路",
+    "cantRead": "无法将该文件作为图片读取。",
+    "nothing": "没有需要簇绒的内容：所有颜色都设为“不簇绒”。",
+    "pictureLayer": "图片",
+    "stats": {
+      "other": "{count} 种纱线 · {w} × {h} {unit}"
+    },
+    "created": {
+      "other": "已添加 {count} 个簇绒填充，每种纱线一个，各在自己的图层上。"
+    }
+  },
   "imageTrace": {
     "wholeFrame": "该轮廓就是图像自身的矩形 — 阈值选中了所有像素。",
     "notLoaded": "图像像素尚未加载。",
@@ -1723,6 +1827,11 @@ export const zh: TranslationDictionary = {
     "added": "已添加{type}"
   },
   "opItem": {
+    "tuftRows": "行距 {spacing}，{dir}",
+    "tuftYarnChange": "先换线",
+    "notForTufting": "不是簇绒刀路：在此机床上跳过",
+    "tuftingOnly": "簇绒刀路：需要簇绒机床，已跳过",
+    "dragKnife": "拖刀，偏移 {offset}",
     "highlighted": "此刀路的走刀路径已在图纸上前置显示 — 再次点击可放回其余刀路之中",
     "highlightTip": "点击可在图纸上前置显示此刀路的走刀路径",
     "selectForExport": "选中以合并导出",
@@ -2474,6 +2583,7 @@ export const zh: TranslationDictionary = {
     "trayDivider": "隔板厚度对 {n} 个格位来说太宽。"
   },
   "preview3d": {
+    "tuftingNote": "簇绒枪只添加纱线、不去除材料，因此这里没有切削可显示。针迹路径已绘制在图纸上。",
     "noMaterial": "这些刀路没有切除任何材料 — 请检查切削深度和所选几何。",
     "addToolpathLaser": "在 CAM 标签页中添加刀路，即可在此看到激光加工效果。",
     "addToolpathMill": "在 CAM 标签页中添加刀路，即可在此看到雕刻效果。",
@@ -2512,6 +2622,11 @@ export const zh: TranslationDictionary = {
     "dimConflicts": "此尺寸与相同点上的“{type}”约束直接冲突",
     "dimFullyConstrained": "草图已完全约束 — 请先删除一个尺寸或约束",
     "dimUnreachable": "求解器无法达到该数值 — 在几何上可能不可行",
+    "dimVarBadName": "变量名只能包含字母、数字和下划线，且不能以数字开头",
+    "dimVarExists": "“{name}”已存在 — 输入 {name} 即可使用，或在变量面板中修改",
+    "dimVarNoValue": "请在 = 后输入数值",
+    "dimVarNotPositive": "尺寸的数值必须大于零",
+    "dimVarAngle": "角度尺寸不能使用变量 — 请输入角度",
     "compareFailed": "无法与 {name} 比较 — {error}",
     "compareHint": "比较 — 绿色为新增，红色为删除，琥珀色为更改。选择一项更改即可跳转查看。",
     "cantMoveFullyConstrained": "已完全约束 — 请修改尺寸或删除约束后再移动",
@@ -2575,6 +2690,8 @@ export const zh: TranslationDictionary = {
     "generate": "生成"
   },
   "panels": {
+    "frameTitle": "绷框",
+    "frameSize": "{w} × {h} mm",
     "stockTitle": "毛坯",
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "圆柱毛坯：请在项目设置中设定",
@@ -2741,7 +2858,107 @@ export const zh: TranslationDictionary = {
     "pointOnLine": "线上点",
     "nearest": "最近点"
   },
+  "dragKnife": {
+    "title": "拖刀",
+    "note": "主轴保持停转。装刀时让刀片指向右方（+X）。",
+    "offset": "刀尖偏移（{unit}）",
+    "swivelDepth": "旋转深度（{unit}）",
+    "angle": "拐角比此值更尖时旋转（°）"
+  },
+  "tufting": {
+    "toolpathTitle": "簇绒",
+    "stitchSpeed": "缝制速度（{unit}/min）",
+    "rowSpacing": "行距（{unit}）",
+    "fillDirection": "行走向",
+    "dirVertical": "竖直",
+    "dirHorizontal": "水平",
+    "dirDiagonalRight": "斜向 ↗",
+    "dirDiagonalLeft": "斜向 ↖",
+    "outlineFirst": "先簇绒轮廓",
+    "pauseBefore": "开始前暂停换线",
+    "machineHeading": "簇绒枪",
+    "workZ": "扎针位置 Z（{unit}）",
+    "workZTip": "将枪脚压在底布上、使针穿透底布的 Z 位置。请在枪脚接触底布时将 Z 归零；朝向底布通常为负。",
+    "clearZ": "退针位置 Z（{unit}）",
+    "clearZTip": "使针离开底布的 Z 位置，用于在线与线之间移动和转动簇绒枪。",
+    "plungeFeed": "扎针速度（mm/min）",
+    "plungeFeedTip": "Z 将针推入底布的速度。",
+    "turn": "枪的转动（A 轴）",
+    "turnTip": "A 轴如何转动簇绒枪，使其朝向前进方向。",
+    "aZero": "A0 指向",
+    "aZeroRight": "右（+X）",
+    "aZeroLeft": "左（-X）",
+    "aZeroTip": "这台机器在 A0 时枪前进的方向。如果 A 轴限位开关在左侧，请选“左”，这样回零后就在 A0，无需手动移动 A 轴。枪的角度仍是 A 轴显示的数值。",
+    "turnStops": "转到固定角度",
+    "turnFree": "自由转动，缝制时",
+    "stops": "枪的角度（度）",
+    "stopsTip": "枪可以设定的 A 位置，用逗号分隔。每条线都以最接近的角度缝制；在角度之间原地转动，或退针后转动（见“原地转动”）。",
+    "aMin": "枪的最小角度（度）",
+    "aMax": "枪的最大角度（度）",
+    "liftAngle": "拐角超过此角度时停下转动（度）",
+    "liftAngleTip": "在曲线和平缓转弯处，枪边缝边转。遇到更急的拐角时，枪会停下转动：勾选“原地转动”时原地转，否则针先退出，枪转动后再扎入。",
+    "pivotInCloth": "针不退出，原地转动",
+    "pivotInClothTip": "当一段针迹的终点正是下一段的起点时，枪在原地转动（最多半圈），针留在底布中，而不是先退针再转。填充的水平行也会沿边缘相连，形状的大部分无需抬起即可填完。如果你的枪必须退出底布才能转动，请取消勾选。",
+    "angleNoteLeft": "A0 表示枪向左（-X）前进，A90 向上，A180 向右，从枪所在的一侧看。请在左侧为 A 轴归零。A 轴的转向必须与选“右”时相反：如果 A90 没有朝上，请反转 A 轴方向（grblHAL 中为 $3）及其回零方向（$23）。",
+    "angleNote": "A0 表示枪向右（+X）前进，A90 向上，A180 向左，从枪所在的一侧看。请按此方式为 A 轴归零；如果转向相反，请在控制器上反转 A 轴方向（grblHAL 中为 $3）。",
+    "yUpOnly": "缝制时 Y 只向上移动",
+    "yUpOnlyTip": "每条线都自下而上缝制；枪在针退出后再移回下方。",
+    "mirror": "左右镜像（从背面簇绒）",
+    "mirrorTip": "地毯是从背面簇绒的，因此程序会做镜像，使正面看起来与你绘制的一致。如果你的图案已经镜像，请取消勾选。",
+    "gunOn": "开枪（G 代码）",
+    "gunOff": "关枪（G 代码）",
+    "gunOnTip": "开关簇绒枪的命令：例如接在主轴输出上时用 M3 S1000 和 M5。如果手动开关，请留空。",
+    "gunByHand": "留空 = 手动",
+    "gunDelay": "开枪后等待（秒）",
+    "gunDelayTip": "簇绒枪在移动前达到转速所需的秒数。",
+    "stopGunToTurn": "转动时停枪",
+    "stopGunToTurnTip": "每次原地转动时停枪，转完再启动，这样枪不会在转动时一直在同一点上缝。每次转动还会加上关枪后和开枪后的等待时间。需要同时填写开枪和关枪指令。",
+    "turnFeed": "枪的转动速度（度/分钟）",
+    "turnFeedTip": "枪单独转动时的速度：原地转动时，以及退针状态下开始一段针迹时。0 表示按控制器的 A 轴快速移动速度转动。控制器自身对 A 轴的限制仍然有效。",
+    "gunOffDelay": "关枪后等待（秒）",
+    "gunOffDelayTip": "“关枪”指令之后、针抬起之前暂停的秒数，适用于关闭后还会继续运转片刻的枪——例如会自行停在针和剪刀都离开底布位置的枪。如果枪已经停下而工具仍在底布中，暂停无法改变这一点。仅在“关枪”填有指令时使用；0 表示立即抬起。",
+    "yarnChange": "换线方式",
+    "yarnChangePause": "暂停（M0）",
+    "yarnChangeM6": "换刀（T… M6）",
+    "yarnChangeTip": "程序如何请求下一种纱线。暂停：在除第一条以外的每条刀路之前用 M0 停下，换好线后按循环启动。换刀：写出 T1 M6、T2 M6…，按顺序给纱线编号（包括第一种），适用于自带换刀程序的控制器。取消勾选“开始前暂停换线”的刀路沿用上一种纱线。"
+  },
   "lintFindings": {
+    "tuft-rapid-in-cloth": {
+      "other": "{count} 次快速移动时针仍在底布中（首次出现在第 {line} 行）。簇绒枪会以全速拖过底布 — 必须先将针退出。"
+    },
+    "tuft-y-down": {
+      "other": "{count} 个针迹在针扎入时向下移动（首次出现在第 {line} 行），但本机床在缝制时 Y 只能向上。"
+    },
+    "tuft-turn-in-cloth-free": {
+      "other": "{count} 次移动在针仍在底布中时转动簇绒枪（首次出现在第 {line} 行）。此枪在转动超过 {lift} 度时会先抬起。"
+    },
+    "tuft-turn-in-cloth-stops": {
+      "other": "{count} 次移动在针仍在底布中时转动簇绒枪（首次出现在第 {line} 行）。此枪只能在针退出后转动。"
+    },
+    "tuft-turn-in-cloth-stops-pivot": {
+      "other": "{count} 次移动在针仍在底布中时转动簇绒枪（首次出现在第 {line} 行）。此枪只能在静止时转动。"
+    },
+    "tuft-turn-in-cloth-free-pivot": {
+      "other": "{count} 次移动在针仍在底布中时转动簇绒枪（首次出现在第 {line} 行）。此枪在转动超过 {lift} 度时会先停下。"
+    },
+    "tuft-arc-unreadable": {
+      "other": "{count} 个圆弧移动无法按所写方式由控制器执行（首次出现在第 {line} 行）。圆弧必须终止在自己的圆上，位于 XY 平面（G17），且 I、J 从起点量起。"
+    },
+    "tuft-angle-unreachable": {
+      "other": "{count} 次移动将簇绒枪转到它无法到达的角度（首次出现在第 {line} 行：A{a}）。请在“机床设置”中检查枪的角度。"
+    },
+    "tuft-gun-misaligned": {
+      "other": "{count} 个针迹的走向与枪的朝向不一致（首次出现在第 {line} 行）。簇绒枪必须朝向其前进方向。"
+    },
+    "tuft-outside-frame": {
+      "other": "{count} 个针迹落在绷框之外（{xMin}…{xMax} × {yMin}…{yMax} mm；首次出现在第 {line} 行）。请将图案移入绷框内，或在“项目设置”中加大绷框。"
+    },
+    "non-tufting-toolpath": {
+      "other": "{count} 条刀路（{names}）是为铣床或激光机创建的，无法在簇绒枪上运行 — 已跳过。请删除它们，或改为添加“簇绒线”或“簇绒填充”。"
+    },
+    "tufting-toolpath-on-other-machine": {
+      "other": "{count} 条簇绒刀路（{names}）无法在此机床上运行 — 已跳过。请在“机床设置”中将机床类型设为簇绒以输出它们。"
+    },
     "_toolpathNoun": { "other": "刀路" },
     "_toolpathWillCut": { "other": "将切削" },
     "_inToolpath": "，位于刀路“{name}”",

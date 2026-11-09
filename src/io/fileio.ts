@@ -474,8 +474,11 @@ export async function openFile(words: OpenFileText = OPEN_FILE_TEXT_EN): Promise
   handle?: FileSystemFileHandle;
 } | null> {
   if ("showOpenFilePicker" in window) {
+    let handle: FileSystemFileHandle;
+    let name: string;
+    let text: string;
     try {
-      const [handle] = await (window as any).showOpenFilePicker({
+      [handle] = await (window as any).showOpenFilePicker({
         types: [
           {
             description: words.pickerDescription,
@@ -486,14 +489,23 @@ export async function openFile(words: OpenFileText = OPEN_FILE_TEXT_EN): Promise
         ],
       });
       const fileObj = await handle.getFile();
-      const text = await fileObj.text();
-      const file = parseRcam(text);
-      const name = fileObj.name.replace(/\.rcam$/i, "");
-      pushRecent({ name, savedAt: Date.now(), data: file });
-      return { name, file, handle };
-    } catch (_e) {
+      name = fileObj.name.replace(/\.rcam$/i, "");
+      text = await fileObj.text();
+    } catch (e) {
+      // Dismissing the picker is a choice, not a failure: say nothing. Anything
+      // else means the file could not be read, and the fallback below says so too.
+      if ((e as Error).name !== "AbortError") showError(words.unreadable);
       return null;
     }
+    let file: RcamFile;
+    try {
+      file = parseRcam(text);
+    } catch {
+      showError(words.notRcam);
+      return null;
+    }
+    pushRecent({ name, savedAt: Date.now(), data: file });
+    return { name, file, handle };
   }
 
   return new Promise((resolve) => {

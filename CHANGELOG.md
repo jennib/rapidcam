@@ -11,6 +11,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Create a variable from a dimension.** Type `name=value` into a length dimension, on the canvas or in the properties panel: `length=100` creates the variable `length` and binds the dimension to it, and one undo removes both. A plain number is in the document's unit. A name already in use is refused, so other dimensions never change by surprise. Angle dimensions cannot hold a variable.
+- **RapidCAM is now available in Japanese (日本語).** The whole interface is translated and the language menu offers 日本語. A system or browser set to Japanese (`ja`, `ja-JP`) starts the app in Japanese. The Microsoft Store package includes Japanese.
+
+### Security
+
+- **The desktop app now blocks a set of compromised security certificates.** Some eMudhra intermediate certificates were compromised, and someone holding one could impersonate a website to the app on a network they can intercept. The desktop app moves to Electron 44.9.3, and the macOS 12 build to Electron 43.8.7, which refuse them. The website is not affected: browsers ship their own block.
+
 ## [2.7.1] — 2026-10-18
 
 ### Added

@@ -233,6 +233,8 @@ export const es: TranslationDictionary = {
     "addToolpath": "+ Añadir trayectoria",
     "suggestToolpaths": "Sugerir trayectorias",
     "suggestToolpathsTip": "Propone operaciones para las formas que aún no tienen ninguna. No se añade nada hasta que confirmes.",
+    "imageToTufting": "Imagen a tufting…",
+    "imageToTuftingTip": "Convierte una imagen en un trabajo de tufting: un hilo por color, cada uno con su capa y su relleno de tufting.",
     "suggestNothing": "Todas las formas ya tienen una trayectoria, o no hay ninguna forma cerrada que cortar.",
     "suggestTitle": "Trayectorias sugeridas",
     "suggestIntro": "Propuestas para las formas que ninguna trayectoria corta todavía. Desmarca las que no quieras.",
@@ -367,6 +369,10 @@ export const es: TranslationDictionary = {
     "centerBothTip": "Centrar en la forma seleccionada (ambos ejes)"
   },
   "projectSettings": {
+    "frame": "Bastidor",
+    "yarnChange": "Cambio de hilo",
+    "originBottom": "Abajo",
+    "originTopEdge": "Arriba",
     "title": "Ajustes del proyecto",
     "sheet": "Plancha",
     "cylinder": "Cilindro",
@@ -608,6 +614,10 @@ export const es: TranslationDictionary = {
     "clampHeightTip": "Altura por defecto de la brida sobre la superficie del material ({unit}) — los movimientos rápidos deben pasar por encima. En blanco = desconocido. Se puede anular en el panel de propiedades."
   },
   "machineSettings": {
+    "experimentalHeading": "Experimental",
+    "drawingCheck": "Comprobar los cortes con el dibujo",
+    "drawingCheckTip": "Tras cada exportación, simula el corte e informa del material que el dibujo conserva y el programa cortaría, o del material que el dibujo elimina y queda sin cortar.",
+    "drawingCheckNote": "Experimental. Supone una máquina perfecta, sin flexión, holgura ni descentrado. Verifica bolsillos, perfiles y taladros; se comprueba el número de pestañas, y los trabajos láser, de broca en V, de punta esférica y de relieve no se verifican.",
     "title": "Ajustes de máquina",
     "machineType": "Tipo de máquina",
     "postProcessor": "Postprocesador",
@@ -666,6 +676,7 @@ export const es: TranslationDictionary = {
     "sendEmail": "Enviar por correo electrónico"
   },
   "machineKinds": {
+    "tufting": "Pistola de tufting (alfombra)",
     "mill": "Fresadora CNC / Router",
     "millRotary": "Fresadora CNC — Rotativo / 4.º eje",
     "laser": "Láser",
@@ -734,6 +745,8 @@ export const es: TranslationDictionary = {
     "safeZ": "Z de seguridad ({unit})"
   },
   "welcome": {
+    "badgeTufting": "Tufting",
+    "filterTufting": "Tufting",
     "welcomeBack": "Bienvenido de nuevo",
     "welcomeTitle": "Bienvenido a RapidCAM",
     "welcomeDesc": "RapidCAM convierte un dibujo en código G para tu CNC o láser. Dibuja la pieza con medidas exactas, añade trayectorias para perfiles, vaciados, grabado en V, relieve 3D y grabado, y luego genera el programa. Paramétrico significa que, al cambiar un número, todo el dibujo se ajusta.",
@@ -785,6 +798,9 @@ export const es: TranslationDictionary = {
     "aiDocsHint": "Agentes de IA: documentación en rcamhub.com/llms.txt"
   },
   "newProject": {
+    "frame": "Bastidor (tela)",
+    "originYBottom": "Abajo",
+    "originYTop": "Arriba",
     "title": "Nuevo proyecto",
     "discardWarning": "Advertencia · Crear un nuevo proyecto descartará el dibujo actual. Guarda primero si deseas conservarlo.",
     "projectName": "Nombre del proyecto",
@@ -888,6 +904,36 @@ export const es: TranslationDictionary = {
     "experimentalAgree": "Entendido, continuar"
   },
   "exportPreview": {
+    "summaryTufting": {
+      "one": "{count} trayectoria · bastidor {stock} · cosido {cut}, desplazamiento {rapid}",
+      "other": "{count} trayectorias · bastidor {stock} · cosido {cut}, desplazamiento {rapid}"
+    },
+    "tuftMirroredNote": "Se muestra como lo ejecutará la máquina: reflejado, porque la alfombra se tuftea por el revés.",
+    "drawingCheckNotAProblem": "No es un problema",
+    "drawingCheckWhatIfButton": "¿Y si el material fuera más grueso o más fino?",
+    "drawingCheckWhatIfNote": "Solo se verifican copias. Su dibujo no cambia.",
+    "drawingCheckWhatIfHead": "Si el material tuviera {thickness} mm:",
+    "drawingCheckWhatIfClean": "La comprobación no encuentra nada nuevo.",
+    "drawingCheckAttached": "{op}: se para a {short} mm por encima del fondo del material de {stock} mm, así que la pieza sigue sujeta",
+    "drawingCheckNotForJob": "La comprobación con el dibujo todavía no cubre los trabajos láser ni rotativos.",
+    "drawingCheckTooLarge": "La comprobación no se realizó: este programa es demasiado grande para verificarlo en el navegador.",
+    "drawingCheckCap": "Comprobación con el dibujo (experimental)",
+    "drawingCheckSummary": "Verificadas {judged} de {total} operaciones.",
+    "drawingCheckClean": "No se corta nada que el dibujo conserve, ni queda sin cortar nada que elimine.",
+    "drawingCheckOutside": "{op}: corta material que el dibujo conserva ({cells} celdas)",
+    "drawingCheckMissing": "{op}: deja sin cortar material que el dibujo elimina ({cells} celdas)",
+    "drawingCheckTabs": "{op}: {found} de {expected} pestañas en pie",
+    "drawingCheckDepth": "{op}: profundidad de {program} mm, el dibujo dice {design} mm",
+    "drawingCheckTool": "{op}: el programa corta con una fresa de {program} mm, la operación dice {design} mm",
+    "drawingCheckAbsent": "{op}: no está en el programa",
+    "drawingCheckOvershoot": "{op}: corta {cells} celdas más allá del contorno en las esquinas vivas (información)",
+    "drawingCheckSkipped": "No verificada: {op} ({why})",
+    "drawingCheckNotRun": "Comprobación no realizada: {reason}",
+    "drawingCheckReasonLaser": "trabajo láser, no verificado",
+    "drawingCheckReasonCutter": "fresa {tool}, no verificada",
+    "drawingCheckReasonRegion": "bolsillo por relleno, no verificado",
+    "drawingCheckReasonOpType": "operación {type}, no verificada",
+    "drawingCheckReasonOther": "no verificada: {reason}",
     "title": "Vista previa de exportación",
     "experimentalNotice": "<strong>Postprocesador experimental:</strong> Esta exportación genera código binario. Realiza siempre una pasada de encuadre en el panel físico con el láser apagado antes de cortar.",
     "cutLegend": "━ corte",
@@ -1314,6 +1360,10 @@ export const es: TranslationDictionary = {
     "scale": "Selecciona los objetos primero y luego arrastra para escalarlos"
   },
   "examples": {
+    "tufted-door-mat": {
+      "name": "Felpudo de tufting",
+      "description": "Un felpudo HELLO para una pistola de tufting: letras amarillas, un fondo azul con las letras en hueco y una fila gris de borde. El programa sale reflejado, porque una alfombra se tuftea por el revés."
+    },
     "block-hole-pattern": {
       "name": "Patrón de orificios en bloque",
       "description": "Una definición de bloque colocada cuatro veces: edítala una vez y se actualizarán las cuatro."
@@ -1408,6 +1458,18 @@ export const es: TranslationDictionary = {
     }
   },
   "opType": {
+    "tuft-fill": {
+      "label": "Relleno de tufting (área sólida)",
+      "blurb": "Rellena cada forma cerrada con filas de hilo, después de tuftear su contorno. Los huecos —el centro de una O— quedan vacíos."
+    },
+    "tuft-line": {
+      "label": "Línea de tufting (seguir una línea)",
+      "blurb": "Tuftea una fila de hilo a lo largo de cada línea: un contorno, un trazo, un borde."
+    },
+    "drag-knife": {
+      "label": "Cuchilla de arrastre (vinilo, cartulina, cuero)",
+      "blurb": "Corta lámina fina con una cuchilla de arrastre giratoria sujeta en el husillo, que permanece apagado. El portacuchillas se desplaza para que la punta de la hoja, que va detrás, siga tus líneas, y gira en las esquinas agudas para que salgan nítidas."
+    },
     "profile-outside": {
       "label": "Perfil (exterior)",
       "laserLabel": "Corte (exterior)",
@@ -1460,6 +1522,15 @@ export const es: TranslationDictionary = {
     }
   },
   "camTerms": {
+    "tuftStitchSpeed": "Lo rápido que avanza la pistola mientras tuftea. Más lento junta más las puntadas; ajústalo a la velocidad de puntada de tu pistola.",
+    "tuftRowSpacing": "La distancia entre filas de hilo vecinas: el calibre. Filas más juntas dan un pelo más denso y gastan más hilo.",
+    "tuftFillDirection": "Hacia dónde van las filas, en el diseño tal como está dibujado. Cada fila se cose como tu máquina permite: en una máquina cuyo Y solo sube, las filas verticales siempre van de abajo arriba. Con Girar en el sitio activado (Ajustes de máquina), las filas horizontales son las más rápidas: la pistola va y viene sin levantarse.",
+    "tuftOutline": "Tuftea el contorno de cada forma antes de rellenarla, para que el borde quede nítido y las filas tengan una línea donde terminar.",
+    "tuftPause": "Para antes de esta trayectoria para que cambies el hilo. Desmárcalo cuando esta trayectoria use el mismo hilo que la anterior.",
+    "dragKnifeOffset": "La distancia a la que la punta de la hoja va por detrás del centro del portacuchillas: el desfase que indica el fabricante de tu cuchilla. El portacuchillas se adelanta esa distancia a la punta, para que la punta siga tu línea y las esquinas salgan nítidas.",
+    "dragKnifeAngle": "Las esquinas al menos así de agudas reciben un giro: la cuchilla sube a la profundidad de giro y el portacuchillas rodea la esquina para que la hoja se oriente antes de cortar el lado siguiente. Las curvas y los cambios suaves se cortan sin detenerse.",
+    "dragKnifeDepth": "Hasta qué profundidad corta la hoja, medida desde la superficie del material. En vinilo, solo atravesar la película y no el soporte; en cartulina o cuero, el grosor del material.",
+    "dragKnifeSwivelDepth": "A qué profundidad se mantiene la hoja mientras gira en una esquina. Menos que el corte, para que el giro no marque el material, pero todavía dentro, porque la hoja necesita el material para girar.",
     "depth": "Hasta dónde llega este corte, medido hacia abajo desde la superficie del material: el mismo origen que usa la profundidad inicial, no relativo a ella. Con la profundidad inicial en 0 es el corte completo; si fijas una profundidad inicial, la herramienta solo retira el material entre las dos.",
     "diameter": "Diámetro de corte de la herramienta. Herramientas mayores desalojan material más rápido pero no acceden a radios pequeños.",
     "stepdown": "Profundidad máxima que la herramienta corta en cada pasada en Z. Pasadas menores cuidan la fresa pero aumentan el tiempo.",
@@ -1700,6 +1771,42 @@ export const es: TranslationDictionary = {
     "angle": "Ángulo (°)",
     "lineSpacing": "Interlineado (×)"
   },
+  "imageTuft": {
+    "title": "Imagen a tufting",
+    "tooThin": "Demasiado fino para tuftear con esta separación de filas, casi todo se pierde: {names}. Haz la alfombra más ancha o las filas más juntas.",
+    "note": "Elige una imagen y cuántos colores buscar. Cada color se convierte en un hilo: una capa de formas y un relleno de tufting. Funciona mejor con dibujos planos y logotipos; las sombras de una foto se convierten en franjas.",
+    "choose": "Elegir imagen…",
+    "width": "Ancho de la alfombra ({unit})",
+    "widthTip": "El alto sigue la forma de la imagen. La alfombra empieza en la esquina inferior izquierda del marco.",
+    "colours": "Colores",
+    "coloursTip": "Cuántos colores buscar en la imagen. Después puedes dar el mismo hilo a dos colores, o dejar uno sin tuftear.",
+    "rowSpacing": "Separación de filas ({unit})",
+    "rowSpacingTip": "Distancia entre filas de hilo, para todos los rellenos. Un detalle más fino que unas dos filas no se puede tuftear, así que la imagen se traza a media fila.",
+    "smallestPatch": "Mancha más pequeña ({unit})",
+    "smallestPatchTip": "Una mancha de color más estrecha que esto se une al color que la rodea, para que la pistola no pare por una mota.",
+    "yarns": "Hilos",
+    "foundColour": "Color encontrado en la imagen",
+    "yarnColour": "Color del hilo (el color de la capa)",
+    "useOwn": "Tuftear",
+    "useSkip": "No tuftear",
+    "useSame": "Mismo hilo que {n}",
+    "seeThrough": "Transparente",
+    "yarnName": "Hilo {n}",
+    "keepPicture": "Mantener la imagen bajo las formas",
+    "keepPictureTip": "Pone la imagen, en gris, en una capa bloqueada propia, para comparar las formas con ella.",
+    "create": "Crear trayectorias",
+    "cantRead": "No se pudo leer ese archivo como imagen.",
+    "nothing": "Nada que tuftear: todos los colores están en «No tuftear».",
+    "pictureLayer": "Imagen",
+    "stats": {
+      "one": "{count} hilo · {w} × {h} {unit}",
+      "other": "{count} hilos · {w} × {h} {unit}"
+    },
+    "created": {
+      "one": "Se añadió {count} relleno de tufting, uno por hilo, cada uno en su capa.",
+      "other": "Se añadieron {count} rellenos de tufting, uno por hilo, cada uno en su capa."
+    }
+  },
   "imageTrace": {
     "wholeFrame": "Este contorno abarca el rectángulo de la imagen — el umbral seleccionó todos los píxeles.",
     "notLoaded": "Los píxeles de la imagen no están cargados.",
@@ -1759,6 +1866,11 @@ export const es: TranslationDictionary = {
     "added": "Añadido {type}"
   },
   "opItem": {
+    "tuftRows": "filas {spacing}, {dir}",
+    "tuftYarnChange": "cambio de hilo antes",
+    "notForTufting": "No es una trayectoria de tufting: se omite en esta máquina",
+    "tuftingOnly": "Trayectoria de tufting: necesita una máquina de tufting, se omite",
+    "dragKnife": "cuchilla de arrastre, desfase {offset}",
     "highlighted": "La trayectoria de esta operación está resaltada en primer plano — vuelve a hacer clic para restaurar",
     "highlightTip": "Clic para resaltar la trayectoria de esta operación en primer plano",
     "selectForExport": "Seleccionar para exportación combinada",
@@ -2542,6 +2654,7 @@ export const es: TranslationDictionary = {
     "trayDivider": "El espesor del separador es demasiado ancho para {n} cavidades."
   },
   "preview3d": {
+    "tuftingNote": "Una pistola de tufting añade hilo y no quita material, así que aquí no hay corte que mostrar. Los recorridos de puntada se dibujan sobre el dibujo.",
     "noMaterial": "Estas trayectorias no eliminan material — comprueba la profundidad de corte y la geometría asignada.",
     "addToolpathLaser": "Añade una trayectoria en la pestaña CAM para previsualizar el grabado o corte láser.",
     "addToolpathMill": "Añade una trayectoria en la pestaña CAM para previsualizar el mecanizado 3D.",
@@ -2582,6 +2695,11 @@ export const es: TranslationDictionary = {
     "dimConflicts": "Esta cota entra en conflicto directo con una restricción de tipo {type} en los mismos puntos",
     "dimFullyConstrained": "El boceto ya está totalmente restringido — elimina antes una cota o restricción",
     "dimUnreachable": "El solucionador geométrico no pudo alcanzar ese valor — puede que no sea geométricamente posible",
+    "dimVarBadName": "Un nombre de variable usa letras, dígitos y guiones bajos, y no puede empezar por un dígito",
+    "dimVarExists": "«{name}» ya existe — escribe {name} para usarla o cámbiala en el panel Variables",
+    "dimVarNoValue": "Introduce un valor después del =",
+    "dimVarNotPositive": "El valor de una cota debe ser mayor que cero",
+    "dimVarAngle": "Las cotas de ángulo no pueden usar una variable — introduce un ángulo",
     "compareFailed": "No se pudo comparar con {name} — {error}",
     "compareHint": "Comparar — verde añadido, rojo eliminado, ámbar modificado. Selecciona un cambio para inspeccionarlo.",
     "cantMoveFullyConstrained": "Totalmente restringido — edita una cota o elimina una restricción para mover esto",
@@ -2645,6 +2763,8 @@ export const es: TranslationDictionary = {
     "generate": "Generar"
   },
   "panels": {
+    "frameTitle": "Bastidor",
+    "frameSize": "{w} × {h} mm",
     "stockTitle": "Material bruto",
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "Bruto cilíndrico: defínelo en Ajustes del proyecto",
@@ -2813,7 +2933,119 @@ export const es: TranslationDictionary = {
     "pointOnLine": "punto en línea",
     "nearest": "más cercano"
   },
+  "dragKnife": {
+    "title": "Cuchilla de arrastre",
+    "note": "El husillo permanece apagado. Coloca la cuchilla con la hoja apuntando a la derecha (+X).",
+    "offset": "Desfase de la hoja ({unit})",
+    "swivelDepth": "Profundidad de giro ({unit})",
+    "angle": "Girar en esquinas más agudas que (°)"
+  },
+  "tufting": {
+    "toolpathTitle": "Tufting",
+    "stitchSpeed": "Velocidad de puntada ({unit}/min)",
+    "rowSpacing": "Separación entre filas ({unit})",
+    "fillDirection": "Las filas van",
+    "dirVertical": "Verticales",
+    "dirHorizontal": "Horizontales",
+    "dirDiagonalRight": "Diagonal ↗",
+    "dirDiagonalLeft": "Diagonal ↖",
+    "outlineFirst": "Tuftear primero el contorno",
+    "pauseBefore": "Parar antes para cambiar el hilo",
+    "machineHeading": "Pistola de tufting",
+    "workZ": "Aguja dentro en Z ({unit})",
+    "workZTip": "La posición Z que apoya el pie de la pistola contra la tela para que la aguja la atraviese. Pon Z a cero con el pie tocando la tela; hacia la tela suele ser negativo.",
+    "clearZ": "Aguja fuera en Z ({unit})",
+    "clearZTip": "La posición Z que saca la aguja de la tela, para desplazarse entre líneas y girar la pistola.",
+    "plungeFeed": "Velocidad de entrada de la aguja (mm/min)",
+    "plungeFeedTip": "Lo rápido que Z mete la aguja en la tela.",
+    "turn": "Giro de la pistola (eje A)",
+    "turnTip": "Cómo gira el eje A la pistola para que mire hacia donde avanza.",
+    "aZero": "A0 apunta a",
+    "aZeroRight": "Derecha (+X)",
+    "aZeroLeft": "Izquierda (-X)",
+    "aZeroTip": "Hacia dónde avanza la pistola en A0 en esta máquina. Izquierda sirve para una máquina con el fin de carrera de A a la izquierda: el homing queda en A0 sin mover A a mano. Los ángulos de la pistola siguen siendo los números que marca tu eje A.",
+    "turnStops": "A ángulos fijos",
+    "turnFree": "Libremente, mientras cose",
+    "stops": "Ángulos de la pistola (grados)",
+    "stopsTip": "Las posiciones A a las que se puede poner la pistola, separadas por comas. Cada línea se cose con la pistola en la más cercana; gira entre ellas en el sitio o con la aguja fuera (ver Girar en el sitio).",
+    "aMin": "Ángulo mínimo de la pistola (grados)",
+    "aMax": "Ángulo máximo de la pistola (grados)",
+    "liftAngle": "Parar a girar en esquinas de más de (grados)",
+    "liftAngleTip": "La pistola gira mientras cose curvas y codos suaves. En una esquina más cerrada se para a girar: en el sitio si Girar en el sitio está marcado; si no, la aguja sale, la pistola gira y la aguja vuelve a entrar.",
+    "pivotInCloth": "Girar en el sitio con la aguja dentro",
+    "pivotInClothTip": "Donde una puntada termina y la siguiente empieza en el mismo punto, la pistola gira ahí, hasta media vuelta, con la aguja dentro, en lugar de salir para girar. Las filas horizontales del relleno se unen entonces por el borde, así que casi toda la forma se rellena sin levantarse. Desmárcalo si tu pistola tiene que salir de la tela para girar.",
+    "angleNoteLeft": "A0 significa que la pistola avanza a la izquierda (-X), A90 hacia arriba y A180 a la derecha, vistos desde el lado de la pistola. Pon a cero tu eje A a la izquierda. A tiene que girar al revés que con Derecha: si A90 no apunta hacia arriba, invierte la dirección de A ($3 en grblHAL) y su dirección de homing ($23).",
+    "angleNote": "A0 significa que la pistola avanza a la derecha (+X), A90 hacia arriba y A180 a la izquierda, vistos desde el lado de la pistola. Pon a cero tu eje A así; si gira al revés, invierte la dirección de A en el controlador ($3 en grblHAL).",
+    "yUpOnly": "Y solo sube mientras cose",
+    "yUpOnlyTip": "Cada línea se cose de abajo arriba; la pistola vuelve a bajar con la aguja fuera.",
+    "mirror": "Reflejar izquierda-derecha (se tuftea por detrás)",
+    "mirrorTip": "Una alfombra se tuftea por el revés, así que el programa se refleja para que el derecho se lea como lo dibujaste. Desmárcalo si tu diseño ya está reflejado.",
+    "gunOn": "Encender pistola (G-code)",
+    "gunOff": "Apagar pistola (G-code)",
+    "gunOnTip": "Los comandos que encienden y apagan tu pistola: por ejemplo M3 S1000 y M5 si va por la salida del husillo. Déjalos en blanco si la manejas a mano.",
+    "gunByHand": "en blanco = a mano",
+    "gunDelay": "Espera tras encender (s)",
+    "gunDelayTip": "Segundos para que la pistola coja velocidad antes de moverse.",
+    "stopGunToTurn": "Parar la pistola para girar",
+    "stopGunToTurnTip": "Para la pistola en cada giro en el sitio y la vuelve a arrancar después, para que no siga cosiendo en un mismo punto mientras gira. Cada giro suma además las esperas tras apagar y tras encender. Necesita «Encender pistola» y «Apagar pistola».",
+    "turnFeed": "Velocidad de giro de la pistola (°/min)",
+    "turnFeedTip": "A qué velocidad gira la pistola por sí sola: en el sitio y al empezar un trazo con la aguja fuera. Con 0 gira a la velocidad rápida del controlador para el eje A. El límite del controlador para A sigue valiendo.",
+    "gunOffDelay": "Espera tras apagar (s)",
+    "gunOffDelayTip": "Segundos de pausa tras «Apagar pistola» antes de que suba la aguja, para una pistola que sigue en marcha un momento después de apagarla: por ejemplo, una que se detiene sola con la aguja y la tijera fuera de la tela. Una pausa no puede mover una pistola que ya se ha parado con una herramienta dentro de la tela. Solo se usa si «Apagar pistola» tiene un comando; con 0 sube enseguida.",
+    "yarnChange": "Cambio de hilo",
+    "yarnChangePause": "Pausa (M0)",
+    "yarnChangeM6": "Cambio de herramienta (T… M6)",
+    "yarnChangeTip": "Cómo pide el programa el siguiente hilo. Pausa se detiene con M0 antes de cada trayectoria salvo la primera, para que cambies el hilo y pulses «cycle start». Cambio de herramienta escribe T1 M6, T2 M6… con los hilos numerados en orden, incluido el primero, para un controlador que ejecuta su propia rutina de cambio de herramienta. Una trayectoria con «Parar antes para cambiar el hilo» desmarcado sigue con el hilo anterior."
+  },
   "lintFindings": {
+    "tuft-rapid-in-cloth": {
+      "one": "{count} movimiento rápido con la aguja dentro de la tela (el primero en la línea {line}). La pistola arrastraría la tela a toda velocidad: la aguja tiene que salir antes.",
+      "other": "{count} movimientos rápidos con la aguja dentro de la tela (el primero en la línea {line}). La pistola arrastraría la tela a toda velocidad: la aguja tiene que salir antes."
+    },
+    "tuft-y-down": {
+      "one": "{count} puntada baja con la aguja dentro (la primera en la línea {line}), pero el Y de esta máquina solo puede subir mientras cose.",
+      "other": "{count} puntadas bajan con la aguja dentro (la primera en la línea {line}), pero el Y de esta máquina solo puede subir mientras cose."
+    },
+    "tuft-turn-in-cloth-free": {
+      "one": "{count} movimiento gira la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola sale de la tela para girar más de {lift} grados.",
+      "other": "{count} movimientos giran la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola sale de la tela para girar más de {lift} grados."
+    },
+    "tuft-turn-in-cloth-stops": {
+      "one": "{count} movimiento gira la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola solo gira con la aguja fuera.",
+      "other": "{count} movimientos giran la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola solo gira con la aguja fuera."
+    },
+    "tuft-turn-in-cloth-stops-pivot": {
+      "one": "{count} movimiento gira la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola solo gira estando parada.",
+      "other": "{count} movimientos giran la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola solo gira estando parada."
+    },
+    "tuft-turn-in-cloth-free-pivot": {
+      "one": "{count} movimiento gira la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola se para para girar más de {lift} grados.",
+      "other": "{count} movimientos giran la pistola con la aguja dentro de la tela (el primero en la línea {line}). Esta pistola se para para girar más de {lift} grados."
+    },
+    "tuft-arc-unreadable": {
+      "one": "{count} movimiento en arco que el controlador no puede trazar tal como está escrito (el primero en la línea {line}). Un arco tiene que terminar en su propio círculo, en el plano XY (G17), con I y J medidos desde su inicio.",
+      "other": "{count} movimientos en arco que el controlador no puede trazar tal como están escritos (el primero en la línea {line}). Un arco tiene que terminar en su propio círculo, en el plano XY (G17), con I y J medidos desde su inicio."
+    },
+    "tuft-angle-unreachable": {
+      "one": "{count} movimiento gira la pistola a un ángulo que no alcanza (el primero en la línea {line}: A{a}). Revisa los ángulos de la pistola en Ajustes de máquina.",
+      "other": "{count} movimientos giran la pistola a un ángulo que no alcanza (el primero en la línea {line}: A{a}). Revisa los ángulos de la pistola en Ajustes de máquina."
+    },
+    "tuft-gun-misaligned": {
+      "one": "{count} puntada va en otra dirección de la que apunta la pistola (la primera en la línea {line}). La pistola tiene que mirar hacia donde avanza.",
+      "other": "{count} puntadas van en otra dirección de la que apunta la pistola (la primera en la línea {line}). La pistola tiene que mirar hacia donde avanza."
+    },
+    "tuft-outside-frame": {
+      "one": "{count} puntada cae fuera del bastidor ({xMin}…{xMax} × {yMin}…{yMax} mm; la primera en la línea {line}). Mueve el diseño dentro del bastidor o agranda el bastidor en Ajustes del proyecto.",
+      "other": "{count} puntadas caen fuera del bastidor ({xMin}…{xMax} × {yMin}…{yMax} mm; la primera en la línea {line}). Mueve el diseño dentro del bastidor o agranda el bastidor en Ajustes del proyecto."
+    },
+    "non-tufting-toolpath": {
+      "one": "{count} trayectoria ({names}) se hizo para una fresadora o un láser y no puede ejecutarse en una pistola de tufting: se omite. Quítala o añade una Línea de tufting o un Relleno de tufting en su lugar.",
+      "other": "{count} trayectorias ({names}) se hicieron para una fresadora o un láser y no pueden ejecutarse en una pistola de tufting: se omiten. Quítalas o añade una Línea de tufting o un Relleno de tufting en su lugar."
+    },
+    "tufting-toolpath-on-other-machine": {
+      "one": "{count} trayectoria de tufting ({names}) no puede ejecutarse en esta máquina: se omite. Pon el tipo de máquina en Tufting en Ajustes de máquina para generarla.",
+      "other": "{count} trayectorias de tufting ({names}) no pueden ejecutarse en esta máquina: se omiten. Pon el tipo de máquina en Tufting en Ajustes de máquina para generarlas."
+    },
     "_toolpathNoun": { "one": "trayectoria", "other": "trayectorias" },
     "_toolpathWillCut": { "one": "cortará", "other": "cortarán" },
     "_inToolpath": ", en la trayectoria \"{name}\"",

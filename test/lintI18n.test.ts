@@ -40,6 +40,7 @@ const LINT_SOURCE_FILES = [
   "src/cam/lint.ts",
   "src/cam/machinability.ts",
   "src/cam/laser/laserLinter.ts",
+  "src/cam/tufting/tuftLint.ts",
 ];
 
 /**

@@ -219,6 +219,8 @@ export const en = {
     "addToolpath": "+ Add Toolpath",
     "suggestToolpaths": "Suggest Toolpaths",
     "suggestToolpathsTip": "Propose operations for shapes that have none yet. Nothing is added until you confirm.",
+    "imageToTufting": "Image to Tufting…",
+    "imageToTuftingTip": "Turn a picture into a tufting job: one yarn per colour, each with its own layer and Tuft fill.",
     "suggestNothing": "Every shape here already has a toolpath, or there is no closed shape to cut.",
     "suggestTitle": "Suggested Toolpaths",
     "suggestIntro": "Proposed for the shapes no toolpath cuts yet. Untick any you do not want.",
@@ -353,6 +355,10 @@ export const en = {
     "centerBothTip": "Center in the selected shape (both axes)"
   },
   "projectSettings": {
+    "frame": "Frame",
+    "yarnChange": "Yarn Change",
+    "originBottom": "Bottom",
+    "originTopEdge": "Top",
     "title": "Project Settings",
     "sheet": "Sheet",
     "cylinder": "Cylinder",
@@ -594,6 +600,10 @@ export const en = {
     "clampHeightTip": "Default clamp height above the stock top ({unit}) — rapids must clear this. Blank = unknown, which blocks every pass. A clamp can override it in the properties panel."
   },
   "machineSettings": {
+    "experimentalHeading": "Experimental",
+    "drawingCheck": "Check cuts against the drawing",
+    "drawingCheckTip": "After each export, simulates the cut and reports material the drawing keeps that the program would cut, or material it removes that stays uncut.",
+    "drawingCheckNote": "Experimental. Assumes a perfect machine: no deflection, backlash or runout. Checks pockets, profiles and drills; tab count is checked, and laser, V-bit, ball-nose and relief jobs are not checked.",
     "title": "Machine Settings",
     "machineType": "Machine type",
     "postProcessor": "Post-processor",
@@ -652,6 +662,7 @@ export const en = {
     "sendEmail": "Send via Email"
   },
   "machineKinds": {
+    "tufting": "Tufting gun (rug)",
     "mill": "CNC Mill / Router",
     "millRotary": "CNC Mill — Rotary / 4th axis",
     "laser": "Laser",
@@ -720,6 +731,8 @@ export const en = {
     "safeZ": "Safe Z ({unit})"
   },
   "welcome": {
+    "badgeTufting": "Tufting",
+    "filterTufting": "Tufting",
     "welcomeBack": "Welcome back",
     "welcomeTitle": "Welcome to RapidCAM",
     "welcomeDesc": "RapidCAM turns a drawing into G-code for your CNC or laser. Draw the part with exact sizes, add toolpaths for profiles, pockets, V-carving, 3D relief and engraving, then generate the program. Parametric means that when you change one number, the whole drawing follows.",
@@ -771,6 +784,9 @@ export const en = {
     "aiDocsHint": "AI agents: docs at rcamhub.com/llms.txt"
   },
   "newProject": {
+    "frame": "Frame (cloth)",
+    "originYBottom": "Bottom",
+    "originYTop": "Top",
     "title": "New Project",
     "discardWarning": "Warning · Creating a new project discards the current drawing. Save first if you want to keep it.",
     "projectName": "Project name",
@@ -874,6 +890,36 @@ export const en = {
     "experimentalAgree": "I understand, proceed"
   },
   "exportPreview": {
+    "summaryTufting": {
+      "one": "{count} toolpath · frame {stock} · stitching {cut}, travel {rapid}",
+      "other": "{count} toolpaths · frame {stock} · stitching {cut}, travel {rapid}"
+    },
+    "tuftMirroredNote": "Shown as the machine will run it: mirrored, because the rug is tufted from its back.",
+    "drawingCheckNotAProblem": "Not a problem",
+    "drawingCheckWhatIfButton": "What if the stock were thicker or thinner?",
+    "drawingCheckWhatIfNote": "Only copies are checked. Your drawing does not change.",
+    "drawingCheckWhatIfHead": "If the stock were {thickness} mm:",
+    "drawingCheckWhatIfClean": "The check finds nothing new.",
+    "drawingCheckAttached": "{op}: stops {short} mm above the bottom of the {stock} mm stock, so the part stays attached",
+    "drawingCheckNotForJob": "The drawing check does not cover laser or rotary jobs yet.",
+    "drawingCheckTooLarge": "The drawing check did not run: this program is too large to check in the browser.",
+    "drawingCheckCap": "Check against the drawing (experimental)",
+    "drawingCheckSummary": "Judged {judged} of {total} operations.",
+    "drawingCheckClean": "Nothing the drawing keeps is cut, and nothing it removes is left uncut.",
+    "drawingCheckOutside": "{op}: cuts material the drawing keeps ({cells} cells)",
+    "drawingCheckMissing": "{op}: leaves material the drawing removes uncut ({cells} cells)",
+    "drawingCheckTabs": "{op}: {found} of {expected} tabs are standing",
+    "drawingCheckDepth": "{op}: depth is {program} mm, the drawing says {design} mm",
+    "drawingCheckTool": "{op}: the program cuts with a {program} mm cutter, the operation says {design} mm",
+    "drawingCheckAbsent": "{op}: not in the program",
+    "drawingCheckOvershoot": "{op}: cuts {cells} cells past the kerf at sharp corners (information)",
+    "drawingCheckSkipped": "Not checked: {op} ({why})",
+    "drawingCheckNotRun": "Drawing check not run: {reason}",
+    "drawingCheckReasonLaser": "laser job, not checked",
+    "drawingCheckReasonCutter": "{tool} cutter, not checked",
+    "drawingCheckReasonRegion": "flood-fill pocket, not checked",
+    "drawingCheckReasonOpType": "{type} operation, not checked",
+    "drawingCheckReasonOther": "not checked: {reason}",
     "title": "Export preview",
     "experimentalNotice": "<strong>Experimental Post-Processor:</strong> This export produces binary controller bytecode. Always dry-run framing on your machine's physical control panel with laser power off before cutting.",
     "cutLegend": "━ cut",
@@ -1300,6 +1346,10 @@ export const en = {
     "scale": "Select objects first, then drag to scale them"
   },
   "examples": {
+    "tufted-door-mat": {
+      "name": "Tufted Door Mat",
+      "description": "A HELLO door mat for a tufting gun: yellow lettering, a blue background with the letters left open, and a grey border row. The program is mirrored, because a rug is tufted from its back."
+    },
     "block-hole-pattern": {
       "name": "Block Hole Pattern",
       "description": "One block definition placed four times — edit it once, all four follow."
@@ -1394,6 +1444,18 @@ export const en = {
     }
   },
   "opType": {
+    "tuft-fill": {
+      "label": "Tuft fill (solid area)",
+      "blurb": "Fills each closed shape with rows of yarn, after tufting its outline. Holes — the middle of an O — stay empty."
+    },
+    "tuft-line": {
+      "label": "Tuft line (follow a line)",
+      "blurb": "Tufts one row of yarn along each line — an outline, a stroke, a border."
+    },
+    "drag-knife": {
+      "label": "Drag knife (vinyl, card, leather)",
+      "blurb": "Cuts thin sheet with a swivel drag knife held in the spindle, which stays off. The holder is offset so the blade's trailing tip follows your lines, and it swivels at sharp corners so they come out sharp."
+    },
     "profile-outside": {
       "label": "Profile (outside)",
       "laserLabel": "Cut (outside)",
@@ -1446,6 +1508,15 @@ export const en = {
     }
   },
   "camTerms": {
+    "tuftStitchSpeed": "How fast the gun travels while it tufts. Slower packs the stitches closer together; match it to how fast your gun stitches.",
+    "tuftRowSpacing": "The distance between neighbouring rows of yarn: the gauge. Closer rows make a denser pile and use more yarn.",
+    "tuftFillDirection": "Which way the rows run, in the design as drawn. Each row is stitched the way your machine allows: on a machine whose Y only climbs, upright rows always go bottom to top. With Turn in place on (Machine Settings), horizontal rows are the quickest: the gun runs back and forth without lifting.",
+    "tuftOutline": "Tuft around each shape before filling it, so the edge is crisp and the rows have a line to stop at.",
+    "tuftPause": "Stop before this toolpath so you can change the yarn. Untick it when this toolpath uses the same yarn as the one before it.",
+    "dragKnifeOffset": "How far the blade's tip sits behind the centre of the knife holder — the blade offset your knife's maker quotes. The holder is moved ahead of the tip by this much, so the tip follows your line and corners come out sharp.",
+    "dragKnifeAngle": "Corners at least this sharp get a swivel: the knife lifts to the swivel depth and the holder circles the corner so the blade turns before it cuts the next side. Gentler bends and curves are cut without stopping.",
+    "dragKnifeDepth": "How deep the blade cuts, measured down from the top of the material. For vinyl, just through the film and not the backing; for card or leather, the material's thickness.",
+    "dragKnifeSwivelDepth": "How deep the blade stays while it turns at a corner. Shallower than the cut, so the turn does not score the material — but still in it, because the blade needs the material to turn.",
     "depth": "How deep this cut finishes, measured straight down from the top of the stock — the same datum Start depth uses, not relative to it. With Start depth left at 0 this is the whole cut; set Start depth and the tool removes only the material between the two.",
     "diameter": "The cutter's width. Larger tools clear material faster but cannot reach into tight corners.",
     "stepdown": "How deep the tool cuts in each pass. Smaller steps are gentler on the tool but take more passes.",
@@ -1686,6 +1757,42 @@ export const en = {
     "angle": "Angle (°)",
     "lineSpacing": "Line spacing (×)"
   },
+  "imageTuft": {
+    "title": "Image to Tufting",
+    "tooThin": "Too thin to tuft at this row spacing, mostly dropped: {names}. Make the rug wider or the rows closer.",
+    "note": "Pick a picture and how many colours to find. Each colour becomes a yarn: a layer of shapes and a Tuft fill. Flat artwork and logos work best; the shading in a photo turns into bands.",
+    "choose": "Choose picture…",
+    "width": "Rug width ({unit})",
+    "widthTip": "The height follows the picture's shape. The rug starts at the lower-left corner of the frame.",
+    "colours": "Colours",
+    "coloursTip": "How many colours to find in the picture. You can then give two colours the same yarn, or leave one untufted.",
+    "rowSpacing": "Row spacing ({unit})",
+    "rowSpacingTip": "Distance between rows of yarn, for every fill. Detail finer than about two rows can't be tufted, so the picture is traced at half a row.",
+    "smallestPatch": "Smallest patch ({unit})",
+    "smallestPatchTip": "A patch of colour narrower than this joins the colour around it, so the gun doesn't stop for a speck.",
+    "yarns": "Yarns",
+    "foundColour": "Colour found in the picture",
+    "yarnColour": "Yarn colour (the layer's colour)",
+    "useOwn": "Tuft",
+    "useSkip": "Don't tuft",
+    "useSame": "Same yarn as {n}",
+    "seeThrough": "See-through",
+    "yarnName": "Yarn {n}",
+    "keepPicture": "Keep the picture under the shapes",
+    "keepPictureTip": "Puts the picture, in grey, on a locked layer of its own, to check the shapes against.",
+    "create": "Create toolpaths",
+    "cantRead": "That file couldn't be read as a picture.",
+    "nothing": "Nothing to tuft: every colour is set to Don't tuft.",
+    "pictureLayer": "Picture",
+    "stats": {
+      "one": "{count} yarn · {w} × {h} {unit}",
+      "other": "{count} yarns · {w} × {h} {unit}"
+    },
+    "created": {
+      "one": "Added {count} Tuft fill, one per yarn, each on its own layer.",
+      "other": "Added {count} Tuft fills, one per yarn, each on its own layer."
+    }
+  },
   "imageTrace": {
     "wholeFrame": "This outline is the image's own rectangle — the threshold selected every pixel.",
     "notLoaded": "Image pixels are not loaded.",
@@ -1745,6 +1852,11 @@ export const en = {
     "added": "Added {type}"
   },
   "opItem": {
+    "tuftRows": "rows {spacing}, {dir}",
+    "tuftYarnChange": "yarn change first",
+    "notForTufting": "Not a tufting toolpath: skipped on this machine",
+    "tuftingOnly": "Tufting toolpath: needs a tufting machine, skipped",
+    "dragKnife": "drag knife, offset {offset}",
     "highlighted": "This toolpath's cutter path is brought forward on the drawing — click again to let it back into the set",
     "highlightTip": "Click to bring this toolpath's cutter path forward on the drawing",
     "selectForExport": "Select for combined export",
@@ -2528,6 +2640,7 @@ export const en = {
     "trayDivider": "Divider thickness is too wide for {n} pockets."
   },
   "preview3d": {
+    "tuftingNote": "A tufting gun adds yarn and removes nothing, so there is no cut to show here. The stitch paths are drawn on the drawing.",
     "noMaterial": "These toolpaths remove no material — check their cut depth and the geometry they target.",
     "addToolpathLaser": "Add a toolpath in the CAM tab to see it lasered here.",
     "addToolpathMill": "Add a toolpath in the CAM tab to see it carved here.",
@@ -2568,6 +2681,11 @@ export const en = {
     "dimConflicts": "This dimension directly conflicts with a {type} constraint on the same points",
     "dimFullyConstrained": "The sketch is already fully constrained — remove a dimension or constraint first",
     "dimUnreachable": "The solver couldn't reach that value — it may not be geometrically possible",
+    "dimVarBadName": "A variable name uses letters, digits and underscores, and can't start with a digit",
+    "dimVarExists": "\"{name}\" already exists — type {name} to use it, or change it in the Variables panel",
+    "dimVarNoValue": "Enter a value after the =",
+    "dimVarNotPositive": "A dimension's value must be greater than zero",
+    "dimVarAngle": "Angle dimensions can't use a variable — enter an angle",
     "compareFailed": "Could not compare with {name} — {error}",
     "compareHint": "Compare — green added, red removed, amber changed. Pick a change to go and look at it.",
     "cantMoveFullyConstrained": "Fully constrained — edit a dimension or remove a constraint to move this",
@@ -2631,6 +2749,8 @@ export const en = {
     "generate": "Generate"
   },
   "panels": {
+    "frameTitle": "Frame",
+    "frameSize": "{w} × {h} mm",
     "stockTitle": "Stock",
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "Rotary stock: set it in Project Settings",
@@ -2799,7 +2919,119 @@ export const en = {
     "pointOnLine": "point on line",
     "nearest": "nearest"
   },
+  "dragKnife": {
+    "title": "Drag knife",
+    "note": "The spindle stays off. Load the knife with its blade pointing right (+X).",
+    "offset": "Blade offset ({unit})",
+    "swivelDepth": "Swivel depth ({unit})",
+    "angle": "Swivel at corners sharper than (°)"
+  },
+  "tufting": {
+    "toolpathTitle": "Tufting",
+    "stitchSpeed": "Stitch speed ({unit}/min)",
+    "rowSpacing": "Row spacing ({unit})",
+    "fillDirection": "Rows run",
+    "dirVertical": "Vertical",
+    "dirHorizontal": "Horizontal",
+    "dirDiagonalRight": "Diagonal ↗",
+    "dirDiagonalLeft": "Diagonal ↖",
+    "outlineFirst": "Tuft the outline first",
+    "pauseBefore": "Stop to change yarn first",
+    "machineHeading": "Tufting gun",
+    "workZ": "Needle in at Z ({unit})",
+    "workZTip": "The Z position that presses the gun's foot against the cloth, so the needle reaches through. Zero Z with the foot touching the cloth; toward the cloth is usually negative.",
+    "clearZ": "Needle out at Z ({unit})",
+    "clearZTip": "The Z position that takes the needle clear of the cloth, to travel between lines and to turn the gun.",
+    "plungeFeed": "Needle-in speed (mm/min)",
+    "plungeFeedTip": "How fast Z pushes the needle into the cloth.",
+    "turn": "Gun turning (A axis)",
+    "turnTip": "How the A axis turns the gun to face the way it travels.",
+    "aZero": "A0 points",
+    "aZeroRight": "Right (+X)",
+    "aZeroLeft": "Left (-X)",
+    "aZeroTip": "Which way the gun travels at A0 on this machine. Left suits a machine whose A limit switch is on the left, so homing lands on A0 without moving A by hand. Gun angles stay the numbers your A axis reads.",
+    "turnStops": "To set angles",
+    "turnFree": "Freely, while stitching",
+    "stops": "Gun angles (degrees)",
+    "stopsTip": "The A positions the gun can be set to, separated by commas. Each line is stitched with the gun at the nearest one; it turns between them in place or with the needle out (see Turn in place).",
+    "aMin": "Lowest gun angle (degrees)",
+    "aMax": "Highest gun angle (degrees)",
+    "liftAngle": "Stop to turn at corners sharper than (degrees)",
+    "liftAngleTip": "The gun turns while it stitches through curves and gentle bends. At a sharper corner it stops to turn: in place when Turn in place is ticked, otherwise the needle comes out, the gun turns, and the needle goes back in.",
+    "pivotInCloth": "Turn in place with the needle in",
+    "pivotInClothTip": "Where one stitch ends and the next starts at the same point, the gun turns there, up to half a turn, with the needle in, instead of lifting out to turn. Horizontal fill rows are then joined along the edge, so most of a shape fills without lifting. Untick it if your gun has to come out of the cloth to turn.",
+    "angleNoteLeft": "A0 means the gun travels left (-X), A90 up and A180 right, seen from the gun's side of the cloth. Zero your A axis on the left. A has to turn the other way from the Right setting: if A90 doesn't point up, reverse A's direction ($3 on grblHAL) and its homing direction ($23).",
+    "angleNote": "A0 means the gun travels right (+X), A90 up and A180 left, seen from the gun's side of the cloth. Zero your A axis that way; if it turns the wrong way, reverse A's direction on the controller ($3 on grblHAL).",
+    "yUpOnly": "Y only moves up while stitching",
+    "yUpOnlyTip": "Every line is stitched bottom to top; the gun travels back down with the needle out.",
+    "mirror": "Mirror left-right (tufted from the back)",
+    "mirrorTip": "A rug is tufted from its back, so the program is mirrored for the front to read the way you drew it. Untick this if your design is already mirrored.",
+    "gunOn": "Gun on (G-code)",
+    "gunOff": "Gun off (G-code)",
+    "gunOnTip": "The commands that switch your gun: M3 S1000 and M5 when it runs from the spindle output, for example. Leave both blank if you switch it by hand.",
+    "gunByHand": "blank = by hand",
+    "gunDelay": "Wait after gun on (s)",
+    "gunDelayTip": "Seconds for the gun to reach speed before it moves.",
+    "stopGunToTurn": "Stop the gun to turn",
+    "stopGunToTurnTip": "Stops the gun for each turn in place and starts it again after, so it doesn't keep sewing on one spot while it turns. Each turn then also takes Wait after gun off and Wait after gun on. Needs both Gun on and Gun off.",
+    "turnFeed": "Gun turn speed (deg/min)",
+    "turnFeedTip": "How fast the gun turns on its own: in place, and at the start of a run with the needle out. 0 turns at the controller's rapid speed for A. The controller's own limit for A still applies.",
+    "gunOffDelay": "Wait after gun off (s)",
+    "gunOffDelayTip": "Seconds to pause after Gun off before the needle lifts, for a gun that runs on for a moment after it is switched off — one that stops itself with its needle and scissor clear of the cloth, for instance. A pause can't move a gun that has already stopped with a tool in the cloth. Only used when Gun off has a command; 0 lifts straight away.",
+    "yarnChange": "Yarn change",
+    "yarnChangePause": "Pause (M0)",
+    "yarnChangeM6": "Tool change (T… M6)",
+    "yarnChangeTip": "How the program asks for the next yarn. Pause stops with M0 before every toolpath but the first, for you to change the yarn and press cycle start. Tool change writes T1 M6, T2 M6… with the yarns numbered in order, the first one included, for a controller that runs its own tool-change routine. A toolpath with Stop to change yarn first unticked keeps the yarn before it."
+  },
   "lintFindings": {
+    "tuft-rapid-in-cloth": {
+      "one": "{count} rapid move with the needle in the cloth (first at line {line}). The gun would drag through the cloth at full speed — the needle has to come out first.",
+      "other": "{count} rapid moves with the needle in the cloth (first at line {line}). The gun would drag through the cloth at full speed — the needle has to come out first."
+    },
+    "tuft-y-down": {
+      "one": "{count} stitch moves down with the needle in (first at line {line}), but this machine's Y may only go up while stitching.",
+      "other": "{count} stitches move down with the needle in (first at line {line}), but this machine's Y may only go up while stitching."
+    },
+    "tuft-turn-in-cloth-free": {
+      "one": "{count} move turns the gun with the needle in the cloth (first at line {line}). This gun lifts to turn more than {lift} degrees.",
+      "other": "{count} moves turn the gun with the needle in the cloth (first at line {line}). This gun lifts to turn more than {lift} degrees."
+    },
+    "tuft-turn-in-cloth-stops": {
+      "one": "{count} move turns the gun with the needle in the cloth (first at line {line}). This gun only turns with the needle out.",
+      "other": "{count} moves turn the gun with the needle in the cloth (first at line {line}). This gun only turns with the needle out."
+    },
+    "tuft-turn-in-cloth-stops-pivot": {
+      "one": "{count} move turns the gun with the needle in the cloth (first at line {line}). This gun only turns standing still.",
+      "other": "{count} moves turn the gun with the needle in the cloth (first at line {line}). This gun only turns standing still."
+    },
+    "tuft-turn-in-cloth-free-pivot": {
+      "one": "{count} move turns the gun with the needle in the cloth (first at line {line}). This gun stops to turn more than {lift} degrees.",
+      "other": "{count} moves turn the gun with the needle in the cloth (first at line {line}). This gun stops to turn more than {lift} degrees."
+    },
+    "tuft-arc-unreadable": {
+      "one": "{count} arc move the controller can't draw as written (first at line {line}). An arc has to end on its own circle, in the XY plane (G17), with I and J measured from its start.",
+      "other": "{count} arc moves the controller can't draw as written (first at line {line}). An arc has to end on its own circle, in the XY plane (G17), with I and J measured from its start."
+    },
+    "tuft-angle-unreachable": {
+      "one": "{count} move turns the gun to an angle it can't reach (first at line {line}: A{a}). Check the gun angles in Machine Settings.",
+      "other": "{count} moves turn the gun to an angle it can't reach (first at line {line}: A{a}). Check the gun angles in Machine Settings."
+    },
+    "tuft-gun-misaligned": {
+      "one": "{count} stitch runs a different way from where the gun is pointing (first at line {line}). The gun has to face the way it travels.",
+      "other": "{count} stitches run a different way from where the gun is pointing (first at line {line}). The gun has to face the way it travels."
+    },
+    "tuft-outside-frame": {
+      "one": "{count} stitch lands outside the frame ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}). Move the design inside the frame, or make the frame larger in Project Settings.",
+      "other": "{count} stitches land outside the frame ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}). Move the design inside the frame, or make the frame larger in Project Settings."
+    },
+    "non-tufting-toolpath": {
+      "one": "{count} toolpath ({names}) was made for a mill or laser and can't run on a tufting gun — skipped. Remove it, or add a Tuft Line or Tuft Fill instead.",
+      "other": "{count} toolpaths ({names}) were made for a mill or laser and can't run on a tufting gun — skipped. Remove them, or add a Tuft Line or Tuft Fill instead."
+    },
+    "tufting-toolpath-on-other-machine": {
+      "one": "{count} tufting toolpath ({names}) can't run on this machine — skipped. Set the machine type to Tufting in Machine Settings to post it.",
+      "other": "{count} tufting toolpaths ({names}) can't run on this machine — skipped. Set the machine type to Tufting in Machine Settings to post them."
+    },
     "_toolpathNoun": { "one": "toolpath", "other": "toolpaths" },
     "_toolpathWillCut": { "one": "will cut", "other": "will cut" },
     "_inToolpath": ", in toolpath \"{name}\"",

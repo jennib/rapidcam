@@ -23,7 +23,7 @@
 import { circleSegments, flattenBezier } from "../core/geom";
 import { getImageGrid } from "../core/imageManager";
 import type { Vec2 } from "../core/vec2";
-import { type CADDocument, stockFootprint } from "../model/document";
+import { type CADDocument, resolveOrigin, stockFootprint } from "../model/document";
 import type { Entity } from "../model/entities";
 import {
   ArcEntity,
@@ -36,6 +36,7 @@ import {
   TextEntity,
 } from "../model/entities";
 import { addCornerReliefs } from "./dogbone";
+import { dragKnifeCutZ, dragKnifeTipTracks } from "./dragKnife";
 import { facePlan } from "./facing";
 import { finishAllowance } from "./gcode";
 import { halfAngleRad, reliefSpacing } from "./halftone";
@@ -506,6 +507,36 @@ function rasterizeOp(
   offY: number,
   record: Recorder,
 ): void {
+  // A tufting gun pushes yarn through cloth and removes nothing. Left to the
+  // entity walk below, its lines would preview as grooves carved at the op's
+  // seeded mill depth — a picture of a cut no program makes.
+  if (op.type === "tuft-line" || op.type === "tuft-fill") return;
+
+  // A drag knife slits sheet along the track its TIP cuts — the drawing plus
+  // each cut's lead-in, from the same function the program is built from
+  // (cam/dragKnife.ts offsets the holder so the tip lands there). The slit has
+  // no width of its own; it is drawn a cell and a half wide so it shows at all,
+  // at the knife's one depth. Not the holder's path: the holder never touches.
+  if (op.type === "drag-knife") {
+    if (doc.isRotary) return; // the program refuses it
+    const slit = makeSegFn(
+      { ...op, toolType: "end-mill", diameter: 1.5 / RES },
+      data,
+      gridW,
+      gridH,
+      stockT,
+      isLaser,
+      offX,
+      offY,
+      record,
+    );
+    const { ox, oy } = resolveOrigin(doc);
+    const z = stockT + dragKnifeCutZ(op);
+    for (const track of dragKnifeTipTracks(op, doc, { x: ox, y: oy }).tracks)
+      for (let i = 0; i + 1 < track.length; i++) slit(track[i], track[i + 1], z);
+    return;
+  }
+
   if (op.type === "chamfer") {
     rasChamfer(op, entityMap, data, gridW, gridH, stockT, offX, offY, record);
     return;

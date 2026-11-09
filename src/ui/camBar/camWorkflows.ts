@@ -18,6 +18,7 @@ import { openMaterialTestDialog } from "../materialTestDialog";
 import { confirmDialog } from "../modal";
 import { openStitchDialog } from "../stitchDialog";
 import { openSuggestToolpathsDialog } from "../suggestToolpathsDialog";
+import { openImageTuftDialog } from "../imageTuftDialog";
 import { toast } from "../toast";
 
 export interface CamWorkflowContext {
@@ -97,6 +98,15 @@ export function suggestToolpathsWorkflow(ctx: CamWorkflowContext): void {
     renderOps();
     toast(t("cam.suggestAdded", { n: String(chosen.length) }), 2600);
   });
+}
+
+/**
+ * CAM ▸ Image to Tufting: a picture becomes one layer and one Tuft Fill per
+ * yarn. Tufting only — the button is hidden on every other machine.
+ */
+export function imageToTuftingWorkflow(ctx: CamWorkflowContext): void {
+  const { doc, pushHistory, renderOps } = ctx;
+  openImageTuftDialog({ doc, pushHistory, onDone: () => renderOps() });
 }
 
 export function runMaterialTestWorkflow(ctx: CamWorkflowContext): void {

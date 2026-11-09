@@ -129,9 +129,11 @@ describe("desktop packaging: platforms and files", () => {
     // rcamhub lib/cors.ts TOKEN_APP_ORIGINS lists "app://rapidcam". Another host
     // here and the hub refuses every sign-in and save from the desktop app —
     // which is what shipped for one build, as "app://rcam".
-    const main = readFileSync(join(repoRoot, "electron/main.ts"), "utf8");
-    expect(main).toMatch(/const SCHEME = "app";/);
-    expect(main).toMatch(/const HOST = "rapidcam";/);
+    // Defined in electron/appOrigin.ts, which main.ts imports, so the permission rules and
+    // the window share one definition.
+    const origin = readFileSync(join(repoRoot, "electron/appOrigin.ts"), "utf8");
+    expect(origin).toMatch(/export const SCHEME = "app";/);
+    expect(origin).toMatch(/export const HOST = "rapidcam";/);
   });
 
   it("the shell entry point does not statically import unpackaged dev-only dependencies", () => {
@@ -275,6 +277,7 @@ it("the Store package declares every language the app is translated into", () =>
     fr: "fr-FR",
     de: "de-DE",
     "zh-CN": "zh-Hans-CN",
+    ja: "ja-JP",
   };
   const wanted = SUPPORTED_LOCALES.map((l) => BCP47[l.id]).sort();
   expect([...(storeConfig.appx?.languages ?? [])].sort()).toEqual(wanted);

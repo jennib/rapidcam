@@ -22,6 +22,7 @@ import {
   openFlipWorkflow,
   openStitchWorkflow,
   suggestToolpathsWorkflow,
+  imageToTuftingWorkflow,
 } from "./camBar/camWorkflows";
 import { openOpDialog } from "./camBar/dialog/opDialog";
 import type { DialogBox } from "./camBar/dialog/dialogDom";
@@ -42,6 +43,7 @@ export class CamBar {
   private presetBtn: HTMLButtonElement | null = null;
   private fromLayersBtn: HTMLButtonElement | null = null;
   private suggestBtn: HTMLButtonElement | null = null;
+  private imageTuftBtn: HTMLButtonElement | null = null;
   private stitchBtn: HTMLButtonElement | null = null;
   private flipBtn: HTMLButtonElement | null = null;
   private flipRow: HTMLElement | null = null;
@@ -205,6 +207,16 @@ export class CamBar {
     suggestBtn.addEventListener("click", () => suggestToolpathsWorkflow(this.workflowContext));
     this.content.appendChild(suggestBtn);
     this.suggestBtn = suggestBtn;
+
+    // Tufting only: a picture in, a yarn per colour out.
+    const imageTuftBtn = document.createElement("button");
+    imageTuftBtn.className = "cam-add-btn cam-image-tuft-btn";
+    imageTuftBtn.style.cssText = "width:100%;margin-top:6px;";
+    imageTuftBtn.textContent = t("cam.imageToTufting");
+    imageTuftBtn.title = t("cam.imageToTuftingTip");
+    imageTuftBtn.addEventListener("click", () => imageToTuftingWorkflow(this.workflowContext));
+    this.content.appendChild(imageTuftBtn);
+    this.imageTuftBtn = imageTuftBtn;
 
     // Double-sided machining: a job setting, above the export separator.
     if (this.onFlipPreview) this.buildFlipRow();
@@ -381,6 +393,10 @@ export class CamBar {
       this.fromLayersBtn.textContent = t("cam.toolpathsFromLayers");
       this.fromLayersBtn.title = t("cam.toolpathsFromLayersTip");
     }
+    if (this.imageTuftBtn) {
+      this.imageTuftBtn.textContent = t("cam.imageToTufting");
+      this.imageTuftBtn.title = t("cam.imageToTuftingTip");
+    }
     if (this.suggestBtn) {
       this.suggestBtn.textContent = t("cam.suggestToolpaths");
       this.suggestBtn.title = t("cam.suggestToolpathsTip");
@@ -467,11 +483,15 @@ export class CamBar {
     // a laser and show "Material Test" instead. Re-evaluated here so it follows a
     // machine-type change.
     const laser = this.doc.isLaser;
-    if (this.libBtn) this.libBtn.style.display = laser ? "none" : "";
+    // A tufting gun has no cutters and no suggestion rules: its toolpaths are
+    // two types, picked in the toolpath dialog.
+    const tufting = this.doc.isTufting;
+    if (this.libBtn) this.libBtn.style.display = laser || tufting ? "none" : "";
     if (this.testBtn) this.testBtn.style.display = laser ? "" : "none";
     if (this.presetBtn) this.presetBtn.style.display = laser ? "" : "none";
     if (this.fromLayersBtn) this.fromLayersBtn.style.display = laser ? "" : "none";
-    if (this.suggestBtn) this.suggestBtn.style.display = laser ? "none" : "";
+    if (this.suggestBtn) this.suggestBtn.style.display = laser || tufting ? "none" : "";
+    if (this.imageTuftBtn) this.imageTuftBtn.style.display = tufting ? "" : "none";
     // Tile/Two-sided are flat-mill-only — hidden for a rotary job.
     this.updateModeButtons();
     // Before the empty-list return below, not after: this is the state the

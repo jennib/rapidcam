@@ -38,29 +38,13 @@ import {
   shell,
   type WebContents,
 } from "electron";
+import { APP_ORIGIN, HOST, isAppUrl, SCHEME } from "./appOrigin.js";
+import { CONTENT_SECURITY_POLICY } from "./contentSecurityPolicy.js";
+import { appMayUse } from "./permissions.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The web build. `dist-electron/` sits beside `dist/` in the repo and in the package. */
 const WEB_ROOT = resolve(here, "..", "dist");
-
-/**
- * The app is served from `app://rapidcam/`, not `file://`. A `file://` page has an
- * opaque origin: module workers (the G-code and raster workers) refuse to load,
- * the absolute fetches the app makes (`/schema/…`, `/fonts/…`) resolve to the
- * filesystem root, and IndexedDB autosave has nowhere stable to live. A
- * standard, secure custom scheme behaves like an https origin for all of that.
- *
- * NOTE: this origin's storage (autosave, recents, settings) is separate from the
- * website's. Nothing migrates between them — a user moving from the site to the
- * desktop app brings their work across as .rcam files.
- */
-const SCHEME = "app";
-// The hub's CORS allow-list names this exact origin (rcamhub lib/cors.ts,
-// TOKEN_APP_ORIGINS) — change one and the desktop app can no longer sign in
-// or save. It was "rcam" for one build and the hub refused it: caught by
-// driving the desktop sign-in against a local hub.
-const HOST = "rapidcam";
-const APP_ORIGIN = `${SCHEME}://${HOST}`;
 
 /**
  * Origins a page may open as a real child window, because the app talks to them
@@ -70,20 +54,6 @@ const APP_ORIGIN = `${SCHEME}://${HOST}`;
  * The OAuth sign-in popup is allowed by its window NAME (SIGN_IN_WINDOW) instead.
  */
 const POPUP_ORIGINS = new Set(["https://editor.rapidcam.app"]);
-
-/**
- * Whether `url` is one of our own pages. Compared by protocol and host, NOT by
- * `new URL(url).origin`: Node's URL gives a non-special scheme like `app:` the
- * origin `"null"`, so an origin check here would treat the app as foreign.
- */
-function isAppUrl(url: string): boolean {
-  try {
-    const u = new URL(url);
-    return u.protocol === `${SCHEME}:` && u.host === HOST;
-  } catch {
-    return false;
-  }
-}
 
 /** Hand a web link to the user's browser — and nothing else (no `file:`, no custom schemes). */
 function openInBrowser(url: string): void {
@@ -238,11 +208,14 @@ function installSerialChooser(): void {
     );
   });
 
-  // Our own page may use the device APIs it asks for; nothing else may.
-  // Chromium reports our origin as "app://rapidcam"; `isAppUrl` accepts it as-is.
-  session.defaultSession.setPermissionCheckHandler((_wc, _perm, origin) => isAppUrl(origin));
-  session.defaultSession.setPermissionRequestHandler((wc, _perm, callback) =>
-    callback(isAppUrl(wc.getURL())),
+  // Our own page may use the permissions it asks for, and nothing else may
+  // (electron/permissions.ts lists them). Chromium reports our origin as
+  // "app://rapidcam" for a check; a request is judged by the window's own URL.
+  session.defaultSession.setPermissionCheckHandler((_wc, perm, origin) =>
+    appMayUse(perm, origin),
+  );
+  session.defaultSession.setPermissionRequestHandler((wc, perm, callback) =>
+    callback(appMayUse(perm, wc.getURL())),
   );
   // No STANDING device grants: a port is usable only once the user picked it in
   // the chooser above, exactly as in Chrome. Granting by origin here made
@@ -250,6 +223,27 @@ function installSerialChooser(): void {
   // 4 ports after one was chosen — so anything that ever reconnects to "the
   // last port" would pick one nobody chose.
   session.defaultSession.setDevicePermissionHandler(() => false);
+}
+
+// ─── Content-Security-Policy ──────────────────────────────────────────────────
+
+/**
+ * The website's policy (electron/contentSecurityPolicy.ts), on the app's own pages.
+ * Report-only, like the website's. Scoped to `app://rapidcam/*`, so the sign-in popup
+ * and the G-code editor, which are other sites, keep the policy they send.
+ */
+function reportContentSecurityPolicy(): void {
+  session.defaultSession.webRequest.onHeadersReceived(
+    { urls: [`${APP_ORIGIN}/*`] },
+    (details, callback) => {
+      callback({
+        responseHeaders: {
+          ...details.responseHeaders,
+          "Content-Security-Policy-Report-Only": [CONTENT_SECURITY_POLICY],
+        },
+      });
+    },
+  );
 }
 
 // ─── Menu ─────────────────────────────────────────────────────────────────────
@@ -428,6 +422,7 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(async () => {
     installMenu();
     serveWebRoot();
+    reportContentSecurityPolicy();
     installSerialChooser();
     createWindow();
     // Windows and Linux pass the file on the command line.

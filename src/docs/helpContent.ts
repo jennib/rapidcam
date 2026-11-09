@@ -367,7 +367,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Parametric Variables & Formulas",
-        body: 'Define named variables in the Variables panel (right sidebar, Draw tab) with "+ Add variable", then drive an entire model from a few master values. Refer to a variable by its bare name — there is no prefix or sigil. Names must be valid identifiers: letters, digits and underscores, not starting with a digit.',
+        body: 'Define named variables in the Variables panel (right sidebar, Draw tab) with "+ Add variable", or by typing name=value into a dimension: length=100 creates the variable length and binds the dimension to it. Then drive an entire model from a few master values. Refer to a variable by its bare name — there is no prefix or sigil. Names must be valid identifiers: letters, digits and underscores, not starting with a digit.',
         codeSnippet: {
           title: "Example Parametric Variables & Formulas",
           code: "plate_width = 240\nplate_height = 120\nmaterial_thickness = 12.7mm\nhole_dia = 1/4in\nhole_margin = material_thickness * 1.5\npocket_depth = material_thickness - 3",
@@ -431,6 +431,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "V-Carve (3D Engraving): Create crisp lettering and decorative carvings with variable-depth 3D toolpaths using V-groove bits (60°, 90°, 120°).",
           "V-Carve Inlay: One design carved into two boards — a pocket in board A and a mirrored plug in board B — which you saw off, flip, and glue into the pocket.",
           "Drill Operation: Plunge or peck-drill holes at the centers of selected circles or points.",
+          "Drag Knife: Cut vinyl, card, leather or gasket sheet with a swivel knife held in the spindle, which stays off.",
           "Laser Cut / Engrave: Power presets, kerf compensation, vector scoring, and raster image engraving.",
         ],
       },
@@ -467,12 +468,44 @@ export const HELP_TOPICS: HelpTopic[] = [
         },
       },
       {
+        heading: "Checking a cut against the drawing (experimental)",
+        body: "Turn this on in Machine Settings, under Experimental. When you export G-code (the whole job, one toolpath, a selection, or a flip job), RapidCAM reads the program back, simulates the cutter, and compares what it removes with the shapes you drew. The export preview, or the pre-flight dialog for a single toolpath, lists what it finds:  material the drawing keeps that would be cut, material the drawing removes that would be left uncut, and a wrong tab count, depth or cutter. It assumes a perfect machine, with no deflection, backlash or runout, so a clean result is not a guarantee. Placement errors under about half a millimetre may not show.",
+        tips: [
+          "Click a finding to light its shapes on the canvas.",
+          "What if the stock were thicker or thinner? checks copies at 20% thicker and 20% thinner. A depth typed as a number, rather than as a formula of the stock, is the usual reason a profile stops cutting through when the stock changes.",
+          "A profile whose cut stops short of the bottom of the stock is flagged as attached: the part stays held, however good the rest of the cut is.",
+          "Each side of a flip job is checked against its own drawing: the bottom side against its mirrored copy. Not checked yet: laser, rotary and inlay jobs; V-bit, ball-nose and relief operations; and pockets cut from text.",
+        ],
+        callout: {
+          type: "note",
+          title: "Information, not a finding",
+          text: "A profile's cut runs a little past its outline at sharp outside corners, about 0.4 times the tool radius. It only removes waste, so the check reports it as information.",
+        },
+      },
+      {
         heading: "Facing & Surfacing",
         body: "A facing toolpath skims a surface flat, and is the one operation that needs no geometry selected — it takes its extent from the job. Choose whether it skims the blank or the spoilboard, and it runs the cutter a full tool radius past every edge, which is what cleans up a blank that is slightly over size or out of square.",
         callout: {
           type: "warning",
           title: "Surfacing the spoilboard is its own job",
           text: "It cuts your wasteboard, with the machine empty. Take the workpiece off, check no clamp stands in the way, and zero X, Y and Z on the spoilboard itself — not on stock. RapidCAM posts a setup banner into the program and refuses to pass pre-flight if a spoilboard pass shares a program with cutting toolpaths: one Z zero cannot be right for both.",
+        },
+      },
+      {
+        heading: "Drag Knife: vinyl, card and leather",
+        body: "A Drag Knife toolpath cuts thin sheet with a swivel knife (a Donek-style holder) clamped in the collet. The spindle is never switched on for it. Pick the lines to cut, open or closed, and set the blade offset from the knife's maker, the cut depth, and the feed. The blade's tip trails the centre of the holder by that offset, so RapidCAM moves the holder ahead of the tip: the tip follows your lines, and corners come out sharp instead of rounded.",
+        tips: [
+          "Swivel at corners sharper than: at a corner at least this sharp the knife lifts to the swivel depth and the holder circles the corner, so the blade turns to the new direction before it cuts. Gentler bends and curves are cut without stopping. 10° is a common starting point.",
+          "Swivel depth: shallower than the cut, so the turn does not score the material, but still in it — the blade needs the material to turn.",
+          "Load the knife with its blade pointing right (+X). The program assumes that, and from then on knows where the blade points after every cut.",
+          "Each cut starts with a short lead-in so the blade is lined up before your line begins. A closed shape starts at its sharpest corner and re-cuts the end of its own outline first, which also makes sure the shape comes away cleanly where it closes. An open line starts with a slit three blade offsets long before its first point.",
+          "Changing between the knife and a cutter is always a tool change, even under the same tool number, and the spindle starts again only for the cutter.",
+          "The path drawn on the canvas is the holder's: it runs a blade offset past each sharp corner and arcs round it. The 3-D preview shows the slit the tip cuts.",
+        ],
+        callout: {
+          type: "note",
+          title: "Not yet run on a real knife",
+          text: "The offset and swivel geometry are checked by simulating a trailing blade over the posted program, not on a machine. Cut a test square in scrap first, and check its corners.",
         },
       },
       {
@@ -657,6 +690,100 @@ export const HELP_TOPICS: HelpTopic[] = [
           type: "note",
           title: "GRBL M4 Dynamic Laser Mode",
           text: "Always use M4 (Dynamic Laser Power) for raster engraving on GRBL controllers. M4 automatically scales laser output power with machine acceleration/deceleration, preventing burned, over-exposed edges at the ends of scan lines.",
+        },
+      },
+    ],
+  },
+
+  // ==========================================
+  // 6b. TUFTING
+  // ==========================================
+  // Every claim here is read off cam/tuftgcode.ts, cam/tufting/* and the
+  // Machine Settings / toolpath dialog rows (tuftMachineSection.ts,
+  // sections/tuftSection.ts). Change one of those and this changes with it.
+  {
+    id: "tufting",
+    title: "Tufting Rugs with a CNC Tufting Gun",
+    category: "CAM & Toolpaths",
+    summary:
+      "Set up a tufting gun, fill shapes with rows of yarn or follow lines, and post G-code that keeps the gun facing the way it travels.",
+    keywords: [
+      "tufting",
+      "tuft",
+      "rug",
+      "yarn",
+      "carpet",
+      "tufting gun",
+      "pile",
+      "a axis",
+      "grblhal",
+      "mirror",
+    ],
+    sections: [
+      {
+        heading: "Set up the machine",
+        body: 'Choose "Tufting gun (rug)" as the machine type in New Project or Machine Settings. The drawing is the rug as it should look from the front; the frame of cloth is the stock. Machine Settings then shows a Tufting gun section:',
+        tips: [
+          "Needle in at Z and Needle out at Z: where Z presses the gun's foot against the cloth, and where it lifts the needle clear to travel and turn. Zero Z with the foot touching the cloth.",
+          'Gun turning (A axis): "To set angles" stitches each line with the gun at the nearest of the angles you list (0, 45, 90, 135, 180 to start with) and turns between them only when it stops. "Freely, while stitching" turns the gun along curves between a lowest and highest angle, and stops to turn at corners sharper than the angle you set.',
+          "Turn in place with the needle in: where one stitch ends exactly where the next starts, the gun turns there, up to half a turn, with the needle in, instead of lifting out, turning and going back in. A bigger turn is made with the needle out. On to start with; untick it if your gun has to come out of the cloth to turn.",
+          "Stop the gun to turn: the gun stops for each turn in place and starts again after, so it doesn't keep sewing on one spot while it turns. Each turn then takes the two waits below as well. It needs both Gun on and Gun off. Settings saved before this option existed keep the gun running until you tick it.",
+          "Gun turn speed: how fast the gun turns on its own, in degrees a minute, in place and at the start of a run with the needle out. 0 turns at the controller's rapid speed for A. The controller's own limit for A still applies.",
+          "Y only moves up while stitching: every line is stitched bottom to top, and the gun travels back down with the needle out.",
+          "Mirror left-right: a rug is tufted from its back, so the program is mirrored for the front to read the way you drew it. Untick it if your design is already mirrored.",
+          "Gun on and Gun off: the G-code that switches the gun (M3 S1000 and M5 to start with). Leave them blank to run the gun by hand. Wait after gun on gives it time to reach speed; Wait after gun off pauses before the needle lifts, for a gun that runs on for a moment after it is switched off, such as one that stops itself with its needle and scissor clear of the cloth. A pause can't move a gun that has already stopped with a tool in the cloth.",
+        ],
+        callout: {
+          type: "note",
+          title: "Which way is A0",
+          text: "A0 means the gun travels right (+X), A90 up and A180 left, as seen from the gun's side of the cloth. Zero your A axis that way. If it turns the wrong way, reverse the A direction on the controller ($3 on grblHAL). If your A limit switch is on the left, set A0 points to Left: A0 is then left, A90 up and A180 right, and A has to turn the other way, so reverse its direction ($3) and its homing direction ($23).",
+        },
+      },
+      {
+        heading: "One toolpath per yarn",
+        body: "A tufting job has two toolpath types:",
+        tips: [
+          "Tuft fill: fills each closed shape with rows of yarn, Row spacing apart, after tufting its outline (untick Tuft the outline first to skip it). Rows run vertical, horizontal or diagonal; holes such as the middle of an O stay empty.",
+          "Tuft line: tufts one row of yarn along each line, open or closed. Lines that meet end to end are joined first, so the gun doesn't lift at every join.",
+          "Stop to change yarn first puts an M0 pause before the toolpath, never before the first one. Set a Yarn Change position in Project Settings and the gun moves there before each pause.",
+          "If your controller runs its own tool-change routine, set Yarn change to Tool change (T… M6) in Machine Settings. The program then writes T1 M6 before the first toolpath and T2 M6, T3 M6… at each yarn change instead of the pause, and leaves moving to a change position to the controller.",
+          "Stitch speed is how fast the gun travels while it tufts.",
+        ],
+      },
+      {
+        heading: "From a picture",
+        body: "Image to Tufting, in the toolpaths panel, turns a picture into a job: pick the picture, the rug's width and how many colours to find, and each colour becomes a yarn with its own layer and Tuft fill.",
+        tips: [
+          "Each colour row shows the colour found beside the yarn's colour. Rename the yarn, set its colour to your real yarn, give two colours the same yarn, or set a colour to Don't tuft to leave bare cloth. The see-through part of a PNG starts as Don't tuft.",
+          "The preview is what gets tufted: the picture at half a row per square, with patches smaller than Smallest patch joined to the colour around them.",
+          "Neighbouring colours share their border exactly, so there is no gap and no double row between them. The fills skip Tuft the outline first for the same reason.",
+          "The largest yarn comes first. Drag the toolpaths into your own order; the yarn changes follow.",
+          "Flat artwork and logos work best. The shading in a photo turns into bands of colour.",
+        ],
+      },
+      {
+        heading: "How the program is stitched",
+        body: "Each stretch of stitching is one run: travel with the needle out while the gun turns, needle in, gun on and a short wait, stitch, gun off, needle out. When the next run starts exactly where one ends and Turn in place is on, the gun turns where it stands instead (stopping for the turn if Stop the gun to turn is on), and carries on. RapidCAM cuts every line into runs the gun can stitch facing the way it travels:",
+        tips: [
+          "When Y only goes up, a line drawn downhill is stitched from its lower end, and a circle becomes two halves, each stitched bottom to top.",
+          "A gun with set angles stops to turn wherever a line needs a different angle: in place with Turn in place on, otherwise with the needle out. A freely turning gun turns as it stitches, using inverse-time (G93) moves so turning doesn't slow the stitch.",
+          "Curves are posted as arcs (G2/G3) wherever a gun with set angles holds one angle round them. A freely turning gun's curves stay short straight moves, because it turns along them.",
+          "Upright fill rows are all stitched bottom to top, each a run of its own. Rows across alternate direction, and with Turn in place on, each row is joined to the next by a short stitch along the shape's edge, so most shapes fill without lifting; a hole, a dent in the edge or a very shallow edge still takes a lift. With Turn in place on, across is the quickest fill, and it is the one a new Tuft Fill starts with.",
+          "A line in a direction the gun can't face at all is left out, and the program says so in a NOTE.",
+        ],
+      },
+      {
+        heading: "Checks and preview",
+        body: "Before you export, the pre-flight reads the finished program back and reports any rapid with the needle in the cloth, any stitch that moves down when Y may only go up, any turn with the needle in that the gun can't make, any angle the gun can't reach, any stitch that doesn't run the way the gun is pointing, and any stitch outside the frame.",
+        tips: [
+          "The drawing shows every toolpath's stitch paths in its colour, over the design as you drew it. Select a toolpath to see its travel moves and arrows for the way each run is stitched; with View ▸ Tool Swath on, it is drawn as wide as a row of yarn.",
+          "The 3-D preview has nothing to carve for a tufting job, and says so.",
+          "The run-time estimate leaves out the time the gun takes to turn.",
+        ],
+        callout: {
+          type: "warning",
+          title: "Dry-run the first program",
+          text: "Tufting support is new and has not yet run on a real tufting machine. Run your first program with the gun switched off and no cloth in the frame, and watch that the gun turns and travels the way you expect.",
         },
       },
     ],

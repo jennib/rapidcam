@@ -36,6 +36,7 @@ test("laser rotary: cylinder stock, beam-only settings, substituted-axis program
     "CNC Mill — Rotary / 4th axis",
     "Laser",
     "Laser — Rotary (cylinder)",
+    "Tufting gun (rug)",
   ]);
 
   // Rotary stock (Length × Diameter) for both rotary heads; the Z0 reference is

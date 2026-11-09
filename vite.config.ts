@@ -108,7 +108,17 @@ export default defineConfig({
   build: {
     target: "es2022",
     outDir: "dist",
-    sourcemap: true,
+    /**
+     * No source maps in the deployed build. A `.map` carries the original source of
+     * every module (about 340 app files here), and it is public: Vercel serves all of
+     * `dist/`. Nothing in the deploy path needs one, and the desktop installer already
+     * leaves `*.map` out.
+     *
+     * `RCAM_SOURCEMAP=1 npm run build` writes them for local analysis, such as the
+     * chunk attribution quoted above, which needs them. Nothing in the repo's scripts
+     * sets it. test/webBuildSourcemaps.test.ts holds this default.
+     */
+    sourcemap: process.env.RCAM_SOURCEMAP === "1",
     /**
      * Set just above the current main chunk so real growth still warns, rather
      * than silenced outright. A limit that fires on every build is not a

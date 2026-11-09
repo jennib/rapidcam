@@ -7,7 +7,7 @@ import { collectClosedLoops } from "../../../cam/loops";
 import { regionAtPoint } from "../../../cam/regions";
 import { findReliefPair } from "../../../cam/reliefOps";
 import { type CAMOperation, OP_HONOURS_START_DEPTH } from "../../../cam/types";
-import type { CADDocument } from "../../../model/document";
+import { type CADDocument, headOf } from "../../../model/document";
 import { RasterImageEntity } from "../../../model/entities";
 import { uniqueId } from "../../../model/ids";
 import {
@@ -27,6 +27,7 @@ import { blurbFor, labelFor, OP_TYPE_BY_COMBO, opTypesFor } from "../opTypeInfo"
 import { buildDialogShell, dField, type DialogBox } from "./dialogDom";
 import { createInitialOpState, OpDialogEvents, type OpState } from "./opDialogState";
 import { buildCutSection } from "./sections/cutSection";
+import { buildDragKnifeSection } from "./sections/dragKnifeSection";
 import { buildGeometrySection } from "./sections/geometrySection";
 import { buildInlaySection } from "./sections/inlaySection";
 import { buildLaserSection } from "./sections/laserSection";
@@ -35,6 +36,7 @@ import { buildPerforateSection } from "./sections/perforateSection";
 import { buildReliefRoughSection } from "./sections/reliefRoughSection";
 import { buildTabsSection } from "./sections/tabsSection";
 import { buildToolSection } from "./sections/toolSection";
+import { buildTuftSection } from "./sections/tuftSection";
 
 export interface OpDialogOptions {
   doc: CADDocument;
@@ -56,6 +58,9 @@ export function openOpDialog(options: OpDialogOptions): void {
   // sections and shows a laser section (power/passes/feed) instead, and the
   // op-type list narrows to the two that map to a beam (cut + engrave).
   const isLaser = doc.isLaser;
+  // A tufting gun has no tool, no depth and no beam: one short section of its
+  // own replaces all of them, and the type list narrows to its two types.
+  const isTufting = doc.isTufting;
   const preSelectedEnts = doc.entities.filter((e) => e.selected && !e.isConstruction);
 
   const state: OpState = createInitialOpState(existing, doc, preSelectedEnts);
@@ -97,7 +102,7 @@ export function openOpDialog(options: OpDialogOptions): void {
   // the two native routes that were measured and rejected, and why. A real
   // `<select>` still backs it and still carries `data-testid="op-type-select"`,
   // so every existing consumer and spec drives the same element as before.
-  const machine = isLaser ? "laser" : "mill";
+  const machine = headOf(doc.machineKind);
   const combos = opTypesFor(machine);
   const typePicker = buildOpTypePicker({
     testId: "op-type-select",
@@ -144,7 +149,7 @@ Pairs with ${info.pairsWith}`
   const updateTypeHint = (): void => {
     const info = OP_TYPE_BY_COMBO[state.combo];
     typeArt.replaceChildren(opTypeDiagram(state.combo));
-    typeBlurb.textContent = blurbFor(info, isLaser ? "laser" : "mill");
+    typeBlurb.textContent = blurbFor(info, machine);
     typePairs.textContent = info.pairsWith ? `Pairs with ${info.pairsWith}` : "";
     typePairs.style.display = info.pairsWith ? "" : "none";
   };
@@ -162,9 +167,10 @@ Pairs with ${info.pairsWith}`
   // Hidden for a laser (no spindle/Z/tool-library concept); the laser section
   // below carries the feed instead.
   const toolSec = buildToolSection(doc, state, events);
-  if (isLaser) toolSec.style.display = "none";
+  if (isLaser || isTufting) toolSec.style.display = "none";
 
   const cut = buildCutSection(doc, state, events);
+  if (isTufting) cut.root.style.display = "none";
   // V-carve inlay fit — the four numbers that make a plug seat in a pocket.
   const inlay = buildInlaySection(doc, state, events);
   // Roughing stage — a 3-D Relief's second tool + stepdown/stepover/allowance.
@@ -180,6 +186,19 @@ Pairs with ${info.pairsWith}`
   if (!isLaser) perforate.root.style.display = "none";
   const lead = buildLeadSection(doc, state);
   if (isLaser) lead.root.style.display = "none";
+  const tuft = buildTuftSection(doc, state);
+  if (!isTufting) tuft.root.style.display = "none";
+  // A drag knife swaps its own section in for Tool and Cut (see
+  // updateAllSections); it is a mill type, so a laser or tufting job never shows it.
+  const knife = buildDragKnifeSection(doc, state);
+  knife.root.style.display = "none";
+  // Every other section decides its own visibility in `update()` from the op
+  // type, which a tufting job never calls (see updateAllSections) — so a section
+  // that happens to start visible stayed visible. The inlay fit did: a tufting
+  // background showed "Pocket depth" and "Glue gap". Hide them all outright.
+  if (isTufting)
+    for (const s of [cut.root, inlay.root, rough.root, laser.root, tabs.root, perforate.root, lead.root])
+      s.style.display = "none";
   const geom = buildGeometrySection(doc, state, events);
 
   // Geometry FIRST, above the tool and the numbers.
@@ -193,12 +212,15 @@ Pairs with ${info.pairsWith}`
   body.appendChild(geom.root);
   body.appendChild(toolSec);
   body.appendChild(cut.root);
+  // Where Tool and Cut stand — a knife shows it instead of them.
+  body.appendChild(knife.root);
   body.appendChild(inlay.root);
   body.appendChild(rough.root);
   body.appendChild(laser.root);
   body.appendChild(tabs.root);
   body.appendChild(perforate.root);
   body.appendChild(lead.root);
+  body.appendChild(tuft.root);
 
   const { renderEntities, startPickMode, stopPickMode, getPickActive } = geom;
   geomCleanup = geom.cleanup;
@@ -246,7 +268,7 @@ Pairs with ${info.pairsWith}`
   }
 
   // Face (Two-sided)
-  if (doc.flip && !isLaser) {
+  if (doc.flip && !isLaser && !isTufting) {
     const faceSel = document.createElement("select");
     for (const [v, label] of [
       ["top", t("toolpath.faceTop")],
@@ -265,6 +287,11 @@ Pairs with ${info.pairsWith}`
   }
 
   const updateAllSections = () => {
+    if (isTufting) {
+      tuft.update();
+      geom.updateModeVisibility();
+      return;
+    }
     cut.update();
     inlay.update();
     rough.update();
@@ -275,6 +302,13 @@ Pairs with ${info.pairsWith}`
     if (!isLaser) {
       tabs.update();
       lead.update();
+      // After cut.update(), which shows its section for every mill type: a knife
+      // has no tool or cut rows of a cutter's, only its own.
+      const isKnife = state.combo === "drag-knife";
+      toolSec.style.display = isKnife ? "none" : "";
+      if (isKnife) cut.root.style.display = "none";
+      knife.root.style.display = isKnife ? "" : "none";
+      if (isKnife) knife.update();
     }
     geom.updateModeVisibility();
   };
@@ -389,7 +423,8 @@ Pairs with ${info.pairsWith}`
       followPattern: state.followPattern ? undefined : false,
       // Double-sided: persist "bottom" only; "top" is the default, so omit it.
       face: doc.flip && state.face === "bottom" ? "bottom" : undefined,
-      toolId: state.toolId,
+      // A knife is not a library cutter: a tool link would overwrite its feeds.
+      toolId: type === "drag-knife" ? undefined : state.toolId,
       toolType: state.toolType,
       toolNumber: state.toolNumber,
       diameter: state.diameter,
@@ -403,7 +438,12 @@ Pairs with ${info.pairsWith}`
       plungeRate: state.plungeRate,
       spindleSpeed: state.spindleSpeed,
       safeZ: state.safeZ,
-      depth: type === "inlay" ? -Math.abs(state.pocketDepth) : state.depth,
+      depth:
+        type === "inlay"
+          ? -Math.abs(state.pocketDepth)
+          : type === "drag-knife"
+            ? -Math.abs(state.dragKnifeDepth)
+            : state.depth,
       // Omitted unless it is doing something, so a saved file gains the field
       // only where it changes the cut — and so an op type that ignores it (or a
       // laser job) cannot carry a number that looks like it works. `cam/lint.ts`
@@ -442,7 +482,7 @@ Pairs with ${info.pairsWith}`
       glueGap: type === "inlay" ? state.glueGap : undefined,
       sawAllowance: type === "inlay" ? state.sawAllowance : undefined,
       inlayMargin: type === "inlay" ? state.inlayMargin : undefined,
-      coolant: state.coolant !== "off" ? state.coolant : undefined,
+      coolant: state.coolant !== "off" && type !== "drag-knife" ? state.coolant : undefined,
       pocketStrategy: type === "pocket" ? state.pocketStrategy : undefined,
       faceTarget: type === "face" ? state.faceTarget : undefined,
       faceOverhang: type === "face" && state.faceOverhang > 0 ? state.faceOverhang : undefined,
@@ -541,6 +581,15 @@ Pairs with ${info.pairsWith}`
         !isLaser && reliefImageFields && state.reliefBoundaryOffset !== 0
           ? state.reliefBoundaryOffset
           : undefined,
+      // Tufting: written only for the types that read them, and the two
+      // default-on switches only when switched off (see CAMOperation).
+      tuftRowSpacing: type === "tuft-fill" ? state.tuftRowSpacing : undefined,
+      tuftFillAngle: type === "tuft-fill" ? state.tuftFillAngle : undefined,
+      tuftOutline: type === "tuft-fill" && !state.tuftOutline ? false : undefined,
+      tuftPause: (type === "tuft-fill" || type === "tuft-line") && !state.tuftPause ? false : undefined,
+      dragKnifeOffset: type === "drag-knife" ? state.dragKnifeOffset : undefined,
+      dragKnifeAngle: type === "drag-knife" ? state.dragKnifeAngle : undefined,
+      dragKnifeSwivelDepth: type === "drag-knife" ? state.dragKnifeSwivelDepth : undefined,
       paramExprs: Object.keys(state.paramExprs).length > 0 ? { ...state.paramExprs } : undefined,
     };
 

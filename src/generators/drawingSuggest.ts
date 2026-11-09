@@ -143,7 +143,8 @@ function diameterLabel(d: number): string {
 }
 
 export function suggestDrawingOps(doc: CADDocument): DrawingSuggestions {
-  if (doc.isLaser) return { ops: [], skipped: [] };
+  // Mill rules only: a laser and a tufting gun have their own toolpath types.
+  if (doc.isLaser || doc.isTufting) return { ops: [], skipped: [] };
 
   const covered = coveredIds(doc);
   const candidates = doc.entities.filter(

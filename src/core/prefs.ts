@@ -16,6 +16,7 @@
  */
 
 import type { MachineMotion } from "../cam/timeEstimate";
+import type { TuftMachine } from "../cam/tufting/tuftMachine";
 import { StorageKeys } from "./storageKeys";
 
 const START_KEY = StorageKeys.gcodeCustomStart;
@@ -139,6 +140,27 @@ export function isToolChangerAssumed(): boolean {
     return localStorage.getItem(TOOL_CHANGER_KEY) === null;
   } catch {
     return true;
+  }
+}
+
+/**
+ * Experimental: run the drawing check (src/cam/drawingCheck) on every mill export.
+ * Off by default, and per browser like the other machine preferences.
+ */
+const DRAWING_CHECK_KEY = StorageKeys.drawingCheck;
+export function getDrawingCheck(): boolean {
+  try {
+    return localStorage.getItem(DRAWING_CHECK_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setDrawingCheck(v: boolean): void {
+  try {
+    localStorage.setItem(DRAWING_CHECK_KEY, v ? "1" : "0");
+  } catch {
+    /* storage disabled: the preference simply does not persist */
   }
 }
 
@@ -554,6 +576,48 @@ export function setClampCeiling(mm: number | null): void {
     if (mm != null && Number.isFinite(mm) && mm > 0 && mm <= CLAMP_CEILING_MAX) {
       localStorage.setItem(CLAMP_CEILING_KEY, String(mm));
     } else localStorage.removeItem(CLAMP_CEILING_KEY);
+  } catch {
+    /* private mode / storage disabled — preference simply doesn't persist */
+  }
+}
+
+/**
+ * The tufting machine on this computer — Z positions, gun angles, gun on/off —
+ * as stored, or `{}` when it has never been set. NOT sanitized here: `core/`
+ * imports `cam/` for types only, so every reader runs it through
+ * `sanitizeTuftMachine` (the generator and the pre-flight already do), which
+ * also turns `{}` into the defaults.
+ */
+export function getTuftMachine(): Partial<TuftMachine> {
+  try {
+    const raw = localStorage.getItem(StorageKeys.machineTufting);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === "object") {
+      // Settings saved before "Turn in place" existed were saved for a gun the
+      // program lifted to turn — and the stop mode they chose was labelled
+      // "needle out". Keep it that way rather than start turning a needle in
+      // the cloth that may not be built for it; the box is there to tick.
+      // A fresh profile, with nothing stored, gets the default.
+      //
+      // The same for "Stop the gun to turn": saved before it existed, the gun
+      // ran through every turn on a machine that is already sewing. Stopping it
+      // there with a tool in the cloth is its owner's call, not an upgrade's.
+      const stored = parsed as Partial<TuftMachine>;
+      return {
+        ...stored,
+        pivotInCloth: "pivotInCloth" in stored ? stored.pivotInCloth : false,
+        stopGunToTurn: "stopGunToTurn" in stored ? stored.stopGunToTurn : false,
+      };
+    }
+  } catch {
+    /* storage disabled or unreadable — the defaults */
+  }
+  return {};
+}
+
+export function setTuftMachine(m: TuftMachine): void {
+  try {
+    localStorage.setItem(StorageKeys.machineTufting, JSON.stringify(m));
   } catch {
     /* private mode / storage disabled — preference simply doesn't persist */
   }

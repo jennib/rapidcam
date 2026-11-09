@@ -50,6 +50,7 @@ const MACHINE_KIND_KEYS: Record<MachineKind, string> = {
   "mill-rotary": "machineKinds.millRotary",
   laser: "machineKinds.laser",
   "laser-rotary": "machineKinds.laserRotary",
+  tufting: "machineKinds.tufting",
 };
 
 /** A machine kind's menu label in the reader's language (English: `MACHINE_KINDS`). */

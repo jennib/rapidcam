@@ -117,6 +117,9 @@ function baseOp(doc: CADDocument, spec: OpSpec, entityIds: string[]): CAMOperati
  * against the live document geometry.
  */
 export function buildOp(doc: CADDocument, spec: OpSpec, entityIds: string[]): CAMOperation | null {
+  // A generator's operations are cuts; a tufting gun has none to offer, so the
+  // geometry is left for the user to tuft.
+  if (doc.isTufting) return null;
   if (doc.isLaser) {
     // Beam machines: profiles cut with the laser fields set (materialTest
     // precedent — toolType is required but meaningless); pockets have no

@@ -41,6 +41,9 @@ import { backplotOpsInWorker, type OpBackplotResult } from "../../cam/gcodeWorke
 import { flipUsesPins, opFace } from "../../cam/flip";
 import { reliefImageIds } from "../../cam/reliefOps";
 import { resolveOpTool, type CAMOperation } from "../../cam/types";
+import { tuftRowSpacing } from "../../cam/tuftgcode";
+import { tuftFrame } from "../../cam/tufting/tuftGeometry";
+import { sanitizeTuftMachine } from "../../cam/tufting/tuftMachine";
 import { type BackplotLayer, type CADDocument, resolveOrigin } from "../../model/document";
 import { COLORS } from "../../view/colors";
 import { opColor } from "./opColors";
@@ -165,7 +168,14 @@ export class CamBackplotManager {
           opId: op.id,
           color: opColor(this.doc, op.id),
           segments,
-          diameter: resolveOpTool(op, this.doc.tools).diameter,
+          // A tufting op has no cutter: the width it leaves is a row of yarn.
+          // A knife leaves a slit with no width, and the path drawn is its
+          // holder's, not the blade's — so no swath at all.
+          diameter: this.doc.isTufting
+            ? tuftRowSpacing(op)
+            : op.type === "drag-knife"
+              ? 0
+              : resolveOpTool(op, this.doc.tools).diameter,
           ...(drill ? { drill: true } : {}),
           ...(variant === "male" ? { variant: "male" as const } : {}),
           ...(bottomFace ? { face: "bottom" as const } : {}),
@@ -263,6 +273,12 @@ export class CamBackplotManager {
       // promise canvas coordinates and the renderer can stay ignorant of CAM.
       const { ox, oy } = resolveOrigin(this.doc);
       const opts = this.getGcodeOpts();
+      // A tufting program is also MIRRORED (it is stitched from the back of the
+      // cloth), so its coordinates map back through the same frame that made
+      // them — otherwise every path would draw on the wrong side of the frame.
+      const toCanvas = this.doc.isTufting
+        ? tuftFrame(this.doc, sanitizeTuftMachine(opts.tufting)).toDesign
+        : (p: { x: number; y: number }) => ({ x: p.x + ox, y: p.y + oy });
 
       const file = async (entries: PendingEntry[], extra: GCodeOptions): Promise<void> => {
         if (entries.length === 0) return;
@@ -281,7 +297,7 @@ export class CamBackplotManager {
             segments.map((s) => ({
               rapid: s.rapid,
               ...(s.plunge ? { plunge: true } : {}),
-              pts: s.pts.map((p) => ({ x: p.x + ox, y: p.y + oy })),
+              pts: s.pts.map(toCanvas),
             })),
           );
         }

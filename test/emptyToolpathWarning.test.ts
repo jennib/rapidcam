@@ -182,10 +182,13 @@ test("only the ops that legitimately cut nothing are exempt from the silent noti
     .filter(([, cuts]) => !cuts)
     .map(([type]) => type)
     .sort();
-  expect(exempt).toEqual(["face", "score"]);
+  // The two tufting types too: a tufting gun adds yarn and removes nothing, so
+  // "left the stock untouched" is every tufting job's correct result.
+  const BY_DESIGN = ["face", "score", "tuft-fill", "tuft-line"];
+  expect(exempt).toEqual(BY_DESIGN);
 
   for (const [type, cuts] of Object.entries(OP_EXPECTED_TO_CUT)) {
-    if (type === "face" || type === "score") continue;
+    if (BY_DESIGN.includes(type)) continue;
     expect(cuts, `${type} removing nothing is a defect and must still be reported`).toBe(true);
   }
 });

@@ -115,6 +115,8 @@ describe("machine lists match what the app can actually do", () => {
       "relief",
       "drill",
       "face",
+      // Last: a knife is a different tool in the collet, not another way to mill.
+      "drag-knife",
     ]);
   });
 
@@ -125,6 +127,11 @@ describe("machine lists match what the app can actually do", () => {
       "engrave",
       "score",
     ]);
+  });
+
+  test("a tufting gun lists fill first, then line", () => {
+    // Fill first: a rug is mostly filled shapes, and a list is read top down.
+    expect(opTypesFor("tufting").map((t) => t.combo)).toEqual(["tuft-fill", "tuft-line"]);
   });
 
   test("score is laser-only and facing is mill-only", () => {

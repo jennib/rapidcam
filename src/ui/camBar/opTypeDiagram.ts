@@ -30,6 +30,8 @@ const CUT =
   "fill:var(--accent,#2d6cdf);fill-opacity:0.32;stroke:var(--accent,#5a9bff);stroke-width:1.1;stroke-linejoin:round";
 /** The tool, where showing it is the point (drill, chamfer). */
 const TOOL = "fill:none;stroke:var(--accent,#5a9bff);stroke-width:1.4;stroke-linecap:round";
+/** Yarn a tufting toolpath ADDS — drawn as pile, never as removed material. */
+const YARN = "fill:none;stroke:var(--accent,#5a9bff);stroke-width:2;stroke-linecap:round";
 /** Dashed: something referred to but not cut by THIS op. */
 const HINT =
   "fill:none;stroke:var(--text,#c8ccd2);stroke-width:1;stroke-dasharray:3 3;opacity:0.55";
@@ -49,6 +51,18 @@ function node<K extends keyof SVGElementTagNameMap>(
 /** The blank in section — the baseline every diagram is drawn against. */
 function slab(svg: SVGSVGElement): void {
   svg.appendChild(node("rect", { x: 8, y: 24, width: W - 16, height: 30, rx: 1 }, STOCK));
+}
+
+/** Tufting cloth in section: the gun works from above, the pile hangs below. */
+function cloth(svg: SVGSVGElement): void {
+  svg.appendChild(node("rect", { x: 8, y: 24, width: W - 16, height: 4, rx: 1 }, STOCK));
+}
+
+/** One loop of pile pushed through the cloth at `x`. */
+function tuft(svg: SVGSVGElement, x: number): void {
+  svg.appendChild(
+    node("path", { d: `M${x - 3} 28 C${x - 4} 50 ${x + 4} 50 ${x + 3} 28` }, YARN),
+  );
 }
 
 const DRAW: Record<OpCombo, (svg: SVGSVGElement) => void> = {
@@ -130,6 +144,27 @@ const DRAW: Record<OpCombo, (svg: SVGSVGElement) => void> = {
     slab(svg);
     svg.appendChild(node("path", { d: "M60 24 L55 35 L65 35 z" }, CUT));
     svg.appendChild(node("path", { d: "M60 6 v12" }, TOOL));
+  },
+  // Nothing is removed: one row of pile, pushed through by the needle above.
+  "tuft-line": (svg) => {
+    cloth(svg);
+    tuft(svg, 60);
+    svg.appendChild(node("path", { d: "M60 6 v14" }, TOOL));
+  },
+  // Rows side by side until the cloth is covered.
+  "tuft-fill": (svg) => {
+    cloth(svg);
+    for (let x = 18; x <= W - 18; x += 12) tuft(svg, x);
+  },
+  // A hairline slit through thin sheet only, the backing under it untouched —
+  // and the knife: the blade's tip trails the holder's axis (dashed) by its
+  // offset, which is the whole reason this toolpath exists.
+  "drag-knife": (svg) => {
+    svg.appendChild(node("rect", { x: 8, y: 30, width: W - 16, height: 22, rx: 1 }, HINT));
+    svg.appendChild(node("rect", { x: 8, y: 24, width: W - 16, height: 6, rx: 1 }, STOCK));
+    svg.appendChild(node("path", { d: "M64 24 L66 30 L68 24 z" }, CUT));
+    svg.appendChild(node("path", { d: "M60 4 V24" }, HINT));
+    svg.appendChild(node("path", { d: "M60 4 V16 L66 28 L60 22" }, TOOL));
   },
 };
 

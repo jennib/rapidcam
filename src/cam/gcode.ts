@@ -62,6 +62,9 @@ import { type ClearingMove, clearCentreRegion, contourParallelClear } from "./cl
 import { facePlan, type Rect } from "./facing";
 import { inlayMarginForOp, inlayParamsForOp, inlayRegions } from "./inlay";
 import { generateLaserGCode } from "./lasergcode";
+import { BLADE_LOADED, type BladeState, dragKnifeGcode, dragKnifeOffset } from "./dragKnife";
+import { generateTuftGCode } from "./tuftgcode";
+import type { TuftMachine } from "./tufting/tuftMachine";
 import { chainLinesIntoPolygons, chainOpenCurvesIntoLoops, collectClosedLoops } from "./loops";
 import { expandOpPatternTargets } from "./patternExpand";
 import { rasterRows, rasterRowsWithIslands } from "./pocket";
@@ -764,6 +767,11 @@ const OP_HEADER_LABEL = {
   drill: "Drill",
   face: "Facing",
   score: "Score / Fold",
+  // Never emitted from here — a tufting document posts through tuftgcode.ts —
+  // but named, so a tufting op reaching this file reads as what it is.
+  "tuft-line": "Tuft Line",
+  "tuft-fill": "Tuft Fill",
+  "drag-knife": "Drag Knife",
 } satisfies Record<CAMOpType, string>;
 
 /**
@@ -2175,9 +2183,21 @@ function toolpathBody(
   bed?: { width: number; height: number } | null,
   /** Inlay only: which board this pass emits. Default "female". */
   inlaySide: "female" | "male" = "female",
+  /** Drag knife only: where the blade points, carried across knife toolpaths. */
+  blade: BladeState = { dir: { ...BLADE_LOADED } },
 ): string[] {
   const lines: string[] = [];
   const entityMap = machinableEntityMap(doc);
+
+  // A tufting toolpath has no tool and no depth; only a tufting document posts
+  // it (tuftgcode.ts). Here — a machine-type change after it was made — it is
+  // skipped and said so, never cut as whatever branch it would fall into.
+  if (op.type === "tuft-line" || op.type === "tuft-fill")
+    return ["; NOTE: tufting toolpath — set the machine type to Tufting to post it; skipped"];
+
+  // A drag knife follows lines with its holder offset and swivelled at corners
+  // so the trailing tip lands on the drawing — nothing below applies to it.
+  if (op.type === "drag-knife") return dragKnifeGcode(op, doc, ox, oy, zOff, blade);
 
   // A chamfer needs a V-bit (the bevel angle comes from the tool) and a width.
   if (op.type === "chamfer") {
@@ -2599,6 +2619,12 @@ export interface GCodeOptions {
    * Off writes the M0 commented out, for a sender or machine that must not pause there.
    */
   pauseAtManualToolChange?: boolean;
+  /**
+   * Tufting only: the machine — Z positions, how the gun turns, how it is
+   * switched (Machine Settings). Machine configuration, never off the document.
+   * Unset = the tufting defaults (see cam/tufting/tuftMachine.ts).
+   */
+  tufting?: Partial<TuftMachine>;
 }
 
 /**
@@ -2772,6 +2798,15 @@ export function generateGCode(
       postProcessor: opts.postProcessor,
     });
   }
+  // A tufting gun has its own program shape (needle in/out, gun angle, yarn
+  // changes) and its own generator; nothing below applies to it.
+  if (doc.isTufting) {
+    return generateTuftGCode(rawOps, doc, {
+      machine: opts.tufting,
+      customStart: opts.customStart,
+      customEnd: opts.customEnd,
+    });
+  }
 
   if (rawOps.length === 0) return "; No toolpaths\nM30\n";
 
@@ -2836,6 +2871,8 @@ function emitProgram(
   const toolSummary = [...toolsSeen.entries()]
     .sort(([a], [b]) => a - b)
     .map(([t, op]) => {
+      if (op.type === "drag-knife")
+        return `T${t} DragKnife(offset ${n(dragKnifeOffset(op))}mm) spindle off`;
       const tl =
         op.toolType === "v-bit"
           ? `V-Bit(${op.vAngle ?? 60}°)`
@@ -2890,6 +2927,13 @@ function emitProgram(
 
   let currentTool: number | null = null;
   let currentSpeed: number | null = null;
+  // Whether the tool in the collet is a drag knife. A knife is never spun, so
+  // swapping between a knife and a cutter is always a tool change — even under
+  // one T-number — and the spindle comes on only for the cutter.
+  let currentIsKnife = false;
+  // Where a loaded knife's blade points; reset when one is loaded (+X, the
+  // convention the operator sets it to — see cam/dragKnife.ts).
+  const blade: BladeState = { dir: { ...BLADE_LOADED } };
 
   const opStart: number[] = [];
   for (let i = 0; i < ops.length; i++) {
@@ -2897,7 +2941,8 @@ function emitProgram(
     // Everything from here — the tool change, the park, the spindle, the toolpath
     // itself — is this toolpath's, and is travelled at ITS retract height.
     opStart.push(lines.length);
-    const toolChanged = op.toolNumber !== currentTool;
+    const knife = op.type === "drag-knife";
+    const toolChanged = op.toolNumber !== currentTool || knife !== currentIsKnife;
     const speedChanged = op.spindleSpeed !== currentSpeed;
     const isFirst = currentTool === null;
 
@@ -2920,7 +2965,11 @@ function emitProgram(
           const tp = doc.toolChangePosition;
           lines.push(`G0 X${n(tp.x)} Y${n(tp.y)} ; park for tool change`);
         }
-        lines.push(`; *** Manual tool change to T${op.toolNumber} (⌀${op.diameter}mm) ***`);
+        lines.push(
+          knife
+            ? `; *** Manual tool change to T${op.toolNumber} (drag knife, blade pointing +X) ***`
+            : `; *** Manual tool change to T${op.toolNumber} (⌀${op.diameter}mm) ***`,
+        );
         // Active by default: the program stops for the swap. The built-in sender pauses
         // at the marker above and does not send this M0 (io/webserial.ts).
         lines.push(
@@ -2930,27 +2979,33 @@ function emitProgram(
         );
       }
 
-      lines.push(`M3 S${op.spindleSpeed} ; spindle on`);
+      if (knife) {
+        lines.push("; drag knife: spindle stays off");
+        blade.dir = { ...BLADE_LOADED };
+      } else lines.push(`M3 S${op.spindleSpeed} ; spindle on`);
       lines.push("");
-    } else if (speedChanged) {
+    } else if (speedChanged && !knife) {
       lines.push(`S${op.spindleSpeed} ; spindle speed change`);
     }
 
     currentTool = op.toolNumber;
     currentSpeed = op.spindleSpeed;
+    currentIsKnife = knife;
 
     // Per-op coolant: switch to this op's mode (spindle is now running). A tool
     // change above already reset it to off, so this re-establishes it; ops that
     // share a tool only emit a command when the mode actually changes.
-    const opCoolant: CoolantMode = coolantSupported ? (op.coolant ?? "off") : "off";
+    // A knife cuts dry: no coolant on vinyl or card, whatever the op carries.
+    const opCoolant: CoolantMode = coolantSupported && !knife ? (op.coolant ?? "off") : "off";
     if (opCoolant !== currentCoolant) {
       lines.push(opCoolant === "off" ? "M9 ; coolant off" : coolantOnCode(opCoolant)!);
       currentCoolant = opCoolant;
     }
 
     const typeLabel = op.type === "profile" ? `Profile (${op.side})` : OP_HEADER_LABEL[op.type];
-    const toolLabel =
-      op.toolType === "v-bit"
+    const toolLabel = knife
+      ? `Drag Knife(offset ${n(dragKnifeOffset(op))}mm)`
+      : op.toolType === "v-bit"
         ? `V-Bit(${op.vAngle ?? 60}°)`
         : op.toolType === "ball-nose"
           ? "Ball Nose"
@@ -2960,7 +3015,9 @@ function emitProgram(
               ? "Tapered Ball Nose"
               : "End Mill";
     lines.push(
-      `; --- ${typeLabel} "${op.name}"  T${op.toolNumber} ⌀${op.diameter}mm ${toolLabel}  depth:${op.depth}mm ---`,
+      knife
+        ? `; --- ${typeLabel} "${op.name}"  T${op.toolNumber} ${toolLabel}  depth:${op.depth}mm ---`
+        : `; --- ${typeLabel} "${op.name}"  T${op.toolNumber} ⌀${op.diameter}mm ${toolLabel}  depth:${op.depth}mm ---`,
     );
     if (op.toolType === "v-bit" && op.type === "engrave") {
       const halfAngle = ((op.vAngle ?? 60) / 2) * (Math.PI / 180);
@@ -2977,6 +3034,7 @@ function emitProgram(
       pp,
       opts.bed,
       opts.inlaySide ?? "female",
+      blade,
     ))
       lines.push(l); // not spread: a relief op can emit 100k+ lines
     lines.push("");
