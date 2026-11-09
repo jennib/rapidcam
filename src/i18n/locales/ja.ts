@@ -128,7 +128,6 @@ export const ja: TranslationDictionary = {
     "copyClipboard": "ファイルをクリップボードにコピー",
     "copyShareLink": "共有リンクをコピー",
     "saveToHub": "rcamhub に保存…",
-    "aiAssistant": "AI アシスタント…",
     "exportStl": "3D メッシュを書き出し (STL)…",
     "exportDxf": "DXF を書き出し",
     "exportSvg": "SVG を書き出し",
@@ -163,6 +162,7 @@ export const ja: TranslationDictionary = {
     "disclaimer": "安全性と免責事項…"
   },
   "topbar": {
+    "aiAssistant": "AI アシスタント",
     "rcamhubAria": "rcamhub — 新しいタブで開きます",
     "untitled": "無題",
     "machine": "マシン",
