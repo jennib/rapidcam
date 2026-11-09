@@ -223,6 +223,8 @@ export const fr: TranslationDictionary = {
     "addToolpath": "+ Ajouter trajectoire",
     "suggestToolpaths": "Proposer des trajectoires",
     "suggestToolpathsTip": "Propose des opérations pour les formes qui n'en ont pas encore. Rien n'est ajouté avant votre confirmation.",
+    "imageToTufting": "Image vers tufting…",
+    "imageToTuftingTip": "Transforme une image en travail de tufting : un fil par couleur, chacun avec son calque et son remplissage tufting.",
     "suggestNothing": "Chaque forme a déjà une trajectoire, ou il n'y a pas de forme fermée à découper.",
     "suggestTitle": "Trajectoires proposées",
     "suggestIntro": "Proposées pour les formes qu'aucune trajectoire ne découpe encore. Décochez celles que vous ne voulez pas.",
@@ -1758,6 +1760,42 @@ export const fr: TranslationDictionary = {
     "height": "Hauteur ({unit})",
     "angle": "Angle (°)",
     "lineSpacing": "Interligne (×)"
+  },
+  "imageTuft": {
+    "title": "Image vers tufting",
+    "tooThin": "Trop fin pour être tufté avec cet espacement de rangs, presque entièrement perdu : {names}. Élargissez le tapis ou rapprochez les rangs.",
+    "note": "Choisissez une image et le nombre de couleurs à trouver. Chaque couleur devient un fil : un calque de formes et un remplissage tufting. Les dessins en aplats et les logos donnent le meilleur résultat ; les ombres d'une photo deviennent des bandes.",
+    "choose": "Choisir une image…",
+    "width": "Largeur du tapis ({unit})",
+    "widthTip": "La hauteur suit la forme de l'image. Le tapis commence au coin inférieur gauche du cadre.",
+    "colours": "Couleurs",
+    "coloursTip": "Nombre de couleurs à trouver dans l'image. Vous pouvez ensuite donner le même fil à deux couleurs, ou en laisser une sans tufting.",
+    "rowSpacing": "Espacement des rangs ({unit})",
+    "rowSpacingTip": "Distance entre les rangs de fil, pour chaque remplissage. Un détail plus fin qu'environ deux rangs ne peut pas être tufté, l'image est donc tracée au demi-rang.",
+    "smallestPatch": "Plus petite tache ({unit})",
+    "smallestPatchTip": "Une tache de couleur plus étroite que ceci rejoint la couleur qui l'entoure, pour que le pistolet ne s'arrête pas pour un point.",
+    "yarns": "Fils",
+    "foundColour": "Couleur trouvée dans l'image",
+    "yarnColour": "Couleur du fil (la couleur du calque)",
+    "useOwn": "Tufter",
+    "useSkip": "Ne pas tufter",
+    "useSame": "Même fil que {n}",
+    "seeThrough": "Transparent",
+    "yarnName": "Fil {n}",
+    "keepPicture": "Garder l'image sous les formes",
+    "keepPictureTip": "Place l'image, en gris, sur un calque verrouillé à part, pour comparer les formes avec elle.",
+    "create": "Créer les trajectoires",
+    "cantRead": "Ce fichier n'a pas pu être lu comme une image.",
+    "nothing": "Rien à tufter : toutes les couleurs sont sur « Ne pas tufter ».",
+    "pictureLayer": "Image",
+    "stats": {
+      "one": "{count} fil · {w} × {h} {unit}",
+      "other": "{count} fils · {w} × {h} {unit}"
+    },
+    "created": {
+      "one": "{count} remplissage tufting ajouté, un par fil, chacun sur son calque.",
+      "other": "{count} remplissages tufting ajoutés, un par fil, chacun sur son calque."
+    }
   },
   "imageTrace": {
     "wholeFrame": "Ce contour est le rectangle de l'image elle-même — le seuil a sélectionné tous les pixels.",

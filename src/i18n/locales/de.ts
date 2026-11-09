@@ -229,6 +229,8 @@ export const de: TranslationDictionary = {
     "addToolpath": "+ Werkzeugweg hinzufügen",
     "suggestToolpaths": "Fräswege vorschlagen",
     "suggestToolpathsTip": "Schlägt Bearbeitungen für Formen vor, die noch keine haben. Nichts wird hinzugefügt, bevor Sie bestätigen.",
+    "imageToTufting": "Bild zu Tufting…",
+    "imageToTuftingTip": "Macht aus einem Bild einen Tufting-Auftrag: ein Garn pro Farbe, jedes mit eigenem Layer und eigener Tufting-Füllung.",
     "suggestNothing": "Jede Form hat bereits einen Fräsweg, oder es gibt keine geschlossene Form zum Schneiden.",
     "suggestTitle": "Vorgeschlagene Fräswege",
     "suggestIntro": "Vorgeschlagen für die Formen, die noch kein Fräsweg schneidet. Entfernen Sie den Haken bei unerwünschten.",
@@ -1765,6 +1767,42 @@ export const de: TranslationDictionary = {
     "height": "Höhe ({unit})",
     "angle": "Winkel (°)",
     "lineSpacing": "Zeilenabstand (×)"
+  },
+  "imageTuft": {
+    "title": "Bild zu Tufting",
+    "tooThin": "Zu schmal zum Tuften bei diesem Reihenabstand, größtenteils weggefallen: {names}. Machen Sie den Teppich breiter oder die Reihen enger.",
+    "note": "Wählen Sie ein Bild und wie viele Farben gesucht werden. Jede Farbe wird ein Garn: ein Layer mit Formen und eine Tufting-Füllung. Flächige Grafiken und Logos eignen sich am besten; die Schattierungen eines Fotos werden zu Streifen.",
+    "choose": "Bild wählen…",
+    "width": "Teppichbreite ({unit})",
+    "widthTip": "Die Höhe folgt der Form des Bildes. Der Teppich beginnt in der unteren linken Ecke des Rahmens.",
+    "colours": "Farben",
+    "coloursTip": "Wie viele Farben im Bild gesucht werden. Danach können Sie zwei Farben dasselbe Garn geben oder eine ungetuftet lassen.",
+    "rowSpacing": "Reihenabstand ({unit})",
+    "rowSpacingTip": "Abstand zwischen den Garnreihen, für jede Füllung. Details feiner als etwa zwei Reihen lassen sich nicht tuften, deshalb wird das Bild mit einer halben Reihe abgetastet.",
+    "smallestPatch": "Kleinster Fleck ({unit})",
+    "smallestPatchTip": "Ein Farbfleck, der schmaler ist, geht in der umgebenden Farbe auf, damit die Pistole nicht für einen Punkt anhält.",
+    "yarns": "Garne",
+    "foundColour": "Im Bild gefundene Farbe",
+    "yarnColour": "Garnfarbe (die Farbe des Layers)",
+    "useOwn": "Tuften",
+    "useSkip": "Nicht tuften",
+    "useSame": "Gleiches Garn wie {n}",
+    "seeThrough": "Transparent",
+    "yarnName": "Garn {n}",
+    "keepPicture": "Bild unter den Formen behalten",
+    "keepPictureTip": "Legt das Bild in Grau auf einen eigenen, gesperrten Layer, um die Formen damit zu vergleichen.",
+    "create": "Werkzeugwege erstellen",
+    "cantRead": "Diese Datei konnte nicht als Bild gelesen werden.",
+    "nothing": "Nichts zu tuften: Alle Farben stehen auf „Nicht tuften“.",
+    "pictureLayer": "Bild",
+    "stats": {
+      "one": "{count} Garn · {w} × {h} {unit}",
+      "other": "{count} Garne · {w} × {h} {unit}"
+    },
+    "created": {
+      "one": "{count} Tufting-Füllung hinzugefügt, eine pro Garn, jede auf ihrem eigenen Layer.",
+      "other": "{count} Tufting-Füllungen hinzugefügt, eine pro Garn, jede auf ihrem eigenen Layer."
+    }
   },
   "imageTrace": {
     "wholeFrame": "Diese Kontur ist das eigene Rechteck des Bildes — der Schwellwert hat jeden Bildpunkt ausgewählt.",

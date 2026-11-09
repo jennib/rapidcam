@@ -751,6 +751,17 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: "From a picture",
+        body: "Image to Tufting, in the toolpaths panel, turns a picture into a job: pick the picture, the rug's width and how many colours to find, and each colour becomes a yarn with its own layer and Tuft fill.",
+        tips: [
+          "Each colour row shows the colour found beside the yarn's colour. Rename the yarn, set its colour to your real yarn, give two colours the same yarn, or set a colour to Don't tuft to leave bare cloth. The see-through part of a PNG starts as Don't tuft.",
+          "The preview is what gets tufted: the picture at half a row per square, with patches smaller than Smallest patch joined to the colour around them.",
+          "Neighbouring colours share their border exactly, so there is no gap and no double row between them. The fills skip Tuft the outline first for the same reason.",
+          "The largest yarn comes first. Drag the toolpaths into your own order; the yarn changes follow.",
+          "Flat artwork and logos work best. The shading in a photo turns into bands of colour.",
+        ],
+      },
+      {
         heading: "How the program is stitched",
         body: "Each stretch of stitching is one run: travel with the needle out while the gun turns, needle in, gun on and a short wait, stitch, gun off, needle out. When the next run starts exactly where one ends and Turn in place is on, the gun turns where it stands instead (stopping for the turn if Stop the gun to turn is on), and carries on. RapidCAM cuts every line into runs the gun can stitch facing the way it travels:",
         tips: [

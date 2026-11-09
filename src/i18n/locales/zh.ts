@@ -218,6 +218,8 @@ export const zh: TranslationDictionary = {
     "addToolpath": "+ 添加刀路",
     "suggestToolpaths": "建议刀路",
     "suggestToolpathsTip": "为尚无刀路的图形提出操作建议。确认前不会添加任何内容。",
+    "imageToTufting": "图片转簇绒…",
+    "imageToTuftingTip": "把一张图片变成簇绒任务：每种颜色一种纱线，各有自己的图层和簇绒填充。",
     "suggestNothing": "此图中每个图形都已有刀路，或没有可切割的闭合图形。",
     "suggestTitle": "建议的刀路",
     "suggestIntro": "针对尚未被任何刀路切割的图形提出。取消勾选不需要的项目。",
@@ -1732,6 +1734,40 @@ export const zh: TranslationDictionary = {
     "height": "字高 ({unit})",
     "angle": "旋转角度 (°)",
     "lineSpacing": "行间距倍数 (×)"
+  },
+  "imageTuft": {
+    "title": "图片转簇绒",
+    "tooThin": "在此行距下太细，无法簇绒，大部分被舍弃：{names}。请加宽地毯或缩小行距。",
+    "note": "选择一张图片和要找出的颜色数量。每种颜色变成一种纱线：一个形状图层和一个簇绒填充。平面插画和标志效果最好；照片中的明暗会变成色带。",
+    "choose": "选择图片…",
+    "width": "地毯宽度（{unit}）",
+    "widthTip": "高度按图片的比例确定。地毯从框的左下角开始。",
+    "colours": "颜色数",
+    "coloursTip": "要在图片中找出的颜色数量。之后可以让两种颜色使用同一种纱线，或让某种颜色不簇绒。",
+    "rowSpacing": "行距（{unit}）",
+    "rowSpacingTip": "所有填充中纱线行之间的距离。比约两行更细的细节无法簇绒，因此图片按半行描摹。",
+    "smallestPatch": "最小色块（{unit}）",
+    "smallestPatchTip": "比这更窄的色块会并入周围的颜色，免得枪为一个小点停下。",
+    "yarns": "纱线",
+    "foundColour": "图片中找到的颜色",
+    "yarnColour": "纱线颜色（图层的颜色）",
+    "useOwn": "簇绒",
+    "useSkip": "不簇绒",
+    "useSame": "与 {n} 同一种纱线",
+    "seeThrough": "透明",
+    "yarnName": "纱线 {n}",
+    "keepPicture": "在形状下保留图片",
+    "keepPictureTip": "把图片以灰度放在单独的锁定图层上，便于与形状对照。",
+    "create": "创建刀路",
+    "cantRead": "无法将该文件作为图片读取。",
+    "nothing": "没有需要簇绒的内容：所有颜色都设为“不簇绒”。",
+    "pictureLayer": "图片",
+    "stats": {
+      "other": "{count} 种纱线 · {w} × {h} {unit}"
+    },
+    "created": {
+      "other": "已添加 {count} 个簇绒填充，每种纱线一个，各在自己的图层上。"
+    }
   },
   "imageTrace": {
     "wholeFrame": "该轮廓就是图像自身的矩形 — 阈值选中了所有像素。",
