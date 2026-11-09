@@ -2943,7 +2943,11 @@ export const fr: TranslationDictionary = {
     "turnFeed": "Vitesse de rotation du pistolet (°/min)",
     "turnFeedTip": "La vitesse à laquelle le pistolet tourne seul : sur place, et au début d'un tracé, aiguille sortie. 0 tourne à la vitesse rapide du contrôleur pour A. La limite du contrôleur pour A reste valable.",
     "gunOffDelay": "Attente après arrêt (s)",
-    "gunOffDelayTip": "Secondes de pause après « Pistolet à l'arrêt » avant que l'aiguille remonte, pour un pistolet qui continue un instant après avoir été coupé — par exemple un pistolet qui s'arrête de lui-même avec l'aiguille et le ciseau hors de la toile. Une pause ne peut pas déplacer un pistolet déjà arrêté avec un outil dans la toile. Utilisé seulement si « Pistolet à l'arrêt » contient une commande ; 0 remonte aussitôt."
+    "gunOffDelayTip": "Secondes de pause après « Pistolet à l'arrêt » avant que l'aiguille remonte, pour un pistolet qui continue un instant après avoir été coupé — par exemple un pistolet qui s'arrête de lui-même avec l'aiguille et le ciseau hors de la toile. Une pause ne peut pas déplacer un pistolet déjà arrêté avec un outil dans la toile. Utilisé seulement si « Pistolet à l'arrêt » contient une commande ; 0 remonte aussitôt.",
+    "yarnChange": "Changement de fil",
+    "yarnChangePause": "Pause (M0)",
+    "yarnChangeM6": "Changement d'outil (T… M6)",
+    "yarnChangeTip": "Comment le programme demande le fil suivant. Pause s'arrête avec M0 avant chaque trajectoire sauf la première, pour que vous changiez le fil et relanciez le cycle. Changement d'outil écrit T1 M6, T2 M6… en numérotant les fils dans l'ordre, le premier compris, pour un contrôleur qui exécute sa propre routine de changement d'outil. Une trajectoire dont « S'arrêter avant pour changer de fil » est décoché garde le fil précédent."
   },
   "lintFindings": {
     "tuft-rapid-in-cloth": {

@@ -109,7 +109,19 @@ export interface TuftMachine {
    * it. 0 = lift straight away.
    */
   gunOffDelay: number;
+  /**
+   * How the program asks for the next yarn. `pause`: an M0 before every
+   * toolpath but the first, for the operator to rethread and press cycle start.
+   * `m6`: `T<n> M6`, numbering the yarns 1, 2, 3… in order, for a controller
+   * that runs its own tool-change routine (a macro, a second gun). The first
+   * yarn is selected too, as a mill posts its first tool: a changer has to be
+   * told which one to start with.
+   */
+  yarnChange: TuftYarnChange;
 }
+
+/** How a yarn change is posted: an M0 pause, or a T/M6 tool change. */
+export type TuftYarnChange = "pause" | "m6";
 
 /**
  * The defaults are the machine described above: five stops a quarter-turn
@@ -142,6 +154,7 @@ export const TUFT_MACHINE_DEFAULTS: Readonly<TuftMachine> = Object.freeze({
   gunDelay: 0.5,
   // Zero, so a program posted before this setting existed posts the same.
   gunOffDelay: 0,
+  yarnChange: "pause",
 });
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -218,6 +231,7 @@ export function sanitizeTuftMachine(raw: unknown): TuftMachine {
     gunOff: typeof r.gunOff === "string" ? r.gunOff : d.gunOff,
     gunDelay: Math.max(0, Math.min(30, num(r.gunDelay, d.gunDelay))),
     gunOffDelay: Math.max(0, Math.min(30, num(r.gunOffDelay, d.gunOffDelay))),
+    yarnChange: r.yarnChange === "m6" ? "m6" : "pause",
   };
 }
 

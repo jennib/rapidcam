@@ -187,6 +187,67 @@ describe("a tufting program", () => {
     expect(generateTuftGCode(noPause, doc)).not.toMatch(/^M0/m);
   });
 
+  describe("yarn change as a tool change (M6)", () => {
+    const m6 = { machine: { yarnChange: "m6" as const } };
+
+    it("numbers the yarns in order, the first included, and never pauses", () => {
+      const { doc, ops } = busyDoc();
+      const g = generateTuftGCode(ops, doc, m6);
+      expect(lines(g).filter((l) => /^T\d/.test(l))).toEqual([
+        'T1 M6 ; yarn 1 for "Blue"',
+        'T2 M6 ; yarn 2 for "Gold"',
+        'T3 M6 ; yarn 3 for "Black"',
+      ]);
+      expect(g).not.toMatch(/^M0/m);
+      expect(g).toContain("; Yarn changes are T/M6 tool changes");
+    });
+
+    it("selects each yarn before that toolpath stitches, with the needle out", () => {
+      const { doc, ops } = busyDoc();
+      const g = lines(generateTuftGCode(ops, doc, m6));
+      for (const [yarn, name] of [[1, "Blue"], [2, "Gold"], [3, "Black"]] as const) {
+        const header = g.findIndex((l) => l.startsWith("; ---") && l.includes(`"${name}"`));
+        const tc = g.indexOf(`T${yarn} M6 ; yarn ${yarn} for "${name}"`);
+        const firstMove = g.findIndex((l, i) => i > header && /^G[0-3]\b/.test(l));
+        expect(header).toBeGreaterThan(-1);
+        expect(tc).toBeGreaterThan(header);
+        expect(tc).toBeLessThan(firstMove);
+        // Every toolpath ends needle out and gun off: the last Z before the
+        // change is the clearance height.
+        const lastZ = g.slice(0, tc).reverse().find((l) => /\bZ-?[\d.]+/.test(l));
+        expect(lastZ).toMatch(/Z15\b/);
+      }
+    });
+
+    it("keeps the yarn, and its number, where Stop to change yarn is unticked", () => {
+      const { doc, ops } = busyDoc();
+      const same = ops.map((o) => (o.name === "Gold" ? { ...o, tuftPause: false } : o));
+      expect(lines(generateTuftGCode(same, doc, m6)).filter((l) => /^T\d/.test(l))).toEqual([
+        'T1 M6 ; yarn 1 for "Blue"',
+        'T2 M6 ; yarn 2 for "Black"',
+      ]);
+    });
+
+    it("leaves moving to a change position to the controller's routine", () => {
+      const { doc, ops } = busyDoc();
+      doc.toolChangePosition = { x: 5, y: 290 };
+      expect(generateTuftGCode(ops, doc, m6)).not.toContain("yarn change position");
+    });
+
+    it("passes the pre-flight", () => {
+      const { doc, ops } = busyDoc();
+      expect(lintClean(generateTuftGCode(ops, doc, m6), { yarnChange: "m6" })).toEqual([]);
+    });
+
+    it("is off unless asked for", () => {
+      expect(sanitizeTuftMachine({}).yarnChange).toBe("pause");
+      expect(sanitizeTuftMachine({ yarnChange: "M6" }).yarnChange).toBe("pause");
+      expect(sanitizeTuftMachine({ yarnChange: "m6" }).yarnChange).toBe("m6");
+      const { doc, ops } = busyDoc();
+      expect(generateTuftGCode(ops, doc)).not.toMatch(/M6/);
+    });
+  });
+
   it("parks at the yarn change position when one is set", () => {
     const { doc, ops } = busyDoc();
     doc.toolChangePosition = { x: 5, y: 290 };

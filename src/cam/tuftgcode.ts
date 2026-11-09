@@ -18,7 +18,8 @@
  *
  * Standard G-code for grblHAL (or any controller with an A axis): G0/G1,
  * G2/G3 with I/J from the start point, G4 dwell in seconds, G93 inverse-time
- * feed while a free-turning gun turns, M0 to change yarn between toolpaths.
+ * feed while a free-turning gun turns, M0 (or T/M6, a machine setting) to
+ * change yarn between toolpaths.
  */
 
 import type { Vec2 } from "../core/vec2";
@@ -737,6 +738,7 @@ export function generateTuftGCode(
     ...(waitsAfterGunOff(m) ? [`; Gun off, then wait ${n(m.gunOffDelay)}s before the needle lifts`] : []),
     ...(m.pivotInCloth && stopsGunToTurn(m) ? ["; Gun stops for each turn in place"] : []),
     ...(m.turnFeed > 0 ? [`; Gun turns at ${n(m.turnFeed)}deg/min on its own`] : []),
+    ...(machine.yarnChange === "m6" ? ["; Yarn changes are T/M6 tool changes, yarns numbered in order"] : []),
     `; ${rawOps.length} toolpath${rawOps.length !== 1 ? "s" : ""}`,
     `; WCS origin X: ${xLabel}  Y: ${yLabel}`,
     `; Frame: ${n(foot.width)} x ${n(foot.height)}mm`,
@@ -753,6 +755,7 @@ export function generateTuftGCode(
   lines.push(`G0 Z${n(m.clearZ)} ; needle out`, "");
 
   let stitched = false;
+  let yarn = 1;
   for (const { op, runs, notes } of plans) {
     const kind =
       op.type === "tuft-fill"
@@ -764,9 +767,18 @@ export function generateTuftGCode(
       lines.push("");
       continue;
     }
-    // A toolpath is a yarn. The first is loaded before the program starts;
-    // every later one stops for the operator to change it.
-    if (stitched && op.tuftPause !== false) {
+    // A toolpath is a yarn. With a pause, the first is loaded before the
+    // program starts and every later one stops for the operator to change it.
+    // With M6 the first is selected too: a changer has to be told which yarn
+    // it starts with. Unticking "stop to change yarn" keeps the same yarn, and
+    // with it the same T number.
+    const change = op.tuftPause !== false || !stitched;
+    if (machine.yarnChange === "m6") {
+      if (change) {
+        if (stitched) yarn++;
+        lines.push(`T${yarn} M6 ; yarn ${yarn} for "${op.name}"`);
+      }
+    } else if (stitched && change) {
       const tc = doc.toolChangePosition;
       if (tc) lines.push(`G0 X${n(tc.x)} Y${n(tc.y)} ; yarn change position`);
       lines.push(`M0 ; change yarn for "${op.name}", then cycle start`);

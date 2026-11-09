@@ -259,6 +259,19 @@ describe("Machine Settings: the tufting gun", () => {
     expect(stored).toMatchObject({ gunOffDelay: 0.6 });
   });
 
+  it("saves how a yarn change is posted", () => {
+    const dlg = open(tuftDoc());
+    const sel = dlg.querySelector<HTMLSelectElement>('[data-testid="tuft-yarn-change"]');
+    if (!sel) throw new Error("no yarn change select");
+    expect(shown(sel)).toBe(true);
+    expect(sel.value).toBe("pause");
+    sel.value = "m6";
+    save(dlg);
+    const stored = JSON.parse(localStorage.getItem(StorageKeys.machineTufting) ?? "{}");
+    expect(stored).toMatchObject({ yarnChange: "m6" });
+    expect(open(tuftDoc()).querySelector<HTMLSelectElement>('[data-testid="tuft-yarn-change"]')?.value).toBe("m6");
+  });
+
   it("refuses to save a wait after gun off that isn't a number", () => {
     const dlg = open(tuftDoc());
     field(dlg, "Wait after gun off").value = "half a second";

@@ -2951,7 +2951,11 @@ export const es: TranslationDictionary = {
     "turnFeed": "Velocidad de giro de la pistola (°/min)",
     "turnFeedTip": "A qué velocidad gira la pistola por sí sola: en el sitio y al empezar un trazo con la aguja fuera. Con 0 gira a la velocidad rápida del controlador para el eje A. El límite del controlador para A sigue valiendo.",
     "gunOffDelay": "Espera tras apagar (s)",
-    "gunOffDelayTip": "Segundos de pausa tras «Apagar pistola» antes de que suba la aguja, para una pistola que sigue en marcha un momento después de apagarla: por ejemplo, una que se detiene sola con la aguja y la tijera fuera de la tela. Una pausa no puede mover una pistola que ya se ha parado con una herramienta dentro de la tela. Solo se usa si «Apagar pistola» tiene un comando; con 0 sube enseguida."
+    "gunOffDelayTip": "Segundos de pausa tras «Apagar pistola» antes de que suba la aguja, para una pistola que sigue en marcha un momento después de apagarla: por ejemplo, una que se detiene sola con la aguja y la tijera fuera de la tela. Una pausa no puede mover una pistola que ya se ha parado con una herramienta dentro de la tela. Solo se usa si «Apagar pistola» tiene un comando; con 0 sube enseguida.",
+    "yarnChange": "Cambio de hilo",
+    "yarnChangePause": "Pausa (M0)",
+    "yarnChangeM6": "Cambio de herramienta (T… M6)",
+    "yarnChangeTip": "Cómo pide el programa el siguiente hilo. Pausa se detiene con M0 antes de cada trayectoria salvo la primera, para que cambies el hilo y pulses «cycle start». Cambio de herramienta escribe T1 M6, T2 M6… con los hilos numerados en orden, incluido el primero, para un controlador que ejecuta su propia rutina de cambio de herramienta. Una trayectoria con «Parar antes para cambiar el hilo» desmarcado sigue con el hilo anterior."
   },
   "lintFindings": {
     "tuft-rapid-in-cloth": {

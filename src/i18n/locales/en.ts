@@ -2937,7 +2937,11 @@ export const en = {
     "turnFeed": "Gun turn speed (deg/min)",
     "turnFeedTip": "How fast the gun turns on its own: in place, and at the start of a run with the needle out. 0 turns at the controller's rapid speed for A. The controller's own limit for A still applies.",
     "gunOffDelay": "Wait after gun off (s)",
-    "gunOffDelayTip": "Seconds to pause after Gun off before the needle lifts, for a gun that runs on for a moment after it is switched off — one that stops itself with its needle and scissor clear of the cloth, for instance. A pause can't move a gun that has already stopped with a tool in the cloth. Only used when Gun off has a command; 0 lifts straight away."
+    "gunOffDelayTip": "Seconds to pause after Gun off before the needle lifts, for a gun that runs on for a moment after it is switched off — one that stops itself with its needle and scissor clear of the cloth, for instance. A pause can't move a gun that has already stopped with a tool in the cloth. Only used when Gun off has a command; 0 lifts straight away.",
+    "yarnChange": "Yarn change",
+    "yarnChangePause": "Pause (M0)",
+    "yarnChangeM6": "Tool change (T… M6)",
+    "yarnChangeTip": "How the program asks for the next yarn. Pause stops with M0 before every toolpath but the first, for you to change the yarn and press cycle start. Tool change writes T1 M6, T2 M6… with the yarns numbered in order, the first one included, for a controller that runs its own tool-change routine. A toolpath with Stop to change yarn first unticked keeps the yarn before it."
   },
   "lintFindings": {
     "tuft-rapid-in-cloth": {
