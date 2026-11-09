@@ -2950,7 +2950,11 @@ export const de: TranslationDictionary = {
     "turnFeed": "Drehgeschwindigkeit der Pistole (°/min)",
     "turnFeedTip": "Wie schnell die Pistole allein dreht: auf der Stelle und zu Beginn eines Stichs mit der Nadel außerhalb des Stoffs. Bei 0 dreht sie mit der Eilgeschwindigkeit der Steuerung für A. Das Limit der Steuerung für A gilt weiterhin.",
     "gunOffDelay": "Warten nach dem Ausschalten (s)",
-    "gunOffDelayTip": "Sekunden Pause nach „Pistole aus“, bevor die Nadel hochfährt — für eine Pistole, die nach dem Ausschalten noch kurz weiterläuft, etwa eine, die von selbst mit Nadel und Schere außerhalb des Stoffs anhält. Eine Pause kann eine Pistole, die schon mit einem Werkzeug im Stoff stehen geblieben ist, nicht bewegen. Nur wirksam, wenn „Pistole aus“ einen Befehl enthält; bei 0 fährt sie sofort hoch."
+    "gunOffDelayTip": "Sekunden Pause nach „Pistole aus“, bevor die Nadel hochfährt — für eine Pistole, die nach dem Ausschalten noch kurz weiterläuft, etwa eine, die von selbst mit Nadel und Schere außerhalb des Stoffs anhält. Eine Pause kann eine Pistole, die schon mit einem Werkzeug im Stoff stehen geblieben ist, nicht bewegen. Nur wirksam, wenn „Pistole aus“ einen Befehl enthält; bei 0 fährt sie sofort hoch.",
+    "yarnChange": "Garnwechsel",
+    "yarnChangePause": "Pause (M0)",
+    "yarnChangeM6": "Werkzeugwechsel (T… M6)",
+    "yarnChangeTip": "Wie das Programm das nächste Garn anfordert. Pause hält mit M0 vor jedem Werkzeugweg außer dem ersten an, damit Sie das Garn wechseln und den Zyklus neu starten. Werkzeugwechsel schreibt T1 M6, T2 M6 … und nummeriert die Garne der Reihe nach, das erste eingeschlossen — für eine Steuerung mit eigener Werkzeugwechsel-Routine. Ein Werkzeugweg ohne Häkchen bei „Vorher zum Garnwechsel anhalten“ behält das vorige Garn."
   },
   "lintFindings": {
     "tuft-rapid-in-cloth": {

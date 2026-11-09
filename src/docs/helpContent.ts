@@ -746,6 +746,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Tuft fill: fills each closed shape with rows of yarn, Row spacing apart, after tufting its outline (untick Tuft the outline first to skip it). Rows run vertical, horizontal or diagonal; holes such as the middle of an O stay empty.",
           "Tuft line: tufts one row of yarn along each line, open or closed. Lines that meet end to end are joined first, so the gun doesn't lift at every join.",
           "Stop to change yarn first puts an M0 pause before the toolpath, never before the first one. Set a Yarn Change position in Project Settings and the gun moves there before each pause.",
+          "If your controller runs its own tool-change routine, set Yarn change to Tool change (T… M6) in Machine Settings. The program then writes T1 M6 before the first toolpath and T2 M6, T3 M6… at each yarn change instead of the pause, and leaves moving to a change position to the controller.",
           "Stitch speed is how fast the gun travels while it tufts.",
         ],
       },

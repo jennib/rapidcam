@@ -118,6 +118,20 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
   const delay = input(String(m0.gunDelay));
   const offDelay = input(String(m0.gunOffDelay));
 
+  const yarnSel = document.createElement("select");
+  yarnSel.className = "unit post-settings-select";
+  yarnSel.dataset.testid = "tuft-yarn-change";
+  for (const [v, key] of [
+    ["pause", "tufting.yarnChangePause"],
+    ["m6", "tufting.yarnChangeM6"],
+  ] as const) {
+    const o = document.createElement("option");
+    o.value = v;
+    o.textContent = t(key);
+    yarnSel.appendChild(o);
+  }
+  yarnSel.value = m0.yarnChange;
+
   const stopsRow = row(t("tufting.stops"), stops, t("tufting.stopsTip"));
   const freeRows = [
     row(t("tufting.aMin"), aMin),
@@ -151,6 +165,7 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
     row(t("tufting.gunOff"), gunOff, t("tufting.gunOnTip")),
     row(t("tufting.gunDelay"), delay, t("tufting.gunDelayTip")),
     row(t("tufting.gunOffDelay"), offDelay, t("tufting.gunOffDelayTip")),
+    row(t("tufting.yarnChange"), yarnSel, t("tufting.yarnChangeTip")),
   );
 
   const applyTurn = (): void => {
@@ -219,6 +234,7 @@ export function buildTuftMachineSection(stored: unknown, du: Unit): TuftMachineS
         gunOff: gunOff.value,
         gunDelay: dl,
         gunOffDelay: odl,
+        yarnChange: yarnSel.value === "m6" ? "m6" : "pause",
       });
     },
   };
