@@ -1989,6 +1989,8 @@ export const es: TranslationDictionary = {
     "areaNotEnclosed": "Área {n} — ya no está cerrada",
     "removeArea": "Quitar esta área",
     "noGeometry": "Sin geometría en el documento",
+    "fromPicture": "Empezar desde una imagen…",
+    "fromPictureTip": "Abre Imagen a tufting: elige una imagen y obtén un hilo por color, cada uno con su capa y su relleno de tufting.",
     "shapeGone": "La forma ya no existe en el dibujo",
     "island": "isla",
     "islandTip": "Permanece intacta — la trayectoria vacía alrededor de esta forma.",

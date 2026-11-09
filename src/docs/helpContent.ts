@@ -752,7 +752,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "From a picture",
-        body: "Image to Tufting, in the toolpaths panel, turns a picture into a job: pick the picture, the rug's width and how many colours to find, and each colour becomes a yarn with its own layer and Tuft fill.",
+        body: "Image to Tufting, in the toolpaths panel (or Start from a picture in Add Toolpath, while the drawing is empty), turns a picture into a job: pick the picture, the rug's width and how many colours to find, and each colour becomes a yarn with its own layer and Tuft fill.",
         tips: [
           "Each colour row shows the colour found beside the yarn's colour. Rename the yarn, set its colour to your real yarn, give two colours the same yarn, or set a colour to Don't tuft to leave bare cloth. The see-through part of a PNG starts as Don't tuft.",
           "The preview is what gets tufted: the picture at half a row per square, with patches smaller than Smallest patch joined to the colour around them.",

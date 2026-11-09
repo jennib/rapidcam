@@ -1981,6 +1981,8 @@ export const fr: TranslationDictionary = {
     "areaNotEnclosed": "Zone {n} — n'est plus fermée",
     "removeArea": "Retirer cette zone",
     "noGeometry": "Aucune géométrie dans le document",
+    "fromPicture": "Partir d'une image…",
+    "fromPictureTip": "Ouvre Image vers tufting : choisissez une image et obtenez un fil par couleur, chacun avec son calque et son remplissage tufting.",
     "shapeGone": "La forme n'est plus dans le dessin",
     "island": "îlot",
     "islandTip": "Laissée en place — la trajectoire évide autour de cette forme.",

@@ -1975,6 +1975,8 @@ export const en = {
     "areaNotEnclosed": "Area {n} — no longer enclosed",
     "removeArea": "Remove this area",
     "noGeometry": "No geometry in document",
+    "fromPicture": "Start from a picture…",
+    "fromPictureTip": "Open Image to Tufting: pick a picture and get one yarn per colour, each with its own layer and Tuft fill.",
     "shapeGone": "Shape no longer in drawing",
     "island": "island",
     "islandTip": "Left standing — the toolpath clears around this shape.",

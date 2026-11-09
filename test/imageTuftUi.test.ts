@@ -11,6 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CADDocument } from "../src/model/document";
 import { closeAllModals } from "../src/ui/modal";
 import { openImageTuftDialog, yarnsFromRows } from "../src/ui/imageTuftDialog";
+import { RectEntity } from "../src/model/entities";
+import { openOpDialog } from "../src/ui/camBar/dialog/opDialog";
 import { mountCamBar } from "./support/camBar";
 
 const picked = vi.hoisted(() => ({ value: null as null | { name: string; width: number; height: number; rgba: Uint8ClampedArray } }));
@@ -172,5 +174,37 @@ describe("which colour is which yarn", () => {
   it("a colour following a skipped colour, or a circle, isn't tufted", () => {
     expect(yarnsFromRows([row("A", "skip"), row("B", 0)])).toEqual([]);
     expect(yarnsFromRows([row("A", 1), row("B", 0), row("C", "own")]).map((y) => y.name)).toEqual(["C"]);
+  });
+});
+
+describe("Add Toolpath on an empty tufting drawing", () => {
+  const link = (): HTMLButtonElement | null =>
+    document.querySelector<HTMLButtonElement>('[data-testid="geometry-from-picture"]');
+
+  it("offers to start from a picture, which opens Image to Tufting in its place", async () => {
+    const renderOps = vi.fn();
+    const doc = tuftDoc();
+    openOpDialog({ doc, existing: null, renderOps });
+    expect(link()?.textContent).toBe("Start from a picture…");
+    link()?.click();
+    expect(document.getElementById("tp-dialog-backdrop")).toBeNull();
+    expect(document.querySelector(".image-tuft-dialog")).not.toBeNull();
+    // The rest is the dialog's own job: it creates the fills and the panel redraws.
+    await pick();
+    byTestId<HTMLButtonElement>("image-tuft-create").click();
+    expect(doc.operations.length).toBeGreaterThan(0);
+    expect(renderOps).toHaveBeenCalledTimes(1);
+  });
+
+  it("isn't offered once the drawing has shapes, or on a mill", () => {
+    const drawn = tuftDoc();
+    drawn.add(new RectEntity({ x: 10, y: 10 }, { x: 50, y: 40 }));
+    openOpDialog({ doc: drawn, existing: null });
+    expect(link()).toBeNull();
+    closeAllModals();
+    document.body.innerHTML = "";
+    openOpDialog({ doc: new CADDocument({ width: 200, height: 150 }), existing: null });
+    expect(document.getElementById("tp-dialog-backdrop")).not.toBeNull();
+    expect(link()).toBeNull();
   });
 });

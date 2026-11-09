@@ -45,6 +45,12 @@ export function buildGeometrySection(
   doc: CADDocument,
   state: OpState,
   events: OpDialogEvents,
+  /**
+   * Tufting only: open Image to Tufting instead. Offered where the drawing is
+   * empty, because "No geometry" is exactly where someone who came to tuft a
+   * picture ends up looking — the panel button sits behind this dialog.
+   */
+  onStartFromPicture?: () => void,
 ): GeometrySectionController {
   let renderEntities!: () => void;
   let pickModeActive = false;
@@ -509,6 +515,17 @@ export function buildGeometrySection(
       mt.className = "tp-entity-empty";
       mt.textContent = t("geometry.noGeometry");
       entityList.appendChild(mt);
+      if (onStartFromPicture) {
+        const pic = document.createElement("button");
+        pic.type = "button";
+        pic.className = "btn tp-from-picture-btn";
+        pic.dataset.testid = "geometry-from-picture";
+        pic.style.cssText = "margin-top:8px;";
+        pic.textContent = t("geometry.fromPicture");
+        pic.title = t("geometry.fromPictureTip");
+        pic.addEventListener("click", onStartFromPicture);
+        entityList.appendChild(pic);
+      }
       return;
     }
 

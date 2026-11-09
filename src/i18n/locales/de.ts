@@ -1988,6 +1988,8 @@ export const de: TranslationDictionary = {
     "areaNotEnclosed": "Bereich {n} — nicht mehr geschlossen",
     "removeArea": "Diesen Bereich entfernen",
     "noGeometry": "Keine Geometrie im Entwurf",
+    "fromPicture": "Mit einem Bild beginnen…",
+    "fromPictureTip": "Öffnet Bild zu Tufting: Wählen Sie ein Bild und erhalten Sie ein Garn pro Farbe, jedes mit eigenem Layer und eigener Tufting-Füllung.",
     "shapeGone": "Form ist nicht mehr in der Zeichnung",
     "island": "Insel",
     "islandTip": "Bleibt stehen — der Werkzeugweg räumt um diese Form herum aus.",
