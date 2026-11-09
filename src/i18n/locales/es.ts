@@ -231,6 +231,8 @@ export const es: TranslationDictionary = {
     "addToolpath": "+ Añadir trayectoria",
     "suggestToolpaths": "Sugerir trayectorias",
     "suggestToolpathsTip": "Propone operaciones para las formas que aún no tienen ninguna. No se añade nada hasta que confirmes.",
+    "imageToTufting": "Imagen a tufting…",
+    "imageToTuftingTip": "Convierte una imagen en un trabajo de tufting: un hilo por color, cada uno con su capa y su relleno de tufting.",
     "suggestNothing": "Todas las formas ya tienen una trayectoria, o no hay ninguna forma cerrada que cortar.",
     "suggestTitle": "Trayectorias sugeridas",
     "suggestIntro": "Propuestas para las formas que ninguna trayectoria corta todavía. Desmarca las que no quieras.",
@@ -1766,6 +1768,42 @@ export const es: TranslationDictionary = {
     "height": "Altura ({unit})",
     "angle": "Ángulo (°)",
     "lineSpacing": "Interlineado (×)"
+  },
+  "imageTuft": {
+    "title": "Imagen a tufting",
+    "tooThin": "Demasiado fino para tuftear con esta separación de filas, casi todo se pierde: {names}. Haz la alfombra más ancha o las filas más juntas.",
+    "note": "Elige una imagen y cuántos colores buscar. Cada color se convierte en un hilo: una capa de formas y un relleno de tufting. Funciona mejor con dibujos planos y logotipos; las sombras de una foto se convierten en franjas.",
+    "choose": "Elegir imagen…",
+    "width": "Ancho de la alfombra ({unit})",
+    "widthTip": "El alto sigue la forma de la imagen. La alfombra empieza en la esquina inferior izquierda del marco.",
+    "colours": "Colores",
+    "coloursTip": "Cuántos colores buscar en la imagen. Después puedes dar el mismo hilo a dos colores, o dejar uno sin tuftear.",
+    "rowSpacing": "Separación de filas ({unit})",
+    "rowSpacingTip": "Distancia entre filas de hilo, para todos los rellenos. Un detalle más fino que unas dos filas no se puede tuftear, así que la imagen se traza a media fila.",
+    "smallestPatch": "Mancha más pequeña ({unit})",
+    "smallestPatchTip": "Una mancha de color más estrecha que esto se une al color que la rodea, para que la pistola no pare por una mota.",
+    "yarns": "Hilos",
+    "foundColour": "Color encontrado en la imagen",
+    "yarnColour": "Color del hilo (el color de la capa)",
+    "useOwn": "Tuftear",
+    "useSkip": "No tuftear",
+    "useSame": "Mismo hilo que {n}",
+    "seeThrough": "Transparente",
+    "yarnName": "Hilo {n}",
+    "keepPicture": "Mantener la imagen bajo las formas",
+    "keepPictureTip": "Pone la imagen, en gris, en una capa bloqueada propia, para comparar las formas con ella.",
+    "create": "Crear trayectorias",
+    "cantRead": "No se pudo leer ese archivo como imagen.",
+    "nothing": "Nada que tuftear: todos los colores están en «No tuftear».",
+    "pictureLayer": "Imagen",
+    "stats": {
+      "one": "{count} hilo · {w} × {h} {unit}",
+      "other": "{count} hilos · {w} × {h} {unit}"
+    },
+    "created": {
+      "one": "Se añadió {count} relleno de tufting, uno por hilo, cada uno en su capa.",
+      "other": "Se añadieron {count} rellenos de tufting, uno por hilo, cada uno en su capa."
+    }
   },
   "imageTrace": {
     "wholeFrame": "Este contorno abarca el rectángulo de la imagen — el umbral seleccionó todos los píxeles.",

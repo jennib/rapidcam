@@ -217,6 +217,8 @@ export const en = {
     "addToolpath": "+ Add Toolpath",
     "suggestToolpaths": "Suggest Toolpaths",
     "suggestToolpathsTip": "Propose operations for shapes that have none yet. Nothing is added until you confirm.",
+    "imageToTufting": "Image to Tufting…",
+    "imageToTuftingTip": "Turn a picture into a tufting job: one yarn per colour, each with its own layer and Tuft fill.",
     "suggestNothing": "Every shape here already has a toolpath, or there is no closed shape to cut.",
     "suggestTitle": "Suggested Toolpaths",
     "suggestIntro": "Proposed for the shapes no toolpath cuts yet. Untick any you do not want.",
@@ -1752,6 +1754,42 @@ export const en = {
     "height": "Height ({unit})",
     "angle": "Angle (°)",
     "lineSpacing": "Line spacing (×)"
+  },
+  "imageTuft": {
+    "title": "Image to Tufting",
+    "tooThin": "Too thin to tuft at this row spacing, mostly dropped: {names}. Make the rug wider or the rows closer.",
+    "note": "Pick a picture and how many colours to find. Each colour becomes a yarn: a layer of shapes and a Tuft fill. Flat artwork and logos work best; the shading in a photo turns into bands.",
+    "choose": "Choose picture…",
+    "width": "Rug width ({unit})",
+    "widthTip": "The height follows the picture's shape. The rug starts at the lower-left corner of the frame.",
+    "colours": "Colours",
+    "coloursTip": "How many colours to find in the picture. You can then give two colours the same yarn, or leave one untufted.",
+    "rowSpacing": "Row spacing ({unit})",
+    "rowSpacingTip": "Distance between rows of yarn, for every fill. Detail finer than about two rows can't be tufted, so the picture is traced at half a row.",
+    "smallestPatch": "Smallest patch ({unit})",
+    "smallestPatchTip": "A patch of colour narrower than this joins the colour around it, so the gun doesn't stop for a speck.",
+    "yarns": "Yarns",
+    "foundColour": "Colour found in the picture",
+    "yarnColour": "Yarn colour (the layer's colour)",
+    "useOwn": "Tuft",
+    "useSkip": "Don't tuft",
+    "useSame": "Same yarn as {n}",
+    "seeThrough": "See-through",
+    "yarnName": "Yarn {n}",
+    "keepPicture": "Keep the picture under the shapes",
+    "keepPictureTip": "Puts the picture, in grey, on a locked layer of its own, to check the shapes against.",
+    "create": "Create toolpaths",
+    "cantRead": "That file couldn't be read as a picture.",
+    "nothing": "Nothing to tuft: every colour is set to Don't tuft.",
+    "pictureLayer": "Picture",
+    "stats": {
+      "one": "{count} yarn · {w} × {h} {unit}",
+      "other": "{count} yarns · {w} × {h} {unit}"
+    },
+    "created": {
+      "one": "Added {count} Tuft fill, one per yarn, each on its own layer.",
+      "other": "Added {count} Tuft fills, one per yarn, each on its own layer."
+    }
   },
   "imageTrace": {
     "wholeFrame": "This outline is the image's own rectangle — the threshold selected every pixel.",

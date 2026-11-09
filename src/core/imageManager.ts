@@ -309,6 +309,77 @@ export async function decodeImageFile(file: File): Promise<DecodedImage> {
   }
 }
 
+/** A picture decoded in colour: RGBA bytes, row 0 = top. Never registered. */
+export interface DecodedColourImage {
+  name: string;
+  width: number;
+  height: number;
+  rgba: Uint8ClampedArray;
+}
+
+/**
+ * Decode + downscale a picked file keeping its COLOUR, for the one job that
+ * needs it (cam/tufting: a yarn per colour). Everything else stores greyscale,
+ * and this result is not stored at all.
+ *
+ * Same tiles and the same box average as {@link decodeImageFile}, per channel.
+ * Colour is averaged premultiplied by alpha, so the hidden colour of a
+ * see-through pixel (often black) doesn't bleed into the opaque edge next to it.
+ */
+export async function decodeImageFileColour(file: File): Promise<DecodedColourImage> {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const sw = bitmap.width;
+    const sh = bitmap.height;
+    const scale = Math.min(1, MAX_IMAGE_EDGE / Math.max(sw, sh));
+    const w = Math.max(1, Math.round(sw * scale));
+    const h = Math.max(1, Math.round(sh * scale));
+    const acc = [0, 1, 2, 3].map(() => newBoxAccumulator(sw, sh, w, h));
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    for (let ty = 0; ty < sh; ty += DECODE_TILE) {
+      const th = Math.min(DECODE_TILE, sh - ty);
+      for (let tx = 0; tx < sw; tx += DECODE_TILE) {
+        const tw = Math.min(DECODE_TILE, sw - tx);
+        if (canvas.width !== tw || canvas.height !== th) {
+          canvas.width = tw;
+          canvas.height = th;
+        } else {
+          ctx.clearRect(0, 0, tw, th);
+        }
+        ctx.drawImage(bitmap, tx, ty, tw, th, 0, 0, tw, th);
+        const px = ctx.getImageData(0, 0, tw, th).data;
+        const n = tw * th;
+        const chan = [0, 1, 2, 3].map(() => new Float32Array(n));
+        for (let i = 0; i < n; i++) {
+          const a = px[i * 4 + 3];
+          chan[0][i] = px[i * 4] * a;
+          chan[1][i] = px[i * 4 + 1] * a;
+          chan[2][i] = px[i * 4 + 2] * a;
+          chan[3][i] = a;
+        }
+        const rect = { x: tx, y: ty, w: tw, h: th };
+        for (let c = 0; c < 4; c++) boxAccumulate(acc[c], chan[c], rect);
+      }
+    }
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) {
+      const cnt = acc[3].cnt[i] || 1;
+      const aSum = acc[3].sum[i];
+      for (let c = 0; c < 3; c++) rgba[i * 4 + c] = aSum > 0 ? acc[c].sum[i] / aSum : 0;
+      rgba[i * 4 + 3] = aSum / cnt;
+    }
+    return { name: file.name.replace(/\.[^.]+$/, ""), width: w, height: h, rgba };
+  } finally {
+    bitmap.close?.();
+  }
+}
+
+/** Greyscale of a colour picture as {@link decodeImageFile} would have stored it. */
+export function colourToGrey(img: DecodedColourImage): Uint8Array {
+  return toGreyscale(img.rgba, img.width, img.height);
+}
+
 /** An embedded image as it appears in a .rcam file (base64 greyscale buffer). */
 export interface EmbeddedImage {
   id: string;
