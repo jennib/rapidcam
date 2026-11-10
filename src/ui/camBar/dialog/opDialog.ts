@@ -37,6 +37,7 @@ import { buildReliefRoughSection } from "./sections/reliefRoughSection";
 import { buildTabsSection } from "./sections/tabsSection";
 import { buildToolSection } from "./sections/toolSection";
 import { buildTuftSection } from "./sections/tuftSection";
+import { openImageTuftDialog } from "../../imageTuftDialog";
 
 export interface OpDialogOptions {
   doc: CADDocument;
@@ -199,7 +200,19 @@ Pairs with ${info.pairsWith}`
   if (isTufting)
     for (const s of [cut.root, inlay.root, rough.root, laser.root, tabs.root, perforate.root, lead.root])
       s.style.display = "none";
-  const geom = buildGeometrySection(doc, state, events);
+  // A new tufting toolpath on an empty drawing can start from a picture instead:
+  // this dialog closes and Image to Tufting builds the toolpaths itself.
+  const geom = buildGeometrySection(
+    doc,
+    state,
+    events,
+    isTufting && isNew
+      ? () => {
+          closeDialog();
+          openImageTuftDialog({ doc, pushHistory, onDone: () => renderOps?.() });
+        }
+      : undefined,
+  );
 
   // Geometry FIRST, above the tool and the numbers.
   //

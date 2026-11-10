@@ -1940,6 +1940,8 @@ export const zh: TranslationDictionary = {
     "areaNotEnclosed": "区域 {n} — 已不再封闭",
     "removeArea": "移除此区域",
     "noGeometry": "文档中没有几何图形",
+    "fromPicture": "从图片开始…",
+    "fromPictureTip": "打开图片转簇绒：选择一张图片，每种颜色得到一种纱线，各有自己的图层和簇绒填充。",
     "shapeGone": "图形已不在图纸中",
     "island": "岛",
     "islandTip": "保留不加工 — 刀路会绕开此图形清除材料。",

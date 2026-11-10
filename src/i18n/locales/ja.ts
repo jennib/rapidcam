@@ -1942,6 +1942,8 @@ export const ja: TranslationDictionary = {
     "areaNotEnclosed": "領域 {n} — もう囲まれていません",
     "removeArea": "この領域を削除",
     "noGeometry": "図面に形状がありません",
+    "fromPicture": "画像から始める…",
+    "fromPictureTip": "画像からタフティングを開きます。画像を選ぶと、色ごとに 1 本の糸と、それぞれのレイヤーとタフト塗りつぶしが作られます。",
     "shapeGone": "この形状は図面にもうありません",
     "island": "島",
     "islandTip": "残す — ツールパスはこの形状の周囲を削ります。",
