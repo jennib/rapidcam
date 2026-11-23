@@ -31,6 +31,7 @@ import {
   isLaser,
   isRotary,
   ORIGIN_ENTITY_ID,
+  stockBox,
   unreadableEntityTypes,
 } from "../model/document";
 import { type Bounds, type Entity, PolylineEntity, RasterImageEntity, TextEntity } from "../model/entities";
@@ -50,6 +51,7 @@ import {
 import { confirmDialog, promptDialog } from "../ui/modal";
 import { openNewProjectDialog } from "../ui/newProjectDialog";
 import { openSTLImportDialog } from "../ui/stlImportDialog";
+import { overlapsStock } from "../tools/stockPlacement";
 import { toast } from "../ui/toast";
 import { classifyDrop, type DropKind, IMPORT_ACCEPT } from "../ui/fileDrop";
 import { closeWelcomeScreen } from "../ui/welcomeScreen";
@@ -1447,10 +1449,19 @@ export class ProjectManager {
         ? [`imported as ${result.units.mmPerUnit === 1 ? "millimeters" : "inches"}`]
         : [];
     const notes = [...chosen, ...repairs, ...warnings];
+    // DXF coordinates are wherever the source CAD drew them, so a drawing can
+    // land entirely beside the blank. Fit View shows it, but not that it MISSED
+    // the material, nor that there is a one-click fix. One toast, not two:
+    // toasts share a position and a second one would sit on top of the first.
+    const placed = selectionBounds(survivors);
+    const offStock = placed !== null && !overlapsStock(placed, stockBox(this.doc));
+    const parts: string[] = [];
+    if (offStock) parts.push(t("project.dxfOffStock"));
     if (notes.length) {
       const shown = notes.slice(0, 2).join(" · ");
-      toast(`DXF: ${shown}${notes.length > 2 ? ` · +${notes.length - 2} more` : ""}`, 6000);
+      parts.push(`DXF: ${shown}${notes.length > 2 ? ` · +${notes.length - 2} more` : ""}`);
     }
+    if (parts.length) toast(parts.join(" "), offStock ? 9000 : 6000);
   }
 
   /**

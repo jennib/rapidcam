@@ -54,6 +54,13 @@ import { type BooleanOp, booleanSelected } from "../tools/booleanCommand";
 import { type CenterAxis, canCenter, planCenter } from "../tools/centerCommand";
 import { explodeSelected } from "../tools/explodeCommand";
 import { joinSelected } from "../tools/joinCommand";
+import {
+  applyFitPlan,
+  defaultStockMarginMM,
+  moveSelectionBy,
+  planAlignSelectionToStock,
+  planFitSelectionToStock,
+} from "../tools/stockPlacement";
 import { isReversibleEntity, reverseSelected } from "../tools/reverseCommand";
 import { openBlockLibraryDialog } from "../ui/blockLibraryDialog";
 import { openGeneratorDialog } from "../ui/generatorDialog";
@@ -732,6 +739,46 @@ export const EDIT_COMMANDS: EditCommand[] = [
   },
   ...centerCommands(),
   {
+    // The commonest fix after an import: the DXF landed wherever the source CAD
+    // drew it. A context-menu row because a freshly imported drawing is already
+    // selected, so a right-click on it is the shortest path there is.
+    id: "center-on-stock",
+    label: "Center on Stock",
+    visible: hasSelection,
+    enabled: hasSelection,
+    why: () => t("commandMsgs.selectToPlaceOnStock"),
+    run: (ctx) => {
+      const d = planAlignSelectionToStock(ctx.doc, "center");
+      if (!d) {
+        ctx.flash(t("commandMsgs.alreadyOnStock"));
+        return;
+      }
+      ctx.pushHistory();
+      moveSelectionBy(ctx.doc, d);
+      ctx.solve();
+      ctx.doc.emitChange();
+    },
+  },
+  {
+    id: "fit-to-stock",
+    label: "Fit to Stock",
+    visible: hasSelection,
+    enabled: hasSelection,
+    why: () => t("commandMsgs.selectToPlaceOnStock"),
+    run: (ctx) => {
+      const plan = planFitSelectionToStock(ctx.doc, defaultStockMarginMM(ctx.doc.displayUnit));
+      if (!plan) {
+        ctx.flash(t("commandMsgs.cannotFitToStock"));
+        return;
+      }
+      ctx.pushHistory();
+      applyFitPlan(ctx.doc, plan);
+      ctx.solve();
+      ctx.doc.emitChange();
+      ctx.flash(t("commandMsgs.fittedToStock", { pct: Math.round(plan.scale * 100) }));
+    },
+  },
+  {
     id: "linear-pattern",
     label: "Linear Pattern…",
     visible: hasSelection,
@@ -1021,6 +1068,9 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   "center-h",
   "center-v",
   "center-both",
+  SEP,
+  "center-on-stock",
+  "fit-to-stock",
   SEP,
   "linear-pattern",
   "circular-pattern",

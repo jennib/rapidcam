@@ -198,6 +198,10 @@ export const HELP_TOPICS: HelpTopic[] = [
       "mirror",
       "rotate",
       "scale",
+      "align",
+      "stock",
+      "fit",
+      "center",
       "join",
       "explode",
       "measure",
@@ -220,6 +224,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Mirror Tool (M): Select entities, then click two points on the canvas to define a reflection axis line.",
           "Rotate Tool (Q): Select entities, then drag to rotate them about the pivot. For an exact angle, add an angle dimension or drive the entity's Angle field from the properties panel.",
           "Scale Tool (S): Select entities and drag to resize them uniformly about a reference point. For a non-uniform stretch, use the Select tool's transform box handles instead.",
+          "Placing a drawing on the stock: an imported DXF lands wherever the program that drew it put it, which may be beside your blank (RapidCAM tells you when it missed). Select it, right-click, and choose Center on Stock to move it onto the blank unchanged, or Fit to Stock to scale it up or down to fill the blank with a 10mm (½ in) margin. For an edge, open the Properties panel's Transform section: Align to Stock has buttons that move the selection to the stock's left, right, top or bottom edge or its centre line, plus Fit & Center with a margin you set. All of these measure from the stock blank, not the sheet around it.",
         ],
       },
       {

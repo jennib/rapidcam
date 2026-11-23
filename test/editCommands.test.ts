@@ -130,6 +130,8 @@ describe("the layouts and the table agree", () => {
       "center-h",
       "center-v",
       "center-both",
+      "center-on-stock",
+      "fit-to-stock",
       "linear-pattern",
       "circular-pattern",
       "hex-pattern",
