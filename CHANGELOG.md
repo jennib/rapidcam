@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Put a drawing on the stock in one step.** Right-click a selection and choose **Center on Stock** to move it onto the blank, or **Fit to Stock** to scale it to fill the blank with a margin. The Properties panel's Transform section has **Align to Stock**, with buttons for each stock edge and centre line. An imported DXF that lands entirely off the blank now says so. These replace **Fit to canvas**, which measured from the sheet around the stock, so its Center put a drawing off-centre on the material and its Fit could scale past the stock's edge.
 - **Create a variable from a dimension.** Type `name=value` into a length dimension, on the canvas or in the properties panel: `length=100` creates the variable `length` and binds the dimension to it, and one undo removes both. A plain number is in the document's unit. A name already in use is refused, so other dimensions never change by surprise. Angle dimensions cannot hold a variable.
 - **RapidCAM is now available in Japanese (日本語).** The whole interface is translated and the language menu offers 日本語. A system or browser set to Japanese (`ja`, `ja-JP`) starts the app in Japanese. The Microsoft Store package includes Japanese.
 

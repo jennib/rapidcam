@@ -8,7 +8,7 @@ import { PropertiesBar } from "../src/ui/propertiesBar";
  * CHARACTERIZATION of the Transform sections that had no tests: ROTATE, FLIP
  * and ALIGN — 154 of the family's 412 lines.
  *
- * `propertiesBarTransformUnits` covers BOUNDING BOX, SCALE and FIT TO CANVAS.
+ * `propertiesBarTransformUnits` covers BOUNDING BOX, SCALE and ALIGN TO STOCK (formerly FIT TO CANVAS).
  * `propertiesAngleUnits` and `lineAngleDimension` sound like they cover rotation
  * and do not: they exercise the ANGLE FIELD in the LINE section, which is a
  * different control reached through `bindingRow`. A name that reads like

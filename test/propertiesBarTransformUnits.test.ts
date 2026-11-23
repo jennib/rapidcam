@@ -7,7 +7,7 @@ import { PropertiesBar } from "../src/ui/propertiesBar";
 /**
  * The Transform sections read the document's display unit.
  *
- * They did not. BOUNDING BOX, SCALE and FIT TO CANVAS each hand-rolled their
+ * They did not. BOUNDING BOX, SCALE and FIT TO CANVAS (now ALIGN TO STOCK) each hand-rolled their
  * `<input>` with `value.toFixed(2)` and read it back with `parseFloat` — raw
  * MILLIMETRES — while every entity row a few centimetres above went through
  * `formatLength`/`parseLength`. Driven in the browser on an inch document, one
@@ -158,10 +158,10 @@ test("the Fit margin default is round in whichever unit is in use", () => {
   // measurement rather than a default. Half an inch is the inch-document
   // equivalent, the same way the arrow-key nudge picks 0.05in over 1mm.
   const inches = mount(inchDoc().doc);
-  expect(Number(inputsOf(inches, "FIT TO CANVAS")[0].value)).toBeCloseTo(0.5, 3);
+  expect(Number(inputsOf(inches, "ALIGN TO STOCK")[0].value)).toBeCloseTo(0.5, 3);
 
   document.body.innerHTML = "";
   const mm = new CADDocument({ width: 200, height: 150 }, "mm");
   mm.add(new CircleEntity({ x: 25.4, y: 50.8 }, 12.7)).selected = true;
-  expect(Number(inputsOf(mount(mm), "FIT TO CANVAS")[0].value)).toBeCloseTo(10, 3);
+  expect(Number(inputsOf(mount(mm), "ALIGN TO STOCK")[0].value)).toBeCloseTo(10, 3);
 });

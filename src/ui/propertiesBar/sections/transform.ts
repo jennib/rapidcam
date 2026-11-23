@@ -1,5 +1,5 @@
 /**
- * The TRANSFORM family: bounding box, scale, rotate, flip, align and fit-to-canvas.
+ * The TRANSFORM family: bounding box, scale, rotate, flip, align and align-to-stock.
  *
  * Seven sections that act on the SELECTION AS A WHOLE rather than on one
  * entity's own properties, which is what makes them a coherent unit. They need
@@ -35,6 +35,14 @@ import {
 import { t } from "../../../i18n";
 import { type CADDocument, type GroupDef, resolveOrigin } from "../../../model/document";
 import type { Bounds, Entity } from "../../../model/entities";
+import {
+  applyFitPlan,
+  defaultStockMarginMM,
+  moveSelectionBy,
+  planAlignSelectionToStock,
+  planFitSelectionToStock,
+  STOCK_ALIGNS,
+} from "../../../tools/stockPlacement";
 import { STATE_ICONS } from "../../stateIcons";
 import { type LengthCodec, lengthCodec } from "../lengthCodec";
 
@@ -45,20 +53,6 @@ export interface TransformHost {
   createSection(title: string): HTMLElement;
   pushHistory(): void;
   solve(): void;
-}
-
-/**
- * Default breathing room for Fit & Center, in mm.
- *
- * A round number in whichever unit the user is working in — 10mm, or half an
- * inch — rather than one constant converted into an awkward one. Converting a
- * flat 10mm gave an inch document "0.394", which reads like a measurement
- * rather than a default. The arrow-key nudge already picks its step this way
- * (`displayUnit === "in" ? 1.27 : 1`, i.e. 0.05in), so this follows the app's
- * own convention rather than inventing one.
- */
-function fitMarginMM(unit: string): number {
-  return unit === "in" ? 12.7 : 10; // 0.5 in
 }
 
 export class TransformSections {
@@ -118,7 +112,7 @@ export class TransformSections {
     // Aligning one thing to itself is a no-op, so the section only appears when
     // there is something to align against.
     if (selected.length >= 2) this.align(body);
-    this.fitToCanvas(body);
+    this.alignToStock(body);
   }
 
   // --- bounding box ----------------------------------------------------------
@@ -417,39 +411,65 @@ export class TransformSections {
     parent.appendChild(sec);
   }
 
-  // --- fit to canvas ---------------------------------------------------------
+  // --- align to stock -------------------------------------------------------
 
   /**
-   * Named in full, and do NOT shorten it back to `fit`. Biome's
-   * `suspicious/noFocusedTests` reads a call to `fit(…)` as Jasmine's focused
-   * test, and it cannot know this is project code — so `this.fit(body)` raised
-   * a lint warning here with an "unsafe" autofix attached.
+   * Put the selection on the material: snap to a stock edge, centre on it, or
+   * scale to fit it with a margin. All of it measures from the BLANK
+   * (`stockBox`) — see tools/stockPlacement.ts for why this section used to be
+   * "Fit to canvas" and why that was wrong.
    *
-   * That fix is destructive: it rewrites the call to `this.it(body)` (stripping
-   * the "f" it thinks marks a focused test), which leaves nothing referencing
-   * this method, so the unused-private-member fix then deletes it — 78 lines,
-   * the whole FIT TO CANVAS section, plus `fitMarginMM` with it. Measured, not
-   * assumed. `tsc` does catch the wreckage (TS2339 on the `this.it` that now
-   * points at nothing), so it is loud rather than silent — but the error says
-   * "Property 'it' does not exist", which reads like a typo to delete rather
-   * than a feature to restore.
-   *
-   * The rule is right about the NAME and wrong about the file. Renaming is the
-   * fix; a suppression comment would leave the next `fit`-named method to
-   * rediscover this.
+   * Named `alignToStock`, never `fit`: Biome's `noFocusedTests` reads a call to
+   * `fit(…)` as Jasmine's focused test and its "unsafe" autofix deletes the
+   * whole section (measured once, on the method this replaced).
    */
-  private fitToCanvas(parent: HTMLElement): void {
-    const sec = this.host.createSection(t("properties.fitToCanvas"));
+  private alignToStock(parent: HTMLElement): void {
+    const sec = this.host.createSection(t("properties.alignToStock"));
+    const doc = this.host.doc;
+
+    // Each button checks there is something to move BEFORE calling this: the
+    // host has no way to take back a pushed history entry, and an undo step
+    // that undoes nothing reads as a broken Undo.
+    const commit = (change: () => void) => {
+      this.host.pushHistory();
+      change();
+      this.host.solve();
+      doc.emitChange();
+    };
+
+    const alignRow = document.createElement("div");
+    alignRow.className = "props-row props-align-row";
+    const glyphs: Record<string, string> = {
+      left: "⇤",
+      right: "⇥",
+      top: "⇧",
+      bottom: "⇩",
+      centerH: "↔",
+      centerV: "↕",
+    };
+    for (const mode of STOCK_ALIGNS) {
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.textContent = glyphs[mode];
+      b.title = t(`properties.stockAlignTip_${mode}`);
+      b.setAttribute("aria-label", t(`properties.stockAlignTip_${mode}`));
+      b.dataset.stockAlign = mode;
+      b.addEventListener("click", () => {
+        const d = planAlignSelectionToStock(doc, mode);
+        if (d) commit(() => moveSelectionBy(doc, d));
+      });
+      alignRow.appendChild(b);
+    }
+    sec.appendChild(alignRow);
+
     const row = document.createElement("div");
     row.className = "props-row";
-
     const lblM = document.createElement("span");
     lblM.textContent = t("properties.margin");
     // Shown in the document's unit. The label used to be a hardcoded "mm" next
     // to a raw parseFloat, so an inch document asked for a margin in
     // millimetres in the middle of a panel quoting inches everywhere else.
-    const fM = this.lengthField(fitMarginMM(this.host.doc.displayUnit));
-
+    const fM = this.lengthField(defaultStockMarginMM(doc.displayUnit));
     row.append(lblM, fM.el, this.unitLabel());
     sec.appendChild(row);
 
@@ -460,50 +480,22 @@ export class TransformSections {
     btnFit.className = "btn";
     btnFit.style.flex = "1";
     btnFit.textContent = t("properties.fitAndCenter");
+    btnFit.title = t("properties.fitToStockTip");
     btnFit.addEventListener("click", () => {
-      const margin = fM.readMM() ?? fitMarginMM(this.host.doc.displayUnit);
-      const bounds = selectionBounds(this.host.doc.selected);
-      if (!bounds) return;
-      const w = bounds.max.x - bounds.min.x;
-      const h = bounds.max.y - bounds.min.y;
-      if (w === 0 || h === 0) return;
-
-      const availW = this.host.doc.canvas.width - 2 * margin;
-      const availH = this.host.doc.canvas.height - 2 * margin;
-      if (availW <= 0 || availH <= 0) return;
-
-      const scale = Math.min(availW / w, availH / h);
-      this.host.pushHistory();
-      applyScale(this.host.doc.selected, bounds.min.x, bounds.min.y, scale, scale);
-
-      const newW = w * scale;
-      const newH = h * scale;
-      const cx = bounds.min.x + newW / 2;
-      const cy = bounds.min.y + newH / 2;
-      const dx = this.host.doc.canvas.width / 2 - cx;
-      const dy = this.host.doc.canvas.height / 2 - cy;
-      for (const ent of this.host.doc.selected) ent.translate({ x: dx, y: dy });
-
-      this.host.solve();
-      this.host.doc.emitChange();
+      const margin = fM.readMM() ?? defaultStockMarginMM(doc.displayUnit);
+      const plan = planFitSelectionToStock(doc, margin);
+      if (!plan) return;
+      commit(() => applyFitPlan(doc, plan));
     });
 
     const btnCenter = document.createElement("button");
     btnCenter.className = "btn";
     btnCenter.style.flex = "1";
     btnCenter.textContent = t("properties.center");
+    btnCenter.title = t("properties.centerOnStockTip");
     btnCenter.addEventListener("click", () => {
-      const bounds = selectionBounds(this.host.doc.selected);
-      if (!bounds) return;
-      const cx = bounds.min.x + (bounds.max.x - bounds.min.x) / 2;
-      const cy = bounds.min.y + (bounds.max.y - bounds.min.y) / 2;
-      const dx = this.host.doc.canvas.width / 2 - cx;
-      const dy = this.host.doc.canvas.height / 2 - cy;
-      if (dx === 0 && dy === 0) return;
-      this.host.pushHistory();
-      for (const ent of this.host.doc.selected) ent.translate({ x: dx, y: dy });
-      this.host.solve();
-      this.host.doc.emitChange();
+      const d = planAlignSelectionToStock(doc, "center");
+      if (d) commit(() => moveSelectionBy(doc, d));
     });
 
     btnRow.append(btnFit, btnCenter);
