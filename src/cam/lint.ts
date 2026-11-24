@@ -491,7 +491,8 @@ function checkMissingToolChange(gcode: string): LintFinding | null {
     const raw = lines[i];
     if (/Manual tool change to T/i.test(raw) && manualMarker === null) manualMarker = i + 1;
     const code = raw.split(";")[0].trim(); // active = not commented out
-    if (/^M0{1,2}\b/.test(code) || /\bM6\b/.test(code)) activePause = true;
+    // M600 is the Smoothieware pause (its M0 is a no-op).
+    if (/^M(0{1,2}|600)\b/.test(code) || /\bM6\b/.test(code)) activePause = true;
   }
   if (manualMarker === null || activePause) return null;
   return {

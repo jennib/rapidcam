@@ -50,6 +50,7 @@ import { buildTuftMachineSection } from "./tuftMachineSection";
 const MILL_POST_OPTIONS: [string, string][] = [
   ["linuxcnc", "LinuxCNC"],
   ["grbl", "GRBL / FluidNC"],
+  ["smoothie", "Smoothieware"],
 ];
 
 interface MachineSettingsOptions {

@@ -71,6 +71,7 @@ import { rasterRows, rasterRowsWithIslands } from "./pocket";
 import { depthPasses, n, type PostProcessor, toAsciiGcode, X, Y, Z } from "./postprocessors/base";
 import { Grbl } from "./postprocessors/grbl";
 import { LinuxCNC } from "./postprocessors/linuxcnc";
+import { Smoothieware } from "./postprocessors/smoothie";
 import { resolveRegion } from "./regions";
 import {
   reliefMaxRemaining,
@@ -101,6 +102,8 @@ export function getPostProcessor(name: string): PostProcessor {
   switch (name) {
     case "grbl":
       return new Grbl();
+    case "smoothie":
+      return new Smoothieware();
     default:
       return new LinuxCNC();
   }
@@ -2550,7 +2553,7 @@ function toolpathBody(
 export interface GCodeOptions {
   /** Machine-wide custom lines injected after the G21/G90/G17 setup block. */
   customStart?: string;
-  /** Machine-wide custom lines injected after the final M5, before M30. */
+  /** Machine-wide custom lines injected after the final M5, before the program end (M30; M2 on Smoothieware). */
   customEnd?: string;
   /**
    * Whether the machine has coolant. When explicitly false, no M7/M8/M9 is
@@ -2808,7 +2811,8 @@ export function generateGCode(
     });
   }
 
-  if (rawOps.length === 0) return "; No toolpaths\nM30\n";
+  if (rawOps.length === 0)
+    return `; No toolpaths\n${getPostProcessor(opts.postProcessor ?? "linuxcnc").programEnd().split(" ;")[0]}\n`;
 
   const first = emitProgram(rawOps, doc, opts, new Map(), []);
 
@@ -2905,6 +2909,7 @@ function emitProgram(
     `; Stock: ${n(foot.width)} × ${n(foot.height)} × ${n(doc.stockThickness)}mm`,
     `; Tools: ${toolSummary}`,
     ...liftNotes,
+    ...pp.headerNotes(),
     "G21 ; metric",
     "G90 ; absolute",
     "G17 ; XY plane",
@@ -2956,7 +2961,7 @@ function emitProgram(
         lines.push("M5 ; spindle stop");
       }
 
-      if (opts.hasToolChanger) {
+      if (opts.hasToolChanger && pp.honoursToolChanger) {
         lines.push(`T${op.toolNumber} M6 ; tool change`);
       } else if (!isFirst && toolChanged) {
         // Rapid to the park position (work coords, already at safe Z) so the
@@ -2971,12 +2976,8 @@ function emitProgram(
             : `; *** Manual tool change to T${op.toolNumber} (⌀${op.diameter}mm) ***`,
         );
         // Active by default: the program stops for the swap. The built-in sender pauses
-        // at the marker above and does not send this M0 (io/webserial.ts).
-        lines.push(
-          opts.pauseAtManualToolChange === false
-            ? "; M0 ; uncomment to pause for manual tool change"
-            : "M0 ; pause for manual tool change",
-        );
+        // at the marker above and does not send this pause (io/webserial.ts).
+        lines.push(opts.pauseAtManualToolChange === false ? pp.manualPauseCommented() : pp.manualPause());
       }
 
       if (knife) {
@@ -2985,7 +2986,7 @@ function emitProgram(
       } else lines.push(`M3 S${op.spindleSpeed} ; spindle on`);
       lines.push("");
     } else if (speedChanged && !knife) {
-      lines.push(`S${op.spindleSpeed} ; spindle speed change`);
+      lines.push(pp.spindleSpeedChange(op.spindleSpeed));
     }
 
     currentTool = op.toolNumber;
@@ -3054,12 +3055,12 @@ function emitProgram(
   if (currentCoolant !== "off") lines.push("M9 ; coolant off");
   lines.push("M5 ; spindle stop");
 
-  // Machine-wide custom program end (after spindle stop, before M30).
+  // Machine-wide custom program end (after spindle stop, before the program end).
   const endLines = customLines(opts.customEnd);
   if (endLines.length > 0) {
     lines.push("; --- custom end ---", ...endLines);
   }
 
-  lines.push("M30 ; end program");
+  lines.push(pp.programEnd());
   return { lines, opStart, ops, ox, oy, zOffset };
 }

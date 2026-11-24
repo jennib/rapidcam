@@ -73,6 +73,38 @@ export function depthPasses(op: CAMOperation): number[] {
 export abstract class PostProcessor {
   abstract readonly name: string;
 
+  /**
+   * Whether `T<n> M6` asks this controller for a real tool change. False makes
+   * every tool change a manual one (park + pause) whatever Machine Settings says,
+   * for a firmware that would acknowledge `M6` and carry on with the old cutter.
+   */
+  readonly honoursToolChanger: boolean = true;
+
+  /** Comment lines naming what this dialect changes, written into the header. */
+  headerNotes(): string[] {
+    return [];
+  }
+
+  /** The line that stops the program for a manual tool change. */
+  manualPause(): string {
+    return "M0 ; pause for manual tool change";
+  }
+
+  /** The pause written commented out, when Machine Settings turns pausing off. */
+  manualPauseCommented(): string {
+    return "; M0 ; uncomment to pause for manual tool change";
+  }
+
+  /** Change spindle speed while it is already running. */
+  spindleSpeedChange(rpm: number): string {
+    return `S${rpm} ; spindle speed change`;
+  }
+
+  /** The last line of every program. */
+  programEnd(): string {
+    return "M30 ; end program";
+  }
+
   /** Emit G-code for engraving a single cubic Bezier segment. Default: flatten to G1 segments. */
   engraveBezier(
     p0: Vec2,

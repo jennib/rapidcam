@@ -233,7 +233,7 @@ in the opener's local machine profile and are applied when G-code is generated.
 A design you receive is cut with *your* controller, not the sender's.
 
 For reference, the posts a machine can be configured with — for a **mill**,
-`"linuxcnc"` or `"grbl"`; for a **laser**, one of the controllers below, each a
+`"linuxcnc"`, `"grbl"` or `"smoothie"` (Smoothieware); for a **laser**, one of the controllers below, each a
 separate editable post in `src/cam/laserposts/`:
 
 | id | controller |

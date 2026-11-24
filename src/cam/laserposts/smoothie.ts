@@ -19,4 +19,6 @@ export const SMOOTHIE: LaserPost = {
   formatPower: (percent) => fractionalPower(percent),
   beamOn: () => [], // power rides on each cut move (inlinePower)
   beamOff: () => ["M5 ; laser off"],
+  // M30 is "delete file from SD" unless grbl_mode is on; M2 ends the program in both.
+  programEnd: () => "M2 ; end program",
 };
