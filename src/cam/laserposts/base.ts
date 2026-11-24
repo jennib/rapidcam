@@ -61,6 +61,12 @@ export interface LaserGCodePost extends BaseLaserPost {
    */
   airOn?(): string[];
   airOff?(): string[];
+  /**
+   * The last line of the program. Optional: the generator writes `M30` when
+   * undefined. Smoothieware overrides it, since its `M30` deletes an SD file
+   * unless grbl_mode is on.
+   */
+  programEnd?(): string;
   /** Optional pierce step before a cut (waterjet/plasma); unused by lasers. */
   pierce?(): string[];
 }

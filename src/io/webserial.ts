@@ -1054,6 +1054,8 @@ export class WebSerialEngine {
       const isManualToolComment = Boolean(manualToolCommentMatch);
       const isM6 = /\bM0?6\b/i.test(line);
 
+      // With a tool changer ticked a Smoothieware program still carries this marker (it
+      // has no M6); the sender then passes its M600 through and the FIRMWARE pauses.
       if (!opts.hasToolChanger && (isManualToolComment || isM6)) {
         this.isToolChangePaused = true;
         const prevPos = { ...this.lastStatus.wpos };
@@ -1081,9 +1083,10 @@ export class WebSerialEngine {
 
         // Skip the comment line or M6 since it's already manually handled
         lineIndex++;
-        // The program writes an M0 right after the marker: the pause the operator has
-        // just resumed from. Sending it would stop the machine a second time.
-        if (lineIndex < totalLines && /^M0{1,2}\b/i.test(validLines[lineIndex].line)) lineIndex++;
+        // The program writes a pause right after the marker (M0; M600 on Smoothieware):
+        // the one the operator has just resumed from. Sending it would stop the machine
+        // a second time, and an M600 would hold it until a console `resume`.
+        if (lineIndex < totalLines && /^M(0{1,2}|600)\b/i.test(validLines[lineIndex].line)) lineIndex++;
         continue;
       }
 

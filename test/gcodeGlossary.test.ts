@@ -90,7 +90,7 @@ function millPrograms(): Program[] {
     mkOp({ id: "arc-engrave", entityIds: [arc.id], type: "engrave", toolNumber: 4 }),
     mkOp({ id: "bezier-engrave", entityIds: [bez.id], type: "engrave", toolNumber: 5 }),
   ];
-  return ["grbl", "linuxcnc"].map((postProcessor) => ({
+  return ["grbl", "linuxcnc", "smoothie"].map((postProcessor) => ({
     label: `mill/${postProcessor}`,
     gcode: generateGCode(ops, doc, { postProcessor, coolantSupported: true }),
   }));
@@ -145,14 +145,15 @@ describe("glossary drift guard", () => {
   // The positive control. Without this, every assertion below is satisfiable by
   // a corpus that generates nothing at all.
   test("the corpus is real: every program posts actual motion", () => {
-    expect(CORPUS.length).toBe(8);
+    expect(CORPUS.length).toBe(9);
     for (const { label, gcode } of CORPUS) {
       expect(
         gcode.split("\n").length,
         `${label} is too short to be a real program`,
       ).toBeGreaterThan(20);
       expect(gcode, `${label} emits no motion`).toMatch(/^G[01]\b/m);
-      expect(gcode, `${label} does not end a program`).toContain("M30");
+      // M2 on Smoothieware, whose M30 deletes an SD file unless grbl_mode is on.
+      expect(gcode, `${label} does not end a program`).toMatch(/^M(30|2)\b/m);
     }
   });
 
@@ -160,7 +161,7 @@ describe("glossary drift guard", () => {
     // Named explicitly so that losing corpus coverage (e.g. an op type that
     // stops emitting arcs) fails loudly here rather than silently weakening the
     // two set comparisons below.
-    for (const code of ["G0", "G1", "G2", "G3", "G5", "G93", "G94", "M3", "M4", "M7"]) {
+    for (const code of ["G0", "G1", "G2", "G3", "G5", "G93", "G94", "M3", "M4", "M7", "M0", "M2", "M600"]) {
       expect(OBSERVED.has(code), `corpus no longer covers ${code}`).toBe(true);
     }
   });
@@ -267,6 +268,14 @@ describe("glossary table integrity", () => {
         "G5/grbl",
         "G64/grbl",
         "G81/grbl",
+        // Read from Smoothieware's source (edge): Robot.cpp's M0 case is commented
+        // out and there is no M6 handler. Both are answered `ok` and ignored,
+        // which is worse than an error.
+        "M0/smoothie",
+        "M6/smoothie",
+        // Absent from Grbl v1.1's and LinuxCNC's code lists.
+        "M600/grbl",
+        "M600/linuxcnc",
         // No controller of ours has subprograms.
         "M98/grbl",
         "M98/linuxcnc",
@@ -281,7 +290,8 @@ describe("glossary table integrity", () => {
     // so they must read as "your build may not have this", not as an error.
     for (const entry of GLOSSARY) {
       for (const d of ["marlin", "smoothie"] as const) {
-        if (entry.code === "M98") continue;
+        // The exceptions read from the firmware source, pinned in the list above.
+        if (entry.code === "M98" || (d === "smoothie" && ["M0", "M6"].includes(entry.code))) continue;
         expect(entry.support[d], `${entry.code} tells ${d} it is unsupported`).not.toBe("no");
       }
     }
@@ -456,7 +466,8 @@ describe("block catalogue", () => {
       blocksFor("start", "mill", postId).find((b) => b.option.id === "home");
     expect(homeFor("grbl")?.lines[0]).toMatch(/^\$H\b/);
     expect(homeFor("marlin")?.lines[0]).toMatch(/^G28\b/);
-    expect(homeFor("smoothie")?.lines[0]).toMatch(/^G28\b/);
+    // Smoothieware's G28 homes on the printer build but PARKS on the CNC build.
+    expect(homeFor("smoothie")).toBeUndefined();
     // LinuxCNC has no in-program homing form — saying nothing beats emitting a
     // G28 that means something else entirely.
     expect(homeFor("linuxcnc")).toBeUndefined();

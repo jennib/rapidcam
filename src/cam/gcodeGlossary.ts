@@ -413,13 +413,15 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
       grbl: "Rapids to the position stored by G28.1. It does NOT run the homing cycle ($H does).",
       linuxcnc: "Rapids to the stored G28 position. It does NOT home the machine.",
       marlin: "Runs the auto-home cycle, moving to the endstops.",
-      smoothie: "Runs the homing cycle by default.",
+      smoothie:
+        "Depends on grbl_mode. The CNC build (grbl_mode true) rapids to the park position " +
+        "and homes with $H; the 3D-printer build (grbl_mode false) runs the homing cycle.",
     },
     caution:
       "The most misunderstood code in hobby CNC. On GRBL and LinuxCNC this is a full-speed " +
       "rapid to a saved position, and if that position was never taught it is whatever is in " +
-      "memory - often machine zero, straight across the work. On Marlin and Smoothie the same " +
-      "line homes the machine instead. Do not copy a G28 between controllers.",
+      "memory - often machine zero, straight across the work. On Marlin, and Smoothie's printer " +
+      "build, the same line homes the machine instead. Do not copy a G28 between controllers.",
   },
   {
     code: "G38.2",
@@ -562,7 +564,14 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     code: "M0",
     title: "Program pause",
     summary: "Stop and wait for the operator to press resume. Used for a manual tool change.",
-    support: ALL,
+    // Smoothieware: the M0 case in Robot.cpp is commented out and an unknown code is
+    // answered `ok`, so the line is acknowledged and the job carries on.
+    support: { grbl: "yes", linuxcnc: "yes", marlin: "yes", smoothie: "no" },
+    divergence: {
+      smoothie:
+        "Smoothieware answers ok and does NOT pause, so the job runs on with the old tool. " +
+        "Use M600 instead, and type resume (or send M601) to continue.",
+    },
     emitted: true,
   },
   {
@@ -570,14 +579,24 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     title: "End program",
     summary: "End the program where it stands.",
     support: ALL,
-    caution: "RapidCAM already ends every program with M30. A second ending truncates the job.",
+    divergence: {
+      smoothie:
+        "RapidCAM ends Smoothieware programs with M2, because there M30 can mean delete a " +
+        "file from the SD card.",
+    },
+    caution: "RapidCAM already ends every program itself. A second ending truncates the job.",
+    emitted: true,
   },
   {
     code: "M6",
     title: "Tool change",
     summary: "Change to the tool selected by T. On a manual machine, pauses for the swap.",
-    support: { grbl: "optional", linuxcnc: "yes", marlin: "optional", smoothie: "optional" },
+    // Smoothieware has no M6 handler; T<n> only sets a number for later commands.
+    support: { grbl: "optional", linuxcnc: "yes", marlin: "optional", smoothie: "no" },
     divergence: {
+      smoothie:
+        "Smoothieware has no M6: T only sets a number, so the machine would cut on with the " +
+        "old tool. RapidCAM posts every Smoothieware tool change as a manual M600 pause.",
       grbl:
         "Stock Grbl v1.1 has no M6 at all — it is FluidNC and the grblHAL-style forks that add " +
         "it. Check yours before relying on the program pausing for a tool change.",
@@ -588,7 +607,28 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     title: "End program and rewind",
     summary: "End the program and reset it to the top, ready to run again.",
     support: ALL,
-    caution: "RapidCAM emits this itself as the last line. Do not add another.",
+    divergence: {
+      smoothie:
+        "Ends the program only with grbl_mode on (the CNC build). Otherwise M30 means delete " +
+        "a file from the SD card - which is why RapidCAM ends Smoothieware programs with M2.",
+    },
+    caution: "RapidCAM writes its own program end as the last line. Do not add another.",
+    emitted: true,
+  },
+  {
+    code: "M600",
+    title: "Pause (suspend)",
+    summary:
+      "Stop, remember where the machine is, and wait. The operator resumes it and it returns " +
+      "there and carries on.",
+    // Absent from Grbl v1.1's and LinuxCNC's code lists. Marlin: ADVANCED_PAUSE_FEATURE.
+    support: { grbl: "no", linuxcnc: "no", marlin: "optional", smoothie: "yes" },
+    divergence: {
+      smoothie:
+        "Smoothieware's pause, used by RapidCAM at a manual tool change. Type resume in the " +
+        "console (or send M601) to continue.",
+      marlin: "The filament-change pause; needs the ADVANCED_PAUSE_FEATURE build flag.",
+    },
     emitted: true,
   },
   {
@@ -817,8 +857,12 @@ export const BLOCK_CATALOGUE: readonly BlockOption[] = [
         case "linuxcnc":
           return null;
         case "marlin":
-        case "smoothie":
           return ["G28 ; home all axes"];
+        // Smoothieware's G28 homes only with grbl_mode off; on the CNC build it is a
+        // park rapid and $H homes. The app cannot know which build it is posting for,
+        // and the wrong guess is a full-speed move, so offer nothing.
+        case "smoothie":
+          return null;
       }
     },
   },

@@ -397,7 +397,11 @@ export function generateLaserGCode(
   doc: CADDocument,
   opts: LaserGCodeOptions = {},
 ): string {
-  if (rawOps.length === 0) return "; No toolpaths\nM30\n";
+  if (rawOps.length === 0) {
+    const p = getLaserPost(opts.postProcessor);
+    const end = isBinaryLaserPost(p) ? undefined : (p as LaserGCodePost).programEnd?.();
+    return `; No toolpaths\n${end?.split(" ;")[0] ?? "M30"}\n`;
+  }
 
   // Resolve each op's layer recipe FIRST (the layer is a property of the
   // authored geometry, and expansion mints target ids the document doesn't
@@ -489,7 +493,7 @@ export function generateLaserGCode(
   const endLines = customLines(opts.customEnd);
   if (endLines.length > 0) lines.push("; --- custom end ---", ...endLines);
 
-  lines.push("M30 ; end program");
+  lines.push(post.programEnd?.() ?? "M30 ; end program");
   insertTimeEstimateComment(lines);
   return toAsciiGcode(lines.join("\n"));
 }
