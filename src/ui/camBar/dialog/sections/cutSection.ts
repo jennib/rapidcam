@@ -59,6 +59,7 @@ export interface CutSectionController {
 const RELEASES_A_FORCED_TOOL = new Set<OpCombo>([
   "profile-outside",
   "profile-inside",
+  "profile-on",
   "pocket",
   "drill",
   "face",
@@ -1239,14 +1240,20 @@ export function buildCutSection(
     vStepRow.el.style.display = state.combo === "vcarve" || state.combo === "inlay" ? "" : "none";
     vHopRow.el.style.display = state.combo === "vcarve" || state.combo === "inlay" ? "" : "none";
 
-    const showFinish = state.combo.startsWith("profile") || state.combo === "pocket";
+    // On the line there is no wall to leave a skin on, so no finishing lap.
+    const showFinish =
+      (state.combo.startsWith("profile") && state.combo !== "profile-on") ||
+      state.combo === "pocket";
     finishRow.style.display = showFinish ? "" : "none";
     finishAllowRow.el.style.display = showFinish && state.finishPass ? "" : "none";
     // Corner overcut is a female-feature relief — inside profiles and pockets only.
     cornerRow.style.display =
       state.combo === "profile-inside" || state.combo === "pocket" ? "" : "none";
     // Cut direction — mill profile contours only (a laser beam has no climb/conventional).
-    dirRow.style.display = state.combo.startsWith("profile") && !isLaser ? "" : "none";
+    // On the line the cutter is buried full width — one flank climbs while the
+    // other is conventional — so there is no direction to pick.
+    dirRow.style.display =
+      state.combo.startsWith("profile") && state.combo !== "profile-on" && !isLaser ? "" : "none";
 
     // Plunge ramp angle — ops that ramp into the cut (pocket; a relief's ramp
     // lives on its roughing stage).

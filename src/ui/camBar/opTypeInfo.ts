@@ -127,6 +127,15 @@ const TABLE = {
       "Cuts around a shape with the beam just inside the line — for a hole or opening that has to keep its size.",
     machines: ["mill", "laser"],
   },
+  // gcode.ts profileOnLineGcode: no offset; open lines cut back and forth,
+  // closed ones through profilePolygon so tabs work. No leads, no finish lap.
+  "profile-on": {
+    name: "Profile (on the line)",
+    label: "Profile (on the line)",
+    blurb:
+      "Runs the tool along a line you drew, centred on it, so the cut is as wide as the tool. Works on open lines as well as closed shapes.",
+    machines: ["mill"],
+  },
   pocket: {
     name: "Pocket",
     label: "Pocket (interior clear)",

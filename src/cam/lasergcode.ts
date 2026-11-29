@@ -460,7 +460,7 @@ export function generateLaserGCode(
       op.entityIds.some((id) => doc.entities.find((e) => e.id === id) instanceof RasterImageEntity);
     const typeLabel =
       op.type === "profile"
-        ? `Profile (${op.side})`
+        ? `Profile (${op.side === "on" ? "on the line" : op.side})`
         : op.type === "score"
           ? "Score / Fold"
           : isRaster

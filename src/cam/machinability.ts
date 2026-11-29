@@ -177,6 +177,9 @@ function checkDeclaredCornerRadii(doc: CADDocument): LintFinding[] {
   const findings: LintFinding[] = [];
   for (const op of doc.operations) {
     if (op.type !== "profile" && op.type !== "pocket") continue;
+    // On the line leaves no drawn wall: the line is the slot's centre, so there
+    // is no declared corner the tool has to reach into.
+    if (op.type === "profile" && op.side === "on") continue;
     const eff = resolveOpTool(op, doc.tools);
     const toolR = eff.diameter / 2;
     if (!(toolR > 0)) continue;
@@ -342,6 +345,9 @@ export function regionReach(
 export function checkOpMachinability(doc: CADDocument, op: CAMOperation): LintFinding[] {
   if (doc.isLaser) return [];
   if (op.type !== "profile" && op.type !== "pocket") return [];
+  // Same reason as above: on the line there is no wall whose shape the tool
+  // could fail to reach.
+  if (op.type === "profile" && op.side === "on") return [];
   // A library tool overrides the inline diameter — lint the tool that cuts.
   const eff = resolveOpTool(op, doc.tools);
   const r = eff.diameter / 2;

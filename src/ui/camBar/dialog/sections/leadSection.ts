@@ -82,7 +82,9 @@ export function buildLeadSection(
   leadSec.appendChild(markAdvanced(loLenRow.el));
 
   const update = () => {
-    const isProfile = state.combo.startsWith("profile");
+    // A lead comes in from the waste side; on the line there is no waste side,
+    // and the emitter posts none.
+    const isProfile = state.combo.startsWith("profile") && state.combo !== "profile-on";
     leadSec.style.display = isProfile ? "" : "none";
     liLenRow.el.style.display = isProfile && state.leadInType !== "none" ? "" : "none";
     loLenRow.el.style.display = isProfile && state.leadOutType !== "none" ? "" : "none";

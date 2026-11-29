@@ -1491,6 +1491,10 @@ export const de: TranslationDictionary = {
       "blurb": "Schneidet um eine Form herum, mit dem Werkzeug innerhalb der Linie — für ein Loch oder eine Öffnung, die ihre Größe behalten muss.",
       "laserBlurb": "Schneidet um eine Form herum, mit dem Strahl knapp innerhalb der Linie — für ein Loch oder eine Öffnung, die ihre Größe behalten muss."
     },
+    "profile-on": {
+      "label": "Kontur (auf der Linie)",
+      "blurb": "Führt das Werkzeug mittig entlang einer gezeichneten Linie, sodass der Schnitt so breit ist wie das Werkzeug. Funktioniert mit offenen Linien ebenso wie mit geschlossenen Formen."
+    },
     "pocket": {
       "label": "Tasche (Innenbereich ausräumen)",
       "blurb": "Räumt alles innerhalb einer geschlossenen Form bis zur Tiefe in gestuften Durchgängen aus."

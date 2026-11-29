@@ -7,7 +7,7 @@
 import { collectClosedLoops } from "../cam/loops";
 import { interiorPoint, resolveRegion, seedsFromEntityIds } from "../cam/regions";
 import { reliefImageIds } from "../cam/reliefOps";
-import type { CAMOperation, CAMOpType, RegionRef } from "../cam/types";
+import type { CAMOperation, CAMOpType, ProfileSide, RegionRef } from "../cam/types";
 import type { Vec2 } from "../core/vec2";
 import { dist } from "../core/vec2";
 import type { CADDocument } from "../model/document";
@@ -29,6 +29,7 @@ import { OP_TYPE_BY_COMBO, OP_TYPES } from "./camBar/opTypeInfo";
 export type OpCombo =
   | "profile-outside"
   | "profile-inside"
+  | "profile-on"
   | "pocket"
   | "engrave"
   | "drill"
@@ -83,14 +84,15 @@ const COMBO_OF_TYPE: Record<Exclude<CAMOpType, "profile" | "relief-rough">, OpCo
  * `else` happened to be. (It WAS an `else` branch, in a 45-line if/else chain in
  * `opDialog.ts`: every unrecognised combo quietly became a drill.)
  *
- * `side` is part of the same fact: it is what distinguishes the two `profile`
+ * `side` is part of the same fact: it is what distinguishes the three `profile`
  * combos, and it is not free to disagree with the type it ships with.
  */
 export const OP_SHAPE_OF_COMBO: Readonly<
-  Record<OpCombo, { type: CAMOpType; side: "outside" | "inside" }>
+  Record<OpCombo, { type: CAMOpType; side: ProfileSide }>
 > = {
   "profile-outside": { type: "profile", side: "outside" },
   "profile-inside": { type: "profile", side: "inside" },
+  "profile-on": { type: "profile", side: "on" },
   pocket: { type: "pocket", side: "outside" },
   engrave: { type: "engrave", side: "outside" },
   drill: { type: "drill", side: "outside" },
@@ -108,7 +110,12 @@ export const OP_SHAPE_OF_COMBO: Readonly<
 };
 
 export function comboOf(op: CAMOperation, doc?: CADDocument): OpCombo {
-  if (op.type === "profile") return op.side === "outside" ? "profile-outside" : "profile-inside";
+  if (op.type === "profile")
+    return op.side === "on"
+      ? "profile-on"
+      : op.side === "outside"
+        ? "profile-outside"
+        : "profile-inside";
   // A relief is one merged job: its roughing pass OR its finish pass (an engrave
   // on an image) both present as the "3-D Relief" type. Without a doc an engrave
   // is just an engrave. On a laser machine, relief carving does not exist; an image
@@ -172,6 +179,10 @@ export function defaultCombo(
     combo !== "score"
   )
     combo = "profile-outside";
+  // A new mill op on nothing but open lines starts ON the line: outside and
+  // inside need a closed shape and would skip every one of them.
+  if (!existing && !isLaser && preSelected.length > 0 && preSelected.every(isOpenCurve))
+    combo = "profile-on";
   // A new op on an image starts as the merged relief job (mill) or engrave (laser).
   if (!existing && preSelected.some((e) => e instanceof RasterImageEntity)) {
     combo = isLaser ? "engrave" : "relief";
@@ -292,6 +303,10 @@ export function isValidFor(e: Entity, combo: OpCombo): boolean {
       // tuftGeometry.ts). A fill also takes open curves, for the same reason
       // a pocket does: they chain into a closed outline, and one that doesn't
       // is skipped with a note.
+      return isContourTarget(e) || e instanceof EllipseEntity || e instanceof PolyBezierEntity;
+    case "profile-on":
+      // Every line the cutter can run along, open or closed — the same reader
+      // as the other line-following toolpaths (cam/linePaths.ts).
       return isContourTarget(e) || e instanceof EllipseEntity || e instanceof PolyBezierEntity;
     case "drag-knife":
       // Every line the knife can follow — the same reader as Tuft Line

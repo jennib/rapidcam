@@ -74,10 +74,15 @@ export function arcPolyline(arc: ArcEntity): Vec2[] {
   });
 }
 
+/** Which way the kerf moves the beam: out, in, or not at all on the line. */
+function kerfSign(op: CAMOperation): number {
+  return op.side === "on" ? 0 : op.side === "outside" ? 1 : -1;
+}
+
 /** Circle radius after profile kerf compensation (engrave = on the centreline). */
 export function profileCircleRadius(r: number, op: CAMOperation, kerfCompensated: boolean): number {
   const kerf = kerfCompensated ? (op.kerfWidth ?? 0) : 0;
-  return r + (op.side === "outside" ? 1 : -1) * (kerf / 2);
+  return r + kerfSign(op) * (kerf / 2);
 }
 
 /** Closed contour rings of an entity for area fill, or null if it isn't closed. */
@@ -187,7 +192,7 @@ export function kerfPaths(verts: Vec2[], op: CAMOperation, kerfCompensated: bool
   const kerf = op.kerfWidth ?? 0;
   if (!kerfCompensated || kerf <= 0) return [verts];
   const ccw = signedArea(verts) >= 0 ? verts : [...verts].reverse();
-  const d = (op.side === "outside" ? 1 : -1) * (kerf / 2);
+  const d = kerfSign(op) * (kerf / 2);
   const offs = offsetPolygon(ccw, d);
   return offs.length ? offs : [];
 }

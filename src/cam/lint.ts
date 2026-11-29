@@ -1709,12 +1709,19 @@ function profileCollisionFindings(doc: CADDocument, ops: readonly CAMOperation[]
     const eff = resolveOpTool(op, doc.tools);
     const toolR = eff.diameter / 2;
     if (!(toolR > 0)) continue;
-    const reach = 2 * toolR + Math.max(0, op.finishAllowance ?? 0);
+    // On the line the cutter straddles the line: it reaches one radius either
+    // side of it, and there is no finishing allowance (no wall to finish).
+    const onLine = op.side === "on";
+    const reach = onLine ? toolR : 2 * toolR + Math.max(0, op.finishAllowance ?? 0);
 
     for (const set of nominalSets(doc, op)) {
       const own = new Set(set.ids);
-      const swept =
-        op.side === "outside"
+      const swept = onLine
+        ? subtractPolygonSets(
+            offsetPolygons(set.paths, reach, SWEEP_ROUND),
+            offsetPolygons(set.paths, -reach, SWEEP_ROUND),
+          )
+        : op.side === "outside"
           ? subtractPolygonSets(offsetPolygons(set.paths, reach, SWEEP_ROUND), set.paths)
           : subtractPolygonSets(set.paths, offsetPolygons(set.paths, -reach, SWEEP_ROUND));
       if (swept.length === 0) continue;
@@ -1730,6 +1737,8 @@ function profileCollisionFindings(doc: CADDocument, ops: readonly CAMOperation[]
         // other side. A loop that contains the cut is the material the cut is a
         // feature OF, not a neighbour it damages; one contained BY the cut (a
         // part parked in the middle of a ring) is still a victim and still fires.
+        // On the line the band straddles the outline, so the plate around it is
+        // excused for the same reason as an inside cut's.
         if (op.side !== "outside" && enclosedBy(set.paths, v.verts)) continue;
         const hit = intersectPolygonSets(swept, [v.verts]);
         const area = hit.reduce((a, p) => a + polyArea(p), 0);
@@ -1749,7 +1758,15 @@ function profileCollisionFindings(doc: CADDocument, ops: readonly CAMOperation[]
         // point-to-point, so it is the same offset arithmetic the cut uses and
         // stays right for a concave neighbour a nearest-vertex distance would
         // read too generously.
-        const gap = clearanceTo(set.paths, v.verts, op.side === "outside" ? 1 : -1, reach);
+        // On the line a victim can sit on either side: measure toward it.
+        const towards = onLine
+          ? enclosedBy([v.verts], set.paths[0] ?? [])
+            ? -1
+            : 1
+          : op.side === "outside"
+            ? 1
+            : -1;
+        const gap = clearanceTo(set.paths, v.verts, towards, reach);
         const names = v.ids.map((id) => doc.entities.find((e) => e.id === id)?.type ?? id);
         problems.push(
           `"${op.name}" (⌀${r(eff.diameter)}mm, ${op.side}) sweeps through ${names.join(", ")}, ` +

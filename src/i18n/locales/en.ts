@@ -1478,6 +1478,10 @@ export const en = {
       "blurb": "Cuts around a shape with the tool on the inside of the line — for a hole or opening that has to keep its size.",
       "laserBlurb": "Cuts around a shape with the beam just inside the line — for a hole or opening that has to keep its size."
     },
+    "profile-on": {
+      "label": "Profile (on the line)",
+      "blurb": "Runs the tool along a line you drew, centred on it, so the cut is as wide as the tool. Works on open lines as well as closed shapes."
+    },
     "pocket": {
       "label": "Pocket (interior clear)",
       "blurb": "Clears out everything inside a closed shape, down to depth, in stepped passes."

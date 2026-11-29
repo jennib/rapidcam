@@ -107,6 +107,8 @@ describe("machine lists match what the app can actually do", () => {
     expect(opTypesFor("mill").map((t) => t.combo)).toEqual([
       "profile-outside",
       "profile-inside",
+      // The third side of a profile sits with the other two.
+      "profile-on",
       "pocket",
       "chamfer",
       "vcarve",

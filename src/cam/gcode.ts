@@ -6,8 +6,10 @@ import {
   ArcEntity,
   BezierEntity,
   CircleEntity,
+  EllipseEntity,
   type Entity,
   LineEntity,
+  PolyBezierEntity,
   PolylineEntity,
   RasterImageEntity,
   RectEntity,
@@ -51,6 +53,9 @@ import {
  */
 function orientForCut(loop: Vec2[], op: CAMOperation): Vec2[] {
   if (op.cutDirection !== "climb" && op.cutDirection !== "conventional") return loop;
+  // On the line the cutter is buried full width — both flanks cut at once, one
+  // climbing and one conventional — so there is no direction to choose.
+  if (op.side === "on") return loop;
   const wantCCW = op.cutDirection === "climb" ? op.side === "inside" : op.side === "outside";
   const isCCW = signedArea(loop) >= 0;
   return isCCW === wantCCW ? loop : [...loop].reverse();
@@ -64,6 +69,7 @@ import { inlayMarginForOp, inlayParamsForOp, inlayRegions } from "./inlay";
 import { generateLaserGCode } from "./lasergcode";
 import { BLADE_LOADED, type BladeState, dragKnifeGcode, dragKnifeOffset } from "./dragKnife";
 import { generateTuftGCode } from "./tuftgcode";
+import { opLinePaths } from "./linePaths";
 import type { TuftMachine } from "./tufting/tuftMachine";
 import { chainLinesIntoPolygons, chainOpenCurvesIntoLoops, collectClosedLoops } from "./loops";
 import { expandOpPatternTargets } from "./patternExpand";
@@ -138,19 +144,23 @@ function profilePolygon(
   // Normalise winding to CCW so "outside" (+toolR) always expands and "inside"
   // (-toolR) always shrinks, regardless of how the source geometry was wound.
   const ccw = signedArea(verts) >= 0 ? verts : [...verts].reverse();
+  // On the line: the tool centre IS the drawn line — no offset, so no wall for a
+  // finishing lap to clean and no side for a lead to come in from.
+  const onLine = op.side === "on";
   const sideSign = op.side === "outside" ? 1 : -1;
 
   // Roughing leaves `allowance` of stock on the wall; the finishing lap then cuts
   // at the true offset to remove it. With no allowance the finish lap coincides
   // with roughing — a spring pass.
-  const allowance = finishAllowance(op);
-  const roughPaths = offsetPolygon(ccw, sideSign * (toolR + allowance));
+  const allowance = onLine ? 0 : finishAllowance(op);
+  const roughPaths = onLine ? [ccw] : offsetPolygon(ccw, sideSign * (toolR + allowance));
   if (roughPaths.length === 0) return [];
-  const finishPaths = op.finishPass
-    ? allowance > 0
-      ? offsetPolygon(ccw, sideSign * toolR)
-      : roughPaths
-    : [];
+  const finishPaths =
+    op.finishPass && !onLine
+      ? allowance > 0
+        ? offsetPolygon(ccw, sideSign * toolR)
+        : roughPaths
+      : [];
 
   const tabs = op.tabs;
   const tabPlan = planTabs(tabs, op.depth, stockThickness);
@@ -158,11 +168,16 @@ function profilePolygon(
   const hasTabs = tabPlan.active;
   const tabZOff = tabPlan.floorZ;
 
-  const liType = op.leadIn?.type ?? "none";
-  const loType = op.leadOut?.type ?? "none";
+  // No leads on the line. Stated on the TYPES, not just on `useLead`: the
+  // helical entry below reads `liType` too, and a stored arc lead-in kept it
+  // plunging straight down on an op that posts no lead at all.
+  const liType = onLine ? "none" : (op.leadIn?.type ?? "none");
+  const loType = onLine ? "none" : (op.leadOut?.type ?? "none");
   const liLen = op.leadIn?.length ?? 2;
   const loLen = op.leadOut?.length ?? 2;
   const useLead = liType !== "none" || loType !== "none";
+  // Only read when `useLead`, which "on" never is.
+  const leadSide = op.side === "inside" ? "inside" : "outside";
 
   const lines: string[] = [];
 
@@ -171,7 +186,7 @@ function profilePolygon(
   // floor at, and the height this one has to lose; null means "just plunge".
   const tracePass = (path: Vec2[], z: number, zFrom: number | null): void => {
     const s = path[0];
-    const geo = useLead ? leadInGeo(path, Math.max(liLen, loLen), op.side) : null;
+    const geo = useLead ? leadInGeo(path, Math.max(liLen, loLen), leadSide) : null;
     const useTabsThisPass = hasTabs && z < tabZOff;
 
     // A closed lap can be entered by spiralling down the contour itself, which
@@ -236,7 +251,7 @@ function profilePolygon(
       feedIsModal = true;
     } else {
       // arc
-      const { arcStart, arcCmd, tx, ty } = leadInGeo(path, liLen, op.side)!;
+      const { arcStart, arcCmd, tx, ty } = leadInGeo(path, liLen, leadSide)!;
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
       lines.push(`G0 X${X(arcStart.x, ox)} Y${Y(arcStart.y, oy)}`);
       lines.push(...approachStart(op, zOff));
@@ -325,7 +340,7 @@ function profilePolygon(
       const { etx, ety } = geo;
       lines.push(`G1 X${X(s.x + etx * loLen, ox)} Y${Y(s.y + ety * loLen, oy)}`);
     } else if (loType === "arc" && geo) {
-      const loGeo = leadInGeo(path, loLen, op.side)!;
+      const loGeo = leadInGeo(path, loLen, leadSide)!;
       lines.push(
         `${loGeo.arcCmd} X${X(loGeo.arcOut.x, ox)} Y${Y(loGeo.arcOut.y, oy)} I${n(loGeo.enx * loLen)} J${n(loGeo.eny * loLen)}`,
       );
@@ -335,7 +350,9 @@ function profilePolygon(
   // Anchor the lead/plunge mid-edge only when a lead is used (otherwise leave the
   // profiles optionally get dog-bone corner relief first (a female feature that
   // must seat a square part); outside profiles optionally get it for tabs.
-  const dogbone = op.cornerStyle === "dogbone" || op.cornerStyle === "tbone";
+  // A corner relief is a notch cut into one side of a corner; on the line there
+  // is no side, and the notch would land in the part.
+  const dogbone = !onLine && (op.cornerStyle === "dogbone" || op.cornerStyle === "tbone");
   const dogboneSide = op.type === "profile" && op.side === "outside" ? "outside" : "inside";
   const prep = (raw: Vec2[]): Vec2[] => {
     const db = dogbone
@@ -1214,7 +1231,7 @@ function profileCircle(
   stockThickness: number,
 ): string[] {
   const toolR = op.diameter / 2;
-  const cutR = op.side === "outside" ? r + toolR : r - toolR;
+  const cutR = op.side === "on" ? r : op.side === "outside" ? r + toolR : r - toolR;
   if (cutR <= 0)
     return [`; WARNING: tool ⌀${op.diameter}mm too large for inside circle r=${r}mm — skipped`];
 
@@ -1235,7 +1252,7 @@ function profileCircle(
 
   // Roughing leaves `allowance` on the wall; the finishing lap cuts at the true
   // radius. (Spring pass when allowance is 0.)
-  const allowance = finishAllowance(op);
+  const allowance = op.side === "on" ? 0 : finishAllowance(op);
   let cutRrough = op.side === "outside" ? cutR + allowance : cutR - allowance;
   if (cutRrough <= 0) cutRrough = cutR; // too small to leave a skin
 
@@ -1259,7 +1276,104 @@ function profileCircle(
   }
   // The finishing lap plunges: its centre sits inside the rough kerf, so it is
   // dropping through stock that has already been cleared.
-  if (op.finishPass) circleAt(cutR, op.depth);
+  if (op.finishPass && op.side !== "on") circleAt(cutR, op.depth);
+  lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
+  return lines;
+}
+
+// --- profile on the line ----------------------------------------------------
+
+/**
+ * A profile with the tool centre ON the line: the cut is one tool diameter wide,
+ * centred on what was drawn. Vectric's "On", Carbide Create's "No offset",
+ * Easel's "On path".
+ *
+ * Reads lines the way the line-following toolpaths do (cam/linePaths.ts): open
+ * and closed, lines, arcs, curves, Pen curves, ellipses and text outlines, with
+ * pieces that meet end to end joined into one line.
+ *
+ * - A circle keeps its true arc (profileCircle, at its own radius).
+ * - Any other closed line goes through profilePolygon with no offset, so tabs
+ *   and the helical entry work exactly as on an outside or inside profile.
+ * - An open line is cut back and forth: each pass runs the line, steps down at
+ *   the end it reached, and runs it back, so there is no retract and no rapid
+ *   back to the start between passes. Tabs need a closed shape to bridge, so an
+ *   open line is cut without them and the program says so.
+ */
+function profileOnLineGcode(
+  op: CAMOperation,
+  doc: CADDocument,
+  ox: number,
+  oy: number,
+  zOff: number,
+  entityMap: Map<string, Entity>,
+): string[] {
+  const lines: string[] = [];
+  const circles: CircleEntity[] = [];
+  const rest: string[] = [];
+  for (const id of op.entityIds) {
+    const e = entityMap.get(id);
+    if (e instanceof CircleEntity && !e.isConstruction) circles.push(e);
+    else rest.push(id);
+  }
+  const { paths, notes } = opLinePaths({ ...op, entityIds: rest }, doc, {
+    follower: "a profile on the line",
+  });
+  for (const note of notes) lines.push(`; NOTE: ${note}`);
+
+  type Job = { at: Vec2; emit: () => string[] };
+  const jobs: Job[] = [];
+  for (const c of circles)
+    jobs.push({
+      at: { x: c.center.x + c.radius, y: c.center.y },
+      emit: () =>
+        profileCircle(c.center.x, c.center.y, c.radius, op, ox, oy, zOff, doc.stockThickness),
+    });
+  let openWithTabs = 0;
+  for (const p of paths) {
+    if (p.pts.length < 2) continue;
+    if (p.closed && p.pts.length >= 3)
+      jobs.push({
+        at: p.pts[0],
+        emit: () => profilePolygon(p.pts, op, ox, oy, zOff, doc.stockThickness),
+      });
+    else {
+      if (op.tabs?.enabled) openWithTabs++;
+      jobs.push({ at: p.pts[0], emit: () => openLineGcode(p.pts, op, ox, oy, zOff) });
+    }
+  }
+  if (openWithTabs > 0)
+    lines.push(
+      `; NOTE: ${openWithTabs} open line(s) cut without tabs — a tab bridges a closed shape; close the shape to hold it with tabs`,
+    );
+  const ordered = jobs.length > 1 ? orderEntitiesByProximity(jobs, (j) => j.at, { x: ox, y: oy }) : jobs;
+  for (const j of ordered) lines.push(...j.emit());
+  return lines;
+}
+
+/** One open line, tool centre on it, stepping down back and forth (see above). */
+function openLineGcode(
+  pts: Vec2[],
+  op: CAMOperation,
+  ox: number,
+  oy: number,
+  zOff: number,
+): string[] {
+  const lines: string[] = [];
+  const s = pts[0];
+  lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
+  lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
+  lines.push(...approachStart(op, zOff));
+  let run = pts;
+  for (const z of depthPasses(op)) {
+    // The tool is at run[0]: straight down into the slot the last pass left.
+    lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
+    for (let i = 1; i < run.length; i++) {
+      const f = i === 1 ? ` F${n(op.feedrate)}` : "";
+      lines.push(`G1 X${X(run[i].x, ox)} Y${Y(run[i].y, oy)}${f}`);
+    }
+    run = [...run].reverse();
+  }
   lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
   return lines;
 }
@@ -2259,6 +2373,12 @@ function toolpathBody(
     return lines;
   }
 
+  // On the line follows every line the op names — open or closed, drawn as one
+  // shape or as pieces that meet end to end — which the closed-shape machinery
+  // below cannot (it skips an open line with a note). See profileOnLineGcode.
+  if (op.type === "profile" && op.side === "on")
+    return profileOnLineGcode(op, doc, ox, oy, zOff, entityMap);
+
   // Facing takes its extent from the job, not from geometry — it is the one
   // operation with nothing drawn to point at, so it is handled before the loop
   // over entityIds below (which would find none and emit nothing).
@@ -2498,6 +2618,12 @@ function toolpathBody(
       else if (ent instanceof ArcEntity) lines.push(...engraveArc(ent, op, ox, oy, zOff));
       else if (ent instanceof BezierEntity)
         lines.push(...pp.engraveBezier(ent.p0, ent.p1, ent.p2, ent.p3, op, ox, oy, zOff));
+      // A Pen curve and an ellipse were accepted by the dialog and then matched
+      // none of the branches above, so they posted NOTHING — no cut, no note.
+      else if (ent instanceof PolyBezierEntity)
+        lines.push(...engravePoints(ent.outlinePoints(), ent.closed, op, ox, oy, zOff));
+      else if (ent instanceof EllipseEntity)
+        lines.push(...engravePoints(ent.outlinePoints(), true, op, ox, oy, zOff));
       continue;
     }
 
@@ -3003,7 +3129,10 @@ function emitProgram(
       currentCoolant = opCoolant;
     }
 
-    const typeLabel = op.type === "profile" ? `Profile (${op.side})` : OP_HEADER_LABEL[op.type];
+    const typeLabel =
+      op.type === "profile"
+        ? `Profile (${op.side === "on" ? "on the line" : op.side})`
+        : OP_HEADER_LABEL[op.type];
     const toolLabel = knife
       ? `Drag Knife(offset ${n(dragKnifeOffset(op))}mm)`
       : op.toolType === "v-bit"
