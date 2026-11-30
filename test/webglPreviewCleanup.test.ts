@@ -47,7 +47,14 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
       LINEAR: 9729,
       NEAREST: 9728,
       TEXTURE0: 33984,
+      TEXTURE1: 33985,
+      R8: 33321,
+      UNSIGNED_BYTE: 5121,
+      UNPACK_ALIGNMENT: 3317,
+      LINEAR_MIPMAP_LINEAR: 9987,
       activeTexture: vi.fn(),
+      pixelStorei: vi.fn(),
+      generateMipmap: vi.fn(),
       createProgram: vi.fn(() => {
         const prog = { id: Symbol("program") };
         attachedShadersMap.set(prog, []);
@@ -346,15 +353,22 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
     preview.setReveal(events, frame);
 
     // Baseline once the grid is established. Every upload past here is a frame.
+    // Height uploads are the FLOAT ones: each frame also refreshes the byte-wide
+    // cut mask (see `withSubPixelCuts`), which this count must not mistake for one.
+    const heightWrites = () =>
+      mockGL.texSubImage2D.mock.calls.filter((c: unknown[]) => c[7] === mockGL.FLOAT).length;
     const storageBefore = mockGL.texStorage2D.mock.calls.length;
     const texturesBefore = mockGL.createTexture.mock.calls.length;
-    const writesBefore = mockGL.texSubImage2D.mock.calls.length;
+    const writesBefore = heightWrites();
+    const maskMipsBefore = mockGL.generateMipmap.mock.calls.length;
 
     const FRAMES = 20;
     for (let i = 1; i <= FRAMES; i++) preview.seekReveal(i / FRAMES);
 
-    // Positive control: those frames really did upload a height field each.
-    expect(mockGL.texSubImage2D.mock.calls.length).toBe(writesBefore + FRAMES);
+    // Positive control: those frames really did upload a height field each, and
+    // the cut mask with it (so a cut the reveal has not reached is not tinted).
+    expect(heightWrites()).toBe(writesBefore + FRAMES);
+    expect(mockGL.generateMipmap.mock.calls.length).toBe(maskMipsBefore + FRAMES);
     // The fix: the storage behind them was allocated once, not per frame. This is
     // what a mobile driver was answering by dropping the context — 20 frames used
     // to mean 20 fresh allocations of the whole R32F field.
@@ -369,7 +383,7 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
     preview.render(flatHm());
     const storageAfterFirst = mockGL.texStorage2D.mock.calls.length;
 
-    // Same grid → reuses the storage.
+    // Same grid → reuses the storage (height texture and cut mask alike).
     preview.render(flatHm());
     expect(mockGL.texStorage2D.mock.calls.length).toBe(storageAfterFirst);
 
@@ -382,8 +396,11 @@ describe("WebGLPreview resource cleanup and dispose()", () => {
       stockT: 10,
       data: new Float32Array(400).fill(10),
     });
-    expect(mockGL.texStorage2D.mock.calls.length).toBe(storageAfterFirst + 1);
-    expect(mockGL.texStorage2D).toHaveBeenLastCalledWith(mockGL.TEXTURE_2D, 1, mockGL.R32F, 20, 20);
+    // Different grid → one new height texture and one new cut mask, the mask with
+    // a full mip chain (20 cells → levels 20, 10, 5, 2, 1).
+    expect(mockGL.texStorage2D.mock.calls.length).toBe(storageAfterFirst + 2);
+    expect(mockGL.texStorage2D).toHaveBeenCalledWith(mockGL.TEXTURE_2D, 1, mockGL.R32F, 20, 20);
+    expect(mockGL.texStorage2D).toHaveBeenLastCalledWith(mockGL.TEXTURE_2D, 5, mockGL.R8, 20, 20);
   });
 
   it("cancels webglcontextlost so the browser will restore, and rebuilds on restore", () => {

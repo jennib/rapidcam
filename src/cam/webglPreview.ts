@@ -121,6 +121,36 @@ vec3 surfaceAlbedo(float cutDepth, float grain, float stockT, int laserMode, flo
 
 // A charred surface is matte — drop most of the sheen in laser mode.
 float surfaceSheenAmount(int laserMode) { return (laserMode == 1) ? 0.03 : 0.10; }
+
+// ---------------------------------------------------------------------------
+// Cuts narrower than a pixel.
+//
+// Zoomed out on a big sheet, one pixel covers many cells, and the surface is
+// shaded from whichever cell lands on the pixel's centre. A 6 mm groove on a
+// 2.4 m sheet is a cell or two wide, so it showed only where it happened to hit
+// a pixel centre: a broken hairline lost in the grain, read as "the preview
+// shows nothing".
+//
+// uCutMask is 1 where a cell was cut and 0 where not, with a full mip chain, so
+// the level that matches this pixel's footprint holds the SHARE of the
+// footprint that was cut. A cut one cell wide across a footprint \`span\` cells
+// wide averages 1/span, so share × span is 1 for even the thinnest cut: the
+// pixel takes the cut colour. Nothing changes where a pixel shows its own cell
+// (span ≤ 1.5) or already sits on a cut.
+// ---------------------------------------------------------------------------
+uniform sampler2D uCutMask;
+
+vec3 withSubPixelCuts(vec3 albedo, float cutDepth, vec2 uv, float grain, float stockT, int laserMode, float burnDepth) {
+  if (cutDepth > 0.01) return albedo;
+  vec2 cells = uv * vec2(textureSize(uCutMask, 0));
+  float span = max(length(dFdx(cells)), length(dFdy(cells)));
+  if (span <= 1.5) return albedo;
+  float share = textureLod(uCutMask, uv, log2(span)).r;
+  float k = clamp(share * span, 0.0, 1.0);
+  // The colour of a typical cut: a milled one a little way in, or a burn.
+  float shown = (laserMode == 1) ? burnDepth : stockT * 0.12;
+  return mix(albedo, surfaceAlbedo(shown, grain, stockT, laserMode, burnDepth), k);
+}
 `;
 
 const FRAG = `#version 300 es
@@ -173,6 +203,7 @@ void main() {
   float grain = woodTone(vec2(wx, wz));
 
   vec3 albedo = surfaceAlbedo(cutDepth, grain, uStockT, uLaserMode, uBurnDepth);
+  albedo = withSubPixelCuts(albedo, cutDepth, vUV, grain, uStockT, uLaserMode, uBurnDepth);
 
   // --- Lighting: hemisphere ambient + key + fill + a soft, tight sheen ---
   vec3 keyDir  = normalize(vec3( 0.5, 1.15,  0.75));
@@ -583,6 +614,7 @@ void main() {
   float cutDepth = uStockT - vHeight;
   float grain    = woodTone(vec2(vAxial, vTheta * uRadius));
   vec3 albedo    = surfaceAlbedo(cutDepth, grain, uStockT, uLaserMode, uBurnDepth);
+  albedo         = withSubPixelCuts(albedo, cutDepth, vUV, grain, uStockT, uLaserMode, uBurnDepth);
 
   // Lighting: hemisphere ambient + key + fill + soft sheen (same as flat).
   float key  = max(dot(normal, uKeyDir),  0.0);
@@ -659,6 +691,18 @@ export const PREVIEW_TEXT_EN: PreviewText = {
  * picture showing the cut. (A laser burn is drawn a fixed shallow depth, so its
  * threshold was never the problem.)
  */
+/**
+ * Mark each cell the cutter reached: 255 where the surface sits more than
+ * 0.01 mm below the stock top (the same "any removal" line `previewHasCuts`
+ * draws for a mill), 0 elsewhere. The 3-D view mipmaps this so a pixel covering
+ * many cells can tell a cut ran through it; see `withSubPixelCuts`.
+ */
+export function fillCutMask(heights: Float32Array, stockT: number, out: Uint8Array): Uint8Array {
+  const below = stockT - 0.01;
+  for (let i = 0; i < heights.length; i++) out[i] = heights[i] < below ? 255 : 0;
+  return out;
+}
+
 export function previewHasCuts(hm: Pick<HeightMap, "data" | "stockT" | "laser">): boolean {
   let minH = hm.stockT;
   for (let i = 0; i < hm.data.length; i++) {
@@ -867,6 +911,10 @@ export class WebGLPreview {
    */
   private texW = 0;
   private texH = 0;
+  /** 1 byte per cell: cut or not, with mipmaps. See `withSubPixelCuts` in the shader. */
+  private cutMaskTex!: WebGLTexture;
+  /** CPU copy the mask is built in, reused while the grid size holds. */
+  private cutMaskBuf: Uint8Array = new Uint8Array(1);
   /** True between `webglcontextlost` and `webglcontextrestored`; every GL call is a no-op then. */
   private contextLost = false;
   /** Swaps the "restoring…" message for a reload prompt if no restore arrives. */
@@ -1057,12 +1105,20 @@ export class WebGLPreview {
       [3, 1],
     ]);
     this.heightTex = this.createHeightTexture(1, 1);
+    this.cutMaskTex = this.createCutMaskTexture(1, 1);
     this.texW = 1;
     this.texH = 1;
     // texStorage2D leaves contents undefined, so zero the placeholder: a draw()
     // between construction and the first render() samples this.
+    // Bound by name: creating the cut mask above left IT bound, and this float
+    // upload into an R8 texture was rejected, so the placeholder stayed undefined.
     const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, this.heightTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RED, gl.FLOAT, new Float32Array([0]));
+    gl.bindTexture(gl.TEXTURE_2D, this.cutMaskTex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); // a 1-byte row; see uploadHeightData
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([0]));
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   }
 
   /**
@@ -1216,6 +1272,9 @@ export class WebGLPreview {
 
       if (this.heightTex) {
         gl.deleteTexture(this.heightTex);
+      }
+      if (this.cutMaskTex) {
+        gl.deleteTexture(this.cutMaskTex);
       }
 
       this.deleteProgram(this.program);
@@ -1566,11 +1625,28 @@ export class WebGLPreview {
       // That happens on a `render()` with different stock, never inside the loop.
       gl.deleteTexture(this.heightTex);
       this.heightTex = this.createHeightTexture(w, h);
+      gl.deleteTexture(this.cutMaskTex);
+      this.cutMaskTex = this.createCutMaskTexture(w, h);
       this.texW = w;
       this.texH = h;
     }
     gl.bindTexture(gl.TEXTURE_2D, this.heightTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RED, gl.FLOAT, data);
+
+    // The mask follows the heights on every upload, the reveal's frames included,
+    // so a cut the animation has not reached yet is not tinted early.
+    if (this.cutMaskBuf.length !== w * h) this.cutMaskBuf = new Uint8Array(w * h);
+    fillCutMask(data, this.stockT, this.cutMaskBuf);
+    gl.bindTexture(gl.TEXTURE_2D, this.cutMaskTex);
+    // One byte per cell, rows packed tight. WebGL's default UNPACK_ALIGNMENT is 4,
+    // so any grid whose width is not a multiple of 4 — most of them — had the
+    // upload REJECTED (INVALID_OPERATION), leaving an empty mask and no error a
+    // user could see. The height upload never hit this: a float row is always a
+    // multiple of 4 bytes.
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RED, gl.UNSIGNED_BYTE, this.cutMaskBuf);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.generateMipmap(gl.TEXTURE_2D);
   }
 
   /** Build the marker mesh by revolving a radius profile around the Y axis. */
@@ -1917,6 +1993,24 @@ export class WebGLPreview {
   }
 
   /**
+   * The cut mask: R8 with a full mip chain, trilinear, so a level holds the
+   * share of each footprint that was cut (see `withSubPixelCuts`). R8 is
+   * filterable and mip-generable in core WebGL 2, unlike R32F.
+   */
+  private createCutMaskTexture(w: number, h: number): WebGLTexture {
+    const gl = this.gl;
+    const tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    const levels = Math.floor(Math.log2(Math.max(w, h, 1))) + 1;
+    gl.texStorage2D(gl.TEXTURE_2D, levels, gl.R8, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+
+  /**
    * Camera framing: orbit distance basis (`diag`) and look-at target. Flat stock
    * frames on the block centre (Y = half thickness); a rotary cylinder frames on
    * the axis (origin) and sizes to its length × diameter. Shared by draw / zoom /
@@ -2088,6 +2182,10 @@ export class WebGLPreview {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.heightTex);
     gl.uniform1i(gl.getUniformLocation(surf, "uHeightMap"), 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.cutMaskTex);
+    gl.uniform1i(gl.getUniformLocation(surf, "uCutMask"), 1);
+    gl.activeTexture(gl.TEXTURE0);
 
     gl.bindVertexArray(this.vao);
     gl.drawElements(gl.TRIANGLES, this.indexCount, gl.UNSIGNED_INT, 0);
