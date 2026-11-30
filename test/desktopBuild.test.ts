@@ -38,6 +38,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ELECTRON_MAC_FLOOR: Record<number, string> = {
   43: "12.0", // last line for macOS 12 Monterey
   44: "13.0", // Chromium 151 raised the floor to Ventura
+  45: "13.0", // unchanged: 44's notes require Ventura "for v44.0.0 and higher"; 45 drops only 32-bit, which we never shipped
 };
 
 const major = (v: string) => Number(v.replace(/^[^\d]*/, "").split(".")[0]);
