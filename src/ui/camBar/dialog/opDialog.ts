@@ -471,7 +471,8 @@ Pairs with ${info.pairsWith}`
       finishPass: (type === "profile" || type === "pocket") && state.finishPass ? true : undefined,
       // Dog-bone corner relief applies to female corners (inside pocket, or concave corners on outside profile).
       cornerStyle:
-        (state.combo.startsWith("profile") || state.combo === "pocket") &&
+        ((state.combo.startsWith("profile") && state.combo !== "profile-on") ||
+          state.combo === "pocket") &&
         (state.cornerStyle === "dogbone" || state.cornerStyle === "tbone")
           ? state.cornerStyle
           : undefined,

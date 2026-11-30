@@ -240,7 +240,13 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   const badge = document.createElement("span");
   badge.className = `tp-badge tp-badge-${op.type}`;
   badge.textContent =
-    op.type === "profile" ? (op.side === "outside" ? "OUT" : "IN") : OP_BADGE[op.type];
+    op.type === "profile"
+      ? op.side === "on"
+        ? "ON"
+        : op.side === "outside"
+          ? "OUT"
+          : "IN"
+      : OP_BADGE[op.type];
   topRow.appendChild(badge);
 
   // Double-sided: mark bottom-face ops so they're distinguishable in the list.

@@ -1492,6 +1492,10 @@ export const es: TranslationDictionary = {
       "blurb": "Corta alrededor de una forma por el interior de la línea — para orificios o aberturas que deben mantener su cota interior.",
       "laserBlurb": "Corta alrededor de una forma con el haz por el interior de la línea — para aberturas u orificios precisos."
     },
+    "profile-on": {
+      "label": "Perfil (sobre la línea)",
+      "blurb": "Lleva la herramienta a lo largo de una línea que dibujaste, centrada sobre ella, de modo que el corte tiene el ancho de la herramienta. Funciona con líneas abiertas y con formas cerradas."
+    },
     "pocket": {
       "label": "Vaciado (desbaste interior)",
       "blurb": "Elimina todo el material del interior de una forma cerrada hasta una profundidad determinada en pasadas sucesivas."

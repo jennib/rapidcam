@@ -11,16 +11,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.8.0] — 2026-11-29
+
 ### Added
 
+- **Profile: On the line.** Draw a line, give it a toolpath, and the mill runs along it to the depth you set, with the tool centred on the line, so the cut is as wide as the tool. **Profile (on the line)** sits next to Profile (outside) and (inside) in the toolpath list. Unlike those two, it follows open lines as well as closed shapes: lines, arcs, curves, Pen curves and polylines, with pieces that meet end to end cut as one line. An open line is cut back and forth down the stepdown passes, without lifting between them. A closed shape takes tabs and ramps in like any other profile. Select only open lines and press **Add Toolpath**, and the dialog opens on this type. Leads, the finish pass, cut direction and corner reliefs do not apply to it and are hidden. Tabs can hold a closed shape only; an open line with tabs on is cut without them, and the program says so.
+- **Tufting machines.** A third machine type, next to mill and laser, for a CNC tufting gun on a gantry. **Tuft line** stitches one row along each line. **Tuft fill** tufts each shape's outline and then fills it with rows, leaving holes empty. The planner follows the machine's rules: on a machine whose Y only climbs while stitching, each line is stitched from its low end. The gun turns to a fixed set of angles, or freely. Programs are mirrored by default, because rugs are tufted from the back. Machine Settings has a **Tufting gun** section: gun on and off commands and the waits after each, **Turn in place with the needle in**, **Stop the gun to turn**, the turn speed, **A0 points** left or right, and **Yarn change** as an `M0` pause or a `T… M6` tool change. Fill rows are joined end to end along the edge where the gun can turn in place, and a stop gun's curves are posted as arcs. The pre-flight check reads the program back against the same rules. Example: **Tufted door mat**. It has been checked in simulation and by two users on their own machines, not on a tufting machine of ours.
+- **Image to Tufting.** **CAM ▸ Image to Tufting** (tufting machines only) turns a picture into a rug: choose the rug width and how many colours to find (2–8), and each colour becomes a yarn with its own layer, outlines and Tuft fill. Rename a yarn, set its colour to the real yarn, give two colours the same yarn, or leave a colour as bare cloth. On an empty tufting drawing, **Add Toolpath** offers **Start from a picture…** as well.
+- **Drag knife (mill).** A toolpath for cutting vinyl, card, leather or gasket sheet with a swivel drag knife held in the spindle, which stays off. The holder is offset by the blade offset so the trailing tip follows your lines, and it swivels at corners sharper than the tolerance angle so they come out sharp. Set the blade offset, the swivel angle and the swivel depth on the toolpath.
+- **Experimental: check that a mill program cuts what the drawing says.** Off by default, under **Machine Settings ▸ Experimental**. When on, every mill export simulates the program and compares the cut with the drawing. It reports material the drawing keeps that would be cut, material it removes that would be left, a wrong tab count, depth or cutter, and a profile that stops short of the bottom of the stock. A **what-if** re-checks the design at 20% thicker and thinner stock. Laser, rotary and inlay jobs are not checked, and V-bit, ball-nose, relief and facing toolpaths are skipped. The Help topic on toolpaths lists its limits.
 - **Smoothieware for milling.** Machine Settings offers **Smoothieware** as a mill post-processor (it was already a laser controller). Smoothieware answers `ok` to an `M0` without pausing and has no `M6`, so on it a tool change parks and pauses with `M600`. Type `resume`, or send `M601`, to carry on. This happens even with **Automatic tool changer** ticked. Programs end with `M2`, because Smoothieware reads `M30` as "delete a file from the SD card" unless `grbl_mode` is on. That includes Smoothieware laser programs. A speed change is written `M3 S…`. The G-code glossary no longer offers `G28` to Smoothieware as "home": on its CNC build `G28` is a park move.
 - **Put a drawing on the stock in one step.** Right-click a selection and choose **Center on Stock** to move it onto the blank, or **Fit to Stock** to scale it to fill the blank with a margin. The Properties panel's Transform section has **Align to Stock**, with buttons for each stock edge and centre line. An imported DXF that lands entirely off the blank now says so. These replace **Fit to canvas**, which measured from the sheet around the stock, so its Center put a drawing off-centre on the material and its Fit could scale past the stock's edge.
 - **Create a variable from a dimension.** Type `name=value` into a length dimension, on the canvas or in the properties panel: `length=100` creates the variable `length` and binds the dimension to it, and one undo removes both. A plain number is in the document's unit. A name already in use is refused, so other dimensions never change by surprise. Angle dimensions cannot hold a variable.
 - **RapidCAM is now available in Japanese (日本語).** The whole interface is translated and the language menu offers 日本語. A system or browser set to Japanese (`ja`, `ja-JP`) starts the app in Japanese. The Microsoft Store package includes Japanese.
 
+### Changed
+
+- **Menus and toolbar.** In the File menu, **Examples**, **Import** and **Export** open as submenus beside it. **AI Assistant** is a button in the top bar, next to Machine. A tool group in the palette opens its flyout when the pointer rests on its button.
+
+### Fixed
+
+- **Engrave cut nothing on a Pen curve or an ellipse.** Both could be picked for an Engrave toolpath, and both posted no moves and no warning, with an untouched 3-D preview to match. They are now engraved along the curve.
+- **A `.rcam` file that would not open did nothing.** Choosing a broken file in File ▸ Open now says it could not be read, as the other way of opening does; cancelling is still silent.
+- **rcamhub signed you out when it was briefly unavailable.** A busy (429) or failing (5xx) reply while refreshing sign-in no longer signs you out; only a refusal does.
+
 ### Security
 
 - **The desktop app now blocks a set of compromised security certificates.** Some eMudhra intermediate certificates were compromised, and someone holding one could impersonate a website to the app on a network they can intercept. The desktop app moves to Electron 44.9.3, and the macOS 12 build to Electron 43.8.7, which refuse them. The website is not affected: browsers ship their own block.
+- **Tighter defaults in the website and the desktop app.** The web build no longer ships source maps, the desktop app grants only the browser permissions it uses, and both report (without yet enforcing) a Content Security Policy.
 
 ## [2.7.1] — 2026-10-18
 

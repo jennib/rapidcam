@@ -1484,6 +1484,10 @@ export const fr: TranslationDictionary = {
       "blurb": "Découpe autour d'une forme avec l'outil à l'intérieur de la ligne — pour un perçage ou une ouverture devant conserver ses dimensions.",
       "laserBlurb": "Découpe autour d'une forme avec le faisceau juste à l'intérieur de la ligne — pour un perçage ou une ouverture devant conserver ses dimensions."
     },
+    "profile-on": {
+      "label": "Contour (sur la ligne)",
+      "blurb": "Fait passer l'outil le long d'une ligne que vous avez tracée, centré dessus, de sorte que la coupe a la largeur de l'outil. Fonctionne sur les lignes ouvertes comme sur les formes fermées."
+    },
     "pocket": {
       "label": "Poche (évidement intérieur)",
       "blurb": "Évide tout l'intérieur d'une forme fermée jusqu'à la profondeur voulue, par passes successives."

@@ -79,6 +79,12 @@ const DRAW: Record<OpCombo, (svg: SVGSVGElement) => void> = {
     svg.appendChild(node("rect", { x: 44, y: 24, width: 32, height: 30 }, CUT));
     svg.appendChild(node("path", { d: "M44 22 v-8 M76 22 v-8 M44 18 H76" }, HINT));
   },
+  // One slot the width of the tool, centred on the drawn line (dashed).
+  "profile-on": (svg) => {
+    slab(svg);
+    svg.appendChild(node("rect", { x: 51, y: 24, width: 18, height: 30 }, CUT));
+    svg.appendChild(node("path", { d: "M60 22 V6" }, HINT));
+  },
   // Everything between the walls is gone, to a flat floor — not just a trench.
   pocket: (svg) => {
     slab(svg);

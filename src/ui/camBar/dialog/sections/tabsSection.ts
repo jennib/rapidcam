@@ -141,7 +141,10 @@ export function buildTabsSection(
   tabsSec.appendChild(tabHeightRow.el);
 
   const update = () => {
-    const isProfile = state.combo === "profile-outside" || state.combo === "profile-inside";
+    const isProfile =
+      state.combo === "profile-outside" ||
+      state.combo === "profile-inside" ||
+      state.combo === "profile-on";
     tabsSec.style.display = isProfile ? "" : "none";
     const fieldsOn = isProfile && state.tabsEnabled;
     const byCount = state.tabStrategy !== "spacing";

@@ -29,7 +29,9 @@ import {
   ArcEntity,
   BezierEntity,
   CircleEntity,
+  EllipseEntity,
   LineEntity,
+  PolyBezierEntity,
   PolylineEntity,
   RasterImageEntity,
   RectEntity,
@@ -37,6 +39,7 @@ import {
 } from "../model/entities";
 import { addCornerReliefs } from "./dogbone";
 import { dragKnifeCutZ, dragKnifeTipTracks } from "./dragKnife";
+import { opLinePaths } from "./linePaths";
 import { facePlan } from "./facing";
 import { finishAllowance } from "./gcode";
 import { halfAngleRad, reliefSpacing } from "./halftone";
@@ -658,6 +661,28 @@ function rasterizeOp(
     for (const { verts } of chainOpenCurvesIntoLoops(islandCurveEnts).loops) islands.push(verts);
   }
 
+  // Profile on the line: the same lines, read the same way, as
+  // profileOnLineGcode in cam/gcode.ts — circles at their own radius, closed
+  // lines through the profile walk (tabs included), open lines swept at each
+  // pass depth.
+  if (op.type === "profile" && op.side === "on") {
+    const rest: string[] = [];
+    for (const id of op.entityIds) {
+      const e = entityMap.get(id);
+      if (e instanceof CircleEntity && !e.isConstruction)
+        rasProfileCircle(e.center.x, e.center.y, e.radius, op, data, gridW, gridH, stockT, sweep);
+      else rest.push(id);
+    }
+    for (const p of opLinePaths({ ...op, entityIds: rest }, doc, { follower: "a profile" }).paths) {
+      if (p.closed && p.pts.length >= 3)
+        rasProfilePolygon(p.pts, op, data, gridW, gridH, stockT, sweep);
+      else
+        for (const z of depthPasses(op))
+          sweepPolyline({ ...op, depth: z }, data, gridW, gridH, stockT, p.pts, false, sweep);
+    }
+    return;
+  }
+
   // Chain any selected open curves into closed polygons for profile/pocket ops.
   if (op.type === "profile" || op.type === "pocket") {
     const curveEnts = op.entityIds
@@ -754,6 +779,11 @@ function rasterizeOp(
           false,
           sweep,
         );
+      // Mirrors the engrave emitter, which now cuts these (they used to post nothing).
+      else if (ent instanceof PolyBezierEntity)
+        sweepPolyline(op, data, gridW, gridH, stockT, ent.outlinePoints(), ent.closed, sweep);
+      else if (ent instanceof EllipseEntity)
+        sweepPolyline(op, data, gridW, gridH, stockT, ent.outlinePoints(), true, sweep);
     } else if (op.type === "pocket") {
       if (ent instanceof CircleEntity)
         rasPocketCircle(
@@ -1771,9 +1801,14 @@ function rasProfilePolygon(
   sweep: SegFn,
 ): void {
   const toolR = op.diameter / 2;
-  const paths = offsetPolygon(verts, op.side === "outside" ? toolR : -toolR);
+  // On the line: the drawn line itself, wound CCW exactly as profilePolygon
+  // winds it, so tabs land where the program puts them.
+  const onLine = op.side === "on";
+  const paths = onLine
+    ? [signedArea(verts) >= 0 ? verts : [...verts].reverse()]
+    : offsetPolygon(verts, op.side === "outside" ? toolR : -toolR);
   // Mirror the G-code so the preview shows dog-bone corner relief (inside only).
-  const dogbone = op.cornerStyle === "dogbone" || op.cornerStyle === "tbone";
+  const dogbone = !onLine && (op.cornerStyle === "dogbone" || op.cornerStyle === "tbone");
 
   const tabs = op.tabs;
   const tabPlan = planTabs(tabs, op.depth, stockT);
@@ -1783,8 +1818,9 @@ function rasProfilePolygon(
 
   // Lead-in/out lengths (linear approximation of the cut path — enough to carve
   // the lead grooves into the height field so the preview matches the G-code).
-  const liType = op.leadIn?.type ?? "none";
-  const loType = op.leadOut?.type ?? "none";
+  // No leads on the line — the emitter never posts one there.
+  const liType = onLine ? "none" : (op.leadIn?.type ?? "none");
+  const loType = onLine ? "none" : (op.leadOut?.type ?? "none");
   const liLen = liType !== "none" ? (op.leadIn?.length ?? 2) : 0;
   const loLen = loType !== "none" ? (op.leadOut?.length ?? 2) : 0;
   const leadSide = op.side === "outside" ? ("outside" as const) : ("inside" as const);
@@ -1865,7 +1901,7 @@ function rasProfileCircle(
   sweep: SegFn,
 ): void {
   const toolR = op.diameter / 2;
-  const cutR = op.side === "outside" ? r + toolR : r - toolR;
+  const cutR = op.side === "on" ? r : op.side === "outside" ? r + toolR : r - toolR;
   if (cutR <= 0) return;
   // A tab needs the tool to ride up over specific arc-length spans, which
   // sweepCircle's single full-turn arc has no way to express — it never

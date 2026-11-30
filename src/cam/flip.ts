@@ -294,7 +294,8 @@ function pinInPart(
 ): string | null {
   const loops = collectClosedLoops(doc.entities);
   for (const op of doc.operations) {
-    if (op.type !== "profile" || op.side !== "outside") continue;
+    // A part is cut free by an outside profile or by one on the line.
+    if (op.type !== "profile" || op.side === "inside") continue;
     const picked = new Set(op.entityIds);
     for (const loop of loops) {
       if (loop.ids.length === 0 || !loop.ids.every((id) => picked.has(id))) continue;
@@ -382,7 +383,7 @@ export function validateFlip(doc: CADDocument): string[] {
   const frees = top.some(
     (op) =>
       op.type === "profile" &&
-      op.side === "outside" &&
+      op.side !== "inside" &&
       op.depth <= -doc.stockThickness + 1e-6 &&
       !op.tabs?.enabled,
   );

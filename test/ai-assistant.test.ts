@@ -347,11 +347,14 @@ describe("field-test regressions (Gemini, 2026-07-12)", () => {
 
   it("enum violations name the allowed values in the report", () => {
     const bad = JSON.parse(geminiShaped);
-    bad.operations[1].side = "on"; // Gemini's actual guess
+    // Gemini's actual guess was "on" — which became a real side (the tool on the
+    // line) once it was built, so the bad value is now one no side means.
+    bad.operations[1].side = "centre";
     const r = checkRcamText(JSON.stringify(bad), validator);
     const schemaErr = r.issues.find((i) => i.check === "schema");
     expect(schemaErr?.message).toContain('"outside"');
     expect(schemaErr?.message).toContain('"inside"');
+    expect(schemaErr?.message).toContain('"on"');
   });
 });
 

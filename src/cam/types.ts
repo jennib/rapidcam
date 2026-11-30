@@ -18,6 +18,15 @@ export type CAMOpType =
   | "tuft-fill"
   | "drag-knife";
 
+/**
+ * Where a profile's cutter runs: outside the line, inside it, or centred on it.
+ * Widening this from two values to three was a silent migration for every
+ * `side === "outside" ? … : …` written when there were two — each one read
+ * "on" as "inside". They were all re-read when "on" arrived; see
+ * test/profileOnLine.test.ts for the ones that would cut wrong.
+ */
+export type ProfileSide = "outside" | "inside" | "on";
+
 /** Which side of the contour a chamfer's bevel sits on ("on" = centred on the edge). */
 export type ChamferSide = "on" | "outside" | "inside";
 
@@ -190,7 +199,14 @@ export interface CAMOperation {
   name: string;
   type: CAMOpType;
   entityIds: EntityId[];
-  side: "outside" | "inside"; // profile only
+  /**
+   * Profile only: where the cutter runs relative to the line. `"outside"` and
+   * `"inside"` offset the tool centre by its radius so the part (or the hole)
+   * keeps the drawn size; `"on"` runs the tool centre ON the line, so the cut is
+   * one tool diameter wide, centred on it — and, unlike the other two, follows
+   * OPEN lines as well as closed shapes. Every other op type ignores this.
+   */
+  side: ProfileSide;
   /**
    * When the op's geometry belongs to a pattern, the toolpath covers the whole
    * pattern and follows its count (resolved at toolpath time). Set false to opt

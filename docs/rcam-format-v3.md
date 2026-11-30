@@ -894,7 +894,7 @@ the geometry can be rebuilt from these numbers, and a wrong `groupId` or a
 
 Each operation is a toolpath over some `entityIds`. Required fields cover the tool
 and cut; several are type-specific and optional. `depth` is mm below the surface
-and is **negative** for cuts. `side` (`"outside"`/`"inside"`) is required only on
+and is **negative** for cuts. `side` (`"outside"`/`"inside"`/`"on"`) is required only on
 `profile` ops and should be omitted elsewhere — a drill has no side. `stepdown`
 (mm per depth pass, default 1.5) and `stepover` (fraction of tool diameter 0–1,
 default 0.4) are optional; omit them where the op type ignores them.
@@ -939,7 +939,7 @@ mirrored about the flip axis. It is ignored when `flip` is absent.
 
 | `type` | Notes |
 |--------|-------|
-| `profile` | contours a closed shape; uses `side` (`"outside"`/`"inside"`), optional `tabs`, `leadIn`, `leadOut`. Optional `finishPass` leaves `finishAllowance` mm of stock during roughing and removes it in a final full-depth wall lap |
+| `profile` | contours a closed shape; uses `side` (`"outside"`/`"inside"`/`"on"`). `"on"` puts the tool centre on the line itself — a cut one tool diameter wide, centred on what was drawn (Vectric's "On", Carbide Create's "No offset") — and, unlike the other two, also follows **open** lines (lines, arcs, curves, open polylines; pieces that meet end to end are joined), cutting each pass back and forth along it. Tabs bridge closed shapes only; leads, `finishPass`, `cutDirection` and corner reliefs do not apply to `"on"`. Optional `tabs`, `leadIn`, `leadOut`. Optional `finishPass` leaves `finishAllowance` mm of stock during roughing and removes it in a final full-depth wall lap |
 | `drill` | plunges at each entity (e.g. circle centres); `stepdown` ignored. Optional `peckDepth` (mm) drills in increments, fully retracting between pecks (G83-style) to clear chips |
 | `engrave` | follows geometry at depth |
 | `face` | skims a surface flat with no geometry to point at: `faceTarget` (`"stock"` the blank, or `"bed"` the spoilboard), `faceOverhang`, `faceDirection`. The tool centre runs to the target's edge, so the cutter overhangs it by a full radius — the difference from pocketing a rectangle. A `"bed"` pass is zeroed on the spoilboard with the machine empty and must be posted on its own |

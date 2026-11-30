@@ -431,7 +431,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         heading: "Toolpath Operations Overview",
         body: "RapidCAM provides dedicated machining strategies for CNC routers, mills, and engraving machines:",
         tips: [
-          "2D Profile / Contour: Cut along, outside, or inside closed/open vector contours. Ideal for cutting parts out of stock sheets.",
+          "2D Profile / Contour: Cut outside a shape so the part keeps its size, inside it so a hole keeps its size, or on the line, with the tool centred on what you drew. Outside and inside need a closed shape; on the line also follows open lines, arcs and curves, so you can draw a line and run the cutter along it to a depth. Ideal for cutting parts out of stock sheets.",
           "Pocketing: Clear enclosed cavities to a specified depth using raster or offset spiral clearing paths.",
           "V-Carve (3D Engraving): Create crisp lettering and decorative carvings with variable-depth 3D toolpaths using V-groove bits (60°, 90°, 120°).",
           "V-Carve Inlay: One design carved into two boards — a pocket in board A and a mirrored plug in board B — which you saw off, flip, and glue into the pocket.",

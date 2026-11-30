@@ -118,6 +118,17 @@ export function kitchenSinkDoc(): CADDocument {
 
   const ops: CAMOperation[] = [
     {
+      // profile on the line: the third side, with tabs (closed shapes take them).
+      id: "op-profile-on",
+      name: "Profile on the line",
+      type: "profile",
+      entityIds: [outer.id],
+      side: "on",
+      toolType: "end-mill",
+      ...base,
+      tabs: { enabled: true, count: 2, width: 4, height: 1 },
+    },
+    {
       // profile: side, toolId, coolant, finishPass/allowance, tabs, leads
       id: "op-profile",
       name: "Profile",
