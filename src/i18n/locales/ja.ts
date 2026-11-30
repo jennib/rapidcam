@@ -235,6 +235,9 @@ export const ja: TranslationDictionary = {
     "exportSelected": {
       "other": "選択した {count} 件を 1 つのファイルに書き出す"
     },
+    "sendSelected": {
+      "other": "選択した {count} 件をマシンに送信"
+    },
     "addOpFirst": "先にツールパスを 1 つ以上追加してください",
     "emptyState": "ツールパスはまだありません — 形状を選んでから「+ ツールパスを追加」を押してください。",
     "twoSided": "両面",

@@ -256,6 +256,9 @@ export const zh: TranslationDictionary = {
     "exportSelected": {
       "other": "合并导出所选 {count} 个刀路到一个文件"
     },
+    "sendSelected": {
+      "other": "将所选 {count} 个刀路发送到机床"
+    },
     "addOpFirst": "请先添加至少一条刀路",
     "emptyState": "暂无刀路 — 选择图形后点击“+ 添加刀路”。",
     "twoSided": "双面加工",

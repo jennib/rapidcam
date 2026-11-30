@@ -7,6 +7,7 @@ import { tPlural } from "../../i18n";
 export class CamSelectionManager {
   readonly selectedOpIds = new Set<string>();
   private exportSelBtn: HTMLButtonElement | null = null;
+  private sendSelBtn: HTMLButtonElement | null = null;
 
   syncWithLiveOps(liveOpIds: Set<string>): void {
     for (const id of [...this.selectedOpIds]) {
@@ -42,10 +43,35 @@ export class CamSelectionManager {
     return exportSelBtn;
   }
 
+  /**
+   * Send the same chosen subset straight to the machine — the sender apps or
+   * USB — instead of to a file. Re-running one pass, or cutting the ops for the
+   * tool that is in the spindle now, should not mean downloading a file and
+   * loading it by hand. Shown and hidden with the export button.
+   */
+  createSendButton(
+    container: HTMLElement,
+    onSend: (selectedIds: Set<string>) => void,
+  ): HTMLButtonElement {
+    const sendSelBtn = document.createElement("button");
+    sendSelBtn.className = "cam-add-btn cam-send-sel-btn";
+    sendSelBtn.style.cssText = "width:100%;margin-top:6px;display:none;";
+    sendSelBtn.addEventListener("click", () => onSend(this.selectedOpIds));
+    this.sendSelBtn = sendSelBtn;
+    container.appendChild(sendSelBtn);
+    this.updateButton();
+    return sendSelBtn;
+  }
+
   updateButton(): void {
-    if (!this.exportSelBtn) return;
     const n = this.selectedOpIds.size;
-    this.exportSelBtn.style.display = n > 0 ? "" : "none";
-    this.exportSelBtn.textContent = tPlural("cam.exportSelected", n);
+    if (this.exportSelBtn) {
+      this.exportSelBtn.style.display = n > 0 ? "" : "none";
+      this.exportSelBtn.textContent = tPlural("cam.exportSelected", n);
+    }
+    if (this.sendSelBtn) {
+      this.sendSelBtn.style.display = n > 0 ? "" : "none";
+      this.sendSelBtn.textContent = tPlural("cam.sendSelected", n);
+    }
   }
 }

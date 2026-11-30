@@ -256,6 +256,10 @@ export const en = {
       "one": "Export {count} selected to one file",
       "other": "Export {count} selected to one file"
     },
+    "sendSelected": {
+      "one": "Send {count} selected to machine",
+      "other": "Send {count} selected to machine"
+    },
     "addOpFirst": "Add at least one toolpath first",
     "emptyState": "No toolpaths yet — select a shape, then “+ Add Toolpath”.",
     "twoSided": "Two-sided",

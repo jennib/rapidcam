@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Send only the toolpaths you have checked to the machine.** Tick toolpaths in the list and a **Send N selected to machine** button appears beside **Export N selected to one file**. It sends just those toolpaths, in list order, through the same gSender, ncSender, GEditor or USB choice as **Send to machine**. Use it to re-run one pass, or to cut only the toolpaths for the bit that is in the spindle now, without exporting a file first. Two-sided, inlay and rotary jobs are sent the way the whole job would be, but with only the toolpaths you checked.
+
 ### Fixed
 
 - **Firefox showed no cuts in the 3-D preview of a big sheet.** On a full 4 × 8 ft sheet the 3-D view built a surface of about 71 million triangle corners, and Firefox refuses to draw more than 30 million at once, so it drew the bare board and none of the toolpaths. Chrome and Edge were not affected. The surface is now built from at most four million points on any sheet; the colours and the cuts still come from the full-detail preview, so even a narrow groove shows.
