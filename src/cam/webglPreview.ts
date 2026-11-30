@@ -692,6 +692,39 @@ export const PREVIEW_TEXT_EN: PreviewText = {
  * threshold was never the problem.)
  */
 /**
+ * Most vertices the 3-D surface mesh may have.
+ *
+ * The mesh used to have one vertex per height-map cell. A 48 x 98 in sheet at
+ * the preview's 0.5 mm grid is 2,439 x 4,979 cells: 12 million vertices and 71
+ * million indices in one draw. Firefox refuses any draw over 30 million indices
+ * (`webgl.max-vert-ids-per-draw`), so on a sheet that size it drew no surface at
+ * all — every cut invisible, while Chromium showed them. The index buffer alone
+ * was 290 MB.
+ *
+ * Four million vertices is at most 24 million indices: under Firefox's cap with
+ * room, and 96 MB. A mesh coarser than the grid loses only the relief of features
+ * narrower than its spacing; colour, the shaded normal and the cut mask all read
+ * the full-resolution texture per pixel, so a thin cut still shows.
+ */
+export const MAX_MESH_VERTS = 4_000_000;
+
+/**
+ * The surface mesh's vertex grid for a height map of `gridW` x `gridH` cells:
+ * the grid itself when it fits {@link MAX_MESH_VERTS}, else the same aspect,
+ * evenly thinned until it does.
+ */
+export function meshDims(gridW: number, gridH: number): { w: number; h: number } {
+  if (gridW * gridH <= MAX_MESH_VERTS) return { w: gridW, h: gridH };
+  let s = Math.sqrt((gridW * gridH) / MAX_MESH_VERTS);
+  for (;;) {
+    const w = Math.max(2, Math.floor((gridW - 1) / s) + 1);
+    const h = Math.max(2, Math.floor((gridH - 1) / s) + 1);
+    if (w * h <= MAX_MESH_VERTS) return { w, h };
+    s *= 1.01;
+  }
+}
+
+/**
  * Mark each cell the cutter reached: 255 where the surface sits more than
  * 0.01 mm below the stock top (the same "any removal" line `previewHasCuts`
  * draws for a mill), 0 elsewhere. The 3-D view mipmaps this so a pixel covering
@@ -1762,8 +1795,11 @@ export class WebGLPreview {
     }
   }
 
-  private buildMesh(gridW: number, gridH: number): void {
+  private buildMesh(cellsW: number, cellsH: number): void {
     const gl = this.gl;
+    // The mesh has its own size, capped below the grid's on a big sheet; see
+    // meshDims. Vertices still read heights from the full-resolution texture.
+    const { w: gridW, h: gridH } = meshDims(cellsW, cellsH);
 
     // Create UV vertices: one per grid cell corner
     const uvs = new Float32Array(gridW * gridH * 2);
