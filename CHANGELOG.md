@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Firefox showed no cuts in the 3-D preview of a big sheet.** On a full 4 × 8 ft sheet the 3-D view built a surface of about 71 million triangle corners, and Firefox refuses to draw more than 30 million at once, so it drew the bare board and none of the toolpaths. Chrome and Edge were not affected. The surface is now built from at most four million points on any sheet; the colours and the cuts still come from the full-detail preview, so even a narrow groove shows.
 - **A narrow cut could vanish in the 3-D preview of a big sheet.** Zoomed out on a full sheet, one screen pixel covers several cells of the preview, and the surface was coloured from just one of them, so a groove the width of a ¼ in cutter on an 8 ft board came and went along its length and was easy to miss among the wood grain. A pixel now shows a cut if any of the material it covers was cut, so the groove reads as a continuous line at any zoom.
 
 ## [2.8.0] — 2026-11-29

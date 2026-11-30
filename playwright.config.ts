@@ -50,7 +50,7 @@ export default defineConfig({
       name: "firefox",
       use: { ...devices["Desktop Firefox"] },
       testMatch:
-        /(tool-palette-sizing|welcome-gallery|welcome-hub-designs|properties-mixed-selection)\.e2e\.ts$/,
+        /(tool-palette-sizing|welcome-gallery|welcome-hub-designs|properties-mixed-selection|preview-large-sheet)\.e2e\.ts$/,
     },
   ],
   // TEARDOWN ONLY. Never globalSetup — see e2e/freePort.ts.
