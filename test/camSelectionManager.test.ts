@@ -78,3 +78,49 @@ describe("export-selection button label", () => {
     host.remove();
   });
 });
+
+describe("send-selection button", () => {
+  it("appears with a selection, hides without one, and hands over the checked ids", () => {
+    setLocaleSetting("en");
+    const manager = new CamSelectionManager();
+    const host = document.createElement("div");
+    let got: string[] | null = null;
+    const btn = manager.createSendButton(host, (ids) => {
+      got = [...ids];
+    });
+    expect(btn.style.display).toBe("none");
+
+    manager.toggle("op-a", true);
+    manager.toggle("op-b", true);
+    expect(btn.style.display).toBe("");
+    expect(btn.textContent).toBe("Send 2 selected to machine");
+    btn.click();
+    expect(got).toEqual(["op-a", "op-b"]);
+
+    manager.clear();
+    expect(btn.style.display).toBe("none");
+  });
+
+  it("is translated, not English, in every other language", () => {
+    for (const locale of ["es", "fr", "de", "zh-CN", "ja"] as const) {
+      setLocaleSetting(locale);
+      const manager = new CamSelectionManager();
+      const btn = manager.createSendButton(document.createElement("div"), () => {});
+      manager.toggle("op-a", true);
+      expect(btn.textContent, locale).not.toMatch(/Send|selected|cam\./);
+      expect(btn.textContent, locale).toContain("1");
+    }
+  });
+
+  it("sits in the CAM panel beside the export-selection button", () => {
+    setLocaleSetting("en");
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    mountCamBar(host, new CADDocument({ width: 200, height: 200 }));
+    const exp = host.querySelector(".cam-export-sel-btn");
+    const send = host.querySelector(".cam-send-sel-btn");
+    expect(send).not.toBeNull();
+    expect(exp?.nextElementSibling).toBe(send);
+    host.remove();
+  });
+});

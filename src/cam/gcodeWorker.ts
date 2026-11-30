@@ -55,6 +55,14 @@ scope.onmessage = async (e) => {
     const opts = JSON.parse(optsJson) as GCodeOptions;
     const ops = opsJson ? (JSON.parse(opsJson) as CAMOperation[]) : undefined;
 
+    // Flip and rotary build from the whole document. Given a subset (Send selected),
+    // narrow the document to those operations by id so the program is exactly what
+    // the whole-job path would post, minus the ops that were not chosen.
+    if (ops && (kind === "flip" || kind === "rotary")) {
+      const ids = new Set(ops.map((op) => op.id));
+      doc.operations = doc.operations.filter((op) => ids.has(op.id));
+    }
+
     let result: unknown;
     if (kind === "gcode") result = generateGCode(ops!, doc, opts);
     else if (kind === "flip") result = generateFlipPrograms(doc, opts);

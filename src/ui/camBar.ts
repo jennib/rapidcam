@@ -244,6 +244,9 @@ export class CamBar {
     this.selectionManager.createButton(this.content, (selectedIds) => {
       void this.exportService.exportSelected(selectedIds);
     });
+    this.selectionManager.createSendButton(this.content, (selectedIds) => {
+      void this.exportService.sendSelected(selectedIds);
+    });
 
     // Tiling is an EXPORT, so it sits with the exports: it writes one file per
     // tile and changes nothing about the document. Two-sided is a job SETTING —

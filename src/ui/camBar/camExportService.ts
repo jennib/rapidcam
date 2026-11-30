@@ -179,19 +179,25 @@ export class CamExportService {
   }
 
   /** Side A of a flip job posts the top operations, as drawn. Null when the check is off. */
-  private flipSideAScope(): { doc: CADDocument; ops: CAMOperation[] } | undefined {
+  private flipSideAScope(
+    ops: CAMOperation[] = this.doc.operations,
+  ): { doc: CADDocument; ops: CAMOperation[] } | undefined {
     if (!getDrawingCheck()) return undefined;
-    return { doc: this.doc, ops: partitionOps(this.doc.operations).top };
+    return { doc: this.doc, ops: partitionOps(ops).top };
   }
 
   /**
    * Side B posts the bottom operations on a mirrored copy of the document, so it is
    * checked against that copy. Null when the check is off or there is no bottom side.
    */
-  private flipSideBScope(): { doc: CADDocument; ops: CAMOperation[] } | undefined {
+  private flipSideBScope(
+    ops: CAMOperation[] = this.doc.operations,
+  ): { doc: CADDocument; ops: CAMOperation[] } | undefined {
     if (!getDrawingCheck()) return undefined;
     const side = buildSideB(this.doc);
-    return side ? { doc: side.doc, ops: side.ops } : undefined;
+    // The mirrored copy keeps each operation's id, so a subset narrows it by id.
+    const ids = new Set(ops.map((op) => op.id));
+    return side ? { doc: side.doc, ops: side.ops.filter((op) => ids.has(op.id)) } : undefined;
   }
 
   /**
@@ -479,8 +485,15 @@ export class CamExportService {
   /**
    * Build the wrapped rotary program, gating on its pre-flight advisories.
    */
-  public async rotaryProgram(continueLabel: string): Promise<string | null> {
-    const { program, warnings } = await generateRotaryProgramInWorker(this.doc, this.gcodeOpts());
+  public async rotaryProgram(
+    continueLabel: string,
+    ops: CAMOperation[] = this.doc.operations,
+  ): Promise<string | null> {
+    const { program, warnings } = await generateRotaryProgramInWorker(
+      this.doc,
+      this.gcodeOpts(),
+      ops,
+    );
     if (warnings.length > 0) {
       const proceed = await confirmDialog({
         title: t("export.rotaryTitle"),
@@ -496,11 +509,12 @@ export class CamExportService {
   /**
    * Export a double-sided job: a side-A program and a mirrored side-B program.
    */
-  public async generateFlip(): Promise<void> {
+  public async generateFlip(ops: CAMOperation[] = this.doc.operations): Promise<void> {
     const flip = this.doc.flip!;
     const { sideA, sideB, warnings, hasPins } = await generateFlipProgramsInWorker(
       this.doc,
       this.gcodeOpts(),
+      ops,
     );
     if (warnings.length > 0) {
       const proceed = await confirmDialog({
@@ -519,12 +533,12 @@ export class CamExportService {
       !(await this.preflight(
         gcodeA,
         hasPins ? { extraDepthBelowBottom: flip.pinDepth } : undefined,
-        this.flipSideAScope(),
+        this.flipSideAScope(ops),
       ))
     )
       return;
-    if (!(await this.preflight(gcodeB, undefined, this.flipSideBScope()))) return;
-    track("gcode_generated", { operation_count: this.doc.operations.length, flip: true });
+    if (!(await this.preflight(gcodeB, undefined, this.flipSideBScope(ops)))) return;
+    track("gcode_generated", { operation_count: ops.length, flip: true });
     const project = this.projectName();
     const stamp = timeStamp();
     const nameA = formatExportName({ project, scope: "sideA", stamp });
@@ -546,8 +560,8 @@ export class CamExportService {
   }
 
   /** Export a v-carve inlay: two boards (pocket + plug) as two files in a zip. */
-  public async generateInlay(): Promise<void> {
-    await this.exportInlayPrograms(this.doc.operations, "inlay");
+  public async generateInlay(ops: CAMOperation[] = this.doc.operations): Promise<void> {
+    await this.exportInlayPrograms(ops, "inlay");
   }
 
   /**
@@ -598,9 +612,14 @@ export class CamExportService {
     maybeShowSharePrompt();
   }
 
-  /** Hand the whole program to a running sender app. */
-  public async sendToMachine(): Promise<void> {
-    if (this.doc.operations.length === 0) {
+  /**
+   * Hand a program to a running sender app or the USB controller: the whole job,
+   * or just `ops` (Send selected). A subset goes down every path the whole job
+   * does (two-sided, inlay, rotary) narrowed to those operations, so choosing
+   * some toolpaths never changes HOW they are posted, only which ones.
+   */
+  public async sendToMachine(ops: CAMOperation[] = this.doc.operations): Promise<void> {
+    if (ops.length === 0) {
       toast(t("export.addToolpathFirst"));
       return;
     }
@@ -609,8 +628,15 @@ export class CamExportService {
       return;
     }
     showSenderDialog((selectedApp) => {
-      void this.doSendToMachine(selectedApp);
+      void this.doSendToMachine(selectedApp, ops);
     });
+  }
+
+  /** Send the checked toolpaths, in list order, as one job. */
+  public async sendSelected(selectedOpIds: ReadonlySet<string>): Promise<void> {
+    const ops = selectedOpsInOrder(this.doc.operations, selectedOpIds);
+    if (ops.length === 0) return;
+    await this.sendToMachine(ops);
   }
 
   /**
@@ -648,26 +674,28 @@ export class CamExportService {
     return app === "GEditor" || app === "WebSerial" ? "open" : "send";
   }
 
-  private async doSendToMachine(app: SendTarget): Promise<void> {
-    if (!(await this.confirmMissingFonts())) return;
+  private async doSendToMachine(app: SendTarget, ops: CAMOperation[]): Promise<void> {
+    if (!(await this.confirmMissingFonts(ops))) return;
     const isRotary = this.doc.isRotary;
+    // Fewer than all of them: name the file for what it holds, like Export selected.
+    const subset = ops.length < this.doc.operations.length;
     // A two-sided job can't run as one program — send side A now, side B after
     // the operator flips the stock. (Not for a rotary job.)
-    if (!isRotary && this.doc.flip && this.doc.operations.some((op) => opFace(op) === "bottom")) {
-      await this.sendFlip(app);
+    if (!isRotary && this.doc.flip && ops.some((op) => opFace(op) === "bottom")) {
+      await this.sendFlip(app, ops);
       return;
     }
-    if (!isRotary && this.doc.operations.some((op) => op.type === "inlay")) {
-      await this.sendInlay(app);
+    if (!isRotary && ops.some((op) => op.type === "inlay")) {
+      await this.sendInlay(app, ops);
       return;
     }
     let gcode: string;
     if (isRotary) {
-      const wrapped = await this.rotaryProgram(t("export.sendAnyway"));
+      const wrapped = await this.rotaryProgram(t("export.sendAnyway"), ops);
       if (wrapped === null) return;
       gcode = wrapped;
     } else {
-      gcode = await this.generateProgram(this.doc.operations);
+      gcode = await this.generateProgram(ops);
     }
     gcode = await this.thumbnailed(gcode);
     if (!(await this.preflight(gcode))) return;
@@ -678,7 +706,8 @@ export class CamExportService {
       toast(app === "GEditor" ? t("export.openingGeditor") : t("export.sendingTo", { app }));
     }
     // One name for both the send and any fallback download below.
-    const jobName = this.exportName(isRotary ? "all-rotary" : "all");
+    const scope = subset ? `selected-${ops.length}` : "all";
+    const jobName = this.exportName(isRotary ? `${scope}-rotary` : scope);
 
     const res = await this.sendProgram(app, jobName, gcode);
 
@@ -687,6 +716,7 @@ export class CamExportService {
       ok: res.ok,
       hint: res.hint,
       ...(isRotary ? { rotary: true } : {}),
+      ...(subset ? { subset: true, operation_count: ops.length } : {}),
     });
 
     if (res.ok) {
@@ -722,11 +752,12 @@ export class CamExportService {
     }
   }
 
-  private async sendFlip(app: SendTarget): Promise<void> {
+  private async sendFlip(app: SendTarget, ops: CAMOperation[]): Promise<void> {
     const flip = this.doc.flip!;
     const { sideA, sideB, warnings, hasPins } = await generateFlipProgramsInWorker(
       this.doc,
       this.gcodeOpts(),
+      ops,
     );
     if (warnings.length > 0) {
       const proceed = await confirmDialog({
@@ -745,7 +776,7 @@ export class CamExportService {
       !(await this.preflight(
         a,
         hasPins ? { extraDepthBelowBottom: flip.pinDepth } : undefined,
-        this.flipSideAScope(),
+        this.flipSideAScope(ops),
       ))
     )
       return;
@@ -767,7 +798,7 @@ export class CamExportService {
         confirmLabel: t("export.downloadFiles"),
         cancelLabel: t("common.close"),
       });
-      if (dl) await this.generateFlip();
+      if (dl) await this.generateFlip(ops);
       return;
     }
 
@@ -792,7 +823,7 @@ export class CamExportService {
       toast(app === "GEditor" ? t("export.sideBNotOpened") : t("export.sideBNotSent", { app }));
       return;
     }
-    if (!(await this.preflight(b, undefined, this.flipSideBScope()))) return;
+    if (!(await this.preflight(b, undefined, this.flipSideBScope(ops)))) return;
     toast(app === "GEditor" ? t("export.openingSideB") : t("export.sendingSideB", { app }));
 
     const resB = await this.sendProgram(app, nameB, b);
@@ -819,7 +850,7 @@ export class CamExportService {
     }
   }
 
-  private async sendInlay(app: SendTarget): Promise<void> {
+  private async sendInlay(app: SendTarget, ops: CAMOperation[]): Promise<void> {
     // An inlay is two boards cut in two separate setups, often on two different
     // days. Always starting at the pocket meant someone who had already cut
     // board A had to push that program to a live machine again just to reach the
@@ -835,11 +866,7 @@ export class CamExportService {
     });
     if (which === null) return;
 
-    const { female, male } = await generateInlayProgramsInWorker(
-      this.doc,
-      this.doc.operations,
-      this.gcodeOpts(),
-    );
+    const { female, male } = await generateInlayProgramsInWorker(this.doc, ops, this.gcodeOpts());
     if (which !== "male" && !(await this.preflight(female))) return;
     if (which !== "female" && !(await this.preflight(male))) return;
     const a = await this.thumbnailed(female);
@@ -880,7 +907,7 @@ export class CamExportService {
         confirmLabel: t("export.downloadFiles"),
         cancelLabel: t("common.close"),
       });
-      if (dl) await this.generateInlay();
+      if (dl) await this.generateInlay(ops);
       return;
     }
 
@@ -933,16 +960,16 @@ export class CamExportService {
     }
   }
 
-  public missingFontText(): TextEntity[] {
-    const targeted = new Set(this.doc.operations.flatMap((o) => o.entityIds));
+  public missingFontText(ops: CAMOperation[] = this.doc.operations): TextEntity[] {
+    const targeted = new Set(ops.flatMap((o) => o.entityIds));
     return this.doc.entities.filter(
       (e): e is TextEntity =>
         e instanceof TextEntity && targeted.has(e.id) && !isFontResolvable(e.fontId),
     );
   }
 
-  public async confirmMissingFonts(): Promise<boolean> {
-    const missing = this.missingFontText();
+  public async confirmMissingFonts(ops: CAMOperation[] = this.doc.operations): Promise<boolean> {
+    const missing = this.missingFontText(ops);
     if (missing.length === 0) return true;
     const list = missing.map((m) => `  • "${m.text}"`).join("\n");
     return confirmDialog({

@@ -262,6 +262,10 @@ export const fr: TranslationDictionary = {
       "one": "Exporter {count} trajectoire sélectionnée dans un seul fichier",
       "other": "Exporter {count} trajectoires sélectionnées dans un seul fichier"
     },
+    "sendSelected": {
+      "one": "Envoyer {count} trajectoire sélectionnée à la machine",
+      "other": "Envoyer {count} trajectoires sélectionnées à la machine"
+    },
     "addOpFirst": "Ajouter d'abord au moins une trajectoire",
     "emptyState": "Aucune trajectoire — sélectionnez une forme, puis « + Ajouter trajectoire ».",
     "twoSided": "Double face",

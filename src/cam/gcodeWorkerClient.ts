@@ -101,8 +101,10 @@ export function generateGCodeInWorker(
 export function generateFlipProgramsInWorker(
   doc: CADDocument,
   opts: GCodeOptions,
+  /** Only these operations (by id); the whole document's when absent. */
+  ops?: CAMOperation[],
 ): Promise<FlipPrograms> {
-  return request("flip", doc, opts) as Promise<FlipPrograms>;
+  return request("flip", doc, opts, ops) as Promise<FlipPrograms>;
 }
 
 export function generateInlayProgramsInWorker(
@@ -116,8 +118,10 @@ export function generateInlayProgramsInWorker(
 export function generateRotaryProgramInWorker(
   doc: CADDocument,
   opts: GCodeOptions,
+  /** Only these operations (by id); the whole document's when absent. */
+  ops?: CAMOperation[],
 ): Promise<RotaryProgram> {
-  return request("rotary", doc, opts) as Promise<RotaryProgram>;
+  return request("rotary", doc, opts, ops) as Promise<RotaryProgram>;
 }
 
 export interface OpEstimateResult {

@@ -270,6 +270,10 @@ export const es: TranslationDictionary = {
       "one": "Exportar {count} trayectoria seleccionada en un solo archivo",
       "other": "Exportar {count} trayectorias seleccionadas en un solo archivo"
     },
+    "sendSelected": {
+      "one": "Enviar {count} trayectoria seleccionada a la máquina",
+      "other": "Enviar {count} trayectorias seleccionadas a la máquina"
+    },
     "addOpFirst": "Añade al menos una trayectoria primero",
     "emptyState": "Aún no hay trayectorias — selecciona una forma y haz clic en \"+ Añadir trayectoria\".",
     "twoSided": "Dos caras",

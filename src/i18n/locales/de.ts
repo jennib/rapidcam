@@ -268,6 +268,10 @@ export const de: TranslationDictionary = {
       "one": "{count} ausgewählten Werkzeugweg in eine Datei exportieren",
       "other": "{count} ausgewählte Werkzeugwege in eine Datei exportieren"
     },
+    "sendSelected": {
+      "one": "{count} ausgewählten Werkzeugweg an die Maschine senden",
+      "other": "{count} ausgewählte Werkzeugwege an die Maschine senden"
+    },
     "addOpFirst": "Fügen Sie zuerst mindestens einen Werkzeugweg hinzu",
     "emptyState": "Noch keine Werkzeugwege — wählen Sie eine Form aus und dann „+ Werkzeugweg hinzufügen“.",
     "twoSided": "Beidseitig",
