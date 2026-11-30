@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A narrow cut could vanish in the 3-D preview of a big sheet.** Zoomed out on a full sheet, one screen pixel covers several cells of the preview, and the surface was coloured from just one of them, so a groove the width of a ¼ in cutter on an 8 ft board came and went along its length and was easy to miss among the wood grain. A pixel now shows a cut if any of the material it covers was cut, so the groove reads as a continuous line at any zoom.
+
 ## [2.8.0] — 2026-11-29
 
 ### Added
