@@ -367,9 +367,11 @@ export const box: Generator = {
       targets: grooves,
       depth: -t / 2,
       cornerStyle: "dogbone",
-      // The groove channel is only t wide — the default 6 mm end mill leaves
-      // zero pocket area after tool-radius insetting and the op would post as
-      // "pocket too small — skipped". Half the channel width always fits.
+      // The groove channel is only t wide. A bit exactly t wide would cut it as
+      // one centre-line pass (an exact-fit slot), but any wider is refused and
+      // a real bit runs a little over or under its size, which a groove the
+      // panel has to drop into cannot absorb. Half the channel width always
+      // fits, with room to clear it.
       toolDiameter: Math.min(6, t / 2),
     });
 

@@ -136,6 +136,86 @@ export function cuttableRegion(outer: Vec2[], holes: Vec2[][], toolR: number): V
 }
 
 /**
+ * How close to an exact fit a bit must be for Pocket to cut a slot it would
+ * otherwise call too small: 10 µm, the same tolerance the reachability check
+ * (`machinability.ts`, `MORPH_EPS`) gives an exact fit. A bit wider than the
+ * slot by more than this is still refused, because cutting it would make the
+ * slot wider than drawn.
+ */
+export const EXACT_FIT_EPS = 0.01;
+
+/** Distance from p to the polyline `run` (open). */
+function distToRun(p: Vec2, run: Vec2[]): number {
+  let best = Infinity;
+  for (let i = 0; i + 1 < run.length; i++) {
+    const a = run[i],
+      b = run[i + 1];
+    const dx = b.x - a.x,
+      dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    const t =
+      len2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+    best = Math.min(best, Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy)));
+  }
+  return best;
+}
+
+/**
+ * The cut for a pocket exactly as wide as the bit: a ¼" dado and a ¼" end mill.
+ *
+ * {@link cuttableRegion} insets the walls by a full radius, and at an exact fit
+ * the opposite walls meet: no area, so every strategy reports "too small". But
+ * the bit fits — centred, it touches both walls. Insetting by a radius LESS
+ * {@link EXACT_FIT_EPS} leaves a sliver at most 20 µm thick around the slot's
+ * centre line, which is the path.
+ *
+ * Returns [] unless the pocket is an exact fit: when the ordinary region exists
+ * (the clearers cut it), or the sliver does not (the bit is too big).
+ *
+ * A sliver with no branches is cut as ONE open run, end to end, rather than
+ * traced round — tracing the thin loop would cut every depth twice. A branched
+ * sliver (a T, a ring groove) has no single end-to-end run, so it is traced as
+ * its closed loop: correct, only slower.
+ */
+export function exactFitSlot(outer: Vec2[], holes: Vec2[][], toolR: number): ClearingMove[] {
+  if (outer.length < 3 || toolR <= EXACT_FIT_EPS) return [];
+  if (cuttableRegion(outer, holes, toolR).length > 0) return [];
+  const sliver = cuttableRegion(outer, holes, toolR - EXACT_FIT_EPS);
+  // Only the outer boundaries: a ring groove's sliver also has a hole loop,
+  // which runs alongside its outer loop no more than the sliver's width away.
+  const loops = sliver.filter((l) => l.length >= 3 && signedArea(l) > 0);
+  return loops.map((loop) => {
+    const run = openRunOf(loop);
+    return run ? { loop: run, closed: false, link: false } : { loop, link: false };
+  });
+}
+
+/**
+ * The sliver as an open run between its two farthest-apart vertices, or null
+ * when one run cannot cover it (it branches, or it closes on itself).
+ */
+function openRunOf(loop: Vec2[]): Vec2[] | null {
+  const n = loop.length;
+  let bi = 0,
+    bj = 0,
+    best = -1;
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++) {
+      const d = dist2(loop[i], loop[j]);
+      if (d > best) {
+        best = d;
+        bi = i;
+        bj = j;
+      }
+    }
+  const run = loop.slice(bi, bj + 1);
+  const rest = [...loop.slice(bj), ...loop.slice(0, bi + 1)];
+  // Every vertex of the other side must lie across the sliver from the run.
+  const tol = 4 * EXACT_FIT_EPS;
+  return rest.every((p) => distToRun(p, run) <= tol) ? run : null;
+}
+
+/**
  * Concentric rings of `region`, shrinking by `stepover` until nothing is left.
  * Each is re-offset from the original rather than from its predecessor, so the
  * rounding error of one step can't accumulate across forty of them.

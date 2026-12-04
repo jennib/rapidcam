@@ -44,6 +44,7 @@ import { type CornerType, PolylineEntity, RectEntity } from "../model/entities";
 import { type CAMOperation, resolveOpTool } from "./types";
 import { collectClosedLoops, pointInPolygon } from "./loops";
 import { resolveRegion } from "./regions";
+import { EXACT_FIT_EPS } from "./clearing";
 import { intersectPolygonSets, offsetPolygons, signedArea, subtractPolygonSets } from "./offset";
 import type { LintFinding } from "./lint";
 
@@ -298,6 +299,29 @@ function inwardOutcome(nominal: Vec2[][], rm: number, dia: number): BoundaryOutc
 }
 
 /**
+ * A pocket's verdict: the inward one, except that a pocket exactly as wide as
+ * the bit is not dead. The engine cuts it down its centre line
+ * (`clearing.ts`, `exactFitSlot`), so when the erosion at r + ε is empty this
+ * asks again at the radius the engine's slot uses, r − ε. A bit wider than the
+ * pocket by more than ε is still dead at both.
+ */
+function pocketOutcome(nominal: Vec2[][], r: number, dia: number): BoundaryOutcome {
+  const outcome = inwardOutcome(nominal, r + MORPH_EPS, dia);
+  if (outcome.kind !== "dead") return outcome;
+  const slot = inwardOutcome(nominal, r - EXACT_FIT_EPS, dia);
+  if (slot.kind !== "pieces") return slot;
+  // Running ε inside each wall leaves a hairline along it at most 2ε thick —
+  // under the tolerance that made it an exact fit, so not stock left standing.
+  // Anything that survives a 2ε erosion is a real miss (a square end, say).
+  return {
+    kind: "pieces",
+    pieces: slot.pieces.filter(
+      (p) => offsetPolygons([p], -2 * EXACT_FIT_EPS, ROUND).length > 0,
+    ),
+  };
+}
+
+/**
  * Outward case (outside profile): CLOSING — dilate outward, erode back. Notches
  * narrower than the tool seal shut under both join models and survive the
  * intersection. An outside profile always has somewhere to cut, so there is no
@@ -330,7 +354,7 @@ export function regionReach(
 ): "ok" | "hairline" | "dead" {
   const r = diameter / 2;
   if (!(r > MORPH_EPS)) return "ok";
-  const outcome = inwardOutcome([ccw(outer), ...holes.map(cw)], r + MORPH_EPS, diameter);
+  const outcome = pocketOutcome([ccw(outer), ...holes.map(cw)], r, diameter);
   return outcome.kind === "pieces" ? "ok" : outcome.kind;
 }
 
@@ -366,7 +390,12 @@ export function checkOpMachinability(doc: CADDocument, op: CAMOperation): LintFi
   const flagged = new Set<string>();
 
   for (const { paths: nominal, ids } of sets) {
-    const outcome = inward ? inwardOutcome(nominal, rm, eff.diameter) : outwardOutcome(nominal, rm);
+    const outcome =
+      op.type === "pocket"
+        ? pocketOutcome(nominal, r, eff.diameter)
+        : inward
+          ? inwardOutcome(nominal, rm, eff.diameter)
+          : outwardOutcome(nominal, rm);
     if (outcome.kind === "dead") {
       deadBoundaries++;
       for (const id of ids) flagged.add(id);

@@ -63,7 +63,12 @@ function orientForCut(loop: Vec2[], op: CAMOperation): Vec2[] {
 
 import { adaptiveClear } from "./adaptive";
 import { fitArcs } from "./arcfit";
-import { type ClearingMove, clearCentreRegion, contourParallelClear } from "./clearing";
+import {
+  type ClearingMove,
+  clearCentreRegion,
+  contourParallelClear,
+  exactFitSlot,
+} from "./clearing";
 import { facePlan, type Rect } from "./facing";
 import { inlayMarginForOp, inlayParamsForOp, inlayRegions } from "./inlay";
 import { generateLaserGCode } from "./lasergcode";
@@ -719,6 +724,21 @@ function pocketPolygon(
     for (const region of innerRegions) lines.push(...clear(region, grownIslands));
   } else {
     lines.push(...clear(verts, islands));
+  }
+
+  // A pocket exactly as wide as the bit — a ¼" dado and a ¼" end mill — has no
+  // area once the walls are inset by a radius, so every strategy above reported
+  // it too small. The bit does fit: cut it down the centre line. Tried on the
+  // DRAWN walls whatever the allowance, because an exact-fit slot has no room
+  // to leave a skin, and its single pass is the wall. A rest pass is left out:
+  // there "nothing to cut" means the bigger tool already took it.
+  if (restD <= 0 && !lines.some((l) => /^G[0-3]\b/.test(l))) {
+    const slot = exactFitSlot(verts, islands, op.diameter / 2);
+    if (slot.length > 0)
+      return [
+        `; exact-fit slot: the dia ${n(op.diameter)}mm tool is the slot's width — one pass down its centre`,
+        ...emitClearingMoves(slot, "exact-fit slot", op, ox, oy, zOff),
+      ];
   }
 
   // Add a finishing wall lap if clearing actually cut something — a pocket too
