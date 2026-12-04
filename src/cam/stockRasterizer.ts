@@ -40,6 +40,7 @@ import {
 import { addCornerReliefs } from "./dogbone";
 import { dragKnifeCutZ, dragKnifeTipTracks } from "./dragKnife";
 import { opLinePaths } from "./linePaths";
+import { profileOpenLinePaths } from "./openOffset";
 import { facePlan } from "./facing";
 import { finishAllowance } from "./gcode";
 import { halfAngleRad, reliefSpacing } from "./halftone";
@@ -690,13 +691,22 @@ function rasterizeOp(
       .map((id) => entityMap.get(id))
       .filter((e): e is Entity => !!e && !(e as Entity).isConstruction);
     if (curveEnts.length > 0) {
-      const { loops } = chainOpenCurvesIntoLoops(curveEnts);
+      const { loops, leftover } = chainOpenCurvesIntoLoops(curveEnts);
       for (const { verts, ids } of loops) {
         if (op.type === "pocket")
           rasPocketPolygon(verts, islands, op, data, gridW, gridH, stockT, sweep);
         else rasProfilePolygon(verts, op, data, gridW, gridH, stockT, sweep);
 
         for (const id of ids) lineSegIds.add(id);
+      }
+      // A profile beside an open line — the same paths the program cuts
+      // (cam/openOffset.ts, called from gcode.ts at the same point).
+      if (op.type === "profile" && leftover.length > 0) {
+        const ids = leftover.map((e) => e.id);
+        for (const id of ids) lineSegIds.add(id);
+        for (const p of profileOpenLinePaths(op, doc, ids).paths)
+          for (const z of depthPasses(op))
+            sweepPolyline({ ...op, depth: z }, data, gridW, gridH, stockT, p, false, sweep);
       }
     }
   }

@@ -1477,15 +1477,15 @@ export const fr: TranslationDictionary = {
       "blurb": "Découpe des feuilles minces avec un couteau traînant pivotant tenu dans la broche, qui reste à l'arrêt. Le porte-lame est décalé pour que la pointe de la lame, qui traîne derrière, suive vos lignes, et il pivote aux angles vifs pour qu'ils restent nets."
     },
     "profile-outside": {
-      "label": "Contour (extérieur)",
+      "label": "Contour (extérieur / gauche)",
       "laserLabel": "Découpe (extérieure)",
-      "blurb": "Découpe autour d'une forme avec l'outil à l'extérieur de la ligne, afin que la pièce conserve ses dimensions d'origine.",
+      "blurb": "Découpe autour d'une forme avec l'outil à l'extérieur de la ligne, afin que la pièce conserve ses dimensions d'origine. Sur une ligne ouverte, il découpe le long de son côté gauche, dans le sens où elle a été tracée.",
       "laserBlurb": "Découpe autour d'une forme avec le faisceau juste à l'extérieur de la ligne, afin que la pièce conserve ses dimensions d'origine."
     },
     "profile-inside": {
-      "label": "Contour (intérieur)",
+      "label": "Contour (intérieur / droite)",
       "laserLabel": "Découpe (intérieure)",
-      "blurb": "Découpe autour d'une forme avec l'outil à l'intérieur de la ligne — pour un perçage ou une ouverture devant conserver ses dimensions.",
+      "blurb": "Découpe autour d'une forme avec l'outil à l'intérieur de la ligne — pour un perçage ou une ouverture devant conserver ses dimensions. Sur une ligne ouverte, il découpe le long de son côté droit, dans le sens où elle a été tracée.",
       "laserBlurb": "Découpe autour d'une forme avec le faisceau juste à l'intérieur de la ligne — pour un perçage ou une ouverture devant conserver ses dimensions."
     },
     "profile-on": {

@@ -197,9 +197,10 @@ check("unknown name defaults to LinuxCNC", getPostProcessor("unknown") instanceo
 
   const profileOut = run("profile");
   check(
-    "profiled arc emits an explanatory NOTE (not silent)",
-    /NOTE: arc/.test(profileOut),
-    profileOut.split("\n").find((l) => l.includes("NOTE")) ?? "(no NOTE)",
+    // An open arc used to be skipped with a NOTE; a profile now cuts beside it.
+    "profiled open arc is cut beside the line (not silent, not skipped)",
+    profileOut.split("\n").some((l) => /^G1 .*[XY]/.test(l)) && !/skipped/.test(profileOut),
+    profileOut.split("\n").find((l) => l.includes("NOTE")) ?? "(cut, no NOTE)",
   );
 }
 

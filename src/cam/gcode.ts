@@ -70,6 +70,7 @@ import { generateLaserGCode } from "./lasergcode";
 import { BLADE_LOADED, type BladeState, dragKnifeGcode, dragKnifeOffset } from "./dragKnife";
 import { generateTuftGCode } from "./tuftgcode";
 import { opLinePaths } from "./linePaths";
+import { openSideSign, profileOpenLinePaths } from "./openOffset";
 import type { TuftMachine } from "./tufting/tuftMachine";
 import { chainLinesIntoPolygons, chainOpenCurvesIntoLoops, collectClosedLoops } from "./loops";
 import { expandOpPatternTargets } from "./patternExpand";
@@ -1351,15 +1352,48 @@ function profileOnLineGcode(
   return lines;
 }
 
-/** One open line, tool centre on it, stepping down back and forth (see above). */
+/**
+ * One open line, stepping down back and forth (see above). `pts` is the tool
+ * centre: the drawn line itself on the line, or the line offset to one side.
+ *
+ * Beside a line (`side` = +1 left, −1 right, of `pts`' direction) there IS a
+ * finished wall — the drawn line — so a chosen cut direction is honoured: every
+ * pass runs the same way, with a lift and a rapid back between passes. With a
+ * clockwise spindle the cut climbs when the wall is on the tool's right, which
+ * is running FORWARD for a tool left of the line. Unset keeps back and forth.
+ */
 function openLineGcode(
   pts: Vec2[],
   op: CAMOperation,
   ox: number,
   oy: number,
   zOff: number,
+  side: 1 | -1 | 0 = 0,
 ): string[] {
   const lines: string[] = [];
+  const oneWay =
+    side !== 0 && (op.cutDirection === "climb" || op.cutDirection === "conventional");
+  if (oneWay) {
+    const forward = (op.cutDirection === "climb") === (side === 1);
+    const run = forward ? pts : [...pts].reverse();
+    let prevZ: number | null = null;
+    for (const z of depthPasses(op)) {
+      // The way back crosses uncut stock in a straight line: lift clear first,
+      // then drop back to just above the slot the last pass left.
+      lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
+      lines.push(`G0 X${X(run[0].x, ox)} Y${Y(run[0].y, oy)}`);
+      if (prevZ === null) lines.push(...approachStart(op, zOff));
+      else lines.push(`G0 Z${Z(prevZ + PECK_CLEAR, zOff)}`);
+      lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
+      for (let i = 1; i < run.length; i++) {
+        const f = i === 1 ? ` F${n(op.feedrate)}` : "";
+        lines.push(`G1 X${X(run[i].x, ox)} Y${Y(run[i].y, oy)}${f}`);
+      }
+      prevZ = z;
+    }
+    lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
+    return lines;
+  }
   const s = pts[0];
   lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
   lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
@@ -2466,8 +2500,24 @@ function toolpathBody(
       else lines.push(...profilePolygon(verts, op, ox, oy, zOff, doc.stockThickness));
       for (const id of ids) chainedIds.add(id);
     }
+    // A profile beside an open line: outside runs the tool to the LEFT of the
+    // drawing direction, inside to the RIGHT (cam/openOffset.ts). Everything
+    // left over here is an open curve, so it is all cut, none skipped.
+    if (op.type === "profile" && leftover.length > 0) {
+      const ids = leftover.map((e) => e.id);
+      for (const id of ids) chainedIds.add(id);
+      const { paths, notes } = profileOpenLinePaths(op, doc, ids);
+      for (const note of notes) lines.push(`; NOTE: ${note}`);
+      if (op.tabs?.enabled && paths.length > 0)
+        lines.push(
+          `; NOTE: ${paths.length} open line(s) cut without tabs — a tab bridges a closed shape; close the shape to hold it with tabs`,
+        );
+      const ordered =
+        paths.length > 1 ? orderEntitiesByProximity(paths, (p) => p[0], { x: ox, y: oy }) : paths;
+      for (const p of ordered) lines.push(...openLineGcode(p, op, ox, oy, zOff, openSideSign(op)));
+    }
     const looseLines = leftover.filter((e): e is LineEntity => e instanceof LineEntity);
-    if (looseLines.length > 0) {
+    if (op.type !== "profile" && looseLines.length > 0) {
       lines.push(
         `; NOTE: ${looseLines.length} selected line(s) do not form a closed polygon — skipped`,
       );

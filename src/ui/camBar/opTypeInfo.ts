@@ -109,20 +109,20 @@ export interface OpTypeInfo extends OpTypeBody {
 const TABLE = {
   "profile-outside": {
     name: "Profile (outside)",
-    label: "Profile (outside)",
+    label: "Profile (outside / left)",
     laserLabel: "Cut (outside)",
     blurb:
-      "Cuts around a shape with the tool on the outside of the line, so the part keeps the size you drew.",
+      "Cuts around a shape with the tool on the outside of the line, so the part keeps the size you drew. On an open line it cuts along the line's left side, looking the way it was drawn.",
     laserBlurb:
       "Cuts around a shape with the beam just outside the line, so the part keeps the size you drew.",
     machines: ["mill", "laser"],
   },
   "profile-inside": {
     name: "Profile (inside)",
-    label: "Profile (inside)",
+    label: "Profile (inside / right)",
     laserLabel: "Cut (inside)",
     blurb:
-      "Cuts around a shape with the tool on the inside of the line — for a hole or opening that has to keep its size.",
+      "Cuts around a shape with the tool on the inside of the line — for a hole or opening that has to keep its size. On an open line it cuts along the line's right side, looking the way it was drawn.",
     laserBlurb:
       "Cuts around a shape with the beam just inside the line — for a hole or opening that has to keep its size.",
     machines: ["mill", "laser"],

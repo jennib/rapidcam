@@ -1485,15 +1485,15 @@ export const es: TranslationDictionary = {
       "blurb": "Corta lámina fina con una cuchilla de arrastre giratoria sujeta en el husillo, que permanece apagado. El portacuchillas se desplaza para que la punta de la hoja, que va detrás, siga tus líneas, y gira en las esquinas agudas para que salgan nítidas."
     },
     "profile-outside": {
-      "label": "Perfil (exterior)",
+      "label": "Perfil (exterior / izquierda)",
       "laserLabel": "Corte (exterior)",
-      "blurb": "Corta alrededor de una forma por el exterior de la línea para conservar el tamaño exacto dibujado.",
+      "blurb": "Corta alrededor de una forma por el exterior de la línea para conservar el tamaño exacto dibujado. En una línea abierta corta por su lado izquierdo, mirando en el sentido en que se dibujó.",
       "laserBlurb": "Corta alrededor de una forma con el haz por el exterior de la línea para conservar el tamaño exacto."
     },
     "profile-inside": {
-      "label": "Perfil (interior)",
+      "label": "Perfil (interior / derecha)",
       "laserLabel": "Corte (interior)",
-      "blurb": "Corta alrededor de una forma por el interior de la línea — para orificios o aberturas que deben mantener su cota interior.",
+      "blurb": "Corta alrededor de una forma por el interior de la línea — para orificios o aberturas que deben mantener su cota interior. En una línea abierta corta por su lado derecho, mirando en el sentido en que se dibujó.",
       "laserBlurb": "Corta alrededor de una forma con el haz por el interior de la línea — para aberturas u orificios precisos."
     },
     "profile-on": {

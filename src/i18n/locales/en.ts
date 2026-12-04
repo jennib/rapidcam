@@ -1471,15 +1471,15 @@ export const en = {
       "blurb": "Cuts thin sheet with a swivel drag knife held in the spindle, which stays off. The holder is offset so the blade's trailing tip follows your lines, and it swivels at sharp corners so they come out sharp."
     },
     "profile-outside": {
-      "label": "Profile (outside)",
+      "label": "Profile (outside / left)",
       "laserLabel": "Cut (outside)",
-      "blurb": "Cuts around a shape with the tool on the outside of the line, so the part keeps the size you drew.",
+      "blurb": "Cuts around a shape with the tool on the outside of the line, so the part keeps the size you drew. On an open line it cuts along the line's left side, looking the way it was drawn.",
       "laserBlurb": "Cuts around a shape with the beam just outside the line, so the part keeps the size you drew."
     },
     "profile-inside": {
-      "label": "Profile (inside)",
+      "label": "Profile (inside / right)",
       "laserLabel": "Cut (inside)",
-      "blurb": "Cuts around a shape with the tool on the inside of the line — for a hole or opening that has to keep its size.",
+      "blurb": "Cuts around a shape with the tool on the inside of the line — for a hole or opening that has to keep its size. On an open line it cuts along the line's right side, looking the way it was drawn.",
       "laserBlurb": "Cuts around a shape with the beam just inside the line — for a hole or opening that has to keep its size."
     },
     "profile-on": {
