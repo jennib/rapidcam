@@ -73,6 +73,7 @@ import {
 } from "./tabs";
 import { textToContours } from "./textOutlines";
 import { ballHeight, coneHeight, taperedBallHeight, toolContactField } from "./toolProfile";
+import { exactFitSlot } from "./clearing";
 import {
   type CAMOperation,
   chamferDepth,
@@ -1978,7 +1979,21 @@ function rasPocketPolygon(
   // preview, because it is believed — the same reason the rest-machining case
   // above exists.
   const centre = islandKeepouts.length > 0 ? subtractPolygonSets(insets, islandKeepouts) : insets;
-  if (centre.length === 0) return;
+  if (centre.length === 0) {
+    // The program cuts a pocket exactly as wide as the bit down its centre line
+    // (gcode.ts, `exactFitSlot`), so the preview carves that same pass.
+    if (restRegions) return;
+    const slot = exactFitSlot(verts, islands, toolR);
+    for (const z of depthPasses(op)) {
+      const depth = stockT + z;
+      for (const { loop, closed } of slot) {
+        const n = loop.length;
+        const segs = closed === false ? n - 1 : n;
+        for (let i = 0; i < segs; i++) sweep(loop[i], loop[(i + 1) % n], depth);
+      }
+    }
+    return;
+  }
 
   for (const region of groupContoursIntoRegions(centre)) {
     if (region.outer.length < 2) continue;

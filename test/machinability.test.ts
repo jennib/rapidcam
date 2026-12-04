@@ -88,10 +88,12 @@ test("region-seeded pocket too narrow for the tool → whole-feature finding", (
   const doc = new CADDocument({ width: 500, height: 500 });
   runGenerator(doc, GENERATORS["finger-box"], {}, { createOps: true });
   // The suggested pocket op carries seeded regions and a clamped ⌀3 tool —
-  // clean as suggested; force the default 6mm tool onto it and it must flag.
+  // clean as suggested; force a 7mm tool onto it and it must flag. (Not 6: the
+  // grooves are exactly 6mm wide, and a bit that is exactly the slot's width
+  // cuts it down the centre — see pocketExactFitSlot.test.ts.)
   const pocket = doc.operations.find((o) => o.type === "pocket")!;
   expect(checkMachinability(doc)).toHaveLength(0); // suggested clamps pass
-  pocket.diameter = 6;
+  pocket.diameter = 7;
   const findings = checkMachinability(doc);
   expect(findings).toHaveLength(1);
   expect(findings[0].message).toContain("no part of its geometry is reachable");
@@ -174,7 +176,7 @@ test("findings carry the offending entity ids for canvas highlight", () => {
   const pdoc = new CADDocument({ width: 500, height: 500 });
   const pres = runGenerator(pdoc, GENERATORS["finger-box"], {}, { createOps: true });
   const pocket = pdoc.operations.find((o) => o.type === "pocket")!;
-  pocket.diameter = 6;
+  pocket.diameter = 7; // wider than the 6mm grooves (6 itself is an exact fit)
   const [pf] = checkMachinability(pdoc);
   expect(pf.entityIds).toBeDefined();
   // The dead groove regions name their bounding loops — grooves included.
