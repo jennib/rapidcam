@@ -91,8 +91,10 @@ test("an outside profile on a DXF-style outline emits cutting moves", () => {
 
 test("the outline's own polylines are what carry the cut, not just the arcs", () => {
   // Positive control for the test above: drop the polylines the way the old
-  // check did and the same op must fall silent, proving the moves counted
-  // above come from the chain closing rather than from the arcs alone.
+  // check did and the outline no longer closes, proving the arcs counted above
+  // come from the chain closing rather than from the arcs alone. The arcs alone
+  // are cut as OPEN lines now (a profile cuts beside an open line), which posts
+  // straight moves along each arc's side — never the closed lap's G2/G3.
   const doc = new CADDocument({ width: 200, height: 200 });
   doc.stockThickness = 12.7;
   const outline = dxfStyleOutline();
@@ -100,7 +102,7 @@ test("the outline's own polylines are what carry the cut, not just the arcs", ()
 
   const arcsOnly = outline.filter((e) => e instanceof ArcEntity).map((e) => e.id);
   const gcode = generateGCode([profileOp(arcsOnly)], doc);
-  const cuts = gcode.split("\n").filter((l) => /^G[123] .*[XY]/.test(l.trim()));
-  expect(cuts).toEqual([]);
-  expect(gcode).toMatch(/NOTE: arc .* skipped/);
+  const lines = gcode.split("\n").map((l) => l.trim());
+  expect(lines.filter((l) => /^G[23] /.test(l))).toEqual([]);
+  expect(lines.filter((l) => /^G1 .*[XY]/.test(l)).length).toBeGreaterThan(0);
 });

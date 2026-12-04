@@ -331,7 +331,10 @@ describe("field-test regressions (Gemini, 2026-07-12)", () => {
 
   it("flags an operation whose geometry produces no toolpath", () => {
     const bad = JSON.parse(geminiShaped);
-    bad.operations[1].entityIds = ["line_b"]; // one loose line can't close
+    // One loose line can't close, and a pocket needs a closed shape. (A PROFILE
+    // no longer skips it: outside/inside cut beside an open line.)
+    bad.operations[1].entityIds = ["line_b"];
+    bad.operations[1].type = "pocket";
     const r = checkRcamText(JSON.stringify(bad), validator);
     expect(
       r.issues.some((i) => i.check === "toolpath" && i.message.includes("closed polygon")),

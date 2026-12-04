@@ -271,6 +271,10 @@ export function isValidFor(e: Entity, combo: OpCombo): boolean {
   switch (combo) {
     case "profile-outside":
     case "profile-inside":
+      // An OPEN Pen curve too: a profile cuts beside an open line (outside =
+      // left, inside = right; cam/openOffset.ts). A closed one is not offered —
+      // the closed-shape machinery has no branch for it.
+      return isContourTarget(e) || (e instanceof PolyBezierEntity && !e.closed);
     case "pocket":
       return isContourTarget(e);
     case "engrave":

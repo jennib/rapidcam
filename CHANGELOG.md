@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Cut beside a line, not just on it.** Profile (outside) and (inside) now work on open lines, arcs and curves too, instead of skipping them. On an open line, outside runs the tool along the line's left side and inside along its right side, looking the way the line was drawn, offset by the tool's radius so one edge of the cut lands exactly on your line. Profile (on the line) still centres the tool on it. In the toolpath list they read **Profile (outside / left)** and **Profile (inside / right)**. Leave the cut direction unset and each pass goes back and forth; set it to climb or conventional and every pass runs the same way.
 - **Send only the toolpaths you have checked to the machine.** Tick toolpaths in the list and a **Send N selected to machine** button appears beside **Export N selected to one file**. It sends just those toolpaths, in list order, through the same gSender, ncSender, GEditor or USB choice as **Send to machine**. Use it to re-run one pass, or to cut only the toolpaths for the bit that is in the spindle now, without exporting a file first. Two-sided, inlay and rotary jobs are sent the way the whole job would be, but with only the toolpaths you checked.
 
 ### Fixed

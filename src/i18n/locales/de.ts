@@ -1484,15 +1484,15 @@ export const de: TranslationDictionary = {
       "blurb": "Schneidet dünnes Material mit einem drehbaren Schleppmesser, das in der Spindel eingespannt ist; die Spindel bleibt aus. Der Halter wird versetzt geführt, damit die nachlaufende Klingenspitze Ihren Linien folgt, und dreht an spitzen Ecken, damit sie scharf werden."
     },
     "profile-outside": {
-      "label": "Kontur (außen)",
+      "label": "Kontur (außen / links)",
       "laserLabel": "Schneiden (außen)",
-      "blurb": "Schneidet um eine Form herum, mit dem Werkzeug außerhalb der Linie, sodass das Teil die gezeichnete Größe behält.",
+      "blurb": "Schneidet um eine Form herum, mit dem Werkzeug außerhalb der Linie, sodass das Teil die gezeichnete Größe behält. Auf einer offenen Linie schneidet es entlang ihrer linken Seite, in Zeichenrichtung gesehen.",
       "laserBlurb": "Schneidet um eine Form herum, mit dem Strahl knapp außerhalb der Linie, sodass das Teil die gezeichnete Größe behält."
     },
     "profile-inside": {
-      "label": "Kontur (innen)",
+      "label": "Kontur (innen / rechts)",
       "laserLabel": "Schneiden (innen)",
-      "blurb": "Schneidet um eine Form herum, mit dem Werkzeug innerhalb der Linie — für ein Loch oder eine Öffnung, die ihre Größe behalten muss.",
+      "blurb": "Schneidet um eine Form herum, mit dem Werkzeug innerhalb der Linie — für ein Loch oder eine Öffnung, die ihre Größe behalten muss. Auf einer offenen Linie schneidet es entlang ihrer rechten Seite, in Zeichenrichtung gesehen.",
       "laserBlurb": "Schneidet um eine Form herum, mit dem Strahl knapp innerhalb der Linie — für ein Loch oder eine Öffnung, die ihre Größe behalten muss."
     },
     "profile-on": {
