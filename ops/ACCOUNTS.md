@@ -62,7 +62,7 @@ Sign-in: **(fill in)**, e.g. which GitHub or email login.
 | `rcamhub` | `rcamhub.com` | `main` = production |
 | `g-editor` | `editor.rapidcam.app` | |
 
-- Shipping to rapidcam.app is `npm run promote` (see CLAUDE.md, "Deploying"). Roll back with Vercel's **Instant Rollback**.
+- Shipping to rapidcam.app is `npm run promote -- --yes`; without `--yes` it only reports (see CLAUDE.md, "Deploying"). Roll back with Vercel's **Instant Rollback**.
 - Staging (next.rapidcam.app) sits behind **Vercel Authentication**: you see it only when signed in to Vercel. Signed out, or from curl, it's a 302 to vercel.com/sso-api, which is expected.
 - DNS for rapidcam.app is valid on Vercel; `next.rapidcam.app` needed no DNS record. Registrar **(fill in)**.
 

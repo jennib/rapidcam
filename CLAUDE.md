@@ -76,8 +76,10 @@ Merging to `main` does **not** ship to users. Vercel deploys:
 | `production` | rapidcam.app | everyone |
 | any other branch | a Vercel preview URL | whoever has the link |
 
-To ship: drive staging, then `npm run promote` (`-- --dry-run` first if in
-doubt). It fast-forwards `production` to `origin/main`, and refuses unless that
+To ship: drive staging, then `npm run promote` to see what would go out, and
+`npm run promote -- --yes` to push it. Without `--yes` nothing is pushed: from
+PowerShell the `--` is dropped and npm swallows the flags, which once turned a
+`--dry-run` into a real push (the script now reads what npm swallowed too). It fast-forwards `production` to `origin/main`, and refuses unless that
 exact commit's CI *push* run passed. It never force-pushes and never moves
 production backwards. **Roll back with Vercel's Instant Rollback**, not git.
 
