@@ -29,6 +29,32 @@ export type PromoteVerdict =
   | { ok: true; reason: string }
   | { ok: false; reason: string };
 
+export interface PromoteMode {
+  /** True only when the caller asked to push and did not also ask for a dry run. */
+  push: boolean;
+  /** The commit-ish to promote. */
+  target: string;
+}
+
+/**
+ * Read the command line, failing SAFE: a lost flag must never push.
+ *
+ * From PowerShell, `npm run promote -- --dry-run` reaches npm as
+ * `run promote --dry-run`: PowerShell drops the bare `--` before `npm.ps1`
+ * sees it, npm takes the flag as its OWN config, and the script gets no
+ * arguments at all. That once pushed production from a "dry run". npm does pass
+ * what it took on as `npm_config_<name>`, so those count too, and pushing needs
+ * an explicit `--yes`: with no flags, nothing is pushed.
+ */
+export function promoteMode(argv: string[], env: Record<string, string | undefined>): PromoteMode {
+  const flag = (name: string) =>
+    argv.includes(`--${name}`) || env[`npm_config_${name.replace(/-/g, "_")}`] === "true";
+  return {
+    push: flag("yes") && !flag("dry-run"),
+    target: argv.find((a) => !a.startsWith("--")) ?? "origin/main",
+  };
+}
+
 export function promoteVerdict(f: PromoteFacts): PromoteVerdict {
   if (f.sha === f.productionSha) {
     return { ok: false, reason: `production is already at ${f.sha.slice(0, 7)} — nothing to promote.` };

@@ -1,5 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { type CiRun, type PromoteFacts, promoteVerdict } from "../scripts/promoteVerdict";
+import { type CiRun, type PromoteFacts, promoteMode, promoteVerdict } from "../scripts/promoteVerdict";
+
+describe("promoteMode: a lost flag never pushes", () => {
+  it("pushes nothing with no flags", () => {
+    expect(promoteMode([], {})).toEqual({ push: false, target: "origin/main" });
+  });
+
+  it("pushes with --yes, to the given commit", () => {
+    expect(promoteMode(["--yes"], {}).push).toBe(true);
+    expect(promoteMode(["abc123", "--yes"], {})).toEqual({ push: true, target: "abc123" });
+  });
+
+  it("--dry-run wins over --yes", () => {
+    expect(promoteMode(["--yes", "--dry-run"], {}).push).toBe(false);
+  });
+
+  // What the script really receives from PowerShell (measured): the `--` is
+  // dropped, npm keeps the flag as its own config and passes it only as env.
+  it("PowerShell `npm run promote -- --dry-run`: no argv, npm_config_dry_run set: no push", () => {
+    expect(promoteMode([], { npm_config_dry_run: "true" }).push).toBe(false);
+    expect(promoteMode([], { npm_config_dry_run: "true", npm_config_yes: "true" }).push).toBe(false);
+  });
+
+  it("PowerShell `npm run promote -- --yes`: no argv, npm_config_yes set: pushes", () => {
+    expect(promoteMode([], { npm_config_yes: "true" }).push).toBe(true);
+  });
+});
 
 const SHA = "a".repeat(40);
 const PROD = "b".repeat(40);

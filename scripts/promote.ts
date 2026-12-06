@@ -5,24 +5,25 @@
  * Vercel deploys to rapidcam.app. This moves `production` to `main` — after
  * you have driven staging and are happy with it.
  *
- *   npm run promote                 promote the tip of origin/main
- *   npm run promote -- <sha>        promote an older main commit instead
- *   npm run promote -- --dry-run    say what would happen, push nothing
+ *   npm run promote                 say what would happen, push nothing
+ *   npm run promote -- --yes        promote the tip of origin/main
+ *   npm run promote -- <sha> --yes  promote an older main commit instead
+ *
+ * Without `--yes` nothing is pushed, and `--dry-run` overrides it. A flag that
+ * npm swallows (PowerShell drops the `--`) still counts: see `promoteMode`.
  *
  * It only ever fast-forwards, and only to a commit whose CI push run passed.
  * Rolling back is a Vercel "Instant Rollback" (or promoting an older sha is
  * refused — production would move backwards; roll back in Vercel instead).
  */
 import { execFileSync } from "node:child_process";
-import { type CiRun, promoteVerdict } from "./promoteVerdict";
+import { type CiRun, promoteMode, promoteVerdict } from "./promoteVerdict";
 
 function git(...args: string[]): string {
   return execFileSync("git", args, { encoding: "utf8" }).trim();
 }
 
-const args = process.argv.slice(2);
-const dryRun = args.includes("--dry-run");
-const target = args.find((a) => !a.startsWith("--")) ?? "origin/main";
+const { push, target } = promoteMode(process.argv.slice(2), process.env);
 
 git("fetch", "--quiet", "origin", "main", "production");
 const sha = git("rev-parse", `${target}^{commit}`);
@@ -65,8 +66,8 @@ if (!verdict.ok) {
 
 console.log(git("log", "--oneline", `${productionSha}..${sha}`));
 console.log(`\n${verdict.reason}`);
-if (dryRun) {
-  console.log("--dry-run: nothing pushed.");
+if (!push) {
+  console.log("Nothing pushed. To ship it: npm run promote -- --yes");
   process.exit(0);
 }
 // No --force: if production moved under us, git refuses the push, which is right.
