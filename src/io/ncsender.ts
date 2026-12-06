@@ -5,6 +5,8 @@
  * and exposes `/api/gcode-files` for uploading programs as multipart form data.
  */
 
+import { fitLineLength } from "../cam/lineLength";
+
 export interface NcsenderSendResult {
   ok: boolean;
   /** User-facing explanation on failure. */
@@ -104,7 +106,9 @@ export async function sendToNcsender(
     const form = new FormData();
     // Use the file name the user wants, with .nc extension for good measure
     const filename = name.endsWith(".nc") ? name : `${name}.nc`;
-    form.append("file", new Blob([gcode], { type: "application/octet-stream" }), filename);
+    // ncSender passes comments to the controller, which counts them toward its
+    // line buffer: a long header comment stopped a job with error:11.
+    form.append("file", new Blob([fitLineLength(gcode)], { type: "application/octet-stream" }), filename);
 
     const res = await timedFetch(fetchImpl, `${base}/api/gcode-files`, {
       method: "POST",

@@ -21,6 +21,8 @@
  * only transport used here.
  */
 
+import { fitLineLength } from "../cam/lineLength";
+
 /** The published editor. */
 export const GEDITOR_URL = "https://editor.rapidcam.app/";
 
@@ -114,7 +116,11 @@ export async function openInGeditor(
       if (ev.source !== (child as unknown as MessageEventSource)) return;
       if ((ev.data as { type?: unknown } | null | undefined)?.type !== "GEDITOR_READY") return;
       stopListening();
-      child?.postMessage({ type: "LOAD_GCODE", gcode, filename: name }, GEDITOR_ORIGIN);
+      // The operator may save it from GEditor and run it, so it leaves capped too.
+      child?.postMessage(
+        { type: "LOAD_GCODE", gcode: fitLineLength(gcode), filename: name },
+        GEDITOR_ORIGIN,
+      );
       resolve({ ok: true });
     }
 

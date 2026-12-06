@@ -8,6 +8,7 @@
 
 import { parseProgram, unsupportedMotions } from "../cam/gcodeMotion";
 import { formatThumbnailBlocks, insertThumbnailBlock } from "../cam/gcodeThumbnail";
+import { fitLineLength } from "../cam/lineLength";
 import type { RegistrationMode } from "../cam/registration";
 import { stitchGCode } from "../cam/stitch";
 import { programCutBounds } from "../cam/tileClip";
@@ -249,7 +250,10 @@ export function openStitchDialog(params: StitchDialogParams): void {
       return;
     }
     const block = await thumbnailBlock(doc);
-    const tiles = res.tiles.map((t) => ({ ...t, gcode: insertThumbnailBlock(t.gcode, block) }));
+    const tiles = res.tiles.map((t) => ({
+      ...t,
+      gcode: fitLineLength(insertThumbnailBlock(t.gcode, block)),
+    }));
     if (v.output === "zip") {
       const bytes = zipStore(tiles.map((t) => ({ name: `${t.name}.nc`, data: t.gcode })));
       downloadBlob(

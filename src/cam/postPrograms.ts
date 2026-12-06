@@ -18,6 +18,7 @@ import { TextEntity } from "../model/entities";
 import { generateFlipPrograms } from "./flip";
 import { type GCodeOptions, generateGCode, generateInlayPrograms } from "./gcode";
 import { generateRotaryProgram } from "./klein";
+import { fitLineLength } from "./lineLength";
 import { buildLintContext, type LintFinding, lintGCode } from "./lint";
 
 export interface PostedProgram {
@@ -118,5 +119,7 @@ export function postPrograms(
     });
   }
 
-  return { programs, warnings };
+  // Linted as generated (the lint reads the generators' one-line comments), then
+  // capped for the controller, the same as the app's download and send paths.
+  return { programs: programs.map((p) => ({ ...p, gcode: fitLineLength(p.gcode) })), warnings };
 }
