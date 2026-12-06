@@ -8,6 +8,7 @@ import { formatExportName, timeStamp } from "../../cam/exportName";
 import { buildSideB, opFace, partitionOps } from "../../cam/flip";
 import { type GCodeOptions, generateGCode } from "../../cam/gcode";
 import { formatThumbnailBlocks, insertThumbnailBlock } from "../../cam/gcodeThumbnail";
+import { fitLineLength } from "../../cam/lineLength";
 import {
   generateFlipProgramsInWorker,
   generateGCodeInWorker,
@@ -544,19 +545,7 @@ export class CamExportService {
     const nameA = formatExportName({ project, scope: "sideA", stamp });
     const nameB = formatExportName({ project, scope: "sideB", stamp });
     const zipName = formatExportName({ project, scope: "two-sided", stamp, ext: "zip" });
-    const bytes = zipStore([
-      { name: nameA, data: gcodeA },
-      { name: nameB, data: gcodeB },
-    ]);
-    const blob = new Blob([bytes as BlobPart], { type: "application/zip" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = zipName;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast(t("export.exportedFlip", { file: zipName }));
-    maybeShowSharePrompt();
+    this.downloadPair(nameA, gcodeA, nameB, gcodeB, zipName, t("export.exportedFlip", { file: zipName }));
   }
 
   /** Export a v-carve inlay: two boards (pocket + plug) as two files in a zip. */
@@ -598,8 +587,8 @@ export class CamExportService {
     toastMessage: string,
   ): void {
     const bytes = zipStore([
-      { name: aName, data: aData },
-      { name: bName, data: bData },
+      { name: aName, data: fitLineLength(aData) },
+      { name: bName, data: fitLineLength(bData) },
     ]);
     const blob = new Blob([bytes as BlobPart], { type: "application/zip" });
     const url = URL.createObjectURL(blob);
@@ -989,9 +978,10 @@ export class CamExportService {
     return formatExportName({ project: this.projectName(), scope, ext });
   }
 
+  /** Download a program. A text program leaves with every line capped (`fitLineLength`). */
   public download(code: string | Uint8Array, filename: string, mimeType?: string): string {
     const isBinary = code instanceof Uint8Array;
-    const blob = new Blob([code as BlobPart], {
+    const blob = new Blob([(isBinary ? code : fitLineLength(code)) as BlobPart], {
       type: mimeType ?? (isBinary ? "application/octet-stream" : "text/plain"),
     });
     const url = URL.createObjectURL(blob);

@@ -30,6 +30,8 @@
  *     localhost is the common, working case.
  */
 
+import { fitLineLength } from "../cam/lineLength";
+
 export interface GsenderSendResult {
   ok: boolean;
   /** Serial port the program was also loaded onto (undefined = no machine connected). */
@@ -223,7 +225,7 @@ export async function sendToGsender(
 
   try {
     const form = new FormData();
-    form.append("gcode", new Blob([gcode], { type: "text/plain" }), name);
+    form.append("gcode", new Blob([fitLineLength(gcode)], { type: "text/plain" }), name);
     if (port) form.append("port", port);
     const res = await timedFetch(fetchImpl, `${base}/api/file`, {
       method: "POST",
