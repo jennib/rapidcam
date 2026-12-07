@@ -355,6 +355,17 @@ export function clipGCodeToTile(gcode: string, rect: Bounds): ClipResult {
  * lead overhang — so tiling can plan from it directly, in the G-code's own
  * coordinate space.
  */
+/**
+ * Every cutting run of the program as an XY polyline (arcs linearised), in the
+ * program's own coordinates. Stitch keeps registration marks clear of these, so
+ * a dowel hole is never drilled into a groove or a pocket floor.
+ */
+export function programCutPaths(program: GProgram): Vec2[][] {
+  return extractRuns(program)
+    .items.filter((it) => it.kind === "run")
+    .map((it) => (it as { kind: "run"; run: CutRun }).run.pts.map((p) => ({ x: p.x, y: p.y })));
+}
+
 export function programCutBounds(program: GProgram): Bounds | null {
   const { items } = extractRuns(program);
   let minX = Infinity,

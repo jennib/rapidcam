@@ -2484,6 +2484,17 @@ export const en = {
     "tilesGrid": "{n} tiles — {cols} × {rows} grid.",
     "nothingToTile": "Nothing to tile.",
     "zWarn": " (some paths vary in Z — check seam entries)",
+    "markMargin": "Waste margin for marks (mm)",
+    "markMarginTip": "Stock past your outermost cut where registration marks may go. The tiles reach this far past the cuts, so your stock must too. 0 = marks only where a seam crosses waste between parts.",
+    "seamsNoMark": {
+      "one": "{count} of {total} seams has no spot for a mark outside the part, so its tiles have nothing to line up by there. Line the stock up against a fence for that seam.",
+      "other": "{count} of {total} seams have no spot for a mark outside the part, so their tiles have nothing to line up by there. Line the stock up against a fence for those seams."
+    },
+    "markMarginAll": "A waste margin of about {margin} mm gives every seam a mark, if your stock reaches that far past the cuts.",
+    "markMarginSome": {
+      "one": "A waste margin of about {margin} mm leaves {count} seam without one, if your stock reaches that far past the cuts.",
+      "other": "A waste margin of about {margin} mm leaves {count} seams without one, if your stock reaches that far past the cuts."
+    },
     "exported": {
       "one": "Exported {count} tile{warn}.",
       "other": "Exported {count} tiles{warn}."

@@ -39,10 +39,23 @@ export interface StitchOptions {
   /**
    * Keep-out rectangles (world mm) where registration features must not land —
    * e.g. the footprint of the part itself, so a dowel hole isn't drilled through
-   * material when a seam cuts across a solid part. Features inside any of these
-   * are dropped; a seam with no clear spot simply gets none (align by other means).
+   * material when a seam cuts across a solid part. A feature inside one slides
+   * along its seam to the nearest clear spot; a seam with no clear spot gets none
+   * (align by other means; the Stitch dialog says so).
    */
   keepOut?: Bounds[];
+  /**
+   * A finer keep-out than rectangles: true where a registration feature must not
+   * land (see `cam/stitchKeepOut`, which marks the part and every toolpath). Like
+   * `keepOut`, a blocked feature first slides along its seam to the nearest clear
+   * spot, and is dropped only when the seam has none.
+   */
+  featureBlocked?: (p: Vec2) => boolean;
+  /**
+   * How close (mm) to either end of its seam a feature may slide when its spot is
+   * blocked, so a crosshair arm or a hole still lies inside both tiles. Default 0.
+   */
+  featureEndClearance?: number;
 }
 
 /** One machine-bed-sized cut window. `rect` is the region of the design it covers. */
@@ -83,6 +96,9 @@ const keyOf = (p: Vec2) => `${Math.round(p.x / FEATURE_GRID)},${Math.round(p.y /
 /** Two registration features closer than this (mm) give no angular reference — use one instead. */
 const MIN_FEATURE_SEPARATION = 8;
 
+/** How finely (mm) a kept-out feature searches its seam for a clear spot. */
+const SLIDE_STEP = 0.5;
+
 /** Cut-plane edges partitioning [min, max] into steps of at most `step`. */
 function edges(min: number, max: number, step: number): number[] {
   const span = max - min;
@@ -108,6 +124,10 @@ export function planTiles(bounds: Bounds, opts: StitchOptions): StitchPlan {
   const featuresPerSeam = opts.featuresPerSeam ?? 2;
   const featureInsetMM = opts.featureInset ?? 12;
   const keepOut = opts.keepOut ?? [];
+  const featureBlocked = opts.featureBlocked;
+  const hasKeepOut = keepOut.length > 0 || featureBlocked !== undefined;
+  const blocked = (p: Vec2) => keepOut.some((r) => inRect(p, r)) || (featureBlocked?.(p) ?? false);
+  const endClear = Math.max(0, opts.featureEndClearance ?? 0);
 
   // Tile the *toolpath* extent, not the raw geometry, so an outermost outside
   // profile still fits its tile (its path bulges out by up to `toolpathMargin`).
@@ -162,8 +182,34 @@ export function planTiles(bounds: Bounds, opts: StitchOptions): StitchPlan {
       );
     }
 
-    // Drop any feature that would be drilled/scored into a keep-out region.
-    return ts.map(at).filter((p) => !keepOut.some((r) => inRect(p, r)));
+    if (!hasKeepOut) return ts.map(at);
+
+    // A feature whose spot is kept out slides along the seam to the nearest clear
+    // spot, still apart from the features already placed on this seam; with no
+    // such spot it is dropped (the dialog then says the seam has no mark).
+    const endT = len > 0 ? Math.min(endClear / len, 0.5) : 0.5;
+    const step = len > 0 ? Math.min(SLIDE_STEP / len, 0.5) : 1;
+    const placed: Vec2[] = [];
+    const usableAt = (t: number): Vec2 | null => {
+      if (t < endT - 1e-12 || t > 1 - endT + 1e-12) return null;
+      const p = at(t);
+      if (blocked(p)) return null;
+      if (placed.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < MIN_FEATURE_SEPARATION))
+        return null;
+      return p;
+    };
+    for (const t0 of ts) {
+      let hit: Vec2 | null = usableAt(t0);
+      for (
+        let k = 1;
+        !hit && (t0 - k * step >= endT - step || t0 + k * step <= 1 - endT + step);
+        k++
+      ) {
+        hit = usableAt(t0 - k * step) ?? usableAt(t0 + k * step);
+      }
+      if (hit) placed.push(hit);
+    }
+    return placed;
   };
 
   // Vertical seams between horizontally-adjacent tiles.

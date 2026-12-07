@@ -10,9 +10,10 @@ import { parseProgram, unsupportedMotions } from "../cam/gcodeMotion";
 import { formatThumbnailBlocks, insertThumbnailBlock } from "../cam/gcodeThumbnail";
 import { fitLineLength } from "../cam/lineLength";
 import type { RegistrationMode } from "../cam/registration";
-import { stitchGCode } from "../cam/stitch";
+import { type StitchGCodeOptions, stitchGCode } from "../cam/stitch";
+import { markKeepOut } from "../cam/stitchKeepOut";
 import { programCutBounds } from "../cam/tileClip";
-import { planTiles } from "../cam/tiling";
+import { planTiles, type StitchPlan } from "../cam/tiling";
 import { getEmbedGcodeThumbnails } from "../core/prefs";
 import { StorageKeys } from "../core/storageKeys";
 import type { Vec2 } from "../core/vec2";
@@ -34,16 +35,19 @@ interface Settings {
   tileH: number;
   registration: RegistrationMode;
   output: "zip" | "files";
+  /** Waste stock (mm) past the outermost cut that the tiles may reach, for marks. */
+  margin: number;
 }
 
 function loadSettings(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY) ?? "");
-    if (s && s.tileW > 0 && s.tileH > 0) return s;
+    if (s && s.tileW > 0 && s.tileH > 0)
+      return { ...s, margin: Math.max(0, Number(s.margin) || 0) };
   } catch {
     /* ignore */
   }
-  return { tileW: 200, tileH: 200, registration: "none", output: "zip" };
+  return { tileW: 200, tileH: 200, registration: "none", output: "zip", margin: 0 };
 }
 
 export interface StitchDialogParams {
@@ -66,10 +70,10 @@ function row(label: string, control: HTMLElement): HTMLElement {
   return r;
 }
 
-function numberInput(value: number): HTMLInputElement {
+function numberInput(value: number, min = 1): HTMLInputElement {
   const i = document.createElement("input");
   i.type = "number";
-  i.min = "1";
+  i.min = String(min);
   i.step = "1";
   i.value = String(value);
   i.style.cssText = "width:90px;padding:4px 6px;";
@@ -112,12 +116,15 @@ async function thumbnailBlock(doc: CADDocument): Promise<string> {
 export function openStitchDialog(params: StitchDialogParams): void {
   const { gcode, doc, baseName, onPreview } = params;
 
-  const cutBounds = programCutBounds(parseProgram(gcode));
+  const program = parseProgram(gcode);
+  const cutBounds = programCutBounds(program);
   if (!cutBounds) {
     toast(t("stitch.noToolpaths"));
     return;
   }
   const unsupported = unsupportedMotions(gcode);
+  // Where a registration mark must not go: the part and every cut (cam/stitchKeepOut).
+  const keep = markKeepOut(doc, program);
 
   // Work → canvas: emitted X = canvasX − origin, so canvasX = workX + origin.
   const { ox, oy } = resolveOrigin(doc);
@@ -164,16 +171,26 @@ export function openStitchDialog(params: StitchDialogParams): void {
     s.output,
   );
 
+  const marginIn = numberInput(s.margin, 0);
+  const marginRow = row(t("stitch.markMargin"), marginIn);
+  marginRow.title = t("stitch.markMarginTip");
+
   body.append(
     row(t("stitch.bedWidth"), wIn),
     row(t("stitch.bedHeight"), hIn),
     row(t("stitch.registration"), regSel),
+    marginRow,
     row(t("stitch.output"), outSel),
   );
 
   const summary = document.createElement("div");
   summary.style.cssText = "margin-top:10px;font-size:13px;color:var(--text);min-height:20px;";
   body.appendChild(summary);
+
+  // Seams left with no registration mark: said here, before export, not discovered at the machine.
+  const markWarn = document.createElement("div");
+  markWarn.style.cssText = "margin-top:8px;font-size:12px;color:var(--warn);line-height:1.4;";
+  body.appendChild(markWarn);
 
   if (unsupported.length) {
     const warn = document.createElement("div");
@@ -198,17 +215,39 @@ export function openStitchDialog(params: StitchDialogParams): void {
     tileH: Number(hIn.value),
     registration: regSel.value as RegistrationMode,
     output: outSel.value as "zip" | "files",
+    margin: Math.max(0, Number(marginIn.value) || 0),
+  });
+
+  /**
+   * The ONE set of options the preview plans with and the export cuts with, so
+   * the marks on the canvas are the marks in the files. The keep-out and the
+   * waste margin only apply when there are marks to place.
+   */
+  const optionsFor = (v: Settings): StitchGCodeOptions => ({
+    tileW: v.tileW,
+    tileH: v.tileH,
+    name: baseName,
+    registration: v.registration,
+    ...(v.registration === "none"
+      ? {}
+      : {
+          toolpathMargin: v.margin,
+          featureBlocked: keep.blocked,
+          featureEndClearance: keep.clearance,
+        }),
   });
 
   const update = () => {
     const v = read();
+    marginRow.style.display = v.registration === "none" ? "none" : "flex";
+    markWarn.textContent = "";
     if (!(v.tileW > 0) || !(v.tileH > 0)) {
       summary.textContent = t("stitch.enterBed");
       onPreview(null);
       exportBtn.disabled = true;
       return;
     }
-    const plan = planTiles(cutBounds, { tileW: v.tileW, tileH: v.tileH });
+    const plan = planTiles(cutBounds, optionsFor(v));
     onPreview({
       tiles: plan.tiles.map((t) => rectToCanvas(t.rect)),
       features: v.registration === "none" ? [] : plan.features.map(toCanvas),
@@ -217,10 +256,27 @@ export function openStitchDialog(params: StitchDialogParams): void {
       plan.tiles.length === 1
         ? t("stitch.fits")
         : t("stitch.tilesGrid", { n: plan.tiles.length, cols: plan.cols, rows: plan.rows });
+    const bareSeams = (p: StitchPlan) =>
+      p.seams.filter((seam) => seam.features.length === 0).length;
+    const bare = bareSeams(plan);
+    if (v.registration !== "none" && bare > 0) {
+      let text = tPlural("stitch.seamsNoMark", bare, { total: plan.seams.length });
+      // Suggest a waste margin only when it would actually help: a seam whose
+      // two ends are both inside the job, over the part, has no waste at any margin.
+      if (v.margin < keep.marginHint) {
+        const after = bareSeams(
+          planTiles(cutBounds, optionsFor({ ...v, margin: keep.marginHint })),
+        );
+        if (after === 0) text += ` ${t("stitch.markMarginAll", { margin: keep.marginHint })}`;
+        else if (after < bare)
+          text += ` ${tPlural("stitch.markMarginSome", after, { margin: keep.marginHint })}`;
+      }
+      markWarn.textContent = text;
+    }
     exportBtn.disabled = unsupported.length > 0;
   };
 
-  for (const el of [wIn, hIn, regSel, outSel]) el.addEventListener("input", update);
+  for (const el of [wIn, hIn, regSel, marginIn, outSel]) el.addEventListener("input", update);
 
   let settled = false;
   const finish = () => {
@@ -239,12 +295,7 @@ export function openStitchDialog(params: StitchDialogParams): void {
   exportBtn.addEventListener("click", async () => {
     const v = read();
     localStorage.setItem(STORE_KEY, JSON.stringify(v));
-    const res = stitchGCode(gcode, {
-      tileW: v.tileW,
-      tileH: v.tileH,
-      name: baseName,
-      registration: v.registration,
-    });
+    const res = stitchGCode(gcode, optionsFor(v));
     if (res.tiles.length === 0) {
       toast(res.warnings[0] ?? t("stitch.nothingToTile"));
       return;

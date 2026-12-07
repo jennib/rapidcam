@@ -2497,6 +2497,17 @@ export const de: TranslationDictionary = {
     "tilesGrid": "{n} Kacheln — {cols} × {rows} Raster.",
     "nothingToTile": "Nichts zu kacheln.",
     "zWarn": " (einige Wege variieren in Z — prüfen Sie die Nahtstellen)",
+    "markMargin": "Abfallrand für Marken (mm)",
+    "markMarginTip": "Material jenseits des äußersten Schnitts, in das Ausrichtmarken dürfen. Die Kacheln reichen so weit über die Schnitte hinaus, das Material also auch. 0 = Marken nur dort, wo eine Naht Abfall zwischen Teilen kreuzt.",
+    "seamsNoMark": {
+      "one": "{count} von {total} Nähten hat keinen Platz für eine Marke außerhalb des Teils, ihre Kacheln haben dort also nichts zum Ausrichten. Richten Sie das Material an dieser Naht an einem Anschlag aus.",
+      "other": "{count} von {total} Nähten haben keinen Platz für eine Marke außerhalb des Teils, ihre Kacheln haben dort also nichts zum Ausrichten. Richten Sie das Material an diesen Nähten an einem Anschlag aus."
+    },
+    "markMarginAll": "Ein Abfallrand von etwa {margin} mm gibt jeder Naht eine Marke, wenn Ihr Material so weit über die Schnitte reicht.",
+    "markMarginSome": {
+      "one": "Ein Abfallrand von etwa {margin} mm lässt {count} Naht ohne Marke, wenn Ihr Material so weit über die Schnitte reicht.",
+      "other": "Ein Abfallrand von etwa {margin} mm lässt {count} Nähte ohne Marke, wenn Ihr Material so weit über die Schnitte reicht."
+    },
     "exported": {
       "one": "{count} Kachel{warn} exportiert.",
       "other": "{count} Kacheln{warn} exportiert."
