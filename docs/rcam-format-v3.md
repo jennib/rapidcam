@@ -104,6 +104,7 @@ vocabularies is unchanged.
   "origin": { "x": "left", "y": "front", "z": "top" },
   "machineKind": "mill",                         // "mill" | "laser" | "mill-rotary" | "laser-rotary" | "tufting", default "mill"
   "endPosition": null,                          // optional park position; see below
+  "nestSheets": { "count": 3, "gap": 50 },      // optional; a job nested across several sheets, see below
   "metadata": { "job": "", "revision": "", "notes": "" }, // optional job info; see below
   "groups": [],
   "layers": [ /* optional; a Default layer is created if omitted OR empty */ ],
@@ -121,6 +122,21 @@ vocabularies is unchanged.
   "features": [ /* re-editable generator output, see below */ ]
 }
 ```
+
+### Nested sheets
+
+`nestSheets` (optional, flat stock only) says the job is laid out across several
+sheets of the same blank — what **Re-nest parts on sheets** writes when a nest
+does not fit one sheet. Sheet 1 is the stock (`stockRect`); sheet *k* (counting
+from 0) is the same rectangle moved `k × (stock width + gap)` along +X, so the
+sheets sit side by side on the canvas.
+
+- `count` — integer, at least 2. Omit the field for a one-sheet job.
+- `gap` — clear space between neighbouring sheets on the canvas, mm.
+
+Each sheet is exported as its own program, zeroed on that sheet's corner: the
+geometry that lies on sheet *k* is cut as if sheet *k* were the stock. Geometry
+on no sheet is not cut by the per-sheet export.
 
 ### Groups & rigid blocks
 

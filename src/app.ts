@@ -97,6 +97,7 @@ import {
 import { AlignBar } from "./ui/alignBar";
 import { busyOff, busyOn } from "./ui/busy";
 import { CamBar } from "./ui/camBar";
+import { openRenestDialog } from "./ui/nestDialog";
 import type { DialogBox } from "./ui/camBar/dialog/dialogDom";
 import { CompareBar, type DiffToggleKey } from "./ui/compareBar";
 import { CompareList } from "./ui/compareList";
@@ -614,6 +615,15 @@ export class App {
       },
       () => this.project.currentFileName,
       () => this.drawingWindowBox(),
+      () => {
+        const ctx = this.commandContext();
+        openRenestDialog({
+          doc: this.doc,
+          pushHistory: () => ctx.pushHistory(),
+          undo: () => ctx.undo(),
+          solve: () => ctx.solve(),
+        });
+      },
     );
     new VariablesBar(
       dom.variablesbar,

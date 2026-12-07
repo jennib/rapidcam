@@ -27,6 +27,9 @@ import { CircleEntity, PolylineEntity } from "../src/model/entities";
  */
 export function kitchenSinkDoc(): CADDocument {
   const doc = new CADDocument({ width: 200, height: 200 });
+  // A re-nested job: sheets beyond the first, so the field meets the schema.
+  doc.stockRect = { x: 0, y: 0, width: 200, height: 200 };
+  doc.nestSheets = { count: 2, gap: 50 };
   const circle = doc.add(new CircleEntity({ x: 50, y: 50 }, 10));
   const outer = doc.add(
     new PolylineEntity(

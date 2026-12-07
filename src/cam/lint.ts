@@ -1607,7 +1607,16 @@ function checkCutFreeBeforeFinish(doc: CADDocument): LintFinding[] {
         const stranded = opTargetEntityIds(later)
           .map((id) => byId.get(id))
           .filter((e): e is Entity => !!e && !own.has(e.id))
-          .filter((e) => enclosedBy([boundsPolygon(e.bounds())], set.paths[0]));
+          .filter((e) => {
+            // The corners as well as the area: a straight horizontal or vertical
+            // line has a box of zero area, and zero area is "inside" any loop by
+            // area alone — every such line of a later op read as stranded in
+            // every freed hole on the sheet.
+            const box = boundsPolygon(e.bounds());
+            return (
+              box.every((p) => pointInPolygon(p, set.paths[0])) && enclosedBy([box], set.paths[0])
+            );
+          });
         if (stranded.length === 0) continue;
 
         const tabbed = freeing.tabs?.enabled === true;

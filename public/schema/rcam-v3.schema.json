@@ -54,6 +54,16 @@
       ],
       "description": "Optional positioned flat stock blank within the work area (canvas). Omitted/null = the stock fills the work area (legacy). Ignored for a rotary cylinder."
     },
+    "nestSheets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "gap"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 2, "description": "How many sheets the job is nested across. Sheet 1 is the stock itself." },
+        "gap": { "type": "number", "minimum": 0, "description": "Clear space between consecutive sheets on the canvas, mm." }
+      },
+      "description": "A job nested across several sheets of the same blank (Re-nest). Sheet k (0-based) is the stock rectangle moved k * (stock width + gap) along +X; each sheet is exported as its own program, zeroed on its own corner. Omitted = one sheet. Flat stock only."
+    },
     "origin": { "$ref": "#/$defs/origin" },
     "machineKind": {
       "enum": ["mill", "laser", "mill-rotary", "laser-rotary", "tufting"],

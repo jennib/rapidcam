@@ -2408,6 +2408,68 @@ export const fr: TranslationDictionary = {
     "loading": "Chargement de la liste des polices…",
     "loadFailed": "Impossible de charger la liste des polices — vérifiez votre connexion. Une URL de police directe fonctionne toujours."
   },
+  "nest": {
+    "title": "Réimbriquer les pièces sur des panneaux",
+    "button": "Imbriquer les pièces sur des panneaux…",
+    "buttonTip": "Placer les pièces sur des panneaux que votre machine peut découper — pour un travail imbriqué sur un panneau plus grand",
+    "flatOnly": "L'imbrication concerne les travaux sur panneau plat.",
+    "found": {
+      "one": "{count} pièce trouvée : un contour fermé et tout ce qu'il contient.",
+      "other": "{count} pièces trouvées : chacune est un contour fermé et tout ce qu'il contient."
+    },
+    "noParts": "Aucune pièce trouvée. Une pièce est un contour fermé ; dessinez-en ou joignez-en un d'abord.",
+    "oldSheetIgnored": "Le contour de l'ancien panneau reste en place.",
+    "sheetPreset": "Panneau",
+    "presetCustom": "Personnalisé",
+    "presetBed": "Table de la machine",
+    "presetStock": "Brut actuel",
+    "sheetW": "Largeur du panneau ({unit})",
+    "sheetH": "Hauteur du panneau ({unit})",
+    "spacing": "Écart entre les pièces — largeur de coupe ({unit})",
+    "spacingFromOps": "Au moins ce que la coupe enlève le long de chaque bord : {gap} {unit}, d'après la fraise et la surépaisseur de vos parcours de contournage.",
+    "spacingAssumed": "Pas encore de parcours de contournage : une fraise de ¼\" est supposée. Mettez au moins le diamètre de votre fraise.",
+    "margin": "Marge de bord ({unit})",
+    "marginHint": "Bordure libre autour de chaque panneau, pour les brides et les chants d'usine irréguliers.",
+    "keepGrain": "Conserver le sens du fil",
+    "keepGrainHint": "Les pièces peuvent tourner de 180° mais jamais de 90°, le fil reste dans le sens du dessin.",
+    "useHoles": "Placer les petites pièces dans les découpes",
+    "useHolesHint": "Utilise la chute à l'intérieur des grandes ouvertures. Découpez les pièces intérieures avant l'ouverture qui les entoure.",
+    "go": "Imbriquer",
+    "working": "Imbrication des pièces…",
+    "badInput": "Saisissez une taille de panneau, un écart et une marge.",
+    "noneFit": "Aucune pièce ne tient sur ce panneau. Vérifiez la taille et la marge.",
+    "verifyFailed": "L'imbrication a échoué au contrôle d'écart, rien n'a donc été déplacé. Merci de signaler ce fichier.",
+    "bent": "Les contraintes d'une pièce l'auraient déformée après le déplacement, l'imbrication a donc été annulée. Retirez les contraintes qui la lient au dessin et réessayez.",
+    "done": {
+      "one": "{count} pièce imbriquée sur {sheets} de {w} × {h} {unit}.",
+      "other": "{count} pièces imbriquées sur {sheets} de {w} × {h} {unit}."
+    },
+    "sheets": {
+      "one": "{count} panneau",
+      "other": "{count} panneaux"
+    },
+    "leftOver": {
+      "one": "{count} pièce est plus grande que le panneau et a été laissée en place.",
+      "other": "{count} pièces sont plus grandes que le panneau et ont été laissées en place."
+    },
+    "removedLinks": {
+      "one": "{count} contrainte ou cote reliant des pièces entre elles a été supprimée.",
+      "other": "{count} contraintes et cotes reliant des pièces entre elles ont été supprimées."
+    },
+    "looseStay": {
+      "one": "{count} élément hors de toute pièce reste en place.",
+      "other": "{count} éléments hors de toute pièce restent en place."
+    },
+    "sheetLabel": "Panneau {n} sur {of}",
+    "exportNoPairs": "Les travaux double face et d'incrustation ne peuvent pas encore être répartis sur des panneaux.",
+    "exportNoBinary": "Ce format laser ne peut pas être réparti sur des panneaux. Choisissez un post-processeur G-code pour exporter un fichier par panneau.",
+    "generatingSheet": "Génération du panneau {n} sur {of}…",
+    "exportedSheets": {
+      "one": "{count} programme de panneau exporté dans {file}.",
+      "other": "{count} programmes exportés dans {file}, un par panneau."
+    },
+    "sendOneSheet": "Ce travail est imbriqué sur plusieurs panneaux. Générer le G-code écrit un programme par panneau ; envoyez-les un par un."
+  },
   "stitch": {
     "noToolpaths": "Aucune trajectoire à découper en tuiles — générez d'abord des usinages.",
     "title": "Découper en tuiles pour une petite machine (Stitch)",

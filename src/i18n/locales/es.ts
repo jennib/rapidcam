@@ -2416,6 +2416,68 @@ export const es: TranslationDictionary = {
     "loading": "Cargando catálogo de fuentes…",
     "loadFailed": "No se pudo cargar la lista de fuentes — comprueba tu conexión. Una URL directa a la fuente seguirá funcionando."
   },
+  "nest": {
+    "title": "Volver a anidar piezas en tableros",
+    "button": "Anidar piezas en tableros…",
+    "buttonTip": "Coloca las piezas en tableros que tu máquina pueda cortar — para un trabajo anidado en un tablero más grande",
+    "flatOnly": "El anidado es para trabajos en tablero plano.",
+    "found": {
+      "one": "Se encontró {count} pieza: un contorno cerrado y todo lo que hay dentro.",
+      "other": "Se encontraron {count} piezas: cada una es un contorno cerrado y todo lo que hay dentro."
+    },
+    "noParts": "No se encontraron piezas. Una pieza es un contorno cerrado; dibuja o une uno primero.",
+    "oldSheetIgnored": "El contorno del tablero antiguo se queda donde está.",
+    "sheetPreset": "Tablero",
+    "presetCustom": "Personalizado",
+    "presetBed": "Mesa de la máquina",
+    "presetStock": "Material actual",
+    "sheetW": "Ancho del tablero ({unit})",
+    "sheetH": "Alto del tablero ({unit})",
+    "spacing": "Separación entre piezas — ancho de corte ({unit})",
+    "spacingFromOps": "Al menos lo que el corte se lleva junto a cada borde: {gap} {unit}, según la fresa y la demasía de tus trayectorias de perfil.",
+    "spacingAssumed": "Aún no hay trayectoria de perfil, así que se supone una fresa de ¼\". Ponla al menos igual al diámetro de tu fresa.",
+    "margin": "Margen del borde ({unit})",
+    "marginHint": "Borde libre alrededor de cada tablero, para las mordazas y los cantos de fábrica irregulares.",
+    "keepGrain": "Mantener la dirección de la veta",
+    "keepGrainHint": "Las piezas pueden girar 180° pero nunca 90°, así la veta va como se dibujó.",
+    "useHoles": "Meter piezas pequeñas en los huecos",
+    "useHolesHint": "Aprovecha el material dentro de las aberturas grandes. Corta las piezas interiores antes que la abertura que las rodea.",
+    "go": "Anidar piezas",
+    "working": "Anidando piezas…",
+    "badInput": "Indica un tamaño de tablero, una separación y un margen.",
+    "noneFit": "Ninguna pieza cabe en ese tablero. Revisa el tamaño y el margen.",
+    "verifyFailed": "El anidado no pasó la comprobación de separación, así que no se movió nada. Por favor, informa de este archivo.",
+    "bent": "Las restricciones de una pieza la habrían deformado tras moverla, así que se deshizo el anidado. Quita las restricciones que la atan al dibujo y vuelve a intentarlo.",
+    "done": {
+      "one": "Se anidó {count} pieza en {sheets} de {w} × {h} {unit}.",
+      "other": "Se anidaron {count} piezas en {sheets} de {w} × {h} {unit}."
+    },
+    "sheets": {
+      "one": "{count} tablero",
+      "other": "{count} tableros"
+    },
+    "leftOver": {
+      "one": "{count} pieza es más grande que el tablero y se dejó donde estaba.",
+      "other": "{count} piezas son más grandes que el tablero y se dejaron donde estaban."
+    },
+    "removedLinks": {
+      "one": "Se quitó {count} restricción o cota que unía piezas entre sí.",
+      "other": "Se quitaron {count} restricciones y cotas que unían piezas entre sí."
+    },
+    "looseStay": {
+      "one": "{count} elemento fuera de toda pieza se queda donde está.",
+      "other": "{count} elementos fuera de toda pieza se quedan donde están."
+    },
+    "sheetLabel": "Tablero {n} de {of}",
+    "exportNoPairs": "Los trabajos a dos caras y de incrustación aún no se pueden dividir en tableros.",
+    "exportNoBinary": "Este formato láser no se puede dividir en tableros. Elige un postprocesador de G-code para exportar un archivo por tablero.",
+    "generatingSheet": "Generando el tablero {n} de {of}…",
+    "exportedSheets": {
+      "one": "Se exportó {count} programa de tablero en {file}.",
+      "other": "Se exportaron {count} programas en {file}, uno por tablero."
+    },
+    "sendOneSheet": "Este trabajo está anidado en varios tableros. Generar G-code escribe un programa por tablero; envíalos de uno en uno."
+  },
   "stitch": {
     "noToolpaths": "No hay trayectorias para dividir — genera algunos cortes primero.",
     "title": "Mosaicos para máquina pequeña (Stitch)",

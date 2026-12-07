@@ -52,6 +52,9 @@ function fakeLocalStorage(seed: Record<string, string> = {}): Storage {
 const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // Interface size (core/uiScale.ts). New surface, new key, no predecessor.
   "uiScale",
+  // Re-nest parts on sheets: last sheet size and options. New surface, new
+  // key, no predecessor.
+  "nestSettings",
   // Machine Settings > Experimental: check cuts against the drawing. New
   // surface, new key, no predecessor; an absent key means off.
   "drawingCheck",
