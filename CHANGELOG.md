@@ -11,15 +11,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.9.0] — 2026-12-07
+
 ### Added
 
 - **Cut beside a line, not just on it.** Profile (outside) and (inside) now work on open lines, arcs and curves too, instead of skipping them. On an open line, outside runs the tool along the line's left side and inside along its right side, looking the way the line was drawn, offset by the tool's radius so one edge of the cut lands exactly on your line. Profile (on the line) still centres the tool on it. In the toolpath list they read **Profile (outside / left)** and **Profile (inside / right)**. Leave the cut direction unset and each pass goes back and forth; set it to climb or conventional and every pass runs the same way.
 - **Send only the toolpaths you have checked to the machine.** Tick toolpaths in the list and a **Send N selected to machine** button appears beside **Export N selected to one file**. It sends just those toolpaths, in list order, through the same gSender, ncSender, GEditor or USB choice as **Send to machine**. Use it to re-run one pass, or to cut only the toolpaths for the bit that is in the spindle now, without exporting a file first. Two-sided, inlay and rotary jobs are sent the way the whole job would be, but with only the toolpaths you checked.
+- **Nest parts onto smaller sheets.** **Toolpaths ▸ Nest parts on sheets…** packs a job's parts onto a sheet size you choose, so a job laid out for a 4 × 8 ft sheet can be cut on a machine that cannot take one. Parts are packed by their true outline, as many sheets as it takes, at least a kerf apart: the gap defaults to the widest profile cut and every layout is checked before anything moves. Generate G-code writes one program per sheet into a zip, each zeroed on its own sheet's corner and checked against its own blank. Parts too big for the sheet stay where they were. Two-sided and inlay jobs can't be split per sheet, and Send to machine refuses a multi-sheet job: export it instead.
+- **Pocket a slot exactly as wide as the bit.** A ¼ in dado pocketed with a ¼ in bit used to be skipped as too small. A pocket within 0.01 mm of the bit's width is now cut in one pass down its centre line at each depth, whatever clearing strategy is chosen, and the 3-D preview shows it. A bit any wider is still refused, because it would cut the slot oversize.
 
 ### Fixed
 
 - **Firefox showed no cuts in the 3-D preview of a big sheet.** On a full 4 × 8 ft sheet the 3-D view built a surface of about 71 million triangle corners, and Firefox refuses to draw more than 30 million at once, so it drew the bare board and none of the toolpaths. Chrome and Edge were not affected. The surface is now built from at most four million points on any sheet; the colours and the cuts still come from the full-detail preview, so even a narrow groove shows.
 - **A narrow cut could vanish in the 3-D preview of a big sheet.** Zoomed out on a full sheet, one screen pixel covers several cells of the preview, and the surface was coloured from just one of them, so a groove the width of a ¼ in cutter on an 8 ft board came and went along its length and was easy to miss among the wood grain. A pixel now shows a cut if any of the material it covers was cut, so the groove reads as a continuous line at any zoom.
+- **Stitch could drill its registration marks into the part.** **Export as tiles** put its dowel holes and crosshairs wherever a seam crossed, which could be the face of a panel, a pocket floor or the groove of an outline. Marks now go only in waste: outside every outline in the drawing, clear of every toolpath, and on the stock. A mark whose spot is blocked moves along its seam to the nearest clear spot. A new **Waste margin for marks** field lets the tiles reach into spare stock beyond the cuts. A seam with no room for a mark is listed in the dialog before you export, and a margin is suggested only when it would really give that seam a mark. What the canvas previews is exactly what the tile files cut.
+- **The Stitch dialog hid the tiles it was previewing.** It opened in the middle of the screen over a dark backdrop. It now sits at the side without dimming the canvas, and you can drag it by its title.
+- **ncSender jobs stopped with `error:11` on a long note.** grblHAL controllers count comment lines toward their 80-character line limit, and a program's `; Notes:` header could run to hundreds of characters. Every program that leaves the app (exported, sent, or tiled) now has its lines split to 80 characters or fewer. Only comments are split; motion is unchanged.
+
+### Security
+
+- **Dependency updates.** The desktop app moves to Electron 45.5.0; the macOS minimum stays macOS 13, and the macOS 12 build stays on Electron 43.8.7. A critical command-injection advisory in `cross-spawn` (Windows) is fixed.
 
 ## [2.8.0] — 2026-11-29
 
