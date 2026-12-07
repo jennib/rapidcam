@@ -25,6 +25,7 @@ import { resolveOrigin } from "../model/document";
 import type { Bounds } from "../model/entities";
 import { toast } from "../ui/toast";
 import type { StitchPreview } from "../view/overlay";
+import { makeDialogDraggable } from "./dialogDrag";
 import { registerModal } from "./modal";
 
 const STORE_KEY = StorageKeys.stitchSettings;
@@ -126,8 +127,12 @@ export function openStitchDialog(params: StitchDialogParams): void {
 
   const s = loadSettings();
 
+  // A peek backdrop, not a dimmed one: the tile grid is drawn on the canvas
+  // behind this dialog, and a centred modal over a dark scrim hid exactly the
+  // thing it was previewing. Peek leaves the canvas visible and pannable, docks
+  // the dialog to the right, and the header drags it out of the way.
   const backdrop = document.createElement("div");
-  backdrop.className = "tp-backdrop";
+  backdrop.className = "tp-backdrop tp-backdrop--peek";
   const dialog = document.createElement("div");
   dialog.className = "tp-dialog";
   dialog.style.width = "380px";
@@ -140,6 +145,7 @@ export function openStitchDialog(params: StitchDialogParams): void {
   h.textContent = t("stitch.title");
   hdr.appendChild(h);
   dialog.appendChild(hdr);
+  makeDialogDraggable(dialog, hdr);
 
   const body = document.createElement("div");
   body.className = "tp-dialog-body";
