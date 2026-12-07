@@ -2428,6 +2428,15 @@ export const zh: TranslationDictionary = {
     "tilesGrid": "{n} 块 — {cols} × {rows} 网格。",
     "nothingToTile": "没有可分块的内容。",
     "zWarn": "（部分路径 Z 值变化 — 请检查接缝处的进刀）",
+    "markMargin": "定位标记的废料边距 (mm)",
+    "markMarginTip": "最外侧切削之外、可以放置定位标记的余料宽度。分块会延伸到这里，所以毛坯也必须够到这里。0 = 只在接缝穿过零件之间废料的地方放标记。",
+    "seamsNoMark": {
+      "other": "{total} 条接缝中有 {count} 条在零件外没有可放标记的位置，这些分块在那里没有对齐依据。请在这些接缝处靠挡板对齐毛坯。"
+    },
+    "markMarginAll": "如果毛坯超出切削范围约 {margin} mm，加上这么宽的废料边距后每条接缝都会有标记。",
+    "markMarginSome": {
+      "other": "如果毛坯超出切削范围约 {margin} mm，加上这么宽的废料边距后仍有 {count} 条接缝没有标记。"
+    },
     "exported": {
       "other": "已导出 {count} 块{warn}。"
     }

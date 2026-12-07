@@ -13,6 +13,9 @@ import type { GMoveEvent, GEvent } from "./gcodeMotion";
 
 export type RegistrationMode = "none" | "holes" | "crosshairs" | "both";
 
+/** Default half-length (mm) of a scored crosshair arm. The keep-out reads it too. */
+export const DEFAULT_CROSSHAIR_SIZE = 5;
+
 export interface RegistrationOptions {
   mode: RegistrationMode;
   /** Safe retract height (program coords). */
@@ -79,7 +82,7 @@ export function registrationEvents(features: Vec2[], opts: RegistrationOptions):
 
   const holeDepth = opts.holeDepth ?? 3;
   const crossDepth = opts.crosshairDepth ?? 0.5;
-  const size = opts.crosshairSize ?? 5;
+  const size = opts.crosshairSize ?? DEFAULT_CROSSHAIR_SIZE;
   const plunge = opts.plungeRate ?? 150;
   const feed = opts.feedRate ?? 400;
 

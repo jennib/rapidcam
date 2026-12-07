@@ -2498,6 +2498,17 @@ export const es: TranslationDictionary = {
     "tilesGrid": "{n} mosaicos — rejilla de {cols} × {rows}.",
     "nothingToTile": "Nada que dividir.",
     "zWarn": " (algunas trayectorias varían en Z — comprueba las uniones)",
+    "markMargin": "Margen de desecho para marcas (mm)",
+    "markMarginTip": "Material más allá del corte exterior donde pueden ir las marcas de referencia. Los mosaicos llegan hasta aquí, así que el material también debe llegar. 0 = marcas solo donde una unión cruza desecho entre piezas.",
+    "seamsNoMark": {
+      "one": "{count} de {total} uniones no tiene sitio para una marca fuera de la pieza, así que sus mosaicos no tienen ahí referencia para alinearse. Alinea el material contra un tope en esa unión.",
+      "other": "{count} de {total} uniones no tienen sitio para una marca fuera de la pieza, así que sus mosaicos no tienen ahí referencia para alinearse. Alinea el material contra un tope en esas uniones."
+    },
+    "markMarginAll": "Un margen de desecho de unos {margin} mm da una marca a cada unión, si el material llega tan lejos más allá de los cortes.",
+    "markMarginSome": {
+      "one": "Un margen de desecho de unos {margin} mm deja {count} unión sin marca, si el material llega tan lejos más allá de los cortes.",
+      "other": "Un margen de desecho de unos {margin} mm deja {count} uniones sin marca, si el material llega tan lejos más allá de los cortes."
+    },
     "exported": {
       "one": "Exportado {count} mosaico{warn}.",
       "other": "Exportados {count} mosaicos{warn}."

@@ -2490,6 +2490,17 @@ export const fr: TranslationDictionary = {
     "tilesGrid": "{n} tuiles — grille {cols} × {rows}.",
     "nothingToTile": "Rien à découper en tuiles.",
     "zWarn": " (certains tracés varient en Z — vérifiez les entrées aux jonctions)",
+    "markMargin": "Marge de chute pour les repères (mm)",
+    "markMarginTip": "Matière au-delà de la découpe extérieure où les repères peuvent aller. Les tuiles s'étendent jusque-là, la matière doit donc aussi. 0 = repères seulement là où une jonction traverse la chute entre les pièces.",
+    "seamsNoMark": {
+      "one": "{count} jonction sur {total} n'a aucune place pour un repère hors de la pièce : ses tuiles n'ont rien pour s'aligner à cet endroit. Alignez la matière contre une butée pour cette jonction.",
+      "other": "{count} jonctions sur {total} n'ont aucune place pour un repère hors de la pièce : leurs tuiles n'ont rien pour s'aligner à ces endroits. Alignez la matière contre une butée pour ces jonctions."
+    },
+    "markMarginAll": "Une marge de chute d'environ {margin} mm donne un repère à chaque jonction, si votre matière dépasse d'autant les découpes.",
+    "markMarginSome": {
+      "one": "Une marge de chute d'environ {margin} mm laisse {count} jonction sans repère, si votre matière dépasse d'autant les découpes.",
+      "other": "Une marge de chute d'environ {margin} mm laisse {count} jonctions sans repère, si votre matière dépasse d'autant les découpes."
+    },
     "exported": {
       "one": "{count} tuile exportée{warn}.",
       "other": "{count} tuiles exportées{warn}."

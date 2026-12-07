@@ -2430,6 +2430,15 @@ export const ja: TranslationDictionary = {
     "tilesGrid": "{n} 個のタイル — {cols} × {rows} の格子。",
     "nothingToTile": "タイル分割するものがありません。",
     "zWarn": "（一部の経路は Z が変わります — 継ぎ目の進入を確認してください）",
+    "markMargin": "マーク用の捨て代 (mm)",
+    "markMarginTip": "一番外側の切削より外で、位置合わせマークを入れてよい材料の幅です。タイルはそこまで広がるので、材料もそこまで必要です。0 = 部品の間の捨て部分を継ぎ目が通る所にだけマークを入れます。",
+    "seamsNoMark": {
+      "other": "継ぎ目 {total} 本のうち {count} 本は部品の外にマークを置ける場所がなく、そこではタイルを合わせる目印がありません。その継ぎ目はフェンスに当てて材料を合わせてください。"
+    },
+    "markMarginAll": "材料が切削からそれだけはみ出していれば、約 {margin} mm の捨て代ですべての継ぎ目にマークが入ります。",
+    "markMarginSome": {
+      "other": "材料が切削からそれだけはみ出していれば、約 {margin} mm の捨て代でマークのない継ぎ目は {count} 本になります。"
+    },
     "exported": {
       "other": "タイル {count} 個を書き出しました{warn}。"
     }
