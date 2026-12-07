@@ -28,6 +28,8 @@ export interface RcamFile {
   counter?: number;
   /** Optional positioned flat stock within the work area (canvas). Omitted = fills the work area. */
   stockRect?: { x: number; y: number; width: number; height: number } | null;
+  /** Sheets of a re-nested job beyond the first. Omitted = one sheet. */
+  nestSheets?: { count: number; gap: number };
   origin?: { x: string; y: string; z: string };
   /** Machine kind ("mill" | "laser"). Omitted/absent in old files = "mill". */
   machineKind?: string;
@@ -308,6 +310,7 @@ export function serializeDoc(doc: CADDocument, name: string, opts?: SerializeDoc
     // first save differ from the committed file by a line nobody had edited.
     ...(doc.counter !== 1 ? { counter: doc.counter } : {}),
     ...(doc.stockRect ? { stockRect: { ...doc.stockRect } } : {}),
+    ...(doc.nestSheets ? { nestSheets: { ...doc.nestSheets } } : {}),
     origin: { x: doc.origin.x, y: doc.origin.y, z: doc.origin.z },
     ...(doc.machineKind !== "mill" ? { machineKind: doc.machineKind } : {}),
     ...(doc.endPosition ? { endPosition: { ...doc.endPosition } } : {}),
@@ -425,6 +428,7 @@ export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
     stockThickness: file.stockThickness,
     counter: file.counter,
     stockRect: file.stockRect ?? null,
+    nestSheets: file.nestSheets ?? null,
     origin: file.origin as DocSnapshot["origin"],
     machineKind: file.machineKind as DocSnapshot["machineKind"],
     endPosition: file.endPosition ?? null,

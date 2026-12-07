@@ -2346,6 +2346,68 @@ export const zh: TranslationDictionary = {
     "loading": "正在加载字体列表…",
     "loadFailed": "无法加载字体列表 — 请检查网络连接。直接输入字体网址仍然可用。"
   },
+  "nest": {
+    "title": "将零件重新排版到板材",
+    "button": "将零件排版到板材…",
+    "buttonTip": "把零件排到机器能加工的板材上——适用于按更大板材排版的作业",
+    "flatOnly": "排版仅适用于平板作业。",
+    "found": {
+      "one": "找到 {count} 个零件——每个是一条闭合轮廓及其内部的全部内容。",
+      "other": "找到 {count} 个零件——每个是一条闭合轮廓及其内部的全部内容。"
+    },
+    "noParts": "未找到零件。零件是一条闭合轮廓；请先绘制或连接一条。",
+    "oldSheetIgnored": "旧板材的轮廓保持原位。",
+    "sheetPreset": "板材",
+    "presetCustom": "自定义",
+    "presetBed": "机床工作台",
+    "presetStock": "当前毛坯",
+    "sheetW": "板材宽度（{unit}）",
+    "sheetH": "板材高度（{unit}）",
+    "spacing": "零件间距——切缝（{unit}）",
+    "spacingFromOps": "至少等于切削在每条边旁带走的宽度：{gap} {unit}，取自轮廓刀路的刀具与余量。",
+    "spacingAssumed": "尚无轮廓刀路，因此假定使用 ¼\" 刀具。请至少设为你的刀具直径。",
+    "margin": "边缘留白（{unit}）",
+    "marginHint": "每块板材四周的空白，用于压板和不平整的出厂边。",
+    "keepGrain": "保持纹理方向",
+    "keepGrainHint": "零件可以旋转 180°，但绝不旋转 90°，使纹理保持绘制时的方向。",
+    "useHoles": "把小零件放进开口里",
+    "useHolesHint": "利用大开口内部的废料。请先切内部零件，再切围住它们的开口。",
+    "go": "排版",
+    "working": "正在排版零件…",
+    "badInput": "请输入板材尺寸、间距和留白。",
+    "noneFit": "没有零件能放进该板材。请检查尺寸和留白。",
+    "verifyFailed": "排版未通过间距检查，因此没有移动任何内容。请报告此文件。",
+    "bent": "移动后某个零件的约束会使其变形，因此已撤销排版。请移除将它与图纸绑定的约束后重试。",
+    "done": {
+      "one": "已将 {count} 个零件排到 {sheets}（{w} × {h} {unit}）上。",
+      "other": "已将 {count} 个零件排到 {sheets}（{w} × {h} {unit}）上。"
+    },
+    "sheets": {
+      "one": "{count} 块板材",
+      "other": "{count} 块板材"
+    },
+    "leftOver": {
+      "one": "{count} 个零件比板材大，保留在原处。",
+      "other": "{count} 个零件比板材大，保留在原处。"
+    },
+    "removedLinks": {
+      "one": "已移除 {count} 个连接零件的约束或尺寸。",
+      "other": "已移除 {count} 个连接零件的约束和尺寸。"
+    },
+    "looseStay": {
+      "one": "{count} 个不属于任何零件的对象保持原位。",
+      "other": "{count} 个不属于任何零件的对象保持原位。"
+    },
+    "sheetLabel": "第 {n} 块板材，共 {of} 块",
+    "exportNoPairs": "双面作业和镶嵌作业暂不能拆分到多块板材。",
+    "exportNoBinary": "此激光格式不能拆分到多块板材。请选择 G 代码后处理器，以便每块板材导出一个文件。",
+    "generatingSheet": "正在生成第 {n} 块板材，共 {of} 块…",
+    "exportedSheets": {
+      "one": "已将 {count} 个板材程序导出到 {file}。",
+      "other": "已将 {count} 个程序导出到 {file}，每块板材一个。"
+    },
+    "sendOneSheet": "此作业排版在多块板材上。生成 G 代码会为每块板材写一个程序；请逐个发送。"
+  },
   "stitch": {
     "noToolpaths": "没有可分块的刀路 — 请先生成切削。",
     "title": "为小型机器分块（拼接）",

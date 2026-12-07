@@ -45,6 +45,7 @@ export class CamBar {
   private suggestBtn: HTMLButtonElement | null = null;
   private imageTuftBtn: HTMLButtonElement | null = null;
   private stitchBtn: HTMLButtonElement | null = null;
+  private nestBtn: HTMLButtonElement | null = null;
   private flipBtn: HTMLButtonElement | null = null;
   private flipRow: HTMLElement | null = null;
   private flipValueEl: HTMLElement | null = null;
@@ -71,6 +72,8 @@ export class CamBar {
     private onFlipPreview?: (p: FlipPreview | null) => void,
     private getProjectName?: () => string,
     private drawingBox?: () => DialogBox | null,
+    /** Open Re-nest parts on sheets; it needs the solver and undo, which live with the app. */
+    private onRenest?: () => void,
   ) {
     this.exportService = new CamExportService({
       doc: this.doc,
@@ -257,6 +260,21 @@ export class CamBar {
     // They used to be two identical-looking buttons side by side underneath
     // Generate and Send, which is what made them confusing: nothing said that
     // one was a mode you turn on and the other was a thing that happens once.
+    // Re-nest changes the DOCUMENT (it moves parts and sets the sheets), so it
+    // is setup, not export; it sits here only because the parts it packs are
+    // what the exports above cut, and a nested job's Generate writes one
+    // program per sheet.
+    if (this.onRenest) {
+      const nestBtn = document.createElement("button");
+      nestBtn.className = "cam-add-btn";
+      nestBtn.style.cssText = "width:100%;margin-top:6px;";
+      nestBtn.textContent = t("nest.button");
+      nestBtn.title = t("nest.buttonTip");
+      nestBtn.addEventListener("click", () => this.onRenest?.());
+      this.content.appendChild(nestBtn);
+      this.nestBtn = nestBtn;
+    }
+
     if (this.onStitchPreview) {
       const stitchBtn = document.createElement("button");
       stitchBtn.className = "cam-add-btn";
@@ -358,6 +376,7 @@ export class CamBar {
     // offered.
     const millOnly = this.doc.machineKind === "mill";
     if (this.stitchBtn) this.stitchBtn.style.display = millOnly ? "" : "none";
+    if (this.nestBtn) this.nestBtn.style.display = this.doc.isRotary || this.doc.isTufting ? "none" : "";
     if (this.flipRow) this.flipRow.style.display = millOnly ? "" : "none";
   }
 
@@ -411,6 +430,10 @@ export class CamBar {
     if (this.sendBtn) {
       this.sendBtn.textContent = t("cam.sendGcode");
       this.sendBtn.dataset.tipOwn = t("cam.sendGcodeTip");
+    }
+    if (this.nestBtn) {
+      this.nestBtn.textContent = t("nest.button");
+      this.nestBtn.title = t("nest.buttonTip");
     }
     if (this.stitchBtn) {
       this.stitchBtn.textContent = t("cam.exportTiles");

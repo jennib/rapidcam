@@ -201,6 +201,20 @@ export interface StockRect {
 }
 
 /**
+ * A job nested across several sheets of the stock's size (Re-nest). Sheet 1 is
+ * the stock itself; sheet `k` (0-based) sits `k · (width + gap)` to its right,
+ * so every sheet is the same blank and each one is cut as its own program,
+ * zeroed on its own corner. Absent/null = one sheet, which is every job that
+ * was never re-nested. See `cam/nest/nestDoc.ts`.
+ */
+export interface NestSheets {
+  /** How many sheets, 2 or more. */
+  count: number;
+  /** Clear space between consecutive sheets on the canvas, mm. */
+  gap: number;
+}
+
+/**
  * Resolve the named origin into concrete offsets used by G-code generation.
  * ox / oy: subtract from canvas coords to get G-code coords. When the stock is a
  * positioned {@link StockRect}, the datums are relative to the stock (its corner /
@@ -1514,6 +1528,7 @@ export interface DocSnapshot {
   /** Incrementing serial counter. Default 1 when absent (older files). */
   counter?: number;
   stockRect?: StockRect | null;
+  nestSheets?: NestSheets | null;
   origin?: OriginDef;
   machineKind?: MachineKind;
   endPosition?: EndPosition | null;
@@ -1762,6 +1777,8 @@ export class CADDocument {
    * relative to the stock. Ignored for a rotary cylinder. See {@link StockRect}.
    */
   stockRect: StockRect | null = null;
+  /** Extra sheets of the same blank, laid out beside the stock. See {@link NestSheets}. */
+  nestSheets: NestSheets | null = null;
   /**
    * The material as a first-class {@link Stock} — a derived view. Size comes from
    * `stockRect` when set, else the whole `canvas`; thickness from `stockThickness`;
@@ -2819,6 +2836,7 @@ export class CADDocument {
       stockThickness: this.stockThickness,
       counter: this.counter,
       stockRect: this.stockRect ? { ...this.stockRect } : null,
+      nestSheets: this.nestSheets ? { ...this.nestSheets } : null,
       origin: { ...this.origin },
       machineKind: this.machineKind,
       endPosition: this.endPosition ? { ...this.endPosition } : null,
@@ -2948,6 +2966,7 @@ export class CADDocument {
     if (s.stockThickness !== undefined) this.stockThickness = s.stockThickness;
     if (s.counter !== undefined) this.counter = s.counter;
     this.stockRect = s.stockRect ? { ...s.stockRect } : null;
+    this.nestSheets = s.nestSheets ? { ...s.nestSheets } : null;
     if (s.origin) this.origin = { ...s.origin };
     this.machineKind = s.machineKind ?? "mill";
     this.endPosition = s.endPosition ? { x: s.endPosition.x, y: s.endPosition.y } : null;

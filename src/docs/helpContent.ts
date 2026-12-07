@@ -549,6 +549,18 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Cut the pocket first, then mount board B and re-zero Z on its top face before running the plug. The two programs share nothing but the fit.",
         ],
       },
+      {
+        heading: "Re-nesting a job onto smaller sheets",
+        body: 'A file laid out for a 4 × 8 sheet is no use on a machine that can\'t take one. "Nest parts on sheets…" in the toolpath panel packs the same parts onto the sheet size you choose, using as many sheets as it takes. A part is a closed outline and everything inside it — its holes, pockets, engraving and drill points all move with it, and the toolpaths that cut them follow without being redone. One Undo puts everything back.',
+        tips: [
+          "Gap between parts is the kerf: an outside profile takes a full bit diameter beside every edge (plus any finish allowance), so neighbours closer than that lose their edge to the cut. The gap starts at that width, read from your profile toolpaths; with no profile toolpath yet it assumes a ¼\" bit. The same pre-flight check that flags parts nested too tight checks the result.",
+          "Parts are packed by their real outlines, not their bounding boxes, so an L or a curved part can tuck into another's corner. They turn in quarter turns; tick Keep grain direction to allow only half turns.",
+          "Put small parts inside cut-outs uses the waste inside large openings. It is off by default because the order then matters: cut the inner parts before the opening around them, or they come loose with the slug.",
+          'Sheets sit side by side on the canvas, each labelled. Generate G-code writes one program per sheet into a zip, each zeroed on its own sheet\'s corner and checked against its own blank. Send to machine refuses a multi-sheet job: export, then run the sheets one at a time.',
+          "The old sheet's outline (a rectangle the size of a standard panel or of the stock around the parts) is recognised and left where it is. Anything outside every part stays where it is too, and a part bigger than the sheet is left in place; the summary after nesting says how many of each.",
+          "A constraint or dimension that ties one part to another, to the origin or to the stock is removed, because the parts no longer move together. Horizontal and vertical constraints inside a part turn with it.",
+        ],
+      },
     ],
   },
 

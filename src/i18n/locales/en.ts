@@ -2402,6 +2402,68 @@ export const en = {
     "loading": "Loading the font list…",
     "loadFailed": "Couldn't load the font list — check your connection. A direct font URL still works."
   },
+  "nest": {
+    "title": "Re-nest parts on sheets",
+    "button": "Nest parts on sheets…",
+    "buttonTip": "Pack the parts onto sheets your machine can cut — for a job nested on a bigger sheet",
+    "flatOnly": "Nesting is for flat sheet jobs.",
+    "found": {
+      "one": "Found {count} part — a closed outline and everything inside it.",
+      "other": "Found {count} parts — each a closed outline and everything inside it."
+    },
+    "noParts": "No parts found. A part is a closed outline; draw or join one first.",
+    "oldSheetIgnored": "The old sheet outline is left where it is.",
+    "sheetPreset": "Sheet",
+    "presetCustom": "Custom",
+    "presetBed": "Machine bed",
+    "presetStock": "Current stock",
+    "sheetW": "Sheet width ({unit})",
+    "sheetH": "Sheet height ({unit})",
+    "spacing": "Gap between parts — kerf ({unit})",
+    "spacingFromOps": "At least the width the cut takes beside each edge: {gap} {unit}, from your profile toolpaths' bit and allowance.",
+    "spacingAssumed": "No profile toolpath yet, so a ¼\" bit is assumed. Make it at least your bit's diameter.",
+    "margin": "Edge margin ({unit})",
+    "marginHint": "Clear border around each sheet, for clamps and rough factory edges.",
+    "keepGrain": "Keep grain direction",
+    "keepGrainHint": "Parts may turn 180° but never 90°, so the grain runs the way it was drawn.",
+    "useHoles": "Put small parts inside cut-outs",
+    "useHolesHint": "Uses the waste inside large openings. Cut the inner parts before the opening around them.",
+    "go": "Nest parts",
+    "working": "Nesting parts…",
+    "badInput": "Enter a sheet size, a gap and a margin.",
+    "noneFit": "No part fits that sheet. Check the size and the margin.",
+    "verifyFailed": "The nest failed its spacing check, so nothing was moved. Please report this file.",
+    "bent": "A part's constraints would have bent it after the move, so the nest was undone. Remove the constraints that tie it to the drawing and try again.",
+    "done": {
+      "one": "Nested {count} part on {sheets} of {w} × {h} {unit}.",
+      "other": "Nested {count} parts on {sheets} of {w} × {h} {unit}."
+    },
+    "sheets": {
+      "one": "{count} sheet",
+      "other": "{count} sheets"
+    },
+    "leftOver": {
+      "one": "{count} part is bigger than the sheet and was left where it was.",
+      "other": "{count} parts are bigger than the sheet and were left where they were."
+    },
+    "removedLinks": {
+      "one": "Removed {count} constraint or dimension that tied parts together.",
+      "other": "Removed {count} constraints and dimensions that tied parts together."
+    },
+    "looseStay": {
+      "one": "{count} item outside every part stays where it is.",
+      "other": "{count} items outside every part stay where they are."
+    },
+    "sheetLabel": "Sheet {n} of {of}",
+    "exportNoPairs": "Two-sided and inlay jobs can't be split into sheets yet.",
+    "exportNoBinary": "This laser format can't be split into sheets. Choose a G-code post to export one file per sheet.",
+    "generatingSheet": "Generating sheet {n} of {of}…",
+    "exportedSheets": {
+      "one": "Exported {count} sheet program in {file}.",
+      "other": "Exported {count} sheet programs in {file}, one per sheet."
+    },
+    "sendOneSheet": "This job is nested on several sheets. Generate G-code writes one program per sheet; send them one at a time."
+  },
   "stitch": {
     "noToolpaths": "No toolpaths to tile — generate some cuts first.",
     "title": "Tile for a small machine (Stitch)",

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { buildLintContext, lintGCode } from "../src/cam/lint";
 import { type CAMOperation, DEFAULTS } from "../src/cam/types";
 import { CADDocument } from "../src/model/document";
-import { CircleEntity, RectEntity, TextEntity } from "../src/model/entities";
+import { CircleEntity, LineEntity, RectEntity, TextEntity } from "../src/model/entities";
 
 /**
  * Cutting a shape out is the last thing you do. An operation that runs after the
@@ -275,4 +275,31 @@ describe("ops that name their geometry by region", () => {
     );
     expect(findings(doc)).toEqual([]);
   });
+});
+
+test("a straight line elsewhere is not stranded inside a bore (zero-area bounds)", () => {
+  // A horizontal line's bounding box has no area, and a box with no area is
+  // "inside" any loop by area arithmetic alone — so every axis-aligned line of
+  // a later cutout read as stranded in every freed hole. Found re-nesting a
+  // job: a panel drawn with the line tool, nowhere near the bore, raised this
+  // ERROR.
+  const { doc, plate, bore } = plateWithBore();
+  const pts = [
+    { x: 200, y: 50 },
+    { x: 350, y: 50 },
+    { x: 350, y: 90 },
+    { x: 200, y: 90 },
+  ];
+  const panel = pts.map((p, i) => doc.add(new LineEntity({ ...p }, { ...pts[(i + 1) % 4] })).id);
+  doc.operations.push(op({ name: "Bore", side: "inside", entityIds: [bore.id] }));
+  doc.operations.push(op({ name: "Cutout", entityIds: [plate.id, ...panel] }));
+  expect(findings(doc)).toEqual([]);
+  // Control: a line INSIDE the bore is stranded — by the bore, and by the
+  // plate around it — and both are still reported.
+  const inBore = doc.add(new LineEntity({ x: 95, y: 90 }, { x: 105, y: 90 }));
+  doc.operations.push(op({ name: "Score", type: "engrave", entityIds: [inBore.id], depth: -1 }));
+  expect(findings(doc).map((f) => `${f.params?.freeing}>${f.params?.later}`)).toEqual([
+    "Bore>Score",
+    "Cutout>Score",
+  ]);
 });

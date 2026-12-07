@@ -109,6 +109,8 @@ function revisionCloud(ctx: CanvasRenderingContext2D, cx: number, cy: number, r:
 import type { EntityStatusMap } from "../solver/solver";
 import type { LaserPreviewPath } from "../cam/lasergcode";
 import { rotaryWrapHint, tickLabel } from "./rotaryOverlay";
+import { t } from "../i18n";
+import { sheetRects } from "../cam/nest/nestSheets";
 
 /** The one font dimension labels are drawn AND measured in — see setDimLabelMeasurer. */
 const DIM_LABEL_FONT = "11px ui-monospace, monospace";
@@ -373,21 +375,32 @@ export class Renderer {
     // A positioned flat blank (doc.stockRect) is drawn inside the work area as a
     // distinct, lighter block — the material — so it's clear which region is stock
     // and which is spare work area (e.g. room for fixtures). Rotary ignores it.
+    // A job re-nested across several sheets draws every sheet as stock, side by
+    // side, each named — the label is how you tell which program cuts which.
     const r = doc.stockRect;
     if (r && !doc.isRotary) {
-      const ra = view.worldToScreen({ x: r.x, y: r.y });
-      const rb = view.worldToScreen({ x: r.x + r.width, y: r.y + r.height });
-      const rx = Math.min(ra.x, rb.x);
-      const ry = Math.min(ra.y, rb.y);
-      const rw = Math.abs(rb.x - ra.x);
-      const rh = Math.abs(rb.y - ra.y);
-      ctx.fillStyle = COLORS.stock;
-      ctx.globalAlpha = 0.55;
-      ctx.fillRect(rx, ry, rw, rh);
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = COLORS.stockBorder;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(Math.round(rx) + 0.5, Math.round(ry) + 0.5, Math.round(rw), Math.round(rh));
+      const sheets = sheetRects(doc);
+      sheets.forEach((s, k) => {
+        const ra = view.worldToScreen({ x: s.x, y: s.y });
+        const rb = view.worldToScreen({ x: s.x + s.width, y: s.y + s.height });
+        const rx = Math.min(ra.x, rb.x);
+        const ry = Math.min(ra.y, rb.y);
+        const rw = Math.abs(rb.x - ra.x);
+        const rh = Math.abs(rb.y - ra.y);
+        ctx.fillStyle = COLORS.stock;
+        ctx.globalAlpha = 0.55;
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = COLORS.stockBorder;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(Math.round(rx) + 0.5, Math.round(ry) + 0.5, Math.round(rw), Math.round(rh));
+        if (sheets.length > 1) {
+          ctx.fillStyle = COLORS.stockBorder;
+          ctx.font = "12px system-ui, sans-serif";
+          ctx.textBaseline = "bottom";
+          ctx.fillText(t("nest.sheetLabel", { n: k + 1, of: sheets.length }), rx + 4, ry - 4);
+        }
+      });
     }
     ctx.restore();
   }

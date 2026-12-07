@@ -2415,6 +2415,68 @@ export const de: TranslationDictionary = {
     "loading": "Die Schriftliste wird geladen…",
     "loadFailed": "Die Schriftliste konnte nicht geladen werden — prüfen Sie Ihre Verbindung. Eine direkte Schrift-URL funktioniert weiterhin."
   },
+  "nest": {
+    "title": "Teile neu auf Platten verschachteln",
+    "button": "Teile auf Platten verschachteln…",
+    "buttonTip": "Die Teile auf Platten packen, die Ihre Maschine schneiden kann — für einen Auftrag, der für eine größere Platte verschachtelt ist",
+    "flatOnly": "Verschachteln ist für Aufträge auf flachen Platten.",
+    "found": {
+      "one": "{count} Teil gefunden – eine geschlossene Kontur und alles darin.",
+      "other": "{count} Teile gefunden – jedes eine geschlossene Kontur und alles darin."
+    },
+    "noParts": "Keine Teile gefunden. Ein Teil ist eine geschlossene Kontur; zeichnen oder verbinden Sie zuerst eine.",
+    "oldSheetIgnored": "Die Kontur der alten Platte bleibt, wo sie ist.",
+    "sheetPreset": "Platte",
+    "presetCustom": "Benutzerdefiniert",
+    "presetBed": "Maschinentisch",
+    "presetStock": "Aktuelles Rohteil",
+    "sheetW": "Plattenbreite ({unit})",
+    "sheetH": "Plattenhöhe ({unit})",
+    "spacing": "Abstand zwischen Teilen – Schnittbreite ({unit})",
+    "spacingFromOps": "Mindestens so viel, wie der Schnitt neben jeder Kante wegnimmt: {gap} {unit}, aus Fräser und Aufmaß Ihrer Kontur-Werkzeugwege.",
+    "spacingAssumed": "Noch kein Kontur-Werkzeugweg, daher wird ein ¼\"-Fräser angenommen. Mindestens den Durchmesser Ihres Fräsers eintragen.",
+    "margin": "Randabstand ({unit})",
+    "marginHint": "Freier Rand um jede Platte, für Spannpratzen und unsaubere Werkskanten.",
+    "keepGrain": "Faserrichtung beibehalten",
+    "keepGrainHint": "Teile dürfen um 180° drehen, aber nie um 90°, damit die Faser wie gezeichnet läuft.",
+    "useHoles": "Kleine Teile in Ausschnitte setzen",
+    "useHolesHint": "Nutzt den Verschnitt in großen Öffnungen. Die inneren Teile vor der Öffnung um sie herum schneiden.",
+    "go": "Verschachteln",
+    "working": "Teile werden verschachtelt…",
+    "badInput": "Plattengröße, Abstand und Rand eingeben.",
+    "noneFit": "Kein Teil passt auf diese Platte. Größe und Rand prüfen.",
+    "verifyFailed": "Die Verschachtelung hat die Abstandsprüfung nicht bestanden, daher wurde nichts verschoben. Bitte melden Sie diese Datei.",
+    "bent": "Die Abhängigkeiten eines Teils hätten es nach dem Verschieben verbogen, daher wurde die Verschachtelung rückgängig gemacht. Entfernen Sie die Abhängigkeiten zur Zeichnung und versuchen Sie es erneut.",
+    "done": {
+      "one": "{count} Teil auf {sheets} mit {w} × {h} {unit} verschachtelt.",
+      "other": "{count} Teile auf {sheets} mit {w} × {h} {unit} verschachtelt."
+    },
+    "sheets": {
+      "one": "{count} Platte",
+      "other": "{count} Platten"
+    },
+    "leftOver": {
+      "one": "{count} Teil ist größer als die Platte und blieb, wo es war.",
+      "other": "{count} Teile sind größer als die Platte und blieben, wo sie waren."
+    },
+    "removedLinks": {
+      "one": "{count} Abhängigkeit oder Bemaßung zwischen Teilen entfernt.",
+      "other": "{count} Abhängigkeiten und Bemaßungen zwischen Teilen entfernt."
+    },
+    "looseStay": {
+      "one": "{count} Element außerhalb aller Teile bleibt, wo es ist.",
+      "other": "{count} Elemente außerhalb aller Teile bleiben, wo sie sind."
+    },
+    "sheetLabel": "Platte {n} von {of}",
+    "exportNoPairs": "Zweiseitige Aufträge und Intarsien lassen sich noch nicht auf Platten aufteilen.",
+    "exportNoBinary": "Dieses Laserformat lässt sich nicht auf Platten aufteilen. Wählen Sie einen G-Code-Postprozessor, um eine Datei pro Platte zu exportieren.",
+    "generatingSheet": "Platte {n} von {of} wird erzeugt…",
+    "exportedSheets": {
+      "one": "{count} Plattenprogramm in {file} exportiert.",
+      "other": "{count} Programme in {file} exportiert, eines pro Platte."
+    },
+    "sendOneSheet": "Dieser Auftrag ist auf mehrere Platten verschachtelt. G-Code erzeugen schreibt ein Programm pro Platte; senden Sie sie einzeln."
+  },
   "stitch": {
     "noToolpaths": "Keine Werkzeugwege zum Kacheln — erzeugen Sie zuerst einige Schnitte.",
     "title": "Für eine kleine Maschine kacheln (Stitch)",
