@@ -165,6 +165,119 @@ test("a cut lying exactly on a seam is kept by both tiles (harmless double-cut)"
   expect(clipGCodeToTile(g, R(0, 50, 100, 100)).hasCuts).toBe(true);
 });
 
+// A straight cut that lifts over one tab at x 40..50: the post's own shape —
+// a vertical lift, a level bridge, a vertical drop.
+const TABBED_CUT = [
+  "G0 Z5",
+  "G0 X0 Y10",
+  "G1 Z-3 F300",
+  "G1 X40 Y10 F1000",
+  "G1 Z-1 F300",
+  "G1 X50 Y10 F1000",
+  "G1 Z-3 F300",
+  "G1 X100 Y10 F1000",
+  "G0 Z5",
+  "M30",
+].join("\n");
+
+/** Feed segments in the material, as 3D endpoints, replayed from a program. */
+function cutSegments(p: GProgram): [P3, P3][] {
+  const segs: [P3, P3][] = [];
+  let cur: P3 = { x: 0, y: 0, z: 0 };
+  for (const m of moves(p)) {
+    // Modal: an axis the move doesn't name keeps its value.
+    const next = { x: m.hasX ? m.x : cur.x, y: m.hasY ? m.y : cur.y, z: m.hasZ ? m.z : cur.z };
+    if (m.motion === 1 && (cur.z < 0 || next.z < 0)) segs.push([cur, next]);
+    cur = next;
+  }
+  return segs;
+}
+type P3 = { x: number; y: number; z: number };
+
+/** Deepest Z the program's cuts reach directly over XY point `q`, or null. */
+function floorAt(segs: [P3, P3][], q: { x: number; y: number }): number | null {
+  let best: number | null = null;
+  for (const [a, b] of segs) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    let z: number;
+    if (len2 < 1e-12) {
+      if (Math.hypot(q.x - a.x, q.y - a.y) > 1e-3) continue;
+      z = Math.min(a.z, b.z);
+    } else {
+      const t = ((q.x - a.x) * dx + (q.y - a.y) * dy) / len2;
+      if (t < -1e-9 || t > 1 + 1e-9) continue;
+      if (Math.hypot(a.x + dx * t - q.x, a.y + dy * t - q.y) > 1e-3) continue;
+      z = a.z + (b.z - a.z) * t;
+    }
+    if (best === null || z < best) best = z;
+  }
+  return best;
+}
+
+test("a tab stays a level bridge: the lift and drop stay vertical, the span either side stays at depth", () => {
+  for (const tile of [R(-10, 0, 200, 100), R(-10, 0, 70, 100)]) {
+    const segs = cutSegments(clipGCodeToTile(TABBED_CUT, tile).program);
+    for (let x = 1; x < 70; x += 0.5) {
+      if (x > 39.9 && x < 50.1) continue; // the tab ends: the lift and drop sit here
+      const want = x > 40 && x < 50 ? -1 : -3;
+      expect(floorAt(segs, { x, y: 10 }), `x=${x}`).toBeCloseTo(want, 6);
+    }
+    for (let x = 40.5; x < 50; x += 0.5)
+      expect(floorAt(segs, { x, y: 10 }), `tab x=${x}`).toBeCloseTo(-1, 6);
+  }
+});
+
+test("a tiled tabbed profile cuts every point of its tile as deep as the source program does", () => {
+  // Real generator output, so the tab moves are the post's own. A tile that
+  // splits the part also exercises a seam crossing in the middle of a span.
+  const doc = new CADDocument({ width: 300, height: 300 });
+  doc.stockThickness = 6;
+  const rect = new RectEntity({ x: 20, y: 20 }, { x: 220, y: 80 });
+  doc.entities.push(rect);
+  const op: CAMOperation = {
+    id: "p",
+    name: "t",
+    type: "profile",
+    entityIds: [rect.id],
+    toolType: "end-mill",
+    side: "outside",
+    toolNumber: 1,
+    diameter: 3,
+    feedrate: 1000,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+    depth: -6,
+    stepdown: 2,
+    stepover: 0.4,
+    tabs: { enabled: true, count: 4, width: 10, height: 2 },
+  };
+  const source = parseProgram(generateGCode([op], doc));
+  const srcSegs = cutSegments(source);
+  // Control: the source really has tabs, or the comparison below proves nothing.
+  expect(srcSegs.some(([a, b]) => Math.abs(a.z + 4) < 1e-6 && Math.abs(b.z + 4) < 1e-6)).toBe(true);
+
+  for (const tile of [R(0, 0, 300, 300), R(0, 0, 120, 300)]) {
+    const clipSegs = cutSegments(clipProgramToTile(source, tile).program);
+    let checked = 0;
+    for (const [a, b] of srcSegs) {
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      for (let d = 0.25; d < len; d += 1) {
+        const q = { x: a.x + ((b.x - a.x) * d) / len, y: a.y + ((b.y - a.y) * d) / len };
+        if (q.x > tile.max.x - 0.01) continue;
+        expect(floorAt(clipSegs, q), `at ${q.x.toFixed(2)},${q.y.toFixed(2)}`).toBeCloseTo(
+          floorAt(srcSegs, q)!,
+          6,
+        );
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
+  }
+});
+
 test("warns when a toolpath varies continuously in Z", () => {
   const g = [
     "G0 Z5",

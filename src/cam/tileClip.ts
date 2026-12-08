@@ -125,10 +125,21 @@ function extractRuns(program: GProgram): Extracted {
       if (m.hasZ) safeZ = Math.max(safeZ, m.z);
     } else if (end.z < 0) {
       if (!run) run = { pts: [], feed: 0, plunge: 0 };
+      // A move that only changes Z gets its own point, so it stays vertical.
+      // It once REPLACED the previous point instead ("keep the deeper point",
+      // which it never did — it kept the newer one). On a tab lift the newer
+      // point is the tab top, so the whole span before the tab became a long
+      // climb to tab height, and the drop after it a diagonal through the tab:
+      // tiled parts were left joined by wedges of uncut stock. A point that
+      // changes nothing (same XY and Z) is the only one dropped.
       for (const p of seg) {
         const last = run.pts[run.pts.length - 1];
-        if (!last || Math.hypot(last.x - p.x, last.y - p.y) > 1e-9) run.pts.push(p);
-        else run.pts[run.pts.length - 1] = p; // pure plunge: keep the deeper point
+        if (
+          !last ||
+          Math.hypot(last.x - p.x, last.y - p.y) > 1e-9 ||
+          Math.abs(last.z - p.z) > 1e-9
+        )
+          run.pts.push(p);
       }
       if (m.f !== undefined) {
         if (m.hasX || m.hasY) run.feed = m.f;
