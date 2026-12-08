@@ -150,8 +150,14 @@ describe("scanParts", () => {
 });
 
 describe("applyNest", () => {
-  it("defaults the gap to the bit plus its finish allowance", () => {
+  it("defaults the gap to the bit plus the finish allowance it actually cuts", () => {
     const { doc } = fourByEight();
+    // A new toolpath stores 0.2mm with the finishing pass OFF. That is not cut,
+    // so the gap is the bit alone: one cut, so neighbours share a cut line.
+    // Read raw, it spaced parts 0.2mm too wide, so the two cuts overlapped
+    // instead of sharing a line.
+    expect(defaultSpacing(doc)).toBeCloseTo(6.35, 6);
+    for (const o of doc.operations) o.finishPass = true;
     expect(defaultSpacing(doc)).toBeCloseTo(6.35 + DEFAULTS.finishAllowance!, 6);
     expect(defaultSpacing(new CADDocument({ width: 100, height: 100 }))).toBe(6.35);
   });

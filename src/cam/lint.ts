@@ -35,6 +35,7 @@ import {
 } from "./types";
 import { fixtureHits, LIFT_MARGIN } from "./fixtureLift";
 import { SPOILBOARD_NO_BED_NOTE } from "./gcode";
+import { finishAllowance } from "./finishAllowance";
 import { circumference, defaultRotarySettings, wrapAngleDeg } from "./klein";
 import { emittedFixtures, type Fixture } from "./fixtures";
 import { EPS, type Move, parseMoves } from "./moveStream";
@@ -1466,6 +1467,13 @@ const SWEEP_ROUND = { join: "round", arcTolerance: 0.02 } as const;
  *  that rather than nothing; a real gouge is orders of magnitude bigger. */
 const SWEEP_TOUCH_AREA = 0.01;
 
+/** A cut reaching less than this (mm) into a neighbour only touches it. Parts
+ *  nested exactly one cutter apart land a float hair — or, after a nester's
+ *  rounding, a hundredth — closer than that: a real carcass sheet had one pair
+ *  3.165mm apart for a 3.175mm bit, which read as a collision ERROR ("needs
+ *  3.17mm, has 3.17mm"). No router holds a fiftieth of a millimetre. */
+const SWEEP_GRAZE_MM = 0.02;
+
 const polyArea = (p: Vec2[]): number => Math.abs(signedArea(p));
 
 /**
@@ -1671,6 +1679,86 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
 }
 
 /**
+ * WARNING: parts in one outside profile nested further apart than the cut
+ * needs, but closer than two cuts.
+ *
+ * At exactly one cut apart (the tool diameter plus any finishing allowance)
+ * neighbouring parts share a single cut line. Under that is `profile-collision`'s
+ * error. Between one cut and two, the cutter goes down the strip between them
+ * twice, overlapping itself: the second pass gains nothing, the parts take more
+ * sheet than they need, and each pass eats part of the tabs the other leaves.
+ * Nothing is damaged, which is why this is a warning: tighten the gap to one cut.
+ *
+ * Within one operation only. That is how a nest is cut, and comparing every
+ * part against every other on a big sheet is the cost pre-flight cannot afford:
+ * pairs are measured only when their boxes are within two cuts of each other.
+ */
+function checkProfileGapNearlyShared(doc: CADDocument): LintFinding[] {
+  const machinable = doc.entities.filter((e) => isMachinable(doc, e));
+  const liveIds = new Set(machinable.map((e) => e.id));
+  const out: LintFinding[] = [];
+  for (const op of doc.operations) {
+    if (op.type !== "profile" || op.side !== "outside") continue;
+    if (!op.entityIds.some((id) => liveIds.has(id))) continue;
+    const eff = resolveOpTool(op, doc.tools);
+    const d = eff.diameter;
+    if (!(d > 0)) continue;
+    const cut = d + finishAllowance(eff);
+    const sets = nominalSets(doc, op).filter((s) => s.paths[0]?.length);
+    const boxes = sets.map((s) => {
+      const xs = s.paths[0].map((p) => p.x);
+      const ys = s.paths[0].map((p) => p.y);
+      return {
+        min: { x: Math.min(...xs), y: Math.min(...ys) },
+        max: { x: Math.max(...xs), y: Math.max(...ys) },
+      };
+    });
+    const gaps: number[] = [];
+    const ids = new Set<string>();
+    for (let i = 0; i < sets.length; i++) {
+      for (let j = i + 1; j < sets.length; j++) {
+        const a = boxes[i],
+          b = boxes[j];
+        const dx = Math.max(0, a.min.x - b.max.x, b.min.x - a.max.x);
+        const dy = Math.max(0, a.min.y - b.max.y, b.min.y - a.max.y);
+        if (Math.hypot(dx, dy) >= 2 * cut) continue;
+        // One part inside another is a hole, not a neighbour: profile-outside-hole's.
+        if (enclosedBy(sets[j].paths, sets[i].paths[0]) || enclosedBy(sets[i].paths, sets[j].paths[0]))
+          continue;
+        const gap = clearanceTo(sets[i].paths, sets[j].paths[0], 1, 2 * cut);
+        // Rounding on either side: a nest built to exactly one cut lands a few
+        // hundredths over it, and one at two cuts a few hundredths under.
+        if (gap <= cut + 0.05 || gap >= 2 * cut - 0.05) continue;
+        gaps.push(gap);
+        for (const id of [...sets[i].ids, ...sets[j].ids]) ids.add(id);
+      }
+    }
+    if (gaps.length === 0) continue;
+    const lo = r(Math.min(...gaps)),
+      hi = r(Math.max(...gaps));
+    // The gap to set, rounded UP: rounded to nearest, a 3.175mm cut read
+    // "set the gap to 3.17mm", which is itself a collision.
+    const setTo = r(Math.ceil(cut * 100 - 1e-6) / 100);
+    const gapText = lo === hi ? `${lo}mm` : `${lo}–${hi}mm`;
+    const count = gaps.length;
+    out.push({
+      code: "profile-gap-nearly-shared",
+      severity: "warning",
+      message:
+        `"${op.name}": ${count} ${count === 1 ? "pair" : "pairs"} of parts ${count === 1 ? "is" : "are"} ` +
+        `${gapText} apart. That is more than the ${setTo}mm this cut needs but less than two cuts, ` +
+        "so the cutter goes down the strip between them twice, overlapping itself, and each pass " +
+        `eats into the other part's tabs. Set the gap to ${setTo}mm: the parts then share one cut line ` +
+        "and use less sheet.",
+      params: { name: op.name, count, gaps: gapText, cut: setTo },
+      entityIds: [...ids],
+      opId: op.id,
+    });
+  }
+  return out;
+}
+
+/**
  * The hole finding for ONE outside profile, or null: what the Add Toolpath dialog asks while the
  * operation is still being built. The dialog's op is not in `doc.operations` (and a new one does not
  * exist at all), so, like `checkOpMachinability`, this takes a probe built from the live dialog
@@ -1721,7 +1809,7 @@ function profileCollisionFindings(doc: CADDocument, ops: readonly CAMOperation[]
     // On the line the cutter straddles the line: it reaches one radius either
     // side of it, and there is no finishing allowance (no wall to finish).
     const onLine = op.side === "on";
-    const reach = onLine ? toolR : 2 * toolR + Math.max(0, op.finishAllowance ?? 0);
+    const reach = onLine ? toolR : 2 * toolR + finishAllowance(eff);
 
     for (const set of nominalSets(doc, op)) {
       const own = new Set(set.ids);
@@ -1776,6 +1864,7 @@ function profileCollisionFindings(doc: CADDocument, ops: readonly CAMOperation[]
             ? 1
             : -1;
         const gap = clearanceTo(set.paths, v.verts, towards, reach);
+        if (gap >= reach - SWEEP_GRAZE_MM) continue;
         const names = v.ids.map((id) => doc.entities.find((e) => e.id === id)?.type ?? id);
         problems.push(
           `"${op.name}" (⌀${r(eff.diameter)}mm, ${op.side}) sweeps through ${names.join(", ")}, ` +
@@ -2170,6 +2259,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
     findings.push(...checkMachinability(doc));
     // Milling-only for the reason in its header.
     findings.push(...checkProfileCollision(doc));
+    findings.push(...checkProfileGapNearlyShared(doc));
   }
   // Machine-agnostic: a laser part drops through the bed the moment it is free,
   // which is worse than a milled one sitting in its own slot.
