@@ -1380,6 +1380,10 @@ export const fr: TranslationDictionary = {
       "name": "Bride à cercle de perçage",
       "description": "Une bride à 6 trous pilotée par des variables et une répétition circulaire."
     },
+    "finger-joint-drawer": {
+      "name": "Tiroir de cuisine à entures",
+      "description": "Caisson de tiroir pour un meuble de 24\" et une façade de 6\". Ses huit assemblages à entures restent modifiables : redimensionnez-le et ils se recalculent."
+    },
     "box-joint-tab-slot": {
       "name": "Panneau d'assemblage à tenons et mortaises",
       "description": "Un panneau à assemblage droit avec tenons et mortaises emboîtables."

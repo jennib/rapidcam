@@ -1,0 +1,702 @@
+{
+  "version": 3,
+  "name": "Finger-Jointed Kitchen Drawer",
+  "canvas": {
+    "width": 1219.1999999999998,
+    "height": 609.5999999999999
+  },
+  "displayUnit": "in",
+  "stockThickness": 12.7,
+  "origin": {
+    "x": "left",
+    "y": "front",
+    "z": "top"
+  },
+  "metadata": {
+    "job": "Kitchen drawer box — 24 in base cabinet, 6 in front",
+    "revision": "A",
+    "notes": "Drawer box for a 24 in base cabinet at counter depth, behind a 6 in applied front: 21½ wide (22½ opening less ½ in a side for side-mount slides) × 21 deep (21 in slides) × 5 tall. Eight finger joints, made with the Finger Joint tool: the walls are fingered into the bottom, and each wall into the next round the box. Edit boxW, boxD or boxH in Variables and every joint re-cuts. Measure your plywood (½ in is often 0.47 in) and enter it in Machine Settings: the finger depth follows it. Cut with a ¼ in end mill; the dog-bone relief is sized for it. Glue up square; the 6 in front screws on from inside."
+  },
+  "groups": [],
+  "layers": [
+    {
+      "id": "layer-cut",
+      "name": "Cut",
+      "color": "#ff6b6b",
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "activeLayerId": "layer-cut",
+  "entities": [
+    {
+      "type": "rectangle",
+      "p0": {
+        "x": 19.049999999999997,
+        "y": 19.049999999999997
+      },
+      "p1": {
+        "x": 565.15,
+        "y": 552.4499999999999
+      },
+      "id": "ent-bottom",
+      "isConstruction": false,
+      "layerId": "layer-cut",
+      "name": "Bottom"
+    },
+    {
+      "type": "rectangle",
+      "p0": {
+        "x": 584.1999999999999,
+        "y": 19.049999999999997
+      },
+      "p1": {
+        "x": 1130.3,
+        "y": 146.05
+      },
+      "id": "ent-front",
+      "isConstruction": false,
+      "layerId": "layer-cut",
+      "name": "Front"
+    },
+    {
+      "type": "rectangle",
+      "p0": {
+        "x": 584.1999999999999,
+        "y": 165.10000000000002
+      },
+      "p1": {
+        "x": 1130.3,
+        "y": 292.1
+      },
+      "id": "ent-back",
+      "isConstruction": false,
+      "layerId": "layer-cut",
+      "name": "Back"
+    },
+    {
+      "type": "rectangle",
+      "p0": {
+        "x": 584.1999999999999,
+        "y": 311.15000000000003
+      },
+      "p1": {
+        "x": 1117.6,
+        "y": 438.15000000000003
+      },
+      "id": "ent-left",
+      "isConstruction": false,
+      "layerId": "layer-cut",
+      "name": "Left side"
+    },
+    {
+      "type": "rectangle",
+      "p0": {
+        "x": 584.1999999999999,
+        "y": 457.20000000000005
+      },
+      "p1": {
+        "x": 1117.6,
+        "y": 584.2
+      },
+      "id": "ent-right",
+      "isConstruction": false,
+      "layerId": "layer-cut",
+      "name": "Right side"
+    }
+  ],
+  "constraints": [
+    {
+      "id": "con-bottom-pin",
+      "type": "fixedPoint",
+      "points": [
+        {
+          "entityId": "ent-bottom",
+          "key": "bl"
+        }
+      ],
+      "entities": [],
+      "params": [
+        19.049999999999997,
+        19.049999999999997
+      ]
+    },
+    {
+      "id": "con-front-level",
+      "type": "center",
+      "points": [
+        {
+          "entityId": "ent-front",
+          "key": "bl"
+        },
+        {
+          "entityId": "ent-bottom",
+          "key": "bl"
+        }
+      ],
+      "entities": [],
+      "params": [
+        1
+      ]
+    },
+    {
+      "id": "con-back-aligned",
+      "type": "center",
+      "points": [
+        {
+          "entityId": "ent-back",
+          "key": "bl"
+        },
+        {
+          "entityId": "ent-front",
+          "key": "bl"
+        }
+      ],
+      "entities": [],
+      "params": [
+        0
+      ]
+    },
+    {
+      "id": "con-left-aligned",
+      "type": "center",
+      "points": [
+        {
+          "entityId": "ent-left",
+          "key": "bl"
+        },
+        {
+          "entityId": "ent-back",
+          "key": "bl"
+        }
+      ],
+      "entities": [],
+      "params": [
+        0
+      ]
+    },
+    {
+      "id": "con-right-aligned",
+      "type": "center",
+      "points": [
+        {
+          "entityId": "ent-right",
+          "key": "bl"
+        },
+        {
+          "entityId": "ent-left",
+          "key": "bl"
+        }
+      ],
+      "entities": [],
+      "params": [
+        0
+      ]
+    }
+  ],
+  "dimensions": [
+    {
+      "id": "dim-bottom-w",
+      "type": "horizontal",
+      "points": [
+        {
+          "entityId": "ent-bottom",
+          "key": "bl"
+        },
+        {
+          "entityId": "ent-bottom",
+          "key": "br"
+        }
+      ],
+      "entities": [],
+      "value": 546.1,
+      "driving": true,
+      "offset": -12.7,
+      "expr": "boxW"
+    },
+    {
+      "id": "dim-bottom-h",
+      "type": "vertical",
+      "points": [
+        {
+          "entityId": "ent-bottom",
+          "key": "bl"
+        },
+        {
+          "entityId": "ent-bottom",
+          "key": "tl"
+        }
+      ],
+      "entities": [],
+      "value": 533.4,
+      "driving": true,
+      "offset": -12.7,
+      "expr": "boxD"
+    },
+    {
+      "id": "dim-front-w",
+      "type": "horizontal",
+      "points": [
+        {
+          "entityId": "ent-front",
+          "key": "bl"
+        },
+        {
+          "entityId": "ent-front",
+          "key": "br"
+        }
+      ],
+      "entities": [],
+      "value": 546.1,
+      "driving": true,
+      "offset": -12.7,
+      "expr": "boxW"
+    },
+    {
+      "id": "dim-front-h",
+      "type": "vertical",
+      "points": [
+        {
+          "entityId": "ent-front",
+          "key": "br"
+        },
+        {
+          "entityId": "ent-front",
+          "key": "tr"
+        }
+      ],
+      "entities": [],
+      "value": 127,
+      "driving": true,
+      "offset": 12.7,
+      "expr": "boxH"
+    },
+    {
+      "id": "dim-front-gap",
+      "type": "horizontal",
+      "points": [
+        {
+          "entityId": "ent-bottom",
+          "key": "br"
+        },
+        {
+          "entityId": "ent-front",
+          "key": "bl"
+        }
+      ],
+      "entities": [],
+      "value": 19.049999999999997,
+      "driving": true,
+      "offset": -7.619999999999999,
+      "expr": "partGap"
+    },
+    {
+      "id": "dim-back-w",
+      "type": "horizontal",
+      "points": [
+        {
+          "entityId": "ent-back",
+          "key": "bl"
+        },
+        {
+          "entityId": "ent-back",
+          "key": "br"
+        }
+      ],
+      "entities": [],
+      "value": 546.1,
+      "driving": true,
+      "offset": -12.7,
+      "expr": "boxW"
+    },
+    {
+      "id": "dim-back-h",
+      "type": "vertical",
+      "points": [
+        {
+          "entityId": "ent-back",
+          "key": "br"
+        },
+        {
+          "entityId": "ent-back",
+          "key": "tr"
+        }
+      ],
+      "entities": [],
+      "value": 127,
+      "driving": true,
+      "offset": 12.7,
+      "expr": "boxH"
+    },
+    {
+      "id": "dim-back-gap",
+      "type": "vertical",
+      "points": [
+        {
+          "entityId": "ent-front",
+          "key": "tr"
+        },
+        {
+          "entityId": "ent-back",
+          "key": "br"
+        }
+      ],
+      "entities": [],
+      "value": 19.049999999999997,
+      "driving": true,
+      "offset": 12.7,
+      "expr": "partGap"
+    },
+    {
+      "id": "dim-left-w",
+      "type": "horizontal",
+      "points": [
+        {
+          "entityId": "ent-left",
+          "key": "bl"
+        },
+        {
+          "entityId": "ent-left",
+          "key": "br"
+        }
+      ],
+      "entities": [],
+      "value": 533.4,
+      "driving": true,
+      "offset": -12.7,
+      "expr": "boxD"
+    },
+    {
+      "id": "dim-left-h",
+      "type": "vertical",
+      "points": [
+        {
+          "entityId": "ent-left",
+          "key": "br"
+        },
+        {
+          "entityId": "ent-left",
+          "key": "tr"
+        }
+      ],
+      "entities": [],
+      "value": 127,
+      "driving": true,
+      "offset": 12.7,
+      "expr": "boxH"
+    },
+    {
+      "id": "dim-left-gap",
+      "type": "vertical",
+      "points": [
+        {
+          "entityId": "ent-back",
+          "key": "tr"
+        },
+        {
+          "entityId": "ent-left",
+          "key": "br"
+        }
+      ],
+      "entities": [],
+      "value": 19.049999999999997,
+      "driving": true,
+      "offset": 12.7,
+      "expr": "partGap"
+    },
+    {
+      "id": "dim-right-w",
+      "type": "horizontal",
+      "points": [
+        {
+          "entityId": "ent-right",
+          "key": "bl"
+        },
+        {
+          "entityId": "ent-right",
+          "key": "br"
+        }
+      ],
+      "entities": [],
+      "value": 533.4,
+      "driving": true,
+      "offset": -12.7,
+      "expr": "boxD"
+    },
+    {
+      "id": "dim-right-h",
+      "type": "vertical",
+      "points": [
+        {
+          "entityId": "ent-right",
+          "key": "br"
+        },
+        {
+          "entityId": "ent-right",
+          "key": "tr"
+        }
+      ],
+      "entities": [],
+      "value": 127,
+      "driving": true,
+      "offset": 12.7,
+      "expr": "boxH"
+    },
+    {
+      "id": "dim-right-gap",
+      "type": "vertical",
+      "points": [
+        {
+          "entityId": "ent-left",
+          "key": "tr"
+        },
+        {
+          "entityId": "ent-right",
+          "key": "br"
+        }
+      ],
+      "entities": [],
+      "value": 19.049999999999997,
+      "driving": true,
+      "offset": 12.7,
+      "expr": "partGap"
+    }
+  ],
+  "variables": [
+    {
+      "id": "var-boxW",
+      "name": "boxW",
+      "expr": "21.5",
+      "value": 546.1
+    },
+    {
+      "id": "var-boxD",
+      "name": "boxD",
+      "expr": "21",
+      "value": 533.4
+    },
+    {
+      "id": "var-boxH",
+      "name": "boxH",
+      "expr": "5",
+      "value": 127
+    },
+    {
+      "id": "var-partGap",
+      "name": "partGap",
+      "expr": "0.75",
+      "value": 19.049999999999997
+    }
+  ],
+  "bindings": [],
+  "patterns": [],
+  "fingerJoints": [
+    {
+      "id": "fj-front-bottom",
+      "fingerW": 19.049999999999997,
+      "gapW": 19.049999999999997,
+      "borderW": 12.7,
+      "allowance": 0.254,
+      "depthA": 12.7,
+      "depthB": 12.7,
+      "depthFromSheet": true,
+      "fillet": "dogbone",
+      "filletR": 3.302,
+      "a": {
+        "entityId": "ent-front",
+        "edgeKey": "mid_b"
+      },
+      "b": {
+        "entityId": "ent-bottom",
+        "edgeKey": "mid_b"
+      }
+    },
+    {
+      "id": "fj-back-bottom",
+      "fingerW": 19.049999999999997,
+      "gapW": 19.049999999999997,
+      "borderW": 12.7,
+      "allowance": 0.254,
+      "depthA": 12.7,
+      "depthB": 12.7,
+      "depthFromSheet": true,
+      "fillet": "dogbone",
+      "filletR": 3.302,
+      "a": {
+        "entityId": "ent-back",
+        "edgeKey": "mid_b"
+      },
+      "b": {
+        "entityId": "ent-bottom",
+        "edgeKey": "mid_t"
+      }
+    },
+    {
+      "id": "fj-left-bottom",
+      "fingerW": 19.049999999999997,
+      "gapW": 19.049999999999997,
+      "borderW": 12.7,
+      "allowance": 0.254,
+      "depthA": 12.7,
+      "depthB": 12.7,
+      "depthFromSheet": true,
+      "fillet": "dogbone",
+      "filletR": 3.302,
+      "a": {
+        "entityId": "ent-left",
+        "edgeKey": "mid_b"
+      },
+      "b": {
+        "entityId": "ent-bottom",
+        "edgeKey": "mid_l"
+      }
+    },
+    {
+      "id": "fj-right-bottom",
+      "fingerW": 19.049999999999997,
+      "gapW": 19.049999999999997,
+      "borderW": 12.7,
+      "allowance": 0.254,
+      "depthA": 12.7,
+      "depthB": 12.7,
+      "depthFromSheet": true,
+      "fillet": "dogbone",
+      "filletR": 3.302,
+      "a": {
+        "entityId": "ent-right",
+        "edgeKey": "mid_b"
+      },
+      "b": {
+        "entityId": "ent-bottom",
+        "edgeKey": "mid_r"
+      }
+    },
+    {
+      "id": "fj-front-left",
+      "fingerW": 19.049999999999997,
+      "gapW": 19.049999999999997,
+      "borderW": 12.7,
+      "allowance": 0.254,
+      "depthA": 12.7,
+      "depthB": 12.7,
+      "depthFromSheet": true,
+      "fillet": "dogbone",
+      "filletR": 3.302,
+      "a": {
+        "entityId": "ent-front",
+        "edgeKey": "mid_l"
+      },
+      "b": {
+        "entityId": "ent-left",
+        "edgeKey": "mid_l"
+      }
+    },
+    {
+      "id": "fj-left-back",
+      "fingerW": 19.049999999999997,
+      "gapW": 19.049999999999997,
+      "borderW": 12.7,
+      "allowance": 0.254,
+      "depthA": 12.7,
+      "depthB": 12.7,
+      "depthFromSheet": true,
+      "fillet": "dogbone",
+      "filletR": 3.302,
+      "a": {
+        "entityId": "ent-left",
+        "edgeKey": "mid_r"
+      },
+      "b": {
+        "entityId": "ent-back",
+        "edgeKey": "mid_l"
+      }
+    },
+    {
+      "id": "fj-back-right",
+      "fingerW": 19.049999999999997,
+      "gapW": 19.049999999999997,
+      "borderW": 12.7,
+      "allowance": 0.254,
+      "depthA": 12.7,
+      "depthB": 12.7,
+      "depthFromSheet": true,
+      "fillet": "dogbone",
+      "filletR": 3.302,
+      "a": {
+        "entityId": "ent-back",
+        "edgeKey": "mid_r"
+      },
+      "b": {
+        "entityId": "ent-right",
+        "edgeKey": "mid_r"
+      }
+    },
+    {
+      "id": "fj-right-front",
+      "fingerW": 19.049999999999997,
+      "gapW": 19.049999999999997,
+      "borderW": 12.7,
+      "allowance": 0.254,
+      "depthA": 12.7,
+      "depthB": 12.7,
+      "depthFromSheet": true,
+      "fillet": "dogbone",
+      "filletR": 3.302,
+      "a": {
+        "entityId": "ent-right",
+        "edgeKey": "mid_l"
+      },
+      "b": {
+        "entityId": "ent-front",
+        "edgeKey": "mid_r"
+      }
+    }
+  ],
+  "operations": [
+    {
+      "id": "op-cut-panels",
+      "name": "Cut out panels",
+      "type": "profile",
+      "entityIds": [
+        "ent-bottom",
+        "ent-front",
+        "ent-back",
+        "ent-left",
+        "ent-right"
+      ],
+      "side": "outside",
+      "toolId": "tool-em-quarter",
+      "toolType": "end-mill",
+      "toolNumber": 1,
+      "diameter": 6.35,
+      "feedrate": 1524,
+      "plungeRate": 508,
+      "spindleSpeed": 18000,
+      "safeZ": 5.08,
+      "depth": -13.2,
+      "paramExprs": {
+        "depth": "-(stock + 0.5)"
+      },
+      "stepdown": 3.175,
+      "stepover": 0.4,
+      "tabs": {
+        "enabled": true,
+        "count": 4,
+        "width": 12.7,
+        "height": 3.175
+      }
+    }
+  ],
+  "tools": [
+    {
+      "id": "tool-em-quarter",
+      "name": "¼ in End Mill",
+      "toolType": "end-mill",
+      "diameter": 6.35,
+      "feedrate": 1524,
+      "plungeRate": 508,
+      "spindleSpeed": 18000,
+      "safeZ": 5.08
+    }
+  ]
+}

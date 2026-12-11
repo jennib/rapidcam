@@ -1358,6 +1358,10 @@ export const ja: TranslationDictionary = {
       "name": "ボルト円フランジ",
       "description": "変数と円形パターンで駆動する、6 穴のボルトフランジ。"
     },
+    "finger-joint-drawer": {
+      "name": "フィンガージョイントのキッチン引き出し",
+      "description": "24インチのキャビネットと6インチの前板用の引き出し箱。8か所のフィンガージョイントは編集可能なままで、サイズを変えると切り直されます。"
+    },
     "box-joint-tab-slot": {
       "name": "ボックスジョイントのタブとスロットの板",
       "description": "かみ合うタブとスロットを持つボックスジョイントの板。"

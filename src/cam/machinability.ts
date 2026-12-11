@@ -87,6 +87,24 @@ const MAX_LOOPS_PER_OP = 200;
 const ccw = (p: Vec2[]): Vec2[] => (signedArea(p) < 0 ? [...p].reverse() : p);
 const cw = (p: Vec2[]): Vec2[] => (signedArea(p) > 0 ? [...p].reverse() : p);
 
+/**
+ * Mean width floor (mm) for a piece: 2·area ÷ perimeter, which is the width of
+ * a long thin strip. An area floor alone lets a HAIRLINE through when it is
+ * long enough: with ½ in stock and a ¼ in cutter every finger-joint dimension
+ * is an exact multiple of the cutter radius, and the closing then leaves
+ * strips one `MORPH_EPS` (0.01 mm) wide running the length of a panel edge —
+ * 0.01 × 520 mm passes a 0.25 mm² floor and was reported as "12 feature
+ * regions the tool can't reach" on a drawer that cuts cleanly. A cutter does
+ * not leave anything 0.05 mm wide; the 0.8 mm slot above still flags.
+ */
+const PIECE_MIN_WIDTH = 0.05;
+
+function perimeter(p: Vec2[]): number {
+  let s = 0;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) s += Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y);
+  return s;
+}
+
 /** Difference pieces above the noise gate: count + total area. */
 function significantPieces(pieces: Vec2[][], r: number): { count: number; area: number } {
   let count = 0;
@@ -94,7 +112,7 @@ function significantPieces(pieces: Vec2[][], r: number): { count: number; area: 
   const t = pieceThreshold(r);
   for (const p of pieces) {
     const a = Math.abs(signedArea(p));
-    if (a >= t) {
+    if (a >= t && (2 * a) / perimeter(p) >= PIECE_MIN_WIDTH) {
       count++;
       area += a;
     }

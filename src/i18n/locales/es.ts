@@ -1388,6 +1388,10 @@ export const es: TranslationDictionary = {
       "name": "Brida con círculo de pernos",
       "description": "Brida de 6 orificios controlada por variables y un patrón circular."
     },
+    "finger-joint-drawer": {
+      "name": "Cajón de cocina con uniones de dedos",
+      "description": "Caja de cajón para un mueble de 24\" y un frente de 6\". Sus ocho uniones de dedos siguen editables: cambia el tamaño y se vuelven a cortar."
+    },
     "box-joint-tab-slot": {
       "name": "Panel de ensamble en caja (ranuras y espigas)",
       "description": "Panel con espigas y ranuras entrelazadas para ensamble a 90 grados."

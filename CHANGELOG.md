@@ -14,6 +14,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - **Finger joints between panels.** Draw the panels of a box at their finished sizes, pick the **Finger Joint** tool, click the edge that gets the fingers, then the edge of the other panel it joins, which gets the slots. The joint stays live: move or resize the panels and the fingers follow; if the two edges stop being the same length, the joint draws plain edges and pre-flight says why. The form sets finger, gap and border widths, the allowance (clearance), the depth (the material thickness unless you untick it) and dog-bone or T-bone corner relief, and opens on the settings you used last. Drag a joint's handles to change its widths, and click the arrow on either side to flip which side of the line it keeps. Right-click for Swap Sides, Reverse Direction, Select All, Copy Settings to All Selected, Bake (turn the joints into plain polylines) and Remove. Copying both panels copies their joint. Pre-flight warns when the relief or the notches are smaller than the cutter, and when two joints crowd one corner. Joints are saved in the `.rcam` file (`fingerJoints`).
+- **Example: a finger-jointed kitchen drawer.** A drawer box for a 24 in base cabinet and a 6 in front (21½ × 21 × 5 in), five panels on a half sheet of ½ in ply, joined by eight live finger joints. Change the width, depth or height in Variables and every joint re-cuts and the panels move clear of each other.
+
+### Fixed
+
+- **Pre-flight warned that a ¼ in bit could not reach parts of a ½ in finger joint.** With ½ in stock and a ¼ in bit, the check reported "feature regions narrower than the tool" that were really slivers 0.01 mm wide, left over from its own arithmetic. They are now ignored; a real narrow slot still warns.
 
 ## [2.9.0] — 2026-12-07
 
