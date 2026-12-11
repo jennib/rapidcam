@@ -350,5 +350,24 @@ export function kitchenSinkDoc(): CADDocument {
   doc.operations.push(...ops);
   // Cylindrical/rotary wrap setup — exercises the serialized `rotary` block.
   doc.rotary = { axisWord: "A", diameter: 63.5, wrapAxis: "y", arcTolerance: 0.05 };
+  // A finger joint carrying every optional edge field, so the schema meets them.
+  // Outer (80mm edges) against the island (20mm): a length mismatch, so the
+  // joint is persisted and reported but changes no outline the CAM tests cut.
+  const ov = (outer as PolylineEntity).vertexIds;
+  const iv = (island as PolylineEntity).vertexIds;
+  doc.fingerJoints.push({
+    id: "fj-sink",
+    a: { entityId: outer.id, edgeKey: `mid_${ov[0]}`, toVertexId: ov[1], keep: "inside", reversed: true },
+    b: { entityId: island.id, edgeKey: `mid_${iv[0]}`, toVertexId: iv[1], keep: "outside" },
+    fingerW: 6,
+    gapW: 6,
+    borderW: 6,
+    allowance: 0.1,
+    depthA: 6,
+    depthB: 6,
+    depthFromSheet: false,
+    fillet: "tbone-finger",
+    filletR: 1.5,
+  });
   return doc;
 }
