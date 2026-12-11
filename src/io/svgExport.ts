@@ -225,7 +225,7 @@ export function exportSvg(doc: CADDocument): SvgExportResult {
           `${indent}<ellipse cx="${sv(e.center.x)}" cy="${sv(cy)}" rx="${sv(e.rx)}" ry="${sv(e.ry)}"${xf} />`,
         );
       } else if (e instanceof RectEntity) {
-        if (e.hasShapedCorners()) {
+        if (e.hasShapedOutline()) {
           // A shaped rectangle is a path, with its corners as real arcs — SVG's
           // rx/ry can only express one uniform round, not per-corner radii, a
           // cove or a bevel. Exporting the bounding rect instead would hand

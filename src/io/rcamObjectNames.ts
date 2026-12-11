@@ -149,6 +149,7 @@ const NOUN: Record<string, string> = {
   variables: "Variable",
   bindings: "Binding",
   patterns: "Pattern",
+  fingerJoints: "Finger joint",
   operations: "Toolpath",
   tools: "Tool",
   fonts: "Font",

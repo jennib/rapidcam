@@ -67,7 +67,8 @@ export const de: TranslationDictionary = {
     "extend": "Verlängern",
     "mirror": "Spiegeln",
     "rotate": "Drehen",
-    "scale": "Skalieren"
+    "scale": "Skalieren",
+    "fingerJoint": "Fingerzinkung"
   },
   "designTree": {
     "movedTo": "Verschoben nach {layer}",
@@ -1370,7 +1371,8 @@ export const de: TranslationDictionary = {
     "extend": "In der Nähe eines Objektendes klicken, um es bis zur nächsten Begrenzung zu verlängern",
     "mirror": "Zuerst Objekte auswählen · zwei Punkte anklicken, um die Spiegelachse festzulegen",
     "rotate": "Zuerst Objekte auswählen, dann ziehen, um sie zu drehen",
-    "scale": "Zuerst Objekte auswählen, dann ziehen, um sie zu skalieren"
+    "scale": "Zuerst Objekte auswählen, dann ziehen, um sie zu skalieren",
+    "fingerJoint": "Kante für die Finger anklicken, dann die Gegenkante für die Schlitze · Umschalt+Klick wählt weitere · Rechtsklick für Tauschen, Festschreiben…"
   },
   "examples": {
     "tufted-door-mat": {
@@ -2477,6 +2479,72 @@ export const de: TranslationDictionary = {
     },
     "sendOneSheet": "Dieser Auftrag ist auf mehrere Platten verschachtelt. G-Code erzeugen schreibt ein Programm pro Platte; senden Sie sie einzeln."
   },
+  "fingerJoint": {
+    "title": "Fingerzinkung",
+    "fingerWidth": "Fingerbreite",
+    "fingerWidthTip": "Wie lang jeder Finger entlang der Kante ist.",
+    "gapWidth": "Lückenbreite",
+    "gapWidthTip": "Der Abstand zwischen den Fingern. Gleich der Fingerbreite ergibt den klassischen gleichmäßigen Kamm.",
+    "borderWidth": "Randbreite",
+    "borderWidthTip": "Bleibt an jedem Ende glatt, damit diese Zinkung der an der Nachbarkante nicht in die Quere kommt. Wo sich zwei Zinkungen an einer Ecke treffen, sollte Rand + Lücke mindestens die Materialstärke sein.",
+    "allowance": "Spiel",
+    "allowanceTip": "Etwas Luft, damit die Teile ineinandergleiten: die Hälfte geht von jedem Finger ab, die andere Hälfte kommt zu jedem Schlitz.",
+    "depthFromSheet": "Tiefe = Materialstärke",
+    "depthA": "Fingertiefe",
+    "depthATip": "Wie weit die Finger vorstehen – normalerweise die Stärke des Bretts, in das sie greifen.",
+    "depthB": "Schlitztiefe",
+    "depthBTip": "Wie tief die Schlitze geschnitten werden – normalerweise die Stärke des Bretts mit den Fingern.",
+    "relief": "Eckfreischnitt",
+    "reliefTip": "Ein runder Fräser hinterlässt runde Innenecken, in denen ein eckiger Finger nicht sitzt. Der Freischnitt fräst etwas über jede Ecke hinaus (Dog-Bone oder T-Bone).",
+    "reliefNone": "Keiner (eckig)",
+    "reliefDogbone": "Dog-Bone (in die Ecke)",
+    "reliefTboneBase": "T-Bone (entlang des Bodens)",
+    "reliefTboneFinger": "T-Bone (entlang der Flanke)",
+    "reliefRadius": "Freischnittradius",
+    "reliefRadiusTip": "Der Radius Ihres Fräsers oder etwas mehr.",
+    "swapSides": "Seiten tauschen",
+    "swapSidesTip": "Finger werden zu Schlitzen und Schlitze zu Fingern.",
+    "reverse": "Richtung umkehren",
+    "reverseTip": "Spiegelt den Kamm an der gezeichneten Linie.",
+    "bake": "Festschreiben",
+    "bakeTip": "Macht die Zinkung zu einfacher Geometrie: ihre Formen werden Polylinien und folgen Änderungen nicht mehr.",
+    "remove": "Entfernen",
+    "done": "Fertig",
+    "selectAll": "Alle auswählen",
+    "copySettings": "Einstellungen auf alle ausgewählten übertragen",
+    "statusPickA": "Kante für die Finger anklicken.",
+    "statusPickB": "Jetzt die Gegenkante anklicken – sie bekommt die Schlitze. Esc bricht ab.",
+    "statusSelected": {
+      "one": "{n} Zinkung ausgewählt. Hier bearbeiten oder an den Griffen ziehen; einen Pfeil anklicken, um die Seite zu wechseln, die die Linie behält.",
+      "other": "{n} Zinkungen ausgewählt. Änderungen hier gelten für alle."
+    },
+    "statusProblem": "Diese Zinkung wird nicht gezeichnet: {reason}",
+    "problem": {
+      "missing-edge": "eine ihrer Kanten existiert nicht mehr.",
+      "length-mismatch": "ihre beiden Kanten sind unterschiedlich lang.",
+      "too-short": "die Kanten sind mit diesen Breiten zu kurz für einen Finger.",
+      "finger-too-narrow": "das Spiel lässt keinen Finger übrig.",
+      "gap-too-narrow": "das Spiel lässt zwischen den Schlitzen nichts übrig.",
+      "fillet-too-big": "der Eckfreischnitt ist zu groß für die Finger oder Lücken.",
+      "shaped-corner": "eine Ecke am Ende einer Kante ist verrundet oder gefast.",
+      "bad-settings": "eine Breite oder Tiefe ist keine positive Zahl.",
+      "same-shape": "beide Seiten liegen auf derselben Form.",
+      "not-closed": "die Polylinie ist nicht geschlossen.",
+      "edge-taken": "eine ihrer Kanten hat schon eine andere Zinkung."
+    },
+    "refuseSameEdge": "Das ist die schon gewählte Kante – die Gegenkante anklicken.",
+    "refuseSameShape": "Die Kante am anderen Teil wählen: beide Seiten einer Zinkung können nicht auf einer Form liegen.",
+    "refuseTaken": "Diese Kante hat schon eine Zinkung. Zum Auswählen anklicken.",
+    "refuseLength": "Die beiden Kanten müssen gleich lang sein.",
+    "refuseShaped": "Diese Kante endet an einer verrundeten oder gefasten Ecke. Die Ecke zuerst eckig machen.",
+    "refuseNotEdge": "Diese Kante kann keine Zinkung tragen – ein Rechteck oder eine geschlossene Polylinie verwenden.",
+    "lengthDiffers": "{a} ≠ {b}",
+    "baked": {
+      "one": "{joints} Zinkung festgeschrieben – {shapes} Formen sind jetzt einfache Polylinien.",
+      "other": "{joints} Zinkungen festgeschrieben – {shapes} Formen sind jetzt einfache Polylinien."
+    },
+    "bakedDropped": "{joints} Zinkung(en) festgeschrieben – {shapes} Formen sind jetzt einfache Polylinien; {anchors} Bemaßungen oder Abhängigkeiten daran wurden entfernt."
+  },
   "stitch": {
     "noToolpaths": "Keine Werkzeugwege zum Kacheln — erzeugen Sie zuerst einige Schnitte.",
     "title": "Für eine kleine Maschine kacheln (Stitch)",
@@ -3240,6 +3308,14 @@ export const de: TranslationDictionary = {
       "one": "„{name}“: Eine Form hat eine Ecke mit R{smallest} mm, die ein Werkzeug von ⌀{diameter} mm nicht schneiden kann — dort bleibt R{toolR} mm stehen und das Teil wird falsch geformt. Verwenden Sie ein Werkzeug mit höchstens ⌀{maxTool} mm oder öffnen Sie die Ecke.",
       "other": "„{name}“: {count} Formen haben Ecken mit R{smallest} mm, die ein Werkzeug von ⌀{diameter} mm nicht schneiden kann — dort bleibt R{toolR} mm stehen und das Teil wird falsch geformt. Verwenden Sie ein Werkzeug mit höchstens ⌀{maxTool} mm oder öffnen Sie die Ecken."
     },
+    "finger-joint-length-mismatch": "Eine Fingerzinkung wird nicht gezeichnet: Ihre zwei Kanten sind unterschiedlich lang. Machen Sie sie gleich lang oder entfernen Sie die Zinkung.",
+    "finger-joint-missing-edge": "Eine Fingerzinkung wird nicht gezeichnet: Eine ihrer Kanten existiert nicht mehr (eine Ecke wurde verschoben, hinzugefügt oder gelöscht). Entfernen Sie die Zinkung und wählen Sie die Kanten neu.",
+    "finger-joint-too-short": "Eine Fingerzinkung wird nicht gezeichnet: Ihre Kanten sind für einen Finger mit den eingestellten Rand- und Lückenbreiten zu kurz. Verringern Sie die Breiten.",
+    "finger-joint-cannot-build": "Eine Fingerzinkung wird nicht gezeichnet ({reason}). Öffnen Sie sie im Werkzeug Fingerzinkung, um den Grund zu sehen.",
+    "finger-joint-no-relief": "„{name}“: Eine Fingerzinkung hat keine Eckenfreistellung, daher hinterlässt das ⌀{diameter}-mm-Werkzeug an jedem Finger eine runde Innenecke und die Verbindung schließt nicht. Wählen Sie Dog-Bone oder T-Bone im Werkzeug Fingerzinkung.",
+    "finger-joint-relief-tighter-than-tool": "„{name}“: Die Eckenfreistellung einer Fingerzinkung ist R{radius} mm, kleiner als das ⌀{diameter}-mm-Werkzeug schneiden kann, daher werden die Innenecken nicht frei und die Verbindung schließt nicht. Stellen Sie den Radius auf mindestens {toolR} mm.",
+    "finger-joint-notch-narrower-than-tool": "„{name}“: Eine Fingerzinkung hat {width} mm breite Aussparungen, schmaler als das ⌀{diameter}-mm-Werkzeug, das sie nicht schneiden kann. Verwenden Sie ein kleineres Werkzeug oder verbreitern Sie Finger und Lücken.",
+    "finger-joint-corner-crowded": "Zwei Fingerzinkungen treffen sich an einer Ecke, und Rand plus Lücke ({have} mm) ist kleiner als die Materialstärke ({need} mm), daher stoßen die Finger beider Zinkungen dort zusammen. Stellen Sie die Randbreite auf mindestens {border} mm.",
     "unreachable-features-dead": "„{name}“: Kein Teil seiner Geometrie ist mit dem ⌀{diameter} mm Werkzeug erreichbar — der Werkzeugweg bleibt leer.",
     "unreachable-features-hairline": {
       "one": "„{name}“: {count} Merkmalsbereich ist eine „Haarlinien“-Passung — das Werkzeug passt rechnerisch hinein, aber der Freiraum ist für die Ausräumbewegung zu knapp. Verwenden Sie einen Bohrer, ein kleineres Werkzeug oder vergrößern Sie das Merkmal.",

@@ -100,6 +100,7 @@ describe("the tool reference table matches the tools themselves", () => {
       "mirror",
       "rotate",
       "scale",
+      "fingerJoint",
     ]);
   });
 

@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Finger joints between panels.** Draw the panels of a box at their finished sizes, pick the **Finger Joint** tool, click the edge that gets the fingers, then the edge of the other panel it joins, which gets the slots. The joint stays live: move or resize the panels and the fingers follow; if the two edges stop being the same length, the joint draws plain edges and pre-flight says why. The form sets finger, gap and border widths, the allowance (clearance), the depth (the material thickness unless you untick it) and dog-bone or T-bone corner relief, and opens on the settings you used last. Drag a joint's handles to change its widths, and click the arrow on either side to flip which side of the line it keeps. Right-click for Swap Sides, Reverse Direction, Select All, Copy Settings to All Selected, Bake (turn the joints into plain polylines) and Remove. Copying both panels copies their joint. Pre-flight warns when the relief or the notches are smaller than the cutter, and when two joints crowd one corner. Joints are saved in the `.rcam` file (`fingerJoints`).
+
 ## [2.9.0] — 2026-12-07
 
 ### Added

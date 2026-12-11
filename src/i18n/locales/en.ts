@@ -55,7 +55,8 @@ export const en = {
     "extend": "Extend",
     "mirror": "Mirror",
     "rotate": "Rotate",
-    "scale": "Scale"
+    "scale": "Scale",
+    "fingerJoint": "Finger Joint"
   },
   "designTree": {
     "movedTo": "Moved to {layer}",
@@ -1357,7 +1358,8 @@ export const en = {
     "extend": "Click near an entity's end to extend it to the next boundary",
     "mirror": "Select objects first · click two points to define the mirror axis",
     "rotate": "Select objects first, then drag to rotate them",
-    "scale": "Select objects first, then drag to scale them"
+    "scale": "Select objects first, then drag to scale them",
+    "fingerJoint": "Click an edge for the fingers, then the edge it joins for the slots · Shift+click selects more · right-click for Swap, Bake…"
   },
   "examples": {
     "tufted-door-mat": {
@@ -2464,6 +2466,72 @@ export const en = {
     },
     "sendOneSheet": "This job is nested on several sheets. Generate G-code writes one program per sheet; send them one at a time."
   },
+  "fingerJoint": {
+    "title": "Finger Joint",
+    "fingerWidth": "Finger width",
+    "fingerWidthTip": "How long each finger is along the edge.",
+    "gapWidth": "Gap width",
+    "gapWidthTip": "The space between fingers. The same as the finger width gives the classic even comb.",
+    "borderWidth": "Border width",
+    "borderWidthTip": "Left plain at each end, so this joint keeps clear of the joint on the next edge. Where two joints meet at a corner, border + gap should be at least the material thickness.",
+    "allowance": "Allowance (clearance)",
+    "allowanceTip": "Extra room so the parts slide together: half comes off each finger, half goes onto each slot.",
+    "depthFromSheet": "Depth = material thickness",
+    "depthA": "Fingers depth",
+    "depthATip": "How far the fingers stand out — normally the thickness of the board they go into.",
+    "depthB": "Slots depth",
+    "depthBTip": "How deep the slots are cut — normally the thickness of the board with the fingers.",
+    "relief": "Corner relief",
+    "reliefTip": "A round cutter leaves round inside corners, so a square finger won't seat. Relief cuts a little past each corner (a dog-bone or T-bone).",
+    "reliefNone": "None (square)",
+    "reliefDogbone": "Dog-bone (into the corner)",
+    "reliefTboneBase": "T-bone (along the floor)",
+    "reliefTboneFinger": "T-bone (along the side)",
+    "reliefRadius": "Relief radius",
+    "reliefRadiusTip": "Your cutter's radius, or a little more.",
+    "swapSides": "Swap Sides",
+    "swapSidesTip": "Fingers become slots and slots become fingers.",
+    "reverse": "Reverse Direction",
+    "reverseTip": "Mirror the comb across the drawn line.",
+    "bake": "Bake",
+    "bakeTip": "Turn the joint into plain geometry: its shapes become polylines and no longer follow edits.",
+    "remove": "Remove",
+    "done": "Done",
+    "selectAll": "Select All",
+    "copySettings": "Copy Settings to All Selected",
+    "statusPickA": "Click an edge to get the fingers.",
+    "statusPickB": "Now click the edge it joins — that one gets the slots. Esc cancels.",
+    "statusSelected": {
+      "one": "{n} joint selected. Edit it here or drag its handles; click an arrow to flip the side the line keeps.",
+      "other": "{n} joints selected. Edits here apply to all of them."
+    },
+    "statusProblem": "This joint is not drawn: {reason}",
+    "problem": {
+      "missing-edge": "one of its edges no longer exists.",
+      "length-mismatch": "its two edges are different lengths.",
+      "too-short": "the edges are too short for one finger with these widths.",
+      "finger-too-narrow": "the allowance leaves no finger.",
+      "gap-too-narrow": "the allowance leaves nothing between the slots.",
+      "fillet-too-big": "the corner relief is too big for the fingers or gaps.",
+      "shaped-corner": "a corner at the end of an edge is rounded or cut.",
+      "bad-settings": "a width or depth is not a positive number.",
+      "same-shape": "both sides are on the same shape.",
+      "not-closed": "the polyline is not closed.",
+      "edge-taken": "one of its edges already has another joint."
+    },
+    "refuseSameEdge": "That is the edge you already picked — click the edge it joins.",
+    "refuseSameShape": "Pick the edge on the other part: both sides of a joint can't be on one shape.",
+    "refuseTaken": "That edge already has a joint. Click it to select that joint.",
+    "refuseLength": "The two edges must be the same length.",
+    "refuseShaped": "That edge ends in a rounded or cut corner. Square the corner first.",
+    "refuseNotEdge": "That edge can't take a joint — use a rectangle or a closed polyline.",
+    "lengthDiffers": "{a} ≠ {b}",
+    "baked": {
+      "one": "Baked {joints} joint — {shapes} shapes are now plain polylines.",
+      "other": "Baked {joints} joints — {shapes} shapes are now plain polylines."
+    },
+    "bakedDropped": "Baked {joints} joint(s) — {shapes} shapes are now plain polylines; {anchors} dimensions or constraints on them were removed."
+  },
   "stitch": {
     "noToolpaths": "No toolpaths to tile — generate some cuts first.",
     "title": "Tile for a small machine (Stitch)",
@@ -3227,6 +3295,14 @@ export const en = {
       "one": "\"{name}\": a shape has a corner of R{smallest} mm, which a ⌀{diameter} mm tool cannot cut — it will leave R{toolR} mm there and the part will be the wrong shape. Use a tool of ⌀{maxTool} mm or smaller, or open the corner out.",
       "other": "\"{name}\": {count} shapes have corners of R{smallest} mm, which a ⌀{diameter} mm tool cannot cut — it will leave R{toolR} mm there and the part will be the wrong shape. Use a tool of ⌀{maxTool} mm or smaller, or open the corner out."
     },
+    "finger-joint-length-mismatch": "A finger joint is not drawn: its two edges are different lengths. Make them the same length, or remove the joint.",
+    "finger-joint-missing-edge": "A finger joint is not drawn: one of its edges no longer exists (a corner was moved, added or deleted). Remove the joint and pick the edges again.",
+    "finger-joint-too-short": "A finger joint is not drawn: its edges are too short for one finger with the border and gap widths set. Make the widths smaller.",
+    "finger-joint-cannot-build": "A finger joint is not drawn ({reason}). Open it in the Finger Joint tool to see why.",
+    "finger-joint-no-relief": "\"{name}\": a finger joint has no corner relief, so the ⌀{diameter} mm tool leaves a rounded inside corner at every finger and the joint will not close. Choose Dog Bone or T-Bone in the Finger Joint tool.",
+    "finger-joint-relief-tighter-than-tool": "\"{name}\": a finger joint's corner relief is R{radius} mm, smaller than the ⌀{diameter} mm tool can cut, so the inside corners will not clear and the joint will not close. Set the fillet radius to at least {toolR} mm.",
+    "finger-joint-notch-narrower-than-tool": "\"{name}\": a finger joint has notches {width} mm wide, narrower than the ⌀{diameter} mm tool, so it cannot cut them. Use a smaller tool, or widen the fingers and gaps.",
+    "finger-joint-corner-crowded": "Two finger joints meet at a corner, and border plus gap ({have} mm) is less than the material thickness ({need} mm), so fingers from the two joints run into each other there. Make Border Width at least {border} mm.",
     "unreachable-features-dead": "\"{name}\": no part of its geometry is reachable by the ⌀{diameter} mm tool — the toolpath will be empty.",
     "unreachable-features-hairline": {
       "one": "\"{name}\": {count} feature region is a 'hairline' fit — the tool technically fits, but the clearance is too tight for clearing motion. Use a drill, a smaller tool, or enlarge the feature.",

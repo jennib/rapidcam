@@ -3,13 +3,22 @@
 import type { Vec2 } from "../core/vec2";
 import type { SnapPoint, EntityId, Bounds } from "../model/entities";
 
+/**
+ * How a preview line is drawn, when not the default dashed violet ghost:
+ *   "faded"  — solid and dim: an original edge shown behind what replaced it.
+ *   "hot"    — solid red: what a click would act on (Vectric's hover red).
+ *   "active" — solid selection orange: what is selected in a tool.
+ */
+export type PreviewTone = "faded" | "hot" | "active";
+
 export type PreviewShape =
-  | { kind: "line"; a: Vec2; b: Vec2 }
+  | { kind: "line"; a: Vec2; b: Vec2; tone?: PreviewTone }
   | { kind: "circle"; center: Vec2; radius: number }
   | { kind: "arc"; center: Vec2; radius: number; startAngle: number; endAngle: number }
   | { kind: "bezier"; p0: Vec2; p1: Vec2; p2: Vec2; p3: Vec2 }
   | { kind: "rect"; p0: Vec2; p1: Vec2 }
-  | { kind: "polyline"; points: Vec2[]; closed: boolean }
+  /** `fill` draws a small solid marker (a handle or arrowhead) in the tone's colour. */
+  | { kind: "polyline"; points: Vec2[]; closed: boolean; tone?: PreviewTone; fill?: boolean }
   | { kind: "point"; pos: Vec2 }
   /** Screen-space hint label anchored to a world position (px offset applied after projection). */
   | { kind: "text"; pos: Vec2; text: string; dx?: number; dy?: number };

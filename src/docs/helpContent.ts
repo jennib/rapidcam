@@ -188,10 +188,13 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Modification, Transform & Vector Editing",
     category: "2D Drafting",
     summary:
-      "Master trimming, fillets, chamfers, offsets, mirrors, rotational arrays, scaling, joining, and exploding vector paths.",
+      "Master trimming, fillets, chamfers, finger joints, offsets, mirrors, rotational arrays, scaling, joining, and exploding vector paths.",
     keywords: [
       "fillet",
       "chamfer",
+      "finger joint",
+      "box joint",
+      "dog-bone",
       "trim",
       "extend",
       "offset",
@@ -224,6 +227,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Mirror Tool (M): Select entities, then click two points on the canvas to define a reflection axis line.",
           "Rotate Tool (Q): Select entities, then drag to rotate them about the pivot. For an exact angle, add an angle dimension or drive the entity's Angle field from the properties panel.",
           "Scale Tool (S): Select entities and drag to resize them uniformly about a reference point. For a non-uniform stretch, use the Select tool's transform box handles instead.",
+          "Finger Joint Tool: Join two panels of a box. Draw the panels at their finished outside sizes as rectangles or closed polylines, then click the edge that gets the fingers and the edge of the other panel it joins, which gets the slots. Both edges must be the same length. The joint stays live: move or resize the panels and the fingers follow, and if the two edges stop being the same length it draws plain edges and pre-flight says why. The form sets the finger, gap and border widths, the allowance (clearance: half comes off each finger, half goes onto each slot), the depth (the material thickness unless you untick it) and the corner relief, a dog-bone or T-bone so square fingers seat in the round corners a cutter leaves. Click a joint's edge to select it (Shift+click for more, Esc to let go); drag its handles to set the widths, and click the arrow on either side to flip which side of the line is kept. Right-click for Swap Sides, Reverse Direction, Select All, Copy Settings to All Selected, Bake (turn the joints into plain polylines that no longer follow edits; baking one joint bakes every panel joined to it) and Remove. Where two joints meet at a corner, make border + gap at least the material thickness or the fingers collide; pre-flight warns.",
           "Placing a drawing on the stock: an imported DXF lands wherever the program that drew it put it, which may be beside your blank (RapidCAM tells you when it missed). Select it, right-click, and choose Center on Stock to move it onto the blank unchanged, or Fit to Stock to scale it up or down to fill the blank with a 10mm (½ in) margin. For an edge, open the Properties panel's Transform section: Align to Stock has buttons that move the selection to the stock's left, right, top or bottom edge or its centre line, plus Fit & Center with a margin you set. All of these measure from the stock blank, not the sheet around it.",
         ],
       },

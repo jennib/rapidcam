@@ -72,6 +72,7 @@ const OTHER_COLLECTIONS = [
   "variables",
   "bindings",
   "patterns",
+  "fingerJoints",
   "operations",
   "tools",
 ] as const satisfies readonly (keyof RcamFile)[];

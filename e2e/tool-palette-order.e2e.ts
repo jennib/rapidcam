@@ -75,5 +75,6 @@ test("the palette renders every tool, in registration order, with its group divi
     "Fillet (F)",
     "Trim (T)",
     "Mirror (M)",
+    "Finger Joint",
   ]);
 });

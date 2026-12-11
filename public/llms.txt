@@ -158,6 +158,14 @@ integration guide, inlined as one plain-text document.
   fillet RADIUS for `"round"`/`"inverted"` but the bevel SETBACK for
   `"chamfer"`**; those are the same figure only at a 90° corner, which is why a
   `rectangle` gets away with one meaning.
+- A **box or tray from flat panels**: draw each panel as its own `rectangle` (or
+  closed `polyline`) at its finished outside size, then join mating edges with a
+  `fingerJoints[]` entry — `{"a": {"entityId": "wall", "edgeKey": "mid_t"}, "b":
+  {"entityId": "base", "edgeKey": "mid_b"}, ...}`, side `a` getting the fingers.
+  Do not draw the fingers into the panels: as a joint they follow the panel and
+  the stock thickness, carry the fit allowance and corner relief, and stay
+  editable. The two edges must be the same length. See "Finger joints" in the
+  format guide.
 - An embedded image carrying **`zRangeMM`** is a HEIGHT MAP from an imported STL,
   not a picture: byte 255 is the model's top surface (no cut), byte 0 its base
   (full depth), and `zRangeMM` is the carve depth in mm at true scale. Preserve

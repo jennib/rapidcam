@@ -115,6 +115,7 @@ vocabularies is unchanged.
   "variables": [ /* named numbers, may reference each other */ ],
   "bindings": [ /* headless formula → an entity scalar (e.g. circle radius) */ ],
   "patterns": [ /* linear / circular patterns */ ],
+  "fingerJoints": [ /* optional; finger joints between edges, see below */ ],
   "operations": [ /* CAM toolpaths */ ],
   "tools": [ /* reusable tool definitions referenced by operations */ ],
   "fonts": [ /* embedded non-bundled fonts used by text entities */ ],
@@ -864,6 +865,54 @@ it does not generate geometry on load.
 - **Instances are owned by the pattern.** Editing a single copy — moving or
   re-layering it — is overwritten the next time the pattern regenerates. Edit the
   source (or the pattern params/variables) instead; the copies follow.
+
+## Finger joints
+
+`fingerJoints[]` joins pairs of straight edges with interlocking fingers — the
+usual way to build a box or tray from flat panels. Side `a` gets the fingers,
+side `b` the matching slots. Omitted when there are none.
+
+```jsonc
+{
+  "id": "fj1",
+  "a": { "entityId": "wall-front", "edgeKey": "mid_t" },
+  "b": { "entityId": "base", "edgeKey": "mid_b" },
+  "fingerW": 6.35, "gapW": 6.35, "borderW": 6.35,  // mm
+  "allowance": 0.127,                               // total finger/slot clearance, mm
+  "depthA": 6, "depthB": 6, "depthFromSheet": true, // follow stockThickness
+  "fillet": "dogbone", "filletR": 1.5875            // "none" | "dogbone" | "tbone-base" | "tbone-finger"
+}
+```
+
+- **The shapes are not edited.** A rectangle stays a rectangle with its own
+  corners, constraints and dimensions; the joint is applied to its outline when
+  it is drawn, exported and cut. Change the panel and the joint follows.
+- **Which edges.** A rectangle (`mid_b`, `mid_r`, `mid_t`, `mid_l`) or a closed
+  polyline (`mid_<startVertexId>`, plus `toVertexId` naming the vertex the edge
+  runs to). Both edges must be straight, on two different shapes, the same
+  length (within 0.001 mm), and have square corners at both ends.
+- **Layout.** As many whole fingers as fit between the two borders, a gap at
+  each end, the leftover split equally — so the pattern is the same read from
+  either end, and it does not matter which way the two edges run.
+- **Allowance** is the total clearance: half comes off each finger, half is
+  added to each slot. It is already in the outline, so the profile toolpath needs
+  no allowance of its own.
+- **Depth.** `depthA` is how far side `a`'s fingers reach, `depthB` how far `b`'s
+  slots reach — normally the mating panel's thickness. With `depthFromSheet`,
+  both are a cache of `stockThickness` and are rewritten when it changes.
+- **Where two joints meet at a corner** of one panel (a box's walls), make
+  `borderW + gapW` at least the material thickness, or the fingers of the two
+  joints run into each other; pre-flight warns (`finger-joint-corner-crowded`).
+- **Corner relief** is drawn into the outline (`fillet`, `filletR`), so a round
+  cutter reaches each inside corner. Use a radius at least the cutter's.
+- **`keep`** (per side): `"outside"` (default) — the drawn line is the outside
+  of the joint and everything is cut in from it; `"inside"` — the line is the
+  base of the joint and the fingers stand proud of it. **`reversed`** mirrors
+  that side's comb to the other side of the line.
+- **A joint that cannot be built is not drawn** — both edges stay plain and the
+  app reports why (edges of different length, an edge that no longer exists, an
+  edge too short for one finger, a fillet too big for its finger). It is never
+  moved onto another edge.
 
 ## Features (generator output)
 

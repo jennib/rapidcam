@@ -95,6 +95,11 @@ export const ICONS = {
       '<line x1="4" y1="14" x2="14" y2="20"/>' +
       '<line x1="14" y1="20" x2="20" y2="20"/>',
   ),
+  // Two boards meshing along a seam: one board's fingers in the other's slots.
+  fingerJoint: wrap(
+    '<path d="M3 4 H11 V8 H14 V12 H11 V16 H14 V20 H3 Z"/>' +
+      '<path d="M21 4 H12 V8 H15 V12 H12 V16 H15 V20 H21"/>',
+  ),
   // Scissors over the line they cut — AutoCAD's TRIM symbol.
   //
   // This used to be a horizontal line with a 4-unit gap at the centre and a

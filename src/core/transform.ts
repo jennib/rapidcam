@@ -12,6 +12,7 @@ import {
   PolylineEntity,
   PointEntity,
   RasterImageEntity,
+  RECT_EDGE_KEYS,
   RectEntity,
   TextEntity,
 } from "../model/entities";
@@ -325,9 +326,27 @@ export function applyRotate(
         // Convert rotated rectangle into a PolylineEntity.
         // outlinePoints so a rounded rectangle rotates into a rounded polyline
         // rather than losing its corners on the way through.
+        //
+        // WITHOUT the finger joints: they live on the document and re-apply to
+        // the polyline's edges, so baking the comb into its points as well
+        // would cut every joint twice.
+        const joints = e.edgeJoints;
+        e.edgeJoints = new Map();
         const corners = e.outlinePoints();
+        e.edgeJoints = joints;
+        const named = e.corners();
+        // Each square corner is a vertex of the new polyline; an edge whose two
+        // corners are both square becomes the segment starting at the first.
+        const at = named.map((c) => corners.findIndex((p) => p.x === c.x && p.y === c.y));
         corners.forEach(rotPt);
         const poly = new PolylineEntity(corners, true, e.id);
+        const renames = new Map<string, string>();
+        for (let k = 0; k < 4; k++) {
+          const s = at[k];
+          const t = at[(k + 1) % 4];
+          if (s >= 0 && t === (s + 1) % corners.length) renames.set(RECT_EDGE_KEYS[k], `mid_${poly.vertexIds[s]}`);
+        }
+        if (renames.size > 0) poly.edgeRenames = renames;
         poly.selected = e.selected;
         poly.isConstruction = e.isConstruction;
         entities[i] = poly;
