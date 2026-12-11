@@ -56,7 +56,7 @@ export function jointableEdges(doc: CADDocument): JointableEdge[] {
     if (!e.visible || e.locked) continue;
     if (e instanceof RectEntity) {
       const c = e.corners();
-      RECT_EDGE_KEYS.forEach((k, i) => push(e, k, c[i], c[(i + 1) % 4]));
+      for (const [i, k] of RECT_EDGE_KEYS.entries()) push(e, k, c[i], c[(i + 1) % 4]);
     } else if (e instanceof PolylineEntity && e.closed) {
       const n = e.points.length;
       for (let i = 0; i < n; i++) {
