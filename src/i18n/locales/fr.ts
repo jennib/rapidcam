@@ -3233,6 +3233,14 @@ export const fr: TranslationDictionary = {
       "one": "« {name} » : une forme a un angle de R{smallest} mm, qu'un outil ⌀{diameter} mm ne peut pas couper — il laissera R{toolR} mm à cet endroit et la pièce aura la mauvaise forme. Utilisez un outil de ⌀{maxTool} mm ou moins, ou ouvrez l'angle.",
       "other": "« {name} » : {count} formes ont des angles de R{smallest} mm, qu'un outil ⌀{diameter} mm ne peut pas couper — il laissera R{toolR} mm à cet endroit et la pièce aura la mauvaise forme. Utilisez un outil de ⌀{maxTool} mm ou moins, ou ouvrez l'angle."
     },
+    "finger-joint-length-mismatch": "Un assemblage à entures n’est pas dessiné : ses deux bords n’ont pas la même longueur. Donnez-leur la même longueur, ou supprimez l’assemblage.",
+    "finger-joint-missing-edge": "Un assemblage à entures n’est pas dessiné : l’un de ses bords n’existe plus (un coin a été déplacé, ajouté ou supprimé). Supprimez l’assemblage et choisissez à nouveau les bords.",
+    "finger-joint-too-short": "Un assemblage à entures n’est pas dessiné : ses bords sont trop courts pour un doigt avec les largeurs de marge et d’écart choisies. Réduisez ces largeurs.",
+    "finger-joint-cannot-build": "Un assemblage à entures n’est pas dessiné ({reason}). Ouvrez-le dans l’outil Assemblage à entures pour voir pourquoi.",
+    "finger-joint-no-relief": "« {name} » : un assemblage à entures n’a pas de dégagement d’angle, donc l’outil de ⌀{diameter} mm laisse un angle intérieur arrondi à chaque doigt et l’assemblage ne fermera pas. Choisissez Os de chien ou Os en T dans l’outil Assemblage à entures.",
+    "finger-joint-relief-tighter-than-tool": "« {name} » : le dégagement d’angle d’un assemblage à entures est R{radius} mm, plus petit que ce que l’outil de ⌀{diameter} mm peut couper, donc les angles intérieurs ne seront pas dégagés et l’assemblage ne fermera pas. Réglez le rayon à au moins {toolR} mm.",
+    "finger-joint-notch-narrower-than-tool": "« {name} » : un assemblage à entures a des encoches de {width} mm, plus étroites que l’outil de ⌀{diameter} mm, qui ne peut pas les couper. Utilisez un outil plus petit, ou élargissez doigts et écarts.",
+    "finger-joint-corner-crowded": "Deux assemblages à entures se rejoignent dans un coin, et marge plus écart ({have} mm) est inférieur à l’épaisseur du matériau ({need} mm) : les doigts des deux assemblages s’y heurtent. Réglez la largeur de marge à au moins {border} mm.",
     "unreachable-features-dead": "« {name} » : aucune partie de sa géométrie n'est atteignable par l'outil ⌀{diameter} mm — la trajectoire sera vide.",
     "unreachable-features-hairline": {
       "one": "« {name} » : {count} zone est un ajustement « au fil du rasoir » — l'outil rentre techniquement, mais le jeu est trop serré pour un mouvement de dégagement. Utilisez un foret, un outil plus petit, ou élargissez la zone.",

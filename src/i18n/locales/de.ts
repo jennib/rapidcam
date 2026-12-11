@@ -3240,6 +3240,14 @@ export const de: TranslationDictionary = {
       "one": "„{name}“: Eine Form hat eine Ecke mit R{smallest} mm, die ein Werkzeug von ⌀{diameter} mm nicht schneiden kann — dort bleibt R{toolR} mm stehen und das Teil wird falsch geformt. Verwenden Sie ein Werkzeug mit höchstens ⌀{maxTool} mm oder öffnen Sie die Ecke.",
       "other": "„{name}“: {count} Formen haben Ecken mit R{smallest} mm, die ein Werkzeug von ⌀{diameter} mm nicht schneiden kann — dort bleibt R{toolR} mm stehen und das Teil wird falsch geformt. Verwenden Sie ein Werkzeug mit höchstens ⌀{maxTool} mm oder öffnen Sie die Ecken."
     },
+    "finger-joint-length-mismatch": "Eine Fingerzinkung wird nicht gezeichnet: Ihre zwei Kanten sind unterschiedlich lang. Machen Sie sie gleich lang oder entfernen Sie die Zinkung.",
+    "finger-joint-missing-edge": "Eine Fingerzinkung wird nicht gezeichnet: Eine ihrer Kanten existiert nicht mehr (eine Ecke wurde verschoben, hinzugefügt oder gelöscht). Entfernen Sie die Zinkung und wählen Sie die Kanten neu.",
+    "finger-joint-too-short": "Eine Fingerzinkung wird nicht gezeichnet: Ihre Kanten sind für einen Finger mit den eingestellten Rand- und Lückenbreiten zu kurz. Verringern Sie die Breiten.",
+    "finger-joint-cannot-build": "Eine Fingerzinkung wird nicht gezeichnet ({reason}). Öffnen Sie sie im Werkzeug Fingerzinkung, um den Grund zu sehen.",
+    "finger-joint-no-relief": "„{name}“: Eine Fingerzinkung hat keine Eckenfreistellung, daher hinterlässt das ⌀{diameter}-mm-Werkzeug an jedem Finger eine runde Innenecke und die Verbindung schließt nicht. Wählen Sie Dog-Bone oder T-Bone im Werkzeug Fingerzinkung.",
+    "finger-joint-relief-tighter-than-tool": "„{name}“: Die Eckenfreistellung einer Fingerzinkung ist R{radius} mm, kleiner als das ⌀{diameter}-mm-Werkzeug schneiden kann, daher werden die Innenecken nicht frei und die Verbindung schließt nicht. Stellen Sie den Radius auf mindestens {toolR} mm.",
+    "finger-joint-notch-narrower-than-tool": "„{name}“: Eine Fingerzinkung hat {width} mm breite Aussparungen, schmaler als das ⌀{diameter}-mm-Werkzeug, das sie nicht schneiden kann. Verwenden Sie ein kleineres Werkzeug oder verbreitern Sie Finger und Lücken.",
+    "finger-joint-corner-crowded": "Zwei Fingerzinkungen treffen sich an einer Ecke, und Rand plus Lücke ({have} mm) ist kleiner als die Materialstärke ({need} mm), daher stoßen die Finger beider Zinkungen dort zusammen. Stellen Sie die Randbreite auf mindestens {border} mm.",
     "unreachable-features-dead": "„{name}“: Kein Teil seiner Geometrie ist mit dem ⌀{diameter} mm Werkzeug erreichbar — der Werkzeugweg bleibt leer.",
     "unreachable-features-hairline": {
       "one": "„{name}“: {count} Merkmalsbereich ist eine „Haarlinien“-Passung — das Werkzeug passt rechnerisch hinein, aber der Freiraum ist für die Ausräumbewegung zu knapp. Verwenden Sie einen Bohrer, ein kleineres Werkzeug oder vergrößern Sie das Merkmal.",

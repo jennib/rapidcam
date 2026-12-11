@@ -3241,6 +3241,14 @@ export const es: TranslationDictionary = {
       "one": "\"{name}\": una forma tiene una esquina de R{smallest} mm que una herramienta de ⌀{diameter} mm no puede cortar — dejará R{toolR} mm. Usa una herramienta de ⌀{maxTool} mm o menor.",
       "other": "\"{name}\": {count} formas tienen esquinas de R{smallest} mm que una herramienta de ⌀{diameter} mm no puede cortar — dejarán R{toolR} mm. Usa una herramienta de ⌀{maxTool} mm o menor."
     },
+    "finger-joint-length-mismatch": "Una unión de dedos no se dibuja: sus dos bordes tienen longitudes distintas. Iguala las longitudes o elimina la unión.",
+    "finger-joint-missing-edge": "Una unión de dedos no se dibuja: uno de sus bordes ya no existe (se movió, añadió o eliminó una esquina). Elimina la unión y vuelve a elegir los bordes.",
+    "finger-joint-too-short": "Una unión de dedos no se dibuja: sus bordes son demasiado cortos para un dedo con los anchos de margen y hueco definidos. Reduce esos anchos.",
+    "finger-joint-cannot-build": "Una unión de dedos no se dibuja ({reason}). Ábrela en la herramienta Unión de dedos para ver el motivo.",
+    "finger-joint-no-relief": "\"{name}\": una unión de dedos no tiene alivio de esquina, así que la herramienta de ⌀{diameter} mm deja una esquina interior redondeada en cada dedo y la unión no cerrará. Elige Hueso de perro o Hueso en T en la herramienta Unión de dedos.",
+    "finger-joint-relief-tighter-than-tool": "\"{name}\": el alivio de esquina de una unión de dedos es R{radius} mm, menor de lo que corta la herramienta de ⌀{diameter} mm, así que las esquinas interiores no quedan limpias y la unión no cerrará. Pon el radio del redondeo en al menos {toolR} mm.",
+    "finger-joint-notch-narrower-than-tool": "\"{name}\": una unión de dedos tiene muescas de {width} mm, más estrechas que la herramienta de ⌀{diameter} mm, que no puede cortarlas. Usa una herramienta más pequeña o ensancha dedos y huecos.",
+    "finger-joint-corner-crowded": "Dos uniones de dedos se juntan en una esquina, y margen más hueco ({have} mm) es menor que el grosor del material ({need} mm), así que los dedos de las dos uniones chocan ahí. Pon el ancho de margen en al menos {border} mm.",
     "unreachable-features-dead": "\"{name}\": ninguna parte de su geometría es accesible para la herramienta de ⌀{diameter} mm — la trayectoria estará vacía.",
     "unreachable-features-hairline": {
       "one": "\"{name}\": {count} región tiene un ajuste extremadamente justo — la herramienta cabe pero sin espacio para desbastar. Usa una broca o una herramienta menor.",

@@ -900,6 +900,9 @@ side `b` the matching slots. Omitted when there are none.
 - **Depth.** `depthA` is how far side `a`'s fingers reach, `depthB` how far `b`'s
   slots reach — normally the mating panel's thickness. With `depthFromSheet`,
   both are a cache of `stockThickness` and are rewritten when it changes.
+- **Where two joints meet at a corner** of one panel (a box's walls), make
+  `borderW + gapW` at least the material thickness, or the fingers of the two
+  joints run into each other; pre-flight warns (`finger-joint-corner-crowded`).
 - **Corner relief** is drawn into the outline (`fillet`, `filletR`), so a round
   cutter reaches each inside corner. Use a radius at least the cutter's.
 - **`keep`** (per side): `"outside"` (default) — the drawn line is the outside
