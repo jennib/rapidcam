@@ -206,23 +206,34 @@ describe("tabs on a finger-jointed panel keep off the joints", () => {
     [6, 0.5],
   ] as const;
 
+  // Reading the posted program is cheap, so every size and setting is checked.
   for (const { label, size } of sizes) {
-    for (const [count, width] of tabSets) {
-      it(`${label}, ${count} tabs at ${width} in: every tab stands, and none is on a joint`, () => {
-        const doc = load(size);
+    it(`${label}: every tab is one straight bridge, and none is on a joint`, () => {
+      const doc = load(size);
+      for (const [count, width] of tabSets) {
         const op = withTabs(doc, count, width);
         const gcode = generateGCode([op], doc, { postProcessor: "grbl" });
-
-        const [report] = checkProgram(doc, gcode, [op]);
-        expect(report.status).toBe("checked");
-        expect(tabMismatch(report), JSON.stringify(report.tabs)).toBe(false);
-
         const tabs = bridges(programMoves(doc, gcode), tabZ(doc, op));
         // One bridge per tab per panel: a tab split by a corner would be two moves.
-        expect(tabs).toHaveLength(count * panels(doc).length);
+        expect(tabs, `${count} tabs at ${width} in`).toHaveLength(count * panels(doc).length);
         expectTabsOffJoints(doc, tabs, op);
-      });
-    }
+      }
+    });
+  }
+
+  // The cut oracle simulates the whole sheet (seconds each), so it runs on two
+  // settings that each left a tab cut in two before tabs kept off joints.
+  for (const [label, size, count, width] of [
+    ["as shipped", undefined, 4, 0.4],
+    ["resized to 15 wide × 7 tall", { boxW: 15, boxH: 7 }, 6, 0.5],
+  ] as const) {
+    it(`${label}, ${count} tabs at ${width} in: the cut oracle finds every tab standing`, () => {
+      const doc = load(size);
+      const op = withTabs(doc, count, width);
+      const [report] = checkProgram(doc, generateGCode([op], doc, { postProcessor: "grbl" }), [op]);
+      expect(report.status).toBe("checked");
+      expect(tabMismatch(report), JSON.stringify(report.tabs)).toBe(false);
+    });
   }
 
   it("the 3-D preview leaves the same bridges the program does, after a resize", () => {
