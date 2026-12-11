@@ -293,13 +293,11 @@ export const example: Example = {
       stepdown: 0.125 * IN,
       stepover: 0.4,
       // Holds each panel to the sheet until the last pass; snap and sand.
-      // Tabs are spaced evenly round each outline, and three or four edges of
-      // every panel are fingered, so some tabs land on a joint face whatever
-      // the count. Four at ½ in (¼ in left standing after a ¼ in cutter) is
-      // the choice where no tab straddles a corner on any panel at THESE
-      // sizes. At 0.4 in one did on the left side and was cut into two scraps
-      // (the cut oracle, test/adversary/examples.test.ts, counted it). After a
-      // resize, check the 3D preview: the app cannot yet keep tabs off joints.
+      // Four at ½ in leave ¼ in standing after a ¼ in cutter. Tabs keep off
+      // the joints (cam/tabs.ts, placeTabRegions): on each wall they go along
+      // the open top edge; the bottom, jointed all round, gets them on its
+      // outer faces, never in a slot. That holds at any size and tab setting
+      // (test/tabsAvoidJoints.test.ts resizes the drawer to check).
       tabs: { enabled: true, count: 4, width: 0.5 * IN, height: 0.125 * IN },
     } as CAMOperation;
     doc.operations.push(cut);

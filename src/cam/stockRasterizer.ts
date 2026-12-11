@@ -64,12 +64,14 @@ import { reliefEncodingFor, reliefToolSupported } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
 import { reliefRest, restCentreRegions } from "./rest";
 import { steepSplit } from "./steep";
+import { jointKeepOut } from "./jointTabs";
 import {
-  computeTabRegions,
   pathLengths,
+  placeTabRegions,
   planTabs,
   resolveTabCount,
   splitPathForTabs,
+  type TabKeepOut,
 } from "./tabs";
 import { textToContours } from "./textOutlines";
 import { ballHeight, coneHeight, taperedBallHeight, toolContactField } from "./toolProfile";
@@ -828,9 +830,9 @@ function rasterizeOp(
           sweep,
         );
       else if (ent instanceof RectEntity)
-        rasProfilePolygon(ent.outlinePoints(), op, data, gridW, gridH, stockT, sweep);
+        rasProfilePolygon(ent.outlinePoints(), op, data, gridW, gridH, stockT, sweep, jointKeepOut(ent));
       else if (ent instanceof PolylineEntity && ent.closed)
-        rasProfilePolygon(ent.outlinePoints(), op, data, gridW, gridH, stockT, sweep);
+        rasProfilePolygon(ent.outlinePoints(), op, data, gridW, gridH, stockT, sweep, jointKeepOut(ent));
     }
   }
 }
@@ -1810,6 +1812,8 @@ function rasProfilePolygon(
   _gridH: number,
   stockT: number,
   sweep: SegFn,
+  /** Finger-jointed edges of the part, kept clear of tabs — as cam/gcode.ts does. */
+  tabKeepOut: readonly TabKeepOut[] = [],
 ): void {
   const toolR = op.diameter / 2;
   // On the line: the drawn line itself, wound CCW exactly as profilePolygon
@@ -1887,7 +1891,7 @@ function rasProfilePolygon(
           tabs!.count,
           tabsBySpacing ? tabs!.spacing : undefined,
         );
-        const regions = computeTabRegions(totalLen, tabN, tabs!.width);
+        const regions = placeTabRegions(path, cumLens, tabN, tabs!.width, tabKeepOut, op.diameter);
         const segs = splitPathForTabs(path, cumLens, regions);
         for (const seg of segs) sweep(seg.p0, seg.p1, seg.isTab ? tabDepth : depth);
       }

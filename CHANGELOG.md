@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Tabs on a finger-jointed panel landed on the joints.** Tabs were spaced evenly round each part, so on a jointed panel they fell on joint faces you then had to sand flat, and a tab that crossed the inside corner of a finger was cut into two scraps that held nothing. Tabs now keep off jointed edges: they go along the edges with no joint (a drawer wall's open top). A panel jointed on every edge gets its tabs on the outer faces of the fingers, never in a slot, and no tab crosses a corner. The 3-D preview shows them where the program cuts them. Parts without joints keep their tabs exactly where they were.
 - **Pre-flight warned that a ¼ in bit could not reach parts of a ½ in finger joint.** With ½ in stock and a ¼ in bit, the check reported "feature regions narrower than the tool" that were really slivers 0.01 mm wide, left over from its own arithmetic. They are now ignored; a real narrow slot still warns.
 
 ## [2.9.0] — 2026-12-07

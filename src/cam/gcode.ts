@@ -94,12 +94,14 @@ import {
   restRegions,
 } from "./rest";
 import { finishAllowance } from "./finishAllowance";
+import { jointKeepOut } from "./jointTabs";
 import {
-  computeTabRegions,
   pathLengths,
+  placeTabRegions,
   planTabs,
   resolveTabCount,
   splitPathForTabs,
+  type TabKeepOut,
 } from "./tabs";
 import { estimateGCodeTime, insertTimeEstimateComment, type MachineMotion } from "./timeEstimate";
 import { orderDrillPoints, orderEntitiesByProximity } from "./traverseOptimize";
@@ -201,6 +203,8 @@ function profilePolygon(
   oy: number,
   zOff: number,
   stockThickness: number,
+  /** Finger-jointed edges of the part, kept clear of tabs (cam/jointTabs.ts). */
+  tabKeepOut: readonly TabKeepOut[] = [],
 ): string[] {
   // Which loop of the op this is, for sharing tabs with its neighbours.
   const loopIdx = tabShare ? tabShare.next++ : -1;
@@ -359,7 +363,7 @@ function profilePolygon(
         tabs!.count,
         tabsBySpacing ? tabs!.spacing : undefined,
       );
-      let regions = computeTabRegions(totalLen, tabN, tabs!.width);
+      let regions = placeTabRegions(path, cumLens, tabN, tabs!.width, tabKeepOut, op.diameter);
       const share = tabShare;
       if (share && loopIdx >= 0) {
         if (share.mode === "record") {
@@ -2795,9 +2799,13 @@ function toolpathBody(
           ),
         );
       else if (ent instanceof RectEntity)
-        lines.push(...profilePolygon(ent.outlinePoints(), op, ox, oy, zOff, doc.stockThickness));
+        lines.push(
+          ...profilePolygon(ent.outlinePoints(), op, ox, oy, zOff, doc.stockThickness, jointKeepOut(ent)),
+        );
       else if (ent instanceof PolylineEntity && ent.closed)
-        lines.push(...profilePolygon(ent.outlinePoints(), op, ox, oy, zOff, doc.stockThickness));
+        lines.push(
+          ...profilePolygon(ent.outlinePoints(), op, ox, oy, zOff, doc.stockThickness, jointKeepOut(ent)),
+        );
       else if (ent instanceof PolylineEntity)
         lines.push(`; NOTE: open polyline (${ent.id}) skipped — profile requires closed geometry`);
       else if (ent instanceof LineEntity)
