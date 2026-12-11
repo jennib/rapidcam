@@ -1,5 +1,6 @@
 import { captureError } from "../analytics";
 import { ICONS } from "../tools/icons";
+import { MOUSE_NOTCH_ZOOM, WheelGesture } from "../view/wheelGesture";
 import { type HeightMap, LASER_BURN_DEPTH_MM, type RasterEvent } from "./stockRasterizer";
 import {
   gcodeToWorld,
@@ -632,6 +633,13 @@ void main() {
 const DEFAULT_YAW = Math.PI / 4;
 const DEFAULT_PITCH = Math.atan(1 / Math.sqrt(2)); // ~35.26° isometric
 const DEFAULT_ZOOM = 1.0;
+/**
+ * The preview's zoom per wheel step is gentler than the design canvas's: one
+ * mouse notch (a delta of 100) zoomed 0.92x here, 0.86x there. Raising the
+ * canvas factor to this power keeps the notch at 0.92 while a pinch's small
+ * deltas now zoom in proportion instead of a full step each.
+ */
+const PREVIEW_WHEEL_ZOOM_EXPONENT = Math.log(0.92) / Math.log(MOUSE_NOTCH_ZOOM);
 
 /** Ceiling on the preview's device-pixel ratio. See {@link WebGLPreview.handleResize}. */
 const MAX_PREVIEW_DPR = 2;
@@ -1029,6 +1037,7 @@ export class WebGLPreview {
   private zoom = DEFAULT_ZOOM;
   private dragging = false;
   private panning = false;
+  private readonly wheelGesture = new WheelGesture();
   private lastMx = 0;
   private lastMy = 0;
   // Pan offset applied to the camera target (world-space)
@@ -2242,6 +2251,29 @@ export class WebGLPreview {
     }
   }
 
+  /**
+   * Move the scene by a screen delta: translate the target along the camera's
+   * right/up directions, so what is under the pointer follows it.
+   *   right = (cos(yaw), 0, -sin(yaw))
+   *   up    = (-sin(yaw)*sin(pitch), cos(pitch), -cos(yaw)*sin(pitch))
+   */
+  private panScreen(dx: number, dy: number): void {
+    const dist = (this.viewMetrics().diag * 1.4) / this.zoom;
+    const speed = dist / (this.canvas.height || 1);
+    const ry = this.yaw,
+      rp = this.pitch;
+    const rightX = Math.cos(ry),
+      rightZ = -Math.sin(ry);
+    const upX = -Math.sin(ry) * Math.sin(rp),
+      upY = Math.cos(rp),
+      upZ = -Math.cos(ry) * Math.sin(rp);
+    this.panX -= dx * speed * rightX;
+    this.panZ -= dx * speed * rightZ;
+    this.panX += dy * speed * upX;
+    this.panY += dy * speed * upY;
+    this.panZ += dy * speed * upZ;
+  }
+
   private bindOrbitControls(): void {
     const c = this.canvas;
     const signal = this.abortController.signal;
@@ -2286,23 +2318,7 @@ export class WebGLPreview {
             this.pitch = Math.max(0.08, Math.min(limit, this.pitch + dy * 0.006));
           }
         } else {
-          // Pan: translate target in camera right/up directions.
-          // right = (cos(yaw), 0, -sin(yaw))
-          // up    = (-sin(yaw)*sin(pitch), cos(pitch), -cos(yaw)*sin(pitch))
-          const dist = (this.viewMetrics().diag * 1.4) / this.zoom;
-          const speed = dist / (this.canvas.height || 1);
-          const ry = this.yaw,
-            rp = this.pitch;
-          const rightX = Math.cos(ry),
-            rightZ = -Math.sin(ry);
-          const upX = -Math.sin(ry) * Math.sin(rp),
-            upY = Math.cos(rp),
-            upZ = -Math.cos(ry) * Math.sin(rp);
-          this.panX -= dx * speed * rightX;
-          this.panZ -= dx * speed * rightZ;
-          this.panX += dy * speed * upX;
-          this.panY += dy * speed * upY;
-          this.panZ += dy * speed * upZ;
+          this.panScreen(dx, dy);
         }
         this.draw();
       },
@@ -2329,7 +2345,15 @@ export class WebGLPreview {
       "wheel",
       (e) => {
         e.preventDefault();
-        const factor = e.deltaY > 0 ? 0.92 : 1.0 / 0.92;
+        // Touchpad two-finger scroll pans, pinch and the mouse wheel zoom: the
+        // same rules as the design canvas.
+        const action = this.wheelGesture.interpret(e);
+        if (action.kind === "pan") {
+          this.panScreen(action.dx, action.dy);
+          this.draw();
+          return;
+        }
+        const factor = action.factor ** PREVIEW_WHEEL_ZOOM_EXPONENT;
         const newZoom = Math.max(0.15, Math.min(8, this.zoom * factor));
         if (newZoom === this.zoom) return;
 
