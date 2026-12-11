@@ -35,6 +35,9 @@ const WHEEL_ZOOM_RATE = 0.0015;
 /** Zoom per pixel of delta for a pinch, whose deltas are a few px each. */
 const PINCH_ZOOM_RATE = 0.01;
 
+/** The zoom factor one mouse notch out gives (a delta of 100 pixels). */
+export const MOUSE_NOTCH_ZOOM = Math.exp(-100 * WHEEL_ZOOM_RATE);
+
 const DOM_DELTA_PIXEL = 0;
 const DOM_DELTA_LINE = 1;
 /** Pixels per line when a line-mode event is panned (Shift + wheel in Firefox). */

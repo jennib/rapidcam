@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { GESTURE_GAP_MS, type WheelInput, WheelGesture } from "../src/view/wheelGesture";
+import {
+  GESTURE_GAP_MS,
+  MOUSE_NOTCH_ZOOM,
+  type WheelInput,
+  WheelGesture,
+} from "../src/view/wheelGesture";
 
 function wheel(over: Partial<WheelInput>): WheelInput {
   return {
@@ -37,6 +42,11 @@ describe("WheelGesture", () => {
     const a = g.interpret(wheel({ deltaY: 100, timeStamp: 1000 }));
     expect(a.kind).toBe("zoom");
     if (a.kind === "zoom") expect(a.factor).toBeLessThan(1); // scroll down = zoom out
+  });
+
+  it("MOUSE_NOTCH_ZOOM is what a mouse notch out actually zooms (the 3D preview scales from it)", () => {
+    const a = new WheelGesture().interpret(wheel({ deltaY: 100, timeStamp: 1000 }));
+    expect(a).toEqual({ kind: "zoom", factor: MOUSE_NOTCH_ZOOM });
   });
 
   it("zooms on a Firefox mouse notch (line mode) at the same rate as Chrome's", () => {
