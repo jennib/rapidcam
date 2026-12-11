@@ -3294,6 +3294,10 @@ export const es: TranslationDictionary = {
       "one": "\"{name}\": {count} forma elegida está dentro de {names}. Un perfil exterior corta alrededor de ella y la deja como un tapón suelto, y la fresa mecaniza parte de {names} junto a ella. Para cortarla como agujero, usa Perfil (interior) en una trayectoria propia, aparte del contorno.",
       "other": "\"{name}\": {count} formas elegidas están dentro de {names}. Un perfil exterior corta alrededor de cada una y las deja como tapones sueltos, y la fresa mecaniza parte de {names} junto a ellas. Para cortarlas como agujeros, usa Perfil (interior) en una trayectoria propia, aparte del contorno."
     },
+    "profile-gap-nearly-shared": {
+      "one": "«{name}»: {count} par de piezas está separado {gaps}. Es más de los {cut} mm que necesita este corte, pero menos que dos cortes: la fresa pasa dos veces por la franja entre ellas, solapándose, y cada pasada se come parte de las pestañas de la otra pieza. Ajuste la separación a {cut} mm: así las piezas comparten una sola línea de corte y usan menos tablero.",
+      "other": "«{name}»: {count} pares de piezas están separados {gaps}. Es más de los {cut} mm que necesita este corte, pero menos que dos cortes: la fresa pasa dos veces por la franja entre ellas, solapándose, y cada pasada se come parte de las pestañas de la otra pieza. Ajuste la separación a {cut} mm: así las piezas comparten una sola línea de corte y usan menos tablero."
+    },
     "rotary-wrap-overlap": "\"{name}\": esta forma mide {span} mm alrededor del cilindro, pero una vuelta completa son solo {circ} mm (⌀{dia} mm). La forma da {deg}° y se solapa con su propio inicio, así que la misma franja se mecaniza dos veces. Reduce la forma a {circ} mm o menos alrededor del cilindro, o usa un diámetro mayor. (Una espiral hecha a propósito es válida — ignora este aviso.)",
     "pocket-nested-outline": {
       "one": "\"{name}\": {count} contorno seleccionado está dentro de otro contorno seleccionado, por lo que se vaciará en lugar de quedar como isla. Para conservarlo como isla, selecciona \"Clic dentro de un área (relleno por inundación)\".",

@@ -93,6 +93,7 @@ import {
   restCentreRegions,
   restRegions,
 } from "./rest";
+import { finishAllowance } from "./finishAllowance";
 import {
   computeTabRegions,
   pathLengths,
@@ -124,18 +125,73 @@ export function getPostProcessor(name: string): PostProcessor {
 // --- profile -----------------------------------------------------------------
 
 /** Compute normalised entry/exit tangent and optional lead geometry for a closed path. */
-/** Default radial finishing allowance (mm) when finishPass is on without an explicit value. */
-const FINISH_ALLOWANCE_DEFAULT = 0.2;
+// Lives in its own module so the pre-flight and the nester can read it without
+// pulling in the whole post; re-exported for existing importers.
+export { finishAllowance } from "./finishAllowance";
 
 /**
- * Effective finishing allowance for an op: 0 when off, otherwise the requested
- * value clamped below the tool radius so the finish lap still plunges through
- * already-cleared stock (its centre stays inside the rough kerf).
+ * Tabs shared between the loops of ONE outside-profile operation.
+ *
+ * Parts nested a cutter apart share a cut line: each one's lap runs half a tool
+ * outside its own edge, so neighbouring laps lie on top of each other (or
+ * within a cutter of it). Each loop places its tabs by its OWN perimeter, so the
+ * tabs one part left on that line sat right where its neighbour's full-depth
+ * pass went — and were cut away. On a real carcass sheet, three of four panels
+ * were held by nothing on the last pass.
+ *
+ * The fix is that every loop rides over every tab placed within a cutter of
+ * its path, its own and its neighbours'. Placing them needs every loop's tabs
+ * before the first is cut, so a tabbed outside profile is posted twice:
+ * "record" collects where each loop puts its tabs (the output is discarded),
+ * "apply" posts it for real with the neighbours' tabs added. Generation is
+ * deterministic, so loop k in one pass is loop k in the other.
  */
-export function finishAllowance(op: CAMOperation): number {
-  if (!op.finishPass) return 0;
-  const a = op.finishAllowance ?? FINISH_ALLOWANCE_DEFAULT;
-  return Math.max(0, Math.min(a, (op.diameter / 2) * 0.8));
+interface TabShare {
+  mode: "record" | "apply";
+  /** The next loop's index; reset between the two passes. */
+  next: number;
+  /** Per loop index: the XY spans its own tabs ride over. */
+  spans: Map<number, [Vec2, Vec2][]>;
+  /** A tab closer to a path than this is one the path's cutter would eat into. */
+  reach: number;
+}
+let tabShare: TabShare | null = null;
+
+/** Neighbour tab spans lying within `reach` of, and parallel to, an edge of `path`, as arc-length regions. */
+function borrowedTabRegions(
+  path: Vec2[],
+  cumLens: number[],
+  share: TabShare,
+  own: number,
+): { sStart: number; sEnd: number }[] {
+  const out: { sStart: number; sEnd: number }[] = [];
+  const n = path.length;
+  for (const [idx, spans] of share.spans) {
+    if (idx === own) continue;
+    for (const [a, b] of spans) {
+      const sl = Math.hypot(b.x - a.x, b.y - a.y);
+      if (sl < 1e-9) continue;
+      for (let i = 0; i < n; i++) {
+        const p0 = path[i];
+        const p1 = path[(i + 1) % n];
+        const L = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+        if (L < 1e-9) continue;
+        const ux = (p1.x - p0.x) / L,
+          uy = (p1.y - p0.y) / L;
+        // Parallel to this edge, and close enough that this cutter reaches it.
+        if (Math.abs(ux * (b.y - a.y) - uy * (b.x - a.x)) / sl > 1e-3) continue;
+        const da = Math.abs(ux * (a.y - p0.y) - uy * (a.x - p0.x));
+        const db = Math.abs(ux * (b.y - p0.y) - uy * (b.x - p0.x));
+        if (da >= share.reach || db >= share.reach) continue;
+        const ta = ux * (a.x - p0.x) + uy * (a.y - p0.y);
+        const tb = ux * (b.x - p0.x) + uy * (b.y - p0.y);
+        const lo = Math.max(0, Math.min(ta, tb));
+        const hi = Math.min(L, Math.max(ta, tb));
+        if (hi - lo > 1e-6) out.push({ sStart: cumLens[i] + lo, sEnd: cumLens[i] + hi });
+      }
+    }
+  }
+  return out;
 }
 
 function profilePolygon(
@@ -146,6 +202,8 @@ function profilePolygon(
   zOff: number,
   stockThickness: number,
 ): string[] {
+  // Which loop of the op this is, for sharing tabs with its neighbours.
+  const loopIdx = tabShare ? tabShare.next++ : -1;
   const toolR = op.diameter / 2;
   // Normalise winding to CCW so "outside" (+toolR) always expands and "inside"
   // (-toolR) always shrinks, regardless of how the source geometry was wound.
@@ -301,7 +359,18 @@ function profilePolygon(
         tabs!.count,
         tabsBySpacing ? tabs!.spacing : undefined,
       );
-      const regions = computeTabRegions(totalLen, tabN, tabs!.width);
+      let regions = computeTabRegions(totalLen, tabN, tabs!.width);
+      const share = tabShare;
+      if (share && loopIdx >= 0) {
+        if (share.mode === "record") {
+          const mine = share.spans.get(loopIdx) ?? [];
+          for (const s of splitPathForTabs(path, cumLens, regions))
+            if (s.isTab) mine.push([s.p0, s.p1]);
+          share.spans.set(loopIdx, mine);
+        } else {
+          regions = regions.concat(borrowedTabRegions(path, cumLens, share, loopIdx));
+        }
+      }
       const segs = splitPathForTabs(path, cumLens, regions);
 
       // Walk the split segments, arc-fitting each maximal run of material-cutting
@@ -3224,19 +3293,38 @@ function emitProgram(
       const width = (2 * Math.abs(op.depth) * Math.tan(halfAngle)).toFixed(3);
       lines.push(`; V-Bit effective cut width at ${op.depth}mm: ${width}mm`);
     }
-    for (const l of toolpathBody(
-      op,
-      ops.slice(0, i),
-      doc,
-      ox,
-      oy,
-      zOffset,
-      pp,
-      opts.bed,
-      opts.inlaySide ?? "female",
-      blade,
-    ))
-      lines.push(l); // not spread: a relief op can emit 100k+ lines
+    const body = () =>
+      toolpathBody(
+        op,
+        ops.slice(0, i),
+        doc,
+        ox,
+        oy,
+        zOffset,
+        pp,
+        opts.bed,
+        opts.inlaySide ?? "female",
+        blade,
+      );
+    // A tabbed outside profile is posted twice: once to learn where every loop
+    // puts its tabs, once for real with each loop also riding over the tabs its
+    // neighbours left within a cutter of it. See TabShare.
+    let posted: string[];
+    if (!knife && op.type === "profile" && op.side === "outside" && op.tabs?.enabled) {
+      // A neighbour tab a whole cutter away is only grazed. The margin is wider
+      // than the offset engine's rounding, which put 2D-apart parts' laps a
+      // hair under D apart and had them borrowing tabs across a real gap.
+      tabShare = { mode: "record", next: 0, spans: new Map(), reach: op.diameter - 0.05 };
+      try {
+        body();
+        tabShare.mode = "apply";
+        tabShare.next = 0;
+        posted = body();
+      } finally {
+        tabShare = null;
+      }
+    } else posted = body();
+    for (const l of posted) lines.push(l); // not spread: a relief op can emit 100k+ lines
     lines.push("");
   }
 

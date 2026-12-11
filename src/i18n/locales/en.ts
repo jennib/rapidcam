@@ -3280,6 +3280,10 @@ export const en = {
       "one": "\"{name}\": {count} picked shape sits inside {names}. An outside profile cuts around it and leaves it as a loose plug, and the cutter machines away part of the {names} next to it. To cut it as a hole, use Profile (inside) in a toolpath of its own, apart from the outline.",
       "other": "\"{name}\": {count} picked shapes sit inside {names}. An outside profile cuts around each of them and leaves them as loose plugs, and the cutter machines away part of the {names} next to them. To cut them as holes, use Profile (inside) in a toolpath of their own, apart from the outline."
     },
+    "profile-gap-nearly-shared": {
+      "one": "\"{name}\": {count} pair of parts is {gaps} apart. That is more than the {cut}mm this cut needs but less than two cuts, so the cutter goes down the strip between them twice, overlapping itself, and each pass eats into the other part's tabs. Set the gap to {cut}mm: the parts then share one cut line and use less sheet.",
+      "other": "\"{name}\": {count} pairs of parts are {gaps} apart. That is more than the {cut}mm this cut needs but less than two cuts, so the cutter goes down the strip between them twice, overlapping itself, and each pass eats into the other part's tabs. Set the gap to {cut}mm: the parts then share one cut line and use less sheet."
+    },
     "rotary-wrap-overlap": "\"{name}\": this shape runs {span} mm around the cylinder, but one full turn is only {circ} mm (⌀{dia} mm). The shape goes {deg}° round and laps over its own start, so the same strip is cut twice. Make the shape {circ} mm or less around the cylinder, or use a larger diameter. (A deliberate spiral is fine — ignore this.)",
     "pocket-nested-outline": {
       "one": "\"{name}\": {count} picked outline lies inside another picked outline, so it is cleared too instead of being left standing as an island. To leave it standing, set \"What to cut\" to \"Click inside an area (flood fill)\" and click between the shapes.",
