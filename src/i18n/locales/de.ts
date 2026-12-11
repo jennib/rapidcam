@@ -312,6 +312,7 @@ export const de: TranslationDictionary = {
     "explode-block": "Block auflösen",
     "save-block": "Block in der Bibliothek speichern",
     "insert-block": "Block einfügen…",
+    "nest-parts": "Teile auf Platten verschachteln…",
     "trace-image": "Kontur nachzeichnen…",
     "linear-pattern": "Lineares Muster…",
     "circular-pattern": "Kreismuster…",

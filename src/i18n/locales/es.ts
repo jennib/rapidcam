@@ -314,6 +314,7 @@ export const es: TranslationDictionary = {
     "explode-block": "Descomponer bloque",
     "save-block": "Guardar bloque en la biblioteca",
     "insert-block": "Insertar bloque…",
+    "nest-parts": "Anidar piezas en tableros…",
     "trace-image": "Vectorizar contorno…",
     "linear-pattern": "Patrón lineal…",
     "circular-pattern": "Patrón circular…",
