@@ -85,8 +85,8 @@ export const HELP_TOPICS: HelpTopic[] = [
         heading: "Viewport Navigation & Mouse Controls",
         body: "Seamlessly navigate the 2D design workspace using intuitive mouse gestures and keyboard shortcuts:",
         tips: [
-          "Pan Canvas: Hold (Space + Left Click Drag), or click and drag with the (Middle Mouse Button).",
-          "Zoom: Roll the (Mouse Scroll Wheel), or pinch on multi-touch trackpads. RapidCAM zooms directly toward your cursor position.",
+          "Pan Canvas: Hold (Space + Left Click Drag), drag with the (Middle Mouse Button), or scroll with two fingers on a touchpad. (Shift + Mouse Wheel) pans sideways.",
+          "Zoom: Roll the (Mouse Scroll Wheel), or pinch on a touchpad (Ctrl + two-finger scroll works too). RapidCAM zooms directly toward your cursor position.",
           "Select Objects: Left-click on any line, arc, or shape. Hold (Shift) while clicking or dragging a marquee box to multi-select.",
           "Deselect / Cancel Action: Press (Escape) or click on empty canvas space.",
           "Fit View: View menu → Fit View, or right-click the canvas → Fit View, to auto-center and frame all geometry. (There is no single-key shortcut — F is the Fillet tool.)",
@@ -1253,6 +1253,7 @@ export const HELP_TOPICS: HelpTopic[] = [
               "Fit the whole drawing in the window (Zoom Extents). The reflex for when the drawing has gone off screen.",
             ],
             ["Mouse Wheel", "Zoom in / out at cursor location."],
+            ["Two-finger scroll", "Pan on a touchpad. Pinch to zoom."],
             ["Escape", "Cancel active tool / Deselect all / Return to Select tool."],
           ],
         },
