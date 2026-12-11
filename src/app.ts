@@ -139,6 +139,7 @@ import type {
 } from "./view/overlay";
 import { Renderer } from "./view/renderer";
 import { Viewport } from "./view/viewport";
+import { WheelGesture } from "./view/wheelGesture";
 
 const HOVER_TOLERANCE_PX = 8;
 
@@ -2176,11 +2177,15 @@ export class App {
     }
   }
 
+  /** Touchpad two-finger scroll pans; pinch and the mouse wheel zoom. */
+  private readonly wheelGesture = new WheelGesture();
+
   private onWheel = (ev: WheelEvent): void => {
     ev.preventDefault();
     const screen = this.screenOf(ev);
-    const factor = Math.exp(-ev.deltaY * 0.0015);
-    this.view.zoomAt(screen, factor);
+    const action = this.wheelGesture.interpret(ev);
+    if (action.kind === "pan") this.view.panBy(action.dx, action.dy);
+    else this.view.zoomAt(screen, action.factor);
     this.statusBar.setCursor(this.view.screenToWorld(screen));
     this.requestRender();
   };
