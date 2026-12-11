@@ -299,6 +299,7 @@ export const zh: TranslationDictionary = {
     "explode-block": "炸开块",
     "save-block": "将块保存到库",
     "insert-block": "插入块…",
+    "nest-parts": "将零件排版到板材…",
     "trace-image": "描摹轮廓…",
     "linear-pattern": "线性阵列…",
     "circular-pattern": "环形阵列…",

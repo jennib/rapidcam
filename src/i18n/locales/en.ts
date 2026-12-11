@@ -300,6 +300,7 @@ export const en = {
     "explode-block": "Explode Block",
     "save-block": "Save Block to Library",
     "insert-block": "Insert Block…",
+    "nest-parts": "Nest Parts on Sheets…",
     "trace-image": "Trace Outline…",
     "linear-pattern": "Linear Pattern…",
     "circular-pattern": "Circular Pattern…",

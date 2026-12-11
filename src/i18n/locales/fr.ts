@@ -306,6 +306,7 @@ export const fr: TranslationDictionary = {
     "explode-block": "Décomposer le bloc",
     "save-block": "Enregistrer le bloc dans la bibliothèque",
     "insert-block": "Insérer un bloc…",
+    "nest-parts": "Imbriquer les pièces sur des panneaux…",
     "trace-image": "Tracer le contour…",
     "linear-pattern": "Répétition linéaire…",
     "circular-pattern": "Répétition circulaire…",

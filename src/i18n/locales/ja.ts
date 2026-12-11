@@ -301,6 +301,7 @@ export const ja: TranslationDictionary = {
     "explode-block": "ブロックを分解",
     "save-block": "ブロックをライブラリに保存",
     "insert-block": "ブロックを挿入…",
+    "nest-parts": "パーツを板材にネスティング…",
     "trace-image": "輪郭をトレース…",
     "linear-pattern": "直線状パターン…",
     "circular-pattern": "円形パターン…",
