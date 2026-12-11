@@ -79,3 +79,50 @@ test("click two edges to join them, edit, right-click, delete, undo", async ({ p
   await page.keyboard.press("Control+z");
   await expect.poll(async () => (await state()).joints.length).toBe(1);
 });
+
+/**
+ * The panel opens under the toolbars, 96px down. Its stylesheet cap was the
+ * whole window height, so on a laptop-height window the footer — Done, and the
+ * Swap / Reverse / Bake / Remove buttons — sat below the bottom of the screen
+ * and the panel had to be dragged up to reach them. Layout only exists in a
+ * real browser, so this is an e2e (happy-dom has none).
+ */
+test("the panel fits a short window: its buttons stay on screen, the settings scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 620 });
+  await openDoc(page, twoPanels());
+  await page.locator('#toolpalette [data-tip="Finger Joint"]').click();
+  const panel = page.locator(".fj-panel");
+  await expect(panel).toBeVisible();
+
+  const measure = () =>
+    page.evaluate(() => {
+      const p = document.querySelector(".fj-panel") as HTMLElement;
+      const body = p.querySelector(".tp-dialog-body") as HTMLElement;
+      const ids = ["fj-swap", "fj-reverse", "fj-bake", "fj-remove"];
+      const done = [...p.querySelectorAll("button")].find((b) => /Done/.test(b.textContent ?? "")) as HTMLElement;
+      const buttons = [...ids.map((id) => p.querySelector(`[data-testid="${id}"]`) as HTMLElement), done];
+      return {
+        win: window.innerHeight,
+        panelBottom: p.getBoundingClientRect().bottom,
+        buttonBottoms: buttons.map((b) => b.getBoundingClientRect().bottom),
+        // CONTROL: the settings really are taller than the room they get, or
+        // "everything fits" would pass on a window tall enough not to matter.
+        bodyOverflows: body.scrollHeight > body.clientHeight + 1,
+      };
+    });
+
+  let m = await measure();
+  expect(m.bodyOverflows, "the settings don't overflow at this size: the test proves nothing").toBe(true);
+  expect(m.panelBottom).toBeLessThanOrEqual(m.win);
+  for (const b of m.buttonBottoms) expect(b).toBeLessThanOrEqual(m.win);
+
+  // Dragged lower, it shrinks to fit again instead of running off the bottom.
+  const hdr = await panel.locator(".tp-dialog-header").boundingBox();
+  await page.mouse.move(hdr!.x + 40, hdr!.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(hdr!.x + 40, hdr!.y + 130, { steps: 5 });
+  await page.mouse.up();
+  m = await measure();
+  expect(m.panelBottom).toBeLessThanOrEqual(m.win);
+  for (const b of m.buttonBottoms) expect(b).toBeLessThanOrEqual(m.win);
+});

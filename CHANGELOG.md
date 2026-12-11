@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - **Pre-flight warned that a ¼ in bit could not reach parts of a ½ in finger joint.** With ½ in stock and a ¼ in bit, the check reported "feature regions narrower than the tool" that were really slivers 0.01 mm wide, left over from its own arithmetic. They are now ignored; a real narrow slot still warns.
+- **The Finger Joint panel ran off the bottom of a laptop screen,** so Done and the joint buttons could only be reached by dragging it up. It now fits between its top edge and the bottom of the window, wherever you drag it, and its buttons stay in view while the settings scroll.
 
 ## [2.9.0] — 2026-12-07
 
