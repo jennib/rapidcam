@@ -63,7 +63,7 @@ export function entityPreviews(entities: Entity[], offset: Vec2 = NO_OFFSET): Pr
       // A filleted or chamfered rectangle is still a RectEntity. Previewing it
       // from bounds would square off the very corners the user asked for, so
       // only a plain rectangle takes the cheap path.
-      if (e.cornerRadii.some((r) => r > 0)) {
+      if (e.hasShapedOutline()) {
         shapes.push({ kind: "polyline", points: e.outlinePoints().map(add), closed: true });
       } else {
         const b = e.bounds();

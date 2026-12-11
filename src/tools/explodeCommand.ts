@@ -68,7 +68,7 @@ function explodeRectangle(rect: RectEntity): {
   // take the rigid-rectangle constraint set: those four lines no longer meet,
   // and a corner cut off is not a corner to make coincident. AutoCAD explodes a
   // polyline with bulges the same way, into lines and arcs.
-  if (rect.hasShapedCorners()) {
+  if (rect.hasShapedOutline()) {
     return {
       lines: rect.outlineParts().map((p) =>
         p.kind === "line"

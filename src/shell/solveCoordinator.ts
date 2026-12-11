@@ -169,6 +169,8 @@ export class SolveCoordinator {
       this.doc.operations,
     );
     const res = solve(this.doc, pins);
+    // Joints follow their panels, mid-drag too: it is arithmetic per joint.
+    this.doc.syncJoints();
 
     if (!pins) {
       this.lastResult = res;

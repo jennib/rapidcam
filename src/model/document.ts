@@ -768,6 +768,8 @@ import {
 import { type Dimension, dimensionHitDistance } from "./dimensions";
 import { uniqueId } from "./ids";
 import { clonePatternDef, type PatternDef } from "./patterns";
+import { cloneFingerJoint, type FingerJointDef } from "./fingerJoint";
+import { syncFingerJoints, type JointSyncProblem } from "./fingerJointSync";
 import type { StockContext, Variable } from "./variables";
 
 /** Constraint types that tie one entity's POSITION to another's — see carriedBy. */
@@ -1498,6 +1500,8 @@ export interface DocSnapshot {
   operations?: CAMOperation[];
   tools?: ToolDef[];
   patterns?: PatternDef[];
+  /** Omitted when there are none, so a file without joints re-saves unchanged. */
+  fingerJoints?: FingerJointDef[];
   isConstructionMode: boolean;
   selectedPoints: PointRef[];
   selectedConstraintId: string | null;
@@ -1869,6 +1873,14 @@ export class CADDocument {
   blockDefinitions: BlockDefinition[] = [];
   features: FeatureInstance[] = [];
   patterns: PatternDef[] = [];
+  /**
+   * Finger joints between pairs of edges (see model/fingerJoint.ts). The truth
+   * for every jointed edge: shapes only carry a runtime copy, which
+   * {@link syncJoints} writes.
+   */
+  fingerJoints: FingerJointDef[] = [];
+  /** Joints that could not be built on the last sync, and why. Not saved. */
+  fingerJointProblems: Map<string, JointSyncProblem> = new Map();
   layers: LayerDef[] = [defaultLayer()];
   activeLayerId: string = DEFAULT_LAYER_ID;
   constraints: Constraint[] = [];
@@ -2182,6 +2194,8 @@ export class CADDocument {
     this.groups = [];
     this.features = [];
     this.patterns = [];
+    this.fingerJoints = [];
+    this.fingerJointProblems = new Map();
     this.layers = [defaultLayer()];
     this.activeLayerId = DEFAULT_LAYER_ID;
     this.operations = [];
@@ -2246,6 +2260,13 @@ export class CADDocument {
     // reference held across a removal — e.g. during pattern regeneration — stays
     // live.
     this.patterns = this.patterns.filter((p) => p.sourceIds.every((id) => ids.has(id)));
+    // A joint whose SHAPE is gone goes with it, and its partner's edge is plain
+    // again. (A shape that is still here but lost the EDGE keeps the joint, which
+    // reports itself broken — it is never re-pointed at another edge.)
+    if (this.fingerJoints.length) {
+      this.fingerJoints = this.fingerJoints.filter((j) => ids.has(j.a.entityId) && ids.has(j.b.entityId));
+      this.syncJoints();
+    }
     for (const p of this.patterns) {
       p.instanceIds = p.instanceIds
         .map((inst) => inst.filter((id) => ids.has(id)))
@@ -2854,6 +2875,7 @@ export class CADDocument {
         ...(f.keyIds ? { keyIds: { ...f.keyIds } } : {}),
       })),
       patterns: this.patterns.map(clonePatternDef),
+      ...(this.fingerJoints.length ? { fingerJoints: this.fingerJoints.map(cloneFingerJoint) } : {}),
       layers: this.layers.map(cloneLayer),
       activeLayerId: this.activeLayerId,
       operations: this.operations.map((op) => ({
@@ -2994,6 +3016,7 @@ export class CADDocument {
         }))
       : [];
     this.patterns = s.patterns ? s.patterns.map(clonePatternDef) : [];
+    this.fingerJoints = s.fingerJoints ? s.fingerJoints.map(cloneFingerJoint) : [];
     this.operations = s.operations
       ? s.operations.map((op) => ({
           ...op,
@@ -3007,6 +3030,17 @@ export class CADDocument {
     // Always ensure the WCS origin entity is present after loading.
     if (!this.entities.find((e) => e.id === ORIGIN_ENTITY_ID))
       this.entities.unshift(new PointEntity({ x: 0, y: 0 }, ORIGIN_ENTITY_ID));
+    // Last, once entities and stock are in: this is how every restored copy —
+    // undo, file open, and the G-code worker's — comes to draw and cut its joints.
+    this.syncJoints();
     this.emitChange();
+  }
+
+  /**
+   * Rewrite every shape's jointed edges from {@link fingerJoints}. Cheap
+   * (arithmetic per joint), so it runs after every solve, drags included.
+   */
+  syncJoints(): void {
+    this.fingerJointProblems = syncFingerJoints(this);
   }
 }

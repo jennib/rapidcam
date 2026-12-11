@@ -84,6 +84,15 @@ export interface FingerJointEdgeRef {
    * of the app already does.
    */
   edgeKey: string;
+  /**
+   * Polyline only: the id of the vertex the edge runs TO. A polyline edge is
+   * named by its start vertex, and Flip reverses a polyline's vertex order — so
+   * on its own `mid_<start>` would then name the NEIGHBOURING edge, and the
+   * joint would silently move. With both ends known the edge is found whichever
+   * way round the polyline now runs; if neither neighbour matches, the edge is
+   * gone and the joint says so.
+   */
+  toVertexId?: string;
   /** Absent means "outside". */
   keep?: JointKeep;
   /** Mirror this side's comb across the drawn line (Vectric's "Reverse Direction"). */
@@ -417,6 +426,62 @@ export function localToWorld(p: Vec2, p0: Vec2, p1: Vec2, insideLeft: boolean): 
   const nx = insideLeft ? -uy : uy;
   const ny = insideLeft ? ux : -ux;
   return { x: p0.x + p.x * ux + p.y * nx, y: p0.y + p.x * uy + p.y * ny };
+}
+
+/**
+ * What a shape needs to draw one jointed edge: the shared settings plus this
+ * side's own choices. Written onto the entity by the document's sync step and
+ * never saved — the document's {@link FingerJointDef} list is the truth.
+ */
+export interface EdgeJointSpec {
+  settings: FingerJointSettings;
+  role: JointRole;
+  keep: JointKeep;
+  reversed: boolean;
+}
+
+/**
+ * The world-space run that replaces the straight edge `p0`→`p1`, or null when
+ * the joint cannot be built on it (the caller then draws the plain edge — the
+ * sync step reports why).
+ */
+export function edgeJointParts(
+  p0: Vec2,
+  p1: Vec2,
+  spec: EdgeJointSpec,
+  insideLeft: boolean,
+): WorldPart[] | null {
+  const L = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+  const prof = jointProfile(L, spec.settings, spec.role, spec.keep, spec.reversed);
+  return prof.ok ? profileToWorld(prof.parts, p0, p1, insideLeft) : null;
+}
+
+/**
+ * Make two consecutive edge runs meet at a square corner.
+ *
+ * A jointed edge whose border is recessed ends one joint-depth in from the
+ * corner, not on it, so the neighbouring edge must stop there too — otherwise
+ * the ring would bridge the two with a diagonal. The meeting point is where the
+ * two end runs' LINES cross: on a rectangle that is exactly the inset corner,
+ * and on a polyline at any angle it is still the corner of the material that is
+ * left. Mutates the two end parts' endpoints (with fresh objects). A no-op when
+ * they already meet, when either end is an arc, or when the lines are parallel.
+ */
+export function joinRuns(prev: WorldPart[], next: WorldPart[]): void {
+  const p = prev[prev.length - 1];
+  const n = next[0];
+  if (!p || !n || p.kind !== "line" || n.kind !== "line") return;
+  if (Math.hypot(p.b.x - n.a.x, p.b.y - n.a.y) < 1e-9) return;
+  const d1x = p.b.x - p.a.x;
+  const d1y = p.b.y - p.a.y;
+  const d2x = n.b.x - n.a.x;
+  const d2y = n.b.y - n.a.y;
+  const den = d1x * d2y - d1y * d2x;
+  if (Math.abs(den) < 1e-12) return;
+  const t = ((n.a.x - p.a.x) * d2y - (n.a.y - p.a.y) * d2x) / den;
+  const X = { x: p.a.x + t * d1x, y: p.a.y + t * d1y };
+  prev[prev.length - 1] = { kind: "line", a: p.a, b: X };
+  next[0] = { kind: "line", a: { ...X }, b: n.b };
 }
 
 /** Vectric's defaults (¼" fingers, gaps and border; 0.005" allowance; 1/16" dog-bones). */
