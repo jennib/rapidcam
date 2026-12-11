@@ -62,7 +62,8 @@ export const zh: TranslationDictionary = {
     "extend": "延伸",
     "mirror": "镜像",
     "rotate": "旋转",
-    "scale": "缩放"
+    "scale": "缩放",
+    "fingerJoint": "指接榫"
   },
   "designTree": {
     "movedTo": "已移至 {layer}",
@@ -1339,7 +1340,8 @@ export const zh: TranslationDictionary = {
     "extend": "点击实体末端附近以将其延伸至下一边界",
     "mirror": "先选择对象 · 点击两点定义镜像对称轴",
     "rotate": "先选择对象，然后拖拽进行旋转",
-    "scale": "先选择对象，然后拖拽进行缩放"
+    "scale": "先选择对象，然后拖拽进行缩放",
+    "fingerJoint": "点击一条边作为指，再点击与之相接的边作为槽 · Shift+点击多选 · 右键可交换、固化等"
   },
   "examples": {
     "tufted-door-mat": {
@@ -2407,6 +2409,72 @@ export const zh: TranslationDictionary = {
       "other": "已将 {count} 个程序导出到 {file}，每块板材一个。"
     },
     "sendOneSheet": "此作业排版在多块板材上。生成 G 代码会为每块板材写一个程序；请逐个发送。"
+  },
+  "fingerJoint": {
+    "title": "指接榫",
+    "fingerWidth": "指宽",
+    "fingerWidthTip": "每个指沿边的长度。",
+    "gapWidth": "间隙宽度",
+    "gapWidthTip": "指与指之间的距离。与指宽相同即为经典的均匀梳齿。",
+    "borderWidth": "边距宽度",
+    "borderWidthTip": "边两端留平的部分，使这个榫接不会碰到相邻边上的榫接。两个榫接在一个角相遇时，边距加间隙应不小于材料厚度。",
+    "allowance": "配合间隙",
+    "allowanceTip": "让零件能插合的余量：一半从每个指上去掉，一半加到每个槽上。",
+    "depthFromSheet": "深度 = 材料厚度",
+    "depthA": "指深度",
+    "depthATip": "指伸出的长度——通常是它插入的那块板的厚度。",
+    "depthB": "槽深度",
+    "depthBTip": "槽切入的深度——通常是带指那块板的厚度。",
+    "relief": "清角",
+    "reliefTip": "圆形刀具会在内角留下圆角，方形的指插不到底。清角在每个角稍微多切一点（狗骨或 T 形）。",
+    "reliefNone": "无（直角）",
+    "reliefDogbone": "狗骨（朝向角）",
+    "reliefTboneBase": "T 形（沿底面）",
+    "reliefTboneFinger": "T 形（沿侧面）",
+    "reliefRadius": "清角半径",
+    "reliefRadiusTip": "刀具半径，或略大一点。",
+    "swapSides": "交换两侧",
+    "swapSidesTip": "指变成槽，槽变成指。",
+    "reverse": "反转方向",
+    "reverseTip": "以所画的线为轴镜像梳齿。",
+    "bake": "固化",
+    "bakeTip": "把榫接变成普通几何：其图形变为多段线，不再随编辑更新。",
+    "remove": "删除",
+    "done": "完成",
+    "selectAll": "全选",
+    "copySettings": "将设置复制到所有选中项",
+    "statusPickA": "点击一条边作为指。",
+    "statusPickB": "现在点击与之相接的边——它将是槽。按 Esc 取消。",
+    "statusSelected": {
+      "one": "已选择 {n} 个榫接。可在此编辑或拖动手柄；点击箭头可切换线保留的一侧。",
+      "other": "已选择 {n} 个榫接。此处的修改应用于全部。"
+    },
+    "statusProblem": "此榫接未绘制：{reason}",
+    "problem": {
+      "missing-edge": "它的一条边已不存在。",
+      "length-mismatch": "它的两条边长度不同。",
+      "too-short": "按这些宽度，边太短，放不下一个指。",
+      "finger-too-narrow": "配合间隙使指没有了。",
+      "gap-too-narrow": "配合间隙使槽之间什么也不剩。",
+      "fillet-too-big": "清角对于指或间隙太大。",
+      "shaped-corner": "边端的角被倒圆或倒角了。",
+      "bad-settings": "某个宽度或深度不是正数。",
+      "same-shape": "两侧在同一个图形上。",
+      "not-closed": "多段线没有闭合。",
+      "edge-taken": "它的一条边已有另一个榫接。"
+    },
+    "refuseSameEdge": "这是已选的边——请点击与之相接的边。",
+    "refuseSameShape": "请选另一个零件上的边：榫接的两侧不能在同一个图形上。",
+    "refuseTaken": "这条边已有榫接。点击即可选中它。",
+    "refuseLength": "两条边必须一样长。",
+    "refuseShaped": "这条边端的角被倒圆或倒角了。请先把角改回直角。",
+    "refuseNotEdge": "这条边不能加榫接——请使用矩形或闭合多段线。",
+    "lengthDiffers": "{a} ≠ {b}",
+    "baked": {
+      "one": "已固化 {joints} 个榫接——{shapes} 个图形现为普通多段线。",
+      "other": "已固化 {joints} 个榫接——{shapes} 个图形现为普通多段线。"
+    },
+    "bakedDropped": "已固化 {joints} 个榫接——{shapes} 个图形现为普通多段线；其上的 {anchors} 个尺寸或约束已删除。"
   },
   "stitch": {
     "noToolpaths": "没有可分块的刀路 — 请先生成切削。",

@@ -148,6 +148,8 @@ export const StorageKeys = {
   /** Tile size and overlap for the stitch (tiled-output) dialog. Lived as a bare
    *  literal in `stitchDialog.ts` until the rename swept it in here. */
   stitchSettings: "rcam:stitch:settings",
+  /** Finger Joint tool: the last-used settings, so the form opens on them (as Vectric's does). */
+  fingerJointSettings: "rcam:fingerJoint:settings",
   /** Last sheet size, edge margin and options in the Re-nest dialog. */
   nestSettings: "rcam:nest:settings",
   /** How large the interface chrome is drawn ("normal" | "large" | "larger").

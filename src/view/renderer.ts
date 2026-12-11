@@ -1853,6 +1853,16 @@ export class Renderer {
     ctx.lineWidth = 1.5;
     for (const p of previews) {
       ctx.beginPath();
+      const tone = p.kind === "line" || p.kind === "polyline" ? p.tone : undefined;
+      if (tone) {
+        ctx.save();
+        ctx.setLineDash([]);
+        const colour =
+          tone === "faded" ? "rgba(205,210,218,0.28)" : tone === "hot" ? COLORS.entityConflict : COLORS.entitySelected;
+        ctx.strokeStyle = colour;
+        ctx.fillStyle = colour;
+        ctx.lineWidth = tone === "faded" ? 1 : 2.5;
+      }
       switch (p.kind) {
         case "line":
           this.moveTo(p.a, view);
@@ -1893,6 +1903,7 @@ export class Renderer {
             this.moveTo(p.points[0], view);
             for (let i = 1; i < p.points.length; i++) this.lineTo(p.points[i], view);
             if (p.closed) ctx.closePath();
+            if (p.fill) ctx.fill();
             ctx.stroke();
           }
           break;
@@ -1924,6 +1935,7 @@ export class Renderer {
           break;
         }
       }
+      if (tone) ctx.restore();
     }
     ctx.restore();
   }

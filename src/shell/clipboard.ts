@@ -21,6 +21,8 @@
  * the group round-trip and the refusals are testable without a DOM.
  */
 
+import type { FingerJointDef } from "../model/fingerJoint";
+import { jointsForCopy } from "../model/fingerJointEdit";
 import { pasteOffset, placePasteClones } from "../core/paste";
 import { blockSubtreeEntityIds } from "../model/blockTree";
 import { selectionBounds } from "../core/transform";
@@ -57,11 +59,18 @@ interface GroupCopy {
 interface Snapshot {
   clones: Entity[];
   groups: GroupCopy[];
+  /**
+   * Finger joints whose BOTH shapes were copied, with their sides named by
+   * position in `clones` (re-pointed at each paste's fresh ids). A joint with
+   * one side outside the copy stays behind: its other half has nothing to mate.
+   */
+  joints: FingerJointDef[];
 }
 
 export class Clipboard {
   private entities: Entity[] = [];
   private groups: GroupCopy[] = [];
+  private joints: FingerJointDef[] = [];
 
   /**
    * How many times the current clipboard has been plain-pasted, so repeat
@@ -123,7 +132,7 @@ export class Clipboard {
             : { x: 0, y: 0 };
         })()
       : pasteOffset(count);
-    this.insert(clones, this.groups, offset);
+    this.insert(clones, this.groups, offset, this.joints);
     return true;
   }
 
@@ -144,7 +153,7 @@ export class Clipboard {
     // first paste of the same selection would.
     const step = pasteOffset(1);
     for (const c of snap.clones) c.translate(step);
-    this.insert(snap.clones, snap.groups, step);
+    this.insert(snap.clones, snap.groups, step, snap.joints);
     return true;
   }
 
@@ -152,6 +161,7 @@ export class Clipboard {
   private load(snap: Snapshot): void {
     this.entities = snap.clones;
     this.groups = snap.groups;
+    this.joints = snap.joints;
     this.pasteCount = 0;
   }
 
@@ -176,7 +186,9 @@ export class Clipboard {
         blockSubtreeEntityIds(this.doc, g).every((id) => idToIdx.has(id)),
     );
     const groupPos = new Map(copied.map((g, i) => [g.id, i]));
+    const positional = new Map(sel.map((e, i) => [e.id, String(i)]));
     return {
+      joints: jointsForCopy(this.doc.fingerJoints, positional),
       clones: sel.map((e) => e.duplicate()),
       groups: copied.map((g) => ({
         idxs: g.entityIds.map((id) => idToIdx.get(id)!),
@@ -190,7 +202,7 @@ export class Clipboard {
 
   /** Add clones to the document as the new selection, recreating groups (and a
    *  block's transform, shifted by the paste offset). */
-  private insert(clones: Entity[], groups: GroupCopy[], offset: Vec2): void {
+  private insert(clones: Entity[], groups: GroupCopy[], offset: Vec2, joints: FingerJointDef[] = []): void {
     this.doc.clearSelection();
     for (const c of clones) {
       this.doc.entities.push(c);
@@ -228,6 +240,10 @@ export class Clipboard {
           if (!inPastedGroup.has(i)) blk.entityIds.push(c.id);
         }
       }
+    }
+    if (joints.length > 0) {
+      const byPos = new Map(clones.map((c, i) => [String(i), c.id]));
+      this.doc.fingerJoints.push(...jointsForCopy(joints, byPos));
     }
     this.host.solve();
     this.doc.emitChange();

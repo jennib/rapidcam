@@ -61,7 +61,8 @@ export const fr: TranslationDictionary = {
     "extend": "Prolonger",
     "mirror": "Miroir",
     "rotate": "Pivoter",
-    "scale": "Échelle"
+    "scale": "Échelle",
+    "fingerJoint": "Assemblage à entures"
   },
   "designTree": {
     "movedTo": "Déplacé vers {layer}",
@@ -1363,7 +1364,8 @@ export const fr: TranslationDictionary = {
     "extend": "Cliquer près de l'extrémité d'une entité pour la prolonger jusqu'à la limite suivante",
     "mirror": "Sélectionner d'abord les objets · cliquer deux points pour définir l'axe du miroir",
     "rotate": "Sélectionner d'abord les objets, puis glisser pour les faire pivoter",
-    "scale": "Sélectionner d'abord les objets, puis glisser pour changer leur échelle"
+    "scale": "Sélectionner d'abord les objets, puis glisser pour changer leur échelle",
+    "fingerJoint": "Cliquez un bord pour les doigts, puis le bord qu’il rejoint pour les encoches · Maj+clic sélectionne plus · clic droit pour Inverser, Figer…"
   },
   "examples": {
     "tufted-door-mat": {
@@ -2469,6 +2471,72 @@ export const fr: TranslationDictionary = {
       "other": "{count} programmes exportés dans {file}, un par panneau."
     },
     "sendOneSheet": "Ce travail est imbriqué sur plusieurs panneaux. Générer le G-code écrit un programme par panneau ; envoyez-les un par un."
+  },
+  "fingerJoint": {
+    "title": "Assemblage à entures",
+    "fingerWidth": "Largeur de doigt",
+    "fingerWidthTip": "La longueur de chaque doigt le long du bord.",
+    "gapWidth": "Largeur d’écart",
+    "gapWidthTip": "L’espace entre les doigts. Égal à la largeur de doigt, il donne le peigne régulier classique.",
+    "borderWidth": "Largeur de marge",
+    "borderWidthTip": "Laissée lisse à chaque extrémité, pour que cet assemblage ne heurte pas celui du bord voisin. Là où deux assemblages se rejoignent dans un coin, marge + écart doit valoir au moins l’épaisseur du matériau.",
+    "allowance": "Jeu",
+    "allowanceTip": "Un peu de place pour que les pièces s’emboîtent : la moitié est retirée de chaque doigt, l’autre ajoutée à chaque encoche.",
+    "depthFromSheet": "Profondeur = épaisseur du matériau",
+    "depthA": "Profondeur des doigts",
+    "depthATip": "De combien les doigts dépassent — d’ordinaire l’épaisseur de la planche où ils entrent.",
+    "depthB": "Profondeur des encoches",
+    "depthBTip": "La profondeur des encoches — d’ordinaire l’épaisseur de la planche aux doigts.",
+    "relief": "Dégagement d’angle",
+    "reliefTip": "Une fraise ronde laisse des angles intérieurs arrondis, où un doigt carré ne s’assoit pas. Le dégagement coupe un peu au-delà de chaque angle (dog-bone ou T-bone).",
+    "reliefNone": "Aucun (carré)",
+    "reliefDogbone": "Dog-bone (dans l’angle)",
+    "reliefTboneBase": "T-bone (le long du fond)",
+    "reliefTboneFinger": "T-bone (le long du flanc)",
+    "reliefRadius": "Rayon du dégagement",
+    "reliefRadiusTip": "Le rayon de votre fraise, ou un peu plus.",
+    "swapSides": "Inverser les côtés",
+    "swapSidesTip": "Les doigts deviennent des encoches et les encoches des doigts.",
+    "reverse": "Inverser le sens",
+    "reverseTip": "Fait basculer le peigne de l’autre côté de la ligne tracée.",
+    "bake": "Figer",
+    "bakeTip": "Transforme l’assemblage en géométrie simple : ses formes deviennent des polylignes et ne suivent plus les modifications.",
+    "remove": "Supprimer",
+    "done": "Terminé",
+    "selectAll": "Tout sélectionner",
+    "copySettings": "Copier les réglages vers la sélection",
+    "statusPickA": "Cliquez un bord pour les doigts.",
+    "statusPickB": "Cliquez maintenant le bord qu’il rejoint : il reçoit les encoches. Échap annule.",
+    "statusSelected": {
+      "one": "{n} assemblage sélectionné. Modifiez-le ici ou tirez ses poignées ; cliquez une flèche pour changer le côté que garde la ligne.",
+      "other": "{n} assemblages sélectionnés. Les modifications s’appliquent à tous."
+    },
+    "statusProblem": "Cet assemblage n’est pas tracé : {reason}",
+    "problem": {
+      "missing-edge": "l’un de ses bords n’existe plus.",
+      "length-mismatch": "ses deux bords n’ont pas la même longueur.",
+      "too-short": "les bords sont trop courts pour un doigt avec ces largeurs.",
+      "finger-too-narrow": "le jeu ne laisse pas de doigt.",
+      "gap-too-narrow": "le jeu ne laisse rien entre les encoches.",
+      "fillet-too-big": "le dégagement d’angle est trop grand pour les doigts ou les écarts.",
+      "shaped-corner": "un angle au bout d’un bord est arrondi ou chanfreiné.",
+      "bad-settings": "une largeur ou une profondeur n’est pas un nombre positif.",
+      "same-shape": "les deux côtés sont sur la même forme.",
+      "not-closed": "la polyligne n’est pas fermée.",
+      "edge-taken": "l’un de ses bords porte déjà un autre assemblage."
+    },
+    "refuseSameEdge": "C’est le bord déjà choisi : cliquez le bord qu’il rejoint.",
+    "refuseSameShape": "Choisissez le bord de l’autre pièce : les deux côtés d’un assemblage ne peuvent pas être sur la même forme.",
+    "refuseTaken": "Ce bord porte déjà un assemblage. Cliquez-le pour le sélectionner.",
+    "refuseLength": "Les deux bords doivent avoir la même longueur.",
+    "refuseShaped": "Ce bord finit sur un angle arrondi ou chanfreiné. Remettez l’angle à l’équerre d’abord.",
+    "refuseNotEdge": "Ce bord ne peut pas recevoir d’assemblage : utilisez un rectangle ou une polyligne fermée.",
+    "lengthDiffers": "{a} ≠ {b}",
+    "baked": {
+      "one": "{joints} assemblage figé : {shapes} formes sont maintenant des polylignes simples.",
+      "other": "{joints} assemblages figés : {shapes} formes sont maintenant des polylignes simples."
+    },
+    "bakedDropped": "{joints} assemblage(s) figé(s) : {shapes} formes sont maintenant des polylignes simples ; {anchors} cotes ou contraintes qu’elles portaient ont été supprimées."
   },
   "stitch": {
     "noToolpaths": "Aucune trajectoire à découper en tuiles — générez d'abord des usinages.",

@@ -8,6 +8,7 @@ import type { Viewport } from "../view/viewport";
 import type { PreviewShape, TransformBox, AlignmentGuide } from "../view/overlay";
 import type { PinMap } from "../solver/solver";
 import type { SnapEngine } from "../input/snapping";
+import type { ContextMenuEntry } from "../ui/contextMenu";
 
 export interface ToolContext {
   doc: CADDocument;
@@ -123,6 +124,11 @@ export interface Tool {
   onPointerUp?(e: ToolPointerEvent, ctx: ToolContext): void;
   onDoubleClick?(e: ToolPointerEvent, ctx: ToolContext): void;
   onKeyDown?(e: KeyboardEvent, ctx: ToolContext): void;
+  /**
+   * Right-click: the entries of a menu of the tool's own, or null for the
+   * default (a drawing tool's right-click cancels the gesture in progress).
+   */
+  contextMenu?(e: ToolPointerEvent, ctx: ToolContext): ContextMenuEntry[] | null;
   /** Transient visuals contributed by the tool. */
   getOverlay?(ctx: ToolContext): ToolOverlay;
   /** Abandon any in-progress operation. */
@@ -177,6 +183,9 @@ export class ToolManager {
   }
   doubleClick(e: ToolPointerEvent): void {
     this.active.onDoubleClick?.(e, this.ctx);
+  }
+  contextMenu(e: ToolPointerEvent): ContextMenuEntry[] | null {
+    return this.active.contextMenu?.(e, this.ctx) ?? null;
   }
   keyDown(e: KeyboardEvent): void {
     this.active.onKeyDown?.(e, this.ctx);

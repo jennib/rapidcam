@@ -55,7 +55,8 @@ export const en = {
     "extend": "Extend",
     "mirror": "Mirror",
     "rotate": "Rotate",
-    "scale": "Scale"
+    "scale": "Scale",
+    "fingerJoint": "Finger Joint"
   },
   "designTree": {
     "movedTo": "Moved to {layer}",
@@ -1357,7 +1358,8 @@ export const en = {
     "extend": "Click near an entity's end to extend it to the next boundary",
     "mirror": "Select objects first · click two points to define the mirror axis",
     "rotate": "Select objects first, then drag to rotate them",
-    "scale": "Select objects first, then drag to scale them"
+    "scale": "Select objects first, then drag to scale them",
+    "fingerJoint": "Click an edge for the fingers, then the edge it joins for the slots · Shift+click selects more · right-click for Swap, Bake…"
   },
   "examples": {
     "tufted-door-mat": {
@@ -2463,6 +2465,72 @@ export const en = {
       "other": "Exported {count} sheet programs in {file}, one per sheet."
     },
     "sendOneSheet": "This job is nested on several sheets. Generate G-code writes one program per sheet; send them one at a time."
+  },
+  "fingerJoint": {
+    "title": "Finger Joint",
+    "fingerWidth": "Finger width",
+    "fingerWidthTip": "How long each finger is along the edge.",
+    "gapWidth": "Gap width",
+    "gapWidthTip": "The space between fingers. The same as the finger width gives the classic even comb.",
+    "borderWidth": "Border width",
+    "borderWidthTip": "Left plain at each end, so this joint keeps clear of the joint on the next edge. Where two joints meet at a corner, border + gap should be at least the material thickness.",
+    "allowance": "Allowance (clearance)",
+    "allowanceTip": "Extra room so the parts slide together: half comes off each finger, half goes onto each slot.",
+    "depthFromSheet": "Depth = material thickness",
+    "depthA": "Fingers depth",
+    "depthATip": "How far the fingers stand out — normally the thickness of the board they go into.",
+    "depthB": "Slots depth",
+    "depthBTip": "How deep the slots are cut — normally the thickness of the board with the fingers.",
+    "relief": "Corner relief",
+    "reliefTip": "A round cutter leaves round inside corners, so a square finger won't seat. Relief cuts a little past each corner (a dog-bone or T-bone).",
+    "reliefNone": "None (square)",
+    "reliefDogbone": "Dog-bone (into the corner)",
+    "reliefTboneBase": "T-bone (along the floor)",
+    "reliefTboneFinger": "T-bone (along the side)",
+    "reliefRadius": "Relief radius",
+    "reliefRadiusTip": "Your cutter's radius, or a little more.",
+    "swapSides": "Swap Sides",
+    "swapSidesTip": "Fingers become slots and slots become fingers.",
+    "reverse": "Reverse Direction",
+    "reverseTip": "Mirror the comb across the drawn line.",
+    "bake": "Bake",
+    "bakeTip": "Turn the joint into plain geometry: its shapes become polylines and no longer follow edits.",
+    "remove": "Remove",
+    "done": "Done",
+    "selectAll": "Select All",
+    "copySettings": "Copy Settings to All Selected",
+    "statusPickA": "Click an edge to get the fingers.",
+    "statusPickB": "Now click the edge it joins — that one gets the slots. Esc cancels.",
+    "statusSelected": {
+      "one": "{n} joint selected. Edit it here or drag its handles; click an arrow to flip the side the line keeps.",
+      "other": "{n} joints selected. Edits here apply to all of them."
+    },
+    "statusProblem": "This joint is not drawn: {reason}",
+    "problem": {
+      "missing-edge": "one of its edges no longer exists.",
+      "length-mismatch": "its two edges are different lengths.",
+      "too-short": "the edges are too short for one finger with these widths.",
+      "finger-too-narrow": "the allowance leaves no finger.",
+      "gap-too-narrow": "the allowance leaves nothing between the slots.",
+      "fillet-too-big": "the corner relief is too big for the fingers or gaps.",
+      "shaped-corner": "a corner at the end of an edge is rounded or cut.",
+      "bad-settings": "a width or depth is not a positive number.",
+      "same-shape": "both sides are on the same shape.",
+      "not-closed": "the polyline is not closed.",
+      "edge-taken": "one of its edges already has another joint."
+    },
+    "refuseSameEdge": "That is the edge you already picked — click the edge it joins.",
+    "refuseSameShape": "Pick the edge on the other part: both sides of a joint can't be on one shape.",
+    "refuseTaken": "That edge already has a joint. Click it to select that joint.",
+    "refuseLength": "The two edges must be the same length.",
+    "refuseShaped": "That edge ends in a rounded or cut corner. Square the corner first.",
+    "refuseNotEdge": "That edge can't take a joint — use a rectangle or a closed polyline.",
+    "lengthDiffers": "{a} ≠ {b}",
+    "baked": {
+      "one": "Baked {joints} joint — {shapes} shapes are now plain polylines.",
+      "other": "Baked {joints} joints — {shapes} shapes are now plain polylines."
+    },
+    "bakedDropped": "Baked {joints} joint(s) — {shapes} shapes are now plain polylines; {anchors} dimensions or constraints on them were removed."
   },
   "stitch": {
     "noToolpaths": "No toolpaths to tile — generate some cuts first.",

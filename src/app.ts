@@ -2413,6 +2413,12 @@ export class App {
     // For drawing tools, right-click cancels/finishes the current operation
     // (its long-standing behavior) rather than popping a menu.
     if (this.tools.active.id !== "select") {
+      const own = this.tools.contextMenu(this.toolEvent(ev, this.screenOf(ev)));
+      if (own) {
+        this.requestRender();
+        if (own.length > 0) this.contextMenu.show(ev.clientX, ev.clientY, own);
+        return;
+      }
       this.tools.cancelActive();
       this.requestRender();
       return;
@@ -2591,8 +2597,11 @@ export class App {
     // active it drops the last point of the in-progress shape, which the
     // tools.keyDown above has just had its chance to do.
     const isSelect = this.tools.active.id === "select";
-    const late: ChordHit | null =
-      chordForEvent(ev, "after-tool") ??
+    // A tool that handled the key itself (the Finger Joint tool deletes its
+    // selected JOINTS on Delete) has said so with preventDefault.
+    const late: ChordHit | null = ev.defaultPrevented
+      ? null
+      : chordForEvent(ev, "after-tool") ??
       (ev.key === "Backspace" && isSelect ? { kind: "edit", command: command("delete") } : null);
     if (late) {
       this.runChord(late);

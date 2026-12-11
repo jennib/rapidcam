@@ -69,7 +69,8 @@ export const es: TranslationDictionary = {
     "extend": "Extender",
     "mirror": "Simetría",
     "rotate": "Girar",
-    "scale": "Escalar"
+    "scale": "Escalar",
+    "fingerJoint": "Unión de dedos"
   },
   "designTree": {
     "movedTo": "Movido a {layer}",
@@ -1371,7 +1372,8 @@ export const es: TranslationDictionary = {
     "extend": "Clic cerca del extremo de una entidad para extenderla al límite más próximo",
     "mirror": "Selecciona los objetos primero · clic en dos puntos para definir el eje de simetría",
     "rotate": "Selecciona los objetos primero y luego arrastra para girarlos",
-    "scale": "Selecciona los objetos primero y luego arrastra para escalarlos"
+    "scale": "Selecciona los objetos primero y luego arrastra para escalarlos",
+    "fingerJoint": "Haz clic en un borde para los dedos y luego en el borde que une para las ranuras · Mayús+clic selecciona más · clic derecho para Intercambiar, Fijar…"
   },
   "examples": {
     "tufted-door-mat": {
@@ -2477,6 +2479,72 @@ export const es: TranslationDictionary = {
       "other": "Se exportaron {count} programas en {file}, uno por tablero."
     },
     "sendOneSheet": "Este trabajo está anidado en varios tableros. Generar G-code escribe un programa por tablero; envíalos de uno en uno."
+  },
+  "fingerJoint": {
+    "title": "Unión de dedos",
+    "fingerWidth": "Ancho del dedo",
+    "fingerWidthTip": "Cuánto mide cada dedo a lo largo del borde.",
+    "gapWidth": "Ancho del hueco",
+    "gapWidthTip": "El espacio entre dedos. Igual al ancho del dedo da el peine regular clásico.",
+    "borderWidth": "Ancho del margen",
+    "borderWidthTip": "Se deja liso en cada extremo para que esta unión no choque con la del borde siguiente. Donde dos uniones se juntan en una esquina, margen + hueco debe ser al menos el grosor del material.",
+    "allowance": "Holgura",
+    "allowanceTip": "Espacio extra para que las piezas encajen: la mitad se quita de cada dedo y la otra mitad se añade a cada ranura.",
+    "depthFromSheet": "Profundidad = grosor del material",
+    "depthA": "Profundidad de los dedos",
+    "depthATip": "Cuánto sobresalen los dedos: normalmente el grosor de la tabla en la que entran.",
+    "depthB": "Profundidad de las ranuras",
+    "depthBTip": "Qué tan hondas se cortan las ranuras: normalmente el grosor de la tabla con los dedos.",
+    "relief": "Alivio de esquina",
+    "reliefTip": "Una fresa redonda deja esquinas interiores redondeadas y un dedo cuadrado no asienta. El alivio corta un poco más allá de cada esquina (dog-bone o T-bone).",
+    "reliefNone": "Ninguno (cuadrado)",
+    "reliefDogbone": "Dog-bone (hacia la esquina)",
+    "reliefTboneBase": "T-bone (a lo largo del fondo)",
+    "reliefTboneFinger": "T-bone (a lo largo del lado)",
+    "reliefRadius": "Radio del alivio",
+    "reliefRadiusTip": "El radio de tu fresa, o un poco más.",
+    "swapSides": "Intercambiar lados",
+    "swapSidesTip": "Los dedos pasan a ser ranuras y las ranuras, dedos.",
+    "reverse": "Invertir dirección",
+    "reverseTip": "Refleja el peine respecto a la línea dibujada.",
+    "bake": "Fijar",
+    "bakeTip": "Convierte la unión en geometría simple: sus formas pasan a ser polilíneas y dejan de seguir las ediciones.",
+    "remove": "Quitar",
+    "done": "Listo",
+    "selectAll": "Seleccionar todo",
+    "copySettings": "Copiar ajustes a todo lo seleccionado",
+    "statusPickA": "Haz clic en un borde para los dedos.",
+    "statusPickB": "Ahora haz clic en el borde que une: ese lleva las ranuras. Esc cancela.",
+    "statusSelected": {
+      "one": "{n} unión seleccionada. Edítala aquí o arrastra sus tiradores; haz clic en una flecha para cambiar el lado que conserva la línea.",
+      "other": "{n} uniones seleccionadas. Los cambios aquí se aplican a todas."
+    },
+    "statusProblem": "Esta unión no se dibuja: {reason}",
+    "problem": {
+      "missing-edge": "uno de sus bordes ya no existe.",
+      "length-mismatch": "sus dos bordes tienen longitudes distintas.",
+      "too-short": "los bordes son demasiado cortos para un dedo con estos anchos.",
+      "finger-too-narrow": "la holgura no deja dedo.",
+      "gap-too-narrow": "la holgura no deja nada entre las ranuras.",
+      "fillet-too-big": "el alivio de esquina es demasiado grande para los dedos o huecos.",
+      "shaped-corner": "una esquina al final de un borde está redondeada o achaflanada.",
+      "bad-settings": "un ancho o una profundidad no es un número positivo.",
+      "same-shape": "los dos lados están en la misma forma.",
+      "not-closed": "la polilínea no está cerrada.",
+      "edge-taken": "uno de sus bordes ya tiene otra unión."
+    },
+    "refuseSameEdge": "Ese es el borde que ya elegiste: haz clic en el borde que une.",
+    "refuseSameShape": "Elige el borde de la otra pieza: los dos lados de una unión no pueden estar en la misma forma.",
+    "refuseTaken": "Ese borde ya tiene una unión. Haz clic en él para seleccionarla.",
+    "refuseLength": "Los dos bordes deben tener la misma longitud.",
+    "refuseShaped": "Ese borde termina en una esquina redondeada o achaflanada. Haz la esquina recta primero.",
+    "refuseNotEdge": "Ese borde no admite una unión: usa un rectángulo o una polilínea cerrada.",
+    "lengthDiffers": "{a} ≠ {b}",
+    "baked": {
+      "one": "{joints} unión fijada: {shapes} formas son ahora polilíneas simples.",
+      "other": "{joints} uniones fijadas: {shapes} formas son ahora polilíneas simples."
+    },
+    "bakedDropped": "{joints} unión(es) fijada(s): {shapes} formas son ahora polilíneas simples; se quitaron {anchors} cotas o restricciones que tenían."
   },
   "stitch": {
     "noToolpaths": "No hay trayectorias para dividir — genera algunos cortes primero.",
