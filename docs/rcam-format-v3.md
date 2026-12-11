@@ -1534,6 +1534,9 @@ had gone stale by eleven files before that check existed.
 - `surfaced-sign-blank.rcam` — `face` (which names no geometry, taking its extent from
   the blank) followed by a profile carrying `startDepth`, because skimming does not
   move the Z datum.
+- `finger-joint-drawer.rcam` — `fingerJoints`: eight live joints between five rectangles
+  (walls to the bottom, and round the ring), with `depthFromSheet` so the fingers follow
+  the stock. The geometry is in the joints, not the outlines: resize a panel and they re-cut.
 - `box-joint-tab-slot.rcam` — `cornerStyle: "tbone"`, without which a round cutter
   leaves a fillet in every square inside corner and the joint will not seat.
 - `vcarve-sign.rcam` — `vcarve` + `chamfer` operations sharing one v-bit via the `tools` library.

@@ -1374,6 +1374,10 @@ export const en = {
       "name": "Bolt Circle Flange",
       "description": "A 6-hole bolt flange driven by variables and a circular pattern."
     },
+    "finger-joint-drawer": {
+      "name": "Finger-Jointed Kitchen Drawer",
+      "description": "A drawer box for a 24\" cabinet and a 6\" front. Its eight finger joints stay live: resize it and they re-cut."
+    },
     "box-joint-tab-slot": {
       "name": "Box-Joint Tab & Slot Panel",
       "description": "A box-joint panel with interlocking tabs and slots."

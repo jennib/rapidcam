@@ -1387,6 +1387,10 @@ export const de: TranslationDictionary = {
       "name": "Flansch mit Lochkreis",
       "description": "Ein Flansch mit sechs Schraubenlöchern, gesteuert durch Variablen und ein Kreismuster."
     },
+    "finger-joint-drawer": {
+      "name": "Küchenschublade mit Fingerzinkung",
+      "description": "Ein Schubkasten für einen 24\"-Schrank und eine 6\"-Front. Die acht Fingerzinkungen bleiben bearbeitbar: Größe ändern, und sie passen sich neu an."
+    },
     "box-joint-tab-slot": {
       "name": "Zinkenplatte mit Steg und Nut",
       "description": "Eine Zinkenverbindungs-Platte mit ineinandergreifenden Stegen und Nuten."

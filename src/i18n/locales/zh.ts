@@ -1356,6 +1356,10 @@ export const zh: TranslationDictionary = {
       "name": "节圆螺栓法兰",
       "description": "由变量和圆周阵列驱动的 6 孔螺栓法兰。"
     },
+    "finger-joint-drawer": {
+      "name": "指接榫厨房抽屉",
+      "description": "适用于24英寸橱柜和6英寸面板的抽屉箱。8处指接榫保持可编辑：改变尺寸后会重新生成。"
+    },
     "box-joint-tab-slot": {
       "name": "箱式榫槽拼接板",
       "description": "带有联锁榫头与榫槽的箱式接合板。"

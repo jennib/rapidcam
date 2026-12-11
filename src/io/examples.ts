@@ -106,6 +106,7 @@ export const ORDER = [
   "clamped-toolplate.rcam",
   "nested-sheet.rcam",
   "flip-spacer-block.rcam",
+  "finger-joint-drawer.rcam",
   "box-joint-tab-slot.rcam",
   "vcarve-sign.rcam",
   "inlay-coaster.rcam",

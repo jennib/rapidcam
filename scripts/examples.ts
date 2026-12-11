@@ -17,6 +17,7 @@ import { example as flipSpacerBlock } from "./build-flip-spacer-block";
 import { example as nestedSheet } from "./build-nested-sheet";
 import { example as laserCoaster } from "./build-laser-coaster";
 import { example as enclosureLid } from "./build-enclosure-lid";
+import { example as fingerJointDrawer } from "./build-finger-joint-drawer";
 import { example as foldTray } from "./build-fold-tray";
 import { example as inlayCoaster } from "./build-inlay-coaster";
 import { example as keychainTag } from "./build-keychain-tag";
@@ -45,6 +46,7 @@ export const EXAMPLES: Example[] = [
   clampedToolplate,
   flipSpacerBlock,
   enclosureLid,
+  fingerJointDrawer,
   foldTray,
   inlayCoaster,
   laserCoaster,
