@@ -19,6 +19,11 @@ import {
   jointSettingsOf,
 } from "../model/fingerJoint";
 import { makeDialogDraggable } from "./dialogDrag";
+import { uiScaleFactor } from "./overlayPlacement";
+
+/** Gap kept below the panel, and the least height it shrinks to (header, a row, footer). */
+const FIT_MARGIN = 12;
+const FIT_MIN_H = 200;
 
 export type FingerJointAction = "swap" | "reverse" | "bake" | "remove" | "close";
 
@@ -88,7 +93,7 @@ export class FingerJointPanel {
     h.textContent = t("fingerJoint.title");
     hdr.appendChild(h);
     dialog.appendChild(hdr);
-    makeDialogDraggable(dialog, hdr);
+    makeDialogDraggable(dialog, hdr, () => this.fit());
 
     const body = document.createElement("div");
     body.className = "tp-dialog-body";
@@ -151,8 +156,10 @@ export class FingerJointPanel {
       this.lengthRow("filletR", t("fingerJoint.reliefRadius"), t("fingerJoint.reliefRadiusTip")),
     );
 
+    // The buttons sit in the footer, which never scrolls: on a short window
+    // the settings scroll and Swap, Bake, Remove and Done stay in reach.
     const acts = document.createElement("div");
-    acts.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;";
+    acts.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;";
     for (const [a, label, tip] of [
       ["swap", t("fingerJoint.swapSides"), t("fingerJoint.swapSidesTip")],
       ["reverse", t("fingerJoint.reverse"), t("fingerJoint.reverseTip")],
@@ -168,10 +175,11 @@ export class FingerJointPanel {
       this.actions.set(a, b);
       acts.appendChild(b);
     }
-    body.appendChild(acts);
 
     const ftr = document.createElement("div");
     ftr.className = "tp-dialog-footer";
+    ftr.style.cssText = "flex-wrap:wrap;align-items:flex-end;";
+    ftr.appendChild(acts);
     const close = document.createElement("button");
     close.className = "btn tp-apply-btn";
     close.textContent = t("fingerJoint.done");
@@ -189,6 +197,25 @@ export class FingerJointPanel {
     this.refresh();
     this.setSelected(0);
     document.body.appendChild(dialog);
+    window.addEventListener("resize", this.onResize);
+    this.fit();
+  }
+
+  private readonly onResize = (): void => this.fit();
+
+  /**
+   * Fit the panel between its own top edge and the bottom of the window. The
+   * stylesheet's cap is the window height less a margin, which only fits a
+   * dialog that starts at the top; this one starts under the toolbars, so its
+   * footer — Done and the joint buttons — ran off the bottom of a laptop
+   * screen. Recomputed on open, on resize and while it is dragged. Positions
+   * are in the panel's pre-zoom space, as in dialogDrag.
+   */
+  fit(): void {
+    const z = uiScaleFactor();
+    const top = this.el.getBoundingClientRect().top / z;
+    const winH = window.innerHeight / z;
+    this.el.style.maxHeight = `${Math.max(FIT_MIN_H, winH - top - FIT_MARGIN)}px`;
   }
 
   get settings(): FingerJointSettings {
@@ -212,6 +239,7 @@ export class FingerJointPanel {
   }
 
   close(): void {
+    window.removeEventListener("resize", this.onResize);
     this.el.remove();
   }
 
