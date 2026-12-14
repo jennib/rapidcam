@@ -14,7 +14,7 @@
  *  2. Not within reach of any toolpath. A hole drilled into a groove or onto a
  *     pocket floor would be cut away or left in the visible surface, and this
  *     also covers cuts with no closed outline (an engraved line, a facing pass).
- *  3. On the stock. A waste margin can carry the tiles past the blank's edge,
+ *  3. On the stock (grown by any gutter the user adds). A waste margin can carry the tiles past the blank's edge,
  *     and a mark there is a hole in the air: it gives nothing to line up by.
  *
  * "Within reach" (and "on", for the stock's edge) is the mark's own size plus the widest tool in the job: a mark
@@ -58,10 +58,26 @@ interface Seg {
   b: Vec2;
 }
 
+export interface MarkKeepOutOptions {
+  /** Diameter (mm) of a milled indexing pin hole; widens the mark when it is larger than a crosshair. */
+  pinDiameter?: number;
+  /**
+   * Gutter (mm): extra waste stock the user adds around the blank to hold the
+   * indexing holes. The stock rule treats the blank as this much larger.
+   */
+  gutter?: number;
+}
+
 /** The keep-out for `doc`'s registration marks, given its posted `program`. */
-export function markKeepOut(doc: CADDocument, program: GProgram): MarkKeepOut {
+export function markKeepOut(
+  doc: CADDocument,
+  program: GProgram,
+  opts: MarkKeepOutOptions = {},
+): MarkKeepOut {
   const widest = doc.operations.reduce((m, op) => Math.max(m, op.diameter || 0), 0);
-  const clearance = DEFAULT_CROSSHAIR_SIZE + (widest > 0 ? widest : FALLBACK_TOOL_DIAMETER) + AIR;
+  const markRadius = Math.max(DEFAULT_CROSSHAIR_SIZE, (opts.pinDiameter ?? 0) / 2);
+  const clearance = markRadius + (widest > 0 ? widest : FALLBACK_TOOL_DIAMETER) + AIR;
+  const gutter = Math.max(0, opts.gutter ?? 0);
 
   // Outlines, moved from canvas to work coordinates (work = canvas − origin).
   const { ox, oy } = resolveOrigin(doc);
@@ -112,10 +128,10 @@ export function markKeepOut(doc: CADDocument, program: GProgram): MarkKeepOut {
 
   // The blank (every sheet of a re-nested job), shrunk by the clearance.
   const stock = sheetRects(doc).map((r) => ({
-    x0: r.x - ox + clearance,
-    y0: r.y - oy + clearance,
-    x1: r.x + r.width - ox - clearance,
-    y1: r.y + r.height - oy - clearance,
+    x0: r.x - ox - gutter + clearance,
+    y0: r.y - oy - gutter + clearance,
+    x1: r.x + r.width - ox + gutter - clearance,
+    y1: r.y + r.height - oy + gutter - clearance,
   }));
 
   const blocked = (p: Vec2): boolean => {

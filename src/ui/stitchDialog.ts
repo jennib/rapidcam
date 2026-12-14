@@ -38,17 +38,40 @@ interface Settings {
   output: "zip" | "files";
   /** Waste stock (mm) past the outermost cut that the tiles may reach, for marks. */
   margin: number;
+  /** Indexing pin diameter (mm), milled with the end mill ("pins" mode). */
+  pinDiameter: number;
+  /** Pin hole depth (mm). */
+  pinDepth: number;
+  /** Extra waste stock (mm) added around the blank to hold the indexing holes. */
+  gutter: number;
 }
+
+const num = (v: unknown, d: number, min = 0) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n >= min ? n : d;
+};
 
 function loadSettings(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY) ?? "");
     if (s && s.tileW > 0 && s.tileH > 0)
-      return { ...s, margin: Math.max(0, Number(s.margin) || 0) };
+      return {
+        ...s,
+        margin: Math.max(0, Number(s.margin) || 0),
+        pinDiameter: num(s.pinDiameter, 6, 0.1),
+        pinDepth: num(s.pinDepth, 6, 0.1),
+        gutter: num(s.gutter, 0),
+      };
   } catch {
     /* ignore */
   }
-  return { tileW: 200, tileH: 200, registration: "none", output: "zip", margin: 0 };
+  return { tileW: 200, tileH: 200, registration: "none",
+    output: "zip",
+    margin: 0,
+    pinDiameter: 6,
+    pinDepth: 6,
+    gutter: 0,
+  };
 }
 
 export interface StitchDialogParams {
@@ -75,7 +98,7 @@ function numberInput(value: number, min = 1): HTMLInputElement {
   const i = document.createElement("input");
   i.type = "number";
   i.min = String(min);
-  i.step = "1";
+  i.step = "any";
   i.value = String(value);
   i.style.cssText = "width:90px;padding:4px 6px;";
   return i;
@@ -91,6 +114,7 @@ function select<T extends string>(options: [T, string][], value: T): HTMLSelectE
     if (v === value) o.selected = true;
     s.appendChild(o);
   }
+  s.value = value; // after the options exist: an option marked selected before it is in the list can be lost
   return s;
 }
 
@@ -125,7 +149,22 @@ export function openStitchDialog(params: StitchDialogParams): void {
   }
   const unsupported = unsupportedMotions(gcode);
   // Where a registration mark must not go: the part and every cut (cam/stitchKeepOut).
-  const keep = markKeepOut(doc, program);
+  // It depends on the pin size and the gutter, so it is rebuilt when they change.
+  let keepKey = "";
+  let keepCache = markKeepOut(doc, program);
+  const keepFor = (v: Settings) => {
+    const pin = v.registration === "pins" ? v.pinDiameter : 0;
+    const k = `${pin}|${v.gutter}`;
+    if (k !== keepKey) {
+      keepKey = k;
+      keepCache = markKeepOut(doc, program, { pinDiameter: pin, gutter: v.gutter });
+    }
+    return keepCache;
+  };
+  // The end mill that cuts the pin holes: registration runs before the first
+  // cut, with the first operation's tool loaded.
+  const firstOp = doc.operations.find((o) => o.diameter > 0);
+  const endMill = firstOp?.diameter ?? 3;
 
   // Work → canvas: emitted X = canvasX − origin, so canvasX = workX + origin.
   const { ox, oy } = resolveOrigin(doc);
@@ -164,6 +203,7 @@ export function openStitchDialog(params: StitchDialogParams): void {
     [
       ["none", t("stitch.regNone")],
       ["holes", t("stitch.regHoles")],
+      ["pins", t("stitch.regPins", { d: endMill })],
       ["crosshairs", t("stitch.regCrosshairs")],
       ["both", t("stitch.regBoth")],
     ],
@@ -181,11 +221,23 @@ export function openStitchDialog(params: StitchDialogParams): void {
   const marginRow = row(t("stitch.markMargin"), marginIn);
   marginRow.title = t("stitch.markMarginTip");
 
+  const pinDIn = numberInput(s.pinDiameter, 0.1);
+  const pinDRow = row(t("stitch.pinDiameter"), pinDIn);
+  pinDRow.title = t("stitch.pinDiameterTip");
+  const pinDepthIn = numberInput(s.pinDepth, 0.1);
+  const pinDepthRow = row(t("stitch.pinDepth"), pinDepthIn);
+  const gutterIn = numberInput(s.gutter, 0);
+  const gutterRow = row(t("stitch.gutter"), gutterIn);
+  gutterRow.title = t("stitch.gutterTip");
+
   body.append(
     row(t("stitch.bedWidth"), wIn),
     row(t("stitch.bedHeight"), hIn),
     row(t("stitch.registration"), regSel),
+    pinDRow,
+    pinDepthRow,
     marginRow,
+    gutterRow,
     row(t("stitch.output"), outSel),
   );
 
@@ -222,6 +274,9 @@ export function openStitchDialog(params: StitchDialogParams): void {
     registration: regSel.value as RegistrationMode,
     output: outSel.value as "zip" | "files",
     margin: Math.max(0, Number(marginIn.value) || 0),
+    pinDiameter: num(pinDIn.value, 6, 0.1),
+    pinDepth: num(pinDepthIn.value, 6, 0.1),
+    gutter: num(gutterIn.value, 0),
   });
 
   /**
@@ -229,23 +284,37 @@ export function openStitchDialog(params: StitchDialogParams): void {
    * the marks on the canvas are the marks in the files. The keep-out and the
    * waste margin only apply when there are marks to place.
    */
-  const optionsFor = (v: Settings): StitchGCodeOptions => ({
-    tileW: v.tileW,
-    tileH: v.tileH,
-    name: baseName,
-    registration: v.registration,
-    ...(v.registration === "none"
-      ? {}
-      : {
-          toolpathMargin: v.margin,
-          featureBlocked: keep.blocked,
-          featureEndClearance: keep.clearance,
-        }),
-  });
+  const optionsFor = (v: Settings): StitchGCodeOptions => {
+    if (v.registration === "none")
+      return { tileW: v.tileW, tileH: v.tileH, name: baseName, registration: "none" };
+    const keep = keepFor(v);
+    return {
+      tileW: v.tileW,
+      tileH: v.tileH,
+      name: baseName,
+      registration: v.registration,
+      // The gutter is stock past the blank, so the tiles reach into it too.
+      toolpathMargin: v.margin + v.gutter,
+      featureBlocked: keep.blocked,
+      featureEndClearance: keep.clearance,
+      ...(v.registration === "pins"
+        ? {
+            registrationOptions: {
+              pinDiameter: v.pinDiameter,
+              toolDiameter: endMill,
+              holeDepth: v.pinDepth,
+            },
+          }
+        : {}),
+    };
+  };
 
   const update = () => {
     const v = read();
     marginRow.style.display = v.registration === "none" ? "none" : "flex";
+    gutterRow.style.display = v.registration === "none" ? "none" : "flex";
+    pinDRow.style.display = v.registration === "pins" ? "flex" : "none";
+    pinDepthRow.style.display = v.registration === "pins" ? "flex" : "none";
     markWarn.textContent = "";
     if (!(v.tileW > 0) || !(v.tileH > 0)) {
       summary.textContent = t("stitch.enterBed");
@@ -269,6 +338,7 @@ export function openStitchDialog(params: StitchDialogParams): void {
       let text = tPlural("stitch.seamsNoMark", bare, { total: plan.seams.length });
       // Suggest a waste margin only when it would actually help: a seam whose
       // two ends are both inside the job, over the part, has no waste at any margin.
+      const keep = keepFor(v);
       if (v.margin < keep.marginHint) {
         const after = bareSeams(
           planTiles(cutBounds, optionsFor({ ...v, margin: keep.marginHint })),
@@ -282,7 +352,7 @@ export function openStitchDialog(params: StitchDialogParams): void {
     exportBtn.disabled = unsupported.length > 0;
   };
 
-  for (const el of [wIn, hIn, regSel, marginIn, outSel]) el.addEventListener("input", update);
+  for (const el of [wIn, hIn, regSel, pinDIn, pinDepthIn, marginIn, gutterIn, outSel]) el.addEventListener("input", update);
 
   let settled = false;
   const finish = () => {

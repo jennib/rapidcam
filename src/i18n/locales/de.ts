@@ -2572,6 +2572,12 @@ export const de: TranslationDictionary = {
     "zWarn": " (einige Wege variieren in Z — prüfen Sie die Nahtstellen)",
     "markMargin": "Abfallrand für Marken (mm)",
     "markMarginTip": "Material jenseits des äußersten Schnitts, in das Ausrichtmarken dürfen. Die Kacheln reichen so weit über die Schnitte hinaus, das Material also auch. 0 = Marken nur dort, wo eine Naht Abfall zwischen Teilen kreuzt.",
+    "regPins": "Stiftlöcher, mit dem {d}-mm-Schaftfräser gefräst",
+    "pinDiameter": "Stiftdurchmesser (mm)",
+    "pinDiameterTip": "Durchmesser der Passstifte zum Ausrichten. Der Fräser fährt kreisförmig auf dieses Maß aus; ein Stift, der nicht breiter als der Fräser ist, wird einfach eingetaucht.",
+    "pinDepth": "Stiftlochtiefe (mm)",
+    "gutter": "Randstreifen (mm)",
+    "gutterTip": "Zusätzliches Abfallmaterial rund um den Rohling für die Ausrichtlöcher. Die Kacheln reichen hinein, und Löcher dürfen dort hin, auch wo das Teil den Rohling ausfüllt.",
     "seamsNoMark": {
       "one": "{count} von {total} Nähten hat keinen Platz für eine Marke außerhalb des Teils, ihre Kacheln haben dort also nichts zum Ausrichten. Richten Sie das Material an dieser Naht an einem Anschlag aus.",
       "other": "{count} von {total} Nähten haben keinen Platz für eine Marke außerhalb des Teils, ihre Kacheln haben dort also nichts zum Ausrichten. Richten Sie das Material an diesen Nähten an einem Anschlag aus."
