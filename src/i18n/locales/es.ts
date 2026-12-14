@@ -2573,6 +2573,12 @@ export const es: TranslationDictionary = {
     "zWarn": " (algunas trayectorias varían en Z — comprueba las uniones)",
     "markMargin": "Margen de desecho para marcas (mm)",
     "markMarginTip": "Material más allá del corte exterior donde pueden ir las marcas de referencia. Los mosaicos llegan hasta aquí, así que el material también debe llegar. 0 = marcas solo donde una unión cruza desecho entre piezas.",
+    "regPins": "Orificios para pasadores, fresados con la fresa de {d} mm",
+    "pinDiameter": "Diámetro del pasador (mm)",
+    "pinDiameterTip": "Diámetro de los pasadores con los que alineas. La fresa gira en círculo hasta este tamaño; un pasador no más ancho que la fresa es una simple penetración.",
+    "pinDepth": "Profundidad del orificio (mm)",
+    "gutter": "Margen de desecho (mm)",
+    "gutterTip": "Material de desecho adicional que añades alrededor de la pieza en bruto para los orificios de alineación. Los mosaicos llegan hasta él, y los orificios pueden ir allí aunque la pieza ocupe todo el material.",
     "seamsNoMark": {
       "one": "{count} de {total} uniones no tiene sitio para una marca fuera de la pieza, así que sus mosaicos no tienen ahí referencia para alinearse. Alinea el material contra un tope en esa unión.",
       "other": "{count} de {total} uniones no tienen sitio para una marca fuera de la pieza, así que sus mosaicos no tienen ahí referencia para alinearse. Alinea el material contra un tope en esas uniones."

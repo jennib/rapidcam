@@ -2559,6 +2559,12 @@ export const en = {
     "zWarn": " (some paths vary in Z — check seam entries)",
     "markMargin": "Waste margin for marks (mm)",
     "markMarginTip": "Stock past your outermost cut where registration marks may go. The tiles reach this far past the cuts, so your stock must too. 0 = marks only where a seam crosses waste between parts.",
+    "regPins": "Pin holes, milled with the {d} mm end mill",
+    "pinDiameter": "Pin diameter (mm)",
+    "pinDiameterTip": "Diameter of the dowel pins you index with. The end mill circles out to this size; a pin no wider than the end mill is a plain plunge.",
+    "pinDepth": "Pin hole depth (mm)",
+    "gutter": "Gutter (mm)",
+    "gutterTip": "Extra waste stock you add around the blank to hold the indexing holes. The tiles reach into it, and holes may go there even where the part fills the blank.",
     "seamsNoMark": {
       "one": "{count} of {total} seams has no spot for a mark outside the part, so its tiles have nothing to line up by there. Line the stock up against a fence for that seam.",
       "other": "{count} of {total} seams have no spot for a mark outside the part, so their tiles have nothing to line up by there. Line the stock up against a fence for those seams."

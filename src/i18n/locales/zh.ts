@@ -2503,6 +2503,12 @@ export const zh: TranslationDictionary = {
     "zWarn": "（部分路径 Z 值变化 — 请检查接缝处的进刀）",
     "markMargin": "定位标记的废料边距 (mm)",
     "markMarginTip": "最外侧切削之外、可以放置定位标记的余料宽度。分块会延伸到这里，所以毛坯也必须够到这里。0 = 只在接缝穿过零件之间废料的地方放标记。",
+    "regPins": "销孔（用 {d} mm 立铣刀铣出）",
+    "pinDiameter": "销直径 (mm)",
+    "pinDiameterTip": "用于定位的定位销直径。立铣刀绕圈铣到此尺寸；不大于铣刀的销孔只做直接下刀。",
+    "pinDepth": "销孔深度 (mm)",
+    "gutter": "留边 (mm)",
+    "gutterTip": "在毛坯四周额外添加、用来放定位孔的废料宽度。分块会延伸到这里，即使零件占满毛坯，孔也可以放在这里。",
     "seamsNoMark": {
       "other": "{total} 条接缝中有 {count} 条在零件外没有可放标记的位置，这些分块在那里没有对齐依据。请在这些接缝处靠挡板对齐毛坯。"
     },

@@ -2565,6 +2565,12 @@ export const fr: TranslationDictionary = {
     "zWarn": " (certains tracés varient en Z — vérifiez les entrées aux jonctions)",
     "markMargin": "Marge de chute pour les repères (mm)",
     "markMarginTip": "Matière au-delà de la découpe extérieure où les repères peuvent aller. Les tuiles s'étendent jusque-là, la matière doit donc aussi. 0 = repères seulement là où une jonction traverse la chute entre les pièces.",
+    "regPins": "Trous de goupille, fraisés avec la fraise de {d} mm",
+    "pinDiameter": "Diamètre de goupille (mm)",
+    "pinDiameterTip": "Diamètre des goupilles servant à l'indexage. La fraise tourne en cercle jusqu'à cette taille ; une goupille pas plus large que la fraise est une simple plongée.",
+    "pinDepth": "Profondeur du trou (mm)",
+    "gutter": "Bande de chute (mm)",
+    "gutterTip": "Matière de chute supplémentaire ajoutée autour du brut pour les trous d'indexage. Les tuiles s'y étendent, et les trous peuvent y aller même là où la pièce remplit le brut.",
     "seamsNoMark": {
       "one": "{count} jonction sur {total} n'a aucune place pour un repère hors de la pièce : ses tuiles n'ont rien pour s'aligner à cet endroit. Alignez la matière contre une butée pour cette jonction.",
       "other": "{count} jonctions sur {total} n'ont aucune place pour un repère hors de la pièce : leurs tuiles n'ont rien pour s'aligner à ces endroits. Alignez la matière contre une butée pour ces jonctions."
