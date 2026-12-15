@@ -10,7 +10,7 @@ This document covers the development workflow, code conventions, and the checks 
 
 ## Licence
 
-RapidCAM is proprietary software — see [LICENSE](LICENSE). The source is public to read, but it is not open source: do not redistribute it or build on it without a written licence. Anything you contribute becomes part of the proprietary codebase under the copyright holder's ownership.
+RapidCAM is released under the MIT License — see [LICENSE](LICENSE). By contributing, you agree that your contribution is licensed under the same terms.
 
 ## Development setup
 

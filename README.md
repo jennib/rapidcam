@@ -431,10 +431,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and code con
 
 ## License
 
-RapidCAM is **proprietary software**. Copyright (c) 2026 Tutti Studios, all rights reserved.
+RapidCAM is released under the [MIT License](LICENSE). Copyright (c) 2026 Tutti Studios.
 
-Access to this source code does not grant a licence to use, copy, modify, redistribute, or host it. Use of the hosted app at [rapidcam.app](https://rapidcam.app) is governed by that service's terms.
-
-Licensing enquiries are welcome — contact the author.
-
-See [LICENSE](LICENSE) for the full text.
+The `.rcam` format's schema, guide and examples are also published separately under CC0-1.0 in [`rcamhub-rcam-format`](https://github.com/jennib/rcamhub-rcam-format).
