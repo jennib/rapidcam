@@ -132,7 +132,7 @@ export function kitchenSinkDoc(): CADDocument {
       tabs: { enabled: true, count: 2, width: 4, height: 1 },
     },
     {
-      // profile: side, toolId, coolant, finishPass/allowance, tabs, leads
+      // profile: side, toolId, coolant, finishPass/allowance, skipStockEdges, tabs, leads
       id: "op-profile",
       name: "Profile",
       type: "profile",
@@ -144,6 +144,7 @@ export function kitchenSinkDoc(): CADDocument {
       coolant: "flood",
       finishPass: true,
       finishAllowance: 0.3,
+      skipStockEdges: true,
       tabs: { enabled: true, count: 4, width: 5, height: 1 },
       leadIn: { type: "arc", length: 4 },
       leadOut: { type: "linear", length: 4 },

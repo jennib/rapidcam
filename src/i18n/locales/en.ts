@@ -1241,6 +1241,8 @@ export const en = {
     "faceOverhang": "Extra overhang ({unit})",
     "restRoughing": "Rest: prev tool ⌀ ({unit})",
     "finishingPass": "Finishing pass",
+    "skipStockEdges": "Skip edges on the stock edge",
+    "skipStockEdgesNote": "Sides flush with the board's edge are not cut. The pass that would trim them true is gone, so set your X/Y zero exactly on the stock corner.",
     "finishAllowance": "Finish allowance ({unit})",
     "cornerOvercut": "Corner overcut",
     "cornerNone": "None (leave fillet)",
@@ -1552,6 +1554,7 @@ export const en = {
     "startDepth": "Where the cut begins, measured down from the top of the stock like Depth is. Use it to machine into a floor an earlier toolpath already cleared — lettering on a pocket floor, say — so the tool does not waste its travel cutting air above it. 0 starts at the surface.",
     "finishAllowance": "Material left for the finishing pass, so a roughing pass can cut fast without deciding the final surface.",
     "finishPass": "A final light pass that shaves the surface to its finished size.",
+    "skipStockEdges": "For a part flush with a board already cut to size: the sides that lie on the board's edge would be cut with the tool entirely in air, so they are left out, and the cuts running up to them stop where the tool clears the board.",
     "cornerOvercut": "Over-cut an inside corner (a dog-bone or T-bone) so a square-edged mating part seats despite the tool's corner radius.",
     "cutDirection": "Climb cuts with the tool's rotation; conventional cuts against it. Climb leaves a cleaner edge on rigid machines.",
     "rampAngle": "Descend into the cut along a slope instead of plunging straight down, to spare the tool. Empty uses a sensible default.",
@@ -3246,6 +3249,7 @@ export const en = {
       "other": "A spoilboard surfacing pass (\"{name}\") is in the same program as {count} other toolpaths. Surfacing is zeroed on the spoilboard with the machine empty; the rest are zeroed on the workpiece. One Z zero cannot be right for both — post the surfacing pass on its own."
     },
     "spoilboard-no-bed": "\"{name}\" surfaces the spoilboard, but your machine's bed size is not set, so the program has no motion at all. Enter Bed travel X and Y (how far your machine moves) in Machine Settings, then export again.",
+    "stock-edge-nothing-skipped": "\"{name}\" has Skip edges on the stock edge turned on, but no side of its shape lies on the stock edge, so every side is cut. Move the part flush with the board's edge, or turn the option off.",
     "rest-tool-mismatch": {
       "one": "{count} rest-machining toolpath ({names}) names a roughing tool that no toolpath in this job uses. If the roughing pass changed tool, this one is clearing the corners of a cutter that isn't cutting — check the diameter.",
       "other": "{count} rest-machining toolpaths ({names}) name a roughing tool that no toolpath in this job uses. If the roughing pass changed tool, this one is clearing the corners of a cutter that isn't cutting — check the diameter."

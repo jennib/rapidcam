@@ -1255,6 +1255,8 @@ export const es: TranslationDictionary = {
     "faceOverhang": "Sobresaliente adicional ({unit})",
     "restRoughing": "Resto: ⌀ herr. previa ({unit})",
     "finishingPass": "Pasada de acabado",
+    "skipStockEdges": "Omitir lados en el borde del material",
+    "skipStockEdgesNote": "Los lados a ras del borde del tablero no se cortan. Se pierde la pasada que los dejaría a escuadra, así que fija el cero X/Y exactamente en la esquina del material.",
     "finishAllowance": "Exceso para acabado ({unit})",
     "cornerOvercut": "Sobrecorte de esquinas",
     "cornerNone": "Ninguno (dejar radio de fresa)",
@@ -1566,6 +1568,7 @@ export const es: TranslationDictionary = {
     "startDepth": "Dónde empieza el corte, medido hacia abajo desde la superficie del material igual que la profundidad. Úsala para mecanizar sobre un fondo que una trayectoria anterior ya vació (por ejemplo, un rótulo sobre el fondo de un vaciado) para que la herramienta no pierda recorrido cortando aire por encima. 0 empieza en la superficie.",
     "finishAllowance": "Material remanente reservado para la pasada de acabado, permitiendo un desbaste rápido y seguro.",
     "finishPass": "Pasada ligera final que repasa la superficie hasta sus dimensiones exactas.",
+    "skipStockEdges": "Para una pieza a ras de un tablero ya cortado a medida: los lados que quedan en el borde del tablero se cortarían con la herramienta totalmente en el aire, así que se omiten, y los cortes que llegan hasta ellos terminan donde la herramienta sale del tablero.",
     "cornerOvercut": "Mecanizado adicional en esquinas interiores (hueso de perro / hueso en T) para permitir el ensamble de piezas de arista viva.",
     "cutDirection": "Fresado en concordancia (a favor de giro) o en oposición (a contra giro). En concordancia ofrece mejor acabado en máquinas rígidas.",
     "rampAngle": "Entrada en rampa inclinada en lugar de penetración vertical directa para proteger la punta de la herramienta.",
@@ -3260,6 +3263,7 @@ export const es: TranslationDictionary = {
       "other": "Una pasada de planeado del mártir (\"{name}\") está en el mismo programa que {count} otras trayectorias. El planeado se referencia en el mártir con la máquina vacía; el resto, en la pieza. Un solo cero de Z no puede ser correcto para ambos: genera el planeado en un programa independiente."
     },
     "spoilboard-no-bed": "\"{name}\" planea el mártir, pero las dimensiones de la mesa no están definidas en Ajustes de máquina, por lo que el programa no tiene movimiento. Introduce el recorrido en X e Y y vuelve a exportar.",
+    "stock-edge-nothing-skipped": "\"{name}\" tiene activado Omitir lados en el borde del material, pero ningún lado de la forma está en el borde del material, así que se cortan todos los lados. Coloca la pieza a ras del borde del tablero o desactiva la opción.",
     "rest-tool-mismatch": {
       "one": "{count} trayectoria de remecanizado ({names}) indica una herramienta de desbaste que ninguna trayectoria de este trabajo utiliza. Si la pasada de desbaste cambió de herramienta, esta está limpiando las esquinas de una fresa que no está cortando: comprueba el diámetro.",
       "other": "{count} trayectorias de remecanizado ({names}) indican una herramienta de desbaste que ninguna trayectoria de este trabajo utiliza. Si la pasada de desbaste cambió de herramienta, estas limpian las esquinas de una fresa que no está cortando: comprueba el diámetro."

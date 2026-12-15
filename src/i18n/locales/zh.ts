@@ -1224,6 +1224,8 @@ export const zh: TranslationDictionary = {
     "faceOverhang": "额外外伸 ({unit})",
     "restRoughing": "残料：前一刀具 ⌀ ({unit})",
     "finishingPass": "精加工走刀",
+    "skipStockEdges": "跳过毛坯边缘上的边",
+    "skipStockEdgesNote": "与板材边缘齐平的边不切削。原本把这些边修正的那一刀没有了，所以请把 X/Y 零点精确设在毛坯的角上。",
     "finishAllowance": "精加工余量 ({unit})",
     "cornerOvercut": "内角清角过切",
     "cornerNone": "不过切 (保留圆角)",
@@ -1534,6 +1536,7 @@ export const zh: TranslationDictionary = {
     "startDepth": "切削起始深度（从毛坯顶面起算）。常用于在已铣出的型腔底部继续雕刻，避免空走刀。0 表示从表面开始。",
     "finishAllowance": "为精加工留下的材料余量，使粗加工可以快速去除大宗材料。",
     "finishPass": "最后一道轻量切削走刀，将工件修整至最终尺寸。",
+    "skipStockEdges": "适用于与已裁好尺寸的板材边缘齐平的零件：位于板材边缘上的边，刀具切削时完全在空中，因此省略；通往这些边的切削也在刀具离开板材处停止。",
     "cornerOvercut": "内角过度切削（狗骨角或 T骨角），以便具有直角的配合零件能够完全安装到位。",
     "cutDirection": "顺铣随刀具旋转方向切削；逆铣逆着旋转方向切削。刚性良好的机床上顺铣边缘更光洁。",
     "rampAngle": "以斜坡角度切入材料而非垂直下刀，以保护刀尖。留空时使用合理的默认值。",
@@ -3164,6 +3167,7 @@ export const zh: TranslationDictionary = {
       "other": "垫板铣平面走刀（“{name}”）与同一程序中的另外 {count} 条刀路混在一起。铣平面走刀以机床空载、垫板为基准对刀；其余走刀以工件为基准对刀。同一个 Z 零点不可能同时适用于两者 — 请将铣平面走刀单独生成程序。"
     },
     "spoilboard-no-bed": "“{name}”要铣平垫板，但尚未设置机床的行程尺寸，所以程序里没有任何运动。请在“机床设置”中填写 X 行程和 Y 行程（机床能移动多远），然后重新导出。",
+    "stock-edge-nothing-skipped": "“{name}”开启了“跳过毛坯边缘上的边”，但形状没有任何一边位于毛坯边缘，所以每条边都会切削。请把零件与板材边缘对齐，或关闭此选项。",
     "rest-tool-mismatch": {
       "other": "{count} 条二次精加工（rest）刀路（{names}）指定了一把此作业中没有任何刀路使用的粗加工刀具。如果粗加工换过刀具，此刀路清理的将是一把已不再切削的刀具留下的转角余量 — 请检查直径设置。"
     },

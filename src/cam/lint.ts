@@ -34,7 +34,7 @@ import {
   startDepthOf,
 } from "./types";
 import { fixtureHits, LIFT_MARGIN } from "./fixtureLift";
-import { SPOILBOARD_NO_BED_NOTE } from "./gcode";
+import { SPOILBOARD_NO_BED_NOTE, STOCK_EDGE_NOTHING_NOTE } from "./gcode";
 import { finishAllowance } from "./finishAllowance";
 import { circumference, defaultRotarySettings, wrapAngleDeg } from "./klein";
 import { emittedFixtures, type Fixture } from "./fixtures";
@@ -842,6 +842,33 @@ function checkSpoilboardNoBed(gcode: string, doc: CADDocument | undefined): Lint
       `Settings, then export again.`,
     params: { name },
   };
+}
+
+/**
+ * WARNING: "Skip edges on the stock edge" is on, but no lap of the profile ran
+ * along the stock edge, so nothing was skipped and every side is cut. Usually
+ * the part sits a hair in from the edge, or the stock is not the size the user
+ * thinks; either way they ticked an option expecting a shorter program and got
+ * the full one, which the program itself only says in a buried comment. Read
+ * back from the generator's own note (one constant), not re-derived here.
+ */
+function checkStockEdgeNothingSkipped(gcode: string): LintFinding[] {
+  const out: LintFinding[] = [];
+  const marker = `": ${STOCK_EDGE_NOTHING_NOTE}`;
+  for (const line of gcode.split("\n")) {
+    if (!line.startsWith('; NOTE: "') || !line.endsWith(marker)) continue;
+    const name = line.slice('; NOTE: "'.length, line.length - marker.length);
+    out.push({
+      code: "stock-edge-nothing-skipped",
+      severity: "warning",
+      message:
+        `"${name}" has Skip edges on the stock edge turned on, but no side of its shape lies on ` +
+        `the stock edge, so every side is cut. Move the part flush with the board's edge, or ` +
+        `turn the option off.`,
+      params: { name },
+    });
+  }
+  return out;
 }
 
 /**
@@ -2339,6 +2366,7 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
     findings.push(checkBedTravel(moves, ctx));
     findings.push(checkMissingToolChange(gcode));
     findings.push(checkSpoilboardNoBed(gcode, ctx.doc));
+    findings.push(...checkStockEdgeNothingSkipped(gcode));
     findings.push(checkAssumedToolChanger(gcode, ctx));
   }
 

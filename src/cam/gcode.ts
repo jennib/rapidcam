@@ -1,7 +1,7 @@
 import { getImageGrid } from "../core/imageManager";
 import type { Vec2 } from "../core/vec2";
 import { circleSegments } from "../core/geom";
-import { type CADDocument, resolveOrigin, stockBox, stockFootprint } from "../model/document";
+import { type CADDocument, headOf, resolveOrigin, stockBox, stockFootprint } from "../model/document";
 import {
   ArcEntity,
   BezierEntity,
@@ -100,9 +100,12 @@ import {
   placeTabRegions,
   planTabs,
   resolveTabCount,
+  type PathSegment,
   splitPathForTabs,
   type TabKeepOut,
+  type TabRegion,
 } from "./tabs";
+import { type LapPiece, type StockRect, stockEdgeRuns } from "./stockEdgeSkip";
 import { estimateGCodeTime, insertTimeEstimateComment, type MachineMotion } from "./timeEstimate";
 import { orderDrillPoints, orderEntitiesByProximity } from "./traverseOptimize";
 import {
@@ -158,6 +161,23 @@ interface TabShare {
   reach: number;
 }
 let tabShare: TabShare | null = null;
+
+/**
+ * Set while posting an outside profile with "Skip edges on the stock edge" on:
+ * the stock rectangle in canvas coordinates, and whether any lap actually had a
+ * stretch skipped, for the note the op carries. Module state for the same
+ * reason as {@link tabShare}: the profile emitters are reached from a dozen
+ * geometry walks that know nothing about the document.
+ */
+let stockEdgeSkip: { rect: StockRect; skipped: boolean } | null = null;
+
+/**
+ * Posted (after `; NOTE: "<op name>": `) when "Skip edges on the stock edge" is
+ * on but no lap of the op ran along the stock edge, so nothing was skipped.
+ * Pre-flight reads it back by this exact text, so it is one constant.
+ */
+export const STOCK_EDGE_NOTHING_NOTE =
+  "Skip edges on the stock edge is on, but no side of this shape lies on the stock edge, so every side is cut";
 
 /** Neighbour tab spans lying within `reach` of, and parallel to, an edge of `path`, as arc-length regions. */
 function borrowedTabRegions(
@@ -249,13 +269,131 @@ function profilePolygon(
 
   const lines: string[] = [];
 
+  // Arc-fit an open run of points starting at the current tool position
+  // (pts[0]). Curved runs post as smooth G2/G3; straight runs fit to all lines
+  // → identical output. I/J are the centre offset from each move's start point.
+  // `first` carries the pending feed word across runs; returns it updated.
+  const emitRun = (pts: Vec2[], first: boolean): boolean => {
+    let cur = pts[0];
+    for (const mv of fitArcs(pts)) {
+      const f = first ? ` F${n(op.feedrate)}` : "";
+      if (mv.kind === "line") {
+        lines.push(`G1 X${X(mv.to.x, ox)} Y${Y(mv.to.y, oy)}${f}`);
+      } else {
+        const cmd = mv.cw ? "G2" : "G3";
+        lines.push(
+          `${cmd} X${X(mv.to.x, ox)} Y${Y(mv.to.y, oy)} I${n(mv.cx - cur.x)} J${n(mv.cy - cur.y)}${f}`,
+        );
+      }
+      cur = mv.to;
+      first = false;
+    }
+    return first;
+  };
+
+  // The tab spans a lap rides over: its own, placed along it, plus (on the
+  // second posting) the ones its neighbours left within a cutter of it.
+  const tabRegionsFor = (path: Vec2[]): TabRegion[] => {
+    const cumLens = pathLengths(path);
+    const totalLen = cumLens[path.length];
+    const tabN = resolveTabCount(totalLen, tabs!.count, tabsBySpacing ? tabs!.spacing : undefined);
+    let regions = placeTabRegions(path, cumLens, tabN, tabs!.width, tabKeepOut, op.diameter);
+    const share = tabShare;
+    if (share && loopIdx >= 0) {
+      if (share.mode === "record") {
+        const mine = share.spans.get(loopIdx) ?? [];
+        for (const sg of splitPathForTabs(path, cumLens, regions)) if (sg.isTab) mine.push([sg.p0, sg.p1]);
+        share.spans.set(loopIdx, mine);
+      } else {
+        regions = regions.concat(borrowedTabRegions(path, cumLens, share, loopIdx));
+      }
+    }
+    return regions;
+  };
+
+  // Walk split segments from the current tool position at `startZ`, arc-fitting
+  // each maximal run of material-cutting (non-tab) segments so curved profiles
+  // stay smooth between tabs; tab bridges ride up to tabZOff and stay straight
+  // G1 lines (they're short by design). `settle` drops back to `z` at the end.
+  const walkSegs = (
+    segs: readonly PathSegment[],
+    z: number,
+    startZ: number,
+    firstIn: boolean,
+    settle: boolean,
+  ): void => {
+    let currentZ = startZ;
+    let first = firstIn;
+    let i = 0;
+    while (i < segs.length) {
+      if (segs[i].isTab) {
+        if (currentZ !== tabZOff) {
+          lines.push(`G1 Z${Z(tabZOff, zOff)} F${n(op.plungeRate)}`);
+          currentZ = tabZOff;
+          // The lift left plungeRate as the modal feed — the next lateral
+          // cut must re-issue the cutting feed or the whole rest of the lap
+          // silently runs at plunge speed.
+          first = true;
+        }
+        const feedStr = first ? ` F${n(op.feedrate)}` : "";
+        lines.push(`G1 X${X(segs[i].p1.x, ox)} Y${Y(segs[i].p1.y, oy)}${feedStr}`);
+        first = false;
+        i++;
+      } else {
+        const runPts: Vec2[] = [segs[i].p0];
+        while (i < segs.length && !segs[i].isTab) {
+          runPts.push(segs[i].p1);
+          i++;
+        }
+        if (currentZ !== z) {
+          lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
+          currentZ = z;
+          first = true; // same: restore the cutting feed after the descent
+        }
+        first = emitRun(runPts, first);
+      }
+    }
+    if (settle && currentZ !== z) lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
+  };
+
+  // A lap with stretches in air beside the stock (see cam/stockEdgeSkip.ts): each
+  // run starts with the cutter just clear of the board, so it plunges there,
+  // straight down in air: no lead, no ramp, no helix, which exist to spare a
+  // cutter entering material. Every run lifts and re-enters on its own.
+  const traceRuns = (runs: LapPiece[][], z: number, useTabsThisPass: boolean): void => {
+    for (const run of runs) {
+      const s = run[0].p0;
+      const zIn = useTabsThisPass && run[0].isTab ? tabZOff : z;
+      lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
+      lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
+      lines.push(...approachStart(op, zOff));
+      lines.push(`G1 Z${Z(zIn, zOff)} F${n(op.plungeRate)}`);
+      walkSegs(run, z, zIn, true, false);
+    }
+  };
+
   // Trace one closed lap of `path` at depth `z` (approach/entry, body with
   // optional tabs, lead-out). `zFrom` is the depth the previous pass left the
   // floor at, and the height this one has to lose; null means "just plunge".
-  const tracePass = (path: Vec2[], z: number, zFrom: number | null): void => {
+  const tracePass = (path: Vec2[], z: number, zFrom: number | null, offset: number): void => {
+    const useTabsThisPass = hasTabs && z < tabZOff;
+    if (stockEdgeSkip && op.side === "outside") {
+      const runs = stockEdgeRuns(
+        path,
+        stockEdgeSkip.rect,
+        toolR,
+        offset,
+        useTabsThisPass ? tabRegionsFor(path) : [],
+        op.diameter,
+      );
+      if (runs) {
+        stockEdgeSkip.skipped = true;
+        traceRuns(runs, z, useTabsThisPass);
+        return;
+      }
+    }
     const s = path[0];
     const geo = useLead ? leadInGeo(path, Math.max(liLen, loLen), leadSide) : null;
-    const useTabsThisPass = hasTabs && z < tabZOff;
 
     // A closed lap can be entered by spiralling down the contour itself, which
     // spreads the descent along the cut instead of driving the tool in axially —
@@ -330,89 +468,17 @@ function profilePolygon(
       feedIsModal = true;
     }
 
-    // Arc-fit an open run of points starting at the current tool position
-    // (pts[0]). Curved runs post as smooth G2/G3; straight runs fit to all lines
-    // → identical output. I/J are the centre offset from each move's start point.
-    // `first` carries the pending feed word across runs; returns it updated.
-    const emitRun = (pts: Vec2[], first: boolean): boolean => {
-      let cur = pts[0];
-      for (const mv of fitArcs(pts)) {
-        const f = first ? ` F${n(op.feedrate)}` : "";
-        if (mv.kind === "line") {
-          lines.push(`G1 X${X(mv.to.x, ox)} Y${Y(mv.to.y, oy)}${f}`);
-        } else {
-          const cmd = mv.cw ? "G2" : "G3";
-          lines.push(
-            `${cmd} X${X(mv.to.x, ox)} Y${Y(mv.to.y, oy)} I${n(mv.cx - cur.x)} J${n(mv.cy - cur.y)}${f}`,
-          );
-        }
-        cur = mv.to;
-        first = false;
-      }
-      return first;
-    };
-
     if (!useTabsThisPass) {
       // Arc-fit the whole closed lap.
       emitRun([...path, s], !feedIsModal);
     } else {
-      const cumLens = pathLengths(path);
-      const totalLen = cumLens[path.length];
-      const tabN = resolveTabCount(
-        totalLen,
-        tabs!.count,
-        tabsBySpacing ? tabs!.spacing : undefined,
+      walkSegs(
+        splitPathForTabs(path, pathLengths(path), tabRegionsFor(path)),
+        z,
+        reachedZ,
+        !feedIsModal,
+        true,
       );
-      let regions = placeTabRegions(path, cumLens, tabN, tabs!.width, tabKeepOut, op.diameter);
-      const share = tabShare;
-      if (share && loopIdx >= 0) {
-        if (share.mode === "record") {
-          const mine = share.spans.get(loopIdx) ?? [];
-          for (const s of splitPathForTabs(path, cumLens, regions))
-            if (s.isTab) mine.push([s.p0, s.p1]);
-          share.spans.set(loopIdx, mine);
-        } else {
-          regions = regions.concat(borrowedTabRegions(path, cumLens, share, loopIdx));
-        }
-      }
-      const segs = splitPathForTabs(path, cumLens, regions);
-
-      // Walk the split segments, arc-fitting each maximal run of material-cutting
-      // (non-tab) segments so curved profiles stay smooth between tabs; tab bridges
-      // ride up to tabZOff and stay straight G1 lines (they're short by design).
-      // The helix may have stopped at the tab tops rather than at `z`.
-      let currentZ = reachedZ;
-      let first = !feedIsModal;
-      let i = 0;
-      while (i < segs.length) {
-        if (segs[i].isTab) {
-          if (currentZ !== tabZOff) {
-            lines.push(`G1 Z${Z(tabZOff, zOff)} F${n(op.plungeRate)}`);
-            currentZ = tabZOff;
-            // The lift left plungeRate as the modal feed — the next lateral
-            // cut must re-issue the cutting feed or the whole rest of the lap
-            // silently runs at plunge speed.
-            first = true;
-          }
-          const feedStr = first ? ` F${n(op.feedrate)}` : "";
-          lines.push(`G1 X${X(segs[i].p1.x, ox)} Y${Y(segs[i].p1.y, oy)}${feedStr}`);
-          first = false;
-          i++;
-        } else {
-          const runPts: Vec2[] = [segs[i].p0];
-          while (i < segs.length && !segs[i].isTab) {
-            runPts.push(segs[i].p1);
-            i++;
-          }
-          if (currentZ !== z) {
-            lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
-            currentZ = z;
-            first = true; // same: restore the cutting feed after the descent
-          }
-          first = emitRun(runPts, first);
-        }
-      }
-      if (currentZ !== z) lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
     }
 
     if (loType === "linear" && geo) {
@@ -451,7 +517,7 @@ function profilePolygon(
     // a 3mm-longer descent than the material actually needs.
     let prevZ = startDepthOf(op);
     for (const z of depthPasses(op)) {
-      tracePass(path, z, prevZ);
+      tracePass(path, z, prevZ, toolR + allowance);
       prevZ = z;
     }
   }
@@ -459,7 +525,7 @@ function profilePolygon(
   // kerf, so the plunge enters cleared stock — no helix needed, hence null).
   for (const rawPath of finishPaths) {
     if (rawPath.length < 2) continue;
-    tracePass(prep(rawPath), op.depth, null);
+    tracePass(prep(rawPath), op.depth, null, toolR);
   }
 
   lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
@@ -3318,20 +3384,40 @@ function emitProgram(
     // puts its tabs, once for real with each loop also riding over the tabs its
     // neighbours left within a cutter of it. See TabShare.
     let posted: string[];
-    if (!knife && op.type === "profile" && op.side === "outside" && op.tabs?.enabled) {
-      // A neighbour tab a whole cutter away is only grazed. The margin is wider
-      // than the offset engine's rounding, which put 2D-apart parts' laps a
-      // hair under D apart and had them borrowing tabs across a real gap.
-      tabShare = { mode: "record", next: 0, spans: new Map(), reach: op.diameter - 0.05 };
-      try {
-        body();
-        tabShare.mode = "apply";
-        tabShare.next = 0;
-        posted = body();
-      } finally {
-        tabShare = null;
-      }
-    } else posted = body();
+    // "Skip edges on the stock edge" (cam/stockEdgeSkip.ts): the profile emitter
+    // reads the stock rectangle from module state, set for this op only.
+    if (
+      !knife &&
+      op.type === "profile" &&
+      op.side === "outside" &&
+      op.skipStockEdges === true &&
+      headOf(doc.machineKind) === "mill"
+    ) {
+      const sx = doc.stockRect?.x ?? 0;
+      const sy = doc.stockRect?.y ?? 0;
+      const { width, height } = stockFootprint(doc);
+      stockEdgeSkip = { rect: { x0: sx, y0: sy, x1: sx + width, y1: sy + height }, skipped: false };
+    }
+    try {
+      if (!knife && op.type === "profile" && op.side === "outside" && op.tabs?.enabled) {
+        // A neighbour tab a whole cutter away is only grazed. The margin is wider
+        // than the offset engine's rounding, which put 2D-apart parts' laps a
+        // hair under D apart and had them borrowing tabs across a real gap.
+        tabShare = { mode: "record", next: 0, spans: new Map(), reach: op.diameter - 0.05 };
+        try {
+          body();
+          tabShare.mode = "apply";
+          tabShare.next = 0;
+          posted = body();
+        } finally {
+          tabShare = null;
+        }
+      } else posted = body();
+      if (stockEdgeSkip && !stockEdgeSkip.skipped)
+        posted.push(`; NOTE: "${op.name}": ${STOCK_EDGE_NOTHING_NOTE}`);
+    } finally {
+      stockEdgeSkip = null;
+    }
     for (const l of posted) lines.push(l); // not spread: a relief op can emit 100k+ lines
     lines.push("");
   }
