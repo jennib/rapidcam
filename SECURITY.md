@@ -2,15 +2,20 @@
 
 ## Scope
 
-RapidCAM is a client-side web application. It runs entirely in the browser — there is no server component, no user accounts, and no data is transmitted anywhere. The attack surface is limited to:
+RapidCAM runs in the browser (rapidcam.app) and as an Electron desktop app. Designs are processed locally; nothing is sent anywhere unless you choose to. Things in scope:
 
-- Malicious SVG files imported by the user
-- Malicious DXF files imported by the user
-- Malicious `.rcam` project files opened by the user
+- Malicious SVG, DXF, STL, image, tool-library or `.rcam` files opened or imported by the user
+- Share links (`#hub=` and design links) that open a design
+- The rcamhub sign-in and save flow (OAuth with PKCE against rcamhub.com)
+- The desktop app's shell: file associations, IPC between the window and the main process, and its Content Security Policy
+- Machine connections: Web Serial, and the local gSender / ncSender handoff
+- The opt-in analytics and session replay (PostHog)
+
+rcamhub.com itself is a separate service; report issues with it the same way.
 
 ## Reporting a vulnerability
 
-If you find a security issue, please **do not open a public issue**. Instead, report it privately through GitHub's [Report a vulnerability](https://github.com/jennib/rcam/security/advisories/new) form, including:
+If you find a security issue, please **do not open a public issue**. Instead, report it privately through GitHub's [Report a vulnerability](https://github.com/jennib/rapidcam/security/advisories/new) form, including:
 
 - A description of the vulnerability
 - Steps to reproduce
