@@ -80,14 +80,22 @@ export class HelpMenu {
       this.close();
       showFeedbackDialog();
     });
-    this.item(t("menu.privacy"), () => {
-      this.close();
-      showPrivacyDialog();
-    });
-    this.item(t("menu.disclaimer"), () => {
-      this.close();
-      showDisclaimerDialog();
-    });
+    this.item(
+      t("menu.privacy"),
+      () => {
+        this.close();
+        showPrivacyDialog();
+      },
+      t("menu.privacyTip"),
+    );
+    this.item(
+      t("menu.disclaimer"),
+      () => {
+        this.close();
+        showDisclaimerDialog();
+      },
+      t("menu.disclaimerTip"),
+    );
     this.item(t("menu.about"), () => {
       this.close();
       showAboutDialog();
@@ -102,12 +110,13 @@ export class HelpMenu {
     this.externalItem(t("menu.jsonSchema"), SCHEMA_URL);
   }
 
-  private item(text: string, onClick: () => void): void {
+  private item(text: string, onClick: () => void, tip?: string): void {
     const div = document.createElement("div");
     div.className = "fmenu-item";
     const label = document.createElement("span");
     label.textContent = text;
     div.appendChild(label);
+    if (tip) div.title = tip;
     div.addEventListener("click", onClick);
     this.dropdown.appendChild(div);
   }

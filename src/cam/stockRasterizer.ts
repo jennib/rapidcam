@@ -41,7 +41,7 @@ import { addCornerReliefs } from "./dogbone";
 import { dragKnifeCutZ, dragKnifeTipTracks } from "./dragKnife";
 import { opLinePaths } from "./linePaths";
 import { profileOpenLinePaths } from "./openOffset";
-import { facePlan } from "./facing";
+import { facePlan, faceRegionPlan, regionFacePasses, regionFaceSpan } from "./facing";
 import { finishAllowance } from "./gcode";
 import { halfAngleRad, reliefSpacing } from "./halftone";
 import { inlayFitForOp } from "./inlay";
@@ -595,6 +595,32 @@ function rasterizeOp(
   // preview to show anything happening to; drawing the cut on the blank would
   // be a picture of something the program does not do.
   if (op.type === "face") {
+    // A drawn area. The preview's blank is flat at its top, so the part of the
+    // cut above Z0 — bringing a proud section down — has nothing here to
+    // remove; only a finish level BELOW zero shows. Swept once at that level:
+    // the levels above it are flat and fully covered by it.
+    if (op.faceTarget === "region") {
+      const { top, floor } = regionFaceSpan(op);
+      if (!(op.safeZ > top) || regionFacePasses(top, floor, op.stepdown).length === 0) return;
+      if (!(floor < 0)) return;
+      const loops = collectClosedLoops(entityMap.values() as Iterable<Entity>);
+      for (const ref of op.regions ?? []) {
+        const region = resolveRegion(ref, loops);
+        if (!region) continue;
+        const plan = faceRegionPlan(region.outer, region.holes, op.diameter / 2, stepoverMM(op), {
+          stayInside: op.faceStayInside,
+          overhang: op.faceOverhang ?? 0,
+          direction: op.faceDirection ?? "x",
+        });
+        if (!plan) continue;
+        const z = stockT + floor;
+        for (const row of plan.rows)
+          for (let i = 0; i + 1 < row.length; i += 2) sweep(row[i], row[i + 1], z);
+        for (const lap of [...plan.edgeLaps, ...plan.holeLaps])
+          for (let i = 0; i < lap.length; i++) sweep(lap[i], lap[(i + 1) % lap.length], z);
+      }
+      return;
+    }
     if (op.faceTarget !== "bed") {
       // The blank, back out of what this function is given: offX/offY are its
       // corner scaled by RES, and the grid is its size. Good to within a cell,

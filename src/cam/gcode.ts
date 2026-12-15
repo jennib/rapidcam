@@ -69,7 +69,7 @@ import {
   contourParallelClear,
   exactFitSlot,
 } from "./clearing";
-import { facePlan, type Rect } from "./facing";
+import { facePlan, faceRegionPlan, type Rect, regionFacePasses, regionFaceSpan } from "./facing";
 import { inlayMarginForOp, inlayParamsForOp, inlayRegions } from "./inlay";
 import { generateLaserGCode } from "./lasergcode";
 import { BLADE_LOADED, type BladeState, dragKnifeGcode, dragKnifeOffset } from "./dragKnife";
@@ -856,6 +856,8 @@ function faceSurface(
     ];
   }
 
+  if (op.faceTarget === "region") return faceRegions(op, doc, ox, oy, zOff);
+
   const bed: Rect | null =
     op.faceTarget === "bed" && machineBed && machineBed.width > 0 && machineBed.height > 0
       ? { x: 0, y: 0, width: machineBed.width, height: machineBed.height }
@@ -909,6 +911,100 @@ function faceSurface(
         lines.push(`G1 X${X(p.x, ox)} Y${Y(p.y, oy)}${feed ? ` F${n(op.feedrate)}` : ""}`);
         feed = false;
       }
+    }
+    lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
+  }
+  return lines;
+}
+
+/** Human/AI-readable summary of a region ref for skip NOTEs. */
+const describeRegionRef = (ref: { containingLoops: string[][] }): string =>
+  `[${ref.containingLoops.map((ids) => ids.join("+")).join(", ")}]`;
+
+/**
+ * What a region facing pass emits when its safe Z would not clear the high spot.
+ * A constant so lint can recognise the emitter's own refusal (see SPOILBOARD_NO_BED_NOTE
+ * for why: plain hyphens, matched verbatim).
+ */
+export const FACE_REGION_SAFEZ_NOTE = `; NOTE: flattening a drawn area - safe Z does not clear the high spot above zero - skipped`;
+
+/**
+ * Flatten the area inside one or more drawn shapes: bring a proud section down
+ * level with the rest of the work.
+ *
+ * The passes step from `faceTop` above zero down to `depth` (see
+ * `regionFacePasses`), so the job can be zeroed on the surrounding work. Every
+ * level clears the rows, then laps the edges the plan names: the boundary when
+ * staying inside the line, and every hole. Each run enters with a ramp from the
+ * level above — the first from the top of the high spot, never from Z0, which
+ * on this job is BELOW the material.
+ */
+function faceRegions(
+  op: CAMOperation,
+  doc: CADDocument,
+  ox: number,
+  oy: number,
+  zOff: number,
+): string[] {
+  const refs = op.regions ?? [];
+  if (refs.length === 0) {
+    return [`; NOTE: flattening a drawn area - no shape picked - skipped`];
+  }
+  const { top, floor } = regionFaceSpan(op);
+  // Every rapid between runs travels at safe Z. Below the top of the high
+  // spot, that is a rapid THROUGH it.
+  if (!(op.safeZ > top)) return [FACE_REGION_SAFEZ_NOTE];
+  const passes = regionFacePasses(top, floor, op.stepdown);
+  if (passes.length === 0) {
+    return [`; NOTE: flattening a drawn area - the finish level is not below the top of the high spot - skipped`];
+  }
+
+  const toolR = op.diameter / 2;
+  const stepover = stepoverMM(op);
+  const loops = collectClosedLoops(doc.entities);
+  const lines: string[] = [
+    `; flattening a drawn area: high spot ${n(top)}mm above zero, finishing at Z${n(floor)}, ` +
+      (op.faceStayInside ? "cutter edge kept inside the line" : "cutter runs a radius past the line"),
+  ];
+  for (const ref of refs) {
+    const region = resolveRegion(ref, loops);
+    if (!region) {
+      lines.push(
+        `; NOTE: facing region ${describeRegionRef(ref)} could not be resolved - its boundary ids must name existing geometry forming closed loop(s) - skipped`,
+      );
+      continue;
+    }
+    const plan = faceRegionPlan(region.outer, region.holes, toolR, stepover, {
+      stayInside: op.faceStayInside,
+      overhang: op.faceOverhang ?? 0,
+      direction: op.faceDirection ?? "x",
+    });
+    if (!plan) {
+      lines.push(`; NOTE: area too small for the ⌀${n(op.diameter)}mm tool - skipped`);
+      continue;
+    }
+    let prevZ = top;
+    for (const z of passes) {
+      lines.push(`; facing pass Z${n(z)}`);
+      let entered = false;
+      for (const row of plan.rows) {
+        for (let i = 0; i + 1 < row.length; i += 2) {
+          const a = row[i];
+          const b = row[i + 1];
+          if (!entered || i > 0) {
+            // First run of the level, or a run past a hole: ramp in from the
+            // level above rather than dragging across what the gap protects.
+            lines.push(...rampPlunge(a, b, prevZ, z, op, ox, oy, zOff));
+            entered = true;
+          } else {
+            lines.push(`G1 X${X(a.x, ox)} Y${Y(a.y, oy)}`);
+            lines.push(`G1 X${X(b.x, ox)} Y${Y(b.y, oy)}`);
+          }
+        }
+      }
+      for (const lap of [...plan.edgeLaps, ...plan.holeLaps])
+        lines.push(...finishContour(lap, prevZ, z, op, ox, oy, zOff));
+      prevZ = z;
     }
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
   }
@@ -2402,10 +2498,6 @@ function toolpathBody(
     lines.push(...inlayRegionGcode(op, doc, inlaySide, ox, oy, zOff));
     return lines;
   }
-
-  /** Human/AI-readable summary of a region ref for skip NOTEs. */
-  const describeRegionRef = (ref: { containingLoops: string[][] }): string =>
-    `[${ref.containingLoops.map((ids) => ids.join("+")).join(", ")}]`;
 
   // Region v-carves: resolve each parametric region against live geometry (its
   // enclosed loops become counters/holes) and peel-carve it. Mirrors region

@@ -92,10 +92,16 @@ export class ViewMenu {
     // No key hint: "f" is the Fillet tool (see tools/shortcuts.ts), which wins,
     // so advertising F here promised a shortcut that never fired. helpContent.ts
     // has always said so correctly; this menu was the one telling the lie.
-    this.item(t("menu.fitView"), "", () => {
-      this.close();
-      this.cb.onFit();
-    });
+    this.item(
+      t("menu.fitView"),
+      "",
+      () => {
+        this.close();
+        this.cb.onFit();
+      },
+      false,
+      t("menu.fitViewTip"),
+    );
     // Greyed, not hidden, when nothing is selected — the same rule the Edit
     // menu applies, so a command that exists does not vanish and reappear.
     this.item(
@@ -106,35 +112,66 @@ export class ViewMenu {
         this.cb.onZoomSelection();
       },
       !this.cb.hasSelection(),
+      t("menu.zoomSelectionTip"),
     );
     this.separator();
     const dimsOn = this.cb.areDimensionsVisible();
-    this.item(`${dimsOn ? "✓ " : "   "}${t("menu.dimensions")}`, "", () => {
-      this.close();
-      this.cb.onToggleDimensions();
-    });
+    this.item(
+      `${dimsOn ? "✓ " : "   "}${t("menu.dimensions")}`,
+      "",
+      () => {
+        this.close();
+        this.cb.onToggleDimensions();
+      },
+      false,
+      t("menu.dimensionsTip"),
+    );
     const toolpathsOn = this.cb.areToolpathsVisible();
-    this.item(`${toolpathsOn ? "✓ " : "   "}${t("menu.toolpaths")}`, "", () => {
-      this.close();
-      this.cb.onToggleToolpaths();
-    });
+    this.item(
+      `${toolpathsOn ? "✓ " : "   "}${t("menu.toolpaths")}`,
+      "",
+      () => {
+        this.close();
+        this.cb.onToggleToolpaths();
+      },
+      false,
+      t("menu.toolpathsTip"),
+    );
     const swathOn = this.cb.isSwathVisible();
-    this.item(`${swathOn ? "✓ " : "   "}${t("menu.toolSwath")}`, "", () => {
-      this.close();
-      this.cb.onToggleSwath();
-    });
+    this.item(
+      `${swathOn ? "✓ " : "   "}${t("menu.toolSwath")}`,
+      "",
+      () => {
+        this.close();
+        this.cb.onToggleSwath();
+      },
+      false,
+      t("menu.toolSwathTip"),
+    );
     if (this.cb.isRotaryDoc()) {
       const wrapOn = this.cb.isRotaryWrapVisible();
-      this.item(`${wrapOn ? "✓ " : "   "}${t("menu.rotaryWrapHint")}`, "", () => {
-        this.close();
-        this.cb.onToggleRotaryWrap();
-      });
+      this.item(
+        `${wrapOn ? "✓ " : "   "}${t("menu.rotaryWrapHint")}`,
+        "",
+        () => {
+          this.close();
+          this.cb.onToggleRotaryWrap();
+        },
+        false,
+        t("menu.rotaryWrapHintTip"),
+      );
     }
     const checked = this.cb.is3DVisible();
-    this.item((checked ? "✓ " : "   ") + (t("menu.preview3d") || PREVIEW_TOGGLE_LABEL), "", () => {
-      this.close();
-      this.cb.onToggle3D();
-    });
+    this.item(
+      (checked ? "✓ " : "   ") + (t("menu.preview3d") || PREVIEW_TOGGLE_LABEL),
+      "",
+      () => {
+        this.close();
+        this.cb.onToggle3D();
+      },
+      false,
+      t("menu.preview3dTip"),
+    );
     // How big the CHROME is drawn — distinct from everything above, which is
     // about the drawing. It lives in View rather than in either settings
     // surface because it is a property of the person at the machine, not of
@@ -190,7 +227,18 @@ export class ViewMenu {
     this.dropdown.appendChild(div);
   }
 
-  private item(text: string, shortcut: string, onClick: () => void, disabled = false): void {
+  /**
+   * `tip` is the plain-language line shown on hover: a menu row has room for a
+   * name only, and several names here (Tool Swath, Rotary Wrap Hint) are CAM
+   * terms a newcomer cannot be expected to know.
+   */
+  private item(
+    text: string,
+    shortcut: string,
+    onClick: () => void,
+    disabled = false,
+    tip?: string,
+  ): void {
     const div = document.createElement("div");
     // Same class the Edit menu uses for a greyed row, so one disabled style
     // covers both menus rather than two that drift apart.
@@ -204,6 +252,7 @@ export class ViewMenu {
       kbd.textContent = shortcut;
       div.appendChild(kbd);
     }
+    if (tip) div.title = tip;
     if (!disabled) div.addEventListener("click", onClick);
     this.dropdown.appendChild(div);
   }

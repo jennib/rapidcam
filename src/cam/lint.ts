@@ -35,6 +35,7 @@ import {
 } from "./types";
 import { fixtureHits, LIFT_MARGIN } from "./fixtureLift";
 import { SPOILBOARD_NO_BED_NOTE } from "./gcode";
+import { regionFacePasses, regionFaceSpan } from "./facing";
 import { circumference, defaultRotarySettings, wrapAngleDeg } from "./klein";
 import { emittedFixtures, type Fixture } from "./fixtures";
 import { EPS, type Move, parseMoves } from "./moveStream";
@@ -692,7 +693,9 @@ function checkEmptyOps(doc: CADDocument): LintFinding | null {
     // one thing hiding that. (It can only get there by switching machine kind
     // after the op was made — the laser dialog doesn't offer facing.)
     (op) =>
-      !(op.type === "face" && !doc.isLaser) &&
+      // A facing pass on a DRAWN SHAPE is the exception to the exemption: with
+      // its shape deleted it has nothing to flatten, exactly like a pocket.
+      !(op.type === "face" && op.faceTarget !== "region" && !doc.isLaser) &&
       op.entityIds.length === 0 &&
       (op.regions?.length ?? 0) === 0,
   );
@@ -798,6 +801,66 @@ function checkSpoilboardNoBed(gcode: string, doc: CADDocument | undefined): Lint
       `Settings, then export again.`,
     params: { name },
   };
+}
+
+/**
+ * Facing a drawn shape: the three ways a flatten-this-area pass goes wrong that
+ * the program cannot show, because each still emits valid motion — or none.
+ *
+ * - ERROR `face-region-safez`: safe Z at or below the top of the high spot.
+ *   Every rapid between runs travels at safe Z, so it would rapid THROUGH the
+ *   material it is about to flatten. The emitter refuses the pass; this says why.
+ * - ERROR `face-region-nothing`: the finish level is not below the top, so
+ *   there is nothing between them to cut and the pass emits no motion.
+ * - WARNING `face-region-below-zero`: running off the edge AND finishing below
+ *   zero. The cutter overhangs the line by a full radius on purpose — over work
+ *   already at zero, that overhang skims air; below zero it cuts a step into the
+ *   surrounding work all the way round. Often intended (flatten everything a
+ *   little lower), so a warning, not an error.
+ */
+function checkFaceRegions(doc: CADDocument): LintFinding[] {
+  if (doc.isLaser) return [];
+  const out: LintFinding[] = [];
+  for (const op of doc.operations) {
+    if (op.type !== "face" || op.faceTarget !== "region") continue;
+    const { top, floor } = regionFaceSpan(op);
+    const name = op.name;
+    if (!(op.safeZ > top)) {
+      out.push({
+        code: "face-region-safez",
+        severity: "error",
+        message:
+          `"${name}" flattens an area that stands ${r(top)}mm above zero, but its safe Z is ` +
+          `${r(op.safeZ)}mm, so it would rapid through the material. Raise Safe Z above ${r(top)}mm.`,
+        params: { name, top: r(top), safeZ: r(op.safeZ) },
+      });
+      continue;
+    }
+    if (regionFacePasses(top, floor, op.stepdown).length === 0) {
+      out.push({
+        code: "face-region-nothing",
+        severity: "error",
+        message:
+          `"${name}" has nothing to cut: it finishes at Z${r(floor)}, which is not below the top ` +
+          `of the high spot (${r(top)}mm above zero). Set how far the area stands above zero, or a ` +
+          `finish level below it.`,
+        params: { name, top: r(top), floor: r(floor) },
+      });
+      continue;
+    }
+    if (!op.faceStayInside && floor < 0) {
+      out.push({
+        code: "face-region-below-zero",
+        severity: "warning",
+        message:
+          `"${name}" finishes ${r(-floor)}mm below zero and runs the cutter past the line, so it ` +
+          `also cuts ${r(-floor)}mm into the work around the shape, up to a cutter radius out. ` +
+          `If the rest of the work should stay at zero, finish at 0 or tick "Stay inside the line".`,
+        params: { name, depth: r(-floor) },
+      });
+    }
+  }
+  return out;
 }
 
 /**
@@ -2160,6 +2223,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   findings.push(...checkReliefThroughStock(doc));
   findings.push(checkReliefStepoverGap(doc));
   findings.push(checkSpoilboardMixed(doc));
+  findings.push(...checkFaceRegions(doc));
   // Also machine-agnostic, and paired with machinable.ts — see that module.
   findings.push(checkHiddenGeometry(doc));
   // Machine-agnostic too: a laser will happily burn a clamp.

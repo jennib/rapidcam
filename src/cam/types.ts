@@ -396,15 +396,39 @@ export interface CAMOperation {
    */
   restToolDiameter?: number;
   /**
-   * Facing only. What gets skimmed: the blank ("stock", the default), or the
-   * machine's spoilboard ("bed").
+   * Facing only. What gets skimmed: the blank ("stock", the default), the
+   * machine's spoilboard ("bed"), or a shape drawn round one area of the work
+   * ("region", named by `regions`) — bringing a proud section down level with
+   * the rest. A region pass is zeroed like any other op, on the work.
    *
    * They are not variations of one job. Facing the stock runs with the
    * workpiece clamped down and Z zeroed on its top. Surfacing the bed runs with
    * the workpiece OFF the machine and Z zeroed on the spoilboard — a different
    * datum, so the two must not share a program.
    */
-  faceTarget?: "stock" | "bed";
+  faceTarget?: "stock" | "bed" | "region";
+  /**
+   * Facing a drawn shape only (`faceTarget: "region"`): how far the material
+   * to flatten stands ABOVE Z0, mm (>= 0, default 0).
+   *
+   * This is what lets the job be zeroed on the surrounding work, which is where
+   * someone flattening a proud section naturally zeroes: the rest of the work is
+   * the level they want to finish at. The passes step down from `+faceTop` to
+   * `depth`, so `depth` here is the FINISH level (0 = level with zero) rather
+   * than a skim below the top. Zeroed on the high spot instead, leave this at 0
+   * and set `depth` to how much it stands proud — the same cut, the other datum.
+   *
+   * `startDepth` is not used by a region facing pass: `faceTop` is its start.
+   * Safe Z must clear it; the emitter refuses a pass whose safe Z does not.
+   */
+  faceTop?: number;
+  /**
+   * Facing a drawn shape only: keep the cutter's EDGE inside the shape (the
+   * tool centre is held a radius in, like a pocket) instead of running the
+   * centre to the line so the edge hangs a radius past it. For when something
+   * taller stands right beside the area being flattened.
+   */
+  faceStayInside?: boolean;
   /**
    * Facing only. Extra distance (mm) the tool centre runs beyond the target's
    * edge, on top of the tool radius it already overhangs by. 0 is usually
