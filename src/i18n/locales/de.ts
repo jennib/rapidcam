@@ -1254,6 +1254,8 @@ export const de: TranslationDictionary = {
     "faceOverhang": "Zusätzlicher Überstand ({unit})",
     "restRoughing": "Rest: Durchmesser des vorigen Werkzeugs ({unit})",
     "finishingPass": "Schlichtdurchgang",
+    "skipStockEdges": "Kanten an der Rohlingkante überspringen",
+    "skipStockEdgesNote": "Seiten bündig mit der Brettkante werden nicht gefräst. Der Durchgang, der sie sauber nachschneiden würde, entfällt – setzen Sie den X/Y-Nullpunkt also genau auf die Ecke des Rohlings.",
     "finishAllowance": "Schlichtzugabe ({unit})",
     "cornerOvercut": "Eckenüberschnitt",
     "cornerNone": "Keiner (Verrundung belassen)",
@@ -1565,6 +1567,7 @@ export const de: TranslationDictionary = {
     "startDepth": "Wo der Schnitt beginnt, gemessen nach unten von der Oberseite des Rohlings, wie bei der Tiefe. Damit fräsen Sie in einen Boden, den ein früherer Werkzeugweg bereits ausgeräumt hat — etwa eine Beschriftung auf einem Taschengrund —, sodass das Werkzeug seinen Weg nicht mit Luftschneiden darüber verschwendet. 0 beginnt an der Oberfläche.",
     "finishAllowance": "Material, das für den Schlichtdurchgang stehen bleibt, damit ein Schruppdurchgang schnell schneiden kann, ohne die endgültige Oberfläche festzulegen.",
     "finishPass": "Ein abschließender leichter Durchgang, der die Oberfläche auf ihr Endmaß abzieht.",
+    "skipStockEdges": "Für ein Teil bündig mit einem bereits zugeschnittenen Brett: Die Seiten auf der Brettkante würden mit dem Werkzeug komplett in der Luft gefräst, daher werden sie ausgelassen, und die Schnitte, die zu ihnen führen, enden dort, wo das Werkzeug das Brett verlassen hat.",
     "cornerOvercut": "Eine Innenecke leicht überschneiden (Dogbone oder T-Bone), damit ein rechtwinklig passendes Gegenstück trotz des Eckradius des Werkzeugs sitzt.",
     "cutDirection": "Gleichlauf schneidet mit der Drehrichtung des Werkzeugs; Gegenlauf dagegen. Gleichlauf hinterlässt auf stabilen Maschinen eine sauberere Kante.",
     "rampAngle": "Schräg in den Schnitt einfahren statt senkrecht einzutauchen, um das Werkzeug zu schonen. Leer lässt einen sinnvollen Standardwert gelten.",
@@ -3259,6 +3262,7 @@ export const de: TranslationDictionary = {
       "other": "Ein Planfräs-Durchgang der Opferplatte („{name}“) befindet sich im selben Programm wie {count} andere Werkzeugwege. Das Planfräsen wird auf der Opferplatte bei leerer Maschine genullt; die übrigen werden am Werkstück genullt. Ein einziger Z-Nullpunkt kann für beide nicht stimmen — geben Sie den Planfräs-Durchgang allein aus."
     },
     "spoilboard-no-bed": "„{name}“ plant die Opferplatte ab, aber die Tischgröße Ihrer Maschine ist nicht festgelegt, daher enthält das Programm überhaupt keine Bewegung. Tragen Sie in den Maschineneinstellungen Verfahrweg X und Y ein (wie weit sich Ihre Maschine bewegt) und exportieren Sie dann erneut.",
+    "stock-edge-nothing-skipped": "Bei „{name}“ ist „Kanten an der Rohlingkante überspringen“ eingeschaltet, aber keine Seite der Form liegt an der Rohlingkante, daher wird jede Seite gefräst. Schieben Sie das Teil bündig an die Brettkante oder schalten Sie die Option aus.",
     "rest-tool-mismatch": {
       "one": "{count} Restbearbeitungs-Werkzeugweg ({names}) nennt ein Schruppwerkzeug, das kein Werkzeugweg in diesem Auftrag verwendet. Wenn der Schruppdurchgang das Werkzeug gewechselt hat, räumt dieser hier die Ecken eines Fräsers aus, der gar nicht schneidet — prüfen Sie den Durchmesser.",
       "other": "{count} Restbearbeitungs-Werkzeugwege ({names}) nennen ein Schruppwerkzeug, das kein Werkzeugweg in diesem Auftrag verwendet. Wenn der Schruppdurchgang das Werkzeug gewechselt hat, räumen diese hier die Ecken eines Fräsers aus, der gar nicht schneidet — prüfen Sie den Durchmesser."

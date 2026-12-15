@@ -1247,6 +1247,8 @@ export const fr: TranslationDictionary = {
     "faceOverhang": "Dépassement supplémentaire ({unit})",
     "restRoughing": "Reprise : ⌀ outil précédent ({unit})",
     "finishingPass": "Passe de finition",
+    "skipStockEdges": "Ignorer les côtés au bord du brut",
+    "skipStockEdgesNote": "Les côtés à fleur du bord de la planche ne sont pas usinés. La passe qui les aurait remis d'équerre disparaît : placez donc votre zéro X/Y exactement sur le coin du brut.",
     "finishAllowance": "Surépaisseur de finition ({unit})",
     "cornerOvercut": "Dégagement des angles",
     "cornerNone": "Aucun (conserver le congé)",
@@ -1558,6 +1560,7 @@ export const fr: TranslationDictionary = {
     "startDepth": "Point de départ de la coupe mesuré depuis le haut du brut. Permet d'usiner au fond d'une poche déjà dégagée sans usiner dans le vide. 0 commence en surface.",
     "finishAllowance": "Surépaisseur laissée pour la passe de finition afin que l'ébauche usine rapidement sans fixer la surface finale.",
     "finishPass": "Passe finale légère rectifiant la surface à sa cote définitive.",
+    "skipStockEdges": "Pour une pièce à fleur d'une planche déjà mise à dimension : les côtés situés sur le bord de la planche seraient usinés avec l'outil entièrement dans le vide, ils sont donc omis, et les passes qui y mènent s'arrêtent là où l'outil quitte la planche.",
     "cornerOvercut": "Dégagement des angles intérieurs (dégagement en os de chien ou en T) pour permettre l'insertion de pièces à angles vifs.",
     "cutDirection": "En avalant usine dans le sens de rotation de la fraise ; en opposition usine à contre-sens. L'avalant donne un état de surface plus net.",
     "rampAngle": "Pénétration inclinée en rampe plutôt qu'en plongée directe afin de ménager l'outil. Laisser vide pour la valeur automatique.",
@@ -3252,6 +3255,7 @@ export const fr: TranslationDictionary = {
       "other": "Une passe de surfaçage du martyr (« {name} ») se trouve dans le même programme que {count} autres trajectoires. Le surfaçage a son zéro sur le martyr, machine vide ; les autres trajectoires ont leur zéro sur la pièce. Un seul zéro Z ne peut pas convenir aux deux — générez la passe de surfaçage séparément."
     },
     "spoilboard-no-bed": "« {name} » surface la table sacrificielle, mais la taille du plateau de votre machine n'est pas renseignée : le programme ne contient donc aucun mouvement. Saisissez la Course X et Y du plateau (la distance que parcourt votre machine) dans les Paramètres machine, puis exportez de nouveau.",
+    "stock-edge-nothing-skipped": "« {name} » a l'option Ignorer les côtés au bord du brut activée, mais aucun côté de la forme n'est au bord du brut : tous les côtés sont donc usinés. Placez la pièce à fleur du bord de la planche ou désactivez l'option.",
     "rest-tool-mismatch": {
       "one": "{count} trajectoire de reprise ({names}) désigne un outil d'ébauche qu'aucune trajectoire de ce travail n'utilise. Si l'ébauche a changé d'outil, cette passe dégage les angles laissés par une fraise qui ne coupe plus — vérifiez le diamètre.",
       "other": "{count} trajectoires de reprise ({names}) désignent un outil d'ébauche qu'aucune trajectoire de ce travail n'utilise. Si l'ébauche a changé d'outil, ces passes dégagent les angles laissés par une fraise qui ne coupe plus — vérifiez le diamètre."

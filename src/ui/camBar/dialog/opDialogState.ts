@@ -95,6 +95,8 @@ export interface OpState {
   pocketBoundaryMode: "regions" | "entities";
   finishPass: boolean;
   finishAllowance: number;
+  /** Outside profile: don't cut sides flush with the stock edge (cam/stockEdgeSkip.ts). */
+  skipStockEdges: boolean;
   /** Rest machining: diameter of the tool that already roughed this pocket. 0 = off. */
   restToolDiameter: number;
   /** Facing: what gets skimmed. */
@@ -321,6 +323,7 @@ export function createInitialOpState(
       | "regions"
       | "entities",
     finishPass: finish?.finishPass ?? false,
+    skipStockEdges: finish?.skipStockEdges ?? false,
     finishAllowance: finish?.finishAllowance ?? seed.finishAllowance,
     restToolDiameter: finish?.restToolDiameter ?? 0,
     faceTarget: finish?.faceTarget ?? "stock",

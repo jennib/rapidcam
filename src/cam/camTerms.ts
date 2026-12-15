@@ -45,6 +45,10 @@ export const CAM_TERMS = {
   finishAllowance:
     "Material left for the finishing pass, so a roughing pass can cut fast without deciding the final surface.",
   finishPass: "A final light pass that shaves the surface to its finished size.",
+  skipStockEdges:
+    "For a part flush with a board already cut to size: the sides that lie on the board's " +
+    "edge would be cut with the tool entirely in air, so they are left out, and the cuts " +
+    "running up to them stop where the tool clears the board.",
   cornerOvercut:
     "Over-cut an inside corner (a dog-bone or T-bone) so a square-edged mating part seats despite the tool's corner radius.",
   cutDirection:
