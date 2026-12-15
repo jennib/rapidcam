@@ -67,7 +67,8 @@ export const de: TranslationDictionary = {
     "extend": "Verlängern",
     "mirror": "Spiegeln",
     "rotate": "Drehen",
-    "scale": "Skalieren"
+    "scale": "Skalieren",
+    "fingerJoint": "Fingerzinkung"
   },
   "designTree": {
     "movedTo": "Verschoben nach {layer}",
@@ -327,6 +328,7 @@ export const de: TranslationDictionary = {
     "explode-block": "Block auflösen",
     "save-block": "Block in der Bibliothek speichern",
     "insert-block": "Block einfügen…",
+    "nest-parts": "Teile auf Platten verschachteln…",
     "trace-image": "Kontur nachzeichnen…",
     "linear-pattern": "Lineares Muster…",
     "circular-pattern": "Kreismuster…",
@@ -1268,6 +1270,8 @@ export const de: TranslationDictionary = {
     "faceOverhang": "Zusätzlicher Überstand ({unit})",
     "restRoughing": "Rest: Durchmesser des vorigen Werkzeugs ({unit})",
     "finishingPass": "Schlichtdurchgang",
+    "skipStockEdges": "Kanten an der Rohlingkante überspringen",
+    "skipStockEdgesNote": "Seiten bündig mit der Brettkante werden nicht gefräst. Der Durchgang, der sie sauber nachschneiden würde, entfällt – setzen Sie den X/Y-Nullpunkt also genau auf die Ecke des Rohlings.",
     "finishAllowance": "Schlichtzugabe ({unit})",
     "cornerOvercut": "Eckenüberschnitt",
     "cornerNone": "Keiner (Verrundung belassen)",
@@ -1386,7 +1390,8 @@ export const de: TranslationDictionary = {
     "extend": "In der Nähe eines Objektendes klicken, um es bis zur nächsten Begrenzung zu verlängern",
     "mirror": "Zuerst Objekte auswählen · zwei Punkte anklicken, um die Spiegelachse festzulegen",
     "rotate": "Zuerst Objekte auswählen, dann ziehen, um sie zu drehen",
-    "scale": "Zuerst Objekte auswählen, dann ziehen, um sie zu skalieren"
+    "scale": "Zuerst Objekte auswählen, dann ziehen, um sie zu skalieren",
+    "fingerJoint": "Kante für die Finger anklicken, dann die Gegenkante für die Schlitze · Umschalt+Klick wählt weitere · Rechtsklick für Tauschen, Festschreiben…"
   },
   "examples": {
     "tufted-door-mat": {
@@ -1400,6 +1405,10 @@ export const de: TranslationDictionary = {
     "bolt-circle": {
       "name": "Flansch mit Lochkreis",
       "description": "Ein Flansch mit sechs Schraubenlöchern, gesteuert durch Variablen und ein Kreismuster."
+    },
+    "finger-joint-drawer": {
+      "name": "Küchenschublade mit Fingerzinkung",
+      "description": "Ein Schubkasten für einen 24\"-Schrank und eine 6\"-Front. Die acht Fingerzinkungen bleiben bearbeitbar: Größe ändern, und sie passen sich neu an."
     },
     "box-joint-tab-slot": {
       "name": "Zinkenplatte mit Steg und Nut",
@@ -1574,6 +1583,7 @@ export const de: TranslationDictionary = {
     "startDepth": "Wo der Schnitt beginnt, gemessen nach unten von der Oberseite des Rohlings, wie bei der Tiefe. Damit fräsen Sie in einen Boden, den ein früherer Werkzeugweg bereits ausgeräumt hat — etwa eine Beschriftung auf einem Taschengrund —, sodass das Werkzeug seinen Weg nicht mit Luftschneiden darüber verschwendet. 0 beginnt an der Oberfläche.",
     "finishAllowance": "Material, das für den Schlichtdurchgang stehen bleibt, damit ein Schruppdurchgang schnell schneiden kann, ohne die endgültige Oberfläche festzulegen.",
     "finishPass": "Ein abschließender leichter Durchgang, der die Oberfläche auf ihr Endmaß abzieht.",
+    "skipStockEdges": "Für ein Teil bündig mit einem bereits zugeschnittenen Brett: Die Seiten auf der Brettkante würden mit dem Werkzeug komplett in der Luft gefräst, daher werden sie ausgelassen, und die Schnitte, die zu ihnen führen, enden dort, wo das Werkzeug das Brett verlassen hat.",
     "cornerOvercut": "Eine Innenecke leicht überschneiden (Dogbone oder T-Bone), damit ein rechtwinklig passendes Gegenstück trotz des Eckradius des Werkzeugs sitzt.",
     "cutDirection": "Gleichlauf schneidet mit der Drehrichtung des Werkzeugs; Gegenlauf dagegen. Gleichlauf hinterlässt auf stabilen Maschinen eine sauberere Kante.",
     "rampAngle": "Schräg in den Schnitt einfahren statt senkrecht einzutauchen, um das Werkzeug zu schonen. Leer lässt einen sinnvollen Standardwert gelten.",
@@ -2493,6 +2503,72 @@ export const de: TranslationDictionary = {
     },
     "sendOneSheet": "Dieser Auftrag ist auf mehrere Platten verschachtelt. G-Code erzeugen schreibt ein Programm pro Platte; senden Sie sie einzeln."
   },
+  "fingerJoint": {
+    "title": "Fingerzinkung",
+    "fingerWidth": "Fingerbreite",
+    "fingerWidthTip": "Wie lang jeder Finger entlang der Kante ist.",
+    "gapWidth": "Lückenbreite",
+    "gapWidthTip": "Der Abstand zwischen den Fingern. Gleich der Fingerbreite ergibt den klassischen gleichmäßigen Kamm.",
+    "borderWidth": "Randbreite",
+    "borderWidthTip": "Bleibt an jedem Ende glatt, damit diese Zinkung der an der Nachbarkante nicht in die Quere kommt. Wo sich zwei Zinkungen an einer Ecke treffen, sollte Rand + Lücke mindestens die Materialstärke sein.",
+    "allowance": "Spiel",
+    "allowanceTip": "Etwas Luft, damit die Teile ineinandergleiten: die Hälfte geht von jedem Finger ab, die andere Hälfte kommt zu jedem Schlitz.",
+    "depthFromSheet": "Tiefe = Materialstärke",
+    "depthA": "Fingertiefe",
+    "depthATip": "Wie weit die Finger vorstehen – normalerweise die Stärke des Bretts, in das sie greifen.",
+    "depthB": "Schlitztiefe",
+    "depthBTip": "Wie tief die Schlitze geschnitten werden – normalerweise die Stärke des Bretts mit den Fingern.",
+    "relief": "Eckfreischnitt",
+    "reliefTip": "Ein runder Fräser hinterlässt runde Innenecken, in denen ein eckiger Finger nicht sitzt. Der Freischnitt fräst etwas über jede Ecke hinaus (Dog-Bone oder T-Bone).",
+    "reliefNone": "Keiner (eckig)",
+    "reliefDogbone": "Dog-Bone (in die Ecke)",
+    "reliefTboneBase": "T-Bone (entlang des Bodens)",
+    "reliefTboneFinger": "T-Bone (entlang der Flanke)",
+    "reliefRadius": "Freischnittradius",
+    "reliefRadiusTip": "Der Radius Ihres Fräsers oder etwas mehr.",
+    "swapSides": "Seiten tauschen",
+    "swapSidesTip": "Finger werden zu Schlitzen und Schlitze zu Fingern.",
+    "reverse": "Richtung umkehren",
+    "reverseTip": "Spiegelt den Kamm an der gezeichneten Linie.",
+    "bake": "Festschreiben",
+    "bakeTip": "Macht die Zinkung zu einfacher Geometrie: ihre Formen werden Polylinien und folgen Änderungen nicht mehr.",
+    "remove": "Entfernen",
+    "done": "Fertig",
+    "selectAll": "Alle auswählen",
+    "copySettings": "Einstellungen auf alle ausgewählten übertragen",
+    "statusPickA": "Kante für die Finger anklicken.",
+    "statusPickB": "Jetzt die Gegenkante anklicken – sie bekommt die Schlitze. Esc bricht ab.",
+    "statusSelected": {
+      "one": "{n} Zinkung ausgewählt. Hier bearbeiten oder an den Griffen ziehen; einen Pfeil anklicken, um die Seite zu wechseln, die die Linie behält.",
+      "other": "{n} Zinkungen ausgewählt. Änderungen hier gelten für alle."
+    },
+    "statusProblem": "Diese Zinkung wird nicht gezeichnet: {reason}",
+    "problem": {
+      "missing-edge": "eine ihrer Kanten existiert nicht mehr.",
+      "length-mismatch": "ihre beiden Kanten sind unterschiedlich lang.",
+      "too-short": "die Kanten sind mit diesen Breiten zu kurz für einen Finger.",
+      "finger-too-narrow": "das Spiel lässt keinen Finger übrig.",
+      "gap-too-narrow": "das Spiel lässt zwischen den Schlitzen nichts übrig.",
+      "fillet-too-big": "der Eckfreischnitt ist zu groß für die Finger oder Lücken.",
+      "shaped-corner": "eine Ecke am Ende einer Kante ist verrundet oder gefast.",
+      "bad-settings": "eine Breite oder Tiefe ist keine positive Zahl.",
+      "same-shape": "beide Seiten liegen auf derselben Form.",
+      "not-closed": "die Polylinie ist nicht geschlossen.",
+      "edge-taken": "eine ihrer Kanten hat schon eine andere Zinkung."
+    },
+    "refuseSameEdge": "Das ist die schon gewählte Kante – die Gegenkante anklicken.",
+    "refuseSameShape": "Die Kante am anderen Teil wählen: beide Seiten einer Zinkung können nicht auf einer Form liegen.",
+    "refuseTaken": "Diese Kante hat schon eine Zinkung. Zum Auswählen anklicken.",
+    "refuseLength": "Die beiden Kanten müssen gleich lang sein.",
+    "refuseShaped": "Diese Kante endet an einer verrundeten oder gefasten Ecke. Die Ecke zuerst eckig machen.",
+    "refuseNotEdge": "Diese Kante kann keine Zinkung tragen – ein Rechteck oder eine geschlossene Polylinie verwenden.",
+    "lengthDiffers": "{a} ≠ {b}",
+    "baked": {
+      "one": "{joints} Zinkung festgeschrieben – {shapes} Formen sind jetzt einfache Polylinien.",
+      "other": "{joints} Zinkungen festgeschrieben – {shapes} Formen sind jetzt einfache Polylinien."
+    },
+    "bakedDropped": "{joints} Zinkung(en) festgeschrieben – {shapes} Formen sind jetzt einfache Polylinien; {anchors} Bemaßungen oder Abhängigkeiten daran wurden entfernt."
+  },
   "stitch": {
     "noToolpaths": "Keine Werkzeugwege zum Kacheln — erzeugen Sie zuerst einige Schnitte.",
     "title": "Für eine kleine Maschine kacheln (Stitch)",
@@ -2515,6 +2591,12 @@ export const de: TranslationDictionary = {
     "zWarn": " (einige Wege variieren in Z — prüfen Sie die Nahtstellen)",
     "markMargin": "Abfallrand für Marken (mm)",
     "markMarginTip": "Material jenseits des äußersten Schnitts, in das Ausrichtmarken dürfen. Die Kacheln reichen so weit über die Schnitte hinaus, das Material also auch. 0 = Marken nur dort, wo eine Naht Abfall zwischen Teilen kreuzt.",
+    "regPins": "Stiftlöcher, mit dem {d}-mm-Schaftfräser gefräst",
+    "pinDiameter": "Stiftdurchmesser (mm)",
+    "pinDiameterTip": "Durchmesser der Passstifte zum Ausrichten. Der Fräser fährt kreisförmig auf dieses Maß aus; ein Stift, der nicht breiter als der Fräser ist, wird einfach eingetaucht.",
+    "pinDepth": "Stiftlochtiefe (mm)",
+    "gutter": "Randstreifen (mm)",
+    "gutterTip": "Zusätzliches Abfallmaterial rund um den Rohling für die Ausrichtlöcher. Die Kacheln reichen hinein, und Löcher dürfen dort hin, auch wo das Teil den Rohling ausfüllt.",
     "seamsNoMark": {
       "one": "{count} von {total} Nähten hat keinen Platz für eine Marke außerhalb des Teils, ihre Kacheln haben dort also nichts zum Ausrichten. Richten Sie das Material an dieser Naht an einem Anschlag aus.",
       "other": "{count} von {total} Nähten haben keinen Platz für eine Marke außerhalb des Teils, ihre Kacheln haben dort also nichts zum Ausrichten. Richten Sie das Material an diesen Nähten an einem Anschlag aus."
@@ -3199,6 +3281,7 @@ export const de: TranslationDictionary = {
     "face-region-safez": "„{name}“ plant eine Fläche, die {top} mm über Null steht, aber die sichere Höhe ist {safeZ} mm – der Eilgang würde durch das Material fahren. Setzen Sie die sichere Höhe über {top} mm.",
     "face-region-nothing": "„{name}“ hat nichts zu schneiden: Es endet bei Z{floor}, also nicht unterhalb der Oberkante der erhöhten Stelle ({top} mm über Null). Geben Sie an, wie weit die Fläche über Null steht, oder eine tiefere Endhöhe.",
     "face-region-below-zero": "„{name}“ endet {depth} mm unter Null und lässt den Fräser über die Linie hinauslaufen – er schneidet also auch {depth} mm in das Werkstück rund um die Form, bis zu einem Fräserradius weit. Soll der Rest auf Null bleiben, enden Sie bei 0 oder aktivieren Sie „Innerhalb der Linie bleiben“.",
+    "stock-edge-nothing-skipped": "Bei „{name}“ ist „Kanten an der Rohlingkante überspringen“ eingeschaltet, aber keine Seite der Form liegt an der Rohlingkante, daher wird jede Seite gefräst. Schieben Sie das Teil bündig an die Brettkante oder schalten Sie die Option aus.",
     "rest-tool-mismatch": {
       "one": "{count} Restbearbeitungs-Werkzeugweg ({names}) nennt ein Schruppwerkzeug, das kein Werkzeugweg in diesem Auftrag verwendet. Wenn der Schruppdurchgang das Werkzeug gewechselt hat, räumt dieser hier die Ecken eines Fräsers aus, der gar nicht schneidet — prüfen Sie den Durchmesser.",
       "other": "{count} Restbearbeitungs-Werkzeugwege ({names}) nennen ein Schruppwerkzeug, das kein Werkzeugweg in diesem Auftrag verwendet. Wenn der Schruppdurchgang das Werkzeug gewechselt hat, räumen diese hier die Ecken eines Fräsers aus, der gar nicht schneidet — prüfen Sie den Durchmesser."
@@ -3244,6 +3327,10 @@ export const de: TranslationDictionary = {
       "one": "„{name}“: {count} gewählte Form liegt innerhalb von {names}. Eine Außenkontur schneidet um sie herum und lässt sie als loses Stück stehen, und der Fräser fräst dabei einen Teil von {names} daneben weg. Um sie als Loch zu schneiden, verwenden Sie Kontur (innen) in einem eigenen Werkzeugweg, getrennt von der Außenlinie.",
       "other": "„{name}“: {count} gewählte Formen liegen innerhalb von {names}. Eine Außenkontur schneidet um jede von ihnen herum und lässt sie als lose Stücke stehen, und der Fräser fräst dabei einen Teil von {names} daneben weg. Um sie als Löcher zu schneiden, verwenden Sie Kontur (innen) in einem eigenen Werkzeugweg, getrennt von der Außenlinie."
     },
+    "profile-gap-nearly-shared": {
+      "one": "„{name}“: {count} Teilepaar liegt {gaps} auseinander. Das ist mehr als die {cut} mm, die dieser Schnitt braucht, aber weniger als zwei Schnitte: Der Fräser fährt den Streifen dazwischen zweimal ab, überlappend, und jeder Durchgang frisst in die Haltestege des anderen Teils. Setzen Sie den Abstand auf {cut} mm: Dann teilen sich die Teile eine Schnittlinie und brauchen weniger Platte.",
+      "other": "„{name}“: {count} Teilepaare liegen {gaps} auseinander. Das ist mehr als die {cut} mm, die dieser Schnitt braucht, aber weniger als zwei Schnitte: Der Fräser fährt den Streifen dazwischen zweimal ab, überlappend, und jeder Durchgang frisst in die Haltestege des anderen Teils. Setzen Sie den Abstand auf {cut} mm: Dann teilen sich die Teile eine Schnittlinie und brauchen weniger Platte."
+    },
     "rotary-wrap-overlap": "„{name}“: Diese Form läuft {span} mm um den Zylinder, aber eine volle Umdrehung ist nur {circ} mm lang (⌀{dia} mm). Die Form läuft {deg}° herum und überlappt ihren eigenen Anfang, sodass derselbe Streifen zweimal geschnitten wird. Machen Sie die Form {circ} mm oder weniger um den Zylinder herum oder verwenden Sie einen größeren Durchmesser. (Eine bewusste Spirale ist in Ordnung — ignorieren Sie dies.)",
     "pocket-nested-outline": {
       "one": "„{name}“: {count} gewählte Kontur liegt innerhalb einer anderen gewählten Kontur, daher wird sie ebenfalls ausgeräumt, statt als Insel stehen zu bleiben. Um sie stehen zu lassen, stellen Sie „Was geschnitten werden soll“ auf „In einen Bereich klicken (Flächenfüllung)“ und klicken Sie zwischen die Formen.",
@@ -3259,6 +3346,14 @@ export const de: TranslationDictionary = {
       "one": "„{name}“: Eine Form hat eine Ecke mit R{smallest} mm, die ein Werkzeug von ⌀{diameter} mm nicht schneiden kann — dort bleibt R{toolR} mm stehen und das Teil wird falsch geformt. Verwenden Sie ein Werkzeug mit höchstens ⌀{maxTool} mm oder öffnen Sie die Ecke.",
       "other": "„{name}“: {count} Formen haben Ecken mit R{smallest} mm, die ein Werkzeug von ⌀{diameter} mm nicht schneiden kann — dort bleibt R{toolR} mm stehen und das Teil wird falsch geformt. Verwenden Sie ein Werkzeug mit höchstens ⌀{maxTool} mm oder öffnen Sie die Ecken."
     },
+    "finger-joint-length-mismatch": "Eine Fingerzinkung wird nicht gezeichnet: Ihre zwei Kanten sind unterschiedlich lang. Machen Sie sie gleich lang oder entfernen Sie die Zinkung.",
+    "finger-joint-missing-edge": "Eine Fingerzinkung wird nicht gezeichnet: Eine ihrer Kanten existiert nicht mehr (eine Ecke wurde verschoben, hinzugefügt oder gelöscht). Entfernen Sie die Zinkung und wählen Sie die Kanten neu.",
+    "finger-joint-too-short": "Eine Fingerzinkung wird nicht gezeichnet: Ihre Kanten sind für einen Finger mit den eingestellten Rand- und Lückenbreiten zu kurz. Verringern Sie die Breiten.",
+    "finger-joint-cannot-build": "Eine Fingerzinkung wird nicht gezeichnet ({reason}). Öffnen Sie sie im Werkzeug Fingerzinkung, um den Grund zu sehen.",
+    "finger-joint-no-relief": "„{name}“: Eine Fingerzinkung hat keine Eckenfreistellung, daher hinterlässt das ⌀{diameter}-mm-Werkzeug an jedem Finger eine runde Innenecke und die Verbindung schließt nicht. Wählen Sie Dog-Bone oder T-Bone im Werkzeug Fingerzinkung.",
+    "finger-joint-relief-tighter-than-tool": "„{name}“: Die Eckenfreistellung einer Fingerzinkung ist R{radius} mm, kleiner als das ⌀{diameter}-mm-Werkzeug schneiden kann, daher werden die Innenecken nicht frei und die Verbindung schließt nicht. Stellen Sie den Radius auf mindestens {toolR} mm.",
+    "finger-joint-notch-narrower-than-tool": "„{name}“: Eine Fingerzinkung hat {width} mm breite Aussparungen, schmaler als das ⌀{diameter}-mm-Werkzeug, das sie nicht schneiden kann. Verwenden Sie ein kleineres Werkzeug oder verbreitern Sie Finger und Lücken.",
+    "finger-joint-corner-crowded": "Zwei Fingerzinkungen treffen sich an einer Ecke, und Rand plus Lücke ({have} mm) ist kleiner als die Materialstärke ({need} mm), daher stoßen die Finger beider Zinkungen dort zusammen. Stellen Sie die Randbreite auf mindestens {border} mm.",
     "unreachable-features-dead": "„{name}“: Kein Teil seiner Geometrie ist mit dem ⌀{diameter} mm Werkzeug erreichbar — der Werkzeugweg bleibt leer.",
     "unreachable-features-hairline": {
       "one": "„{name}“: {count} Merkmalsbereich ist eine „Haarlinien“-Passung — das Werkzeug passt rechnerisch hinein, aber der Freiraum ist für die Ausräumbewegung zu knapp. Verwenden Sie einen Bohrer, ein kleineres Werkzeug oder vergrößern Sie das Merkmal.",

@@ -183,7 +183,7 @@ export function exportDxf(doc: CADDocument): DxfExportResult {
       tag(10, nv(e.pos.x));
       tag(20, nv(e.pos.y));
     } else if (e instanceof RectEntity) {
-      if (e.hasShapedCorners()) {
+      if (e.hasShapedOutline()) {
         // One vertex per outline part, each carrying the bulge of the segment
         // leaving it — so the corners arrive in CAD as true arcs.
         lwpolyline(

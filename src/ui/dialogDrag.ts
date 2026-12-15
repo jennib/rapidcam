@@ -16,7 +16,11 @@ import { uiScaleFactor } from "./overlayPlacement";
 /** Pixels of the dialog that must remain inside the window after a drag. */
 export const KEEP_VISIBLE = 60;
 
-export function makeDialogDraggable(dialog: HTMLElement, handle: HTMLElement): void {
+/**
+ * `onMoved` runs after every position change, for a dialog whose height follows
+ * its top edge (the Finger Joint panel re-fits to the window bottom with it).
+ */
+export function makeDialogDraggable(dialog: HTMLElement, handle: HTMLElement, onMoved?: () => void): void {
   handle.style.cursor = "move";
   handle.style.userSelect = "none";
 
@@ -49,6 +53,7 @@ export function makeDialogDraggable(dialog: HTMLElement, handle: HTMLElement): v
       dialog.style.left = `${Math.min(Math.max(left, KEEP_VISIBLE - w), winW - KEEP_VISIBLE)}px`;
       // The header is the top of the dialog: it may not leave the top edge.
       dialog.style.top = `${Math.min(Math.max(top, 0), winH - KEEP_VISIBLE)}px`;
+      onMoved?.();
     };
     const onUp = () => {
       document.removeEventListener("pointermove", onMove);

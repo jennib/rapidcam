@@ -64,7 +64,8 @@ export const ja: TranslationDictionary = {
     "extend": "延長",
     "mirror": "ミラー",
     "rotate": "回転",
-    "scale": "拡大縮小"
+    "scale": "拡大縮小",
+    "fingerJoint": "フィンガージョイント"
   },
   "designTree": {
     "movedTo": "{layer} に移動しました",
@@ -316,6 +317,7 @@ export const ja: TranslationDictionary = {
     "explode-block": "ブロックを分解",
     "save-block": "ブロックをライブラリに保存",
     "insert-block": "ブロックを挿入…",
+    "nest-parts": "パーツを板材にネスティング…",
     "trace-image": "輪郭をトレース…",
     "linear-pattern": "直線状パターン…",
     "circular-pattern": "円形パターン…",
@@ -1240,6 +1242,8 @@ export const ja: TranslationDictionary = {
     "faceOverhang": "追加のはみ出し ({unit})",
     "restRoughing": "残り: 前の工具の ⌀ ({unit})",
     "finishingPass": "仕上げ加工",
+    "skipStockEdges": "素材の端にある辺をスキップ",
+    "skipStockEdgesNote": "板の端にそろった辺は切削しません。その辺をきれいに仕上げるパスがなくなるので、X/Y のゼロ点は素材の角に正確に合わせてください。",
     "finishAllowance": "仕上げ代 ({unit})",
     "cornerOvercut": "角の逃げ切削",
     "cornerNone": "なし（フィレットのまま）",
@@ -1357,7 +1361,8 @@ export const ja: TranslationDictionary = {
     "extend": "要素の端の近くをクリックすると、次の境界まで延長",
     "mirror": "先にオブジェクトを選択 · 鏡映し軸を決める 2 点をクリック",
     "rotate": "先にオブジェクトを選択してから、ドラッグで回転",
-    "scale": "先にオブジェクトを選択してから、ドラッグで拡大縮小"
+    "scale": "先にオブジェクトを選択してから、ドラッグで拡大縮小",
+    "fingerJoint": "指にする辺をクリックし、次に接合する辺（溝側）をクリック · Shift+クリックで追加選択 · 右クリックで入れ替え、確定など"
   },
   "examples": {
     "tufted-door-mat": {
@@ -1371,6 +1376,10 @@ export const ja: TranslationDictionary = {
     "bolt-circle": {
       "name": "ボルト円フランジ",
       "description": "変数と円形パターンで駆動する、6 穴のボルトフランジ。"
+    },
+    "finger-joint-drawer": {
+      "name": "フィンガージョイントのキッチン引き出し",
+      "description": "24インチのキャビネットと6インチの前板用の引き出し箱。8か所のフィンガージョイントは編集可能なままで、サイズを変えると切り直されます。"
     },
     "box-joint-tab-slot": {
       "name": "ボックスジョイントのタブとスロットの板",
@@ -1545,6 +1554,7 @@ export const ja: TranslationDictionary = {
     "startDepth": "切削を始める位置で、深さと同じく素材の上面から下へ測ります。前のツールパスがすでに削った底面に加工するときに使います（例: ポケットの底への文字）。そうすると、工具がその上の空中を無駄に動かずに済みます。0 は表面から始めます。",
     "finishAllowance": "仕上げパスのために残す材料です。荒取りを速く行い、最終面はまだ決めないでおけます。",
     "finishPass": "最後に行う軽い切削で、表面を仕上がりの寸法まで削ります。",
+    "skipStockEdges": "すでに寸法どおりに切った板の端にそろえた部品向け：板の端にある辺は工具が完全に空中を通るだけなので省き、そこへ向かう切削も工具が板から出たところで止めます。",
     "cornerOvercut": "内側の角を逃がして切削します（ドッグボーンや T ボーン）。これで、角の丸みのある工具でも、角の立った相手部品がはまります。",
     "cutDirection": "ダウンカットは工具の回転と同じ向きに、アップカットは逆向きに切ります。剛性の高いマシンでは、ダウンカットのほうが端面がきれいです。",
     "rampAngle": "工具への負担を減らすため、真下に突っ込まず斜面に沿って切り込みに入ります。空欄なら、妥当な既定値を使います。",
@@ -2426,6 +2436,72 @@ export const ja: TranslationDictionary = {
     },
     "sendOneSheet": "このジョブは複数の板材にネスティングされています。G コード生成では板材ごとに 1 つのプログラムを書き出します。1 枚ずつ送信してください。"
   },
+  "fingerJoint": {
+    "title": "フィンガージョイント",
+    "fingerWidth": "指の幅",
+    "fingerWidthTip": "辺に沿った各指の長さ。",
+    "gapWidth": "隙間の幅",
+    "gapWidthTip": "指と指の間隔。指の幅と同じにすると、均等な定番の櫛形になります。",
+    "borderWidth": "余白の幅",
+    "borderWidthTip": "辺の両端に残す平らな部分。隣の辺のジョイントとぶつからないようにします。2 つのジョイントが角で接する場合、余白＋隙間を材料の厚さ以上にしてください。",
+    "allowance": "クリアランス",
+    "allowanceTip": "部品がはまるための余裕。半分を各指から削り、半分を各溝に足します。",
+    "depthFromSheet": "深さ＝材料の厚さ",
+    "depthA": "指の深さ",
+    "depthATip": "指が突き出す長さ。通常は差し込む先の板の厚さです。",
+    "depthB": "溝の深さ",
+    "depthBTip": "溝を切る深さ。通常は指のある板の厚さです。",
+    "relief": "コーナー逃げ",
+    "reliefTip": "丸い刃物は内側の角を丸く残すため、四角い指が奥まで入りません。逃げは各角の少し先まで削ります（ドッグボーンまたは T ボーン）。",
+    "reliefNone": "なし（直角）",
+    "reliefDogbone": "ドッグボーン（角に向けて）",
+    "reliefTboneBase": "T ボーン（底に沿って）",
+    "reliefTboneFinger": "T ボーン（側面に沿って）",
+    "reliefRadius": "逃げの半径",
+    "reliefRadiusTip": "刃物の半径か、少し大きめ。",
+    "swapSides": "左右を入れ替え",
+    "swapSidesTip": "指を溝に、溝を指にします。",
+    "reverse": "方向を反転",
+    "reverseTip": "描いた線を軸に櫛形を反転します。",
+    "bake": "確定",
+    "bakeTip": "ジョイントを通常の形状に変えます。図形はポリラインになり、以後の編集には追従しません。",
+    "remove": "削除",
+    "done": "完了",
+    "selectAll": "すべて選択",
+    "copySettings": "設定を選択中のすべてにコピー",
+    "statusPickA": "指にする辺をクリックしてください。",
+    "statusPickB": "次に接合する辺をクリックしてください（そちらが溝になります）。Esc でキャンセル。",
+    "statusSelected": {
+      "one": "{n} 個のジョイントを選択中。ここで編集するかハンドルをドラッグ。矢印をクリックすると線が残す側を切り替えます。",
+      "other": "{n} 個のジョイントを選択中。ここでの変更はすべてに適用されます。"
+    },
+    "statusProblem": "このジョイントは描画されていません：{reason}",
+    "problem": {
+      "missing-edge": "辺の一方がもう存在しません。",
+      "length-mismatch": "2 つの辺の長さが違います。",
+      "too-short": "この幅では辺が短すぎて指が 1 本も入りません。",
+      "finger-too-narrow": "クリアランスで指がなくなります。",
+      "gap-too-narrow": "クリアランスで溝の間に何も残りません。",
+      "fillet-too-big": "コーナー逃げが指や隙間に対して大きすぎます。",
+      "shaped-corner": "辺の端の角が丸められているか面取りされています。",
+      "bad-settings": "幅または深さが正の数ではありません。",
+      "same-shape": "両側が同じ図形上にあります。",
+      "not-closed": "ポリラインが閉じていません。",
+      "edge-taken": "辺の一方に既に別のジョイントがあります。"
+    },
+    "refuseSameEdge": "それは選択済みの辺です。接合する辺をクリックしてください。",
+    "refuseSameShape": "もう一方の部品の辺を選んでください。ジョイントの両側を同じ図形に置くことはできません。",
+    "refuseTaken": "その辺には既にジョイントがあります。クリックすると選択します。",
+    "refuseLength": "2 つの辺は同じ長さでなければなりません。",
+    "refuseShaped": "その辺の端の角は丸めか面取りがされています。先に角を直角に戻してください。",
+    "refuseNotEdge": "その辺にはジョイントを付けられません。長方形か閉じたポリラインを使ってください。",
+    "lengthDiffers": "{a} ≠ {b}",
+    "baked": {
+      "one": "{joints} 個のジョイントを確定しました。{shapes} 個の図形が通常のポリラインになりました。",
+      "other": "{joints} 個のジョイントを確定しました。{shapes} 個の図形が通常のポリラインになりました。"
+    },
+    "bakedDropped": "{joints} 個のジョイントを確定しました。{shapes} 個の図形が通常のポリラインになり、それらに付いていた寸法・拘束 {anchors} 個を削除しました。"
+  },
   "stitch": {
     "noToolpaths": "タイル分割するツールパスがありません — 先に切削を生成してください。",
     "title": "小型マシン用のタイル分割（Stitch）",
@@ -2448,6 +2524,12 @@ export const ja: TranslationDictionary = {
     "zWarn": "（一部の経路は Z が変わります — 継ぎ目の進入を確認してください）",
     "markMargin": "マーク用の捨て代 (mm)",
     "markMarginTip": "一番外側の切削より外で、位置合わせマークを入れてよい材料の幅です。タイルはそこまで広がるので、材料もそこまで必要です。0 = 部品の間の捨て部分を継ぎ目が通る所にだけマークを入れます。",
+    "regPins": "ピン穴（{d} mm エンドミルで加工）",
+    "pinDiameter": "ピン径 (mm)",
+    "pinDiameterTip": "位置決めに使うダボピンの直径です。エンドミルが円を描いてこの径まで広げます。エンドミル以下のピンは単純な突っ込みになります。",
+    "pinDepth": "ピン穴の深さ (mm)",
+    "gutter": "捨て代 (mm)",
+    "gutterTip": "位置決め穴のために素材の周りに追加する捨て材の幅です。タイルはそこまで広がり、部品が素材いっぱいでも穴をそこに入れられます。",
     "seamsNoMark": {
       "other": "継ぎ目 {total} 本のうち {count} 本は部品の外にマークを置ける場所がなく、そこではタイルを合わせる目印がありません。その継ぎ目はフェンスに当てて材料を合わせてください。"
     },
@@ -3110,6 +3192,7 @@ export const ja: TranslationDictionary = {
     "face-region-safez": "「{name}」はゼロより {top} mm 高い部分を平らにしますが、安全高さが {safeZ} mm のため、早送りが材料を突き抜けます。安全高さを {top} mm より上にしてください。",
     "face-region-nothing": "「{name}」には削るものがありません。仕上げ高さ Z{floor} が、高い部分の上面（ゼロより {top} mm 上）より下ではありません。その部分がゼロよりどれだけ高いか、またはそれより低い仕上げ高さを設定してください。",
     "face-region-below-zero": "「{name}」はゼロより {depth} mm 下で仕上げ、刃物を線の外まで走らせるため、形状の周りのワークも刃物半径の範囲まで {depth} mm 削ります。残りをゼロのままにするなら、仕上げを 0 にするか「線の内側にとどめる」をオンにしてください。",
+    "stock-edge-nothing-skipped": "「{name}」では「素材の端にある辺をスキップ」がオンですが、形状のどの辺も素材の端にないため、すべての辺を切削します。部品を板の端にそろえるか、このオプションをオフにしてください。",
     "rest-tool-mismatch": {
       "other": "残り加工のツールパス {count} 個（{names}）は、この加工のどのツールパスも使っていない荒取り工具を指定しています。荒取りのパスで工具を変えていた場合、このパスは刃の入っていない刃物の隅を削っています — 直径を確認してください。"
     },
@@ -3148,6 +3231,10 @@ export const ja: TranslationDictionary = {
     "profile-outside-hole": {
       "other": "「{name}」: 選んだ形状 {count} 個が {names} の内側にあります。外側の輪郭はそれぞれの周囲を切るため、それらは浮いた栓として残り、隣の {names} の一部を工具が削ってしまいます。穴として切るには、輪郭とは別のツールパスで輪郭（内側）を使ってください。"
     },
+    "profile-gap-nearly-shared": {
+      "one": "「{name}」：{count} 組の部品の間隔が {gaps} です。この加工に必要な {cut}mm より広く、2 本分の切削幅より狭いため、カッターが間の帯を重なりながら 2 回通り、そのたびにもう一方の部品のタブを削ります。間隔を {cut}mm にすると、部品が 1 本の切削線を共有し、材料も少なくて済みます。",
+      "other": "「{name}」：{count} 組の部品の間隔が {gaps} です。この加工に必要な {cut}mm より広く、2 本分の切削幅より狭いため、カッターが間の帯を重なりながら 2 回通り、そのたびにもう一方の部品のタブを削ります。間隔を {cut}mm にすると、部品が 1 本の切削線を共有し、材料も少なくて済みます。"
+    },
     "rotary-wrap-overlap": "「{name}」: この形状は円柱の周りを {span} mm にわたりますが、1 回転は {circ} mm（⌀{dia} mm）しかありません。形状は {deg}° 回って自分の始点に重なるため、同じ帯が 2 回切られます。円柱の周りで {circ} mm 以下にするか、より大きい直径を使ってください。（意図した螺旋なら問題ありません — 無視してください。）",
     "pocket-nested-outline": {
       "other": "「{name}」: 選んだ輪郭 {count} 個は、ほかの選んだ輪郭の内側にあるため、島として残すのではなく、それらも除去されます。島として残すには、「切削の対象」を「領域の内側をクリック（塗りつぶし）」にして、形状の間をクリックしてください。"
@@ -3160,6 +3247,14 @@ export const ja: TranslationDictionary = {
     "corner-tighter-than-tool-round": {
       "other": "「{name}」: 形状 {count} 個に R{smallest} mm の角があり、⌀{diameter} mm の工具では切れません — その箇所は R{toolR} mm のまま残り、部品の形が違ってしまいます。⌀{maxTool} mm 以下の工具を使うか、角を広げてください。"
     },
+    "finger-joint-length-mismatch": "フィンガージョイントが描画されていません：2 つのエッジの長さが異なります。長さを揃えるか、ジョイントを削除してください。",
+    "finger-joint-missing-edge": "フィンガージョイントが描画されていません：エッジの一方が存在しなくなりました（角が移動・追加・削除されました）。ジョイントを削除してエッジを選び直してください。",
+    "finger-joint-too-short": "フィンガージョイントが描画されていません：設定した余白幅と隙間幅では、エッジが短すぎて指を 1 本も入れられません。幅を小さくしてください。",
+    "finger-joint-cannot-build": "フィンガージョイントが描画されていません（{reason}）。フィンガージョイントツールで開いて理由を確認してください。",
+    "finger-joint-no-relief": "「{name}」：フィンガージョイントにコーナー逃げがないため、⌀{diameter} mm の工具は各指の内角を丸く残し、ジョイントが閉じません。フィンガージョイントツールでドッグボーンまたは T ボーンを選んでください。",
+    "finger-joint-relief-tighter-than-tool": "「{name}」：フィンガージョイントのコーナー逃げが R{radius} mm で、⌀{diameter} mm の工具で削れる大きさより小さいため、内角が抜けずジョイントが閉じません。フィレット半径を {toolR} mm 以上にしてください。",
+    "finger-joint-notch-narrower-than-tool": "「{name}」：フィンガージョイントの切り欠きが幅 {width} mm で、⌀{diameter} mm の工具より狭いため削れません。小さい工具を使うか、指と隙間を広げてください。",
+    "finger-joint-corner-crowded": "2 つのフィンガージョイントが角で接しており、余白＋隙間（{have} mm）が材料の厚さ（{need} mm）より小さいため、両方のジョイントの指がそこでぶつかります。余白幅を {border} mm 以上にしてください。",
     "unreachable-features-dead": "「{name}」: その形状のどの部分にも、⌀{diameter} mm の工具は届きません — ツールパスは空になります。",
     "unreachable-features-hairline": {
       "other": "「{name}」: 形状の領域 {count} 個は「ぎりぎり」の嵌まり方です — 工具は理論上は入りますが、動かすための隙間が狭すぎます。ドリルを使うか、より小さい工具を使うか、形状を大きくしてください。"

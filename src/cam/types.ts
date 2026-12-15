@@ -286,6 +286,14 @@ export interface CAMOperation {
    */
   finishPass?: boolean;
   /**
+   * Outside profile on a mill: don't cut the stretches of each lap where the
+   * cutter would be entirely in air beside the stock — a side of the part flush
+   * with the board's edge. Each remaining run starts and ends just clear of the
+   * board and plunges there. Gives up the pass that trims that edge true, so the
+   * X/Y zero must be exact. Default false. See cam/stockEdgeSkip.ts.
+   */
+  skipStockEdges?: boolean;
+  /**
    * Entry ramp angle (degrees off horizontal) for ops that descend into the cut
    * gradually instead of plunging straight down — the helical/linear pocket entry
    * and the relief-roughing ramp. Lower = gentler on the cutter but a longer

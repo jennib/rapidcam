@@ -34,8 +34,9 @@ import {
   startDepthOf,
 } from "./types";
 import { fixtureHits, LIFT_MARGIN } from "./fixtureLift";
-import { SPOILBOARD_NO_BED_NOTE } from "./gcode";
+import { SPOILBOARD_NO_BED_NOTE, STOCK_EDGE_NOTHING_NOTE } from "./gcode";
 import { regionFacePasses, regionFaceSpan } from "./facing";
+import { finishAllowance } from "./finishAllowance";
 import { circumference, defaultRotarySettings, wrapAngleDeg } from "./klein";
 import { emittedFixtures, type Fixture } from "./fixtures";
 import { EPS, type Move, parseMoves } from "./moveStream";
@@ -135,6 +136,13 @@ export interface LintContext {
    */
   clampCeiling?: number | null;
   /**
+   * How far (mm) each toolpath's tool CENTRE may run past the stock edge before the
+   * fit check calls it off the stock, keyed by toolpath name (the `Move.op` the
+   * program's block headers give). Absent, or no entry for a move, means none.
+   * See {@link edgeAllowances}.
+   */
+  edgeAllowance?: ReadonlyMap<string, number>;
+  /**
    * The program's tool-change setting is the app's default, not something the owner
    * chose (they have never saved Machine Settings). Read only by
    * {@link checkAssumedToolChanger}; absent means "don't say anything".
@@ -217,8 +225,43 @@ function checkRapidThroughStock(moves: Move[], ctx: LintContext): LintFinding | 
 }
 
 /**
+ * How far each toolpath's tool centre may legitimately run past the stock edge.
+ *
+ * The fit check reads the posted program, which carries the tool CENTRE. The
+ * everyday "board already cut to width, origin on its corner, part at X0" job
+ * profiles outside a part flush with the stock edge: the centre runs a radius
+ * past the edge with the cutting edge exactly on it, and a lead-in starts further
+ * out, in air. Judged with no allowance, that correct program was an ERROR, "N
+ * moves travel outside the stock". Fusion and Vectric do not object to it.
+ *
+ * So the allowance is the cutter radius plus the reach of that toolpath's leads.
+ * A lead is posted `length` back along the path and `length` out to the side
+ * (cam/offset.ts `leadInGeo`), so along one axis it reaches at most √2·length.
+ * A part that genuinely hangs off the board still trips the check: its cut runs
+ * the overhang PLUS the radius past the edge.
+ *
+ * Mill only. A laser's beam has no radius to speak of and its bounds are
+ * checked on every move; tufting has its own program linter.
+ */
+export function edgeAllowances(doc: CADDocument): Map<string, number> {
+  const out = new Map<string, number>();
+  if (headOf(doc.machineKind) !== "mill") return out;
+  for (const raw of doc.operations) {
+    const op = resolveOpTool(raw, doc.tools);
+    const lead = (l: { type: string; length: number } | undefined): number =>
+      l && l.type !== "none" && op.side !== "on" ? Math.SQRT2 * Math.max(0, l.length || 0) : 0;
+    const allowance =
+      Math.max(0, op.diameter || 0) / 2 + Math.max(lead(op.leadIn), lead(op.leadOut));
+    // Two toolpaths can share a name; the program only says which name a move is
+    // under, so take the larger allowance rather than guess.
+    out.set(op.name, Math.max(out.get(op.name) ?? 0, allowance));
+  }
+  return out;
+}
+
+/**
  * ERROR: a move whose XY leaves the stock envelope *while the tool engages the
- * material*. On a mill that means at/below the surface — a safe-Z rapid to a
+ * material*. "Leaves" allows each toolpath its {@link edgeAllowances}. On a mill that means at/below the surface — a safe-Z rapid to a
  * park or end position deliberately off the work is fine and shouldn't nag. A
  * laser has no Z, so every move is in-plane and counts.
  */
@@ -233,7 +276,8 @@ function checkOutOfBounds(moves: Move[], ctx: LintContext): LintFinding | null {
     // noise of repeated moves at one out-of-bounds spot.
     if (m.machineFrame) continue; // machine coordinates, not comparable to the stock
     if (!engaged(m)) continue;
-    const out = m.x < xMin - EPS || m.x > xMax + EPS || m.y < yMin - EPS || m.y > yMax + EPS;
+    const tol = EPS + ((m.op !== undefined && ctx.edgeAllowance?.get(m.op)) || 0);
+    const out = m.x < xMin - tol || m.x > xMax + tol || m.y < yMin - tol || m.y > yMax + tol;
     if (out) {
       count++;
       if (!first) first = m;
@@ -859,6 +903,33 @@ function checkFaceRegions(doc: CADDocument): LintFinding[] {
         params: { name, depth: r(-floor) },
       });
     }
+  }
+  return out;
+}
+
+/**
+ * WARNING: "Skip edges on the stock edge" is on, but no lap of the profile ran
+ * along the stock edge, so nothing was skipped and every side is cut. Usually
+ * the part sits a hair in from the edge, or the stock is not the size the user
+ * thinks; either way they ticked an option expecting a shorter program and got
+ * the full one, which the program itself only says in a buried comment. Read
+ * back from the generator's own note (one constant), not re-derived here.
+ */
+function checkStockEdgeNothingSkipped(gcode: string): LintFinding[] {
+  const out: LintFinding[] = [];
+  const marker = `": ${STOCK_EDGE_NOTHING_NOTE}`;
+  for (const line of gcode.split("\n")) {
+    if (!line.startsWith('; NOTE: "') || !line.endsWith(marker)) continue;
+    const name = line.slice('; NOTE: "'.length, line.length - marker.length);
+    out.push({
+      code: "stock-edge-nothing-skipped",
+      severity: "warning",
+      message:
+        `"${name}" has Skip edges on the stock edge turned on, but no side of its shape lies on ` +
+        `the stock edge, so every side is cut. Move the part flush with the board's edge, or ` +
+        `turn the option off.`,
+      params: { name },
+    });
   }
   return out;
 }
@@ -1529,6 +1600,13 @@ const SWEEP_ROUND = { join: "round", arcTolerance: 0.02 } as const;
  *  that rather than nothing; a real gouge is orders of magnitude bigger. */
 const SWEEP_TOUCH_AREA = 0.01;
 
+/** A cut reaching less than this (mm) into a neighbour only touches it. Parts
+ *  nested exactly one cutter apart land a float hair — or, after a nester's
+ *  rounding, a hundredth — closer than that: a real carcass sheet had one pair
+ *  3.165mm apart for a 3.175mm bit, which read as a collision ERROR ("needs
+ *  3.17mm, has 3.17mm"). No router holds a fiftieth of a millimetre. */
+const SWEEP_GRAZE_MM = 0.02;
+
 const polyArea = (p: Vec2[]): number => Math.abs(signedArea(p));
 
 /**
@@ -1734,6 +1812,86 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
 }
 
 /**
+ * WARNING: parts in one outside profile nested further apart than the cut
+ * needs, but closer than two cuts.
+ *
+ * At exactly one cut apart (the tool diameter plus any finishing allowance)
+ * neighbouring parts share a single cut line. Under that is `profile-collision`'s
+ * error. Between one cut and two, the cutter goes down the strip between them
+ * twice, overlapping itself: the second pass gains nothing, the parts take more
+ * sheet than they need, and each pass eats part of the tabs the other leaves.
+ * Nothing is damaged, which is why this is a warning: tighten the gap to one cut.
+ *
+ * Within one operation only. That is how a nest is cut, and comparing every
+ * part against every other on a big sheet is the cost pre-flight cannot afford:
+ * pairs are measured only when their boxes are within two cuts of each other.
+ */
+function checkProfileGapNearlyShared(doc: CADDocument): LintFinding[] {
+  const machinable = doc.entities.filter((e) => isMachinable(doc, e));
+  const liveIds = new Set(machinable.map((e) => e.id));
+  const out: LintFinding[] = [];
+  for (const op of doc.operations) {
+    if (op.type !== "profile" || op.side !== "outside") continue;
+    if (!op.entityIds.some((id) => liveIds.has(id))) continue;
+    const eff = resolveOpTool(op, doc.tools);
+    const d = eff.diameter;
+    if (!(d > 0)) continue;
+    const cut = d + finishAllowance(eff);
+    const sets = nominalSets(doc, op).filter((s) => s.paths[0]?.length);
+    const boxes = sets.map((s) => {
+      const xs = s.paths[0].map((p) => p.x);
+      const ys = s.paths[0].map((p) => p.y);
+      return {
+        min: { x: Math.min(...xs), y: Math.min(...ys) },
+        max: { x: Math.max(...xs), y: Math.max(...ys) },
+      };
+    });
+    const gaps: number[] = [];
+    const ids = new Set<string>();
+    for (let i = 0; i < sets.length; i++) {
+      for (let j = i + 1; j < sets.length; j++) {
+        const a = boxes[i],
+          b = boxes[j];
+        const dx = Math.max(0, a.min.x - b.max.x, b.min.x - a.max.x);
+        const dy = Math.max(0, a.min.y - b.max.y, b.min.y - a.max.y);
+        if (Math.hypot(dx, dy) >= 2 * cut) continue;
+        // One part inside another is a hole, not a neighbour: profile-outside-hole's.
+        if (enclosedBy(sets[j].paths, sets[i].paths[0]) || enclosedBy(sets[i].paths, sets[j].paths[0]))
+          continue;
+        const gap = clearanceTo(sets[i].paths, sets[j].paths[0], 1, 2 * cut);
+        // Rounding on either side: a nest built to exactly one cut lands a few
+        // hundredths over it, and one at two cuts a few hundredths under.
+        if (gap <= cut + 0.05 || gap >= 2 * cut - 0.05) continue;
+        gaps.push(gap);
+        for (const id of [...sets[i].ids, ...sets[j].ids]) ids.add(id);
+      }
+    }
+    if (gaps.length === 0) continue;
+    const lo = r(Math.min(...gaps)),
+      hi = r(Math.max(...gaps));
+    // The gap to set, rounded UP: rounded to nearest, a 3.175mm cut read
+    // "set the gap to 3.17mm", which is itself a collision.
+    const setTo = r(Math.ceil(cut * 100 - 1e-6) / 100);
+    const gapText = lo === hi ? `${lo}mm` : `${lo}–${hi}mm`;
+    const count = gaps.length;
+    out.push({
+      code: "profile-gap-nearly-shared",
+      severity: "warning",
+      message:
+        `"${op.name}": ${count} ${count === 1 ? "pair" : "pairs"} of parts ${count === 1 ? "is" : "are"} ` +
+        `${gapText} apart. That is more than the ${setTo}mm this cut needs but less than two cuts, ` +
+        "so the cutter goes down the strip between them twice, overlapping itself, and each pass " +
+        `eats into the other part's tabs. Set the gap to ${setTo}mm: the parts then share one cut line ` +
+        "and use less sheet.",
+      params: { name: op.name, count, gaps: gapText, cut: setTo },
+      entityIds: [...ids],
+      opId: op.id,
+    });
+  }
+  return out;
+}
+
+/**
  * The hole finding for ONE outside profile, or null: what the Add Toolpath dialog asks while the
  * operation is still being built. The dialog's op is not in `doc.operations` (and a new one does not
  * exist at all), so, like `checkOpMachinability`, this takes a probe built from the live dialog
@@ -1784,7 +1942,7 @@ function profileCollisionFindings(doc: CADDocument, ops: readonly CAMOperation[]
     // On the line the cutter straddles the line: it reaches one radius either
     // side of it, and there is no finishing allowance (no wall to finish).
     const onLine = op.side === "on";
-    const reach = onLine ? toolR : 2 * toolR + Math.max(0, op.finishAllowance ?? 0);
+    const reach = onLine ? toolR : 2 * toolR + finishAllowance(eff);
 
     for (const set of nominalSets(doc, op)) {
       const own = new Set(set.ids);
@@ -1839,6 +1997,7 @@ function profileCollisionFindings(doc: CADDocument, ops: readonly CAMOperation[]
             ? 1
             : -1;
         const gap = clearanceTo(set.paths, v.verts, towards, reach);
+        if (gap >= reach - SWEEP_GRAZE_MM) continue;
         const names = v.ids.map((id) => doc.entities.find((e) => e.id === id)?.type ?? id);
         problems.push(
           `"${op.name}" (⌀${r(eff.diameter)}mm, ${op.side}) sweeps through ${names.join(", ")}, ` +
@@ -2234,6 +2393,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
     findings.push(...checkMachinability(doc));
     // Milling-only for the reason in its header.
     findings.push(...checkProfileCollision(doc));
+    findings.push(...checkProfileGapNearlyShared(doc));
   }
   // Machine-agnostic: a laser part drops through the bed the moment it is free,
   // which is worse than a milled one sitting in its own slot.
@@ -2270,6 +2430,7 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
     findings.push(checkBedTravel(moves, ctx));
     findings.push(checkMissingToolChange(gcode));
     findings.push(checkSpoilboardNoBed(gcode, ctx.doc));
+    findings.push(...checkStockEdgeNothingSkipped(gcode));
     findings.push(checkAssumedToolChanger(gcode, ctx));
   }
 
@@ -2353,6 +2514,7 @@ export function buildLintContext(
     // about travel the machine never makes.
     bed: doc.isRotary ? null : (opts.bed ?? null),
     clampCeiling: opts.clampCeiling ?? null,
+    edgeAllowance: edgeAllowances(doc),
     toolChangerAssumed: opts.toolChangerAssumed ?? false,
     machineKind: headOf(doc.machineKind),
     ...(doc.isTufting ? { tufting: sanitizeTuftMachine(opts.tufting) } : {}),

@@ -50,6 +50,9 @@ function fakeLocalStorage(seed: Record<string, string> = {}): Storage {
  * reviewer can see; it is not a way to silence the check.
  */
 const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
+  // Finger Joint tool: last-used settings (ui/fingerJointPanel.ts). New
+  // surface, new key, no predecessor.
+  "fingerJointSettings",
   // Interface size (core/uiScale.ts). New surface, new key, no predecessor.
   "uiScale",
   // Re-nest parts on sheets: last sheet size and options. New surface, new

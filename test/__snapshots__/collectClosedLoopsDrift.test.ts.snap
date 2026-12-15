@@ -60,6 +60,16 @@ exports[`collectClosedLoops is stable across every shipped example > enclosure-l
 ]
 `;
 
+exports[`collectClosedLoops is stable across every shipped example > finger-joint-drawer.rcam 1`] = `
+[
+  "ent-back",
+  "ent-bottom",
+  "ent-front",
+  "ent-left",
+  "ent-right",
+]
+`;
+
 exports[`collectClosedLoops is stable across every shipped example > flip-spacer-block.rcam 1`] = `
 [
   "ent-bottom-pocket",

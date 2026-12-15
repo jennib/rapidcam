@@ -65,6 +65,8 @@ export interface RcamFile {
   variables?: unknown[];
   bindings?: unknown[];
   patterns?: unknown[];
+  /** Finger joints between edges. Omitted when none. */
+  fingerJoints?: unknown[];
   operations?: unknown[];
   tools?: unknown[];
   /** Non-bundled fonts referenced by text entities, embedded so the file cuts
@@ -339,6 +341,7 @@ export function serializeDoc(doc: CADDocument, name: string, opts?: SerializeDoc
     variables: snap.variables as unknown[],
     bindings: snap.bindings as unknown[],
     patterns: snap.patterns as unknown[],
+    ...(snap.fingerJoints?.length ? { fingerJoints: snap.fingerJoints as unknown[] } : {}),
     operations: snap.operations as unknown[],
     tools: tools as unknown[],
     ...(fonts.length ? { fonts } : {}),
@@ -417,6 +420,7 @@ export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
     variables: file.variables as DocSnapshot["variables"],
     bindings: file.bindings as DocSnapshot["bindings"],
     patterns: file.patterns as DocSnapshot["patterns"],
+    fingerJoints: file.fingerJoints as DocSnapshot["fingerJoints"],
     operations: normalizeOperations(file.operations) as DocSnapshot["operations"],
     tools: file.tools as DocSnapshot["tools"],
     groups: file.groups as DocSnapshot["groups"],

@@ -72,6 +72,7 @@ import {
   openHexPatternDialog,
   openLinearPatternDialog,
 } from "../ui/patternDialogs";
+import { openRenestDialog } from "../ui/nestDialog";
 import { toast } from "../ui/toast";
 import type { PreviewShape } from "../view/overlay";
 import type { Clipboard } from "./clipboard";
@@ -845,6 +846,21 @@ export const EDIT_COMMANDS: EditCommand[] = [
     },
   },
   {
+    // Also a button on the CAM bar; this row is what makes it findable from
+    // the menus, where Vectric and LightBurn keep their nesting.
+    id: "nest-parts",
+    label: "Nest Parts on Sheets…",
+    enabled: (ctx) => !ctx.doc.isRotary && !ctx.doc.isTufting,
+    why: () => t("nest.flatOnly"),
+    run: (ctx) =>
+      openRenestDialog({
+        doc: ctx.doc,
+        pushHistory: () => ctx.pushHistory(),
+        undo: () => ctx.undo(),
+        solve: () => ctx.solve(),
+      }),
+  },
+  {
     id: "trace-image",
     label: "Trace Outline…",
     visible: (ctx) => ctx.doc.selected?.some((e) => e instanceof RasterImageEntity) ?? false,
@@ -1033,6 +1049,8 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   "circular-pattern",
   "hex-pattern",
   "regenerate-patterns",
+  SEP,
+  "nest-parts",
   SEP,
   "edit-feature",
 ];

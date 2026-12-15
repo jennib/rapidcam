@@ -61,7 +61,8 @@ export const fr: TranslationDictionary = {
     "extend": "Prolonger",
     "mirror": "Miroir",
     "rotate": "Pivoter",
-    "scale": "Échelle"
+    "scale": "Échelle",
+    "fingerJoint": "Assemblage à entures"
   },
   "designTree": {
     "movedTo": "Déplacé vers {layer}",
@@ -321,6 +322,7 @@ export const fr: TranslationDictionary = {
     "explode-block": "Décomposer le bloc",
     "save-block": "Enregistrer le bloc dans la bibliothèque",
     "insert-block": "Insérer un bloc…",
+    "nest-parts": "Imbriquer les pièces sur des panneaux…",
     "trace-image": "Tracer le contour…",
     "linear-pattern": "Répétition linéaire…",
     "circular-pattern": "Répétition circulaire…",
@@ -1261,6 +1263,8 @@ export const fr: TranslationDictionary = {
     "faceOverhang": "Dépassement supplémentaire ({unit})",
     "restRoughing": "Reprise : ⌀ outil précédent ({unit})",
     "finishingPass": "Passe de finition",
+    "skipStockEdges": "Ignorer les côtés au bord du brut",
+    "skipStockEdgesNote": "Les côtés à fleur du bord de la planche ne sont pas usinés. La passe qui les aurait remis d'équerre disparaît : placez donc votre zéro X/Y exactement sur le coin du brut.",
     "finishAllowance": "Surépaisseur de finition ({unit})",
     "cornerOvercut": "Dégagement des angles",
     "cornerNone": "Aucun (conserver le congé)",
@@ -1379,7 +1383,8 @@ export const fr: TranslationDictionary = {
     "extend": "Cliquer près de l'extrémité d'une entité pour la prolonger jusqu'à la limite suivante",
     "mirror": "Sélectionner d'abord les objets · cliquer deux points pour définir l'axe du miroir",
     "rotate": "Sélectionner d'abord les objets, puis glisser pour les faire pivoter",
-    "scale": "Sélectionner d'abord les objets, puis glisser pour changer leur échelle"
+    "scale": "Sélectionner d'abord les objets, puis glisser pour changer leur échelle",
+    "fingerJoint": "Cliquez un bord pour les doigts, puis le bord qu’il rejoint pour les encoches · Maj+clic sélectionne plus · clic droit pour Inverser, Figer…"
   },
   "examples": {
     "tufted-door-mat": {
@@ -1393,6 +1398,10 @@ export const fr: TranslationDictionary = {
     "bolt-circle": {
       "name": "Bride à cercle de perçage",
       "description": "Une bride à 6 trous pilotée par des variables et une répétition circulaire."
+    },
+    "finger-joint-drawer": {
+      "name": "Tiroir de cuisine à entures",
+      "description": "Caisson de tiroir pour un meuble de 24\" et une façade de 6\". Ses huit assemblages à entures restent modifiables : redimensionnez-le et ils se recalculent."
     },
     "box-joint-tab-slot": {
       "name": "Panneau d'assemblage à tenons et mortaises",
@@ -1567,6 +1576,7 @@ export const fr: TranslationDictionary = {
     "startDepth": "Point de départ de la coupe mesuré depuis le haut du brut. Permet d'usiner au fond d'une poche déjà dégagée sans usiner dans le vide. 0 commence en surface.",
     "finishAllowance": "Surépaisseur laissée pour la passe de finition afin que l'ébauche usine rapidement sans fixer la surface finale.",
     "finishPass": "Passe finale légère rectifiant la surface à sa cote définitive.",
+    "skipStockEdges": "Pour une pièce à fleur d'une planche déjà mise à dimension : les côtés situés sur le bord de la planche seraient usinés avec l'outil entièrement dans le vide, ils sont donc omis, et les passes qui y mènent s'arrêtent là où l'outil quitte la planche.",
     "cornerOvercut": "Dégagement des angles intérieurs (dégagement en os de chien ou en T) pour permettre l'insertion de pièces à angles vifs.",
     "cutDirection": "En avalant usine dans le sens de rotation de la fraise ; en opposition usine à contre-sens. L'avalant donne un état de surface plus net.",
     "rampAngle": "Pénétration inclinée en rampe plutôt qu'en plongée directe afin de ménager l'outil. Laisser vide pour la valeur automatique.",
@@ -2486,6 +2496,72 @@ export const fr: TranslationDictionary = {
     },
     "sendOneSheet": "Ce travail est imbriqué sur plusieurs panneaux. Générer le G-code écrit un programme par panneau ; envoyez-les un par un."
   },
+  "fingerJoint": {
+    "title": "Assemblage à entures",
+    "fingerWidth": "Largeur de doigt",
+    "fingerWidthTip": "La longueur de chaque doigt le long du bord.",
+    "gapWidth": "Largeur d’écart",
+    "gapWidthTip": "L’espace entre les doigts. Égal à la largeur de doigt, il donne le peigne régulier classique.",
+    "borderWidth": "Largeur de marge",
+    "borderWidthTip": "Laissée lisse à chaque extrémité, pour que cet assemblage ne heurte pas celui du bord voisin. Là où deux assemblages se rejoignent dans un coin, marge + écart doit valoir au moins l’épaisseur du matériau.",
+    "allowance": "Jeu",
+    "allowanceTip": "Un peu de place pour que les pièces s’emboîtent : la moitié est retirée de chaque doigt, l’autre ajoutée à chaque encoche.",
+    "depthFromSheet": "Profondeur = épaisseur du matériau",
+    "depthA": "Profondeur des doigts",
+    "depthATip": "De combien les doigts dépassent — d’ordinaire l’épaisseur de la planche où ils entrent.",
+    "depthB": "Profondeur des encoches",
+    "depthBTip": "La profondeur des encoches — d’ordinaire l’épaisseur de la planche aux doigts.",
+    "relief": "Dégagement d’angle",
+    "reliefTip": "Une fraise ronde laisse des angles intérieurs arrondis, où un doigt carré ne s’assoit pas. Le dégagement coupe un peu au-delà de chaque angle (dog-bone ou T-bone).",
+    "reliefNone": "Aucun (carré)",
+    "reliefDogbone": "Dog-bone (dans l’angle)",
+    "reliefTboneBase": "T-bone (le long du fond)",
+    "reliefTboneFinger": "T-bone (le long du flanc)",
+    "reliefRadius": "Rayon du dégagement",
+    "reliefRadiusTip": "Le rayon de votre fraise, ou un peu plus.",
+    "swapSides": "Inverser les côtés",
+    "swapSidesTip": "Les doigts deviennent des encoches et les encoches des doigts.",
+    "reverse": "Inverser le sens",
+    "reverseTip": "Fait basculer le peigne de l’autre côté de la ligne tracée.",
+    "bake": "Figer",
+    "bakeTip": "Transforme l’assemblage en géométrie simple : ses formes deviennent des polylignes et ne suivent plus les modifications.",
+    "remove": "Supprimer",
+    "done": "Terminé",
+    "selectAll": "Tout sélectionner",
+    "copySettings": "Copier les réglages vers la sélection",
+    "statusPickA": "Cliquez un bord pour les doigts.",
+    "statusPickB": "Cliquez maintenant le bord qu’il rejoint : il reçoit les encoches. Échap annule.",
+    "statusSelected": {
+      "one": "{n} assemblage sélectionné. Modifiez-le ici ou tirez ses poignées ; cliquez une flèche pour changer le côté que garde la ligne.",
+      "other": "{n} assemblages sélectionnés. Les modifications s’appliquent à tous."
+    },
+    "statusProblem": "Cet assemblage n’est pas tracé : {reason}",
+    "problem": {
+      "missing-edge": "l’un de ses bords n’existe plus.",
+      "length-mismatch": "ses deux bords n’ont pas la même longueur.",
+      "too-short": "les bords sont trop courts pour un doigt avec ces largeurs.",
+      "finger-too-narrow": "le jeu ne laisse pas de doigt.",
+      "gap-too-narrow": "le jeu ne laisse rien entre les encoches.",
+      "fillet-too-big": "le dégagement d’angle est trop grand pour les doigts ou les écarts.",
+      "shaped-corner": "un angle au bout d’un bord est arrondi ou chanfreiné.",
+      "bad-settings": "une largeur ou une profondeur n’est pas un nombre positif.",
+      "same-shape": "les deux côtés sont sur la même forme.",
+      "not-closed": "la polyligne n’est pas fermée.",
+      "edge-taken": "l’un de ses bords porte déjà un autre assemblage."
+    },
+    "refuseSameEdge": "C’est le bord déjà choisi : cliquez le bord qu’il rejoint.",
+    "refuseSameShape": "Choisissez le bord de l’autre pièce : les deux côtés d’un assemblage ne peuvent pas être sur la même forme.",
+    "refuseTaken": "Ce bord porte déjà un assemblage. Cliquez-le pour le sélectionner.",
+    "refuseLength": "Les deux bords doivent avoir la même longueur.",
+    "refuseShaped": "Ce bord finit sur un angle arrondi ou chanfreiné. Remettez l’angle à l’équerre d’abord.",
+    "refuseNotEdge": "Ce bord ne peut pas recevoir d’assemblage : utilisez un rectangle ou une polyligne fermée.",
+    "lengthDiffers": "{a} ≠ {b}",
+    "baked": {
+      "one": "{joints} assemblage figé : {shapes} formes sont maintenant des polylignes simples.",
+      "other": "{joints} assemblages figés : {shapes} formes sont maintenant des polylignes simples."
+    },
+    "bakedDropped": "{joints} assemblage(s) figé(s) : {shapes} formes sont maintenant des polylignes simples ; {anchors} cotes ou contraintes qu’elles portaient ont été supprimées."
+  },
   "stitch": {
     "noToolpaths": "Aucune trajectoire à découper en tuiles — générez d'abord des usinages.",
     "title": "Découper en tuiles pour une petite machine (Stitch)",
@@ -2508,6 +2584,12 @@ export const fr: TranslationDictionary = {
     "zWarn": " (certains tracés varient en Z — vérifiez les entrées aux jonctions)",
     "markMargin": "Marge de chute pour les repères (mm)",
     "markMarginTip": "Matière au-delà de la découpe extérieure où les repères peuvent aller. Les tuiles s'étendent jusque-là, la matière doit donc aussi. 0 = repères seulement là où une jonction traverse la chute entre les pièces.",
+    "regPins": "Trous de goupille, fraisés avec la fraise de {d} mm",
+    "pinDiameter": "Diamètre de goupille (mm)",
+    "pinDiameterTip": "Diamètre des goupilles servant à l'indexage. La fraise tourne en cercle jusqu'à cette taille ; une goupille pas plus large que la fraise est une simple plongée.",
+    "pinDepth": "Profondeur du trou (mm)",
+    "gutter": "Bande de chute (mm)",
+    "gutterTip": "Matière de chute supplémentaire ajoutée autour du brut pour les trous d'indexage. Les tuiles s'y étendent, et les trous peuvent y aller même là où la pièce remplit le brut.",
     "seamsNoMark": {
       "one": "{count} jonction sur {total} n'a aucune place pour un repère hors de la pièce : ses tuiles n'ont rien pour s'aligner à cet endroit. Alignez la matière contre une butée pour cette jonction.",
       "other": "{count} jonctions sur {total} n'ont aucune place pour un repère hors de la pièce : leurs tuiles n'ont rien pour s'aligner à ces endroits. Alignez la matière contre une butée pour ces jonctions."
@@ -3192,6 +3274,7 @@ export const fr: TranslationDictionary = {
     "face-region-safez": "« {name} » aplanit une zone qui dépasse de {top} mm au-dessus de zéro, mais son Z de sécurité est de {safeZ} mm : le déplacement rapide traverserait la matière. Montez le Z de sécurité au-dessus de {top} mm.",
     "face-region-nothing": "« {name} » n'a rien à couper : il finit à Z{floor}, qui n'est pas sous le haut de la surépaisseur ({top} mm au-dessus de zéro). Indiquez de combien la zone dépasse zéro, ou un niveau de finition plus bas.",
     "face-region-below-zero": "« {name} » finit à {depth} mm sous zéro et fait dépasser la fraise de la ligne : il entame donc aussi la pièce de {depth} mm tout autour de la forme, jusqu'à un rayon de fraise. Si le reste doit rester à zéro, finissez à 0 ou cochez « Rester à l'intérieur de la ligne ».",
+    "stock-edge-nothing-skipped": "« {name} » a l'option Ignorer les côtés au bord du brut activée, mais aucun côté de la forme n'est au bord du brut : tous les côtés sont donc usinés. Placez la pièce à fleur du bord de la planche ou désactivez l'option.",
     "rest-tool-mismatch": {
       "one": "{count} trajectoire de reprise ({names}) désigne un outil d'ébauche qu'aucune trajectoire de ce travail n'utilise. Si l'ébauche a changé d'outil, cette passe dégage les angles laissés par une fraise qui ne coupe plus — vérifiez le diamètre.",
       "other": "{count} trajectoires de reprise ({names}) désignent un outil d'ébauche qu'aucune trajectoire de ce travail n'utilise. Si l'ébauche a changé d'outil, ces passes dégagent les angles laissés par une fraise qui ne coupe plus — vérifiez le diamètre."
@@ -3237,6 +3320,10 @@ export const fr: TranslationDictionary = {
       "one": "« {name} » : {count} forme choisie se trouve à l'intérieur de {names}. Un contour extérieur passe autour d'elle et la laisse comme un bouchon libre, et la fraise usine une partie de {names} à côté. Pour la couper comme un trou, utilisez Contour (intérieur) dans une trajectoire à part, séparée du contour extérieur.",
       "other": "« {name} » : {count} formes choisies se trouvent à l'intérieur de {names}. Un contour extérieur passe autour de chacune et les laisse comme des bouchons libres, et la fraise usine une partie de {names} à côté. Pour les couper comme des trous, utilisez Contour (intérieur) dans une trajectoire à part, séparée du contour extérieur."
     },
+    "profile-gap-nearly-shared": {
+      "one": "« {name} » : {count} paire de pièces est espacée de {gaps}. C'est plus que les {cut} mm nécessaires à cette coupe, mais moins que deux coupes : la fraise passe deux fois dans la bande entre elles, en se chevauchant, et chaque passage entame les attaches de l'autre pièce. Réglez l'écart à {cut} mm : les pièces partagent alors une seule ligne de coupe et utilisent moins de panneau.",
+      "other": "« {name} » : {count} paires de pièces sont espacées de {gaps}. C'est plus que les {cut} mm nécessaires à cette coupe, mais moins que deux coupes : la fraise passe deux fois dans la bande entre elles, en se chevauchant, et chaque passage entame les attaches de l'autre pièce. Réglez l'écart à {cut} mm : les pièces partagent alors une seule ligne de coupe et utilisent moins de panneau."
+    },
     "rotary-wrap-overlap": "« {name} » : cette forme fait {span} mm autour du cylindre, mais un tour complet ne fait que {circ} mm (⌀{dia} mm). La forme fait {deg}° et recouvre son propre début : la même bande est usinée deux fois. Ramenez la forme à {circ} mm ou moins autour du cylindre, ou prenez un diamètre plus grand. (Une spirale voulue est possible — ignorez alors cet avis.)",
     "pocket-nested-outline": {
       "one": "« {name} » : {count} contour choisi se trouve à l'intérieur d'un autre contour choisi ; il est donc usiné lui aussi au lieu d'être laissé en îlot. Pour le laisser en place, réglez « Quoi usiner » sur « Cliquer à l'intérieur d'une zone (remplissage) » et cliquez entre les formes.",
@@ -3252,6 +3339,14 @@ export const fr: TranslationDictionary = {
       "one": "« {name} » : une forme a un angle de R{smallest} mm, qu'un outil ⌀{diameter} mm ne peut pas couper — il laissera R{toolR} mm à cet endroit et la pièce aura la mauvaise forme. Utilisez un outil de ⌀{maxTool} mm ou moins, ou ouvrez l'angle.",
       "other": "« {name} » : {count} formes ont des angles de R{smallest} mm, qu'un outil ⌀{diameter} mm ne peut pas couper — il laissera R{toolR} mm à cet endroit et la pièce aura la mauvaise forme. Utilisez un outil de ⌀{maxTool} mm ou moins, ou ouvrez l'angle."
     },
+    "finger-joint-length-mismatch": "Un assemblage à entures n’est pas dessiné : ses deux bords n’ont pas la même longueur. Donnez-leur la même longueur, ou supprimez l’assemblage.",
+    "finger-joint-missing-edge": "Un assemblage à entures n’est pas dessiné : l’un de ses bords n’existe plus (un coin a été déplacé, ajouté ou supprimé). Supprimez l’assemblage et choisissez à nouveau les bords.",
+    "finger-joint-too-short": "Un assemblage à entures n’est pas dessiné : ses bords sont trop courts pour un doigt avec les largeurs de marge et d’écart choisies. Réduisez ces largeurs.",
+    "finger-joint-cannot-build": "Un assemblage à entures n’est pas dessiné ({reason}). Ouvrez-le dans l’outil Assemblage à entures pour voir pourquoi.",
+    "finger-joint-no-relief": "« {name} » : un assemblage à entures n’a pas de dégagement d’angle, donc l’outil de ⌀{diameter} mm laisse un angle intérieur arrondi à chaque doigt et l’assemblage ne fermera pas. Choisissez Os de chien ou Os en T dans l’outil Assemblage à entures.",
+    "finger-joint-relief-tighter-than-tool": "« {name} » : le dégagement d’angle d’un assemblage à entures est R{radius} mm, plus petit que ce que l’outil de ⌀{diameter} mm peut couper, donc les angles intérieurs ne seront pas dégagés et l’assemblage ne fermera pas. Réglez le rayon à au moins {toolR} mm.",
+    "finger-joint-notch-narrower-than-tool": "« {name} » : un assemblage à entures a des encoches de {width} mm, plus étroites que l’outil de ⌀{diameter} mm, qui ne peut pas les couper. Utilisez un outil plus petit, ou élargissez doigts et écarts.",
+    "finger-joint-corner-crowded": "Deux assemblages à entures se rejoignent dans un coin, et marge plus écart ({have} mm) est inférieur à l’épaisseur du matériau ({need} mm) : les doigts des deux assemblages s’y heurtent. Réglez la largeur de marge à au moins {border} mm.",
     "unreachable-features-dead": "« {name} » : aucune partie de sa géométrie n'est atteignable par l'outil ⌀{diameter} mm — la trajectoire sera vide.",
     "unreachable-features-hairline": {
       "one": "« {name} » : {count} zone est un ajustement « au fil du rasoir » — l'outil rentre techniquement, mais le jeu est trop serré pour un mouvement de dégagement. Utilisez un foret, un outil plus petit, ou élargissez la zone.",

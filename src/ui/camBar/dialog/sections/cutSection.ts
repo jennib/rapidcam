@@ -951,6 +951,33 @@ export function buildCutSection(
     finishAllowRow.el.style.display = finishChk.checked ? "" : "none";
   });
 
+  // Skip edges on the stock edge — outside profiles only (the whole Cut section
+  // is hidden on a laser). For a part flush with a board already cut to size:
+  // the stretch of each lap that runs in air beside the board is not cut. Not
+  // tucked under "Show more": it is the answer to a question people ask, and a
+  // control nobody finds answers nothing. The note says what it costs.
+  const skipEdgeChk = document.createElement("input");
+  skipEdgeChk.type = "checkbox";
+  skipEdgeChk.className = "settings-checkbox";
+  skipEdgeChk.checked = state.skipStockEdges;
+  skipEdgeChk.dataset.testid = "skip-stock-edges";
+  const skipEdgeRow = dField(t("toolpath.skipStockEdges"), skipEdgeChk, CAM_TERMS.skipStockEdges);
+  cutSec.appendChild(skipEdgeRow);
+  const skipEdgeNote = document.createElement("div");
+  skipEdgeNote.dataset.testid = "skip-stock-edges-note";
+  skipEdgeNote.style.cssText = "font-size:11px;color:var(--accent);padding:3px 0 4px 0;display:none;";
+  skipEdgeNote.textContent = t("toolpath.skipStockEdgesNote");
+  cutSec.appendChild(skipEdgeNote);
+  const showSkipEdges = (): void => {
+    const offered = state.combo === "profile-outside";
+    skipEdgeRow.style.display = offered ? "" : "none";
+    skipEdgeNote.style.display = offered && state.skipStockEdges ? "" : "none";
+  };
+  skipEdgeChk.addEventListener("change", () => {
+    state.skipStockEdges = skipEdgeChk.checked;
+    showSkipEdges();
+  });
+
   // Corner overcut — female (inside profile / pocket) cuts only. A dog-bone
   // relieves each inside corner so a mating square part seats despite the
   // tool's corner radius. Visibility is toggled in the combo handler below.
@@ -1246,6 +1273,7 @@ export function buildCutSection(
       state.combo === "pocket";
     finishRow.style.display = showFinish ? "" : "none";
     finishAllowRow.el.style.display = showFinish && state.finishPass ? "" : "none";
+    showSkipEdges();
     // Corner overcut is a female-feature relief — inside profiles and pockets only.
     cornerRow.style.display =
       state.combo === "profile-inside" || state.combo === "pocket" ? "" : "none";

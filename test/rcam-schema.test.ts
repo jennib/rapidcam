@@ -486,6 +486,37 @@ describe("rcam v3 schema", () => {
     expect(validate(doc)).toBe(false);
   });
 
+  // Controls for the kitchen sink's finger joint: proof the $defs are applied.
+  it("rejects a finger joint with an unknown field, a bad fillet, or a bad keep", () => {
+    const joint = (over: Record<string, unknown>, edge: Record<string, unknown> = {}) => {
+      const doc = minimalDoc() as Record<string, unknown>;
+      doc.fingerJoints = [
+        {
+          id: "fj",
+          a: { entityId: "r1", edgeKey: "mid_t", ...edge },
+          b: { entityId: "r2", edgeKey: "mid_b" },
+          fingerW: 6,
+          gapW: 6,
+          borderW: 6,
+          allowance: 0.1,
+          depthA: 6,
+          depthB: 6,
+          depthFromSheet: true,
+          fillet: "dogbone",
+          filletR: 1.5,
+          ...over,
+        },
+      ];
+      return doc;
+    };
+    expect(validate(joint({}))).toBe(true);
+    expect(validate(joint({ colour: "red" }))).toBe(false);
+    expect(validate(joint({ fillet: "round" }))).toBe(false);
+    expect(validate(joint({}, { keep: "middle" }))).toBe(false);
+    expect(validate(joint({}, { side: "a" }))).toBe(false);
+    expect(validate(joint({ fingerW: 0 }))).toBe(false);
+  });
+
   it("rejects an unknown entity type", () => {
     const doc = minimalDoc();
     doc.entities = [{ type: "spline", id: "ent1" }];

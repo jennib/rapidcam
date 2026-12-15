@@ -55,7 +55,8 @@ export const en = {
     "extend": "Extend",
     "mirror": "Mirror",
     "rotate": "Rotate",
-    "scale": "Scale"
+    "scale": "Scale",
+    "fingerJoint": "Finger Joint"
   },
   "designTree": {
     "movedTo": "Moved to {layer}",
@@ -315,6 +316,7 @@ export const en = {
     "explode-block": "Explode Block",
     "save-block": "Save Block to Library",
     "insert-block": "Insert Block…",
+    "nest-parts": "Nest Parts on Sheets…",
     "trace-image": "Trace Outline…",
     "linear-pattern": "Linear Pattern…",
     "circular-pattern": "Circular Pattern…",
@@ -1255,6 +1257,8 @@ export const en = {
     "faceOverhang": "Extra overhang ({unit})",
     "restRoughing": "Rest: prev tool ⌀ ({unit})",
     "finishingPass": "Finishing pass",
+    "skipStockEdges": "Skip edges on the stock edge",
+    "skipStockEdgesNote": "Sides flush with the board's edge are not cut. The pass that would trim them true is gone, so set your X/Y zero exactly on the stock corner.",
     "finishAllowance": "Finish allowance ({unit})",
     "cornerOvercut": "Corner overcut",
     "cornerNone": "None (leave fillet)",
@@ -1373,7 +1377,8 @@ export const en = {
     "extend": "Click near an entity's end to extend it to the next boundary",
     "mirror": "Select objects first · click two points to define the mirror axis",
     "rotate": "Select objects first, then drag to rotate them",
-    "scale": "Select objects first, then drag to scale them"
+    "scale": "Select objects first, then drag to scale them",
+    "fingerJoint": "Click an edge for the fingers, then the edge it joins for the slots · Shift+click selects more · right-click for Swap, Bake…"
   },
   "examples": {
     "tufted-door-mat": {
@@ -1387,6 +1392,10 @@ export const en = {
     "bolt-circle": {
       "name": "Bolt Circle Flange",
       "description": "A 6-hole bolt flange driven by variables and a circular pattern."
+    },
+    "finger-joint-drawer": {
+      "name": "Finger-Jointed Kitchen Drawer",
+      "description": "A drawer box for a 24\" cabinet and a 6\" front. Its eight finger joints stay live: resize it and they re-cut."
     },
     "box-joint-tab-slot": {
       "name": "Box-Joint Tab & Slot Panel",
@@ -1561,6 +1570,7 @@ export const en = {
     "startDepth": "Where the cut begins, measured down from the top of the stock like Depth is. Use it to machine into a floor an earlier toolpath already cleared — lettering on a pocket floor, say — so the tool does not waste its travel cutting air above it. 0 starts at the surface.",
     "finishAllowance": "Material left for the finishing pass, so a roughing pass can cut fast without deciding the final surface.",
     "finishPass": "A final light pass that shaves the surface to its finished size.",
+    "skipStockEdges": "For a part flush with a board already cut to size: the sides that lie on the board's edge would be cut with the tool entirely in air, so they are left out, and the cuts running up to them stop where the tool clears the board.",
     "cornerOvercut": "Over-cut an inside corner (a dog-bone or T-bone) so a square-edged mating part seats despite the tool's corner radius.",
     "cutDirection": "Climb cuts with the tool's rotation; conventional cuts against it. Climb leaves a cleaner edge on rigid machines.",
     "rampAngle": "Descend into the cut along a slope instead of plunging straight down, to spare the tool. Empty uses a sensible default.",
@@ -2480,6 +2490,72 @@ export const en = {
     },
     "sendOneSheet": "This job is nested on several sheets. Generate G-code writes one program per sheet; send them one at a time."
   },
+  "fingerJoint": {
+    "title": "Finger Joint",
+    "fingerWidth": "Finger width",
+    "fingerWidthTip": "How long each finger is along the edge.",
+    "gapWidth": "Gap width",
+    "gapWidthTip": "The space between fingers. The same as the finger width gives the classic even comb.",
+    "borderWidth": "Border width",
+    "borderWidthTip": "Left plain at each end, so this joint keeps clear of the joint on the next edge. Where two joints meet at a corner, border + gap should be at least the material thickness.",
+    "allowance": "Allowance (clearance)",
+    "allowanceTip": "Extra room so the parts slide together: half comes off each finger, half goes onto each slot.",
+    "depthFromSheet": "Depth = material thickness",
+    "depthA": "Fingers depth",
+    "depthATip": "How far the fingers stand out — normally the thickness of the board they go into.",
+    "depthB": "Slots depth",
+    "depthBTip": "How deep the slots are cut — normally the thickness of the board with the fingers.",
+    "relief": "Corner relief",
+    "reliefTip": "A round cutter leaves round inside corners, so a square finger won't seat. Relief cuts a little past each corner (a dog-bone or T-bone).",
+    "reliefNone": "None (square)",
+    "reliefDogbone": "Dog-bone (into the corner)",
+    "reliefTboneBase": "T-bone (along the floor)",
+    "reliefTboneFinger": "T-bone (along the side)",
+    "reliefRadius": "Relief radius",
+    "reliefRadiusTip": "Your cutter's radius, or a little more.",
+    "swapSides": "Swap Sides",
+    "swapSidesTip": "Fingers become slots and slots become fingers.",
+    "reverse": "Reverse Direction",
+    "reverseTip": "Mirror the comb across the drawn line.",
+    "bake": "Bake",
+    "bakeTip": "Turn the joint into plain geometry: its shapes become polylines and no longer follow edits.",
+    "remove": "Remove",
+    "done": "Done",
+    "selectAll": "Select All",
+    "copySettings": "Copy Settings to All Selected",
+    "statusPickA": "Click an edge to get the fingers.",
+    "statusPickB": "Now click the edge it joins — that one gets the slots. Esc cancels.",
+    "statusSelected": {
+      "one": "{n} joint selected. Edit it here or drag its handles; click an arrow to flip the side the line keeps.",
+      "other": "{n} joints selected. Edits here apply to all of them."
+    },
+    "statusProblem": "This joint is not drawn: {reason}",
+    "problem": {
+      "missing-edge": "one of its edges no longer exists.",
+      "length-mismatch": "its two edges are different lengths.",
+      "too-short": "the edges are too short for one finger with these widths.",
+      "finger-too-narrow": "the allowance leaves no finger.",
+      "gap-too-narrow": "the allowance leaves nothing between the slots.",
+      "fillet-too-big": "the corner relief is too big for the fingers or gaps.",
+      "shaped-corner": "a corner at the end of an edge is rounded or cut.",
+      "bad-settings": "a width or depth is not a positive number.",
+      "same-shape": "both sides are on the same shape.",
+      "not-closed": "the polyline is not closed.",
+      "edge-taken": "one of its edges already has another joint."
+    },
+    "refuseSameEdge": "That is the edge you already picked — click the edge it joins.",
+    "refuseSameShape": "Pick the edge on the other part: both sides of a joint can't be on one shape.",
+    "refuseTaken": "That edge already has a joint. Click it to select that joint.",
+    "refuseLength": "The two edges must be the same length.",
+    "refuseShaped": "That edge ends in a rounded or cut corner. Square the corner first.",
+    "refuseNotEdge": "That edge can't take a joint — use a rectangle or a closed polyline.",
+    "lengthDiffers": "{a} ≠ {b}",
+    "baked": {
+      "one": "Baked {joints} joint — {shapes} shapes are now plain polylines.",
+      "other": "Baked {joints} joints — {shapes} shapes are now plain polylines."
+    },
+    "bakedDropped": "Baked {joints} joint(s) — {shapes} shapes are now plain polylines; {anchors} dimensions or constraints on them were removed."
+  },
   "stitch": {
     "noToolpaths": "No toolpaths to tile — generate some cuts first.",
     "title": "Tile for a small machine (Stitch)",
@@ -2502,6 +2578,12 @@ export const en = {
     "zWarn": " (some paths vary in Z — check seam entries)",
     "markMargin": "Waste margin for marks (mm)",
     "markMarginTip": "Stock past your outermost cut where registration marks may go. The tiles reach this far past the cuts, so your stock must too. 0 = marks only where a seam crosses waste between parts.",
+    "regPins": "Pin holes, milled with the {d} mm end mill",
+    "pinDiameter": "Pin diameter (mm)",
+    "pinDiameterTip": "Diameter of the dowel pins you index with. The end mill circles out to this size; a pin no wider than the end mill is a plain plunge.",
+    "pinDepth": "Pin hole depth (mm)",
+    "gutter": "Gutter (mm)",
+    "gutterTip": "Extra waste stock you add around the blank to hold the indexing holes. The tiles reach into it, and holes may go there even where the part fills the blank.",
     "seamsNoMark": {
       "one": "{count} of {total} seams has no spot for a mark outside the part, so its tiles have nothing to line up by there. Line the stock up against a fence for that seam.",
       "other": "{count} of {total} seams have no spot for a mark outside the part, so their tiles have nothing to line up by there. Line the stock up against a fence for those seams."
@@ -3186,6 +3268,7 @@ export const en = {
     "face-region-safez": "\"{name}\" flattens an area that stands {top}mm above zero, but its safe Z is {safeZ}mm, so it would rapid through the material. Raise Safe Z above {top}mm.",
     "face-region-nothing": "\"{name}\" has nothing to cut: it finishes at Z{floor}, which is not below the top of the high spot ({top}mm above zero). Set how far the area stands above zero, or a finish level below it.",
     "face-region-below-zero": "\"{name}\" finishes {depth}mm below zero and runs the cutter past the line, so it also cuts {depth}mm into the work around the shape, up to a cutter radius out. If the rest of the work should stay at zero, finish at 0 or tick \"Stay inside the line\".",
+    "stock-edge-nothing-skipped": "\"{name}\" has Skip edges on the stock edge turned on, but no side of its shape lies on the stock edge, so every side is cut. Move the part flush with the board's edge, or turn the option off.",
     "rest-tool-mismatch": {
       "one": "{count} rest-machining toolpath ({names}) names a roughing tool that no toolpath in this job uses. If the roughing pass changed tool, this one is clearing the corners of a cutter that isn't cutting — check the diameter.",
       "other": "{count} rest-machining toolpaths ({names}) name a roughing tool that no toolpath in this job uses. If the roughing pass changed tool, this one is clearing the corners of a cutter that isn't cutting — check the diameter."
@@ -3231,6 +3314,10 @@ export const en = {
       "one": "\"{name}\": {count} picked shape sits inside {names}. An outside profile cuts around it and leaves it as a loose plug, and the cutter machines away part of the {names} next to it. To cut it as a hole, use Profile (inside) in a toolpath of its own, apart from the outline.",
       "other": "\"{name}\": {count} picked shapes sit inside {names}. An outside profile cuts around each of them and leaves them as loose plugs, and the cutter machines away part of the {names} next to them. To cut them as holes, use Profile (inside) in a toolpath of their own, apart from the outline."
     },
+    "profile-gap-nearly-shared": {
+      "one": "\"{name}\": {count} pair of parts is {gaps} apart. That is more than the {cut}mm this cut needs but less than two cuts, so the cutter goes down the strip between them twice, overlapping itself, and each pass eats into the other part's tabs. Set the gap to {cut}mm: the parts then share one cut line and use less sheet.",
+      "other": "\"{name}\": {count} pairs of parts are {gaps} apart. That is more than the {cut}mm this cut needs but less than two cuts, so the cutter goes down the strip between them twice, overlapping itself, and each pass eats into the other part's tabs. Set the gap to {cut}mm: the parts then share one cut line and use less sheet."
+    },
     "rotary-wrap-overlap": "\"{name}\": this shape runs {span} mm around the cylinder, but one full turn is only {circ} mm (⌀{dia} mm). The shape goes {deg}° round and laps over its own start, so the same strip is cut twice. Make the shape {circ} mm or less around the cylinder, or use a larger diameter. (A deliberate spiral is fine — ignore this.)",
     "pocket-nested-outline": {
       "one": "\"{name}\": {count} picked outline lies inside another picked outline, so it is cleared too instead of being left standing as an island. To leave it standing, set \"What to cut\" to \"Click inside an area (flood fill)\" and click between the shapes.",
@@ -3246,6 +3333,14 @@ export const en = {
       "one": "\"{name}\": a shape has a corner of R{smallest} mm, which a ⌀{diameter} mm tool cannot cut — it will leave R{toolR} mm there and the part will be the wrong shape. Use a tool of ⌀{maxTool} mm or smaller, or open the corner out.",
       "other": "\"{name}\": {count} shapes have corners of R{smallest} mm, which a ⌀{diameter} mm tool cannot cut — it will leave R{toolR} mm there and the part will be the wrong shape. Use a tool of ⌀{maxTool} mm or smaller, or open the corner out."
     },
+    "finger-joint-length-mismatch": "A finger joint is not drawn: its two edges are different lengths. Make them the same length, or remove the joint.",
+    "finger-joint-missing-edge": "A finger joint is not drawn: one of its edges no longer exists (a corner was moved, added or deleted). Remove the joint and pick the edges again.",
+    "finger-joint-too-short": "A finger joint is not drawn: its edges are too short for one finger with the border and gap widths set. Make the widths smaller.",
+    "finger-joint-cannot-build": "A finger joint is not drawn ({reason}). Open it in the Finger Joint tool to see why.",
+    "finger-joint-no-relief": "\"{name}\": a finger joint has no corner relief, so the ⌀{diameter} mm tool leaves a rounded inside corner at every finger and the joint will not close. Choose Dog Bone or T-Bone in the Finger Joint tool.",
+    "finger-joint-relief-tighter-than-tool": "\"{name}\": a finger joint's corner relief is R{radius} mm, smaller than the ⌀{diameter} mm tool can cut, so the inside corners will not clear and the joint will not close. Set the fillet radius to at least {toolR} mm.",
+    "finger-joint-notch-narrower-than-tool": "\"{name}\": a finger joint has notches {width} mm wide, narrower than the ⌀{diameter} mm tool, so it cannot cut them. Use a smaller tool, or widen the fingers and gaps.",
+    "finger-joint-corner-crowded": "Two finger joints meet at a corner, and border plus gap ({have} mm) is less than the material thickness ({need} mm), so fingers from the two joints run into each other there. Make Border Width at least {border} mm.",
     "unreachable-features-dead": "\"{name}\": no part of its geometry is reachable by the ⌀{diameter} mm tool — the toolpath will be empty.",
     "unreachable-features-hairline": {
       "one": "\"{name}\": {count} feature region is a 'hairline' fit — the tool technically fits, but the clearance is too tight for clearing motion. Use a drill, a smaller tool, or enlarge the feature.",

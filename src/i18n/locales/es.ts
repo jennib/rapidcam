@@ -69,7 +69,8 @@ export const es: TranslationDictionary = {
     "extend": "Extender",
     "mirror": "Simetría",
     "rotate": "Girar",
-    "scale": "Escalar"
+    "scale": "Escalar",
+    "fingerJoint": "Unión de dedos"
   },
   "designTree": {
     "movedTo": "Movido a {layer}",
@@ -329,6 +330,7 @@ export const es: TranslationDictionary = {
     "explode-block": "Descomponer bloque",
     "save-block": "Guardar bloque en la biblioteca",
     "insert-block": "Insertar bloque…",
+    "nest-parts": "Anidar piezas en tableros…",
     "trace-image": "Vectorizar contorno…",
     "linear-pattern": "Patrón lineal…",
     "circular-pattern": "Patrón circular…",
@@ -1269,6 +1271,8 @@ export const es: TranslationDictionary = {
     "faceOverhang": "Sobresaliente adicional ({unit})",
     "restRoughing": "Resto: ⌀ herr. previa ({unit})",
     "finishingPass": "Pasada de acabado",
+    "skipStockEdges": "Omitir lados en el borde del material",
+    "skipStockEdgesNote": "Los lados a ras del borde del tablero no se cortan. Se pierde la pasada que los dejaría a escuadra, así que fija el cero X/Y exactamente en la esquina del material.",
     "finishAllowance": "Exceso para acabado ({unit})",
     "cornerOvercut": "Sobrecorte de esquinas",
     "cornerNone": "Ninguno (dejar radio de fresa)",
@@ -1387,7 +1391,8 @@ export const es: TranslationDictionary = {
     "extend": "Clic cerca del extremo de una entidad para extenderla al límite más próximo",
     "mirror": "Selecciona los objetos primero · clic en dos puntos para definir el eje de simetría",
     "rotate": "Selecciona los objetos primero y luego arrastra para girarlos",
-    "scale": "Selecciona los objetos primero y luego arrastra para escalarlos"
+    "scale": "Selecciona los objetos primero y luego arrastra para escalarlos",
+    "fingerJoint": "Haz clic en un borde para los dedos y luego en el borde que une para las ranuras · Mayús+clic selecciona más · clic derecho para Intercambiar, Fijar…"
   },
   "examples": {
     "tufted-door-mat": {
@@ -1401,6 +1406,10 @@ export const es: TranslationDictionary = {
     "bolt-circle": {
       "name": "Brida con círculo de pernos",
       "description": "Brida de 6 orificios controlada por variables y un patrón circular."
+    },
+    "finger-joint-drawer": {
+      "name": "Cajón de cocina con uniones de dedos",
+      "description": "Caja de cajón para un mueble de 24\" y un frente de 6\". Sus ocho uniones de dedos siguen editables: cambia el tamaño y se vuelven a cortar."
     },
     "box-joint-tab-slot": {
       "name": "Panel de ensamble en caja (ranuras y espigas)",
@@ -1575,6 +1584,7 @@ export const es: TranslationDictionary = {
     "startDepth": "Dónde empieza el corte, medido hacia abajo desde la superficie del material igual que la profundidad. Úsala para mecanizar sobre un fondo que una trayectoria anterior ya vació (por ejemplo, un rótulo sobre el fondo de un vaciado) para que la herramienta no pierda recorrido cortando aire por encima. 0 empieza en la superficie.",
     "finishAllowance": "Material remanente reservado para la pasada de acabado, permitiendo un desbaste rápido y seguro.",
     "finishPass": "Pasada ligera final que repasa la superficie hasta sus dimensiones exactas.",
+    "skipStockEdges": "Para una pieza a ras de un tablero ya cortado a medida: los lados que quedan en el borde del tablero se cortarían con la herramienta totalmente en el aire, así que se omiten, y los cortes que llegan hasta ellos terminan donde la herramienta sale del tablero.",
     "cornerOvercut": "Mecanizado adicional en esquinas interiores (hueso de perro / hueso en T) para permitir el ensamble de piezas de arista viva.",
     "cutDirection": "Fresado en concordancia (a favor de giro) o en oposición (a contra giro). En concordancia ofrece mejor acabado en máquinas rígidas.",
     "rampAngle": "Entrada en rampa inclinada en lugar de penetración vertical directa para proteger la punta de la herramienta.",
@@ -2494,6 +2504,72 @@ export const es: TranslationDictionary = {
     },
     "sendOneSheet": "Este trabajo está anidado en varios tableros. Generar G-code escribe un programa por tablero; envíalos de uno en uno."
   },
+  "fingerJoint": {
+    "title": "Unión de dedos",
+    "fingerWidth": "Ancho del dedo",
+    "fingerWidthTip": "Cuánto mide cada dedo a lo largo del borde.",
+    "gapWidth": "Ancho del hueco",
+    "gapWidthTip": "El espacio entre dedos. Igual al ancho del dedo da el peine regular clásico.",
+    "borderWidth": "Ancho del margen",
+    "borderWidthTip": "Se deja liso en cada extremo para que esta unión no choque con la del borde siguiente. Donde dos uniones se juntan en una esquina, margen + hueco debe ser al menos el grosor del material.",
+    "allowance": "Holgura",
+    "allowanceTip": "Espacio extra para que las piezas encajen: la mitad se quita de cada dedo y la otra mitad se añade a cada ranura.",
+    "depthFromSheet": "Profundidad = grosor del material",
+    "depthA": "Profundidad de los dedos",
+    "depthATip": "Cuánto sobresalen los dedos: normalmente el grosor de la tabla en la que entran.",
+    "depthB": "Profundidad de las ranuras",
+    "depthBTip": "Qué tan hondas se cortan las ranuras: normalmente el grosor de la tabla con los dedos.",
+    "relief": "Alivio de esquina",
+    "reliefTip": "Una fresa redonda deja esquinas interiores redondeadas y un dedo cuadrado no asienta. El alivio corta un poco más allá de cada esquina (dog-bone o T-bone).",
+    "reliefNone": "Ninguno (cuadrado)",
+    "reliefDogbone": "Dog-bone (hacia la esquina)",
+    "reliefTboneBase": "T-bone (a lo largo del fondo)",
+    "reliefTboneFinger": "T-bone (a lo largo del lado)",
+    "reliefRadius": "Radio del alivio",
+    "reliefRadiusTip": "El radio de tu fresa, o un poco más.",
+    "swapSides": "Intercambiar lados",
+    "swapSidesTip": "Los dedos pasan a ser ranuras y las ranuras, dedos.",
+    "reverse": "Invertir dirección",
+    "reverseTip": "Refleja el peine respecto a la línea dibujada.",
+    "bake": "Fijar",
+    "bakeTip": "Convierte la unión en geometría simple: sus formas pasan a ser polilíneas y dejan de seguir las ediciones.",
+    "remove": "Quitar",
+    "done": "Listo",
+    "selectAll": "Seleccionar todo",
+    "copySettings": "Copiar ajustes a todo lo seleccionado",
+    "statusPickA": "Haz clic en un borde para los dedos.",
+    "statusPickB": "Ahora haz clic en el borde que une: ese lleva las ranuras. Esc cancela.",
+    "statusSelected": {
+      "one": "{n} unión seleccionada. Edítala aquí o arrastra sus tiradores; haz clic en una flecha para cambiar el lado que conserva la línea.",
+      "other": "{n} uniones seleccionadas. Los cambios aquí se aplican a todas."
+    },
+    "statusProblem": "Esta unión no se dibuja: {reason}",
+    "problem": {
+      "missing-edge": "uno de sus bordes ya no existe.",
+      "length-mismatch": "sus dos bordes tienen longitudes distintas.",
+      "too-short": "los bordes son demasiado cortos para un dedo con estos anchos.",
+      "finger-too-narrow": "la holgura no deja dedo.",
+      "gap-too-narrow": "la holgura no deja nada entre las ranuras.",
+      "fillet-too-big": "el alivio de esquina es demasiado grande para los dedos o huecos.",
+      "shaped-corner": "una esquina al final de un borde está redondeada o achaflanada.",
+      "bad-settings": "un ancho o una profundidad no es un número positivo.",
+      "same-shape": "los dos lados están en la misma forma.",
+      "not-closed": "la polilínea no está cerrada.",
+      "edge-taken": "uno de sus bordes ya tiene otra unión."
+    },
+    "refuseSameEdge": "Ese es el borde que ya elegiste: haz clic en el borde que une.",
+    "refuseSameShape": "Elige el borde de la otra pieza: los dos lados de una unión no pueden estar en la misma forma.",
+    "refuseTaken": "Ese borde ya tiene una unión. Haz clic en él para seleccionarla.",
+    "refuseLength": "Los dos bordes deben tener la misma longitud.",
+    "refuseShaped": "Ese borde termina en una esquina redondeada o achaflanada. Haz la esquina recta primero.",
+    "refuseNotEdge": "Ese borde no admite una unión: usa un rectángulo o una polilínea cerrada.",
+    "lengthDiffers": "{a} ≠ {b}",
+    "baked": {
+      "one": "{joints} unión fijada: {shapes} formas son ahora polilíneas simples.",
+      "other": "{joints} uniones fijadas: {shapes} formas son ahora polilíneas simples."
+    },
+    "bakedDropped": "{joints} unión(es) fijada(s): {shapes} formas son ahora polilíneas simples; se quitaron {anchors} cotas o restricciones que tenían."
+  },
   "stitch": {
     "noToolpaths": "No hay trayectorias para dividir — genera algunos cortes primero.",
     "title": "Mosaicos para máquina pequeña (Stitch)",
@@ -2516,6 +2592,12 @@ export const es: TranslationDictionary = {
     "zWarn": " (algunas trayectorias varían en Z — comprueba las uniones)",
     "markMargin": "Margen de desecho para marcas (mm)",
     "markMarginTip": "Material más allá del corte exterior donde pueden ir las marcas de referencia. Los mosaicos llegan hasta aquí, así que el material también debe llegar. 0 = marcas solo donde una unión cruza desecho entre piezas.",
+    "regPins": "Orificios para pasadores, fresados con la fresa de {d} mm",
+    "pinDiameter": "Diámetro del pasador (mm)",
+    "pinDiameterTip": "Diámetro de los pasadores con los que alineas. La fresa gira en círculo hasta este tamaño; un pasador no más ancho que la fresa es una simple penetración.",
+    "pinDepth": "Profundidad del orificio (mm)",
+    "gutter": "Margen de desecho (mm)",
+    "gutterTip": "Material de desecho adicional que añades alrededor de la pieza en bruto para los orificios de alineación. Los mosaicos llegan hasta él, y los orificios pueden ir allí aunque la pieza ocupe todo el material.",
     "seamsNoMark": {
       "one": "{count} de {total} uniones no tiene sitio para una marca fuera de la pieza, así que sus mosaicos no tienen ahí referencia para alinearse. Alinea el material contra un tope en esa unión.",
       "other": "{count} de {total} uniones no tienen sitio para una marca fuera de la pieza, así que sus mosaicos no tienen ahí referencia para alinearse. Alinea el material contra un tope en esas uniones."
@@ -3200,6 +3282,7 @@ export const es: TranslationDictionary = {
     "face-region-safez": "\"{name}\" aplana una zona que sobresale {top} mm por encima de cero, pero su Z segura es {safeZ} mm, así que el movimiento rápido atravesaría el material. Sube la Z segura por encima de {top} mm.",
     "face-region-nothing": "\"{name}\" no tiene nada que cortar: termina en Z{floor}, que no está por debajo de la parte alta ({top} mm por encima de cero). Indica cuánto sobresale la zona por encima de cero, o un nivel final por debajo.",
     "face-region-below-zero": "\"{name}\" termina {depth} mm por debajo de cero y la fresa sobrepasa la línea, así que también corta {depth} mm en la pieza alrededor de la forma, hasta un radio de fresa hacia fuera. Si el resto debe quedar en cero, termina en 0 o marca \"Quedarse dentro de la línea\".",
+    "stock-edge-nothing-skipped": "\"{name}\" tiene activado Omitir lados en el borde del material, pero ningún lado de la forma está en el borde del material, así que se cortan todos los lados. Coloca la pieza a ras del borde del tablero o desactiva la opción.",
     "rest-tool-mismatch": {
       "one": "{count} trayectoria de remecanizado ({names}) indica una herramienta de desbaste que ninguna trayectoria de este trabajo utiliza. Si la pasada de desbaste cambió de herramienta, esta está limpiando las esquinas de una fresa que no está cortando: comprueba el diámetro.",
       "other": "{count} trayectorias de remecanizado ({names}) indican una herramienta de desbaste que ninguna trayectoria de este trabajo utiliza. Si la pasada de desbaste cambió de herramienta, estas limpian las esquinas de una fresa que no está cortando: comprueba el diámetro."
@@ -3245,6 +3328,10 @@ export const es: TranslationDictionary = {
       "one": "\"{name}\": {count} forma elegida está dentro de {names}. Un perfil exterior corta alrededor de ella y la deja como un tapón suelto, y la fresa mecaniza parte de {names} junto a ella. Para cortarla como agujero, usa Perfil (interior) en una trayectoria propia, aparte del contorno.",
       "other": "\"{name}\": {count} formas elegidas están dentro de {names}. Un perfil exterior corta alrededor de cada una y las deja como tapones sueltos, y la fresa mecaniza parte de {names} junto a ellas. Para cortarlas como agujeros, usa Perfil (interior) en una trayectoria propia, aparte del contorno."
     },
+    "profile-gap-nearly-shared": {
+      "one": "«{name}»: {count} par de piezas está separado {gaps}. Es más de los {cut} mm que necesita este corte, pero menos que dos cortes: la fresa pasa dos veces por la franja entre ellas, solapándose, y cada pasada se come parte de las pestañas de la otra pieza. Ajuste la separación a {cut} mm: así las piezas comparten una sola línea de corte y usan menos tablero.",
+      "other": "«{name}»: {count} pares de piezas están separados {gaps}. Es más de los {cut} mm que necesita este corte, pero menos que dos cortes: la fresa pasa dos veces por la franja entre ellas, solapándose, y cada pasada se come parte de las pestañas de la otra pieza. Ajuste la separación a {cut} mm: así las piezas comparten una sola línea de corte y usan menos tablero."
+    },
     "rotary-wrap-overlap": "\"{name}\": esta forma mide {span} mm alrededor del cilindro, pero una vuelta completa son solo {circ} mm (⌀{dia} mm). La forma da {deg}° y se solapa con su propio inicio, así que la misma franja se mecaniza dos veces. Reduce la forma a {circ} mm o menos alrededor del cilindro, o usa un diámetro mayor. (Una espiral hecha a propósito es válida — ignora este aviso.)",
     "pocket-nested-outline": {
       "one": "\"{name}\": {count} contorno seleccionado está dentro de otro contorno seleccionado, por lo que se vaciará en lugar de quedar como isla. Para conservarlo como isla, selecciona \"Clic dentro de un área (relleno por inundación)\".",
@@ -3260,6 +3347,14 @@ export const es: TranslationDictionary = {
       "one": "\"{name}\": una forma tiene una esquina de R{smallest} mm que una herramienta de ⌀{diameter} mm no puede cortar — dejará R{toolR} mm. Usa una herramienta de ⌀{maxTool} mm o menor.",
       "other": "\"{name}\": {count} formas tienen esquinas de R{smallest} mm que una herramienta de ⌀{diameter} mm no puede cortar — dejarán R{toolR} mm. Usa una herramienta de ⌀{maxTool} mm o menor."
     },
+    "finger-joint-length-mismatch": "Una unión de dedos no se dibuja: sus dos bordes tienen longitudes distintas. Iguala las longitudes o elimina la unión.",
+    "finger-joint-missing-edge": "Una unión de dedos no se dibuja: uno de sus bordes ya no existe (se movió, añadió o eliminó una esquina). Elimina la unión y vuelve a elegir los bordes.",
+    "finger-joint-too-short": "Una unión de dedos no se dibuja: sus bordes son demasiado cortos para un dedo con los anchos de margen y hueco definidos. Reduce esos anchos.",
+    "finger-joint-cannot-build": "Una unión de dedos no se dibuja ({reason}). Ábrela en la herramienta Unión de dedos para ver el motivo.",
+    "finger-joint-no-relief": "\"{name}\": una unión de dedos no tiene alivio de esquina, así que la herramienta de ⌀{diameter} mm deja una esquina interior redondeada en cada dedo y la unión no cerrará. Elige Hueso de perro o Hueso en T en la herramienta Unión de dedos.",
+    "finger-joint-relief-tighter-than-tool": "\"{name}\": el alivio de esquina de una unión de dedos es R{radius} mm, menor de lo que corta la herramienta de ⌀{diameter} mm, así que las esquinas interiores no quedan limpias y la unión no cerrará. Pon el radio del redondeo en al menos {toolR} mm.",
+    "finger-joint-notch-narrower-than-tool": "\"{name}\": una unión de dedos tiene muescas de {width} mm, más estrechas que la herramienta de ⌀{diameter} mm, que no puede cortarlas. Usa una herramienta más pequeña o ensancha dedos y huecos.",
+    "finger-joint-corner-crowded": "Dos uniones de dedos se juntan en una esquina, y margen más hueco ({have} mm) es menor que el grosor del material ({need} mm), así que los dedos de las dos uniones chocan ahí. Pon el ancho de margen en al menos {border} mm.",
     "unreachable-features-dead": "\"{name}\": ninguna parte de su geometría es accesible para la herramienta de ⌀{diameter} mm — la trayectoria estará vacía.",
     "unreachable-features-hairline": {
       "one": "\"{name}\": {count} región tiene un ajuste extremadamente justo — la herramienta cabe pero sin espacio para desbastar. Usa una broca o una herramienta menor.",

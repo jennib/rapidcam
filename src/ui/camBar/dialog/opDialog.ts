@@ -469,6 +469,10 @@ Pairs with ${info.pairsWith}`
       stepover: state.stepover,
       peckDepth: type === "drill" && state.peckDepth > 0 ? state.peckDepth : undefined,
       finishPass: (type === "profile" || type === "pocket") && state.finishPass ? true : undefined,
+      // Outside profiles on a mill only: the emitter ignores it anywhere else, and
+      // a field that does nothing must not be saved looking like it does.
+      skipStockEdges:
+        state.combo === "profile-outside" && !isLaser && state.skipStockEdges ? true : undefined,
       // Dog-bone corner relief applies to female corners (inside pocket, or concave corners on outside profile).
       cornerStyle:
         ((state.combo.startsWith("profile") && state.combo !== "profile-on") ||

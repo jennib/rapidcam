@@ -153,6 +153,7 @@ describe("Edit menu — as it stands", () => {
       ["Circular Pattern…", ""],
       ["Hexagonal Pattern…", ""],
       ["Regenerate Patterns", "^⇧P"],
+      ["Nest Parts on Sheets…", ""],
       ["Edit Feature…", ""],
     ]);
   });
@@ -191,6 +192,7 @@ describe("Edit menu — as it stands", () => {
       "circular-pattern",
       "hex-pattern",
       "regenerate-patterns",
+      "nest-parts",
       "edit-feature",
     ]);
     expect(openEditMenu(ctx).rows).toHaveLength(expected.length);

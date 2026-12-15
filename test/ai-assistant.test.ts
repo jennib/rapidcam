@@ -401,8 +401,11 @@ describe("pre-flight lint in the import check", () => {
       ],
     });
 
-  it("an outside profile on the stock corner surfaces the export lint as a warning", () => {
-    const r = checkRcamText(millFile(0, 0, 30, 30), validator);
+  it("a part hanging off the stock surfaces the export lint as a warning", () => {
+    // 20mm of the part past the stock corner. (A part merely FLUSH with the
+    // corner used to be this test's example; its outside profile runs the tool
+    // centre a radius past the edge, which is a correct program, not an error.)
+    const r = checkRcamText(millFile(-20, -20, 30, 30), validator);
     expect(r.ok).toBe(true); // machinability findings must never block import
     const lint = r.issues.filter((i) => i.check === "lint");
     expect(lint.length).toBeGreaterThan(0);

@@ -61,6 +61,183 @@ export function computeTabRegions(
   return regions;
 }
 
+/**
+ * A stretch of a part's drawn outline that carries a finger joint: the drawn
+ * edge `a`→`b`, and how far the joint's comb reaches either side of it (the
+ * finger or slot depth). Tabs are kept off it — see {@link placeTabRegions}.
+ */
+export interface TabKeepOut {
+  a: Vec2;
+  b: Vec2;
+  reach: number;
+}
+
+/** Sample spacing (mm) when finding where along a straight run a tab is clear of a joint. */
+const CLEAR_STEP = 0.25;
+
+function distToSeg(p: Vec2, a: Vec2, b: Vec2): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/** A span of arc length along the path where a tab's CENTRE may go. */
+interface CentreSpan {
+  lo: number;
+  hi: number;
+}
+
+/**
+ * Where to put `count` tabs of `width` on a closed toolpath `path`, keeping off
+ * the finger joints in `keepOut`. Both the program (cam/gcode.ts) and the 3-D
+ * preview (cam/stockRasterizer.ts) call this, so they leave the same bridges.
+ *
+ * With no joints it is {@link computeTabRegions}: tabs spaced evenly round the
+ * whole outline, exactly as every unjointed file has always cut.
+ *
+ * On a jointed part, evenly spaced tabs land on the joints: on a face that
+ * mates with the next panel and has to be sanded flat, or across an inside
+ * corner of the comb, where the cutter splits the tab into two scraps that
+ * hold nothing. Vectric and Fusion space tabs evenly and leave moving them off
+ * a joint to the user, by hand; this does what the user would do, in order:
+ *
+ *  1. Spread the tabs evenly along the straight runs with no joint near them —
+ *     a drawer wall's open top edge. Clear means the whole tab is farther than
+ *     the comb's reach plus a tool diameter from every jointed edge, so it
+ *     also stays off the corners where a joint begins.
+ *  2. A part jointed all round has no such run (a drawer bottom). Then the
+ *     tabs go on the OUTERMOST straight runs of the combs — finger ends and
+ *     borders, the faces that end up flush with the outside of the box — and
+ *     never down in a slot, whose floor a finger has to seat against.
+ *  3. Any straight run at all; failing that, even spacing as before.
+ *
+ * Every tab placed by tiers 1–3 lies wholly on ONE straight edge of the path,
+ * so none straddles a corner.
+ */
+export function placeTabRegions(
+  path: Vec2[],
+  cumLens: number[],
+  count: number,
+  tabWidth: number,
+  keepOut: readonly TabKeepOut[] = [],
+  toolDiameter = 0,
+): TabRegion[] {
+  const total = cumLens[path.length];
+  if (keepOut.length === 0) return computeTabRegions(total, count, tabWidth);
+  if (count <= 0 || tabWidth <= 0 || total <= 0) return [];
+  const n = path.length;
+  const half = tabWidth / 2;
+  // The toolpath runs a tool radius off the drawn line and the comb reaches
+  // `reach` either side of it; a further radius keeps the tab's standing part
+  // clear of the joint's first corner.
+  const clear = (p: Vec2): boolean =>
+    keepOut.every((k) => distToSeg(p, k.a, k.b) > k.reach + toolDiameter);
+
+  // Tier 1: the stretches of each straight edge clear of every joint.
+  const free: CentreSpan[] = [];
+  // Tiers 2 and 3: whole straight edges long enough for a tab.
+  const runs: { span: CentreSpan; i: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const s0 = cumLens[i];
+    const s1 = cumLens[i + 1];
+    const len = s1 - s0;
+    if (len < tabWidth) continue;
+    runs.push({ span: { lo: s0 + half, hi: s1 - half }, i });
+    const p0 = path[i];
+    const p1 = path[(i + 1) % n];
+    const steps = Math.max(1, Math.ceil(len / CLEAR_STEP));
+    let runStart = -1;
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps;
+      const ok = clear({ x: p0.x + t * (p1.x - p0.x), y: p0.y + t * (p1.y - p0.y) });
+      if (ok && runStart < 0) runStart = k;
+      if ((!ok || k === steps) && runStart >= 0) {
+        const last = ok ? k : k - 1;
+        const lo = s0 + (runStart / steps) * len + half;
+        const hi = s0 + (last / steps) * len - half;
+        if (hi >= lo) free.push({ lo, hi });
+        runStart = -1;
+      }
+    }
+  }
+
+  let spans = free;
+  if (spans.length === 0) spans = outermostRuns(path, runs, keepOut, toolDiameter);
+  if (spans.length === 0) spans = runs.map((r) => r.span);
+  if (spans.length === 0) return computeTabRegions(total, count, tabWidth);
+
+  // Spread the tab centres evenly along the candidate spans laid end to end.
+  const C = spans.reduce((a, sp) => a + (sp.hi - sp.lo), 0);
+  const regions: TabRegion[] = [];
+  for (let k = 0; k < count; k++) {
+    let centre = spans[Math.floor((k * spans.length) / count)].lo; // all spans are points
+    if (C > 0) {
+      let u = (C * (k + 0.5)) / count;
+      centre = spans[spans.length - 1].hi;
+      for (const sp of spans) {
+        const l = sp.hi - sp.lo;
+        if (u <= l) {
+          centre = sp.lo + u;
+          break;
+        }
+        u -= l;
+      }
+    }
+    regions.push({ sStart: centre - half, sEnd: centre + half });
+  }
+  return regions;
+}
+
+/**
+ * The straight runs lying farthest out on each jointed edge: finger ends and
+ * the borders beside them, not slot floors. A run belongs to a jointed edge
+ * when it is parallel to it and inside the comb's band.
+ */
+function outermostRuns(
+  path: Vec2[],
+  runs: { span: CentreSpan; i: number }[],
+  keepOut: readonly TabKeepOut[],
+  toolDiameter: number,
+): CentreSpan[] {
+  const n = path.length;
+  // Outward is to the right of travel on a CCW ring, to the left on a CW one.
+  let area2 = 0;
+  for (let i = 0; i < n; i++) {
+    const a = path[i];
+    const b = path[(i + 1) % n];
+    area2 += a.x * b.y - b.x * a.y;
+  }
+  const outSign = area2 >= 0 ? 1 : -1;
+  const tagged = runs.map((r) => {
+    const a = path[r.i];
+    const b = path[(r.i + 1) % n];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const ux = (b.x - a.x) / len;
+    const uy = (b.y - a.y) / len;
+    const nOut = { x: outSign * uy, y: -outSign * ux };
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    for (let ki = 0; ki < keepOut.length; ki++) {
+      const k = keepOut[ki];
+      const kl = Math.hypot(k.b.x - k.a.x, k.b.y - k.a.y);
+      if (kl === 0) continue;
+      const kx = (k.b.x - k.a.x) / kl;
+      const ky = (k.b.y - k.a.y) / kl;
+      if (Math.abs(ux * ky - uy * kx) > 1e-6) continue; // not parallel
+      if (distToSeg(mid, k.a, k.b) > k.reach + toolDiameter) continue;
+      return { span: r.span, owner: ki, d: (mid.x - k.a.x) * nOut.x + (mid.y - k.a.y) * nOut.y };
+    }
+    return { span: r.span, owner: -1, d: 0 };
+  });
+  const best = new Map<number, number>();
+  for (const t of tagged)
+    if (t.owner >= 0) best.set(t.owner, Math.max(best.get(t.owner) ?? -Infinity, t.d));
+  return tagged
+    .filter((t) => t.owner >= 0 && t.d >= (best.get(t.owner) ?? 0) - 0.01)
+    .map((t) => t.span);
+}
+
 function isInTab(s: number, regions: TabRegion[]): boolean {
   return regions.some((r) => s >= r.sStart && s <= r.sEnd);
 }

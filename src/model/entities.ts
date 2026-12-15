@@ -37,6 +37,7 @@ import {
 } from "../core/geom";
 import { add, clone, dist, mid, sub, type Vec2 } from "../core/vec2";
 import { uniqueId } from "./ids";
+import { edgeJointParts, joinRuns, type EdgeJointSpec } from "./fingerJoint";
 
 export type EntityId = string;
 export type EntityType =
@@ -795,6 +796,30 @@ function unitStep(from: Vec2, to: Vec2): Vec2 {
   return len < CORNER_R_EPS ? { x: 0, y: 0 } : { x: dx / len, y: dy / len };
 }
 
+/** Bounds of an outline ring, never smaller than the drawn shape's own corners. */
+function outlineBounds(pts: Vec2[], min: Vec2, max: Vec2): Bounds {
+  const lo = { x: min.x, y: min.y };
+  const hi = { x: max.x, y: max.y };
+  for (const p of pts) {
+    lo.x = Math.min(lo.x, p.x);
+    lo.y = Math.min(lo.y, p.y);
+    hi.x = Math.max(hi.x, p.x);
+    hi.y = Math.max(hi.y, p.y);
+  }
+  return { min: lo, max: hi };
+}
+
+/** Twice the signed area of a ring: positive when it runs CCW. */
+function ringArea2(pts: Vec2[]): number {
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const q = pts[(i + 1) % pts.length];
+    a += p.x * q.y - q.x * p.y;
+  }
+  return a;
+}
+
 /** Signed angular sweep of an outline arc, following its traversal direction. */
 function arcSweep(p: { startAngle: number; endAngle: number; ccw: boolean }): number {
   const d = (((p.endAngle - p.startAngle) % TAU) + TAU) % TAU; // [0, TAU)
@@ -1155,6 +1180,36 @@ export class RectEntity extends Entity {
     // G-code wrongness this permutation exists to prevent for the radius.
     const t = this.cornerTypes;
     this.cornerTypes = [t[order[0]], t[order[1]], t[order[2]], t[order[3]]];
+    // And the EDGES move with the corners: a finger joint on the left edge of a
+    // mirrored panel is on its right edge now. The joints live on the document,
+    // which this cannot reach, so record the rename for the next joint sync.
+    // New edge i runs between new corners i and i+1, i.e. old corners
+    // order[i] and order[i+1] — which is old edge k with {k, k+1} = that pair.
+    const perm = new Map<string, string>();
+    for (let i = 0; i < 4; i++) {
+      const p = order[i];
+      const q = order[(i + 1) % 4];
+      const k = (p + 1) % 4 === q ? p : q;
+      perm.set(RECT_EDGE_KEYS[k], RECT_EDGE_KEYS[i]);
+    }
+    this.noteEdgeRenames(perm);
+  }
+
+  /**
+   * Edges renamed since the last joint sync, original key → current key. Not
+   * saved; consumed (and cleared) by the document's joint sync. Composed, so a
+   * mirror then a rotate before one sync still lands on the right edge.
+   */
+  edgeRenames: Map<string, string> | null = null;
+
+  private noteEdgeRenames(perm: Map<string, string>): void {
+    const next = new Map<string, string>();
+    for (const k of RECT_EDGE_KEYS) {
+      const cur = this.edgeRenames?.get(k) ?? k;
+      const moved = perm.get(cur) ?? cur;
+      if (moved !== k) next.set(k, moved);
+    }
+    this.edgeRenames = next.size > 0 ? next : null;
   }
   /** Mirror the corner treatments about a vertical axis: bl↔br, tl↔tr. */
   mirrorCornersX(): void {
@@ -1237,17 +1292,62 @@ export class RectEntity extends Entity {
       });
     }
 
+    // One run per edge: the straight run between its corners, or — when a
+    // finger joint sits on the edge and both its corners are square — the
+    // joint's comb in its place (see model/fingerJoint.ts).
+    const runs: OutlinePart[][] = [];
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      const spec = this.edgeJoints.size > 0 ? this.edgeJoints.get(RECT_EDGE_KEYS[i]) : undefined;
+      const joint =
+        spec && r[i] <= CORNER_R_EPS && r[j] <= CORNER_R_EPS
+          ? edgeJointParts(c[i], c[j], spec, true)
+          : null;
+      if (joint) {
+        runs.push(joint);
+        continue;
+      }
+      const a = ends[i].out;
+      const b = ends[j].in;
+      // Two corners can eat a whole edge between them; there is then no run.
+      runs.push(
+        Math.abs(a.x - b.x) > CORNER_R_EPS || Math.abs(a.y - b.y) > CORNER_R_EPS
+          ? [{ kind: "line", a, b }]
+          : [],
+      );
+    }
+    // A recessed joint border ends in from the corner; its neighbour must stop there too.
+    if (this.edgeJoints.size > 0) {
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        if (r[j] <= CORNER_R_EPS) joinRuns(runs[i], runs[j]);
+      }
+    }
+
     const parts: OutlinePart[] = [];
     for (let i = 0; i < 4; i++) {
       const cp = cut[i];
       if (cp) parts.push(cp);
-      const a = ends[i].out;
-      const b = ends[(i + 1) % 4].in;
-      // Two corners can eat a whole edge between them; there is then no run.
-      if (Math.abs(a.x - b.x) > CORNER_R_EPS || Math.abs(a.y - b.y) > CORNER_R_EPS)
-        parts.push({ kind: "line", a, b });
+      parts.push(...runs[i]);
     }
     return parts;
+  }
+
+  /**
+   * Finger joints on this rectangle's edges, keyed by edge (`mid_b`…). Written by
+   * the document's sync step from its joint list; never saved — see
+   * {@link FingerJointDef}. Empty for every rectangle without a joint, which is
+   * what keeps the unjointed outline exactly what it always was.
+   */
+  edgeJoints: Map<string, EdgeJointSpec> = new Map();
+
+  hasJoints(): boolean {
+    return this.edgeJoints.size > 0;
+  }
+
+  /** True when the outline is anything but the four plain edges: shaped corners or joints. */
+  hasShapedOutline(): boolean {
+    return this.edgeJoints.size > 0 || this.hasShapedCorners();
   }
 
   /**
@@ -1300,11 +1400,14 @@ export class RectEntity extends Entity {
 
   override bounds(): Bounds {
     // Unaffected by corner radii: every corner treatment cuts INTO the corner,
-    // so the extremes are still the two defining points.
+    // so the extremes are still the two defining points. A finger joint that
+    // keeps the INSIDE size (or is reversed) stands proud of the drawn edge, so
+    // a jointed rectangle measures its outline instead.
+    if (this.edgeJoints.size > 0) return outlineBounds(this.outlinePoints(), this.minPt, this.maxPt);
     return { min: this.minPt, max: this.maxPt };
   }
   override distanceTo(p: Vec2): number {
-    if (!this.hasShapedCorners()) {
+    if (!this.hasShapedOutline()) {
       const c = this.corners();
       let d = Infinity;
       for (let i = 0; i < 4; i++) {
@@ -1914,24 +2017,69 @@ export class PolylineEntity extends Entity {
 
   outlineParts(): OutlinePart[] | null {
     const ends = this.cornerEnds();
-    if (!ends) return null;
+    const jointed = this.hasJoints();
+    if (!ends && !jointed) return null;
 
     const n = this.points.length;
     const segs = this.segmentCount();
-    const parts: OutlinePart[] = [];
-    for (let i = 0; i < n; i++) {
-      const c = ends.get(i);
-      if (c) parts.push(c.cut);
-      if (i >= segs) break; // open polyline: no closing run off the last vertex
+    // Finger joints need to know which side is the part: a closed ring's winding says.
+    const insideLeft = jointed ? ringArea2(this.points) > 0 : true;
+    const runs: OutlinePart[][] = [];
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % n;
+      const c = ends?.get(i);
+      const spec = jointed ? this.edgeJoints.get(`mid_${this.vertexIds[i]}`) : undefined;
+      const joint =
+        spec && !c && !ends?.get(j)
+          ? edgeJointParts(this.points[i], this.points[j], spec, insideLeft)
+          : null;
+      if (joint) {
+        runs.push(joint);
+        continue;
+      }
       // An unshaped vertex leaves and rejoins at itself, which is what makes an
       // unshaped stretch come out as exactly the segments it always was.
       const a = c?.out ?? this.points[i];
-      const b = ends.get((i + 1) % n)?.in ?? this.points[(i + 1) % n];
+      const b = ends?.get(j)?.in ?? this.points[j];
       // Two corners can eat a whole edge between them; there is then no run.
-      if (Math.hypot(a.x - b.x, a.y - b.y) > CORNER_R_EPS) parts.push({ kind: "line", a, b });
+      runs.push(Math.hypot(a.x - b.x, a.y - b.y) > CORNER_R_EPS ? [{ kind: "line", a, b }] : []);
+    }
+    // A recessed joint border ends in from the corner; its neighbour must stop there too.
+    if (jointed) {
+      for (let i = 0; i < segs; i++) {
+        const j = (i + 1) % n;
+        if (!ends?.get(j)) joinRuns(runs[i], runs[j % segs]);
+      }
+    }
+
+    const parts: OutlinePart[] = [];
+    for (let i = 0; i < n; i++) {
+      const c = ends?.get(i);
+      if (c) parts.push(c.cut);
+      if (i >= segs) break; // open polyline: no closing run off the last vertex
+      parts.push(...runs[i]);
     }
     return parts;
   }
+
+  /**
+   * Finger joints on this polyline's edges, keyed `mid_<startVertexId>` — the
+   * same stable key constraints use for a segment. Written by the document's
+   * sync step, never saved; only a CLOSED polyline carries any (an open one has
+   * no inside to put the fingers on).
+   */
+  edgeJoints: Map<string, EdgeJointSpec> = new Map();
+
+  hasJoints(): boolean {
+    return this.closed && this.edgeJoints.size > 0;
+  }
+
+  /**
+   * Set when a rectangle was rebuilt as this polyline (a rotate off the
+   * quarter-turns): the rectangle's edge keys → this polyline's segment keys,
+   * so its finger joints follow. Not saved; consumed by the next joint sync.
+   */
+  edgeRenames: Map<string, string> | null = null;
 
   /** Number of drawn segments (accounts for the closing segment). */
   segmentCount(): number {
@@ -1966,9 +2114,26 @@ export class PolylineEntity extends Entity {
       max.x = Math.max(max.x, p.x);
       max.y = Math.max(max.y, p.y);
     }
+    // A joint that keeps the inside size stands proud of the drawn edges.
+    if (this.hasJoints()) return outlineBounds(this.outlinePoints(), min, max);
     return { min, max };
   }
   override distanceTo(p: Vec2): number {
+    if (this.hasJoints()) {
+      // A jointed edge is not its segment any more: measure the real boundary.
+      let d = Infinity;
+      for (const part of this.outlineParts() ?? []) {
+        d = Math.min(
+          d,
+          part.kind === "line"
+            ? distToSegment(p, part.a, part.b)
+            : part.ccw
+              ? distToArc(p, part.center, part.radius, part.startAngle, part.endAngle)
+              : distToArc(p, part.center, part.radius, part.endAngle, part.startAngle),
+        );
+      }
+      return d;
+    }
     // Hit-testing calls this for every entity on every pointer move, so it walks
     // the boundary rather than materialising it — building an OutlinePart per
     // segment here meant 20,000 short-lived objects per mouse move on a large

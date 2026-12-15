@@ -1,11 +1,11 @@
 /**
  * Tripwire for the product's positioning claims.
  *
- * RapidCAM is closed source (see LICENSE) and is no longer described as free.
- * Both claims had been spread across marketing copy, the shipped UI and even
- * the pixels of the social card, so removing them once is not the same as
- * keeping them gone — "free, open-source, browser-based CAD/CAM" is exactly the
- * phrasing anyone would reach for when rewriting a tagline.
+ * RapidCAM is MIT-licensed (since 2026-12-15; it was proprietary before), so
+ * calling the code open source is true and no longer guarded. Calling the APP
+ * free is a price claim, and that stays off user-facing surfaces: it had been
+ * spread across marketing copy, the shipped UI and even the pixels of the
+ * social card, so removing it once is not the same as keeping it gone.
  *
  * `free` still has a legitimate technical sense here (a free DOF; a part cut
  * free of the blank), so this guards the CLAIM, not the word: the known solver
@@ -18,7 +18,6 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { llmsFullText } from "../vite.config";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel: string) => readFileSync(join(repoRoot, rel), "utf8");
@@ -44,17 +43,6 @@ const SURFACES: ReadonlyArray<{ path: string; marker: string }> = [
   { path: "scripts/build-og-card.ts", marker: "const COPY" },
 ];
 
-/** Phrases that assert the project is open source. No legitimate use here. */
-const SOURCE_CLAIMS: readonly RegExp[] = [
-  /open[-\s]?source/i,
-  /\bAGPL\b/i,
-  /GNU Affero/i,
-  /\bGPL-?[23]\b/i,
-  /MIT Licen[cs]e/i,
-  /free software/i,
-  /(source|view) on github/i,
-];
-
 /**
  * The technical senses of `free` that are NOT price claims. Each is a phrase,
  * not the bare word, so a new "RapidCAM is free" cannot hide behind one.
@@ -78,15 +66,6 @@ function priceClaims(text: string): string[] {
   return out;
 }
 
-function sourceClaims(text: string): string[] {
-  const out: string[] = [];
-  for (const p of SOURCE_CLAIMS) {
-    const m = text.match(p);
-    if (m) out.push(`${p} -> ...${text.slice(Math.max(0, m.index! - 50), m.index! + 50)}...`);
-  }
-  return out;
-}
-
 describe("positioning claims", () => {
   it("reads every surface it claims to check", () => {
     expect(SURFACES).toHaveLength(8);
@@ -97,10 +76,6 @@ describe("positioning claims", () => {
     }
   });
 
-  it.each(SURFACES.map((s) => s.path))("%s does not claim RapidCAM is open source", (path) => {
-    expect(sourceClaims(read(path))).toEqual([]);
-  });
-
   it.each(SURFACES.map((s) => s.path))("%s does not claim RapidCAM is free", (path) => {
     // A failure here is a decision, not a typo: if the new `free` is solver or
     // CAM vocabulary, add the PHRASE to ALLOWED_FREE. If it is about price, it
@@ -108,20 +83,17 @@ describe("positioning claims", () => {
     expect(priceClaims(read(path))).toEqual([]);
   });
 
-  it("the generated llms-full bundle carries no licence claim", () => {
-    const bundle = llmsFullText();
-    expect(bundle.length).toBeGreaterThan(100_000); // the real bundle, not a stub
-    expect(sourceClaims(bundle)).toEqual([]);
-  });
-
-  it("package.json and LICENSE declare proprietary terms", () => {
+  it("package.json, LICENSE and README all say MIT", () => {
     const pkg = JSON.parse(read("package.json")) as { license?: string; private?: boolean };
-    expect(pkg.license).toBe("UNLICENSED");
+    expect(pkg.license).toBe("MIT");
+    // Still private: MIT is about the code, not a promise to publish to npm.
     expect(pkg.private).toBe(true);
 
     const license = read("LICENSE");
-    expect(license).toMatch(/All rights reserved/i);
-    expect(license).not.toMatch(/GNU AFFERO|Affero General Public/i);
+    expect(license.startsWith("MIT License\n")).toBe(true);
+    expect(license).toMatch(/Permission is hereby granted, free of charge/);
+    expect(license).not.toMatch(/All rights reserved|proprietary/i);
+    expect(read("README.md")).toMatch(/released under the \[MIT License\]\(LICENSE\)/);
   });
 
   it("names the same copyright holder everywhere it is stated", () => {
@@ -131,8 +103,8 @@ describe("positioning claims", () => {
     // "RapidCAM", the installer said "RapidCAM" — and nothing noticed.
     const HOLDER = "Tutti Studios";
     for (const [path, pattern] of [
-      ["LICENSE", /Copyright \(c\) \d{4} ([^.]+)\./],
-      ["README.md", /Copyright \(c\) \d{4} ([^,]+), all rights reserved/],
+      ["LICENSE", /^Copyright \(c\) \d{4} (.+)$/m],
+      ["README.md", /Copyright \(c\) \d{4} ([^.]+)\./],
       ["src/ui/aboutDialog.ts", /© \d{4} ([^`]+)`/],
       ["electron-builder.config.mjs", /copyright: "Copyright © \d{4} ([^"]+)"/],
     ] as const) {
@@ -171,23 +143,13 @@ describe("the social card is the file index.html declares", () => {
 });
 
 /**
- * Positive controls. Every assertion above is a negative — it passes when it
- * finds nothing, including when it can find nothing. These drive the detectors
- * with the copy that actually shipped before the closed-source change and
- * require them to fire, so a regex that stops matching, or an ALLOWED_FREE
- * entry widened to silence a failure, fails here instead of going quiet.
+ * Positive controls. The price check is a negative: it passes when it finds
+ * nothing, including when it can find nothing. These drive the detector with
+ * copy that actually shipped and require it to fire, so a regex that stops
+ * matching, or an ALLOWED_FREE entry widened to silence a failure, fails here
+ * instead of going quiet.
  */
 describe("the detectors actually detect", () => {
-  it.each([
-    "**Open-source CAD/CAM for desktop CNC — right in your browser.**",
-    "- **Open source** — AGPL-3.0, with a commercial license available.",
-    'content="RapidCAM — open-source CAD/CAM in the browser"',
-    'this.externalItem("Source on GitHub", REPO_URL);',
-    "This project is licensed under the GNU Affero General Public License v3.0.",
-  ])("flags the source claim %#", (shipped) => {
-    expect(sourceClaims(shipped).length).toBeGreaterThan(0);
-  });
-
   it.each([
     "RapidCAM — Free Browser-Based CAD/CAM for Desktop CNC",
     "RapidCAM is a free, open-source CAD/CAM app that runs in your browser.",

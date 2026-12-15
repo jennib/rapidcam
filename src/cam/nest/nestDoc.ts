@@ -41,6 +41,7 @@ import type { Dimension } from "../../model/dimensions";
 import type { Entity, EntityId } from "../../model/entities";
 import { blockSubtreeEntityIds } from "../../model/blockTree";
 import { ORIGIN_ENTITY_ID } from "../../model/ids";
+import { finishAllowance } from "../finishAllowance";
 import { collectClosedLoops, type RegionLoop } from "../loops";
 import { isMachinable } from "../machinable";
 import { signedArea } from "../offset";
@@ -342,7 +343,7 @@ export function defaultSpacing(doc: CADDocument): number {
     const op = resolveOpTool(raw, doc.tools);
     if (doc.isLaser) gap = Math.max(gap, op.kerfWidth ?? 0);
     else if (op.side === "on") gap = Math.max(gap, op.diameter / 2);
-    else gap = Math.max(gap, op.diameter + Math.max(0, op.finishAllowance ?? 0));
+    else gap = Math.max(gap, op.diameter + finishAllowance(op));
   }
   if (gap > 0) return Math.ceil(gap * 100) / 100;
   return doc.isLaser ? 1 : 6.35;

@@ -57,6 +57,7 @@ import { DimensionTool } from "./dimensionTool";
 import { EllipseTool } from "./ellipseTool";
 import { ExtendTool } from "./extendTool";
 import { FilletTool } from "./filletTool";
+import { FingerJointTool } from "./fingerJointTool";
 import { LineTool } from "./lineTool";
 import { MeasureTool } from "./measureTool";
 import { MirrorTool } from "./mirrorTool";
@@ -322,6 +323,14 @@ export const TOOLS: Record<string, ToolReference> = {
     key: "s",
     label: "Scale",
     hint: "Select objects first, then drag to scale them",
+  },
+  // No key: every letter worth having is taken. Vectric's Finger Joint is a
+  // toolbar button too. Last in Modify: it edits two shapes' edges at once.
+  fingerJoint: {
+    create: () => new FingerJointTool(),
+    group: "modify",
+    label: "Finger Joint",
+    hint: "Click an edge for the fingers, then the edge it joins for the slots · Shift+click selects more · right-click for Swap, Bake…",
   },
 };
 

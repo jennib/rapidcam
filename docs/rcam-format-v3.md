@@ -115,6 +115,7 @@ vocabularies is unchanged.
   "variables": [ /* named numbers, may reference each other */ ],
   "bindings": [ /* headless formula → an entity scalar (e.g. circle radius) */ ],
   "patterns": [ /* linear / circular patterns */ ],
+  "fingerJoints": [ /* optional; finger joints between edges, see below */ ],
   "operations": [ /* CAM toolpaths */ ],
   "tools": [ /* reusable tool definitions referenced by operations */ ],
   "fonts": [ /* embedded non-bundled fonts used by text entities */ ],
@@ -865,6 +866,54 @@ it does not generate geometry on load.
   re-layering it — is overwritten the next time the pattern regenerates. Edit the
   source (or the pattern params/variables) instead; the copies follow.
 
+## Finger joints
+
+`fingerJoints[]` joins pairs of straight edges with interlocking fingers — the
+usual way to build a box or tray from flat panels. Side `a` gets the fingers,
+side `b` the matching slots. Omitted when there are none.
+
+```jsonc
+{
+  "id": "fj1",
+  "a": { "entityId": "wall-front", "edgeKey": "mid_t" },
+  "b": { "entityId": "base", "edgeKey": "mid_b" },
+  "fingerW": 6.35, "gapW": 6.35, "borderW": 6.35,  // mm
+  "allowance": 0.127,                               // total finger/slot clearance, mm
+  "depthA": 6, "depthB": 6, "depthFromSheet": true, // follow stockThickness
+  "fillet": "dogbone", "filletR": 1.5875            // "none" | "dogbone" | "tbone-base" | "tbone-finger"
+}
+```
+
+- **The shapes are not edited.** A rectangle stays a rectangle with its own
+  corners, constraints and dimensions; the joint is applied to its outline when
+  it is drawn, exported and cut. Change the panel and the joint follows.
+- **Which edges.** A rectangle (`mid_b`, `mid_r`, `mid_t`, `mid_l`) or a closed
+  polyline (`mid_<startVertexId>`, plus `toVertexId` naming the vertex the edge
+  runs to). Both edges must be straight, on two different shapes, the same
+  length (within 0.001 mm), and have square corners at both ends.
+- **Layout.** As many whole fingers as fit between the two borders, a gap at
+  each end, the leftover split equally — so the pattern is the same read from
+  either end, and it does not matter which way the two edges run.
+- **Allowance** is the total clearance: half comes off each finger, half is
+  added to each slot. It is already in the outline, so the profile toolpath needs
+  no allowance of its own.
+- **Depth.** `depthA` is how far side `a`'s fingers reach, `depthB` how far `b`'s
+  slots reach — normally the mating panel's thickness. With `depthFromSheet`,
+  both are a cache of `stockThickness` and are rewritten when it changes.
+- **Where two joints meet at a corner** of one panel (a box's walls), make
+  `borderW + gapW` at least the material thickness, or the fingers of the two
+  joints run into each other; pre-flight warns (`finger-joint-corner-crowded`).
+- **Corner relief** is drawn into the outline (`fillet`, `filletR`), so a round
+  cutter reaches each inside corner. Use a radius at least the cutter's.
+- **`keep`** (per side): `"outside"` (default) — the drawn line is the outside
+  of the joint and everything is cut in from it; `"inside"` — the line is the
+  base of the joint and the fingers stand proud of it. **`reversed`** mirrors
+  that side's comb to the other side of the line.
+- **A joint that cannot be built is not drawn** — both edges stay plain and the
+  app reports why (edges of different length, an edge that no longer exists, an
+  edge too short for one finger, a fillet too big for its finger). It is never
+  moved onto another edge.
+
 ## Features (generator output)
 
 `features[]` records geometry a built-in generator produced — a finger box, a
@@ -955,7 +1004,7 @@ mirrored about the flip axis. It is ignored when `flip` is absent.
 
 | `type` | Notes |
 |--------|-------|
-| `profile` | contours a closed shape; uses `side` (`"outside"`/`"inside"`/`"on"`). `"on"` puts the tool centre on the line itself — a cut one tool diameter wide, centred on what was drawn (Vectric's "On", Carbide Create's "No offset") — and follows **open** lines (lines, arcs, curves, open polylines; pieces that meet end to end are joined), cutting each pass back and forth along it. On an open line `"outside"` and `"inside"` run the tool one radius to the LEFT and RIGHT of the line respectively, looking along the direction it was drawn (Vectric's "Outside / Left", "Inside / Right"), so one edge of the cut is the line; passes go back and forth unless `cutDirection` is set, when every pass runs the same way. Tabs bridge closed shapes only; leads, `finishPass` and corner reliefs do not apply to open lines, and `cutDirection` does not apply to `"on"`. Optional `tabs`, `leadIn`, `leadOut`. Optional `finishPass` leaves `finishAllowance` mm of stock during roughing and removes it in a final full-depth wall lap |
+| `profile` | contours a closed shape; uses `side` (`"outside"`/`"inside"`/`"on"`). `"on"` puts the tool centre on the line itself — a cut one tool diameter wide, centred on what was drawn (Vectric's "On", Carbide Create's "No offset") — and follows **open** lines (lines, arcs, curves, open polylines; pieces that meet end to end are joined), cutting each pass back and forth along it. On an open line `"outside"` and `"inside"` run the tool one radius to the LEFT and RIGHT of the line respectively, looking along the direction it was drawn (Vectric's "Outside / Left", "Inside / Right"), so one edge of the cut is the line; passes go back and forth unless `cutDirection` is set, when every pass runs the same way. Tabs bridge closed shapes only; leads, `finishPass` and corner reliefs do not apply to open lines, and `cutDirection` does not apply to `"on"`. Optional `tabs`, `leadIn`, `leadOut`. Optional `finishPass` leaves `finishAllowance` mm of stock during roughing and removes it in a final full-depth wall lap. Optional `skipStockEdges` (outside profiles, mill only): the stretches of each lap where the cutter would be entirely in air beside the stock (a side flush with the stock's edge) are not cut; each remaining run starts and ends just clear of the stock and plunges there, with no lead or ramp. A part that overhangs the stock is still cut there |
 | `drill` | plunges at each entity (e.g. circle centres); `stepdown` ignored. Optional `peckDepth` (mm) drills in increments, fully retracting between pecks (G83-style) to clear chips |
 | `engrave` | follows geometry at depth |
 | `face` | skims a surface flat with no geometry to point at: `faceTarget` (`"stock"` the blank, or `"bed"` the spoilboard), `faceOverhang`, `faceDirection`. The tool centre runs to the target's edge, so the cutter overhangs it by a full radius — the difference from pocketing a rectangle. A `"bed"` pass is zeroed on the spoilboard with the machine empty and must be posted on its own |
@@ -1485,6 +1534,9 @@ had gone stale by eleven files before that check existed.
 - `surfaced-sign-blank.rcam` — `face` (which names no geometry, taking its extent from
   the blank) followed by a profile carrying `startDepth`, because skimming does not
   move the Z datum.
+- `finger-joint-drawer.rcam` — `fingerJoints`: eight live joints between five rectangles
+  (walls to the bottom, and round the ring), with `depthFromSheet` so the fingers follow
+  the stock. The geometry is in the joints, not the outlines: resize a panel and they re-cut.
 - `box-joint-tab-slot.rcam` — `cornerStyle: "tbone"`, without which a round cutter
   leaves a fillet in every square inside corner and the joint will not seat.
 - `vcarve-sign.rcam` — `vcarve` + `chamfer` operations sharing one v-bit via the `tools` library.

@@ -44,7 +44,7 @@ const collisions = (doc: CADDocument) =>
 test("an outside profile whose cutter reaches the neighbour is an error", () => {
   // ⌀6 tool: the cut reaches 2·r = 6mm beyond the outline. A 4mm gap is inside that.
   const { doc, a, b } = twoSquares(4);
-  doc.operations.push(profileOp([a.id], 6));
+  doc.operations.push(profileOp([a.id], 6, { finishPass: true }));
 
   const found = collisions(doc);
   expect(found).toHaveLength(1);
@@ -56,6 +56,7 @@ test("an outside profile whose cutter reaches the neighbour is an error", () => 
   // cutter sweeps its radius around that, so the far edge sits at
   // 2·toolR + allowance. Pinning the .2 keeps the allowance inside the reach —
   // dropping it would under-report every roughed profile by exactly that much.
+  // With the finishing pass ON: off, the allowance is stored but never cut.
   expect(found[0].message).toContain("6.2mm of clearance");
   expect(found[0].message).toContain("has 4mm");
 });
@@ -70,8 +71,48 @@ test("the finish allowance is part of the reach, not a rounding detail", () => {
   expect(collisions(clean.doc)).toHaveLength(0);
 
   const roughed = twoSquares(6.5);
-  roughed.doc.operations.push(profileOp([roughed.a.id], 6, { finishAllowance: 1 }));
+  roughed.doc.operations.push(
+    profileOp([roughed.a.id], 6, { finishPass: true, finishAllowance: 1 }),
+  );
   expect(collisions(roughed.doc)).toHaveLength(1);
+
+  // The same allowance STORED with the finishing pass off is not cut — the post
+  // reads finishAllowance(op), which is 0 then — so it is not reach either. A new
+  // toolpath stores 0.2 with the pass off, and reading it raw here once made
+  // every nest one cutter apart a false collision error.
+  const stored = twoSquares(6.5);
+  stored.doc.operations.push(
+    profileOp([stored.a.id], 6, { finishPass: false, finishAllowance: 1 }),
+  );
+  expect(collisions(stored.doc)).toHaveLength(0);
+});
+
+test("parts exactly one cutter apart along a long edge only touch: no collision", () => {
+  // The kerf-tight nest, as a carcass sheet is cut: the default op stores a
+  // 0.2mm allowance with the finishing pass off, which is not cut, so the
+  // neighbour one cutter away is touched, not gouged. Reading that allowance
+  // raw made this a false error ("needs 3.38mm, has 3.18mm").
+  const doc = new CADDocument({ width: 400, height: 600 });
+  doc.stockThickness = 18;
+  const a = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 120, y: 420 }));
+  doc.add(new RectEntity({ x: 120 + 3.175, y: 20 }, { x: 220 + 3.175, y: 420 }));
+  doc.operations.push(profileOp([a.id], 3.175));
+  expect(collisions(doc)).toHaveLength(0);
+  // A hundredth closer, as a real nester's rounding left one pair of a carcass
+  // sheet: still only touching.
+  const real = new CADDocument({ width: 400, height: 600 });
+  real.stockThickness = 18;
+  const r1 = real.add(new RectEntity({ x: 20, y: 20 }, { x: 120, y: 420 }));
+  real.add(new RectEntity({ x: 120 + 3.165, y: 20 }, { x: 220 + 3.165, y: 420 }));
+  real.operations.push(profileOp([r1.id], 3.175));
+  expect(collisions(real)).toHaveLength(0);
+  // Control: 0.1mm closer is a real gouge, and still an error.
+  const close = new CADDocument({ width: 400, height: 600 });
+  close.stockThickness = 18;
+  const c = close.add(new RectEntity({ x: 20, y: 20 }, { x: 120, y: 420 }));
+  close.add(new RectEntity({ x: 120 + 3.075, y: 20 }, { x: 220 + 3.075, y: 420 }));
+  close.operations.push(profileOp([c.id], 3.175));
+  expect(collisions(close)).toHaveLength(1);
 });
 
 test("NEGATIVE CONTROL: the same parts spaced clear of the cutter pass", () => {
