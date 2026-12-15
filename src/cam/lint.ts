@@ -135,6 +135,13 @@ export interface LintContext {
    */
   clampCeiling?: number | null;
   /**
+   * How far (mm) each toolpath's tool CENTRE may run past the stock edge before the
+   * fit check calls it off the stock, keyed by toolpath name (the `Move.op` the
+   * program's block headers give). Absent, or no entry for a move, means none.
+   * See {@link edgeAllowances}.
+   */
+  edgeAllowance?: ReadonlyMap<string, number>;
+  /**
    * The program's tool-change setting is the app's default, not something the owner
    * chose (they have never saved Machine Settings). Read only by
    * {@link checkAssumedToolChanger}; absent means "don't say anything".
@@ -217,8 +224,43 @@ function checkRapidThroughStock(moves: Move[], ctx: LintContext): LintFinding | 
 }
 
 /**
+ * How far each toolpath's tool centre may legitimately run past the stock edge.
+ *
+ * The fit check reads the posted program, which carries the tool CENTRE. The
+ * everyday "board already cut to width, origin on its corner, part at X0" job
+ * profiles outside a part flush with the stock edge: the centre runs a radius
+ * past the edge with the cutting edge exactly on it, and a lead-in starts further
+ * out, in air. Judged with no allowance, that correct program was an ERROR, "N
+ * moves travel outside the stock". Fusion and Vectric do not object to it.
+ *
+ * So the allowance is the cutter radius plus the reach of that toolpath's leads.
+ * A lead is posted `length` back along the path and `length` out to the side
+ * (cam/offset.ts `leadInGeo`), so along one axis it reaches at most √2·length.
+ * A part that genuinely hangs off the board still trips the check: its cut runs
+ * the overhang PLUS the radius past the edge.
+ *
+ * Mill only. A laser's beam has no radius to speak of and its bounds are
+ * checked on every move; tufting has its own program linter.
+ */
+export function edgeAllowances(doc: CADDocument): Map<string, number> {
+  const out = new Map<string, number>();
+  if (headOf(doc.machineKind) !== "mill") return out;
+  for (const raw of doc.operations) {
+    const op = resolveOpTool(raw, doc.tools);
+    const lead = (l: { type: string; length: number } | undefined): number =>
+      l && l.type !== "none" && op.side !== "on" ? Math.SQRT2 * Math.max(0, l.length || 0) : 0;
+    const allowance =
+      Math.max(0, op.diameter || 0) / 2 + Math.max(lead(op.leadIn), lead(op.leadOut));
+    // Two toolpaths can share a name; the program only says which name a move is
+    // under, so take the larger allowance rather than guess.
+    out.set(op.name, Math.max(out.get(op.name) ?? 0, allowance));
+  }
+  return out;
+}
+
+/**
  * ERROR: a move whose XY leaves the stock envelope *while the tool engages the
- * material*. On a mill that means at/below the surface — a safe-Z rapid to a
+ * material*. "Leaves" allows each toolpath its {@link edgeAllowances}. On a mill that means at/below the surface — a safe-Z rapid to a
  * park or end position deliberately off the work is fine and shouldn't nag. A
  * laser has no Z, so every move is in-plane and counts.
  */
@@ -233,7 +275,8 @@ function checkOutOfBounds(moves: Move[], ctx: LintContext): LintFinding | null {
     // noise of repeated moves at one out-of-bounds spot.
     if (m.machineFrame) continue; // machine coordinates, not comparable to the stock
     if (!engaged(m)) continue;
-    const out = m.x < xMin - EPS || m.x > xMax + EPS || m.y < yMin - EPS || m.y > yMax + EPS;
+    const tol = EPS + ((m.op !== undefined && ctx.edgeAllowance?.get(m.op)) || 0);
+    const out = m.x < xMin - tol || m.x > xMax + tol || m.y < yMin - tol || m.y > yMax + tol;
     if (out) {
       count++;
       if (!first) first = m;
@@ -2379,6 +2422,7 @@ export function buildLintContext(
     // about travel the machine never makes.
     bed: doc.isRotary ? null : (opts.bed ?? null),
     clampCeiling: opts.clampCeiling ?? null,
+    edgeAllowance: edgeAllowances(doc),
     toolChangerAssumed: opts.toolChangerAssumed ?? false,
     machineKind: headOf(doc.machineKind),
     ...(doc.isTufting ? { tufting: sanitizeTuftMachine(opts.tufting) } : {}),
