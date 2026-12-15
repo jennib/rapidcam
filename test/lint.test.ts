@@ -915,3 +915,109 @@ test("relief: a carve that fits the stock is not flagged", () => {
   const found = lintGCode(generateGCode([op], doc), buildLintContext(doc)).map((f) => f.code);
   expect(found).not.toContain("relief-through-stock");
 }, 60_000);
+
+// --- a part flush with the stock edge ----------------------------------------
+// The everyday job: the board is already the part's width, the origin is the
+// stock corner and the part sits at X0. An OUTSIDE profile then runs the tool
+// CENTRE a radius past the stock edge (its cutting edge exactly on the edge),
+// and a lead-in starts further out still, in air. Pre-flight compared the centre
+// against the stock and called that "N moves travel outside the stock", an
+// ERROR, on a correct program. A part that genuinely hangs off the board must
+// still be caught: its cut runs a whole cutter width or more past the edge.
+function flushDoc(rectX0: number, op: Partial<CAMOperation> = {}) {
+  const doc = new CADDocument({ width: 100, height: 80 });
+  doc.stockThickness = 10;
+  doc.origin = { x: "left", y: "front", z: "top" };
+  const rect = doc.add(new RectEntity({ x: rectX0, y: 20 }, { x: rectX0 + 60, y: 80 }));
+  const base = {
+    id: "op1",
+    name: "parts out",
+    type: "profile",
+    entityIds: [rect.id],
+    side: "outside",
+    toolNumber: 1,
+    toolType: "end-mill",
+    diameter: 3.175,
+    feedrate: 1000,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+    depth: -3,
+    stepdown: 1.5,
+    stepover: 0.4,
+    ...op,
+  } as CAMOperation;
+  doc.operations = [base];
+  const g = generateGCode([base], doc);
+  return { doc, g, found: codes(g, buildLintContext(doc)) };
+}
+
+test("out of bounds: an outside profile on a part flush with the stock edge is not flagged", () => {
+  const { g, found } = flushDoc(0);
+  // Control: the tool centre really does go past X0 — the case under test.
+  expect(g).toMatch(/^G1 X-1\.5/m);
+  expect(found).not.toContain("out-of-bounds");
+});
+
+test("out of bounds: the same flush profile with a lead-in is not flagged", () => {
+  const { g, found } = flushDoc(0, {
+    leadIn: { type: "linear", length: 2 },
+    leadOut: { type: "arc", length: 2 },
+  });
+  // The part is flush with the BACK edge too; the lead starts beyond the radius there.
+  expect(g).toMatch(/^G[0-3] .*Y8[3-9]/m);
+  expect(found).not.toContain("out-of-bounds");
+});
+
+test("out of bounds: the allowance follows the LIBRARY tool, not a stale inline diameter", () => {
+  // Inline diameter 1mm, but the op is bound to a 12mm tool: the generator cuts
+  // with 12mm (centre 6mm out), so the allowance must be 6mm, not 0.5mm.
+  const doc = new CADDocument({ width: 100, height: 80 });
+  doc.stockThickness = 10;
+  doc.origin = { x: "left", y: "front", z: "top" };
+  doc.tools = [
+    {
+      id: "t12",
+      toolType: "end-mill",
+      diameter: 12,
+      feedrate: 1000,
+      plungeRate: 300,
+      spindleSpeed: 18000,
+      safeZ: 5,
+    } as (typeof doc.tools)[number],
+  ];
+  const rect = doc.add(new RectEntity({ x: 0, y: 20 }, { x: 60, y: 60 }));
+  const op = {
+    id: "op1",
+    name: "parts out",
+    type: "profile",
+    entityIds: [rect.id],
+    side: "outside",
+    toolNumber: 1,
+    toolType: "end-mill",
+    diameter: 1,
+    toolId: "t12",
+    feedrate: 1000,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+    depth: -3,
+    stepdown: 1.5,
+    stepover: 0.4,
+  } as CAMOperation;
+  doc.operations = [op];
+  const g = generateGCode([op], doc);
+  expect(g).toMatch(/^G1 X-6/m); // control: the 12mm tool is what was posted
+  expect(codes(g, buildLintContext(doc))).not.toContain("out-of-bounds");
+});
+
+test("out of bounds: a part that hangs off the stock is still an error", () => {
+  const { found } = flushDoc(-10); // 10mm of the part is past X0
+  expect(found).toContain("out-of-bounds");
+});
+
+test("out of bounds: a part just over a radius past the edge is still caught", () => {
+  // 2mm overhang with a 3.175mm tool: the centre runs 3.6mm out, past the 1.6mm allowance.
+  const { found } = flushDoc(-2);
+  expect(found).toContain("out-of-bounds");
+});
