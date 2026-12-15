@@ -106,9 +106,10 @@ bypass. Don't push with `--no-verify`. `test/prePushHook.test.ts` holds what the
 checks and when it stays out of the way.
 
 **Accounts, sign-ins, IDs and what expires** (GitHub, Vercel, Supabase,
-PostHog, Microsoft Partner Center/Entra): [ops/ACCOUNTS.md](ops/ACCOUNTS.md).
-IDs only, never secret values, and never under `docs/` (served publicly);
-`test/opsAccounts.test.ts` holds both lines.
+PostHog, Microsoft Partner Center/Entra): `ops/ACCOUNTS.md`, a **local file, not
+in git** — this repo is public. It is gitignored; the copy lives on the
+maintainer's machine. IDs only, never secret values, and never under `docs/` or
+`public/`; `test/opsAccounts.test.ts` holds all three lines.
 
 ## Verification commands
 

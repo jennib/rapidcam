@@ -1,14 +1,12 @@
-
-
-
-
 # RapidCAM
 
-**Parametric CAD/CAM for desktop CNC.**
+**Parametric CAD/CAM for desktop CNC, lasers and tufting machines.**
 
-Sketch a part, lock it down with real parametric constraints, generate toolpaths, and export GRBL or LinuxCNC G-code. No install, no account, no upload — your designs and G-code never leave your browser.
+Sketch a part, lock it down with real parametric constraints, generate toolpaths, and export G-code for GRBL, LinuxCNC, Smoothieware and the common laser controllers. No install and no account: your designs and G-code stay in your browser unless you choose to save one to [rcamhub](https://rcamhub.com).
 
 ### 👉 [Try it now at rapidcam.app](https://rapidcam.app) — nothing to install
+
+Prefer a desktop app? Installers for Windows, macOS and Linux are at [rcamhub.com/download](https://rcamhub.com/download), and RapidCAM is in the Microsoft Store.
 
 https://github.com/user-attachments/assets/c4c5327a-c474-4d0b-95a6-56a732f8f3a5
 
@@ -21,6 +19,10 @@ https://github.com/user-attachments/assets/c4c5327a-c474-4d0b-95a6-56a732f8f3a5
 - **Runs anywhere** — it's a web app. Open it on any machine, no setup.
 - **Truly parametric** — a Levenberg-Marquardt constraint solver with driving dimensions and variables. Type a variable formula straight into a property field (a circle's radius, a line's length, an image's size/angle…), reference variables from other variables, and constrain engrave images to the geometry around them — so edits stay consistent (not just a drawing program).
 - **From sketch to G-code in one place** — profile, pocket, engrave, drill, and V-carve toolpaths with a 3D cut preview; **laser** cut/engrave output (including **photo/greyscale raster engraving**) with a flat path preview; **CNC relief carving** that turns a greyscale image into 2.5-D depth; **3-D relief milling** from an imported **STL** model or a greyscale image, roughed and then finished to a surface cusp you set; **V-carve inlay** that posts a pocket and its matching plug as two boards; and a **rotary 4th-axis** machine type that wraps any milling job around a cylinder.
+- **Beyond the mill** — a **tufting** machine type for CNC rug tufting (with Image to Tufting), a **drag knife** toolpath for vinyl, card and leather, **nesting** of parts onto smaller sheets, and **Export as tiles** for jobs bigger than your machine's bed.
+- **Talks to your machine** — send a program to gSender or ncSender, or connect over USB (Web Serial) to jog, probe and stream.
+- **Parametric generators** — boxes, finger-joint and box-joint panels, gears, kumiko, living hinges, trays, shelves, clamps and spoilboard grids, each driven by a few numbers you can change later.
+- **In your language** — English, Deutsch, Español, Français, 日本語 and 简体中文.
 - **Private by default** — all processing is local; your files stay on your machine. Analytics is opt-in only.
 
 ---
@@ -205,6 +207,10 @@ src/
 ├── main.ts             # Entry point
 ├── style.css           # Dark-theme CSS
 │
+├── shell/              # Commands, clipboard, solve scheduling
+├── i18n/               # Interface strings: en, de, es, fr, ja, zh
+├── generators/         # Parametric generators (boxes, joints, gears, …)
+│
 ├── core/               # Pure math utilities
 │   ├── vec2.ts         # 2-D vector operations
 │   ├── units.ts        # mm ↔ display-unit conversion
@@ -301,14 +307,14 @@ src/
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) 20.19+ (or 22.12+) — required by Vite 8
+- [Node.js](https://nodejs.org/) 22 or newer
 - npm (bundled with Node)
 
 ### Install and run
 
 ```bash
-git clone https://github.com/jennib/rcam.git
-cd RapidCAM
+git clone https://github.com/jennib/rapidcam.git
+cd rapidcam
 npm install
 npm run dev        # starts Vite dev server at http://localhost:5173
 ```
@@ -320,7 +326,9 @@ npm run typecheck  # TypeScript type check (no emit)
 npm test           # run all tests via vitest
 npm run build      # type check + Vite production build → dist/
 npm run preview    # serve the dist/ build locally
-npm run validate   # type check + tests + production build
+npm run validate   # lint + type check + tests + production build
+npm run test:e2e   # Playwright browser tests (not part of validate)
+npm run desktop    # build, then run it in the Electron desktop shell
 ```
 
 ---
@@ -378,7 +386,7 @@ authoring tips in **[docs/ai-integration.md](docs/ai-integration.md)**:
   (your machine, stock, tool library, and the full format guide) into any AI
   chat, then checks the pasted result end-to-end — schema, loader, references,
   constraint solve, work-area bounds, and a G-code dry-run that catches
-  operations that would cut nothing and runs the Apollo pre-flight lint
+  operations that would cut nothing and runs the pre-flight lint
   (out-of-bounds toolpaths, over-deep cuts, fast plunges, missing tool-change
   pauses) on the real machine program(s), reported as warnings. Failures
   become a one-click **error report** you paste back so the AI fixes its own

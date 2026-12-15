@@ -17,6 +17,10 @@ node_modules/
 .env.*
 !.env.example
 
+# Account names and IDs: kept on the maintainer's machine, never in this public
+# repo. test/opsAccounts.test.ts pins this line.
+/ops/ACCOUNTS.md
+
 # OS artifacts
 .DS_Store
 Thumbs.db
