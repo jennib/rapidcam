@@ -1254,6 +1254,13 @@ export const en = {
     "faceRows": "Rows",
     "faceDirX": "Along X",
     "faceDirY": "Along Y",
+    "faceTargetRegion": "A drawn area — flatten a high spot",
+    "faceRegionTop": "Stands above zero ({unit})",
+    "faceRegionTopTip": "How far the area to flatten stands above your Z zero. Zero on the work around it, and the passes step down from this height to the finish level.",
+    "faceRegionFinish": "Finish level ({unit})",
+    "faceRegionFinishTip": "Where the area ends up, measured from Z zero: 0 is level with the work around it.",
+    "faceStayInside": "Stay inside the line",
+    "faceRegionEmpty": "Nothing to cut yet: enter how far the area stands above zero.",
     "faceOverhang": "Extra overhang ({unit})",
     "restRoughing": "Rest: prev tool ⌀ ({unit})",
     "finishingPass": "Finishing pass",
@@ -1543,7 +1550,7 @@ export const en = {
     },
     "face": {
       "label": "Facing (skim a surface flat)",
-      "blurb": "Skims the top of the blank flat, or surfaces the spoilboard. Takes its own extent, so it needs no geometry selected."
+      "blurb": "Skims a surface flat: the top of the blank, the spoilboard, or just the area inside a shape you draw, to bring a high spot down level with the rest. The blank and the spoilboard need no geometry selected."
     },
     "score": {
       "label": "Score / Fold (low power)",
@@ -1593,8 +1600,9 @@ export const en = {
     "reliefInvert": "Normally the darkest part of the picture is cut deepest. Tick this to cut the lightest part deepest instead — for a light subject on a dark background, say.",
     "roughingPass": "A first pass with a bigger tool that clears most of the material quickly and leaves a little for the finishing tool. Untick it to carve with the finishing tool alone.",
     "stepoverFraction": "How far the tool moves sideways between passes, as a fraction of its width: 0.4 steps over 40% of the cutter diameter each time.",
-    "skim": "What to flatten: the top of your blank, or the machine's spoilboard (the sacrificial board under the work). They are different jobs with different zero points, so each is its own program.",
+    "skim": "What to flatten: the top of your blank, the machine's spoilboard (the sacrificial board under the work), or just the area inside a shape you draw, to bring a high spot down level with the rest. The blank and the spoilboard are different jobs with different zero points, so each is its own program.",
     "faceRows": "Which way the back-and-forth passes run across the surface, along X or along Y. Running along the longer side makes fewer turns.",
+    "faceStayInside": "Keeps the cutter's edge inside the line you drew, as a pocket does. Unticked, the centre of the cutter runs to the line, so no lip is left where the high spot meets the rest — tick it when something taller stands right beside the area.",
     "laserFeed": "How fast the beam travels while it burns. Slower puts more heat into the material, so it burns or cuts deeper.",
     "laserPower": "How strong the beam is, as a percentage of the laser's maximum. More power burns deeper or darker; find the setting on a scrap of your material.",
     "laserPasses": "How many times the beam repeats the same path. Several lighter passes can cut thick material more cleanly than one slow one.",
@@ -3294,6 +3302,7 @@ export const en = {
     "start-depth-unsupported-laser": "\"{name}\" has a start depth of {depth}, but a laser has no Z axis — it is ignored and the cut begins at the surface. Clear the field, or change the toolpath type.",
     "start-depth-unsupported-relief": "\"{name}\" has a start depth of {depth}, but a 3-D relief reads its depth as a height range, not a floor — it is ignored and the cut begins at the surface. Clear the field, or change the toolpath type.",
     "start-depth-unsupported-optype": "\"{name}\" has a start depth of {depth}, but a {opType} toolpath does not use one — it is ignored and the cut begins at the surface. Clear the field, or change the toolpath type.",
+    "start-depth-unsupported-face-region": "\"{name}\" has a start depth of {depth}, but flattening a drawn area starts from how far the area stands above zero, not from a start depth — it is ignored. Clear the field, and set \"Stands above zero\" instead.",
     "start-depth-past-depth": "\"{name}\" starts at {start} and ends at {depth}, so there is nothing between them to cut. The start depth must be shallower than the depth; both are measured down from the top of the stock.",
     "start-depth-solid-below": "\"{name}\" starts {start} down, but the stock under it is still solid below {floor} — the tool plunges that far into uncut material at its plunge rate. Add the operation that clears it first, or start the cut at the surface.",
     "start-depth-solid-surface": "\"{name}\" starts {start} down, but the stock under it is still solid from the surface — the tool plunges that far into uncut material at its plunge rate. Add the operation that clears it first, or start the cut at the surface.",

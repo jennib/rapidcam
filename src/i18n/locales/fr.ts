@@ -1260,6 +1260,13 @@ export const fr: TranslationDictionary = {
     "faceRows": "Sens de passe",
     "faceDirX": "Selon X",
     "faceDirY": "Selon Y",
+    "faceTargetRegion": "Une zone dessinée — araser une surépaisseur",
+    "faceRegionTop": "Hauteur au-dessus du zéro ({unit})",
+    "faceRegionTopTip": "De combien la zone à aplanir dépasse votre zéro Z. Faites le zéro sur la pièce autour, et les passes descendent de cette hauteur jusqu'au niveau final.",
+    "faceRegionFinish": "Niveau final ({unit})",
+    "faceRegionFinishTip": "Où la zone s'arrête, mesuré depuis le zéro Z : 0 l'affleure à la pièce autour.",
+    "faceStayInside": "Rester à l'intérieur du trait",
+    "faceRegionEmpty": "Rien à usiner pour l'instant : indiquez de combien la zone dépasse le zéro.",
     "faceOverhang": "Dépassement supplémentaire ({unit})",
     "restRoughing": "Reprise : ⌀ outil précédent ({unit})",
     "finishingPass": "Passe de finition",
@@ -1549,7 +1556,7 @@ export const fr: TranslationDictionary = {
     },
     "face": {
       "label": "Surfaçage (aplanir une surface)",
-      "blurb": "Aplane la face supérieure du brut ou resurface la table sacrificielle. Calcule automatiquement son étendue sans sélection géométrique."
+      "blurb": "Aplanit une surface : le dessus du brut, la table sacrificielle, ou seulement la zone à l'intérieur d'une forme que vous dessinez, pour ramener une surépaisseur au niveau du reste. Le brut et la table sacrificielle ne demandent aucune géométrie sélectionnée."
     },
     "score": {
       "label": "Rainurage / Pliage (faible puissance)",
@@ -1599,8 +1606,9 @@ export const fr: TranslationDictionary = {
     "reliefInvert": "Normalement, la partie la plus sombre de l'image est taillée le plus profond. Cochez pour tailler au contraire la partie la plus claire le plus profond — par exemple pour un sujet clair sur fond sombre.",
     "roughingPass": "Une première passe avec un outil plus gros qui enlève vite l'essentiel de la matière et en laisse un peu à l'outil de finition. Décochez pour sculpter avec l'outil de finition seul.",
     "stepoverFraction": "De combien l'outil se déplace latéralement entre deux passes, en fraction de sa largeur : 0,4 avance de 40 % du diamètre de la fraise à chaque fois.",
-    "skim": "Ce qu'il faut aplanir : le dessus de votre brut, ou la table sacrificielle de la machine (la planche sous la pièce). Ce sont deux travaux différents, avec des zéros différents ; chacun a donc son propre programme.",
+    "skim": "Ce qu'il faut aplanir : le dessus de votre brut, la table sacrificielle de la machine (la planche sous la pièce), ou seulement la zone à l'intérieur d'une forme que vous dessinez, pour ramener une surépaisseur au niveau du reste. Le brut et la table sacrificielle sont deux travaux différents, avec des zéros différents ; chacun a donc son propre programme.",
     "faceRows": "Dans quel sens vont les passes en aller-retour sur la surface : selon X ou selon Y. Les faire selon le côté le plus long donne moins de demi-tours.",
+    "faceStayInside": "Garde le bord de la fraise à l'intérieur du trait dessiné, comme pour une poche. Décoché, le centre de la fraise va jusqu'au trait, si bien qu'aucune marche ne reste là où la surépaisseur rejoint le reste ; cochez-le quand quelque chose de plus haut se trouve juste à côté.",
     "laserFeed": "La vitesse de déplacement du faisceau pendant qu'il brûle. Plus lent, il apporte plus de chaleur au matériau et brûle ou coupe plus profond.",
     "laserPower": "L'intensité du faisceau, en pourcentage du maximum du laser. Plus de puissance brûle plus profond ou plus foncé ; cherchez le bon réglage sur une chute de votre matériau.",
     "laserPasses": "Combien de fois le faisceau répète le même trajet. Plusieurs passes légères peuvent couper un matériau épais plus proprement qu'une seule passe lente.",
@@ -3300,6 +3308,7 @@ export const fr: TranslationDictionary = {
     "start-depth-unsupported-laser": "« {name} » a une profondeur de départ de {depth}, mais un laser n'a pas d'axe Z — elle est ignorée et la coupe commence en surface. Videz le champ, ou changez le type de trajectoire.",
     "start-depth-unsupported-relief": "« {name} » a une profondeur de départ de {depth}, mais un relief 3D lit sa profondeur comme une plage de hauteur, pas comme un plancher — elle est ignorée et la coupe commence en surface. Videz le champ, ou changez le type de trajectoire.",
     "start-depth-unsupported-optype": "« {name} » a une profondeur de départ de {depth}, mais une trajectoire de type {opType} ne l'utilise pas — elle est ignorée et la coupe commence en surface. Videz le champ, ou changez le type de trajectoire.",
+    "start-depth-unsupported-face-region": "« {name} » a une profondeur de départ de {depth}, mais l'arasage d'une zone dessinée part de la hauteur de la zone au-dessus du zéro, pas d'une profondeur de départ — elle est ignorée. Videz le champ et renseignez plutôt « Hauteur au-dessus du zéro ».",
     "start-depth-past-depth": "« {name} » commence à {start} et se termine à {depth}, donc il n'y a rien à couper entre les deux. La profondeur de départ doit être moins profonde que la profondeur finale ; les deux sont mesurées depuis le dessus du brut.",
     "start-depth-solid-below": "« {name} » commence à {start} de profondeur, mais le brut en dessous est encore plein en dessous de {floor} — l'outil plonge cette distance dans une matière non dégagée à sa vitesse de plongée. Ajoutez l'opération qui la dégage d'abord, ou commencez la coupe en surface.",
     "start-depth-solid-surface": "« {name} » commence à {start} de profondeur, mais le brut en dessous est encore plein depuis la surface — l'outil plonge cette distance dans une matière non dégagée à sa vitesse de plongée. Ajoutez l'opération qui la dégage d'abord, ou commencez la coupe en surface.",

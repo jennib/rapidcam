@@ -1464,25 +1464,33 @@ function checkStartDepth(doc: CADDocument, floors: Map<string, OpFloor>): LintFi
     // A relief engrave is posted by `reliefImage`, which never walks the pass
     // ladder — so the value is inert there however much the op TYPE honours it.
     const relief = op.type === "engrave" && reliefImageIds(op, doc).length > 0;
-    if (laser || relief || !OP_HONOURS_START_DEPTH[op.type]) {
+    // Facing a drawn area starts from its own `faceTop`, above zero: the
+    // emitter never reads a start depth there (see `faceRegions`).
+    const faceRegion = op.type === "face" && op.faceTarget === "region";
+    if (laser || relief || faceRegion || !OP_HONOURS_START_DEPTH[op.type]) {
       out.push({
         code: "start-depth-unsupported",
-        // Three distinct reasons, not one count — same shape as fixture-collision.
+        // Distinct reasons, not one count — same shape as fixture-collision.
         i18nKey: laser
           ? "start-depth-unsupported-laser"
           : relief
             ? "start-depth-unsupported-relief"
-            : "start-depth-unsupported-optype",
+            : faceRegion
+              ? "start-depth-unsupported-face-region"
+              : "start-depth-unsupported-optype",
         severity: "error",
-        message:
-          `"${op.name}" has a start depth of ${mm(set)}, but ${
-            laser
-              ? "a laser has no Z axis"
-              : relief
-                ? "a 3-D relief reads its depth as a height range, not a floor"
-                : `a ${op.type} toolpath does not use one`
-          } — it is ignored and the cut begins at the surface. Clear the field, or ` +
-          "change the toolpath type.",
+        message: faceRegion
+          ? `"${op.name}" has a start depth of ${mm(set)}, but flattening a drawn area starts ` +
+            `from how far the area stands above zero, not from a start depth — it is ignored. ` +
+            `Clear the field, and set "Stands above zero" instead.`
+          : `"${op.name}" has a start depth of ${mm(set)}, but ${
+              laser
+                ? "a laser has no Z axis"
+                : relief
+                  ? "a 3-D relief reads its depth as a height range, not a floor"
+                  : `a ${op.type} toolpath does not use one`
+            } — it is ignored and the cut begins at the surface. Clear the field, or ` +
+            "change the toolpath type.",
         params: { name: op.name, depth: mm(set), opType: op.type },
         entityIds: op.entityIds,
       });

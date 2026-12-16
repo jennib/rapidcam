@@ -98,9 +98,11 @@ export const CAM_TERMS = {
   stepoverFraction:
     "How far the tool moves sideways between passes, as a fraction of its width: 0.4 steps over 40% of the cutter diameter each time.",
   skim:
-    "What to flatten: the top of your blank, or the machine's spoilboard (the sacrificial board under the work). They are different jobs with different zero points, so each is its own program.",
+    "What to flatten: the top of your blank, the machine's spoilboard (the sacrificial board under the work), or just the area inside a shape you draw, to bring a high spot down level with the rest. The blank and the spoilboard are different jobs with different zero points, so each is its own program.",
   faceRows:
     "Which way the back-and-forth passes run across the surface, along X or along Y. Running along the longer side makes fewer turns.",
+  faceStayInside:
+    "Keeps the cutter's edge inside the line you drew, as a pocket does. Unticked, the centre of the cutter runs to the line, so no lip is left where the high spot meets the rest — tick it when something taller stands right beside the area.",
   laserFeed:
     "How fast the beam travels while it burns. Slower puts more heat into the material, so it burns or cuts deeper.",
   laserPower:

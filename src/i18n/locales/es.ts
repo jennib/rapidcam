@@ -1268,6 +1268,13 @@ export const es: TranslationDictionary = {
     "faceRows": "Filas",
     "faceDirX": "A lo largo de X",
     "faceDirY": "A lo largo de Y",
+    "faceTargetRegion": "Un área dibujada — rebajar una zona alta",
+    "faceRegionTop": "Sobresale del cero ({unit})",
+    "faceRegionTopTip": "Cuánto sobresale el área a aplanar por encima de tu cero Z. Pon el cero en la pieza que la rodea y las pasadas bajan desde esta altura hasta el nivel final.",
+    "faceRegionFinish": "Nivel final ({unit})",
+    "faceRegionFinishTip": "Dónde termina el área, medido desde el cero Z: 0 queda a ras con la pieza que la rodea.",
+    "faceStayInside": "Quedarse dentro de la línea",
+    "faceRegionEmpty": "Todavía no hay nada que cortar: indica cuánto sobresale el área por encima del cero.",
     "faceOverhang": "Sobresaliente adicional ({unit})",
     "restRoughing": "Resto: ⌀ herr. previa ({unit})",
     "finishingPass": "Pasada de acabado",
@@ -1557,7 +1564,7 @@ export const es: TranslationDictionary = {
     },
     "face": {
       "label": "Planeado (aplanar superficie)",
-      "blurb": "Planea la superficie superior del material en bruto o limpia el mártir. No requiere geometría seleccionada."
+      "blurb": "Aplana una superficie: la cara superior de la pieza en bruto, el mártir o solo el área dentro de una forma que dibujes, para dejar una zona alta a ras con el resto. La pieza en bruto y el mártir no necesitan geometría seleccionada."
     },
     "score": {
       "label": "Marcado / Hendido (baja potencia)",
@@ -1607,8 +1614,9 @@ export const es: TranslationDictionary = {
     "reliefInvert": "Normalmente la parte más oscura de la imagen se corta más profunda. Márcalo para que se corte más profunda la parte más clara — por ejemplo, para un motivo claro sobre fondo oscuro.",
     "roughingPass": "Una primera pasada con una herramienta más grande que retira rápido la mayor parte del material y deja un poco para la herramienta de acabado. Desmárcala para tallar solo con la herramienta de acabado.",
     "stepoverFraction": "Cuánto se desplaza lateralmente la herramienta entre pasadas, como fracción de su ancho: 0,4 avanza el 40 % del diámetro de la fresa cada vez.",
-    "skim": "Qué aplanar: la cara superior de tu pieza en bruto o el mártir de la máquina (la tabla de sacrificio bajo la pieza). Son trabajos distintos con ceros distintos, así que cada uno es un programa aparte.",
+    "skim": "Qué aplanar: la cara superior de tu pieza en bruto, el mártir de la máquina (la tabla de sacrificio bajo la pieza) o solo el área dentro de una forma que dibujes, para dejar una zona alta a ras con el resto. La pieza en bruto y el mártir son trabajos distintos con ceros distintos, así que cada uno es un programa aparte.",
     "faceRows": "En qué dirección van las pasadas de ida y vuelta sobre la superficie: a lo largo de X o de Y. Recorrerlas por el lado más largo da menos giros.",
+    "faceStayInside": "Mantiene el filo de la fresa dentro de la línea dibujada, como en un vaciado. Sin marcar, el centro de la fresa llega hasta la línea, así que no queda un escalón donde la zona alta se une con el resto; márcalo cuando haya algo más alto justo al lado.",
     "laserFeed": "A qué velocidad se desplaza el haz mientras quema. Más lento aporta más calor al material, así que quema o corta más hondo.",
     "laserPower": "La intensidad del haz, como porcentaje del máximo del láser. Más potencia quema más hondo u oscuro; busca el valor en un retal de tu material.",
     "laserPasses": "Cuántas veces repite el haz el mismo recorrido. Varias pasadas suaves pueden cortar material grueso con más limpieza que una sola lenta.",
@@ -3308,6 +3316,7 @@ export const es: TranslationDictionary = {
     "start-depth-unsupported-laser": "\"{name}\" tiene una profundidad inicial de {depth}, pero un láser no tiene eje Z — se ignora y el corte comienza en la superficie. Borra el campo o cambia el tipo de trayectoria.",
     "start-depth-unsupported-relief": "\"{name}\" tiene una profundidad inicial de {depth}, pero un relieve 3D interpreta su profundidad como un rango de alturas, no como un fondo — se ignora y el corte comienza en la superficie.",
     "start-depth-unsupported-optype": "\"{name}\" tiene una profundidad inicial de {depth}, pero una trayectoria de tipo {opType} no la utiliza — se ignora y el corte comienza en la superficie. Borra el campo o cambia el tipo de trayectoria.",
+    "start-depth-unsupported-face-region": "\"{name}\" tiene una profundidad inicial de {depth}, pero rebajar un área dibujada empieza desde cuánto sobresale el área del cero, no desde una profundidad inicial — se ignora. Borra el campo e indica \"Sobresale del cero\" en su lugar.",
     "start-depth-past-depth": "\"{name}\" comienza en {start} y termina en {depth}, por lo que no hay material que cortar entre ambos niveles. La profundidad inicial debe ser menor que la profundidad final.",
     "start-depth-solid-below": "\"{name}\" comienza a {start} de profundidad, pero el material debajo sigue macizo a partir de {floor} — la herramienta penetrará en material macizo a velocidad de penetración. Añade antes la operación de vaciado previa.",
     "start-depth-solid-surface": "\"{name}\" comienza a {start} de profundidad, pero el material debajo sigue macizo desde la superficie — la herramienta penetrará en material macizo a velocidad de penetración. Añade antes la operación de vaciado previa.",

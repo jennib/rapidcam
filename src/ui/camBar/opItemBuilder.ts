@@ -379,10 +379,13 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   // Geometry binding
   const nRegions = op.regions?.length ?? 0;
   const nEntities = op.entityIds?.length ?? 0;
-  // Facing binds to no geometry by design — it skims the blank or the bed — so
-  // the "cuts nothing" warning would be wrong on the one op where an empty
-  // entity list is correct, and it cuts more than anything else in the job.
-  if (op.type !== "face" && nRegions === 0 && nEntities === 0) {
+  // Facing the blank or the bed binds to no geometry by design, so the "cuts
+  // nothing" warning would be wrong on the one op where an empty entity list is
+  // correct, and it cuts more than anything else in the job. Facing a DRAWN
+  // AREA is the exception: it is named by its regions like a pocket, and one
+  // with none picked cuts nothing exactly as a pocket would.
+  const skimsJobExtent = op.type === "face" && op.faceTarget !== "region";
+  if (!skimsJobExtent && nRegions === 0 && nEntities === 0) {
     const warn = document.createElement("div");
     warn.className = "tp-op-params";
     warn.style.color = "var(--warn)";
@@ -398,13 +401,12 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     bind.className = "tp-op-params";
     bind.style.opacity = "0.6";
     // Facing binds to no shape: say what it skims instead of "cuts 0 shape".
-    bind.textContent =
-      op.type === "face"
+    bind.textContent = skimsJobExtent
         ? t(op.faceTarget === "bed" ? "opItem.skimsSpoilboard" : "opItem.skimsBlank")
         : nRegions
           ? tPlural("opItem.cutsRegions", n)
           : tPlural("opItem.cutsShapes", n);
-    bind.title = op.type === "face" ? t("opItem.faceTip") : t("opItem.bindTip");
+    bind.title = skimsJobExtent ? t("opItem.faceTip") : t("opItem.bindTip");
     info.appendChild(bind);
   }
   botRow.appendChild(info);

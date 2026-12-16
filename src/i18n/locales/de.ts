@@ -1267,6 +1267,13 @@ export const de: TranslationDictionary = {
     "faceRows": "Zeilen",
     "faceDirX": "Entlang X",
     "faceDirY": "Entlang Y",
+    "faceTargetRegion": "Eine gezeichnete Fläche — eine erhöhte Stelle abtragen",
+    "faceRegionTop": "Steht über Null ({unit})",
+    "faceRegionTopTip": "Wie weit die abzutragende Fläche über Ihrem Z-Nullpunkt steht. Nullen Sie auf dem umgebenden Werkstück, dann arbeiten sich die Durchgänge von dieser Höhe bis zur Endhöhe hinunter.",
+    "faceRegionFinish": "Endhöhe ({unit})",
+    "faceRegionFinishTip": "Wo die Fläche endet, gemessen von Z-Null: 0 ist bündig mit dem umgebenden Werkstück.",
+    "faceStayInside": "Innerhalb der Linie bleiben",
+    "faceRegionEmpty": "Noch nichts zu schneiden: Geben Sie ein, wie weit die Fläche über Null steht.",
     "faceOverhang": "Zusätzlicher Überstand ({unit})",
     "restRoughing": "Rest: Durchmesser des vorigen Werkzeugs ({unit})",
     "finishingPass": "Schlichtdurchgang",
@@ -1556,7 +1563,7 @@ export const de: TranslationDictionary = {
     },
     "face": {
       "label": "Planfräsen (Oberfläche glatt abziehen)",
-      "blurb": "Zieht die Oberseite des Rohlings glatt ab oder plant die Opferplatte. Die Fläche bestimmt es selbst, daher ist keine Geometrie-Auswahl nötig."
+      "blurb": "Zieht eine Oberfläche plan ab: die Oberseite des Rohlings, die Opferplatte oder nur die Fläche innerhalb einer gezeichneten Form, um eine erhöhte Stelle auf das Niveau des Rests zu bringen. Für Rohling und Opferplatte muss keine Geometrie ausgewählt werden."
     },
     "score": {
       "label": "Ritzen / Falzen (geringe Leistung)",
@@ -1606,8 +1613,9 @@ export const de: TranslationDictionary = {
     "reliefInvert": "Normalerweise wird der dunkelste Teil des Bildes am tiefsten geschnitten. Markieren Sie dies, um stattdessen den hellsten Teil am tiefsten zu schneiden — etwa für ein helles Motiv auf dunklem Grund.",
     "roughingPass": "Ein erster Durchgang mit einem größeren Werkzeug, der den größten Teil des Materials schnell abräumt und ein wenig für das Schlichtwerkzeug übrig lässt. Abwählen, um nur mit dem Schlichtwerkzeug zu gravieren.",
     "stepoverFraction": "Wie weit sich das Werkzeug zwischen den Durchgängen seitlich bewegt, als Bruchteil seiner Breite: 0,4 bedeutet, dass es jedes Mal um 40 % des Fräserdurchmessers weiterrückt.",
-    "skim": "Was abgezogen werden soll: die Oberseite Ihres Rohlings oder die Opferplatte der Maschine (die Opferschicht unter dem Werkstück). Das sind zwei verschiedene Aufgaben mit unterschiedlichen Nullpunkten, deshalb ist jede ein eigenes Programm.",
+    "skim": "Was abgezogen werden soll: die Oberseite Ihres Rohlings, die Opferplatte der Maschine (die Opferschicht unter dem Werkstück) oder nur die Fläche innerhalb einer gezeichneten Form, um eine erhöhte Stelle auf das Niveau des Rests zu bringen. Rohling und Opferplatte sind verschiedene Aufgaben mit unterschiedlichen Nullpunkten, deshalb ist jede ein eigenes Programm.",
     "faceRows": "In welche Richtung die Hin-und-her-Bahnen über die Fläche laufen, entlang X oder entlang Y. Entlang der längeren Seite gibt es weniger Umkehrungen.",
+    "faceStayInside": "Hält die Schneidkante des Fräsers innerhalb der gezeichneten Linie, wie bei einer Tasche. Ohne Häkchen läuft die Fräsermitte bis zur Linie, sodass keine Kante stehen bleibt, wo die erhöhte Stelle auf den Rest trifft — setzen Sie es, wenn direkt daneben etwas Höheres steht.",
     "laserFeed": "Wie schnell der Strahl beim Brennen wandert. Langsamer bringt mehr Wärme ins Material, sodass es tiefer brennt oder schneidet.",
     "laserPower": "Wie stark der Strahl ist, als Prozentsatz der maximalen Laserleistung. Mehr Leistung brennt tiefer oder dunkler; finden Sie die Einstellung an einem Reststück Ihres Materials.",
     "laserPasses": "Wie oft der Strahl denselben Weg wiederholt. Mehrere leichtere Durchgänge können dickes Material sauberer schneiden als ein einzelner langsamer.",
@@ -3307,6 +3315,7 @@ export const de: TranslationDictionary = {
     "start-depth-unsupported-laser": "„{name}“ hat eine Starttiefe von {depth}, aber ein Laser hat keine Z-Achse — sie wird ignoriert, und der Schnitt beginnt an der Oberfläche. Leeren Sie das Feld oder ändern Sie den Werkzeugwegtyp.",
     "start-depth-unsupported-relief": "„{name}“ hat eine Starttiefe von {depth}, aber ein 3D-Relief liest seine Tiefe als Höhenbereich, nicht als Boden — sie wird ignoriert, und der Schnitt beginnt an der Oberfläche. Leeren Sie das Feld oder ändern Sie den Werkzeugwegtyp.",
     "start-depth-unsupported-optype": "„{name}“ hat eine Starttiefe von {depth}, aber ein Werkzeugweg vom Typ {opType} verwendet keine — sie wird ignoriert, und der Schnitt beginnt an der Oberfläche. Leeren Sie das Feld oder ändern Sie den Werkzeugwegtyp.",
+    "start-depth-unsupported-face-region": "„{name}“ hat eine Starttiefe von {depth}, aber das Abtragen einer gezeichneten Fläche beginnt bei der Höhe, um die die Fläche über Null steht, nicht bei einer Starttiefe — sie wird ignoriert. Leeren Sie das Feld und setzen Sie stattdessen „Steht über Null“.",
     "start-depth-past-depth": "„{name}“ beginnt bei {start} und endet bei {depth}, daher gibt es dazwischen nichts zu schneiden. Die Starttiefe muss flacher sein als die Tiefe; beide werden von der Oberseite des Rohlings nach unten gemessen.",
     "start-depth-solid-below": "„{name}“ beginnt {start} tief, aber der Rohling darunter ist bis {floor} noch massiv — das Werkzeug taucht so weit mit seiner Eintauchgeschwindigkeit in unbearbeitetes Material ein. Fügen Sie zuerst den Arbeitsschritt hinzu, der das ausräumt, oder beginnen Sie den Schnitt an der Oberfläche.",
     "start-depth-solid-surface": "„{name}“ beginnt {start} tief, aber der Rohling darunter ist von der Oberfläche an noch massiv — das Werkzeug taucht so weit mit seiner Eintauchgeschwindigkeit in unbearbeitetes Material ein. Fügen Sie zuerst den Arbeitsschritt hinzu, der das ausräumt, oder beginnen Sie den Schnitt an der Oberfläche.",

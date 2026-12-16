@@ -1237,6 +1237,13 @@ export const zh: TranslationDictionary = {
     "faceRows": "走刀方向",
     "faceDirX": "沿 X 轴方向",
     "faceDirY": "沿 Y 轴方向",
+    "faceTargetRegion": "绘制的区域 — 铣平凸起部分",
+    "faceRegionTop": "高出零点 ({unit})",
+    "faceRegionTopTip": "要铣平的区域比 Z 零点高出多少。在周围的工件上对零，各层会从这个高度逐层下降到完成高度。",
+    "faceRegionFinish": "完成高度 ({unit})",
+    "faceRegionFinishTip": "区域最终的高度，从 Z 零点量起：0 表示与周围工件齐平。",
+    "faceStayInside": "保持在线内",
+    "faceRegionEmpty": "还没有要切削的内容：请输入该区域高出零点多少。",
     "faceOverhang": "额外外伸 ({unit})",
     "restRoughing": "残料：前一刀具 ⌀ ({unit})",
     "finishingPass": "精加工走刀",
@@ -1525,7 +1532,7 @@ export const zh: TranslationDictionary = {
     },
     "face": {
       "label": "面铣 (表面平整)",
-      "blurb": "平整铣削毛坯顶面或修平垫板。自动按毛坯范围生成刀路，无需选中几何图形。"
+      "blurb": "将表面铣平：毛坯的顶面、垫板，或只铣平你所画形状内的区域，把凸起部分降到与周围齐平。铣毛坯和垫板时无需选择几何图形。"
     },
     "score": {
       "label": "划线 / 折痕 (低功率)",
@@ -1575,8 +1582,9 @@ export const zh: TranslationDictionary = {
     "reliefInvert": "通常图片最暗的部分切得最深。勾选后改为最亮的部分切得最深，比如浅色主体配深色背景时。",
     "roughingPass": "先用较大的刀具快速清除大部分材料，只给精加工刀具留一点余量。取消勾选则只用精加工刀具雕刻。",
     "stepoverFraction": "相邻两刀之间刀具横向移动的距离，按刀具宽度的比例计：0.4 表示每次移动刀具直径的 40%。",
-    "skim": "要铣平什么：毛坯的顶面，或机床的垫板（工件下面的牺牲板）。这是两种不同的加工，零点也不同，所以各自单独成一个程序。",
+    "skim": "要铣平什么：毛坯的顶面、机床的垫板（工件下面的牺牲板），或只铣平你所画形状内的区域，把凸起部分降到与周围齐平。毛坯和垫板是两种不同的加工，零点也不同，所以各自单独成一个程序。",
     "faceRows": "往复走刀沿哪个方向铺满表面：沿 X 或沿 Y。沿较长的一边走，转弯次数更少。",
+    "faceStayInside": "像挖槽一样，让刀具的边缘保持在所画的线内。不勾选时，刀具中心走到线上，凸起部分与周围相接处不会留下台阶；如果旁边紧挨着更高的东西，请勾选此项。",
     "laserFeed": "激光束烧蚀时的移动速度。越慢，传入材料的热量越多，烧得或切得越深。",
     "laserPower": "光束强度，按激光器最大功率的百分比计。功率越大，烧得越深或越黑；请用边角料找到合适的数值。",
     "laserPasses": "光束重复同一路径的次数。对较厚的材料，多遍较轻的切割往往比一遍很慢的切割更干净。",
@@ -3208,6 +3216,7 @@ export const zh: TranslationDictionary = {
     "start-depth-unsupported-laser": "“{name}” 设置了 {depth} 的起始深度，但激光没有 Z 轴 — 该设置会被忽略，切割将从表面开始。请清空该字段，或更改刀路类型。",
     "start-depth-unsupported-relief": "“{name}” 设置了 {depth} 的起始深度，但 3D 浮雕将深度理解为高度范围而非底面 — 该设置会被忽略，雕刻将从表面开始。请清空该字段，或更改刀路类型。",
     "start-depth-unsupported-optype": "“{name}” 设置了 {depth} 的起始深度，但 {opType} 类型的刀路不使用该设置 — 该设置会被忽略，切削将从表面开始。请清空该字段，或更改刀路类型。",
+    "start-depth-unsupported-face-region": "“{name}” 设置了 {depth} 的起始深度，但铣平绘制的区域是从该区域高出零点的高度开始的，而不是从起始深度开始 — 该设置会被忽略。请清空该字段，改为设置“高出零点”。",
     "start-depth-past-depth": "“{name}” 从 {start} 开始切削，到 {depth} 结束，两者之间没有可切削的材料。起始深度必须比终止深度更浅；两者都是从毛坯顶面向下测量的。",
     "start-depth-solid-below": "“{name}” 从 {start} 深度开始切削，但其下方在 {floor} 以上仍是实心材料 — 刀具会以下刀速度直接扎入未清除的材料中这么深。请先添加清除该区域的操作，或改为从表面开始切削。",
     "start-depth-solid-surface": "“{name}” 从 {start} 深度开始切削，但其下方从表面起就仍是实心材料 — 刀具会以下刀速度直接扎入未清除的材料中这么深。请先添加清除该区域的操作，或改为从表面开始切削。",
