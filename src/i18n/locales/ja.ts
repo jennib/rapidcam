@@ -860,7 +860,7 @@ export const ja: TranslationDictionary = {
     "readPolicy": "プライバシーポリシー全文を読む"
   },
   "disclaimer": {
-    "gateTitle": "始める前にお読みください",
+    "gateTitle": "最初のプログラムを RapidCAM から出す前に",
     "title": "安全性と免責事項",
     "intro": "RapidCAM は図面を実際の機械用のツールパスと G コードに変換します。設定の誤り、クランプの締め忘れ、摩耗した工具は、工具を壊し、素材を台無しにし、火災を起こし、人にけがをさせるおそれがあります。RapidCAM を使う前に、この通知をお読みください。",
     "checkHeading": "実行前に、すべてのプログラムを確認してください",
@@ -874,7 +874,7 @@ export const ja: TranslationDictionary = {
     "exceptionsBody": "この通知の内容は、法律上制限できない責任（過失による死亡または人身傷害、詐欺、またはお住まいの地域でお客様が有する消費者の権利に関する責任など）を制限するものではありません。",
     "agreeLabel": "この通知を読み、同意します",
     "agreeButton": "同意して続ける",
-    "gateNote": "同意しない場合は、RapidCAM を閉じてください。この通知に同意しないと RapidCAM は使えません。"
+    "gateNote": "同意は一度だけで済みます。作図やプレビューでは求められず、プログラムを書き出す・送るときにだけ求められます。キャンセルすると設計の作業に戻れます。"
   },
   "dialog": {
     "discardTitle": "現在の図面を破棄しますか？",

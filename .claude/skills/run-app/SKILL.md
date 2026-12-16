@@ -57,17 +57,22 @@ forever, and it looks exactly like a stuck app.
 
 ## 4. Get to a document
 
-A fresh profile opens on the safety notice first (`.disclaimer-backdrop`, see
-`ui/disclaimerDialog.ts`). Agree to it, then the welcome screen appears.
+A fresh profile opens on the welcome screen. The safety notice
+(`.disclaimer-backdrop`, `ui/disclaimerDialog.ts`) only appears the first time a
+program would leave the app: Export, Send, tiles. If a drive reaches one of those,
+agree to it then:
 
 ```js
-await cdp.waitFor(`document.querySelector(".disclaimer-check, .welcome-backdrop")`, "notice or welcome");
+// Only when an export or send has put the notice up:
 await cdp.evaluate(`(() => {
   const box = document.querySelector(".disclaimer-check");
   if (!box) return;
   box.click();
   document.querySelector(".disclaimer-agree").click();
 })()`);
+```
+
+```js
 await cdp.waitFor(`document.querySelector(".welcome-backdrop")`, "welcome");
 await cdp.evaluate(`[...document.querySelectorAll(".welcome-card")]
   .find(c => /New Project/i.test(c.textContent)).click()`);

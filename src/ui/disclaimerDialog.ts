@@ -1,11 +1,11 @@
 /**
  * The safety notice and disclaimer, in two forms over one text.
  *
- * - {@link showDisclaimerGate} is shown before anything else on the first launch and
- *   again whenever the text changes. Nothing behind it can be reached until the box
- *   is ticked and Agree is pressed. It has no close button, does not close on Escape
- *   or a click outside, and survives a document swap, so no other path can clear it
- *   without agreement.
+ * - {@link requireSafetyAgreement} asks for agreement the first time a program would
+ *   leave RapidCAM (export, send to a sender, the machine-control window, tiles, the
+ *   desktop app's post_gcode), and again whenever the text changes. Opening the app,
+ *   drawing and previewing never ask: a notice on arrival turned people away before
+ *   they had seen anything, and nothing before export can reach a machine.
  * - {@link showDisclaimerDialog} is Help → Safety & Disclaimer: the same text, read
  *   only, dismissable at any time.
  */
@@ -48,15 +48,23 @@ function buildNotice(labels: Labelled[]): HTMLElement {
   return body;
 }
 
-/**
- * The first-launch gate. Resolves once the person has ticked the box and pressed
- * Agree; until then the promise is pending and nothing else in the app may run.
- * Resolves at once, without drawing anything, when the current text is already agreed.
- */
-export function showDisclaimerGate(): Promise<void> {
-  if (disclaimerAccepted()) return Promise.resolve();
+/** The agreement asked for right now, if any: a second request joins it instead of stacking. */
+let pending: Promise<boolean> | null = null;
 
-  return new Promise<void>((resolve) => {
+/**
+ * Ask for the safety agreement before a program leaves RapidCAM or a machine is driven.
+ * Resolves `true` at once, without drawing anything, when the current text is already
+ * agreed to. Otherwise shows the notice: ticking the box and pressing Agree records the
+ * agreement and resolves `true`; Cancel, Escape or a click outside resolves `false` and
+ * records nothing, so the caller stops and the person can carry on drawing.
+ *
+ * Drawing, previewing and simulating never ask: nothing there can reach a machine.
+ */
+export function requireSafetyAgreement(): Promise<boolean> {
+  if (disclaimerAccepted()) return Promise.resolve(true);
+  if (pending) return pending;
+
+  pending = new Promise<boolean>((resolve) => {
     const labels: Labelled[] = [];
 
     const backdrop = document.createElement("div");
@@ -88,6 +96,10 @@ export function showDisclaimerGate(): Promise<void> {
       "disclaimer.agreeButton",
     ) as HTMLButtonElement;
     agree.disabled = true;
+    const cancel = make(labels, "button", "btn disclaimer-cancel", "common.cancel");
+    const buttons = document.createElement("div");
+    buttons.className = "disclaimer-buttons";
+    buttons.append(agree, cancel);
     const note = make(labels, "p", "disclaimer-note", "disclaimer.gateNote");
 
     box.addEventListener("change", () => {
@@ -96,31 +108,35 @@ export function showDisclaimerGate(): Promise<void> {
 
     let unhookLocale: () => void = () => {};
     let unregister: () => void = () => {};
-    const finish = () => {
+    const finish = (agreed: boolean) => {
       unhookLocale();
       unregister();
       backdrop.remove();
-      resolve();
+      pending = null;
+      resolve(agreed);
     };
     agree.addEventListener("click", () => {
       if (!box.checked) return;
       recordDisclaimerAccepted();
-      finish();
+      finish(true);
+    });
+    cancel.addEventListener("click", () => finish(false));
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) finish(false);
     });
 
-    footer.append(boxRow, agree, note);
+    footer.append(boxRow, buttons, note);
     panel.append(title, notice, footer);
     backdrop.appendChild(panel);
 
-    // Not escapable, and the close callback is empty: nothing may dismiss the gate
-    // except agreeing to it. keepOnDocumentSwap keeps closeAllModals from removing it.
-    unregister = registerModal(backdrop, () => {}, {
-      escapable: false,
-      keepOnDocumentSwap: true,
-    });
+    // Escape and a document swap cancel it like the Cancel button: declining only stops
+    // the export that asked, so there is nothing to protect by holding the person here.
+    unregister = registerModal(backdrop, () => finish(false));
     unhookLocale = onLocaleChange(() => relabel(labels));
     document.body.appendChild(backdrop);
+    agree.focus();
   });
+  return pending;
 }
 
 /** Help → Safety & Disclaimer: the same text, read only, dismissable. */

@@ -6,17 +6,14 @@ import {
   recordDisclaimerAccepted,
 } from "../src/core/disclaimer";
 import { StorageKeys } from "../src/core/storageKeys";
-import { showDisclaimerDialog, showDisclaimerGate } from "../src/ui/disclaimerDialog";
+import { requireSafetyAgreement, showDisclaimerDialog } from "../src/ui/disclaimerDialog";
 import { closeAllModals, isModalOpen } from "../src/ui/modal";
 
 /**
- * The safety notice is the one screen every person meets before anything else, so its
- * promises get a test each. The e2e spec (disclaimer-gate.e2e.ts) drives the real boot;
- * this holds the gate's behaviour and the agreement's bookkeeping.
- *
- * The notice is a claim that nothing behind it is reachable until it is agreed to. That is
- * only true while the gate survives Escape, outside clicks and a document swap, so those
- * are asserted, not described.
+ * The safety notice is asked for the first time a program would leave the app, not on
+ * launch. Its promises get a test each: nothing is recorded without the box ticked, and
+ * declining resolves false so the export that asked stops. Which exports ask is held in
+ * safetyAgreementAtExport.test.ts; the e2e spec (disclaimer-gate.e2e.ts) drives the app.
  */
 
 const pressEscape = () =>
@@ -78,17 +75,18 @@ describe("agreement is kept per version of the notice", () => {
   });
 });
 
-describe("the first-launch gate", () => {
-  it("resolves at once and draws nothing once the current notice is agreed to", async () => {
+describe("asking for the agreement before a program leaves", () => {
+  const cancelButton = () => document.querySelector<HTMLButtonElement>(".disclaimer-cancel");
+
+  it("resolves true at once and draws nothing once the current notice is agreed to", async () => {
     recordDisclaimerAccepted();
-    const shown = showDisclaimerGate();
+    const asked = requireSafetyAgreement();
     expect(gate()).toBeNull();
-    await expect(shown).resolves.toBeUndefined();
+    await expect(asked).resolves.toBe(true);
   });
 
-  it("holds the app until the box is ticked and Agree is pressed", async () => {
-    const booted = vi.fn();
-    const shown = showDisclaimerGate().then(booted);
+  it("resolves true only once the box is ticked and Agree is pressed, and records it", async () => {
+    const asked = requireSafetyAgreement();
 
     expect(gate()).not.toBeNull();
     expect(agreeButton()?.disabled).toBe(true);
@@ -103,26 +101,52 @@ describe("the first-launch gate", () => {
     expect(agreeButton()?.disabled).toBe(false);
 
     agreeButton()?.click();
-    await shown;
-    expect(booted).toHaveBeenCalledOnce();
+    await expect(asked).resolves.toBe(true);
     expect(disclaimerAccepted()).toBe(true);
     expect(gate()).toBeNull();
   });
 
-  it("cannot be dismissed by Escape, by a document swap, or by a click outside the panel", () => {
-    void showDisclaimerGate();
+  it.each([
+    ["Cancel", () => cancelButton()!.click()],
+    ["Escape", pressEscape],
+    ["a click outside the panel", () => gate()!.dispatchEvent(new MouseEvent("click", { bubbles: true }))],
+    ["a document swap", () => closeAllModals()],
+  ])("%s declines: resolves false, records nothing, and closes", async (_how, decline) => {
+    const asked = requireSafetyAgreement();
+    decline();
+    await expect(asked).resolves.toBe(false);
+    expect(disclaimerAccepted()).toBe(false);
+    expect(gate()).toBeNull();
+    expect(isModalOpen()).toBe(false);
+  });
 
-    pressEscape();
-    closeAllModals();
-    gate()!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-
-    expect(gate()).not.toBeNull();
-    expect(isModalOpen()).toBe(true);
+  it("a ticked box is still not agreement: Cancel after ticking records nothing", async () => {
+    const asked = requireSafetyAgreement();
+    checkbox()!.checked = true;
+    checkbox()!.dispatchEvent(new Event("change"));
+    cancelButton()!.click();
+    await expect(asked).resolves.toBe(false);
     expect(disclaimerAccepted()).toBe(false);
   });
 
+  it("asks again after a decline: declining is not remembered", async () => {
+    const first = requireSafetyAgreement();
+    cancelButton()!.click();
+    await first;
+    void requireSafetyAgreement();
+    expect(gate()).not.toBeNull();
+  });
+
+  it("a second request while it is up joins it instead of stacking a second notice", async () => {
+    const a = requireSafetyAgreement();
+    const b = requireSafetyAgreement();
+    expect(document.querySelectorAll(".disclaimer-backdrop")).toHaveLength(1);
+    agreeThroughGate();
+    await expect(Promise.all([a, b])).resolves.toEqual([true, true]);
+  });
+
   it("keeps the rest of the app's shortcuts off while it is up", () => {
-    void showDisclaimerGate();
+    void requireSafetyAgreement();
     expect(isModalOpen()).toBe(true);
   });
 });

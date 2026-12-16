@@ -873,7 +873,7 @@ export const fr: TranslationDictionary = {
     "readPolicy": "Lire l'intégralité de la politique de confidentialité"
   },
   "disclaimer": {
-    "gateTitle": "Lisez ceci avant de commencer",
+    "gateTitle": "Avant que votre premier programme ne quitte RapidCAM",
     "title": "Sécurité et avertissement",
     "intro": "RapidCAM transforme des dessins en trajectoires et en G-code pour de vraies machines. Un réglage erroné, un bridage oublié ou un outil usé peuvent casser l'outil, abîmer la matière, provoquer un incendie ou blesser quelqu'un. Lisez cet avertissement avant d'utiliser RapidCAM.",
     "checkHeading": "Vous vérifiez chaque programme avant son exécution",
@@ -887,7 +887,7 @@ export const fr: TranslationDictionary = {
     "exceptionsBody": "Rien dans cet avertissement ne limite une responsabilité que la loi ne permet pas de limiter, par exemple en cas de décès ou de dommage corporel causé par une négligence, de fraude, ou des droits des consommateurs qui vous sont reconnus là où vous vivez.",
     "agreeLabel": "J'ai lu cet avertissement et je l'accepte",
     "agreeButton": "Accepter et continuer",
-    "gateNote": "Si vous n'êtes pas d'accord, fermez RapidCAM. Vous devez accepter cet avertissement pour utiliser l'application."
+    "gateNote": "Vous n'avez à l'accepter qu'une fois. Dessiner et prévisualiser ne le demandent jamais ; exporter ou envoyer un programme, si. Annulez pour continuer à travailler sur votre dessin."
   },
   "dialog": {
     "discardTitle": "Abandonner le dessin actuel ?",

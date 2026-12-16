@@ -881,7 +881,7 @@ export const es: TranslationDictionary = {
     "readPolicy": "Leer la política de privacidad completa"
   },
   "disclaimer": {
-    "gateTitle": "Lea esto antes de empezar",
+    "gateTitle": "Antes de que su primer programa salga de RapidCAM",
     "title": "Seguridad y aviso legal",
     "intro": "RapidCAM convierte dibujos en trayectorias y código G para máquinas reales. Un ajuste incorrecto, una sujeción que falta o una herramienta desgastada pueden romper la herramienta, arruinar el material, provocar un incendio o herir a alguien. Lea este aviso antes de usar RapidCAM.",
     "checkHeading": "Usted revisa cada programa antes de que se ejecute",
@@ -895,7 +895,7 @@ export const es: TranslationDictionary = {
     "exceptionsBody": "Nada de este aviso limita una responsabilidad que la ley no permita limitar, como la responsabilidad por muerte o lesiones personales causadas por negligencia, por fraude o por los derechos de consumidor que le correspondan donde vive.",
     "agreeLabel": "He leído este aviso y lo acepto",
     "agreeButton": "Aceptar y continuar",
-    "gateNote": "Si no está de acuerdo, cierre RapidCAM. Debe aceptar este aviso para poder usarlo."
+    "gateNote": "Solo tiene que aceptarlo una vez. Dibujar y previsualizar nunca lo piden; exportar o enviar un programa sí. Cancele para seguir trabajando en su diseño."
   },
   "dialog": {
     "discardTitle": "¿Descartar el dibujo actual?",
