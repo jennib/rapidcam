@@ -249,6 +249,23 @@ export function kitchenSinkDoc(): CADDocument {
       faceDirection: "y",
     },
     {
+      // face, the third target: a drawn area, named by region refs, with its
+      // own two fields. Every value of `faceTarget` has to appear here or the
+      // schema's enum can fall behind the app's.
+      id: "op-face-region",
+      name: "Flatten",
+      type: "face",
+      entityIds: [outer.id],
+      side: "inside",
+      toolType: "end-mill",
+      ...base,
+      depth: 0,
+      faceTarget: "region",
+      regions: [{ containingLoops: [[outer.id]] }],
+      faceTop: 1.5,
+      faceStayInside: true,
+    },
+    {
       // chamfer: vAngle, tipDiameter, chamferWidth/Side, sharpenCorners
       id: "op-chamfer",
       name: "Chamfer",

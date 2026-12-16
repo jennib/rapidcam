@@ -3,6 +3,7 @@
  * chamfer, plunge ramp, finishing allowance, coolant, 3D relief).
  */
 
+import { regionFacePasses } from "../../../../cam/facing";
 import { halftonePlan } from "../../../../cam/halftone";
 import { EPS } from "../../../../cam/lint";
 import { collectClosedLoops } from "../../../../cam/loops";
@@ -34,7 +35,7 @@ import {
 import { CAM_TERMS } from "../../../../cam/camTerms";
 import { reliefToolSupported } from "../../../../cam/reliefEncoding";
 import type { OpDialogEvents, OpState } from "../opDialogState";
-import { effectiveToolDiameter } from "../opDialogState";
+import { effectiveToolDiameter, usesRegionPick } from "../opDialogState";
 import { t, tPlural } from "../../../../i18n";
 
 export interface CutSectionController {
@@ -138,8 +139,7 @@ export function buildCutSection(
       side,
       entityIds: [...state.entityIds],
       islandIds: [...state.islandIds],
-      regions:
-        state.pocketBoundaryMode === "regions" ? refsFromSeeds(doc, state.regionSeeds) : undefined,
+      regions: usesRegionPick(state) ? refsFromSeeds(doc, state.regionSeeds) : undefined,
       toolType: state.toolType,
       diameter: state.diameter,
       vAngle: state.vAngle,
@@ -840,6 +840,7 @@ export function buildCutSection(
   for (const [v, l] of [
     ["stock", t("toolpath.faceTargetBlank")],
     ["bed", t("toolpath.faceTargetSpoilboard")],
+    ["region", t("toolpath.faceTargetRegion")],
   ] as const) {
     const o = document.createElement("option");
     o.value = v;
@@ -848,9 +849,18 @@ export function buildCutSection(
   }
   faceTargetSelect.value = state.faceTarget;
   faceTargetSelect.addEventListener("change", () => {
-    state.faceTarget = faceTargetSelect.value as "stock" | "bed";
+    const wasRegion = state.faceTarget === "region";
+    state.faceTarget = faceTargetSelect.value as "stock" | "bed" | "region";
+    // Depth changes meaning with the target: below the blank's top for the
+    // blank, the FINISH LEVEL for a drawn area — where 0, level with the work
+    // around it, is the usual answer and a skim depth carried over would cut
+    // into everything the cutter overhangs. Start the area from 0.
+    if (state.faceTarget === "region" && !wasRegion) depthRow.setValue(0);
     // Re-run visibility: the spoilboard warning appears and disappears with it.
     update();
+    // A drawn area is picked by clicking inside it; the geometry section listens
+    // for this to swap the canvas picker (see syncPickMode there).
+    events.emitCutGeometryChanged();
   });
   const faceTargetRow = dStackedField(t("toolpath.skim"), faceTargetSelect, CAM_TERMS.skim);
   cutSec.appendChild(faceTargetRow);
@@ -906,6 +916,50 @@ export function buildCutSection(
   );
   faceOverhangRow.el.title = t("toolpath.faceOverhangTip");
   cutSec.appendChild(markAdvanced(faceOverhangRow.el));
+
+  // Facing a drawn area: the passes run from how far it stands proud down to
+  // the finish level (Depth, relabelled below), so the job zeroes on the work
+  // around it — where someone flattening a high spot zeroes anyway.
+  const faceTopRow = paramRow(
+    doc,
+    state,
+    "faceTop",
+    t("toolpath.faceRegionTop", { unit: du }),
+    () => state.faceTop,
+    (v) => {
+      state.faceTop = v;
+      updateFaceRegionEmpty();
+    },
+    "len",
+    { onChange: () => updateFaceRegionEmpty() },
+  );
+  faceTopRow.el.title = t("toolpath.faceRegionTopTip");
+  faceTopRow.el.dataset.testid = "face-region-top";
+  cutSec.appendChild(faceTopRow.el);
+
+  const faceStayChk = document.createElement("input");
+  faceStayChk.type = "checkbox";
+  faceStayChk.className = "settings-checkbox";
+  faceStayChk.checked = state.faceStayInside;
+  faceStayChk.dataset.testid = "face-stay-inside";
+  faceStayChk.addEventListener("change", () => {
+    state.faceStayInside = faceStayChk.checked;
+  });
+  const faceStayRow = dField(t("toolpath.faceStayInside"), faceStayChk, CAM_TERMS.faceStayInside);
+  cutSec.appendChild(faceStayRow);
+
+  // Said at the moment it is true, not only at pre-flight: a new area starts at
+  // 0 above zero and a finish of 0, which is a pass with nothing between them.
+  const faceRegionEmpty = document.createElement("div");
+  faceRegionEmpty.dataset.testid = "face-region-empty";
+  faceRegionEmpty.style.cssText = "font-size:11px;color:var(--accent);padding:3px 0 4px 0;display:none;";
+  faceRegionEmpty.textContent = t("toolpath.faceRegionEmpty");
+  cutSec.appendChild(faceRegionEmpty);
+  function updateFaceRegionEmpty(): void {
+    const region = state.combo === "face" && state.faceTarget === "region";
+    faceRegionEmpty.style.display =
+      region && regionFacePasses(state.faceTop, state.depth, state.stepdown).length === 0 ? "" : "none";
+  }
 
   // Rest machining — clear only what a bigger tool left standing. 0 = off, so
   // the field is one number rather than a checkbox plus a number.
@@ -1103,6 +1157,7 @@ export function buildCutSection(
   events.onCutGeometryChanged(() => {
     updateVBitHint();
     updateChamHint();
+    updateFaceRegionEmpty();
     // The halftone screen is derived from the SAME bit geometry — angle, tip and
     // diameter — so anything that moves the V-bit hint moves the row pitch, and
     // with it the readout AND the cut-time estimate. Without this, changing the
@@ -1227,22 +1282,34 @@ export function buildCutSection(
     // control that visibly does nothing.
     depthRow.el.style.display = state.combo === "inlay" || state.combo === "chamfer" ? "none" : "";
     const isVCarveDepth = state.combo === "vcarve";
+    const faceRegionDepth = state.combo === "face" && state.faceTarget === "region";
     if (depthLabel)
       depthLabel.textContent = isVCarveDepth
         ? t("toolpath.vcarveFlatDepth", { unit: du })
-        : t("toolpath.depth", { unit: du });
+        : faceRegionDepth
+          ? t("toolpath.faceRegionFinish", { unit: du })
+          : t("toolpath.depth", { unit: du });
     // Set on the row rather than through paramRow's `help`, which is applied
     // once at construction; cleared on the way out so the v-carve tooltip
     // cannot linger on a profile.
-    depthRow.el.title = isVCarveDepth ? termTip(CAM_TERMS.vcarveFlatDepth) : termTip(CAM_TERMS.depth);
+    depthRow.el.title = isVCarveDepth
+      ? termTip(CAM_TERMS.vcarveFlatDepth)
+      : faceRegionDepth
+        ? t("toolpath.faceRegionFinishTip")
+        : termTip(CAM_TERMS.depth);
     // Gated on the SAME list the emitter and the lint read, so a row can never
     // offer a number the toolpath will ignore. A relief is the one case the type
     // alone cannot answer: it writes an `engrave` op, which does honour a start
     // depth — but a relief engrave is posted by `reliefImage`, which never walks
     // the pass ladder and reads |depth| as a heightfield MODULATION RANGE. The
     // field would sit there doing nothing, so it is not offered.
+    // Facing a drawn area starts from its own "stands above zero", not from a
+    // start depth below the top: the emitter does not read one there.
+    const faceRegion = state.combo === "face" && state.faceTarget === "region";
     startRow.el.style.display =
-      OP_HONOURS_START_DEPTH[OP_SHAPE_OF_COMBO[state.combo].type] && state.combo !== "relief"
+      OP_HONOURS_START_DEPTH[OP_SHAPE_OF_COMBO[state.combo].type] &&
+      state.combo !== "relief" &&
+      !faceRegion
         ? ""
         : "none";
     updateStartHint();
@@ -1256,6 +1323,13 @@ export function buildCutSection(
     faceTargetRow.style.display = facing ? "" : "none";
     faceDirRow.style.display = facing ? "" : "none";
     faceOverhangRow.el.style.display = facing ? "" : "none";
+    faceTopRow.el.style.display = faceRegion ? "" : "none";
+    // "⊥ stock" sets Depth to the full board: right for a skim or a cut-through,
+    // and on a drawn area's FINISH LEVEL it would flatten straight through the
+    // work. Not offered there.
+    throughBtn.style.display = faceRegion ? "none" : "";
+    faceStayRow.style.display = faceRegion ? "" : "none";
+    updateFaceRegionEmpty();
     // Only when the spoilboard is the target — on the blank it would be noise,
     // and a warning shown for everything is read as decoration.
     faceWarn.style.display = facing && state.faceTarget === "bed" ? "" : "none";

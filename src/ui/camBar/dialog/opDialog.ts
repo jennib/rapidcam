@@ -25,7 +25,12 @@ import { opTypeDiagram } from "../opTypeDiagram";
 import { buildOpTypePicker } from "./opTypePicker";
 import { blurbFor, labelFor, OP_TYPE_BY_COMBO, opTypesFor } from "../opTypeInfo";
 import { buildDialogShell, dField, type DialogBox } from "./dialogDom";
-import { createInitialOpState, OpDialogEvents, type OpState } from "./opDialogState";
+import {
+  createInitialOpState,
+  OpDialogEvents,
+  type OpState,
+  usesRegionPick,
+} from "./opDialogState";
 import { buildCutSection } from "./sections/cutSection";
 import { buildDragKnifeSection } from "./sections/dragKnifeSection";
 import { buildGeometrySection } from "./sections/geometrySection";
@@ -258,9 +263,7 @@ Pairs with ${info.pairsWith}`
     // with the canvas armed, so a stray click added a shape to a finished
     // toolpath. Region mode counts seeds and entity mode counts shapes, because
     // in each the other set is the one the mode ignores.
-    const regionMode =
-      (state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay") &&
-      state.pocketBoundaryMode === "regions";
+    const regionMode = usesRegionPick(state);
     const nothingToCut = regionMode ? state.regionSeeds.length === 0 : state.entityIds.size === 0;
     if (nothingToCut) startPickMode();
   };
@@ -372,9 +375,7 @@ Pairs with ${info.pairsWith}`
   applyBtn.addEventListener("click", () => {
     let ids = [...state.entityIds];
 
-    const regionBased =
-      (state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay") &&
-      state.pocketBoundaryMode === "regions";
+    const regionBased = usesRegionPick(state);
     if (regionBased) {
       const loops = collectClosedLoops(doc.entities);
       const hl = new Set<string>();
@@ -462,7 +463,10 @@ Pairs with ${info.pairsWith}`
       // laser job) cannot carry a number that looks like it works. `cam/lint.ts`
       // reports one that arrives anyway from a hand-authored file.
       startDepth:
-        OP_HONOURS_START_DEPTH[type] && !isLaser && state.startDepth < 0
+        OP_HONOURS_START_DEPTH[type] &&
+        !isLaser &&
+        !(type === "face" && state.faceTarget === "region") &&
+        state.startDepth < 0
           ? state.startDepth
           : undefined,
       stepdown: state.stepdown,
@@ -505,6 +509,11 @@ Pairs with ${info.pairsWith}`
       faceTarget: type === "face" ? state.faceTarget : undefined,
       faceOverhang: type === "face" && state.faceOverhang > 0 ? state.faceOverhang : undefined,
       faceDirection: type === "face" ? state.faceDirection : undefined,
+      // A drawn area's own fields, saved only for it: on the blank or the bed
+      // they would be numbers in the file that nothing reads.
+      faceTop: type === "face" && state.faceTarget === "region" ? state.faceTop : undefined,
+      faceStayInside:
+        type === "face" && state.faceTarget === "region" && state.faceStayInside ? true : undefined,
       restToolDiameter:
         type === "pocket" && state.restToolDiameter > 0 ? state.restToolDiameter : undefined,
       regions: regionBased ? refsFromSeeds(doc, state.regionSeeds) : undefined,

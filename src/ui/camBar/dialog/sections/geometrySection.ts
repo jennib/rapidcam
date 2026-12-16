@@ -29,7 +29,12 @@ import { describeEntity } from "../../../designTree";
 import { lintMessage } from "../../../lintMessages";
 import { toast } from "../../../toast";
 import { dSection, dStackedField, lenU } from "../dialogDom";
-import { effectiveToolDiameter, type OpDialogEvents, type OpState } from "../opDialogState";
+import {
+  effectiveToolDiameter,
+  type OpDialogEvents,
+  type OpState,
+  usesRegionPick,
+} from "../opDialogState";
 
 export interface GeometrySectionController {
   root: HTMLElement;
@@ -54,6 +59,8 @@ export function buildGeometrySection(
 ): GeometrySectionController {
   let renderEntities!: () => void;
   let pickModeActive = false;
+  /** The picker `syncPickMode` last installed for: areas (true) or outlines. */
+  let lastRegionMode = usesRegionPick(state);
   /** Whether the whole-document checkbox list is disclosed. Outlives a re-render. */
   let showAllGeometry = false;
   /**
@@ -101,6 +108,7 @@ export function buildGeometrySection(
     // restarting it left the previous mode's handler bound. Choosing
     // "Flood-fill Regions" and then clicking a face did nothing at all until you
     // toggled Pick off and on again, with no sign of why.
+    lastRegionMode = usesRegionPick(state);
     if (pickModeActive) {
       stopPickMode();
       startPickMode();
@@ -136,10 +144,7 @@ export function buildGeometrySection(
     else toast(t("toolpath.fromSelectionAlready"));
   };
   fromSelBtn.addEventListener("click", () => {
-    if (
-      (state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay") &&
-      state.pocketBoundaryMode === "regions"
-    ) {
+    if (usesRegionPick(state)) {
       const docLoops = collectClosedLoops(doc.entities);
       const selectedEnts = doc.entities.filter((e) => e.selected);
       const selLoops = collectClosedLoops(selectedEnts.filter((e) => !(e instanceof TextEntity)));
@@ -249,10 +254,7 @@ export function buildGeometrySection(
     pickBtn.classList.add("active");
     pickHint.style.display = "block";
 
-    if (
-      (state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay") &&
-      state.pocketBoundaryMode === "regions"
-    ) {
+    if (usesRegionPick(state)) {
       // Flood-fill region pick: hover previews the enclosed face under the
       // cursor (any face of the planar arrangement, including those formed
       // by overlapping shapes); click toggles it.
@@ -326,9 +328,7 @@ export function buildGeometrySection(
   geoSec.appendChild(reachWarn);
 
   const updateReachWarn = () => {
-    const regionMode =
-      (state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay") &&
-      state.pocketBoundaryMode === "regions";
+    const regionMode = usesRegionPick(state);
     const shape = OP_SHAPE_OF_COMBO[state.combo];
     if (regionMode || (shape.type !== "profile" && shape.type !== "pocket")) {
       reachWarn.style.display = "none";
@@ -487,9 +487,7 @@ export function buildGeometrySection(
     // inside an enclosed area") directly under a hint saying "click entities on
     // the canvas", while `startPickMode` had correctly installed the ENTITY
     // handler. Two of the three surfaces agreed and the loudest one did not.
-    const regionMode =
-      (state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay") &&
-      state.pocketBoundaryMode === "regions";
+    const regionMode = usesRegionPick(state);
     if (regionMode && (state.regionSeeds.length > 0 || pickModeActive)) {
       renderRegionList();
       return;
@@ -944,7 +942,32 @@ export function buildGeometrySection(
   // The area rows carry a reach warning computed from the bit, which lives in
   // the tool section — without this the warning keeps describing the previous
   // cutter, and shrinking the bit to fix it appears to do nothing.
+  /**
+   * Keep the canvas handler on the picker the toolpath now uses.
+   *
+   * The boundary-mode dropdown restarts pick itself, but it is not the only
+   * thing that moves `usesRegionPick`: the toolpath type does, and so does
+   * Facing's target — "A drawn area" is picked by clicking inside it, the blank
+   * and the spoilboard by nothing at all. Without this, choosing "A drawn area"
+   * left the outline picker bound, and clicking inside the shape did nothing,
+   * exactly the fault the dropdown's own restart was written for.
+   */
+  const syncPickMode = (): void => {
+    const now = usesRegionPick(state);
+    if (now === lastRegionMode) return;
+    lastRegionMode = now;
+    const facingWithNothingToPick = state.combo === "face" && !now;
+    const wasActive = pickModeActive;
+    if (wasActive) stopPickMode();
+    // An area to flatten has no usable default, so arm the canvas for it, as a
+    // new pocket does; the blank and the spoilboard take nothing from it.
+    if (!facingWithNothingToPick && (wasActive || (now && state.regionSeeds.length === 0)))
+      startPickMode();
+    renderEntities();
+  };
+
   const unsubToolChange = events.onCutGeometryChanged(() => {
+    syncPickMode();
     if (state.regionSeeds.length > 0) renderEntities();
     updateReachWarn();
   });
@@ -964,6 +987,7 @@ export function buildGeometrySection(
         state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay"
           ? ""
           : "none";
+      syncPickMode();
     },
   };
 }

@@ -493,7 +493,12 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Facing & Surfacing",
-        body: "A facing toolpath skims a surface flat, and is the one operation that needs no geometry selected — it takes its extent from the job. Choose whether it skims the blank or the spoilboard, and it runs the cutter a full tool radius past every edge, which is what cleans up a blank that is slightly over size or out of square.",
+        body: "A facing toolpath skims a surface flat. Choose what it skims: the blank, the spoilboard, or a drawn area. The blank and the spoilboard need no geometry selected — the toolpath takes its extent from the job — and it runs the cutter a full tool radius past every edge, which is what cleans up a blank that is slightly over size or out of square.",
+        tips: [
+          "A drawn area flattens a high spot down level with the rest of the work. Draw a shape round it, choose \"A drawn area\" under Skim, and click inside the shape. Zero Z on the work around it, then enter how far the area stands above zero; Finish level is where it ends up, and 0 is level with the zero.",
+          "The cutter runs a radius past the line by default, so no lip is left where the high spot meets the rest. Tick \"Stay inside the line\" when something taller stands right beside the area. Holes in the shape are always left alone.",
+          "Safe Z must clear the top of the high spot, or the pass is not posted: every move between rows travels at safe Z.",
+        ],
         callout: {
           type: "warning",
           title: "Surfacing the spoilboard is its own job",

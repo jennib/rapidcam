@@ -194,10 +194,10 @@ const TABLE = {
   face: {
     name: "Facing",
     label: "Facing (skim a surface flat)",
-    // Takes its extent from the blank or the bed — isValidFor() returns false
-    // for every entity, and the op carries no entityIds.
+    // The blank and the bed give their own extent (isValidFor() returns false
+    // for every entity); a drawn area is picked by clicking inside it.
     blurb:
-      "Skims the top of the blank flat, or surfaces the spoilboard. Takes its own extent, so it needs no geometry selected.",
+      "Skims a surface flat: the top of the blank, the spoilboard, or just the area inside a shape you draw, to bring a high spot down level with the rest. The blank and the spoilboard need no geometry selected.",
     machines: ["mill"],
   },
   // cam/dragKnife.ts: holder offset forward by the blade offset, a swivel about

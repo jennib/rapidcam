@@ -31,6 +31,8 @@ export interface FileMenuCallbacks {
 /** One row of a flyout: its label, and what a click on it does. */
 interface FlyoutEntry {
   label: string;
+  /** Plain-language hover text, for rows whose name alone does not say what they do. */
+  tip?: string;
   onClick: () => void;
 }
 
@@ -98,7 +100,7 @@ export class FileMenu {
     this.item(t("menu.startScreen"), "", () => {
       this.close();
       this.cb.onStartScreen();
-    });
+    }).title = t("menu.startScreenTip");
     this.sep();
     this.item(t("menu.open"), chordCaption("file-open"), () => {
       this.close();
@@ -109,7 +111,7 @@ export class FileMenu {
     this.item(t("menu.compareWith"), "", () => {
       this.close();
       this.cb.onCompare();
-    });
+    }).title = t("menu.compareWithTip");
     // No ellipsis: after the first save this writes straight through to the open
     // file, and a row ending in `…` promises a dialog it will not show.
     this.item(t("menu.save"), chordCaption("file-save"), () => {
@@ -123,27 +125,35 @@ export class FileMenu {
     this.item(t("menu.copyClipboard"), "", () => {
       this.close();
       this.cb.onCopyFile();
-    });
+    }).title = t("menu.copyClipboardTip");
     this.item(t("menu.copyShareLink"), "", () => {
       this.close();
       this.cb.onShareLink();
-    });
+    }).title = t("menu.copyShareLinkTip");
     this.item(t("menu.saveToHub"), "", () => {
       this.close();
       this.cb.onSaveToHub();
-    });
+    }).title = t("menu.saveToHubTip");
     this.sep();
     this.submenuRow(t("menu.import"), [
       { label: t("menu.importSvg"), onClick: () => this.cb.onImportSvg() },
       { label: t("menu.importDxf"), onClick: () => this.cb.onImportDxf() },
-      { label: t("menu.importImage"), onClick: () => this.cb.onImportImage() },
+      {
+        label: t("menu.importImage"),
+        tip: t("menu.importImageTip"),
+        onClick: () => this.cb.onImportImage(),
+      },
       // Import 3D Model (STL)…
       { label: t("menu.importStl"), onClick: () => this.cb.onImportStl() },
     ]);
     this.submenuRow(t("menu.export"), [
       { label: t("menu.exportSvg"), onClick: () => this.cb.onExportSvg() },
       { label: t("menu.exportDxf"), onClick: () => this.cb.onExportDxf() },
-      { label: t("menu.exportStl"), onClick: () => this.cb.onExportStl() },
+      {
+        label: t("menu.exportStl"),
+        tip: t("menu.exportStlTip"),
+        onClick: () => this.cb.onExportStl(),
+      },
     ]);
 
     const examples = getExamples();
@@ -192,12 +202,12 @@ export class FileMenu {
     // A click inside the flyout is not a click outside the menu, as in the dropdown.
     flyout.addEventListener("click", (e) => e.stopPropagation());
     for (const entry of entries) {
-      flyout.appendChild(
-        this.menuRow(entry.label, "", () => {
-          this.close();
-          entry.onClick();
-        }),
-      );
+      const row = this.menuRow(entry.label, "", () => {
+        this.close();
+        entry.onClick();
+      });
+      if (entry.tip) row.title = entry.tip;
+      flyout.appendChild(row);
     }
     document.body.appendChild(flyout);
     this.flyout = flyout;

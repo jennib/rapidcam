@@ -99,8 +99,12 @@ export interface OpState {
   skipStockEdges: boolean;
   /** Rest machining: diameter of the tool that already roughed this pocket. 0 = off. */
   restToolDiameter: number;
-  /** Facing: what gets skimmed. */
-  faceTarget: "stock" | "bed";
+  /** Facing: what gets skimmed — the blank, the spoilboard, or a drawn area. */
+  faceTarget: "stock" | "bed" | "region";
+  /** Facing a drawn area: how far the high spot stands above Z0, mm (>= 0). */
+  faceTop: number;
+  /** Facing a drawn area: keep the cutter's edge inside the line. */
+  faceStayInside: boolean;
   /** Facing: extra travel past the target's edge, mm (on top of the tool radius). */
   faceOverhang: number;
   /** Facing: which way the rows run. */
@@ -202,6 +206,26 @@ export interface OpState {
  * combo-to-prefix table. There were two, and adding a toolpath type updated one
  * of them: a facing op arrived in the dialog named "Drill 1".
  */
+/**
+ * Whether this toolpath names its target by clicking INSIDE enclosed areas
+ * (region seeds) rather than by picking outlines.
+ *
+ * One predicate for every surface that has to agree — the pick handler, the
+ * list it draws, the Apply that saves `regions`, and the reach and start-depth
+ * probes. It was spelled out inline in seven places for pocket / v-carve /
+ * inlay; facing a drawn area is the fourth case, and a copy that missed it
+ * would install the outline picker under an area-picking hint.
+ */
+export function usesRegionPick(
+  state: Pick<OpState, "combo" | "pocketBoundaryMode" | "faceTarget">,
+): boolean {
+  if (state.combo === "face") return state.faceTarget === "region";
+  return (
+    (state.combo === "pocket" || state.combo === "vcarve" || state.combo === "inlay") &&
+    state.pocketBoundaryMode === "regions"
+  );
+}
+
 export function autoOpName(combo: OpCombo, doc: CADDocument): string {
   return autoName(combo, doc);
 }
@@ -327,6 +351,8 @@ export function createInitialOpState(
     finishAllowance: finish?.finishAllowance ?? seed.finishAllowance,
     restToolDiameter: finish?.restToolDiameter ?? 0,
     faceTarget: finish?.faceTarget ?? "stock",
+    faceTop: finish?.faceTop ?? 0,
+    faceStayInside: finish?.faceStayInside ?? false,
     faceOverhang: finish?.faceOverhang ?? 0,
     faceDirection: finish?.faceDirection ?? "x",
     chamferWidth: finish?.chamferWidth ?? seed.chamferWidth,

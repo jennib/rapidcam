@@ -302,6 +302,9 @@ const OP_PARAMS: Record<string, OpParamSpec> = {
   // Facing: extra travel past the target's edge, on top of the tool radius the
   // cutter already overhangs by. 0 is the normal answer, hence the floor.
   faceOverhang: flat("faceOverhang", atLeast(0)),
+  // Facing a drawn area: how far the high spot stands above Z0. Never below
+  // it — a negative top is a finish level, which is what `depth` is for.
+  faceTop: flat("faceTop", atLeast(0)),
   chamferWidth: flat("chamferWidth", atLeast(0)),
   rampAngle: flat("rampAngle", within(0.5, 45)),
   vStep: flat("vStep", atLeast(0.01)),

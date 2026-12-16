@@ -20,11 +20,25 @@ export function rasterRowsWithIslands(
     if (v.y > maxY) maxY = v.y;
   }
 
+  const ys: number[] = [];
+  for (let y = minY + stepoverMM * 0.5; y <= maxY + 1e-9; y += stepoverMM) ys.push(y);
+  return rasterRowsAt(outer, islands, ys);
+}
+
+/**
+ * The scanline engine behind {@link rasterRowsWithIslands}, at rows the caller
+ * chooses. A pocket starts half a stepover in because it finishes its walls
+ * with a contour lap afterwards; facing a drawn shape wants its first and last
+ * rows ON the boundary, so the cutter's edge reaches past it — same intervals,
+ * different rows. Direction alternates per row that has anything to cut.
+ */
+export function rasterRowsAt(outer: Vec2[], islands: Vec2[][], ys: readonly number[]): Vec2[][] {
+  if (outer.length < 3) return [];
   const polygons = [outer, ...islands];
   const rows: Vec2[][] = [];
   let ltr = true;
 
-  for (let y = minY + stepoverMM * 0.5; y <= maxY + 1e-9; y += stepoverMM) {
+  for (const y of ys) {
     interface Event {
       x: number;
       polyIdx: number;
