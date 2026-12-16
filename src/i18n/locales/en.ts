@@ -867,7 +867,7 @@ export const en = {
     "readPolicy": "Read the full privacy policy"
   },
   "disclaimer": {
-    "gateTitle": "Read this before you start",
+    "gateTitle": "Before your first program leaves RapidCAM",
     "title": "Safety & Disclaimer",
     "intro": "RapidCAM turns drawings into toolpaths and G-code for real machines. A wrong setting, a missing clamp or a worn tool can break the tool, ruin the material, start a fire or injure someone. Please read this notice before you use RapidCAM.",
     "checkHeading": "You check every program before it runs",
@@ -881,7 +881,7 @@ export const en = {
     "exceptionsBody": "Nothing in this notice limits a liability that the law does not allow to be limited, such as liability for death or personal injury caused by negligence, for fraud, or for consumer rights you have where you live.",
     "agreeLabel": "I have read this notice and agree to it",
     "agreeButton": "Agree and continue",
-    "gateNote": "If you do not agree, close RapidCAM. You must agree to this notice before you can use it."
+    "gateNote": "You only need to agree once. Drawing and previewing never ask for it; exporting or sending a program does. Cancel to keep working on your design."
   },
   "dialog": {
     "discardTitle": "Discard current drawing?",

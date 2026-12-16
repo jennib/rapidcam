@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultFlipSettings, generateFlipPrograms } from "../src/cam/flip";
 import { generateGCode } from "../src/cam/gcode";
 import { generateRotaryProgram } from "../src/cam/klein";
 import type { CAMOperation } from "../src/cam/types";
+import { recordDisclaimerAccepted } from "../src/core/disclaimer";
 import { applyFile, serializeDoc } from "../src/io/fileio";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity } from "../src/model/entities";
@@ -106,6 +107,9 @@ function body(code: string): string {
 // --- the service: the button's path ------------------------------------------
 
 describe("Send selected (the service)", () => {
+  // A profile that has agreed to the safety notice, so a send goes straight through;
+  // that the notice is asked for first is safetyAgreementAtExport.test.ts's subject.
+  beforeEach(() => recordDisclaimerAccepted());
   afterEach(() => {
     sent.length = 0;
     rotaryOps.length = 0;

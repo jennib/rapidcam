@@ -858,7 +858,7 @@ export const zh: TranslationDictionary = {
     "readPolicy": "阅读完整隐私政策"
   },
   "disclaimer": {
-    "gateTitle": "开始使用前请阅读",
+    "gateTitle": "在您的第一个程序离开 RapidCAM 之前",
     "title": "安全与免责声明",
     "intro": "RapidCAM 将图形转换为真实机床使用的刀路和 G 代码。设置错误、漏装夹具或刀具磨损，都可能损坏刀具、毁坏材料、引起火灾或伤人。使用 RapidCAM 前请先阅读本声明。",
     "checkHeading": "运行前请亲自检查每个程序",
@@ -872,7 +872,7 @@ export const zh: TranslationDictionary = {
     "exceptionsBody": "本声明不限制法律不允许限制的任何责任，例如因过失导致的死亡或人身伤害、欺诈，或您所在地法律赋予您的消费者权利。",
     "agreeLabel": "我已阅读本声明并同意",
     "agreeButton": "同意并继续",
-    "gateNote": "如不同意，请关闭 RapidCAM。您必须同意本声明后才能使用。"
+    "gateNote": "只需同意一次。绘图和预览从不需要同意；导出或发送程序时才需要。点击取消可继续编辑您的设计。"
   },
   "dialog": {
     "discardTitle": "放弃当前的绘图？",

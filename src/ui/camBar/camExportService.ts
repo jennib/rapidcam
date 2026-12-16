@@ -58,6 +58,7 @@ import { lintMessage } from "../lintMessages";
 import { choiceDialog, confirmDialog } from "../modal";
 import { type SendTarget, showSenderDialog } from "../senderDialog";
 import { showSerialControlDialog } from "../serialControlDialog";
+import { requireSafetyAgreement } from "../disclaimerDialog";
 import { maybeShowSharePrompt } from "../sharePrompt";
 import { toast } from "../toast";
 import { estimateOptsFromPrefs, gcodeOptionsFromPrefs } from "./gcodeOptions";
@@ -311,6 +312,7 @@ export class CamExportService {
       toast(t("export.addToolpathFirst"));
       return;
     }
+    if (!(await requireSafetyAgreement())) return;
     if (this.doc.isLaser && isBinaryLaserPost(this.getLaserPost())) {
       if ((this.doc.nestSheets?.count ?? 1) > 1) {
         toast(t("nest.exportNoBinary"));
@@ -454,6 +456,7 @@ export class CamExportService {
     opts: { what?: string } = {},
   ): Promise<void> {
     if (ops.length === 0) return;
+    if (!(await requireSafetyAgreement())) return;
     if (this.doc.isLaser && isBinaryLaserPost(this.getLaserPost())) {
       await this.exportBinaryLaser(ops, baseName, opts);
       return;
@@ -474,6 +477,7 @@ export class CamExportService {
 
   /** Export a single operation. */
   public async exportSingleOp(op: CAMOperation, index: number): Promise<void> {
+    if (!(await requireSafetyAgreement())) return;
     if (op.type === "inlay") {
       await this.exportInlayPrograms([op], `op${index + 1}-${op.name}`);
       return;
@@ -691,6 +695,7 @@ export class CamExportService {
       toast(t("export.ruidaNoSend"));
       return;
     }
+    if (!(await requireSafetyAgreement())) return;
     showSenderDialog((selectedApp) => {
       void this.doSendToMachine(selectedApp, ops);
     });

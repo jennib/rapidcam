@@ -48,7 +48,7 @@ export async function startRenderHost(
     (key) => localStorage.setItem(key, "denied"),
     StorageKeys.analyticsConsent,
   );
-  // Agree to the safety notice too, or its gate covers the canvas on a fresh profile.
+  // Agree to the safety notice too, as a profile that has exported before would have.
   await page.addInitScript(
     ({ key, version }) => localStorage.setItem(key, version),
     { key: StorageKeys.disclaimerAccepted, version: DISCLAIMER_VERSION },

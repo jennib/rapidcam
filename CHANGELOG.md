@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The safety notice no longer blocks the app when you open it.** It used to cover everything on the first visit, before the welcome screen and before a shared design could be seen. Now it appears the first time a program would leave RapidCAM: Generate G-code, an export of selected or single toolpaths, Send to machine, Export as tiles, or the desktop app's `post_gcode`. Cancel (or Escape) stops that export and leaves you with your design; agreeing is asked once, as before. The notice's text is unchanged, so anyone who has already agreed is not asked again. It is still under Help → Safety & Disclaimer.
+
 ## [2.10.0] — 2026-12-15
 
 ### Added

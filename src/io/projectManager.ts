@@ -1,6 +1,8 @@
 import { track } from "../analytics";
 import { coverageSmoothingTolMM, traceImageOutline } from "../cam/imageTrace";
 import type { PostResult } from "../cam/postPrograms";
+import { disclaimerAccepted } from "../core/disclaimer";
+import { requireSafetyAgreement } from "../ui/disclaimerDialog";
 import { hasSilhouette } from "../cam/stlHeightfield";
 import { isFontResolvable } from "../core/fontManager";
 import type { Vec2 } from "../core/vec2";
@@ -608,6 +610,16 @@ export class ProjectManager {
    * processor, custom start/end). Throws when there are no CAM operations.
    */
   async postCurrentFile(): Promise<PostResult> {
+    // An agent posting for the person is a program leaving the app like any export, so
+    // it needs the safety agreement too. The call cannot wait on a click it has no way
+    // to see, so it puts the notice up in the window and refuses; the agent says so and
+    // retries once the person has agreed.
+    if (!disclaimerAccepted()) {
+      void requireSafetyAgreement();
+      throw new Error(
+        "the safety notice has not been agreed to yet. It is open in the RapidCAM window: agree to it there, then try again.",
+      );
+    }
     const { postPrograms } = await import("../cam/postPrograms");
     return postPrograms(this.doc, this.currentFileName, gcodeOptionsFromPrefs(this.doc));
   }

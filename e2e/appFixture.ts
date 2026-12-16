@@ -36,9 +36,9 @@ export const APP_URL = "http://127.0.0.1:5173/";
 
 /**
  * Agree to the current safety notice before the app boots, as a person who has used it
- * before would have. Without this the first-launch gate (ui/disclaimerDialog.ts) covers
- * every spec. Only a spec that tests the gate itself (e2e/disclaimer-gate.e2e.ts) should
- * skip it.
+ * before would have. Without this the notice (ui/disclaimerDialog.ts) comes up over the
+ * first export or send in any spec that makes one. Only a spec that tests the notice
+ * itself (e2e/disclaimer-gate.e2e.ts) should skip it.
  */
 export async function acceptDisclaimer(page: Page): Promise<void> {
   await page.addInitScript(

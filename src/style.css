@@ -3339,8 +3339,8 @@ body:has(.tp-backdrop, .welcome-backdrop, .disclaimer-backdrop) #analytics-conse
 }
 
 /* ---------- Safety notice & disclaimer (ui/disclaimerDialog.ts) ----------
-   The first-launch gate and Help → Safety & Disclaimer share this shell. Above the
-   welcome screen (2000), so the gate is never painted under it. */
+   The notice asked for at the first export and Help → Safety & Disclaimer share this
+   shell. Above every other dialog (the welcome screen is 2000). */
 .disclaimer-backdrop {
   position: fixed;
   inset: 0;
@@ -3419,8 +3419,9 @@ body:has(.tp-backdrop, .welcome-backdrop, .disclaimer-backdrop) #analytics-conse
   margin-top: 2px;
 }
 
-.disclaimer-agree {
-  align-self: flex-start;
+.disclaimer-buttons {
+  display: flex;
+  gap: 8px;
 }
 
 .disclaimer-agree:disabled {

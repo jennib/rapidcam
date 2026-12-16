@@ -879,7 +879,7 @@ export const de: TranslationDictionary = {
     "readPolicy": "Die vollständige Datenschutzerklärung lesen"
   },
   "disclaimer": {
-    "gateTitle": "Bitte lesen Sie dies, bevor Sie beginnen",
+    "gateTitle": "Bevor Ihr erstes Programm RapidCAM verlässt",
     "title": "Sicherheit und Haftungsausschluss",
     "intro": "RapidCAM erzeugt aus Zeichnungen Werkzeugwege und G-Code für echte Maschinen. Eine falsche Einstellung, eine fehlende Spannung oder ein verschlissenes Werkzeug kann das Werkzeug beschädigen, das Material ruinieren, einen Brand auslösen oder jemanden verletzen. Bitte lesen Sie diesen Hinweis, bevor Sie RapidCAM verwenden.",
     "checkHeading": "Sie prüfen jedes Programm, bevor es läuft",
@@ -893,7 +893,7 @@ export const de: TranslationDictionary = {
     "exceptionsBody": "Dieser Hinweis beschränkt keine Haftung, die gesetzlich nicht beschränkt werden darf, etwa die Haftung für Tod oder Personenschäden infolge fahrlässigen Handelns, für Betrug oder für Verbraucherrechte, die Ihnen an Ihrem Wohnort zustehen.",
     "agreeLabel": "Ich habe diesen Hinweis gelesen und stimme ihm zu",
     "agreeButton": "Zustimmen und fortfahren",
-    "gateNote": "Wenn Sie nicht zustimmen, schließen Sie RapidCAM. Sie müssen diesem Hinweis zustimmen, bevor Sie es verwenden können."
+    "gateNote": "Sie müssen nur einmal zustimmen. Zeichnen und Vorschau brauchen keine Zustimmung, das Exportieren oder Senden eines Programms schon. Mit Abbrechen arbeiten Sie weiter an Ihrem Entwurf."
   },
   "dialog": {
     "discardTitle": "Aktuelle Zeichnung verwerfen?",
