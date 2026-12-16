@@ -2764,8 +2764,8 @@ export const es: TranslationDictionary = {
       "choices": {
         "thumbPull": {
           "0": "Ninguno",
-          "1": "Muesca de media luna",
-          "2": "Orificio central"
+          "1": "Agujero para el dedo",
+          "2": "Hendidura para el dedo"
         }
       }
     },

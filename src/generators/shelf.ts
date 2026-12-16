@@ -125,10 +125,14 @@ export const shelf: Generator = {
     for (let i = 0; i < totalShelvesToCut; i++) {
       const yPos = i * (depth + g);
       const isTopBottom = topBottomRabbet === 1 && (i === 0 || i === totalShelvesToCut - 1);
-      const shelfPts =
-        isBlind && !isTopBottom
-          ? notchedShelf(cutShelfW, depth, actualBlindInset, dadoDepth)
-          : rectPoly(0, 0, cutShelfW, depth);
+      // Notched whenever the side's slot is blind — and the rabbets ARE blind
+      // when the dados are: they are cut by the same loop below, stopped the
+      // same `actualBlindInset` short of the front. An unnotched top or bottom
+      // ran its full-depth ends into that solid stop at all four corners
+      // (test/generatorAssemblyFit.test.ts, the default settings).
+      const shelfPts = isBlind
+        ? notchedShelf(cutShelfW, depth, actualBlindInset, dadoDepth)
+        : rectPoly(0, 0, cutShelfW, depth);
 
       const label = isTopBottom ? (i === 0 ? "panel-bottom" : "panel-top") : `shelf-${i}`;
       profiles.push(keyed(label, shift(shelfPts, xShelf, yPos)));

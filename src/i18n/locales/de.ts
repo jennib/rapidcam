@@ -2763,8 +2763,8 @@ export const de: TranslationDictionary = {
       "choices": {
         "thumbPull": {
           "0": "Keiner",
-          "1": "Halbmondförmige Aussparung",
-          "2": "Mittelloch"
+          "1": "Griffloch",
+          "2": "Griffmulde"
         }
       }
     },

@@ -2756,8 +2756,8 @@ export const fr: TranslationDictionary = {
       "choices": {
         "thumbPull": {
           "0": "Aucune",
-          "1": "Encoche en demi-lune",
-          "2": "Trou central"
+          "1": "Trou pour le doigt",
+          "2": "Creux pour le doigt"
         }
       }
     },
