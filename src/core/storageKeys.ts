@@ -48,7 +48,7 @@
  * that test instead — one deliberate line per key.
  */
 export const StorageKeys = {
-  /** Analytics consent choice ("granted" | "denied"). */
+  /** Analytics choice: "denied" turns it off; absent (the default) or "granted" means on. */
   analyticsConsent: "rcam:analytics-consent",
   /**
    * Session-replay consent choice ("granted" | "denied"). Separate from, and

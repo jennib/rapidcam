@@ -92,7 +92,7 @@
       </header>
 
       <h1>Privacy</h1>
-      <p class="muted">Last updated 25 September 2026.</p>
+      <p class="muted">Last updated 16 December 2026.</p>
 
       <p>
         RapidCAM is parametric CAD/CAM for desktop CNC. It runs in your browser at
@@ -106,15 +106,16 @@
       <ul>
         <li>Your designs stay on your device unless you choose to send them somewhere.</li>
         <li>
-          Usage analytics and crash reports are <strong>off until you say yes</strong>, and never
-          collected at all if your browser sends Do Not Track.
+          Usage analytics and crash reports are <strong>on by default</strong>. You can turn them
+          off at any time, and they are never collected at all if your browser sends Do Not Track.
         </li>
         <li>
           Session replay, which records your screen including your drawing, is a separate,
           stricter opt-in that is off by default.
         </li>
         <li>
-          You can change both at any time under <strong>Help ▸ Privacy &amp; Analytics</strong>.
+          You can turn either off, or replay on, at any time under
+          <strong>Help ▸ Privacy &amp; Analytics</strong>.
         </li>
       </ul>
 
@@ -135,14 +136,15 @@
         September 2026, and anything stored under the old address stayed there.
       </p>
 
-      <h2 id="analytics">Analytics and crash reports — only if you allow them</h2>
+      <h2 id="analytics">Analytics and crash reports — on unless you turn them off</h2>
       <p>
-        On first use RapidCAM asks whether it may send anonymous usage analytics and crash
-        reports. Until you answer yes, nothing is sent, and the analytics code is not even
-        downloaded. If your browser sends Do Not Track, you are never asked and nothing is ever
-        sent.
+        RapidCAM sends usage analytics and crash reports from the first time you open it, so we
+        can see which parts of the app people use and fix what breaks. You are not asked first.
+        Turn them off under <strong>Help ▸ Privacy &amp; Analytics</strong>: from then on nothing
+        is sent, and the analytics code is not downloaded on later visits. If your browser sends
+        Do Not Track, nothing is ever sent.
       </p>
-      <p>If you allow it, RapidCAM sends:</p>
+      <p>Unless you turn it off, RapidCAM sends:</p>
       <ul>
         <li>
           which parts of the app you use — coarse events such as "tool activated" or "file
@@ -160,9 +162,9 @@
       <p>
         It does <strong>not</strong> send your geometry. A design opened from a share link is
         removed from the page address before analytics starts, so it cannot be recorded with a
-        page view. Analytics is anonymous: RapidCAM does not attach your name or email to it. To
-        recognise a returning visit, the analytics service stores an anonymous identifier in your
-        browser once you have allowed it.
+        page view. RapidCAM does not attach your name or email to analytics. To recognise a
+        returning visit, the analytics service stores a random identifier in your browser; it is
+        not used anywhere else and is removed when you clear this site's data.
       </p>
       <p>
         <strong>Session replay</strong> is a second, separate choice, off unless you tick it. It
@@ -172,8 +174,8 @@
       <p>
         Analytics, crash reports and replays are processed by <strong>PostHog</strong>, in the
         United States. Change your choices at any time under
-        <strong>Help ▸ Privacy &amp; Analytics</strong>; turning them off stops anything further
-        being sent.
+        <strong>Help ▸ Privacy &amp; Analytics</strong>; turning analytics off stops anything
+        further being sent.
       </p>
 
       <h2 id="when-you-ask">What leaves your device only when you ask</h2>
@@ -249,7 +251,9 @@
         <a href="mailto:tutti.studios@gmail.com">tutti.studios@gmail.com</a>.
       </p>
       <p>
-        If you are in the UK or EU: the lawful basis for analytics, crash reports and replay is your
+        If you are in the UK or EU: the lawful basis for usage analytics and crash reports is our
+        legitimate interest in finding and fixing problems and improving the app, and you can
+        object at any time by turning them off. The lawful basis for session replay is your
         consent, which you can withdraw at any time. Everything else RapidCAM does with your data
         is done on your own device, at your request.
       </p>

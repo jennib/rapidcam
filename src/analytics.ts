@@ -1,21 +1,22 @@
 /**
  * Privacy-respecting analytics wrapper around PostHog.
  *
- * Nothing is captured until the user gives explicit, informed consent:
+ * Usage analytics and crash reports are ON by default, and can be turned off:
  *   - Importing this module has NO side effects (no network, no init).
- *   - `track()` is a no-op until consent is granted and PostHog is initialised.
- *   - Browsers with "Do Not Track" enabled are never tracked, and aren't even
- *     shown the consent banner.
- *   - The PostHog library itself is loaded lazily (dynamic import) only once
- *     consent is granted, so it never enters the bundle that decline/DNT users
- *     download — it's a separate chunk fetched on demand.
+ *   - `startAnalytics()` (called once at startup) initialises PostHog unless the
+ *     person turned analytics off in Help → Privacy & Analytics.
+ *   - `track()` is a no-op until PostHog is initialised, and after it is off.
+ *   - Browsers with "Do Not Track" enabled are never tracked.
+ *   - Session replay, which records the on-screen drawing, is a separate opt-in
+ *     and stays off unless turned on.
+ *   - The PostHog library itself is loaded lazily (dynamic import), so it never
+ *     enters the bundle that opted-out/DNT users download.
  *
- * Consent is stored in localStorage so the choice persists across sessions and
- * can be revoked. Call `showConsentBannerIfNeeded()` once at startup.
+ * The choice is stored in localStorage: "denied" means off; no value, or
+ * "granted", means on.
  */
 import type { CaptureResult, PostHog } from "posthog-js";
 import { StorageKeys } from "./core/storageKeys";
-import { onLocaleChange, t } from "./i18n";
 
 const CONSENT_KEY = StorageKeys.analyticsConsent;
 const REPLAY_CONSENT_KEY = StorageKeys.analyticsReplayConsent;
@@ -54,6 +55,11 @@ export function getConsent(): Consent | null {
   return readConsent(CONSENT_KEY);
 }
 
+/** Whether usage analytics is on: everyone is, unless they turned it off. */
+export function analyticsOn(): boolean {
+  return getConsent() !== "denied";
+}
+
 /**
  * Consent for session replay specifically. Replay captures the on-screen
  * drawing (canvas pixels), which is not anonymous, so it is a separate, stricter
@@ -89,14 +95,15 @@ export function dropBenignBrowserNoise(event: CaptureResult | null): CaptureResu
 }
 
 /**
- * Initialise PostHog. Only ever runs once, and only with consent + no DNT.
+ * Initialise PostHog. Only ever runs once, and never when analytics is turned
+ * off or DNT is set.
  * The library is dynamically imported here so it's code-split out of the main
  * bundle — decline/DNT users never download it.
  */
 export async function initAnalytics(): Promise<void> {
   if (initialised) return;
   if (doNotTrack()) return;
-  if (getConsent() !== "granted") return;
+  if (!analyticsOn()) return;
 
   const key = import.meta.env.VITE_POSTHOG_KEY;
   if (!key) return;
@@ -196,10 +203,10 @@ export function captureError(err: unknown, context?: Record<string, unknown>): v
 
     if (!initialised || !posthog) {
       // PostHog loads via dynamic import, so there is a window at startup where
-      // consent is granted but the library is still in flight — exactly when the
+      // analytics is on but the library is still in flight — exactly when the
       // worst errors (boot, document restore) happen. Hold those, and ONLY those:
-      // a user who has not consented, or declined, gets nothing buffered.
-      if (getConsent() === "granted" && !doNotTrack()) pendingErrors.push([err, context]);
+      // a person who turned analytics off, or sends DNT, gets nothing buffered.
+      if (analyticsOn() && !doNotTrack()) pendingErrors.push([err, context]);
       return;
     }
 
@@ -315,128 +322,14 @@ export function setConsentChoices(analytics: boolean, replay: boolean): Promise<
 }
 
 /**
- * On startup: if the user already chose, honour it silently (initialising
- * PostHog only when previously granted). Otherwise — and only when DNT is not
- * set — show a small, non-blocking consent banner.
+ * On startup: analytics is ON by default. PostHog starts unless the person has
+ * turned it off (Help → Privacy & Analytics) or the browser sends Do Not Track.
+ * There is no banner: asking on arrival was one more thing between a newcomer and
+ * the app, and almost nobody said yes, so the data covered a handful of visitors.
+ * Session replay is NOT part of the default; it stays off until turned on there.
  */
-export function showConsentBannerIfNeeded(): void {
-  if (doNotTrack()) return; // never track, never nag
-
-  const existing = getConsent();
-  if (existing === "granted") {
-    void initAnalytics();
-    return;
-  }
-  if (existing === "denied") return;
-
-  renderBanner();
-}
-
-function renderBanner(): void {
-  if (document.getElementById("analytics-consent-banner")) return;
-
-  const banner = document.createElement("div");
-  banner.id = "analytics-consent-banner";
-  banner.setAttribute("role", "dialog");
-  banner.setAttribute("aria-label", t("analytics.ariaLabel"));
-  banner.style.cssText = [
-    "position:fixed",
-    // Anchor to the BOTTOM. As a popover this element is in the top layer with
-    // the UA `[popover]:popover-open { inset:0 }` rule; setting only `bottom`
-    // left the UA `top:0` in force, so the banner rendered pinned to the TOP,
-    // covering the menu bar and reading as a second modal over the New Project
-    // dialog. An explicit four-side inset (top:auto) overrides that.
-    "inset:auto 16px 16px 16px",
-    "max-width:520px",
-    "margin:0 auto",
-    "z-index:10000",
-    "background:#1e1e1e",
-    "color:#ddd",
-    "border:1px solid #3a3a3a",
-    "border-radius:8px",
-    "padding:14px 16px",
-    "box-shadow:0 4px 16px rgba(0,0,0,0.4)",
-    "font:13px/1.5 system-ui,sans-serif",
-    "display:flex",
-    "gap:12px",
-    "align-items:center",
-    "flex-wrap:wrap",
-  ].join(";");
-
-  const text = document.createElement("span");
-  text.style.flex = "1 1 240px";
-  text.textContent = t("analytics.bannerText");
-
-  // Separate, opt-in-only checkbox for session replay. This records the actual
-  // on-screen drawing (canvas pixels), so it's clearly distinguished from the
-  // anonymous usage events above and left unchecked by default.
-  const replayLabel = document.createElement("label");
-  replayLabel.style.cssText = [
-    "flex:1 1 100%",
-    "display:flex",
-    "gap:8px",
-    "align-items:flex-start",
-    "cursor:pointer",
-    "color:#bbb",
-    "font-size:12px",
-  ].join(";");
-  const replayCheck = document.createElement("input");
-  replayCheck.type = "checkbox";
-  replayCheck.style.marginTop = "2px";
-  const replayText = document.createElement("span");
-  replayText.textContent = t("analytics.replayLabel");
-  replayLabel.append(replayCheck, replayText);
-
-  const accept = document.createElement("button");
-  accept.textContent = t("analytics.allow");
-  const decline = document.createElement("button");
-  decline.textContent = t("analytics.decline");
-
-  for (const b of [accept, decline]) {
-    b.style.cssText = [
-      "padding:6px 14px",
-      "border-radius:6px",
-      "border:1px solid #4a4a4a",
-      "cursor:pointer",
-      "font:inherit",
-      "white-space:nowrap",
-    ].join(";");
-  }
-  accept.style.background = "#2d6cdf";
-  accept.style.color = "#fff";
-  accept.style.borderColor = "#2d6cdf";
-  decline.style.background = "transparent";
-  decline.style.color = "#ddd";
-
-  const relabel = () => {
-    banner.setAttribute("aria-label", t("analytics.ariaLabel"));
-    text.textContent = t("analytics.bannerText");
-    replayText.textContent = t("analytics.replayLabel");
-    accept.textContent = t("analytics.allow");
-    decline.textContent = t("analytics.decline");
-  };
-  const unhookLocale = onLocaleChange(relabel);
-
-  const close = () => {
-    unhookLocale();
-    banner.remove();
-  };
-  accept.addEventListener("click", () => {
-    grantConsent(replayCheck.checked);
-    close();
-  });
-  decline.addEventListener("click", () => {
-    denyConsent();
-    close();
-  });
-
-  banner.append(text, replayLabel, accept, decline);
-
-  if (banner.showPopover) {
-    banner.setAttribute("popover", "manual");
-    document.body.appendChild(banner);
-    banner.showPopover();
-  } else {
-    document.body.appendChild(banner);
-  }
+export function startAnalytics(): void {
+  if (doNotTrack()) return; // never track
+  if (!analyticsOn()) return;
+  void initAnalytics();
 }

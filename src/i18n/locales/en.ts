@@ -849,18 +849,11 @@ export const en = {
     "saveAsDefault": "Save as default",
     "createProject": "Create Project"
   },
-  "analytics": {
-    "ariaLabel": "Analytics consent",
-    "bannerText": "RapidCAM can send anonymous usage analytics and crash reports to help improve the app. Nothing is collected unless you allow it.",
-    "replayLabel": "Also allow session replay, which records my on-screen drawing to help debug issues. (Optional — leave unchecked to keep your geometry private.)",
-    "allow": "Allow analytics",
-    "decline": "No thanks"
-  },
   "privacy": {
     "title": "Privacy & Analytics",
     "dntIntro": "Your browser has Do Not Track enabled, so RapidCAM collects nothing and never will — these settings are disabled.",
-    "normalIntro": "All processing is local. Choose what, if anything, RapidCAM may send to help improve the app. You can change this at any time.",
-    "analyticsHeading": "Anonymous usage analytics and crash reports",
+    "normalIntro": "Usage analytics and crash reports are on by default: they show what people use and what breaks, so it can be fixed. Untick them here to turn them off at any time. Session replay stays off unless you tick it.",
+    "analyticsHeading": "Usage analytics and crash reports",
     "analyticsDetail": "Coarse interaction events (e.g. \"tool activated\"), and the error message and stack trace when something goes wrong. No geometry.",
     "replayHeading": "Session replay",
     "replayDetail": "Records the pixels of your on-screen drawing so replays show the geometry. Leave off to keep your geometry private.",

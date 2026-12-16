@@ -863,18 +863,11 @@ export const es: TranslationDictionary = {
     "saveAsDefault": "Guardar como predeterminado",
     "createProject": "Crear proyecto"
   },
-  "analytics": {
-    "ariaLabel": "Consentimiento de análisis",
-    "bannerText": "RapidCAM puede enviar estadísticas de uso anónimas e informes de errores para mejorar la aplicación. No se recopila nada a menos que lo autorices.",
-    "replayLabel": "Permitir también reproducción de sesión para depuración visual. (Opcional — mantén desmarcado para privacidad total).",
-    "allow": "Permitir análisis",
-    "decline": "No, gracias"
-  },
   "privacy": {
     "title": "Privacidad y análisis",
     "dntIntro": "Tu navegador tiene activado 'No rastrear' (DNT), por lo que RapidCAM no recopila nada y estos ajustes están desactivados.",
-    "normalIntro": "Todo el procesamiento es local. Elige si RapidCAM puede enviar información para mejorar la aplicación. Puedes modificar esto en cualquier momento.",
-    "analyticsHeading": "Estadísticas de uso anónimas e informes de fallos",
+    "normalIntro": "Las estadísticas de uso y los informes de fallos están activados por defecto: muestran qué se usa y qué falla, para poder corregirlo. Desmárcalos aquí para desactivarlos en cualquier momento. La reproducción de sesión sigue desactivada a menos que la marques.",
+    "analyticsHeading": "Estadísticas de uso e informes de fallos",
     "analyticsDetail": "Eventos generales de interacción (ej. \"herramienta activada\"), mensajes de error y trazas de depuración. Sin datos de geometría.",
     "replayHeading": "Reproducción de sesión",
     "replayDetail": "Registra visualmente la sesión en pantalla para reproducir errores. Desactívalo para mantener la geometría completamente privada.",

@@ -1,13 +1,11 @@
-import { getConsent, getReplayConsent, isDoNotTrack, setConsentChoices } from "../analytics";
+import { analyticsOn, getReplayConsent, isDoNotTrack, setConsentChoices } from "../analytics";
 import { onLocaleChange, t } from "../i18n";
 import { registerModal } from "./modal";
 
 /**
- * Help → Privacy & Analytics. Lets the user view and change both consents at
- * any time (the banner only appears once), including turning session replay off
- * after they'd turned it on. Mirrors the banner's two-tier model: usage
- * analytics, plus a stricter, separate opt-in for session replay (which records
- * the on-screen drawing).
+ * Help → Privacy & Analytics: where analytics is turned off. Usage analytics and
+ * crash reports are on by default (no banner asks); session replay, which records
+ * the on-screen drawing, is a separate opt-in that is off until ticked here.
  */
 export function showPrivacyDialog(): void {
   const backdrop = document.createElement("div");
@@ -45,7 +43,7 @@ export function showPrivacyDialog(): void {
   // --- Usage analytics row ---
   const analyticsCheck = document.createElement("input");
   analyticsCheck.type = "checkbox";
-  analyticsCheck.checked = getConsent() === "granted";
+  analyticsCheck.checked = analyticsOn();
   const { row: analyticsRow, h: analyticsH, d: analyticsD } = labelledRow(
     analyticsCheck,
     t("privacy.analyticsHeading"),

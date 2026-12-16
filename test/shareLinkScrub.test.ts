@@ -9,7 +9,7 @@ import { consumeSharedDesign, shareUrlForFile } from "../src/io/shareLink";
  *
  * That holds only because `consumeSharedDesign` clears the fragment
  * SYNCHRONOUSLY — before its first `await` — and App's constructor calls it
- * before main.ts reaches `showConsentBannerIfNeeded()`, which is what starts
+ * before main.ts reaches `startAnalytics()`, which is what starts
  * analytics (itself only after an async import). A refactor that awaits anything
  * above the `replaceState` would leave the design in the URL while PostHog
  * records its first page view.

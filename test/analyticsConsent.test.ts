@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { StorageKeys } from "../src/core/storageKeys";
 
 /**
- * Guards the privacy invariant that session replay (canvas-pixel capture) is a
+ * Usage analytics is ON by default and can be turned off; session replay stays
+ * opt-in. Guards that the default-on covers analytics only, never replay, and
+ * that "off" and Do Not Track both still mean nothing starts.
+ *
+ * Also guards the older invariant that session replay (canvas-pixel capture) is a
  * separate, opt-in-only consent: allowing usage analytics must NOT enable
  * replay, and PostHog must be initialised with recording disabled unless the
  * user explicitly opted in. Regression test for the original bug where
@@ -101,6 +105,40 @@ describe("analytics consent", () => {
     const a = await import("../src/analytics");
     await a.grantConsent(true);
     expect(initMock).not.toHaveBeenCalled();
+  });
+
+  test("with no choice recorded, startup turns analytics on, with replay OFF", async () => {
+    const a = await import("../src/analytics");
+    expect(a.getConsent()).toBeNull();
+    expect(a.analyticsOn()).toBe(true);
+    a.startAnalytics();
+    await vi.waitFor(() => expect(initMock).toHaveBeenCalledTimes(1));
+    expect(initMock.mock.calls[0][1].disable_session_recording).toBe(true);
+  });
+
+  test("turned off: startup does not initialise", async () => {
+    localStorage.setItem(CONSENT, "denied");
+    const a = await import("../src/analytics");
+    expect(a.analyticsOn()).toBe(false);
+    a.startAnalytics();
+    await a.initAnalytics();
+    expect(initMock).not.toHaveBeenCalled();
+  });
+
+  test("Do Not Track with no choice recorded: startup does not initialise", async () => {
+    vi.stubGlobal("navigator", { doNotTrack: "1" });
+    const a = await import("../src/analytics");
+    a.startAnalytics();
+    await a.initAnalytics();
+    expect(initMock).not.toHaveBeenCalled();
+  });
+
+  test("startup draws no banner", async () => {
+    const a = await import("../src/analytics");
+    const created = vi.fn();
+    vi.stubGlobal("document", { createElement: created, getElementById: () => null, body: {} });
+    a.startAnalytics();
+    expect(created).not.toHaveBeenCalled();
   });
 
   test("missing VITE_POSTHOG_KEY skips initialization", async () => {

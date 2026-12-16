@@ -31,9 +31,7 @@ interface ModalEntry {
 const stack: ModalEntry[] = [];
 
 /**
- * Backdrop classes that count as "a modal" for shortcut-gating purposes. Exported because the
- * consent banner's hide rule in style.css repeats it (CSS cannot import), and a test holds the two
- * equal.
+ * Backdrop classes that count as "a modal" for shortcut-gating purposes.
  */
 export const BACKDROP_SELECTOR = ".tp-backdrop, .welcome-backdrop, .disclaimer-backdrop";
 /** Editor dialogs Escape may dismiss (excludes the welcome/start overlay). */
