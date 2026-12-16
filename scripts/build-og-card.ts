@@ -96,11 +96,12 @@ const ICON = `
  * The card's copy. Kept here, in one place, so the wording that reaches link
  * previews is reviewable as text rather than buried in an image.
  *
- * Nothing here may claim the product costs nothing. `test/positioningClaims.test.ts`
+ * Nothing here may claim the product costs nothing, or that its source is
+ * published — it is neither (see LICENSE). `test/positioningClaims.test.ts`
  * polices that across the text surfaces but CANNOT read a PNG, so this file is
  * the only form of the card's words a check can reach. Note this comment states
- * the rule WITHOUT using the banned word: the file is itself one of those
- * policed surfaces, so spelling it out here would fail the very check it is
+ * the rule WITHOUT using the banned phrases: the file is itself one of those
+ * policed surfaces, so spelling them out here would fail the very check it is
  * describing.
  */
 const COPY = {
