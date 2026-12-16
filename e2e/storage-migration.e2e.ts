@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { StorageKeys } from "../src/core/storageKeys";
 import { APP_URL, acceptDisclaimer, waitForApp } from "./appFixture";
 
@@ -71,15 +71,28 @@ test("a pre-rename machine profile survives the rename", async ({ page }) => {
   expect(after.analyticsConsent).toBe("denied");
 });
 
+/** Open Help → Privacy & Analytics past the start screen and read the analytics box. */
+async function analyticsBoxTicked(page: Page): Promise<boolean> {
+  const welcome = page.locator(".welcome-backdrop");
+  await welcome.locator(".welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+  await expect(welcome).toHaveCount(0);
+  await page.locator("button.btn", { hasText: /^Help$/ }).click();
+  await page.locator(".fmenu-item", { hasText: "Privacy & Analytics" }).click();
+  const box = page.locator(".about-dialog input[type=checkbox]").first();
+  await expect(box).toBeVisible();
+  return box.isChecked();
+}
+
 /**
  * The privacy property, driven end to end rather than asserted about a string.
  *
- * A consent that fails to migrate does not read as "denied" — it reads as
- * "never asked", and the app's response to "never asked" is to put the banner
- * back up. So the real test is not what is in storage, it is whether a user who
- * already said no gets asked again.
+ * Analytics is on by default, so a "turned off" that fails to migrate does not
+ * read as off: it reads as "no choice", and no choice means ON. A user who turned
+ * analytics off before the rename would be tracked again without being asked. So
+ * the real test is what the app itself shows them in Help → Privacy & Analytics.
  */
-test("a user who declined analytics before the rename is not asked again", async ({ page }) => {
+test("a user who turned analytics off before the rename still has it off", async ({ page }) => {
   await acceptDisclaimer(page);
   await page.goto(APP_URL);
   await waitForApp(page);
@@ -92,20 +105,14 @@ test("a user who declined analytics before the rename is not asked again", async
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
-  await expect(page.locator("#analytics-consent-banner")).toHaveCount(0);
+  expect(await analyticsBoxTicked(page)).toBe(false);
 });
 
 /**
- * Positive control for the test above. "The banner is absent" passes just as
- * happily if the banner were deleted, renamed, or broken — so prove that this
- * same page, with no consent recorded at all, really does create it.
- *
- * It asserts the SAME KIND of thing the test above does (a count), not visibility: the banner
- * steps aside while a dialog is open, and the start screen is one, so on this page it exists but
- * is hidden until the dialog closes. That it then shows and can be answered is
- * consent-clickthrough.e2e.ts's job.
+ * Positive control for the test above, reading the SAME box: "unticked" passes just as
+ * happily if the dialog never read storage at all. With no choice recorded, it is ticked.
  */
-test("the control: with no consent recorded, the banner does appear", async ({ page }) => {
+test("the control: with no choice recorded, analytics shows as on", async ({ page }) => {
   await acceptDisclaimer(page);
   await page.goto(APP_URL);
   await waitForApp(page);
@@ -114,7 +121,7 @@ test("the control: with no consent recorded, the banner does appear", async ({ p
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
-  await expect(page.locator("#analytics-consent-banner")).toHaveCount(1);
+  expect(await analyticsBoxTicked(page)).toBe(true);
 });
 
 /**

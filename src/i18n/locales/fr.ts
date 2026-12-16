@@ -855,18 +855,11 @@ export const fr: TranslationDictionary = {
     "saveAsDefault": "Enregistrer par défaut",
     "createProject": "Créer le projet"
   },
-  "analytics": {
-    "ariaLabel": "Consentement analytique",
-    "bannerText": "RapidCAM peut envoyer des données d'utilisation anonymes et des rapports de plantage pour améliorer l'application. Rien n'est collecté sans votre autorisation.",
-    "replayLabel": "Autoriser également la relecture de session, qui enregistre le dessin à l'écran pour faciliter le débogage. (Optionnel — laissez décoché pour préserver la confidentialité de votre géométrie.)",
-    "allow": "Autoriser l'analytique",
-    "decline": "Non merci"
-  },
   "privacy": {
     "title": "Confidentialité et analytique",
     "dntIntro": "Votre navigateur a activé l'option « Ne pas me suivre » (Do Not Track). RapidCAM ne collecte donc rien et ne le fera jamais — ces réglages sont désactivés.",
-    "normalIntro": "Tout le traitement est local. Choisissez ce que RapidCAM peut envoyer pour aider à améliorer l'application. Vous pouvez modifier ce choix à tout moment.",
-    "analyticsHeading": "Analytique d'utilisation anonyme et rapports de plantage",
+    "normalIntro": "Les statistiques d'utilisation et les rapports de plantage sont activés par défaut : ils montrent ce qui est utilisé et ce qui ne fonctionne pas, pour pouvoir le corriger. Décochez-les ici pour les désactiver à tout moment. La relecture de session reste désactivée sauf si vous la cochez.",
+    "analyticsHeading": "Statistiques d'utilisation et rapports de plantage",
     "analyticsDetail": "Événements d'interaction généraux (ex. « outil activé »), message d'erreur et trace de la pile en cas de problème. Aucune géométrie.",
     "replayHeading": "Relecture de session",
     "replayDetail": "Enregistre les pixels de votre dessin à l'écran pour visualiser la géométrie lors des relectures. Laissez désactivé pour garder votre géométrie privée.",

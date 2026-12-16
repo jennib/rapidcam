@@ -2,26 +2,10 @@
  * Shared setup for the specs that drive the real app (as opposed to the WebGL
  * harness pages under fixtures/).
  *
- * Its one job is the analytics consent banner. That banner and the welcome
- * screen are BOTH top-layer elements — `popover="manual"` and a modal
- * `<dialog>` — so whichever paints above swallows clicks meant for the other,
- * and which one that is shifts with the viewport and with how tall the New
- * Project dialog renders. Dismissing the banner first fails one way (at a short
- * viewport the welcome dialog covers it, so the "No thanks" click times out);
- * clicking through it first fails the other (the banner eats "Create Project").
- * Any click ordering is a coin toss on layout, which is why this kept coming
- * back — cb229ed, 4ee0148 and df797ee are three separate fixes for it.
- *
- * So don't click it: record the decision before the app boots and let
- * `showConsentBannerIfNeeded()` return early, and the banner never renders at
- * all. `main.ts` calls that synchronously *before* publishing `window.__app`,
- * which is also why the `if (await consent.count())` guard these specs used to
- * carry was never actually load-bearing — by the time `__app` exists the banner
- * is always already in the DOM, so the guard read as race protection while
- * protecting against nothing.
- *
- * `consent-clickthrough.e2e.ts` deliberately exercises the banner and must keep
- * using the plain `test` from @playwright/test.
+ * It turns analytics OFF before the app boots. Analytics is on by default (there
+ * is no banner), and a test run must not send events to PostHog when a key is
+ * configured. It also pre-agrees the safety notice, so exports are not stopped by
+ * it, and answers Machine Settings' tool-changer question.
  */
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { buildOpenUrl } from "../cli/open";
@@ -47,7 +31,7 @@ export async function acceptDisclaimer(page: Page): Promise<void> {
   );
 }
 
-/** `test`, but the consent banner never renders. Use this for app-driving specs. */
+/** `test`, with analytics off and the safety notice agreed. Use this for app-driving specs. */
 export const test = base.extend({
   page: async ({ page }, use) => {
     await page.addInitScript(

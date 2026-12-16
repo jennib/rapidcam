@@ -23,7 +23,7 @@ https://github.com/user-attachments/assets/c4c5327a-c474-4d0b-95a6-56a732f8f3a5
 - **Talks to your machine** — send a program to gSender or ncSender, or connect over USB (Web Serial) to jog, probe and stream.
 - **Parametric generators** — boxes, finger-joint and box-joint panels, gears, kumiko, living hinges, trays, shelves, clamps and spoilboard grids, each driven by a few numbers you can change later.
 - **In your language** — English, Deutsch, Español, Français, 日本語 and 简体中文.
-- **Private by default** — all processing is local; your files stay on your machine. Analytics is opt-in only.
+- **Private by default** — all processing is local; your files stay on your machine. Analytics and crash reports are on by default and can be turned off.
 
 ---
 
@@ -411,13 +411,14 @@ authoring tips in **[docs/ai-integration.md](docs/ai-integration.md)**:
 
 ## Privacy & analytics
 
-RapidCAM can collect anonymous usage analytics (via PostHog) to help guide development, but **only with your explicit consent**:
+RapidCAM collects usage analytics and crash reports (via PostHog) to help guide development. They are **on by default**, with no banner, and can be turned off:
 
-- On first visit you'll see a small banner; nothing is sent unless you choose **Allow analytics**.
-- Browsers with **Do Not Track** enabled are never tracked and never shown the banner.
-- Your choice is stored locally and can be changed at any time from **Help → Privacy & Analytics** (or cleared entirely via site data / the `rcam:analytics-consent` localStorage key to be asked again). Turning a consent off there takes effect immediately.
-- By default, analytics records only coarse interaction events (e.g. "tool activated", "g-code generated"). Your G-code and project files never leave the browser.
-- **Session replay is a separate, opt-in-only choice.** The banner has an extra checkbox — left **unchecked** by default — that, if you tick it, enables session replay. Because the drawing lives in a `<canvas>`, replay captures the **pixels of your on-screen drawing** (throttled, low-quality) so geometry is visible in replays. Leave it unchecked to keep your geometry off our servers. It's stored separately (`rcam:analytics-replay-consent`) and is never enabled just because you allowed usage analytics.
+- Turn them off at any time from **Help → Privacy & Analytics**; it takes effect immediately and is stored locally (`rcam:analytics-consent` = `denied`).
+- Browsers with **Do Not Track** enabled are never tracked.
+- Analytics records coarse interaction events (e.g. "tool activated", "g-code generated") and crash reports. Your G-code and project files never leave the browser.
+- **Session replay is a separate, opt-in-only choice**, off unless you tick it in **Help → Privacy & Analytics**. Because the drawing lives in a `<canvas>`, replay captures the **pixels of your on-screen drawing** (throttled, low-quality) so geometry is visible in replays. It's stored separately (`rcam:analytics-replay-consent`) and is never on just because analytics is.
+
+The full policy is at [rapidcam.app/privacy.html](https://rapidcam.app/privacy.html).
 
 A local development build collects nothing unless a PostHog key is configured.
 

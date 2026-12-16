@@ -861,18 +861,11 @@ export const de: TranslationDictionary = {
     "saveAsDefault": "Als Standard speichern",
     "createProject": "Projekt erstellen"
   },
-  "analytics": {
-    "ariaLabel": "Einwilligung zur Nutzungsanalyse",
-    "bannerText": "RapidCAM kann anonyme Nutzungsstatistiken und Absturzberichte senden, um die App zu verbessern. Es werden keine Daten erhoben, solange Sie das nicht erlauben.",
-    "replayLabel": "Auch Sitzungswiedergabe erlauben: Sie zeichnet meine Bildschirmzeichnung auf, um Fehler zu finden. (Optional — lassen Sie das Kästchen leer, damit Ihre Geometrie privat bleibt.)",
-    "allow": "Analyse erlauben",
-    "decline": "Nein danke"
-  },
   "privacy": {
     "title": "Datenschutz und Analyse",
     "dntIntro": "In Ihrem Browser ist „Do Not Track“ aktiviert. RapidCAM erhebt deshalb nichts und wird auch nie etwas erheben — diese Einstellungen sind deaktiviert.",
-    "normalIntro": "Die gesamte Verarbeitung erfolgt lokal. Wählen Sie, was RapidCAM zur Verbesserung der App gegebenenfalls senden darf. Sie können das jederzeit ändern.",
-    "analyticsHeading": "Anonyme Nutzungsstatistiken und Absturzberichte",
+    "normalIntro": "Nutzungsstatistiken und Absturzberichte sind standardmäßig aktiviert: Sie zeigen, was genutzt wird und was nicht funktioniert, damit es behoben werden kann. Deaktivieren Sie sie hier jederzeit. Die Sitzungswiedergabe bleibt aus, solange Sie sie nicht aktivieren.",
+    "analyticsHeading": "Nutzungsstatistiken und Absturzberichte",
     "analyticsDetail": "Grobe Ereignisse zur Bedienung (z. B. „Werkzeug aktiviert“) sowie die Fehlermeldung und der Stack-Trace, wenn etwas schiefgeht. Keine Geometrie.",
     "replayHeading": "Sitzungswiedergabe",
     "replayDetail": "Zeichnet die Pixel Ihrer Bildschirmzeichnung auf, damit Wiedergaben die Geometrie zeigen. Lassen Sie es aus, um Ihre Geometrie privat zu halten.",

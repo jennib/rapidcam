@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { showConsentBannerIfNeeded } from "../src/analytics";
 import { StorageKeys } from "../src/core/storageKeys";
 import {
   detectSystemLocale,
@@ -1061,41 +1060,6 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     expect(document.getElementById("npd-backdrop")).toBeNull();
   });
 
-  it("translates analytics consent banner reactively across locales", () => {
-    localStorage.removeItem(StorageKeys.analyticsConsent);
-    // Remove any existing banner
-    document.getElementById("analytics-consent-banner")?.remove();
-
-    showConsentBannerIfNeeded();
-
-    const banner = document.getElementById("analytics-consent-banner") as HTMLElement;
-    expect(banner).not.toBeNull();
-
-    // Default to en
-    setLocaleSetting("en");
-    expect(banner.getAttribute("aria-label")).toBe("Analytics consent");
-    expect(banner.textContent).toContain("RapidCAM can send anonymous usage analytics");
-    expect(banner.textContent).toContain("Allow analytics");
-    expect(banner.textContent).toContain("No thanks");
-
-    // Change to French reactively
-    setLocaleSetting("fr");
-    expect(banner.getAttribute("aria-label")).toBe("Consentement analytique");
-    expect(banner.textContent).toContain(
-      "RapidCAM peut envoyer des données d'utilisation anonymes",
-    );
-    expect(banner.textContent).toContain("Autoriser l'analytique");
-    expect(banner.textContent).toContain("Non merci");
-
-    // Change to Chinese reactively
-    setLocaleSetting("zh-CN");
-    expect(banner.getAttribute("aria-label")).toBe("分析数据许可");
-    expect(banner.textContent).toContain("RapidCAM 可以发送匿名使用情况统计和崩溃报告");
-    expect(banner.textContent).toContain("允许分析");
-    expect(banner.textContent).toContain("不用了");
-
-    banner.remove();
-  });
 
   it("translates Privacy & Analytics dialog reactively across locales", () => {
     setLocaleSetting("en");
@@ -1105,23 +1069,21 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     expect(backdrop).not.toBeNull();
     const title = backdrop.querySelector("h2") as HTMLElement;
     expect(title.textContent).toBe("Privacy & Analytics");
-    expect(backdrop.textContent).toContain("Anonymous usage analytics and crash reports");
+    expect(backdrop.textContent).toContain("Usage analytics and crash reports");
     expect(backdrop.textContent).toContain("Session replay");
     expect(backdrop.textContent).toContain("Save");
 
     // Switch to French reactively
     setLocaleSetting("fr");
     expect(title.textContent).toBe("Confidentialité et analytique");
-    expect(backdrop.textContent).toContain(
-      "Analytique d'utilisation anonyme et rapports de plantage",
-    );
+    expect(backdrop.textContent).toContain("Statistiques d'utilisation et rapports de plantage");
     expect(backdrop.textContent).toContain("Relecture de session");
     expect(backdrop.textContent).toContain("Enregistrer");
 
     // Switch to Chinese reactively
     setLocaleSetting("zh-CN");
     expect(title.textContent).toBe("隐私与分析");
-    expect(backdrop.textContent).toContain("匿名使用情况统计与崩溃报告");
+    expect(backdrop.textContent).toContain("使用情况统计与崩溃报告");
     expect(backdrop.textContent).toContain("会话回放");
     expect(backdrop.textContent).toContain("保存");
 

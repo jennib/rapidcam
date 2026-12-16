@@ -1,5 +1,5 @@
 import "./style.css";
-import { installErrorCapture, showConsentBannerIfNeeded } from "./analytics";
+import { installErrorCapture, startAnalytics } from "./analytics";
 import { App } from "./app";
 import { installLongTaskWatch, longTasks } from "./core/longTasks";
 import { migrateLegacyStorage } from "./core/storageMigration";
@@ -148,7 +148,7 @@ function bootApp(): void {
       await app.project.importFile(kind, file);
     },
   });
-  showConsentBannerIfNeeded();
+  startAnalytics();
   // Desktop direct downloads only: a quiet "RapidCAM x.y.z is available".
   // Deferred so it never competes with startup, and loaded lazily so the web
   // build doesn't carry it in the startup bundle. Silent on any failure.

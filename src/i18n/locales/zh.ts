@@ -840,18 +840,11 @@ export const zh: TranslationDictionary = {
     "saveAsDefault": "保存为默认设置",
     "createProject": "创建项目"
   },
-  "analytics": {
-    "ariaLabel": "分析数据许可",
-    "bannerText": "RapidCAM 可以发送匿名使用情况统计和崩溃报告以帮助改进应用。除非您允许，否则不会收集任何内容。",
-    "replayLabel": "同时允许会话回放（录制屏幕绘图过程以协助排查故障。可选 — 保持未选中以保护您的几何图形私密性）。",
-    "allow": "允许分析",
-    "decline": "不用了"
-  },
   "privacy": {
     "title": "隐私与分析",
     "dntIntro": "您的浏览器已启用“请勿追踪 (Do Not Track)”，因此 RapidCAM 绝不会收集任何内容 — 这些设置已被禁用。",
-    "normalIntro": "所有处理均在本地进行。您可以选择是否允许 RapidCAM 发送数据以帮助改进应用。您可以随时更改此设置。",
-    "analyticsHeading": "匿名使用情况统计与崩溃报告",
+    "normalIntro": "使用情况统计和崩溃报告默认开启：它们能显示大家在用什么、哪里出了问题，以便修复。您可以随时在此取消勾选来关闭。会话回放在您勾选之前保持关闭。",
+    "analyticsHeading": "使用情况统计与崩溃报告",
     "analyticsDetail": "大致交互事件（例如“工具已激活”），以及出错时的错误消息和堆栈追踪。绝不包含几何形状。",
     "replayHeading": "会话回放",
     "replayDetail": "记录屏幕绘图的像素，以便回放展示几何图形。保持关闭以保护几何形状隐私。",
