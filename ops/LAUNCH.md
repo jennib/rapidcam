@@ -41,7 +41,7 @@ that is not on this list.
 - Nine step-by-step guides, each worked through in the app (see the next section).
   **Only once hub PR #8 is merged.**
 
-**Do not write:** "free", a price, "replaces Fusion/Easel/Vectric", or a
+**Do not write:** "free", "open source", a price, "replaces Fusion/Easel/Vectric", or a
 claim about how accurate the run-time estimate is (it has never been measured against a
 real machine; see the calibration files).
 
