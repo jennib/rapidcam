@@ -1920,6 +1920,25 @@ button.cbtn.solve {
   gap: 4px;
 }
 
+/* The icon gutter on Edit-menu and right-click rows (ui/commandIcons.ts). A
+   fixed width whether or not the row has an icon, so every label in the column
+   starts at the same x — the convention of every desktop menu. */
+.fmenu-icon {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  color: var(--text-dim);
+}
+.fmenu-icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+.fmenu-item:not(.disabled):hover .fmenu-icon {
+  color: inherit;
+}
+
 .tree-row.tree-drop-target {
   background: var(--accent-dim) !important;
   outline: 1px dashed var(--accent, #3b82f6);
@@ -3316,14 +3335,35 @@ button.cbtn.solve {
 }
 .status-toggle {
   cursor: pointer;
-  padding: 2px 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
   border-radius: 3px;
+  border: 1px solid transparent;
+  color: var(--text-dim);
 }
+/* On = a filled chip, not just a blue word: the state has to survive a glance. */
 .status-toggle.on {
   color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .status-toggle:hover {
   background: var(--panel-2);
+}
+.status-toggle.on:hover {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.status-toggle-icon {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+}
+.status-toggle-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .status-spacer {
   flex: 1 1 auto;
@@ -6318,4 +6358,50 @@ button.cbtn.cmp-step {
   color: var(--text-dim);
   min-width: 42px;
   text-align: center;
+}
+
+/* Process icons (ui/processIcons.ts): beside the Machine type select in New
+   Project and Machine Settings, and inside the welcome screen's Process chips. */
+.process-icon-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.process-icon-field > select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Machine Settings lines its selects up in one right-hand column; an inline
+   icon would push this one out of it. The icon sits in the gap to its left. */
+.post-settings-row .process-icon-field {
+  position: relative;
+}
+.post-settings-row .process-icon {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+.process-icon {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+.process-icon svg,
+.welcome-filter-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.welcome-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.welcome-filter-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
 }

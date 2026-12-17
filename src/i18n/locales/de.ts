@@ -42,7 +42,7 @@ export const de: TranslationDictionary = {
   },
   "tools": {
     "designTree": "Entwurfsbaum",
-    "designTreeTip": "Entwurfsbaum (^B)",
+    "designTreeTip": "Entwurfsbaum (Mod+B)",
     "designTreeAria": "Entwurfsbaum ein- oder ausblenden",
     "select": "Auswählen",
     "line": "Linie",

@@ -485,19 +485,19 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     const rectBtn = host.querySelector('button[data-tool="rect"]') as HTMLElement;
 
     // English defaults
-    expect(treeBtn.dataset.tip).toBe("Design Tree (^B)");
+    expect(treeBtn.dataset.tip).toBe("Design Tree (Ctrl+B)");
     expect(lineBtn.dataset.tip).toBe("Line (L)");
     expect(rectBtn.dataset.tip).toBe("Rectangle (R)");
 
     // Switch to French
     setLocaleSetting("fr");
-    expect(treeBtn.dataset.tip).toBe("Arborescence (^B)");
+    expect(treeBtn.dataset.tip).toBe("Arborescence (Ctrl+B)");
     expect(lineBtn.dataset.tip).toBe("Ligne (L)");
     expect(rectBtn.dataset.tip).toBe("Rectangle (R)");
 
     // Switch to Chinese
     setLocaleSetting("zh-CN");
-    expect(treeBtn.dataset.tip).toBe("设计树 (^B)");
+    expect(treeBtn.dataset.tip).toBe("设计树 (Ctrl+B)");
     expect(lineBtn.dataset.tip).toBe("直线 (L)");
     expect(rectBtn.dataset.tip).toBe("矩形 (R)");
   });

@@ -21,6 +21,7 @@ import {
   runCommand,
   SEP,
 } from "../shell/commands";
+import { menuIconCell } from "./commandIcons";
 
 export class EditMenu {
   private btn: HTMLButtonElement;
@@ -99,9 +100,13 @@ export class EditMenu {
     const div = document.createElement("div");
     div.className = enabled ? "fmenu-item" : "fmenu-item disabled";
 
+    const left = document.createElement("div");
+    left.className = "fmenu-item-left";
+    left.appendChild(menuIconCell(cmd.id));
     const label = document.createElement("span");
     label.textContent = labelFor(cmd, this.ctx, "edit-menu");
-    div.appendChild(label);
+    left.appendChild(label);
+    div.appendChild(left);
 
     const caption = captionShort(primaryBinding(cmd));
     if (caption) {

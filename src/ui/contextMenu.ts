@@ -1,9 +1,15 @@
 import { placeAt } from "./overlayPlacement";
+import { COMMAND_ICONS, menuIconCell } from "./commandIcons";
 
 export interface ContextMenuItem {
   label: string;
   shortcut?: string;
   colorDot?: string;
+  /**
+   * The command this row runs, for its icon (`ui/commandIcons.ts`). A menu in
+   * which ANY row names one gets an icon gutter on every row, so labels align.
+   */
+  commandId?: string;
   /** Defaults to true. Disabled items render dimmed and ignore clicks. */
   enabled?: boolean;
   /** Optional nested submenu entries */
@@ -80,6 +86,9 @@ export class ContextMenu {
 
   private renderEntries(container: HTMLElement, entries: ContextMenuEntry[], level = 0): void {
     container.innerHTML = "";
+    // One gutter for the whole column or none: a submenu of layer names has no
+    // command icons and should not be indented for them.
+    const withIcons = entries.some((e) => e !== "sep" && !!e.commandId && !!COMMAND_ICONS[e.commandId]);
     let itemCount = 0;
     let lastWasSep = true; // suppress a leading separator
     for (const entry of entries) {
@@ -90,7 +99,7 @@ export class ContextMenu {
         container.appendChild(div);
         lastWasSep = true;
       } else {
-        this.renderItem(container, entry, level);
+        this.renderItem(container, entry, level, withIcons);
         itemCount++;
         lastWasSep = false;
       }
@@ -101,7 +110,12 @@ export class ContextMenu {
     if (last?.classList.contains("fmenu-sep")) last.remove();
   }
 
-  private renderItem(container: HTMLElement, it: ContextMenuItem, level: number): void {
+  private renderItem(
+    container: HTMLElement,
+    it: ContextMenuItem,
+    level: number,
+    withIcons: boolean,
+  ): void {
     const enabled = it.enabled !== false;
     const hasChildren = Boolean(it.children && it.children.length > 0);
     const div = document.createElement("div");
@@ -109,6 +123,8 @@ export class ContextMenu {
 
     const left = document.createElement("div");
     left.className = "fmenu-item-left";
+
+    if (withIcons) left.appendChild(menuIconCell(it.commandId));
 
     if (it.colorDot) {
       const dot = document.createElement("span");

@@ -44,7 +44,7 @@ export const es: TranslationDictionary = {
   },
   "tools": {
     "designTree": "Árbol de diseño",
-    "designTreeTip": "Árbol de diseño (^B)",
+    "designTreeTip": "Árbol de diseño (Mod+B)",
     "designTreeAria": "Alternar el árbol de diseño",
     "select": "Seleccionar",
     "line": "Línea",

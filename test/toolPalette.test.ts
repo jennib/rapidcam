@@ -67,7 +67,7 @@ describe("the tool palette renders in registration order", () => {
     const manager = new ToolManager(ctx, [stub("select", "Select")], "select");
     new ToolPalette(host, manager, () => {});
 
-    expect(strip(host)[0]).toBe("Design Tree (^B)");
+    expect(strip(host)[0]).toBe("Design Tree (Ctrl+B)");
   });
 });
 

@@ -36,7 +36,7 @@ export const fr: TranslationDictionary = {
   },
   "tools": {
     "designTree": "Arborescence",
-    "designTreeTip": "Arborescence de conception (^B)",
+    "designTreeTip": "Arborescence de conception (Mod+B)",
     "designTreeAria": "Basculer l'arborescence de conception",
     "select": "Sélectionner",
     "line": "Ligne",

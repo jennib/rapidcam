@@ -2456,6 +2456,7 @@ export class App {
         ? "sep"
         : {
             label: labelFor(entry, ctx, "context-menu"),
+            commandId: entry.id,
             shortcut: captionShort(primaryBinding(entry)),
             enabled: entry.enabled?.(ctx) ?? true,
             onClick: () => runCommand(entry, ctx),

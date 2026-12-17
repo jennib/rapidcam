@@ -26,6 +26,8 @@ import { toast } from "../toast";
 import { getBeamLayer } from "./dialog/dialogDom";
 import { tuftFillDirLabel } from "./tuftLabels";
 import { opColor as paletteColor } from "./opColors";
+import { comboOf } from "../camBarHelpers";
+import { labelFor, OP_TYPE_BY_COMBO } from "./opTypeInfo";
 import { type OpEstimateManager, setEstimateLabel } from "./opEstimateManager";
 
 /**
@@ -247,6 +249,15 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
           ? "OUT"
           : "IN"
       : OP_BADGE[op.type];
+  // The three-letter code asks the reader to know that RUF is relief roughing
+  // and KNF a drag knife; the tooltip names the type in full. (A cross-section
+  // glyph in the chip was tried: at chip height it was unreadable, and the
+  // wider chip wrapped the toolpath's name onto a second line.)
+  const combo = comboOf(op, doc);
+  badge.title = labelFor(
+    OP_TYPE_BY_COMBO[combo],
+    doc.isLaser ? "laser" : doc.isTufting ? "tufting" : "mill",
+  );
   topRow.appendChild(badge);
 
   // Double-sided: mark bottom-face ops so they're distinguishable in the list.

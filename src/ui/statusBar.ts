@@ -300,6 +300,7 @@ export class StatusBar {
     this.host.appendChild(spacer);
 
     this.gridToggle = this.toggle(
+      SNAP_ICONS.grid,
       t("statusBar.gridSnap"),
       () => {
         this.snap.gridEnabled = !this.snap.gridEnabled;
@@ -309,6 +310,7 @@ export class StatusBar {
       t("statusBar.gridSnapTip"),
     );
     this.osnapToggle = this.toggle(
+      SNAP_ICONS.object,
       t("statusBar.objectSnap"),
       () => {
         this.snap.objectSnapEnabled = !this.snap.objectSnapEnabled;
@@ -357,11 +359,11 @@ export class StatusBar {
 
   private relabel(): void {
     if (this.gridToggle) {
-      this.gridToggle.textContent = t("statusBar.gridSnap");
+      this.toggleText(this.gridToggle).textContent = t("statusBar.gridSnap");
       this.gridToggle.title = t("statusBar.gridSnapTip");
     }
     if (this.osnapToggle) {
-      this.osnapToggle.textContent = t("statusBar.objectSnap");
+      this.toggleText(this.osnapToggle).textContent = t("statusBar.objectSnap");
       this.osnapToggle.title = t("statusBar.objectSnapTip");
     }
     if (this.zoomEl) {
@@ -413,20 +415,61 @@ export class StatusBar {
     this.solveEl.style.cursor = this.actionable ? "pointer" : "";
   }
 
-  private toggle(label: string, onClick: () => void, tooltip?: string): HTMLElement {
+  /**
+   * A snap toggle: icon + word, drawn as a chip that is FILLED when on.
+   *
+   * These were two words whose only on/off signal was blue text versus grey —
+   * nothing about them said "switch", and "on" and "off" differed by a hue a
+   * glance does not catch. The icon (a grid; a magnet, AutoCAD's and Fusion's
+   * sign for object snap) says what each one is, and the chip's fill says
+   * whether it is on. `role="switch"` + `aria-checked` says the same to a
+   * screen reader, which had been told nothing at all.
+   */
+  private toggle(icon: string, label: string, onClick: () => void, tooltip?: string): HTMLElement {
     const e = document.createElement("div");
     e.className = "status-toggle";
-    e.textContent = label;
+    e.setAttribute("role", "switch");
+    const iconEl = document.createElement("span");
+    iconEl.className = "status-toggle-icon";
+    iconEl.innerHTML = icon;
+    const text = document.createElement("span");
+    text.className = "status-toggle-text";
+    text.textContent = label;
+    e.append(iconEl, text);
     if (tooltip) e.title = tooltip;
     e.addEventListener("click", onClick);
     return e;
   }
 
+  private toggleText(toggle: HTMLElement): HTMLElement {
+    return toggle.querySelector<HTMLElement>(".status-toggle-text") ?? toggle;
+  }
+
   private refreshToggles(): void {
-    this.gridToggle.classList.toggle("on", this.snap.gridEnabled);
-    this.osnapToggle.classList.toggle("on", this.snap.objectSnapEnabled);
+    for (const [el, on] of [
+      [this.gridToggle, this.snap.gridEnabled],
+      [this.osnapToggle, this.snap.objectSnapEnabled],
+    ] as const) {
+      el.classList.toggle("on", on);
+      el.setAttribute("aria-checked", String(on));
+    }
   }
 }
+
+const snapIcon = (inner: string): string =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ` +
+  `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+
+/** Grid snap: a grid with a point on a crossing. Object snap: a magnet. */
+const SNAP_ICONS = {
+  grid: snapIcon(
+    '<path d="M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/>' +
+      '<circle cx="14.7" cy="9.3" r="2" fill="currentColor"/>',
+  ),
+  object: snapIcon(
+    '<path d="M5 4h4.5v8a2.5 2.5 0 0 0 5 0V4H19v8a7 7 0 0 1-14 0z"/><path d="M5 8h4.5M14.5 8H19"/>',
+  ),
+};
 
 function statusItem(text: string): HTMLElement {
   const e = document.createElement("div");
