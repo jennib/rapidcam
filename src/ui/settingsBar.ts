@@ -1,25 +1,56 @@
 import { type Unit, parseLength, formatLength } from "../core/units";
 import type { CADDocument, OriginX, OriginY, OriginZ, RotarySettings } from "../model/document";
-import { deriveSheet } from "../model/document";
+import { SHEET_MARGIN, deriveSheet } from "../model/document";
 import { pinVariableUnits } from "../model/variables";
 import { getBed } from "../core/prefs";
 import { defaultRotarySettings } from "../cam/klein";
 import { onLocaleChange, t } from "../i18n";
 
+/**
+ * True when the blank sits where New Project puts it: at the standard margin on
+ * the sheet the app derives from it. Anything else is a position someone chose.
+ */
+export function isAutoLayout(
+  doc: CADDocument,
+  r: { x: number; y: number; width: number; height: number },
+): boolean {
+  const sheet = deriveSheet(doc, getBed());
+  return (
+    r.x === SHEET_MARGIN &&
+    r.y === SHEET_MARGIN &&
+    !!sheet &&
+    sheet.width === doc.canvas.width &&
+    sheet.height === doc.canvas.height
+  );
+}
+
+/** True when the blank reaches past any sheet edge (a hair of tolerance for float noise). */
+export function stockOverflowsSheet(
+  r: { x: number; y: number; width: number; height: number },
+  sheet: { width: number; height: number },
+): boolean {
+  const eps = 1e-6;
+  return (
+    r.x < -eps || r.y < -eps || r.x + r.width > sheet.width + eps || r.y + r.height > sheet.height + eps
+  );
+}
+
 export class SettingsBar {
   private widthInput!: HTMLInputElement;
   private heightInput!: HTMLInputElement;
-  private canvasGroup!: HTMLElement;
   private widthField!: HTMLElement;
   private heightField!: HTMLElement;
   private stockInput!: HTMLInputElement;
   /** Set once the user types a sheet size; suppresses {@link autoSheet}. */
   private sheetIsManual = false;
-  private stockRectGroup!: HTMLElement;
+  private placeFold!: HTMLDetailsElement;
+  private placeFoldSummary!: HTMLElement;
   private stockFillsCheck!: HTMLInputElement;
   private stockWInput!: HTMLInputElement;
   private stockHInput!: HTMLInputElement;
   private stockXInput!: HTMLInputElement;
+  private offsetNoteEl!: HTMLElement;
+  private stockOverflowEl!: HTMLElement;
   private stockYInput!: HTMLInputElement;
   private stockRectFields!: HTMLElement[];
   private originXSelect!: HTMLSelectElement;
@@ -122,31 +153,21 @@ export class SettingsBar {
     this.content.className = "settings-content";
     this.host.appendChild(this.content);
 
-    // Sheet — the drawing frame the stock and clamps sit within, NOT the
-    // machine's bed (which does not exist yet; see SETTINGS_MODEL.md). It was
-    // called "work area", whose own comment read "the drawing/travel frame" —
-    // drawing OR travel, unresolved, which is exactly why it kept being mistaken
-    // for a machine fact. For a rotary job it's the unrolled
-    // cylinder surface, so these two fields relabel to Length + Diameter (see
-    // refresh/commitSize); the group title also follows in refresh().
-    this.canvasGroup = this.group("Sheet");
-    this.widthInput = this.dimInput();
-    this.widthField = this.field("Width", this.widthInput);
-    this.canvasGroup.appendChild(this.widthField);
-    this.heightInput = this.dimInput();
-    this.heightField = this.field("Height", this.heightInput);
-    this.canvasGroup.appendChild(this.heightField);
-    this.content.appendChild(this.canvasGroup);
-
-    // Stock — an optional flat blank positioned inside the SHEET. "Fills sheet"
-    // (default) = the whole frame is stock; unchecking reveals a sized/offset
-    // blank (doc.stockRect). Hidden for a rotary job (the cylinder is the stock).
-    this.stockRectGroup = this.group("Stock");
-    this.stockFillsCheck = document.createElement("input");
-    this.stockFillsCheck.type = "checkbox";
-    this.stockFillsCheck.className = "settings-checkbox";
-    this.stockFillsField = this.field("Fills sheet", this.stockFillsCheck);
-    this.stockRectGroup.appendChild(this.stockFillsField);
+    // Material — ONE rectangle for the user: the blank they will cut (width,
+    // height, thickness). Two rectangles (a "Sheet" and a "Stock" inside it, the
+    // latter with an offset) was one too many to read; Vectric and Fusion ask only
+    // for the material. The model is unchanged: Width/Height edit doc.stockRect
+    // when there is one, else the canvas (stock fills the sheet).
+    //
+    // The sheet (the drawing frame the stock and clamps sit within, NOT the
+    // machine's bed — see SETTINGS_MODEL.md) and the blank's offset on it are
+    // still there, folded under "Position on sheet": they only matter for a
+    // blank that does not start at the frame's corner.
+    //
+    // For a rotary job the canvas IS the unrolled cylinder surface: refresh()
+    // moves the canvas fields into this group as Length + Diameter and hides the
+    // flat blank's fields and the fold (the cylinder is the stock).
+    this.stockGroup = this.group("Material");
     this.stockWInput = this.dimInput();
     this.stockHInput = this.dimInput();
     this.stockXInput = this.dimInput();
@@ -157,14 +178,44 @@ export class SettingsBar {
       this.field("Offset X", this.stockXInput),
       this.field("Offset Y", this.stockYInput),
     ];
-    for (const f of this.stockRectFields) this.stockRectGroup.appendChild(f);
-    this.content.appendChild(this.stockRectGroup);
-
-    // Material
-    this.stockGroup = this.group("Material");
+    this.stockGroup.appendChild(this.stockRectFields[0]);
+    this.stockGroup.appendChild(this.stockRectFields[1]);
     this.stockInput = this.dimInput();
-    this.stockThicknessField = this.field("Stock thickness", this.stockInput);
+    this.stockThicknessField = this.field("Thickness", this.stockInput);
     this.stockGroup.appendChild(this.stockThicknessField);
+    // A blank that hangs off the sheet is silently clipped from view: say so.
+    this.stockOverflowEl = document.createElement("p");
+    this.stockOverflowEl.className = "post-settings-note settings-stock-overflow";
+    this.stockOverflowEl.setAttribute("role", "alert");
+    this.stockOverflowEl.style.color = "var(--warning, #e0a030)";
+    this.stockOverflowEl.style.display = "none";
+    this.stockOverflowEl.textContent = t("projectSettings.stockOverflow");
+    this.stockGroup.appendChild(this.stockOverflowEl);
+
+    this.placeFold = document.createElement("details");
+    this.placeFold.className = "settings-fold";
+    this.placeFoldSummary = document.createElement("summary");
+    this.placeFoldSummary.textContent = t("projectSettings.positionOnSheet");
+    this.placeFold.appendChild(this.placeFoldSummary);
+    this.stockFillsCheck = document.createElement("input");
+    this.stockFillsCheck.type = "checkbox";
+    this.stockFillsCheck.className = "settings-checkbox";
+    this.stockFillsField = this.field("Fills sheet", this.stockFillsCheck);
+    this.placeFold.appendChild(this.stockFillsField);
+    this.placeFold.appendChild(this.stockRectFields[2]);
+    this.placeFold.appendChild(this.stockRectFields[3]);
+    // What the offset is measured from, said beside it (plain-language rule).
+    this.offsetNoteEl = document.createElement("p");
+    this.offsetNoteEl.className = "post-settings-note settings-offset-note";
+    this.offsetNoteEl.textContent = t("projectSettings.offsetNote");
+    this.placeFold.appendChild(this.offsetNoteEl);
+    this.widthInput = this.dimInput();
+    this.widthField = this.field("Sheet width", this.widthInput);
+    this.heightInput = this.dimInput();
+    this.heightField = this.field("Sheet height", this.heightInput);
+    this.placeFold.appendChild(this.widthField);
+    this.placeFold.appendChild(this.heightField);
+    this.stockGroup.appendChild(this.placeFold);
     this.content.appendChild(this.stockGroup);
 
     // Origin (WCS)
@@ -289,8 +340,18 @@ export class SettingsBar {
       }
     });
     this.stockFillsCheck.addEventListener("change", () => this.commitStockRect());
-    for (const el of [this.stockWInput, this.stockHInput, this.stockXInput, this.stockYInput])
-      el.addEventListener("change", () => this.commitStockRect());
+    // Width/Height: the blank's size. While the stock fills the sheet the blank
+    // IS the sheet, so they resize it; otherwise they resize the positioned blank.
+    for (const el of [this.stockWInput, this.stockHInput])
+      el.addEventListener("change", () =>
+        this.doc.stockRect === null ? this.commitFillingSize() : this.commitStockRect(),
+      );
+    // Typing an offset positions the blank, which means it no longer fills.
+    for (const el of [this.stockXInput, this.stockYInput])
+      el.addEventListener("change", () => {
+        this.stockFillsCheck.checked = false;
+        this.commitStockRect();
+      });
     this.originXSelect.addEventListener("change", () => {
       this.pushHistory();
       this.doc.origin.x = this.originXSelect.value as OriginX;
@@ -551,6 +612,23 @@ export class SettingsBar {
     this.doc.canvas = { ...next };
   }
 
+  /** Width/Height edited while the stock fills the sheet: resize the sheet itself. */
+  private commitFillingSize(): void {
+    const u = this.doc.displayUnit;
+    const w = parseLength(this.stockWInput.value, u);
+    const h = parseLength(this.stockHInput.value, u);
+    const nw = w !== null && w > 0 ? w : this.doc.canvas.width;
+    const nh = h !== null && h > 0 ? h : this.doc.canvas.height;
+    if (nw === this.doc.canvas.width && nh === this.doc.canvas.height) {
+      this.refresh();
+      return;
+    }
+    this.pushHistory();
+    this.doc.canvas = { width: nw, height: nh };
+    this.onStockChanged();
+    this.doc.emitChange();
+  }
+
   private commitSize(): void {
     // Typing a sheet size is an override: from here on the sheet is yours and
     // stock edits stop resizing it (the user asked for "auto UNLESS I enter a
@@ -606,7 +684,8 @@ export class SettingsBar {
     if (this.toggleBtn) this.toggleBtn.title = t("common.collapseExpand");
 
     this.relabelForMachine();
-    this.setGroupTitle(this.stockGroup, t("projectSettings.material"));
+    if (this.placeFoldSummary)
+      this.placeFoldSummary.textContent = t("projectSettings.positionOnSheet");
     this.setGroupTitle(this.originGroup, t("projectSettings.origin"));
     this.setGroupTitle(this.endGroup, t("projectSettings.endPosition"));
 
@@ -619,8 +698,10 @@ export class SettingsBar {
       this.setFieldLabel(this.stockRectFields[2], t("projectSettings.offsetX"));
       this.setFieldLabel(this.stockRectFields[3], t("projectSettings.offsetY"));
     }
+    if (this.offsetNoteEl) this.offsetNoteEl.textContent = t("projectSettings.offsetNote");
+    if (this.stockOverflowEl) this.stockOverflowEl.textContent = t("projectSettings.stockOverflow");
 
-    this.setFieldLabel(this.stockThicknessField, t("projectSettings.stockThickness"));
+    this.setFieldLabel(this.stockThicknessField, t("projectSettings.thickness"));
     this.setFieldLabel(this.originXField, t("projectSettings.x"));
     this.setFieldLabel(this.originYField, t("projectSettings.y"));
     this.setFieldLabel(this.originZField, t("projectSettings.z"));
@@ -678,8 +759,8 @@ export class SettingsBar {
   private relabelForMachine(): void {
     const tufting = this.doc.isTufting;
     this.setGroupTitle(
-      this.stockRectGroup,
-      t(tufting ? "projectSettings.frame" : "projectSettings.stock"),
+      this.stockGroup,
+      t(tufting ? "projectSettings.frame" : "projectSettings.material"),
     );
     this.setGroupTitle(
       this.parkGroup,
@@ -703,7 +784,9 @@ export class SettingsBar {
     if (rot) {
       // Present the cylinder: one field is the Diameter (= wrapped dimension / π),
       // the other the Length (the linear axis).
-      this.setGroupTitle(this.canvasGroup, t("projectSettings.cylinder"));
+      // The cylinder's two fields live in the Material group, before Thickness.
+      this.stockGroup.insertBefore(this.widthField, this.stockThicknessField);
+      this.stockGroup.insertBefore(this.heightField, this.stockThicknessField);
       const wrapX = rot.wrapAxis === "x";
       const diaInput = wrapX ? this.widthInput : this.heightInput;
       const lenInput = wrapX ? this.heightInput : this.widthInput;
@@ -714,9 +797,10 @@ export class SettingsBar {
       if (document.activeElement !== diaInput) diaInput.value = formatLength(dia, u);
       if (document.activeElement !== lenInput) lenInput.value = formatLength(len, u);
     } else {
-      this.setGroupTitle(this.canvasGroup, t("projectSettings.sheet"));
-      this.setFieldLabel(this.widthField, t("projectSettings.width"));
-      this.setFieldLabel(this.heightField, t("projectSettings.height"));
+      this.placeFold.appendChild(this.widthField);
+      this.placeFold.appendChild(this.heightField);
+      this.setFieldLabel(this.widthField, t("projectSettings.sheetWidth"));
+      this.setFieldLabel(this.heightField, t("projectSettings.sheetHeight"));
       if (document.activeElement !== this.widthInput)
         this.widthInput.value = formatLength(this.doc.canvas.width, u);
       if (document.activeElement !== this.heightInput)
@@ -728,7 +812,8 @@ export class SettingsBar {
     // Stock (positioned blank) — hidden for a rotary job. The checkbox reflects
     // whether the stock fills the work area; the fields show the effective blank
     // (the rect, or the whole work area when it fills) and disable when it fills.
-    this.stockRectGroup.style.display = rot ? "none" : "";
+    for (const el of [this.stockRectFields[0], this.stockRectFields[1], this.placeFold])
+      el.style.display = rot ? "none" : "";
     if (!rot) {
       const r = this.doc.stockRect;
       const fills = r === null;
@@ -740,11 +825,15 @@ export class SettingsBar {
         [this.stockXInput, ex.x],
         [this.stockYInput, ex.y],
       ];
-      for (const [inp, v] of vals) {
-        inp.disabled = fills;
+      for (const [inp, v] of vals)
         if (document.activeElement !== inp) inp.value = formatLength(v, u);
-      }
-      for (const f of this.stockRectFields) f.style.opacity = fills ? "0.45" : "";
+      // Open the fold when the blank sits somewhere the app did not put it, so a
+      // position the user chose is never hidden. New Project's own layout (blank
+      // at the standard margin on the sheet derived from it) stays folded: that
+      // is every new drawing. Never auto-closed: the user's own toggle stands.
+      if (r && !isAutoLayout(this.doc, r)) this.placeFold.open = true;
+      this.stockOverflowEl.style.display =
+        r && stockOverflowsSheet(r, this.doc.canvas) ? "" : "none";
     }
     this.originXSelect.value = this.doc.origin.x;
     this.originYSelect.value = this.doc.origin.y;
@@ -772,7 +861,7 @@ export class SettingsBar {
     // and no Z zero to choose (the gun's Z positions are the machine's). The
     // vertical frame's Y runs bottom to top, so its origin reads that way.
     const tufting = this.doc.isTufting;
-    this.stockGroup.style.display = tufting ? "none" : "";
+    this.stockThicknessField.style.display = tufting ? "none" : "";
     this.originZField.style.display = tufting ? "none" : "";
     this.relabelForMachine();
     const tp = this.doc.toolChangePosition;

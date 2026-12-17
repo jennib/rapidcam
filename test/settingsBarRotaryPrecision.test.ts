@@ -71,11 +71,18 @@ test("laser-rotary machine kind presents Cylinder controls and hides Stock secti
   document.body.appendChild(host);
   new SettingsBar(host, doc, () => {});
 
-  // Stock section (Fills sheet, etc.) should be hidden for laser-rotary
-  const stockGroup = [...host.querySelectorAll(".settings-section")].find(
-    (g) => g.querySelector(".settings-section-title")?.textContent === "Stock",
-  ) as HTMLElement | undefined;
-  expect(stockGroup?.style.display).toBe("none");
+  // The flat blank's Width/Height and the "Position on sheet" fold (Fills
+  // sheet, offsets) are hidden for a cylinder; its Length + Diameter sit in
+  // the Material group instead.
+  const material = [...host.querySelectorAll(".settings-section")].find(
+    (g) => g.querySelector(".settings-section-title")?.textContent === "Material",
+  ) as HTMLElement;
+  expect((host.querySelector("details.settings-fold") as HTMLElement).style.display).toBe("none");
+  expect(
+    (fieldInput(host, "Width").closest(".settings-field-group") as HTMLElement).style.display,
+  ).toBe("none");
+  expect(material.contains(fieldInput(host, "Diameter"))).toBe(true);
+  expect(material.contains(fieldInput(host, "Length"))).toBe(true);
 
   // Should have Length and Diameter fields
   const diaInput = fieldInput(host, "Diameter");

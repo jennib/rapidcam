@@ -99,7 +99,7 @@ test("a clamp lands on the blank's edge and follows a stock resize", async ({ pa
 
   const stockSection = page
     .locator("#settingsbar .settings-section")
-    .filter({ has: page.locator(".settings-section-title", { hasText: /^Stock$/ }) });
+    .filter({ has: page.locator(".settings-section-title", { hasText: /^Material$/ }) });
   const widthField = stockSection
     .locator(".settings-field-group", { hasText: /^Width$/ })
     .locator("input");
