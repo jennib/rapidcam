@@ -104,7 +104,7 @@ test("a CAM field clamps identically whether typed or driven, and tracks the sto
   // --- Changing the stock re-drives the operation -------------------------
   await page.locator("button.settings-toggle").click(); // the panel starts collapsed
   const stockInput = page
-    .locator(".settings-field-group", { hasText: "Stock thickness" })
+    .locator(".settings-field-group", { has: page.locator("label", { hasText: /^Thickness$/ }) })
     .locator("input");
   await stockInput.fill("25");
   await stockInput.dispatchEvent("change");
