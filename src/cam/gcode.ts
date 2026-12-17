@@ -82,6 +82,7 @@ import { expandOpPatternTargets } from "./patternExpand";
 import { rasterRows, rasterRowsWithIslands } from "./pocket";
 import { depthPasses, n, type PostProcessor, toAsciiGcode, X, Y, Z } from "./postprocessors/base";
 import { Grbl } from "./postprocessors/grbl";
+import { DEFAULT_MILL_POST } from "./postprocessors/controllers";
 import { LinuxCNC } from "./postprocessors/linuxcnc";
 import { Smoothieware } from "./postprocessors/smoothie";
 import { resolveRegion } from "./regions";
@@ -116,14 +117,19 @@ import {
   vcarveRegion,
 } from "./vcarve";
 
+/**
+ * The mill post for an id. An unknown id gets GRBL's, the dialect every controller
+ * here can run (see `DEFAULT_MILL_POST`), not LinuxCNC's, whose curve splines stop a
+ * GRBL controller.
+ */
 export function getPostProcessor(name: string): PostProcessor {
   switch (name) {
-    case "grbl":
-      return new Grbl();
+    case "linuxcnc":
+      return new LinuxCNC();
     case "smoothie":
       return new Smoothieware();
     default:
-      return new LinuxCNC();
+      return new Grbl();
   }
 }
 
@@ -3243,7 +3249,7 @@ export function generateGCode(
   }
 
   if (rawOps.length === 0)
-    return `; No toolpaths\n${getPostProcessor(opts.postProcessor ?? "linuxcnc").programEnd().split(" ;")[0]}\n`;
+    return `; No toolpaths\n${getPostProcessor(opts.postProcessor ?? DEFAULT_MILL_POST).programEnd().split(" ;")[0]}\n`;
 
   const first = emitProgram(rawOps, doc, opts, new Map(), []);
 
@@ -3290,7 +3296,7 @@ function emitProgram(
   // Machine configuration, not document state: the post arrives via options so
   // a shared design never carries the author's controller. Unset = the mill
   // default, which keeps direct generator calls working without a profile.
-  const pp = getPostProcessor(opts.postProcessor ?? "linuxcnc");
+  const pp = getPostProcessor(opts.postProcessor ?? DEFAULT_MILL_POST);
 
   const xLabel = { left: "Left", center: "Center", right: "Right" }[doc.origin.x];
   const yLabel = { front: "Front", center: "Center", back: "Back" }[doc.origin.y];

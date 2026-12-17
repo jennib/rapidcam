@@ -629,6 +629,26 @@ export const zh: TranslationDictionary = {
     "beamTipOff": "为该图层指定统一的激光功率与速度",
     "clampHeightTip": "毛坯顶面之上的夹具默认高度 ({unit}) — 快速空移必须避让该高度。"
   },
+  "machineSetup": {
+    "title": "你的机床用的是哪种控制器？",
+    "intro": "RapidCAM 会用你机床控制器能识别的 G 代码来写每个程序。这个问题只问一次。以后要更改，请用顶栏的“机床”，或导出预览里的“控制器”一行。",
+    "controller": "控制器",
+    "hintGrbl": "大多数入门级雕刻机：Shapeoko、LongMill、X-Carve 和 3018 一类的桌面机。也包括 grblHAL 和 FluidNC 主板，以及任何用 gSender 控制的机床。",
+    "hintLinuxcnc": "LinuxCNC 和 PathPilot。",
+    "hintSmoothie": "Smoothieboard 及其兼容板。",
+    "toolChanger": "它会自己换刀吗？",
+    "toolChangerNo": "不会，我手动换刀（大多数入门级雕刻机）",
+    "toolChangerYes": "会，它有自动换刀装置",
+    "continue": "继续",
+    "exportController": "控制器",
+    "exportControllerTip": "这个程序所用的 G 代码方言。选择另一种，程序会按它重新生成，你的选择也会保存为这台机床的控制器。",
+    "topbar": "机床 · {controller}",
+    "sendTitle": "这个程序是为 LinuxCNC 写的",
+    "sendMessage": "{app} 用于 GRBL 系列控制器（GRBL、grblHAL、FluidNC）；LinuxCNC 在自己的界面里运行程序。GRBL 控制器运行为 LinuxCNC 写的程序时，可能会中途停下。\n\n如果你的机床用的是 GRBL，请切换，此后所有程序都会按 GRBL 生成。",
+    "sendSwitch": "切换到 GRBL 并发送",
+    "sendKeep": "仍按 LinuxCNC 发送",
+    "usbSender": "RapidCAM 的 USB 发送"
+  },
   "machineSettings": {
     "experimentalHeading": "实验性",
     "drawingCheck": "对照图纸检查切削",

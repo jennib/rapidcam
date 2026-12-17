@@ -55,6 +55,9 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   "fingerJointSettings",
   // Interface size (core/uiScale.ts). New surface, new key, no predecessor.
   "uiScale",
+  // Where the Insert (generator) dialogs were last dragged (ui/generatorDialog.ts).
+  // New with the drag, no predecessor.
+  "generatorDialogPosition",
   // Re-nest parts on sheets: last sheet size and options. New surface, new
   // key, no predecessor.
   "nestSettings",

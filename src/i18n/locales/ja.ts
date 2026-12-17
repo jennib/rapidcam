@@ -631,6 +631,26 @@ export const ja: TranslationDictionary = {
     "beamTipOff": "このレイヤーに独自の出力と速度を設定します。切削する各ツールパスで共有されます",
     "clampHeightTip": "素材の上面から見た既定のクランプ高さ ({unit}) — 早送りはこの高さを越えなければなりません。空欄は不明を表し、すべての工程を止めます。クランプごとにプロパティパネルで上書きできます。"
   },
+  "machineSetup": {
+    "title": "お使いのマシンのコントローラーはどれですか？",
+    "intro": "RapidCAM は、マシンのコントローラーが理解できる G コードでプログラムを書き出します。この質問は一度だけです。後で変えるには、上部バーの「マシン」か、書き出しのプレビューの「コントローラー」行を使います。",
+    "controller": "コントローラー",
+    "hintGrbl": "趣味向けルーターの多く：Shapeoko、LongMill、X-Carve、3018 型の卓上機。grblHAL や FluidNC のボード、gSender で動かすマシンもこちらです。",
+    "hintLinuxcnc": "LinuxCNC と PathPilot。",
+    "hintSmoothie": "Smoothieboard とその互換品。",
+    "toolChanger": "刃物を自動で交換しますか？",
+    "toolChangerNo": "いいえ、手で交換します（趣味向けルーターの多く）",
+    "toolChangerYes": "はい、自動工具交換装置があります",
+    "continue": "続ける",
+    "exportController": "コントローラー",
+    "exportControllerTip": "このプログラムの G コードの方言です。別のものを選ぶとプログラムがそれ用に書き直され、選んだものがこのマシンのコントローラーとして保存されます。",
+    "topbar": "マシン · {controller}",
+    "sendTitle": "このプログラムは LinuxCNC 用です",
+    "sendMessage": "{app} は GRBL 系のコントローラー（GRBL、grblHAL、FluidNC）を動かします。LinuxCNC は自分の画面からプログラムを実行します。GRBL コントローラーは、LinuxCNC 用のプログラムの途中で止まることがあります。\n\nマシンが GRBL で動いているなら切り替えてください。以後のプログラムはすべて GRBL 用に書き出されます。",
+    "sendSwitch": "GRBL に切り替えて送る",
+    "sendKeep": "LinuxCNC 用のまま送る",
+    "usbSender": "RapidCAM の USB 送信"
+  },
   "machineSettings": {
     "experimentalHeading": "試験運用",
     "drawingCheck": "切削を図面と照合する",

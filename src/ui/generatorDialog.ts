@@ -33,7 +33,10 @@ import { builtinContext, type CADDocument, type FeatureInstance } from "../model
 import { varMap } from "../model/variables";
 import type { PreviewShape } from "../view/overlay";
 import { choiceLabel, generatorName, noteText, paramLabel } from "./generatorLabels";
+import { StorageKeys } from "../core/storageKeys";
+import { makeDialogDraggable, restoreDialogPosition } from "./dialogDrag";
 import { registerModal } from "./modal";
+import { uiScaleFactor } from "./overlayPlacement";
 import { toast } from "./toast";
 
 interface BackdropEl extends HTMLElement {
@@ -394,6 +397,9 @@ export function openGeneratorDialog(opts: GeneratorDialogOptions): void {
   });
 
   document.body.appendChild(backdrop);
+  // Back where the person last dragged it, if anywhere: these dialogs preview on the
+  // canvas, and the spot that keeps the drawing in view is theirs to choose.
+  if (restoreDialogPosition(dialog, StorageKeys.generatorDialogPosition)) fitBelowTop(dialog);
   const first = inputs.values().next().value;
   // Synchronously — a deferred focus steals typed input (see ui/modal.ts).
   if (first) first.focus();
@@ -437,6 +443,17 @@ function makeBackdrop(onClose?: () => void): BackdropEl {
   return el;
 }
 
+/**
+ * Once moved, the dialog's height follows its top edge, so a dialog dropped low
+ * scrolls its fields instead of running off the bottom of the window.
+ */
+function fitBelowTop(dialog: HTMLElement): void {
+  const top = parseFloat(dialog.style.top);
+  if (!Number.isFinite(top)) return;
+  const winH = window.innerHeight / uiScaleFactor();
+  dialog.style.maxHeight = `${Math.max(160, winH - top - 12)}px`;
+}
+
 function makeDialog(backdrop: HTMLElement, title: string): HTMLElement {
   const dialog = document.createElement("div");
   dialog.className = "tp-dialog";
@@ -449,6 +466,9 @@ function makeDialog(backdrop: HTMLElement, title: string): HTMLElement {
   h3.textContent = title;
   hdr.appendChild(h3);
   dialog.appendChild(hdr);
+  // Movable by its title, like every floating panel in Fusion or LightBurn, and it
+  // remembers where it was put (shared by every generator: one panel, one place).
+  makeDialogDraggable(dialog, hdr, () => fitBelowTop(dialog), StorageKeys.generatorDialogPosition);
 
   const bodyEl = document.createElement("div");
   bodyEl.className = "tp-dialog-body";

@@ -637,6 +637,26 @@ export const en = {
     "beamTipOff": "Give this layer its own power and speed, shared by every toolpath that cuts it",
     "clampHeightTip": "Default clamp height above the stock top ({unit}) — rapids must clear this. Blank = unknown, which blocks every pass. A clamp can override it in the properties panel."
   },
+  "machineSetup": {
+    "title": "Which controller runs your machine?",
+    "intro": "RapidCAM writes each program in the G-code your machine's controller understands. You are asked this once. To change it later, use Machine in the top bar, or the Controller line in the export preview.",
+    "controller": "Controller",
+    "hintGrbl": "Most hobby routers: Shapeoko, LongMill, X-Carve and 3018-style desktop machines. Also grblHAL and FluidNC boards, and any machine you run from gSender.",
+    "hintLinuxcnc": "LinuxCNC and PathPilot.",
+    "hintSmoothie": "Smoothieboard and its clones.",
+    "toolChanger": "Does it change cutters by itself?",
+    "toolChangerNo": "No, I change cutters by hand (most hobby routers)",
+    "toolChangerYes": "Yes, it has an automatic tool changer",
+    "continue": "Continue",
+    "exportController": "Controller",
+    "exportControllerTip": "The G-code dialect this program is written in. Pick another and the program is written again for it, and your pick is saved as this machine's controller.",
+    "topbar": "Machine · {controller}",
+    "sendTitle": "This program is written for LinuxCNC",
+    "sendMessage": "{app} drives GRBL-family controllers (GRBL, grblHAL, FluidNC); LinuxCNC runs programs from its own screen. A GRBL controller can stop partway through a program written for LinuxCNC.\n\nIf your machine runs GRBL, switch, and every program from now on is written for GRBL.",
+    "sendSwitch": "Switch to GRBL and send",
+    "sendKeep": "Send as LinuxCNC",
+    "usbSender": "RapidCAM's USB sender"
+  },
   "machineSettings": {
     "experimentalHeading": "Experimental",
     "drawingCheck": "Check cuts against the drawing",

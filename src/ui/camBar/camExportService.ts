@@ -17,9 +17,15 @@ import {
 } from "../../cam/gcodeWorkerClient";
 import { laserToolpathPreview } from "../../cam/laser/laserGeometry";
 import { lintLaserJob } from "../../cam/laser/laserLinter";
-import { getLaserPost } from "../../cam/laserposts";
+import { getLaserPost, laserPostOptions } from "../../cam/laserposts";
 import { isBinaryLaserPost, type LaserPost } from "../../cam/laserposts/base";
 import { buildLintContext, lintGCode } from "../../cam/lint";
+import {
+  controllerShortName,
+  grblPostFor,
+  isLinuxcncPost,
+  MILL_CONTROLLERS,
+} from "../../cam/postprocessors/controllers";
 import { sanitizeTuftMachine } from "../../cam/tufting/tuftMachine";
 import { checkProgram, type DrawingCheckSummary, summarize } from "../../cam/drawingCheck";
 import { type WhatIfResult, whatIfStock, whatIfThicknesses } from "../../cam/drawingCheckWhatIf";
@@ -36,6 +42,7 @@ import {
   getNcsenderUrl,
   getPostFor,
   isToolChangerAssumed,
+  setPostFor,
   getRuidaHomingCorner,
   getRuidaMagicByte,
   getDrawingCheck,
@@ -58,7 +65,7 @@ import { lintMessage } from "../lintMessages";
 import { choiceDialog, confirmDialog } from "../modal";
 import { type SendTarget, showSenderDialog } from "../senderDialog";
 import { showSerialControlDialog } from "../serialControlDialog";
-import { requireSafetyAgreement } from "../disclaimerDialog";
+import { controllerHead, requireExportGates } from "../machineSetupDialog";
 import { maybeShowSharePrompt } from "../sharePrompt";
 import { toast } from "../toast";
 import { estimateOptsFromPrefs, gcodeOptionsFromPrefs } from "./gcodeOptions";
@@ -312,7 +319,7 @@ export class CamExportService {
       toast(t("export.addToolpathFirst"));
       return;
     }
-    if (!(await requireSafetyAgreement())) return;
+    if (!(await requireExportGates(this.doc))) return;
     if (this.doc.isLaser && isBinaryLaserPost(this.getLaserPost())) {
       if ((this.doc.nestSheets?.count ?? 1) > 1) {
         toast(t("nest.exportNoBinary"));
@@ -382,6 +389,10 @@ export class CamExportService {
     // without a word about it that looks like a bug.
     const tufting = this.doc.isTufting;
     const mirrored = tufting && sanitizeTuftMachine(getTuftMachine()).mirror;
+    // The controller line. Picking another one closes the preview; the job is then
+    // written again from the top, for the new controller, and previewed again.
+    const head = controllerHead(this.doc);
+    const switched = { to: null as string | null };
     const proceed = await openExportPreview({
       gcode,
       filename: name,
@@ -397,7 +408,27 @@ export class CamExportService {
         this.doc.toolpathHighlightIds = ids ? new Set(ids) : null;
         this.doc.emitViewChange();
       },
+      ...(head
+        ? {
+            controller: {
+              options:
+                head === "mill"
+                  ? MILL_CONTROLLERS.map((c): [string, string] => [c.id, c.label])
+                  : laserPostOptions(),
+              value: getPostFor(head),
+              onChange: (id: string) => {
+                setPostFor(head, id);
+                switched.to = id;
+              },
+            },
+          }
+        : {}),
     });
+    if (switched.to !== null) {
+      track("controller_changed", { where: "export_preview", head: head ?? "", to: switched.to });
+      await this.generate();
+      return;
+    }
     if (!proceed) return;
     track("gcode_generated", {
       operation_count: this.doc.operations.length,
@@ -456,7 +487,7 @@ export class CamExportService {
     opts: { what?: string } = {},
   ): Promise<void> {
     if (ops.length === 0) return;
-    if (!(await requireSafetyAgreement())) return;
+    if (!(await requireExportGates(this.doc))) return;
     if (this.doc.isLaser && isBinaryLaserPost(this.getLaserPost())) {
       await this.exportBinaryLaser(ops, baseName, opts);
       return;
@@ -477,7 +508,7 @@ export class CamExportService {
 
   /** Export a single operation. */
   public async exportSingleOp(op: CAMOperation, index: number): Promise<void> {
-    if (!(await requireSafetyAgreement())) return;
+    if (!(await requireExportGates(this.doc))) return;
     if (op.type === "inlay") {
       await this.exportInlayPrograms([op], `op${index + 1}-${op.name}`);
       return;
@@ -695,10 +726,43 @@ export class CamExportService {
       toast(t("export.ruidaNoSend"));
       return;
     }
-    if (!(await requireSafetyAgreement())) return;
+    if (!(await requireExportGates(this.doc))) return;
     showSenderDialog((selectedApp) => {
       void this.doSendToMachine(selectedApp, ops);
     });
+  }
+
+  /**
+   * A LinuxCNC program on its way to gSender, ncSender or the USB streamer. All three
+   * drive GRBL-family controllers, and LinuxCNC runs programs from its own screen, so
+   * this is almost always a controller setting nobody chose, about to stop a GRBL
+   * machine partway through a job (at the first curve: LinuxCNC's `G5` is `error:20`
+   * to GRBL). Offer the switch; never make it silently, since the setting is the
+   * person's. Resolves false when they back out.
+   */
+  private async confirmControllerForSender(app: SendTarget): Promise<boolean> {
+    if (app === "GEditor") return true;
+    const head = controllerHead(this.doc);
+    if (head === null) return true;
+    const post = getPostFor(head);
+    if (!isLinuxcncPost(post)) return true;
+    const appName = app === "WebSerial" ? t("machineSetup.usbSender") : app;
+    const choice = await choiceDialog<"switch" | "keep">({
+      title: t("machineSetup.sendTitle"),
+      message: t("machineSetup.sendMessage", { app: appName }),
+      choices: [
+        { value: "keep", label: t("machineSetup.sendKeep") },
+        { value: "switch", label: t("machineSetup.sendSwitch"), primary: true },
+      ],
+    });
+    if (choice === null) return false;
+    if (choice === "switch") {
+      const to = grblPostFor(head);
+      setPostFor(head, to);
+      track("controller_changed", { where: "send", head, to, app });
+      toast(t("machineSetup.topbar", { controller: controllerShortName(to) }));
+    }
+    return true;
   }
 
   /** Send the checked toolpaths, in list order, as one job. */
@@ -744,6 +808,7 @@ export class CamExportService {
   }
 
   private async doSendToMachine(app: SendTarget, ops: CAMOperation[]): Promise<void> {
+    if (!(await this.confirmControllerForSender(app))) return;
     if (!(await this.confirmMissingFonts(ops))) return;
     const isRotary = this.doc.isRotary;
     // Fewer than all of them: name the file for what it holds, like Export selected.

@@ -649,6 +649,26 @@ export const de: TranslationDictionary = {
     "beamTipOff": "Dieser Ebene eine eigene Leistung und Geschwindigkeit geben, die jeder Werkzeugweg teilt, der sie schneidet",
     "clampHeightTip": "Standard-Klemmenhöhe über der Rohlingsoberseite ({unit}) — Eilgänge müssen über sie hinwegführen. Leer = unbekannt, was jeden Durchgang blockiert. Eine Klemme kann dies im Eigenschaftenbereich überschreiben."
   },
+  "machineSetup": {
+    "title": "Welche Steuerung hat Ihre Maschine?",
+    "intro": "RapidCAM schreibt jedes Programm in dem G-Code, den die Steuerung Ihrer Maschine versteht. Diese Frage kommt nur einmal. Später ändern Sie es über Maschine in der oberen Leiste oder über die Zeile Steuerung in der Exportvorschau.",
+    "controller": "Steuerung",
+    "hintGrbl": "Die meisten Hobbyfräsen: Shapeoko, LongMill, X-Carve und Tischmaschinen der 3018-Bauart. Auch grblHAL- und FluidNC-Boards und jede Maschine, die Sie über gSender betreiben.",
+    "hintLinuxcnc": "LinuxCNC und PathPilot.",
+    "hintSmoothie": "Smoothieboard und seine Nachbauten.",
+    "toolChanger": "Wechselt sie die Fräser selbst?",
+    "toolChangerNo": "Nein, ich wechsle die Fräser von Hand (die meisten Hobbyfräsen)",
+    "toolChangerYes": "Ja, sie hat einen automatischen Werkzeugwechsler",
+    "continue": "Weiter",
+    "exportController": "Steuerung",
+    "exportControllerTip": "Der G-Code-Dialekt, in dem dieses Programm geschrieben ist. Wählen Sie einen anderen, wird das Programm dafür neu geschrieben, und Ihre Wahl wird als Steuerung dieser Maschine gespeichert.",
+    "topbar": "Maschine · {controller}",
+    "sendTitle": "Dieses Programm ist für LinuxCNC geschrieben",
+    "sendMessage": "{app} steuert Steuerungen der GRBL-Familie (GRBL, grblHAL, FluidNC); LinuxCNC führt Programme über seine eigene Oberfläche aus. Eine GRBL-Steuerung kann mitten in einem für LinuxCNC geschriebenen Programm anhalten.\n\nWenn Ihre Maschine mit GRBL läuft, wechseln Sie: Ab dann wird jedes Programm für GRBL geschrieben.",
+    "sendSwitch": "Zu GRBL wechseln und senden",
+    "sendKeep": "Als LinuxCNC senden",
+    "usbSender": "Der USB-Sender von RapidCAM"
+  },
   "machineSettings": {
     "experimentalHeading": "Experimentell",
     "drawingCheck": "Schnitte mit der Zeichnung prüfen",

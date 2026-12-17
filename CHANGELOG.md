@@ -13,6 +13,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Your first export asks which controller runs your machine, and the controller is named wherever it matters.** It used to be a silent default, LinuxCNC, shown only in Machine Settings, so a GRBL router could be sent a program that stops at its first curve (LinuxCNC writes curve engravings as `G5` splines, which GRBL refuses with `error:20`). Now:
+  - **The default is GRBL** (GRBL, grblHAL and FluidNC), whose output every supported mill controller runs. The command-line tool and the desktop app's `post_gcode` use it too when nothing is set. If you chose a controller in Machine Settings before, yours is kept.
+  - **The first export or send asks once**, right after the safety notice: pick the controller (GRBL is preselected, with the machines it covers named beside it) and, for a mill, whether it changes cutters by itself. Cancel stops that export. A laser is asked for its own controller; a tufting gun has none to ask about.
+  - **The Machine button in the top bar names it**: "Machine · GRBL".
+  - **The export preview has a Controller line.** Pick another and the program is written again for it, and the new choice is saved.
+  - **Sending a LinuxCNC program to gSender, ncSender or over USB asks first**, offering **Switch to GRBL and send**, since those drive GRBL-family controllers and LinuxCNC runs programs from its own screen.
+  - Help → Post-Processors & G-Code now lists only the controllers RapidCAM actually writes for. It had described Mach3/4, Carbide Motion and LightBurn posts that do not exist.
+
+- **The Insert dialogs can be moved, and stay where you put them.** Drag a generator's dialog (Insert → any generator, or editing one you placed) by its title bar to uncover the part of the drawing you want to watch while its preview updates. The next one opens in the same spot, for every generator and after a reload; if the window has shrunk since, it is pulled back on screen.
 - **No analytics banner; analytics is on by default.** Usage analytics and crash reports now start without asking, instead of a banner on the first visit. Turn them off at any time under **Help → Privacy & Analytics**; anyone who already said no keeps them off, and Do Not Track still means nothing is sent. Session replay, which records your drawing, is unchanged: off unless you turn it on there. The privacy policy is updated to match.
 - **The safety notice no longer blocks the app when you open it.** It used to cover everything on the first visit, before the welcome screen and before a shared design could be seen. Now it appears the first time a program would leave RapidCAM: Generate G-code, an export of selected or single toolpaths, Send to machine, Export as tiles, or the desktop app's `post_gcode`. Cancel (or Escape) stops that export and leaves you with your design; agreeing is asked once, as before. The notice's text is unchanged, so anyone who has already agreed is not asked again. It is still under Help → Safety & Disclaimer.
 

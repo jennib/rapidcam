@@ -79,7 +79,8 @@ function rotaryGcode(): string {
   doc.rotary = { axisWord: "A", diameter: 100, wrapAxis: "y" };
   const c = doc.add(new CircleEntity({ x: 100, y: 80 }, 25));
   doc.operations = [profileOp("op1", [c.id], { depth: -4, stepdown: 2 })];
-  return generateRotaryProgram(doc).program;
+  // Pinned: these goldens guard motion, not the default controller (GRBL since 2026-12).
+  return generateRotaryProgram(doc, { postProcessor: "linuxcnc" }).program;
 }
 
 // Non-default origin (center / center / bed) — exercises resolveOrigin's non-zero
@@ -91,7 +92,8 @@ function centerBedGcode(): string {
   doc.origin = { x: "center", y: "center", z: "bed" };
   const c = doc.add(new CircleEntity({ x: 60, y: 45 }, 20));
   doc.operations = [profileOp("op1", [c.id], { side: "inside", depth: -8, stepdown: 4 })];
-  return generateGCode(doc.operations, doc);
+  // Pinned: these goldens guard motion, not the default controller (GRBL since 2026-12).
+  return generateGCode(doc.operations, doc, { postProcessor: "linuxcnc" });
 }
 
 // Laser — the fixed-Z beam generator path.

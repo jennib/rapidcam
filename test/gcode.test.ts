@@ -167,7 +167,8 @@ const p3 = { x: 100, y: 104 };
 console.log("\n8) getPostProcessor registry");
 check("'linuxcnc' returns LinuxCNC", getPostProcessor("linuxcnc") instanceof LinuxCNC);
 check("'grbl' returns Grbl", getPostProcessor("grbl") instanceof Grbl);
-check("unknown name defaults to LinuxCNC", getPostProcessor("unknown") instanceof LinuxCNC);
+// GRBL's dialect runs on every controller here; LinuxCNC's G5 splines stop a GRBL one.
+check("unknown name defaults to GRBL", getPostProcessor("unknown") instanceof Grbl);
 
 // 9) Arcs must not silently vanish (regression: arc showed in 3D preview but
 //    produced ZERO G-code with no warning). Engrave → real G3; profile → NOTE.

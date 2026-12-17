@@ -20,7 +20,7 @@ test("machine settings stays usable with the G-code block editors open", async (
   await page.locator("#npd-backdrop .tp-apply-btn").click();
   await expect(welcome).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Machine", exact: true }).click();
+  await page.locator("#topbar").getByRole("button", { name: /^Machine\b/ }).click();
   const dialog = page.locator(".post-settings-dialog");
   await expect(dialog).toBeVisible();
 
@@ -88,7 +88,7 @@ test("clicking a finding scrolls to its line and selects it", async ({ page }) =
   await welcome.locator(".welcome-card", { hasText: "New Project" }).click();
   await page.locator("#npd-backdrop .tp-apply-btn").click();
   await expect(welcome).toHaveCount(0);
-  await page.getByRole("button", { name: "Machine", exact: true }).click();
+  await page.locator("#topbar").getByRole("button", { name: /^Machine\b/ }).click();
 
   const startField = page.locator(".post-settings-dialog .gbe").first();
   const textarea = startField.locator("textarea");
@@ -135,7 +135,7 @@ test("switching to a laser re-resolves the catalogue live", async ({ page }) => 
   await page.locator("#npd-backdrop .tp-apply-btn").click();
   await expect(welcome).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Machine", exact: true }).click();
+  await page.locator("#topbar").getByRole("button", { name: /^Machine\b/ }).click();
   const dialog = page.locator(".post-settings-dialog");
   const startField = dialog.locator(".gbe").first();
   await startField.locator(".gbe-add").click();

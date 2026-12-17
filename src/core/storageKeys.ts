@@ -116,6 +116,9 @@ export const StorageKeys = {
   toolpathDialogPosition: "rcam:toolpath-dialog-position",
   /** Last position and size of the tool library dialog. */
   toolLibraryDialogPosition: "rcam:tool-library-dialog-position",
+  /** Last dragged position of the Insert (generator) parameter dialogs, shared by
+   *  all of them: one floating panel, wherever the person keeps it. */
+  generatorDialogPosition: "rcam:generator-dialog-position",
   /** Which toolpath-dialog sections have their advanced rows expanded, as a JSON
    *  array of section keys. Sticky because it describes how much CAM the PERSON
    *  wants to see, the same kind of preference as `uiScale` — someone who opens
