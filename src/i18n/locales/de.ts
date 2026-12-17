@@ -412,6 +412,8 @@ export const de: TranslationDictionary = {
     "fillsSheet": "Füllt die Platte",
     "offsetX": "Versatz X",
     "offsetY": "Versatz Y",
+    "offsetNote": "Gemessen von der linken unteren Ecke der Platte.",
+    "stockOverflow": "Das Rohmaterial ragt über den Plattenrand hinaus. Verkleinern, verschieben oder die Platte vergrößern.",
     "stockThickness": "Rohlingsdicke",
     "x": "X",
     "y": "Y",

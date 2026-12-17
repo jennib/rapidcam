@@ -401,6 +401,8 @@ export const ja: TranslationDictionary = {
     "fillsSheet": "板全体を埋める",
     "offsetX": "オフセット X",
     "offsetY": "オフセット Y",
+    "offsetNote": "シートの左下隅からの距離です。",
+    "stockOverflow": "素材がシートの端からはみ出しています。縮小するか、移動するか、シートを大きくしてください。",
     "stockThickness": "素材の厚さ",
     "x": "X",
     "y": "Y",

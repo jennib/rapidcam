@@ -406,6 +406,8 @@ export const fr: TranslationDictionary = {
     "fillsSheet": "Remplit la feuille",
     "offsetX": "Décalage X",
     "offsetY": "Décalage Y",
+    "offsetNote": "Mesuré depuis le coin inférieur gauche de la feuille.",
+    "stockOverflow": "Le brut dépasse le bord de la feuille. Réduisez-le, déplacez-le ou agrandissez la feuille.",
     "stockThickness": "Épaisseur du brut",
     "x": "X",
     "y": "Y",

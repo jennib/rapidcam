@@ -414,6 +414,8 @@ export const es: TranslationDictionary = {
     "fillsSheet": "Rellena la plancha",
     "offsetX": "Desfase X",
     "offsetY": "Desfase Y",
+    "offsetNote": "Medido desde la esquina inferior izquierda de la hoja.",
+    "stockOverflow": "El material sobresale del borde de la hoja. Redúcelo, muévelo o agranda la hoja.",
     "stockThickness": "Espesor del material",
     "x": "X",
     "y": "Y",

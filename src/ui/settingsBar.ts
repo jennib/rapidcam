@@ -6,6 +6,17 @@ import { getBed } from "../core/prefs";
 import { defaultRotarySettings } from "../cam/klein";
 import { onLocaleChange, t } from "../i18n";
 
+/** True when the blank reaches past any sheet edge (a hair of tolerance for float noise). */
+export function stockOverflowsSheet(
+  r: { x: number; y: number; width: number; height: number },
+  sheet: { width: number; height: number },
+): boolean {
+  const eps = 1e-6;
+  return (
+    r.x < -eps || r.y < -eps || r.x + r.width > sheet.width + eps || r.y + r.height > sheet.height + eps
+  );
+}
+
 export class SettingsBar {
   private widthInput!: HTMLInputElement;
   private heightInput!: HTMLInputElement;
@@ -20,6 +31,8 @@ export class SettingsBar {
   private stockWInput!: HTMLInputElement;
   private stockHInput!: HTMLInputElement;
   private stockXInput!: HTMLInputElement;
+  private offsetNoteEl!: HTMLElement;
+  private stockOverflowEl!: HTMLElement;
   private stockYInput!: HTMLInputElement;
   private stockRectFields!: HTMLElement[];
   private originXSelect!: HTMLSelectElement;
@@ -158,6 +171,19 @@ export class SettingsBar {
       this.field("Offset Y", this.stockYInput),
     ];
     for (const f of this.stockRectFields) this.stockRectGroup.appendChild(f);
+    // What the offset is measured from, said beside it (plain-language rule).
+    this.offsetNoteEl = document.createElement("p");
+    this.offsetNoteEl.className = "post-settings-note settings-offset-note";
+    this.offsetNoteEl.textContent = t("projectSettings.offsetNote");
+    this.stockRectGroup.appendChild(this.offsetNoteEl);
+    // A blank that hangs off the sheet is silently clipped from view: say so.
+    this.stockOverflowEl = document.createElement("p");
+    this.stockOverflowEl.className = "post-settings-note settings-stock-overflow";
+    this.stockOverflowEl.setAttribute("role", "alert");
+    this.stockOverflowEl.style.color = "var(--warning, #e0a030)";
+    this.stockOverflowEl.style.display = "none";
+    this.stockOverflowEl.textContent = t("projectSettings.stockOverflow");
+    this.stockRectGroup.appendChild(this.stockOverflowEl);
     this.content.appendChild(this.stockRectGroup);
 
     // Material
@@ -619,6 +645,8 @@ export class SettingsBar {
       this.setFieldLabel(this.stockRectFields[2], t("projectSettings.offsetX"));
       this.setFieldLabel(this.stockRectFields[3], t("projectSettings.offsetY"));
     }
+    if (this.offsetNoteEl) this.offsetNoteEl.textContent = t("projectSettings.offsetNote");
+    if (this.stockOverflowEl) this.stockOverflowEl.textContent = t("projectSettings.stockOverflow");
 
     this.setFieldLabel(this.stockThicknessField, t("projectSettings.stockThickness"));
     this.setFieldLabel(this.originXField, t("projectSettings.x"));
@@ -745,6 +773,9 @@ export class SettingsBar {
         if (document.activeElement !== inp) inp.value = formatLength(v, u);
       }
       for (const f of this.stockRectFields) f.style.opacity = fills ? "0.45" : "";
+      this.offsetNoteEl.style.display = fills ? "none" : "";
+      this.stockOverflowEl.style.display =
+        r && stockOverflowsSheet(r, this.doc.canvas) ? "" : "none";
     }
     this.originXSelect.value = this.doc.origin.x;
     this.originYSelect.value = this.doc.origin.y;

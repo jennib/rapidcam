@@ -399,6 +399,8 @@ export const zh: TranslationDictionary = {
     "fillsSheet": "填满工作区",
     "offsetX": "X 偏移",
     "offsetY": "Y 偏移",
+    "offsetNote": "从板材左下角量起。",
+    "stockOverflow": "毛坯超出了板材边缘。请缩小、移动它，或加大板材。",
     "stockThickness": "毛坯厚度",
     "x": "X",
     "y": "Y",
