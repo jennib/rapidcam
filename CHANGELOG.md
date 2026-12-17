@@ -11,7 +11,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.11.0] — 2026-12-17
+
+### Added
+
+- **Facing: flatten a drawn area.** Facing has a new target, **A drawn area — flatten a high spot**. Draw a shape around a proud section, choose it under *Skim*, and click inside it. Zero Z on the work around it and enter how far the area stands above zero; the passes step down to the *Finish level* (0 = level with zero). By default the cutter runs a radius past the line so no lip is left; **Stay inside the line** keeps the cutter's edge inside, like a pocket. Holes in the shape are left alone. Pre-flight stops the job when safe Z is at or below the high spot or there is nothing to cut, and warns when it finishes below zero while overhanging. Saved in the `.rcam` file (`faceTarget: "region"`, `faceTop`, `faceStayInside`).
+- **Icons beside the words that needed them.** The Edit and right-click menus have an icon column: Union, Subtract and Intersect are drawn as the overlapping-shape diagrams CAD and vector apps use, and patterns, Join, Explode, Reverse, Delete, Center and the clipboard rows have icons too. The welcome screen's process chips and the Machine type select show a router bit, a laser beam or tufting loops. The status bar's grid and object snap toggles have icons and are a filled chip when on; screen readers announce them as switches. A toolpath card's type chip has a tooltip with the full name (VCV → "V-Carve (text/shape)").
+- **Hover text on the File, View and Help menu items** says what each one does.
+
 ### Changed
+
+- **Project Settings: one Material group.** The separate Sheet and Stock rectangles are now one **Material** group (width, height, thickness). Fills sheet, Offset X/Y and the sheet size sit in a **Position on sheet** fold that is closed by default and opens by itself only when the blank isn't where New Project puts it. A warning appears when the blank runs past the sheet edge. Rotary jobs show Length and Diameter there; tufting calls it Frame.
+- **Shortcut captions follow your platform.** The Edit and right-click menus printed `^C` everywhere; they now read `Ctrl+Shift+J` on Windows and Linux and `⌘⇧J` on a Mac, like the File menu beside them.
 
 - **Your first export asks which controller runs your machine, and the controller is named wherever it matters.** It used to be a silent default, LinuxCNC, shown only in Machine Settings, so a GRBL router could be sent a program that stops at its first curve (LinuxCNC writes curve engravings as `G5` splines, which GRBL refuses with `error:20`). Now:
   - **The default is GRBL** (GRBL, grblHAL and FluidNC), whose output every supported mill controller runs. The command-line tool and the desktop app's `post_gcode` use it too when nothing is set. If you chose a controller in Machine Settings before, yours is kept.
@@ -24,6 +35,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The Insert dialogs can be moved, and stay where you put them.** Drag a generator's dialog (Insert → any generator, or editing one you placed) by its title bar to uncover the part of the drawing you want to watch while its preview updates. The next one opens in the same spot, for every generator and after a reload; if the window has shrunk since, it is pulled back on screen.
 - **No analytics banner; analytics is on by default.** Usage analytics and crash reports now start without asking, instead of a banner on the first visit. Turn them off at any time under **Help → Privacy & Analytics**; anyone who already said no keeps them off, and Do Not Track still means nothing is sent. Session replay, which records your drawing, is unchanged: off unless you turn it on there. The privacy policy is updated to match.
 - **The safety notice no longer blocks the app when you open it.** It used to cover everything on the first visit, before the welcome screen and before a shared design could be seen. Now it appears the first time a program would leave RapidCAM: Generate G-code, an export of selected or single toolpaths, Send to machine, Export as tiles, or the desktop app's `post_gcode`. Cancel (or Escape) stops that export and leaves you with your design; agreeing is asked once, as before. The notice's text is unchanged, so anyone who has already agreed is not asked again. It is still under Help → Safety & Disclaimer.
+
+### Fixed
+
+- **The cabinet shelf generator's parts did not fit at its default settings.** The top and bottom panels were not notched for the blind stop of the rabbets, so they ran into solid side wall at the front. They are now notched whenever the slot is blind.
+- **The sliding-lid box could not be assembled.** Its corner fingers were inverted, the lid did not reach its side tracks, the tracks were closed at the front so the lid could not slide out, and the inside came out a board thickness off the sizes typed. It is rebuilt on the finger box's corners. The thumb-pull choices are renamed to what they make: **Finger hole** and **Finger recess**. Every generator whose parts go together is now checked in 3-D for overlaps, missing fingers and panels that don't reach their grooves.
 
 ## [2.10.0] — 2026-12-15
 
