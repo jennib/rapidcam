@@ -1,6 +1,7 @@
 import { ARC_TOL_DEFAULT, circumference, defaultRotarySettings } from "../cam/klein";
 import { getLaserPost, laserPostOptions } from "../cam/laserposts";
 import { isBinaryLaserPost } from "../cam/laserposts/base";
+import { MILL_CONTROLLERS } from "../cam/postprocessors/controllers";
 import {
   getArcTolerance,
   getBed,
@@ -48,11 +49,7 @@ import { getMachineKindLabel } from "./modelLabels";
 import { buildTuftMachineSection } from "./tuftMachineSection";
 import { withProcessIcon } from "./processIcons";
 
-const MILL_POST_OPTIONS: [string, string][] = [
-  ["linuxcnc", "LinuxCNC"],
-  ["grbl", "GRBL / FluidNC"],
-  ["smoothie", "Smoothieware"],
-];
+const MILL_POST_OPTIONS: [string, string][] = MILL_CONTROLLERS.map((c) => [c.id, c.label]);
 
 interface MachineSettingsOptions {
   doc: CADDocument;

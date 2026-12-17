@@ -18,6 +18,16 @@ test.beforeEach(async ({ page }) => {
     (key) => localStorage.setItem(key, "denied"),
     StorageKeys.analyticsConsent,
   );
+  // The machine question that follows the notice is answered: it is a `.tp-backdrop`
+  // too, so left open it would pass for the export screen this spec waits for.
+  // e2e/machine-setup.e2e.ts is about that question.
+  await page.addInitScript(
+    ({ post, changer }) => {
+      localStorage.setItem(post, "grbl");
+      localStorage.setItem(changer, "1");
+    },
+    { post: StorageKeys.postMill, changer: StorageKeys.hasToolChanger },
+  );
 });
 
 /** One circle with one profile: the smallest design that has a program to export. */

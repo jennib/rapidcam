@@ -1,3 +1,5 @@
+import { controllerShortName } from "../cam/postprocessors/controllers";
+import { getPostFor, POST_CHANGE_EVENT } from "../core/prefs";
 import type { CADDocument } from "../model/document";
 import type { CommandContext } from "../shell/commands";
 import { ICONS } from "../tools/icons";
@@ -64,9 +66,12 @@ export class TopBar {
     // Machine configuration (post-processor, tool changer, coolant capability,
     // custom program G-code) — the single home, kept out of the per-project
     // settings panel. Sits before Help, which stays last by convention.
+    // It names the controller ("Machine · GRBL"), the way a slicer keeps the chosen
+    // printer on screen: a setting nobody can see is a setting nobody checks.
     this.settingsBtn = button(t("topbar.machine"), () => this.cb.onSettings());
     this.settingsBtn.title = t("menu.settingsTitle");
     this.host.appendChild(this.settingsBtn);
+    window.addEventListener(POST_CHANGE_EVENT, () => this.renderMachine());
 
     // A top-level button rather than a File item: it opens a copy/paste loop with
     // an outside chat, not a file action, and it is the one thing a user reaches
@@ -136,7 +141,7 @@ export class TopBar {
     this.editMenu.relabel();
     this.insertMenu.relabel();
     this.viewMenu.relabel();
-    this.settingsBtn.textContent = t("topbar.machine");
+    this.renderMachine();
     this.settingsBtn.title = t("menu.settingsTitle");
     this.aiBtn.textContent = t("topbar.aiAssistant");
     this.helpMenu.relabel();
@@ -160,6 +165,26 @@ export class TopBar {
     this.undoBtn.disabled = !this.cb.canUndo();
     this.redoBtn.disabled = !this.cb.canRedo();
     this.renderName();
+    this.renderMachine();
+  }
+
+  /**
+   * "Machine · GRBL": the controller this document's programs are written for. Mill
+   * and laser keep separate controllers, so it follows the document's machine type; a
+   * tufting gun has none and reads plain "Machine".
+   */
+  private renderMachine(): void {
+    const head = this.doc.isTufting ? null : this.doc.isLaser ? "laser" : "mill";
+    // A narrow window wraps the button: keep the dot on the first line ("Machine ·" /
+    // "GRBL"), not leading the second.
+    const text = head
+      ? t("machineSetup.topbar", { controller: controllerShortName(getPostFor(head)) }).replace(
+          " ·",
+          " ·",
+        )
+      : t("topbar.machine");
+    // Called on every document change, drags included: only touch the DOM on a change.
+    if (this.settingsBtn.textContent !== text) this.settingsBtn.textContent = text;
   }
 
   /** Reflect the project name and its dirty marker in the chrome readout. */

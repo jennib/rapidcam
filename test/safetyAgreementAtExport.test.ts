@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CAMOperation } from "../src/cam/types";
 import { disclaimerAccepted, recordDisclaimerAccepted } from "../src/core/disclaimer";
+import { setHasToolChanger, setPostFor } from "../src/core/prefs";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity } from "../src/model/entities";
 import type { CamExportService } from "../src/ui/camBar/camExportService";
@@ -97,6 +98,14 @@ const exits: [string, (svc: CamExportService) => Promise<void>, () => number][] 
   ["Send to machine", (svc) => svc.sendToMachine(), () => sent.length],
   ["Send selected", (svc) => svc.sendSelected(new Set(["op0"])), () => sent.length],
 ];
+
+// The machine question that follows the notice (ui/machineSetupDialog.ts) answered,
+// as a person who has exported before would have: this file is about the notice.
+// test/machineSetup.test.ts drives the question itself.
+beforeEach(() => {
+  setPostFor("mill", "grbl");
+  setHasToolChanger(true);
+});
 
 afterEach(() => {
   closeAllModals();

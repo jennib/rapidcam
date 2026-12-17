@@ -20,7 +20,13 @@ export const KEEP_VISIBLE = 60;
  * `onMoved` runs after every position change, for a dialog whose height follows
  * its top edge (the Finger Joint panel re-fits to the window bottom with it).
  */
-export function makeDialogDraggable(dialog: HTMLElement, handle: HTMLElement, onMoved?: () => void): void {
+export function makeDialogDraggable(
+  dialog: HTMLElement,
+  handle: HTMLElement,
+  onMoved?: () => void,
+  /** Remember where it was dropped under this localStorage key; see {@link restoreDialogPosition}. */
+  persistKey?: string,
+): void {
   handle.style.cursor = "move";
   handle.style.userSelect = "none";
 
@@ -59,9 +65,46 @@ export function makeDialogDraggable(dialog: HTMLElement, handle: HTMLElement, on
       document.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerup", onUp);
       document.removeEventListener("pointercancel", onUp);
+      if (persistKey) {
+        try {
+          localStorage.setItem(
+            persistKey,
+            JSON.stringify({ left: parseFloat(dialog.style.left), top: parseFloat(dialog.style.top) }),
+          );
+        } catch {
+          /* storage unavailable: the dialog simply opens in its default place */
+        }
+      }
     };
     document.addEventListener("pointermove", onMove);
     document.addEventListener("pointerup", onUp);
     document.addEventListener("pointercancel", onUp);
   });
+}
+
+/**
+ * Put a dialog back where {@link makeDialogDraggable} last saved it under `key`, kept
+ * on screen by the same rule as a drag: the window may have shrunk, or the interface
+ * size changed, since it was saved. Call after the dialog is in the document, so its
+ * width is known. Returns false (and leaves the dialog in its default place) when
+ * nothing usable is stored.
+ */
+export function restoreDialogPosition(dialog: HTMLElement, key: string): boolean {
+  let pos: { left?: unknown; top?: unknown } | null = null;
+  try {
+    pos = JSON.parse(localStorage.getItem(key) ?? "null");
+  } catch {
+    return false;
+  }
+  if (!pos || typeof pos.left !== "number" || typeof pos.top !== "number") return false;
+  if (!Number.isFinite(pos.left) || !Number.isFinite(pos.top)) return false;
+  const z = uiScaleFactor();
+  const winW = window.innerWidth / z;
+  const winH = window.innerHeight / z;
+  const w = dialog.getBoundingClientRect().width / z;
+  dialog.style.position = "fixed";
+  dialog.style.margin = "0";
+  dialog.style.left = `${Math.min(Math.max(pos.left, KEEP_VISIBLE - w), winW - KEEP_VISIBLE)}px`;
+  dialog.style.top = `${Math.min(Math.max(pos.top, 0), winH - KEEP_VISIBLE)}px`;
+  return true;
 }

@@ -15,6 +15,7 @@
  * controller stored. Two fields, not a profile library.
  */
 
+import { DEFAULT_MILL_POST } from "../cam/postprocessors/controllers";
 import type { MachineMotion } from "../cam/timeEstimate";
 import type { TuftMachine } from "../cam/tufting/tuftMachine";
 import { StorageKeys } from "./storageKeys";
@@ -40,7 +41,8 @@ const SERIAL_PROBE_FEED_KEY = StorageKeys.serialProbeFeed;
 const SERIAL_PROBE_MAX_DIST_KEY = StorageKeys.serialProbeMaxDistance;
 
 /** Fallbacks when the profile has never been configured on this computer. */
-export const DEFAULT_POST_MILL = "linuxcnc";
+/** GRBL: the dialect every mill controller here can run. See `DEFAULT_MILL_POST`. */
+export const DEFAULT_POST_MILL = DEFAULT_MILL_POST;
 export const DEFAULT_POST_LASER = "grbl-dynamic";
 export const DEFAULT_SERIAL_BAUD = 115200;
 export const DEFAULT_PROBE_THICKNESS = 15.0; // mm
@@ -68,6 +70,27 @@ export function setPostFor(head: "mill" | "laser", id: string): void {
     localStorage.setItem(head === "laser" ? POST_LASER_KEY : POST_MILL_KEY, id);
   } catch {
     /* private mode / storage disabled — preference simply doesn't persist */
+  }
+  // Four places set it (Machine Settings, the first-export question, the export
+  // screen, the send check) and the top bar names it: one event, not four callbacks.
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(POST_CHANGE_EVENT));
+}
+
+/** Dispatched on `window` whenever {@link setPostFor} stores a controller. */
+export const POST_CHANGE_EVENT = "rcam:post-change";
+
+/**
+ * True until this computer has said which controller runs its `head` machine, when
+ * {@link getPostFor}'s answer is a default and not a choice. Saving Machine Settings
+ * answers it for the head shown there; so does the question the first export asks.
+ * Unreadable storage counts as answered: the question could never be kept, and
+ * asking on every export would only be noise.
+ */
+export function isPostAssumed(head: "mill" | "laser"): boolean {
+  try {
+    return localStorage.getItem(head === "laser" ? POST_LASER_KEY : POST_MILL_KEY) === null;
+  } catch {
+    return false;
   }
 }
 

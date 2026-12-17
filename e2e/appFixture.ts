@@ -5,7 +5,7 @@
  * It turns analytics OFF before the app boots. Analytics is on by default (there
  * is no banner), and a test run must not send events to PostHog when a key is
  * configured. It also pre-agrees the safety notice, so exports are not stopped by
- * it, and answers Machine Settings' tool-changer question.
+ * it, and answers the first export's machine question (controller and tool changer).
  */
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { buildOpenUrl } from "../cli/open";
@@ -45,6 +45,16 @@ export const test = base.extend({
     // every other spec is about something else and should not see it. "1" is the
     // value the default already behaves as, so no program changes.
     await page.addInitScript((key) => localStorage.setItem(key, "1"), StorageKeys.hasToolChanger);
+    // The first export's machine question answered too (ui/machineSetupDialog.ts), with
+    // the controllers the app would use anyway, so no program changes. Only
+    // e2e/machine-setup.e2e.ts is about the question, and it removes these.
+    await page.addInitScript(
+      ({ mill, laser }) => {
+        localStorage.setItem(mill, "grbl");
+        localStorage.setItem(laser, "grbl-dynamic");
+      },
+      { mill: StorageKeys.postMill, laser: StorageKeys.postLaser },
+    );
     await use(page);
   },
 });

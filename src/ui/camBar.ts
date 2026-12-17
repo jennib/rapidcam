@@ -10,7 +10,7 @@ import type { CAMOperation } from "../cam/types";
 import { openToolLibraryDialog } from "./toolLibraryDialog";
 import { openLaserPresetsDialog } from "./laserPresetsDialog";
 import { CamExportService } from "./camBar/camExportService";
-import { requireSafetyAgreement } from "./disclaimerDialog";
+import { requireExportGates } from "./machineSetupDialog";
 import { OpEstimateManager } from "./camBar/opEstimateManager";
 import { CamHighlighter } from "./camBar/camHighlighter";
 import { CamBackplotManager } from "./camBar/camBackplotManager";
@@ -284,7 +284,7 @@ export class CamBar {
       stitchBtn.title = t("cam.exportTilesTip");
       stitchBtn.addEventListener("click", async () => {
         // Tiles are programs leaving the app, like any export.
-        if (!(await requireSafetyAgreement())) return;
+        if (!(await requireExportGates(this.doc))) return;
         openStitchWorkflow(
           this.doc,
           this.exportService.gcodeOpts(),

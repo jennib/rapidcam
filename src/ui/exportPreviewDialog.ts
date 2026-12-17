@@ -64,6 +64,17 @@ export interface ExportPreviewOptions {
   highlight?: (ids: ReadonlySet<string> | null) => void;
   /** Experimental drawing check (Machine Settings). Absent when the check is off. */
   drawingCheck?: DrawingCheckView;
+  /**
+   * The controller the program is written for, shown as a dropdown so the screen you
+   * confirm a cut on names it. Picking another closes the preview without exporting
+   * and calls `onChange`; the caller stores the new controller and writes the program
+   * again. Absent for a job with no controller (a tufting gun).
+   */
+  controller?: {
+    options: [string, string][];
+    value: string;
+    onChange: (id: string) => void;
+  };
 }
 
 const CUT_COLOR = "#5aa0ff";
@@ -482,6 +493,33 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     fileRow.textContent = `→ ${opts.filename}`;
     body.appendChild(fileRow);
 
+    // The controller. Every CAM app names it where the program is saved (Vectric's
+    // Save Toolpath form, Fusion's Post Process dialog); a silent default here is how
+    // a GRBL machine came to be sent LinuxCNC's G5 splines.
+    let controllerSelect: HTMLSelectElement | null = null;
+    if (opts.controller) {
+      const c = opts.controller;
+      const row = document.createElement("div");
+      row.className = "export-controller-row";
+      row.title = t("machineSetup.exportControllerTip");
+      const sel = document.createElement("select");
+      sel.className = "unit";
+      sel.id = "export-controller";
+      for (const [id, label] of c.options) {
+        const o = document.createElement("option");
+        o.value = id;
+        o.textContent = label;
+        sel.appendChild(o);
+      }
+      sel.value = c.value;
+      const lab = document.createElement("label");
+      lab.htmlFor = sel.id;
+      lab.textContent = t("machineSetup.exportController");
+      row.append(lab, sel);
+      body.appendChild(row);
+      controllerSelect = sel;
+    }
+
     // Pre-flight findings.
     if (opts.findings.length > 0) {
       const box = document.createElement("div");
@@ -547,6 +585,12 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     });
     cancelBtn.addEventListener("click", () => finish(false));
     okBtn.addEventListener("click", () => finish(true));
+    controllerSelect?.addEventListener("change", () => {
+      const id = controllerSelect?.value;
+      if (!id || !opts.controller) return;
+      opts.controller.onChange(id);
+      finish(false);
+    });
 
     document.body.appendChild(backdrop);
     if (lights) opts.highlight?.(named);

@@ -5,6 +5,7 @@ import { generateGCode } from "../src/cam/gcode";
 import { generateRotaryProgram } from "../src/cam/klein";
 import type { CAMOperation } from "../src/cam/types";
 import { recordDisclaimerAccepted } from "../src/core/disclaimer";
+import { setHasToolChanger, setPostFor } from "../src/core/prefs";
 import { applyFile, serializeDoc } from "../src/io/fileio";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity } from "../src/model/entities";
@@ -109,7 +110,12 @@ function body(code: string): string {
 describe("Send selected (the service)", () => {
   // A profile that has agreed to the safety notice, so a send goes straight through;
   // that the notice is asked for first is safetyAgreementAtExport.test.ts's subject.
-  beforeEach(() => recordDisclaimerAccepted());
+  beforeEach(() => {
+    recordDisclaimerAccepted();
+    // The first export's machine question answered too; this file is about the subset.
+    setPostFor("mill", "grbl");
+    setHasToolChanger(true);
+  });
   afterEach(() => {
     sent.length = 0;
     rotaryOps.length = 0;

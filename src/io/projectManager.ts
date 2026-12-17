@@ -3,6 +3,7 @@ import { coverageSmoothingTolMM, traceImageOutline } from "../cam/imageTrace";
 import type { PostResult } from "../cam/postPrograms";
 import { disclaimerAccepted } from "../core/disclaimer";
 import { requireSafetyAgreement } from "../ui/disclaimerDialog";
+import { machineSetupNeeded, requireMachineSetup } from "../ui/machineSetupDialog";
 import { hasSilhouette } from "../cam/stlHeightfield";
 import { isFontResolvable } from "../core/fontManager";
 import type { Vec2 } from "../core/vec2";
@@ -618,6 +619,14 @@ export class ProjectManager {
       void requireSafetyAgreement();
       throw new Error(
         "the safety notice has not been agreed to yet. It is open in the RapidCAM window: agree to it there, then try again.",
+      );
+    }
+    // Same for the machine question: a program written for a controller nobody chose
+    // is the mistake it exists to stop, so an agent's post waits for it like an export.
+    if (machineSetupNeeded(this.doc)) {
+      void requireMachineSetup(this.doc);
+      throw new Error(
+        "nobody has said which controller runs this machine yet. The question is open in the RapidCAM window: answer it there, then try again.",
       );
     }
     const { postPrograms } = await import("../cam/postPrograms");

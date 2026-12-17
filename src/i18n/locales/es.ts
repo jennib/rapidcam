@@ -651,6 +651,26 @@ export const es: TranslationDictionary = {
     "beamTipOff": "Asignar a esta capa potencia y velocidad propias, compartidas por todas las trayectorias asociadas",
     "clampHeightTip": "Altura por defecto de la brida sobre la superficie del material ({unit}) — los movimientos rápidos deben pasar por encima. En blanco = desconocido. Se puede anular en el panel de propiedades."
   },
+  "machineSetup": {
+    "title": "¿Qué controlador lleva tu máquina?",
+    "intro": "RapidCAM escribe cada programa en el G-code que entiende el controlador de tu máquina. Solo se pregunta una vez. Para cambiarlo después, usa Máquina en la barra superior o la línea Controlador de la vista previa de exportación.",
+    "controller": "Controlador",
+    "hintGrbl": "La mayoría de fresadoras de aficionado: Shapeoko, LongMill, X-Carve y máquinas de escritorio tipo 3018. También placas grblHAL y FluidNC, y cualquier máquina que manejes desde gSender.",
+    "hintLinuxcnc": "LinuxCNC y PathPilot.",
+    "hintSmoothie": "Smoothieboard y sus clones.",
+    "toolChanger": "¿Cambia las fresas por sí sola?",
+    "toolChangerNo": "No, cambio las fresas a mano (la mayoría de fresadoras de aficionado)",
+    "toolChangerYes": "Sí, tiene cambiador automático de herramientas",
+    "continue": "Continuar",
+    "exportController": "Controlador",
+    "exportControllerTip": "El dialecto de G-code en que está escrito este programa. Si eliges otro, el programa se vuelve a escribir para él y tu elección se guarda como el controlador de esta máquina.",
+    "topbar": "Máquina · {controller}",
+    "sendTitle": "Este programa está escrito para LinuxCNC",
+    "sendMessage": "{app} maneja controladores de la familia GRBL (GRBL, grblHAL, FluidNC); LinuxCNC ejecuta los programas desde su propia pantalla. Un controlador GRBL puede detenerse a mitad de un programa escrito para LinuxCNC.\n\nSi tu máquina usa GRBL, cambia, y desde ahora todos los programas se escribirán para GRBL.",
+    "sendSwitch": "Cambiar a GRBL y enviar",
+    "sendKeep": "Enviar como LinuxCNC",
+    "usbSender": "El envío por USB de RapidCAM"
+  },
   "machineSettings": {
     "experimentalHeading": "Experimental",
     "drawingCheck": "Comprobar los cortes con el dibujo",

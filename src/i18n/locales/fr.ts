@@ -643,6 +643,26 @@ export const fr: TranslationDictionary = {
     "beamTipOff": "Attribuer à ce calque une puissance et vitesse partagées par toutes ses trajectoires",
     "clampHeightTip": "Hauteur par défaut des brides au-dessus du brut ({unit}) — les déplacements rapides doivent la dégager."
   },
+  "machineSetup": {
+    "title": "Quel contrôleur pilote votre machine ?",
+    "intro": "RapidCAM écrit chaque programme dans le G-code que comprend le contrôleur de votre machine. La question n'est posée qu'une fois. Pour changer de contrôleur plus tard, utilisez Machine dans la barre du haut, ou la ligne Contrôleur de l'aperçu de l'exportation.",
+    "controller": "Contrôleur",
+    "hintGrbl": "La plupart des fraiseuses de loisir : Shapeoko, LongMill, X-Carve et machines de bureau type 3018. Aussi les cartes grblHAL et FluidNC, et toute machine pilotée depuis gSender.",
+    "hintLinuxcnc": "LinuxCNC et PathPilot.",
+    "hintSmoothie": "Smoothieboard et ses clones.",
+    "toolChanger": "Change-t-elle de fraise toute seule ?",
+    "toolChangerNo": "Non, je change les fraises à la main (la plupart des fraiseuses de loisir)",
+    "toolChangerYes": "Oui, elle a un changeur d'outils automatique",
+    "continue": "Continuer",
+    "exportController": "Contrôleur",
+    "exportControllerTip": "Le dialecte de G-code dans lequel ce programme est écrit. Choisissez-en un autre et le programme est réécrit pour lui ; votre choix est enregistré comme contrôleur de cette machine.",
+    "topbar": "Machine · {controller}",
+    "sendTitle": "Ce programme est écrit pour LinuxCNC",
+    "sendMessage": "{app} pilote des contrôleurs de la famille GRBL (GRBL, grblHAL, FluidNC) ; LinuxCNC exécute les programmes depuis son propre écran. Un contrôleur GRBL peut s'arrêter en plein milieu d'un programme écrit pour LinuxCNC.\n\nSi votre machine tourne sous GRBL, changez : tous les programmes seront désormais écrits pour GRBL.",
+    "sendSwitch": "Passer à GRBL et envoyer",
+    "sendKeep": "Envoyer pour LinuxCNC",
+    "usbSender": "L'envoi USB de RapidCAM"
+  },
   "machineSettings": {
     "experimentalHeading": "Expérimental",
     "drawingCheck": "Vérifier les coupes par rapport au dessin",
