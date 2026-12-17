@@ -157,7 +157,7 @@ describe("the layouts and the table agree", () => {
 describe("captions are rendered from the binding, never typed", () => {
   test("the two renderings are two views of one fact", () => {
     const explode = primaryBinding(command("explode"))!;
-    expect(captionShort(explode)).toBe("^⇧J");
+    expect(captionShort(explode)).toBe("Ctrl+Shift+J");
     expect(captionLong(explode)).toBe("Ctrl+Shift+J");
 
     const del = primaryBinding(command("delete"))!;

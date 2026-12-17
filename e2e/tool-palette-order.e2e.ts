@@ -60,7 +60,7 @@ test("the palette renders every tool, in registration order, with its group divi
   // others are not in the strip until opened. Each group is still bounded by a
   // divider, and a slot sits where its first member is registered.
   expect(await paletteStrip(page)).toEqual([
-    "Design Tree (^B)",
+    "Design Tree (Ctrl+B)",
     "Select (V)",
     "|",
     "Line (L)",

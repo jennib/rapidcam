@@ -39,7 +39,7 @@ export const ja: TranslationDictionary = {
   },
   "tools": {
     "designTree": "デザインツリー",
-    "designTreeTip": "デザインツリー (^B)",
+    "designTreeTip": "デザインツリー (Mod+B)",
     "designTreeAria": "デザインツリーの表示を切り替え",
     "select": "選択",
     "line": "線",

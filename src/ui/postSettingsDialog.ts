@@ -46,6 +46,7 @@ import { type BlockContext, createGcodeBlockEditor } from "./gcodeBlockEditor";
 import { registerModal } from "./modal";
 import { getMachineKindLabel } from "./modelLabels";
 import { buildTuftMachineSection } from "./tuftMachineSection";
+import { withProcessIcon } from "./processIcons";
 
 const MILL_POST_OPTIONS: [string, string][] = [
   ["linuxcnc", "LinuxCNC"],
@@ -106,7 +107,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     kindSelect.appendChild(o);
   }
   kindSelect.value = doc.machineKind;
-  const kindField = labeledRow(t("machineSettings.machineType"), kindSelect);
+  const kindField = labeledRow(t("machineSettings.machineType"), withProcessIcon(kindSelect));
 
   // Controller (post-processor + tool changer). The post-processor dropdown
   // swaps between mill posts (LinuxCNC/GRBL) and laser controllers

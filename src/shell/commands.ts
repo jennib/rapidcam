@@ -231,10 +231,23 @@ export function primaryBinding(cmd: EditCommand): KeyBinding | undefined {
   return cmd.bindings?.[0];
 }
 
-/** Compact caption for a menu row: `^⇧J`. */
+/**
+ * Compact caption for a menu row: `⌘⇧J` on a Mac, `Ctrl+Shift+J` elsewhere.
+ *
+ * This used to print `^⇧J` everywhere. `^` is nobody's convention for the key
+ * these chords use: Windows and Linux menus spell out `Ctrl+`, and on a Mac `^`
+ * (⌃) means CONTROL — a different key from the ⌘ the binding is pressed with
+ * there. The File menu already said `Ctrl+S`, so the Edit menu beside it
+ * disagreed on how to write the same modifier. Both now go through
+ * {@link withMod}; only the key name stays short (`Del`).
+ */
 export function captionShort(b: KeyBinding | undefined): string {
   if (!b) return "";
-  return `${b.ctrl ? "^" : ""}${b.shift ? "⇧" : ""}${keyName(b.key, false)}`;
+  const parts: string[] = [];
+  if (b.ctrl) parts.push("Mod");
+  if (b.shift) parts.push("Shift");
+  parts.push(keyName(b.key, false));
+  return withMod(parts.join("+"));
 }
 
 /** Spelled-out caption for the shortcut reference: `Ctrl+Shift+J`. */

@@ -15,6 +15,7 @@ import {
 } from "../model/document";
 import { registerModal } from "./modal";
 import { getMachineKindLabel } from "./modelLabels";
+import { withProcessIcon } from "./processIcons";
 
 export interface NewProjectConfig {
   name: string;
@@ -339,7 +340,7 @@ export function openNewProjectDialog(
   const macSec = sec(t("newProject.machine"));
   const mkSel = sel(MACHINE_KINDS.map(([k]) => [k, getMachineKindLabel(k)]));
   mkSel.value = initial.machineKind ?? lastMachineKind ?? defaults.machineKind ?? "mill";
-  const macRow = row(t("newProject.machineType"), mkSel);
+  const macRow = row(t("newProject.machineType"), withProcessIcon(mkSel));
   // "CNC Mill — Rotary / 4th axis" does not fit beside a 110px label; stack it like the Z0 picker.
   macRow.classList.add("npd-stacked");
   macSec.appendChild(macRow);

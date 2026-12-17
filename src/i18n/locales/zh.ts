@@ -37,7 +37,7 @@ export const zh: TranslationDictionary = {
   },
   "tools": {
     "designTree": "设计树",
-    "designTreeTip": "设计树 (^B)",
+    "designTreeTip": "设计树 (Mod+B)",
     "designTreeAria": "切换设计树显示",
     "select": "选择",
     "line": "直线",

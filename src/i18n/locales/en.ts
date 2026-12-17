@@ -30,7 +30,7 @@ export const en = {
   },
   "tools": {
     "designTree": "Design Tree",
-    "designTreeTip": "Design Tree (^B)",
+    "designTreeTip": "Design Tree (Mod+B)",
     "designTreeAria": "Toggle the design tree",
     "select": "Select",
     "line": "Line",

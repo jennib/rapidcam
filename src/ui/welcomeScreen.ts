@@ -11,6 +11,7 @@ import { makeFocusable } from "./focusableCard";
 import { hubTabWanted, mountRecentAndHub, type RecentAndHub } from "./welcomeHubDesigns";
 import type { MyDesignSummary } from "../io/rcamhub";
 import type { MachineKind } from "../model/document";
+import { PROCESS_ICONS } from "./processIcons";
 
 /**
  * A persisted `displayUnit` is typed `string` (see fileio's RcamFile), so narrow
@@ -426,7 +427,7 @@ export function showWelcomeScreen(
       getLabel: () => string,
       filterType: string,
       getAriaLabel: () => string,
-      defs: { key: T; getBtnLabel: () => string }[],
+      defs: { key: T; getBtnLabel: () => string; icon?: string }[],
       onSelect: (val: T) => void,
     ) => {
       const group = document.createElement("div");
@@ -439,7 +440,8 @@ export function showWelcomeScreen(
       span.textContent = getLabel();
       group.appendChild(span);
 
-      const buttons: { btn: HTMLButtonElement; getBtnLabel: () => string; key: T }[] = [];
+      const buttons: { btn: HTMLButtonElement; text: HTMLSpanElement; getBtnLabel: () => string; key: T }[] =
+        [];
       for (const def of defs) {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -447,14 +449,24 @@ export function showWelcomeScreen(
         if (def.key === "all") btn.classList.add("welcome-filter-btn--active");
         btn.dataset.filterType = filterType;
         btn.dataset.value = def.key;
-        btn.textContent = def.getBtnLabel();
+        // The label lives in its own span so a relabel (language change) can
+        // replace the words without wiping the icon beside them.
+        const text = document.createElement("span");
+        text.textContent = def.getBtnLabel();
+        if (def.icon) {
+          const icon = document.createElement("span");
+          icon.className = "welcome-filter-icon";
+          icon.innerHTML = def.icon;
+          btn.appendChild(icon);
+        }
+        btn.appendChild(text);
         btn.addEventListener("click", () => {
           for (const b of buttons) {
             b.btn.classList.toggle("welcome-filter-btn--active", b.key === def.key);
           }
           onSelect(def.key);
         });
-        buttons.push({ btn, getBtnLabel: def.getBtnLabel, key: def.key });
+        buttons.push({ btn, text, getBtnLabel: def.getBtnLabel, key: def.key });
         group.appendChild(btn);
       }
 
@@ -462,7 +474,7 @@ export function showWelcomeScreen(
         group.setAttribute("aria-label", getAriaLabel());
         span.textContent = getLabel();
         for (const b of buttons) {
-          b.btn.textContent = b.getBtnLabel();
+          b.text.textContent = b.getBtnLabel();
         }
       });
 
@@ -475,12 +487,18 @@ export function showWelcomeScreen(
       () => t("welcome.filterByProcess"),
       [
         { key: "all", getBtnLabel: () => t("welcome.filterAll") },
-        { key: "cnc", getBtnLabel: () => t("welcome.filterCnc") },
-        { key: "laser", getBtnLabel: () => t("welcome.filterLaser") },
+        { key: "cnc", getBtnLabel: () => t("welcome.filterCnc"), icon: PROCESS_ICONS.cnc },
+        { key: "laser", getBtnLabel: () => t("welcome.filterLaser"), icon: PROCESS_ICONS.laser },
         // Only when there is a tufting example to show: a filter that always
         // empties the list is a button that lies about what is there.
         ...(examples.some((ex) => ex.kind.process === "tufting")
-          ? [{ key: "tufting" as const, getBtnLabel: () => t("welcome.filterTufting") }]
+          ? [
+              {
+                key: "tufting" as const,
+                getBtnLabel: () => t("welcome.filterTufting"),
+                icon: PROCESS_ICONS.tufting,
+              },
+            ]
           : []),
       ],
       (val) => {

@@ -6,6 +6,7 @@ import { es } from "../src/i18n/locales/es";
 import { fr } from "../src/i18n/locales/fr";
 import { zh } from "../src/i18n/locales/zh";
 import { withMod } from "../src/shell/platformKeys";
+import { captionShort, command, primaryBinding } from "../src/shell/commands";
 
 /**
  * A chord is written once, as `Mod+Z`, and shown as `Ctrl+Z` on Windows and Linux
@@ -25,7 +26,11 @@ function asMac(): void {
 
 afterEach(() => {
   (window as unknown as { rcamDesktop?: unknown }).rcamDesktop = realDesktop;
+  // `platform` is a getter on Navigator.prototype, so there is usually no OWN
+  // descriptor to put back: a test that defined one left every later test on a
+  // Mac until it was deleted.
   if (realPlatform) Object.defineProperty(navigator, "platform", realPlatform);
+  else delete (navigator as unknown as { platform?: string }).platform;
 });
 
 describe("withMod: a chord reads as the platform's own modifier", () => {
@@ -57,6 +62,34 @@ describe("withMod: a chord reads as the platform's own modifier", () => {
   });
 });
 
+/**
+ * The Edit and right-click menus printed `^C` and `^⇧J` on every platform while
+ * the File menu beside them printed `Ctrl+S`. `^` is Control in macOS notation —
+ * not the ⌘ these chords are pressed with there — and nobody's way of writing
+ * Ctrl on Windows. The menu row's short caption now follows the platform too.
+ */
+describe("captionShort: a menu row's chord reads as the platform writes it", () => {
+  const explode = () => primaryBinding(command("explode"));
+  const copy = () => primaryBinding(command("copy"));
+
+  it("spells Ctrl out on Windows and Linux, as the File menu does", () => {
+    expect(captionShort(copy())).toBe("Ctrl+C");
+    expect(captionShort(explode())).toBe("Ctrl+Shift+J");
+  });
+
+  it("uses ⌘ (never ^, which is Control) on a Mac", () => {
+    asMac();
+    expect(captionShort(copy())).toBe("⌘C");
+    expect(captionShort(explode())).toBe("⌘⇧J");
+  });
+
+  it("control: a key with no modifier keeps its short name on both", () => {
+    expect(captionShort(primaryBinding(command("delete")))).toBe("Del");
+    asMac();
+    expect(captionShort(primaryBinding(command("delete")))).toBe("Del");
+  });
+});
+
 describe("every chord in the shipped text is written as Mod+", () => {
   const dicts = { en, es, fr, zh };
 
@@ -71,6 +104,10 @@ describe("every chord in the shipped text is written as Mod+", () => {
       const literal = strings(dict).filter((s) => /Ctrl\+[A-Z0-9]/.test(s));
       expect(literal, `${name} still has a literal Ctrl chord`).toEqual([]);
     });
+    it(`${name}: no caret chord (^B), which a Mac reads as Control and Windows as nothing`, () => {
+      const caret = strings(dict).filter((s) => /\^(⇧)?[A-Z0-9]\b/.test(s));
+      expect(caret, `${name} still has a ^ chord`).toEqual([]);
+    });
   }
 
   it("the shortcut reference rows are written as Mod+ too", () => {
@@ -81,5 +118,7 @@ describe("every chord in the shipped text is written as Mod+", () => {
   it("control: the guard does see a literal Ctrl chord when there is one", () => {
     expect(/Ctrl\+[A-Z0-9]/.test("Close the Design Tree (Ctrl+B)")).toBe(true);
     expect(/Ctrl\+[A-Z0-9]/.test("hold Ctrl to skip snapping")).toBe(false);
+    expect(/\^(⇧)?[A-Z0-9]\b/.test("Design Tree (^B)")).toBe(true);
+    expect(/\^(⇧)?[A-Z0-9]\b/.test("Design Tree (Mod+B)")).toBe(false);
   });
 });

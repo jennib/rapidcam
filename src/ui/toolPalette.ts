@@ -8,6 +8,7 @@ import type { Tool, ToolManager } from "../tools/tool";
 import { FLYOUT_GROUPS, shortcutForTool, TOOL_GROUP_ENDS } from "../tools/shortcuts";
 import { ICONS } from "../tools/icons";
 import { onLocaleChange, t } from "../i18n";
+import { withMod } from "../shell/platformKeys";
 
 /** How long a press must be held before the flyout opens instead of activating. */
 const LONG_PRESS_MS = 450;
@@ -105,7 +106,9 @@ export class ToolPalette {
 
   relabel(): void {
     if (this.treeBtn) {
-      this.treeBtn.dataset.tip = `${t("tools.designTree")} (^B)`;
+      // Through withMod like every other chord: `^B` read as Control-B on a Mac and
+      // as nobody's notation on Windows, beside a close button saying "Ctrl+B".
+      this.treeBtn.dataset.tip = withMod(`${t("tools.designTree")} (Mod+B)`);
       this.treeBtn.setAttribute("aria-label", t("tools.designTreeAria"));
     }
     for (const slot of this.slots) this.showSlot(slot);
