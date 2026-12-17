@@ -2691,8 +2691,8 @@ export const zh: TranslationDictionary = {
       "choices": {
         "thumbPull": {
           "0": "无",
-          "1": "半月形缺口",
-          "2": "中心孔"
+          "1": "指孔",
+          "2": "指槽"
         }
       }
     },

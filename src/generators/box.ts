@@ -125,7 +125,7 @@ function place(pts: Pt[], a: Pt, b: Pt, out: Pt): Pt[] {
 
 const near = (a: Pt, b: Pt) => Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9;
 
-interface PanelSpecs {
+export interface PanelSpecs {
   bottom?: CombSpec;
   right?: CombSpec;
   top?: CombSpec;
@@ -137,7 +137,7 @@ interface PanelSpecs {
  * canonical direction (bottom/top left→right, left/right bottom→top) and the top
  * and left edges are reversed so the outline stays CCW.
  */
-function panel(w: number, h: number, specs: PanelSpecs): Pt[] {
+export function panel(w: number, h: number, specs: PanelSpecs): Pt[] {
   const bl = { x: 0, y: 0 };
   const br = { x: w, y: 0 };
   const tr = { x: w, y: h };
@@ -205,7 +205,7 @@ function removeSpurs(pts: Pt[]): Pt[] {
 }
 
 /** Plain closed rectangle w×h with its bottom-left corner at the origin. */
-function rect(w: number, h: number): Pt[] {
+export function rect(w: number, h: number): Pt[] {
   return [
     { x: 0, y: 0 },
     { x: w, y: 0 },
@@ -224,7 +224,7 @@ function rect(w: number, h: number): Pt[] {
  * nothing to sit in and lands on solid wall. Cutting those squares away is the
  * fix that leaves the joint alone.
  */
-function notchedRect(w: number, h: number, n: number): Pt[] {
+export function notchedRect(w: number, h: number, n: number): Pt[] {
   return [
     { x: n, y: 0 },
     { x: w - n, y: 0 },

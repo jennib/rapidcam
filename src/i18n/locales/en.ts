@@ -2750,8 +2750,8 @@ export const en = {
       "choices": {
         "thumbPull": {
           "0": "None",
-          "1": "Half-moon notch",
-          "2": "Center hole"
+          "1": "Finger hole",
+          "2": "Finger recess"
         }
       }
     },

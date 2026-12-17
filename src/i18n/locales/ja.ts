@@ -2693,8 +2693,8 @@ export const ja: TranslationDictionary = {
       "choices": {
         "thumbPull": {
           "0": "なし",
-          "1": "半月の切り欠き",
-          "2": "中央の穴"
+          "1": "指穴",
+          "2": "指掛けのくぼみ"
         }
       }
     },
