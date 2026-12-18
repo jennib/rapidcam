@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Importing a Fusion tool library from a `.tools` file that was zipped by macOS or another streaming zip tool** imported no tools: those zips record each file's size after its data, and the importer read the empty size before it. It now reads the archive's own file index. An archive whose library isn't named `tools.json` also failed, with a parse error; its `.json` file is now read.
 - **A share link is refused when it would unpack to more than 50 MB.** A small, deliberately crafted link could otherwise expand to gigabytes and crash the tab. Real designs are far smaller.
+- **Pre-flight is about four times faster on big nests.** A sheet of 40 parts with 160 holes took seconds to check before Generate G-code; most of that was comparing every part with every other shape on the sheet, including ones far away. Shapes whose boxes can't meet are now skipped, and an inward offset that can't leave anything is answered without computing it. The findings and the G-code are unchanged.
 
 ## [2.12.0] — 2026-12-18
 

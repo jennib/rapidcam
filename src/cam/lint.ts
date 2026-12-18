@@ -1815,6 +1815,35 @@ function boundsPolygon(b: Bounds): Vec2[] {
   ];
 }
 
+interface Box {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+function boxOf(paths: Vec2[][]): Box {
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const path of paths)
+    for (const p of path) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+  return { minX, minY, maxX, maxY };
+}
+
+/** Closed boxes: two that only touch along an edge still "overlap", so the
+ *  clip still decides that case. Only boxes with clear space between them,
+ *  which can share no area at all, are ruled out. */
+function boxesOverlap(a: Box, b: Box): boolean {
+  return a.minX <= b.maxX && b.minX <= a.maxX && a.minY <= b.maxY && b.minY <= a.maxY;
+}
+
 function checkProfileCollision(doc: CADDocument): LintFinding[] {
   return profileCollisionFindings(doc, doc.operations);
 }
@@ -1963,9 +1992,15 @@ function profileCollisionFindings(doc: CADDocument, ops: readonly CAMOperation[]
           ? subtractPolygonSets(offsetPolygons(set.paths, reach, SWEEP_ROUND), set.paths)
           : subtractPolygonSets(set.paths, offsetPolygons(set.paths, -reach, SWEEP_ROUND));
       if (swept.length === 0) continue;
+      const sweptBox = boxOf(swept);
 
       for (const v of victims) {
         if (v.ids.some((id) => own.has(id))) continue; // the op's own geometry
+        // Every branch below ends in `continue` when the sweep and the victim
+        // share no area, so a victim whose box misses the sweep's box is settled
+        // here without a clip. On a nest that is nearly every pair: each part was
+        // clipped against every loop on the sheet, and pre-flight took seconds.
+        if (!boxesOverlap(sweptBox, boxOf([v.verts]))) continue;
         // The inside branch's counterpart to subtracting `nominal` above. An
         // inside sweep is an annulus lying, by construction, strictly within the
         // op's own outline, so ANY loop enclosing that outline encloses the whole
