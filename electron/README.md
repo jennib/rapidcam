@@ -202,6 +202,16 @@ not the 44.5.1 in `package.json`, to avoid a download):
   with the editor canvas and `window.rcamDesktop`, had no `window.__app`, and
   nothing listened on 47823
 
+Driven for real on Windows 11 (x64), 2026-12-18, a local build (`npm run build`,
+`npm run desktop:build`, then `electron .` with its own `--user-data-dir`), driven
+over `--remote-debugging-port` with Playwright's `connectOverCDP`:
+- plugins (docs/plugins.md): the sandbox page `app://rapidcam/plugin-sandbox.html`
+  loads in its opaque-origin iframe and runs plugin workers; a test plugin
+  (`e2e/fixtures/cabinet-door-plugin.js`) installed, its parts inserted with
+  their toolpaths, no page or console errors, and it was still installed after
+  the app was closed and opened again. Not yet tried from a packaged installer,
+  where the page is served from inside `app.asar`.
+
 **Not verified or not done yet:**
 - **macOS and Linux builds:** never run. The Mac Edit menu in particular
   (see `installMenu` in `main.ts`) needs checking on real hardware.

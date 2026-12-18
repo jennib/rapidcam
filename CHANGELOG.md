@@ -11,13 +11,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.12.0] — 2026-12-18
+
 ### Added
 
 - **Plugins: add your own parts to the Insert menu.** A plugin is one JavaScript file that adds parametric parts, like the built-in Finger-Joint Box and Spur Gear: you set them up with a few numbers, they can create their toolpaths, and they stay editable through **Edit…**. Install one from **Insert → Plugins… → Install from file…**; its parts appear in the Insert menu, and it is kept for your next visit. Each file is checked before it is installed: it is loaded and every part is built once, and one that fails is refused with the reason.
   - **Plugins run in a sandbox.** A plugin gets only the numbers you type and the size of your blank. It has no network, no files, no storage and no access to your designs or the rest of the app, and one that runs longer than 4 seconds is stopped. A test plugin that tries each way out is run in Chrome and Firefox on every build.
   - **Designs don't depend on a plugin to open.** A part made with a plugin is saved as ordinary shapes and toolpaths, so the design opens, cuts and exports anywhere. Only changing that part's settings needs the plugin installed, and the part says which plugin that is.
   - **Plugins are never installed from a design or a link**, only from a file you pick.
-  - Guide for writing one: [docs/plugins.md](docs/plugins.md), with a worked example, a bolt-circle flange. The command-line tool's `plugin-check` and the MCP server's `check_plugin` check a plugin and the design it makes without opening the app.
+  - Guide for writing one: [docs/plugins.md](docs/plugins.md), with a worked example, a bolt-circle flange. The command-line tool's `plugin-check` and the MCP server's `check_plugin` check a plugin and the design it makes without opening the app. Plugins work in the desktop app as on the website, and stay installed between launches.
 
 ## [2.11.0] — 2026-12-17
 
