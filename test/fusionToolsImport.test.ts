@@ -8,6 +8,7 @@ import {
   parseFusionTools,
   unzipTextArchive,
 } from "../src/io/fusionToolsImport";
+import { makeZip } from "./support/makeZip";
 import { zipStore } from "../src/io/zip";
 import { closeAllModals } from "../src/ui/modal";
 import { openToolImportDialog } from "../src/ui/toolImportDialog";
@@ -285,3 +286,24 @@ test("openToolLibraryDialog filters tools via sidebar search", () => {
   expect(filteredItems.length).toBe(1);
   expect(filteredItems[0].textContent).toContain("Drill");
 });
+
+// A zip whose sizes come after the data (flag bit 3) has zeros in each local
+// header. The old reader walked those headers and read every file as empty.
+test("reads a deflated .tools archive written with a data descriptor", async () => {
+  const toolsJson = JSON.stringify({
+    data: [{ description: "Streamed 6 mm", type: "flat end mill", unit: "millimeters", geometry: { DC: 6 } }],
+  });
+  const zipBytes = makeZip([{ name: "tools.json", data: toolsJson, deflate: true, descriptor: true }]);
+  const items = await parseFusionTools(zipBytes);
+  expect(items.map((i) => [i.name, i.diameter])).toEqual([["Streamed 6 mm", 6]]);
+});
+
+test("an archive without tools.json uses its .json file's contents, not its name", async () => {
+  const toolsJson = JSON.stringify({
+    data: [{ description: "Renamed library", type: "flat end mill", unit: "millimeters", geometry: { DC: 3 } }],
+  });
+  const zipBytes = makeZip([{ name: "My Library.json", data: toolsJson, deflate: true }]);
+  const items = await parseFusionTools(zipBytes);
+  expect(items.map((i) => i.name)).toEqual(["Renamed library"]);
+});
+

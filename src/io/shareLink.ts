@@ -47,11 +47,32 @@ async function gzip(text: string): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-async function gunzip(bytes: Uint8Array): Promise<string> {
-  const stream = new Blob([bytes as BlobPart])
+/**
+ * Largest design a link may unpack to. A link is at most a few MB of text, but
+ * gzip packs repetitive data 1000:1, so without a cap a small crafted link
+ * unpacks to gigabytes and takes the tab down with it. Real designs that fit in
+ * a URL unpack to well under this.
+ */
+export const MAX_SHARED_DESIGN_BYTES = 50_000_000;
+
+async function gunzip(bytes: Uint8Array, limit = MAX_SHARED_DESIGN_BYTES): Promise<string> {
+  const reader = new Blob([bytes as BlobPart])
     .stream()
-    .pipeThrough(new DecompressionStream("gzip"));
-  return new Response(stream).text();
+    .pipeThrough(new DecompressionStream("gzip"))
+    .getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > limit) {
+      await reader.cancel();
+      throw new Error("This share link unpacks to more than a design can be, so it was not opened");
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(await new Blob(chunks as BlobPart[]).arrayBuffer());
 }
 
 // --- encode / decode ---------------------------------------------------------
@@ -65,11 +86,14 @@ export async function encodeDesign(file: RcamFile): Promise<string> {
   return `r${bytesToBase64Url(new TextEncoder().encode(json))}`;
 }
 
-export async function decodeDesign(payload: string): Promise<RcamFile> {
+export async function decodeDesign(
+  payload: string,
+  limit = MAX_SHARED_DESIGN_BYTES,
+): Promise<RcamFile> {
   const codec = payload[0];
   const bytes = base64UrlToBytes(payload.slice(1));
   let json: string;
-  if (codec === "g") json = await gunzip(bytes);
+  if (codec === "g") json = await gunzip(bytes, limit);
   else if (codec === "r") json = new TextDecoder().decode(bytes);
   else throw new Error(`Unknown share-link codec "${codec}"`);
   return normalizeRcam(JSON.parse(json));

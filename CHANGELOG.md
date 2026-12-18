@@ -19,6 +19,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - **Updates.** A plugin that names its GitHub `repository` is offered that repo's newer releases. A plugin on the list is offered the list's newer version instead. The app checks at most once a day and says when an update is waiting; **Check for updates** checks at once. Nothing is installed until you click **Update**, and an update goes through the same check as a new plugin. A file that isn't the plugin and version it was offered as is refused.
   - The desktop app reads the list from rapidcam.app, so it doesn't wait for a new app release.
 
+### Fixed
+
+- **Importing a Fusion tool library from a `.tools` file that was zipped by macOS or another streaming zip tool** imported no tools: those zips record each file's size after its data, and the importer read the empty size before it. It now reads the archive's own file index. An archive whose library isn't named `tools.json` also failed, with a parse error; its `.json` file is now read.
+- **A share link is refused when it would unpack to more than 50 MB.** A small, deliberately crafted link could otherwise expand to gigabytes and crash the tab. Real designs are far smaller.
+
 ## [2.12.0] — 2026-12-18
 
 ### Added

@@ -1,3 +1,4 @@
+import { unzipText } from "./unzip";
 import type { ToolDef, ToolType } from "../cam/types";
 import type { Unit } from "../core/units";
 
@@ -21,84 +22,22 @@ export interface FusionImportItem {
   originalNumber?: number;
 }
 
-/**
- * Decompress a deflate-raw byte buffer using standard Web Streams DecompressionStream.
- */
-async function decompressDeflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
-  if (typeof DecompressionStream !== "undefined") {
-    const ds = new DecompressionStream("deflate-raw");
-    const writer = ds.writable.getWriter();
-    // In some environments, passing a detached or shared ArrayBuffer can throw, so copy if necessary.
-    const slice = bytes.slice();
-    writer.write(slice);
-    writer.close();
-    const chunks: Uint8Array[] = [];
-    const reader = ds.readable.getReader();
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) chunks.push(value);
-    }
-    const total = chunks.reduce((acc, c) => acc + c.length, 0);
-    const out = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      out.set(chunk, offset);
-      offset += chunk.length;
-    }
-    return out;
-  }
-  throw new Error("DecompressionStream is not supported in this environment");
-}
+/** Largest unpacked tool library accepted. Fusion's own are a few hundred kB. */
+export const MAX_TOOLS_ARCHIVE_BYTES = 50_000_000;
 
 /**
  * Extract text files from a ZIP archive buffer.
+ *
+ * Through src/io/unzip.ts, which reads the archive's central directory. This
+ * used to walk the local headers one after another, and a zip written with a
+ * data descriptor (sizes after the data, zeros before it: macOS Archive
+ * Utility and other streaming writers) read as empty files.
  */
 export async function unzipTextArchive(
   buffer: ArrayBuffer | Uint8Array,
 ): Promise<Record<string, string>> {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const files: Record<string, string> = {};
-  const decoder = new TextDecoder("utf-8");
-
-  let p = 0;
-  while (p + 30 <= bytes.length) {
-    const sig = view.getUint32(p, true);
-    if (sig === 0x04034b50) {
-      // Local file header
-      const compMethod = view.getUint16(p + 8, true);
-      const compSize = view.getUint32(p + 18, true);
-      const fnLen = view.getUint16(p + 26, true);
-      const extraLen = view.getUint16(p + 28, true);
-
-      const fnStart = p + 30;
-      const fnEnd = fnStart + fnLen;
-      if (fnEnd > bytes.length) break;
-
-      const filename = decoder.decode(bytes.subarray(fnStart, fnEnd));
-      const dataStart = fnEnd + extraLen;
-      const dataEnd = dataStart + compSize;
-      if (dataEnd > bytes.length) break;
-
-      const compData = bytes.subarray(dataStart, dataEnd);
-      if (compMethod === 0) {
-        files[filename] = decoder.decode(compData);
-      } else if (compMethod === 8) {
-        const uncompressed = await decompressDeflateRaw(compData);
-        files[filename] = decoder.decode(uncompressed);
-      }
-
-      p = dataEnd;
-    } else if (sig === 0x02014b50 || sig === 0x06054b50) {
-      // Reached Central Directory or EOCD
-      break;
-    } else {
-      p++;
-    }
-  }
-
-  return files;
+  return Object.fromEntries(await unzipText(bytes, MAX_TOOLS_ARCHIVE_BYTES));
 }
 
 /**
@@ -249,11 +188,14 @@ export async function parseFusionTools(
       bytes[3] === 0x04
     ) {
       const files = await unzipTextArchive(bytes);
-      const targetFile = files["tools.json"] || Object.keys(files).find((k) => k.endsWith(".json"));
-      if (!targetFile) {
+      // tools.json, or else the archive's first .json file: its CONTENTS. (This
+      // once returned the other file's NAME, which then failed to parse.)
+      const name =
+        "tools.json" in files ? "tools.json" : Object.keys(files).find((k) => k.endsWith(".json"));
+      if (name === undefined) {
         throw new Error("No tools.json found in the .tools archive");
       }
-      jsonString = targetFile;
+      jsonString = files[name];
     } else {
       // Assume raw JSON text in buffer
       jsonString = new TextDecoder("utf-8").decode(bytes);
