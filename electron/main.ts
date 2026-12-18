@@ -39,7 +39,7 @@ import {
   type WebContents,
 } from "electron";
 import { APP_ORIGIN, HOST, isAppUrl, SCHEME } from "./appOrigin.js";
-import { CONTENT_SECURITY_POLICY } from "./contentSecurityPolicy.js";
+import { CONTENT_SECURITY_POLICY, sendsAppPolicy } from "./contentSecurityPolicy.js";
 import { appMayUse } from "./permissions.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -230,12 +230,17 @@ function installSerialChooser(): void {
 /**
  * The website's policy (electron/contentSecurityPolicy.ts), on the app's own pages.
  * Report-only, like the website's. Scoped to `app://rapidcam/*`, so the sign-in popup
- * and the G-code editor, which are other sites, keep the policy they send.
+ * and the G-code editor, which are other sites, keep the policy they send. Not on the
+ * plugin sandbox page, which enforces its own (see {@link sendsAppPolicy}).
  */
 function reportContentSecurityPolicy(): void {
   session.defaultSession.webRequest.onHeadersReceived(
     { urls: [`${APP_ORIGIN}/*`] },
     (details, callback) => {
+      if (!sendsAppPolicy(new URL(details.url).pathname)) {
+        callback({});
+        return;
+      }
       callback({
         responseHeaders: {
           ...details.responseHeaders,

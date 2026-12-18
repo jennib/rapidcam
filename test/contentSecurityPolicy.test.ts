@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { CONTENT_SECURITY_POLICY } from "../electron/contentSecurityPolicy";
+import { existsSync } from "node:fs";
+import { CONTENT_SECURITY_POLICY, PLUGIN_SANDBOX_PATHS } from "../electron/contentSecurityPolicy";
 
 /**
  * The website and the desktop app send the same Content-Security-Policy, from one source
@@ -16,12 +17,22 @@ const vercel = JSON.parse(readFileSync(join(repoRoot, "vercel.json"), "utf8")) a
   headers: { source: string; headers: { key: string; value: string }[] }[];
 };
 
-/** Every header vercel.json sends on every path, keyed by lowercased name. */
-const sentEverywhere = new Map(
-  vercel.headers
-    .filter((h) => h.source === "/(.*)")
-    .flatMap((h) => h.headers.map((x) => [x.key.toLowerCase(), x.value] as const)),
-);
+/**
+ * The headers vercel.json sends for `path`, keyed by lowercased name. A `source` is
+ * read as a regular expression anchored at both ends, which is what Vercel's
+ * path-to-regexp makes of every source in this file (groups, alternation, a
+ * lookahead, no named parameters).
+ */
+function headersFor(path: string): Map<string, string> {
+  return new Map(
+    vercel.headers
+      .filter((h) => new RegExp(`^${h.source}$`).test(path))
+      .flatMap((h) => h.headers.map((x) => [x.key.toLowerCase(), x.value] as const)),
+  );
+}
+
+/** Pages that must carry the app's policy: the app, its docs, a plugin file, a bundle. */
+const APP_PAGES = ["/", "/index.html", "/docs/plugins.md", "/plugins/example-flange.js", "/assets/index-abc.js"];
 
 /** A policy as directive name -> source list. */
 function directivesOf(policy: string): Map<string, string[]> {
@@ -40,10 +51,35 @@ function directivesOf(policy: string): Map<string, string[]> {
 const directives = directivesOf(CONTENT_SECURITY_POLICY);
 
 describe("Content-Security-Policy", () => {
-  it("vercel.json sends the shared policy, as report-only, on every path", () => {
-    expect(sentEverywhere.get("content-security-policy-report-only")).toBe(
-      CONTENT_SECURITY_POLICY,
-    );
+  it("vercel.json sends the shared policy, as report-only, on the app's pages", () => {
+    for (const path of APP_PAGES) {
+      expect(headersFor(path).get("content-security-policy-report-only"), path).toBe(
+        CONTENT_SECURITY_POLICY,
+      );
+    }
+  });
+
+  // The sandbox page enforces its own, stricter policy in a meta tag, and needs its
+  // inline script and blob: workers. This policy there, once enforced, would stop
+  // every plugin, and the e2e suite (on the Vite dev server) sends no headers to see it.
+  it("vercel.json sends no app policy to the plugin sandbox page, at either path", () => {
+    for (const path of PLUGIN_SANDBOX_PATHS) {
+      const sent = headersFor(path);
+      // The control: the page does match the site-wide rules, so absence means excluded.
+      expect(sent.get("x-frame-options"), path).toBe("SAMEORIGIN");
+      expect(sent.has("content-security-policy-report-only"), path).toBe(false);
+      expect(sent.has("content-security-policy"), path).toBe(false);
+    }
+  });
+
+  it("the excluded paths are the sandbox page the app really loads", () => {
+    expect(existsSync(join(repoRoot, "public/plugin-sandbox.html"))).toBe(true);
+    const host = readFileSync(join(repoRoot, "src/plugins/sandboxHost.ts"), "utf8");
+    expect(host).toContain("plugin-sandbox.html");
+    expect(PLUGIN_SANDBOX_PATHS).toContain("/plugin-sandbox.html");
+    // Vercel's cleanUrls serves it at the bare name, after a redirect.
+    expect((vercel as unknown as { cleanUrls?: boolean }).cleanUrls).toBe(true);
+    expect(PLUGIN_SANDBOX_PATHS).toContain("/plugin-sandbox");
   });
 
   it("does not enforce yet: no Content-Security-Policy header anywhere in vercel.json", () => {
