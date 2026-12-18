@@ -26,7 +26,12 @@ export const APP_URL = "http://127.0.0.1:5173/";
  */
 export async function acceptDisclaimer(page: Page): Promise<void> {
   await page.addInitScript(
-    ({ key, version }) => localStorage.setItem(key, version),
+    ({ key, version }) => {
+      // Init scripts run in every frame, the plugin sandbox's opaque-origin iframe
+      // too, where reading localStorage throws. Only the app's own page needs these.
+      if (window !== window.top) return;
+      localStorage.setItem(key, version);
+    },
     { key: StorageKeys.disclaimerAccepted, version: DISCLAIMER_VERSION },
   );
 }
@@ -34,22 +39,24 @@ export async function acceptDisclaimer(page: Page): Promise<void> {
 /** `test`, with analytics off and the safety notice agreed. Use this for app-driving specs. */
 export const test = base.extend({
   page: async ({ page }, use) => {
-    await page.addInitScript(
-      (key) => localStorage.setItem(key, "denied"),
-      StorageKeys.analyticsConsent,
-    );
+    await page.addInitScript((key) => {
+      if (window === window.top) localStorage.setItem(key, "denied"); // see acceptDisclaimer
+    }, StorageKeys.analyticsConsent);
     await acceptDisclaimer(page);
     // Machine Settings answered, as a person who has set the app up would have. Unset,
     // the export screen adds a note that the program's tool change is only an
     // assumption (see e2e/tool-changer-note.e2e.ts, which removes this on purpose);
     // every other spec is about something else and should not see it. "1" is the
     // value the default already behaves as, so no program changes.
-    await page.addInitScript((key) => localStorage.setItem(key, "1"), StorageKeys.hasToolChanger);
+    await page.addInitScript((key) => {
+      if (window === window.top) localStorage.setItem(key, "1");
+    }, StorageKeys.hasToolChanger);
     // The first export's machine question answered too (ui/machineSetupDialog.ts), with
     // the controllers the app would use anyway, so no program changes. Only
     // e2e/machine-setup.e2e.ts is about the question, and it removes these.
     await page.addInitScript(
       ({ mill, laser }) => {
+        if (window !== window.top) return;
         localStorage.setItem(mill, "grbl");
         localStorage.setItem(laser, "grbl-dynamic");
       },
