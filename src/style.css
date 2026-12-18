@@ -6496,3 +6496,33 @@ button.cbtn.cmp-step {
   height: 16px;
   flex: 0 0 16px;
 }
+
+/* ---- Plugins dialog: Installed | Browse (ui/pluginsDialog.ts) ---- */
+.tp-plugins-tabs {
+  display: flex;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.tp-plugins-tab {
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-dim);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 0 0 6px;
+  margin-bottom: -1px;
+  cursor: pointer;
+}
+.tp-plugins-tab:hover {
+  color: var(--text);
+}
+.tp-plugins-tab--active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.tp-plugins-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}

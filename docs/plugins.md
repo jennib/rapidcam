@@ -8,7 +8,9 @@ click **Edit…**, change a number and it is rebuilt where it sits.
 That is all plugin API 1 does. A plugin cannot add commands, change existing
 geometry, write G-code or change the app.
 
-- Install: **Insert → Plugins… → Install from file…**, then pick the `.js` file.
+- Install: **Insert → Plugins… → Install from file…**, then pick the `.js` file
+  or a `.zip` package ([see below](#sharing-a-plugin)). Plugins on RapidCAM's
+  list install from the dialog's **Browse** tab.
 - Worked example: [`example-flange.js`](https://rapidcam.app/plugins/example-flange.js),
   a round flange with a ring of bolt holes. Read it next to this guide.
 - Check one without the app: `npm run cli -- plugin-check my-plugin.js` in a
@@ -27,6 +29,7 @@ definePlugin({
   version: "1.0.0",
   author: "Your Name",              // optional
   description: "Rows of shelf-pin holes for a cabinet side",  // optional
+  repository: "yourname/shelf-pins", // optional; your GitHub repo, for updates
   api: 1,                           // optional; the plugin API this file was written for
   generators: [
     {
@@ -198,9 +201,89 @@ plugin can draw the wrong part or suggest a toolpath that cuts too deep, as any
 design can. Install plugins from people you trust, and look at the preview and
 the toolpaths before you cut.
 
+## Sharing a plugin
+
+Send the `.js` file, or a **`.zip` package** that also carries a README:
+
+```
+yourname.shelf-pins.zip
+  plugin.js        the file that calls definePlugin
+  README.md        optional; shown as plain text under "Read me" in the Plugins dialog
+```
+
+The two files may sit at the top of the zip or inside one folder (what zipping
+the folder makes). The plugin file is `plugin.js`, or the zip's only `.js` file.
+A package is checked exactly like a lone file.
+
+### Updates from your GitHub repository
+
+Set `repository` to your GitHub repo (`owner/name`), and RapidCAM offers people
+your newer releases. Once a day at most, it asks GitHub for the repo's latest
+release; when that is newer than what is installed, the user is told, and the
+Plugins dialog shows **Update to …**. Nothing is installed until they click it.
+**Check for updates** asks at once.
+
+For an update to work:
+
+- Tag the release with the version, `v1.2.0` or `1.2.0`, and set `version` in
+  the file to the same number. A file whose version is not the tag's is refused.
+- Keep `plugin.js` at the **top of the repo** at that tag. The app fetches
+  `https://cdn.jsdelivr.net/gh/<owner>/<repo>@<tag>/plugin.js`, because a web page
+  cannot download GitHub's release files (they send no CORS header). Attach a
+  `.zip` to the release as well for people who install by hand.
+- Keep the `id`. A file with another id is refused.
+- The release notes are shown in the "Install plugin?" question, so write them
+  for the person updating.
+
+Versions are compared number by number (`1.10.0` is newer than `1.9.2`). A tag
+that is not a plain dotted version, like `nightly` or `2.0.0-beta`, is never
+offered.
+
+An update goes through the same install check as a new plugin. But nobody has
+reviewed it: it is whatever you tagged. Plugins on RapidCAM's list are updated
+differently, below.
+
+### Getting onto the plugin list
+
+The **Browse** tab lists plugins from
+[`public/plugins/index.json`](https://rapidcam.app/plugins/index.json), in
+two groups: **Official** (written by RapidCAM) and **Community**. Each entry pins
+one exact file:
+
+```json
+{
+  "id": "yourname.shelf-pins",
+  "name": "Shelf pin holes",
+  "author": "Your Name",
+  "description": "Rows of shelf-pin holes for a cabinet side.",
+  "tier": "community",
+  "version": "1.0.0",
+  "url": "https://cdn.jsdelivr.net/gh/yourname/shelf-pins@v1.0.0/plugin.js",
+  "sha256": "…the file's SHA-256, 64 hex digits…",
+  "repository": "yourname/shelf-pins"
+}
+```
+
+To be listed, open a pull request on `jennib/rapidcam` that adds your entry.
+The `url` must be jsDelivr at a **release tag** (an address that never changes),
+and `sha256` the hash of that file (`sha256sum plugin.js`, or
+`Get-FileHash plugin.js` in PowerShell). The pull request is reviewed: the code is
+read, and its parts are built and their toolpaths looked at.
+
+A listed plugin installs and updates **only to the file on the list**. The app
+downloads it and refuses it unless its hash matches, so what was reviewed is what
+runs. To release an update, tag it and open a pull request that changes your
+entry's `version`, `url` and `sha256`; people are offered it once that is merged
+and live. A listed plugin's own repository is never asked for updates.
+
+An entry is only matched to an installed plugin from the same place: if someone
+installed a different plugin that happens to use your id, the list leaves it
+alone.
+
 ## Sharing designs that use a plugin
 
-Plugins are installed per browser (or per desktop app), never from a design.
+Plugins are installed per browser (or per desktop app), never from a design or
+a link.
 Open a design that has a plugin part without the plugin, and the part is still
 there, drawn as it was saved, and its toolpaths cut as they did. Only its
 settings can't be changed until the plugin is installed: where its **Edit…**

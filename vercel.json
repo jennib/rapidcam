@@ -128,6 +128,19 @@
       ]
     },
     {
+      "source": "/plugins/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    },
+    {
       "source": "/(llms.*\\.txt)",
       "headers": [
         {
@@ -179,7 +192,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy-Report-Only",
-          "value": "default-src 'self'; script-src 'self' https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cdn.buymeacoffee.com; connect-src 'self' https://kwppgbnlorfoogchthls.supabase.co https://rcamhub.com https://us.i.posthog.com https://us-assets.i.posthog.com https://api.github.com https://cdn.jsdelivr.net http://localhost:* http://127.0.0.1:*; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+          "value": "default-src 'self'; script-src 'self' https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://cdn.buymeacoffee.com; connect-src 'self' https://kwppgbnlorfoogchthls.supabase.co https://rcamhub.com https://us.i.posthog.com https://us-assets.i.posthog.com https://api.github.com https://cdn.jsdelivr.net https://rapidcam.app http://localhost:* http://127.0.0.1:*; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
         }
       ]
     }

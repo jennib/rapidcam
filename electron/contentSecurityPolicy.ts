@@ -25,8 +25,12 @@
  *   - Supabase: hub sign-in and tokens (src/io/hubAuth.ts)
  *   - rcamhub.com: opening and saving designs, the update check (src/io/rcamhub.ts)
  *   - PostHog: analytics, and its remote config from the `-assets` host (src/analytics.ts)
- *   - api.github.com: the update check's fallback (src/io/updateCheck.ts)
- *   - cdn.jsdelivr.net: font files for the Google catalogue (src/core/webFonts.ts)
+ *   - api.github.com: the update check's fallback (src/io/updateCheck.ts), and a
+ *     plugin's latest release (src/plugins/updates.ts)
+ *   - cdn.jsdelivr.net: font files for the Google catalogue (src/core/webFonts.ts),
+ *     and plugin files at a release tag (src/plugins/updates.ts)
+ *   - rapidcam.app: the plugin list, from the desktop app, whose 'self' is app://
+ *     (src/plugins/updates.ts `catalogUrl`)
  *   - fonts.googleapis.com / fonts.gstatic.com: the font preview list (src/ui/webFontDialog.ts)
  *   - cdn.buymeacoffee.com: the support badge (src/ui/aboutDialog.ts)
  *   - localhost / 127.0.0.1: the gSender and ncSender hand-off (src/core/prefs.ts defaults)
@@ -55,6 +59,7 @@ const DIRECTIVES: readonly (readonly [string, readonly string[]])[] = [
       "https://us-assets.i.posthog.com",
       "https://api.github.com",
       "https://cdn.jsdelivr.net",
+      "https://rapidcam.app",
       "http://localhost:*",
       "http://127.0.0.1:*",
     ],

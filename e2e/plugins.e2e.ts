@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { StorageKeys } from "../src/core/storageKeys";
+import { zipStore } from "../src/io/zip";
 import { APP_URL, expect, test, waitForApp } from "./appFixture";
 
 /**
@@ -419,4 +420,167 @@ test('a placement: "stock" plugin part sits on the blank and follows a resize', 
   expect(after.box.maxY).toBeCloseTo(blank.y + blank.height - 100, 6);
   expect(after.ids).toEqual(before.ids);
   expect(errors).toEqual([]);
+});
+
+// ── Packages, the plugin list, updates ────────────────────────────────────────
+
+const LIST_ROWS = ".tp-plugins-list [data-plugin-id]";
+const CORS = { "Access-Control-Allow-Origin": "*" };
+
+/** A small plugin at `version`, naming the repository it is published from. */
+const starPlugin = (version: string) => `definePlugin({
+  id: "acme.star", name: "Star plate", version: "${version}", repository: "acme/star",
+  generators: [{ id: "star", name: "Star plate ${version}", description: "A star",
+    build(s) { return [s.circle({ x: 0, y: 0 }, 20)]; } }],
+});`;
+
+test("a .zip package installs, and its README is there to read", async ({ page }) => {
+  await newProject(page);
+  await openPlugins(page);
+  const zip = zipStore([
+    { name: "example.flange/plugin.js", data: FLANGE },
+    { name: "example.flange/README.md", data: "Bolt circle flange.\nCut the bore first." },
+  ]);
+  await page.locator(".tp-plugins input[type=file]").setInputFiles({
+    name: "example.flange.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from(zip),
+  });
+  const confirm = page.locator(".tp-dialog", { hasText: "Install plugin?" });
+  await expect(confirm).toBeVisible({ timeout: 15_000 });
+  await confirm.getByRole("button", { name: "Install", exact: true }).click();
+  const row = page.locator(LIST_ROWS);
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Example flange 1.0.0");
+  await row.getByText("Read me").click();
+  await expect(row.locator(".tp-plugin-readme")).toHaveText("Bolt circle flange.\nCut the bore first.");
+});
+
+test("the plugin list installs an official plugin, checked against its pinned hash", async ({
+  page,
+}) => {
+  const errors = pageErrors(page);
+  await newProject(page);
+  await openPlugins(page);
+  await page.getByRole("tab", { name: "Browse" }).click();
+  const door = page.locator(".tp-plugins-browse [data-plugin-id='rapidcam.cabinet-door']");
+  await expect(door).toContainText("Cabinet door 1.0.0");
+  await expect(page.locator(".tp-plugins-browse")).toContainText("No community plugins yet.");
+  await door.getByRole("button", { name: "Install" }).click();
+  const confirm = page.locator(".tp-dialog", { hasText: "Install plugin?" });
+  await expect(confirm).toBeVisible({ timeout: 15_000 });
+  await confirm.getByRole("button", { name: "Install", exact: true }).click();
+  await expect(door.getByRole("button", { name: "Installed" })).toBeDisabled();
+  await page.locator(".tp-plugins").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Insert" }).click();
+  await expect(page.locator(".fmenu-item", { hasText: "Cabinet door with hinge cups" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a listed file that is not the one the list pins is refused, and nothing is installed", async ({
+  page,
+}) => {
+  // The list as served, with the flange's hash changed: the file on the server
+  // no longer matches what the list says was reviewed.
+  const list = JSON.parse(readFileSync("public/plugins/index.json", "utf8"));
+  for (const e of list.plugins) if (e.id === "example.flange") e.sha256 = "0".repeat(64);
+  await page.route("**/plugins/index.json", (route) => route.fulfill({ json: list }));
+  await newProject(page);
+  await openPlugins(page);
+  await page.getByRole("tab", { name: "Browse" }).click();
+  const flange = page.locator(".tp-plugins-browse [data-plugin-id='example.flange']");
+  await flange.getByRole("button", { name: "Install" }).click();
+  await expect(page.locator(".tp-plugins [role=status]")).toContainText(
+    "not the one on the plugin list",
+  );
+  await page.getByRole("tab", { name: "Installed" }).click();
+  await expect(page.locator(".tp-plugins")).toContainText("No plugins installed.");
+});
+
+test("a plugin's newer GitHub release is found, shown, and installed on a click", async ({
+  page,
+}) => {
+  const errors = pageErrors(page);
+  await page.route("https://api.github.com/repos/acme/star/releases/latest", (route) =>
+    route.fulfill({
+      headers: CORS,
+      json: {
+        tag_name: "v1.1.0",
+        html_url: "https://github.com/acme/star/releases/tag/v1.1.0",
+        body: "Rounder points.",
+      },
+    }),
+  );
+  const fetched: string[] = [];
+  await page.route("https://cdn.jsdelivr.net/gh/acme/star@v1.1.0/plugin.js", (route) => {
+    fetched.push(route.request().url());
+    return route.fulfill({ headers: CORS, contentType: "text/javascript", body: starPlugin("1.1.0") });
+  });
+  await newProject(page);
+  await installFile(page, "star.js", starPlugin("1.0.0"));
+  await openPlugins(page);
+  // Nothing is downloaded until asked.
+  expect(fetched).toEqual([]);
+  await page.locator(".tp-plugins").getByRole("button", { name: "Check for updates" }).click();
+  await expect(page.locator(".tp-plugins [role=status]")).toContainText("Updates found: 1.");
+  await expect(page.getByRole("tab", { name: "Installed (1)" })).toBeVisible();
+  const row = page.locator(LIST_ROWS);
+  await row.getByRole("button", { name: "Update to 1.1.0" }).click();
+  const confirm = page.locator(".tp-dialog", { hasText: "Install plugin?" });
+  await expect(confirm).toContainText("Replace Star plate 1.0.0 with 1.1.0");
+  await expect(confirm).toContainText("Rounder points.");
+  await confirm.getByRole("button", { name: "Install", exact: true }).click();
+  await expect(row).toContainText("Star plate 1.1.0");
+  await expect(row.getByRole("button", { name: /^Update to/ })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Installed", exact: true })).toBeVisible();
+  expect(fetched).toHaveLength(1);
+  // The new version is what the Insert menu runs.
+  await page.locator(".tp-plugins").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Insert" }).click();
+  await expect(page.locator(".fmenu-item", { hasText: "Star plate 1.1.0" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a release whose file is not the version it is tagged as is refused", async ({ page }) => {
+  await page.route("https://api.github.com/repos/acme/star/releases/latest", (route) =>
+    route.fulfill({ headers: CORS, json: { tag_name: "v1.1.0" } }),
+  );
+  // Tagged 1.1.0, but the file still says 1.0.5: not what was offered.
+  await page.route("https://cdn.jsdelivr.net/gh/acme/star@v1.1.0/plugin.js", (route) =>
+    route.fulfill({ headers: CORS, contentType: "text/javascript", body: starPlugin("1.0.5") }),
+  );
+  await newProject(page);
+  await installFile(page, "star.js", starPlugin("1.0.0"));
+  await openPlugins(page);
+  await page.locator(".tp-plugins").getByRole("button", { name: "Check for updates" }).click();
+  await page.locator(LIST_ROWS).getByRole("button", { name: "Update to 1.1.0" }).click();
+  await expect(page.locator(".tp-plugins [role=status]")).toContainText(
+    "not acme.star 1.1.0 as offered",
+  );
+  await expect(page.locator(LIST_ROWS)).toContainText("Star plate 1.0.0");
+});
+
+test("on start-up, an update is found once a day and the user is told where to get it", async ({
+  page,
+}) => {
+  let asked = 0;
+  await page.route("https://api.github.com/repos/acme/star/releases/latest", (route) => {
+    asked++;
+    return route.fulfill({ headers: CORS, json: { tag_name: "v1.1.0" } });
+  });
+  await newProject(page);
+  await installFile(page, "star.js", starPlugin("1.0.0"));
+  await page.reload();
+  await waitForApp(page);
+  await expect(page.locator(".toast", { hasText: "Plugin update available: Star plate." })).toBeVisible();
+  await expect(page.locator(".toast")).toContainText("Insert ▸ Plugins");
+  expect(asked).toBe(1);
+  // Not again on the next start the same day; the dialog still shows it.
+  await page.reload();
+  await waitForApp(page);
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+  await openPlugins(page);
+  await expect(page.locator(LIST_ROWS).getByRole("button", { name: "Update to 1.1.0" })).toBeVisible();
+  expect(asked).toBe(1);
 });

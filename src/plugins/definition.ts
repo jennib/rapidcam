@@ -42,6 +42,11 @@ export interface PluginManifest {
   version: string;
   author?: string;
   description?: string;
+  /**
+   * The GitHub repository the plugin is published from, `owner/name`. With it,
+   * the app can offer the plugin's newer releases (src/plugins/updates.ts).
+   */
+  repository?: string;
   generators: GeneratorMeta[];
 }
 
@@ -59,6 +64,9 @@ export const PLUGIN_ID = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a
 export const GENERATOR_ID = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 
 const MAX_GENERATORS = 50;
+
+/** A GitHub `owner/name`: what github.com itself allows in each half. */
+export const REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 
 const fail = (msg: string): never => {
   throw new PluginDefinitionError(msg);
@@ -127,6 +135,13 @@ export function checkManifest(raw: unknown): PluginManifest {
   if (author) manifest.author = author;
   const description = text(o.description, "description", 500, false);
   if (description) manifest.description = description;
+  const repository = text(o.repository, "repository", 141, false);
+  if (repository) {
+    if (!REPOSITORY.test(repository) || /^\.+$/.test(repository.split("/")[1])) {
+      fail(`repository "${repository}" must be a GitHub repository as owner/name, like "acme/star-plate"`);
+    }
+    manifest.repository = repository;
+  }
   return manifest;
 }
 

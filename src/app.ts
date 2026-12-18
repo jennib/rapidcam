@@ -46,7 +46,7 @@ import {
   onGeneratorReady,
   pluginGenerators,
 } from "./generators/index";
-import { pluginManager } from "./plugins/index";
+import { pluginManager, pluginUpdates } from "./plugins/index";
 import { onLocaleChange, t, tPlural } from "./i18n";
 import { SnapEngine, type SnapResult } from "./input/snapping";
 import { openFile } from "./io/fileio";
@@ -526,7 +526,7 @@ export class App {
         },
         onManagePlugins: () => {
           void import("./ui/pluginsDialog").then(({ openPluginsDialog }) =>
-            openPluginsDialog(pluginManager),
+            openPluginsDialog(pluginManager, pluginUpdates),
           );
         },
       },
@@ -597,8 +597,26 @@ export class App {
     // it stands in for, it takes no undo step of its own.
     onGeneratorReady(() => this.solver.onStockChanged());
     // Installed plugins' generators join the Insert menu. The sandbox itself
-    // starts only when one of them is first used.
-    void pluginManager.start();
+    // starts only when one of them is first used. Then, at most once a day, ask
+    // whether any has a newer version; installing one is the user's click, in
+    // Insert ▸ Plugins.
+    void pluginManager
+      .start()
+      .then(() => pluginUpdates.checkIfDue())
+      .then((found) => {
+        if (found.length === 0) return;
+        const names = found
+          .map((u) => pluginManager.list().find((p) => p.manifest.id === u.id)?.manifest.name ?? u.id)
+          .join(", ");
+        toast(
+          t("plugins.updatesToast", {
+            names,
+            menu: `${t("menu.insert")} ▸ ${t("plugins.menuItem").replace(/…$/, "")}`,
+          }),
+          8000,
+        );
+      })
+      .catch(() => {});
     new ConstraintBar(
       dom.constraintbar,
       this.doc,

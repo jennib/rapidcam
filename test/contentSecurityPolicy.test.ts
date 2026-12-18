@@ -114,7 +114,8 @@ describe("Content-Security-Policy", () => {
       "https://rcamhub.com", // open and save designs
       "https://us.i.posthog.com", // analytics
       "https://api.github.com", // update check fallback
-      "https://cdn.jsdelivr.net", // font files for the Google catalogue
+      "https://cdn.jsdelivr.net", // font files for the Google catalogue; plugin files at a tag
+      "https://rapidcam.app", // the plugin list, from the desktop app
     ]) {
       expect(connect, origin).toContain(origin);
     }

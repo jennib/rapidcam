@@ -172,6 +172,12 @@ export const StorageKeys = {
    */
   updateCheck: "rcam:update-check",
   /**
+   * `{ checkedAt, updates }` for installed plugins — see plugins/updates.ts.
+   * `checkedAt` throttles the start-up check to once a day; `updates` lets the
+   * Plugins dialog show what was found without asking GitHub again.
+   */
+  pluginUpdateCheck: "rcam:plugin-update-check",
+  /**
    * User interface language preference ("auto" | "en" | "es" | "fr" | "de" | "zh-CN" | "ja").
    * Defaults to "auto" (detected from browser / OS system locale).
    */
