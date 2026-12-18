@@ -7,6 +7,7 @@
  *   npm run cli -- render <file.rcam> [-o <out.png>]
  *   npm run cli -- open <file.rcam> [--url <base>]
  *   npm run cli -- decode "<share-url>" [-o <out.rcam>]
+ *   npm run cli -- plugin-check <plugin.js> [--generator <id>] [--param k=v]… [-o <out.rcam>]
  *
  * Exit codes: 0 success (warnings allowed), 1 findings/errors, 2 usage.
  */
@@ -38,6 +39,13 @@ Usage:
                                            turn a share link (File > Copy Share Link) back into
                                            .rcam JSON — quote the URL so the shell keeps the #…
                                            fragment; prints to stdout unless -o is given
+  rapidcam plugin-check <plugin.js> [--generator <id>] [--param name=value]… [-o <out.rcam>]
+                                           check a plugin as the app's installer does, insert
+                                           each generator into a fresh design and report what
+                                           it draws; -o writes that design for validate/post/
+                                           render. Runs the plugin's code in this process, with
+                                           no sandbox: check only files you would run yourself.
+                                           Guide: https://rapidcam.app/docs/plugins.md
 
 The published authoring contract for .rcam files:
   guide   https://rcamhub.com/docs/rcam-format-v3.md
@@ -195,6 +203,32 @@ ${outcome.conflicts.length} conflict${outcome.conflicts.length === 1 ? "" : "s"}
         console.log(json);
       }
       return 0;
+    }
+
+    case "plugin-check": {
+      const { checkPluginSource, formatPluginCheck } = await import("./pluginCheck");
+      const params: Record<string, number> = {};
+      for (let i = 0; i < rest.length; i++) {
+        if (rest[i] !== "--param") continue;
+        const m = /^([^=]+)=(.+)$/.exec(rest[i + 1] ?? "");
+        const v = m ? Number(m[2]) : Number.NaN;
+        if (!m || !Number.isFinite(v)) {
+          console.error(`--param needs name=number, got "${rest[i + 1] ?? ""}"`);
+          return 2;
+        }
+        params[m[1]] = v;
+      }
+      const result = await checkPluginSource(readInput(target), {
+        generatorId: argValue(rest, "--generator"),
+        params,
+      });
+      console.log(formatPluginCheck(result));
+      const out = argValue(rest, "-o");
+      if (result.ok && out) {
+        writeFileSync(resolve(out), result.rcam);
+        console.error(`wrote ${resolve(out)}`);
+      }
+      return result.ok ? 0 : 1;
     }
 
     default:

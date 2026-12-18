@@ -51,6 +51,14 @@ integration guide, inlined as one plain-text document.
 - `keyIds` (optional) maps generator-assigned stable keys (e.g. "front-wall")
   to entity ids; keyed entities keep their ids by key rather than by emit
   position, so references survive output reordering and partial deletes.
+- `generatorId` may also be `plugin:<plugin id>/<generator id>`: a part made by
+  a user-installed plugin (https://rapidcam.app/docs/plugins.md). Its geometry
+  is all in the file and loads, cuts and posts without the plugin; only editing
+  its params needs the plugin installed. Don't write one by hand.
+- Plugins: a plugin is one JavaScript file that calls `definePlugin` and adds
+  parts to the Insert menu, run sandboxed in the browser. Guide:
+  https://rapidcam.app/docs/plugins.md. Check one headlessly with
+  `npm run cli -- plugin-check <file.js>` or the MCP tool `check_plugin`.
 
 ## Groups & blocks (including nesting)
 

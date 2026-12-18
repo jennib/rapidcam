@@ -216,6 +216,13 @@ export interface StockDatum {
  */
 export const NO_STOCK: StockDatum = { x: 0, y: 0, width: 0, height: 0, thickness: 0 };
 
+/** Everything a {@link Sketch} run depends on, as plain data (see {@link Sketch.inputs}). */
+export interface SketchInputs {
+  params: Record<string, number>;
+  stock: StockDatum;
+  displayUnit: Unit;
+}
+
 /**
  * A CAM operation the generator recommends for some of its output — the piece
  * of intent a layer name alone can't carry (the box generator KNOWS its grooves
@@ -310,6 +317,21 @@ export class Sketch {
     this.flatten = opts.flatten;
     this.stock = opts.stock ?? NO_STOCK;
     this.displayUnit = opts.displayUnit ?? "mm";
+  }
+
+  /**
+   * What this run was given, as plain data: the parameter overrides, the blank
+   * and the display unit. Two sketches with equal inputs build the same output,
+   * which is what lets a plugin generator (src/plugins) answer `build` from a run
+   * recorded in its sandbox for exactly these inputs. The flattener is not an
+   * input in that sense: plugins cannot call {@link textToPath}.
+   */
+  get inputs(): SketchInputs {
+    return {
+      params: Object.fromEntries(this.overrides),
+      stock: { ...this.stock },
+      displayUnit: this.displayUnit,
+    };
   }
 
   /**

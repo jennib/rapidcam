@@ -35,7 +35,7 @@
 
 import { selectionBounds } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
-import { findFeatureForEntities, GENERATORS } from "../generators/index";
+import { findFeatureForEntities, findGenerator } from "../generators/index";
 import { t, tPlural } from "../i18n";
 import {
   captureBlockTree,
@@ -64,7 +64,7 @@ import {
 import { isReversibleEntity, reverseSelected } from "../tools/reverseCommand";
 import { openBlockLibraryDialog } from "../ui/blockLibraryDialog";
 import { openGeneratorDialog } from "../ui/generatorDialog";
-import { generatorName } from "../ui/generatorLabels";
+import { featureGeneratorName, generatorName } from "../ui/generatorLabels";
 import { openImageTraceDialog } from "../ui/imageTraceDialog";
 import { promptDialog } from "../ui/modal";
 import {
@@ -359,7 +359,7 @@ const makeBlockRefusal = (ctx: CommandContext): string => {
     blocked.map((e) => e.id),
   );
   if (feat) {
-    const gen = GENERATORS[feat.generatorId];
+    const gen = findGenerator(feat.generatorId);
     const name = gen ? generatorName(gen) : t("commandMsgs.aFeature");
     return t("commandMsgs.belongsToFeature", { name });
   }
@@ -848,11 +848,18 @@ export const EDIT_COMMANDS: EditCommand[] = [
         toast(t("commandMsgs.selectFeatureToEdit"));
         return;
       }
+      const gen = findGenerator(feat.generatorId);
+      if (!gen) {
+        // Made with a plugin that is not installed here: the geometry is all
+        // in the file, but nothing can re-run it.
+        toast(t("plugins.notInstalled", { name: featureGeneratorName(feat.generatorId) }));
+        return;
+      }
       openGeneratorDialog({
         solve: () => ctx.solve(),
         doc: ctx.doc,
         pushHistory: () => ctx.pushHistory(),
-        gen: GENERATORS[feat.generatorId],
+        gen,
         editFeatureId: feat.id,
         onPreview: (s) => ctx.previewSink(s),
       });

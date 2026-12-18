@@ -46,11 +46,14 @@ export default defineConfig({
     // whose "no column overflows the palette" check passed. The user works in
     // Firefox. A whole second browser would double the e2e minutes; these are
     // the specs that measure layout, which is where the engines differ.
+    // Plus `plugins`: the plugin sandbox's isolation is enforced by the browser
+    // engine itself (opaque-origin iframe, inherited worker CSP), and Chromium
+    // and Firefox report those refusals differently.
     {
       name: "firefox",
       use: { ...devices["Desktop Firefox"] },
       testMatch:
-        /(tool-palette-sizing|welcome-gallery|welcome-hub-designs|properties-mixed-selection|preview-large-sheet)\.e2e\.ts$/,
+        /(tool-palette-sizing|welcome-gallery|welcome-hub-designs|properties-mixed-selection|preview-large-sheet|plugins)\.e2e\.ts$/,
     },
   ],
   // TEARDOWN ONLY. Never globalSetup — see e2e/freePort.ts.

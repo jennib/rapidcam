@@ -7,6 +7,7 @@ import type { Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 import pkg from "./package.json" with { type: "json" };
 import { assembleLlmsFull } from "./scripts/llmsFull.ts";
+import { pluginRuntimePlugin } from "./scripts/pluginRuntime.ts";
 
 const repoRoot = dirname(fileURLToPath(import.meta.url));
 
@@ -95,7 +96,7 @@ function aiDocsPlugin(): Plugin {
 
 export default defineConfig({
   root: ".",
-  plugins: [aiDocsPlugin()],
+  plugins: [aiDocsPlugin(), pluginRuntimePlugin()],
   // The version the About dialog shows, taken from package.json so the two
   // cannot disagree. It was typed out by hand there, which meant a release
   // silently shipped the previous number unless someone remembered a file with

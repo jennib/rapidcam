@@ -13,7 +13,7 @@ import {
   variantName,
   variantUrl,
 } from "../core/webFonts";
-import { GENERATORS } from "../generators/index";
+import { findGenerator } from "../generators/index";
 import { onLocaleChange, t, tPlural } from "../i18n";
 import { findBinding } from "../model/bindings";
 import { enterBlockEdit, finishBlockEdit } from "../model/blockLibrary";
@@ -53,7 +53,7 @@ import { ContextMenu, type ContextMenuEntry } from "./contextMenu";
 import { type NewDimVariable, parseDimAssignment } from "./dimAssignment";
 import { dimLabel } from "./dimensionLabels";
 import { openGeneratorDialog } from "./generatorDialog";
-import { generatorName } from "./generatorLabels";
+import { featureGeneratorName } from "./generatorLabels";
 import { openImageTraceDialog } from "./imageTraceDialog";
 import { constraintLabel, cornerTypeLabel } from "./modelLabels";
 import { lengthCodec } from "./propertiesBar/lengthCodec";
@@ -2359,9 +2359,7 @@ export class PropertiesBar {
     const feat = this.doc.features.find((f) => f.groupId === group.id);
     const title = feat
       ? t("properties.featureTitle", {
-          name: GENERATORS[feat.generatorId]
-            ? generatorName(GENERATORS[feat.generatorId])
-            : feat.generatorId,
+          name: featureGeneratorName(feat.generatorId),
         })
       : group.rigid
         ? tPlural("properties.blockTitle", group.entityIds.length)
@@ -2390,9 +2388,10 @@ export class PropertiesBar {
 
     const btnRow = document.createElement("div");
     btnRow.style.cssText = "display:flex;gap:4px;margin-top:4px;";
+    let missingNote: HTMLElement | undefined;
 
     if (feat) {
-      const gen = GENERATORS[feat.generatorId];
+      const gen = findGenerator(feat.generatorId);
       if (gen) {
         const editBtn = document.createElement("button");
         editBtn.className = "btn";
@@ -2409,6 +2408,15 @@ export class PropertiesBar {
           });
         });
         btnRow.appendChild(editBtn);
+      } else {
+        // Made with a plugin that isn't installed here. Say so where the Edit
+        // button would be, rather than leaving its absence unexplained.
+        const missing = document.createElement("div");
+        missing.className = "props-feature-missing";
+        missing.setAttribute("role", "note");
+        missing.style.cssText = "font-size:11px;opacity:0.8;line-height:1.35;margin-top:4px;";
+        missing.textContent = t("plugins.notInstalled", { name: featureGeneratorName(feat.generatorId) });
+        missingNote = missing;
       }
     }
 
@@ -2472,6 +2480,7 @@ export class PropertiesBar {
       btnRow.appendChild(ungroupBtn);
     }
 
+    if (missingNote) sec.appendChild(missingNote);
     sec.appendChild(btnRow);
     this.content.appendChild(sec);
   }

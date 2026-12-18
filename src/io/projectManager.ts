@@ -755,13 +755,13 @@ export class ProjectManager {
    * tool) can target. Read-only.
    */
   async listFeatures(): Promise<LiveFeatureSummary[]> {
-    const { GENERATORS } = await import("../generators/index");
+    const { findGenerator } = await import("../generators/index");
     return this.doc.features.map((f) => {
       const group = this.doc.groups.find((g) => g.id === f.groupId);
       return {
         id: f.id,
         generatorId: f.generatorId,
-        generatorName: GENERATORS[f.generatorId]?.name ?? null,
+        generatorName: findGenerator(f.generatorId)?.name ?? null,
         params: { ...f.params },
         entityCount: group?.entityIds.length ?? 0,
       };
@@ -783,11 +783,22 @@ export class ProjectManager {
     params: Record<string, number>,
     createOps = false,
   ): Promise<LiveGeneratorRunResult> {
-    const { GENERATORS, runGenerator: buildAndCommit } = await import("../generators/index");
-    const gen = GENERATORS[generatorId];
+    const {
+      findGenerator,
+      prepareGenerator,
+      runGenerator: buildAndCommit,
+      stockDatum,
+    } = await import("../generators/index");
+    const gen = findGenerator(generatorId);
     if (!gen) {
       return { ok: false, error: `unknown generatorId "${generatorId}" — call list_generators for valid ids` };
     }
+    // A plugin generator answers from a sandboxed run; have it ready first.
+    await prepareGenerator(gen, {
+      params,
+      stock: stockDatum(this.doc),
+      displayUnit: this.doc.displayUnit,
+    });
     // The undo entry is captured BEFORE the edit but committed only once the edit has worked:
     // pushing it first made a failed call leave a no-op undo step and, because a push clears the
     // redo stack, throw away whatever the user had to redo.
@@ -834,7 +845,20 @@ export class ProjectManager {
     if (!feature) {
       return { ok: false, error: `unknown featureId "${featureId}" — call list_features for valid ids` };
     }
-    const { regenerateFeature: regen } = await import("../generators/index");
+    const {
+      findGenerator,
+      prepareGenerator,
+      regenerateFeature: regen,
+      stockDatum,
+    } = await import("../generators/index");
+    const gen = findGenerator(feature.generatorId);
+    if (gen) {
+      await prepareGenerator(gen, {
+        params: { ...feature.params, ...params },
+        stock: stockDatum(this.doc),
+        displayUnit: this.doc.displayUnit,
+      });
+    }
     const before = this.doc.snapshot(); // committed only on success: see runGenerator
     let result: ReturnType<typeof regen>;
     try {

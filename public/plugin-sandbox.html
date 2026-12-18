@@ -1,0 +1,69 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!--
+  RapidCAM plugin sandbox. Loaded by src/plugins/sandboxHost.ts in an
+  <iframe sandbox="allow-scripts">, which gives this page an OPAQUE origin: no
+  access to the app's cookies, localStorage, IndexedDB or DOM.
+
+  This policy is ENFORCED (a meta policy, so it holds in the dev server, on the
+  website and in the desktop app alike) and is inherited by the blob: workers
+  the page starts. connect-src 'none' means a plugin cannot reach the network;
+  script-src without 'unsafe-eval' means it cannot eval. The page's own script
+  below is allowed by its hash (edit it and the hash must change with it), and
+  blob: by origin, which is how the workers are created.
+
+  test/pluginSandboxPage.test.ts holds this policy; e2e/plugins.e2e.ts drives a
+  hostile plugin against it in a real browser.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5rn0fs86fo7gLNygAoEOE2WTtXFj3rmcF5xXc3Iomwk=' blob:; worker-src blob:; connect-src 'none'; img-src 'none'; style-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>RapidCAM plugin sandbox</title>
+</head>
+<body>
+<script>
+"use strict";
+(function () {
+  var workers = Object.create(null);
+  function send(msg) { parent.postMessage(msg, "*"); }
+  function kill(slot) {
+    var w = workers[slot];
+    if (!w) return;
+    w.worker.terminate();
+    URL.revokeObjectURL(w.url);
+    delete workers[slot];
+  }
+  addEventListener("message", function (ev) {
+    if (ev.source !== parent) return;
+    var m = ev.data;
+    if (!m || typeof m.slot !== "string") return;
+    var slot = m.slot;
+    if (m.rcam === "load") {
+      kill(slot);
+      var url = URL.createObjectURL(new Blob([m.code], { type: "text/javascript" }));
+      var worker;
+      try {
+        worker = new Worker(url);
+      } catch (e) {
+        URL.revokeObjectURL(url);
+        send({ rcam: "crash", slot: slot, message: String(e && e.message || e) });
+        return;
+      }
+      workers[slot] = { worker: worker, url: url };
+      worker.onmessage = function (e) { send({ rcam: "msg", slot: slot, data: e.data }); };
+      worker.onerror = function (e) {
+        e.preventDefault();
+        send({ rcam: "crash", slot: slot, message: String(e.message || "the plugin failed to load"), line: e.lineno });
+      };
+    } else if (m.rcam === "post") {
+      var w = workers[slot];
+      if (w) w.worker.postMessage(m.data);
+    } else if (m.rcam === "kill") {
+      kill(slot);
+    }
+  });
+  send({ rcam: "ready" });
+})();
+</script>
+</body>
+</html>

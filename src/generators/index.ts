@@ -31,6 +31,7 @@ import {
   type LayerHint,
   type Pt,
   Sketch,
+  type SketchInputs,
   type StockDatum,
   type TextFlattener,
 } from "./sketch";
@@ -88,6 +89,54 @@ export interface Generator {
    * entity that changes position pairs with the wrong id or loses it entirely.
    */
   build(s: Sketch): Handle[];
+  /**
+   * Make `build` answerable for these inputs, when it cannot always answer at
+   * once. Only plugin generators have one: their `build` replays a run made in
+   * the plugin sandbox, which is asynchronous, so a caller that can wait calls
+   * {@link prepareGenerator} first. A `build` that is called before its run is
+   * ready throws {@link GeneratorPending}; the synchronous paths in this file
+   * catch it, start the run, and call the {@link onGeneratorReady} listener when
+   * it lands.
+   */
+  prepare?(inputs: SketchInputs): Promise<void>;
+}
+
+/**
+ * Thrown by a plugin generator's `build` when its sandboxed run for these
+ * inputs has not happened yet. Not a failure: see {@link Generator.prepare}.
+ */
+export class GeneratorPending extends Error {
+  constructor(readonly generatorId: string) {
+    super(`generator "${generatorId}" has not run for these inputs yet`);
+  }
+}
+
+/** Await whatever `gen` needs before `build` can answer for `inputs`. */
+export async function prepareGenerator(gen: Generator, inputs: SketchInputs): Promise<void> {
+  await gen.prepare?.(inputs);
+}
+
+let readyListener: (() => void) | null = null;
+
+/**
+ * Called when a run that a synchronous path had to skip (a stale check, a
+ * stock-placed rebuild) has landed, so the app can repeat that pass. The app
+ * sets it once (app.ts); it repeats the regeneration inside the current undo
+ * step, as the skipped pass would have.
+ */
+export function onGeneratorReady(cb: (() => void) | null): void {
+  readyListener = cb;
+}
+
+/** Start `gen`'s run for `inputs` in the background and notify when it lands. */
+function prepareInBackground(gen: Generator, inputs: SketchInputs): void {
+  gen.prepare?.(inputs).then(
+    () => readyListener?.(),
+    () => {
+      // A failed run is reported where the user acts on the feature (the
+      // dialog); a background stale-check has nothing useful to say.
+    },
+  );
 }
 
 /** Built-in first-party generators, keyed by id. */
@@ -104,6 +153,37 @@ export const GENERATORS: Record<string, Generator> = {
   [shelf.id]: shelf,
   [spoilboard.id]: spoilboard,
 };
+
+/**
+ * Generators added by installed plugins, keyed by their full id
+ * (`plugin:<plugin>/<generator>`, see plugins/definition.ts). Kept apart from
+ * {@link GENERATORS} so code that lists the built-ins never lists a plugin by
+ * accident; code that resolves a saved feature's id uses {@link findGenerator}.
+ */
+const PLUGIN_GENERATORS = new Map<string, Generator>();
+
+export function registerPluginGenerator(gen: Generator): void {
+  PLUGIN_GENERATORS.set(gen.id, gen);
+}
+
+export function unregisterPluginGenerator(id: string): void {
+  PLUGIN_GENERATORS.delete(id);
+}
+
+/** Every plugin generator currently registered, in registration order. */
+export function pluginGenerators(): Generator[] {
+  return [...PLUGIN_GENERATORS.values()];
+}
+
+/**
+ * The generator a feature was made with — built-in or from an installed plugin
+ * — or undefined when it is neither (a plugin that is not installed here). A
+ * feature whose generator is missing keeps its geometry; it just cannot be
+ * edited by parameter.
+ */
+export function findGenerator(id: string): Generator | undefined {
+  return Object.hasOwn(GENERATORS, id) ? GENERATORS[id] : PLUGIN_GENERATORS.get(id);
+}
 
 /** True when `gen` places itself against the blank rather than being centred. */
 function stockPlaced(gen: Generator): boolean {
@@ -456,7 +536,7 @@ export function regenerateFeature(
 ): GeneratorResult | null {
   const feature = doc.features.find((f) => f.id === featureId);
   if (!feature) return null;
-  const gen = GENERATORS[feature.generatorId];
+  const gen = findGenerator(feature.generatorId);
   if (!gen) return null;
   const group = doc.groups.find((g) => g.id === feature.groupId);
   if (!group) return null;
@@ -552,14 +632,21 @@ export function resolveFeatureParams(doc: CADDocument, f: FeatureInstance): Reco
  */
 export function isFeatureStale(doc: CADDocument, f: FeatureInstance): boolean {
   if (!f.paramExprs || Object.keys(f.paramExprs).length === 0) return false;
-  const gen = GENERATORS[f.generatorId];
+  const gen = findGenerator(f.generatorId);
   if (!gen) return false;
   const probe = new Sketch({
     params: resolveFeatureParams(doc, f),
     flatten: () => [],
     stock: stockDatum(doc),
   });
-  gen.build(probe);
+  try {
+    gen.build(probe);
+  } catch (e) {
+    if (!(e instanceof GeneratorPending)) throw e;
+    // Not answerable yet: ask, and let the ready listener repeat this pass.
+    prepareInBackground(gen, probe.inputs);
+    return false;
+  }
   const fresh = effectiveParams(probe);
   for (const k of Object.keys(fresh)) {
     if (fresh[k] !== f.params[k]) return true;
@@ -607,9 +694,21 @@ export function regenerateStockPlacedFeatures(
 ): boolean {
   let changed = false;
   for (const f of [...doc.features]) {
-    const gen = GENERATORS[f.generatorId];
+    const gen = findGenerator(f.generatorId);
     if (!gen || !stockPlaced(gen)) continue;
-    regenerateFeature(doc, f.id, resolveFeatureParams(doc, f), opts);
+    try {
+      regenerateFeature(doc, f.id, resolveFeatureParams(doc, f), opts);
+    } catch (e) {
+      if (!(e instanceof GeneratorPending)) throw e;
+      // `build` threw before regenerateFeature touched the document.
+      const merged = { ...f.params, ...resolveFeatureParams(doc, f) };
+      prepareInBackground(gen, {
+        params: merged,
+        stock: stockDatum(doc),
+        displayUnit: doc.displayUnit,
+      });
+      continue;
+    }
     changed = true;
   }
   return changed;
@@ -660,7 +759,7 @@ export function noteFeatureTranslation(
   const movedIds = new Set(moved.map((e) => e.id));
   for (const f of doc.features) {
     if (!f.offset) continue;
-    if (stockPlaced(GENERATORS[f.generatorId] ?? ({} as Generator))) continue;
+    if (stockPlaced(findGenerator(f.generatorId) ?? ({} as Generator))) continue;
     const g = doc.groups.find((gr) => gr.id === f.groupId);
     if (!g || g.entityIds.length === 0) continue;
     if (!g.entityIds.every((id) => movedIds.has(id))) continue;

@@ -22,12 +22,19 @@ import { formatLength, formatLengthWithUnit, parseLength, type Unit } from "../c
 import {
   centreOffset,
   type Generator,
+  prepareGenerator,
   regenerateFeature,
   runGenerator,
   stockDatum,
 } from "../generators/index";
 import { sketchPreviews } from "../generators/preview";
-import { type NoteMessage, type ParamSpec, Sketch, type TextFlattener } from "../generators/sketch";
+import {
+  type NoteMessage,
+  type ParamSpec,
+  Sketch,
+  type SketchInputs,
+  type TextFlattener,
+} from "../generators/sketch";
 import { t } from "../i18n";
 import { builtinContext, type CADDocument, type FeatureInstance } from "../model/document";
 import { varMap } from "../model/variables";
@@ -188,8 +195,41 @@ export interface GeneratorDialogOptions {
  * Open the dialog for `opts.gen`. If `opts.editFeatureId` is given, the dialog
  * edits that existing feature (fields seed from its stored params/exprs, Apply
  * regenerates); otherwise it inserts a new feature.
+ *
+ * A plugin generator answers from runs made in its sandbox (see
+ * `Generator.prepare`), so for one the dialog first waits for the run its
+ * opening probe needs, and says so if the plugin fails rather than opening a
+ * dialog with no fields.
  */
 export function openGeneratorDialog(opts: GeneratorDialogOptions): void {
+  if (!opts.gen.prepare) {
+    openReadyDialog(opts);
+    return;
+  }
+  const inputs = probeInputs(opts.doc, openingParams(opts));
+  void prepareGenerator(opts.gen, inputs).then(() => {
+    try {
+      opts.gen.build(new Sketch(inputs));
+    } catch (e) {
+      toast(t("plugins.runFailed", { name: generatorName(opts.gen), message: (e as Error).message }));
+      return;
+    }
+    openReadyDialog(opts);
+  });
+}
+
+/** The params the opening probe runs with: the feature's when editing, else defaults. */
+function openingParams(opts: GeneratorDialogOptions): Record<string, number> {
+  const f = opts.editFeatureId ? opts.doc.features.find((x) => x.id === opts.editFeatureId) : undefined;
+  return f ? { ...f.params } : {};
+}
+
+/** A probe run's inputs. The flattener is not one: plugins cannot use it. */
+function probeInputs(doc: CADDocument, params: Record<string, number>): SketchInputs {
+  return { params, stock: stockDatum(doc), displayUnit: doc.displayUnit };
+}
+
+function openReadyDialog(opts: GeneratorDialogOptions): void {
   const { doc, pushHistory, gen, editFeatureId, onInserted } = opts;
   const editing: FeatureInstance | null = editFeatureId
     ? (doc.features.find((f) => f.id === editFeatureId) ?? null)
@@ -298,8 +338,21 @@ export function openGeneratorDialog(opts: GeneratorDialogOptions): void {
   // preview — a clamp ghost drawn at the work-area centre would show it holding
   // the middle of the part. (reprobeTimer is declared beside the close funnel
   // above, which cancels it.)
+  // A plugin generator's run for the new values is asynchronous; when several
+  // edits overlap, only the latest one's result may draw.
+  let probeSeq = 0;
   const reprobe = (): void => {
     const params = currentParams();
+    if (gen.prepare) {
+      const seq = ++probeSeq;
+      void prepareGenerator(gen, probeInputs(doc, params)).then(() => {
+        if (seq === probeSeq && backdrop.isConnected) showProbe(params);
+      });
+      return;
+    }
+    showProbe(params);
+  };
+  const showProbe = (params: Record<string, number>): void => {
     const p = new Sketch({
       params,
       flatten: opts.flatten ?? (() => []),
@@ -308,7 +361,17 @@ export function openGeneratorDialog(opts: GeneratorDialogOptions): void {
     });
     // Synchronous, and re-run on every debounced edit — so if a generator is
     // what freezes the tab while its options are being changed, this names it.
-    measure(`generator:reprobe:${gen.id}`, () => gen.build(p));
+    try {
+      measure(`generator:reprobe:${gen.id}`, () => gen.build(p));
+    } catch (e) {
+      // Only a plugin gets here: a built-in that throws on its own values is a
+      // bug to surface loudly, but a plugin's failure is its author's message,
+      // shown where the values that caused it are being typed.
+      if (!gen.prepare) throw e;
+      renderNotes([{ text: t("plugins.runFailedShort", { message: (e as Error).message }) }]);
+      opts.onPreview?.(null);
+      return;
+    }
     renderNotes(p.noteMessages);
     renderWarnings(dialogWarnings(specs, params, doc));
     if (opts.onPreview) {
@@ -338,56 +401,88 @@ export function openGeneratorDialog(opts: GeneratorDialogOptions): void {
     backdrop,
     editing ? t("generator.update") : t("generator.insert"),
     () => {
-      const vm = varMap(doc.variables, builtinContext(doc));
-      const params: Record<string, number> = {};
-      const paramExprs: Record<string, string> = {};
-      for (const spec of specs) {
-        const inp = inputs.get(spec.name)!;
-        const read = readParam(spec, inp.value.trim(), vm, doc.displayUnit, seeds.get(spec.name));
-        if (read === null) {
-          flashInvalid(inp);
-          inp.focus();
-          return false; // stays open, nothing committed
+      if (!gen.prepare) return commit();
+      // A plugin generator: have the run for exactly the committed values,
+      // and check it succeeded, BEFORE the undo step is taken — then commit.
+      const read = readAll();
+      if (!read) return false;
+      const params = editing ? { ...editing.params, ...read.params } : read.params;
+      const inputs = probeInputs(doc, params);
+      applyBtn.disabled = true;
+      void prepareGenerator(gen, inputs).then(() => {
+        applyBtn.disabled = false;
+        if (!backdrop.isConnected) return;
+        try {
+          gen.build(new Sketch(inputs));
+        } catch (e) {
+          toast(t("plugins.runFailed", { name: generatorName(gen), message: (e as Error).message }));
+          return;
         }
-        params[spec.name] = read.mm;
-        if (read.expr !== undefined) paramExprs[spec.name] = read.expr;
-      }
-
-      pushHistory();
-      if (editing) {
-        // A shrink (e.g. gear bore → 0) can strip an op's last entity via
-        // pruneReferences — say so instead of leaving a silent no-op toolpath.
-        const hadGeometry = new Set(
-          doc.operations
-            .filter((op) => op.entityIds.length > 0 || (op.regions?.length ?? 0) > 0)
-            .map((op) => op.id),
-        );
-        measure(`generator:update:${gen.id}`, () =>
-          regenerateFeature(doc, editing.id, params, { flatten: opts.flatten, paramExprs }),
-        );
-        for (const op of doc.operations) {
-          if (hadGeometry.has(op.id) && op.entityIds.length === 0 && !(op.regions?.length ?? 0)) {
-            toast(t("generator.lostGeometry", { name: op.name }));
-          }
-        }
-      } else {
-        measure(`generator:insert:${gen.id}`, () =>
-          runGenerator(doc, gen, params, {
-            flatten: opts.flatten,
-            paramExprs,
-            createOps: opsCheck?.checked ?? false,
-          }),
-        );
-        onInserted?.();
-      }
-      // AFTER both paths, before returning. The feature has changed the variable
-      // count, and everything that gates on `dof` — dragging most of all — reads
-      // the solver's last result. Leaving it stale makes a freshly inserted
-      // feature immovable and blames a constraint that isn't there.
-      opts.solve();
-      return true;
+        if (commit()) backdrop.close();
+      });
+      return false;
     },
   );
+
+  /** Every field read for a commit, or null after flagging the first bad one. */
+  function readAll(): { params: Record<string, number>; paramExprs: Record<string, string> } | null {
+    const vm = varMap(doc.variables, builtinContext(doc));
+    const params: Record<string, number> = {};
+    const paramExprs: Record<string, string> = {};
+    for (const spec of specs) {
+      const inp = inputs.get(spec.name)!;
+      const read = readParam(spec, inp.value.trim(), vm, doc.displayUnit, seeds.get(spec.name));
+      if (read === null) {
+        flashInvalid(inp);
+        inp.focus();
+        return null;
+      }
+      params[spec.name] = read.mm;
+      if (read.expr !== undefined) paramExprs[spec.name] = read.expr;
+    }
+    return { params, paramExprs };
+  }
+
+  /** Read the fields and commit: insert, or regenerate the feature being edited. */
+  function commit(): boolean {
+    const read = readAll();
+    if (!read) return false; // stays open, nothing committed
+    const { params, paramExprs } = read;
+
+    pushHistory();
+    if (editing) {
+      // A shrink (e.g. gear bore → 0) can strip an op's last entity via
+      // pruneReferences — say so instead of leaving a silent no-op toolpath.
+      const hadGeometry = new Set(
+        doc.operations
+          .filter((op) => op.entityIds.length > 0 || (op.regions?.length ?? 0) > 0)
+          .map((op) => op.id),
+      );
+      measure(`generator:update:${gen.id}`, () =>
+        regenerateFeature(doc, editing.id, params, { flatten: opts.flatten, paramExprs }),
+      );
+      for (const op of doc.operations) {
+        if (hadGeometry.has(op.id) && op.entityIds.length === 0 && !(op.regions?.length ?? 0)) {
+          toast(t("generator.lostGeometry", { name: op.name }));
+        }
+      }
+    } else {
+      measure(`generator:insert:${gen.id}`, () =>
+        runGenerator(doc, gen, params, {
+          flatten: opts.flatten,
+          paramExprs,
+          createOps: opsCheck?.checked ?? false,
+        }),
+      );
+      onInserted?.();
+    }
+    // AFTER both paths, before returning. The feature has changed the variable
+    // count, and everything that gates on `dof` — dragging most of all — reads
+    // the solver's last result. Leaving it stale makes a freshly inserted
+    // feature immovable and blames a constraint that isn't there.
+    opts.solve();
+    return true;
+  }
 
   // Enter submits from any field except when the Cancel button holds focus
   // (Escape is handled globally by the modal manager) — precedent:

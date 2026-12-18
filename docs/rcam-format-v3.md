@@ -949,6 +949,12 @@ regenerated in place.
 - Entity ids are otherwise **stable across a regeneration**, which is what lets
   CAM operations reference generated geometry at all.
 
+A `generatorId` of the form `plugin:<plugin id>/<generator id>` names a part made
+by a user-installed plugin ([plugin guide](https://rapidcam.app/docs/plugins.md)). Nothing else about the
+feature differs: its geometry, toolpaths and references are ordinary file content
+and load, solve and post without the plugin. Only re-running it, to change its
+`params`, needs the plugin installed.
+
 Writing `features[]` by hand is not the usual path — emit the geometry and leave
 the array out. It is documented because a file that carries one is asserting that
 the geometry can be rebuilt from these numbers, and a wrong `groupId` or a
