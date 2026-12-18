@@ -10,7 +10,7 @@ import type { Unit } from "../core/units";
 import { reconcileLoadedFeatures } from "../generators";
 import { frozenBlockFields } from "../model/blockLibrary";
 import type { CADDocument, DocSnapshot } from "../model/document";
-import { hasNullField } from "../model/document";
+import { DEFAULT_STOCK_THICKNESS, hasNullField } from "../model/document";
 import { RasterImageEntity, TextEntity } from "../model/entities";
 import { reconcileLoadedPatterns } from "../model/patternEngine";
 import { showError } from "../ui/errorNotice";
@@ -391,9 +391,73 @@ export function saveFile(doc: CADDocument, name: string): void {
  * presence exactly, so an operation that explicitly carries `undefined` is
  * treated the same as before and this stays an ordering change only.
  */
+/** The numeric settings of a tool. Each has a {@link DEFAULTS} entry of the same name. */
+const TOOL_NUMBER_FIELDS = [
+  "diameter",
+  "vAngle",
+  "tipDiameter",
+  "tipAngle",
+  "feedrate",
+  "plungeRate",
+  "spindleSpeed",
+  "safeZ",
+] as const;
+
+/** The numeric settings of an operation: every {@link DEFAULTS} entry that is a number. */
+const OP_NUMBER_FIELDS = (Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]).filter(
+  (k) => typeof DEFAULTS[k] === "number",
+);
+
+const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** One setting a file stored as something other than a number. */
+export interface DamagedNumber {
+  /** The toolpath's or tool's name, as the user knows it; or "stock". */
+  where: string;
+  field: string;
+}
+
+/**
+ * The settings in a file that are present but not numbers: `"abc"`, `null`,
+ * `{}`, a NaN. Opening such a file used to carry them straight into the
+ * program, where they came out as `G1 ZNaN` or `FNaN`, or threw while posting.
+ * {@link applyFile} sets each one to its default; the open path names them, so
+ * a user knows which values to check before cutting. A field that is ABSENT is
+ * not damaged: an older file simply predates it, and the defaults fill it in.
+ */
+export function damagedNumbers(file: RcamFile): DamagedNumber[] {
+  const out: DamagedNumber[] = [];
+  const ops = (file.operations ?? []) as Record<string, unknown>[];
+  ops.forEach((op, i) => {
+    const where = typeof op.name === "string" && op.name ? op.name : `toolpath ${i + 1}`;
+    for (const f of OP_NUMBER_FIELDS) if (f in op && !isNumber(op[f])) out.push({ where, field: f });
+  });
+  const tools = (file.tools ?? []) as Record<string, unknown>[];
+  tools.forEach((tool, i) => {
+    const where = `tool ${typeof tool.name === "string" && tool.name ? tool.name : i + 1}`;
+    for (const f of [...TOOL_NUMBER_FIELDS, "number"])
+      if (f in tool && tool[f] !== undefined && !isNumber(tool[f])) out.push({ where, field: f });
+  });
+  if (file.stockThickness !== undefined && !isNumber(file.stockThickness)) {
+    out.push({ where: "stock", field: "thickness" });
+  }
+  return out;
+}
+
+/** Tools with every damaged number set to its default (a damaged tool number is dropped). */
+function repairTools(tools: unknown[] | undefined): unknown[] | undefined {
+  return tools?.map((raw) => {
+    const tool = { ...(raw as Record<string, unknown>) };
+    for (const f of TOOL_NUMBER_FIELDS) if (f in tool && !isNumber(tool[f])) tool[f] = DEFAULTS[f];
+    if ("number" in tool && tool.number !== undefined && !isNumber(tool.number)) delete tool.number;
+    return tool;
+  });
+}
+
 function normalizeOperations(ops: unknown[] | undefined): unknown[] {
   return (ops ?? []).map((raw) => {
     const op = { ...(raw as Record<string, unknown>) };
+    for (const f of OP_NUMBER_FIELDS) if (f in op && !isNumber(op[f])) op[f] = DEFAULTS[f];
     if (!("side" in op)) op.side = "outside";
     if (!("stepdown" in op)) op.stepdown = DEFAULTS.stepdown;
     if (!("stepover" in op)) op.stepover = DEFAULTS.stepover;
@@ -422,14 +486,19 @@ export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
     patterns: file.patterns as DocSnapshot["patterns"],
     fingerJoints: file.fingerJoints as DocSnapshot["fingerJoints"],
     operations: normalizeOperations(file.operations) as DocSnapshot["operations"],
-    tools: file.tools as DocSnapshot["tools"],
+    tools: repairTools(file.tools) as DocSnapshot["tools"],
     groups: file.groups as DocSnapshot["groups"],
     blockDefinitions: file.blockDefinitions as DocSnapshot["blockDefinitions"],
     features: file.features as DocSnapshot["features"],
     layers: file.layers as DocSnapshot["layers"],
     activeLayerId: file.activeLayerId,
     canvas: file.canvas,
-    stockThickness: file.stockThickness,
+    // Absent keeps what restore does with an absent field; present but not a
+    // number (see damagedNumbers) becomes the default.
+    stockThickness:
+      file.stockThickness === undefined || isNumber(file.stockThickness)
+        ? file.stockThickness
+        : DEFAULT_STOCK_THICKNESS,
     counter: file.counter,
     stockRect: file.stockRect ?? null,
     nestSheets: file.nestSheets ?? null,

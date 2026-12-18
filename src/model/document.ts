@@ -1762,12 +1762,15 @@ export function unreadableEntityTypes(entities: readonly { type?: string }[]): s
   return [...bad].sort();
 }
 
+/** A new document's stock thickness (mm), and what a file's unreadable one becomes. */
+export const DEFAULT_STOCK_THICKNESS = 10;
+
 export class CADDocument {
   canvas: CanvasSize;
   /** Unit the UI presents values in. Geometry is always stored in mm. */
   displayUnit: Unit;
   /** Thickness of the stock material in mm — used as a reference for through-cuts. */
-  stockThickness = 10;
+  stockThickness = DEFAULT_STOCK_THICKNESS;
   /**
    * Incrementing serial counter (the `counter`/`serial`/`seq` built-in keywords).
    * A user-facing serial number: bumped by the Settings "+1" button, serialized in

@@ -2295,6 +2295,10 @@ export const fr: TranslationDictionary = {
       "one": "{count} forme sans coordonnées",
       "other": "{count} formes sans coordonnées"
     },
+    "damagedNumbers": {
+      "one": "{count} réglage de ce fichier n'était pas un nombre et a été remis à sa valeur par défaut : {list}. Vérifiez-le avant d'usiner.",
+      "other": "{count} réglages de ce fichier n'étaient pas des nombres et ont été remis à leur valeur par défaut : {list}. Vérifiez-les avant d'usiner."
+    },
     "unreadNaN": {
       "one": "{count} forme à géométrie non numérique",
       "other": "{count} formes à géométrie non numérique"
@@ -3320,6 +3324,10 @@ export const fr: TranslationDictionary = {
       "other": "{count} déplacements sortent du brut ({xMin}…{xMax} × {yMin}…{yMax} mm ; à la ligne {line}{opPhrase}, X{x} Y{y}). Déplacez la trajectoire dans le brut, ou agrandissez le brut dans Paramètres du projet."
     },
     "over-deep": "Les coupes atteignent {below}mm sous le dessous du brut (dans le martyr) — à la ligne {line}{opPhrase}. Normal pour une coupe traversante sur une planche sacrificielle ; sinon réduisez la profondeur.",
+    "invalid-number": {
+      "one": "Le programme a {count} ligne avec une valeur qui n'est pas un nombre (première : « {word} » à la ligne {line}). Une machine s'arrête à cette ligne, la coupe à moitié faite. Un réglage de ce dessin n'est pas un nombre : vérifiez les valeurs des trajectoires et des outils.",
+      "other": "Le programme a {count} lignes avec une valeur qui n'est pas un nombre (première : « {word} » à la ligne {line}). Une machine s'arrête à cette ligne, la coupe à moitié faite. Un réglage de ce dessin n'est pas un nombre : vérifiez les valeurs des trajectoires et des outils."
+    },
     "fast-plunge": {
       "one": "{count} plongée descend à F{f} — à la vitesse de coupe ou au-delà (à la ligne {line}{opPhrase}). Une descente aussi rapide en ligne droite charge la pointe de l'outil ; réduisez la vitesse de plongée ou ajoutez une entrée en rampe/hélice.",
       "other": "{count} plongées descendent à F{f} — à la vitesse de coupe ou au-delà (à la ligne {line}{opPhrase}). Une descente aussi rapide en ligne droite charge la pointe de l'outil ; réduisez la vitesse de plongée ou ajoutez une entrée en rampe/hélice."

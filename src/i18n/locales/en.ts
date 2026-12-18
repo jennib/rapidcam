@@ -2289,6 +2289,10 @@ export const en = {
       "one": "{count} shape with missing coordinates",
       "other": "{count} shapes with missing coordinates"
     },
+    "damagedNumbers": {
+      "one": "{count} setting in this file was not a number and has been set to its default: {list}. Check it before you cut.",
+      "other": "{count} settings in this file were not numbers and have been set to their defaults: {list}. Check them before you cut."
+    },
     "unreadNaN": {
       "one": "{count} shape with non-numeric geometry",
       "other": "{count} shapes with non-numeric geometry"
@@ -3314,6 +3318,10 @@ export const en = {
       "other": "{count} moves travel outside the stock ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}{opPhrase}, X{x} Y{y}). Move the toolpath inside the stock, or make the stock larger in Project Settings."
     },
     "over-deep": "Cuts reach {below}mm below the stock bottom (into the spoilboard) — first at line {line}{opPhrase}. Fine for a through-cut on a sacrificial board; otherwise reduce the depth.",
+    "invalid-number": {
+      "one": "The program has {count} line with a value that is not a number (first: \"{word}\" on line {line}). A machine stops at that line with the cut half done. A setting in this design is not a number: check the toolpaths' and tools' values.",
+      "other": "The program has {count} lines with a value that is not a number (first: \"{word}\" on line {line}). A machine stops at that line with the cut half done. A setting in this design is not a number: check the toolpaths' and tools' values."
+    },
     "fast-plunge": {
       "one": "{count} plunge descends at F{f} — at or above the cutting feed (first at line {line}{opPhrase}). Plunging straight down this fast loads the tool tip; lower the plunge rate or add a ramp/helix entry.",
       "other": "{count} plunges descend at F{f} — at or above the cutting feed (first at line {line}{opPhrase}). Plunging straight down this fast loads the tool tip; lower the plunge rate or add a ramp/helix entry."

@@ -2244,6 +2244,9 @@ export const zh: TranslationDictionary = {
     "unreadHoles": {
       "other": "{count} 个缺少坐标的形状"
     },
+    "damagedNumbers": {
+      "other": "此文件中有 {count} 项设置不是数字，已重置为默认值：{list}。加工前请检查。"
+    },
     "unreadNaN": {
       "other": "{count} 个几何数据非数值的形状"
     },
@@ -3236,6 +3239,9 @@ export const zh: TranslationDictionary = {
       "other": "{count} 次移动超出毛坯范围（{xMin}…{xMax} × {yMin}…{yMax} mm；首次出现在第 {line} 行{opPhrase}，X{x} Y{y}）。请将刀路移入毛坯范围内，或在“项目设置”中加大毛坯。"
     },
     "over-deep": "切削深度超出毛坯底面 {below}mm（进入垫板）— 首次出现在第 {line} 行{opPhrase}。若为牺牲板上的通切则无妨；否则请减小深度。",
+    "invalid-number": {
+      "other": "程序中有 {count} 行包含不是数字的值（首次：第 {line} 行的“{word}”）。机床会在该行停止，切削只完成一半。此设计中有设置不是数字：请检查刀路和刀具的数值。"
+    },
     "fast-plunge": {
       "other": "{count} 次下刀速度为 F{f} — 达到或超过切削进给速度（首次出现在第 {line} 行{opPhrase}）。以此速度直线下刀会加重刀尖负荷；请降低下刀速度或改用斜坡/螺旋式下刀。"
     },

@@ -2303,6 +2303,10 @@ export const es: TranslationDictionary = {
       "one": "{count} forma con coordenadas faltantes",
       "other": "{count} formas con coordenadas faltantes"
     },
+    "damagedNumbers": {
+      "one": "{count} ajuste de este archivo no era un número y se ha restablecido a su valor predeterminado: {list}. Revísalo antes de cortar.",
+      "other": "{count} ajustes de este archivo no eran números y se han restablecido a sus valores predeterminados: {list}. Revísalos antes de cortar."
+    },
     "unreadNaN": {
       "one": "{count} forma con geometría no numérica",
       "other": "{count} formas con geometría no numérica"
@@ -3328,6 +3332,10 @@ export const es: TranslationDictionary = {
       "other": "{count} movimientos se salen de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}{opPhrase}, X{x} Y{y}). Mueve la trayectoria dentro del material, o aumenta el material en Ajustes del proyecto."
     },
     "over-deep": "Los cortes profundizan {below}mm por debajo de la base del material (en el mártir) — primero en la línea {line}{opPhrase}. Adecuado para cortes pasantes en mesa de sacrificio; de lo contrario reduce la profundidad.",
+    "invalid-number": {
+      "one": "El programa tiene {count} línea con un valor que no es un número (primero: \"{word}\" en la línea {line}). La máquina se detiene en esa línea con el corte a medias. Un ajuste de este diseño no es un número: revisa los valores de las trayectorias y las herramientas.",
+      "other": "El programa tiene {count} líneas con un valor que no es un número (primero: \"{word}\" en la línea {line}). La máquina se detiene en esa línea con el corte a medias. Un ajuste de este diseño no es un número: revisa los valores de las trayectorias y las herramientas."
+    },
     "fast-plunge": {
       "one": "{count} penetración desciende a F{f} — igual o superior a la velocidad de avance de corte (primera en la línea {line}{opPhrase}). Penetrar en vertical a esta velocidad sobrecarga la herramienta; reduce el avance de penetración o usa rampa.",
       "other": "{count} penetraciones descienden a F{f} — igual o superior a la velocidad de avance de corte (primera en la línea {line}{opPhrase}). Penetrar en vertical a esta velocidad sobrecarga la herramienta; reduce el avance de penetración o usa rampa."

@@ -2445,8 +2445,44 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   return findings.filter((f): f is LintFinding => f !== null);
 }
 
+/**
+ * ERROR: a word in the program whose value is not a number — `ZNaN`, `FNaN`,
+ * `XInfinity`, `Sundefined`.
+ *
+ * Every other check reads numbers out of the program and so cannot see this:
+ * `parseFloat("NaN")` is just a NaN they skip. A damaged value in a file (a
+ * depth of `"abc"`, a lead-in written as `{}`) used to reach the program this
+ * way, and a controller stops on the first such line with the cut half done.
+ * Comments are left out: a `dia NaNmm` in a header comment is harmless, and
+ * the motion it describes is where the finding belongs.
+ */
+function checkInvalidNumbers(gcode: string): LintFinding | null {
+  const bad = /(?:^|[^A-Za-z])([A-Z])(-?NaN|-?Infinity|undefined|null)\b/;
+  let first: { line: number; word: string } | null = null;
+  let count = 0;
+  const lines = gcode.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const code = lines[i].replace(/\(.*?\)/g, "").replace(/;.*$/, "");
+    const m = bad.exec(code);
+    if (!m) continue;
+    count++;
+    first ??= { line: i + 1, word: m[1] + m[2] };
+  }
+  if (!first) return null;
+  return {
+    code: "invalid-number",
+    severity: "error",
+    message:
+      `The program has ${count} ${count === 1 ? "line" : "lines"} with a value that is not a number ` +
+      `(first: "${first.word}" on line ${first.line}). A machine stops at that line with the cut half done. ` +
+      "A setting in this design is not a number: check the toolpaths' and tools' values.",
+    params: { count, word: first.word, line: first.line },
+  };
+}
+
 export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
   const order: Record<LintSeverity, number> = { error: 0, warning: 1 };
+  const invalid = checkInvalidNumbers(gcode);
   // A tufting program is checked against the gun's own rules, never the mill's:
   // its Z is needle in/out, not a depth into stock.
   if (ctx.machineKind === "tufting") {
@@ -2456,10 +2492,11 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
         machine: ctx.tufting ?? sanitizeTuftMachine(undefined),
       }),
       ...lintDocument(ctx),
+      ...(invalid ? [invalid] : []),
     ].sort((a, b) => order[a.severity] - order[b.severity]);
   }
   const moves = parseMoves(gcode, ctx.zTop);
-  const findings: (LintFinding | null)[] = [];
+  const findings: (LintFinding | null)[] = [invalid];
 
   // XY bounds apply to every machine; the Z-based checks are milling-only (a
   // laser has no Z axis — no plunge, no depth, no through-cut).
