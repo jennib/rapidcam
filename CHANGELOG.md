@@ -11,6 +11,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Plugins: a list to browse, ZIP packages, and updates.**
+  - **Browse** in **Insert → Plugins…** lists plugins to install with one click, as **Official** and **Community**. It starts with two official ones: a **Cabinet door** with 35 mm hinge cups, pilot holes and its toolpaths, and the example flange. Each plugin on the list is pinned to one file by its SHA-256 hash, and the app refuses a download that doesn't match, so what was reviewed is what runs. To get a plugin listed, open a pull request; the guide says how.
+  - **ZIP packages.** **Install from file…** also takes a `.zip` holding `plugin.js` and an optional README, which the dialog shows under **Read me**.
+  - **Updates.** A plugin that names its GitHub `repository` is offered that repo's newer releases. A plugin on the list is offered the list's newer version instead. The app checks at most once a day and says when an update is waiting; **Check for updates** checks at once. Nothing is installed until you click **Update**, and an update goes through the same check as a new plugin. A file that isn't the plugin and version it was offered as is refused.
+  - The desktop app reads the list from rapidcam.app, so it doesn't wait for a new app release.
+
 ## [2.12.0] — 2026-12-18
 
 ### Added

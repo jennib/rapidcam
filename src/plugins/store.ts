@@ -15,6 +15,8 @@ export interface StoredPlugin {
   manifest: PluginManifest;
   source: string;
   installedAt: number;
+  /** The package's README, as plain text (src/plugins/package.ts). */
+  readme?: string;
 }
 
 export interface PluginStore {

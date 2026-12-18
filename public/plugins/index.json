@@ -1,0 +1,25 @@
+{
+  "about": "RapidCAM's plugin list, shown in Insert > Plugins > Browse. Each entry pins one file by URL, version and SHA-256; the app installs and updates a listed plugin only to that file. To add a plugin, open a pull request that adds an entry; see docs/plugins.md, 'Getting onto the plugin list'.",
+  "plugins": [
+    {
+      "id": "rapidcam.cabinet-door",
+      "name": "Cabinet door",
+      "author": "RapidCAM",
+      "description": "A door panel with rounded corners, 35 mm hinge cups and pilot holes, and its toolpaths.",
+      "tier": "official",
+      "version": "1.0.0",
+      "url": "/plugins/cabinet-door.js",
+      "sha256": "1c7daf5e060dd97082a7f6021aa5d252a0928f5ed8f51569d8156bf94e4d7ce8"
+    },
+    {
+      "id": "example.flange",
+      "name": "Example flange",
+      "author": "RapidCAM",
+      "description": "A round plate with a centre bore and a ring of bolt holes: the worked example in the plugin guide.",
+      "tier": "official",
+      "version": "1.0.0",
+      "url": "/plugins/example-flange.js",
+      "sha256": "e6551075b6a4c1cb6d0cba5a4731444dba005af59f6f8bc395c597a03b362fa2"
+    }
+  ]
+}

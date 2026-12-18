@@ -11,9 +11,11 @@
  * plugin's generators in the Insert menu. A plugin's worker starts the first
  * time one of its generators is used.
  *
- * Plugins come from files the user picks, and from nowhere else — never from a
- * `.rcam` file, a share link or rcamhub. A design that used a plugin keeps all
- * its geometry where the plugin is missing (see generators `findGenerator`).
+ * Plugins come from a file the user picks, the curated list, or a newer release
+ * of a plugin already installed (src/plugins/updates.ts) — each only on the
+ * user's click — and from nowhere else: never from a `.rcam` file, a share link
+ * or rcamhub. A design that used a plugin keeps all its geometry where the
+ * plugin is missing (see generators `findGenerator`).
  */
 
 import { registerPluginGenerator, unregisterPluginGenerator } from "../generators/index";
@@ -123,10 +125,24 @@ export class PluginManager {
     }
   }
 
-  /** Check and install `source`, replacing an installed plugin with the same id. */
-  async install(source: string): Promise<PluginManifest> {
+  /**
+   * Check and install `source`, replacing an installed plugin with the same id.
+   * `expect` refuses a file that is not the plugin it was fetched as: an update
+   * or a listed plugin must carry the id and version it was offered under.
+   */
+  async install(
+    source: string,
+    extras: { readme?: string; expect?: { id: string; version: string } } = {},
+  ): Promise<PluginManifest> {
     const manifest = await this.inspect(source);
+    const want = extras.expect;
+    if (want && (manifest.id !== want.id || manifest.version !== want.version)) {
+      throw new PluginInstallError(
+        `the file is ${manifest.id} ${manifest.version}, not ${want.id} ${want.version} as offered`,
+      );
+    }
     const record: StoredPlugin = { manifest, source, installedAt: Date.now() };
+    if (extras.readme) record.readme = extras.readme;
     const prev = this.installed.get(manifest.id);
     if (prev) record.installedAt = prev.installedAt;
     await this.store.put(record);

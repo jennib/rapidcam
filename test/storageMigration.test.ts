@@ -95,6 +95,9 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // The tufting gun's settings (core/prefs.ts getTuftMachine). New with the
   // tufting machine type; nothing stored them before.
   "machineTufting",
+  // Plugin update check (plugins/updates.ts): last check + what it found. New
+  // with plugin updates; nothing checked plugins before it.
+  "pluginUpdateCheck",
 ]);
 
 describe("the migration table covers the registry", () => {
