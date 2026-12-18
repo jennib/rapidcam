@@ -7,11 +7,12 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { decodeShareUrl } from "../cli/decode";
 import { buildOpenUrl, MAX_OPEN_URL, writeRedirectPage } from "../cli/open";
 import { parseRcam } from "../src/io/fileio";
-import { decodeDesign, shareUrlForFile } from "../src/io/shareLink";
+import { decodeDesign, MAX_SHARED_DESIGN_BYTES, shareUrlForFile } from "../src/io/shareLink";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const exampleText = readFileSync(join(here, "..", "examples", "bolt-circle.rcam"), "utf8");
@@ -77,3 +78,19 @@ describe("decodeShareUrl (the reverse direction)", () => {
     );
   });
 });
+
+// gzip packs repetitive data about 1000:1, so a link of a few kB can unpack to
+// gigabytes and take the tab down. The cap is checked against what actually
+// unpacks, as it streams.
+it("a share link that unpacks past the cap is refused, not opened", async () => {
+  const bomb = gzipSync(Buffer.alloc(MAX_SHARED_DESIGN_BYTES + 1_000_000, 0x20));
+  expect(bomb.length).toBeLessThan(200_000);
+  const payload = `g${bomb.toString("base64url")}`;
+  await expect(decodeDesign(payload)).rejects.toThrow(/unpacks to more than a design can be/);
+});
+
+it("the cap does not touch a real design", async () => {
+  const url = await shareUrlForFile(parseRcam(exampleText), "https://rcamhub.com/");
+  await expect(decodeDesign(url.split("#d=")[1], 1_000_000)).resolves.toBeTruthy();
+});
+
