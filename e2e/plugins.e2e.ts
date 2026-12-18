@@ -265,3 +265,158 @@ test("a part whose plugin was removed keeps its shapes and says which plugin it 
   await expect(page.locator(".props-feature-missing")).toContainText("example.flange");
   await expect(page.locator(".props-feature-missing")).toContainText("not installed");
 });
+
+// ── A second plugin, written from the guide alone ────────────────────────────
+
+const DOOR = readFileSync("e2e/fixtures/cabinet-door-plugin.js", "utf8");
+
+/** A field's row in the open part dialog, by the start of its label ("Width (mm)"). */
+const fieldRow = (page: Page, label: RegExp) =>
+  page.locator(".tp-dialog .tp-field", { has: page.locator("label", { hasText: label }) });
+
+/** Every page error, the sandboxed plugin frame's included. */
+function pageErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  return errors;
+}
+
+const partState = (page: Page) =>
+  page.evaluate(() => {
+    const doc = (window as any).__app.doc;
+    const ents = doc.entities.filter((e: any) => e.id !== "__origin__");
+    const layerName = (id: string) => doc.layers.find((l: any) => l.id === id)?.name;
+    const box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    for (const e of ents) {
+      const b = e.bounds();
+      box.minX = Math.min(box.minX, b.min.x);
+      box.minY = Math.min(box.minY, b.min.y);
+      box.maxX = Math.max(box.maxX, b.max.x);
+      box.maxY = Math.max(box.maxY, b.max.y);
+    }
+    return {
+      params: doc.features.map((f: any) => ({ ...f.params })),
+      ids: ents.map((e: any) => e.id).sort(),
+      layers: [...new Set(ents.map((e: any) => layerName(e.layerId)))].sort(),
+      fixtureLayers: doc.layers.filter((l: any) => l.fixture).map((l: any) => l.name),
+      heights: [...new Set(ents.map((e: any) => e.fixtureHeight))],
+      variables: doc.variables.map((v: any) => v.name),
+      ops: doc.operations.map((o: any) => ({
+        name: o.name as string,
+        targets: [...o.entityIds].sort() as string[],
+      })) as { name: string; targets: string[] }[],
+      box,
+    };
+  });
+
+test("a plugin's drop-downs, notes, layer, variable and keys work through an edit", async ({
+  page,
+}) => {
+  const errors = pageErrors(page);
+  await newProject(page);
+  await installFile(page, "cabinet-door-plugin.js", DOOR);
+
+  await page.getByRole("button", { name: "Insert" }).click();
+  await expect(
+    page.locator(".fmenu-item", { hasText: /^Clamp keep-outs on the blank…/ }),
+  ).toBeVisible();
+  await page.locator(".fmenu-item", { hasText: /^Cabinet door with hinge cups…/ }).click();
+
+  const hinges = fieldRow(page, /^Hinges$/).locator("select");
+  await expect(hinges.locator("option")).toHaveText(["2 hinges", "3 hinges", "4 hinges"]);
+  await fieldRow(page, /^Width \(/)
+    .locator("input")
+    .fill("300");
+  await fieldRow(page, /^Height \(/)
+    .locator("input")
+    .fill("360");
+  await fieldRow(page, /^First hinge from end \(/)
+    .locator("input")
+    .fill("60");
+  await hinges.selectOption({ label: "3 hinges" });
+  // The plugin reads the blank (10 mm thick by default) and says so.
+  await expect(page.locator(".tp-dialog")).toContainText(
+    "Hinge cups are 12.5 mm deep: the blank is only 10.00 mm thick",
+  );
+  await page.locator(".tp-dialog .tp-apply-btn").click();
+  await expect(page.locator(".tp-dialog")).toHaveCount(0);
+
+  const before = await partState(page);
+  expect(before.params).toEqual([
+    { width: 300, height: 360, corner: 6, hinges: 3, side: 0, inset: 60 },
+  ]);
+  expect(before.layers).toEqual(["Default", "Hinges"]);
+  expect(before.variables).toContain("doorWidth");
+  expect(before.ops.map((o) => [o.name, o.targets.length])).toEqual([
+    ["Hinge cups", 3],
+    ["Hinge pilots", 6],
+    ["Door outline", 8], // 4 lines + 4 corner arcs, one profile
+  ]);
+
+  // 3 → 2 hinges: the two cups that stay keep their ids (s.key), so the toolpath
+  // still holds them; the third drops out with its pilots.
+  await page.evaluate(() => {
+    const app = (window as any).__app;
+    for (const e of app.doc.entities) e.selected = e.id !== "__origin__";
+    app.doc.emitChange();
+  });
+  await page.getByRole("button", { name: "Edit…" }).first().click();
+  await expect(fieldRow(page, /^Hinges$/).locator("select")).toHaveValue("3");
+  await fieldRow(page, /^Hinges$/)
+    .locator("select")
+    .selectOption({ label: "2 hinges" });
+  await page.locator(".tp-dialog .tp-apply-btn").click();
+  await expect(page.locator(".tp-dialog")).toHaveCount(0);
+
+  const after = await partState(page);
+  expect(after.params[0].hinges).toBe(2);
+  const [cupsBefore, cupsAfter] = [before.ops[0].targets, after.ops[0].targets];
+  expect(cupsAfter).toHaveLength(2);
+  expect(cupsAfter.every((id) => cupsBefore.includes(id))).toBe(true);
+  expect(after.ops[1].targets).toHaveLength(4);
+  expect(after.ops[2].targets).toEqual(before.ops[2].targets);
+  expect(errors).toEqual([]);
+});
+
+test('a placement: "stock" plugin part sits on the blank and follows a resize', async ({
+  page,
+}) => {
+  const errors = pageErrors(page);
+  await newProject(page);
+  await installFile(page, "cabinet-door-plugin.js", DOOR);
+  await page.getByRole("button", { name: "Insert" }).click();
+  await page.locator(".fmenu-item", { hasText: /^Clamp keep-outs on the blank…/ }).click();
+  await page.locator(".tp-dialog .tp-apply-btn").click();
+  await expect(page.locator(".tp-dialog")).toHaveCount(0);
+
+  const blank = await page.evaluate(() => {
+    const d = (window as any).__app.doc;
+    return d.stockRect ?? { x: 0, y: 0, width: d.canvas.width, height: d.canvas.height };
+  });
+  const before = await partState(page);
+  expect(before.fixtureLayers).toEqual(["Clamps"]);
+  expect(before.heights).toEqual([20]);
+  expect(before.box).toEqual({
+    minX: blank.x,
+    minY: blank.y,
+    maxX: blank.x + blank.width,
+    maxY: blank.y + blank.height,
+  });
+
+  // Shrink the blank as the Settings bar does. A new blank is a new run for the
+  // sandbox, so this is the asynchronous path: prepare, then rebuild when ready.
+  await page.evaluate(() => {
+    const app = (window as any).__app;
+    const d = app.doc;
+    const r = d.stockRect ?? { x: 0, y: 0, width: d.canvas.width, height: d.canvas.height };
+    d.stockRect = { ...r, width: r.width - 100, height: r.height - 100 };
+    app.solver.onStockChanged();
+  });
+  await expect
+    .poll(async () => (await partState(page)).box.maxX)
+    .toBeCloseTo(blank.x + blank.width - 100, 6);
+  const after = await partState(page);
+  expect(after.box.maxY).toBeCloseTo(blank.y + blank.height - 100, 6);
+  expect(after.ids).toEqual(before.ids);
+  expect(errors).toEqual([]);
+});
