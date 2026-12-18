@@ -104,6 +104,34 @@ export function subtractPolygons(subject: Vec2[], clips: Vec2[][]): Vec2[][] {
  * morphology — miter closing wrongly seals corner-open steps a real cutter
  * can reach into (verified on the box generator's rim-corner notches).
  */
+/**
+ * Is an inward offset by `inset` certain to leave nothing? Every point that
+ * survives one lies at least `inset` from the outline, so a disc of that radius
+ * fits around it, and the disc has to fit inside the shapes' bounding box. A box
+ * narrower than twice the inset holds no such disc.
+ *
+ * Asked first because clipper takes its slowest path to reach the empty answer:
+ * a 4 mm-radius hole profiled with a 1/4" cutter was ten times the cost of an
+ * offset that kept something, once per hole per check, and pre-flight on a
+ * nest is hundreds of them. The margin keeps clear of the cases where clipper's
+ * arc approximation might still leave a sliver: those are left to clipper.
+ */
+export function collapsesInward(paths: Vec2[][], inset: number): boolean {
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const path of paths)
+    for (const p of path) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+  const narrow = Math.min(maxX - minX, maxY - minY);
+  return 2 * inset > narrow + 0.05 * inset + 0.05;
+}
+
 export function offsetPolygons(
   paths: Vec2[][],
   d: number,
@@ -111,6 +139,7 @@ export function offsetPolygons(
 ): Vec2[][] {
   const closed = paths.filter((p) => p.length >= 3);
   if (closed.length === 0) return [];
+  if (d < 0 && collapsesInward(closed, -d)) return [];
   const join = opts.join === "round" ? JoinType.Round : JoinType.Miter;
   // Round joins NEED an explicit arc tolerance — the library default generates
   // pathologically fine arcs (seconds per offset on a gear outline).
