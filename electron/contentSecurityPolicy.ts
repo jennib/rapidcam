@@ -13,12 +13,13 @@
  * name any host, which `connect-src` cannot list. Promote to the enforcing header
  * only after those are closed and a run shows no violations.
  *
- * And not on public/plugin-sandbox.html. That page carries its own, stricter,
- * enforced policy in a meta tag, and needs what this one refuses: its inline
- * script (allowed there by hash) and blob: workers. Both places send this header
- * to every path, the sandbox page included, so enforcing it as written would stop
- * every plugin, and nothing would catch it: the e2e suite runs on the Vite dev
- * server, which sends neither header. Exclude that path first.
+ * And NOT on public/plugin-sandbox.html ({@link sendsAppPolicy}). That page carries
+ * its own, stricter, enforced policy in a meta tag, and needs what this one refuses:
+ * its inline script (allowed there by hash) and blob: workers. Sent there, this
+ * policy enforced would stop every plugin, and no e2e test would see it: the suite
+ * runs on the Vite dev server, which sends neither header. So vercel.json and
+ * main.ts both leave that path out, and test/contentSecurityPolicy.test.ts and
+ * test/desktopMainHandlers.test.ts hold them to it.
  *
  * Every origin below is one the app really talks to. Where it comes from:
  *   - Supabase: hub sign-in and tokens (src/io/hubAuth.ts)
@@ -65,6 +66,17 @@ const DIRECTIVES: readonly (readonly [string, readonly string[]])[] = [
   // Mirrors the X-Frame-Options: SAMEORIGIN the site already sends.
   ["frame-ancestors", ["'self'"]],
 ];
+
+/**
+ * The plugin sandbox page, at both of its paths: the website's `cleanUrls` redirects
+ * `/plugin-sandbox.html` (what src/plugins/sandboxHost.ts loads) to `/plugin-sandbox`.
+ */
+export const PLUGIN_SANDBOX_PATHS: readonly string[] = ["/plugin-sandbox.html", "/plugin-sandbox"];
+
+/** Whether a page at `pathname` gets {@link CONTENT_SECURITY_POLICY}: every page but the plugin sandbox. */
+export function sendsAppPolicy(pathname: string): boolean {
+  return !PLUGIN_SANDBOX_PATHS.includes(pathname);
+}
 
 export const CONTENT_SECURITY_POLICY: string = DIRECTIVES.map(
   ([name, sources]) => `${name} ${sources.join(" ")}`,

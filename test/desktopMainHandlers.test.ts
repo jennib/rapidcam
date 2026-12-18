@@ -27,7 +27,7 @@ const seen = vi.hoisted(() => ({
   headerHandler: undefined as
     | undefined
     | ((
-        details: { responseHeaders?: Record<string, string[]> },
+        details: { url: string; responseHeaders?: Record<string, string[]> },
         callback: (response: { responseHeaders?: Record<string, string[]> }) => void,
       ) => void),
 }));
@@ -179,14 +179,28 @@ describe("electron/main.ts: Content-Security-Policy", () => {
     expect(seen.headerFilter?.urls).toEqual(["app://rapidcam/*"]);
   });
 
-  it("adds the policy and keeps the headers a page already has", async () => {
+  /** What the handler answers for a page at `url`. */
+  const answerFor = (url: string) => {
     if (!seen.headerHandler) throw new Error("main.ts installed no headers handler");
-    const response = await new Promise<{ responseHeaders?: Record<string, string[]> }>((resolve) => {
-      seen.headerHandler?.({ responseHeaders: { "content-type": ["text/html"] } }, resolve);
+    return new Promise<{ responseHeaders?: Record<string, string[]> }>((resolve) => {
+      seen.headerHandler?.({ url, responseHeaders: { "content-type": ["text/html"] } }, resolve);
     });
-    expect(response.responseHeaders).toEqual({
+  };
+
+  it("adds the policy and keeps the headers a page already has", async () => {
+    expect((await answerFor("app://rapidcam/index.html")).responseHeaders).toEqual({
       "content-type": ["text/html"],
       "Content-Security-Policy-Report-Only": [CONTENT_SECURITY_POLICY],
     });
+  });
+
+  // The sandbox page enforces its own policy (inline script by hash, blob: workers);
+  // this one there, once enforced, would stop every plugin.
+  it("leaves the plugin sandbox page as it is", async () => {
+    expect(await answerFor("app://rapidcam/plugin-sandbox.html")).toEqual({});
+    // A page whose name only starts the same way is still the app's.
+    expect((await answerFor("app://rapidcam/plugin-sandbox-notes.html")).responseHeaders).toHaveProperty(
+      "Content-Security-Policy-Report-Only",
+    );
   });
 });
