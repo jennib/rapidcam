@@ -11,8 +11,17 @@ import { placeUnder } from "./overlayPlacement";
 export interface InsertMenuCallbacks {
   /** Available parametric generators, listed in the menu. */
   generators: { id: string; name: string; description: string }[];
+  /**
+   * Generators from installed plugins, read each time the menu opens (a plugin
+   * can be installed or removed while the app runs). Listed after the built-ins,
+   * under their own separator, so a plugin's part is never mistaken for one of
+   * ours.
+   */
+  pluginGenerators?: () => { id: string; name: string; description: string }[];
   /** Insert a new feature from the generator with this id. */
   onInsertGenerator: (id: string) => void;
+  /** Open the Plugins dialog. Absent: the menu has no Plugins item. */
+  onManagePlugins?: () => void;
 }
 
 export class InsertMenu {
@@ -79,6 +88,34 @@ export class InsertMenu {
         generatorDescription(g),
       );
     }
+    const plugins = this.cb.pluginGenerators?.() ?? [];
+    if (plugins.length) this.separator();
+    for (const g of plugins) {
+      // A plugin's own words: not looked up in our dictionaries.
+      this.item(
+        `${g.name}…`,
+        "",
+        () => {
+          this.close();
+          this.cb.onInsertGenerator(g.id);
+        },
+        g.description,
+      );
+    }
+    if (this.cb.onManagePlugins) {
+      this.separator();
+      const open = this.cb.onManagePlugins;
+      this.item(t("plugins.menuItem"), "", () => {
+        this.close();
+        open();
+      });
+    }
+  }
+
+  private separator(): void {
+    const div = document.createElement("div");
+    div.className = "fmenu-sep";
+    this.dropdown.appendChild(div);
   }
 
   /**

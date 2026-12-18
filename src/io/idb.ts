@@ -27,11 +27,14 @@ const LEGACY_DB_NAME = "rapidcam";
  *      localStorage copy has to strip them to fit the ~5 MB origin quota, which
  *      is what made an image-bearing design come back from Recents with its
  *      picture gone.
+ * v3 — `plugins`, the installed plugins (src/plugins/store.ts). Unlike the other
+ *      two this is not a cache: it is the only copy of what the user installed.
  */
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 export const STORE_DRAFTS = "drafts";
 export const STORE_RECENTS = "recents";
+export const STORE_PLUGINS = "plugins";
 
 /** Resolves to the open DB, or null when IndexedDB is unavailable/blocked. */
 export function openDb(): Promise<IDBDatabase | null> {
@@ -56,10 +59,11 @@ export function openDb(): Promise<IDBDatabase | null> {
     req.onupgradeneeded = (e) => {
       created = e.oldVersion === 0;
       const db = req.result;
-      // Guarded individually so this handles both a fresh install (creates both)
-      // and a v1 → v2 upgrade (creates only `recents`).
+      // Guarded individually so this handles a fresh install (creates all) and
+      // each upgrade (creates only what that version added).
       if (!db.objectStoreNames.contains(STORE_DRAFTS)) db.createObjectStore(STORE_DRAFTS);
       if (!db.objectStoreNames.contains(STORE_RECENTS)) db.createObjectStore(STORE_RECENTS);
+      if (!db.objectStoreNames.contains(STORE_PLUGINS)) db.createObjectStore(STORE_PLUGINS);
     };
     req.onsuccess = () => {
       const db = req.result;

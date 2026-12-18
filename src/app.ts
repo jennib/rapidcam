@@ -38,7 +38,15 @@ import { measure } from "./core/longTasks";
 import { getPostFor } from "./core/prefs";
 import { singleBlockOf, translateBlock, zoomToSelectionBounds } from "./core/transform";
 import { dist, type Vec2 } from "./core/vec2";
-import { findFeatureForEntities, GENERATORS, noteFeatureTranslation } from "./generators/index";
+import {
+  findFeatureForEntities,
+  findGenerator,
+  GENERATORS,
+  noteFeatureTranslation,
+  onGeneratorReady,
+  pluginGenerators,
+} from "./generators/index";
+import { pluginManager } from "./plugins/index";
 import { onLocaleChange, t, tPlural } from "./i18n";
 import { SnapEngine, type SnapResult } from "./input/snapping";
 import { openFile } from "./io/fileio";
@@ -124,6 +132,7 @@ import { showShortcutOverlay } from "./ui/shortcutOverlay";
 import { StartHint } from "./ui/startHint";
 import { StatusBar, solveStatusLabel } from "./ui/statusBar";
 import { openStlExportDialog } from "./ui/stlExportDialog";
+import { featureGeneratorName } from "./ui/generatorLabels";
 import { toast } from "./ui/toast";
 import { ToolPalette } from "./ui/toolPalette";
 import { TopBar } from "./ui/topBar";
@@ -500,15 +509,26 @@ export class App {
           name: g.name,
           description: g.description,
         })),
-        onInsertGenerator: (id) =>
+        pluginGenerators: () =>
+          pluginGenerators().map((g) => ({ id: g.id, name: g.name, description: g.description })),
+        onInsertGenerator: (id) => {
+          // A plugin can be removed while its menu item is on screen.
+          const gen = findGenerator(id);
+          if (!gen) return;
           openGeneratorDialog({
             solve: () => this.runSolve(),
             doc: this.doc,
             pushHistory: this.project.pushHistory,
-            gen: GENERATORS[id],
+            gen,
             onInserted: () => this.fitView(),
             onPreview: this.generatorPreviewSink,
-          }),
+          });
+        },
+        onManagePlugins: () => {
+          void import("./ui/pluginsDialog").then(({ openPluginsDialog }) =>
+            openPluginsDialog(pluginManager),
+          );
+        },
       },
       view: {
         onFit: () => this.fitView(),
@@ -571,6 +591,14 @@ export class App {
     // through `this`, and nothing above solves synchronously — every runSolve()
     // reference passed to a bar or dialog above is a closure invoked later.
     this.solver = new SolveCoordinator(this.doc, this.buildSolveSinks());
+    // A plugin generator's run lands after the synchronous pass that needed it
+    // (a stale check after a variable edit, a stock-placed rebuild) has moved
+    // on without it. Repeat that pass now. It is idempotent, and like the pass
+    // it stands in for, it takes no undo step of its own.
+    onGeneratorReady(() => this.solver.onStockChanged());
+    // Installed plugins' generators join the Insert menu. The sandbox itself
+    // starts only when one of them is first used.
+    void pluginManager.start();
     new ConstraintBar(
       dom.constraintbar,
       this.doc,
@@ -1854,7 +1882,7 @@ export class App {
     if (this.tools.active.id === "select") {
       const hitId = this.pickEntityAt(world);
       const feat = hitId ? findFeatureForEntities(this.doc, [hitId]) : null;
-      const gen = feat ? GENERATORS[feat.generatorId] : undefined;
+      const gen = feat ? findGenerator(feat.generatorId) : undefined;
       if (feat && gen) {
         openGeneratorDialog({
           solve: () => this.runSolve(),
@@ -1864,6 +1892,11 @@ export class App {
           editFeatureId: feat.id,
           onPreview: this.generatorPreviewSink,
         });
+        return;
+      }
+      if (feat) {
+        // A part from a plugin that isn't installed here: nothing can re-run it.
+        toast(t("plugins.notInstalled", { name: featureGeneratorName(feat.generatorId) }));
         return;
       }
     }

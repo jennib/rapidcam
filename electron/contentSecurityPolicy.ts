@@ -13,6 +13,13 @@
  * name any host, which `connect-src` cannot list. Promote to the enforcing header
  * only after those are closed and a run shows no violations.
  *
+ * And not on public/plugin-sandbox.html. That page carries its own, stricter,
+ * enforced policy in a meta tag, and needs what this one refuses: its inline
+ * script (allowed there by hash) and blob: workers. Both places send this header
+ * to every path, the sandbox page included, so enforcing it as written would stop
+ * every plugin, and nothing would catch it: the e2e suite runs on the Vite dev
+ * server, which sends neither header. Exclude that path first.
+ *
  * Every origin below is one the app really talks to. Where it comes from:
  *   - Supabase: hub sign-in and tokens (src/io/hubAuth.ts)
  *   - rcamhub.com: opening and saving designs, the update check (src/io/rcamhub.ts)

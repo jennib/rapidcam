@@ -6,7 +6,8 @@
  * generator definitions.
  */
 
-import type { Generator } from "../generators/index";
+import { findGenerator, type Generator } from "../generators/index";
+import { pluginIdOf } from "../plugins/definition";
 import type { NoteMessage, ParamSpec } from "../generators/sketch";
 import { t, tPlural } from "../i18n";
 
@@ -17,6 +18,17 @@ function tOr(key: string, fallback: string): string {
 
 export function generatorName(g: Pick<Generator, "id" | "name">): string {
   return tOr(`generators.${g.id}.name`, g.name);
+}
+
+/**
+ * What to call the generator a feature was made with, in the properties panel
+ * and in messages. A plugin generator that is not installed here is named by
+ * its plugin's id — the only name the file carries.
+ */
+export function featureGeneratorName(generatorId: string): string {
+  const gen = findGenerator(generatorId);
+  if (gen) return generatorName(gen);
+  return pluginIdOf(generatorId) ?? generatorId;
 }
 
 export function generatorDescription(g: Pick<Generator, "id" | "description">): string {
