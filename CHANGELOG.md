@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.14.0] — 2026-12-19
+
 ### Added
 
 - **A Plugins menu.** Plugins now have their own menu in the top bar, next to Insert. It lists every installed plugin with what it adds: its parts, which open as from the Insert menu, and its controllers, which open **Machine Settings**. At the foot are **Manage plugins…** (update or remove), **Browse plugins…** (the plugin list) and **Install from file…**, which goes straight to the file picker. **Insert → Plugins…** still works. On windows narrower than about 1320 px the top bar's spacing tightens, so its labels stay on one line down to about 1140 px wide, narrower than before.
