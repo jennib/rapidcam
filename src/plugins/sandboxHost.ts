@@ -18,10 +18,19 @@
 
 import type { SketchInputs } from "../generators/sketch";
 import type { RunResult } from "./calls";
-import type { HostToPage, PageToHost, WorkerReply } from "./protocol";
+import type { PostEvent } from "../cam/postprocessors/dialect";
+import type { HostToPage, PageToHost, PostRunResult, WorkerReply, WorkerRequest } from "./protocol";
 
 /** How long one generator run may take before the plugin is stopped. */
 export const RUN_TIMEOUT_MS = 4000;
+/**
+ * How long one post run may take: the generator's limit, plus a second for every
+ * 20,000 events (a relief program is hundreds of thousands), at most a minute.
+ */
+export function postTimeoutMs(events: number): number {
+  return Math.min(60_000, RUN_TIMEOUT_MS + Math.ceil(events / 20_000) * 1000);
+}
+
 /** How long a plugin's file may take to load and define itself. */
 export const LOAD_TIMEOUT_MS = 8000;
 
@@ -55,7 +64,7 @@ export function workerSource(pluginSource: string, runtime: string): string {
 interface Slot {
   /** Resolves with the plugin's manifest (unchecked) once its file has run. */
   loaded: Promise<unknown>;
-  runs: Map<number, { resolve: (r: RunResult) => void; timer: ReturnType<typeof setTimeout> }>;
+  runs: Map<number, { resolve: (r: RunResult | PostRunResult) => void; timer: ReturnType<typeof setTimeout> }>;
   onDefine?: { resolve: (m: unknown) => void; reject: (e: Error) => void };
 }
 
@@ -204,12 +213,27 @@ export class SandboxHost {
    * come back as `{ ok: false, message }`. A timeout stops the plugin's worker;
    * the next run in that slot needs a fresh {@link load}.
    */
-  async run(
+  run(name: string, generatorId: string, input: SketchInputs, timeoutMs = RUN_TIMEOUT_MS): Promise<RunResult> {
+    return this.request(name, (id) => ({ type: "run", id, generatorId, input }), timeoutMs) as Promise<RunResult>;
+  }
+
+  /**
+   * Print a program's events with one of the plugin's posts. Never rejects, and
+   * stops the plugin on a timeout, exactly like {@link run}.
+   */
+  post(name: string, postId: string, events: PostEvent[], postLabel: string): Promise<PostRunResult> {
+    return this.request(
+      name,
+      (id) => ({ type: "post", id, postId, events, postLabel }),
+      postTimeoutMs(events.length),
+    ) as Promise<PostRunResult>;
+  }
+
+  private async request(
     name: string,
-    generatorId: string,
-    input: SketchInputs,
-    timeoutMs = RUN_TIMEOUT_MS,
-  ): Promise<RunResult> {
+    make: (id: number) => WorkerRequest,
+    timeoutMs: number,
+  ): Promise<RunResult | PostRunResult> {
     const slot = this.slots.get(name);
     if (!slot) return { ok: false, message: "the plugin is not loaded" };
     try {
@@ -218,7 +242,7 @@ export class SandboxHost {
       return { ok: false, message: (e as Error).message };
     }
     const id = this.nextRun++;
-    return new Promise<RunResult>((resolve) => {
+    return new Promise<RunResult | PostRunResult>((resolve) => {
       const timer = setTimeout(() => {
         this.fail(
           name,
@@ -229,7 +253,7 @@ export class SandboxHost {
         );
       }, timeoutMs);
       slot.runs.set(id, { resolve, timer });
-      this.send({ rcam: "post", slot: name, data: { type: "run", id, generatorId, input } });
+      this.send({ rcam: "post", slot: name, data: make(id) });
     });
   }
 

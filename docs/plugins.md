@@ -5,14 +5,18 @@ numbers, like the built-in Finger-Joint Box and Spur Gear. It places them in the
 design, can suggest toolpaths for them, and stays editable: select the part,
 click **Edit…**, change a number and it is rebuilt where it sits.
 
-That is all plugin API 1 does. A plugin cannot add commands, change existing
-geometry, write G-code or change the app.
+Plugin API 2 adds a second kind: a **post-processor**, which adds a machine
+controller to **Machine Settings** next to GRBL, LinuxCNC and Smoothieware
+([see below](#post-processors)). A plugin may add parts, posts, or both. It
+cannot add commands, change existing geometry or change the app.
 
 - Install: **Insert → Plugins… → Install from file…**, then pick the `.js` file
   or a `.zip` package ([see below](#sharing-a-plugin)). Plugins on RapidCAM's
   list install from the dialog's **Browse** tab.
-- Worked example: [`example-flange.js`](https://rapidcam.app/plugins/example-flange.js),
-  a round flange with a ring of bolt holes. Read it next to this guide.
+- Worked examples: [`example-flange.js`](https://rapidcam.app/plugins/example-flange.js),
+  a round flange with a ring of bolt holes, and
+  [`mach3-post.js`](https://rapidcam.app/plugins/mach3-post.js), a post for
+  Mach3 and UCCNC. Read them next to this guide.
 - Check one without the app: `npm run cli -- plugin-check my-plugin.js` in a
   checkout of RapidCAM, or the `check_plugin` tool of its MCP server
   ([see below](#checking-a-plugin-without-the-app)).
@@ -169,6 +173,149 @@ ticked. `targets` are handles this run drew.
 - `s.stock`: the blank, in mm: `{ x, y, width, height, thickness }`.
 - `s.displayUnit`: `"mm"` or `"in"`, the unit the user works in.
 
+## Post-processors
+
+A post (plugin API 2) adds a controller to **Machine Settings** and the
+first-export question, listed after the built-in ones as "*name* (plugin)".
+Pick it, and every mill program is written for it.
+
+A post **does not write the program**. RapidCAM writes its GRBL program as
+always (the preview, the backplot and the pre-flight read that one), then reads
+it back and prints it again in your dialect: your number format, comment style
+and line numbers, and your own lines for the setup, tool change, spindle,
+coolant, pause and program end. Then it **checks the result against the GRBL
+program, move by move**, before the file can be saved or sent
+([see below](#the-post-check)).
+
+```js
+definePlugin({
+  id: "yourname.mach3",
+  name: "Mach3 post",
+  version: "1.0.0",
+  api: 2,                            // required for posts
+  posts: [{
+    id: "mach3",                     // unique within this plugin; never change it
+    name: "Mach3 / UCCNC",           // the controller, as Machine Settings lists it
+    description: "Parenthesis comments, T M6 tool changes, .tap files",
+    extension: "tap",                // nc (default), tap, ngc, cnc, gcode or txt
+    decimals: 4,                     // 3 (default) to 5
+    trailingZeros: false,            // X1.5000 rather than X1.5
+    leadingZero: true,               // X0.5 rather than X.5
+    wordSpacing: true,               // G1 X1 rather than G1X1
+    comments: "parentheses",         // "semicolon" (default), "parentheses" or "none"
+    lineNumbers: { start: 10, step: 10 },  // or leave out for none
+    modalMotion: false,              // true leaves out a G0/G1 that repeats the last one
+    toolChanger: true,               // false: the controller ignores M6, so every change is manual
+    blocks: {
+      programStart: ["G90 G94 G91.1 G40 G49 G17", "G21"],
+      toolChange: ["T[T] M6"],
+      spindleOn: ["M3 S[S]"],
+      programEnd: ["M30"],
+    },
+  }],
+});
+```
+
+Machine Settings stores the choice as `plugin:<plugin id>/<post id>`, here
+`plugin:yourname.mach3/mach3`. It is machine configuration: a design never
+carries it, so sharing a design never shares your controller.
+
+### Blocks
+
+Each block is a list of lines that replaces GRBL's line for that event. A block
+you leave out keeps GRBL's.
+
+| Block | Replaces | Placeholders |
+|---|---|---|
+| `prologue` | nothing: lines before the program, like `%` | |
+| `programStart` | `G21` `G90` `G17` | |
+| `toolChange` | `T2 M6` (only when Machine Settings has a tool changer) | `[T]` |
+| `pause` | the `M0` at a manual tool change | `[T]` |
+| `spindleOn` | `M3 S18000` | `[S]` |
+| `spindleSpeed` | `S12000`, a speed change while it runs | `[S]` |
+| `spindleStop` | `M5`; must still contain `M5` | |
+| `coolantMist`, `coolantFlood`, `coolantOff` | `M7`, `M8`, `M9` | |
+| `programEnd` | `M30`; must contain `M30` or `M2` | |
+| `epilogue` | nothing: lines after the program, like `%` | |
+
+A block's lines may only use these words: `G4 P` (a dwell), `G17 G21 G40 G49
+G54 G80 G90 G91.1 G94`, `M0 M1 M2 M3 M5 M6 M7 M8 M9 M30`, `T`, `S` and
+comments. **Nothing that moves the machine** (G0–G3, G28, G30, G53, an axis
+word), **shifts where it thinks it is** (G43, G92, a work offset other than G54)
+or **changes what the numbers mean** (G20, G91, G90.1, G93). `G91.1` is allowed
+because it sets what RapidCAM's arcs already mean: I and J measured from the
+arc's start. A file that breaks this is refused at install, naming the block and
+the word. Your custom start and end lines in Machine Settings are yours, and
+pass through as you wrote them.
+
+### Hooks
+
+When a block is not enough, a post may bring functions. Each is handed one
+event and prints it:
+
+```js
+hooks: {
+  rapid(e, out) { return `G0 X${out.num(e.x ?? 0)} Y${out.num(e.y ?? 0)}`; },
+  toolChange(e, out) { return [`T${e.t} M6`, out.comment(`tool ${e.t}`)]; },
+  comment(e, out) { return out.comment(e.text.toUpperCase()); },
+},
+```
+
+| Hook | Event |
+|---|---|
+| `rapid`, `feed`, `arc` | a move: `x` `y` `z` (only the words the move has), `f`; an arc also `i` `j` and `cw` |
+| `dwell` | `p`, seconds |
+| `programStart`, `pause`, `spindleStop`, `programEnd` | (`pause` has `t`, the next tool) |
+| `toolChange` | `t` |
+| `spindleOn`, `spindleSpeed` | `s` |
+| `coolant` | `mode`: `"mist"`, `"flood"` or `"off"` |
+| `comment` | `text` |
+
+Return a line, a list of lines, or nothing for the default. `out.num(v)` prints
+a number in your format, `out.comment(text)` a comment in your style (or `""`
+when you write none), and `out.default()` the lines the post would print without
+the hook. The event is read-only. RapidCAM adds the line numbers after the hooks
+have run, so a hook never prints them. A hook may print at most 50 lines of up
+to 256 characters for one event.
+
+Hooks run in the same sandbox as parts ([below](#where-a-plugin-runs)), once per
+program, over the whole program. The time limit grows with the program: 4
+seconds plus one for every 20,000 events, at most a minute. A post without hooks
+never starts the sandbox at all.
+
+**A hook writes coordinates, and could write wrong ones.** That is what the post
+check is for.
+
+### The post check
+
+Every program a post writes is held to the GRBL program for the same job, by the
+same reader the pre-flight uses. It is an error when:
+
+- a move was dropped, added or reordered, or changed from rapid to feed or from
+  one arc direction to the other;
+- a coordinate or an arc centre differs (a post may print more digits, never
+  different ones);
+- the feed, the spindle (on, off, speed), the coolant or the tool differs at any
+  move;
+- the spindle is still on when the program ends, the program never ends (`M30`
+  or `M2`), or a command follows the end;
+- a character is not plain ASCII;
+- a word appears that the GRBL program does not use and a block may not use;
+- the 3D preview's reader draws the program differently from the GRBL one.
+
+These are shown with the rest of the pre-flight, naming the first line that
+differs. Like every pre-flight error, you can still export with **Export
+anyway**, so read them before you do.
+
+The check also runs when the plugin is installed: each post writes RapidCAM's
+test jobs (two tools, a manual change and a tool changer, arcs, coolant, custom
+start and end lines), and a post that fails on one is not installed.
+
+Two things a post cannot do. **Rotary jobs** are refused while a post plugin is
+the controller (it writes flat mill programs only), and so is stitch tiling;
+pick a built-in controller for those. **A laser or tufting machine** never uses
+a post plugin.
+
 ## Placement
 
 With `placement: "centre"` (the default) you draw around `{ x: 0, y: 0 }` and
@@ -301,6 +448,7 @@ From a checkout of RapidCAM:
 ```
 npm run cli -- plugin-check my-plugin.js
 npm run cli -- plugin-check my-plugin.js --generator pin-rows --param count=4 -o pins.rcam
+npm run cli -- plugin-check my-post.js --rcam examples/vcarve-sign.rcam
 npm run cli -- validate pins.rcam
 npm run cli -- post pins.rcam
 ```
@@ -308,8 +456,11 @@ npm run cli -- post pins.rcam
 `plugin-check` runs the same checks as **Install from file…**, inserts each part
 into a fresh design and reports what it draws: shapes, parameters, notes and
 suggested toolpaths. `-o` writes that design, so `validate`, `post` and
-`render` can check it like any other. The MCP server's `check_plugin` tool does
-the same for an AI agent.
+`render` can check it like any other. For a post, it prints the post's program
+for RapidCAM's test job; with `--rcam` the post also writes that design, and
+every program goes through the post check, which exits with an error on any
+finding. The MCP server's `check_plugin` tool does the same for an AI agent
+(its `rcam` argument).
 
 **These two run the plugin outside the sandbox**, in your own Node process: use
 them on code you wrote or would run yourself.

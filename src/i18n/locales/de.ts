@@ -667,7 +667,12 @@ export const de: TranslationDictionary = {
     "sendMessage": "{app} steuert Steuerungen der GRBL-Familie (GRBL, grblHAL, FluidNC); LinuxCNC führt Programme über seine eigene Oberfläche aus. Eine GRBL-Steuerung kann mitten in einem für LinuxCNC geschriebenen Programm anhalten.\n\nWenn Ihre Maschine mit GRBL läuft, wechseln Sie: Ab dann wird jedes Programm für GRBL geschrieben.",
     "sendSwitch": "Zu GRBL wechseln und senden",
     "sendKeep": "Als LinuxCNC senden",
-    "usbSender": "Der USB-Sender von RapidCAM"
+    "sendKeepPlugin": "Als {post} senden",
+    "usbSender": "Der USB-Sender von RapidCAM",
+    "pluginPost": "{name} (Plugin)",
+    "hintPlugin": "Von einem Postprozessor-Plugin hinzugefügt. Jedes Programm, das es schreibt, wird vor dem Export mit dem GRBL-Programm verglichen.",
+    "sendTitlePlugin": "Dieses Programm ist für {post} geschrieben",
+    "sendMessagePlugin": "{app} steuert Controller der GRBL-Familie (GRBL, grblHAL, FluidNC). {post} ist ein Postprozessor-Plugin für einen anderen Controller, und ein GRBL-Controller kann mitten in dessen Programm anhalten.\n\nWenn Ihre Maschine mit GRBL läuft, wechseln Sie, dann wird jedes weitere Programm für GRBL geschrieben."
   },
   "machineSettings": {
     "experimentalHeading": "Experimentell",
@@ -1025,12 +1030,13 @@ export const de: TranslationDictionary = {
   "plugins": {
     "menuItem": "Plugins…",
     "title": "Plugins",
-    "intro": "Ein Plugin fügt dem Menü „Einfügen“ Teile hinzu, wie die eingebauten Teile Zinkenkasten und Stirnrad. Plugins laufen in einer Sandbox: Sie können Formen zeichnen und Werkzeugwege vorschlagen, aber weder Ihre Entwürfe sehen noch Ihre Dateien öffnen oder das Internet nutzen.",
+    "intro": "Ein Plugin fügt dem Menü „Einfügen“ Teile hinzu, wie die eingebauten Teile Zinkenkasten und Stirnrad. Plugins laufen in einer Sandbox: Sie können Formen zeichnen und Werkzeugwege vorschlagen, aber weder Ihre Entwürfe sehen noch Ihre Dateien öffnen oder das Internet nutzen. Ein Postprozessor-Plugin fügt stattdessen den Maschineneinstellungen einen Controller hinzu; seine Programme werden vor dem Export mit dem GRBL-Programm von RapidCAM verglichen.",
     "caution": "Ein Plugin ist fremder Code. Prüfen Sie die gezeichneten Formen, bevor Sie sie fräsen.",
     "notPersistent": "Dieser Browser speichert keine Websitedaten. Hier installierte Plugins bleiben nur erhalten, bis die Seite geschlossen wird.",
     "empty": "Keine Plugins installiert.",
     "by": "von {author}",
     "adds": "Fügt hinzu: {names}",
+    "postName": "{name} (Controller, in den Maschineneinstellungen)",
     "remove": "Entfernen",
     "removeTitle": "Plugin entfernen?",
     "removeConfirm": "{name} entfernen? Entwürfe, die es verwendet haben, behalten ihre Formen, aber diese Teile lassen sich erst nach erneuter Installation wieder über ihre Einstellungen bearbeiten.",
@@ -2377,6 +2383,7 @@ export const de: TranslationDictionary = {
     },
     "flipMillOnly": "Beidseitige Bearbeitung ist für Fräsaufträge auf ebenen (nicht rotierenden) Maschinen gedacht.",
     "nothingToTile": "Keine Werkzeugwege zum Kacheln — fügen Sie zuerst welche hinzu.",
+    "stitchNoPluginPost": "Die Stich-Kachelung schreibt GRBL-Programme. Um diesen Auftrag zu kacheln, wählen Sie in den Maschineneinstellungen einen eingebauten Controller.",
     "stitchMillOnly": "Die Stich-Kachelung ist für Fräsaufträge auf ebenen (nicht rotierenden) Maschinen gedacht."
   },
   "export": {
@@ -2394,6 +2401,9 @@ export const de: TranslationDictionary = {
     "exported": "{what} exportiert → {file}",
     "exportedFile": "Exportiert → {file}",
     "depthSummary": " · Tiefe {depth} in den Rohling ({stock})",
+    "pluginPostNoRotary": "Ein Postprozessor-Plugin schreibt nur Programme für ebenes Fräsen. Um einen Rundachsen-Auftrag zu exportieren, wählen Sie in den Maschineneinstellungen einen eingebauten Controller.",
+    "pluginPostMissing": "Der Controller in den Maschineneinstellungen ist ein Postprozessor-Plugin, das nicht mehr installiert ist. Wählen Sie in den Maschineneinstellungen einen Controller oder installieren Sie das Plugin erneut.",
+    "pluginPostFailed": "Das Postprozessor-Plugin konnte das Programm nicht schreiben: {message}",
     "addToolpathFirst": "Fügen Sie zuerst mindestens einen Werkzeugweg hinzu.",
     "exportAnyway": "Trotzdem exportieren",
     "sendAnyway": "Trotzdem senden",
@@ -3339,6 +3349,15 @@ export const de: TranslationDictionary = {
       "other": "{count} Bewegungen verlaufen außerhalb des Rohlings ({xMin}…{xMax} × {yMin}…{yMax} mm; erstmals in Zeile {line}{opPhrase}, X{x} Y{y}). Verschieben Sie den Werkzeugweg in den Rohling oder vergrößern Sie den Rohling in den Projekteinstellungen."
     },
     "over-deep": "Schnitte reichen {below} mm unter die Rohlingsunterseite (in die Opferplatte) — erstmals in Zeile {line}{opPhrase}. Für einen Durchgangsschnitt durch eine Opferplatte ist das in Ordnung; andernfalls verringern Sie die Tiefe.",
+    "post-not-ascii": "Der Postprozessor „{post}“ hat in Zeile {line} ein Zeichen geschrieben, das kein reines ASCII ist. Viele Controller halten daran an oder lesen es als etwas anderes.",
+    "post-move-differs": "Der Postprozessor „{post}“ hat den Werkzeugweg verändert: In Zeile {line} hat Bewegung {move} {what} {got}, wo das GRBL-Programm {grbl} hat. Die Maschine würde nicht schneiden, was die Vorschau zeigt.",
+    "post-moves-missing": "Der Postprozessor „{post}“ hat {n} der {total} Bewegungen des GRBL-Programms weggelassen, ab Bewegung {move}. Die Maschine würde nicht schneiden, was die Vorschau zeigt.",
+    "post-moves-added": "Der Postprozessor „{post}“ hat {n} Bewegungen hinzugefügt, die das GRBL-Programm nicht hat, die erste in Zeile {line}. Die Maschine würde nicht schneiden, was die Vorschau zeigt.",
+    "post-no-program-end": "Der Postprozessor „{post}“ beendet das Programm nie (M30 oder M2). Manche Controller warten dann oder laufen mit der Spindel im zuletzt hinterlassenen Zustand weiter.",
+    "post-no-spindle-stop": "Der Postprozessor „{post}“ beendet das Programm bei laufender Spindel: Vor Zeile {line} steht kein M5.",
+    "post-after-end": "Der Postprozessor „{post}“ schreibt Befehle nach dem Programmende (Zeile {line}). Ein Controller führt sie nie aus oder führt sie als zweites Programm aus.",
+    "post-unknown-word": "Der Postprozessor „{post}“ fügt {words} hinzu, was das GRBL-Programm nicht verwendet und ein Postprozessor nicht hinzufügen darf (zuerst in Zeile {line}). Es kann die Maschine bewegen oder die Bedeutung der Zahlen ändern.",
+    "post-preview-differs": "Die Vorschau liest das Programm des Postprozessors „{post}“ anders als das GRBL-Programm (ab gezeichnetem Abschnitt {segment}), daher würde das Bild nicht zeigen, was diese Datei tut.",
     "invalid-number": {
       "one": "Das Programm hat {count} Zeile mit einem Wert, der keine Zahl ist (zuerst: „{word}“ in Zeile {line}). Eine Maschine hält an dieser Zeile an, mitten im Schnitt. Eine Einstellung in diesem Entwurf ist keine Zahl: Prüfen Sie die Werte der Werkzeugwege und Werkzeuge.",
       "other": "Das Programm hat {count} Zeilen mit einem Wert, der keine Zahl ist (zuerst: „{word}“ in Zeile {line}). Eine Maschine hält an dieser Zeile an, mitten im Schnitt. Eine Einstellung in diesem Entwurf ist keine Zahl: Prüfen Sie die Werte der Werkzeugwege und Werkzeuge."

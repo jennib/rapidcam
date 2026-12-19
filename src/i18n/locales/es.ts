@@ -669,7 +669,12 @@ export const es: TranslationDictionary = {
     "sendMessage": "{app} maneja controladores de la familia GRBL (GRBL, grblHAL, FluidNC); LinuxCNC ejecuta los programas desde su propia pantalla. Un controlador GRBL puede detenerse a mitad de un programa escrito para LinuxCNC.\n\nSi tu máquina usa GRBL, cambia, y desde ahora todos los programas se escribirán para GRBL.",
     "sendSwitch": "Cambiar a GRBL y enviar",
     "sendKeep": "Enviar como LinuxCNC",
-    "usbSender": "El envío por USB de RapidCAM"
+    "sendKeepPlugin": "Enviar como {post}",
+    "usbSender": "El envío por USB de RapidCAM",
+    "pluginPost": "{name} (complemento)",
+    "hintPlugin": "Añadido por un complemento de postprocesador. Cada programa que escribe se compara con el programa GRBL antes de exportarlo.",
+    "sendTitlePlugin": "Este programa está escrito para {post}",
+    "sendMessagePlugin": "{app} controla controladores de la familia GRBL (GRBL, grblHAL, FluidNC). {post} es un complemento de postprocesador para otro controlador, y un controlador GRBL puede detenerse a mitad de su programa.\n\nSi su máquina usa GRBL, cambie, y todos los programas a partir de ahora se escribirán para GRBL."
   },
   "machineSettings": {
     "experimentalHeading": "Experimental",
@@ -1027,12 +1032,13 @@ export const es: TranslationDictionary = {
   "plugins": {
     "menuItem": "Complementos…",
     "title": "Complementos",
-    "intro": "Un complemento añade piezas al menú Insertar, como las piezas integradas Caja con ensamble de lazos y Engranaje recto. Los complementos se ejecutan en un entorno aislado: pueden dibujar formas y sugerir trayectorias, pero no pueden ver sus diseños, abrir sus archivos ni usar internet.",
+    "intro": "Un complemento añade piezas al menú Insertar, como las piezas integradas Caja con ensamble de lazos y Engranaje recto. Los complementos se ejecutan en un entorno aislado: pueden dibujar formas y sugerir trayectorias, pero no pueden ver sus diseños, abrir sus archivos ni usar internet. Un complemento de postprocesador añade en cambio un controlador a Ajustes de la máquina; sus programas se comparan con el programa GRBL de RapidCAM antes de exportarlos.",
     "caution": "Un complemento es código de otra persona. Revise las formas que dibuja antes de cortarlas.",
     "notPersistent": "Este navegador no conserva los datos del sitio, así que los complementos que instale aquí solo duran hasta que cierre la página.",
     "empty": "No hay complementos instalados.",
     "by": "de {author}",
     "adds": "Añade: {names}",
+    "postName": "{name} (controlador, en Ajustes de la máquina)",
     "remove": "Quitar",
     "removeTitle": "¿Quitar el complemento?",
     "removeConfirm": "¿Quitar {name}? Los diseños que lo usaban conservan sus formas, pero esas piezas no se podrán editar desde sus ajustes hasta que se vuelva a instalar.",
@@ -2378,6 +2384,7 @@ export const es: TranslationDictionary = {
     },
     "flipMillOnly": "El mecanizado a dos caras es para trabajos de fresado plano (no rotativo).",
     "nothingToTile": "No hay trayectorias para dividir en mosaicos — añade algunas primero.",
+    "stitchNoPluginPost": "La división en mosaicos escribe programas GRBL. Para dividir este trabajo, elija un controlador integrado en Ajustes de la máquina.",
     "stitchMillOnly": "La división en mosaicos es para trabajos de fresado plano (no rotativo)."
   },
   "export": {
@@ -2395,6 +2402,9 @@ export const es: TranslationDictionary = {
     "exported": "Exportado {what} → {file}",
     "exportedFile": "Exportado → {file}",
     "depthSummary": " · profundidad {depth} en material de {stock}",
+    "pluginPostNoRotary": "Un complemento de postprocesador solo escribe programas de fresado plano. Para exportar un trabajo rotativo, elija un controlador integrado en Ajustes de la máquina.",
+    "pluginPostMissing": "El controlador de Ajustes de la máquina es un complemento de postprocesador que ya no está instalado. Elija un controlador en Ajustes de la máquina o vuelva a instalar el complemento.",
+    "pluginPostFailed": "El complemento de postprocesador no pudo escribir el programa: {message}",
     "addToolpathFirst": "Añade al menos una trayectoria primero.",
     "exportAnyway": "Exportar de todos modos",
     "sendAnyway": "Enviar de todos modos",
@@ -3340,6 +3350,15 @@ export const es: TranslationDictionary = {
       "other": "{count} movimientos se salen de los límites del material ({xMin}…{xMax} × {yMin}…{yMax} mm; primero en la línea {line}{opPhrase}, X{x} Y{y}). Mueve la trayectoria dentro del material, o aumenta el material en Ajustes del proyecto."
     },
     "over-deep": "Los cortes profundizan {below}mm por debajo de la base del material (en el mártir) — primero en la línea {line}{opPhrase}. Adecuado para cortes pasantes en mesa de sacrificio; de lo contrario reduce la profundidad.",
+    "post-not-ascii": "El postprocesador \"{post}\" escribió un carácter que no es ASCII simple en la línea {line}. Muchos controladores se detienen en él o lo leen como otra cosa.",
+    "post-move-differs": "El postprocesador \"{post}\" cambió la trayectoria: en la línea {line}, el movimiento {move} tiene {what} {got} donde el programa GRBL tiene {grbl}. La máquina no cortaría lo que muestra la vista previa.",
+    "post-moves-missing": "El postprocesador \"{post}\" omitió {n} de los {total} movimientos del programa GRBL, a partir del movimiento {move}. La máquina no cortaría lo que muestra la vista previa.",
+    "post-moves-added": "El postprocesador \"{post}\" añadió {n} movimientos que el programa GRBL no tiene, el primero en la línea {line}. La máquina no cortaría lo que muestra la vista previa.",
+    "post-no-program-end": "El postprocesador \"{post}\" nunca termina el programa (M30 o M2). Algunos controladores se quedan esperando, o siguen con el husillo en el estado en que quedó.",
+    "post-no-spindle-stop": "El postprocesador \"{post}\" termina el programa con el husillo aún encendido: no hay M5 antes de la línea {line}.",
+    "post-after-end": "El postprocesador \"{post}\" escribe comandos después del final del programa (línea {line}). Un controlador nunca los ejecuta, o los ejecuta como un segundo programa.",
+    "post-unknown-word": "El postprocesador \"{post}\" añade {words}, que el programa GRBL no usa y que un postprocesador no puede añadir (primero en la línea {line}). Puede mover la máquina o cambiar lo que significan los números.",
+    "post-preview-differs": "La vista previa lee el programa del postprocesador \"{post}\" de forma distinta al de GRBL (desde el segmento dibujado {segment}), así que la imagen no mostraría lo que hace este archivo.",
     "invalid-number": {
       "one": "El programa tiene {count} línea con un valor que no es un número (primero: \"{word}\" en la línea {line}). La máquina se detiene en esa línea con el corte a medias. Un ajuste de este diseño no es un número: revisa los valores de las trayectorias y las herramientas.",
       "other": "El programa tiene {count} líneas con un valor que no es un número (primero: \"{word}\" en la línea {line}). La máquina se detiene en esa línea con el corte a medias. Un ajuste de este diseño no es un número: revisa los valores de las trayectorias y las herramientas."

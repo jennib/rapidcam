@@ -18,10 +18,19 @@
  * plugin is missing (see generators `findGenerator`).
  */
 
+import { checkPostedProgram } from "../cam/postCheck";
+import {
+  findPluginController,
+  registerPluginController,
+  unregisterPluginController,
+} from "../cam/postprocessors/controllers";
+import { formatProgram, type PostEvent, PostHookError, readGrblProgram } from "../cam/postprocessors/dialect";
 import { registerPluginGenerator, unregisterPluginGenerator } from "../generators/index";
 import { NO_STOCK, type SketchInputs } from "../generators/sketch";
 import type { RunResult } from "./calls";
-import { checkManifest, type PluginManifest } from "./definition";
+import { checkManifest, type PluginManifest, type PostMeta, pluginPostId } from "./definition";
+import type { PostRunResult } from "./protocol";
+import { POST_TEST_CUSTOM_END, POST_TEST_CUSTOM_START, POST_TEST_JOBS } from "./postTestJobs";
 import { PluginGenerator } from "./pluginGenerator";
 import type { PluginStore, StoredPlugin } from "./store";
 
@@ -31,6 +40,8 @@ export interface PluginSandbox {
   load(slot: string, source: string): Promise<unknown>;
   /** Run one generator. Resolves `{ ok: false }` on any failure, never rejects. */
   run(slot: string, generatorId: string, input: SketchInputs): Promise<RunResult>;
+  /** Print a program's events with one of the plugin's posts. Resolves `{ ok: false }` on any failure. */
+  post(slot: string, postId: string, events: PostEvent[], postLabel: string): Promise<PostRunResult>;
   has(slot: string): boolean;
   kill(slot: string): void;
 }
@@ -42,6 +53,14 @@ export class PluginInstallError extends Error {}
 export const MAX_PLUGIN_BYTES = 1_000_000;
 
 const INSPECT_SLOT = "inspect";
+
+/** What a post writes into the program header's `Post-processor:` line. */
+export function postLabel(pluginId: string, version: string, post: PostMeta | { name: string }): string {
+  return `${post.name} (plugin ${pluginId} ${version})`;
+}
+
+/** A program a plugin post wrote, or why it could not. */
+export type PluginPostResult = { ok: true; gcode: string; extension: string; name: string } | { ok: false; message: string };
 const slotFor = (pluginId: string): string => `plugin:${pluginId}`;
 
 export class PluginManager {
@@ -119,6 +138,24 @@ export class PluginManager {
             `"${g.name}" failed with its default settings: ${r.message}`,
           );
       }
+      // Each post prints RapidCAM's test jobs, and what it prints must pass the
+      // post check: a post that changes a known job's motion never installs.
+      for (const p of manifest.posts ?? []) {
+        for (const job of POST_TEST_JOBS) {
+          const events = readGrblProgram(job.gcode, {
+            customStart: POST_TEST_CUSTOM_START,
+            customEnd: POST_TEST_CUSTOM_END,
+          });
+          const r = await sb.post(INSPECT_SLOT, p.id, events, postLabel(manifest.id, manifest.version, p));
+          if (!r.ok) throw new PluginInstallError(`post "${p.name}" failed on RapidCAM's test job: ${r.message}`);
+          const findings = checkPostedProgram(job.gcode, r.lines.join("\n"), p.name);
+          if (findings.length > 0) {
+            throw new PluginInstallError(
+              `post "${p.name}" fails the post check on RapidCAM's test job (${job.name}): ${findings[0].message}`,
+            );
+          }
+        }
+      }
       return manifest;
     } finally {
       sb.kill(INSPECT_SLOT);
@@ -167,6 +204,18 @@ export class PluginManager {
     );
     this.generators.set(id, gens);
     for (const g of gens) registerPluginGenerator(g);
+    for (const post of p.manifest.posts ?? []) {
+      registerPluginController({
+        id: pluginPostId(id, post.id),
+        label: post.name,
+        shortName: post.name,
+        pluginId: id,
+        postId: post.id,
+        version: p.manifest.version,
+        dialect: post.dialect,
+        hasHooks: post.hooks.length > 0,
+      });
+    }
   }
 
   private unregister(pluginId: string): void {
@@ -175,6 +224,9 @@ export class PluginManager {
       unregisterPluginGenerator(g.id);
     }
     this.generators.delete(pluginId);
+    for (const post of this.installed.get(pluginId)?.manifest.posts ?? []) {
+      unregisterPluginController(pluginPostId(pluginId, post.id));
+    }
     this.installed.delete(pluginId);
     const sb = this.sandboxIfStarted;
     sb?.kill(slotFor(pluginId));
@@ -215,6 +267,39 @@ export class PluginManager {
     const problem = await this.ensureLoaded(sb, p);
     if (problem) return { ok: false, message: problem };
     return sb.run(slotFor(pluginId), generatorId, inputs);
+  }
+
+  /**
+   * Rewrite a GRBL program with an installed plugin post (`plugin:<plugin>/<post>`).
+   * A post without hooks is printed here, as data; one with hooks is printed by
+   * the plugin's worker. Either way the result is NOT checked here: the caller
+   * runs it through the pre-flight with the GRBL program as its reference.
+   */
+  async postProgram(
+    controllerId: string,
+    grbl: string,
+    read: { customStart?: string; customEnd?: string } = {},
+  ): Promise<PluginPostResult> {
+    const c = findPluginController(controllerId);
+    const p = c ? this.installed.get(c.pluginId) : undefined;
+    if (!c || !p) return { ok: false, message: "the post plugin is not installed" };
+    const events = readGrblProgram(grbl, read);
+    const label = postLabel(c.pluginId, c.version, { name: c.shortName });
+    let r: PostRunResult;
+    if (!c.hasHooks) {
+      try {
+        r = { ok: true, lines: formatProgram(events, c.dialect, { postLabel: label }) };
+      } catch (e) {
+        r = { ok: false, message: e instanceof PostHookError ? e.message : String(e) };
+      }
+    } else {
+      const sb = this.sandbox();
+      this.sandboxIfStarted = sb;
+      const problem = await this.ensureLoaded(sb, p);
+      r = problem ? { ok: false, message: problem } : await sb.post(slotFor(c.pluginId), c.postId, events, label);
+    }
+    if (!r.ok) return { ok: false, message: r.message };
+    return { ok: true, gcode: `${r.lines.join("\n")}\n`, extension: c.dialect.extension, name: c.shortName };
   }
 
   private changed(): void {

@@ -7,7 +7,7 @@
  *   npm run cli -- render <file.rcam> [-o <out.png>]
  *   npm run cli -- open <file.rcam> [--url <base>]
  *   npm run cli -- decode "<share-url>" [-o <out.rcam>]
- *   npm run cli -- plugin-check <plugin.js> [--generator <id>] [--param k=v]… [-o <out.rcam>]
+ *   npm run cli -- plugin-check <plugin.js> [--generator <id>] [--param k=v]… [--rcam <design.rcam>] [-o <out.rcam>]
  *
  * Exit codes: 0 success (warnings allowed), 1 findings/errors, 2 usage.
  */
@@ -39,12 +39,17 @@ Usage:
                                            turn a share link (File > Copy Share Link) back into
                                            .rcam JSON — quote the URL so the shell keeps the #…
                                            fragment; prints to stdout unless -o is given
-  rapidcam plugin-check <plugin.js> [--generator <id>] [--param name=value]… [-o <out.rcam>]
+  rapidcam plugin-check <plugin.js> [--generator <id>] [--param name=value]… [--rcam <design.rcam>]
+                           [-o <out.rcam>]
                                            check a plugin as the app's installer does, insert
                                            each generator into a fresh design and report what
                                            it draws; -o writes that design for validate/post/
-                                           render. Runs the plugin's code in this process, with
-                                           no sandbox: check only files you would run yourself.
+                                           render. Each post-processor is shown writing
+                                           RapidCAM's test job; with --rcam it also writes that
+                                           design, and every program is held to the GRBL one
+                                           move by move (exit 1 on any error). Runs the plugin's
+                                           code in this process, with no sandbox: check only
+                                           files you would run yourself.
                                            Guide: https://rapidcam.app/docs/plugins.md
 
 The published authoring contract for .rcam files:
@@ -221,6 +226,7 @@ ${outcome.conflicts.length} conflict${outcome.conflicts.length === 1 ? "" : "s"}
       const result = await checkPluginSource(readInput(target), {
         generatorId: argValue(rest, "--generator"),
         params,
+        ...(argValue(rest, "--rcam") ? { rcam: readInput(argValue(rest, "--rcam")!) } : {}),
       });
       console.log(formatPluginCheck(result));
       const out = argValue(rest, "-o");
@@ -228,7 +234,12 @@ ${outcome.conflicts.length} conflict${outcome.conflicts.length === 1 ? "" : "s"}
         writeFileSync(resolve(out), result.rcam);
         console.error(`wrote ${resolve(out)}`);
       }
-      return result.ok ? 0 : 1;
+      const postErrors = result.ok
+        ? result.posts.some(
+            (p) => p.designError || p.design?.some((d) => d.findings.some((f) => f.severity === "error")),
+          )
+        : true;
+      return result.ok && !postErrors ? 0 : 1;
     }
 
     default:

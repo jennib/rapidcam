@@ -11,6 +11,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Post-processor plugins: add your machine's controller.** A plugin can now add a controller to **Machine Settings**, next to GRBL, LinuxCNC and Smoothieware, and every mill program is then written for it. It is listed as "*name* (plugin)". The first one is **Mach3 / UCCNC**, on the plugin list's **Browse** tab: parenthesis comments, `T M6` tool changes and `.tap` files.
+  - **A post plugin does not write your toolpaths.** RapidCAM writes the GRBL program as always (the preview shows that one), and the plugin only changes how its lines are spelled: numbers, comments, line numbers, and its own lines for the tool change, spindle, coolant and program end. A plugin may also bring code for a line, which runs in the same sandbox as part plugins.
+  - **Every program it writes is checked against the GRBL program, move by move**, before you can save or send it: the same moves in the same order, the same coordinates and arc centres, the same feed, spindle, coolant and tool at every move, a spindle stop and a program end, plain ASCII, and no word a post may not add. A difference is a pre-flight error naming the first line that differs; like any pre-flight error you can still export past it. A plugin whose post fails on RapidCAM's own test jobs is not installed.
+  - Rotary jobs and stitch tiling still need a built-in controller, and say so. Laser and tufting machines don't use post plugins.
+  - `plugin-check` and the MCP `check_plugin` tool run a plugin's posts too, and with `--rcam` (`rcam`) check a design's programs as an export would. The guide's new "Post-processors" section covers the file.
+
 ## [2.13.0] — 2026-12-19
 
 ### Added

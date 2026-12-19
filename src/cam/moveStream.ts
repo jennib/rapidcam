@@ -93,7 +93,8 @@ export function parseMoves(gcode: string, zTop: number): Move[] {
     // A block header, not a move. The generator writes one above each toolpath:
     // `; --- <type> "<name>"  …` (cam/gcode.ts, cam/lasergcode.ts). Any other
     // `; --- ` block (custom start/end) ends the previous toolpath's name.
-    if (/^\s*; --- /.test(raw)) {
+    // A plugin post writes it as `(--- <type> "<name>"  …)` (cam/postprocessors/dialect.ts).
+    if (/^\s*(?:; |\()\s*--- /.test(raw)) {
       op = OP_HEADER.exec(raw)?.[1];
       continue;
     }

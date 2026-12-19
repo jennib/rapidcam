@@ -7,23 +7,36 @@
  * again on arrival (definition.ts `checkManifest`, calls.ts `replayRun`).
  */
 
+import type { PostEvent } from "../cam/postprocessors/dialect";
 import type { SketchInputs } from "../generators/sketch";
 import type { RunResult } from "./calls";
 import type { PluginManifest } from "./definition";
 
+/** What a post run gives back: the program's lines, or why there are none. */
+export type PostRunResult = { ok: true; lines: string[] } | { ok: false; message: string };
+
 /** App → worker (relayed by the page). */
-export type WorkerRequest = {
-  type: "run";
-  id: number;
-  generatorId: string;
-  input: SketchInputs;
-};
+export type WorkerRequest =
+  | {
+      type: "run";
+      id: number;
+      generatorId: string;
+      input: SketchInputs;
+    }
+  | {
+      /** Print a GRBL program's events with one of the plugin's posts, hooks and all. */
+      type: "post";
+      id: number;
+      postId: string;
+      events: PostEvent[];
+      postLabel: string;
+    };
 
 /** Worker → app (relayed by the page). */
 export type WorkerReply =
   | { type: "defined"; manifest: PluginManifest }
   | { type: "defineError"; message: string }
-  | { type: "result"; id: number; result: RunResult };
+  | { type: "result"; id: number; result: RunResult | PostRunResult };
 
 /** App → page. */
 export type HostToPage =

@@ -638,7 +638,26 @@ export class ProjectManager {
       );
     }
     const { postPrograms } = await import("../cam/postPrograms");
-    return postPrograms(this.doc, this.currentFileName, gcodeOptionsFromPrefs(this.doc));
+    const opts = gcodeOptionsFromPrefs(this.doc);
+    const result = postPrograms(this.doc, this.currentFileName, opts);
+    const post = opts.postProcessor ?? "";
+    if (this.doc.isLaser || this.doc.isTufting || !post.startsWith("plugin:")) return result;
+    // A post plugin is the machine's controller: the agent gets the programs the
+    // machine would read, each held to its GRBL program like an export's.
+    if (this.doc.isRotary) throw new Error("the controller is a post plugin, which writes flat mill programs only");
+    const [{ pluginManager }, { checkPostedProgram }] = await Promise.all([
+      import("../plugins"),
+      import("../cam/postCheck"),
+    ]);
+    await pluginManager.start();
+    for (const p of result.programs) {
+      const r = await pluginManager.postProgram(post, p.gcode, { customStart: opts.customStart, customEnd: opts.customEnd });
+      if (!r.ok) throw new Error(`the post plugin could not write the program: ${r.message}`);
+      p.lint = [...p.lint, ...checkPostedProgram(p.gcode, r.gcode, r.name)];
+      p.gcode = r.gcode;
+      p.name = p.name.replace(/\.nc$/, `.${r.extension}`);
+    }
+    return result;
   }
 
   /** Copy the serialized .rcam project JSON to the clipboard. */

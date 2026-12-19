@@ -70,6 +70,7 @@ describe("examples are reproducible from their builders", () => {
     "build-merge-driver.ts",
     "build-og-card.ts",
     "build-logo-png.ts", // renders public/rapidcam-logo.png, guarded by logoPng.test.ts
+    "build-post-test-jobs.ts", // writes src/plugins/postTestJobs.ts, guarded by postPlugins.test.ts
   ];
 
   it("every builder in scripts/ is registered", () => {

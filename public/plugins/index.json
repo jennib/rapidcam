@@ -20,6 +20,16 @@
       "version": "1.0.0",
       "url": "/plugins/example-flange.js",
       "sha256": "e6551075b6a4c1cb6d0cba5a4731444dba005af59f6f8bc395c597a03b362fa2"
+    },
+    {
+      "id": "rapidcam.mach3-post",
+      "name": "Mach3 / UCCNC post",
+      "author": "RapidCAM",
+      "description": "A post-processor for Mach3 and UCCNC: parenthesis comments, T M6 tool changes, .tap files. Pick it in Machine Settings.",
+      "tier": "official",
+      "version": "1.0.0",
+      "url": "/plugins/mach3-post.js",
+      "sha256": "72422d44fbe2112980d8824a7226f5b6ac28287a06d72b49dadca4cf5551a75c"
     }
   ]
 }

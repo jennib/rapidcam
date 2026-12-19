@@ -56,7 +56,10 @@ integration guide, inlined as one plain-text document.
   is all in the file and loads, cuts and posts without the plugin; only editing
   its params needs the plugin installed. Don't write one by hand.
 - Plugins: a plugin is one JavaScript file that calls `definePlugin` and adds
-  parts to the Insert menu, run sandboxed in the browser. Guide:
+  parts to the Insert menu, or (plugin API 2) a post-processor: a mill
+  controller in Machine Settings, whose every program is checked move by move
+  against RapidCAM's GRBL program. Plugins run sandboxed in the browser; a
+  post choice lives in machine settings, never in a `.rcam`. Guide:
   https://rapidcam.app/docs/plugins.md. Check one headlessly with
   `npm run cli -- plugin-check <file.js>` or the MCP tool `check_plugin`.
 
