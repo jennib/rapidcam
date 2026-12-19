@@ -143,6 +143,7 @@ export const ja: TranslationDictionary = {
     "importImage": "画像を読み込み…",
     "importStl": "3D モデル (STL) を読み込み…",
     "view": "表示",
+    "plugins": "プラグイン",
     "fitView": "全体表示",
     "zoomSelection": "選択範囲に拡大",
     "dimensions": "寸法",
@@ -1004,6 +1005,10 @@ export const ja: TranslationDictionary = {
   },
   "plugins": {
     "menuItem": "プラグイン…",
+    "menuManage": "プラグインの管理…",
+    "menuBrowse": "プラグインを探す…",
+    "menuController": "{name}（コントローラー）…",
+    "menuControllerHint": "マシン設定でコントローラーとして選択します",
     "title": "プラグイン",
     "intro": "プラグインは、組み込みの「指組みの箱」や「平歯車」のように、挿入メニューに部品を追加します。プラグインはサンドボックス内で動作します。図形を描いたりツールパスを提案したりできますが、あなたのデザインを見たり、ファイルを開いたり、インターネットを使ったりすることはできません。 ポストプロセッサープラグインは代わりにマシン設定へコントローラーを追加します。そのプログラムは書き出す前に RapidCAM の GRBL プログラムと照合されます。",
     "caution": "プラグインは他の人が書いたコードです。切削する前に、描かれた図形を確認してください。",

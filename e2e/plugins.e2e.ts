@@ -573,7 +573,7 @@ test("on start-up, an update is found once a day and the user is told where to g
   await page.reload();
   await waitForApp(page);
   await expect(page.locator(".toast", { hasText: "Plugin update available: Star plate." })).toBeVisible();
-  await expect(page.locator(".toast")).toContainText("Insert ▸ Plugins");
+  await expect(page.locator(".toast")).toContainText("Plugins ▸ Manage plugins");
   expect(asked).toBe(1);
   // Not again on the next start the same day; the dialog still shows it.
   await page.reload();
@@ -583,4 +583,43 @@ test("on start-up, an update is found once a day and the user is told where to g
   await openPlugins(page);
   await expect(page.locator(LIST_ROWS).getByRole("button", { name: "Update to 1.1.0" })).toBeVisible();
   expect(asked).toBe(1);
+});
+
+test("the Plugins menu installs from a file, lists what the plugin adds, and inserts its part", async ({
+  page,
+}) => {
+  await newProject(page);
+  const menuBtn = page.getByRole("button", { name: "Plugins", exact: true });
+
+  await menuBtn.click();
+  await expect(page.locator(".tp-plugins-menu .fmenu-section-label")).toHaveText("No plugins installed.");
+  // Install from file… opens the picker over the Plugins dialog, then the same confirm.
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator(".tp-plugins-menu .fmenu-item", { hasText: /^Install from file…$/ }).click();
+  await (await chooser).setFiles({
+    name: "example-flange.js",
+    mimeType: "text/javascript",
+    buffer: Buffer.from(FLANGE),
+  });
+  const confirm = page.locator(".tp-dialog", { hasText: "Install plugin?" });
+  await expect(confirm).toBeVisible({ timeout: 15_000 });
+  await confirm.getByRole("button", { name: "Install", exact: true }).click();
+  await expect(page.locator(".tp-plugins [data-plugin-id]")).toHaveCount(1);
+  await page.locator(".tp-plugins").getByRole("button", { name: "Close" }).click();
+
+  // The menu now lists the plugin under its name, with its part.
+  await menuBtn.click();
+  const menu = page.locator(".tp-plugins-menu");
+  await expect(menu.locator(".fmenu-section-label")).not.toHaveText("No plugins installed.");
+  const part = menu.locator(".fmenu-item", { hasText: /^Bolt-circle flange…/ });
+  await expect(part).toBeVisible();
+  const before = await entityCount(page);
+  await part.click();
+  await page.locator(".tp-dialog .tp-apply-btn").click();
+  await expect.poll(() => entityCount(page)).toBeGreaterThan(before);
+
+  // Browse plugins… opens the dialog on the curated list.
+  await menuBtn.click();
+  await menu.locator(".fmenu-item", { hasText: /^Browse plugins…$/ }).click();
+  await expect(page.locator(".tp-plugins .tp-plugins-tab--active")).toHaveText("Browse");
 });

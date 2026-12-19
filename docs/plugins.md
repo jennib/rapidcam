@@ -10,9 +10,11 @@ controller to **Machine Settings** next to GRBL, LinuxCNC and Smoothieware
 ([see below](#post-processors)). A plugin may add parts, posts, or both. It
 cannot add commands, change existing geometry or change the app.
 
-- Install: **Insert → Plugins… → Install from file…**, then pick the `.js` file
+- Install: **Plugins → Install from file…**, then pick the `.js` file
   or a `.zip` package ([see below](#sharing-a-plugin)). Plugins on RapidCAM's
-  list install from the dialog's **Browse** tab.
+  list install from **Plugins → Browse plugins…**. The **Plugins** menu lists
+  every installed plugin with the parts and controllers it adds; **Manage
+  plugins…** opens the dialog to update or remove them.
 - Worked examples: [`example-flange.js`](https://rapidcam.app/plugins/example-flange.js),
   a round flange with a ring of bolt holes, and
   [`mach3-post.js`](https://rapidcam.app/plugins/mach3-post.js), a post for

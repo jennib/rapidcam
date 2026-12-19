@@ -6526,3 +6526,14 @@ button.cbtn.cmp-step {
   outline-offset: 2px;
   border-radius: 3px;
 }
+
+/* Narrower windows: close the top bar's gaps before any menu label has to wrap.
+   The Plugins menu pushed the first wrap from 1190px to 1270px wide, a common
+   laptop width; the gap is the cheapest place to win it back (first wrap now
+   1140px). Last in the file so it beats the max-height rules' wider gaps;
+   below 701px tall those already set 8px or less. */
+@media (max-width: 1320px) and (min-height: 701px) {
+  #topbar {
+    gap: 8px;
+  }
+}
