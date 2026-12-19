@@ -2302,6 +2302,10 @@ export const de: TranslationDictionary = {
       "one": "{count} Form mit fehlenden Koordinaten",
       "other": "{count} Formen mit fehlenden Koordinaten"
     },
+    "damagedNumbers": {
+      "one": "{count} Einstellung in dieser Datei war keine Zahl und wurde auf ihren Standardwert gesetzt: {list}. Prüfen Sie sie vor dem Fräsen.",
+      "other": "{count} Einstellungen in dieser Datei waren keine Zahlen und wurden auf ihre Standardwerte gesetzt: {list}. Prüfen Sie sie vor dem Fräsen."
+    },
     "unreadNaN": {
       "one": "{count} Form mit nicht-numerischer Geometrie",
       "other": "{count} Formen mit nicht-numerischer Geometrie"
@@ -3327,6 +3331,10 @@ export const de: TranslationDictionary = {
       "other": "{count} Bewegungen verlaufen außerhalb des Rohlings ({xMin}…{xMax} × {yMin}…{yMax} mm; erstmals in Zeile {line}{opPhrase}, X{x} Y{y}). Verschieben Sie den Werkzeugweg in den Rohling oder vergrößern Sie den Rohling in den Projekteinstellungen."
     },
     "over-deep": "Schnitte reichen {below} mm unter die Rohlingsunterseite (in die Opferplatte) — erstmals in Zeile {line}{opPhrase}. Für einen Durchgangsschnitt durch eine Opferplatte ist das in Ordnung; andernfalls verringern Sie die Tiefe.",
+    "invalid-number": {
+      "one": "Das Programm hat {count} Zeile mit einem Wert, der keine Zahl ist (zuerst: „{word}“ in Zeile {line}). Eine Maschine hält an dieser Zeile an, mitten im Schnitt. Eine Einstellung in diesem Entwurf ist keine Zahl: Prüfen Sie die Werte der Werkzeugwege und Werkzeuge.",
+      "other": "Das Programm hat {count} Zeilen mit einem Wert, der keine Zahl ist (zuerst: „{word}“ in Zeile {line}). Eine Maschine hält an dieser Zeile an, mitten im Schnitt. Eine Einstellung in diesem Entwurf ist keine Zahl: Prüfen Sie die Werte der Werkzeugwege und Werkzeuge."
+    },
     "fast-plunge": {
       "one": "{count} Eintauchen fährt mit F{f} ab — so schnell wie oder schneller als der Schnittvorschub (erstmals in Zeile {line}{opPhrase}). So schnell gerade nach unten einzutauchen belastet die Werkzeugspitze; senken Sie den Eintauchvorschub oder fügen Sie einen Rampen- oder Helix-Einstieg hinzu.",
       "other": "{count} Eintauchvorgänge fahren mit F{f} ab — so schnell wie oder schneller als der Schnittvorschub (erstmals in Zeile {line}{opPhrase}). So schnell gerade nach unten einzutauchen belastet die Werkzeugspitze; senken Sie den Eintauchvorschub oder fügen Sie einen Rampen- oder Helix-Einstieg hinzu."

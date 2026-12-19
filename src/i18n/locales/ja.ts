@@ -2246,6 +2246,9 @@ export const ja: TranslationDictionary = {
     "unreadHoles": {
       "other": "座標が欠けている形状 {count} 件"
     },
+    "damagedNumbers": {
+      "other": "このファイルの {count} 件の設定が数値ではなかったため、既定値に戻しました: {list}。加工の前に確認してください。"
+    },
     "unreadNaN": {
       "other": "数値でない形状データを持つ形状 {count} 件"
     },
@@ -3242,6 +3245,9 @@ export const ja: TranslationDictionary = {
       "other": "移動 {count} 件が素材の外を通ります（{xMin}…{xMax} × {yMin}…{yMax} mm、最初は {line} 行目{opPhrase}、X{x} Y{y}）。ツールパスを素材の中に収めるか、プロジェクト設定で素材を大きくしてください。"
     },
     "over-deep": "切削が素材の底面より {below}mm 下（捨て板の中）まで届きます — 最初は {line} 行目{opPhrase}。捨て板への貫通切削なら問題ありません。そうでなければ深さを減らしてください。",
+    "invalid-number": {
+      "other": "プログラムに数値でない値を含む行が {count} 行あります（最初: {line} 行目の「{word}」）。機械はその行で止まり、加工が途中で終わります。このデザインの設定に数値でないものがあります。ツールパスと工具の値を確認してください。"
+    },
     "fast-plunge": {
       "other": "下降 {count} 回が F{f} で下りています — 切削の送り以上の速さです（最初は {line} 行目{opPhrase}）。これほど速く真っすぐ下降すると、工具の先端に負荷がかかります。下降速度を下げるか、ランプや螺旋の進入を加えてください。"
     },

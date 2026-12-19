@@ -70,7 +70,15 @@ import {
 } from "./dxfRepair";
 import type { ExampleEntry } from "./examples";
 import type { RcamFile, RecentEntry } from "./fileio";
-import { applyFile, openFile, parseRcam, pushRecent, saveFile, serializeDoc } from "./fileio";
+import {
+  applyFile,
+  damagedNumbers,
+  openFile,
+  parseRcam,
+  pushRecent,
+  saveFile,
+  serializeDoc,
+} from "./fileio";
 import { forgetHubOrigin, ownedHubDesign, rememberHubOrigin, rememberOwnedDesign } from "./hubLink";
 import { openMyDesign, type MyDesignSummary } from "./rcamhub";
 import { centerOn, fitPicture, placementTarget } from "./placement";
@@ -1022,6 +1030,7 @@ export class ProjectManager {
    * through with the report still on screen.
    */
   private warnUnreadableContent(file: RcamFile): void {
+    this.warnDamagedNumbers(file);
     // Entities are read from the FILE, not the document: an unreadable one is
     // dropped during restore, so by the time the doc exists there is nothing
     // left to count. Dimensions survive restore, so they are read from the doc.
@@ -1055,6 +1064,19 @@ export class ProjectManager {
         (newerLikely ? t("project.maybeNewer") : ""),
       10000,
     );
+  }
+
+  /**
+   * Settings the file stored as something other than a number, which
+   * `applyFile` has set to their defaults. Named, unlike the shapes above:
+   * "the Profile's depth" is something a user can go and check, and a default
+   * depth is a value they did not choose, on a part they are about to cut.
+   */
+  private warnDamagedNumbers(file: RcamFile): void {
+    const damaged = damagedNumbers(file);
+    if (damaged.length === 0) return;
+    const list = damaged.map((d) => `"${d.where}" ${d.field}`).join(", ");
+    toast(tPlural("project.damagedNumbers", damaged.length, { list }), 12000);
   }
 
   /**
