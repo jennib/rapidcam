@@ -331,6 +331,12 @@ export interface WebSerialEngineOptions {
    * reply that is merely late from a machine that says it is cutting is not a lost one.
    */
   commandTimeoutMs?: number;
+  /**
+   * After the last line is answered, how long the engine waits for a status report before
+   * it gives up asking whether the machine has stopped. Default 1500. Only a controller
+   * that never answers `?` ever waits this out; see `finishQueuedMoves`.
+   */
+  drainQuietMs?: number;
 }
 
 /** One command waiting for its `ok` / `error`. See {@link WebSerialEngine.pendingResponses}. */
@@ -382,6 +388,7 @@ export class WebSerialEngine {
   private pendingResponses: PendingCommand[] = [];
   private readonly bootWaitMs: number;
   private readonly commandTimeoutMs: number;
+  private readonly drainQuietMs: number;
   /** When the last status report arrived (synthetic Connected/Disconnected ones included). */
   private lastStatusAt = 0;
   /** `navigator.serial`, and the listener that notices the cable being pulled. */
@@ -391,6 +398,7 @@ export class WebSerialEngine {
   constructor(opts: WebSerialEngineOptions = {}) {
     this.bootWaitMs = opts.bootWaitMs ?? 1000;
     this.commandTimeoutMs = opts.commandTimeoutMs ?? 30000;
+    this.drainQuietMs = opts.drainQuietMs ?? 1500;
   }
 
   /**
@@ -1116,8 +1124,56 @@ export class WebSerialEngine {
       lineIndex++;
     }
 
+    // Every line has been answered, but an `ok` means "queued", not "cut": the controller
+    // still has a planner's worth of moves to run. Measured on a grblHAL simulator, the job
+    // was reported complete with the machine moving for another 4.5 s; on a real job those
+    // last moves can take minutes, and "Job completed!" invites the operator to reach in.
+    if (this.isConnected()) {
+      const lastLine = validLines[totalLines - 1]?.rawLine ?? "";
+      reportProgress(totalLines, "streaming", "Waiting for the machine to finish its last moves…");
+      const end = await this.finishQueuedMoves();
+      if (end !== "stopped") {
+        this.isStreaming = false;
+        if (end === "aborted") return reportProgress(totalLines, "aborted", "Job stopped by operator.");
+        const why =
+          end === "alarm"
+            ? "Controller alarm while the machine finished its last moves"
+            : "Connection lost while the machine finished its last moves";
+        return reportProgress(totalLines - 1, "error", lastLine, why, false);
+      }
+    }
+
     this.isStreaming = false;
     return reportProgress(totalLines, "completed", "Job completed successfully.");
+  }
+
+  /**
+   * Wait until a status report sent after the last line was answered says the machine has
+   * stopped. Hold, Door and the other busy states keep it waiting (the operator paused, or
+   * opened the door); Alarm ends it (a limit or a fault stopped the job, which is not a
+   * completion). A controller that never answers `?` is given `drainQuietMs` of silence and
+   * then believed: there is nothing else to go on, and that is what happened before.
+   */
+  private async finishQueuedMoves(): Promise<"stopped" | "alarm" | "aborted" | "lost"> {
+    const since = Date.now();
+    let heardAt = since;
+    let seen = this.lastStatusAt;
+    this.writeRaw("?").catch(() => {});
+    for (;;) {
+      if (this.streamAbortRequested) return "aborted";
+      if (!this.isConnected()) return "lost";
+      if (this.lastStatusAt >= since) {
+        if (this.lastStatus.state === "Alarm") return "alarm";
+        if (!BUSY_STATES.has(this.lastStatus.state)) return "stopped";
+      }
+      if (this.lastStatusAt !== seen) {
+        seen = this.lastStatusAt;
+        heardAt = Date.now();
+      } else if (Date.now() - heardAt > this.drainQuietMs) {
+        return "stopped";
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
   }
 
   /**

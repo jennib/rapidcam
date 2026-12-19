@@ -580,6 +580,100 @@ describe("a slow reply is not a lost one", () => {
   });
 });
 
+describe("a job is complete when the machine stops, not when the last line is queued", () => {
+  // An `ok` means the controller QUEUED the line. With the planner full, the last `ok` arrives
+  // while up to a planner's worth of moves are still to run; on a grblHAL simulator the job read
+  // "completed" with the machine moving for another 4.5 s. The controller below acks every line
+  // and answers each `?` with whatever state the test has set.
+  function controller(port: FakePort): { set(state: string): void } {
+    let state = "Run";
+    port.onWrite = (chunk) => {
+      if (chunk.includes("?")) setTimeout(() => report(port, state), 5);
+      const line = withoutRealtime(chunk).trim();
+      if (line) setTimeout(() => port.push("ok\r\n"), 5);
+    };
+    return { set: (s) => (state = s) };
+  }
+
+  it("waits while the machine reports Run, and completes once it reports Idle", async () => {
+    const { engine, port } = await connected({ drainQuietMs: 200 });
+    const machine = controller(port);
+    const polling = setInterval(() => report(port, "Run"), 25); // the engine's own poll, sped up
+
+    const job = engine.streamProgram("G1 X1\nG1 X2\n");
+    await vi.waitFor(() => expect(port.wire).toContain("G1 X2"));
+
+    // Every line answered, the machine still moving: well past the quiet period, not complete.
+    expect(await settle(job, 500)).toEqual({ state: "pending" });
+    expect(engine.isStreamActive()).toBe(true);
+
+    clearInterval(polling);
+    machine.set("Idle");
+    report(port, "Idle");
+    const out = await settle(job);
+    expect(out.state).toBe("resolved");
+    expect((out as { value: StreamProgress }).value.status).toBe("completed");
+    expect(engine.isStreamActive()).toBe(false);
+  });
+
+  it("a feed hold during the last moves keeps it waiting", async () => {
+    const { engine, port } = await connected({ drainQuietMs: 200 });
+    const machine = controller(port);
+    machine.set("Hold");
+    const polling = setInterval(() => report(port, "Hold:0"), 25);
+    try {
+      const job = engine.streamProgram("G1 X1\n");
+      expect(await settle(job, 500)).toEqual({ state: "pending" });
+      clearInterval(polling);
+      machine.set("Idle");
+      report(port, "Idle");
+      expect(((await settle(job)) as { value: StreamProgress }).value.status).toBe("completed");
+    } finally {
+      clearInterval(polling);
+    }
+  });
+
+  it("an alarm during the last moves is an error, not a completion", async () => {
+    const { engine, port } = await connected({ drainQuietMs: 200 });
+    const machine = controller(port);
+
+    const job = engine.streamProgram("G1 X1\nG1 X2\n");
+    await vi.waitFor(() => expect(port.wire).toContain("G1 X2"));
+    machine.set("Alarm");
+    report(port, "Alarm");
+
+    const out = await settle(job);
+    const progress = (out as { value: StreamProgress }).value;
+    expect(progress.status).toBe("error");
+    expect(progress.error).toMatch(/alarm/i);
+    expect(progress.currentGcodeLine).toBe("G1 X2"); // the dialog names a real line, not line N+1
+  });
+
+  it("STOP during the last moves ends it as aborted", async () => {
+    const { engine, port } = await connected({ drainQuietMs: 200 });
+    controller(port); // stays Run
+    const polling = setInterval(() => report(port, "Run"), 25);
+    try {
+      const job = engine.streamProgram("G1 X1\n");
+      expect(await settle(job, 300)).toEqual({ state: "pending" });
+
+      await engine.abortStream();
+      expect(((await settle(job)) as { value: StreamProgress }).value.status).toBe("aborted");
+    } finally {
+      clearInterval(polling);
+    }
+  });
+
+  it("a controller that never reports status completes after the quiet period (the control)", async () => {
+    const { engine, port } = await connected({ drainQuietMs: 200 });
+    ackingExcept(port, /^$/); // acks lines, never answers `?`
+
+    const out = await settle(engine.streamProgram("G1 X1\n"), 1500);
+
+    expect((out as { value: StreamProgress }).value.status).toBe("completed");
+  });
+});
+
 describe("the cable pulled", () => {
   it("the stream ending marks the port disconnected", async () => {
     const { engine, port } = await connected();
