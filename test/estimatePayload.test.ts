@@ -6,8 +6,10 @@
  * when the user asked for a program. Base64-ing the images dominates that cost
  * — `serializeDoc` on a relief document measured 159ms at 2000x2000 and 324ms
  * at 3000x3000 against 0.0ms without the pixels, on the machine this repo's
- * caps are tuned for — and the commonest reason a document holds a big image is
- * a mill relief, whose estimate is analytic and never reads a pixel.
+ * caps are tuned for (before the encode was cached) — and the commonest reason a
+ * document holds a big image is a mill relief. Past the card's budget a relief's
+ * estimate is a formula that never reads a pixel; below it (#400) the relief is
+ * posted like any op, so it is one of the ops that DO need them.
  *
  * Two things have to stay true for that shortcut to be safe, and both are
  * asserted below: the ops that DO read pixels still get them, and an estimate
@@ -15,6 +17,10 @@
  */
 import { beforeEach, expect, test } from "vitest";
 import { estimateNeedsImagePixels, estimateOpSeconds } from "../src/cam/gcode";
+import {
+  RELIEF_CARD_PROGRAM_BUDGET_MM,
+  reliefRasterLengthMM,
+} from "../src/cam/reliefEstimate";
 import type { CAMOperation } from "../src/cam/types";
 import { registerEmbeddedImage } from "../src/core/imageManager";
 import { serializeDoc } from "../src/io/fileio";
@@ -33,11 +39,12 @@ beforeEach(() => {
   });
 });
 
-function imageDoc(laser = false): { doc: CADDocument; img: RasterImageEntity } {
+/** At 40 mm the card posts the relief; at 600 mm it is past the budget. Each test asserts which side it is on. */
+function imageDoc(laser = false, sizeMM = 40): { doc: CADDocument; img: RasterImageEntity } {
   const doc = new CADDocument({ width: 300, height: 200 });
   doc.stockThickness = 12;
   if (laser) doc.machineKind = "laser";
-  const img = new RasterImageEntity(IMAGE_ID, { x: 10, y: 10 }, 40, 40, 0);
+  const img = new RasterImageEntity(IMAGE_ID, { x: 10, y: 10 }, sizeMM, sizeMM, 0);
   doc.add(img);
   return { doc, img };
 }
@@ -62,11 +69,20 @@ function engraveOn(img: RasterImageEntity): CAMOperation {
   };
 }
 
-test("a mill relief needs no pixels — its estimate is analytic", () => {
+test("a relief past the card's budget needs no pixels — its estimate is the formula", () => {
+  const { doc, img } = imageDoc(false, 600);
+  const op = engraveOn(img);
+  doc.operations.push(op);
+  expect(reliefRasterLengthMM(op, doc)).toBeGreaterThan(RELIEF_CARD_PROGRAM_BUDGET_MM);
+  expect(estimateNeedsImagePixels(op, doc)).toBe(false);
+});
+
+test("a relief within the budget DOES need pixels — the card posts its program (#400)", () => {
   const { doc, img } = imageDoc();
   const op = engraveOn(img);
   doc.operations.push(op);
-  expect(estimateNeedsImagePixels(op, doc)).toBe(false);
+  expect(reliefRasterLengthMM(op, doc)).toBeLessThanOrEqual(RELIEF_CARD_PROGRAM_BUDGET_MM);
+  expect(estimateNeedsImagePixels(op, doc)).toBe(true);
 });
 
 test("a laser raster engrave DOES need pixels — it posts the real raster", () => {
@@ -103,8 +119,8 @@ test("the estimate payload drops image data, and only that", () => {
   expect({ ...lean, images: undefined }).toEqual({ ...full, images: undefined });
 });
 
-test("dropping the pixels does not change the relief estimate", () => {
-  const { doc, img } = imageDoc();
+test("dropping the pixels does not change a past-budget relief's estimate", () => {
+  const { doc, img } = imageDoc(false, 600);
   const op = engraveOn(img);
   doc.operations.push(op);
 

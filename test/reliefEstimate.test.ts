@@ -1,5 +1,6 @@
 import { test, expect } from "vitest";
-import { estimateOpSeconds } from "../src/cam/gcode";
+import { estimateOpSeconds, generateGCode } from "../src/cam/gcode";
+import { estimateGCodeTime } from "../src/cam/timeEstimate";
 import { reliefEstimateSeconds } from "../src/cam/reliefEstimate";
 import { registerEmbeddedImage } from "../src/core/imageManager";
 import { CADDocument } from "../src/model/document";
@@ -85,10 +86,13 @@ test("reliefEstimateSeconds: a non-relief op is null (caller falls back to G-cod
   expect(reliefEstimateSeconds(finishOp([]), doc)).toBeNull();
 });
 
-test("estimateOpSeconds: a relief uses the cheap ballpark, not the full program", () => {
+test("estimateOpSeconds: a small relief is timed from its program, not this formula (#400)", () => {
+  // The formula is the card's fallback only past RELIEF_CARD_PROGRAM_BUDGET_MM;
+  // test/reliefEstimateVsProgram.test.ts drives both sides of that budget.
   const { doc, img } = reliefDoc();
   const op = finishOp([img.id]);
   const est = estimateOpSeconds(op, doc);
-  expect(est).toBe(reliefEstimateSeconds(op, doc));
+  expect(est).toBeCloseTo(estimateGCodeTime(generateGCode([op], doc)).seconds, 6);
+  expect(est).not.toBe(reliefEstimateSeconds(op, doc));
   expect(est).toBeGreaterThan(0);
 });

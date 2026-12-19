@@ -1991,7 +1991,7 @@ export const en = {
     "noLaserEquivalentTip": "\"{name}\" is a {type} operation: it has no laser toolpath and is skipped during G-code export.",
     "estimateTip": "Estimated run time. Assumes the machine always moves at full speed, so real runs are longer. Enter your machine's speeds in Machine Settings for a closer figure.",
     "estimateTipMotion": "Estimated run time from the speeds in Machine Settings, including slowing for corners. Real runs can still be longer.",
-    "estimateTipRelief": "Rough figure: the raster's length ÷ feed, without looking at the image. It leaves out the plunge and lift at the start of every stretch of raster (steep walls split it into many), and counts blank or shallow areas as full-depth cuts — so the real run can be far longer or shorter. The export preview shows the exact time.",
+    "estimateTipRelief": "Rough figure — this relief is too large to time while you edit, so it uses the raster's length ÷ feed, without looking at the image. It leaves out the plunge and lift at the start of every stretch of raster (steep walls split it into many), and counts blank or shallow areas as full-depth cuts — so the real run can be far longer or shorter. The export preview shows the exact time.",
     "gougeWarning": "Warning · roughing goes below the finish surface",
     "gougeTip": "Roughing clears to {rough} {unit} but the finish op only reaches {finish} {unit} — it will gouge below the final surface. Lower this op's depth or raise its finish allowance.",
     "followsPattern": "↳ follows pattern · cuts {n}",

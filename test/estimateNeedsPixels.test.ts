@@ -3,15 +3,15 @@ import { CADDocument } from "../src/model/document";
 import { RectEntity, RasterImageEntity } from "../src/model/entities";
 import { DEFAULTS, type CAMOperation } from "../src/cam/types";
 import { estimateNeedsImagePixels } from "../src/cam/gcode";
+import { RELIEF_CARD_PROGRAM_BUDGET_MM, reliefRasterLengthMM } from "../src/cam/reliefEstimate";
 
 /**
  * Whether estimating an operation's run time needs the raster PIXELS.
  *
  * It decides what `gcodeWorkerClient` puts in the estimate payload, and the
- * saving is the point: a mill relief's estimate reads its image entity's
- * millimetre size and never looks inside it, so megabytes of base64 can be left
- * out — main-thread work measured at 159ms for a 2000x2000 image and 324ms at
- * 3000x3000, all of which goes away rather than moving somewhere else.
+ * saving is the point: a mill relief past the card's budget is quoted from its
+ * image entity's millimetre size and never looks inside it, so megabytes of
+ * base64 can be left out. (A smaller relief is posted since #400 and needs them.)
  *
  * It had no test. Found while checking whether the comments in this repo that
  * assert an invariant are actually true: this one claimed the predicate answers
@@ -42,10 +42,11 @@ function op(over: Partial<CAMOperation>): CAMOperation {
   } as CAMOperation;
 }
 
-function doc() {
-  const d = new CADDocument({ width: 400, height: 300 });
+/** At 50 mm the card posts a relief on this image; at 800 mm it is past the budget. */
+function doc(imageMM = 50) {
+  const d = new CADDocument({ width: 900, height: 900 });
   const rect = d.add(new RectEntity({ x: 0, y: 0 }, { x: 40, y: 20 }));
-  const image = d.add(new RasterImageEntity("img-1", { x: 0, y: 0 }, 50, 50));
+  const image = d.add(new RasterImageEntity("img-1", { x: 0, y: 0 }, imageMM, imageMM));
   return { d, rect, image };
 }
 
@@ -55,12 +56,21 @@ describe("estimateNeedsImagePixels", () => {
     expect(estimateNeedsImagePixels(op({ type: "profile", entityIds: [rect.id] }), d)).toBe(false);
   });
 
-  it("says no for a relief, whose estimate is analytic", () => {
+  it("says no for a relief past the card's budget, whose estimate is the formula", () => {
     // The saving this exists for: the estimate reads the image's millimetre
-    // size, so the pixels never cross to the worker. The control for the case
+    // size, so the pixels never cross to the worker. The control for the cases
     // below — an image in the op is NOT on its own a reason to send pixels.
+    const { d, image } = doc(800);
+    const relief = op({ type: "engrave", entityIds: [image.id] });
+    expect(reliefRasterLengthMM(relief, d)).toBeGreaterThan(RELIEF_CARD_PROGRAM_BUDGET_MM);
+    expect(estimateNeedsImagePixels(relief, d)).toBe(false);
+  });
+
+  it("says yes for a relief within the budget: the card posts its program (#400)", () => {
     const { d, image } = doc();
-    expect(estimateNeedsImagePixels(op({ type: "engrave", entityIds: [image.id] }), d)).toBe(false);
+    const relief = op({ type: "engrave", entityIds: [image.id] });
+    expect(reliefRasterLengthMM(relief, d)).toBeLessThanOrEqual(RELIEF_CARD_PROGRAM_BUDGET_MM);
+    expect(estimateNeedsImagePixels(relief, d)).toBe(true);
   });
 
   it("says yes when the analytic estimator declines and an image is named", () => {

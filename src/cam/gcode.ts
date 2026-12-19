@@ -26,7 +26,7 @@ import { levelDepthEps, makeRasterXf, rasterField, xfPoint } from "./rasterEngra
 import { STEEP_PASS_LABEL } from "./camTerms";
 import { reliefEncodingFor, reliefToolSupported } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
-import { reliefEstimateSeconds } from "./reliefEstimate";
+import { reliefCardFormulaSeconds } from "./reliefEstimate";
 import { reliefImageIds } from "./reliefOps";
 import { cuspReadout, FINISH_STEPOVER_FRACTION } from "./scallop";
 import { steepSplit } from "./steep";
@@ -3101,11 +3101,11 @@ export function estimateOpSeconds(
     const { female, male } = generateInlayPrograms([op], doc, opts);
     return estimateGCodeTime(female, est).seconds + estimateGCodeTime(male, est).seconds;
   }
-  // A relief's time is analytic (raster distance ÷ feed); generating its whole
-  // program just to measure it blocks the main thread for tens of seconds. It does
-  // not yet know about the machine's acceleration, so its card is the constant-feed
-  // ballpark whatever Machine Settings says.
-  const relief = reliefEstimateSeconds(op, doc);
+  // A relief too big to post on every edit is quoted from its raster length ÷
+  // feed instead (see RELIEF_CARD_PROGRAM_BUDGET_MM). That figure knows nothing of
+  // the image or the machine's speeds, and its card's tooltip says so. A smaller
+  // relief falls through and is timed from its program like everything else.
+  const relief = reliefCardFormulaSeconds(op, doc);
   if (relief !== null) return relief;
   return estimateGCodeTime(generateGCode([op], doc, opts), est).seconds;
 }
@@ -3128,11 +3128,11 @@ export function estimateOpSeconds(
  * names rather than which branch the estimator took, so an op type that grows a
  * new analytic path is still classified correctly.
  *
- * The commonest heavy document needs no pixels at all: a mill relief's estimate
- * reads its image entity's millimetre size and never looks inside it. That lets
- * gcodeWorkerClient leave megabytes of base64 out of the estimate payload —
- * main-thread work that measured 159ms for a 2000x2000 image and 324ms at
- * 3000x3000, all of which goes away rather than moving somewhere else.
+ * A relief past the card's budget needs no pixels: its estimate reads the image
+ * entity's millimetre size and never looks inside it, so gcodeWorkerClient
+ * leaves the base64 out of that payload. A smaller relief is posted, so it does
+ * need them (#400) — the encode is cached now, so that measured 20 ms for a
+ * 3000×3000 image after the first time, not the 324 ms it once was.
  *
  * A wrong answer is safe in one direction only, and it is the likely one: say
  * "false" when pixels were needed and the generator throws, the worker reports
@@ -3140,7 +3140,7 @@ export function estimateOpSeconds(
  * never a wrong one.
  */
 export function estimateNeedsImagePixels(op: CAMOperation, doc: CADDocument): boolean {
-  if (reliefEstimateSeconds(op, doc) !== null) return false;
+  if (reliefCardFormulaSeconds(op, doc) !== null) return false;
   return reliefImageIds(op, doc).length > 0;
 }
 

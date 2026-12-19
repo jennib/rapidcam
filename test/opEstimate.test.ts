@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { RELIEF_CARD_PROGRAM_BUDGET_MM, reliefRasterLengthMM } from "../src/cam/reliefEstimate";
 import { expect, test, vi } from "vitest";
 import { type GCodeOptions, estimateOpSeconds } from "../src/cam/gcode";
 import type { OpEstimateResult } from "../src/cam/gcodeWorkerClient";
@@ -352,9 +353,9 @@ test("the card's tooltip names the model its number came from", () => {
   expect(mgr.estimateTipKey(op)).toBe("opItem.estimateTipMotion");
 });
 
-test("a relief card never claims the machine's speeds — it says what it IS instead", () => {
-  // A relief's time is raster length ÷ feed (reliefEstimateSeconds), which does not
-  // know about acceleration. Saying it "uses the speeds in Machine Settings" would
+test("a past-budget relief card never claims the machine's speeds — it says what it IS instead", () => {
+  // A relief too big to post on every edit is timed as raster length ÷ feed
+  // (reliefCardFormulaSeconds), which does not know about acceleration. Saying it "uses the speeds in Machine Settings" would
   // quote a model the number did not come from, and saying it is the generic full-speed
   // estimate would hide that it never read the image. It gets its own tooltip.
   registerEmbeddedImage({
@@ -364,9 +365,9 @@ test("a relief card never claims the machine's speeds — it says what it IS ins
     height: 4,
     data: btoa(String.fromCharCode(...new Array(16).fill(0))),
   });
-  const doc = new CADDocument({ width: 60, height: 60 });
+  const doc = new CADDocument({ width: 800, height: 800 });
   doc.stockThickness = 10;
-  const img = doc.add(new RasterImageEntity("img-tip", { x: 10, y: 10 }, 20, 20, 0));
+  const img = doc.add(new RasterImageEntity("img-tip", { x: 10, y: 10 }, 600, 600, 0));
   const relief: CAMOperation = {
     id: "rel",
     name: "relief",
@@ -387,8 +388,15 @@ test("a relief card never claims the machine's speeds — it says what it IS ins
     rasterDotPitch: 0.5,
   };
   doc.operations.push(relief);
+  expect(reliefRasterLengthMM(relief, doc)).toBeGreaterThan(RELIEF_CARD_PROGRAM_BUDGET_MM);
   const mgr = new OpEstimateManager(doc, () => ({ motion: { accel: 200 } }));
   expect(mgr.estimateTipKey(relief)).toBe("opItem.estimateTipRelief");
+  // A relief within the budget IS timed with those speeds (#400), and says so.
+  img.widthMM = 20;
+  img.heightMM = 20;
+  expect(mgr.estimateTipKey(relief)).toBe("opItem.estimateTipMotion");
+  img.widthMM = 600;
+  img.heightMM = 600;
   // ...and with no speeds saved it is still the relief wording, not the generic one.
   expect(new OpEstimateManager(doc, () => ({})).estimateTipKey(relief)).toBe(
     "opItem.estimateTipRelief",
