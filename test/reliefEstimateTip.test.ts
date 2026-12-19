@@ -2,15 +2,17 @@
 /**
  * The op card's time tooltip says what the number IS.
  *
- * A mill relief's card time is raster length ÷ feed and never reads the image, so
- * it can be off by 2× either way (test/reliefEstimateVsProgram.test.ts measures
- * it). The tooltip for exactly those cards says so; every other card keeps the
- * generic one. Both halves are asserted, because the failure that matters here is
+ * A mill relief too big to post on every edit gets a card time of raster length ÷
+ * feed, which never reads the image, so it can be off by 2× either way
+ * (test/reliefEstimateVsProgram.test.ts measures it). The tooltip for exactly
+ * those cards says so. Every other card keeps the generic one — a smaller relief
+ * included, since #400 times it from its real program. Both halves are asserted, because the failure that matters here is
  * quiet: a relief card captioned like a measurement, or a profile card captioned
  * as a guess it is not.
  */
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { RELIEF_CARD_PROGRAM_BUDGET_MM, reliefRasterLengthMM } from "../src/cam/reliefEstimate";
 import type { CAMOperation } from "../src/cam/types";
 import { registerEmbeddedImage } from "../src/core/imageManager";
 import { t } from "../src/i18n";
@@ -54,7 +56,8 @@ function mount(doc: CADDocument): HTMLElement {
 const titles = (host: HTMLElement): string[] =>
   [...host.querySelectorAll<HTMLElement>(".tp-op-time, .tp-op-group-est")].map((e) => e.title);
 
-function imageDoc(laser = false): { doc: CADDocument; img: RasterImageEntity } {
+/** At 40 mm the card posts the relief; at 600 mm it is past the budget. */
+function imageDoc(laser = false, sizeMM = 40): { doc: CADDocument; img: RasterImageEntity } {
   registerEmbeddedImage({
     id: "tip-img",
     name: "tip-img",
@@ -62,10 +65,10 @@ function imageDoc(laser = false): { doc: CADDocument; img: RasterImageEntity } {
     height: 2,
     data: btoa(String.fromCharCode(0, 128, 200, 255)),
   });
-  const doc = new CADDocument({ width: 200, height: 200 });
+  const doc = new CADDocument({ width: 700, height: 700 });
   doc.stockThickness = 10;
   if (laser) doc.machineKind = "laser";
-  const img = doc.add(new RasterImageEntity("tip-img", { x: 10, y: 10 }, 40, 40, 0));
+  const img = doc.add(new RasterImageEntity("tip-img", { x: 10, y: 10 }, sizeMM, sizeMM, 0));
   return { doc, img };
 }
 
@@ -74,17 +77,28 @@ test("the two tooltips are different, real strings", () => {
   expect(RELIEF()).not.toBe("opItem.estimateTipRelief"); // a missing key reads back as itself
 });
 
-test("a lone relief finish card carries the relief tooltip", () => {
-  const { doc, img } = imageDoc();
-  doc.operations.push(opBase({ type: "engrave", entityIds: [img.id] }));
+test("a relief finish card past the budget carries the relief tooltip", () => {
+  const { doc, img } = imageDoc(false, 600);
+  const op = opBase({ type: "engrave", entityIds: [img.id] });
+  doc.operations.push(op);
+  expect(reliefRasterLengthMM(op, doc)).toBeGreaterThan(RELIEF_CARD_PROGRAM_BUDGET_MM);
   expect(titles(mount(doc))).toEqual([RELIEF()]);
 });
 
-test("both rows of a rough + finish relief group carry it", () => {
+test("a relief within the budget is timed from its program, so it is not captioned a guess", () => {
+  const { doc, img } = imageDoc();
+  const op = opBase({ type: "engrave", entityIds: [img.id] });
+  doc.operations.push(op);
+  expect(reliefRasterLengthMM(op, doc)).toBeLessThanOrEqual(RELIEF_CARD_PROGRAM_BUDGET_MM);
+  expect(titles(mount(doc))).toEqual([GENERIC()]);
+});
+
+test("neither row of the medallion's rough + finish group is captioned a guess any more", () => {
+  // Both were RELIEF until #400: the finish card read 2500 s against a 5012 s program.
   const file = JSON.parse(readFileSync("examples/relief-medallion.rcam", "utf8")) as RcamFile;
   const doc = new CADDocument({ width: 10, height: 10 });
   applyFile(doc, file);
-  expect(titles(mount(doc))).toEqual([RELIEF(), RELIEF()]);
+  expect(titles(mount(doc))).toEqual([GENERIC(), GENERIC()]);
 });
 
 test("a profile card keeps the generic tooltip", () => {

@@ -54,9 +54,10 @@ function request(
   // after ops change, so its serialization cost is paid during editing rather
   // than when the user asked for a program. Base64-ing the images dominates
   // that cost — a relief document measured 159ms here at 2000x2000 and 324ms at
-  // 3000x3000, against 0.0ms without them — and a mill relief's estimate, the
-  // commonest reason a document HAS a big image, is analytic and never reads
-  // them. See estimateNeedsImagePixels; a false negative costs a missing time,
+  // 3000x3000, against 0.0ms without them (before the encode was cached; 20 ms
+  // at 3000x3000 since) — and a mill relief past the card's budget, the
+  // commonest reason a document HAS a big image, is quoted from a formula that
+  // never reads them. See estimateNeedsImagePixels; a false negative costs a missing time,
   // not a wrong one.
   const embedImages =
     kind !== "estimate" || (ops ?? []).some((op) => estimateNeedsImagePixels(op, doc));

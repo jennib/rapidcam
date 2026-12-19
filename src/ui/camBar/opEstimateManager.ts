@@ -16,8 +16,8 @@
  * image. On a relief document that measured 159ms (2000×2000) to 324ms
  * (3000×3000) per batch, MORE than the generation it offloads. Two things fixed
  * that: the images are left out unless a pending op's estimate actually reads
- * pixels (`estimateNeedsImagePixels`) — a relief's own estimate is analytic, see
- * cam/reliefEstimate.ts — and what does get embedded is now encoded once and
+ * pixels (`estimateNeedsImagePixels`) — a relief past the card's budget is
+ * quoted from a formula, see cam/reliefEstimate.ts — and what does get embedded is now encoded once and
  * cached on the registry entry (core/imageManager, core/fontManager), which
  * matters far more for autosave than for this path. What remains is
  * `doc.snapshot()`, measured at 0.7ms for 1238 entities: not worth chasing.
@@ -29,7 +29,7 @@
 
 import type { GCodeOptions } from "../../cam/gcode";
 import { estimateOpsInWorker, type OpEstimateResult } from "../../cam/gcodeWorkerClient";
-import { reliefEstimateSeconds } from "../../cam/reliefEstimate";
+import { reliefCardFormulaSeconds } from "../../cam/reliefEstimate";
 import { formatDuration } from "../../cam/timeEstimate";
 import type { CAMOperation } from "../../cam/types";
 import type { CADDocument } from "../../model/document";
@@ -125,7 +125,9 @@ export class OpEstimateManager {
    * Which tooltip a card's time should carry. The number and its caveat have to come
    * from the same place, or the card quotes a model it isn't using:
    *
-   *  - a mill RELIEF: raster length ÷ feed, never reading the image, so it can be off
+   *  - a mill RELIEF too big to post on every edit (`reliefCardFormulaSeconds`; a
+   *    smaller one is timed from its program and takes the wordings below):
+   *    raster length ÷ feed, never reading the image, so it can be off
    *    by a factor of two either way (test/reliefEstimateVsProgram.test.ts measures
    *    how) and it knows nothing of the machine's speeds. It says so, and this wins
    *    over the machine-speed wording: such a card must not claim it uses speeds it
@@ -137,7 +139,7 @@ export class OpEstimateManager {
   public estimateTipKey(
     op: CAMOperation,
   ): "opItem.estimateTip" | "opItem.estimateTipMotion" | "opItem.estimateTipRelief" {
-    if (reliefEstimateSeconds(op, this.doc) !== null) return "opItem.estimateTipRelief";
+    if (reliefCardFormulaSeconds(op, this.doc) !== null) return "opItem.estimateTipRelief";
     return this.getGcodeOpts().motion ? "opItem.estimateTipMotion" : "opItem.estimateTip";
   }
 

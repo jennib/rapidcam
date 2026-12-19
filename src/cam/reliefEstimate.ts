@@ -33,9 +33,11 @@
  * (image size, op settings) can know which of them applies. An accurate card
  * needs the image — see that test's header for what that would cost.
  *
- * The op card says all this in its tooltip (`opItem.estimateTipRelief`); the
- * export preview and a single-op export both time the real posted program, so
- * they are exact.
+ * So the op card uses this formula only for a relief too big to post on every
+ * edit (`reliefCardFormulaSeconds`, below); anything smaller is timed from its
+ * real program, like every other op. A card that does fall back says so in its
+ * tooltip (`opItem.estimateTipRelief`); the export preview and a single-op
+ * export both time the real posted program, so they are exact.
  *
  * Returns null when the op is not a mill relief (caller falls back to the full
  * program, which stays accurate for every other op type).
@@ -93,4 +95,40 @@ export function reliefRasterLengthMM(op: CAMOperation, doc: CADDocument): number
     rows = ent.heightMM / reliefSpacing(op).lineInterval;
   }
   return rows * ent.widthMM * passes;
+}
+
+/**
+ * Raster length up to which the op card posts a relief's real program to time it,
+ * rather than quote the formula above (#400).
+ *
+ * The card runs on a debounce after every edit, in the G-code worker, and the
+ * worker is the one an export waits behind, so this is a budget on that wait.
+ * Measured 2026-12-19 in Node on the dev machine, generate + time: the medallion's
+ * finish (100 m of raster) 0.7 s, a 300 mm photo at 0.5 mm rows (180 m) 2.7–3 s —
+ * cost grows faster than the length (src/io/aiCheck.ts's dry-run budget measured
+ * the same curve: 120 m 0.3 s, 220 m 0.8 s, 420 m 4 s). 120 m keeps the wait
+ * near a second and takes in the shipped medallion with room to spare.
+ *
+ * Posting also means the estimate ships the image's pixels to the worker. That
+ * was the other reason for the shortcut, and it has mostly gone: the base64 is
+ * encoded once and cached (core/imageManager), so a 3000×3000 photo measured
+ * 570 ms the first time — which autosave pays anyway — and 20 ms after.
+ */
+export const RELIEF_CARD_PROGRAM_BUDGET_MM = 120_000;
+
+/**
+ * The op card's shortcut: the formula's seconds for a mill relief past
+ * {@link RELIEF_CARD_PROGRAM_BUDGET_MM}, and null for everything else — a smaller
+ * relief included, which the caller times from its real program like any op.
+ *
+ * Every question "is this card a formula?" asks THIS function: the estimate
+ * (`estimateOpSeconds`), whether its payload needs pixels
+ * (`estimateNeedsImagePixels`) and which tooltip it carries. One answer, so a
+ * card can never show the program's number under the formula's caveat, or post
+ * a program without the pixels it reads.
+ */
+export function reliefCardFormulaSeconds(op: CAMOperation, doc: CADDocument): number | null {
+  const lenMM = reliefRasterLengthMM(op, doc);
+  if (lenMM === null || lenMM <= RELIEF_CARD_PROGRAM_BUDGET_MM) return null;
+  return reliefEstimateSeconds(op, doc);
 }

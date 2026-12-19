@@ -24,25 +24,25 @@
  *     reliefs of the same size and settings get the same number, and their
  *     programs differ by 3×. The error is in the image, not in the arithmetic.
  *
- * (2) and (3) are KNOWN DIVERGENCE tests: they pin a gap that exists, with a band
- * around the measured value, so that the card's tooltip (`opItem.estimateTipRelief`,
- * which makes exactly these claims) is driven by something and so that fixing the
- * gap is noticed. They are written to be FLIPPED, not worked around: if the card
- * starts using the real program (the accurate fix — see below), delete this
- * section and assert a tight tolerance on the medallion instead.
+ * (2) and (3) are KNOWN DIVERGENCE tests: they pin a gap that exists IN THE
+ * FORMULA, with a band around the measured value. The formula is still what a
+ * card shows for a relief past RELIEF_CARD_PROGRAM_BUDGET_MM, and that card's
+ * tooltip (`opItem.estimateTipRelief`) makes exactly these claims, so they stay.
  *
- * THE ACCURATE FIX, and why it was not taken here: generate the program when it
- * is affordable. Measured cost is ~5 ms per 1000 cells in Node (250k cells →
- * 504k lines → 1.3 s + 0.55 s to parse), roughly linear, in the worker, on every
- * debounced edit of a relief op; plus shipping the image pixels in the estimate
- * payload, which test/estimatePayload.test.ts deliberately leaves out. That is a
- * design decision about a documented shortcut, so it is the owner's.
+ * THE ACCURATE FIX, taken in #400 (2026-12-19): below that budget the card posts
+ * the real program and times it, so the medallion's card IS its program. The last
+ * section of this file drives both sides of the budget.
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { generateGCode } from "../src/cam/gcode";
+import { estimateOpSeconds, type GCodeOptions, generateGCode } from "../src/cam/gcode";
 import { wordMap } from "../src/cam/gcodeWords";
-import { reliefEstimateSeconds } from "../src/cam/reliefEstimate";
+import {
+  RELIEF_CARD_PROGRAM_BUDGET_MM,
+  reliefCardFormulaSeconds,
+  reliefEstimateSeconds,
+  reliefRasterLengthMM,
+} from "../src/cam/reliefEstimate";
 import { DEFAULT_RAPID_RATE, estimateGCodeTime } from "../src/cam/timeEstimate";
 import type { CAMOperation } from "../src/cam/types";
 import { registerEmbeddedImage } from "../src/core/imageManager";
@@ -329,5 +329,66 @@ describe("examples/relief-medallion.rcam", () => {
     const k = timeByKind(post(rough, doc), rough.plungeRate);
     expect(k.cut).toBeLessThan(0.4 * analytic(rough, doc));
     expect(k.plunge + k.rapid).toBeGreaterThan(0.5 * (k.plunge + k.cut + k.rapid));
+  });
+});
+
+// --- the card: the real program when it is affordable (#400) --------------------
+
+describe("the op card times the real program when the relief is small enough", () => {
+  function medallion(): { doc: CADDocument; rough: CAMOperation; finish: CAMOperation } {
+    const file = JSON.parse(readFileSync("examples/relief-medallion.rcam", "utf8")) as RcamFile;
+    const doc = new CADDocument({ width: 10, height: 10 });
+    applyFile(doc, file);
+    const rough = doc.operations.find((o) => o.type === "relief-rough");
+    const finish = doc.operations.find((o) => o.type === "engrave");
+    if (!rough || !finish) throw new Error("the example no longer holds a rough and a finish");
+    return { doc, rough, finish };
+  }
+  const exact = (op: CAMOperation, doc: CADDocument, opts: GCodeOptions = {}) =>
+    estimateGCodeTime(generateGCode([op], doc, opts), { motion: opts.motion }).seconds;
+
+  test("the medallion's finish card IS its program (was 2500 s on the card vs 5012 s)", () => {
+    const { doc, finish } = medallion();
+    expect(reliefRasterLengthMM(finish, doc)).toBeLessThanOrEqual(RELIEF_CARD_PROGRAM_BUDGET_MM);
+    expect(reliefCardFormulaSeconds(finish, doc)).toBeNull();
+    const card = estimateOpSeconds(finish, doc, {});
+    expect(card).toBeCloseTo(exact(finish, doc), 6);
+    // The gap the formula left: still there in the formula, gone from the card.
+    expect(card / analytic(finish, doc)).toBeGreaterThan(1.6);
+  });
+
+  test("…and the rough card too", () => {
+    const { doc, rough } = medallion();
+    expect(estimateOpSeconds(rough, doc, {})).toBeCloseTo(exact(rough, doc), 6);
+  });
+
+  test("two reliefs of one size and settings now get different numbers", () => {
+    const solid = reliefDoc("solid");
+    const disk = reliefDoc("diskOnWhite");
+    const a = estimateOpSeconds(finishOp(solid.img), solid.doc, {});
+    const b = estimateOpSeconds(finishOp(disk.img), disk.doc, {});
+    // The formula gives both the same number (see the KNOWN DIVERGENCE above).
+    expect(a / b).toBeGreaterThan(1.5);
+  });
+
+  test("the card uses the machine's speeds, which the formula never read", () => {
+    const { doc, finish } = medallion();
+    // A slow machine: 50 mm/s² and a 1000 mm/min Z.
+    const opts: GCodeOptions = { motion: { rapidXY: 5000, rapidZ: 1000, accel: 50 } };
+    const slow = estimateOpSeconds(finish, doc, opts);
+    expect(slow).toBeCloseTo(exact(finish, doc, opts), 6);
+    expect(slow).toBeGreaterThan(estimateOpSeconds(finish, doc, {}));
+  });
+
+  test("past the budget the card keeps the formula, without posting anything", () => {
+    const { doc } = reliefDoc("solid");
+    const big = doc.add(new RasterImageEntity(shapedImage(SHAPES.solid), { x: 0, y: 0 }, 400, 400, 0));
+    const op = finishOp(big);
+    expect(reliefRasterLengthMM(op, doc)).toBeGreaterThan(RELIEF_CARD_PROGRAM_BUDGET_MM);
+    const t0 = performance.now();
+    expect(estimateOpSeconds(op, doc, {})).toBe(reliefEstimateSeconds(op, doc));
+    expect(reliefCardFormulaSeconds(op, doc)).toBe(reliefEstimateSeconds(op, doc));
+    // Posting this would take tens of seconds; the formula is arithmetic.
+    expect(performance.now() - t0).toBeLessThan(500);
   });
 });
