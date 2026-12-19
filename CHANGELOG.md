@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.15.0] — 2026-12-19
+
 ### Added
 
 - **Plugin commands: tools that work on the shapes you select.** A plugin can now add a command. Select some shapes, then run it from the **Plugins** menu or from **right-click → Plugins**. A command with settings asks for them first and remembers them. The first plugin is **Shape tools**, on the plugin list's **Browse** tab. **Simplify polylines** removes the points within a tolerance of the line, for DXF imports with thousands of points per curve, and **Bolt circle** draws holes evenly round a selected circle's centre.
