@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Pick your machine in Machine Settings.** A new "Your machine" list holds 47 routers, from a 3018 to a 5×12 ShopBot, grouped by size. Picking one fills in its bed travel X and Y in your units; the numbers stay editable, and Save stores them as before. The travel is what pre-flight checks a job against and what spoilboard surfacing covers, so a new mill user no longer has to look it up. Not listed? Leave it on "Not listed" and type the travel in.
 - **Plugins: a list to browse, ZIP packages, and updates.**
   - **Browse** in **Insert → Plugins…** lists plugins to install with one click, as **Official** and **Community**. It starts with two official ones: a **Cabinet door** with 35 mm hinge cups, pilot holes and its toolpaths, and the example flange. Each plugin on the list is pinned to one file by its SHA-256 hash, and the app refuses a download that doesn't match, so what was reviewed is what runs. To get a plugin listed, open a pull request; the guide says how.
   - **ZIP packages.** **Install from file…** also takes a `.zip` holding `plugin.js` and an optional README, which the dialog shows under **Read me**.

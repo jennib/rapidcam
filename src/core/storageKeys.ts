@@ -84,6 +84,9 @@ export const StorageKeys = {
    *  Absent is the DEFAULT and must stay usable: requiring a bed size before you
    *  can draw is the setup friction this app exists to avoid. */
   machineBed: "rcam:machine:bed",
+  /** Which listed machine (cam/machinePresets.ts id) filled in the bed, or absent.
+   *  Only remembers the pick for the dialog; the bed itself is `machineBed`. */
+  machinePreset: "rcam:machine:preset",
   /** How the (mill) machine moves, as JSON `{ rapidXY?, rapidZ?, accel? }` — rapid
    *  speeds in mm/min and acceleration in mm/s². Absent is the DEFAULT and must
    *  stay usable: it simply means the run-time estimate stays a constant-feed
