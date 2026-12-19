@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Send to machine: a reply that comes too late no longer answers the wrong command.** RapidCAM pairs each `ok` from the controller with a command by order, because GRBL replies carry no label. When a command went unanswered and was given up on, its `ok` could still arrive later and be taken as the answer to whatever was sent next: an unlock or a jog reported done before it had run. Now, once a command times out, RapidCAM sends no further lines and says to press **STOP** (or reconnect). STOP, hold and status requests still go out. After STOP, RapidCAM waits for the controller's start-up line (`Grbl …`) before it sends anything, so a reply from before the reset can't be mistaken for a new one. STOP also sends one reset instead of two. A command can still wait as long as it needs while the controller reports it is busy, as before. Checked on a grblHAL simulator with a reply held back past the timeout. Not yet tried on a real controller.
+
 ## [2.15.0] — 2026-12-19
 
 ### Added

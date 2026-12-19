@@ -318,6 +318,24 @@ export class CommandCancelledError extends Error {
   }
 }
 
+/**
+ * A line refused without being sent, because an earlier command timed out and its reply may
+ * still be on the way. Replies are paired with commands by position, so that late reply would
+ * answer this one. A soft reset (STOP) or reconnecting puts the link back in step.
+ */
+export class ControllerOutOfStepError extends Error {
+  constructor(lostCommand: string) {
+    super(
+      `The controller did not answer "${lostCommand}", so its replies can no longer be matched ` +
+        "to commands. Press STOP to reset it, or reconnect, before sending anything else.",
+    );
+    this.name = "ControllerOutOfStepError";
+  }
+}
+
+/** The line GRBL, grblHAL and FluidNC all print on coming back from a reset: "Grbl 1.1h ['$' for help]". */
+const RESET_BANNER = /^grbl/i;
+
 export interface WebSerialEngineOptions {
   /**
    * How long `connect()` waits after opening the port before it talks to the
@@ -337,6 +355,13 @@ export interface WebSerialEngineOptions {
    * that never answers `?` ever waits this out; see `finishQueuedMoves`.
    */
   drainQuietMs?: number;
+  /**
+   * After a soft reset, how long line commands wait for the controller's banner before they
+   * are sent anyway. Default 1500. Replies that arrive before the banner belong to commands
+   * sent before the reset; holding new lines back until then keeps them from being paired with
+   * one. Only a controller that prints no banner ever waits this out.
+   */
+  resetWaitMs?: number;
 }
 
 /** One command waiting for its `ok` / `error`. See {@link WebSerialEngine.pendingResponses}. */
@@ -389,6 +414,17 @@ export class WebSerialEngine {
   private readonly bootWaitMs: number;
   private readonly commandTimeoutMs: number;
   private readonly drainQuietMs: number;
+  private readonly resetWaitMs: number;
+  /**
+   * The command that timed out, while its reply may still come. Set, every line command is
+   * refused (see {@link ControllerOutOfStepError}); a soft reset or a new connection clears it.
+   */
+  private outOfStep: string | null = null;
+  /** Settles when the controller has printed its banner after a soft reset (or `resetWaitMs` passed). */
+  private resync: Promise<void> | null = null;
+  private endResync: (() => void) | null = null;
+  /** Counts soft resets, so a command that was waiting for one banner knows another reset overtook it. */
+  private resetCount = 0;
   /** When the last status report arrived (synthetic Connected/Disconnected ones included). */
   private lastStatusAt = 0;
   /** `navigator.serial`, and the listener that notices the cable being pulled. */
@@ -399,6 +435,7 @@ export class WebSerialEngine {
     this.bootWaitMs = opts.bootWaitMs ?? 1000;
     this.commandTimeoutMs = opts.commandTimeoutMs ?? 30000;
     this.drainQuietMs = opts.drainQuietMs ?? 1500;
+    this.resetWaitMs = opts.resetWaitMs ?? 1500;
   }
 
   /**
@@ -472,6 +509,9 @@ export class WebSerialEngine {
       await this.disconnect();
     }
 
+    // A new connection starts with nothing owed, and the handshake below resets the controller.
+    this.outOfStep = null;
+
     let opened = false;
     try {
       const serial = (navigator as any).serial;
@@ -526,6 +566,8 @@ export class WebSerialEngine {
     // Nothing will answer a command now, and a waiter left in the queue would take
     // the first reply of the next connection.
     this.flushPending(reason);
+    this.outOfStep = null;
+    this.finishResync();
 
     if (this.readAbortController) {
       this.readAbortController.abort();
@@ -731,6 +773,11 @@ export class WebSerialEngine {
 
     this.emitLog(line, "in");
 
+    if (RESET_BANNER.test(line)) {
+      this.finishResync();
+      return;
+    }
+
     // 2. Response resolution for command promises
     if (isCommandResponse(line)) {
       const waiting = this.pendingResponses.shift();
@@ -786,6 +833,17 @@ export class WebSerialEngine {
     const trimmed = cmd.trim();
     if (!trimmed) return "ok";
 
+    // After a soft reset, wait for the banner: a reply before it answers a line sent before
+    // the reset. A second reset while waiting means the operator stopped again: send nothing.
+    while (this.resync) {
+      const resetsBefore = this.resetCount;
+      await this.resync;
+      if (this.resetCount !== resetsBefore) {
+        throw new CommandCancelledError(`Command cancelled (controller reset): "${trimmed}"`);
+      }
+    }
+    if (this.outOfStep !== null) throw new ControllerOutOfStepError(this.outOfStep);
+
     this.emitLog(trimmed, "out");
 
     return new Promise((resolve, reject) => {
@@ -811,6 +869,8 @@ export class WebSerialEngine {
             return;
           }
           this.removePending(waiting);
+          // Its reply may still come, and would answer the next command: stop sending lines.
+          this.outOfStep = trimmed;
           reject(new Error(`Command timed out: "${trimmed}"`));
         }, timeoutMs);
       };
@@ -853,12 +913,42 @@ export class WebSerialEngine {
 
   /** Soft reset (Ctrl+X / 0x18) — aborts motions and resets alarms/queue. */
   public async reset(): Promise<void> {
-    // The controller discards its input on a reset, so a line it had received but
-    // not yet answered never will be. Cancel those waiters now, before the reset
-    // byte is even written, rather than leave them to time out 30 s later — or to
-    // take the reply meant for whatever is sent next.
+    await this.softReset("");
+  }
+
+  /**
+   * Write `prefix` then the soft-reset byte, and put the link back in step. The controller
+   * discards its input on a reset, so a line it had received but not yet answered never will
+   * be: cancel those waiters now, before the byte is even written, rather than leave them to
+   * time out 30 s later or to take the reply meant for whatever is sent next. A reply already
+   * on the wire can still arrive, so line commands wait for the banner that ends the reset.
+   */
+  private async softReset(prefix: string): Promise<void> {
     this.flushPending("controller reset");
-    await this.writeRaw("\x18");
+    this.outOfStep = null;
+    this.startResync();
+    await this.writeRaw(`${prefix}\x18`);
+  }
+
+  private startResync(): void {
+    this.finishResync(); // a command waiting on the previous reset sees the count change
+    this.resetCount++;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const done = new Promise<void>((resolve) => {
+      this.endResync = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+    timer = setTimeout(() => this.finishResync(), this.resetWaitMs);
+    this.resync = done;
+  }
+
+  private finishResync(): void {
+    const end = this.endResync;
+    this.resync = null;
+    this.endResync = null;
+    end?.();
   }
 
   /** Feed Hold / Pause ('!') — immediately decelerates to a stop. */
@@ -875,18 +965,15 @@ export class WebSerialEngine {
 
   /** Emergency Stop / Abort: immediately feed-holds, cancels active jogs, resets controller (0x18), and halts stream. */
   public async emergencyStop(): Promise<void> {
-    // abortStream() flags the stream, cancels the waiting commands and sends 0x18.
-    // Its write can fail if the port is gone, and nothing else is awaiting it.
-    const aborting = this.abortStream().catch((e) => {
-      console.warn("[WebSerial] Error aborting the stream during emergency stop:", e);
-    });
-    this.isPaused = false;
+    this.markStreamAborted();
+    // Hold, cancel any jog, then ONE soft reset. (It used to send a second reset after the
+    // stream's own: two banners, and a command sent after the first could be wiped by the
+    // second.) The write fails if the port is gone; STOP must never throw.
     try {
-      await this.writeRaw("!\x85\x18");
+      await this.softReset("!\x85");
     } catch (e) {
       console.warn("[WebSerial] Error during emergency stop:", e);
     }
-    await aborting;
   }
 
   /** Jog cancel (0x85) — immediately halts active jogging. */
@@ -1117,7 +1204,11 @@ export class WebSerialEngine {
         // A cancelled line means the controller was reset or the port closed under the stream:
         // nothing is left running to hold. Any other failure (a timeout, a write that failed)
         // leaves the controller with whatever it had already queued.
-        const held = err instanceof CommandCancelledError ? false : await this.holdAfterError();
+        // A line refused because the link is out of step was never sent: the hold, if one was
+        // due, went out with the timeout that put it there.
+        const nothingToHold =
+          err instanceof CommandCancelledError || err instanceof ControllerOutOfStepError;
+        const held = nothingToHold ? false : await this.holdAfterError();
         return reportProgress(lineIndex, "error", rawLine, err.message, held);
       }
 
@@ -1206,12 +1297,16 @@ export class WebSerialEngine {
    * `aborted` at once instead of sitting out that line's timeout.
    */
   public async abortStream(): Promise<void> {
+    this.markStreamAborted();
+    await this.reset();
+  }
+
+  private markStreamAborted(): void {
     this.streamAbortRequested = true;
     this.isPaused = false;
     if (this.toolChangeResolver) {
       this.toolChangeResolver();
     }
-    await this.reset();
   }
 }
 
