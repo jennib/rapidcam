@@ -1,6 +1,6 @@
 {
   "name": "rapidcam",
-  "version": "2.14.0",
+  "version": "2.15.0",
   "description": "RapidCAM — parametric CAD/CAM for desktop CNC: sketch, constrain, generate toolpaths and G-code.",
   "homepage": "https://rapidcam.app",
   "license": "UNLICENSED",
