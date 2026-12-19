@@ -15,6 +15,7 @@
  * controller stored. Two fields, not a profile library.
  */
 
+import { machinePreset } from "../cam/machinePresets";
 import { DEFAULT_MILL_POST } from "../cam/postprocessors/controllers";
 import type { MachineMotion } from "../cam/timeEstimate";
 import type { TuftMachine } from "../cam/tufting/tuftMachine";
@@ -520,6 +521,29 @@ export function setBed(bed: MachineBed | null): void {
     if (bed && bed.width > 0 && bed.height > 0) {
       localStorage.setItem(BED_KEY, `${bed.width}x${bed.height}`);
     } else localStorage.removeItem(BED_KEY);
+  } catch {
+    /* private mode / storage disabled — preference simply doesn't persist */
+  }
+}
+
+/**
+ * Which listed machine the owner picked in Machine Settings, or null. It only
+ * lets the dialog show that pick again: the travel it filled in is stored by
+ * {@link setBed} like any typed size, and an unknown id reads as null.
+ */
+export function getMachinePresetId(): string | null {
+  try {
+    return machinePreset(localStorage.getItem(StorageKeys.machinePreset))?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Remember the picked machine; null clears it. */
+export function setMachinePresetId(id: string | null): void {
+  try {
+    if (id && machinePreset(id)) localStorage.setItem(StorageKeys.machinePreset, id);
+    else localStorage.removeItem(StorageKeys.machinePreset);
   } catch {
     /* private mode / storage disabled — preference simply doesn't persist */
   }

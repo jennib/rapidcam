@@ -61,6 +61,9 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // Re-nest parts on sheets: last sheet size and options. New surface, new
   // key, no predecessor.
   "nestSettings",
+  // Machine Settings: which listed machine filled in the bed (cam/machinePresets.ts).
+  // New surface, new key, no predecessor.
+  "machinePreset",
   // Machine Settings > Experimental: check cuts against the drawing. New
   // surface, new key, no predecessor; an absent key means off.
   "drawingCheck",

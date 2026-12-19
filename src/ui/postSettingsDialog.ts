@@ -1,5 +1,12 @@
 import { ARC_TOL_DEFAULT, circumference, defaultRotarySettings } from "../cam/klein";
 import { getLaserPost, laserPostOptions } from "../cam/laserposts";
+import {
+  MACHINE_PRESET_CATEGORIES,
+  MACHINE_PRESETS,
+  type MachinePresetCategory,
+  machinePreset,
+  machinePresetLabel,
+} from "../cam/machinePresets";
 import { isBinaryLaserPost } from "../cam/laserposts/base";
 import { MILL_CONTROLLERS } from "../cam/postprocessors/controllers";
 import {
@@ -11,6 +18,7 @@ import {
   getHasToolChanger,
   getPauseAtManualToolChange,
   getMachineHasCoolant,
+  getMachinePresetId,
   getMotion,
   getPostFor,
   getRotaryAxisWord,
@@ -26,6 +34,7 @@ import {
   setHasToolChanger,
   setPauseAtManualToolChange,
   setMachineHasCoolant,
+  setMachinePresetId,
   setMotion,
   setPostFor,
   setRotaryAxisWord,
@@ -181,6 +190,39 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   const bedNote = document.createElement("p");
   bedNote.className = "post-settings-note";
   bedNote.textContent = t("machineSettings.bedNote");
+
+  // Picking a listed machine fills the two travel fields above — nothing more.
+  // The bed is still what the fields hold when Save is pressed, so a pick can be
+  // corrected before it is stored, and a hand edit that leaves the pick's numbers
+  // turns the picker back to "not listed" rather than leave it naming a machine
+  // whose travel is no longer what is saved.
+  const presetSelect = buildPresetSelect();
+  const fitsPreset = (): boolean => {
+    const p = machinePreset(presetSelect.value);
+    if (!p) return false;
+    const w = parseLength(bedXInput.value, du);
+    const h = parseLength(bedYInput.value, du);
+    // Within what the field can show: an inch field holds 3 decimals.
+    const tol = du === "in" ? 0.03 : 0.5;
+    return w !== null && h !== null && Math.abs(w - p.xMM) <= tol && Math.abs(h - p.yMM) <= tol;
+  };
+  presetSelect.value = getMachinePresetId() ?? "";
+  if (!fitsPreset()) presetSelect.value = "";
+  presetSelect.addEventListener("change", () => {
+    const p = machinePreset(presetSelect.value);
+    if (!p) return;
+    // Number(): the same trim the fields get when the dialog opens ("2616", not "2616.00").
+    bedXInput.value = String(Number(formatLength(p.xMM, du)));
+    bedYInput.value = String(Number(formatLength(p.yMM, du)));
+  });
+  for (const el of [bedXInput, bedYInput])
+    el.addEventListener("input", () => {
+      if (presetSelect.value && !fitsPreset()) presetSelect.value = "";
+    });
+  const presetRow = labeledRow(t("machineSettings.machinePreset"), presetSelect);
+  const presetNote = document.createElement("p");
+  presetNote.className = "post-settings-note";
+  presetNote.textContent = t("machineSettings.machinePresetNote");
 
   // How the machine moves — read only by the run-time estimate. BLANK MEANS NOT
   // TOLD, and that stays fully usable: the estimate then assumes full speed
@@ -398,6 +440,8 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     pauseRow.style.display = tufting ? "none" : "";
     coolantRow.style.display = laser || tufting ? "none" : "";
     for (const row of [bedRowX, bedRowY, bedNote]) row.style.display = tufting ? "none" : "";
+    // The list is routers: a laser or a tufting frame is never on it.
+    for (const row of [presetRow, presetNote]) row.style.display = laser || tufting ? "none" : "";
     experimentalSection.style.display = tufting ? "none" : "";
     for (const row of [...speedRows, ...clampRows])
       row.style.display = laser || tufting ? "none" : "";
@@ -526,6 +570,9 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     const bw = parseLength(bedXInput.value, du) ?? 0;
     const bh = parseLength(bedYInput.value, du) ?? 0;
     setBed(bw > 0 && bh > 0 ? { width: bw, height: bh } : null);
+    // Only a pick whose numbers are still in the fields; a hidden (laser) picker
+    // still holds the mill's pick, like the hidden speed rows hold its speeds.
+    setMachinePresetId(fitsPreset() ? presetSelect.value : null);
     // Same rule as the bed: a blank or junk field is "not told", never a zero. Each
     // is kept or dropped on its own, and setMotion clears the profile when none
     // is left. The hidden laser-mode rows still hold their values, so saving from
@@ -567,6 +614,8 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     pauseRow,
     coolantRow,
     thumbRow,
+    presetRow,
+    presetNote,
     bedRowX,
     bedRowY,
     bedNote,
@@ -585,6 +634,35 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   });
   unregister = registerModal(backdrop, close);
   document.body.appendChild(backdrop);
+}
+
+/** The listed machines, grouped smallest first, after a "not listed" choice. */
+function buildPresetSelect(): HTMLSelectElement {
+  const s = document.createElement("select");
+  s.className = "unit post-settings-select";
+  const none = document.createElement("option");
+  none.value = "";
+  none.textContent = t("machineSettings.machinePresetNone");
+  s.appendChild(none);
+  const catKey: Record<MachinePresetCategory, string> = {
+    tabletop: "machineSettings.presetCatTabletop",
+    benchtop: "machineSettings.presetCatBenchtop",
+    prosumer: "machineSettings.presetCatProsumer",
+    fullSheet: "machineSettings.presetCatFullSheet",
+    commercial: "machineSettings.presetCatCommercial",
+  };
+  for (const cat of MACHINE_PRESET_CATEGORIES) {
+    const group = document.createElement("optgroup");
+    group.label = t(catKey[cat]);
+    for (const p of MACHINE_PRESETS.filter((m) => m.category === cat)) {
+      const o = document.createElement("option");
+      o.value = p.id;
+      o.textContent = machinePresetLabel(p);
+      group.appendChild(o);
+    }
+    s.appendChild(group);
+  }
+  return s;
 }
 
 function labeledRow(label: string, control: HTMLElement): HTMLElement {
