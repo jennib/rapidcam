@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.13.0] — 2026-12-19
+
 ### Added
 
 - **Pick your machine in Machine Settings.** A new "Your machine" list holds 47 routers, from a 3018 to a 5×12 ShopBot, grouped by size. Picking one fills in its bed travel X and Y in your units; the numbers stay editable, and Save stores them as before. The travel is what pre-flight checks a job against and what spoilboard surfacing covers, so a new mill user no longer has to look it up. Not listed? Leave it on "Not listed" and type the travel in.
