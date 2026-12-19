@@ -20,6 +20,9 @@ import type { SketchInputs } from "../generators/sketch";
 import type { RunResult } from "./calls";
 import type { PostEvent } from "../cam/postprocessors/dialect";
 import type { HostToPage, PageToHost, PostRunResult, ToolsRunResult, WorkerReply, WorkerRequest } from "./protocol";
+import type { CommandRunResult, Selection } from "./selectionData";
+
+type AnyResult = RunResult | PostRunResult | ToolsRunResult | CommandRunResult;
 
 /** How long one generator run may take before the plugin is stopped. */
 export const RUN_TIMEOUT_MS = 4000;
@@ -67,7 +70,7 @@ export function workerSource(pluginSource: string, runtime: string): string {
 interface Slot {
   /** Resolves with the plugin's manifest (unchecked) once its file has run. */
   loaded: Promise<unknown>;
-  runs: Map<number, { resolve: (r: RunResult | PostRunResult | ToolsRunResult) => void; timer: ReturnType<typeof setTimeout> }>;
+  runs: Map<number, { resolve: (r: AnyResult) => void; timer: ReturnType<typeof setTimeout> }>;
   onDefine?: { resolve: (m: unknown) => void; reject: (e: Error) => void };
 }
 
@@ -244,11 +247,29 @@ export class SandboxHost {
     ) as Promise<ToolsRunResult>;
   }
 
+  /**
+   * Run one of the plugin's selection commands on a copy of the selection. Never
+   * rejects, and stops the plugin on a timeout, like {@link run}. The caller
+   * runs each command in a slot of its own and kills it afterwards.
+   */
+  command(
+    name: string,
+    commandId: string,
+    selection: Selection,
+    params: Record<string, number>,
+  ): Promise<CommandRunResult> {
+    return this.request(
+      name,
+      (id) => ({ type: "command", id, commandId, selection, params }),
+      RUN_TIMEOUT_MS,
+    ) as Promise<CommandRunResult>;
+  }
+
   private async request(
     name: string,
     make: (id: number) => WorkerRequest,
     timeoutMs: number,
-  ): Promise<RunResult | PostRunResult | ToolsRunResult> {
+  ): Promise<AnyResult> {
     const slot = this.slots.get(name);
     if (!slot) return { ok: false, message: "the plugin is not loaded" };
     try {
@@ -257,7 +278,7 @@ export class SandboxHost {
       return { ok: false, message: (e as Error).message };
     }
     const id = this.nextRun++;
-    return new Promise<RunResult | PostRunResult | ToolsRunResult>((resolve) => {
+    return new Promise<AnyResult>((resolve) => {
       const timer = setTimeout(() => {
         this.fail(
           name,

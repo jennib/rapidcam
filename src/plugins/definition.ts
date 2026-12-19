@@ -31,13 +31,15 @@ import {
   type PostHook,
   type PostHookFn,
 } from "../cam/postprocessors/dialect";
+import { COMMAND_LIMITS, isSelectionType, SELECTION_TYPES, type SelectionType } from "./selectionData";
 
 /**
  * The plugin API version this build of RapidCAM runs. 1: part generators.
  * 2: post-processors as well (`posts`), which a plugin must ask for with `api: 2`.
  * 3: tool library importers (`toolImporters`), asked for with `api: 3`.
+ * 4: selection commands (`commands`), asked for with `api: 4`.
  */
-export const PLUGIN_API_VERSION = 3;
+export const PLUGIN_API_VERSION = 4;
 
 /** One generator a plugin adds, as the app lists it. */
 export interface GeneratorMeta {
@@ -72,6 +74,31 @@ export interface ToolImporterMeta {
   extensions: string[];
 }
 
+/** One number a command asks for before it runs (API 4). */
+export interface CommandParam {
+  /** The key in the `params` object `run` is given: letters, digits and _. */
+  name: string;
+  label: string;
+  default: number;
+  min?: number;
+  max?: number;
+  /** Whole numbers only. */
+  int?: boolean;
+  /** "len": a length in mm, shown and typed in the user's units. */
+  unit?: "len";
+}
+
+/** One selection command a plugin adds (API 4). Its `run` stays in the sandbox. */
+export interface CommandMeta {
+  /** Unique within the plugin. */
+  id: string;
+  name: string;
+  description: string;
+  /** The shape types it reads. It is offered only when the selection has one. */
+  accepts: SelectionType[];
+  params: CommandParam[];
+}
+
 /** A plugin as the app knows it without running it. */
 export interface PluginManifest {
   id: string;
@@ -89,6 +116,8 @@ export interface PluginManifest {
   posts?: PostMeta[];
   /** Tool library importers (API 3). Absent on a plugin that adds none. */
   toolImporters?: ToolImporterMeta[];
+  /** Selection commands (API 4). Absent on a plugin that adds none. */
+  commands?: CommandMeta[];
 }
 
 /** A checked definition: the manifest plus each generator's `build` and each post's hooks. */
@@ -98,7 +127,12 @@ export interface PluginDefinition {
   hooks: Map<string, Partial<Record<PostHook, PostHookFn>>>;
   /** Each tool importer's `read(bytes, file)`, by importer id. */
   readers: Map<string, ToolReadFn>;
+  /** Each command's `run(sel, out, params)`, by command id. */
+  commands: Map<string, CommandRunFn>;
 }
+
+/** A selection command's `run`: the selection, the edit recorder and its parameter values. */
+export type CommandRunFn = (sel: unknown, out: unknown, params: unknown) => unknown;
 
 /** A tool importer's `read`: the file's bytes and name in, plain tool records out. */
 export type ToolReadFn = (bytes: Uint8Array, file: { name: string; size: number }) => unknown;
@@ -161,10 +195,17 @@ export function checkManifest(raw: unknown): PluginManifest {
   if (hasImporters && (!Array.isArray(o.toolImporters) || o.toolImporters.length === 0)) {
     fail("toolImporters must be a non-empty array");
   }
+  const hasCommands = o.commands !== undefined;
+  if (hasCommands && (api as number) < 4) fail("a plugin with commands needs api: 4");
+  if (hasCommands && (!Array.isArray(o.commands) || o.commands.length === 0)) {
+    fail("commands must be a non-empty array");
+  }
   if (o.generators !== undefined && !Array.isArray(o.generators)) fail("generators must be an array");
   if (hasPosts && (!Array.isArray(o.posts) || o.posts.length === 0)) fail("posts must be a non-empty array");
   const gens = (o.generators ?? []) as unknown[];
-  if (gens.length === 0 && !hasPosts && !hasImporters) fail("generators must be a non-empty array");
+  if (gens.length === 0 && !hasPosts && !hasImporters && !hasCommands) {
+    fail("generators must be a non-empty array");
+  }
   if (gens.length > MAX_GENERATORS) fail(`at most ${MAX_GENERATORS} generators per plugin`);
   const seen = new Set<string>();
   const generators = gens.map((g, i): GeneratorMeta => {
@@ -195,6 +236,7 @@ export function checkManifest(raw: unknown): PluginManifest {
   };
   if (hasPosts) manifest.posts = checkPosts(o.posts as unknown[]);
   if (hasImporters) manifest.toolImporters = checkImporters(o.toolImporters as unknown[]);
+  if (hasCommands) manifest.commands = checkCommands(o.commands as unknown[]);
   const author = text(o.author, "author", 120, false);
   if (author) manifest.author = author;
   const description = text(o.description, "description", 500, false);
@@ -211,6 +253,88 @@ export function checkManifest(raw: unknown): PluginManifest {
 
 /** Kebab-case, like a generator's. */
 const POST_ID = GENERATOR_ID;
+
+/** Same rule as a generator param's name. */
+const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function finite(v: unknown, what: string): number {
+  if (typeof v !== "number" || !Number.isFinite(v)) fail(`${what} must be a finite number`);
+  return v as number;
+}
+
+function checkParams(raw: unknown, cid: string): CommandParam[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) fail(`command "${cid}": params must be an array`);
+  const list = raw as unknown[];
+  if (list.length > COMMAND_LIMITS.params) fail(`command "${cid}": at most ${COMMAND_LIMITS.params} params`);
+  const seen = new Set<string>();
+  return list.map((p, i): CommandParam => {
+    if (typeof p !== "object" || p === null) fail(`command "${cid}": params[${i}] must be an object`);
+    const po = p as Record<string, unknown>;
+    const name = text(po.name, `command "${cid}" params[${i}].name`, 64, true)!;
+    if (!PARAM_NAME.test(name)) fail(`command "${cid}": param name "${name}" must be letters, digits and _`);
+    if (seen.has(name)) fail(`command "${cid}": two params are called "${name}"`);
+    seen.add(name);
+    const what = `command "${cid}" param "${name}"`;
+    const out: CommandParam = {
+      name,
+      label: text(po.label, `${what} label`, 80, true)!,
+      default: finite(po.default, `${what} default`),
+    };
+    if (po.min !== undefined) out.min = finite(po.min, `${what} min`);
+    if (po.max !== undefined) out.max = finite(po.max, `${what} max`);
+    if (po.int !== undefined && po.int !== false) {
+      if (po.int !== true) fail(`${what}: int must be true or false`);
+      out.int = true;
+    }
+    if (po.unit !== undefined) {
+      if (po.unit !== "len") fail(`${what}: unit must be "len" or absent`);
+      out.unit = "len";
+    }
+    if (out.min !== undefined && out.max !== undefined && out.min > out.max) fail(`${what}: min is above max`);
+    if ((out.min !== undefined && out.default < out.min) || (out.max !== undefined && out.default > out.max)) {
+      fail(`${what}: default ${out.default} is outside min..max`);
+    }
+    if (out.int && !Number.isInteger(out.default)) fail(`${what}: default must be a whole number`);
+    return out;
+  });
+}
+
+/** Check a manifest's `commands`: ids, names, the shape types each reads, its params. */
+function checkCommands(commands: unknown[]): CommandMeta[] {
+  if (commands.length > COMMAND_LIMITS.commands) fail(`at most ${COMMAND_LIMITS.commands} commands per plugin`);
+  const seen = new Set<string>();
+  return commands.map((c, i): CommandMeta => {
+    if (typeof c !== "object" || c === null) fail(`commands[${i}] must be an object`);
+    const co = c as Record<string, unknown>;
+    const cid = text(co.id, `commands[${i}].id`, 64, true)!;
+    if (!GENERATOR_ID.test(cid)) {
+      fail(`command id "${cid}" must be lower-case letters, digits and "-", like "simplify"`);
+    }
+    if (seen.has(cid)) fail(`two commands have the id "${cid}"`);
+    seen.add(cid);
+    let accepts: SelectionType[] = [...SELECTION_TYPES];
+    if (co.accepts !== undefined) {
+      if (!Array.isArray(co.accepts) || co.accepts.length === 0) {
+        fail(`command "${cid}": accepts must be a non-empty list of shape types`);
+      }
+      for (const a of co.accepts as unknown[]) {
+        if (!isSelectionType(a)) {
+          fail(`command "${cid}": accepts has ${JSON.stringify(a)}; shape types are ${SELECTION_TYPES.join(", ")}`);
+        }
+      }
+      // In the canonical order, once each.
+      accepts = SELECTION_TYPES.filter((t) => (co.accepts as unknown[]).includes(t));
+    }
+    return {
+      id: cid,
+      name: text(co.name, `command "${cid}" name`, 80, true)!,
+      description: text(co.description, `command "${cid}" description`, 200, true)!,
+      accepts,
+      params: checkParams(co.params, cid),
+    };
+  });
+}
 
 /** Check a manifest's `toolImporters`: ids, names and the extensions each reads. */
 function checkImporters(importers: unknown[]): ToolImporterMeta[] {
@@ -366,7 +490,15 @@ export function checkDefinition(calls: readonly unknown[]): PluginDefinition {
     }
     readers.set(manifest.toolImporters![i].id, r.read as ToolReadFn);
   });
-  return { manifest, builds, hooks, readers };
+  const commands = new Map<string, CommandRunFn>();
+  const cmds = (raw as { commands?: Record<string, unknown>[] }).commands ?? [];
+  cmds.forEach((c, i) => {
+    if (typeof c.run !== "function") {
+      fail(`command "${manifest.commands![i].id}" has no run(sel, out, params) function`);
+    }
+    commands.set(manifest.commands![i].id, c.run as CommandRunFn);
+  });
+  return { manifest, builds, hooks, readers, commands };
 }
 
 /** The id a plugin generator is registered and saved under: `plugin:<plugin>/<generator>`. */
@@ -377,6 +509,11 @@ export function pluginGeneratorId(pluginId: string, generatorId: string): string
 /** The id a plugin post is stored under in Machine Settings: `plugin:<plugin>/<post>`. */
 export function pluginPostId(pluginId: string, postId: string): string {
   return `plugin:${pluginId}/${postId}`;
+}
+
+/** The id a plugin command is registered under: `plugin:<plugin>/<command>`. */
+export function pluginCommandId(pluginId: string, commandId: string): string {
+  return `plugin:${pluginId}/${commandId}`;
 }
 
 /** The plugin id inside a `plugin:` generator id, or null for a built-in generator. */

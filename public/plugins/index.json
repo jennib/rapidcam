@@ -40,6 +40,16 @@
       "version": "1.0.0",
       "url": "/plugins/vectric-tools.js",
       "sha256": "85d3e065b0bc2ea5ba8aa50b3c4b32a146d8fa765150acbd5492a303969f36ec"
+    },
+    {
+      "id": "rapidcam.shape-tools",
+      "name": "Shape tools",
+      "author": "RapidCAM",
+      "description": "Two commands for the shapes you select: Simplify polylines (fewer points, the same shape) and Bolt circle (holes round a circle's centre).",
+      "tier": "official",
+      "version": "1.0.0",
+      "url": "/plugins/shape-tools.js",
+      "sha256": "1e950ae389592e61a3ca8d684db165633dabdca182364d1b59fa524c0a7efc47"
     }
   ]
 }

@@ -15,13 +15,14 @@
 
 import vm from "node:vm";
 import type { SketchInputs } from "../src/generators/sketch";
-import type { RunResult } from "../src/plugins/calls";
+import { PluginCallError, type RunResult } from "../src/plugins/calls";
 import { checkDefinition, type PluginDefinition } from "../src/plugins/definition";
 import type { PluginSandbox } from "../src/plugins/manager";
 import { errorMessage, runRecorded } from "../src/plugins/record";
 import { postTimeoutMs, RUN_TIMEOUT_MS, TOOL_READ_TIMEOUT_MS } from "../src/plugins/sandboxHost";
 import type { PostRunResult, ToolsRunResult } from "../src/plugins/protocol";
 import { formatProgram } from "../src/cam/postprocessors/dialect";
+import { type CommandRunResult, runCommandRecorded } from "../src/plugins/selectionData";
 
 export function vmPluginSandbox(timeoutMs: number = RUN_TIMEOUT_MS): PluginSandbox {
   const slots = new Map<string, { ctx: vm.Context; def: PluginDefinition }>();
@@ -94,6 +95,39 @@ export function vmPluginSandbox(timeoutMs: number = RUN_TIMEOUT_MS): PluginSandb
         const timeout = timeoutMs === RUN_TIMEOUT_MS ? TOOL_READ_TIMEOUT_MS : timeoutMs;
         const tools = vm.runInContext("__rcamRead()", s.ctx, { timeout });
         return structuredClone({ ok: true as const, tools });
+      } catch (e) {
+        return { ok: false, message: errorMessage(e) };
+      }
+    },
+    async command(slot, commandId, selection, params): Promise<CommandRunResult> {
+      const s = slots.get(slot);
+      if (!s) return { ok: false, message: "the plugin is not loaded" };
+      const run = s.def.commands.get(commandId);
+      if (!run) return { ok: false, message: `no command "${commandId}"` };
+      const result = runCommandRecorded(
+        (sel, out, p) => {
+          // Called through the context so the timeout covers the plugin's code.
+          s.ctx.__rcamCmd = run;
+          s.ctx.__rcamArgs = [sel, out, p];
+          try {
+            return vm.runInContext("__rcamCmd(__rcamArgs[0], __rcamArgs[1], __rcamArgs[2])", s.ctx, {
+              timeout: timeoutMs,
+            });
+          } catch (e) {
+            // A run stopped for time is RapidCAM's refusal, as in the browser,
+            // not the command declining the selection.
+            if ((e as { code?: string }).code === "ERR_SCRIPT_EXECUTION_TIMEOUT") {
+              throw new PluginCallError(`the plugin took longer than ${timeoutMs / 1000} s`);
+            }
+            throw e;
+          }
+        },
+        structuredClone(selection),
+        structuredClone(params),
+        errorMessage,
+      );
+      try {
+        return structuredClone(result);
       } catch (e) {
         return { ok: false, message: errorMessage(e) };
       }

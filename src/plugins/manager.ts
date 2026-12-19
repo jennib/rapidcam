@@ -28,7 +28,9 @@ import { formatProgram, type PostEvent, PostHookError, readGrblProgram } from ".
 import { registerPluginGenerator, unregisterPluginGenerator } from "../generators/index";
 import { NO_STOCK, type SketchInputs } from "../generators/sketch";
 import type { RunResult } from "./calls";
-import { checkManifest, type PluginManifest, type PostMeta, pluginPostId } from "./definition";
+import { checkManifest, type PluginManifest, type PostMeta, pluginCommandId, pluginPostId } from "./definition";
+import { type CommandRunResult, normalizeEdits, type Selection, testSelectionFor } from "./selectionData";
+import { registerPluginCommand, unregisterPluginCommand } from "./selectionCommands";
 import type { PostRunResult, ToolsRunResult } from "./protocol";
 import { registerPluginToolImporter, unregisterPluginToolImporter } from "./toolImporters";
 import { POST_TEST_CUSTOM_END, POST_TEST_CUSTOM_START, POST_TEST_JOBS } from "./postTestJobs";
@@ -45,6 +47,8 @@ export interface PluginSandbox {
   post(slot: string, postId: string, events: PostEvent[], postLabel: string): Promise<PostRunResult>;
   /** Read a tool library file with one of the plugin's importers. Resolves `{ ok: false }` on any failure. */
   readTools(slot: string, importerId: string, bytes: Uint8Array, file: { name: string; size: number }): Promise<ToolsRunResult>;
+  /** Run one selection command on a copy of the selection. Resolves `{ ok: false }` on any failure. */
+  command(slot: string, commandId: string, selection: Selection, params: Record<string, number>): Promise<CommandRunResult>;
   has(slot: string): boolean;
   kill(slot: string): void;
 }
@@ -65,6 +69,12 @@ export function postLabel(pluginId: string, version: string, post: PostMeta | { 
 /** A program a plugin post wrote, or why it could not. */
 export type PluginPostResult = { ok: true; gcode: string; extension: string; name: string } | { ok: false; message: string };
 const slotFor = (pluginId: string): string => `plugin:${pluginId}`;
+/**
+ * A command runs in a worker of its own, killed when the run ends, so nothing it
+ * read from the selection can stay behind in the worker that later prints the
+ * plugin's G-code or draws its parts.
+ */
+const commandSlotFor = (pluginId: string, n: number): string => `command:${pluginId}:${n}`;
 
 export class PluginManager {
   private readonly installed = new Map<string, StoredPlugin>();
@@ -159,6 +169,23 @@ export class PluginManager {
           }
         }
       }
+      // Each command runs on RapidCAM's test selection. It may decline it with
+      // its own message; what it returns must pass the same checks as a real run.
+      for (const c of manifest.commands ?? []) {
+        const params: Record<string, number> = {};
+        for (const p of c.params) params[p.name] = p.default;
+        const selection = testSelectionFor(c.accepts);
+        const r = await sb.command(INSPECT_SLOT, c.id, selection, params);
+        if (!r.ok) {
+          if (r.refused) continue;
+          throw new PluginInstallError(`command "${c.name}" failed on RapidCAM's test selection: ${r.message}`);
+        }
+        try {
+          normalizeEdits(r.edits, selection);
+        } catch (e) {
+          throw new PluginInstallError(`command "${c.name}" broke a rule on RapidCAM's test selection: ${(e as Error).message}`);
+        }
+      }
       return manifest;
     } finally {
       sb.kill(INSPECT_SLOT);
@@ -219,6 +246,20 @@ export class PluginManager {
         hasHooks: post.hooks.length > 0,
       });
     }
+    for (const c of p.manifest.commands ?? []) {
+      registerPluginCommand({
+        id: pluginCommandId(id, c.id),
+        pluginId: id,
+        pluginName: p.manifest.name,
+        version: p.manifest.version,
+        commandId: c.id,
+        name: c.name,
+        description: c.description,
+        accepts: c.accepts,
+        params: c.params,
+        run: (selection, params) => this.runCommand(id, c.id, selection, params),
+      });
+    }
     for (const r of p.manifest.toolImporters ?? []) {
       registerPluginToolImporter({
         id: pluginPostId(id, r.id),
@@ -244,6 +285,9 @@ export class PluginManager {
     }
     for (const r of this.installed.get(pluginId)?.manifest.toolImporters ?? []) {
       unregisterPluginToolImporter(pluginPostId(pluginId, r.id));
+    }
+    for (const c of this.installed.get(pluginId)?.manifest.commands ?? []) {
+      unregisterPluginCommand(pluginCommandId(pluginId, c.id));
     }
     this.installed.delete(pluginId);
     const sb = this.sandboxIfStarted;
@@ -285,6 +329,38 @@ export class PluginManager {
     const problem = await this.ensureLoaded(sb, p);
     if (problem) return { ok: false, message: problem };
     return sb.run(slotFor(pluginId), generatorId, inputs);
+  }
+
+  private commandRuns = 0;
+
+  /**
+   * Run an installed plugin's selection command in a fresh worker, and stop that
+   * worker when the run ends, however it ends. The result is NOT checked here:
+   * selectionCommands.ts `runSelectionCommand` checks it before applying it.
+   */
+  async runCommand(
+    pluginId: string,
+    commandId: string,
+    selection: Selection,
+    params: Record<string, number>,
+  ): Promise<CommandRunResult> {
+    const p = this.installed.get(pluginId);
+    if (!p) return { ok: false, message: "the plugin is no longer installed" };
+    const sb = this.sandbox();
+    this.sandboxIfStarted = sb;
+    const slot = commandSlotFor(pluginId, ++this.commandRuns);
+    try {
+      try {
+        if (checkManifest(await sb.load(slot, p.source)).id !== pluginId) {
+          return { ok: false, message: "the plugin's file changed its id" };
+        }
+      } catch (e) {
+        return { ok: false, message: (e as Error).message };
+      }
+      return await sb.command(slot, commandId, selection, params);
+    } finally {
+      sb.kill(slot);
+    }
   }
 
   /**

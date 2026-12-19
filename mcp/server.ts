@@ -116,7 +116,7 @@ server.registerTool(
   "check_plugin",
   {
     description:
-      "Check a RapidCAM plugin file (JavaScript that calls definePlugin once; guide: https://rapidcam.app/docs/plugins.md) exactly as the app's installer does, then insert each of its generators into a fresh design and report what it draws: parameters, notes, entity counts, suggested toolpaths. With includeRcam the design comes back as .rcam JSON, ready for validate_rcam, post_gcode or render_preview. A post-processor plugin (plugin API 2) is shown writing RapidCAM's test job; pass rcam to have each post write that design, with every program checked against RapidCAM's GRBL program move by move. A tool library importer (plugin API 3) reads toolsFileBase64 (named toolsFileName) and reports the checked tools and the skipped ones with reasons. Runs the plugin's code in this server's process WITHOUT a sandbox: only check code you wrote or would run yourself.",
+      "Check a RapidCAM plugin file (JavaScript that calls definePlugin once; guide: https://rapidcam.app/docs/plugins.md) exactly as the app's installer does, then insert each of its generators into a fresh design and report what it draws: parameters, notes, entity counts, suggested toolpaths. With includeRcam the design comes back as .rcam JSON, ready for validate_rcam, post_gcode or render_preview. A post-processor plugin (plugin API 2) is shown writing RapidCAM's test job; pass rcam to have each post write that design, with every program checked against RapidCAM's GRBL program move by move. A tool library importer (plugin API 3) reads toolsFileBase64 (named toolsFileName) and reports the checked tools and the skipped ones with reasons. A selection command (plugin API 4) runs on RapidCAM's test selection; pass rcam to run it on that design with every shape selected, and with includeRcam get the changed design back. Runs the plugin's code in this server's process WITHOUT a sandbox: only check code you wrote or would run yourself.",
     inputSchema: {
       source: z.string().describe("The plugin file's full JavaScript source"),
       generatorId: z.string().optional().describe("Only this generator (its id within the plugin)"),
@@ -154,7 +154,10 @@ server.registerTool(
         : {}),
     });
     const report = formatPluginCheck(result);
-    return text(result.ok && includeRcam ? `${report}\n\n${result.rcam}` : report);
+    if (!result.ok || !includeRcam) return text(report);
+    // A commands-only plugin: the design its first command changed, not an empty generated one.
+    const changed = result.generators.length === 0 ? result.commands.find((c) => c.design && "rcam" in c.design) : undefined;
+    return text(`${report}\n\n${changed?.design && "rcam" in changed.design ? changed.design.rcam : result.rcam}`);
   },
 );
 

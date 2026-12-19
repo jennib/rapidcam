@@ -9,20 +9,25 @@ Plugin API 2 adds a second kind: a **post-processor**, which adds a machine
 controller to **Machine Settings** next to GRBL, LinuxCNC and Smoothieware
 ([see below](#post-processors)). Plugin API 3 adds a third: a **tool library
 importer**, which reads another CAM app's tool library file into the **Tool
-Library** ([see below](#tool-library-importers)). A plugin may add any mix of
-the three. It cannot add commands, change existing geometry or change the app.
+Library** ([see below](#tool-library-importers)). Plugin API 4 adds a fourth:
+a **selection command**, which reads the shapes the user has selected and
+changes them, in one undo step ([see below](#selection-commands)). A plugin may
+add any mix of the four. It cannot change the app, or any shape the user did
+not select.
 
 - Install: **Plugins → Install from file…**, then pick the `.js` file
   or a `.zip` package ([see below](#sharing-a-plugin)). Plugins on RapidCAM's
   list install from **Plugins → Browse plugins…**. The **Plugins** menu lists
-  every installed plugin with the parts, controllers and importers it adds; **Manage
+  every installed plugin with the parts, controllers, importers and commands it adds; **Manage
   plugins…** opens the dialog to update or remove them.
 - Worked examples: [`example-flange.js`](https://rapidcam.app/plugins/example-flange.js),
   a round flange with a ring of bolt holes, and
   [`mach3-post.js`](https://rapidcam.app/plugins/mach3-post.js), a post for
   Mach3 and UCCNC, and
   [`vectric-tools.js`](https://rapidcam.app/plugins/vectric-tools.js), an
-  importer for Vectric tool databases. Read them next to this guide.
+  importer for Vectric tool databases, and
+  [`shape-tools.js`](https://rapidcam.app/plugins/shape-tools.js), two selection
+  commands. Read them next to this guide.
 - Check one without the app: `npm run cli -- plugin-check my-plugin.js` in a
   checkout of RapidCAM, or the `check_plugin` tool of its MCP server
   ([see below](#checking-a-plugin-without-the-app)).
@@ -401,6 +406,121 @@ tool's id, its safe Z or anything else.
 An importer cannot be tested at install, because it needs a file. Check it with
 `plugin-check --tools` ([see below](#checking-a-plugin-without-the-app)).
 
+## Selection commands
+
+A command (plugin API 4) works on the shapes the user has **selected**: it
+reads them and changes them, like an Inkscape extension or a Fusion add-in
+command. The user selects shapes and runs it from the **Plugins** menu, or from
+**right-click → Plugins** on the selection. RapidCAM gives your `run` a copy of
+the selected shapes it works on. You answer with edits. RapidCAM checks them
+and applies them all as **one undo step**, or none of them.
+
+```js
+definePlugin({
+  id: "yourname.nudge",
+  name: "Nudge",
+  version: "1.0.0",
+  api: 4,                                // required for commands
+  commands: [{
+    id: "nudge-right",                   // unique within this plugin
+    name: "Nudge right",                 // as the Plugins menu lists it
+    description: "Moves the selected lines to the right",
+    accepts: ["line"],                   // the shape types it reads; all of them if left out
+    params: [{ name: "by", label: "Distance", default: 5, min: 0, unit: "len" }],
+    run(sel, out, p) {
+      for (const s of sel.shapes) {
+        if (s.readOnly) continue;
+        out.edit(s.ref, { a: { x: s.a.x + p.by, y: s.a.y }, b: { x: s.b.x + p.by, y: s.b.y } });
+      }
+    },
+  }],
+});
+```
+
+The menu item is greyed out until the selection has a shape the command
+`accepts`. A command with `params` opens a small dialog first, which remembers
+the last values. Each param takes `name`, `label` and `default`, and may have
+`min`, `max`, `int: true` and `unit: "len"` (a length in mm, shown in the
+user's unit).
+
+### What a command is given
+
+`sel.shapes` holds the selected shapes the command accepts, as plain data in
+millimetres, with angles in degrees:
+
+| `type` | Fields |
+|---|---|
+| `line` | `a`, `b` |
+| `arc` | `center`, `radius`, `startAngle`, `endAngle` (counter-clockwise from start to end) |
+| `circle` | `center`, `radius` |
+| `ellipse` | `center`, `rx`, `ry`, `angle` |
+| `rectangle` | `p0` (lower left), `p1` (upper right), `cornerRadii` (read only) |
+| `polyline` | `points`, `closed` |
+| `bezier` | `p0`, `p1`, `p2`, `p3` |
+| `polybezier` | `nodes` (`pos`, `inH`, `outH`, `smooth`), `closed` |
+| `point` | `at` |
+| `text` | `text`, `font`, `size`, `position`, `angle`, `align`, `lineSpacing` |
+
+Every shape also has `ref` (this run's name for it: `"s0"`, `"s1"`…),
+`construction`, and `readOnly`. `sel.displayUnit` and `sel.stock` are the same
+as a part's `s.displayUnit` and `s.stock`.
+
+**That is all a command sees.** It never gets the rest of the design, the ids
+of its shapes, layer names, variables, toolpaths, tools, the file name or
+anything from rcamhub. Images are never given to a command. A ref means
+something only during its run.
+
+A shape is `readOnly` when it is locked, or when something else rebuilds it:
+part of a plugin or built-in part, a linked block, a pattern, or a finger
+joint. A command may read it and draw beside it, but not change or remove it.
+
+### What a command can do
+
+| Call | Does |
+|---|---|
+| `out.line(a, b)`, `out.circle(c, r)`, `out.rect(corner, {w, h})`, `out.polyline(points, {closed})`, `out.polygon({sides, center, radius, rotationDeg})`, `out.arc(c, r, startDeg, endDeg)`, `out.bezier(p0, p1, p2, p3)`, `out.point(p)` | draws a new shape, as `s` does in a part |
+| `out.text(text, { at, size, angle, align, lineSpacing, font })` | draws new text. `font` must be the `font` of a selected text; leave it out for the default font |
+| `out.edit(ref, fields)` | changes a selected shape. Its type stays; `fields` takes the fields in the table above, plus `construction` (not a rectangle's `cornerRadii`) |
+| `out.replace(ref, (d) => { d.line(…); d.arc(…); })` | removes a selected shape and draws new ones in its place, with the drawing calls above on `d` |
+| `out.remove(ref)` | removes a selected shape |
+
+Throw an `Error` to decline the selection: the user sees your message and
+nothing changes (`throw new Error("Select two lines")`).
+
+### What RapidCAM checks, and what happens to the design
+
+- **All or nothing.** The run is refused, and the design is left exactly as it
+  was, when `run` throws, takes longer than **4 seconds**, or any one edit
+  breaks a rule: a ref it was not given, a read-only shape, a shape changed
+  twice, a number that is not finite, a field the type does not have. Each run
+  is one undo step. If the user changes the design while a command is running,
+  its result is not applied.
+- **New shapes** go on the layer of the shape they replace, or else of the first
+  selected shape, and into its group. Afterwards, what the command drew or
+  changed is selected.
+- **Constraints, dimensions and formulas on a shape the command changed,
+  replaced or removed are removed**, and the message after the run says how
+  many. Keeping them would mean solving them again, which could move shapes the
+  user did not select. Undo brings them back.
+- **Toolpaths** keep cutting a shape the command edited, and cut the shapes
+  that replaced one.
+- A polyline edited with the same number of points keeps its corners (fillets
+  and chamfers). With a different number its corners are reset.
+- The limits of a part's run apply: 50,000 calls and 500,000 points. At most
+  10,000 shapes can be given to one run.
+
+### What the user is told
+
+Installing a plugin that has commands says so: "Its commands read and change
+the shapes you select when you run them". The first time each command runs,
+RapidCAM asks once whether it may read the selection, and asks again after the
+plugin updates.
+
+At install, and in `plugin-check`, each command runs once on **RapidCAM's test
+selection**: one shape of each type it accepts, plus one read-only line. It may
+decline the selection with its own message. If it answers with edits that break
+a rule, the plugin is refused.
+
 ## Placement
 
 With `placement: "centre"` (the default) you draw around `{ x: 0, y: 0 }` and
@@ -417,6 +537,13 @@ A plugin runs in a sandbox. It has **no network, no files, no storage and no
 access to the app, the design or other plugins**: only `s`, the numbers the
 user typed and the blank's size. Every RapidCAM build checks that in Chrome and
 Firefox with a plugin that tries each way out (`e2e/plugins.e2e.ts`).
+
+A selection command is the one exception, and a narrow one: it is given a copy
+of the shapes the user selected when they run it, and nothing else of the
+design ([see above](#what-a-command-is-given)). Each run gets a worker of its
+own, stopped when the run ends, so nothing it read stays in the sandbox for a
+part or a post of the same plugin to find later. `e2e/selection-commands.e2e.ts`
+runs a command that tries to read and change shapes that were not selected.
 
 A run that takes longer than **4 seconds** is stopped, and the dialog says so.
 One run may draw at most 50,000 shapes with 500,000 points between them and
@@ -535,6 +662,7 @@ npm run cli -- plugin-check my-plugin.js
 npm run cli -- plugin-check my-plugin.js --generator pin-rows --param count=4 -o pins.rcam
 npm run cli -- plugin-check my-post.js --rcam examples/vcarve-sign.rcam
 npm run cli -- plugin-check my-importer.js --tools my-library.atl
+npm run cli -- plugin-check my-command.js --rcam my-design.rcam -o changed.rcam
 npm run cli -- validate pins.rcam
 npm run cli -- post pins.rcam
 ```
@@ -547,8 +675,11 @@ for RapidCAM's test job; with `--rcam` the post also writes that design, and
 every program goes through the post check, which exits with an error on any
 finding. For an importer, `--tools` has it read that file, and the report lists
 the tools the import preview would offer and each skipped record with its
-reason. The MCP server's `check_plugin` tool does the same for an AI agent (its
-`rcam` argument, and `toolsFileBase64` with `toolsFileName`).
+reason. For a command, it reports what it did on RapidCAM's test selection;
+with `--rcam` it also runs on that design with every shape selected, through
+the same all-or-nothing run as the menu, and `-o` writes the changed design when
+the plugin has no parts. The MCP server's `check_plugin` tool does the same for
+an AI agent (its `rcam` argument, and `toolsFileBase64` with `toolsFileName`).
 
 **These two run the plugin outside the sandbox**, in your own Node process: use
 them on code you wrote or would run yourself.

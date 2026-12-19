@@ -60,7 +60,10 @@ integration guide, inlined as one plain-text document.
   controller in Machine Settings, whose every program is checked move by move
   against RapidCAM's GRBL program, or (plugin API 3) a tool library importer
   that reads another CAM app's tool file (e.g. Vectric `.vtdb`) into the Tool
-  Library, every record checked by RapidCAM. Plugins run sandboxed in the
+  Library, every record checked by RapidCAM, or (plugin API 4) a selection
+  command that is given a copy of the shapes the user selected (never the rest
+  of the design) and returns edits, checked and applied as one undo step.
+  Plugins run sandboxed in the
   browser; a post choice lives in machine settings and the tool library in the
   browser, never in a `.rcam`. Guide:
   https://rapidcam.app/docs/plugins.md. Check one headlessly with

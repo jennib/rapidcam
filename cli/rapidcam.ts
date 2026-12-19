@@ -47,7 +47,11 @@ Usage:
                                            render. Each post-processor is shown writing
                                            RapidCAM's test job; with --rcam it also writes that
                                            design, and every program is held to the GRBL one
-                                           move by move (exit 1 on any error). Runs the plugin's
+                                           move by move (exit 1 on any error). Each selection
+                                           command runs on RapidCAM's test selection; with --rcam
+                                           also on that design with every shape selected, and -o
+                                           writes the changed design when the plugin has no
+                                           generators. Runs the plugin's
                                            code in this process, with no sandbox: check only
                                            files you would run yourself.
                                            Guide: https://rapidcam.app/docs/plugins.md
@@ -239,7 +243,9 @@ ${outcome.conflicts.length} conflict${outcome.conflicts.length === 1 ? "" : "s"}
       console.log(formatPluginCheck(result));
       const out = argValue(rest, "-o");
       if (result.ok && out) {
-        writeFileSync(resolve(out), result.rcam);
+        // A commands-only plugin has no generated design: -o writes what its first command made of --rcam.
+        const changed = result.generators.length === 0 ? result.commands.find((c) => c.design && "rcam" in c.design) : undefined;
+        writeFileSync(resolve(out), changed?.design && "rcam" in changed.design ? changed.design.rcam : result.rcam);
         console.error(`wrote ${resolve(out)}`);
       }
       const postErrors = result.ok
