@@ -49,6 +49,7 @@ import {
 import { pluginManager, pluginUpdates } from "./plugins/index";
 import { pluginIdOf } from "./plugins/definition";
 import type { PluginsDialogOpen } from "./ui/pluginsMenu";
+import { openToolLibraryDialog } from "./ui/toolLibraryDialog";
 import { onLocaleChange, t, tPlural } from "./i18n";
 import { SnapEngine, type SnapResult } from "./input/snapping";
 import { openFile } from "./io/fileio";
@@ -545,10 +546,12 @@ export class App {
               .filter((g) => pluginIdOf(g.id) === p.manifest.id)
               .map((g) => ({ id: g.id, name: g.name, description: g.description })),
             posts: (p.manifest.posts ?? []).map((c) => ({ name: c.name })),
+            importers: (p.manifest.toolImporters ?? []).map((r) => ({ name: r.name, extensions: r.extensions })),
           }));
         },
         onInsertGenerator: insertGenerator,
         onOpenMachineSettings: openMachineSettings,
+        onImportTools: () => openToolLibraryDialog(this.doc.displayUnit, { pickFile: true }),
         onOpenDialog: openPlugins,
       },
       view: {

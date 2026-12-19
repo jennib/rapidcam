@@ -44,6 +44,7 @@ const generatorNames = (m: PluginManifest): string =>
   [
     ...m.generators.map((g) => g.name),
     ...(m.posts ?? []).map((p) => t("plugins.postName", { name: p.name })),
+    ...(m.toolImporters ?? []).map((r) => t("plugins.importerName", { name: r.name })),
   ].join(", ");
 
 const DIM = "font-size:12px;color:var(--text-dim);";

@@ -35,8 +35,9 @@ import {
 /**
  * The plugin API version this build of RapidCAM runs. 1: part generators.
  * 2: post-processors as well (`posts`), which a plugin must ask for with `api: 2`.
+ * 3: tool library importers (`toolImporters`), asked for with `api: 3`.
  */
-export const PLUGIN_API_VERSION = 2;
+export const PLUGIN_API_VERSION = 3;
 
 /** One generator a plugin adds, as the app lists it. */
 export interface GeneratorMeta {
@@ -60,6 +61,17 @@ export interface PostMeta {
   hooks: PostHook[];
 }
 
+/** One tool library importer a plugin adds (API 3). Its `read` stays in the sandbox. */
+export interface ToolImporterMeta {
+  /** Unique within the plugin. */
+  id: string;
+  /** What the file is: "Vectric tool database". */
+  name: string;
+  description: string;
+  /** File extensions it reads, lower case, without the dot: `["vtdb"]`. */
+  extensions: string[];
+}
+
 /** A plugin as the app knows it without running it. */
 export interface PluginManifest {
   id: string;
@@ -75,6 +87,8 @@ export interface PluginManifest {
   generators: GeneratorMeta[];
   /** Post-processors (API 2). Absent on a plugin that adds none. */
   posts?: PostMeta[];
+  /** Tool library importers (API 3). Absent on a plugin that adds none. */
+  toolImporters?: ToolImporterMeta[];
 }
 
 /** A checked definition: the manifest plus each generator's `build` and each post's hooks. */
@@ -82,7 +96,12 @@ export interface PluginDefinition {
   manifest: PluginManifest;
   builds: Map<string, (s: unknown) => unknown>;
   hooks: Map<string, Partial<Record<PostHook, PostHookFn>>>;
+  /** Each tool importer's `read(bytes, file)`, by importer id. */
+  readers: Map<string, ToolReadFn>;
 }
+
+/** A tool importer's `read`: the file's bytes and name in, plain tool records out. */
+export type ToolReadFn = (bytes: Uint8Array, file: { name: string; size: number }) => unknown;
 
 export class PluginDefinitionError extends Error {}
 
@@ -93,6 +112,11 @@ export const GENERATOR_ID = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 
 const MAX_GENERATORS = 50;
 const MAX_POSTS = 10;
+const MAX_IMPORTERS = 10;
+/** A file extension an importer may claim: short, lower-case letters and digits. */
+export const IMPORT_EXTENSION = /^[a-z0-9]{1,10}$/;
+/** Extensions RapidCAM reads itself: a plugin cannot take them over. */
+const RESERVED_EXTENSIONS = new Set(["tools", "json", "rcam"]);
 
 /** A GitHub `owner/name`: what github.com itself allows in each half. */
 export const REPOSITORY = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
@@ -124,16 +148,23 @@ export function checkManifest(raw: unknown): PluginManifest {
     fail(`id "${id}" must be lower-case letters, digits, "-" and ".", like "acme.star-plate"`);
   }
   const api = o.api ?? PLUGIN_API_VERSION;
-  if (typeof api !== "number" || !Number.isInteger(api) || api < 1) fail("api must be 1 or 2");
+  if (typeof api !== "number" || !Number.isInteger(api) || api < 1) {
+    fail(`api must be a whole number from 1 to ${PLUGIN_API_VERSION}`);
+  }
   if ((api as number) > PLUGIN_API_VERSION) {
     fail(`this plugin needs plugin API ${api}; this RapidCAM runs API ${PLUGIN_API_VERSION}`);
   }
   const hasPosts = o.posts !== undefined;
   if (hasPosts && (api as number) < 2) fail("a plugin with posts needs api: 2");
+  const hasImporters = o.toolImporters !== undefined;
+  if (hasImporters && (api as number) < 3) fail("a plugin with toolImporters needs api: 3");
+  if (hasImporters && (!Array.isArray(o.toolImporters) || o.toolImporters.length === 0)) {
+    fail("toolImporters must be a non-empty array");
+  }
   if (o.generators !== undefined && !Array.isArray(o.generators)) fail("generators must be an array");
   if (hasPosts && (!Array.isArray(o.posts) || o.posts.length === 0)) fail("posts must be a non-empty array");
   const gens = (o.generators ?? []) as unknown[];
-  if (gens.length === 0 && !hasPosts) fail("generators must be a non-empty array");
+  if (gens.length === 0 && !hasPosts && !hasImporters) fail("generators must be a non-empty array");
   if (gens.length > MAX_GENERATORS) fail(`at most ${MAX_GENERATORS} generators per plugin`);
   const seen = new Set<string>();
   const generators = gens.map((g, i): GeneratorMeta => {
@@ -163,6 +194,7 @@ export function checkManifest(raw: unknown): PluginManifest {
     generators,
   };
   if (hasPosts) manifest.posts = checkPosts(o.posts as unknown[]);
+  if (hasImporters) manifest.toolImporters = checkImporters(o.toolImporters as unknown[]);
   const author = text(o.author, "author", 120, false);
   if (author) manifest.author = author;
   const description = text(o.description, "description", 500, false);
@@ -179,6 +211,44 @@ export function checkManifest(raw: unknown): PluginManifest {
 
 /** Kebab-case, like a generator's. */
 const POST_ID = GENERATOR_ID;
+
+/** Check a manifest's `toolImporters`: ids, names and the extensions each reads. */
+function checkImporters(importers: unknown[]): ToolImporterMeta[] {
+  if (importers.length > MAX_IMPORTERS) fail(`at most ${MAX_IMPORTERS} tool importers per plugin`);
+  const seen = new Set<string>();
+  return importers.map((r, i): ToolImporterMeta => {
+    if (typeof r !== "object" || r === null) fail(`toolImporters[${i}] must be an object`);
+    const ro = r as Record<string, unknown>;
+    const rid = text(ro.id, `toolImporters[${i}].id`, 64, true)!;
+    if (!GENERATOR_ID.test(rid)) {
+      fail(`tool importer id "${rid}" must be lower-case letters, digits and "-", like "vtdb"`);
+    }
+    if (seen.has(rid)) fail(`two tool importers have the id "${rid}"`);
+    seen.add(rid);
+    const exts = ro.extensions;
+    if (!Array.isArray(exts) || exts.length === 0 || exts.length > 10) {
+      fail(`tool importer "${rid}": extensions must be a list of 1 to 10 file extensions, like ["vtdb"]`);
+    }
+    const extensions = [
+      ...new Set(
+        (exts as unknown[]).map((e) => {
+          const x = typeof e === "string" ? e.trim().replace(/^\./, "").toLowerCase() : "";
+          if (!IMPORT_EXTENSION.test(x)) {
+            fail(`tool importer "${rid}": extension ${JSON.stringify(e)} must be letters and digits, like "vtdb"`);
+          }
+          if (RESERVED_EXTENSIONS.has(x)) fail(`tool importer "${rid}": .${x} files are read by RapidCAM itself`);
+          return x;
+        }),
+      ),
+    ];
+    return {
+      id: rid,
+      name: text(ro.name, `tool importer "${rid}" name`, 80, true)!,
+      description: text(ro.description, `tool importer "${rid}" description`, 200, true)!,
+      extensions,
+    };
+  });
+}
 
 /** Check a manifest's `posts`: each in its manifest shape (`dialect` + hook names). */
 function checkPosts(posts: unknown[]): PostMeta[] {
@@ -288,7 +358,15 @@ export function checkDefinition(calls: readonly unknown[]): PluginDefinition {
       fail(`generator "${manifest.generators[i].id}" has no build(s) function`);
     builds.set(manifest.generators[i].id, g.build as (s: unknown) => unknown);
   });
-  return { manifest, builds, hooks };
+  const readers = new Map<string, ToolReadFn>();
+  const importers = (raw as { toolImporters?: Record<string, unknown>[] }).toolImporters ?? [];
+  importers.forEach((r, i) => {
+    if (typeof r.read !== "function") {
+      fail(`tool importer "${manifest.toolImporters![i].id}" has no read(bytes, file) function`);
+    }
+    readers.set(manifest.toolImporters![i].id, r.read as ToolReadFn);
+  });
+  return { manifest, builds, hooks, readers };
 }
 
 /** The id a plugin generator is registered and saved under: `plugin:<plugin>/<generator>`. */

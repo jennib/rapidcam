@@ -7,18 +7,22 @@ click **Edit…**, change a number and it is rebuilt where it sits.
 
 Plugin API 2 adds a second kind: a **post-processor**, which adds a machine
 controller to **Machine Settings** next to GRBL, LinuxCNC and Smoothieware
-([see below](#post-processors)). A plugin may add parts, posts, or both. It
-cannot add commands, change existing geometry or change the app.
+([see below](#post-processors)). Plugin API 3 adds a third: a **tool library
+importer**, which reads another CAM app's tool library file into the **Tool
+Library** ([see below](#tool-library-importers)). A plugin may add any mix of
+the three. It cannot add commands, change existing geometry or change the app.
 
 - Install: **Plugins → Install from file…**, then pick the `.js` file
   or a `.zip` package ([see below](#sharing-a-plugin)). Plugins on RapidCAM's
   list install from **Plugins → Browse plugins…**. The **Plugins** menu lists
-  every installed plugin with the parts and controllers it adds; **Manage
+  every installed plugin with the parts, controllers and importers it adds; **Manage
   plugins…** opens the dialog to update or remove them.
 - Worked examples: [`example-flange.js`](https://rapidcam.app/plugins/example-flange.js),
   a round flange with a ring of bolt holes, and
   [`mach3-post.js`](https://rapidcam.app/plugins/mach3-post.js), a post for
-  Mach3 and UCCNC. Read them next to this guide.
+  Mach3 and UCCNC, and
+  [`vectric-tools.js`](https://rapidcam.app/plugins/vectric-tools.js), an
+  importer for Vectric tool databases. Read them next to this guide.
 - Check one without the app: `npm run cli -- plugin-check my-plugin.js` in a
   checkout of RapidCAM, or the `check_plugin` tool of its MCP server
   ([see below](#checking-a-plugin-without-the-app)).
@@ -318,6 +322,85 @@ the controller (it writes flat mill programs only), and so is stitch tiling;
 pick a built-in controller for those. **A laser or tufting machine** never uses
 a post plugin.
 
+## Tool library importers
+
+An importer (plugin API 3) reads a tool library file another CAM app writes,
+such as a Vectric `.vtdb` or a bit maker's download, into the **Tool Library**.
+The user picks the file under **Import…** in the Tool Library (or drops it
+there, or uses the importer's item in the **Plugins** menu). RapidCAM reads the
+file and hands your `read` a **copy of its bytes**. You return plain tool
+records. RapidCAM checks each one and shows the import preview, and the user
+picks what to add.
+
+```js
+definePlugin({
+  id: "yourname.acme-tools",
+  name: "Acme tool library",
+  version: "1.0.0",
+  api: 3,                              // required for toolImporters
+  toolImporters: [{
+    id: "acme",                        // unique within this plugin
+    name: "Acme tool library",         // what the file is, as the Plugins menu lists it
+    description: "Acme CAM .atl files",
+    extensions: ["atl"],               // what it reads; not tools, json or rcam
+    read(bytes, file) {                // bytes: Uint8Array; file: { name, size }
+      const text = new TextDecoder().decode(bytes);
+      return text.split("\n").filter(Boolean).map((line) => {
+        const [name, dia, feed] = line.split(",");
+        return { name, type: "end-mill", unit: "mm", diameter: Number(dia), feedrate: Number(feed) };
+      });
+    },
+  }],
+});
+```
+
+`read` runs in the same sandbox as every plugin: no files, no network, no
+storage, and it never sees the Tool Library. It must return the list
+synchronously (no promises) within **10 seconds**. A file larger than **20 MB**
+never reaches it. A plugin gets no libraries and no WebAssembly, so a binary
+format needs its reader in the file. `vectric-tools.js` carries a small
+read-only SQLite reader, for example.
+
+### A tool record
+
+| Field | | |
+|---|---|---|
+| `name` | required | text, at most 120 characters |
+| `type` | required | `"end-mill"`, `"ball-nose"`, `"v-bit"`, `"tapered-ball-nose"` or `"drill"` |
+| `unit` | required | `"mm"` or `"in"`: every length and feed below is in it |
+| `diameter` | required | 0.05 to 200 mm |
+| `vAngle` | V-bit, tapered | the included angle, 1 to 179° |
+| `tipDiameter` | tapered (required), V-bit | 0 to the diameter |
+| `tipAngle` | drill | 60 to 180° (118 if left out) |
+| `feedrate`, `plungeRate` | | per minute, in `unit`: 1 to 50,000 mm/min |
+| `spindleSpeed` | | 0 to 100,000 rpm |
+| `number` | | the T-number in the file, a whole number 1 to 9999 |
+| `flutes` | | a whole number 1 to 20 |
+| `vendor`, `productId`, `note` | | text, at most 120 characters; `note` is shown in the preview's Details |
+
+**RapidCAM converts to millimetres, not you.** Give the numbers as the file has
+them and say which unit. A feed or speed you leave out gets RapidCAM's default,
+and the preview says so. Any other field is ignored: an import cannot set a
+tool's id, its safe Z or anything else.
+
+### What RapidCAM checks
+
+- A record that breaks a rule is **skipped**. The preview lists it with its row
+  and the reason ("Row 12 (1/4 in downcut): diameter 0 mm is outside 0.05 to
+  200 mm"). The rest still import.
+- The whole file is refused, with your message or RapidCAM's, when `read`
+  throws, takes too long, returns something that is not a list, returns more
+  than 5,000 records, or returns none that pass.
+- Every imported tool gets a **new id**. An import never replaces or edits a
+  tool already in the library.
+- A tool the library already has (same type, same name, diameter within
+  0.001 mm) is shown "already in your library" and starts unticked.
+- A T-number another tool already has is not kept: the tool gets the next free
+  number, so an import never makes two tools share one.
+
+An importer cannot be tested at install, because it needs a file. Check it with
+`plugin-check --tools` ([see below](#checking-a-plugin-without-the-app)).
+
 ## Placement
 
 With `placement: "centre"` (the default) you draw around `{ x: 0, y: 0 }` and
@@ -451,6 +534,7 @@ From a checkout of RapidCAM:
 npm run cli -- plugin-check my-plugin.js
 npm run cli -- plugin-check my-plugin.js --generator pin-rows --param count=4 -o pins.rcam
 npm run cli -- plugin-check my-post.js --rcam examples/vcarve-sign.rcam
+npm run cli -- plugin-check my-importer.js --tools my-library.atl
 npm run cli -- validate pins.rcam
 npm run cli -- post pins.rcam
 ```
@@ -461,8 +545,10 @@ suggested toolpaths. `-o` writes that design, so `validate`, `post` and
 `render` can check it like any other. For a post, it prints the post's program
 for RapidCAM's test job; with `--rcam` the post also writes that design, and
 every program goes through the post check, which exits with an error on any
-finding. The MCP server's `check_plugin` tool does the same for an AI agent
-(its `rcam` argument).
+finding. For an importer, `--tools` has it read that file, and the report lists
+the tools the import preview would offer and each skipped record with its
+reason. The MCP server's `check_plugin` tool does the same for an AI agent (its
+`rcam` argument, and `toolsFileBase64` with `toolsFileName`).
 
 **These two run the plugin outside the sandbox**, in your own Node process: use
 them on code you wrote or would run yourself.

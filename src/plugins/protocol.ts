@@ -15,6 +15,9 @@ import type { PluginManifest } from "./definition";
 /** What a post run gives back: the program's lines, or why there are none. */
 export type PostRunResult = { ok: true; lines: string[] } | { ok: false; message: string };
 
+/** What a tool importer gives back: its records, UNCHECKED (cam/toolImportCheck.ts checks them). */
+export type ToolsRunResult = { ok: true; tools: unknown } | { ok: false; message: string };
+
 /** App → worker (relayed by the page). */
 export type WorkerRequest =
   | {
@@ -30,13 +33,21 @@ export type WorkerRequest =
       postId: string;
       events: PostEvent[];
       postLabel: string;
+    }
+  | {
+      /** Read a tool library file with one of the plugin's tool importers (API 3). */
+      type: "readTools";
+      id: number;
+      importerId: string;
+      bytes: Uint8Array;
+      file: { name: string; size: number };
     };
 
 /** Worker → app (relayed by the page). */
 export type WorkerReply =
   | { type: "defined"; manifest: PluginManifest }
   | { type: "defineError"; message: string }
-  | { type: "result"; id: number; result: RunResult | PostRunResult };
+  | { type: "result"; id: number; result: RunResult | PostRunResult | ToolsRunResult };
 
 /** App → page. */
 export type HostToPage =

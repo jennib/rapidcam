@@ -30,6 +30,16 @@
       "version": "1.0.0",
       "url": "/plugins/mach3-post.js",
       "sha256": "72422d44fbe2112980d8824a7226f5b6ac28287a06d72b49dadca4cf5551a75c"
+    },
+    {
+      "id": "rapidcam.vectric-tools",
+      "name": "Vectric tool database",
+      "author": "RapidCAM",
+      "description": "Imports VCarve, Aspire and Cut2D tool databases (.vtdb), and bit makers' Vectric downloads, into the Tool Library.",
+      "tier": "official",
+      "version": "1.0.0",
+      "url": "/plugins/vectric-tools.js",
+      "sha256": "85d3e065b0bc2ea5ba8aa50b3c4b32a146d8fa765150acbd5492a303969f36ec"
     }
   ]
 }

@@ -14,6 +14,11 @@
  * `rcam`, each post also writes that design's programs, and every program is held
  * to the GRBL one by the post check (src/cam/postCheck.ts), as an export would be.
  *
+ * A plugin's tool importers (plugin API 3) cannot run without a file; with
+ * `toolsFile`, the importer that claims its extension reads it, and the checked
+ * tools and the skipped ones are reported, exactly as the import preview would
+ * get them (src/plugins/toolImporters.ts `readToolFile`).
+ *
  * The plugin runs in a Node vm (cli/pluginVm.ts), which is NOT a sandbox: run
  * this only on files you would run yourself.
  */
@@ -30,6 +35,8 @@ import { postRcamText } from "./core";
 import { PluginManager } from "../src/plugins/manager";
 import { memoryPluginStore } from "../src/plugins/store";
 import { vmPluginSandbox } from "./pluginVm";
+import type { CheckedImportItem, SkippedRecord } from "../src/cam/toolImportCheck";
+import { extensionOf, pluginToolImporters, readToolFile } from "../src/plugins/toolImporters";
 
 export interface GeneratorReport {
   id: string;
@@ -58,8 +65,25 @@ export interface PostReport {
   designError?: string;
 }
 
+export interface ImporterReport {
+  id: string;
+  name: string;
+  extensions: string[];
+  /** With `toolsFile`, when this importer read it: what the import preview would offer. */
+  read?: { file: string; tools: CheckedImportItem[]; skipped: SkippedRecord[]; moreSkipped: number };
+  /** With `toolsFile`: why this importer could not read it. */
+  readError?: string;
+}
+
 export type PluginCheckResult =
-  | { ok: true; manifest: PluginManifest; generators: GeneratorReport[]; posts: PostReport[]; rcam: string }
+  | {
+      ok: true;
+      manifest: PluginManifest;
+      generators: GeneratorReport[];
+      posts: PostReport[];
+      importers: ImporterReport[];
+      rcam: string;
+    }
   | { ok: false; error: string };
 
 export interface PluginCheckOptions {
@@ -69,6 +93,8 @@ export interface PluginCheckOptions {
   params?: Record<string, number>;
   /** A design (.rcam text) for each post to write, checked like an export. */
   rcam?: string;
+  /** A tool library file for the plugin's tool importer to read. */
+  toolsFile?: { name: string; bytes: Uint8Array };
 }
 
 export async function checkPluginSource(
@@ -87,7 +113,7 @@ export async function checkPluginSource(
     const metas = opts.generatorId
       ? manifest.generators.filter((g) => g.id === opts.generatorId)
       : manifest.generators;
-    if (metas.length === 0 && (opts.generatorId || !manifest.posts?.length)) {
+    if (metas.length === 0 && (opts.generatorId || (!manifest.posts?.length && !manifest.toolImporters?.length))) {
       return {
         ok: false,
         error: `no generator "${opts.generatorId}"; this plugin has: ${manifest.generators.map((g) => g.id).join(", ")}`,
@@ -165,8 +191,24 @@ export async function checkPluginSource(
       }
       posts.push(report);
     }
+    const importers: ImporterReport[] = (manifest.toolImporters ?? []).map((r) => ({
+      id: r.id,
+      name: r.name,
+      extensions: r.extensions,
+    }));
+    if (opts.toolsFile && importers.length > 0) {
+      const ext = extensionOf(opts.toolsFile.name);
+      const report = importers.find((r) => r.extensions.includes(ext)) ?? importers[0];
+      const entry = pluginToolImporters().find((r) => r.pluginId === manifest.id && r.importerId === report.id)!;
+      try {
+        const c = await readToolFile(entry, opts.toolsFile);
+        report.read = { file: opts.toolsFile.name, tools: c.items, skipped: c.skipped, moreSkipped: c.moreSkipped };
+      } catch (e) {
+        report.readError = (e as Error).message;
+      }
+    }
     const rcam = `${JSON.stringify(serializeDoc(doc, manifest.name), null, 2)}\n`;
-    return { ok: true, manifest, generators, posts, rcam };
+    return { ok: true, manifest, generators, posts, importers, rcam };
   } finally {
     await manager.uninstall(manifest.id);
   }
@@ -203,5 +245,31 @@ export function formatPluginCheck(r: PluginCheckResult): string {
       for (const f of d.findings) lines.push(`    ${f.severity}: ${f.message}`);
     }
   }
+  for (const imp of r.importers) {
+    lines.push("", `tool importer ${imp.name}  [${imp.id}]  reads ${imp.extensions.map((e) => `.${e}`).join(", ")}`);
+    if (imp.readError) lines.push(`  could not read the file: ${imp.readError}`);
+    if (!imp.read && !imp.readError) lines.push("  give it a file to read: plugin-check <plugin.js> --tools <file>");
+    if (imp.read) {
+      const { tools, skipped, moreSkipped } = imp.read;
+      lines.push(`  ${imp.read.file}: ${tools.length} tools to import, ${skipped.length + moreSkipped} skipped`);
+      for (const t of tools.slice(0, 30)) {
+        const extra = [
+          t.vAngle !== undefined ? `${t.vAngle}°` : "",
+          t.tipDiameter ? `tip ${round3(t.tipDiameter)} mm` : "",
+          t.originalNumber !== undefined ? `T${t.originalNumber}` : "",
+          t.defaulted.length ? `defaults for ${t.defaulted.join(", ")}` : "",
+          t.note ?? "",
+        ].filter(Boolean);
+        lines.push(
+          `    ${t.name}: ${t.toolType} ${round3(t.diameter)} mm, feed ${round3(t.feedrate)} plunge ${round3(t.plungeRate)} mm/min, ${t.spindleSpeed} rpm${extra.length ? `; ${extra.join("; ")}` : ""}`,
+        );
+      }
+      if (tools.length > 30) lines.push(`    ... (${tools.length - 30} more)`);
+      for (const s of skipped) lines.push(`  skipped #${s.index + 1}${s.name ? ` (${s.name})` : ""}: ${s.reason}`);
+      if (moreSkipped) lines.push(`  ... and ${moreSkipped} more skipped`);
+    }
+  }
   return lines.join("\n");
 }
+
+const round3 = (v: number): number => Math.round(v * 1000) / 1000;

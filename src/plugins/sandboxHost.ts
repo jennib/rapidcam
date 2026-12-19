@@ -19,7 +19,7 @@
 import type { SketchInputs } from "../generators/sketch";
 import type { RunResult } from "./calls";
 import type { PostEvent } from "../cam/postprocessors/dialect";
-import type { HostToPage, PageToHost, PostRunResult, WorkerReply, WorkerRequest } from "./protocol";
+import type { HostToPage, PageToHost, PostRunResult, ToolsRunResult, WorkerReply, WorkerRequest } from "./protocol";
 
 /** How long one generator run may take before the plugin is stopped. */
 export const RUN_TIMEOUT_MS = 4000;
@@ -30,6 +30,9 @@ export const RUN_TIMEOUT_MS = 4000;
 export function postTimeoutMs(events: number): number {
   return Math.min(60_000, RUN_TIMEOUT_MS + Math.ceil(events / 20_000) * 1000);
 }
+
+/** How long a tool importer may take to read one file. */
+export const TOOL_READ_TIMEOUT_MS = 10_000;
 
 /** How long a plugin's file may take to load and define itself. */
 export const LOAD_TIMEOUT_MS = 8000;
@@ -64,7 +67,7 @@ export function workerSource(pluginSource: string, runtime: string): string {
 interface Slot {
   /** Resolves with the plugin's manifest (unchecked) once its file has run. */
   loaded: Promise<unknown>;
-  runs: Map<number, { resolve: (r: RunResult | PostRunResult) => void; timer: ReturnType<typeof setTimeout> }>;
+  runs: Map<number, { resolve: (r: RunResult | PostRunResult | ToolsRunResult) => void; timer: ReturnType<typeof setTimeout> }>;
   onDefine?: { resolve: (m: unknown) => void; reject: (e: Error) => void };
 }
 
@@ -229,11 +232,23 @@ export class SandboxHost {
     ) as Promise<PostRunResult>;
   }
 
+  /**
+   * Read a tool library file with one of the plugin's importers. The bytes are
+   * a copy; never rejects, and stops the plugin on a timeout, like {@link run}.
+   */
+  readTools(name: string, importerId: string, bytes: Uint8Array, file: { name: string; size: number }): Promise<ToolsRunResult> {
+    return this.request(
+      name,
+      (id) => ({ type: "readTools", id, importerId, bytes, file }),
+      TOOL_READ_TIMEOUT_MS,
+    ) as Promise<ToolsRunResult>;
+  }
+
   private async request(
     name: string,
     make: (id: number) => WorkerRequest,
     timeoutMs: number,
-  ): Promise<RunResult | PostRunResult> {
+  ): Promise<RunResult | PostRunResult | ToolsRunResult> {
     const slot = this.slots.get(name);
     if (!slot) return { ok: false, message: "the plugin is not loaded" };
     try {
@@ -242,7 +257,7 @@ export class SandboxHost {
       return { ok: false, message: (e as Error).message };
     }
     const id = this.nextRun++;
-    return new Promise<RunResult | PostRunResult>((resolve) => {
+    return new Promise<RunResult | PostRunResult | ToolsRunResult>((resolve) => {
       const timer = setTimeout(() => {
         this.fail(
           name,

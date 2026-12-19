@@ -20,6 +20,8 @@ export interface PluginsMenuEntry {
   parts: { id: string; name: string; description: string }[];
   /** Controllers the plugin adds, chosen in Machine Settings. */
   posts: { name: string }[];
+  /** Tool library importers (API 3): each opens the Tool Library's file picker. */
+  importers?: { name: string; extensions: string[] }[];
 }
 
 export type PluginsDialogOpen = { tab: "installed" | "browse"; pickFile?: boolean };
@@ -29,6 +31,8 @@ export interface PluginsMenuCallbacks {
   plugins: () => PluginsMenuEntry[];
   onInsertGenerator: (id: string) => void;
   onOpenMachineSettings: () => void;
+  /** Open the Tool Library and its import file picker. */
+  onImportTools?: () => void;
   onOpenDialog: (how: PluginsDialogOpen) => void;
 }
 
@@ -101,6 +105,13 @@ export class PluginsMenu {
           t("plugins.menuController", { name: c.name }),
           () => this.cb.onOpenMachineSettings(),
           t("plugins.menuControllerHint"),
+        );
+      }
+      for (const r of p.importers ?? []) {
+        this.item(
+          t("plugins.menuImporter", { name: r.name }),
+          () => this.cb.onImportTools?.(),
+          t("plugins.menuImporterHint", { ext: r.extensions.map((e) => `.${e}`).join(", ") }),
         );
       }
     }
