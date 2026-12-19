@@ -58,8 +58,11 @@ integration guide, inlined as one plain-text document.
 - Plugins: a plugin is one JavaScript file that calls `definePlugin` and adds
   parts to the Insert menu, or (plugin API 2) a post-processor: a mill
   controller in Machine Settings, whose every program is checked move by move
-  against RapidCAM's GRBL program. Plugins run sandboxed in the browser; a
-  post choice lives in machine settings, never in a `.rcam`. Guide:
+  against RapidCAM's GRBL program, or (plugin API 3) a tool library importer
+  that reads another CAM app's tool file (e.g. Vectric `.vtdb`) into the Tool
+  Library, every record checked by RapidCAM. Plugins run sandboxed in the
+  browser; a post choice lives in machine settings and the tool library in the
+  browser, never in a `.rcam`. Guide:
   https://rapidcam.app/docs/plugins.md. Check one headlessly with
   `npm run cli -- plugin-check <file.js>` or the MCP tool `check_plugin`.
 

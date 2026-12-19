@@ -11,6 +11,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Tool library import plugins: bring your bits in from other CAM apps.** A plugin can now add a tool library importer. The Tool Library's **Import…** (and dropping a file on it) then reads that format too, and the plugin's entry in the **Plugins** menu opens the same file picker. The first is **Vectric tool database**, on the plugin list's **Browse** tab. It reads the `.vtdb` files VCarve, Aspire and Cut2D keep their tools in, and the Vectric downloads bit makers publish: end mills, ball noses, V-bits and tapered ball noses, with their feeds, speeds and tool numbers.
+  - **You see the tools before anything is added**, in the same preview as the Fusion 360 import: search, filter by type, tick what you want. A tool already in your library (same type, name and diameter) is marked "already in your library" and starts unticked.
+  - **RapidCAM checks every tool the plugin reads.** Each must have a known type, a unit (mm or inch, which RapidCAM converts) and a diameter, angle, feed and speed in a sensible range. A tool that fails is listed in the preview with its row and the reason, and the rest still import. The plugin gets a copy of the file you picked and nothing else: no network, no other files, and no view of your library.
+  - An import never replaces a tool. Every imported tool is new, and one whose T-number your library already uses gets the next free number.
+  - Vectric files keep feeds per material. The importer takes one material's feeds for each tool, and the preview says which.
+  - `plugin-check --tools <file>` and the MCP `check_plugin` tool (`toolsFileBase64`) have an importer read a file and report what the preview would offer. The guide's new "Tool library importers" section covers the file. This is plugin API 3.
+
+### Fixed
+
+- **A tool library file that could not be read now says so.** The Tool Library's Import used to fail silently on a broken or unreadable Fusion 360 file. It now names the file and the reason.
+- **Importing a Fusion 360 library no longer makes two tools share a T-number.** With "Auto-assign" off, a file number already in use now gets the next free number.
+- After installing a plugin, the message no longer says its parts are in the Insert menu when it adds none. It now points to the Plugins menu, which lists everything a plugin adds.
+
 ## [2.14.0] — 2026-12-19
 
 ### Added

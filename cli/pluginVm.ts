@@ -19,8 +19,8 @@ import type { RunResult } from "../src/plugins/calls";
 import { checkDefinition, type PluginDefinition } from "../src/plugins/definition";
 import type { PluginSandbox } from "../src/plugins/manager";
 import { errorMessage, runRecorded } from "../src/plugins/record";
-import { postTimeoutMs, RUN_TIMEOUT_MS } from "../src/plugins/sandboxHost";
-import type { PostRunResult } from "../src/plugins/protocol";
+import { postTimeoutMs, RUN_TIMEOUT_MS, TOOL_READ_TIMEOUT_MS } from "../src/plugins/sandboxHost";
+import type { PostRunResult, ToolsRunResult } from "../src/plugins/protocol";
 import { formatProgram } from "../src/cam/postprocessors/dialect";
 
 export function vmPluginSandbox(timeoutMs: number = RUN_TIMEOUT_MS): PluginSandbox {
@@ -34,6 +34,10 @@ export function vmPluginSandbox(timeoutMs: number = RUN_TIMEOUT_MS): PluginSandb
           calls.push(d);
           return d;
         },
+        // What a browser worker has and an empty vm context does not: a tool
+        // importer decodes text with them.
+        TextDecoder,
+        TextEncoder,
       });
       try {
         vm.runInContext(source, ctx, { timeout: timeoutMs, filename: "plugin.js" });
@@ -74,6 +78,22 @@ export function vmPluginSandbox(timeoutMs: number = RUN_TIMEOUT_MS): PluginSandb
           timeout: Math.max(timeoutMs, postTimeoutMs(events.length)),
         }) as string[];
         return structuredClone({ ok: true as const, lines: lines.map((l) => `${l}`) });
+      } catch (e) {
+        return { ok: false, message: errorMessage(e) };
+      }
+    },
+    async readTools(slot, importerId, bytes, file): Promise<ToolsRunResult> {
+      const s = slots.get(slot);
+      if (!s) return { ok: false, message: "the plugin is not loaded" };
+      const read = s.def.readers.get(importerId);
+      if (!read) return { ok: false, message: `no tool importer "${importerId}"` };
+      try {
+        // Called through the context so the timeout covers the plugin's code.
+        s.ctx.__rcamRead = () => read(structuredClone(bytes), { name: file.name, size: file.size });
+        // The app's limit, unless the caller set its own (the tests do, to keep a loop short).
+        const timeout = timeoutMs === RUN_TIMEOUT_MS ? TOOL_READ_TIMEOUT_MS : timeoutMs;
+        const tools = vm.runInContext("__rcamRead()", s.ctx, { timeout });
+        return structuredClone({ ok: true as const, tools });
       } catch (e) {
         return { ok: false, message: errorMessage(e) };
       }

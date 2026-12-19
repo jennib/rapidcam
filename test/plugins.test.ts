@@ -360,7 +360,7 @@ describe("definitions", () => {
   const gen = { id: "g", name: "G", description: "d", build: () => [] };
   test.each([
     [{ id: "Bad Id", name: "n", version: "1", generators: [gen] }, /id "Bad Id"/],
-    [{ id: "a.b", name: "n", version: "1", api: 3, generators: [gen] }, /needs plugin API 3/],
+    [{ id: "a.b", name: "n", version: "1", api: 99, generators: [gen] }, /needs plugin API 99/],
     [{ id: "a.b", name: "n", version: "1", generators: [gen, gen] }, /two generators/],
     [{ id: "a.b", name: "n", version: "1", generators: [] }, /non-empty/],
     [

@@ -15,7 +15,7 @@ import { formatProgram } from "../../cam/postprocessors/dialect";
 import type { SketchInputs } from "../../generators/sketch";
 import { checkDefinition, type PluginDefinition } from "../definition";
 import { errorMessage, runRecorded } from "../record";
-import type { PostRunResult, WorkerReply, WorkerRequest } from "../protocol";
+import type { PostRunResult, ToolsRunResult, WorkerReply, WorkerRequest } from "../protocol";
 import type { PostEvent } from "../../cam/postprocessors/dialect";
 
 interface SandboxGlobal {
@@ -45,6 +45,16 @@ function runPost(d: PluginDefinition, postId: string, events: PostEvent[], postL
     return { ok: false, message: errorMessage(e) };
   }
 }
+/** Read a tool library file with one of this plugin's importers. The app checks what comes back. */
+function readTools(d: PluginDefinition, importerId: string, bytes: Uint8Array, file: { name: string; size: number }): ToolsRunResult {
+  const read = d.readers.get(importerId);
+  if (!read) return { ok: false, message: `no tool importer "${importerId}"` };
+  try {
+    return { ok: true, tools: read(bytes, { name: String(file.name), size: Number(file.size) }) };
+  } catch (e) {
+    return { ok: false, message: errorMessage(e) };
+  }
+}
 try {
   def = checkDefinition(g.__rcamDefs ?? []);
   post({ type: "defined", manifest: def.manifest });
@@ -54,6 +64,16 @@ try {
 
 g.onmessage = (ev) => {
   const msg = ev.data;
+  if (msg?.type === "readTools" && def) {
+    const result = readTools(def, msg.importerId, msg.bytes, msg.file);
+    try {
+      post({ type: "result", id: msg.id, result });
+    } catch (e) {
+      // Records that cannot be cloned (a function, a symbol) are reported, not dropped.
+      post({ type: "result", id: msg.id, result: { ok: false, message: errorMessage(e) } });
+    }
+    return;
+  }
   if (msg?.type === "post" && def) {
     post({ type: "result", id: msg.id, result: runPost(def, msg.postId, msg.events, msg.postLabel) });
     return;

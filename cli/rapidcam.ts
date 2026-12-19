@@ -7,7 +7,7 @@
  *   npm run cli -- render <file.rcam> [-o <out.png>]
  *   npm run cli -- open <file.rcam> [--url <base>]
  *   npm run cli -- decode "<share-url>" [-o <out.rcam>]
- *   npm run cli -- plugin-check <plugin.js> [--generator <id>] [--param k=v]… [--rcam <design.rcam>] [-o <out.rcam>]
+ *   npm run cli -- plugin-check <plugin.js> [--generator <id>] [--param k=v]… [--rcam <design.rcam>] [--tools <library file>] [-o <out.rcam>]
  *
  * Exit codes: 0 success (warnings allowed), 1 findings/errors, 2 usage.
  */
@@ -39,7 +39,7 @@ Usage:
                                            turn a share link (File > Copy Share Link) back into
                                            .rcam JSON — quote the URL so the shell keeps the #…
                                            fragment; prints to stdout unless -o is given
-  rapidcam plugin-check <plugin.js> [--generator <id>] [--param name=value]… [--rcam <design.rcam>]
+  rapidcam plugin-check <plugin.js> [--generator <id>] [--param name=value]… [--rcam <design.rcam>] [--tools <file>]
                            [-o <out.rcam>]
                                            check a plugin as the app's installer does, insert
                                            each generator into a fresh design and report what
@@ -227,6 +227,14 @@ ${outcome.conflicts.length} conflict${outcome.conflicts.length === 1 ? "" : "s"}
         generatorId: argValue(rest, "--generator"),
         params,
         ...(argValue(rest, "--rcam") ? { rcam: readInput(argValue(rest, "--rcam")!) } : {}),
+        ...(argValue(rest, "--tools")
+          ? {
+              toolsFile: {
+                name: basename(argValue(rest, "--tools")!),
+                bytes: new Uint8Array(readFileSync(resolve(argValue(rest, "--tools")!))),
+              },
+            }
+          : {}),
       });
       console.log(formatPluginCheck(result));
       const out = argValue(rest, "-o");
@@ -239,7 +247,8 @@ ${outcome.conflicts.length} conflict${outcome.conflicts.length === 1 ? "" : "s"}
             (p) => p.designError || p.design?.some((d) => d.findings.some((f) => f.severity === "error")),
           )
         : true;
-      return result.ok && !postErrors ? 0 : 1;
+      const readErrors = result.ok && result.importers.some((r) => r.readError);
+      return result.ok && !postErrors && !readErrors ? 0 : 1;
     }
 
     default:

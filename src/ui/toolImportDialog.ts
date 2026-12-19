@@ -1,4 +1,10 @@
 import { nextFreeToolNumber } from "../cam/toolLibrary";
+import {
+  assignImportNumbers,
+  type CheckedImportItem,
+  isAlreadyInLibrary,
+  type SkippedRecord,
+} from "../cam/toolImportCheck";
 import type { ToolDef, ToolType } from "../cam/types";
 import { formatLength, type Unit } from "../core/units";
 import { t, tPlural } from "../i18n";
@@ -12,6 +18,12 @@ export interface ToolImportDialogOptions {
   currentLibrary: ToolDef[];
   unit: Unit;
   onImport: (importedTools: ToolDef[]) => void;
+  /** The plugin that read the file, named in the title. Absent for the built-in Fusion import. */
+  source?: string;
+  /** Records the plugin returned that failed the check, with the reason. */
+  skipped?: SkippedRecord[];
+  /** Skipped records beyond those listed, counted only. */
+  moreSkipped?: number;
 }
 
 export function openToolImportDialog(opts: ToolImportDialogOptions): void {
@@ -47,7 +59,9 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
   const hdr = document.createElement("div");
   hdr.className = "tp-dialog-header";
   const titleEl = document.createElement("h3");
-  titleEl.textContent = t("toolImport.title", { filename });
+  titleEl.textContent = opts.source
+    ? t("toolImport.titleFrom", { filename, source: opts.source })
+    : t("toolImport.title", { filename });
   hdr.appendChild(titleEl);
 
   const closeBtn = document.createElement("button");
@@ -68,9 +82,11 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
   let searchQuery = "";
   let selectedTypeFilter: "all" | ToolType = "all";
   const selectedIndices = new Set<number>();
-  // Pre-select all by default
+  // Pre-select all by default, except tools the library already has: those are
+  // shown, marked, and start unticked, so "Import" never quietly adds a copy.
+  const inLibrary = items.map((it) => isAlreadyInLibrary(it, currentLibrary));
   for (let i = 0; i < items.length; i++) {
-    selectedIndices.add(i);
+    if (!inLibrary[i]) selectedIndices.add(i);
   }
 
   // Count by type
@@ -206,6 +222,37 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
 
   body.appendChild(optionsRow);
 
+  // What the plugin returned that RapidCAM refused, and why.
+  const skipped = opts.skipped ?? [];
+  const skippedTotal = skipped.length + (opts.moreSkipped ?? 0);
+  if (skippedTotal > 0) {
+    const det = document.createElement("details");
+    det.className = "tlib-import-skipped";
+    det.style.cssText = "font-size:12px; color:var(--text-dim);";
+    const sum = document.createElement("summary");
+    sum.style.cursor = "pointer";
+    sum.textContent = tPlural("toolImport.skipped", skippedTotal);
+    det.appendChild(sum);
+    const ul = document.createElement("ul");
+    ul.style.cssText = "margin:4px 0; padding-left:18px; max-height:120px; overflow-y:auto;";
+    for (const sk of skipped) {
+      const li = document.createElement("li");
+      li.textContent = t("toolImport.skippedRow", {
+        row: sk.index + 1,
+        name: sk.name ?? "—",
+        reason: sk.reason,
+      });
+      ul.appendChild(li);
+    }
+    if (opts.moreSkipped) {
+      const li = document.createElement("li");
+      li.textContent = t("toolImport.skippedMore", { n: opts.moreSkipped });
+      ul.appendChild(li);
+    }
+    det.appendChild(ul);
+    body.appendChild(det);
+  }
+
   // Table / List Container
   const listContainer = document.createElement("div");
   listContainer.className = "tlib-import-list";
@@ -336,6 +383,14 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
       const tdName = document.createElement("td");
       tdName.style.cssText = "padding:6px 8px; font-weight:500;";
       tdName.textContent = it.name;
+      if (inLibrary[idx]) {
+        tr.dataset.inLibrary = "true";
+        const dup = document.createElement("span");
+        dup.className = "tlib-import-dup";
+        dup.style.cssText = "margin-left:6px; font-size:10px; font-weight:400; color:var(--text-dim);";
+        dup.textContent = t("toolImport.alreadyInLibrary");
+        tdName.appendChild(dup);
+      }
       tr.appendChild(tdName);
 
       // Type cell
@@ -371,6 +426,9 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
       if (it.flutes) {
         detailsList.push(`${it.flutes}F`);
       }
+      const checked = it as Partial<CheckedImportItem>;
+      if (checked.note) detailsList.push(checked.note);
+      if (checked.defaulted?.length) detailsList.push(t("toolImport.defaultFeeds"));
       tdDetails.textContent = detailsList.join(", ") || "—";
       tr.appendChild(tdDetails);
 
@@ -410,15 +468,13 @@ export function openToolImportDialog(opts: ToolImportDialogOptions): void {
       }
     }
 
-    const autoAssign = autoNumCheck.checked;
-    let nextNum = nextFreeToolNumber(currentLibrary);
-
-    const generatedToolDefs: ToolDef[] = [];
-    for (const item of toImportList) {
-      const assignedNum = autoAssign ? nextNum++ : undefined;
-      const toolDef = createToolDefFromImport(item, assignedNum);
-      generatedToolDefs.push(toolDef);
-    }
+    // Never a number the library (or an earlier tool in this import) already has.
+    const numbers = assignImportNumbers(toImportList, currentLibrary, autoNumCheck.checked);
+    const generatedToolDefs: ToolDef[] = toImportList.map((item, i) => {
+      const def = createToolDefFromImport(item, numbers[i]);
+      if (numbers[i] === undefined) delete def.number;
+      return def;
+    });
 
     onImport(generatedToolDefs);
     close();

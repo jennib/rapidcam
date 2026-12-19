@@ -71,6 +71,7 @@ describe("examples are reproducible from their builders", () => {
     "build-og-card.ts",
     "build-logo-png.ts", // renders public/rapidcam-logo.png, guarded by logoPng.test.ts
     "build-post-test-jobs.ts", // writes src/plugins/postTestJobs.ts, guarded by postPlugins.test.ts
+    "build-vtdb-fixture.ts", // writes test/fixtures/vectric-sample.vtdb, read by toolImportPlugins.test.ts
   ];
 
   it("every builder in scripts/ is registered", () => {

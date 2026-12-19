@@ -29,7 +29,8 @@ import { registerPluginGenerator, unregisterPluginGenerator } from "../generator
 import { NO_STOCK, type SketchInputs } from "../generators/sketch";
 import type { RunResult } from "./calls";
 import { checkManifest, type PluginManifest, type PostMeta, pluginPostId } from "./definition";
-import type { PostRunResult } from "./protocol";
+import type { PostRunResult, ToolsRunResult } from "./protocol";
+import { registerPluginToolImporter, unregisterPluginToolImporter } from "./toolImporters";
 import { POST_TEST_CUSTOM_END, POST_TEST_CUSTOM_START, POST_TEST_JOBS } from "./postTestJobs";
 import { PluginGenerator } from "./pluginGenerator";
 import type { PluginStore, StoredPlugin } from "./store";
@@ -42,6 +43,8 @@ export interface PluginSandbox {
   run(slot: string, generatorId: string, input: SketchInputs): Promise<RunResult>;
   /** Print a program's events with one of the plugin's posts. Resolves `{ ok: false }` on any failure. */
   post(slot: string, postId: string, events: PostEvent[], postLabel: string): Promise<PostRunResult>;
+  /** Read a tool library file with one of the plugin's importers. Resolves `{ ok: false }` on any failure. */
+  readTools(slot: string, importerId: string, bytes: Uint8Array, file: { name: string; size: number }): Promise<ToolsRunResult>;
   has(slot: string): boolean;
   kill(slot: string): void;
 }
@@ -216,6 +219,18 @@ export class PluginManager {
         hasHooks: post.hooks.length > 0,
       });
     }
+    for (const r of p.manifest.toolImporters ?? []) {
+      registerPluginToolImporter({
+        id: pluginPostId(id, r.id),
+        pluginId: id,
+        pluginName: p.manifest.name,
+        importerId: r.id,
+        name: r.name,
+        description: r.description,
+        extensions: r.extensions,
+        read: (bytes, file) => this.readTools(id, r.id, bytes, file),
+      });
+    }
   }
 
   private unregister(pluginId: string): void {
@@ -226,6 +241,9 @@ export class PluginManager {
     this.generators.delete(pluginId);
     for (const post of this.installed.get(pluginId)?.manifest.posts ?? []) {
       unregisterPluginController(pluginPostId(pluginId, post.id));
+    }
+    for (const r of this.installed.get(pluginId)?.manifest.toolImporters ?? []) {
+      unregisterPluginToolImporter(pluginPostId(pluginId, r.id));
     }
     this.installed.delete(pluginId);
     const sb = this.sandboxIfStarted;
@@ -267,6 +285,25 @@ export class PluginManager {
     const problem = await this.ensureLoaded(sb, p);
     if (problem) return { ok: false, message: problem };
     return sb.run(slotFor(pluginId), generatorId, inputs);
+  }
+
+  /**
+   * Read a tool library file with an installed plugin's importer. The result is
+   * NOT checked here: plugins/toolImporters.ts `readToolFile` checks it.
+   */
+  async readTools(
+    pluginId: string,
+    importerId: string,
+    bytes: Uint8Array,
+    file: { name: string; size: number },
+  ): Promise<ToolsRunResult> {
+    const p = this.installed.get(pluginId);
+    if (!p) return { ok: false, message: "the plugin is no longer installed" };
+    const sb = this.sandbox();
+    this.sandboxIfStarted = sb;
+    const problem = await this.ensureLoaded(sb, p);
+    if (problem) return { ok: false, message: problem };
+    return sb.readTools(slotFor(pluginId), importerId, bytes, file);
   }
 
   /**

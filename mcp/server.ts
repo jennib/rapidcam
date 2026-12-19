@@ -116,7 +116,7 @@ server.registerTool(
   "check_plugin",
   {
     description:
-      "Check a RapidCAM plugin file (JavaScript that calls definePlugin once; guide: https://rapidcam.app/docs/plugins.md) exactly as the app's installer does, then insert each of its generators into a fresh design and report what it draws: parameters, notes, entity counts, suggested toolpaths. With includeRcam the design comes back as .rcam JSON, ready for validate_rcam, post_gcode or render_preview. A post-processor plugin (plugin API 2) is shown writing RapidCAM's test job; pass rcam to have each post write that design, with every program checked against RapidCAM's GRBL program move by move. Runs the plugin's code in this server's process WITHOUT a sandbox: only check code you wrote or would run yourself.",
+      "Check a RapidCAM plugin file (JavaScript that calls definePlugin once; guide: https://rapidcam.app/docs/plugins.md) exactly as the app's installer does, then insert each of its generators into a fresh design and report what it draws: parameters, notes, entity counts, suggested toolpaths. With includeRcam the design comes back as .rcam JSON, ready for validate_rcam, post_gcode or render_preview. A post-processor plugin (plugin API 2) is shown writing RapidCAM's test job; pass rcam to have each post write that design, with every program checked against RapidCAM's GRBL program move by move. A tool library importer (plugin API 3) reads toolsFileBase64 (named toolsFileName) and reports the checked tools and the skipped ones with reasons. Runs the plugin's code in this server's process WITHOUT a sandbox: only check code you wrote or would run yourself.",
     inputSchema: {
       source: z.string().describe("The plugin file's full JavaScript source"),
       generatorId: z.string().optional().describe("Only this generator (its id within the plugin)"),
@@ -128,11 +128,31 @@ server.registerTool(
         .describe(
           "Post-processor plugins: a design (.rcam JSON) for each post to write. Every program is held to RapidCAM's GRBL program move by move, as an export is, and the findings are reported",
         ),
+      toolsFileBase64: z
+        .string()
+        .optional()
+        .describe("Tool importer plugins: the tool library file to read, base64-encoded (a .vtdb is binary)"),
+      toolsFileName: z
+        .string()
+        .optional()
+        .describe("Its file name, e.g. library.vtdb: the extension picks the importer"),
     },
   },
-  async ({ source, generatorId, params, includeRcam, rcam }) => {
+  async ({ source, generatorId, params, includeRcam, rcam, toolsFileBase64, toolsFileName }) => {
     const { checkPluginSource, formatPluginCheck } = await import("../cli/pluginCheck");
-    const result = await checkPluginSource(source, { generatorId, params, ...(rcam !== undefined ? { rcam } : {}) });
+    const result = await checkPluginSource(source, {
+      generatorId,
+      params,
+      ...(rcam !== undefined ? { rcam } : {}),
+      ...(toolsFileBase64 !== undefined
+        ? {
+            toolsFile: {
+              name: toolsFileName ?? "tools",
+              bytes: new Uint8Array(Buffer.from(toolsFileBase64, "base64")),
+            },
+          }
+        : {}),
+    });
     const report = formatPluginCheck(result);
     return text(result.ok && includeRcam ? `${report}\n\n${result.rcam}` : report);
   },

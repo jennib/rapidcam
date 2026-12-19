@@ -10,12 +10,45 @@ import { StorageKeys } from "../core/storageKeys";
 import { formatFeed, formatLength, formatNativeLength, toMM, type Unit } from "../core/units";
 import { onLocaleChange, t } from "../i18n";
 import { parseFusionTools } from "../io/fusionToolsImport";
-import { confirmDialog, registerModal } from "./modal";
+import { type ToolImportCheck, ToolImportError } from "../cam/toolImportCheck";
+import {
+  extensionOf,
+  importersFor,
+  type PluginToolImporter,
+  pluginToolImporters,
+  readToolFile,
+} from "../plugins/toolImporters";
+import { choiceDialog, confirmDialog, registerModal } from "./modal";
+import { toast } from "./toast";
 import { getToolTypeLabel } from "./modelLabels";
 import { buildToolDiagram } from "./toolDiagram";
 import { openToolImportDialog } from "./toolImportDialog";
 
-export function openToolLibraryDialog(unit: Unit): void {
+/** The file types the Import button takes: Fusion's, then every installed plugin importer's. */
+export function toolImportAccept(): string {
+  const exts = new Set(["tools", "json"]);
+  for (const r of pluginToolImporters()) for (const e of r.extensions) exts.add(e);
+  return [...exts].map((e) => `.${e}`).join(",");
+}
+
+/** Which plugin importer reads `filename`: the only one, or the user's pick when several claim it. */
+async function pickImporter(filename: string): Promise<PluginToolImporter | null> {
+  const found = importersFor(filename);
+  if (found.length <= 1) return found[0] ?? null;
+  const id = await choiceDialog({
+    title: t("toolLibrary.readWithTitle"),
+    message: t("toolLibrary.readWith", { ext: extensionOf(filename) }),
+    choices: found.map((r, i) => ({ value: r.id, label: `${r.name} (${r.pluginName})`, primary: i === 0 })),
+  });
+  return found.find((r) => r.id === id) ?? null;
+}
+
+/**
+ * Open the Tool Library. `pickFile` opens its import file picker straight away
+ * (the Plugins menu's "Import tool library" item); call it from a click, which
+ * the browser requires before it shows a file picker.
+ */
+export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } = {}): void {
   document.getElementById("tlib-backdrop")?.remove();
 
   const lenView = (mm: number, u: Unit) => formatLength(mm, u);
@@ -219,39 +252,64 @@ export function openToolLibraryDialog(unit: Unit): void {
     e.preventDefault();
     e.stopPropagation();
   });
-  dialog.addEventListener("drop", async (e) => {
+  dialog.addEventListener("drop", (e) => {
     e.preventDefault();
     e.stopPropagation();
     const file = e.dataTransfer?.files?.[0];
-    if (!file) return;
-    const lower = file.name.toLowerCase();
-    if (!lower.endsWith(".tools") && !lower.endsWith(".json")) return;
-    try {
-      const buf = await file.arrayBuffer();
-      const parsedItems = await parseFusionTools(buf);
-      if (parsedItems.length === 0) return;
-      openToolImportDialog({
-        filename: file.name,
-        items: parsedItems,
-        currentLibrary: tools,
-        unit: unit,
-        onImport: (importedDefs) => {
-          saveCurrentEdit();
-          for (const def of importedDefs) {
-            tools.push(def);
-          }
-          saveLibrary(tools);
-          if (importedDefs.length > 0) {
-            selectedId = importedDefs[0].id;
-            currentEdit = JSON.parse(JSON.stringify(importedDefs[0]));
-          }
-          render();
-        },
-      });
-    } catch (err) {
-      console.error("Failed to parse tool library:", err);
-    }
+    if (file) void importFile(file);
   });
+
+  /**
+   * Read a picked or dropped file and open the import preview. Fusion files are
+   * read here; any other extension goes to the plugin importer that claims it.
+   * A failure says why: it used to go to the console only.
+   */
+  const importFile = async (file: File): Promise<void> => {
+    const ext = extensionOf(file.name);
+    let check: ToolImportCheck | null = null;
+    let source: string | undefined;
+    try {
+      if (ext === "tools" || ext === "json") {
+        const items = await parseFusionTools(await file.arrayBuffer());
+        if (items.length === 0) throw new ToolImportError(t("toolLibrary.importEmpty"));
+        check = { items: items.map((it) => ({ ...it, defaulted: [] })), skipped: [], moreSkipped: 0 };
+      } else {
+        const importer = await pickImporter(file.name);
+        if (!importer) {
+          if (importersFor(file.name).length === 0) {
+            toast(t("toolLibrary.importNoReader", { ext: ext || "?" }), 6000);
+          }
+          return;
+        }
+        source = importer.pluginName;
+        check = await readToolFile(importer, { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+      }
+    } catch (err) {
+      toast(t("toolLibrary.importFailed", { file: file.name, reason: (err as Error).message }), 8000);
+      return;
+    }
+    openToolImportDialog({
+      filename: file.name,
+      items: check.items,
+      currentLibrary: tools,
+      unit: unit,
+      source,
+      skipped: check.skipped,
+      moreSkipped: check.moreSkipped,
+      onImport: (importedDefs) => {
+        saveCurrentEdit();
+        for (const def of importedDefs) {
+          tools.push(def);
+        }
+        saveLibrary(tools);
+        if (importedDefs.length > 0) {
+          selectedId = importedDefs[0].id;
+          currentEdit = JSON.parse(JSON.stringify(importedDefs[0]));
+        }
+        render();
+      },
+    });
+  };
 
   // sidebar
   const sidebar = document.createElement("div");
@@ -341,40 +399,16 @@ export function openToolLibraryDialog(unit: Unit): void {
 
   const fileInput = document.createElement("input");
   fileInput.type = "file";
-  fileInput.accept = ".tools,.json";
-  fileInput.style.display = "none";
-  fileInput.addEventListener("change", async () => {
+  fileInput.accept = toolImportAccept();
+  fileInput.addEventListener("change", () => {
     const file = fileInput.files?.[0];
-    if (!file) return;
-    try {
-      const buf = await file.arrayBuffer();
-      const parsedItems = await parseFusionTools(buf);
-      if (parsedItems.length === 0) return;
-      openToolImportDialog({
-        filename: file.name,
-        items: parsedItems,
-        currentLibrary: tools,
-        unit: unit,
-        onImport: (importedDefs) => {
-          saveCurrentEdit();
-          for (const def of importedDefs) {
-            tools.push(def);
-          }
-          saveLibrary(tools);
-          if (importedDefs.length > 0) {
-            selectedId = importedDefs[0].id;
-            currentEdit = JSON.parse(JSON.stringify(importedDefs[0]));
-          }
-          render();
-        },
-      });
-    } catch (err) {
-      console.error("Failed to parse tool library:", err);
-    } finally {
-      fileInput.value = "";
-    }
+    fileInput.value = "";
+    if (file) void importFile(file);
   });
-  importBtn.addEventListener("click", () => fileInput.click());
+  importBtn.addEventListener("click", () => {
+    fileInput.accept = toolImportAccept();
+    fileInput.click();
+  });
   sidebarFooter.appendChild(importBtn);
   sidebarFooter.appendChild(fileInput);
 
@@ -833,4 +867,8 @@ export function openToolLibraryDialog(unit: Unit): void {
   const unregister = registerModal(backdrop, close);
   document.body.appendChild(backdrop);
   render();
+  if (opts.pickFile) {
+    fileInput.accept = toolImportAccept();
+    fileInput.click();
+  }
 }
