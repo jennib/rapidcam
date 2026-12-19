@@ -140,6 +140,7 @@ export const fr: TranslationDictionary = {
     "importImage": "Importer une image…",
     "importStl": "Importer un modèle 3D (STL)…",
     "view": "Affichage",
+    "plugins": "Extensions",
     "fitView": "Ajuster la vue",
     "zoomSelection": "Zoomer sur la sélection",
     "dimensions": "Cotations",
@@ -1023,6 +1024,10 @@ export const fr: TranslationDictionary = {
   },
   "plugins": {
     "menuItem": "Extensions…",
+    "menuManage": "Gérer les extensions…",
+    "menuBrowse": "Parcourir les extensions…",
+    "menuController": "{name} (contrôleur)…",
+    "menuControllerHint": "Choisissez-le comme contrôleur dans Paramètres machine",
     "title": "Extensions",
     "intro": "Une extension ajoute des pièces au menu Insérer, comme les pièces intégrées Boîte à entures et Engrenage droit. Les extensions s'exécutent dans un bac à sable : elles peuvent dessiner des formes et proposer des trajectoires, mais ne peuvent ni voir vos conceptions, ni ouvrir vos fichiers, ni utiliser Internet. Une extension de post-processeur ajoute plutôt un contrôleur aux Réglages de la machine ; ses programmes sont comparés au programme GRBL de RapidCAM avant l'export.",
     "caution": "Une extension est le code de quelqu'un d'autre. Vérifiez les formes qu'elle dessine avant de les usiner.",

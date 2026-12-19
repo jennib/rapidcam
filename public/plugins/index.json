@@ -1,5 +1,5 @@
 {
-  "about": "RapidCAM's plugin list, shown in Insert > Plugins > Browse. Each entry pins one file by URL, version and SHA-256; the app installs and updates a listed plugin only to that file. To add a plugin, open a pull request that adds an entry; see docs/plugins.md, 'Getting onto the plugin list'.",
+  "about": "RapidCAM's plugin list, shown in Plugins > Browse plugins. Each entry pins one file by URL, version and SHA-256; the app installs and updates a listed plugin only to that file. To add a plugin, open a pull request that adds an entry; see docs/plugins.md, 'Getting onto the plugin list'.",
   "plugins": [
     {
       "id": "rapidcam.cabinet-door",

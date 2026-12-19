@@ -134,6 +134,7 @@ export const en = {
     "importImage": "Import Image…",
     "importStl": "Import 3D Model (STL)…",
     "view": "View",
+    "plugins": "Plugins",
     "fitView": "Fit View",
     "zoomSelection": "Zoom to Selection",
     "dimensions": "Dimensions",
@@ -1017,6 +1018,10 @@ export const en = {
   },
   "plugins": {
     "menuItem": "Plugins…",
+    "menuManage": "Manage plugins…",
+    "menuBrowse": "Browse plugins…",
+    "menuController": "{name} (controller)…",
+    "menuControllerHint": "Choose it as your controller in Machine Settings",
     "title": "Plugins",
     "intro": "A plugin adds parts to the Insert menu, like the built-in Finger-Joint Box and Spur Gear. Plugins run in a sandbox: they can draw shapes and suggest toolpaths, but cannot see your designs, open your files or use the internet. A post plugin adds a controller to Machine Settings instead; its programs are checked against RapidCAM's GRBL program before they are exported.",
     "caution": "A plugin is someone else's code. Check the shapes it draws before you cut them.",

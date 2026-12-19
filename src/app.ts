@@ -47,6 +47,8 @@ import {
   pluginGenerators,
 } from "./generators/index";
 import { pluginManager, pluginUpdates } from "./plugins/index";
+import { pluginIdOf } from "./plugins/definition";
+import type { PluginsDialogOpen } from "./ui/pluginsMenu";
 import { onLocaleChange, t, tPlural } from "./i18n";
 import { SnapEngine, type SnapResult } from "./input/snapping";
 import { openFile } from "./io/fileio";
@@ -407,6 +409,29 @@ export class App {
       onGroup: () => runCommand(command("make-block"), this.commandContext()),
     });
     new ToolPalette(dom.palette, this.tools, () => this.designTree.toggle());
+    const openMachineSettings = (): void =>
+      showMachineSettingsDialog({
+        doc: this.doc,
+        pushHistory: this.project.pushHistory,
+      });
+    const openPlugins = (how?: PluginsDialogOpen): void => {
+      void import("./ui/pluginsDialog").then(({ openPluginsDialog }) =>
+        openPluginsDialog(pluginManager, pluginUpdates, undefined, how),
+      );
+    };
+    const insertGenerator = (id: string): void => {
+      // A plugin can be removed while its menu item is on screen.
+      const gen = findGenerator(id);
+      if (!gen) return;
+      openGeneratorDialog({
+        solve: () => this.runSolve(),
+        doc: this.doc,
+        pushHistory: this.project.pushHistory,
+        gen,
+        onInserted: () => this.fitView(),
+        onPreview: this.generatorPreviewSink,
+      });
+    };
     this.topBar = new TopBar(dom.topbar, this.doc, {
       onUndo: () => this.project.undoRedo("undo"),
       onRedo: () => this.project.undoRedo("redo"),
@@ -414,11 +439,7 @@ export class App {
       canRedo: () => this.project.history.canRedo,
       getProjectName: () => this.project.currentFileName,
       isDirty: () => this.project.isDirty,
-      onSettings: () =>
-        showMachineSettingsDialog({
-          doc: this.doc,
-          pushHistory: this.project.pushHistory,
-        }),
+      onSettings: openMachineSettings,
       onAiAssistant: async () => {
         // Lazy-loaded so the AI assistant (and its deps) code-split out of the
         // initial bundle — it's a click-to-open, rarely-first feature.
@@ -511,24 +532,24 @@ export class App {
         })),
         pluginGenerators: () =>
           pluginGenerators().map((g) => ({ id: g.id, name: g.name, description: g.description })),
-        onInsertGenerator: (id) => {
-          // A plugin can be removed while its menu item is on screen.
-          const gen = findGenerator(id);
-          if (!gen) return;
-          openGeneratorDialog({
-            solve: () => this.runSolve(),
-            doc: this.doc,
-            pushHistory: this.project.pushHistory,
-            gen,
-            onInserted: () => this.fitView(),
-            onPreview: this.generatorPreviewSink,
-          });
+        onInsertGenerator: insertGenerator,
+        onManagePlugins: () => openPlugins(),
+      },
+      plugins: {
+        plugins: () => {
+          const parts = pluginGenerators();
+          return pluginManager.list().map((p) => ({
+            id: p.manifest.id,
+            name: p.manifest.name,
+            parts: parts
+              .filter((g) => pluginIdOf(g.id) === p.manifest.id)
+              .map((g) => ({ id: g.id, name: g.name, description: g.description })),
+            posts: (p.manifest.posts ?? []).map((c) => ({ name: c.name })),
+          }));
         },
-        onManagePlugins: () => {
-          void import("./ui/pluginsDialog").then(({ openPluginsDialog }) =>
-            openPluginsDialog(pluginManager, pluginUpdates),
-          );
-        },
+        onInsertGenerator: insertGenerator,
+        onOpenMachineSettings: openMachineSettings,
+        onOpenDialog: openPlugins,
       },
       view: {
         onFit: () => this.fitView(),
@@ -599,7 +620,7 @@ export class App {
     // Installed plugins' generators join the Insert menu. The sandbox itself
     // starts only when one of them is first used. Then, at most once a day, ask
     // whether any has a newer version; installing one is the user's click, in
-    // Insert ▸ Plugins.
+    // Plugins ▸ Manage plugins.
     void pluginManager
       .start()
       .then(() => pluginUpdates.checkIfDue())
@@ -611,7 +632,7 @@ export class App {
         toast(
           t("plugins.updatesToast", {
             names,
-            menu: `${t("menu.insert")} ▸ ${t("plugins.menuItem").replace(/…$/, "")}`,
+            menu: `${t("menu.plugins")} ▸ ${t("plugins.menuManage").replace(/…$/, "")}`,
           }),
           8000,
         );

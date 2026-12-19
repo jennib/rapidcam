@@ -141,6 +141,7 @@ export const zh: TranslationDictionary = {
     "importImage": "导入图像…",
     "importStl": "导入 3D 模型 (STL)…",
     "view": "视图",
+    "plugins": "插件",
     "fitView": "适应画布",
     "zoomSelection": "缩放到选区",
     "dimensions": "尺寸标注",
@@ -1002,6 +1003,10 @@ export const zh: TranslationDictionary = {
   },
   "plugins": {
     "menuItem": "插件…",
+    "menuManage": "管理插件…",
+    "menuBrowse": "浏览插件…",
+    "menuController": "{name}（控制器）…",
+    "menuControllerHint": "在机床设置中将其选为控制器",
     "title": "插件",
     "intro": "插件会向“插入”菜单添加零件，就像内置的“指接箱”和“直齿轮”一样。插件在沙盒中运行：它们可以绘制图形并建议刀路，但无法查看你的设计、打开你的文件或访问互联网。 后处理插件则向机器设置添加一个控制器；其程序在导出前会与 RapidCAM 的 GRBL 程序核对。",
     "caution": "插件是别人编写的代码。切削之前请检查它绘制的图形。",

@@ -146,6 +146,7 @@ export const de: TranslationDictionary = {
     "importImage": "Bild importieren…",
     "importStl": "3D-Modell importieren (STL)…",
     "view": "Ansicht",
+    "plugins": "Plugins",
     "fitView": "Ansicht einpassen",
     "zoomSelection": "Auf Auswahl zoomen",
     "dimensions": "Bemaßungen",
@@ -1029,6 +1030,10 @@ export const de: TranslationDictionary = {
   },
   "plugins": {
     "menuItem": "Plugins…",
+    "menuManage": "Plugins verwalten…",
+    "menuBrowse": "Plugins durchsuchen…",
+    "menuController": "{name} (Steuerung)…",
+    "menuControllerHint": "In den Maschineneinstellungen als Steuerung wählen",
     "title": "Plugins",
     "intro": "Ein Plugin fügt dem Menü „Einfügen“ Teile hinzu, wie die eingebauten Teile Zinkenkasten und Stirnrad. Plugins laufen in einer Sandbox: Sie können Formen zeichnen und Werkzeugwege vorschlagen, aber weder Ihre Entwürfe sehen noch Ihre Dateien öffnen oder das Internet nutzen. Ein Postprozessor-Plugin fügt stattdessen den Maschineneinstellungen einen Controller hinzu; seine Programme werden vor dem Export mit dem GRBL-Programm von RapidCAM verglichen.",
     "caution": "Ein Plugin ist fremder Code. Prüfen Sie die gezeichneten Formen, bevor Sie sie fräsen.",

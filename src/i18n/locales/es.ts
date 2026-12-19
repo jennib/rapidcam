@@ -148,6 +148,7 @@ export const es: TranslationDictionary = {
     "importImage": "Importar imagen…",
     "importStl": "Importar modelo 3D (STL)…",
     "view": "Ver",
+    "plugins": "Complementos",
     "fitView": "Ajustar vista",
     "zoomSelection": "Zoom a la selección",
     "dimensions": "Cotas",
@@ -1031,6 +1032,10 @@ export const es: TranslationDictionary = {
   },
   "plugins": {
     "menuItem": "Complementos…",
+    "menuManage": "Gestionar complementos…",
+    "menuBrowse": "Explorar complementos…",
+    "menuController": "{name} (controlador)…",
+    "menuControllerHint": "Elígelo como controlador en Ajustes de máquina",
     "title": "Complementos",
     "intro": "Un complemento añade piezas al menú Insertar, como las piezas integradas Caja con ensamble de lazos y Engranaje recto. Los complementos se ejecutan en un entorno aislado: pueden dibujar formas y sugerir trayectorias, pero no pueden ver sus diseños, abrir sus archivos ni usar internet. Un complemento de postprocesador añade en cambio un controlador a Ajustes de la máquina; sus programas se comparan con el programa GRBL de RapidCAM antes de exportarlos.",
     "caution": "Un complemento es código de otra persona. Revise las formas que dibuja antes de cortarlas.",

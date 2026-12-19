@@ -6,6 +6,7 @@ import { ICONS } from "../tools/icons";
 import { FileMenu, type FileMenuCallbacks } from "./fileMenu";
 import { EditMenu } from "./editMenu";
 import { InsertMenu, type InsertMenuCallbacks } from "./insertMenu";
+import { PluginsMenu, type PluginsMenuCallbacks } from "./pluginsMenu";
 import { ViewMenu, type ViewMenuCallbacks } from "./viewMenu";
 import { HelpMenu } from "./helpMenu";
 import { LanguageMenu } from "./languageMenu";
@@ -26,6 +27,7 @@ export interface TopBarCallbacks {
   /** The Edit menu renders the shared command table against this. */
   edit: CommandContext;
   insert: InsertMenuCallbacks;
+  plugins: PluginsMenuCallbacks;
   view: ViewMenuCallbacks;
 }
 
@@ -33,6 +35,7 @@ export class TopBar {
   private fileMenu!: FileMenu;
   private editMenu!: EditMenu;
   private insertMenu!: InsertMenu;
+  private pluginsMenu!: PluginsMenu;
   private viewMenu!: ViewMenu;
   private settingsBtn!: HTMLButtonElement;
   private aiBtn!: HTMLButtonElement;
@@ -61,6 +64,7 @@ export class TopBar {
     this.fileMenu = new FileMenu(this.host, this.cb.file);
     this.editMenu = new EditMenu(this.host, this.cb.edit);
     this.insertMenu = new InsertMenu(this.host, this.cb.insert);
+    this.pluginsMenu = new PluginsMenu(this.host, this.cb.plugins);
     this.viewMenu = new ViewMenu(this.host, this.cb.view);
 
     // Machine configuration (post-processor, tool changer, coolant capability,
@@ -140,6 +144,7 @@ export class TopBar {
     this.fileMenu.relabel();
     this.editMenu.relabel();
     this.insertMenu.relabel();
+    this.pluginsMenu.relabel();
     this.viewMenu.relabel();
     this.renderMachine();
     this.settingsBtn.title = t("menu.settingsTitle");

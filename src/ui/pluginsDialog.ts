@@ -1,6 +1,7 @@
 /**
- * Insert ▸ Plugins…: what is installed, the curated list, installing, updating
- * and removing.
+ * The Plugins dialog (Plugins ▸ Manage plugins…, Browse plugins…, Install from
+ * file…; also Insert ▸ Plugins…): what is installed, the curated list,
+ * installing, updating and removing.
  *
  * Plugins enter the app here and nowhere else, each on a click: a file the user
  * picks (a `.js` or a `.zip` package), an entry on the curated list, or a newer
@@ -29,6 +30,7 @@ import {
   type PluginUpdates,
 } from "../plugins/updates";
 import { confirmDialog, registerModal } from "./modal";
+import type { PluginsDialogOpen } from "./pluginsMenu";
 import { toast } from "./toast";
 
 /** Where "How to write a plugin" points: this site's copy, or the website's from the desktop app. */
@@ -79,6 +81,8 @@ export function openPluginsDialog(
   manager: PluginManager,
   updates: PluginUpdates,
   fetchFn: FetchLike = (u, i) => fetch(u, i),
+  /** Which tab to open on, and whether to go straight to the file picker (Plugins menu). */
+  how: PluginsDialogOpen = { tab: "installed" },
 ): void {
   const backdrop = document.createElement("div");
   backdrop.className = "tp-backdrop";
@@ -439,7 +443,10 @@ export function openPluginsDialog(
   closeBtn.addEventListener("click", close);
   backdrop.addEventListener("click", close);
 
-  select("installed");
+  select(how.tab);
   document.body.appendChild(backdrop);
   installBtn.focus();
+  // Plugins ▸ Install from file…: the picker opens over the dialog, which then
+  // asks "Install plugin?" exactly as its own button does.
+  if (how.pickFile) file.click();
 }
