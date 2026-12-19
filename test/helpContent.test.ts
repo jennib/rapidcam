@@ -22,7 +22,7 @@ import { COLORS } from "../src/view/colors";
 
 describe("Help Content & Dialog", () => {
   it("contains all expected help topics", () => {
-    expect(HELP_TOPICS.length).toBe(13);
+    expect(HELP_TOPICS.length).toBe(14);
     const ids = HELP_TOPICS.map((t) => t.id);
     expect(ids).toContain("getting-started");
     expect(ids).toContain("2d-drafting");
@@ -36,6 +36,7 @@ describe("Help Content & Dialog", () => {
     expect(ids).toContain("post-processors-gcode");
     expect(ids).toContain("simulation-cnc");
     expect(ids).toContain("version-control");
+    expect(ids).toContain("plugins");
     expect(ids).toContain("shortcuts-reference");
   });
 

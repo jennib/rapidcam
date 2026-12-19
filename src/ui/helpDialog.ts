@@ -127,6 +127,8 @@ export function showHelpDialog(initialTopicId?: string): void {
     "Tool Library & Speeds",
     "Post-Processors & G-Code",
     "Simulation & CNC",
+    "Files & Version Control",
+    "Plugins",
     "Shortcuts",
   ];
   let activeCategory = "All";
