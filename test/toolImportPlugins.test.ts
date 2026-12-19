@@ -67,8 +67,8 @@ describe("the definition", () => {
   const imp = { id: "t", name: "T", description: "d", extensions: ["tst"] };
   const base = { id: "a.b", name: "n", version: "1", api: 3 };
 
-  test("this build runs plugin API 3", () => {
-    expect(PLUGIN_API_VERSION).toBe(3);
+  test("this build runs plugin API 3 or later (4 added selection commands)", () => {
+    expect(PLUGIN_API_VERSION).toBeGreaterThanOrEqual(3);
   });
 
   test("an importer-only plugin checks, and its extensions are kept lower case without the dot", () => {
@@ -79,7 +79,7 @@ describe("the definition", () => {
 
   test.each([
     [{ ...base, api: 2, toolImporters: [imp] }, /toolImporters needs api: 3/],
-    [{ ...base, api: 4, toolImporters: [imp] }, /needs plugin API 4/],
+    [{ ...base, api: PLUGIN_API_VERSION + 1, toolImporters: [imp] }, new RegExp(`needs plugin API ${PLUGIN_API_VERSION + 1}`)],
     [{ ...base, toolImporters: [] }, /non-empty/],
     [{ ...base, toolImporters: [imp, imp] }, /two tool importers/],
     [{ ...base, toolImporters: [{ ...imp, extensions: [] }] }, /extensions must be/],

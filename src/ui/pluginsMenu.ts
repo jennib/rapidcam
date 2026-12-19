@@ -22,6 +22,11 @@ export interface PluginsMenuEntry {
   posts: { name: string }[];
   /** Tool library importers (API 3): each opens the Tool Library's file picker. */
   importers?: { name: string; extensions: string[] }[];
+  /**
+   * Selection commands (API 4), with whether the selection has something each
+   * works on. Greyed out, with the reason, when it has not.
+   */
+  commands?: { id: string; name: string; description: string; hasParams: boolean; enabled: boolean }[];
 }
 
 export type PluginsDialogOpen = { tab: "installed" | "browse"; pickFile?: boolean };
@@ -33,6 +38,8 @@ export interface PluginsMenuCallbacks {
   onOpenMachineSettings: () => void;
   /** Open the Tool Library and its import file picker. */
   onImportTools?: () => void;
+  /** Run a plugin command on the selection. */
+  onRunCommand?: (id: string) => void;
   onOpenDialog: (how: PluginsDialogOpen) => void;
 }
 
@@ -100,6 +107,14 @@ export class PluginsMenu {
       for (const g of p.parts) {
         this.item(`${g.name}…`, () => this.cb.onInsertGenerator(g.id), g.description);
       }
+      for (const c of p.commands ?? []) {
+        this.item(
+          c.hasParams ? `${c.name}…` : c.name,
+          () => this.cb.onRunCommand?.(c.id),
+          c.enabled ? c.description : t("plugins.menuNeedsSelection"),
+          c.enabled,
+        );
+      }
       for (const c of p.posts) {
         this.item(
           t("plugins.menuController", { name: c.name }),
@@ -134,9 +149,13 @@ export class PluginsMenu {
     this.dropdown.appendChild(div);
   }
 
-  private item(text: string, onClick: () => void, description?: string): void {
+  private item(text: string, onClick: () => void, description?: string, enabled = true): void {
     const div = document.createElement("div");
     div.className = description ? "fmenu-item fmenu-item--described" : "fmenu-item";
+    if (!enabled) {
+      div.classList.add("disabled");
+      div.setAttribute("aria-disabled", "true");
+    }
     const label = document.createElement("span");
     label.textContent = text;
     div.appendChild(label);
@@ -147,6 +166,7 @@ export class PluginsMenu {
       div.appendChild(d);
     }
     div.addEventListener("click", () => {
+      if (!enabled) return;
       this.close();
       onClick();
     });

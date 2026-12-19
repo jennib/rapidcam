@@ -17,6 +17,7 @@ import { checkDefinition, type PluginDefinition } from "../definition";
 import { errorMessage, runRecorded } from "../record";
 import type { PostRunResult, ToolsRunResult, WorkerReply, WorkerRequest } from "../protocol";
 import type { PostEvent } from "../../cam/postprocessors/dialect";
+import { runCommandRecorded } from "../selectionData";
 
 interface SandboxGlobal {
   __rcamDefs?: unknown[];
@@ -64,6 +65,19 @@ try {
 
 g.onmessage = (ev) => {
   const msg = ev.data;
+  if (msg?.type === "command" && def) {
+    const run = def.commands.get(msg.commandId);
+    const result = run
+      ? runCommandRecorded(run, msg.selection, msg.params, errorMessage)
+      : { ok: false as const, message: `no command "${msg.commandId}"` };
+    try {
+      post({ type: "result", id: msg.id, result });
+    } catch (e) {
+      // A log that cannot be cloned is reported, not dropped.
+      post({ type: "result", id: msg.id, result: { ok: false, message: errorMessage(e) } });
+    }
+    return;
+  }
   if (msg?.type === "readTools" && def) {
     const result = readTools(def, msg.importerId, msg.bytes, msg.file);
     try {

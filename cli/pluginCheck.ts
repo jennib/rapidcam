@@ -19,6 +19,12 @@
  * tools and the skipped ones are reported, exactly as the import preview would
  * get them (src/plugins/toolImporters.ts `readToolFile`).
  *
+ * A plugin's selection commands (plugin API 4) are run on RapidCAM's test
+ * selection, as the installer runs them, and what each did is reported. With
+ * `rcam`, each command also runs on that design with every shape selected,
+ * through the same all-or-nothing run as the app's menu, and the changed design
+ * comes back as `.rcam` text.
+ *
  * The plugin runs in a Node vm (cli/pluginVm.ts), which is NOT a sandbox: run
  * this only on files you would run yourself.
  */
@@ -27,9 +33,13 @@ import { findGenerator, prepareGenerator, runGenerator, stockDatum } from "../sr
 import type { ParamSpec } from "../src/generators/sketch";
 import { serializeDoc } from "../src/io/fileio";
 import { CADDocument } from "../src/model/document";
+import { applyFile, parseRcam } from "../src/io/fileio";
+import { normalizeEdits, testSelectionFor } from "../src/plugins/selectionData";
+import { findPluginCommand, runSelectionCommand } from "../src/plugins/selectionCommands";
+import type { ApplyOutcome } from "../src/plugins/selectionApply";
 import type { LintFinding } from "../src/cam/lint";
 import { checkPostedProgram } from "../src/cam/postCheck";
-import { type PluginManifest, pluginGeneratorId, pluginPostId } from "../src/plugins/definition";
+import { type PluginManifest, pluginCommandId, pluginGeneratorId, pluginPostId } from "../src/plugins/definition";
 import { POST_TEST_CUSTOM_END, POST_TEST_CUSTOM_START, POST_TEST_JOBS } from "../src/plugins/postTestJobs";
 import { postRcamText } from "./core";
 import { PluginManager } from "../src/plugins/manager";
@@ -75,6 +85,18 @@ export interface ImporterReport {
   readError?: string;
 }
 
+export interface CommandReport {
+  id: string;
+  savedId: string;
+  name: string;
+  accepts: string[];
+  params: { name: string; label: string; default: number; min?: number; max?: number; unit?: "len"; int?: boolean }[];
+  /** On RapidCAM's test selection: the edits it returned, by kind, or its own refusal. */
+  testSelection: { edits: Record<string, number> } | { refused: string };
+  /** With `rcam`: what the command did to that design with every shape selected, and the result. */
+  design?: { outcome: ApplyOutcome; skipped: number; rcam: string } | { error: string };
+}
+
 export type PluginCheckResult =
   | {
       ok: true;
@@ -82,6 +104,7 @@ export type PluginCheckResult =
       generators: GeneratorReport[];
       posts: PostReport[];
       importers: ImporterReport[];
+      commands: CommandReport[];
       rcam: string;
     }
   | { ok: false; error: string };
@@ -113,7 +136,8 @@ export async function checkPluginSource(
     const metas = opts.generatorId
       ? manifest.generators.filter((g) => g.id === opts.generatorId)
       : manifest.generators;
-    if (metas.length === 0 && (opts.generatorId || (!manifest.posts?.length && !manifest.toolImporters?.length))) {
+    const others = manifest.posts?.length || manifest.toolImporters?.length || manifest.commands?.length;
+    if (metas.length === 0 && (opts.generatorId || !others)) {
       return {
         ok: false,
         error: `no generator "${opts.generatorId}"; this plugin has: ${manifest.generators.map((g) => g.id).join(", ")}`,
@@ -207,8 +231,54 @@ export async function checkPluginSource(
         report.readError = (e as Error).message;
       }
     }
+    const commands: CommandReport[] = [];
+    for (const c of manifest.commands ?? []) {
+      const savedId = pluginCommandId(manifest.id, c.id);
+      const defaults: Record<string, number> = {};
+      for (const p of c.params) defaults[p.name] = p.default;
+      const params = { ...defaults, ...(opts.params ?? {}) };
+      const selection = testSelectionFor(c.accepts);
+      const r = await manager.runCommand(manifest.id, c.id, selection, params);
+      let testSelection: CommandReport["testSelection"];
+      if (r.ok) {
+        const edits: Record<string, number> = {};
+        for (const e of normalizeEdits(r.edits, selection)) edits[e[0]] = (edits[e[0]] ?? 0) + 1;
+        testSelection = { edits };
+      } else {
+        testSelection = { refused: r.message };
+      }
+      const report: CommandReport = {
+        id: c.id,
+        savedId,
+        name: c.name,
+        accepts: c.accepts,
+        params: c.params,
+        testSelection,
+      };
+      if (opts.rcam !== undefined) {
+        try {
+          const design = new CADDocument({ width: 600, height: 400 });
+          applyFile(design, parseRcam(opts.rcam));
+          for (const e of design.entities) e.selected = true;
+          const run = await runSelectionCommand(design, findPluginCommand(savedId)!, params, {
+            pushHistory: () => {},
+            solve: () => {},
+          });
+          report.design = run.ok
+            ? {
+                outcome: run.outcome,
+                skipped: run.skipped,
+                rcam: `${JSON.stringify(serializeDoc(design, "design"), null, 2)}\n`,
+              }
+            : { error: run.message };
+        } catch (e) {
+          report.design = { error: (e as Error).message };
+        }
+      }
+      commands.push(report);
+    }
     const rcam = `${JSON.stringify(serializeDoc(doc, manifest.name), null, 2)}\n`;
-    return { ok: true, manifest, generators, posts, importers, rcam };
+    return { ok: true, manifest, generators, posts, importers, commands, rcam };
   } finally {
     await manager.uninstall(manifest.id);
   }
@@ -268,6 +338,31 @@ export function formatPluginCheck(r: PluginCheckResult): string {
       for (const s of skipped) lines.push(`  skipped #${s.index + 1}${s.name ? ` (${s.name})` : ""}: ${s.reason}`);
       if (moreSkipped) lines.push(`  ... and ${moreSkipped} more skipped`);
     }
+  }
+  for (const c of r.commands) {
+    lines.push("", `command ${c.name}  [${c.savedId}]  works on: ${c.accepts.join(", ")}`);
+    for (const p of c.params) {
+      const range = [p.min, p.max].some((x) => x !== undefined) ? ` [${p.min ?? ""}..${p.max ?? ""}]` : "";
+      lines.push(`  param ${p.name} = ${p.default}${p.unit === "len" ? " mm" : ""}${range}  (${p.label})`);
+    }
+    if ("refused" in c.testSelection) {
+      lines.push(`  on RapidCAM's test selection it declined: ${c.testSelection.refused}`);
+    } else {
+      const counts = Object.entries(c.testSelection.edits).map(([k, v]) => `${v} ${k}`);
+      lines.push(`  on RapidCAM's test selection: ${counts.join(", ") || "no edits"}; every edit passes the checks`);
+    }
+    if (c.design && "error" in c.design) lines.push(`  design: nothing changed: ${c.design.error}`);
+    if (c.design && "outcome" in c.design) {
+      const o = c.design.outcome;
+      lines.push(
+        `  design: ${o.added} added, ${o.changed} changed, ${o.replaced} replaced, ${o.removed} removed; ` +
+          `${o.constraintsRemoved} constraints, ${o.dimensionsRemoved} dimensions, ${o.bindingsRemoved} formulas removed` +
+          (c.design.skipped ? `; ${c.design.skipped} shapes it does not work on left alone` : ""),
+      );
+    }
+  }
+  if (r.commands.length > 0 && !r.commands.some((c) => c.design)) {
+    lines.push("", "give the commands a design to run on: plugin-check <plugin.js> --rcam <design.rcam>");
   }
   return lines.join("\n");
 }

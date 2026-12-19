@@ -45,7 +45,11 @@ const generatorNames = (m: PluginManifest): string =>
     ...m.generators.map((g) => g.name),
     ...(m.posts ?? []).map((p) => t("plugins.postName", { name: p.name })),
     ...(m.toolImporters ?? []).map((r) => t("plugins.importerName", { name: r.name })),
+    ...(m.commands ?? []).map((c) => t("plugins.commandName", { name: c.name })),
   ].join(", ");
+
+/** A plugin with commands is the one kind that reads part of a design: say so wherever it is offered. */
+const commandsNote = (m: PluginManifest): string => (m.commands?.length ? t("plugins.installCommands") : "");
 
 const DIM = "font-size:12px;color:var(--text-dim);";
 
@@ -215,9 +219,11 @@ export function openPluginsDialog(
             version: manifest.version,
             names: generatorNames(manifest),
           });
+      const reads = commandsNote(manifest);
+      const told = reads ? `${base}\n\n${reads}` : base;
       const ok = await confirmDialog({
         title: t("plugins.installTitle"),
-        message: notes ? `${base}\n\n${t("plugins.whatsNew")}\n${notes.slice(0, 600)}` : base,
+        message: notes ? `${told}\n\n${t("plugins.whatsNew")}\n${notes.slice(0, 600)}` : told,
         confirmLabel: t("plugins.installButton"),
       });
       if (!ok) return;
@@ -267,6 +273,7 @@ export function openPluginsDialog(
         m.author ? t("plugins.by", { author: m.author }) : "",
         m.description ?? "",
         t("plugins.adds", { names: generatorNames(m) }),
+        commandsNote(m),
       ].filter(Boolean)) {
         text.appendChild(lineDiv(line));
       }

@@ -101,6 +101,10 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // Plugin update check (plugins/updates.ts): last check + what it found. New
   // with plugin updates; nothing checked plugins before it.
   "pluginUpdateCheck",
+  // Plugin selection commands (ui/pluginCommandDialog.ts): who agreed to which
+  // command, and its last values. New with plugin API 4.
+  "pluginCommandConsent",
+  "pluginCommandParams",
 ]);
 
 describe("the migration table covers the registry", () => {

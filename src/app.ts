@@ -48,6 +48,7 @@ import {
 } from "./generators/index";
 import { pluginManager, pluginUpdates } from "./plugins/index";
 import { pluginIdOf } from "./plugins/definition";
+import { commandTargets, findPluginCommand, pluginCommands } from "./plugins/selectionCommands";
 import type { PluginsDialogOpen } from "./ui/pluginsMenu";
 import { openToolLibraryDialog } from "./ui/toolLibraryDialog";
 import { onLocaleChange, t, tPlural } from "./i18n";
@@ -547,8 +548,18 @@ export class App {
               .map((g) => ({ id: g.id, name: g.name, description: g.description })),
             posts: (p.manifest.posts ?? []).map((c) => ({ name: c.name })),
             importers: (p.manifest.toolImporters ?? []).map((r) => ({ name: r.name, extensions: r.extensions })),
+            commands: pluginCommands()
+              .filter((c) => c.pluginId === p.manifest.id)
+              .map((c) => ({
+                id: c.id,
+                name: c.name,
+                description: c.description,
+                hasParams: c.params.length > 0,
+                enabled: commandTargets(this.doc, c) > 0,
+              })),
           }));
         },
+        onRunCommand: (id) => this.runPluginCommand(id),
         onInsertGenerator: insertGenerator,
         onOpenMachineSettings: openMachineSettings,
         onImportTools: () => openToolLibraryDialog(this.doc.displayUnit, { pickFile: true }),
@@ -2574,7 +2585,41 @@ export class App {
       }
     }
 
+    // Plugin commands that work on something selected, in a submenu of their
+    // own: like Inkscape's Extensions and Vectric's Gadgets, they are not mixed
+    // in with the built-in commands. Hidden when none applies.
+    const runnable = this.doc.selected.length > 0 ? pluginCommands().filter((c) => commandTargets(this.doc, c) > 0) : [];
+    if (runnable.length > 0) {
+      const pluginsItem: ContextMenuEntry = {
+        label: t("plugins.contextPlugins"),
+        children: runnable.map((c) => ({
+          label: c.params.length > 0 ? `${c.name}…` : c.name,
+          onClick: () => this.runPluginCommand(c.id),
+        })),
+      };
+      const lastSepIdx = entries.lastIndexOf("sep");
+      if (lastSepIdx !== -1) entries.splice(lastSepIdx, 0, "sep", pluginsItem);
+      else entries.push("sep", pluginsItem);
+    }
+
     this.contextMenu.show(ev.clientX, ev.clientY, entries);
+  }
+
+  /**
+   * Run an installed plugin's selection command on the selection (plugin API 4):
+   * consent the first time, its parameters, then one all-or-nothing run.
+   */
+  private runPluginCommand(id: string): void {
+    // A plugin can be removed while its menu item is on screen.
+    const cmd = findPluginCommand(id);
+    if (!cmd) return;
+    void import("./ui/pluginCommandDialog").then(({ runPluginCommandFromMenu }) =>
+      runPluginCommandFromMenu(cmd, {
+        doc: this.doc,
+        pushHistory: (before) => this.project.pushHistory(before),
+        solve: () => this.runSolve(),
+      }),
+    );
   }
 
   /** Nearest entity body under a world point (within 10px on screen), or null. */

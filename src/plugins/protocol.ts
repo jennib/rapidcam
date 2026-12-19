@@ -11,6 +11,7 @@ import type { PostEvent } from "../cam/postprocessors/dialect";
 import type { SketchInputs } from "../generators/sketch";
 import type { RunResult } from "./calls";
 import type { PluginManifest } from "./definition";
+import type { CommandRunResult, Selection } from "./selectionData";
 
 /** What a post run gives back: the program's lines, or why there are none. */
 export type PostRunResult = { ok: true; lines: string[] } | { ok: false; message: string };
@@ -41,13 +42,21 @@ export type WorkerRequest =
       importerId: string;
       bytes: Uint8Array;
       file: { name: string; size: number };
+    }
+  | {
+      /** Run one of the plugin's selection commands (API 4) on a copy of the selection. */
+      type: "command";
+      id: number;
+      commandId: string;
+      selection: Selection;
+      params: Record<string, number>;
     };
 
 /** Worker → app (relayed by the page). */
 export type WorkerReply =
   | { type: "defined"; manifest: PluginManifest }
   | { type: "defineError"; message: string }
-  | { type: "result"; id: number; result: RunResult | PostRunResult | ToolsRunResult };
+  | { type: "result"; id: number; result: RunResult | PostRunResult | ToolsRunResult | CommandRunResult };
 
 /** App → page. */
 export type HostToPage =

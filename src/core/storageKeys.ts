@@ -181,6 +181,14 @@ export const StorageKeys = {
    */
   pluginUpdateCheck: "rcam:plugin-update-check",
   /**
+   * `{ [commandId]: pluginVersion }`: the plugin selection commands the user has
+   * agreed may read their selection, asked the first time each runs and again
+   * after the plugin updates — see ui/pluginCommandDialog.ts.
+   */
+  pluginCommandConsent: "rcam:plugin-command-consent",
+  /** `{ [commandId]: { [param]: value } }`: each plugin command's last values, offered next time. */
+  pluginCommandParams: "rcam:plugin-command-params",
+  /**
    * User interface language preference ("auto" | "en" | "es" | "fr" | "de" | "zh-CN" | "ja").
    * Defaults to "auto" (detected from browser / OS system locale).
    */
