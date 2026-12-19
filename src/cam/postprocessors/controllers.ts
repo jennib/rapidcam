@@ -7,10 +7,59 @@
  * without pulling `cam/gcode.ts` into their bundles.
  */
 
+import type { PostDialect } from "./dialect";
+
 /** A mill controller, as offered in a dropdown. */
 export interface MillController {
   id: string;
   label: string;
+}
+
+/**
+ * A mill controller a post plugin adds (plugin API 2). Registered by the plugin
+ * manager while the plugin is installed; its id is `plugin:<plugin>/<post>`.
+ */
+export interface PluginController extends MillController {
+  /** The post's own name, for the top bar: "Mach3 / UCCNC". */
+  shortName: string;
+  pluginId: string;
+  postId: string;
+  /** The plugin's version, written into the program's header. */
+  version: string;
+  dialect: PostDialect;
+  /** The post has hooks, so printing it needs the plugin's sandbox worker. */
+  hasHooks: boolean;
+}
+
+const pluginControllers = new Map<string, PluginController>();
+
+export function registerPluginController(c: PluginController): void {
+  pluginControllers.set(c.id, c);
+}
+
+export function unregisterPluginController(id: string): void {
+  pluginControllers.delete(id);
+}
+
+/** The plugin post for a controller id, or null when it is not one (or is not installed). */
+export function findPluginController(id: string): PluginController | null {
+  return pluginControllers.get(id) ?? null;
+}
+
+/** Whether a controller id names a plugin post, installed or not. */
+export function isPluginPost(id: string): boolean {
+  return id.startsWith("plugin:");
+}
+
+/**
+ * Every mill controller to offer: the built-ins, then each installed post plugin's,
+ * labelled as a plugin so nobody mistakes one for RapidCAM's own.
+ */
+export function millControllers(pluginLabel: (name: string) => string = (name) => name): MillController[] {
+  return [
+    ...MILL_CONTROLLERS,
+    ...[...pluginControllers.values()].map((c) => ({ id: c.id, label: pluginLabel(c.label) })),
+  ];
 }
 
 /** Mill controllers, in dropdown order. `id` is what `getPostProcessor` resolves. */
@@ -50,7 +99,7 @@ const SHORT_NAMES: Record<string, string> = {
 
 /** The controller's name as the top bar shows it, e.g. "GRBL". */
 export function controllerShortName(id: string): string {
-  return SHORT_NAMES[id] ?? id;
+  return SHORT_NAMES[id] ?? pluginControllers.get(id)?.shortName ?? id;
 }
 
 /**

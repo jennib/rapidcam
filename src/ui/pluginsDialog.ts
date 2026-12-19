@@ -37,7 +37,12 @@ function guideUrl(anchor = ""): string {
   return `${local ? location.origin : "https://rapidcam.app"}/docs/plugins.md${anchor}`;
 }
 
-const generatorNames = (m: PluginManifest): string => m.generators.map((g) => g.name).join(", ");
+/** What a plugin adds: its Insert menu parts, then its controllers. */
+const generatorNames = (m: PluginManifest): string =>
+  [
+    ...m.generators.map((g) => g.name),
+    ...(m.posts ?? []).map((p) => t("plugins.postName", { name: p.name })),
+  ].join(", ");
 
 const DIM = "font-size:12px;color:var(--text-dim);";
 

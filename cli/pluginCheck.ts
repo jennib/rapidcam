@@ -9,6 +9,11 @@
  * menu would, and the document is returned as `.rcam` text, ready for
  * `validate`, `post` or `render`.
  *
+ * A plugin's posts (plugin API 2) are run on RapidCAM's test jobs by the
+ * installer, and here each one's program for the first test job is reported. With
+ * `rcam`, each post also writes that design's programs, and every program is held
+ * to the GRBL one by the post check (src/cam/postCheck.ts), as an export would be.
+ *
  * The plugin runs in a Node vm (cli/pluginVm.ts), which is NOT a sandbox: run
  * this only on files you would run yourself.
  */
@@ -17,7 +22,11 @@ import { findGenerator, prepareGenerator, runGenerator, stockDatum } from "../sr
 import type { ParamSpec } from "../src/generators/sketch";
 import { serializeDoc } from "../src/io/fileio";
 import { CADDocument } from "../src/model/document";
-import { type PluginManifest, pluginGeneratorId } from "../src/plugins/definition";
+import type { LintFinding } from "../src/cam/lint";
+import { checkPostedProgram } from "../src/cam/postCheck";
+import { type PluginManifest, pluginGeneratorId, pluginPostId } from "../src/plugins/definition";
+import { POST_TEST_CUSTOM_END, POST_TEST_CUSTOM_START, POST_TEST_JOBS } from "../src/plugins/postTestJobs";
+import { postRcamText } from "./core";
 import { PluginManager } from "../src/plugins/manager";
 import { memoryPluginStore } from "../src/plugins/store";
 import { vmPluginSandbox } from "./pluginVm";
@@ -34,8 +43,23 @@ export interface GeneratorReport {
   suggestedToolpaths: string[];
 }
 
+export interface PostReport {
+  id: string;
+  /** The id Machine Settings stores it under: `plugin:<plugin>/<post>`. */
+  savedId: string;
+  name: string;
+  extension: string;
+  hooks: string[];
+  /** The post's program for RapidCAM's first test job. */
+  testJob: string;
+  /** With `rcam`: the design's programs as this post writes them, and what the post check found. */
+  design?: { name: string; gcode: string; findings: LintFinding[] }[];
+  /** With `rcam`: why the design could not be posted. */
+  designError?: string;
+}
+
 export type PluginCheckResult =
-  | { ok: true; manifest: PluginManifest; generators: GeneratorReport[]; rcam: string }
+  | { ok: true; manifest: PluginManifest; generators: GeneratorReport[]; posts: PostReport[]; rcam: string }
   | { ok: false; error: string };
 
 export interface PluginCheckOptions {
@@ -43,6 +67,8 @@ export interface PluginCheckOptions {
   generatorId?: string;
   /** Parameter values to build with instead of the defaults. */
   params?: Record<string, number>;
+  /** A design (.rcam text) for each post to write, checked like an export. */
+  rcam?: string;
 }
 
 export async function checkPluginSource(
@@ -61,7 +87,7 @@ export async function checkPluginSource(
     const metas = opts.generatorId
       ? manifest.generators.filter((g) => g.id === opts.generatorId)
       : manifest.generators;
-    if (metas.length === 0) {
+    if (metas.length === 0 && (opts.generatorId || !manifest.posts?.length)) {
       return {
         ok: false,
         error: `no generator "${opts.generatorId}"; this plugin has: ${manifest.generators.map((g) => g.id).join(", ")}`,
@@ -99,8 +125,48 @@ export async function checkPluginSource(
         suggestedToolpaths: res.operations.map((o) => o.name),
       });
     }
+    const posts: PostReport[] = [];
+    for (const meta of manifest.posts ?? []) {
+      const savedId = pluginPostId(manifest.id, meta.id);
+      const test = await manager.postProgram(savedId, POST_TEST_JOBS[0].gcode, {
+        customStart: POST_TEST_CUSTOM_START,
+        customEnd: POST_TEST_CUSTOM_END,
+      });
+      if (!test.ok) return { ok: false, error: `post "${meta.name}" failed: ${test.message}` };
+      const report: PostReport = {
+        id: meta.id,
+        savedId,
+        name: meta.name,
+        extension: meta.dialect.extension,
+        hooks: meta.hooks,
+        testJob: test.gcode,
+      };
+      if (opts.rcam !== undefined) {
+        try {
+          const grbl = postRcamText(opts.rcam, "design", {
+            hasToolChanger: meta.dialect.toolChanger,
+            postProcessor: savedId,
+          });
+          report.design = [];
+          for (const p of grbl.programs) {
+            if (p.name.includes("-rotary")) throw new Error("a post plugin writes flat mill programs only");
+            const r = await manager.postProgram(savedId, p.gcode);
+            if (!r.ok) throw new Error(r.message);
+            report.design.push({
+              name: p.name.replace(/\.nc$/, `.${meta.dialect.extension}`),
+              gcode: r.gcode,
+              findings: [...p.lint, ...checkPostedProgram(p.gcode, r.gcode, meta.name)],
+            });
+          }
+        } catch (e) {
+          delete report.design;
+          report.designError = (e as Error).message;
+        }
+      }
+      posts.push(report);
+    }
     const rcam = `${JSON.stringify(serializeDoc(doc, manifest.name), null, 2)}\n`;
-    return { ok: true, manifest, generators, rcam };
+    return { ok: true, manifest, generators, posts, rcam };
   } finally {
     await manager.uninstall(manifest.id);
   }
@@ -123,6 +189,19 @@ export function formatPluginCheck(r: PluginCheckResult): string {
       lines.push(`  param ${p.name} = ${p.value}${p.unit === "len" ? " mm" : ""}${range}`);
     }
     for (const n of g.notes) lines.push(`  note: ${n}`);
+  }
+  for (const p of r.posts) {
+    lines.push("", `post ${p.name}  [${p.savedId}]  .${p.extension}${p.hooks.length ? `  hooks: ${p.hooks.join(", ")}` : ""}`);
+    lines.push("  passes the post check on RapidCAM's test jobs. Test job, as this post writes it:");
+    const test = p.testJob.split("\n");
+    lines.push(...test.slice(0, 40).map((l) => `    ${l}`));
+    if (test.length > 40) lines.push(`    ... (${test.length - 40} more lines)`);
+    if (p.designError) lines.push(`  design: could not post it: ${p.designError}`);
+    for (const d of p.design ?? []) {
+      const errors = d.findings.filter((f) => f.severity === "error");
+      lines.push(`  design ${d.name}: ${d.gcode.split("\n").length} lines, ${errors.length} errors, ${d.findings.length - errors.length} warnings`);
+      for (const f of d.findings) lines.push(`    ${f.severity}: ${f.message}`);
+    }
   }
   return lines.join("\n");
 }

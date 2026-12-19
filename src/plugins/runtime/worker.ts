@@ -11,10 +11,12 @@
  * (vite.config.ts) and never imported by the app itself.
  */
 
+import { formatProgram } from "../../cam/postprocessors/dialect";
 import type { SketchInputs } from "../../generators/sketch";
 import { checkDefinition, type PluginDefinition } from "../definition";
 import { errorMessage, runRecorded } from "../record";
-import type { WorkerReply, WorkerRequest } from "../protocol";
+import type { PostRunResult, WorkerReply, WorkerRequest } from "../protocol";
+import type { PostEvent } from "../../cam/postprocessors/dialect";
 
 interface SandboxGlobal {
   __rcamDefs?: unknown[];
@@ -26,6 +28,23 @@ const g = globalThis as unknown as SandboxGlobal;
 const post = g.postMessage.bind(g);
 
 let def: PluginDefinition | null = null;
+
+/**
+ * Print a program with one of this plugin's posts. The hooks are the plugin's own
+ * functions; anything they throw or print wrongly comes back as a message, and
+ * whatever they print is checked again by the app (cam/postCheck.ts).
+ */
+function runPost(d: PluginDefinition, postId: string, events: PostEvent[], postLabel: string): PostRunResult {
+  const meta = d.manifest.posts?.find((p) => p.id === postId);
+  if (!meta) return { ok: false, message: `no post "${postId}"` };
+  try {
+    const lines = formatProgram(events, meta.dialect, { postLabel, hooks: d.hooks.get(postId) });
+    // Copied into plain strings: a hook may have returned a String object or a proxy.
+    return { ok: true, lines: lines.map((l) => `${l}`) };
+  } catch (e) {
+    return { ok: false, message: errorMessage(e) };
+  }
+}
 try {
   def = checkDefinition(g.__rcamDefs ?? []);
   post({ type: "defined", manifest: def.manifest });
@@ -35,6 +54,10 @@ try {
 
 g.onmessage = (ev) => {
   const msg = ev.data;
+  if (msg?.type === "post" && def) {
+    post({ type: "result", id: msg.id, result: runPost(def, msg.postId, msg.events, msg.postLabel) });
+    return;
+  }
   if (msg?.type !== "run" || !def) return;
   const build = def.builds.get(msg.generatorId);
   if (!build) {

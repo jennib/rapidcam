@@ -16,7 +16,7 @@
  * export screen change it later.
  */
 import { laserPostOptions } from "../cam/laserposts";
-import { MILL_CONTROLLERS } from "../cam/postprocessors/controllers";
+import { isPluginPost, millControllers } from "../cam/postprocessors/controllers";
 import {
   getHasToolChanger,
   getPostFor,
@@ -103,7 +103,11 @@ export function requireMachineSetup(doc: CADDocument): Promise<boolean> {
     // second look is the safe answer, not a guess.
     const options: { id: string; label: string; hint?: string }[] =
       head === "mill"
-        ? MILL_CONTROLLERS.map((c) => ({ id: c.id, label: c.label, hint: t(MILL_HINT_KEYS[c.id]) }))
+        ? millControllers((name) => t("machineSetup.pluginPost", { name })).map((c) => ({
+            id: c.id,
+            label: c.label,
+            hint: isPluginPost(c.id) ? t("machineSetup.hintPlugin") : t(MILL_HINT_KEYS[c.id]),
+          }))
         : laserPostOptions().map(([id, label]) => ({ id, label }));
     const current = getPostFor(head);
     const controllerGroup = group(t("machineSetup.controller"));

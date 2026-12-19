@@ -647,7 +647,12 @@ export const zh: TranslationDictionary = {
     "sendMessage": "{app} 用于 GRBL 系列控制器（GRBL、grblHAL、FluidNC）；LinuxCNC 在自己的界面里运行程序。GRBL 控制器运行为 LinuxCNC 写的程序时，可能会中途停下。\n\n如果你的机床用的是 GRBL，请切换，此后所有程序都会按 GRBL 生成。",
     "sendSwitch": "切换到 GRBL 并发送",
     "sendKeep": "仍按 LinuxCNC 发送",
-    "usbSender": "RapidCAM 的 USB 发送"
+    "sendKeepPlugin": "仍按 {post} 发送",
+    "usbSender": "RapidCAM 的 USB 发送",
+    "pluginPost": "{name}（插件）",
+    "hintPlugin": "由后处理插件添加。它写出的每个程序在导出前都会与 GRBL 程序逐一核对。",
+    "sendTitlePlugin": "此程序是为 {post} 编写的",
+    "sendMessagePlugin": "{app} 驱动 GRBL 系列控制器（GRBL、grblHAL、FluidNC）。{post} 是面向其他控制器的后处理插件，GRBL 控制器可能会在其程序中途停止。\n\n如果您的机器运行 GRBL，请切换，此后所有程序都将按 GRBL 编写。"
   },
   "machineSettings": {
     "experimentalHeading": "实验性",
@@ -998,12 +1003,13 @@ export const zh: TranslationDictionary = {
   "plugins": {
     "menuItem": "插件…",
     "title": "插件",
-    "intro": "插件会向“插入”菜单添加零件，就像内置的“指接箱”和“直齿轮”一样。插件在沙盒中运行：它们可以绘制图形并建议刀路，但无法查看你的设计、打开你的文件或访问互联网。",
+    "intro": "插件会向“插入”菜单添加零件，就像内置的“指接箱”和“直齿轮”一样。插件在沙盒中运行：它们可以绘制图形并建议刀路，但无法查看你的设计、打开你的文件或访问互联网。 后处理插件则向机器设置添加一个控制器；其程序在导出前会与 RapidCAM 的 GRBL 程序核对。",
     "caution": "插件是别人编写的代码。切削之前请检查它绘制的图形。",
     "notPersistent": "此浏览器不保存网站数据，因此在这里安装的插件只能保留到页面关闭为止。",
     "empty": "尚未安装插件。",
     "by": "作者：{author}",
     "adds": "添加：{names}",
+    "postName": "{name}（控制器，位于机器设置）",
     "remove": "移除",
     "removeTitle": "移除插件？",
     "removeConfirm": "移除 {name}？使用过它的设计会保留图形，但在重新安装之前，这些零件无法再通过其设置进行编辑。",
@@ -2311,6 +2317,7 @@ export const zh: TranslationDictionary = {
     },
     "flipMillOnly": "双面加工仅适用于平面（非旋转轴）铣削作业。",
     "nothingToTile": "没有可分块的刀路 — 请先添加。",
+    "stitchNoPluginPost": "分块拼接编写的是 GRBL 程序。要对此作业分块，请在机器设置中选择内置控制器。",
     "stitchMillOnly": "分块拼接仅适用于平面（非旋转轴）铣削作业。"
   },
   "export": {
@@ -2326,6 +2333,9 @@ export const zh: TranslationDictionary = {
     "exported": "已导出 {what} → {file}",
     "exportedFile": "已导出 → {file}",
     "depthSummary": " · 深度 {depth}，毛坯厚 {stock}",
+    "pluginPostNoRotary": "后处理插件只能编写平面铣削程序。要导出旋转轴作业，请在机器设置中选择内置控制器。",
+    "pluginPostMissing": "机器设置中的控制器是一个已不再安装的后处理插件。请在机器设置中选择控制器，或重新安装该插件。",
+    "pluginPostFailed": "后处理插件无法编写程序：{message}",
     "addToolpathFirst": "请先至少添加一个刀路。",
     "exportAnyway": "仍然导出",
     "sendAnyway": "仍然发送",
@@ -3247,6 +3257,15 @@ export const zh: TranslationDictionary = {
       "other": "{count} 次移动超出毛坯范围（{xMin}…{xMax} × {yMin}…{yMax} mm；首次出现在第 {line} 行{opPhrase}，X{x} Y{y}）。请将刀路移入毛坯范围内，或在“项目设置”中加大毛坯。"
     },
     "over-deep": "切削深度超出毛坯底面 {below}mm（进入垫板）— 首次出现在第 {line} 行{opPhrase}。若为牺牲板上的通切则无妨；否则请减小深度。",
+    "post-not-ascii": "后处理“{post}”在第 {line} 行写出了非纯 ASCII 字符。许多控制器会在此停止，或将其读成别的内容。",
+    "post-move-differs": "后处理“{post}”改变了刀路：第 {line} 行的第 {move} 个移动中 {what} 为 {got}，而 GRBL 程序中为 {grbl}。机器切削的将不是预览所示的内容。",
+    "post-moves-missing": "后处理“{post}”从第 {move} 个移动起漏掉了 GRBL 程序 {total} 个移动中的 {n} 个。机器切削的将不是预览所示的内容。",
+    "post-moves-added": "后处理“{post}”添加了 {n} 个 GRBL 程序中没有的移动，第一个在第 {line} 行。机器切削的将不是预览所示的内容。",
+    "post-no-program-end": "后处理“{post}”从未结束程序（M30 或 M2）。有些控制器会一直等待，或让主轴保持原状态继续运行。",
+    "post-no-spindle-stop": "后处理“{post}”在主轴仍转动时结束程序：第 {line} 行之前没有 M5。",
+    "post-after-end": "后处理“{post}”在程序结束后仍写入命令（第 {line} 行）。控制器要么从不执行，要么把它们当作第二个程序执行。",
+    "post-unknown-word": "后处理“{post}”添加了 {words}，GRBL 程序不使用它，后处理也不得添加（首次出现在第 {line} 行）。它可能移动机器或改变数值的含义。",
+    "post-preview-differs": "预览对后处理“{post}”程序的读取与 GRBL 程序不同（从绘制的第 {segment} 段起），因此图像不能反映此文件的实际动作。",
     "invalid-number": {
       "other": "程序中有 {count} 行包含不是数字的值（首次：第 {line} 行的“{word}”）。机床会在该行停止，切削只完成一半。此设计中有设置不是数字：请检查刀路和刀具的数值。"
     },

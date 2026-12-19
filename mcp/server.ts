@@ -116,17 +116,23 @@ server.registerTool(
   "check_plugin",
   {
     description:
-      "Check a RapidCAM plugin file (JavaScript that calls definePlugin once; guide: https://rapidcam.app/docs/plugins.md) exactly as the app's installer does, then insert each of its generators into a fresh design and report what it draws: parameters, notes, entity counts, suggested toolpaths. With includeRcam the design comes back as .rcam JSON, ready for validate_rcam, post_gcode or render_preview. Runs the plugin's code in this server's process WITHOUT a sandbox: only check code you wrote or would run yourself.",
+      "Check a RapidCAM plugin file (JavaScript that calls definePlugin once; guide: https://rapidcam.app/docs/plugins.md) exactly as the app's installer does, then insert each of its generators into a fresh design and report what it draws: parameters, notes, entity counts, suggested toolpaths. With includeRcam the design comes back as .rcam JSON, ready for validate_rcam, post_gcode or render_preview. A post-processor plugin (plugin API 2) is shown writing RapidCAM's test job; pass rcam to have each post write that design, with every program checked against RapidCAM's GRBL program move by move. Runs the plugin's code in this server's process WITHOUT a sandbox: only check code you wrote or would run yourself.",
     inputSchema: {
       source: z.string().describe("The plugin file's full JavaScript source"),
       generatorId: z.string().optional().describe("Only this generator (its id within the plugin)"),
       params: z.record(z.string(), z.number()).optional().describe("Parameter values instead of the defaults"),
       includeRcam: z.boolean().optional().describe("Also return the generated design as .rcam JSON"),
+      rcam: z
+        .string()
+        .optional()
+        .describe(
+          "Post-processor plugins: a design (.rcam JSON) for each post to write. Every program is held to RapidCAM's GRBL program move by move, as an export is, and the findings are reported",
+        ),
     },
   },
-  async ({ source, generatorId, params, includeRcam }) => {
+  async ({ source, generatorId, params, includeRcam, rcam }) => {
     const { checkPluginSource, formatPluginCheck } = await import("../cli/pluginCheck");
-    const result = await checkPluginSource(source, { generatorId, params });
+    const result = await checkPluginSource(source, { generatorId, params, ...(rcam !== undefined ? { rcam } : {}) });
     const report = formatPluginCheck(result);
     return text(result.ok && includeRcam ? `${report}\n\n${result.rcam}` : report);
   },

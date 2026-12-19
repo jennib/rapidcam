@@ -8,7 +8,7 @@ import {
   machinePresetLabel,
 } from "../cam/machinePresets";
 import { isBinaryLaserPost } from "../cam/laserposts/base";
-import { MILL_CONTROLLERS } from "../cam/postprocessors/controllers";
+import { millControllers } from "../cam/postprocessors/controllers";
 import {
   getArcTolerance,
   getBed,
@@ -58,7 +58,9 @@ import { getMachineKindLabel } from "./modelLabels";
 import { buildTuftMachineSection } from "./tuftMachineSection";
 import { withProcessIcon } from "./processIcons";
 
-const MILL_POST_OPTIONS: [string, string][] = MILL_CONTROLLERS.map((c) => [c.id, c.label]);
+/** Read when the dialog opens, so a post plugin installed since start-up is listed. */
+const millPostOptions = (): [string, string][] =>
+  millControllers((name) => t("machineSetup.pluginPost", { name })).map((c) => [c.id, c.label]);
 
 interface MachineSettingsOptions {
   doc: CADDocument;
@@ -433,7 +435,7 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     // The bed fit check is the mill's and laser's — a tufting job is checked
     // against its frame.
     const tufting = isTufting(kind);
-    fillPosts(laser ? laserPostOptions() : MILL_POST_OPTIONS, laser ? laserPost : millPost);
+    fillPosts(laser ? laserPostOptions() : millPostOptions(), laser ? laserPost : millPost);
     ppField.style.display = tufting ? "none" : "";
     tuftSec.root.style.display = tufting ? "" : "none";
     tcRow.style.display = laser || tufting ? "none" : "";

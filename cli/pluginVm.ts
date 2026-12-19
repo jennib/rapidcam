@@ -19,7 +19,9 @@ import type { RunResult } from "../src/plugins/calls";
 import { checkDefinition, type PluginDefinition } from "../src/plugins/definition";
 import type { PluginSandbox } from "../src/plugins/manager";
 import { errorMessage, runRecorded } from "../src/plugins/record";
-import { RUN_TIMEOUT_MS } from "../src/plugins/sandboxHost";
+import { postTimeoutMs, RUN_TIMEOUT_MS } from "../src/plugins/sandboxHost";
+import type { PostRunResult } from "../src/plugins/protocol";
+import { formatProgram } from "../src/cam/postprocessors/dialect";
 
 export function vmPluginSandbox(timeoutMs: number = RUN_TIMEOUT_MS): PluginSandbox {
   const slots = new Map<string, { ctx: vm.Context; def: PluginDefinition }>();
@@ -55,6 +57,23 @@ export function vmPluginSandbox(timeoutMs: number = RUN_TIMEOUT_MS): PluginSandb
       }, structuredClone(input));
       try {
         return structuredClone(result);
+      } catch (e) {
+        return { ok: false, message: errorMessage(e) };
+      }
+    },
+    async post(slot, postId, events, postLabel): Promise<PostRunResult> {
+      const s = slots.get(slot);
+      if (!s) return { ok: false, message: "the plugin is not loaded" };
+      const meta = s.def.manifest.posts?.find((p) => p.id === postId);
+      if (!meta) return { ok: false, message: `no post "${postId}"` };
+      try {
+        // Called through the context so the timeout covers the plugin's hooks.
+        s.ctx.__rcamPost = () =>
+          formatProgram(structuredClone(events), meta.dialect, { postLabel, hooks: s.def.hooks.get(postId) });
+        const lines = vm.runInContext("__rcamPost()", s.ctx, {
+          timeout: Math.max(timeoutMs, postTimeoutMs(events.length)),
+        }) as string[];
+        return structuredClone({ ok: true as const, lines: lines.map((l) => `${l}`) });
       } catch (e) {
         return { ok: false, message: errorMessage(e) };
       }

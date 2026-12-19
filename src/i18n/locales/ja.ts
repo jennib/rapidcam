@@ -649,7 +649,12 @@ export const ja: TranslationDictionary = {
     "sendMessage": "{app} は GRBL 系のコントローラー（GRBL、grblHAL、FluidNC）を動かします。LinuxCNC は自分の画面からプログラムを実行します。GRBL コントローラーは、LinuxCNC 用のプログラムの途中で止まることがあります。\n\nマシンが GRBL で動いているなら切り替えてください。以後のプログラムはすべて GRBL 用に書き出されます。",
     "sendSwitch": "GRBL に切り替えて送る",
     "sendKeep": "LinuxCNC 用のまま送る",
-    "usbSender": "RapidCAM の USB 送信"
+    "sendKeepPlugin": "{post} 用のまま送る",
+    "usbSender": "RapidCAM の USB 送信",
+    "pluginPost": "{name}（プラグイン）",
+    "hintPlugin": "ポストプロセッサープラグインが追加したものです。書き出す前に、出力する各プログラムを GRBL のプログラムと照合します。",
+    "sendTitlePlugin": "このプログラムは {post} 用に書かれています",
+    "sendMessagePlugin": "{app} は GRBL 系のコントローラー（GRBL、grblHAL、FluidNC）を動かします。{post} は別のコントローラー用のポストプロセッサープラグインで、GRBL コントローラーはそのプログラムの途中で止まることがあります。\n\nお使いのマシンが GRBL で動いているなら切り替えてください。以後のプログラムはすべて GRBL 用に書き出されます。"
   },
   "machineSettings": {
     "experimentalHeading": "試験運用",
@@ -1000,12 +1005,13 @@ export const ja: TranslationDictionary = {
   "plugins": {
     "menuItem": "プラグイン…",
     "title": "プラグイン",
-    "intro": "プラグインは、組み込みの「指組みの箱」や「平歯車」のように、挿入メニューに部品を追加します。プラグインはサンドボックス内で動作します。図形を描いたりツールパスを提案したりできますが、あなたのデザインを見たり、ファイルを開いたり、インターネットを使ったりすることはできません。",
+    "intro": "プラグインは、組み込みの「指組みの箱」や「平歯車」のように、挿入メニューに部品を追加します。プラグインはサンドボックス内で動作します。図形を描いたりツールパスを提案したりできますが、あなたのデザインを見たり、ファイルを開いたり、インターネットを使ったりすることはできません。 ポストプロセッサープラグインは代わりにマシン設定へコントローラーを追加します。そのプログラムは書き出す前に RapidCAM の GRBL プログラムと照合されます。",
     "caution": "プラグインは他の人が書いたコードです。切削する前に、描かれた図形を確認してください。",
     "notPersistent": "このブラウザーはサイトのデータを保存しないため、ここでインストールしたプラグインはページを閉じるまでしか残りません。",
     "empty": "インストールされたプラグインはありません。",
     "by": "作者: {author}",
     "adds": "追加: {names}",
+    "postName": "{name}（コントローラー、マシン設定）",
     "remove": "削除",
     "removeTitle": "プラグインを削除しますか？",
     "removeConfirm": "{name} を削除しますか？ これを使ったデザインは図形を保持しますが、再インストールするまでその部品を設定から編集することはできません。",
@@ -2313,6 +2319,7 @@ export const ja: TranslationDictionary = {
     },
     "flipMillOnly": "両面加工は、平面（回転なし）のフライス加工の用途のためのものです。",
     "nothingToTile": "タイル分割するツールパスがありません — 先に追加してください。",
+    "stitchNoPluginPost": "縫い合わせのタイル分割は GRBL のプログラムを書き出します。このジョブを分割するには、マシン設定で組み込みのコントローラーを選んでください。",
     "stitchMillOnly": "縫い合わせのタイル分割は、平面（回転なし）のフライス加工の用途のためのものです。"
   },
   "export": {
@@ -2328,6 +2335,9 @@ export const ja: TranslationDictionary = {
     "exported": "{what} を {file} に書き出しました",
     "exportedFile": "{file} に書き出しました",
     "depthSummary": " · 深さ {depth}（素材 {stock} に対して）",
+    "pluginPostNoRotary": "ポストプロセッサープラグインが書き出せるのは平面のフライス加工プログラムだけです。回転軸のジョブを書き出すには、マシン設定で組み込みのコントローラーを選んでください。",
+    "pluginPostMissing": "マシン設定のコントローラーは、もうインストールされていないポストプロセッサープラグインです。マシン設定でコントローラーを選ぶか、プラグインをもう一度インストールしてください。",
+    "pluginPostFailed": "ポストプロセッサープラグインがプログラムを書き出せませんでした: {message}",
     "addToolpathFirst": "先にツールパスを 1 つ以上追加してください。",
     "exportAnyway": "そのまま書き出す",
     "sendAnyway": "そのまま送信",
@@ -3253,6 +3263,15 @@ export const ja: TranslationDictionary = {
       "other": "移動 {count} 件が素材の外を通ります（{xMin}…{xMax} × {yMin}…{yMax} mm、最初は {line} 行目{opPhrase}、X{x} Y{y}）。ツールパスを素材の中に収めるか、プロジェクト設定で素材を大きくしてください。"
     },
     "over-deep": "切削が素材の底面より {below}mm 下（捨て板の中）まで届きます — 最初は {line} 行目{opPhrase}。捨て板への貫通切削なら問題ありません。そうでなければ深さを減らしてください。",
+    "post-not-ascii": "ポスト「{post}」が {line} 行目に ASCII ではない文字を書き出しました。多くのコントローラーはそこで止まるか、別の文字として読みます。",
+    "post-move-differs": "ポスト「{post}」がツールパスを変えました: {line} 行目の移動 {move} は {what} が {got} ですが、GRBL のプログラムでは {grbl} です。マシンはプレビューどおりに削りません。",
+    "post-moves-missing": "ポスト「{post}」が GRBL のプログラムの移動 {total} 個のうち {n} 個を、移動 {move} から先で省きました。マシンはプレビューどおりに削りません。",
+    "post-moves-added": "ポスト「{post}」が GRBL のプログラムにない移動を {n} 個追加しました（最初は {line} 行目）。マシンはプレビューどおりに削りません。",
+    "post-no-program-end": "ポスト「{post}」がプログラムを終了しません（M30 または M2）。コントローラーによっては待ち続けたり、スピンドルを残った状態のまま動き続けたりします。",
+    "post-no-spindle-stop": "ポスト「{post}」はスピンドルを回したままプログラムを終えます: {line} 行目より前に M5 がありません。",
+    "post-after-end": "ポスト「{post}」がプログラム終了後にコマンドを書いています（{line} 行目）。コントローラーはそれを実行しないか、2 本目のプログラムとして実行します。",
+    "post-unknown-word": "ポスト「{post}」が {words} を追加しています。これは GRBL のプログラムが使わず、ポストが追加してはいけないものです（最初は {line} 行目）。マシンを動かしたり、数値の意味を変えたりするおそれがあります。",
+    "post-preview-differs": "プレビューはポスト「{post}」のプログラムを GRBL のものと違うように読み取ります（描画区間 {segment} から）。そのため画像はこのファイルの動作を示しません。",
     "invalid-number": {
       "other": "プログラムに数値でない値を含む行が {count} 行あります（最初: {line} 行目の「{word}」）。機械はその行で止まり、加工が途中で終わります。このデザインの設定に数値でないものがあります。ツールパスと工具の値を確認してください。"
     },

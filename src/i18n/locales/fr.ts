@@ -661,7 +661,12 @@ export const fr: TranslationDictionary = {
     "sendMessage": "{app} pilote des contrôleurs de la famille GRBL (GRBL, grblHAL, FluidNC) ; LinuxCNC exécute les programmes depuis son propre écran. Un contrôleur GRBL peut s'arrêter en plein milieu d'un programme écrit pour LinuxCNC.\n\nSi votre machine tourne sous GRBL, changez : tous les programmes seront désormais écrits pour GRBL.",
     "sendSwitch": "Passer à GRBL et envoyer",
     "sendKeep": "Envoyer pour LinuxCNC",
-    "usbSender": "L'envoi USB de RapidCAM"
+    "sendKeepPlugin": "Envoyer pour {post}",
+    "usbSender": "L'envoi USB de RapidCAM",
+    "pluginPost": "{name} (extension)",
+    "hintPlugin": "Ajouté par une extension de post-processeur. Chaque programme qu'elle écrit est comparé au programme GRBL avant l'export.",
+    "sendTitlePlugin": "Ce programme est écrit pour {post}",
+    "sendMessagePlugin": "{app} pilote les contrôleurs de la famille GRBL (GRBL, grblHAL, FluidNC). {post} est une extension de post-processeur pour un autre contrôleur, et un contrôleur GRBL peut s'arrêter au milieu de son programme.\n\nSi votre machine tourne sous GRBL, changez : tous les programmes seront désormais écrits pour GRBL."
   },
   "machineSettings": {
     "experimentalHeading": "Expérimental",
@@ -1019,12 +1024,13 @@ export const fr: TranslationDictionary = {
   "plugins": {
     "menuItem": "Extensions…",
     "title": "Extensions",
-    "intro": "Une extension ajoute des pièces au menu Insérer, comme les pièces intégrées Boîte à entures et Engrenage droit. Les extensions s'exécutent dans un bac à sable : elles peuvent dessiner des formes et proposer des trajectoires, mais ne peuvent ni voir vos conceptions, ni ouvrir vos fichiers, ni utiliser Internet.",
+    "intro": "Une extension ajoute des pièces au menu Insérer, comme les pièces intégrées Boîte à entures et Engrenage droit. Les extensions s'exécutent dans un bac à sable : elles peuvent dessiner des formes et proposer des trajectoires, mais ne peuvent ni voir vos conceptions, ni ouvrir vos fichiers, ni utiliser Internet. Une extension de post-processeur ajoute plutôt un contrôleur aux Réglages de la machine ; ses programmes sont comparés au programme GRBL de RapidCAM avant l'export.",
     "caution": "Une extension est le code de quelqu'un d'autre. Vérifiez les formes qu'elle dessine avant de les usiner.",
     "notPersistent": "Ce navigateur ne conserve pas les données du site : les extensions installées ici ne durent que jusqu'à la fermeture de la page.",
     "empty": "Aucune extension installée.",
     "by": "par {author}",
     "adds": "Ajoute : {names}",
+    "postName": "{name} (contrôleur, dans les Réglages de la machine)",
     "remove": "Supprimer",
     "removeTitle": "Supprimer l'extension ?",
     "removeConfirm": "Supprimer {name} ? Les conceptions qui l'utilisaient gardent leurs formes, mais ces pièces ne pourront plus être modifiées par leurs réglages tant qu'elle ne sera pas réinstallée.",
@@ -2370,6 +2376,7 @@ export const fr: TranslationDictionary = {
     },
     "flipMillOnly": "L'usinage double face est réservé au fraisage à plat (non rotatif).",
     "nothingToTile": "Aucune trajectoire à découper en tuiles — ajoutez-en d'abord.",
+    "stitchNoPluginPost": "Le découpage en tuiles écrit des programmes GRBL. Pour découper ce travail, choisissez un contrôleur intégré dans les Réglages de la machine.",
     "stitchMillOnly": "Le découpage en tuiles est réservé au fraisage à plat (non rotatif)."
   },
   "export": {
@@ -2387,6 +2394,9 @@ export const fr: TranslationDictionary = {
     "exported": "{what} exporté(s) → {file}",
     "exportedFile": "Exporté → {file}",
     "depthSummary": " · profondeur {depth} dans un brut de {stock}",
+    "pluginPostNoRotary": "Une extension de post-processeur n'écrit que des programmes de fraisage à plat. Pour exporter un travail rotatif, choisissez un contrôleur intégré dans les Réglages de la machine.",
+    "pluginPostMissing": "Le contrôleur des Réglages de la machine est une extension de post-processeur qui n'est plus installée. Choisissez un contrôleur dans les Réglages de la machine, ou réinstallez l'extension.",
+    "pluginPostFailed": "L'extension de post-processeur n'a pas pu écrire le programme : {message}",
     "addToolpathFirst": "Ajoutez d'abord au moins une trajectoire.",
     "exportAnyway": "Exporter quand même",
     "sendAnyway": "Envoyer quand même",
@@ -3332,6 +3342,15 @@ export const fr: TranslationDictionary = {
       "other": "{count} déplacements sortent du brut ({xMin}…{xMax} × {yMin}…{yMax} mm ; à la ligne {line}{opPhrase}, X{x} Y{y}). Déplacez la trajectoire dans le brut, ou agrandissez le brut dans Paramètres du projet."
     },
     "over-deep": "Les coupes atteignent {below}mm sous le dessous du brut (dans le martyr) — à la ligne {line}{opPhrase}. Normal pour une coupe traversante sur une planche sacrificielle ; sinon réduisez la profondeur.",
+    "post-not-ascii": "Le post-processeur « {post} » a écrit un caractère qui n'est pas de l'ASCII simple à la ligne {line}. Beaucoup de contrôleurs s'y arrêtent ou le lisent comme autre chose.",
+    "post-move-differs": "Le post-processeur « {post} » a modifié la trajectoire : à la ligne {line}, le mouvement {move} a {what} {got} là où le programme GRBL a {grbl}. La machine ne couperait pas ce que montre l'aperçu.",
+    "post-moves-missing": "Le post-processeur « {post} » a omis {n} des {total} mouvements du programme GRBL, à partir du mouvement {move}. La machine ne couperait pas ce que montre l'aperçu.",
+    "post-moves-added": "Le post-processeur « {post} » a ajouté {n} mouvements que le programme GRBL n'a pas, le premier à la ligne {line}. La machine ne couperait pas ce que montre l'aperçu.",
+    "post-no-program-end": "Le post-processeur « {post} » ne termine jamais le programme (M30 ou M2). Certains contrôleurs attendent alors, ou continuent avec la broche dans l'état où elle a été laissée.",
+    "post-no-spindle-stop": "Le post-processeur « {post} » termine le programme broche en marche : il n'y a pas de M5 avant la ligne {line}.",
+    "post-after-end": "Le post-processeur « {post} » écrit des commandes après la fin du programme (ligne {line}). Un contrôleur ne les exécute jamais, ou les exécute comme un second programme.",
+    "post-unknown-word": "Le post-processeur « {post} » ajoute {words}, que le programme GRBL n'utilise pas et qu'un post-processeur ne peut pas ajouter (d'abord à la ligne {line}). Cela peut déplacer la machine ou changer le sens des nombres.",
+    "post-preview-differs": "L'aperçu lit le programme du post-processeur « {post} » autrement que celui de GRBL (à partir du segment tracé {segment}) : l'image ne montrerait pas ce que fait ce fichier.",
     "invalid-number": {
       "one": "Le programme a {count} ligne avec une valeur qui n'est pas un nombre (première : « {word} » à la ligne {line}). Une machine s'arrête à cette ligne, la coupe à moitié faite. Un réglage de ce dessin n'est pas un nombre : vérifiez les valeurs des trajectoires et des outils.",
       "other": "Le programme a {count} lignes avec une valeur qui n'est pas un nombre (première : « {word} » à la ligne {line}). Une machine s'arrête à cette ligne, la coupe à moitié faite. Un réglage de ce dessin n'est pas un nombre : vérifiez les valeurs des trajectoires et des outils."

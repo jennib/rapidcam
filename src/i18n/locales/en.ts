@@ -655,7 +655,12 @@ export const en = {
     "sendMessage": "{app} drives GRBL-family controllers (GRBL, grblHAL, FluidNC); LinuxCNC runs programs from its own screen. A GRBL controller can stop partway through a program written for LinuxCNC.\n\nIf your machine runs GRBL, switch, and every program from now on is written for GRBL.",
     "sendSwitch": "Switch to GRBL and send",
     "sendKeep": "Send as LinuxCNC",
-    "usbSender": "RapidCAM's USB sender"
+    "sendKeepPlugin": "Send as {post}",
+    "usbSender": "RapidCAM's USB sender",
+    "pluginPost": "{name} (plugin)",
+    "hintPlugin": "Added by a post plugin. Each program it writes is checked against the GRBL program before it is exported.",
+    "sendTitlePlugin": "This program is written for {post}",
+    "sendMessagePlugin": "{app} drives GRBL-family controllers (GRBL, grblHAL, FluidNC). {post} is a post plugin for another controller, and a GRBL controller can stop partway through its program.\n\nIf your machine runs GRBL, switch, and every program from now on is written for GRBL."
   },
   "machineSettings": {
     "experimentalHeading": "Experimental",
@@ -1013,12 +1018,13 @@ export const en = {
   "plugins": {
     "menuItem": "Plugins…",
     "title": "Plugins",
-    "intro": "A plugin adds parts to the Insert menu, like the built-in Finger-Joint Box and Spur Gear. Plugins run in a sandbox: they can draw shapes and suggest toolpaths, but cannot see your designs, open your files or use the internet.",
+    "intro": "A plugin adds parts to the Insert menu, like the built-in Finger-Joint Box and Spur Gear. Plugins run in a sandbox: they can draw shapes and suggest toolpaths, but cannot see your designs, open your files or use the internet. A post plugin adds a controller to Machine Settings instead; its programs are checked against RapidCAM's GRBL program before they are exported.",
     "caution": "A plugin is someone else's code. Check the shapes it draws before you cut them.",
     "notPersistent": "This browser is not keeping site data, so plugins you install here last only until the page is closed.",
     "empty": "No plugins installed.",
     "by": "by {author}",
     "adds": "Adds: {names}",
+    "postName": "{name} (controller, in Machine Settings)",
     "remove": "Remove",
     "removeTitle": "Remove plugin?",
     "removeConfirm": "Remove {name}? Designs that used it keep their shapes, but those parts can no longer be edited through their settings until it is installed again.",
@@ -2364,6 +2370,7 @@ export const en = {
     },
     "flipMillOnly": "Two-sided machining is for flat (non-rotary) milling jobs.",
     "nothingToTile": "No toolpaths to tile — add some first.",
+    "stitchNoPluginPost": "Stitch tiling writes GRBL programs. To tile this job, pick a built-in controller in Machine Settings.",
     "stitchMillOnly": "Stitch tiling is for flat (non-rotary) milling jobs."
   },
   "export": {
@@ -2381,6 +2388,9 @@ export const en = {
     "exported": "Exported {what} → {file}",
     "exportedFile": "Exported → {file}",
     "depthSummary": " · depth {depth} into {stock} stock",
+    "pluginPostNoRotary": "A post plugin writes flat mill programs only. To export a rotary job, pick a built-in controller in Machine Settings.",
+    "pluginPostMissing": "The controller in Machine Settings is a post plugin that is no longer installed. Pick a controller in Machine Settings, or install the plugin again.",
+    "pluginPostFailed": "The post plugin could not write the program: {message}",
     "addToolpathFirst": "Add at least one toolpath first.",
     "exportAnyway": "Export anyway",
     "sendAnyway": "Send anyway",
@@ -3326,6 +3336,15 @@ export const en = {
       "other": "{count} moves travel outside the stock ({xMin}…{xMax} × {yMin}…{yMax} mm; first at line {line}{opPhrase}, X{x} Y{y}). Move the toolpath inside the stock, or make the stock larger in Project Settings."
     },
     "over-deep": "Cuts reach {below}mm below the stock bottom (into the spoilboard) — first at line {line}{opPhrase}. Fine for a through-cut on a sacrificial board; otherwise reduce the depth.",
+    "post-not-ascii": "The post \"{post}\" wrote a character that is not plain ASCII on line {line}. Many controllers stop at it or read it as something else.",
+    "post-move-differs": "The post \"{post}\" changed the toolpath: on line {line}, move {move} has {what} {got} where the GRBL program has {grbl}. The machine would not cut what the preview shows.",
+    "post-moves-missing": "The post \"{post}\" left out {n} of the GRBL program's {total} moves, from move {move} on. The machine would not cut what the preview shows.",
+    "post-moves-added": "The post \"{post}\" added {n} moves the GRBL program does not have, the first on line {line}. The machine would not cut what the preview shows.",
+    "post-no-program-end": "The post \"{post}\" never ends the program (M30 or M2). Some controllers then wait, or run on with the spindle in whatever state it was left.",
+    "post-no-spindle-stop": "The post \"{post}\" ends the program with the spindle still on: there is no M5 before line {line}.",
+    "post-after-end": "The post \"{post}\" writes commands after the program ends (line {line}). A controller never runs them, or runs them as a second program.",
+    "post-unknown-word": "The post \"{post}\" adds {words}, which the GRBL program does not use and a post may not add (first on line {line}). It may move the machine or change what the numbers mean.",
+    "post-preview-differs": "The preview reads the post \"{post}\"'s program differently from the GRBL one (from drawn segment {segment}), so the picture would not show what this file does.",
     "invalid-number": {
       "one": "The program has {count} line with a value that is not a number (first: \"{word}\" on line {line}). A machine stops at that line with the cut half done. A setting in this design is not a number: check the toolpaths' and tools' values.",
       "other": "The program has {count} lines with a value that is not a number (first: \"{word}\" on line {line}). A machine stops at that line with the cut half done. A setting in this design is not a number: check the toolpaths' and tools' values."

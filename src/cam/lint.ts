@@ -53,6 +53,7 @@ import { intersectPolygonSets, offsetPolygons, signedArea, subtractPolygonSets }
 import type { Vec2 } from "../core/vec2";
 import { type OpFloor, opStockFloors } from "./stockRasterizer";
 import { lintTuftProgram } from "./tufting/tuftLint";
+import { checkPostedProgram } from "./postCheck";
 import { sanitizeTuftMachine, type TuftMachine } from "./tufting/tuftMachine";
 
 export type LintSeverity = "error" | "warning";
@@ -155,6 +156,12 @@ export interface LintContext {
    * defaults, the same machine the generator assumes when it is given none.
    */
   tufting?: TuftMachine;
+  /**
+   * The program was written by a plugin post (cam/postprocessors/dialect.ts):
+   * the GRBL program it was translated from, and the post's name. The post check
+   * (cam/postCheck.ts) then holds it to that program move by move.
+   */
+  postReference?: PostReference;
   /**
    * Source document, for document-level checks that reason about geometry and
    * operations rather than the move stream (machinability). Optional so
@@ -2480,6 +2487,12 @@ function checkInvalidNumbers(gcode: string): LintFinding | null {
   };
 }
 
+/** What a plugin post's program is checked against. See {@link LintContext.postReference}. */
+export interface PostReference {
+  grbl: string;
+  post: string;
+}
+
 export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
   const order: Record<LintSeverity, number> = { error: 0, warning: 1 };
   const invalid = checkInvalidNumbers(gcode);
@@ -2497,6 +2510,7 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
   }
   const moves = parseMoves(gcode, ctx.zTop);
   const findings: (LintFinding | null)[] = [invalid];
+  if (ctx.postReference) findings.push(...checkPostedProgram(ctx.postReference.grbl, gcode, ctx.postReference.post));
 
   // XY bounds apply to every machine; the Z-based checks are milling-only (a
   // laser has no Z axis — no plunge, no depth, no through-cut).
@@ -2538,6 +2552,8 @@ export function buildLintContext(
     toolChangerAssumed?: boolean;
     /** Tufting only: the machine (Machine Settings). Absent = the defaults. */
     tufting?: Partial<TuftMachine>;
+    /** A plugin post wrote the program: what to hold it to. */
+    postReference?: PostReference;
   } = {},
 ): LintContext {
   const { ox, oy, zOffset } = resolveOrigin(doc);
@@ -2598,6 +2614,7 @@ export function buildLintContext(
     toolChangerAssumed: opts.toolChangerAssumed ?? false,
     machineKind: headOf(doc.machineKind),
     ...(doc.isTufting ? { tufting: sanitizeTuftMachine(opts.tufting) } : {}),
+    ...(opts.postReference ? { postReference: opts.postReference } : {}),
     doc,
   };
 }

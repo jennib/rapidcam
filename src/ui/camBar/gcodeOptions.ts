@@ -14,6 +14,7 @@ import {
   getRotaryAxisWord,
   getTuftMachine,
 } from "../../core/prefs";
+import { findPluginController } from "../../cam/postprocessors/controllers";
 import type { CADDocument } from "../../model/document";
 
 /**
@@ -45,12 +46,14 @@ export function estimateOptsFromPrefs(doc: CADDocument): TimeEstimateOptions {
  */
 export function gcodeOptionsFromPrefs(doc: CADDocument): GCodeOptions {
   const g = getCustomGcode();
+  const post = getPostFor(doc.isLaser ? "laser" : "mill");
   return {
     customStart: g.start,
     customEnd: g.end,
     coolantSupported: getMachineHasCoolant(),
-    postProcessor: getPostFor(doc.isLaser ? "laser" : "mill"),
-    hasToolChanger: getHasToolChanger(),
+    postProcessor: post,
+    // A post plugin can say its controller ignores M6: then every change is a manual one.
+    hasToolChanger: getHasToolChanger() && (findPluginController(post)?.dialect.toolChanger ?? true),
     toolChangerAssumed: isToolChangerAssumed(),
     pauseAtManualToolChange: getPauseAtManualToolChange(),
     rotaryAxisWord: getRotaryAxisWord(),

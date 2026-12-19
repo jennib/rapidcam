@@ -19,12 +19,14 @@ import { laserToolpathPreview } from "../../cam/laser/laserGeometry";
 import { lintLaserJob } from "../../cam/laser/laserLinter";
 import { getLaserPost, laserPostOptions } from "../../cam/laserposts";
 import { isBinaryLaserPost, type LaserPost } from "../../cam/laserposts/base";
-import { buildLintContext, lintGCode } from "../../cam/lint";
+import { buildLintContext, lintGCode, type PostReference } from "../../cam/lint";
 import {
   controllerShortName,
   grblPostFor,
   isLinuxcncPost,
-  MILL_CONTROLLERS,
+  findPluginController,
+  isPluginPost,
+  millControllers,
 } from "../../cam/postprocessors/controllers";
 import { sanitizeTuftMachine } from "../../cam/tufting/tuftMachine";
 import { checkProgram, type DrawingCheckSummary, summarize } from "../../cam/drawingCheck";
@@ -36,6 +38,7 @@ import { isFontResolvable } from "../../core/fontManager";
 import {
   getBed,
   getClampCeiling,
+  getCustomGcode,
   getTuftMachine,
   getEmbedGcodeThumbnails,
   getGsenderUrl,
@@ -68,6 +71,7 @@ import { showSerialControlDialog } from "../serialControlDialog";
 import { controllerHead, requireExportGates } from "../machineSetupDialog";
 import { maybeShowSharePrompt } from "../sharePrompt";
 import { toast } from "../toast";
+import { pluginManager } from "../../plugins";
 import { estimateOptsFromPrefs, gcodeOptionsFromPrefs } from "./gcodeOptions";
 
 export interface CamExportContext {
@@ -100,20 +104,66 @@ export class CamExportService {
     return gcodeOptionsFromPrefs(this.doc);
   }
 
+  /** Programs a post plugin wrote here, by their text, with the GRBL program each came from. */
+  private readonly postRefs = new Map<string, PostReference>();
+
+  /** The mill's controller is a post plugin (`plugin:<plugin>/<post>`). */
+  private pluginPostActive(): boolean {
+    return !this.doc.isLaser && !this.doc.isTufting && isPluginPost(getPostFor("mill"));
+  }
+
+  /**
+   * A program as it leaves the app. Unchanged for a built-in controller. For a post
+   * plugin, rewritten by it and remembered with the GRBL program it came from, so the
+   * pre-flight holds it to that move by move (cam/postCheck.ts). Null, with the reason
+   * shown, when it cannot be written: the plugin is not installed, it failed, or the
+   * job is rotary — never the GRBL program instead, which is not what the machine reads.
+   */
+  private async posted(grbl: string): Promise<string | null> {
+    if (!this.pluginPostActive()) return grbl;
+    if (this.doc.isRotary) {
+      toast(t("export.pluginPostNoRotary"), 6000);
+      return null;
+    }
+    await pluginManager.start();
+    const id = getPostFor("mill");
+    if (!findPluginController(id)) {
+      toast(t("export.pluginPostMissing"), 8000);
+      return null;
+    }
+    const custom = getCustomGcode();
+    const r = await pluginManager.postProgram(id, grbl, { customStart: custom.start, customEnd: custom.end });
+    if (!r.ok) {
+      toast(t("export.pluginPostFailed", { message: r.message }), 8000);
+      return null;
+    }
+    this.postRefs.set(r.gcode, { grbl, post: r.name });
+    if (this.postRefs.size > 16) this.postRefs.delete(this.postRefs.keys().next().value as string);
+    return r.gcode;
+  }
+
+  /** The extension a mill program is saved with: the post plugin's, or `nc`. */
+  private programExt(): string {
+    if (!this.pluginPostActive()) return "nc";
+    return findPluginController(getPostFor("mill"))?.dialect.extension ?? "nc";
+  }
+
   /**
    * Generate a program off the main thread, showing a busy label while the worker
    * runs. Falls back to synchronous generation if the worker cannot be used.
    */
-  private async generateProgram(ops: CAMOperation[]): Promise<string> {
+  private async generateProgram(ops: CAMOperation[]): Promise<string | null> {
     busyOn(t("export.generating"));
     await nextPaint();
+    let grbl: string;
     try {
-      return await generateGCodeInWorker(this.doc, ops, this.gcodeOpts());
+      grbl = await generateGCodeInWorker(this.doc, ops, this.gcodeOpts());
     } catch {
-      return generateGCode(ops, this.doc, this.gcodeOpts());
+      grbl = generateGCode(ops, this.doc, this.gcodeOpts());
     } finally {
       busyOff();
     }
+    return this.posted(grbl);
   }
 
   /**
@@ -135,6 +185,7 @@ export class CamExportService {
         clampCeiling: getClampCeiling(),
         toolChangerAssumed: isToolChangerAssumed(),
         tufting: getTuftMachine(),
+        postReference: this.postRefs.get(gcode),
       }));
     // The experimental drawing check, when it is on and the caller says which
     // operations this program holds. It runs on the same program as the lint.
@@ -354,7 +405,9 @@ export class CamExportService {
       if (wrapped === null) return;
       gcode = wrapped;
     } else {
-      gcode = await this.generateProgram(this.doc.operations);
+      const posted = await this.generateProgram(this.doc.operations);
+      if (posted === null) return;
+      gcode = posted;
     }
     // The drawing check reads the program before the thumbnail is added to it.
     const drawingCheck = this.drawingCheckFor(gcode, isRotary);
@@ -382,6 +435,7 @@ export class CamExportService {
         clampCeiling: getClampCeiling(),
         toolChangerAssumed: isToolChangerAssumed(),
         tufting: getTuftMachine(),
+        postReference: this.postRefs.get(gcode),
       }),
     );
     // A tufting program is drawn as the machine runs it, which for a rug tufted
@@ -413,7 +467,9 @@ export class CamExportService {
             controller: {
               options:
                 head === "mill"
-                  ? MILL_CONTROLLERS.map((c): [string, string] => [c.id, c.label])
+                  ? millControllers((name) => t("machineSetup.pluginPost", { name })).map(
+                      (c): [string, string] => [c.id, c.label],
+                    )
                   : laserPostOptions(),
               value: getPostFor(head),
               onChange: (id: string) => {
@@ -498,6 +554,7 @@ export class CamExportService {
       return;
     }
     const gcode = await this.generateProgram(ops);
+    if (gcode === null) return;
     if (!(await this.preflight(gcode, undefined, { doc: this.doc, ops }))) return;
     track("gcode_generated", { operation_count: ops.length, subset: true });
     const file = this.download(await this.thumbnailed(gcode), this.exportName(baseName));
@@ -520,6 +577,7 @@ export class CamExportService {
       return;
     }
     const code = await this.generateProgram([op]);
+    if (code === null) return;
     const est = estimateGCodeTime(code, estimateOptsFromPrefs(this.doc));
     this.ctx.onOpGenerated?.(op.id, est.seconds);
     if (!(await this.preflight(code, { est }, { doc: this.doc, ops: [op] }))) return;
@@ -539,6 +597,11 @@ export class CamExportService {
     continueLabel: string,
     ops: CAMOperation[] = this.doc.operations,
   ): Promise<string | null> {
+    // A post plugin writes flat mill programs only; the wrapped program is not one.
+    if (this.pluginPostActive()) {
+      toast(t("export.pluginPostNoRotary"), 6000);
+      return null;
+    }
     const { program, warnings } = await generateRotaryProgramInWorker(
       this.doc,
       this.gcodeOpts(),
@@ -587,9 +650,12 @@ export class CamExportService {
       } finally {
         busyOff();
       }
+      const posted = await this.posted(gcode);
+      if (posted === null) return;
+      gcode = posted;
       if (!(await this.preflight(gcode, undefined, undefined, sheet))) return;
       files.push({
-        name: formatExportName({ project, scope: `sheet${k + 1}-of-${count}`, stamp }),
+        name: formatExportName({ project, scope: `sheet${k + 1}-of-${count}`, stamp, ext: this.programExt() }),
         data: fitLineLength(await this.thumbnailed(gcode)),
       });
     }
@@ -630,8 +696,12 @@ export class CamExportService {
       });
       if (!proceed) return;
     }
-    const gcodeA = await this.thumbnailed(sideA);
-    const gcodeB = await this.thumbnailed(sideB);
+    const postedA = await this.posted(sideA);
+    if (postedA === null) return;
+    const postedB = await this.posted(sideB);
+    if (postedB === null) return;
+    const gcodeA = await this.thumbnailed(postedA);
+    const gcodeB = await this.thumbnailed(postedB);
     // Side A may bore the registration pins past the stock bottom by design —
     // allow that depth rather than failing pre-flight on it.
     if (
@@ -646,8 +716,8 @@ export class CamExportService {
     track("gcode_generated", { operation_count: ops.length, flip: true });
     const project = this.projectName();
     const stamp = timeStamp();
-    const nameA = formatExportName({ project, scope: "sideA", stamp });
-    const nameB = formatExportName({ project, scope: "sideB", stamp });
+    const nameA = formatExportName({ project, scope: "sideA", stamp, ext: this.programExt() });
+    const nameB = formatExportName({ project, scope: "sideB", stamp, ext: this.programExt() });
     const zipName = formatExportName({ project, scope: "two-sided", stamp, ext: "zip" });
     this.downloadPair(nameA, gcodeA, nameB, gcodeB, zipName, t("export.exportedFlip", { file: zipName }));
   }
@@ -662,7 +732,11 @@ export class CamExportService {
    * and download the pair as a zip. `scope` names the zip and its two files.
    */
   private async exportInlayPrograms(ops: CAMOperation[], scope: string): Promise<void> {
-    const { female, male } = await generateInlayProgramsInWorker(this.doc, ops, this.gcodeOpts());
+    const boards = await generateInlayProgramsInWorker(this.doc, ops, this.gcodeOpts());
+    const female = await this.posted(boards.female);
+    if (female === null) return;
+    const male = await this.posted(boards.male);
+    if (male === null) return;
     if (!(await this.preflight(female))) return;
     if (!(await this.preflight(male))) return;
     const a = await this.thumbnailed(female);
@@ -672,9 +746,9 @@ export class CamExportService {
     const stamp = timeStamp();
     const zipName = formatExportName({ project, scope, stamp, ext: "zip" });
     this.downloadPair(
-      formatExportName({ project, scope: `${scope}-female`, stamp }),
+      formatExportName({ project, scope: `${scope}-female`, stamp, ext: this.programExt() }),
       a,
-      formatExportName({ project, scope: `${scope}-male`, stamp }),
+      formatExportName({ project, scope: `${scope}-male`, stamp, ext: this.programExt() }),
       b,
       zipName,
       t("export.exportedInlay", { file: zipName }),
@@ -745,13 +819,21 @@ export class CamExportService {
     const head = controllerHead(this.doc);
     if (head === null) return true;
     const post = getPostFor(head);
-    if (!isLinuxcncPost(post)) return true;
+    // A post plugin writes for a controller of its own, which these senders may not drive either.
+    const plugin = head === "mill" && isPluginPost(post);
+    if (!isLinuxcncPost(post) && !plugin) return true;
     const appName = app === "WebSerial" ? t("machineSetup.usbSender") : app;
+    const postName = controllerShortName(post);
     const choice = await choiceDialog<"switch" | "keep">({
-      title: t("machineSetup.sendTitle"),
-      message: t("machineSetup.sendMessage", { app: appName }),
+      title: plugin ? t("machineSetup.sendTitlePlugin", { post: postName }) : t("machineSetup.sendTitle"),
+      message: plugin
+        ? t("machineSetup.sendMessagePlugin", { app: appName, post: postName })
+        : t("machineSetup.sendMessage", { app: appName }),
       choices: [
-        { value: "keep", label: t("machineSetup.sendKeep") },
+        {
+          value: "keep",
+          label: plugin ? t("machineSetup.sendKeepPlugin", { post: postName }) : t("machineSetup.sendKeep"),
+        },
         { value: "switch", label: t("machineSetup.sendSwitch"), primary: true },
       ],
     });
@@ -829,7 +911,9 @@ export class CamExportService {
       if (wrapped === null) return;
       gcode = wrapped;
     } else {
-      gcode = await this.generateProgram(ops);
+      const posted = await this.generateProgram(ops);
+      if (posted === null) return;
+      gcode = posted;
     }
     gcode = await this.thumbnailed(gcode);
     if (!(await this.preflight(gcode))) return;
@@ -902,8 +986,12 @@ export class CamExportService {
       });
       if (!proceed) return;
     }
-    const a = await this.thumbnailed(sideA);
-    const b = await this.thumbnailed(sideB);
+    const postedA = await this.posted(sideA);
+    if (postedA === null) return;
+    const postedB = await this.posted(sideB);
+    if (postedB === null) return;
+    const a = await this.thumbnailed(postedA);
+    const b = await this.thumbnailed(postedB);
     // Side A may bore the registration pins past the stock bottom by design —
     // allow that depth rather than failing pre-flight on it.
     if (
@@ -917,8 +1005,8 @@ export class CamExportService {
 
     const project = this.projectName();
     const stamp = timeStamp();
-    const nameA = formatExportName({ project, scope: "sideA", stamp });
-    const nameB = formatExportName({ project, scope: "sideB", stamp });
+    const nameA = formatExportName({ project, scope: "sideA", stamp, ext: this.programExt() });
+    const nameB = formatExportName({ project, scope: "sideB", stamp, ext: this.programExt() });
 
     toast(app === "GEditor" ? t("export.openingSideA") : t("export.sendingSideA", { app }));
 
@@ -1000,7 +1088,11 @@ export class CamExportService {
     });
     if (which === null) return;
 
-    const { female, male } = await generateInlayProgramsInWorker(this.doc, ops, this.gcodeOpts());
+    const boards = await generateInlayProgramsInWorker(this.doc, ops, this.gcodeOpts());
+    const female = await this.posted(boards.female);
+    if (female === null) return;
+    const male = await this.posted(boards.male);
+    if (male === null) return;
     if (which !== "male" && !(await this.preflight(female))) return;
     if (which !== "female" && !(await this.preflight(male))) return;
     const a = await this.thumbnailed(female);
@@ -1008,8 +1100,8 @@ export class CamExportService {
 
     const project = this.projectName();
     const stamp = timeStamp();
-    const nameA = formatExportName({ project, scope: "inlay-female", stamp });
-    const nameB = formatExportName({ project, scope: "inlay-male", stamp });
+    const nameA = formatExportName({ project, scope: "inlay-female", stamp, ext: this.programExt() });
+    const nameB = formatExportName({ project, scope: "inlay-male", stamp, ext: this.programExt() });
 
     // Straight to the plug: board A is already cut, and the stock on the machine
     // is board B.
@@ -1119,7 +1211,7 @@ export class CamExportService {
     return n && n !== "Untitled" && n !== t("topbar.untitled") ? n : "untitled";
   }
 
-  public exportName(scope: string, ext = "nc"): string {
+  public exportName(scope: string, ext = this.programExt()): string {
     return formatExportName({ project: this.projectName(), scope, ext });
   }
 
@@ -1146,6 +1238,9 @@ export class CamExportService {
    */
   private async thumbnailed(gcode: string): Promise<string> {
     if (!getEmbedGcodeThumbnails()) return gcode;
+    // The thumbnail is a GRBL senders' convention, in `;` comments; a post plugin's
+    // program is for another controller, and is checked byte for byte as it was written.
+    if (this.pluginPostActive()) return gcode;
     try {
       const payloads = await renderGcodeThumbnails(serializeDoc(this.doc, "thumbnail"));
       if (!payloads || payloads.length === 0) return gcode;
