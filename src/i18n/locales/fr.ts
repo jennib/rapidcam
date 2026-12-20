@@ -2617,6 +2617,18 @@ export const fr: TranslationDictionary = {
       "one": "{count} contrainte ou cote reliant des pièces entre elles a été supprimée.",
       "other": "{count} contraintes et cotes reliant des pièces entre elles ont été supprimées."
     },
+    "leftOverGrain": {
+      "one": "{count} pièce ne tient sur le panneau que tournée de 90°, ce que « Conserver le sens du fil » interdit : elle a été laissée en place. Décochez « Conserver le sens du fil » pour qu'elle puisse tourner.",
+      "other": "{count} pièces ne tiennent sur le panneau que tournées de 90°, ce que « Conserver le sens du fil » interdit : elles ont été laissées en place. Décochez « Conserver le sens du fil » pour qu'elles puissent tourner."
+    },
+    "leftOverPattern": {
+      "one": "{count} pièce ne tient sur le panneau que tournée de 90°, et un motif qu'elle porte (espacé par écart ou hexagonal) ne peut pas tourner avec elle : elle a été laissée en place.",
+      "other": "{count} pièces ne tiennent sur le panneau que tournées de 90°, et un motif qu'elles portent (espacé par écart ou hexagonal) ne peut pas tourner avec elles : elles ont été laissées en place."
+    },
+    "removedPatterns": {
+      "one": "{count} motif n'a pas pu suivre ses pièces : ses copies sont désormais des formes simples. Rien n'a été supprimé.",
+      "other": "{count} motifs n'ont pas pu suivre leurs pièces : leurs copies sont désormais des formes simples. Rien n'a été supprimé."
+    },
     "looseStay": {
       "one": "{count} élément hors de toute pièce reste en place.",
       "other": "{count} éléments hors de toute pièce restent en place."

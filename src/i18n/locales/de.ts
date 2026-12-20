@@ -2624,6 +2624,18 @@ export const de: TranslationDictionary = {
       "one": "{count} Abhängigkeit oder Bemaßung zwischen Teilen entfernt.",
       "other": "{count} Abhängigkeiten und Bemaßungen zwischen Teilen entfernt."
     },
+    "leftOverGrain": {
+      "one": "{count} Teil passt nur um 90° gedreht auf die Platte, was „Faserrichtung beibehalten“ verbietet, daher blieb es, wo es war. Deaktivieren Sie „Faserrichtung beibehalten“, damit es drehen darf.",
+      "other": "{count} Teile passen nur um 90° gedreht auf die Platte, was „Faserrichtung beibehalten“ verbietet, daher blieben sie, wo sie waren. Deaktivieren Sie „Faserrichtung beibehalten“, damit sie drehen dürfen."
+    },
+    "leftOverPattern": {
+      "one": "{count} Teil passt nur um 90° gedreht auf die Platte, und ein Muster darauf (mit Abstand oder sechseckig) kann sich nicht mitdrehen, daher blieb es, wo es war.",
+      "other": "{count} Teile passen nur um 90° gedreht auf die Platte, und ein Muster darauf (mit Abstand oder sechseckig) kann sich nicht mitdrehen, daher blieben sie, wo sie waren."
+    },
+    "removedPatterns": {
+      "one": "{count} Muster konnte nicht mit seinen Teilen verschoben werden; seine Kopien sind jetzt einfache Formen. Nichts wurde gelöscht.",
+      "other": "{count} Muster konnten nicht mit ihren Teilen verschoben werden; ihre Kopien sind jetzt einfache Formen. Nichts wurde gelöscht."
+    },
     "looseStay": {
       "one": "{count} Element außerhalb aller Teile bleibt, wo es ist.",
       "other": "{count} Elemente außerhalb aller Teile bleiben, wo sie sind."

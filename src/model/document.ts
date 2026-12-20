@@ -2206,6 +2206,22 @@ export class CADDocument {
     this.endPosition = null;
     this.toolChangePosition = null;
     this.flip = null;
+    // A nest is a property of the drawing it laid out: left set, the blank
+    // project opened as "Sheet 1 of 2 / Sheet 2 of 2", posted a zip, and Send
+    // to machine refused it as multi-sheet.
+    this.nestSheets = null;
+    this.blockDefinitions = [];
+    this.editingBlockPath = [];
+    // Document settings, back to a fresh document's. The New Project dialog
+    // overwrites these straight after; anything it doesn't set must not be the
+    // previous project's. Only `canvas` stays — it has no default to return to,
+    // and the dialog derives it from the stock.
+    this.displayUnit = "mm";
+    this.stockThickness = DEFAULT_STOCK_THICKNESS;
+    this.stockRect = null;
+    this.origin = { x: "left", y: "front", z: "top" };
+    this.machineKind = "mill";
+    this.rotary = null;
     this.metadata = {};
     this.counter = 1;
     this.isConstructionMode = false;

@@ -16,7 +16,7 @@ import {
   partsMovedRigidly,
   scanParts,
 } from "../cam/nest/nestDoc";
-import { nestParts, verifyNest } from "../cam/nest/nestEngine";
+import { type NestResult, nestParts, verifyNest } from "../cam/nest/nestEngine";
 import { layoutFor, setNestSheets } from "../cam/nest/nestSheets";
 import { getBed } from "../core/prefs";
 import { StorageKeys } from "../core/storageKeys";
@@ -282,10 +282,14 @@ export function openRenestDialog(deps: RenestDeps): void {
     busyOn(t("nest.working"));
     await nextPaint();
     try {
-      const items = nestItemsOf(scan);
+      const items = nestItemsOf(scan, doc);
       const res = nestParts(items, opts);
       if (res.placements.length === 0) {
-        status.textContent = t("nest.noneFit");
+        // "No part fits" is untrue when they would, turned: say what stopped them.
+        status.textContent =
+          res.fitsTurned.length > 0
+            ? leftOverNotes(res, grain.input.checked).join(" ")
+            : t("nest.noneFit");
         return;
       }
       // The engine's own guarantee, checked again with exact geometry before
@@ -313,10 +317,11 @@ export function openRenestDialog(deps: RenestDeps): void {
           unit,
         }),
       ];
-      const left = res.tooBig.length + res.overflow.length;
-      if (left > 0) notes.push(tPlural("nest.leftOver", left));
+      notes.push(...leftOverNotes(res, grain.input.checked));
       const removed = report.removedConstraints + report.removedDimensions;
       if (removed > 0) notes.push(tPlural("nest.removedLinks", removed));
+      if (report.removedPatterns > 0)
+        notes.push(tPlural("nest.removedPatterns", report.removedPatterns));
       if (scan.loose.length > 0) notes.push(tPlural("nest.looseStay", scan.loose.length));
       toast(notes.join(" "), 9000);
       finish();
@@ -328,4 +333,25 @@ export function openRenestDialog(deps: RenestDeps): void {
 
   document.body.appendChild(backdrop);
   wIn.focus();
+}
+
+/**
+ * Why parts were left where they were. A part that would fit TURNED is not
+ * "bigger than the sheet": a 900 × 250 panel drawn upright on a 1219 × 610
+ * sheet fits lying down, and "Keep grain direction" is what forbids that. Told
+ * it was too big, the user goes looking for a bigger sheet they don't need.
+ * With grain lock off, the only other thing that refuses a part a quarter-turn
+ * is a pattern on it that can't follow one.
+ */
+export function leftOverNotes(
+  res: Pick<NestResult, "tooBig" | "fitsTurned" | "overflow">,
+  keepGrain: boolean,
+): string[] {
+  const notes: string[] = [];
+  const turned = res.fitsTurned.length;
+  if (turned > 0)
+    notes.push(tPlural(keepGrain ? "nest.leftOverGrain" : "nest.leftOverPattern", turned));
+  const left = res.tooBig.length - turned + res.overflow.length;
+  if (left > 0) notes.push(tPlural("nest.leftOver", left));
+  return notes;
 }

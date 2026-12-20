@@ -819,7 +819,9 @@ it does not generate geometry on load.
   expressions), optional `mirrorCols` / `mirrorRows` (booleans).
 - `spacingMode` says what `spacingX` / `spacingY` MEAN. Absent or `"step"` is
   centre-to-centre, the distance each copy moves — the historical meaning, so
-  older files are unchanged. `"gap"` makes them the clear space *between* copies:
+  older files are unchanged. A step may be negative: the copies then run toward
+  −X / −Y. Nesting writes one when it turns a patterned part a quarter, since one
+  of the pattern's axes then runs backwards. `"gap"` makes them the clear space *between* copies:
   the step becomes the motif's own width/height plus the gap, and a gap of `0`
   tiles seamlessly. The motif size is measured at build time rather than baked in
   when the value is typed, so a gapped pattern stays gapped after the motif is

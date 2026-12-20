@@ -2611,6 +2611,18 @@ export const en = {
       "one": "Removed {count} constraint or dimension that tied parts together.",
       "other": "Removed {count} constraints and dimensions that tied parts together."
     },
+    "leftOverGrain": {
+      "one": "{count} part fits the sheet only turned a quarter, which Keep grain direction forbids, so it was left where it was. Untick Keep grain direction to let it turn.",
+      "other": "{count} parts fit the sheet only turned a quarter, which Keep grain direction forbids, so they were left where they were. Untick Keep grain direction to let them turn."
+    },
+    "leftOverPattern": {
+      "one": "{count} part fits the sheet only turned a quarter, and a pattern on it (gap-spaced or hexagonal) can't turn with it, so it was left where it was.",
+      "other": "{count} parts fit the sheet only turned a quarter, and a pattern on them (gap-spaced or hexagonal) can't turn with them, so they were left where they were."
+    },
+    "removedPatterns": {
+      "one": "{count} pattern could not move with its parts, so its copies are now plain shapes. Nothing was deleted.",
+      "other": "{count} patterns could not move with their parts, so their copies are now plain shapes. Nothing was deleted."
+    },
     "looseStay": {
       "one": "{count} item outside every part stays where it is.",
       "other": "{count} items outside every part stay where they are."

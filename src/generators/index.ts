@@ -519,6 +519,39 @@ export function runGenerator(
 }
 
 /**
+ * Carry a generator's new suggested depth onto the operation it suggested
+ * before — when the user has not made that operation's depth their own.
+ *
+ * Suggested ops are the user's once inserted, so this is narrow on purpose. An
+ * op follows only if it still carries the suggestion's NAME, cuts nothing but
+ * this feature's geometry, has no depth expression (an expression already says
+ * what it follows — "through" is `-stock`), and still holds EXACTLY the depth
+ * the generator suggested last time. Anything else is a choice someone made.
+ *
+ * Without it a Finger-Joint Box edited from 17.6 to 12.1 mm ply redrew every
+ * groove for 12.1 and kept pocketing them 8.8 deep.
+ */
+function followSuggestedOps(
+  doc: CADDocument,
+  featureIds: readonly string[],
+  before: Sketch,
+  after: Sketch,
+): void {
+  const mine = new Set(featureIds);
+  const was = new Map(before.opSuggestions.map((s) => [s.name, s.depth] as const));
+  for (const s of after.opSuggestions) {
+    const old = was.get(s.name);
+    if (typeof s.depth !== "number" || typeof old !== "number" || old === s.depth) continue;
+    for (const op of doc.operations) {
+      if (op.name !== s.name || op.paramExprs?.depth !== undefined) continue;
+      if (op.entityIds.length === 0 || !op.entityIds.every((id) => mine.has(id))) continue;
+      if (Math.abs(op.depth - old) > 1e-9) continue;
+      op.depth = s.depth;
+    }
+  }
+}
+
+/**
  * Regenerate an existing feature in place with `newParams` merged over the ones
  * it was built with. The generator is re-run and the fresh geometry is
  * reconciled against the feature's existing entities so surviving positions
@@ -549,6 +582,24 @@ export function regenerateFeature(
     displayUnit: doc.displayUnit,
   });
   const handles = gen.build(sketch);
+  // What the generator suggested LAST time, so an operation still holding that
+  // value can be told apart from one the user has tuned (see followSuggestedOps).
+  // Built AFTER the real rebuild, so a generator that refuses the new inputs
+  // fails exactly as it always did. One that cannot rebuild its old inputs on
+  // demand — a plugin only holds results for inputs it has already run — just
+  // has nothing to compare, and its ops are left as they are.
+  let before: Sketch | null = new Sketch({
+    params: { ...feature.params },
+    flatten: opts.flatten,
+    stock: stockDatum(doc),
+    displayUnit: doc.displayUnit,
+  });
+  try {
+    gen.build(before);
+  } catch {
+    before = null;
+  }
+
   // Re-apply the feature's stored placement so it rebuilds where it sits — but a
   // stock-placed feature re-derives its position from the CURRENT blank on every
   // rebuild, which is exactly how a clamp follows a resized stock.
@@ -575,6 +626,7 @@ export function regenerateFeature(
   if (removedIds.length) doc.batchRemove(removedIds);
 
   upsertVariables(doc, sketch);
+  if (before) followSuggestedOps(doc, group.entityIds, before, sketch);
   feature.params = effectiveParams(sketch);
   // Ids are final here (survivors got theirs back via replaceInstanceEntity),
   // so the key map can be rebuilt for the next regeneration.
