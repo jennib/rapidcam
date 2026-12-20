@@ -37,7 +37,7 @@ import {
 } from "../model/constraints";
 import { dimensionLayout, setDimLabelMeasurer } from "../model/dimensions";
 import type { Viewport } from "./viewport";
-import { computeGrid } from "./grid";
+import { computeGrid, gridTicks } from "./grid";
 import { COLORS } from "./colors";
 import type {
   Overlay,
@@ -257,20 +257,22 @@ export class Renderer {
     const spec = computeGrid(view.scale, unit);
     const vb = view.visibleWorldBounds();
 
+    // Lines, axes and ruler numbers all count from the work origin (WCS zero),
+    // the point the status bar and G-code call X0 Y0 — see gridTicks.
+    const { ox, oy } = resolveOrigin(doc);
+
     const drawLines = (stepMM: number, color: string, lineWidth: number) => {
       ctx.beginPath();
       ctx.strokeStyle = color;
       ctx.lineWidth = lineWidth;
-      // vertical lines (constant world x)
-      const x0 = Math.floor(vb.min.x / stepMM) * stepMM;
-      for (let x = x0; x <= vb.max.x; x += stepMM) {
+      // vertical lines (constant x)
+      for (const { world: x } of gridTicks(vb.min.x, vb.max.x, stepMM, ox)) {
         const sx = Math.round(view.worldToScreen({ x, y: 0 }).x) + 0.5;
         ctx.moveTo(sx, 0);
         ctx.lineTo(sx, view.height);
       }
-      // horizontal lines (constant world y)
-      const y0 = Math.floor(vb.min.y / stepMM) * stepMM;
-      for (let y = y0; y <= vb.max.y; y += stepMM) {
+      // horizontal lines (constant y)
+      for (const { world: y } of gridTicks(vb.min.y, vb.max.y, stepMM, oy)) {
         const sy = Math.round(view.worldToScreen({ x: 0, y }).y) + 0.5;
         ctx.moveTo(0, sy);
         ctx.lineTo(view.width, sy);
@@ -284,15 +286,20 @@ export class Renderer {
     }
     drawLines(spec.majorMM, COLORS.gridMajor, 1);
 
-    this.drawAxes(view);
-    this.drawGridLabels(view, spec.majorMM, unit, spec.labelDecimals);
+    this.drawAxes(view, ox, oy);
+    this.drawGridLabels(view, spec.majorMM, unit, spec.labelDecimals, ox, oy);
   }
 
-  private drawAxes(view: Viewport): void {
+  /**
+   * The red/green axis lines through the work origin, where the origin marker
+   * and the rulers' zero are. They used to cross at the sheet's corner, a point
+   * that is X0 Y0 to nothing on a New Project job (its blank sits at 50, 50).
+   */
+  private drawAxes(view: Viewport, ox: number, oy: number): void {
     const ctx = this.ctx;
-    const origin = view.worldToScreen({ x: 0, y: 0 });
+    const origin = view.worldToScreen({ x: ox, y: oy });
     ctx.lineWidth = 1.2;
-    // Y axis (world x = 0) — vertical green line
+    // Y axis (work x = 0) — vertical green line
     if (origin.x >= 0 && origin.x <= view.width) {
       const sx = Math.round(origin.x) + 0.5;
       ctx.strokeStyle = COLORS.axisY;
@@ -301,7 +308,7 @@ export class Renderer {
       ctx.lineTo(sx, view.height);
       ctx.stroke();
     }
-    // X axis (world y = 0) — horizontal red line
+    // X axis (work y = 0) — horizontal red line
     if (origin.y >= 0 && origin.y <= view.height) {
       const sy = Math.round(origin.y) + 0.5;
       ctx.strokeStyle = COLORS.axisX;
@@ -312,7 +319,14 @@ export class Renderer {
     }
   }
 
-  private drawGridLabels(view: Viewport, majorMM: number, unit: Unit, decimals: number): void {
+  private drawGridLabels(
+    view: Viewport,
+    majorMM: number,
+    unit: Unit,
+    decimals: number,
+    ox: number,
+    oy: number,
+  ): void {
     const ctx = this.ctx;
     const vb = view.visibleWorldBounds();
     ctx.fillStyle = COLORS.gridLabel;
@@ -333,23 +347,22 @@ export class Renderer {
     // Y labels up the left edge, stopping clear of the corner tag they share a
     // column with.
     ctx.textBaseline = "middle";
-    const y0 = Math.floor(vb.min.y / majorMM) * majorMM;
-    for (let y = y0; y <= vb.max.y; y += majorMM) {
+    for (const { world: y, value } of gridTicks(vb.min.y, vb.max.y, majorMM, oy)) {
       const sy = view.worldToScreen({ x: 0, y }).y;
       if (sy < 8 || sy + GRID_LABEL_PX / 2 > cornerTop - LABEL_GAP) continue;
-      ctx.fillText(fmt(y), LABEL_INSET, sy);
+      ctx.fillText(fmt(value), LABEL_INSET, sy);
     }
 
     // X labels along the bottom edge, clearing the corner tag on the left and
     // the canvas edge on the right.
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    const x0 = Math.floor(vb.min.x / majorMM) * majorMM;
-    for (let x = x0; x <= vb.max.x; x += majorMM) {
+    for (const { world: x, value } of gridTicks(vb.min.x, vb.max.x, majorMM, ox)) {
       const sx = view.worldToScreen({ x, y: 0 }).x;
-      const half = ctx.measureText(fmt(x)).width / 2;
+      const label = fmt(value);
+      const half = ctx.measureText(label).width / 2;
       if (sx - half < cornerRight + LABEL_GAP || sx + half > view.width - LABEL_INSET) continue;
-      ctx.fillText(fmt(x), sx, bottomY);
+      ctx.fillText(label, sx, bottomY);
     }
   }
 
