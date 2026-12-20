@@ -37,6 +37,8 @@ import { applyRotate, rotateBlock, translateBlock } from "../../core/transform";
 import { pointInPolygon } from "../../core/polygon";
 import { constraintEntityIds } from "../../model/constraints";
 import type { CADDocument, GroupDef } from "../../model/document";
+import { patternStepKeys, patternTurns, turnPattern } from "../../model/patternEngine";
+import type { PatternDef } from "../../model/patterns";
 import type { Dimension } from "../../model/dimensions";
 import type { Entity, EntityId } from "../../model/entities";
 import { blockSubtreeEntityIds } from "../../model/blockTree";
@@ -326,8 +328,44 @@ export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartS
   };
 }
 
-export function nestItemsOf(scan: PartScan): NestItem[] {
-  return scan.parts.map((p) => ({ id: p.id, shape: p.shape }));
+/**
+ * The parts as the engine sees them. A part carrying a pattern may only take
+ * the turns that pattern's definition can follow ({@link patternTurns}): any
+ * other would leave copies that regenerate somewhere else.
+ */
+export function nestItemsOf(scan: PartScan, doc: CADDocument): NestItem[] {
+  const partOf = partIndex(scan);
+  const turns = new Map<string, number[]>();
+  for (const pat of doc.patterns) {
+    const owners = new Set(patternEntityIds(pat).map((id) => partOf.get(id)));
+    if (owners.size !== 1) continue; // spread over parts: dissolved by applyNest, not a constraint
+    const part = [...owners][0];
+    if (part === undefined) continue;
+    const allowed = patternTurns(pat);
+    const prev = turns.get(part);
+    turns.set(part, prev ? prev.filter((a) => allowed.includes(a)) : allowed);
+  }
+  return scan.parts.map((p) => {
+    const r = turns.get(p.id);
+    return r && r.length < 4
+      ? { id: p.id, shape: p.shape, rotations: r }
+      : { id: p.id, shape: p.shape };
+  });
+}
+
+function partIndex(scan: PartScan): Map<EntityId, string> {
+  const partOf = new Map<EntityId, string>();
+  for (const p of scan.parts) for (const id of p.entityIds) partOf.set(id, p.id);
+  return partOf;
+}
+
+/** Everything a pattern's definition is tied to: sources, copies and its boundary. */
+function patternEntityIds(pat: PatternDef): EntityId[] {
+  return [
+    ...pat.sourceIds,
+    ...pat.instanceIds.flat(),
+    ...(pat.boundaryId !== undefined ? [pat.boundaryId] : []),
+  ];
 }
 
 /**
@@ -373,6 +411,12 @@ export interface ApplyReport {
   /** Constraints and dimensions removed because they tied parts to each other, or to the origin or stock. */
   removedConstraints: number;
   removedDimensions: number;
+  /**
+   * Patterns whose geometry was spread over more than one part (a pattern OF
+   * parts), or whose part took a turn the definition could not follow. The
+   * geometry stays; only the link that would regenerate it is forgotten.
+   */
+  removedPatterns: number;
   /** Pocket/carve regions that stopped naming a loop which no longer surrounds them. */
   regionsFixed: number;
   /** Expected position of every part DOF point after the move, for {@link partsMovedRigidly}. */
@@ -391,8 +435,7 @@ export function applyNest(
   placements: readonly NestPlacement[],
   layout: SheetLayout,
 ): ApplyReport {
-  const partOf = new Map<EntityId, string>();
-  for (const p of scan.parts) for (const id of p.entityIds) partOf.set(id, p.id);
+  const partOf = partIndex(scan);
   const moving = new Set(placements.map((pl) => pl.id));
   /** The part every id belongs to, or null when ids span parts / reach outside a moving part. */
   const soleMovingPart = (ids: string[]): string | null | "static" => {
@@ -415,6 +458,30 @@ export function applyNest(
   // is empty and the pocket stops resolving. Drop the loops that do not travel
   // with the part; its own loops still pin the region exactly.
   const regionsFixed = fixRegionsForMove(doc, partOf, moving);
+
+  // A pattern is a definition in WORLD X/Y that regenerates its copies from
+  // its source. Moving the geometry without it leaves it stale, and a
+  // regenerate then re-lays the copies in the old axes on the turned part.
+  // One wholly inside a moving part turns with it (keys taken now, before
+  // anything moves); one spread over parts cannot survive them moving
+  // independently, so it is dissolved, like a constraint that tied them.
+  const patternPlans = new Map<string, { pat: PatternDef; keys: string[] }[]>();
+  let removedPatterns = 0;
+  const dissolve = (pat: PatternDef) => {
+    doc.patterns = doc.patterns.filter((p) => p.id !== pat.id);
+    removedPatterns++;
+  };
+  for (const pat of [...doc.patterns]) {
+    const owner = soleMovingPart(patternEntityIds(pat));
+    if (owner === "static") continue;
+    if (owner === null) {
+      dissolve(pat);
+      continue;
+    }
+    const list = patternPlans.get(owner) ?? [];
+    list.push({ pat, keys: patternStepKeys(doc, pat) });
+    patternPlans.set(owner, list);
+  }
 
   const byId = new Map(scan.parts.map((p) => [p.id, p]));
   for (const pl of placements) {
@@ -442,6 +509,9 @@ export function applyNest(
     }
     for (const g of blocks) translateBlock(g, doc, d);
     for (const e of loose()) e.translate(d);
+    for (const { pat, keys } of patternPlans.get(pl.id) ?? []) {
+      if (!turnPattern(doc, pat, pl.angle, tf, keys)) dissolve(pat);
+    }
 
     const quarter = ((Math.round(pl.angle / 90) % 4) + 4) % 4;
     for (const c of doc.constraints) {
@@ -483,7 +553,7 @@ export function applyNest(
     if (!moving.has(partOf.get(e.id) ?? "")) continue;
     for (const p of e.dofPoints()) expected.set(pointKey(e.id, p.key), { x: p.pos.x, y: p.pos.y });
   }
-  return { removedConstraints, removedDimensions, regionsFixed, expected };
+  return { removedConstraints, removedDimensions, removedPatterns, regionsFixed, expected };
 }
 
 function fixRegionsForMove(

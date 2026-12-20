@@ -118,7 +118,7 @@ const layout: SheetLayout = { origin: { x: 0, y: 0 }, sheetW: 600, sheetH: 1200,
 function renest(doc: CADDocument, spacing: number, at: SheetLayout = layout) {
   const scan = scanParts(doc);
   const opts = { sheetW: 600, sheetH: 1200, spacing, margin: 10, rotations: [0, 90, 180, 270] };
-  const res = nestParts(nestItemsOf(scan), opts);
+  const res = nestParts(nestItemsOf(scan, doc), opts);
   const report = applyNest(doc, scan, res.placements, at);
   solve(doc);
   return { scan, res, report, opts };
@@ -187,6 +187,20 @@ describe("applyNest", () => {
     expect(Math.abs(l0.a.x - l0.b.x)).toBeLessThan(1e-6);
     expect(Math.abs(l0.a.y - l0.b.y)).toBeCloseTo(900, 6);
     expect(doc.constraints.find((c) => c.entities[0] === rail[0].id)!.type).toBe("vertical");
+  });
+
+  it("at its own default gap, the nest is one cut apart: pre-flight's 'nearly shared' warning stays quiet", () => {
+    // The grid packer only promises AT LEAST the gap, and used to land about a
+    // cell over it — 6.35 asked, 7.2 cut — which pre-flight rightly reads as
+    // two passes down one strip, and answered "set the gap to 6.35mm": the
+    // value already set. The parts must end up sharing the cut line.
+    const { doc } = fourByEight();
+    renest(doc, defaultSpacing(doc));
+    expect(collisions(doc)).toHaveLength(0);
+    const nearly = lintGCode("", buildLintContext(doc)).filter(
+      (f) => f.code === "profile-gap-nearly-shared",
+    );
+    expect(nearly.map((f) => f.message)).toEqual([]);
   });
 
   it("control: nested tighter than the bit, the same oracle fires", () => {

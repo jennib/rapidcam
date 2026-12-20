@@ -326,7 +326,12 @@ function buildLinearDialog(
     const gapMode = modeInp.value === "gap";
     const stepX = gapMode ? (b ? b.max.x - b.min.x : 0) + spacingX : spacingX;
     const stepY = gapMode ? (b ? b.max.y - b.min.y : 0) + spacingY : spacingY;
-    if ((countX > 1 && stepX <= 0) || (countY > 1 && stepY <= 0)) {
+    // A negative STEP is not a collapse: the copies run the other way. A nest
+    // that turns a patterned part writes one (a quarter-turned pattern runs one
+    // axis backwards), and re-applying that pattern must not be refused. In gap
+    // mode the step is width + gap, so ≤ 0 is the gap eating the motif.
+    const collapses = (step: number) => (gapMode ? step <= 0 : step === 0);
+    if ((countX > 1 && collapses(stepX)) || (countY > 1 && collapses(stepY))) {
       toast(gapMode ? t("patterns.negativeGap") : t("patterns.zeroSpacing"));
       return false;
     }

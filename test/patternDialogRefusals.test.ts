@@ -109,6 +109,18 @@ describe("the linear pattern dialog", () => {
     expect(toastText()).toMatch(/stack the copies/i);
   });
 
+  it("accepts a NEGATIVE step: copies run the other way, never onto the original", () => {
+    // A nest that turns a patterned part writes exactly this (one axis of a
+    // quarter-turned pattern runs backwards), so re-applying the pattern after
+    // a nest must not be refused as "spacing of 0".
+    const { doc } = docWithSelectedCircle();
+    openLinearPatternDialog(doc, () => {});
+    apply({ countX: "3", spacingX: "-20", countY: "1", spacingY: "0" });
+
+    expect(circles(doc)).toHaveLength(3);
+    expect(toastText()).not.toMatch(/stack the copies/i);
+  });
+
   it("allows 0 spacing on an axis that only has one copy", () => {
     // countY is 1, so spacingY is meaningless rather than dangerous. Refusing
     // it would block the ordinary single-row pattern.

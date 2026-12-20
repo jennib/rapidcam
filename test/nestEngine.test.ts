@@ -114,7 +114,20 @@ describe("nestParts", () => {
     const items = [item("tall", rect(100, 500))];
     expect(nestParts(items, base).placements[0].angle % 180).toBe(90);
     // 0 and 180 keep the grain running the same way, so neither stands it up.
-    expect(nestParts(items, { ...base, rotations: [0, 180] }).tooBig).toEqual(["tall"]);
+    const kept = nestParts(items, { ...base, rotations: [0, 180] });
+    expect(kept.tooBig).toEqual(["tall"]);
+    // ...and it says WHY: it would fit, turned. "Bigger than the sheet" was a lie.
+    expect(kept.fitsTurned).toEqual(["tall"]);
+    // A part too big however it turns is not one of those.
+    const huge = nestParts([item("huge", rect(2440, 1220))], { ...base, rotations: [0, 180] });
+    expect(huge.fitsTurned).toEqual([]);
+    // The same through a per-part lock, and on a landscape sheet (the mirrored path).
+    const locked = nestParts([{ ...items[0], rotations: [0] }], {
+      ...base,
+      sheetW: 600,
+      sheetH: 400,
+    });
+    expect(locked.fitsTurned).toEqual(["tall"]);
   });
 
   it("uses a cut-out only when asked, and still clears its edge", () => {
@@ -127,6 +140,45 @@ describe("nestParts", () => {
     const res = nestParts([frame, small], inHole);
     expect(res.sheets).toBe(1);
     expect(verifyNest([frame, small], res.placements, inHole)).toEqual([]);
+  });
+
+  it("lands neighbours one gap apart, not a grid cell over it — on a landscape sheet too", () => {
+    // What the grid alone gave: 6mm asked, 6.93mm cut, which pre-flight reads
+    // as two overlapping passes. Between rectangles the clear gap is plain
+    // arithmetic, so this needs no polygon code to check.
+    for (const [sheetW, sheetH] of [
+      [1219, 610],
+      [610, 1219],
+    ]) {
+      const items = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => item(`r${k}`, rect(280 + k * 7, 180)));
+      const opts = { ...base, sheetW, sheetH, spacing: 6, cell: undefined };
+      const res = nestParts(items, opts);
+      expect(res.tooBig).toEqual([]);
+      expect(verifyNest(items, res.placements, opts)).toEqual([]);
+      const boxes = res.placements.map((pl) => {
+        const o = placeShape(items.find((it) => it.id === pl.id)!.shape, pl).outer;
+        const xs = o.map((p) => p.x);
+        const ys = o.map((p) => p.y);
+        return {
+          s: pl.sheet,
+          x0: Math.min(...xs),
+          x1: Math.max(...xs),
+          y0: Math.min(...ys),
+          y1: Math.max(...ys),
+        };
+      });
+      const loose: string[] = [];
+      for (const a of boxes)
+        for (const b of boxes) {
+          if (a === b || a.s !== b.s) continue;
+          // b directly right of a, or directly above it.
+          const side = a.y0 < b.y1 && b.y0 < a.y1 ? b.x0 - a.x1 : Number.NaN;
+          const over = a.x0 < b.x1 && b.x0 < a.x1 ? b.y0 - a.y1 : Number.NaN;
+          for (const gap of [side, over])
+            if (gap > 6.05 && gap < 12) loose.push(`${sheetW}x${sheetH}: ${gap.toFixed(2)}`);
+        }
+      expect(loose).toEqual([]);
+    }
   });
 
   it("is deterministic", () => {

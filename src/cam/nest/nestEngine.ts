@@ -44,6 +44,12 @@ export interface NestShape {
 export interface NestItem {
   id: string;
   shape: NestShape;
+  /**
+   * Turns THIS part may take, degrees, further narrowing
+   * {@link NestOptions.rotations}. Absent = whatever the options allow. A part
+   * whose pattern cannot follow a quarter-turn says so here.
+   */
+  rotations?: readonly number[];
 }
 
 export interface NestOptions {
@@ -81,6 +87,12 @@ export interface NestResult {
   placements: NestPlacement[];
   /** Parts larger than an empty sheet (in every allowed turn). */
   tooBig: string[];
+  /**
+   * The part of `tooBig` that WOULD fit an empty sheet in a turn it was not
+   * allowed — by grain lock, or by a pattern that cannot follow the turn. Not
+   * "bigger than the sheet", and the user needs to be told the difference.
+   */
+  fitsTurned: string[];
   /** Parts that would fit but ran past `maxSheets`. */
   overflow: string[];
   sheets: number;
@@ -319,6 +331,7 @@ export function nestParts(items: readonly NestItem[], opts: NestOptions): NestRe
   const mirrored = items.map((it) => ({
     id: it.id,
     shape: { outer: it.shape.outer.map(swapXY), holes: it.shape.holes.map((h) => h.map(swapXY)) },
+    ...(it.rotations ? { rotations: it.rotations.map((a) => -a) } : {}),
   }));
   const res = nestUpward(mirrored, {
     ...opts,
@@ -346,20 +359,28 @@ function nestUpward(items: readonly NestItem[], opts: NestOptions): NestResult {
   const gw = Math.floor((opts.sheetW - 2 * inset) / c + 1e-9);
   const gh = Math.floor((opts.sheetH - 2 * inset) / c + 1e-9);
   const grow = half + c * Math.SQRT1_2;
-  const rotations = [
-    ...new Set(opts.rotations.map((a) => (((Math.round(a / 90) % 4) + 4) % 4) * 90)),
-  ];
+  const norm = (a: number) => (((Math.round(a / 90) % 4) + 4) % 4) * 90;
+  const rotations = [...new Set(opts.rotations.map(norm))];
   if (rotations.length === 0) rotations.push(0);
   const maxSheets = opts.maxSheets ?? 50;
 
   const tooBig: string[] = [];
+  const fitsTurned: string[] = [];
+  const fits = (r: Raster | null): r is Raster =>
+    r !== null && gw > 0 && gh > 0 && r.w <= gw && r.h <= gh;
   const queue: { id: string; rasters: Raster[] }[] = [];
   for (const it of items) {
-    const rasters = rotations
+    const own = it.rotations?.map(norm);
+    const allowed = own ? rotations.filter((a) => own.includes(a)) : rotations;
+    const rasters = allowed
       .map((a) => rasterize(it.shape, a, grow, c, opts.useHoles === true))
-      .filter((r): r is Raster => r !== null && gw > 0 && gh > 0 && r.w <= gw && r.h <= gh);
-    if (rasters.length === 0) tooBig.push(it.id);
-    else queue.push({ id: it.id, rasters });
+      .filter(fits);
+    if (rasters.length === 0) {
+      tooBig.push(it.id);
+      const others = [0, 90, 180, 270].filter((a) => !allowed.includes(a));
+      if (others.some((a) => fits(rasterize(it.shape, a, grow, c, opts.useHoles === true))))
+        fitsTurned.push(it.id);
+    } else queue.push({ id: it.id, rasters });
   }
   // Largest first: the big parts decide the layout, the small ones fill the gaps.
   queue.sort((a, b) => b.rasters[0].cells - a.rasters[0].cells || (a.id < b.id ? -1 : 1));
@@ -393,13 +414,116 @@ function nestUpward(items: readonly NestItem[], opts: NestOptions): NestResult {
     remaining = next;
     sheet++;
   }
+  compact(items, placements, opts, c);
   return {
     placements,
     tooBig,
+    fitsTurned,
     overflow: remaining.map((r) => r.id),
     sheets: sheet,
     cell: c,
   };
+}
+
+/**
+ * Slide every placed part toward the start of the sheet — down, then left —
+ * until it is EXACTLY `spacing` from whatever it meets.
+ *
+ * The grid only promises at least the gap: grown by half a cell diagonal and
+ * snapped to whole cells, neighbours land up to two-and-a-half cells further
+ * apart than asked. At a 6.35mm gap that was 7.2mm cut, which is no longer one
+ * shared cut line but two passes down one strip — and pre-flight said so,
+ * advising the gap the user had already set. Measured here with the same exact
+ * polygon test as {@link verifyNest} (a hair stricter), so a part only ever
+ * moves into space that check would pass; a slide that would bring it closer
+ * than `spacing` to anything, or past the margin, is never taken.
+ *
+ * Down first, then left, part by part from the start of the sheet: what a part
+ * slides against has already been tightened.
+ */
+function compact(
+  items: readonly NestItem[],
+  placements: NestPlacement[],
+  opts: NestOptions,
+  c: number,
+): void {
+  if (placements.length === 0) return;
+  const byId = new Map(items.map((it) => [it.id, it]));
+  // A hundredth over half the gap: the round joins are chords inside the true
+  // arc (arcTolerance), and this keeps every result clear of verifyNest's line.
+  const half = Math.max(0, opts.spacing) / 2 + 0.01;
+  // More than the grid can overshoot by between neighbours (half a diagonal
+  // each side, plus a cell of snapping)...
+  const overshoot = 3 * c;
+  const parts = placements.map((pl) => {
+    const shape = placeShape(byId.get(pl.id)!.shape, pl);
+    const rings = windForFill(shape, true);
+    const grown =
+      half > 0 ? offsetPolygons(rings, half, { join: "round", arcTolerance: 0.01 }) : rings;
+    return { pl, grown, box: bboxOf([shape.outer]), gbox: bboxOf(grown) };
+  });
+  const shifted = (rs: Vec2[][], dx: number, dy: number) =>
+    rs.map((r) => r.map((p) => ({ x: p.x + dx, y: p.y + dy })));
+  for (const axis of ["y", "x"] as const) {
+    // Nearest the start of THIS slide first, so what it meets is already tight.
+    const key = (k: number) => (axis === "x" ? parts[k].box.x0 : parts[k].box.y0);
+    const order = parts
+      .map((_, k) => k)
+      .sort((a, b) => parts[a].pl.sheet - parts[b].pl.sheet || key(a) - key(b));
+    // ...plus however far anything before it has already slid: a part that
+    // moves down opens the gap above it by exactly that much, so up a column
+    // of parts the slack adds up.
+    let slid = 0;
+    let sheetNow = -1;
+    for (const i of order) {
+      const P = parts[i];
+      if (P.pl.sheet !== sheetNow) {
+        sheetNow = P.pl.sheet;
+        slid = 0;
+      }
+      const lower = axis === "x" ? P.box.x0 : P.box.y0;
+      const room = Math.min(overshoot + slid, lower - Math.max(0, opts.margin));
+      if (!(room > 1e-4)) continue;
+      // Only what this part could reach on its way.
+      const near = parts.filter(
+        (Q, k) =>
+          k !== i &&
+          Q.pl.sheet === P.pl.sheet &&
+          Q.gbox.x0 <= P.gbox.x1 &&
+          Q.gbox.x1 >= P.gbox.x0 - (axis === "x" ? room : 0) &&
+          Q.gbox.y0 <= P.gbox.y1 &&
+          Q.gbox.y1 >= P.gbox.y0 - (axis === "y" ? room : 0),
+      );
+      const overlap = (g: Vec2[][], Q: (typeof parts)[number]) =>
+        Math.abs(intersectPolygonSets(g, Q.grown).reduce((a, r) => a + signedArea(r), 0));
+      // What each neighbour overlaps already. The grid can leave one inside
+      // the extra hundredth above (it is still a full gap away): the slide
+      // may not make any of these grow, which is what getting closer does.
+      const base = near.map((Q) => overlap(P.grown, Q));
+      const clear = (t: number): boolean => {
+        const g = axis === "x" ? shifted(P.grown, -t, 0) : shifted(P.grown, 0, -t);
+        return near.every((Q, k) => overlap(g, Q) <= base[k] + 1e-6);
+      };
+      let lo = 0;
+      let hi = room;
+      if (clear(hi)) lo = hi;
+      else
+        for (let n = 0; n < 16; n++) {
+          const mid = (lo + hi) / 2;
+          if (clear(mid)) lo = mid;
+          else hi = mid;
+        }
+      if (lo <= 0) continue;
+      slid = Math.max(slid, lo);
+      const dx = axis === "x" ? -lo : 0;
+      const dy = axis === "y" ? -lo : 0;
+      P.pl.x += dx;
+      P.pl.y += dy;
+      P.grown = shifted(P.grown, dx, dy);
+      P.box = { x0: P.box.x0 + dx, y0: P.box.y0 + dy, x1: P.box.x1 + dx, y1: P.box.y1 + dy };
+      P.gbox = { x0: P.gbox.x0 + dx, y0: P.gbox.y0 + dy, x1: P.gbox.x1 + dx, y1: P.gbox.y1 + dy };
+    }
+  }
 }
 
 function bboxOf(rings: Vec2[][]): { x0: number; y0: number; x1: number; y1: number } {

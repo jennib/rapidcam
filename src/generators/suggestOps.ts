@@ -12,8 +12,10 @@
  * behaves like "mill" (the rotary wrap is applied at export).
  *
  * Suggested ops are created ONCE, on insert. After that they are the user's:
- * regeneration keeps their entityIds valid (id-stable reconcile) but never
- * re-creates or re-tunes them.
+ * regeneration keeps their entityIds valid (id-stable reconcile) and never
+ * re-creates them. The one thing it carries over is a new suggested DEPTH, and
+ * only onto an op still holding exactly the old suggestion (see
+ * `followSuggestedOps` in ./index.ts) — a depth someone set is left alone.
  */
 
 import type { CADDocument } from "../model/document";

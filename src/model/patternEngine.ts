@@ -558,3 +558,174 @@ function addCopies(doc: CADDocument, copies: Entity[]): EntityId[] {
     return c.id;
   });
 }
+
+// ---------------------------------------------------------------------------
+// Rigid turns — keeping a definition in step when its geometry is moved whole
+
+/**
+ * The quarter-turns (degrees) a pattern's definition can follow EXACTLY.
+ *
+ * A linear step pattern can take any: a turn swaps its axes and flips the sign
+ * of one spacing. A circular pattern's centre is just a point to carry. The
+ * other two cannot point "the other way":
+ *
+ *   - a gap-spaced linear pattern steps by the motif's own size PLUS the gap,
+ *     which is positive whatever the gap, so no turn but 0 can be written;
+ *   - a hex lattice has one spacing for both axes, and its stagger always runs
+ *     +X / +Y, so only a half-turn (every offset negated) fits.
+ *
+ * The nester only offers a part the turns all its patterns can follow. A turn
+ * outside this list would leave a definition that regenerates into a different
+ * layout from the one on the part — a miscut no outline check can see.
+ */
+export function patternTurns(pat: PatternDef): number[] {
+  switch (pat.kind) {
+    case "linear":
+      return pat.params.spacingMode === "gap" ? [0] : [0, 90, 180, 270];
+    case "circular":
+      return [0, 90, 180, 270];
+    case "hex":
+      return [0, 180];
+    default:
+      return assertNeverPattern(pat);
+  }
+}
+
+/**
+ * The structural key of every instance, in `instanceIds` order. Take it BEFORE
+ * moving the geometry and hand it to {@link turnPattern}: the keys depend on
+ * the definition as it was, and a bounded pattern's culling on where its
+ * boundary sat.
+ */
+export function patternStepKeys(doc: CADDocument, pat: PatternDef): string[] {
+  return [...keyMap(doc, pat).keys()];
+}
+
+/** `-(e)`, or `e` back again when it already was one: repeated turns don't nest. */
+function negateExpr(e: string | undefined): string | undefined {
+  if (e === undefined) return undefined;
+  const t = e.trim();
+  if (t.startsWith("-(") && t.endsWith(")")) {
+    // Only when the outer parens are ONE pair: "-(a) + (b)" is not a negation.
+    let depth = 0;
+    let wraps = true;
+    for (let i = 1; i < t.length; i++) {
+      if (t[i] === "(") depth++;
+      else if (t[i] === ")") depth--;
+      if (depth === 0 && i < t.length - 1) {
+        wraps = false;
+        break;
+      }
+    }
+    if (wraps) return t.slice(2, -1);
+  }
+  return `-(${t})`;
+}
+
+/** Drop the keys whose value is undefined, so a turned definition saves as cleanly as a drawn one. */
+function compact<T extends object>(o: T): T {
+  for (const k of Object.keys(o) as (keyof T)[]) if (o[k] === undefined) delete o[k];
+  return o;
+}
+
+/**
+ * Bring a pattern's definition along with a rigid move of ALL its geometry —
+ * sources, copies and boundary — by a quarter-turn about (0,0) followed by
+ * `tf`'s translation. `tf` maps a pre-move point to where it went.
+ *
+ * Linear patterns swap axes on an odd quarter (countX ↔ countY, mirrorCols ↔
+ * mirrorRows) with one spacing negated, and their instances are re-ordered to
+ * match the new row-major keys, so every copy keeps its id. Expressions follow:
+ * a negated spacing expression becomes `-(expr)` and still reads its variable.
+ *
+ * Returns false, changing nothing, when the turn is not one
+ * {@link patternTurns} allows or the copies no longer line up with the keys;
+ * the caller must then stop treating the geometry as a pattern.
+ */
+export function turnPattern(
+  doc: CADDocument,
+  pat: PatternDef,
+  angleDeg: number,
+  tf: (p: Vec2) => Vec2,
+  oldKeys: readonly string[],
+): boolean {
+  const q = ((Math.round(angleDeg / 90) % 4) + 4) % 4;
+  if (!patternTurns(pat).includes(q * 90)) return false;
+  if (oldKeys.length !== pat.instanceIds.length) return false;
+  const idsByNewKey = new Map<string, EntityId[]>();
+  const swapKey = pat.kind === "linear" && q % 2 === 1;
+  oldKeys.forEach((k, i) => {
+    const nk = swapKey ? k.split(",").reverse().join(",") : k;
+    idsByNewKey.set(nk, pat.instanceIds[i]);
+  });
+
+  let params: PatternDef["params"];
+  switch (pat.kind) {
+    case "linear": {
+      const p = pat.params;
+      if (q === 0) params = { ...p };
+      else if (q === 2)
+        params = {
+          ...p,
+          spacingX: -p.spacingX,
+          spacingY: -p.spacingY,
+          spacingXExpr: negateExpr(p.spacingXExpr),
+          spacingYExpr: negateExpr(p.spacingYExpr),
+        };
+      else {
+        // (x, y) → (−y, x) on a quarter, (y, −x) on three: the old X steps run
+        // along the new Y, the old Y steps along the new X, one of them reversed.
+        const ccw = q === 1;
+        params = {
+          ...p,
+          countX: p.countY,
+          countY: p.countX,
+          countXExpr: p.countYExpr,
+          countYExpr: p.countXExpr,
+          spacingX: ccw ? -p.spacingY : p.spacingY,
+          spacingXExpr: ccw ? negateExpr(p.spacingYExpr) : p.spacingYExpr,
+          spacingY: ccw ? p.spacingX : -p.spacingX,
+          spacingYExpr: ccw ? p.spacingXExpr : negateExpr(p.spacingXExpr),
+          mirrorCols: p.mirrorRows,
+          mirrorRows: p.mirrorCols,
+        };
+      }
+      break;
+    }
+    case "circular": {
+      const c = tf({ x: pat.params.cx, y: pat.params.cy });
+      params = { ...pat.params, cx: c.x, cy: c.y };
+      break;
+    }
+    case "hex":
+      params =
+        q === 0
+          ? { ...pat.params }
+          : {
+              ...pat.params,
+              spacing: -pat.params.spacing,
+              spacingExpr: negateExpr(pat.params.spacingExpr),
+            };
+      break;
+    default:
+      return assertNeverPattern(pat);
+  }
+  compact(params);
+
+  const turned = { ...pat, params } as PatternDef;
+  const boundary = boundaryPolygonFor(doc, turned);
+  if (boundary === "missing") return false;
+  const newKeys = buildSteps(resolveSources(doc, pat.sourceIds), turned, boundary).map(
+    (s) => s.key,
+  );
+  if (newKeys.length !== oldKeys.length) return false;
+  const instanceIds: EntityId[][] = [];
+  for (const k of newKeys) {
+    const ids = idsByNewKey.get(k);
+    if (!ids) return false;
+    instanceIds.push(ids);
+  }
+  const sourceSnapshot = computeSourceSnapshot(doc.entities, pat.sourceIds, pat.boundaryId);
+  doc.updatePattern(pat.id, { params, instanceIds, sourceSnapshot });
+  return true;
+}

@@ -2625,6 +2625,18 @@ export const es: TranslationDictionary = {
       "one": "Se quitó {count} restricción o cota que unía piezas entre sí.",
       "other": "Se quitaron {count} restricciones y cotas que unían piezas entre sí."
     },
+    "leftOverGrain": {
+      "one": "{count} pieza solo cabe en el tablero girada 90°, y «Mantener la dirección de la veta» lo impide, así que se dejó donde estaba. Desmarca «Mantener la dirección de la veta» para que pueda girar.",
+      "other": "{count} piezas solo caben en el tablero giradas 90°, y «Mantener la dirección de la veta» lo impide, así que se dejaron donde estaban. Desmarca «Mantener la dirección de la veta» para que puedan girar."
+    },
+    "leftOverPattern": {
+      "one": "{count} pieza solo cabe en el tablero girada 90°, y un patrón que lleva (por separación o hexagonal) no puede girar con ella, así que se dejó donde estaba.",
+      "other": "{count} piezas solo caben en el tablero giradas 90°, y un patrón que llevan (por separación o hexagonal) no puede girar con ellas, así que se dejaron donde estaban."
+    },
+    "removedPatterns": {
+      "one": "{count} patrón no pudo moverse con sus piezas, así que sus copias son ahora formas sueltas. No se borró nada.",
+      "other": "{count} patrones no pudieron moverse con sus piezas, así que sus copias son ahora formas sueltas. No se borró nada."
+    },
     "looseStay": {
       "one": "{count} elemento fuera de toda pieza se queda donde está.",
       "other": "{count} elementos fuera de toda pieza se quedan donde están."
