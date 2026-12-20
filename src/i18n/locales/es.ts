@@ -984,7 +984,8 @@ export const es: TranslationDictionary = {
     "fixedDrillToProfileAll": {
       "one": "\"{to}\" ahora corta su orificio al tamaño dibujado, como Perfil (interior) en lugar de taladrado. Deshacer recupera el taladrado.",
       "other": "\"{to}\" ahora corta sus {count} orificios al tamaño dibujado, como Perfil (interior) en lugar de taladrado. Deshacer recupera el taladrado."
-    }
+    },
+    "fixStale": "No se cambió nada: esa trayectoria se editó después de la comprobación, así que la corrección ya no se aplica."
   },
   "exportPreview": {
     "summaryTufting": {

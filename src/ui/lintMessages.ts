@@ -19,7 +19,7 @@
  *    `{problems}`/`{extra}` placeholder.
  */
 
-import type { LintFinding } from "../cam/lint";
+import type { LintFinding, LintFix } from "../cam/lint";
 import { t, tPlural } from "../i18n";
 
 /**
@@ -95,7 +95,7 @@ export function lintMessage(f: LintFinding): string {
  * The label of the button that applies a finding's one-click fix, in the reader's
  * language. Null when the finding offers none.
  */
-export function lintFixLabel(f: LintFinding): string | null {
+export function lintFixLabel(f: { fix?: LintFix }): string | null {
   if (!f.fix) return null;
   switch (f.fix.kind) {
     case "drill-to-profile-inside":

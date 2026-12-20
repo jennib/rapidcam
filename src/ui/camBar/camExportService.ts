@@ -19,8 +19,7 @@ import { laserToolpathPreview } from "../../cam/laser/laserGeometry";
 import { lintLaserJob } from "../../cam/laser/laserLinter";
 import { getLaserPost, laserPostOptions } from "../../cam/laserposts";
 import { isBinaryLaserPost, type LaserPost } from "../../cam/laserposts/base";
-import { buildLintContext, type LintFinding, lintGCode, type PostReference } from "../../cam/lint";
-import { applyDrillToProfileInside, planDrillToProfileInside } from "../../cam/lintFix";
+import { buildLintContext, type LintFix, lintGCode, type PostReference } from "../../cam/lint";
 import {
   controllerShortName,
   grblPostFor,
@@ -65,7 +64,7 @@ import { stockFootprint } from "../../model/document";
 import { TextEntity } from "../../model/entities";
 import { busyOff, busyOn, nextPaint } from "../busy";
 import { type DrawingCheckView, drawingCheckMessageLines, openExportPreview } from "../exportPreviewDialog";
-import { AUTO_NAME_RE, autoName } from "../camBarHelpers";
+import { applyLintFix, lintFixActions } from "../lintFixApply";
 import { lintFixLabel, lintMessage } from "../lintMessages";
 import { choiceDialog, confirmDialog } from "../modal";
 import { type SendTarget, showSenderDialog } from "../senderDialog";
@@ -233,19 +232,12 @@ export class CamExportService {
     // Taking one stops this export; the toast says what changed, and the next
     // export checks the result.
     // A holder, not a `let`: it is set inside a callback, which narrowing cannot see.
-    const chosen = { finding: null as LintFinding | null };
-    const fixable = lintDoc === this.doc ? findings.filter((f) => lintFixLabel(f) !== null) : [];
-    const actions = fixable.map((f) => ({
-      // The text above lists every finding, so with more than one button each says
-      // which toolpath it is for, opening the way the finding's own sentence does.
-      label:
-        fixable.length > 1 && f.params?.name !== undefined
-          ? t("preflight.fixFor", { name: f.params.name, label: lintFixLabel(f) ?? "" })
-          : (lintFixLabel(f) ?? ""),
-      run: () => {
-        chosen.finding = f;
-      },
-    }));
+    const chosen = { fix: null as LintFix | null };
+    const fixes =
+      lintDoc === this.doc ? findings.flatMap((f) => (f.fix && lintFixLabel(f) !== null ? [f.fix] : [])) : [];
+    const actions = lintFixActions(fixes, this.doc, (fix) => {
+      chosen.fix = fix;
+    });
     let ok: boolean;
     try {
       ok = await confirmDialog({
@@ -263,41 +255,11 @@ export class CamExportService {
         this.doc.emitViewChange();
       }
     }
-    if (chosen.finding) {
-      this.applyLintFix(chosen.finding);
+    if (chosen.fix) {
+      applyLintFix(this.doc, chosen.fix, "preflight", this.ctx.pushHistory);
       return false;
     }
     return ok;
-  }
-
-  /**
-   * Apply a pre-flight finding's one-click fix to this document, as one undo step,
-   * and say what changed. False when it no longer applies (nothing is changed then,
-   * and no undo step is spent).
-   */
-  private applyLintFix(f: LintFinding): boolean {
-    if (f.fix?.kind !== "drill-to-profile-inside") return false;
-    const plan = planDrillToProfileInside(this.doc, f.fix);
-    if (!plan) return false;
-    // A drill the owner named keeps its name when the profile replaces it whole:
-    // "Screw holes" is still what those holes are. An automatic "Drill 1" is not.
-    const name =
-      plan.allMoved && !AUTO_NAME_RE.test(plan.drill.name)
-        ? plan.drill.name
-        : autoName("profile-inside", this.doc);
-    this.ctx.pushHistory?.();
-    const op = applyDrillToProfileInside(this.doc, plan, name);
-    this.doc.emitChange();
-    track("lint_fix", { code: f.code, kind: f.fix.kind });
-    toast(
-      tPlural(
-        plan.allMoved ? "preflight.fixedDrillToProfileAll" : "preflight.fixedDrillToProfile",
-        plan.ids.length,
-        { from: plan.drill.name, to: op.name },
-      ),
-      4200,
-    );
-    return true;
   }
 
   /** Side A of a flip job posts the top operations, as drawn. Null when the check is off. */
@@ -509,7 +471,7 @@ export class CamExportService {
     // A finding's one-click fix, when taken. Like a controller change, it closes
     // the preview, and the job is written again and previewed again, so the next
     // screen shows the fixed toolpath and whatever is still wrong.
-    const fixing = { finding: null as LintFinding | null };
+    const fixing = { fix: null as LintFix | null };
     const proceed = await openExportPreview({
       gcode,
       filename: name,
@@ -526,7 +488,7 @@ export class CamExportService {
         this.doc.emitViewChange();
       },
       onFix: (f) => {
-        fixing.finding = f;
+        fixing.fix = f.fix ?? null;
       },
       ...(head
         ? {
@@ -551,8 +513,8 @@ export class CamExportService {
       await this.generate();
       return;
     }
-    if (fixing.finding) {
-      if (this.applyLintFix(fixing.finding)) await this.generate();
+    if (fixing.fix) {
+      if (applyLintFix(this.doc, fixing.fix, "preview", this.ctx.pushHistory)) await this.generate();
       return;
     }
     if (!proceed) return;

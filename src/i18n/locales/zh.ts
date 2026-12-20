@@ -956,7 +956,8 @@ export const zh: TranslationDictionary = {
     },
     "fixedDrillToProfileAll": {
       "other": "“{to}”现在作为“轮廓 (内侧)”而不是钻孔，把它的 {count} 个孔切到图上画的尺寸。撤销即可恢复钻孔。"
-    }
+    },
+    "fixStale": "未做更改：检查之后此刀路已被编辑，因此该修复不再适用。"
   },
   "exportPreview": {
     "summaryTufting": {

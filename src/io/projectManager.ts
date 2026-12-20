@@ -1,5 +1,6 @@
 import { track } from "../analytics";
 import { coverageSmoothingTolMM, traceImageOutline } from "../cam/imageTrace";
+import type { LintFix } from "../cam/lint";
 import type { PostResult } from "../cam/postPrograms";
 import { disclaimerAccepted } from "../core/disclaimer";
 import { requireSafetyAgreement } from "../ui/disclaimerDialog";
@@ -457,7 +458,7 @@ export class ProjectManager {
    * Post-open review: run the AI Assistant's check pipeline (schema, refs,
    * solve, bounds, G-code dry-run) over a file just opened from disk and,
    * when it finds problems, offer the same copyable fix-it report the
-   * paste-import shows. Runs after the document is already on screen —
+   * paste-import shows, and the one-click fixes pre-flight offers. Runs after the document is already on screen —
    * opening is never blocked — and stays silent for clean files, which every
    * file RapidCAM itself saves should be. Disk files are the ones that arrive
    * from outside (hand-edited, AI-generated), so only fileOpen reviews;
@@ -465,10 +466,8 @@ export class ProjectManager {
    */
   private async reviewOpenedFile(file: RcamFile, name: string): Promise<void> {
     try {
-      const [{ checkRcamText, buildErrorReport }, { loadSchemaValidator }] = await Promise.all([
-        import("./aiCheck"),
-        import("../ui/aiAssistantDialog"),
-      ]);
+      const [{ checkRcamText, buildErrorReport }, { loadSchemaValidator }, { applyLintFix, lintFixActions }] =
+        await Promise.all([import("./aiCheck"), import("../ui/aiAssistantDialog"), import("../ui/lintFixApply")]);
       const validator = await loadSchemaValidator();
       const result = checkRcamText(JSON.stringify(file), validator ?? undefined);
       if (result.issues.length === 0) return;
@@ -478,12 +477,27 @@ export class ProjectManager {
       if (result.issues.length > shown.length)
         lines.push(t("project.andMore", { n: result.issues.length - shown.length }));
       const n = result.issues.length;
+      // The same one-click fixes pre-flight offers, for what the check found. The
+      // issues name the file's own ids, which the document just opened keeps; one
+      // button per toolpath, however many programs reported it.
+      const fixes = result.issues.flatMap((i) => (i.fix ? [i.fix] : []));
+      const unique = fixes.filter((f, k) => fixes.findIndex((g) => g.opId === f.opId && g.kind === f.kind) === k);
+      // A holder, not a `let`: it is set inside a callback, which narrowing cannot see.
+      const chosen = { fix: null as LintFix | null };
+      const actions = lintFixActions(unique, this.doc, (fix) => {
+        chosen.fix = fix;
+      });
       const copy = await confirmDialog({
         title: tPlural("project.openedWithIssues", n, { name }),
         message: lines.join("\n"),
         confirmLabel: t("project.copyFixReport"),
         cancelLabel: t("common.close"),
+        ...(actions.length > 0 ? { actions } : {}),
       });
+      if (chosen.fix) {
+        applyLintFix(this.doc, chosen.fix, "open", this.pushHistory);
+        return;
+      }
       if (copy) {
         copyToClipboard(buildErrorReport(result, name));
         toast(t("project.reportCopied"));
