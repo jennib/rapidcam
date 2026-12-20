@@ -821,10 +821,10 @@ export const HELP_TOPICS: HelpTopic[] = [
   // ==========================================
   {
     id: "tool-library",
-    title: "Tool Library & Feeds & Speeds Calculator",
+    title: "Tool Library & Feeds and Speeds Reference",
     category: "Tool Library & Speeds",
     summary:
-      "Manage cutting tools, endmills, lasers, and calculate optimal spindle RPM, feed rates, and chip loads for diverse materials.",
+      "Keep your cutters in the Tool Library, with each one's default spindle speed and feed rates. Plus reference formulas and starting values for working out feeds and speeds yourself.",
     keywords: [
       "tool library",
       "feeds",
@@ -841,30 +841,29 @@ export const HELP_TOPICS: HelpTopic[] = [
     sections: [
       {
         heading: "Tool Library Management",
-        body: "Define and save your custom tool catalog in the Tool Library (accessible from the CAM Bar or Help menu). Each tool stores geometric parameters and default cutting presets:",
+        body: "Open the Tool Library with Manage Tools in the CAM bar. Each tool stores its shape (type, diameter, and the angle or tip size its type needs), a tool number, and the defaults an operation starts from: spindle speed, feed rate, plunge rate, and safe Z. There are five tool types:",
         tips: [
-          "Flat Endmill: Square bottom for profile cutting, facing, and pocket clearing.",
-          "Ballnose Endmill: Hemispherical tip for 3D contoured surface carving and fluting.",
-          "V-Groove Bit: 30°, 60°, 90°, 120° angled tip for V-carving, chamfering, and lettering.",
-          "Bullnose / Corner Radius: Flat endmill with rounded corner edges for high-strength pockets.",
-          "Drill Bit: Standard 118° or 135° split-point twist drills for hole boring.",
-          "Laser Tool: Configurable beam spot diameter, max wattage, and PWM frequency.",
+          "End Mill: square bottom, for profiles, pockets, and facing.",
+          "Ball Nose: rounded tip, for 3D relief carving and smooth contoured surfaces.",
+          "V-Bit: an angled tip with any included angle (60° and 90° are common) and an optional flat tip, for V-carving, chamfers, and lettering.",
+          "Tapered Ball Nose: a tapered cutter with a small ball tip, for fine relief detail.",
+          "Drill: a twist drill with its point angle (118° by default), for drilling holes.",
           "Import Fusion 360 Tool Libraries: Click 'Import...' or drag and drop Autodesk Fusion 360 (.tools or .json) files to preview, search, filter by type, and batch-import tools with automatic T-number assignment.",
           "Import other tool libraries: an installed tool library import plugin (Plugins → Browse plugins, e.g. Vectric tool database for .vtdb files) lets 'Import...' read its format too. RapidCAM checks every tool it reads; tools it refuses are listed in the preview with the reason, and tools already in your library start unticked.",
           "Quick Search & Filter: Use the search box at the top of the Tool Library sidebar to quickly filter your bits by name, type, diameter, or tool number.",
         ],
       },
       {
-        heading: "Feeds & Speeds Calculation Guide",
-        body: "Calculating correct feedrate and spindle RPM prevents tool breakage, chatter, poor surface finish, and burned material:",
+        heading: "Feeds & Speeds Reference",
+        body: "RapidCAM does not calculate feeds and speeds for you: you type the spindle speed and feed rate into each tool or operation. These are the standard formulas for working them out by hand. A good feed rate and spindle speed prevent tool breakage, chatter, a poor surface finish, and burned material:",
         codeSnippet: {
-          title: "Fundamental Feeds & Speeds Formulas",
+          title: "Feeds & Speeds Formulas (reference)",
           code: "Feed Rate (mm/min) = Spindle RPM × Number of Flutes × Chip Load (mm/tooth)\nSurface Speed (SFM) = (Spindle RPM × Tool Diameter in Inches × π) / 12\nChip Load per Tooth = Feed Rate / (RPM × Number of Flutes)",
         },
       },
       {
-        heading: "Material Machining Guidelines",
-        body: 'Reference starting parameters for common CNC materials using a 1/4" (6.35mm) 2-flute carbide endmill:',
+        heading: "Material Starting Points (reference)",
+        body: 'Typical starting values for common materials with a 1/4" (6.35mm) 2-flute carbide end mill. These are a reference to type in yourself, not settings the app applies; start low and adjust for your machine:',
         table: {
           headers: [
             "Material",
