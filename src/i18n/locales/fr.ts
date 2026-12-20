@@ -976,7 +976,8 @@ export const fr: TranslationDictionary = {
     "fixedDrillToProfileAll": {
       "one": "« {to} » usine maintenant son trou à la taille dessinée, en Contour (intérieur) au lieu d'un perçage. Annuler rétablit le perçage.",
       "other": "« {to} » usine maintenant ses {count} trous à la taille dessinée, en Contour (intérieur) au lieu d'un perçage. Annuler rétablit le perçage."
-    }
+    },
+    "fixStale": "Rien n'a changé : cette trajectoire a été modifiée après la vérification, la correction ne s'applique donc plus."
   },
   "exportPreview": {
     "summaryTufting": {

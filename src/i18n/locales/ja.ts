@@ -958,7 +958,8 @@ export const ja: TranslationDictionary = {
     },
     "fixedDrillToProfileAll": {
       "other": "「{to}」は、ドリルではなく輪郭（内側）として、{count} 個の穴を図面の寸法どおりに切るようになりました。元に戻すでドリルに戻せます。"
-    }
+    },
+    "fixStale": "変更はありません。チェックの後でこのツールパスが編集されたため、この修正はもう適用できません。"
   },
   "exportPreview": {
     "summaryTufting": {

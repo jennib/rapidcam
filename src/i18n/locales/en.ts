@@ -970,7 +970,8 @@ export const en = {
     "fixedDrillToProfileAll": {
       "one": "\"{to}\" now cuts its hole to the size drawn, as a Profile (inside) instead of a drill. Undo puts the drill back.",
       "other": "\"{to}\" now cuts its {count} holes to the size drawn, as a Profile (inside) instead of a drill. Undo puts the drill back."
-    }
+    },
+    "fixStale": "Nothing changed: that toolpath was edited after the check, so the fix no longer applies to it."
   },
   "exportPreview": {
     "summaryTufting": {

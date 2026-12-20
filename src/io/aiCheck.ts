@@ -14,7 +14,7 @@
  * disk, and tests can pass a stub.
  */
 
-import { buildLintContext, lintDocumentFast } from "../cam/lint";
+import { buildLintContext, type LintFix, lintDocumentFast } from "../cam/lint";
 import { postPrograms } from "../cam/postPrograms";
 import { reliefRasterLengthMM } from "../cam/reliefEstimate";
 import { validateExpr } from "../core/expr";
@@ -64,6 +64,12 @@ export interface AiIssue {
   /** Which check produced it: "json" | "schema" | "load" | "refs" | "blocks" | "solver" | "bounds" | "toolpath" | "lint". */
   check: string;
   message: string;
+  /**
+   * A lint finding's one-click fix, carried through so the box that reviews a file
+   * just opened can offer the same button as pre-flight. Its ids are the file's own,
+   * which the opened document keeps.
+   */
+  fix?: LintFix;
 }
 
 export interface AiCheckResult {
@@ -389,6 +395,7 @@ function docOnlyIssues(doc: CADDocument): AiIssue[] {
       severity: "warning" as const,
       check: "lint" as const,
       message: `${f.severity}: ${f.message}`,
+      ...(f.fix ? { fix: f.fix } : {}),
     }));
   } catch (e) {
     // This now runs on every file, including the ones too costly to post. It
@@ -461,6 +468,7 @@ function toolpathIssues(doc: CADDocument): AiIssue[] {
           severity: "warning",
           check: "lint",
           message: `${f.severity}: ${f.message}`,
+          ...(f.fix ? { fix: f.fix } : {}),
         });
       }
     }

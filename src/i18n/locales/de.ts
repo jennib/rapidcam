@@ -982,7 +982,8 @@ export const de: TranslationDictionary = {
     "fixedDrillToProfileAll": {
       "one": "„{to}“ schneidet sein Loch jetzt auf die gezeichnete Größe, als Kontur (innen) statt als Bohrung. Rückgängig holt die Bohrung zurück.",
       "other": "„{to}“ schneidet seine {count} Löcher jetzt auf die gezeichnete Größe, als Kontur (innen) statt als Bohrung. Rückgängig holt die Bohrung zurück."
-    }
+    },
+    "fixStale": "Nichts geändert: Dieser Werkzeugweg wurde nach der Prüfung bearbeitet, daher passt die Korrektur nicht mehr."
   },
   "exportPreview": {
     "summaryTufting": {
