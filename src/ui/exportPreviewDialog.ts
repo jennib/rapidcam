@@ -17,7 +17,7 @@ import { track } from "../analytics";
 import type { WhatIfResult } from "../cam/drawingCheckWhatIf";
 import { setEstimateLabel } from "./camBar/opEstimateManager";
 import { t, tPlural } from "../i18n";
-import { lintMessage } from "./lintMessages";
+import { lintFixLabel, lintMessage } from "./lintMessages";
 
 /** The drawing check's result, as the export preview shows it. */
 export type DrawingCheckView =
@@ -62,6 +62,13 @@ export interface ExportPreviewOptions {
    * highlight, and finding rows are plain text, as headless callers expect.
    */
   highlight?: (ids: ReadonlySet<string> | null) => void;
+  /**
+   * Applies a finding's one-click fix ({@link LintFinding.fix}). A finding that
+   * carries one gets a button under it; clicking it closes the preview without
+   * exporting and calls this, the same way picking another controller does: the
+   * caller changes the document and writes the program again. Absent: no button.
+   */
+  onFix?: (finding: LintFinding) => void;
   /** Experimental drawing check (Machine Settings). Absent when the check is off. */
   drawingCheck?: DrawingCheckView;
   /**
@@ -550,6 +557,21 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
           row.addEventListener("click", () => opts.highlight?.(new Set(f.entityIds)));
         }
         box.appendChild(row);
+        // Its own button, not part of the row: the row may itself be a button, and
+        // a button cannot hold another.
+        const fixLabel = opts.onFix ? lintFixLabel(f) : null;
+        if (fixLabel) {
+          const fixBtn = document.createElement("button");
+          fixBtn.type = "button";
+          fixBtn.className = "btn export-finding-fix";
+          fixBtn.style.cssText = "align-self:flex-start;font-size:12px;padding:2px 8px;";
+          fixBtn.textContent = fixLabel;
+          fixBtn.addEventListener("click", () => {
+            opts.onFix?.(f);
+            finish(false);
+          });
+          box.appendChild(fixBtn);
+        }
       }
       body.appendChild(box);
     }

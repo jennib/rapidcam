@@ -963,7 +963,20 @@ export const fr: TranslationDictionary = {
     "exportAnywayQuestion": "Exporter quand même ?",
     "experimentalTitle": "Post-processeur expérimental : {name}",
     "experimentalMessage": "{name} est une fonctionnalité EXPÉRIMENTALE.\n\n• Ruida utilise un bytecode binaire plutôt que du G-code lisible.\n• Vérifiez toujours le cadrage sur le panneau de commande physique machine avec le laser éteint avant de couper.\n• Assurez-vous que l'origine machine est correctement configurée dans les paramètres machine.\n\nAcceptez-vous de continuer à vos risques et périls ?",
-    "experimentalAgree": "J'ai compris, continuer"
+    "experimentalAgree": "J'ai compris, continuer",
+    "fixDrillToProfile": {
+      "one": "Usiner {count} trou à sa taille avec Contour (intérieur)",
+      "other": "Usiner {count} trous à leur taille avec Contour (intérieur)"
+    },
+    "fixFor": "« {name} » : {label}",
+    "fixedDrillToProfile": {
+      "one": "{count} trou déplacé de « {from} » vers « {to} », un Contour (intérieur) qui l'usine à la taille dessinée. Annuler le remet en place.",
+      "other": "{count} trous déplacés de « {from} » vers « {to} », un Contour (intérieur) qui les usine à la taille dessinée. Annuler les remet en place."
+    },
+    "fixedDrillToProfileAll": {
+      "one": "« {to} » usine maintenant son trou à la taille dessinée, en Contour (intérieur) au lieu d'un perçage. Annuler rétablit le perçage.",
+      "other": "« {to} » usine maintenant ses {count} trous à la taille dessinée, en Contour (intérieur) au lieu d'un perçage. Annuler rétablit le perçage."
+    }
   },
   "exportPreview": {
     "summaryTufting": {

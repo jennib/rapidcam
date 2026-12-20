@@ -136,6 +136,12 @@ export interface ConfirmOptions {
   /** Use the non-dimming side-docked backdrop so the canvas stays visible
    *  behind the dialog (e.g. pre-flight findings highlighting geometry). */
   peek?: boolean;
+  /**
+   * More buttons, under the message: each one closes the dialog as Cancel does
+   * (it resolves false) and then runs its `run`. For a third answer that is
+   * neither yes nor no, such as a pre-flight finding's one-click fix.
+   */
+  actions?: { label: string; run: () => void }[];
 }
 
 /**
@@ -170,6 +176,18 @@ export function confirmDialog(opts: ConfirmOptions): Promise<boolean> {
       p.style.lineHeight = "1.5";
       if (line === "") p.style.height = "6px";
       body.appendChild(p);
+    }
+    for (const a of opts.actions ?? []) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn tp-dialog-action";
+      btn.style.cssText = "display:block;margin-top:6px;font-size:12px;text-align:left;";
+      btn.textContent = a.label;
+      btn.addEventListener("click", () => {
+        finish(false);
+        a.run();
+      });
+      body.appendChild(btn);
     }
     dialog.appendChild(body);
 

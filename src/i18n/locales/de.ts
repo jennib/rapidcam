@@ -969,7 +969,20 @@ export const de: TranslationDictionary = {
     "exportAnywayQuestion": "Trotzdem exportieren?",
     "experimentalTitle": "Experimenteller Postprozessor: {name}",
     "experimentalMessage": "{name} ist eine EXPERIMENTELLE Funktion.\n\n• Ruida verwendet binären Steuerungs-Bytecode statt eines lesbaren G-Codes.\n• Prüfen Sie den Rahmen immer am physischen Bedienfeld Ihrer Maschine, mit ausgeschalteter Laseremission, bevor Sie schneiden.\n• Stellen Sie sicher, dass die Referenzierungsecke Ihrer Steuerung in den Maschineneinstellungen richtig konfiguriert ist.\n\nMöchten Sie auf eigenes Risiko fortfahren?",
-    "experimentalAgree": "Ich verstehe, fortfahren"
+    "experimentalAgree": "Ich verstehe, fortfahren",
+    "fixDrillToProfile": {
+      "one": "{count} Loch mit Kontur (innen) auf Maß schneiden",
+      "other": "{count} Löcher mit Kontur (innen) auf Maß schneiden"
+    },
+    "fixFor": "„{name}“: {label}",
+    "fixedDrillToProfile": {
+      "one": "{count} Loch aus „{from}“ nach „{to}“ verschoben, einer Kontur (innen), die es auf die gezeichnete Größe schneidet. Rückgängig stellt den alten Stand wieder her.",
+      "other": "{count} Löcher aus „{from}“ nach „{to}“ verschoben, einer Kontur (innen), die sie auf die gezeichnete Größe schneidet. Rückgängig stellt den alten Stand wieder her."
+    },
+    "fixedDrillToProfileAll": {
+      "one": "„{to}“ schneidet sein Loch jetzt auf die gezeichnete Größe, als Kontur (innen) statt als Bohrung. Rückgängig holt die Bohrung zurück.",
+      "other": "„{to}“ schneidet seine {count} Löcher jetzt auf die gezeichnete Größe, als Kontur (innen) statt als Bohrung. Rückgängig holt die Bohrung zurück."
+    }
   },
   "exportPreview": {
     "summaryTufting": {

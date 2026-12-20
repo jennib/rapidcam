@@ -80,6 +80,7 @@ export class CamBar {
       doc: this.doc,
       getProjectName: this.getProjectName,
       onOpGenerated: (opId, seconds) => this.estimateManager.setCachedById(opId, seconds),
+      pushHistory: this.pushHistory,
     });
     this.estimateManager = new OpEstimateManager(this.doc, () => this.exportService.gcodeOpts());
     // Every op's cutter path on the canvas, backplotted by POSTING it — the

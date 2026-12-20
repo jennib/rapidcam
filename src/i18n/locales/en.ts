@@ -957,7 +957,20 @@ export const en = {
     "exportAnywayQuestion": "Export anyway?",
     "experimentalTitle": "Experimental Post-Processor: {name}",
     "experimentalMessage": "{name} is an EXPERIMENTAL feature.\n\n• Ruida uses binary controller bytecode rather than human-readable G-code.\n• Always verify framing on your machine's physical control panel with laser emission disabled before cutting.\n• Ensure your controller homing corner is correctly configured in Machine Settings.\n\nDo you agree to proceed at your own risk?",
-    "experimentalAgree": "I understand, proceed"
+    "experimentalAgree": "I understand, proceed",
+    "fixDrillToProfile": {
+      "one": "Cut {count} hole to size with Profile (inside)",
+      "other": "Cut {count} holes to size with Profile (inside)"
+    },
+    "fixFor": "\"{name}\": {label}",
+    "fixedDrillToProfile": {
+      "one": "Moved {count} hole out of \"{from}\" into \"{to}\", a Profile (inside) that cuts it to the size drawn. Undo puts it back.",
+      "other": "Moved {count} holes out of \"{from}\" into \"{to}\", a Profile (inside) that cuts them to the size drawn. Undo puts them back."
+    },
+    "fixedDrillToProfileAll": {
+      "one": "\"{to}\" now cuts its hole to the size drawn, as a Profile (inside) instead of a drill. Undo puts the drill back.",
+      "other": "\"{to}\" now cuts its {count} holes to the size drawn, as a Profile (inside) instead of a drill. Undo puts the drill back."
+    }
   },
   "exportPreview": {
     "summaryTufting": {
