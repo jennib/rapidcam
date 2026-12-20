@@ -44,6 +44,7 @@ class FakePort {
   private readEnded = false;
 
   async open(_options?: unknown): Promise<void> {
+    this.readEnded = false; // a port can be opened again after it was closed
     this.readable = new ReadableStream<Uint8Array>({
       start: (controller) => {
         this.source = controller;
@@ -195,9 +196,16 @@ const REALTIME_BYTES = new Set(["?", "!", "~", "\x18", "\x84", "\x85"]);
 const withoutRealtime = (chunk: string): string =>
   [...chunk].filter((c) => !REALTIME_BYTES.has(c)).join("");
 
-/** A controller that acks every line EXCEPT those matching `silent`. */
+/** What GRBL prints when it comes back from a soft reset. Replies before it belong to the old session. */
+const BANNER = "Grbl 1.1h ['$' for help]";
+
+/**
+ * A controller that acks every line EXCEPT those matching `silent`, and, like real GRBL,
+ * prints its banner when a soft reset (0x18) comes in.
+ */
 function ackingExcept(port: FakePort, silent: RegExp): void {
   port.onWrite = (chunk) => {
+    if (chunk.includes("\x18")) setTimeout(() => port.push(`\r\n${BANNER}\r\n`), 5);
     const line = withoutRealtime(chunk).trim();
     if (!line || silent.test(line)) return;
     if (line.startsWith("$X")) {
@@ -318,6 +326,9 @@ describe("STOP while a line's ok is outstanding", () => {
     expect((out as { value: StreamProgress }).value.status).toBe("aborted");
     expect(engine.isStreamActive()).toBe(false);
     expect(port.wire).toContain("!\x85\x18");
+    // ONE reset. Two in a row print two banners, and a command sent after the first could be
+    // wiped by the second.
+    expect(wireFrom(port, "G1 X2").split("\x18").length - 1).toBe(1);
   });
 
   it("the next commands each get their OWN reply — no stale waiter steals one", async () => {
@@ -408,7 +419,7 @@ describe("a dead or closed link", () => {
     expect((out as { error: Error }).error).toBeInstanceOf(CommandCancelledError);
   });
 
-  it("a command that times out leaves the queue clean (the control)", async () => {
+  it("after a command times out and the controller is reset, the next one gets its own reply (the control)", async () => {
     const { engine, port } = await connected();
     port.onWrite = () => {}; // G0 X1 is never answered
     const slow = await settle(engine.sendCommand("G0 X1", 60));
@@ -416,6 +427,7 @@ describe("a dead or closed link", () => {
     expect((slow as { error: Error }).error.message).toMatch(/timed out/);
 
     ackingExcept(port, /^$/);
+    await engine.reset();
     const next = await settle(engine.sendCommand("G0 X2"));
 
     expect(next).toEqual({ state: "resolved", value: "ok" });
@@ -577,6 +589,116 @@ describe("a slow reply is not a lost one", () => {
 
     expect(out.state).toBe("rejected");
     expect((out as { error: Error }).error.message).toMatch(/timed out/);
+  });
+});
+
+describe("after a timeout, replies no longer line up", () => {
+  // A reply is paired with a command by POSITION. Once a command has been given up on, its
+  // reply may still come, late, and it would answer whatever is sent next: an unlock reported
+  // done that never ran, a jog that "finished" before it started. GRBL has no request ids, so
+  // there is no telling that reply apart. The engine stops sending lines instead, until a soft
+  // reset, whose banner marks the point where replies line up again.
+
+  /** Connected, with one command already timed out on a controller that went silent. */
+  async function outOfStep(
+    opts: WebSerialEngineOptions = {},
+  ): Promise<{ engine: WebSerialEngine; port: FakePort }> {
+    const { engine, port } = await connected({ commandTimeoutMs: 60, ...opts });
+    port.onWrite = () => {}; // no reply, no status reports
+    const lost = await settle(engine.sendCommand("G0 X1"), 500);
+    expect((lost as { error: Error }).error.message).toMatch(/timed out/);
+    return { engine, port };
+  }
+
+  it("the next command is refused at once, and never sent", async () => {
+    const { engine, port } = await outOfStep();
+    // The controller answers late, after the next line has gone: the reply is G0 X1's.
+    port.onWrite = (chunk) => {
+      if (chunk.startsWith("G0 X2")) port.push("ok\r\n");
+    };
+
+    const next = await settle(engine.sendCommand("G0 X2"), 300);
+
+    expect(next.state).toBe("rejected");
+    expect((next as { error: Error }).error.message).toMatch(/STOP/);
+    expect(port.wire).not.toContain("G0 X2");
+  });
+
+  it("a hold still goes out: realtime bytes are never answered, so they can't be mis-paired", async () => {
+    const { engine, port } = await outOfStep();
+    const before = port.written.length;
+
+    await engine.feedHold();
+
+    expect(port.written.slice(before)).toContain("!");
+  });
+
+  it("a job started then is refused before its first line, and claims no hold", async () => {
+    const { engine, port } = await outOfStep();
+    const before = port.written.length;
+
+    const out = await settle(engine.streamProgram("G21\nG90\n"), 500);
+
+    const progress = (out as { value: StreamProgress }).value;
+    expect(progress.status).toBe("error");
+    expect(progress.held).toBe(false);
+    expect(port.written.slice(before).join("")).not.toMatch(/G21|!/);
+  });
+
+  it("STOP brings it back: a reply from before the reset answers nothing, the banner opens the way", async () => {
+    const { engine, port } = await outOfStep();
+
+    await engine.reset();
+    const next = engine.sendCommand("G0 X2");
+    await sleep(50);
+    expect(port.wire).not.toContain("G0 X2"); // held back until the controller says it has reset
+
+    port.push("ok\r\n"); // G0 X1's late reply, from before the reset
+    expect(await settle(next, 80)).toEqual({ state: "pending" });
+
+    ackingExcept(port, /^$/);
+    port.push(`${BANNER}\r\n`);
+    expect(await settle(next)).toEqual({ state: "resolved", value: "ok" });
+    expect(port.wire).toContain("G0 X2");
+  });
+
+  it("a controller that prints no banner still gets the command, after a short wait (the control)", async () => {
+    const { engine, port } = await outOfStep({ resetWaitMs: 100 });
+
+    await engine.reset();
+    const next = engine.sendCommand("G0 X2");
+    await sleep(30);
+    expect(port.wire).not.toContain("G0 X2");
+
+    port.onWrite = (chunk) => {
+      if (chunk.startsWith("G0 X2")) port.push("ok\r\n");
+    };
+    expect(await settle(next, 500)).toEqual({ state: "resolved", value: "ok" });
+  });
+
+  it("a command waiting for the banner is cancelled by another STOP, and never sent", async () => {
+    const { engine, port } = await outOfStep({ resetWaitMs: 100 });
+
+    await engine.reset();
+    const next = settle(engine.sendCommand("G0 X2"), 500);
+    await sleep(20);
+    await engine.emergencyStop();
+
+    const out = await next;
+    expect(out.state).toBe("rejected");
+    expect((out as { error: Error }).error).toBeInstanceOf(CommandCancelledError);
+    await sleep(150);
+    expect(port.wire).not.toContain("G0 X2");
+  });
+
+  it("reconnecting brings it back too", async () => {
+    const { engine, port } = await outOfStep();
+
+    await engine.disconnect();
+    await engine.connect(115200, port);
+    ackingExcept(port, /^$/);
+
+    expect(await settle(engine.sendCommand("G0 X2"))).toEqual({ state: "resolved", value: "ok" });
   });
 });
 
