@@ -40,3 +40,43 @@ export function computeGrid(scale: number, unit: Unit): GridSpec {
     labelDecimals: Math.min(labelDecimals, 4),
   };
 }
+
+/** One grid line: where it sits on the canvas, and what the ruler calls it. */
+export interface GridTick {
+  /** Canvas (sheet) coordinate of the line, mm. */
+  world: number;
+  /** Work coordinate the ruler prints for it, mm — `world - origin`. */
+  value: number;
+}
+
+/**
+ * The grid lines across `[min, max]`, counted from the work origin.
+ *
+ * The rulers read WORK coordinates, the same numbers the status bar, the
+ * Properties fields and the G-code use — never the sheet's own corner, which is
+ * nothing the machine sees. A New Project blank sits at (50, 50) on its sheet,
+ * and the rulers used to read 0, 0 there while the status bar said -50, -50.
+ * The lines are anchored on the origin too, so they still land on the labelled
+ * values when the blank is not at a multiple of the spacing (a centred origin
+ * on a 250-tall blank is mid-step on a 10 mm grid).
+ *
+ * `value` is `k · step`, not `world - origin`, so a label never carries float
+ * noise from the subtraction.
+ */
+export function gridTicks(min: number, max: number, step: number, origin: number): GridTick[] {
+  if (!(step > 0) || !Number.isFinite(min) || !Number.isFinite(max)) return [];
+  const out: GridTick[] = [];
+  const k0 = Math.floor((min - origin) / step);
+  const k1 = Math.ceil((max - origin) / step);
+  for (let k = k0; k <= k1; k++) {
+    const world = origin + k * step;
+    if (world < min - 1e-9 || world > max + 1e-9) continue;
+    out.push({ world, value: k === 0 ? 0 : k * step });
+  }
+  return out;
+}
+
+/** Snap one canvas coordinate to the nearest grid line counted from `origin`. */
+export function snapToGridLine(v: number, step: number, origin: number): number {
+  return origin + Math.round((v - origin) / step) * step;
+}

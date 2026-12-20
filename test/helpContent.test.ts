@@ -12,7 +12,7 @@ import type { Vec2 } from "../src/core/vec2";
 import { CADDocument } from "../src/model/document";
 import { TextEntity } from "../src/model/entities";
 import { VCARVE_FLAT_DEPTH_LABEL } from "../src/cam/camTerms";
-import { DEFAULTS } from "../src/cam/types";
+import { DEFAULTS, TOOL_TYPE_LABELS } from "../src/cam/types";
 import { HELP_TOPICS } from "../src/docs/helpContent";
 import { allChords } from "../src/shell/appCommands";
 import { TOOL_SHORTCUTS } from "../src/tools/shortcuts";
@@ -603,6 +603,38 @@ describe("Help content stays true to the app", () => {
         `help says something ships with the app that isn't in BUNDLED: "${m[0].slice(0, 80)}"`,
       ).toBe(true);
     }
+  });
+
+  /**
+   * The Tool Library topic was titled "… Feeds & Speeds Calculator" and listed
+   * a Bullnose tool and a Laser Tool with a PWM frequency. The app has no
+   * calculator (you type speeds and feeds in), and a tool is one of the
+   * ToolType values — nothing else can be made in the library.
+   */
+  it("the Tool Library topic promises no calculator and only real tool types", () => {
+    const topic = HELP_TOPICS.find((t) => t.id === "tool-library")!;
+    const text = JSON.stringify(topic);
+    expect(text).not.toMatch(/calculator/i);
+    expect(allText).not.toMatch(/(feeds?|speeds?)[^".]{0,20}calculat(or|es? (them|it) for you)/i);
+    expect(text).not.toMatch(/bull ?nose|corner radius|laser tool|PWM|wattage|spot diameter/i);
+
+    // Each tool-type tip is "<Label>: …"; every label must be a real type, and
+    // every real type must be listed.
+    const library = topic.sections.find((s) => s.heading === "Tool Library Management")!;
+    const labels = new Set(Object.values(TOOL_TYPE_LABELS));
+    const typeTips = (library.tips ?? [])
+      .map((tip) => tip.split(":")[0].trim())
+      .filter((head) => !/import|search|filter/i.test(head));
+    expect(typeTips.length).toBeGreaterThan(0);
+    for (const head of typeTips) {
+      expect(labels.has(head), `"${head}" is not a ToolType label`).toBe(true);
+    }
+    expect(new Set(typeTips)).toEqual(labels);
+
+    // The formulas and the material table stay, labelled as reference.
+    const ref = topic.sections.filter((s) => /reference/i.test(`${s.heading} ${s.body}`));
+    expect(ref.some((s) => s.codeSnippet)).toBe(true);
+    expect(ref.some((s) => s.table)).toBe(true);
   });
 
   it("does not present a table of single-key constraint shortcuts", () => {

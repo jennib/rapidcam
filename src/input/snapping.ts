@@ -23,9 +23,9 @@ import {
   RECT_EDGE_KEYS,
   RectEntity,
 } from "../model/entities";
-import { type CADDocument, STOCK_ENTITY_ID } from "../model/document";
+import { type CADDocument, STOCK_ENTITY_ID, resolveOrigin } from "../model/document";
 import type { Viewport } from "../view/viewport";
-import { computeGrid } from "../view/grid";
+import { computeGrid, snapToGridLine } from "../view/grid";
 import { intersectionsNear } from "../core/intersect";
 
 /**
@@ -371,11 +371,14 @@ export class SnapEngine {
       // Guard the divisor: a zero/non-finite step would poison rawWorld with NaN
       // and corrupt the snap state. It shouldn't happen (scale is clamped > 0), but
       // rounding to an unusable grid is never worth a NaN — fall back to the raw point.
+      // Counted from the work origin, like the drawn lines and the rulers
+      // (gridTicks): a point that snaps must land on a line you can see.
       if (step > 0) {
+        const { ox, oy } = resolveOrigin(doc);
         return {
           world: {
-            x: Math.round(rawWorld.x / step) * step,
-            y: Math.round(rawWorld.y / step) * step,
+            x: snapToGridLine(rawWorld.x, step, ox),
+            y: snapToGridLine(rawWorld.y, step, oy),
           },
           snap: null,
         };
@@ -423,9 +426,10 @@ export class SnapEngine {
       const step = computeGrid(view.scale, doc.displayUnit).minorMM;
       const cx = movedPoints[0].x + delta.x;
       const cy = movedPoints[0].y + delta.y;
+      const { ox, oy } = resolveOrigin(doc);
       bestCorr = {
-        x: Math.round(cx / step) * step - cx,
-        y: Math.round(cy / step) * step - cy,
+        x: snapToGridLine(cx, step, ox) - cx,
+        y: snapToGridLine(cy, step, oy) - cy,
       };
     }
 
