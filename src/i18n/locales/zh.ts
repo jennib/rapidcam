@@ -946,7 +946,17 @@ export const zh: TranslationDictionary = {
     "exportAnywayQuestion": "仍然导出？",
     "experimentalTitle": "实验性后处理器：{name}",
     "experimentalMessage": "{name} 是一项实验性功能。\n\n• Ruida 使用二进制控制器字节码而非人类可读的 G-code。\n• 在切削前，请务必在机器物理面板上关闭激光进行空走定位核对。\n• 确保在机床设置中正确配置了控制器回原点角点。\n\n您是否同意自行承担风险并继续？",
-    "experimentalAgree": "我已知晓，继续"
+    "experimentalAgree": "我已知晓，继续",
+    "fixDrillToProfile": {
+      "other": "用“轮廓 (内侧)”把 {count} 个孔切到所需尺寸"
+    },
+    "fixFor": "“{name}”：{label}",
+    "fixedDrillToProfile": {
+      "other": "已将 {count} 个孔从“{from}”移到“{to}”，这是一个“轮廓 (内侧)”刀路，会把孔切到图上画的尺寸。撤销即可恢复。"
+    },
+    "fixedDrillToProfileAll": {
+      "other": "“{to}”现在作为“轮廓 (内侧)”而不是钻孔，把它的 {count} 个孔切到图上画的尺寸。撤销即可恢复钻孔。"
+    }
   },
   "exportPreview": {
     "summaryTufting": {

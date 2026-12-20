@@ -948,7 +948,17 @@ export const ja: TranslationDictionary = {
     "exportAnywayQuestion": "そのまま書き出しますか？",
     "experimentalTitle": "実験的なポストプロセッサー: {name}",
     "experimentalMessage": "{name} は実験的な機能です。\n\n• Ruida は人が読める G コードではなく、バイナリのコントローラーコードを使います。\n• 切削の前に、レーザー出力をオフにした状態で、マシンの操作パネルでフレームを必ず確認してください。\n• マシン設定で、コントローラーの原点復帰の角が正しく設定されているか確認してください。\n\n自己責任で続行しますか？",
-    "experimentalAgree": "理解しました。続行します"
+    "experimentalAgree": "理解しました。続行します",
+    "fixDrillToProfile": {
+      "other": "{count} 個の穴を輪郭（内側）で寸法どおりに切る"
+    },
+    "fixFor": "「{name}」: {label}",
+    "fixedDrillToProfile": {
+      "other": "{count} 個の穴を「{from}」から「{to}」に移しました。「{to}」は輪郭（内側）のツールパスで、穴を図面の寸法どおりに切ります。元に戻すで戻せます。"
+    },
+    "fixedDrillToProfileAll": {
+      "other": "「{to}」は、ドリルではなく輪郭（内側）として、{count} 個の穴を図面の寸法どおりに切るようになりました。元に戻すでドリルに戻せます。"
+    }
   },
   "exportPreview": {
     "summaryTufting": {

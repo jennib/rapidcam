@@ -113,7 +113,25 @@ export interface LintFinding {
    * program and not the ops that produced it.
    */
   opId?: string;
+  /**
+   * A change to the document that makes the finding go away, which a GUI can offer
+   * as one click (`src/cam/lintFix.ts` applies it). Data, not a function: a finding
+   * is also printed by the CLI and returned by the MCP server. Present only when
+   * the change is the right one for the case: a finding with no fix is one where
+   * what to do is the owner's call.
+   */
+  fix?: LintFix;
 }
+
+/**
+ * A fix a finding offers. One kind so far:
+ *
+ * `drill-to-profile-inside`: move circles bigger than a Drill toolpath's end mill
+ * out of it and into a new Profile (inside) toolpath with the same tool, which
+ * cuts each hole to the size drawn. `entityIds` are the circles to move, `opId`
+ * the drill they leave.
+ */
+export type LintFix = { kind: "drill-to-profile-inside"; opId: string; entityIds: string[] };
 
 export interface LintContext {
   /** Stock/work envelope in emitted (post-origin) XY coordinates. */
@@ -2249,15 +2267,22 @@ function checkPocketNestedOutlines(doc: CADDocument): LintFinding[] {
  * also names is left alone (the pilot-then-bore case), and 0.1 mm either way is allowed for drawn
  * numbers that are not exact. The library tool's diameter is used when the operation has one: the
  * number stored on the operation can be stale.
+ *
+ * The finding offers a one-click fix for the circles BIGGER than the tool when that tool is an end
+ * mill: move them into a Profile (inside), which circles the bit round each hole to cut it to size.
+ * Not for a smaller circle (no bit cuts a hole smaller than itself), and not for a twist drill or
+ * any other bit that cannot cut with its side.
  */
 function checkDrillSizeMismatch(doc: CADDocument): LintFinding[] {
   const TOL = 0.1; // mm, on the diameter
   const findings: LintFinding[] = [];
   for (const op of doc.operations) {
     if (op.type !== "drill") continue;
-    const tool = resolveOpTool(op, doc.tools).diameter;
+    const resolved = resolveOpTool(op, doc.tools);
+    const tool = resolved.diameter;
     const off: number[] = [];
     const ids: string[] = [];
+    const bigger: string[] = [];
     for (const id of op.entityIds) {
       const e = doc.entities.find((x) => x.id === id);
       if (!(e instanceof CircleEntity) || e.isConstruction) continue;
@@ -2266,6 +2291,7 @@ function checkDrillSizeMismatch(doc: CADDocument): LintFinding[] {
       if (doc.operations.some((o) => o !== op && o.entityIds.includes(id))) continue;
       off.push(dia);
       ids.push(id);
+      if (dia > tool) bigger.push(id);
     }
     if (off.length === 0) continue;
     const sizes = [...new Set(off)]
@@ -2286,6 +2312,9 @@ function checkDrillSizeMismatch(doc: CADDocument): LintFinding[] {
       params: { name: op.name, count: off.length, tool, sizes },
       entityIds: ids,
       opId: op.id,
+      ...(bigger.length > 0 && resolved.toolType === "end-mill"
+        ? { fix: { kind: "drill-to-profile-inside" as const, opId: op.id, entityIds: bigger } }
+        : {}),
     });
   }
   return findings;

@@ -971,7 +971,20 @@ export const es: TranslationDictionary = {
     "exportAnywayQuestion": "¿Exportar de todos modos?",
     "experimentalTitle": "Postprocesador experimental: {name}",
     "experimentalMessage": "{name} es una función EXPERIMENTAL.\n\n• Ruida utiliza código binario para el controlador en lugar de código G legible.\n• Verifica siempre el encuadre (framing) en el panel físico con la emisión láser desactivada antes de cortar.\n• Asegúrate de que la esquina de referencia (homing) esté bien configurada en Ajustes de máquina.\n\n¿Deseas continuar bajo tu propia responsabilidad?",
-    "experimentalAgree": "Entendido, continuar"
+    "experimentalAgree": "Entendido, continuar",
+    "fixDrillToProfile": {
+      "one": "Cortar {count} orificio a medida con Perfil (interior)",
+      "other": "Cortar {count} orificios a medida con Perfil (interior)"
+    },
+    "fixFor": "\"{name}\": {label}",
+    "fixedDrillToProfile": {
+      "one": "Se movió {count} orificio de \"{from}\" a \"{to}\", un Perfil (interior) que lo corta al tamaño dibujado. Deshacer lo devuelve a su sitio.",
+      "other": "Se movieron {count} orificios de \"{from}\" a \"{to}\", un Perfil (interior) que los corta al tamaño dibujado. Deshacer los devuelve a su sitio."
+    },
+    "fixedDrillToProfileAll": {
+      "one": "\"{to}\" ahora corta su orificio al tamaño dibujado, como Perfil (interior) en lugar de taladrado. Deshacer recupera el taladrado.",
+      "other": "\"{to}\" ahora corta sus {count} orificios al tamaño dibujado, como Perfil (interior) en lugar de taladrado. Deshacer recupera el taladrado."
+    }
   },
   "exportPreview": {
     "summaryTufting": {
