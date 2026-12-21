@@ -72,6 +72,8 @@ export interface StockContext {
   originZ: number;
   /** Incrementing serial counter. */
   counter: number;
+  /** The project's joint fit allowance in mm — the `fit` keyword. */
+  fitAllowance: number;
   /** Rotary cylinder — null for a flat blank. */
   diameter: number | null;
   length: number | null;
@@ -95,6 +97,9 @@ export function builtinKeywords(ctx: StockContext): Map<string, number> {
   m.set("stock_thickness", ctx.stockThickness);
   m.set("stockThickness", ctx.stockThickness);
   m.set("stock_t", ctx.stockThickness);
+  m.set("fit", ctx.fitAllowance);
+  m.set("fit_allowance", ctx.fitAllowance);
+  m.set("fitAllowance", ctx.fitAllowance);
   if (ctx.stockWidth !== null) {
     m.set("stock_width", ctx.stockWidth)
       .set("stockWidth", ctx.stockWidth)

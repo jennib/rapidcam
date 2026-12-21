@@ -93,6 +93,14 @@ export interface SolveSinks {
    */
   publishDetachedDimensions(count: number): void;
 
+  /**
+   * Parts a generator rebuild kept in place that came out bigger than the space
+   * they were put in (see CADDocument.outgrownParts), each as its entity ids.
+   * Called once, after the solve that follows the rebuild; the app decides
+   * whether they crowd anything and offers to nest again.
+   */
+  partsOutgrown(parts: string[][]): void;
+
   requestRender(): void;
 
   /** Open a history entry, so a regeneration is undoable as one step. */
@@ -197,6 +205,14 @@ export class SolveCoordinator {
     const shown = pins && this.lastResult ? { ...res, dof: this.lastResult.dof } : res;
     this.sinks.publishSolveStatus(shown, anyUnderDefined);
     this.sinks.requestRender();
+
+    // After the geometry has settled, never mid-drag: a drag rebuilds nothing,
+    // and a prompt is no use while the pointer is down.
+    if (!pins && this.doc.outgrownParts.length > 0) {
+      const parts = this.doc.outgrownParts;
+      this.doc.outgrownParts = [];
+      this.sinks.partsOutgrown(parts);
+    }
   }
 
   /**

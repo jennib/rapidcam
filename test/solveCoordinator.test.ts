@@ -28,6 +28,7 @@ function recordingSinks() {
     solveStatus: [] as { converged: boolean | null; anyUnderDefined: boolean }[],
     staleness: [] as { ids: Set<string>; count: number; blocked: number }[],
     detached: [] as number[],
+    outgrown: [] as string[][][],
     renders: 0,
     historyPushes: 0,
   };
@@ -37,6 +38,7 @@ function recordingSinks() {
       calls.solveStatus.push({ converged: res?.converged ?? null, anyUnderDefined }),
     publishPatternStaleness: (ids, count, blocked) => calls.staleness.push({ ids, count, blocked }),
     publishDetachedDimensions: (count) => calls.detached.push(count),
+    partsOutgrown: (parts) => calls.outgrown.push(parts),
     requestRender: () => {
       calls.renders++;
     },

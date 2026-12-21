@@ -100,6 +100,7 @@ vocabularies is unchanged.
   "canvas": { "width": 120, "height": 80 },   // mm
   "displayUnit": "mm",                          // "mm" | "in" (display only)
   "stockThickness": 10,                         // mm, default 10
+  "fitAllowance": 0.15,                         // mm, joint fit allowance, default 0.1 (omitted when 0.1)
   "counter": 1,                                 // incrementing serial counter, default 1 (omitted when 1)
   "origin": { "x": "left", "y": "front", "z": "top" },
   "machineKind": "mill",                         // "mill" | "laser" | "mill-rotary" | "laser-rotary" | "tufting", default "mill"
@@ -207,7 +208,7 @@ that loads cleanly and draws a circle:
 }
 ```
 
-Defaults applied when omitted: `stockThickness` → 10,
+Defaults applied when omitted: `stockThickness` → 10, `fitAllowance` → 0.1,
 `counter` → 1,
 `origin` → front-left-top, `machineKind` → `"mill"`,
 `endPosition` → `null`, `layers` → one `"layer-0"` "Default" layer,
@@ -755,6 +756,7 @@ built-in). The set present depends on the machine kind:
 | Math constants | `pi`, `PI` · `e`, `E` | π ≈ 3.141592653589793 · Euler's number ≈ 2.718281828459045 |
 | Flat stock | `stock`, `stock_thickness`, `stockThickness`, `stock_t` | material thickness (mm) |
 | | `stock_width`, `stockWidth`, `stock_w` · `stock_height`, `stockHeight`, `stock_h` | blank width/height (mm) |
+| Fit | `fit`, `fit_allowance`, `fitAllowance` | the project's joint fit allowance (mm): the gap a joint leaves between a part and its slot |
 | Rotary stock (rotary only) | `stock_diameter`, `stockDiameter`, `stock_dia`, `stock_d` | cylinder diameter (mm) |
 | | `stock_length`, `stockLength`, `stock_len` | cylinder length (mm) |
 | | `stock_circumference`, `stockCircumference` | π·diameter (mm of surface per revolution) |
@@ -881,6 +883,7 @@ side `b` the matching slots. Omitted when there are none.
   "b": { "entityId": "base", "edgeKey": "mid_b" },
   "fingerW": 6.35, "gapW": 6.35, "borderW": 6.35,  // mm
   "allowance": 0.127,                               // total finger/slot clearance, mm
+  "allowanceFromProject": true,                     // optional: follow the project's fitAllowance
   "depthA": 6, "depthB": 6, "depthFromSheet": true, // follow stockThickness
   "fillet": "dogbone", "filletR": 1.5875            // "none" | "dogbone" | "tbone-base" | "tbone-finger"
 }
@@ -898,7 +901,9 @@ side `b` the matching slots. Omitted when there are none.
   either end, and it does not matter which way the two edges run.
 - **Allowance** is the total clearance: half comes off each finger, half is
   added to each slot. It is already in the outline, so the profile toolpath needs
-  no allowance of its own.
+  no allowance of its own. With `allowanceFromProject`, `allowance` is a cache
+  of the project's `fitAllowance` and is rewritten when it changes; omitted, the
+  allowance stands as written.
 - **Depth.** `depthA` is how far side `a`'s fingers reach, `depthB` how far `b`'s
   slots reach — normally the mating panel's thickness. With `depthFromSheet`,
   both are a cache of `stockThickness` and are rewritten when it changes.
@@ -943,6 +948,11 @@ regenerated in place.
   keywords (`stock`, `pi`, …) before every solve; one whose expression fails to
   evaluate keeps its cached number. So a file never needs an expression to
   evaluate in order to load.
+- **A part inserted in the app is bound to the project:** its `thickness`
+  param gets `"stock"` and its `clearance` param `"fit"` (except on a laser,
+  where the kerf is the fit), so a new board thickness or a new
+  `fitAllowance` rebuilds it. A rebuild keeps each part where it sits: a part
+  nested, turned or dragged on its own is rebuilt with the same turn and shift.
 - **`keyIds` survives reordering.** A generator names the entities it cares about
   (`"front-wall"`), and regeneration pairs them up by KEY rather than by emit
   position — so a constraint, dimension or toolpath pointing at generated

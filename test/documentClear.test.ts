@@ -120,6 +120,7 @@ test("clear() returns every field snapshot() captures to a fresh document's valu
   doc.editingBlockPath = ["g1"];
   doc.displayUnit = "in";
   doc.stockThickness = 18;
+  doc.fitAllowance = 0.25;
   doc.counter = 42;
   doc.stockRect = { x: 5, y: 5, width: 50, height: 50 };
   doc.nestSheets = { count: 2, gap: 50 };

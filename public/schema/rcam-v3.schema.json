@@ -33,6 +33,11 @@
       "exclusiveMinimum": 0,
       "description": "Stock thickness in mm. Default 10 if omitted."
     },
+    "fitAllowance": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Joint fit allowance in mm: the gap a joint leaves between a part and the slot it fits into, one figure for the whole project. Exposed to expressions as the fit / fit_allowance / fitAllowance keyword; generators bind their joint clearance to it. Default 0.1 if omitted (omitted when 0.1)."
+    },
     "counter": {
       "type": "number",
       "description": "Incrementing serial counter, exposed to expressions as the counter/serial/seq keyword. Default 1 if omitted."
@@ -985,6 +990,7 @@
         "depthA": { "type": "number", "exclusiveMinimum": 0, "description": "How far side a's fingers reach, mm. A resolved cache of the stock thickness when depthFromSheet is true." },
         "depthB": { "type": "number", "exclusiveMinimum": 0, "description": "How far side b's slots reach, mm. A resolved cache of the stock thickness when depthFromSheet is true." },
         "depthFromSheet": { "type": "boolean", "description": "Depths follow the job's stockThickness, so changing the stock updates every joint." },
+        "allowanceFromProject": { "type": "boolean", "description": "The allowance follows the project's fitAllowance (the joint clearance in Project Settings); allowance is then a resolved cache of it. Omitted or false: the allowance stands as written." },
         "fillet": { "enum": ["none", "dogbone", "tbone-base", "tbone-finger"], "description": "Relief drawn into each inside corner so a round cutter reaches it. tbone-base cuts past the floor; tbone-finger cuts sideways into the finger." },
         "filletR": { "type": "number", "minimum": 0, "description": "Relief radius, mm — at least the cutter's radius." }
       }

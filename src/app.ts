@@ -110,6 +110,8 @@ import { AlignBar } from "./ui/alignBar";
 import { busyOff, busyOn } from "./ui/busy";
 import { CamBar } from "./ui/camBar";
 import { openRenestDialog } from "./ui/nestDialog";
+import { showRenestNotice } from "./ui/renestNotice";
+import { crowdedParts } from "./cam/nest/outgrown";
 import type { DialogBox } from "./ui/camBar/dialog/dialogDom";
 import { CompareBar, type DiffToggleKey } from "./ui/compareBar";
 import { CompareList } from "./ui/compareList";
@@ -696,15 +698,7 @@ export class App {
       },
       () => this.project.currentFileName,
       () => this.drawingWindowBox(),
-      () => {
-        const ctx = this.commandContext();
-        openRenestDialog({
-          doc: this.doc,
-          pushHistory: () => ctx.pushHistory(),
-          undo: () => ctx.undo(),
-          solve: () => ctx.solve(),
-        });
-      },
+      () => this.openRenest(),
     );
     new VariablesBar(
       dom.variablesbar,
@@ -1440,6 +1434,17 @@ export class App {
    * Paste lands under the cursor), so callers spread this and add it rather than
    * holding a context that pretends to know where the pointer is.
    */
+  /** The Nest Parts on Sheets dialog, as the CAM bar's button opens it. */
+  private openRenest(): void {
+    const ctx = this.commandContext();
+    openRenestDialog({
+      doc: this.doc,
+      pushHistory: () => ctx.pushHistory(),
+      undo: () => ctx.undo(),
+      solve: () => ctx.solve(),
+    });
+  }
+
   private commandContext(pointerWorld?: Vec2): CommandContext {
     return {
       doc: this.doc,
@@ -1476,6 +1481,10 @@ export class App {
         this.statusBar.setPatternStatus(staleCount, blockedCount);
       },
       publishDetachedDimensions: (count) => this.statusBar.setDetachedDimensions(count),
+      partsOutgrown: (parts) => {
+        const crowded = crowdedParts(this.doc, parts);
+        if (crowded.length > 0) showRenestNotice(this.doc, crowded, () => this.openRenest());
+      },
       requestRender: () => this.requestRender(),
       pushHistory: () => this.project.pushHistory(),
     };

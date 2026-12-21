@@ -47,6 +47,9 @@ export const shelf: Generator = {
     const height = s.param("height", 600, { unit: "len", min: 100, label: "Side panel height" });
     const depth = s.param("depth", 300, { unit: "len", min: 50, label: "Cabinet depth" });
     const t = s.param("thickness", 18, { unit: "len", min: 3, label: "Material thickness" });
+    // How much wider than the board each dado is cut, so the shelf slides in.
+    // 0 is the old output exactly: a file saved before the field has none.
+    const clearance = s.param("clearance", 0, { unit: "len", min: 0, label: "Joint clearance" });
     const shelfCount = s.param("shelfCount", 2, {
       int: true,
       min: 1,
@@ -142,12 +145,19 @@ export const shelf: Generator = {
     s.layer("Dado Pockets", "#f59e0b");
     const dadoPockets: Handle[] = [];
 
+    const rabbets = topBottomRabbet === 1;
     for (let i = 0; i < shelfYPositions.length; i++) {
-      const sy = shelfYPositions[i];
+      // A dado widens by the clearance about the shelf's centre line; a rabbet
+      // at the panel's end is open there already, so it widens inward only.
+      const bottomRabbet = rabbets && i === 0;
+      const topRabbet = rabbets && i === shelfYPositions.length - 1;
+      const sy =
+        shelfYPositions[i] - (bottomRabbet ? 0 : topRabbet ? clearance : clearance / 2);
+      const w = t + clearance;
       // Left side dado (front is on left X = 0, so through from right to blindInset)
-      const leftDadoPts = rectPoly(actualBlindInset, sy, dadoLength, t);
+      const leftDadoPts = rectPoly(actualBlindInset, sy, dadoLength, w);
       // Right side dado (mirrored)
-      const rightDadoPts = rectPoly(actualBlindInset, sy, dadoLength, t);
+      const rightDadoPts = rectPoly(actualBlindInset, sy, dadoLength, w);
 
       dadoPockets.push(
         keyed(`dado-left-${i}`, shift(leftDadoPts, xSideLeft, 0)),

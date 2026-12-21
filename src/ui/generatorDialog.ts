@@ -96,6 +96,48 @@ export function dialogWarnings(
 }
 
 /**
+ * The formula a fresh insert seeds a parameter with, when the PROJECT already
+ * knows the answer: a generator's "thickness" is the stock (`stock`), its
+ * "clearance" the project's joint fit allowance (`fit`).
+ *
+ * A formula, not a copy of today's number. A copy is what made a Finger-Joint
+ * Box keep 17.6 mm fingers after the stock was changed to 12.1 mm ply: the
+ * generator had its own thickness, typed in once, and nothing tied the two. A
+ * bound parameter regenerates with the stock, like every other `paramExprs`
+ * entry does when a variable changes.
+ *
+ * Not the clearance on a laser: the beam's kerf already loosens a joint, and
+ * the advice there is clearance 0 with kerf compensation (see dialogWarnings),
+ * so the generator's own default stands.
+ */
+export function projectBinding(
+  spec: ParamSpec,
+  doc: CADDocument,
+): { expr: string; mm: number } | null {
+  if (spec.unit !== "len" || spec.choices) return null;
+  if (spec.name === "thickness") return { expr: "stock", mm: doc.stockThickness };
+  if (spec.name === "clearance" && !doc.isLaser) return { expr: "fit", mm: doc.fitAllowance };
+  return null;
+}
+
+/** Keywords that ARE a project setting, so the hint can say where to change them. */
+const PROJECT_KEYWORDS = new Set(["stock", "fit"]);
+
+/** What a formula field comes to, e.g. "= 17.60 (Project Settings)"; null for a plain number. */
+function exprValueHint(
+  spec: ParamSpec,
+  read: { mm: number; expr?: string },
+  doc: CADDocument,
+): string | null {
+  if (read.expr === undefined) return null;
+  const value =
+    spec.unit === "len" ? formatLength(read.mm, doc.displayUnit) : String(Number(read.mm.toFixed(4)));
+  return PROJECT_KEYWORDS.has(read.expr.trim())
+    ? t("generator.fromProject", { value })
+    : t("generator.exprValue", { value });
+}
+
+/**
  * Read one field's text into an internal-mm value, plus the expression to store
  * when the text is a formula rather than a measurement. Returns null when the
  * text is neither.
@@ -264,17 +306,19 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
 
   const inputs = new Map<string, ParamInput>();
   const seeds = new Map<string, Seed>();
+  const valueHints = new Map<string, { value: HTMLElement; range?: HTMLElement }>();
   for (const spec of specs) {
     // Editing always seeds from the stored feature (unchanged). A fresh insert
-    // seeds "thickness" from the stock actually in the machine rather than the
-    // generator's arbitrary default — it's usually right, and it stops the
-    // thickness-vs-stock warning from firing on the untouched default (a
-    // warning users would otherwise learn to ignore).
-    const expr = editing ? editing.paramExprs?.[spec.name] : undefined;
-    const mm = !editing && spec.name === "thickness" ? doc.stockThickness : spec.value;
+    // seeds the material thickness and the joint clearance from the PROJECT,
+    // as formulas rather than copies (see projectBinding).
+    const bound = editing ? null : projectBinding(spec, doc);
+    const expr = editing ? editing.paramExprs?.[spec.name] : bound?.expr;
+    const mm = bound ? bound.mm : spec.value;
     const text = seedText(spec, mm, expr, doc.displayUnit);
     seeds.set(spec.name, { text, mm, expr });
-    inputs.set(spec.name, addField(body, spec, text, doc.displayUnit, gen.id));
+    const field = addField(body, spec, text, doc.displayUnit, gen.id);
+    inputs.set(spec.name, field.input);
+    if (field.valueHint) valueHints.set(spec.name, { value: field.valueHint, range: field.rangeHint });
   }
 
   // Advisory generator notes (e.g. the gear's undercut warning). Notes depend
@@ -326,6 +370,17 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
       const text = inputs.get(spec.name)!.value.trim();
       const read = readParam(spec, text, vm, doc.displayUnit, seeds.get(spec.name));
       out[spec.name] = read ? read.mm : spec.def;
+      const hint = valueHints.get(spec.name);
+      if (hint) {
+        // A formula says what it follows but not what it comes to; "stock"
+        // beside a thickness is only useful with the number next to it.
+        // It takes the range hint's place: the dialog docks narrow beside the
+        // canvas, and the two side by side pushed the range off its edge.
+        const shown = read?.expr !== undefined ? exprValueHint(spec, read, doc) : null;
+        hint.value.textContent = shown ?? "";
+        hint.value.style.display = shown ? "" : "none";
+        if (hint.range) hint.range.style.display = shown ? "none" : "";
+      }
     }
     return out;
   };
@@ -590,7 +645,7 @@ function addField(
   seed: string,
   unit: Unit,
   genId: string,
-): ParamInput {
+): { input: ParamInput; valueHint?: HTMLElement; rangeHint?: HTMLElement } {
   const g = document.createElement("div");
   g.className = "tp-field";
   const l = document.createElement("label");
@@ -618,7 +673,7 @@ function addField(
     sel.value = spec.choices.some((c) => String(c.value) === seed) ? seed : String(spec.value);
     g.appendChild(sel);
     body.appendChild(g);
-    return sel;
+    return { input: sel };
   }
 
   const inp = document.createElement("input");
@@ -627,15 +682,22 @@ function addField(
   inp.value = seed;
   inp.style.width = "90px";
   g.appendChild(inp);
+  // Filled by the live re-probe while the field holds a formula.
+  const valueHint = document.createElement("span");
+  valueHint.className = "gen-expr-value";
+  valueHint.style.cssText = "opacity:.75;font-size:11px;margin-left:6px;display:none";
+  g.appendChild(valueHint);
   const hint = rangeHint(spec, unit);
+  let range: HTMLElement | undefined;
   if (hint) {
-    const span = document.createElement("span");
-    span.textContent = hint;
-    span.style.cssText = "opacity:.6;font-size:11px;margin-left:6px";
-    g.appendChild(span);
+    range = document.createElement("span");
+    range.className = "gen-range-hint";
+    range.textContent = hint;
+    range.style.cssText = "opacity:.6;font-size:11px;margin-left:6px";
+    g.appendChild(range);
   }
   body.appendChild(g);
-  return inp;
+  return { input: inp, valueHint, rangeHint: range };
 }
 
 function addFooter(

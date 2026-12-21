@@ -419,6 +419,8 @@ export const es: TranslationDictionary = {
     "sheetWidth": "Ancho de la hoja",
     "sheetHeight": "Alto de la hoja",
     "thickness": "Grosor",
+    "jointClearance": "Holgura de las uniones",
+    "jointClearanceTip": "Espacio extra que deja cada unión generada entre una pieza y su ranura, para que las piezas encajen deslizando. Los generadores lo siguen con la fórmula fit. Depende del tablero y de la máquina: pruébalo en un corte de retal.",
     "offsetNote": "Medido desde la esquina inferior izquierda de la hoja.",
     "stockOverflow": "El material sobresale del borde de la hoja. Redúcelo, muévelo o agranda la hoja.",
     "stockThickness": "Espesor del material",
@@ -1047,6 +1049,8 @@ export const es: TranslationDictionary = {
     "createToolpathsTip": "Añadir las operaciones CAM sugeridas por el generador (cortes de perfil, vaciados) junto con la geometría",
     "insert": "Insertar",
     "update": "Actualizar",
+    "exprValue": "= {value}",
+    "fromProject": "= {value} (Ajustes del proyecto)",
     "lostGeometry": "\"{name}\" perdió su geometría — vuelve a asignarla o elimínala."
   },
   "plugins": {
@@ -2622,6 +2626,12 @@ export const es: TranslationDictionary = {
     "useHolesHint": "Aprovecha el material dentro de las aberturas grandes. Corta las piezas interiores antes que la abertura que las rodea.",
     "go": "Anidar piezas",
     "working": "Anidando piezas…",
+    "again": "Anidar de nuevo…",
+    "outgrown": {
+      "one": "{count} pieza creció con tu cambio y ahora invade a una vecina o se sale del material.",
+      "other": "{count} piezas crecieron con tu cambio y ahora invaden a sus vecinas o se salen del material."
+    },
+    "outgrownHint": "Vuelve a anidar las piezas para hacerles sitio.",
     "badInput": "Indica un tamaño de tablero, una separación y un margen.",
     "noneFit": "Ninguna pieza cabe en ese tablero. Revisa el tamaño y el margen.",
     "verifyFailed": "El anidado no pasó la comprobación de separación, así que no se movió nada. Por favor, informa de este archivo.",
@@ -2679,6 +2689,7 @@ export const es: TranslationDictionary = {
     "allowance": "Holgura",
     "allowanceTip": "Espacio extra para que las piezas encajen: la mitad se quita de cada dedo y la otra mitad se añade a cada ranura.",
     "depthFromSheet": "Profundidad = grosor del material",
+    "allowanceFromProject": "Holgura = holgura de uniones del proyecto",
     "depthA": "Profundidad de los dedos",
     "depthATip": "Cuánto sobresalen los dedos: normalmente el grosor de la tabla en la que entran.",
     "depthB": "Profundidad de las ranuras",
@@ -2939,6 +2950,7 @@ export const es: TranslationDictionary = {
         "height": "Altura de panel lateral",
         "depth": "Profundidad de armario",
         "thickness": "Espesor del material",
+        "clearance": "Holgura de unión",
         "shelfCount": "Estantes interiores",
         "shelfWidth": "Anchura de balda",
         "dadoDepth": "Profundidad de ranura (dado)",

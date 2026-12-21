@@ -186,6 +186,7 @@ const SCALAR_LABEL: Record<string, string> = {
   canvas: "Work area size",
   displayUnit: "Display units",
   stockThickness: "Stock thickness",
+  fitAllowance: "Joint fit allowance",
   stockRect: "Stock position",
   origin: "Origin corner",
   machineKind: "Machine kind",

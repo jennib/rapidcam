@@ -87,6 +87,7 @@ export function addJoint(
     s.depthA = doc.stockThickness;
     s.depthB = doc.stockThickness;
   }
+  if (s.allowanceFromProject) s.allowance = doc.fitAllowance;
   const joint: FingerJointDef = { ...s, id: uniqueId("fj"), a: { ...a }, b: { ...b } };
   doc.fingerJoints.push(joint);
   doc.syncJoints();

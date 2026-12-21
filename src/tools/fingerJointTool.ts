@@ -120,11 +120,16 @@ export class FingerJointTool implements Tool {
       ctx.doc.clearSelection();
       ctx.doc.emitChange();
     }
-    this.settings = loadJointSettings(ctx.doc.displayUnit, ctx.doc.stockThickness);
+    this.settings = loadJointSettings(
+      ctx.doc.displayUnit,
+      ctx.doc.stockThickness,
+      ctx.doc.fitAllowance,
+    );
     this.panel = new FingerJointPanel(
       {
         unit: () => ctx.doc.displayUnit,
         stockThickness: () => ctx.doc.stockThickness,
+        fitAllowance: () => ctx.doc.fitAllowance,
         onChange: (s) => this.onFormChange(s),
         onAction: (a) => this.onAction(a),
       },
@@ -217,7 +222,7 @@ export class FingerJointTool implements Tool {
       return; // keep the first pick: the next click can try another partner
     }
     ctx.pushHistory();
-    const r = addJoint(doc, this.settings ?? loadJointSettings(doc.displayUnit, doc.stockThickness), this.pendingA.ref, edge.ref);
+    const r = addJoint(doc, this.settings ?? loadJointSettings(doc.displayUnit, doc.stockThickness, doc.fitAllowance), this.pendingA.ref, edge.ref);
     this.pendingA = null;
     if ("joint" in r) this.selected = [r.joint.id];
     this.changed(ctx);

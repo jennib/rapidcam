@@ -411,6 +411,8 @@ export const fr: TranslationDictionary = {
     "sheetWidth": "Largeur de la feuille",
     "sheetHeight": "Hauteur de la feuille",
     "thickness": "Épaisseur",
+    "jointClearance": "Jeu des assemblages",
+    "jointClearanceTip": "Espace supplémentaire que chaque assemblage généré laisse entre une pièce et sa rainure, pour que les pièces s'emboîtent en glissant. Les générateurs le suivent avec la formule fit. Il dépend du panneau et de la machine : testez-le sur une chute.",
     "offsetNote": "Mesuré depuis le coin inférieur gauche de la feuille.",
     "stockOverflow": "Le brut dépasse le bord de la feuille. Réduisez-le, déplacez-le ou agrandissez la feuille.",
     "stockThickness": "Épaisseur du brut",
@@ -1039,6 +1041,8 @@ export const fr: TranslationDictionary = {
     "createToolpathsTip": "Ajouter les opérations CAM suggérées par le générateur (profils, poches) en plus de la géométrie",
     "insert": "Insérer",
     "update": "Mettre à jour",
+    "exprValue": "= {value}",
+    "fromProject": "= {value} (Paramètres du projet)",
     "lostGeometry": "« {name} » a perdu sa géométrie — réassignez-la ou supprimez-la."
   },
   "plugins": {
@@ -2614,6 +2618,12 @@ export const fr: TranslationDictionary = {
     "useHolesHint": "Utilise la chute à l'intérieur des grandes ouvertures. Découpez les pièces intérieures avant l'ouverture qui les entoure.",
     "go": "Imbriquer",
     "working": "Imbrication des pièces…",
+    "again": "Imbriquer à nouveau…",
+    "outgrown": {
+      "one": "{count} pièce a grandi avec votre modification et empiète maintenant sur une voisine ou dépasse du brut.",
+      "other": "{count} pièces ont grandi avec votre modification et empiètent maintenant sur leurs voisines ou dépassent du brut."
+    },
+    "outgrownHint": "Imbriquez à nouveau les pièces pour leur faire de la place.",
     "badInput": "Saisissez une taille de panneau, un écart et une marge.",
     "noneFit": "Aucune pièce ne tient sur ce panneau. Vérifiez la taille et la marge.",
     "verifyFailed": "L'imbrication a échoué au contrôle d'écart, rien n'a donc été déplacé. Merci de signaler ce fichier.",
@@ -2671,6 +2681,7 @@ export const fr: TranslationDictionary = {
     "allowance": "Jeu",
     "allowanceTip": "Un peu de place pour que les pièces s’emboîtent : la moitié est retirée de chaque doigt, l’autre ajoutée à chaque encoche.",
     "depthFromSheet": "Profondeur = épaisseur du matériau",
+    "allowanceFromProject": "Jeu = jeu des assemblages du projet",
     "depthA": "Profondeur des doigts",
     "depthATip": "De combien les doigts dépassent — d’ordinaire l’épaisseur de la planche où ils entrent.",
     "depthB": "Profondeur des encoches",
@@ -2931,6 +2942,7 @@ export const fr: TranslationDictionary = {
         "height": "Hauteur des côtés",
         "depth": "Profondeur du meuble",
         "thickness": "Épaisseur du matériau",
+        "clearance": "Jeu d'assemblage",
         "shelfCount": "Étagères intérieures",
         "shelfWidth": "Portée des étagères",
         "dadoDepth": "Profondeur de rainure",

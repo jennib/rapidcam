@@ -90,6 +90,7 @@ const SCALARS = [
   "canvas",
   "displayUnit",
   "stockThickness",
+  "fitAllowance",
   "stockRect",
   "origin",
   "machineKind",
