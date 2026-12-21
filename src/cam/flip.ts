@@ -28,6 +28,7 @@ import { applyFlipH, applyFlipV } from "../core/transform";
 import { generateGCode, type GCodeOptions } from "./gcode";
 import { toAsciiGcode } from "./postprocessors/base";
 import { collectClosedLoops, pointInPolygon } from "./loops";
+import { tabsStayOn } from "./tabs";
 import { DEFAULTS, resolveOpTool, type CAMOperation } from "./types";
 import { uniqueId } from "../model/ids";
 
@@ -385,11 +386,11 @@ export function validateFlip(doc: CADDocument): string[] {
       op.type === "profile" &&
       op.side !== "inside" &&
       op.depth <= -doc.stockThickness + 1e-6 &&
-      !op.tabs?.enabled,
+      !tabsStayOn(op.tabs),
   );
   if (frees && bottom.length > 0) {
     out.push(
-      "A top-side outside profile cuts through the full stock thickness with no tabs — the part comes loose before the flip. Add holding tabs, or move the cut-out to the bottom side.",
+      "A top-side outside profile cuts through the full stock thickness and leaves no tabs on the part — the part comes loose before the flip. Add holding tabs (and leave them on), or move the cut-out to the bottom side.",
     );
   }
 

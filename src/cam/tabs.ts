@@ -365,6 +365,11 @@ export interface TabPlan {
   floorZ: number;
   /** Spacing to pass to {@link computeTabRegions}, or undefined when counting. */
   spacing: number | undefined;
+  /**
+   * A last lap cuts the tabs off (`TabDef.removePass`). Only ever true on
+   * an `active` plan: tabs that are never left standing have nothing to cut.
+   */
+  cutOff: boolean;
 }
 
 export function planTabs(
@@ -376,6 +381,7 @@ export function planTabs(
         spacing?: number;
         width?: number;
         height?: number;
+        removePass?: boolean;
       }
     | undefined,
   depth: number,
@@ -393,5 +399,42 @@ export function planTabs(
     bySpacing,
     floorZ: active ? Math.max(depth, -stockThickness) + (tabs?.height ?? 0) : 0,
     spacing: bySpacing ? tabs?.spacing : undefined,
+    cutOff: active && tabs?.removePass === true,
   };
+}
+
+/**
+ * Does the part still have its tabs when this toolpath ends? On, and not cut
+ * off by a last lap (`TabDef.removePass`).
+ *
+ * Every check that asks "is this part still held?" reads this rather than
+ * `tabs.enabled`: a removal lap turns a tabbed cut-out into one that frees the
+ * part, and a check still reading `enabled` would go on calling it held — a
+ * machining-after-cut-out mistake rated a warning instead of an error, a part
+ * that comes loose before a flip passed as fine, a drawing check counting tabs
+ * the program has just cut away.
+ */
+export function tabsStayOn(
+  tabs: { enabled?: boolean; removePass?: boolean } | undefined,
+): boolean {
+  return tabs?.enabled === true && tabs.removePass !== true;
+}
+
+/**
+ * The levels a tab-removal lap cuts a tab at: down from the tab's top to
+ * `floor`, no slice deeper than `stepdown`, the last one at `floor` exactly.
+ *
+ * The lap arrives at each tab with the cutter down at full depth beside it, so
+ * cutting the tab in one go would bury the whole tab height in a full-width
+ * slot — a deeper cut than the operation's own step-down allows, which is the
+ * number the user chose for what this cutter can take. A tab no taller than one
+ * step-down is one slice, and then the lap simply runs straight through it.
+ */
+export function tabSliceLevels(tabTop: number, floor: number, stepdown: number): number[] {
+  if (!(tabTop > floor)) return [floor];
+  const step = stepdown > 0 ? stepdown : tabTop - floor;
+  const out: number[] = [];
+  for (let z = tabTop - step; z > floor + 1e-9; z -= step) out.push(z);
+  out.push(floor);
+  return out;
 }

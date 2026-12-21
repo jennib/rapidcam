@@ -46,7 +46,7 @@ import { FINISH_STEPOVER_FRACTION, cuspReadout } from "./scallop";
 import { hiddenOpEntityIds, isMachinable } from "./machinable";
 import { reliefImageIds, sharedReliefImageIds } from "./reliefOps";
 import { reliefFinishRemaining } from "./rest";
-import { DEFAULT_STANDING_TAB, standingTabWidth, tabWidthFor } from "./tabs";
+import { DEFAULT_STANDING_TAB, standingTabWidth, tabsStayOn, tabWidthFor } from "./tabs";
 import { checkMachinability, nominalSets } from "./machinability";
 import { collectClosedLoops, pointInPolygon } from "./loops";
 import { intersectPolygonSets, offsetPolygons, signedArea, subtractPolygonSets } from "./offset";
@@ -1793,7 +1793,9 @@ function checkCutFreeBeforeFinish(doc: CADDocument): LintFinding[] {
           });
         if (stranded.length === 0) continue;
 
-        const tabbed = freeing.tabs?.enabled === true;
+        // Held by tabs only if they are still there: cut off by a last lap,
+        // they hold nothing once the outline is done.
+        const tabbed = tabsStayOn(freeing.tabs);
         // One finding per PAIR of operations. A cutout naming five panels is one
         // mistake, not five: the finger box reported its groove pocket four
         // times over, which is the kind of noise that gets a check switched off.

@@ -126,6 +126,16 @@ export interface TabDef {
    */
   width: number;
   height: number; // mm — material left standing above the cut floor
+  /**
+   * Cut the tabs off on the machine: after the laps that leave them, one more
+   * lap at full depth runs round the outline without lifting, and cuts through
+   * each tab as it reaches it, in slices no deeper than `stepdown`. With a
+   * finishing pass on, the finishing lap is that lap. The tabs hold the part
+   * through every pass that needs them; the part comes free on this last one,
+   * so it has to be held some other way (screws, tape, a vacuum table).
+   * Omitted/false = the tabs stay, as before.
+   */
+  removePass?: boolean;
 }
 
 /**

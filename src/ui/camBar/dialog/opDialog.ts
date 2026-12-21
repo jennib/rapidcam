@@ -525,6 +525,8 @@ Pairs with ${info.pairsWith}`
             spacing: state.tabStrategy === "spacing" ? state.tabSpacing : undefined,
             width: state.tabWidth,
             height: state.tabHeight,
+            // Written only when on: a file that never asked for it stays as it was.
+            removePass: state.tabRemovePass ? true : undefined,
           }
         : undefined,
       leadIn:

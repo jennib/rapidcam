@@ -1096,6 +1096,10 @@ both spellings resolve to the same face.
   // in real material rather than sinking into the spoilboard.
   "tabs":   { "enabled": true, "count": 4, "width": 10, "height": 2 },
   // …or by spacing: { "enabled": true, "strategy": "spacing", "spacing": 50, "width": 10, "height": 2 }
+  // Add "removePass": true to cut the tabs off on the machine: one more lap at
+  // full depth that does not lift, slicing each tab away no deeper than
+  // `stepdown` at a time (with `finishPass` on, the finishing lap does it). The
+  // part comes free on that lap, so hold it down some other way first.
   // A lead brings the cutter onto the wall away from where it plunged.
   // `"arc"` is a quarter-turn tangent to the contour, entered from the WASTE
   // side — outside the loop on an outside profile, inside it on an inside one —

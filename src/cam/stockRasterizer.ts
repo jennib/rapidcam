@@ -1927,6 +1927,14 @@ function rasProfilePolygon(
         sweepArcPath(sweep, c, path[0], leadGeo.arcOut, leadGeo.ccw, depth);
       } else if (leadOutP) sweep(path[0], leadOutP, depth);
     }
+    // The tabs cut off on a last lap (TabDef.removePass): what the program
+    // leaves is the whole outline at full depth, however it slices the tabs to
+    // get there. Showing the tabs still standing would tell the user the part
+    // is held when it is about to come free.
+    if (tabPlan.cutOff) {
+      const floor = stockT + op.depth;
+      for (let i = 0; i < np; i++) sweep(path[i], path[(i + 1) % np], floor);
+    }
   }
 }
 

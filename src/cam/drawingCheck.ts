@@ -51,6 +51,7 @@ import {
   unionD,
 } from "clipper2-ts";
 import { type CADDocument, resolveOrigin } from "../model/document";
+import { tabsStayOn } from "./tabs";
 import type { CAMOperation } from "./types";
 import { CircleEntity, type Entity, PolylineEntity, RectEntity } from "../model/entities";
 
@@ -755,7 +756,9 @@ function reliefZones(ring: P[], reflex: boolean, reach: number): Polys {
 function profileIntent(op: CAMOperation, doc: CADDocument, toolR: number): IntentResult {
   if (op.side !== "inside" && op.side !== "outside") return { skip: `side "${op.side}" is not modelled` };
   const outside = op.side === "outside";
-  const tabsOn = op.tabs?.enabled === true;
+  // Tabs cut off by a last lap are not left standing: the cut is a plain
+  // through-cut, and counting tabs there would report every one "missing".
+  const tabsOn = tabsStayOn(op.tabs);
   const t = BAND;
   let must: Polys = [];
   let may: Polys = [];

@@ -130,6 +130,8 @@ export interface OpState {
   tabSpacing: number;
   tabWidth: number;
   tabHeight: number;
+  /** Cut the tabs off on a last lap (TabDef.removePass). */
+  tabRemovePass: boolean;
   // laser perforate (machineKind === "laser", profile only)
   perforateEnabled: boolean;
   perforateStrategy: "count" | "spacing";
@@ -385,6 +387,7 @@ export function createInitialOpState(
     // cannot disagree.
     tabWidth: finish?.tabs?.width ?? tabWidthFor(finish?.diameter ?? seed.diameter),
     tabHeight: finish?.tabs?.height ?? 2,
+    tabRemovePass: finish?.tabs?.removePass === true,
     perforateEnabled: finish?.perforate?.enabled ?? false,
     perforateStrategy: (finish?.perforate?.strategy ?? "count") as "count" | "spacing",
     perforateCount: finish?.perforate?.count ?? 8,

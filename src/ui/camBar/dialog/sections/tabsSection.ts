@@ -133,12 +133,34 @@ export function buildTabsSection(
     "len",
     { help: CAM_TERMS.tabHeight },
   );
+  /**
+   * Cut the tabs off on the machine (TabDef.removePass): one more lap, like a
+   * finishing pass, that does not lift over the tabs.
+   *
+   * The note under it is the point of the row, and it is visible text, not a
+   * tooltip: this lap is where the part comes loose, and the user has to have
+   * screwed or taped it down before the machine gets there. A part freed with
+   * nothing holding it is the one thing tabs exist to prevent.
+   */
+  const tabRemoveCb = document.createElement("input");
+  tabRemoveCb.type = "checkbox";
+  tabRemoveCb.className = "settings-checkbox";
+  tabRemoveCb.checked = state.tabRemovePass;
+  tabRemoveCb.setAttribute("data-testid", "tab-remove-pass");
+  const tabRemoveRow = dField(t("toolpath.tabRemovePass"), tabRemoveCb, CAM_TERMS.tabRemovePass);
+  const tabRemoveNote = document.createElement("div");
+  tabRemoveNote.setAttribute("data-testid", "tab-remove-note");
+  tabRemoveNote.style.cssText = "font-size:11px;padding:3px 0 4px 0;color:var(--warn);";
+  tabRemoveNote.textContent = t("toolpath.tabRemoveNote");
+
   tabsSec.appendChild(tabStrategyRow);
   tabsSec.appendChild(tabCountRow.el);
   tabsSec.appendChild(tabSpacingRow.el);
   tabsSec.appendChild(tabWidthRow.el);
   tabsSec.appendChild(tabWidthHint);
   tabsSec.appendChild(tabHeightRow.el);
+  tabsSec.appendChild(tabRemoveRow);
+  tabsSec.appendChild(tabRemoveNote);
 
   const update = () => {
     const isProfile =
@@ -153,6 +175,8 @@ export function buildTabsSection(
     tabSpacingRow.el.style.display = fieldsOn && !byCount ? "" : "none";
     tabWidthRow.el.style.display = fieldsOn ? "" : "none";
     tabHeightRow.el.style.display = fieldsOn ? "" : "none";
+    tabRemoveRow.style.display = fieldsOn ? "" : "none";
+    tabRemoveNote.style.display = fieldsOn && state.tabRemovePass ? "" : "none";
     updateTabWidthHint();
   };
   tabStrategySel.addEventListener("change", () => {
@@ -163,6 +187,10 @@ export function buildTabsSection(
 
   tabEnabledCb.addEventListener("change", () => {
     state.tabsEnabled = tabEnabledCb.checked;
+    update();
+  });
+  tabRemoveCb.addEventListener("change", () => {
+    state.tabRemovePass = tabRemoveCb.checked;
     update();
   });
 
